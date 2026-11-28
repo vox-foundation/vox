@@ -1859,12 +1859,28 @@ jobs:
           pattern: gui-review-bundle-*
           path: crates/vox-gui/ui/review-bundle/latest
           merge-multiple: true
+      # The review cache (screenshot sha256 + model + prompt version per
+      # capture) must survive between nightlies, or every run re-reviews its
+      # whole --max-reviews cap even when the GUI has not changed (~$0.65/day,
+      # 2026-11). Unchanged captures are then served from cache at $0.
+      - name: Restore review cache
+        uses: actions/cache/restore@v5
+        with:
+          path: contracts/reports/gui-visual-review/bundle-cache.v1.json
+          key: gui-visual-review-cache-${{ github.run_id }}
+          restore-keys: gui-visual-review-cache-
       - name: Review-bundle AI defect analysis
         timeout-minutes: 20
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: cargo run -p vox-orchestrator-mcp --features gui-visual-review --bin gui-visual-review -- --bundle crates/vox-gui/ui/review-bundle/latest --ai --max-reviews 60 --browsers chromium,firefox
         if: ${{ !cancelled() }}
+      - name: Save review cache
+        if: ${{ always() && hashFiles('contracts/reports/gui-visual-review/bundle-cache.v1.json') != '' }}
+        uses: actions/cache/save@v5
+        with:
+          path: contracts/reports/gui-visual-review/bundle-cache.v1.json
+          key: gui-visual-review-cache-${{ github.run_id }}
       - name: Upload visual-review report + screens (always)
         if: ${{ always() }}
         uses: actions/upload-artifact@v7

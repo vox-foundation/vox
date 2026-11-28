@@ -19,7 +19,15 @@ This is **advisory** — it never gates CI; it warns and collects reports.
 - **Report**: versioned `contracts/reports/gui-visual-review/<date>.json` + `ledger.jsonl` (trend/spike). Spike = run review-time > `spike_factor` × trailing median → warning only.
 
 ## Model (pluggable, not pinned)
-`contracts/orchestration/visual-review.config.v1.json` lists vision models in priority order (default `google/gemini-3-flash-preview`; `anthropic/claude-opus-4.8` for escalation). The resolver picks the first config entry the model registry marks `supports_vision`; per-surface model is recorded for future A/B learning.
+The `visual_review` role in `contracts/orchestration/model-defaults.v1.yaml` lists vision models in priority order as live OpenRouter `~…-latest` aliases (`visual_review_escalation` for escalation). The resolver picks the first entry the model registry marks `supports_vision`; per-surface model is recorded for future A/B learning.
+
+**Changing the default model.** Score the candidate on the labelled eval first: four committed GUI screenshots plus four with one injected defect each (`contracts/eval/gui-visual-review/`). It passes at ≥75 % defect recall and ≤1 false alarm on the clean screens; exit code 0 = pass. One paid call per case (8 calls, well under $0.10 on a Haiku-class model):
+
+```bash
+cargo run -p vox-orchestrator-mcp --features gui-visual-review --bin gui-visual-review -- --eval contracts/eval/gui-visual-review/cases.v1.json --model <openrouter-id>
+```
+
+**Cost control.** The nightly job restores and saves the bundle cache with `actions/cache`, so captures whose sha256, model and prompt version are unchanged since the last run cost nothing; the capture spec freezes the page clock so rendered timestamps do not change the hash. Changing the model or prompt version re-reviews everything once (capped by `--max-reviews`).
 
 ## What it never does
 - Never fails CI (binary exits 0; CI step `continue-on-error`).

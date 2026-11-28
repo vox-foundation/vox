@@ -8,6 +8,7 @@
 //! legacy path stays compiled and unit-tested but should be deleted once the
 //! bundle path has fully proven out.
 pub mod bundle;
+pub mod eval;
 pub mod model_select;
 pub mod prompt;
 pub mod spike;
