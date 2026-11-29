@@ -1,4 +1,5 @@
 {
+  "schema_version": 1,
   "_comment": "Model-selection eval for the GUI visual review (visus_review::eval). clean-* are committed GUI screenshots (crates/vox-gui/assets/screens); defect-* are the same kind of screenshot with one defect injected via ImageMagick (error-text leak, blanked content panel, popover occluding content, duplicated overlapping table rows). Run: cargo run -p vox-orchestrator-mcp --features gui-visual-review --bin gui-visual-review -- --eval contracts/eval/gui-visual-review/cases.v1.json --model <id>",
   "min_defect_recall": 0.75,
   "max_clean_false_alarms": 1,
