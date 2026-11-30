@@ -2,12 +2,12 @@
   "schema_version": 1,
   "summary": {
     "workspace_crate_count": 133,
-    "rust_files_scanned": 4847,
-    "cargo_unit_test_functions": 14470,
+    "rust_files_scanned": 4870,
+    "cargo_unit_test_functions": 14514,
     "cargo_integration_test_functions": 3889,
     "cargo_bench_functions": 0,
     "cargo_ignored_test_functions": 103,
-    "cargo_test_functions_total": 18359,
+    "cargo_test_functions_total": 18403,
     "webir_related_ignored_tests": 1,
     "webir_ignored_tests_likely_retired_note": 0
   },
@@ -117,7 +117,7 @@
       "integration_rs_files": 1
     },
     "vox-cli-research": {
-      "unit_tests": 683,
+      "unit_tests": 685,
       "integration_tests": 8,
       "bench_tests": 0,
       "ignored_tests": 3,
@@ -221,7 +221,7 @@
       "integration_rs_files": 0
     },
     "vox-corpus": {
-      "unit_tests": 328,
+      "unit_tests": 338,
       "integration_tests": 12,
       "bench_tests": 0,
       "ignored_tests": 2,
@@ -501,7 +501,7 @@
       "integration_rs_files": 4
     },
     "vox-ml-cli": {
-      "unit_tests": 580,
+      "unit_tests": 593,
       "integration_tests": 3,
       "bench_tests": 0,
       "ignored_tests": 4,
@@ -645,7 +645,7 @@
       "integration_rs_files": 11
     },
     "vox-plugin-mens-candle-core": {
-      "unit_tests": 94,
+      "unit_tests": 99,
       "integration_tests": 1,
       "bench_tests": 0,
       "ignored_tests": 0,
@@ -749,7 +749,7 @@
       "integration_rs_files": 0
     },
     "vox-populi": {
-      "unit_tests": 599,
+      "unit_tests": 601,
       "integration_tests": 144,
       "bench_tests": 0,
       "ignored_tests": 4,
@@ -1061,7 +1061,7 @@
       "integration_rs_files": 22
     },
     "voxup": {
-      "unit_tests": 70,
+      "unit_tests": 82,
       "integration_tests": 16,
       "bench_tests": 0,
       "ignored_tests": 0,
@@ -1081,7 +1081,7 @@
     "benches": 4,
     "integration_tests": 908,
     "other": 28,
-    "unit_src": 3907
+    "unit_src": 3930
   },
   "zero_test_crates": [
     "vox-cli-contracts",
@@ -1270,9 +1270,9 @@
   },
   "test_file_patterns": {
     "sleep_sites": 289,
-    "env_var_reads": 973,
+    "env_var_reads": 985,
     "env_var_mutations": 1149,
-    "command_new": 663,
+    "command_new": 669,
     "serial_test": 113,
     "proptest_colon_colon": 29,
     "quickcheck_colon_colon": 2,

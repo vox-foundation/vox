@@ -459,6 +459,8 @@ impl GroundTruthRegistry {
         for non_crate_id in [
             "vox-mens-index",
             "vox-mens-playground",
+            "vox-mens-data-vox-lang",
+            "vox-mens-eval-vox-lang-bench",
             "vox-secrets-vault",
             "vox-secrets-env",
             "vox-secrets-local",
@@ -510,6 +512,19 @@ impl GroundTruthRegistry {
             for builtin in ["help", "version", "exit", "quit", "visus"] {
                 cli_commands.insert(builtin.to_string());
             }
+            // `vox mens` delegates to `vox-ml-cli`, which owns the `mens hub` and reasoning-eval subcommands.
+            for ml_cmd in [
+                "mens hub",
+                "mens hub sync",
+                "mens hub dataset",
+                "mens hub download",
+                "mens hub publish",
+                "mens hub verify",
+                "mens eval-reasoning-compare",
+            ] {
+                cli_commands.insert(ml_cmd.to_string());
+            }
+            cli_parent_groups.insert("mens hub".to_string());
 
             const CLAP_TOP_ALIASES: &[(&str, &str)] = &[
                 ("fab", "fabrica"),

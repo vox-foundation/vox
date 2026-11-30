@@ -240,19 +240,61 @@ pub fn decide_row(
     plan
 }
 
-/// Fresh private temp dir (random name, exclusive create, mode 0700 on unix), removed when dropped.
-/// tempfile's default mode follows the umask, so 0700 is requested explicitly.
-pub(crate) fn scratch(tag: &str, size: &str) -> Result<tempfile::TempDir> {
-    let prefix = format!("vox-mens-cards-{tag}-{size}-");
-    let mut b = tempfile::Builder::new();
-    b.prefix(&prefix);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        b.permissions(std::fs::Permissions::from_mode(0o700));
+/// Environment variable overriding the persistent staging parent directory for HF Hub bundles.
+pub const STAGE_DIR_ENV: &str = "VOX_MENS_HF_STAGE_DIR";
+
+fn resolve_hf_stage_parent(run_dir: Option<&Path>) -> Option<std::path::PathBuf> {
+    if let Some(raw) = std::env::var_os(STAGE_DIR_ENV) {
+        let p = std::path::PathBuf::from(raw);
+        if !p.as_os_str().is_empty() && std::fs::create_dir_all(&p).is_ok() {
+            return Some(p);
+        }
     }
-    b.tempdir()
+    if let Some(rd) = run_dir {
+        let base = rd
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(rd);
+        let stage_parent = base.join(".hf-stage");
+        if std::fs::create_dir_all(&stage_parent).is_ok() {
+            return Some(stage_parent);
+        }
+    }
+    None
+}
+
+/// Fresh private staging dir (`vox-mens-hf-stage-...`, mode 0700 on unix), placed on the same
+/// persistent volume as `run_dir` (`VOX_MENS_HF_STAGE_DIR` if set, else `<run_parent>/.hf-stage`,
+/// falling back to `std::env::temp_dir()` only if creation fails), and removed when dropped.
+pub(crate) fn scratch_for_run(
+    run_dir: Option<&Path>,
+    tag: &str,
+    size: &str,
+) -> Result<tempfile::TempDir> {
+    let prefix = format!("vox-mens-hf-stage-{tag}-{size}-");
+    let make_builder = || {
+        let mut b = tempfile::Builder::new();
+        b.prefix(&prefix);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            b.permissions(std::fs::Permissions::from_mode(0o700));
+        }
+        b
+    };
+    if let Some(parent) = resolve_hf_stage_parent(run_dir)
+        && let Ok(td) = make_builder().tempdir_in(&parent)
+    {
+        return Ok(td);
+    }
+    make_builder()
+        .tempdir()
         .with_context(|| format!("create {tag} staging dir for {size}"))
+}
+
+/// Fresh private temp dir (delegates to [`scratch_for_run`] without a run-dir anchor).
+pub(crate) fn scratch(tag: &str, size: &str) -> Result<tempfile::TempDir> {
+    scratch_for_run(None, tag, size)
 }
 
 /// Stage and upload the card-only folder for one row; returns the commit id.
@@ -263,7 +305,7 @@ async fn push_one(
     local: &HfSyncManifest,
     private: bool,
 ) -> Result<String> {
-    let out = scratch("out", &row.size)?;
+    let out = scratch_for_run(Some(stage), "out", &row.size)?;
     stage_card_only(stage, out.path(), remote, local)?;
     upload_model_folder(
         &row.repo_id,
@@ -317,7 +359,7 @@ pub async fn sync_cards_only(
         let run_dir = root.join(&row.local_dir);
         let records = RunRecords::load(&run_dir, &row.size, &row.base_pin);
         let gate_current = gate_of(&records).state == GateState::Passed;
-        let stage = match scratch("local", &row.size) {
+        let stage = match scratch_for_run(Some(&run_dir), "local", &row.size) {
             Ok(d) => d,
             Err(e) => {
                 row.action_taken = Some(format!("cards_failed: {e}"));
@@ -383,7 +425,7 @@ pub async fn sync_diverged_cards_in_place(
             row.action_taken = Some("skipped (gate not passed)".to_string());
             continue;
         }
-        let stage = match scratch("auto", &row.size) {
+        let stage = match scratch_for_run(Some(&run_dir), "auto", &row.size) {
             Ok(d) => d,
             Err(e) => {
                 row.action_taken = Some(format!("cards_failed: {e}"));

@@ -103,12 +103,15 @@ pub enum HubAction {
         /// Dataset kind: `eval` or `data`.
         #[arg(long, default_value = "eval")]
         kind: String,
-        /// Suite or spoke slug (e.g. `agent_episodes`, `rust_bench`, `vox-lang`).
+        /// Suite or spoke slug (e.g. `vox-lang-bench`, `agent_episodes`, `rust_bench`, `vox-lang`).
         #[arg(long, required = true)]
         slug: String,
-        /// Source file to bundle into the dataset repo.
+        /// Source file (`<local_path>` or `<local_path>::<repo_rel_path>`) to bundle into the dataset repo.
         #[arg(long = "source", required = true)]
-        sources: Vec<PathBuf>,
+        sources: Vec<String>,
+        /// Optional custom Markdown file to use as the dataset repository `README.md`.
+        #[arg(long)]
+        readme_file: Option<PathBuf>,
         /// Output staging directory (`mens/runs/hub_datasets/<slug>` by default).
         #[arg(long)]
         stage_dir: Option<PathBuf>,
@@ -390,6 +393,7 @@ pub async fn run_hub(action: HubAction) -> Result<()> {
             kind,
             slug,
             sources,
+            readme_file,
             stage_dir,
             namespace,
             private,
@@ -413,26 +417,28 @@ pub async fn run_hub(action: HubAction) -> Result<()> {
                 )
                 .join(slug.trim()),
             };
+            let readme_markdown = match readme_file {
+                Some(rf) => {
+                    let resolved =
+                        vox_corpus::training::contract::normalize_workspace_relative_path(rf, None);
+                    Some(
+                        std::fs::read_to_string(&resolved).with_context(|| {
+                            format!("reading --readme-file {}", resolved.display())
+                        })?,
+                    )
+                }
+                None => None,
+            };
             let mapped_sources = sources
                 .into_iter()
-                .map(|p| {
-                    let rel = p
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("data.jsonl")
-                        .to_string();
-                    vox_populi::mens::hub_dataset::DatasetSource {
-                        local_path: p,
-                        repo_rel_path: rel,
-                        license: Some("apache-2.0".to_string()),
-                    }
-                })
+                .map(|raw| parse_dataset_source_arg(&raw))
                 .collect();
             let spec = vox_populi::mens::hub_dataset::DatasetBundleSpec {
                 kind: ds_kind,
                 slug: slug.clone(),
                 namespace: ns,
                 description: format!("Vox MENS dataset bundle `{slug}` ({kind})."),
+                readme_markdown,
                 sources: mapped_sources,
             };
             let staged = vox_populi::mens::hub_dataset::publish_dataset_bundle(
@@ -455,6 +461,86 @@ pub async fn run_hub(action: HubAction) -> Result<()> {
     }
 }
 
+#[cfg(any(test, feature = "gpu", feature = "mens-hf-hub"))]
+fn infer_source_license_from_path(path: &std::path::Path) -> String {
+    use std::io::{BufRead, BufReader};
+
+    let mut saw_mit = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.to_ascii_lowercase().starts_with("mit_teacher_"));
+    let mut saw_apache = false;
+
+    if path.is_file()
+        && let Ok(file) = std::fs::File::open(path)
+    {
+        for line in BufReader::new(file).lines().take(256).flatten() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(trimmed) else {
+                continue;
+            };
+            if let Some(lic) = v
+                .get("teacher_license")
+                .or_else(|| v.get("license"))
+                .and_then(|x| x.as_str())
+            {
+                let lo = lic.trim().to_ascii_lowercase();
+                if lo.contains("mit") {
+                    saw_mit = true;
+                }
+                if lo.contains("apache") {
+                    saw_apache = true;
+                }
+            } else if v
+                .get("origin")
+                .and_then(|x| x.as_str())
+                .is_some_and(|o| o.starts_with("mit_teacher_"))
+            {
+                saw_mit = true;
+            }
+        }
+    }
+
+    match (saw_mit, saw_apache) {
+        (true, true) => "mit OR apache-2.0".to_string(),
+        (true, false) => "mit".to_string(),
+        _ => "apache-2.0".to_string(),
+    }
+}
+
+#[cfg(any(feature = "gpu", feature = "mens-hf-hub"))]
+fn parse_dataset_source_arg(raw: &str) -> vox_populi::mens::hub_dataset::DatasetSource {
+    let (path_and_rel, explicit_lic) = match raw.rsplit_once('@') {
+        Some((lhs, lic)) if !lic.contains('/') && !lic.contains('\\') && !lic.trim().is_empty() => {
+            (lhs.trim(), Some(lic.trim().to_string()))
+        }
+        _ => (raw.trim(), None),
+    };
+    let (local_raw, explicit_rel) = match path_and_rel.split_once("::") {
+        Some((l, r)) => (l.trim(), Some(r.trim().to_string())),
+        None => (path_and_rel, None),
+    };
+    let p = vox_corpus::training::contract::normalize_workspace_relative_path(
+        PathBuf::from(local_raw),
+        None,
+    );
+    let rel = explicit_rel.unwrap_or_else(|| {
+        p.file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("data.jsonl")
+            .to_string()
+    });
+    let license = explicit_lic.unwrap_or_else(|| infer_source_license_from_path(&p));
+    vox_populi::mens::hub_dataset::DatasetSource {
+        local_path: p,
+        repo_rel_path: rel,
+        license: Some(license),
+    }
+}
+
 #[cfg(not(any(feature = "gpu", feature = "mens-hf-hub")))]
 pub async fn run_hub(_action: HubAction) -> Result<()> {
     anyhow::bail!("Hugging Face Hub operations require the `mens-hf-hub` or `gpu` feature.");
@@ -463,6 +549,33 @@ pub async fn run_hub(_action: HubAction) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn infer_source_license_detects_mit_and_mixed_teacher_provenance() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mit_path = tmp.path().join("mit_teacher_gapfill_v96.jsonl");
+        std::fs::write(
+            &mit_path,
+            "{\"id\":\"1\",\"teacher_license\":\"MIT\",\"prompt\":\"p\",\"response\":\"r\"}\n",
+        )
+        .unwrap();
+        assert_eq!(infer_source_license_from_path(&mit_path), "mit");
+
+        let mixed_path = tmp.path().join("v7_teacher_gapfill.jsonl");
+        std::fs::write(
+            &mixed_path,
+            "{\"id\":\"1\",\"teacher_license\":\"MIT\"}\n{\"id\":\"2\",\"teacher_license\":\"Apache-2.0\"}\n",
+        )
+        .unwrap();
+        assert_eq!(
+            infer_source_license_from_path(&mixed_path),
+            "mit OR apache-2.0"
+        );
+
+        let apache_path = tmp.path().join("v7_codegen_verified.jsonl");
+        std::fs::write(&apache_path, "{\"id\":\"1\",\"origin\":\"human\"}\n").unwrap();
+        assert_eq!(infer_source_license_from_path(&apache_path), "apache-2.0");
+    }
 
     #[test]
     fn hub_action_upload_debug_and_clone() {

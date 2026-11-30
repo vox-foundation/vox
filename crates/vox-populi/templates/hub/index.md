@@ -82,10 +82,17 @@ No release-verified model has a held-out report under `{{ f.protocol }}` yet.
 Every row compares the unadapted base checkpoint against the compiler-verified **Vox Mens** checkpoint on the same 52-task held-out suite ([methodology]({{ f.docs }}#held-out-pass-rate)) under `{{ f.protocol }}`.
 {%- endif %}
 
+## Evaluation & organic flywheel
+
+- **Two-stage evaluation (`vox-mens-eval-vox-lang-bench`):** Every published model must clear the 52-task release gate (`vox check` parse, typecheck, and anti-stub checks) plus 3×128 paired `<think>` McNemar reasoning checks (`gsm8k_think`, `math500_think`, `vox_think`) with zero statistically significant regression, and is tracked on the harder 166-task execution-verified [`heldout_bench_v2`]({{ f.docs }}#execution-verified-benchmark) suite where generated `.vox` code must execute multi-assertion `vox run --interp` test harnesses ([public eval dataset](https://huggingface.co/datasets/{{ f.namespace }}/vox-mens-eval-vox-lang-bench)).
+- **Organic improvement across all sizes (`vox-mens-data-vox-lang`):** Rather than relying on unverified synthetic text or larger base weights alone, new `.vox` examples, `vox check` repair trajectories, and step-by-step `<think>` execution traces are gated 100% by the Vox compiler, interpreter assertions, and `< 0.40` 8-gram Jaccard anti-leakage checks — so each corpus upgrade ([public training dataset](https://huggingface.co/datasets/{{ f.namespace }}/vox-mens-data-vox-lang), [flywheel docs]({{ f.docs }}#improving-every-size-organically)) lifts `0.8B`, `2B`, `4B`, `9B`, and `27B` together.
+
 ## Links
 
 - Docs page: [MENS models]({{ f.docs }})
 - Playground: [Vox MENS Playground Space](https://huggingface.co/spaces/{{ f.playground_space_id }})
+- Eval benchmark dataset: [{{ f.namespace }}/vox-mens-eval-vox-lang-bench](https://huggingface.co/datasets/{{ f.namespace }}/vox-mens-eval-vox-lang-bench)
+- Verified training dataset: [{{ f.namespace }}/vox-mens-data-vox-lang](https://huggingface.co/datasets/{{ f.namespace }}/vox-mens-data-vox-lang)
 - Training: [MENS training](https://voxlang.org/reference/mens-training/)
 - Training data: [training data contract](https://voxlang.org/reference/mens-training-data-contract/)
 - Serving: [MENS serving](https://voxlang.org/reference/mens-serving-ssot/)

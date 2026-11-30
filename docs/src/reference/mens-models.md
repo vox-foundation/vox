@@ -53,12 +53,12 @@ graph {
 
 The spokes and their status today:
 
-- **vox-lang** is trained. It writes Vox source from a description. Its training file, `train_mixed.jsonl`, holds two lanes: `vox_codegen` and `vox_docs_qa`.
-- **harness: tool-selection** is planned. No adapter has been trained for it. Phase 338 adds a behavioural suite that gates it.
-- **harness: argument-generation** is planned. No adapter has been trained for it. Phase 338 adds a behavioural suite that gates it.
+- **vox-lang** is trained. It writes Vox source from a description. Its training mix (`mens/config/mix.yaml`, emitted to `target/dogfood/train_mixed.jsonl` from `dogfood_v7`) combines six verified sources across four included lanes (`vox_codegen`, `vox_tooling`, `vox_docs_qa`, and `vox_lang_tier_b`): `v7_codegen_verified.jsonl`, `v7_think_vox_bridge.jsonl`, `v7_error_correction.jsonl`, `v7_vox_reasoning_trace.jsonl`, `v7_math_symbolic_replay.jsonl`, and `v7_docs_idiom_qa.jsonl` (capped at `max_lines: 80`).
+- **harness: tool-selection** is planned. No adapter has been trained for it; a behavioural suite gates it.
+- **harness: argument-generation** is planned. No adapter has been trained for it; a behavioural suite gates it.
 - **rust** is planned. No adapter has been trained for it. It is gated on compile-and-test pass rates.
 
-Every adapter on the ladder today is a vox-lang adapter. The cards show that value because the run records do not carry training lanes yet. It is declared in `mens/config/hub-cards.yaml` as `default_spoke`. Phase 338 plan 06 replaces the declaration with a value derived from the training-lane histogram of each run.
+Every adapter on the ladder today is a vox-lang adapter. When a run record carries a training-lane histogram (`training_manifest.json` / `adapter_card.json`), spoke attribution derives from those lanes; otherwise cards fall back to `default_spoke` in `mens/config/hub-cards.yaml`.
 
 ## The harness
 
@@ -83,6 +83,12 @@ An output passes when it parses, type-checks and is not a stub. The check record
 The base model and the adapter are run on the same items under the prompt protocol `qwen3_non_thinking_codegen_v1`, which is defined [below](#prompt-protocol-and-training-method). The card shows both scores so the difference is the adapter's effect.
 
 Adapter evidence counts only when it was produced by the current serving path. Adapters are served as the NF4-quantized base plus the full-precision LoRA arm, exactly as they were trained. The adapter checkpoint header records this as `inputs.model.adapter_serving`, and the current value is the `ADAPTER_SERVING` constant in `crates/vox-ml-cli/src/commands/mens/item_checkpoint.rs`. A checkpoint whose header lacks the field, or names another path, is not current. Earlier generations folded the adapter delta into the weights before quantizing and lost most of it, so their scores are not evidence. Base-model results are unaffected.
+
+### Execution-verified benchmark
+
+Once models clear `70%+` on the 52-task `mens/data/heldout_bench` compile-and-anti-stub gate, syntax checking alone saturates (`27B` reaches `94.2%` compile pass). To measure true runtime correctness with headroom across all five sizes, `mens/data/heldout_bench_v2` expands the benchmark to `166` self-verified execution tasks (`31` held-out `humaneval-vox` problems, `15` upgraded `v1` functions, and `120` multi-assertion algorithmic, ADT/pattern-match, state-machine, matrix, string-parsing, and endpoint tasks, plus a stratified `64`-task fast canary in `mens/data/heldout_bench_v2_canary`).
+
+Every task in `heldout_bench_v2` attaches a deterministic `__vox_eval_harness()` assertion block executed inside the Vox interpreter (`vox run --interp` via `verify_completion_with_harness`). A completion passes `heldout_bench_v2` only when it parses, type-checks, clears `anti_stub`, matches required signatures, and executes every assertion without error (`pass_compile = true` and `pass_exec = Some(true)`). Live full-`166` execution evaluation across the gate-passed `v9.6` ladder (`contracts/reports/mens-v96-ladder-summary.json`) scales monotonically across capability tiers: `0.8B` (`v4`) `28/166 = 16.9%` (`82.7%` on `heldout_bench`), `2B` (`v3`) `40/166 = 24.1%` (`75.0%` on `heldout_bench`), `4B` (`v2`) `89/166 = 53.6%` (`80.8%` on `heldout_bench`), `9B` (`v2`) `88/166 = 53.0%` (`+10.2 pp` over `v1`, `91.4%` `vox_think`, `62.5%` `math500_think`), and `27B` (`v1`) `136/166 = 81.9%` (`15/15` functions, `19/20` ADT/match, `9/10` endpoint handlers, `86.5%` on `heldout_bench`, `99.2%` `vox_think`). Public prompts, assertion harnesses, and gate configs are published to Hugging Face at `vox-mens-eval-vox-lang-bench` (`v1`, with held-out reference solutions withheld to prevent crawler contamination).
 
 ### Collateral damage
 
@@ -234,7 +240,7 @@ vox llm prompt "Add a query to count open Note records"
 
 **Vox and Rust runtime routing.** All workspace and runtime LLM calls go through the model-agnostic `vox_actor_runtime::llm::llm_chat` boundary rather than hardcoding vendor hostnames:
 
-- **Cloud Inference (Hugging Face Router):** Set `HF_TOKEN` and `HF_CHAT_MODEL` (for example `vox-foundation/vox-mens-qwen3.5-4b:auto`), or resolve a route with `vox_actor_runtime::inference_env::resolve_huggingface_router`.
+- **Cloud Inference (Hugging Face Router):** Set `HF_TOKEN` and `HF_CHAT_MODEL` (for example `brbrainerd/vox-mens-qwen3.5-4b:auto`), or resolve a route with `vox_actor_runtime::inference_env::resolve_huggingface_router`.
 - **Local MENS serving:** Start `vox mens serve` locally (`http://127.0.0.1:11435`) and point `VOX_POPULI_LOCAL_OLLAMA_URL` (`POPULI_URL` / `OLLAMA_URL`) at it via `resolve_chat_provider_route` and `chat_route_to_llm_config`.
 
 **Python bindings and OpenAPI SDK generation.** Use MENS models from Python in three standard ways:
@@ -242,6 +248,27 @@ vox llm prompt "Add a query to count open Note records"
 1. **OpenAI-compatible Python SDK** pointing either at Hugging Face Inference Providers (`https://router.huggingface.co/v1` with `HF_TOKEN` and `:auto` / `:featherless-ai`) or your local `vox mens serve` endpoint (`http://127.0.0.1:11435/v1`).
 2. **Direct Hugging Face `transformers` + `peft`** loading either merged model weights or exported PEFT LoRA adapters under the `peft/` bundle directory.
 3. **Vox-managed Python environments (`[python]` in `Vox.toml`)**: declare `version` and `packages` in `Vox.toml` and run `vox py sync`, `vox py doctor`, and `vox py bind <module>` (legacy Python decorator imports are retired). For typed Python API clients, run `vox emit openapi src/main.vox --out dist/openapi.json` followed by `openapi-python-client generate --path dist/openapi.json`.
+
+## Improving every size organically
+
+Every size on the Vox Mens ladder (`0.8B`, `2B`, `4B`, `9B`, and `27B`) trains from the same verified corpus contract, so improving data quality lifts compact laptop models and workstation models together without changing base architectures or inflating parameter counts:
+
+1. **Compiler, interpreter, and structural deduplication oracle (`vox check` + `vox run --interp` + `structural_dedup`).** Candidate `.vox` completions never enter training on surface plausibility alone: every code row must parse, type-check, pass `anti_stub`, and — for executable tasks — pass multi-assertion `__vox_eval_harness()` plus `wrong_stub` anti-tautology checks, while dual-stream lexical AST deduplication and Farthest-Point Sampling (`dogfood_v7`, `2,070` rows, `-47.4%` rows / `-37.2%` chars vs `dogfood_v6`) paired with Windowed Best-Fit Decreasing (`W-BFD`) sequence packing cut training wall time by `2.30x` without losing construct coverage (`14/14` construct floors).
+2. **Zero held-out leakage (`assert_no_text_leakage`).** Before any run trains or passes `eval-gate`, every corpus row is checked for `< 0.35` 5-gram and `< 0.40` 8-gram containment (`post-</think>` and full-row) plus exact-prompt deduplication across all six held-out suites (`heldout_bench`, `heldout_bench_v2`, `heldout_bench_v2_canary`, `gsm8k_think`, `math500_think`, and `vox_think`).
+3. **Failure-funnel diagnosis over blind scaling.** Evaluation reports separate parse errors, typecheck errors, signature drift, runtime assertion failures, and `<think>` arithmetic or literal-reading slips. New training rows target measured failure buckets rather than generic volume:
+   - **Workspace `.vox` source & compiler repair turns:** real `.vox` modules (`action`, `workflow`, `page`, `actor`, `query`, `mutation`, `table`, `test`) and `200` `vox check` diagnostic-to-fix pairs (`error_correction`) teach models how to recover from compiler errors in one or two turns.
+   - **Interpreter-verified `<think>` traces, `<think> -> .vox` bridges & multi-step math replay (`dogfood_v7` `v2`):** `200` `<think> -> executable .vox` bridge rows (`<= 384` reasoning tokens), `130` concrete per-statement interpreter state-table traces (`literal_debug`, `state_trace`, `invariant_check`), and `170` exact-verified 18-domain competition-math derivations preserve multi-step self-verification on large models (`9B` `math500_think` `50.8% -> 62.5%`, `vox_think` `51.6% -> 91.4%`; `27B` `vox_think` `127/128 = 99.2%`).
+   - **Permissive-license RFT on weak categories:** optional teacher synthesis (`MIT` / `Apache-2.0` models routed through `vox_actor_runtime::llm`) keeps only candidates that pass `verify_completion_with_harness`, turning a few cents of compute into permanent execution-verified training signal across `0.8B`–`27B`.
+4. **Open dataset & benchmark bundles on Hugging Face.** Curated training data (`vox-mens-data-vox-lang`, `v2`) and public evaluation harnesses (`vox-mens-eval-vox-lang-bench`, `v1`) are published alongside the model weights via `vox mens hub dataset` so external contributors can audit scores, run local evaluations, and contribute verified `.vox` examples.
+
+## Release versioning and lifecycle
+
+Vox Mens follows standard Hugging Face Git-native versioning so continuously retrained checkpoints remain reproducible without breaking downstream users:
+
+- **One repository per base family and size.** Keep canonical filenames (`model.safetensors`, `peft/adapter_model.safetensors`, `README.md`) inside `<namespace>/vox-mens-<family>-<size>`. Mint a new repository only when the underlying base model family changes (for example `Qwen3` → `Qwen3.5` / `Qwen3.8`), and group active models, datasets, and the Playground Space inside one Hugging Face Collection.
+- **`main` tracks the latest gate-passed release; `vN` tags pin immutable history.** Every gated weight promotion creates an immutable Git tag (`v1`, `v2`, `v3`, …) and records its tag and commit SHA in `ladder_index.json` and `hf_sync_manifest.json`. Production consumers pin a specific revision via `revision="v2"` or the full 40-character commit SHA; card-only documentation updates never re-tag weights.
+- **Dataset versioning in lockstep.** Public evaluation (`vox-mens-eval-vox-lang-bench`) and training (`vox-mens-data-vox-lang`) dataset repos are tagged alongside major corpus and benchmark revisions so every model release remains traceable to the exact training and evaluation snapshots.
+- **Superseding legacy generations.** Superseded base-family repositories (such as `vox-mens-qwen3-*`) keep their historical weights and tags intact while carrying a top-of-card notice pointing users to `vox-mens-index` and the active `Qwen3.5` / `Qwen3.8` lineup.
 
 ## Links
 

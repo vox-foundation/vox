@@ -19,7 +19,8 @@ pub(super) fn maybe_save_mid_epoch_checkpoint(
     run_id: &str,
     epoch: usize,
     global_step: u32,
-    pair_loop_idx: usize,
+    window_min_idx: usize,
+    window_max_idx: usize,
     shuffled_indices: &[usize],
     last_loss_val: f32,
     run_start_inst: std::time::Instant,
@@ -28,7 +29,7 @@ pub(super) fn maybe_save_mid_epoch_checkpoint(
 ) -> Result<()> {
     if let Some(every) = config.checkpoint_every
         && every > 0
-        && (pair_loop_idx + 1).is_multiple_of(every)
+        && ((window_max_idx + 1) / every) > (window_min_idx / every)
     {
         let ckpt_path = out.join(format!("checkpoint_step_{global_step}.safetensors"));
         trainer
@@ -40,7 +41,7 @@ pub(super) fn maybe_save_mid_epoch_checkpoint(
             run_id: run_id.to_string(),
             epoch: epoch as u32,
             global_step,
-            pair_offset: pair_loop_idx + 1,
+            pair_offset: window_max_idx + 1,
             shuffled_indices: shuffled_indices.to_vec(),
             rng_seed: config.seed,
             adapter_path: ckpt_path.display().to_string(),

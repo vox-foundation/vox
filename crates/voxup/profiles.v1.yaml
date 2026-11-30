@@ -14,6 +14,18 @@ binaries:
   - vox-ml-cli
   - vox-lsp
   - voxup
+  - vox-gui
+
+# Desktop shell (Axis) identity. Orthogonal to the flat CLI binary list:
+# default/full tiers set include_desktop: true and voxup fetches a separate
+# axis-<tag>-<target> archive (Tauri bundle payload) in addition to the CLI tarball.
+desktop:
+  product_name: "Vox"
+  # Window title / Start Menu / .desktop Name
+  display_name: "Axis"
+  app_id: "org.vox-foundation.gui"
+  binary: "vox-gui"
+  asset_prefix: "axis"
 
 # Install tiers. Each tier declares the binaries it ships, its build-time deps
 # (only relevant on the from-source path), and its runtime-optional deps
@@ -31,6 +43,7 @@ tiers:
     description: "Language toolchain only: check, fmt, run, build. No orchestrator, no model catalog, no GPU."
     binaries: [vox-langtool]
     bundle: vox-base
+    include_desktop: false
     build_deps: [rust]
     runtime_optional: []
   default:
@@ -39,14 +52,17 @@ tiers:
     # spawns the standalone `vox-lsp` binary from PATH rather than running the
     # language server in-process, and editor integrations (e.g.
     # apps/editor/vox-vscode) spawn it directly too.
+    # vox-gui is placed from the axis desktop archive (not the CLI tarball).
     binaries: [vox, vox-lsp]
     bundle: vox-fullstack
+    include_desktop: true
     build_deps: [rust, node, tauri-system-libs]
     runtime_optional: []
   full:
     description: "Everything: CLI, GUI, ML, agy delegation, curated plugins."
     binaries: [vox, vox-lsp, vox-ml-cli, voxup]
     bundle: vox-dev
+    include_desktop: true
     build_deps: [rust, node, tauri-system-libs]
     runtime_optional: [agy, model-weights, plugins]
 

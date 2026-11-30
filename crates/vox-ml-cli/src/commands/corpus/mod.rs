@@ -8,6 +8,9 @@
 //! - `prompt` — auto-generate system prompt from construct reference
 
 mod back_translate;
+pub(crate) mod build_v7;
+pub(crate) mod distill_gaps;
+pub(crate) mod gapfill_seeds;
 pub(crate) mod generate;
 mod rft;
 pub(crate) mod source_pool;
@@ -420,6 +423,12 @@ pub enum CorpusAction {
         #[arg(long, default_value = "corpus_readiness.json")]
         output: std::path::PathBuf,
     },
+    /// Distill MIT/Apache-2.0 open-weight teacher gap-fill & `<think> -> .vox` bridge rows via `vox_actor_runtime::llm`.
+    #[command(name = "distill-gaps")]
+    DistillGaps(distill_gaps::DistillGapsArgs),
+    /// Build deduplicated, harness-verified `target/dogfood_v7/train.jsonl` and sync `mens/config/mix.yaml`.
+    #[command(name = "build-v7")]
+    BuildV7(build_v7::BuildV7Args),
 }
 
 /// Execute the native training data extraction or validation logic.
@@ -917,6 +926,8 @@ pub async fn run(action: CorpusAction) -> Result<()> {
                 std::process::exit(1);
             }
         }
+        CorpusAction::DistillGaps(args) => distill_gaps::run_distill_gaps(args).await,
+        CorpusAction::BuildV7(args) => build_v7::run_build_v7(args).await,
     }
 }
 

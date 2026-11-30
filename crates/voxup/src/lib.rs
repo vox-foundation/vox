@@ -8,6 +8,7 @@
 //! - [`install_plan`]: pure install planning, i.e. which binaries and bundle a tier selects;
 //! - [`uninstall`]: allowlisted removal of installer-owned paths.
 
+pub mod desktop;
 pub mod home;
 pub mod install_plan;
 pub mod profiles;

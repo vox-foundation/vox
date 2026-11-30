@@ -113,6 +113,18 @@ pub fn uninstall_at(home: &Path, opts: &UninstallOpts) -> Result<UninstallReport
     report.cargo_vox = maybe_remove_cargo_hardlink(home, &vox.join("bin"), opts.dry_run)?;
     report.profile_edits = edit_profiles(home, &vox.join("bin"), opts.dry_run)?;
 
+    // Axis desktop first: removes owned app/.desktop/Start Menu entries and the
+    // gui binary copy under ~/.vox/bin listed in provenance, without touching
+    // secrets or ~/.vox itself.
+    match crate::desktop::uninstall_desktop(home, opts.dry_run) {
+        Ok(paths) => {
+            for p in paths {
+                report.removed.push(p);
+            }
+        }
+        Err(e) => warn_desktop_uninstall(e),
+    }
+
     for name in ALLOWLIST {
         let path = vox.join(name);
         if !path.exists() {
@@ -132,6 +144,11 @@ pub fn uninstall_at(home: &Path, opts: &UninstallOpts) -> Result<UninstallReport
 
     print_report(&report)?;
     Ok(report)
+}
+
+fn warn_desktop_uninstall(err: anyhow::Error) {
+    // Non-fatal: CLI/bin cleanup should still proceed if provenance is corrupt.
+    eprintln!("voxup: warning: desktop uninstall skipped: {err}");
 }
 
 fn remove_allowlisted(path: &Path) -> Result<()> {

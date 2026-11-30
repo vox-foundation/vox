@@ -533,6 +533,245 @@ fn check_leakage_precondition_reports_not_applicable_outside_workspace() {
     assert!(!g.block);
 }
 
+#[test]
+#[serial]
+fn check_run_fails_closed_on_planted_v2_leak_inside_300_token_think_via_training_manifest() {
+    let run_dir = tempfile::tempdir().expect("run_dir");
+    let custom_data_dir = tempfile::tempdir().expect("custom_data_dir");
+    let train_jsonl = custom_data_dir.path().join("train.jsonl");
+
+    // 300+ token `<think>...</think>` trace wrapping the 20-token `string_is_rotation`
+    // reference solution from `mens/data/heldout_bench_v2/manifest.json`.
+    let mut think_trace = String::from("<think>\n");
+    for i in 1..=35 {
+        think_trace.push_str(&format!(
+            "Step {i}: verify cyclic shift invariant over buffer segment_{i} and confirm length parity check_{i} holds before concatenation.\n"
+        ));
+    }
+    think_trace.push_str("</think>\n\n");
+    let leaked_v2_fn = "fn string_is_rotation(a: str, b: str) to bool {\n    if a.len() != b.len() {\n        return false\n    }\n    let doubled: str = a + a\n    return doubled.contains(b)\n}";
+    let planted_completion = format!("{think_trace}{leaked_v2_fn}");
+
+    let row = serde_json::json!({
+        "prompt": "Write a string helper in Vox.",
+        "messages": [
+            {"role": "user", "content": "Write a string helper in Vox."},
+            {"role": "assistant", "content": planted_completion}
+        ]
+    });
+    std::fs::write(&train_jsonl, format!("{row}\n")).unwrap();
+
+    // Case 1: `training_manifest.json` referencing custom `data_dir` via `train_file`.
+    let manifest = serde_json::json!({
+        "train_file": train_jsonl.display().to_string(),
+        "manifest_schema_version": 5
+    });
+    std::fs::write(
+        run_dir.path().join("training_manifest.json"),
+        serde_json::to_string_pretty(&manifest).unwrap(),
+    )
+    .unwrap();
+    let policy_path = run_dir.path().join("policy.yaml");
+    std::fs::write(&policy_path, "{}\n").unwrap();
+
+    let results = check_run(run_dir.path(), &policy_path).expect("check_run");
+    let g = results
+        .iter()
+        .find(|r| r.name == "leakage")
+        .expect("leakage gate");
+    assert!(
+        !g.passed,
+        "planted heldout_bench_v2 leak inside 300-token <think> must fail eval-gate: {}",
+        g.message
+    );
+    assert!(g.block, "leakage gate must always hard-block");
+    assert!(
+        g.message.contains("heldout_bench_v2:string_is_rotation"),
+        "expected suite-qualified task id in message, got: {}",
+        g.message
+    );
+
+    // Case 2: `train-record.json` / `launch_argv --data-dir` resolution without `train_file`.
+    let run_dir_argv = tempfile::tempdir().expect("run_dir_argv");
+    std::fs::write(
+        run_dir_argv.path().join("train-record.json"),
+        serde_json::json!({
+            "schema": "vox_mens_train_record_v1",
+            "data_dir": custom_data_dir.path().display().to_string()
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let policy_path_2 = run_dir_argv.path().join("policy.yaml");
+    std::fs::write(&policy_path_2, "{}\n").unwrap();
+    let results_2 = check_run(run_dir_argv.path(), &policy_path_2).expect("check_run argv");
+    let g2 = results_2
+        .iter()
+        .find(|r| r.name == "leakage")
+        .expect("leakage gate");
+    assert!(
+        !g2.passed && g2.block,
+        "train-record.json data_dir must also fail closed"
+    );
+}
+
+#[test]
+#[serial]
+fn check_run_catches_planted_vox_think_and_gsm8k_leaks_and_passes_dogfood_v6() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+
+    // 1. Verify existing `target/dogfood_v6/train.jsonl` (when present on disk) passes
+    // cleanly across all 6 held-out suites with 0 false positives (including `"42"` / integer
+    // `<think>` answers and stdlib boilerplate).
+    let dogfood_v6 = root.join("target/dogfood_v6/train.jsonl");
+    if dogfood_v6.is_file() {
+        let clean_run = tempfile::tempdir().expect("clean_run");
+        std::fs::write(
+            clean_run.path().join("training_manifest.json"),
+            serde_json::json!({
+                "train_file": dogfood_v6.display().to_string(),
+                "launch_argv": ["./target/release/vox-ml-cli", "mens", "train", "--data-dir", "target/dogfood_v6"]
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let policy_path = clean_run.path().join("policy.yaml");
+        std::fs::write(&policy_path, "{}\n").unwrap();
+
+        let results = check_run(clean_run.path(), &policy_path).expect("check_run v6");
+        let g = results
+            .iter()
+            .find(|r| r.name == "leakage")
+            .expect("leakage gate");
+        assert!(
+            g.passed,
+            "clean target/dogfood_v6/train.jsonl must have 0 false positives across all 6 suites: {}",
+            g.message
+        );
+        assert!(
+            g.message.contains("6 suite(s)"),
+            "expected all 6 workspace suites audited, got: {}",
+            g.message
+        );
+    }
+
+    // 2. Plant a `vox_think` held-out program + a `gsm8k_think` held-out question and
+    // verify `check_run` catches both.
+    let leak_run = tempfile::tempdir().expect("leak_run");
+    let leak_data = tempfile::tempdir().expect("leak_data");
+    let vox_think_prog = "fn main() to int {\n    let mut total = 0\n    for n in range(1, 8) {\n        if n % 3 == 0 { continue }\n        total = total + n * n\n    }\n    return total\n}";
+    let gsm8k_q = "Janet’s ducks lay 16 eggs per day. She eats three for breakfast every morning and bakes muffins for her friends every day with four. She sells the remainder at the farmers' market daily for $2 per fresh duck egg. How much in dollars does she make every day at the farmers' market?";
+    let rows = [
+        serde_json::json!({
+            "prompt": format!("Trace this program:\n{vox_think_prog}"),
+            "response": "<think>\nTracing loop iterations carefully.\n</think>\n\n95"
+        })
+        .to_string(),
+        serde_json::json!({
+            "prompt": gsm8k_q,
+            "output": "<think>\n16 - 3 - 4 = 9; 9 * 2 = 18.\n</think>\n\n18"
+        })
+        .to_string(),
+    ]
+    .join("\n")
+        + "\n";
+    std::fs::write(leak_data.path().join("train.jsonl"), rows).unwrap();
+    std::fs::write(
+        leak_run.path().join("training_manifest.json"),
+        serde_json::json!({
+            "launch_argv": ["vox-ml-cli", "mens", "train", "--data-dir", leak_data.path().display().to_string()]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let policy_path = leak_run.path().join("policy.yaml");
+    std::fs::write(&policy_path, "{}\n").unwrap();
+
+    let results = check_run(leak_run.path(), &policy_path).expect("check_run planted");
+    let g = results
+        .iter()
+        .find(|r| r.name == "leakage")
+        .expect("leakage gate");
+    assert!(
+        !g.passed && g.block,
+        "planted vox_think/gsm8k_think must fail closed"
+    );
+    assert!(
+        g.message.contains("vox_think:vox-think-0000"),
+        "expected vox_think leak in message: {}",
+        g.message
+    );
+    assert!(
+        g.message.contains("gsm8k_think:gsm8k-test-0000"),
+        "expected gsm8k_think leak in message: {}",
+        g.message
+    );
+}
+
+#[test]
+#[serial]
+fn check_leakage_precondition_fails_closed_when_secondary_canonical_suite_missing() {
+    // 1. Canonical `mens/data/heldout_bench/manifest.json` layout missing secondary suites -> FAIL CLOSED.
+    let fake_ws = tempfile::tempdir().expect("fake_ws");
+    let v1_manifest = fake_ws.path().join("mens/data/heldout_bench/manifest.json");
+    std::fs::create_dir_all(v1_manifest.parent().unwrap()).unwrap();
+    std::fs::write(
+        &v1_manifest,
+        r#"{"tasks":[{"id":"t1","expected_vox":"fn t1() to int { return 7 }"}]}"#,
+    )
+    .unwrap();
+
+    let mut results = Vec::new();
+    super::check_run::check_leakage_precondition_with_anchor(None, Some(v1_manifest), &mut results);
+    assert_eq!(results.len(), 1);
+    assert!(
+        !results[0].passed && results[0].block,
+        "missing secondary suites must fail closed: {}",
+        results[0].message
+    );
+    assert!(
+        results[0].message.contains("heldout_bench_v2"),
+        "expected missing suite name in error, got: {}",
+        results[0].message
+    );
+
+    // 2. Standalone custom synthetic bench manifest (outside canonical `mens/data/heldout_bench`) still runs cleanly.
+    let custom_tmp = tempfile::tempdir().expect("custom_tmp");
+    let custom_bench = custom_tmp.path().join("custom_bench/manifest.json");
+    std::fs::create_dir_all(custom_bench.parent().unwrap()).unwrap();
+    std::fs::write(
+        &custom_bench,
+        r#"{"benchmarks":[{"id":"c1","answer":"fn custom_unique_fn(a: int, b: int) to int {\n    let sum: int = a + b\n    let prod: int = a * b\n    return sum + prod\n}"}]}"#,
+    )
+    .unwrap();
+    let custom_run = custom_tmp.path().join("run");
+    std::fs::create_dir_all(&custom_run).unwrap();
+    let custom_train = custom_tmp.path().join("train.jsonl");
+    std::fs::write(
+        &custom_train,
+        r#"{"prompt":"Write f","response":"fn unrelated_helper(x: int) to int {\n    return x - 1\n}"}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        custom_run.join("training_manifest.json"),
+        serde_json::json!({ "train_file": custom_train.display().to_string() }).to_string(),
+    )
+    .unwrap();
+
+    let mut custom_results = Vec::new();
+    super::check_run::check_leakage_precondition_with_anchor(
+        Some(&custom_run),
+        Some(custom_bench),
+        &mut custom_results,
+    );
+    assert_eq!(custom_results.len(), 1);
+    assert!(
+        custom_results[0].passed,
+        "standalone synthetic bench dir must continue to pass when clean: {}",
+        custom_results[0].message
+    );
+}
+
 // ---------------------------------------------------------------------------
 // Collateral damage gate
 // ---------------------------------------------------------------------------
