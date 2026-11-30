@@ -28,6 +28,7 @@ pub mod rust_bench;
 pub mod structured_eval;
 pub mod tool_selection_synth;
 pub mod trace_ingest;
+pub mod v7;
 pub mod vox_reasoning_synth;
 
 pub use benchmark::produce_benchmark;

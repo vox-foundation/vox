@@ -1,39 +1,62 @@
-# Mix configuration for vox-lang domain
-# Explicit: an empty include_lanes defaults to {vox_codegen} and would drop every row here.
-include_lanes: [vox_codegen, vox_docs_qa, vox_lang_tier_b]
+# Mix configuration for vox-lang domain (`v9.6` hardened — zero 98% docs-prose fallback).
+#
+# Guardrails (`FEATURES.md` §1.2, §4.4, §6):
+# 1. Explicit `include_lanes` + `exclude_lanes` (blocks Rust/speech cross-contamination).
+# 2. Primary verified Vox code & reasoning sources are `optional: false` (fail-closed if missing
+#    or empty, eliminating the bug where missing `target/dogfood/*` files caused 98.3% docs output).
+# 3. Documentation Q&A (`docs.jsonl`) is strictly capped at `max_lines: 80` (`<= 4%` of corpus).
+# 4. Uniform `weight: 1.0` + `dedup: true` + deterministic `seed: 96`.
+
+include_lanes:
+  - vox_codegen
+  - vox_docs_qa
+  - vox_lang_tier_b
+exclude_lanes:
+  - vox_speech
+  - vox_rust_expert_cross
 output: mens/data/train_mixed_vox_lang.jsonl
+dedup: true
+seed: 96
+
 sources:
-  - path: target/dogfood/vox_corpus_extract.jsonl
-    weight: 6.0
-    optional: true
-  - path: mens/data/mix_sources/vox_reasoning_traces.jsonl
-    weight: 2.0
-    optional: true
-  - path: target/dogfood/organic_vox.jsonl
-    weight: 3.0
-    optional: true
-  - path: mens/data/mix_sources/docs.jsonl
-    weight: 2.0
-    optional: true
-  - path: target/dogfood/synthetic.jsonl
+  # Primary compiler/execution-verified Vox codegen pool (fail-closed: MUST exist and emit rows).
+  - path: mens/data/verified_vox_codegen_v2.jsonl
+    weight: 1.0
+    optional: false
+
+  # Verified MIT/Apache teacher RFT & gap-fill completions.
+  - path: mens/data/mix_sources/mit_teacher_rft_v94.jsonl
+    weight: 1.0
+    optional: false
+  - path: mens/data/mix_sources/mit_teacher_gapfill_v96.jsonl
     weight: 1.0
     optional: true
-  - path: target/dogfood/distillation_traces.jsonl
-    weight: 2.0
+
+  # Execution-verified Vox `<think>` reasoning traces.
+  - path: mens/data/mix_sources/vox_reasoning_traces.jsonl
+    weight: 1.0
+    optional: false
+
+  # Curated `dogfood_v7` output & validated workspace pairs when materialized under `target/`.
+  - path: target/dogfood_v7/train.jsonl
+    weight: 1.0
     optional: true
-  # Compiler-verified synthesis (lane vox_codegen). Produced by
-  # `vox mens corpus back-translate --apply` / `vox mens corpus rft --apply`
-  # (pipeline stages back_translate / rft, opt-in). Weights: back-translated pairs
-  # pair human-written, compile-clean code with generated instructions, so they sit
-  # just below the primary extract; RFT completions are model-written (verified by
-  # the compiler + @test) and weighted lower to limit self-distillation drift.
+  - path: target/dogfood/train.jsonl
+    weight: 1.0
+    optional: true
+
+  # Opt-in back-translation & RFT synthesis outputs.
   - path: mens/data/mix_sources/back_translated.jsonl
-    weight: 4.0
+    weight: 1.0
     optional: true
   - path: mens/data/mix_sources/rft_vox.jsonl
-    weight: 2.0
+    weight: 1.0
     optional: true
-  - path: target/dogfood/preference_pairs.jsonl
-    weight: 3.0
+
+  # Grounded Vox documentation Q&A — strictly capped at 80 lines (`<= 4%` ceiling) so
+  # missing optional `target/` artifacts can never turn the mix into 98% markdown prose.
+  - path: mens/data/mix_sources/docs.jsonl
+    weight: 1.0
+    sample_rate: 0.02
+    max_lines: 80
     optional: true
-    record_format: dpo

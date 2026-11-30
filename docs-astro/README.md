@@ -6,8 +6,8 @@
        verification gates (YAML frontmatter, W3C SKOS facets, Nanopublication provenance, executable `.vox`
        doctests, `why_vox` homepage sync), the `/voxup` bootstrap scripts, and the Coolify `eval.voxlang.org`
        (`/v1/eval`) deterministic browser sandbox.
-     - Language grammar, compiler internals, and the 48-row suite status matrix live in `vox-foundation/vox/README.md`.
-     - The 32-surface Tauri 2 desktop workbench and `VRBS ROMA` simulator live in `vox-foundation/vox-axis/README.md`.
+     - Language grammar, compiler internals, and the 60-row suite status matrix live in `vox-foundation/vox/README.md`.
+     - The 33-surface Tauri 2 desktop workbench and `VRBS ROMA` simulator live in `vox-foundation/vox-axis/README.md`.
   2. Mirror Parity:
      - Keep `voxlang.org/README.md`, `voxlang.org/docs-astro/README.md`, and `vox/docs-astro/README.md`
        byte-identical (`cp README.md docs-astro/README.md && cp README.md "${VOX_ROOT:-../vox}/docs-astro/README.md"`).
@@ -33,7 +33,8 @@
     <a href="https://voxlang.org"><strong>voxlang.org</strong></a> &nbsp;·&nbsp;
     <a href="https://eval.voxlang.org/health"><strong>eval.voxlang.org</strong></a> &nbsp;·&nbsp;
     <a href="https://github.com/vox-foundation/vox"><strong>vox-foundation/vox (Language &amp; Compiler)</strong></a> &nbsp;·&nbsp;
-    <a href="https://github.com/vox-foundation/vox-axis"><strong>vox-foundation/vox-axis (Desktop GUI)</strong></a>
+    <a href="https://github.com/vox-foundation/vox-axis"><strong>vox-foundation/vox-axis (Desktop GUI)</strong></a> &nbsp;·&nbsp;
+    <a href="https://huggingface.co/brbrainerd/vox-mens-index"><strong>Vox Mens (Hugging Face)</strong></a>
   </p>
 
   <p>

@@ -199,6 +199,8 @@ fn declared_binaries_have_crate_dirs() {
     let dir_for = |bin: &str| -> String {
         match bin {
             "vox" => "vox-cli".to_string(),
+            // Axis GUI binary is produced by the vox-gui crate / Tauri bundle.
+            "vox-gui" => "vox-gui".to_string(),
             other => other.to_string(),
         }
     };

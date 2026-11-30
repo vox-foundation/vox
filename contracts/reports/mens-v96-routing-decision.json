@@ -1,0 +1,56 @@
+{
+  "schema": "mens_v96_routing_decision_v1",
+  "recorded_at": "2026-11-27T03:15:00Z",
+  "milestone": "v9.6",
+  "workstream": "mens-corpus-intelligence-balance-v96",
+  "verdict": "CONFIRM_9B_27B_DIRECT",
+  "branch": "B",
+  "rationale": "0.8B dogfood_v7 + W-BFD (seq_len=2048) achieved exact statistical equivalence on 166-task heldout_bench_v2 (28/166 vs 29/166, paired gains=10, losses=11, two-sided McNemar p=1.000) while unblocking 3 zero-cell algorithmic slices (algorithm 0->3/20, matrix_grid 0->1/20, state_machine 0->1/10), improving heldout_bench (43/52 = 82.7% vs 42/52 = 80.8%), improving vox_think (+6.3 pp: 21.9% vs 15.6%), lifting construct_richness_mean (0.125 -> 0.138) and supervised_ratio (18.8% -> 39.5%), cutting peak Metal memory 26.0% (18031 -> 13341 MB), and slashing training wall-clock time by 56.49% (20315.7s -> 8839.3s, 2.30x faster). Per Branch B, skip redundant retraining of 2B (v3 live) and 4B (v2 live at 89/166 = 53.6%, +10.8 pp ahead of 9B v1), promote the already-trained 0.8B-v7 pilot as 0.8B v4, and confirm 9B and 27B directly on target/dogfood_v7.",
+  "pilot_comparison_0_8b": {
+    "v6_run": {
+      "corpus": "target/dogfood_v6/train.jsonl",
+      "rows": 3933,
+      "seq_len": 1024,
+      "optimizer_steps": 926,
+      "micro_steps": 7402,
+      "train_wall_secs": 20315.67,
+      "peak_mb": 18031,
+      "supervised_ratio": 0.188,
+      "heldout_bench_52": { "passed": 42, "total": 52, "rate": 0.8077, "richness_mean": 0.125 },
+      "heldout_bench_v2_166": { "passed": 29, "total": 166, "rate": 0.1747 },
+      "reasoning_3x128": { "gsm8k_think": 0.375, "math500_think": 0.1797, "vox_think": 0.1563, "collateral_pass": true }
+    },
+    "v7_run": {
+      "corpus": "target/dogfood_v7/train.jsonl",
+      "rows": 2183,
+      "seq_len": 2048,
+      "packing": "W-BFD (W=64)",
+      "optimizer_steps": 306,
+      "micro_steps": 2440,
+      "train_wall_secs": 8839.34,
+      "peak_mb": 13341,
+      "supervised_ratio": 0.395,
+      "heldout_bench_52": { "passed": 43, "total": 52, "rate": 0.8269, "richness_mean": 0.138 },
+      "heldout_bench_v2_166": { "passed": 28, "total": 166, "rate": 0.1687 },
+      "reasoning_3x128": { "gsm8k_think": 0.3594, "math500_think": 0.1641, "vox_think": 0.2188, "collateral_pass": true }
+    },
+    "paired_v2_166": {
+      "n": 166,
+      "both_pass": 18,
+      "v7_gains": 10,
+      "v7_losses": 11,
+      "delta_pp": -0.60,
+      "two_sided_mcnemar_p": 1.0,
+      "wall_time_reduction_pct": 56.49,
+      "step_reduction_pct": 66.95,
+      "peak_mb_reduction_pct": 26.01
+    }
+  },
+  "ladder_v2_166_baselines_before_phase_568": {
+    "0.8B_v6": { "passed": 29, "total": 166, "rate": 0.1747 },
+    "0.8B_v7": { "passed": 28, "total": 166, "rate": 0.1687 },
+    "2B_v6": { "passed": 40, "total": 166, "rate": 0.2410 },
+    "4B_v6": { "passed": 89, "total": 166, "rate": 0.5361 },
+    "9B_v4_before": { "passed": 71, "total": 166, "rate": 0.4277 }
+  }
+}

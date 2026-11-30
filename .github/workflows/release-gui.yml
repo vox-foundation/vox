@@ -163,11 +163,86 @@ jobs:
           files-folder: ./target/release/bundle/msi
           files-folder-filter: msi
 
+      # Workspace CARGO_TARGET_DIR is repo-root `target/` (see .cargo/config.toml).
+      # There is no crates/vox-gui/src-tauri/ tree — tauri.conf.json lives in crates/vox-gui/.
+      # Native builds land in target/release/bundle; cross/universal builds use
+      # target/<triple>/release/bundle. Glob both so the artifact is never empty.
       - name: Upload GUI bundle artifact
         uses: actions/upload-artifact@v7
         with:
           name: gui-bundle-${{ matrix.target }}
-          path: crates/vox-gui/src-tauri/target/release/bundle/**
+          path: |
+            target/release/bundle/**
+            target/${{ matrix.target }}/release/bundle/**
+          if-no-files-found: error
+          retention-days: 7
+
+      # Portable Axis payload for `voxup install` (axis-<tag>-<target>.tar.gz / .zip).
+      # Layout: bin/vox-gui[+ .exe] so install_desktop_payload can place it next to vox.
+      - name: Package axis portable archive (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist-axis/bin
+          BIN=""
+          for cand in \
+            "target/release/vox-gui" \
+            "target/${{ matrix.target }}/release/vox-gui" \
+            "target/release/bundle/macos/Vox.app/Contents/MacOS/"* \
+            "target/${{ matrix.target }}/release/bundle/macos/Vox.app/Contents/MacOS/"*
+          do
+            if [ -f "$cand" ]; then BIN="$cand"; break; fi
+          done
+          if [ -z "$BIN" ]; then
+            echo "FAIL: no vox-gui binary found to package for axis archive"
+            find target -name 'vox-gui' -o -name 'Vox' 2>/dev/null | head -50 || true
+            exit 1
+          fi
+          cp "$BIN" dist-axis/bin/vox-gui
+          chmod +x dist-axis/bin/vox-gui
+          # Prefer shipping the .app when present (macOS Spotlight / Launchpad).
+          APP=""
+          for cand in \
+            "target/release/bundle/macos/Vox.app" \
+            "target/${{ matrix.target }}/release/bundle/macos/Vox.app"
+          do
+            if [ -d "$cand" ]; then APP="$cand"; break; fi
+          done
+          if [ -n "$APP" ]; then
+            cp -R "$APP" dist-axis/Vox.app
+          fi
+          ARCHIVE="axis-${{ github.ref_name }}-${{ matrix.target }}.tar.gz"
+          tar -C dist-axis -czf "$ARCHIVE" .
+          shasum -a 256 "$ARCHIVE" | awk '{print $1"  "$2}' > "axis-checksums-${{ matrix.target }}.txt"
+          cat "axis-checksums-${{ matrix.target }}.txt"
+          ls -la axis-*.tar.gz
+
+      - name: Package axis portable archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-axis\bin | Out-Null
+          $bin = @(
+            "target\release\vox-gui.exe",
+            "target\${{ matrix.target }}\release\vox-gui.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $bin) { throw "no vox-gui.exe found for axis archive" }
+          Copy-Item $bin dist-axis\bin\vox-gui.exe
+          $archive = "axis-${{ github.ref_name }}-${{ matrix.target }}.zip"
+          Compress-Archive -Path dist-axis\* -DestinationPath $archive -Force
+          $hash = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLower()
+          "$hash  $archive" | Set-Content -Encoding ascii "axis-checksums-${{ matrix.target }}.txt"
+          Get-Content "axis-checksums-${{ matrix.target }}.txt"
+
+      - name: Upload axis portable archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: axis-portable-${{ matrix.target }}
+          path: |
+            axis-*.tar.gz
+            axis-*.zip
+            axis-checksums-*.txt
           if-no-files-found: error
           retention-days: 7
 
@@ -186,14 +261,56 @@ jobs:
           pattern: gui-bundle-*
           path: release-artifacts
 
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: axis-portable-*
+          path: release-artifacts
+
+      # Merge per-target axis checksum fragments and stage only flat distributable
+      # release artifacts into dist-release/ so unarchived Vox.app directory trees
+      # and axis-checksums-*.txt fragments are never uploaded to GitHub Releases.
+      - name: Stage flat release assets and merge axis-checksums.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf dist-release
+          mkdir -p dist-release
+          out=dist-release/axis-checksums.txt
+          : > "$out"
+          find release-artifacts -type f -name 'axis-checksums-*.txt' -print0 \
+            | sort -z \
+            | xargs -0 cat >> "$out" || true
+          if [ ! -s "$out" ]; then
+            echo "FAIL: no axis-checksums-*.txt fragments found"
+            find release-artifacts -type f | head -100
+            exit 1
+          fi
+          while IFS= read -r -d '' f; do
+            cp "$f" "dist-release/$(basename "$f")"
+          done < <(
+            find release-artifacts -type f ! -path '*.app/*' ! -name 'axis-checksums-*.txt' \( \
+              -name '*.tar.gz' -o \
+              -name '*.zip' -o \
+              -name '*.dmg' -o \
+              -name '*.msi' -o \
+              -name '*-setup.exe' -o \
+              -name '*.deb' -o \
+              -name '*.AppImage' \
+            \) -print0
+          )
+          echo "Merged axis-checksums.txt:"
+          cat "$out"
+          echo "Staged dist-release/:"
+          ls -la dist-release
+
       - name: Create release with assets
         uses: softprops/action-gh-release@v3
         with:
           name: 'Vox Desktop App ${{ github.ref_name }}'
-          body: 'Native graphical environment and visualizer for Vox.'
+          body: 'Native graphical environment and visualizer for Vox (Axis). Includes portable axis-<tag>-<target> archives for voxup.'
           draft: true
           prerelease: false
-          files: release-artifacts/**/*
-          fail_on_unmatched_files: false
+          files: dist-release/*
+          fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

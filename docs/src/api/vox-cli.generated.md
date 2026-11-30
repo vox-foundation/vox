@@ -42,7 +42,7 @@ For the end-user CLI surface and subcommand map, see the `vox` binary crate root
 | `codex` | — |
 | `completion-toestub` | dep:vox-code-audit, vox-cli-ci/completion-toestub |
 | `database` | vox-corpus/database |
-| `default` | keyring-store, script-execution |
+| `default` | keyring-store, script-execution, gui |
 | `dei` | — |
 | `execution-api` | script-execution |
 | `extras-ludus` | vox-gamify, dep:vox-code-audit |

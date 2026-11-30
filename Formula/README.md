@@ -5,7 +5,7 @@ Two identities, because they install to different places:
 | Identity | Kind | Token | Destination |
 |---|---|---|---|
 | CLI | **formula** | `voxlang` | Cellar (`$(brew --prefix)/bin/vox`) |
-| Axis (GUI) | **cask** | `axis` | `/Applications` |
+| Axis (GUI) | **cask** | `axis` (`Formula/Casks/axis.rb`) | `/Applications` |
 
 A formula **cannot** put an app in `/Applications`. Axis therefore cannot share
 the `voxlang` formula regardless of anything else.

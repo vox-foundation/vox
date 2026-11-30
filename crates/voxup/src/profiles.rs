@@ -13,9 +13,23 @@ pub struct Profiles {
     pub schema_version: u32,
     pub rust_version: String,
     pub binaries: Vec<String>,
+    /// Axis desktop identity + asset naming. Required in the live SSOT;
+    /// optional only so tiny unit-test fixtures stay short.
+    #[serde(default)]
+    pub desktop: Option<DesktopSpec>,
     pub tiers: std::collections::BTreeMap<String, Tier>,
     pub publish: Publish,
     pub non_publishable: Vec<String>,
+}
+
+/// Desktop (Axis) packaging identity from the distribution SSOT.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct DesktopSpec {
+    pub product_name: String,
+    pub display_name: String,
+    pub app_id: String,
+    pub binary: String,
+    pub asset_prefix: String,
 }
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
@@ -26,6 +40,9 @@ pub struct Tier {
     /// Orthogonal to `binaries`; resolved by `vox_plugin_catalog::bundle_resolved`.
     #[serde(default)]
     pub bundle: Option<String>,
+    /// When true, `voxup install` also fetches and installs the Axis desktop payload.
+    #[serde(default)]
+    pub include_desktop: bool,
     pub build_deps: Vec<String>,
     pub runtime_optional: Vec<String>,
 }
@@ -140,5 +157,18 @@ non_publishable: [vox-orchestrator-mcp]
                 "embedded profiles.v1.yaml must match contracts/distribution/profiles.v1.yaml"
             );
         }
+    }
+
+    #[test]
+    fn embedded_ssot_default_and_full_include_desktop() {
+        let p = parse(PROFILES_YAML).expect("embedded SSOT must parse");
+        let desk = p.desktop.as_ref().expect("desktop block required");
+        assert_eq!(desk.asset_prefix, "axis");
+        assert_eq!(desk.binary, "vox-gui");
+        assert_eq!(desk.display_name, "Axis");
+        assert!(!p.tiers["minimal"].include_desktop);
+        assert!(p.tiers["default"].include_desktop);
+        assert!(p.tiers["full"].include_desktop);
+        assert!(p.binaries.iter().any(|b| b == "vox-gui"));
     }
 }

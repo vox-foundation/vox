@@ -1,5 +1,18 @@
 # Milestones
 
+## v9.6 High-Signal Deduplicated Corpus (`dogfood_v7`), Gap-Filled Intelligence, `W-BFD` Packing & 5/5 Gated Qwen3.5/3.8 Ladder Release (Shipped: 2026-11-30)
+
+**Phases completed:** 5 phases (`Phases 565–569`, building on `v9.4`/`v9.5` `Phases 547–564`), 21/21 requirements verified (`100%`) — `/gsd-code-review --fix` applied ([`569-REVIEW.md`](workstreams/mens-corpus-intelligence-balance-v96/phases/569-hf-github-sync-summary/569-REVIEW.md), [`569-REVIEW-FIX.md`](workstreams/mens-corpus-intelligence-balance-v96/phases/569-hf-github-sync-summary/569-REVIEW-FIX.md))  
+**Archive:** [`v9.6-ROADMAP.md`](workstreams/mens-corpus-intelligence-balance-v96/milestones/v9.6-ROADMAP.md) | [`v9.6-REQUIREMENTS.md`](workstreams/mens-corpus-intelligence-balance-v96/milestones/v9.6-REQUIREMENTS.md) | [`v9.6-MILESTONE-AUDIT.md`](workstreams/mens-corpus-intelligence-balance-v96/milestones/v9.6-MILESTONE-AUDIT.md)
+
+**Key accomplishments:**
+
+- **Zero-New-Dep Structural AST Deduplicator & 6-Suite Containment Firewall (`Phase 565`):** Shipped dual-stream `vox_compiler::lexer::lex` canonicalization (`xxh3_128` positional $\alpha$-renaming + `16×4` Tabulation MinHash LSH + Greedy Farthest-Point Sampling) pruning `92%` of synthetic template clones (`3,933 -> 2,070` rows, `-47.4%` rows / `-37.2%` chars / `-35.0%` bytes vs `dogfood_v6`), recovered all 14 first-class Vox constructs (`construct_richness_mean = 0.2219`) + `200` real `vox check` `error_correction` pairs, and hardened `eval-gate` to fail-closed 8-gram containment across all 6 canonical held-out suites.
+- **Verified Intelligence Gap-Fill, Multi-Step `<think>` Refresh & `W-BFD` Sequence Packing (`Phases 566–568`):** Added `vox mens corpus distill-gaps` + `build-v7` (`100%` `vox_compiler::eval::Interpreter` + `wrong_stub` anti-tautology verified), `200` `<think> -> executable .vox` bridge rows, `130` concrete per-statement interpreter state-table traces, `170` 18-domain exact-arithmetic competition-math derivations (`dogfood_v7` `v2`, BLAKE3 `cf9d8df9a45c7470fb24dbd18c6027df`), and Windowed Best-Fit Decreasing (`W-BFD`, `W = 64`) packing (`2.30×` faster training on `0.8B`, `28,492` MiB peak `-61.2%` on `27B` with 256-row chunked `lm_head`).
+- **5/5 Gate-Passed Hugging Face Ladder, Immutable Datasets & Desktop `voxup` Closure (`Phases 567–569`):** Promoted and verified all 5/5 ladder rungs `in_sync` & `passed` under unchanged `eval-gates-ladder.yaml` (`0.8B v4` `82.7%` v1 / `16.9%` v2; `2B v3` `75.0%` v1 / `24.1%` v2; `4B v2` `80.8%` v1 / `53.6%` v2; `9B v2` `76.9%` v1 / `53.0%` v2 `+10.2 pp` / `91.4%` `vox_think` / `62.5%` `math500_think`; **`27B v1` `86.5%` v1 / `136/166 = 81.9%` v2 / `99.2%` `vox_think` [$p = 0.500$]**), tagged `vox-mens-data-vox-lang` `v2` & `vox-mens-eval-vox-lang-bench` `v1`, refreshed `vox-mens-index`, `vox-mens-playground` Space, and the 9-item HF Collection, and resolved `CR-01..05` + `WR-01..08` + `IN-02..03` (including same-volume `.hf-stage` hard-link staging and `voxup` macOS `universal-apple-darwin` + symlink/permission preservation).
+
+---
+
 ## v9.0 Frontpage GUI Tour Refresh, Early Interactive Carousel, Load-Time Optimization & CV Flywheel (Shipped: 2026-11-19)
 
 **Phases completed:** 3 phases (`Phases 533–533.2`), 16/16 requirements verified (`100%`) — `/gsd-code-review --fix` applied ([`533.2-REVIEW.md`](workstreams/frontpage-gui-tour-loadtime-cv-v90/533.2-REVIEW.md), [`533.2-REVIEW-FIX.md`](workstreams/frontpage-gui-tour-loadtime-cv-v90/533.2-REVIEW-FIX.md))  

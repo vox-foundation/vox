@@ -58,7 +58,7 @@ fn checkpoint_and_bail_on_oom(
     run_id: &str,
     epoch: usize,
     global_step: u32,
-    pair_loop_idx: usize,
+    resume_pair_offset: usize,
     shuffled_indices: &[usize],
     last_loss_val: f32,
     run_start_inst: Instant,
@@ -79,7 +79,7 @@ fn checkpoint_and_bail_on_oom(
         run_id: run_id.to_string(),
         epoch: epoch as u32,
         global_step,
-        pair_offset: pair_loop_idx + 1,
+        pair_offset: resume_pair_offset,
         shuffled_indices: shuffled_indices.to_vec(),
         rng_seed: config.seed,
         adapter_path: ckpt_path.display().to_string(),
@@ -336,13 +336,10 @@ pub fn run_training_loop(
     let mut line_tokens: u64 = 0;
     let mut first_backward_logged = false;
 
-    struct BufferedEncoded {
-        pair_loop_idx: usize,
-        pair_real_idx: usize,
-        enc:
-            vox_plugin_mens_candle_core::candle_qlora_train::training_loop::types::EncodedTrainStep,
-        mask_sum: f32,
-    }
+    use vox_plugin_mens_candle_core::candle_qlora_train::training_loop::logic::{
+        W_BFD_WINDOW_SIZE, WindowBfdPacker,
+    };
+    use vox_plugin_mens_candle_core::candle_qlora_train::training_loop::types::BufferedEncoded;
 
     let pack_enabled = config.sequence_packing;
     let pack_cap = config.seq_len.max(2);
@@ -396,8 +393,8 @@ pub fn run_training_loop(
 
         let max_difficulty = curriculum::max_difficulty_for_epoch(epoch, config);
 
-        let mut pending_bin: Vec<BufferedEncoded> = Vec::new();
-        let mut pending_bin_tokens: usize = 0;
+        let mut wbfd_packer: WindowBfdPacker<BufferedEncoded> =
+            WindowBfdPacker::new(pack_cap, W_BFD_WINDOW_SIZE);
         let mut norm_queue: Vec<Vec<BufferedEncoded>> = Vec::new();
 
         for entry in shuffled_indices
@@ -517,50 +514,93 @@ pub fn run_training_loop(
                     mask_sum,
                 };
                 if pack_enabled {
-                    if !pending_bin.is_empty() && pending_bin_tokens + item.enc.ids.len() > pack_cap
-                    {
-                        norm_queue.push(std::mem::take(&mut pending_bin));
-                        pending_bin_tokens = 0;
-                    }
-                    pending_bin_tokens += item.enc.ids.len();
-                    pending_bin.push(item);
+                    wbfd_packer.push_or_flush(Some(item), &mut rng);
                 } else {
                     norm_queue.push(vec![item]);
                 }
                 false
             } else {
-                if !pending_bin.is_empty() {
-                    norm_queue.push(std::mem::take(&mut pending_bin));
-                    pending_bin_tokens = 0;
+                if pack_enabled {
+                    wbfd_packer.push_or_flush(None, &mut rng);
                 }
                 true
             };
 
-            let steps_until_opt = (grad_accum as usize)
-                .saturating_sub(trainer.pending_accumulation_steps())
-                .max(1);
+            if pack_enabled && !wbfd_packer.ready_bins.is_empty() {
+                wbfd_packer.drain_ready_bins(&mut norm_queue, usize::MAX);
+            }
+            let mut virtual_pending = trainer.pending_accumulation_steps();
+            let first_need = (grad_accum as usize).saturating_sub(virtual_pending).max(1);
             let should_flush = !norm_queue.is_empty()
                 && (force_flush
                     || !config.token_normalized_grad_accum
-                    || norm_queue.len() >= steps_until_opt);
+                    || norm_queue.len() >= first_need);
             if !should_flush {
                 continue;
             }
 
-            let bins = std::mem::take(&mut norm_queue);
-            let window_len = bins.len();
-            let window_mask_sum: f32 = bins.iter().flat_map(|b| b.iter()).map(|s| s.mask_sum).sum();
+            let mut drained = std::mem::take(&mut norm_queue).into_iter();
+            let mut scaled_bins: Vec<(Vec<BufferedEncoded>, f64)> = Vec::new();
+            if !config.token_normalized_grad_accum {
+                for bin in drained {
+                    scaled_bins.push((bin, 1.0));
+                }
+            } else {
+                loop {
+                    let need = (grad_accum as usize).saturating_sub(virtual_pending).max(1);
+                    let mut chunk: Vec<Vec<BufferedEncoded>> = Vec::with_capacity(need);
+                    for _ in 0..need {
+                        if let Some(b) = drained.next() {
+                            chunk.push(b);
+                        } else {
+                            break;
+                        }
+                    }
+                    if chunk.is_empty() {
+                        break;
+                    }
+                    if chunk.len() < need && !force_flush {
+                        norm_queue = chunk;
+                        break;
+                    }
+                    let window_len = chunk.len();
+                    let window_mask_sum: f32 = chunk
+                        .iter()
+                        .flat_map(|b| b.iter())
+                        .map(|s| s.mask_sum)
+                        .sum();
+                    for bin in chunk {
+                        let bin_mask_sum: f32 = bin.iter().map(|s| s.mask_sum).sum();
+                        let scale = forward::token_norm_window_scale(
+                            bin_mask_sum,
+                            window_mask_sum,
+                            window_len,
+                        ) as f64;
+                        scaled_bins.push((bin, scale));
+                    }
+                    virtual_pending = 0;
+                    if drained.len() == 0 {
+                        break;
+                    }
+                }
+            }
 
-            for bin in bins {
+            let window_bin_count = scaled_bins.len();
+            let window_min_idx = scaled_bins
+                .iter()
+                .flat_map(|(b, _)| b.iter().map(|it| it.pair_loop_idx))
+                .min();
+            let window_max_idx = scaled_bins
+                .iter()
+                .flat_map(|(b, _)| b.iter().map(|it| it.pair_loop_idx))
+                .max();
+
+            for (bin_idx, (bin, norm_scale)) in scaled_bins.into_iter().enumerate() {
                 let last_item = bin.last().expect("non-empty bin");
                 let pair_loop_idx = last_item.pair_loop_idx;
-                let bin_mask_sum: f32 = bin.iter().map(|s| s.mask_sum).sum();
-                let norm_scale: f64 = if config.token_normalized_grad_accum {
-                    forward::token_norm_window_scale(bin_mask_sum, window_mask_sum, window_len)
-                        as f64
-                } else {
-                    1.0
-                };
+                let is_window_end = bin_idx + 1 == window_bin_count;
+                let win_min = window_min_idx.unwrap_or(pair_loop_idx);
+                let win_max = window_max_idx.unwrap_or(pair_loop_idx);
 
                 let mut lr_applied_this_step = 0.0_f64;
                 let mut completed_opt_step_this_micro = false;
@@ -624,7 +664,7 @@ pub fn run_training_loop(
                             run_id,
                             epoch,
                             global_step,
-                            pair_loop_idx,
+                            win_min,
                             &shuffled_indices,
                             last_loss_val,
                             run_start_inst,
@@ -677,7 +717,7 @@ pub fn run_training_loop(
                                 run_id,
                                 epoch,
                                 global_step,
-                                pair_loop_idx,
+                                win_min,
                                 &shuffled_indices,
                                 last_loss_val,
                                 run_start_inst,
@@ -836,12 +876,13 @@ pub fn run_training_loop(
                     trainer
                         .save_adapter(&ckpt_path)
                         .context("save pause adapter")?;
+                    let resume_offset = if is_window_end { win_max + 1 } else { win_min };
                     let state = crate::checkpoint_state::CheckpointState {
                         schema: crate::checkpoint_state::CHECKPOINT_SCHEMA.to_string(),
                         run_id: run_id.to_string(),
                         epoch: epoch as u32,
                         global_step,
-                        pair_offset: pair_loop_idx + 1,
+                        pair_offset: resume_offset,
                         shuffled_indices: shuffled_indices.clone(),
                         rng_seed: config.seed,
                         adapter_path: ckpt_path.display().to_string(),
@@ -871,21 +912,24 @@ pub fn run_training_loop(
                     });
                 }
 
-                super::checkpoint_mid::maybe_save_mid_epoch_checkpoint(
-                    trainer,
-                    out,
-                    config,
-                    db_tx,
-                    run_id,
-                    epoch,
-                    global_step,
-                    pair_loop_idx,
-                    &shuffled_indices,
-                    last_loss_val,
-                    run_start_inst,
-                    total_tokens,
-                    total_step_count,
-                )?;
+                if is_window_end {
+                    super::checkpoint_mid::maybe_save_mid_epoch_checkpoint(
+                        trainer,
+                        out,
+                        config,
+                        db_tx,
+                        run_id,
+                        epoch,
+                        global_step,
+                        win_min,
+                        win_max,
+                        &shuffled_indices,
+                        last_loss_val,
+                        run_start_inst,
+                        total_tokens,
+                        total_step_count,
+                    )?;
+                }
 
                 if completed_opt_step_this_micro
                     && optimizer_step_count >= 1

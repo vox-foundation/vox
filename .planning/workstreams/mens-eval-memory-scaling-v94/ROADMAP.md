@@ -2,7 +2,7 @@
 
 **Workstream:** `.planning/workstreams/mens-eval-memory-scaling-v94/`
 **Primary Research SSOT:** [`docs/src/architecture/larger-local-training-candidates-research-2026-11.md`](../../../docs/src/architecture/larger-local-training-candidates-research-2026-11.md)
-**Requirements:** [`REQUIREMENTS.md`](REQUIREMENTS.md) (`22` active requirements across `Phases 547–550`; Phases `551–552` removed)
+**Requirements:** [`REQUIREMENTS.md`](REQUIREMENTS.md) (`30` active requirements across `Phases 547–552`)
 **Numbering:** Continues sequentially after `v9.3` (`Phases 541–546`).
 
 ## Phase Checklist
@@ -11,6 +11,8 @@
 - [x] **Phase 548: Harder Execution-Verified Eval (`heldout_bench_v2`), Verified Corpus Expansion & `0.8B` Canary Proof** (`EVAL-HARD-01..04`, `DATA-VER-01..04`) — *Completed 2026-11-19 (`166` self-verified tasks, `1,012` verified corpus rows, 0 leakage, 5-rung rescore, live `0.8B` canary `3/64 -> 9/64`)*
 - [x] **Phase 549: Safetensors Header Sizing & Multi-Term Recipe-Aware Memory Predictor Recalibration** (`MEM-FIT-01..04`) — *Completed 2026-11-19 (`multi_term` fitted on 11 Metal runs; `mens::tensor` 212 passed, 1 ignored)*
 - [ ] **Phase 550: High-Capacity `Qwen3.8-27B` Recipe (`r64` rsLoRA, Chunked `lm_head`, `seq 2048` & Verified Distillation)** (`CAP-27B-01..04`) — *Post-`PID 34157`; supersedes `Qwen3-32B`*
+- [ ] **Phase 551: Combined Execution + Think Corpus & Full-Ladder (`0.8B`–`9B`) `heldout_bench_v2` Upgrade** (`LADDER-V2-01..04`) — *Unifies `verified_vox_codegen_v2` (`3,338` rows) + `dogfood_v5` `<think>` traces (`467`) + math replay (`128`)*
+- [ ] **Phase 552: HF & GitHub Release Versioning, Model Lifecycle & Cross-Surface Sync** (`VER-REL-01..04`) — *Canonical Git-tag + revision pinning (`main` = latest gated, immutable `vN` tags), dataset versioning, legacy Qwen3 deprecation banners, and federated GitHub (`vox-foundation/*`) + HF Collection/Space sync*
 
 ---
 
@@ -52,3 +54,38 @@
 2. `mens/data/verified_vox_codegen_v2.jsonl` expands (`>= 3,000` compiler+interpreter-verified rows, `0` held-out overlap against `heldout_bench` and `heldout_bench_v2`) via MIT-licensed teacher synthesis routed strictly through `vox_actor_runtime::llm` and gated 100% by `verify_completion_with_harness`.
 3. Fast canary validation on `Qwen/Qwen3.5-0.8B` (`heldout_bench_v2_canary`, `64` tasks) confirms `r64` rsLoRA + chunked `lm_head` + expanded corpus beats the `14.1%` (`9/64`) canary baseline before launching the `27B` run.
 4. Post-`PID 34157`, `Qwen/Qwen3.8-27B@37561816e66b5b9153b1b64c10968c18c1e6f4a0` trains with `rank=64`, `use_rslora=true`, `seq_len=2048`, and `lm_head` LoRA enabled within the calibrated Metal working-set budget and measurably improves strict execution pass rate on `mens/data/heldout_bench_v2/manifest.json` (`166` tasks) with a paired Before/After report in `contracts/reports/`.
+
+### Phase 551: Combined Execution + Think Corpus & Full-Ladder (`0.8B`–`9B`) `heldout_bench_v2` Upgrade
+
+**Depends on:** Phase 550 (and completion of the active `27B` `dogfood_v5` v1 release gate)
+**Requirements:** `LADDER-V2-01..04`
+**Goal:** Organically lift `0.8B`, `2B`, `4B`, and `9B` (whose `v4` checkpoints rescore `21.7%` / `28.3%` / `47.8%` / `54.3%` strict execution on the runnable `v1` subset) onto the 166-task execution-verified `heldout_bench_v2` suite without losing `<think>` reasoning stability, by unifying `mens/data/verified_vox_codegen_v2.jsonl` (`3,338` rows / `2,340` execution-verified) with `dogfood_v5`'s `467` interpreter-verified `<think>` traces and `128` math replay rows (`3,933` rows total), validating first on the `0.8B` / `2B` canary, gating every rung on both `heldout_bench_v2` and the 3×128 paired McNemar collateral check, and syncing verified `v3`/`v2` checkpoints + dataset bundles to Hugging Face.
+**Plans:** 0 plans
+
+Plans:
+
+- [ ] TBD (run `/gsd-plan-phase 551 --ws mens-eval-memory-scaling-v94` to break down)
+
+**Success Criteria:**
+
+1. Deterministic Rust/Vox corpus builder produces `target/dogfood_v6/train.jsonl` (`>= 3,933` rows: `verified_vox_codegen_v2` + `467` execution-verified `<think>` traces + `128` math replay + targeted `vox.repair_trace` rows from failure-funnel gaps) with `0` overlap (`< 0.40` 8-gram Jaccard) against `heldout_bench`, `heldout_bench_v2`, and all three `128`-item reasoning slices, wired into canonical `mens/config/mix.yaml`.
+2. Fast canary rung (`0.8B` then `2B`) trained with chunked `lm_head` passes all blocking `eval-gates-ladder.yaml` checks (including 3×128 paired McNemar `<think>` collateral) AND beats its `v4` strict execution baseline on `heldout_bench_v2` (`166` tasks) before advancing to `4B` and `9B`.
+3. Every promoted rung (`0.8B`, `2B`, `4B`, `9B`) improves strict execution `pass@1` on `heldout_bench_v2` over its `v4` checkpoint (`21.7%` / `28.3%` / `47.8%` / `54.3%`) with zero lowered gate thresholds, recorded in `contracts/reports/mens-ladder-v2-upgrade.json`.
+4. Standalone merged Safetensors + PEFT adapters, updated model cards, `vox-mens-index`, `vox-mens-eval-vox-lang-bench`, and `vox-mens-data-vox-lang` are synced cleanly to Hugging Face.
+
+### Phase 552: HF & GitHub Release Versioning, Model Lifecycle & Cross-Surface Sync
+
+**Depends on:** Phase 551
+**Requirements:** `VER-REL-01..04`
+**Goal:** Establish and automate clean Hugging Face Hub + GitHub (`vox-foundation/*` via `gh`) versioning and lifecycle conventions for continuously retrained models: `main` always tracks the latest gate-passed release while every promoted checkpoint and dataset snapshot gets an immutable Git tag (`v1`, `v2`, `v3`, ...) and 40-char commit SHA recorded in `ladder_index.json`, `contracts/capability/model-manifest.generated.json`, and model/dataset card changelogs; legacy `Qwen3` (`0.6B`–`32B`) Hub repos carry explicit deprecation pointers to the active `Qwen3.5`/`Qwen3.8` ladder; and all Hugging Face surfaces (5 model repos, `vox-mens-index`, `vox-mens-playground` Space, `vox-mens-eval-vox-lang-bench`, `vox-mens-data-vox-lang`, HF Collection) stay synchronized with federated GitHub repos (`vox-foundation/vox`, `vox-foundation/voxlang.org`, `vox-foundation/vox-axis`).
+**Plans:** 0 plans
+
+Plans:
+
+- [ ] TBD (run `/gsd-plan-phase 552 --ws mens-eval-memory-scaling-v94` to break down)
+
+**Success Criteria:**
+
+1. Model & dataset versioning SSOT documented in `docs/src/reference/mens-models.md` (`main` = latest gated release, immutable `vN` tags + commit SHAs for `revision=` pinning, new repo only on base-family change, Collections for grouping, changelog section per card).
+2. All Hugging Face surfaces (`vox-mens-qwen3.5-{0.8b,2b,4b,9b}`, `vox-mens-qwen3.8-27b`, `vox-mens-index`, `vox-mens-playground`, `vox-mens-eval-vox-lang-bench`, `vox-mens-data-vox-lang`, and HF Collection) are live, tagged, and linked with zero 404 dataset/card references; legacy `vox-mens-qwen3-*` repos point cleanly to the current lineup.
+3. Federated GitHub repositories accessible via `gh` (`vox-foundation/vox`, `vox-foundation/voxlang.org`, `vox-foundation/vox-axis`) have synchronized model/eval docs, README links, and release metadata pointing to the canonical Hub index, datasets, and Space.

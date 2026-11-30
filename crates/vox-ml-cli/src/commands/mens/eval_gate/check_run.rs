@@ -4,7 +4,7 @@ use anyhow::Result;
 use std::path::{Path, PathBuf};
 
 use super::io::{read_jsonl_nonempty_lines, read_utf8_path_capped};
-use super::leakage::assert_no_text_leakage;
+use super::leakage::{PreparedBenchIndex, collect_corpus_jsonl_files, load_suite_items};
 use super::policy::load_policy;
 
 /// Gate check result.
@@ -16,14 +16,30 @@ pub struct GateResult {
     pub block: bool,
 }
 
-/// Walk upward from the current working directory looking for `rel`. Used to
-/// locate the repo-relative `mens/data/heldout_bench/manifest.json` (and
-/// sibling corpus directories) regardless of which directory within the
-/// workspace `check_run` happens to be invoked from — `vox mens eval-gate`
-/// is documented to run from the repo root, but tests run from the crate
-/// directory, and this still finds the real file there.
-fn find_upward(rel: &str) -> Option<PathBuf> {
-    let mut dir = std::env::current_dir().ok()?;
+/// All 6 held-out benchmark suites audited by the `eval-gate` leakage firewall
+/// (`GUARD-01`: `heldout_bench`, `heldout_bench_v2`, `heldout_bench_v2_canary`,
+/// `vox_think`, `gsm8k_think`, `math500_think`).
+pub(crate) const HELDOUT_SUITE_RELS: &[(&str, &str)] = &[
+    ("heldout_bench", "mens/data/heldout_bench/manifest.json"),
+    (
+        "heldout_bench_v2",
+        "mens/data/heldout_bench_v2/manifest.json",
+    ),
+    (
+        "heldout_bench_v2_canary",
+        "mens/data/heldout_bench_v2_canary/manifest.json",
+    ),
+    ("vox_think", "mens/data/vox_think/reasoning.jsonl"),
+    ("gsm8k_think", "mens/data/gsm8k_think/reasoning.jsonl"),
+    ("math500_think", "mens/data/math500_think/reasoning.jsonl"),
+];
+
+fn find_upward_from(start: &Path, rel: &str) -> Option<PathBuf> {
+    let mut dir = if start.is_file() {
+        start.parent()?.to_path_buf()
+    } else {
+        start.to_path_buf()
+    };
     loop {
         let candidate = dir.join(rel);
         if candidate.exists() {
@@ -35,79 +51,178 @@ fn find_upward(rel: &str) -> Option<PathBuf> {
     }
 }
 
-/// Task D3 (2026-09-12-mens-end-to-end-completion), part 3: `assert_no_leakage`
-/// (tool-name Jaccard) had zero non-test callers and can't see code-body
-/// leakage anyway. This wires its text-n-gram sibling, `assert_no_text_leakage`,
-/// in as a hard precondition — bench-answer/corpus-completion leakage always
-/// blocks (`block: true`, not policy-gated) regardless of every other gate's
-/// configuration, because a leaked bench invalidates every other gate result
-/// that depends on pass@k. When the bench file can't be found relative to the
-/// current working directory at all (e.g. a packaged binary run outside the
-/// workspace), the precondition can't be evaluated and is reported as
-/// not-applicable rather than failing closed on an environment difference.
+/// Walk upward from the current working directory looking for `rel`. Used to
+/// locate the repo-relative `mens/data/heldout_bench/manifest.json` (and
+/// sibling corpus directories) regardless of which directory within the
+/// workspace `check_run` happens to be invoked from.
+fn find_upward(rel: &str) -> Option<PathBuf> {
+    let cwd = std::env::current_dir().ok()?;
+    find_upward_from(&cwd, rel)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct DirFingerprint {
+struct FileFingerprint {
     path: PathBuf,
-    exists: bool,
-    jsonl_files: Vec<(PathBuf, u64, Option<std::time::SystemTime>)>,
+    len: u64,
+    modified: Option<std::time::SystemTime>,
+    small_hash: Option<[u8; 32]>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct LeakageCacheKey {
-    bench_path: PathBuf,
-    bench_len: u64,
-    bench_modified: Option<std::time::SystemTime>,
-    dirs: Vec<DirFingerprint>,
-}
-
-fn build_leakage_cache_key(bench_path: &Path, corpus_dirs: &[&Path]) -> LeakageCacheKey {
-    let canonical_bench =
-        std::fs::canonicalize(bench_path).unwrap_or_else(|_| bench_path.to_path_buf());
-    let bench_meta = std::fs::metadata(&canonical_bench).ok();
-    let bench_len = bench_meta.as_ref().map_or(0, |m| m.len());
-    let bench_modified = bench_meta.and_then(|m| m.modified().ok());
-
-    let dirs = corpus_dirs
-        .iter()
-        .map(|dir| {
-            let canonical_dir = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
-            let exists = canonical_dir.exists();
-            let mut jsonl_files = Vec::new();
-            if exists && let Ok(rd) = std::fs::read_dir(&canonical_dir) {
-                for entry in rd.flatten() {
-                    let path = entry.path();
-                    if path.extension().and_then(|e| e.to_str()) == Some("jsonl") {
-                        let meta = std::fs::metadata(&path).ok();
-                        let len = meta.as_ref().map_or(0, |m| m.len());
-                        let modified = meta.and_then(|m| m.modified().ok());
-                        jsonl_files.push((path, len, modified));
-                    }
-                }
-            }
-            jsonl_files.sort_by(|a, b| a.0.cmp(&b.0));
-            DirFingerprint {
-                path: canonical_dir,
-                exists,
-                jsonl_files,
-            }
-        })
-        .collect();
-
-    LeakageCacheKey {
-        bench_path: canonical_bench,
-        bench_len,
-        bench_modified,
-        dirs,
+fn fingerprint_file(path: &Path) -> FileFingerprint {
+    let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let meta = std::fs::metadata(&canonical).ok();
+    let len = meta.as_ref().map_or(0, |m| m.len());
+    let modified = meta.and_then(|m| m.modified().ok());
+    let small_hash = if len > 0 && len <= 1_048_576 {
+        std::fs::read(&canonical)
+            .ok()
+            .map(|bytes| vox_crypto::secure_hash(&bytes))
+    } else {
+        None
+    };
+    FileFingerprint {
+        path: canonical,
+        len,
+        modified,
+        small_hash,
     }
 }
 
-static LEAKAGE_CACHE: std::sync::OnceLock<
-    std::sync::Mutex<std::collections::HashMap<LeakageCacheKey, std::result::Result<(), String>>>,
-> = std::sync::OnceLock::new();
+type SuiteIndexCacheMap =
+    std::collections::HashMap<Vec<FileFingerprint>, std::sync::Arc<PreparedBenchIndex>>;
+type FileScanOutcome = std::result::Result<std::result::Result<bool, Vec<(String, f64)>>, String>;
+type FileLeakCacheMap =
+    std::collections::HashMap<(Vec<FileFingerprint>, FileFingerprint), FileScanOutcome>;
 
+static SUITE_INDEX_CACHE: std::sync::OnceLock<std::sync::Mutex<SuiteIndexCacheMap>> =
+    std::sync::OnceLock::new();
+static FILE_LEAK_CACHE: std::sync::OnceLock<std::sync::Mutex<FileLeakCacheMap>> =
+    std::sync::OnceLock::new();
+
+fn extract_manifest_corpus_candidates(doc: &serde_json::Value, out: &mut Vec<String>) {
+    for key in [
+        "train_file",
+        "data_dir",
+        "corpus_path",
+        "dataset_path",
+        "train_data",
+    ] {
+        if let Some(s) = doc.get(key).and_then(|v| v.as_str())
+            && !s.trim().is_empty()
+        {
+            out.push(s.trim().to_string());
+        }
+    }
+    if let Some(argv) = doc.get("launch_argv").and_then(|v| v.as_array()) {
+        let strs: Vec<&str> = argv.iter().filter_map(|x| x.as_str()).collect();
+        let mut i = 0;
+        while i < strs.len() {
+            let arg = strs[i];
+            if matches!(arg, "--data-dir" | "--train-file" | "--input") {
+                if let Some(&val) = strs.get(i + 1)
+                    && !val.trim().is_empty()
+                {
+                    out.push(val.trim().to_string());
+                }
+                i += 2;
+                continue;
+            }
+            for prefix in ["--data-dir=", "--train-file=", "--input="] {
+                if let Some(val) = arg.strip_prefix(prefix)
+                    && !val.trim().is_empty()
+                {
+                    out.push(val.trim().to_string());
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+fn resolve_candidate_path(raw: &str, run_dir: &Path, repo_root: Option<&Path>) -> Option<PathBuf> {
+    let p = Path::new(raw);
+    if p.exists() {
+        return Some(p.to_path_buf());
+    }
+    if p.is_relative() {
+        let from_run = run_dir.join(p);
+        if from_run.exists() {
+            return Some(from_run);
+        }
+        if let Some(root) = repo_root {
+            let from_root = root.join(p);
+            if from_root.exists() {
+                return Some(from_root);
+            }
+        }
+    }
+    None
+}
+
+/// Resolve corpus directories and explicit training JSONL files recorded in
+/// `<run_dir>/training_manifest.json`, `<run_dir>/manifest.json`, and
+/// `<run_dir>/train-record.json` (in addition to default workspace corpus dirs).
+pub(crate) fn resolve_run_corpus_targets(
+    run_dir: Option<&Path>,
+    repo_root: Option<&Path>,
+) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let mut dirs: Vec<PathBuf> = match repo_root {
+        Some(root) => vec![root.join("mens/data"), root.join("target/dogfood")],
+        None => Vec::new(),
+    };
+    let mut files: Vec<PathBuf> = Vec::new();
+
+    if let Some(rd) = run_dir {
+        let mut raw_candidates = Vec::new();
+        for record_name in [
+            "training_manifest.json",
+            "manifest.json",
+            "train-record.json",
+        ] {
+            let path = rd.join(record_name);
+            if path.is_file()
+                && let Ok(content) = read_utf8_path_capped(&path)
+                && let Ok(doc) = serde_json::from_str::<serde_json::Value>(&content)
+            {
+                extract_manifest_corpus_candidates(&doc, &mut raw_candidates);
+            }
+        }
+        for raw in raw_candidates {
+            if let Some(resolved) = resolve_candidate_path(&raw, rd, repo_root) {
+                if resolved.is_file() {
+                    files.push(resolved);
+                } else if resolved.is_dir() {
+                    dirs.push(resolved);
+                }
+            }
+        }
+    }
+
+    (dirs, files)
+}
+
+#[cfg(test)]
 pub(crate) fn check_leakage_precondition(results: &mut Vec<GateResult>) {
+    check_leakage_precondition_for_run(None, results);
+}
+
+pub(crate) fn check_leakage_precondition_for_run(
+    run_dir: Option<&Path>,
+    results: &mut Vec<GateResult>,
+) {
     const BENCH_REL: &str = "mens/data/heldout_bench/manifest.json";
-    let Some(bench_path) = find_upward(BENCH_REL) else {
+    let bench_anchor =
+        find_upward(BENCH_REL).or_else(|| run_dir.and_then(|rd| find_upward_from(rd, BENCH_REL)));
+    check_leakage_precondition_with_anchor(run_dir, bench_anchor, results);
+}
+
+pub(crate) fn check_leakage_precondition_with_anchor(
+    run_dir: Option<&Path>,
+    bench_anchor: Option<PathBuf>,
+    results: &mut Vec<GateResult>,
+) {
+    const BENCH_REL: &str = "mens/data/heldout_bench/manifest.json";
+    let Some(bench_path) = bench_anchor else {
         results.push(GateResult {
             name: "leakage".to_string(),
             passed: true,
@@ -118,44 +233,191 @@ pub(crate) fn check_leakage_precondition(results: &mut Vec<GateResult>) {
         });
         return;
     };
-    // bench_path = <repo_root>/mens/data/heldout_bench/manifest.json
-    let repo_root = bench_path
-        .parent() // heldout_bench
-        .and_then(Path::parent) // mens/data
-        .and_then(Path::parent) // mens
-        .and_then(Path::parent); // repo_root
-    let corpus_dirs: Vec<PathBuf> = match repo_root {
-        Some(root) => vec![root.join("mens/data"), root.join("target/dogfood")],
-        None => vec![],
+    let is_canonical_bench = bench_path.ends_with(Path::new(BENCH_REL));
+    let repo_root = if is_canonical_bench {
+        // bench_path = <repo_root>/mens/data/heldout_bench/manifest.json
+        bench_path
+            .parent() // heldout_bench
+            .and_then(Path::parent) // mens/data
+            .and_then(Path::parent) // mens
+            .and_then(Path::parent) // repo_root
+    } else {
+        None
     };
-    let corpus_dir_refs: Vec<&Path> = corpus_dirs.iter().map(PathBuf::as_path).collect();
 
-    let cache =
-        LEAKAGE_CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
-    let key = build_leakage_cache_key(&bench_path, &corpus_dir_refs);
-    let outcome = {
+    let suites: Vec<(&str, PathBuf)> = match repo_root {
+        Some(root) => {
+            let mut canonical = Vec::with_capacity(HELDOUT_SUITE_RELS.len());
+            let mut missing = Vec::new();
+            for &(name, rel) in HELDOUT_SUITE_RELS {
+                let p = root.join(rel);
+                if p.is_file() {
+                    canonical.push((name, p));
+                } else {
+                    missing.push(format!("{name} ({})", p.display()));
+                }
+            }
+            if !missing.is_empty() {
+                results.push(GateResult {
+                    name: "leakage".to_string(),
+                    passed: false,
+                    message: format!(
+                        "missing required canonical held-out benchmark suite(s): {}",
+                        missing.join(", ")
+                    ),
+                    block: true,
+                });
+                return;
+            }
+            canonical
+        }
+        None => vec![("heldout_bench", bench_path.clone())],
+    };
+
+    let suite_fps: Vec<FileFingerprint> = suites
+        .iter()
+        .map(|(_, path)| fingerprint_file(path))
+        .collect();
+
+    let index_res: std::result::Result<std::sync::Arc<PreparedBenchIndex>, String> = {
+        let cache = SUITE_INDEX_CACHE
+            .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
         let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
-        guard
-            .entry(key)
-            .or_insert_with(|| {
-                assert_no_text_leakage(&bench_path, &corpus_dir_refs).map_err(|e| e.to_string())
-            })
-            .clone()
+        if let Some(existing) = guard.get(&suite_fps) {
+            Ok(std::sync::Arc::clone(existing))
+        } else {
+            let mut all_items = Vec::new();
+            let mut load_err = None;
+            for (suite_name, suite_path) in &suites {
+                match load_suite_items(Some(suite_name), suite_path) {
+                    Ok(items) if is_canonical_bench && items.is_empty() => {
+                        load_err = Some(format!(
+                            "{}: held-out suite `{suite_name}` loaded 0 items",
+                            suite_path.display()
+                        ));
+                        break;
+                    }
+                    Ok(items) => all_items.extend(items),
+                    Err(e) => {
+                        load_err = Some(format!("{}: {e}", suite_path.display()));
+                        break;
+                    }
+                }
+            }
+            match load_err {
+                Some(err) => Err(err),
+                None => {
+                    let built = std::sync::Arc::new(PreparedBenchIndex::from_items(all_items));
+                    guard.insert(suite_fps.clone(), std::sync::Arc::clone(&built));
+                    Ok(built)
+                }
+            }
+        }
     };
 
-    match outcome {
-        Ok(()) => results.push(GateResult {
-            name: "leakage".to_string(),
-            passed: true,
-            message: "no bench-answer / corpus-completion n-gram overlap detected".to_string(),
-            block: true,
-        }),
-        Err(e) => results.push(GateResult {
+    let index = match index_res {
+        Ok(idx) => idx,
+        Err(e) => {
+            results.push(GateResult {
+                name: "leakage".to_string(),
+                passed: false,
+                message: format!("failed to load held-out benchmark suites: {e}"),
+                block: true,
+            });
+            return;
+        }
+    };
+
+    let (corpus_dirs, corpus_files) = resolve_run_corpus_targets(run_dir, repo_root);
+    let dir_refs: Vec<&Path> = corpus_dirs.iter().map(PathBuf::as_path).collect();
+    let file_refs: Vec<&Path> = corpus_files.iter().map(PathBuf::as_path).collect();
+    let jsonl_files = match collect_corpus_jsonl_files(&dir_refs, &file_refs) {
+        Ok(f) => f,
+        Err(e) => {
+            results.push(GateResult {
+                name: "leakage".to_string(),
+                passed: false,
+                message: format!("failed to enumerate corpus JSONL files: {e}"),
+                block: true,
+            });
+            return;
+        }
+    };
+
+    let file_cache =
+        FILE_LEAK_CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    let mut leak_best: std::collections::BTreeMap<String, f64> = std::collections::BTreeMap::new();
+    let mut scan_error: Option<String> = None;
+
+    for path in &jsonl_files {
+        let fp = fingerprint_file(path);
+        let cache_key = (suite_fps.clone(), fp);
+        let outcome = {
+            let guard = file_cache.lock().unwrap_or_else(|e| e.into_inner());
+            guard.get(&cache_key).cloned()
+        };
+        let outcome = match outcome {
+            Some(cached) => cached,
+            None => {
+                let computed = index
+                    .scan_jsonl_file(path)
+                    .map_err(|e| format!("{}: {e}", path.display()));
+                let mut guard = file_cache.lock().unwrap_or_else(|e| e.into_inner());
+                guard.insert(cache_key, computed.clone());
+                computed
+            }
+        };
+
+        match outcome {
+            Ok(Ok(_saw)) => {}
+            Ok(Err(leaks)) => {
+                for (id, score) in leaks {
+                    let entry = leak_best.entry(id).or_insert(0.0);
+                    if score > *entry {
+                        *entry = score;
+                    }
+                }
+            }
+            Err(e) => {
+                scan_error = Some(e);
+                break;
+            }
+        }
+    }
+
+    if let Some(err) = scan_error {
+        results.push(GateResult {
             name: "leakage".to_string(),
             passed: false,
-            message: e,
+            message: err,
             block: true,
-        }),
+        });
+    } else if !leak_best.is_empty() {
+        let details: Vec<String> = leak_best
+            .iter()
+            .map(|(id, sim)| format!("{id} (overlap={sim:.2})"))
+            .collect();
+        results.push(GateResult {
+            name: "leakage".to_string(),
+            passed: false,
+            message: format!(
+                "bench-answer / corpus-completion leakage detected ({} task(s)): {}",
+                leak_best.len(),
+                details.join(", ")
+            ),
+            block: true,
+        });
+    } else {
+        results.push(GateResult {
+            name: "leakage".to_string(),
+            passed: true,
+            message: format!(
+                "no bench-answer / corpus-completion n-gram overlap detected ({} suite(s), {} file(s))",
+                suites.len(),
+                jsonl_files.len()
+            ),
+            block: true,
+        });
     }
 }
 
@@ -164,9 +426,9 @@ pub fn check_run(run_dir: &Path, policy_path: &Path) -> Result<Vec<GateResult>> 
     let policy = load_policy(policy_path)?;
     let mut results = Vec::new();
 
-    // Hard precondition (Task D3): must run before any other gate result is
-    // trusted. Always evaluated, never policy-gated.
-    check_leakage_precondition(&mut results);
+    // Hard precondition (Task D3 + Phase 565 GUARD-01): must run before any
+    // other gate result is trusted. Always evaluated, never policy-gated.
+    check_leakage_precondition_for_run(Some(run_dir), &mut results);
 
     // Trainer writes `training_manifest.json`; `manifest.json` is legacy/hand-written.
     // Prefer the canonical trainer output; fall back to the legacy name for older runs.

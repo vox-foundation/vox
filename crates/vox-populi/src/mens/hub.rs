@@ -9,7 +9,7 @@
 
 use std::path::PathBuf;
 
-use hf_hub::{HFClient, RepoTypeModel, RepoTypeSpace, split_id};
+use hf_hub::{HFClient, RepoTypeDataset, RepoTypeModel, RepoTypeSpace, split_id};
 
 /// Env var name: when set to a truthy value, [`download_model`] refuses to
 /// download and returns an error instead, so a user or CI job can guarantee
@@ -565,6 +565,91 @@ pub async fn upload_space_folder(
     Ok(commit_info
         .commit_oid
         .unwrap_or_else(|| "unknown".to_string()))
+}
+
+/// Upload a staged dataset folder (`README.md`, `dataset_manifest.json`, `data/*.jsonl`, reports)
+/// to a Hugging Face Dataset repository (`RepoTypeDataset`).
+pub async fn upload_dataset_folder(
+    repo_id: &str,
+    folder_path: &std::path::Path,
+    private: bool,
+    commit_message: Option<&str>,
+) -> anyhow::Result<String> {
+    if !folder_path.is_dir() {
+        anyhow::bail!("Dataset folder path {folder_path:?} does not exist or is not a directory");
+    }
+
+    normalize_hf_token_env();
+
+    let client = HFClient::new().map_err(|e| anyhow::anyhow!("hf-hub HFClient::new: {e}"))?;
+    let clean_id = repo_name_without_revision(repo_id);
+    let (owner, name) = split_id(clean_id);
+
+    tracing::info!(
+        repo_id = clean_id,
+        "Checking or creating Hugging Face Dataset repository"
+    );
+    let _ = client
+        .create_repository()
+        .repo_id(clean_id)
+        .repo_type(RepoTypeDataset)
+        .private(private)
+        .exist_ok(true)
+        .send()
+        .await
+        .map_err(|e| anyhow::anyhow!("create or check HF Dataset {clean_id}: {e}"))?;
+
+    let repo = client.dataset(owner, name);
+    let message = commit_message.unwrap_or("Publish Vox Mens dataset bundle");
+
+    let commit_info = repo
+        .upload_folder()
+        .folder_path(folder_path)
+        .commit_message(message)
+        .send()
+        .await
+        .map_err(|e| anyhow::anyhow!("upload Dataset folder {folder_path:?} to {clean_id}: {e}"))?;
+
+    Ok(commit_info
+        .commit_oid
+        .unwrap_or_else(|| "unknown".to_string()))
+}
+
+/// Tag names on a Hugging Face Dataset repository (empty when the repo has none).
+pub async fn list_dataset_tags(repo_id: &str) -> anyhow::Result<Vec<String>> {
+    normalize_hf_token_env();
+    let client = HFClient::new().map_err(|e| anyhow::anyhow!("hf-hub HFClient::new: {e}"))?;
+    let clean_id = repo_name_without_revision(repo_id);
+    let (owner, name) = split_id(clean_id);
+    let refs = client
+        .dataset(owner, name)
+        .list_refs()
+        .send()
+        .await
+        .map_err(|e| anyhow::anyhow!("list refs for dataset {clean_id}: {e}"))?;
+    Ok(refs.tags.into_iter().map(|t| t.name).collect())
+}
+
+/// Create an immutable Git tag on a Hugging Face Dataset repository at `revision` (or `main` head when `None`).
+pub async fn create_dataset_tag(
+    repo_id: &str,
+    tag: &str,
+    revision: Option<&str>,
+    message: &str,
+) -> anyhow::Result<()> {
+    normalize_hf_token_env();
+    let client = HFClient::new().map_err(|e| anyhow::anyhow!("hf-hub HFClient::new: {e}"))?;
+    let clean_id = repo_name_without_revision(repo_id);
+    let (owner, name) = split_id(clean_id);
+    client
+        .dataset(owner, name)
+        .create_tag()
+        .tag(tag)
+        .maybe_revision(revision)
+        .message(message)
+        .send()
+        .await
+        .map_err(|e| anyhow::anyhow!("create tag {tag} on dataset {clean_id}: {e}"))
 }
 
 /// Ensure a Hugging Face Collection exists under `namespace` with the given `title`,
