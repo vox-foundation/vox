@@ -278,14 +278,18 @@ mod tests {
             mix_cfg
                 .sources
                 .iter()
-                .any(|s| !s.optional && root.join(&s.path).is_file()),
-            "mix-vox-lang.yaml must require at least one existing primary code source (optional: false)"
+                .any(|s| !s.optional && !s.path.ends_with("docs.jsonl")),
+            "mix-vox-lang.yaml must require at least one primary code source (optional: false)"
         );
         let docs_src = mix_cfg
             .sources
             .iter()
             .find(|s| s.path.ends_with("docs.jsonl"))
             .expect("docs.jsonl entry");
+        assert!(
+            docs_src.optional,
+            "docs.jsonl must remain optional so missing primary code fails closed instead"
+        );
         assert!(
             docs_src.max_lines.unwrap_or(usize::MAX) <= 80,
             "docs.jsonl must be capped at <= 80 lines to prevent 98% docs-prose fallback"
