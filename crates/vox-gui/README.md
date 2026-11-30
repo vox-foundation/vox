@@ -2,9 +2,9 @@
   README-SYNC-MAP (Satellite Maintainer Contract — vox-foundation/vox-axis):
   1. Separation of Concerns:
      - `vox-foundation/vox-axis` (this file) owns ONLY the Tauri 2 desktop operator workbench (`vox-gui`),
-       the 32 `SURFACE_REGISTRY` views, the `VRBS ROMA` 3D/2.5D codebase simulator, the `AQVAEDUCTUS`
+       the 33 `SURFACE_REGISTRY` views, the `VRBS ROMA` 3D/2.5D codebase simulator, the `AQVAEDUCTUS`
        hydraulic verification cascade, the 4-profile WCAG theme contract, and Local IPC / Remote TOFU TLS transport.
-     - Language syntax, compiler internals, and the 48-row suite status matrix live in `vox-foundation/vox/README.md`.
+     - Language syntax, compiler internals, and the 60-row suite status matrix live in `vox-foundation/vox/README.md`.
      - Public documentation pipeline and `/v1/eval` sandbox docs live in `vox-foundation/voxlang.org/README.md`.
   2. Mirror Parity:
      - Keep `vox-axis/README.md` and `vox/crates/vox-gui/README.md` byte-identical (`./scripts/sync-readme.sh`).
@@ -18,7 +18,7 @@
 
   <p>
     <strong>The native Tauri 2 desktop operator console and spatial codebase simulator for the Vox ecosystem</strong><br />
-    <em>32 catalog-generated workbench surfaces · <code>VRBS ROMA</code> 3D/2.5D codebase simulator · <code>AQVAEDUCTUS</code> hydraulic verification cascade · Local IPC &amp; Remote TOFU TLS · 4 enforced WCAG theme profiles</em>
+    <em>33 catalog-generated workbench surfaces · <code>VRBS ROMA</code> 3D/2.5D codebase simulator · <code>AQVAEDUCTUS</code> hydraulic verification cascade · Local IPC &amp; Remote TOFU TLS · 4 enforced WCAG theme profiles</em>
   </p>
 
   <p>
@@ -40,7 +40,7 @@
 </div>
 
 > [!WARNING]
-> **Last reviewed: 2026-11-10 (`v6.8` / `0.6.0` workspace).** **Vox Axis** (`vox-gui`, launched via `vox gui` or `vox axis`) is an active pre-1.0 research prototype, not production software. All **32 workbench views** are generated from [`contracts/operations/catalog.v1.yaml`](https://github.com/vox-foundation/vox/blob/main/contracts/operations/catalog.v1.yaml) (`SURFACE_REGISTRY`) and verified via Playwright visual and WCAG accessibility gates (`axeViolations: 0`). See [Status](#status) for subsystem maturity.
+> **Last reviewed: 2026-11-19 (`v9.0` / `0.6.0` workspace).** **Vox Axis** (`vox-gui`, launched via `vox gui` or `vox axis`) is an active pre-1.0 research prototype, not production software. All **33 workbench views** are generated from [`contracts/operations/catalog.v1.yaml`](https://github.com/vox-foundation/vox/blob/main/contracts/operations/catalog.v1.yaml) (`SURFACE_REGISTRY`) and verified via Playwright visual and WCAG accessibility gates (`axeViolations: 0`). See [Status](#status) for subsystem maturity.
 
 ---
 
@@ -61,9 +61,9 @@
 1. [Why Axis Exists & Separation of Concerns](#why-axis-exists--separation-of-concerns)
 2. [Architecture & Generated Visual Schematics](#architecture--generated-visual-schematics)
 3. [Highlight Surfaces: `VRBS ROMA` Simulator, `AQVAEDUCTUS` Cascade & 4-Profile Theme & Typography Contract](#highlight-surfaces-vrbs-roma-simulator-aqvaeductus-cascade--4-profile-theme--typography-contract)
-4. [Complete Visual Reference: All 32 `SURFACE_REGISTRY` Screens Explained](#complete-visual-reference-all-32-surface_registry-screens-explained)
+4. [Complete Visual Reference: All 33 `SURFACE_REGISTRY` Screens Explained](#complete-visual-reference-all-33-surface_registry-screens-explained)
    - [Shell Chrome & Navigation (`⌘K` Palette, Wide Sidebar & Compact Rail)](#shell-chrome--navigation-k-palette-wide-sidebar--compact-rail)
-   - [Domain I: Operate (11 Views — Orchestration, Multi-Dock Chat & Governance)](#domain-i-operate-11-views--orchestration-multi-dock-chat--governance)
+   - [Domain I: Operate (12 Views — Orchestration, Multi-Dock Chat & Governance)](#domain-i-operate-12-views--orchestration-multi-dock-chat--governance)
    - [Domain II: Develop (8 Views — `AQVAEDUCTUS` Harness, PTY Console & Code)](#domain-ii-develop-8-views--aqvaeductus-harness-pty-console--code)
    - [Domain III: Knowledge & Socrates Gate (6 Views — Hybrid RAG & SCIENTIA)](#domain-iii-knowledge--socrates-gate-6-views--hybrid-rag--scientia)
    - [Domain IV: Compute / MENS (4 Views — Rust QLoRA Studio & Model Routing)](#domain-iv-compute--mens-4-views--rust-qlora-studio--model-routing)
@@ -86,15 +86,15 @@ Supervising concurrent coding agents, a local RAG knowledge base, and a QLoRA fi
 
 **How Axis solves them:**
 
-- **Catalog-driven surface generation (`SURFACE_REGISTRY`).** `vox ci gui-surface-registry --write` compiles `contracts/operations/catalog.v1.yaml` directly into [`surfaceRegistry.generated.ts`](https://github.com/vox-foundation/vox/blob/main/crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts). Every registered CLI and MCP operation is bound to one of **32 views** or the **`⌘K` Universal Capability Palette** (enforced on every PR by `vox ci gui-surface-coverage`).
+- **Catalog-driven surface generation (`SURFACE_REGISTRY`).** `vox ci gui-surface-registry --write` compiles `contracts/operations/catalog.v1.yaml` directly into [`surfaceRegistry.generated.ts`](https://github.com/vox-foundation/vox/blob/main/crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts). Every registered CLI and MCP operation is bound to one of **33 views** or the **`⌘K` Universal Capability Palette** (enforced on every PR by `vox ci gui-surface-coverage`).
 - **Diegetic spatial telemetry (`VRBS ROMA` & `AQVAEDUCTUS`).** Drawing on Wettel & Lanza's *CodeCity*[^3] and classical Vitruvian cartography[^4], Axis projects topological crate layers (`L0`–`L5`), live git diffs (`+LoC / -LoC`), and active agent patrols onto an interactive isometric metropolis (`LudusSandbox.tsx`) and a 3-tier hydraulic verification cascade (`HarnessRiverPanel.tsx`).
-- **Dual-Mode Transport (`transport.ts`).** The same React 19 bundle runs **100% offline in Local Mode** over in-process Tauri 2 IPC (`window.__TAURI_INTERNALS__.invoke` → local `VoxDb` v97 & `Clavis` keyring) or connects in **Remote Mode** over **TOFU SPKI SHA-256 TLS pinning**[^5] to a headless `vox-orchestrator-d` and GPU mesh node.
+- **Dual-Mode Transport (`transport.ts`).** The same React 19 bundle runs **100% offline in Local Mode** over in-process Tauri 2 IPC (`window.__TAURI_INTERNALS__.invoke` → local `VoxDb` v99 & `Clavis` keyring) or connects in **Remote Mode** over **TOFU SPKI SHA-256 TLS pinning**[^5] to a headless `vox-orchestrator-d` and GPU mesh node.
 
 ### Repository Separation of Concerns
 
 | Concern | Owning Repository | Boundary Contract |
 |:---|:---|:---|
-| **32 GUI views, `VRBS ROMA` simulator, 4-profile CSS token contract, and Playwright visual regression** | [**`vox-foundation/vox-axis`**](https://github.com/vox-foundation/vox-axis) *(this repo)* | `contracts/gui/theme-contract.v1.json`, `contracts/reports/gui-surface-{registry,coverage}.v1.json` |
+| **33 GUI views, `VRBS ROMA` simulator, 4-profile CSS token contract, and Playwright visual regression** | [**`vox-foundation/vox-axis`**](https://github.com/vox-foundation/vox-axis) *(this repo)* | `contracts/gui/theme-contract.v1.json`, `contracts/reports/gui-surface-{registry,coverage}.v1.json` |
 | **`.vox` language grammar, compiler, interpreter, MCP server, `VoxDb`, and MENS trainer** | [**`vox-foundation/vox`**](https://github.com/vox-foundation/vox) | `contracts/operations/catalog.v1.yaml`, `contracts/ipc/`, `contracts/wire/` |
 | **Public Starlight documentation site & `/v1/eval` deterministic browser playground** | [**`vox-foundation/voxlang.org`**](https://github.com/vox-foundation/voxlang.org) | `contracts/documentation/kb-taxonomy.v1.yaml` |
 
@@ -108,17 +108,17 @@ Supervising concurrent coding agents, a local RAG knowledge base, and a QLoRA fi
   <img src="assets/diagrams/axis_dual_mode_architecture.webp" alt="Dual-Mode Transport Architecture: Local Tauri 2 IPC vs Remote TOFU SPKI-Pinned TLS Gateway" width="92%" />
   <p>
     <strong>Single Frontend Bundle, Two Transport Paths (<code>transport.ts</code>)</strong><br />
-    <em>Local Mode calls Rust commands in-process via Tauri 2 IPC against local <code>VoxDb</code> (schema v97) and <code>Clavis</code> with zero network dependency. Remote Mode connects over a Trust-On-First-Use (TOFU) SPKI SHA-256 pinned TLS session to <code>vox-orchestrator-d</code> (<code>vox serve --tls-cert/--tls-key</code>).</em>
+    <em>Local Mode calls Rust commands in-process via Tauri 2 IPC against local <code>VoxDb</code> (schema v99) and <code>Clavis</code> with zero network dependency. Remote Mode connects over a Trust-On-First-Use (TOFU) SPKI SHA-256 pinned TLS session to <code>vox-orchestrator-d</code> (<code>vox serve --tls-cert/--tls-key</code>).</em>
   </p>
 </div>
 
 ### 2. The 5 Workbench Domains & `⌘K` Universal Capability Palette
 
 <div align="center">
-  <img src="assets/diagrams/axis_five_lanes_diagram.webp" alt="Vox Axis 32 Surfaces Organized Across 5 Workbench Domains Around the Command+K Palette" width="92%" />
+  <img src="assets/diagrams/axis_five_lanes_diagram.webp" alt="Vox Axis 33 Surfaces Organized Across 5 Workbench Domains Around the Command+K Palette" width="92%" />
   <p>
-    <strong>5 Workbench Domains · 32 Registered Surfaces · Catalog-Generated Coverage</strong><br />
-    <em>Defined in <a href="https://github.com/vox-foundation/vox/blob/main/crates/vox-gui/ui/src/lib/navigation.ts"><code>navigation.ts</code></a> and <a href="https://github.com/vox-foundation/vox/blob/main/crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts"><code>surfaceRegistry.generated.ts</code></a>: <strong>Operate</strong> (11), <strong>Develop</strong> (8), <strong>Knowledge</strong> (6), <strong>Compute / MENS</strong> (4), and <strong>System &amp; VRBS ROMA</strong> (3).</em>
+    <strong>5 Workbench Domains · 33 Registered Surfaces · Catalog-Generated Coverage</strong><br />
+    <em>Defined in <a href="https://github.com/vox-foundation/vox/blob/main/crates/vox-gui/ui/src/lib/navigation.ts"><code>navigation.ts</code></a> and <a href="https://github.com/vox-foundation/vox/blob/main/crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts"><code>surfaceRegistry.generated.ts</code></a>: <strong>Operate</strong> (12, including <code>gsd</code>), <strong>Develop</strong> (8), <strong>Knowledge</strong> (6), <strong>Compute / MENS</strong> (4), and <strong>System &amp; VRBS ROMA</strong> (3).</em>
   </p>
 </div>
 
@@ -163,18 +163,18 @@ Every `.tsx`, `.ts`, and `.css` file under `crates/vox-gui/ui/src/` is staticall
 
 ---
 
-## Complete Visual Reference: All 32 `SURFACE_REGISTRY` Screens Explained
+## Complete Visual Reference: All 33 `SURFACE_REGISTRY` Screens Explained
 
 ### Shell Chrome & Navigation (`⌘K` Palette, Wide Sidebar & Compact Rail)
 
 | Shell Mode | Real Playwright Capture | Purpose & Key Shortcuts |
 |:---|:---|:---|
-| **Universal `⌘K` Capability Palette**<br/>(`_command-palette.png`) | <img src="assets/screens/_command-palette.png" alt="Command+K Universal Capability Palette" width="360" /> | Hybrid Tantivy BM25 + RRF semantic search over all cataloged CLI operations, MCP tools, and 32 GUI views (`contracts/capabilities/capability-index.v1.json`). Enforces side-effect confirmation gates before running mutating commands. |
+| **Universal `⌘K` Capability Palette**<br/>(`_command-palette.png`) | <img src="assets/screens/_command-palette.png" alt="Command+K Universal Capability Palette" width="360" /> | Hybrid Tantivy BM25 + RRF semantic search over all cataloged CLI operations, MCP tools, and 33 GUI views (`contracts/capabilities/capability-index.v1.json`). Enforces side-effect confirmation gates before running mutating commands. |
 | **Wide Grouped Sidebar & Hidden/Rail Mode**<br/>(`_sidebar-wide.png` / `_sidebar-rail.png`) | <img src="assets/screens/_sidebar-wide.png" alt="Wide Sidebar Mode" width="360" /><br/><img src="assets/screens/_sidebar-rail.png" alt="Sidebar Hidden Restore Pill Mode" width="360" /> | Switches between the 5-domain grouped sidebar (`OPERATE · CHAT`, `AGENTS & RUNS`, `KNOWLEDGE`, `WORKSPACE`, `COMPUTE & SYSTEM`) and collapsed full-canvas mode while pinning the interactive bottom status bar (`ENGINE`, `SPEND`, `MESH`, `ROUTING`, `NEEDS YOU`, `RESEARCH`, `CONFIGURE ▾`). |
 
 ---
 
-### Domain I: Operate (11 Views — Orchestration, Multi-Dock Chat & Governance)
+### Domain I: Operate (12 Views — Orchestration, Multi-Dock Chat & Governance)
 
 <div align="center">
   <img src="assets/tours/axis_operate_lane_tour.webp" alt="Animated WebP tour of all 11 Operate Domain screens in Vox Axis" width="94%" />
@@ -193,6 +193,7 @@ Every `.tsx`, `.ts`, and `.css` file under `crates/vox-gui/ui/src/` is staticall
 | **9** | `approvals`<br/>**Approvals & Diff Gate** | <img src="assets/screens/approvals.png" alt="Approvals Screen" width="340" /> | Human-in-the-loop sign-off queue for privileged shell commands, secret resolutions, and schema migrations with inline `Inspect Diff` previews. | `vox policy`<br/>`vox-orchestrator-mcp` |
 | **10** | `policies`<br/>**Execution & Safety Policies** | <img src="assets/screens/policies.png" alt="Policies Screen" width="340" /> | Inspects terminal allowlists (`contracts/terminal/exec-policy.v1.yaml`), scaling budgets (`contracts/scaling/policy.yaml`), and Socrates confidence thresholds. | `vox shell check`<br/>`vox-scaling-policy` |
 | **11** | `mercatus`<br/>**Mercatus (Token & Cost Market)** | <img src="assets/screens/mercatus.png" alt="Mercatus Cost Screen" width="340" /> | Tracks real-time token spend and battery units (`1 BU = $0.001`) across OpenRouter providers vs. local MENS QLoRA inference savings. | `vox model`<br/>`vox-orchestrator-models` |
+| **12** | `gsd`<br/>**GSD Roadmap & Phase Workbench** | *(Live backend surface under `Agents & Runs`)* | Inspects `.planning/` milestone roadmaps, phase wave plans, and verification artifacts directly inside the Operate lane. | `vox plan`<br/>`vox-orchestrator` |
 
 ---
 
@@ -240,7 +241,7 @@ Every `.tsx`, `.ts`, and `.css` file under `crates/vox-gui/ui/src/` is staticall
 
 | # | `viewKey` & Title | Real Screenshot (`v6.6`) | Why It Exists & What It Does | Backing CLI / Crate |
 |:---|:---|:---|:---|:---|
-| **26** | `mens`<br/>**MENS Corpus & Pipeline Studio** | <img src="assets/screens/mens.png" alt="MENS Corpus and Pipeline Studio Screen" width="340" /> | Pure-Rust (Candle) QLoRA studio across Qwen3 (`0.6B`–`32B`) and 8 domain spokes: `Mix Sources & Auto-DAG`, `Live JSONL Record Inspector & AST Editor` (inline `vox_compiler::parser` verification), and `Ladder Checkpoints & McNemar α=0.05 Gate`. | `vox mens train`<br/>`vox-populi` |
+| **26** | `mens`<br/>**MENS Corpus & Pipeline Studio** | <img src="assets/screens/mens.png" alt="MENS Corpus and Pipeline Studio Screen" width="340" /> | Pure-Rust (Candle) QLoRA studio across Qwen3.5 / Qwen3.8 (`0.8B`–`27B`, [Hub index](https://huggingface.co/brbrainerd/vox-mens-index), [eval dataset](https://huggingface.co/datasets/brbrainerd/vox-mens-eval-vox-lang-bench), [training dataset](https://huggingface.co/datasets/brbrainerd/vox-mens-data-vox-lang)) and domain spokes: `Mix Sources & Auto-DAG`, `Live JSONL Record Inspector & AST Editor` (inline `vox_compiler::parser` verification), and `Ladder Checkpoints & McNemar α=0.05 Gate`. | `vox mens train`<br/>`vox-populi` |
 | **27** | `models`<br/>**Models Router & Leaderboard** | <img src="assets/screens/models.png" alt="Models Router Screen" width="340" /> | Inspects `vox-orchestrator-models` registry scores, OpenRouter `~family-latest` aliases, multi-benchmark priors (`SweBench`, `LiveBench`), and McNemar `eval-compare` leaderboards. | `vox model`<br/>`vox-orchestrator-models` |
 | **28** | `populi`<br/>**Populi Compute Nodes** | <img src="assets/screens/populi.png" alt="Populi Compute Nodes Screen" width="340" /> | Hardware-aware model selector (`select_mens_backend`) over Apple Silicon Metal (`monitor_metal`) and CUDA (`nvidia-smi` `accelerator_free_mb`) with VRAM floor guardrails. | `vox populi`<br/>`vox-populi` |
 | **29** | `oratio`<br/>**Oratio (Speech-to-Code)** | <img src="assets/screens/oratio.png" alt="Oratio Voice Screen" width="340" /> | Grammar-aware speech-to-code capture (`vox-tauri-stt` / `vox-speech`), ASR filler normalization, and spoken-operator lowering. | `vox speech`<br/>`vox-speech` |
@@ -252,7 +253,7 @@ Every `.tsx`, `.ts`, and `.css` file under `crates/vox-gui/ui/src/` is staticall
 | # | `viewKey` & Title | Real Screenshot (`v6.6`) | Why It Exists & What It Does | Backing CLI / Crate |
 |:---|:---|:---|:---|:---|
 | **30** | `settings`<br/>**Settings, Clavis & Theme Contract** | <img src="assets/screens/settings.png" alt="Settings and Theme Contract Screen" width="340" /> | Manages **Clavis** secrets (`vox-secrets`), Local IPC vs. Remote TOFU TLS connection pins, orchestrator concurrency/budget caps, and the **4-Profile Theme Contract** with live DOM WCAG observability (`22/22 Verified`). | `vox secrets`<br/>`vox config` |
-| **31** | `explorer`<br/>**System Explorer (`vox doctor`)** | <img src="assets/screens/explorer.png" alt="Explorer Doctor Screen" width="340" /> | Runs diagnostic probes across toolchain, build-broker shim (`vox-cargo-shim`), `VoxDb` schema baseline (`v97`), and Clavis secret parity. | `vox doctor`<br/>`vox-cli-diagnostics` |
+| **31** | `explorer`<br/>**System Explorer (`vox doctor`)** | <img src="assets/screens/explorer.png" alt="Explorer Doctor Screen" width="340" /> | Runs diagnostic probes across toolchain, build-broker shim (`vox-cargo-shim`), `VoxDb` schema baseline (`v99`), and Clavis secret parity. | `vox doctor`<br/>`vox-cli-diagnostics` |
 | **32** | `gamify`<br/>**`VRBS ROMA` Simulator & Ludus Arena** | <img src="assets/screens/gamify.png" alt="VRBS ROMA Gamify Simulator Screen" width="340" /> | Combines the **`VRBS ROMA` Workspace Civilization & Engineering Simulator** (`WORKSPACE MAP`), `LIVE RIVER · PIPELINE`, `ARENA & QUESTS`, and `BLAKE3 + Ed25519` signed `LEADERBOARD` snapshots. | `vox ludus`<br/>`vox-gamify` |
 
 ---
@@ -263,7 +264,7 @@ The operational benefits of Axis are covered in [Why Axis Exists](#why-axis-exis
 
 | Design Choice | Engineering Cost & Operational Constraint |
 |:---|:---|
-| **Catalog-generated 32-surface registry (`SURFACE_REGISTRY`)** | **Navigation density.** Exposing every CLI/MCP capability produces 32 views across 5 domains; operators rely on the `⌘K` palette and progressive-disclosure tabs rather than memorizing routes. |
+| **Catalog-generated 33-surface registry (`SURFACE_REGISTRY`)** | **Navigation density.** Exposing every CLI/MCP capability produces 33 views across 5 domains; operators rely on the `⌘K` palette and progressive-disclosure tabs rather than memorizing routes. |
 | **Tauri 2 native desktop shell + React 19** | **Platform WebView dependencies.** Building `vox-gui` on Linux requires `libwebkit2gtk-4.1-dev`, so `vox-gui` is excluded from default headless Cargo builds (`default-members = ["crates/vox-cli"]`). |
 | **Enforced 4-profile CSS & font contract (`vox/ui/theme-contract-drift`)** | **Strict styling discipline.** Hardcoded hex literals (`bg-[#120E09]`) or unapproved font stacks fail `vox audit code` with `Severity::Error`; all styling must route through the 22 semantic tokens. |
 | **TOFU SPKI SHA-256 TLS pinning (`Remote Mode`)** | **Manual key rotation.** Rotating a remote `vox-orchestrator-d` TLS certificate requires re-approving the pinned SPKI fingerprint in `Settings → Server`. |

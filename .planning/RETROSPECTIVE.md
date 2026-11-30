@@ -275,6 +275,29 @@
 
 ---
 
+## Milestone: v9.6 — High-Signal Deduplicated Corpus (`dogfood_v7`), Gap-Filled Intelligence, `W-BFD` Packing & 5/5 Gated Ladder Release
+
+**Shipped:** 2026-11-30
+**Phases:** 5 (`Phases 565–569`) | **Requirements:** 21/21 (`100%`)
+
+### What Was Built
+- **Phase 565 (`GUARD-01..04`, `DEDUP-01..04`):** Zero-new-dependency dual-stream lexical AST deduplicator (`vox_compiler::lexer::lex` + `xxh3_128` positional $\alpha$-renaming + `16×4` Tabulation MinHash LSH + Greedy FPS) pruning `92%` of synthetic clones (`3,933 -> 2,070` rows, `-47.4%` rows / `-37.2%` chars), full recovery of all 14 Vox construct floors + `200` real `vox check` `error_correction` pairs, and fail-closed 6-suite 8-gram containment in `eval-gate`.
+- **Phases 566 & 568 (`GAP-01..04`, `PACK-01..02`, `ROUTE-04`):** `vox mens corpus distill-gaps` + `build-v7` (`100%` `Interpreter` + `wrong_stub` anti-tautology verified), `200` `<think> -> .vox` bridge rows, `130` concrete per-statement interpreter state-table traces, `170` 18-domain exact-arithmetic competition-math derivations (`dogfood_v7` `v2`), and `WindowBfdPacker` (`W = 64`) cutting `0.8B` training wall time `56.5%` (`2.30×` faster) and keeping `27B` at `28,492` MiB peak (`-61.2%`).
+- **Phases 567 & 569 (`ROUTE-01..03`, `SYNC-01..03`):** Deterministic Branch B (`CONFIRM_9B_27B_DIRECT`) routing, 5/5 gate-passed Qwen3.5/3.8 Hub promotions (`0.8B v4`, `2B v3`, `4B v2`, `9B v2` `88/166 = 53.0%` + `62.5%` `math500_think`, **`27B v1` `136/166 = 81.9%` + `99.2%` `vox_think`**), immutable dataset tags (`vox-mens-data-vox-lang` `v2`, `vox-mens-eval-vox-lang-bench` `v1`), and `/gsd-code-review --fix` (`CR-01..05`, `WR-01..08`, `IN-02..03`) including persistent same-volume `.hf-stage` hard-link staging and `voxup` macOS `universal-apple-darwin` + `.app` symlink preservation.
+
+### What Worked
+- **Paired Item-by-Item Routing Before Retraining:** Measuring `0.8B` `dogfood_v7` vs `v6` on all `166` `heldout_bench_v2` tasks ($p = 1.000$ at `2.30×` speed) saved ~16 hours of redundant `2B`/`4B` GPU runs and concentrated compute on `9B` and `27B`.
+- **Matching `<think>` Replay Depth to Model Scale:** Replacing 20–50 token 2-bullet math templates with 4-step exact-verified symbolic derivations + interpreter state tables eliminated `<think>` trace compression on `9B` (`39.1% -> 62.5%` `math500_think`) and `27B` (`99.2%` `vox_think`).
+
+### What Was Inefficient
+- Staging multi-hour `27B` Xet uploads inside macOS `/var/folders` (`std::env::temp_dir()`) hit OS `dirhelper` reaping at inline commit time (`os error 2`); moving staging to same-volume `<run_parent>/.hf-stage` with `hard_link` blobs (`FIX-CR-04`) eliminated both the reaper hazard and 54 GB staging copies.
+
+### Patterns Established
+- **Same-Volume Hard-Link Staging (`scratch_for_run` + `stage_immutable_blob`):** Never stage multi-gigabyte ML checkpoints into OS `$TMPDIR` via `fs::copy`; hard-link immutable `.safetensors` into `<run_parent>/.hf-stage` so staging is $O(1)$ and immune to tmp reapers.
+- **Window-Bounded Shuffled-Bin Checkpointing (`FIX-WR-01`):** Any offline/windowed sequence packer that shuffles bins must persist `window_min_idx` on mid-window pause/OOM and advance `pair_offset` to `window_max_idx + 1` only at window completion.
+
+---
+
 ## Cross-Milestone Trends
 
 | Milestone | Shipped | Phases | Plans | Key Theme |
@@ -307,3 +330,5 @@
 | **v8.7** | 2026-11-18 | 6 | — | Workspace-Wide Non-Modal Doc Dock (`vox://open-doc`) & Multi-Surface E2E Closure |
 | **v8.8** | 2026-11-18 | 6 | — | `voxlang.org` Tutorials, Federated KB/OpenWiki & Axis Guide Upgrade |
 | **v8.9** | 2026-11-18 | 7 | — | Adversarial `voxlang.org` Overhaul, Bespoke `.webp` Infographics, Regression Specs & Pre-Merge Review Closure |
+| **v9.0** | 2026-11-19 | 3 | 3 | Frontpage GUI Tour Carousel, `-94.5%` Load-Time Optimization & CV Flywheel (`16/16` reqs) |
+| **v9.6** | 2026-11-30 | 5 | 5 | `dogfood_v7` Structural AST Dedup, Multi-Step Verified `<think>`, `W-BFD` (`2.30×` speedup) & `5/5` Gated `0.8B–27B` Release (`21/21` reqs) |

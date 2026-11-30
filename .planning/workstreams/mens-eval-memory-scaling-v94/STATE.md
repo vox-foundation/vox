@@ -41,3 +41,5 @@ VOX_PLUGINS_DIR=/Users/brbrainerd/dev/vox/target/v94_canary_plugins ./target/rel
 ### Roadmap Evolution
 
 - Phase 550 edited: replaced Qwen3-32B dense check with High-Capacity Qwen3.8-27B recipe (r64 rsLoRA, chunked lm_head, seq 2048, verified distillation)
+- Phase 551 added: Combined Execution + Think Corpus & Full-Ladder (`0.8B`–`9B`) `heldout_bench_v2` Upgrade (`LADDER-V2-01..04`)
+- Phase 552 added: HF & GitHub Release Versioning, Model Lifecycle & Cross-Surface Sync (`VER-REL-01..04`)

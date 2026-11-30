@@ -35,9 +35,21 @@ Scope: `crates/vox-hf-layout/`, `crates/vox-plugin-mens-candle-{core,metal,cuda}
 - [ ] **CAP-27B-03**: Validate `r64` rsLoRA + chunked `lm_head` + expanded corpus on the `Qwen/Qwen3.5-0.8B` `heldout_bench_v2_canary` (`64` tasks) before launching `27B`, beating the `14.1%` (`9/64`) canary baseline *(partial / step-capped at `1800s` / `205` opt steps = `25.7%` of Epoch 1: reached `8.0/64` [`12.5%`, `humaneval-vox` `2/16`] vs `3.0/64` [`4.7%`] base; `-49.8%` Metal memory reduction `18.24 GB -> 9.15 GB` at `seq=1024`)*.
 - [ ] **CAP-27B-04**: Post-`PID 34157`, train `Qwen/Qwen3.8-27B@37561816e66b5b9153b1b64c10968c18c1e6f4a0` with `rank=64`, `use_rslora=true`, `seq_len=2048`, and `lm_head` LoRA within the calibrated Metal working-set budget and beat baseline on `heldout_bench_v2` (`166` tasks) with a Before/After report in `contracts/reports/` *(deferred awaiting live `PID 34157` completion; ready launch command recorded in `STATE.md` and `550-SUMMARY.md`)*.
 
-### Removed / Out-of-Scope (Phases 551–552 removed via `gsd-phase --remove`)
-- `MOE-35B-01..04`: *Removed with Phase `551`* — `Qwen3.6-35B-A3B` MoE trainer support (`qwen3_5_moe`) is unnecessary while dense `Qwen3.8-27B` leads coding benchmarks and `vox-hf-layout` already rejects MoE configs early.
-- `NEXT-80B-01..03`: *Removed with Phase `552`* — `80B`-class `qwen3_next` streaming expert support deferred out of `v9.4`.
+### Full-Ladder Execution + Think Corpus Upgrade (Phase 551)
+- [ ] **LADDER-V2-01**: Build deterministic combined corpus `target/dogfood_v6/train.jsonl` unifying `mens/data/verified_vox_codegen_v2.jsonl` (`3,338` rows / `2,340` execution-verified) with `dogfood_v5`'s `467` interpreter-verified `<think>` traces and `128` math replay rows (plus targeted `vox.repair_trace` rows on weak `heldout_bench_v2` categories), verified `< 0.40` 8-gram Jaccard clean against `heldout_bench`, `heldout_bench_v2`, and all three `128`-item reasoning slices, and wire into canonical `mens/config/mix.yaml`.
+- [ ] **LADDER-V2-02**: Prove strict execution improvement + 3×128 `<think>` McNemar collateral pass on the canary rung (`0.8B` / `2B`) on `mens/data/heldout_bench_v2/manifest.json` (`166` tasks) before advancing up to `4B` and `9B`.
+- [ ] **LADDER-V2-03**: Retrain, evaluate, gate (`eval-gates-ladder.yaml` thresholds untouched), and `merge-qlora` across `0.8B`, `2B`, `4B`, and `9B`, beating each rung's `v4` execution baseline (`21.7%` / `28.3%` / `47.8%` / `54.3%`) and persisting `contracts/reports/mens-ladder-v2-upgrade.json`.
+- [ ] **LADDER-V2-04**: Publish upgraded gated checkpoints, model cards, `vox-mens-index`, `vox-mens-eval-vox-lang-bench`, and `vox-mens-data-vox-lang` to Hugging Face Hub.
+
+### HF & GitHub Release Versioning & Cross-Surface Sync (Phase 552)
+- [ ] **VER-REL-01**: Document and enforce HF versioning policy (`main` = latest gated release, immutable `vN` Git tags + 40-char commit SHAs for `revision=` pinning, separate repo only when base model family changes, dataset `vN` tags, per-card changelog).
+- [ ] **VER-REL-02**: Publish and tag `vox-mens-eval-vox-lang-bench` and `vox-mens-data-vox-lang` as `RepoTypeDataset` repos, link them from `vox-mens-index` and every model card, and sync the HF Collection (`ensure_mens_collection`) + `vox-mens-playground` Space.
+- [x] **VER-REL-03**: Add clear superseding/fallback notice banners on legacy `vox-mens-qwen3-{0.6b,1.7b,4b,8b,14b,32b}` Hub repos pointing users to `vox-mens-index` and the active `Qwen3.5`/`Qwen3.8` lineup without deleting historical weights *(completed 2026-11-25; 6/6 live verified)*.
+- [ ] **VER-REL-04**: Audit and sync all `gh`-accessible GitHub repositories (`vox-foundation/vox`, `vox-foundation/voxlang.org`, `vox-foundation/vox-axis`) so docs, READMEs, and release links match the live Hugging Face index, datasets, and Playground Space.
+
+### Removed / Out-of-Scope (Ex-Phases 551–552 removed via `gsd-phase --remove`)
+- `MOE-35B-01..04`: *Removed* — `Qwen3.6-35B-A3B` MoE trainer support (`qwen3_5_moe`) is unnecessary while dense `Qwen3.8-27B` leads coding benchmarks and `vox-hf-layout` already rejects MoE configs early.
+- `NEXT-80B-01..03`: *Removed* — `80B`-class `qwen3_next` streaming expert support deferred out of `v9.4`.
 
 ## Traceability
 | REQ | Phase |
@@ -46,5 +58,6 @@ Scope: `crates/vox-hf-layout/`, `crates/vox-plugin-mens-candle-{core,metal,cuda}
 | EVAL-HARD-01..04, DATA-VER-01..04 | 548 |
 | MEM-FIT-01..04 | 549 |
 | CAP-27B-01..04 | 550 |
-| MOE-35B-01..04 | Removed (ex-551) |
-| NEXT-80B-01..03 | Removed (ex-552) |
+| LADDER-V2-01..04 | 551 |
+| MOE-35B-01..04 | Removed |
+| NEXT-80B-01..03 | Removed |
