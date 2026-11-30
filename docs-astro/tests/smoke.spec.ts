@@ -142,7 +142,8 @@ test.describe('voxlang.org live site', () => {
       const mainMatch = html.match(/<main[^>]*>([\s\S]*?)<\/main>/i);
       const mainHtml = mainMatch ? mainMatch[1] : html;
       const text = mainHtml
-        .replace(/<[^>]+>/g, ' ')
+        .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+        .replace(/<(?:[^>"']|"[^"]*"|'[^']*')*>/g, ' ')
         .replace(/&lt;/g, '<')
         .replace(/&gt;/g, '>')
         .replace(/&quot;/g, '"')
