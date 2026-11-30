@@ -249,12 +249,87 @@ pub struct BenchTask {
 /// grams used for tool-name near-dup matching above — those compare short
 /// identifiers, this compares multi-line code bodies, so we n-gram over
 /// whitespace-delimited tokens instead of characters.
-const TEXT_NGRAM_SIZE: usize = 8;
+pub const TEXT_NGRAM_SIZE: usize = 8;
 
-/// Jaccard similarity at/above this threshold between a bench answer's
-/// n-grams and a single corpus completion's n-grams is treated as leakage
-/// (the completion is a verbatim or near-verbatim copy of the answer).
-const TEXT_LEAK_THRESHOLD: f64 = 0.5;
+/// Jaccard or 8-gram containment similarity at/above this threshold between a
+/// bench reference item and a corpus row is treated as leakage (fail-closed).
+pub const TEXT_LEAK_THRESHOLD: f64 = 0.5;
+
+/// Vox declaration / statement keywords that distinguish tiny code tasks (such
+/// as `fn ping() to int { return 1 }` in legacy manifests) from short numeric
+/// or symbolic math answers (`"42"`, `"\\frac{14}{3}"`).
+const VOX_CODE_KEYWORDS: &[&str] = &[
+    "fn",
+    "action",
+    "workflow",
+    "query",
+    "mutation",
+    "component",
+    "page",
+    "test",
+    "actor",
+    "type",
+];
+
+/// Returns `true` when `tokens` is shorter than [`TEXT_NGRAM_SIZE`] and lacks
+/// any Vox declaration keyword — e.g. numeric/symbolic math answers like `"42"`
+/// that cannot form an 8-gram and would otherwise false-positive on integer
+/// outputs.
+fn is_short_non_code_answer(tokens: &[String]) -> bool {
+    tokens.len() < TEXT_NGRAM_SIZE
+        && !tokens
+            .iter()
+            .any(|t| VOX_CODE_KEYWORDS.contains(&t.as_str()))
+}
+
+/// Strip a leading `// training_eligible: ...` metadata header line if present
+/// on held-out HumanEval-Vox answers so metadata tokens do not dilute n-grams.
+fn strip_eligibility_header(s: &str) -> &str {
+    let trimmed = s.trim_start();
+    if let Some(rest) = trimmed.strip_prefix("// training_eligible:") {
+        rest.split_once('\n').map_or("", |(_, after)| after)
+    } else {
+        s
+    }
+}
+
+/// Extract `post-</think>` stripped text variants from a completion containing
+/// `<think>...</think>` reasoning blocks. Returns empty vec when no think tags
+/// appear in `text`.
+pub fn strip_think_blocks(text: &str) -> Vec<String> {
+    if !text.contains("</think>") && !text.contains("<think>") {
+        return Vec::new();
+    }
+    let mut out: Vec<String> = Vec::new();
+    if let Some((_, after_last)) = text.rsplit_once("</think>") {
+        let trimmed = after_last.trim();
+        if !trimmed.is_empty() {
+            out.push(trimmed.to_string());
+        }
+    }
+    if text.contains("<think>") && text.contains("</think>") {
+        let mut stripped = String::with_capacity(text.len());
+        let mut rest = text;
+        while let Some(start) = rest.find("<think>") {
+            stripped.push_str(&rest[..start]);
+            let after_open = &rest[start + "<think>".len()..];
+            if let Some(end) = after_open.find("</think>") {
+                rest = &after_open[end + "</think>".len()..];
+            } else {
+                // Unclosed trailing `<think>` block — drop remainder for stripped view;
+                // full-completion 8-gram containment still audits inside `<think>`.
+                rest = "";
+                break;
+            }
+        }
+        stripped.push_str(rest);
+        let trimmed = stripped.trim();
+        if !trimmed.is_empty() && !out.iter().any(|existing| existing == trimmed) {
+            out.push(trimmed.to_string());
+        }
+    }
+    out
+}
 
 /// Lowercase + collapse to whitespace-delimited tokens (drop punctuation-only
 /// noise so formatting differences don't defeat the comparison).
@@ -340,210 +415,638 @@ pub fn load_bench_texts(bench_path: &Path, field: &str) -> Result<Vec<BenchTask>
     Ok(tasks)
 }
 
-/// Overlap of `other` against one bench text, using the adaptive gram size
-/// rule of [`assert_no_text_leakage`] (n = min(8, bench-text tokens)).
-fn bench_overlap(bench_tokens: &[String], other_tokens: &[String]) -> f64 {
+/// Overlap of `other` against one bench text, combining adaptive-`n` Jaccard
+/// and (when `|bench_ngrams| >= 8`) 8-gram containment across both full `other`
+/// and `post-</think>` stripped `other`.
+fn bench_overlap_text(bench_tokens: &[String], other_text: &str) -> f64 {
+    if bench_tokens.is_empty() || is_short_non_code_answer(bench_tokens) {
+        return 0.0;
+    }
+    let other_tokens = tokenize(other_text);
+    if other_tokens.is_empty() {
+        return 0.0;
+    }
     let n = TEXT_NGRAM_SIZE.min(bench_tokens.len());
-    jaccard_ngrams(&word_ngrams(bench_tokens, n), &word_ngrams(other_tokens, n))
+    let bench_grams = word_ngrams(bench_tokens, n);
+    let other_grams = word_ngrams(&other_tokens, n);
+    let mut best = jaccard_ngrams(&bench_grams, &other_grams);
+
+    if n == TEXT_NGRAM_SIZE
+        && bench_grams.len() >= TEXT_NGRAM_SIZE
+        && other_tokens.len() >= TEXT_NGRAM_SIZE
+    {
+        let inter = bench_grams.intersection(&other_grams).count() as f64;
+        let cont = inter / bench_grams.len() as f64;
+        if cont > best {
+            best = cont;
+        }
+    }
+
+    if n == TEXT_NGRAM_SIZE {
+        for stripped in strip_think_blocks(other_text) {
+            let stoks = tokenize(&stripped);
+            if stoks.len() < TEXT_NGRAM_SIZE {
+                continue;
+            }
+            let sgrams = word_ngrams(&stoks, TEXT_NGRAM_SIZE);
+            let inter = bench_grams.intersection(&sgrams).count();
+            if inter == 0 {
+                continue;
+            }
+            let union = bench_grams.len() + sgrams.len() - inter;
+            let jac = if union == 0 {
+                0.0
+            } else {
+                inter as f64 / union as f64
+            };
+            if jac > best {
+                best = jac;
+            }
+            if bench_grams.len() >= TEXT_NGRAM_SIZE {
+                let cont = inter as f64 / bench_grams.len() as f64;
+                if cont > best {
+                    best = cont;
+                }
+            }
+        }
+    }
+
+    best
 }
 
 /// Per-row leakage check for corpus *producers* (synthesis stages): returns
 /// the first bench task whose text overlaps `text` at or above the leakage
 /// threshold, with its overlap score. `None` means the row is safe to emit.
 pub fn leaked_bench_task<'a>(text: &str, bench: &'a [BenchTask]) -> Option<(&'a str, f64)> {
-    let toks = tokenize(text);
     bench.iter().find_map(|task| {
-        let task_tokens = tokenize(&task.answer);
-        if task_tokens.is_empty() {
+        let task_tokens = tokenize(strip_eligibility_header(&task.answer));
+        if task_tokens.is_empty() || is_short_non_code_answer(&task_tokens) {
             return None;
         }
-        let sim = bench_overlap(&task_tokens, &toks);
+        let sim = bench_overlap_text(&task_tokens, text);
         (sim >= TEXT_LEAK_THRESHOLD).then_some((task.id.as_str(), sim))
     })
 }
 
-#[derive(serde::Deserialize)]
-struct CompletionRow {
-    #[serde(default)]
-    response: Option<serde_json::Value>,
-    #[serde(default)]
-    completion: Option<serde_json::Value>,
-    #[serde(default)]
-    vox_code: Option<serde_json::Value>,
+fn push_unique_nonempty(out: &mut Vec<String>, s: &str) {
+    if !s.trim().is_empty() && !out.iter().any(|existing| existing == s) {
+        out.push(s.to_string());
+    }
 }
 
-impl CompletionRow {
-    fn text(&self) -> Option<&str> {
-        self.response
-            .as_ref()
-            .and_then(|v| v.as_str())
-            .or_else(|| self.completion.as_ref().and_then(|v| v.as_str()))
-            .or_else(|| self.vox_code.as_ref().and_then(|v| v.as_str()))
+fn extract_message_content(msg: &serde_json::Value) -> Option<String> {
+    if let Some(s) = msg
+        .get("content")
+        .or_else(|| msg.get("value"))
+        .and_then(|v| v.as_str())
+    {
+        return Some(s.to_string());
     }
+    if let Some(parts) = msg.get("content").and_then(|v| v.as_array()) {
+        let mut joined = String::new();
+        for p in parts {
+            if let Some(t) = p.get("text").and_then(|x| x.as_str()) {
+                if !joined.is_empty() {
+                    joined.push('\n');
+                }
+                joined.push_str(t);
+            }
+        }
+        if !joined.is_empty() {
+            return Some(joined);
+        }
+    }
+    None
+}
+
+/// Extract all distinct assistant completion texts from a training JSONL row
+/// across supported schemas (`response`, `completion`, `output`, `vox_code`,
+/// and assistant turns in `messages`).
+pub(crate) fn extract_row_completions(row: &serde_json::Value) -> Vec<String> {
+    let mut out = Vec::new();
+    for key in ["response", "completion", "output", "vox_code"] {
+        if let Some(s) = row.get(key).and_then(|v| v.as_str()) {
+            push_unique_nonempty(&mut out, s);
+        }
+    }
+    if let Some(msgs) = row.get("messages").and_then(|v| v.as_array()) {
+        for msg in msgs {
+            let role = msg
+                .get("role")
+                .or_else(|| msg.get("from"))
+                .and_then(|r| r.as_str())
+                .unwrap_or("");
+            if (role.eq_ignore_ascii_case("assistant") || role.eq_ignore_ascii_case("gpt"))
+                && let Some(content) = extract_message_content(msg)
+            {
+                push_unique_nonempty(&mut out, &content);
+            }
+        }
+    }
+    out
+}
+
+/// Extract distinct user prompt / instruction texts from a training JSONL row
+/// (`prompt`, `instruction`, `question`, and user turns in `messages`).
+pub(crate) fn extract_row_prompts(row: &serde_json::Value) -> Vec<String> {
+    let mut out = Vec::new();
+    for key in ["prompt", "instruction", "question"] {
+        if let Some(s) = row.get(key).and_then(|v| v.as_str()) {
+            push_unique_nonempty(&mut out, s);
+        }
+    }
+    if let Some(msgs) = row.get("messages").and_then(|v| v.as_array()) {
+        for msg in msgs {
+            let role = msg
+                .get("role")
+                .or_else(|| msg.get("from"))
+                .and_then(|r| r.as_str())
+                .unwrap_or("");
+            if (role.eq_ignore_ascii_case("user") || role.eq_ignore_ascii_case("human"))
+                && let Some(content) = extract_message_content(msg)
+            {
+                push_unique_nonempty(&mut out, &content);
+            }
+        }
+    }
+    out
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct SuiteBenchItem {
+    pub id: String,
+    pub text: String,
+    pub match_prompts_too: bool,
+}
+
+fn format_suite_task_id(suite_name: Option<&str>, id: &str) -> String {
+    match suite_name {
+        Some(suite) if !suite.is_empty() => format!("{suite}:{id}"),
+        _ => id.to_string(),
+    }
+}
+
+/// Load held-out benchmark items from either a `manifest.json` file
+/// (`heldout_bench`, `heldout_bench_v2`, `heldout_bench_v2_canary` — including
+/// `answer` and `test_harness` when substantial) or a reasoning JSONL file
+/// (`vox_think`, `gsm8k_think`, `math500_think` — skipping `< 8`-token numeric
+/// answers like `"42"` cleanly so short numbers never false-positive).
+pub(crate) fn load_suite_items(
+    suite_name: Option<&str>,
+    suite_path: &Path,
+) -> Result<Vec<SuiteBenchItem>> {
+    use std::io::{BufRead, BufReader};
+
+    let ext = suite_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("");
+    if ext.eq_ignore_ascii_case("jsonl") {
+        let file = std::fs::File::open(suite_path)?;
+        let reader = BufReader::new(file);
+        let mut items = Vec::new();
+        for (idx, line) in reader.lines().enumerate() {
+            let line = line?;
+            if line.trim().is_empty() {
+                continue;
+            }
+            let v: serde_json::Value = serde_json::from_str(&line)?;
+            let raw_id = v
+                .get("id")
+                .and_then(|x| x.as_str())
+                .map(ToString::to_string)
+                .unwrap_or_else(|| format!("row_{idx}"));
+            let base_id = format_suite_task_id(suite_name, &raw_id);
+
+            for ans_key in ["answer", "solution", "reference"] {
+                if let Some(ans) = v.get(ans_key).and_then(|x| x.as_str()) {
+                    let toks = tokenize(ans);
+                    // Skip short numeric/symbolic answers (< 8 tokens, e.g. "42") cleanly.
+                    if toks.len() >= TEXT_NGRAM_SIZE
+                        && word_ngrams(&toks, TEXT_NGRAM_SIZE).len() >= TEXT_NGRAM_SIZE
+                    {
+                        let id = if ans_key == "answer" {
+                            base_id.clone()
+                        } else {
+                            format!("{base_id}#{ans_key}")
+                        };
+                        items.push(SuiteBenchItem {
+                            id,
+                            text: ans.to_string(),
+                            match_prompts_too: false,
+                        });
+                    }
+                }
+            }
+
+            let has_program = if let Some(prog) = v.get("program").and_then(|x| x.as_str()) {
+                let toks = tokenize(prog);
+                if toks.len() >= TEXT_NGRAM_SIZE
+                    && word_ngrams(&toks, TEXT_NGRAM_SIZE).len() >= TEXT_NGRAM_SIZE
+                {
+                    items.push(SuiteBenchItem {
+                        id: format!("{base_id}#program"),
+                        text: prog.to_string(),
+                        match_prompts_too: true,
+                    });
+                }
+                true
+            } else {
+                false
+            };
+
+            // For math/word-problem JSONLs (`gsm8k_think`, `math500_think`) whose
+            // answers are single numbers, audit substantive questions (`|ngrams| >= 8`)
+            // so leaked eval problems are caught in either prompts or `<think>` traces.
+            if !has_program && let Some(q) = v.get("question").and_then(|x| x.as_str()) {
+                let toks = tokenize(q);
+                if toks.len() >= TEXT_NGRAM_SIZE
+                    && word_ngrams(&toks, TEXT_NGRAM_SIZE).len() >= TEXT_NGRAM_SIZE
+                {
+                    items.push(SuiteBenchItem {
+                        id: format!("{base_id}#question"),
+                        text: q.to_string(),
+                        match_prompts_too: true,
+                    });
+                }
+            }
+        }
+        return Ok(items);
+    }
+
+    let content = vox_bounded_fs::read_utf8_path_capped(suite_path)?;
+    let v: serde_json::Value = serde_json::from_str(&content)?;
+    let benchmarks = v
+        .get("benchmarks")
+        .and_then(|b| b.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let mut items = Vec::with_capacity(benchmarks.len() * 2);
+    for item in &benchmarks {
+        let Some(raw_id) = item.get("id").and_then(|x| x.as_str()) else {
+            continue;
+        };
+        let base_id = format_suite_task_id(suite_name, raw_id);
+        if let Some(ans) = item
+            .get("answer")
+            .or_else(|| item.get("reference"))
+            .or_else(|| item.get("solution"))
+            .and_then(|x| x.as_str())
+        {
+            let cleaned = strip_eligibility_header(ans);
+            let toks = tokenize(cleaned);
+            if !toks.is_empty() && !is_short_non_code_answer(&toks) {
+                items.push(SuiteBenchItem {
+                    id: base_id.clone(),
+                    text: cleaned.to_string(),
+                    match_prompts_too: false,
+                });
+            }
+        }
+        for harness_key in ["test_harness", "canonical_harness"] {
+            if let Some(harness) = item.get(harness_key).and_then(|x| x.as_str()) {
+                let toks = tokenize(harness);
+                if toks.len() >= TEXT_NGRAM_SIZE
+                    && word_ngrams(&toks, TEXT_NGRAM_SIZE).len() >= TEXT_NGRAM_SIZE
+                {
+                    items.push(SuiteBenchItem {
+                        id: format!("{base_id}#{harness_key}"),
+                        text: harness.to_string(),
+                        match_prompts_too: false,
+                    });
+                }
+            }
+        }
+    }
+    Ok(items)
+}
+
+/// Public helper loading [`BenchTask`] entries from any supported suite file
+/// (`manifest.json` or `reasoning.jsonl`).
+pub fn load_suite_bench_tasks(
+    suite_name: Option<&str>,
+    suite_path: &Path,
+) -> Result<Vec<BenchTask>> {
+    Ok(load_suite_items(suite_name, suite_path)?
+        .into_iter()
+        .map(|it| BenchTask {
+            id: it.id,
+            answer: it.text,
+        })
+        .collect())
 }
 
 struct PreparedBenchTask {
     id: String,
+    n: usize,
     grams: HashSet<String>,
-    best: f64,
+    allow_containment: bool,
+    allow_post_think_jaccard: bool,
+    match_prompts_too: bool,
 }
 
-/// Assert that no bench task's `answer` text is verbatim (or near-verbatim,
-/// by normalized word-8-gram Jaccard overlap) present in any corpus
-/// completion under `corpus_dirs`.
-///
-/// This is the fix for the class of leakage [`assert_no_leakage`] cannot see:
-/// a code corpus doesn't leak by *tool name*, it leaks when a benchmark's
-/// reference solution (or a close paraphrase of it) is itself a training
-/// example — at which point pass@1 measures memorization, not generalization.
-///
-/// Returns `Ok(())` when clean, `Err(...)` naming every leaked task id and
-/// its overlap score otherwise.
-pub fn assert_no_text_leakage(bench_path: &Path, corpus_dirs: &[&Path]) -> Result<()> {
-    use std::collections::{BTreeMap, HashMap};
-    use std::io::{BufRead, BufReader};
+/// Pre-indexed multi-suite benchmark n-gram table for fast per-JSONL-file
+/// scanning and caching.
+pub(crate) struct PreparedBenchIndex {
+    tasks: Vec<PreparedBenchTask>,
+    bench_vocab: HashSet<String>,
+    gram_index: std::collections::BTreeMap<usize, std::collections::HashMap<String, Vec<usize>>>,
+}
 
-    let tasks = load_bench_answers(bench_path)?;
-    let mut prepared: Vec<PreparedBenchTask> = Vec::with_capacity(tasks.len());
-    let mut bench_vocab: HashSet<String> = HashSet::new();
-    let mut gram_index: BTreeMap<usize, HashMap<String, Vec<usize>>> = BTreeMap::new();
+impl PreparedBenchIndex {
+    pub(crate) fn from_items(items: Vec<SuiteBenchItem>) -> Self {
+        use std::collections::{BTreeMap, HashMap};
 
-    for task in tasks {
-        let task_tokens = tokenize(&task.answer);
-        if task_tokens.is_empty() {
-            continue; // empty answer — nothing to compare
+        let mut tasks: Vec<PreparedBenchTask> = Vec::with_capacity(items.len());
+        let mut bench_vocab: HashSet<String> = HashSet::new();
+        let mut gram_index: BTreeMap<usize, HashMap<String, Vec<usize>>> = BTreeMap::new();
+
+        for item in items {
+            let task_tokens = tokenize(strip_eligibility_header(&item.text));
+            if task_tokens.is_empty() || is_short_non_code_answer(&task_tokens) {
+                continue;
+            }
+            let n = TEXT_NGRAM_SIZE.min(task_tokens.len());
+            let grams = word_ngrams(&task_tokens, n);
+            if grams.is_empty() {
+                continue;
+            }
+            // 8-gram containment (`|bench_ngrams ∩ row_ngrams| / |bench_ngrams|`)
+            // applies whenever `|bench_ngrams| >= 8` (true 8-grams).
+            let allow_containment = n == TEXT_NGRAM_SIZE && grams.len() >= TEXT_NGRAM_SIZE;
+            let allow_post_think_jaccard = n == TEXT_NGRAM_SIZE;
+
+            for tok in &task_tokens {
+                bench_vocab.insert(tok.clone());
+            }
+            let ti = tasks.len();
+            let map = gram_index.entry(n).or_default();
+            for g in &grams {
+                map.entry(g.clone()).or_default().push(ti);
+            }
+            tasks.push(PreparedBenchTask {
+                id: item.id,
+                n,
+                grams,
+                allow_containment,
+                allow_post_think_jaccard,
+                match_prompts_too: item.match_prompts_too,
+            });
         }
-        // Gram size adapts to the answer's own length: a short function must
-        // still be caught if it appears verbatim inside a longer completion,
-        // so both sides are n-grammed at the SAME (possibly small) n rather
-        // than a fixed n that would only ever match same-length text.
-        let n = TEXT_NGRAM_SIZE.min(task_tokens.len());
-        let grams = word_ngrams(&task_tokens, n);
-        for tok in &task_tokens {
-            bench_vocab.insert(tok.clone());
+
+        Self {
+            tasks,
+            bench_vocab,
+            gram_index,
         }
-        let ti = prepared.len();
-        let map = gram_index.entry(n).or_default();
-        for g in &grams {
-            map.entry(g.clone()).or_default().push(ti);
-        }
-        prepared.push(PreparedBenchTask {
-            id: task.id,
-            grams,
-            best: 0.0_f64,
-        });
     }
 
-    let mut saw_any_completion = false;
+    fn score_tokens(
+        &self,
+        ctoks: &[String],
+        is_post_think: bool,
+        is_prompt: bool,
+        best: &mut [f64],
+    ) {
+        if ctoks.is_empty() || self.tasks.is_empty() {
+            return;
+        }
+        if (is_post_think || is_prompt) && ctoks.len() < TEXT_NGRAM_SIZE {
+            return;
+        }
+
+        for (&n, gram_map) in &self.gram_index {
+            if (is_post_think || is_prompt) && n < TEXT_NGRAM_SIZE {
+                continue;
+            }
+            let mut hit_indices: Vec<usize> = Vec::new();
+            if ctoks.len() < n {
+                if ctoks.iter().all(|t| self.bench_vocab.contains(t.as_str())) {
+                    let key = ctoks.join("\u{1}");
+                    if let Some(indices) = gram_map.get(&key) {
+                        hit_indices.extend_from_slice(indices);
+                    }
+                }
+            } else {
+                for w in ctoks.windows(n) {
+                    if w.iter().all(|t| self.bench_vocab.contains(t.as_str())) {
+                        let key = w.join("\u{1}");
+                        if let Some(indices) = gram_map.get(&key) {
+                            hit_indices.extend_from_slice(indices);
+                        }
+                    }
+                }
+            }
+            if hit_indices.is_empty() {
+                continue;
+            }
+            hit_indices.sort_unstable();
+            hit_indices.dedup();
+            let comp_grams = word_ngrams(ctoks, n);
+            for ti in hit_indices {
+                let task = &self.tasks[ti];
+                debug_assert_eq!(task.n, n);
+                if is_prompt && (!task.match_prompts_too || !task.allow_containment) {
+                    continue;
+                }
+                let inter = task.grams.intersection(&comp_grams).count();
+                if inter == 0 {
+                    continue;
+                }
+                let mut sim = 0.0_f64;
+                if !is_prompt && (!is_post_think || task.allow_post_think_jaccard) {
+                    let union = task.grams.len() + comp_grams.len() - inter;
+                    if union > 0 {
+                        sim = sim.max(inter as f64 / union as f64);
+                    }
+                }
+                if task.allow_containment && ctoks.len() >= TEXT_NGRAM_SIZE {
+                    let cont = inter as f64 / task.grams.len() as f64;
+                    sim = sim.max(cont);
+                }
+                if sim > best[ti] {
+                    best[ti] = sim;
+                }
+            }
+        }
+    }
+
+    /// Scan a single JSONL file against this benchmark index.
+    /// Returns `Ok(saw_any_completion)` when clean, or `Err(vec_of_leaked_id_and_score)`.
+    pub(crate) fn scan_jsonl_file(
+        &self,
+        path: &Path,
+    ) -> Result<std::result::Result<bool, Vec<(String, f64)>>> {
+        use std::io::{BufRead, BufReader};
+
+        let file = std::fs::File::open(path)?;
+        let reader = BufReader::new(file);
+        let mut best = vec![0.0_f64; self.tasks.len()];
+        let mut saw_any_completion = false;
+        let has_prompt_tasks = self.tasks.iter().any(|t| t.match_prompts_too);
+
+        for line in reader.lines() {
+            let line = line?;
+            if line.trim().is_empty() {
+                continue;
+            }
+            let Ok(row) = serde_json::from_str::<serde_json::Value>(&line) else {
+                continue;
+            };
+            let completions = extract_row_completions(&row);
+            if !completions.is_empty() {
+                saw_any_completion = true;
+            }
+            for text in &completions {
+                let ctoks = tokenize(text);
+                self.score_tokens(&ctoks, false, false, &mut best);
+                for stripped in strip_think_blocks(text) {
+                    let stoks = tokenize(&stripped);
+                    self.score_tokens(&stoks, true, false, &mut best);
+                }
+            }
+            if has_prompt_tasks {
+                for ptext in extract_row_prompts(&row) {
+                    let ptoks = tokenize(&ptext);
+                    self.score_tokens(&ptoks, false, true, &mut best);
+                }
+            }
+        }
+
+        let leaks: Vec<(String, f64)> = self
+            .tasks
+            .iter()
+            .zip(best)
+            .filter(|(_, score)| *score >= TEXT_LEAK_THRESHOLD)
+            .map(|(t, score)| (t.id.clone(), score))
+            .collect();
+
+        if leaks.is_empty() {
+            Ok(Ok(saw_any_completion))
+        } else {
+            Ok(Err(leaks))
+        }
+    }
+}
+
+/// Collect sorted, deduplicated `.jsonl` paths from `corpus_dirs` plus any
+/// explicit `corpus_files` that exist on disk.
+pub(crate) fn collect_corpus_jsonl_files(
+    corpus_dirs: &[&Path],
+    corpus_files: &[&Path],
+) -> Result<Vec<std::path::PathBuf>> {
+    let mut seen = HashSet::new();
+    let mut files = Vec::new();
+
     for dir in corpus_dirs {
-        if !dir.exists() {
+        if !dir.exists() || !dir.is_dir() {
             continue;
         }
         let rd = std::fs::read_dir(dir)?;
         for entry in rd.flatten() {
             let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) != Some("jsonl") {
+            if path.extension().and_then(|e| e.to_str()) != Some("jsonl") || !path.is_file() {
                 continue;
             }
-            let file = std::fs::File::open(&path)?;
-            let reader = BufReader::new(file);
-            for line in reader.lines() {
-                let line = line?;
-                if line.is_empty() {
-                    continue;
-                }
-                let Ok(row) = serde_json::from_str::<CompletionRow>(&line) else {
-                    continue;
-                };
-                let Some(text) = row.text() else {
-                    continue;
-                };
+            let canon = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+            if seen.insert(canon) {
+                files.push(path);
+            }
+        }
+    }
+
+    for &f in corpus_files {
+        if !f.exists() || !f.is_file() {
+            continue;
+        }
+        let canon = std::fs::canonicalize(f).unwrap_or_else(|_| f.to_path_buf());
+        if seen.insert(canon) {
+            files.push(f.to_path_buf());
+        }
+    }
+
+    files.sort();
+    Ok(files)
+}
+
+/// Assert that no item across multiple held-out benchmark suites (`manifest.json`
+/// or `reasoning.jsonl`) leaks into any JSONL file in `corpus_dirs` or
+/// `corpus_files` via symmetric n-gram Jaccard or 8-gram containment (on both
+/// full completions and `post-</think>` stripped completions).
+pub fn assert_no_multi_suite_leakage(
+    suites: &[(&str, &Path)],
+    corpus_dirs: &[&Path],
+    corpus_files: &[&Path],
+) -> Result<()> {
+    let mut all_items = Vec::new();
+    for &(suite_name, suite_path) in suites {
+        if !suite_path.exists() {
+            continue;
+        }
+        let label = (!suite_name.is_empty()).then_some(suite_name);
+        all_items.extend(load_suite_items(label, suite_path)?);
+    }
+    let index = PreparedBenchIndex::from_items(all_items);
+    let jsonl_files = collect_corpus_jsonl_files(corpus_dirs, corpus_files)?;
+
+    let mut saw_any_completion = false;
+    let mut leak_best: std::collections::BTreeMap<String, f64> = std::collections::BTreeMap::new();
+
+    for path in &jsonl_files {
+        match index.scan_jsonl_file(path)? {
+            Ok(saw) => {
+                saw_any_completion |= saw;
+            }
+            Err(leaks) => {
                 saw_any_completion = true;
-                if prepared.is_empty() {
-                    continue;
-                }
-                let ctoks = tokenize(text);
-                if ctoks.is_empty() {
-                    continue;
-                }
-                for (&n, gram_map) in &gram_index {
-                    if ctoks.len() < n {
-                        if ctoks.iter().all(|t| bench_vocab.contains(t.as_str())) {
-                            let key = ctoks.join("\u{1}");
-                            if let Some(indices) = gram_map.get(&key) {
-                                let comp_grams = word_ngrams(&ctoks, n);
-                                for &ti in indices {
-                                    let sim = jaccard_ngrams(&prepared[ti].grams, &comp_grams);
-                                    if sim > prepared[ti].best {
-                                        prepared[ti].best = sim;
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        let mut hit_indices: Vec<usize> = Vec::new();
-                        for w in ctoks.windows(n) {
-                            if w.iter().all(|t| bench_vocab.contains(t.as_str())) {
-                                let key = w.join("\u{1}");
-                                if let Some(indices) = gram_map.get(&key) {
-                                    hit_indices.extend_from_slice(indices);
-                                }
-                            }
-                        }
-                        if !hit_indices.is_empty() {
-                            hit_indices.sort_unstable();
-                            hit_indices.dedup();
-                            let comp_grams = word_ngrams(&ctoks, n);
-                            for ti in hit_indices {
-                                let sim = jaccard_ngrams(&prepared[ti].grams, &comp_grams);
-                                if sim > prepared[ti].best {
-                                    prepared[ti].best = sim;
-                                }
-                            }
-                        }
+                for (id, score) in leaks {
+                    let entry = leak_best.entry(id).or_insert(0.0);
+                    if score > *entry {
+                        *entry = score;
                     }
                 }
             }
         }
     }
 
-    if !saw_any_completion {
-        // No corpus rows found (e.g. corpus not built yet) — nothing to leak
-        // against. Mirrors `assert_no_leakage`'s `corpus_dir.exists()` guard.
+    if !saw_any_completion && leak_best.is_empty() {
         return Ok(());
     }
 
-    let leaks: Vec<(String, f64)> = prepared
-        .into_iter()
-        .filter(|p| p.best >= TEXT_LEAK_THRESHOLD)
-        .map(|p| (p.id, p.best))
-        .collect();
-
-    if !leaks.is_empty() {
-        let details: Vec<String> = leaks
+    if !leak_best.is_empty() {
+        let details: Vec<String> = leak_best
             .iter()
             .map(|(id, sim)| format!("{id} (overlap={sim:.2})"))
             .collect();
         bail!(
             "bench-answer / corpus-completion leakage detected ({} task(s)): {}",
-            leaks.len(),
+            leak_best.len(),
             details.join(", ")
         );
     }
     Ok(())
 }
 
+/// Assert that no bench task's `answer` (or `test_harness`) in `bench_path` is
+/// verbatim or contained (8-gram Jaccard / 8-gram containment, full and
+/// `post-</think>`) in any corpus completion under `corpus_dirs`.
+///
+/// Returns `Ok(())` when clean, `Err(...)` naming every leaked task id and
+/// its overlap score otherwise.
+pub fn assert_no_text_leakage(bench_path: &Path, corpus_dirs: &[&Path]) -> Result<()> {
+    assert_no_multi_suite_leakage(&[("", bench_path)], corpus_dirs, &[])
+}
+
 /// Containment (not Jaccard) leakage check for a whole candidate *file*: the share of a
-/// bench answer's word n-grams that appear in `text`. Jaccard (used by
-/// [`assert_no_text_leakage`] for row-sized completions) dilutes toward 0 when a short
+/// bench answer's word n-grams that appear in `text`. Jaccard dilutes toward 0 when a short
 /// answer is embedded in a long file, so the corpus source-pool guard uses containment.
-/// Same tokenizer and adaptive n as above. Returns the first task at/above
-/// [`TEXT_LEAK_THRESHOLD`] with its score.
+/// Skips short non-code math answers (`< 8` tokens such as `"42"`). Returns the first task
+/// at/above [`TEXT_LEAK_THRESHOLD`] with its score.
 pub fn leaked_bench_task_contained(tasks: &[BenchTask], text: &str) -> Option<(String, f64)> {
     let text_tokens = tokenize(text);
     for task in tasks {
-        let task_tokens = tokenize(&task.answer);
-        if task_tokens.is_empty() {
+        let task_tokens = tokenize(strip_eligibility_header(&task.answer));
+        if task_tokens.is_empty() || is_short_non_code_answer(&task_tokens) {
             continue;
         }
         let n = TEXT_NGRAM_SIZE.min(task_tokens.len());
@@ -895,5 +1398,164 @@ mod tests {
         assert!(msg.contains("short_task"), "missing short_task: {msg}");
         assert!(msg.contains("long_task"), "missing long_task: {msg}");
         assert!(!msg.contains("clean_task"), "unexpected clean_task: {msg}");
+    }
+
+    const STRING_IS_ROTATION_V2: &str = "fn string_is_rotation(a: str, b: str) to bool {\n    if a.len() != b.len() {\n        return false\n    }\n    let doubled: str = a + a\n    return doubled.contains(b)\n}";
+
+    fn build_300_token_think_prefix() -> String {
+        let mut s = String::from("<think>\n");
+        for step in 1..=35 {
+            s.push_str(&format!(
+                "Step {step}: inspect rotation invariants over candidate buffer alpha_{step} and verify index offset delta_{step} remains within slice bounds.\n"
+            ));
+        }
+        s.push_str("</think>\n\n");
+        s
+    }
+
+    #[test]
+    fn containment_catches_20_token_bench_solution_inside_350_token_think_across_all_row_schemas() {
+        let think_prefix = build_300_token_think_prefix();
+        let wrapped_post_think = format!(
+            "{think_prefix}{STRING_IS_ROTATION_V2}\n\nfn unrelated_post_helper(k: int) to int {{\n    let mut acc: int = 0\n    let mut idx: int = 0\n    while idx < k {{\n        acc = acc + idx * 3 + 1\n        idx = idx + 1\n    }}\n    return acc\n}}"
+        );
+        // Verify symmetric Jaccard alone would miss `wrapped_post_think` (`~0.04 << 0.50`).
+        let bench_grams = word_ngrams(&tokenize(STRING_IS_ROTATION_V2), TEXT_NGRAM_SIZE);
+        let full_grams = word_ngrams(&tokenize(&wrapped_post_think), TEXT_NGRAM_SIZE);
+        let sym_jaccard = jaccard_ngrams(&bench_grams, &full_grams);
+        assert!(
+            sym_jaccard < 0.10,
+            "expected symmetric Jaccard dilution < 0.10, got {sym_jaccard:.4}"
+        );
+        assert!(bench_grams.len() >= TEXT_NGRAM_SIZE);
+
+        // Also test unclosed `<think>` (full-completion 8-gram containment path).
+        let unclosed_think = format!(
+            "<think>\n{}\n{STRING_IS_ROTATION_V2}\nStill reasoning about edge cases without closing tag.",
+            think_prefix
+                .replace("<think>\n", "")
+                .replace("</think>\n\n", "")
+        );
+
+        let bench_dir = tempfile::tempdir().unwrap();
+        let bench_path = write_bench(
+            bench_dir.path(),
+            &[("string_is_rotation", STRING_IS_ROTATION_V2)],
+        );
+
+        for (schema_label, row_json) in [
+            (
+                "response_post_think_plus_helper",
+                serde_json::json!({"response": wrapped_post_think}),
+            ),
+            (
+                "output_unclosed_think",
+                serde_json::json!({"output": unclosed_think}),
+            ),
+            (
+                "messages_assistant_only",
+                serde_json::json!({
+                    "messages": [
+                        {"role": "user", "content": "Write string_is_rotation"},
+                        {"role": "assistant", "content": format!("{think_prefix}{STRING_IS_ROTATION_V2}")}
+                    ]
+                }),
+            ),
+        ] {
+            let corpus_dir = tempfile::tempdir().unwrap();
+            std::fs::write(
+                corpus_dir.path().join("train.jsonl"),
+                format!("{row_json}\n"),
+            )
+            .unwrap();
+            let err = assert_no_text_leakage(&bench_path, &[corpus_dir.path()]).expect_err(
+                &format!("schema {schema_label} must fail closed on leaked bench fn"),
+            );
+            assert!(
+                err.to_string().contains("string_is_rotation"),
+                "schema {schema_label} error should name leaked task: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn short_numeric_and_symbolic_math_answers_never_false_positive() {
+        let suite_dir = tempfile::tempdir().unwrap();
+        let math_jsonl = suite_dir.path().join("reasoning.jsonl");
+        let math_rows = [
+            serde_json::json!({
+                "id": "math-short-42",
+                "question": "A regular hexagon has equilateral triangles of perimeter 21 inches; find hexagon perimeter.",
+                "answer": "42"
+            })
+            .to_string(),
+            serde_json::json!({
+                "id": "math-short-frac",
+                "question": "Evaluate common fraction value for a distinct rational expression over non-overlapping polynomials.",
+                "answer": "\\frac{14}{3}"
+            })
+            .to_string(),
+        ]
+        .join("\n")
+            + "\n";
+        std::fs::write(&math_jsonl, math_rows).unwrap();
+
+        let manifest_with_42 = write_bench(suite_dir.path(), &[("manifest_short_42", "42")]);
+
+        let corpus_dir = tempfile::tempdir().unwrap();
+        let train_rows = [
+            serde_json::json!({"response": "42"}).to_string(),
+            serde_json::json!({"output": "<think>\nCompute 6 * 7 = 42.\n</think>\n\n42"}).to_string(),
+            serde_json::json!({
+                "messages": [
+                    {"role": "user", "content": "What is 6 times 7?"},
+                    {"role": "assistant", "content": "<think>\nMultiply six by seven to obtain 42.\n</think>\n\n42"}
+                ]
+            })
+            .to_string(),
+            serde_json::json!({"response": "fn answer_meaning() to int {\n    return 42\n}"}).to_string(),
+        ]
+        .join("\n")
+            + "\n";
+        std::fs::write(corpus_dir.path().join("train.jsonl"), train_rows).unwrap();
+
+        assert_no_multi_suite_leakage(
+            &[
+                ("math500_think", &math_jsonl),
+                ("heldout_bench", &manifest_with_42),
+            ],
+            &[corpus_dir.path()],
+            &[],
+        )
+        .expect("short <8-token numeric/math answers like '42' must never false-positive");
+    }
+
+    #[test]
+    fn clean_distinct_vox_functions_with_think_traces_pass_cleanly() {
+        let bench_dir = tempfile::tempdir().unwrap();
+        let bench_path = write_bench(
+            bench_dir.path(),
+            &[
+                ("string_is_rotation", STRING_IS_ROTATION_V2),
+                ("fn_add", FN_ADD_BODY),
+            ],
+        );
+        let think_prefix = build_300_token_think_prefix();
+        let clean_fn = format!(
+            "{think_prefix}fn rolling_checksum(values: list[int], modulus: int) to int {{\n    let mut acc: int = 1\n    let mut idx: int = 0\n    while idx < values.len() {{\n        acc = (acc * 31 + values[idx].unwrap()) % modulus\n        idx = idx + 1\n    }}\n    return acc\n}}"
+        );
+        let corpus_dir = tempfile::tempdir().unwrap();
+        let row = serde_json::json!({
+            "response": clean_fn,
+            "output": clean_fn,
+            "messages": [
+                {"role": "user", "content": "Implement rolling_checksum"},
+                {"role": "assistant", "content": clean_fn}
+            ]
+        });
+        std::fs::write(corpus_dir.path().join("train.jsonl"), format!("{row}\n")).unwrap();
+
+        assert_no_text_leakage(&bench_path, &[corpus_dir.path()])
+            .expect("clean distinct Vox functions with <think> must pass cleanly");
     }
 }

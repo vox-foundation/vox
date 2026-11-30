@@ -22,8 +22,10 @@ pub use baseline::{
 };
 pub use check_run::{GateResult, check_run};
 pub use leakage::{
-    BenchTask, SplitManifest, assert_no_leakage, assert_no_text_leakage, leaked_bench_task,
-    load_bench_answers, load_bench_texts, load_split_manifest,
+    BenchTask, SplitManifest, TEXT_LEAK_THRESHOLD, TEXT_NGRAM_SIZE, assert_no_leakage,
+    assert_no_multi_suite_leakage, assert_no_text_leakage, leaked_bench_task,
+    leaked_bench_task_contained, load_bench_answers, load_bench_texts, load_split_manifest,
+    load_suite_bench_tasks, strip_think_blocks,
 };
 #[cfg(all(feature = "mens-dei", feature = "gpu"))]
 pub(crate) use legacy::{

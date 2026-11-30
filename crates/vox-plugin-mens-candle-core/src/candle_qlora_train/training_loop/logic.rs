@@ -10,6 +10,15 @@
 use crate::config::LoraTrainingConfig;
 use vox_tensor::data::TrainingPair;
 
+#[path = "packing.rs"]
+pub mod packing;
+
+pub use packing::{
+    PackedTokenLen, W_BFD_WINDOW_SIZE, WindowBfdPacker, build_packed_bin_from_buffered,
+    is_contiguous_doc_runs, pack_epoch_w_bfd, pack_next_fit, pack_window_bfd,
+    packed_local_rope_positions,
+};
+
 pub fn trajectory_weight_for_pair(pair: &TrainingPair, config: &LoraTrainingConfig) -> (f64, bool) {
     // The mixer emits each row once and stamps the source `weight:` as
     // `mix_weight` for the trainer to honor; applied as a per-row loss weight.

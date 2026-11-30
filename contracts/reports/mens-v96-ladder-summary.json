@@ -1,0 +1,274 @@
+{
+  "schema": "mens_v96_ladder_summary_v1",
+  "recorded_at": "2026-11-30T11:30:00Z",
+  "milestone": "v9.6",
+  "workstream": "mens-corpus-intelligence-balance-v96",
+  "phases_completed": [565, 566, 567, 568, 569],
+  "requirements_completed": 21,
+  "requirements_total": 21,
+  "routing_branch": {
+    "verdict": "CONFIRM_9B_27B_DIRECT",
+    "branch": "B",
+    "decision_artifact": "contracts/reports/mens-v96-routing-decision.json",
+    "summary": "0.8B dogfood_v7 + W-BFD (seq_len=2048) matched dogfood_v6 on 166-task heldout_bench_v2 (28/166 vs 29/166, paired McNemar p=1.000) while lifting heldout_bench (82.7% vs 80.8%) and vox_think (+6.3 pp) and cutting wall-clock training time by 56.49% (2.30x faster) and peak Metal memory by 26.01%. Promoted 0.8B v4, retained 2B v3 and 4B v2, refreshed dogfood_v7 v2 with 18 exact-verified multi-step math domains + per-statement Vox trace tables, and confirmed 9B v2 and 27B v1 directly."
+  },
+  "corpus_v7_v2": {
+    "provenance_artifact": "contracts/reports/mens-corpus-v7-provenance.json",
+    "train_jsonl": "target/dogfood_v7/train.jsonl",
+    "blake3": "cf9d8df9a45c7470fb24dbd18c6027df",
+    "rows": 2070,
+    "code_only_rows": 1570,
+    "think_rows": 500,
+    "think_breakdown": {
+      "think_vox_bridge": 200,
+      "vox_reasoning_trace": 130,
+      "math_symbolic_replay_18_domains": 170
+    },
+    "construct_richness_mean": 0.2219,
+    "construct_floors_passed": "14/14",
+    "tail_truncated_rows": 0,
+    "leaked_rows_6_suites": 0,
+    "vs_dogfood_v6": {
+      "v6_rows": 3933,
+      "row_reduction_pct": 47.37,
+      "char_reduction_pct": 37.23,
+      "byte_reduction_pct": 35.03,
+      "synthetic_clones_pruned_pct": 92.0
+    }
+  },
+  "gate_policy": {
+    "path": "mens/config/eval-gates-ladder.yaml",
+    "policy_blake3": "dcb081856e2fa4c8395b157c04a907c4336dea66c6a5c1de95d71674a4ce1a55",
+    "thresholds_lowered": false,
+    "all_5_rungs_passed": true
+  },
+  "huggingface_surfaces": {
+    "collection_slug": "brbrainerd/voxmens-fine-tuned-qwen35-and-qwen38-coding-models-6afabbcd95c64cce971327dd",
+    "collection_item_count": 9,
+    "index_repo": {
+      "repo_id": "brbrainerd/vox-mens-index",
+      "main_commit": "69a5f9bd8059a95dd8208e7815802d8cbdfa6279"
+    },
+    "playground_space": {
+      "repo_id": "brbrainerd/vox-mens-playground",
+      "main_commit": "67c77964a8924f94d642f181789611fec83ec01f",
+      "stage": "RUNNING"
+    },
+    "datasets": [
+      {
+        "repo_id": "brbrainerd/vox-mens-data-vox-lang",
+        "latest_tag": "v2",
+        "tag_oid": "2cd98f2bc8a1214ec7ffa37ec153ef838c16565b",
+        "main_commit": "10ae6316c9371dbb4b8918375b42956dfc19e1cd",
+        "rows": 2070,
+        "corpus_blake3": "cf9d8df9a45c7470fb24dbd18c6027df"
+      },
+      {
+        "repo_id": "brbrainerd/vox-mens-eval-vox-lang-bench",
+        "latest_tag": "v1",
+        "tag_oid": "f5e8a343a05524d016b83fc36791e0342b825163",
+        "main_commit": "7302aa5cdda7dcc3776a14e0969a36f31d9d3aaf",
+        "rows": 172,
+        "answers_withheld": true
+      }
+    ]
+  },
+  "ladder_rungs": [
+    {
+      "size": "0.8B",
+      "repo_id": "brbrainerd/vox-mens-qwen3.5-0.8b",
+      "base_pin": "Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17",
+      "version": "v4",
+      "main_commit": "f00f27833d47ca80b277538f9d9b3c5190c14774",
+      "tag_oid": "0b1af8d486d9f12e3246437a6c2f744b1eff1f66",
+      "corpus": "dogfood_v7 (v1)",
+      "seq_len": 2048,
+      "packing": "W-BFD (W=64)",
+      "optimizer_steps": 306,
+      "wall_secs": 8839.34,
+      "peak_mb": 13341,
+      "final_loss_ema": 0.1386,
+      "heldout_bench_52": { "base_rate": 0.0, "adapter_passed": 43, "total": 52, "adapter_rate": 0.8269, "anti_stub": 1.0, "richness_mean": 0.138 },
+      "heldout_bench_v2_166": {
+        "passed": 28,
+        "total": 166,
+        "rate": 0.1687,
+        "by_category": {
+          "adt_match": "6/20",
+          "algorithm": "3/20",
+          "data_structures": "2/20",
+          "endpoint_handler": "2/10",
+          "function": "5/15",
+          "humaneval-vox": "8/31",
+          "matrix_grid": "1/20",
+          "state_machine": "1/10",
+          "string_parsing": "0/20"
+        }
+      },
+      "reasoning_3x128": {
+        "gsm8k_think": { "post": 0.3594 },
+        "math500_think": { "post": 0.1641 },
+        "vox_think": { "post": 0.2188 },
+        "collateral_pass": true
+      }
+    },
+    {
+      "size": "2B",
+      "repo_id": "brbrainerd/vox-mens-qwen3.5-2b",
+      "base_pin": "Qwen/Qwen3.5-2B@15852e8c16360a2fea060d615a32b45270f8a8fc",
+      "version": "v3",
+      "main_commit": "c7dec2e574e2e88f5804609c81134cecc207ec73",
+      "tag_oid": "3f82bf1511e914a7db5fcbf196fae74246f4dda5",
+      "corpus": "dogfood_v6",
+      "seq_len": 1024,
+      "peak_mb": 22537,
+      "final_loss_ema": 0.1299,
+      "heldout_bench_52": { "adapter_passed": 39, "total": 52, "adapter_rate": 0.75, "anti_stub": 1.0 },
+      "heldout_bench_v2_166": {
+        "passed": 40,
+        "total": 166,
+        "rate": 0.2410,
+        "by_category": {
+          "adt_match": "10/20",
+          "algorithm": "3/20",
+          "data_structures": "2/20",
+          "endpoint_handler": "4/10",
+          "function": "8/15",
+          "humaneval-vox": "9/31",
+          "matrix_grid": "3/20",
+          "state_machine": "1/10",
+          "string_parsing": "0/20"
+        }
+      },
+      "reasoning_3x128": {
+        "gsm8k_think": { "post": 0.5391 },
+        "math500_think": { "post": 0.3359 },
+        "vox_think": { "post": 0.4063 },
+        "collateral_pass": true
+      }
+    },
+    {
+      "size": "4B",
+      "repo_id": "brbrainerd/vox-mens-qwen3.5-4b",
+      "base_pin": "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+      "version": "v2",
+      "main_commit": "660733982495a45cd597590c7b46adaaaaae6c1d",
+      "tag_oid": "b0e1153d1e54d170a36583c529a5853e821786cf",
+      "corpus": "dogfood_v6",
+      "seq_len": 1024,
+      "peak_mb": 42708,
+      "final_loss_ema": 0.1290,
+      "heldout_bench_52": { "adapter_passed": 42, "total": 52, "adapter_rate": 0.8077, "anti_stub": 1.0 },
+      "heldout_bench_v2_166": {
+        "passed": 89,
+        "total": 166,
+        "rate": 0.5361,
+        "by_category": {
+          "adt_match": "17/20",
+          "algorithm": "10/20",
+          "data_structures": "6/20",
+          "endpoint_handler": "7/10",
+          "function": "14/15",
+          "humaneval-vox": "22/31",
+          "matrix_grid": "4/20",
+          "state_machine": "5/10",
+          "string_parsing": "4/20"
+        }
+      },
+      "reasoning_3x128": {
+        "gsm8k_think": { "post": 0.8125 },
+        "math500_think": { "post": 0.5234 },
+        "vox_think": { "post": 0.6719 },
+        "collateral_pass": true
+      }
+    },
+    {
+      "size": "9B",
+      "repo_id": "brbrainerd/vox-mens-qwen3.5-9b",
+      "base_pin": "Qwen/Qwen3.5-9B@c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+      "version": "v2",
+      "main_commit": "bbba2d3961eb1960e272fc963e8be21b86c18d40",
+      "tag_oid": "f7ebd52c517a270898064c95308ae584f0768ea0",
+      "corpus": "dogfood_v7 (v2)",
+      "seq_len": 2048,
+      "packing": "W-BFD (W=64)",
+      "lr": 3.0e-5,
+      "optimizer_steps": 294,
+      "micro_steps": 2350,
+      "wall_secs": 48311.05,
+      "peak_mb": 45865,
+      "final_loss_ema": 0.1352,
+      "avg_val_loss": 0.3511,
+      "heldout_bench_52": { "base_rate": 0.1731, "adapter_passed": 40, "total": 52, "adapter_rate": 0.7692, "anti_stub": 1.0, "richness_mean": 0.1302 },
+      "heldout_bench_v2_166": {
+        "before_v1_passed": 71,
+        "before_v1_rate": 0.4277,
+        "passed": 88,
+        "total": 166,
+        "rate": 0.5301,
+        "delta_pp_vs_v1": 10.24,
+        "by_category": {
+          "adt_match": "16/20",
+          "algorithm": "9/20",
+          "data_structures": "7/20",
+          "endpoint_handler": "6/10",
+          "function": "11/15",
+          "humaneval-vox": "22/31",
+          "matrix_grid": "8/20",
+          "state_machine": "5/10",
+          "string_parsing": "4/20"
+        }
+      },
+      "reasoning_3x128": {
+        "gsm8k_think": { "pre": 0.8438, "post": 0.8281, "gains": 12, "losses": 14, "p_value": 0.4225 },
+        "math500_think": { "pre": 0.5078, "post": 0.6250, "gains": 21, "losses": 6, "p_value": 0.9992 },
+        "vox_think": { "pre": 0.5156, "post": 0.9141, "gains": 54, "losses": 3, "p_value": 1.0 },
+        "pooled_384": { "pre": 0.6224, "post": 0.7891, "gains": 87, "losses": 23, "p_value": 1.0 },
+        "collateral_pass": true
+      }
+    },
+    {
+      "size": "27B",
+      "repo_id": "brbrainerd/vox-mens-qwen3.8-27b",
+      "base_pin": "Qwen/Qwen3.8-27B@37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+      "version": "v1",
+      "main_commit": "332d02fd933906b934ee83f5914f14569a97faf4",
+      "tag_oid": "dbbc727f71864c9d4e621f7f67e9b88d277540f3",
+      "corpus": "dogfood_v7 (v2)",
+      "seq_len": 1024,
+      "packing": "W-BFD (W=64)",
+      "lr": 2.2e-5,
+      "optimizer_steps": 437,
+      "micro_steps": 3490,
+      "wall_secs": 123685.65,
+      "peak_mb": 28492,
+      "peak_mb_vs_unpacked_baseline_73503_pct": -61.24,
+      "final_loss_ema": 0.1827,
+      "avg_val_loss": 0.2985,
+      "heldout_bench_52": { "base_rate": 0.6731, "adapter_passed": 45, "total": 52, "adapter_rate": 0.8654, "anti_stub": 1.0, "richness_mean": 0.1327 },
+      "heldout_bench_v2_166": {
+        "passed": 136,
+        "total": 166,
+        "rate": 0.8193,
+        "by_category": {
+          "adt_match": "19/20",
+          "algorithm": "17/20",
+          "data_structures": "15/20",
+          "endpoint_handler": "9/10",
+          "function": "15/15",
+          "humaneval-vox": "27/31",
+          "matrix_grid": "13/20",
+          "state_machine": "7/10",
+          "string_parsing": "14/20"
+        }
+      },
+      "reasoning_3x128": {
+        "gsm8k_think": { "pre": 0.8438, "post": 0.8516, "gains": 9, "losses": 8, "p_value": 0.6855 },
+        "math500_think": { "pre": 0.5938, "post": 0.6094, "gains": 17, "losses": 15, "p_value": 0.7017 },
+        "vox_think": { "pre": 1.0, "post": 0.9922, "gains": 0, "losses": 1, "p_value": 0.5000 },
+        "pooled_384": { "pre": 0.8125, "post": 0.8177, "gains": 26, "losses": 24, "p_value": 0.6641 },
+        "collateral_pass": true
+      }
+    }
+  ]
+}

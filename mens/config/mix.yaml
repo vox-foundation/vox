@@ -1,91 +1,55 @@
-# Hardened MENS Corpus Mix — vox-lang adapter primary feed (Wave 0-5)
+# Hardened MENS Corpus Mix — vox-lang adapter primary feed (`v9.6` `dogfood_v7` SSOT)
 #
-# This file feeds the vox-lang LoRA adapter ONLY.
-# rust-expert corpus belongs in mix-rust.yaml (separate adapter).
-# agents corpus belongs in mix-agents.yaml (separate adapter).
+# Feeds the `vox-lang` LoRA adapter ONLY (`rust-expert` belongs in `mix-rust.yaml`,
+# `agents` belongs in `mix-agents.yaml`).
 #
-# Sources should all carry meaningful vox-lang signal.
+# Guardrails (`ARCHITECTURE.md` §4 & `FEATURES.md` §4.1–4.4):
+# 1. All 6 staged `v7_*.jsonl` lanes are compiler/harness-verified, AST-deduplicated,
+#    and 6-suite decontaminated (`< 0.35` 5-gram containment, `< 0.40` 8-gram Jaccard/containment).
+# 2. Primary `v7` lanes are `optional: false` (strict fail-closed).
+# 3. Grounded documentation Q&A (`v7_docs_idiom_qa.jsonl`) is strictly capped at `max_lines: 80`.
+# 4. Deterministic `dedup: true`, `seed: 96`, and explicit exclusion of `vox_rust_expert_cross` & `vox_speech`.
 
 sources:
-  # PRIMARY: validated pairs (`vox mens corpus pairs` → target/dogfood/train.jsonl).
-  # NOT optional: if this is missing the entire vox-lang adapter has no signal.
-  # Strict-mix guarantee: if the pairs file is missing OR emits zero rows,
-  # the corpus mix step fails closed instead of silently producing an empty corpus.
-  # Nothing copies the mix output back over this file (a mix config may not list
-  # its own `output:` as a source; MixConfigSchema::load rejects it).
-  - path: target/dogfood/train.jsonl
-    weight: 6.0                   # Validated mixed (GOLDEN / Wave 0–4 combined)
+  - path: mens/data/mix_sources/v7_codegen_verified.jsonl
+    weight: 1.0
     optional: false
 
-  - path: mens/data/mix_sources/rust_source.jsonl
-    weight: 2.0                   # Human-mined Rust workspace code (GOLDEN / Wave 0)
-    max_lines: 12000              # Hard cap: deterministic ~12k lines per run
-    optional: true
+  - path: mens/data/mix_sources/v7_think_vox_bridge.jsonl
+    weight: 1.0
+    optional: false
 
-  # Docs are capped so code rows carry most of the effective weight (rows x
-  # weight; the trainer applies mix_weight as a per-row loss weight). Measured
-  # 2026-09-22 on a fresh extract: docs.jsonl = 6,016 rows (4,097 of them
-  # docs/src/architecture), pairs = 883 rows after dedup (738 code, 145 docs).
-  # Uncapped, docs were 72% of rows and ~54% of effective weight, code ~38%.
-  # With the caps below: code ~62%, docs ~31%, research ~7% of effective weight.
-  # sample_rate spreads the sample over every docs directory (file order is by
-  # directory, so max_lines alone would keep adr/..how-to/ and drop reference/);
-  # max_lines makes the count a hard ceiling. Both are deterministic (mix seed).
-  - path: mens/data/mix_sources/docs.jsonl
-    weight: 1.0                   # Human-mined documentation Q&A
-    sample_rate: 0.25             # ~1,500 of 6,016 rows, spread across directories
-    max_lines: 1500
-    optional: true
+  - path: mens/data/mix_sources/v7_error_correction.jsonl
+    weight: 1.0
+    optional: false
 
-  - path: target/dogfood/mutated_vox.jsonl
-    weight: 1.5                   # Structural AST mutations — pure vox-lang signal
-    # Produced by: `vox mens corpus mutate --source-dir examples/golden --count 5000 --output target/dogfood/mutated_vox.jsonl`
-    optional: true
+  - path: mens/data/mix_sources/v7_vox_reasoning_trace.jsonl
+    weight: 1.0
+    optional: false
 
-  - path: mens/data/mix_sources/back_translated.jsonl
-    weight: 3.0                   # Back-translated instructions over compile-clean human code (vox_codegen)
-    # Produced by: `vox mens corpus back-translate --apply` (spend-gated; dry-run by default)
-    optional: true
+  - path: mens/data/mix_sources/v7_math_symbolic_replay.jsonl
+    weight: 1.0
+    optional: false
 
-  - path: mens/data/mix_sources/rft_vox.jsonl
-    weight: 1.5                   # Rejection-sampled, compiler/@test-verified completions (vox_codegen)
-    # Produced by: `vox mens corpus rft --apply` (spend-gated; dry-run by default)
-    optional: true
+  - path: mens/data/mix_sources/v7_docs_idiom_qa.jsonl
+    weight: 1.0
+    max_lines: 80
+    optional: false
 
-  - path: mens/data/research-lane-sft.jsonl
-    weight: 1.0                   # Research domain warm-up
-    # 1,000 generated rows with one instruction and mislabeled relations
-    # (audit 2026-09-20 §2.4); capped at half until the generator is fixed.
-    max_lines: 500
-    optional: true
-
-  - path: mens/data/synthetic.jsonl
-    weight: 0.5
-    sample_rate: 0.1
-    optional: true
-
-  # Real tool traces go here once harvested from orchestrator session captures.
-  # Schema: ToolTraceRecord (task_prompt, tool_name, arguments_json, result_json,
-  #   success, optional followup_text) — see mix.example.yaml and vox-corpus ToolTraceRecord.
-  #
-  # Source: orchestrator session captures under target/dogfood/ (real tool
-  # invocations from `vox-orchestrator-d` runs).  Promote into the mix with
-  # `vox populi corpus extract` — NOT `vox mens corpus generate`, which only
-  # produces synthetic pairs to mens/data/synthetic.jsonl.
-  # DO NOT reference tool_traces.example.jsonl — that file is a 1-row stub ({}).
+  # Disabled placeholder until live orchestrator tool session traces are promoted.
   - path: mens/data/tool_traces.jsonl
-    weight: 0.0                   # Disabled until real session traces are captured
+    weight: 0.0
     record_format: tool_trace
     optional: true
 
 output: target/dogfood/train_mixed.jsonl
-dedup: true                          # Drop rows whose prompt+response hash already emitted
+dedup: true
+seed: 96
 include_lanes:
   - vox_codegen
   - vox_tooling
   - vox_docs_qa
   - vox_lang_tier_b
-  - vox_research_expert          # Research-domain SFT pairs from research_gen.rs
 exclude_lanes:
   - vox_speech
-  - vox_rust_expert_cross    # Rust-flavoured — belongs in mix-rust.yaml only
+  - vox_rust_expert_cross

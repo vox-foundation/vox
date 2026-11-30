@@ -170,6 +170,7 @@ fn index_sections_in_spec_order() {
             "Available models",
             "Which model should I use",
             "Held-out pass@1 by size",
+            "Evaluation & organic flywheel",
             "Links"
         ]
     );

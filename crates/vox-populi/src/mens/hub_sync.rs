@@ -733,7 +733,7 @@ pub async fn ensure_ladder_repos(
         if remote_matches {
             continue;
         }
-        let tmp = crate::mens::hub_cards_push::scratch("reserve", size)?;
+        let tmp = crate::mens::hub_cards_push::scratch_for_run(Some(&run_dir), "reserve", size)?;
         std::fs::write(tmp.path().join("README.md"), &card)?;
         std::fs::write(tmp.path().join("MODEL_CARD.md"), &card)?;
         for asset in assets {
@@ -753,6 +753,26 @@ pub async fn ensure_ladder_repos(
         reserved.push(repo_id);
     }
     Ok(reserved)
+}
+
+/// Hard-link immutable weight/tokenizer blobs onto `dst` when on the same volume,
+/// falling back cleanly to `std::fs::copy` across filesystems.
+fn stage_immutable_blob(src: &Path, dst: &Path) -> Result<()> {
+    if let Some(parent) = dst.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    if dst.symlink_metadata().is_ok() {
+        let _ = std::fs::remove_file(dst);
+    }
+    std::fs::hard_link(src, dst)
+        .or_else(|_| std::fs::copy(src, dst).map(|_| ()))
+        .with_context(|| format!("stage blob {} -> {}", src.display(), dst.display()))
+}
+
+fn is_immutable_hub_blob(rel_path: &str) -> bool {
+    rel_path.ends_with(".safetensors")
+        || rel_path == "tokenizer.json"
+        || rel_path.ends_with("/tokenizer.json")
 }
 
 /// True when an evidence JSON file is a placeholder (`{}`, `[]`, null, or whitespace).
@@ -856,15 +876,19 @@ pub fn stage_publish_bundle(
 
     let mut staged_rel_paths = Vec::<String>::new();
 
-    // 1. Copy complete merged checkpoint when gate passed + merge exists (REL-04),
-    //    AND always keep the trained Candle adapter safetensors in bundle root.
+    // 1. Hard-link (or copy across volumes) complete merged checkpoint when gate passed +
+    //    merge exists (REL-04), AND always keep the trained Candle adapter safetensors in bundle root.
     if distribute_merged {
         for (src, rel) in &merged_files {
             let dst = stage_dir.join(rel);
             if let Some(parent) = dst.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            std::fs::copy(src, &dst)?;
+            if is_immutable_hub_blob(rel) {
+                stage_immutable_blob(src, &dst)?;
+            } else {
+                std::fs::copy(src, &dst)?;
+            }
             staged_rel_paths.push(rel.clone());
         }
     }
@@ -878,7 +902,7 @@ pub fn stage_publish_bundle(
             .iter()
             .any(|existing| existing == adapter_name)
         {
-            std::fs::copy(adapter_src, &dst)?;
+            stage_immutable_blob(adapter_src, &dst)?;
             staged_rel_paths.push(adapter_name.to_string());
         }
     }
@@ -942,7 +966,9 @@ pub fn stage_publish_bundle(
         if let Some(parent) = dst.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        if rel.ends_with(".json")
+        if is_immutable_hub_blob(rel) {
+            stage_immutable_blob(&src, &dst)?;
+        } else if rel.ends_with(".json")
             && let Ok(raw) = std::fs::read_to_string(&src)
             && let Ok(mut parsed) = serde_json::from_str::<serde_json::Value>(&raw)
         {
@@ -1143,13 +1169,18 @@ pub fn stage_publish_bundle_spoke(
         ] {
             let src = stage_dir.join(file_name);
             if src.is_file() {
-                std::fs::copy(&src, sp_dir.join(file_name)).with_context(|| {
-                    format!(
-                        "failed to stage spoke artifact {} -> {}",
-                        src.display(),
-                        sp_dir.join(file_name).display()
-                    )
-                })?;
+                let dst = sp_dir.join(file_name);
+                if is_immutable_hub_blob(file_name) {
+                    stage_immutable_blob(&src, &dst)?;
+                } else {
+                    std::fs::copy(&src, &dst).with_context(|| {
+                        format!(
+                            "failed to stage spoke artifact {} -> {}",
+                            src.display(),
+                            dst.display()
+                        )
+                    })?;
+                }
                 let bytes = std::fs::read(&src)?;
                 let blake3 = vox_crypto::hash_fast_hex(&bytes);
                 let rel_slash = rel.to_string_lossy().replace('\\', "/");
@@ -1308,71 +1339,60 @@ pub async fn publish_adapter_run_dir_with_spoke(
     let ns_env = std::env::var(NAMESPACE_ENV).ok();
     let ns = hub_repo::resolve_namespace(namespace.or(ns_env.as_deref()))?;
 
-    let stage_root = std::env::temp_dir().join(format!(
-        "vox-mens-hf-stage-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0)
-    ));
-    let res = async {
-        let local_manifest =
-            stage_publish_bundle_spoke(run_dir, &stage_root, force_ungated, &ns, spoke)?;
-        let repo_id = hub_repo::repo_id_for_size(&ns, &local_manifest.base_pin)?;
-        let model_label = hub_repo::model_label_for(&local_manifest.base_pin);
+    let stage_guard =
+        crate::mens::hub_cards_push::scratch_for_run(Some(run_dir), "publish", "bundle")?;
+    let stage_root = stage_guard.path();
+    let local_manifest =
+        stage_publish_bundle_spoke(run_dir, stage_root, force_ungated, &ns, spoke)?;
+    let repo_id = hub_repo::repo_id_for_size(&ns, &local_manifest.base_pin)?;
+    let model_label = hub_repo::model_label_for(&local_manifest.base_pin);
 
-        // HFPUB-04: idempotent hash-skip when remote manifest matches.
-        if let Ok(Some(remote_manifest)) = fetch_remote_sync_manifest(&repo_id).await
-            && manifests_match(&local_manifest, &remote_manifest)
-        {
-            // Legacy repos published before versioning have no tag: baseline them as v1
-            // at the current head so every published state is addressable (HFVER-01).
-            if list_repo_tags(&repo_id).await.is_ok_and(|t| t.is_empty()) {
-                let msg = format!(
-                    "Baseline version of VoxMens {model_label} adapter ({})",
-                    local_manifest.gate_status
-                );
-                create_repo_tag(&repo_id, "v1", None, &msg).await?;
-            }
-            return Ok(PublishOutcome::SkippedUnchanged {
-                repo_id,
-                size: local_manifest.size,
-            });
+    // HFPUB-04: idempotent hash-skip when remote manifest matches.
+    if let Ok(Some(remote_manifest)) = fetch_remote_sync_manifest(&repo_id).await
+        && manifests_match(&local_manifest, &remote_manifest)
+    {
+        // Legacy repos published before versioning have no tag: baseline them as v1
+        // at the current head so every published state is addressable (HFVER-01).
+        if list_repo_tags(&repo_id).await.is_ok_and(|t| t.is_empty()) {
+            let msg = format!(
+                "Baseline version of VoxMens {model_label} adapter ({})",
+                local_manifest.gate_status
+            );
+            create_repo_tag(&repo_id, "v1", None, &msg).await?;
         }
-
-        let commit_msg = format!(
-            "Publish VoxMens {model_label} adapter ({})",
-            local_manifest.gate_status
-        );
-        let commit_oid =
-            upload_model_folder(&repo_id, &stage_root, private, Some(&commit_msg)).await?;
-        let tags = list_repo_tags(&repo_id).await.unwrap_or_default();
-        let version = next_version_tag(&tags);
-        let tag_msg = format!(
-            "{commit_msg}; corpus {}; loss {}",
-            local_manifest.corpus_hash,
-            local_manifest
-                .final_loss
-                .map_or_else(|| "n/a".to_string(), |l| format!("{l:.4}"))
-        );
-        let tag_rev = (commit_oid != "unknown").then_some(commit_oid.as_str());
-        create_repo_tag(&repo_id, &version, tag_rev, &tag_msg)
-            .await
-            .with_context(|| {
-                format!("commit {commit_oid} was uploaded to {repo_id} but could not be tagged")
-            })?;
-        Ok(PublishOutcome::Uploaded {
+        return Ok(PublishOutcome::SkippedUnchanged {
             repo_id,
             size: local_manifest.size,
-            commit_oid,
-            gate_status: local_manifest.gate_status,
-            version,
-        })
+        });
     }
-    .await;
-    let _ = std::fs::remove_dir_all(&stage_root);
-    res
+
+    let commit_msg = format!(
+        "Publish VoxMens {model_label} adapter ({})",
+        local_manifest.gate_status
+    );
+    let commit_oid = upload_model_folder(&repo_id, stage_root, private, Some(&commit_msg)).await?;
+    let tags = list_repo_tags(&repo_id).await.unwrap_or_default();
+    let version = next_version_tag(&tags);
+    let tag_msg = format!(
+        "{commit_msg}; corpus {}; loss {}",
+        local_manifest.corpus_hash,
+        local_manifest
+            .final_loss
+            .map_or_else(|| "n/a".to_string(), |l| format!("{l:.4}"))
+    );
+    let tag_rev = (commit_oid != "unknown").then_some(commit_oid.as_str());
+    create_repo_tag(&repo_id, &version, tag_rev, &tag_msg)
+        .await
+        .with_context(|| {
+            format!("commit {commit_oid} was uploaded to {repo_id} but could not be tagged")
+        })?;
+    Ok(PublishOutcome::Uploaded {
+        repo_id,
+        size: local_manifest.size,
+        commit_oid,
+        gate_status: local_manifest.gate_status,
+        version,
+    })
 }
 
 /// Blocking wrapper around [`publish_adapter_run_dir`] for synchronous CLI / gate hooks.
@@ -1955,8 +1975,11 @@ pub fn size_in_scope(size: &str, only: Option<&str>) -> bool {
     let want = ["qwen3.8-", "qwen3.5-", "qwen3-"]
         .iter()
         .find_map(|prefix| {
-            (want.len() >= prefix.len() && want[..prefix.len()].eq_ignore_ascii_case(prefix))
-                .then(|| &want[prefix.len()..])
+            (want.len() > prefix.len()
+                && want
+                    .get(..prefix.len())
+                    .is_some_and(|p| p.eq_ignore_ascii_case(prefix)))
+            .then(|| &want[prefix.len()..])
         })
         .unwrap_or(want);
     size.eq_ignore_ascii_case(want)
@@ -2020,7 +2043,7 @@ pub async fn sync_all_sizes_with_spoke(
         let local_manifest = if run_dir.join("candle_qlora_adapter.safetensors").is_file()
             || run_dir.join("adapter.safetensors").is_file()
         {
-            crate::mens::hub_cards_push::scratch("inspect", size)
+            crate::mens::hub_cards_push::scratch_for_run(Some(&run_dir), "inspect", size)
                 .ok()
                 .and_then(|tmp| {
                     stage_publish_bundle_spoke(&run_dir, tmp.path(), true, &ns, spoke).ok()
@@ -2173,10 +2196,16 @@ async fn upload_ladder_index(
         .collect();
     collection_items.push((index_repo, "model"));
     collection_items.push((space_repo, "space"));
+    if let Ok(eval_ds) = hub_repo::eval_dataset_repo_id(namespace, "vox-lang-bench") {
+        collection_items.push((eval_ds, "dataset"));
+    }
+    if let Ok(data_ds) = hub_repo::data_dataset_repo_id(namespace, "vox-lang") {
+        collection_items.push((data_ds, "dataset"));
+    }
     if let Err(e) = ensure_mens_collection(
         namespace,
         "VoxMens Fine-Tuned Qwen3.5 & Qwen3.8 Coding Models",
-        "Vox-trained Qwen3.5 & Qwen3.8 coding adapters, merged checkpoints, index, and WebGPU playground.",
+        "Vox-trained Qwen3.5 & Qwen3.8 coding adapters, merged checkpoints, index, evaluation & training datasets, and WebGPU playground.",
         &collection_items,
     )
     .await
@@ -3273,5 +3302,114 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(got, spoke_dir);
+    }
+
+    #[test]
+    fn size_in_scope_handles_multibyte_utf8_without_panicking() {
+        assert!(size_in_scope("4B", Some("Qwen3.5-4B")));
+        assert!(size_in_scope("27B", Some("qwen3.8-27b")));
+        // Em-dash '—' (3 bytes at index 7..10) straddles byte 8 (`"qwen3.5-".len()`).
+        assert!(!size_in_scope("4B", Some("qwen3.5—4b")));
+        assert!(!size_in_scope("4B", Some("qwen3—4b")));
+    }
+
+    #[test]
+    fn stage_publish_bundle_hardlinks_weights_and_cleans_up_hf_stage_dir() {
+        let ws = tempfile::tempdir().unwrap();
+        let run_dir = ws.path().join("mens/runs/qwen3.5-2b");
+        let merged_dir = run_dir.join("recombined_full");
+        std::fs::create_dir_all(&merged_dir).unwrap();
+
+        let adapter_src = run_dir.join("candle_qlora_adapter.safetensors");
+        let merged_weights_src = merged_dir.join("model.safetensors");
+        let merged_tok_src = merged_dir.join("tokenizer.json");
+        std::fs::write(&adapter_src, b"fake-adapter-safetensors-bytes").unwrap();
+        std::fs::write(&merged_weights_src, b"fake-merged-safetensors-bytes").unwrap();
+        std::fs::write(
+            &merged_tok_src,
+            br#"{"version":"1.0","model":{"type":"BPE"}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            merged_dir.join("config.json"),
+            br#"{"architectures":["Qwen3_5ForCausalLM"],"model_type":"qwen3_5_text"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            run_dir.join("training_manifest.json"),
+            r#"{"base_model":"Qwen/Qwen3.5-2B@ea42f88c27ca0fd44a7582c31fa673361c82e1fb","finetune_contract_digest":"abc123"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            run_dir.join("gate_receipt.json"),
+            serde_json::json!({
+                "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
+                "overall_passed": true,
+                "source_commit": "deadbeef",
+                "gates": [{"name":"leakage","passed":true,"block":true,"message":"ok"}]
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        let stage_subpath = {
+            let guard =
+                crate::mens::hub_cards_push::scratch_for_run(Some(&run_dir), "publish", "2B")
+                    .unwrap();
+            let sp = guard.path().to_path_buf();
+            assert!(
+                sp.parent().unwrap().ends_with(".hf-stage"),
+                "expected staging inside <runs>/.hf-stage, got {}",
+                sp.display()
+            );
+            assert!(
+                sp.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with("vox-mens-hf-stage-"),
+                "expected vox-mens-hf-stage- prefix, got {}",
+                sp.display()
+            );
+
+            let manifest = stage_publish_bundle(&run_dir, &sp, true, "ns").unwrap();
+            assert!(
+                manifest
+                    .files
+                    .iter()
+                    .any(|f| f.path == "candle_qlora_adapter.safetensors")
+            );
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::MetadataExt;
+                assert_eq!(
+                    std::fs::metadata(&adapter_src).unwrap().ino(),
+                    std::fs::metadata(sp.join("candle_qlora_adapter.safetensors"))
+                        .unwrap()
+                        .ino(),
+                    "adapter safetensors must be hard-linked on same filesystem"
+                );
+                if sp.join("model.safetensors").is_file() {
+                    assert_eq!(
+                        std::fs::metadata(&merged_weights_src).unwrap().ino(),
+                        std::fs::metadata(sp.join("model.safetensors"))
+                            .unwrap()
+                            .ino(),
+                        "merged model.safetensors must be hard-linked on same filesystem"
+                    );
+                }
+                if sp.join("tokenizer.json").is_file() {
+                    assert_eq!(
+                        std::fs::metadata(&merged_tok_src).unwrap().ino(),
+                        std::fs::metadata(sp.join("tokenizer.json")).unwrap().ino(),
+                        "tokenizer.json must be hard-linked on same filesystem"
+                    );
+                }
+            }
+            sp
+        };
+        assert!(
+            !stage_subpath.exists(),
+            "per-invocation vox-mens-hf-stage-... directory must be removed on exit"
+        );
     }
 }

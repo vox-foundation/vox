@@ -134,6 +134,7 @@ fn slug_matches_site_ids() {
         "the-harness",
         "gating",
         "held-out-pass-rate",
+        "execution-verified-benchmark",
         "collateral-damage",
         "why-mcnemar",
         "pinned-slices",
@@ -144,6 +145,8 @@ fn slug_matches_site_ids() {
         "why-peft-cannot-load-the-adapters",
         "how-the-cards-are-made",
         "vox-and-python-bindings",
+        "improving-every-size-organically",
+        "release-versioning-and-lifecycle",
         "links",
     ];
     assert_eq!(

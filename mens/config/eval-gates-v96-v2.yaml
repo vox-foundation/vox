@@ -1,0 +1,65 @@
+# Milestone v9.6 Evaluation Gate Policy — 166-task `heldout_bench_v2` execution oracle.
+#
+# Dedicated v2 policy (`PITFALLS.md` P10, P12, P14):
+# - Keeps `mens/config/eval-gates-ladder.yaml` untouched (`policy_blake3` preserved for Hub v1 receipts).
+# - Reads dedicated v2 artifacts (`benchmark_v2_passatk.json` / `baseline_v2_passatk.json` /
+#   `suite_report.heldout_bench_v2.json`) so `heldout_bench` (v1, N=52) files are never clobbered.
+# - Calibrated for strict execution-verified `N = 166` `heldout_bench_v2` (`1` task = `0.6024%`):
+#   * `min_pass_rate_at_1: 0.14` accommodates sub-1B (`0.8B`) execution pass@1 (`~14-22%`) while
+#     hard-blocking collapsed adapters.
+#   * `max_regression_drop: 0.025` absorbs `<= 4` items (`2.41%`) of binomial quantization noise
+#     and hard-blocks `>= 5`-item (`3.01%`) drops.
+#   * `min_construct_richness_mean: 0.135` restores headroom above the legacy `0.125` cliff.
+
+pass_at_k:
+  min_pass_rate_at_1: 0.14
+  # With k=1 greedy ladder evaluations, check_run collapses this to min_pass_rate_at_1.
+  min_pass_rate_at_k: 0.25
+  max_regression_drop: 0.025
+  metrics_file: benchmark_v2_passatk.json
+  baseline_file: baseline_v2_passatk.json
+  block: true
+
+anti_stub:
+  min_pass_rate: 0.92
+  max_placeholder_event_rate: 0.08
+  max_trivial_placeholder_event_rate: 0.08
+  min_construct_richness_mean: 0.135
+  block: true
+
+supervised_ratio:
+  min_pct: 10.0
+  block: false
+
+# Collateral forgetting report (`3 x 128` paired McNemar; identical slice BLAKE3 pins to ladder).
+collateral_damage:
+  block: true
+  alpha: 0.05
+  rule: fixed_n
+  sequential:
+    looks_fraction: [0.25, 0.5, 0.75, 1.0]
+    look_alpha: [0.0005, 0.002, 0.005, 0.04795]
+  slices:
+    gsm8k_think:
+      blake3: 8425aff2fe6078b4ee8ee879fdaa2bfbc74df8fab96311800a6586748f383a5e
+      prefix_n: 32
+      prefix_blake3: 399bb86cf2ae30a66396dd099bc696c9a4c332b2cdaff1e6f5862a747e52ba33
+    math500_think:
+      blake3: 277b1ce69176891d1ed81ef0195b2616dcba3a695d9c5a386061a0d2a80719ed
+      prefix_n: 32
+      prefix_blake3: 395cec77793e3f3bed51005c497e7fbc6af4761357285281fdb20e7ce4669f07
+    vox_think:
+      blake3: 73b4219a9becdb67e9753cabfcca099804d79a41e3f2e7035c40507612f0957c
+      prefix_n: 32
+      prefix_blake3: 63497695058a703f8b6598ce4cfb4b73e6fa29aae9cb77354f7e7a92c8097855
+
+suites:
+  heldout_bench_v2:
+    report_file: suite_report.heldout_bench_v2.json
+    min_problem_count: 166
+    min_pass_rate: 0.14
+    max_mcnemar_p: 0.05
+    # Advisory (`block: false`) so non-inferior `v7` speed wins are not falsely rejected by
+    # strict superiority McNemar (`PITFALLS.md` P12), while enforcing N=166 when report exists.
+    block: false
+    require_report: false

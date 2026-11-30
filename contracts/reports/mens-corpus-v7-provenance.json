@@ -1,0 +1,275 @@
+{
+  "schema": "mens_corpus_v7_provenance_v1",
+  "milestone": "v9.6",
+  "phase": "566",
+  "train_jsonl": "target/dogfood_v7/train.jsonl",
+  "train_jsonl_blake3": "cf9d8df9a45c7470fb24dbd18c6027df",
+  "train_mixed_jsonl": "target/dogfood/train_mixed.jsonl",
+  "train_mixed_blake3": "5a3d1c2570a5ba79f237e3ce8b629543",
+  "staged_lane_sources": {
+    "mens/data/mix_sources/v7_codegen_verified.jsonl": {
+      "rows": 1305,
+      "bytes": 5145681,
+      "blake3": "3b29afa1727d5d518979d37a82bb211f"
+    },
+    "mens/data/mix_sources/v7_docs_idiom_qa.jsonl": {
+      "rows": 65,
+      "bytes": 243892,
+      "blake3": "1cf4825b4345eaebbbff19dffda0a238"
+    },
+    "mens/data/mix_sources/v7_error_correction.jsonl": {
+      "rows": 200,
+      "bytes": 1109446,
+      "blake3": "cda9338bda4f07f9d6c64cecca4ce69f"
+    },
+    "mens/data/mix_sources/v7_math_symbolic_replay.jsonl": {
+      "rows": 170,
+      "bytes": 636863,
+      "blake3": "ee4e7cca355eaef7c0c8a392cc058c2b"
+    },
+    "mens/data/mix_sources/v7_think_vox_bridge.jsonl": {
+      "rows": 200,
+      "bytes": 1021991,
+      "blake3": "c9397d52eb8fb38bb397b84749ed006d"
+    },
+    "mens/data/mix_sources/v7_vox_reasoning_trace.jsonl": {
+      "rows": 130,
+      "bytes": 539113,
+      "blake3": "fb59048f807518c8df81896fda88a1d7"
+    }
+  },
+  "teacher_distillation_provenance": {
+    "source_file": "mens/data/mix_sources/mit_teacher_gapfill_v96.jsonl",
+    "verified_rows_in_pool": 130,
+    "by_teacher_model_and_license": {
+      "deepseek/deepseek-chat (MIT)": 41,
+      "qwen/qwen3-coder (Apache-2.0)": 89
+    }
+  },
+  "curation_pipeline_report": {
+    "input_rows": 11598,
+    "tail_truncated_dropped": 253,
+    "dedup_report": {
+      "input_rows": 11345,
+      "exact_byte_dups_dropped": 4259,
+      "clusters_formed": 2583,
+      "synthetic_clones_pruned": 2921,
+      "output_rows": 4165,
+      "kept_by_origin": {
+        "dogfood_v4_verified": 538,
+        "dogfood_v5": 235,
+        "human": 1244,
+        "humaneval_vox_training_eligible": 133,
+        "math_symbolic_replay": 182,
+        "mit_teacher_gapfill_v96": 123,
+        "mit_teacher_rft_v94": 88,
+        "repo_source_pool": 188,
+        "synthetic": 108,
+        "train_full_backup_verified": 80,
+        "v94_synth_exec_verified": 260,
+        "v96_think_vox_bridge": 193,
+        "v96_verified_gapfill": 522,
+        "v96_verified_trace": 159,
+        "validated_clean_verified": 8,
+        "vox.repair_trace": 104
+      }
+    },
+    "oracle_dropped": 304,
+    "contaminated_dropped": 72,
+    "final_rows": 3789,
+    "floor_report": {
+      "passed": true,
+      "construct_counts": {
+        "action": 85,
+        "actor": 60,
+        "adt_match": 407,
+        "component": 284,
+        "error_correction": 546,
+        "fn": 2792,
+        "mcp_tool": 105,
+        "mutation": 184,
+        "page": 75,
+        "query": 212,
+        "state_machine": 216,
+        "table": 169,
+        "test": 420,
+        "workflow": 77
+      },
+      "construct_richness_mean": 0.1898122197309417,
+      "deficits": {},
+      "violations": []
+    }
+  },
+  "final_stats": {
+    "schema": "vox_dogfood_v7_stats_v1",
+    "output_jsonl": "target/dogfood_v7/train.jsonl",
+    "output_blake3": "cf9d8df9a45c7470fb24dbd18c6027df",
+    "total_rows": 2070,
+    "code_only_rows": 1570,
+    "code_only_share": 0.7584541062801933,
+    "think_rows_total": 500,
+    "think_share": 0.24154589371980675,
+    "think_vox_bridge_rows": 200,
+    "vox_reasoning_trace_rows": 130,
+    "math_symbolic_replay_rows": 170,
+    "error_correction_rows": 200,
+    "docs_idiom_qa_rows": 65,
+    "v7_jsonl_bytes": 8696986,
+    "v7_prompt_response_chars": 2418576,
+    "v7_estimated_chatml_tokens": 1475297,
+    "vs_dogfood_v6": {
+      "v6_rows": 3933,
+      "v6_jsonl_bytes": 13386757,
+      "v6_prompt_response_chars": 3852902,
+      "row_reduction_pct": 47.36842105263158,
+      "jsonl_byte_reduction_pct": 35.03291349801898,
+      "prompt_response_char_reduction_pct": 37.22716020288084
+    },
+    "tail_truncated_rows": 0,
+    "construct_richness_mean": 0.2219078947368421,
+    "construct_floors_passed": true,
+    "construct_counts": {
+      "action": 74,
+      "actor": 44,
+      "adt_match": 394,
+      "component": 159,
+      "error_correction": 200,
+      "fn": 1483,
+      "mcp_tool": 45,
+      "mutation": 132,
+      "page": 55,
+      "query": 152,
+      "state_machine": 180,
+      "table": 96,
+      "test": 222,
+      "workflow": 57
+    },
+    "by_category": {
+      "adt_match": {
+        "total": 170,
+        "code_only": 145,
+        "reasoning_trace": 25
+      },
+      "algorithm": {
+        "total": 170,
+        "code_only": 130,
+        "reasoning_trace": 40
+      },
+      "data_structures": {
+        "total": 150,
+        "code_only": 120,
+        "reasoning_trace": 30
+      },
+      "endpoint_handler": {
+        "total": 140,
+        "code_only": 140,
+        "reasoning_trace": 0
+      },
+      "error_correction": {
+        "total": 200,
+        "code_only": 200,
+        "reasoning_trace": 0
+      },
+      "function_idioms": {
+        "total": 115,
+        "code_only": 95,
+        "reasoning_trace": 20
+      },
+      "math_symbolic_replay": {
+        "total": 170,
+        "code_only": 0,
+        "reasoning_trace": 170
+      },
+      "matrix_grid": {
+        "total": 120,
+        "code_only": 100,
+        "reasoning_trace": 20
+      },
+      "multi_construct_file": {
+        "total": 100,
+        "code_only": 100,
+        "reasoning_trace": 0
+      },
+      "state_machine": {
+        "total": 180,
+        "code_only": 145,
+        "reasoning_trace": 35
+      },
+      "string_parsing": {
+        "total": 150,
+        "code_only": 120,
+        "reasoning_trace": 30
+      },
+      "ui_fullstack": {
+        "total": 100,
+        "code_only": 100,
+        "reasoning_trace": 0
+      },
+      "vox_docs_idiom_qa": {
+        "total": 65,
+        "code_only": 65,
+        "reasoning_trace": 0
+      },
+      "vox_reasoning_trace": {
+        "total": 130,
+        "code_only": 0,
+        "reasoning_trace": 130
+      },
+      "workflow_actor_mcp": {
+        "total": 110,
+        "code_only": 110,
+        "reasoning_trace": 0
+      }
+    },
+    "by_origin": {
+      "dogfood_v4_verified": 39,
+      "dogfood_v5": 25,
+      "human": 562,
+      "humaneval_vox_training_eligible": 39,
+      "math_symbolic_replay": 170,
+      "mit_teacher_gapfill_v96": 113,
+      "mit_teacher_rft_v94": 65,
+      "repo_source_pool": 90,
+      "synthetic": 56,
+      "v94_synth_exec_verified": 133,
+      "v96_think_vox_bridge": 157,
+      "v96_verified_gapfill": 500,
+      "v96_verified_trace": 121
+    },
+    "leakage_verified_6_suites": true
+  },
+  "decontamination": {
+    "heldout_firewall_6_suites_passed": true,
+    "eval_gate_multi_suite_leakage_passed": true,
+    "max_5gram_containment_threshold": 0.35,
+    "max_8gram_jaccard_threshold": 0.4,
+    "max_8gram_containment_threshold": 0.4,
+    "leaked_rows": 0,
+    "suites_checked": [
+      {
+        "suite": "heldout_bench",
+        "path": "mens/data/heldout_bench/manifest.json"
+      },
+      {
+        "suite": "heldout_bench_v2",
+        "path": "mens/data/heldout_bench_v2/manifest.json"
+      },
+      {
+        "suite": "heldout_bench_v2_canary",
+        "path": "mens/data/heldout_bench_v2_canary/manifest.json"
+      },
+      {
+        "suite": "vox_think",
+        "path": "mens/data/vox_think/reasoning.jsonl"
+      },
+      {
+        "suite": "gsm8k_think",
+        "path": "mens/data/gsm8k_think/reasoning.jsonl"
+      },
+      {
+        "suite": "math500_think",
+        "path": "mens/data/math500_think/reasoning.jsonl"
+      }
+    ]
+  }
+}

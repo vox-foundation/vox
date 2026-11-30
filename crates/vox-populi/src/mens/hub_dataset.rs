@@ -27,6 +27,8 @@ pub struct DatasetBundleSpec {
     pub slug: String,
     pub namespace: String,
     pub description: String,
+    #[serde(default)]
+    pub readme_markdown: Option<String>,
     pub sources: Vec<DatasetSource>,
 }
 
@@ -40,11 +42,25 @@ pub struct StagedDatasetBundle {
 
 const FORBIDDEN_SECRET_PATTERNS: &[&str] = &["hf_", "sk-", "ghp_", "AIza", "-----BEGIN "];
 
+fn contains_secret_token(text: &str, pat: &str) -> bool {
+    let bytes = text.as_bytes();
+    let mut start = 0;
+    while let Some(rel) = text[start..].find(pat) {
+        let idx = start + rel;
+        let boundary_ok = idx == 0 || !bytes[idx - 1].is_ascii_alphanumeric();
+        if boundary_ok {
+            return true;
+        }
+        start = idx + pat.len();
+    }
+    false
+}
+
 fn check_no_secrets_or_heldout_leak(path: &Path, kind: DatasetKind) -> Result<()> {
     let text = std::fs::read_to_string(path)
         .with_context(|| format!("reading dataset source {}", path.display()))?;
     for pat in FORBIDDEN_SECRET_PATTERNS {
-        if text.contains(pat) {
+        if contains_secret_token(&text, pat) {
             bail!(
                 "refusing dataset source {}: matched secret pattern `{pat}`",
                 path.display()
@@ -61,6 +77,29 @@ fn check_no_secrets_or_heldout_leak(path: &Path, kind: DatasetKind) -> Result<()
         );
     }
     Ok(())
+}
+
+fn infer_bundle_readme_license(sources: &[DatasetSource]) -> &'static str {
+    let mut saw_mit = false;
+    let mut saw_apache = false;
+    for src in sources {
+        let Some(raw) = src.license.as_deref() else {
+            saw_apache = true;
+            continue;
+        };
+        let lo = raw.trim().to_ascii_lowercase();
+        if lo.contains("mit") {
+            saw_mit = true;
+        }
+        if lo.contains("apache") || lo.is_empty() {
+            saw_apache = true;
+        }
+    }
+    match (saw_mit, saw_apache) {
+        (true, false) => "license: mit",
+        (true, true) => "license:\n- apache-2.0\n- mit",
+        _ => "license: apache-2.0",
+    }
 }
 
 /// Resolve repo id, validate sources, and stage files + README.md + dataset_manifest.json into `stage_dir`.
@@ -99,15 +138,18 @@ pub fn stage_dataset_bundle(
         staged_files.push((src.repo_rel_path.clone(), digest, bytes.len() as u64));
     }
 
-    let readme = format!(
-        "---\nlicense: apache-2.0\ntags:\n- vox\n- vox-mens\n- {}\n---\n# {}\n\n{}\n",
-        match spec.kind {
-            DatasetKind::Eval => "eval",
-            DatasetKind::Data => "training-data",
-        },
-        repo_id,
-        spec.description
-    );
+    let bundle_license = infer_bundle_readme_license(&spec.sources);
+    let readme = spec.readme_markdown.clone().unwrap_or_else(|| {
+        format!(
+            "---\n{bundle_license}\ntags:\n- vox\n- vox-mens\n- {}\n---\n# {}\n\n{}\n",
+            match spec.kind {
+                DatasetKind::Eval => "eval",
+                DatasetKind::Data => "training-data",
+            },
+            repo_id,
+            spec.description
+        )
+    });
     let readme_path = stage_dir.join("README.md");
     std::fs::write(&readme_path, readme.as_bytes())?;
     staged_files.push((
@@ -121,6 +163,10 @@ pub fn stage_dataset_bundle(
         "repo_id": repo_id,
         "kind": spec.kind,
         "slug": spec.slug,
+        "sources": spec.sources.iter().map(|s| serde_json::json!({
+            "path": s.repo_rel_path,
+            "license": s.license.as_deref().unwrap_or("apache-2.0"),
+        })).collect::<Vec<_>>(),
         "files": staged_files.iter().map(|(p, h, n)| serde_json::json!({
             "path": p,
             "blake3": h,
@@ -142,7 +188,7 @@ pub fn stage_dataset_bundle(
     })
 }
 
-/// Stage `spec` and push to HF Hub only when `push` is `true` (`VOX_MENS_HF_SYNC` respected).
+/// Stage `spec` and push to HF Hub (`RepoTypeDataset`) only when `push` is `true`.
 pub async fn publish_dataset_bundle(
     spec: &DatasetBundleSpec,
     stage_dir: &Path,
@@ -154,15 +200,34 @@ pub async fn publish_dataset_bundle(
         return Ok(staged);
     }
     let _token = crate::mens::hub_sync::require_clavis_hf_token()?;
-    let _ = private;
     // Upload intentionally delegated only when caller passes --push with Clavis token present.
-    crate::mens::hub::upload_model_folder(
+    let commit_oid = crate::mens::hub::upload_dataset_folder(
         &staged.repo_id,
         stage_dir,
         private,
         Some("Publish Mens dataset bundle"),
     )
     .await?;
+    let existing_tags = crate::mens::hub::list_dataset_tags(&staged.repo_id)
+        .await
+        .unwrap_or_default();
+    let next_tag = crate::mens::hub_sync::next_version_tag(&existing_tags);
+    let rev = (commit_oid != "unknown").then_some(commit_oid.as_str());
+    if let Err(err) = crate::mens::hub::create_dataset_tag(
+        &staged.repo_id,
+        &next_tag,
+        rev,
+        &format!("Vox Mens dataset release {next_tag}"),
+    )
+    .await
+    {
+        tracing::warn!(
+            repo_id = %staged.repo_id,
+            tag = %next_tag,
+            error = %err,
+            "Dataset uploaded, but creating immutable version tag failed"
+        );
+    }
     Ok(staged)
 }
 
@@ -186,6 +251,7 @@ mod tests {
             slug: "vox-lang".to_string(),
             namespace: "me".to_string(),
             description: "Curated Vox language examples".to_string(),
+            readme_markdown: None,
             sources: vec![DatasetSource {
                 local_path: good,
                 repo_rel_path: "data/train.jsonl".to_string(),
@@ -210,6 +276,7 @@ mod tests {
             slug: "vox-lang".to_string(),
             namespace: "me".to_string(),
             description: "bad".to_string(),
+            readme_markdown: None,
             sources: vec![DatasetSource {
                 local_path: heldout,
                 repo_rel_path: "data/heldout.jsonl".to_string(),
@@ -229,6 +296,7 @@ mod tests {
             slug: "agent_episodes".to_string(),
             namespace: "me".to_string(),
             description: "bad secret".to_string(),
+            readme_markdown: None,
             sources: vec![DatasetSource {
                 local_path: secret_file,
                 repo_rel_path: "episodes.jsonl".to_string(),
