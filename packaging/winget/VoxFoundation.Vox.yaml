@@ -1,0 +1,37 @@
+# WinGet package identity (template).
+#
+# STATUS: not submitted to winget-pkgs. Fill InstallerUrl / InstallerSha256 from
+# a published (non-draft) GitHub Release MSI produced by release-gui / cargo wix,
+# then open a PR against microsoft/winget-pkgs.
+#
+# Package identifier is proposed as VoxFoundation.Vox (pending availability).
+# The installer MUST put `vox.exe` on PATH and create a Start Menu shortcut
+# named "Axis" with the product icon (see crates/vox-gui/icons/icon.ico).
+PackageIdentifier: VoxFoundation.Vox
+PackageVersion: 0.6.0
+DefaultLocale: en-US
+ManifestType: singleton
+ManifestVersion: 1.6.0
+PackageName: Vox
+Publisher: Vox Foundation
+PublisherUrl: https://voxlang.org
+License: Apache-2.0
+ShortDescription: Vox language toolchain and Axis desktop shell
+Description: >
+  Installs the Vox CLI (`vox`, including `vox gui` / `vox axis`) and the Axis
+  desktop application with a Start Menu shortcut.
+Moniker: vox
+Tags:
+  - vox
+  - axis
+  - developer-tools
+Installers:
+  - Architecture: x64
+    InstallerType: wix
+    # REPLACE with the published MSI URL and SHA-256 from checksums.txt.
+    InstallerUrl: https://github.com/vox-foundation/vox/releases/download/v0.6.0/Vox-0.6.0-x64.msi
+    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+    Scope: machine
+    InstallerSwitches:
+      Silent: /quiet /norestart
+      SilentWithProgress: /passive /norestart

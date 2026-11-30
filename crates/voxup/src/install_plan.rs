@@ -22,6 +22,11 @@ pub fn bundle_id_for_tier<'a>(profiles: &'a Profiles, tier: &str) -> Result<&'a 
     }
 }
 
+/// Whether `tier` must install the Axis desktop payload.
+pub fn tier_includes_desktop(profiles: &Profiles, tier: &str) -> Result<bool> {
+    Ok(tier_entry(profiles, tier)?.include_desktop)
+}
+
 fn tier_entry<'a>(profiles: &'a Profiles, tier: &str) -> Result<&'a Tier> {
     profiles
         .tiers
@@ -78,6 +83,14 @@ mod tests {
             let id = bundle_id_for_tier(&p, name).unwrap();
             assert!(!id.is_empty(), "tier {name} bundle id empty");
         }
+    }
+
+    #[test]
+    fn desktop_inclusion_matches_ssot() {
+        let p = parse(PROFILES_YAML).unwrap();
+        assert!(!tier_includes_desktop(&p, "minimal").unwrap());
+        assert!(tier_includes_desktop(&p, "default").unwrap());
+        assert!(tier_includes_desktop(&p, "full").unwrap());
     }
 
     #[test]

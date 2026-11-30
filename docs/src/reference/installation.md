@@ -1,6 +1,6 @@
 ---
 title: "Installing Vox"
-description: "The single canonical guide to installing the Vox CLI and toolchain on macOS, Linux, or Windows, and what each install path actually does today."
+description: "The single canonical guide to installing the Vox CLI, Axis desktop app, and toolchain on macOS, Linux, or Windows, and what each install path actually does today."
 category: "Getting Started"
 status: "current"
 training_eligible: true
@@ -14,8 +14,9 @@ repository is one command plus a link back here.
 
 Vox is pre-1.0 (workspace version 0.6.0). **The path that works today is
 `cargo install` from a checkout.** `voxup` is the intended rustup-style
-installer, but there are **no published GitHub Releases** for it to download —
-see [Packaging status](#packaging-status).
+installer that places both the CLI and Axis (desktop). **Published GitHub
+Releases are still required** before the one-liner works end-to-end — see
+[Packaging status](#packaging-status).
 
 ## Quick install (from source)
 
@@ -45,11 +46,14 @@ vox --version
 ## Planned: voxup (not working end-to-end)
 
 When a **published** (non-draft) GitHub Release exists, `voxup` is the intended
-one-liner. **Do not pipe the live URL into a shell today** — `https://voxlang.org/voxup`
-has 404'd, and `voxup` ignores draft releases that CI creates.
+one-liner (`https://voxlang.org/voxup` on macOS/Linux and
+`https://voxlang.org/voxup.ps1` on Windows are live and Playwright-verified on
+`voxlang.org`). Until the first non-draft GitHub Release tag is promoted
+(`voxup` intentionally skips draft releases that CI creates), install from
+source with `cargo install` above.
 
-The in-repo scripts (no arguments, no flags) are what the published URLs will
-serve:
+The live `/voxup` and `/voxup.ps1` endpoints serve the in-repo bootstrap scripts
+directly (no arguments, no flags):
 
 ```bash
 sh scripts/install.sh        # macOS / Linux
@@ -75,18 +79,33 @@ What the script will do once releases exist:
 
 Targets and artifact layout: [binary release contract](../ci/binary-release-contract.md).
 
-When that path works, it will install:
+When that path works, `voxup install default` (what the bootstrap runs) installs:
 
 | Path | Contents |
 |---|---|
-| `~/.vox/bin/vox` | The Vox CLI (real binary from the release archive) |
+| `~/.vox/bin/vox` | The Vox CLI (real binary from the release archive), including `vox gui` / `vox axis` |
 | `~/.vox/bin/vox-lsp` | The standalone Language Server Protocol binary — `vox lsp` and editor integrations (e.g. the VS Code extension) spawn this from `PATH` |
+| `~/.vox/bin/vox-gui` | Axis desktop binary (from the separate `axis-<tag>-<target>` archive) |
+| `~/Applications/Vox.app` (macOS) | Native app bundle for Spotlight / Launchpad (when the axis archive includes it) |
+| `~/.local/share/applications/org.vox-foundation.gui.desktop` (Linux) | XDG desktop entry with the product icon name |
+| Start Menu → **Axis** (Windows) | Indexed shortcut created by the installer |
 | `~/.vox/bin/voxup` | The installer binary (used by `voxup update`) |
+| `~/.vox/desktop/provenance.json` | Paths the installer owns and may remove on `voxup uninstall` |
 | `~/.vox/toolchains/vox-<version>/` | Versioned toolchain directory |
 | `~/.vox/toolchains/active` | Active version number (plain text) |
 
 `~/.vox/bin` is appended to your shell `PATH`. Update with `voxup update` once
 a newer published release exists.
+
+Launch Axis after install:
+
+```bash
+vox gui
+# or
+vox axis
+```
+
+The `minimal` tier stays headless (no Axis). The `full` tier includes Axis plus ML binaries.
 
 ## Building from source (development)
 
@@ -105,9 +124,13 @@ voxup install default
 
 ## Beyond the CLI
 
-`cargo install --locked --path crates/vox-cli` and `voxup` give you the **CLI
-only**. `vox doctor` will keep reporting these as missing until you add them
-separately — see [`CONTRIBUTING.md`](https://github.com/vox-foundation/vox/blob/main/CONTRIBUTING.md)
+`cargo install --locked --path crates/vox-cli` installs the **CLI** (with the
+`gui` feature on by default so `vox gui` / `vox axis` parse). It does **not**
+build Axis itself — that is `cargo build -p vox-gui` (needs Node, pnpm, and
+platform webview deps) or a `voxup` install that fetches the axis archive.
+
+`vox doctor` will keep reporting optional components as missing until you add
+them — see [`CONTRIBUTING.md`](https://github.com/vox-foundation/vox/blob/main/CONTRIBUTING.md)
 for the full table.
 
 The one that is easy to get wrong:
@@ -145,15 +168,16 @@ installed `vox-lsp` binary.
 
 | Channel | Status today |
 |---|---|
-| `cargo install --locked --path crates/vox-cli` | **Working.** Requires a checkout and a Rust toolchain. |
-| `voxup` one-liner (`https://voxlang.org/voxup`, `/voxup.ps1`) | **Not published.** Script exists in-repo; live URL has 404'd; `voxup` needs a published (non-draft) GitHub Release. |
-| GitHub Release archives | **Not published.** CI can create **draft** releases; nothing is published for `voxup` to consume. |
-| Homebrew tap | **Not published.** The release job builds and hashes a macOS tarball but the tap-update step is a placeholder; no `vox-foundation/homebrew-vox` formula is dispatched. |
-| Windows `.msi` | **Not published.** The `cargo wix --no-build` job has no preceding `cargo build --profile dist`, so it has no binary to package, and nothing is uploaded. |
-| Debian `.deb` | **Not published.** `cargo deb` does build the package, but no step uploads it to the release. |
+| `cargo install --locked --path crates/vox-cli` | **Working.** Requires a checkout and a Rust toolchain. `vox gui` / `vox axis` parse; Axis binary still needs a separate GUI build or release archive. |
+| `voxup` one-liner (`https://voxlang.org/voxup`, `/voxup.ps1`) | **Implemented in-repo.** Needs a **published** (non-draft) GitHub Release that includes both the CLI archive and `axis-<tag>-<target>` desktop archive. |
+| GitHub Release archives | **Draft-only today.** CI builds CLI + GUI/axis portable archives; promotion to a public release is manual. |
+| Homebrew | **Not published.** Formula token is `voxlang` (not `vox` — music-player collision). Axis cask template: `Formula/Casks/axis.rb`. Intended: `brew install --cask vox-foundation/vox/axis` once the tap dispatches. |
+| WinGet | **Not published.** Manifest template: `packaging/winget/VoxFoundation.Vox.yaml`. Requires a published MSI + submission to winget-pkgs. |
+| APT | **Not published.** Needs a signed repo; operator notes in `packaging/apt/README.md`. A local `.deb` can be built in CI but is not an `apt-get install vox` source by itself. |
 
-Do not tell users to `brew install`, download an `.msi`, or `apt install` vox
-until those jobs actually publish artifacts.
+Do not tell users that `brew install vox`, `winget install VoxFoundation.Vox`, or
+`apt-get install vox` are live until those channels actually publish. Prefer the
+fully-qualified Homebrew names and the `voxup` bootstrap once releases exist.
 
 ## Verify your environment
 

@@ -32,7 +32,7 @@ path = "src/bin/vox-compilerd.rs"
 # `script-execution` (native `vox run --mode script` lane) is default-on: it is
 # lightweight (xxhash cache + OS sandbox helpers) and is the common dev/CI path.
 # The Wasmtime WASI script lane was deleted (interpreter-first Task 12).
-default = ["keyring-store", "script-execution"]
+default = ["keyring-store", "script-execution", "gui"]
 # OS credential store for `vox login` / `vox auth connect` vault persistence.
 # Disable on headless CI builds where no keyring daemon is available.
 keyring-store = ["dep:keyring"]

@@ -14,11 +14,14 @@ see the Vox documentation at https://voxlang.org.
 ## What `voxup install` does
 
 1. Queries the GitHub Releases API for the latest `v*` tag on `vox-foundation/vox`.
-2. Downloads the correct archive for your platform (e.g. `vox-0.7.0-aarch64-apple-darwin.tar.gz`).
+2. Downloads the correct CLI archive for your platform (e.g. `vox-v0.7.0-aarch64-apple-darwin.tar.gz`).
 3. Verifies SHA-256 against `checksums.txt` from the same release.
 4. Extracts to `~/.vox/toolchains/vox-<version>/`.
-5. Hard-links the binary to `~/.vox/bin/vox` (and `~/.cargo/bin/vox`).
-6. Appends `~/.vox/bin` to `$PATH` in your shell profile.
+5. Places tier binaries under `~/.vox/bin/` (and hard-links `vox` into `~/.cargo/bin/vox`).
+6. For `default` / `full` tiers: downloads the matching `axis-<tag>-<target>` desktop archive, installs `vox-gui` next to `vox`, and registers a native launcher (macOS `~/Applications/Vox.app`, Linux `.desktop`, Windows Start Menu **Axis**).
+7. Appends `~/.vox/bin` to `$PATH` in your shell profile.
+
+After install: `vox gui` or `vox axis` launches Axis.
 
 ## Commands
 

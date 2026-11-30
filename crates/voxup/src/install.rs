@@ -165,6 +165,11 @@ pub async fn run_install(profile: &str, tag: Option<&str>, opts: InstallOpts) ->
         &voxup_canonical,
     )?;
 
+    if crate::install_plan::tier_includes_desktop(&profiles, profile)? {
+        install_desktop_component(&client, &release, &checksums, &home, &bin_dir, &profiles)
+            .await?;
+    }
+
     match crate::uninstall::prune_old_toolchains(
         &cache_dir,
         crate::uninstall::DEFAULT_KEEP_PREVIOUS,
@@ -196,6 +201,20 @@ pub async fn run_install(profile: &str, tag: Option<&str>, opts: InstallOpts) ->
     println!("   tier:   {profile} (bundle {bundle_id})");
     for p in &placed {
         println!("   bin:    {}", p.display());
+    }
+    if crate::install_plan::tier_includes_desktop(&profiles, profile).unwrap_or(false) {
+        let gui_name = crate::install_plan::exe_name(
+            profiles
+                .desktop
+                .as_ref()
+                .map(|d| d.binary.as_str())
+                .unwrap_or("vox-gui"),
+        );
+        let gui = bin_dir.join(&gui_name);
+        if gui.exists() {
+            println!("   gui:    {}", gui.display());
+            println!("   launch: vox gui   (alias: vox axis)");
+        }
     }
     println!("   voxup:  {}", voxup_canonical.display());
     if let Some(secondary) = cargo_vox_path(&home)
@@ -235,6 +254,72 @@ fn cargo_vox_path(home: &Path) -> Option<std::path::PathBuf> {
             .join("bin")
             .join(crate::install_plan::exe_name("vox")),
     )
+}
+
+/// Download, verify, extract, and install the Axis desktop payload for this host.
+///
+/// Fails closed when the release has no matching `axis-…` asset — default/full
+/// tiers must not report success without the desktop component.
+async fn install_desktop_component(
+    client: &reqwest::Client,
+    release: &crate::channel::ReleaseInfo,
+    checksums: &std::collections::HashMap<String, String>,
+    home: &Path,
+    bin_dir: &Path,
+    profiles: &crate::profiles::Profiles,
+) -> Result<()> {
+    let spec = profiles
+        .desktop
+        .as_ref()
+        .context("tier includes desktop but profiles.v1.yaml has no top-level desktop: block")?;
+    let target = crate::desktop::host_target_triple();
+    let available: Vec<&str> = release.assets.iter().map(|a| a.name.as_str()).collect();
+    let archive_name = crate::desktop::select_desktop_asset_name(
+        &spec.asset_prefix,
+        &release.tag,
+        target,
+        &available,
+    )?;
+    let ar_asset = release
+        .find_asset(&archive_name)
+        .expect("selected desktop asset must exist in release.assets");
+    // Desktop hashes may live in checksums.txt (combined release) or the
+    // separate axis-checksums.txt asset produced by release-gui.yml.
+    let mut merged = checksums.clone();
+    if !merged.contains_key(&archive_name)
+        && let Some(axis_ck) = release.find_asset("axis-checksums.txt")
+    {
+        let ck_bytes = crate::download::fetch_bytes(client, &axis_ck.browser_download_url).await?;
+        let ck_text =
+            String::from_utf8(ck_bytes).context("axis-checksums.txt is not valid UTF-8")?;
+        for (k, v) in crate::download::parse_checksums(&ck_text) {
+            merged.entry(k).or_insert(v);
+        }
+    }
+    let expected_hash = merged.get(&archive_name).with_context(|| {
+        format!(
+            "No checksum for desktop archive '{archive_name}' in checksums.txt or axis-checksums.txt"
+        )
+    })?;
+
+    info!(
+        "Downloading Axis desktop {} ({} bytes)…",
+        archive_name, ar_asset.size
+    );
+    let ar_bytes = crate::download::fetch_bytes(client, &ar_asset.browser_download_url).await?;
+    info!("Verifying Axis desktop SHA-256…");
+    crate::download::verify_sha256(&ar_bytes, expected_hash)
+        .with_context(|| format!("Integrity check failed for {archive_name}"))?;
+
+    let staging = home
+        .join(".vox")
+        .join("desktop")
+        .join(format!("{}.incoming", release.version));
+    let _ = fs::remove_dir_all(&staging);
+    crate::download::extract(&ar_bytes, &staging, &archive_name)?;
+    crate::desktop::install_desktop_payload(&staging, home, bin_dir, spec, &release.tag)?;
+    let _ = fs::remove_dir_all(&staging);
+    Ok(())
 }
 
 /// Place each binary the tier ships, plus `voxup` itself (so uninstall works

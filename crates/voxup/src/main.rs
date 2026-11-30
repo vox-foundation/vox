@@ -2,6 +2,7 @@ use clap::{Parser, Subcommand};
 use tracing::{Level, info};
 
 mod channel;
+mod desktop;
 mod download;
 mod home;
 mod install;
