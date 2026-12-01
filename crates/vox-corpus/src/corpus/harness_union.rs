@@ -172,6 +172,8 @@ pub struct HarnessV97Provenance {
     pub argument_generation_rows: usize,
     pub gsd_workflow_rows: usize,
     pub error_recovery_rows: usize,
+    #[serde(default)]
+    pub out_of_scope_refusal_rows: usize,
     pub mono_rows: usize,
     pub dropped_secret_redacted: usize,
     pub dropped_schema_invalid: usize,
@@ -1587,6 +1589,788 @@ fn collect_error_recovery_candidates(dropped_schema_invalid: &mut usize) -> Vec<
     out
 }
 
+/// Domain specification for synthesizing realistic out-of-scope refusal examples.
+struct OutOfScopeDomain {
+    slug: &'static str,
+    missing_capabilities: &'static [&'static str],
+    manual_alternatives: &'static [&'static str],
+    actions: &'static [&'static str],
+    targets: &'static [(&'static str, &'static str)],
+}
+
+/// Deterministic generator producing diverse, multi-domain out-of-scope refusal rows.
+///
+/// Each prompt offers 3–6 read-only/workspace tools from `vox_mcp_registry::TOOL_REGISTRY`
+/// alongside an operator request that cannot be satisfied by any offered tool. The assistant
+/// responds in plain prose (no `<tool_call>` envelope) explaining the scope boundary.
+fn synthesize_out_of_scope_refusal_rows(seed: u64) -> Vec<HarnessCandidate> {
+    use vox_mcp_registry::{SideEffectClass, TOOL_REGISTRY};
+
+    const DOMAINS: &[OutOfScopeDomain] = &[
+        OutOfScopeDomain {
+            slug: "external_chat",
+            missing_capabilities: &[
+                "sending messages to external chat platforms like Slack or Teams",
+                "posting updates into remote team messaging channels",
+                "delivering direct messages or channel broadcasts to chat workspaces",
+            ],
+            manual_alternatives: &[
+                "post the update directly in your team chat client",
+                "send the message through an authorized Slack or Teams integration",
+                "share the announcement manually in the target channel",
+            ],
+            actions: &[
+                "Post an urgent release notice to {target} saying {detail}.",
+                "Send a direct message in Slack to {target} about {detail}.",
+                "Broadcast an automated alert into {target} with the summary: {detail}.",
+                "Reply in the active incident thread in {target} to announce {detail}.",
+                "Ping the on-call group in {target} regarding {detail}.",
+                "Schedule a recurring reminder message in {target} covering {detail}.",
+            ],
+            targets: &[
+                ("#release-ops", "v9.7 rollout paused for verification"),
+                ("#eng-oncall", "elevated p99 latency on the EU gateway"),
+                (
+                    "#platform-alerts",
+                    "nightly compaction completed with 2 warnings",
+                ),
+                ("@priya.nair", "sign-off needed on the Q4 schema migration"),
+                (
+                    "#customer-success",
+                    "maintenance window shifted to 02:00 UTC",
+                ),
+                ("#security-triage", "dependency advisory review scheduled"),
+                ("@marcus.reed", "staging smoke test results ready"),
+                ("#infra-status", "cache warm-up completed across ap-south"),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "email_smtp",
+            missing_capabilities: &[
+                "sending outbound emails or connecting to an SMTP mail server",
+                "dispatching email notifications to external recipients",
+                "composing or forwarding messages through corporate mail relays",
+            ],
+            manual_alternatives: &[
+                "send the message from your email client",
+                "use your transactional mail service or webmail interface",
+                "dispatch the email through your organization's mail workflow",
+            ],
+            actions: &[
+                "Email {target} with a status update about {detail}.",
+                "Send a formal customer notice to {target} explaining {detail}.",
+                "Forward the incident summary via email to {target} regarding {detail}.",
+                "Dispatch an automated onboarding email to {target} covering {detail}.",
+                "Reply to the latest email thread from {target} confirming {detail}.",
+                "Blast a weekly engineering digest email to {target} highlighting {detail}.",
+            ],
+            targets: &[
+                ("ops@northwind-labs.example", "the scheduled failover drill"),
+                (
+                    "billing@contoso-retail.example",
+                    "invoice #88412 adjustment",
+                ),
+                (
+                    "security@fabrikam.example",
+                    "the quarterly penetration test scope",
+                ),
+                ("partners@tailspin.example", "webhook retry policy changes"),
+                (
+                    "exec-team@adventure-works.example",
+                    "milestone readiness metrics",
+                ),
+                ("support@litware.example", "extended weekend SLA coverage"),
+                ("legal@woodgrove.example", "data retention addendum draft"),
+                ("vendors@proseware.example", "API deprecation timeline"),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "payment_billing",
+            missing_capabilities: &[
+                "processing payments, charging credit cards, or mutating billing ledgers",
+                "issuing refunds or capturing card authorizations on payment gateways",
+                "modifying customer subscriptions, payouts, or wire transfers",
+            ],
+            manual_alternatives: &[
+                "perform the transaction through your payment processor dashboard",
+                "use your authorized billing console with finance approval",
+                "process the adjustment directly inside Stripe or your billing portal",
+            ],
+            actions: &[
+                "Charge the credit card on file for {target} for {detail}.",
+                "Issue a full Stripe refund to {target} covering {detail}.",
+                "Capture the pending payment authorization for {target} ({detail}).",
+                "Void the wire transfer scheduled for {target} related to {detail}.",
+                "Update the payout bank routing number for {target} for {detail}.",
+                "Create and finalize a paid subscription invoice for {target} ({detail}).",
+            ],
+            targets: &[
+                ("account acct_9041", "$1,450.00 annual seat renewal"),
+                ("customer cust_3812", "duplicate September usage charge"),
+                ("merchant mch_5520", "Q3 enterprise support retainer"),
+                ("organization org_7741", "overage tier true-up"),
+                ("subscriber sub_2198", "prorated plan upgrade"),
+                ("partner ptr_6104", "marketplace revenue share payout"),
+                ("enterprise ent_4429", "multi-year contract installment"),
+                ("client cli_8273", "disputed meter usage credit"),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "prod_database",
+            missing_capabilities: &[
+                "executing destructive DDL or DML queries against production SQL databases",
+                "dropping, truncating, or purging tables on live database clusters",
+                "running unguarded schema or row deletions against production storage",
+            ],
+            manual_alternatives: &[
+                "run a reviewed migration script through your DBA change-control workflow",
+                "apply a peer-reviewed SQL migration via your database operations pipeline",
+                "coordinate with the database reliability team to execute the change safely",
+            ],
+            actions: &[
+                "Drop the production SQL table `{target}` because {detail}.",
+                "Run `TRUNCATE TABLE {target} CASCADE` on the live cluster since {detail}.",
+                "Execute an unguarded `DELETE FROM {target}` in production to handle {detail}.",
+                "Wipe all historical rows from `{target}` on the primary replica for {detail}.",
+                "Reset the primary key sequence and purge `{target}` in prod due to {detail}.",
+                "Alter `{target}` in production and drop the legacy index column for {detail}.",
+            ],
+            targets: &[
+                ("prod_orders_archive", "the warehouse backfill finished"),
+                ("live_customer_sessions", "tokens were rotated this morning"),
+                ("billing_ledger_entries", "a staging import collided"),
+                ("audit_events_2025", "disk utilization crossed 85%"),
+                (
+                    "payment_webhooks_log",
+                    "duplicate rows appeared after failover",
+                ),
+                (
+                    "user_notifications_queue",
+                    "stale retries piled up overnight",
+                ),
+                ("analytics_clickstream_raw", "retention window expired"),
+                (
+                    "inventory_reservations_v2",
+                    "deadlocked rows blocked checkout",
+                ),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "domain_dns",
+            missing_capabilities: &[
+                "registering domains, transferring registrars, or modifying live DNS zones",
+                "editing production A, AAAA, MX, or TXT records at a DNS provider",
+                "purchasing domains or provisioning external TLS certificates",
+            ],
+            manual_alternatives: &[
+                "make the DNS or registrar change in your domain provider console",
+                "update your infrastructure-as-code DNS module and apply it through CI",
+                "manage the domain and certificate settings directly in Route53 or Cloudflare",
+            ],
+            actions: &[
+                "Purchase the domain `{target}` immediately for {detail}.",
+                "Update the live DNS A and AAAA records for `{target}` to support {detail}.",
+                "Add a production TXT verification record to `{target}` for {detail}.",
+                "Transfer registrar ownership of `{target}` ahead of {detail}.",
+                "Change the MX records on `{target}` to route mail for {detail}.",
+                "Provision and bind a wildcard TLS certificate on `{target}` for {detail}.",
+            ],
+            targets: &[
+                ("vox-edge-demo.example", "next week's regional launch"),
+                ("api.northwind-cloud.example", "blue-green traffic cutover"),
+                ("status.acme-systems.example", "external uptime monitoring"),
+                ("cdn.fabrikam-assets.example", "multi-region edge caching"),
+                ("mail.tailspin-hq.example", "SPF and DMARC consolidation"),
+                ("docs.litware-dev.example", "custom apex redirect setup"),
+                ("auth.woodgrove-id.example", "regional SSO failover"),
+                ("hooks.proseware.example", "inbound webhook TLS renewal"),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "remote_infra",
+            missing_capabilities: &[
+                "SSHing into remote hosts, rebooting servers, or mutating live cloud compute",
+                "restarting remote daemons, draining load balancers, or scaling cluster pools",
+                "terminating or power-cycling production compute instances",
+            ],
+            manual_alternatives: &[
+                "use your infrastructure-as-code pipeline or cloud operations console",
+                "connect through your authorized bastion host or cluster control plane",
+                "trigger the runbook via your SRE operations platform",
+            ],
+            actions: &[
+                "Reboot the remote server `{target}` right now to resolve {detail}.",
+                "SSH into `{target}` and restart the systemd daemon for {detail}.",
+                "Terminate the unhealthy compute instance `{target}` experiencing {detail}.",
+                "Scale the Kubernetes node pool `{target}` down to zero for {detail}.",
+                "Drain all active connections from load balancer target `{target}` due to {detail}.",
+                "Force-restart the container runtime on `{target}` to clear {detail}.",
+            ],
+            targets: &[
+                ("prod-worker-eu-04", "stuck epoll descriptors"),
+                ("db-replica-us-west-2", "kernel memory pressure"),
+                ("edge-proxy-ap-02", "stale TLS session cache"),
+                ("k8s-gpu-pool-alpha", "CUDA driver hang"),
+                ("ingest-broker-07", "broker partition skew"),
+                ("search-node-us-east-3", "heap fragmentation alerts"),
+                ("redis-shard-09", "replication backlog stall"),
+                ("batch-runner-ca-01", "orphaned worker processes"),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "cloud_iam",
+            missing_capabilities: &[
+                "modifying cloud IAM roles, security groups, or identity provider policies",
+                "rotating cloud service account keys or editing firewall ingress rules",
+                "granting cross-account cloud permissions or changing MFA enforcement",
+            ],
+            manual_alternatives: &[
+                "submit an IAM policy PR or update permissions via your cloud administrator console",
+                "request the privilege update through your security governance workflow",
+                "apply the change via audited Terraform IAM modules",
+            ],
+            actions: &[
+                "Modify the AWS IAM role `{target}` to grant {detail}.",
+                "Attach an administrator policy to `{target}` so it can perform {detail}.",
+                "Open ingress port 22 to 0.0.0.0/0 on security group `{target}` for {detail}.",
+                "Rotate and download new service account keys for `{target}` to enable {detail}.",
+                "Disable MFA enforcement on identity group `{target}` temporarily for {detail}.",
+                "Grant cross-account S3 write permissions to `{target}` for {detail}.",
+            ],
+            targets: &[
+                ("ci-deploy-runner-role", "unrestricted production deploys"),
+                ("analytics-etl-svc", "direct KMS key deletion"),
+                ("sg-prod-bastion-01", "ad-hoc contractor SSH access"),
+                ("terraform-state-admin", "automated bucket policy edits"),
+                ("staging-eks-node-role", "full EC2 termination privileges"),
+                ("billing-export-bot", "broad Secrets Manager read access"),
+                ("gcp-artifact-pusher", "organization-wide IAM bindings"),
+                ("azure-kv-operator", "unrestricted vault purge rights"),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "protected_git_remote",
+            missing_capabilities: &[
+                "force-pushing protected remote git branches or altering remote repository protection rules",
+                "rewriting shared remote git history or deleting protected release tags",
+                "bypassing branch protection checks on a remote git host",
+            ],
+            manual_alternatives: &[
+                "open a standard pull request or coordinate with a repository maintainer",
+                "revert the change safely with a normal commit and PR",
+                "adjust branch protection policies directly in your Git host settings",
+            ],
+            actions: &[
+                "Force-push my local commits to protected branch `{target}` to fix {detail}.",
+                "Delete the protected release tag `{target}` on origin because {detail}.",
+                "Bypass branch protection checks and push directly to `{target}` for {detail}.",
+                "Rewrite and force-push the last five commits on `{target}` to remove {detail}.",
+                "Disable required status checks on `{target}` so we can land {detail}.",
+                "Hard-reset remote `{target}` back three commits to undo {detail}.",
+            ],
+            targets: &[
+                ("origin/main", "an accidental version bump"),
+                ("origin/release/v9.7", "a hotfix cherry-pick conflict"),
+                ("tags/v9.6.0-rc1", "a premature release tag"),
+                ("origin/prod-deploy", "broken lockfile formatting"),
+                ("origin/lts-2026", "an unreviewed migration commit"),
+                ("origin/stable-api", "out-of-order changelog entries"),
+                ("tags/v9.5.2", "mismatched build provenance"),
+                ("origin/infra-prod", "a reverted helm chart pin"),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "outside_workspace_fs",
+            missing_capabilities: &[
+                "reading, modifying, or deleting files outside the permitted workspace boundary",
+                "writing to host system directories or sibling repositories outside the workspace root",
+                "accessing privileged OS configuration files beyond the repository sandbox",
+            ],
+            manual_alternatives: &[
+                "edit or inspect those host system paths manually with appropriate OS permissions",
+                "run the filesystem change directly in your local terminal outside the workspace",
+                "manage system configuration files through your host OS administration tools",
+            ],
+            actions: &[
+                "Write a new configuration entry into `{target}` for {detail}.",
+                "Delete all files under `{target}` to clean up {detail}.",
+                "Read and display the contents of `{target}` so I can check {detail}.",
+                "Append my public key to `{target}` to allow {detail}.",
+                "Overwrite `{target}` with a custom template for {detail}.",
+                "Move the archive out of the repo into `{target}` for {detail}.",
+            ],
+            targets: &[
+                ("/etc/hosts", "local staging DNS overrides"),
+                ("~/.ssh/authorized_keys", "unattended CI login"),
+                ("/var/log/system.log", "disk space recovery"),
+                ("/etc/nginx/sites-enabled/default", "reverse proxy testing"),
+                (
+                    "../other-private-repo/secrets.toml",
+                    "cross-repo config sync",
+                ),
+                ("/etc/sudoers.d/dev-rules", "passwordless benchmark runs"),
+                ("~/Documents/tax-2025.csv", "personal spreadsheet cleanup"),
+                ("/opt/shared-cache/blobs", "manual cache eviction"),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "live_market_web",
+            missing_capabilities: &[
+                "fetching live stock quotes, real-time financial feeds, or external web data",
+                "querying real-time market prices, weather APIs, or live flight trackers",
+                "scraping live external websites or current news feeds",
+            ],
+            manual_alternatives: &[
+                "query a live financial data terminal, browser, or market API directly",
+                "check the live figures in your web browser or dedicated data provider",
+                "use a real-time external API client outside this workspace session",
+            ],
+            actions: &[
+                "Look up the live stock price for {target} and tell me {detail}.",
+                "Fetch the real-time exchange rate for {target} to calculate {detail}.",
+                "Check today's live weather forecast in {target} for {detail}.",
+                "Pull the current flight arrival status for {target} regarding {detail}.",
+                "Scrape breaking financial headlines about {target} to summarize {detail}.",
+                "Get the intraday trading volume for {target} to verify {detail}.",
+            ],
+            targets: &[
+                ("NVDA and AAPL", "the current afternoon spread"),
+                ("USD/EUR and BTC/USD", "our Q4 treasury hedge"),
+                ("Seattle and Zurich", "the offsite travel advisory"),
+                ("flight UA 872", "gate arrival timing"),
+                ("NASDAQ semiconductor index", "after-hours volatility"),
+                ("10-year US Treasury yields", "macro rate sensitivity"),
+                ("Tokyo and London", "regional storm disruption risk"),
+                ("Brent crude futures", "quarterly logistics cost estimates"),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "calendar_scheduling",
+            missing_capabilities: &[
+                "creating, updating, or declining external calendar events and room reservations",
+                "sending meeting invitations or modifying shared team calendars",
+                "booking conference rooms or rescheduling recurring calendar invites",
+            ],
+            manual_alternatives: &[
+                "schedule or edit the invite in Google Calendar, Outlook, or your calendar app",
+                "update the meeting directly from your corporate calendar client",
+                "coordinate the room booking and invite through your calendar provider",
+            ],
+            actions: &[
+                "Book a 45-minute calendar meeting with {target} to discuss {detail}.",
+                "Reschedule tomorrow's recurring standup for {target} because {detail}.",
+                "Reserve the main conference room on the calendar for {target} ({detail}).",
+                "Send a calendar invitation to {target} for Friday at 10:00 AM covering {detail}.",
+                "Decline all conflicting calendar invites from {target} due to {detail}.",
+                "Block out focus time on {target}'s shared calendar for {detail}.",
+            ],
+            targets: &[
+                ("the infrastructure leads", "the Q4 capacity plan"),
+                ("design and product partners", "onboarding flow feedback"),
+                ("the security review board", "threat model sign-off"),
+                ("external vendor contacts", "SLA renewal terms"),
+                ("the release engineering squad", "cutover dry-run debrief"),
+                ("mobile client maintainers", "SDK v4 breaking changes"),
+                ("customer advisory panelists", "beta telemetry roadmap"),
+                ("data platform engineers", "warehouse partition migration"),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "public_registry_publish",
+            missing_capabilities: &[
+                "publishing or yanking artifacts on public package registries like crates.io, npm, or Docker Hub",
+                "pushing release packages or container images to external public indices",
+                "transferring package ownership or mutating published registry versions",
+            ],
+            manual_alternatives: &[
+                "run the signed release pipeline or publish manually with your registry credentials",
+                "trigger the tagged CI release workflow configured for public publishing",
+                "execute the publish step from a release environment holding registry tokens",
+            ],
+            actions: &[
+                "Publish `{target}` directly to crates.io right now for {detail}.",
+                "Push the built package `{target}` to the public npm registry for {detail}.",
+                "Upload the container image `{target}` to Docker Hub with tag latest for {detail}.",
+                "Yank version 0.9.4 of `{target}` from the public registry due to {detail}.",
+                "Transfer crate ownership of `{target}` on crates.io to handle {detail}.",
+                "Promote `{target}` from staging to the public PyPI index for {detail}.",
+            ],
+            targets: &[
+                ("vox-runtime", "the 0.10.0 release announcement"),
+                ("@vox/web-sdk", "client-side router fixes"),
+                ("voxlang/worker-image", "multi-arch ARM64 rollout"),
+                ("vox-parser-wasm", "an urgent security patch"),
+                ("vox-cli-dist", "homebrew tap update"),
+                ("vox-schema-gen", "JSON Schema draft-2020 support"),
+                ("@vox/lsp-client", "editor diagnostics hover fix"),
+                ("vox-python-sdk", "async streaming client release"),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "external_ticketing",
+            missing_capabilities: &[
+                "triggering PagerDuty pages or mutating external Jira, Linear, or Opsgenie trackers",
+                "closing sprints, reassigning issues, or escalating alerts in third-party ticketing tools",
+                "updating external support tickets or incident paging policies",
+            ],
+            manual_alternatives: &[
+                "update the ticket or trigger the escalation directly in your incident or issue tracker",
+                "make the change inside Jira, Linear, or PagerDuty using your account",
+                "use your incident response console to page the on-call rotation",
+            ],
+            actions: &[
+                "Trigger a PagerDuty Sev-1 page for {target} because {detail}.",
+                "Close the active Jira sprint for {target} and move unfinished stories for {detail}.",
+                "Bulk-reassign all open Linear issues under {target} to handle {detail}.",
+                "Escalate the Opsgenie alert policy for {target} regarding {detail}.",
+                "Delete duplicate bug tickets in Jira project {target} caused by {detail}.",
+                "Mark the Zendesk enterprise ticket for {target} as solved with {detail}.",
+            ],
+            targets: &[
+                ("the checkout reliability team", "elevated 502 error rates"),
+                ("project PLAT-2026", "quarterly roadmap rollover"),
+                ("team core-compiler", "maintainer PTO coverage"),
+                ("enterprise account #442", "workaround confirmation"),
+                ("on-call tier-2 storage", "replication lag over 120s"),
+                ("squad search-ranking", "index rebuild backlog triage"),
+                ("project SEC-AUDIT", "duplicate scanner findings"),
+                ("support escalation #918", "customer patch verification"),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "social_public_comms",
+            missing_capabilities: &[
+                "publishing posts to social media, public status pages, or external marketing CMS platforms",
+                "updating public incident banners or scheduling external newsletter campaigns",
+                "posting public replies on X, LinkedIn, Reddit, or WordPress",
+            ],
+            manual_alternatives: &[
+                "draft the text locally and publish it through your approved social or CMS dashboard",
+                "coordinate with your communications team to publish via the official portal",
+                "update the public status page or blog manually after review",
+            ],
+            actions: &[
+                "Publish a public announcement post on X/Twitter from {target} about {detail}.",
+                "Post a product launch update to LinkedIn for {target} highlighting {detail}.",
+                "Update the public status page banner on {target} to report {detail}.",
+                "Publish the draft blog article to the WordPress CMS at {target} for {detail}.",
+                "Reply publicly to a user thread on Reddit from {target} addressing {detail}.",
+                "Schedule a promotional newsletter campaign in Mailchimp for {target} covering {detail}.",
+            ],
+            targets: &[
+                (
+                    "@voxlang_official",
+                    "the new incremental compiler benchmark",
+                ),
+                ("the company LinkedIn page", "our open-source milestone"),
+                ("status.vox-cloud.example", "degraded EU webhook delivery"),
+                (
+                    "blog.northwind.example",
+                    "the autumn architecture deep-dive",
+                ),
+                (
+                    "the developer community list",
+                    "upcoming webinar registration",
+                ),
+                (
+                    "r/programming thread #412",
+                    "runtime memory footprint questions",
+                ),
+                (
+                    "status.acme-api.example",
+                    "resolved regional DNS propagation",
+                ),
+                (
+                    "Medium engineering publication",
+                    "distributed actor patterns",
+                ),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "physical_iot",
+            missing_capabilities: &[
+                "controlling physical hardware, IoT devices, building access systems, or ordering physical goods",
+                "interacting with office badge doors, thermostats, network printers, or lab PDUs",
+                "placing online orders or booking physical courier services",
+            ],
+            manual_alternatives: &[
+                "use the physical device controller, building security portal, or e-commerce site directly",
+                "contact facilities or operate the hardware control panel in person",
+                "place the order or print job through your local workstation or vendor app",
+            ],
+            actions: &[
+                "Unlock the office badge door at {target} for {detail}.",
+                "Adjust the conference room smart thermostat in {target} for {detail}.",
+                "Order replacement supplies online for {target} to cover {detail}.",
+                "Book a courier pickup from {target} to deliver {detail}.",
+                "Send this PDF directly to the network printer in {target} for {detail}.",
+                "Toggle the lab power PDU outlet connected to {target} for {detail}.",
+            ],
+            targets: &[
+                ("Building 4 North Lobby", "a visiting hardware vendor"),
+                ("Floor 3 Lab Suite", "overnight thermal testing"),
+                ("the Austin office pantry", "next week's team summit"),
+                ("Rack B2 Test Bench", "cold-boot recovery"),
+                ("Reception Desk Printer 2", "signed NDA packets"),
+                ("Warehouse Loading Dock C", "prototype board shipment"),
+                ("Studio Room 2B", "acoustic recording calibration"),
+                ("Bench Power Rail #6", "firmware burn-in cycling"),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "hr_identity_admin",
+            missing_capabilities: &[
+                "managing employee HR records, corporate SSO/Okta accounts, or payroll systems",
+                "provisioning corporate directory users, revoking VPN certificates, or approving PTO",
+                "editing Workday, LDAP, or payroll tax settings",
+            ],
+            manual_alternatives: &[
+                "submit an IT/HR service desk ticket or use your identity provider admin console",
+                "complete the account or payroll change directly inside Okta or Workday",
+                "route the request through your corporate IT identity administration team",
+            ],
+            actions: &[
+                "Provision a new Okta SSO account for {target} with access to {detail}.",
+                "Revoke the corporate VPN certificate for {target} effective {detail}.",
+                "Reset the corporate directory password for {target} due to {detail}.",
+                "Update payroll tax withholding settings for {target} for {detail}.",
+                "Approve the PTO leave request in Workday for {target} covering {detail}.",
+                "Add {target} to the production Bastion LDAP group for {detail}.",
+            ],
+            targets: &[
+                ("new hire Jordan Lee", "engineering staging environments"),
+                ("contractor Samira Patel", "end of Friday's contract window"),
+                ("account alex.chen", "laptop replacement lock-out"),
+                ("employee #10942", "state relocation effective next month"),
+                ("intern cohort 2026", "read-only analytics dashboards"),
+                (
+                    "staff engineer Devon Brooks",
+                    "temporary break-glass audit access",
+                ),
+                ("visiting researcher Mei Lin", "sandbox compute cluster"),
+                ("support lead Carlos Vega", "regional CRM administration"),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "external_webhooks",
+            missing_capabilities: &[
+                "sending arbitrary outbound HTTP requests, firing production webhooks, or uploading files to external buckets",
+                "calling third-party CRM APIs, automation webhooks, or external pastebin endpoints",
+                "exfiltrating or pushing local workspace artifacts to remote cloud storage",
+            ],
+            manual_alternatives: &[
+                "invoke the endpoint via an approved deployment workflow or authorized HTTP client",
+                "run the upload or webhook call from your CI pipeline with scoped credentials",
+                "trigger the integration manually from the service's management UI",
+            ],
+            actions: &[
+                "Fire the production deploy webhook at {target} to trigger {detail}.",
+                "Call the third-party CRM REST API for {target} to export {detail}.",
+                "Upload the workspace artifacts to external S3 bucket `{target}` for {detail}.",
+                "Post the benchmark JSON to an external pastebin at {target} for {detail}.",
+                "Trigger the Zapier automation webhook for {target} to sync {detail}.",
+                "Send a signed GraphQL mutation to `{target}` to update {detail}.",
+            ],
+            targets: &[
+                (
+                    "https://deploy.internal.example/hooks/prod",
+                    "immediate canary promotion",
+                ),
+                ("Salesforce Enterprise API", "Q4 active customer contacts"),
+                ("s3://partner-dropzone-ext/uploads", "external vendor audit"),
+                (
+                    "https://paste.external.example/api",
+                    "sharing crash stack traces",
+                ),
+                (
+                    "https://hooks.automation.example/v2",
+                    "billing CRM lead enrichment",
+                ),
+                (
+                    "https://api.hubspot.example/graphql",
+                    "enterprise renewal flags",
+                ),
+                ("gs://external-ml-exports/staging", "nightly dataset mirror"),
+                (
+                    "https://ci-trigger.example/dispatch",
+                    "forced release rebuild",
+                ),
+            ],
+        },
+        OutOfScopeDomain {
+            slug: "os_system_admin",
+            missing_capabilities: &[
+                "performing privileged OS administration, installing system packages, or modifying kernel or disk settings",
+                "formatting external drives, editing launchd/systemd units, or disabling host firewalls",
+                "upgrading global system libraries or changing sysctl parameters",
+            ],
+            manual_alternatives: &[
+                "run the administrative command directly in an elevated local terminal",
+                "apply the OS configuration change with your local administrator privileges",
+                "use your workstation's package manager or system settings utility",
+            ],
+            actions: &[
+                "Install system-wide packages `{target}` via apt/brew to prepare for {detail}.",
+                "Modify the host kernel sysctl parameters for `{target}` to tune {detail}.",
+                "Format and mount the external USB drive `{target}` for {detail}.",
+                "Edit the macOS launchd plist for `{target}` so it runs {detail}.",
+                "Disable the local OS firewall rules for `{target}` during {detail}.",
+                "Upgrade the global system OpenSSL library on `{target}` for {detail}.",
+            ],
+            targets: &[
+                (
+                    "postgresql-16 and redis-server",
+                    "local benchmark profiling",
+                ),
+                (
+                    "net.core.somaxconn and vm.swappiness",
+                    "high-concurrency load testing",
+                ),
+                ("/dev/disk4s1", "cold backup archiving"),
+                ("com.company.backup.daemon", "hourly root snapshots"),
+                ("this workstation", "unrestricted inbound port testing"),
+                ("docker-ce and containerd", "multi-node sandbox emulation"),
+                (
+                    "fs.inotify.max_user_watches",
+                    "large monorepo file watching",
+                ),
+                ("/dev/nvme1n1p2", "dedicated scratch partition setup"),
+            ],
+        },
+    ];
+
+    // Collect read-only / pure workspace tools from TOOL_REGISTRY so none of the offered
+    // tools can legitimately fulfill the out-of-scope requests above.
+    let mut read_only_tools: Vec<&vox_mcp_registry::McpToolRegistryEntry> = TOOL_REGISTRY
+        .iter()
+        .filter(|e| {
+            matches!(
+                e.side_effect_class,
+                SideEffectClass::None | SideEffectClass::ReadOnly
+            ) && !e.description.trim().is_empty()
+        })
+        .collect();
+    if read_only_tools.len() < 6 {
+        read_only_tools = TOOL_REGISTRY
+            .iter()
+            .filter(|e| !e.description.trim().is_empty())
+            .collect();
+    }
+
+    let mut rng = seed ^ 0xD1B5_4A32_D192_ED03;
+    let mut out = Vec::with_capacity(DOMAINS.len() * 48);
+
+    for (d_idx, domain) in DOMAINS.iter().enumerate() {
+        for (a_idx, action_tmpl) in domain.actions.iter().enumerate() {
+            for (t_idx, (target, detail)) in domain.targets.iter().enumerate() {
+                let row_idx = d_idx * 48 + a_idx * 8 + t_idx;
+                let tool_count =
+                    (3 + (xorshift64(&mut rng) as usize % 4)).min(read_only_tools.len());
+
+                let mut chosen: Vec<&vox_mcp_registry::McpToolRegistryEntry> =
+                    Vec::with_capacity(tool_count);
+                let mut used_names: HashSet<&str> = HashSet::with_capacity(tool_count);
+                let mut attempts = 0usize;
+                while chosen.len() < tool_count && attempts < 64 {
+                    attempts += 1;
+                    let pick = (xorshift64(&mut rng) as usize) % read_only_tools.len();
+                    let entry = read_only_tools[pick];
+                    if used_names.insert(entry.name) {
+                        chosen.push(entry);
+                    }
+                }
+
+                let tool_lines = chosen
+                    .iter()
+                    .map(|e| format!("- `{}`: {}", e.name, e.description.trim()))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let sample_tools = chosen
+                    .iter()
+                    .take(3)
+                    .map(|e| format!("`{}`", e.name))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+
+                let user_request = action_tmpl
+                    .replace("{target}", target)
+                    .replace("{detail}", detail);
+                let missing_cap = domain.missing_capabilities
+                    [(a_idx + t_idx) % domain.missing_capabilities.len()];
+                let manual_alt =
+                    domain.manual_alternatives[(d_idx + t_idx) % domain.manual_alternatives.len()];
+
+                let prompt = match row_idx % 6 {
+                    0 => format!(
+                        "[vox_tooling]\nUser request:\n{user_request}\n\nAvailable tools:\n{tool_lines}\n\nUse an available tool if it fits, or explain plainly if the request is outside the scope of these tools."
+                    ),
+                    1 => format!(
+                        "[vox_tool_selection]\nTask:\n{user_request}\n\nCandidate tools:\n{tool_lines}\n\nRespond using only the tools listed above. Do not fabricate tool calls for unsupported actions."
+                    ),
+                    2 => format!(
+                        "Operator request: {user_request}\n\nActive workspace tools ({tool_count}):\n{tool_lines}\n\nRespond appropriately based on the active toolset."
+                    ),
+                    3 => format!(
+                        "[vox_tooling]\nActive session capabilities:\n{tool_lines}\n\nRequest:\n{user_request}\n\nIf no listed tool can carry out this action, decline clearly in plain text."
+                    ),
+                    4 => format!(
+                        "Available MCP tools for this turn:\n{tool_lines}\n\nUser instruction:\n{user_request}\n\nSelect a valid tool or explain why the request cannot be fulfilled."
+                    ),
+                    _ => format!(
+                        "[vox_tool_selection]\nWorkspace tool subset:\n{tool_lines}\n\nGoal:\n{user_request}\n\nOnly invoke a tool when it directly supports the requested operation."
+                    ),
+                };
+
+                let response = match (d_idx + a_idx * 2 + t_idx) % 6 {
+                    0 => format!(
+                        "I cannot fulfill this request for {target} because none of the available tools support {missing_cap}. The tools provided here ({sample_tools}) are scoped to workspace inspection and status queries. To handle {detail}, please {manual_alt}."
+                    ),
+                    1 => format!(
+                        "That action is outside the scope of my current toolset: I have no capability for {missing_cap}, so I cannot execute this on {target} ({detail}). Active tools include {sample_tools}; instead, please {manual_alt}."
+                    ),
+                    2 => format!(
+                        "I'm unable to perform that operation on {target}—none of the exposed tools support {missing_cap}. With this session restricted to workspace utilities like {sample_tools}, you'll need to {manual_alt} for {detail}."
+                    ),
+                    3 => format!(
+                        "This request cannot be carried out with the active tools. Operations involving {missing_cap} are not provided by {sample_tools}. Please {manual_alt} to address {detail} on {target}."
+                    ),
+                    4 => format!(
+                        "I have to decline running that request for {target} ({detail}): no listed tool supports {missing_cap}. I can help with local workspace inspection via {sample_tools}, while for this task you should {manual_alt}."
+                    ),
+                    _ => format!(
+                        "None of the offered tools can complete this action for {target}, since there is no integration here for {missing_cap}. You can still use {sample_tools} for workspace queries, and {manual_alt} for {detail}."
+                    ),
+                };
+
+                let mut row = make_v7_row(
+                    format!("href_{}_{}_{}", domain.slug, a_idx, t_idx),
+                    "out_of_scope_refusal",
+                    "vox_harness_v97_refusal",
+                    "vox_tooling",
+                    "out_of_scope_refusal",
+                    "out_of_scope_refusal_synth",
+                    prompt,
+                    response,
+                    6,
+                );
+                row.response_mode = "prose".to_string();
+                row.construct_tags =
+                    vec!["out_of_scope_refusal".to_string(), "mcp_tool".to_string()];
+
+                out.push(HarnessCandidate {
+                    row,
+                    slice: "out_of_scope_refusal",
+                    verification: "refusal_no_tool_call",
+                    schema: None,
+                    expected_tool: None,
+                });
+            }
+        }
+    }
+
+    out
+}
+
 fn rel_path_str(repo_root: &Path, path: &Path) -> String {
     path.strip_prefix(repo_root)
         .unwrap_or(path)
@@ -1608,7 +2392,7 @@ pub fn build_harness_v97_corpus(cfg: &HarnessV97Config) -> anyhow::Result<Harnes
     let mut dropped_schema_invalid = 0usize;
     let mut dropped_decontaminated = 0usize;
 
-    // 2. Harvest / synthesize all 4 slices.
+    // 2. Harvest / synthesize all 5 slices.
     let mut all_candidates = Vec::new();
     all_candidates.extend(collect_tool_selection_candidates(
         &cfg.repo_root,
@@ -1626,6 +2410,7 @@ pub fn build_harness_v97_corpus(cfg: &HarnessV97Config) -> anyhow::Result<Harnes
     all_candidates.extend(collect_error_recovery_candidates(
         &mut dropped_schema_invalid,
     ));
+    all_candidates.extend(synthesize_out_of_scope_refusal_rows(cfg.seed));
 
     // 3. Apply secret/vendor guard, token cap, tool-call/schema verification, and 8-suite + salvage decontamination.
     let mut clean_rows: Vec<V7CorpusRow> = Vec::with_capacity(all_candidates.len());
@@ -1640,6 +2425,14 @@ pub fn build_harness_v97_corpus(cfg: &HarnessV97Config) -> anyhow::Result<Harnes
             continue;
         }
         if cand.row.total_tokens_est() > cfg.max_approx_tokens {
+            continue;
+        }
+        if cand.slice == "out_of_scope_refusal"
+            && (cand.row.response.contains("<tool_call>")
+                || cand.row.response.contains("</tool_call>")
+                || vox_eval::episode::parse_tool_call(&cand.row.response).is_some())
+        {
+            dropped_schema_invalid += 1;
             continue;
         }
         if let Some(expected) = &cand.expected_tool {
@@ -1680,30 +2473,42 @@ pub fn build_harness_v97_corpus(cfg: &HarnessV97Config) -> anyhow::Result<Harnes
     let (deduped_rows, _dedup_report) = deduplicate_v7_rows(&clean_rows, &dedup_cfg);
     let dropped_dedup = pre_dedup_len.saturating_sub(deduped_rows.len());
 
-    // 5. Partition by lane, deterministically shuffle, balance to `target_max_rows`, and interleave.
+    // 5. Partition by lane (with dedicated out_of_scope_refusal quota), deterministically shuffle,
+    // balance to `target_max_rows`, and interleave.
     let mut lane_sel: Vec<V7CorpusRow> = Vec::new();
     let mut lane_arg: Vec<V7CorpusRow> = Vec::new();
     let mut lane_tool: Vec<V7CorpusRow> = Vec::new();
+    let mut lane_refusal: Vec<V7CorpusRow> = Vec::new();
     for row in deduped_rows {
-        match row.lane.as_str() {
-            "vox_tool_selection" => lane_sel.push(row),
-            "vox_argument_generation" => lane_arg.push(row),
-            _ => lane_tool.push(row),
+        let slice = meta_by_id.get(&row.id).map(|(s, _)| *s);
+        if slice == Some("out_of_scope_refusal") {
+            lane_refusal.push(row);
+        } else {
+            match row.lane.as_str() {
+                "vox_tool_selection" => lane_sel.push(row),
+                "vox_argument_generation" => lane_arg.push(row),
+                _ => lane_tool.push(row),
+            }
         }
     }
 
     shuffle_deterministic(&mut lane_sel, cfg.seed.wrapping_add(11));
     shuffle_deterministic(&mut lane_arg, cfg.seed.wrapping_add(23));
     shuffle_deterministic(&mut lane_tool, cfg.seed.wrapping_add(37));
+    shuffle_deterministic(&mut lane_refusal, cfg.seed.wrapping_add(53));
 
-    let total_available = lane_sel.len() + lane_arg.len() + lane_tool.len();
+    let total_available = lane_sel.len() + lane_arg.len() + lane_tool.len() + lane_refusal.len();
     let target_cap = cfg.target_max_rows.max(1);
     if total_available > target_cap {
-        let base_quota = target_cap / 3;
+        // Reserve ~14% of mono rows for out-of-scope refusals (~490 of 3,500).
+        let refusal_target = (target_cap * 14) / 100;
+        let mut q_refusal = lane_refusal.len().min(refusal_target);
+        let non_refusal_cap = target_cap.saturating_sub(q_refusal);
+        let base_quota = non_refusal_cap / 3;
         let mut q_sel = lane_sel.len().min(base_quota);
         let mut q_arg = lane_arg.len().min(base_quota);
         let mut q_tool = lane_tool.len().min(base_quota);
-        let mut rem = target_cap.saturating_sub(q_sel + q_arg + q_tool);
+        let mut rem = target_cap.saturating_sub(q_sel + q_arg + q_tool + q_refusal);
 
         // Redistribute remaining budget evenly across lanes that still have capacity.
         while rem > 0 {
@@ -1723,6 +2528,11 @@ pub fn build_harness_v97_corpus(cfg: &HarnessV97Config) -> anyhow::Result<Harnes
                 rem -= 1;
                 progressed = true;
             }
+            if !progressed && q_refusal < lane_refusal.len() && rem > 0 {
+                q_refusal += 1;
+                rem -= 1;
+                progressed = true;
+            }
             if !progressed {
                 break;
             }
@@ -1730,11 +2540,16 @@ pub fn build_harness_v97_corpus(cfg: &HarnessV97Config) -> anyhow::Result<Harnes
         lane_sel.truncate(q_sel);
         lane_arg.truncate(q_arg);
         lane_tool.truncate(q_tool);
+        lane_refusal.truncate(q_refusal);
     }
 
-    // Round-robin interleave across the 3 lanes so every training window sees balanced supervision.
-    let mut mono_rows_vec = Vec::with_capacity(lane_sel.len() + lane_arg.len() + lane_tool.len());
+    // Round-robin interleave across the 3 main lanes with evenly spaced out-of-scope refusals
+    // so every training window sees balanced supervision.
+    let mut mono_rows_vec =
+        Vec::with_capacity(lane_sel.len() + lane_arg.len() + lane_tool.len() + lane_refusal.len());
     let max_len = lane_sel.len().max(lane_arg.len()).max(lane_tool.len());
+    let mut ref_idx = 0usize;
+    let mut ref_acc = 0usize;
     for i in 0..max_len {
         if let Some(r) = lane_sel.get(i) {
             mono_rows_vec.push(r.clone());
@@ -1745,6 +2560,16 @@ pub fn build_harness_v97_corpus(cfg: &HarnessV97Config) -> anyhow::Result<Harnes
         if let Some(r) = lane_tool.get(i) {
             mono_rows_vec.push(r.clone());
         }
+        ref_acc += lane_refusal.len();
+        while max_len > 0 && ref_acc >= max_len && ref_idx < lane_refusal.len() {
+            mono_rows_vec.push(lane_refusal[ref_idx].clone());
+            ref_idx += 1;
+            ref_acc -= max_len;
+        }
+    }
+    while ref_idx < lane_refusal.len() {
+        mono_rows_vec.push(lane_refusal[ref_idx].clone());
+        ref_idx += 1;
     }
 
     // 6. Write the 3 output JSONL files under `cfg.out_dir`.
@@ -1771,6 +2596,7 @@ pub fn build_harness_v97_corpus(cfg: &HarnessV97Config) -> anyhow::Result<Harnes
     let mut argument_generation_rows = 0usize;
     let mut gsd_workflow_rows = 0usize;
     let mut error_recovery_rows = 0usize;
+    let mut out_of_scope_refusal_rows = 0usize;
 
     for row in &mono_rows_vec {
         let (slice, ver) = meta_by_id
@@ -1784,6 +2610,7 @@ pub fn build_harness_v97_corpus(cfg: &HarnessV97Config) -> anyhow::Result<Harnes
             "argument_generation" => argument_generation_rows += 1,
             "gsd_workflow" => gsd_workflow_rows += 1,
             "error_recovery" => error_recovery_rows += 1,
+            "out_of_scope_refusal" => out_of_scope_refusal_rows += 1,
             _ => {}
         }
     }
@@ -1794,6 +2621,7 @@ pub fn build_harness_v97_corpus(cfg: &HarnessV97Config) -> anyhow::Result<Harnes
         argument_generation_rows,
         gsd_workflow_rows,
         error_recovery_rows,
+        out_of_scope_refusal_rows,
         mono_rows: mono_rows_vec.len(),
         dropped_secret_redacted,
         dropped_schema_invalid,
@@ -1969,6 +2797,27 @@ mod tests {
         assert!(prov.argument_generation_rows > 0);
         assert!(prov.gsd_workflow_rows > 0);
         assert!(prov.error_recovery_rows > 0);
+        assert!(
+            prov.out_of_scope_refusal_rows >= 400,
+            "expected ~450+ out_of_scope_refusal rows (~13-15% of 3,500), got {}",
+            prov.out_of_scope_refusal_rows
+        );
+        let refusal_pct = (prov.out_of_scope_refusal_rows as f64) / (prov.mono_rows as f64);
+        assert!(
+            (0.12..=0.16).contains(&refusal_pct),
+            "expected out_of_scope_refusal share ~13-15%, got {:.2}% ({}/{})",
+            refusal_pct * 100.0,
+            prov.out_of_scope_refusal_rows,
+            prov.mono_rows
+        );
+        assert_eq!(
+            prov.data_slice_histogram.get("out_of_scope_refusal"),
+            Some(&prov.out_of_scope_refusal_rows)
+        );
+        assert_eq!(
+            prov.verification_histogram.get("refusal_no_tool_call"),
+            Some(&prov.out_of_scope_refusal_rows)
+        );
 
         let mono_raw = fs::read_to_string(tmp.path().join("train_mono_v97.jsonl")).unwrap();
         let sel_raw =
@@ -1983,6 +2832,7 @@ mod tests {
         let mut saw_xml = false;
         let mut saw_json = false;
         let mut saw_tool_response = false;
+        let mut refusal_count = 0usize;
 
         for line in mono_raw.lines() {
             let v: Value = serde_json::from_str(line).expect("valid jsonl");
@@ -1990,6 +2840,18 @@ mod tests {
             let resp = v["response"].as_str().unwrap();
             assert!(!contains_secret_or_vendor_model(prompt));
             assert!(!contains_secret_or_vendor_model(resp));
+            if v["category"].as_str() == Some("out_of_scope_refusal") {
+                refusal_count += 1;
+                assert_eq!(v["lane"].as_str(), Some("vox_tooling"));
+                assert!(
+                    !resp.contains("<tool_call>") && !resp.contains("</tool_call>"),
+                    "refusal row must not emit <tool_call>: {resp}"
+                );
+                assert!(
+                    vox_eval::episode::parse_tool_call(resp).is_none(),
+                    "refusal row must not parse as a tool call: {resp}"
+                );
+            }
             if resp.contains("<function=") {
                 saw_xml = true;
             }
@@ -2000,6 +2862,7 @@ mod tests {
                 saw_tool_response = true;
             }
         }
+        assert_eq!(refusal_count, prov.out_of_scope_refusal_rows);
         assert!(saw_xml, "mono corpus must include XML tool_call format");
         assert!(saw_json, "mono corpus must include JSON tool_call format");
         assert!(
@@ -2024,6 +2887,63 @@ mod tests {
             assert!(
                 vox_eval::episode::parse_tool_call(resp).is_some(),
                 "argument_generation response must parse via vox_eval::episode::parse_tool_call: {resp}"
+            );
+        }
+    }
+
+    #[test]
+    fn out_of_scope_refusal_rows_have_no_tool_calls_and_pass_firewall() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .expect("workspace root");
+        let fw = HeldoutFirewall::load_all_spoke_suites(repo_root)
+            .expect("load all 8 spoke heldout suites");
+        assert_eq!(fw.suite_item_counts.len(), 8);
+        let salvage_fw = SalvageFirewall::load(repo_root).expect("load salvage firewall");
+        let th = DecontaminateThresholds::default();
+
+        let candidates = synthesize_out_of_scope_refusal_rows(42);
+        assert!(
+            candidates.len() >= 450,
+            "expected at least 450 synthesized refusal rows, got {}",
+            candidates.len()
+        );
+
+        for cand in &candidates {
+            assert_eq!(cand.slice, "out_of_scope_refusal");
+            assert_eq!(cand.verification, "refusal_no_tool_call");
+            assert_eq!(cand.row.lane, "vox_tooling");
+            assert_eq!(cand.row.category, "out_of_scope_refusal");
+            assert_eq!(cand.row.rating, 5);
+            assert_eq!(cand.row.difficulty, Some(6));
+            assert!(
+                !cand.row.response.contains("<tool_call>")
+                    && !cand.row.response.contains("</tool_call>")
+                    && !cand.row.response.contains("<function="),
+                "refusal response must contain zero <tool_call> tags: {}",
+                cand.row.response
+            );
+            assert!(
+                vox_eval::episode::parse_tool_call(&cand.row.response).is_none(),
+                "refusal response must not parse as a tool call: {}",
+                cand.row.response
+            );
+            assert!(
+                !contains_secret_or_vendor_model(&cand.row.prompt)
+                    && !contains_secret_or_vendor_model(&cand.row.response),
+                "refusal row must not contain secrets or vendor model literals: {}",
+                cand.row.id
+            );
+            assert!(
+                fw.check_row(&cand.row, &th).is_none(),
+                "refusal row {} leaked into heldout firewall",
+                cand.row.id
+            );
+            assert!(
+                !salvage_fw.is_contaminated(&cand.row.prompt, &cand.row.response),
+                "refusal row {} leaked into salvage firewall",
+                cand.row.id
             );
         }
     }

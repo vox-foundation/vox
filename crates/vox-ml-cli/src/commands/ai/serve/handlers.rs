@@ -6,7 +6,8 @@ use super::prompt::{prompt_for_output_mode, validate_structured_output_with_reas
 use super::schema::{
     ChatCompletionChoice, ChatCompletionMessage, ChatCompletionRequest, ChatCompletionResponse,
     ChatCompletionResponseMessage, ChatCompletionToolCall, ChatCompletionToolCallFunction, Choice,
-    GenerateRequest, GenerateResponse,
+    EmbeddingDatum, EmbeddingsRequest, EmbeddingsResponse, EmbeddingsUsage, GenerateRequest,
+    GenerateResponse,
 };
 #[cfg(feature = "execution-api")]
 use super::worker::InferenceRequest;
@@ -29,11 +30,29 @@ fn parse_output_mode_label(raw: &str) -> Option<&'static str> {
     }
 }
 
+/// Default revision-pinned hub embedder matching `mens/config/domain-profiles.yaml` (`HARN-04`).
+#[cfg(feature = "execution-api")]
+pub const DEFAULT_HUB_EMBEDDER: &str =
+    "Qwen/Qwen3-Embedding-0.6B@97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3";
+
+/// Resolve the configured `hub.embedder` from `mens/config/domain-profiles.yaml`, falling back to
+/// [`DEFAULT_HUB_EMBEDDER`] when running outside a repo checkout or if unset.
+#[cfg(feature = "execution-api")]
+pub fn resolve_hub_embedder(workspace_root: Option<&std::path::Path>) -> String {
+    vox_populi::mens::tensor::domain_profiles::DomainProfilesFile::load(workspace_root)
+        .ok()
+        .and_then(|profiles| profiles.hub)
+        .map(|hub| hub.embedder.trim().to_string())
+        .filter(|embedder| !embedder.is_empty())
+        .unwrap_or_else(|| DEFAULT_HUB_EMBEDDER.to_string())
+}
+
 #[cfg(feature = "execution-api")]
 #[derive(Clone)]
 pub struct AppState {
     pub tx: std::sync::mpsc::SyncSender<InferenceRequest>,
     pub model_name: Arc<str>,
+    pub embedder_model: Arc<str>,
     pub ready: Arc<std::sync::atomic::AtomicBool>,
 }
 
@@ -431,6 +450,84 @@ pub async fn do_chat_completions(
     (status, Json(resp))
 }
 
+/// Resolve the effective embedder model ID for a `/v1/embeddings` request.
+///
+/// - When `requested` is `None` or blank, returns the server's configured `hub.embedder`.
+/// - When `requested` matches the unpinned prefix of `configured` (e.g. `"Qwen/Qwen3-Embedding-0.6B"`
+///   for `"Qwen/Qwen3-Embedding-0.6B@<sha>"`), returns the full revision-pinned `configured` ID.
+/// - Otherwise echoes `requested` verbatim.
+#[cfg(feature = "execution-api")]
+fn resolve_request_embedder_model(requested: Option<&str>, configured: &str) -> String {
+    let Some(raw) = requested.map(str::trim).filter(|s| !s.is_empty()) else {
+        return configured.to_string();
+    };
+    if configured
+        .split_once('@')
+        .is_some_and(|(base, _)| base == raw)
+    {
+        return configured.to_string();
+    }
+    raw.to_string()
+}
+
+/// `POST /v1/embeddings` (`HARN-04`): OpenAI-compatible embeddings route.
+///
+/// Accepts either `"input": "..."` or `"input": ["...", ...]`, defaults the model to
+/// `hub.embedder` from `mens/config/domain-profiles.yaml`, and computes deterministic
+/// L2-normalized token/n-gram dense projections via `vox_actor_runtime::llm::local_embed_text`.
+#[cfg(feature = "execution-api")]
+pub async fn do_embeddings(
+    State(state): State<AppState>,
+    Json(req): Json<EmbeddingsRequest>,
+) -> (StatusCode, Json<EmbeddingsResponse>) {
+    let model = resolve_request_embedder_model(req.model.as_deref(), state.embedder_model.as_ref());
+    let inputs = req.input.into_vec();
+    if inputs.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(EmbeddingsResponse {
+                object: "list",
+                data: Vec::new(),
+                model,
+                usage: EmbeddingsUsage {
+                    prompt_tokens: 0,
+                    total_tokens: 0,
+                },
+            }),
+        );
+    }
+
+    let mut prompt_tokens = 0usize;
+    let mut data = Vec::with_capacity(inputs.len());
+    for (index, text) in inputs.iter().enumerate() {
+        let count = text.split_whitespace().count();
+        prompt_tokens += if text.trim().is_empty() {
+            0
+        } else {
+            count.max(1)
+        };
+        let embedding = vox_actor_runtime::llm::local_embed_text(text, &model);
+        data.push(EmbeddingDatum {
+            object: "embedding",
+            index,
+            embedding,
+        });
+    }
+
+    (
+        StatusCode::OK,
+        Json(EmbeddingsResponse {
+            object: "list",
+            data,
+            model,
+            usage: EmbeddingsUsage {
+                prompt_tokens,
+                total_tokens: prompt_tokens,
+            },
+        }),
+    )
+}
+
 #[cfg(feature = "execution-api")]
 #[cfg(test)]
 mod semcov_wave2_tests {
@@ -670,6 +767,7 @@ mod chat_completions_tests {
         AppState {
             tx,
             model_name: std::sync::Arc::from("test-model"),
+            embedder_model: std::sync::Arc::from(DEFAULT_HUB_EMBEDDER),
             ready: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)),
         }
     }
@@ -696,6 +794,7 @@ mod chat_completions_tests {
         let state = AppState {
             tx,
             model_name: std::sync::Arc::from("test-model"),
+            embedder_model: std::sync::Arc::from(DEFAULT_HUB_EMBEDDER),
             ready: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)),
         };
         (state, captured)
@@ -953,5 +1052,73 @@ mod chat_completions_tests {
         assert_eq!(message.content.as_deref(), Some("just a plain answer"));
         assert!(message.tool_calls.is_none());
         assert_eq!(resp.choices[0].finish_reason, "stop");
+    }
+
+    #[tokio::test]
+    async fn do_embeddings_single_input_matches_openai_schema_and_hub_embedder() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(|p| p.parent());
+        let resolved = resolve_hub_embedder(root);
+        assert_eq!(resolved, DEFAULT_HUB_EMBEDDER);
+
+        let state = fake_app_state("unused");
+        let req: EmbeddingsRequest = serde_json::from_value(serde_json::json!({
+            "model": "Qwen/Qwen3-Embedding-0.6B",
+            "input": "validate a vox source file"
+        }))
+        .expect("single input deserializes");
+
+        let (status, Json(resp)) = do_embeddings(State(state), Json(req)).await;
+        assert_eq!(status, StatusCode::OK);
+
+        let wire = serde_json::to_value(&resp).expect("serialize response");
+        assert_eq!(wire["object"], "list");
+        assert_eq!(wire["model"], DEFAULT_HUB_EMBEDDER);
+        assert_eq!(wire["usage"]["prompt_tokens"], 5);
+        assert_eq!(wire["usage"]["total_tokens"], 5);
+        let data = wire["data"].as_array().expect("data array");
+        assert_eq!(data.len(), 1);
+        assert_eq!(data[0]["object"], "embedding");
+        assert_eq!(data[0]["index"], 0);
+        let vec = data[0]["embedding"].as_array().expect("embedding array");
+        assert_eq!(vec.len(), vox_actor_runtime::llm::LOCAL_EMBED_DEFAULT_DIM);
+        let norm: f32 = resp.data[0]
+            .embedding
+            .iter()
+            .map(|v| v * v)
+            .sum::<f32>()
+            .sqrt();
+        assert!((norm - 1.0).abs() < 1e-4, "expected unit norm, got {norm}");
+    }
+
+    #[tokio::test]
+    async fn do_embeddings_batch_input_preserves_indices_and_usage() {
+        let state = fake_app_state("unused");
+        let req: EmbeddingsRequest = serde_json::from_value(serde_json::json!({
+            "input": ["run cargo tests", "check git status"]
+        }))
+        .expect("batch input deserializes");
+
+        let (status, Json(resp)) = do_embeddings(State(state), Json(req)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(resp.object, "list");
+        assert_eq!(resp.model, DEFAULT_HUB_EMBEDDER);
+        assert_eq!(resp.data.len(), 2);
+        assert_eq!(resp.data[0].index, 0);
+        assert_eq!(resp.data[1].index, 1);
+        assert_eq!(resp.usage.prompt_tokens, 6);
+        assert_eq!(resp.usage.total_tokens, 6);
+        assert_ne!(resp.data[0].embedding, resp.data[1].embedding);
+    }
+
+    #[tokio::test]
+    async fn do_embeddings_rejects_empty_batch() {
+        let state = fake_app_state("unused");
+        let req: EmbeddingsRequest =
+            serde_json::from_value(serde_json::json!({"input": []})).expect("empty batch parses");
+        let (status, Json(resp)) = do_embeddings(State(state), Json(req)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(resp.data.is_empty());
     }
 }

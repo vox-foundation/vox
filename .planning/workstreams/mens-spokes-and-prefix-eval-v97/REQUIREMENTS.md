@@ -28,10 +28,10 @@
 
 ### 4. `harness` Mono vs. Decomposed Bake-Off, Challengers & Embedder (`HARN`)
 
-- [ ] **HARN-01**: Train mono `harness` vs. decomposed `tool-selection` + `argument-generation` QLoRA adapters (`W-BFD W=64`, `seq_len=2048`, `--lora-exclude-lm-head` on tied `4B`) sequentially (`1` Metal GPU job at a time) on `Qwen3.5-4B`, scoring both head-to-head on live `72`-episode `agent_episodes` (`tool_selection_acc`, `arg_schema_valid`, `format_compliance`, `error_recovery`) + `3×128` McNemar collateral (`alpha = 0.05`).
-- [ ] **HARN-02**: Train and evaluate `Qwen3.5-9B` plus challenger bases (`microsoft/FrogNano-4B-2609` Apache-2.0 and `XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B` MIT + attribution) under the winning `4B` topology (`mono` or `decomposed`), recording paired episode deltas, latency, and peak Metal memory in `contracts/reports/mens-v97-harness-bakeoff.json`.
-- [ ] **HARN-03**: Retire the losing harness topology from active `domain-profiles.yaml` training targets and update `domain-profiles.yaml` + `domain_router.rs` agentic base pointers strictly to bases that passed `eval-gates-agents.yaml` and McNemar collateral.
-- [ ] **HARN-04**: Wire `Qwen/Qwen3-Embedding-0.6B` (`hub.embedder` via `vox mens serve` `/v1/embeddings` -> `vox_actor_runtime::llm::llm_embed`, zero `candle-*` edge in `vox-search`) and verify top-$k$ tool/skill retrieval recall on `agent_episodes/tool-catalog.v1.json`.
+- [x] **HARN-01**: Train mono `harness` vs. decomposed `tool-selection` + `argument-generation` QLoRA adapters (`W-BFD W=64`, `seq_len=2048`, `--lora-exclude-lm-head` on tied `4B`) sequentially (`1` Metal GPU job at a time) on `Qwen3.5-4B`, scoring both head-to-head on live `72`-episode `agent_episodes` (`tool_selection_acc`, `arg_schema_valid`, `format_compliance`, `error_recovery`) + `3×128` McNemar collateral (`alpha = 0.05`).
+- [x] **HARN-02**: Train and evaluate `Qwen3.5-9B` plus challenger bases (`microsoft/FrogNano-4B-2609` Apache-2.0 and `XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B` MIT + attribution) under the winning `4B` topology (`mono` or `decomposed`), recording paired episode deltas, latency, and peak Metal memory in `contracts/reports/mens-v97-harness-bakeoff.json`.
+- [x] **HARN-03**: Retire the losing harness topology from active `domain-profiles.yaml` training targets and update `domain-profiles.yaml` + `domain_router.rs` agentic base pointers strictly to bases that passed `eval-gates-agents.yaml` and McNemar collateral.
+- [x] **HARN-04**: Wire `Qwen/Qwen3-Embedding-0.6B` (`hub.embedder` via `vox mens serve` `/v1/embeddings` -> `vox_actor_runtime::llm::llm_embed`, zero `candle-*` edge in `vox-search`) and verify top-$k$ tool/skill retrieval recall on `agent_episodes/tool-catalog.v1.json`.
 
 ### 5. `rust` Authoring Spoke Training (`4B` & `9B`) & Compile/Test Gate (`RUST`)
 
@@ -69,7 +69,7 @@
 | `CACHE-01..04` | Phase 570 | Complete |
 | `SPOKE-01..04` | Phase 571 | Complete |
 | `DATA-01..04` | Phase 572 | Complete |
-| `HARN-01..04` | Phase 573 | Pending |
+| `HARN-01..04` | Phase 573 | Complete |
 | `RUST-01..04` | Phase 574 | Pending |
 | `SYNC-01..04` | Phase 575 | Pending |
 

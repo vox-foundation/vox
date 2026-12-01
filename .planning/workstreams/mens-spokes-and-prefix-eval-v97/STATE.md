@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 milestone: v9.7
 milestone_name: "Multi-Spoke QLoRA Training, Live Spoke Gates & Hybrid Prefix-KV Eval Acceleration"
 workstream: mens-spokes-and-prefix-eval-v97
-current_phase: 573
-current_phase_name: "harness Mono vs. Decomposed Bake-Off, Challenger Bases & Embedder Wire-Up"
+current_phase: 574
+current_phase_name: "rust Authoring Spoke Training (4B & 9B) & Compile/Test Gate"
 status: ready_to_plan
-last_updated: "2026-12-01T11:22:05Z"
-last_activity: "2026-12-01 — Completed Phase 572 (DATA-01..04: rust 5,500 rows, harness 3,500 mono rows, clean-checkout registry, 4-base live Metal baselines); Phase 573 ready."
+last_updated: "2026-12-01T21:15:00Z"
+last_activity: "2026-12-01 — Completed Phase 573 (HARN-01..04: mono harness won bake-off, decomposed retired, Qwen3-Embedding-0.6B /v1/embeddings wired, blocking McNemar gate verified); Phase 574 ready."
 progress:
   total_phases: 6
-  completed_phases: 3
-  total_plans: 13
-  completed_plans: 13
+  completed_phases: 4
+  total_plans: 17
+  completed_plans: 17
 ---
 
 # Project State: mens-spokes-and-prefix-eval-v97 (Milestone v9.7)
@@ -31,14 +31,14 @@ Plan: `0` of `TBD` in current phase
 Status: Ready to plan
 Last activity: 2026-12-01 — Initialized `ROADMAP.md`, `STATE.md`, and `state.json` for Milestone `v9.7` (`Phases 570–575`, `24/24` requirements mapped).
 
-Progress: `[█████░░░░░] 50%`
+Progress: `[███████░░░] 67%`
 
 ## Phase Checklist (`Phases 570–575`)
 
 - [x] **Phase 570:** Hybrid Prefix-KV + DeltaNet Eval Cache, Wire Timing & Failure Funnel (`CACHE-01..04`)
 - [x] **Phase 571:** Truthful 3-Axis Stamping, XML/JSON Tool-Call Parity & Live Spoke Gate Engine (`SPOKE-01..04`)
 - [x] **Phase 572:** Curated `rust` & `harness`/Tool Spoke Corpora & Base Baselines (`DATA-01..04`)
-- [ ] **Phase 573:** `harness` Mono vs. Decomposed Bake-Off, Challenger Bases & Embedder Wire-Up (`HARN-01..04`)
+- [x] **Phase 573:** `harness` Mono vs. Decomposed Bake-Off, Challenger Bases & Embedder Wire-Up (`HARN-01..04`)
 - [ ] **Phase 574:** `rust` Authoring Spoke Training (`4B` & `9B`) & Compile/Test Gate (`RUST-01..04`)
 - [ ] **Phase 575:** Non-Clobbering Multi-Spoke HF Hub Sync, Docs Parity & Closure (`SYNC-01..04`)
 

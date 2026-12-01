@@ -67,7 +67,7 @@ profiles:
   rust:
     description: "Rust patterns in the Vox workspace + direct dependencies (authoring only; review routes to base)"
     context_filter:
-      categories: [rust_source, rust_pairs, rust_doc]
+      categories: []
     mix_config: mens/config/mix-rust.yaml
     system_prompt: scripts/rust_system_prompt.txt
     min_rating: 3
@@ -77,6 +77,7 @@ profiles:
       model: strong_code_default    # resolved in Phase 3
       method: qlora
       # USER DECISION (adopt qwen3_* presets): 16 GB tier auto-selects the Qwen3 preset.
+      # Legacy qwen_4080_16g remains loadable in KNOWN_PRESETS for 4080/CPU back-compat.
       preset: qwen3_16g
     eval_gate: mens/config/eval-gates-rust.yaml
     router:
@@ -85,74 +86,52 @@ profiles:
       priority: 10
 
   tool-selection:
-    description: "MCP tool selection — choosing the right tool and routing decisions"
+    description: "Retired decomposed spoke (Phase 573 HARN-01 bake-off: 28/72 = 38.9% vs mono harness 76.4%); kept for retrieval/curation only"
+    mode: retrieval_only
     context_filter:
-      categories: [tool_trace, routing_decision, tool_catalog]
-      difficulty_min: 5
+      categories: []
     mix_config: mens/config/mix-tool-selection.yaml
     system_prompt: scripts/agent_system_prompt.txt
-    min_rating: 4
+    min_rating: 3
     ce_last_k: 0
-    max_grad_norm: 0.5
-    trajectory_weighting: true
-    trajectory_tool_trace_boost: 1.5
-    curriculum_schedule:
-      epoch_1_max_difficulty: 6
-      epoch_2_max_difficulty: 8
-      epoch_3_max_difficulty: 10
-      curriculum_phases: ["tool_call", "multi_turn", "orchestration"]
-    base:
-      model: agentic_default        # resolved in Phase 3
-      method: qlora
-      # USER DECISION (adopt qwen3_* presets): 16 GB tier auto-selects the Qwen3 preset.
-      preset: qwen3_16g
-    eval_gate: mens/config/eval-gates-agents.yaml
     router:
-      triggers: ["lane:vox_tool_selection", "lane:vox_tooling"]
-      priority: 8
+      triggers: ["lane:vox_tool_selection"]
+      priority: 4
 
   argument-generation:
-    description: "MCP argument generation — filling tool arguments from schema + context"
+    description: "Retired decomposed spoke (Phase 573 HARN-01 bake-off: 44/72 = 61.1% vs mono harness 76.4%); kept for retrieval/curation only"
+    mode: retrieval_only
     context_filter:
-      categories: [tool_trace, argument_schema, multi_turn]
-      difficulty_min: 5
+      categories: []
     mix_config: mens/config/mix-argument-generation.yaml
     system_prompt: scripts/agent_system_prompt.txt
-    min_rating: 4
+    min_rating: 3
+    ce_last_k: 0
+    router:
+      triggers: ["lane:vox_argument_generation"]
+      priority: 4
+
+  # ── Active mono agentic spoke (won Phase 573 HARN-01 bake-off) ─────────────
+
+  harness:
+    description: "Mono agentic harness spoke (tool-selection + argument-generation + GSD workflows + error recovery + out-of-scope refusal)"
+    context_filter:
+      categories: []
+    mix_config: mens/config/mix-harness.yaml
+    system_prompt: scripts/agent_system_prompt.txt
+    min_rating: 3
     ce_last_k: 0
     max_grad_norm: 0.5
     trajectory_weighting: true
     trajectory_tool_trace_boost: 1.5
-    curriculum_schedule:
-      epoch_1_max_difficulty: 6
-      epoch_2_max_difficulty: 8
-      epoch_3_max_difficulty: 10
-      curriculum_phases: ["tool_call", "multi_turn", "orchestration"]
     base:
-      model: agentic_default        # resolved in Phase 3
+      model: agentic_default        # resolved via gpu-specs.yaml (Qwen3.5-9B / FrogNano-4B-2609)
       method: qlora
-      # USER DECISION (adopt qwen3_* presets): 16 GB tier auto-selects the Qwen3 preset.
       preset: qwen3_16g
     eval_gate: mens/config/eval-gates-agents.yaml
     router:
-      triggers: ["lane:vox_argument_generation"]
+      triggers: ["lane:vox_harness", "lane:vox_tooling"]
       priority: 8
-
-  # ── v1 union profile (mono smoke — no base, runs both decomposed corpora) ───
-
-  harness:
-    description: "Union corpus of tool-selection + argument-generation for v1 mono smoke"
-    # No base: — this is not a training target; it is used to run the end-to-end
-    # mono smoke test over the combined dataset before the decomposed adapters are trained.
-    context_filter:
-      categories: [tool_trace, routing_decision, tool_catalog, argument_schema, multi_turn]
-      difficulty_min: 5
-    mix_config: mens/config/mix-harness.yaml
-    min_rating: 4
-    ce_last_k: 0
-    router:
-      triggers: ["lane:vox_harness"]
-      priority: 5
 
   # ── Retired from fine-tuning (no base:) — kept for data curation / retrieval ─
 

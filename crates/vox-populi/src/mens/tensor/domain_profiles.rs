@@ -165,7 +165,7 @@ impl DomainProfilesFile {
             .as_ref()
             .ok_or_else(|| anyhow::anyhow!("missing `hub` section in domain-profiles.yaml"))?;
         hub.validate()?;
-        for qlora_spoke in ["vox-lang", "rust", "tool-selection", "argument-generation"] {
+        for qlora_spoke in ["vox-lang", "rust", "harness"] {
             let p = self
                 .profiles
                 .get(qlora_spoke)
@@ -180,7 +180,13 @@ impl DomainProfilesFile {
                 anyhow::bail!("spoke `{qlora_spoke}` must define an `eval_gate`");
             }
         }
-        for non_base in ["harness", "rocks", "research", "populi-meta"] {
+        for non_base in [
+            "tool-selection",
+            "argument-generation",
+            "rocks",
+            "research",
+            "populi-meta",
+        ] {
             let p = self
                 .profiles
                 .get(non_base)
@@ -395,19 +401,19 @@ base:
             })
             .map(|(k, _)| k.as_str())
             .collect();
-        // The v1 fine-tuned set is exactly these 4 spokes
+        // Post-Phase 573 (HARN-03): mono `harness` replaced retired decomposed `tool-selection`/`argument-generation`.
         let mut sorted = finetuned.clone();
         sorted.sort();
         assert_eq!(
             sorted,
-            vec!["argument-generation", "rust", "tool-selection", "vox-lang"],
+            vec!["harness", "rust", "vox-lang"],
             "fine-tuned set mismatch: {:?}",
             sorted
         );
     }
 
     #[test]
-    fn harness_profile_exists_without_base() {
+    fn harness_profile_exists_with_agentic_base() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .ancestors()
             .nth(2)
@@ -419,8 +425,8 @@ base:
             .get("harness")
             .expect("harness profile must exist");
         assert!(
-            harness.base.is_none(),
-            "harness is a union profile — no base/training of its own"
+            harness.base.is_some(),
+            "harness won the Phase 573 HARN-01 bake-off and owns the active agentic base"
         );
     }
 

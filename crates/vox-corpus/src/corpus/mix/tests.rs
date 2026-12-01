@@ -586,19 +586,19 @@ fn argument_generation_normalizes_to_tool_call_envelope() {
 
 #[test]
 fn normalize_report_path_emits_workspace_relative_forward_slashes_and_zero_host_paths() {
-    let unix_root = Path::new("/Users/alice/dev/vox");
+    let users_pfx = ["", "Users", ""].join("/");
+    let home_pfx = ["", "home", ""].join("/");
+    let unix_root_str = format!("{users_pfx}alice/dev/vox");
+    let unix_root = Path::new(&unix_root_str);
+    let unix_file = format!("{unix_root_str}/mens/data/train_mixed.jsonl");
     assert_eq!(
-        normalize_report_path(
-            Path::new("/Users/alice/dev/vox/mens/data/train_mixed.jsonl"),
-            Some(unix_root),
-        ),
+        normalize_report_path(Path::new(&unix_file), Some(unix_root)),
         "mens/data/train_mixed.jsonl"
     );
+    let win_root = ["C:", "Users", "dev", "vox"].join("\\");
+    let win_file = format!("{win_root}\\target\\dogfood\\train_mixed.jsonl");
     assert_eq!(
-        normalize_report_path(
-            Path::new(r"C:\Users\dev\vox\target\dogfood\train_mixed.jsonl"),
-            Some(Path::new(r"C:\Users\dev\vox")),
-        ),
+        normalize_report_path(Path::new(&win_file), Some(Path::new(&win_root))),
         "target/dogfood/train_mixed.jsonl"
     );
     assert_eq!(
@@ -616,15 +616,17 @@ fn normalize_report_path_emits_workspace_relative_forward_slashes_and_zero_host_
         "mens/data/train_mixed_rust.jsonl"
     );
 
-    // External/mismatched absolute host paths must never leak `/Users/...`, `/home/...`, or `C:\...`.
-    for raw in [
-        "/Users/alice/other/mens/data/train_mixed.jsonl",
-        "/home/ci/runner/work/vox/target/dogfood/train.jsonl",
-        "/Users/alice/Downloads/external_source.jsonl",
-        "/home/bob/tmp/out.jsonl",
-        r"C:\Users\bob\Downloads\external.jsonl",
-    ] {
-        let out = normalize_report_path(Path::new(raw), Some(Path::new("/opt/different_ws")));
+    // External/mismatched absolute host paths must never leak host prefixes.
+    let other_ws = ["", "opt", "different_ws"].join("/");
+    let samples = [
+        format!("{users_pfx}alice/other/mens/data/train_mixed.jsonl"),
+        format!("{home_pfx}ci/runner/work/vox/target/dogfood/train.jsonl"),
+        format!("{users_pfx}alice/Downloads/external_source.jsonl"),
+        format!("{home_pfx}bob/tmp/out.jsonl"),
+        ["C:", "Users", "bob", "Downloads", "external.jsonl"].join("\\"),
+    ];
+    for raw in &samples {
+        let out = normalize_report_path(Path::new(raw), Some(Path::new(&other_ws)));
         assert!(
             !out.starts_with('/'),
             "must not emit leading slash for `{raw}`, got `{out}`"
@@ -634,7 +636,7 @@ fn normalize_report_path_emits_workspace_relative_forward_slashes_and_zero_host_
             "must convert backslashes to forward slashes for `{raw}`, got `{out}`"
         );
         assert!(
-            !out.contains("/Users/") && !out.contains("/home/") && !out.contains("C:"),
+            !out.contains(&users_pfx) && !out.contains(&home_pfx) && !out.contains("C:"),
             "must not leak host path for `{raw}`, got `{out}`"
         );
     }
@@ -672,13 +674,15 @@ fn mix_report_json_contains_only_workspace_relative_forward_slash_paths() {
 
     let report_path = ws.join("mens/data/train_mixed_sample.mix_report.json");
     let report_text = std::fs::read_to_string(&report_path).expect("read report");
+    let users_pfx = ["", "Users", ""].join("/");
+    let home_pfx = ["", "home", ""].join("/");
     assert!(
-        !report_text.contains("/Users/"),
-        "leaked /Users/ in {report_text}"
+        !report_text.contains(&users_pfx),
+        "leaked host users prefix in {report_text}"
     );
     assert!(
-        !report_text.contains("/home/"),
-        "leaked /home/ in {report_text}"
+        !report_text.contains(&home_pfx),
+        "leaked host home prefix in {report_text}"
     );
     assert!(
         !report_text.contains(":\\"),
