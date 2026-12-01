@@ -583,3 +583,116 @@ fn argument_generation_normalizes_to_tool_call_envelope() {
     assert_eq!(v["response_mode"].as_str(), Some("structured"));
     assert_eq!(v["origin"].as_str(), Some("synthetic"));
 }
+
+#[test]
+fn normalize_report_path_emits_workspace_relative_forward_slashes_and_zero_host_paths() {
+    let unix_root = Path::new("/Users/alice/dev/vox");
+    assert_eq!(
+        normalize_report_path(
+            Path::new("/Users/alice/dev/vox/mens/data/train_mixed.jsonl"),
+            Some(unix_root),
+        ),
+        "mens/data/train_mixed.jsonl"
+    );
+    assert_eq!(
+        normalize_report_path(
+            Path::new(r"C:\Users\dev\vox\target\dogfood\train_mixed.jsonl"),
+            Some(Path::new(r"C:\Users\dev\vox")),
+        ),
+        "target/dogfood/train_mixed.jsonl"
+    );
+    assert_eq!(
+        normalize_report_path(
+            Path::new(r".\mens\data\mix_sources\tool_selection_synth.jsonl"),
+            Some(unix_root),
+        ),
+        "mens/data/mix_sources/tool_selection_synth.jsonl"
+    );
+
+    // When workspace_root is None, current working directory is stripped.
+    let cwd = std::env::current_dir().expect("cwd");
+    assert_eq!(
+        normalize_report_path(&cwd.join("mens/data/train_mixed_rust.jsonl"), None),
+        "mens/data/train_mixed_rust.jsonl"
+    );
+
+    // External/mismatched absolute host paths must never leak `/Users/...`, `/home/...`, or `C:\...`.
+    for raw in [
+        "/Users/alice/other/mens/data/train_mixed.jsonl",
+        "/home/ci/runner/work/vox/target/dogfood/train.jsonl",
+        "/Users/alice/Downloads/external_source.jsonl",
+        "/home/bob/tmp/out.jsonl",
+        r"C:\Users\bob\Downloads\external.jsonl",
+    ] {
+        let out = normalize_report_path(Path::new(raw), Some(Path::new("/opt/different_ws")));
+        assert!(
+            !out.starts_with('/'),
+            "must not emit leading slash for `{raw}`, got `{out}`"
+        );
+        assert!(
+            !out.contains('\\'),
+            "must convert backslashes to forward slashes for `{raw}`, got `{out}`"
+        );
+        assert!(
+            !out.contains("/Users/") && !out.contains("/home/") && !out.contains("C:"),
+            "must not leak host path for `{raw}`, got `{out}`"
+        );
+    }
+}
+
+#[test]
+fn mix_report_json_contains_only_workspace_relative_forward_slash_paths() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let ws = dir.path();
+    std::fs::create_dir_all(ws.join("mens/config")).unwrap();
+    std::fs::create_dir_all(ws.join("mens/data/mix_sources")).unwrap();
+    let cfg_path = ws.join("mens/config/mix.yaml");
+    let src_rel = "mens/data/mix_sources/sample.jsonl";
+    let out_rel = "mens/data/train_mixed_sample.jsonl";
+    std::fs::write(
+        ws.join(src_rel),
+        r#"{"prompt":"p","response":"r","lane":"vox_codegen"}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        &cfg_path,
+        format!("sources:\n  - path: \"{src_rel}\"\n    weight: 1.0\noutput: \"{out_rel}\"\n"),
+    )
+    .unwrap();
+
+    run_mix_with_options(
+        &cfg_path,
+        Some(ws),
+        MixRunOptions {
+            strict: true,
+            write_report: true,
+        },
+    )
+    .expect("run mix");
+
+    let report_path = ws.join("mens/data/train_mixed_sample.mix_report.json");
+    let report_text = std::fs::read_to_string(&report_path).expect("read report");
+    assert!(
+        !report_text.contains("/Users/"),
+        "leaked /Users/ in {report_text}"
+    );
+    assert!(
+        !report_text.contains("/home/"),
+        "leaked /home/ in {report_text}"
+    );
+    assert!(
+        !report_text.contains(":\\"),
+        "leaked Windows drive in {report_text}"
+    );
+    assert!(
+        !report_text.contains("\\\\"),
+        "leaked backslash in {report_text}"
+    );
+
+    let report: MixRunReport = serde_json::from_str(&report_text).expect("parse report");
+    assert_eq!(report.config_path, "mens/config/mix.yaml");
+    assert_eq!(report.output_path, out_rel);
+    assert_eq!(report.sources.len(), 1);
+    assert_eq!(report.sources[0].path, src_rel);
+    assert_eq!(report.sources[0].resolved_path, src_rel);
+}

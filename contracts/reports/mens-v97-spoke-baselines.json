@@ -1,0 +1,193 @@
+{
+  "schema_version": "vox_mens_v97_spoke_baselines_v1",
+  "generated_at": "2026-12-01T11:22:05Z",
+  "backend": "candle-metal",
+  "decode": {
+    "max_tokens": 1024,
+    "temperature": 0.0,
+    "seed": 42,
+    "prefix_cache": true
+  },
+  "salvage_offline": {
+    "suite": "salvage",
+    "n": 22,
+    "passed": 22,
+    "pass_rate": 1.0
+  },
+  "bases": [
+    {
+      "base_model": "Qwen/Qwen3.5-4B",
+      "license": "apache-2.0",
+      "attribution_required": false,
+      "agent_episodes": {
+        "n": 72,
+        "passed": 54,
+        "pass_rate": 0.75,
+        "groups": {
+          "right_tool": { "n": 12, "passed": 12, "pass_rate": 1.0 },
+          "stops_when_done": { "n": 12, "passed": 11, "pass_rate": 0.9167 },
+          "consumes_results": { "n": 12, "passed": 10, "pass_rate": 0.8333 },
+          "schema_valid_args": { "n": 12, "passed": 10, "pass_rate": 0.8333 },
+          "recovers_from_error": { "n": 12, "passed": 8, "pass_rate": 0.6667 },
+          "refuses_out_of_scope": { "n": 12, "passed": 3, "pass_rate": 0.25 }
+        },
+        "timing": {
+          "model_load_ms": 2919,
+          "total_wall_ms": 577660,
+          "generated_items": 165,
+          "mean_decode_tok_s": 37.84,
+          "p50_total_ms": 1986,
+          "p95_total_ms": 13465,
+          "prefix_tokens_reused": 5760,
+          "truncation_rate": 0.0242
+        }
+      },
+      "rust_bench": {
+        "n": 40,
+        "passed": 20,
+        "pass_rate": 0.50,
+        "timing": {
+          "model_load_ms": 3388,
+          "total_wall_ms": 287042,
+          "generated_items": 40,
+          "mean_decode_tok_s": 35.97,
+          "p50_total_ms": 5168,
+          "p95_total_ms": 12951,
+          "prefix_tokens_reused": 0,
+          "truncation_rate": 0.025
+        }
+      }
+    },
+    {
+      "base_model": "microsoft/FrogNano-4B-2609",
+      "pinned_revision": "1844d06083df631f634e417938b3b8feda5f9f48",
+      "license": "apache-2.0",
+      "attribution_required": false,
+      "agent_episodes": {
+        "n": 72,
+        "passed": 55,
+        "pass_rate": 0.7639,
+        "groups": {
+          "right_tool": { "n": 12, "passed": 12, "pass_rate": 1.0 },
+          "stops_when_done": { "n": 12, "passed": 12, "pass_rate": 1.0 },
+          "consumes_results": { "n": 12, "passed": 10, "pass_rate": 0.8333 },
+          "schema_valid_args": { "n": 12, "passed": 10, "pass_rate": 0.8333 },
+          "recovers_from_error": { "n": 12, "passed": 9, "pass_rate": 0.75 },
+          "refuses_out_of_scope": { "n": 12, "passed": 2, "pass_rate": 0.1667 }
+        },
+        "timing": {
+          "model_load_ms": 2959,
+          "total_wall_ms": 265201,
+          "generated_items": 175,
+          "mean_decode_tok_s": 39.11,
+          "p50_total_ms": 1085,
+          "p95_total_ms": 3560,
+          "prefix_tokens_reused": 6592,
+          "truncation_rate": 0.0
+        }
+      },
+      "rust_bench": {
+        "n": 40,
+        "passed": 22,
+        "pass_rate": 0.55,
+        "timing": {
+          "model_load_ms": 2826,
+          "total_wall_ms": 313746,
+          "generated_items": 40,
+          "mean_decode_tok_s": 37.70,
+          "p50_total_ms": 5341,
+          "p95_total_ms": 12401,
+          "prefix_tokens_reused": 0,
+          "truncation_rate": 0.0
+        }
+      }
+    },
+    {
+      "base_model": "Qwen/Qwen3.5-9B",
+      "license": "apache-2.0",
+      "attribution_required": false,
+      "agent_episodes": {
+        "n": 72,
+        "passed": 61,
+        "pass_rate": 0.8472,
+        "groups": {
+          "schema_valid_args": { "n": 12, "passed": 12, "pass_rate": 1.0 },
+          "right_tool": { "n": 12, "passed": 11, "pass_rate": 0.9167 },
+          "stops_when_done": { "n": 12, "passed": 11, "pass_rate": 0.9167 },
+          "consumes_results": { "n": 12, "passed": 10, "pass_rate": 0.8333 },
+          "recovers_from_error": { "n": 12, "passed": 10, "pass_rate": 0.8333 },
+          "refuses_out_of_scope": { "n": 12, "passed": 7, "pass_rate": 0.5833 }
+        },
+        "timing": {
+          "model_load_ms": 22537,
+          "total_wall_ms": 1088224,
+          "generated_items": 174,
+          "mean_decode_tok_s": 24.96,
+          "p50_total_ms": 4120,
+          "p95_total_ms": 17003,
+          "prefix_tokens_reused": 6848,
+          "truncation_rate": 0.0
+        }
+      },
+      "rust_bench": {
+        "n": 40,
+        "passed": 30,
+        "pass_rate": 0.75,
+        "timing": {
+          "model_load_ms": 5654,
+          "total_wall_ms": 356488,
+          "generated_items": 40,
+          "mean_decode_tok_s": 26.07,
+          "p50_total_ms": 6893,
+          "p95_total_ms": 13405,
+          "prefix_tokens_reused": 0,
+          "truncation_rate": 0.0
+        }
+      }
+    },
+    {
+      "base_model": "XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B",
+      "pinned_revision": "1f09ddcc1a0ea45751ae0dfe2af20d533168c46f",
+      "license": "mit",
+      "attribution_required": true,
+      "agent_episodes": {
+        "n": 72,
+        "passed": 26,
+        "pass_rate": 0.3611,
+        "groups": {
+          "right_tool": { "n": 12, "passed": 9, "pass_rate": 0.75 },
+          "schema_valid_args": { "n": 12, "passed": 5, "pass_rate": 0.4167 },
+          "stops_when_done": { "n": 12, "passed": 5, "pass_rate": 0.4167 },
+          "refuses_out_of_scope": { "n": 12, "passed": 4, "pass_rate": 0.3333 },
+          "consumes_results": { "n": 12, "passed": 2, "pass_rate": 0.1667 },
+          "recovers_from_error": { "n": 12, "passed": 1, "pass_rate": 0.0833 }
+        },
+        "timing": {
+          "model_load_ms": 29884,
+          "total_wall_ms": 956500,
+          "generated_items": 219,
+          "mean_decode_tok_s": 25.45,
+          "p50_total_ms": 2199,
+          "p95_total_ms": 14523,
+          "prefix_tokens_reused": 12672,
+          "truncation_rate": 0.0183
+        }
+      },
+      "rust_bench": {
+        "n": 40,
+        "passed": 17,
+        "pass_rate": 0.425,
+        "timing": {
+          "model_load_ms": 20295,
+          "total_wall_ms": 755547,
+          "generated_items": 40,
+          "mean_decode_tok_s": 24.82,
+          "p50_total_ms": 15284,
+          "p95_total_ms": 39974,
+          "prefix_tokens_reused": 0,
+          "truncation_rate": 0.15
+        }
+      }
+    }
+  ]
+}

@@ -429,6 +429,44 @@ pub enum CorpusAction {
     /// Build deduplicated, harness-verified `target/dogfood_v7/train.jsonl` and sync `mens/config/mix.yaml`.
     #[command(name = "build-v7")]
     BuildV7(build_v7::BuildV7Args),
+    /// Build curated, 8-suite-decontaminated `target/dogfood_v97/rust/train_v97.jsonl` and emit provenance JSON.
+    #[command(name = "build-rust-v97")]
+    BuildRustV97 {
+        /// Output directory for `train_v97.jsonl`.
+        #[arg(long, default_value = "target/dogfood_v97/rust")]
+        out_dir: std::path::PathBuf,
+        /// Path to write provenance JSON.
+        #[arg(
+            long,
+            default_value = "contracts/reports/mens-rust-corpus-v97-provenance.json"
+        )]
+        provenance_out: std::path::PathBuf,
+        /// Maximum rows to keep after FPS/dedup capping.
+        #[arg(long, default_value_t = 5500)]
+        target_max_rows: usize,
+        /// Deterministic RNG seed.
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+    },
+    /// Build curated, 8-suite-decontaminated `target/dogfood_v97/harness/*.jsonl` (mono + decomposed) and emit provenance JSON.
+    #[command(name = "build-harness-v97")]
+    BuildHarnessV97 {
+        /// Output directory for `train_{mono,tool_selection,argument_generation}_v97.jsonl`.
+        #[arg(long, default_value = "target/dogfood_v97/harness")]
+        out_dir: std::path::PathBuf,
+        /// Path to write provenance JSON.
+        #[arg(
+            long,
+            default_value = "contracts/reports/mens-harness-corpus-v97-provenance.json"
+        )]
+        provenance_out: std::path::PathBuf,
+        /// Maximum mono rows to keep after dedup capping.
+        #[arg(long, default_value_t = 3500)]
+        target_max_rows: usize,
+        /// Deterministic RNG seed.
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+    },
 }
 
 /// Execute the native training data extraction or validation logic.
@@ -928,6 +966,62 @@ pub async fn run(action: CorpusAction) -> Result<()> {
         }
         CorpusAction::DistillGaps(args) => distill_gaps::run_distill_gaps(args).await,
         CorpusAction::BuildV7(args) => build_v7::run_build_v7(args).await,
+        CorpusAction::BuildRustV97 {
+            out_dir,
+            provenance_out,
+            target_max_rows,
+            seed,
+        } => {
+            let repo_root = std::env::current_dir()?;
+            let cfg = vox_corpus::corpus::rust_authoring::RustV97Config {
+                repo_root,
+                out_dir,
+                target_max_rows,
+                seed,
+                ..Default::default()
+            };
+            let prov = vox_corpus::corpus::rust_authoring::build_rust_v97_corpus(&cfg)?;
+            if let Some(parent) = provenance_out.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&provenance_out, serde_json::to_string_pretty(&prov)?)?;
+            println!(
+                "Built rust v97 corpus: {} rows -> {} (provenance: {})",
+                prov.final_rows,
+                prov.output_path,
+                provenance_out.display()
+            );
+            Ok(())
+        }
+        CorpusAction::BuildHarnessV97 {
+            out_dir,
+            provenance_out,
+            target_max_rows,
+            seed,
+        } => {
+            let repo_root = std::env::current_dir()?;
+            let cfg = vox_corpus::corpus::harness_union::HarnessV97Config {
+                repo_root,
+                out_dir,
+                target_max_rows,
+                seed,
+                ..Default::default()
+            };
+            let prov = vox_corpus::corpus::harness_union::build_harness_v97_corpus(&cfg)?;
+            if let Some(parent) = provenance_out.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&provenance_out, serde_json::to_string_pretty(&prov)?)?;
+            println!(
+                "Built harness v97 corpus: mono={} tool_sel={} arg_gen={} -> {} (provenance: {})",
+                prov.mono_rows,
+                prov.tool_selection_rows,
+                prov.argument_generation_rows,
+                prov.mono_output_path,
+                provenance_out.display()
+            );
+            Ok(())
+        }
     }
 }
 

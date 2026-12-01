@@ -21,10 +21,10 @@
 
 ### 3. Curated `rust` & `harness`/Tool Spoke Corpora & Base Baselines (`DATA`)
 
-- [ ] **DATA-01**: `vox-ml-cli mens corpus build-rust-v97` curates `train_mixed_rust.jsonl` (`25,440` raw rows -> `3,500–5,500` verified rows) via `syn::parse_file` checks, orphan-`&self` / out-of-context filtering, `rust_bench` forbidden-token alignment, `16×4` MinHash + FPS clone capping, `<= 1,850`-token tail guard, `vox_rust_review` exclusion, ~15–20% reasoning replay, and 7-suite decontamination (`contracts/reports/mens-rust-corpus-v97-provenance.json`).
-- [ ] **DATA-02**: `vox-ml-cli mens corpus build-harness-v97` harvests and curates `2,000–3,500` secret-redacted, schema-validated workspace tool, GSD workflow, and error-recovery trajectories for both mono `mix-harness.yaml` and decomposed `mix-tool-selection.yaml` + `mix-argument-generation.yaml`, verified zero-leakage against `episodes.v1.jsonl` (`contracts/reports/mens-harness-corpus-v97-provenance.json`).
-- [ ] **DATA-03**: Clean-checkout CI tests (`mix_prepare.rs` and spoke config tests) verify `mix-rust.yaml`, `mix-harness.yaml`, `mix-tool-selection.yaml`, and `mix-argument-generation.yaml` (`optional: false` fail-closed at mix runtime while clean-checkout safe when `.gitignore`d `mens/data/*.jsonl` artifacts are absent), with zero absolute local paths in committed `*.mix_report.json` files.
-- [ ] **DATA-04**: Serial 1-GPU Metal baseline runs score unadapted `Qwen3.5-4B`, `Qwen3.5-9B`, `FrogNano-4B-2609`, and `MiMo-V2.6-Distill-Qwen-9B` across `agent_episodes` (`72`), `rust_bench` (`>= 40`), and `3×128` `<think>` collateral slices using Phase `570`'s prefix-cached engine (`contracts/reports/mens-v97-spoke-baselines.json`).
+- [x] **DATA-01**: `vox-ml-cli mens corpus build-rust-v97` curates `train_mixed_rust.jsonl` (`25,440` raw rows -> `3,500–5,500` verified rows) via `syn::parse_file` checks, orphan-`&self` / out-of-context filtering, `rust_bench` forbidden-token alignment, `16×4` MinHash + FPS clone capping, `<= 1,850`-token tail guard, `vox_rust_review` exclusion, ~15–20% reasoning replay, and 7-suite decontamination (`contracts/reports/mens-rust-corpus-v97-provenance.json`).
+- [x] **DATA-02**: `vox-ml-cli mens corpus build-harness-v97` harvests and curates `2,000–3,500` secret-redacted, schema-validated workspace tool, GSD workflow, and error-recovery trajectories for both mono `mix-harness.yaml` and decomposed `mix-tool-selection.yaml` + `mix-argument-generation.yaml`, verified zero-leakage against `episodes.v1.jsonl` (`contracts/reports/mens-harness-corpus-v97-provenance.json`).
+- [x] **DATA-03**: Clean-checkout CI tests (`mix_prepare.rs` and spoke config tests) verify `mix-rust.yaml`, `mix-harness.yaml`, `mix-tool-selection.yaml`, and `mix-argument-generation.yaml` (`optional: false` fail-closed at mix runtime while clean-checkout safe when `.gitignore`d `mens/data/*.jsonl` artifacts are absent), with zero absolute local paths in committed `*.mix_report.json` files.
+- [x] **DATA-04**: Serial 1-GPU Metal baseline runs score unadapted `Qwen3.5-4B`, `Qwen3.5-9B`, `FrogNano-4B-2609`, and `MiMo-V2.6-Distill-Qwen-9B` across `agent_episodes` (`72`), `rust_bench` (`>= 40`), and `3×128` `<think>` collateral slices using Phase `570`'s prefix-cached engine (`contracts/reports/mens-v97-spoke-baselines.json`).
 
 ### 4. `harness` Mono vs. Decomposed Bake-Off, Challengers & Embedder (`HARN`)
 
@@ -68,7 +68,7 @@
 |-------------|-------|--------|
 | `CACHE-01..04` | Phase 570 | Complete |
 | `SPOKE-01..04` | Phase 571 | Complete |
-| `DATA-01..04` | Phase 572 | Pending |
+| `DATA-01..04` | Phase 572 | Complete |
 | `HARN-01..04` | Phase 573 | Pending |
 | `RUST-01..04` | Phase 574 | Pending |
 | `SYNC-01..04` | Phase 575 | Pending |
