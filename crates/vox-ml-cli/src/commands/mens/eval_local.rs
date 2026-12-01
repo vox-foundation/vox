@@ -28,6 +28,162 @@ use vox_bounded_fs::read_utf8_path_capped;
 #[cfg(test)]
 use super::metrics::ANTI_STUB_MIN_CONSTRUCT_RICHNESS;
 
+/// Mutually exclusive completion outcome stage for one benchmark item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum EvalFailureStage {
+    Passed,
+    Truncated,
+    Parse,
+    Typecheck,
+    AntiStub,
+    Signature,
+    RuntimePanic,
+    AssertionFailed,
+}
+
+/// 7-stage mutually exclusive completion failure funnel for `eval-local`.
+///
+/// Invariant:
+/// `passed + truncated + parse + typecheck + anti_stub + signature + runtime_panic + assertion_failed == total_items`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct EvalFailureFunnelV1 {
+    pub(crate) total_items: usize,
+    pub(crate) passed: usize,
+    pub(crate) truncated: usize,
+    pub(crate) parse: usize,
+    pub(crate) typecheck: usize,
+    pub(crate) anti_stub: usize,
+    pub(crate) signature: usize,
+    pub(crate) runtime_panic: usize,
+    pub(crate) assertion_failed: usize,
+}
+
+impl EvalFailureFunnelV1 {
+    /// Sum of `passed` and all 7 mutually exclusive failure buckets.
+    pub(crate) fn sum_buckets(&self) -> usize {
+        self.passed
+            + self.truncated
+            + self.parse
+            + self.typecheck
+            + self.anti_stub
+            + self.signature
+            + self.runtime_panic
+            + self.assertion_failed
+    }
+
+    /// Build a mutually exclusive failure funnel over `eval_local_report`'s `results` array.
+    pub(crate) fn from_results(results: &[serde_json::Value]) -> Self {
+        let mut funnel = Self {
+            total_items: results.len(),
+            ..Self::default()
+        };
+        for item in results {
+            let stage = classify_item_failure_stage(item);
+            match stage {
+                EvalFailureStage::Passed => funnel.passed += 1,
+                EvalFailureStage::Truncated => funnel.truncated += 1,
+                EvalFailureStage::Parse => funnel.parse += 1,
+                EvalFailureStage::Typecheck => funnel.typecheck += 1,
+                EvalFailureStage::AntiStub => funnel.anti_stub += 1,
+                EvalFailureStage::Signature => funnel.signature += 1,
+                EvalFailureStage::RuntimePanic => funnel.runtime_panic += 1,
+                EvalFailureStage::AssertionFailed => funnel.assertion_failed += 1,
+            }
+        }
+        debug_assert_eq!(funnel.sum_buckets(), funnel.total_items);
+        funnel
+    }
+}
+
+/// Classify one item entry from `eval_local_report["results"]` into a single
+/// mutually exclusive stage (`Passed` if any sample passed, otherwise the first
+/// sample's failure stage).
+pub(crate) fn classify_item_failure_stage(item: &serde_json::Value) -> EvalFailureStage {
+    let c = item.get("c").and_then(|v| v.as_u64()).unwrap_or(0);
+    if c > 0 {
+        return EvalFailureStage::Passed;
+    }
+    let Some(sample) = item
+        .get("samples")
+        .and_then(|v| v.as_array())
+        .and_then(|arr| arr.first())
+    else {
+        return EvalFailureStage::RuntimePanic;
+    };
+    classify_sample_failure_stage(sample)
+}
+
+/// Classify a single sample JSON object into a mutually exclusive [`EvalFailureStage`].
+pub(crate) fn classify_sample_failure_stage(sample: &serde_json::Value) -> EvalFailureStage {
+    if sample
+        .get("pass")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+    {
+        return EvalFailureStage::Passed;
+    }
+    if sample.get("stop_reason").and_then(|v| v.as_str()) == Some("max_tokens") {
+        return EvalFailureStage::Truncated;
+    }
+    let Some(checks) = sample.get("checks") else {
+        return if sample.get("error").is_some() {
+            EvalFailureStage::RuntimePanic
+        } else {
+            EvalFailureStage::Parse
+        };
+    };
+    let non_empty = checks
+        .get("non_empty")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let parse_ok = checks
+        .get("parse_ok")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    if !non_empty || !parse_ok {
+        return EvalFailureStage::Parse;
+    }
+    let typecheck_ok = checks
+        .get("typecheck_ok")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    if !typecheck_ok {
+        return EvalFailureStage::Typecheck;
+    }
+    let anti_stub_pass = checks
+        .get("anti_stub_pass")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    if !anti_stub_pass {
+        return EvalFailureStage::AntiStub;
+    }
+    let harness_error = checks.get("harness_error").and_then(|v| v.as_str());
+    let pass_exec = checks.get("pass_exec").and_then(|v| v.as_bool());
+    let semantic_pass = checks
+        .get("semantic_pass")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
+    if let Some(err) = harness_error {
+        let lower = err.to_ascii_lowercase();
+        if lower.contains("typecheck")
+            || lower.contains("frontend")
+            || lower.contains("signature")
+            || lower.contains("rebinds")
+            || lower.contains("entrypoint")
+        {
+            return EvalFailureStage::Signature;
+        }
+        return EvalFailureStage::RuntimePanic;
+    }
+    if !semantic_pass && pass_exec != Some(false) {
+        return EvalFailureStage::Signature;
+    }
+    if sample.get("error").is_some() {
+        return EvalFailureStage::RuntimePanic;
+    }
+    EvalFailureStage::AssertionFailed
+}
+
 /// Unbiased per-problem pass@k (Chen et al. 2021) over one item's drawn
 /// samples: `n` = samples drawn, `c` = samples that passed. Delegates to the
 /// shared estimator so an item with 1 pass in 5 samples scores 0.2 at k = 1,
@@ -270,24 +426,44 @@ pub fn run_eval_local(
         }
         None => None,
     };
-    let report = super::reasoning_eval::with_backend(&model, true, |backend_infer| {
-        let mut infer = |prompt_json: &str| match ck.as_mut() {
-            Some(ck) => ck.infer(prompt_json, &mut *backend_infer),
-            None => backend_infer(prompt_json),
-        };
-        eval_local_report(
-            &model,
-            is_base_only,
-            &bench,
-            &benchmarks,
-            max_tokens,
-            temperature,
-            n,
-            k,
-            seed_base,
-            &mut infer,
-        )
-    })?;
+    let wall_start = std::time::Instant::now();
+    let mut timing_acc = super::reasoning_eval::EvalTimingAccumulator::default();
+    let (mut report, model_load_ms) =
+        super::reasoning_eval::with_backend_timed(&model, true, |backend_infer| {
+            let mut infer = |prompt_json: &str| {
+                let was_cached = ck.as_ref().is_some_and(|c| c.has(prompt_json));
+                let res = match ck.as_mut() {
+                    Some(ck) => ck.infer(prompt_json, &mut *backend_infer),
+                    None => backend_infer(prompt_json),
+                };
+                if let Ok(ref resp) = res {
+                    if was_cached {
+                        timing_acc.record_cached();
+                    } else {
+                        let wire = super::reasoning_eval::parse_inference_timing(resp);
+                        timing_acc.record_generated(&wire);
+                    }
+                }
+                res
+            };
+            eval_local_report(
+                &model,
+                is_base_only,
+                &bench,
+                &benchmarks,
+                max_tokens,
+                temperature,
+                n,
+                k,
+                seed_base,
+                &mut infer,
+            )
+        })?;
+    let timing_summary =
+        timing_acc.finish(model_load_ms, Some(wall_start.elapsed().as_millis() as u64));
+    if let Some(obj) = report.as_object_mut() {
+        obj.insert("timing".to_string(), serde_json::to_value(&timing_summary)?);
+    }
     let results = report["results"].as_array().cloned().unwrap_or_default();
     let total = benchmarks.len();
     let passed_1 = report["passed_at_1"].as_f64().unwrap_or(0.0);
@@ -488,14 +664,20 @@ fn eval_local_report(
                     .to_string();
                     match infer(&prompt_json) {
                         Ok(resp) => {
-                            let raw = serde_json::from_str::<serde_json::Value>(resp.as_str())
-                                .ok()
+                            let parsed_resp =
+                                serde_json::from_str::<serde_json::Value>(resp.as_str()).ok();
+                            let raw = parsed_resp
+                                .as_ref()
                                 .and_then(|v| {
                                     v.get("generated_text")
                                         .and_then(|x| x.as_str())
                                         .map(str::to_string)
                                 })
                                 .unwrap_or_default();
+                            let stop_reason = parsed_resp
+                                .as_ref()
+                                .and_then(|v| v.get("stop_reason").and_then(|x| x.as_str()))
+                                .map(str::to_string);
                             // Score only the final answer: text after the last
                             // `</think>`, nothing for a think block left open.
                             let completion = vox_eval::qwen_reasoning::answer_region(&raw);
@@ -509,25 +691,30 @@ fn eval_local_report(
                                 test_harness.as_deref(),
                             );
                             passes.push(v.pass);
-                            samples_json.push(serde_json::json!({
-                                    "sample_index": i,
-                                    "seed": seed,
-                                    "pass": v.pass,
-                                    "pass_compile": v.pass_compile,
-                                    "pass_ast": v.pass_ast,
-                                    "pass_exec": v.pass_exec,
-                                    "semantic_pass": v.semantic_pass,
-                                    "anti_stub_pass": v.anti_stub_pass,
-                                    "distinct_4_ratio": v.distinct_4_ratio,
-                                    "constraint_adherence": v.constraint_adherence,
-                                    "symbol_binding_accuracy": v.symbol_binding_accuracy,
-                                    "tool_call_json_valid": looks_like_json_tool_call(completion),
-                                    "tool_name_exists": tool_call_names_a_tool(completion),
-                                    "tool_call_salvaged": tool_call_was_salvaged(completion),
-                                    "opened_think": vox_eval::qwen_reasoning::opened_nonempty_think(&raw),
-                                    "checks": v.checks,
-                                    "completion_preview": completion.chars().take(240).collect::<String>(),
-                                }));
+                            let mut sample_obj = serde_json::json!({
+                                "sample_index": i,
+                                "seed": seed,
+                                "pass": v.pass,
+                                "pass_compile": v.pass_compile,
+                                "pass_ast": v.pass_ast,
+                                "pass_exec": v.pass_exec,
+                                "semantic_pass": v.semantic_pass,
+                                "anti_stub_pass": v.anti_stub_pass,
+                                "distinct_4_ratio": v.distinct_4_ratio,
+                                "constraint_adherence": v.constraint_adherence,
+                                "symbol_binding_accuracy": v.symbol_binding_accuracy,
+                                "tool_call_json_valid": looks_like_json_tool_call(completion),
+                                "tool_name_exists": tool_call_names_a_tool(completion),
+                                "tool_call_salvaged": tool_call_was_salvaged(completion),
+                                "opened_think": vox_eval::qwen_reasoning::opened_nonempty_think(&raw),
+                                "checks": v.checks,
+                                "completion_preview": completion.chars().take(240).collect::<String>(),
+                            });
+                            if let (Some(sr), Some(map)) = (stop_reason, sample_obj.as_object_mut())
+                            {
+                                map.insert("stop_reason".to_string(), serde_json::json!(sr));
+                            }
+                            samples_json.push(sample_obj);
                         }
                         // An inference error is a failed sample, so every item
                         // still has exactly n samples.
@@ -721,6 +908,7 @@ fn eval_local_report(
     }
     eprintln!();
 
+    let failure_funnel = EvalFailureFunnelV1::from_results(&results);
     let report = serde_json::json!({
         "model": model.to_string_lossy(),
         "base_only": is_base_only,
@@ -741,6 +929,7 @@ fn eval_local_report(
         "placeholder_event_rate": placeholder_event_rate,
         "trivial_placeholder_event_rate": trivial_placeholder_event_rate,
         "construct_richness_mean": construct_richness_mean,
+        "failure_funnel": failure_funnel,
         "category_stats": category_stats.iter().map(|(k, (p1, pk, t))| {
             serde_json::json!({
                 "category": k,
@@ -1634,5 +1823,98 @@ mod tests {
         assert!(vox_eval::qwen_reasoning::model_uses_no_think_user_switch(
             Some(&hint30)
         ));
+    }
+
+    #[test]
+    fn eval_failure_funnel_v1_mutually_exclusive_sum_to_n_all_stages() {
+        let results = vec![
+            // 1. passed
+            serde_json::json!({
+                "id": "t_pass",
+                "c": 1,
+                "samples": [{ "pass": true, "checks": { "non_empty": true, "parse_ok": true, "typecheck_ok": true, "anti_stub_pass": true, "pass_exec": true, "semantic_pass": true } }]
+            }),
+            // 2. truncated (hit max_tokens even if parse also fails)
+            serde_json::json!({
+                "id": "t_trunc",
+                "c": 0,
+                "samples": [{ "pass": false, "stop_reason": "max_tokens", "checks": { "non_empty": true, "parse_ok": false, "typecheck_ok": false, "anti_stub_pass": true } }]
+            }),
+            // 3. parse
+            serde_json::json!({
+                "id": "t_parse",
+                "c": 0,
+                "samples": [{ "pass": false, "stop_reason": "eos", "checks": { "non_empty": true, "parse_ok": false, "typecheck_ok": false, "anti_stub_pass": true } }]
+            }),
+            // 4. typecheck
+            serde_json::json!({
+                "id": "t_type",
+                "c": 0,
+                "samples": [{ "pass": false, "stop_reason": "eos", "checks": { "non_empty": true, "parse_ok": true, "typecheck_ok": false, "anti_stub_pass": true } }]
+            }),
+            // 5. anti_stub
+            serde_json::json!({
+                "id": "t_stub",
+                "c": 0,
+                "samples": [{ "pass": false, "checks": { "non_empty": true, "parse_ok": true, "typecheck_ok": true, "anti_stub_pass": false } }]
+            }),
+            // 6. signature (harness typecheck mismatch)
+            serde_json::json!({
+                "id": "t_sig",
+                "c": 0,
+                "samples": [{ "pass": false, "checks": { "non_empty": true, "parse_ok": true, "typecheck_ok": true, "anti_stub_pass": true, "harness_error": "harness typecheck failed (1 errors)", "pass_exec": false } }]
+            }),
+            // 7. runtime_panic (interpreter step limit / error)
+            serde_json::json!({
+                "id": "t_panic",
+                "c": 0,
+                "samples": [{ "pass": false, "checks": { "non_empty": true, "parse_ok": true, "typecheck_ok": true, "anti_stub_pass": true, "harness_error": "interpreter exceeded 100000 step limit", "pass_exec": false } }]
+            }),
+            // 8. assertion_failed
+            serde_json::json!({
+                "id": "t_assert",
+                "c": 0,
+                "samples": [{ "pass": false, "checks": { "non_empty": true, "parse_ok": true, "typecheck_ok": true, "anti_stub_pass": true, "harness_error": null, "pass_exec": false, "semantic_pass": true } }]
+            }),
+        ];
+        let funnel = EvalFailureFunnelV1::from_results(&results);
+        assert_eq!(funnel.total_items, 8);
+        assert_eq!(funnel.passed, 1);
+        assert_eq!(funnel.truncated, 1);
+        assert_eq!(funnel.parse, 1);
+        assert_eq!(funnel.typecheck, 1);
+        assert_eq!(funnel.anti_stub, 1);
+        assert_eq!(funnel.signature, 1);
+        assert_eq!(funnel.runtime_panic, 1);
+        assert_eq!(funnel.assertion_failed, 1);
+        assert_eq!(funnel.sum_buckets(), funnel.total_items);
+    }
+
+    #[test]
+    fn checkpoint_inputs_hash_is_unchanged_after_timing_and_funnel_additions() {
+        use crate::commands::mens::item_checkpoint::hash_json;
+        let model = serde_json::json!({ "snapshot": "/fixed/qwen3.5-4b" });
+        let inputs = checkpoint_inputs(
+            model.clone(),
+            false,
+            "manifest_hash_abc".to_string(),
+            512,
+            0.0,
+            1,
+            1337,
+        );
+        let expected = serde_json::json!({
+            "scorer": "eval_local verify_completion v1",
+            "prompt_protocol": crate::commands::mens::eval_local_prompt::HELDOUT_PROMPT_PROTOCOL,
+            "model": model,
+            "base_only": false,
+            "bench_manifest_blake3": "manifest_hash_abc",
+            "max_tokens": 512,
+            "temperature": 0.0_f32,
+            "samples": 1,
+            "seed_base": 1337_u64,
+        });
+        assert_eq!(inputs, expected);
+        assert_eq!(hash_json(&inputs), hash_json(&expected));
     }
 }

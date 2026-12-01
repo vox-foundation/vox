@@ -122,6 +122,10 @@ pub enum PopuliMensTail {
         /// Discard the base side's checkpoint generations as well (default: keep base)
         #[arg(long)]
         force_restart_base: bool,
+        /// Run fast 3x32 Look 1..4 group-sequential McNemar screening (`screening_only: true`;
+        /// full 3x128 fixed_n is still required for release `eval-gate`).
+        #[arg(long)]
+        sequential: bool,
     },
 
     /// Benchmark FIM completion server latency

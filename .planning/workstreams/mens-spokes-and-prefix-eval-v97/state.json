@@ -3,7 +3,7 @@
   "milestone": "v9.7",
   "milestone_name": "Multi-Spoke QLoRA Training, Live Spoke Gates & Hybrid Prefix-KV Eval Acceleration",
   "workstream": "mens-spokes-and-prefix-eval-v97",
-  "current_phase": 570,
-  "status": "ready_to_plan",
-  "last_updated": "2026-12-01T00:02:00Z"
+  "current_phase": 571,
+  "status": "in_progress",
+  "last_updated": "2026-12-01T09:09:00Z"
 }

@@ -519,6 +519,8 @@ mod tests {
             decode_protocol: vox_eval::decode_protocol::DecodeProtocol::F32,
             batch: None,
             user_no_think_switch: true,
+            prefix_cache: crate::inference::HybridPrefixCache::default(),
+            last_prompt_tokens: None,
         }
     }
 
@@ -612,6 +614,8 @@ mod tests {
             decode_protocol: vox_eval::decode_protocol::DecodeProtocol::Bf16 { gemm_rows },
             batch: None,
             user_no_think_switch: true,
+            prefix_cache: crate::inference::HybridPrefixCache::default(),
+            last_prompt_tokens: None,
         }
     }
 
@@ -656,10 +660,17 @@ mod tests {
         }
 
         for (i, want) in expected.iter().enumerate() {
+            let want_v: serde_json::Value = serde_json::from_str(want).unwrap();
+            let got_v: serde_json::Value =
+                serde_json::from_str(actual[i].as_deref().expect("missing batch response"))
+                    .unwrap();
             assert_eq!(
-                actual[i].as_deref(),
-                Some(want.as_str()),
-                "batch output mismatch at prompt {i}"
+                got_v["generated_text"], want_v["generated_text"],
+                "batch output text mismatch at prompt {i}"
+            );
+            assert_eq!(
+                got_v["prompt_tokens"], want_v["prompt_tokens"],
+                "batch prompt_tokens mismatch at prompt {i}"
             );
         }
     }
@@ -769,10 +780,17 @@ mod tests {
         }
 
         for (i, want) in expected.iter().enumerate() {
+            let want_v: serde_json::Value = serde_json::from_str(want).unwrap();
+            let got_v: serde_json::Value =
+                serde_json::from_str(actual[i].as_deref().expect("missing batch response"))
+                    .unwrap();
             assert_eq!(
-                actual[i].as_deref(),
-                Some(want.as_str()),
-                "bf16 padded batch=20 mismatch vs batch=1 at prompt {i}"
+                got_v["generated_text"], want_v["generated_text"],
+                "bf16 padded batch=20 text mismatch vs batch=1 at prompt {i}"
+            );
+            assert_eq!(
+                got_v["prompt_tokens"], want_v["prompt_tokens"],
+                "bf16 padded batch=20 prompt_tokens mismatch vs batch=1 at prompt {i}"
             );
         }
     }

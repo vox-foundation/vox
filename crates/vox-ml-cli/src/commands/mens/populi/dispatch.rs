@@ -834,6 +834,7 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                 merge_only,
                 force_restart,
                 force_restart_base,
+                sequential,
             } => crate::commands::mens::reasoning_compare::run_eval_reasoning_compare(
                 crate::commands::mens::reasoning_compare::CompareArgs {
                     base,
@@ -845,6 +846,7 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                     merge_only,
                     force_restart,
                     force_restart_base,
+                    sequential,
                 },
             ),
 

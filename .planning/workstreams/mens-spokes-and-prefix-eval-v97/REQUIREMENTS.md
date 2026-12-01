@@ -7,10 +7,10 @@
 
 ### 1. Hybrid Prefix-KV + DeltaNet Eval Cache & Telemetry (`CACHE`)
 
-- [ ] **CACHE-01**: `vox-plugin-mens-candle-metal` and `vox-plugin-mens-candle-cuda` replace unconditional `model.empty_cache()` in `generate()` with snapshot-restored shared-prefix caching across both full-attention `FullKvCache` (narrowed contiguous `[0..prefix_len]` slices copied into fresh per-request decode buffers) and `qwen3_5_text` `LinearStateCache` (`conv_state` + `recurrent_state`), snapping `prefix_len = (lcp_len.min(prompt_len - 1) / 64) * 64` to `DELTANET_CHUNK_SIZE = 64` and lifting the `seq_len > 1 && cache_len > 0` refusal via rectangular `causal_mask_with_offset(q_len, kv_len)`.
-- [ ] **CACHE-02**: Automated greedy sameness tests verify token-identical completions between cold `pos = 0` full prefill and prefix-cached suffix decode on both dense `qwen3` and hybrid `qwen3_5_text`, while preserving `item_checkpoint.rs` cache-key JSON (`checkpoint_inputs`, `reasoning_inputs`, `ADAPTER_SERVING`) and `mens/config/eval-gates-ladder.yaml` (`policy_blake3`) byte-for-byte.
-- [ ] **CACHE-03**: `generate_from_json` (`ML_BACKEND_REVISION = 4`, additive `#[serde(default)]` fields) returns `completion_tokens`, `prefill_ms`, `decode_ms`, `total_ms`, `prefill_tok_s`, `decode_tok_s`, `stop_reason`, and `kv_prefix_cache_hit_tokens`, and `eval-local`, `eval-reasoning*`, and `eval-spoke` reports segregate `cached_items` from `generated_items` and record measured cold-vs-warm wall-time speedup.
-- [ ] **CACHE-04**: `eval-local` emits a mutually exclusive 7-stage failure funnel (`parse`, `typecheck`, `anti_stub`, `signature`, `runtime_panic`, `assertion_failed`, `truncated`) summing to `n`, and `eval-reasoning-compare --sequential` supports fast `3×32` Look 1..4 collateral screening for inner-loop iterations while keeping full `3×128` required for release gates.
+- [x] **CACHE-01**: `vox-plugin-mens-candle-metal` and `vox-plugin-mens-candle-cuda` replace unconditional `model.empty_cache()` in `generate()` with snapshot-restored shared-prefix caching across both full-attention `FullKvCache` (narrowed contiguous `[0..prefix_len]` slices copied into fresh per-request decode buffers) and `qwen3_5_text` `LinearStateCache` (`conv_state` + `recurrent_state`), snapping `prefix_len = (lcp_len.min(prompt_len - 1) / 64) * 64` to `DELTANET_CHUNK_SIZE = 64` and lifting the `seq_len > 1 && cache_len > 0` refusal via rectangular `causal_mask_with_offset(q_len, kv_len)`.
+- [x] **CACHE-02**: Automated greedy sameness tests verify token-identical completions between cold `pos = 0` full prefill and prefix-cached suffix decode on both dense `qwen3` and hybrid `qwen3_5_text`, while preserving `item_checkpoint.rs` cache-key JSON (`checkpoint_inputs`, `reasoning_inputs`, `ADAPTER_SERVING`) and `mens/config/eval-gates-ladder.yaml` (`policy_blake3`) byte-for-byte.
+- [x] **CACHE-03**: `generate_from_json` (`ML_BACKEND_REVISION = 4`, additive `#[serde(default)]` fields) returns `completion_tokens`, `prefill_ms`, `decode_ms`, `total_ms`, `prefill_tok_s`, `decode_tok_s`, `stop_reason`, and `kv_prefix_cache_hit_tokens`, and `eval-local`, `eval-reasoning*`, and `eval-spoke` reports segregate `cached_items` from `generated_items` and record measured cold-vs-warm wall-time speedup.
+- [x] **CACHE-04**: `eval-local` emits a mutually exclusive 7-stage failure funnel (`parse`, `typecheck`, `anti_stub`, `signature`, `runtime_panic`, `assertion_failed`, `truncated`) summing to `n`, and `eval-reasoning-compare --sequential` supports fast `3×32` Look 1..4 collateral screening for inner-loop iterations while keeping full `3×128` required for release gates.
 
 ### 2. Truthful 3-Axis Stamping, XML/JSON Tool Parity & Live Spoke Gate Engine (`SPOKE`)
 
@@ -66,7 +66,7 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| `CACHE-01..04` | Phase 570 | Pending |
+| `CACHE-01..04` | Phase 570 | Complete |
 | `SPOKE-01..04` | Phase 571 | Pending |
 | `DATA-01..04` | Phase 572 | Pending |
 | `HARN-01..04` | Phase 573 | Pending |

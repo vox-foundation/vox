@@ -144,14 +144,29 @@ impl PackedAttnContext {
     }
 }
 
-fn causal_mask(seq_len: usize, device: &Device) -> Result<Tensor> {
-    let mut data = vec![0.0f32; seq_len * seq_len];
-    for row in 0..seq_len {
-        for col in (row + 1)..seq_len {
-            data[row * seq_len + col] = f32::NEG_INFINITY;
+/// Rectangular causal mask (`(1, 1, q_len, kv_len)`, `F32`) for `q_len` query tokens
+/// attending to `kv_len` key/value tokens (`offset = kv_len - q_len` cached prefix keys):
+/// entry `(row, col)` is `0.0` iff `col <= offset + row`, else `f32::NEG_INFINITY`.
+pub fn causal_mask_with_offset(q_len: usize, kv_len: usize, device: &Device) -> Result<Tensor> {
+    if kv_len < q_len {
+        return Err(candle_core::Error::Msg(format!(
+            "causal_mask_with_offset requires kv_len >= q_len (got q_len={q_len}, kv_len={kv_len})"
+        )));
+    }
+    let offset = kv_len - q_len;
+    let mut data = vec![0.0f32; q_len * kv_len];
+    for row in 0..q_len {
+        let allowed_max = offset + row;
+        for col in (allowed_max + 1)..kv_len {
+            data[row * kv_len + col] = f32::NEG_INFINITY;
         }
     }
-    Tensor::from_vec(data, (1, 1, seq_len, seq_len), device)
+    Tensor::from_vec(data, (1, 1, q_len, kv_len), device)
+}
+
+#[cfg(test)]
+pub fn causal_mask(seq_len: usize, device: &Device) -> Result<Tensor> {
+    causal_mask_with_offset(seq_len, seq_len, device)
 }
 
 /// Differentiable RMSNorm with an F32-stable reduction that preserves the activation
@@ -354,16 +369,9 @@ impl Qwen2Attention {
             None => (k, v),
         };
 
-        if seq_len > 1 && k.dim(2)? != seq_len {
-            return Err(candle_core::Error::Msg(format!(
-                "multi-token forward over a populated KV cache is not supported: \
-                 seq_len={seq_len}, cached+new keys={}. Prefill once, then feed one token per step.",
-                k.dim(2)?
-            )));
-        }
-
+        let kv_len = k.dim(2)?;
         let mask = if seq_len > 1 {
-            Some(causal_mask(seq_len, device)?)
+            Some(causal_mask_with_offset(seq_len, kv_len, device)?)
         } else {
             None
         };
@@ -516,7 +524,7 @@ pub struct Qwen35LinearAttention {
 }
 
 impl Qwen35LinearAttention {
-    const DELTANET_CHUNK_SIZE: usize = 64;
+    pub const DELTANET_CHUNK_SIZE: usize = 64;
 
     fn repeat_heads_bshd(x: &Tensor, n_rep: usize) -> Result<Tensor> {
         if n_rep == 1 {
@@ -1208,6 +1216,106 @@ impl Qwen35Model {
             .collect()
     }
 
+    /// Capture an immutable, contiguous, storage-independent snapshot of `cache` at
+    /// `prefix_tokens` (both full-attention KV tensors and Gated-DeltaNet linear state).
+    pub fn snapshot_prefix_state(
+        &self,
+        cache: &[Qwen35LayerCache],
+        prefix_tokens: Vec<u32>,
+    ) -> Result<FrozenPrefixSnapshot> {
+        if cache.len() != self.layers.len() {
+            return Err(candle_core::Error::Msg(format!(
+                "snapshot_prefix_state: cache has {} slots but model has {} layers",
+                cache.len(),
+                self.layers.len()
+            )));
+        }
+        let prefix_len = prefix_tokens.len();
+        let mut layers = Vec::with_capacity(cache.len());
+        for slot in cache {
+            match slot {
+                Qwen35LayerCache::Full(Some((k, v))) => {
+                    let kv_len = k.dim(2)?;
+                    if kv_len < prefix_len {
+                        return Err(candle_core::Error::Msg(format!(
+                            "snapshot_prefix_state: KV cache len {kv_len} < prefix_len {prefix_len}"
+                        )));
+                    }
+                    let k_snap = k.narrow(2, 0, prefix_len)?.contiguous()?.copy()?.detach();
+                    let v_snap = v.narrow(2, 0, prefix_len)?.contiguous()?.copy()?.detach();
+                    layers.push(FrozenLayerState::Full(Some((k_snap, v_snap))));
+                }
+                Qwen35LayerCache::Full(None) => {
+                    layers.push(FrozenLayerState::Full(None));
+                }
+                Qwen35LayerCache::Linear(Some(st)) => {
+                    let recurrent_state = st.recurrent_state.contiguous()?.copy()?.detach();
+                    let conv_state = match &st.conv_state {
+                        Some(cs) => Some(cs.contiguous()?.copy()?.detach()),
+                        None => None,
+                    };
+                    layers.push(FrozenLayerState::Linear(Some(LinearStateCache {
+                        recurrent_state,
+                        conv_state,
+                    })));
+                }
+                Qwen35LayerCache::Linear(None) => {
+                    layers.push(FrozenLayerState::Linear(None));
+                }
+            }
+        }
+        Ok(FrozenPrefixSnapshot {
+            prefix_tokens,
+            layers,
+        })
+    }
+
+    /// Materialize a fresh working `Vec<Qwen35LayerCache>` from `snapshot` with deep-copied
+    /// detached tensors so subsequent prefill/decode steps cannot alias or mutate the snapshot.
+    pub fn restore_prefix_state(
+        &self,
+        snapshot: &FrozenPrefixSnapshot,
+    ) -> Result<Vec<Qwen35LayerCache>> {
+        if snapshot.layers.len() != self.layers.len() {
+            return Err(candle_core::Error::Msg(format!(
+                "restore_prefix_state: snapshot has {} layers but model has {}",
+                snapshot.layers.len(),
+                self.layers.len()
+            )));
+        }
+        let mut cache = Vec::with_capacity(self.layers.len());
+        for (layer, frozen) in self.layers.iter().zip(snapshot.layers.iter()) {
+            match (&layer.attention, frozen) {
+                (Qwen35AttentionBlock::Full(_), FrozenLayerState::Full(kv)) => {
+                    let restored = match kv {
+                        Some((k, v)) => Some((k.copy()?.detach(), v.copy()?.detach())),
+                        None => None,
+                    };
+                    cache.push(Qwen35LayerCache::Full(restored));
+                }
+                (Qwen35AttentionBlock::Linear(_), FrozenLayerState::Linear(st)) => {
+                    let restored = match st {
+                        Some(s) => Some(LinearStateCache {
+                            recurrent_state: s.recurrent_state.copy()?.detach(),
+                            conv_state: match &s.conv_state {
+                                Some(cs) => Some(cs.copy()?.detach()),
+                                None => None,
+                            },
+                        }),
+                        None => None,
+                    };
+                    cache.push(Qwen35LayerCache::Linear(restored));
+                }
+                _ => {
+                    return Err(candle_core::Error::Msg(
+                        "restore_prefix_state: snapshot layer kind mismatch".to_string(),
+                    ));
+                }
+            }
+        }
+        Ok(cache)
+    }
+
     pub fn forward_cached(
         &self,
         input_ids: &Tensor,
@@ -1508,6 +1616,27 @@ pub struct LinearStateCache {
 pub enum Qwen35LayerCache {
     Full(Option<(Tensor, Tensor)>),
     Linear(Option<LinearStateCache>),
+}
+
+/// Per-layer immutable snapshot of cached KV or linear-attention recurrent/conv state.
+#[derive(Debug, Clone)]
+pub enum FrozenLayerState {
+    Full(Option<(Tensor, Tensor)>),
+    Linear(Option<LinearStateCache>),
+}
+
+/// Immutable snapshot of hybrid full-attention KV caches and Gated-DeltaNet linear states
+/// captured at an exact token prefix.
+#[derive(Debug, Clone)]
+pub struct FrozenPrefixSnapshot {
+    pub prefix_tokens: Vec<u32>,
+    pub layers: Vec<FrozenLayerState>,
+}
+
+impl FrozenPrefixSnapshot {
+    pub fn prefix_len(&self) -> usize {
+        self.prefix_tokens.len()
+    }
 }
 
 // ── CandleModel: the opaque handle stored across plugin calls ─────────────────
@@ -2317,6 +2446,119 @@ mod bf16_activation_tests {
         }
         for (i, (a, b)) in ckpt_v.iter().zip(packed_v.iter()).enumerate() {
             assert!((a - b).abs() < 1e-4, "ckpt_packed[{i}]: ckpt={a} ref={b}");
+        }
+    }
+
+    #[test]
+    fn causal_mask_with_offset_matches_expected_rectangular_entries() {
+        let dev = Device::Cpu;
+
+        // Square case: q_len == kv_len == 3 (offset = 0).
+        let sq = causal_mask_with_offset(3, 3, &dev).unwrap();
+        assert_eq!(sq.dims(), &[1, 1, 3, 3]);
+        let sq_v = sq.flatten_all().unwrap().to_vec1::<f32>().unwrap();
+        for row in 0..3 {
+            for col in 0..3 {
+                let got = sq_v[row * 3 + col];
+                if col <= row {
+                    assert_eq!(got, 0.0, "sq ({row},{col})");
+                } else {
+                    assert!(
+                        got.is_infinite() && got.is_sign_negative(),
+                        "sq ({row},{col})"
+                    );
+                }
+            }
+        }
+
+        // Rectangular suffix case: q_len = 3, kv_len = 7 (offset = 4 cached tokens).
+        let rect = causal_mask_with_offset(3, 7, &dev).unwrap();
+        assert_eq!(rect.dims(), &[1, 1, 3, 7]);
+        let rect_v = rect.flatten_all().unwrap().to_vec1::<f32>().unwrap();
+        for row in 0..3 {
+            for col in 0..7 {
+                let got = rect_v[row * 7 + col];
+                if col <= 4 + row {
+                    assert_eq!(got, 0.0, "rect ({row},{col})");
+                } else {
+                    assert!(
+                        got.is_infinite() && got.is_sign_negative(),
+                        "rect ({row},{col})"
+                    );
+                }
+            }
+        }
+
+        // Single query against populated cache: all entries 0.0.
+        let one = causal_mask_with_offset(1, 5, &dev).unwrap();
+        assert_eq!(one.dims(), &[1, 1, 1, 5]);
+        assert_eq!(
+            one.flatten_all().unwrap().to_vec1::<f32>().unwrap(),
+            vec![0.0; 5]
+        );
+
+        // Invalid kv_len < q_len must fail closed.
+        assert!(causal_mask_with_offset(4, 2, &dev).is_err());
+    }
+
+    #[test]
+    fn prefix_snapshot_restore_and_suffix_prefill_matches_full_forward_on_hybrid_model() {
+        let dev = Device::Cpu;
+        let varmap = VarMap::new();
+        let vb = VarBuilder::from_varmap(&varmap, DType::F32, &dev);
+        let model = build_hybrid_model(vb, 8, 16, &dev);
+
+        let full_tokens: Vec<u32> = vec![1, 4, 2, 7, 5, 9];
+        let full_ids = Tensor::new(&full_tokens[..], &dev)
+            .unwrap()
+            .unsqueeze(0)
+            .unwrap();
+        let full_last = model
+            .forward(&full_ids)
+            .unwrap()
+            .narrow(1, full_tokens.len() - 1, 1)
+            .unwrap()
+            .flatten_all()
+            .unwrap()
+            .to_vec1::<f32>()
+            .unwrap();
+
+        let prefix_len = 3;
+        let mut prefix_cache = model.empty_cache();
+        let prefix_in = Tensor::new(&full_tokens[..prefix_len], &dev)
+            .unwrap()
+            .unsqueeze(0)
+            .unwrap();
+        let _ = model
+            .forward_cached_last_token(&prefix_in, 0, &mut prefix_cache)
+            .unwrap();
+        let snapshot = model
+            .snapshot_prefix_state(&prefix_cache, full_tokens[..prefix_len].to_vec())
+            .unwrap();
+        assert_eq!(snapshot.prefix_len(), prefix_len);
+
+        // Restore twice and run a multi-token suffix prefill each time to verify both
+        // rectangular causal masking over a populated KV cache and snapshot immutability.
+        for run_idx in 0..2 {
+            let mut restored = model.restore_prefix_state(&snapshot).unwrap();
+            let suffix_in = Tensor::new(&full_tokens[prefix_len..], &dev)
+                .unwrap()
+                .unsqueeze(0)
+                .unwrap();
+            let suffix_logits = model
+                .forward_cached_last_token(&suffix_in, prefix_len, &mut restored)
+                .unwrap()
+                .flatten_all()
+                .unwrap()
+                .to_vec1::<f32>()
+                .unwrap();
+            assert_eq!(suffix_logits.len(), full_last.len());
+            for (i, (a, b)) in suffix_logits.iter().zip(full_last.iter()).enumerate() {
+                assert!(
+                    (a - b).abs() < 1e-4,
+                    "run {run_idx} vocab idx {i}: suffix={a} full={b} mismatch"
+                );
+            }
         }
     }
 }
