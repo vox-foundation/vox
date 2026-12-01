@@ -35,10 +35,10 @@
 
 ### 5. `rust` Authoring Spoke Training (`4B` & `9B`) & Compile/Test Gate (`RUST`)
 
-- [ ] **RUST-01**: Train `rust` QLoRA spoke on `Qwen3.5-4B` (`W-BFD W=64`, `seq_len=2048`, `--lora-exclude-lm-head`) over the curated `v97` Rust corpus (`1` Metal GPU job), stamping full 3-axis `TrainingManifest` histograms, wall-clock duration, and peak Metal memory.
-- [ ] **RUST-02**: Train `rust` QLoRA spoke on `Qwen3.5-9B` (`W-BFD W=64`, `seq_len=2048`, untied `lm_head` LoRA) sequentially after `4B` completes and clears its gate check.
-- [ ] **RUST-03**: Score both `4B` and `9B` `rust` adapters against their Phase `572` unadapted bases on the `>= 40`-item `rust_bench` (`rustc --edition 2024` compile + unit-test pass@1 + `anti_stub` + zero forbidden-API escapes) and `3×128` `<think>` McNemar collateral (`alpha = 0.05`), writing `gate_receipt.rust.json` and updating `spoke_gates.json`.
-- [ ] **RUST-04**: Update `domain-profiles.yaml` (`rust` profile base pointer off legacy `Qwen3-8B` `strong_code_default` onto gate-passed `Qwen3.5-4B`/`9B`) and publish paired Before/After metrics in `contracts/reports/mens-v97-rust-spoke-summary.json`.
+- [x] **RUST-01**: Train `rust` QLoRA spoke on `Qwen3.5-4B` (`W-BFD W=64`, `seq_len=2048`, `--lora-exclude-lm-head`) over the curated `v97` Rust corpus (`1` Metal GPU job), stamping full 3-axis `TrainingManifest` histograms, wall-clock duration, and peak Metal memory.
+- [x] **RUST-02**: Train `rust` QLoRA spoke on `Qwen3.5-9B` (`W-BFD W=64`, `seq_len=2048`, untied `lm_head` LoRA) sequentially after `4B` completes and clears its gate check.
+- [x] **RUST-03**: Score both `4B` and `9B` `rust` adapters against their Phase `572` unadapted bases on the `>= 40`-item `rust_bench` (`rustc --edition 2024` compile + unit-test pass@1 + `anti_stub` + zero forbidden-API escapes) and `3×128` `<think>` McNemar collateral (`alpha = 0.05`), writing `gate_receipt.rust.json` and updating `spoke_gates.json`.
+- [x] **RUST-04**: Update `domain-profiles.yaml` (`rust` profile base pointer off legacy `Qwen3-8B` `strong_code_default` onto gate-passed `Qwen3.5-4B`/`9B`) and publish paired Before/After metrics in `contracts/reports/mens-v97-rust-spoke-summary.json`.
 
 ### 6. Non-Clobbering Multi-Spoke HF Hub Sync, Docs Parity & Closure (`SYNC`)
 
@@ -70,7 +70,7 @@
 | `SPOKE-01..04` | Phase 571 | Complete |
 | `DATA-01..04` | Phase 572 | Complete |
 | `HARN-01..04` | Phase 573 | Complete |
-| `RUST-01..04` | Phase 574 | Pending |
+| `RUST-01..04` | Phase 574 | Complete |
 | `SYNC-01..04` | Phase 575 | Pending |
 
 **Coverage:**
