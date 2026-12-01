@@ -9,5 +9,5 @@ suites:
     min_problem_count: 72
     min_pass_rate: 0.50
     min_group_pass_rate: 0.35
-    block: false
-    require_report: false
+    block: true
+    require_report: true

@@ -706,13 +706,14 @@ pub fn min_vram_mb_for_cuda(shape: &ModelShape, request: &Request) -> Result<u64
 #[derive(serde::Deserialize)]
 struct RawDoc {
     schema: String,
-    #[serde(default)]
+    #[serde(default, alias = "backends")]
     lanes: Vec<RawLaneRow>,
 }
 
 #[derive(serde::Deserialize)]
 struct RawLaneRow {
-    lane: String,
+    #[serde(alias = "lane")]
+    backend: String,
     gradient_checkpointing: bool,
     act_bytes_per_lht: f64,
     source: String,
@@ -736,11 +737,11 @@ impl MemoryModels {
 
         let mut rows = HashMap::new();
         for row in doc.lanes {
-            let lane = Lane::parse(&row.lane)?;
+            let lane = Lane::parse(&row.backend)?;
             let key = CalKey::new(lane, row.gradient_checkpointing).with_context(|| {
                 format!(
-                    "row for lane {:?} gradient_checkpointing={} is not a constructible cell",
-                    row.lane, row.gradient_checkpointing
+                    "row for backend {:?} gradient_checkpointing={} is not a constructible cell",
+                    row.backend, row.gradient_checkpointing
                 )
             })?;
             let source = CalSource::parse(&row.source)?;
@@ -800,6 +801,44 @@ lanes:
     act_bytes_per_lht: 186.3620764597089
     source: seeded
 "#;
+
+    #[test]
+    fn backend_and_legacy_lane_yaml_deserialize_identically() {
+        let modern_yaml = r#"
+schema: vox.mens.memory-model.v1
+lanes:
+  - backend: candle-metal
+    gradient_checkpointing: true
+    act_bytes_per_lht: 162.5
+    source: measured
+  - backend: candle-cuda
+    gradient_checkpointing: true
+    act_bytes_per_lht: 186.25
+    source: seeded
+"#;
+        let legacy_yaml = r#"
+schema: vox.mens.memory-model.v1
+lanes:
+  - lane: candle-metal
+    gradient_checkpointing: true
+    act_bytes_per_lht: 162.5
+    source: measured
+  - lane: candle-cuda
+    gradient_checkpointing: true
+    act_bytes_per_lht: 186.25
+    source: seeded
+"#;
+        let modern = MemoryModels::load_from_str(modern_yaml).expect("parse backend: YAML");
+        let legacy = MemoryModels::load_from_str(legacy_yaml).expect("parse legacy lane: YAML");
+
+        for lane in [Lane::CandleMetal, Lane::CandleCuda] {
+            let key = CalKey::new(lane, true).unwrap();
+            let m = modern.get(&key).unwrap();
+            let l = legacy.get(&key).unwrap();
+            assert!((m.act_bytes_per_lht - l.act_bytes_per_lht).abs() < 1e-12);
+            assert_eq!(m.source, l.source);
+        }
+    }
 
     #[test]
     fn the_weights_term_is_read_not_fitted() {

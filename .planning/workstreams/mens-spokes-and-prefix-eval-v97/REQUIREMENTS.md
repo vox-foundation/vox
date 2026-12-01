@@ -14,10 +14,10 @@
 
 ### 2. Truthful 3-Axis Stamping, XML/JSON Tool Parity & Live Spoke Gate Engine (`SPOKE`)
 
-- [ ] **SPOKE-01**: Both `TrainingManifest` structs (`vox-populi` + `vox-plugin-mens-candle-core`), `train-record.json`, and `adapter_card.json` stamp `backend`, `spoke`, `spokes`, `data_slice_histogram`, `verification_histogram`, `truncated_rows`, and `prompt_trimmed_rows` (`#[serde(default)]`), retiring `hub-cards.yaml`'s `default_spoke: vox-lang` fallback and duplicate `mix-agents.yaml` while marking non-QLoRA profiles (`rocks`, `research`, `populi-meta`, `research-expert`) as `retrieval_only`.
-- [ ] **SPOKE-02**: `vox-eval::episode`, `vox-orchestrator-mcp` salvage, and `eval_local.rs` unify JSON envelopes and `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>` XML—slicing `answer_region` (post-`</think>`) before extraction, applying JSON-Schema-guided scalar coercion on unquoted XML values, and expanding `salvage-cases.v1.jsonl` to `>= 20` cases.
-- [ ] **SPOKE-03**: `vox-ml-cli mens eval-spoke` executes live checkpointed `MlBackend` inference (with prefix-KV caching and `<|im_start|>user\n<tool_response>...` multi-turn ChatML formatting) across the `72`-episode `agent_episodes` suite and an expanded `>= 40`-item offline `std`-only `rust_bench` suite (`rustc --edition 2024`, `<think>` + ```` ```rust ```` fence stripping, registered in `HeldoutFirewall`).
-- [ ] **SPOKE-04**: `eval-gate` (`run_gate.rs` & `check_run.rs`) generalizes across all trained spokes, flips `eval-gates-rust.yaml` and `eval-gates-agents.yaml` to `block: true, require_report: true`, enforces fail-closed 7-suite decontamination (`6` existing suites + `rust_bench` + `agent_episodes`), and populates `spoke_gates.json` (`vox_mens_spoke_gates_v1`) from real base-vs-adapter receipts.
+- [x] **SPOKE-01**: Both `TrainingManifest` structs (`vox-populi` + `vox-plugin-mens-candle-core`), `train-record.json`, and `adapter_card.json` stamp `backend`, `spoke`, `spokes`, `data_slice_histogram`, `verification_histogram`, `truncated_rows`, and `prompt_trimmed_rows` (`#[serde(default)]`), retiring `hub-cards.yaml`'s `default_spoke: vox-lang` fallback and duplicate `mix-agents.yaml` while marking non-QLoRA profiles (`rocks`, `research`, `populi-meta`, `research-expert`) as `retrieval_only`.
+- [x] **SPOKE-02**: `vox-eval::episode`, `vox-orchestrator-mcp` salvage, and `eval_local.rs` unify JSON envelopes and `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>` XML—slicing `answer_region` (post-`</think>`) before extraction, applying JSON-Schema-guided scalar coercion on unquoted XML values, and expanding `salvage-cases.v1.jsonl` to `>= 20` cases.
+- [x] **SPOKE-03**: `vox-ml-cli mens eval-spoke` executes live checkpointed `MlBackend` inference (with prefix-KV caching and `<|im_start|>user\n<tool_response>...` multi-turn ChatML formatting) across the `72`-episode `agent_episodes` suite and an expanded `>= 40`-item offline `std`-only `rust_bench` suite (`rustc --edition 2024`, `<think>` + ```` ```rust ```` fence stripping, registered in `HeldoutFirewall`).
+- [x] **SPOKE-04**: `eval-gate` (`run_gate.rs` & `check_run.rs`) generalizes across all trained spokes, flips `eval-gates-rust.yaml` and `eval-gates-agents.yaml` to `block: true, require_report: true`, enforces fail-closed 7-suite decontamination (`6` existing suites + `rust_bench` + `agent_episodes`), and populates `spoke_gates.json` (`vox_mens_spoke_gates_v1`) from real base-vs-adapter receipts.
 
 ### 3. Curated `rust` & `harness`/Tool Spoke Corpora & Base Baselines (`DATA`)
 
@@ -67,7 +67,7 @@
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | `CACHE-01..04` | Phase 570 | Complete |
-| `SPOKE-01..04` | Phase 571 | Pending |
+| `SPOKE-01..04` | Phase 571 | Complete |
 | `DATA-01..04` | Phase 572 | Pending |
 | `HARN-01..04` | Phase 573 | Pending |
 | `RUST-01..04` | Phase 574 | Pending |

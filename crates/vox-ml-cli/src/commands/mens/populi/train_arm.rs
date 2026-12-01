@@ -532,7 +532,24 @@ pub async fn run_train(
     let card_output_dir = output_dir.clone();
     let card_model = effective_model.clone();
     let card_preset = effective_preset.clone();
-    let run_start = RecordInput::start(epochs, effective_seq_len, opts.max_runtime_secs);
+    let card_domain = domain.clone();
+    let card_spokes: Vec<String> = card_domain.iter().cloned().collect();
+    let card_backend = Some(resolve_backend_label(&device));
+    let card_license_class = license_class.clone();
+    let card_attribution_required = attribution_required;
+    let card_provenance_attribution = Some(resolve_provenance_attribution(
+        workspace_root.as_deref(),
+        card_model.as_deref(),
+        card_license_class.as_deref(),
+        card_attribution_required,
+    ));
+    let run_start = RecordInput::start(epochs, effective_seq_len, opts.max_runtime_secs)
+        .with_spoke_axes(
+            card_backend.clone(),
+            card_domain.clone(),
+            card_spokes.clone(),
+            card_provenance_attribution,
+        );
     let train_res = train::run_train(
         backend.into(),
         effective_model,
@@ -641,6 +658,11 @@ pub async fn run_train(
                 .unwrap_or_default()
                 .trim()
                 .to_string(),
+            backend: card_backend,
+            spoke: card_domain,
+            spokes: card_spokes,
+            license_class: card_license_class,
+            attribution_required: card_attribution_required,
         };
         // A card failure never fails a successful training run; it only leaves the run
         // unlabelable by eval.
@@ -802,6 +824,109 @@ struct LocalCardMeta {
     seed: u64,
     corpus_hash: String,
     git_sha: String,
+    backend: Option<String>,
+    spoke: Option<String>,
+    spokes: Vec<String>,
+    license_class: Option<String>,
+    attribution_required: bool,
+}
+
+fn resolve_backend_label(device: &str) -> String {
+    let lower = device.trim().to_ascii_lowercase();
+    if lower.contains("metal") || lower == "mps" {
+        return "candle-metal".to_string();
+    }
+    if lower.contains("cuda") || lower == "gpu" {
+        return "candle-cuda".to_string();
+    }
+    if lower == "cpu" {
+        return "candle-cpu".to_string();
+    }
+    let selected = vox_populi::mens::select_mens_backend(
+        vox_populi::mens::DeviceKind::Best,
+        &vox_plugin_host::probe(),
+    );
+    selected
+        .strip_prefix("mens-")
+        .unwrap_or(selected)
+        .to_string()
+}
+
+fn resolve_provenance_attribution(
+    workspace_root: Option<&Path>,
+    base_hf_id: Option<&str>,
+    license_class: Option<&str>,
+    caller_flag: bool,
+) -> bool {
+    if caller_flag {
+        return true;
+    }
+    if let Ok((_, required)) = vox_populi::mens::tensor::spoke_base_resolver::resolve_license_class(
+        workspace_root,
+        base_hf_id,
+        license_class.map(str::to_string),
+    ) {
+        return required;
+    }
+    vox_populi::mens::tensor::execution_planner::resolve_attribution_required(
+        base_hf_id,
+        license_class,
+        caller_flag,
+    )
+}
+
+fn parse_usize_map(val: Option<&serde_json::Value>) -> std::collections::BTreeMap<String, usize> {
+    let mut out = std::collections::BTreeMap::new();
+    let Some(obj) = val.and_then(serde_json::Value::as_object) else {
+        return out;
+    };
+    for (k, v) in obj {
+        if let Some(n) = v.as_u64() {
+            out.insert(k.clone(), n as usize);
+        }
+    }
+    out
+}
+
+fn scan_train_jsonl_histograms(
+    train_file: &Path,
+) -> (
+    std::collections::BTreeMap<String, usize>,
+    std::collections::BTreeMap<String, usize>,
+) {
+    let mut slices = std::collections::BTreeMap::new();
+    let mut tiers = std::collections::BTreeMap::new();
+    let Ok(raw) = std::fs::read_to_string(train_file) else {
+        return (slices, tiers);
+    };
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(trimmed) else {
+            continue;
+        };
+        if let Some(slice) = v
+            .get("data_slice")
+            .or_else(|| v.get("slice"))
+            .or_else(|| v.get("lane"))
+            .and_then(serde_json::Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+        {
+            *slices.entry(slice.to_string()).or_insert(0) += 1;
+        }
+        if let Some(tier) = v
+            .get("verification_tier")
+            .or_else(|| v.get("verified_tier"))
+            .or_else(|| v.get("verification"))
+            .and_then(serde_json::Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+        {
+            *tiers.entry(tier.to_string()).or_insert(0) += 1;
+        }
+    }
+    (slices, tiers)
 }
 
 /// Build, validate and write `adapter_card.json` next to a locally trained adapter.
@@ -815,6 +940,22 @@ fn write_local_adapter_card(
     use vox_populi::mens::tensor::adapter_card::{AdapterCard, read_training_lineage};
 
     let lineage = read_training_lineage(output_dir, workspace_root)?;
+    let manifest_val: serde_json::Value = [
+        lineage.adapter_path.parent().unwrap_or(output_dir),
+        output_dir,
+    ]
+    .iter()
+    .map(|d| d.join("training_manifest.json"))
+    .find(|p| p.is_file())
+    .and_then(|p| std::fs::read_to_string(p).ok())
+    .and_then(|raw| serde_json::from_str(&raw).ok())
+    .unwrap_or(serde_json::Value::Null);
+    let summary_val: serde_json::Value =
+        std::fs::read_to_string(output_dir.join("run_summary.json"))
+            .ok()
+            .and_then(|raw| serde_json::from_str(&raw).ok())
+            .unwrap_or(serde_json::Value::Null);
+
     let base_hf_id = lineage
         .base_model
         .clone()
@@ -826,6 +967,70 @@ fn write_local_adapter_card(
         .unwrap_or_default();
     let preset = meta.preset.clone().unwrap_or_default();
     let (fingerprint, kind) = vox_compiler::llm_prompt::grammar_fingerprint();
+
+    let backend = manifest_val
+        .get("backend")
+        .and_then(serde_json::Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+        .map(String::from)
+        .or_else(|| meta.backend.clone());
+    let spoke = meta.spoke.clone().or_else(|| {
+        manifest_val
+            .get("spoke")
+            .and_then(serde_json::Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .map(String::from)
+    });
+    let spokes: Vec<String> = if !meta.spokes.is_empty() {
+        meta.spokes.clone()
+    } else if let Some(arr) = manifest_val.get("spokes").and_then(|v| v.as_array()) {
+        let parsed: Vec<String> = arr
+            .iter()
+            .filter_map(|v| v.as_str().map(String::from))
+            .filter(|s| !s.trim().is_empty())
+            .collect();
+        if !parsed.is_empty() {
+            parsed
+        } else {
+            spoke.iter().cloned().collect()
+        }
+    } else {
+        spoke.iter().cloned().collect()
+    };
+
+    let mut data_slice_histogram = parse_usize_map(manifest_val.get("data_slice_histogram"));
+    let mut verification_histogram = parse_usize_map(manifest_val.get("verification_histogram"));
+    if data_slice_histogram.is_empty() || verification_histogram.is_empty() {
+        let (scanned_slices, scanned_tiers) = scan_train_jsonl_histograms(&lineage.train_file);
+        if data_slice_histogram.is_empty() {
+            data_slice_histogram = scanned_slices;
+        }
+        if verification_histogram.is_empty() {
+            verification_histogram = scanned_tiers;
+        }
+    }
+    let truncated_rows = manifest_val
+        .get("truncated_rows")
+        .or_else(|| summary_val.get("truncated_rows"))
+        .and_then(serde_json::Value::as_u64)
+        .map(|n| n as usize);
+    let prompt_trimmed_rows = manifest_val
+        .get("prompt_trimmed_rows")
+        .or_else(|| summary_val.get("prompt_trimmed_rows"))
+        .and_then(serde_json::Value::as_u64)
+        .map(|n| n as usize);
+    let provenance_attribution_required = manifest_val
+        .get("provenance_attribution_required")
+        .and_then(serde_json::Value::as_bool)
+        .or_else(|| {
+            Some(resolve_provenance_attribution(
+                workspace_root,
+                (!base_hf_id.is_empty()).then_some(base_hf_id.as_str()),
+                meta.license_class.as_deref(),
+                meta.attribution_required,
+            ))
+        });
+
     let card = AdapterCard {
         base_hf_id,
         base_revision,
@@ -847,7 +1052,14 @@ fn write_local_adapter_card(
         training_syntax_fingerprint: fingerprint,
         syntax_fingerprint_kind: kind.to_string(),
         train_lanes: Vec::new(),
-        spokes: Vec::new(),
+        spokes,
+        backend,
+        spoke,
+        data_slice_histogram,
+        verification_histogram,
+        truncated_rows,
+        prompt_trimmed_rows,
+        provenance_attribution_required,
     };
     card.validate()?;
     card.validate_lineage()?;
@@ -1262,6 +1474,11 @@ mod local_card_tests {
             seed: 42,
             corpus_hash: "abc123def456".into(),
             git_sha: "deadbee".into(),
+            backend: Some("candle-metal".into()),
+            spoke: Some("rust".into()),
+            spokes: vec!["rust".into()],
+            license_class: Some("apache-2.0".into()),
+            attribution_required: false,
         }
     }
 
@@ -1357,6 +1574,53 @@ mod local_card_tests {
         let (d, _adapter, _train) = fixture("Qwen/Qwen3-8B");
         assert!(write_local_adapter_card(d.path(), None, &meta()).is_err());
         assert!(!d.path().join("adapter_card.json").exists());
+    }
+
+    #[test]
+    fn local_card_stamps_three_axis_fields_and_histograms() {
+        let d = tempfile::tempdir().unwrap();
+        let adapter = d.path().join("candle_qlora_adapter.safetensors");
+        let train = d.path().join("train.jsonl");
+        std::fs::write(&adapter, b"adapter-bytes").unwrap();
+        std::fs::write(
+            &train,
+            concat!(
+                "{\"data_slice\":\"rust.authoring_verified\",\"verification_tier\":\"exec_verified\"}\n",
+                "{\"data_slice\":\"rust.authoring_verified\",\"verification_tier\":\"compile_verified\"}\n",
+            ),
+        )
+        .unwrap();
+        std::fs::write(
+            d.path().join("training_manifest.json"),
+            serde_json::json!({
+                "train_file": train.display().to_string(),
+                "base_model": "Qwen/Qwen3-8B@abc123",
+                "truncated_rows": 3,
+                "prompt_trimmed_rows": 1,
+                "provenance_attribution_required": true,
+            })
+            .to_string(),
+        )
+        .unwrap();
+        write_local_adapter_card(d.path(), None, &meta()).unwrap();
+        let card = vox_populi::mens::tensor::adapter_card::AdapterCard::read_sidecar(&adapter)
+            .unwrap()
+            .unwrap();
+        assert_eq!(card.backend.as_deref(), Some("candle-metal"));
+        assert_eq!(card.spoke.as_deref(), Some("rust"));
+        assert_eq!(card.spokes, vec!["rust".to_string()]);
+        assert_eq!(
+            card.data_slice_histogram.get("rust.authoring_verified"),
+            Some(&2)
+        );
+        assert_eq!(card.verification_histogram.get("exec_verified"), Some(&1));
+        assert_eq!(
+            card.verification_histogram.get("compile_verified"),
+            Some(&1)
+        );
+        assert_eq!(card.truncated_rows, Some(3));
+        assert_eq!(card.prompt_trimmed_rows, Some(1));
+        assert_eq!(card.provenance_attribution_required, Some(true));
     }
 
     #[test]

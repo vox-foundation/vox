@@ -27,6 +27,39 @@ pub enum PopuliMensTail {
         no_hf_sync: bool,
     },
 
+    /// Evaluate a domain spoke (`agent_episodes`, `rust_bench`, or offline `salvage`) with
+    /// crash-resumable per-item `.ckpt.jsonl` checkpointing and `suite_report.<spoke>.json` output.
+    #[command(name = "eval-spoke")]
+    EvalSpoke {
+        /// Spoke or suite to evaluate (`agent_episodes`, `rust_bench`, `salvage`, `rust`, `harness`, `tool-selection`, `argument-generation`).
+        #[arg(long, alias = "suite")]
+        spoke: String,
+        /// Unadapted base model HF id or local snapshot directory.
+        #[arg(long)]
+        base_model: Option<String>,
+        /// Trained adapter run directory (or safetensors path).
+        #[arg(long)]
+        adapter: Option<PathBuf>,
+        /// Disable KV prefix caching during live inference.
+        #[arg(long, default_value_t = false)]
+        no_prefix_cache: bool,
+        /// Resume from an existing `.ckpt.jsonl` sidecar next to `--out`.
+        #[arg(long, default_value_t = false)]
+        resume: bool,
+        /// Output path for `suite_report.<spoke>.json` (default: `<adapter>/suite_report.<suite>.json`).
+        #[arg(short = 'o', long)]
+        out: Option<PathBuf>,
+        /// Maximum generation tokens per turn/item.
+        #[arg(long, default_value_t = 2048)]
+        max_tokens: usize,
+        /// Optional item limit for smoke runs.
+        #[arg(long)]
+        limit: Option<usize>,
+        /// Deterministic episode/generation seed.
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+    },
+
     /// Capture a base-model BFCL baseline so the beat-base eval gate has a real
     /// point of comparison.
     ///

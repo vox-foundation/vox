@@ -1308,7 +1308,7 @@ mod tests {
             think_initiation_rate: 1.0,
             n: 32,
         });
-        write_outcome("gsm8k_think", adapter.path(), &scored, &[]).expect("write scored");
+        write_outcome("gsm8k_think", adapter.path(), &scored, &[], None).expect("write scored");
         let before = read_report(adapter.path(), "gsm8k_think");
         assert_eq!(before["status"], "scored");
         assert_eq!(before["accuracy"].as_f64(), Some(0.9));
@@ -1317,7 +1317,8 @@ mod tests {
             reason: "scored 0 of 32 items: model went away".to_string(),
             n_requested: 32,
         };
-        write_outcome("gsm8k_think", adapter.path(), &not_scored, &[]).expect("write not scored");
+        write_outcome("gsm8k_think", adapter.path(), &not_scored, &[], None)
+            .expect("write not scored");
         let after = read_report(adapter.path(), "gsm8k_think");
         assert_eq!(after["status"], "not_scored");
         assert_eq!(after["n"], 0);
@@ -1716,13 +1717,13 @@ mod tests {
             },
         ];
         let settings = vox_eval::decode_protocol::DecodeSettings::default();
-        let mut live_calls = 0usize;
+        let live_calls = std::cell::Cell::new(0usize);
         let mut infer = |p: &str| -> Result<String> {
             let v: serde_json::Value = serde_json::from_str(p)?;
             if v.get("batch").is_some() {
                 anyhow::bail!("no batch");
             }
-            live_calls += 1;
+            live_calls.set(live_calls.get() + 1);
             let ans = if v["prompt"].as_str().unwrap_or("").contains("1+1") {
                 "2"
             } else {
@@ -1755,7 +1756,7 @@ mod tests {
         )
         .expect("run 1");
         assert!(matches!(out1, BenchOutcome::Scored(_)));
-        assert_eq!(live_calls, 2);
+        assert_eq!(live_calls.get(), 2);
         let s1 = acc1.finish(None, None);
         assert_eq!(s1.cached_items, 0);
         assert_eq!(s1.generated_items, 2);
@@ -1774,7 +1775,7 @@ mod tests {
         )
         .expect("run 2");
         assert!(matches!(out2, BenchOutcome::Scored(_)));
-        assert_eq!(live_calls, 2);
+        assert_eq!(live_calls.get(), 2);
         let s2 = acc2.finish(None, None);
         assert_eq!(s2.cached_items, 2);
         assert_eq!(s2.generated_items, 0);

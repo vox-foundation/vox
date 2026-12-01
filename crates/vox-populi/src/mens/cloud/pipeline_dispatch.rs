@@ -552,6 +552,13 @@ fn card_from_manifest(
         syntax_fingerprint_kind: String::new(),
         train_lanes: Vec::new(),
         spokes: Vec::new(),
+        backend: None,
+        spoke: None,
+        data_slice_histogram: std::collections::BTreeMap::new(),
+        verification_histogram: std::collections::BTreeMap::new(),
+        truncated_rows: None,
+        prompt_trimmed_rows: None,
+        provenance_attribution_required: None,
     };
     card.validate()?;
     // write_sidecar expects a file path and writes adapter_card.json next to it.

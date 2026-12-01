@@ -734,6 +734,30 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                 std::process::exit(code);
             }
 
+            super::mens_tail_subcommands::PopuliMensTail::EvalSpoke {
+                spoke,
+                base_model,
+                adapter,
+                no_prefix_cache,
+                resume,
+                out,
+                max_tokens,
+                limit,
+                seed,
+            } => crate::commands::mens::eval_spoke::run_eval_spoke_cli(
+                crate::commands::mens::eval_spoke::EvalSpokeArgs {
+                    spoke,
+                    base_model,
+                    adapter,
+                    no_prefix_cache,
+                    resume,
+                    out,
+                    max_tokens,
+                    limit,
+                    seed,
+                },
+            ),
+
             super::mens_tail_subcommands::PopuliMensTail::Baseline {
                 spoke,
                 base_eval_dir,

@@ -8,8 +8,10 @@
 # docs/src/reference/mens-models.md.
 schema: vox_mens_hub_cards_v1
 
-# Declared here because no run record carries training lanes yet. Phase 338 plan 06 replaces
-# this line with a derivation from the training mix.
+# Legacy fallback for pre-3-axis runs lacking `training_manifest.spoke`, `train_record.spoke`,
+# or `adapter_card.spokes`. Required by `crates/vox-populi/src/mens/hub_card/config.rs`
+# (`HubCardsConfig::default_spoke: String`, `#[serde(deny_unknown_fields)]`). Runs stamped
+# with 3-axis provenance override this fallback via `active_spoke_id`.
 default_spoke: vox-lang
 default_spoke_source: >-
   Off-the-shelf models often guess Rust or TypeScript syntax when asked for Vox; Vox Mens models

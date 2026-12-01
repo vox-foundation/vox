@@ -8,5 +8,5 @@ suites:
     report_file: suite_report.rust_bench.json
     min_problem_count: 10
     min_pass_rate: 0.20
-    block: false
-    require_report: false
+    block: true
+    require_report: true

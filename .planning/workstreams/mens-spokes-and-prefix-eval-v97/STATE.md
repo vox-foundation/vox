@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 milestone: v9.7
 milestone_name: "Multi-Spoke QLoRA Training, Live Spoke Gates & Hybrid Prefix-KV Eval Acceleration"
 workstream: mens-spokes-and-prefix-eval-v97
-current_phase: 570
-current_phase_name: "Hybrid Prefix-KV + DeltaNet Eval Cache, Wire Timing & Failure Funnel"
+current_phase: 572
+current_phase_name: "Curated rust & harness/Tool Spoke Corpora & Base Baselines"
 status: ready_to_plan
-last_updated: "2026-12-01T00:02:00Z"
-last_activity: "2026-12-01 — Created Milestone v9.7 roadmap (Phases 570–575, 24/24 v1 requirements mapped); Phase 570 ready to plan."
+last_updated: "2026-12-01T09:40:00Z"
+last_activity: "2026-12-01 — Completed Phase 571 (SPOKE-01..04: 3-axis stamping, XML/JSON tool parity + 22 salvage cases, 40-item rust_bench + 8-suite firewall, live eval-spoke + blocking multi-spoke eval-gate); Phase 572 ready."
 progress:
   total_phases: 6
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  completed_phases: 2
+  total_plans: 8
+  completed_plans: 8
 ---
 
 # Project State: mens-spokes-and-prefix-eval-v97 (Milestone v9.7)
@@ -31,12 +31,12 @@ Plan: `0` of `TBD` in current phase
 Status: Ready to plan
 Last activity: 2026-12-01 — Initialized `ROADMAP.md`, `STATE.md`, and `state.json` for Milestone `v9.7` (`Phases 570–575`, `24/24` requirements mapped).
 
-Progress: `[░░░░░░░░░░] 0%`
+Progress: `[███░░░░░░░] 33%`
 
 ## Phase Checklist (`Phases 570–575`)
 
-- [ ] **Phase 570:** Hybrid Prefix-KV + DeltaNet Eval Cache, Wire Timing & Failure Funnel (`CACHE-01..04`)
-- [ ] **Phase 571:** Truthful 3-Axis Stamping, XML/JSON Tool-Call Parity & Live Spoke Gate Engine (`SPOKE-01..04`)
+- [x] **Phase 570:** Hybrid Prefix-KV + DeltaNet Eval Cache, Wire Timing & Failure Funnel (`CACHE-01..04`)
+- [x] **Phase 571:** Truthful 3-Axis Stamping, XML/JSON Tool-Call Parity & Live Spoke Gate Engine (`SPOKE-01..04`)
 - [ ] **Phase 572:** Curated `rust` & `harness`/Tool Spoke Corpora & Base Baselines (`DATA-01..04`)
 - [ ] **Phase 573:** `harness` Mono vs. Decomposed Bake-Off, Challenger Bases & Embedder Wire-Up (`HARN-01..04`)
 - [ ] **Phase 574:** `rust` Authoring Spoke Training (`4B` & `9B`) & Compile/Test Gate (`RUST-01..04`)

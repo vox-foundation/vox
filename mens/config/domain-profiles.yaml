@@ -158,6 +158,7 @@ profiles:
 
   rocks:
     description: "Rocks database interaction and optimization patterns"
+    mode: retrieval_only
     context_filter:
       categories: [rocks_db, rocks_tuning, rocks_bindings, documentation]
     mix_config: mens/config/mix-rocks.yaml
@@ -166,6 +167,7 @@ profiles:
 
   research:
     description: "Epistemically grounded synthesis and knowledge acquisition"
+    mode: retrieval_only
     context_filter:
       categories: [socrates, research_synthesis, epistemic_grounding, documentation]
     mix_config: mens/config/mix-research.yaml
@@ -174,6 +176,7 @@ profiles:
 
   populi-meta:
     description: "Self-knowledge about Vox architecture from verified golden sources"
+    mode: retrieval_only
     context_filter:
       categories: [vox_architecture, populi_internals, documentation]
     mix_config: mens/config/mix-populi-meta.yaml
@@ -181,7 +184,8 @@ profiles:
     ce_last_k: 0
 
   research-expert:
-    description: "Lane G: Evidence synthesis, multi-hop reasoning, and contradiction resolution"
+    description: "Evidence synthesis, multi-hop reasoning, and contradiction resolution"
+    mode: retrieval_only
     context_filter:
       categories: [vox_research_expert, multi_hop, retrieve_and_synthesize]
     mix_config: mens/config/mix-research-expert.yaml

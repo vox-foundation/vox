@@ -1,4 +1,5 @@
 use anyhow::Result;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use vox_crypto::facades::{hex_encode, interop_sha256, secure_hash};
 
@@ -49,6 +50,27 @@ pub struct AdapterCard {
     /// Explicit spoke names associated with this adapter (e.g. `["vox-lang"]`).
     #[serde(default)]
     pub spokes: Vec<String>,
+    /// Execution backend identity (Axis 1: e.g. `"candle-metal"`, `"candle-cuda"`, `"candle-cpu"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backend: Option<String>,
+    /// Primary domain spoke identity (Axis 2: e.g. `"vox-lang"`, `"rust"`, `"tool-selection"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spoke: Option<String>,
+    /// Row counts per canonical training `data_slice` (Axis 3).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub data_slice_histogram: BTreeMap<String, usize>,
+    /// Row counts per verification tier (e.g. `exec_verified`, `compile_verified`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub verification_histogram: BTreeMap<String, usize>,
+    /// Number of training rows truncated to `seq_len`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub truncated_rows: Option<usize>,
+    /// Number of training rows whose prompt prefix was trimmed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_trimmed_rows: Option<usize>,
+    /// Whether downstream publication requires upstream license attribution.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provenance_attribution_required: Option<bool>,
 }
 
 /// Lowercase-hex SHA-256/BLAKE3-sized digest check (64 chars, no uppercase).
@@ -298,6 +320,13 @@ impl AdapterCard {
             syntax_fingerprint_kind: String::new(),
             train_lanes: Vec::new(),
             spokes: Vec::new(),
+            backend: None,
+            spoke: None,
+            data_slice_histogram: BTreeMap::new(),
+            verification_histogram: BTreeMap::new(),
+            truncated_rows: None,
+            prompt_trimmed_rows: None,
+            provenance_attribution_required: None,
         }
     }
 }
@@ -519,5 +548,74 @@ mod tests {
             mutate(&mut c);
             assert!(c.validate_lineage().is_err(), "{name} must be rejected");
         }
+    }
+
+    #[test]
+    fn v96_adapter_card_deserializes_with_three_axis_defaults() {
+        let v96 = r#"{
+            "base_hf_id": "Qwen/Qwen3.8-27B@37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+            "base_revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+            "base_rung": "qwen38_27b",
+            "quantization": "qlora",
+            "lora_rank": 16,
+            "lora_alpha": 8.0,
+            "seed": 42,
+            "corpus_hash": "03ec4aebf4b1b911",
+            "preset_version": "qwen38_27b",
+            "metrics": null,
+            "cost_usd": 0.0,
+            "provider": "local",
+            "git_sha": "9db0bca49",
+            "created": "2026-11-30T00:01:29.083474+00:00",
+            "adapter_sha256": "94f034ab44a86efae854703d3834cf68955d6b14c2412d9d56ccbff9aef483df",
+            "train_data_sha256": "b0aa994b2811dc184c3f9db93abe8fecdb5fad45fab366cbde503267eae85996",
+            "training_manifest_digest": "c4d81021b88b6a0aca2f41e976c7225575a6100f5340636c48299e51ad409179",
+            "training_syntax_fingerprint": "fa51880e9bc0828c4d3c8f0d64f10f0f82bf0d13cc7a25e4e9e8a222d0ef737f",
+            "syntax_fingerprint_kind": "ebnf-sha256",
+            "train_lanes": [],
+            "spokes": []
+        }"#;
+        let card: AdapterCard = serde_json::from_str(v96).expect("deserialize v9.6 card");
+        card.validate().unwrap();
+        card.validate_lineage().unwrap();
+        assert_eq!(card.backend, None);
+        assert_eq!(card.spoke, None);
+        assert!(card.data_slice_histogram.is_empty());
+        assert!(card.verification_histogram.is_empty());
+        assert_eq!(card.truncated_rows, None);
+        assert_eq!(card.prompt_trimmed_rows, None);
+        assert_eq!(card.provenance_attribution_required, None);
+    }
+
+    #[test]
+    fn three_axis_adapter_card_round_trip() {
+        let mut card = lineage_card();
+        card.backend = Some("candle-metal".into());
+        card.spoke = Some("tool-selection".into());
+        card.spokes = vec!["tool-selection".into()];
+        card.data_slice_histogram
+            .insert("harness.tool_select".into(), 640);
+        card.verification_histogram
+            .insert("schema_verified".into(), 640);
+        card.truncated_rows = Some(4);
+        card.prompt_trimmed_rows = Some(1);
+        card.provenance_attribution_required = Some(true);
+
+        let json = serde_json::to_string(&card).expect("serialize");
+        let back: AdapterCard = serde_json::from_str(&json).expect("deserialize");
+        assert_eq!(back.backend.as_deref(), Some("candle-metal"));
+        assert_eq!(back.spoke.as_deref(), Some("tool-selection"));
+        assert_eq!(back.spokes, vec!["tool-selection".to_string()]);
+        assert_eq!(
+            back.data_slice_histogram.get("harness.tool_select"),
+            Some(&640)
+        );
+        assert_eq!(
+            back.verification_histogram.get("schema_verified"),
+            Some(&640)
+        );
+        assert_eq!(back.truncated_rows, Some(4));
+        assert_eq!(back.prompt_trimmed_rows, Some(1));
+        assert_eq!(back.provenance_attribution_required, Some(true));
     }
 }

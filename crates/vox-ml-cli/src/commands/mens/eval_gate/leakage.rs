@@ -655,18 +655,39 @@ pub(crate) fn load_suite_items(
                 false
             };
 
-            // For math/word-problem JSONLs (`gsm8k_think`, `math500_think`) whose
-            // answers are single numbers, audit substantive questions (`|ngrams| >= 8`)
-            // so leaked eval problems are caught in either prompts or `<think>` traces.
-            if !has_program && let Some(q) = v.get("question").and_then(|x| x.as_str()) {
-                let toks = tokenize(q);
+            // For math/word-problem JSONLs (`gsm8k_think`, `math500_think`), `rust_bench`
+            // (`prompt`), and `agent_episodes` (`user_request` + `reference` array), audit
+            // substantive text (`|ngrams| >= 8`) so leaked eval problems are caught.
+            if !has_program {
+                for q_key in ["question", "prompt", "user_request"] {
+                    if let Some(q) = v.get(q_key).and_then(|x| x.as_str()) {
+                        let toks = tokenize(q);
+                        if toks.len() >= TEXT_NGRAM_SIZE
+                            && word_ngrams(&toks, TEXT_NGRAM_SIZE).len() >= TEXT_NGRAM_SIZE
+                        {
+                            items.push(SuiteBenchItem {
+                                id: format!("{base_id}#{q_key}"),
+                                text: q.to_string(),
+                                match_prompts_too: true,
+                            });
+                        }
+                    }
+                }
+            }
+            if let Some(refs) = v.get("reference").and_then(|x| x.as_array()) {
+                let joined: String = refs
+                    .iter()
+                    .filter_map(|x| x.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let toks = tokenize(&joined);
                 if toks.len() >= TEXT_NGRAM_SIZE
                     && word_ngrams(&toks, TEXT_NGRAM_SIZE).len() >= TEXT_NGRAM_SIZE
                 {
                     items.push(SuiteBenchItem {
-                        id: format!("{base_id}#question"),
-                        text: q.to_string(),
-                        match_prompts_too: true,
+                        id: format!("{base_id}#reference"),
+                        text: joined,
+                        match_prompts_too: false,
                     });
                 }
             }
