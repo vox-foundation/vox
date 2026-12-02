@@ -107,6 +107,7 @@ Shared local-first retrieval execution for MCP, orchestrator, CLI, and A2A bridg
 | `tavily_extract` | — |
 | `tavily_research` | — |
 | `term_density_reranker` | — |
+| `tool_retrieval` | — |
 | `trust` | — |
 | `unified` | — |
 | `web_dispatcher` | — |
