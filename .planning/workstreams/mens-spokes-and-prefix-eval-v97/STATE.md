@@ -5,14 +5,14 @@ milestone_name: "Multi-Spoke QLoRA Training, Live Spoke Gates & Hybrid Prefix-KV
 workstream: mens-spokes-and-prefix-eval-v97
 current_phase: 575
 current_phase_name: "Non-Clobbering Multi-Spoke HF Hub Sync, Docs Parity & Closure"
-status: ready_to_plan
-last_updated: "2026-12-01T23:47:00Z"
-last_activity: "2026-12-01 — Completed Phase 574 (RUST-01..04: trained & gated 4B & 9B rust spokes on 40-item rust_bench; blocking McNemar gate prevented shipping regressions and documented corpus diagnosis); Phase 575 ready."
+status: completed
+last_updated: "2026-12-01T23:59:30Z"
+last_activity: "2026-12-01 — Completed Milestone v9.7 (Phases 570–575, 24/24 requirements); ready for PR merge & live confirmation."
 progress:
   total_phases: 6
-  completed_phases: 5
-  total_plans: 21
-  completed_plans: 21
+  completed_phases: 6
+  total_plans: 25
+  completed_plans: 25
 ---
 
 # Project State: mens-spokes-and-prefix-eval-v97 (Milestone v9.7)
@@ -31,7 +31,7 @@ Plan: `0` of `TBD` in current phase
 Status: Ready to plan
 Last activity: 2026-12-01 — Initialized `ROADMAP.md`, `STATE.md`, and `state.json` for Milestone `v9.7` (`Phases 570–575`, `24/24` requirements mapped).
 
-Progress: `[████████░░] 83%`
+Progress: `[██████████] 100%`
 
 ## Phase Checklist (`Phases 570–575`)
 
@@ -40,7 +40,7 @@ Progress: `[████████░░] 83%`
 - [x] **Phase 572:** Curated `rust` & `harness`/Tool Spoke Corpora & Base Baselines (`DATA-01..04`)
 - [x] **Phase 573:** `harness` Mono vs. Decomposed Bake-Off, Challenger Bases & Embedder Wire-Up (`HARN-01..04`)
 - [x] **Phase 574:** `rust` Authoring Spoke Training (`4B` & `9B`) & Compile/Test Gate (`RUST-01..04`)
-- [ ] **Phase 575:** Non-Clobbering Multi-Spoke HF Hub Sync, Docs Parity & Closure (`SYNC-01..04`)
+- [x] **Phase 575:** Non-Clobbering Multi-Spoke HF Hub Sync, Docs Parity & Closure (`SYNC-01..04`)
 
 ## Accumulated Context
 

@@ -78,6 +78,15 @@ Documentation-derived JSONL rows may carry extra metadata fields beyond the core
 - **`--report <path>`** — JSON summary (`rejected_malformed_json`, `rejected_compiler`, samples).
 - **`VOX_MENS_TRAIN_JSONL_STRICT=1`** — fail the command if any row is rejected (use in CI when promoting a golden mix).
 
+## Milestone `v9.7` Curated Spoke Corpora & Held-Out Firewall
+
+Milestone `v9.7` introduced dedicated curated spoke builders, expanded fail-closed decontamination, and portable mix-report validation:
+
+- **`build-rust-v97` (`contracts/reports/mens-rust-corpus-v97-provenance.json`):** Pruned `50,880` scanned workspace Rust rows down to `5,500` curated rows (`target/dogfood_v97/rust/train_v97.jsonl`), dropping `454` parse failures, `8,248` orphan `self` snippets, `4,238` forbidden-API rows, `526` over-token-cap rows, and `32,904` MinHash/FPS duplicates (`0` decontaminated). The final corpus mixes `4,510` `rust_authoring_v97` rows (`5,000` `syn_parse_verified` total) with `990` `rust_reasoning_replay_v97` rows (`18.0%` reasoning replay).
+- **`build-harness-v97` (`contracts/reports/mens-harness-corpus-v97-provenance.json`):** Emits `3,500` schema-validated mono harness rows (`target/dogfood_v97/harness/train_mono_v97.jsonl`) comprising `1,004` `tool_selection`, `756` `argument_generation`, `778` `gsd_workflow`, `472` `error_recovery`, and `490` `out_of_scope_refusal` rows (`8` secrets redacted, `0` schema-invalid, `3` decontaminated, `588` deduplicated).
+- **8-suite fail-closed `HeldoutFirewall`:** Leakage checks cover all `8` held-out suites (`21` files total) — the `6` `v9.6` suites (`heldout_bench`, `heldout_bench_v2`, `heldout_bench_v2_canary`, `gsm8k_think`, `math500_think`, `vox_think`) plus the `40`-item `rust_bench` and `72`-episode `agent_episodes` suites — and fail closed on any missing suite or n-gram containment violation.
+- **Clean-checkout mix sources & portable reports:** Mix validation recognizes declared generated targets via `is_declared_generated_mix_source` so clean checkouts without prebuilt `target/` artifacts pass contract checks, and `*.mix_report.json` outputs normalize paths to workspace-relative form for reproducible diffs.
+
 ## Related
 
 - `docs/src/reference/mens-training.md` — tooling overview.

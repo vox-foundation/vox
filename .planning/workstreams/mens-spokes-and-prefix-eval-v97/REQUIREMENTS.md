@@ -42,10 +42,10 @@
 
 ### 6. Non-Clobbering Multi-Spoke HF Hub Sync, Docs Parity & Closure (`SYNC`)
 
-- [ ] **SYNC-01**: Repair `hub_sync.rs` (`stage_publish_bundle_spoke` & `pull`) so non-`vox-lang` spokes stage exclusively under `spokes/<spoke>/` (`candle_qlora_adapter.safetensors`, `peft/`, `adapter_manifest.json`, `train-record.json`, `gate_receipt.<spoke>.json`, `spoke_gates.json`, `suite_report.*.json`, `distribute_merged = false`, `spoke-<sp>-v<N>` tags) without clobbering root `vox-lang` weights/`README.md`/`v<N>` tags, and support specialist challenger slugs (`vox-mens-mimo-v2.6-9b`, `vox-mens-frognano-4b`) + automatic MIT `NOTICE.md` attribution when `attribution_required == true`.
-- [ ] **SYNC-02**: Push all gate-passed `rust` and `harness`/tool spoke adapters + curated spoke datasets (`vox-mens-data-rust`, `vox-mens-data-harness`) to Hugging Face (`brbrainerd/*`), upgrade `vox-mens-index` (`sizes[]` + `spokes[]` matrix preserving `vox-mens-playground`) and the HF Collection, and pass `lints_hold_on_rendered_cards_dir` with `0` errors.
-- [ ] **SYNC-03**: Update `docs/src/reference/mens-models.md`, `docs/src/reference/mens-training-data-contract.md`, `docs/src/architecture/mens-v97-spokes-and-prefix-eval-research-2026.md`, and federated satellite READMEs (`voxlang.org`, `vox-axis`), passing `vox-doc-pipeline --lint-only`, `vox audit docs --check-drift`, and `vox ci cross-repo-parity`.
-- [ ] **SYNC-04**: Complete `/gsd-code-review --fix`, write `contracts/reports/mens-v97-flywheel-summary.json`, verify `vox-ml-cli mens hub sync --namespace brbrainerd` reports `100%` `in_sync` & `passed` across all hub rungs and trained spokes, and merge to `main` with green CI and live `voxlang.org` confirmation.
+- [x] **SYNC-01**: Repair `hub_sync.rs` (`stage_publish_bundle_spoke` & `pull`) so non-`vox-lang` spokes stage exclusively under `spokes/<spoke>/` (`candle_qlora_adapter.safetensors`, `peft/`, `adapter_manifest.json`, `train-record.json`, `gate_receipt.<spoke>.json`, `spoke_gates.json`, `suite_report.*.json`, `distribute_merged = false`, `spoke-<sp>-v<N>` tags) without clobbering root `vox-lang` weights/`README.md`/`v<N>` tags, and support specialist challenger slugs (`vox-mens-mimo-v2.6-9b`, `vox-mens-frognano-4b`) + automatic MIT `NOTICE.md` attribution when `attribution_required == true`.
+- [x] **SYNC-02**: Push all gate-passed `rust` and `harness`/tool spoke adapters + curated spoke datasets (`vox-mens-data-rust`, `vox-mens-data-harness`) to Hugging Face (`brbrainerd/*`), upgrade `vox-mens-index` (`sizes[]` + `spokes[]` matrix preserving `vox-mens-playground`) and the HF Collection, and pass `lints_hold_on_rendered_cards_dir` with `0` errors.
+- [x] **SYNC-03**: Update `docs/src/reference/mens-models.md`, `docs/src/reference/mens-training-data-contract.md`, `docs/src/architecture/mens-v97-spokes-and-prefix-eval-research-2026.md`, and federated satellite READMEs (`voxlang.org`, `vox-axis`), passing `vox-doc-pipeline --lint-only`, `vox audit docs --check-drift`, and `vox ci cross-repo-parity`.
+- [x] **SYNC-04**: Complete `/gsd-code-review --fix`, write `contracts/reports/mens-v97-flywheel-summary.json`, verify `vox-ml-cli mens hub sync --namespace brbrainerd` reports `100%` `in_sync` & `passed` across all hub rungs and trained spokes, and merge to `main` with green CI and live `voxlang.org` confirmation.
 
 ## v2 Requirements (Deferred)
 
@@ -71,7 +71,7 @@
 | `DATA-01..04` | Phase 572 | Complete |
 | `HARN-01..04` | Phase 573 | Complete |
 | `RUST-01..04` | Phase 574 | Complete |
-| `SYNC-01..04` | Phase 575 | Pending |
+| `SYNC-01..04` | Phase 575 | Complete |
 
 **Coverage:**
 - v1 requirements: 24 total

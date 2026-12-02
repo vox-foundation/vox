@@ -789,6 +789,182 @@ fn json_evidence_is_empty(raw: &str) -> bool {
     }
 }
 
+/// Returns `Some(spoke)` when `spoke` names a non-root spoke (i.e. anything other than `vox-lang`).
+fn is_non_root_spoke(spoke: Option<&str>) -> Option<&str> {
+    let sp = spoke.map(str::trim).filter(|s| !s.is_empty())?;
+    if sp == "vox-lang" { None } else { Some(sp) }
+}
+
+/// Whether merged full-model weights may be distributed for a given spoke.
+///
+/// Only the primary `vox-lang` (root) spoke ships merged weights; non-`vox-lang` spokes always
+/// ship adapter-only bundles (`distribute_merged = false`) so they never clobber root weights.
+#[must_use]
+pub fn spoke_allows_merged_distribution(spoke: Option<&str>) -> bool {
+    is_non_root_spoke(spoke).is_none()
+}
+
+fn challenger_repo_slug(base_pin_or_size: &str) -> Option<&'static str> {
+    let repo = base_pin_or_size
+        .split('@')
+        .next()
+        .unwrap_or(base_pin_or_size)
+        .trim();
+    let name = repo.rsplit(['/', '\\']).next().unwrap_or(repo).trim();
+    let lower = name.to_ascii_lowercase();
+    if lower == "mimo-v2.6-distill-qwen-9b" || lower == "vox-mens-mimo-v2.6-9b" {
+        return Some("vox-mens-mimo-v2.6-9b");
+    }
+    if lower == "frognano-4b-2609" || lower == "vox-mens-frognano-4b" {
+        return Some("vox-mens-frognano-4b");
+    }
+    None
+}
+
+/// Resolve canonical Hub repo slug for either a specialist challenger base or a Qwen ladder rung.
+///
+/// - `XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B` -> `vox-mens-mimo-v2.6-9b`
+/// - `microsoft/FrogNano-4B-2609` -> `vox-mens-frognano-4b`
+pub fn repo_slug_for_base(base_pin_or_size: &str) -> Result<String> {
+    if let Some(slug) = challenger_repo_slug(base_pin_or_size) {
+        return Ok(slug.to_string());
+    }
+    hub_repo::repo_slug_for_model(base_pin_or_size)
+}
+
+/// Resolve `<namespace>/<slug>` for either a specialist challenger base or a Qwen ladder rung.
+pub fn repo_id_for_base(namespace: &str, base_pin_or_size: &str) -> Result<String> {
+    let slug = repo_slug_for_base(base_pin_or_size)?;
+    let ns = hub_repo::resolve_namespace(Some(namespace))?;
+    Ok(format!("{ns}/{slug}"))
+}
+
+fn size_for_base(base_pin_or_size: &str) -> Option<String> {
+    match challenger_repo_slug(base_pin_or_size) {
+        Some("vox-mens-mimo-v2.6-9b") => Some("9B".to_string()),
+        Some("vox-mens-frognano-4b") => Some("4B".to_string()),
+        _ => hub_repo::size_of_pin(base_pin_or_size),
+    }
+}
+
+/// Resolve effective `(license_class, attribution_required)` from `adapter_card.json`,
+/// `training_manifest.json`, and `spoke_base_resolver::resolve_license_class`.
+fn resolve_bundle_attribution_required(
+    adapter_card_json: Option<&serde_json::Value>,
+    training_manifest_json: &serde_json::Value,
+    base_pin: &str,
+    workspace_root: Option<&Path>,
+) -> (Option<String>, bool) {
+    let card_attr = adapter_card_json
+        .and_then(|v| v.get("provenance_attribution_required"))
+        .and_then(|v| v.as_bool());
+    let manifest_attr = training_manifest_json
+        .get("provenance_attribution_required")
+        .and_then(|v| v.as_bool());
+    let resolver_res = crate::mens::tensor::spoke_base_resolver::resolve_license_class(
+        workspace_root,
+        Some(base_pin),
+        None,
+    )
+    .ok();
+    let license_class = resolver_res
+        .as_ref()
+        .map(|(lic, _)| lic.clone())
+        .or_else(|| {
+            adapter_card_json
+                .and_then(|v| v.get("provenance_license_class"))
+                .and_then(|v| v.as_str())
+                .map(ToString::to_string)
+        })
+        .or_else(|| {
+            training_manifest_json
+                .get("provenance_license_class")
+                .and_then(|v| v.as_str())
+                .map(ToString::to_string)
+        });
+    let resolver_attr = resolver_res.map(|(_, attr)| attr).unwrap_or(false);
+    let required = card_attr.unwrap_or(false) || manifest_attr.unwrap_or(false) || resolver_attr;
+    (license_class, required)
+}
+
+/// Render `NOTICE.md` containing MIT license attribution with upstream repo and pinned commit SHA.
+pub fn render_notice_md(base_pin: &str, license_class: Option<&str>) -> String {
+    let (upstream_repo, commit_sha) = match base_pin.split_once('@') {
+        Some((repo, sha)) => (repo.trim(), sha.trim()),
+        None => (base_pin.trim(), "unpinned"),
+    };
+    let license_label = license_class
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("MIT");
+    format!(
+        "# Third-Party Attribution Notice\n\n\
+         This adapter bundle was trained on top of the following upstream base model:\n\n\
+         - **Upstream repository:** `{upstream_repo}` (https://huggingface.co/{upstream_repo})\n\
+         - **Pinned commit SHA:** `{commit_sha}`\n\
+         - **Upstream license:** `{license_label}`\n\n\
+         ## MIT License Attribution\n\n\
+         In accordance with the upstream MIT License terms, this notice retains attribution\n\
+         to the authors of `{upstream_repo}` at revision `{commit_sha}`.\n\n\
+         Permission is hereby granted, free of charge, to any person obtaining a copy\n\
+         of the upstream model weights and associated files, subject to the upstream\n\
+         repository's LICENSE file.\n"
+    )
+}
+
+fn stage_json_or_copy(src: &Path, dst: &Path) -> Result<()> {
+    if let Some(parent) = dst.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let is_json = src
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("json"));
+    if is_json
+        && let Ok(raw) = std::fs::read_to_string(src)
+        && let Ok(mut parsed) = serde_json::from_str::<serde_json::Value>(&raw)
+    {
+        sanitize_json_paths(&mut parsed);
+        std::fs::write(dst, format!("{}\n", serde_json::to_string_pretty(&parsed)?))?;
+    } else {
+        std::fs::copy(src, dst)?;
+    }
+    Ok(())
+}
+
+fn stage_existing_peft_dir(
+    peft_src_dir: &Path,
+    peft_dst_dir: &Path,
+    rel_prefix: &str,
+    staged_rel_paths: &mut Vec<String>,
+) -> Result<bool> {
+    if !peft_src_dir.is_dir() {
+        return Ok(false);
+    }
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(peft_src_dir)?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.is_file())
+        .collect();
+    entries.sort();
+    if entries.is_empty() {
+        return Ok(false);
+    }
+    std::fs::create_dir_all(peft_dst_dir)?;
+    for src in entries {
+        let Some(name) = src.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        let dst = peft_dst_dir.join(name);
+        if is_immutable_hub_blob(name) {
+            stage_immutable_blob(&src, &dst)?;
+        } else {
+            stage_json_or_copy(&src, &dst)?;
+        }
+        staged_rel_paths.push(format!("{rel_prefix}peft/{name}"));
+    }
+    Ok(true)
+}
+
 /// Stage the publishable adapter bundle from `run_dir` into `stage_dir` and return its [`HfSyncManifest`] (HFPUB-02, HFPUB-03).
 #[inline(never)]
 pub fn stage_publish_bundle(
@@ -832,10 +1008,10 @@ pub fn stage_publish_bundle(
         .and_then(|v| v.as_str())
         .ok_or_else(|| anyhow::anyhow!("training_manifest.json has no `base_model` string"))?
         .to_string();
-    let size = hub_repo::size_of_pin(&base_pin).ok_or_else(|| {
+    let size = size_for_base(&base_pin).ok_or_else(|| {
         anyhow::anyhow!("base_model `{base_pin}` in training_manifest.json is not a ladder size")
     })?;
-    let repo_id = hub_repo::repo_id_for_size(namespace, &base_pin)?;
+    let repo_id = repo_id_for_base(namespace, &base_pin)?;
     let corpus_hash = manifest_json
         .get("finetune_contract_digest")
         .and_then(|v| v.as_str())
@@ -1110,6 +1286,20 @@ pub fn stage_publish_bundle(
         staged_rel_paths.push(asset.rel_path);
     }
 
+    // 9. Emit MIT attribution NOTICE.md at bundle root when attribution_required == true
+    //    (including specialist challenger repos such as MiMo-V2.6-Distill-Qwen-9B / FrogNano).
+    let (license_class, attribution_required) = resolve_bundle_attribution_required(
+        adapter_card_json.as_ref(),
+        &manifest_json,
+        &base_pin,
+        root.as_deref(),
+    );
+    if attribution_required {
+        let notice = render_notice_md(&base_pin, license_class.as_deref());
+        std::fs::write(stage_dir.join("NOTICE.md"), notice)?;
+        staged_rel_paths.push("NOTICE.md".to_string());
+    }
+
     staged_rel_paths.sort();
     staged_rel_paths.dedup();
 
@@ -1143,8 +1333,260 @@ pub fn stage_publish_bundle(
     Ok(sync_manifest)
 }
 
-/// Stage a run directory into a Hub upload bundle, optionally duplicating the spoke adapter layout
-/// under `spokes/<spoke>/` while keeping root compatibility aliases intact (`340-01`).
+/// Stage a non-`vox-lang` spoke exclusively under `<stage_dir>/spokes/<spoke>/` with ZERO files
+/// written to `<stage_dir>/` root and `distribute_merged = false` enforced (SYNC-01).
+#[inline(never)]
+fn stage_non_root_spoke_bundle(
+    run_dir: &Path,
+    stage_dir: &Path,
+    force_ungated: bool,
+    spoke: &str,
+) -> Result<HfSyncManifest> {
+    let rel = hub_repo::spoke_rel_dir(spoke)?;
+    let rel_slash = rel.to_string_lossy().replace('\\', "/");
+    let rel_prefix = format!("{rel_slash}/");
+
+    let manifest_src = run_dir.join("training_manifest.json");
+    if !manifest_src.is_file() {
+        bail!("no training_manifest.json found in {}", run_dir.display());
+    }
+
+    let gate_status = verify_publish_gates(run_dir, force_ungated)?;
+    // SYNC-01: non-vox-lang spokes are strictly adapter-only (`distribute_merged = false`).
+    let distribute_merged = spoke_allows_merged_distribution(Some(spoke));
+    debug_assert!(!distribute_merged);
+
+    let adapter_src = if run_dir.join("candle_qlora_adapter.safetensors").is_file() {
+        run_dir.join("candle_qlora_adapter.safetensors")
+    } else if run_dir.join("adapter.safetensors").is_file() {
+        run_dir.join("adapter.safetensors")
+    } else {
+        bail!(
+            "no adapter safetensors found in {} for spoke `{spoke}` (expected candle_qlora_adapter.safetensors)",
+            run_dir.display()
+        );
+    };
+
+    let mut manifest_json: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(&manifest_src)
+            .with_context(|| format!("read {}", manifest_src.display()))?,
+    )
+    .with_context(|| format!("parse {}", manifest_src.display()))?;
+    sanitize_json_paths(&mut manifest_json);
+
+    let base_pin = manifest_json
+        .get("base_model")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| anyhow::anyhow!("training_manifest.json has no `base_model` string"))?
+        .to_string();
+    let size = size_for_base(&base_pin).ok_or_else(|| {
+        anyhow::anyhow!("base_model `{base_pin}` in training_manifest.json is not a ladder size")
+    })?;
+    let corpus_hash = manifest_json
+        .get("finetune_contract_digest")
+        .and_then(|v| v.as_str())
+        .unwrap_or("unknown")
+        .to_string();
+
+    let mut final_loss = None::<f64>;
+    let mut measured_peak_mb = None::<u64>;
+    if let Ok(raw) = std::fs::read_to_string(run_dir.join("train-record.json"))
+        && let Ok(rec) = serde_json::from_str::<serde_json::Value>(&raw)
+    {
+        final_loss = rec
+            .get("final_loss_ema")
+            .and_then(|v| v.as_f64())
+            .or_else(|| rec.get("avg_train_loss").and_then(|v| v.as_f64()));
+        measured_peak_mb = rec.get("peak_mb").and_then(|v| v.as_u64());
+    }
+    if let Ok(raw) = std::fs::read_to_string(run_dir.join("run_summary.json"))
+        && let Ok(sum) = serde_json::from_str::<serde_json::Value>(&raw)
+    {
+        if final_loss.is_none() {
+            final_loss = sum
+                .get("final_loss_ema")
+                .and_then(|v| v.as_f64())
+                .or_else(|| sum.get("avg_train_loss").and_then(|v| v.as_f64()));
+        }
+        if measured_peak_mb.is_none() {
+            measured_peak_mb = sum
+                .get("peak_metal_allocated_bytes")
+                .and_then(|v| v.as_u64())
+                .map(|b| b.div_ceil(1_048_576));
+        }
+    }
+
+    let sp_dir = stage_dir.join(&rel);
+    std::fs::create_dir_all(&sp_dir)
+        .with_context(|| format!("failed to create spoke dir {}", sp_dir.display()))?;
+
+    let mut staged_rel_paths = Vec::<String>::new();
+
+    // 1. Adapter weights (never merged full-model weights).
+    let adapter_name = adapter_src
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("candle_qlora_adapter.safetensors");
+    stage_immutable_blob(&adapter_src, &sp_dir.join(adapter_name))?;
+    staged_rel_paths.push(format!("{rel_prefix}{adapter_name}"));
+
+    // 2. PEFT directory when present in run_dir/peft/, or exported from Candle adapter + adapter_manifest.json.
+    let peft_dst = sp_dir.join("peft");
+    let copied_existing_peft = stage_existing_peft_dir(
+        &run_dir.join("peft"),
+        &peft_dst,
+        &rel_prefix,
+        &mut staged_rel_paths,
+    )?;
+    let adapter_manifest_src = run_dir.join("adapter_manifest.json");
+    if !copied_existing_peft && adapter_manifest_src.is_file() {
+        let _peft_outcome = peft_export::export_peft_from_candle(
+            &adapter_src,
+            &adapter_manifest_src,
+            &peft_dst,
+            false,
+        )?;
+        staged_rel_paths.push(format!("{rel_prefix}peft/adapter_config.json"));
+        staged_rel_paths.push(format!("{rel_prefix}peft/adapter_model.safetensors"));
+    }
+
+    // 3. Sanitized training_manifest.json.
+    std::fs::write(
+        sp_dir.join("training_manifest.json"),
+        format!("{}\n", serde_json::to_string_pretty(&manifest_json)?),
+    )?;
+    staged_rel_paths.push(format!("{rel_prefix}training_manifest.json"));
+
+    // 4. Required / optional spoke JSON artifacts.
+    let spoke_receipt = format!("gate_receipt.{spoke}.json");
+    for file_name in [
+        "adapter_manifest.json",
+        "adapter_card.json",
+        "train-record.json",
+        spoke_receipt.as_str(),
+        "gate_receipt.json",
+    ] {
+        let src = run_dir.join(file_name);
+        if src.is_file() {
+            let dst = sp_dir.join(file_name);
+            stage_json_or_copy(&src, &dst)?;
+            staged_rel_paths.push(format!("{rel_prefix}{file_name}"));
+        }
+    }
+
+    // 5. Derive spoke_gates.json freshly inside spokes/<spoke>/.
+    let root = vox_corpus::training::contract::find_workspace_root();
+    let spoke_rows_raw = crate::mens::gate_policy::spoke_gate_rows(run_dir, root.as_deref());
+    let adapter_card_path = run_dir.join("adapter_card.json");
+    let adapter_card_json: Option<serde_json::Value> = if adapter_card_path.is_file() {
+        std::fs::read_to_string(&adapter_card_path)
+            .ok()
+            .and_then(|raw| serde_json::from_str(&raw).ok())
+    } else {
+        None
+    };
+    let adapter_sha256 = adapter_card_json.as_ref().and_then(|v| {
+        v.get("adapter_sha256")
+            .and_then(|s| s.as_str())
+            .map(ToString::to_string)
+    });
+    let claimed_spokes: Vec<String> = adapter_card_json
+        .as_ref()
+        .and_then(|v| {
+            v.get("spokes").and_then(|s| s.as_array()).map(|arr| {
+                arr.iter()
+                    .filter_map(|x| x.as_str().map(ToString::to_string))
+                    .collect()
+            })
+        })
+        .unwrap_or_default();
+    let spoke_rows = crate::mens::gate_policy::applying_rows(&spoke_rows_raw, &claimed_spokes);
+    let mut spoke_gates_doc = vox_eval::gate_state::spoke_gates_json(
+        adapter_sha256.as_deref(),
+        Some(&base_pin),
+        &spoke_rows,
+    );
+    sanitize_json_paths(&mut spoke_gates_doc);
+    std::fs::write(
+        sp_dir.join("spoke_gates.json"),
+        format!("{}\n", serde_json::to_string_pretty(&spoke_gates_doc)?),
+    )?;
+    staged_rel_paths.push(format!("{rel_prefix}spoke_gates.json"));
+
+    // 6. Include all `suite_report.*.json` files when present.
+    if let Ok(entries) = std::fs::read_dir(run_dir) {
+        let mut suite_reports: Vec<PathBuf> = entries
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| {
+                p.is_file()
+                    && p.file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|n| n.starts_with("suite_report.") && n.ends_with(".json"))
+            })
+            .collect();
+        suite_reports.sort();
+        for src in suite_reports {
+            if let Some(name) = src.file_name().and_then(|n| n.to_str()) {
+                stage_json_or_copy(&src, &sp_dir.join(name))?;
+                staged_rel_paths.push(format!("{rel_prefix}{name}"));
+            }
+        }
+    }
+
+    // 7. Emit MIT attribution NOTICE.md inside spokes/<spoke>/ when attribution_required == true.
+    let (license_class, attribution_required) = resolve_bundle_attribution_required(
+        adapter_card_json.as_ref(),
+        &manifest_json,
+        &base_pin,
+        root.as_deref(),
+    );
+    if attribution_required {
+        let notice = render_notice_md(&base_pin, license_class.as_deref());
+        std::fs::write(sp_dir.join("NOTICE.md"), notice)?;
+        staged_rel_paths.push(format!("{rel_prefix}NOTICE.md"));
+    }
+
+    staged_rel_paths.sort();
+    staged_rel_paths.dedup();
+
+    let mut files = Vec::with_capacity(staged_rel_paths.len());
+    for rel_path in staged_rel_paths {
+        let bytes = std::fs::read(stage_dir.join(&rel_path))?;
+        let blake3 = vox_crypto::hash_fast_hex(&bytes);
+        files.push(FileHashEntry {
+            path: rel_path,
+            blake3,
+            size_bytes: bytes.len() as u64,
+        });
+    }
+
+    let sync_manifest = HfSyncManifest {
+        schema: "vox_mens_hf_sync_v1".to_string(),
+        size,
+        base_pin,
+        corpus_hash,
+        final_loss,
+        measured_peak_mb,
+        gate_status: gate_status.label(),
+        files,
+    };
+
+    // Write the spoke's sync manifest inside spokes/<spoke>/ so root hf_sync_manifest.json is never clobbered.
+    std::fs::write(
+        sp_dir.join(HF_SYNC_MANIFEST_FILENAME),
+        format!("{}\n", serde_json::to_string_pretty(&sync_manifest)?),
+    )?;
+
+    Ok(sync_manifest)
+}
+
+/// Stage a run directory into a Hub upload bundle.
+///
+/// - `spoke == None` or `Some("vox-lang")`: stages the primary `vox-lang` bundle at `<stage_dir>/`
+///   root (and mirrors spoke artifacts under `spokes/vox-lang/` when `Some("vox-lang")`).
+/// - Any non-`vox-lang` spoke: stages **exclusively** under `<stage_dir>/spokes/<spoke>/` with
+///   zero files at `<stage_dir>/` root and `distribute_merged = false` so root `vox-lang` weights,
+///   `README.md`, and `v<N>` tags can never be clobbered (`SYNC-01`).
 pub fn stage_publish_bundle_spoke(
     run_dir: &Path,
     stage_dir: &Path,
@@ -1152,20 +1594,30 @@ pub fn stage_publish_bundle_spoke(
     namespace: &str,
     spoke: Option<&str>,
 ) -> Result<HfSyncManifest> {
+    if let Some(sp) = is_non_root_spoke(spoke) {
+        return stage_non_root_spoke_bundle(run_dir, stage_dir, force_ungated, sp);
+    }
+
     let mut manifest = stage_publish_bundle(run_dir, stage_dir, force_ungated, namespace)?;
     if let Some(sp) = spoke {
         let rel = hub_repo::spoke_rel_dir(sp)?;
         let sp_dir = stage_dir.join(&rel);
         std::fs::create_dir_all(&sp_dir)
             .with_context(|| format!("failed to create spoke dir {}", sp_dir.display()))?;
+        let rel_slash = rel.to_string_lossy().replace('\\', "/");
+        let spoke_receipt = format!("gate_receipt.{sp}.json");
         for file_name in [
             "candle_qlora_adapter.safetensors",
+            "adapter_manifest.json",
             "adapter_config.json",
             "adapter_model.safetensors",
             "adapter_card.json",
             "training_manifest.json",
-            "populi_train_record.json",
+            "train-record.json",
+            spoke_receipt.as_str(),
             "gate_receipt.json",
+            "spoke_gates.json",
+            "NOTICE.md",
         ] {
             let src = stage_dir.join(file_name);
             if src.is_file() {
@@ -1183,7 +1635,6 @@ pub fn stage_publish_bundle_spoke(
                 }
                 let bytes = std::fs::read(&src)?;
                 let blake3 = vox_crypto::hash_fast_hex(&bytes);
-                let rel_slash = rel.to_string_lossy().replace('\\', "/");
                 manifest.files.push(FileHashEntry {
                     path: format!("{rel_slash}/{file_name}"),
                     blake3,
@@ -1209,7 +1660,7 @@ pub enum PublishOutcome {
         size: String,
         commit_oid: String,
         gate_status: String,
-        /// Immutable version tag created at `commit_oid` (`v1`, `v2`, ...) (HFVER-01).
+        /// Immutable version tag created at `commit_oid` (`v1`, `v2`, ... or `spoke-<spoke>-v<N>`) (HFVER-01, SYNC-01).
         version: String,
     },
     SkippedUnchanged {
@@ -1218,9 +1669,25 @@ pub enum PublishOutcome {
     },
 }
 
+/// Format a spoke release tag as `spoke-<spoke>-v<N>` (`SYNC-01`).
+#[must_use]
+pub fn spoke_release_tag(spoke: &str, version: u32) -> String {
+    format!("spoke-{}-v{version}", spoke.trim())
+}
+
 /// Parse a `v<N>` version tag into `N` (HFVER-01). Any other tag name is not a version.
 fn parse_version_tag(tag: &str) -> Option<u32> {
     let n = tag.strip_prefix('v')?;
+    if n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    n.parse().ok()
+}
+
+/// Parse a `spoke-<spoke>-v<N>` version tag into `N` (`SYNC-01`).
+fn parse_spoke_version_tag(spoke: &str, tag: &str) -> Option<u32> {
+    let prefix = format!("spoke-{}-v", spoke.trim());
+    let n = tag.strip_prefix(&prefix)?;
     if n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
@@ -1235,6 +1702,18 @@ pub fn latest_version_tag(tags: &[String]) -> Option<String> {
         .map(|(_, t)| t.clone())
 }
 
+/// Highest `spoke-<spoke>-v<N>` tag for non-`vox-lang` spokes, or `latest_version_tag` for root.
+pub fn latest_version_tag_for_spoke(tags: &[String], spoke: Option<&str>) -> Option<String> {
+    match is_non_root_spoke(spoke) {
+        Some(sp) => tags
+            .iter()
+            .filter_map(|t| parse_spoke_version_tag(sp, t).map(|n| (n, t)))
+            .max_by_key(|(n, _)| *n)
+            .map(|(_, t)| t.clone()),
+        None => latest_version_tag(tags),
+    }
+}
+
 /// Next version tag: one past the highest existing `v<N>`, or `v1` when none exist (HFVER-01).
 pub fn next_version_tag(tags: &[String]) -> String {
     let next = tags
@@ -1243,6 +1722,21 @@ pub fn next_version_tag(tags: &[String]) -> String {
         .max()
         .map_or(1, |n| n + 1);
     format!("v{next}")
+}
+
+/// Next version tag for `spoke`: `spoke-<spoke>-v<N>` for non-`vox-lang` spokes, `v<N>` for root.
+pub fn next_version_tag_for_spoke(tags: &[String], spoke: Option<&str>) -> String {
+    match is_non_root_spoke(spoke) {
+        Some(sp) => {
+            let next = tags
+                .iter()
+                .filter_map(|t| parse_spoke_version_tag(sp, t))
+                .max()
+                .map_or(1, |n| n + 1);
+            spoke_release_tag(sp, next)
+        }
+        None => next_version_tag(tags),
+    }
 }
 
 /// Tag names on a Hub repo (empty when the repo has none).
@@ -1282,6 +1776,23 @@ async fn create_repo_tag(
 
 /// Fetch `hf_sync_manifest.json` from a Hub repo if the repo and manifest exist.
 pub async fn fetch_remote_sync_manifest(repo_id: &str) -> Result<Option<HfSyncManifest>> {
+    fetch_remote_sync_manifest_for_spoke(repo_id, None).await
+}
+
+/// Fetch `hf_sync_manifest.json` (or `spokes/<spoke>/hf_sync_manifest.json` for non-`vox-lang`
+/// spokes) from a Hub repo if present.
+pub async fn fetch_remote_sync_manifest_for_spoke(
+    repo_id: &str,
+    spoke: Option<&str>,
+) -> Result<Option<HfSyncManifest>> {
+    let manifest_filename = match is_non_root_spoke(spoke) {
+        Some(sp) => {
+            let rel = hub_repo::spoke_rel_dir(sp)?;
+            let rel_slash = rel.to_string_lossy().replace('\\', "/");
+            format!("{rel_slash}/{HF_SYNC_MANIFEST_FILENAME}")
+        }
+        None => HF_SYNC_MANIFEST_FILENAME.to_string(),
+    };
     normalize_hf_token_env();
     let client = HFClient::new().map_err(|e| anyhow::anyhow!("hf-hub HFClient::new: {e}"))?;
     let (owner, name) = split_id(repo_id);
@@ -1292,18 +1803,15 @@ pub async fn fetch_remote_sync_manifest(repo_id: &str) -> Result<Option<HfSyncMa
     let Some(siblings) = info.siblings else {
         return Ok(None);
     };
-    if !siblings
-        .iter()
-        .any(|s| s.rfilename == HF_SYNC_MANIFEST_FILENAME)
-    {
+    if !siblings.iter().any(|s| s.rfilename == manifest_filename) {
         return Ok(None);
     }
     let path = repo
         .download_file()
-        .filename(HF_SYNC_MANIFEST_FILENAME)
+        .filename(&manifest_filename)
         .send()
         .await
-        .map_err(|e| anyhow::anyhow!("download {HF_SYNC_MANIFEST_FILENAME} from {repo_id}: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("download {manifest_filename} from {repo_id}: {e}"))?;
     let raw = std::fs::read_to_string(&path)?;
     let parsed: HfSyncManifest = serde_json::from_str(&raw)?;
     Ok(Some(parsed))
@@ -1344,21 +1852,30 @@ pub async fn publish_adapter_run_dir_with_spoke(
     let stage_root = stage_guard.path();
     let local_manifest =
         stage_publish_bundle_spoke(run_dir, stage_root, force_ungated, &ns, spoke)?;
-    let repo_id = hub_repo::repo_id_for_size(&ns, &local_manifest.base_pin)?;
+    let repo_id = repo_id_for_base(&ns, &local_manifest.base_pin)?;
     let model_label = hub_repo::model_label_for(&local_manifest.base_pin);
 
     // HFPUB-04: idempotent hash-skip when remote manifest matches.
-    if let Ok(Some(remote_manifest)) = fetch_remote_sync_manifest(&repo_id).await
+    if let Ok(Some(remote_manifest)) = fetch_remote_sync_manifest_for_spoke(&repo_id, spoke).await
         && manifests_match(&local_manifest, &remote_manifest)
     {
-        // Legacy repos published before versioning have no tag: baseline them as v1
-        // at the current head so every published state is addressable (HFVER-01).
-        if list_repo_tags(&repo_id).await.is_ok_and(|t| t.is_empty()) {
-            let msg = format!(
-                "Baseline version of VoxMens {model_label} adapter ({})",
-                local_manifest.gate_status
-            );
-            create_repo_tag(&repo_id, "v1", None, &msg).await?;
+        // Legacy repos published before versioning have no tag: baseline them at the current head
+        // so every published state is addressable (HFVER-01, SYNC-01).
+        if let Ok(tags) = list_repo_tags(&repo_id).await
+            && latest_version_tag_for_spoke(&tags, spoke).is_none()
+        {
+            let baseline_tag = next_version_tag_for_spoke(&tags, spoke);
+            let msg = match is_non_root_spoke(spoke) {
+                Some(sp) => format!(
+                    "Baseline version of VoxMens {model_label} spoke `{sp}` adapter ({})",
+                    local_manifest.gate_status
+                ),
+                None => format!(
+                    "Baseline version of VoxMens {model_label} adapter ({})",
+                    local_manifest.gate_status
+                ),
+            };
+            create_repo_tag(&repo_id, &baseline_tag, None, &msg).await?;
         }
         return Ok(PublishOutcome::SkippedUnchanged {
             repo_id,
@@ -1366,13 +1883,19 @@ pub async fn publish_adapter_run_dir_with_spoke(
         });
     }
 
-    let commit_msg = format!(
-        "Publish VoxMens {model_label} adapter ({})",
-        local_manifest.gate_status
-    );
+    let commit_msg = match is_non_root_spoke(spoke) {
+        Some(sp) => format!(
+            "Publish VoxMens {model_label} spoke `{sp}` adapter ({})",
+            local_manifest.gate_status
+        ),
+        None => format!(
+            "Publish VoxMens {model_label} adapter ({})",
+            local_manifest.gate_status
+        ),
+    };
     let commit_oid = upload_model_folder(&repo_id, stage_root, private, Some(&commit_msg)).await?;
     let tags = list_repo_tags(&repo_id).await.unwrap_or_default();
-    let version = next_version_tag(&tags);
+    let version = next_version_tag_for_spoke(&tags, spoke);
     let tag_msg = format!(
         "{commit_msg}; corpus {}; loss {}",
         local_manifest.corpus_hash,
@@ -1649,7 +2172,10 @@ pub async fn pull_adapter_revision_with_spoke(
     let repo = client.model(owner, name);
     let revision = match revision {
         Some(r) => Some(r.to_string()),
-        None => latest_version_tag(&list_repo_tags(&repo_id).await.unwrap_or_default()),
+        None => {
+            let tags = list_repo_tags(&repo_id).await.unwrap_or_default();
+            latest_version_tag_for_spoke(&tags, spoke).or_else(|| latest_version_tag(&tags))
+        }
     };
     let info = repo
         .info()
@@ -1661,12 +2187,30 @@ pub async fn pull_adapter_revision_with_spoke(
         .siblings
         .ok_or_else(|| anyhow::anyhow!("repo {repo_id} returned no file listing"))?;
 
-    std::fs::create_dir_all(&target_dir)
-        .with_context(|| format!("create {}", target_dir.display()))?;
+    let non_root_spoke = is_non_root_spoke(spoke);
+    let spoke_prefix = spoke_rel
+        .as_ref()
+        .map(|rel| format!("{}/", rel.to_string_lossy().replace('\\', "/")));
+
+    if let (Some(_), Some(rel)) = (non_root_spoke, &spoke_rel) {
+        let sp_dir = target_dir.join(rel);
+        std::fs::create_dir_all(&sp_dir).with_context(|| format!("create {}", sp_dir.display()))?;
+    } else {
+        std::fs::create_dir_all(&target_dir)
+            .with_context(|| format!("create {}", target_dir.display()))?;
+    }
 
     let mut downloaded = std::collections::HashSet::new();
     for sib in &siblings {
         if sib.rfilename.starts_with('.') && !sib.rfilename.starts_with(".eval_results/") {
+            continue;
+        }
+        // SYNC-01: when pulling a non-vox-lang spoke, only download files under `spokes/<spoke>/`
+        // so root `vox-lang` weights, cards, and manifests in `target_dir` are never clobbered.
+        if let Some(ref prefix) = spoke_prefix
+            && non_root_spoke.is_some()
+            && !sib.rfilename.starts_with(prefix)
+        {
             continue;
         }
         let cached = repo
@@ -1686,14 +2230,26 @@ pub async fn pull_adapter_revision_with_spoke(
 
     if let Some(ref rel) = spoke_rel {
         let rel_slash = rel.to_string_lossy().replace('\\', "/");
-        for name in [
+        let spoke_receipt = spoke.map(|sp| format!("gate_receipt.{}.json", sp.trim()));
+        let mut fallback_names: Vec<&str> = vec![
             "candle_qlora_adapter.safetensors",
             "adapter_manifest.json",
+            "adapter_card.json",
             "training_manifest.json",
+            "train-record.json",
+            "peft/adapter_config.json",
+            "peft/adapter_model.safetensors",
             "adapter_config.json",
             "adapter_model.safetensors",
             "gate_receipt.json",
-        ] {
+            "spoke_gates.json",
+            "NOTICE.md",
+            HF_SYNC_MANIFEST_FILENAME,
+        ];
+        if let Some(ref sr) = spoke_receipt {
+            fallback_names.push(sr.as_str());
+        }
+        for name in fallback_names {
             let remote_path = format!("{rel_slash}/{name}");
             if downloaded.contains(&remote_path) {
                 continue;
@@ -1712,6 +2268,73 @@ pub async fn pull_adapter_revision_with_spoke(
                 std::fs::copy(&cached, &dest)?;
             }
         }
+    }
+
+    if let (Some(_), Some(rel)) = (non_root_spoke, &spoke_rel) {
+        let sp_dir = target_dir.join(rel);
+        let check = || -> Result<()> {
+            let expected_pin = resolve_ladder_base_pin(workspace_root, model_hint)?;
+            if !spoke_has_adapter(&target_dir, rel) {
+                bail!(
+                    "pulled spoke adapter in {} is missing candle_qlora_adapter.safetensors",
+                    sp_dir.display()
+                );
+            }
+            let manifest_path = sp_dir.join("training_manifest.json");
+            if !manifest_path.is_file() {
+                bail!(
+                    "pulled spoke adapter in {} is missing training_manifest.json",
+                    sp_dir.display()
+                );
+            }
+            let manifest_val: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(&manifest_path)?)?;
+            let actual_pin = manifest_val
+                .get("base_model")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            if actual_pin != expected_pin {
+                bail!(
+                    "pulled spoke adapter base_model `{actual_pin}` does not match ladder pin `{expected_pin}` for size {size}"
+                );
+            }
+            let sync_path = sp_dir.join(HF_SYNC_MANIFEST_FILENAME);
+            if sync_path.is_file() {
+                let sync: HfSyncManifest =
+                    serde_json::from_str(&std::fs::read_to_string(&sync_path)?)?;
+                for entry in &sync.files {
+                    let file_path = target_dir.join(&entry.path);
+                    if !file_path.is_file() {
+                        bail!(
+                            "pulled spoke adapter in {} is missing manifest file `{}`",
+                            sp_dir.display(),
+                            entry.path
+                        );
+                    }
+                    let bytes = std::fs::read(&file_path)?;
+                    let actual_hash = vox_crypto::hash_fast_hex(&bytes);
+                    if actual_hash != entry.blake3 {
+                        bail!(
+                            "pulled spoke file `{}` hash mismatch: expected {}, got {}",
+                            entry.path,
+                            entry.blake3,
+                            actual_hash
+                        );
+                    }
+                }
+            }
+            if require_gates {
+                let req = crate::mens::gate_policy::ladder_requirement(workspace_root);
+                verify_publish_gates_with(&sp_dir, false, &req)?;
+            }
+            Ok(())
+        };
+        if let Err(e) = check() {
+            // Only remove the spoke subdirectory on failure; never touch root `vox-lang` files.
+            let _ = std::fs::remove_dir_all(&sp_dir);
+            return Err(e);
+        }
+        return Ok(sp_dir);
     }
 
     verify_pulled_adapter_dir(&target_dir, model_hint, workspace_root, require_gates)?;
@@ -2052,9 +2675,12 @@ pub async fn sync_all_sizes_with_spoke(
             None
         };
 
-        let remote_manifest = fetch_remote_sync_manifest(&repo_id).await.ok().flatten();
+        let remote_manifest = fetch_remote_sync_manifest_for_spoke(&repo_id, spoke)
+            .await
+            .ok()
+            .flatten();
         let mut latest_version = if remote_manifest.is_some() {
-            latest_version_tag(&list_repo_tags(&repo_id).await.unwrap_or_default())
+            latest_version_tag_for_spoke(&list_repo_tags(&repo_id).await.unwrap_or_default(), spoke)
         } else {
             None
         };
@@ -2502,27 +3128,272 @@ mod tests {
         let stage = tempfile::tempdir().unwrap();
         let pin = "Qwen/Qwen3-4B@1cfa9a7208912126459214e8b04321603b3df60c";
         write_minimal_run_dir(run.path(), pin, true);
+        // Add spoke-specific artifacts AND a merged checkpoint to verify distribute_merged=false.
+        std::fs::write(
+            run.path().join("adapter_card.json"),
+            serde_json::to_string_pretty(&serde_json::json!({
+                "base_model": pin,
+                "provenance_attribution_required": false
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let ws_root = vox_corpus::training::contract::find_workspace_root();
+        let rust_policy_blake3 =
+            crate::mens::gate_policy::spoke_gate_rows(run.path(), ws_root.as_deref())
+                .into_iter()
+                .find(|r| r.spoke == "rust")
+                .map(|r| r.policy_blake3)
+                .unwrap_or_default();
+        std::fs::write(
+            run.path().join("gate_receipt.rust.json"),
+            serde_json::to_string_pretty(&serde_json::json!({
+                "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
+                "policy_blake3": rust_policy_blake3,
+                "overall_passed": true,
+                "gates": [
+                    {"name": "leakage", "passed": true, "block": true, "message": "ok"},
+                    {"name": "rust_compile", "passed": true, "block": true, "message": "ok"}
+                ]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            run.path().join("suite_report.rust.json"),
+            serde_json::to_string_pretty(&serde_json::json!({
+                "suite": "rust",
+                "pass_at_1": 0.91
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let recombined = run.path().join("recombined_full");
+        std::fs::create_dir_all(&recombined).unwrap();
+        std::fs::write(recombined.join("model.safetensors"), b"merged-weights").unwrap();
+        std::fs::write(recombined.join("config.json"), b"{}").unwrap();
 
         let m = stage_publish_bundle_spoke(run.path(), stage.path(), false, "ns", Some("rust"))
             .unwrap();
+
+        // SYNC-01: ZERO files may exist at <stage_dir>/ root for non-vox-lang spokes.
+        let root_files: Vec<String> = std::fs::read_dir(stage.path())
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.path().is_file())
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        assert!(
+            root_files.is_empty(),
+            "non-vox-lang spoke must place ZERO files at stage_dir root, found: {root_files:?}"
+        );
+        assert!(!stage.path().join("README.md").exists());
+        assert!(!stage.path().join(HF_SYNC_MANIFEST_FILENAME).exists());
+
+        // Required artifacts must all exist under spokes/rust/.
+        for rel in [
+            "spokes/rust/candle_qlora_adapter.safetensors",
+            "spokes/rust/peft/adapter_config.json",
+            "spokes/rust/peft/adapter_model.safetensors",
+            "spokes/rust/adapter_manifest.json",
+            "spokes/rust/adapter_card.json",
+            "spokes/rust/training_manifest.json",
+            "spokes/rust/train-record.json",
+            "spokes/rust/gate_receipt.rust.json",
+            "spokes/rust/gate_receipt.json",
+            "spokes/rust/spoke_gates.json",
+            "spokes/rust/suite_report.rust.json",
+        ] {
+            assert!(
+                stage.path().join(rel).is_file(),
+                "missing expected staged spoke artifact: {rel}"
+            );
+            assert!(
+                m.files.iter().any(|f| f.path == rel),
+                "manifest missing staged spoke artifact: {rel}"
+            );
+        }
         assert!(
             stage
                 .path()
-                .join("spokes/rust/candle_qlora_adapter.safetensors")
-                .exists()
+                .join("spokes/rust")
+                .join(HF_SYNC_MANIFEST_FILENAME)
+                .is_file(),
+            "spoke hf_sync_manifest.json must live under spokes/rust/"
         );
+        // Merged model weights must NEVER be staged for a non-vox-lang spoke.
         assert!(
-            stage
-                .path()
-                .join("spokes/rust/training_manifest.json")
-                .exists()
-        );
-        assert!(stage.path().join("README.md").exists());
-        assert!(
-            m.files
+            !m.files
                 .iter()
-                .any(|f| f.path == "spokes/rust/candle_qlora_adapter.safetensors")
+                .any(|f| f.path == "model.safetensors" || f.path.ends_with("/model.safetensors")),
+            "non-vox-lang spoke must enforce distribute_merged=false: {:?}",
+            m.files
         );
+        // attribution_required=false -> NOTICE.md must be omitted.
+        assert!(!stage.path().join("spokes/rust/NOTICE.md").exists());
+    }
+
+    #[test]
+    fn spoke_release_tag_and_merged_distribution_policy() {
+        assert_eq!(spoke_release_tag("rust", 1), "spoke-rust-v1");
+        assert_eq!(
+            spoke_release_tag("tool-selection", 3),
+            "spoke-tool-selection-v3"
+        );
+
+        let tags = vec![
+            "v1".to_string(),
+            "v2".to_string(),
+            "spoke-rust-v1".to_string(),
+            "spoke-rust-v4".to_string(),
+            "spoke-harness-v2".to_string(),
+        ];
+        assert_eq!(
+            latest_version_tag_for_spoke(&tags, Some("rust")).as_deref(),
+            Some("spoke-rust-v4")
+        );
+        assert_eq!(
+            next_version_tag_for_spoke(&tags, Some("rust")),
+            "spoke-rust-v5"
+        );
+        assert_eq!(
+            next_version_tag_for_spoke(&tags, Some("tool-selection")),
+            "spoke-tool-selection-v1"
+        );
+        assert_eq!(
+            latest_version_tag_for_spoke(&tags, Some("vox-lang")).as_deref(),
+            Some("v2")
+        );
+        assert_eq!(next_version_tag_for_spoke(&tags, None), "v3");
+
+        assert!(!spoke_allows_merged_distribution(Some("rust")));
+        assert!(!spoke_allows_merged_distribution(Some("tool-selection")));
+        assert!(spoke_allows_merged_distribution(None));
+        assert!(spoke_allows_merged_distribution(Some("vox-lang")));
+    }
+
+    #[test]
+    fn challenger_repo_slug_resolution_maps_frognano_and_mimo() {
+        assert_eq!(
+            repo_slug_for_base("microsoft/FrogNano-4B-2609").unwrap(),
+            "vox-mens-frognano-4b"
+        );
+        assert_eq!(
+            repo_slug_for_base("microsoft/FrogNano-4B-2609@deadbeef1234").unwrap(),
+            "vox-mens-frognano-4b"
+        );
+        assert_eq!(
+            repo_slug_for_base("FrogNano-4B-2609").unwrap(),
+            "vox-mens-frognano-4b"
+        );
+        assert_eq!(
+            repo_id_for_base("me", "microsoft/FrogNano-4B-2609").unwrap(),
+            "me/vox-mens-frognano-4b"
+        );
+
+        assert_eq!(
+            repo_slug_for_base("XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B").unwrap(),
+            "vox-mens-mimo-v2.6-9b"
+        );
+        assert_eq!(
+            repo_slug_for_base(
+                "XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B@1f09ddcc1a0ea45751ae0dfe2af20d533168c46f"
+            )
+            .unwrap(),
+            "vox-mens-mimo-v2.6-9b"
+        );
+        assert_eq!(
+            repo_slug_for_base("MiMo-V2.6-Distill-Qwen-9B").unwrap(),
+            "vox-mens-mimo-v2.6-9b"
+        );
+        assert_eq!(
+            repo_id_for_base("me", "XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B").unwrap(),
+            "me/vox-mens-mimo-v2.6-9b"
+        );
+    }
+
+    #[test]
+    fn notice_md_emitted_iff_attribution_required() {
+        // 1. Spoke bundle with adapter_card.json provenance_attribution_required=true -> emits NOTICE.md.
+        let run_true = tempfile::tempdir().unwrap();
+        let stage_true = tempfile::tempdir().unwrap();
+        let pin = "Qwen/Qwen3-4B@1cfa9a7208912126459214e8b04321603b3df60c";
+        write_minimal_run_dir(run_true.path(), pin, true);
+        std::fs::write(
+            run_true.path().join("adapter_card.json"),
+            serde_json::to_string_pretty(&serde_json::json!({
+                "base_model": pin,
+                "provenance_license_class": "mit",
+                "provenance_attribution_required": true
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let m_true = stage_publish_bundle_spoke(
+            run_true.path(),
+            stage_true.path(),
+            false,
+            "ns",
+            Some("rust"),
+        )
+        .unwrap();
+        let notice_path = stage_true.path().join("spokes/rust/NOTICE.md");
+        assert!(
+            notice_path.is_file(),
+            "NOTICE.md must be emitted when attribution_required=true"
+        );
+        let notice_body = std::fs::read_to_string(&notice_path).unwrap();
+        assert!(notice_body.contains("Qwen/Qwen3-4B"));
+        assert!(notice_body.contains("1cfa9a7208912126459214e8b04321603b3df60c"));
+        assert!(notice_body.contains("MIT"));
+        assert!(
+            m_true
+                .files
+                .iter()
+                .any(|f| f.path == "spokes/rust/NOTICE.md")
+        );
+
+        // 2. Spoke bundle with attribution_required=false -> NOTICE.md omitted.
+        let run_false = tempfile::tempdir().unwrap();
+        let stage_false = tempfile::tempdir().unwrap();
+        write_minimal_run_dir(run_false.path(), pin, true);
+        std::fs::write(
+            run_false.path().join("adapter_card.json"),
+            serde_json::to_string_pretty(&serde_json::json!({
+                "base_model": pin,
+                "provenance_license_class": "apache-2.0",
+                "provenance_attribution_required": false
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let m_false = stage_publish_bundle_spoke(
+            run_false.path(),
+            stage_false.path(),
+            false,
+            "ns",
+            Some("rust"),
+        )
+        .unwrap();
+        assert!(!stage_false.path().join("spokes/rust/NOTICE.md").exists());
+        assert!(!m_false.files.iter().any(|f| f.path.ends_with("NOTICE.md")));
+
+        // 3. Challenger repo root resolved via spoke_base_resolver::resolve_license_class (MiMo MIT).
+        let run_mimo = tempfile::tempdir().unwrap();
+        let stage_mimo = tempfile::tempdir().unwrap();
+        let mimo_pin =
+            "XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B@1f09ddcc1a0ea45751ae0dfe2af20d533168c46f";
+        write_minimal_run_dir(run_mimo.path(), mimo_pin, true);
+        let m_mimo = stage_publish_bundle(run_mimo.path(), stage_mimo.path(), false, "ns").unwrap();
+        let root_notice = stage_mimo.path().join("NOTICE.md");
+        assert!(
+            root_notice.is_file(),
+            "challenger MiMo repo must emit root NOTICE.md via spoke_base_resolver"
+        );
+        let root_notice_body = std::fs::read_to_string(&root_notice).unwrap();
+        assert!(root_notice_body.contains("XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B"));
+        assert!(root_notice_body.contains("1f09ddcc1a0ea45751ae0dfe2af20d533168c46f"));
+        assert!(m_mimo.files.iter().any(|f| f.path == "NOTICE.md"));
     }
 
     fn read_safetensors_header_keys(path: &Path) -> Vec<String> {
