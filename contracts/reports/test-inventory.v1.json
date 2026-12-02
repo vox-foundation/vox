@@ -2,12 +2,12 @@
   "schema_version": 1,
   "summary": {
     "workspace_crate_count": 133,
-    "rust_files_scanned": 4870,
-    "cargo_unit_test_functions": 14575,
-    "cargo_integration_test_functions": 3889,
+    "rust_files_scanned": 4871,
+    "cargo_unit_test_functions": 14576,
+    "cargo_integration_test_functions": 3890,
     "cargo_bench_functions": 0,
     "cargo_ignored_test_functions": 103,
-    "cargo_test_functions_total": 18464,
+    "cargo_test_functions_total": 18466,
     "webir_related_ignored_tests": 1,
     "webir_ignored_tests_likely_retired_note": 0
   },
@@ -749,8 +749,8 @@
       "integration_rs_files": 0
     },
     "vox-populi": {
-      "unit_tests": 613,
-      "integration_tests": 144,
+      "unit_tests": 614,
+      "integration_tests": 145,
       "bench_tests": 0,
       "ignored_tests": 4,
       "has_integration_dir": true,
@@ -1081,7 +1081,7 @@
     "benches": 4,
     "integration_tests": 908,
     "other": 28,
-    "unit_src": 3930
+    "unit_src": 3931
   },
   "zero_test_crates": [
     "vox-cli-contracts",
