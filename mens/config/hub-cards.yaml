@@ -23,6 +23,26 @@ spokes:
     label: vox-lang
     status: trained
     purpose: Writes, fixes, and explains Vox database tables, backend handlers, web views, and workflows.
+  - id: harness
+    label: harness
+    status: gated_baseline
+    purpose: Mono agentic tool-calling and multi-turn workflow spoke; won the mono-versus-decomposed bake-off while the blocking McNemar gate holds adapters until statistically significant lift over the unadapted base.
+  - id: rust
+    label: rust
+    status: gated_baseline
+    purpose: Standalone Rust authoring spoke; the blocking compile-and-test McNemar gate holds adapters until execution-verified standalone Rust fine-tuning clears statistical significance.
+  - id: tool-selection
+    label: tool-selection
+    status: retired
+    purpose: Retired decomposed tool-routing spoke; merged into the mono harness spoke after the agentic bake-off.
+  - id: argument-generation
+    label: argument-generation
+    status: retired
+    purpose: Retired decomposed argument-filling spoke; merged into the mono harness spoke after the agentic bake-off.
+  - id: embedder
+    label: embedder
+    status: wired
+    purpose: Dedicated bi-encoder embedding model for tool and skill retrieval over the OpenAI-compatible embeddings endpoint.
 
 sizes:
   "0.8B":

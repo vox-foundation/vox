@@ -34,6 +34,32 @@ Off-the-shelf models often guess Rust or TypeScript syntax when asked for Vox; V
 
 
 
+## Domain Spokes, Challengers & Gate Status
+
+![Vox Mens multi-spoke architecture](assets/spokes-architecture.jpg)
+
+![Vox Mens spoke baseline and challenger scores](assets/spokes-overview.svg)
+
+| Spoke | Status | Purpose | Live Scores & Gate Decision |
+|---|---|---|---|
+| `vox-lang` | Published | Writes, fixes, and explains Vox database tables, backend handlers, web views, and workflows. | Primary published ladder spoke (`0.8B`–`27B`); release-gated on 52-task held-out + 3x128 collateral. |
+| `harness` | Gated (Unadapted Base Active) | Mono agentic tool-calling and multi-turn workflow spoke; won the mono-versus-decomposed bake-off while the blocking McNemar gate holds adapters until statistically significant lift over the unadapted base. | Qwen3.5-9B 61/72 (84.7%); FrogNano-4B-2609 55/72 (76.4%); Qwen3.5-4B mono v2 54/72 -> 55/72 (76.4%) held at McNemar p=0.50 |
+| `rust` | Gated (Unadapted Base Active) | Standalone Rust authoring spoke; the blocking compile-and-test McNemar gate holds adapters until execution-verified standalone Rust fine-tuning clears statistical significance. | Qwen3.5-9B 30/40 (75.0%); FrogNano-4B-2609 22/40 (55.0%); Qwen3.5-4B 16/40 blocked, Qwen3.5-9B 23/40 blocked |
+| `tool-selection` | Retired | Retired decomposed tool-routing spoke; merged into the mono harness spoke after the agentic bake-off. | 28/72 (-36.1 pp vs base) — retired in favor of mono harness |
+| `argument-generation` | Retired | Retired decomposed argument-filling spoke; merged into the mono harness spoke after the agentic bake-off. | 44/72 (-13.9 pp vs base) — retired in favor of mono harness |
+| `embedder` | Wired | Dedicated bi-encoder embedding model for tool and skill retrieval over the OpenAI-compatible embeddings endpoint. | `Qwen/Qwen3-Embedding-0.6B` wired on `POST /v1/embeddings` |
+
+### Challenger & Base Evaluation Matrix
+
+| Base Model | License | `agent_episodes` (n=72) | `rust_bench` (n=40) | Spoke Adapter / Gate Status |
+|---|---|---|---|---|
+| `Qwen/Qwen3.5-9B` | `apache-2.0` | 61/72 (84.7%) | 30/40 (75.0%) | Unadapted base active; harness 57/72 blocked (-5.6 pp); rust 23/40 blocked (-17.5 pp) |
+| `microsoft/FrogNano-4B-2609` | `apache-2.0` | 55/72 (76.4%) | 22/40 (55.0%) | Unadapted base active; harness 52/72 blocked (-4.2 pp) |
+| `Qwen/Qwen3.5-4B` | `apache-2.0` | 54/72 (75.0%) | 20/40 (50.0%) | Unadapted base active; harness mono v2 54/72 -> 55/72 (76.4%) held (p=0.50); rust 16/40 blocked (-10.0 pp) |
+| `XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B` | `mit` | 26/72 (36.1%) | 17/40 (42.5%) | Disqualified baseline (underperforms Qwen3.5-9B) |
+
+- **Phase 570 Prefix-KV + DeltaNet Cache:** `-35.9%` p50 item latency (`1822 ms` → `1168 ms`, `1.56x` speedup), `7680` prefix tokens reused, `12/12` bit-exact greedy parity.
+
 ## Which model should I use
 
 Even `27B` is a compact model compared to massive commercial cloud models (Claude, Gemini, GPT), so pick based on your hardware and what each tier actually does best:

@@ -87,7 +87,18 @@ fn index_frontmatter_parses_with_required_keys() {
         assert!(!fm[key].is_null(), "missing `{key}`");
     }
     assert!(md.contains("assets/overview.jpg"), "missing overview.jpg");
-    assert!(!md.contains(".svg"), "index card must not reference .svg");
+    assert!(
+        md.contains("assets/spokes-architecture.jpg"),
+        "missing spokes-architecture.jpg"
+    );
+    assert!(
+        md.contains("assets/spokes-overview.svg"),
+        "missing spokes-overview.svg"
+    );
+    assert!(
+        !md.contains("assets/scorecard.svg") && !md.contains("assets/overview.svg"),
+        "index card must not reference retired stale svgs"
+    );
     assert!(
         fm["tags"]
             .as_sequence()
@@ -168,12 +179,45 @@ fn index_sections_in_spec_order() {
         headings,
         [
             "Available models",
+            "Domain Spokes, Challengers & Gate Status",
             "Which model should I use",
             "Held-out pass@1 by size",
             "Evaluation & organic flywheel",
             "Links"
         ]
     );
+}
+
+#[test]
+fn index_renders_spokes_challengers_scores_and_prefix_kv() {
+    let md = full_ladder();
+    let sec = section(&md, "Domain Spokes, Challengers & Gate Status");
+    for needle in [
+        "assets/spokes-architecture.jpg",
+        "assets/spokes-overview.svg",
+        "`vox-lang`",
+        "`harness`",
+        "`rust`",
+        "`tool-selection`",
+        "`argument-generation`",
+        "`embedder`",
+        "Gated (Unadapted Base Active)",
+        "Retired",
+        "Wired",
+        "Qwen/Qwen3.5-9B",
+        "61/72 (84.7%)",
+        "30/40 (75.0%)",
+        "microsoft/FrogNano-4B-2609",
+        "55/72 (76.4%)",
+        "22/40 (55.0%)",
+        "XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B",
+        "26/72 (36.1%)",
+        "Phase 570 Prefix-KV",
+        "-35.9%",
+        "12/12",
+    ] {
+        assert!(sec.contains(needle), "missing `{needle}` in:\n{sec}");
+    }
 }
 
 #[test]

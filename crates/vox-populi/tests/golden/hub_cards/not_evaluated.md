@@ -319,6 +319,16 @@ fn reverse_list(items: list[int]) to list[int] {
 
 The 9B rows compare the unadapted base checkpoint with Vox Mens 9B on identical items.
 
+**Spoke Readiness & Evaluation Status (9B)**
+
+| Spoke (9B) | Status (9B) | Evaluation & Gate Summary (9B) |
+|---|---|---|
+| `vox-lang` (9B) | Gated | Vox Mens 9B is awaiting release-gate verification for `.vox` codegen. |
+| `harness` (9B) | Gated (Unadapted Base Active) | Unadapted 9B base active at 61/72 (84.7%); synthetic mono adapter (57/72 = 79.2%, -5.6 pp) blocked by regression gate. |
+| `rust` (9B) | Gated (Unadapted Base Active) | Unadapted 9B base active at 30/40 (75.0%); adapter (23/40 = 57.5%, -17.5 pp, p=0.994) held by blocking compile/test gate. |
+
+For 9B, blocking McNemar gates prevent publishing regressed or non-significant `harness` and `rust` adapters, so unadapted base weights remain active on those spokes until statistically significant lift is proven.
+
 ## Training
 
 Vox Mens 9B fine-tunes base pin `Qwen/Qwen3.5-9B@c202236235762e1c871ad0ccb60c8ee5ba337b9a` over 138 optimizer steps (2711427 tokens), ended with a final loss (EMA) of 0.5009, a mean train loss of 0.6635 and a last-epoch validation loss of 0.6061; the 9B run took 17h 58m and peaked at 24576 MiB from Vox commit `448df0192` (shared settings: [docs page](https://voxlang.org/reference/mens-models/#shared-training-settings)).

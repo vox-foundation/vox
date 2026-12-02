@@ -11,6 +11,7 @@ use super::examples::{Example, ExampleFacts, fence_for, pick_examples};
 use super::facts::{
     AdapterEvidence, GateFact, GateState, active_spoke_id, adapter_evidence, gate_of,
 };
+use super::spoke_reports::{ModelSpokeReadiness, SpokeReports};
 use super::{CardContext, PROMPT_PROTOCOL, RunRecords, heldout_scores, repo_name};
 
 /// Shared explanation page every card links into.
@@ -76,6 +77,8 @@ pub(crate) struct CardFacts {
     #[allow(dead_code)]
     pub spokes: Vec<String>,
     pub datasets: Vec<String>,
+    /// Per-size spoke readiness & gate status rows (`vox-lang`, `harness`, `rust`).
+    pub spoke_readiness: Vec<ModelSpokeReadiness>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -440,6 +443,15 @@ pub(crate) fn card_facts(cx: &CardContext, rec: &RunRecords) -> CardFacts {
         })
         .unwrap_or_default();
     let datasets = cite_datasets(cx.namespace, spoke.as_ref().map(|s| s.id.as_str()));
+    let spoke_readiness = if gate.trained {
+        SpokeReports::load_workspace().model_readiness_rows(
+            cx.size,
+            base_repo,
+            gate.state == GateState::Passed,
+        )
+    } else {
+        Vec::new()
+    };
     CardFacts {
         size: cx.size.to_string(),
         model_label,
@@ -483,6 +495,7 @@ pub(crate) fn card_facts(cx: &CardContext, rec: &RunRecords) -> CardFacts {
         train_lanes,
         spokes,
         datasets,
+        spoke_readiness,
         adapter_evidence: evidence,
         gate,
     }

@@ -44,6 +44,32 @@ No Vox Mens checkpoint has completed release verification in `{{ f.namespace }}`
 {% if !f.ready_merged_rows().is_empty() %}Standalone merged checkpoints ready for `Ollama`, `vLLM`, Hugging Face Inference Providers, and `vox mens hub download`:{% for r in f.ready_merged_rows() %}{% if !loop.first %},{% endif %} **Vox Mens {{ r.size }}** (`vox mens hub download --repo {{ r.repo_id }} --output-dir {{ r.local_run_dir }}`){% endfor %}.{% endif %}
 {%- endif %}
 
+## Domain Spokes, Challengers & Gate Status
+
+![Vox Mens multi-spoke architecture](assets/spokes-architecture.jpg)
+
+![Vox Mens spoke baseline and challenger scores](assets/spokes-overview.svg)
+
+{% if !f.spoke_overview.is_empty() -%}
+| Spoke | Status | Purpose | Live Scores & Gate Decision |
+|---|---|---|---|
+{%- for s in f.spoke_overview %}
+| `{{ s.id }}` | {{ s.status_label }} | {{ s.purpose }} | {{ s.score_summary }} |
+{%- endfor %}
+{% endif %}
+{%- if !f.challengers.is_empty() %}
+### Challenger & Base Evaluation Matrix
+
+| Base Model | License | `agent_episodes` (n=72) | `rust_bench` (n=40) | Spoke Adapter / Gate Status |
+|---|---|---|---|---|
+{%- for c in f.challengers %}
+| `{{ c.base_model }}` | `{{ c.license }}` | {{ c.agent_cell }} | {{ c.rust_cell }} | {{ c.gate_note }} |
+{%- endfor %}
+{% endif %}
+{%- if let Some(pk) = f.prefix_kv %}
+- **Phase {{ pk.phase }} Prefix-KV + DeltaNet Cache:** `-{{ "{:.1}"|format(pk.p50_reduction_pct) }}%` p50 item latency (`{{ pk.cold_p50_ms }} ms` → `{{ pk.warm_p50_ms }} ms`, `{{ "{:.2}"|format(pk.speedup_x) }}x` speedup), `{{ pk.prefix_tokens_reused }}` prefix tokens reused, `{{ pk.exact_matches }}/{{ pk.total_items }}` bit-exact greedy parity.
+{%- endif %}
+
 ## Which model should I use
 
 Even `27B` is a compact model compared to massive commercial cloud models (Claude, Gemini, GPT), so pick based on your hardware and what each tier actually does best:

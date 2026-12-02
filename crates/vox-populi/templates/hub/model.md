@@ -54,6 +54,18 @@ The {{ f.size }} rows compare the unadapted base checkpoint with Vox Mens {{ f.s
 
 The release gate record for {{ f.size }} is [`gate_receipt.json`](https://huggingface.co/{{ f.repo_id }}/blob/main/gate_receipt.json).
 {%- endif %}
+{%- if !f.spoke_readiness.is_empty() %}
+
+**Spoke Readiness & Evaluation Status ({{ f.size }})**
+
+| Spoke ({{ f.size }}) | Status ({{ f.size }}) | Evaluation & Gate Summary ({{ f.size }}) |
+|---|---|---|
+{%- for sp in f.spoke_readiness %}
+| `{{ sp.spoke_id }}` ({{ f.size }}) | {{ sp.status_label }} | {{ sp.summary }} |
+{%- endfor %}
+
+For {{ f.size }}, blocking McNemar gates prevent publishing regressed or non-significant `harness` and `rust` adapters, so unadapted base weights remain active on those spokes until statistically significant lift is proven.
+{%- endif %}
 
 ## Training
 

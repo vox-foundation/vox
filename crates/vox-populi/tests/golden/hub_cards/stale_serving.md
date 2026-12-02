@@ -171,6 +171,16 @@ The 2B rows compare the unadapted base checkpoint with Vox Mens 2B on identical 
 
 The release gate record for 2B is [`gate_receipt.json`](https://huggingface.co/ns/vox-mens-qwen3.5-2b/blob/main/gate_receipt.json).
 
+**Spoke Readiness & Evaluation Status (2B)**
+
+| Spoke (2B) | Status (2B) | Evaluation & Gate Summary (2B) |
+|---|---|---|
+| `vox-lang` (2B) | Gated | Vox Mens 2B is awaiting release-gate verification for `.vox` codegen. |
+| `harness` (2B) | Gated (Unadapted Base Active) | Unadapted 2B base served for agentic `harness` until an adapter clears blocking McNemar significance. |
+| `rust` (2B) | Gated (Unadapted Base Active) | Unadapted 2B base served for `rust` until standalone execution-verified Rust fine-tuning clears blocking gates. |
+
+For 2B, blocking McNemar gates prevent publishing regressed or non-significant `harness` and `rust` adapters, so unadapted base weights remain active on those spokes until statistically significant lift is proven.
+
 ## Training
 
 Vox Mens 2B fine-tunes base pin `Qwen/Qwen3.5-2B@15852e8c16360a2fea060d615a32b45270f8a8fc` over 138 optimizer steps (2711427 tokens), ended with a final loss (EMA) of 0.6170, a mean train loss of 0.8323 and a last-epoch validation loss of 0.7721; the 2B run took 4h 10m and peaked at 27007 MiB from Vox commit `c56e13a33` (shared settings: [docs page](https://voxlang.org/reference/mens-models/#shared-training-settings)).

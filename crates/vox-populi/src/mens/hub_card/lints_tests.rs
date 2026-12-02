@@ -146,6 +146,7 @@ fn slug_matches_site_ids() {
         "how-the-cards-are-made",
         "vox-and-python-bindings",
         "improving-every-size-organically",
+        "milestone-v97-spoke-baselines-bake-off--blocking-gate-status",
         "release-versioning-and-lifecycle",
         "links",
     ];

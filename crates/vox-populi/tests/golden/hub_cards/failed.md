@@ -321,6 +321,16 @@ The 0.8B rows compare the unadapted base checkpoint with Vox Mens 0.8B on identi
 
 The release gate record for 0.8B is [`gate_receipt.json`](https://huggingface.co/ns/vox-mens-qwen3.5-0.8b/blob/main/gate_receipt.json).
 
+**Spoke Readiness & Evaluation Status (0.8B)**
+
+| Spoke (0.8B) | Status (0.8B) | Evaluation & Gate Summary (0.8B) |
+|---|---|---|
+| `vox-lang` (0.8B) | Gated | Vox Mens 0.8B is awaiting release-gate verification for `.vox` codegen. |
+| `harness` (0.8B) | Gated (Unadapted Base Active) | Unadapted 0.8B base served for agentic `harness` until an adapter clears blocking McNemar significance. |
+| `rust` (0.8B) | Gated (Unadapted Base Active) | Unadapted 0.8B base served for `rust` until standalone execution-verified Rust fine-tuning clears blocking gates. |
+
+For 0.8B, blocking McNemar gates prevent publishing regressed or non-significant `harness` and `rust` adapters, so unadapted base weights remain active on those spokes until statistically significant lift is proven.
+
 ## Training
 
 Vox Mens 0.8B fine-tunes base pin `Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17` over 1108 optimizer steps (2711427 tokens), ended with a final loss (EMA) of 0.6898, a mean train loss of 0.8427 and a last-epoch validation loss of 0.8324; the 0.8B run took 2h 49m and peaked at 15319 MiB from Vox commit `c56e13a33` (shared settings: [docs page](https://voxlang.org/reference/mens-models/#shared-training-settings)).

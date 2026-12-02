@@ -92,6 +92,72 @@ pub fn explain_auto_publish_skip(
     None
 }
 
+/// Auto-sync action decided after `vox mens eval-gate` completes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AutoSyncPlan {
+    /// Auto-sync is disabled (`--no-hf-sync`, `VOX_MENS_HF_SYNC=0`) or namespace is unset.
+    Skip { reason: &'static str },
+    /// Blocking gates failed — never upload weights, only refresh cards/index/assets/collection.
+    RefreshCardsAndIndexOnly { reason: String },
+    /// All blocking gates passed — publish weights for each passing spoke (`None` = root `vox-lang`)
+    /// and then refresh cards/index/assets/collection.
+    PublishAndRefresh { spokes: Vec<Option<String>> },
+}
+
+/// Decide the post-gate Hugging Face auto-sync action.
+///
+/// Guarantees that weights are NEVER uploaded when `overall_passed` is `false` or for any
+/// individual spoke whose gate row did not reach `GateState::Passed`, while still allowing
+/// `vox-mens-index`, rendered cards, and generated `assets/` to stay in sync.
+pub fn auto_sync_plan_for_gate(
+    no_hf_sync_flag: bool,
+    sync_env: Option<&str>,
+    namespace_env: Option<&str>,
+    overall_passed: bool,
+    spoke_rows: &[vox_eval::gate_state::SpokeGateRow],
+) -> AutoSyncPlan {
+    if let Some(reason) = explain_auto_publish_skip(no_hf_sync_flag, sync_env, namespace_env) {
+        return AutoSyncPlan::Skip { reason };
+    }
+    if !overall_passed {
+        return AutoSyncPlan::RefreshCardsAndIndexOnly {
+            reason: "HF auto-publish skipped: blocking gates failed (refreshing cards, assets, and index only)".to_string(),
+        };
+    }
+    let mut spokes: Vec<Option<String>> = Vec::new();
+    let mut saw_applying_non_root = false;
+    let mut saw_root = false;
+    for row in spoke_rows {
+        if !row.applies {
+            continue;
+        }
+        if row.spoke == "ladder" || row.spoke == "vox-lang" {
+            if row.state == vox_eval::gate_state::GateState::Passed && !saw_root {
+                saw_root = true;
+                spokes.push(None);
+            }
+            continue;
+        }
+        saw_applying_non_root = true;
+        if row.state == vox_eval::gate_state::GateState::Passed
+            && !spokes
+                .iter()
+                .any(|s| s.as_deref() == Some(row.spoke.as_str()))
+        {
+            spokes.push(Some(row.spoke.clone()));
+        }
+    }
+    if !saw_applying_non_root && !saw_root {
+        spokes.push(None);
+    }
+    if spokes.is_empty() {
+        return AutoSyncPlan::RefreshCardsAndIndexOnly {
+            reason: "HF auto-publish skipped: no applying spoke passed its blocking gate (refreshing cards, assets, and index only)".to_string(),
+        };
+    }
+    AutoSyncPlan::PublishAndRefresh { spokes }
+}
+
 /// Refuse an automatic adapter pull when `VOX_MENS_NO_DOWNLOAD` or `HF_HUB_OFFLINE` is truthy (HFPULL-03).
 pub fn ensure_pull_allowed(
     repo_id: &str,
@@ -1926,18 +1992,32 @@ pub fn publish_adapter_run_dir_blocking(
     private: bool,
     force_ungated: bool,
 ) -> Result<PublishOutcome> {
+    publish_adapter_run_dir_with_spoke_blocking(run_dir, namespace, private, force_ungated, None)
+}
+
+/// Blocking wrapper around [`publish_adapter_run_dir_with_spoke`] for synchronous CLI / gate hooks.
+#[inline(never)]
+pub fn publish_adapter_run_dir_with_spoke_blocking(
+    run_dir: &Path,
+    namespace: Option<&str>,
+    private: bool,
+    force_ungated: bool,
+    spoke: Option<&str>,
+) -> Result<PublishOutcome> {
     let run_dir = run_dir.to_path_buf();
     let namespace = namespace.map(ToString::to_string);
+    let spoke = spoke.map(ToString::to_string);
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let result = tokio::runtime::Runtime::new()
             .map_err(|e| anyhow::anyhow!("tokio runtime init failed: {e}"))
             .and_then(|rt| {
-                rt.block_on(publish_adapter_run_dir(
+                rt.block_on(publish_adapter_run_dir_with_spoke(
                     &run_dir,
                     namespace.as_deref(),
                     private,
                     force_ungated,
+                    spoke.as_deref(),
                 ))
             });
         let _ = tx.send(result);
@@ -2831,7 +2911,7 @@ async fn upload_ladder_index(
     if let Err(e) = ensure_mens_collection(
         namespace,
         "VoxMens Fine-Tuned Qwen3.5 & Qwen3.8 Coding Models",
-        "Vox-trained Qwen3.5 & Qwen3.8 coding adapters, merged checkpoints, index, evaluation & training datasets, and WebGPU playground.",
+        "Gate-verified VoxMens Qwen3.5 & Qwen3.8 vox-lang checkpoints, multi-spoke status & challenger baselines (harness, rust, embedder), index visuals, evaluation & training datasets, and WebGPU playground.",
         &collection_items,
     )
     .await
@@ -4282,5 +4362,77 @@ mod tests {
             !stage_subpath.exists(),
             "per-invocation vox-mens-hf-stage-... directory must be removed on exit"
         );
+    }
+
+    #[test]
+    fn auto_sync_plan_skips_weight_upload_on_blocked_gates_and_publishes_passing_spokes() {
+        let row = |spoke: &str, state: vox_eval::gate_state::GateState, applies: bool| {
+            vox_eval::gate_state::SpokeGateRow {
+                spoke: spoke.to_string(),
+                policy_file: format!("mens/config/eval-gates-{spoke}.yaml"),
+                policy_blake3: "abc".to_string(),
+                state,
+                reason: "test".to_string(),
+                applies,
+                receipt_file: Some(format!("gate_receipt.{spoke}.json")),
+            }
+        };
+
+        // Disabled via flag or env => Skip.
+        assert!(matches!(
+            auto_sync_plan_for_gate(true, Some("1"), Some("ns"), true, &[]),
+            AutoSyncPlan::Skip { .. }
+        ));
+        assert!(matches!(
+            auto_sync_plan_for_gate(false, Some("0"), Some("ns"), true, &[]),
+            AutoSyncPlan::Skip { .. }
+        ));
+        assert!(matches!(
+            auto_sync_plan_for_gate(false, Some("1"), None, true, &[]),
+            AutoSyncPlan::Skip { .. }
+        ));
+
+        // Blocking gate failed => NEVER upload weights, still refresh cards/assets/index.
+        assert!(matches!(
+            auto_sync_plan_for_gate(
+                false,
+                Some("1"),
+                Some("ns"),
+                false,
+                &[row("rust", vox_eval::gate_state::GateState::Failed, true)]
+            ),
+            AutoSyncPlan::RefreshCardsAndIndexOnly { .. }
+        ));
+
+        // Overall passed with mixed spokes: only passing spokes are published, blocked spoke excluded.
+        let plan = auto_sync_plan_for_gate(
+            false,
+            Some("1"),
+            Some("ns"),
+            true,
+            &[
+                row("vox-lang", vox_eval::gate_state::GateState::Passed, true),
+                row("harness", vox_eval::gate_state::GateState::Passed, true),
+                row("rust", vox_eval::gate_state::GateState::Failed, true),
+            ],
+        );
+        assert_eq!(
+            plan,
+            AutoSyncPlan::PublishAndRefresh {
+                spokes: vec![None, Some("harness".to_string())]
+            }
+        );
+
+        // Non-root spoke failed while overall passed => RefreshCardsAndIndexOnly (no weight upload).
+        assert!(matches!(
+            auto_sync_plan_for_gate(
+                false,
+                Some("1"),
+                Some("ns"),
+                true,
+                &[row("rust", vox_eval::gate_state::GateState::Failed, true)]
+            ),
+            AutoSyncPlan::RefreshCardsAndIndexOnly { .. }
+        ));
     }
 }

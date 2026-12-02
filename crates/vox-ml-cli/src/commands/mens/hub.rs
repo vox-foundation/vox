@@ -98,6 +98,24 @@ pub enum HubAction {
         #[arg(long)]
         spoke: Option<String>,
     },
+    /// Render and optionally `--push` model cards, generated visuals (`assets/`), and `vox-mens-index` without uploading weights.
+    Cards {
+        /// Hugging Face namespace (`VOX_MENS_HF_NAMESPACE` fallback).
+        #[arg(long)]
+        namespace: Option<String>,
+        /// Upload updated cards, generated `assets/`, `vox-mens-index`, and HF Collection metadata (no weights).
+        #[arg(long, default_value_t = false)]
+        push: bool,
+        /// Create new Hugging Face repositories as private (default: public).
+        #[arg(long, default_value_t = false)]
+        private: bool,
+        /// Emit JSON instead of a formatted table.
+        #[arg(long, default_value_t = false)]
+        json: bool,
+        /// Limit card push to one ladder size (`0.8B`, `4B`, `9B`, `Qwen3.5-4B`).
+        #[arg(long)]
+        size: Option<String>,
+    },
     /// Stage (and optionally `--push`) an eval or curated data dataset bundle to Hugging Face Hub.
     Dataset {
         /// Dataset kind: `eval` or `data`.
@@ -332,6 +350,26 @@ pub async fn run_hub(action: HubAction) -> Result<()> {
                 json,
                 size: None,
                 cards_only: false,
+                spoke: None,
+            }))
+            .await
+        }
+        HubAction::Cards {
+            namespace,
+            push,
+            private,
+            json,
+            size,
+        } => {
+            Box::pin(run_hub(HubAction::Sync {
+                namespace,
+                push,
+                pull: false,
+                force_ungated: false,
+                private,
+                json,
+                size,
+                cards_only: true,
                 spoke: None,
             }))
             .await
@@ -703,6 +741,11 @@ mod tests {
                 push: true,
                 ..
             }
+        ));
+        let w_cards = Wrap::try_parse_from(["hub", "cards", "--push"]).unwrap();
+        assert!(matches!(
+            w_cards.action,
+            HubAction::Cards { push: true, .. }
         ));
         let w = Wrap::try_parse_from(["hub", "sync"]).unwrap();
         assert!(matches!(

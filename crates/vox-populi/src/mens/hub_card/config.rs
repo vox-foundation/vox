@@ -38,10 +38,25 @@ pub(crate) struct SpokeEntry {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum SpokeStatus {
     Trained,
+    GatedBaseline,
+    Retired,
+    Wired,
     Planned,
+}
+
+impl SpokeStatus {
+    pub(crate) fn display_label(self) -> &'static str {
+        match self {
+            Self::Trained => "Published",
+            Self::GatedBaseline => "Gated (Unadapted Base Active)",
+            Self::Retired => "Retired",
+            Self::Wired => "Wired",
+            Self::Planned => "Planned",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -262,6 +277,24 @@ mod tests {
     fn spokes_are_well_formed() {
         let cfg = hub_cards().unwrap();
         let mut ids: Vec<&str> = cfg.spokes.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            [
+                "vox-lang",
+                "harness",
+                "rust",
+                "tool-selection",
+                "argument-generation",
+                "embedder"
+            ]
+        );
+        let status_of = |id: &str| cfg.spokes.iter().find(|s| s.id == id).unwrap().status;
+        assert_eq!(status_of("vox-lang"), SpokeStatus::Trained);
+        assert_eq!(status_of("harness"), SpokeStatus::GatedBaseline);
+        assert_eq!(status_of("rust"), SpokeStatus::GatedBaseline);
+        assert_eq!(status_of("tool-selection"), SpokeStatus::Retired);
+        assert_eq!(status_of("argument-generation"), SpokeStatus::Retired);
+        assert_eq!(status_of("embedder"), SpokeStatus::Wired);
         ids.sort_unstable();
         ids.dedup();
         assert_eq!(ids.len(), cfg.spokes.len());
@@ -273,7 +306,7 @@ mod tests {
         );
         let push_planned = |v: &mut Value| {
             let entry: Value = serde_yaml::from_str(
-                "id: rust\nlabel: rust\nstatus: planned\npurpose: Assists with Rust bindings.\nlink: https://voxlang.org/reference/mens-models/#hub-and-spoke\n",
+                "id: sql-planned\nlabel: sql-planned\nstatus: planned\npurpose: Assists with SQL bindings.\nlink: https://voxlang.org/reference/mens-models/#hub-and-spoke\n",
             )
             .unwrap();
             v["spokes"].as_sequence_mut().unwrap().push(entry);
@@ -282,28 +315,37 @@ mod tests {
         assert!(
             edited(|v| {
                 push_planned(v);
-                v["spokes"][1]["status"] = "shipped".into();
+                v["spokes"].as_sequence_mut().unwrap().last_mut().unwrap()["status"] =
+                    "shipped".into();
             })
             .is_err()
         );
         assert!(
             edited(|v| {
                 push_planned(v);
-                v["spokes"][1].as_mapping_mut().unwrap().remove("link");
+                v["spokes"]
+                    .as_sequence_mut()
+                    .unwrap()
+                    .last_mut()
+                    .unwrap()
+                    .as_mapping_mut()
+                    .unwrap()
+                    .remove("link");
             })
             .is_err()
         );
         assert!(
             edited(|v| {
                 push_planned(v);
-                v["spokes"][1]["id"] = "vox-lang".into();
+                v["spokes"].as_sequence_mut().unwrap().last_mut().unwrap()["id"] =
+                    "vox-lang".into();
             })
             .is_err()
         );
         assert!(
             edited(|v| {
                 push_planned(v);
-                v["default_spoke"] = "rust".into();
+                v["default_spoke"] = "sql-planned".into();
             })
             .is_err()
         );
