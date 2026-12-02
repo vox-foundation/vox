@@ -10,6 +10,61 @@ use crate::corpus::{self, MixConfigSchema, MixRunOptions};
 /// Relative path from workspace root to mix configuration.
 pub const MIX_CONFIG_REL: &str = "mens/config/mix.yaml";
 
+/// Declarative prefixes for gitignored generated corpus outputs that are valid
+/// fail-closed (`optional: false`) mix sources on a clean CI checkout before
+/// generation runs.
+const DECLARED_GENERATED_DIR_PREFIXES: &[&str] = &[
+    "target/dogfood/",
+    "target/dogfood_v7/",
+    "target/dogfood_v97/",
+];
+
+/// Whether `path` names a declared gitignored generated corpus artifact
+/// (`target/dogfood/...`, `target/dogfood_v7/...`, `target/dogfood_v97/...`,
+/// `mens/data/train_mixed_*.jsonl`, or `mens/data/mix_sources/*.jsonl`).
+///
+/// Used by clean-checkout validation so fail-closed (`optional: false`) mix
+/// configs pass in CI without committed `.gitignore`d artifacts while still
+/// rejecting typos, absolute paths, path traversals, and undeclared paths.
+#[must_use]
+pub fn is_declared_generated_mix_source(path: &str) -> bool {
+    let trimmed = path.trim().replace('\\', "/");
+    let normalized = trimmed.strip_prefix("./").unwrap_or(&trimmed);
+    if normalized.is_empty()
+        || normalized.starts_with('/')
+        || (normalized.len() >= 2
+            && normalized.as_bytes()[0].is_ascii_alphabetic()
+            && normalized.as_bytes()[1] == b':')
+        || normalized.contains("//")
+        || normalized.split('/').any(|seg| seg == "..")
+    {
+        return false;
+    }
+
+    if !normalized.ends_with(".jsonl") {
+        return false;
+    }
+
+    for prefix in DECLARED_GENERATED_DIR_PREFIXES {
+        if let Some(rest) = normalized.strip_prefix(prefix) {
+            return rest
+                .rsplit('/')
+                .next()
+                .is_some_and(|file| file.len() > ".jsonl".len());
+        }
+    }
+
+    if let Some(rest) = normalized.strip_prefix("mens/data/train_mixed_") {
+        return !rest.contains('/') && rest.len() > ".jsonl".len();
+    }
+
+    if let Some(rest) = normalized.strip_prefix("mens/data/mix_sources/") {
+        return !rest.contains('/') && rest.len() > ".jsonl".len();
+    }
+
+    false
+}
+
 /// Whether two paths name the same location (canonicalized when both exist, lexical otherwise).
 fn same_location(a: &Path, b: &Path) -> bool {
     if a == b {
@@ -577,6 +632,22 @@ mod tests {
         );
     }
 
+    fn assert_mix_config_clean_checkout_valid(ws: &Path, config_rel: &str) {
+        let mix_yaml = ws.join(config_rel);
+        let config = crate::corpus::MixConfigSchema::load(&mix_yaml)
+            .unwrap_or_else(|e| panic!("failed to load {config_rel}: {e:#}"));
+        for source in &config.sources {
+            if !source.optional {
+                assert!(
+                    ws.join(&source.path).is_file()
+                        || is_declared_generated_mix_source(&source.path),
+                    "{config_rel}: required source path `{}` must exist or be a declared generated corpus artifact",
+                    source.path
+                );
+            }
+        }
+    }
+
     #[test]
     fn test_mix_config_paths_valid() {
         let ws = crate::training::contract::find_workspace_root().unwrap();
@@ -586,19 +657,76 @@ mod tests {
             config.sources.iter().any(|s| !s.optional),
             "mix.yaml must declare at least one fail-closed (optional: false) primary source"
         );
-        for source in config.sources {
-            if !source.optional {
-                // Generated corpus artifacts (`vox mens corpus pairs` or `vox-ml-cli corpus build-v7`)
-                // are gitignored on clean CI checkouts while remaining fail-closed at mix runtime.
-                let is_generated_corpus_artifact = source.path == "target/dogfood/train.jsonl"
-                    || (source.path.starts_with("mens/data/mix_sources/v7_")
-                        && source.path.ends_with(".jsonl"));
+        assert_mix_config_clean_checkout_valid(&ws, MIX_CONFIG_REL);
+    }
+
+    #[test]
+    fn spoke_mix_configs_pass_clean_checkout_validation() {
+        let ws = crate::training::contract::find_workspace_root().unwrap();
+        for config_rel in [
+            "mens/config/mix-rust.yaml",
+            "mens/config/mix-harness.yaml",
+            "mens/config/mix-tool-selection.yaml",
+            "mens/config/mix-argument-generation.yaml",
+        ] {
+            let mix_yaml = ws.join(config_rel);
+            let config = crate::corpus::MixConfigSchema::load(&mix_yaml)
+                .unwrap_or_else(|e| panic!("failed to load {config_rel}: {e:#}"));
+            assert!(
+                !config.sources.is_empty(),
+                "{config_rel} must declare at least one source"
+            );
+            assert_mix_config_clean_checkout_valid(&ws, config_rel);
+            for source in &config.sources {
                 assert!(
-                    ws.join(&source.path).is_file() || is_generated_corpus_artifact,
-                    "Source path {} must exist or be a declared generated corpus artifact if not optional",
+                    ws.join(&source.path).is_file()
+                        || is_declared_generated_mix_source(&source.path),
+                    "{config_rel}: source path `{}` must exist or be a declared generated corpus artifact",
                     source.path
                 );
             }
+        }
+    }
+
+    #[test]
+    fn declared_generated_mix_source_registry_accepts_known_and_rejects_bogus() {
+        for valid in [
+            "target/dogfood/train.jsonl",
+            "target/dogfood/rust_authoring.validated.jsonl",
+            "target/dogfood/sub/shard.jsonl",
+            "target/dogfood_v7/v7_codegen.jsonl",
+            "target/dogfood_v97/v97_train.jsonl",
+            "mens/data/train_mixed_rust.jsonl",
+            "mens/data/train_mixed_harness.jsonl",
+            "mens/data/mix_sources/tool_selection_synth.jsonl",
+            "mens/data/mix_sources/argument_generation_synth.jsonl",
+            "./target/dogfood/train.jsonl",
+            r"target\dogfood\rust_authoring.validated.jsonl",
+        ] {
+            assert!(
+                is_declared_generated_mix_source(valid),
+                "expected `{valid}` to be recognized as a declared generated mix source"
+            );
+        }
+
+        for bogus in [
+            "",
+            "mens/data/typo_missing.jsonl",
+            "mens/data/train_mixed_.jsonl",
+            "mens/data/mix_sources/.jsonl",
+            "mens/data/mix_sources/nested/extra.jsonl",
+            "mens/data/mix_sources/not_jsonl.txt",
+            "target/other/train.jsonl",
+            "target/dogfood/.jsonl",
+            "target/dogfood/../secret.jsonl",
+            "/Users/dev/vox/target/dogfood/train.jsonl",
+            r"C:\Users\dev\vox\target\dogfood\train.jsonl",
+            "crates/vox-corpus/src/lib.rs",
+        ] {
+            assert!(
+                !is_declared_generated_mix_source(bogus),
+                "expected `{bogus}` to be rejected as an undeclared/bogus mix source"
+            );
         }
     }
 

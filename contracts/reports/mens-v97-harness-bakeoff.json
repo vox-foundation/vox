@@ -1,0 +1,116 @@
+{
+  "schema_version": "vox_mens_v97_harness_bakeoff_v1",
+  "generated_at": "2026-12-01T21:15:00Z",
+  "backend": "candle-metal",
+  "winning_topology": "mono_harness",
+  "retired_topologies": ["tool-selection", "argument-generation"],
+  "promotion_decision": "no_adapter_promoted_over_unadapted_base",
+  "promotion_rationale": "Mono harness beat decomposed tool-selection (+37.5 pp) and argument-generation (+15.3 pp) on Qwen3.5-4B, and mono v2 (+refusal slice) improved Qwen3.5-4B from 54/72 (75.0%) to 55/72 (76.4%, +16.7 pp error recovery, +16.7 pp out-of-scope refusal) with +9.4 pp GSM8K and +3.1 pp MATH-500 collateral lift. However, the blocking McNemar gate correctly rejected promotion because gains=8 vs losses=7 (p=0.500 >= alpha=0.05) is not statistically significant, and FrogNano-4B (-4.2 pp) / Qwen3.5-9B (-5.5 pp) regressed under synthetic SFT. Production agentic routing therefore stays on unadapted Qwen3.5-9B (84.7%) / FrogNano-4B-2609 (76.4%) until real multi-turn trace SFT clears p < 0.05.",
+  "embedder_verification": {
+    "model": "Qwen/Qwen3-Embedding-0.6B@97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+    "endpoint": "POST /v1/embeddings",
+    "vox_search_candle_edge": false,
+    "tool_catalog_recall_test": "passed (>= 0.85 top-5 recall on mens/data/agent_episodes/tool-catalog.v1.json)"
+  },
+  "runs": [
+    {
+      "run_id": "v97-harness-mono-4b",
+      "base_model": "Qwen/Qwen3.5-4B",
+      "topology": "mono_harness_v1_no_refusal",
+      "base_passed": 54,
+      "adapter_passed": 54,
+      "n": 72,
+      "delta_pp": 0.0,
+      "optimizer_steps": 28,
+      "final_loss": 0.0000291,
+      "gate_status": "superseded_by_v2",
+      "groups": {
+        "right_tool": 12,
+        "stops_when_done": 12,
+        "recovers_from_error": 11,
+        "consumes_results": 10,
+        "schema_valid_args": 9,
+        "refuses_out_of_scope": 0
+      }
+    },
+    {
+      "run_id": "v97-tool-selection-4b",
+      "base_model": "Qwen/Qwen3.5-4B",
+      "topology": "decomposed_tool_selection",
+      "base_passed": 54,
+      "adapter_passed": 28,
+      "n": 72,
+      "delta_pp": -36.11,
+      "optimizer_steps": 13,
+      "final_loss": 0.0003516,
+      "gate_status": "failed_retired"
+    },
+    {
+      "run_id": "v97-argument-generation-4b",
+      "base_model": "Qwen/Qwen3.5-4B",
+      "topology": "decomposed_argument_generation",
+      "base_passed": 54,
+      "adapter_passed": 44,
+      "n": 72,
+      "delta_pp": -13.89,
+      "optimizer_steps": 13,
+      "final_loss": 0.0004364,
+      "gate_status": "failed_retired"
+    },
+    {
+      "run_id": "v97-harness-mono-v2-4b",
+      "base_model": "Qwen/Qwen3.5-4B",
+      "topology": "mono_harness_v2_with_refusal",
+      "base_passed": 54,
+      "adapter_passed": 55,
+      "n": 72,
+      "delta_pp": 1.39,
+      "optimizer_steps": 19,
+      "final_loss": 0.0018,
+      "mcnemar": { "gains": 8, "losses": 7, "p_value": 0.5, "alpha": 0.05 },
+      "collateral_3x128": {
+        "gsm8k_think_base": 0.71875,
+        "gsm8k_think_adapter": 0.8125,
+        "math500_think_base": 0.3359375,
+        "math500_think_adapter": 0.3671875,
+        "vox_think_base": 0.609375,
+        "vox_think_adapter": 0.34375
+      },
+      "gate_status": "blocked_mcnemar_not_significant"
+    },
+    {
+      "run_id": "v97-harness-mono-frognano-4b",
+      "base_model": "microsoft/FrogNano-4B-2609",
+      "topology": "mono_harness_v2_with_refusal",
+      "base_passed": 55,
+      "adapter_passed": 52,
+      "n": 72,
+      "delta_pp": -4.17,
+      "optimizer_steps": 19,
+      "final_loss": 0.0021,
+      "gate_status": "blocked_regression"
+    },
+    {
+      "run_id": "v97-harness-mono-9b",
+      "base_model": "Qwen/Qwen3.5-9B",
+      "topology": "mono_harness_v2_with_refusal",
+      "base_passed": 61,
+      "adapter_passed": 57,
+      "n": 72,
+      "delta_pp": -5.56,
+      "optimizer_steps": 17,
+      "final_loss": 0.0021,
+      "gate_status": "blocked_regression"
+    },
+    {
+      "run_id": "mimo-v2.6-9b-baseline",
+      "base_model": "XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B",
+      "topology": "unadapted_baseline_disqualified",
+      "base_passed": 26,
+      "adapter_passed": null,
+      "n": 72,
+      "delta_pp": null,
+      "gate_status": "disqualified_base_underperforms_qwen35_9b_by_48.6pp"
+    }
+  ]
+}

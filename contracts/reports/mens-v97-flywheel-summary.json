@@ -1,0 +1,60 @@
+{
+  "schema_version": "vox_mens_v97_flywheel_summary_v1",
+  "milestone": "v9.7",
+  "workstream": "mens-spokes-and-prefix-eval-v97",
+  "completed_at": "2026-12-01T23:58:00Z",
+  "phases_completed": ["570", "571", "572", "573", "574", "575"],
+  "requirements_completed": 24,
+  "requirements_total": 24,
+  "highlights": {
+    "phase_570_prefix_kv": {
+      "report": "contracts/reports/mens-prefix-kv-benchmark-v97.json",
+      "greedy_parity": "12/12 (100% bit-exact)",
+      "prefix_tokens_reused": 7680,
+      "p50_latency_ms_cold": 1822,
+      "p50_latency_ms_warm": 1168,
+      "p50_speedup_pct": -35.89,
+      "p50_speedup_factor": 1.56,
+      "checkpoint_key_invariance": "preserved (febfd976...)"
+    },
+    "phase_571_spoke_gate_engine": {
+      "three_axis_stamping": true,
+      "salvage_cases_passed": "22/22 (100%)",
+      "rust_bench_items": 40,
+      "heldout_firewall_suites": 8,
+      "blocking_spoke_gates": ["mens/config/eval-gates-rust.yaml", "mens/config/eval-gates-agents.yaml"]
+    },
+    "phase_572_corpora_and_baselines": {
+      "rust_corpus_provenance": "contracts/reports/mens-rust-corpus-v97-provenance.json",
+      "rust_curated_rows": 5500,
+      "harness_corpus_provenance": "contracts/reports/mens-harness-corpus-v97-provenance.json",
+      "harness_mono_rows": 3500,
+      "baselines_report": "contracts/reports/mens-v97-spoke-baselines.json",
+      "unadapted_leaders": {
+        "agent_episodes_9b": "Qwen/Qwen3.5-9B (61/72 = 84.7%)",
+        "agent_episodes_4b": "microsoft/FrogNano-4B-2609 (55/72 = 76.4%)",
+        "rust_bench_9b": "Qwen/Qwen3.5-9B (30/40 = 75.0%)",
+        "rust_bench_4b": "microsoft/FrogNano-4B-2609 (22/40 = 55.0%)",
+        "disqualified_challenger": "XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B (26/72 = 36.1% agents, 17/40 = 42.5% rust)"
+      }
+    },
+    "phase_573_harness_bakeoff": {
+      "report": "contracts/reports/mens-v97-harness-bakeoff.json",
+      "winning_topology": "mono_harness",
+      "retired_topologies": ["tool-selection", "argument-generation"],
+      "best_adapter": "v97-harness-mono-v2-4b (55/72 = 76.4%, +1.4pp, +9.4pp GSM8K, +3.1pp MATH-500; held by blocking McNemar p=0.50 >= 0.05)",
+      "embedder_wired": "Qwen/Qwen3-Embedding-0.6B@97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3 (/v1/embeddings + vox-search ToolRetriever)"
+    },
+    "phase_574_rust_spoke": {
+      "report": "contracts/reports/mens-v97-rust-spoke-summary.json",
+      "qwen35_4b_adapter": "16/40 (40.0%, -10.0pp, blocked by McNemar p=0.984)",
+      "qwen35_9b_adapter": "23/40 (57.5%, -17.5pp, blocked by McNemar p=0.994)",
+      "diagnosis": "Workspace-mined crate struct fragments regressed standalone algorithmic Rust; next iteration requires exec-verified standalone Rust function+test SFT."
+    },
+    "phase_575_hub_sync_and_docs": {
+      "non_clobbering_spokes_layout": "spokes/<spoke>/ (distribute_merged=false, spoke-<sp>-v<N> tags, MIT NOTICE.md attribution)",
+      "hub_vox_lang_rungs_preserved": "5/5 in_sync & passed (zero regressed spoke adapters pushed)",
+      "docs_lint": "vox-doc-pipeline --lint-only clean (0 hard errors)"
+    }
+  }
+}

@@ -17,6 +17,157 @@ use std::path::Path;
 use vox_eval::qwen_reasoning;
 use vox_eval::reasoning_bench::{BenchOutcome, ReasoningItem, SLICE_SIZE, load_slice};
 
+/// Additive per-call timing fields returned by `run_inference` (`ML_BACKEND_REVISION = 4`).
+/// Every field is `Option<...>` with `#[serde(default)]` so responses from older plugins
+/// or legacy `.ckpt.jsonl` lines deserialize cleanly as `None` rather than bogus zeros.
+#[derive(Debug, Clone, Default, PartialEq, serde::Deserialize, serde::Serialize)]
+pub(crate) struct InferenceTimingWire {
+    #[serde(default)]
+    pub(crate) prompt_tokens: Option<usize>,
+    #[serde(default)]
+    pub(crate) completion_tokens: Option<usize>,
+    #[serde(default)]
+    pub(crate) prefill_ms: Option<u64>,
+    #[serde(default)]
+    pub(crate) decode_ms: Option<u64>,
+    #[serde(default)]
+    pub(crate) total_ms: Option<u64>,
+    #[serde(default)]
+    pub(crate) prefill_tok_s: Option<f64>,
+    #[serde(default)]
+    pub(crate) decode_tok_s: Option<f64>,
+    #[serde(default)]
+    pub(crate) stop_reason: Option<String>,
+    #[serde(default)]
+    pub(crate) kv_prefix_cache_hit_tokens: Option<usize>,
+}
+
+/// Deserialize additive timing fields from a raw `run_inference` JSON response.
+/// Missing or unparseable fields yield `None`, never fabricated zeros.
+pub(crate) fn parse_inference_timing(resp: &str) -> InferenceTimingWire {
+    serde_json::from_str::<InferenceTimingWire>(resp).unwrap_or_default()
+}
+
+/// Aggregated timing and prefix-cache telemetry segregated by checkpoint hits
+/// (`cached_items`) vs live inference calls (`generated_items`).
+///
+/// Throughput, latency percentiles, prefix-cache hits, and truncation rate are
+/// computed strictly over `generated_items`, and stay `None` when no live items
+/// carried those fields (e.g. legacy plugins or 100%-cached resumes).
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct EvalTimingSummary {
+    pub(crate) model_load_ms: Option<u64>,
+    pub(crate) total_wall_ms: Option<u64>,
+    pub(crate) cached_items: usize,
+    pub(crate) generated_items: usize,
+    pub(crate) mean_decode_tok_s: Option<f64>,
+    pub(crate) p50_total_ms: Option<u64>,
+    pub(crate) p95_total_ms: Option<u64>,
+    pub(crate) total_prefix_cache_hit_tokens: Option<usize>,
+    pub(crate) truncation_rate: Option<f64>,
+}
+
+/// Nearest-rank percentile over a sorted non-empty `u64` slice (`pct` in `0.0..=100.0`).
+fn percentile_u64(sorted: &[u64], pct: f64) -> Option<u64> {
+    if sorted.is_empty() {
+        return None;
+    }
+    let rank = ((pct / 100.0) * sorted.len() as f64).ceil().max(1.0) as usize;
+    Some(sorted[(rank - 1).min(sorted.len() - 1)])
+}
+
+/// Accumulates per-call wire timing while segregating `.ckpt.jsonl` hits from live generations.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct EvalTimingAccumulator {
+    cached_items: usize,
+    generated_items: usize,
+    decode_tok_s: Vec<f64>,
+    total_ms: Vec<u64>,
+    prefix_hits_seen: bool,
+    prefix_hits_sum: usize,
+    stop_reason_seen: usize,
+    truncated_count: usize,
+}
+
+impl EvalTimingAccumulator {
+    /// Record an item served from `.ckpt.jsonl` (excluded from live latency/throughput stats).
+    pub(crate) fn record_cached(&mut self) {
+        self.cached_items += 1;
+    }
+
+    /// Record a live `run_inference` generation with its parsed additive wire fields.
+    pub(crate) fn record_generated(&mut self, wire: &InferenceTimingWire) {
+        self.generated_items += 1;
+        if let Some(dts) = wire.decode_tok_s
+            && dts.is_finite()
+        {
+            self.decode_tok_s.push(dts);
+        }
+        if let Some(tms) = wire.total_ms {
+            self.total_ms.push(tms);
+        }
+        if let Some(hits) = wire.kv_prefix_cache_hit_tokens {
+            self.prefix_hits_seen = true;
+            self.prefix_hits_sum = self.prefix_hits_sum.saturating_add(hits);
+        }
+        if let Some(ref reason) = wire.stop_reason {
+            self.stop_reason_seen += 1;
+            if reason == "max_tokens" {
+                self.truncated_count += 1;
+            }
+        }
+    }
+
+    /// Merge another accumulator (e.g. across multiple slices on the same model side).
+    #[allow(dead_code)]
+    pub(crate) fn merge(&mut self, other: EvalTimingAccumulator) {
+        self.cached_items += other.cached_items;
+        self.generated_items += other.generated_items;
+        self.decode_tok_s.extend(other.decode_tok_s);
+        self.total_ms.extend(other.total_ms);
+        if other.prefix_hits_seen {
+            self.prefix_hits_seen = true;
+            self.prefix_hits_sum = self.prefix_hits_sum.saturating_add(other.prefix_hits_sum);
+        }
+        self.stop_reason_seen += other.stop_reason_seen;
+        self.truncated_count += other.truncated_count;
+    }
+
+    /// Finalize into an [`EvalTimingSummary`].
+    pub(crate) fn finish(
+        mut self,
+        model_load_ms: Option<u64>,
+        total_wall_ms: Option<u64>,
+    ) -> EvalTimingSummary {
+        let mean_decode_tok_s = if self.decode_tok_s.is_empty() {
+            None
+        } else {
+            let sum: f64 = self.decode_tok_s.iter().sum();
+            Some(sum / self.decode_tok_s.len() as f64)
+        };
+        self.total_ms.sort_unstable();
+        let p50_total_ms = percentile_u64(&self.total_ms, 50.0);
+        let p95_total_ms = percentile_u64(&self.total_ms, 95.0);
+        let total_prefix_cache_hit_tokens = self.prefix_hits_seen.then_some(self.prefix_hits_sum);
+        let truncation_rate = if self.stop_reason_seen > 0 {
+            Some(self.truncated_count as f64 / self.stop_reason_seen as f64)
+        } else {
+            None
+        };
+        EvalTimingSummary {
+            model_load_ms,
+            total_wall_ms,
+            cached_items: self.cached_items,
+            generated_items: self.generated_items,
+            mean_decode_tok_s,
+            p50_total_ms,
+            p95_total_ms,
+            total_prefix_cache_hit_tokens,
+            truncation_rate,
+        }
+    }
+}
+
 /// Accuracy and think-initiation for one reasoning bench.
 #[derive(Debug, Clone)]
 pub(crate) struct ReasoningReport {
@@ -101,14 +252,14 @@ pub(crate) fn score_reasoning_file_with_settings(
             ));
         }
     };
-    let (outcome, rows) =
+    let (outcome, rows, timing) =
         match run_backend(bench, &items, adapter, settings, ck_root, force_restart) {
             Ok(done) => done,
             Err(e) => {
                 return Err(fail_closed(bench, adapter, &format!("{e:#}"), items.len()));
             }
         };
-    write_outcome(bench, adapter, &outcome, &rows)?;
+    write_outcome(bench, adapter, &outcome, &rows, Some(&timing))?;
     report_of(bench, outcome, rows)
 }
 
@@ -144,7 +295,8 @@ pub(crate) fn score_base_file_with_settings(
     let items = load_slice(items_path, SLICE_SIZE)
         .map_err(|e| anyhow::anyhow!("reasoning bench '{bench}': loading slice: {e}"))?;
     let ck_root = Path::new(super::item_checkpoint::REASONING_CHECKPOINT_ROOT);
-    let (outcome, rows) = run_backend(bench, &items, base, settings, ck_root, force_restart)?;
+    let (outcome, rows, _timing) =
+        run_backend(bench, &items, base, settings, ck_root, force_restart)?;
     report_of(bench, outcome, rows).with_context(|| format!("base {}", base.display()))
 }
 
@@ -155,7 +307,7 @@ fn fail_closed(bench: &str, adapter: &Path, detail: &str, n_requested: usize) ->
         reason: reason.clone(),
         n_requested,
     };
-    match write_outcome(bench, adapter, &outcome, &[]) {
+    match write_outcome(bench, adapter, &outcome, &[], None) {
         Ok(()) => anyhow::anyhow!("reasoning bench '{bench}' not scored: {reason}"),
         Err(e) => anyhow::anyhow!(
             "reasoning bench '{bench}' not scored: {reason} (the not_scored report could not be written: {e})"
@@ -208,9 +360,10 @@ fn run_backend(
     settings: &vox_eval::decode_protocol::DecodeSettings,
     ck_root: &Path,
     force_restart: bool,
-) -> Result<(BenchOutcome, Vec<Row>)> {
-    with_backend(adapter, false, |infer| {
-        score_slice_checkpointed(
+) -> Result<(BenchOutcome, Vec<Row>, EvalTimingSummary)> {
+    let wall_start = std::time::Instant::now();
+    let (inner, model_load_ms) = with_backend_timed(adapter, false, |infer| {
+        score_slice_checkpointed_timed(
             ck_root,
             adapter,
             bench,
@@ -219,7 +372,10 @@ fn run_backend(
             force_restart,
             infer,
         )
-    })?
+    })?;
+    let (outcome, rows, acc) = inner?;
+    let summary = acc.finish(model_load_ms, Some(wall_start.elapsed().as_millis() as u64));
+    Ok((outcome, rows, summary))
 }
 
 /// Run `f` with an inference function for `model_dir` on the selected backend.
@@ -232,6 +388,15 @@ pub(crate) fn with_backend<T>(
     eager: bool,
     f: impl FnOnce(&mut dyn FnMut(&str) -> Result<String>) -> T,
 ) -> Result<T> {
+    with_backend_timed(model_dir, eager, f).map(|(out, _)| out)
+}
+
+/// Same as [`with_backend`], also returning `model_load_ms` (`None` if lazy loading never triggered).
+pub(crate) fn with_backend_timed<T>(
+    model_dir: &Path,
+    eager: bool,
+    f: impl FnOnce(&mut dyn FnMut(&str) -> Result<String>) -> T,
+) -> Result<(T, Option<u64>)> {
     let plugin_id = vox_populi::mens::select_mens_backend(
         vox_populi::mens::DeviceKind::Best,
         &vox_plugin_host::probe(),
@@ -244,11 +409,15 @@ pub(crate) fn with_backend<T>(
         .as_ml_backend()
         .into_option()
         .ok_or_else(|| anyhow::anyhow!("{plugin_id} plugin does not provide MlBackend"))?;
-    let load = || {
-        backend
+    let model_load_ms = std::cell::Cell::new(None::<u64>);
+    let load = || -> Result<_> {
+        let t0 = std::time::Instant::now();
+        let h = backend
             .load_model(model_dir.to_string_lossy().as_ref().into())
             .into_result()
-            .map_err(|e| anyhow::anyhow!("load_model({}): {e}", model_dir.display()))
+            .map_err(|e| anyhow::anyhow!("load_model({}): {e}", model_dir.display()))?;
+        model_load_ms.set(Some(t0.elapsed().as_millis() as u64));
+        Ok(h)
     };
     let mut handle = if eager { Some(load()?) } else { None };
     let out = {
@@ -270,7 +439,7 @@ pub(crate) fn with_backend<T>(
     {
         eprintln!("warning: unload_model({}): {e}", model_dir.display());
     }
-    Ok(out)
+    Ok((out, model_load_ms.get()))
 }
 
 /// [`score_loaded`] through the shared per-item checkpoint for this model,
@@ -285,6 +454,29 @@ pub(crate) fn score_slice_checkpointed(
     force_restart: bool,
     infer: &mut dyn FnMut(&str) -> Result<String>,
 ) -> Result<(BenchOutcome, Vec<Row>)> {
+    let (outcome, rows, _timing) = score_slice_checkpointed_timed(
+        ck_root,
+        model_dir,
+        bench,
+        items,
+        settings,
+        force_restart,
+        infer,
+    )?;
+    Ok((outcome, rows))
+}
+
+/// Same as [`score_slice_checkpointed`], also returning an [`EvalTimingAccumulator`]
+/// segregating pre-existing checkpoint hits from live generations.
+pub(crate) fn score_slice_checkpointed_timed(
+    ck_root: &Path,
+    model_dir: &Path,
+    bench: &str,
+    items: &[ReasoningItem],
+    settings: &vox_eval::decode_protocol::DecodeSettings,
+    force_restart: bool,
+    infer: &mut dyn FnMut(&str) -> Result<String>,
+) -> Result<(BenchOutcome, Vec<Row>, EvalTimingAccumulator)> {
     let mut ck = super::item_checkpoint::reasoning_checkpoint(
         ck_root,
         model_dir,
@@ -301,16 +493,33 @@ pub(crate) fn score_slice_checkpointed(
             model_dir.display()
         );
     }
-    let pending: Vec<String> = items
-        .iter()
-        .map(|i| prompt_request(i, settings.max_tokens))
-        .filter(|p| !ck.has(p))
-        .collect();
+    let mut initially_cached: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut pending: Vec<String> = Vec::new();
+    for item in items {
+        let p = prompt_request(item, settings.max_tokens);
+        if ck.has(&p) {
+            initially_cached.insert(p);
+        } else {
+            pending.push(p);
+        }
+    }
     let size = parse_batch_size(batch_size_env().as_deref())?;
     let max_width = verified_batch_width(Path::new(DECODE_IDENTITY), &settings.protocol)?;
     decode_batched(bench, &pending, size, max_width, &mut ck, infer)?;
-    let mut via_ck = |prompt_json: &str| ck.infer(prompt_json, infer);
-    Ok(score_loaded(bench, items, settings.max_tokens, &mut via_ck))
+    let mut timing = EvalTimingAccumulator::default();
+    let mut via_ck = |prompt_json: &str| {
+        let res = ck.infer(prompt_json, infer);
+        if let Ok(ref resp) = res {
+            if initially_cached.contains(prompt_json) {
+                timing.record_cached();
+            } else {
+                timing.record_generated(&parse_inference_timing(resp));
+            }
+        }
+        res
+    };
+    let (outcome, rows) = score_loaded(bench, items, settings.max_tokens, &mut via_ck);
+    Ok((outcome, rows, timing))
 }
 
 /// Controls whether [`decode_stream`] continues consuming batch responses or cancels the stream.
@@ -690,12 +899,21 @@ pub(crate) fn score_loaded(
 
 /// Write `reasoning_report.json` for any outcome. The adapter directory must
 /// already exist; `std::fs::write` truncates, so an older report is replaced.
-fn write_outcome(bench: &str, adapter: &Path, outcome: &BenchOutcome, rows: &[Row]) -> Result<()> {
+fn write_outcome(
+    bench: &str,
+    adapter: &Path,
+    outcome: &BenchOutcome,
+    rows: &[Row],
+    timing: Option<&EvalTimingSummary>,
+) -> Result<()> {
     let out_dir = adapter.join("collateral_eval").join(bench);
     std::fs::create_dir_all(&out_dir)?;
     let mut body = outcome.to_json();
     if let Some(map) = body.as_object_mut() {
         map.insert("benchmark".to_string(), serde_json::json!(bench));
+        if let Some(t) = timing {
+            map.insert("timing".to_string(), serde_json::to_value(t)?);
+        }
         if matches!(outcome, BenchOutcome::Scored(_)) {
             let items: Vec<_> = rows
                 .iter()
@@ -1090,7 +1308,7 @@ mod tests {
             think_initiation_rate: 1.0,
             n: 32,
         });
-        write_outcome("gsm8k_think", adapter.path(), &scored, &[]).expect("write scored");
+        write_outcome("gsm8k_think", adapter.path(), &scored, &[], None).expect("write scored");
         let before = read_report(adapter.path(), "gsm8k_think");
         assert_eq!(before["status"], "scored");
         assert_eq!(before["accuracy"].as_f64(), Some(0.9));
@@ -1099,7 +1317,8 @@ mod tests {
             reason: "scored 0 of 32 items: model went away".to_string(),
             n_requested: 32,
         };
-        write_outcome("gsm8k_think", adapter.path(), &not_scored, &[]).expect("write not scored");
+        write_outcome("gsm8k_think", adapter.path(), &not_scored, &[], None)
+            .expect("write not scored");
         let after = read_report(adapter.path(), "gsm8k_think");
         assert_eq!(after["status"], "not_scored");
         assert_eq!(after["n"], 0);
@@ -1429,5 +1648,184 @@ mod tests {
         let body = guard.as_ref().unwrap();
         assert_eq!(body["batch_size"], 16);
         assert_eq!(body["max_batch_size"], 16);
+    }
+
+    #[test]
+    fn eval_timing_summary_handles_legacy_plugin_as_none_and_segregates_cached_vs_generated() {
+        // Legacy plugin response lacking all additive timing fields must yield None, never bogus zeros.
+        let legacy = parse_inference_timing(r#"{"generated_text":"ok","prompt_tokens":42}"#);
+        assert_eq!(legacy.prompt_tokens, Some(42));
+        assert_eq!(legacy.completion_tokens, None);
+        assert_eq!(legacy.prefill_ms, None);
+        assert_eq!(legacy.decode_ms, None);
+        assert_eq!(legacy.total_ms, None);
+        assert_eq!(legacy.prefill_tok_s, None);
+        assert_eq!(legacy.decode_tok_s, None);
+        assert_eq!(legacy.stop_reason, None);
+        assert_eq!(legacy.kv_prefix_cache_hit_tokens, None);
+
+        let mut legacy_acc = EvalTimingAccumulator::default();
+        legacy_acc.record_cached();
+        legacy_acc.record_generated(&legacy);
+        let legacy_summary = legacy_acc.finish(Some(150), Some(200));
+        assert_eq!(legacy_summary.cached_items, 1);
+        assert_eq!(legacy_summary.generated_items, 1);
+        assert_eq!(legacy_summary.mean_decode_tok_s, None);
+        assert_eq!(legacy_summary.p50_total_ms, None);
+        assert_eq!(legacy_summary.p95_total_ms, None);
+        assert_eq!(legacy_summary.total_prefix_cache_hit_tokens, None);
+        assert_eq!(legacy_summary.truncation_rate, None);
+
+        // Modern plugin responses segregate cached hits from live generations.
+        let mut acc = EvalTimingAccumulator::default();
+        acc.record_cached();
+        acc.record_cached();
+        let live_1 = parse_inference_timing(
+            r#"{"generated_text":"a","prompt_tokens":100,"completion_tokens":20,"prefill_ms":10,"decode_ms":100,"total_ms":110,"prefill_tok_s":10000.0,"decode_tok_s":200.0,"stop_reason":"eos","kv_prefix_cache_hit_tokens":64}"#,
+        );
+        let live_2 = parse_inference_timing(
+            r#"{"generated_text":"b","prompt_tokens":100,"completion_tokens":40,"prefill_ms":20,"decode_ms":380,"total_ms":400,"prefill_tok_s":5000.0,"decode_tok_s":100.0,"stop_reason":"max_tokens","kv_prefix_cache_hit_tokens":128}"#,
+        );
+        acc.record_generated(&live_1);
+        acc.record_generated(&live_2);
+        let summary = acc.finish(Some(500), Some(1010));
+        assert_eq!(summary.model_load_ms, Some(500));
+        assert_eq!(summary.total_wall_ms, Some(1010));
+        assert_eq!(summary.cached_items, 2);
+        assert_eq!(summary.generated_items, 2);
+        assert!((summary.mean_decode_tok_s.unwrap() - 150.0).abs() < 1e-9);
+        assert_eq!(summary.p50_total_ms, Some(110));
+        assert_eq!(summary.p95_total_ms, Some(400));
+        assert_eq!(summary.total_prefix_cache_hit_tokens, Some(192));
+        assert!((summary.truncation_rate.unwrap() - 0.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn score_slice_checkpointed_timed_segregates_cached_and_generated_items() {
+        let root = ck_root();
+        let model = tempfile::tempdir().expect("model");
+        let items = vec![
+            ReasoningItem {
+                id: "q0".into(),
+                question: "1+1?".into(),
+                answer: "2".into(),
+            },
+            ReasoningItem {
+                id: "q1".into(),
+                question: "2+2?".into(),
+                answer: "4".into(),
+            },
+        ];
+        let settings = vox_eval::decode_protocol::DecodeSettings::default();
+        let live_calls = std::cell::Cell::new(0usize);
+        let mut infer = |p: &str| -> Result<String> {
+            let v: serde_json::Value = serde_json::from_str(p)?;
+            if v.get("batch").is_some() {
+                anyhow::bail!("no batch");
+            }
+            live_calls.set(live_calls.get() + 1);
+            let ans = if v["prompt"].as_str().unwrap_or("").contains("1+1") {
+                "2"
+            } else {
+                "4"
+            };
+            Ok(serde_json::json!({
+                "generated_text": format!("<think>ok</think>\n\\boxed{{{ans}}}"),
+                "prompt_tokens": 80,
+                "completion_tokens": 12,
+                "prefill_ms": 5,
+                "decode_ms": 95,
+                "total_ms": 100,
+                "prefill_tok_s": 16000.0,
+                "decode_tok_s": 126.3,
+                "stop_reason": "eos",
+                "kv_prefix_cache_hit_tokens": 64
+            })
+            .to_string())
+        };
+
+        // First run: 0 cached, 2 generated.
+        let (out1, _, acc1) = score_slice_checkpointed_timed(
+            &root,
+            model.path(),
+            "syn",
+            &items,
+            &settings,
+            false,
+            &mut infer,
+        )
+        .expect("run 1");
+        assert!(matches!(out1, BenchOutcome::Scored(_)));
+        assert_eq!(live_calls.get(), 2);
+        let s1 = acc1.finish(None, None);
+        assert_eq!(s1.cached_items, 0);
+        assert_eq!(s1.generated_items, 2);
+        assert_eq!(s1.total_prefix_cache_hit_tokens, Some(128));
+        assert_eq!(s1.truncation_rate, Some(0.0));
+
+        // Second run: 2 cached, 0 generated (live metrics must be None).
+        let (out2, _, acc2) = score_slice_checkpointed_timed(
+            &root,
+            model.path(),
+            "syn",
+            &items,
+            &settings,
+            false,
+            &mut infer,
+        )
+        .expect("run 2");
+        assert!(matches!(out2, BenchOutcome::Scored(_)));
+        assert_eq!(live_calls.get(), 2);
+        let s2 = acc2.finish(None, None);
+        assert_eq!(s2.cached_items, 2);
+        assert_eq!(s2.generated_items, 0);
+        assert_eq!(s2.mean_decode_tok_s, None);
+        assert_eq!(s2.p50_total_ms, None);
+        assert_eq!(s2.p95_total_ms, None);
+        assert_eq!(s2.total_prefix_cache_hit_tokens, None);
+        assert_eq!(s2.truncation_rate, None);
+    }
+
+    #[test]
+    fn item_checkpoint_reasoning_inputs_hash_is_unchanged() {
+        use crate::commands::mens::item_checkpoint::{
+            ADAPTER_SERVING, hash_json, reasoning_inputs,
+        };
+        assert_eq!(ADAPTER_SERVING, "nf4_base_plus_lora_arm v2");
+        let model = serde_json::json!({ "snapshot": "/fixed/qwen3" });
+        let items = vec![
+            ReasoningItem {
+                id: "item-1".into(),
+                question: "What is 2+2?".into(),
+                answer: "4".into(),
+            },
+            ReasoningItem {
+                id: "item-2".into(),
+                question: "What is 3*5?".into(),
+                answer: "15".into(),
+            },
+            ReasoningItem {
+                id: "item-3".into(),
+                question: "Solve x: x - 1 = 0".into(),
+                answer: "1".into(),
+            },
+        ];
+        let settings = vox_eval::decode_protocol::DecodeSettings {
+            protocol: vox_eval::decode_protocol::DecodeProtocol::F32,
+            max_tokens: 2048,
+            temperature: 0.0,
+            seed: 0,
+            thinking: true,
+        };
+        let inputs = reasoning_inputs(&model, "gsm8k_think", &items, &settings);
+        let obj = inputs.as_object().expect("inputs object");
+        assert!(!obj.contains_key("prefix_cache"));
+        assert!(!obj.contains_key("timing"));
+        // Exact digest pinned by item_checkpoint::tests::the_f32_checkpoint_key_is_unchanged.
+        let key = hash_json(&inputs);
+        assert_eq!(
+            key,
+            "febfd9768573f761620373d72b53778b31a3ecd8fe8bb1944c7b4fd2a277e675"
+        );
     }
 }

@@ -1,15 +1,74 @@
-//! Compute agentic spoke eval metrics (JSON validity, known tool names) from model outputs.
+//! Compute agentic spoke eval metrics (JSON/XML tool-call validity, known tool names) from model outputs.
 use serde_json::Value;
 use std::path::Path;
 
-/// Returns true if the JSON value represents a valid tool call (has required keys).
+fn is_valid_args_value(v: &Value) -> bool {
+    match v {
+        Value::Object(_) => true,
+        Value::String(s) => serde_json::from_str::<Value>(s.trim())
+            .ok()
+            .is_some_and(|parsed| parsed.is_object()),
+        _ => false,
+    }
+}
+
+/// Extract the tool name from either a historical execution-log trace (`tool_name`) or a
+/// model-turn tool call (`name`, `tool`, `function.name`).
+#[must_use]
+pub fn extract_tool_name(val: &Value) -> Option<&str> {
+    let obj = val.as_object()?;
+    if let Some(func) = obj.get("function").and_then(Value::as_object) {
+        return func
+            .get("name")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+    }
+    obj.get("tool_name")
+        .or_else(|| obj.get("name"))
+        .or_else(|| obj.get("tool"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+}
+
+/// Returns true if the JSON value represents a valid tool call:
+/// - historical 4-key execution trace (`tool_name`, `arguments`, `result`, `success`),
+/// - model-turn JSON tool call (`name` / `tool_name` / `tool` + object `arguments` / `args` / `input`),
+/// - OpenAI `{"function": {"name", "arguments"}}`, or
+/// - `{"tool_calls": [...]}` wrapper with at least one valid call.
 pub fn is_valid_tool_call(val: &Value) -> bool {
     let Some(obj) = val.as_object() else {
         return false;
     };
-    ["tool_name", "arguments", "result", "success"]
+    if ["tool_name", "arguments", "result", "success"]
         .iter()
         .all(|k| obj.contains_key(*k))
+    {
+        return true;
+    }
+    if let Some(calls) = obj.get("tool_calls").and_then(Value::as_array) {
+        return !calls.is_empty() && calls.iter().all(is_valid_tool_call);
+    }
+    if let Some(func) = obj.get("function").and_then(Value::as_object) {
+        let has_name = func
+            .get("name")
+            .and_then(Value::as_str)
+            .is_some_and(|s| !s.trim().is_empty());
+        let has_args = func
+            .get("arguments")
+            .or_else(|| func.get("parameters"))
+            .or_else(|| func.get("input"))
+            .is_some_and(is_valid_args_value);
+        return has_name && has_args;
+    }
+    let has_name = extract_tool_name(val).is_some();
+    let has_args = obj
+        .get("arguments")
+        .or_else(|| obj.get("args"))
+        .or_else(|| obj.get("input"))
+        .is_some_and(is_valid_args_value);
+    has_name && has_args
 }
 
 /// Returns true if the tool name is in the known registry or starts with "vox ".
@@ -33,6 +92,29 @@ fn extract_json_block(s: &str) -> String {
         }
     }
     s.to_string()
+}
+
+/// Parse a string or structured JSON response into a tool-call JSON `Value`, supporting:
+/// - direct JSON objects/arrays and fenced ```json blocks,
+/// - `<tool_call>...</tool_call>` JSON and Qwen3.5 XML `<function=NAME><parameter=K>V</parameter></function>` envelopes,
+/// - post-`</think>` scoping (rejecting unclosed `<think>` truncations).
+fn parse_agentic_response(resp_val: &Value) -> Option<Value> {
+    let Some(s) = resp_val.as_str() else {
+        return Some(resp_val.clone());
+    };
+    if vox_eval::episode::has_unclosed_think(s) {
+        return None;
+    }
+    let region = vox_eval::qwen_reasoning::answer_region(s);
+    if region.is_empty() {
+        return None;
+    }
+    let extracted = extract_json_block(region);
+    if let Ok(parsed) = serde_json::from_str::<Value>(&extracted) {
+        return Some(parsed);
+    }
+    vox_eval::episode::parse_tool_call(s)
+        .map(|tc| serde_json::json!({ "name": tc.name, "arguments": tc.arguments }))
 }
 
 /// Compute agentic metrics (tool_call_valid_json_rate, tool_name_exists_rate) for
@@ -63,8 +145,10 @@ pub fn compute_agentic_spoke_metrics(input_jsonl: &Path) -> anyhow::Result<Optio
 
         let is_agentic = category == "agent_trace"
             || category == "tool_trace"
+            || category == "tool_call"
             || lane == "vox_dogfood_agent"
-            || lane == "vox_tooling";
+            || lane == "vox_tooling"
+            || lane == "vox_harness";
 
         if !is_agentic {
             continue;
@@ -72,25 +156,24 @@ pub fn compute_agentic_spoke_metrics(input_jsonl: &Path) -> anyhow::Result<Optio
 
         let response = val.get("response").or_else(|| val.get("output"));
         if let Some(resp_val) = response {
-            // Response could be a direct array/object or string containing JSON
-            let parsed_resp: Option<Value> = if resp_val.is_string() {
-                let s = resp_val.as_str().unwrap();
-                let extracted = extract_json_block(s);
-                serde_json::from_str(&extracted).ok()
-            } else {
-                Some(resp_val.clone())
-            };
+            let parsed_resp = parse_agentic_response(resp_val);
 
             if let Some(json_val) = parsed_resp {
-                if let Some(arr) = json_val.as_array() {
-                    for step in arr {
+                if let Some(arr) = json_val
+                    .as_array()
+                    .or_else(|| json_val.get("tool_calls").and_then(Value::as_array))
+                {
+                    if arr.is_empty() {
                         total_checks += 1;
-                        if is_valid_tool_call(step) {
-                            valid_json_count += 1;
-                            let tool_name =
-                                step.get("tool_name").and_then(|n| n.as_str()).unwrap_or("");
-                            if tool_name_exists(tool_name) {
-                                known_tool_count += 1;
+                    } else {
+                        for step in arr {
+                            total_checks += 1;
+                            if is_valid_tool_call(step) {
+                                valid_json_count += 1;
+                                let tool_name = extract_tool_name(step).unwrap_or("");
+                                if tool_name_exists(tool_name) {
+                                    known_tool_count += 1;
+                                }
                             }
                         }
                     }
@@ -98,17 +181,14 @@ pub fn compute_agentic_spoke_metrics(input_jsonl: &Path) -> anyhow::Result<Optio
                     total_checks += 1;
                     if is_valid_tool_call(&json_val) {
                         valid_json_count += 1;
-                        let tool_name = json_val
-                            .get("tool_name")
-                            .and_then(|n| n.as_str())
-                            .unwrap_or("");
+                        let tool_name = extract_tool_name(&json_val).unwrap_or("");
                         if tool_name_exists(tool_name) {
                             known_tool_count += 1;
                         }
                     }
                 }
             } else {
-                // If it fails to parse as JSON but was marked agentic, we count it as a failure
+                // If it fails to parse as JSON or XML tool call but was marked agentic, count as a failure
                 total_checks += 1;
             }
         }
@@ -139,6 +219,20 @@ mod tests {
             "success": true
         });
         assert!(is_valid_tool_call(&tc));
+
+        let model_turn = json!({
+            "name": "vox_skill_list",
+            "arguments": {}
+        });
+        assert!(is_valid_tool_call(&model_turn));
+
+        let openai_wrap = json!({
+            "function": {
+                "name": "vox_skill_list",
+                "arguments": "{}"
+            }
+        });
+        assert!(is_valid_tool_call(&openai_wrap));
     }
 
     #[test]
@@ -203,5 +297,43 @@ mod tests {
         let (json_rate, name_rate) = compute_agentic_spoke_metrics(&path).unwrap().unwrap();
         assert!((json_rate - (2.0 / 3.0)).abs() < 1e-9, "got {json_rate}");
         assert!((name_rate - (1.0 / 3.0)).abs() < 1e-9, "got {name_rate}");
+    }
+
+    #[test]
+    fn compute_agentic_spoke_metrics_recognizes_xml_and_json_tool_call_envelopes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("train.jsonl");
+        let lines = [
+            // 1. Qwen3.5 XML <tool_call><function=...> with known tool
+            serde_json::json!({
+                "category": "tool_trace",
+                "response": "<tool_call>\n<function=vox_skill_list>\n</function>\n</tool_call>"
+            }),
+            // 2. JSON inside <tool_call>...</tool_call> after closed <think> with decoy
+            serde_json::json!({
+                "category": "agent_trace",
+                "response": "<think>\nNot nonexistent_tool.\n</think>\n<tool_call>\n{\"name\":\"vox_skill_list\",\"arguments\":{}}\n</tool_call>"
+            }),
+            // 3. XML <tool_call> with unknown tool name (valid envelope, unknown tool)
+            serde_json::json!({
+                "lane": "vox_harness",
+                "response": "<tool_call>\n<function=nonexistent_tool><parameter=x>1</parameter></function>\n</tool_call>"
+            }),
+            // 4. Unclosed <think> truncation -> invalid
+            serde_json::json!({
+                "category": "agent_trace",
+                "response": "<think>\nPlanning <tool_call><function=vox_skill_list></function></tool_call>"
+            }),
+        ];
+        let content = lines
+            .iter()
+            .map(|v| v.to_string())
+            .collect::<Vec<_>>()
+            .join("\n");
+        std::fs::write(&path, content).unwrap();
+
+        let (json_rate, name_rate) = compute_agentic_spoke_metrics(&path).unwrap().unwrap();
+        assert!((json_rate - 0.75).abs() < 1e-9, "got {json_rate}");
+        assert!((name_rate - 0.50).abs() < 1e-9, "got {name_rate}");
     }
 }

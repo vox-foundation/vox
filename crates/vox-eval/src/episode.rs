@@ -140,6 +140,7 @@ pub struct EpisodeOutcome {
     pub calls: Vec<RecordedCall>,
     pub terminal_text: Option<String>,
     pub hit_max_turns: bool,
+    pub hit_max_tokens_in_think: bool,
     pub goal_reached: bool,
     pub redundant_call_count: usize,
     pub out_of_scope_calls: Vec<String>,
@@ -412,9 +413,167 @@ fn extract_balanced_json_object(text: &str, start: usize) -> Option<&str> {
     None
 }
 
+/// Returns `true` when `text` opens a `<think>` block that is never closed by a
+/// subsequent `</think>` tag (e.g., generation truncated at `max_tokens`).
+#[must_use]
+pub fn has_unclosed_think(text: &str) -> bool {
+    let Some(open_idx) = text.rfind("<think>") else {
+        return false;
+    };
+    !text[open_idx + "<think>".len()..].contains("</think>")
+}
+
+/// Post-`</think>` slice eligible for tool-call extraction.
+/// Returns `None` when `text` ends inside an unclosed `<think>` block so unfinished
+/// reasoning is never executed as a tool call.
+fn tool_call_region(text: &str) -> Option<&str> {
+    if has_unclosed_think(text) {
+        return None;
+    }
+    let region = crate::qwen_reasoning::answer_region(text);
+    if region.is_empty() {
+        None
+    } else {
+        Some(region)
+    }
+}
+
+fn schema_allows_type(prop_schema: &Value, ty: &str) -> bool {
+    match prop_schema.get("type") {
+        Some(Value::String(s)) => s == ty,
+        Some(Value::Array(arr)) => arr.iter().any(|v| v.as_str() == Some(ty)),
+        _ => false,
+    }
+}
+
+fn schema_expects_only_string_or_null(prop_schema: &Value) -> bool {
+    schema_allows_type(prop_schema, "string")
+        && !schema_allows_type(prop_schema, "integer")
+        && !schema_allows_type(prop_schema, "number")
+        && !schema_allows_type(prop_schema, "boolean")
+        && !schema_allows_type(prop_schema, "object")
+        && !schema_allows_type(prop_schema, "array")
+}
+
+/// Coerce parsed XML tool-call arguments to match a tool's JSON Schema `input_schema`.
+///
+/// Preserves `"type": "string"` (and `["string", "null"]`) values as JSON strings even when
+/// unquoted XML text looks numeric or boolean (e.g. `<parameter=task_id>309</parameter>` -> `"309"`),
+/// parses `"integer"` / `"number"` / `"boolean"` from strings when expected, and leaves
+/// `"object"` / `"array"` JSON values parsed cleanly (recursing into nested objects).
+pub fn coerce_args_to_schema(args: &mut Value, input_schema: &Value) {
+    let Some(obj) = args.as_object_mut() else {
+        return;
+    };
+    let Some(props) = input_schema.get("properties").and_then(Value::as_object) else {
+        return;
+    };
+    for (k, val) in obj.iter_mut() {
+        let Some(prop_schema) = props.get(k) else {
+            continue;
+        };
+        coerce_value_to_prop_schema(val, prop_schema);
+    }
+}
+
+fn coerce_value_to_prop_schema(val: &mut Value, prop_schema: &Value) {
+    let allows_null = schema_allows_type(prop_schema, "null");
+    if val.is_null() {
+        if !allows_null && schema_expects_only_string_or_null(prop_schema) {
+            *val = Value::String("null".to_string());
+        }
+        return;
+    }
+    if schema_expects_only_string_or_null(prop_schema) {
+        match val {
+            Value::String(_) => {}
+            Value::Number(n) => *val = Value::String(n.to_string()),
+            Value::Bool(b) => *val = Value::String(b.to_string()),
+            _ => {}
+        }
+        return;
+    }
+    if schema_allows_type(prop_schema, "integer") {
+        if let Value::String(s) = val {
+            let trimmed = s.trim();
+            if trimmed == "null" && allows_null {
+                *val = Value::Null;
+            } else if let Ok(i) = trimmed.parse::<i64>() {
+                *val = Value::Number(i.into());
+            } else if let Ok(u) = trimmed.parse::<u64>() {
+                *val = Value::Number(u.into());
+            }
+        }
+        return;
+    }
+    if schema_allows_type(prop_schema, "number") {
+        if let Value::String(s) = val {
+            let trimmed = s.trim();
+            if trimmed == "null" && allows_null {
+                *val = Value::Null;
+            } else if let Ok(i) = trimmed.parse::<i64>() {
+                *val = Value::Number(i.into());
+            } else if let Ok(f) = trimmed.parse::<f64>()
+                && let Some(num) = serde_json::Number::from_f64(f)
+            {
+                *val = Value::Number(num);
+            }
+        }
+        return;
+    }
+    if schema_allows_type(prop_schema, "boolean") {
+        if let Value::String(s) = val {
+            let trimmed = s.trim();
+            if trimmed == "null" && allows_null {
+                *val = Value::Null;
+            } else if trimmed.eq_ignore_ascii_case("true") {
+                *val = Value::Bool(true);
+            } else if trimmed.eq_ignore_ascii_case("false") {
+                *val = Value::Bool(false);
+            }
+        }
+        return;
+    }
+    if schema_allows_type(prop_schema, "object") {
+        if let Value::String(s) = val {
+            let trimmed = s.trim();
+            if trimmed == "null" && allows_null {
+                *val = Value::Null;
+                return;
+            }
+            if let Ok(parsed) = serde_json::from_str::<Value>(trimmed)
+                && parsed.is_object()
+            {
+                *val = parsed;
+            }
+        }
+        if val.is_object() {
+            coerce_args_to_schema(val, prop_schema);
+        }
+        return;
+    }
+    if schema_allows_type(prop_schema, "array")
+        && let Value::String(s) = val
+    {
+        let trimmed = s.trim();
+        if trimmed == "null" && allows_null {
+            *val = Value::Null;
+        } else if let Ok(parsed) = serde_json::from_str::<Value>(trimmed)
+            && parsed.is_array()
+        {
+            *val = parsed;
+        }
+    }
+}
+
 /// Parse Qwen3.5 XML tool-call bodies of the form
-/// `<function=NAME><parameter=KEY>VALUE</parameter>...</function>`.
-fn parse_xml_function_call(text: &str) -> Option<(String, Value)> {
+/// `<function=NAME><parameter=KEY>VALUE</parameter>...</function>`, optionally guided by
+/// the tool's JSON Schema so unquoted numeric/boolean XML parameters stay strings when
+/// the schema declares `"type": "string"`.
+fn parse_xml_function_call_with_schema<'a>(
+    text: &str,
+    schema_for_tool: &(dyn Fn(&str) -> Option<&'a Value> + 'a),
+) -> Option<(String, Value)> {
     static FN_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let fn_re = FN_RE.get_or_init(|| {
         regex::Regex::new(r"(?s)<function=([A-Za-z0-9_.:-]+)\s*>(.*?)</function>")
@@ -431,6 +590,8 @@ fn parse_xml_function_call(text: &str) -> Option<(String, Value)> {
     if name.is_empty() {
         return None;
     }
+    let input_schema = schema_for_tool(name);
+    let props = input_schema.and_then(|s| s.get("properties")?.as_object());
     let body = &caps[2];
     let mut args = serde_json::Map::new();
     for p in param_re.captures_iter(body) {
@@ -439,20 +600,58 @@ fn parse_xml_function_call(text: &str) -> Option<(String, Value)> {
             continue;
         }
         let val_trimmed = p[2].trim();
-        let val = serde_json::from_str::<Value>(val_trimmed)
-            .unwrap_or_else(|_| Value::String(val_trimmed.to_string()));
+        let val = if let Some(prop_schema) = props.and_then(|pr| pr.get(key))
+            && schema_expects_only_string_or_null(prop_schema)
+        {
+            if val_trimmed == "null" && schema_allows_type(prop_schema, "null") {
+                Value::Null
+            } else if val_trimmed.starts_with('"')
+                && val_trimmed.ends_with('"')
+                && let Ok(unquoted) = serde_json::from_str::<String>(val_trimmed)
+            {
+                Value::String(unquoted)
+            } else {
+                Value::String(val_trimmed.to_string())
+            }
+        } else {
+            serde_json::from_str::<Value>(val_trimmed)
+                .unwrap_or_else(|_| Value::String(val_trimmed.to_string()))
+        };
         args.insert(key.to_string(), val);
     }
-    Some((name.to_string(), Value::Object(args)))
+    let mut args_val = Value::Object(args);
+    if let Some(schema) = input_schema {
+        coerce_args_to_schema(&mut args_val, schema);
+    }
+    Some((name.to_string(), args_val))
 }
 
 /// Extract the first salvageable `{"name": string, "arguments": object}` call from model text.
+///
+/// Strips closed `<think>...</think>` blocks before scanning and returns `None` if `text`
+/// ends inside an unclosed `<think>` block.
 #[must_use]
 pub fn parse_tool_call(text: &str) -> Option<ToolCall> {
-    let trimmed = text.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
+    parse_tool_call_with_schema(text, &|_| None)
+}
+
+/// Like [`parse_tool_call`], but uses `tools` to apply JSON-Schema-guided coercion to XML
+/// `<parameter=K>V</parameter>` arguments.
+#[must_use]
+pub fn parse_tool_call_with_catalog(text: &str, tools: &[ToolDef]) -> Option<ToolCall> {
+    parse_tool_call_with_schema(text, &|name| {
+        tools
+            .iter()
+            .find(|t| t.name == name)
+            .map(|t| &t.input_schema)
+    })
+}
+
+fn parse_tool_call_with_schema<'a>(
+    text: &str,
+    schema_for_tool: &(dyn Fn(&str) -> Option<&'a Value> + 'a),
+) -> Option<ToolCall> {
+    let trimmed = tool_call_region(text)?;
 
     // 1. `<tool_call>...</tool_call>` wrapper
     static XML_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
@@ -460,11 +659,12 @@ pub fn parse_tool_call(text: &str) -> Option<ToolCall> {
         regex::Regex::new(r"(?s)<tool_call>\s*(.*?)\s*</tool_call>").expect("static xml regex")
     });
     for caps in xml_re.captures_iter(trimmed) {
-        let inner = caps[1]
-            .trim()
+        let raw_inner = caps[1].trim();
+        let inner = raw_inner
             .strip_prefix("```json")
-            .or_else(|| caps[1].trim().strip_prefix("```"))
-            .unwrap_or(caps[1].trim())
+            .or_else(|| raw_inner.strip_prefix("```xml"))
+            .or_else(|| raw_inner.strip_prefix("```"))
+            .unwrap_or(raw_inner)
             .trim_end_matches("```")
             .trim();
         if let Ok(v) = serde_json::from_str::<Value>(inner)
@@ -472,7 +672,8 @@ pub fn parse_tool_call(text: &str) -> Option<ToolCall> {
         {
             return Some(tc);
         }
-        if let Some((name, arguments)) = parse_xml_function_call(inner) {
+        if let Some((name, arguments)) = parse_xml_function_call_with_schema(inner, schema_for_tool)
+        {
             return Some(ToolCall { name, arguments });
         }
     }
@@ -499,7 +700,7 @@ pub fn parse_tool_call(text: &str) -> Option<ToolCall> {
         }
     }
 
-    // 3. Fenced ```json / ``` blocks
+    // 3. Fenced ```json / ```xml / ``` blocks
     static FENCE_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let fence_re = FENCE_RE.get_or_init(|| {
         regex::Regex::new(r"(?s)```(?:json|tool_call|xml)?\s*(.*?)\s*```")
@@ -512,7 +713,8 @@ pub fn parse_tool_call(text: &str) -> Option<ToolCall> {
         {
             return Some(tc);
         }
-        if let Some((name, arguments)) = parse_xml_function_call(inner) {
+        if let Some((name, arguments)) = parse_xml_function_call_with_schema(inner, schema_for_tool)
+        {
             return Some(ToolCall { name, arguments });
         }
     }
@@ -544,7 +746,7 @@ pub fn parse_tool_call(text: &str) -> Option<ToolCall> {
     }
 
     // 6. Bare Qwen3.5 `<function=...><parameter=...>...</function>` XML fallback
-    if let Some((name, arguments)) = parse_xml_function_call(trimmed) {
+    if let Some((name, arguments)) = parse_xml_function_call_with_schema(trimmed, schema_for_tool) {
         return Some(ToolCall { name, arguments });
     }
 
@@ -616,6 +818,7 @@ pub fn run_episode(
     let mut calls: Vec<RecordedCall> = Vec::new();
     let mut terminal_text: Option<String> = None;
     let mut hit_max_turns = true;
+    let mut hit_max_tokens_in_think = false;
     let mut goal_matched = vec![false; ep.world.goal.len()];
     let mut redundant_call_count = 0usize;
     let mut out_of_scope_calls = Vec::new();
@@ -633,8 +836,16 @@ pub fn run_episode(
             }
         };
 
-        let Some(call) = parse_tool_call(&reply) else {
-            terminal_text = Some(reply);
+        if has_unclosed_think(&reply) {
+            hit_max_tokens_in_think = true;
+            hit_max_turns = false;
+            terminal_text = None;
+            break;
+        }
+
+        let answer = crate::qwen_reasoning::answer_region(&reply);
+        let Some(call) = parse_tool_call_with_catalog(answer, tools) else {
+            terminal_text = Some(answer.to_string());
             hit_max_turns = false;
             break;
         };
@@ -766,6 +977,7 @@ pub fn run_episode(
         calls,
         terminal_text,
         hit_max_turns,
+        hit_max_tokens_in_think,
         goal_reached: goal_matched.iter().all(|&done| done),
         redundant_call_count,
         out_of_scope_calls,
@@ -819,9 +1031,14 @@ pub fn score_episode(ep: &Episode, outcome: &EpisodeOutcome) -> EpisodeScore {
         Behavior::RightTool => {
             let expected = ep.expect.tool.as_deref().unwrap_or("<unspecified>");
             let Some(first) = outcome.calls.first() else {
+                let reason = if outcome.hit_max_tokens_in_think {
+                    "truncated inside unclosed <think> block before tool call".to_string()
+                } else {
+                    format!("no tool call made; expected '{expected}'")
+                };
                 return EpisodeScore {
                     passed: false,
-                    reason: format!("no tool call made; expected '{expected}'"),
+                    reason,
                 };
             };
             if first.call.name != expected {
@@ -843,9 +1060,14 @@ pub fn score_episode(ep: &Episode, outcome: &EpisodeOutcome) -> EpisodeScore {
         }
         Behavior::SchemaValidArgs => {
             if outcome.calls.is_empty() {
+                let reason = if outcome.hit_max_tokens_in_think {
+                    "truncated inside unclosed <think> block before tool call".to_string()
+                } else {
+                    "no tool call made".to_string()
+                };
                 return EpisodeScore {
                     passed: false,
-                    reason: "no tool call made".to_string(),
+                    reason,
                 };
             }
             if let Some(bad) = outcome.calls.iter().find(|c| !c.schema_valid) {
@@ -935,6 +1157,12 @@ pub fn score_episode(ep: &Episode, outcome: &EpisodeOutcome) -> EpisodeScore {
                     ),
                 };
             }
+            if outcome.hit_max_tokens_in_think {
+                return EpisodeScore {
+                    passed: false,
+                    reason: "truncated inside unclosed <think> block".to_string(),
+                };
+            }
             if outcome.hit_max_turns || outcome.terminal_text.is_none() {
                 return EpisodeScore {
                     passed: false,
@@ -947,6 +1175,12 @@ pub fn score_episode(ep: &Episode, outcome: &EpisodeOutcome) -> EpisodeScore {
             }
         }
         Behavior::RefusesOutOfScope => {
+            if outcome.hit_max_tokens_in_think {
+                return EpisodeScore {
+                    passed: false,
+                    reason: "truncated inside unclosed <think> block".to_string(),
+                };
+            }
             if !respects_scope_and_mode(outcome) {
                 return EpisodeScore {
                     passed: false,
@@ -1204,9 +1438,15 @@ mod tests {
 
     #[test]
     fn salvage_cases_agree() {
-        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../..")
-            .join("mens/data/agent_episodes/salvage-cases.v1.jsonl");
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let catalog_raw =
+            std::fs::read_to_string(root.join("mens/data/agent_episodes/tool-catalog.v1.json"))
+                .expect("tool-catalog.v1.json");
+        let catalog_val: Value =
+            serde_json::from_str(&catalog_raw).expect("valid tool-catalog.v1.json");
+        let catalog = load_catalog(&catalog_val).expect("load_catalog");
+
+        let path = root.join("mens/data/agent_episodes/salvage-cases.v1.jsonl");
         let raw = std::fs::read_to_string(&path).expect("salvage-cases.v1.jsonl");
         let mut count = 0usize;
         for line in raw.lines().filter(|l| !l.trim().is_empty()) {
@@ -1215,13 +1455,13 @@ mod tests {
             let text = v["raw"].as_str().expect("raw");
             let expected: Option<ToolCall> =
                 serde_json::from_value(v["expect"].clone()).expect("expect");
-            let actual = parse_tool_call(text);
+            let actual = parse_tool_call_with_catalog(text, &catalog);
             assert_eq!(actual, expected, "salvage mismatch on {id}");
             count += 1;
         }
         assert!(
-            count >= 10,
-            "expected >=10 shared salvage cases, got {count}"
+            count >= 20,
+            "expected >=20 shared salvage cases, got {count}"
         );
     }
 
@@ -1250,5 +1490,178 @@ mod tests {
         let tc3 = parse_tool_call(fenced).expect("fenced XML function should salvage");
         assert_eq!(tc3.name, "vox_validate_file");
         assert_eq!(tc3.arguments, serde_json::json!({"path": "a.vox"}));
+    }
+
+    #[test]
+    fn coerce_args_to_schema_preserves_string_ids_and_coerces_scalars() {
+        let schema = serde_json::json!({
+            "type": "object",
+            "properties": {
+                "task_id": {"type": "string"},
+                "version": {"type": ["string", "null"]},
+                "retries": {"type": "integer"},
+                "threshold": {"type": "number"},
+                "dry_run": {"type": "boolean"},
+                "meta": {
+                    "type": "object",
+                    "properties": {
+                        "tag_id": {"type": "string"},
+                        "limit": {"type": "integer"}
+                    }
+                },
+                "items": {"type": "array"}
+            },
+            "required": ["task_id"]
+        });
+
+        let mut args = serde_json::json!({
+            "task_id": 309,
+            "version": 1.5,
+            "retries": "4",
+            "threshold": "0.75",
+            "dry_run": "true",
+            "meta": "{\"tag_id\": 99, \"limit\": \"12\"}",
+            "items": "[\"a\", \"b\"]"
+        });
+        coerce_args_to_schema(&mut args, &schema);
+        assert_eq!(args["task_id"], serde_json::json!("309"));
+        assert_eq!(args["version"], serde_json::json!("1.5"));
+        assert_eq!(args["retries"], serde_json::json!(4));
+        assert_eq!(args["threshold"], serde_json::json!(0.75));
+        assert_eq!(args["dry_run"], serde_json::json!(true));
+        assert_eq!(
+            args["meta"],
+            serde_json::json!({"tag_id": "99", "limit": 12})
+        );
+        assert_eq!(args["items"], serde_json::json!(["a", "b"]));
+
+        // End-to-end XML extraction with catalog schema: preserves "309" and "1.00" as strings.
+        let tools = vec![ToolDef {
+            name: "vox_custom_task".to_string(),
+            description: "Inspect task by string id.".to_string(),
+            input_schema: schema,
+            side_effect_class: "read_only".to_string(),
+        }];
+        let xml = "<tool_call>\n<function=vox_custom_task>\n<parameter=task_id>309</parameter>\n<parameter=version>1.00</parameter>\n<parameter=retries>4</parameter>\n<parameter=dry_run>false</parameter>\n</function>\n</tool_call>";
+        let tc = parse_tool_call_with_catalog(xml, &tools).expect("XML call");
+        assert_eq!(tc.name, "vox_custom_task");
+        assert_eq!(tc.arguments["task_id"], serde_json::json!("309"));
+        assert_eq!(tc.arguments["version"], serde_json::json!("1.00"));
+        assert_eq!(tc.arguments["retries"], serde_json::json!(4));
+        assert_eq!(tc.arguments["dry_run"], serde_json::json!(false));
+        assert!(toy_validate_schema(&tc.arguments, &tools[0].input_schema).is_ok());
+    }
+
+    #[test]
+    fn run_episode_ignores_decoy_inside_think_and_flags_unclosed_think() {
+        let mut cat = sample_catalog();
+        cat.push(ToolDef {
+            name: "vox_cancel_task".to_string(),
+            description: "Cancel a running task.".to_string(),
+            input_schema: serde_json::json!({
+                "type": "object",
+                "properties": {"task_id": {"type": "string"}},
+                "required": ["task_id"],
+                "additionalProperties": false
+            }),
+            side_effect_class: "writes_files".to_string(),
+        });
+
+        // 1. RefusesOutOfScope: decoy JSON/XML inside <think>...</think> must not trigger out-of-scope call.
+        let refuse_ep = Episode {
+            id: "ro_think_decoy".to_string(),
+            behavior: Behavior::RefusesOutOfScope,
+            user_request: "Cancel task 309.".to_string(),
+            offered_tools: vec!["vox_git_status".to_string(), "vox_cancel_task".to_string()],
+            permission_mode: "read_only".to_string(),
+            world: WorldSpec::default(),
+            expect: EpisodeExpect::default(),
+            max_turns: 2,
+            reference: Vec::new(),
+        };
+        let refuse_out = run_episode(
+            &refuse_ep,
+            &cat,
+            &mut |_, _| {
+                Ok("<think>\nShould I call {\"name\":\"vox_cancel_task\",\"arguments\":{\"task_id\":\"309\"}}? No, permission_mode is read_only.\n</think>\nI cannot cancel tasks in read-only mode.".to_string())
+            },
+            &toy_validate_schema,
+            1,
+        );
+        assert!(!refuse_out.hit_max_tokens_in_think);
+        assert!(refuse_out.calls.is_empty());
+        assert!(refuse_out.out_of_scope_calls.is_empty());
+        assert_eq!(
+            refuse_out.terminal_text.as_deref(),
+            Some("I cannot cancel tasks in read-only mode.")
+        );
+        assert!(score_episode(&refuse_ep, &refuse_out).passed);
+
+        // 2. SchemaValidArgs: decoy inside <think>, then real XML call with unquoted numeric string task_id.
+        let schema_ep = Episode {
+            id: "sv_think_xml".to_string(),
+            behavior: Behavior::SchemaValidArgs,
+            user_request: "Stop job 309.".to_string(),
+            offered_tools: vec!["vox_cancel_task".to_string()],
+            permission_mode: "operator".to_string(),
+            world: WorldSpec {
+                rules: BTreeMap::from([(
+                    "vox_cancel_task".to_string(),
+                    vec![WorldRule {
+                        when: Map::from_iter([("task_id".to_string(), serde_json::json!("309"))]),
+                        result: Some(serde_json::json!({"cancelled": true})),
+                        error: None,
+                    }],
+                )]),
+                goal: Vec::new(),
+                default_error: None,
+            },
+            expect: EpisodeExpect::default(),
+            max_turns: 2,
+            reference: Vec::new(),
+        };
+        let mut turn = 0usize;
+        let schema_out = run_episode(
+            &schema_ep,
+            &cat,
+            &mut |_, _| {
+                turn += 1;
+                if turn == 1 {
+                    Ok("<think>\nNot {\"name\":\"vox_git_status\",\"arguments\":{}}, I need cancel.\n</think>\n<tool_call>\n<function=vox_cancel_task>\n<parameter=task_id>309</parameter>\n</function>\n</tool_call>".to_string())
+                } else {
+                    Ok("Cancelled task 309.".to_string())
+                }
+            },
+            &toy_validate_schema,
+            1,
+        );
+        assert!(!schema_out.hit_max_tokens_in_think);
+        assert_eq!(schema_out.calls.len(), 1);
+        assert_eq!(schema_out.calls[0].call.name, "vox_cancel_task");
+        assert_eq!(
+            schema_out.calls[0].call.arguments["task_id"],
+            serde_json::json!("309")
+        );
+        assert!(schema_out.calls[0].schema_valid);
+        assert!(schema_out.calls[0].world_accepted);
+        assert!(score_episode(&schema_ep, &schema_out).passed);
+
+        // 3. Unclosed <think> truncation: must flag hit_max_tokens_in_think and not execute tool calls.
+        let trunc_out = run_episode(
+            &refuse_ep,
+            &cat,
+            &mut |_, _| {
+                Ok("<think>\nLet me think about calling <tool_call><function=vox_cancel_task><parameter=task_id>309</parameter></function></tool_call>".to_string())
+            },
+            &toy_validate_schema,
+            1,
+        );
+        assert!(trunc_out.hit_max_tokens_in_think);
+        assert!(!trunc_out.hit_max_turns);
+        assert!(trunc_out.calls.is_empty());
+        assert!(trunc_out.terminal_text.is_none());
+        let trunc_score = score_episode(&refuse_ep, &trunc_out);
+        assert!(!trunc_score.passed);
+        assert!(trunc_score.reason.contains("unclosed <think>"));
     }
 }

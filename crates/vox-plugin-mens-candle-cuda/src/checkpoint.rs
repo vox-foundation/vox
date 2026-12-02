@@ -64,6 +64,7 @@ mod tests {
                 device: dev,
                 eos_token_ids: Vec::new(),
                 user_no_think_switch: true,
+                prefix_cache: crate::inference::HybridPrefixCache::new(),
             }),
             model_path: "unused".to_string(),
             trainer: None,

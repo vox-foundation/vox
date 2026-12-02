@@ -273,9 +273,13 @@ pub(crate) fn looks_like_streamed_tool_call_envelope(accumulated_content: &str) 
     let body = trimmed
         .strip_prefix("```json")
         .or_else(|| trimmed.strip_prefix("```tool_call"))
+        .or_else(|| trimmed.strip_prefix("```xml"))
         .or_else(|| trimmed.strip_prefix("```"))
         .unwrap_or(trimmed)
         .trim_start();
+    if body.starts_with("<tool_call>") || body.starts_with("<function=") {
+        return true;
+    }
     let body = if let Some(after_arr) = body.strip_prefix('[') {
         after_arr.trim_start()
     } else {
@@ -294,6 +298,184 @@ pub(crate) fn looks_like_streamed_tool_call_envelope(accumulated_content: &str) 
         || body.starts_with(r#"{"method":"tools/call""#)
         || body.starts_with(r#"{"method": "tools/call""#)
         || body.starts_with(r#"{"jsonrpc""#)
+}
+
+fn resolve_offered_tool_def<'a>(
+    raw_name: &str,
+    tool_defs: &'a [LlmToolDef],
+) -> Option<&'a LlmToolDef> {
+    let trimmed_name = raw_name.trim();
+    if trimmed_name.is_empty() {
+        return None;
+    }
+    let canonical = crate::tool_aliases::canonical_tool_name(trimmed_name);
+    let ide_alias = match canonical {
+        "edit_file" | "apply_edit" | "str_replace" | "str_replace_editor" => {
+            "vox_apply_structured_edit"
+        }
+        other => other,
+    };
+    let prefixed = format!("vox_{trimmed_name}");
+    tool_defs.iter().find(|t| {
+        t.name == canonical || t.name == ide_alias || t.name == trimmed_name || t.name == prefixed
+    })
+}
+
+fn has_unclosed_think(text: &str) -> bool {
+    let Some(open_idx) = text.rfind("<think>") else {
+        return false;
+    };
+    !text[open_idx + "<think>".len()..].contains("</think>")
+}
+
+fn salvage_answer_region(text: &str) -> Option<&str> {
+    if has_unclosed_think(text) {
+        return None;
+    }
+    let region = if let Some(close_idx) = text.rfind("</think>") {
+        text[close_idx + "</think>".len()..].trim()
+    } else {
+        text.trim()
+    };
+    if region.is_empty() {
+        None
+    } else {
+        Some(region)
+    }
+}
+
+fn schema_allows_type(prop_schema: &serde_json::Value, ty: &str) -> bool {
+    match prop_schema.get("type") {
+        Some(serde_json::Value::String(s)) => s == ty,
+        Some(serde_json::Value::Array(arr)) => arr.iter().any(|v| v.as_str() == Some(ty)),
+        _ => false,
+    }
+}
+
+fn schema_expects_only_string_or_null(prop_schema: &serde_json::Value) -> bool {
+    schema_allows_type(prop_schema, "string")
+        && !schema_allows_type(prop_schema, "integer")
+        && !schema_allows_type(prop_schema, "number")
+        && !schema_allows_type(prop_schema, "boolean")
+        && !schema_allows_type(prop_schema, "object")
+        && !schema_allows_type(prop_schema, "array")
+}
+
+/// Coerce parsed XML tool-call arguments to match a tool's JSON Schema `input_schema`.
+///
+/// Mirrors `vox_eval::episode::coerce_args_to_schema`: preserves `"type": "string"` (and
+/// `["string", "null"]`) parameters as JSON strings even when unquoted XML values look
+/// numeric or boolean, parses `"integer"` / `"number"` / `"boolean"` when expected, and
+/// leaves `"object"` / `"array"` JSON values parsed cleanly.
+pub(crate) fn coerce_args_to_schema(
+    args: &mut serde_json::Value,
+    input_schema: &serde_json::Value,
+) {
+    let Some(obj) = args.as_object_mut() else {
+        return;
+    };
+    let Some(props) = input_schema
+        .get("properties")
+        .and_then(serde_json::Value::as_object)
+    else {
+        return;
+    };
+    for (k, val) in obj.iter_mut() {
+        let Some(prop_schema) = props.get(k) else {
+            continue;
+        };
+        coerce_value_to_prop_schema(val, prop_schema);
+    }
+}
+
+fn coerce_value_to_prop_schema(val: &mut serde_json::Value, prop_schema: &serde_json::Value) {
+    let allows_null = schema_allows_type(prop_schema, "null");
+    if val.is_null() {
+        if !allows_null && schema_expects_only_string_or_null(prop_schema) {
+            *val = serde_json::Value::String("null".to_string());
+        }
+        return;
+    }
+    if schema_expects_only_string_or_null(prop_schema) {
+        match val {
+            serde_json::Value::String(_) => {}
+            serde_json::Value::Number(n) => *val = serde_json::Value::String(n.to_string()),
+            serde_json::Value::Bool(b) => *val = serde_json::Value::String(b.to_string()),
+            _ => {}
+        }
+        return;
+    }
+    if schema_allows_type(prop_schema, "integer") {
+        if let serde_json::Value::String(s) = val {
+            let trimmed = s.trim();
+            if trimmed == "null" && allows_null {
+                *val = serde_json::Value::Null;
+            } else if let Ok(i) = trimmed.parse::<i64>() {
+                *val = serde_json::Value::Number(i.into());
+            } else if let Ok(u) = trimmed.parse::<u64>() {
+                *val = serde_json::Value::Number(u.into());
+            }
+        }
+        return;
+    }
+    if schema_allows_type(prop_schema, "number") {
+        if let serde_json::Value::String(s) = val {
+            let trimmed = s.trim();
+            if trimmed == "null" && allows_null {
+                *val = serde_json::Value::Null;
+            } else if let Ok(i) = trimmed.parse::<i64>() {
+                *val = serde_json::Value::Number(i.into());
+            } else if let Ok(f) = trimmed.parse::<f64>()
+                && let Some(num) = serde_json::Number::from_f64(f)
+            {
+                *val = serde_json::Value::Number(num);
+            }
+        }
+        return;
+    }
+    if schema_allows_type(prop_schema, "boolean") {
+        if let serde_json::Value::String(s) = val {
+            let trimmed = s.trim();
+            if trimmed == "null" && allows_null {
+                *val = serde_json::Value::Null;
+            } else if trimmed.eq_ignore_ascii_case("true") {
+                *val = serde_json::Value::Bool(true);
+            } else if trimmed.eq_ignore_ascii_case("false") {
+                *val = serde_json::Value::Bool(false);
+            }
+        }
+        return;
+    }
+    if schema_allows_type(prop_schema, "object") {
+        if let serde_json::Value::String(s) = val {
+            let trimmed = s.trim();
+            if trimmed == "null" && allows_null {
+                *val = serde_json::Value::Null;
+                return;
+            }
+            if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(trimmed)
+                && parsed.is_object()
+            {
+                *val = parsed;
+            }
+        }
+        if val.is_object() {
+            coerce_args_to_schema(val, prop_schema);
+        }
+        return;
+    }
+    if schema_allows_type(prop_schema, "array")
+        && let serde_json::Value::String(s) = val
+    {
+        let trimmed = s.trim();
+        if trimmed == "null" && allows_null {
+            *val = serde_json::Value::Null;
+        } else if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(trimmed)
+            && parsed.is_array()
+        {
+            *val = parsed;
+        }
+    }
 }
 
 /// Phase 165 (`SOTA-UNIVERSAL-SALVAGE-01..03`): Normalize a single JSON object from any of the
@@ -341,24 +523,7 @@ fn normalize_salvaged_tool_call_item(
         (name, args)
     };
 
-    let trimmed_name = raw_name.trim();
-    let canonical = crate::tool_aliases::canonical_tool_name(trimmed_name);
-    let ide_alias = match canonical {
-        "edit_file" | "apply_edit" | "str_replace" | "str_replace_editor" => {
-            "vox_apply_structured_edit"
-        }
-        other => other,
-    };
-    let prefixed = format!("vox_{trimmed_name}");
-    let offered_name = tool_defs
-        .iter()
-        .find(|t| {
-            t.name == canonical
-                || t.name == ide_alias
-                || t.name == trimmed_name
-                || t.name == prefixed
-        })
-        .map(|t| t.name.clone())?;
+    let offered_name = resolve_offered_tool_def(raw_name, tool_defs)?.name.clone();
 
     let arguments = match raw_args {
         Some(serde_json::Value::String(s)) => serde_json::from_str::<serde_json::Value>(s.trim())
@@ -414,6 +579,9 @@ fn collect_xml_function_calls(s: &str, tool_defs: &[LlmToolDef], out: &mut Vec<s
         if name.is_empty() {
             continue;
         }
+        let offered_def = resolve_offered_tool_def(name, tool_defs);
+        let input_schema = offered_def.map(|d| &d.parameters);
+        let props = input_schema.and_then(|s| s.get("properties")?.as_object());
         let mut args = serde_json::Map::new();
         for p in param_re.captures_iter(&caps[2]) {
             let key = p[1].trim();
@@ -421,13 +589,32 @@ fn collect_xml_function_calls(s: &str, tool_defs: &[LlmToolDef], out: &mut Vec<s
                 continue;
             }
             let val_trimmed = p[2].trim();
-            let val = serde_json::from_str::<serde_json::Value>(val_trimmed)
-                .unwrap_or_else(|_| serde_json::Value::String(val_trimmed.to_string()));
+            let val = if let Some(prop_schema) = props.and_then(|pr| pr.get(key))
+                && schema_expects_only_string_or_null(prop_schema)
+            {
+                if val_trimmed == "null" && schema_allows_type(prop_schema, "null") {
+                    serde_json::Value::Null
+                } else if val_trimmed.starts_with('"')
+                    && val_trimmed.ends_with('"')
+                    && let Ok(unquoted) = serde_json::from_str::<String>(val_trimmed)
+                {
+                    serde_json::Value::String(unquoted)
+                } else {
+                    serde_json::Value::String(val_trimmed.to_string())
+                }
+            } else {
+                serde_json::from_str::<serde_json::Value>(val_trimmed)
+                    .unwrap_or_else(|_| serde_json::Value::String(val_trimmed.to_string()))
+            };
             args.insert(key.to_string(), val);
+        }
+        let mut args_val = serde_json::Value::Object(args);
+        if let Some(schema) = input_schema {
+            coerce_args_to_schema(&mut args_val, schema);
         }
         let synthetic = serde_json::json!({
             "name": name,
-            "arguments": serde_json::Value::Object(args),
+            "arguments": args_val,
         });
         collect_salvaged_from_value(&synthetic, tool_defs, out);
     }
@@ -437,14 +624,20 @@ fn collect_xml_function_calls(s: &str, tool_defs: &[LlmToolDef], out: &mut Vec<s
 /// Extracts all valid tool calls embedded in prose (`<tool_call>...</tool_call>`, fenced JSON
 /// blocks, JSON arrays `[{...}, {...}]`, or bare JSON objects) across OpenAI, Anthropic, MENS,
 /// and MCP JSON-RPC tool-call dialects.
+///
+/// Strips closed `<think>...</think>` blocks before scanning and returns an empty `Vec` if
+/// `text` ends inside an unclosed `<think>` block.
 #[must_use]
 pub(crate) fn salvage_tool_calls_from_text(
     text: &str,
     tool_defs: &[LlmToolDef],
 ) -> Vec<serde_json::Value> {
-    if text.trim().is_empty() || tool_defs.is_empty() {
+    if tool_defs.is_empty() {
         return Vec::new();
     }
+    let Some(text) = salvage_answer_region(text) else {
+        return Vec::new();
+    };
     let mut out = Vec::new();
 
     // Tier 1: `<tool_call>...</tool_call>` XML wrappers (Hermes / Qwen / DeepSeek / MENS)
@@ -453,11 +646,12 @@ pub(crate) fn salvage_tool_calls_from_text(
         regex::Regex::new(r"(?s)<tool_call>\s*(.*?)\s*</tool_call>").expect("static regex")
     });
     for caps in xml_re.captures_iter(text) {
-        let inner = caps[1]
-            .trim()
+        let raw_inner = caps[1].trim();
+        let inner = raw_inner
             .strip_prefix("```json")
-            .or_else(|| caps[1].trim().strip_prefix("```"))
-            .unwrap_or(caps[1].trim())
+            .or_else(|| raw_inner.strip_prefix("```xml"))
+            .or_else(|| raw_inner.strip_prefix("```"))
+            .unwrap_or(raw_inner)
             .trim_end_matches("```")
             .trim();
         let before = out.len();
@@ -674,8 +868,8 @@ mod t3_salvage_tests {
             count += 1;
         }
         assert!(
-            count >= 10,
-            "expected >=10 shared salvage cases, got {count}"
+            count >= 20,
+            "expected >=20 shared salvage cases, got {count}"
         );
     }
 
@@ -685,6 +879,9 @@ mod t3_salvage_tests {
         assert!(looks_like_streamed_tool_call_envelope(bare));
         let wrapped = format!("<tool_call>\n{bare}\n</tool_call>");
         assert!(looks_like_streamed_tool_call_envelope(&wrapped));
+        assert!(looks_like_streamed_tool_call_envelope(&format!(
+            "```xml\n{wrapped}\n```"
+        )));
 
         let tool_defs = vec![LlmToolDef {
             name: "vox_read_file".to_string(),
@@ -703,5 +900,74 @@ mod t3_salvage_tests {
         assert_eq!(from_bare.len(), 1);
         assert_eq!(from_bare[0]["name"], "vox_read_file");
         assert_eq!(from_bare[0]["arguments"]["path"], "Cargo.toml");
+    }
+
+    #[test]
+    fn salvages_xml_with_schema_guided_string_and_scalar_coercion() {
+        let tool_defs = vec![LlmToolDef {
+            name: "vox_custom_task".to_string(),
+            description: Some("Inspect task".to_string()),
+            parameters: serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "task_id": {"type": "string"},
+                    "version": {"type": ["string", "null"]},
+                    "retries": {"type": "integer"},
+                    "dry_run": {"type": "boolean"},
+                    "budget": {
+                        "type": "object",
+                        "properties": {
+                            "max_cost_usd": {"type": "number"},
+                            "tag": {"type": "string"}
+                        }
+                    }
+                },
+                "required": ["task_id"]
+            }),
+        }];
+
+        let raw = "<tool_call>\n<function=vox_custom_task>\n<parameter=task_id>309</parameter>\n<parameter=version>1.00</parameter>\n<parameter=retries>4</parameter>\n<parameter=dry_run>true</parameter>\n<parameter=budget>\n{\n  \"max_cost_usd\": 1.25,\n  \"tag\": 77\n}\n</parameter>\n</function>\n</tool_call>";
+        let salvaged = salvage_tool_calls_from_text(raw, &tool_defs);
+        assert_eq!(salvaged.len(), 1);
+        assert_eq!(salvaged[0]["name"], "vox_custom_task");
+        assert_eq!(salvaged[0]["arguments"]["task_id"], "309");
+        assert_eq!(salvaged[0]["arguments"]["version"], "1.00");
+        assert_eq!(salvaged[0]["arguments"]["retries"], 4);
+        assert_eq!(salvaged[0]["arguments"]["dry_run"], true);
+        assert_eq!(
+            salvaged[0]["arguments"]["budget"],
+            serde_json::json!({"max_cost_usd": 1.25, "tag": "77"})
+        );
+    }
+
+    #[test]
+    fn salvage_strips_closed_think_decoy_and_rejects_unclosed_think() {
+        let tool_defs = vec![
+            LlmToolDef {
+                name: "vox_git_status".to_string(),
+                description: Some("Status".to_string()),
+                parameters: serde_json::json!({"type": "object"}),
+            },
+            LlmToolDef {
+                name: "vox_cancel_task".to_string(),
+                description: Some("Cancel".to_string()),
+                parameters: serde_json::json!({
+                    "type": "object",
+                    "properties": {"task_id": {"type": "integer"}}
+                }),
+            },
+        ];
+
+        let with_decoy = "<think>\nShould I call {\"name\":\"vox_cancel_task\",\"arguments\":{\"task_id\":9}}? No.\n</think>\n<tool_call>\n<function=vox_git_status></function>\n</tool_call>";
+        let salvaged = salvage_tool_calls_from_text(with_decoy, &tool_defs);
+        assert_eq!(salvaged.len(), 1);
+        assert_eq!(salvaged[0]["name"], "vox_git_status");
+
+        let refusal = "<think>\nNot allowed to call <tool_call><function=vox_cancel_task><parameter=task_id>9</parameter></function></tool_call>.\n</think>\nI cannot cancel tasks in read-only mode.";
+        assert!(salvage_tool_calls_from_text(refusal, &tool_defs).is_empty());
+
+        let unclosed =
+            "<think>\nMaybe call <tool_call><function=vox_git_status></function></tool_call>";
+        assert!(salvage_tool_calls_from_text(unclosed, &tool_defs).is_empty());
     }
 }

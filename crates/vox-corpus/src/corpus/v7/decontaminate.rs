@@ -28,6 +28,15 @@ pub const REL_HELDOUT_SUITES: [(&str, &str); 6] = [
     ("math500_think", "mens/data/math500_think/reasoning.jsonl"),
 ];
 
+/// Additional spoke held-out benchmark suites (`v9.7` Rust & Agentic Harness spokes).
+pub const REL_SPOKE_HELDOUT_SUITES: [(&str, &str); 2] = [
+    ("rust_bench", "mens/data/rust_bench/items.v1.jsonl"),
+    (
+        "agent_episodes",
+        "mens/data/agent_episodes/episodes.v1.jsonl",
+    ),
+];
+
 /// Strict decontamination thresholds (`GUARD-02..04`).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct DecontaminateThresholds {
@@ -171,6 +180,87 @@ impl HeldoutFirewall {
             fw.suite_item_counts.insert(suite.to_string(), count);
         }
         Ok(fw)
+    }
+
+    /// Load all 6 `v9.6` held-out suites plus `rust_bench` and `agent_episodes` (`v9.7` spoke
+    /// decontamination firewall; fails closed if any suite is missing or empty).
+    pub fn load_all_spoke_suites(repo_root: &Path) -> anyhow::Result<Self> {
+        let mut fw = Self::load_all_six(repo_root)?;
+        for (suite, rel) in REL_SPOKE_HELDOUT_SUITES {
+            let path = repo_root.join(rel);
+            let count = match suite {
+                "rust_bench" => fw.add_rust_bench_jsonl(suite, &path)?,
+                "agent_episodes" => fw.add_agent_episodes_jsonl(suite, &path)?,
+                _ => fw.add_reasoning_jsonl(suite, &path)?,
+            };
+            if count == 0 {
+                bail!(
+                    "held-out spoke suite `{suite}` at {} loaded 0 items",
+                    path.display()
+                );
+            }
+            fw.suite_item_counts.insert(suite.to_string(), count);
+        }
+        Ok(fw)
+    }
+
+    /// Index a `rust_bench` JSONL file (`mens/data/rust_bench/items.v1.jsonl`).
+    pub fn add_rust_bench_jsonl(&mut self, suite: &str, path: &Path) -> anyhow::Result<usize> {
+        let raw = vox_bounded_fs::read_utf8_path_capped(path)
+            .with_context(|| format!("read rust_bench slice {}", path.display()))?;
+        let mut count = 0usize;
+        for (lineno, line) in raw.lines().enumerate() {
+            let t = line.trim();
+            if t.is_empty() {
+                continue;
+            }
+            let v: Value = serde_json::from_str(t)
+                .with_context(|| format!("{}:{}: invalid JSON", path.display(), lineno + 1))?;
+            let id = v
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or("unknown")
+                .to_string();
+            count += 1;
+            if let Some(prompt) = v.get("prompt").and_then(Value::as_str) {
+                self.push_target(suite, &id, "description", prompt, 6);
+            }
+            if let Some(reference) = v.get("reference").and_then(Value::as_str) {
+                self.push_target(suite, &id, "answer", reference, 4);
+            }
+        }
+        Ok(count)
+    }
+
+    /// Index an `agent_episodes` JSONL file (`mens/data/agent_episodes/episodes.v1.jsonl`).
+    pub fn add_agent_episodes_jsonl(&mut self, suite: &str, path: &Path) -> anyhow::Result<usize> {
+        let raw = vox_bounded_fs::read_utf8_path_capped(path)
+            .with_context(|| format!("read agent_episodes slice {}", path.display()))?;
+        let mut count = 0usize;
+        for (lineno, line) in raw.lines().enumerate() {
+            let t = line.trim();
+            if t.is_empty() {
+                continue;
+            }
+            let v: Value = serde_json::from_str(t)
+                .with_context(|| format!("{}:{}: invalid JSON", path.display(), lineno + 1))?;
+            let id = v
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or("unknown")
+                .to_string();
+            count += 1;
+            if let Some(req) = v.get("user_request").and_then(Value::as_str) {
+                self.push_target(suite, &id, "question", req, 6);
+            }
+            if let Some(refs) = v.get("reference").and_then(Value::as_array) {
+                let joined: Vec<&str> = refs.iter().filter_map(Value::as_str).collect();
+                if !joined.is_empty() {
+                    self.push_target(suite, &id, "answer", &joined.join("\n"), 6);
+                }
+            }
+        }
+        Ok(count)
     }
 
     /// Index a `vox_mens_bench_manifest_v1` JSON file (`heldout_bench`, `heldout_bench_v2`, `canary`).
@@ -517,5 +607,48 @@ mod tests {
             .check_row(&leaked_prompt, &th)
             .expect("planted >=0.35 5-gram prompt containment must be rejected");
         assert_eq!(p_hit.bench_id, "planted_v2_task");
+    }
+
+    #[test]
+    fn loads_all_spoke_suites_including_rust_bench_and_agent_episodes() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .expect("workspace root");
+        let fw = HeldoutFirewall::load_all_spoke_suites(repo_root)
+            .expect("load all spoke held-out suites");
+        assert_eq!(fw.suite_item_counts.len(), 8);
+        assert!(
+            fw.suite_item_counts["rust_bench"] >= 40,
+            "expected >= 40 rust_bench items, got {}",
+            fw.suite_item_counts["rust_bench"]
+        );
+        assert_eq!(fw.suite_item_counts["agent_episodes"], 72);
+
+        let th = DecontaminateThresholds::default();
+
+        // Leaked rust_bench prompt must be caught under suite `rust_bench`.
+        let leaked_rust = normalize_jsonl_row(
+            r#"{"id":"leak_rust","prompt":"Write a function `run_length_encode(s: &str) -> Vec<(char, usize)>` that encodes consecutive identical characters in `s` as tuples of `(character, count)`. If the input string is empty, return an empty vector.","response":"pub fn dummy() {}"}"#,
+            "synthetic",
+        )
+        .unwrap()
+        .unwrap();
+        let r_hit = fw
+            .check_row(&leaked_rust, &th)
+            .expect("rust_bench prompt leak must be rejected");
+        assert_eq!(r_hit.suite, "rust_bench");
+
+        // Leaked agent_episodes user_request must be caught under suite `agent_episodes`.
+        let leaked_agent = normalize_jsonl_row(
+            r#"{"id":"leak_agent","prompt":"Execute the unit suite inside crate vox-eval filtered to episode.","response":"{\"name\":\"vox_run_tests\",\"arguments\":{}}"}"#,
+            "synthetic",
+        )
+        .unwrap()
+        .unwrap();
+        let a_hit = fw
+            .check_row(&leaked_agent, &th)
+            .expect("agent_episodes user_request leak must be rejected");
+        assert_eq!(a_hit.suite, "agent_episodes");
     }
 }

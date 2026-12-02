@@ -1,0 +1,46 @@
+{
+  "schema_version": "vox_mens_v97_rust_spoke_summary_v1",
+  "generated_at": "2026-12-01T23:47:00Z",
+  "backend": "candle-metal",
+  "suite": "rust_bench",
+  "suite_items": 40,
+  "promotion_decision": "no_rust_adapter_promoted_over_unadapted_base",
+  "root_cause_diagnosis": "Workspace-mined Rust SFT rows (5,500 curated rows) are predominantly short crate-internal struct/enum declarations rather than self-contained std-only algorithmic functions with unit tests. Both Qwen3.5-4B (-10.0 pp, gains=1/losses=5, p=0.984) and Qwen3.5-9B (-17.5 pp, gains=2/losses=9, p=0.994) regressed on 40-item rust_bench, and the Phase 571 blocking eval-gate correctly rejected both adapters. Unadapted Qwen/Qwen3.5-9B (30/40 = 75.0%) and microsoft/FrogNano-4B-2609 (22/40 = 55.0%) remain the production Rust authoring leaders until a future exec-verified standalone Rust function corpus clears p < 0.05.",
+  "runs": [
+    {
+      "run_id": "v97-rust-4b",
+      "base_model": "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+      "corpus_rows": 5500,
+      "optimizer_steps": 30,
+      "loss_start": 2.1483,
+      "loss_end": 1.0604,
+      "base_passed": 20,
+      "adapter_passed": 16,
+      "n": 40,
+      "delta_pp": -10.0,
+      "mcnemar": { "gains": 1, "losses": 5, "p_value": 0.98438, "alpha": 0.05 },
+      "leakage_check": "clean (8 suites, 21 files)",
+      "gate_status": "blocked_regression"
+    },
+    {
+      "run_id": "v97-rust-9b",
+      "base_model": "Qwen/Qwen3.5-9B@c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+      "corpus_rows": 5500,
+      "optimizer_steps": 19,
+      "loss_start": 2.0234,
+      "loss_end": 1.1643,
+      "base_passed": 30,
+      "adapter_passed": 23,
+      "n": 40,
+      "delta_pp": -17.5,
+      "mcnemar": { "gains": 2, "losses": 9, "p_value": 0.99414, "alpha": 0.05 },
+      "leakage_check": "clean (8 suites, 21 files)",
+      "gate_status": "blocked_regression"
+    }
+  ],
+  "unadapted_leaders": {
+    "9b": { "model": "Qwen/Qwen3.5-9B", "passed": 30, "n": 40, "pass_rate": 0.75 },
+    "4b": { "model": "microsoft/FrogNano-4B-2609", "passed": 22, "n": 40, "pass_rate": 0.55 },
+    "4b_qwen": { "model": "Qwen/Qwen3.5-4B", "passed": 20, "n": 40, "pass_rate": 0.50 }
+  }
+}

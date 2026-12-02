@@ -17,6 +17,7 @@ mod index_facts;
 #[cfg(test)]
 mod lints;
 mod render;
+mod spoke_reports;
 pub mod svg;
 
 #[cfg(test)]

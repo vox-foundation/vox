@@ -133,6 +133,21 @@ A model is described by three independent facts. Each card states each fact once
 
 The gate part of the status line names what blocks it, for example the rule the old report passed under.
 
+## Milestone `v9.7` Spoke Baselines, Bake-Off & Blocking Gate Status
+
+Milestone `v9.7` activated live `candle-metal` spoke evaluation (`72`-episode `agent_episodes`, `40`-item `rust_bench`, and `22/22` offline `salvage`), flipped both spoke gates to blocking (`block: true`), and measured four unadapted candidate bases (`contracts/reports/mens-v97-spoke-baselines.json`):
+
+| Base Model | License | `agent_episodes` (`n = 72`) | `rust_bench` (`n = 40`) | Status |
+|---|---|---|---|---|
+| `Qwen/Qwen3.5-4B` | Apache-2.0 | `54/72` (`75.0%`) | `20/40` (`50.0%`) | Active 4B hub |
+| `microsoft/FrogNano-4B-2609` | Apache-2.0 | `55/72` (`76.4%`) | `22/40` (`55.0%`) | 4B unadapted spoke leader |
+| `Qwen/Qwen3.5-9B` | Apache-2.0 | `61/72` (`84.7%`) | `30/40` (`75.0%`) | 9B unadapted spoke leader |
+| `XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B` | MIT (attribution) | `26/72` (`36.1%`) | `17/40` (`42.5%`) | Disqualified (`-48.6 pp` vs `Qwen3.5-9B` on agents) |
+
+- **`harness` mono vs. decomposed bake-off (`contracts/reports/mens-v97-harness-bakeoff.json`):** The single `mono` harness topology won decisively on `Qwen3.5-4B`. Decomposed `tool-selection` (`28/72 = 38.9%`, `-36.11 pp`) and `argument-generation` (`44/72 = 61.1%`, `-13.89 pp`) regressed and are retired to `retrieval_only`. `Qwen3.5-4B` mono v2 (`+out_of_scope_refusal` slice) reached `55/72` (`76.4%`, `+1.39 pp`) with collateral lift on `gsm8k_think` (`+9.4 pp`, `71.9% -> 81.3%`) and `math500_think` (`+3.1 pp`, `33.6% -> 36.7%`), but was held by the blocking exact one-sided McNemar gate (`gains = 8`, `losses = 7`, `p = 0.500 >= 0.05`). Synthetic SFT regressed `FrogNano-4B-2609` (`52/72`, `-4.17 pp`) and `Qwen3.5-9B` (`57/72`, `-5.56 pp`), so production agentic routing stays on unadapted `Qwen3.5-9B` (`84.7%`) and `FrogNano-4B-2609` (`76.4%`).
+- **`rust` spoke blocking gate receipts (`contracts/reports/mens-v97-rust-spoke-summary.json`):** Workspace-mined Rust SFT (`5,500` curated rows) regressed on standalone `rust_bench` for both `Qwen3.5-4B` (`16/40 = 40.0%`, `-10.0 pp`, `gains = 1 / losses = 5`, `p = 0.984`) and `Qwen3.5-9B` (`23/40 = 57.5%`, `-17.5 pp`, `gains = 2 / losses = 9`, `p = 0.994`). The blocking gate prevented shipping either regression; unadapted `Qwen3.5-9B` (`75.0%`) and `FrogNano-4B-2609` (`55.0%`) remain the Rust authoring leaders until an execution-verified standalone Rust function corpus clears `p < 0.05`.
+- **Tool retrieval embedding serving:** `Qwen/Qwen3-Embedding-0.6B` is wired over `vox mens serve` `POST /v1/embeddings` and connected to `vox-search`'s `ToolRetriever` without adding a Candle dependency edge to `vox-search` (`>= 0.85` top-5 recall on `mens/data/agent_episodes/tool-catalog.v1.json`).
+
 ## Examples on the cards
 
 A gate-passed model card showcases verified examples taken directly from the stored held-out evaluation of its own size. The rule that picks them is deterministic, so no one hand-picks flattering items:

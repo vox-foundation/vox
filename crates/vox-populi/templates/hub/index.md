@@ -44,6 +44,38 @@ No Vox Mens checkpoint has completed release verification in `{{ f.namespace }}`
 {% if !f.ready_merged_rows().is_empty() %}Standalone merged checkpoints ready for `Ollama`, `vLLM`, Hugging Face Inference Providers, and `vox mens hub download`:{% for r in f.ready_merged_rows() %}{% if !loop.first %},{% endif %} **Vox Mens {{ r.size }}** (`vox mens hub download --repo {{ r.repo_id }} --output-dir {{ r.local_run_dir }}`){% endfor %}.{% endif %}
 {%- endif %}
 
+## How Vox Mens works
+
+Vox Mens is built around a **Hub-and-Spoke** architecture so one local base model can handle multiple coding skills without downloading a separate multi-gigabyte model for each job:
+
+- **One shared base model, small swappable adapters:** Instead of shipping separate full models for `.vox` coding, tool calling, and Rust, Vox Mens keeps one base model loaded in memory and swaps in lightweight specialist adapters only when a task needs them.
+- **Quality gates only ship adapters that actually win:** Before any adapter is published, it is tested head-to-head against its unadapted base model on live tasks. If the base model already scores higher — or if a fine-tuned adapter's gain is not statistically clear — the orchestrator keeps routing to the base model automatically.
+- **Shared prompt caching speeds up multi-turn sessions:** Reusing the cached system prompt across turns cuts median reply time by ~36% (`1.8s → 1.2s`) while producing bit-identical outputs.
+
+![Vox Mens multi-spoke architecture](assets/spokes-architecture.jpg)
+
+![How each base model scores on tool calling and Rust](assets/spokes-overview.svg)
+
+{% if !f.spoke_overview.is_empty() -%}
+| Spoke | Status | What it does & why | Live scores & routing decision |
+|---|---|---|---|
+{%- for s in f.spoke_overview %}
+| `{{ s.id }}` | {{ s.status_label }} | {{ s.purpose }} | {{ s.score_summary }} |
+{%- endfor %}
+{% endif %}
+{%- if !f.challengers.is_empty() %}
+### Base model comparison (tool calling & Rust)
+
+| Base Model | License | Multi-turn tool tasks (72) | Rust coding tasks (40) | Routing & quality-gate decision |
+|---|---|---|---|---|
+{%- for c in f.challengers %}
+| `{{ c.base_model }}` | `{{ c.license }}` | {{ c.agent_cell }} | {{ c.rust_cell }} | {{ c.gate_note }} |
+{%- endfor %}
+{% endif %}
+{%- if let Some(pk) = f.prefix_kv %}
+- **Shared prompt cache:** Reusing the cached system prompt cuts median reply time by `{{ "{:.1}"|format(pk.p50_reduction_pct) }}%` (`{{ "{:.1}"|format(pk.cold_p50_secs()) }}s` → `{{ "{:.1}"|format(pk.warm_p50_secs()) }}s`, `{{ "{:.2}"|format(pk.speedup_x) }}x` faster, `{{ pk.prefix_tokens_reused }}` cached tokens reused) with `{{ pk.exact_matches }}/{{ pk.total_items }}` identical outputs.
+{%- endif %}
+
 ## Which model should I use
 
 Even `27B` is a compact model compared to massive commercial cloud models (Claude, Gemini, GPT), so pick based on your hardware and what each tier actually does best:
@@ -82,10 +114,10 @@ No release-verified model has a held-out report under `{{ f.protocol }}` yet.
 Every row compares the unadapted base checkpoint against the compiler-verified **Vox Mens** checkpoint on the same 52-task held-out suite ([methodology]({{ f.docs }}#held-out-pass-rate)) under `{{ f.protocol }}`.
 {%- endif %}
 
-## Evaluation & organic flywheel
+## How every size improves together
 
-- **Two-stage evaluation (`vox-mens-eval-vox-lang-bench`):** Every published model must clear the 52-task release gate (`vox check` parse, typecheck, and anti-stub checks) plus 3×128 paired `<think>` McNemar reasoning checks (`gsm8k_think`, `math500_think`, `vox_think`) with zero statistically significant regression, and is tracked on the harder 166-task execution-verified [`heldout_bench_v2`]({{ f.docs }}#execution-verified-benchmark) suite where generated `.vox` code must execute multi-assertion `vox run --interp` test harnesses ([public eval dataset](https://huggingface.co/datasets/{{ f.namespace }}/vox-mens-eval-vox-lang-bench)).
-- **Organic improvement across all sizes (`vox-mens-data-vox-lang`):** Rather than relying on unverified synthetic text or larger base weights alone, new `.vox` examples, `vox check` repair trajectories, and step-by-step `<think>` execution traces are gated 100% by the Vox compiler, interpreter assertions, and `< 0.40` 8-gram Jaccard anti-leakage checks — so each corpus upgrade ([public training dataset](https://huggingface.co/datasets/{{ f.namespace }}/vox-mens-data-vox-lang), [flywheel docs]({{ f.docs }}#improving-every-size-organically)) lifts `0.8B`, `2B`, `4B`, `9B`, and `27B` together.
+- **Verified by the compiler and live tests ([public eval dataset](https://huggingface.co/datasets/{{ f.namespace }}/vox-mens-eval-vox-lang-bench)):** Every published checkpoint must write compiling `.vox` code on 52 unseen tasks without losing ground on general math or reasoning, and is also tracked on a harder 166-task [execution-verified benchmark]({{ f.docs }}#execution-verified-benchmark) where generated programs must run and pass real assertions.
+- **One clean corpus lifts the entire ladder ([public training dataset](https://huggingface.co/datasets/{{ f.namespace }}/vox-mens-data-vox-lang)):** Every new `.vox` example, compiler-fix trajectory, and reasoning trace is checked by the Vox compiler, live test assertions, and anti-leakage filters before entering training — so each data upgrade improves `0.8B`, `2B`, `4B`, `9B`, and `27B` together ([how the flywheel works]({{ f.docs }}#improving-every-size-organically)).
 
 ## Links
 

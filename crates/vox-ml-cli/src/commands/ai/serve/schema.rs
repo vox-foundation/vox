@@ -196,6 +196,63 @@ pub struct ChatCompletionToolCallFunction {
     pub arguments: String,
 }
 
+// --- HARN-04: OpenAI-compatible `/v1/embeddings` ---
+
+/// Input payload for `POST /v1/embeddings`: accepts either a single string or a batch of strings.
+#[cfg(feature = "execution-api")]
+#[derive(Debug, Deserialize, Clone)]
+#[serde(untagged)]
+pub enum EmbeddingsInput {
+    Single(String),
+    Batch(Vec<String>),
+}
+
+#[cfg(feature = "execution-api")]
+impl EmbeddingsInput {
+    pub fn into_vec(self) -> Vec<String> {
+        match self {
+            Self::Single(s) => vec![s],
+            Self::Batch(v) => v,
+        }
+    }
+}
+
+/// OpenAI-compatible request body for `POST /v1/embeddings`.
+#[cfg(feature = "execution-api")]
+#[derive(Debug, Deserialize, Clone)]
+pub struct EmbeddingsRequest {
+    #[serde(default)]
+    pub model: Option<String>,
+    pub input: EmbeddingsInput,
+}
+
+/// Single embedding item in `POST /v1/embeddings` response `data[]`.
+#[cfg(feature = "execution-api")]
+#[derive(Debug, Serialize, Clone)]
+pub struct EmbeddingDatum {
+    pub object: &'static str,
+    pub index: usize,
+    pub embedding: Vec<f32>,
+}
+
+/// Token usage summary for `POST /v1/embeddings`.
+#[cfg(feature = "execution-api")]
+#[derive(Debug, Serialize, Clone)]
+pub struct EmbeddingsUsage {
+    pub prompt_tokens: usize,
+    pub total_tokens: usize,
+}
+
+/// OpenAI-compatible response body for `POST /v1/embeddings`.
+#[cfg(feature = "execution-api")]
+#[derive(Debug, Serialize, Clone)]
+pub struct EmbeddingsResponse {
+    pub object: &'static str,
+    pub data: Vec<EmbeddingDatum>,
+    pub model: String,
+    pub usage: EmbeddingsUsage,
+}
+
 #[cfg(all(test, feature = "execution-api"))]
 mod tests {
     use super::{ChatCompletionRequest, GenerateRequest};

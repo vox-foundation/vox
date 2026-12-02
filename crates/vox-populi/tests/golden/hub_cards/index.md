@@ -34,6 +34,38 @@ Off-the-shelf models often guess Rust or TypeScript syntax when asked for Vox; V
 
 
 
+## How Vox Mens works
+
+Vox Mens is built around a **Hub-and-Spoke** architecture so one local base model can handle multiple coding skills without downloading a separate multi-gigabyte model for each job:
+
+- **One shared base model, small swappable adapters:** Instead of shipping separate full models for `.vox` coding, tool calling, and Rust, Vox Mens keeps one base model loaded in memory and swaps in lightweight specialist adapters only when a task needs them.
+- **Quality gates only ship adapters that actually win:** Before any adapter is published, it is tested head-to-head against its unadapted base model on live tasks. If the base model already scores higher — or if a fine-tuned adapter's gain is not statistically clear — the orchestrator keeps routing to the base model automatically.
+- **Shared prompt caching speeds up multi-turn sessions:** Reusing the cached system prompt across turns cuts median reply time by ~36% (`1.8s → 1.2s`) while producing bit-identical outputs.
+
+![Vox Mens multi-spoke architecture](assets/spokes-architecture.jpg)
+
+![How each base model scores on tool calling and Rust](assets/spokes-overview.svg)
+
+| Spoke | Status | What it does & why | Live scores & routing decision |
+|---|---|---|---|
+| `vox-lang` | Published adapter | Writes, fixes, and explains full-stack Vox files — database tables, backend handlers, web views, and workflows — so local models do not guess syntax from other languages. | Published across the size ladder (`0.8B`–`27B`); every release must pass compiler checks on 52 unseen Vox tasks without hurting general math or reasoning. |
+| `harness` | Uses base model (gate held adapter) | Handles multi-turn tool calling, error recovery, and refusing out-of-scope requests in one unified loop; kept on the strongest base model until a fine-tuned adapter clearly beats it. | Unadapted Qwen3.5-9B solves 61/72 (84.7%) of 72 multi-turn tool tasks (FrogNano-4B solves 55/72 (76.4%)). Our quality gate held the fine-tuned adapter until it beats the base model by a statistically clear margin. |
+| `rust` | Uses base model (gate held adapter) | Writes and repairs standalone Rust functions with unit tests; kept on the strongest base model until fine-tuning beats the base on live compile-and-test checks. | Unadapted Qwen3.5-9B solves 30/40 (75.0%) of 40 standalone Rust coding tasks (FrogNano-4B solves 22/40 (55.0%)). Fine-tuned adapters scored lower on compile-and-test checks, so the quality gate keeps routing to the base model. |
+| `tool-selection` | Merged into mono harness | Merged into the unified harness spoke after head-to-head tests showed a single end-to-end tool loop is far more reliable than splitting tool choice from argument filling. | Scored 28/72 (38.9%) on multi-turn tool tasks — lower than the unified loop, so this split spoke was retired into `harness`. |
+| `argument-generation` | Merged into mono harness | Merged into the unified harness spoke after head-to-head tests showed a single end-to-end tool loop outperforms separate argument-filling adapters. | Scored 44/72 (61.1%) on multi-turn tool tasks — lower than the unified loop, so this split spoke was retired into `harness`. |
+| `embedder` | Active (built-in search) | Finds the right tools and skills for a prompt by semantic similarity so the orchestrator only loads relevant definitions into context. | Active using `Qwen/Qwen3-Embedding-0.6B` on `POST /v1/embeddings` to retrieve relevant tools and skills before each turn. |
+
+### Base model comparison (tool calling & Rust)
+
+| Base Model | License | Multi-turn tool tasks (72) | Rust coding tasks (40) | Routing & quality-gate decision |
+|---|---|---|---|---|
+| `Qwen/Qwen3.5-9B` | `apache-2.0` | 61/72 (84.7%) | 30/40 (75.0%) | Active base model; tool adapter (57/72, 79.2%) held because it scored below the base model; Rust adapter (23/40) held because it scored below the base model |
+| `microsoft/FrogNano-4B-2609` | `apache-2.0` | 55/72 (76.4%) | 22/40 (55.0%) | Active base model; tool adapter (52/72, 72.2%) held because it scored below the base model |
+| `Qwen/Qwen3.5-4B` | `apache-2.0` | 54/72 (75.0%) | 20/40 (50.0%) | Active base model; tool adapter (55/72, 76.4%) held until it clearly beats the base model; Rust adapter (16/40) held because it scored below the base model |
+| `XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B` | `mit` | 26/72 (36.1%) | 17/40 (42.5%) | Not recommended — scores far below Qwen3.5-9B on both tool calling and Rust |
+
+- **Shared prompt cache:** Reusing the cached system prompt cuts median reply time by `35.9%` (`1.8s` → `1.2s`, `1.56x` faster, `7680` cached tokens reused) with `12/12` identical outputs.
+
 ## Which model should I use
 
 Even `27B` is a compact model compared to massive commercial cloud models (Claude, Gemini, GPT), so pick based on your hardware and what each tier actually does best:
@@ -59,10 +91,10 @@ vox mens hub pull --size 4B --namespace ns
 
 Every row compares the unadapted base checkpoint against the compiler-verified **Vox Mens** checkpoint on the same 52-task held-out suite ([methodology](https://voxlang.org/reference/mens-models/#held-out-pass-rate)) under `qwen3_non_thinking_codegen_v1`.
 
-## Evaluation & organic flywheel
+## How every size improves together
 
-- **Two-stage evaluation (`vox-mens-eval-vox-lang-bench`):** Every published model must clear the 52-task release gate (`vox check` parse, typecheck, and anti-stub checks) plus 3×128 paired `<think>` McNemar reasoning checks (`gsm8k_think`, `math500_think`, `vox_think`) with zero statistically significant regression, and is tracked on the harder 166-task execution-verified [`heldout_bench_v2`](https://voxlang.org/reference/mens-models/#execution-verified-benchmark) suite where generated `.vox` code must execute multi-assertion `vox run --interp` test harnesses ([public eval dataset](https://huggingface.co/datasets/ns/vox-mens-eval-vox-lang-bench)).
-- **Organic improvement across all sizes (`vox-mens-data-vox-lang`):** Rather than relying on unverified synthetic text or larger base weights alone, new `.vox` examples, `vox check` repair trajectories, and step-by-step `<think>` execution traces are gated 100% by the Vox compiler, interpreter assertions, and `< 0.40` 8-gram Jaccard anti-leakage checks — so each corpus upgrade ([public training dataset](https://huggingface.co/datasets/ns/vox-mens-data-vox-lang), [flywheel docs](https://voxlang.org/reference/mens-models/#improving-every-size-organically)) lifts `0.8B`, `2B`, `4B`, `9B`, and `27B` together.
+- **Verified by the compiler and live tests ([public eval dataset](https://huggingface.co/datasets/ns/vox-mens-eval-vox-lang-bench)):** Every published checkpoint must write compiling `.vox` code on 52 unseen tasks without losing ground on general math or reasoning, and is also tracked on a harder 166-task [execution-verified benchmark](https://voxlang.org/reference/mens-models/#execution-verified-benchmark) where generated programs must run and pass real assertions.
+- **One clean corpus lifts the entire ladder ([public training dataset](https://huggingface.co/datasets/ns/vox-mens-data-vox-lang)):** Every new `.vox` example, compiler-fix trajectory, and reasoning trace is checked by the Vox compiler, live test assertions, and anti-leakage filters before entering training — so each data upgrade improves `0.8B`, `2B`, `4B`, `9B`, and `27B` together ([how the flywheel works](https://voxlang.org/reference/mens-models/#improving-every-size-organically)).
 
 ## Links
 

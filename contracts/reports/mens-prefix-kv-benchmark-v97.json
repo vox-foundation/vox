@@ -1,0 +1,65 @@
+{
+  "schema": "mens_prefix_kv_benchmark_v97",
+  "recorded_at": "2026-12-01T09:08:20Z",
+  "phase": 570,
+  "model": "mens/runs/qwen3.5-4b",
+  "architecture": "qwen3_5_text (hybrid Gated-DeltaNet + full attention)",
+  "deltanet_chunk_alignment": 64,
+  "bench_items": 12,
+  "max_tokens": 256,
+  "temperature": 0.0,
+  "parity": {
+    "exact_text_matches": 12,
+    "total_items": 12,
+    "pass_at_1_cold": 7.0,
+    "pass_at_1_warm": 7.0,
+    "bit_exact_greedy_parity": true
+  },
+  "cold_uncached": {
+    "env": "VOX_MENS_NO_PREFIX_CACHE=1",
+    "model_load_ms": 14554,
+    "total_wall_ms": 50566,
+    "cached_items": 0,
+    "generated_items": 12,
+    "mean_decode_tok_s": 42.40,
+    "p50_total_ms": 1822,
+    "p95_total_ms": 5655,
+    "total_prefix_cache_hit_tokens": 0,
+    "truncation_rate": 0.0
+  },
+  "warm_prefix_cached": {
+    "model_load_ms": 6733,
+    "total_wall_ms": 40992,
+    "cached_items": 0,
+    "generated_items": 12,
+    "mean_decode_tok_s": 33.43,
+    "p50_total_ms": 1168,
+    "p95_total_ms": 7094,
+    "total_prefix_cache_hit_tokens": 7680,
+    "truncation_rate": 0.0
+  },
+  "checkpoint_resume_check": {
+    "cached_items": 12,
+    "generated_items": 0,
+    "mean_decode_tok_s": null,
+    "p50_total_ms": null,
+    "total_prefix_cache_hit_tokens": null
+  },
+  "deltas": {
+    "p50_item_latency_reduction_pct": 35.89,
+    "p50_speedup_x": 1.56,
+    "wall_time_reduction_pct": 18.93,
+    "prefix_tokens_reused": 7680
+  },
+  "failure_funnel": {
+    "total_items": 12,
+    "passed": 7,
+    "truncated": 0,
+    "parse": 3,
+    "typecheck": 2,
+    "anti_stub": 0,
+    "signature": 0,
+    "runtime_panic": 0,
+    "assertion_failed": 0
+  }
+}

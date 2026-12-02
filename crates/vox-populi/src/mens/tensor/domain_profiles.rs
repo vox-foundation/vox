@@ -73,6 +73,9 @@ pub struct SpokeRouter {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DomainProfile {
     pub description: Option<String>,
+    /// Execution/serving mode for this profile: `"qlora"`, `"retrieval_only"`, or `"eval_only"`.
+    #[serde(default)]
+    pub mode: Option<String>,
     pub context_filter: Option<ContextFilter>,
     pub mix_config: Option<String>,
     #[serde(default)]
@@ -162,7 +165,7 @@ impl DomainProfilesFile {
             .as_ref()
             .ok_or_else(|| anyhow::anyhow!("missing `hub` section in domain-profiles.yaml"))?;
         hub.validate()?;
-        for qlora_spoke in ["vox-lang", "rust", "tool-selection", "argument-generation"] {
+        for qlora_spoke in ["vox-lang", "rust", "harness"] {
             let p = self
                 .profiles
                 .get(qlora_spoke)
@@ -177,13 +180,33 @@ impl DomainProfilesFile {
                 anyhow::bail!("spoke `{qlora_spoke}` must define an `eval_gate`");
             }
         }
-        for non_base in ["harness", "rocks", "research", "populi-meta"] {
+        for non_base in [
+            "tool-selection",
+            "argument-generation",
+            "rocks",
+            "research",
+            "populi-meta",
+        ] {
             let p = self
                 .profiles
                 .get(non_base)
                 .ok_or_else(|| anyhow::anyhow!("missing profile `{non_base}`"))?;
             if p.base.is_some() {
                 anyhow::bail!("profile `{non_base}` must not define a `base` block");
+            }
+        }
+        for (name, p) in &self.profiles {
+            if let Some(mode) = p.mode.as_deref() {
+                if !matches!(mode, "qlora" | "retrieval_only" | "eval_only") {
+                    anyhow::bail!(
+                        "profile `{name}` has invalid mode `{mode}`; expected `qlora`, `retrieval_only`, or `eval_only`"
+                    );
+                }
+                if mode == "retrieval_only" && p.base.is_some() {
+                    anyhow::bail!(
+                        "profile `{name}` is `retrieval_only` and must not define a `base` block"
+                    );
+                }
             }
         }
         let re = self
@@ -201,6 +224,7 @@ impl DomainProfilesFile {
 pub struct EffectiveDomainProfile {
     pub name: String,
     pub description: Option<String>,
+    pub mode: Option<String>,
     pub context_filter: Option<ContextFilter>,
     pub mix_config: Option<PathBuf>,
     pub system_prompt: Option<PathBuf>,
@@ -269,6 +293,7 @@ impl EffectiveDomainProfile {
         Ok(EffectiveDomainProfile {
             name: name.to_string(),
             description: profile.description.clone(),
+            mode: profile.mode.clone(),
             context_filter: profile.context_filter.clone(),
             mix_config: profile.mix_config.as_ref().map(|p| root.join(p)),
             system_prompt: profile.system_prompt.as_ref().map(|p| root.join(p)),
@@ -376,19 +401,19 @@ base:
             })
             .map(|(k, _)| k.as_str())
             .collect();
-        // The v1 fine-tuned set is exactly these 4 spokes
+        // Post-Phase 573 (HARN-03): mono `harness` replaced retired decomposed `tool-selection`/`argument-generation`.
         let mut sorted = finetuned.clone();
         sorted.sort();
         assert_eq!(
             sorted,
-            vec!["argument-generation", "rust", "tool-selection", "vox-lang"],
+            vec!["harness", "rust", "vox-lang"],
             "fine-tuned set mismatch: {:?}",
             sorted
         );
     }
 
     #[test]
-    fn harness_profile_exists_without_base() {
+    fn harness_profile_exists_with_agentic_base() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .ancestors()
             .nth(2)
@@ -400,8 +425,8 @@ base:
             .get("harness")
             .expect("harness profile must exist");
         assert!(
-            harness.base.is_none(),
-            "harness is a union profile — no base/training of its own"
+            harness.base.is_some(),
+            "harness won the Phase 573 HARN-01 bake-off and owns the active agentic base"
         );
     }
 
@@ -513,5 +538,54 @@ router:
         let file = DomainProfilesFile::load(Some(&root)).expect("load file");
         file.validate_all_profiles()
             .expect("all domain profiles in domain-profiles.yaml must validate");
+    }
+
+    #[test]
+    fn retired_non_qlora_profiles_are_tagged_retrieval_only_and_lane_g_removed() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .unwrap()
+            .to_path_buf();
+        let file = DomainProfilesFile::load(Some(&root)).expect("load file");
+        for name in ["rocks", "research", "populi-meta", "research-expert"] {
+            let p = file
+                .profiles
+                .get(name)
+                .unwrap_or_else(|| panic!("missing profile {name}"));
+            assert_eq!(
+                p.mode.as_deref(),
+                Some("retrieval_only"),
+                "profile `{name}` must declare mode: retrieval_only"
+            );
+            assert!(
+                p.base.is_none(),
+                "retrieval_only `{name}` must have no base"
+            );
+        }
+        let re = file.profiles.get("research-expert").unwrap();
+        assert!(
+            !re.description
+                .as_deref()
+                .unwrap_or_default()
+                .contains("Lane G"),
+            "research-expert description must not contain legacy 'Lane G' prefix"
+        );
+        let eff =
+            EffectiveDomainProfile::load_domain_profile("rocks", Some(&root)).expect("load rocks");
+        assert_eq!(eff.mode.as_deref(), Some("retrieval_only"));
+    }
+
+    #[test]
+    fn validate_all_profiles_rejects_unknown_mode() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .unwrap()
+            .to_path_buf();
+        let mut file = DomainProfilesFile::load(Some(&root)).expect("load file");
+        file.profiles.get_mut("rocks").unwrap().mode = Some("bogus_mode".into());
+        let err = file.validate_all_profiles().unwrap_err().to_string();
+        assert!(err.contains("invalid mode"), "got: {err}");
     }
 }

@@ -281,14 +281,26 @@ fn is_inference_fast_path() -> bool {
     INFERENCE_FAST_PATH.with(|c| c.get())
 }
 
-fn causal_mask(seq_len: usize, device: &Device) -> Result<Tensor> {
-    let mut data = vec![0.0f32; seq_len * seq_len];
-    for row in 0..seq_len {
-        for col in (row + 1)..seq_len {
-            data[row * seq_len + col] = f32::NEG_INFINITY;
+/// Rectangular causal attention mask of shape `(1, 1, q_len, kv_len)` for
+/// multi-token queries attending over `kv_len = cache_len + q_len` keys.
+///
+/// Key position `j` is visible to query row `i` iff `j <= (kv_len - q_len) + i`;
+/// all future keys (`j > offset + i`) are masked with `-inf`.
+pub fn causal_mask_with_offset(q_len: usize, kv_len: usize, device: &Device) -> Result<Tensor> {
+    if kv_len < q_len {
+        return Err(candle_core::Error::Msg(format!(
+            "causal_mask_with_offset requires kv_len >= q_len (got q_len={q_len}, kv_len={kv_len})"
+        )));
+    }
+    let offset = kv_len - q_len;
+    let mut data = vec![0.0f32; q_len * kv_len];
+    for row in 0..q_len {
+        let first_masked = offset + row + 1;
+        for col in first_masked..kv_len {
+            data[row * kv_len + col] = f32::NEG_INFINITY;
         }
     }
-    Tensor::from_vec(data, (1, 1, seq_len, seq_len), device)
+    Tensor::from_vec(data, (1, 1, q_len, kv_len), device)
 }
 
 /// Per-token local positions (`0..len_i`) within a packed sequence of contiguous
@@ -781,13 +793,6 @@ impl Qwen2Attention {
                     (k_c, v_c)
                 }
                 Some(cache) => {
-                    if seq_len > 1 && cache.len > 0 {
-                        return Err(candle_core::Error::Msg(format!(
-                            "multi-token forward over a populated KV cache is not supported: \
-                             seq_len={seq_len}, cached+new keys={}. Prefill once, then feed one token per step.",
-                            cache.len + seq_len
-                        )));
-                    }
                     let new_len = cache.len + seq_len;
                     let cur_cap = cache.k.dim(2)?;
                     if new_len > cur_cap {
@@ -821,20 +826,11 @@ impl Qwen2Attention {
             None => (k, v),
         };
 
-        // `causal_mask` below is square in `seq_len`, so a multi-token forward is
-        // only correct when nothing was cached before it (the prefill). Feeding a
-        // multi-token chunk on top of a populated cache would silently mask the
-        // wrong positions rather than fail, so it fails here instead.
         let k_seq = k.dim(2)?;
-        if seq_len > 1 && k_seq != seq_len {
-            return Err(candle_core::Error::Msg(format!(
-                "multi-token forward over a populated KV cache is not supported: \
-                 seq_len={seq_len}, cached+new keys={}. Prefill once, then feed one token per step.",
-                k_seq
-            )));
-        }
-
         let scale = 1.0 / (self.head_dim as f64).sqrt();
+        // Metal SDPA's built-in `do_causal = true` assumes `k_seq == seq_len` (prefix_len == 0).
+        // For multi-token suffix prefills over a populated KV cache (`seq_len > 1 && k_seq > seq_len`),
+        // route through `attend_eager` with the rectangular `causal_mask_with_offset(seq_len, k_seq)`.
         let use_metal_sdpa = is_inference_fast_path()
             && device.is_metal()
             && b == 1
@@ -846,10 +842,11 @@ impl Qwen2Attention {
 
         let y = if use_metal_sdpa {
             let q_c = q.contiguous()?;
-            candle_nn::ops::sdpa(&q_c, &k, &v, None, seq_len > 1, scale as f32, 1.0)?
+            let do_causal = seq_len > 1 && k_seq == seq_len;
+            candle_nn::ops::sdpa(&q_c, &k, &v, None, do_causal, scale as f32, 1.0)?
         } else {
             let mask = if seq_len > 1 {
-                Some(causal_mask(seq_len, &device)?)
+                Some(causal_mask_with_offset(seq_len, k_seq, &device)?)
             } else {
                 None
             };
@@ -1924,6 +1921,140 @@ impl Qwen35Model {
             .collect()
     }
 
+    /// Capture an immutable, storage-isolated snapshot of all per-layer decode
+    /// states after prefilling `snap_len` prefix tokens.
+    ///
+    /// Full-attention layers store compact contiguous `[1, n_kv_heads, snap_len, head_dim]`
+    /// copies; linear-attention layers store detached contiguous copies of
+    /// `recurrent_state` and `conv_state`. Subsequent `slice_set` mutations on
+    /// `cache` cannot alias or corrupt the returned snapshot.
+    pub fn snapshot_prefix_state(
+        &self,
+        cache: &[Qwen35LayerCache],
+        snap_len: usize,
+    ) -> Result<FrozenPrefixSnapshot> {
+        if cache.len() != self.layers.len() {
+            return Err(candle_core::Error::Msg(format!(
+                "snapshot_prefix_state: cache has {} slots but model has {} layers",
+                cache.len(),
+                self.layers.len()
+            )));
+        }
+        if snap_len == 0 {
+            return Err(candle_core::Error::Msg(
+                "snapshot_prefix_state requires snap_len > 0".to_string(),
+            ));
+        }
+        let mut layers = Vec::with_capacity(cache.len());
+        for (idx, slot) in cache.iter().enumerate() {
+            match slot {
+                Qwen35LayerCache::Full(Some(full)) => {
+                    if full.len < snap_len {
+                        return Err(candle_core::Error::Msg(format!(
+                            "snapshot_prefix_state: layer {idx} has len {} < snap_len {snap_len}",
+                            full.len
+                        )));
+                    }
+                    let k = full
+                        .k
+                        .narrow(2, 0, snap_len)?
+                        .contiguous()?
+                        .copy()?
+                        .detach();
+                    let v = full
+                        .v
+                        .narrow(2, 0, snap_len)?
+                        .contiguous()?
+                        .copy()?
+                        .detach();
+                    layers.push(FrozenLayerState::Full {
+                        k,
+                        v,
+                        len: snap_len,
+                    });
+                }
+                Qwen35LayerCache::Linear(Some(lin)) => {
+                    let recurrent_state = lin.recurrent_state.contiguous()?.copy()?.detach();
+                    let conv_state = match &lin.conv_state {
+                        Some(c) => Some(c.contiguous()?.copy()?.detach()),
+                        None => None,
+                    };
+                    layers.push(FrozenLayerState::Linear {
+                        recurrent_state,
+                        conv_state,
+                    });
+                }
+                Qwen35LayerCache::Full(None) | Qwen35LayerCache::Linear(None) => {
+                    return Err(candle_core::Error::Msg(format!(
+                        "snapshot_prefix_state: layer {idx} cache is unpopulated"
+                    )));
+                }
+            }
+        }
+        Ok(FrozenPrefixSnapshot { snap_len, layers })
+    }
+
+    /// Materialize a fresh mutable decode cache from a [`FrozenPrefixSnapshot`].
+    ///
+    /// Allocates fresh working `k`/`v` decode buffers for every full-attention
+    /// layer and copies `[0..snap_len]` via `slice_set` so in-place decode
+    /// writes never alias the frozen snapshot's `Arc<Storage>`.
+    pub fn restore_prefix_state(
+        &self,
+        snap: &FrozenPrefixSnapshot,
+    ) -> Result<Vec<Qwen35LayerCache>> {
+        if snap.layers.len() != self.layers.len() {
+            return Err(candle_core::Error::Msg(format!(
+                "restore_prefix_state: snapshot has {} layers but model has {}",
+                snap.layers.len(),
+                self.layers.len()
+            )));
+        }
+        let mut cache = Vec::with_capacity(self.layers.len());
+        for (idx, (layer, state)) in self.layers.iter().zip(snap.layers.iter()).enumerate() {
+            match (&layer.attention, state) {
+                (Qwen35AttentionBlock::Full(_), FrozenLayerState::Full { k, v, len }) => {
+                    let (b, n_kv_heads, snap_len, head_dim) = k.dims4()?;
+                    let cap = (snap_len + 2048).next_multiple_of(256);
+                    let k_buf =
+                        Tensor::zeros((b, n_kv_heads, cap, head_dim), k.dtype(), k.device())?;
+                    let v_buf =
+                        Tensor::zeros((b, n_kv_heads, cap, head_dim), v.dtype(), v.device())?;
+                    k_buf.slice_set(k, 2, 0)?;
+                    v_buf.slice_set(v, 2, 0)?;
+                    cache.push(Qwen35LayerCache::Full(Some(FullKvCache {
+                        k: k_buf,
+                        v: v_buf,
+                        len: *len,
+                    })));
+                }
+                (
+                    Qwen35AttentionBlock::Linear(_),
+                    FrozenLayerState::Linear {
+                        recurrent_state,
+                        conv_state,
+                    },
+                ) => {
+                    let rec = recurrent_state.contiguous()?.copy()?.detach();
+                    let conv = match conv_state {
+                        Some(c) => Some(c.contiguous()?.copy()?.detach()),
+                        None => None,
+                    };
+                    cache.push(Qwen35LayerCache::Linear(Some(LinearStateCache {
+                        recurrent_state: rec,
+                        conv_state: conv,
+                    })));
+                }
+                _ => {
+                    return Err(candle_core::Error::Msg(format!(
+                        "restore_prefix_state: layer {idx} attention kind mismatch"
+                    )));
+                }
+            }
+        }
+        Ok(cache)
+    }
+
     /// Forward over `input_ids` starting at absolute position `pos`, carrying
     /// per-layer decode state in `cache`.
     ///
@@ -2304,6 +2435,26 @@ pub enum Qwen35LayerCache {
     Full(Option<FullKvCache>),
     /// Gated-DeltaNet linear attention: the recurrent state and conv state cache.
     Linear(Option<LinearStateCache>),
+}
+
+/// Immutable per-layer prefix state captured at `snap_len` tokens.
+#[derive(Clone)]
+pub enum FrozenLayerState {
+    /// Compact contiguous `[1, n_kv_heads, snap_len, head_dim]` K/V prefix tensors.
+    Full { k: Tensor, v: Tensor, len: usize },
+    /// Detached contiguous Gated-DeltaNet recurrent + short-conv state.
+    Linear {
+        recurrent_state: Tensor,
+        conv_state: Option<Tensor>,
+    },
+}
+
+/// Immutable, storage-isolated snapshot of per-layer KV + DeltaNet state at a
+/// shared prefix boundary (`snap_len` tokens).
+#[derive(Clone)]
+pub struct FrozenPrefixSnapshot {
+    pub snap_len: usize,
+    pub layers: Vec<FrozenLayerState>,
 }
 
 // ── CandleModel: the opaque handle stored across plugin calls ─────────────────
@@ -2715,23 +2866,330 @@ mod kv_cache_tests {
         assert_ne!(run(4), run(9), "RoPE position is not reaching the forward");
     }
 
-    /// A multi-token chunk on top of a populated cache would be masked wrong
-    /// rather than rejected, so the attention guards it. Silent wrongness here
-    /// is the failure mode this whole task exists to avoid.
+    /// Multi-token suffix prefill on top of a populated KV cache uses
+    /// `causal_mask_with_offset(q_len, kv_len)` and matches an uncached forward.
     #[test]
-    fn a_multi_token_forward_over_a_populated_cache_is_refused() {
+    fn multi_token_forward_over_a_populated_cache_matches_uncached() {
         let model = model_with_rope(8, 2, 2, 16);
         let seq: [u32; 5] = [1, 7, 3, 12, 5];
+        let reference = last_row(&model.forward(&ids(&seq)).unwrap());
+
         let mut cache = model.empty_cache();
         model
             .forward_cached(&ids(&seq[..3]), 0, &mut cache)
             .unwrap();
-        let err = model
-            .forward_cached(&ids(&seq[3..5]), 3, &mut cache)
-            .expect_err("a 2-token chunk over a 3-token cache must not be silently mis-masked");
+        let cached = last_row(
+            &model
+                .forward_cached(&ids(&seq[3..5]), 3, &mut cache)
+                .unwrap(),
+        );
+
+        let max_diff = reference
+            .iter()
+            .zip(cached.iter())
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0f32, f32::max);
         assert!(
-            err.to_string().contains("populated KV cache"),
-            "unexpected error: {err}"
+            max_diff < 1e-4,
+            "multi-token suffix over populated KV cache diverged: max_abs_diff={max_diff}"
+        );
+    }
+
+    #[test]
+    fn causal_mask_with_offset_exact_entries() {
+        let mask = causal_mask_with_offset(3, 5, &Device::Cpu).unwrap();
+        assert_eq!(mask.dims(), &[1, 1, 3, 5]);
+        let vals = mask.flatten_all().unwrap().to_vec1::<f32>().unwrap();
+        // offset = 5 - 3 = 2:
+        // row 0: cols 0..=2 visible (0.0), cols 3..5 masked (-inf)
+        // row 1: cols 0..=3 visible (0.0), col 4 masked (-inf)
+        // row 2: cols 0..=4 visible (0.0)
+        let expected: [f32; 15] = [
+            0.0,
+            0.0,
+            0.0,
+            f32::NEG_INFINITY,
+            f32::NEG_INFINITY,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            f32::NEG_INFINITY,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+        ];
+        assert_eq!(vals.len(), expected.len());
+        for (idx, (&got, &want)) in vals.iter().zip(expected.iter()).enumerate() {
+            if want.is_infinite() {
+                assert!(
+                    got.is_infinite() && got.is_sign_negative(),
+                    "entry {idx}: expected -inf, got {got}"
+                );
+            } else {
+                assert_eq!(got, want, "entry {idx}: expected {want}, got {got}");
+            }
+        }
+        assert!(
+            causal_mask_with_offset(5, 3, &Device::Cpu).is_err(),
+            "kv_len < q_len must fail"
+        );
+    }
+
+    fn argmax_f32(v: &[f32]) -> usize {
+        v.iter()
+            .enumerate()
+            .max_by(|(_, a), (_, b)| a.total_cmp(b))
+            .map(|(i, _)| i)
+            .unwrap()
+    }
+
+    #[test]
+    fn prefix_snapshot_restore_matches_cold_dense_qwen3() {
+        let model = model_with_rope(8, 2, 2, 16);
+        assert!(!model.uses_linear_attention());
+
+        let prefix: [u32; 6] = [1, 7, 3, 12, 5, 9];
+        let suffix_a: [u32; 4] = [2, 14, 6, 11];
+        let suffix_b: [u32; 5] = [15, 4, 8, 10, 3];
+
+        let mut full_a = prefix.to_vec();
+        full_a.extend_from_slice(&suffix_a);
+        let mut full_b = prefix.to_vec();
+        full_b.extend_from_slice(&suffix_b);
+
+        // Cold reference runs from pos = 0.
+        let mut cold_a = model.empty_cache();
+        let cold_logits_a = last_row(
+            &model
+                .forward_cached_last_token(&ids(&full_a), 0, &mut cold_a)
+                .unwrap(),
+        );
+        let cold_tok_a = argmax_f32(&cold_logits_a) as u32;
+        let cold_step_a = last_row(
+            &model
+                .forward_cached_last_token(&ids(&[cold_tok_a]), full_a.len(), &mut cold_a)
+                .unwrap(),
+        );
+
+        let mut cold_b = model.empty_cache();
+        let cold_logits_b = last_row(
+            &model
+                .forward_cached_last_token(&ids(&full_b), 0, &mut cold_b)
+                .unwrap(),
+        );
+        let cold_tok_b = argmax_f32(&cold_logits_b) as u32;
+        let cold_step_b = last_row(
+            &model
+                .forward_cached_last_token(&ids(&[cold_tok_b]), full_b.len(), &mut cold_b)
+                .unwrap(),
+        );
+
+        // Prefill prefix once, snapshot, then mutate original cache to verify isolation.
+        let mut seed_cache = model.empty_cache();
+        model
+            .forward_cached_last_token(&ids(&prefix), 0, &mut seed_cache)
+            .unwrap();
+        let snap = model
+            .snapshot_prefix_state(&seed_cache, prefix.len())
+            .unwrap();
+        model
+            .forward_cached_last_token(&ids(&[15, 15, 15]), prefix.len(), &mut seed_cache)
+            .unwrap();
+
+        // First restore (suffix A).
+        let mut warm_a = model.restore_prefix_state(&snap).unwrap();
+        let warm_logits_a = last_row(
+            &model
+                .forward_cached_last_token(&ids(&suffix_a), prefix.len(), &mut warm_a)
+                .unwrap(),
+        );
+        let warm_tok_a = argmax_f32(&warm_logits_a) as u32;
+        let warm_step_a = last_row(
+            &model
+                .forward_cached_last_token(&ids(&[warm_tok_a]), full_a.len(), &mut warm_a)
+                .unwrap(),
+        );
+
+        // Second sequential restore (suffix B) — must not be corrupted by warm_a's slice_set writes.
+        let mut warm_b = model.restore_prefix_state(&snap).unwrap();
+        let warm_logits_b = last_row(
+            &model
+                .forward_cached_last_token(&ids(&suffix_b), prefix.len(), &mut warm_b)
+                .unwrap(),
+        );
+        let warm_tok_b = argmax_f32(&warm_logits_b) as u32;
+        let warm_step_b = last_row(
+            &model
+                .forward_cached_last_token(&ids(&[warm_tok_b]), full_b.len(), &mut warm_b)
+                .unwrap(),
+        );
+
+        // Third restore (suffix A again) — proves zero Arc<Storage> aliasing across restores.
+        let mut warm_a2 = model.restore_prefix_state(&snap).unwrap();
+        let warm_logits_a2 = last_row(
+            &model
+                .forward_cached_last_token(&ids(&suffix_a), prefix.len(), &mut warm_a2)
+                .unwrap(),
+        );
+
+        let diff = |x: &[f32], y: &[f32]| -> f32 {
+            x.iter()
+                .zip(y.iter())
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0f32, f32::max)
+        };
+        assert!(
+            diff(&cold_logits_a, &warm_logits_a) < 1e-4,
+            "dense prefill A diff={}",
+            diff(&cold_logits_a, &warm_logits_a)
+        );
+        assert_eq!(cold_tok_a, warm_tok_a);
+        assert!(
+            diff(&cold_step_a, &warm_step_a) < 1e-4,
+            "dense decode A diff={}",
+            diff(&cold_step_a, &warm_step_a)
+        );
+        assert!(
+            diff(&cold_logits_b, &warm_logits_b) < 1e-4,
+            "dense prefill B diff={}",
+            diff(&cold_logits_b, &warm_logits_b)
+        );
+        assert_eq!(cold_tok_b, warm_tok_b);
+        assert!(
+            diff(&cold_step_b, &warm_step_b) < 1e-4,
+            "dense decode B diff={}",
+            diff(&cold_step_b, &warm_step_b)
+        );
+        assert_eq!(
+            warm_logits_a, warm_logits_a2,
+            "repeated restore of dense snapshot must be bit-identical (no Arc<Storage> aliasing)"
+        );
+    }
+
+    #[test]
+    fn prefix_snapshot_restore_matches_cold_hybrid_qwen3_5_text() {
+        let model = hybrid_model();
+        assert!(model.uses_linear_attention());
+
+        // 64-token prefix aligns to DELTANET_CHUNK_SIZE = 64.
+        let prefix: Vec<u32> = (0..64).map(|i| ((i * 7 + 3) % 16) as u32).collect();
+        let suffix_a: [u32; 6] = [2, 9, 4, 11, 6, 13];
+        let suffix_b: [u32; 7] = [14, 1, 8, 5, 10, 3, 7];
+
+        let mut full_a = prefix.clone();
+        full_a.extend_from_slice(&suffix_a);
+        let mut full_b = prefix.clone();
+        full_b.extend_from_slice(&suffix_b);
+
+        // Cold reference runs from pos = 0.
+        let mut cold_a = model.empty_cache();
+        let cold_logits_a = last_row(
+            &model
+                .forward_cached_last_token(&ids(&full_a), 0, &mut cold_a)
+                .unwrap(),
+        );
+        let cold_tok_a = argmax_f32(&cold_logits_a) as u32;
+        let cold_step_a = last_row(
+            &model
+                .forward_cached_last_token(&ids(&[cold_tok_a]), full_a.len(), &mut cold_a)
+                .unwrap(),
+        );
+
+        let mut cold_b = model.empty_cache();
+        let cold_logits_b = last_row(
+            &model
+                .forward_cached_last_token(&ids(&full_b), 0, &mut cold_b)
+                .unwrap(),
+        );
+        let cold_tok_b = argmax_f32(&cold_logits_b) as u32;
+        let cold_step_b = last_row(
+            &model
+                .forward_cached_last_token(&ids(&[cold_tok_b]), full_b.len(), &mut cold_b)
+                .unwrap(),
+        );
+
+        // Prefill 64-token prefix once, snapshot, then mutate original cache.
+        let mut seed_cache = model.empty_cache();
+        model
+            .forward_cached_last_token(&ids(&prefix), 0, &mut seed_cache)
+            .unwrap();
+        let snap = model
+            .snapshot_prefix_state(&seed_cache, prefix.len())
+            .unwrap();
+        model
+            .forward_cached_last_token(&ids(&[15, 15, 15]), prefix.len(), &mut seed_cache)
+            .unwrap();
+
+        // First restore (suffix A).
+        let mut warm_a = model.restore_prefix_state(&snap).unwrap();
+        let warm_logits_a = last_row(
+            &model
+                .forward_cached_last_token(&ids(&suffix_a), prefix.len(), &mut warm_a)
+                .unwrap(),
+        );
+        let warm_tok_a = argmax_f32(&warm_logits_a) as u32;
+        let warm_step_a = last_row(
+            &model
+                .forward_cached_last_token(&ids(&[warm_tok_a]), full_a.len(), &mut warm_a)
+                .unwrap(),
+        );
+
+        // Second sequential restore (suffix B).
+        let mut warm_b = model.restore_prefix_state(&snap).unwrap();
+        let warm_logits_b = last_row(
+            &model
+                .forward_cached_last_token(&ids(&suffix_b), prefix.len(), &mut warm_b)
+                .unwrap(),
+        );
+        let warm_tok_b = argmax_f32(&warm_logits_b) as u32;
+        let warm_step_b = last_row(
+            &model
+                .forward_cached_last_token(&ids(&[warm_tok_b]), full_b.len(), &mut warm_b)
+                .unwrap(),
+        );
+
+        // Third restore (suffix A again) — verifies zero storage aliasing.
+        let mut warm_a2 = model.restore_prefix_state(&snap).unwrap();
+        let warm_logits_a2 = last_row(
+            &model
+                .forward_cached_last_token(&ids(&suffix_a), prefix.len(), &mut warm_a2)
+                .unwrap(),
+        );
+
+        let diff = |x: &[f32], y: &[f32]| -> f32 {
+            x.iter()
+                .zip(y.iter())
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0f32, f32::max)
+        };
+        assert!(
+            diff(&cold_logits_a, &warm_logits_a) < 1e-4,
+            "hybrid prefill A diff={}",
+            diff(&cold_logits_a, &warm_logits_a)
+        );
+        assert_eq!(cold_tok_a, warm_tok_a);
+        assert!(
+            diff(&cold_step_a, &warm_step_a) < 1e-4,
+            "hybrid decode A diff={}",
+            diff(&cold_step_a, &warm_step_a)
+        );
+        assert!(
+            diff(&cold_logits_b, &warm_logits_b) < 1e-4,
+            "hybrid prefill B diff={}",
+            diff(&cold_logits_b, &warm_logits_b)
+        );
+        assert_eq!(cold_tok_b, warm_tok_b);
+        assert!(
+            diff(&cold_step_b, &warm_step_b) < 1e-4,
+            "hybrid decode B diff={}",
+            diff(&cold_step_b, &warm_step_b)
+        );
+        assert_eq!(
+            warm_logits_a, warm_logits_a2,
+            "repeated restore of hybrid snapshot must be bit-identical (no Arc<Storage> aliasing)"
         );
     }
 

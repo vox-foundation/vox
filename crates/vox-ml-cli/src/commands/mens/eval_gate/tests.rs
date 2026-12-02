@@ -645,12 +645,12 @@ fn check_run_catches_planted_vox_think_and_gsm8k_leaks_and_passes_dogfood_v6() {
             .expect("leakage gate");
         assert!(
             g.passed,
-            "clean target/dogfood_v6/train.jsonl must have 0 false positives across all 6 suites: {}",
+            "clean target/dogfood_v6/train.jsonl must have 0 false positives across all 8 suites: {}",
             g.message
         );
         assert!(
-            g.message.contains("6 suite(s)"),
-            "expected all 6 workspace suites audited, got: {}",
+            g.message.contains("8 suite(s)"),
+            "expected all 8 workspace suites audited, got: {}",
             g.message
         );
     }
@@ -995,5 +995,53 @@ truncation:
     assert!(
         err_str.contains("unknown field `truncation`"),
         "expected unknown field error, got: {err_str}"
+    );
+}
+
+#[test]
+#[serial]
+fn check_leakage_precondition_fails_closed_when_spoke_suite_missing() {
+    let fake_ws = tempfile::tempdir().expect("fake_ws");
+    // Create the 6 v9.6 suites, deliberately omitting `rust_bench` and `agent_episodes`.
+    for rel in [
+        "mens/data/heldout_bench/manifest.json",
+        "mens/data/heldout_bench_v2/manifest.json",
+        "mens/data/heldout_bench_v2_canary/manifest.json",
+    ] {
+        let p = fake_ws.path().join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(
+            &p,
+            r#"{"benchmarks":[{"id":"b1","answer":"fn foo_bar_baz_qux(x: int) to int { return x + 1 }"}]}"#,
+        )
+        .unwrap();
+    }
+    for rel in [
+        "mens/data/vox_think/reasoning.jsonl",
+        "mens/data/gsm8k_think/reasoning.jsonl",
+        "mens/data/math500_think/reasoning.jsonl",
+    ] {
+        let p = fake_ws.path().join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(
+            &p,
+            r#"{"id":"r1","question":"Compute the sum of two positive integers carefully and explain every step","answer":"42"}"#,
+        )
+        .unwrap();
+    }
+
+    let anchor = fake_ws.path().join("mens/data/heldout_bench/manifest.json");
+    let mut results = Vec::new();
+    super::check_run::check_leakage_precondition_with_anchor(None, Some(anchor), &mut results);
+    assert_eq!(results.len(), 1);
+    assert!(
+        !results[0].passed && results[0].block,
+        "missing spoke held-out suites must fail closed: {}",
+        results[0].message
+    );
+    assert!(
+        results[0].message.contains("rust_bench") && results[0].message.contains("agent_episodes"),
+        "expected rust_bench and agent_episodes in error, got: {}",
+        results[0].message
     );
 }

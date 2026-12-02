@@ -10,6 +10,7 @@
 //! `CheckpointKind` / part-build / part-persist logic this plugin does not use)
 //! — that module was not folded here; see the task-E2 report for why.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -129,6 +130,27 @@ pub struct TrainingManifest {
     /// Defaulted to empty for backward serde compatibility with older manifests.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub launch_argv: Vec<String>,
+    /// Execution backend identity (Axis 1: e.g. `"candle-metal"`, `"candle-cuda"`, `"candle-cpu"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backend: Option<String>,
+    /// Primary domain spoke identity (Axis 2: e.g. `"vox-lang"`, `"rust"`, `"tool-selection"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spoke: Option<String>,
+    /// All domain spokes associated with this training run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spokes: Vec<String>,
+    /// Row counts per canonical training `data_slice` (Axis 3).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub data_slice_histogram: BTreeMap<String, usize>,
+    /// Row counts per verification tier (e.g. `exec_verified`, `compile_verified`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub verification_histogram: BTreeMap<String, usize>,
+    /// Number of training rows truncated to `seq_len`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub truncated_rows: Option<usize>,
+    /// Number of training rows whose prompt prefix was trimmed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_trimmed_rows: Option<usize>,
 }
 
 fn default_manifest_schema_v1() -> u32 {
@@ -331,6 +353,13 @@ pub fn initial_training_manifest(
         trajectory_quality_boost: run.trajectory_quality_boost,
         contamination_score: run.contamination_score,
         launch_argv: run.launch_argv,
+        backend: None,
+        spoke: None,
+        spokes: Vec::new(),
+        data_slice_histogram: BTreeMap::new(),
+        verification_histogram: BTreeMap::new(),
+        truncated_rows: None,
+        prompt_trimmed_rows: None,
     }
 }
 
@@ -371,4 +400,86 @@ pub fn finalize_candle_qlora_training_manifest(
     m.eval_baseline_delta_note = Some("not_computed_in_tree_run_separate_eval_jsonl".to_string());
     std::fs::write(&p, serde_json::to_string_pretty(&m)?)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn v96_training_manifest_deserializes_with_three_axis_defaults() {
+        let legacy_json = r#"{
+            "vocab_size": 248320,
+            "d_model": 5120,
+            "n_heads": 24,
+            "n_layers": 64,
+            "base_model": "Qwen/Qwen3.8-27B@37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+            "tokenizer_path": "/tmp/tokenizer.json",
+            "provenance_license_class": "apache-2.0",
+            "provenance_attribution_required": false,
+            "train_file": "target/dogfood_v7/train.jsonl",
+            "rank": 16,
+            "alpha": 8.0,
+            "seq_len": 1024,
+            "epochs": 2,
+            "run_id": "20261128T133420Z",
+            "git_sha": "9db0bca49",
+            "device_profile": "Apple Silicon GPU",
+            "seed": 42,
+            "grad_accum": 8,
+            "manifest_schema_version": 5
+        }"#;
+        let m: TrainingManifest = serde_json::from_str(legacy_json).expect("deserialize v9.6");
+        assert_eq!(m.backend, None);
+        assert_eq!(m.spoke, None);
+        assert!(m.spokes.is_empty());
+        assert!(m.data_slice_histogram.is_empty());
+        assert!(m.verification_histogram.is_empty());
+        assert_eq!(m.truncated_rows, None);
+        assert_eq!(m.prompt_trimmed_rows, None);
+        assert!(!m.provenance_attribution_required);
+    }
+
+    #[test]
+    fn three_axis_fields_round_trip() {
+        let mut m = initial_training_manifest(
+            ArchParams::default(),
+            "train.jsonl",
+            InitialManifestRun::from_lora_config(&crate::config::LoraTrainingConfig::default()),
+            None,
+            InitialTrainingKernel::CandleQlora {
+                proxy_stack_complete: true,
+                middle_layers_active: 6,
+                ce_last_k: 0,
+                architecture: "qwen3_5".to_string(),
+                linear_layers: Some(4),
+                full_layers: Some(2),
+            },
+        );
+        m.backend = Some("candle-metal".to_string());
+        m.spoke = Some("vox-lang".to_string());
+        m.spokes = vec!["vox-lang".to_string()];
+        m.data_slice_histogram
+            .insert("vox.exec_verified".to_string(), 1200);
+        m.verification_histogram
+            .insert("exec_verified".to_string(), 1200);
+        m.truncated_rows = Some(3);
+        m.prompt_trimmed_rows = Some(1);
+
+        let json = serde_json::to_string(&m).expect("serialize");
+        let parsed: TrainingManifest = serde_json::from_str(&json).expect("deserialize");
+        assert_eq!(parsed.backend.as_deref(), Some("candle-metal"));
+        assert_eq!(parsed.spoke.as_deref(), Some("vox-lang"));
+        assert_eq!(parsed.spokes, vec!["vox-lang".to_string()]);
+        assert_eq!(
+            parsed.data_slice_histogram.get("vox.exec_verified"),
+            Some(&1200)
+        );
+        assert_eq!(
+            parsed.verification_histogram.get("exec_verified"),
+            Some(&1200)
+        );
+        assert_eq!(parsed.truncated_rows, Some(3));
+        assert_eq!(parsed.prompt_trimmed_rows, Some(1));
+    }
 }

@@ -1,0 +1,22 @@
+{
+  "schema_version": "vox_mens_rust_corpus_v97_v1",
+  "raw_rows_scanned": 50880,
+  "dropped_parse_fail": 454,
+  "dropped_orphan_self": 8248,
+  "dropped_forbidden_api": 4238,
+  "dropped_over_token_cap": 526,
+  "dropped_decontaminated": 0,
+  "dropped_dedup_fps": 32904,
+  "reasoning_replay_rows": 990,
+  "final_rows": 5500,
+  "verification_histogram": {
+    "reasoning_replay_verified": 500,
+    "syn_parse_verified": 5000
+  },
+  "data_slice_histogram": {
+    "rust_authoring_v97": 4510,
+    "rust_reasoning_replay_v97": 990
+  },
+  "output_path": "target/dogfood_v97/rust/train_v97.jsonl",
+  "output_sha256": "3ec6258a99e4980c2e397fb09ca0c5191da74700263772f56483457c956e8e7a"
+}
