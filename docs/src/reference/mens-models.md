@@ -255,7 +255,7 @@ vox llm prompt "Add a query to count open Note records"
 
 **Vox and Rust runtime routing.** All workspace and runtime LLM calls go through the model-agnostic `vox_actor_runtime::llm::llm_chat` boundary rather than hardcoding vendor hostnames:
 
-- **Cloud Inference (Hugging Face Router):** Set `HF_TOKEN` and `HF_CHAT_MODEL` (for example `brbrainerd/vox-mens-qwen3.5-4b:auto`), or resolve a route with `vox_actor_runtime::inference_env::resolve_huggingface_router`.
+- **Cloud Inference (Hugging Face Router):** Set `HF_TOKEN` and `HF_CHAT_MODEL` (for example `vox-foundation/vox-mens-qwen3.5-4b:auto`), or resolve a route with `vox_actor_runtime::inference_env::resolve_huggingface_router`.
 - **Local MENS serving:** Start `vox mens serve` locally (`http://127.0.0.1:11435`) and point `VOX_POPULI_LOCAL_OLLAMA_URL` (`POPULI_URL` / `OLLAMA_URL`) at it via `resolve_chat_provider_route` and `chat_route_to_llm_config`.
 
 **Python bindings and OpenAPI SDK generation.** Use MENS models from Python in three standard ways:
@@ -290,7 +290,7 @@ Vox Mens follows standard Hugging Face Git-native versioning so continuously ret
 - [Mens native training SSOT](mens-training.md): the training pipeline, at `/reference/mens-training/`.
 - [Mens training data contract](mens-training-data-contract.md): the JSONL contract, at `/reference/mens-training-data-contract/`.
 - [Mens local serving SSOT](mens-serving-ssot.md): serving an adapter, at `/reference/mens-serving-ssot/`.
-- [The `vox-mens-index` repository](https://huggingface.co/brbrainerd/vox-mens-index) on the Hugging Face Hub: the one place that lists every size.
-- [The `vox-mens-playground` Space](https://huggingface.co/spaces/brbrainerd/vox-mens-playground) on the Hugging Face Hub: the interactive browser explorer and local server runner synced automatically alongside `vox-mens-index`.
+- [The `vox-mens-index` repository](https://huggingface.co/vox-foundation/vox-mens-index) on the Hugging Face Hub: the one place that lists every size.
+- [The `vox-mens-playground` Space](https://huggingface.co/spaces/vox-foundation/vox-mens-playground) on the Hugging Face Hub: the interactive browser explorer and local server runner synced automatically alongside `vox-mens-index`.
 
 This page links to those pages and does not copy their content.

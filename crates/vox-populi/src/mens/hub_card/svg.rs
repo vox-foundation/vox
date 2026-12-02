@@ -332,7 +332,7 @@ mod tests {
             let cx = CardContext {
                 size,
                 base_pin: pin,
-                namespace: "brbrainerd",
+                namespace: "vox-foundation",
             };
             let assets = render_model_assets(&cx, &rec);
             assert_eq!(assets.len(), 1);
@@ -353,7 +353,7 @@ mod tests {
             &CardContext {
                 size: "4B",
                 base_pin: "Qwen/Qwen3-4B@1cfa9a7208912126459214e8b04321603b3df60c", // gitleaks:allow
-                namespace: "brbrainerd",
+                namespace: "vox-foundation",
             },
             &rec,
         );
@@ -361,7 +361,7 @@ mod tests {
             &CardContext {
                 size: "32B",
                 base_pin: "test-pin",
-                namespace: "brbrainerd",
+                namespace: "vox-foundation",
             },
             &rec,
         );
@@ -376,7 +376,7 @@ mod tests {
 
     #[test]
     fn index_assets_emit_overview_jpeg_spokes_architecture_and_svg() {
-        let assets = render_index_assets("brbrainerd", &[]);
+        let assets = render_index_assets("vox-foundation", &[]);
         assert_eq!(assets.len(), 3);
         assert_eq!(assets[0].rel_path, "assets/overview.jpg");
         assert_valid_jpeg(&assets[0].bytes, "overview");

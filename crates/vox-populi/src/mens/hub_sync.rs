@@ -3094,14 +3094,14 @@ mod tests {
 
     #[test]
     fn auto_publish_skip_names_the_reason() {
-        assert!(explain_auto_publish_skip(false, None, Some("brbrainerd")).is_none());
+        assert!(explain_auto_publish_skip(false, None, Some("vox-foundation")).is_none());
         assert!(
-            explain_auto_publish_skip(false, Some("0"), Some("brbrainerd"))
+            explain_auto_publish_skip(false, Some("0"), Some("vox-foundation"))
                 .unwrap()
                 .contains("VOX_MENS_HF_SYNC")
         );
         assert!(
-            explain_auto_publish_skip(true, None, Some("brbrainerd"))
+            explain_auto_publish_skip(true, None, Some("vox-foundation"))
                 .unwrap()
                 .contains("--no-hf-sync")
         );
