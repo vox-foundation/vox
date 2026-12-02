@@ -53,6 +53,7 @@ pub(crate) struct EmbedderVerification {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[allow(dead_code)]
 pub(crate) struct HarnessRunEntry {
     pub run_id: String,
     pub base_model: String,
@@ -66,6 +67,7 @@ pub(crate) struct HarnessRunEntry {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[allow(dead_code)]
 pub(crate) struct McNemarStats {
     pub p_value: f64,
     pub alpha: f64,
@@ -78,6 +80,7 @@ pub(crate) struct RustSpokeSummaryReport {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[allow(dead_code)]
 pub(crate) struct RustRunEntry {
     pub base_model: String,
     pub adapter_passed: u64,
@@ -127,9 +130,10 @@ pub(crate) struct ChallengerRow {
     pub disqualified: bool,
 }
 
-/// Concise Phase 570 Prefix-KV inference cache summary line.
+/// Concise shared prompt-cache benchmark summary.
 #[derive(Debug, Clone)]
 pub(crate) struct PrefixKvSummary {
+    #[allow(dead_code)]
     pub phase: u64,
     pub p50_reduction_pct: f64,
     pub speedup_x: f64,
@@ -138,6 +142,16 @@ pub(crate) struct PrefixKvSummary {
     pub exact_matches: u64,
     pub total_items: u64,
     pub prefix_tokens_reused: u64,
+}
+
+impl PrefixKvSummary {
+    pub fn cold_p50_secs(&self) -> f64 {
+        self.cold_p50_ms as f64 / 1000.0
+    }
+
+    pub fn warm_p50_secs(&self) -> f64 {
+        self.warm_p50_ms as f64 / 1000.0
+    }
 }
 
 /// Display-ready spoke row for `vox-mens-index`.
@@ -224,36 +238,36 @@ impl SpokeReports {
                     .is_some_and(|r| r.gate_status.starts_with("disqualified"))
                     || b.agent_episodes.pass_rate < 0.50;
                 let gate_note = if disqualified {
-                    "Disqualified baseline (underperforms Qwen3.5-9B)".to_string()
+                    "Not recommended — scores far below Qwen3.5-9B on both tool calling and Rust"
+                        .to_string()
                 } else {
                     let mut parts = Vec::new();
                     if let Some(hr) = harness_run
                         && let Some(ap) = hr.adapter_passed
                     {
                         let pct = (ap as f64 / hr.n.max(1) as f64) * 100.0;
-                        if let Some(mc) = &hr.mcnemar {
+                        if hr.mcnemar.is_some() {
                             parts.push(format!(
-                                "harness mono v2 {}/{} -> {ap}/{} ({pct:.1}%) held (p={:.2})",
-                                hr.base_passed, hr.n, hr.n, mc.p_value
+                                "tool adapter ({ap}/{}, {pct:.1}%) held until it clearly beats the base model",
+                                hr.n
                             ));
                         } else {
                             parts.push(format!(
-                                "harness {ap}/{} blocked ({:+.1} pp)",
-                                hr.n,
-                                hr.delta_pp.unwrap_or(0.0)
+                                "tool adapter ({ap}/{}, {pct:.1}%) held because it scored below the base model",
+                                hr.n
                             ));
                         }
                     }
                     if let Some(rr) = rust_run {
                         parts.push(format!(
-                            "rust {}/{} blocked ({:+.1} pp)",
-                            rr.adapter_passed, rr.n, rr.delta_pp
+                            "Rust adapter ({}/{}) held because it scored below the base model",
+                            rr.adapter_passed, rr.n
                         ));
                     }
                     if parts.is_empty() {
-                        "Unadapted base active".to_string()
+                        "Active base model".to_string()
                     } else {
-                        format!("Unadapted base active; {}", parts.join("; "))
+                        format!("Active base model; {}", parts.join("; "))
                     }
                 };
                 ChallengerRow {
@@ -299,11 +313,11 @@ impl SpokeReports {
         })
     }
 
-    /// Build live score/gate summary string for one spoke in `vox-mens-index`.
+    /// Build live plain-language score and routing summary for one spoke in `vox-mens-index`.
     pub(crate) fn spoke_score_summary(&self, spoke_id: &str) -> String {
         match spoke_id {
             "vox-lang" => {
-                "Primary published ladder spoke (`0.8B`–`27B`); release-gated on 52-task held-out + 3x128 collateral."
+                "Published across the size ladder (`0.8B`–`27B`); every release must pass compiler checks on 52 unseen Vox tasks without hurting general math or reasoning."
                     .to_string()
             }
             "harness" => {
@@ -313,12 +327,13 @@ impl SpokeReports {
                     .and_then(|b| b.bases.iter().find(|e| e.base_model == "Qwen/Qwen3.5-9B"))
                     .map(|e| {
                         format!(
-                            "Qwen3.5-9B {}",
+                            "Unadapted Qwen3.5-9B solves {} of {} multi-turn tool tasks",
                             fmt_score(
                                 e.agent_episodes.passed,
                                 e.agent_episodes.n,
                                 e.agent_episodes.pass_rate
-                            )
+                            ),
+                            e.agent_episodes.n
                         )
                     });
                 let leader_4b = self
@@ -331,7 +346,7 @@ impl SpokeReports {
                     })
                     .map(|e| {
                         format!(
-                            "FrogNano-4B-2609 {}",
+                            "FrogNano-4B solves {}",
                             fmt_score(
                                 e.agent_episodes.passed,
                                 e.agent_episodes.n,
@@ -339,33 +354,14 @@ impl SpokeReports {
                             )
                         )
                     });
-                let mono_v2 = self
-                    .harness_bakeoff
-                    .as_ref()
-                    .and_then(|hb| hb.runs.iter().find(|r| r.run_id == "v97-harness-mono-v2-4b"))
-                    .and_then(|r| {
-                        let ap = r.adapter_passed?;
-                        let pct = (ap as f64 / r.n.max(1) as f64) * 100.0;
-                        let p = r.mcnemar.as_ref().map(|m| m.p_value).unwrap_or(0.5);
-                        Some(format!(
-                            "Qwen3.5-4B mono v2 {}/{} -> {ap}/{} ({pct:.1}%) held at McNemar p={p:.2}",
-                            r.base_passed, r.n, r.n
-                        ))
-                    });
-                let mut parts = Vec::new();
-                if let Some(s) = leader_9b {
-                    parts.push(s);
-                }
-                if let Some(s) = leader_4b {
-                    parts.push(s);
-                }
-                if let Some(s) = mono_v2 {
-                    parts.push(s);
-                }
-                if parts.is_empty() {
-                    "Unadapted base active pending McNemar p < 0.05 lift.".to_string()
-                } else {
-                    parts.join("; ")
+                match (leader_9b, leader_4b) {
+                    (Some(s9), Some(s4)) => format!(
+                        "{s9} ({s4}). Our quality gate held the fine-tuned adapter until it beats the base model by a statistically clear margin."
+                    ),
+                    (Some(s9), None) => format!(
+                        "{s9}. Our quality gate held the fine-tuned adapter until it beats the base model by a statistically clear margin."
+                    ),
+                    _ => "Uses the strongest unadapted base model until a fine-tuned adapter beats it by a statistically clear margin.".to_string(),
                 }
             }
             "rust" => {
@@ -375,8 +371,9 @@ impl SpokeReports {
                     .and_then(|b| b.bases.iter().find(|e| e.base_model == "Qwen/Qwen3.5-9B"))
                     .map(|e| {
                         format!(
-                            "Qwen3.5-9B {}",
-                            fmt_score(e.rust_bench.passed, e.rust_bench.n, e.rust_bench.pass_rate)
+                            "Unadapted Qwen3.5-9B solves {} of {} standalone Rust coding tasks",
+                            fmt_score(e.rust_bench.passed, e.rust_bench.n, e.rust_bench.pass_rate),
+                            e.rust_bench.n
                         )
                     });
                 let leader_4b = self
@@ -389,40 +386,18 @@ impl SpokeReports {
                     })
                     .map(|e| {
                         format!(
-                            "FrogNano-4B-2609 {}",
+                            "FrogNano-4B solves {}",
                             fmt_score(e.rust_bench.passed, e.rust_bench.n, e.rust_bench.pass_rate)
                         )
                     });
-                let blocked = self.rust_summary.as_ref().map(|rs| {
-                    rs.runs
-                        .iter()
-                        .map(|r| {
-                            format!(
-                                "{} {}/{} blocked",
-                                short_base_name(&r.base_model),
-                                r.adapter_passed,
-                                r.n
-                            )
-                        })
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                });
-                let mut parts = Vec::new();
-                if let Some(s) = leader_9b {
-                    parts.push(s);
-                }
-                if let Some(s) = leader_4b {
-                    parts.push(s);
-                }
-                if let Some(s) = blocked
-                    && !s.is_empty()
-                {
-                    parts.push(s);
-                }
-                if parts.is_empty() {
-                    "Unadapted base active pending exec-verified standalone Rust SFT.".to_string()
-                } else {
-                    parts.join("; ")
+                match (leader_9b, leader_4b) {
+                    (Some(s9), Some(s4)) => format!(
+                        "{s9} ({s4}). Fine-tuned adapters scored lower on compile-and-test checks, so the quality gate keeps routing to the base model."
+                    ),
+                    (Some(s9), None) => format!(
+                        "{s9}. Fine-tuned adapters scored lower on compile-and-test checks, so the quality gate keeps routing to the base model."
+                    ),
+                    _ => "Uses the strongest unadapted base model until fine-tuning beats it on live compile-and-test checks.".to_string(),
                 }
             }
             "tool-selection" => self
@@ -434,14 +409,17 @@ impl SpokeReports {
                         .find(|r| r.topology == "decomposed_tool_selection")
                 })
                 .and_then(|r| {
+                    let ap = r.adapter_passed?;
+                    let pct = (ap as f64 / r.n.max(1) as f64) * 100.0;
                     Some(format!(
-                        "{}/{} ({:+.1} pp vs base) — retired in favor of mono harness",
-                        r.adapter_passed?,
-                        r.n,
-                        r.delta_pp?
+                        "Scored {ap}/{} ({pct:.1}%) on multi-turn tool tasks — lower than the unified loop, so this split spoke was retired into `harness`.",
+                        r.n
                     ))
                 })
-                .unwrap_or_else(|| "Retired after mono-vs-decomposed bake-off.".to_string()),
+                .unwrap_or_else(|| {
+                    "Merged into the unified `harness` spoke after head-to-head tool-calling tests."
+                        .to_string()
+                }),
             "argument-generation" => self
                 .harness_bakeoff
                 .as_ref()
@@ -451,23 +429,32 @@ impl SpokeReports {
                         .find(|r| r.topology == "decomposed_argument_generation")
                 })
                 .and_then(|r| {
+                    let ap = r.adapter_passed?;
+                    let pct = (ap as f64 / r.n.max(1) as f64) * 100.0;
                     Some(format!(
-                        "{}/{} ({:+.1} pp vs base) — retired in favor of mono harness",
-                        r.adapter_passed?,
-                        r.n,
-                        r.delta_pp?
+                        "Scored {ap}/{} ({pct:.1}%) on multi-turn tool tasks — lower than the unified loop, so this split spoke was retired into `harness`.",
+                        r.n
                     ))
                 })
-                .unwrap_or_else(|| "Retired after mono-vs-decomposed bake-off.".to_string()),
+                .unwrap_or_else(|| {
+                    "Merged into the unified `harness` spoke after head-to-head tool-calling tests."
+                        .to_string()
+                }),
             "embedder" => self
                 .harness_bakeoff
                 .as_ref()
                 .and_then(|hb| hb.embedder_verification.as_ref())
                 .map(|ev| {
                     let model = ev.model.split('@').next().unwrap_or(&ev.model);
-                    format!("`{model}` wired on `{}`", ev.endpoint)
+                    format!(
+                        "Active using `{model}` on `{}` to retrieve relevant tools and skills before each turn.",
+                        ev.endpoint
+                    )
                 })
-                .unwrap_or_else(|| "Wired on `POST /v1/embeddings`.".to_string()),
+                .unwrap_or_else(|| {
+                    "Active on `POST /v1/embeddings` to retrieve relevant tools and skills before each turn."
+                        .to_string()
+                }),
             _ => "Tracked in `mens/config/hub-cards.yaml`.".to_string(),
         }
     }
@@ -481,14 +468,16 @@ impl SpokeReports {
         vox_lang_passed: bool,
     ) -> Vec<ModelSpokeReadiness> {
         let vox_status = if vox_lang_passed {
-            "Published".to_string()
+            "Published adapter".to_string()
         } else {
-            "Gated".to_string()
+            "Awaiting release checks".to_string()
         };
         let vox_summary = if vox_lang_passed {
-            format!("Vox Mens {size} adapter passed release checks and serves `.vox` codegen.")
+            format!(
+                "Vox Mens {size} adapter passed compiler and reasoning checks and serves `.vox` coding."
+            )
         } else {
-            format!("Vox Mens {size} is awaiting release-gate verification for `.vox` codegen.")
+            format!("Vox Mens {size} is awaiting release checks before serving `.vox` coding.")
         };
 
         let base_entry = self
@@ -516,24 +505,25 @@ impl SpokeReports {
                 );
                 if let Some(ap) = hr.adapter_passed {
                     let pct = (ap as f64 / hr.n.max(1) as f64) * 100.0;
-                    if let Some(mc) = &hr.mcnemar {
+                    if hr.mcnemar.is_some() {
                         format!(
-                            "Unadapted {size} base active at {base_s}; mono v2 adapter ({ap}/{} = {pct:.1}%) held by blocking McNemar gate (p={:.2} >= {:.2}).",
-                            hr.n, mc.p_value, mc.alpha
+                            "The unadapted {size} base solves {base_s} of multi-turn tool tasks; the fine-tuned adapter ({ap}/{}, {pct:.1}%) is held until it beats the base model by a statistically clear margin.",
+                            hr.n
                         )
                     } else {
                         format!(
-                            "Unadapted {size} base active at {base_s}; synthetic mono adapter ({ap}/{} = {pct:.1}%, {:+.1} pp) blocked by regression gate.",
-                            hr.n,
-                            hr.delta_pp.unwrap_or(0.0)
+                            "The unadapted {size} base solves {base_s} of multi-turn tool tasks; the fine-tuned adapter ({ap}/{}, {pct:.1}%) scored lower, so the quality gate keeps routing to the base model.",
+                            hr.n
                         )
                     }
                 } else {
-                    format!("Unadapted {size} base active at {base_s} on `agent_episodes`.")
+                    format!(
+                        "The unadapted {size} base solves {base_s} of multi-turn tool tasks and stays active for tool calling."
+                    )
                 }
             }
             (Some(be), None) => format!(
-                "Unadapted {size} base active at {} on `agent_episodes` while blocking McNemar gates hold adapters.",
+                "The unadapted {size} base solves {} of multi-turn tool tasks while the quality gate holds adapters that do not clearly beat it.",
                 fmt_score(
                     be.agent_episodes.passed,
                     be.agent_episodes.n,
@@ -541,7 +531,7 @@ impl SpokeReports {
                 )
             ),
             _ => format!(
-                "Unadapted {size} base served for agentic `harness` until an adapter clears blocking McNemar significance."
+                "The unadapted {size} base handles multi-turn tool calling until a fine-tuned adapter beats it by a statistically clear margin."
             ),
         };
 
@@ -553,18 +543,13 @@ impl SpokeReports {
                     be.rust_bench.pass_rate,
                 );
                 let ap_pct = (rr.adapter_passed as f64 / rr.n.max(1) as f64) * 100.0;
-                let p_note = rr
-                    .mcnemar
-                    .as_ref()
-                    .map(|m| format!("p={:.3}", m.p_value))
-                    .unwrap_or_else(|| "blocked".to_string());
                 format!(
-                    "Unadapted {size} base active at {base_s}; adapter ({}/{} = {ap_pct:.1}%, {:+.1} pp, {p_note}) held by blocking compile/test gate.",
-                    rr.adapter_passed, rr.n, rr.delta_pp
+                    "The unadapted {size} base solves {base_s} of standalone Rust coding tasks; the fine-tuned adapter ({}/{}, {ap_pct:.1}%) scored lower on compile-and-test checks, so the quality gate keeps routing to the base model.",
+                    rr.adapter_passed, rr.n
                 )
             }
             (Some(be), None) => format!(
-                "Unadapted {size} base active at {} on `rust_bench` while blocking compile/test gates hold adapters.",
+                "The unadapted {size} base solves {} of standalone Rust coding tasks while the quality gate holds adapters that do not beat it.",
                 fmt_score(
                     be.rust_bench.passed,
                     be.rust_bench.n,
@@ -572,7 +557,7 @@ impl SpokeReports {
                 )
             ),
             _ => format!(
-                "Unadapted {size} base served for `rust` until standalone execution-verified Rust fine-tuning clears blocking gates."
+                "The unadapted {size} base handles standalone Rust coding until a fine-tuned adapter beats it on live compile-and-test checks."
             ),
         };
 
@@ -584,12 +569,12 @@ impl SpokeReports {
             },
             ModelSpokeReadiness {
                 spoke_id: "harness".to_string(),
-                status_label: "Gated (Unadapted Base Active)".to_string(),
+                status_label: "Uses base model (gate held adapter)".to_string(),
                 summary: harness_summary,
             },
             ModelSpokeReadiness {
                 spoke_id: "rust".to_string(),
-                status_label: "Gated (Unadapted Base Active)".to_string(),
+                status_label: "Uses base model (gate held adapter)".to_string(),
                 summary: rust_summary,
             },
         ]

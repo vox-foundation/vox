@@ -54,7 +54,7 @@ widget:
 
 ![Vox Mens 0.8B architectural schematic](assets/banner.jpg)
 
-*Diagram (0.8B): a short prompt runs in the browser or on an everyday laptop CPU or GPU offline and returns compiler-checked `.vox` code.*
+*Diagram (0.8B): radial local feedback loop — a short prompt runs offline in the browser Playground or on a laptop CPU, generates `.vox` code, and loops through `vox check` until syntax and types pass.*
 
 | Model | Held-out pass@1 (0.8B) | Weights (0.8B) | License | Live Demo |
 |---|---|---|---|---|
@@ -66,7 +66,7 @@ widget:
 
 ## Why this size
 
-Vox Mens 0.8B is the smallest download in the family, built to run on almost any Windows, Linux, or Mac laptop — even without a dedicated GPU — or in the browser Playground. Use 0.8B to try Vox locally, generate short functions or simple queries, and check basic Vox syntax with minimal memory and disk use. Because 0.8B has very limited capacity for multi-step logic, step up to 2B or 4B for full handlers and use a larger cloud model for app design. Measured QLoRA peak memory during the 0.8B run was 15319 MiB (`run_summary`).
+Vox Mens 0.8B is the lightest download in the family, built for instant browser Playground trials and everyday laptops without a dedicated GPU. Pick 0.8B to learn Vox syntax, generate short functions or simple database tables, and get fast compiler feedback offline with minimal memory. When tasks grow into multi-step handlers, the orchestrator steps up to 2B or 4B locally and delegates open-ended architecture to a large cloud model. Measured QLoRA peak memory during the 0.8B run was 15319 MiB (`run_summary`).
 
 ## Use it
 
@@ -312,6 +312,8 @@ fn reverse_list(items: list[int]) to list[int] {
 
 ## Results
 
+**How to read 0.8B results:** **Held-out pass@1** measures how often 0.8B writes valid, compiling `.vox` code on unseen tasks on the first try; **collateral accuracy** checks that Vox fine-tuning did not hurt 0.8B's general math or reasoning.
+
 | Result for 0.8B | [Held-out pass@1](https://voxlang.org/reference/mens-models/#held-out-pass-rate) | [Collateral accuracy](https://voxlang.org/reference/mens-models/#collateral-damage) | [McNemar p-value](https://voxlang.org/reference/mens-models/#why-mcnemar) |
 |---|---|---|---|
 | Base 0.8B | 2/8 (25.0%) | — | — |
@@ -321,22 +323,26 @@ The 0.8B rows compare the unadapted base checkpoint with Vox Mens 0.8B on identi
 
 The release gate record for 0.8B is [`gate_receipt.json`](https://huggingface.co/ns/vox-mens-qwen3.5-0.8b/blob/main/gate_receipt.json).
 
-**Spoke Readiness & Evaluation Status (0.8B)**
+**How 0.8B fits into the Vox Mens spokes**
 
-| Spoke (0.8B) | Status (0.8B) | Evaluation & Gate Summary (0.8B) |
+| Spoke (0.8B) | Status (0.8B) | What was tested & why it routes this way (0.8B) |
 |---|---|---|
-| `vox-lang` (0.8B) | Gated | Vox Mens 0.8B is awaiting release-gate verification for `.vox` codegen. |
-| `harness` (0.8B) | Gated (Unadapted Base Active) | Unadapted 0.8B base served for agentic `harness` until an adapter clears blocking McNemar significance. |
-| `rust` (0.8B) | Gated (Unadapted Base Active) | Unadapted 0.8B base served for `rust` until standalone execution-verified Rust fine-tuning clears blocking gates. |
+| `vox-lang` (0.8B) | Awaiting release checks | Vox Mens 0.8B is awaiting release checks before serving `.vox` coding. |
+| `harness` (0.8B) | Uses base model (gate held adapter) | The unadapted 0.8B base handles multi-turn tool calling until a fine-tuned adapter beats it by a statistically clear margin. |
+| `rust` (0.8B) | Uses base model (gate held adapter) | The unadapted 0.8B base handles standalone Rust coding until a fine-tuned adapter beats it on live compile-and-test checks. |
 
-For 0.8B, blocking McNemar gates prevent publishing regressed or non-significant `harness` and `rust` adapters, so unadapted base weights remain active on those spokes until statistically significant lift is proven.
+For 0.8B, our quality gate only ships a specialist adapter when it clearly beats the base model on live tests, so unadapted 0.8B weights stay active for `harness` and `rust` until an adapter proves a real gain.
 
-## Training
+<details>
+<summary>Technical training record and repository files (0.8B)</summary>
+
+**Training (0.8B)**
 
 Vox Mens 0.8B fine-tunes base pin `Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17` over 1108 optimizer steps (2711427 tokens), ended with a final loss (EMA) of 0.6898, a mean train loss of 0.8427 and a last-epoch validation loss of 0.8324; the 0.8B run took 2h 49m and peaked at 15319 MiB from Vox commit `c56e13a33` (shared settings: [docs page](https://voxlang.org/reference/mens-models/#shared-training-settings)).
 
-## Files
+**Files (0.8B)**
 
 The 0.8B repository holds `peft/` Hugging Face PEFT adapter files alongside `candle_qlora_adapter.safetensors`, tokenizer and `chat_template.jinja`, `.eval_results/vox_mens_eval.yaml`, `external_serving_handoff_v1.json`, training and gate manifests and records, `evidence/`, and `hf_sync_manifest.json` with the BLAKE3 hash of every file.
+</details>
 
 This card is generated by `vox mens hub sync`; the [ladder index](https://huggingface.co/ns/vox-mens-index) lists the other sizes and [how the cards are made](https://voxlang.org/reference/mens-models/#how-the-cards-are-made) is on the docs page.

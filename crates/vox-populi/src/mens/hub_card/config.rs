@@ -50,10 +50,10 @@ pub(crate) enum SpokeStatus {
 impl SpokeStatus {
     pub(crate) fn display_label(self) -> &'static str {
         match self {
-            Self::Trained => "Published",
-            Self::GatedBaseline => "Gated (Unadapted Base Active)",
-            Self::Retired => "Retired",
-            Self::Wired => "Wired",
+            Self::Trained => "Published adapter",
+            Self::GatedBaseline => "Uses base model (gate held adapter)",
+            Self::Retired => "Merged into mono harness",
+            Self::Wired => "Active (built-in search)",
             Self::Planned => "Planned",
         }
     }

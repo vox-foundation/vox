@@ -179,10 +179,10 @@ fn index_sections_in_spec_order() {
         headings,
         [
             "Available models",
-            "Domain Spokes, Challengers & Gate Status",
+            "How Vox Mens works",
             "Which model should I use",
             "Held-out pass@1 by size",
-            "Evaluation & organic flywheel",
+            "How every size improves together",
             "Links"
         ]
     );
@@ -191,7 +191,7 @@ fn index_sections_in_spec_order() {
 #[test]
 fn index_renders_spokes_challengers_scores_and_prefix_kv() {
     let md = full_ladder();
-    let sec = section(&md, "Domain Spokes, Challengers & Gate Status");
+    let sec = section(&md, "How Vox Mens works");
     for needle in [
         "assets/spokes-architecture.jpg",
         "assets/spokes-overview.svg",
@@ -201,9 +201,10 @@ fn index_renders_spokes_challengers_scores_and_prefix_kv() {
         "`tool-selection`",
         "`argument-generation`",
         "`embedder`",
-        "Gated (Unadapted Base Active)",
-        "Retired",
-        "Wired",
+        "Published adapter",
+        "Uses base model (gate held adapter)",
+        "Merged into mono harness",
+        "Active (built-in search)",
         "Qwen/Qwen3.5-9B",
         "61/72 (84.7%)",
         "30/40 (75.0%)",
@@ -212,8 +213,8 @@ fn index_renders_spokes_challengers_scores_and_prefix_kv() {
         "22/40 (55.0%)",
         "XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B",
         "26/72 (36.1%)",
-        "Phase 570 Prefix-KV",
-        "-35.9%",
+        "Shared prompt cache",
+        "35.9%",
         "12/12",
     ] {
         assert!(sec.contains(needle), "missing `{needle}` in:\n{sec}");

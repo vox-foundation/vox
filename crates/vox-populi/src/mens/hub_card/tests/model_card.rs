@@ -198,8 +198,6 @@ fn sections_in_spec_order() {
                 "Vox and Python",
                 "Examples",
                 "Results",
-                "Training",
-                "Files"
             ],
             "{name}"
         );

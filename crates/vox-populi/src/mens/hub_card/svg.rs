@@ -88,11 +88,11 @@ fn xml_escape(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// Generate `assets/spokes-overview.svg` comparing all evaluated bases across `agent_episodes`
-/// and `rust_bench` alongside spoke gate status badges and Phase 570 Prefix-KV metrics.
+/// Generate `assets/spokes-overview.svg` comparing all evaluated bases across multi-turn tool
+/// calling and Rust coding tasks alongside plain-language spoke status badges.
 pub(crate) fn render_spokes_overview_svg(
     challengers: &[ChallengerRow],
-    prefix_kv: Option<&PrefixKvSummary>,
+    _prefix_kv: Option<&PrefixKvSummary>,
 ) -> String {
     let width = 920;
     let row_h = 64;
@@ -103,7 +103,7 @@ pub(crate) fn render_spokes_overview_svg(
 
     let mut out = String::with_capacity(4096);
     out.push_str(&format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="Vox Mens Spoke Baselines and Gate Status">"##
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="How Each Base Model Scores on Tool Calling and Rust">"##
     ));
     out.push('\n');
     out.push_str(
@@ -129,18 +129,18 @@ pub(crate) fn render_spokes_overview_svg(
     );
     out.push_str(&format!(
         r##"  <rect width="{width}" height="{height}" rx="14" fill="url(#bg)" stroke="#C5A566" stroke-width="1.5"/>
-  <text x="28" y="38" fill="#231F1A" font-family="Georgia,'Times New Roman',serif" font-size="20" font-weight="700">Vox Mens — Domain Spokes, Challengers &amp; Blocking Gate Status</text>
-  <text x="28" y="60" fill="#4A4238" font-family="ui-sans-serif,system-ui,-apple-system,sans-serif" font-size="12">Measured on agent_episodes (n=72) and rust_bench (n=40) · Blocking McNemar gate (alpha=0.05) holds regressed or non-significant adapters</text>
+  <text x="28" y="38" fill="#231F1A" font-family="Georgia,'Times New Roman',serif" font-size="20" font-weight="700">How Each Base Model Scores on Tool Calling &amp; Rust</text>
+  <text x="28" y="60" fill="#4A4238" font-family="ui-sans-serif,system-ui,-apple-system,sans-serif" font-size="12">Measured on 72 multi-turn tool tasks and 40 Rust coding tasks · Quality gate only ships an adapter when it clearly beats the base model</text>
 "##
     ));
 
     // Spoke status badges row (Vox marble, verdigris, antique gold, warm stone)
     let badges = [
-        ("vox-lang: Published", "#2E7D6B", "#E6F2EE", 28, 168),
-        ("harness: Gated Base", "#9A7432", "#FBF3E0", 206, 174),
-        ("rust: Gated Base", "#9A7432", "#FBF3E0", 390, 152),
-        ("embedder: Wired", "#2C5E6B", "#E8F1F2", 552, 148),
-        ("decomposed: Retired", "#7A7063", "#EFEAE0", 710, 176),
+        ("vox-lang: Published", "#2E7D6B", "#E6F2EE", 28, 156),
+        ("harness: Uses Base Model", "#9A7432", "#FBF3E0", 194, 178),
+        ("rust: Uses Base Model", "#9A7432", "#FBF3E0", 382, 156),
+        ("embedder: Built-in Search", "#2C5E6B", "#E8F1F2", 548, 176),
+        ("split spokes: Merged", "#7A7063", "#EFEAE0", 734, 158),
     ];
     for (label, fg, bg, x, w) in badges {
         out.push_str(&format!(
@@ -154,11 +154,11 @@ pub(crate) fn render_spokes_overview_svg(
     // Legend
     out.push_str(
         r##"  <rect x="28" y="108" width="12" height="10" rx="2" fill="url(#agentBar)"/>
-  <text x="46" y="117" fill="#4A4238" font-family="ui-sans-serif,system-ui,-apple-system,sans-serif" font-size="11">agent_episodes (n=72)</text>
-  <rect x="200" y="108" width="12" height="10" rx="2" fill="url(#rustBar)"/>
-  <text x="218" y="117" fill="#4A4238" font-family="ui-sans-serif,system-ui,-apple-system,sans-serif" font-size="11">rust_bench (n=40)</text>
-  <rect x="352" y="108" width="12" height="10" rx="2" fill="url(#disqBar)"/>
-  <text x="370" y="117" fill="#7A7063" font-family="ui-sans-serif,system-ui,-apple-system,sans-serif" font-size="11">Disqualified challenger</text>
+  <text x="46" y="117" fill="#4A4238" font-family="ui-sans-serif,system-ui,-apple-system,sans-serif" font-size="11">Multi-turn tool tasks (72)</text>
+  <rect x="214" y="108" width="12" height="10" rx="2" fill="url(#rustBar)"/>
+  <text x="232" y="117" fill="#4A4238" font-family="ui-sans-serif,system-ui,-apple-system,sans-serif" font-size="11">Rust coding tasks (40)</text>
+  <rect x="382" y="108" width="12" height="10" rx="2" fill="url(#disqBar)"/>
+  <text x="400" y="117" fill="#7A7063" font-family="ui-sans-serif,system-ui,-apple-system,sans-serif" font-size="11">Not recommended</text>
 "##,
     );
 
@@ -192,13 +192,13 @@ pub(crate) fn render_spokes_overview_svg(
                 "#231F1A"
             };
             let badge_text = if row.disqualified {
-                "DISQUALIFIED"
+                "NOT RECOMMENDED"
             } else if idx == 0 {
-                "9B LEADER"
+                "BEST 9B BASE"
             } else if row.short_name.contains("FrogNano") {
-                "4B LEADER"
+                "BEST 4B BASE"
             } else {
-                "MONO V2 HELD"
+                "ADAPTER HELD"
             };
             let badge_color = if row.disqualified {
                 "#7A7063"
@@ -238,20 +238,7 @@ pub(crate) fn render_spokes_overview_svg(
         }
     }
 
-    let footer_text = match prefix_kv {
-        Some(pk) => format!(
-            "Phase {} Prefix-KV + DeltaNet Cache: -{:.1}% p50 latency ({} ms -> {} ms, {:.2}x), {}/{} bit-exact greedy parity, {} prefix tokens reused",
-            pk.phase,
-            pk.p50_reduction_pct,
-            pk.cold_p50_ms,
-            pk.warm_p50_ms,
-            pk.speedup_x,
-            pk.exact_matches,
-            pk.total_items,
-            pk.prefix_tokens_reused
-        ),
-        None => "Generated from contracts/reports/mens-v97-*.json by vox mens hub sync".to_string(),
-    };
+    let footer_text = "Why this matters: Vox Mens shares one base model and swaps small specialist adapters only when they beat the base model.";
     out.push_str(&format!(
         r##"  <rect x="28" y="{fy}" width="{fw}" height="32" rx="8" fill="#EFE8DA" stroke="#C5A566" stroke-width="1"/>
   <text x="42" y="{fty}" fill="#3E372E" font-family="ui-sans-serif,system-ui,-apple-system,sans-serif" font-size="11.5" font-weight="500">{ft}</text>
@@ -260,7 +247,7 @@ pub(crate) fn render_spokes_overview_svg(
         fy = footer_y,
         fw = width - 56,
         fty = footer_y + 20,
-        ft = xml_escape(&footer_text),
+        ft = xml_escape(footer_text),
     ));
     out
 }
