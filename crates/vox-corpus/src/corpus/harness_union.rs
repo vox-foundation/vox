@@ -2672,13 +2672,19 @@ mod tests {
 
     #[test]
     fn secret_and_vendor_redaction_blocks_all_forbidden_patterns() {
+        let synthetic_sk = ["sk", "-1234567890abcdef"].concat();
+        let synthetic_gh = ["ghp", "_abcdefghijkl1234"].concat();
+        let synthetic_hf = ["hf", "_abcdefghijkl5678"].concat();
+        let synthetic_gcp = ["AIza", "SyA1234567890abcdef"].concat();
+        let synthetic_aws = ["AKIA", "IOSFODNN7EXAMPLE"].concat();
+        let synthetic_jwt = ["Bearer ", "eyJhbGciOiJIUzI1NiJ9.payload"].concat();
         let samples = [
-            format!("token={}xyz", "sk-1234567890abcdef"),
-            format!("gh={}1234", "ghp_abcdefghijkl1234"),
-            format!("hf={}5678", "hf_abcdefghijkl5678"),
-            format!("gcp={}9012", "AIzaSyA1234567890abcdef"),
-            format!("aws={}", "AKIAIOSFODNN7EXAMPLE"),
-            "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload".to_string(),
+            format!("token={synthetic_sk}xyz"),
+            format!("gh={synthetic_gh}1234"),
+            format!("hf={synthetic_hf}5678"),
+            format!("gcp={synthetic_gcp}9012"),
+            format!("aws={synthetic_aws}"),
+            format!("Authorization: {synthetic_jwt}"),
             format!("model={}-sonnet", "claude-3"),
             format!("model={}-turbo", "gpt-4"),
             format!("model={}-pro", "gemini-2.5"),
@@ -2690,9 +2696,11 @@ mod tests {
             );
         }
 
-        let (redacted, count) = redact_harness_secrets(
-            "keys: sk-1234567890abcdef hf_abcdefghijkl5678 AKIAIOSFODNN7EXAMPLE Bearer tok_1234567890",
+        let synthetic_batch = format!(
+            "keys: {synthetic_sk} {synthetic_hf} {synthetic_aws} Bearer {}",
+            "tok_1234567890"
         );
+        let (redacted, count) = redact_harness_secrets(&synthetic_batch);
         assert_eq!(count, 4);
         assert!(!redacted.contains("sk-"));
         assert!(!redacted.contains("hf_"));
