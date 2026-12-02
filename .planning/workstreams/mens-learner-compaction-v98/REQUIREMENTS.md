@@ -69,10 +69,39 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| COMPACT-01 | Phase 576 | Pending |
+| COMPACT-02 | Phase 576 | Pending |
+| COMPACT-03 | Phase 577 | Pending |
+| COMPACT-04 | Phase 576 | Pending |
+| COMPACT-05 | Phase 576 | Pending |
+| COMPACT-06 | Phase 577 | Pending |
+| COMPACT-07 | Phase 577 | Pending |
+| COMPACT-08 | Phase 577 | Pending |
+| TRACE-01 | Phase 578 | Pending |
+| TRACE-02 | Phase 578 | Pending |
+| TRACE-03 | Phase 578 | Pending |
+| TRACE-04 | Phase 578 | Pending |
+| TRACE-05 | Phase 578 | Pending |
+| LEARN-01 | Phase 580 | Pending |
+| LEARN-02 | Phase 580 | Pending |
+| LEARN-03 | Phase 580 | Pending |
+| LEARN-04 | Phase 580 | Pending |
+| RUST-05 | Phase 581 | Pending |
+| RUST-06 | Phase 579 | Pending |
+| RUST-07 | Phase 581 | Pending |
+| HARN-05 | Phase 579 | Pending |
+| HARN-06 | Phase 579 | Pending |
+| HARN-07 | Phase 582 | Pending |
+| HARN-08 | Phase 582 | Pending |
+| HARN-09 | Phase 582 | Pending |
+| HUB-01 | Phase 576 | Pending |
+| HUB-02 | Phase 583 | Pending |
 
 **Coverage:**
 - v1 requirements: 27 total
-- Mapped to phases: 0 (roadmap pending)
+- Mapped to phases: 27 ✓
+- Unmapped: 0
+- Duplicates: 0
 
 ---
 *Requirements defined: 2026-12-01*
