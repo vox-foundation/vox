@@ -962,7 +962,7 @@ fn synthesize_tool_scenario(tool_name: &str, variant: usize) -> (String, Value) 
             json!({ "path": rs_file }),
         ),
         "vox_run_tests" => {
-            if variant % 3 == 0 {
+            if variant.is_multiple_of(3) {
                 (
                     format!(
                         "Execute all unit tests in crate `{crate_name}` for batch #{}.",
@@ -1064,7 +1064,11 @@ fn synthesize_tool_scenario(tool_name: &str, variant: usize) -> (String, Value) 
         }
         "vox_submit_task" => {
             let timeout_secs = 120 + (variant as i64 % 8) * 60;
-            let prio = if variant % 2 == 0 { "high" } else { "normal" };
+            let prio = if variant.is_multiple_of(2) {
+                "high"
+            } else {
+                "normal"
+            };
             (
                 format!(
                     "Queue a {prio}-priority verification job for `{crate_name}` (`{filter}`) with a {timeout_secs}s timeout."
@@ -1110,7 +1114,7 @@ fn synthesize_tool_scenario(tool_name: &str, variant: usize) -> (String, Value) 
         }
         "vox_drain_agent" => {
             let timeout = 60 + (variant as i64 % 6) * 30;
-            let force = variant % 4 == 0;
+            let force = variant.is_multiple_of(4);
             (
                 format!(
                     "Drain worker `{agent_id}` cleanly with a {timeout}s timeout (force={force}) after `{crate_name}` finishes."
@@ -1119,7 +1123,7 @@ fn synthesize_tool_scenario(tool_name: &str, variant: usize) -> (String, Value) 
             )
         }
         "vox_resolve_feedback" => {
-            let approved = variant % 3 != 0;
+            let approved = !variant.is_multiple_of(3);
             (
                 format!(
                     "Close feedback ticket `{fb_id}` for `{crate_name}` as {} and resume orchestration.",

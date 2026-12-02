@@ -82,6 +82,7 @@ pub struct SalvageCase {
 
 /// Format multi-turn episode messages as Qwen/ChatML, wrapping `role == "tool"` turns in
 /// `<|im_start|>user\n<tool_response>\n...\n</tool_response><|im_end|>\n`.
+#[cfg(any(feature = "gpu", test))]
 #[must_use]
 pub fn format_episode_chatml(messages: &[vox_eval::episode::ChatMessage]) -> String {
     let mut out = String::new();
@@ -216,6 +217,7 @@ pub fn run_salvage_suite(
 }
 
 /// Evaluate `agent_episodes` against a single live inference callback `infer(prompt_json) -> resp_json`.
+#[cfg(any(feature = "gpu", test))]
 pub fn run_agent_episodes_with_infer(
     catalog_path: &Path,
     episodes_path: &Path,

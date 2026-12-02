@@ -368,15 +368,14 @@ pub fn scan_forbidden(src: &str) -> Option<String> {
 
     const FORBIDDEN_STD_SUBS: &[&str] = &["process", "net", "fs", "env", "os"];
     for idx in 0..tokens.len() {
-        if let LexTok::Ident(ref id) = tokens[idx] {
-            if id == "std"
-                && idx + 2 < tokens.len()
-                && tokens[idx + 1] == LexTok::ColonColon
-                && let LexTok::Ident(ref sub) = tokens[idx + 2]
-                && FORBIDDEN_STD_SUBS.contains(&sub.as_str())
-            {
-                return Some(format!("std::{sub}"));
-            }
+        if let LexTok::Ident(ref id) = tokens[idx]
+            && id == "std"
+            && idx + 2 < tokens.len()
+            && tokens[idx + 1] == LexTok::ColonColon
+            && let LexTok::Ident(ref sub) = tokens[idx + 2]
+            && FORBIDDEN_STD_SUBS.contains(&sub.as_str())
+        {
+            return Some(format!("std::{sub}"));
         }
     }
 

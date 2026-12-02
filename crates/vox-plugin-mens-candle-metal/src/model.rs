@@ -281,11 +281,6 @@ fn is_inference_fast_path() -> bool {
     INFERENCE_FAST_PATH.with(|c| c.get())
 }
 
-#[cfg(test)]
-fn causal_mask(seq_len: usize, device: &Device) -> Result<Tensor> {
-    causal_mask_with_offset(seq_len, seq_len, device)
-}
-
 /// Rectangular causal attention mask of shape `(1, 1, q_len, kv_len)` for
 /// multi-token queries attending over `kv_len = cache_len + q_len` keys.
 ///
