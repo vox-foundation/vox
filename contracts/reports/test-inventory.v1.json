@@ -3,11 +3,11 @@
   "summary": {
     "workspace_crate_count": 133,
     "rust_files_scanned": 4888,
-    "cargo_unit_test_functions": 14627,
+    "cargo_unit_test_functions": 14628,
     "cargo_integration_test_functions": 3895,
     "cargo_bench_functions": 0,
     "cargo_ignored_test_functions": 103,
-    "cargo_test_functions_total": 18522,
+    "cargo_test_functions_total": 18523,
     "webir_related_ignored_tests": 1,
     "webir_ignored_tests_likely_retired_note": 0
   },
@@ -261,7 +261,7 @@
       "integration_rs_files": 0
     },
     "vox-diagram": {
-      "unit_tests": 230,
+      "unit_tests": 231,
       "integration_tests": 395,
       "bench_tests": 0,
       "ignored_tests": 4,
