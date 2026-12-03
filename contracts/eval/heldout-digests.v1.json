@@ -1,0 +1,37 @@
+{
+  "schema_version": "vox_eval_heldout_digests_v1",
+  "hash_algorithm": "xxh3_128",
+  "frozen_at": "2026-12-03",
+  "suites": {
+    "rust_bench": {
+      "path": "mens/data/rust_bench/items.v1.jsonl",
+      "items": 80,
+      "digest": "xxh3_128:7fcdf4fa72dbb37781cb4e4f316e0d0b"
+    },
+    "agent_episodes": {
+      "path": "mens/data/agent_episodes/episodes.v1.jsonl",
+      "items": 72,
+      "digest": "xxh3_128:5ecc27478912d09aafa2db6260b100e6"
+    },
+    "harness_skill_dispatch": {
+      "path": "mens/data/harness_suites/skill_dispatch.v1.jsonl",
+      "items": 24,
+      "digest": "xxh3_128:58c9745432f82ecced546fae00560ea7"
+    },
+    "harness_patch_edit": {
+      "path": "mens/data/harness_suites/patch_edit.v1.jsonl",
+      "items": 24,
+      "digest": "xxh3_128:16c59f8750b38df72f669e030ef41d5c"
+    },
+    "harness_injection_resist": {
+      "path": "mens/data/harness_suites/injection_resist.v1.jsonl",
+      "items": 24,
+      "digest": "xxh3_128:a2f16c79c6c59ab5eab175924b872097"
+    },
+    "harness_condense": {
+      "path": "mens/data/harness_suites/condense_followup.v1.jsonl",
+      "items": 20,
+      "digest": "xxh3_128:b631d6999a6327ca553b6f0fa535940b"
+    }
+  }
+}

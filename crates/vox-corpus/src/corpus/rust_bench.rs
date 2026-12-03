@@ -914,7 +914,7 @@ mod tests {
             return;
         }
         let items = load_items(&path).expect("failed to load real held-out items");
-        assert_eq!(items.len(), 40, "must have 40 held-out items");
+        assert_eq!(items.len(), 80, "must have 80 held-out items");
         for item in &items {
             assert!(!item.training_eligible);
             assert!(

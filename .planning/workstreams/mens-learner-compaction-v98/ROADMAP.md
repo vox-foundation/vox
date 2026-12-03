@@ -87,7 +87,7 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
   1. `rust_bench` has ≥ 80 `std`-only items, each with reference solutions that compile under `rustc --edition 2024` and pass, and is registered and frozen in `HeldoutFirewall` (digest committed).
   2. Four new held-out suites are registered in `HeldoutFirewall` with committed digests: shortlist skill dispatch via `Qwen3-Embedding-0.6B` (incl. "no skill fits"), cleanly-applying edits/patches, tool-output injection resistance, and long-session condense → follow-up success.
   3. `contracts/reports/mens-v98-harness-baselines.json` records scores for `Qwen3.5-4B`, `Qwen3.5-9B` and `FrogNano-4B-2609` on the four new suites plus `agent_episodes`. The expanded `rust_bench` base scores are recorded for the Phase 581 gate.
-**Plans**: TBD
+**Plans**: 1 (`579-SUMMARY.md` — complete)
 
 ---
 
@@ -158,14 +158,14 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
 | `COMPACT-06` | One SOTA Context Compactor | Phase 577 | Complete |
 | `COMPACT-07` | One SOTA Context Compactor | Phase 577 | Complete |
 | `COMPACT-08` | One SOTA Context Compactor | Phase 577 | Complete |
-| `TRACE-01` | Append-Only Session Trace Log | Phase 578 | Pending |
-| `TRACE-02` | Append-Only Session Trace Log | Phase 578 | Pending |
-| `TRACE-03` | Append-Only Session Trace Log | Phase 578 | Pending |
-| `TRACE-04` | Append-Only Session Trace Log | Phase 578 | Pending |
-| `TRACE-05` | Append-Only Session Trace Log | Phase 578 | Pending |
-| `RUST-06` | Exec-Verified Rust Corpus & `rust` Retrain | Phase 579 | Pending |
-| `HARN-05` | Real Traces & Four New `harness` Capabilities | Phase 579 | Pending |
-| `HARN-06` | Real Traces & Four New `harness` Capabilities | Phase 579 | Pending |
+| `TRACE-01` | Append-Only Session Trace Log | Phase 578 | Complete |
+| `TRACE-02` | Append-Only Session Trace Log | Phase 578 | Complete |
+| `TRACE-03` | Append-Only Session Trace Log | Phase 578 | Complete |
+| `TRACE-04` | Append-Only Session Trace Log | Phase 578 | Complete |
+| `TRACE-05` | Append-Only Session Trace Log | Phase 578 | Complete |
+| `RUST-06` | Exec-Verified Rust Corpus & `rust` Retrain | Phase 579 | Complete |
+| `HARN-05` | Real Traces & Four New `harness` Capabilities | Phase 579 | Complete |
+| `HARN-06` | Real Traces & Four New `harness` Capabilities | Phase 579 | Complete |
 | `LEARN-01` | Automatic Session-Log Learner | Phase 580 | Pending |
 | `LEARN-02` | Automatic Session-Log Learner | Phase 580 | Pending |
 | `LEARN-03` | Automatic Session-Log Learner | Phase 580 | Pending |
@@ -188,8 +188,8 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
 |-------|-----------|----------------|--------|-----------|
 | 576. Compactor SSOT, Window-Aware Trigger, Lossless Turn Log & `vox-foundation` Namespace | v9.8 | 1/1 | Complete | 2026-12-03 |
 | 577. Anchored Incremental Summaries, Compaction Hooks/Audit & Compaction Eval | v9.8 | 1/1 | Complete | 2026-12-03 |
-| 578. Append-Only `vox.trace_event.v1` Session Trace Log | v9.8 | 0/TBD | Not started | - |
-| 579. Frozen Held-Out Suites & Base Baselines | v9.8 | 0/TBD | Not started | - |
+| 578. Append-Only `vox.trace_event.v1` Session Trace Log | v9.8 | 1/1 | Complete | 2026-12-03 |
+| 579. Frozen Held-Out Suites & Base Baselines | v9.8 | 1/1 | Complete | 2026-12-03 |
 | 580. Automatic Session-Log Learner | v9.8 | 0/TBD | Not started | - |
 | 581. Exec-Verified Rust Corpus & `rust` Spoke Retrain | v9.8 | 0/TBD | Not started | - |
 | 582. Real-Trace `harness` Corpus, Retrain & `context_condense` Candidate | v9.8 | 0/TBD | Not started | - |

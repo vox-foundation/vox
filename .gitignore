@@ -202,6 +202,7 @@ docs/book/
 !mens/data/*_think/reasoning.jsonl
 !mens/data/agent_episodes/*.v1.jsonl
 !mens/data/rust_bench/*.v1.jsonl
+!mens/data/harness_suites/*.v1.jsonl
 # Exception: the diagram-authoring eval set and its recorded runs are tracked contracts (EVAL-01).
 !contracts/eval/diagram-authoring/**/*.jsonl
 

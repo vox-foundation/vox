@@ -34,13 +34,13 @@
 ### 4. Exec-Verified Rust Corpus & `rust` Retrain (`RUST`)
 
 - [ ] **RUST-05**: A standalone Rust corpus of self-contained `std`-only functions with unit tests is built, where every row compiles under `rustc --edition 2024` and its tests pass in a sandboxed run (failing rows are dropped, with counts in a provenance report), decontaminated against `rust_bench`.
-- [ ] **RUST-06**: `rust_bench` is expanded (≥ 80 items) and frozen in `HeldoutFirewall` before the corpus build, so the gate has enough items to detect a real gain.
+- [x] **RUST-06**: `rust_bench` is expanded (≥ 80 items) and frozen in `HeldoutFirewall` before the corpus build, so the gate has enough items to detect a real gain.
 - [ ] **RUST-07**: The `rust` spoke is retrained on `Qwen3.5-4B` and `Qwen3.5-9B` (one Metal job at a time) and gated with the blocking McNemar gate; a passing adapter is published, a failing one is recorded honestly in `contracts/reports/mens-v98-rust-spoke-summary.json`.
 
 ### 5. Real Traces & Four New `harness` Capabilities (`HARN`)
 
-- [ ] **HARN-05**: Four held-out suites are frozen and registered in `HeldoutFirewall` before any training data is built: skill dispatch from a `Qwen3-Embedding-0.6B` shortlist (incl. "no skill fits"), edits/patches that apply cleanly, ignoring instructions injected in tool output, and condensing a long session so a follow-up task succeeds.
-- [ ] **HARN-06**: Base models (`Qwen3.5-4B`, `Qwen3.5-9B`, `FrogNano-4B-2609`) are scored on the four new suites plus `agent_episodes` to set baselines (`contracts/reports/mens-v98-harness-baselines.json`).
+- [x] **HARN-05**: Four held-out suites are frozen and registered in `HeldoutFirewall` before any training data is built: skill dispatch from a `Qwen3-Embedding-0.6B` shortlist (incl. "no skill fits"), edits/patches that apply cleanly, ignoring instructions injected in tool output, and condensing a long session so a follow-up task succeeds.
+- [x] **HARN-06**: Base models (`Qwen3.5-4B`, `Qwen3.5-9B`, `FrogNano-4B-2609`) are scored on the four new suites plus `agent_episodes` to set baselines (`contracts/reports/mens-v98-harness-baselines.json`).
 - [ ] **HARN-07**: The `harness` corpus is rebuilt from learner-derived real multi-turn traces plus targeted, oracle-verified slices for each of the four capabilities, with per-slice provenance and zero overlap with held-out suites.
 - [ ] **HARN-08**: The `harness` spoke is retrained and gated on all suites with the blocking McNemar gate (`p < 0.05`, no capability regressions); results land in `contracts/reports/mens-v98-harness-spoke-summary.json`.
 - [ ] **HARN-09**: A gate-passing `harness` adapter is registered as a `context_condense` candidate in `models::select`, so `ContextCompactor` can use it, and wins or loses on the `COMPACT-08` eval.
@@ -87,10 +87,10 @@
 | LEARN-03 | Phase 580 | Pending |
 | LEARN-04 | Phase 580 | Pending |
 | RUST-05 | Phase 581 | Pending |
-| RUST-06 | Phase 579 | Pending |
+| RUST-06 | Phase 579 | Complete |
 | RUST-07 | Phase 581 | Pending |
-| HARN-05 | Phase 579 | Pending |
-| HARN-06 | Phase 579 | Pending |
+| HARN-05 | Phase 579 | Complete |
+| HARN-06 | Phase 579 | Complete |
 | HARN-07 | Phase 582 | Pending |
 | HARN-08 | Phase 582 | Pending |
 | HARN-09 | Phase 582 | Pending |

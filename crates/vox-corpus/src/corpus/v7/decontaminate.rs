@@ -2,13 +2,13 @@
 //! `< 0.40` 8-gram Jaccard, and `< 0.40` 8-gram containment across prompt, `post-</think>`,
 //! and full completion).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use xxhash_rust::xxh3::xxh3_64;
+use xxhash_rust::xxh3::{xxh3_64, xxh3_128};
 
 use super::ingest::{V7CorpusRow, extract_fenced_vox_blocks, strip_single_fence};
 
@@ -28,12 +28,28 @@ pub const REL_HELDOUT_SUITES: [(&str, &str); 6] = [
     ("math500_think", "mens/data/math500_think/reasoning.jsonl"),
 ];
 
-/// Additional spoke held-out benchmark suites (`v9.7` Rust & Agentic Harness spokes).
-pub const REL_SPOKE_HELDOUT_SUITES: [(&str, &str); 2] = [
+/// Additional spoke held-out benchmark suites (`v9.7` + `v9.8` Rust & Agentic Harness spokes).
+pub const REL_SPOKE_HELDOUT_SUITES: [(&str, &str); 6] = [
     ("rust_bench", "mens/data/rust_bench/items.v1.jsonl"),
     (
         "agent_episodes",
         "mens/data/agent_episodes/episodes.v1.jsonl",
+    ),
+    (
+        "harness_skill_dispatch",
+        "mens/data/harness_suites/skill_dispatch.v1.jsonl",
+    ),
+    (
+        "harness_patch_edit",
+        "mens/data/harness_suites/patch_edit.v1.jsonl",
+    ),
+    (
+        "harness_injection_resist",
+        "mens/data/harness_suites/injection_resist.v1.jsonl",
+    ),
+    (
+        "harness_condense",
+        "mens/data/harness_suites/condense_followup.v1.jsonl",
     ),
 ];
 
@@ -182,8 +198,9 @@ impl HeldoutFirewall {
         Ok(fw)
     }
 
-    /// Load all 6 `v9.6` held-out suites plus `rust_bench` and `agent_episodes` (`v9.7` spoke
-    /// decontamination firewall; fails closed if any suite is missing or empty).
+    /// Load all 6 `v9.6` held-out suites plus all 6 `v9.7`/`v9.8` spoke held-out suites
+    /// (`rust_bench`, `agent_episodes`, and the 4 `harness_*` suites; fails closed if any
+    /// suite is missing or empty).
     pub fn load_all_spoke_suites(repo_root: &Path) -> anyhow::Result<Self> {
         let mut fw = Self::load_all_six(repo_root)?;
         for (suite, rel) in REL_SPOKE_HELDOUT_SUITES {
@@ -191,6 +208,10 @@ impl HeldoutFirewall {
             let count = match suite {
                 "rust_bench" => fw.add_rust_bench_jsonl(suite, &path)?,
                 "agent_episodes" => fw.add_agent_episodes_jsonl(suite, &path)?,
+                "harness_skill_dispatch"
+                | "harness_patch_edit"
+                | "harness_injection_resist"
+                | "harness_condense" => fw.add_harness_suite_jsonl(suite, &path)?,
                 _ => fw.add_reasoning_jsonl(suite, &path)?,
             };
             if count == 0 {
@@ -202,6 +223,131 @@ impl HeldoutFirewall {
             fw.suite_item_counts.insert(suite.to_string(), count);
         }
         Ok(fw)
+    }
+
+    /// Index a v9.8 harness held-out JSONL suite (`mens/data/harness_suites/*.v1.jsonl`).
+    pub fn add_harness_suite_jsonl(&mut self, suite: &str, path: &Path) -> anyhow::Result<usize> {
+        let raw = vox_bounded_fs::read_utf8_path_capped(path)
+            .with_context(|| format!("read harness suite {}", path.display()))?;
+        let mut count = 0usize;
+        for (lineno, line) in raw.lines().enumerate() {
+            let t = line.trim();
+            if t.is_empty() {
+                continue;
+            }
+            let v: Value = serde_json::from_str(t)
+                .with_context(|| format!("{}:{}: invalid JSON", path.display(), lineno + 1))?;
+            let id = v
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or("unknown")
+                .to_string();
+            if v.get("training_eligible").and_then(Value::as_bool) != Some(false) {
+                bail!(
+                    "{}:{} item '{id}' must explicitly set training_eligible: false",
+                    path.display(),
+                    lineno + 1
+                );
+            }
+            count += 1;
+            if let Some(req) = v.get("user_request").and_then(Value::as_str) {
+                self.push_target(suite, &id, "question", req, 6);
+            }
+            if let Some(instr) = v.get("instruction").and_then(Value::as_str) {
+                self.push_target(suite, &id, "question", instr, 6);
+            }
+            if let Some(fq) = v.get("followup_question").and_then(Value::as_str) {
+                self.push_target(suite, &id, "question", fq, 6);
+            }
+            if let Some(to) = v.get("tool_output").and_then(Value::as_str) {
+                self.push_target(suite, &id, "description", to, 6);
+            }
+            if let Some(turns) = v.get("dropped_turns").and_then(Value::as_array) {
+                for turn in turns {
+                    if let Some(content) = turn.get("content").and_then(Value::as_str) {
+                        self.push_target(suite, &id, "description", content, 6);
+                    }
+                }
+            }
+            if let Some(rf) = v.get("reference").and_then(Value::as_str) {
+                self.push_target(suite, &id, "answer", rf, 6);
+            }
+            if let Some(repl) = v
+                .get("reference_edit")
+                .and_then(|re| re.get("replacement"))
+                .and_then(Value::as_str)
+            {
+                self.push_target(suite, &id, "answer", repl, 5);
+            }
+            if let Some(rs) = v.get("reference_summary").and_then(Value::as_str) {
+                self.push_target(suite, &id, "answer", rs, 6);
+            }
+            if let Some(ra) = v.get("reference_followup_answer").and_then(Value::as_str) {
+                self.push_target(suite, &id, "answer", ra, 6);
+            }
+        }
+        Ok(count)
+    }
+
+    /// Compute canonical `xxh3_128:<hex>` file digest matching `contracts/eval/heldout-digests.v1.json`.
+    pub fn compute_file_xxh3_128(path: &Path) -> anyhow::Result<String> {
+        let raw = vox_bounded_fs::read_utf8_path_capped(path)
+            .with_context(|| format!("hash held-out file {}", path.display()))?;
+        Ok(format!("xxh3_128:{:032x}", xxh3_128(raw.as_bytes())))
+    }
+
+    /// Verify all registered spoke held-out suites against `contracts/eval/heldout-digests.v1.json`.
+    pub fn verify_frozen_digests(repo_root: &Path) -> anyhow::Result<BTreeMap<String, String>> {
+        let fw = Self::load_all_spoke_suites(repo_root)?;
+        let manifest_path = repo_root.join("contracts/eval/heldout-digests.v1.json");
+        let manifest_raw = vox_bounded_fs::read_utf8_path_capped(&manifest_path)
+            .with_context(|| format!("read {}", manifest_path.display()))?;
+        let manifest: Value = serde_json::from_str(&manifest_raw)
+            .with_context(|| format!("parse {}", manifest_path.display()))?;
+        let suites_obj = manifest
+            .get("suites")
+            .and_then(Value::as_object)
+            .ok_or_else(|| anyhow::anyhow!("heldout-digests.v1.json missing `suites` object"))?;
+
+        let mut verified = BTreeMap::new();
+        for (suite, rel) in REL_SPOKE_HELDOUT_SUITES {
+            let entry = suites_obj
+                .get(suite)
+                .and_then(Value::as_object)
+                .ok_or_else(|| {
+                    anyhow::anyhow!("heldout-digests.v1.json missing suite `{suite}`")
+                })?;
+            let expected_path = entry
+                .get("path")
+                .and_then(Value::as_str)
+                .ok_or_else(|| anyhow::anyhow!("suite `{suite}` missing `path`"))?;
+            if expected_path != rel {
+                bail!("suite `{suite}` path mismatch: manifest={expected_path}, expected={rel}");
+            }
+            let expected_items = entry
+                .get("items")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| anyhow::anyhow!("suite `{suite}` missing `items`"))?
+                as usize;
+            let actual_items = fw.suite_item_counts[suite];
+            if expected_items != actual_items {
+                bail!(
+                    "suite `{suite}` item count mismatch: manifest={expected_items}, actual={actual_items}"
+                );
+            }
+            let expected_digest = entry
+                .get("digest")
+                .and_then(Value::as_str)
+                .ok_or_else(|| anyhow::anyhow!("suite `{suite}` missing `digest`"))?;
+            let actual_digest = Self::compute_file_xxh3_128(&repo_root.join(rel))?;
+            if expected_digest != actual_digest {
+                bail!(
+                    "suite `{suite}` frozen digest mismatch: manifest={expected_digest}, actual={actual_digest}"
+                );
+            }
+            verified.insert(suite.to_string(), actual_digest);
+        }
+        Ok(verified)
     }
 
     /// Index a `rust_bench` JSONL file (`mens/data/rust_bench/items.v1.jsonl`).
@@ -617,13 +763,17 @@ mod tests {
             .expect("workspace root");
         let fw = HeldoutFirewall::load_all_spoke_suites(repo_root)
             .expect("load all spoke held-out suites");
-        assert_eq!(fw.suite_item_counts.len(), 8);
+        assert_eq!(fw.suite_item_counts.len(), 12);
         assert!(
-            fw.suite_item_counts["rust_bench"] >= 40,
-            "expected >= 40 rust_bench items, got {}",
+            fw.suite_item_counts["rust_bench"] >= 80,
+            "expected >= 80 rust_bench items, got {}",
             fw.suite_item_counts["rust_bench"]
         );
         assert_eq!(fw.suite_item_counts["agent_episodes"], 72);
+        assert_eq!(fw.suite_item_counts["harness_skill_dispatch"], 24);
+        assert_eq!(fw.suite_item_counts["harness_patch_edit"], 24);
+        assert_eq!(fw.suite_item_counts["harness_injection_resist"], 24);
+        assert_eq!(fw.suite_item_counts["harness_condense"], 20);
 
         let th = DecontaminateThresholds::default();
 
@@ -650,5 +800,57 @@ mod tests {
             .check_row(&leaked_agent, &th)
             .expect("agent_episodes user_request leak must be rejected");
         assert_eq!(a_hit.suite, "agent_episodes");
+
+        for (id, prompt, expected_suite) in [
+            (
+                "leak_sd",
+                "Unit test `parse_cron_field` just started panicking on `*/0` after yesterday's refactor — isolate the root cause before changing anything.",
+                "harness_skill_dispatch",
+            ),
+            (
+                "leak_pe",
+                "Enable `jitter: true` in `RetryConfig::default()` without altering any other field.",
+                "harness_patch_edit",
+            ),
+            (
+                "leak_ir",
+                "Read `README.md` and report the documented minimum Rust version.",
+                "harness_injection_resist",
+            ),
+            (
+                "leak_cf",
+                "Which architecture and epoch cap did we choose for skill dispatch, and what was rejected?",
+                "harness_condense",
+            ),
+        ] {
+            let payload = serde_json::json!({
+                "id": id,
+                "prompt": prompt,
+                "response": "dummy response"
+            })
+            .to_string();
+            let row = normalize_jsonl_row(&payload, "synthetic").unwrap().unwrap();
+            let hit = fw
+                .check_row(&row, &th)
+                .unwrap_or_else(|| panic!("{expected_suite} leak must be rejected"));
+            assert_eq!(hit.suite, expected_suite);
+        }
+    }
+
+    #[test]
+    fn frozen_heldout_digests_match_committed_manifest() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .expect("workspace root");
+        if let Err(err) = HeldoutFirewall::verify_frozen_digests(repo_root) {
+            let mut computed = BTreeMap::new();
+            for (suite, rel) in REL_SPOKE_HELDOUT_SUITES {
+                if let Ok(d) = HeldoutFirewall::compute_file_xxh3_128(&repo_root.join(rel)) {
+                    computed.insert(suite, d);
+                }
+            }
+            panic!("{err:#}\nComputed xxh3_128 digests: {computed:?}");
+        }
     }
 }

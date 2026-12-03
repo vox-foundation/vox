@@ -851,6 +851,14 @@ contracts:
     enforced_by:
       - vox ci mens-scorecard verify
 
+  - id: eval-heldout-digests-v1
+    path: contracts/eval/heldout-digests.v1.json
+    owner: mens
+    kind: json
+    description: Frozen xxh3_128 digests and item counts for v9.8 spoke held-out evaluation suites.
+    enforced_by:
+      - cargo test -p vox-corpus --lib decontaminate
+
   - id: contracts-index
     path: contracts/index.yaml
     owner: platform-ci
