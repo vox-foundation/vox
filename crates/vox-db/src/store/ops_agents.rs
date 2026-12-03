@@ -927,6 +927,42 @@ impl crate::VoxDb {
         Ok(out)
     }
 
+    /// Load all `vox.trace_event.v1` session trace events ordered by `(session_id ASC, id ASC)`.
+    pub async fn load_all_trace_events(&self) -> Result<Vec<TraceEventRow>, StoreError> {
+        let mut rows = self
+            .conn
+            .query(
+                "SELECT id, session_id, event_type, payload_json, created_at_ms,
+                        turn_id, trace_id, seq, schema_version, redaction_version,
+                        consent_tier, actor, parent_event_id
+                 FROM agent_session_events
+                 WHERE schema_version = 'vox.trace_event.v1'
+                 ORDER BY session_id ASC, id ASC",
+                (),
+            )
+            .await?;
+
+        let mut out = Vec::new();
+        while let Some(row) = rows.next().await? {
+            out.push(TraceEventRow {
+                id: row.get(0)?,
+                session_id: row.get(1)?,
+                event_type: row.get(2)?,
+                payload_json: row.get(3)?,
+                created_at_ms: row.get(4)?,
+                turn_id: row.get(5)?,
+                trace_id: row.get(6)?,
+                seq: row.get(7)?,
+                schema_version: row.get(8)?,
+                redaction_version: row.get(9)?,
+                consent_tier: row.get(10)?,
+                actor: row.get(11)?,
+                parent_event_id: row.get(12)?,
+            });
+        }
+        Ok(out)
+    }
+
     /// Delete all `agent_session_events` and `agent_operations` rows for `session_id`.
     /// Returns `(session_events_deleted, operations_deleted)`.
     pub async fn delete_trace_events_for_session(

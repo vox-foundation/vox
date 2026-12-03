@@ -240,6 +240,12 @@ pub struct TrainingRecordV2 {
     pub content_digest: String,
     /// Provenance metadata.
     pub provenance: RecordProvenance,
+    /// Source `agent_session_events.id` values when derived by the automatic learner (`LEARN-04`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_event_ids: Vec<i64>,
+    /// Version of `contracts/mens/learner-labeling-policy.*.yaml` used to derive this row (`LEARN-04`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_version: Option<String>,
 }
 
 impl TrainingRecordV2 {
@@ -271,7 +277,21 @@ impl TrainingRecordV2 {
             oracle_receipt,
             content_digest,
             provenance,
+            source_event_ids: Vec::new(),
+            policy_version: None,
         }
+    }
+
+    /// Attach session-log learner provenance (`source_event_ids` and `policy_version`).
+    #[must_use]
+    pub fn with_learner_provenance(
+        mut self,
+        source_event_ids: Vec<i64>,
+        policy_version: impl Into<String>,
+    ) -> Self {
+        self.source_event_ids = source_event_ids;
+        self.policy_version = Some(policy_version.into());
+        self
     }
 
     /// Compute the deterministic 128-bit content digest over `(spoke, prompt, system_context, response)`.

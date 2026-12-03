@@ -26,10 +26,10 @@
 
 ### 3. Automatic Session-Log Learner (`LEARN`)
 
-- [ ] **LEARN-01**: A pure, versioned `vox-corpus` episode builder turns raw trace events into episodes (turns, tool calls/results, outcomes, joined labels) deterministically; rebuilding twice yields identical digests.
-- [ ] **LEARN-02**: A versioned labeling policy under `contracts/mens/` maps episodes to SFT rows, DPO pairs and eval items; changing the policy and re-running regenerates the dataset from unchanged raw events with no re-collection.
-- [ ] **LEARN-03**: Admission runs redaction, vendor-name/secret filter, the fail-closed `HeldoutFirewall` + `SalvageFirewall`, dedup, diversity gate and tool-call validation against the current catalog; it drops GUI polling tools and eval-gate sessions, holds out whole sessions by hash, and requires an external oracle for positives produced by MENS itself.
-- [ ] **LEARN-04**: An importer reads Claude Code and Antigravity transcripts keeping only user prompts, tool calls/results and oracle outcomes (vendor-written completions excluded and asserted absent by test), emitting trace events tagged with their origin; `vox learner run` emits `TrainingRecordV2` rows (`origin = live_session`, source event ids, policy version) sealed via `dataset_snapshot` and consumable by the harness corpus builder.
+- [x] **LEARN-01**: A pure, versioned `vox-corpus` episode builder turns raw trace events into episodes (turns, tool calls/results, outcomes, joined labels) deterministically; rebuilding twice yields identical digests.
+- [x] **LEARN-02**: A versioned labeling policy under `contracts/mens/` maps episodes to SFT rows, DPO pairs and eval items; changing the policy and re-running regenerates the dataset from unchanged raw events with no re-collection.
+- [x] **LEARN-03**: Admission runs redaction, vendor-name/secret filter, the fail-closed `HeldoutFirewall` + `SalvageFirewall`, dedup, diversity gate and tool-call validation against the current catalog; it drops GUI polling tools and eval-gate sessions, holds out whole sessions by hash, and requires an external oracle for positives produced by MENS itself.
+- [x] **LEARN-04**: An importer reads Claude Code and Antigravity transcripts keeping only user prompts, tool calls/results and oracle outcomes (vendor-written completions excluded and asserted absent by test), emitting trace events tagged with their origin; `vox learner run` emits `TrainingRecordV2` rows (`origin = live_session`, source event ids, policy version) sealed via `dataset_snapshot` and consumable by the harness corpus builder.
 
 ### 4. Exec-Verified Rust Corpus & `rust` Retrain (`RUST`)
 
@@ -82,10 +82,10 @@
 | TRACE-03 | Phase 578 | Complete |
 | TRACE-04 | Phase 578 | Complete |
 | TRACE-05 | Phase 578 | Complete |
-| LEARN-01 | Phase 580 | Pending |
-| LEARN-02 | Phase 580 | Pending |
-| LEARN-03 | Phase 580 | Pending |
-| LEARN-04 | Phase 580 | Pending |
+| LEARN-01 | Phase 580 | Complete |
+| LEARN-02 | Phase 580 | Complete |
+| LEARN-03 | Phase 580 | Complete |
+| LEARN-04 | Phase 580 | Complete |
 | RUST-05 | Phase 581 | Pending |
 | RUST-06 | Phase 579 | Complete |
 | RUST-07 | Phase 581 | Pending |

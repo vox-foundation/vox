@@ -779,6 +779,14 @@ contracts:
     enforced_by:
       - vox ci contracts-index
 
+  - id: mens-learner-labeling-policy-v1
+    path: contracts/mens/learner-labeling-policy.v1.yaml
+    owner: mens
+    kind: yaml
+    description: Versioned policy mapping vox.trace_event.v1 session episodes to SFT, DPO, and eval snapshots (`LEARN-02`).
+    enforced_by:
+      - vox ci contracts-index
+
   - id: eval-syntax-k-event-schema
     path: contracts/eval/syntax-k-event.schema.json
     owner: mens

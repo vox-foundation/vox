@@ -149,6 +149,9 @@ pub struct HarnessV97Config {
     pub target_max_rows: usize,
     pub max_approx_tokens: usize,
     pub seed: u64,
+    /// Optional paths to sealed `TrainingRecordV2` JSONL snapshots produced by `vox learner run` (`LEARN-04`).
+    #[serde(default)]
+    pub learner_snapshot_paths: Vec<PathBuf>,
 }
 
 impl Default for HarnessV97Config {
@@ -160,6 +163,7 @@ impl Default for HarnessV97Config {
             target_max_rows: 3500,
             max_approx_tokens: 1850,
             seed: 42,
+            learner_snapshot_paths: Vec::new(),
         }
     }
 }
@@ -174,6 +178,8 @@ pub struct HarnessV97Provenance {
     pub error_recovery_rows: usize,
     #[serde(default)]
     pub out_of_scope_refusal_rows: usize,
+    #[serde(default)]
+    pub live_session_rows: usize,
     pub mono_rows: usize,
     pub dropped_secret_redacted: usize,
     pub dropped_schema_invalid: usize,
@@ -313,7 +319,7 @@ fn build_verified_tool_call_response(
 
 /// Secondary decontamination index for `mens/data/agent_episodes/salvage-cases.v1.jsonl`.
 #[derive(Debug, Default)]
-struct SalvageFirewall {
+pub(crate) struct SalvageFirewall {
     raw_norms: Vec<String>,
     gram5_sets: Vec<Vec<u64>>,
 }
@@ -361,7 +367,7 @@ fn sorted_overlap_count(a: &[u64], b: &[u64]) -> usize {
 }
 
 impl SalvageFirewall {
-    fn load(repo_root: &Path) -> anyhow::Result<Self> {
+    pub(crate) fn load(repo_root: &Path) -> anyhow::Result<Self> {
         let path = repo_root.join("mens/data/agent_episodes/salvage-cases.v1.jsonl");
         if !path.is_file() {
             return Ok(Self::default());
@@ -390,7 +396,22 @@ impl SalvageFirewall {
         Ok(fw)
     }
 
-    fn is_contaminated(&self, prompt: &str, response: &str) -> bool {
+    pub(crate) fn load_fail_closed(repo_root: &Path) -> anyhow::Result<Self> {
+        let path = repo_root.join("mens/data/agent_episodes/salvage-cases.v1.jsonl");
+        if !path.is_file() {
+            anyhow::bail!("salvage firewall requires missing file {}", path.display());
+        }
+        let fw = Self::load(repo_root)?;
+        if fw.raw_norms.is_empty() && fw.gram5_sets.is_empty() {
+            anyhow::bail!(
+                "salvage firewall loaded zero patterns from {}",
+                path.display()
+            );
+        }
+        Ok(fw)
+    }
+
+    pub(crate) fn is_contaminated(&self, prompt: &str, response: &str) -> bool {
         let p_low = prompt.trim().to_ascii_lowercase();
         let r_low = response.trim().to_ascii_lowercase();
         for raw_norm in &self.raw_norms {
@@ -2360,6 +2381,61 @@ fn synthesize_out_of_scope_refusal_rows(seed: u64) -> Vec<HarnessCandidate> {
     out
 }
 
+fn collect_live_session_snapshot_candidates(
+    snapshot_paths: &[PathBuf],
+    dropped_schema_invalid: &mut usize,
+) -> Vec<HarnessCandidate> {
+    let mut out = Vec::new();
+    for path in snapshot_paths {
+        let Ok(raw) = vox_bounded_fs::read_utf8_path_capped(path) else {
+            continue;
+        };
+        for (idx, line) in raw.lines().enumerate() {
+            let t = line.trim();
+            if t.is_empty() {
+                continue;
+            }
+            let Ok(rec) = serde_json::from_str::<crate::training::TrainingRecordV2>(t) else {
+                *dropped_schema_invalid += 1;
+                continue;
+            };
+            if rec.provenance.origin != "live_session" || !rec.verify_integrity() {
+                *dropped_schema_invalid += 1;
+                continue;
+            }
+            let prompt = if rec.system_context.trim().is_empty() {
+                rec.prompt.clone()
+            } else {
+                format!("{}\n\n{}", rec.system_context.trim(), rec.prompt.trim())
+            };
+            let mut row = make_v7_row(
+                format!(
+                    "hlive_{}_{}",
+                    idx,
+                    &rec.content_digest[..12.min(rec.content_digest.len())]
+                ),
+                "live_session",
+                "live_session",
+                "vox_tooling",
+                &rec.provenance.task_family,
+                &rec.provenance.source_id,
+                prompt,
+                rec.response.clone(),
+                rec.provenance.difficulty,
+            );
+            row.construct_tags = vec!["live_session".to_string(), "mcp_tool".to_string()];
+            out.push(HarnessCandidate {
+                row,
+                slice: "live_session",
+                verification: "live_session_learner",
+                schema: None,
+                expected_tool: None,
+            });
+        }
+    }
+    out
+}
+
 fn rel_path_str(repo_root: &Path, path: &Path) -> String {
     path.strip_prefix(repo_root)
         .unwrap_or(path)
@@ -2400,6 +2476,10 @@ pub fn build_harness_v97_corpus(cfg: &HarnessV97Config) -> anyhow::Result<Harnes
         &mut dropped_schema_invalid,
     ));
     all_candidates.extend(synthesize_out_of_scope_refusal_rows(cfg.seed));
+    all_candidates.extend(collect_live_session_snapshot_candidates(
+        &cfg.learner_snapshot_paths,
+        &mut dropped_schema_invalid,
+    ));
 
     // 3. Apply secret/vendor guard, token cap, tool-call/schema verification, and 8-suite + salvage decontamination.
     let mut clean_rows: Vec<V7CorpusRow> = Vec::with_capacity(all_candidates.len());
@@ -2586,6 +2666,7 @@ pub fn build_harness_v97_corpus(cfg: &HarnessV97Config) -> anyhow::Result<Harnes
     let mut gsd_workflow_rows = 0usize;
     let mut error_recovery_rows = 0usize;
     let mut out_of_scope_refusal_rows = 0usize;
+    let mut live_session_rows = 0usize;
 
     for row in &mono_rows_vec {
         let (slice, ver) = meta_by_id
@@ -2600,6 +2681,7 @@ pub fn build_harness_v97_corpus(cfg: &HarnessV97Config) -> anyhow::Result<Harnes
             "gsd_workflow" => gsd_workflow_rows += 1,
             "error_recovery" => error_recovery_rows += 1,
             "out_of_scope_refusal" => out_of_scope_refusal_rows += 1,
+            "live_session" => live_session_rows += 1,
             _ => {}
         }
     }
@@ -2611,6 +2693,7 @@ pub fn build_harness_v97_corpus(cfg: &HarnessV97Config) -> anyhow::Result<Harnes
         gsd_workflow_rows,
         error_recovery_rows,
         out_of_scope_refusal_rows,
+        live_session_rows,
         mono_rows: mono_rows_vec.len(),
         dropped_secret_redacted,
         dropped_schema_invalid,
@@ -2943,5 +3026,58 @@ mod tests {
                 cand.row.id
             );
         }
+    }
+
+    #[test]
+    fn harness_v97_builder_ingests_live_session_learner_snapshot() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .expect("workspace root")
+            .to_path_buf();
+        let tmp = tempfile::tempdir().expect("tempdir");
+
+        let receipt = crate::training::OracleReceipt {
+            spoke: crate::training::SpokeKind::AgentHarness,
+            passed: true,
+            stage: "verification_gate".to_string(),
+            diagnostics: Vec::new(),
+            exit_code: Some(0),
+        };
+        let prov = crate::training::RecordProvenance {
+            origin: "live_session".to_string(),
+            source_id: "sess_live_bridge".to_string(),
+            task_family: "live_session:vox_a2a_inbox".to_string(),
+            difficulty: 5,
+        };
+        let rec = crate::training::TrainingRecordV2::new(
+            crate::training::SpokeKind::AgentHarness,
+            "Verify unread coordinator dispatches across A2A inbox.",
+            "You are a Vox harness agent.",
+            "<tool_call>\n{\"name\":\"vox_a2a_inbox\",\"arguments\":{}}\n</tool_call>",
+            receipt,
+            prov,
+        )
+        .with_learner_provenance(vec![101, 102], "2026-12-03.v1");
+
+        let snap_path = tmp.path().join("learner_snapshot.jsonl");
+        std::fs::write(
+            &snap_path,
+            format!("{}\n", serde_json::to_string(&rec).unwrap()),
+        )
+        .expect("write learner snapshot");
+
+        let cfg = HarnessV97Config {
+            repo_root,
+            out_dir: tmp.path().join("out"),
+            learner_snapshot_paths: vec![snap_path],
+            ..Default::default()
+        };
+        let prov = build_harness_v97_corpus(&cfg).expect("build harness v97 with live_session");
+        assert!(
+            prov.live_session_rows >= 1,
+            "expected live_session_rows >= 1, got {}",
+            prov.live_session_rows
+        );
     }
 }

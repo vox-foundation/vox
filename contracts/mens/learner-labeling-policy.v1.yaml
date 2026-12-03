@@ -1,0 +1,41 @@
+schema_version: vox.learner_policy.v1
+policy_version: 2026-12-03.v1
+
+sft_rules:
+  min_positive_score: 0.5
+  max_negative_score: 0.0
+  require_external_oracle_for_mens: true
+  allow_implicit_success_for_non_mens: true
+
+dpo_rules:
+  enabled: true
+  emit_on_auto_dpo_repair: true
+  emit_on_reask_recovery: true
+  min_score_margin: 0.5
+
+eval_rules:
+  holdout_session_fraction: 0.10
+  holdout_salt: vox_learner_v1_holdout
+
+admission:
+  dropped_polling_tools:
+    - vox_pending_approvals
+    - vox_feedback_list
+    - vox_mesh_nodes
+  drop_eval_gate_sessions: true
+  min_diversity: 0.15
+  max_approx_tokens: 2048
+  require_catalog_valid_tools: true
+
+label_weights:
+  verification_passed: 1.0
+  oracle_outcome: 1.0
+  thumbs: 1.0
+  feedback_resolved: 0.8
+  reask_resolution: 0.6
+  tool_error: -0.7
+  verification_failed: -1.0
+  oplog_undone: -1.0
+  feedback_overrule: -1.0
+  turn_cancelled: -0.8
+  auto_dpo_repair: 0.5

@@ -12868,6 +12868,33 @@
       "curated": true
     },
     {
+      "capability_id": "cli.learner.import",
+      "cli_path": [
+        "learner",
+        "import"
+      ],
+      "implicit": false,
+      "title": "Learner Import",
+      "description_model": "CLI operation `vox learner import`",
+      "side_effect_class": "writes_files",
+      "reversible": true,
+      "curated": true
+    },
+    {
+      "capability_id": "cli.learner.run",
+      "cli_path": [
+        "learner",
+        "run"
+      ],
+      "implicit": false,
+      "title": "Learner Run",
+      "description_model": "CLI operation `vox learner run`",
+      "side_effect_class": "writes_files",
+      "reversible": true,
+      "requires_repo": true,
+      "curated": true
+    },
+    {
       "capability_id": "cli.live",
       "cli_path": [
         "live"

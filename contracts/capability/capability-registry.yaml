@@ -13464,6 +13464,42 @@ curated:
   - learner
   - export
   parameters: null
+- id: cli.learner.import
+  title: Learner Import
+  description_human: null
+  description_model: CLI operation `vox learner import`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: true
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - learner
+  - import
+  parameters: null
+- id: cli.learner.run
+  title: Learner Run
+  description_human: null
+  description_model: CLI operation `vox learner run`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: true
+  requires_repo: true
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - learner
+  - run
+  parameters: null
 - id: cli.live
   title: Live
   description_human: null

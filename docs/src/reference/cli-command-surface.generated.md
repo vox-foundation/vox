@@ -21,7 +21,7 @@ category: "Language Reference"
 
 Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/cli/command-registry.yaml) (itself projected from [`contracts/operations/catalog.v1.yaml`](../../../contracts/operations/catalog.v1.yaml)).
 
-**schema_version:** `1` · **vox-cli operations:** 1055
+**schema_version:** `1` · **vox-cli operations:** 1057
 
 | Path | Status | Feature gate | Latin ns | Product lane | Catalog group |
 |------|--------|--------------|----------|--------------|----------------|
@@ -753,6 +753,8 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox learner` | active | — | — | ai | — |
 | `vox learner delete` | active | — | — | ai | — |
 | `vox learner export` | active | — | — | ai | — |
+| `vox learner import` | active | — | — | ai | — |
+| `vox learner run` | active | — | — | ai | — |
 | `vox live` | active | live | — | ai | — |
 | `vox llm` | active | — | — | ai | — |
 | `vox llm prompt` | active | — | — | ai | — |

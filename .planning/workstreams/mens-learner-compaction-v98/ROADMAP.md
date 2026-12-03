@@ -101,7 +101,7 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
   2. Changing the versioned labeling policy under `contracts/mens/` and re-running regenerates SFT rows, DPO pairs and eval items from unchanged raw events, without re-collection.
   3. Admission tests show: secrets/vendor names filtered; held-out and salvage overlaps rejected fail-closed; duplicates and low-diversity rows dropped; invalid tool calls against the current catalog rejected; GUI polling tools (`vox_pending_approvals`, `vox_feedback_list`, `vox_mesh_nodes`) and eval-gate sessions dropped; whole sessions held out by hash; MENS-produced positives without an external oracle rejected.
   4. The importer ingests Claude Code and Antigravity transcripts as origin-tagged trace events, and a test proves vendor-written completions are absent. `vox learner run` emits `TrainingRecordV2` rows (`origin = live_session`, source event ids, policy version) sealed via `dataset_snapshot`, which the harness corpus builder reads.
-**Plans**: TBD
+**Plans**: 1 (`580-SUMMARY.md` — complete)
 
 ---
 
@@ -166,10 +166,10 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
 | `RUST-06` | Exec-Verified Rust Corpus & `rust` Retrain | Phase 579 | Complete |
 | `HARN-05` | Real Traces & Four New `harness` Capabilities | Phase 579 | Complete |
 | `HARN-06` | Real Traces & Four New `harness` Capabilities | Phase 579 | Complete |
-| `LEARN-01` | Automatic Session-Log Learner | Phase 580 | Pending |
-| `LEARN-02` | Automatic Session-Log Learner | Phase 580 | Pending |
-| `LEARN-03` | Automatic Session-Log Learner | Phase 580 | Pending |
-| `LEARN-04` | Automatic Session-Log Learner | Phase 580 | Pending |
+| `LEARN-01` | Automatic Session-Log Learner | Phase 580 | Complete |
+| `LEARN-02` | Automatic Session-Log Learner | Phase 580 | Complete |
+| `LEARN-03` | Automatic Session-Log Learner | Phase 580 | Complete |
+| `LEARN-04` | Automatic Session-Log Learner | Phase 580 | Complete |
 | `RUST-05` | Exec-Verified Rust Corpus & `rust` Retrain | Phase 581 | Pending |
 | `RUST-07` | Exec-Verified Rust Corpus & `rust` Retrain | Phase 581 | Pending |
 | `HARN-07` | Real Traces & Four New `harness` Capabilities | Phase 582 | Pending |
@@ -190,7 +190,7 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
 | 577. Anchored Incremental Summaries, Compaction Hooks/Audit & Compaction Eval | v9.8 | 1/1 | Complete | 2026-12-03 |
 | 578. Append-Only `vox.trace_event.v1` Session Trace Log | v9.8 | 1/1 | Complete | 2026-12-03 |
 | 579. Frozen Held-Out Suites & Base Baselines | v9.8 | 1/1 | Complete | 2026-12-03 |
-| 580. Automatic Session-Log Learner | v9.8 | 0/TBD | Not started | - |
+| 580. Automatic Session-Log Learner | v9.8 | 1/1 | Complete | 2026-12-03 |
 | 581. Exec-Verified Rust Corpus & `rust` Spoke Retrain | v9.8 | 0/TBD | Not started | - |
 | 582. Real-Trace `harness` Corpus, Retrain & `context_condense` Candidate | v9.8 | 0/TBD | Not started | - |
 | 583. `vox-foundation` Publication, Docs Parity & Closure | v9.8 | 0/TBD | Not started | - |

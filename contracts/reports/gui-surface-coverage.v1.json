@@ -2914,6 +2914,14 @@
       "feature_gate": null
     },
     {
+      "path": "learner import",
+      "feature_gate": null
+    },
+    {
+      "path": "learner run",
+      "feature_gate": null
+    },
+    {
       "path": "live",
       "feature_gate": "live"
     },
@@ -5154,6 +5162,8 @@
     "learner",
     "learner.delete",
     "learner.export",
+    "learner.import",
+    "learner.run",
     "lint.crate",
     "list.approval.allowlist",
     "list.context",

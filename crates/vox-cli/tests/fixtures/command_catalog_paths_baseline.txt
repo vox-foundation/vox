@@ -420,6 +420,8 @@ kb/status
 learner
 learner/delete
 learner/export
+learner/import
+learner/run
 llm
 llm/prompt
 lock
