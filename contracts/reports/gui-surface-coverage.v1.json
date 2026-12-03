@@ -2870,6 +2870,10 @@
       "feature_gate": null
     },
     {
+      "path": "harness eval compaction",
+      "feature_gate": null
+    },
+    {
       "path": "harness history",
       "feature_gate": null
     },
@@ -5131,6 +5135,7 @@
     "harness",
     "harness.corpus.scan",
     "harness.eval",
+    "harness.eval.compaction",
     "harness.fix.propose",
     "harness.fix.resolve",
     "harness.history",

@@ -1,5 +1,5 @@
 #[cfg(feature = "token-counting")]
-use tiktoken_rs::{cl100k_base, o200k_base};
+use tiktoken_rs::{bpe_for_model, cl100k_base, cl100k_base_singleton};
 
 /// Counts tokens using cl100k_base (compatible with GPT-4/o1).
 #[cfg(feature = "token-counting")]
@@ -8,25 +8,16 @@ pub fn count_tokens(text: &str) -> usize {
     bpe.encode_with_special_tokens(text).len()
 }
 
-/// Counts tokens using model-appropriate BPE (`o200k_base` for GPT-4o/GPT-5/o1/o3/o4, `cl100k_base` otherwise).
+/// Counts tokens using model-appropriate BPE via `tiktoken_rs::bpe_for_model`
+/// (stripping any leading `provider/` slug and falling back to `cl100k_base`).
 #[cfg(feature = "token-counting")]
 pub fn count_tokens_for_model(text: &str, model_id: Option<&str>) -> usize {
-    let use_o200k = model_id.is_some_and(|id| {
-        let lower = id.to_ascii_lowercase();
-        lower.contains("gpt-4o")
-            || lower.contains("gpt-5")
-            || lower.contains("/o1")
-            || lower.contains("/o3")
-            || lower.contains("/o4")
-            || lower.starts_with("o1")
-            || lower.starts_with("o3")
-            || lower.starts_with("o4")
-    });
-    let bpe = if use_o200k {
-        o200k_base().expect("tiktoken o200k_base data is bundled and must be valid")
-    } else {
-        cl100k_base().expect("tiktoken cl100k_base data is bundled and must be valid")
-    };
+    let bpe = model_id
+        .and_then(|id| {
+            let slug = id.rsplit('/').next().unwrap_or(id);
+            bpe_for_model(&slug.to_ascii_lowercase()).ok()
+        })
+        .unwrap_or_else(cl100k_base_singleton);
     bpe.encode_with_special_tokens(text).len()
 }
 

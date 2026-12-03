@@ -34855,6 +34855,55 @@
       }
     },
     {
+      "id": "cli.harness.eval.compaction",
+      "kind": "cli",
+      "title": "Harness Eval Compaction",
+      "summary": "CLI operation `vox harness eval compaction`",
+      "op_id": "harness.eval.compaction",
+      "status": "active",
+      "domain": "orchestrator",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "harness",
+          "eval",
+          "compaction"
+        ],
+        "invocation": "vox harness eval compaction",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
       "id": "cli.harness.history",
       "kind": "cli",
       "title": "Harness History",

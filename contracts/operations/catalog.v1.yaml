@@ -23543,6 +23543,34 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
+- id: harness.eval.compaction
+  title: Harness Eval Compaction
+  description: CLI operation `vox harness eval compaction`
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - harness
+    - eval
+    - compaction
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: harness.fix.propose
   title: Harness Fix Propose
   description: Ask the LLM facade for a corrected file for a harness issue and store it as a pending fix proposal.

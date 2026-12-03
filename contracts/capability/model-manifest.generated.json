@@ -12712,6 +12712,19 @@
       "curated": true
     },
     {
+      "capability_id": "cli.harness.eval.compaction",
+      "cli_path": [
+        "harness",
+        "eval",
+        "compaction"
+      ],
+      "implicit": false,
+      "title": "Harness Eval Compaction",
+      "description_model": "CLI operation `vox harness eval compaction`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
       "capability_id": "cli.harness.history",
       "cli_path": [
         "harness",

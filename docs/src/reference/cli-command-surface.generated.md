@@ -21,7 +21,7 @@ category: "Language Reference"
 
 Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/cli/command-registry.yaml) (itself projected from [`contracts/operations/catalog.v1.yaml`](../../../contracts/operations/catalog.v1.yaml)).
 
-**schema_version:** `1` · **vox-cli operations:** 1057
+**schema_version:** `1` · **vox-cli operations:** 1058
 
 | Path | Status | Feature gate | Latin ns | Product lane | Catalog group |
 |------|--------|--------------|----------|--------------|----------------|
@@ -742,6 +742,7 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox gui drive wait` | active | gui | gui | platform | — |
 | `vox harness` | active | — | — | ai | — |
 | `vox harness eval` | active | — | — | ai | — |
+| `vox harness eval compaction` | active | — | — | ai | — |
 | `vox harness history` | active | — | — | ai | — |
 | `vox harness publish` | active | — | — | ai | — |
 | `vox harness report` | active | — | — | ai | — |

@@ -13261,6 +13261,25 @@ curated:
   - harness
   - eval
   parameters: null
+- id: cli.harness.eval.compaction
+  title: Harness Eval Compaction
+  description_human: null
+  description_model: CLI operation `vox harness eval compaction`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - harness
+  - eval
+  - compaction
+  parameters: null
 - id: cli.harness.history
   title: Harness History
   description_human: null
