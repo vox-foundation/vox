@@ -260,8 +260,9 @@ pub use store::{
     RegressionRow, SaveMemoryParams, SaveSnippetParams, ScheduledEntry, ScholarlySubmissionRow,
     SearchCorpusCounts, SessionEventRow, SessionRow, SkillCandidateRow, SkillExecutionParams,
     SkillExecutionRow, SkillManifestEntry, SkillReliabilityReport, SnippetEntry, StoreError,
-    ThroughputProfileRow, TrainingPair, TrustRollupEntry, UpsertAccountSecretCiphertextParams,
-    UserEntry, WarningRow, WorkflowExecutionRow, kb_scoped_corpus_key,
+    ThroughputProfileRow, TraceEventRow, TraceEventWrite, TrainingPair, TrustRollupEntry,
+    UpsertAccountSecretCiphertextParams, UserEntry, WarningRow, WorkflowExecutionRow,
+    kb_scoped_corpus_key,
 };
 pub use sync_invocables::InvocableSyncEngine;
 pub use syntax_k_telemetry::SyntaxKEventMeta;

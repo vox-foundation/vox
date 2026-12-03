@@ -208,21 +208,6 @@ fn shuffle_deterministic<T>(items: &mut [T], seed: u64) {
     }
 }
 
-fn secret_regexes() -> &'static [Regex] {
-    static PATTERNS: OnceLock<Vec<Regex>> = OnceLock::new();
-    PATTERNS.get_or_init(|| {
-        vec![
-            Regex::new(r"sk-[A-Za-z0-9_\-]{8,}").expect("sk regex"),
-            Regex::new(r"gh[pousr]_[A-Za-z0-9]{12,}").expect("gh regex"),
-            Regex::new(r"hf_[A-Za-z0-9]{12,}").expect("hf regex"),
-            Regex::new(r"AIza[0-9A-Za-z_\-]{16,}").expect("aiza regex"),
-            Regex::new(r"AKIA[0-9A-Z]{16}").expect("akia regex"),
-            Regex::new(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{8,}").expect("bearer regex"),
-            Regex::new(r"xox[baprs]-[0-9A-Za-z\-]{12,}").expect("slack regex"),
-        ]
-    })
-}
-
 fn vendor_model_regex() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
     PATTERN.get_or_init(|| {
@@ -233,26 +218,17 @@ fn vendor_model_regex() -> &'static Regex {
     })
 }
 
-/// Redact inline secrets (`sk-`, `ghp_`, `hf_`, `AIza`, `AKIA`, bearer tokens, Slack tokens).
+/// Redact inline secrets through the canonical `vox-redact` crate (`TRACE-05`).
 /// Returns `(redacted_text, match_count)`.
 #[must_use]
 pub fn redact_harness_secrets(input: &str) -> (String, usize) {
-    let mut out = input.to_string();
-    let mut count = 0usize;
-    for re in secret_regexes() {
-        let hits = re.find_iter(&out).count();
-        if hits > 0 {
-            count += hits;
-            out = re.replace_all(&out, "[REDACTED]").to_string();
-        }
-    }
-    (out, count)
+    vox_redact::redact_with_count(input)
 }
 
 /// Returns `true` if `text` contains any disallowed secret token or hardcoded vendor model literal.
 #[must_use]
 pub fn contains_secret_or_vendor_model(text: &str) -> bool {
-    secret_regexes().iter().any(|re| re.is_match(text)) || vendor_model_regex().is_match(text)
+    vox_redact::contains_secret(text) || vendor_model_regex().is_match(text)
 }
 
 /// Format a tool call in Qwen3.5 / Vox native XML format:

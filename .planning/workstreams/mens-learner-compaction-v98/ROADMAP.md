@@ -24,7 +24,7 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
 
 - [x] **Phase 576: Compactor SSOT, Window-Aware Trigger, Lossless Turn Log & `vox-foundation` Namespace** - One `ContextCompactor`, real-window trigger + overflow retry, byte-stable prefix, append-only turns + `vox_context_fetch`, default HF namespace `vox-foundation` (`COMPACT-01`, `COMPACT-02`, `COMPACT-04`, `COMPACT-05`, `HUB-01`).
 - [x] **Phase 577: Anchored Incremental Summaries, Compaction Hooks/Audit & Compaction Eval** - Structured anchored summary via `context_condense`, deterministic fallback, hooks + memory flush + audit fields, `vox harness eval compaction` CI gate (`COMPACT-03`, `COMPACT-06`, `COMPACT-07`, `COMPACT-08`).
-- [ ] **Phase 578: Append-Only `vox.trace_event.v1` Session Trace Log** - Additive schema, structured turn events incl. local MENS, provenance stamps, late `label` events, opt-in redacted capture + retention (`TRACE-01..05`).
+- [x] **Phase 578: Append-Only `vox.trace_event.v1` Session Trace Log** - Additive schema, structured turn events incl. local MENS, provenance stamps, late `label` events, opt-in redacted capture + retention (`TRACE-01..05`).
 - [ ] **Phase 579: Frozen Held-Out Suites & Base Baselines** - `rust_bench` ≥ 80 and four new `harness` suites frozen in `HeldoutFirewall`, three bases scored (`RUST-06`, `HARN-05`, `HARN-06`).
 - [ ] **Phase 580: Automatic Session-Log Learner** - Deterministic episode builder, versioned labeling policy, fail-closed admission, transcript importer, sealed `TrainingRecordV2` snapshots (`LEARN-01..04`).
 - [ ] **Phase 581: Exec-Verified Rust Corpus & `rust` Spoke Retrain** - Compile+test-verified `std`-only corpus, sequential `4B`/`9B` retrain and blocking McNemar gate (`RUST-05`, `RUST-07`).
@@ -74,7 +74,7 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
   2. With capture enabled, one VoxLocal/Ollama agent turn writes linked `user_msg` → `llm_request` → `llm_response` → `tool_call` → `tool_result` → `turn_end` events (session/turn/tool-call ids, `harness_intervention` when it applies). Each response carries model id, provider, adapter digest, system-prompt digest, tool-catalog digest and harness git sha. Large text is stored once by content hash, and `agent_operations` rows carry the ids.
   3. Re-ask, tool error/schema failure, verification/CI result, oplog `undone`, `FeedbackStore` resolution (incl. Overrule), thumbs and cancel each append a `label` event with `target_event_id`, signal, value, source and confidence. Auto-DPO repairs no longer write opaque `agent_events` rows.
   4. Capture is off until a separate local opt-in. A seeded secret is redacted on write by the single `vox-redact` implementation (`harness_union.rs` redactor removed). A retention row exists in `contracts/db/retention-policy.yaml`. `vox learner export|delete --session` work, and a test proves trace content never reaches the telemetry upload spool.
-**Plans**: TBD
+**Plans**: 1 (`578-SUMMARY.md` — complete)
 
 ---
 

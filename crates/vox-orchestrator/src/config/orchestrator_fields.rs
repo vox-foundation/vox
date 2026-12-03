@@ -97,6 +97,10 @@ pub struct OrchestratorConfig {
     /// On by default; set false to disable.
     #[serde(default = "default_true")]
     pub operations_capture_enabled: bool,
+    /// Local opt-in for append-only `vox.trace_event.v1` session trace capture (`TRACE-05`).
+    /// Strictly separate from `vox telemetry consent` remote upload; defaults to `false`.
+    #[serde(default)]
+    pub training_trace_capture_enabled: bool,
     /// When true, completion verifies Markdown writes via nested `vox ci check-links` (default: true).
     /// Disabled in [`OrchestratorConfig::for_testing`] so integration/stress tests avoid subprocess-heavy audits.
     #[serde(default = "default_true")]

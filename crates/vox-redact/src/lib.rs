@@ -8,6 +8,9 @@
 use regex::Regex;
 use std::sync::OnceLock;
 
+/// Canonical version identifier stamped onto redacted `vox.trace_event.v1` rows.
+pub const REDACTION_VERSION: &str = "vox-redact-v2";
+
 static RE_PEM: OnceLock<Regex> = OnceLock::new();
 static RE_URL_CRED: OnceLock<Regex> = OnceLock::new();
 static RE_EMAIL: OnceLock<Regex> = OnceLock::new();
@@ -39,9 +42,11 @@ fn re_email() -> &'static Regex {
 
 fn re_api_key() -> &'static Regex {
     RE_API_KEY.get_or_init(|| {
-        // Matches bearer tokens, api_key=, token= followed by >=32 char alphanumeric string.
-        Regex::new(r"(?i)(?:bearer\s+|api[_-]?key[=:]\s*|token[=:]\s*)[A-Za-z0-9+/\-_]{32,}")
-            .unwrap()
+        // Matches bearer tokens (>=8 chars) and api_key=/token= assignments (>=32 chars).
+        Regex::new(
+            r"(?i)(?:\bbearer\s+[A-Za-z0-9+/\-._]{8,}|(?:api[_-]?key[=:]\s*|token[=:]\s*)[A-Za-z0-9+/\-_]{32,})",
+        )
+        .unwrap()
     })
 }
 
@@ -70,13 +75,13 @@ fn re_token() -> &'static Regex {
         Regex::new(
             r"(?x)
             \b(?:
-              AIza[0-9A-Za-z\-_]{35}
-            | hf_[A-Za-z0-9]{30,}\b
+              AIza[0-9A-Za-z\-_]{16,}
+            | hf_[A-Za-z0-9]{12,}\b
             | npm_[A-Za-z0-9]{30,}\b
-            | gh[posru]_[A-Za-z0-9]{20,}\b                # GitHub PAT / OAuth / server / refresh
+            | gh[pousr]_[A-Za-z0-9]{12,}\b               # GitHub PAT / OAuth / server / refresh
             | github_pat_[A-Za-z0-9_]{20,}\b               # GitHub fine-grained PAT
-            | sk-ant-[A-Za-z0-9\-_]{20,}                   # Anthropic secret key
-            | sk-(?:proj-|svcacct-)?[A-Za-z0-9_\-]{20,}    # OpenAI-style secret key
+            | sk-ant-[A-Za-z0-9\-_]{8,}                    # Anthropic secret key
+            | sk-(?:proj-|svcacct-)?[A-Za-z0-9_\-]{8,}     # OpenAI-style / sk-* secret key
             | xox[baprs]-[A-Za-z0-9-]{10,}                 # Slack tokens
             | AKIA[0-9A-Z]{16}\b                           # AWS access key id
             | eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}  # JWT
@@ -86,19 +91,46 @@ fn re_token() -> &'static Regex {
     })
 }
 
+/// Redact PII/secret patterns in free text, returning `(redacted_text, replacement_count)`.
+/// Conservative: unknown patterns pass through.
+#[must_use]
+pub fn redact_with_count(text: &str) -> (String, usize) {
+    if text.is_empty() {
+        return (String::new(), 0);
+    }
+    let rules: [(&'static Regex, &'static str); 7] = [
+        (re_pem(), "[REDACTED_PEM]"),
+        (re_url_cred(), "${1}[REDACTED_CRED]@"),
+        (re_email(), "[REDACTED_EMAIL]"),
+        (re_api_key(), "[REDACTED_KEY]"),
+        (re_token(), "[REDACTED_KEY]"),
+        (re_ipv4(), "[REDACTED_IP]"),
+        (re_home(), "~[REDACTED_PATH]"),
+    ];
+    let mut current = text.to_string();
+    let mut count = 0usize;
+    for (re, replacement) in rules {
+        let hits = re.find_iter(&current).count();
+        if hits > 0 {
+            count += hits;
+            current = re.replace_all(&current, replacement).into_owned();
+        }
+    }
+    (current, count)
+}
+
+/// Returns `true` if `text` contains any secret/credential/PII pattern matched by `vox-redact`.
+#[must_use]
+pub fn contains_secret(text: &str) -> bool {
+    re_pem().is_match(text)
+        || re_url_cred().is_match(text)
+        || re_api_key().is_match(text)
+        || re_token().is_match(text)
+}
+
 /// Redact PII/secret patterns in free text. Conservative: unknown patterns pass through.
 pub fn redact_owned(text: &str) -> String {
-    if text.is_empty() {
-        return String::new();
-    }
-    let s = re_pem().replace_all(text, "[REDACTED_PEM]");
-    let s = re_url_cred().replace_all(&s, "${1}[REDACTED_CRED]@");
-    let s = re_email().replace_all(&s, "[REDACTED_EMAIL]");
-    let s = re_api_key().replace_all(&s, "[REDACTED_KEY]");
-    let s = re_token().replace_all(&s, "[REDACTED_KEY]");
-    let s = re_ipv4().replace_all(&s, "[REDACTED_IP]");
-    let s = re_home().replace_all(&s, "~[REDACTED_PATH]");
-    s.into_owned()
+    redact_with_count(text).0
 }
 
 // ponytail: denylist is intentionally over-broad (substring match). Over-redaction
@@ -281,5 +313,10 @@ mod tests {
         }
 
         assert_eq!(redact_owned(""), "");
+        assert!(!REDACTION_VERSION.is_empty());
+        let (out, cnt) = redact_with_count("sk-1234567890abcdef and Bearer tok_1234567890");
+        assert_eq!(cnt, 2);
+        assert!(!out.contains("sk-"));
+        assert!(contains_secret("hf_abcdefghijkl5678"));
     }
 }

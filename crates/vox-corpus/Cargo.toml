@@ -21,6 +21,7 @@ vox-bounded-fs = { workspace = true }
 vox-kb-facets = { workspace = true }
 vox-mcp-registry.workspace = true
 vox-eval.workspace = true
+vox-redact.workspace = true
 chrono = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

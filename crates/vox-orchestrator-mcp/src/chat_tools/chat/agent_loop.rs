@@ -138,7 +138,24 @@ pub(crate) async fn run_agent_turn(
             .map(|cfg| cfg.harness_issue_detection_enabled)
             .unwrap_or(false)
     };
-    let mut messages: Vec<LlmChatMessage> = Vec::with_capacity(prior_conversation.len() + 2);
+    let trace_session_id = session_id
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("");
+    let trace_capture =
+        crate::trace_log::is_training_capture_enabled(state) && !trace_session_id.is_empty();
+    let system_prompt_digest = if trace_capture {
+        vox_orchestrator::compute_context_blake3(&system_prompt).0
+    } else {
+        String::new()
+    };
+    let system_prompt_for_trace = if trace_capture {
+        Some(system_prompt.clone())
+    } else {
+        None
+    };
+    let prior_conversation_len = prior_conversation.len();
+    let mut messages: Vec<LlmChatMessage> = Vec::with_capacity(prior_conversation_len + 2);
     messages.push(LlmChatMessage {
         role: "system".into(),
         content: system_prompt,
@@ -333,6 +350,50 @@ pub(crate) async fn run_agent_turn(
     let mut false_refusal_retries = 0usize;
     let mut search_tool_calls_in_turn = 0usize;
 
+    static NEXT_TRACE_TURN_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let turn_seq_num = NEXT_TRACE_TURN_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let raw_trace_id = vox_telemetry::current_trace_ctx().trace_id.to_string();
+    let turn_id = format!("turn-{turn_seq_num}");
+    let trace_id = if raw_trace_id.trim().is_empty() {
+        format!("trace-{turn_seq_num}")
+    } else {
+        raw_trace_id
+    };
+    let tool_catalog_digest = if trace_capture {
+        let cat_json = serde_json::to_string(&tool_defs).unwrap_or_default();
+        vox_orchestrator::compute_context_blake3(&cat_json).0
+    } else {
+        String::new()
+    };
+    let mut trace_seq: i64 = 0;
+    let mut user_msg_event_id: Option<i64> = None;
+    if trace_capture {
+        let content_val = if let Some(ref db) = state.db {
+            crate::trace_log::store_large_text_or_inline(db, &user_message).await
+        } else {
+            serde_json::Value::String(user_message.clone())
+        };
+        user_msg_event_id = crate::trace_log::emit_trace_event(
+            state,
+            trace_session_id,
+            Some(&turn_id),
+            Some(&trace_id),
+            Some(trace_seq),
+            None,
+            "user",
+            "user_msg",
+            serde_json::json!({
+                "content": content_val,
+                "prior_turns": prior_conversation_len,
+                "classified_spoke": classified_spoke.as_str(),
+            }),
+        )
+        .await;
+        if user_msg_event_id.is_some() {
+            trace_seq += 1;
+        }
+    }
+
     for iteration in 0..max_iterations {
         // T3 Wave 4 (`T3-LOOP-CHECKPOINT-04`): Drain any mid-turn steer interventions promoted via
         // `ThreadRunQueue::promote_to_steer` and inject them into the active turn's message list.
@@ -415,6 +476,42 @@ pub(crate) async fn run_agent_turn(
             Some(tool_defs.clone())
         };
 
+        let llm_req_event_id = if trace_capture {
+            let mut req_payload = serde_json::json!({
+                "iteration": iteration,
+                "model_id": config.model,
+                "provider": config.provider,
+                "message_count": messages.len(),
+                "tool_count": config.tools.as_ref().map_or(0, Vec::len),
+                "repair_escalated": repair_escalated,
+            });
+            if iteration == 0
+                && let (Some(db), Some(sys)) =
+                    (state.db.as_ref(), system_prompt_for_trace.as_deref())
+            {
+                req_payload["system_prompt_ref"] =
+                    crate::trace_log::store_large_text_or_inline(db, sys).await;
+            }
+            let eid = crate::trace_log::emit_trace_event(
+                state,
+                trace_session_id,
+                Some(&turn_id),
+                Some(&trace_id),
+                Some(trace_seq),
+                user_msg_event_id,
+                "harness",
+                "llm_request",
+                req_payload,
+            )
+            .await;
+            if eid.is_some() {
+                trace_seq += 1;
+            }
+            eid
+        } else {
+            None
+        };
+
         let (resp, did_emergency_compact) = run_with_overflow_retry(
             state,
             &activity_options,
@@ -480,6 +577,51 @@ pub(crate) async fn run_agent_turn(
             }
         };
 
+        let llm_resp_event_id = if trace_capture {
+            let provenance = crate::trace_log::TraceProvenance {
+                model_id: model_used.clone(),
+                provider: config.provider.clone(),
+                mens_adapter_digest: std::env::var("VOX_MENS_ADAPTER_DIGEST")
+                    .ok()
+                    .filter(|s| !s.trim().is_empty()),
+                system_prompt_digest: system_prompt_digest.clone(),
+                tool_catalog_digest: tool_catalog_digest.clone(),
+                harness_git_sha: crate::trace_log::harness_git_sha().to_string(),
+            };
+            let content_val = if let Some(ref db) = state.db {
+                crate::trace_log::store_large_text_or_inline(db, &resp.content).await
+            } else {
+                serde_json::Value::String(resp.content.clone())
+            };
+            let eid = crate::trace_log::emit_trace_event(
+                state,
+                trace_session_id,
+                Some(&turn_id),
+                Some(&trace_id),
+                Some(trace_seq),
+                llm_req_event_id,
+                "assistant",
+                "llm_response",
+                serde_json::json!({
+                    "iteration": iteration,
+                    "content": content_val,
+                    "tool_calls_count": calls.len(),
+                    "salvaged": salvaged,
+                    "prompt_tokens": iter_prompt_tokens,
+                    "completion_tokens": iter_completion_tokens,
+                    "did_emergency_compact": did_emergency_compact,
+                    "provenance": provenance,
+                }),
+            )
+            .await;
+            if eid.is_some() {
+                trace_seq += 1;
+            }
+            eid
+        } else {
+            None
+        };
+
         if !calls.is_empty() {
             if salvaged {
                 telemetry.insert(
@@ -491,6 +633,31 @@ pub(crate) async fn run_agent_turn(
                     serde_json::json!(calls.len()),
                 );
             }
+            let mut tool_call_event_ids: Vec<Option<i64>> = Vec::with_capacity(calls.len());
+            if trace_capture {
+                for call in &calls {
+                    let eid = crate::trace_log::emit_trace_event(
+                        state,
+                        trace_session_id,
+                        Some(&turn_id),
+                        Some(&trace_id),
+                        Some(trace_seq),
+                        llm_resp_event_id,
+                        "assistant",
+                        "tool_call",
+                        serde_json::json!({
+                            "tool_call_id": call.id,
+                            "name": call.name,
+                            "arguments": call.arguments,
+                        }),
+                    )
+                    .await;
+                    if eid.is_some() {
+                        trace_seq += 1;
+                    }
+                    tool_call_event_ids.push(eid);
+                }
+            }
             messages.push(LlmChatMessage {
                 role: "assistant".into(),
                 content: resp.content,
@@ -501,6 +668,7 @@ pub(crate) async fn run_agent_turn(
             let dispatched_outcomes = dispatch_tool_calls_batch(
                 state,
                 session_id,
+                Some(turn_id.as_str()),
                 permission_mode,
                 &calls,
                 &read_tool_memo,
@@ -512,7 +680,9 @@ pub(crate) async fn run_agent_turn(
             let was_repair_escalated_at_iter_start = repair_escalated;
             let mut iter_all_calls_clean = true;
             let mut iter_failed_calls = 0usize;
-            for (call, (result, receipt)) in calls.iter().zip(dispatched_outcomes) {
+            for (call_idx, (call, (result, receipt))) in
+                calls.iter().zip(dispatched_outcomes).enumerate()
+            {
                 tool_calls_made += 1;
                 if tool_refusal_detector::is_search_circuit_breaker_tool(&call.name) {
                     search_tool_calls_in_turn += 1;
@@ -570,6 +740,88 @@ pub(crate) async fn run_agent_turn(
                     iter_all_calls_clean = false;
                     iter_failed_calls += 1;
                 }
+                let tool_result_event_id = if trace_capture {
+                    let parent_call_eid = tool_call_event_ids.get(call_idx).copied().flatten();
+                    let result_val = if let Some(ref db) = state.db {
+                        crate::trace_log::store_large_text_or_inline(db, &content).await
+                    } else {
+                        serde_json::Value::String(content.clone())
+                    };
+                    let eid = crate::trace_log::emit_trace_event(
+                        state,
+                        trace_session_id,
+                        Some(&turn_id),
+                        Some(&trace_id),
+                        Some(trace_seq),
+                        parent_call_eid,
+                        "tool",
+                        "tool_result",
+                        serde_json::json!({
+                            "tool_call_id": call.id,
+                            "name": call.name,
+                            "succeeded": call_succeeded,
+                            "deduped_read_hit": is_deduped_read_hit,
+                            "content": result_val,
+                        }),
+                    )
+                    .await;
+                    if eid.is_some() {
+                        trace_seq += 1;
+                    }
+                    if !call_succeeded
+                        && crate::trace_log::emit_trace_label_seq(
+                            state,
+                            trace_session_id,
+                            Some(&turn_id),
+                            Some(&trace_id),
+                            Some(trace_seq),
+                            "harness",
+                            crate::trace_log::TraceLabel {
+                                target_event_id: eid,
+                                signal: "tool_error".to_string(),
+                                value: "negative".to_string(),
+                                source: "tool_dispatch".to_string(),
+                                confidence: 1.0,
+                                metadata: Some(serde_json::json!({
+                                    "tool": call.name,
+                                    "tool_call_id": call.id,
+                                })),
+                            },
+                        )
+                        .await
+                        .is_some()
+                    {
+                        trace_seq += 1;
+                    }
+                    if has_inline_verification_failure
+                        && crate::trace_log::emit_trace_label_seq(
+                            state,
+                            trace_session_id,
+                            Some(&turn_id),
+                            Some(&trace_id),
+                            Some(trace_seq),
+                            "harness",
+                            crate::trace_log::TraceLabel {
+                                target_event_id: eid,
+                                signal: "verification_failed".to_string(),
+                                value: "negative".to_string(),
+                                source: "post_verification".to_string(),
+                                confidence: 1.0,
+                                metadata: Some(serde_json::json!({
+                                    "tool": call.name,
+                                    "tool_call_id": call.id,
+                                })),
+                            },
+                        )
+                        .await
+                        .is_some()
+                    {
+                        trace_seq += 1;
+                    }
+                    eid
+                } else {
+                    None
+                };
                 let repair_repeated = repair_loop_scorer.record(
                     &call.name,
                     &call.arguments.to_string(),
@@ -579,9 +831,14 @@ pub(crate) async fn run_agent_turn(
                         ""
                     },
                 );
+                let prev_repair_interventions = synchronous_repair_interventions;
                 handle_repair_escalation_or_harvest_dpo(
                     state,
                     session_id,
+                    Some(&turn_id),
+                    Some(&trace_id),
+                    &mut trace_seq,
+                    tool_result_event_id,
                     classified_spoke,
                     &user_message,
                     call,
@@ -596,6 +853,28 @@ pub(crate) async fn run_agent_turn(
                     &mut telemetry,
                 )
                 .await;
+                if trace_capture && synchronous_repair_interventions > prev_repair_interventions {
+                    let eid = crate::trace_log::emit_trace_event(
+                        state,
+                        trace_session_id,
+                        Some(&turn_id),
+                        Some(&trace_id),
+                        Some(trace_seq),
+                        tool_result_event_id,
+                        "harness",
+                        "harness_intervention",
+                        serde_json::json!({
+                            "kind": "synchronous_repair_intervention",
+                            "tool": call.name,
+                            "tool_call_id": call.id,
+                            "count": synchronous_repair_interventions,
+                        }),
+                    )
+                    .await;
+                    if eid.is_some() {
+                        trace_seq += 1;
+                    }
+                }
 
                 // Derived from the RESULT (`call_succeeded`, computed above from
                 // what dispatch actually did), never from `call.arguments` alone
@@ -692,6 +971,22 @@ pub(crate) async fn run_agent_turn(
             }
 
             if iteration + 1 == max_iterations {
+                if trace_capture {
+                    emit_turn_end_event(
+                        state,
+                        trace_session_id,
+                        &turn_id,
+                        &trace_id,
+                        &mut trace_seq,
+                        llm_resp_event_id,
+                        true,
+                        tool_calls_made,
+                        total_tokens,
+                        &model_used,
+                        None,
+                    )
+                    .await;
+                }
                 return Ok(AgentTurnOutcome {
                     final_text: String::new(),
                     model_used,
@@ -729,6 +1024,26 @@ pub(crate) async fn run_agent_turn(
                     "false_tool_refusal_retry_count".to_string(),
                     serde_json::json!(false_refusal_retries),
                 );
+                if trace_capture {
+                    let eid = crate::trace_log::emit_trace_event(
+                        state,
+                        trace_session_id,
+                        Some(&turn_id),
+                        Some(&trace_id),
+                        Some(trace_seq),
+                        llm_resp_event_id,
+                        "harness",
+                        "harness_intervention",
+                        serde_json::json!({
+                            "kind": "false_tool_refusal_retry",
+                            "retry_count": false_refusal_retries,
+                        }),
+                    )
+                    .await;
+                    if eid.is_some() {
+                        trace_seq += 1;
+                    }
+                }
                 let active_names: Vec<&str> = tool_defs.iter().map(|t| t.name.as_str()).collect();
                 let reminder =
                     tool_refusal_detector::build_tool_refusal_recovery_reminder(&active_names);
@@ -759,6 +1074,26 @@ pub(crate) async fn run_agent_turn(
                     "stop_hook_intervened".to_string(),
                     serde_json::Value::Bool(true),
                 );
+                if trace_capture {
+                    let eid = crate::trace_log::emit_trace_event(
+                        state,
+                        trace_session_id,
+                        Some(&turn_id),
+                        Some(&trace_id),
+                        Some(trace_seq),
+                        llm_resp_event_id,
+                        "harness",
+                        "harness_intervention",
+                        serde_json::json!({
+                            "kind": "stop_hook_block",
+                            "reason": reason,
+                        }),
+                    )
+                    .await;
+                    if eid.is_some() {
+                        trace_seq += 1;
+                    }
+                }
                 messages.push(LlmChatMessage {
                     role: "assistant".into(),
                     content: resp.content,
@@ -805,6 +1140,25 @@ pub(crate) async fn run_agent_turn(
                     );
                 }
             }
+            if trace_capture {
+                emit_turn_end_event(
+                    state,
+                    trace_session_id,
+                    &turn_id,
+                    &trace_id,
+                    &mut trace_seq,
+                    llm_resp_event_id,
+                    false,
+                    tool_calls_made,
+                    total_tokens,
+                    &model_used,
+                    Some((
+                        quality_metrics.quality_score,
+                        serde_json::json!(quality_metrics.bucket),
+                    )),
+                )
+                .await;
+            }
             return Ok(AgentTurnOutcome {
                 final_text: final_text.clone(),
                 model_used,
@@ -830,6 +1184,22 @@ pub(crate) async fn run_agent_turn(
     // always returns before the loop would fall through here. Kept as a defensive
     // fallback so the function has no silent infinite-loop path even if the loop
     // bound logic above is ever refactored incorrectly.
+    if trace_capture {
+        emit_turn_end_event(
+            state,
+            trace_session_id,
+            &turn_id,
+            &trace_id,
+            &mut trace_seq,
+            None,
+            true,
+            tool_calls_made,
+            total_tokens,
+            &model_used,
+            None,
+        )
+        .await;
+    }
     Ok(AgentTurnOutcome {
         final_text: String::new(),
         model_used,
@@ -848,6 +1218,44 @@ pub(crate) async fn run_agent_turn(
         prompt_tokens: total_prompt_tokens,
         completion_tokens: total_completion_tokens,
     })
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn emit_turn_end_event(
+    state: &ServerState,
+    session_id: &str,
+    turn_id: &str,
+    trace_id: &str,
+    trace_seq: &mut i64,
+    parent_event_id: Option<i64>,
+    hit_iteration_limit: bool,
+    tool_calls_made: usize,
+    total_tokens: u64,
+    model_used: &str,
+    quality: Option<(f64, serde_json::Value)>,
+) {
+    let eid = crate::trace_log::emit_trace_event(
+        state,
+        session_id,
+        Some(turn_id),
+        Some(trace_id),
+        Some(*trace_seq),
+        parent_event_id,
+        "harness",
+        "turn_end",
+        serde_json::json!({
+            "hit_iteration_limit": hit_iteration_limit,
+            "tool_calls_made": tool_calls_made,
+            "total_tokens": total_tokens,
+            "model_used": model_used,
+            "quality_score": quality.as_ref().map(|(s, _)| *s),
+            "quality_bucket": quality.as_ref().map(|(_, b)| b.clone()),
+        }),
+    )
+    .await;
+    if eid.is_some() {
+        *trace_seq += 1;
+    }
 }
 
 async fn invoke_llm_once(

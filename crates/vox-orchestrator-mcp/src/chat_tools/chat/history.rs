@@ -565,6 +565,24 @@ pub async fn chat_stream_cancel(state: &ServerState, args: serde_json::Value) ->
     if let Some((_, completed)) = state.resumable_streams.lock().get_mut(&session_id) {
         *completed = true;
     }
+    let _ = crate::trace_log::emit_trace_label(
+        state,
+        &session_id,
+        None,
+        None,
+        "user",
+        crate::trace_log::TraceLabel {
+            target_event_id: None,
+            signal: "turn_cancelled".to_string(),
+            value: "negative".to_string(),
+            source: "user_cancel".to_string(),
+            confidence: 1.0,
+            metadata: Some(serde_json::json!({
+                "cancelled_active_stream": cancelled,
+            })),
+        },
+    )
+    .await;
     ToolResult::ok(serde_json::json!({
         "session_id": session_id,
         "cancelled": cancelled,

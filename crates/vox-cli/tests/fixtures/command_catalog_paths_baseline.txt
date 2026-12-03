@@ -417,6 +417,9 @@ kb
 kb/eval
 kb/reindex
 kb/status
+learner
+learner/delete
+learner/export
 llm
 llm/prompt
 lock

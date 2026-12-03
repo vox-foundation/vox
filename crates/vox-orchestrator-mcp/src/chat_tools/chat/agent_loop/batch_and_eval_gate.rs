@@ -102,6 +102,7 @@ pub(super) fn is_read_only_memoizable(name: &str) -> bool {
 pub(super) async fn dispatch_tool_calls_batch(
     state: &ServerState,
     session_id: Option<&str>,
+    turn_id: Option<&str>,
     permission_mode: Option<&str>,
     calls: &[vox_actor_runtime::llm::EgressToolCall],
     read_tool_memo: &std::collections::HashMap<(String, String), (usize, String, String)>,
@@ -124,6 +125,11 @@ pub(super) async fn dispatch_tool_calls_batch(
             let key = (call.name.clone(), canonicalize_tool_args_json(&call.arguments));
             let memo_hit = memo_snapshot.get(&key).cloned();
             let mut dispatch_args = call.arguments.clone();
+            let trace_ctx = (
+                session_id.map(str::to_string),
+                turn_id.map(str::to_string),
+                Some(call.id.clone()),
+            );
             let hook_decision = evaluate_pre_tool_use_hook(&call.name, &dispatch_args);
             async move {
                 let hook_note = match hook_decision {
@@ -143,9 +149,14 @@ pub(super) async fn dispatch_tool_calls_batch(
                     }).to_string();
                     (Ok(dedup_json), None)
                 } else {
-                    let (mut res, receipt) = crate::floor_gate::with_agent_origin(
-                        crate::dispatch::handle_tool_call_with_receipt(state, &call.name, dispatch_args, permission_mode),
-                    ).await;
+                    let (mut res, receipt) = crate::dispatch::CURRENT_TOOL_TRACE
+                        .scope(
+                            trace_ctx,
+                            crate::floor_gate::with_agent_origin(
+                                crate::dispatch::handle_tool_call_with_receipt(state, &call.name, dispatch_args, permission_mode),
+                            ),
+                        )
+                        .await;
                     if let (Ok(body), Some(note)) = (&mut res, hook_note) {
                         body.push('\n');
                         body.push_str(&note);
@@ -287,13 +298,23 @@ pub(super) async fn dispatch_tool_calls_batch(
         } else {
             None
         };
-        let (mut res, receipt) =
-            crate::floor_gate::with_agent_origin(crate::dispatch::handle_tool_call_with_receipt(
-                state,
-                &call.name,
-                dispatch_args,
-                permission_mode,
-            ))
+        let trace_ctx = (
+            session_id.map(str::to_string),
+            turn_id.map(str::to_string),
+            Some(call.id.clone()),
+        );
+        let (mut res, receipt) = crate::dispatch::CURRENT_TOOL_TRACE
+            .scope(
+                trace_ctx,
+                crate::floor_gate::with_agent_origin(
+                    crate::dispatch::handle_tool_call_with_receipt(
+                        state,
+                        &call.name,
+                        dispatch_args,
+                        permission_mode,
+                    ),
+                ),
+            )
             .await;
         if let Some((ref bg_session, ref wid)) = bg_work_id {
             state
@@ -522,6 +543,10 @@ pub async fn eval_gate_agent_loop_terminates_check() -> Result<(), String> {
 pub(super) async fn handle_repair_escalation_or_harvest_dpo(
     state: &ServerState,
     session_id: Option<&str>,
+    turn_id: Option<&str>,
+    trace_id: Option<&str>,
+    trace_seq: &mut i64,
+    tool_result_event_id: Option<i64>,
     classified_spoke: vox_corpus::training::contract::OrganicSpokeKind,
     user_message: &str,
     call: &vox_actor_runtime::llm::EgressToolCall,
@@ -618,21 +643,34 @@ pub(super) async fn handle_repair_escalation_or_harvest_dpo(
                     dpo_record.effective_organic_spoke().as_str().to_string(),
                 ),
             );
-            if let Some(ref db) = state.db
-                && let Ok(jsonl_line) = serde_json::to_string(&dpo_record)
-                && vox_db::ops_agent_telemetry::insert_event(
-                    db,
-                    "0",
-                    "live_harness_auto_repair_dpo",
-                    Some(&jsonl_line),
-                )
-                .await
-                .is_ok()
-            {
-                telemetry.insert(
-                    "auto_dpo_persisted_to_db".to_string(),
-                    serde_json::Value::Bool(true),
-                );
+            if let Ok(dpo_metadata) = serde_json::to_value(&dpo_record) {
+                let seq = *trace_seq;
+                if let Some(sid) = session_id.filter(|s| !s.trim().is_empty())
+                    && crate::trace_log::emit_trace_label_seq(
+                        state,
+                        sid,
+                        turn_id,
+                        trace_id,
+                        Some(seq),
+                        "harness",
+                        crate::trace_log::TraceLabel {
+                            target_event_id: tool_result_event_id,
+                            signal: "auto_dpo_repair".to_string(),
+                            value: "positive".to_string(),
+                            source: "live_harness_auto_repair".to_string(),
+                            confidence: 1.0,
+                            metadata: Some(dpo_metadata),
+                        },
+                    )
+                    .await
+                    .is_some()
+                {
+                    *trace_seq += 1;
+                    telemetry.insert(
+                        "auto_dpo_persisted_to_db".to_string(),
+                        serde_json::Value::Bool(true),
+                    );
+                }
             }
         }
     }

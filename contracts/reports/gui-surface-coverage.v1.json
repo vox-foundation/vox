@@ -2902,6 +2902,18 @@
       "feature_gate": null
     },
     {
+      "path": "learner",
+      "feature_gate": null
+    },
+    {
+      "path": "learner delete",
+      "feature_gate": null
+    },
+    {
+      "path": "learner export",
+      "feature_gate": null
+    },
+    {
       "path": "live",
       "feature_gate": "live"
     },
@@ -5139,6 +5151,9 @@
     "knowledge.query",
     "language.surface",
     "learn.pattern",
+    "learner",
+    "learner.delete",
+    "learner.export",
     "lint.crate",
     "list.approval.allowlist",
     "list.context",

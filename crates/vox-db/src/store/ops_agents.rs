@@ -8,6 +8,40 @@ use turso::params;
 
 use crate::store::types::{StoreError, TrainingPair};
 
+/// Write descriptor for [`VoxDb::append_trace_event`].
+#[derive(Debug, Clone)]
+pub struct TraceEventWrite<'a> {
+    pub session_id: &'a str,
+    pub event_type: &'a str,
+    pub payload_json: &'a str,
+    pub turn_id: Option<&'a str>,
+    pub trace_id: Option<&'a str>,
+    pub seq: Option<i64>,
+    pub schema_version: Option<&'a str>,
+    pub redaction_version: Option<&'a str>,
+    pub consent_tier: Option<&'a str>,
+    pub actor: Option<&'a str>,
+    pub parent_event_id: Option<i64>,
+}
+
+/// Full row read from `agent_session_events` including `vox.trace_event.v1` columns.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct TraceEventRow {
+    pub id: i64,
+    pub session_id: String,
+    pub event_type: String,
+    pub payload_json: String,
+    pub created_at_ms: i64,
+    pub turn_id: Option<String>,
+    pub trace_id: Option<String>,
+    pub seq: Option<i64>,
+    pub schema_version: Option<String>,
+    pub redaction_version: Option<String>,
+    pub consent_tier: Option<String>,
+    pub actor: Option<String>,
+    pub parent_event_id: Option<i64>,
+}
+
 /// One captured operation row (subset used by sequence mining).
 #[derive(Debug, Clone)]
 pub struct OperationRow {
@@ -106,6 +140,34 @@ impl crate::VoxDb {
         duration_ms: i64,
         is_error: bool,
     ) -> Result<i64, StoreError> {
+        self.record_operation_linked(
+            session_id,
+            agent_id,
+            tool_name,
+            args_redacted,
+            result_redacted,
+            duration_ms,
+            is_error,
+            None,
+            None,
+        )
+        .await
+    }
+
+    /// Record one (already-redacted) tool-call operation linked to `turn_id` and `tool_call_id` (`TRACE-02`).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn record_operation_linked(
+        &self,
+        session_id: Option<&str>,
+        agent_id: Option<&str>,
+        tool_name: &str,
+        args_redacted: &str,
+        result_redacted: Option<&str>,
+        duration_ms: i64,
+        is_error: bool,
+        turn_id: Option<&str>,
+        tool_call_id: Option<&str>,
+    ) -> Result<i64, StoreError> {
         let ts_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_millis() as i64)
@@ -116,14 +178,16 @@ impl crate::VoxDb {
         let tool_name = tool_name.to_string();
         let args_redacted = args_redacted.to_string();
         let result_redacted = result_redacted.map(str::to_string);
+        let turn_id = turn_id.map(str::to_string);
+        let tool_call_id = tool_call_id.map(str::to_string);
         let breaker = self.breaker.clone();
         let conn = self.conn.clone();
         breaker
             .call(|| async move {
                 conn.execute(
                     "INSERT INTO agent_operations
-                       (ts_ms, session_id, agent_id, tool_name, args_redacted, result_redacted, duration_ms, is_error)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                       (ts_ms, session_id, agent_id, tool_name, args_redacted, result_redacted, duration_ms, is_error, turn_id, tool_call_id)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
                     params![
                         ts_ms,
                         session_id.as_deref(),
@@ -133,6 +197,8 @@ impl crate::VoxDb {
                         result_redacted.as_deref(),
                         duration_ms,
                         is_error as i64,
+                        turn_id.as_deref(),
+                        tool_call_id.as_deref(),
                     ],
                 )
                 .await?;
@@ -772,6 +838,156 @@ impl crate::VoxDb {
                 Ok::<(), StoreError>(())
             })
             .await
+    }
+
+    /// Append a structured `vox.trace_event.v1` row to `agent_session_events` and return its row id.
+    pub async fn append_trace_event(&self, evt: &TraceEventWrite<'_>) -> Result<i64, StoreError> {
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        let session_id = evt.session_id.to_string();
+        let event_type = evt.event_type.to_string();
+        let payload_json = evt.payload_json.to_string();
+        let turn_id = evt.turn_id.map(str::to_string);
+        let trace_id = evt.trace_id.map(str::to_string);
+        let seq = evt.seq;
+        let schema_version = evt.schema_version.map(str::to_string);
+        let redaction_version = evt.redaction_version.map(str::to_string);
+        let consent_tier = evt.consent_tier.map(str::to_string);
+        let actor = evt.actor.map(str::to_string);
+        let parent_event_id = evt.parent_event_id;
+        let breaker = self.breaker.clone();
+        let conn = self.conn.clone();
+        breaker
+            .call(|| async move {
+                conn.execute(
+                    "INSERT INTO agent_session_events (
+                        session_id, event_type, payload_json, created_at_ms,
+                        turn_id, trace_id, seq, schema_version, redaction_version,
+                        consent_tier, actor, parent_event_id
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                    params![
+                        session_id.as_str(),
+                        event_type.as_str(),
+                        payload_json.as_str(),
+                        now_ms,
+                        turn_id.as_deref(),
+                        trace_id.as_deref(),
+                        seq,
+                        schema_version.as_deref(),
+                        redaction_version.as_deref(),
+                        consent_tier.as_deref(),
+                        actor.as_deref(),
+                        parent_event_id,
+                    ],
+                )
+                .await?;
+                Ok::<i64, StoreError>(conn.last_insert_rowid())
+            })
+            .await
+    }
+
+    /// Load all structured trace events for `session_id` ordered by `(id ASC)`.
+    pub async fn load_trace_events_for_session(
+        &self,
+        session_id: &str,
+    ) -> Result<Vec<TraceEventRow>, StoreError> {
+        let mut rows = self
+            .conn
+            .query(
+                "SELECT id, session_id, event_type, payload_json, created_at_ms,
+                        turn_id, trace_id, seq, schema_version, redaction_version,
+                        consent_tier, actor, parent_event_id
+                 FROM agent_session_events
+                 WHERE session_id = ?1
+                 ORDER BY id ASC",
+                params![session_id],
+            )
+            .await?;
+
+        let mut out = Vec::new();
+        while let Some(row) = rows.next().await? {
+            out.push(TraceEventRow {
+                id: row.get(0)?,
+                session_id: row.get(1)?,
+                event_type: row.get(2)?,
+                payload_json: row.get(3)?,
+                created_at_ms: row.get(4)?,
+                turn_id: row.get(5)?,
+                trace_id: row.get(6)?,
+                seq: row.get(7)?,
+                schema_version: row.get(8)?,
+                redaction_version: row.get(9)?,
+                consent_tier: row.get(10)?,
+                actor: row.get(11)?,
+                parent_event_id: row.get(12)?,
+            });
+        }
+        Ok(out)
+    }
+
+    /// Delete all `agent_session_events` and `agent_operations` rows for `session_id`.
+    /// Returns `(session_events_deleted, operations_deleted)`.
+    pub async fn delete_trace_events_for_session(
+        &self,
+        session_id: &str,
+    ) -> Result<(u64, u64), StoreError> {
+        let sid = session_id.to_string();
+        let breaker = self.breaker.clone();
+        let conn = self.conn.clone();
+        breaker
+            .call(|| async move {
+                let events_deleted = conn
+                    .execute(
+                        "DELETE FROM agent_session_events WHERE session_id = ?1",
+                        params![sid.as_str()],
+                    )
+                    .await?;
+                let ops_deleted = conn
+                    .execute(
+                        "DELETE FROM agent_operations WHERE session_id = ?1",
+                        params![sid.as_str()],
+                    )
+                    .await?;
+                Ok::<(u64, u64), StoreError>((events_deleted, ops_deleted))
+            })
+            .await
+    }
+
+    /// Load `(turn_id, tool_call_id)` pairs linked to `agent_operations` for `session_id`.
+    pub async fn load_agent_operation_trace_links_for_session(
+        &self,
+        session_id: &str,
+    ) -> Result<Vec<(Option<String>, Option<String>)>, StoreError> {
+        let mut rows = self
+            .conn
+            .query(
+                "SELECT turn_id, tool_call_id FROM agent_operations WHERE session_id = ?1 ORDER BY id ASC",
+                params![session_id],
+            )
+            .await?;
+        let mut out = Vec::new();
+        while let Some(row) = rows.next().await? {
+            out.push((row.get(0)?, row.get(1)?));
+        }
+        Ok(out)
+    }
+
+    /// Count rows in `agent_events` matching `event_type`.
+    pub async fn count_agent_events_by_type(&self, event_type: &str) -> Result<i64, StoreError> {
+        let mut rows = self
+            .conn
+            .query(
+                "SELECT COUNT(*) FROM agent_events WHERE event_type = ?1",
+                params![event_type],
+            )
+            .await?;
+        let count = match rows.next().await? {
+            Some(row) => row.get(0)?,
+            None => 0,
+        };
+        Ok(count)
     }
 
     /// Record a single LLM request attempt (success or failure).

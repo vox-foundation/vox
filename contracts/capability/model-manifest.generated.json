@@ -12831,6 +12831,43 @@
       "curated": true
     },
     {
+      "capability_id": "cli.learner",
+      "cli_path": [
+        "learner"
+      ],
+      "implicit": false,
+      "title": "Learner",
+      "description_model": "CLI operation `vox learner`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.learner.delete",
+      "cli_path": [
+        "learner",
+        "delete"
+      ],
+      "implicit": false,
+      "title": "Learner Delete",
+      "description_model": "CLI operation `vox learner delete`",
+      "side_effect_class": "writes_files",
+      "reversible": false,
+      "curated": true
+    },
+    {
+      "capability_id": "cli.learner.export",
+      "cli_path": [
+        "learner",
+        "export"
+      ],
+      "implicit": false,
+      "title": "Learner Export",
+      "description_model": "CLI operation `vox learner export`",
+      "side_effect_class": "read_only",
+      "reversible": true,
+      "curated": true
+    },
+    {
       "capability_id": "cli.live",
       "cli_path": [
         "live"

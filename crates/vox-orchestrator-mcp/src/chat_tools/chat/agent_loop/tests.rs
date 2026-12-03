@@ -1507,7 +1507,8 @@ async fn run_agent_turn_synchronously_intervenes_on_verification_failure_escalat
     let db = vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
         .await
         .expect("open in-memory db");
-    let state = test_state().with_db_initialized(Arc::new(db)).await;
+    let mut state = test_state().with_db_initialized(Arc::new(db)).await;
+    state.orchestrator_config.training_trace_capture_enabled = true;
     let config = test_config(format!("{}/chat/completions", server.uri()));
     let outcome = run_agent_turn(
         &state,
@@ -1548,7 +1549,31 @@ async fn run_agent_turn_synchronously_intervenes_on_verification_failure_escalat
     assert_eq!(
         outcome.telemetry.get("auto_dpo_persisted_to_db"),
         Some(&serde_json::json!(true)),
-        "harvested live Auto-DPO contrast pair must persist to VoxDb (SOTA-LIVE-DPO-02)"
+        "harvested live Auto-DPO contrast pair must persist as a vox.trace_event.v1 label in agent_session_events"
+    );
+    let db = state.db.as_ref().expect("db");
+    let trace_rows = db
+        .load_trace_events_for_session("sess-repair-dpo")
+        .await
+        .expect("load trace events");
+    assert!(
+        trace_rows.iter().any(|r| {
+            r.event_type == "label"
+                && serde_json::from_str::<serde_json::Value>(&r.payload_json)
+                    .ok()
+                    .and_then(|v| v["signal"].as_str().map(str::to_string))
+                    .as_deref()
+                    == Some("auto_dpo_repair")
+        }),
+        "agent_session_events must hold label with signal == auto_dpo_repair"
+    );
+    let legacy_count = db
+        .count_agent_events_by_type("live_harness_auto_repair_dpo")
+        .await
+        .expect("count legacy agent_events");
+    assert_eq!(
+        legacy_count, 0,
+        "agent_events must have 0 live_harness_auto_repair_dpo rows"
     );
     assert!(
         outcome

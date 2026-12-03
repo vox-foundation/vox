@@ -18,11 +18,11 @@
 
 ### 2. Append-Only Session Trace Log (`TRACE`)
 
-- [ ] **TRACE-01**: `agent_session_events` is extended (additive nullable columns: `turn_id`, `trace_id`, `seq`, `schema_version`, `redaction_version`, `consent_tier`, `actor`, `parent_event_id`) and carries `vox.trace_event.v1` envelopes defined by `contracts/telemetry/trace-event.v1.schema.json`, with a CI check that schema changes are additive only and unknown keys round-trip.
-- [ ] **TRACE-02**: Agent-loop turns, including VoxLocal/Ollama (local MENS), emit structured `user_msg`, `llm_request`, `llm_response`, `tool_call`, `tool_result`, `harness_intervention` and `turn_end` events linked by session/turn/tool-call ids; large text is stored once by content hash (no per-iteration prompt duplication); `agent_operations` rows carry session/turn/tool-call ids.
-- [ ] **TRACE-03**: Each response event records provenance: model id, provider, MENS adapter digest, system-prompt digest, tool-catalog digest and harness git sha.
-- [ ] **TRACE-04**: Late feedback is appended as `label` events (`target_event_id`, signal, value, source, confidence): re-ask resolution, tool error/schema failure, verification/CI result, oplog `undone`/revert, `FeedbackStore` resolutions (incl. Overrule), thumbs and cancel/interrupt; auto-DPO repairs become `label` events instead of opaque `agent_events` rows.
-- [ ] **TRACE-05**: Training capture is local opt-in (separate from `vox telemetry consent`), content is redacted on write through the single `vox-redact` implementation (the `harness_union.rs` redactor is folded in), a `contracts/db/retention-policy.yaml` row bounds trace retention, and `vox learner export|delete --session` work; trace content never enters the telemetry upload spool.
+- [x] **TRACE-01**: `agent_session_events` is extended (additive nullable columns: `turn_id`, `trace_id`, `seq`, `schema_version`, `redaction_version`, `consent_tier`, `actor`, `parent_event_id`) and carries `vox.trace_event.v1` envelopes defined by `contracts/telemetry/trace-event.v1.schema.json`, with a CI check that schema changes are additive only and unknown keys round-trip.
+- [x] **TRACE-02**: Agent-loop turns, including VoxLocal/Ollama (local MENS), emit structured `user_msg`, `llm_request`, `llm_response`, `tool_call`, `tool_result`, `harness_intervention` and `turn_end` events linked by session/turn/tool-call ids; large text is stored once by content hash (no per-iteration prompt duplication); `agent_operations` rows carry session/turn/tool-call ids.
+- [x] **TRACE-03**: Each response event records provenance: model id, provider, MENS adapter digest, system-prompt digest, tool-catalog digest and harness git sha.
+- [x] **TRACE-04**: Late feedback is appended as `label` events (`target_event_id`, signal, value, source, confidence): re-ask resolution, tool error/schema failure, verification/CI result, oplog `undone`/revert, `FeedbackStore` resolutions (incl. Overrule), thumbs and cancel/interrupt; auto-DPO repairs become `label` events instead of opaque `agent_events` rows.
+- [x] **TRACE-05**: Training capture is local opt-in (separate from `vox telemetry consent`), content is redacted on write through the single `vox-redact` implementation (the `harness_union.rs` redactor is folded in), a `contracts/db/retention-policy.yaml` row bounds trace retention, and `vox learner export|delete --session` work; trace content never enters the telemetry upload spool.
 
 ### 3. Automatic Session-Log Learner (`LEARN`)
 
@@ -77,11 +77,11 @@
 | COMPACT-06 | Phase 577 | Complete |
 | COMPACT-07 | Phase 577 | Complete |
 | COMPACT-08 | Phase 577 | Complete |
-| TRACE-01 | Phase 578 | Pending |
-| TRACE-02 | Phase 578 | Pending |
-| TRACE-03 | Phase 578 | Pending |
-| TRACE-04 | Phase 578 | Pending |
-| TRACE-05 | Phase 578 | Pending |
+| TRACE-01 | Phase 578 | Complete |
+| TRACE-02 | Phase 578 | Complete |
+| TRACE-03 | Phase 578 | Complete |
+| TRACE-04 | Phase 578 | Complete |
+| TRACE-05 | Phase 578 | Complete |
 | LEARN-01 | Phase 580 | Pending |
 | LEARN-02 | Phase 580 | Pending |
 | LEARN-03 | Phase 580 | Pending |

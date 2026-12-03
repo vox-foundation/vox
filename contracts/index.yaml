@@ -501,6 +501,15 @@ contracts:
     enforced_by:
       - vox ci contracts-index
 
+  - id: telemetry-trace-event-v1-schema
+    path: contracts/telemetry/trace-event.v1.schema.json
+    owner: orchestrator
+    kind: json-schema
+    description: JSON Schema for append-only local vox.trace_event.v1 session trace events.
+    enforced_by:
+      - vox ci contracts-index
+      - cargo test -p vox-db --test trace_event_contract
+
   - id: completion-baseline-v1
     path: contracts/reports/completion-baseline.v1.json
     owner: platform-ci

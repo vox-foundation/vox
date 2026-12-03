@@ -21,7 +21,7 @@ fn cap(mut s: String) -> String {
     s
 }
 
-/// Spawn a best-effort capture. No-op when disabled or when there is no DB.
+/// Spawn a best-effort capture without turn/tool_call trace links. No-op when disabled or when there is no DB.
 #[allow(clippy::too_many_arguments)]
 pub fn spawn_capture(
     db: Option<Arc<VoxDb>>,
@@ -34,6 +34,36 @@ pub fn spawn_capture(
     duration_ms: i64,
     is_error: bool,
 ) {
+    spawn_capture_linked(
+        db,
+        enabled,
+        tool_name,
+        args,
+        result,
+        session_id,
+        agent_id,
+        duration_ms,
+        is_error,
+        None,
+        None,
+    );
+}
+
+/// Spawn a best-effort capture into `agent_operations`, linked to `turn_id` and `tool_call_id` (`TRACE-02`).
+#[allow(clippy::too_many_arguments)]
+pub fn spawn_capture_linked(
+    db: Option<Arc<VoxDb>>,
+    enabled: bool,
+    tool_name: String,
+    args: serde_json::Value,
+    result: String,
+    session_id: Option<String>,
+    agent_id: Option<String>,
+    duration_ms: i64,
+    is_error: bool,
+    turn_id: Option<String>,
+    tool_call_id: Option<String>,
+) {
     if !enabled {
         return;
     }
@@ -44,7 +74,7 @@ pub fn spawn_capture(
         let args_redacted = cap(vox_redact::redact_args(&args).to_string());
         let result_redacted = cap(vox_redact::redact_owned(&result));
         match db
-            .record_operation(
+            .record_operation_linked(
                 session_id.as_deref(),
                 agent_id.as_deref(),
                 &tool_name,
@@ -52,6 +82,8 @@ pub fn spawn_capture(
                 Some(result_redacted.as_str()),
                 duration_ms,
                 is_error,
+                turn_id.as_deref(),
+                tool_call_id.as_deref(),
             )
             .await
         {

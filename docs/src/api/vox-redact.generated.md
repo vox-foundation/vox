@@ -40,8 +40,16 @@ high precision (low false-positive rate) are elided.
 
 | Function | Description |
 |---|---|
+| `redact_with_count` | Redact PII/secret patterns in free text, returning `(redacted_text, replacement_count)`. Conservative: unknown patterns pass through. |
+| `contains_secret` | Returns `true` if `text` contains any secret/credential/PII pattern matched by `vox-redact`. |
 | `redact_owned` | Redact PII/secret patterns in free text. Conservative: unknown patterns pass through. |
 | `redact_args` | Recursively redact a JSON value: values under secret-ish keys become `"[REDACTED]"`; all other string scalars are run through [`redact_owned`]. |
+
+### Constants
+
+| Constant | Description |
+|---|---|
+| `REDACTION_VERSION` | Canonical version identifier stamped onto redacted `vox.trace_event.v1` rows. |
 
 ## Dependency Topology
 
@@ -49,6 +57,8 @@ high precision (low false-positive rate) are elided.
 graph {
     direction: right
     node vox_redact: "vox-redact"
+    node vox_corpus: "vox-corpus"
+    vox_corpus -> vox_redact
     node vox_orchestrator_mcp: "vox-orchestrator-mcp"
     vox_orchestrator_mcp -> vox_redact
     node vox_terminal_core: "vox-terminal-core"
@@ -60,6 +70,7 @@ graph {
 
 | Consumer Crate | Role |
 |---|---|
+| [`vox-corpus`](./vox-corpus.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Direct workspace dependent |
 | [`vox-terminal-core`](./vox-terminal-core.generated.md) | Direct workspace dependent |
 
@@ -67,6 +78,8 @@ graph {
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
-| `fn` | `redact_owned` | `pub fn redact_owned(text: &str) -> String` | [`crates/vox-redact/src/lib.rs#L90-L102`](../../../crates/vox-redact/src/lib.rs#L90-L102) | Redact PII/secret patterns in free text. Conservative: unknown patterns pass through. |
-| `fn` | `redact_args` | `pub fn redact_args(value: &serde_json::Value) -> serde_json::Value` | [`crates/vox-redact/src/lib.rs#L128-L146`](../../../crates/vox-redact/src/lib.rs#L128-L146) | Recursively redact a JSON value: values under secret-ish keys become `"[REDACTED]"`; all other string scalars are run through [`redact_owned`]. |
+| `fn` | `redact_with_count` | `pub fn redact_with_count(text: &str) -> (String, usize)` | [`crates/vox-redact/src/lib.rs#L97-L120`](../../../crates/vox-redact/src/lib.rs#L97-L120) | Redact PII/secret patterns in free text, returning `(redacted_text, replacement_count)`. Conservative: unknown patterns pass through. |
+| `fn` | `contains_secret` | `pub fn contains_secret(text: &str) -> bool` | [`crates/vox-redact/src/lib.rs#L124-L129`](../../../crates/vox-redact/src/lib.rs#L124-L129) | Returns `true` if `text` contains any secret/credential/PII pattern matched by `vox-redact`. |
+| `fn` | `redact_owned` | `pub fn redact_owned(text: &str) -> String` | [`crates/vox-redact/src/lib.rs#L132-L134`](../../../crates/vox-redact/src/lib.rs#L132-L134) | Redact PII/secret patterns in free text. Conservative: unknown patterns pass through. |
+| `fn` | `redact_args` | `pub fn redact_args(value: &serde_json::Value) -> serde_json::Value` | [`crates/vox-redact/src/lib.rs#L160-L178`](../../../crates/vox-redact/src/lib.rs#L160-L178) | Recursively redact a JSON value: values under secret-ish keys become `"[REDACTED]"`; all other string scalars are run through [`redact_owned`]. |
 

@@ -251,7 +251,15 @@ CREATE TABLE IF NOT EXISTS agent_session_events (
     session_id TEXT NOT NULL,
     event_type TEXT NOT NULL,
     payload_json TEXT NOT NULL,
-    created_at_ms INTEGER NOT NULL
+    created_at_ms INTEGER NOT NULL,
+    turn_id TEXT,
+    trace_id TEXT,
+    seq INTEGER,
+    schema_version TEXT,
+    redaction_version TEXT,
+    consent_tier TEXT,
+    actor TEXT,
+    parent_event_id INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_agent_session_events_session ON agent_session_events(session_id);
@@ -265,7 +273,9 @@ CREATE TABLE IF NOT EXISTS agent_operations (
     args_redacted TEXT NOT NULL,
     result_redacted TEXT,
     duration_ms INTEGER,
-    is_error INTEGER NOT NULL DEFAULT 0
+    is_error INTEGER NOT NULL DEFAULT 0,
+    turn_id TEXT,
+    tool_call_id TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_agent_operations_session ON agent_operations(session_id, ts_ms);
