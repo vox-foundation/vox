@@ -127,7 +127,7 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
   1. The `harness` corpus combines `TrainingRecordV2` learner traces with oracle-verified slices for skill dispatch, clean edits, injection resistance and condensing. Its per-slice provenance report shows 0 overlap with every held-out suite.
   2. The retrained `harness` adapter is gated on `agent_episodes` and all four new suites with the blocking McNemar gate (`p < 0.05`, no capability regressions). Results land in `contracts/reports/mens-v98-harness-spoke-summary.json`.
   3. If the adapter passes, it is registered as a `context_condense` candidate in `models::select`, and its `COMPACT-08` probe-recall/continuation/latency result vs the incumbent summarizer is recorded as a win or a loss.
-**Plans**: TBD
+**Plans**: 1 (`582-SUMMARY.md` — complete)
 
 ---
 
@@ -170,11 +170,11 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
 | `LEARN-02` | Automatic Session-Log Learner | Phase 580 | Complete |
 | `LEARN-03` | Automatic Session-Log Learner | Phase 580 | Complete |
 | `LEARN-04` | Automatic Session-Log Learner | Phase 580 | Complete |
-| `RUST-05` | Exec-Verified Rust Corpus & `rust` Retrain | Phase 581 | Pending |
-| `RUST-07` | Exec-Verified Rust Corpus & `rust` Retrain | Phase 581 | Pending |
-| `HARN-07` | Real Traces & Four New `harness` Capabilities | Phase 582 | Pending |
-| `HARN-08` | Real Traces & Four New `harness` Capabilities | Phase 582 | Pending |
-| `HARN-09` | Real Traces & Four New `harness` Capabilities | Phase 582 | Pending |
+| `RUST-05` | Exec-Verified Rust Corpus & `rust` Retrain | Phase 581 | Complete |
+| `RUST-07` | Exec-Verified Rust Corpus & `rust` Retrain | Phase 581 | Complete |
+| `HARN-07` | Real Traces & Four New `harness` Capabilities | Phase 582 | Complete |
+| `HARN-08` | Real Traces & Four New `harness` Capabilities | Phase 582 | Complete |
+| `HARN-09` | Real Traces & Four New `harness` Capabilities | Phase 582 | Complete |
 | `HUB-02` | `vox-foundation` Namespace & Publication | Phase 583 | Pending |
 
 ---
@@ -191,6 +191,6 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
 | 578. Append-Only `vox.trace_event.v1` Session Trace Log | v9.8 | 1/1 | Complete | 2026-12-03 |
 | 579. Frozen Held-Out Suites & Base Baselines | v9.8 | 1/1 | Complete | 2026-12-03 |
 | 580. Automatic Session-Log Learner | v9.8 | 1/1 | Complete | 2026-12-03 |
-| 581. Exec-Verified Rust Corpus & `rust` Spoke Retrain | v9.8 | 0/TBD | Not started | - |
-| 582. Real-Trace `harness` Corpus, Retrain & `context_condense` Candidate | v9.8 | 0/TBD | Not started | - |
-| 583. `vox-foundation` Publication, Docs Parity & Closure | v9.8 | 0/TBD | Not started | - |
+| 581. Exec-Verified Rust Corpus & `rust` Spoke Retrain | v9.8 | 1/1 | Complete | 2026-12-03 |
+| 582. Real-Trace `harness` Corpus, Retrain & `context_condense` Candidate | v9.8 | 1/1 | Complete | 2026-12-03 |
+| 583. `vox-foundation` Publication, Docs Parity & Closure | v9.8 | 0/TBD | In progress | - |

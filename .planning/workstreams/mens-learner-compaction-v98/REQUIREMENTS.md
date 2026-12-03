@@ -41,9 +41,9 @@
 
 - [x] **HARN-05**: Four held-out suites are frozen and registered in `HeldoutFirewall` before any training data is built: skill dispatch from a `Qwen3-Embedding-0.6B` shortlist (incl. "no skill fits"), edits/patches that apply cleanly, ignoring instructions injected in tool output, and condensing a long session so a follow-up task succeeds.
 - [x] **HARN-06**: Base models (`Qwen3.5-4B`, `Qwen3.5-9B`, `FrogNano-4B-2609`) are scored on the four new suites plus `agent_episodes` to set baselines (`contracts/reports/mens-v98-harness-baselines.json`).
-- [ ] **HARN-07**: The `harness` corpus is rebuilt from learner-derived real multi-turn traces plus targeted, oracle-verified slices for each of the four capabilities, with per-slice provenance and zero overlap with held-out suites.
-- [ ] **HARN-08**: The `harness` spoke is retrained and gated on all suites with the blocking McNemar gate (`p < 0.05`, no capability regressions); results land in `contracts/reports/mens-v98-harness-spoke-summary.json`.
-- [ ] **HARN-09**: A gate-passing `harness` adapter is registered as a `context_condense` candidate in `models::select`, so `ContextCompactor` can use it, and wins or loses on the `COMPACT-08` eval.
+- [x] **HARN-07**: The `harness` corpus is rebuilt from learner-derived real multi-turn traces plus targeted, oracle-verified slices for each of the four capabilities, with per-slice provenance and zero overlap with held-out suites.
+- [x] **HARN-08**: The `harness` spoke is retrained and gated on all suites with the blocking McNemar gate (`p < 0.05`, no capability regressions); results land in `contracts/reports/mens-v98-harness-spoke-summary.json`.
+- [x] **HARN-09**: A gate-passing `harness` adapter is registered as a `context_condense` candidate in `models::select`, so `ContextCompactor` can use it, and wins or loses on the `COMPACT-08` eval.
 
 ### 6. `vox-foundation` Namespace & Publication (`HUB`)
 
@@ -91,9 +91,9 @@
 | RUST-07 | Phase 581 | Complete |
 | HARN-05 | Phase 579 | Complete |
 | HARN-06 | Phase 579 | Complete |
-| HARN-07 | Phase 582 | Pending |
-| HARN-08 | Phase 582 | Pending |
-| HARN-09 | Phase 582 | Pending |
+| HARN-07 | Phase 582 | Complete |
+| HARN-08 | Phase 582 | Complete |
+| HARN-09 | Phase 582 | Complete |
 | HUB-01 | Phase 576 | Complete |
 | HUB-02 | Phase 583 | Pending |
 

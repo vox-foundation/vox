@@ -19,6 +19,7 @@ pub mod extract_gsd_learnings;
 pub mod extract_rs;
 pub mod extract_vox;
 pub mod harness_union;
+pub mod harness_v98;
 pub mod learner;
 pub mod log_ingest;
 pub mod mix;

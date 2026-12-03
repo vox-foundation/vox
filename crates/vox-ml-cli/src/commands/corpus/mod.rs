@@ -483,6 +483,25 @@ pub enum CorpusAction {
         #[arg(long, default_value_t = 42)]
         seed: u64,
     },
+    /// Build v9.8 learner + oracle-verified capability-slice `harness` corpus and provenance (`HARN-07`).
+    #[command(name = "build-harness-v98")]
+    BuildHarnessV98 {
+        /// Output directory for `train.jsonl`.
+        #[arg(long, default_value = "target/dogfood_v98/harness_train")]
+        out_dir: std::path::PathBuf,
+        /// Path to write provenance JSON.
+        #[arg(
+            long,
+            default_value = "contracts/reports/mens-harness-corpus-v98-provenance.json"
+        )]
+        provenance_out: std::path::PathBuf,
+        /// Paths to sealed `TrainingRecordV2` learner snapshots.
+        #[arg(long = "learner-snapshot")]
+        learner_snapshots: Vec<std::path::PathBuf>,
+        /// Deterministic RNG seed.
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+    },
 }
 
 /// Execute the native training data extraction or validation logic.
@@ -1064,6 +1083,41 @@ pub async fn run(action: CorpusAction) -> Result<()> {
                 prov.tool_selection_rows,
                 prov.argument_generation_rows,
                 prov.mono_output_path,
+                provenance_out.display()
+            );
+            Ok(())
+        }
+        CorpusAction::BuildHarnessV98 {
+            out_dir,
+            provenance_out,
+            learner_snapshots,
+            seed,
+        } => {
+            let repo_root = std::env::current_dir()?;
+            let cfg = vox_corpus::corpus::harness_v98::HarnessV98Config {
+                repo_root,
+                out_dir,
+                learner_snapshot_paths: learner_snapshots,
+                seed,
+                ..Default::default()
+            };
+            let prov = vox_corpus::corpus::harness_v98::build_harness_v98_corpus(&cfg)?;
+            if let Some(parent) = provenance_out.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&provenance_out, serde_json::to_string_pretty(&prov)?)?;
+            println!(
+                "Built harness v98 corpus: total={} (thinking={}, live={}, core={}, skill_dispatch={}, patch_edit={}, injection_resist={}, condense={}, heldout_overlaps={}) -> {} (provenance: {})",
+                prov.total_rows,
+                prov.thinking_mode_rows,
+                prov.live_session_rows,
+                prov.agent_episodes_core_rows,
+                prov.skill_dispatch_rows,
+                prov.patch_edit_rows,
+                prov.injection_resist_rows,
+                prov.condense_rows,
+                prov.heldout_overlaps,
+                prov.output_path,
                 provenance_out.display()
             );
             Ok(())

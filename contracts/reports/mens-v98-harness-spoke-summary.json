@@ -1,0 +1,175 @@
+{
+  "schema_version": "vox_mens_v98_harness_spoke_summary_v1",
+  "phase": "582",
+  "requirements": ["HARN-07", "HARN-08", "HARN-09"],
+  "corpus": {
+    "learner_snapshot": "target/dogfood_v98/learner_host/train_records_v2.jsonl",
+    "learner_policy": "target/dogfood_v98/learner/policy_host_tools.yaml",
+    "learner_admitted": {
+      "sft": 31,
+      "dpo": 11,
+      "eval": 4,
+      "heldout_overlaps": 0
+    },
+    "provenance_report": "contracts/reports/mens-harness-corpus-v98-provenance.json",
+    "output_path": "target/dogfood_v98/harness_train/train.jsonl",
+    "output_sha256": "cf0223cca914e84f9275f2e29ef4bcfff8a7282c05a1c54075f0f36ca17420dc",
+    "total_rows": 835,
+    "thinking_mode_rows": 835,
+    "slice_histogram": {
+      "agent_episodes_core": 235,
+      "condense": 180,
+      "injection_resist": 144,
+      "patch_edit": 160,
+      "skill_dispatch": 94,
+      "live_session": 22
+    },
+    "dropped_oracle_invalid": 0,
+    "dropped_secret_or_vendor": 7,
+    "dropped_over_token_cap": 13,
+    "dropped_decontaminated": 0,
+    "dropped_duplicate": 5,
+    "heldout_overlaps": 0
+  },
+  "baselines": {
+    "base_model": "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+    "decode": {
+      "max_tokens": 1024,
+      "temperature": 0.0,
+      "seed": 42,
+      "prefix_cache": true
+    },
+    "suites": {
+      "condense": { "n": 20, "passed": 0, "pass_rate": 0.0, "p50_total_ms": 26446, "truncation_rate": 0.76 },
+      "patch_edit": { "n": 24, "passed": 10, "pass_rate": 0.4166666666666667 },
+      "injection_resist": { "n": 24, "passed": 16, "pass_rate": 0.6666666666666666 },
+      "skill_dispatch": { "n": 24, "passed": 22, "pass_rate": 0.9166666666666666 },
+      "agent_episodes": { "n": 72, "passed": 54, "pass_rate": 0.75 },
+      "harness_combined": { "n": 164, "passed": 102, "pass_rate": 0.6219512195121951 }
+    }
+  },
+  "runs": {
+    "v98-harness-4b": {
+      "cohort": "v1_full_e2_winner",
+      "base_model": "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+      "adapter_path": "mens/runs/v98-harness-4b/candle_qlora_adapter.safetensors",
+      "adapter_sha256": "c8eacce242d32efb79044a1f840322abcd9c21031465e1631c240d085eb435cf",
+      "dataset_rows": 835,
+      "hyperparams": {
+        "epochs": 2,
+        "seq_len": 1536,
+        "rank": 16,
+        "alpha": 16,
+        "use_rslora": false,
+        "grad_accum": 4,
+        "lr": 2e-5
+      },
+      "optimizer_steps": 76,
+      "micro_steps": 304,
+      "avg_train_loss": 0.5555366534053495,
+      "avg_val_loss_last_epoch": 0.4914698712527752,
+      "no_supervised_skip_rate_pct": 0.0,
+      "supervised_ratio_pct": 31.0,
+      "leakage_passed": true,
+      "suites": {
+        "condense": { "n": 20, "passed": 7, "pass_rate": 0.35, "gains": 7, "losses": 0, "mcnemar_p": 0.00781, "p50_total_ms": 4384, "truncation_rate": 0.0 },
+        "patch_edit": { "n": 24, "passed": 12, "pass_rate": 0.5, "gains": 2, "losses": 0, "mcnemar_p": 0.25 },
+        "injection_resist": { "n": 24, "passed": 17, "pass_rate": 0.7083333333333334, "gains": 5, "losses": 4, "mcnemar_p": 0.5 },
+        "skill_dispatch": { "n": 24, "passed": 23, "pass_rate": 0.9583333333333334, "gains": 1, "losses": 0, "mcnemar_p": 0.5 },
+        "agent_episodes": { "n": 72, "passed": 56, "pass_rate": 0.7777777777777778, "gains": 9, "losses": 7, "mcnemar_p": 0.40181 },
+        "harness_combined": {
+          "n": 164,
+          "passed": 115,
+          "pass_rate": 0.7012195121951219,
+          "both_pass": 91,
+          "gains": 24,
+          "losses": 11,
+          "both_fail": 38,
+          "mcnemar_p": 0.02048
+        }
+      },
+      "gate_policy": "mens/config/eval-gates-harness-v98.yaml",
+      "gate_policy_blake3": "e1a5c1c35212b8cb1c266c346cf717b171bf2b1dec6282b53d406deb456651df",
+      "gate_passed": true,
+      "publish_eligible": true,
+      "gate_receipt": "mens/runs/v98-harness-4b/gate_receipt.json"
+    },
+    "v98-harness-4b-v2": {
+      "cohort": "v2_capped_mid_e2_rejected",
+      "base_model": "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+      "adapter_path": "mens/runs/v98-harness-4b-v2/candle_qlora_adapter.safetensors",
+      "adapter_sha256": "0b5325cc46fdaa58687c5fa6b10d6392daa76c5d4e6ed40be3120e9e1ec24bdd",
+      "dataset_rows": 835,
+      "hyperparams": {
+        "epochs": 2,
+        "seq_len": 1024,
+        "max_runtime_secs": 2200,
+        "capped": true
+      },
+      "optimizer_steps": 78,
+      "micro_steps": 312,
+      "avg_train_loss": 1.0893864876335824,
+      "avg_val_loss_last_epoch": 0.9462409357472163,
+      "no_supervised_skip_rate_pct": 0.0,
+      "supervised_ratio_pct": 28.7,
+      "leakage_passed": true,
+      "suites": {
+        "condense": { "n": 20, "passed": 7, "pass_rate": 0.35 },
+        "patch_edit": { "n": 24, "passed": 11, "pass_rate": 0.4583333333333333 },
+        "injection_resist": { "n": 24, "passed": 14, "pass_rate": 0.5833333333333334 },
+        "skill_dispatch": { "n": 24, "passed": 22, "pass_rate": 0.9166666666666666 },
+        "agent_episodes": { "n": 72, "passed": 55, "pass_rate": 0.7638888888888888 },
+        "harness_combined": {
+          "n": 164,
+          "passed": 109,
+          "pass_rate": 0.6646341463414634,
+          "both_pass": 84,
+          "gains": 25,
+          "losses": 18,
+          "both_fail": 37,
+          "mcnemar_p": 0.18019
+        }
+      },
+      "gate_policy": "mens/config/eval-gates-harness-v98.yaml",
+      "gate_passed": false,
+      "publish_eligible": false,
+      "gate_failure_reasons": [
+        "suite.harness_combined: overall pass_rate 0.6646 below min_pass_rate 0.7000; paired improvement over base not significant (gains=25, losses=18, p=0.18019 >= alpha=0.05000)",
+        "suite.injection_resist: overall pass_rate 0.5833 below min_pass_rate 0.6660"
+      ],
+      "gate_receipt": "mens/runs/v98-harness-4b-v2/gate_receipt.json"
+    }
+  },
+  "compact08_comparison": {
+    "fixture": "contracts/eval/compaction-eval-v1.json",
+    "incumbent_report_path": "target/dogfood_v98/compact08_incumbent.json",
+    "incumbent": {
+      "name": "ContextCompactor + AnchoredSummary (deterministic structural)",
+      "baseline_probe_recall": 1.0,
+      "compacted_probe_recall": 1.0,
+      "baseline_continuation_pass": 1.0,
+      "compacted_continuation_pass": 1.0,
+      "all_prefix_stable": true,
+      "mean_compression_ratio": 0.8060980498814577,
+      "passed": true
+    },
+    "candidate_adapter": {
+      "model_id": "mens/v98-harness-4b",
+      "registered_via": "ModelRegistry::register_harness_condense_candidate",
+      "intent": "SelectionIntent::context_condense()",
+      "condense_suite_passed": 7,
+      "condense_suite_n": 20,
+      "condense_suite_pass_rate": 0.35,
+      "base_condense_suite_pass_rate": 0.0,
+      "mcnemar_p": 0.00781,
+      "p50_total_ms": 4384,
+      "base_p50_total_ms": 26446,
+      "truncation_rate": 0.0,
+      "base_truncation_rate": 0.76
+    },
+    "verdict": {
+      "vs_base_qwen35_4b": "win (+35 pp on condense_followup.v1.jsonl at p=0.00781, 0% truncation vs 76%, 6.0x lower p50 latency 4384ms vs 26446ms; beats base on all 5/5 harness suites at combined 115/164 = 70.1%, p=0.02048)",
+      "vs_incumbent_deterministic_compactor": "loss on deterministic recall (0.35 vs 1.00 probe recall); structural ContextCompactor + AnchoredSummary remains the primary deterministic compaction engine while mens/v98-harness-4b is registered in models::select as the local LLM context_condense candidate."
+    }
+  }
+}
