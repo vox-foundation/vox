@@ -181,6 +181,31 @@ pub async fn chat_compact_up_to(state: &ServerState, args: serde_json::Value) ->
         .collect();
     super::conversation::archive_context_blobs(state, &session_id, &blobs).await;
 
+    let before_ctx = serde_json::json!({
+        "session_id": session_id,
+        "direction": dir_str,
+        "target_index": target_idx,
+        "dropped_count": compacted_slice.len(),
+    })
+    .to_string();
+    let before_hooks = state
+        .hook_registry
+        .count(&vox_skills::HookEvent::BeforeCompaction);
+    let _ = state
+        .hook_registry
+        .fire(&vox_skills::HookEvent::BeforeCompaction, &before_ctx);
+    let dropped_turns: Vec<vox_orchestrator::Turn> = compacted_slice
+        .iter()
+        .map(|e| vox_orchestrator::Turn::new(e.role.clone(), e.content.clone()))
+        .collect();
+    let flush_summary =
+        vox_orchestrator::AnchoredSummary::extract_deterministic(&dropped_turns, None);
+    let flushed_facts = super::conversation::flush_compaction_memory_facts(
+        state,
+        &session_id,
+        flush_summary.to_memory_facts(&session_id),
+    );
+
     let sig_turns: Vec<SignaturePreservingTurn> = history
         .iter()
         .map(|e| SignaturePreservingTurn {
@@ -224,6 +249,28 @@ pub async fn chat_compact_up_to(state: &ServerState, args: serde_json::Value) ->
             "Failed to persist compacted history: {e}"
         ))
         .to_json();
+    }
+
+    let after_hooks = state
+        .hook_registry
+        .count(&vox_skills::HookEvent::AfterCompaction);
+    let audit_payload = serde_json::json!({
+        "session_id": session_id,
+        "direction": dir_str,
+        "compact_message_index": outcome.compact_message_index,
+        "dropped_count": compacted_slice.len(),
+        "flushed_memory_facts": flushed_facts,
+        "hooks_fired": before_hooks + after_hooks,
+        "compacted": true,
+    })
+    .to_string();
+    let _ = state
+        .hook_registry
+        .fire(&vox_skills::HookEvent::AfterCompaction, &audit_payload);
+    if let Some(ref db) = state.db {
+        let _ = db
+            .append_session_event(&session_id, "compacted", &audit_payload)
+            .await;
     }
 
     ToolResult::ok(serde_json::json!({
@@ -593,7 +640,10 @@ mod tests {
 
     #[tokio::test]
     async fn chat_compact_up_to_and_edit_and_regenerate_work_end_to_end() {
-        let state = ServerState::new_test().await;
+        let mut state = ServerState::new_test().await;
+        let temp_mem = tempfile::tempdir().expect("tempdir");
+        state.orchestrator_config.memory.log_dir = temp_mem.path().to_path_buf();
+        state.orchestrator_config.memory.memory_md_path = temp_mem.path().join("MEMORY.md");
         let session_id = "hist-ops-session";
         let history_key = format!("chat_history:{session_id}");
         let initial = vec![
@@ -721,7 +771,10 @@ mod tests {
 
     #[tokio::test]
     async fn chat_compact_up_to_archives_cas_and_preserves_raw_history() {
-        let state = ServerState::new_test().await;
+        let mut state = ServerState::new_test().await;
+        let temp_mem = tempfile::tempdir().expect("tempdir");
+        state.orchestrator_config.memory.log_dir = temp_mem.path().to_path_buf();
+        state.orchestrator_config.memory.memory_md_path = temp_mem.path().join("MEMORY.md");
         let session_id = "hist-cas-session";
         let history_key = format!("chat_history:{session_id}");
         let raw_key = format!("chat_raw_history:{session_id}");

@@ -298,8 +298,9 @@ pub use bootstrap::{
 };
 pub use budget::{AgentBudgetAllocation, BudgetManager, BudgetSignal};
 pub use compaction::{
-    ArchivedContextBlob, CompactionConfig, CompactionEngine, CompactionPassOutcome,
-    CompactionResult, CompactionStrategy, ContextCompactor, Turn, compute_context_blake3,
+    ANCHORED_SUMMARY_HEADER_PREFIX, AnchoredSummary, ArchivedContextBlob, CompactionCondenseBudget,
+    CompactionConfig, CompactionEngine, CompactionPassOutcome, CompactionResult,
+    CompactionStrategy, CondenseSummaryResult, ContextCompactor, Turn, compute_context_blake3,
     is_context_overflow_error,
 };
 pub use config::{FieldType, OrchestratorConfig, OrchestratorConfigField, ScalingProfile};

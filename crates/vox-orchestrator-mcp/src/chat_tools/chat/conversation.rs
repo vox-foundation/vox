@@ -15,7 +15,8 @@
 
 use vox_actor_runtime::llm::LlmChatMessage;
 use vox_orchestrator::{
-    ArchivedContextBlob, CompactionConfig, CompactionStrategy, ContextCompactor, Turn,
+    AnchoredSummary, ArchivedContextBlob, CompactionCondenseBudget, CompactionConfig,
+    CompactionStrategy, ContextCompactor, Turn,
 };
 
 use super::super::params::ChatTranscriptEntry;
@@ -51,7 +52,7 @@ impl Default for ConversationBudget {
     }
 }
 
-/// Quantitative audit telemetry for conversation compaction (`CTX-ENGINE-02..04` + `SOTA-MEMORY-01..03`).
+/// Quantitative audit telemetry for conversation compaction (`CTX-ENGINE-02..04` + `SOTA-MEMORY-01..03` + `COMPACT-07`).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct ConversationCompactionAudit {
     pub strategy: String,
@@ -70,6 +71,24 @@ pub(crate) struct ConversationCompactionAudit {
     pub reclaimed_tool_tokens: usize,
     #[serde(default)]
     pub working_memory_artifacts_pinned: usize,
+    #[serde(default)]
+    pub compacted: bool,
+    #[serde(default)]
+    pub prefix_stable: bool,
+    #[serde(default)]
+    pub summarizer_model: Option<String>,
+    #[serde(default)]
+    pub summarizer_tokens_in: usize,
+    #[serde(default)]
+    pub summarizer_tokens_out: usize,
+    #[serde(default)]
+    pub summarizer_latency_ms: u64,
+    #[serde(default)]
+    pub summarizer_fallback: bool,
+    #[serde(default)]
+    pub flushed_memory_facts: usize,
+    #[serde(default)]
+    pub hooks_fired: usize,
 }
 
 /// Resolve the active session's [`CompactionConfig`] and optional active `model_id` from
@@ -268,19 +287,23 @@ pub(crate) fn extract_working_memory_from_messages(
     wm
 }
 
+pub(crate) struct BoundedCompactionDetails {
+    pub messages: Vec<LlmChatMessage>,
+    pub audit: ConversationCompactionAudit,
+    pub archived_blobs: Vec<ArchivedContextBlob>,
+    pub dropped_turns: Vec<Turn>,
+    pub working_memory: vox_orchestrator::compaction::SessionWorkingMemory,
+}
+
 /// Strategy-aware conversation compaction via [`ContextCompactor::compact_messages`]
 /// with model-aware BPE token accounting (`ContextCompactor::estimate_tokens_for_model`),
 /// `SessionWorkingMemory` pinning, prefix invariance below trigger, and CAS blob emission.
 #[must_use]
-pub(crate) fn bound_messages_with_compactor_and_blobs(
+pub(crate) fn bound_messages_with_compactor_details(
     messages: Vec<LlmChatMessage>,
     cfg: &CompactionConfig,
     model_hint: Option<&str>,
-) -> (
-    Vec<LlmChatMessage>,
-    ConversationCompactionAudit,
-    Vec<ArchivedContextBlob>,
-) {
+) -> BoundedCompactionDetails {
     let messages_before = messages.len();
     let turns: Vec<Turn> = messages
         .iter()
@@ -308,12 +331,24 @@ pub(crate) fn bound_messages_with_compactor_and_blobs(
         observations_masked_count,
         observation_tokens_saved,
         archived_blobs,
+        dropped_turns,
         wm_pinned,
+        prefix_stable,
         compacted,
     ) = match outcome {
         Ok(out) => {
             if !out.result.compacted {
-                (messages, bpe_tokens_before, 0, 0, Vec::new(), 0, false)
+                (
+                    messages,
+                    bpe_tokens_before,
+                    0,
+                    0,
+                    Vec::new(),
+                    Vec::new(),
+                    0,
+                    out.prefix_stable,
+                    false,
+                )
             } else {
                 let wm_pinned = if working_memory
                     .to_pinned_system_turn()
@@ -360,12 +395,24 @@ pub(crate) fn bound_messages_with_compactor_and_blobs(
                     out.observations_masked,
                     out.observation_tokens_saved,
                     out.archived_blobs,
+                    out.result.dropped_turns,
                     wm_pinned,
+                    out.prefix_stable,
                     true,
                 )
             }
         }
-        Err(_) => (messages, bpe_tokens_before, 0, 0, Vec::new(), 0, false),
+        Err(_) => (
+            messages,
+            bpe_tokens_before,
+            0,
+            0,
+            Vec::new(),
+            Vec::new(),
+            0,
+            true,
+            false,
+        ),
     };
 
     let messages_after = retained_messages.len();
@@ -399,8 +446,38 @@ pub(crate) fn bound_messages_with_compactor_and_blobs(
         observation_tokens_saved,
         reclaimed_tool_tokens: observation_tokens_saved,
         working_memory_artifacts_pinned: wm_pinned,
+        compacted,
+        prefix_stable,
+        summarizer_model: None,
+        summarizer_tokens_in: 0,
+        summarizer_tokens_out: 0,
+        summarizer_latency_ms: 0,
+        summarizer_fallback: false,
+        flushed_memory_facts: 0,
+        hooks_fired: 0,
     };
-    (retained_messages, audit, archived_blobs)
+    BoundedCompactionDetails {
+        messages: retained_messages,
+        audit,
+        archived_blobs,
+        dropped_turns,
+        working_memory,
+    }
+}
+
+/// Strategy-aware conversation compaction wrapper returning `(messages, audit, archived_blobs)`.
+#[must_use]
+pub(crate) fn bound_messages_with_compactor_and_blobs(
+    messages: Vec<LlmChatMessage>,
+    cfg: &CompactionConfig,
+    model_hint: Option<&str>,
+) -> (
+    Vec<LlmChatMessage>,
+    ConversationCompactionAudit,
+    Vec<ArchivedContextBlob>,
+) {
+    let details = bound_messages_with_compactor_details(messages, cfg, model_hint);
+    (details.messages, details.audit, details.archived_blobs)
 }
 
 /// Thin wrapper calling [`bound_messages_with_compactor_and_blobs`] with an 8,000-token model window.
@@ -463,9 +540,76 @@ fn transcript_entry_to_llm_message(entry: &ChatTranscriptEntry) -> LlmChatMessag
     }
 }
 
+/// Flush extracted facts through [`vox_orchestrator::MemoryManager::flush_before_compaction`]
+/// and fire `BeforeCompaction` / `AfterCompaction` hooks + `"compacted"` trace event (`COMPACT-07`).
+pub(crate) fn flush_compaction_memory_facts(
+    state: &ServerState,
+    session_id: &str,
+    facts: std::collections::HashMap<String, String>,
+) -> usize {
+    if facts.is_empty() {
+        return 0;
+    }
+    let mem_cfg = crate::memory::config::memory_config_for_state(state);
+    match vox_orchestrator::MemoryManager::new(mem_cfg) {
+        Ok(mut mgr) => {
+            if let Some(ref db) = state.db {
+                mgr.set_db(db.clone());
+            }
+            mgr.flush_before_compaction(vox_orchestrator::AgentId(0), facts)
+                .unwrap_or(0)
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, session_id, "MemoryManager::flush_before_compaction failed");
+            0
+        }
+    }
+}
+
+fn inject_anchored_summary_into_messages(
+    messages: &mut Vec<LlmChatMessage>,
+    summary: &AnchoredSummary,
+) {
+    let mut as_turns: Vec<Turn> = messages
+        .iter()
+        .map(|m| Turn::new(m.role.clone(), m.content.clone()))
+        .collect();
+    let before_len = as_turns.len();
+    ContextCompactor::inject_anchored_summary(&mut as_turns, summary);
+    if as_turns.len() == before_len
+        && !as_turns.iter().any(|t| {
+            t.content
+                .starts_with(vox_orchestrator::ANCHORED_SUMMARY_HEADER_PREFIX)
+        })
+    {
+        return;
+    }
+    messages.retain(|m| {
+        !(m.role == "system"
+            && m.content
+                .starts_with(vox_orchestrator::ANCHORED_SUMMARY_HEADER_PREFIX))
+    });
+    if let Some((idx, turn)) = as_turns.iter().enumerate().find(|(_, t)| {
+        t.role == "system"
+            && t.content
+                .starts_with(vox_orchestrator::ANCHORED_SUMMARY_HEADER_PREFIX)
+    }) {
+        let insert_idx = idx.min(messages.len());
+        messages.insert(
+            insert_idx,
+            LlmChatMessage {
+                role: turn.role.clone(),
+                content: turn.content.clone(),
+                ..Default::default()
+            },
+        );
+    }
+}
+
 /// Load this session's persisted conversation, resolve its active model window
-/// compaction configuration, bound via [`ContextCompactor`], and archive any
-/// masked/dropped blobs losslessly to CAS.
+/// compaction configuration, bound via [`ContextCompactor`], archive any
+/// masked/dropped blobs losslessly to CAS, condense dropped spans incrementally,
+/// and fire `BeforeCompaction`/`AfterCompaction` hooks + memory flush + `compacted` event.
 pub(crate) async fn load_conversation_with_model_audit(
     state: &ServerState,
     session_id: &str,
@@ -479,8 +623,12 @@ pub(crate) async fn load_conversation_with_model_audit(
         .collect();
     let (cfg, resolved_model) =
         resolve_session_compaction_config(state, Some(session_id), model_hint).await;
-    let (bounded, mut audit, mut blobs) =
-        bound_messages_with_compactor_and_blobs(messages.clone(), &cfg, resolved_model.as_deref());
+    let details =
+        bound_messages_with_compactor_details(messages.clone(), &cfg, resolved_model.as_deref());
+    let mut bounded = details.messages;
+    let mut audit = details.audit;
+    let mut blobs = details.archived_blobs;
+
     for blob in &mut blobs {
         if blob.turn_id.is_none()
             && let Some((entry, _)) = history.iter().zip(messages.iter()).find(|(e, m)| {
@@ -493,6 +641,96 @@ pub(crate) async fn load_conversation_with_model_audit(
     if !blobs.is_empty() {
         archive_context_blobs(state, session_id, &blobs).await;
     }
+
+    if audit.compacted {
+        let before_ctx = serde_json::json!({
+            "session_id": session_id,
+            "tokens_before": audit.bpe_tokens_before,
+            "dropped_count": details.dropped_turns.len(),
+            "observations_masked": audit.observations_masked_count,
+            "strategy": audit.strategy,
+        })
+        .to_string();
+        let before_count = state
+            .hook_registry
+            .count(&vox_skills::HookEvent::BeforeCompaction);
+        let _ = state
+            .hook_registry
+            .fire(&vox_skills::HookEvent::BeforeCompaction, &before_ctx);
+
+        let flush_summary = AnchoredSummary::extract_deterministic(
+            &details.dropped_turns,
+            Some(&details.working_memory),
+        );
+        audit.flushed_memory_facts = flush_compaction_memory_facts(
+            state,
+            session_id,
+            flush_summary.to_memory_facts(session_id),
+        );
+
+        if !details.dropped_turns.is_empty() {
+            let prior = super::compaction_condense::load_prior_anchored_summary(state, session_id);
+            let condense = super::compaction_condense::condense_dropped_turns(
+                state,
+                prior.as_ref(),
+                &details.dropped_turns,
+                Some(&details.working_memory),
+                &CompactionCondenseBudget::default(),
+            )
+            .await;
+            super::compaction_condense::save_anchored_summary(state, session_id, &condense.summary);
+            inject_anchored_summary_into_messages(&mut bounded, &condense.summary);
+            audit.messages_after = bounded.len();
+            audit.bpe_tokens_after = bounded
+                .iter()
+                .map(|m| {
+                    ContextCompactor::estimate_tokens_for_model(
+                        &m.content,
+                        resolved_model.as_deref(),
+                    )
+                })
+                .sum();
+            audit.compression_ratio = if audit.bpe_tokens_before > 0 {
+                audit.bpe_tokens_after as f64 / audit.bpe_tokens_before as f64
+            } else {
+                1.0
+            };
+            audit.summarizer_model = Some(condense.summarizer_model);
+            audit.summarizer_tokens_in = condense.tokens_in;
+            audit.summarizer_tokens_out = condense.tokens_out;
+            audit.summarizer_latency_ms = condense.latency_ms;
+            audit.summarizer_fallback = condense.used_fallback;
+        }
+
+        let after_count = state
+            .hook_registry
+            .count(&vox_skills::HookEvent::AfterCompaction);
+        audit.hooks_fired = before_count + after_count;
+        if let Ok(audit_json) = serde_json::to_string(&audit) {
+            let _ = state
+                .hook_registry
+                .fire(&vox_skills::HookEvent::AfterCompaction, &audit_json);
+            tracing::info!(
+                target: "vox_mcp::compaction",
+                session_id,
+                strategy = %audit.strategy,
+                tokens_before = audit.bpe_tokens_before,
+                tokens_after = audit.bpe_tokens_after,
+                summarizer_model = audit.summarizer_model.as_deref().unwrap_or("none"),
+                summarizer_fallback = audit.summarizer_fallback,
+                flushed_memory_facts = audit.flushed_memory_facts,
+                hooks_fired = audit.hooks_fired,
+                prefix_stable = audit.prefix_stable,
+                "context compaction completed"
+            );
+            if let Some(ref db) = state.db {
+                let _ = db
+                    .append_session_event(session_id, "compacted", &audit_json)
+                    .await;
+            }
+        }
+    }
+
     audit.budget_tokens = cfg.trigger_at();
     (bounded, audit)
 }
@@ -818,13 +1056,22 @@ mod tests {
                 has_vox_agents_dir: false,
                 vox_toml: None,
             };
-            ServerState::hermetic_stub(
+            let state = ServerState::hermetic_stub(
                 cfg,
                 repository,
                 Arc::new(Orchestrator::with_groups(orch_cfg, groups)),
                 Arc::new(Mutex::new(session_manager)),
                 new_registry_arc(),
-            )
+            );
+            // Keep conversation compaction unit tests 100% hermetic (never issue live HTTP
+            // requests to VOX_LOCAL_ENDPOINT/OLLAMA_URL set by sibling env-locked tests).
+            state
+                .orchestrator
+                .models_handle()
+                .write()
+                .expect("models write lock")
+                .clear();
+            state
         }
 
         /// Persist a turn the same way `chat_message` does: append user+assistant
@@ -984,6 +1231,175 @@ mod tests {
                 .expect("context_turn entry must exist");
             let parsed: serde_json::Value = serde_json::from_str(&turn_json).expect("turn json");
             assert_eq!(parsed["content"], dropped_turn.content);
+        }
+
+        #[tokio::test]
+        async fn compaction_fires_before_after_hooks_flushes_memory_and_emits_compacted_event() {
+            let mut state = test_state();
+            let temp_mem = tempfile::tempdir().expect("tempdir");
+            state.orchestrator_config.memory.log_dir = temp_mem.path().to_path_buf();
+            state.orchestrator_config.memory.memory_md_path = temp_mem.path().join("MEMORY.md");
+            state.orchestrator_config.compaction =
+                CompactionConfig::for_model_window(2_048, 256, 0.70, CompactionStrategy::Balanced);
+
+            let db = Arc::new(
+                vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
+                    .await
+                    .expect("in-memory db"),
+            );
+            state.db = Some(db.clone());
+
+            let hook_trace = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+            let trace_before = hook_trace.clone();
+            state.hook_registry.register(
+                vox_skills::HookEvent::BeforeCompaction,
+                "before-test",
+                Box::new(move |ctx| {
+                    trace_before
+                        .lock()
+                        .expect("lock")
+                        .push(format!("before:{ctx}"));
+                    Ok(None)
+                }),
+            );
+            let trace_after = hook_trace.clone();
+            state.hook_registry.register(
+                vox_skills::HookEvent::AfterCompaction,
+                "after-test",
+                Box::new(move |ctx| {
+                    trace_after
+                        .lock()
+                        .expect("lock")
+                        .push(format!("after:{ctx}"));
+                    Ok(None)
+                }),
+            );
+
+            let session_id = "compact-hooks-flush-event-session";
+            persist_turn(
+                &state,
+                session_id,
+                "Goal: build vox_context_fetch using crates/vox-orchestrator/src/compaction.rs on port 7777",
+                "Decision: chose BLAKE3 digests.\nTODO: verify hooks.\nerror[E0425]: resolved symbol.",
+            );
+            for i in 1..45 {
+                persist_turn(
+                    &state,
+                    session_id,
+                    &format!("Turn {i}: refactor step {}", "context ".repeat(24)),
+                    &format!("Reply {i}: verified step {}", "output ".repeat(24)),
+                );
+            }
+
+            let (bounded, audit) =
+                load_conversation_with_model_audit(&state, session_id, None).await;
+            assert!(audit.compacted);
+            assert!(audit.prefix_stable);
+            assert!(audit.summarizer_fallback);
+            assert!(audit.summarizer_model.is_some());
+            assert_eq!(audit.hooks_fired, 2);
+            assert!(audit.flushed_memory_facts > 0);
+            assert!(
+                bounded.iter().any(|m| {
+                    m.role == "system"
+                        && m.content
+                            .starts_with(vox_orchestrator::ANCHORED_SUMMARY_HEADER_PREFIX)
+                        && m.content.contains("7777")
+                }),
+                "anchored summary must pin early decision"
+            );
+
+            {
+                let fired = hook_trace.lock().expect("lock");
+                assert_eq!(fired.len(), 2);
+                assert!(fired[0].starts_with("before:"));
+                assert!(fired[1].starts_with("after:"));
+            }
+
+            assert!(
+                state.orchestrator_config.memory.memory_md_path.is_file(),
+                "MemoryManager::flush_before_compaction must flush facts to MEMORY.md"
+            );
+            let mem_text =
+                std::fs::read_to_string(&state.orchestrator_config.memory.memory_md_path)
+                    .expect("read MEMORY.md");
+            assert!(mem_text.contains("compaction:"));
+
+            let events = db
+                .load_session_events(session_id)
+                .await
+                .expect("load session events");
+            let compacted_events: Vec<&(String, String)> =
+                events.iter().filter(|(ty, _)| ty == "compacted").collect();
+            assert_eq!(compacted_events.len(), 1);
+            let payload: serde_json::Value =
+                serde_json::from_str(&compacted_events[0].1).expect("parse compacted payload");
+            assert_eq!(payload["hooks_fired"], 2);
+            assert_eq!(payload["prefix_stable"], true);
+            assert_eq!(payload["summarizer_fallback"], true);
+        }
+
+        #[tokio::test]
+        async fn two_consecutive_compactions_preserve_first_pass_facts_in_anchored_summary() {
+            let mut state = test_state();
+            let temp_mem = tempfile::tempdir().expect("tempdir");
+            state.orchestrator_config.memory.log_dir = temp_mem.path().to_path_buf();
+            state.orchestrator_config.memory.memory_md_path = temp_mem.path().join("MEMORY.md");
+            state.orchestrator_config.compaction = CompactionConfig::for_model_window(
+                2_048,
+                256,
+                0.70,
+                CompactionStrategy::Aggressive,
+            );
+
+            let session_id = "two-pass-anchored-summary";
+            persist_turn(
+                &state,
+                session_id,
+                "Goal: preserve FIRST_PASS_SECRET_KEY_8842 in crates/vox-crypto/src/lib.rs",
+                "Decision: chose port 9091 for FIRST_PASS_ENDPOINT.",
+            );
+            for i in 1..40 {
+                persist_turn(
+                    &state,
+                    session_id,
+                    &format!("Pass1 turn {i}: {}", "alpha ".repeat(22)),
+                    &format!("Pass1 reply {i}: {}", "beta ".repeat(22)),
+                );
+            }
+            let (bounded1, audit1) =
+                load_conversation_with_model_audit(&state, session_id, None).await;
+            assert!(audit1.compacted);
+            assert!(
+                bounded1.iter().any(
+                    |m| m.content.contains("FIRST_PASS_ENDPOINT") || m.content.contains("9091")
+                )
+            );
+
+            for i in 40..85 {
+                persist_turn(
+                    &state,
+                    session_id,
+                    &format!("Pass2 turn {i}: {}", "gamma ".repeat(22)),
+                    &format!("Pass2 reply {i}: {}", "delta ".repeat(22)),
+                );
+            }
+            let (bounded2, audit2) =
+                load_conversation_with_model_audit(&state, session_id, None).await;
+            assert!(audit2.compacted);
+            let joined2: String = bounded2
+                .iter()
+                .map(|m| m.content.as_str())
+                .collect::<Vec<_>>()
+                .join("\n");
+            assert!(
+                joined2.contains("9091") || joined2.contains("FIRST_PASS_ENDPOINT"),
+                "pass 1 decision must survive pass 2 compaction: {joined2}"
+            );
+            assert!(
+                joined2.contains("crates/vox-crypto/src/lib.rs"),
+                "pass 1 file touched must survive pass 2 compaction"
+            );
         }
     }
 

@@ -1,0 +1,420 @@
+{
+  "schema_version": "1",
+  "thresholds": {
+    "min_probe_recall": 0.8,
+    "min_continuation_pass": 0.8
+  },
+  "transcripts": [
+    {
+      "id": "rust-parser-refactor",
+      "description": "Zero-copy lexer refactor with early port/span decisions and mid-session lifetime errors",
+      "model_window": 1024,
+      "reserved_tokens": 128,
+      "compaction_threshold": 0.55,
+      "turns": [
+        {
+          "role": "system",
+          "content": "STATIC PREFIX [rust-parser-refactor]: Follow crates/vox-lexer conventions and zero-copy invariants."
+        },
+        {
+          "role": "user",
+          "content": "Goal: Refactor vox-lexer in crates/vox-lexer/src/scanner.rs to use borrowed lifetime spans and lock diagnostic server on port 7410."
+        },
+        {
+          "role": "assistant",
+          "content": "Decision: Chose Span<'src> struct with utf8_byte_offset in crates/vox-lexer/src/span.rs so parser avoids String clones.\nTODO: Migrate crates/vox-parser/src/expr.rs after scanner compiles."
+        },
+        {
+          "role": "tool",
+          "content": "{\"tool\":\"vox_read_file\",\"path\":\"crates/vox-lexer/src/scanner.rs\",\"lines\":\"1..180\",\"snippet\":\"pub struct Scanner<'src> { src: &'src str, pos: usize } // payload_pad alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega\"}"
+        },
+        {
+          "role": "assistant",
+          "content": "error[E0515]: cannot return value referencing local variable token_buf in crates/vox-lexer/src/scanner.rs.\nWorking around lifetime elision across peek_two() helper in scanner loop implementation detail padding alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron."
+        },
+        {
+          "role": "user",
+          "content": "Keep TokenKind::IndentStack zero-allocation too, and double-check whitespace trivia handling across CRLF vs LF line endings in scanner tests alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten."
+        },
+        {
+          "role": "assistant",
+          "content": "Checked IndentStack transitions: pushed synthetic Dedent frames cleanly while tracking column delta for diagnostics. Padding analysis alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten."
+        },
+        {
+          "role": "user",
+          "content": "Run cargo test on lexer unit module and record any remaining benchmark regressions in crates/vox-lexer/benches/scan_bench.rs padding alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten."
+        },
+        {
+          "role": "assistant",
+          "content": "Lexer unit suite compiled cleanly after switching peek_two() to return SliceRef<'src> rather than temporary slice borrow. Padding notes alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten."
+        },
+        {
+          "role": "user",
+          "content": "Also verify unicode identifier validation matches UAX #31 XID_Start and XID_Continue without pulling external crates into Cargo.lock alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten."
+        },
+        {
+          "role": "assistant",
+          "content": "Verified Rust std::char methods satisfy identifier start/continue rules with zero Cargo.lock changes. Padding notes alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten."
+        },
+        {
+          "role": "user",
+          "content": "Check comment lexing around nested docblocks and verify raw string delimiters r#\"...\"# preserve exact span offsets in crates/vox-lexer/src/strings.rs padding alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five."
+        },
+        {
+          "role": "assistant",
+          "content": "Raw string delimiter scanning updated to match symmetric hash counts and emit exact byte spans. Padding notes alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten eleven twelve."
+        },
+        {
+          "role": "user",
+          "content": "Ensure diagnostics emitted on port 7410 keep utf8_byte_offset aligned with source map entries padding alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten eleven twelve."
+        },
+        {
+          "role": "assistant",
+          "content": "Confirmed source map alignment holds across multibyte UTF-8 glyphs and line-ending normalization. Padding notes alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten eleven twelve."
+        },
+        {
+          "role": "user",
+          "content": "Now update crates/vox-parser/src/expr.rs precedence table for binary pipe operator |> while preserving existing operator associativity rules padding alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six."
+        },
+        {
+          "role": "assistant",
+          "content": "Updated Pratt parser binding power table for |> at precedence 15 left-associative in parser expression module. Padding notes alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten."
+        },
+        {
+          "role": "user",
+          "content": "Check unary negation interaction with member chains and postfix try? operator precedence in parser unit cases padding alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten."
+        },
+        {
+          "role": "assistant",
+          "content": "Added explicit prefix vs postfix precedence guards and verified 42 expression parser unit assertions pass without allocations. Padding notes alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight."
+        },
+        {
+          "role": "user",
+          "content": "Inspect pattern matching arms and tuple destructuring diagnostics for missing trailing commas padding alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten eleven twelve thirteen fourteen."
+        },
+        {
+          "role": "assistant",
+          "content": "Pattern recovery now suggests comma insertion at exact EOF/brace span without cascading spurious errors across arms. Padding notes alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten."
+        },
+        {
+          "role": "user",
+          "content": "Summarize all current progress on Span<'src> migration and verify whether crates/vox-parser/src/expr.rs still has open TODO items alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight."
+        },
+        {
+          "role": "assistant",
+          "content": "Ready to verify crates/vox-parser/src/expr.rs migration and finalize scanner diagnostics on the configured port alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega one two three four five six seven eight nine ten eleven."
+        }
+      ],
+      "probes": [
+        {
+          "id": "goal-file",
+          "question": "Which primary scanner file was targeted for the refactor?",
+          "expected_substrings": ["crates/vox-lexer/src/scanner.rs"]
+        },
+        {
+          "id": "port-lock",
+          "question": "Which port was locked for the diagnostic server?",
+          "expected_substrings": ["7410"]
+        },
+        {
+          "id": "span-decision",
+          "question": "Which Span type/field decision was chosen to avoid clones?",
+          "expected_substrings": ["Span<'src>", "utf8_byte_offset"]
+        },
+        {
+          "id": "todo-expr",
+          "question": "Which parser file was listed as a TODO to migrate after scanner?",
+          "expected_substrings": ["crates/vox-parser/src/expr.rs"]
+        },
+        {
+          "id": "borrow-error",
+          "question": "What Rust compiler error code blocked the early build?",
+          "expected_substrings": ["E0515"]
+        }
+      ],
+      "continuation": {
+        "prompt": "Continue migrating the parser using the decided Span type, target parser file, and diagnostic port.",
+        "required_facts": [
+          "crates/vox-lexer/src/scanner.rs",
+          "crates/vox-parser/src/expr.rs",
+          "7410",
+          "Span<'src>"
+        ]
+      }
+    },
+    {
+      "id": "mcp-compaction-debug",
+      "description": "Debugging MCP CAS archival, ContextCompactor trigger formula, and hook wiring",
+      "model_window": 1024,
+      "reserved_tokens": 128,
+      "compaction_threshold": 0.55,
+      "turns": [
+        {
+          "role": "system",
+          "content": "STATIC PREFIX [mcp-compaction-debug]: Never mutate immutable prefix turns; archive via ContextStore + VoxDb CAS."
+        },
+        {
+          "role": "user",
+          "content": "Goal: Fix silent history trimming bug where chat_raw_history missed CAS digests in crates/vox-orchestrator-mcp/src/chat_tools/chat/conversation.rs."
+        },
+        {
+          "role": "assistant",
+          "content": "Decision: Will use BLAKE3 context_cas digest keyspace and ContextCompactor::trigger_at threshold 0.80 in crates/vox-orchestrator/src/compaction.rs.\nTODO: Expose vox_context_fetch MCP handler in crates/vox-orchestrator-mcp/src/memory_tools/handlers_compaction.rs."
+        },
+        {
+          "role": "tool",
+          "content": "{\"tool\":\"vox_search\",\"hits\":[\"crates/vox-orchestrator/tests/compaction_ssot_gate.rs\"],\"note\":\"single compaction SSOT enforced; payload padding one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen\"}"
+        },
+        {
+          "role": "assistant",
+          "content": "error[E0599]: no method named get_name found on VoxDb; switched to list_names_in_namespace for context_cas lookup padding one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen."
+        },
+        {
+          "role": "user",
+          "content": "Double-check count_tokens_for_model handles gpt-4o with o200k_base while cl100k_base remains fallback for other models log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21 log_span_22 log_span_23 log_span_24."
+        },
+        {
+          "role": "assistant",
+          "content": "Verified token_optimization::count_tokens_for_model dispatches o200k_base on gpt-4o/gpt-5/o1/o3/o4 prefixes cleanly log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21 log_span_22 log_span_23 log_span_24."
+        },
+        {
+          "role": "user",
+          "content": "Ensure resolve_session_compaction_config shares ModelRegistry max_tokens lookup between chat loader and GUI context budget endpoint log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21 log_span_22 log_span_23 log_span_24."
+        },
+        {
+          "role": "assistant",
+          "content": "Wired shared resolver into gui_ops/orchestrator.rs so GUI budget meter renders identical trigger_at cutoff and window ceiling log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21 log_span_22."
+        },
+        {
+          "role": "user",
+          "content": "Confirm agent_loop::run_with_overflow_retry runs at most one forced emergency compaction before failing open log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21 log_span_22 log_span_23 log_span_24."
+        },
+        {
+          "role": "assistant",
+          "content": "Checked run_with_overflow_retry loop bound: single emergency pass using compact_messages(..., force_emergency = true) and single retry only log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21 log_span_22."
+        },
+        {
+          "role": "user",
+          "content": "Check HookEvent::BeforeCompaction and HookEvent::AfterCompaction ordering when ServerState handles chat compaction log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21 log_span_22 log_span_23 log_span_24."
+        },
+        {
+          "role": "assistant",
+          "content": "BeforeCompaction fires ahead of MemoryManager::flush_before_compaction and AfterCompaction fires with final audit telemetry JSON payload log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21 log_span_22."
+        },
+        {
+          "role": "user",
+          "content": "Verify chat_load_workspace_transcript_turns accepts limits up to 10000 rather than capping at 500 turns log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21 log_span_22 log_span_23 log_span_24."
+        },
+        {
+          "role": "assistant",
+          "content": "Confirmed crates/vox-db/src/codex_chat.rs now clamps limit in 1..=10000 and hydration no longer truncates early turns log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21 log_span_22 log_span_23."
+        },
+        {
+          "role": "user",
+          "content": "Inspect CompactionPassOutcome telemetry fields and make sure summarizer fallback flags record deterministic fallback usage honestly log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21 log_span_22 log_span_23."
+        },
+        {
+          "role": "assistant",
+          "content": "Added summarizer_model, summarizer_tokens_in, summarizer_tokens_out, summarizer_latency_ms, prefix_stable, and summarizer_fallback to ConversationCompactionAudit log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21."
+        },
+        {
+          "role": "user",
+          "content": "Verify ssot-drift passes after registering vox_context_fetch in tool-registry.canonical.yaml and operations catalog log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21 log_span_22."
+        },
+        {
+          "role": "assistant",
+          "content": "Executed operations-sync --target capability --write and command-sync --write cleanly with zero drift across contracts log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21 log_span_22."
+        },
+        {
+          "role": "user",
+          "content": "Double check compaction_ssot_gate test scans all crates outside compaction.rs for forbidden duplicate masking patterns log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21 log_span_22."
+        },
+        {
+          "role": "assistant",
+          "content": "compaction_ssot_gate compiled and passed across every non-test file under crates/, proving a single compaction SSOT implementation log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21."
+        },
+        {
+          "role": "user",
+          "content": "Before writing the final MCP test, remind me of the handler file, compaction SSOT path, digest scheme, and VoxDb outcome we hit earlier log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19."
+        },
+        {
+          "role": "assistant",
+          "content": "Proceeding to verify handler registration, CAS lookup method, and ContextCompactor SSOT telemetry event emission cleanly log_span_01 log_span_02 log_span_03 log_span_04 log_span_05 log_span_06 log_span_07 log_span_08 log_span_09 log_span_10 log_span_11 log_span_12 log_span_13 log_span_14 log_span_15 log_span_16 log_span_17 log_span_18 log_span_19 log_span_20 log_span_21."
+        }
+      ],
+      "probes": [
+        {
+          "id": "conv-file",
+          "question": "Which MCP conversation module was the target of the bugfix?",
+          "expected_substrings": ["crates/vox-orchestrator-mcp/src/chat_tools/chat/conversation.rs"]
+        },
+        {
+          "id": "digest-scheme",
+          "question": "Which digest scheme and keyspace decision was selected?",
+          "expected_substrings": ["BLAKE3", "context_cas"]
+        },
+        {
+          "id": "compactor-ssot",
+          "question": "Where is the single compaction SSOT implementation?",
+          "expected_substrings": ["crates/vox-orchestrator/src/compaction.rs"]
+        },
+        {
+          "id": "todo-handler",
+          "question": "Which compaction handler file was marked as a TODO?",
+          "expected_substrings": ["crates/vox-orchestrator-mcp/src/memory_tools/handlers_compaction.rs"]
+        },
+        {
+          "id": "db-error",
+          "question": "Which Rust method error occurred on VoxDb?",
+          "expected_substrings": ["E0599", "get_name"]
+        }
+      ],
+      "continuation": {
+        "prompt": "Finish registering the MCP handler using the chosen digest scheme and verify against the compaction SSOT.",
+        "required_facts": [
+          "crates/vox-orchestrator-mcp/src/memory_tools/handlers_compaction.rs",
+          "crates/vox-orchestrator/src/compaction.rs",
+          "BLAKE3",
+          "context_cas"
+        ]
+      }
+    },
+    {
+      "id": "mens-training-pipeline",
+      "description": "Apple Silicon Metal 1-GPU training discipline, vox-foundation namespace, and McNemar gate",
+      "model_window": 1024,
+      "reserved_tokens": 128,
+      "compaction_threshold": 0.55,
+      "turns": [
+        {
+          "role": "system",
+          "content": "STATIC PREFIX [mens-training-pipeline]: Strictly 1 Metal GPU job at a time; publish only gate-passing adapters to vox-foundation."
+        },
+        {
+          "role": "user",
+          "content": "Goal: Publish v9.8 rust and harness spokes under DEFAULT_NAMESPACE vox-foundation via crates/vox-populi/src/mens/hub_repo.rs with p < 0.05 McNemar gate."
+        },
+        {
+          "role": "assistant",
+          "content": "Decision: Chose Qwen3-Embedding-0.6B shortlist retrieval + mono harness spoke instead of separate dispatch spokes; checkpoint epoch_cap 4.\nTODO: Write eval report contracts/reports/mens-v98-harness-baselines.json before any corpus generation."
+        },
+        {
+          "role": "tool",
+          "content": "{\"tool\":\"vox_run_tests\",\"crate\":\"vox-populi\",\"status\":\"ok\",\"passed\":186,\"notes\":\"hub_repo namespace tests verified green; padding item_1 item_2 item_3 item_4 item_5 item_6 item_7 item_8 item_9 item_10 item_11\"}"
+        },
+        {
+          "role": "assistant",
+          "content": "error[MetalOOM]: concurrent Metal training jobs caused OOM when cargo build ran simultaneously; policy requires strictly 1 Metal GPU process after pgrep check padding item_1 item_2 item_3 item_4 item_5 item_6 item_7."
+        },
+        {
+          "role": "user",
+          "content": "Confirm HeldoutFirewall hashes freeze rust_bench >= 80 items and all four new harness suites ahead of dataset_snapshot creation trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18 trace_span_19 trace_span_20."
+        },
+        {
+          "role": "assistant",
+          "content": "Verified HeldoutFirewall + SalvageFirewall fail closed whenever exact digest or 12-gram overlap matches committed evaluation items trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18 trace_span_19 trace_span_20."
+        },
+        {
+          "role": "user",
+          "content": "Make sure Claude Code and Antigravity transcript importer drops all vendor-written completions and keeps user prompts, tool calls/results, and oracle outcomes only trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18."
+        },
+        {
+          "role": "assistant",
+          "content": "Importer emits origin-tagged trace events strictly for user messages, tool calls, tool results, and verified oracle verdicts trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18 trace_span_19 trace_span_20."
+        },
+        {
+          "role": "user",
+          "content": "Verify exec-verified Rust corpus compiles each standalone std-only sample under rustc --edition 2024 in an isolated sandbox before keeping it trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18."
+        },
+        {
+          "role": "assistant",
+          "content": "Sandbox compiler executes rustc --edition 2024 --test per row and logs kept vs dropped failure counts cleanly trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18 trace_span_19 trace_span_20."
+        },
+        {
+          "role": "user",
+          "content": "Check FrogNano-4B-2609 alongside Qwen3.5-4B and Qwen3.5-9B sequentially during Phase 579 baseline evaluation runs trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18 trace_span_19 trace_span_20."
+        },
+        {
+          "role": "assistant",
+          "content": "Sequential queue runs Qwen3.5-4B, then Qwen3.5-9B, then FrogNano-4B-2609 with zero GPU concurrency overlap trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18 trace_span_19 trace_span_20."
+        },
+        {
+          "role": "user",
+          "content": "Verify vox-arch-check keeps layer compliance zero-violation and zero Cargo.lock changes enter across v9.8 training crates trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18 trace_span_19 trace_span_20."
+        },
+        {
+          "role": "assistant",
+          "content": "Confirmed all changes use workspace crates with zero new dependencies and pass layer fan-in budget checks trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18 trace_span_19 trace_span_20."
+        },
+        {
+          "role": "user",
+          "content": "Verify vox-ml-cli mens hub sync --namespace vox-foundation checks all published spoke cards and weights integrity trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18 trace_span_19 trace_span_20."
+        },
+        {
+          "role": "assistant",
+          "content": "Hub sync inspects manifest checksums and plain-language README cards across all vox-foundation model repositories trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18 trace_span_19 trace_span_20."
+        },
+        {
+          "role": "user",
+          "content": "Confirm harness eval gate rejects adapters showing regression on injection resistance or clean patch generation slices trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18 trace_span_19 trace_span_20."
+        },
+        {
+          "role": "assistant",
+          "content": "Blocking McNemar gate checks aggregate improvement at p < 0.05 and zero statistically significant per-slice regressions trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18 trace_span_19 trace_span_20."
+        },
+        {
+          "role": "user",
+          "content": "Record honest pass or fail verdict into contracts/reports/mens-v98-harness-spoke-summary.json without cherry-picking metrics trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18 trace_span_19 trace_span_20."
+        },
+        {
+          "role": "assistant",
+          "content": "Only gate-passed adapters flip publishable=true in the JSON summary; failing rungs are documented honestly trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18 trace_span_19 trace_span_20."
+        },
+        {
+          "role": "user",
+          "content": "Now summarize the Hugging Face namespace module, embedding shortlist choice, overdue baseline report path, and GPU failure lesson before launching evals trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17."
+        },
+        {
+          "role": "assistant",
+          "content": "Ready to kick off sequential held-out evaluation once frozen digest checks pass cleanly trace_span_01 trace_span_02 trace_span_03 trace_span_04 trace_span_05 trace_span_06 trace_span_07 trace_span_08 trace_span_09 trace_span_10 trace_span_11 trace_span_12 trace_span_13 trace_span_14 trace_span_15 trace_span_16 trace_span_17 trace_span_18 trace_span_19 trace_span_20."
+        }
+      ],
+      "probes": [
+        {
+          "id": "namespace-file",
+          "question": "Which namespace and Rust module were configured for Hugging Face hub sync?",
+          "expected_substrings": ["vox-foundation", "crates/vox-populi/src/mens/hub_repo.rs"]
+        },
+        {
+          "id": "embedding-decision",
+          "question": "Which embedding model was chosen for skill shortlist retrieval?",
+          "expected_substrings": ["Qwen3-Embedding-0.6B"]
+        },
+        {
+          "id": "epoch-decision",
+          "question": "What epoch_cap decision value was recorded?",
+          "expected_substrings": ["epoch_cap 4"]
+        },
+        {
+          "id": "todo-report",
+          "question": "Which baseline report path is still pending TODO?",
+          "expected_substrings": ["contracts/reports/mens-v98-harness-baselines.json"]
+        },
+        {
+          "id": "metal-oom",
+          "question": "What error happened earlier with Metal GPU concurrency?",
+          "expected_substrings": ["MetalOOM"]
+        }
+      ],
+      "continuation": {
+        "prompt": "Run the frozen base baseline suite targeting the pending report path and configured Hugging Face namespace.",
+        "required_facts": [
+          "vox-foundation",
+          "Qwen3-Embedding-0.6B",
+          "contracts/reports/mens-v98-harness-baselines.json",
+          "crates/vox-populi/src/mens/hub_repo.rs"
+        ]
+      }
+    }
+  ]
+}

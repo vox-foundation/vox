@@ -1065,6 +1065,453 @@ impl ContextCompactor {
             }
         }
     }
+
+    /// Inject (or replace) a structured [`AnchoredSummary`] turn strictly after any immutable
+    /// leading static `"system"` prefix turns (keeping `0..prefix_end` byte-identical).
+    pub fn inject_anchored_summary(retained: &mut Vec<Turn>, summary: &AnchoredSummary) {
+        let Some(turn) = summary.to_pinned_system_turn() else {
+            return;
+        };
+        retained.retain(|t| {
+            !(t.role == "system" && t.content.starts_with(ANCHORED_SUMMARY_HEADER_PREFIX))
+        });
+        let prefix_end = retained
+            .iter()
+            .position(|t| t.role != "system" || t.content.starts_with("[SESSION WORKING MEMORY"))
+            .unwrap_or(retained.len());
+        retained.insert(prefix_end, turn);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// AnchoredSummary / CompactionCondenseBudget / CondenseSummaryResult
+// ---------------------------------------------------------------------------
+
+pub const ANCHORED_SUMMARY_HEADER_PREFIX: &str = "[ANCHORED SESSION SUMMARY";
+
+/// Structured, incrementally-merged compaction summary (`COMPACT-03`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AnchoredSummary {
+    pub intent: Vec<String>,
+    pub decisions: Vec<String>,
+    pub files_touched: Vec<String>,
+    pub open_todos: Vec<String>,
+    pub errors_blockers: Vec<String>,
+    pub compaction_count: u32,
+    pub summarized_turns: usize,
+}
+
+/// Token, latency, and cost budget for `context_condense` summarization (`COMPACT-06`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CompactionCondenseBudget {
+    pub max_input_tokens: usize,
+    pub max_output_tokens: usize,
+    pub timeout_ms: u64,
+    pub max_cost_usd: f64,
+}
+
+impl Default for CompactionCondenseBudget {
+    fn default() -> Self {
+        Self {
+            max_input_tokens: 12_000,
+            max_output_tokens: 1_024,
+            timeout_ms: 8_000,
+            max_cost_usd: 0.01,
+        }
+    }
+}
+
+/// Result returned by LLM-backed or deterministic fallback condensation (`COMPACT-06`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CondenseSummaryResult {
+    pub summary: AnchoredSummary,
+    pub summarizer_model: String,
+    pub tokens_in: usize,
+    pub tokens_out: usize,
+    pub latency_ms: u64,
+    pub used_fallback: bool,
+}
+
+fn push_unique_capped(target: &mut Vec<String>, raw: &str, cap: usize) {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    let normalized = truncate_clean(trimmed, 240);
+    if target.len() >= cap {
+        return;
+    }
+    let lower = normalized.to_ascii_lowercase();
+    if target
+        .iter()
+        .any(|existing| existing.to_ascii_lowercase() == lower)
+    {
+        return;
+    }
+    target.push(normalized);
+}
+
+fn truncate_clean(s: &str, max_chars: usize) -> String {
+    let single_line = s.replace(['\r', '\n'], " ");
+    let collapsed = single_line.split_whitespace().collect::<Vec<_>>().join(" ");
+    if collapsed.chars().count() <= max_chars {
+        collapsed
+    } else {
+        let head: String = collapsed
+            .chars()
+            .take(max_chars.saturating_sub(3))
+            .collect();
+        format!("{head}...")
+    }
+}
+
+fn extract_file_tokens(line: &str) -> Vec<String> {
+    const EXTS: &[&str] = &[
+        ".rs", ".vox", ".ts", ".tsx", ".yaml", ".yml", ".json", ".toml", ".md", ".sql",
+    ];
+    const PREFIXES: &[&str] = &["crates/", "contracts/", "docs/", "src/", "tests/"];
+    let mut out = Vec::new();
+    for raw in line.split_whitespace() {
+        let token = raw
+            .trim_start_matches(['`', '\'', '"', '(', '[', '{', '<'])
+            .trim_end_matches(['.', ',', ';', ':', '`', '\'', '"', ')', ']', '}', '>']);
+        if token.len() < 3 || token.len() > 160 || !token.contains('/') {
+            continue;
+        }
+        if token.starts_with("http://") || token.starts_with("https://") {
+            continue;
+        }
+        let lower = token.to_ascii_lowercase();
+        let has_ext = EXTS.iter().any(|ext| lower.ends_with(ext));
+        let has_prefix = PREFIXES.iter().any(|pref| lower.starts_with(pref));
+        if has_ext || has_prefix {
+            out.push(token.to_string());
+        }
+    }
+    out
+}
+
+impl AnchoredSummary {
+    /// Returns `true` when all five structured sections are empty.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.intent.is_empty()
+            && self.decisions.is_empty()
+            && self.files_touched.is_empty()
+            && self.open_todos.is_empty()
+            && self.errors_blockers.is_empty()
+    }
+
+    /// Deterministically extract structured facts from `dropped` turns and optional working memory.
+    #[must_use]
+    pub fn extract_deterministic(dropped: &[Turn], wm: Option<&SessionWorkingMemory>) -> Self {
+        const CAP: usize = 24;
+        let mut out = Self {
+            compaction_count: 1,
+            summarized_turns: dropped.len(),
+            ..Self::default()
+        };
+
+        let mut user_turns_captured = 0usize;
+        for turn in dropped {
+            if turn.role == "system" {
+                continue;
+            }
+            if turn.role == "user" && user_turns_captured < 3 {
+                push_unique_capped(&mut out.intent, &turn.content, CAP);
+                user_turns_captured += 1;
+            }
+            for line in turn.content.lines() {
+                let t = line.trim();
+                if t.is_empty() {
+                    continue;
+                }
+                let lower = t.to_ascii_lowercase();
+
+                if lower.contains("anchor_goal")
+                    || lower.contains("goal:")
+                    || lower.contains("objective:")
+                    || lower.contains("intent:")
+                    || (turn.role == "user"
+                        && (lower.starts_with("implement ")
+                            || lower.starts_with("build ")
+                            || lower.starts_with("fix ")
+                            || lower.starts_with("add ")))
+                {
+                    push_unique_capped(&mut out.intent, t, CAP);
+                }
+
+                if lower.contains("decision")
+                    || lower.contains("decided")
+                    || lower.contains("chose")
+                    || lower.contains("will use")
+                    || lower.contains("switched to")
+                    || lower.contains("selected")
+                    || lower.contains("constraint")
+                    || lower.contains("must ")
+                    || lower.contains("port")
+                    || lower.contains("threshold")
+                    || lower.contains("schema")
+                    || lower.contains("endpoint")
+                    || lower.contains("policy")
+                    || lower.contains("locked")
+                {
+                    push_unique_capped(&mut out.decisions, t, CAP);
+                }
+
+                for path in extract_file_tokens(t) {
+                    push_unique_capped(&mut out.files_touched, &path, CAP);
+                }
+
+                if lower.contains("todo")
+                    || lower.contains("fixme")
+                    || lower.contains("remaining")
+                    || lower.contains("next step")
+                    || lower.contains("still need")
+                    || lower.contains("pending")
+                    || lower.contains("follow-up")
+                    || lower.contains("[ ]")
+                    || lower.contains("open:")
+                {
+                    push_unique_capped(&mut out.open_todos, t, CAP);
+                }
+
+                if lower.contains("error")
+                    || lower.contains("failed")
+                    || lower.contains("panic")
+                    || lower.contains("blocked")
+                    || lower.contains("auto_verification_failed")
+                    || lower.contains("timeout")
+                    || lower.contains("error[e")
+                    || lower.contains("e0")
+                {
+                    push_unique_capped(&mut out.errors_blockers, t, CAP);
+                }
+            }
+        }
+
+        if let Some(mem) = wm {
+            for (key, artifact) in &mem.working_artifacts_by_key {
+                for path in extract_file_tokens(key) {
+                    push_unique_capped(&mut out.files_touched, &path, CAP);
+                }
+                if key.contains('/') || key.contains('.') {
+                    push_unique_capped(&mut out.files_touched, key, CAP);
+                } else {
+                    push_unique_capped(&mut out.decisions, &format!("{key}: {artifact}"), CAP);
+                }
+            }
+            for diag in &mem.unresolved_diagnostics {
+                push_unique_capped(&mut out.errors_blockers, diag, CAP);
+            }
+        }
+
+        out
+    }
+
+    /// Incrementally merge `incoming` into `self` while preserving existing head facts first.
+    pub fn merge_incremental(&mut self, incoming: AnchoredSummary) {
+        const MERGE_CAP: usize = 32;
+        for item in incoming.intent {
+            push_unique_capped(&mut self.intent, &item, MERGE_CAP);
+        }
+        for item in incoming.decisions {
+            push_unique_capped(&mut self.decisions, &item, MERGE_CAP);
+        }
+        for item in incoming.files_touched {
+            push_unique_capped(&mut self.files_touched, &item, MERGE_CAP);
+        }
+        for item in incoming.open_todos {
+            push_unique_capped(&mut self.open_todos, &item, MERGE_CAP);
+        }
+        for item in incoming.errors_blockers {
+            push_unique_capped(&mut self.errors_blockers, &item, MERGE_CAP);
+        }
+        self.compaction_count = self
+            .compaction_count
+            .saturating_add(incoming.compaction_count.max(1));
+        self.summarized_turns = self
+            .summarized_turns
+            .saturating_add(incoming.summarized_turns);
+    }
+
+    /// Render the structured anchored summary as a pinned `"system"` turn.
+    #[must_use]
+    pub fn to_pinned_system_turn(&self) -> Option<Turn> {
+        if self.is_empty() {
+            return None;
+        }
+        let mut lines = vec![format!(
+            "{ANCHORED_SUMMARY_HEADER_PREFIX} | compactions={} | summarized_turns={}]",
+            self.compaction_count.max(1),
+            self.summarized_turns
+        )];
+        let sections: [(&str, &[String]); 5] = [
+            ("## Intent", &self.intent),
+            ("## Decisions", &self.decisions),
+            ("## Files Touched", &self.files_touched),
+            ("## Open TODOs", &self.open_todos),
+            ("## Errors / Blockers", &self.errors_blockers),
+        ];
+        for (heading, items) in sections {
+            lines.push(heading.to_string());
+            if items.is_empty() {
+                lines.push("- (none)".to_string());
+            } else {
+                for item in items {
+                    lines.push(format!("- {item}"));
+                }
+            }
+        }
+        Some(Turn::new("system", lines.join("\n")))
+    }
+
+    /// Parse markdown headings produced by `to_pinned_system_turn` or a `context_condense` LLM.
+    #[must_use]
+    pub fn parse_from_llm_output(text: &str) -> Option<Self> {
+        #[derive(Clone, Copy)]
+        enum Section {
+            Intent,
+            Decisions,
+            Files,
+            Todos,
+            Errors,
+        }
+        let mut summary = Self {
+            compaction_count: 1,
+            summarized_turns: 0,
+            ..Self::default()
+        };
+        let mut current: Option<Section> = None;
+        let mut matched_headings = 0usize;
+
+        for line in text.lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let lower = trimmed.to_ascii_lowercase();
+            let heading_text = lower.trim_start_matches('#').trim();
+            if trimmed.starts_with('#') {
+                let next = if heading_text == "intent" {
+                    Some(Section::Intent)
+                } else if heading_text == "decisions" {
+                    Some(Section::Decisions)
+                } else if heading_text == "files touched" || heading_text == "files" {
+                    Some(Section::Files)
+                } else if heading_text == "open todos" || heading_text == "open todo" {
+                    Some(Section::Todos)
+                } else if heading_text == "errors / blockers"
+                    || heading_text == "errors/blockers"
+                    || heading_text == "errors and blockers"
+                    || heading_text == "blockers"
+                {
+                    Some(Section::Errors)
+                } else {
+                    None
+                };
+                if next.is_some() {
+                    matched_headings += 1;
+                    current = next;
+                }
+                continue;
+            }
+
+            let Some(sec) = current else {
+                continue;
+            };
+            let cleaned = trimmed
+                .strip_prefix("- ")
+                .or_else(|| trimmed.strip_prefix("* "))
+                .or_else(|| trimmed.strip_prefix("• "))
+                .unwrap_or(trimmed)
+                .trim();
+            let cleaned_lower = cleaned.to_ascii_lowercase();
+            if cleaned.is_empty()
+                || cleaned_lower == "(none)"
+                || cleaned_lower == "none"
+                || cleaned_lower == "n/a"
+            {
+                continue;
+            }
+            let dest = match sec {
+                Section::Intent => &mut summary.intent,
+                Section::Decisions => &mut summary.decisions,
+                Section::Files => &mut summary.files_touched,
+                Section::Todos => &mut summary.open_todos,
+                Section::Errors => &mut summary.errors_blockers,
+            };
+            push_unique_capped(dest, cleaned, 32);
+        }
+
+        if matched_headings < 2 || summary.is_empty() {
+            None
+        } else {
+            Some(summary)
+        }
+    }
+
+    /// Build `(system_prompt, user_prompt)` for `context_condense` summarization within budgets.
+    #[must_use]
+    pub fn build_condense_prompt(
+        prior: Option<&AnchoredSummary>,
+        dropped: &[Turn],
+        max_input_tokens: usize,
+        max_output_tokens: usize,
+    ) -> (String, String) {
+        let system_prompt = format!(
+            "You are a precision context-condensation engine. Summarize dropped conversation turns into exactly these five Markdown sections:\n\
+## Intent\n\
+## Decisions\n\
+## Files Touched\n\
+## Open TODOs\n\
+## Errors / Blockers\n\
+Preserve concrete file paths, symbol names, ports, numbers, constraints, unresolved blockers, and prior anchored facts verbatim in concise `- ` bullet points. Stay within {max_output_tokens} output tokens."
+        );
+
+        let mut body_parts = Vec::new();
+        if let Some(prev) = prior.and_then(AnchoredSummary::to_pinned_system_turn) {
+            body_parts.push(format!("### Prior Anchored Summary\n{}", prev.content));
+        }
+        body_parts.push("### Newly Dropped Turns".to_string());
+        let mut used_tokens = ContextCompactor::estimate_tokens(&body_parts.join("\n"));
+        for (idx, turn) in dropped.iter().enumerate() {
+            let entry = format!("[{idx}] {}: {}", turn.role, turn.content.trim());
+            let entry_tokens = ContextCompactor::estimate_tokens(&entry).max(1);
+            if used_tokens + entry_tokens > max_input_tokens && idx > 0 {
+                body_parts.push(format!(
+                    "...({} remaining turns truncated by input token budget)",
+                    dropped.len().saturating_sub(idx)
+                ));
+                break;
+            }
+            used_tokens += entry_tokens;
+            body_parts.push(entry);
+        }
+        (system_prompt, body_parts.join("\n"))
+    }
+
+    /// Convert non-empty sections into key-value facts for `MemoryManager::flush_before_compaction`.
+    #[must_use]
+    pub fn to_memory_facts(&self, session_id: &str) -> std::collections::HashMap<String, String> {
+        let mut facts = std::collections::HashMap::new();
+        let pairs: [(&str, &[String]); 5] = [
+            ("intent", &self.intent),
+            ("decisions", &self.decisions),
+            ("files_touched", &self.files_touched),
+            ("open_todos", &self.open_todos),
+            ("errors_blockers", &self.errors_blockers),
+        ];
+        for (suffix, items) in pairs {
+            if !items.is_empty() {
+                facts.insert(
+                    format!("compaction:{session_id}:{suffix}"),
+                    items.join(" | "),
+                );
+            }
+        }
+        facts
+    }
 }
 
 /// Direction for partial thread compaction (`t3code` `up_to` / `from` parity, `T3-BATTERY-LEDGER-03`).
@@ -1589,5 +2036,154 @@ mod tests {
                 .starts_with("[INTRA-TURN TOOL OBSERVATION MASKED: tool=read_a, iter=0")
         );
         assert_eq!(masked[3].content, turns[3].content);
+    }
+
+    #[test]
+    fn anchored_summary_incremental_merge_preserves_compaction1_facts_after_compaction2() {
+        let pass1_turns = vec![
+            Turn::new(
+                "user",
+                "Goal: migrate auth service to port 8443 using ed25519",
+            ),
+            Turn::new(
+                "assistant",
+                "Decision: chose vox-crypto in crates/vox-crypto/src/lib.rs. Error E0308 blocked build.\nTODO: update crates/vox-orchestrator/src/compaction.rs",
+            ),
+        ];
+        let mut s1 = AnchoredSummary::extract_deterministic(&pass1_turns, None);
+        assert!(
+            s1.decisions.iter().any(|d| d.contains("8443")),
+            "pass 1 must capture port decision: {:?}",
+            s1.decisions
+        );
+        assert!(
+            s1.files_touched
+                .iter()
+                .any(|f| f == "crates/vox-crypto/src/lib.rs"),
+            "pass 1 must capture touched file: {:?}",
+            s1.files_touched
+        );
+        assert!(
+            s1.open_todos
+                .iter()
+                .any(|t| t.contains("crates/vox-orchestrator/src/compaction.rs")),
+            "pass 1 must capture open todo: {:?}",
+            s1.open_todos
+        );
+        assert!(
+            s1.errors_blockers.iter().any(|e| e.contains("E0308")),
+            "pass 1 must capture error: {:?}",
+            s1.errors_blockers
+        );
+
+        let pass2_turns = vec![
+            Turn::new("user", "Goal: wire ContextCompactor hooks in MCP"),
+            Turn::new(
+                "assistant",
+                "Decision: will use HookEvent::BeforeCompaction in crates/vox-orchestrator-mcp/src/server_state.rs.",
+            ),
+        ];
+        let s2 = AnchoredSummary::extract_deterministic(&pass2_turns, None);
+        s1.merge_incremental(s2);
+
+        assert_eq!(s1.compaction_count, 2);
+        assert_eq!(s1.summarized_turns, 4);
+        assert!(
+            s1.decisions.iter().any(|d| d.contains("8443")),
+            "compaction 1 decision must survive compaction 2 merge"
+        );
+        assert!(
+            s1.decisions.iter().any(|d| d.contains("BeforeCompaction")),
+            "compaction 2 decision must be merged"
+        );
+        assert!(
+            s1.files_touched
+                .iter()
+                .any(|f| f == "crates/vox-crypto/src/lib.rs")
+                && s1
+                    .files_touched
+                    .iter()
+                    .any(|f| f == "crates/vox-orchestrator-mcp/src/server_state.rs")
+        );
+    }
+
+    #[test]
+    fn anchored_summary_round_trip_render_and_parse() {
+        let summary = AnchoredSummary {
+            intent: vec!["Fix compaction drift".to_string()],
+            decisions: vec!["Use 80% window trigger minus reserved tokens".to_string()],
+            files_touched: vec!["crates/vox-orchestrator/src/compaction.rs".to_string()],
+            open_todos: vec!["Run vox harness eval compaction".to_string()],
+            errors_blockers: vec!["error[E0599]: missing method resolved".to_string()],
+            compaction_count: 2,
+            summarized_turns: 14,
+        };
+        let pinned = summary
+            .to_pinned_system_turn()
+            .expect("non-empty summary renders pinned turn");
+        assert!(pinned.content.contains("## Intent"));
+        assert!(pinned.content.contains("## Decisions"));
+        assert!(pinned.content.contains("## Files Touched"));
+        assert!(pinned.content.contains("## Open TODOs"));
+        assert!(pinned.content.contains("## Errors / Blockers"));
+
+        let parsed = AnchoredSummary::parse_from_llm_output(&pinned.content)
+            .expect("round-trip parse must succeed");
+        assert_eq!(parsed.intent, summary.intent);
+        assert_eq!(parsed.decisions, summary.decisions);
+        assert_eq!(parsed.files_touched, summary.files_touched);
+        assert_eq!(parsed.open_todos, summary.open_todos);
+        assert_eq!(parsed.errors_blockers, summary.errors_blockers);
+    }
+
+    #[test]
+    fn anchored_summary_parse_rejects_unstructured_output() {
+        assert!(AnchoredSummary::parse_from_llm_output("Just a plain sentence.").is_none());
+        assert!(
+            AnchoredSummary::parse_from_llm_output(
+                "## Intent\n- (none)\n## Decisions\n- none\n## Files Touched\n- (none)\n## Open TODOs\n- n/a\n## Errors / Blockers\n- (none)"
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn anchored_summary_inject_preserves_static_system_prefix_bytes() {
+        let static_sys = Turn::new("system", "STATIC PREFIX: Never mutate these exact bytes.");
+        let wm_turn = Turn::new("system", "[SESSION WORKING MEMORY | active_spoke=rust]");
+        let mut retained = vec![
+            static_sys.clone(),
+            wm_turn.clone(),
+            Turn::new("user", "Latest user question"),
+        ];
+        let summary = AnchoredSummary {
+            intent: vec!["Preserve KV cache prefix".to_string()],
+            ..AnchoredSummary::default()
+        };
+        ContextCompactor::inject_anchored_summary(&mut retained, &summary);
+        assert_eq!(retained[0], static_sys);
+        assert_eq!(retained[1].role, "system");
+        assert!(
+            retained[1]
+                .content
+                .starts_with(ANCHORED_SUMMARY_HEADER_PREFIX)
+        );
+        assert_eq!(retained[2], wm_turn);
+        assert_eq!(retained[3].content, "Latest user question");
+
+        // Re-injecting replaces the prior anchored summary rather than duplicating it.
+        let summary2 = AnchoredSummary {
+            intent: vec!["Preserve KV cache prefix v2".to_string()],
+            ..AnchoredSummary::default()
+        };
+        ContextCompactor::inject_anchored_summary(&mut retained, &summary2);
+        assert_eq!(
+            retained
+                .iter()
+                .filter(|t| t.content.starts_with(ANCHORED_SUMMARY_HEADER_PREFIX))
+                .count(),
+            1
+        );
+        assert!(retained[1].content.contains("Preserve KV cache prefix v2"));
     }
 }

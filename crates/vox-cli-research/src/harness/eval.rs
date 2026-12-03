@@ -35,7 +35,7 @@
 //! reason so the stub can never be silently miscounted as green.
 
 use anyhow::{Result, bail};
-use clap::Parser;
+use clap::{Parser, Subcommand};
 use owo_colors::OwoColorize;
 
 use crate::model::eval::{FixtureResult, score_eval};
@@ -45,9 +45,18 @@ use crate::model::eval::{FixtureResult, score_eval};
 /// feedback until it finally finished; reject early instead.
 const MAX_SAMPLES: usize = 100;
 
+/// Subcommands under `vox harness eval`.
+#[derive(Subcommand, Debug, Clone)]
+pub enum EvalSubcmd {
+    /// Run the deterministic multi-pass compaction benchmark (`COMPACT-08`).
+    Compaction(super::compaction_eval::CompactionEvalArgs),
+}
+
 /// `vox harness eval` arguments.
 #[derive(Parser)]
 pub struct EvalArgs {
+    #[command(subcommand)]
+    pub subcmd: Option<EvalSubcmd>,
     /// Number of independent samples per golden task (1..=100). pass^k
     /// requires ALL samples to pass for the task to count as passing (not
     /// pass@1).
@@ -113,7 +122,19 @@ fn golden_tasks() -> Vec<GoldenTask> {
             run: privacy_filter_blocks_live_routing_task,
             skip_if: None,
         },
+        GoldenTask {
+            name: "compaction-eval-gate",
+            run: compaction_eval_gate_task,
+            skip_if: None,
+        },
     ]
+}
+
+fn compaction_eval_gate_task() -> Result<()> {
+    super::compaction_eval::evaluate_fixture_file(std::path::Path::new(
+        "contracts/eval/compaction-eval-v1.json",
+    ))
+    .map(|_| ())
 }
 
 /// Golden task 1: `score_eval` (the pure fold behind `vox model eval`) must
@@ -377,6 +398,9 @@ fn failed_task_summary(results: &[vox_db::HarnessEvalTaskResultRecord]) -> Strin
 }
 
 pub async fn run(args: EvalArgs) -> anyhow::Result<()> {
+    if let Some(EvalSubcmd::Compaction(compaction_args)) = args.subcmd {
+        return super::compaction_eval::run(compaction_args);
+    }
     if args.live {
         let (mut run, task_results, selection_events) =
             crate::harness::live_eval::run_live(args.samples, args.task.as_deref()).await?;
@@ -745,6 +769,7 @@ mod tests {
         // unset) and therefore excluded from the gate, so the other three
         // hermetic tasks passing is sufficient for the gate to pass.
         let args = EvalArgs {
+            subcmd: None,
             samples: 3,
             task: None,
             live: false,
@@ -762,6 +787,7 @@ mod tests {
             std::env::set_var("VOX_HARNESS_EVAL_LIVE", "1");
         }
         let args = EvalArgs {
+            subcmd: None,
             samples: 1,
             task: Some("live-model-smoke".to_string()),
             live: false,
@@ -781,6 +807,7 @@ mod tests {
     #[tokio::test]
     async fn run_rejects_zero_samples() {
         let args = EvalArgs {
+            subcmd: None,
             samples: 0,
             task: None,
             live: false,
@@ -791,6 +818,7 @@ mod tests {
     #[tokio::test]
     async fn run_rejects_samples_above_max() {
         let args = EvalArgs {
+            subcmd: None,
             samples: MAX_SAMPLES + 1,
             task: None,
             live: false,
@@ -801,6 +829,7 @@ mod tests {
     #[tokio::test]
     async fn run_accepts_samples_at_max() {
         let args = EvalArgs {
+            subcmd: None,
             samples: MAX_SAMPLES,
             task: Some("temp-workspace-file-roundtrip".to_string()),
             live: false,
@@ -811,6 +840,7 @@ mod tests {
     #[tokio::test]
     async fn run_rejects_unknown_task_filter() {
         let args = EvalArgs {
+            subcmd: None,
             samples: 1,
             task: Some("does-not-exist".to_string()),
             live: false,
@@ -821,10 +851,18 @@ mod tests {
     #[tokio::test]
     async fn run_filters_to_single_named_task() {
         let args = EvalArgs {
+            subcmd: None,
             samples: 2,
             task: Some("temp-workspace-file-roundtrip".to_string()),
             live: false,
         };
         assert!(run(args).await.is_ok());
+    }
+
+    #[test]
+    fn cli_harness_eval_compaction_subcommand_parses() {
+        let parsed = EvalArgs::try_parse_from(["eval", "compaction"])
+            .expect("compaction subcommand must parse");
+        assert!(matches!(parsed.subcmd, Some(EvalSubcmd::Compaction(_))));
     }
 }

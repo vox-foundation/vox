@@ -408,6 +408,7 @@ gui/drive/stop
 gui/drive/wait
 harness
 harness/eval
+harness/eval/compaction
 harness/history
 harness/publish
 harness/report

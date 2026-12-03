@@ -733,6 +733,25 @@ impl SelectionIntent {
             context_fill_ratio: None,
         }
     }
+
+    /// Pre-baked intent for context-compaction summarization (`COMPACT-06`).
+    /// Uses fast local-first parsing routing with a strict per-call cost ceiling so
+    /// MENS `harness` / `context_condense` models can serve anchored condensation cleanly.
+    #[must_use]
+    pub fn context_condense() -> Self {
+        Self {
+            task: TaskCategory::Parsing,
+            axes: SelectionAxes::FAST,
+            complexity: 3,
+            context_size_hint: None,
+            caller_hint: Some("context_condense"),
+            prefer_local: true,
+            max_cost_usd_per_call: Some(0.01),
+            cacheable_workload: false,
+            allow_free_in_performance_mode: false,
+            context_fill_ratio: None,
+        }
+    }
 }
 
 // ─── Outcome ────────────────────────────────────────────────────────────────
@@ -1103,6 +1122,24 @@ fn score_for_intent(m: &ModelSpec, intent: &SelectionIntent) -> f64 {
     if matches!(m.provider_type, ProviderType::VoxLocal) && m.capabilities.writes_vox {
         s += 0.1;
     }
+    if intent.caller_hint == Some("context_condense") {
+        let lower_id = m.id.to_ascii_lowercase();
+        let lower_slug = m.canonical_slug.to_ascii_lowercase();
+        if m.supported_parameters
+            .iter()
+            .any(|p| p.eq_ignore_ascii_case("context_condense"))
+            || lower_id.contains("condense")
+        {
+            s += 1.0;
+        } else if lower_id.contains("harness") || lower_slug.contains("harness") {
+            s += 0.4;
+        }
+        if m.strengths
+            .contains(&crate::models::StrengthTag::LongContext)
+        {
+            s += 0.2;
+        }
+    }
     // Tie-breaker: larger context.
     s += (m.capabilities.max_context as f64).log10().max(0.0) / 100.0;
     s
@@ -1438,6 +1475,27 @@ mod tests {
             SelectionReason::LocalOnly => {} // acceptable fallback
             other => panic!("expected Scored or LocalOnly, got {:?}", other),
         }
+    }
+
+    #[test]
+    fn context_condense_intent_prefers_local_condense_capable_model() {
+        let intent = SelectionIntent::context_condense();
+        assert_eq!(intent.caller_hint, Some("context_condense"));
+        assert_eq!(intent.task, TaskCategory::Parsing);
+        assert!(intent.prefer_local);
+        assert_eq!(intent.max_cost_usd_per_call, Some(0.01));
+
+        let mut registry = ModelRegistry::default();
+        let generic_local = key_gate_spec("ollama-generic", ProviderType::Ollama);
+        let mut harness_local = key_gate_spec("vox-mens-harness-4b", ProviderType::VoxLocal);
+        harness_local
+            .supported_parameters
+            .push("context_condense".to_string());
+        registry.register(generic_local);
+        registry.register(harness_local);
+
+        let chosen = select(&intent, &registry).expect("local candidate chosen");
+        assert_eq!(chosen.model_id, "vox-mens-harness-4b");
     }
 
     // ── Wave-14 adversarial tests ────────────────────────────────────────────

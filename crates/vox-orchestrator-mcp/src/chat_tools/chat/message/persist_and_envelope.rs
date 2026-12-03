@@ -542,6 +542,10 @@ pub(super) async fn persist_and_build_chat_envelope(
         "cost_provenance_tier": battery_tx.cost_receipt.tier,
         "privacy_posture": privacy_posture,
         "persisted_to_disk": persisted_to_disk,
+        "compaction_compacted": compaction_audit.compacted,
+        "compaction_summarizer_model": compaction_audit.summarizer_model,
+        "compaction_summarizer_fallback": compaction_audit.summarizer_fallback,
+        "compaction_prefix_stable": compaction_audit.prefix_stable,
     });
     let next_queued_follow_up = {
         let mut q = state.thread_run_queue.lock();

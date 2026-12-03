@@ -9,12 +9,12 @@
 
 - [x] **COMPACT-01**: All compaction goes through one `ContextCompactor` SSOT in `vox-orchestrator/src/compaction.rs` (evolving `CompactionEngine`); MCP chat (`conversation.rs`), `chat_compact_up_to` (`history.rs`), intra-turn masking (`context_and_memo.rs`) and task-note compaction (`runtime.rs`) become thin callers, unused `summary.rs` is deleted, and an `rg`/arch-check gate fails on any second masking or trim implementation.
 - [x] **COMPACT-02**: The trigger fires at a configurable fraction (default 80%) of the selected model's real context window from the model registry, minus reserved output tokens, using the provider's tokenizer when known; the GUI context meter shows the same numbers; a provider context-overflow error triggers one emergency compaction and a single retry.
-- [ ] **COMPACT-03**: When triggered, the dropped span is condensed into a structured anchored summary (sections: intent, decisions, files touched, open TODOs, errors/blockers) that is merged incrementally into the prior summary; a test proves facts from the first compaction survive a second.
+- [x] **COMPACT-03**: When triggered, the dropped span is condensed into a structured anchored summary (sections: intent, decisions, files touched, open TODOs, errors/blockers) that is merged incrementally into the prior summary; a test proves facts from the first compaction survive a second.
 - [x] **COMPACT-04**: Compaction keeps the system prompt + tool-definition prefix byte-identical and does not rewrite history below the trigger (tool-output masking runs only at compaction events); a test asserts prefix bytes are unchanged across turns below the trigger.
 - [x] **COMPACT-05**: Every turn is stored append-only (no 100-entry trim, no history overwrite); masked/compacted content is addressable by blake3 digest or turn id, and a `vox_context_fetch` MCP tool returns the original bytes.
-- [ ] **COMPACT-06**: Summarization calls `vox_actor_runtime::llm` with task class `context_condense` (selected by `models::select`, so a MENS spoke can serve it), stays within a configured token/latency budget, and falls back to deterministic extraction on failure or timeout.
-- [ ] **COMPACT-07**: `HookEvent::BeforeCompaction`/`AfterCompaction` fire and `MemoryManager::flush_before_compaction` runs on every compaction; `ConversationCompactionAudit` gains summarizer model, tokens in/out, latency, prefix-stable flag and fallback flag, emitted as telemetry and as a `compacted` trace event.
-- [ ] **COMPACT-08**: A maintainer can run `vox harness eval compaction` over fixed long transcripts with probe questions and task-continuation checks, comparing no-compaction vs compacted; CI gates probe recall and continuation success against a committed threshold.
+- [x] **COMPACT-06**: Summarization calls `vox_actor_runtime::llm` with task class `context_condense` (selected by `models::select`, so a MENS spoke can serve it), stays within a configured token/latency budget, and falls back to deterministic extraction on failure or timeout.
+- [x] **COMPACT-07**: `HookEvent::BeforeCompaction`/`AfterCompaction` fire and `MemoryManager::flush_before_compaction` runs on every compaction; `ConversationCompactionAudit` gains summarizer model, tokens in/out, latency, prefix-stable flag and fallback flag, emitted as telemetry and as a `compacted` trace event.
+- [x] **COMPACT-08**: A maintainer can run `vox harness eval compaction` over fixed long transcripts with probe questions and task-continuation checks, comparing no-compaction vs compacted; CI gates probe recall and continuation success against a committed threshold.
 
 ### 2. Append-Only Session Trace Log (`TRACE`)
 
@@ -71,12 +71,12 @@
 |-------------|-------|--------|
 | COMPACT-01 | Phase 576 | Complete |
 | COMPACT-02 | Phase 576 | Complete |
-| COMPACT-03 | Phase 577 | Pending |
+| COMPACT-03 | Phase 577 | Complete |
 | COMPACT-04 | Phase 576 | Complete |
 | COMPACT-05 | Phase 576 | Complete |
-| COMPACT-06 | Phase 577 | Pending |
-| COMPACT-07 | Phase 577 | Pending |
-| COMPACT-08 | Phase 577 | Pending |
+| COMPACT-06 | Phase 577 | Complete |
+| COMPACT-07 | Phase 577 | Complete |
+| COMPACT-08 | Phase 577 | Complete |
 | TRACE-01 | Phase 578 | Pending |
 | TRACE-02 | Phase 578 | Pending |
 | TRACE-03 | Phase 578 | Pending |

@@ -1155,15 +1155,17 @@ mod overflow_retry_tests {
 
         let (full, short) = vox_orchestrator::compute_context_blake3(&dropped_sample);
         let ctx_handle = state.orchestrator.context_handle();
-        let guard = ctx_handle.read().expect("read lock");
-        assert_eq!(
-            guard.get(&format!("context_cas:{full}")).as_deref(),
-            Some(dropped_sample.as_str())
-        );
-        assert_eq!(
-            guard.get(&format!("context_cas:{short}")).as_deref(),
-            Some(dropped_sample.as_str())
-        );
+        {
+            let guard = ctx_handle.read().expect("read lock");
+            assert_eq!(
+                guard.get(&format!("context_cas:{full}")).as_deref(),
+                Some(dropped_sample.as_str())
+            );
+            assert_eq!(
+                guard.get(&format!("context_cas:{short}")).as_deref(),
+                Some(dropped_sample.as_str())
+            );
+        }
         assert_eq!(server.received_requests().await.unwrap().len(), 2);
     }
 

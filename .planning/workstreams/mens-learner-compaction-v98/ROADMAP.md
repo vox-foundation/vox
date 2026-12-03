@@ -23,7 +23,7 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
 ## Phases
 
 - [x] **Phase 576: Compactor SSOT, Window-Aware Trigger, Lossless Turn Log & `vox-foundation` Namespace** - One `ContextCompactor`, real-window trigger + overflow retry, byte-stable prefix, append-only turns + `vox_context_fetch`, default HF namespace `vox-foundation` (`COMPACT-01`, `COMPACT-02`, `COMPACT-04`, `COMPACT-05`, `HUB-01`).
-- [ ] **Phase 577: Anchored Incremental Summaries, Compaction Hooks/Audit & Compaction Eval** - Structured anchored summary via `context_condense`, deterministic fallback, hooks + memory flush + audit fields, `vox harness eval compaction` CI gate (`COMPACT-03`, `COMPACT-06`, `COMPACT-07`, `COMPACT-08`).
+- [x] **Phase 577: Anchored Incremental Summaries, Compaction Hooks/Audit & Compaction Eval** - Structured anchored summary via `context_condense`, deterministic fallback, hooks + memory flush + audit fields, `vox harness eval compaction` CI gate (`COMPACT-03`, `COMPACT-06`, `COMPACT-07`, `COMPACT-08`).
 - [ ] **Phase 578: Append-Only `vox.trace_event.v1` Session Trace Log** - Additive schema, structured turn events incl. local MENS, provenance stamps, late `label` events, opt-in redacted capture + retention (`TRACE-01..05`).
 - [ ] **Phase 579: Frozen Held-Out Suites & Base Baselines** - `rust_bench` ≥ 80 and four new `harness` suites frozen in `HeldoutFirewall`, three bases scored (`RUST-06`, `HARN-05`, `HARN-06`).
 - [ ] **Phase 580: Automatic Session-Log Learner** - Deterministic episode builder, versioned labeling policy, fail-closed admission, transcript importer, sealed `TrainingRecordV2` snapshots (`LEARN-01..04`).
@@ -60,7 +60,7 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
   2. Summarization goes through `vox_actor_runtime::llm` with task class `context_condense` selected by `models::select`. It stays within the configured token/latency budget and falls back to deterministic extraction on injected failure or timeout, setting the fallback flag.
   3. Every compaction fires `HookEvent::BeforeCompaction`/`AfterCompaction` and calls `MemoryManager::flush_before_compaction`. `ConversationCompactionAudit` records summarizer model, tokens in/out, latency, prefix-stable flag and fallback flag, and emits them as telemetry and as a `compacted` trace event.
   4. `vox harness eval compaction` runs over committed long transcripts with probe questions and task-continuation checks, comparing no-compaction vs compacted. CI fails when probe recall or continuation success falls below the committed threshold.
-**Plans**: TBD
+**Plans**: 1 (`577-SUMMARY.md` — complete)
 
 ---
 
@@ -154,10 +154,10 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
 | `COMPACT-04` | One SOTA Context Compactor | Phase 576 | Complete |
 | `COMPACT-05` | One SOTA Context Compactor | Phase 576 | Complete |
 | `HUB-01` | `vox-foundation` Namespace & Publication | Phase 576 | Complete |
-| `COMPACT-03` | One SOTA Context Compactor | Phase 577 | Pending |
-| `COMPACT-06` | One SOTA Context Compactor | Phase 577 | Pending |
-| `COMPACT-07` | One SOTA Context Compactor | Phase 577 | Pending |
-| `COMPACT-08` | One SOTA Context Compactor | Phase 577 | Pending |
+| `COMPACT-03` | One SOTA Context Compactor | Phase 577 | Complete |
+| `COMPACT-06` | One SOTA Context Compactor | Phase 577 | Complete |
+| `COMPACT-07` | One SOTA Context Compactor | Phase 577 | Complete |
+| `COMPACT-08` | One SOTA Context Compactor | Phase 577 | Complete |
 | `TRACE-01` | Append-Only Session Trace Log | Phase 578 | Pending |
 | `TRACE-02` | Append-Only Session Trace Log | Phase 578 | Pending |
 | `TRACE-03` | Append-Only Session Trace Log | Phase 578 | Pending |
@@ -187,7 +187,7 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 576. Compactor SSOT, Window-Aware Trigger, Lossless Turn Log & `vox-foundation` Namespace | v9.8 | 1/1 | Complete | 2026-12-03 |
-| 577. Anchored Incremental Summaries, Compaction Hooks/Audit & Compaction Eval | v9.8 | 0/TBD | Not started | - |
+| 577. Anchored Incremental Summaries, Compaction Hooks/Audit & Compaction Eval | v9.8 | 1/1 | Complete | 2026-12-03 |
 | 578. Append-Only `vox.trace_event.v1` Session Trace Log | v9.8 | 0/TBD | Not started | - |
 | 579. Frozen Held-Out Suites & Base Baselines | v9.8 | 0/TBD | Not started | - |
 | 580. Automatic Session-Log Learner | v9.8 | 0/TBD | Not started | - |
