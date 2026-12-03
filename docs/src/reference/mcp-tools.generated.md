@@ -24,7 +24,7 @@ status: current
 
 Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../contracts/mcp/tool-registry.canonical.yaml).
 
-**Total tools:** 424
+**Total tools:** 425
 
 | Tool | Product Lane | Tier | HTTP Read Eligible | Description |
 |---|---|---|---|---|
@@ -137,6 +137,7 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_conflicts` | ai |  | No | List active file conflicts between agents. |
 | `vox_consensus_run` | ai |  | No | Fan a prompt out to 2-4 models (live inference when provider keys are configured), score each response, and synthesize a consensus answer. |
 | `vox_context_budget` | ai |  | No | Get the token budget status and summarize recommendation for an agent. |
+| `vox_context_fetch` | ai |  | No | Recover the original uncompacted content of a masked tool observation or compacted turn by BLAKE3 digest or turn id. |
 | `vox_context_handoff` | ai |  | No | Build a cross-provider context handoff package from a thread transcript and optionally append it to a target thread's history. |
 | `vox_cost_history` | ai |  | No | Get a time-series cost breakdown of operations. |
 | `vox_coverage_report` | app |  | No | Get code coverage report for a crate using cargo-llvm-cov. |

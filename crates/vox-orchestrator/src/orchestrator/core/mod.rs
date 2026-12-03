@@ -173,7 +173,6 @@ impl crate::orchestrator::Orchestrator {
                 );
                 bm
             })),
-            summary_manager: Arc::new(RwLock::new(crate::summary::SummaryManager::new())),
             models: Arc::new(RwLock::new(crate::models::ModelRegistry::new())),
             bulletin,
             agents,

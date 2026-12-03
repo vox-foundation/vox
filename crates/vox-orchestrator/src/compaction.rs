@@ -85,12 +85,37 @@ impl Default for CompactionConfig {
 impl CompactionConfig {
     /// Returns the token count at which compaction should trigger.
     pub fn trigger_at(&self) -> usize {
-        ((self.max_context_tokens as f64) * self.compaction_threshold) as usize
+        (((self.max_context_tokens as f64) * self.compaction_threshold).floor() as usize)
+            .saturating_sub(self.reserved_tokens)
     }
 
     /// Returns the usable token budget (max − reserved).
     pub fn usable_budget(&self) -> usize {
         self.max_context_tokens.saturating_sub(self.reserved_tokens)
+    }
+
+    /// Build a [`CompactionConfig`] calibrated for a model's context window size.
+    #[must_use]
+    pub fn for_model_window(
+        max_context_tokens: usize,
+        reserved_tokens: usize,
+        compaction_threshold: f64,
+        strategy: CompactionStrategy,
+    ) -> Self {
+        let max_ctx = max_context_tokens.max(1_024);
+        let reserved = reserved_tokens.min(max_ctx / 2);
+        let thresh = compaction_threshold.clamp(0.10, 0.98);
+        let usable = max_ctx.saturating_sub(reserved);
+        Self {
+            max_context_tokens: max_ctx,
+            reserved_tokens: reserved,
+            compaction_threshold: thresh,
+            min_viable_tokens: (usable / 10).clamp(64, 2_000),
+            strategy,
+            head_preserve_tokens: (max_ctx / 16).clamp(128, 4_000),
+            tail_preserve_tokens: (usable / 2).clamp(256, 24_000),
+            complexity_token_weight: default_complexity_token_weight(),
+        }
     }
 }
 
@@ -105,7 +130,7 @@ pub struct Turn {
     pub role: String,
     /// Raw text content.
     pub content: String,
-    /// Estimated token count. Fill with [`CompactionEngine::estimate_tokens`].
+    /// Estimated token count. Fill with [`ContextCompactor::estimate_tokens`].
     pub token_estimate: usize,
 }
 
@@ -113,7 +138,7 @@ impl Turn {
     /// Create a turn with an estimated token count.
     pub fn new(role: impl Into<String>, content: impl Into<String>) -> Self {
         let content = content.into();
-        let token_estimate = CompactionEngine::estimate_tokens(&content);
+        let token_estimate = ContextCompactor::estimate_tokens(&content);
         Self {
             role: role.into(),
             content,
@@ -168,15 +193,65 @@ pub enum CompactionError {
 }
 
 // ---------------------------------------------------------------------------
-// CompactionEngine
+// ArchivedContextBlob / CompactionPassOutcome / ContextCompactor Helpers
+// ---------------------------------------------------------------------------
+
+/// Content-addressed blob emitted whenever a tool observation or conversation turn is
+/// masked or dropped so callers can persist lossless backups.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArchivedContextBlob {
+    pub blake3_full: String,
+    pub blake3_short: String,
+    pub turn_id: Option<String>,
+    pub role: String,
+    pub content: String,
+}
+
+/// Full outcome of a unified [`ContextCompactor::compact_messages`] pass.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CompactionPassOutcome {
+    pub result: CompactionResult,
+    pub observations_masked: usize,
+    pub observation_tokens_saved: usize,
+    pub prefix_stable: bool,
+    pub archived_blobs: Vec<ArchivedContextBlob>,
+    pub cache_signal: crate::cache_predictor::CacheSignal,
+}
+
+/// Compute full and 16-char short BLAKE3 hex digests for context archival.
+#[must_use]
+pub fn compute_context_blake3(content: &str) -> (String, String) {
+    let full = vox_crypto::hex_encode(&vox_crypto::secure_hash(content.as_bytes()));
+    let short = full[..16.min(full.len())].to_string();
+    (full, short)
+}
+
+/// Returns `true` if `err` indicates an upstream model context-window overflow error.
+#[must_use]
+pub fn is_context_overflow_error(err: &str) -> bool {
+    let lower = err.to_ascii_lowercase();
+    lower.contains("context_length_exceeded")
+        || lower.contains("maximum context length")
+        || lower.contains("context window")
+        || lower.contains("too many tokens")
+        || lower.contains("prompt is too long")
+        || lower.contains("input token count exceeds")
+        || lower.contains("exceeds the maximum number of tokens")
+}
+
+// ---------------------------------------------------------------------------
+// ContextCompactor
 // ---------------------------------------------------------------------------
 
 /// Manages context window usage and trims conversation history when required.
-pub struct CompactionEngine {
+pub struct ContextCompactor {
     config: CompactionConfig,
 }
 
-impl CompactionEngine {
+/// Backwards-compatible type alias for [`ContextCompactor`].
+pub type CompactionEngine = ContextCompactor;
+
+impl ContextCompactor {
     /// Create with explicit config.
     pub fn new(config: CompactionConfig) -> Self {
         Self { config }
@@ -190,6 +265,11 @@ impl CompactionEngine {
     /// tiktoken-compatible BPE token estimator.
     pub fn estimate_tokens(text: &str) -> usize {
         crate::context::token_optimization::count_tokens(text)
+    }
+
+    /// Model-aware tiktoken-compatible BPE token estimator.
+    pub fn estimate_tokens_for_model(text: &str, model_id: Option<&str>) -> usize {
+        crate::context::token_optimization::count_tokens_for_model(text, model_id)
     }
 
     /// Returns `true` if current token usage warrants compaction.
@@ -376,7 +456,7 @@ impl CompactionEngine {
     }
 }
 
-impl Default for CompactionEngine {
+impl Default for ContextCompactor {
     fn default() -> Self {
         Self::new(CompactionConfig::default())
     }
@@ -456,29 +536,47 @@ impl SessionWorkingMemory {
     }
 }
 
-impl CompactionEngine {
-    /// SWE-agent-style observation masking (`SOTA-SPEED-03`):
-    /// Collapses verbose read-only tool observations older than `keep_recent_turns` into
+impl ContextCompactor {
+    /// SWE-agent-style observation masking (`SOTA-SPEED-03`) with lossless CAS blob emission:
+    /// Collapses stale verbose tool observations older than `keep_recent_turns` into
     /// 1-line content-addressed `blake3` receipts while keeping prefix turns block-aligned
     /// for high KV/prompt-cache hit ratios (`CachePrediction::Hit`).
     ///
-    /// Returns `(masked_turns, tokens_saved, cache_signal)`.
+    /// Returns `(masked_turns, observations_masked, tokens_saved, cache_signal, archived_blobs)`.
     #[must_use]
-    pub fn mask_stale_tool_observations(
+    pub fn mask_stale_tool_observations_with_blobs(
         history: &[Turn],
         keep_recent_turns: usize,
-    ) -> (Vec<Turn>, usize, crate::cache_predictor::CacheSignal) {
+    ) -> (
+        Vec<Turn>,
+        usize,
+        usize,
+        crate::cache_predictor::CacheSignal,
+        Vec<ArchivedContextBlob>,
+    ) {
         let cutoff = history.len().saturating_sub(keep_recent_turns);
         let turn_tokens = |t: &Turn| -> usize { t.token_estimate.max(t.content.len() / 4) };
         let tokens_before: usize = history.iter().map(turn_tokens).sum();
+
+        let is_maskable = |t: &Turn| -> bool {
+            let not_already = !t.content.starts_with("[Collapsed tool observation:")
+                && !t.content.starts_with("[cleared to save context");
+            not_already
+                && ((t.role == "tool" && t.content.len() > 160)
+                    || (t.content.starts_with("[TURN TOOL LEDGER:") && t.content.len() > 160)
+                    || (t.role == "assistant"
+                        && t.content.len() > 240
+                        && (t.content.starts_with('{') || t.content.contains("\"success\":"))))
+        };
+
         let mut masked = Vec::with_capacity(history.len());
+        let mut archived_blobs = Vec::new();
+        let mut observations_masked = 0usize;
         let mut prefix_tokens = 0u32;
 
         for (idx, turn) in history.iter().enumerate() {
-            if idx < cutoff && turn.role == "tool" && turn.content.len() > 160 {
-                let digest_hex =
-                    vox_crypto::hex_encode(&vox_crypto::secure_hash(turn.content.as_bytes()));
-                let short_hash = &digest_hex[..16.min(digest_hex.len())];
+            if idx < cutoff && is_maskable(turn) {
+                let (blake3_full, blake3_short) = compute_context_blake3(&turn.content);
                 let preview: String = turn
                     .content
                     .chars()
@@ -486,10 +584,18 @@ impl CompactionEngine {
                     .map(|c| if c == '\n' || c == '\r' { ' ' } else { c })
                     .collect();
                 let summary = format!(
-                    "[Collapsed tool observation: len={}B, blake3={short_hash}, preview=\"{preview}...\"]",
+                    "[Collapsed tool observation: len={}B, blake3={blake3_short}, preview=\"{preview}...\"]",
                     turn.content.len()
                 );
-                let new_turn = Turn::new("tool", summary);
+                archived_blobs.push(ArchivedContextBlob {
+                    blake3_full,
+                    blake3_short,
+                    turn_id: None,
+                    role: turn.role.clone(),
+                    content: turn.content.clone(),
+                });
+                let new_turn = Turn::new(turn.role.clone(), summary);
+                observations_masked += 1;
                 prefix_tokens = prefix_tokens.saturating_add(turn_tokens(&new_turn) as u32);
                 masked.push(new_turn);
             } else {
@@ -506,7 +612,355 @@ impl CompactionEngine {
             prefix_overlap_tokens: prefix_tokens,
             total_context_tokens: tokens_after as u32,
         };
+        (
+            masked,
+            observations_masked,
+            tokens_saved,
+            cache_signal,
+            archived_blobs,
+        )
+    }
+
+    /// SWE-agent-style observation masking (`SOTA-SPEED-03`):
+    /// Collapses verbose read-only tool observations older than `keep_recent_turns` into
+    /// 1-line content-addressed `blake3` receipts while keeping prefix turns block-aligned
+    /// for high KV/prompt-cache hit ratios (`CachePrediction::Hit`).
+    ///
+    /// Returns `(masked_turns, tokens_saved, cache_signal)`.
+    #[must_use]
+    pub fn mask_stale_tool_observations(
+        history: &[Turn],
+        keep_recent_turns: usize,
+    ) -> (Vec<Turn>, usize, crate::cache_predictor::CacheSignal) {
+        let (masked, _count, tokens_saved, cache_signal, _blobs) =
+            Self::mask_stale_tool_observations_with_blobs(history, keep_recent_turns);
         (masked, tokens_saved, cache_signal)
+    }
+
+    /// Cap an oversized tool output to head + tail + optional AST skeleton + BLAKE3 receipt,
+    /// returning `(bounded_content, estimated_tokens_saved, archived_blob)`.
+    #[must_use]
+    pub fn cap_oversized_tool_output(
+        tool_name: &str,
+        content: &str,
+        max_chars: usize,
+        ast_skeleton: Option<&str>,
+    ) -> (String, usize, Option<ArchivedContextBlob>) {
+        if content.len() <= max_chars {
+            return (content.to_string(), 0, None);
+        }
+        let before_tokens = Self::estimate_tokens(content).max(content.len() / 4);
+        let head_target = (max_chars.saturating_mul(53) / 100).min(3_200);
+        let tail_target = max_chars.saturating_mul(36) / 100;
+        let mut head_end = head_target.min(content.len());
+        while head_end > 0 && !content.is_char_boundary(head_end) {
+            head_end -= 1;
+        }
+        let mut tail_start = content.len().saturating_sub(tail_target).max(head_end);
+        while tail_start < content.len() && !content.is_char_boundary(tail_start) {
+            tail_start += 1;
+        }
+        let omitted = tail_start.saturating_sub(head_end);
+        let (blake3_full, blake3_short) = compute_context_blake3(content);
+        let ast_skeleton_block = ast_skeleton
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| format!("\n[OMITTED REGION AST SKELETON]:\n{s}"))
+            .unwrap_or_default();
+        let capped = format!(
+            "{}\n...[INTRA-TURN TOOL OUTPUT CAPPED: tool={tool_name}, omitted_chars={omitted}, blake3={blake3_short}]{ast_skeleton_block}...\n{}",
+            &content[..head_end],
+            &content[tail_start..]
+        );
+        let after_tokens = Self::estimate_tokens(&capped).max(capped.len() / 4);
+        let saved = before_tokens.saturating_sub(after_tokens);
+        let blob = ArchivedContextBlob {
+            blake3_full,
+            blake3_short,
+            turn_id: None,
+            role: "tool".to_string(),
+            content: content.to_string(),
+        };
+        (capped, saved, Some(blob))
+    }
+
+    /// Mask stale intra-turn `role == "tool"` turns from `>= 2` iterations ago,
+    /// returning `(masked_turns, masked_count, tokens_saved, archived_blobs)`.
+    #[must_use]
+    pub fn mask_stale_intraturn_turns(
+        turns: &[Turn],
+        tool_msg_iterations: &[(usize, usize, String)],
+        current_iteration: usize,
+    ) -> (Vec<Turn>, usize, usize, Vec<ArchivedContextBlob>) {
+        let mut masked_turns = turns.to_vec();
+        let mut masked_count = 0usize;
+        let mut tokens_saved = 0usize;
+        let mut archived_blobs = Vec::new();
+
+        for (msg_idx, iter_idx, tool_name) in tool_msg_iterations {
+            if *iter_idx + 2 > current_iteration {
+                continue;
+            }
+            let Some(turn) = masked_turns.get_mut(*msg_idx) else {
+                continue;
+            };
+            if turn.role != "tool"
+                || turn.content.len() <= 360
+                || turn
+                    .content
+                    .starts_with("[INTRA-TURN TOOL OBSERVATION MASKED:")
+                || turn.content.starts_with("[Collapsed tool observation:")
+            {
+                continue;
+            }
+            let before_tokens = turn.token_estimate.max(turn.content.len() / 4);
+            let (blake3_full, blake3_short) = compute_context_blake3(&turn.content);
+            let mut preview_end = 140.min(turn.content.len());
+            while preview_end > 0 && !turn.content.is_char_boundary(preview_end) {
+                preview_end -= 1;
+            }
+            let preview = turn.content[..preview_end].replace(['\n', '\r'], " ");
+            let replacement = format!(
+                "[INTRA-TURN TOOL OBSERVATION MASKED: tool={tool_name}, iter={iter_idx}, blake3={blake3_short}] {preview}..."
+            );
+            let after_tokens = Self::estimate_tokens(&replacement).max(replacement.len() / 4);
+            if before_tokens > after_tokens {
+                archived_blobs.push(ArchivedContextBlob {
+                    blake3_full,
+                    blake3_short,
+                    turn_id: None,
+                    role: turn.role.clone(),
+                    content: turn.content.clone(),
+                });
+                *turn = Turn::new(turn.role.clone(), replacement);
+                masked_count += 1;
+                tokens_saved += before_tokens - after_tokens;
+            }
+        }
+
+        (masked_turns, masked_count, tokens_saved, archived_blobs)
+    }
+
+    /// Unified single-source-of-truth compaction pass over `history`.
+    ///
+    /// Preserves the leading static `"system"` prefix verbatim (`prefix_stable == true`),
+    /// applies observation masking before trimming, optionally pins `working_memory` strictly
+    /// after the immutable system prefix, emits CAS [`ArchivedContextBlob`]s for masked/dropped
+    /// turns, and supports forced emergency shrinkage on upstream context-overflow errors.
+    pub fn compact_messages(
+        &self,
+        history: &[Turn],
+        keep_recent_tool_turns: usize,
+        working_memory: Option<&SessionWorkingMemory>,
+        force_emergency: bool,
+    ) -> Result<CompactionPassOutcome, CompactionError> {
+        let tokens_before = Self::count_tokens(history);
+
+        if !force_emergency && !self.should_compact(tokens_before) {
+            return Ok(CompactionPassOutcome {
+                result: CompactionResult {
+                    retained_turns: history.to_vec(),
+                    dropped_turns: Vec::new(),
+                    dropped_count: 0,
+                    tokens_before,
+                    tokens_after: tokens_before,
+                    compacted: false,
+                },
+                observations_masked: 0,
+                observation_tokens_saved: 0,
+                prefix_stable: true,
+                archived_blobs: Vec::new(),
+                cache_signal: crate::cache_predictor::CacheSignal {
+                    prefix_overlap_tokens: tokens_before as u32,
+                    total_context_tokens: tokens_before as u32,
+                },
+            });
+        }
+
+        let prefix_end = history
+            .iter()
+            .position(|t| t.role != "system")
+            .unwrap_or(history.len());
+        let immutable_prefix = &history[..prefix_end];
+        let prefix_head_tokens = Self::count_tokens(immutable_prefix) as u32;
+
+        let (masked_body, obs_count, obs_saved, mut cache_signal, mut archived_blobs) =
+            Self::mask_stale_tool_observations_with_blobs(
+                &history[prefix_end..],
+                keep_recent_tool_turns,
+            );
+
+        cache_signal.prefix_overlap_tokens = cache_signal
+            .prefix_overlap_tokens
+            .saturating_add(prefix_head_tokens);
+        cache_signal.total_context_tokens = cache_signal
+            .total_context_tokens
+            .saturating_add(prefix_head_tokens);
+
+        let mut combined = Vec::with_capacity(history.len() + 1);
+        combined.extend_from_slice(immutable_prefix);
+        combined.extend(masked_body);
+
+        let tokens_after_mask = Self::count_tokens(&combined);
+        if !force_emergency
+            && !self.should_compact(tokens_after_mask)
+            && tokens_after_mask <= self.config.usable_budget()
+        {
+            if let Some(anchor) =
+                working_memory.and_then(SessionWorkingMemory::to_pinned_system_turn)
+            {
+                if !combined
+                    .iter()
+                    .any(|t| t.role == "system" && t.content == anchor.content)
+                {
+                    combined.insert(prefix_end, anchor);
+                }
+            }
+            let tokens_after = Self::count_tokens(&combined);
+            cache_signal.total_context_tokens = tokens_after as u32;
+            return Ok(CompactionPassOutcome {
+                result: CompactionResult {
+                    retained_turns: combined,
+                    dropped_turns: Vec::new(),
+                    dropped_count: 0,
+                    tokens_before,
+                    tokens_after,
+                    compacted: obs_count > 0 || force_emergency,
+                },
+                observations_masked: obs_count,
+                observation_tokens_saved: obs_saved,
+                prefix_stable: true,
+                archived_blobs,
+                cache_signal,
+            });
+        }
+
+        let body = &combined[prefix_end..];
+        let mut keep_in_body = std::collections::HashSet::new();
+        if force_emergency {
+            let target_tail = (self.config.tail_preserve_tokens / 2).max(256);
+            for (i, t) in body.iter().enumerate() {
+                if t.role == "system" {
+                    keep_in_body.insert(i);
+                }
+            }
+            let mut accumulated = 0usize;
+            for (i, t) in body.iter().enumerate().rev() {
+                if t.role == "system" {
+                    continue;
+                }
+                if accumulated + t.token_estimate <= target_tail {
+                    accumulated += t.token_estimate;
+                    keep_in_body.insert(i);
+                } else {
+                    break;
+                }
+            }
+            let non_sys_indices: Vec<usize> = body
+                .iter()
+                .enumerate()
+                .filter_map(|(i, t)| (t.role != "system").then_some(i))
+                .collect();
+            if non_sys_indices.len() >= 2 {
+                let min_drop = non_sys_indices.len() / 2;
+                let max_keep = non_sys_indices.len().saturating_sub(min_drop);
+                let kept_non_sys = non_sys_indices
+                    .iter()
+                    .filter(|i| keep_in_body.contains(i))
+                    .count();
+                if kept_non_sys > max_keep {
+                    let excess = kept_non_sys - max_keep;
+                    let mut dropped_extra = 0usize;
+                    for &idx in &non_sys_indices {
+                        if dropped_extra >= excess {
+                            break;
+                        }
+                        if keep_in_body.remove(&idx) {
+                            dropped_extra += 1;
+                        }
+                    }
+                }
+            }
+        } else {
+            keep_in_body = match self.config.strategy {
+                CompactionStrategy::Aggressive => self.trim_aggressive(body),
+                CompactionStrategy::Balanced => self.trim_balanced(body),
+                CompactionStrategy::Conservative => {
+                    let trigger = self.config.trigger_at();
+                    let mut keep: std::collections::HashSet<usize> = (0..body.len()).collect();
+                    let mut total = Self::count_tokens(&combined);
+                    let preserve_head = usize::from(prefix_end == 0);
+                    let preserve_tail = 2usize;
+                    let mut lo = preserve_head;
+                    while total >= trigger && lo < body.len().saturating_sub(preserve_tail) {
+                        if body[lo].role == "system" {
+                            lo += 1;
+                            continue;
+                        }
+                        if keep.remove(&lo) {
+                            total = total.saturating_sub(body[lo].token_estimate);
+                        }
+                        lo += 1;
+                    }
+                    keep
+                }
+            };
+        }
+
+        let mut retained_turns = Vec::with_capacity(prefix_end + keep_in_body.len() + 1);
+        retained_turns.extend_from_slice(immutable_prefix);
+        let mut dropped_turns = Vec::with_capacity(body.len().saturating_sub(keep_in_body.len()));
+
+        for (i, t) in body.iter().enumerate() {
+            if keep_in_body.contains(&i) {
+                retained_turns.push(t.clone());
+            } else {
+                let (blake3_full, blake3_short) = compute_context_blake3(&t.content);
+                archived_blobs.push(ArchivedContextBlob {
+                    blake3_full,
+                    blake3_short,
+                    turn_id: None,
+                    role: t.role.clone(),
+                    content: t.content.clone(),
+                });
+                dropped_turns.push(t.clone());
+            }
+        }
+
+        if let Some(anchor) = working_memory.and_then(SessionWorkingMemory::to_pinned_system_turn) {
+            if !retained_turns
+                .iter()
+                .any(|t| t.role == "system" && t.content == anchor.content)
+            {
+                retained_turns.insert(prefix_end, anchor);
+            }
+        }
+
+        let tokens_after = Self::count_tokens(&retained_turns);
+        if !force_emergency {
+            self.guard(tokens_after)?;
+        }
+
+        let dropped_count = dropped_turns.len();
+        let compacted = obs_count > 0 || dropped_count > 0 || force_emergency;
+        cache_signal.prefix_overlap_tokens = prefix_head_tokens;
+        cache_signal.total_context_tokens = tokens_after as u32;
+
+        Ok(CompactionPassOutcome {
+            result: CompactionResult {
+                retained_turns,
+                dropped_turns,
+                dropped_count,
+                tokens_before,
+                tokens_after,
+                compacted,
+            },
+            observations_masked: obs_count,
+            observation_tokens_saved: obs_saved,
+            prefix_stable: true,
+            archived_blobs,
+            cache_signal,
+        })
     }
 
     /// Compact `history` while masking stale tool observations and injecting `working_memory`
@@ -795,7 +1249,7 @@ mod tests {
             compaction_threshold: 0.8,
             ..Default::default()
         };
-        assert_eq!(cfg.trigger_at(), 80_000);
+        assert_eq!(cfg.trigger_at(), 70_000);
     }
 
     #[test]
@@ -951,5 +1405,189 @@ mod tests {
             up_to.retained_turns[0].thought_signature.as_deref(),
             Some("gemini-sig-alpha")
         );
+    }
+
+    #[test]
+    fn for_model_window_clamps_and_scales_budgets() {
+        let cfg =
+            CompactionConfig::for_model_window(200_000, 16_000, 0.85, CompactionStrategy::Balanced);
+        assert_eq!(cfg.max_context_tokens, 200_000);
+        assert_eq!(cfg.reserved_tokens, 16_000);
+        assert_eq!(cfg.head_preserve_tokens, 4_000);
+        assert_eq!(cfg.tail_preserve_tokens, 24_000);
+        assert_eq!(cfg.min_viable_tokens, 2_000);
+        assert_eq!(cfg.trigger_at(), 154_000);
+
+        let tiny =
+            CompactionConfig::for_model_window(256, 10_000, 0.01, CompactionStrategy::Aggressive);
+        assert_eq!(tiny.max_context_tokens, 1_024);
+        assert_eq!(tiny.reserved_tokens, 512);
+        assert!((tiny.compaction_threshold - 0.10).abs() < f64::EPSILON);
+        assert_eq!(tiny.head_preserve_tokens, 128);
+        assert_eq!(tiny.tail_preserve_tokens, 256);
+        assert_eq!(tiny.min_viable_tokens, 64);
+    }
+
+    #[test]
+    fn compact_messages_below_trigger_is_verbatim_noop() {
+        let compactor = ContextCompactor::default();
+        let history = vec![
+            Turn::new("system", "System prefix"),
+            Turn::new("user", "Hello"),
+            Turn::new("assistant", "Hi there"),
+        ];
+        let outcome = compactor
+            .compact_messages(&history, 2, None, false)
+            .expect("compact_messages");
+        assert!(!outcome.result.compacted);
+        assert_eq!(outcome.result.retained_turns, history);
+        assert!(outcome.result.dropped_turns.is_empty());
+        assert_eq!(outcome.observations_masked, 0);
+        assert!(outcome.archived_blobs.is_empty());
+        assert!(outcome.prefix_stable);
+    }
+
+    #[test]
+    fn compact_messages_above_trigger_preserves_prefix_and_emits_cas_blobs() {
+        let cfg = CompactionConfig {
+            max_context_tokens: 450,
+            reserved_tokens: 50,
+            compaction_threshold: 0.4, // trigger at 130
+            min_viable_tokens: 20,
+            strategy: CompactionStrategy::Aggressive,
+            head_preserve_tokens: 40,
+            tail_preserve_tokens: 100,
+            complexity_token_weight: 32,
+        };
+        let compactor = ContextCompactor::new(cfg);
+
+        let mut wm = SessionWorkingMemory::new();
+        wm.record_turn_artifact("rust_workspace", "src/lib.rs", "pub fn ok() {}");
+
+        let sys_prefix = Turn::new("system", "Immutable static system instructions.");
+        let mut history = vec![sys_prefix.clone()];
+        for i in 0..8 {
+            history.push(Turn::new("user", format!("Inspect item {i} in workspace")));
+            history.push(Turn::new(
+                "tool",
+                format!(
+                    "{{\"tool\":\"read\",\"i\":{i},\"body\":\"{}\"}}",
+                    "data ".repeat(50)
+                ),
+            ));
+            history.push(Turn::new(
+                "assistant",
+                format!("Finished item {i} inspection."),
+            ));
+        }
+
+        let outcome = compactor
+            .compact_messages(&history, 2, Some(&wm), false)
+            .expect("compact_messages");
+        assert!(outcome.result.compacted);
+        assert!(outcome.prefix_stable);
+        assert_eq!(outcome.result.retained_turns[0], sys_prefix);
+        assert_eq!(outcome.result.retained_turns[1].role, "system");
+        assert!(
+            outcome.result.retained_turns[1]
+                .content
+                .contains("[SESSION WORKING MEMORY")
+        );
+        assert!(!outcome.archived_blobs.is_empty());
+        for blob in &outcome.archived_blobs {
+            let (expected_full, expected_short) = compute_context_blake3(&blob.content);
+            assert_eq!(blob.blake3_full, expected_full);
+            assert_eq!(blob.blake3_short, expected_short);
+        }
+    }
+
+    #[test]
+    fn compact_messages_emergency_always_shrinks_and_skips_min_viable_guard() {
+        let cfg = CompactionConfig {
+            max_context_tokens: 100_000,
+            reserved_tokens: 10_000,
+            compaction_threshold: 0.8,
+            min_viable_tokens: 99_000, // would fail normal guard!
+            strategy: CompactionStrategy::Conservative,
+            head_preserve_tokens: 1_000,
+            tail_preserve_tokens: 10_000,
+            complexity_token_weight: 32,
+        };
+        let compactor = ContextCompactor::new(cfg);
+
+        let history = vec![
+            Turn::new("system", "Static system prompt."),
+            Turn::new("user", "Turn 1: check config"),
+            Turn::new("assistant", "Turn 1 done"),
+            Turn::new("user", "Turn 2: check tests"),
+            Turn::new("assistant", "Turn 2 done"),
+            Turn::new("user", "Turn 3: fix error"),
+            Turn::new("assistant", "Turn 3 done"),
+        ];
+
+        let outcome = compactor
+            .compact_messages(&history, 2, None, true)
+            .expect("emergency compaction must skip min_viable_tokens guard");
+        assert!(outcome.result.compacted);
+        assert!(outcome.prefix_stable);
+        assert_eq!(outcome.result.retained_turns[0], history[0]);
+        assert!(outcome.result.dropped_count >= 3);
+        assert!(outcome.result.tokens_after < outcome.result.tokens_before);
+        assert_eq!(outcome.archived_blobs.len(), outcome.result.dropped_count);
+    }
+
+    #[test]
+    fn is_context_overflow_error_detects_provider_messages() {
+        assert!(is_context_overflow_error(
+            "OpenAI error: context_length_exceeded for model"
+        ));
+        assert!(is_context_overflow_error(
+            "This model's maximum context length is 128000 tokens"
+        ));
+        assert!(is_context_overflow_error(
+            "Anthropic: prompt is too long: 210000 tokens > 200000 maximum"
+        ));
+        assert!(is_context_overflow_error(
+            "Gemini: The input token count exceeds the maximum number of tokens allowed"
+        ));
+        assert!(is_context_overflow_error(
+            "Request exceeds Context Window limit; Too Many Tokens"
+        ));
+        assert!(!is_context_overflow_error("rate limit exceeded (429)"));
+    }
+
+    #[test]
+    fn cap_oversized_tool_output_and_mask_intraturn_emit_blobs() {
+        let big = "alpha beta gamma delta ".repeat(400);
+        let (capped, saved, blob) = ContextCompactor::cap_oversized_tool_output(
+            "vox_read_file",
+            &big,
+            1_000,
+            Some("fn demo()"),
+        );
+        assert!(saved > 0);
+        assert!(capped.contains("[INTRA-TURN TOOL OUTPUT CAPPED: tool=vox_read_file"));
+        assert!(capped.contains("[OMITTED REGION AST SKELETON]:\nfn demo()"));
+        let blob = blob.expect("blob emitted");
+        assert_eq!(blob.content, big);
+
+        let turns = vec![
+            Turn::new("user", "Read two files"),
+            Turn::new("tool", "z".repeat(500)),
+            Turn::new("assistant", "Thinking"),
+            Turn::new("tool", "y".repeat(500)),
+        ];
+        let tool_iters = vec![(1, 0, "read_a".to_string()), (3, 2, "read_b".to_string())];
+        let (masked, count, saved_intra, blobs) =
+            ContextCompactor::mask_stale_intraturn_turns(&turns, &tool_iters, 2);
+        assert_eq!(count, 1);
+        assert!(saved_intra > 0);
+        assert_eq!(blobs.len(), 1);
+        assert!(
+            masked[1]
+                .content
+                .starts_with("[INTRA-TURN TOOL OBSERVATION MASKED: tool=read_a, iter=0")
+        );
+        assert_eq!(masked[3].content, turns[3].content);
     }
 }

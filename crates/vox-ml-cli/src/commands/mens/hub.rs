@@ -43,7 +43,7 @@ pub enum HubAction {
         /// Version tag (`v2`), branch, or commit. Default: the latest `v<N>` tag.
         #[arg(long)]
         revision: Option<String>,
-        /// Hugging Face namespace (`VOX_MENS_HF_NAMESPACE` fallback).
+        /// Hugging Face namespace (`VOX_MENS_HF_NAMESPACE`, or `vox-foundation` fallback).
         #[arg(long)]
         namespace: Option<String>,
         /// Accept an adapter published without passing gate receipts (`ungated`).
@@ -55,7 +55,7 @@ pub enum HubAction {
     },
     /// Report Hub versus local ladder state, including version tags. Never uploads.
     Verify {
-        /// Hugging Face namespace (`VOX_MENS_HF_NAMESPACE` fallback).
+        /// Hugging Face namespace (`VOX_MENS_HF_NAMESPACE`, or `vox-foundation` fallback).
         #[arg(long)]
         namespace: Option<String>,
         /// Emit JSON instead of a formatted table.
@@ -67,7 +67,7 @@ pub enum HubAction {
     /// Always renders every model card and the index into `mens/runs/hub_cards/` from the
     /// run records. Without `--push` nothing is uploaded, so that is the dry run.
     Sync {
-        /// Hugging Face namespace (`VOX_MENS_HF_NAMESPACE` fallback).
+        /// Hugging Face namespace (`VOX_MENS_HF_NAMESPACE`, or `vox-foundation` fallback).
         #[arg(long)]
         namespace: Option<String>,
         /// Upload local adapters (`local_only` / `diverged`) and refresh `<namespace>/vox-mens-index`.
@@ -100,7 +100,7 @@ pub enum HubAction {
     },
     /// Render and optionally `--push` model cards, generated visuals (`assets/`), and `vox-mens-index` without uploading weights.
     Cards {
-        /// Hugging Face namespace (`VOX_MENS_HF_NAMESPACE` fallback).
+        /// Hugging Face namespace (`VOX_MENS_HF_NAMESPACE`, or `vox-foundation` fallback).
         #[arg(long)]
         namespace: Option<String>,
         /// Upload updated cards, generated `assets/`, `vox-mens-index`, and HF Collection metadata (no weights).
@@ -133,7 +133,7 @@ pub enum HubAction {
         /// Output staging directory (`mens/runs/hub_datasets/<slug>` by default).
         #[arg(long)]
         stage_dir: Option<PathBuf>,
-        /// Hugging Face namespace (`VOX_MENS_HF_NAMESPACE` fallback).
+        /// Hugging Face namespace (`VOX_MENS_HF_NAMESPACE`, or `vox-foundation` fallback).
         #[arg(long)]
         namespace: Option<String>,
         /// Create repo as private when pushing.
@@ -143,6 +143,24 @@ pub enum HubAction {
         #[arg(long, default_value_t = false)]
         push: bool,
     },
+}
+
+/// Resolve the HF namespace for CLI hub commands: `--namespace`, then `VOX_MENS_HF_NAMESPACE`,
+/// defaulting to [`vox_populi::mens::hub_repo::DEFAULT_NAMESPACE`] (`"vox-foundation"`).
+#[cfg(any(feature = "gpu", feature = "mens-hf-hub"))]
+fn resolve_cli_namespace_with_env(
+    namespace: Option<&str>,
+    env_namespace: Option<&str>,
+) -> Result<String> {
+    let cli_ns = namespace.map(str::trim).filter(|s| !s.is_empty());
+    let env_ns = env_namespace.map(str::trim).filter(|s| !s.is_empty());
+    vox_populi::mens::hub_repo::resolve_namespace_or_default(cli_ns.or(env_ns))
+}
+
+#[cfg(any(feature = "gpu", feature = "mens-hf-hub"))]
+fn resolve_cli_namespace(namespace: Option<&str>) -> Result<String> {
+    let env_ns = std::env::var(vox_populi::mens::hub_repo::NAMESPACE_ENV).ok();
+    resolve_cli_namespace_with_env(namespace, env_ns.as_deref())
 }
 
 /// `--cards-only` never downloads and never publishes ungated weights.
@@ -327,11 +345,12 @@ pub async fn run_hub(action: HubAction) -> Result<()> {
             if let Some(sp) = spoke.as_deref() {
                 vox_populi::mens::hub_repo::spoke_rel_dir(sp)?;
             }
+            let ns = resolve_cli_namespace(namespace.as_deref())?;
             let workspace_root = vox_corpus::training::contract::find_workspace_root();
             let dir = vox_populi::mens::hub_sync::pull_adapter_revision_with_spoke(
                 std::path::Path::new(&size),
                 workspace_root.as_deref(),
-                namespace.as_deref(),
+                Some(ns.as_str()),
                 !allow_ungated,
                 revision.as_deref(),
                 spoke.as_deref(),
@@ -388,6 +407,7 @@ pub async fn run_hub(action: HubAction) -> Result<()> {
             if let Some(sp) = spoke.as_deref() {
                 vox_populi::mens::hub_repo::spoke_rel_dir(sp)?;
             }
+            let ns = resolve_cli_namespace(namespace.as_deref())?;
             let workspace_root = vox_corpus::training::contract::find_workspace_root();
             let rows = if cards_only {
                 check_cards_only_flags(pull, force_ungated)?;
@@ -398,7 +418,7 @@ pub async fn run_hub(action: HubAction) -> Result<()> {
                 }
                 vox_populi::mens::hub_cards_push::sync_cards_only(
                     workspace_root.as_deref(),
-                    namespace.as_deref(),
+                    Some(ns.as_str()),
                     private,
                     size.as_deref(),
                     push,
@@ -407,7 +427,7 @@ pub async fn run_hub(action: HubAction) -> Result<()> {
             } else {
                 vox_populi::mens::hub_sync::sync_all_sizes_with_spoke(
                     workspace_root.as_deref(),
-                    namespace.as_deref(),
+                    Some(ns.as_str()),
                     push,
                     pull,
                     force_ungated,
@@ -442,10 +462,7 @@ pub async fn run_hub(action: HubAction) -> Result<()> {
                 "data" => vox_populi::mens::hub_dataset::DatasetKind::Data,
                 other => anyhow::bail!("unknown --kind `{other}` (expected `eval` or `data`)"),
             };
-            let ns_env = std::env::var(vox_populi::mens::hub_repo::NAMESPACE_ENV).ok();
-            let ns = vox_populi::mens::hub_repo::resolve_namespace(
-                namespace.as_deref().or(ns_env.as_deref()),
-            )?;
+            let ns = resolve_cli_namespace(namespace.as_deref())?;
             let out_dir = match stage_dir {
                 Some(p) => {
                     vox_corpus::training::contract::normalize_workspace_relative_path(p, None)
@@ -783,6 +800,32 @@ mod tests {
         let e = check_cards_only_flags(false, true).unwrap_err().to_string();
         assert!(e.contains("--force-ungated"), "{e}");
         assert!(check_cards_only_flags(false, false).is_ok());
+    }
+
+    #[cfg(any(feature = "gpu", feature = "mens-hf-hub"))]
+    #[test]
+    fn resolve_cli_namespace_defaults_to_vox_foundation_and_honors_overrides() {
+        assert_eq!(
+            resolve_cli_namespace_with_env(None, None).unwrap(),
+            "vox-foundation"
+        );
+        assert_eq!(
+            resolve_cli_namespace_with_env(None, Some("  ")).unwrap(),
+            "vox-foundation"
+        );
+        assert_eq!(
+            resolve_cli_namespace_with_env(Some("  "), Some("")).unwrap(),
+            "vox-foundation"
+        );
+        assert_eq!(
+            resolve_cli_namespace_with_env(None, Some("env-org")).unwrap(),
+            "env-org"
+        );
+        assert_eq!(
+            resolve_cli_namespace_with_env(Some("cli-org"), Some("env-org")).unwrap(),
+            "cli-org"
+        );
+        assert!(resolve_cli_namespace_with_env(Some("bad/ns"), None).is_err());
     }
 
     /// The eval writer and the cards must agree on the serving path that makes adapter

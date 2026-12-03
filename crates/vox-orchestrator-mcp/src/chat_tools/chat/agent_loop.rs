@@ -153,6 +153,13 @@ pub(crate) async fn run_agent_turn(
         ..Default::default()
     });
 
+    let (compaction_cfg, _) = super::conversation::resolve_session_compaction_config(
+        state,
+        session_id,
+        Some(&llm_config_template.model),
+    )
+    .await;
+
     let mut turn_ctx = TurnContext {
         permission_mode: permission_mode.map(str::to_string),
         lanes: vec!["ai", "app"],
@@ -346,14 +353,18 @@ pub(crate) async fn run_agent_turn(
             }
         }
         if iteration >= 2 {
-            if !provider_uses_prefix_kv_cache(&llm_config_template)
-                || total_prompt_tokens > KV_CACHE_OVERFLOW_MASK_THRESHOLD_TOKENS
-            {
-                let (masked_now, saved_now) = mask_stale_intraturn_tool_messages(
-                    &mut messages,
-                    &tool_msg_iterations,
-                    iteration,
-                );
+            if total_prompt_tokens >= compaction_cfg.trigger_at() as u64 {
+                let (masked_now, saved_now, masked_blobs) =
+                    mask_stale_intraturn_tool_messages_with_blobs(
+                        &mut messages,
+                        &tool_msg_iterations,
+                        iteration,
+                    );
+                if !masked_blobs.is_empty()
+                    && let Some(sid) = session_id.filter(|s| !s.is_empty())
+                {
+                    super::conversation::archive_context_blobs(state, sid, &masked_blobs).await;
+                }
                 if masked_now > 0 {
                     intraturn_observations_masked += masked_now;
                     intraturn_tokens_saved += saved_now;
@@ -404,36 +415,20 @@ pub(crate) async fn run_agent_turn(
             Some(tool_defs.clone())
         };
 
-        let resp = if stream_tokens {
-            match stream_final_answer(
-                state,
-                &activity_options,
-                &messages,
-                config.clone(),
-                session_id,
-            )
-            .await
-            {
-                Some(r) => r,
-                None => match llm_chat(&activity_options, messages.clone(), config).await {
-                    vox_actor_runtime::ActivityResult::Ok(Ok(r)) => r,
-                    vox_actor_runtime::ActivityResult::Ok(Err(e)) => return Err(e),
-                    vox_actor_runtime::ActivityResult::Failed(e) => return Err(format!("{e:?}")),
-                    vox_actor_runtime::ActivityResult::Cancelled => {
-                        return Err("llm_chat activity cancelled".to_string());
-                    }
-                },
-            }
-        } else {
-            match llm_chat(&activity_options, messages.clone(), config).await {
-                vox_actor_runtime::ActivityResult::Ok(Ok(r)) => r,
-                vox_actor_runtime::ActivityResult::Ok(Err(e)) => return Err(e),
-                vox_actor_runtime::ActivityResult::Failed(e) => return Err(format!("{e:?}")),
-                vox_actor_runtime::ActivityResult::Cancelled => {
-                    return Err("llm_chat activity cancelled".to_string());
-                }
-            }
-        };
+        let (resp, did_emergency_compact) = run_with_overflow_retry(
+            state,
+            &activity_options,
+            &mut messages,
+            &config,
+            session_id,
+            stream_tokens,
+            &compaction_cfg,
+            &mut telemetry,
+        )
+        .await?;
+        if did_emergency_compact {
+            tool_msg_iterations.clear();
+        }
         model_used = resp.model.clone();
         let iter_prompt_tokens = if resp.prompt_tokens > 0 {
             u64::from(resp.prompt_tokens)
@@ -627,8 +622,13 @@ pub(crate) async fn run_agent_turn(
                     &content,
                 );
 
-                let (capped_content, capped_tokens_saved) =
-                    cap_and_summarize_tool_output(&call.name, &content);
+                let (capped_content, capped_tokens_saved, capped_blob) =
+                    cap_and_summarize_tool_output_with_blob(&call.name, &content);
+                if let Some(blob) = capped_blob
+                    && let Some(sid) = session_id.filter(|s| !s.is_empty())
+                {
+                    super::conversation::archive_context_blobs(state, sid, &[blob]).await;
+                }
                 if capped_tokens_saved > 0 {
                     intraturn_tokens_saved += capped_tokens_saved;
                     telemetry.insert(
@@ -850,6 +850,125 @@ pub(crate) async fn run_agent_turn(
     })
 }
 
+async fn invoke_llm_once(
+    state: &ServerState,
+    activity_options: &ActivityOptions,
+    messages: &[LlmChatMessage],
+    config: &LlmConfig,
+    session_id: Option<&str>,
+    stream_tokens: bool,
+) -> Result<LlmResponse, String> {
+    if stream_tokens
+        && let Some(r) = stream_final_answer(
+            state,
+            activity_options,
+            messages,
+            config.clone(),
+            session_id,
+        )
+        .await
+    {
+        return Ok(r);
+    }
+    match llm_chat(activity_options, messages.to_vec(), config.clone()).await {
+        vox_actor_runtime::ActivityResult::Ok(Ok(r)) => Ok(r),
+        vox_actor_runtime::ActivityResult::Ok(Err(e)) => Err(e),
+        vox_actor_runtime::ActivityResult::Failed(e) => Err(format!("{e:?}")),
+        vox_actor_runtime::ActivityResult::Cancelled => {
+            Err("llm_chat activity cancelled".to_string())
+        }
+    }
+}
+
+/// Invoke the LLM and, if the provider rejects the request with a context-overflow error,
+/// run one emergency [`vox_orchestrator::ContextCompactor`] pass, archive dropped/masked turns
+/// to CAS, update `messages`, and retry **exactly once**.
+#[allow(clippy::too_many_arguments)]
+async fn run_with_overflow_retry(
+    state: &ServerState,
+    activity_options: &ActivityOptions,
+    messages: &mut Vec<LlmChatMessage>,
+    config: &LlmConfig,
+    session_id: Option<&str>,
+    stream_tokens: bool,
+    compaction_cfg: &vox_orchestrator::CompactionConfig,
+    telemetry: &mut std::collections::HashMap<String, serde_json::Value>,
+) -> Result<(LlmResponse, bool), String> {
+    match invoke_llm_once(
+        state,
+        activity_options,
+        messages,
+        config,
+        session_id,
+        stream_tokens,
+    )
+    .await
+    {
+        Ok(resp) => Ok((resp, false)),
+        Err(err) if vox_orchestrator::compaction::is_context_overflow_error(&err) => {
+            let turns: Vec<vox_orchestrator::Turn> = messages
+                .iter()
+                .map(|m| vox_orchestrator::Turn {
+                    role: m.role.clone(),
+                    content: m.content.clone(),
+                    token_estimate: vox_orchestrator::ContextCompactor::estimate_tokens_for_model(
+                        &m.content,
+                        Some(&config.model),
+                    ),
+                })
+                .collect();
+            let outcome = vox_orchestrator::ContextCompactor::new(compaction_cfg.clone())
+                .compact_messages(&turns, 1, None, true)
+                .map_err(|ce| format!("{err} (emergency compaction failed: {ce})"))?;
+            if !outcome.archived_blobs.is_empty()
+                && let Some(sid) = session_id.filter(|s| !s.is_empty())
+            {
+                super::conversation::archive_context_blobs(state, sid, &outcome.archived_blobs)
+                    .await;
+            }
+            let mut rebuilt = Vec::with_capacity(outcome.result.retained_turns.len());
+            let mut cursor = 0usize;
+            for turn in outcome.result.retained_turns {
+                if let Some(offset) = messages[cursor..].iter().position(|m| {
+                    m.role == turn.role
+                        && (m.content == turn.content
+                            || (turn.role == "tool"
+                                && turn.content.contains(
+                                    &vox_orchestrator::compute_context_blake3(&m.content).1,
+                                )))
+                }) {
+                    let mut msg = messages[cursor + offset].clone();
+                    msg.content = turn.content;
+                    rebuilt.push(msg);
+                    cursor += offset + 1;
+                } else {
+                    rebuilt.push(LlmChatMessage {
+                        role: turn.role,
+                        content: turn.content,
+                        ..Default::default()
+                    });
+                }
+            }
+            *messages = rebuilt;
+            telemetry.insert(
+                "emergency_compaction_retried".to_string(),
+                serde_json::json!(true),
+            );
+            let retry_resp = invoke_llm_once(
+                state,
+                activity_options,
+                messages,
+                config,
+                session_id,
+                stream_tokens,
+            )
+            .await?;
+            Ok((retry_resp, true))
+        }
+        Err(err) => Err(err),
+    }
+}
+
 /// Compute deterministic Flesch-Kincaid response quality metrics (`0.0..=100.0`) and gate
 /// whether a `(chosen_response, rejected_response)` pair qualifies for Auto-DPO preference
 /// harvesting (`T3-ROUTER-DPO-FLY-03`).
@@ -879,3 +998,251 @@ pub fn evaluate_turn_quality_and_gate_dpo(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod overflow_retry_tests {
+    use super::*;
+    use std::path::PathBuf;
+    use std::sync::Arc;
+    use tokio::sync::Mutex;
+    use vox_orchestrator::{
+        AffinityGroupRegistry, CompactionConfig, CompactionStrategy, Orchestrator,
+        OrchestratorConfig, SessionConfig, SessionManager,
+    };
+    use vox_repository::{RepoCapabilities, RepositoryContext};
+    use vox_skills::new_registry_arc;
+    use wiremock::matchers::method;
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    fn test_state() -> ServerState {
+        let cfg = OrchestratorConfig::for_testing();
+        let orch_cfg = cfg.clone();
+        let groups = AffinityGroupRegistry::new(vec![]);
+        let session_cfg = SessionConfig {
+            persist: false,
+            sessions_dir: std::env::temp_dir().join("vox-mcp-overflow-retry-tests"),
+            ..SessionConfig::default()
+        };
+        let session_manager = SessionManager::new(session_cfg).expect("session manager");
+        let repository = RepositoryContext {
+            root: PathBuf::from("."),
+            git_root: None,
+            repository_id: "overflow-retry-test".into(),
+            origin_url: None,
+            capabilities: RepoCapabilities {
+                vox_project: false,
+                cargo_workspace: false,
+                cargo_package: false,
+                node_workspace: false,
+                python_project: false,
+                go_module: false,
+                git: false,
+            },
+            has_vox_agents_dir: false,
+            vox_toml: None,
+        };
+        ServerState::hermetic_stub(
+            cfg,
+            repository,
+            Arc::new(Orchestrator::with_groups(orch_cfg, groups)),
+            Arc::new(Mutex::new(session_manager)),
+            new_registry_arc(),
+        )
+    }
+
+    fn test_config(base_url: String) -> LlmConfig {
+        LlmConfig {
+            provider: "openrouter".into(),
+            model: "test-model".into(),
+            cost_per_1k: None,
+            base_url: Some(base_url),
+            api_key: Some("test-key".into()),
+            temperature: None,
+            top_p: None,
+            max_tokens: None,
+            reasoning_max_tokens: None,
+            response_format: None,
+            tools: None,
+            tool_choice: None,
+            timeout_ms: None,
+            telemetry_session_id: None,
+            telemetry_user_id: None,
+            telemetry_task_category: None,
+            telemetry_strength_tag: None,
+            telemetry_trace_id: None,
+            telemetry_attempt_number: None,
+            telemetry_skip_interaction: true,
+            seed: None,
+        }
+    }
+
+    fn sample_messages() -> Vec<LlmChatMessage> {
+        let mut msgs = vec![LlmChatMessage {
+            role: "system".into(),
+            content: "Static system prefix.".into(),
+            ..Default::default()
+        }];
+        for i in 0..8 {
+            msgs.push(LlmChatMessage {
+                role: "user".into(),
+                content: format!("User turn {i}: {}", "payload ".repeat(25)),
+                ..Default::default()
+            });
+            msgs.push(LlmChatMessage {
+                role: "assistant".into(),
+                content: format!("Assistant turn {i}: {}", "reply ".repeat(25)),
+                ..Default::default()
+            });
+        }
+        msgs
+    }
+
+    #[tokio::test]
+    async fn overflow_error_triggers_single_emergency_compaction_cas_archival_and_retry() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(400).set_body_json(serde_json::json!({
+                "error": { "message": "This model's maximum context length is 8192 tokens" }
+            })))
+            .up_to_n_times(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "id": "chatcmpl-recovered",
+                "model": "test-model",
+                "choices": [{
+                    "index": 0,
+                    "message": { "role": "assistant", "content": "recovered after emergency compaction" },
+                    "finish_reason": "stop",
+                }],
+                "usage": { "prompt_tokens": 20, "completion_tokens": 6 },
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let state = test_state();
+        let config = test_config(format!("{}/chat/completions", server.uri()));
+        let cfg =
+            CompactionConfig::for_model_window(8_000, 1_000, 0.80, CompactionStrategy::Balanced);
+        let mut messages = sample_messages();
+        let original_len = messages.len();
+        let dropped_sample = messages[1].content.clone();
+        let mut telemetry = std::collections::HashMap::new();
+
+        let (resp, did_compact) = run_with_overflow_retry(
+            &state,
+            &ActivityOptions::new(),
+            &mut messages,
+            &config,
+            Some("sess-overflow-ok"),
+            false,
+            &cfg,
+            &mut telemetry,
+        )
+        .await
+        .expect("single retry should succeed after emergency compaction");
+
+        assert!(did_compact);
+        assert_eq!(resp.content, "recovered after emergency compaction");
+        assert_eq!(
+            telemetry.get("emergency_compaction_retried"),
+            Some(&serde_json::json!(true))
+        );
+        assert!(messages.len() < original_len);
+        assert_eq!(messages[0].content, "Static system prefix.");
+
+        let (full, short) = vox_orchestrator::compute_context_blake3(&dropped_sample);
+        let ctx_handle = state.orchestrator.context_handle();
+        let guard = ctx_handle.read().expect("read lock");
+        assert_eq!(
+            guard.get(&format!("context_cas:{full}")).as_deref(),
+            Some(dropped_sample.as_str())
+        );
+        assert_eq!(
+            guard.get(&format!("context_cas:{short}")).as_deref(),
+            Some(dropped_sample.as_str())
+        );
+        assert_eq!(server.received_requests().await.unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn double_overflow_fails_cleanly_after_exactly_one_retry() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(400).set_body_json(serde_json::json!({
+                "error": { "message": "context_length_exceeded" }
+            })))
+            .expect(2)
+            .mount(&server)
+            .await;
+
+        let state = test_state();
+        let config = test_config(format!("{}/chat/completions", server.uri()));
+        let cfg =
+            CompactionConfig::for_model_window(8_000, 1_000, 0.80, CompactionStrategy::Balanced);
+        let mut messages = sample_messages();
+        let mut telemetry = std::collections::HashMap::new();
+
+        let err = run_with_overflow_retry(
+            &state,
+            &ActivityOptions::new(),
+            &mut messages,
+            &config,
+            Some("sess-overflow-fail"),
+            false,
+            &cfg,
+            &mut telemetry,
+        )
+        .await
+        .expect_err("second overflow must fail cleanly without looping");
+
+        assert!(vox_orchestrator::compaction::is_context_overflow_error(
+            &err
+        ));
+        assert_eq!(
+            telemetry.get("emergency_compaction_retried"),
+            Some(&serde_json::json!(true))
+        );
+        assert_eq!(server.received_requests().await.unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn non_overflow_error_does_not_trigger_emergency_compaction_retry() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(400).set_body_json(serde_json::json!({
+                "error": { "message": "invalid api key" }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let state = test_state();
+        let config = test_config(format!("{}/chat/completions", server.uri()));
+        let cfg =
+            CompactionConfig::for_model_window(8_000, 1_000, 0.80, CompactionStrategy::Balanced);
+        let mut messages = sample_messages();
+        let mut telemetry = std::collections::HashMap::new();
+
+        let err = run_with_overflow_retry(
+            &state,
+            &ActivityOptions::new(),
+            &mut messages,
+            &config,
+            Some("sess-non-overflow"),
+            false,
+            &cfg,
+            &mut telemetry,
+        )
+        .await
+        .expect_err("non-overflow error should surface immediately");
+
+        assert!(!vox_orchestrator::compaction::is_context_overflow_error(
+            &err
+        ));
+        assert!(!telemetry.contains_key("emergency_compaction_retried"));
+        assert_eq!(server.received_requests().await.unwrap().len(), 1);
+    }
+}

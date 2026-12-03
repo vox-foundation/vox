@@ -55460,6 +55460,44 @@
       }
     },
     {
+      "id": "mcp.vox_context_fetch",
+      "kind": "mcp_tool",
+      "title": "Context Fetch",
+      "summary": "Recover the original uncompacted content of a masked tool observation or compacted turn by BLAKE3 digest or turn id.",
+      "op_id": "context.fetch",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_context_fetch"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
       "id": "mcp.vox_context_handoff",
       "kind": "mcp_tool",
       "title": "Context Handoff",

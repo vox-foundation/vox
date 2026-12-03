@@ -193,7 +193,7 @@
         "id": "platform",
         "label": "Platform (other)",
         "cli": 49,
-        "mcp": 127,
+        "mcp": 128,
         "surfaces": 3
       }
     ]

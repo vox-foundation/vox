@@ -1008,6 +1008,15 @@
       "curated": true
     },
     {
+      "capability_id": "mcp.vox_context_fetch",
+      "mcp_tool": "vox_context_fetch",
+      "implicit": false,
+      "title": "Context Fetch",
+      "description_model": "Recover the original uncompacted content of a masked tool observation or compacted turn by BLAKE3 digest or turn id.",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
       "capability_id": "mcp.vox_context_handoff",
       "mcp_tool": "vox_context_handoff",
       "implicit": false,

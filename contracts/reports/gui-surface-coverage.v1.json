@@ -4649,6 +4649,7 @@
     "container.build",
     "container.run",
     "context.budget",
+    "context.fetch",
     "context.handoff",
     "cost.history",
     "coverage.report",

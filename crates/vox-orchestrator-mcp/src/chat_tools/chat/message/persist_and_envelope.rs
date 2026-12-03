@@ -95,18 +95,30 @@ pub(super) async fn persist_and_build_chat_envelope(
     let mut history =
         context_history_or_hydrate(state, history_key.as_str(), session_id.as_str()).await;
     history.push(user_msg.clone());
-    history.push(persisted_asst_msg);
-    // Bound the *persisted/display* transcript independently of the token-aware
-    // budget applied to what gets sent to the model (see `conversation.rs` /
-    // Task 1.1): this cap exists only to bound storage/GUI-transcript size.
-    trim_persisted_history(&mut history);
+    history.push(persisted_asst_msg.clone());
 
+    let raw_key = format!("chat_raw_history:{session_id}");
     match serde_json::to_string(&history) {
         Ok(history_json) => {
             let ctx_handle = state.orchestrator.context_handle();
             match crate::sync_poison::poison_rw_write(ctx_handle.write(), "orchestrator context") {
                 Ok(ctx) => {
                     ctx.set(vox_orchestrator::AgentId(0), &history_key, &history_json, 0);
+                    let mut raw_history: Vec<ChatTranscriptEntry> = ctx
+                        .get(&raw_key)
+                        .and_then(|s| serde_json::from_str(&s).ok())
+                        .unwrap_or_else(|| {
+                            let prior_len = history.len().saturating_sub(2);
+                            history[..prior_len].to_vec()
+                        });
+                    for entry in [&user_msg, &persisted_asst_msg] {
+                        if !raw_history.iter().any(|e| e.id == entry.id) {
+                            raw_history.push(entry.clone());
+                        }
+                    }
+                    if let Ok(raw_json) = serde_json::to_string(&raw_history) {
+                        ctx.set(vox_orchestrator::AgentId(0), &raw_key, &raw_json, 0);
+                    }
                     if let Some(ev) = &retrieval_evidence {
                         let context_envelope = ev.to_context_envelope(
                             state.repository.repository_id.as_str(),

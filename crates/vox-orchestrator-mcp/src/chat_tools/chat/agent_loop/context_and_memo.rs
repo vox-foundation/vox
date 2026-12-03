@@ -30,11 +30,14 @@ pub(crate) fn extract_raw_utterance_for_tool_ranking(user_message: &str) -> &str
 /// before head+tail+digest capping is applied inside `run_agent_turn`.
 pub(crate) const MAX_SINGLE_TOOL_OUTPUT_CHARS: usize = 6_000;
 
-/// Phase 150 (`SOTA-INTRATURN-01`): Bound an oversized single tool result while preserving
-/// both its head (3,200 chars), tail (2,200 chars — including inline verification blocks),
-/// and a `blake3` content digest. Returns `(bounded_content, estimated_tokens_saved)`.
+/// Phase 150 (`SOTA-INTRATURN-01`) + CAS lossless archival: normalize/DOM-shed an oversized
+/// single tool result and delegate capping + `blake3` blob emission to
+/// [`vox_orchestrator::ContextCompactor::cap_oversized_tool_output`].
 #[must_use]
-pub(crate) fn cap_and_summarize_tool_output(tool_name: &str, content: &str) -> (String, usize) {
+pub(crate) fn cap_and_summarize_tool_output_with_blob(
+    tool_name: &str,
+    content: &str,
+) -> (String, usize, Option<vox_orchestrator::ArchivedContextBlob>) {
     // T3 Wave 4 (`T3-LOOP-CHECKPOINT-02`): Fold `\r` terminal progress-bar overwrites first,
     // and apply 3-pass DOM snapshot shedding (`<= 20 KiB`) when output is a DOM/HTML snapshot.
     let normalized = if content.contains('\r') {
@@ -54,88 +57,79 @@ pub(crate) fn cap_and_summarize_tool_output(tool_name: &str, content: &str) -> (
     };
     let content = dom_shed.as_str();
     if content.len() <= MAX_SINGLE_TOOL_OUTPUT_CHARS {
-        return (dom_shed, 0);
+        return (dom_shed, 0, None);
     }
-    let before_tokens = vox_orchestrator::compaction::CompactionEngine::estimate_tokens(content)
-        .max(content.len() / 4);
-    let mut head_end = 3_200.min(content.len());
+    let head_target = (MAX_SINGLE_TOOL_OUTPUT_CHARS.saturating_mul(53) / 100).min(3_200);
+    let tail_target = MAX_SINGLE_TOOL_OUTPUT_CHARS.saturating_mul(36) / 100;
+    let mut head_end = head_target.min(content.len());
     while head_end > 0 && !content.is_char_boundary(head_end) {
         head_end -= 1;
     }
-    let mut tail_start = content.len().saturating_sub(2_200).max(head_end);
+    let mut tail_start = content.len().saturating_sub(tail_target).max(head_end);
     while tail_start < content.len() && !content.is_char_boundary(tail_start) {
         tail_start += 1;
     }
     let omitted_slice = &content[head_end..tail_start];
-    let omitted = omitted_slice.len();
-    let digest = vox_crypto::hex_encode(&vox_crypto::secure_hash(content.as_bytes()));
-    let short_digest = &digest[..16.min(digest.len())];
     let has_code_sigs = [concat!(" ", "f", "n "), " struct ", " enum ", " interface "]
         .iter()
         .any(|kw| omitted_slice.contains(kw));
-    let ast_skeleton_block = if has_code_sigs {
-        let folded = super::ast_slice_and_preflight::fold_code_to_ast_skeleton(omitted_slice, 900);
-        format!("\n[OMITTED REGION AST SKELETON]:\n{}", folded.trim())
-    } else {
-        String::new()
-    };
-    let capped = format!(
-        "{}\n...[INTRA-TURN TOOL OUTPUT CAPPED: tool={tool_name}, omitted_chars={omitted}, blake3={short_digest}]{ast_skeleton_block}...\n{}",
-        &content[..head_end],
-        &content[tail_start..]
-    );
-    let after_tokens = vox_orchestrator::compaction::CompactionEngine::estimate_tokens(&capped)
-        .max(capped.len() / 4);
-    (capped, before_tokens.saturating_sub(after_tokens))
+    let folded = has_code_sigs
+        .then(|| super::ast_slice_and_preflight::fold_code_to_ast_skeleton(omitted_slice, 900));
+    vox_orchestrator::ContextCompactor::cap_oversized_tool_output(
+        tool_name,
+        content,
+        MAX_SINGLE_TOOL_OUTPUT_CHARS,
+        folded.as_deref(),
+    )
+}
+
+/// Phase 150 (`SOTA-INTRATURN-01`): Bound an oversized single tool result while preserving
+/// both its head, tail, and a `blake3` content digest. Returns `(bounded_content, estimated_tokens_saved)`.
+#[cfg(test)]
+#[must_use]
+pub(crate) fn cap_and_summarize_tool_output(tool_name: &str, content: &str) -> (String, usize) {
+    let (capped, saved, _blob) = cap_and_summarize_tool_output_with_blob(tool_name, content);
+    (capped, saved)
+}
+
+/// Phase 150 (`SOTA-INTRATURN-02`) + CAS archival: delegate stale intra-turn tool masking to
+/// [`vox_orchestrator::ContextCompactor::mask_stale_intraturn_turns`] and return archived blobs.
+pub(crate) fn mask_stale_intraturn_tool_messages_with_blobs(
+    messages: &mut [LlmChatMessage],
+    tool_msg_iterations: &[(usize, usize, String)],
+    current_iteration: usize,
+) -> (usize, usize, Vec<vox_orchestrator::ArchivedContextBlob>) {
+    let turns: Vec<vox_orchestrator::Turn> = messages
+        .iter()
+        .map(|m| vox_orchestrator::Turn::new(m.role.clone(), m.content.clone()))
+        .collect();
+    let (masked_turns, masked_count, tokens_saved, blobs) =
+        vox_orchestrator::ContextCompactor::mask_stale_intraturn_turns(
+            &turns,
+            tool_msg_iterations,
+            current_iteration,
+        );
+    for (orig, masked) in messages.iter_mut().zip(masked_turns) {
+        if orig.content != masked.content {
+            orig.content = masked.content;
+        }
+    }
+    (masked_count, tokens_saved, blobs)
 }
 
 /// Phase 150 (`SOTA-INTRATURN-02`): Replace verbose `role == "tool"` messages from
-/// `>= 2` iterations ago with compact `blake3`-addressed observation placeholders
-/// so multi-step tool loops do not re-send multi-kilobyte payloads on every step.
+/// `>= 2` iterations ago with compact `blake3`-addressed observation placeholders.
+#[cfg(test)]
 pub(crate) fn mask_stale_intraturn_tool_messages(
     messages: &mut [LlmChatMessage],
     tool_msg_iterations: &[(usize, usize, String)],
     current_iteration: usize,
 ) -> (usize, usize) {
-    let mut masked_count = 0usize;
-    let mut tokens_saved = 0usize;
-    for (msg_idx, iter_idx, tool_name) in tool_msg_iterations {
-        if *iter_idx + 2 > current_iteration {
-            continue;
-        }
-        let Some(msg) = messages.get_mut(*msg_idx) else {
-            continue;
-        };
-        if msg.role != "tool"
-            || msg.content.len() <= 360
-            || msg
-                .content
-                .starts_with("[INTRA-TURN TOOL OBSERVATION MASKED:")
-        {
-            continue;
-        }
-        let before_tokens =
-            vox_orchestrator::compaction::CompactionEngine::estimate_tokens(&msg.content)
-                .max(msg.content.len() / 4);
-        let digest = vox_crypto::hex_encode(&vox_crypto::secure_hash(msg.content.as_bytes()));
-        let short_digest = &digest[..16.min(digest.len())];
-        let mut preview_end = 140.min(msg.content.len());
-        while preview_end > 0 && !msg.content.is_char_boundary(preview_end) {
-            preview_end -= 1;
-        }
-        let preview = msg.content[..preview_end].replace('\n', " ");
-        let replacement = format!(
-            "[INTRA-TURN TOOL OBSERVATION MASKED: tool={tool_name}, iter={iter_idx}, blake3={short_digest}] {preview}..."
-        );
-        let after_tokens =
-            vox_orchestrator::compaction::CompactionEngine::estimate_tokens(&replacement)
-                .max(replacement.len() / 4);
-        if before_tokens > after_tokens {
-            msg.content = replacement;
-            masked_count += 1;
-            tokens_saved += before_tokens - after_tokens;
-        }
-    }
+    let (masked_count, tokens_saved, _blobs) = mask_stale_intraturn_tool_messages_with_blobs(
+        messages,
+        tool_msg_iterations,
+        current_iteration,
+    );
     (masked_count, tokens_saved)
 }
 
@@ -386,12 +380,14 @@ pub(crate) fn build_edit_failure_recovery_window(
 
 /// Phase 164 (`SOTA-PREFIX-IMMUTABLE-02`): Overflow token threshold above which stale intra-turn
 /// tool outputs are masked even on prefix-KV-cached frontier providers.
+#[allow(dead_code)]
 pub(crate) const KV_CACHE_OVERFLOW_MASK_THRESHOLD_TOKENS: u64 = 24_000;
 
 /// Phase 164 (`SOTA-PREFIX-IMMUTABLE-01`): Detect whether the configured provider/model uses
 /// automatic prefix KV-caching (Anthropic, Gemini, DeepSeek, OpenAI, or OpenRouter routing to
 /// those model families). When `true` and under `KV_CACHE_OVERFLOW_MASK_THRESHOLD_TOKENS`,
 /// prior-iteration tool messages are kept byte-identical so the prefix KV-cache is never invalidated.
+#[allow(dead_code)]
 #[must_use]
 pub(crate) fn provider_uses_prefix_kv_cache(cfg: &LlmConfig) -> bool {
     let p = cfg.provider.trim().to_ascii_lowercase();

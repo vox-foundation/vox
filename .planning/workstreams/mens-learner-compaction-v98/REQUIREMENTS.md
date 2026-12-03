@@ -7,11 +7,11 @@
 
 ### 1. One SOTA Context Compactor (`COMPACT`)
 
-- [ ] **COMPACT-01**: All compaction goes through one `ContextCompactor` SSOT in `vox-orchestrator/src/compaction.rs` (evolving `CompactionEngine`); MCP chat (`conversation.rs`), `chat_compact_up_to` (`history.rs`), intra-turn masking (`context_and_memo.rs`) and task-note compaction (`runtime.rs`) become thin callers, unused `summary.rs` is deleted, and an `rg`/arch-check gate fails on any second masking or trim implementation.
-- [ ] **COMPACT-02**: The trigger fires at a configurable fraction (default 80%) of the selected model's real context window from the model registry, minus reserved output tokens, using the provider's tokenizer when known; the GUI context meter shows the same numbers; a provider context-overflow error triggers one emergency compaction and a single retry.
+- [x] **COMPACT-01**: All compaction goes through one `ContextCompactor` SSOT in `vox-orchestrator/src/compaction.rs` (evolving `CompactionEngine`); MCP chat (`conversation.rs`), `chat_compact_up_to` (`history.rs`), intra-turn masking (`context_and_memo.rs`) and task-note compaction (`runtime.rs`) become thin callers, unused `summary.rs` is deleted, and an `rg`/arch-check gate fails on any second masking or trim implementation.
+- [x] **COMPACT-02**: The trigger fires at a configurable fraction (default 80%) of the selected model's real context window from the model registry, minus reserved output tokens, using the provider's tokenizer when known; the GUI context meter shows the same numbers; a provider context-overflow error triggers one emergency compaction and a single retry.
 - [ ] **COMPACT-03**: When triggered, the dropped span is condensed into a structured anchored summary (sections: intent, decisions, files touched, open TODOs, errors/blockers) that is merged incrementally into the prior summary; a test proves facts from the first compaction survive a second.
-- [ ] **COMPACT-04**: Compaction keeps the system prompt + tool-definition prefix byte-identical and does not rewrite history below the trigger (tool-output masking runs only at compaction events); a test asserts prefix bytes are unchanged across turns below the trigger.
-- [ ] **COMPACT-05**: Every turn is stored append-only (no 100-entry trim, no history overwrite); masked/compacted content is addressable by blake3 digest or turn id, and a `vox_context_fetch` MCP tool returns the original bytes.
+- [x] **COMPACT-04**: Compaction keeps the system prompt + tool-definition prefix byte-identical and does not rewrite history below the trigger (tool-output masking runs only at compaction events); a test asserts prefix bytes are unchanged across turns below the trigger.
+- [x] **COMPACT-05**: Every turn is stored append-only (no 100-entry trim, no history overwrite); masked/compacted content is addressable by blake3 digest or turn id, and a `vox_context_fetch` MCP tool returns the original bytes.
 - [ ] **COMPACT-06**: Summarization calls `vox_actor_runtime::llm` with task class `context_condense` (selected by `models::select`, so a MENS spoke can serve it), stays within a configured token/latency budget, and falls back to deterministic extraction on failure or timeout.
 - [ ] **COMPACT-07**: `HookEvent::BeforeCompaction`/`AfterCompaction` fire and `MemoryManager::flush_before_compaction` runs on every compaction; `ConversationCompactionAudit` gains summarizer model, tokens in/out, latency, prefix-stable flag and fallback flag, emitted as telemetry and as a `compacted` trace event.
 - [ ] **COMPACT-08**: A maintainer can run `vox harness eval compaction` over fixed long transcripts with probe questions and task-continuation checks, comparing no-compaction vs compacted; CI gates probe recall and continuation success against a committed threshold.
@@ -47,7 +47,7 @@
 
 ### 6. `vox-foundation` Namespace & Publication (`HUB`)
 
-- [ ] **HUB-01**: `vox-foundation` is the default Hugging Face namespace in code, config and docs (`mens-models.md`, `hub_sync.rs`/`svg.rs`/test fixtures); no `brbrainerd/vox-mens-*` references remain; the HF Collection is recreated under `vox-foundation`.
+- [x] **HUB-01**: `vox-foundation` is the default Hugging Face namespace in code, config and docs (`mens-models.md`, `hub_sync.rs`/`svg.rs`/test fixtures); no `brbrainerd/vox-mens-*` references remain; the HF Collection is recreated under `vox-foundation`.
 - [ ] **HUB-02**: Gate-passed spokes auto-sync to `vox-foundation/*` with plain-language cards; `vox-ml-cli mens hub sync --namespace vox-foundation` reports 100% `in_sync`; docs pass `vox-doc-pipeline --lint-only`; milestone merges with green CI and live `voxlang.org`.
 
 ## v2 Requirements (Deferred)
@@ -69,11 +69,11 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| COMPACT-01 | Phase 576 | Pending |
-| COMPACT-02 | Phase 576 | Pending |
+| COMPACT-01 | Phase 576 | Complete |
+| COMPACT-02 | Phase 576 | Complete |
 | COMPACT-03 | Phase 577 | Pending |
-| COMPACT-04 | Phase 576 | Pending |
-| COMPACT-05 | Phase 576 | Pending |
+| COMPACT-04 | Phase 576 | Complete |
+| COMPACT-05 | Phase 576 | Complete |
 | COMPACT-06 | Phase 577 | Pending |
 | COMPACT-07 | Phase 577 | Pending |
 | COMPACT-08 | Phase 577 | Pending |
@@ -94,7 +94,7 @@
 | HARN-07 | Phase 582 | Pending |
 | HARN-08 | Phase 582 | Pending |
 | HARN-09 | Phase 582 | Pending |
-| HUB-01 | Phase 576 | Pending |
+| HUB-01 | Phase 576 | Complete |
 | HUB-02 | Phase 583 | Pending |
 
 **Coverage:**

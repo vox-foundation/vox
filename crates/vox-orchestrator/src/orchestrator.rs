@@ -57,7 +57,6 @@ pub struct Orchestrator {
     pub lock_manager: FileLockManager,
     pub context_store: std::sync::Arc<std::sync::RwLock<crate::context::ContextStore>>,
     pub budget_manager: std::sync::Arc<std::sync::RwLock<crate::budget::BudgetManager>>,
-    pub summary_manager: std::sync::Arc<std::sync::RwLock<crate::summary::SummaryManager>>,
     pub models: std::sync::Arc<std::sync::RwLock<crate::models::ModelRegistry>>,
     pub bulletin: BulletinBoard,
     pub agents: std::sync::Arc<
