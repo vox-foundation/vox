@@ -448,6 +448,22 @@ pub enum CorpusAction {
         #[arg(long, default_value_t = 42)]
         seed: u64,
     },
+    /// Build sandbox-verified standalone `std`-only Rust 2024 `target/dogfood_v98/rust_train/train.jsonl` and provenance JSON (`RUST-05`).
+    #[command(name = "build-rust-v98")]
+    BuildRustV98 {
+        /// Output directory for `train.jsonl`.
+        #[arg(long, default_value = "target/dogfood_v98/rust_train")]
+        out_dir: std::path::PathBuf,
+        /// Path to write provenance JSON.
+        #[arg(
+            long,
+            default_value = "contracts/reports/mens-rust-corpus-v98-provenance.json"
+        )]
+        provenance_out: std::path::PathBuf,
+        /// Deterministic RNG seed.
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+    },
     /// Build curated, 8-suite-decontaminated `target/dogfood_v97/harness/*.jsonl` (mono + decomposed) and emit provenance JSON.
     #[command(name = "build-harness-v97")]
     BuildHarnessV97 {
@@ -988,6 +1004,36 @@ pub async fn run(action: CorpusAction) -> Result<()> {
             println!(
                 "Built rust v97 corpus: {} rows -> {} (provenance: {})",
                 prov.final_rows,
+                prov.output_path,
+                provenance_out.display()
+            );
+            Ok(())
+        }
+        CorpusAction::BuildRustV98 {
+            out_dir,
+            provenance_out,
+            seed,
+        } => {
+            let repo_root = std::env::current_dir()?;
+            let cfg = vox_corpus::corpus::rust_v98_exec::RustV98ExecConfig {
+                repo_root,
+                out_dir,
+                seed,
+                ..Default::default()
+            };
+            let prov = vox_corpus::corpus::rust_v98_exec::build_rust_v98_exec_corpus(&cfg)?;
+            if let Some(parent) = provenance_out.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&provenance_out, serde_json::to_string_pretty(&prov)?)?;
+            println!(
+                "Built rust v98 exec-verified corpus: kept={} (thinking={}, direct={}, compile_fail={}, test_fail={}, rust_bench_overlaps={}) -> {} (provenance: {})",
+                prov.kept_exec_verified,
+                prov.thinking_mode_rows,
+                prov.direct_mode_rows,
+                prov.dropped_compile_fail,
+                prov.dropped_test_fail,
+                prov.rust_bench_overlaps,
                 prov.output_path,
                 provenance_out.display()
             );

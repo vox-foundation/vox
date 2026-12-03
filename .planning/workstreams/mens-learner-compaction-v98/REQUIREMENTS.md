@@ -33,9 +33,9 @@
 
 ### 4. Exec-Verified Rust Corpus & `rust` Retrain (`RUST`)
 
-- [ ] **RUST-05**: A standalone Rust corpus of self-contained `std`-only functions with unit tests is built, where every row compiles under `rustc --edition 2024` and its tests pass in a sandboxed run (failing rows are dropped, with counts in a provenance report), decontaminated against `rust_bench`.
+- [x] **RUST-05**: A standalone Rust corpus of self-contained `std`-only functions with unit tests is built, where every row compiles under `rustc --edition 2024` and its tests pass in a sandboxed run (failing rows are dropped, with counts in a provenance report), decontaminated against `rust_bench`.
 - [x] **RUST-06**: `rust_bench` is expanded (≥ 80 items) and frozen in `HeldoutFirewall` before the corpus build, so the gate has enough items to detect a real gain.
-- [ ] **RUST-07**: The `rust` spoke is retrained on `Qwen3.5-4B` and `Qwen3.5-9B` (one Metal job at a time) and gated with the blocking McNemar gate; a passing adapter is published, a failing one is recorded honestly in `contracts/reports/mens-v98-rust-spoke-summary.json`.
+- [x] **RUST-07**: The `rust` spoke is retrained on `Qwen3.5-4B` and `Qwen3.5-9B` (one Metal job at a time) and gated with the blocking McNemar gate; a passing adapter is published, a failing one is recorded honestly in `contracts/reports/mens-v98-rust-spoke-summary.json`.
 
 ### 5. Real Traces & Four New `harness` Capabilities (`HARN`)
 
@@ -86,9 +86,9 @@
 | LEARN-02 | Phase 580 | Complete |
 | LEARN-03 | Phase 580 | Complete |
 | LEARN-04 | Phase 580 | Complete |
-| RUST-05 | Phase 581 | Pending |
+| RUST-05 | Phase 581 | Complete |
 | RUST-06 | Phase 579 | Complete |
-| RUST-07 | Phase 581 | Pending |
+| RUST-07 | Phase 581 | Complete |
 | HARN-05 | Phase 579 | Complete |
 | HARN-06 | Phase 579 | Complete |
 | HARN-07 | Phase 582 | Pending |

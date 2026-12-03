@@ -26,6 +26,7 @@ pub mod preflight;
 pub mod prompt_gen;
 pub mod rust_authoring;
 pub mod rust_bench;
+pub mod rust_v98_exec;
 pub mod structured_eval;
 pub mod tool_selection_synth;
 pub mod trace_ingest;

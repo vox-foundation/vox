@@ -25,9 +25,9 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
 - [x] **Phase 576: Compactor SSOT, Window-Aware Trigger, Lossless Turn Log & `vox-foundation` Namespace** - One `ContextCompactor`, real-window trigger + overflow retry, byte-stable prefix, append-only turns + `vox_context_fetch`, default HF namespace `vox-foundation` (`COMPACT-01`, `COMPACT-02`, `COMPACT-04`, `COMPACT-05`, `HUB-01`).
 - [x] **Phase 577: Anchored Incremental Summaries, Compaction Hooks/Audit & Compaction Eval** - Structured anchored summary via `context_condense`, deterministic fallback, hooks + memory flush + audit fields, `vox harness eval compaction` CI gate (`COMPACT-03`, `COMPACT-06`, `COMPACT-07`, `COMPACT-08`).
 - [x] **Phase 578: Append-Only `vox.trace_event.v1` Session Trace Log** - Additive schema, structured turn events incl. local MENS, provenance stamps, late `label` events, opt-in redacted capture + retention (`TRACE-01..05`).
-- [ ] **Phase 579: Frozen Held-Out Suites & Base Baselines** - `rust_bench` ≥ 80 and four new `harness` suites frozen in `HeldoutFirewall`, three bases scored (`RUST-06`, `HARN-05`, `HARN-06`).
-- [ ] **Phase 580: Automatic Session-Log Learner** - Deterministic episode builder, versioned labeling policy, fail-closed admission, transcript importer, sealed `TrainingRecordV2` snapshots (`LEARN-01..04`).
-- [ ] **Phase 581: Exec-Verified Rust Corpus & `rust` Spoke Retrain** - Compile+test-verified `std`-only corpus, sequential `4B`/`9B` retrain and blocking McNemar gate (`RUST-05`, `RUST-07`).
+- [x] **Phase 579: Frozen Held-Out Suites & Base Baselines** - `rust_bench` ≥ 80 and four new `harness` suites frozen in `HeldoutFirewall`, three bases scored (`RUST-06`, `HARN-05`, `HARN-06`).
+- [x] **Phase 580: Automatic Session-Log Learner** - Deterministic episode builder, versioned labeling policy, fail-closed admission, transcript importer, sealed `TrainingRecordV2` snapshots (`LEARN-01..04`).
+- [x] **Phase 581: Exec-Verified Rust Corpus & `rust` Spoke Retrain** - Compile+test-verified `std`-only corpus, sequential `4B`/`9B` retrain and blocking McNemar gate (`RUST-05`, `RUST-07`).
 - [ ] **Phase 582: Real-Trace `harness` Corpus, Retrain & `context_condense` Candidate** - Learner traces + four oracle-verified capability slices, retrain + gate, register a gate-passing adapter for compaction (`HARN-07`, `HARN-08`, `HARN-09`).
 - [ ] **Phase 583: `vox-foundation` Publication, Docs Parity & Closure** - Auto-sync gate-passed spokes, 100% `in_sync`, docs lint, green CI merge (`HUB-02`).
 
@@ -114,7 +114,7 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
   1. The standalone Rust corpus contains only self-contained `std`-only functions with unit tests. Every kept row compiles under `rustc --edition 2024` and passes its tests in a sandbox, and a provenance report lists kept/dropped counts and 0 `rust_bench` overlaps.
   2. `rust` adapters are trained on `Qwen3.5-4B` then `Qwen3.5-9B`, one Metal job at a time, and each is gated by the blocking McNemar gate against its base.
   3. `contracts/reports/mens-v98-rust-spoke-summary.json` records base vs adapter pass@1, p-values and the gate verdict per size. Only gate-passing adapters are marked publishable.
-**Plans**: TBD
+**Plans**: 1 (`581-SUMMARY.md` — complete)
 
 ---
 
