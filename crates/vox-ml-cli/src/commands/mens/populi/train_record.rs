@@ -25,6 +25,14 @@ pub(crate) struct RecordInput {
     pub max_runtime_secs: Option<u64>,
     pub host: String,
     pub error: Option<String>,
+    /// Execution backend identity (Axis 1: e.g. `"candle-metal"`, `"candle-cuda"`, `"candle-cpu"`).
+    pub backend: Option<String>,
+    /// Primary domain spoke identity (Axis 2: e.g. `"vox-lang"`, `"rust"`, `"tool-selection"`).
+    pub spoke: Option<String>,
+    /// All domain spokes associated with this run.
+    pub spokes: Vec<String>,
+    /// Whether downstream publication requires upstream license attribution.
+    pub provenance_attribution_required: Option<bool>,
 }
 
 impl RecordInput {
@@ -44,7 +52,26 @@ impl RecordInput {
             max_runtime_secs: cap,
             host: String::new(),
             error: None,
+            backend: None,
+            spoke: None,
+            spokes: Vec::new(),
+            provenance_attribution_required: None,
         }
+    }
+
+    /// Attach 3-axis spoke metadata (backend, spoke(s), attribution obligation).
+    pub(crate) fn with_spoke_axes(
+        mut self,
+        backend: Option<String>,
+        spoke: Option<String>,
+        spokes: Vec<String>,
+        provenance_attribution_required: Option<bool>,
+    ) -> Self {
+        self.backend = backend;
+        self.spoke = spoke;
+        self.spokes = spokes;
+        self.provenance_attribution_required = provenance_attribution_required;
+        self
     }
 
     /// Complete the input once the run returned: the final size pick when it
@@ -280,6 +307,71 @@ pub(crate) fn build_train_record(input: &RecordInput, train_ok: bool) -> Value {
     let adapter = dir.join("candle_qlora_adapter.safetensors");
     let adapter =
         (status != "not_trained" && adapter.is_file()).then(|| rel_adapter_path(&adapter));
+    let manifest: Value = std::fs::read_to_string(dir.join("training_manifest.json"))
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or(Value::Null);
+    let backend = input
+        .backend
+        .clone()
+        .or_else(|| manifest["backend"].as_str().map(String::from));
+    let spoke = input
+        .spoke
+        .clone()
+        .or_else(|| manifest["spoke"].as_str().map(String::from));
+    let spokes: Vec<String> = if !input.spokes.is_empty() {
+        input.spokes.clone()
+    } else if let Some(arr) = manifest.get("spokes").and_then(|v| v.as_array()) {
+        let parsed: Vec<String> = arr
+            .iter()
+            .filter_map(|v| v.as_str().map(String::from))
+            .filter(|x| !x.trim().is_empty())
+            .collect();
+        if !parsed.is_empty() {
+            parsed
+        } else {
+            spoke.iter().cloned().collect()
+        }
+    } else {
+        spoke.iter().cloned().collect()
+    };
+    let data_slice_histogram = manifest
+        .get("data_slice_histogram")
+        .filter(|v| v.is_object())
+        .cloned()
+        .or_else(|| {
+            s.get("data_slice_histogram")
+                .filter(|v| v.is_object())
+                .cloned()
+        })
+        .unwrap_or_else(|| serde_json::json!({}));
+    let verification_histogram = manifest
+        .get("verification_histogram")
+        .filter(|v| v.is_object())
+        .cloned()
+        .or_else(|| {
+            s.get("verification_histogram")
+                .filter(|v| v.is_object())
+                .cloned()
+        })
+        .unwrap_or_else(|| serde_json::json!({}));
+    let truncated_rows = s
+        .get("truncated_rows")
+        .filter(|v| !v.is_null())
+        .cloned()
+        .or_else(|| manifest.get("truncated_rows").cloned())
+        .unwrap_or(Value::Null);
+    let prompt_trimmed_rows = s
+        .get("prompt_trimmed_rows")
+        .filter(|v| !v.is_null())
+        .cloned()
+        .or_else(|| manifest.get("prompt_trimmed_rows").cloned())
+        .unwrap_or(Value::Null);
+    let provenance_attribution_required = input.provenance_attribution_required.or_else(|| {
+        manifest
+            .get("provenance_attribution_required")
+            .and_then(Value::as_bool)
+    });
     serde_json::json!({
         "schema": "vox_mens_train_record_v1",
         "status": status,
@@ -300,8 +392,14 @@ pub(crate) fn build_train_record(input: &RecordInput, train_ok: bool) -> Value {
         "peak_source": source,
         "train_wall_secs": train_wall_secs,
         "total_wall_secs": input.total_wall_secs,
-        "truncated_rows": s["truncated_rows"],
-        "prompt_trimmed_rows": s["prompt_trimmed_rows"],
+        "backend": backend,
+        "spoke": spoke,
+        "spokes": spokes,
+        "data_slice_histogram": data_slice_histogram,
+        "verification_histogram": verification_histogram,
+        "truncated_rows": truncated_rows,
+        "prompt_trimmed_rows": prompt_trimmed_rows,
+        "provenance_attribution_required": provenance_attribution_required,
         "adapter": adapter,
         "host": input.host,
         "recorded_at": chrono::Utc::now().to_rfc3339(),

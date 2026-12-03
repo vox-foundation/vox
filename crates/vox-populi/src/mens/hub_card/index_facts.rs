@@ -12,6 +12,7 @@ use super::facts::{
     AdapterEvidence, Blocker, GateState, PROMPT_PROTOCOL, active_spoke_id, adapter_evidence,
     gate_of,
 };
+use super::spoke_reports::{ChallengerRow, PrefixKvSummary, SpokeOverviewRow, SpokeReports};
 use crate::mens::hub_repo::SIZES;
 use crate::mens::hub_sync::{SizeSyncRow, SizeSyncStatus};
 
@@ -115,6 +116,12 @@ pub(crate) struct IndexFacts {
     pub planned_spokes: Vec<SpokeEntry>,
     /// Held-out pass@1 per size, only for sizes with a current-protocol report.
     pub comparison: Vec<(String, HeldOut)>,
+    /// All declared spokes with display status, purpose, and live v9.7 score/gate summary.
+    pub spoke_overview: Vec<SpokeOverviewRow>,
+    /// Live base & challenger evaluation rows from `contracts/reports/mens-v97-*.json`.
+    pub challengers: Vec<ChallengerRow>,
+    /// Phase 570 Prefix-KV inference cache benchmark summary when present.
+    pub prefix_kv: Option<PrefixKvSummary>,
 }
 
 #[allow(dead_code)]
@@ -208,7 +215,10 @@ fn grid_cell(row: &IndexRow, rec: &RunRecords, s: &SpokeEntry) -> GridCell {
                 .clone()
                 .unwrap_or_else(|| format!("{DOCS}#hub-and-spoke")),
         },
-        SpokeStatus::Trained => GridCell::NotTrained,
+        SpokeStatus::Trained
+        | SpokeStatus::GatedBaseline
+        | SpokeStatus::Retired
+        | SpokeStatus::Wired => GridCell::NotTrained,
     }
 }
 
@@ -302,6 +312,18 @@ pub(crate) fn index_facts(namespace: &str, entries: &[(SizeSyncRow, RunRecords)]
         .filter(|r| r.gate == GateState::Passed && r.adapter_evidence == AdapterEvidence::Current)
         .filter_map(|r| Some((r.size.clone(), r.heldout.clone()?)))
         .collect();
+    let reports = SpokeReports::load_workspace();
+    let spoke_overview: Vec<SpokeOverviewRow> = spokes
+        .iter()
+        .map(|s| SpokeOverviewRow {
+            id: s.id.clone(),
+            status_label: s.status.display_label().to_string(),
+            purpose: s.purpose.clone(),
+            score_summary: reports.spoke_score_summary(&s.id),
+        })
+        .collect();
+    let challengers = reports.challenger_rows();
+    let prefix_kv = reports.prefix_kv_summary();
     IndexFacts {
         namespace: namespace.to_string(),
         playground_space_id: crate::mens::hub_repo::space_repo_id(namespace)
@@ -330,6 +352,9 @@ pub(crate) fn index_facts(namespace: &str, entries: &[(SizeSyncRow, RunRecords)]
         rows,
         pending,
         comparison,
+        spoke_overview,
+        challengers,
+        prefix_kv,
     }
 }
 

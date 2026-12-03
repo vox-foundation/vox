@@ -20,6 +20,28 @@ pub struct ExecutionPlan {
     /// Documented transitional mode for Candle QLoRA.
     pub candle_compat_mode: bool,
     pub contract_digest: String,
+    /// Effective upstream attribution obligation resolved from `spoke_base_resolver` / `gpu-specs.yaml`
+    /// (logical OR with caller's `provenance.attribution_required` so attribution is never silently dropped).
+    pub provenance_attribution_required: bool,
+}
+
+/// Resolve effective `attribution_required` from `gpu-specs.yaml` via
+/// [`super::spoke_base_resolver::resolve_license_class`] instead of trusting a hardcoded `false`.
+pub fn resolve_attribution_required(
+    hf_repo: Option<&str>,
+    license_class: Option<&str>,
+    caller_flag: bool,
+) -> bool {
+    if caller_flag {
+        return true;
+    }
+    super::spoke_base_resolver::resolve_license_class(
+        None,
+        hf_repo,
+        license_class.map(str::to_string),
+    )
+    .map(|(_, required)| required)
+    .unwrap_or(false)
 }
 
 #[derive(Debug, Clone, Default)]
@@ -45,6 +67,12 @@ impl ExecutionPlanner {
             candle_proxy_stack_keys_expected,
         ) = candle_proxy_stack_status(kernel, &c.model)?;
 
+        let provenance_attribution_required = resolve_attribution_required(
+            c.model.hf_repo.as_deref(),
+            c.provenance.license_class.as_deref(),
+            c.provenance.attribution_required,
+        );
+
         Ok(ExecutionPlan {
             kernel,
             candle_proxy_stack_eligible,
@@ -53,6 +81,7 @@ impl ExecutionPlanner {
             candle_proxy_stack_keys_expected,
             candle_compat_mode: kernel == PopuliTrainBackend::CandleQlora,
             contract_digest: contract_digest(c),
+            provenance_attribution_required,
         })
     }
 
@@ -249,7 +278,7 @@ mod tests {
                 base_family: None,
                 upstream_model_id: None,
                 license_class: None,
-                attribution_required: false,
+                attribution_required: resolve_attribution_required(None, None, false),
             },
             data: DataSpec {
                 train_file: None,
@@ -391,5 +420,41 @@ mod tests {
         .unwrap_err()
         .to_string();
         assert!(err.contains("mobile_edge"), "{err}");
+    }
+
+    #[test]
+    fn planner_resolves_attribution_required_from_gpu_specs_for_mimo() {
+        let mut c = minimal_contract_lora_vox();
+        c.model.hf_repo = Some(
+            "XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B@1f09ddcc1a0ea45751ae0dfe2af20d533168c46f"
+                .to_string(),
+        );
+        c.provenance.attribution_required = false;
+        let plan = ExecutionPlanner {
+            force_kernel: Some(PopuliTrainBackend::BurnLora),
+        }
+        .plan(&c)
+        .expect("plan");
+        assert!(
+            plan.provenance_attribution_required,
+            "MiMo-V2.6-Distill-Qwen-9B must resolve attribution_required=true from gpu-specs.yaml"
+        );
+    }
+
+    #[test]
+    fn planner_resolves_attribution_false_for_apache_qwen_rung() {
+        let mut c = minimal_contract_lora_vox();
+        c.model.hf_repo =
+            Some("Qwen/Qwen3.8-27B@37561816e66b5b9153b1b64c10968c18c1e6f4a0".to_string());
+        c.provenance.attribution_required = false;
+        let plan = ExecutionPlanner {
+            force_kernel: Some(PopuliTrainBackend::BurnLora),
+        }
+        .plan(&c)
+        .expect("plan");
+        assert!(
+            !plan.provenance_attribution_required,
+            "Qwen3.8-27B (apache-2.0, attribution_required: false) should resolve false"
+        );
     }
 }

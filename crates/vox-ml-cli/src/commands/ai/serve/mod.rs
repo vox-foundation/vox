@@ -21,6 +21,9 @@
 //!   `do_generate` pipeline as the routes above and re-wraps the result into
 //!   `choices[].message`, including `tool_calls` when the model's reply is a
 //!   schema-valid, offered-tool-naming JSON object.
+//! - `POST /v1/embeddings` — OpenAI-compatible embeddings endpoint (`HARN-04`):
+//!   defaults to `hub.embedder` from `mens/config/domain-profiles.yaml`
+//!   (`Qwen/Qwen3-Embedding-0.6B@97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3`).
 
 mod config;
 #[cfg(feature = "execution-api")]
@@ -36,7 +39,8 @@ pub use prompt::validate_structured_output;
 #[cfg(feature = "execution-api")]
 #[allow(unused_imports)]
 pub use schema::{
-    ChatCompletionRequest, ChatCompletionResponse, GenerateRequest, GenerateResponse,
+    ChatCompletionRequest, ChatCompletionResponse, EmbeddingsInput, EmbeddingsRequest,
+    EmbeddingsResponse, GenerateRequest, GenerateResponse,
 };
 
 use anyhow::Result;
@@ -138,10 +142,12 @@ fn run_serve_inner(config: &ServeConfig) -> Result<()> {
         eprintln!("  size: {note}");
     }
     let (tx, ready) = worker::spawn_inference_worker(config, &model_name, &system_prompt);
+    let embedder_model = handlers::resolve_hub_embedder(root.as_deref());
 
     let state = handlers::AppState {
         tx,
         model_name: Arc::from(model_name.as_str()),
+        embedder_model: Arc::from(embedder_model.as_str()),
         ready,
     };
 
@@ -153,6 +159,7 @@ fn run_serve_inner(config: &ServeConfig) -> Result<()> {
         .route("/generate", post(handlers::do_generate))
         .route("/v1/completions", post(handlers::do_generate))
         .route("/v1/chat/completions", post(handlers::do_chat_completions))
+        .route("/v1/embeddings", post(handlers::do_embeddings))
         .with_state(state);
 
     let addr = format!("{}:{}", config.host, config.port);
@@ -191,7 +198,7 @@ fn run_serve_inner(config: &ServeConfig) -> Result<()> {
     );
     eprintln!(
         "  Endpoints: GET /health, GET /ready, GET /v1/models, POST /v1/completions, \
-         POST /v1/chat/completions"
+         POST /v1/chat/completions, POST /v1/embeddings"
     );
     Ok(())
 }

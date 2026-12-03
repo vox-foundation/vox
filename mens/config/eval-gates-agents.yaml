@@ -1,6 +1,7 @@
 # Per-spoke eval gate for the harness/agents spoke (behavioral gate added by suite plan 338-08).
+# Tool-catalog prompts (~400-800 tok) with compact `<tool_call>` completions (~15-30 tok) yield ~2-4% supervised_ratio.
 supervised_ratio:
-  min_pct: 10.0
+  min_pct: 1.5
   block: true
 
 suites:
@@ -9,5 +10,5 @@ suites:
     min_problem_count: 72
     min_pass_rate: 0.50
     min_group_pass_rate: 0.35
-    block: false
-    require_report: false
+    block: true
+    require_report: true

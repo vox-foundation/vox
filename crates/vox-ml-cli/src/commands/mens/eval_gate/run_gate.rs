@@ -9,6 +9,30 @@ use super::check_run::check_run;
 const DEFAULT_LADDER_POLICY_REL: &str = "mens/config/eval-gates-ladder.yaml";
 const DEFAULT_VOX_LANG_POLICY_REL: &str = "mens/config/eval-gates.yaml";
 
+/// All trained spokes evaluated by multi-spoke `eval-gate` (`SPOKE-04`), paired with their
+/// canonical policy path relative to the workspace root.
+pub(crate) const TRAINED_SPOKE_POLICIES: &[(&str, &str)] = &[
+    ("vox-lang", "mens/config/eval-gates.yaml"),
+    ("rust", "mens/config/eval-gates-rust.yaml"),
+    ("harness", "mens/config/eval-gates-agents.yaml"),
+    ("tool-selection", "mens/config/eval-gates-agents.yaml"),
+    ("argument-generation", "mens/config/eval-gates-agents.yaml"),
+];
+
+fn spoke_has_eval_artifacts(run_dir: &std::path::Path, spoke: &str) -> bool {
+    match spoke {
+        "vox-lang" => {
+            run_dir.join("eval_local_report.json").is_file()
+                && run_dir.join("benchmark_passatk.json").is_file()
+        }
+        "rust" => run_dir.join("suite_report.rust_bench.json").is_file(),
+        "harness" | "tool-selection" | "argument-generation" => {
+            run_dir.join("suite_report.agent_episodes.json").is_file()
+        }
+        _ => false,
+    }
+}
+
 fn resolve_default_policy_path(workspace_root: Option<&std::path::Path>) -> PathBuf {
     let cwd_ladder = PathBuf::from(DEFAULT_LADDER_POLICY_REL);
     if cwd_ladder.is_file() {
@@ -202,17 +226,26 @@ pub fn run_eval_gate(run_dir: PathBuf, policy_path: Option<PathBuf>) -> Result<i
         }
     }
 
-    #[cfg(any(feature = "gpu", feature = "mens-hf-hub"))]
-    {
-        let root = workspace_root;
-        if let Some(ref root_dir) = root {
-            let vox_lang_policy = root_dir.join("mens/config/eval-gates.yaml");
-            if vox_lang_policy.is_file()
-                && run_dir.join("eval_local_report.json").is_file()
-                && run_dir.join("benchmark_passatk.json").is_file()
+    let claimed_spokes: Vec<String> =
+        match vox_populi::mens::tensor::domain_profiles::DomainProfilesFile::load(
+            workspace_root.as_deref(),
+        ) {
+            Ok(profiles) => super::spokes_of_run(&run_dir, &profiles).0,
+            Err(_) => Vec::new(),
+        };
+
+    if let Some(ref root_dir) = workspace_root {
+        for &(spoke, spoke_policy_rel) in TRAINED_SPOKE_POLICIES {
+            let is_claimed = claimed_spokes.iter().any(|s| s == spoke);
+            let has_artifacts = spoke_has_eval_artifacts(&run_dir, spoke);
+            if !is_claimed && !has_artifacts {
+                continue;
+            }
+            let spoke_policy = root_dir.join(spoke_policy_rel);
+            if spoke_policy.is_file()
                 && let (Ok(spoke_results), Ok(spoke_policy_val)) = (
-                    check_run(&run_dir, &vox_lang_policy),
-                    super::policy::load_policy_value(&vox_lang_policy),
+                    check_run(&run_dir, &spoke_policy),
+                    super::policy::load_policy_value(&spoke_policy),
                 )
             {
                 let spoke_passed = !spoke_results.iter().any(|r| !r.passed && r.block);
@@ -224,9 +257,9 @@ pub fn run_eval_gate(run_dir: PathBuf, policy_path: Option<PathBuf>) -> Result<i
                     "timestamp_unix": timestamp,
                     "source_commit": env!("VOX_GIT_HASH"),
                     "run_dir": run_dir.display().to_string(),
-                    "policy": "mens/config/eval-gates.yaml",
+                    "policy": spoke_policy_rel,
                     "policy_blake3": spoke_policy_blake3,
-                    "spoke": "vox-lang",
+                    "spoke": spoke,
                     "overall_passed": spoke_passed,
                     "gates": spoke_results.iter().map(|r| serde_json::json!({
                         "name": r.name,
@@ -245,17 +278,18 @@ pub fn run_eval_gate(run_dir: PathBuf, policy_path: Option<PathBuf>) -> Result<i
                     }
                 });
                 if let Ok(json) = serde_json::to_string_pretty(&spoke_receipt) {
-                    let _ = std::fs::write(run_dir.join("gate_receipt.vox-lang.json"), &json);
+                    let _ =
+                        std::fs::write(run_dir.join(format!("gate_receipt.{spoke}.json")), &json);
                 }
             }
         }
+    }
+
+    #[cfg(any(feature = "gpu", feature = "mens-hf-hub"))]
+    {
+        let root = workspace_root;
         let mut rows = vox_populi::mens::gate_policy::spoke_gate_rows(&run_dir, root.as_deref());
-        if let Ok(profiles) =
-            vox_populi::mens::tensor::domain_profiles::DomainProfilesFile::load(root.as_deref())
-        {
-            let (claimed, _) = super::spokes_of_run(&run_dir, &profiles);
-            rows = vox_populi::mens::gate_policy::applying_rows(&rows, &claimed);
-        }
+        rows = vox_populi::mens::gate_policy::applying_rows(&rows, &claimed_spokes);
         let spoke_gates = vox_eval::gate_state::spoke_gates_json(
             adapter_sha256.as_deref(),
             base_pin.as_deref(),
@@ -269,61 +303,69 @@ pub fn run_eval_gate(run_dir: PathBuf, policy_path: Option<PathBuf>) -> Result<i
         {
             let sync_env = std::env::var(vox_populi::mens::hub_sync::HF_SYNC_ENV).ok();
             let ns_env = std::env::var(vox_populi::mens::hub_repo::NAMESPACE_ENV).ok();
-            let skip = vox_populi::mens::hub_sync::explain_auto_publish_skip(
+            match vox_populi::mens::hub_sync::auto_sync_plan_for_gate(
                 false,
                 sync_env.as_deref(),
                 ns_env.as_deref(),
-            );
-            if let Some(why) = skip {
-                if overall_passed {
-                    eprintln!("  {} {why}", "⚠".yellow());
-                }
-            } else if !overall_passed {
-                eprintln!(
-                    "  {} HF auto-publish skipped: blocking gates failed",
-                    "⚠".yellow()
-                );
-                if let Err(e) = vox_populi::mens::hub_sync::refresh_ladder_index_blocking(
-                    root.as_deref(),
-                    None,
-                    false,
-                ) {
-                    eprintln!("  {} HF index refresh failed: {e}", "⚠".yellow());
-                }
-            } else {
-                match vox_populi::mens::hub_sync::publish_adapter_run_dir_blocking(
-                    &run_dir, None, false, false,
-                ) {
-                    Ok(vox_populi::mens::hub_sync::PublishOutcome::Uploaded {
-                        repo_id,
-                        commit_oid,
-                        version,
-                        ..
-                    }) => {
-                        eprintln!(
-                            "  {} Auto-published adapter to Hugging Face Hub `{repo_id}` as {version} ({commit_oid})",
-                            "✓".green()
-                        );
-                    }
-                    Ok(vox_populi::mens::hub_sync::PublishOutcome::SkippedUnchanged {
-                        repo_id,
-                        ..
-                    }) => {
-                        eprintln!(
-                            "  {} HF Hub `{repo_id}` already up-to-date (hash match; skipped upload)",
-                            "ℹ".cyan()
-                        );
-                    }
-                    Err(e) => {
-                        eprintln!("  {} HF auto-publish skipped: {e}", "⚠".yellow());
+                overall_passed,
+                &rows,
+            ) {
+                vox_populi::mens::hub_sync::AutoSyncPlan::Skip { reason } => {
+                    if overall_passed {
+                        eprintln!("  {} {reason}", "⚠".yellow());
                     }
                 }
-                if let Err(e) = vox_populi::mens::hub_sync::refresh_ladder_index_blocking(
-                    root.as_deref(),
-                    None,
-                    false,
-                ) {
-                    eprintln!("  {} HF index refresh failed: {e}", "⚠".yellow());
+                vox_populi::mens::hub_sync::AutoSyncPlan::RefreshCardsAndIndexOnly { reason } => {
+                    eprintln!("  {} {reason}", "⚠".yellow());
+                    if let Err(e) = vox_populi::mens::hub_sync::refresh_ladder_index_blocking(
+                        root.as_deref(),
+                        None,
+                        false,
+                    ) {
+                        eprintln!("  {} HF index refresh failed: {e}", "⚠".yellow());
+                    }
+                }
+                vox_populi::mens::hub_sync::AutoSyncPlan::PublishAndRefresh { spokes } => {
+                    for spoke in spokes {
+                        match vox_populi::mens::hub_sync::publish_adapter_run_dir_with_spoke_blocking(
+                            &run_dir,
+                            None,
+                            false,
+                            false,
+                            spoke.as_deref(),
+                        ) {
+                            Ok(vox_populi::mens::hub_sync::PublishOutcome::Uploaded {
+                                repo_id,
+                                commit_oid,
+                                version,
+                                ..
+                            }) => {
+                                eprintln!(
+                                    "  {} Auto-published adapter to Hugging Face Hub `{repo_id}` as {version} ({commit_oid})",
+                                    "✓".green()
+                                );
+                            }
+                            Ok(vox_populi::mens::hub_sync::PublishOutcome::SkippedUnchanged {
+                                repo_id,
+                                ..
+                            }) => {
+                                eprintln!(
+                                    "  {} HF Hub `{repo_id}` already up-to-date (hash match; skipped upload)",
+                                    "ℹ".cyan()
+                                );
+                            }
+                            Err(e) => {
+                                eprintln!("  {} HF auto-publish skipped: {e}", "⚠".yellow());
+                            }
+                        }
+                    }
+                    if let Err(e) = vox_populi::mens::hub_sync::refresh_ladder_index_blocking(
+                        root.as_deref(),
+                        None,
+                        false,
+                    ) {
+                        eprintln!("  {} HF index refresh failed: {e}", "⚠".yellow());
+                    }
                 }
             }
         }
@@ -487,5 +529,35 @@ mod tests {
         )
         .unwrap();
         assert_eq!(receipt["policy_blake3"], expected_hash);
+    }
+
+    #[test]
+    fn multi_spoke_eval_gate_writes_per_spoke_receipts_and_blocks_missing_suite_reports() {
+        let dir = tempfile::tempdir().unwrap();
+        let policy_path = dir.path().join("policy.yaml");
+        std::fs::write(&policy_path, "{}\n").unwrap();
+        // Claim `rust` and `harness` in adapter_card.json without providing suite_report.*.json.
+        std::fs::write(
+            dir.path().join("adapter_card.json"),
+            serde_json::json!({
+                "spokes": ["rust", "harness", "tool-selection", "argument-generation"]
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        let _ = run_eval_gate(dir.path().to_path_buf(), Some(policy_path)).unwrap();
+
+        for spoke in ["rust", "harness", "tool-selection", "argument-generation"] {
+            let path = dir.path().join(format!("gate_receipt.{spoke}.json"));
+            assert!(path.is_file(), "expected {} to exist", path.display());
+            let raw = std::fs::read_to_string(&path).unwrap();
+            let val: serde_json::Value = serde_json::from_str(&raw).unwrap();
+            assert_eq!(val["spoke"], spoke);
+            assert_eq!(
+                val["overall_passed"], false,
+                "spoke {spoke} must fail closed when required suite_report is missing"
+            );
+        }
     }
 }

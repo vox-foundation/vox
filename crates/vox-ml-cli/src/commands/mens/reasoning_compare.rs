@@ -49,6 +49,87 @@ pub(crate) enum RunStatus {
     NotCompared(AbsenceReason),
 }
 
+/// Pre-registered Look 1..4 sequential McNemar screening schedule
+/// (matching `mens/config/eval-gates-ladder.yaml`: 32, 64, 96, 128 items/slice).
+pub(crate) const SEQUENTIAL_LOOK_ITEMS: [usize; 4] = [32, 64, 96, 128];
+pub(crate) const SEQUENTIAL_LOOK_ALPHAS: [f64; 4] = [0.0005, 0.002, 0.005, 0.04795];
+
+/// Early-stopping classification for sequential McNemar collateral screening.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum SequentialEarlyVerdict {
+    EarlyPass,
+    EarlyFail,
+    Continue,
+}
+
+/// Group-sequential McNemar screening summary (`--sequential`).
+/// Always tagged `screening_only: true` so release `eval-gate` still requires
+/// a full `3x128` `fixed_n` comparison.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct SequentialMcnemarV1 {
+    pub(crate) schema: String,
+    /// 1-based look index (`1..=4`).
+    pub(crate) look_index: usize,
+    /// Number of items scored per slice at this look (`32 | 64 | 96 | 128`).
+    pub(crate) items_per_slice: usize,
+    /// Nominal one-sided McNemar rejection alpha for this look.
+    pub(crate) look_alpha: f64,
+    /// Pooled discordant losses (base correct, adapter wrong) across scored slices.
+    pub(crate) losses: usize,
+    /// Pooled discordant gains (base wrong, adapter correct) across scored slices.
+    pub(crate) gains: usize,
+    /// One-sided exact McNemar p-value over `(losses, gains)`.
+    pub(crate) p_value: f64,
+    /// `"early_pass" | "early_fail" | "continue"`.
+    pub(crate) early_verdict: SequentialEarlyVerdict,
+    /// Always `true`: sequential screening does not satisfy release `eval-gate`.
+    pub(crate) screening_only: bool,
+}
+
+impl SequentialMcnemarV1 {
+    /// Classify Look `look_index` (`1..=4`) from pooled discordant counts `(losses, gains)`.
+    pub(crate) fn classify(
+        look_index: usize,
+        items_per_slice: usize,
+        losses: usize,
+        gains: usize,
+    ) -> Self {
+        let idx = look_index.clamp(1, SEQUENTIAL_LOOK_ALPHAS.len());
+        let look_alpha = SEQUENTIAL_LOOK_ALPHAS[idx - 1];
+        let p_value = vox_eval::reasoning_slice::mcnemar_one_sided_p(losses, gains);
+        let early_verdict = if p_value < look_alpha {
+            SequentialEarlyVerdict::EarlyFail
+        } else if idx == SEQUENTIAL_LOOK_ALPHAS.len()
+            || losses == 0
+            || (gains > losses
+                && vox_eval::reasoning_slice::mcnemar_one_sided_p(gains, losses) < 0.05)
+        {
+            SequentialEarlyVerdict::EarlyPass
+        } else {
+            SequentialEarlyVerdict::Continue
+        };
+        Self {
+            schema: vox_eval::sequential_mcnemar::SEQUENTIAL_RULE_ID.to_string(),
+            look_index: idx,
+            items_per_slice,
+            look_alpha,
+            losses,
+            gains,
+            p_value,
+            early_verdict,
+            screening_only: true,
+        }
+    }
+}
+
+/// Per-side timing summaries for an `eval-reasoning-compare` run.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct CompareTimingReport {
+    pub(crate) base: reasoning_eval::EvalTimingSummary,
+    pub(crate) adapter: reasoning_eval::EvalTimingSummary,
+}
+
 /// Parsed CLI arguments.
 #[derive(Debug, Clone)]
 pub(crate) struct CompareArgs {
@@ -65,6 +146,8 @@ pub(crate) struct CompareArgs {
     pub force_restart: bool,
     /// Discard existing base per-item checkpoints instead of reusing them.
     pub force_restart_base: bool,
+    /// Fast 3x32 Look 1..4 sequential McNemar screening (`screening_only: true`).
+    pub sequential: bool,
 }
 
 /// Inference error for an item `--merge-only` found no checkpointed generation for.
@@ -188,6 +271,7 @@ fn remove_stale_record(out: &Path) -> Result<()> {
 /// Remove a stale record at `out`, then write either the absence record or the
 /// comparison. The absent branch never calls `score_side`. Both carry
 /// `base_rungs`, the base's ladder rungs (empty off the ladder).
+#[cfg(test)]
 pub(crate) fn run_before_after_with(
     detected: Detected,
     bench_root: &Path,
@@ -195,6 +279,72 @@ pub(crate) fn run_before_after_with(
     base_rungs: &serde_json::Value,
     selected: &[&'static str],
     settings: &vox_eval::decode_protocol::DecodeSettings,
+    score_side: SideScorer<'_>,
+) -> Result<RunStatus> {
+    run_before_after_with_options(
+        detected, bench_root, out, base_rungs, selected, settings, false, None, score_side,
+    )
+}
+
+/// Optional side-channel capturing per-side timing and per-item correctness for
+/// exact paired sequential McNemar classification.
+#[derive(Default)]
+struct CompareSideTelemetry {
+    base_timing: Option<reasoning_eval::EvalTimingSummary>,
+    adapter_timing: Option<reasoning_eval::EvalTimingSummary>,
+    base_items: Vec<(&'static str, Vec<(String, bool, bool)>)>,
+    adapter_items: Vec<(&'static str, Vec<(String, bool, bool)>)>,
+}
+
+/// Compute pooled `(losses, gains)` from exact paired item vectors when available,
+/// falling back to per-slice accuracy counts for mock `SideScorer` callers.
+fn compute_pooled_discordant_counts(
+    rows: &[(&str, BenchOutcome, BenchOutcome)],
+    telemetry: Option<&std::cell::RefCell<CompareSideTelemetry>>,
+) -> (usize, usize) {
+    if let Some(cell) = telemetry {
+        let t = cell.borrow();
+        if !t.base_items.is_empty() && !t.adapter_items.is_empty() {
+            let mut losses = 0usize;
+            let mut gains = 0usize;
+            for (name, b_items) in &t.base_items {
+                if let Some((_, a_items)) = t.adapter_items.iter().find(|(n, _)| n == name) {
+                    for ((_, b_ok, _), (_, a_ok, _)) in b_items.iter().zip(a_items.iter()) {
+                        match vox_eval::sequential_mcnemar::PairOutcome::from_flags(*b_ok, *a_ok) {
+                            vox_eval::sequential_mcnemar::PairOutcome::Loss => losses += 1,
+                            vox_eval::sequential_mcnemar::PairOutcome::Gain => gains += 1,
+                            vox_eval::sequential_mcnemar::PairOutcome::Tie => {}
+                        }
+                    }
+                }
+            }
+            return (losses, gains);
+        }
+    }
+    let mut losses = 0usize;
+    let mut gains = 0usize;
+    for (_, b, a) in rows {
+        if let (BenchOutcome::Scored(bs), BenchOutcome::Scored(as_)) = (b, a) {
+            let n = bs.n.min(as_.n) as f64;
+            let b_ok = (bs.accuracy * n).round() as usize;
+            let a_ok = (as_.accuracy * n).round() as usize;
+            losses += b_ok.saturating_sub(a_ok);
+            gains += a_ok.saturating_sub(b_ok);
+        }
+    }
+    (losses, gains)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_before_after_with_options(
+    detected: Detected,
+    bench_root: &Path,
+    out: &Path,
+    base_rungs: &serde_json::Value,
+    selected: &[&'static str],
+    settings: &vox_eval::decode_protocol::DecodeSettings,
+    sequential: bool,
+    telemetry: Option<&std::cell::RefCell<CompareSideTelemetry>>,
     score_side: SideScorer<'_>,
 ) -> Result<RunStatus> {
     remove_stale_record(out)?;
@@ -219,49 +369,111 @@ pub(crate) fn run_before_after_with(
                     Err(e) => load_errors.push((name, format!("loading slice: {e}"))),
                 }
             }
-            // No slice loaded means nothing to score; do not load a model for it.
-            let (base_out, adapter_out) = if loaded.is_empty() {
-                (Vec::new(), Vec::new())
+            let pick_with =
+                |outs: &[(&'static str, BenchOutcome)], name: &str, n_req: usize| -> BenchOutcome {
+                    let not_scored = |reason: &str| BenchOutcome::NotScored {
+                        reason: reason.to_string(),
+                        n_requested: n_req,
+                    };
+                    if let Some((_, reason)) = load_errors.iter().find(|(n, _)| *n == name) {
+                        return not_scored(reason);
+                    }
+                    outs.iter()
+                        .find(|(n, _)| *n == name)
+                        .map(|(_, o)| o.clone())
+                        .unwrap_or_else(|| not_scored("scorer returned no outcome"))
+                };
+
+            let (base_out, adapter_out, sequential_summary) = if loaded.is_empty() {
+                (Vec::new(), Vec::new(), None)
+            } else if sequential {
+                let mut last_base = Vec::new();
+                let mut last_adapter = Vec::new();
+                let mut last_verdict = None;
+                for (idx, &look_n) in SEQUENTIAL_LOOK_ITEMS.iter().enumerate() {
+                    let look_index = idx + 1;
+                    let look_loaded: Vec<(&'static str, Vec<ReasoningItem>)> = loaded
+                        .iter()
+                        .map(|(n, items)| (*n, items[..look_n.min(items.len())].to_vec()))
+                        .collect();
+                    let b_out = score_side(Side::Base, &snapshot, &look_loaded);
+                    let a_out = score_side(Side::Adapter, &adapter, &look_loaded);
+                    let look_rows: Vec<(&str, BenchOutcome, BenchOutcome)> = selected
+                        .iter()
+                        .map(|n| {
+                            (
+                                *n,
+                                pick_with(&b_out, n, look_n),
+                                pick_with(&a_out, n, look_n),
+                            )
+                        })
+                        .collect();
+                    let (losses, gains) = compute_pooled_discordant_counts(&look_rows, telemetry);
+                    let verdict = SequentialMcnemarV1::classify(look_index, look_n, losses, gains);
+                    last_base = b_out;
+                    last_adapter = a_out;
+                    let stop = verdict.early_verdict != SequentialEarlyVerdict::Continue;
+                    last_verdict = Some(verdict);
+                    if stop {
+                        break;
+                    }
+                }
+                (last_base, last_adapter, last_verdict)
             } else {
                 (
                     score_side(Side::Base, &snapshot, &loaded),
                     score_side(Side::Adapter, &adapter, &loaded),
+                    None,
                 )
             };
-            let pick = |outs: &[(&'static str, BenchOutcome)], name: &str| -> BenchOutcome {
-                let not_scored = |reason: &str| BenchOutcome::NotScored {
-                    reason: reason.to_string(),
-                    n_requested: SLICE_SIZE,
-                };
-                if let Some((_, reason)) = load_errors.iter().find(|(n, _)| *n == name) {
-                    return not_scored(reason);
-                }
-                outs.iter()
-                    .find(|(n, _)| *n == name)
-                    .map(|(_, o)| o.clone())
-                    .unwrap_or_else(|| not_scored("scorer returned no outcome"))
-            };
+            let n_requested = sequential_summary
+                .as_ref()
+                .map_or(SLICE_SIZE, |s| s.items_per_slice);
             let rows: Vec<(&str, BenchOutcome, BenchOutcome)> = selected
                 .iter()
-                .map(|n| (*n, pick(&base_out, n), pick(&adapter_out, n)))
+                .map(|n| {
+                    (
+                        *n,
+                        pick_with(&base_out, n, n_requested),
+                        pick_with(&adapter_out, n, n_requested),
+                    )
+                })
                 .collect();
             let adapter_dir = adapter.canonicalize().unwrap_or(adapter);
             let (mut report, compared) = compared_report_json(&base, &adapter_dir, &rows);
             let is_scored = |o: &BenchOutcome| matches!(o, BenchOutcome::Scored(_));
-            let partial = selected.len() < SLICE_NAMES.len()
-                && rows.iter().all(|(_, b, a)| is_scored(b) && is_scored(a));
+            let all_scored = rows.iter().all(|(_, b, a)| is_scored(b) && is_scored(a));
+            let stopped_short = sequential_summary
+                .as_ref()
+                .is_some_and(|s| s.items_per_slice < SLICE_SIZE);
+            let partial = all_scored && (selected.len() < SLICE_NAMES.len() || stopped_short);
             if partial {
                 report["status"] = "partial".into();
-                report["slices_requested"] = serde_json::json!(selected);
+                if selected.len() < SLICE_NAMES.len() {
+                    report["slices_requested"] = serde_json::json!(selected);
+                }
+            }
+            if let Some(ref seq) = sequential_summary {
+                report["sequential"] = serde_json::to_value(seq)?;
+                report["screening_only"] = serde_json::json!(true);
+            }
+            if let Some(cell) = telemetry {
+                let t = cell.borrow();
+                if let (Some(bt), Some(at)) = (&t.base_timing, &t.adapter_timing) {
+                    report["timing"] = serde_json::to_value(CompareTimingReport {
+                        base: bt.clone(),
+                        adapter: at.clone(),
+                    })?;
+                }
             }
             report["base_rungs"] = base_rungs.clone();
             report["decode"] = settings.report_object();
             write_report(out, &report)?;
-            if compared {
-                return Ok(RunStatus::Compared);
-            }
             if partial {
                 return Ok(RunStatus::Partial);
+            }
+            if compared {
+                return Ok(RunStatus::Compared);
             }
             let first = rows.iter().find_map(|(n, b, a)| {
                 (!is_scored(b))
@@ -282,6 +494,7 @@ pub(crate) fn run_before_after_with(
 /// Score every loaded slice of one model through the shared per-item
 /// checkpoint under `ck_root`, calling `infer` only for items not yet recorded.
 /// `Err` only when a checkpoint cannot be opened (a refused mismatch).
+#[cfg(test)]
 pub(crate) fn score_slices_checkpointed(
     ck_root: &Path,
     model_dir: &Path,
@@ -316,6 +529,7 @@ pub(crate) fn score_slices_checkpointed(
 /// The prefill runs once over all pending items with `force_restart`.
 /// The scoring pass then runs with `force_restart = false`, reading the records
 /// just written without discarding them again.
+#[cfg(test)]
 pub(crate) fn score_side_with(
     ck_root: &Path,
     model_dir: &Path,
@@ -325,6 +539,54 @@ pub(crate) fn score_side_with(
     merge_only: bool,
     infer: &mut dyn FnMut(&str) -> Result<String>,
 ) -> Result<Vec<(&'static str, BenchOutcome)>> {
+    let (outcomes, _items, _timing) = score_side_with_timed(
+        ck_root,
+        model_dir,
+        slices,
+        settings,
+        force_restart,
+        merge_only,
+        infer,
+    )?;
+    Ok(outcomes)
+}
+
+/// Same as [`score_side_with`], also returning per-slice `(id, correct, opened_think)`
+/// rows and an [`reasoning_eval::EvalTimingAccumulator`] segregating checkpoint hits
+/// from live generations.
+#[allow(clippy::type_complexity)]
+pub(crate) fn score_side_with_timed(
+    ck_root: &Path,
+    model_dir: &Path,
+    slices: &[(&'static str, Vec<ReasoningItem>)],
+    settings: &vox_eval::decode_protocol::DecodeSettings,
+    force_restart: bool,
+    merge_only: bool,
+    infer: &mut dyn FnMut(&str) -> Result<String>,
+) -> Result<(
+    Vec<(&'static str, BenchOutcome)>,
+    Vec<(&'static str, Vec<(String, bool, bool)>)>,
+    reasoning_eval::EvalTimingAccumulator,
+)> {
+    // Snapshot which prompts were already checkpointed before prefill runs.
+    let mut initially_cached: Vec<std::collections::HashSet<String>> =
+        Vec::with_capacity(slices.len());
+    for (name, items) in slices {
+        let mut set = std::collections::HashSet::new();
+        if !force_restart {
+            let ck = crate::commands::mens::item_checkpoint::reasoning_checkpoint(
+                ck_root, model_dir, name, items, settings, false,
+            )?;
+            for item in items {
+                let p = reasoning_eval::prompt_request(item, settings.max_tokens);
+                if ck.has(&p) {
+                    set.insert(p);
+                }
+            }
+        }
+        initially_cached.push(set);
+    }
+
     if !merge_only {
         let bench_refs: Vec<(&str, &[ReasoningItem])> = slices
             .iter()
@@ -340,10 +602,42 @@ pub(crate) fn score_side_with(
             infer,
         )?;
     }
+
     let mut refuse = |_: &str| -> Result<String> { anyhow::bail!("{MERGE_ONLY_REFUSAL}") };
     let inner: &mut dyn FnMut(&str) -> Result<String> =
         if merge_only { &mut refuse } else { infer };
-    score_slices_checkpointed(ck_root, model_dir, slices, settings, false, inner)
+
+    let mut outcomes = Vec::with_capacity(slices.len());
+    let mut slice_items = Vec::with_capacity(slices.len());
+    let mut timing = reasoning_eval::EvalTimingAccumulator::default();
+
+    for ((name, items), cached_set) in slices.iter().zip(initially_cached.iter()) {
+        let mut ck = crate::commands::mens::item_checkpoint::reasoning_checkpoint(
+            ck_root, model_dir, name, items, settings, false,
+        )?;
+        let mut via_ck = |prompt_json: &str| {
+            let res = ck.infer(prompt_json, inner);
+            if let Ok(ref resp) = res {
+                if cached_set.contains(prompt_json) {
+                    timing.record_cached();
+                } else {
+                    timing.record_generated(&reasoning_eval::parse_inference_timing(resp));
+                }
+            }
+            res
+        };
+        let (outcome, rows) =
+            reasoning_eval::score_loaded(name, items, settings.max_tokens, &mut via_ck);
+        outcomes.push((*name, outcome));
+        slice_items.push((
+            *name,
+            rows.into_iter()
+                .map(|(id, _, correct, think)| (id, correct, think))
+                .collect(),
+        ));
+    }
+
+    Ok((outcomes, slice_items, timing))
 }
 
 /// Score one side through the checkpoint, loading `model_dir` in the selected
@@ -351,16 +645,22 @@ pub(crate) fn score_side_with(
 /// so two models are never resident. `merge_only` never loads a model. Any
 /// plugin or checkpoint error makes every passed slice `NotScored` (fail
 /// closed, no number).
-fn score_side_with_backend(
+#[allow(clippy::type_complexity)]
+fn score_side_with_backend_timed(
     model_dir: &Path,
     slices: &[(&'static str, Vec<ReasoningItem>)],
     settings: &vox_eval::decode_protocol::DecodeSettings,
     force_restart: bool,
     merge_only: bool,
-) -> Vec<(&'static str, BenchOutcome)> {
+) -> (
+    Vec<(&'static str, BenchOutcome)>,
+    Vec<(&'static str, Vec<(String, bool, bool)>)>,
+    reasoning_eval::EvalTimingSummary,
+) {
+    let wall_start = std::time::Instant::now();
     let ck_root = Path::new(crate::commands::mens::item_checkpoint::REASONING_CHECKPOINT_ROOT);
     let score = |infer: &mut dyn FnMut(&str) -> Result<String>| {
-        score_side_with(
+        score_side_with_timed(
             ck_root,
             model_dir,
             slices,
@@ -370,26 +670,36 @@ fn score_side_with_backend(
             infer,
         )
     };
-    let result = if merge_only {
+    let (result, model_load_ms) = if merge_only {
         let mut refuse = |_: &str| -> Result<String> { anyhow::bail!("{MERGE_ONLY_REFUSAL}") };
-        score(&mut refuse)
+        (score(&mut refuse), None)
     } else {
-        reasoning_eval::with_backend(model_dir, false, score).and_then(|r| r)
+        match reasoning_eval::with_backend_timed(model_dir, false, score) {
+            Ok((r, load_ms)) => (r, load_ms),
+            Err(e) => (Err(e), None),
+        }
     };
+    let wall_ms = Some(wall_start.elapsed().as_millis() as u64);
     match result {
-        Ok(outcomes) => outcomes,
-        Err(e) => slices
-            .iter()
-            .map(|(name, _)| {
-                (
-                    *name,
-                    BenchOutcome::NotScored {
-                        reason: format!("scored 0 of {SLICE_SIZE} items: {e:#}"),
-                        n_requested: SLICE_SIZE,
-                    },
-                )
-            })
-            .collect(),
+        Ok((outcomes, items, acc)) => (outcomes, items, acc.finish(model_load_ms, wall_ms)),
+        Err(e) => {
+            let n_req = slices.first().map_or(SLICE_SIZE, |(_, v)| v.len());
+            let outcomes = slices
+                .iter()
+                .map(|(name, _)| {
+                    (
+                        *name,
+                        BenchOutcome::NotScored {
+                            reason: format!("scored 0 of {n_req} items: {e:#}"),
+                            n_requested: n_req,
+                        },
+                    )
+                })
+                .collect();
+            let empty_summary =
+                reasoning_eval::EvalTimingAccumulator::default().finish(model_load_ms, wall_ms);
+            (outcomes, Vec::new(), empty_summary)
+        }
     }
 }
 
@@ -419,11 +729,30 @@ fn selected_slices(requested: Option<&[String]>) -> Result<Vec<&'static str>> {
 }
 
 /// The single entry: resolve the pin and hub root, guard `--out`, detect, write.
+#[cfg(test)]
 pub(crate) fn run_eval_reasoning_compare_with(
     args: CompareArgs,
     env_hub: detect::HubEnv,
     runs_root: &Path,
     overlay_root: &Path,
+    score_side: SideScorer<'_>,
+) -> Result<RunStatus> {
+    run_eval_reasoning_compare_with_telemetry(
+        args,
+        env_hub,
+        runs_root,
+        overlay_root,
+        None,
+        score_side,
+    )
+}
+
+fn run_eval_reasoning_compare_with_telemetry(
+    args: CompareArgs,
+    env_hub: detect::HubEnv,
+    runs_root: &Path,
+    overlay_root: &Path,
+    telemetry: Option<&std::cell::RefCell<CompareSideTelemetry>>,
     score_side: SideScorer<'_>,
 ) -> Result<RunStatus> {
     let selected = selected_slices(args.slices.as_deref())?;
@@ -453,13 +782,15 @@ pub(crate) fn run_eval_reasoning_compare_with(
     let max_tokens = reasoning_eval::parse_max_tokens(reasoning_eval::max_tokens_env().as_deref())
         .unwrap_or(2048);
     let settings = reasoning_eval::decode_settings(max_tokens).unwrap_or_default();
-    let status = run_before_after_with(
+    let status = run_before_after_with_options(
         detected,
         &args.bench_root,
         &out,
         &base_rungs,
         &selected,
         &settings,
+        args.sequential,
+        telemetry,
         score_side,
     )?;
     match status {
@@ -481,18 +812,33 @@ pub(crate) fn run_eval_reasoning_compare(args: CompareArgs) -> Result<()> {
         base: args.force_restart_base,
     };
     let merge_only = args.merge_only;
+    let telemetry = std::cell::RefCell::new(CompareSideTelemetry::default());
     let mut score = |side: Side, dir: &Path, slices: &[(&'static str, Vec<ReasoningItem>)]| {
         let side_force = match side {
             Side::Base => force.for_base(),
             Side::Adapter => force.for_adapter(),
         };
-        score_side_with_backend(dir, slices, &settings, side_force, merge_only)
+        let (outcomes, items, timing) =
+            score_side_with_backend_timed(dir, slices, &settings, side_force, merge_only);
+        let mut t = telemetry.borrow_mut();
+        match side {
+            Side::Base => {
+                t.base_timing = Some(timing);
+                t.base_items = items;
+            }
+            Side::Adapter => {
+                t.adapter_timing = Some(timing);
+                t.adapter_items = items;
+            }
+        }
+        outcomes
     };
-    run_eval_reasoning_compare_with(
+    run_eval_reasoning_compare_with_telemetry(
         args,
         detect::HubEnv::from_process(),
         Path::new("mens/runs"),
         &overlay_root,
+        Some(&telemetry),
         &mut score,
     )?;
     Ok(())
@@ -518,6 +864,7 @@ mod tests {
             merge_only: false,
             force_restart: false,
             force_restart_base: false,
+            sequential: false,
         }
     }
 
@@ -1635,5 +1982,151 @@ mod tests {
                 _ => panic!("expected scored outcome, got {o:?}"),
             }
         }
+    }
+
+    #[test]
+    fn sequential_mcnemar_v1_classifies_look_1_through_4() {
+        // Look 1 (n=32, alpha=0.0005): 12 losses, 0 gains -> p=0.000244 < 0.0005 -> early_fail
+        let l1_fail = SequentialMcnemarV1::classify(1, 32, 12, 0);
+        assert_eq!(l1_fail.look_index, 1);
+        assert_eq!(l1_fail.items_per_slice, 32);
+        assert_eq!(l1_fail.early_verdict, SequentialEarlyVerdict::EarlyFail);
+        assert!(l1_fail.screening_only);
+
+        // Look 1: 0 losses, 2 gains -> early_pass
+        let l1_pass = SequentialMcnemarV1::classify(1, 32, 0, 2);
+        assert_eq!(l1_pass.early_verdict, SequentialEarlyVerdict::EarlyPass);
+        assert!(l1_pass.screening_only);
+
+        // Look 1: 4 losses, 1 gain -> p=0.1875 >= 0.0005 and losses > 0 -> continue
+        let l1_cont = SequentialMcnemarV1::classify(1, 32, 4, 1);
+        assert_eq!(l1_cont.early_verdict, SequentialEarlyVerdict::Continue);
+        assert!(l1_cont.screening_only);
+
+        // Look 2 (n=64, alpha=0.002): 10 losses, 0 gains -> p=0.000977 < 0.002 -> early_fail
+        let l2_fail = SequentialMcnemarV1::classify(2, 64, 10, 0);
+        assert_eq!(l2_fail.look_index, 2);
+        assert_eq!(l2_fail.items_per_slice, 64);
+        assert_eq!(l2_fail.early_verdict, SequentialEarlyVerdict::EarlyFail);
+
+        // Look 3 (n=96, alpha=0.005): 9 losses, 0 gains -> p=0.00195 < 0.005 -> early_fail
+        let l3_fail = SequentialMcnemarV1::classify(3, 96, 9, 0);
+        assert_eq!(l3_fail.look_index, 3);
+        assert_eq!(l3_fail.items_per_slice, 96);
+        assert_eq!(l3_fail.early_verdict, SequentialEarlyVerdict::EarlyFail);
+
+        // Look 4 (n=128, alpha=0.04795): 5 losses, 0 gains -> p=0.03125 < 0.04795 -> early_fail
+        let l4_fail = SequentialMcnemarV1::classify(4, 128, 5, 0);
+        assert_eq!(l4_fail.look_index, 4);
+        assert_eq!(l4_fail.items_per_slice, 128);
+        assert_eq!(l4_fail.early_verdict, SequentialEarlyVerdict::EarlyFail);
+
+        // Look 4: 2 losses, 2 gains -> p=0.6875 >= 0.04795 -> early_pass (never continue at final look)
+        let l4_pass = SequentialMcnemarV1::classify(4, 128, 2, 2);
+        assert_eq!(l4_pass.early_verdict, SequentialEarlyVerdict::EarlyPass);
+        assert!(l4_pass.screening_only);
+    }
+
+    #[test]
+    fn sequential_compare_stops_at_look_1_and_tags_screening_only() {
+        let p = present();
+        let mut a = p.args(None);
+        a.sequential = true;
+        let mut seen_lens: Vec<(Side, usize)> = Vec::new();
+        let mut score = |side: Side, _: &Path, slices: &[(&'static str, Vec<ReasoningItem>)]| {
+            let n = slices[0].1.len();
+            seen_lens.push((side, n));
+            // Adapter strictly beats base (0 losses, positive gains) -> early_pass at Look 1.
+            slices
+                .iter()
+                .map(|(name, items)| {
+                    let acc = if side == Side::Base { 0.5 } else { 0.75 };
+                    (
+                        *name,
+                        BenchOutcome::Scored(ReasoningScore {
+                            accuracy: acc,
+                            think_initiation_rate: 1.0,
+                            n: items.len(),
+                        }),
+                    )
+                })
+                .collect()
+        };
+        let status = run(a, p.runs.path(), &mut score).expect("sequential run ok");
+        assert_eq!(status, RunStatus::Partial);
+        assert_eq!(seen_lens, vec![(Side::Base, 32), (Side::Adapter, 32)]);
+        let v = read_json(&p.out());
+        assert_eq!(v["status"], "partial");
+        assert_eq!(v["screening_only"], true);
+        assert_eq!(v["sequential"]["look_index"], 1);
+        assert_eq!(v["sequential"]["items_per_slice"], 32);
+        assert_eq!(v["sequential"]["early_verdict"], "early_pass");
+        assert_eq!(v["sequential"]["screening_only"], true);
+    }
+
+    #[test]
+    fn score_side_with_timed_segregates_cached_and_generated_items() {
+        let (root, model) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let s1: Vec<ReasoningItem> = (0..2)
+            .map(|i| ReasoningItem {
+                id: format!("s1_{i}"),
+                question: format!("q1_{i}"),
+                answer: "42".into(),
+            })
+            .collect();
+        let slices: Vec<(&'static str, Vec<ReasoningItem>)> = vec![("slice1", s1)];
+        let settings = vox_eval::decode_protocol::DecodeSettings::default();
+        let mut live_infer = |p: &str| -> Result<String> {
+            let v: serde_json::Value = serde_json::from_str(p)?;
+            if v.get("batch").is_some() {
+                anyhow::bail!("no batch");
+            }
+            Ok(serde_json::json!({
+                "generated_text": "<think>42</think>\n\\boxed{42}",
+                "prompt_tokens": 90,
+                "completion_tokens": 15,
+                "prefill_ms": 8,
+                "decode_ms": 72,
+                "total_ms": 80,
+                "prefill_tok_s": 11250.0,
+                "decode_tok_s": 208.3,
+                "stop_reason": "eos",
+                "kv_prefix_cache_hit_tokens": 64
+            })
+            .to_string())
+        };
+
+        let (_, _, acc1) = score_side_with_timed(
+            root.path(),
+            model.path(),
+            &slices,
+            &settings,
+            false,
+            false,
+            &mut live_infer,
+        )
+        .expect("pass 1");
+        let t1 = acc1.finish(Some(250), Some(420));
+        assert_eq!(t1.cached_items, 0);
+        assert_eq!(t1.generated_items, 2);
+        assert_eq!(t1.total_prefix_cache_hit_tokens, Some(128));
+        assert_eq!(t1.p50_total_ms, Some(80));
+
+        let (_, _, acc2) = score_side_with_timed(
+            root.path(),
+            model.path(),
+            &slices,
+            &settings,
+            false,
+            false,
+            &mut live_infer,
+        )
+        .expect("pass 2");
+        let t2 = acc2.finish(None, Some(5));
+        assert_eq!(t2.cached_items, 2);
+        assert_eq!(t2.generated_items, 0);
+        assert_eq!(t2.mean_decode_tok_s, None);
+        assert_eq!(t2.p50_total_ms, None);
+        assert_eq!(t2.total_prefix_cache_hit_tokens, None);
     }
 }

@@ -108,6 +108,13 @@ pub fn initial_training_manifest(
         trajectory_quality_boost: run.trajectory_quality_boost,
         contamination_score: run.contamination_score,
         launch_argv: run.launch_argv,
+        backend: None,
+        spoke: None,
+        spokes: Vec::new(),
+        data_slice_histogram: BTreeMap::new(),
+        verification_histogram: BTreeMap::new(),
+        truncated_rows: None,
+        prompt_trimmed_rows: None,
     }
 }
 

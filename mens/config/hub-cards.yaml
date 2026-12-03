@@ -8,8 +8,10 @@
 # docs/src/reference/mens-models.md.
 schema: vox_mens_hub_cards_v1
 
-# Declared here because no run record carries training lanes yet. Phase 338 plan 06 replaces
-# this line with a derivation from the training mix.
+# Legacy fallback for pre-3-axis runs lacking `training_manifest.spoke`, `train_record.spoke`,
+# or `adapter_card.spokes`. Required by `crates/vox-populi/src/mens/hub_card/config.rs`
+# (`HubCardsConfig::default_spoke: String`, `#[serde(deny_unknown_fields)]`). Runs stamped
+# with 3-axis provenance override this fallback via `active_spoke_id`.
 default_spoke: vox-lang
 default_spoke_source: >-
   Off-the-shelf models often guess Rust or TypeScript syntax when asked for Vox; Vox Mens models
@@ -20,14 +22,34 @@ spokes:
   - id: vox-lang
     label: vox-lang
     status: trained
-    purpose: Writes, fixes, and explains Vox database tables, backend handlers, web views, and workflows.
+    purpose: Writes, fixes, and explains full-stack Vox files — database tables, backend handlers, web views, and workflows — so local models do not guess syntax from other languages.
+  - id: harness
+    label: harness
+    status: gated_baseline
+    purpose: Handles multi-turn tool calling, error recovery, and refusing out-of-scope requests in one unified loop; kept on the strongest base model until a fine-tuned adapter clearly beats it.
+  - id: rust
+    label: rust
+    status: gated_baseline
+    purpose: Writes and repairs standalone Rust functions with unit tests; kept on the strongest base model until fine-tuning beats the base on live compile-and-test checks.
+  - id: tool-selection
+    label: tool-selection
+    status: retired
+    purpose: Merged into the unified harness spoke after head-to-head tests showed a single end-to-end tool loop is far more reliable than splitting tool choice from argument filling.
+  - id: argument-generation
+    label: argument-generation
+    status: retired
+    purpose: Merged into the unified harness spoke after head-to-head tests showed a single end-to-end tool loop outperforms separate argument-filling adapters.
+  - id: embedder
+    label: embedder
+    status: wired
+    purpose: Finds the right tools and skills for a prompt by semantic similarity so the orchestrator only loads relevant definitions into context.
 
 sizes:
   "0.8B":
     why:
-      - Vox Mens 0.8B is the smallest download in the family, built to run on almost any Windows, Linux, or Mac laptop — even without a dedicated GPU — or in the browser Playground.
-      - Use 0.8B to try Vox locally, generate short functions or simple queries, and check basic Vox syntax with minimal memory and disk use.
-      - Because 0.8B has very limited capacity for multi-step logic, step up to 2B or 4B for full handlers and use a larger cloud model for app design.
+      - Vox Mens 0.8B is the lightest download in the family, built for instant browser Playground trials and everyday laptops without a dedicated GPU.
+      - Pick 0.8B to learn Vox syntax, generate short functions or simple database tables, and get fast compiler feedback offline with minimal memory.
+      - When tasks grow into multi-step handlers, the orchestrator steps up to 2B or 4B locally and delegates open-ended architecture to a large cloud model.
     regate_eta:
       hours_expected: 0.9
       hours_conservative: 1.5
@@ -38,9 +60,9 @@ sizes:
       confidence: low
   "2B":
     why:
-      - Vox Mens 2B fits everyday laptops and entry-level GPUs across Windows, Linux, and Mac while keeping memory use light alongside your editor and browser.
-      - Use 2B for writing single Vox functions, database table definitions, and small self-contained unit tests.
-      - Drop to 0.8B when disk or RAM is tight, or move up to 4B and 9B when a file combines tables, queries, mutations, and UI views.
+      - Vox Mens 2B is a compact local coder that runs smoothly alongside your editor and browser on Windows, Linux, or Mac laptops and entry-level GPUs.
+      - Pick 2B when you want quick, low-memory help drafting single Vox functions, database tables, and self-contained unit tests.
+      - Drop to 0.8B when memory is tight, or move up to 4B and 9B when a single file connects tables, backend handlers, and interactive web views.
     regate_eta:
       hours_expected: 1.8
       hours_conservative: 2.8
@@ -51,9 +73,9 @@ sizes:
       confidence: low
   "4B":
     why:
-      - Vox Mens 4B is the practical everyday choice for developer PCs and laptops with a modest GPU or comfortable system RAM.
-      - Use 4B to draft connected database tables, backend queries and mutations, reactive web components, and routine compiler fixes in one file.
-      - Step down to 2B on lighter hardware, step up to 9B or 27B when type errors get trickier, and use large cloud models for open-ended architecture.
+      - Vox Mens 4B is the practical everyday default for developer laptops and desktops with a modest GPU or comfortable system memory.
+      - Pick 4B to write and repair complete full-stack Vox files — database tables, backend queries and mutations, and reactive web views — while keeping turnaround fast.
+      - Step down to 2B on lighter machines, move up to 9B or 27B for intricate multi-step logic, and let a large cloud model handle broad system design.
     regate_eta:
       hours_expected: 3.6
       hours_conservative: 5.4
@@ -64,9 +86,9 @@ sizes:
       confidence: low
   "9B":
     why:
-      - Vox Mens 9B targets desktop GPUs, higher-memory laptops, and hosted inference endpoints for stronger multi-function Vox accuracy.
-      - Use 9B when writing workflows, state machines, and multi-handler Vox files or fixing compiler errors that smaller local models miss.
-      - Choose 4B for faster local turnaround, step up to 27B on heavier GPUs or hosted routers, and keep broad cross-project planning on large cloud models.
+      - Vox Mens 9B targets desktop GPUs, higher-memory laptops, and hosted inference endpoints where stronger multi-function accuracy matters most.
+      - Pick 9B for complex workflows, state machines, multi-handler files, and stubborn type errors that smaller local models miss.
+      - Use 4B when you want snappier local edits, step up to 27B for maximum private accuracy, and pair with a cloud model for cross-repository planning.
     regate_eta:
       hours_expected: 6.2
       hours_conservative: 9.0
@@ -77,9 +99,9 @@ sizes:
       confidence: low
   "27B":
     why:
-      - Vox Mens 27B offers the highest Vox accuracy in this open-weights lineup for high-VRAM GPUs, workstations, and hosted routers — though at 27B it is still a compact model compared to massive proprietary cloud APIs.
-      - Use 27B when code must stay private on your own hardware or when offloading day-to-day Vox generation and compiler fixes from metered cloud billing.
-      - Pair 27B underneath a large cloud model that handles open-ended product specs and research, or step down to 9B and 4B for lighter local runs.
+      - Vox Mens 27B is the highest-accuracy open-weights model in the lineup for workstation GPUs and private team servers, while remaining much smaller than frontier cloud APIs.
+      - Pick 27B when source code must stay inside your own infrastructure or when offloading routine Vox coding and compiler fixes from metered cloud billing.
+      - Pair 27B beneath a large cloud architect that plans features upstream, or step down to 9B and 4B on lighter developer hardware.
     regate_eta:
       hours_expected: 11.5
       hours_conservative: 16.5

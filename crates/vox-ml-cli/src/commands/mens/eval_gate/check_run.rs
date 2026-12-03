@@ -16,9 +16,9 @@ pub struct GateResult {
     pub block: bool,
 }
 
-/// All 6 held-out benchmark suites audited by the `eval-gate` leakage firewall
-/// (`GUARD-01`: `heldout_bench`, `heldout_bench_v2`, `heldout_bench_v2_canary`,
-/// `vox_think`, `gsm8k_think`, `math500_think`).
+/// All 8 held-out benchmark suites audited by the `eval-gate` leakage firewall
+/// (`GUARD-01` + `SPOKE-04`: `heldout_bench`, `heldout_bench_v2`, `heldout_bench_v2_canary`,
+/// `vox_think`, `gsm8k_think`, `math500_think`, `rust_bench`, `agent_episodes`).
 pub(crate) const HELDOUT_SUITE_RELS: &[(&str, &str)] = &[
     ("heldout_bench", "mens/data/heldout_bench/manifest.json"),
     (
@@ -32,6 +32,11 @@ pub(crate) const HELDOUT_SUITE_RELS: &[(&str, &str)] = &[
     ("vox_think", "mens/data/vox_think/reasoning.jsonl"),
     ("gsm8k_think", "mens/data/gsm8k_think/reasoning.jsonl"),
     ("math500_think", "mens/data/math500_think/reasoning.jsonl"),
+    ("rust_bench", "mens/data/rust_bench/items.v1.jsonl"),
+    (
+        "agent_episodes",
+        "mens/data/agent_episodes/episodes.v1.jsonl",
+    ),
 ];
 
 fn find_upward_from(start: &Path, rel: &str) -> Option<PathBuf> {
@@ -286,21 +291,36 @@ pub(crate) fn check_leakage_precondition_with_anchor(
         if let Some(existing) = guard.get(&suite_fps) {
             Ok(std::sync::Arc::clone(existing))
         } else {
+            // Fail-closed 8-suite decontamination check via HeldoutFirewall::load_all_spoke_suites
+            // whenever running against a canonical repo layout.
+            let mut load_err = if let Some(root) = repo_root {
+                match vox_corpus::corpus::v7::decontaminate::HeldoutFirewall::load_all_spoke_suites(
+                    root,
+                ) {
+                    Ok(_) => None,
+                    Err(e) => Some(format!(
+                        "8-suite decontamination firewall failed closed: {e}"
+                    )),
+                }
+            } else {
+                None
+            };
             let mut all_items = Vec::new();
-            let mut load_err = None;
-            for (suite_name, suite_path) in &suites {
-                match load_suite_items(Some(suite_name), suite_path) {
-                    Ok(items) if is_canonical_bench && items.is_empty() => {
-                        load_err = Some(format!(
-                            "{}: held-out suite `{suite_name}` loaded 0 items",
-                            suite_path.display()
-                        ));
-                        break;
-                    }
-                    Ok(items) => all_items.extend(items),
-                    Err(e) => {
-                        load_err = Some(format!("{}: {e}", suite_path.display()));
-                        break;
+            if load_err.is_none() {
+                for (suite_name, suite_path) in &suites {
+                    match load_suite_items(Some(suite_name), suite_path) {
+                        Ok(items) if is_canonical_bench && items.is_empty() => {
+                            load_err = Some(format!(
+                                "{}: held-out suite `{suite_name}` loaded 0 items",
+                                suite_path.display()
+                            ));
+                            break;
+                        }
+                        Ok(items) => all_items.extend(items),
+                        Err(e) => {
+                            load_err = Some(format!("{}: {e}", suite_path.display()));
+                            break;
+                        }
                     }
                 }
             }

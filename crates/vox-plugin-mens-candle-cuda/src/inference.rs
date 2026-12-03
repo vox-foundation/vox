@@ -22,8 +22,117 @@ use vox_eval::qwen_reasoning::Lane;
 
 use crate::hf_layout::HfArchitecture;
 use crate::model::{
-    Qwen2Attention, Qwen2MLP, Qwen35AttentionBlock, Qwen35Layer, Qwen35LinearAttention, Qwen35Model,
+    FrozenPrefixSnapshot, Qwen2Attention, Qwen2MLP, Qwen35AttentionBlock, Qwen35Layer,
+    Qwen35LinearAttention, Qwen35Model,
 };
+
+const PREFIX_CACHE_SLOTS: usize = 2;
+
+/// Longest common prefix length (in tokens) shared by two tokenized prompts.
+pub(crate) fn common_prefix_len(a: &[u32], b: &[u32]) -> usize {
+    a.iter().zip(b.iter()).take_while(|(x, y)| x == y).count()
+}
+
+/// Align a candidate prefix length so that:
+/// 1. At least one suffix token remains (`< prompt_len`), ensuring `forward_cached_last_token`
+///    always evaluates at least one token to produce next-token logits.
+/// 2. For hybrid linear-attention models (`uses_linear_attention == true`), the prefix length
+///    snaps down to an exact multiple of `Qwen35LinearAttention::DELTANET_CHUNK_SIZE` (`64`),
+///    keeping 64-token Gated-DeltaNet block-triangular inversions identical to uncached prefill.
+pub(crate) fn snap_prefix_len(lcp: usize, prompt_len: usize, uses_linear_attention: bool) -> usize {
+    let max_prefix = prompt_len.saturating_sub(1);
+    let clamped = lcp.min(max_prefix);
+    if uses_linear_attention {
+        (clamped / Qwen35LinearAttention::DELTANET_CHUNK_SIZE)
+            * Qwen35LinearAttention::DELTANET_CHUNK_SIZE
+    } else {
+        clamped
+    }
+}
+
+fn prefix_cache_disabled() -> bool {
+    std::env::var("VOX_MENS_NO_PREFIX_CACHE")
+        .map(|v| matches!(v.trim(), "1" | "true" | "TRUE" | "yes" | "YES"))
+        .unwrap_or(false)
+}
+
+/// Small 2-slot LRU cache of frozen hybrid prefix snapshots (`Full` KV + `Linear` DeltaNet state),
+/// plus the previous prompt's token IDs used to discover shared prefixes across consecutive items.
+#[derive(Default)]
+pub struct HybridPrefixCache {
+    last_prompt_tokens: Option<Vec<u32>>,
+    slots: Vec<FrozenPrefixSnapshot>,
+}
+
+impl HybridPrefixCache {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Return the longest cached snapshot that is a strict prefix of `prompt_tokens`
+    /// (`prompt_tokens.len() > snap.prefix_len() && prompt_tokens.starts_with(&snap.prefix_tokens)`),
+    /// promoting the matched entry to MRU position (index 0).
+    pub fn find_hit(&mut self, prompt_tokens: &[u32]) -> Option<&FrozenPrefixSnapshot> {
+        let best_idx = self
+            .slots
+            .iter()
+            .enumerate()
+            .filter(|(_, snap)| {
+                let n = snap.prefix_len();
+                n > 0 && prompt_tokens.len() > n && prompt_tokens.starts_with(&snap.prefix_tokens)
+            })
+            .max_by_key(|(_, snap)| snap.prefix_len())
+            .map(|(i, _)| i)?;
+        if best_idx != 0 {
+            let entry = self.slots.remove(best_idx);
+            self.slots.insert(0, entry);
+        }
+        self.slots.first()
+    }
+
+    /// Compute the snapped prefix length shared with `last_prompt_tokens` for a cache miss.
+    pub fn candidate_prefix_len(
+        &self,
+        prompt_tokens: &[u32],
+        uses_linear_attention: bool,
+    ) -> usize {
+        let Some(prev) = self.last_prompt_tokens.as_deref() else {
+            return 0;
+        };
+        let lcp = common_prefix_len(prev, prompt_tokens);
+        snap_prefix_len(lcp, prompt_tokens.len(), uses_linear_attention)
+    }
+
+    /// Insert (or refresh) a snapshot in MRU position, retaining at most `PREFIX_CACHE_SLOTS` (2).
+    pub fn insert(&mut self, snapshot: FrozenPrefixSnapshot) {
+        if let Some(pos) = self
+            .slots
+            .iter()
+            .position(|s| s.prefix_tokens == snapshot.prefix_tokens)
+        {
+            self.slots.remove(pos);
+        }
+        self.slots.insert(0, snapshot);
+        self.slots.truncate(PREFIX_CACHE_SLOTS);
+    }
+
+    pub fn record_prompt(&mut self, prompt_tokens: Vec<u32>) {
+        self.last_prompt_tokens = Some(prompt_tokens);
+    }
+}
+
+struct GenerationOutput {
+    generated_text: String,
+    prompt_tokens: usize,
+    completion_tokens: usize,
+    prefill_ms: u64,
+    decode_ms: u64,
+    total_ms: u64,
+    prefill_tok_s: f64,
+    decode_tok_s: f64,
+    stop_reason: &'static str,
+    kv_prefix_cache_hit_tokens: usize,
+}
 
 pub struct InferenceEngine {
     pub model: InferenceModel,
@@ -33,6 +142,7 @@ pub struct InferenceEngine {
     /// at load. Empty when neither carries one — generation then runs to `max_tokens`.
     pub eos_token_ids: Vec<u32>,
     pub(crate) user_no_think_switch: bool,
+    pub(crate) prefix_cache: HybridPrefixCache,
 }
 
 pub enum InferenceModel {
@@ -501,6 +611,7 @@ impl InferenceEngine {
             device: _device,
             eos_token_ids,
             user_no_think_switch,
+            prefix_cache: HybridPrefixCache::new(),
         })
     }
 
@@ -564,7 +675,7 @@ impl InferenceEngine {
             self.user_no_think_switch,
         );
 
-        let generated = self.generate(
+        let generated = self.generate_with_stats(
             &prompt,
             req.max_tokens,
             req.temperature,
@@ -574,13 +685,21 @@ impl InferenceEngine {
         )?;
 
         let out = serde_json::json!({
-            "generated_text": generated,
-            "prompt_tokens": self.tokenizer.encode(prompt.as_str(), true)
-                .map(|e| e.len()).unwrap_or(0),
+            "generated_text": generated.generated_text,
+            "prompt_tokens": generated.prompt_tokens,
+            "completion_tokens": generated.completion_tokens,
+            "prefill_ms": generated.prefill_ms,
+            "decode_ms": generated.decode_ms,
+            "total_ms": generated.total_ms,
+            "prefill_tok_s": generated.prefill_tok_s,
+            "decode_tok_s": generated.decode_tok_s,
+            "stop_reason": generated.stop_reason,
+            "kv_prefix_cache_hit_tokens": generated.kv_prefix_cache_hit_tokens,
         });
         Ok(out.to_string())
     }
 
+    #[cfg(test)]
     fn generate(
         &mut self,
         prompt: &str,
@@ -590,58 +709,229 @@ impl InferenceEngine {
         top_p: Option<f64>,
         seed: Option<u64>,
     ) -> Result<String> {
+        Ok(self
+            .generate_with_stats(prompt, max_tokens, temperature, top_k, top_p, seed)?
+            .generated_text)
+    }
+
+    fn generate_with_stats(
+        &mut self,
+        prompt: &str,
+        max_tokens: usize,
+        temperature: f64,
+        top_k: usize,
+        top_p: Option<f64>,
+        seed: Option<u64>,
+    ) -> Result<GenerationOutput> {
+        let total_start = std::time::Instant::now();
         let prompt_tokens = self
             .tokenizer
             .encode(prompt, true)
             .map_err(|e| anyhow::anyhow!("tokenizer error: {e}"))?
             .get_ids()
             .to_vec();
+        let prompt_token_count = prompt_tokens.len();
 
         if prompt_tokens.is_empty() {
-            return Ok(String::new());
+            return Ok(GenerationOutput {
+                generated_text: String::new(),
+                prompt_tokens: 0,
+                completion_tokens: 0,
+                prefill_ms: 0,
+                decode_ms: 0,
+                total_ms: total_start.elapsed().as_millis() as u64,
+                prefill_tok_s: 0.0,
+                decode_tok_s: 0.0,
+                stop_reason: "empty_prompt",
+                kv_prefix_cache_hit_tokens: 0,
+            });
+        }
+
+        if max_tokens == 0 {
+            self.prefix_cache.record_prompt(prompt_tokens);
+            return Ok(GenerationOutput {
+                generated_text: String::new(),
+                prompt_tokens: prompt_token_count,
+                completion_tokens: 0,
+                prefill_ms: 0,
+                decode_ms: 0,
+                total_ms: total_start.elapsed().as_millis() as u64,
+                prefill_tok_s: 0.0,
+                decode_tok_s: 0.0,
+                stop_reason: "max_tokens",
+                kv_prefix_cache_hit_tokens: 0,
+            });
         }
 
         let mut generated = String::new();
         let mut rng = generation_rng(seed);
-
-        // KV + recurrent conv-state cached decoding: the prompt is forwarded ONCE
-        // (the prefill at position 0), and each subsequent step forwards only the
-        // single sampled token while carrying KV (full attention) and short-conv +
-        // recurrent state (linear attention) across steps.
-        let mut cache = match &self.model {
-            InferenceModel::Qwen35(model) => model.empty_cache(),
+        let cache_enabled = !prefix_cache_disabled();
+        let uses_linear = match &self.model {
+            InferenceModel::Qwen35(model) => model.uses_linear_attention(),
         };
-        let mut pos = 0usize;
-        let mut step_input = prompt_tokens;
 
-        for _ in 0..max_tokens {
-            let submitted = step_input.len();
-            let input = Tensor::new(step_input.as_slice(), &self.device)?.unsqueeze(0)?;
-            let logits = match &self.model {
-                InferenceModel::Qwen35(model) => {
-                    model.forward_cached_last_token(&input, pos, &mut cache)?
-                }
+        // Hybrid KV + DeltaNet prefix-cached prefill: on hit, restore frozen prefix state
+        // and evaluate only the suffix tokens with rectangular causal masking; on miss,
+        // prefill the snapped shared prefix with the previous prompt (if any) and snapshot
+        // it before evaluating the suffix.
+        let prefill_start = std::time::Instant::now();
+        let (mut cache, mut pos, kv_prefix_cache_hit_tokens, prefill_logits, prefill_eval_tokens) = {
+            let hit_snapshot = if cache_enabled {
+                self.prefix_cache.find_hit(&prompt_tokens).cloned()
+            } else {
+                None
             };
-            pos += submitted;
-            let logits = logits.squeeze(0)?;
-            let seq = logits.dim(0)?;
-            let logits = logits.narrow(0, seq.saturating_sub(1), 1)?.squeeze(0)?;
 
-            let slice = logits.to_vec1::<f32>()?;
-            let next_token =
-                sample_next_token(&slice, temperature, top_k, top_p.unwrap_or(1.0), &mut rng);
-
-            if self.eos_token_ids.contains(&next_token) {
-                break;
+            if let Some(snap) = hit_snapshot {
+                let hit_len = snap.prefix_len();
+                let suffix = &prompt_tokens[hit_len..];
+                let mut cache = match &self.model {
+                    InferenceModel::Qwen35(model) => model.restore_prefix_state(&snap)?,
+                };
+                let input = Tensor::new(suffix, &self.device)?.unsqueeze(0)?;
+                let logits = match &self.model {
+                    InferenceModel::Qwen35(model) => {
+                        model.forward_cached_last_token(&input, hit_len, &mut cache)?
+                    }
+                };
+                (cache, prompt_token_count, hit_len, logits, suffix.len())
+            } else {
+                let snap_len = if cache_enabled {
+                    self.prefix_cache
+                        .candidate_prefix_len(&prompt_tokens, uses_linear)
+                } else {
+                    0
+                };
+                let mut cache = match &self.model {
+                    InferenceModel::Qwen35(model) => model.empty_cache(),
+                };
+                let logits = if snap_len > 0 {
+                    let prefix_slice = &prompt_tokens[..snap_len];
+                    let suffix_slice = &prompt_tokens[snap_len..];
+                    let prefix_in = Tensor::new(prefix_slice, &self.device)?.unsqueeze(0)?;
+                    match &self.model {
+                        InferenceModel::Qwen35(model) => {
+                            let _ = model.forward_cached_last_token(&prefix_in, 0, &mut cache)?;
+                            let snapshot =
+                                model.snapshot_prefix_state(&cache, prefix_slice.to_vec())?;
+                            self.prefix_cache.insert(snapshot);
+                        }
+                    }
+                    let suffix_in = Tensor::new(suffix_slice, &self.device)?.unsqueeze(0)?;
+                    match &self.model {
+                        InferenceModel::Qwen35(model) => {
+                            model.forward_cached_last_token(&suffix_in, snap_len, &mut cache)?
+                        }
+                    }
+                } else {
+                    let input =
+                        Tensor::new(prompt_tokens.as_slice(), &self.device)?.unsqueeze(0)?;
+                    match &self.model {
+                        InferenceModel::Qwen35(model) => {
+                            model.forward_cached_last_token(&input, 0, &mut cache)?
+                        }
+                    }
+                };
+                (
+                    cache,
+                    prompt_token_count,
+                    0usize,
+                    logits,
+                    prompt_token_count,
+                )
             }
+        };
+        let prefill_elapsed = prefill_start.elapsed();
+        let prefill_ms = prefill_elapsed.as_millis() as u64;
+        let prefill_secs = prefill_elapsed.as_secs_f64();
+        let prefill_tok_s = if prefill_secs > 0.0 {
+            prefill_eval_tokens as f64 / prefill_secs
+        } else {
+            0.0
+        };
+        self.prefix_cache.record_prompt(prompt_tokens);
 
+        let mut completion_tokens = 0usize;
+        let mut stop_reason = "max_tokens";
+
+        let first_logits = prefill_logits.squeeze(0)?;
+        let seq = first_logits.dim(0)?;
+        let first_logits = first_logits
+            .narrow(0, seq.saturating_sub(1), 1)?
+            .squeeze(0)?;
+        let first_slice = first_logits.to_vec1::<f32>()?;
+        let mut next_token = sample_next_token(
+            &first_slice,
+            temperature,
+            top_k,
+            top_p.unwrap_or(1.0),
+            &mut rng,
+        );
+
+        let mut decode_elapsed = std::time::Duration::ZERO;
+        let mut decode_steps = 0usize;
+
+        if self.eos_token_ids.contains(&next_token) {
+            stop_reason = "eos";
+        } else {
+            completion_tokens += 1;
             if let Ok(char_str) = self.tokenizer.decode(&[next_token], false) {
                 generated.push_str(&char_str);
             }
-            step_input = vec![next_token];
+
+            let decode_start = std::time::Instant::now();
+            for _ in 1..max_tokens {
+                let input = Tensor::new(&[next_token], &self.device)?.unsqueeze(0)?;
+                let logits = match &self.model {
+                    InferenceModel::Qwen35(model) => {
+                        model.forward_cached_last_token(&input, pos, &mut cache)?
+                    }
+                };
+                pos += 1;
+                decode_steps += 1;
+
+                let logits = logits.squeeze(0)?;
+                let seq = logits.dim(0)?;
+                let logits = logits.narrow(0, seq.saturating_sub(1), 1)?.squeeze(0)?;
+
+                let slice = logits.to_vec1::<f32>()?;
+                next_token =
+                    sample_next_token(&slice, temperature, top_k, top_p.unwrap_or(1.0), &mut rng);
+
+                if self.eos_token_ids.contains(&next_token) {
+                    stop_reason = "eos";
+                    break;
+                }
+
+                completion_tokens += 1;
+                if let Ok(char_str) = self.tokenizer.decode(&[next_token], false) {
+                    generated.push_str(&char_str);
+                }
+            }
+            decode_elapsed = decode_start.elapsed();
         }
 
-        Ok(generated)
+        let decode_ms = decode_elapsed.as_millis() as u64;
+        let decode_secs = decode_elapsed.as_secs_f64();
+        let decode_tok_s = if decode_steps > 0 && decode_secs > 0.0 {
+            decode_steps as f64 / decode_secs
+        } else {
+            0.0
+        };
+        let total_ms = total_start.elapsed().as_millis() as u64;
+
+        Ok(GenerationOutput {
+            generated_text: generated,
+            prompt_tokens: prompt_token_count,
+            completion_tokens,
+            prefill_ms,
+            decode_ms,
+            total_ms,
+            prefill_tok_s,
+            decode_tok_s,
+            stop_reason,
+            kv_prefix_cache_hit_tokens,
+        })
     }
 }
 
@@ -1645,11 +1935,71 @@ mod tests {
             device: dev,
             eos_token_ids: Vec::new(),
             user_no_think_switch: true,
+            prefix_cache: super::HybridPrefixCache::new(),
         };
 
         let out = engine
             .generate("a", 3, 0.0, 1, None, Some(42))
             .expect("hybrid linear-attention model must generate >1 tokens without error");
         assert!(!out.is_empty());
+    }
+
+    #[test]
+    fn snap_prefix_len_handles_zero_short_exact_and_long_prefixes() {
+        // Zero LCP / empty prompt.
+        assert_eq!(super::snap_prefix_len(0, 100, true), 0);
+        assert_eq!(super::snap_prefix_len(0, 100, false), 0);
+        assert_eq!(super::snap_prefix_len(0, 0, true), 0);
+        assert_eq!(super::snap_prefix_len(1, 1, false), 0);
+
+        // Short (< 64) LCP: snaps to 0 on linear-attention models, kept as-is on full-attention.
+        assert_eq!(super::snap_prefix_len(63, 100, true), 0);
+        assert_eq!(super::snap_prefix_len(63, 100, false), 63);
+        assert_eq!(super::snap_prefix_len(15, 64, true), 0);
+        assert_eq!(super::snap_prefix_len(15, 64, false), 15);
+
+        // Exact match (lcp == prompt_len): must leave at least 1 suffix token.
+        assert_eq!(super::snap_prefix_len(64, 64, true), 0);
+        assert_eq!(super::snap_prefix_len(64, 64, false), 63);
+        assert_eq!(super::snap_prefix_len(128, 128, true), 64);
+        assert_eq!(super::snap_prefix_len(128, 128, false), 127);
+
+        // Long (> 64) LCP: snaps down to a multiple of 64 on linear-attention models.
+        assert_eq!(super::snap_prefix_len(64, 65, true), 64);
+        assert_eq!(super::snap_prefix_len(150, 200, true), 128);
+        assert_eq!(super::snap_prefix_len(150, 200, false), 150);
+        assert_eq!(super::snap_prefix_len(1103, 1200, true), 1088);
+        assert_eq!(super::snap_prefix_len(1103, 1200, false), 1103);
+    }
+
+    #[test]
+    fn hybrid_prefix_cache_evicts_lru_after_two_slots_and_requires_strict_prefix() {
+        let mut cache = super::HybridPrefixCache::new();
+        let snap = |tokens: Vec<u32>| crate::model::FrozenPrefixSnapshot {
+            prefix_tokens: tokens,
+            layers: Vec::new(),
+        };
+
+        cache.insert(snap(vec![1, 2, 3]));
+        cache.insert(snap(vec![4, 5, 6]));
+
+        // Exact-length match must not hit (at least 1 suffix token is required).
+        assert!(cache.find_hit(&[1, 2, 3]).is_none());
+
+        // Strict prefix hit promotes [1, 2, 3] to MRU; [4, 5, 6] becomes LRU.
+        let hit = cache.find_hit(&[1, 2, 3, 99]).expect("strict prefix hit");
+        assert_eq!(hit.prefix_tokens, vec![1, 2, 3]);
+
+        // Inserting a third prefix evicts LRU ([4, 5, 6]), retaining [7, 8, 9] and [1, 2, 3].
+        cache.insert(snap(vec![7, 8, 9]));
+        assert!(cache.find_hit(&[4, 5, 6, 99]).is_none());
+        assert_eq!(
+            cache.find_hit(&[1, 2, 3, 42]).unwrap().prefix_tokens,
+            vec![1, 2, 3]
+        );
+        assert_eq!(
+            cache.find_hit(&[7, 8, 9, 42]).unwrap().prefix_tokens,
+            vec![7, 8, 9]
+        );
     }
 }

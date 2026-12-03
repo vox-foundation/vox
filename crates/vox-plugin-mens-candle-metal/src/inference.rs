@@ -22,8 +22,90 @@ use vox_eval::qwen_reasoning::Lane;
 use crate::hf_layout::HfArchitecture;
 pub use crate::model::Qwen35LayerCache;
 use crate::model::{
-    Qwen2Attention, Qwen2MLP, Qwen35AttentionBlock, Qwen35Layer, Qwen35LinearAttention, Qwen35Model,
+    FrozenPrefixSnapshot, Qwen2Attention, Qwen2MLP, Qwen35AttentionBlock, Qwen35Layer,
+    Qwen35LinearAttention, Qwen35Model,
 };
+
+struct PrefixCacheEntry {
+    tokens: Vec<u32>,
+    snapshot: FrozenPrefixSnapshot,
+}
+
+/// 2-slot LRU cache of frozen prefix KV + DeltaNet snapshots.
+pub(crate) struct HybridPrefixCache {
+    slots: Vec<PrefixCacheEntry>,
+    max_slots: usize,
+}
+
+impl Default for HybridPrefixCache {
+    fn default() -> Self {
+        Self::new(2)
+    }
+}
+
+impl HybridPrefixCache {
+    pub(crate) fn new(max_slots: usize) -> Self {
+        Self {
+            slots: Vec::with_capacity(max_slots),
+            max_slots,
+        }
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.slots.clear();
+    }
+
+    /// Return the longest cached prefix strictly shorter than `prompt_ids`
+    /// (`prompt_ids.len() > entry.tokens.len() && prompt_ids.starts_with(&entry.tokens)`),
+    /// promoting the matched entry to MRU.
+    pub(crate) fn lookup(&mut self, prompt_ids: &[u32]) -> Option<FrozenPrefixSnapshot> {
+        let best_idx = self
+            .slots
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| prompt_ids.len() > e.tokens.len() && prompt_ids.starts_with(&e.tokens))
+            .max_by_key(|(_, e)| e.tokens.len())
+            .map(|(i, _)| i)?;
+        let entry = self.slots.remove(best_idx);
+        let snap = entry.snapshot.clone();
+        self.slots.push(entry);
+        Some(snap)
+    }
+
+    pub(crate) fn insert(&mut self, tokens: Vec<u32>, snapshot: FrozenPrefixSnapshot) {
+        if self.max_slots == 0 {
+            return;
+        }
+        if let Some(pos) = self.slots.iter().position(|e| e.tokens == tokens) {
+            self.slots.remove(pos);
+        }
+        while self.slots.len() >= self.max_slots {
+            self.slots.remove(0);
+        }
+        self.slots.push(PrefixCacheEntry { tokens, snapshot });
+    }
+}
+
+fn common_prefix_len(a: &[u32], b: &[u32]) -> usize {
+    a.iter().zip(b.iter()).take_while(|(x, y)| x == y).count()
+}
+
+fn prefix_cache_disabled() -> bool {
+    std::env::var("VOX_MENS_NO_PREFIX_CACHE").ok().as_deref() == Some("1")
+}
+
+struct GenerateOutput {
+    generated_text: String,
+    prompt_tokens: usize,
+    completion_tokens: usize,
+    prefill_ms: u64,
+    decode_ms: u64,
+    total_ms: u64,
+    prefill_tok_s: f64,
+    decode_tok_s: f64,
+    stop_reason: &'static str,
+    kv_prefix_cache_hit_tokens: usize,
+}
 
 pub struct InferenceEngine {
     pub model: InferenceModel,
@@ -36,6 +118,8 @@ pub struct InferenceEngine {
     pub(crate) batch: Option<crate::batch_decode::BatchSession>,
     /// Whether this model family consumes a literal `" /no_think"` user suffix (Qwen3.0).
     pub user_no_think_switch: bool,
+    pub(crate) prefix_cache: HybridPrefixCache,
+    pub(crate) last_prompt_tokens: Option<Vec<u32>>,
 }
 
 pub enum InferenceModel {
@@ -819,7 +903,15 @@ impl InferenceEngine {
             decode_protocol,
             batch: None,
             user_no_think_switch,
+            prefix_cache: HybridPrefixCache::default(),
+            last_prompt_tokens: None,
         })
+    }
+
+    /// Clear all cached prefix snapshots and LCP history (e.g., on model/adapter change).
+    pub fn clear_prefix_cache(&mut self) {
+        self.prefix_cache.clear();
+        self.last_prompt_tokens = None;
     }
 
     /// Autoregressive generation loop (unconstrained).
@@ -839,11 +931,15 @@ impl InferenceEngine {
     ///   - `"lane"`: optional serving lane — `codegen` (default), `hub` or `agent`;
     ///     see `resolve_lane`.
     ///   - Or batch stream control objects: `{"batch": [...]}`, `{"batch_next": true}`,
-    ///     `{"batch_cancel": true}`.
+    ///     `{"batch_cancel": true}`, or `{"prefix_cache_clear": true}`.
     pub fn generate_from_json(&mut self, prompt_json: &str) -> Result<String> {
         if let Ok(serde_json::Value::Object(map)) =
             serde_json::from_str::<serde_json::Value>(prompt_json)
         {
+            if map.get("prefix_cache_clear") == Some(&serde_json::Value::Bool(true)) {
+                self.clear_prefix_cache();
+                return Ok(serde_json::json!({ "cleared": true }).to_string());
+            }
             if map.contains_key("batch") {
                 return self.batch_start(prompt_json);
             }
@@ -897,7 +993,7 @@ impl InferenceEngine {
             self.user_no_think_switch,
         );
 
-        let generated = self.generate(
+        let stats = self.generate_with_stats(
             &prompt,
             req.max_tokens,
             req.temperature,
@@ -907,13 +1003,21 @@ impl InferenceEngine {
         )?;
 
         let out = serde_json::json!({
-            "generated_text": generated,
-            "prompt_tokens": self.tokenizer.encode(prompt.as_str(), true)
-                .map(|e| e.len()).unwrap_or(0),
+            "generated_text": stats.generated_text,
+            "prompt_tokens": stats.prompt_tokens,
+            "completion_tokens": stats.completion_tokens,
+            "prefill_ms": stats.prefill_ms,
+            "decode_ms": stats.decode_ms,
+            "total_ms": stats.total_ms,
+            "prefill_tok_s": stats.prefill_tok_s,
+            "decode_tok_s": stats.decode_tok_s,
+            "stop_reason": stats.stop_reason,
+            "kv_prefix_cache_hit_tokens": stats.kv_prefix_cache_hit_tokens,
         });
         Ok(out.to_string())
     }
 
+    #[allow(dead_code)]
     fn generate(
         &mut self,
         prompt: &str,
@@ -923,6 +1027,21 @@ impl InferenceEngine {
         top_p: Option<f64>,
         seed: Option<u64>,
     ) -> Result<String> {
+        Ok(self
+            .generate_with_stats(prompt, max_tokens, temperature, top_k, top_p, seed)?
+            .generated_text)
+    }
+
+    fn generate_with_stats(
+        &mut self,
+        prompt: &str,
+        max_tokens: usize,
+        temperature: f64,
+        top_k: usize,
+        top_p: Option<f64>,
+        seed: Option<u64>,
+    ) -> Result<GenerateOutput> {
+        let t_total = std::time::Instant::now();
         let prompt_tokens = self
             .tokenizer
             .encode(prompt, true)
@@ -932,59 +1051,206 @@ impl InferenceEngine {
 
         let prompt_len = prompt_tokens.len();
         if prompt_len == 0 {
-            return Ok(String::new());
+            return Ok(GenerateOutput {
+                generated_text: String::new(),
+                prompt_tokens: 0,
+                completion_tokens: 0,
+                prefill_ms: 0,
+                decode_ms: 0,
+                total_ms: t_total.elapsed().as_millis() as u64,
+                prefill_tok_s: 0.0,
+                decode_tok_s: 0.0,
+                stop_reason: "empty_prompt",
+                kv_prefix_cache_hit_tokens: 0,
+            });
+        }
+        if max_tokens == 0 {
+            self.last_prompt_tokens = Some(prompt_tokens);
+            return Ok(GenerateOutput {
+                generated_text: String::new(),
+                prompt_tokens: prompt_len,
+                completion_tokens: 0,
+                prefill_ms: 0,
+                decode_ms: 0,
+                total_ms: t_total.elapsed().as_millis() as u64,
+                prefill_tok_s: 0.0,
+                decode_tok_s: 0.0,
+                stop_reason: "max_tokens",
+                kv_prefix_cache_hit_tokens: 0,
+            });
         }
 
         let mut generated = String::new();
         let mut rng = generation_rng(seed);
-
-        // KV + recurrent conv-state cached decoding: the prompt is forwarded ONCE
-        // (the prefill at position 0), and each subsequent step forwards only the
-        // single sampled token while carrying KV (full attention) and short-conv +
-        // recurrent state (linear attention) across steps.
-        let mut cache = match &self.model {
-            InferenceModel::Qwen35(model) => model.empty_cache(),
+        let cache_enabled = !prefix_cache_disabled();
+        let uses_linear_attention = match &self.model {
+            InferenceModel::Qwen35(model) => model.uses_linear_attention(),
         };
-        let mut pos = 0usize;
-        let mut step_input = prompt_tokens;
 
-        for _ in 0..max_tokens {
+        let t_prefill = std::time::Instant::now();
+        let (mut cache, prefill_logits, kv_prefix_cache_hit_tokens) = if cache_enabled
+            && let Some(snap) = self.prefix_cache.lookup(&prompt_tokens)
+        {
+            let snap_len = snap.snap_len;
+            let mut cache = match &self.model {
+                InferenceModel::Qwen35(model) => model.restore_prefix_state(&snap)?,
+            };
             let logits =
                 crate::model::with_inference_fast_path(|| -> candle_core::Result<Tensor> {
-                    let submitted = step_input.len();
-                    let input = Tensor::new(step_input.as_slice(), &self.device)?.unsqueeze(0)?;
-                    let logits = match &self.model {
+                    let input =
+                        Tensor::new(&prompt_tokens[snap_len..], &self.device)?.unsqueeze(0)?;
+                    match &self.model {
                         InferenceModel::Qwen35(model) => {
-                            model.forward_cached_last_token(&input, pos, &mut cache)?
+                            model.forward_cached_last_token(&input, snap_len, &mut cache)
                         }
-                    };
-                    pos += submitted;
-                    Ok(logits)
+                    }
                 })?;
+            (cache, logits, snap_len)
+        } else {
+            let lcp = self
+                .last_prompt_tokens
+                .as_deref()
+                .map(|prev| common_prefix_len(prev, &prompt_tokens))
+                .unwrap_or(0);
+            let max_snap = prompt_len.saturating_sub(1);
+            let snap_len = if uses_linear_attention {
+                (lcp.min(max_snap) / 64) * 64
+            } else {
+                lcp.min(max_snap)
+            };
+            let mut cache = match &self.model {
+                InferenceModel::Qwen35(model) => model.empty_cache(),
+            };
+            let logits = if cache_enabled && snap_len > 0 {
+                crate::model::with_inference_fast_path(|| -> candle_core::Result<()> {
+                    let prefix_input =
+                        Tensor::new(&prompt_tokens[..snap_len], &self.device)?.unsqueeze(0)?;
+                    match &self.model {
+                        InferenceModel::Qwen35(model) => {
+                            let _ =
+                                model.forward_cached_last_token(&prefix_input, 0, &mut cache)?;
+                        }
+                    }
+                    Ok(())
+                })?;
+                let snap = match &self.model {
+                    InferenceModel::Qwen35(model) => {
+                        model.snapshot_prefix_state(&cache, snap_len)?
+                    }
+                };
+                self.prefix_cache
+                    .insert(prompt_tokens[..snap_len].to_vec(), snap);
+                crate::model::with_inference_fast_path(|| -> candle_core::Result<Tensor> {
+                    let suffix_input =
+                        Tensor::new(&prompt_tokens[snap_len..], &self.device)?.unsqueeze(0)?;
+                    match &self.model {
+                        InferenceModel::Qwen35(model) => {
+                            model.forward_cached_last_token(&suffix_input, snap_len, &mut cache)
+                        }
+                    }
+                })?
+            } else {
+                crate::model::with_inference_fast_path(|| -> candle_core::Result<Tensor> {
+                    let input =
+                        Tensor::new(prompt_tokens.as_slice(), &self.device)?.unsqueeze(0)?;
+                    match &self.model {
+                        InferenceModel::Qwen35(model) => {
+                            model.forward_cached_last_token(&input, 0, &mut cache)
+                        }
+                    }
+                })?
+            };
+            (cache, logits, 0usize)
+        };
+        self.last_prompt_tokens = Some(prompt_tokens);
 
-            let logits = logits.squeeze(0)?;
-            let seq = logits.dim(0)?;
-            let logits = logits.narrow(0, seq.saturating_sub(1), 1)?.squeeze(0)?;
+        let mut pos = prompt_len;
+        let logits = prefill_logits.squeeze(0)?;
+        let seq = logits.dim(0)?;
+        let logits = logits.narrow(0, seq.saturating_sub(1), 1)?.squeeze(0)?;
+        let slice = logits.to_vec1::<f32>()?;
+        let prefill_dur = t_prefill.elapsed();
 
-            let slice = logits.to_vec1::<f32>()?;
-            let next_token =
-                sample_next_token(&slice, temperature, top_k, top_p.unwrap_or(1.0), &mut rng);
+        let mut completion_tokens = 0usize;
+        let mut stop_reason = "max_tokens";
+        let mut next_token =
+            sample_next_token(&slice, temperature, top_k, top_p.unwrap_or(1.0), &mut rng);
 
-            // Stop tokens come from the model's own config.json (see
-            // `eos_token_ids`). This used to break on a hardcoded 151643, which
-            // is Qwen3's BOS — so nothing ever stopped early. Break BEFORE
-            // appending, so the stop marker is not emitted as reply text.
-            if self.eos_token_ids.contains(&next_token) {
-                break;
-            }
+        let t_decode = std::time::Instant::now();
+        let mut decode_steps = 0usize;
 
+        if self.eos_token_ids.contains(&next_token) {
+            stop_reason = "eos";
+        } else {
             if let Ok(char_str) = self.tokenizer.decode(&[next_token], false) {
                 generated.push_str(&char_str);
             }
-            step_input = vec![next_token];
+            completion_tokens += 1;
+
+            for _ in 1..max_tokens {
+                let logits =
+                    crate::model::with_inference_fast_path(|| -> candle_core::Result<Tensor> {
+                        let input = Tensor::new(&[next_token], &self.device)?.unsqueeze(0)?;
+                        let logits = match &self.model {
+                            InferenceModel::Qwen35(model) => {
+                                model.forward_cached_last_token(&input, pos, &mut cache)?
+                            }
+                        };
+                        pos += 1;
+                        Ok(logits)
+                    })?;
+
+                let logits = logits.squeeze(0)?;
+                let seq = logits.dim(0)?;
+                let logits = logits.narrow(0, seq.saturating_sub(1), 1)?.squeeze(0)?;
+                let slice = logits.to_vec1::<f32>()?;
+                decode_steps += 1;
+
+                next_token =
+                    sample_next_token(&slice, temperature, top_k, top_p.unwrap_or(1.0), &mut rng);
+
+                // Stop tokens come from the model's own config.json (see
+                // `eos_token_ids`). Break BEFORE appending so the stop marker
+                // is not emitted as reply text.
+                if self.eos_token_ids.contains(&next_token) {
+                    stop_reason = "eos";
+                    break;
+                }
+
+                if let Ok(char_str) = self.tokenizer.decode(&[next_token], false) {
+                    generated.push_str(&char_str);
+                }
+                completion_tokens += 1;
+            }
         }
 
-        Ok(generated)
+        let decode_dur = t_decode.elapsed();
+        let total_dur = t_total.elapsed();
+        let prefill_secs = prefill_dur.as_secs_f64();
+        let decode_secs = decode_dur.as_secs_f64();
+        let prefill_tok_s = if prefill_secs > 0.0 {
+            prompt_len as f64 / prefill_secs
+        } else {
+            0.0
+        };
+        let decode_tok_s = if decode_steps > 0 && decode_secs > 0.0 {
+            decode_steps as f64 / decode_secs
+        } else {
+            0.0
+        };
+
+        Ok(GenerateOutput {
+            generated_text: generated,
+            prompt_tokens: prompt_len,
+            completion_tokens,
+            prefill_ms: prefill_dur.as_millis() as u64,
+            decode_ms: decode_dur.as_millis() as u64,
+            total_ms: total_dur.as_millis() as u64,
+            prefill_tok_s,
+            decode_tok_s,
+            stop_reason,
+            kv_prefix_cache_hit_tokens,
+        })
     }
 }
 
@@ -2370,12 +2636,147 @@ mod tests {
             decode_protocol: vox_eval::decode_protocol::DecodeProtocol::F32,
             batch: None,
             user_no_think_switch: true,
+            prefix_cache: super::HybridPrefixCache::default(),
+            last_prompt_tokens: None,
         };
 
         let out = engine
             .generate("a", 3, 0.0, 1, None, Some(42))
             .expect("hybrid linear-attention model must generate >1 tokens without error");
         assert!(!out.is_empty());
+    }
+
+    #[test]
+    fn generate_from_json_emits_wire_timing_and_reuses_prefix_cache() {
+        use super::{HybridPrefixCache, InferenceEngine, InferenceModel};
+        use crate::model::{
+            QuantizedLinear, Qwen2Attention, Qwen2MLP, Qwen35AttentionBlock, Qwen35Layer,
+            Qwen35Model,
+        };
+        use candle_core::{DType, Device, Tensor};
+        use candle_nn::RmsNorm;
+        use qlora_rs::{ComputeDType, QLoraConfig};
+        use tokenizers::Tokenizer;
+
+        let dev = Device::Cpu;
+        let d = 64usize;
+        let vocab = 8usize;
+        let mut cfg = QLoraConfig::preset_all_bf16(4, 8);
+        cfg.quantization.compute_dtype = ComputeDType::F32;
+        cfg.cache_dequantized = false;
+
+        let seeded = |rows: usize, cols: usize, salt: f32| -> Tensor {
+            let vals: Vec<f32> = (0..(rows * cols))
+                .map(|i| ((i as f32 * 0.137 + salt).sin()) * 0.2)
+                .collect();
+            Tensor::from_vec(vals, (rows, cols), &dev).unwrap()
+        };
+        let qlin = |d_out: usize, d_in: usize, salt: f32| {
+            let w = seeded(d_out, d_in, salt);
+            QuantizedLinear::from_weight(&w, None, &cfg, &dev).unwrap()
+        };
+        let norm = |n: usize| RmsNorm::new(Tensor::ones(n, DType::F32, &dev).unwrap(), 1e-6);
+        let layer = Qwen35Layer {
+            input_layernorm: norm(d),
+            attention: Qwen35AttentionBlock::Full(Qwen2Attention {
+                q_proj: qlin(d, d, 0.1),
+                k_proj: qlin(d, d, 0.2),
+                v_proj: qlin(d, d, 0.3),
+                o_proj: qlin(d, d, 0.4),
+                q_bias: None,
+                k_bias: None,
+                v_bias: None,
+                n_heads: 4,
+                n_kv_heads: 4,
+                head_dim: d / 4,
+                q_norm: None,
+                k_norm: None,
+            }),
+            post_attention_layernorm: norm(d),
+            mlp: Qwen2MLP {
+                gate_proj: qlin(d * 2, d, 0.5),
+                up_proj: qlin(d * 2, d, 0.6),
+                down_proj: qlin(d, d * 2, 0.7),
+            },
+            inv_freq: None,
+        };
+        let model = Qwen35Model {
+            embed_tokens: seeded(vocab, d, 0.9),
+            layers: vec![layer],
+            norm: norm(d),
+            lm_head: qlin(vocab, d, 1.1),
+        };
+        let tok_json = br#"{"version":"1.0","truncation":null,"padding":null,"added_tokens":[],"normalizer":null,"pre_tokenizer":{"type":"Whitespace"},"post_processor":null,"decoder":null,"model":{"type":"WordLevel","vocab":{"a":0,"b":1,"c":2,"d":3,"e":4,"f":5,"g":6,"<unk>":7},"unk_token":"<unk>"}}"#;
+        let tokenizer = Tokenizer::from_bytes(tok_json).expect("valid minimal tokenizer JSON");
+
+        let mut engine = InferenceEngine {
+            model: InferenceModel::Qwen35(model),
+            tokenizer,
+            device: dev,
+            eos_token_ids: Vec::new(),
+            decode_protocol: vox_eval::decode_protocol::DecodeProtocol::F32,
+            batch: None,
+            user_no_think_switch: false,
+            prefix_cache: HybridPrefixCache::default(),
+            last_prompt_tokens: None,
+        };
+
+        // Call 1: cold miss, records last_prompt_tokens.
+        let r1: serde_json::Value = serde_json::from_str(
+            &engine
+                .generate_from_json(
+                    r#"{"prompt":"<|im_start|>a b c d e","max_tokens":4,"temperature":0.0,"seed":0}"#,
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(r1["kv_prefix_cache_hit_tokens"], 0);
+        assert_eq!(r1["completion_tokens"], 4);
+        assert_eq!(r1["stop_reason"], "max_tokens");
+        assert!(r1["prefill_ms"].is_u64());
+        assert!(r1["decode_ms"].is_u64());
+        assert!(r1["total_ms"].is_u64());
+        assert!(r1["prefill_tok_s"].is_f64());
+        assert!(r1["decode_tok_s"].is_f64());
+
+        // Call 2: shared prefix with call 1 -> snapshots common prefix ("<|im_start|>a b c d").
+        let r2: serde_json::Value = serde_json::from_str(
+            &engine
+                .generate_from_json(
+                    r#"{"prompt":"<|im_start|>a b c d f","max_tokens":4,"temperature":0.0,"seed":0}"#,
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(r2["kv_prefix_cache_hit_tokens"], 0);
+
+        // Call 3: hits the snapshot created on call 2!
+        let r3: serde_json::Value = serde_json::from_str(
+            &engine
+                .generate_from_json(
+                    r#"{"prompt":"<|im_start|>a b c d g","max_tokens":4,"temperature":0.0,"seed":0}"#,
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        assert!(
+            r3["kv_prefix_cache_hit_tokens"].as_u64().unwrap_or(0) > 0,
+            "expected prefix cache hit on third shared-prefix prompt, got {r3}"
+        );
+
+        // Clear cache and verify cold generation for prompt 3 matches warm generation bit-for-bit.
+        engine.clear_prefix_cache();
+        let r3_cold: serde_json::Value = serde_json::from_str(
+            &engine
+                .generate_from_json(
+                    r#"{"prompt":"<|im_start|>a b c d g","max_tokens":4,"temperature":0.0,"seed":0}"#,
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(r3_cold["kv_prefix_cache_hit_tokens"], 0);
+        assert_eq!(r3["generated_text"], r3_cold["generated_text"]);
+        assert_eq!(r3["prompt_tokens"], r3_cold["prompt_tokens"]);
     }
 
     #[test]

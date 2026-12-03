@@ -11,6 +11,7 @@ use super::examples::{Example, ExampleFacts, fence_for, pick_examples};
 use super::facts::{
     AdapterEvidence, GateFact, GateState, active_spoke_id, adapter_evidence, gate_of,
 };
+use super::spoke_reports::{ModelSpokeReadiness, SpokeReports};
 use super::{CardContext, PROMPT_PROTOCOL, RunRecords, heldout_scores, repo_name};
 
 /// Shared explanation page every card links into.
@@ -76,6 +77,8 @@ pub(crate) struct CardFacts {
     #[allow(dead_code)]
     pub spokes: Vec<String>,
     pub datasets: Vec<String>,
+    /// Per-size spoke readiness & gate status rows (`vox-lang`, `harness`, `rust`).
+    pub spoke_readiness: Vec<ModelSpokeReadiness>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -154,15 +157,15 @@ impl CardFacts {
         }
     }
 
-    /// Non-redundant caption explaining the 3-stage architectural diagram in `assets/banner.jpg`.
+    /// Non-redundant caption explaining the architectural diagram in `assets/banner.jpg`.
     pub fn figure_caption(&self) -> String {
         match self.size.as_str() {
-            "0.8B" => "Diagram (0.8B): a short prompt runs in the browser or on an everyday laptop CPU or GPU offline and returns compiler-checked `.vox` code.".to_string(),
-            "2B" => "Diagram (2B): a task prompt runs locally on Windows, Linux, or Mac with low memory overhead to produce a working `.vox` function and `@test` block.".to_string(),
-            "4B" => "Diagram (4B): one `.vox` file combines a database `table`, backend `query` and `mutation` handlers, and a web UI `component` without cross-language glue.".to_string(),
-            "9B" => "Diagram (9B): multi-step `state_machine` and `workflow` code cycles through `vox check` error feedback on a desktop or server GPU until types hold.".to_string(),
-            "27B" => "Diagram (27B): a large cloud model handles high-level app design upstream while the private 27B model writes and fixes `.vox` code via Ollama, vLLM, Python, or the Vox CLI.".to_string(),
-            other => format!("Diagram ({other}): a developer prompt passes through the Vox Mens model and the `vox check` syntax and type check."),
+            "0.8B" => "Diagram (0.8B): radial local feedback loop — a short prompt runs offline in the browser Playground or on a laptop CPU, generates `.vox` code, and loops through `vox check` until syntax and types pass.".to_string(),
+            "2B" => "Diagram (2B): three-layer editor-to-compiler cutaway stack — your editor prompt flows through the lightweight 2B local model and down into the Vox compiler to produce a working `.vox` function and `@test` block with low memory overhead.".to_string(),
+            "4B" => "Diagram (4B): central hub-and-spoke orchestrator switchboard — one shared 4B base model swaps in specialist adapters like `vox-lang` for full-stack `.vox` files (tables, handlers, UI) while routing tool calling and Rust through quality gates.".to_string(),
+            "9B" => "Diagram (9B): parallel workflow and base-leader pipeline — multi-step `state_machine` and `workflow` tasks run alongside `vox check` repair loops on a desktop or server GPU, where unadapted 9B also leads tool-calling and Rust benchmarks.".to_string(),
+            "27B" => "Diagram (27B): cloud-architect-to-private-local-vault delegation — a large cloud model handles high-level product design upstream while the private 27B model writes and repairs `.vox` code inside your own infrastructure via Ollama, vLLM, Python, or the Vox CLI.".to_string(),
+            other => format!("Diagram ({other}): a developer prompt flows through the Vox Mens {other} model and the `vox check` syntax and type check."),
         }
     }
 
@@ -440,6 +443,15 @@ pub(crate) fn card_facts(cx: &CardContext, rec: &RunRecords) -> CardFacts {
         })
         .unwrap_or_default();
     let datasets = cite_datasets(cx.namespace, spoke.as_ref().map(|s| s.id.as_str()));
+    let spoke_readiness = if gate.trained {
+        SpokeReports::load_workspace().model_readiness_rows(
+            cx.size,
+            base_repo,
+            gate.state == GateState::Passed,
+        )
+    } else {
+        Vec::new()
+    };
     CardFacts {
         size: cx.size.to_string(),
         model_label,
@@ -483,6 +495,7 @@ pub(crate) fn card_facts(cx: &CardContext, rec: &RunRecords) -> CardFacts {
         train_lanes,
         spokes,
         datasets,
+        spoke_readiness,
         adapter_evidence: evidence,
         gate,
     }

@@ -349,6 +349,8 @@ fn is_card_collateral_admits_eval_results_yaml_and_serving_handoff() {
     assert!(is_card_collateral("external_serving_handoff_v1.json"));
     assert!(is_card_collateral("assets/banner.jpg"));
     assert!(is_card_collateral("assets/overview.jpg"));
+    assert!(is_card_collateral("assets/spokes-architecture.jpg"));
+    assert!(is_card_collateral("assets/spokes-overview.svg"));
     assert!(!is_card_collateral("assets/scorecard.svg"));
     assert!(!is_card_collateral("candle_qlora_adapter.safetensors"));
     assert!(!is_card_collateral("peft/adapter_model.safetensors"));

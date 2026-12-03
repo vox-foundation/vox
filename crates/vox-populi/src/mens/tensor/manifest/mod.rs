@@ -1,5 +1,6 @@
 //! Run manifests and architecture params for checkpoints / serve validation.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -197,6 +198,27 @@ pub struct TrainingManifest {
     /// serde compatibility with manifests produced before launch_argv landed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub launch_argv: Vec<String>,
+    /// Execution backend identity (Axis 1: e.g. `"candle-metal"`, `"candle-cuda"`, `"candle-cpu"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backend: Option<String>,
+    /// Primary domain spoke identity (Axis 2: e.g. `"vox-lang"`, `"rust"`, `"tool-selection"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spoke: Option<String>,
+    /// All domain spokes associated with this training run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spokes: Vec<String>,
+    /// Row counts per canonical training `data_slice` (Axis 3).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub data_slice_histogram: BTreeMap<String, usize>,
+    /// Row counts per verification tier (e.g. `exec_verified`, `compile_verified`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub verification_histogram: BTreeMap<String, usize>,
+    /// Number of training rows truncated to `seq_len`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub truncated_rows: Option<usize>,
+    /// Number of training rows whose prompt prefix was trimmed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_trimmed_rows: Option<usize>,
 }
 
 /// Snapshot of run settings for [`initial_training_manifest`].

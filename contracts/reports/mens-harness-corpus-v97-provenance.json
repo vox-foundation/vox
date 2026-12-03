@@ -1,0 +1,31 @@
+{
+  "schema_version": "vox_mens_harness_corpus_v97_v1",
+  "tool_selection_rows": 1004,
+  "argument_generation_rows": 756,
+  "gsd_workflow_rows": 778,
+  "error_recovery_rows": 472,
+  "out_of_scope_refusal_rows": 490,
+  "mono_rows": 3500,
+  "dropped_secret_redacted": 8,
+  "dropped_schema_invalid": 0,
+  "dropped_decontaminated": 3,
+  "dropped_dedup": 588,
+  "data_slice_histogram": {
+    "argument_generation": 756,
+    "error_recovery": 472,
+    "gsd_workflow": 778,
+    "out_of_scope_refusal": 490,
+    "tool_selection": 1004
+  },
+  "verification_histogram": {
+    "gsd_workflow_verified": 772,
+    "refusal_no_tool_call": 490,
+    "schema_and_tool_call_json": 642,
+    "schema_and_tool_call_xml": 586,
+    "tool_call_parse_json": 510,
+    "tool_call_parse_xml": 500
+  },
+  "mono_output_path": "target/dogfood_v97/harness/train_mono_v97.jsonl",
+  "tool_selection_output_path": "target/dogfood_v97/harness/train_tool_selection_v97.jsonl",
+  "argument_generation_output_path": "target/dogfood_v97/harness/train_argument_generation_v97.jsonl"
+}

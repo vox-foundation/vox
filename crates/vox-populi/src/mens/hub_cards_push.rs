@@ -30,11 +30,13 @@ use crate::mens::hub_sync::{
 /// The only files a card-only push uploads besides the rewritten manifest.
 pub const CARD_FILES: [&str; 2] = ["README.md", "MODEL_CARD.md"];
 
-/// True when `rel_path` is a card, raster card banner asset, HF eval metric YAML,
-/// or external serving handoff JSON that participates in card-only sync without re-tagging weights.
+/// True when `rel_path` is a card, raster card banner asset, live spoke overview SVG,
+/// HF eval metric YAML, or external serving handoff JSON that participates in card-only sync
+/// without re-tagging weights.
 pub fn is_card_collateral(rel_path: &str) -> bool {
     CARD_FILES.contains(&rel_path)
         || rel_path == "external_serving_handoff_v1.json"
+        || rel_path == "assets/spokes-overview.svg"
         || (rel_path.starts_with("assets/")
             && [".jpg", ".jpeg", ".png", ".webp"]
                 .iter()

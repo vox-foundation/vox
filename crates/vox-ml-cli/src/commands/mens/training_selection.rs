@@ -183,9 +183,10 @@ mod tests {
     }
     #[test]
     fn all_live_spokes_resolve_to_trainable_selection() {
-        // "agents" retired by B0.1 → replaced by "tool-selection" and "argument-generation".
+        // "agents" retired by B0.1; v9.7 Phase 573 retired "tool-selection" and
+        // "argument-generation" to `retrieval_only` in favour of mono "harness".
         let root = root();
-        for spoke in ["vox-lang", "rust", "tool-selection", "argument-generation"] {
+        for spoke in ["vox-lang", "rust", "harness"] {
             let sel = resolve_training_selection(
                 &root,
                 Some(spoke),

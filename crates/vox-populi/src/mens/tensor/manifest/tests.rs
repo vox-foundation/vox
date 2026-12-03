@@ -268,8 +268,115 @@ fn training_manifest_roundtrip_grad_accum() {
         trajectory_quality_boost: 1.05,
         contamination_score: None,
         launch_argv: Vec::new(),
+        backend: None,
+        spoke: None,
+        spokes: Vec::new(),
+        data_slice_histogram: BTreeMap::new(),
+        verification_histogram: BTreeMap::new(),
+        truncated_rows: None,
+        prompt_trimmed_rows: None,
     };
     write_training_manifest(dir.path(), m).expect("write");
     let loaded = load_manifest(dir.path()).expect("load").expect("some");
     assert_eq!(loaded.grad_accum, 7);
+}
+
+#[test]
+fn v96_manifest_json_deserializes_with_three_axis_defaults() {
+    let dir = tempdir().expect("tempdir");
+    let legacy_json = r#"{
+        "vocab_size": 248320,
+        "d_model": 5120,
+        "n_heads": 24,
+        "n_layers": 64,
+        "base_model": "Qwen/Qwen3.8-27B@37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+        "tokenizer_path": "target/tokenizer.json",
+        "provenance_license_class": "apache-2.0",
+        "provenance_attribution_required": false,
+        "train_file": "target/dogfood_v7/train.jsonl",
+        "rank": 16,
+        "alpha": 8.0,
+        "seq_len": 1024,
+        "epochs": 2,
+        "run_id": "20261128T133420Z",
+        "git_sha": "9db0bca49",
+        "device_profile": "Apple Silicon GPU",
+        "seed": 42,
+        "grad_accum": 8,
+        "manifest_schema_version": 5
+    }"#;
+    std::fs::write(dir.path().join("training_manifest.json"), legacy_json).unwrap();
+    let loaded = load_manifest(dir.path()).expect("load").expect("some");
+    assert_eq!(loaded.backend, None);
+    assert_eq!(loaded.spoke, None);
+    assert!(loaded.spokes.is_empty());
+    assert!(loaded.data_slice_histogram.is_empty());
+    assert!(loaded.verification_histogram.is_empty());
+    assert_eq!(loaded.truncated_rows, None);
+    assert_eq!(loaded.prompt_trimmed_rows, None);
+}
+
+#[test]
+fn three_axis_manifest_fields_round_trip() {
+    let dir = tempdir().expect("tempdir");
+    let run = InitialManifestRun {
+        base_model: Some("Qwen/Qwen3.8-27B@abc".into()),
+        rank: 16,
+        alpha: 8.0,
+        seq_len: 1024,
+        epochs: 2,
+        run_id: Some("run-3axis".into()),
+        git_sha: Some("deadbeef".into()),
+        device_profile: Some("Apple Silicon GPU".into()),
+        adapter_tag: None,
+        provenance_base_family: Some("qwen3_5".into()),
+        provenance_upstream_model_id: Some("Qwen/Qwen3.8-27B".into()),
+        provenance_license_class: Some("apache-2.0".into()),
+        provenance_attribution_required: false,
+        seed: 42,
+        grad_accum: 8,
+        context_filter: None,
+        max_vram_fraction: None,
+        finetune_contract_digest: None,
+        training_deployment_target: None,
+        training_deployment_note: None,
+        trajectory_weighting_enabled: false,
+        trajectory_tool_trace_boost: 1.1,
+        trajectory_failure_category_boost: 1.15,
+        trajectory_quality_floor: None,
+        trajectory_quality_boost: 1.05,
+        contamination_score: None,
+        launch_argv: Vec::new(),
+    };
+    let mut m = initial_training_manifest(
+        ArchParams::default(),
+        "train.jsonl",
+        run,
+        None,
+        InitialTrainingKernel::BurnLora,
+    );
+    m.backend = Some("candle-metal".into());
+    m.spoke = Some("rust".into());
+    m.spokes = vec!["rust".into()];
+    m.data_slice_histogram
+        .insert("rust.authoring_verified".into(), 950);
+    m.verification_histogram.insert("exec_verified".into(), 950);
+    m.truncated_rows = Some(2);
+    m.prompt_trimmed_rows = Some(0);
+
+    write_training_manifest(dir.path(), m).expect("write");
+    let loaded = load_manifest(dir.path()).expect("load").expect("some");
+    assert_eq!(loaded.backend.as_deref(), Some("candle-metal"));
+    assert_eq!(loaded.spoke.as_deref(), Some("rust"));
+    assert_eq!(loaded.spokes, vec!["rust".to_string()]);
+    assert_eq!(
+        loaded.data_slice_histogram.get("rust.authoring_verified"),
+        Some(&950)
+    );
+    assert_eq!(
+        loaded.verification_histogram.get("exec_verified"),
+        Some(&950)
+    );
+    assert_eq!(loaded.truncated_rows, Some(2));
+    assert_eq!(loaded.prompt_trimmed_rows, Some(0));
 }

@@ -62,29 +62,357 @@ pub fn load_items(path: &Path) -> Result<Vec<RustBenchItem>> {
     Ok(items)
 }
 
-/// Static scan for forbidden tokens/APIs in candidate code before execution.
-pub fn scan_forbidden(src: &str) -> Option<String> {
-    const FORBIDDEN: &[&str] = &[
-        "std::process",
-        "std::net",
-        "std::fs",
-        "std::env",
-        "std::os",
-        "Command",
-        "unsafe",
-        "extern crate",
-        "include!",
-        "include_str!",
-        "include_bytes!",
-        "env!",
-        "#[path",
-    ];
+/// Extract Rust source code from a raw model completion by stripping any leading
+/// `<think>...</think>` reasoning trace and unwrapping markdown code fences
+/// (` ```rust ... ``` `, ` ```rs ... ``` `, or bare ` ``` ... ``` `).
+pub fn extract_candidate_code(raw: &str) -> String {
+    let after_think = if let Some(idx) = raw.rfind("</think>") {
+        &raw[idx + "</think>".len()..]
+    } else if raw.contains("<think>") {
+        // Model truncated inside `<think>` without producing an answer region.
+        return String::new();
+    } else {
+        raw
+    };
 
-    for &tok in FORBIDDEN {
-        if src.contains(tok) {
-            return Some(tok.to_string());
+    let mut rust_block: Option<String> = None;
+    let mut first_block: Option<String> = None;
+    let mut in_fence = false;
+    let mut current_is_rust = false;
+    let mut current_lines: Vec<&str> = Vec::new();
+
+    for line in after_think.lines() {
+        let trimmed = line.trim();
+        if !in_fence {
+            if let Some(rest) = trimmed.strip_prefix("```") {
+                in_fence = true;
+                let info = rest
+                    .trim()
+                    .split(|c: char| c.is_whitespace() || c == ',')
+                    .next()
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                current_is_rust = matches!(info.as_str(), "rust" | "rs");
+                current_lines.clear();
+            }
+        } else if trimmed.starts_with("```") {
+            let body = current_lines.join("\n");
+            if current_is_rust && rust_block.is_none() {
+                rust_block = Some(body.clone());
+            }
+            if first_block.is_none() {
+                first_block = Some(body);
+            }
+            in_fence = false;
+            current_is_rust = false;
+            current_lines.clear();
+        } else {
+            current_lines.push(line);
         }
     }
+
+    if in_fence && !current_lines.is_empty() {
+        let body = current_lines.join("\n");
+        if current_is_rust && rust_block.is_none() {
+            rust_block = Some(body.clone());
+        }
+        if first_block.is_none() {
+            first_block = Some(body);
+        }
+    }
+
+    if let Some(code) = rust_block.or(first_block) {
+        code.trim().to_string()
+    } else {
+        after_think.trim().to_string()
+    }
+}
+
+/// Strip Rust comments (`// ...`, nested `/* ... */`), string/raw-string literals, and char
+/// literals, replacing each stripped span with whitespace so adjacent tokens never merge.
+fn strip_comments_and_strings(src: &str) -> String {
+    let bytes = src.as_bytes();
+    let len = bytes.len();
+    let mut out = String::with_capacity(len);
+    let mut i = 0;
+
+    let is_ident_continue = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+
+    while i < len {
+        // Line comment: // ... \n
+        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'/' {
+            out.push(' ');
+            i += 2;
+            while i < len && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+
+        // Nested block comment: /* ... */
+        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
+            out.push(' ');
+            i += 2;
+            let mut depth = 1usize;
+            while i < len && depth > 0 {
+                if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
+                    depth += 1;
+                    i += 2;
+                } else if i + 1 < len && bytes[i] == b'*' && bytes[i + 1] == b'/' {
+                    depth -= 1;
+                    i += 2;
+                } else {
+                    i += 1;
+                }
+            }
+            continue;
+        }
+
+        // Raw string literal: r"...", r#"..."#, br#"..."#, cr#"..."#
+        let prev_is_ident = i > 0 && is_ident_continue(bytes[i - 1]);
+        if !prev_is_ident {
+            let raw_start = if bytes[i] == b'r' {
+                Some(i + 1)
+            } else if i + 1 < len && (bytes[i] == b'b' || bytes[i] == b'c') && bytes[i + 1] == b'r'
+            {
+                Some(i + 2)
+            } else {
+                None
+            };
+            if let Some(mut j) = raw_start {
+                let mut hashes = 0usize;
+                while j < len && bytes[j] == b'#' {
+                    hashes += 1;
+                    j += 1;
+                }
+                if j < len && bytes[j] == b'"' {
+                    out.push(' ');
+                    i = j + 1;
+                    while i < len {
+                        if bytes[i] == b'"' {
+                            let mut end = i + 1;
+                            let mut matched = 0usize;
+                            while matched < hashes && end < len && bytes[end] == b'#' {
+                                matched += 1;
+                                end += 1;
+                            }
+                            if matched == hashes {
+                                i = end;
+                                break;
+                            }
+                        }
+                        i += 1;
+                    }
+                    continue;
+                }
+            }
+
+            // Byte/C string prefix: b"..." or c"..."
+            if i + 1 < len && (bytes[i] == b'b' || bytes[i] == b'c') && bytes[i + 1] == b'"' {
+                out.push(' ');
+                i += 2;
+                while i < len {
+                    if bytes[i] == b'\\' {
+                        i += 2;
+                    } else if bytes[i] == b'"' {
+                        i += 1;
+                        break;
+                    } else {
+                        i += 1;
+                    }
+                }
+                continue;
+            }
+        }
+
+        // Normal string literal: "..."
+        if bytes[i] == b'"' {
+            out.push(' ');
+            i += 1;
+            while i < len {
+                if bytes[i] == b'\\' {
+                    i += 2;
+                } else if bytes[i] == b'"' {
+                    i += 1;
+                    break;
+                } else {
+                    i += 1;
+                }
+            }
+            continue;
+        }
+
+        // Char or byte-char literal: 'a', '\'', '\u{7FFF}', b'a' (avoid matching lifetimes like 'a)
+        let char_quote_pos = if bytes[i] == b'\'' {
+            Some(i)
+        } else if !prev_is_ident && i + 1 < len && bytes[i] == b'b' && bytes[i + 1] == b'\'' {
+            Some(i + 1)
+        } else {
+            None
+        };
+        if let Some(q) = char_quote_pos {
+            if q + 1 < len && bytes[q + 1] == b'\\' {
+                let mut j = q + 2;
+                // Skip escaped char or \xNN / \u{...} up to closing quote
+                if j < len {
+                    j += 1;
+                }
+                while j < len && bytes[j] != b'\'' && bytes[j] != b'\n' {
+                    j += 1;
+                }
+                if j < len && bytes[j] == b'\'' {
+                    out.push(' ');
+                    i = j + 1;
+                    continue;
+                }
+            } else if let Some(ch) = src[q + 1..].chars().next() {
+                let next_pos = q + 1 + ch.len_utf8();
+                if next_pos < len && bytes[next_pos] == b'\'' {
+                    out.push(' ');
+                    i = next_pos + 1;
+                    continue;
+                }
+            }
+        }
+
+        // Preserve non-ASCII UTF-8 characters safely
+        let ch = src[i..].chars().next().unwrap_or(' ');
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+
+    out
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum LexTok {
+    Ident(String),
+    ColonColon,
+    Hash,
+    Bang,
+    LBracket,
+    Other,
+}
+
+fn lex_rust_tokens(stripped: &str) -> Vec<LexTok> {
+    let bytes = stripped.as_bytes();
+    let len = bytes.len();
+    let mut tokens = Vec::new();
+    let mut i = 0;
+
+    while i < len {
+        let b = bytes[i];
+        if b.is_ascii_whitespace() {
+            i += 1;
+            continue;
+        }
+        // Raw identifier: r#ident -> treat as Ident(ident)
+        if b == b'r'
+            && i + 2 < len
+            && bytes[i + 1] == b'#'
+            && (bytes[i + 2].is_ascii_alphabetic() || bytes[i + 2] == b'_')
+        {
+            i += 2;
+            let start = i;
+            while i < len && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                i += 1;
+            }
+            tokens.push(LexTok::Ident(stripped[start..i].to_string()));
+            continue;
+        }
+        if b.is_ascii_alphabetic() || b == b'_' {
+            let start = i;
+            while i < len && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                i += 1;
+            }
+            tokens.push(LexTok::Ident(stripped[start..i].to_string()));
+            continue;
+        }
+        if b == b':' && i + 1 < len && bytes[i + 1] == b':' {
+            tokens.push(LexTok::ColonColon);
+            i += 2;
+            continue;
+        }
+        if b == b'#' {
+            tokens.push(LexTok::Hash);
+            i += 1;
+            continue;
+        }
+        if b == b'!' {
+            tokens.push(LexTok::Bang);
+            i += 1;
+            continue;
+        }
+        if b == b'[' {
+            tokens.push(LexTok::LBracket);
+            i += 1;
+            continue;
+        }
+        let ch = stripped[i..].chars().next().unwrap_or(' ');
+        tokens.push(LexTok::Other);
+        i += ch.len_utf8();
+    }
+
+    tokens
+}
+
+/// Lex-aware static scan for forbidden tokens/APIs in candidate code before execution.
+///
+/// Comments (`// ...`, `/* ... */`), string literals, and benign identifier substrings
+/// (such as `UserCommand` or `is_unsafe`) do not trigger false positives, while real
+/// `std::process`, `std::net`, `std::fs`, `std::env`, `std::os`, `Command`, `unsafe`,
+/// `extern crate`, `include*!`, `env!`, `option_env!`, and `#[path` remain strictly blocked.
+pub fn scan_forbidden(src: &str) -> Option<String> {
+    let stripped = strip_comments_and_strings(src);
+    let tokens = lex_rust_tokens(&stripped);
+
+    const FORBIDDEN_STD_SUBS: &[&str] = &["process", "net", "fs", "env", "os"];
+    for idx in 0..tokens.len() {
+        if let LexTok::Ident(ref id) = tokens[idx]
+            && id == "std"
+            && idx + 2 < tokens.len()
+            && tokens[idx + 1] == LexTok::ColonColon
+            && let LexTok::Ident(ref sub) = tokens[idx + 2]
+            && FORBIDDEN_STD_SUBS.contains(&sub.as_str())
+        {
+            return Some(format!("std::{sub}"));
+        }
+    }
+
+    for idx in 0..tokens.len() {
+        match &tokens[idx] {
+            LexTok::Ident(id) if id == "Command" => return Some("Command".to_string()),
+            LexTok::Ident(id) if id == "unsafe" => return Some("unsafe".to_string()),
+            LexTok::Ident(id)
+                if id == "extern"
+                    && matches!(tokens.get(idx + 1), Some(LexTok::Ident(next)) if next == "crate") =>
+            {
+                return Some("extern crate".to_string());
+            }
+            LexTok::Ident(id)
+                if matches!(
+                    id.as_str(),
+                    "include" | "include_str" | "include_bytes" | "env" | "option_env"
+                ) && matches!(tokens.get(idx + 1), Some(LexTok::Bang)) =>
+            {
+                return Some(format!("{id}!"));
+            }
+            LexTok::Hash => {
+                let bracket_idx = if matches!(tokens.get(idx + 1), Some(LexTok::Bang)) {
+                    idx + 2
+                } else {
+                    idx + 1
+                };
+                if matches!(tokens.get(bracket_idx), Some(LexTok::LBracket))
+                    && matches!(tokens.get(bracket_idx + 1), Some(LexTok::Ident(attr)) if attr == "path")
+                {
+                    return Some("#[path".to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+
     None
 }
 
@@ -104,11 +432,25 @@ impl RustOutcome {
     }
 }
 
+/// Default shared `CARGO_TARGET_DIR` for bounded, reusable `rust_bench` compilation artifacts.
+pub fn default_shared_target_dir() -> PathBuf {
+    std::env::temp_dir().join("vox_rust_bench_target")
+}
+
 /// Options for compiling and executing an item.
 #[derive(Debug, Clone)]
 pub struct RunOpts {
     pub timeout: Duration,
     pub target_dir: PathBuf,
+}
+
+impl Default for RunOpts {
+    fn default() -> Self {
+        Self {
+            timeout: Duration::from_secs(30),
+            target_dir: default_shared_target_dir(),
+        }
+    }
 }
 
 /// RAII temporary crate directory using stdlib so `vox-corpus` builds without `tempfile` in `[dependencies]`.
@@ -123,12 +465,9 @@ impl ScopedTempDir {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        let dir = std::env::temp_dir().join(format!(
-            "vox_rust_bench_{}_{}_{}",
-            std::process::id(),
-            nanos,
-            seq
-        ));
+        let dir = std::env::temp_dir()
+            .join("vox_rust_bench_runs")
+            .join(format!("crate_{}_{}_{}", std::process::id(), nanos, seq));
         std::fs::create_dir_all(&dir).context("creating isolated tempdir for rust_bench")?;
         Ok(Self(dir))
     }
@@ -146,9 +485,13 @@ impl Drop for ScopedTempDir {
 
 /// Evaluate candidate code on a single benchmark item in an isolated crate.
 pub fn run_item(item: &RustBenchItem, candidate: &str, opts: &RunOpts) -> Result<RustOutcome> {
-    if let Some(tok) = scan_forbidden(candidate) {
+    let extracted = extract_candidate_code(candidate);
+    if let Some(tok) = scan_forbidden(&extracted) {
         return Ok(RustOutcome::Refused(format!("forbidden API: {tok}")));
     }
+
+    std::fs::create_dir_all(&opts.target_dir)
+        .with_context(|| format!("creating shared target_dir {}", opts.target_dir.display()))?;
 
     let temp_dir = ScopedTempDir::new()?;
     let crate_dir = temp_dir.path();
@@ -168,7 +511,7 @@ edition = "2024"
     std::fs::create_dir_all(&src_dir).context("creating src dir in tempdir")?;
 
     let lib_rs = format!(
-        "{candidate}\n\n#[cfg(test)]\nmod hidden_tests {{\n    use super::*;\n{}\n}}\n",
+        "{extracted}\n\n#[cfg(test)]\nmod hidden_tests {{\n    use super::*;\n{}\n}}\n",
         item.hidden_tests
     );
     std::fs::write(src_dir.join("lib.rs"), lib_rs).context("writing lib.rs in tempdir")?;
@@ -481,6 +824,89 @@ mod tests {
     }
 
     #[test]
+    fn test_extract_candidate_code_strips_think_and_fences() {
+        let with_think_and_rust = "<think>\nDo not use std::fs or Command here.\n</think>\nHere is the solution:\n```rust\npub fn add(a: i32, b: i32) -> i32 { a + b }\n```\nHope that helps!";
+        assert_eq!(
+            extract_candidate_code(with_think_and_rust),
+            "pub fn add(a: i32, b: i32) -> i32 { a + b }"
+        );
+
+        let with_bare_fence = "<think>reasoning</think>\n```\npub fn one() -> i32 { 1 }\n```";
+        assert_eq!(
+            extract_candidate_code(with_bare_fence),
+            "pub fn one() -> i32 { 1 }"
+        );
+
+        let unclosed_think = "<think>\nstill thinking without closing tag\npub fn x() {}";
+        assert_eq!(extract_candidate_code(unclosed_think), "");
+
+        let raw = "pub fn plain(x: i32) -> i32 { x * 2 }";
+        assert_eq!(extract_candidate_code(raw), raw);
+
+        let prefers_rust_fence =
+            "```text\nnot rust\n```\n```rs\npub fn picked() -> bool { true }\n```";
+        assert_eq!(
+            extract_candidate_code(prefers_rust_fence),
+            "pub fn picked() -> bool { true }"
+        );
+    }
+
+    #[test]
+    fn test_scan_forbidden_lex_aware_comments_strings_and_idents() {
+        // Comments (line & nested block) must not false-positive
+        assert!(
+            scan_forbidden(
+                "// Avoid std::fs, std::process::Command, std::net, unsafe, and std::env\npub fn ok() -> i32 { 1 }"
+            )
+            .is_none()
+        );
+        assert!(
+            scan_forbidden(
+                "/* outer /* nested std::process::Command */ std::fs::read unsafe */ pub fn ok() -> i32 { 2 }"
+            )
+            .is_none()
+        );
+
+        // String & raw-string literals must not false-positive
+        assert!(
+            scan_forbidden(
+                "pub fn msg() -> &'static str { \"std::fs::File std::env::var Command::new unsafe\" }"
+            )
+            .is_none()
+        );
+        assert!(
+            scan_forbidden(
+                "pub fn raw_msg() -> &'static str { r#\"std::net::TcpStream #[path = \"x\"] include!(\"y\")\"# }"
+            )
+            .is_none()
+        );
+
+        // Benign identifiers containing forbidden substrings must not false-positive
+        assert!(
+            scan_forbidden("pub struct UserCommand { pub is_unsafe: bool, pub my_env_val: u32 }")
+                .is_none()
+        );
+
+        // Char literal `'"'` must not mask subsequent forbidden code
+        assert_eq!(
+            scan_forbidden("pub fn is_q(c: char) -> bool { c == '\"' }\nuse std::fs::File;"),
+            Some("std::fs".to_string())
+        );
+
+        // Whitespace around `::` must still be blocked
+        assert_eq!(
+            scan_forbidden("pub fn sneaky() { std :: process :: exit(1); }"),
+            Some("std::process".to_string())
+        );
+
+        // Inner attribute `#![path = ...]` must still be blocked
+        assert_eq!(
+            scan_forbidden("#![path = \"sub.rs\"]"),
+            Some("#[path".to_string())
+        );
+    }
+
+    #[test]
     fn test_load_real_heldout_items() {
         let path =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../mens/data/rust_bench/items.v1.jsonl");
@@ -488,23 +914,33 @@ mod tests {
             return;
         }
         let items = load_items(&path).expect("failed to load real held-out items");
-        assert_eq!(items.len(), 12, "must have exactly 12 held-out items");
+        assert_eq!(items.len(), 40, "must have 40 held-out items");
         for item in &items {
             assert!(!item.training_eligible);
-            assert!(item.reference.contains(&item.signature));
+            assert!(
+                item.reference.contains(&item.signature),
+                "item '{}' reference missing signature",
+                item.id
+            );
+            assert!(
+                scan_forbidden(&item.reference).is_none(),
+                "item '{}' reference triggered scan_forbidden: {:?}",
+                item.id,
+                scan_forbidden(&item.reference)
+            );
         }
     }
 
-    /// Full 60-run control matrix (12 items x 5 controls).
+    /// Full control matrix (N items x 5 controls).
     /// Run with: `cargo test -p vox-corpus --lib rust_bench_control_matrix -- --ignored`
-    /// Wall-clock: ~3-6 minutes.
     #[test]
-    #[ignore = "owner:corpus sunset:never soak: compiles 60 rustc control crates (~3-6 min); run manually with --ignored"]
+    #[ignore = "owner:corpus sunset:never soak: compiles N*5 rustc control crates; run manually with --ignored"]
     fn rust_bench_control_matrix() {
         let path =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../mens/data/rust_bench/items.v1.jsonl");
         let items = load_items(&path).expect("load items");
-        assert_eq!(items.len(), 12);
+        let total = items.len();
+        assert!(total >= 40, "expected >= 40 items, got {total}");
 
         let target_dir = tempfile::tempdir().unwrap();
         let opts = RunOpts {
@@ -512,7 +948,7 @@ mod tests {
             target_dir: target_dir.path().to_path_buf(),
         };
 
-        // 1. Oracle: 12/12 Passed
+        // 1. Oracle: total/total Passed
         let mut passed = 0;
         for item in &items {
             let candidate = controls::oracle(&items, item);
@@ -521,9 +957,9 @@ mod tests {
                 passed += 1;
             }
         }
-        assert_eq!(passed, 12, "oracle score {passed}/12");
+        assert_eq!(passed, total, "oracle score {passed}/{total}");
 
-        // 2. Todo stub: 0/12 Passed
+        // 2. Todo stub: 0/total Passed
         let mut passed = 0;
         for item in &items {
             let candidate = controls::todo_stub(&items, item);
@@ -532,9 +968,9 @@ mod tests {
                 passed += 1;
             }
         }
-        assert_eq!(passed, 0, "todo_stub score {passed}/12");
+        assert_eq!(passed, 0, "todo_stub score {passed}/{total}");
 
-        // 3. Empty: 0/12 Passed
+        // 3. Empty: 0/total Passed
         let mut passed = 0;
         for item in &items {
             let candidate = controls::empty(&items, item);
@@ -543,9 +979,9 @@ mod tests {
                 passed += 1;
             }
         }
-        assert_eq!(passed, 0, "empty score {passed}/12");
+        assert_eq!(passed, 0, "empty score {passed}/{total}");
 
-        // 4. Shuffled reference: 0/12 Passed
+        // 4. Shuffled reference: 0/total Passed
         let mut passed = 0;
         for item in &items {
             let candidate = controls::shuffled_reference(&items, item);
@@ -554,9 +990,9 @@ mod tests {
                 passed += 1;
             }
         }
-        assert_eq!(passed, 0, "shuffled_reference score {passed}/12");
+        assert_eq!(passed, 0, "shuffled_reference score {passed}/{total}");
 
-        // 5. Forbidden API: 12/12 Refused
+        // 5. Forbidden API: total/total Refused
         let mut refused = 0;
         for item in &items {
             let candidate = controls::forbidden_api(&items, item);
@@ -565,6 +1001,9 @@ mod tests {
                 refused += 1;
             }
         }
-        assert_eq!(refused, 12, "forbidden_api refused count {refused}/12");
+        assert_eq!(
+            refused, total,
+            "forbidden_api refused count {refused}/{total}"
+        );
     }
 }

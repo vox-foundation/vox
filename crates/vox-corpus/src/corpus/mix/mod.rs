@@ -137,6 +137,96 @@ fn config_path_key(p: &str) -> String {
     p.strip_prefix("./").unwrap_or(&p).to_string()
 }
 
+fn is_absolute_host_path(norm: &str) -> bool {
+    norm.starts_with('/')
+        || (norm.len() >= 2
+            && norm.as_bytes()[0].is_ascii_alphabetic()
+            && norm.as_bytes()[1] == b':')
+}
+
+fn strip_prefix_path_boundary<'a>(path: &'a str, base: &str) -> Option<&'a str> {
+    let rest = path.strip_prefix(base)?;
+    if rest.is_empty() {
+        Some(".")
+    } else {
+        rest.strip_prefix('/')
+    }
+}
+
+fn clean_relative_slash_path(raw: &str) -> String {
+    let mut s = raw.trim().replace('\\', "/");
+    while let Some(rest) = s.strip_prefix("./") {
+        s = rest.to_string();
+    }
+    while s.contains("//") {
+        s = s.replace("//", "/");
+    }
+    let trimmed = s.trim_start_matches('/');
+    if trimmed.is_empty() {
+        ".".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+/// Normalize a path for emission into `*.mix_report.json`.
+///
+/// Strips `workspace_root` (or the current working directory when `workspace_root` is `None`),
+/// converts backslashes to `/`, and never emits absolute host paths (`/Users/...`, `/home/...`,
+/// `C:\...`, etc.).
+#[must_use]
+pub fn normalize_report_path(path: &Path, workspace_root: Option<&Path>) -> String {
+    let raw = path.to_string_lossy().replace('\\', "/");
+    let base_buf = workspace_root
+        .map(Path::to_path_buf)
+        .or_else(|| std::env::current_dir().ok());
+
+    if let Some(base) = base_buf.as_deref() {
+        if let Ok(rel) = path.strip_prefix(base) {
+            return clean_relative_slash_path(&rel.to_string_lossy().replace('\\', "/"));
+        }
+        let base_norm = base.to_string_lossy().replace('\\', "/");
+        let base_trimmed = base_norm.trim_end_matches('/');
+        if !base_trimmed.is_empty()
+            && let Some(rest) = strip_prefix_path_boundary(&raw, base_trimmed)
+        {
+            return clean_relative_slash_path(rest);
+        }
+        if let (Ok(canon_path), Ok(canon_base)) =
+            (std::fs::canonicalize(path), std::fs::canonicalize(base))
+            && let Ok(rel) = canon_path.strip_prefix(&canon_base)
+        {
+            return clean_relative_slash_path(&rel.to_string_lossy().replace('\\', "/"));
+        }
+    }
+
+    if !is_absolute_host_path(&raw) {
+        return clean_relative_slash_path(&raw);
+    }
+
+    const WORKSPACE_ANCHORS: &[&str] = &[
+        "/mens/",
+        "/target/",
+        "/crates/",
+        "/contracts/",
+        "/docs/",
+        "/scripts/",
+    ];
+    for anchor in WORKSPACE_ANCHORS {
+        if let Some(idx) = raw.rfind(anchor) {
+            return clean_relative_slash_path(&raw[idx + 1..]);
+        }
+    }
+
+    let trimmed = raw.trim_end_matches('/');
+    trimmed
+        .rsplit('/')
+        .next()
+        .filter(|s| !s.is_empty() && !s.ends_with(':'))
+        .unwrap_or(".")
+        .to_string()
+}
+
 impl MixConfigSchema {
     /// Read and validate a mix YAML file from disk.
     pub fn load(path: &Path) -> anyhow::Result<Self> {
@@ -763,12 +853,14 @@ pub fn run_mix_with_options(
             && let Ok(report) = serde_json::from_str::<MixRunReport>(&raw)
             && report.config_fingerprint == config_fp
         {
-            let mut all_match = true;
-            for src_report in &report.sources {
-                let p = cwd.join(&src_report.path);
-                if calculate_file_fingerprint(&p) != src_report.source_fingerprint {
-                    all_match = false;
-                    break;
+            let mut all_match = report.sources.len() == cfg.sources.len();
+            if all_match {
+                for (src_cfg, src_report) in cfg.sources.iter().zip(report.sources.iter()) {
+                    let p = cwd.join(&src_cfg.path);
+                    if calculate_file_fingerprint(&p) != src_report.source_fingerprint {
+                        all_match = false;
+                        break;
+                    }
                 }
             }
             if all_match {
@@ -808,11 +900,11 @@ pub fn run_mix_with_options(
 
         if !p.is_file() || src.weight <= 0.0 {
             let mut row = MixSourceReportRow {
-                path: src.path.clone(),
+                path: normalize_report_path(Path::new(&src.path), Some(cwd)),
                 weight: src.weight,
                 optional: src.optional,
                 record_format: src.record_format.clone(),
-                resolved_path: p.display().to_string(),
+                resolved_path: normalize_report_path(&p, Some(cwd)),
                 source_fingerprint: src_fp,
                 input_lines: 0,
                 repeats: 0,
@@ -966,11 +1058,11 @@ pub fn run_mix_with_options(
         }
 
         report_rows.push(MixSourceReportRow {
-            path: src.path.clone(),
+            path: normalize_report_path(Path::new(&src.path), Some(cwd)),
             weight: src.weight,
             optional: src.optional,
             record_format: src.record_format.clone(),
-            resolved_path: p.display().to_string(),
+            resolved_path: normalize_report_path(&p, Some(cwd)),
             source_fingerprint: src_fp,
             input_lines: input_lines_count,
             repeats,
@@ -1029,8 +1121,8 @@ pub fn run_mix_with_options(
             .unwrap_or_else(|| "mix_report.json".into());
         let report_path = out_path.with_file_name(report_name);
         let report = MixRunReport {
-            config_path: config_path.display().to_string(),
-            output_path: out_path.display().to_string(),
+            config_path: normalize_report_path(config_path, Some(cwd)),
+            output_path: normalize_report_path(&out_path, Some(cwd)),
             strict,
             config_fingerprint: config_fp,
             sources: report_rows,
