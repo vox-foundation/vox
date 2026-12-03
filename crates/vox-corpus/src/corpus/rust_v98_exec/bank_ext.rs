@@ -1060,30 +1060,30 @@ pub fn lru_final_order(cap: usize, accesses: &[u64]) -> Vec<u64> {
     task!(
         "rv98x_057_merge_k_sorted_slices",
         "collections_order",
-        "Merge `lists` (each individually sorted ascending) into one sorted `Vec<i64>` using a min-heap (`Reverse`).",
-        "pub fn merge_k_sorted(lists: &[Vec<i64>]) -> Vec<i64>",
+        "Merge `runs` (each individually sorted ascending) into one sorted `Vec<i64>` using a min-heap (`Reverse`).",
+        "pub fn merge_sorted_runs(runs: &[Vec<i64>]) -> Vec<i64>",
         r#"use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
-pub fn merge_k_sorted(lists: &[Vec<i64>]) -> Vec<i64> {
-    let total: usize = lists.iter().map(Vec::len).sum();
+pub fn merge_sorted_runs(runs: &[Vec<i64>]) -> Vec<i64> {
+    let total: usize = runs.iter().map(Vec::len).sum();
     let mut out = Vec::with_capacity(total);
     let mut heap: BinaryHeap<Reverse<(i64, usize, usize)>> = BinaryHeap::new();
-    for (li, list) in lists.iter().enumerate() {
-        if let Some(&first) = list.first() {
+    for (li, run) in runs.iter().enumerate() {
+        if let Some(&first) = run.first() {
             heap.push(Reverse((first, li, 0)));
         }
     }
     while let Some(Reverse((val, li, idx))) = heap.pop() {
         out.push(val);
         let next = idx + 1;
-        if let Some(&nv) = lists[li].get(next) {
+        if let Some(&nv) = runs[li].get(next) {
             heap.push(Reverse((nv, li, next)));
         }
     }
     out
 }"#,
-        r#"#[cfg(test)] mod tests { use super::*; #[test] fn t() { assert_eq!(merge_k_sorted(&[vec![1, 4, 5], vec![], vec![1, 3, 4], vec![2, 6]]), vec![1, 1, 2, 3, 4, 4, 5, 6]); } }"#
+        r#"#[cfg(test)] mod tests { use super::*; #[test] fn t() { assert_eq!(merge_sorted_runs(&[vec![2, 5, 9], vec![], vec![1, 5], vec![3, 8]]), vec![1, 2, 3, 5, 5, 8, 9]); } }"#
     ),
     task!(
         "rv98x_058_group_anagram_buckets",

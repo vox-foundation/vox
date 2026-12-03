@@ -10,22 +10,24 @@ async fn test_migration_application() {
         vox_db::schema::BASELINE_VERSION
     );
 
+    let v1 = vox_db::schema::BASELINE_VERSION + 1;
+    let v2 = v1 + 1;
     let migrations = vec![
         Migration {
-            version: 100,
+            version: v1,
             name: "create_test_mig".to_string(),
             up_sql: "CREATE TABLE test_mig (id INTEGER PRIMARY KEY);".to_string(),
         },
         Migration {
-            version: 101,
+            version: v2,
             name: "alter_test_mig".to_string(),
             up_sql: "ALTER TABLE test_mig ADD COLUMN name TEXT;".to_string(),
         },
     ];
 
     let applied = db.apply_migrations(&migrations).await.unwrap();
-    assert_eq!(applied, vec![100, 101]);
-    assert_eq!(db.schema_version().await.unwrap(), 101);
+    assert_eq!(applied, vec![v1, v2]);
+    assert_eq!(db.schema_version().await.unwrap(), v2);
 
     // Check if table exists
     let rows = db.query_all("SELECT name FROM test_mig", ()).await.unwrap();
