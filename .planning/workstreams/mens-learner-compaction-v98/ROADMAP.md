@@ -141,7 +141,7 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
   2. `vox-ml-cli mens hub sync --namespace vox-foundation` reports `100%` `in_sync`.
   3. Updated docs (including a v9.8 research/architecture page with governance frontmatter) pass `vox-doc-pipeline --lint-only`.
   4. The milestone branch merges to `main` with green CI, and `voxlang.org` is confirmed live.
-**Plans**: TBD
+**Plans**: 1 (`583-SUMMARY.md` — complete)
 
 ---
 
@@ -175,7 +175,7 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
 | `HARN-07` | Real Traces & Four New `harness` Capabilities | Phase 582 | Complete |
 | `HARN-08` | Real Traces & Four New `harness` Capabilities | Phase 582 | Complete |
 | `HARN-09` | Real Traces & Four New `harness` Capabilities | Phase 582 | Complete |
-| `HUB-02` | `vox-foundation` Namespace & Publication | Phase 583 | Pending |
+| `HUB-02` | `vox-foundation` Namespace & Publication | Phase 583 | Complete |
 
 ---
 
@@ -193,4 +193,4 @@ Milestone `v9.8` collapses five duplicate compaction paths into one model-window
 | 580. Automatic Session-Log Learner | v9.8 | 1/1 | Complete | 2026-12-03 |
 | 581. Exec-Verified Rust Corpus & `rust` Spoke Retrain | v9.8 | 1/1 | Complete | 2026-12-03 |
 | 582. Real-Trace `harness` Corpus, Retrain & `context_condense` Candidate | v9.8 | 1/1 | Complete | 2026-12-03 |
-| 583. `vox-foundation` Publication, Docs Parity & Closure | v9.8 | 0/TBD | In progress | - |
+| 583. `vox-foundation` Publication, Docs Parity & Closure | v9.8 | 1/1 | Complete | 2026-12-03 |

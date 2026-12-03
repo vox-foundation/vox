@@ -48,7 +48,7 @@
 ### 6. `vox-foundation` Namespace & Publication (`HUB`)
 
 - [x] **HUB-01**: `vox-foundation` is the default Hugging Face namespace in code, config and docs (`mens-models.md`, `hub_sync.rs`/`svg.rs`/test fixtures); no `brbrainerd/vox-mens-*` references remain; the HF Collection is recreated under `vox-foundation`.
-- [ ] **HUB-02**: Gate-passed spokes auto-sync to `vox-foundation/*` with plain-language cards; `vox-ml-cli mens hub sync --namespace vox-foundation` reports 100% `in_sync`; docs pass `vox-doc-pipeline --lint-only`; milestone merges with green CI and live `voxlang.org`.
+- [x] **HUB-02**: Gate-passed spokes auto-sync to `vox-foundation/*` with plain-language cards; `vox-ml-cli mens hub sync --namespace vox-foundation` reports 100% `in_sync`; docs pass `vox-doc-pipeline --lint-only`; milestone merges with green CI and live `voxlang.org`.
 
 ## v2 Requirements (Deferred)
 
@@ -95,7 +95,7 @@
 | HARN-08 | Phase 582 | Complete |
 | HARN-09 | Phase 582 | Complete |
 | HUB-01 | Phase 576 | Complete |
-| HUB-02 | Phase 583 | Pending |
+| HUB-02 | Phase 583 | Complete |
 
 **Coverage:**
 - v1 requirements: 27 total
