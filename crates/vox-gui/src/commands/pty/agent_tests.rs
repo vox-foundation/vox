@@ -17,6 +17,20 @@ use super::agent::{
 use super::slash::{handle_budget_with, term_slash_exec_impl, term_slash_exec_with};
 use crate::remote::calls::fake::FakeBackend;
 
+/// Pins the daemon's model preference to a local one. Without it the turn falls back to the
+/// process-wide override (which `model_active`'s tests leave at an `openai/` id) or the user's
+/// `VOX_MODEL`, and a cloud id plus a real key sends the request to a paid provider.
+fn with_local_model(fb: FakeBackend) -> FakeBackend {
+    fb.on_get(
+        "/models/preferences",
+        Ok(json!({ "v": 1, "data": {
+            "active_model": "mens-local",
+            "routing_priority": { "efficiency": 25, "precision": 30, "latency": 15, "availability": 15, "balance": 10, "mobile": 5 },
+            "selection_policy": "{}"
+        }})),
+    )
+}
+
 fn sse_body(content: &str) -> String {
     let chunk = json!({ "choices": [{ "delta": { "content": content } }] });
     format!("data: {chunk}\n\ndata: [DONE]\n\n")
@@ -84,7 +98,7 @@ async fn streaming_agent_prompt_and_explain_fix_via_llm_facade() {
     let local = Arc::new(LocalHost::default());
     let sid = local.open_synthetic(100, 30);
     let host: Arc<dyn SessionHost> = local.clone();
-    let fb = FakeBackend::new();
+    let fb = with_local_model(FakeBackend::new());
     let tr = AgentTurnTracker::default();
     let port = Some(server.address().port());
 
@@ -168,7 +182,7 @@ async fn agent_turn_cancel_and_control_epoch_preemption_close_block_cancelled() 
 
     let (h_t, tr_t, s_t) = (host.clone(), tr.clone(), sid.clone());
     let join = tokio::spawn(async move {
-        let fb = FakeBackend::new();
+        let fb = with_local_model(FakeBackend::new());
         term_agent_prompt_impl(h_t, &fb, port, &tr_t, s_t, "long task".into()).await
     });
     tokio::time::sleep(Duration::from_millis(60)).await;
@@ -193,7 +207,7 @@ async fn agent_turn_cancel_and_control_epoch_preemption_close_block_cancelled() 
 
     let (h_c, tr_c, s_c) = (host.clone(), tr.clone(), sid.clone());
     let join_c = tokio::spawn(async move {
-        let fb = FakeBackend::new();
+        let fb = with_local_model(FakeBackend::new());
         term_agent_prompt_impl(h_c, &fb, port, &tr_c, s_c, "cancel connect".into()).await
     });
     let cancel_bid = loop {
@@ -309,7 +323,7 @@ async fn live_slash_commands_and_compact_digest_execute_end_to_end() {
         assert!(!r.output.contains('·'), "middle dot in {cmd}: {}", r.output);
     }
 
-    let fb_sid = FakeBackend::new()
+    let fb_sid = with_local_model(FakeBackend::new())
         .on_tool("vox_preference_set", Ok(json!({ "success": true, "data": "ok" })))
         .on_get(
             &format!("/orchestrator/context-budget?session_id={sid}"),
