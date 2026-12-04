@@ -13261,6 +13261,25 @@ curated:
   - harness
   - eval
   parameters: null
+- id: cli.harness.eval.compaction
+  title: Harness Eval Compaction
+  description_human: null
+  description_model: CLI operation `vox harness eval compaction`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - harness
+  - eval
+  - compaction
+  parameters: null
 - id: cli.harness.history
   title: Harness History
   description_human: null
@@ -13410,6 +13429,95 @@ curated:
   cli_path:
   - kb
   - status
+  parameters: null
+- id: cli.learner
+  title: Learner
+  description_human: null
+  description_model: CLI operation `vox learner`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - learner
+  parameters: null
+- id: cli.learner.delete
+  title: Learner Delete
+  description_human: null
+  description_model: CLI operation `vox learner delete`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: false
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - learner
+  - delete
+  parameters: null
+- id: cli.learner.export
+  title: Learner Export
+  description_human: null
+  description_model: CLI operation `vox learner export`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: true
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - learner
+  - export
+  parameters: null
+- id: cli.learner.import
+  title: Learner Import
+  description_human: null
+  description_model: CLI operation `vox learner import`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: true
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - learner
+  - import
+  parameters: null
+- id: cli.learner.run
+  title: Learner Run
+  description_human: null
+  description_model: CLI operation `vox learner run`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: true
+  requires_repo: true
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - learner
+  - run
   parameters: null
 - id: cli.live
   title: Live
@@ -21027,6 +21135,22 @@ curated:
   human_takeover_friendly: null
   mens_planner_visible: null
   mcp_tool: vox_context_budget
+  cli_path: null
+  parameters: null
+- id: mcp.vox_context_fetch
+  title: Context Fetch
+  description_human: null
+  description_model: Recover the original uncompacted content of a masked tool observation or compacted turn by BLAKE3 digest or turn id.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_context_fetch
   cli_path: null
   parameters: null
 - id: mcp.vox_context_handoff

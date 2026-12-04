@@ -4,13 +4,17 @@
 //! `vox-mens-qwen3-0.6b`, `vox-mens-qwen3.5-4b`, `vox-mens-qwen3.8-27b`), plus one index repo
 //! `<namespace>/vox-mens-index` and one playground Space `<namespace>/vox-mens-playground`.
 //! The family and size come from the pinned base in `gpu-specs.yaml`, so a repo id never drifts
-//! from the base it was trained on. The namespace is operator config ([`NAMESPACE_ENV`]), never
-//! source: this repo is public.
+//! from the base it was trained on. The namespace defaults to [`DEFAULT_NAMESPACE`]
+//! (`"vox-foundation"`) for CLI operations and can be overridden via operator config
+//! ([`NAMESPACE_ENV`] or `--namespace`).
 
 use anyhow::{Result, bail};
 
 /// Env var that names the HF account or org the adapters publish under.
 pub const NAMESPACE_ENV: &str = "VOX_MENS_HF_NAMESPACE";
+
+/// Default Hugging Face namespace for public Vox MENS CLI hub operations.
+pub const DEFAULT_NAMESPACE: &str = "vox-foundation";
 
 /// Active Nov 2026 5-rung Qwen3.5 / Qwen3.8 ladder sizes that can have a published adapter, smallest first.
 pub const SIZES: [&str; 5] = ["0.8B", "2B", "4B", "9B", "27B"];
@@ -135,8 +139,17 @@ pub fn resolve_namespace(raw: Option<&str>) -> Result<String> {
     Ok(ns.to_string())
 }
 
+/// Resolve a namespace from config, falling back to [`DEFAULT_NAMESPACE`] when unset or blank.
+pub fn resolve_namespace_or_default(raw: Option<&str>) -> Result<String> {
+    match raw.map(str::trim) {
+        Some(ns) if !ns.is_empty() => resolve_namespace(Some(ns)),
+        _ => Ok(DEFAULT_NAMESPACE.to_string()),
+    }
+}
+
 /// `<namespace>/vox-mens-<family>-<size>` with the size lower-cased (e.g.
-/// `me/vox-mens-qwen3-0.6b`, `me/vox-mens-qwen3.5-4b`, `me/vox-mens-qwen3.8-27b`).
+/// `vox-foundation/vox-mens-qwen3-0.6b`, `vox-foundation/vox-mens-qwen3.5-4b`,
+/// `vox-foundation/vox-mens-qwen3.8-27b`).
 pub fn repo_id_for_size(namespace: &str, size_or_pin: &str) -> Result<String> {
     let slug = repo_slug_for_model(size_or_pin)?;
     let ns = resolve_namespace(Some(namespace))?;
@@ -336,6 +349,28 @@ mod tests {
         assert!(resolve_namespace(Some("a b")).is_err());
         assert!(repo_id_for_size("me", "7B").is_err());
         assert_eq!(index_repo_id("me").unwrap(), "me/vox-mens-index");
+    }
+
+    #[test]
+    fn resolve_namespace_or_default_uses_vox_foundation_when_unset_or_blank() {
+        assert_eq!(
+            resolve_namespace_or_default(None).unwrap(),
+            DEFAULT_NAMESPACE
+        );
+        assert_eq!(
+            resolve_namespace_or_default(None).unwrap(),
+            "vox-foundation"
+        );
+        assert_eq!(
+            resolve_namespace_or_default(Some("  ")).unwrap(),
+            "vox-foundation"
+        );
+        assert_eq!(
+            resolve_namespace_or_default(Some("custom-org")).unwrap(),
+            "custom-org"
+        );
+        assert!(resolve_namespace_or_default(Some("a/b")).is_err());
+        assert!(resolve_namespace_or_default(Some("a b")).is_err());
     }
 
     #[test]

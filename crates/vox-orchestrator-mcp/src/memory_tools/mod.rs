@@ -6,7 +6,7 @@
 //! Codex semantics, see repo-root `AGENTS.md` §2.2.1 and ADR 004—not every tool doc repeats the
 //! data-plane glossary.
 
-mod config;
+pub(crate) mod config;
 mod handlers_compaction;
 mod handlers_memory;
 mod handlers_preferences;

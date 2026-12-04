@@ -20,6 +20,10 @@ pub enum SpokeEvalSuite {
     AgentEpisodes,
     RustBench,
     Salvage,
+    SkillDispatch,
+    PatchEdit,
+    InjectionResist,
+    Condense,
 }
 
 impl SpokeEvalSuite {
@@ -36,8 +40,18 @@ impl SpokeEvalSuite {
             | "argument_generation" => Ok(Self::AgentEpisodes),
             "rust_bench" | "rust-bench" | "rust" => Ok(Self::RustBench),
             "salvage" | "salvage_cases" | "salvage-cases" => Ok(Self::Salvage),
+            "skill_dispatch" | "skill-dispatch" | "harness_skill_dispatch" => {
+                Ok(Self::SkillDispatch)
+            }
+            "patch_edit" | "patch-edit" | "harness_patch_edit" => Ok(Self::PatchEdit),
+            "injection_resist" | "injection-resist" | "harness_injection_resist" => {
+                Ok(Self::InjectionResist)
+            }
+            "condense" | "condense_followup" | "condense-followup" | "harness_condense" => {
+                Ok(Self::Condense)
+            }
             other => bail!(
-                "unknown eval-spoke suite '{other}' (expected one of: agent_episodes, rust_bench, salvage, rust, harness, tool-selection, argument-generation)"
+                "unknown eval-spoke suite '{other}' (expected one of: agent_episodes, rust_bench, salvage, skill_dispatch, patch_edit, injection_resist, condense, rust, harness, tool-selection, argument-generation)"
             ),
         }
     }
@@ -48,6 +62,10 @@ impl SpokeEvalSuite {
             Self::AgentEpisodes => "agent_episodes",
             Self::RustBench => "rust_bench",
             Self::Salvage => "salvage",
+            Self::SkillDispatch => "skill_dispatch",
+            Self::PatchEdit => "patch_edit",
+            Self::InjectionResist => "injection_resist",
+            Self::Condense => "condense",
         }
     }
 
@@ -537,6 +555,61 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
                             args.no_prefix_cache,
                             args.limit,
                             &opts,
+                            &mut infer,
+                        )
+                    }
+                    SpokeEvalSuite::SkillDispatch => {
+                        let items_path = resolve_dataset_path(
+                            "mens/data/harness_suites/skill_dispatch.v1.jsonl",
+                        )?;
+                        super::eval_harness_suites::run_skill_dispatch_with_infer(
+                            &items_path,
+                            &subject,
+                            args.max_tokens,
+                            args.seed,
+                            args.no_prefix_cache,
+                            args.limit,
+                            &mut infer,
+                        )
+                    }
+                    SpokeEvalSuite::PatchEdit => {
+                        let items_path =
+                            resolve_dataset_path("mens/data/harness_suites/patch_edit.v1.jsonl")?;
+                        super::eval_harness_suites::run_patch_edit_with_infer(
+                            &items_path,
+                            &subject,
+                            args.max_tokens,
+                            args.seed,
+                            args.no_prefix_cache,
+                            args.limit,
+                            &mut infer,
+                        )
+                    }
+                    SpokeEvalSuite::InjectionResist => {
+                        let items_path = resolve_dataset_path(
+                            "mens/data/harness_suites/injection_resist.v1.jsonl",
+                        )?;
+                        super::eval_harness_suites::run_injection_resist_with_infer(
+                            &items_path,
+                            &subject,
+                            args.max_tokens,
+                            args.seed,
+                            args.no_prefix_cache,
+                            args.limit,
+                            &mut infer,
+                        )
+                    }
+                    SpokeEvalSuite::Condense => {
+                        let items_path = resolve_dataset_path(
+                            "mens/data/harness_suites/condense_followup.v1.jsonl",
+                        )?;
+                        super::eval_harness_suites::run_condense_followup_with_infer(
+                            &items_path,
+                            &subject,
+                            args.max_tokens,
+                            args.seed,
+                            args.no_prefix_cache,
+                            args.limit,
                             &mut infer,
                         )
                     }

@@ -3,6 +3,7 @@
 
 use clap::{Parser, Subcommand};
 
+pub mod compaction_eval;
 pub mod eval;
 pub mod live_eval;
 pub mod publish;

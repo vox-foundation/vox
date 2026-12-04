@@ -27,11 +27,11 @@ pub enum PopuliMensTail {
         no_hf_sync: bool,
     },
 
-    /// Evaluate a domain spoke (`agent_episodes`, `rust_bench`, or offline `salvage`) with
+    /// Evaluate a domain spoke (`agent_episodes`, `rust_bench`, `salvage`, `skill_dispatch`, `patch_edit`, `injection_resist`, `condense`) with
     /// crash-resumable per-item `.ckpt.jsonl` checkpointing and `suite_report.<spoke>.json` output.
     #[command(name = "eval-spoke")]
     EvalSpoke {
-        /// Spoke or suite to evaluate (`agent_episodes`, `rust_bench`, `salvage`, `rust`, `harness`, `tool-selection`, `argument-generation`).
+        /// Spoke or suite to evaluate (`agent_episodes`, `rust_bench`, `salvage`, `skill_dispatch`, `patch_edit`, `injection_resist`, `condense`, `rust`, `harness`, `tool-selection`, `argument-generation`).
         #[arg(long, alias = "suite")]
         spoke: String,
         /// Unadapted base model HF id or local snapshot directory.

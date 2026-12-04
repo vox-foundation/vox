@@ -82,7 +82,7 @@
       ],
       "insert_args": [],
       "cosine_similarity": 0.8798,
-      "cosine_margin": 0.6083
+      "cosine_margin": 0.5909
     },
     {
       "trigger": [
@@ -146,7 +146,7 @@
       "source": "curated",
       "status": "auto_alias",
       "cosine_similarity": 0.8798,
-      "cosine_margin": 0.6083
+      "cosine_margin": 0.5909
     },
     {
       "alias": "cred",

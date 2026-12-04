@@ -68,6 +68,7 @@ pub fn handles(name: &str) -> bool {
         "vox_get_context" => true,
         "vox_list_context" => true,
         "vox_context_budget" => true,
+        "vox_context_fetch" => true,
         "vox_set_agent_budget" => true,
         "vox_emergency_stop" => true,
         "vox_handoff_context" => true,
@@ -222,6 +223,9 @@ pub async fn dispatch(
         }
         "vox_context_budget" => {
             Ok(crate::mcp_context::context_budget(state, serde_json::from_value(args)?).await)
+        }
+        "vox_context_fetch" => {
+            Ok(crate::memory::context_fetch(state, serde_json::from_value(args)?).await)
         }
         "vox_set_agent_budget" => {
             Ok(crate::mcp_context::set_agent_budget(state, serde_json::from_value(args)?).await)

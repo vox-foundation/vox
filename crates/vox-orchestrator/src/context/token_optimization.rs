@@ -1,5 +1,5 @@
 #[cfg(feature = "token-counting")]
-use tiktoken_rs::cl100k_base;
+use tiktoken_rs::{bpe_for_model, cl100k_base, cl100k_base_singleton};
 
 /// Counts tokens using cl100k_base (compatible with GPT-4/o1).
 #[cfg(feature = "token-counting")]
@@ -8,11 +8,31 @@ pub fn count_tokens(text: &str) -> usize {
     bpe.encode_with_special_tokens(text).len()
 }
 
+/// Counts tokens using model-appropriate BPE via `tiktoken_rs::bpe_for_model`
+/// (stripping any leading `provider/` slug and falling back to `cl100k_base`).
+#[cfg(feature = "token-counting")]
+pub fn count_tokens_for_model(text: &str, model_id: Option<&str>) -> usize {
+    let bpe = model_id
+        .and_then(|id| {
+            let slug = id.rsplit('/').next().unwrap_or(id);
+            bpe_for_model(&slug.to_ascii_lowercase()).ok()
+        })
+        .unwrap_or_else(cl100k_base_singleton);
+    bpe.encode_with_special_tokens(text).len()
+}
+
 #[cfg(not(feature = "token-counting"))]
 pub fn count_tokens(text: &str) -> usize {
     // Cheap word-count approximation when tiktoken is disabled.
     // Accuracy is sufficient for routing decisions but not billing.
     text.split_whitespace().count() * 4 / 3
+}
+
+/// Counts tokens using model-appropriate BPE when `token-counting` is enabled,
+/// falling back to [`count_tokens`] otherwise.
+#[cfg(not(feature = "token-counting"))]
+pub fn count_tokens_for_model(text: &str, _model_id: Option<&str>) -> usize {
+    count_tokens(text)
 }
 
 /// Trims a context string to a maximum number of tokens.
@@ -88,7 +108,7 @@ pub fn prioritize_context(
 
 #[cfg(all(test, feature = "token-counting"))]
 mod tests {
-    use super::count_tokens;
+    use super::{count_tokens, count_tokens_for_model};
 
     /// T4.2 follow-up (Gap 2): when `token-counting` is compiled in, `count_tokens`
     /// must use real cl100k_base BPE tokenization, not the
@@ -118,5 +138,26 @@ mod tests {
             "real tiktoken tokenization of a long no-whitespace string should \
              produce far more than 10 tokens; got {real}"
         );
+    }
+
+    #[test]
+    fn count_tokens_for_model_selects_o200k_or_cl100k() {
+        let sample = "fn main() { println!(\"hello world 1234567890\"); }\n".repeat(4);
+        let gpt4o_tokens = count_tokens_for_model(&sample, Some("gpt-4o"));
+        let qwen_tokens = count_tokens_for_model(&sample, Some("qwen3.5-4b"));
+        let default_tokens = count_tokens_for_model(&sample, None);
+
+        assert!(gpt4o_tokens > 0);
+        assert_eq!(qwen_tokens, default_tokens);
+        assert_eq!(default_tokens, count_tokens(&sample));
+        assert_eq!(
+            count_tokens_for_model(&sample, Some("openai/o3")),
+            gpt4o_tokens
+        );
+        assert_eq!(
+            count_tokens_for_model(&sample, Some("o1-mini")),
+            gpt4o_tokens
+        );
+        assert_eq!(count_tokens_for_model(&sample, Some("gpt-5")), gpt4o_tokens);
     }
 }

@@ -617,6 +617,12 @@ pub enum Cli {
         #[command(subcommand)]
         cmd: commands::ci::CiCmd,
     },
+    /// Export or delete local session training trace events (`vox learner`).
+    Learner {
+        /// Subcommand.
+        #[command(subcommand)]
+        cmd: commands::learner::LearnerCmd,
+    },
     /// Manage models: discovery, scoreboard, and explainability (`vox model`).
     #[command(name = "model", visible_alias = "models")]
     Model {

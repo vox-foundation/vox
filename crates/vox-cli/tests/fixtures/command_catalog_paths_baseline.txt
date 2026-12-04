@@ -408,6 +408,7 @@ gui/drive/stop
 gui/drive/wait
 harness
 harness/eval
+harness/eval/compaction
 harness/history
 harness/publish
 harness/report
@@ -416,6 +417,11 @@ kb
 kb/eval
 kb/reindex
 kb/status
+learner
+learner/delete
+learner/export
+learner/import
+learner/run
 llm
 llm/prompt
 lock

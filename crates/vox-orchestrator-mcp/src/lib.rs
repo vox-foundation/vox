@@ -192,6 +192,7 @@ pub mod workspace_mcp;
 pub use skills_tools as skills;
 pub mod plugin_tools;
 pub use plugin_tools as plugins;
+pub mod trace_log;
 pub mod trace_tools;
 pub use trace_tools as trace;
 pub mod dei_tools;

@@ -128,7 +128,7 @@ profiles:
       model: agentic_default        # resolved via gpu-specs.yaml (Qwen3.5-9B / FrogNano-4B-2609)
       method: qlora
       preset: qwen3_16g
-    eval_gate: mens/config/eval-gates-agents.yaml
+    eval_gate: mens/config/eval-gates-harness-v98.yaml
     router:
       triggers: ["lane:vox_harness", "lane:vox_tooling"]
       priority: 8

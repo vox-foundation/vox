@@ -232,7 +232,7 @@ pub async fn resolve_feedback(state: &ServerState, params: ResolveFeedbackParams
             agent_id,
             vox_orchestrator::oplog::OperationKind::FeedbackResolved {
                 request_id: fid.0.clone(),
-                action: action_str,
+                action: action_str.clone(),
             },
             format!("Feedback resolved: {}", fid.0),
             None,
@@ -241,6 +241,33 @@ pub async fn resolve_feedback(state: &ServerState, params: ResolveFeedbackParams
             None,
         )
         .await;
+
+    let feedback_signal = if matches!(action, vox_orchestrator::feedback::FeedbackAction::Overrule)
+    {
+        "feedback_overrule"
+    } else {
+        "feedback_resolved"
+    };
+    let _ = crate::trace_log::emit_trace_label(
+        state,
+        req.session_id.as_deref().unwrap_or("default"),
+        None,
+        None,
+        "user",
+        crate::trace_log::TraceLabel {
+            target_event_id: None,
+            signal: feedback_signal.to_string(),
+            value: action_str,
+            source: "feedback_store".to_string(),
+            confidence: 1.0,
+            metadata: Some(serde_json::json!({
+                "feedback_id": fid.0,
+                "kind": format!("{:?}", req.kind).to_lowercase(),
+                "task_id": req.doubted_task_id.map(|t| t.0),
+            })),
+        },
+    )
+    .await;
 
     state
         .orchestrator

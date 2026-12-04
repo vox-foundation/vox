@@ -46,17 +46,17 @@
     "collection_slug": "brbrainerd/voxmens-fine-tuned-qwen35-and-qwen38-coding-models-6afabbcd95c64cce971327dd",
     "collection_item_count": 9,
     "index_repo": {
-      "repo_id": "brbrainerd/vox-mens-index",
+      "repo_id": "vox-foundation/vox-mens-index",
       "main_commit": "69a5f9bd8059a95dd8208e7815802d8cbdfa6279"
     },
     "playground_space": {
-      "repo_id": "brbrainerd/vox-mens-playground",
+      "repo_id": "vox-foundation/vox-mens-playground",
       "main_commit": "67c77964a8924f94d642f181789611fec83ec01f",
       "stage": "RUNNING"
     },
     "datasets": [
       {
-        "repo_id": "brbrainerd/vox-mens-data-vox-lang",
+        "repo_id": "vox-foundation/vox-mens-data-vox-lang",
         "latest_tag": "v2",
         "tag_oid": "2cd98f2bc8a1214ec7ffa37ec153ef838c16565b",
         "main_commit": "10ae6316c9371dbb4b8918375b42956dfc19e1cd",
@@ -64,7 +64,7 @@
         "corpus_blake3": "cf9d8df9a45c7470fb24dbd18c6027df"
       },
       {
-        "repo_id": "brbrainerd/vox-mens-eval-vox-lang-bench",
+        "repo_id": "vox-foundation/vox-mens-eval-vox-lang-bench",
         "latest_tag": "v1",
         "tag_oid": "f5e8a343a05524d016b83fc36791e0342b825163",
         "main_commit": "7302aa5cdda7dcc3776a14e0969a36f31d9d3aaf",
@@ -76,7 +76,7 @@
   "ladder_rungs": [
     {
       "size": "0.8B",
-      "repo_id": "brbrainerd/vox-mens-qwen3.5-0.8b",
+      "repo_id": "vox-foundation/vox-mens-qwen3.5-0.8b",
       "base_pin": "Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17",
       "version": "v4",
       "main_commit": "f00f27833d47ca80b277538f9d9b3c5190c14774",
@@ -114,7 +114,7 @@
     },
     {
       "size": "2B",
-      "repo_id": "brbrainerd/vox-mens-qwen3.5-2b",
+      "repo_id": "vox-foundation/vox-mens-qwen3.5-2b",
       "base_pin": "Qwen/Qwen3.5-2B@15852e8c16360a2fea060d615a32b45270f8a8fc",
       "version": "v3",
       "main_commit": "c7dec2e574e2e88f5804609c81134cecc207ec73",
@@ -149,7 +149,7 @@
     },
     {
       "size": "4B",
-      "repo_id": "brbrainerd/vox-mens-qwen3.5-4b",
+      "repo_id": "vox-foundation/vox-mens-qwen3.5-4b",
       "base_pin": "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
       "version": "v2",
       "main_commit": "660733982495a45cd597590c7b46adaaaaae6c1d",
@@ -184,7 +184,7 @@
     },
     {
       "size": "9B",
-      "repo_id": "brbrainerd/vox-mens-qwen3.5-9b",
+      "repo_id": "vox-foundation/vox-mens-qwen3.5-9b",
       "base_pin": "Qwen/Qwen3.5-9B@c202236235762e1c871ad0ccb60c8ee5ba337b9a",
       "version": "v2",
       "main_commit": "bbba2d3961eb1960e272fc963e8be21b86c18d40",
@@ -229,7 +229,7 @@
     },
     {
       "size": "27B",
-      "repo_id": "brbrainerd/vox-mens-qwen3.8-27b",
+      "repo_id": "vox-foundation/vox-mens-qwen3.8-27b",
       "base_pin": "Qwen/Qwen3.8-27B@37561816e66b5b9153b1b64c10968c18c1e6f4a0",
       "version": "v1",
       "main_commit": "332d02fd933906b934ee83f5914f14569a97faf4",

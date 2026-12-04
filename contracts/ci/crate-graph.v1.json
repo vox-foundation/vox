@@ -300,6 +300,7 @@
       "vox-eval",
       "vox-kb-facets",
       "vox-mcp-registry",
+      "vox-redact",
       "workspace-hack"
     ],
     "vox-crypto": [],

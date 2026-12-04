@@ -501,6 +501,15 @@ contracts:
     enforced_by:
       - vox ci contracts-index
 
+  - id: telemetry-trace-event-v1-schema
+    path: contracts/telemetry/trace-event.v1.schema.json
+    owner: orchestrator
+    kind: json-schema
+    description: JSON Schema for append-only local vox.trace_event.v1 session trace events.
+    enforced_by:
+      - vox ci contracts-index
+      - cargo test -p vox-db --test trace_event_contract
+
   - id: completion-baseline-v1
     path: contracts/reports/completion-baseline.v1.json
     owner: platform-ci
@@ -770,6 +779,14 @@ contracts:
     enforced_by:
       - vox ci contracts-index
 
+  - id: mens-learner-labeling-policy-v1
+    path: contracts/mens/learner-labeling-policy.v1.yaml
+    owner: mens
+    kind: yaml
+    description: Versioned policy mapping vox.trace_event.v1 session episodes to SFT, DPO, and eval snapshots (`LEARN-02`).
+    enforced_by:
+      - vox ci contracts-index
+
   - id: eval-syntax-k-event-schema
     path: contracts/eval/syntax-k-event.schema.json
     owner: mens
@@ -841,6 +858,14 @@ contracts:
     description: JSON Schema for Mens scorecard summary artifacts.
     enforced_by:
       - vox ci mens-scorecard verify
+
+  - id: eval-heldout-digests-v1
+    path: contracts/eval/heldout-digests.v1.json
+    owner: mens
+    kind: json
+    description: Frozen xxh3_128 digests and item counts for v9.8 spoke held-out evaluation suites.
+    enforced_by:
+      - cargo test -p vox-corpus --lib decontaminate
 
   - id: contracts-index
     path: contracts/index.yaml

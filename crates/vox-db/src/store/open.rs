@@ -268,6 +268,7 @@ impl crate::VoxDb {
             }
 
             Self::ensure_v76_research_continuum_columns(conn).await?;
+            Self::ensure_v98_trace_event_columns(conn).await?;
 
             crate::schema_extensions::apply_schema_extensions(conn).await?;
 
@@ -323,6 +324,52 @@ impl crate::VoxDb {
                 conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} TEXT;"))
                     .await?;
             }
+        }
+        Ok(())
+    }
+
+    /// Baseline 100 (`TRACE-01`/`TRACE-02`): add nullable `vox.trace_event.v1` columns to
+    /// `agent_session_events` and link ids (`turn_id`, `tool_call_id`) to `agent_operations`
+    /// on pre-v100 databases. Idempotent (PRAGMA-guarded).
+    async fn ensure_v98_trace_event_columns(conn: &turso::Connection) -> Result<(), StoreError> {
+        const COLUMNS: [(&str, &str, &str); 10] = [
+            ("agent_session_events", "turn_id", "TEXT"),
+            ("agent_session_events", "trace_id", "TEXT"),
+            ("agent_session_events", "seq", "INTEGER"),
+            ("agent_session_events", "schema_version", "TEXT"),
+            ("agent_session_events", "redaction_version", "TEXT"),
+            ("agent_session_events", "consent_tier", "TEXT"),
+            ("agent_session_events", "actor", "TEXT"),
+            ("agent_session_events", "parent_event_id", "INTEGER"),
+            ("agent_operations", "turn_id", "TEXT"),
+            ("agent_operations", "tool_call_id", "TEXT"),
+        ];
+        let mut session_events_exists = false;
+        for (table, column, decl) in COLUMNS {
+            let mut rows = conn
+                .query(&format!("PRAGMA table_info({table})"), ())
+                .await?;
+            let (mut table_exists, mut has_column) = (false, false);
+            while let Some(row) = rows.next().await? {
+                table_exists = true;
+                if table == "agent_session_events" {
+                    session_events_exists = true;
+                }
+                if row.get::<String>(1)? == column {
+                    has_column = true;
+                }
+            }
+            drop(rows);
+            if table_exists && !has_column {
+                conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {decl};"))
+                    .await?;
+            }
+        }
+        if session_events_exists {
+            conn.execute_batch(
+                "CREATE INDEX IF NOT EXISTS idx_agent_session_events_turn ON agent_session_events(session_id, turn_id, seq);",
+            )
+            .await?;
         }
         Ok(())
     }

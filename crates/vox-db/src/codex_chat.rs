@@ -156,7 +156,7 @@ impl VoxDb {
         else {
             return Ok(Vec::new());
         };
-        let lim = limit.clamp(1, 500);
+        let lim = limit.clamp(1, 10_000);
         let mut rows = self
             .connection()
             .query(

@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://voxlang.org/contracts/telemetry/trace-event.v1.schema.json",
+  "title": "vox.trace_event.v1",
+  "description": "Append-only local orchestrator session trace envelope (`TRACE-01`). Strictly additive schema; unknown keys round-trip.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema_version",
+    "session_id",
+    "event_type",
+    "created_at_ms",
+    "payload"
+  ],
+  "properties": {
+    "id": {
+      "type": ["integer", "null"],
+      "description": "SQLite row id when read back from agent_session_events."
+    },
+    "schema_version": {
+      "const": "vox.trace_event.v1"
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "user_msg",
+        "llm_request",
+        "llm_response",
+        "tool_call",
+        "tool_result",
+        "harness_intervention",
+        "compacted",
+        "label",
+        "turn_end"
+      ]
+    },
+    "created_at_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "turn_id": {
+      "type": ["string", "null"]
+    },
+    "trace_id": {
+      "type": ["string", "null"]
+    },
+    "seq": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "parent_event_id": {
+      "type": ["integer", "null"]
+    },
+    "actor": {
+      "type": ["string", "null"],
+      "description": "Originating actor role or subsystem (user, assistant, tool, harness, importer)."
+    },
+    "consent_tier": {
+      "type": ["string", "null"],
+      "description": "Local training consent tier (e.g. S2_local_training_opt_in)."
+    },
+    "redaction_version": {
+      "type": ["string", "null"],
+      "description": "Version tag of vox-redact applied before persistence."
+    },
+    "provenance": {
+      "type": ["object", "null"],
+      "additionalProperties": true,
+      "properties": {
+        "model_id": { "type": "string" },
+        "provider": { "type": "string" },
+        "mens_adapter_digest": { "type": ["string", "null"] },
+        "system_prompt_digest": { "type": "string" },
+        "tool_catalog_digest": { "type": "string" },
+        "harness_git_sha": { "type": "string" }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}

@@ -331,6 +331,7 @@ pub(super) async fn try_run_agent_turn(
                 // this path yet (a separate gap); latency_ms is now real (Task M3).
                 let turn_latency_ms = outcome.latency_ms.map(|v| v as i64);
                 let turn_cost_for_db = resolved_cost_usd;
+                let state_for_trace = state.clone();
                 tokio::spawn(async move {
                     // Rescore this session's still-pending prior turns against this turn's
                     // prompt first — cheap (at most 2 rows), and keeps each pending row's
@@ -347,6 +348,29 @@ pub(super) async fn try_run_agent_turn(
                             let _ = db
                                 .resolve_live_chat_reask_check(&check.run_id, matched)
                                 .await;
+                            let _ = crate::trace_log::emit_trace_label(
+                                &state_for_trace,
+                                &session_run_prefix,
+                                None,
+                                None,
+                                "harness",
+                                crate::trace_log::TraceLabel {
+                                    target_event_id: None,
+                                    signal: "reask_resolution".to_string(),
+                                    value: if matched {
+                                        "negative".to_string()
+                                    } else {
+                                        "positive".to_string()
+                                    },
+                                    source: "reask_detector".to_string(),
+                                    confidence: 0.9,
+                                    metadata: Some(serde_json::json!({
+                                        "prior_run_id": check.run_id,
+                                        "matched": matched,
+                                    })),
+                                },
+                            )
+                            .await;
                         }
                     }
 
