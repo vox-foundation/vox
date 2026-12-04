@@ -82,7 +82,7 @@ async fn render_real_workspace_hub_cards_and_assets() {
     }
     let rows = crate::mens::hub_sync::sync_all_sizes(
         Some(root),
-        Some("brbrainerd"),
+        Some("vox-foundation"),
         false,
         false,
         false,

@@ -43,6 +43,7 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
         "vox_context_budget" => parse_obj(
             r#"{"type":"object","properties":{"agent_id":{"type":"integer","minimum":0}},"required":["agent_id"],"additionalProperties":false}"#,
         ),
+        "vox_context_fetch" => derived_tool_schema!(crate::memory::ContextFetchParams),
         "vox_set_agent_budget" => {
             derived_tool_schema!(crate::mcp_context::SetAgentBudgetParams)
         }

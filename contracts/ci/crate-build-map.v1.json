@@ -879,9 +879,9 @@
     {
       "crate": "vox-redact",
       "compile_s": 0.2,
-      "dependents": 10,
-      "blast_s": 235.0,
-      "fan_in": 2,
+      "dependents": 22,
+      "blast_s": 409.0,
+      "fan_in": 3,
       "touches_90d": 1,
       "churn_compile_pain_score": 0.2
     },

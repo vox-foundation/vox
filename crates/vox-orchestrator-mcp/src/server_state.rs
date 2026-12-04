@@ -180,6 +180,8 @@ pub struct ServerState {
     pub guest_share_service: Arc<PrMutex<vox_orchestrator::guest_share::GuestShareService>>,
     /// Milestone v4.9 (`URBS-QUARANTINE-01..02`) district path prefixes locked read-only by developer Clausura Ferrea.
     pub quarantined_paths: Arc<PrRwLock<std::collections::BTreeSet<String>>>,
+    /// Lifecycle hook registry (`HookEvent::BeforeCompaction`, `HookEvent::AfterCompaction`, ...).
+    pub hook_registry: Arc<vox_skills::HookRegistry>,
 }
 
 /// Core context accessors for MCP tool handlers.
@@ -573,6 +575,7 @@ impl ServerState {
                 vox_orchestrator::guest_share::GuestShareService::default(),
             )),
             quarantined_paths: Arc::new(PrRwLock::new(std::collections::BTreeSet::new())),
+            hook_registry: Arc::new(vox_skills::HookRegistry::new()),
         };
 
         // Spawn pollers
@@ -700,6 +703,7 @@ impl ServerState {
                 vox_orchestrator::guest_share::GuestShareService::default(),
             )),
             quarantined_paths: Arc::new(PrRwLock::new(std::collections::BTreeSet::new())),
+            hook_registry: Arc::new(vox_skills::HookRegistry::new()),
         };
         Self::spawn_external_skill_hydration(
             state.skill_registry.clone(),
@@ -1065,6 +1069,7 @@ impl ServerState {
                 vox_orchestrator::guest_share::GuestShareService::default(),
             )),
             quarantined_paths: Arc::new(PrRwLock::new(std::collections::BTreeSet::new())),
+            hook_registry: Arc::new(vox_skills::HookRegistry::new()),
         }
     }
 

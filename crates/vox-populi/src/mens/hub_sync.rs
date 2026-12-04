@@ -333,6 +333,42 @@ pub fn verify_publish_gates_with(
     Ok(GateStatus::Ungated { reason })
 }
 
+/// Verify that a non-root spoke run (`spokes/<spoke>/`) has a current passing
+/// `gate_receipt.<spoke>.json` matching its `domain-profiles.yaml` policy (`HUB-02`).
+pub fn verify_non_root_spoke_publish_gates(
+    run_dir: &Path,
+    spoke: &str,
+    force_ungated: bool,
+) -> Result<GateStatus> {
+    let root = vox_corpus::training::contract::find_workspace_root();
+    let spoke_rows = crate::mens::gate_policy::spoke_gate_rows(run_dir, root.as_deref());
+    let row = spoke_rows.into_iter().find(|r| r.spoke == spoke);
+    let reason = match row {
+        Some(r) if r.state == vox_eval::gate_state::GateState::Passed => {
+            return Ok(GateStatus::Passed);
+        }
+        Some(r) => {
+            if r.state == vox_eval::gate_state::GateState::NotRun
+                && let Ok(status) = verify_publish_gates(run_dir, false)
+            {
+                return Ok(status);
+            }
+            let label = r
+                .receipt_file
+                .unwrap_or_else(|| format!("gate_receipt.{spoke}.json"));
+            format!("{label} ({}: {})", r.state, r.reason)
+        }
+        None => format!("no eval_gate policy configured for spoke `{spoke}`"),
+    };
+    if !force_ungated {
+        bail!(
+            "refusing to publish spoke `{spoke}` adapter in {}: missing or failing gate receipt: {reason}",
+            run_dir.display()
+        );
+    }
+    Ok(GateStatus::Ungated { reason })
+}
+
 /// One file in a staged or remote adapter bundle, hashed with BLAKE3 via `vox-crypto`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FileHashEntry {
@@ -1417,7 +1453,7 @@ fn stage_non_root_spoke_bundle(
         bail!("no training_manifest.json found in {}", run_dir.display());
     }
 
-    let gate_status = verify_publish_gates(run_dir, force_ungated)?;
+    let gate_status = verify_non_root_spoke_publish_gates(run_dir, spoke, force_ungated)?;
     // SYNC-01: non-vox-lang spokes are strictly adapter-only (`distribute_merged = false`).
     let distribute_merged = spoke_allows_merged_distribution(Some(spoke));
     debug_assert!(!distribute_merged);
@@ -3094,14 +3130,14 @@ mod tests {
 
     #[test]
     fn auto_publish_skip_names_the_reason() {
-        assert!(explain_auto_publish_skip(false, None, Some("brbrainerd")).is_none());
+        assert!(explain_auto_publish_skip(false, None, Some("vox-foundation")).is_none());
         assert!(
-            explain_auto_publish_skip(false, Some("0"), Some("brbrainerd"))
+            explain_auto_publish_skip(false, Some("0"), Some("vox-foundation"))
                 .unwrap()
                 .contains("VOX_MENS_HF_SYNC")
         );
         assert!(
-            explain_auto_publish_skip(true, None, Some("brbrainerd"))
+            explain_auto_publish_skip(true, None, Some("vox-foundation"))
                 .unwrap()
                 .contains("--no-hf-sync")
         );
@@ -3311,6 +3347,59 @@ mod tests {
         );
         // attribution_required=false -> NOTICE.md must be omitted.
         assert!(!stage.path().join("spokes/rust/NOTICE.md").exists());
+    }
+
+    #[test]
+    fn verify_non_root_spoke_publish_gates_accepts_passing_spoke_receipt_without_ladder_collateral()
+    {
+        let run = tempfile::tempdir().unwrap();
+        let ws_root = vox_corpus::training::contract::find_workspace_root();
+        let harness_policy_blake3 =
+            crate::mens::gate_policy::spoke_gate_rows(run.path(), ws_root.as_deref())
+                .into_iter()
+                .find(|r| r.spoke == "harness")
+                .map(|r| r.policy_blake3)
+                .unwrap_or_default();
+        std::fs::write(
+            run.path().join("gate_receipt.harness.json"),
+            serde_json::to_string_pretty(&serde_json::json!({
+                "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
+                "policy_blake3": harness_policy_blake3,
+                "overall_passed": true,
+                "gates": [
+                    {"name": "leakage", "passed": true, "block": true, "message": "ok"},
+                    {"name": "suite.harness_combined", "passed": true, "block": true, "message": "ok"}
+                ]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        let status = verify_non_root_spoke_publish_gates(run.path(), "harness", false)
+            .expect("passing non-root spoke receipt must pass without ladder collateral report");
+        assert_eq!(status, GateStatus::Passed);
+
+        std::fs::write(
+            run.path().join("gate_receipt.harness.json"),
+            serde_json::to_string_pretty(&serde_json::json!({
+                "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
+                "policy_blake3": harness_policy_blake3,
+                "overall_passed": false,
+                "gates": [
+                    {"name": "leakage", "passed": true, "block": true, "message": "ok"},
+                    {"name": "suite.harness_combined", "passed": false, "block": true, "message": "failed"}
+                ]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        let err = verify_non_root_spoke_publish_gates(run.path(), "harness", false)
+            .expect_err("failing non-root spoke receipt must be blocked when force_ungated=false");
+        assert!(
+            err.to_string()
+                .contains("refusing to publish spoke `harness`")
+        );
     }
 
     #[test]

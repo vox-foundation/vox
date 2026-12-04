@@ -1,0 +1,216 @@
+{
+  "schema_version": "vox_mens_v98_rust_spoke_summary_v1",
+  "phase": "581",
+  "requirements": ["RUST-05", "RUST-07"],
+  "corpus": {
+    "provenance_report": "contracts/reports/mens-rust-corpus-v98-provenance.json",
+    "output_path": "target/dogfood_v98/rust_train/train.jsonl",
+    "output_sha256": "fa6fd310bb1bfcb9fe28e34b62843422e7d9e50f006c13e3fb7d5d93a8a537f7",
+    "candidates_evaluated": 240,
+    "kept_exec_verified": 240,
+    "thinking_mode_rows": 205,
+    "direct_mode_rows": 35,
+    "dropped_parse_fail": 0,
+    "dropped_forbidden_api": 0,
+    "dropped_compile_fail": 0,
+    "dropped_test_fail": 0,
+    "dropped_over_token_cap": 0,
+    "dropped_decontaminated": 0,
+    "dropped_duplicate": 0,
+    "rust_bench_overlaps": 0
+  },
+  "baselines": {
+    "suite": "rust_bench",
+    "n": 80,
+    "heldout_digest": "xxh3_128:7fcdf4fa72dbb37781cb4e4f316e0d0b",
+    "decode": {
+      "max_tokens": 1024,
+      "temperature": 0.0,
+      "seed": 42
+    },
+    "qwen35_4b": {
+      "model": "Qwen/Qwen3.5-4B",
+      "passed": 32,
+      "pass_rate": 0.4,
+      "report_path": "mens/runs/v98_baselines/qwen35_4b/suite_report.rust_bench.json"
+    },
+    "qwen35_9b": {
+      "model": "Qwen/Qwen3.5-9B",
+      "passed": 43,
+      "pass_rate": 0.5375,
+      "report_path": "mens/runs/v98_baselines/qwen35_9b/suite_report.rust_bench.json"
+    }
+  },
+  "runs": {
+    "v98-rust-4b": {
+      "cohort": "v1_diagnostic",
+      "base_model": "Qwen/Qwen3.5-4B",
+      "dataset_rows": 120,
+      "dataset_thinking_rows": 0,
+      "hyperparams": {
+        "epochs": 3,
+        "seq_len": 1024,
+        "rank": 16,
+        "alpha": 16,
+        "use_rslora": true,
+        "effective_alpha": 64,
+        "lr": 5e-5,
+        "grad_accum": 4
+      },
+      "evaluated": 80,
+      "passed": 8,
+      "pass_rate": 0.1,
+      "empty_think_eos": 52,
+      "closed_empty_think": 25,
+      "closed_nonempty_think": 3,
+      "stops": {
+        "eos": 80
+      },
+      "supervised_ratio_pct": 59.5,
+      "leakage_passed": true,
+      "mcnemar": {
+        "gains": 2,
+        "losses": 26,
+        "p_value": 1.0
+      },
+      "gate_passed": false,
+      "publish_eligible": false,
+      "gate_receipt": "mens/runs/v98-rust-4b/gate_receipt.json"
+    },
+    "v98-rust-9b": {
+      "cohort": "v1_diagnostic",
+      "base_model": "Qwen/Qwen3.5-9B",
+      "dataset_rows": 120,
+      "dataset_thinking_rows": 0,
+      "hyperparams": {
+        "epochs": 3,
+        "seq_len": 1024,
+        "rank": 16,
+        "alpha": 16,
+        "use_rslora": true,
+        "effective_alpha": 64,
+        "lr": 5e-5,
+        "grad_accum": 4
+      },
+      "evaluated": 61,
+      "eval_status": "timed_out_at_2400s_partial_ckpt",
+      "passed": null,
+      "pass_rate": null,
+      "empty_think_eos": 0,
+      "closed_empty_think": 6,
+      "closed_nonempty_think": 4,
+      "stops": {
+        "eos": 9,
+        "max_tokens": 52
+      },
+      "gate_passed": false,
+      "publish_eligible": false
+    },
+    "v98-rust-4b-v2": {
+      "cohort": "v2_think_aligned",
+      "base_model": "Qwen/Qwen3.5-4B",
+      "dataset_rows": 240,
+      "dataset_thinking_rows": 205,
+      "hyperparams": {
+        "epochs": 2,
+        "seq_len": 1024,
+        "rank": 16,
+        "alpha": 16,
+        "use_rslora": true,
+        "effective_alpha": 64,
+        "lr": 2e-5,
+        "grad_accum": 4
+      },
+      "train_loss_e2": 0.137,
+      "val_loss_e2": 0.1612,
+      "no_supervised_skip_rate_pct": 0.0,
+      "evaluated": 80,
+      "passed": 27,
+      "pass_rate": 0.3375,
+      "empty_think_eos": 0,
+      "closed_empty_think": 0,
+      "closed_nonempty_think": 80,
+      "stops": {
+        "eos": 79,
+        "max_tokens": 1
+      },
+      "failure_reasons": {
+        "PASS": 27,
+        "compile_failed": 35,
+        "tests_failed": 18
+      },
+      "supervised_ratio_pct": 66.8,
+      "leakage_passed": true,
+      "mcnemar": {
+        "both_pass": 21,
+        "gains": 6,
+        "losses": 11,
+        "both_fail": 42,
+        "p_value": 0.92827
+      },
+      "gate_passed": false,
+      "publish_eligible": false,
+      "gate_receipt": "mens/runs/v98-rust-4b-v2/gate_receipt.json",
+      "suite_report": "mens/runs/v98-rust-4b-v2/suite_report.rust_bench.json"
+    },
+    "v98-rust-9b-v2": {
+      "cohort": "v2_think_aligned_gentle_lora",
+      "base_model": "Qwen/Qwen3.5-9B",
+      "dataset_rows": 240,
+      "dataset_thinking_rows": 205,
+      "hyperparams": {
+        "epochs": 2,
+        "seq_len": 1024,
+        "rank": 8,
+        "alpha": 16,
+        "use_rslora": false,
+        "effective_alpha": 16,
+        "lr": 1e-5,
+        "grad_accum": 4
+      },
+      "train_loss_e2": 0.4152,
+      "val_loss_e2": 0.3458,
+      "no_supervised_skip_rate_pct": 0.0,
+      "evaluated": 80,
+      "passed": 37,
+      "pass_rate": 0.4625,
+      "empty_think_eos": 0,
+      "closed_empty_think": 0,
+      "closed_nonempty_think": 78,
+      "unclosed_think": 2,
+      "stops": {
+        "eos": 78,
+        "max_tokens": 2
+      },
+      "failure_reasons": {
+        "PASS": 37,
+        "compile_failed": 30,
+        "tests_failed": 12,
+        "timed_out": 1
+      },
+      "supervised_ratio_pct": 66.8,
+      "leakage_passed": true,
+      "mcnemar": {
+        "both_pass": 29,
+        "gains": 8,
+        "losses": 14,
+        "both_fail": 29,
+        "p_value": 0.9331
+      },
+      "gate_passed": false,
+      "publish_eligible": false,
+      "gate_receipt": "mens/runs/v98-rust-9b-v2/gate_receipt.json",
+      "suite_report": "mens/runs/v98-rust-9b-v2/suite_report.rust_bench.json"
+    }
+  },
+  "root_cause_findings": [
+    "v1 trained on 120 non-thinking rows, so training_text.rs masked <think>\\n\\n</think>\\n\\n as prompt tokens while eval_spoke opens bare <|im_start|>assistant\\n; 4B collapsed to 52/80 2-token empty <think> EOS (8/80), and 9B suffered 52/61 max_tokens unclosed-<think> runaway.",
+    "v2 expanded the exec-verified corpus to 240 tasks (205 concise AST-grounded <think> rows + 35 direct rows) and eliminated template collapse completely: 4B-v2 hit 0/80 empty_think_eos and 79/80 EOS (27/80, 3.4x v1), and 9B-v2 hit 0/80 empty_think_eos and 78/80 EOS (37/80).",
+    "Positive-only SFT over 240 synthetic tasks without compiler-diagnostic preference pairs (DPO/GRPO) still falls short of strong Qwen3.5 Base stdlib accuracy (4B base 32/80 vs 27/80; 9B base 43/80 vs 37/80), so blocking McNemar p < 0.05 rejects both adapters and keeps production routing on Base until compiler-feedback preference tuning is added."
+  ],
+  "lessons_for_phase_582": [
+    "Always include grounded concise <think>...</think> supervision matching eval_spoke's bare assistant prompt opener to prevent both 4B 2-token EOS collapse and 9B max_tokens runaway.",
+    "Use gentle standard LoRA (rank=8, alpha=16, no rsLoRA, lr=1e-5, epochs=2) to preserve base model capabilities while adapting format/behavior.",
+    "Focus Phase 582 on harness capabilities where Qwen3.5 Base has large headroom (condense 0-15%, patch_edit 41-54%, injection_resist 66-79%) backed by real session-learner + oracle-verified trajectories."
+  ]
+}

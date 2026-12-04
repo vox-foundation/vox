@@ -85,12 +85,37 @@ impl Default for CompactionConfig {
 impl CompactionConfig {
     /// Returns the token count at which compaction should trigger.
     pub fn trigger_at(&self) -> usize {
-        ((self.max_context_tokens as f64) * self.compaction_threshold) as usize
+        (((self.max_context_tokens as f64) * self.compaction_threshold).floor() as usize)
+            .saturating_sub(self.reserved_tokens)
     }
 
     /// Returns the usable token budget (max − reserved).
     pub fn usable_budget(&self) -> usize {
         self.max_context_tokens.saturating_sub(self.reserved_tokens)
+    }
+
+    /// Build a [`CompactionConfig`] calibrated for a model's context window size.
+    #[must_use]
+    pub fn for_model_window(
+        max_context_tokens: usize,
+        reserved_tokens: usize,
+        compaction_threshold: f64,
+        strategy: CompactionStrategy,
+    ) -> Self {
+        let max_ctx = max_context_tokens.max(1_024);
+        let reserved = reserved_tokens.min(max_ctx / 2);
+        let thresh = compaction_threshold.clamp(0.10, 0.98);
+        let usable = max_ctx.saturating_sub(reserved);
+        Self {
+            max_context_tokens: max_ctx,
+            reserved_tokens: reserved,
+            compaction_threshold: thresh,
+            min_viable_tokens: (usable / 10).clamp(64, 2_000),
+            strategy,
+            head_preserve_tokens: (max_ctx / 16).clamp(128, 4_000),
+            tail_preserve_tokens: (usable / 2).clamp(256, 24_000),
+            complexity_token_weight: default_complexity_token_weight(),
+        }
     }
 }
 
@@ -105,7 +130,7 @@ pub struct Turn {
     pub role: String,
     /// Raw text content.
     pub content: String,
-    /// Estimated token count. Fill with [`CompactionEngine::estimate_tokens`].
+    /// Estimated token count. Fill with [`ContextCompactor::estimate_tokens`].
     pub token_estimate: usize,
 }
 
@@ -113,7 +138,7 @@ impl Turn {
     /// Create a turn with an estimated token count.
     pub fn new(role: impl Into<String>, content: impl Into<String>) -> Self {
         let content = content.into();
-        let token_estimate = CompactionEngine::estimate_tokens(&content);
+        let token_estimate = ContextCompactor::estimate_tokens(&content);
         Self {
             role: role.into(),
             content,
@@ -168,15 +193,65 @@ pub enum CompactionError {
 }
 
 // ---------------------------------------------------------------------------
-// CompactionEngine
+// ArchivedContextBlob / CompactionPassOutcome / ContextCompactor Helpers
+// ---------------------------------------------------------------------------
+
+/// Content-addressed blob emitted whenever a tool observation or conversation turn is
+/// masked or dropped so callers can persist lossless backups.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArchivedContextBlob {
+    pub blake3_full: String,
+    pub blake3_short: String,
+    pub turn_id: Option<String>,
+    pub role: String,
+    pub content: String,
+}
+
+/// Full outcome of a unified [`ContextCompactor::compact_messages`] pass.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CompactionPassOutcome {
+    pub result: CompactionResult,
+    pub observations_masked: usize,
+    pub observation_tokens_saved: usize,
+    pub prefix_stable: bool,
+    pub archived_blobs: Vec<ArchivedContextBlob>,
+    pub cache_signal: crate::cache_predictor::CacheSignal,
+}
+
+/// Compute full and 16-char short BLAKE3 hex digests for context archival.
+#[must_use]
+pub fn compute_context_blake3(content: &str) -> (String, String) {
+    let full = vox_crypto::hex_encode(&vox_crypto::secure_hash(content.as_bytes()));
+    let short = full[..16.min(full.len())].to_string();
+    (full, short)
+}
+
+/// Returns `true` if `err` indicates an upstream model context-window overflow error.
+#[must_use]
+pub fn is_context_overflow_error(err: &str) -> bool {
+    let lower = err.to_ascii_lowercase();
+    lower.contains("context_length_exceeded")
+        || lower.contains("maximum context length")
+        || lower.contains("context window")
+        || lower.contains("too many tokens")
+        || lower.contains("prompt is too long")
+        || lower.contains("input token count exceeds")
+        || lower.contains("exceeds the maximum number of tokens")
+}
+
+// ---------------------------------------------------------------------------
+// ContextCompactor
 // ---------------------------------------------------------------------------
 
 /// Manages context window usage and trims conversation history when required.
-pub struct CompactionEngine {
+pub struct ContextCompactor {
     config: CompactionConfig,
 }
 
-impl CompactionEngine {
+/// Backwards-compatible type alias for [`ContextCompactor`].
+pub type CompactionEngine = ContextCompactor;
+
+impl ContextCompactor {
     /// Create with explicit config.
     pub fn new(config: CompactionConfig) -> Self {
         Self { config }
@@ -190,6 +265,11 @@ impl CompactionEngine {
     /// tiktoken-compatible BPE token estimator.
     pub fn estimate_tokens(text: &str) -> usize {
         crate::context::token_optimization::count_tokens(text)
+    }
+
+    /// Model-aware tiktoken-compatible BPE token estimator.
+    pub fn estimate_tokens_for_model(text: &str, model_id: Option<&str>) -> usize {
+        crate::context::token_optimization::count_tokens_for_model(text, model_id)
     }
 
     /// Returns `true` if current token usage warrants compaction.
@@ -376,7 +456,7 @@ impl CompactionEngine {
     }
 }
 
-impl Default for CompactionEngine {
+impl Default for ContextCompactor {
     fn default() -> Self {
         Self::new(CompactionConfig::default())
     }
@@ -456,29 +536,47 @@ impl SessionWorkingMemory {
     }
 }
 
-impl CompactionEngine {
-    /// SWE-agent-style observation masking (`SOTA-SPEED-03`):
-    /// Collapses verbose read-only tool observations older than `keep_recent_turns` into
+impl ContextCompactor {
+    /// SWE-agent-style observation masking (`SOTA-SPEED-03`) with lossless CAS blob emission:
+    /// Collapses stale verbose tool observations older than `keep_recent_turns` into
     /// 1-line content-addressed `blake3` receipts while keeping prefix turns block-aligned
     /// for high KV/prompt-cache hit ratios (`CachePrediction::Hit`).
     ///
-    /// Returns `(masked_turns, tokens_saved, cache_signal)`.
+    /// Returns `(masked_turns, observations_masked, tokens_saved, cache_signal, archived_blobs)`.
     #[must_use]
-    pub fn mask_stale_tool_observations(
+    pub fn mask_stale_tool_observations_with_blobs(
         history: &[Turn],
         keep_recent_turns: usize,
-    ) -> (Vec<Turn>, usize, crate::cache_predictor::CacheSignal) {
+    ) -> (
+        Vec<Turn>,
+        usize,
+        usize,
+        crate::cache_predictor::CacheSignal,
+        Vec<ArchivedContextBlob>,
+    ) {
         let cutoff = history.len().saturating_sub(keep_recent_turns);
         let turn_tokens = |t: &Turn| -> usize { t.token_estimate.max(t.content.len() / 4) };
         let tokens_before: usize = history.iter().map(turn_tokens).sum();
+
+        let is_maskable = |t: &Turn| -> bool {
+            let not_already = !t.content.starts_with("[Collapsed tool observation:")
+                && !t.content.starts_with("[cleared to save context");
+            not_already
+                && ((t.role == "tool" && t.content.len() > 160)
+                    || (t.content.starts_with("[TURN TOOL LEDGER:") && t.content.len() > 160)
+                    || (t.role == "assistant"
+                        && t.content.len() > 240
+                        && (t.content.starts_with('{') || t.content.contains("\"success\":"))))
+        };
+
         let mut masked = Vec::with_capacity(history.len());
+        let mut archived_blobs = Vec::new();
+        let mut observations_masked = 0usize;
         let mut prefix_tokens = 0u32;
 
         for (idx, turn) in history.iter().enumerate() {
-            if idx < cutoff && turn.role == "tool" && turn.content.len() > 160 {
-                let digest_hex =
-                    vox_crypto::hex_encode(&vox_crypto::secure_hash(turn.content.as_bytes()));
-                let short_hash = &digest_hex[..16.min(digest_hex.len())];
+            if idx < cutoff && is_maskable(turn) {
+                let (blake3_full, blake3_short) = compute_context_blake3(&turn.content);
                 let preview: String = turn
                     .content
                     .chars()
@@ -486,10 +584,18 @@ impl CompactionEngine {
                     .map(|c| if c == '\n' || c == '\r' { ' ' } else { c })
                     .collect();
                 let summary = format!(
-                    "[Collapsed tool observation: len={}B, blake3={short_hash}, preview=\"{preview}...\"]",
+                    "[Collapsed tool observation: len={}B, blake3={blake3_short}, preview=\"{preview}...\"]",
                     turn.content.len()
                 );
-                let new_turn = Turn::new("tool", summary);
+                archived_blobs.push(ArchivedContextBlob {
+                    blake3_full,
+                    blake3_short,
+                    turn_id: None,
+                    role: turn.role.clone(),
+                    content: turn.content.clone(),
+                });
+                let new_turn = Turn::new(turn.role.clone(), summary);
+                observations_masked += 1;
                 prefix_tokens = prefix_tokens.saturating_add(turn_tokens(&new_turn) as u32);
                 masked.push(new_turn);
             } else {
@@ -506,7 +612,355 @@ impl CompactionEngine {
             prefix_overlap_tokens: prefix_tokens,
             total_context_tokens: tokens_after as u32,
         };
+        (
+            masked,
+            observations_masked,
+            tokens_saved,
+            cache_signal,
+            archived_blobs,
+        )
+    }
+
+    /// SWE-agent-style observation masking (`SOTA-SPEED-03`):
+    /// Collapses verbose read-only tool observations older than `keep_recent_turns` into
+    /// 1-line content-addressed `blake3` receipts while keeping prefix turns block-aligned
+    /// for high KV/prompt-cache hit ratios (`CachePrediction::Hit`).
+    ///
+    /// Returns `(masked_turns, tokens_saved, cache_signal)`.
+    #[must_use]
+    pub fn mask_stale_tool_observations(
+        history: &[Turn],
+        keep_recent_turns: usize,
+    ) -> (Vec<Turn>, usize, crate::cache_predictor::CacheSignal) {
+        let (masked, _count, tokens_saved, cache_signal, _blobs) =
+            Self::mask_stale_tool_observations_with_blobs(history, keep_recent_turns);
         (masked, tokens_saved, cache_signal)
+    }
+
+    /// Cap an oversized tool output to head + tail + optional AST skeleton + BLAKE3 receipt,
+    /// returning `(bounded_content, estimated_tokens_saved, archived_blob)`.
+    #[must_use]
+    pub fn cap_oversized_tool_output(
+        tool_name: &str,
+        content: &str,
+        max_chars: usize,
+        ast_skeleton: Option<&str>,
+    ) -> (String, usize, Option<ArchivedContextBlob>) {
+        if content.len() <= max_chars {
+            return (content.to_string(), 0, None);
+        }
+        let before_tokens = Self::estimate_tokens(content).max(content.len() / 4);
+        let head_target = (max_chars.saturating_mul(53) / 100).min(3_200);
+        let tail_target = max_chars.saturating_mul(36) / 100;
+        let mut head_end = head_target.min(content.len());
+        while head_end > 0 && !content.is_char_boundary(head_end) {
+            head_end -= 1;
+        }
+        let mut tail_start = content.len().saturating_sub(tail_target).max(head_end);
+        while tail_start < content.len() && !content.is_char_boundary(tail_start) {
+            tail_start += 1;
+        }
+        let omitted = tail_start.saturating_sub(head_end);
+        let (blake3_full, blake3_short) = compute_context_blake3(content);
+        let ast_skeleton_block = ast_skeleton
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| format!("\n[OMITTED REGION AST SKELETON]:\n{s}"))
+            .unwrap_or_default();
+        let capped = format!(
+            "{}\n...[INTRA-TURN TOOL OUTPUT CAPPED: tool={tool_name}, omitted_chars={omitted}, blake3={blake3_short}]{ast_skeleton_block}...\n{}",
+            &content[..head_end],
+            &content[tail_start..]
+        );
+        let after_tokens = Self::estimate_tokens(&capped).max(capped.len() / 4);
+        let saved = before_tokens.saturating_sub(after_tokens);
+        let blob = ArchivedContextBlob {
+            blake3_full,
+            blake3_short,
+            turn_id: None,
+            role: "tool".to_string(),
+            content: content.to_string(),
+        };
+        (capped, saved, Some(blob))
+    }
+
+    /// Mask stale intra-turn `role == "tool"` turns from `>= 2` iterations ago,
+    /// returning `(masked_turns, masked_count, tokens_saved, archived_blobs)`.
+    #[must_use]
+    pub fn mask_stale_intraturn_turns(
+        turns: &[Turn],
+        tool_msg_iterations: &[(usize, usize, String)],
+        current_iteration: usize,
+    ) -> (Vec<Turn>, usize, usize, Vec<ArchivedContextBlob>) {
+        let mut masked_turns = turns.to_vec();
+        let mut masked_count = 0usize;
+        let mut tokens_saved = 0usize;
+        let mut archived_blobs = Vec::new();
+
+        for (msg_idx, iter_idx, tool_name) in tool_msg_iterations {
+            if *iter_idx + 2 > current_iteration {
+                continue;
+            }
+            let Some(turn) = masked_turns.get_mut(*msg_idx) else {
+                continue;
+            };
+            if turn.role != "tool"
+                || turn.content.len() <= 360
+                || turn
+                    .content
+                    .starts_with("[INTRA-TURN TOOL OBSERVATION MASKED:")
+                || turn.content.starts_with("[Collapsed tool observation:")
+            {
+                continue;
+            }
+            let before_tokens = turn.token_estimate.max(turn.content.len() / 4);
+            let (blake3_full, blake3_short) = compute_context_blake3(&turn.content);
+            let mut preview_end = 140.min(turn.content.len());
+            while preview_end > 0 && !turn.content.is_char_boundary(preview_end) {
+                preview_end -= 1;
+            }
+            let preview = turn.content[..preview_end].replace(['\n', '\r'], " ");
+            let replacement = format!(
+                "[INTRA-TURN TOOL OBSERVATION MASKED: tool={tool_name}, iter={iter_idx}, blake3={blake3_short}] {preview}..."
+            );
+            let after_tokens = Self::estimate_tokens(&replacement).max(replacement.len() / 4);
+            if before_tokens > after_tokens {
+                archived_blobs.push(ArchivedContextBlob {
+                    blake3_full,
+                    blake3_short,
+                    turn_id: None,
+                    role: turn.role.clone(),
+                    content: turn.content.clone(),
+                });
+                *turn = Turn::new(turn.role.clone(), replacement);
+                masked_count += 1;
+                tokens_saved += before_tokens - after_tokens;
+            }
+        }
+
+        (masked_turns, masked_count, tokens_saved, archived_blobs)
+    }
+
+    /// Unified single-source-of-truth compaction pass over `history`.
+    ///
+    /// Preserves the leading static `"system"` prefix verbatim (`prefix_stable == true`),
+    /// applies observation masking before trimming, optionally pins `working_memory` strictly
+    /// after the immutable system prefix, emits CAS [`ArchivedContextBlob`]s for masked/dropped
+    /// turns, and supports forced emergency shrinkage on upstream context-overflow errors.
+    pub fn compact_messages(
+        &self,
+        history: &[Turn],
+        keep_recent_tool_turns: usize,
+        working_memory: Option<&SessionWorkingMemory>,
+        force_emergency: bool,
+    ) -> Result<CompactionPassOutcome, CompactionError> {
+        let tokens_before = Self::count_tokens(history);
+
+        if !force_emergency && !self.should_compact(tokens_before) {
+            return Ok(CompactionPassOutcome {
+                result: CompactionResult {
+                    retained_turns: history.to_vec(),
+                    dropped_turns: Vec::new(),
+                    dropped_count: 0,
+                    tokens_before,
+                    tokens_after: tokens_before,
+                    compacted: false,
+                },
+                observations_masked: 0,
+                observation_tokens_saved: 0,
+                prefix_stable: true,
+                archived_blobs: Vec::new(),
+                cache_signal: crate::cache_predictor::CacheSignal {
+                    prefix_overlap_tokens: tokens_before as u32,
+                    total_context_tokens: tokens_before as u32,
+                },
+            });
+        }
+
+        let prefix_end = history
+            .iter()
+            .position(|t| t.role != "system")
+            .unwrap_or(history.len());
+        let immutable_prefix = &history[..prefix_end];
+        let prefix_head_tokens = Self::count_tokens(immutable_prefix) as u32;
+
+        let (masked_body, obs_count, obs_saved, mut cache_signal, mut archived_blobs) =
+            Self::mask_stale_tool_observations_with_blobs(
+                &history[prefix_end..],
+                keep_recent_tool_turns,
+            );
+
+        cache_signal.prefix_overlap_tokens = cache_signal
+            .prefix_overlap_tokens
+            .saturating_add(prefix_head_tokens);
+        cache_signal.total_context_tokens = cache_signal
+            .total_context_tokens
+            .saturating_add(prefix_head_tokens);
+
+        let mut combined = Vec::with_capacity(history.len() + 1);
+        combined.extend_from_slice(immutable_prefix);
+        combined.extend(masked_body);
+
+        let tokens_after_mask = Self::count_tokens(&combined);
+        if !force_emergency
+            && !self.should_compact(tokens_after_mask)
+            && tokens_after_mask <= self.config.usable_budget()
+        {
+            if let Some(anchor) =
+                working_memory.and_then(SessionWorkingMemory::to_pinned_system_turn)
+            {
+                if !combined
+                    .iter()
+                    .any(|t| t.role == "system" && t.content == anchor.content)
+                {
+                    combined.insert(prefix_end, anchor);
+                }
+            }
+            let tokens_after = Self::count_tokens(&combined);
+            cache_signal.total_context_tokens = tokens_after as u32;
+            return Ok(CompactionPassOutcome {
+                result: CompactionResult {
+                    retained_turns: combined,
+                    dropped_turns: Vec::new(),
+                    dropped_count: 0,
+                    tokens_before,
+                    tokens_after,
+                    compacted: obs_count > 0 || force_emergency,
+                },
+                observations_masked: obs_count,
+                observation_tokens_saved: obs_saved,
+                prefix_stable: true,
+                archived_blobs,
+                cache_signal,
+            });
+        }
+
+        let body = &combined[prefix_end..];
+        let mut keep_in_body = std::collections::HashSet::new();
+        if force_emergency {
+            let target_tail = (self.config.tail_preserve_tokens / 2).max(256);
+            for (i, t) in body.iter().enumerate() {
+                if t.role == "system" {
+                    keep_in_body.insert(i);
+                }
+            }
+            let mut accumulated = 0usize;
+            for (i, t) in body.iter().enumerate().rev() {
+                if t.role == "system" {
+                    continue;
+                }
+                if accumulated + t.token_estimate <= target_tail {
+                    accumulated += t.token_estimate;
+                    keep_in_body.insert(i);
+                } else {
+                    break;
+                }
+            }
+            let non_sys_indices: Vec<usize> = body
+                .iter()
+                .enumerate()
+                .filter_map(|(i, t)| (t.role != "system").then_some(i))
+                .collect();
+            if non_sys_indices.len() >= 2 {
+                let min_drop = non_sys_indices.len() / 2;
+                let max_keep = non_sys_indices.len().saturating_sub(min_drop);
+                let kept_non_sys = non_sys_indices
+                    .iter()
+                    .filter(|i| keep_in_body.contains(i))
+                    .count();
+                if kept_non_sys > max_keep {
+                    let excess = kept_non_sys - max_keep;
+                    let mut dropped_extra = 0usize;
+                    for &idx in &non_sys_indices {
+                        if dropped_extra >= excess {
+                            break;
+                        }
+                        if keep_in_body.remove(&idx) {
+                            dropped_extra += 1;
+                        }
+                    }
+                }
+            }
+        } else {
+            keep_in_body = match self.config.strategy {
+                CompactionStrategy::Aggressive => self.trim_aggressive(body),
+                CompactionStrategy::Balanced => self.trim_balanced(body),
+                CompactionStrategy::Conservative => {
+                    let trigger = self.config.trigger_at();
+                    let mut keep: std::collections::HashSet<usize> = (0..body.len()).collect();
+                    let mut total = Self::count_tokens(&combined);
+                    let preserve_head = usize::from(prefix_end == 0);
+                    let preserve_tail = 2usize;
+                    let mut lo = preserve_head;
+                    while total >= trigger && lo < body.len().saturating_sub(preserve_tail) {
+                        if body[lo].role == "system" {
+                            lo += 1;
+                            continue;
+                        }
+                        if keep.remove(&lo) {
+                            total = total.saturating_sub(body[lo].token_estimate);
+                        }
+                        lo += 1;
+                    }
+                    keep
+                }
+            };
+        }
+
+        let mut retained_turns = Vec::with_capacity(prefix_end + keep_in_body.len() + 1);
+        retained_turns.extend_from_slice(immutable_prefix);
+        let mut dropped_turns = Vec::with_capacity(body.len().saturating_sub(keep_in_body.len()));
+
+        for (i, t) in body.iter().enumerate() {
+            if keep_in_body.contains(&i) {
+                retained_turns.push(t.clone());
+            } else {
+                let (blake3_full, blake3_short) = compute_context_blake3(&t.content);
+                archived_blobs.push(ArchivedContextBlob {
+                    blake3_full,
+                    blake3_short,
+                    turn_id: None,
+                    role: t.role.clone(),
+                    content: t.content.clone(),
+                });
+                dropped_turns.push(t.clone());
+            }
+        }
+
+        if let Some(anchor) = working_memory.and_then(SessionWorkingMemory::to_pinned_system_turn) {
+            if !retained_turns
+                .iter()
+                .any(|t| t.role == "system" && t.content == anchor.content)
+            {
+                retained_turns.insert(prefix_end, anchor);
+            }
+        }
+
+        let tokens_after = Self::count_tokens(&retained_turns);
+        if !force_emergency {
+            self.guard(tokens_after)?;
+        }
+
+        let dropped_count = dropped_turns.len();
+        let compacted = obs_count > 0 || dropped_count > 0 || force_emergency;
+        cache_signal.prefix_overlap_tokens = prefix_head_tokens;
+        cache_signal.total_context_tokens = tokens_after as u32;
+
+        Ok(CompactionPassOutcome {
+            result: CompactionResult {
+                retained_turns,
+                dropped_turns,
+                dropped_count,
+                tokens_before,
+                tokens_after,
+                compacted,
+            },
+            observations_masked: obs_count,
+            observation_tokens_saved: obs_saved,
+            prefix_stable: true,
+            archived_blobs,
+            cache_signal,
+        })
     }
 
     /// Compact `history` while masking stale tool observations and injecting `working_memory`
@@ -610,6 +1064,453 @@ impl CompactionEngine {
                 }
             }
         }
+    }
+
+    /// Inject (or replace) a structured [`AnchoredSummary`] turn strictly after any immutable
+    /// leading static `"system"` prefix turns (keeping `0..prefix_end` byte-identical).
+    pub fn inject_anchored_summary(retained: &mut Vec<Turn>, summary: &AnchoredSummary) {
+        let Some(turn) = summary.to_pinned_system_turn() else {
+            return;
+        };
+        retained.retain(|t| {
+            !(t.role == "system" && t.content.starts_with(ANCHORED_SUMMARY_HEADER_PREFIX))
+        });
+        let prefix_end = retained
+            .iter()
+            .position(|t| t.role != "system" || t.content.starts_with("[SESSION WORKING MEMORY"))
+            .unwrap_or(retained.len());
+        retained.insert(prefix_end, turn);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// AnchoredSummary / CompactionCondenseBudget / CondenseSummaryResult
+// ---------------------------------------------------------------------------
+
+pub const ANCHORED_SUMMARY_HEADER_PREFIX: &str = "[ANCHORED SESSION SUMMARY";
+
+/// Structured, incrementally-merged compaction summary (`COMPACT-03`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AnchoredSummary {
+    pub intent: Vec<String>,
+    pub decisions: Vec<String>,
+    pub files_touched: Vec<String>,
+    pub open_todos: Vec<String>,
+    pub errors_blockers: Vec<String>,
+    pub compaction_count: u32,
+    pub summarized_turns: usize,
+}
+
+/// Token, latency, and cost budget for `context_condense` summarization (`COMPACT-06`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CompactionCondenseBudget {
+    pub max_input_tokens: usize,
+    pub max_output_tokens: usize,
+    pub timeout_ms: u64,
+    pub max_cost_usd: f64,
+}
+
+impl Default for CompactionCondenseBudget {
+    fn default() -> Self {
+        Self {
+            max_input_tokens: 12_000,
+            max_output_tokens: 1_024,
+            timeout_ms: 8_000,
+            max_cost_usd: 0.01,
+        }
+    }
+}
+
+/// Result returned by LLM-backed or deterministic fallback condensation (`COMPACT-06`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CondenseSummaryResult {
+    pub summary: AnchoredSummary,
+    pub summarizer_model: String,
+    pub tokens_in: usize,
+    pub tokens_out: usize,
+    pub latency_ms: u64,
+    pub used_fallback: bool,
+}
+
+fn push_unique_capped(target: &mut Vec<String>, raw: &str, cap: usize) {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    let normalized = truncate_clean(trimmed, 240);
+    if target.len() >= cap {
+        return;
+    }
+    let lower = normalized.to_ascii_lowercase();
+    if target
+        .iter()
+        .any(|existing| existing.to_ascii_lowercase() == lower)
+    {
+        return;
+    }
+    target.push(normalized);
+}
+
+fn truncate_clean(s: &str, max_chars: usize) -> String {
+    let single_line = s.replace(['\r', '\n'], " ");
+    let collapsed = single_line.split_whitespace().collect::<Vec<_>>().join(" ");
+    if collapsed.chars().count() <= max_chars {
+        collapsed
+    } else {
+        let head: String = collapsed
+            .chars()
+            .take(max_chars.saturating_sub(3))
+            .collect();
+        format!("{head}...")
+    }
+}
+
+fn extract_file_tokens(line: &str) -> Vec<String> {
+    const EXTS: &[&str] = &[
+        ".rs", ".vox", ".ts", ".tsx", ".yaml", ".yml", ".json", ".toml", ".md", ".sql",
+    ];
+    const PREFIXES: &[&str] = &["crates/", "contracts/", "docs/", "src/", "tests/"];
+    let mut out = Vec::new();
+    for raw in line.split_whitespace() {
+        let token = raw
+            .trim_start_matches(['`', '\'', '"', '(', '[', '{', '<'])
+            .trim_end_matches(['.', ',', ';', ':', '`', '\'', '"', ')', ']', '}', '>']);
+        if token.len() < 3 || token.len() > 160 || !token.contains('/') {
+            continue;
+        }
+        if token.starts_with("http://") || token.starts_with("https://") {
+            continue;
+        }
+        let lower = token.to_ascii_lowercase();
+        let has_ext = EXTS.iter().any(|ext| lower.ends_with(ext));
+        let has_prefix = PREFIXES.iter().any(|pref| lower.starts_with(pref));
+        if has_ext || has_prefix {
+            out.push(token.to_string());
+        }
+    }
+    out
+}
+
+impl AnchoredSummary {
+    /// Returns `true` when all five structured sections are empty.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.intent.is_empty()
+            && self.decisions.is_empty()
+            && self.files_touched.is_empty()
+            && self.open_todos.is_empty()
+            && self.errors_blockers.is_empty()
+    }
+
+    /// Deterministically extract structured facts from `dropped` turns and optional working memory.
+    #[must_use]
+    pub fn extract_deterministic(dropped: &[Turn], wm: Option<&SessionWorkingMemory>) -> Self {
+        const CAP: usize = 24;
+        let mut out = Self {
+            compaction_count: 1,
+            summarized_turns: dropped.len(),
+            ..Self::default()
+        };
+
+        let mut user_turns_captured = 0usize;
+        for turn in dropped {
+            if turn.role == "system" {
+                continue;
+            }
+            if turn.role == "user" && user_turns_captured < 3 {
+                push_unique_capped(&mut out.intent, &turn.content, CAP);
+                user_turns_captured += 1;
+            }
+            for line in turn.content.lines() {
+                let t = line.trim();
+                if t.is_empty() {
+                    continue;
+                }
+                let lower = t.to_ascii_lowercase();
+
+                if lower.contains("anchor_goal")
+                    || lower.contains("goal:")
+                    || lower.contains("objective:")
+                    || lower.contains("intent:")
+                    || (turn.role == "user"
+                        && (lower.starts_with("implement ")
+                            || lower.starts_with("build ")
+                            || lower.starts_with("fix ")
+                            || lower.starts_with("add ")))
+                {
+                    push_unique_capped(&mut out.intent, t, CAP);
+                }
+
+                if lower.contains("decision")
+                    || lower.contains("decided")
+                    || lower.contains("chose")
+                    || lower.contains("will use")
+                    || lower.contains("switched to")
+                    || lower.contains("selected")
+                    || lower.contains("constraint")
+                    || lower.contains("must ")
+                    || lower.contains("port")
+                    || lower.contains("threshold")
+                    || lower.contains("schema")
+                    || lower.contains("endpoint")
+                    || lower.contains("policy")
+                    || lower.contains("locked")
+                {
+                    push_unique_capped(&mut out.decisions, t, CAP);
+                }
+
+                for path in extract_file_tokens(t) {
+                    push_unique_capped(&mut out.files_touched, &path, CAP);
+                }
+
+                if lower.contains("todo")
+                    || lower.contains("fixme")
+                    || lower.contains("remaining")
+                    || lower.contains("next step")
+                    || lower.contains("still need")
+                    || lower.contains("pending")
+                    || lower.contains("follow-up")
+                    || lower.contains("[ ]")
+                    || lower.contains("open:")
+                {
+                    push_unique_capped(&mut out.open_todos, t, CAP);
+                }
+
+                if lower.contains("error")
+                    || lower.contains("failed")
+                    || lower.contains("panic")
+                    || lower.contains("blocked")
+                    || lower.contains("auto_verification_failed")
+                    || lower.contains("timeout")
+                    || lower.contains("error[e")
+                    || lower.contains("e0")
+                {
+                    push_unique_capped(&mut out.errors_blockers, t, CAP);
+                }
+            }
+        }
+
+        if let Some(mem) = wm {
+            for (key, artifact) in &mem.working_artifacts_by_key {
+                for path in extract_file_tokens(key) {
+                    push_unique_capped(&mut out.files_touched, &path, CAP);
+                }
+                if key.contains('/') || key.contains('.') {
+                    push_unique_capped(&mut out.files_touched, key, CAP);
+                } else {
+                    push_unique_capped(&mut out.decisions, &format!("{key}: {artifact}"), CAP);
+                }
+            }
+            for diag in &mem.unresolved_diagnostics {
+                push_unique_capped(&mut out.errors_blockers, diag, CAP);
+            }
+        }
+
+        out
+    }
+
+    /// Incrementally merge `incoming` into `self` while preserving existing head facts first.
+    pub fn merge_incremental(&mut self, incoming: AnchoredSummary) {
+        const MERGE_CAP: usize = 32;
+        for item in incoming.intent {
+            push_unique_capped(&mut self.intent, &item, MERGE_CAP);
+        }
+        for item in incoming.decisions {
+            push_unique_capped(&mut self.decisions, &item, MERGE_CAP);
+        }
+        for item in incoming.files_touched {
+            push_unique_capped(&mut self.files_touched, &item, MERGE_CAP);
+        }
+        for item in incoming.open_todos {
+            push_unique_capped(&mut self.open_todos, &item, MERGE_CAP);
+        }
+        for item in incoming.errors_blockers {
+            push_unique_capped(&mut self.errors_blockers, &item, MERGE_CAP);
+        }
+        self.compaction_count = self
+            .compaction_count
+            .saturating_add(incoming.compaction_count.max(1));
+        self.summarized_turns = self
+            .summarized_turns
+            .saturating_add(incoming.summarized_turns);
+    }
+
+    /// Render the structured anchored summary as a pinned `"system"` turn.
+    #[must_use]
+    pub fn to_pinned_system_turn(&self) -> Option<Turn> {
+        if self.is_empty() {
+            return None;
+        }
+        let mut lines = vec![format!(
+            "{ANCHORED_SUMMARY_HEADER_PREFIX} | compactions={} | summarized_turns={}]",
+            self.compaction_count.max(1),
+            self.summarized_turns
+        )];
+        let sections: [(&str, &[String]); 5] = [
+            ("## Intent", &self.intent),
+            ("## Decisions", &self.decisions),
+            ("## Files Touched", &self.files_touched),
+            ("## Open TODOs", &self.open_todos),
+            ("## Errors / Blockers", &self.errors_blockers),
+        ];
+        for (heading, items) in sections {
+            lines.push(heading.to_string());
+            if items.is_empty() {
+                lines.push("- (none)".to_string());
+            } else {
+                for item in items {
+                    lines.push(format!("- {item}"));
+                }
+            }
+        }
+        Some(Turn::new("system", lines.join("\n")))
+    }
+
+    /// Parse markdown headings produced by `to_pinned_system_turn` or a `context_condense` LLM.
+    #[must_use]
+    pub fn parse_from_llm_output(text: &str) -> Option<Self> {
+        #[derive(Clone, Copy)]
+        enum Section {
+            Intent,
+            Decisions,
+            Files,
+            Todos,
+            Errors,
+        }
+        let mut summary = Self {
+            compaction_count: 1,
+            summarized_turns: 0,
+            ..Self::default()
+        };
+        let mut current: Option<Section> = None;
+        let mut matched_headings = 0usize;
+
+        for line in text.lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let lower = trimmed.to_ascii_lowercase();
+            let heading_text = lower.trim_start_matches('#').trim();
+            if trimmed.starts_with('#') {
+                let next = if heading_text == "intent" {
+                    Some(Section::Intent)
+                } else if heading_text == "decisions" {
+                    Some(Section::Decisions)
+                } else if heading_text == "files touched" || heading_text == "files" {
+                    Some(Section::Files)
+                } else if heading_text == "open todos" || heading_text == "open todo" {
+                    Some(Section::Todos)
+                } else if heading_text == "errors / blockers"
+                    || heading_text == "errors/blockers"
+                    || heading_text == "errors and blockers"
+                    || heading_text == "blockers"
+                {
+                    Some(Section::Errors)
+                } else {
+                    None
+                };
+                if next.is_some() {
+                    matched_headings += 1;
+                    current = next;
+                }
+                continue;
+            }
+
+            let Some(sec) = current else {
+                continue;
+            };
+            let cleaned = trimmed
+                .strip_prefix("- ")
+                .or_else(|| trimmed.strip_prefix("* "))
+                .or_else(|| trimmed.strip_prefix("• "))
+                .unwrap_or(trimmed)
+                .trim();
+            let cleaned_lower = cleaned.to_ascii_lowercase();
+            if cleaned.is_empty()
+                || cleaned_lower == "(none)"
+                || cleaned_lower == "none"
+                || cleaned_lower == "n/a"
+            {
+                continue;
+            }
+            let dest = match sec {
+                Section::Intent => &mut summary.intent,
+                Section::Decisions => &mut summary.decisions,
+                Section::Files => &mut summary.files_touched,
+                Section::Todos => &mut summary.open_todos,
+                Section::Errors => &mut summary.errors_blockers,
+            };
+            push_unique_capped(dest, cleaned, 32);
+        }
+
+        if matched_headings < 2 || summary.is_empty() {
+            None
+        } else {
+            Some(summary)
+        }
+    }
+
+    /// Build `(system_prompt, user_prompt)` for `context_condense` summarization within budgets.
+    #[must_use]
+    pub fn build_condense_prompt(
+        prior: Option<&AnchoredSummary>,
+        dropped: &[Turn],
+        max_input_tokens: usize,
+        max_output_tokens: usize,
+    ) -> (String, String) {
+        let system_prompt = format!(
+            "You are a precision context-condensation engine. Summarize dropped conversation turns into exactly these five Markdown sections:\n\
+## Intent\n\
+## Decisions\n\
+## Files Touched\n\
+## Open TODOs\n\
+## Errors / Blockers\n\
+Preserve concrete file paths, symbol names, ports, numbers, constraints, unresolved blockers, and prior anchored facts verbatim in concise `- ` bullet points. Stay within {max_output_tokens} output tokens."
+        );
+
+        let mut body_parts = Vec::new();
+        if let Some(prev) = prior.and_then(AnchoredSummary::to_pinned_system_turn) {
+            body_parts.push(format!("### Prior Anchored Summary\n{}", prev.content));
+        }
+        body_parts.push("### Newly Dropped Turns".to_string());
+        let mut used_tokens = ContextCompactor::estimate_tokens(&body_parts.join("\n"));
+        for (idx, turn) in dropped.iter().enumerate() {
+            let entry = format!("[{idx}] {}: {}", turn.role, turn.content.trim());
+            let entry_tokens = ContextCompactor::estimate_tokens(&entry).max(1);
+            if used_tokens + entry_tokens > max_input_tokens && idx > 0 {
+                body_parts.push(format!(
+                    "...({} remaining turns truncated by input token budget)",
+                    dropped.len().saturating_sub(idx)
+                ));
+                break;
+            }
+            used_tokens += entry_tokens;
+            body_parts.push(entry);
+        }
+        (system_prompt, body_parts.join("\n"))
+    }
+
+    /// Convert non-empty sections into key-value facts for `MemoryManager::flush_before_compaction`.
+    #[must_use]
+    pub fn to_memory_facts(&self, session_id: &str) -> std::collections::HashMap<String, String> {
+        let mut facts = std::collections::HashMap::new();
+        let pairs: [(&str, &[String]); 5] = [
+            ("intent", &self.intent),
+            ("decisions", &self.decisions),
+            ("files_touched", &self.files_touched),
+            ("open_todos", &self.open_todos),
+            ("errors_blockers", &self.errors_blockers),
+        ];
+        for (suffix, items) in pairs {
+            if !items.is_empty() {
+                facts.insert(
+                    format!("compaction:{session_id}:{suffix}"),
+                    items.join(" | "),
+                );
+            }
+        }
+        facts
     }
 }
 
@@ -795,7 +1696,7 @@ mod tests {
             compaction_threshold: 0.8,
             ..Default::default()
         };
-        assert_eq!(cfg.trigger_at(), 80_000);
+        assert_eq!(cfg.trigger_at(), 70_000);
     }
 
     #[test]
@@ -951,5 +1852,338 @@ mod tests {
             up_to.retained_turns[0].thought_signature.as_deref(),
             Some("gemini-sig-alpha")
         );
+    }
+
+    #[test]
+    fn for_model_window_clamps_and_scales_budgets() {
+        let cfg =
+            CompactionConfig::for_model_window(200_000, 16_000, 0.85, CompactionStrategy::Balanced);
+        assert_eq!(cfg.max_context_tokens, 200_000);
+        assert_eq!(cfg.reserved_tokens, 16_000);
+        assert_eq!(cfg.head_preserve_tokens, 4_000);
+        assert_eq!(cfg.tail_preserve_tokens, 24_000);
+        assert_eq!(cfg.min_viable_tokens, 2_000);
+        assert_eq!(cfg.trigger_at(), 154_000);
+
+        let tiny =
+            CompactionConfig::for_model_window(256, 10_000, 0.01, CompactionStrategy::Aggressive);
+        assert_eq!(tiny.max_context_tokens, 1_024);
+        assert_eq!(tiny.reserved_tokens, 512);
+        assert!((tiny.compaction_threshold - 0.10).abs() < f64::EPSILON);
+        assert_eq!(tiny.head_preserve_tokens, 128);
+        assert_eq!(tiny.tail_preserve_tokens, 256);
+        assert_eq!(tiny.min_viable_tokens, 64);
+    }
+
+    #[test]
+    fn compact_messages_below_trigger_is_verbatim_noop() {
+        let compactor = ContextCompactor::default();
+        let history = vec![
+            Turn::new("system", "System prefix"),
+            Turn::new("user", "Hello"),
+            Turn::new("assistant", "Hi there"),
+        ];
+        let outcome = compactor
+            .compact_messages(&history, 2, None, false)
+            .expect("compact_messages");
+        assert!(!outcome.result.compacted);
+        assert_eq!(outcome.result.retained_turns, history);
+        assert!(outcome.result.dropped_turns.is_empty());
+        assert_eq!(outcome.observations_masked, 0);
+        assert!(outcome.archived_blobs.is_empty());
+        assert!(outcome.prefix_stable);
+    }
+
+    #[test]
+    fn compact_messages_above_trigger_preserves_prefix_and_emits_cas_blobs() {
+        let cfg = CompactionConfig {
+            max_context_tokens: 450,
+            reserved_tokens: 50,
+            compaction_threshold: 0.4, // trigger at 130
+            min_viable_tokens: 20,
+            strategy: CompactionStrategy::Aggressive,
+            head_preserve_tokens: 40,
+            tail_preserve_tokens: 100,
+            complexity_token_weight: 32,
+        };
+        let compactor = ContextCompactor::new(cfg);
+
+        let mut wm = SessionWorkingMemory::new();
+        wm.record_turn_artifact("rust_workspace", "src/lib.rs", "pub fn ok() {}");
+
+        let sys_prefix = Turn::new("system", "Immutable static system instructions.");
+        let mut history = vec![sys_prefix.clone()];
+        for i in 0..8 {
+            history.push(Turn::new("user", format!("Inspect item {i} in workspace")));
+            history.push(Turn::new(
+                "tool",
+                format!(
+                    "{{\"tool\":\"read\",\"i\":{i},\"body\":\"{}\"}}",
+                    "data ".repeat(50)
+                ),
+            ));
+            history.push(Turn::new(
+                "assistant",
+                format!("Finished item {i} inspection."),
+            ));
+        }
+
+        let outcome = compactor
+            .compact_messages(&history, 2, Some(&wm), false)
+            .expect("compact_messages");
+        assert!(outcome.result.compacted);
+        assert!(outcome.prefix_stable);
+        assert_eq!(outcome.result.retained_turns[0], sys_prefix);
+        assert_eq!(outcome.result.retained_turns[1].role, "system");
+        assert!(
+            outcome.result.retained_turns[1]
+                .content
+                .contains("[SESSION WORKING MEMORY")
+        );
+        assert!(!outcome.archived_blobs.is_empty());
+        for blob in &outcome.archived_blobs {
+            let (expected_full, expected_short) = compute_context_blake3(&blob.content);
+            assert_eq!(blob.blake3_full, expected_full);
+            assert_eq!(blob.blake3_short, expected_short);
+        }
+    }
+
+    #[test]
+    fn compact_messages_emergency_always_shrinks_and_skips_min_viable_guard() {
+        let cfg = CompactionConfig {
+            max_context_tokens: 100_000,
+            reserved_tokens: 10_000,
+            compaction_threshold: 0.8,
+            min_viable_tokens: 99_000, // would fail normal guard!
+            strategy: CompactionStrategy::Conservative,
+            head_preserve_tokens: 1_000,
+            tail_preserve_tokens: 10_000,
+            complexity_token_weight: 32,
+        };
+        let compactor = ContextCompactor::new(cfg);
+
+        let history = vec![
+            Turn::new("system", "Static system prompt."),
+            Turn::new("user", "Turn 1: check config"),
+            Turn::new("assistant", "Turn 1 done"),
+            Turn::new("user", "Turn 2: check tests"),
+            Turn::new("assistant", "Turn 2 done"),
+            Turn::new("user", "Turn 3: fix error"),
+            Turn::new("assistant", "Turn 3 done"),
+        ];
+
+        let outcome = compactor
+            .compact_messages(&history, 2, None, true)
+            .expect("emergency compaction must skip min_viable_tokens guard");
+        assert!(outcome.result.compacted);
+        assert!(outcome.prefix_stable);
+        assert_eq!(outcome.result.retained_turns[0], history[0]);
+        assert!(outcome.result.dropped_count >= 3);
+        assert!(outcome.result.tokens_after < outcome.result.tokens_before);
+        assert_eq!(outcome.archived_blobs.len(), outcome.result.dropped_count);
+    }
+
+    #[test]
+    fn is_context_overflow_error_detects_provider_messages() {
+        assert!(is_context_overflow_error(
+            "OpenAI error: context_length_exceeded for model"
+        ));
+        assert!(is_context_overflow_error(
+            "This model's maximum context length is 128000 tokens"
+        ));
+        assert!(is_context_overflow_error(
+            "Anthropic: prompt is too long: 210000 tokens > 200000 maximum"
+        ));
+        assert!(is_context_overflow_error(
+            "Gemini: The input token count exceeds the maximum number of tokens allowed"
+        ));
+        assert!(is_context_overflow_error(
+            "Request exceeds Context Window limit; Too Many Tokens"
+        ));
+        assert!(!is_context_overflow_error("rate limit exceeded (429)"));
+    }
+
+    #[test]
+    fn cap_oversized_tool_output_and_mask_intraturn_emit_blobs() {
+        let big = "alpha beta gamma delta ".repeat(400);
+        let (capped, saved, blob) = ContextCompactor::cap_oversized_tool_output(
+            "vox_read_file",
+            &big,
+            1_000,
+            Some("fn demo()"),
+        );
+        assert!(saved > 0);
+        assert!(capped.contains("[INTRA-TURN TOOL OUTPUT CAPPED: tool=vox_read_file"));
+        assert!(capped.contains("[OMITTED REGION AST SKELETON]:\nfn demo()"));
+        let blob = blob.expect("blob emitted");
+        assert_eq!(blob.content, big);
+
+        let turns = vec![
+            Turn::new("user", "Read two files"),
+            Turn::new("tool", "z".repeat(500)),
+            Turn::new("assistant", "Thinking"),
+            Turn::new("tool", "y".repeat(500)),
+        ];
+        let tool_iters = vec![(1, 0, "read_a".to_string()), (3, 2, "read_b".to_string())];
+        let (masked, count, saved_intra, blobs) =
+            ContextCompactor::mask_stale_intraturn_turns(&turns, &tool_iters, 2);
+        assert_eq!(count, 1);
+        assert!(saved_intra > 0);
+        assert_eq!(blobs.len(), 1);
+        assert!(
+            masked[1]
+                .content
+                .starts_with("[INTRA-TURN TOOL OBSERVATION MASKED: tool=read_a, iter=0")
+        );
+        assert_eq!(masked[3].content, turns[3].content);
+    }
+
+    #[test]
+    fn anchored_summary_incremental_merge_preserves_compaction1_facts_after_compaction2() {
+        let pass1_turns = vec![
+            Turn::new(
+                "user",
+                "Goal: migrate auth service to port 8443 using ed25519",
+            ),
+            Turn::new(
+                "assistant",
+                "Decision: chose vox-crypto in crates/vox-crypto/src/lib.rs. Error E0308 blocked build.\nTODO: update crates/vox-orchestrator/src/compaction.rs",
+            ),
+        ];
+        let mut s1 = AnchoredSummary::extract_deterministic(&pass1_turns, None);
+        assert!(
+            s1.decisions.iter().any(|d| d.contains("8443")),
+            "pass 1 must capture port decision: {:?}",
+            s1.decisions
+        );
+        assert!(
+            s1.files_touched
+                .iter()
+                .any(|f| f == "crates/vox-crypto/src/lib.rs"),
+            "pass 1 must capture touched file: {:?}",
+            s1.files_touched
+        );
+        assert!(
+            s1.open_todos
+                .iter()
+                .any(|t| t.contains("crates/vox-orchestrator/src/compaction.rs")),
+            "pass 1 must capture open todo: {:?}",
+            s1.open_todos
+        );
+        assert!(
+            s1.errors_blockers.iter().any(|e| e.contains("E0308")),
+            "pass 1 must capture error: {:?}",
+            s1.errors_blockers
+        );
+
+        let pass2_turns = vec![
+            Turn::new("user", "Goal: wire ContextCompactor hooks in MCP"),
+            Turn::new(
+                "assistant",
+                "Decision: will use HookEvent::BeforeCompaction in crates/vox-orchestrator-mcp/src/server_state.rs.",
+            ),
+        ];
+        let s2 = AnchoredSummary::extract_deterministic(&pass2_turns, None);
+        s1.merge_incremental(s2);
+
+        assert_eq!(s1.compaction_count, 2);
+        assert_eq!(s1.summarized_turns, 4);
+        assert!(
+            s1.decisions.iter().any(|d| d.contains("8443")),
+            "compaction 1 decision must survive compaction 2 merge"
+        );
+        assert!(
+            s1.decisions.iter().any(|d| d.contains("BeforeCompaction")),
+            "compaction 2 decision must be merged"
+        );
+        assert!(
+            s1.files_touched
+                .iter()
+                .any(|f| f == "crates/vox-crypto/src/lib.rs")
+                && s1
+                    .files_touched
+                    .iter()
+                    .any(|f| f == "crates/vox-orchestrator-mcp/src/server_state.rs")
+        );
+    }
+
+    #[test]
+    fn anchored_summary_round_trip_render_and_parse() {
+        let summary = AnchoredSummary {
+            intent: vec!["Fix compaction drift".to_string()],
+            decisions: vec!["Use 80% window trigger minus reserved tokens".to_string()],
+            files_touched: vec!["crates/vox-orchestrator/src/compaction.rs".to_string()],
+            open_todos: vec!["Run vox harness eval compaction".to_string()],
+            errors_blockers: vec!["error[E0599]: missing method resolved".to_string()],
+            compaction_count: 2,
+            summarized_turns: 14,
+        };
+        let pinned = summary
+            .to_pinned_system_turn()
+            .expect("non-empty summary renders pinned turn");
+        assert!(pinned.content.contains("## Intent"));
+        assert!(pinned.content.contains("## Decisions"));
+        assert!(pinned.content.contains("## Files Touched"));
+        assert!(pinned.content.contains("## Open TODOs"));
+        assert!(pinned.content.contains("## Errors / Blockers"));
+
+        let parsed = AnchoredSummary::parse_from_llm_output(&pinned.content)
+            .expect("round-trip parse must succeed");
+        assert_eq!(parsed.intent, summary.intent);
+        assert_eq!(parsed.decisions, summary.decisions);
+        assert_eq!(parsed.files_touched, summary.files_touched);
+        assert_eq!(parsed.open_todos, summary.open_todos);
+        assert_eq!(parsed.errors_blockers, summary.errors_blockers);
+    }
+
+    #[test]
+    fn anchored_summary_parse_rejects_unstructured_output() {
+        assert!(AnchoredSummary::parse_from_llm_output("Just a plain sentence.").is_none());
+        assert!(
+            AnchoredSummary::parse_from_llm_output(
+                "## Intent\n- (none)\n## Decisions\n- none\n## Files Touched\n- (none)\n## Open TODOs\n- n/a\n## Errors / Blockers\n- (none)"
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn anchored_summary_inject_preserves_static_system_prefix_bytes() {
+        let static_sys = Turn::new("system", "STATIC PREFIX: Never mutate these exact bytes.");
+        let wm_turn = Turn::new("system", "[SESSION WORKING MEMORY | active_spoke=rust]");
+        let mut retained = vec![
+            static_sys.clone(),
+            wm_turn.clone(),
+            Turn::new("user", "Latest user question"),
+        ];
+        let summary = AnchoredSummary {
+            intent: vec!["Preserve KV cache prefix".to_string()],
+            ..AnchoredSummary::default()
+        };
+        ContextCompactor::inject_anchored_summary(&mut retained, &summary);
+        assert_eq!(retained[0], static_sys);
+        assert_eq!(retained[1].role, "system");
+        assert!(
+            retained[1]
+                .content
+                .starts_with(ANCHORED_SUMMARY_HEADER_PREFIX)
+        );
+        assert_eq!(retained[2], wm_turn);
+        assert_eq!(retained[3].content, "Latest user question");
+
+        // Re-injecting replaces the prior anchored summary rather than duplicating it.
+        let summary2 = AnchoredSummary {
+            intent: vec!["Preserve KV cache prefix v2".to_string()],
+            ..AnchoredSummary::default()
+        };
+        ContextCompactor::inject_anchored_summary(&mut retained, &summary2);
+        assert_eq!(
+            retained
+                .iter()
+                .filter(|t| t.content.starts_with(ANCHORED_SUMMARY_HEADER_PREFIX))
+                .count(),
+            1
+        );
+        assert!(retained[1].content.contains("Preserve KV cache prefix v2"));
     }
 }

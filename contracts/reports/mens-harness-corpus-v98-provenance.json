@@ -1,0 +1,27 @@
+{
+  "schema_version": "vox_mens_harness_corpus_v98_v1",
+  "total_rows": 835,
+  "thinking_mode_rows": 835,
+  "live_session_rows": 22,
+  "agent_episodes_core_rows": 235,
+  "skill_dispatch_rows": 94,
+  "patch_edit_rows": 160,
+  "injection_resist_rows": 144,
+  "condense_rows": 180,
+  "dropped_oracle_invalid": 0,
+  "dropped_secret_or_vendor": 7,
+  "dropped_over_token_cap": 13,
+  "dropped_decontaminated": 0,
+  "dropped_duplicate": 5,
+  "heldout_overlaps": 0,
+  "slice_histogram": {
+    "agent_episodes_core": 235,
+    "condense": 180,
+    "injection_resist": 144,
+    "live_session": 22,
+    "patch_edit": 160,
+    "skill_dispatch": 94
+  },
+  "output_path": "target/dogfood_v98/harness_train/train.jsonl",
+  "output_sha256": "cf0223cca914e84f9275f2e29ef4bcfff8a7282c05a1c54075f0f36ca17420dc"
+}

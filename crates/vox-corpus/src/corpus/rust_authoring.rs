@@ -620,7 +620,7 @@ fn greedy_fps_indices(
     selected
 }
 
-fn check_row_against_firewall(
+pub(crate) fn check_row_against_firewall(
     firewall: &HeldoutFirewall,
     row: &V7CorpusRow,
     extracted_code: Option<&str>,
@@ -641,13 +641,13 @@ fn check_row_against_firewall(
     false
 }
 
-fn compute_content_digest_hex64(bytes: &[u8]) -> String {
+pub(crate) fn compute_content_digest_hex64(bytes: &[u8]) -> String {
     let hi = xxh3_128(bytes);
     let lo = xxh3_128_with_seed(bytes, 0x9e37_79b9_7f4a_7c15);
     format!("{hi:032x}{lo:032x}")
 }
 
-fn workspace_relative_path(repo_root: &Path, target: &Path) -> String {
+pub(crate) fn workspace_relative_path(repo_root: &Path, target: &Path) -> String {
     let rel = target.strip_prefix(repo_root).unwrap_or(target);
     rel.to_string_lossy().replace('\\', "/")
 }

@@ -10,6 +10,11 @@ use crate::server_state::ServerState;
 use crate::tool_aliases;
 use vox_telemetry::{EditPatternEvent, ErrorSurfaceEvent, HarnessUsageEvent, TelemetryEvent};
 
+tokio::task_local! {
+    /// Task-local `(session_id, turn_id, tool_call_id)` propagated by `agent_loop` into `operation_capture` (`TRACE-02`).
+    pub(crate) static CURRENT_TOOL_TRACE: (Option<String>, Option<String>, Option<String>);
+}
+
 /// Dispatch `name` to the matching submodule handler and record skill telemetry if DB is available.
 ///
 /// Equivalent to calling [`handle_tool_call_with_mode`] with `permission_mode: None`
@@ -505,7 +510,10 @@ async fn dispatch_tool_call(
     // Runs only for executed tools (guard rejections returned earlier).
     let call_succeeded = crate::tool_envelope::tool_dispatch_call_succeeded(&result);
 
-    crate::operation_capture::spawn_capture(
+    let (trace_session_id, trace_turn_id, trace_tool_call_id) = CURRENT_TOOL_TRACE
+        .try_with(|v| v.clone())
+        .unwrap_or((None, None, None));
+    crate::operation_capture::spawn_capture_linked(
         state.db.clone(),
         state.orchestrator_config.operations_capture_enabled,
         name_canonical.to_string(),
@@ -514,10 +522,12 @@ async fn dispatch_tool_call(
             Ok(s) => s.clone(),
             Err(e) => e.to_string(),
         },
-        session_id.map(|s| s.to_string()),
+        session_id.map(|s| s.to_string()).or(trace_session_id),
         agent_id.map(|s| s.to_string()),
         duration_ms,
         !call_succeeded,
+        trace_turn_id,
+        trace_tool_call_id,
     );
 
     // Track E — emit structured telemetry for every MCP tool call.

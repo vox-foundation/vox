@@ -838,6 +838,13 @@ tools:
   side_effect_class: read_only
   requires:
   - attention
+- name: vox_context_fetch
+  description: Recover the original uncompacted content of a masked tool observation or compacted turn by BLAKE3 digest or turn id.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: public
+  side_effect_class: read_only
+  requires: []
 - name: vox_context_handoff
   description: Build a cross-provider context handoff package from a thread transcript and optionally append it to a target thread's history.
   product_lane: ai

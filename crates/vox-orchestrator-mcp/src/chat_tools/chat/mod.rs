@@ -1,5 +1,6 @@
 pub mod agent_loop;
-mod conversation;
+pub(crate) mod compaction_condense;
+pub(crate) mod conversation;
 mod harness_issue_judge;
 mod harness_issue_scorer;
 mod history;

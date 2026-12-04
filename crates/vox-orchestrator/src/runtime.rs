@@ -297,7 +297,7 @@ pub struct AiTaskProcessor {
     /// stop growing raw and unbounded (mirrors `session/state.rs`'s
     /// `compact_auto` use of the same engine over session history). A no-op
     /// below the engine's configured trigger threshold.
-    compaction: crate::compaction::CompactionEngine,
+    compaction: crate::compaction::ContextCompactor,
 }
 
 // TaskPhase moved to types/tasks.rs
@@ -317,7 +317,7 @@ impl AiTaskProcessor {
             provider,
             model,
             tool_dispatcher: None,
-            compaction: crate::compaction::CompactionEngine::new(scratchpad_compaction_config()),
+            compaction: crate::compaction::ContextCompactor::new(scratchpad_compaction_config()),
         }
     }
 
@@ -501,7 +501,7 @@ fn scratchpad_compaction_config() -> crate::compaction::CompactionConfig {
 /// even though it's the most recent, most relevant turn. Not a regression —
 /// today's uncompacted behavior has no protection at all — but worth tuning
 /// later.
-fn compact_notes(engine: &crate::compaction::CompactionEngine, blocks: &[String]) -> Vec<String> {
+fn compact_notes(engine: &crate::compaction::ContextCompactor, blocks: &[String]) -> Vec<String> {
     if blocks.is_empty() {
         return Vec::new();
     }
@@ -522,7 +522,7 @@ fn compact_notes(engine: &crate::compaction::CompactionEngine, blocks: &[String]
 #[cfg(test)]
 mod compact_notes_tests {
     use super::{compact_notes, scratchpad_compaction_config};
-    use crate::compaction::{CompactionConfig, CompactionEngine, CompactionStrategy};
+    use crate::compaction::{CompactionConfig, CompactionStrategy, ContextCompactor};
 
     /// Red-then-green proof for Task C1: with a small trigger threshold, a
     /// `notes` scratchpad that's grown past it must come back shorter than
@@ -540,7 +540,7 @@ mod compact_notes_tests {
             tail_preserve_tokens: 20,
             complexity_token_weight: 32,
         };
-        let engine = CompactionEngine::new(config);
+        let engine = ContextCompactor::new(config);
 
         let blocks: Vec<String> = (0..50)
             .map(|i| {
@@ -565,7 +565,7 @@ mod compact_notes_tests {
     /// short conversations/early phases are unaffected.
     #[test]
     fn compact_notes_is_noop_below_trigger() {
-        let engine = CompactionEngine::new(CompactionConfig::default());
+        let engine = ContextCompactor::new(CompactionConfig::default());
         let blocks = vec!["[inspect]\nshort note".to_string()];
         let compacted = compact_notes(&engine, &blocks);
         assert_eq!(compacted, blocks);
@@ -573,7 +573,7 @@ mod compact_notes_tests {
 
     #[test]
     fn compact_notes_handles_empty() {
-        let engine = CompactionEngine::new(CompactionConfig::default());
+        let engine = ContextCompactor::new(CompactionConfig::default());
         assert_eq!(compact_notes(&engine, &[]), Vec::<String>::new());
     }
 
@@ -597,7 +597,7 @@ mod compact_notes_tests {
             tail_preserve_tokens: 20,
             complexity_token_weight: 32,
         };
-        let engine = CompactionEngine::new(config);
+        let engine = ContextCompactor::new(config);
 
         let multi_paragraph_phase_out = "Paragraph one of a single phase's response.\n\n\
              Paragraph two continues the very same phase's output, not a new phase.\n\n\
@@ -687,11 +687,11 @@ mod compact_notes_tests {
 
         let total_tokens: usize = blocks
             .iter()
-            .map(|b| CompactionEngine::estimate_tokens(b))
+            .map(|b| ContextCompactor::estimate_tokens(b))
             .sum();
 
-        let scratchpad_engine = CompactionEngine::new(scratchpad_compaction_config());
-        let default_engine = CompactionEngine::new(CompactionConfig::default());
+        let scratchpad_engine = ContextCompactor::new(scratchpad_compaction_config());
+        let default_engine = ContextCompactor::new(CompactionConfig::default());
 
         assert!(
             total_tokens > scratchpad_compaction_config().trigger_at(),
@@ -1076,8 +1076,8 @@ impl TaskProcessor for AiTaskProcessor {
         let latency_ms = dispatch_start.elapsed().as_millis() as u64;
 
         let input_tokens =
-            crate::compaction::CompactionEngine::estimate_tokens(&task.description) as u32;
-        let output_tokens = crate::compaction::CompactionEngine::estimate_tokens(&full_text) as u32;
+            crate::compaction::ContextCompactor::estimate_tokens(&task.description) as u32;
+        let output_tokens = crate::compaction::ContextCompactor::estimate_tokens(&full_text) as u32;
 
         let cost_usd = if let Some(m) = routed.as_ref() {
             let input_cost = (input_tokens as f64 / 1000.0) * m.cost_per_1k_input;

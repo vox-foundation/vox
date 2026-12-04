@@ -2,7 +2,7 @@ use serde_json::Value;
 
 use super::super::params::{ChatMessageParams, ChatTranscriptEntry};
 use super::super::{build_system_prompt_with_skill, now_ts, ts_to_date_str};
-use super::conversation::{load_conversation_with_audit, trim_persisted_history};
+use super::conversation::load_conversation_with_model_audit;
 use super::hydrate::context_history_or_hydrate;
 use super::mentions::chat_grounding_score;
 use crate::chat_model_resolve::resolve_chat_llm_model;
@@ -174,13 +174,24 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
     }
 
     // Resolve session id early (before the rest of the function needs it) so we can
-    // load this session's prior conversation turns and thread them into the request —
-    // see Task 1.1 / Finding F25: history was persisted and returned for display but
-    // never actually sent to the model.
+    // resolve the active model window and load this session's prior conversation turns.
     let (session_id, implicit_session_default) =
         normalize_chat_session_id(params.session_id.as_deref());
+    // F3: resolve sticky model override early so compaction uses the active model's window.
+    let sticky_model_key: Option<String> = effective_model_pref(
+        params.model_override.as_deref(),
+        match crate::sync_poison::poison_rw_read(
+            state.mcp_chat_model_override.read(),
+            "mcp_chat_model_override",
+        ) {
+            Ok(g) => g.clone(),
+            Err(_) => None,
+        }
+        .as_deref(),
+    );
     let (prior_conversation, compaction_audit) =
-        load_conversation_with_audit(state, session_id.as_str()).await;
+        load_conversation_with_model_audit(state, session_id.as_str(), sticky_model_key.as_deref())
+            .await;
 
     // 2a. Build context preamble from editor state.
     // Phase 143 (SOTA-PROMPT-01): Keep turn-local `context_parts` separate from
@@ -238,18 +249,6 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
             "session_id omitted; using default chat session bucket"
         );
     }
-    // F3: resolve sticky model override to pass as model_key for profile injection.
-    let sticky_model_key: Option<String> = effective_model_pref(
-        params.model_override.as_deref(),
-        match crate::sync_poison::poison_rw_read(
-            state.mcp_chat_model_override.read(),
-            "mcp_chat_model_override",
-        ) {
-            Ok(g) => g.clone(),
-            Err(_) => None,
-        }
-        .as_deref(),
-    );
     // Pre-flight Battery Unit balance gate (`T3-HIST-BATTERY-04` & `T3-STREAM-QUEUE-03`):
     {
         use vox_orchestrator::budget::tracker::PreflightBudgetDecision;

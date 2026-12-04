@@ -80,7 +80,7 @@ MATURITY (do not overstate)
   and inference (`vox mens`), Vox Axis Tauri 2 workbench (32 views, VRBS ROMA
   simulator, non-modal multi-format Doc Dock, Concilium & Populi observatory),
   and 7-stage Scientia `arXiv.org` manuscript staging.
-- Published QLoRA adapters: Qwen3 0.6B, 1.7B, and 4B under `brbrainerd/vox-mens-*`.
+- Published QLoRA adapters: Qwen3 0.6B, 1.7B, and 4B under `vox-foundation/vox-mens-*`.
 - Emergent/not yet: P2P WAN mesh routing, published installers, public
   benchmark leaderboard, .vox -> native desktop app compiler.
 

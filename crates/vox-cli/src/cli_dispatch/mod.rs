@@ -485,6 +485,9 @@ async fn dispatch_cli_inner(cli: Cli, global: &GlobalOpts) -> anyhow::Result<()>
         Cli::Harness { cmd } => {
             crate::commands::harness::run(cmd).await?;
         }
+        Cli::Learner { cmd } => {
+            crate::commands::learner::run(cmd).await?;
+        }
         Cli::Chat { args } => {
             crate::commands::chat::run(args).await?;
         }

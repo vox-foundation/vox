@@ -5,7 +5,8 @@
 //! rounds.
 
 use crate::check::check;
-use crate::diag::{CheckReport, Diagnostic};
+use crate::diag::{CheckReport, Diagnostic, Severity};
+use crate::limits::MAX_DIAGNOSTICS;
 
 /// Result of [`apply_fixes`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,11 +100,25 @@ pub fn apply_fixes(source: &str, diagnostics: &[Diagnostic]) -> FixOutcome {
     }
 }
 
+fn uncapped_error_count(report: &CheckReport) -> Option<usize> {
+    (report.diagnostics.len() < MAX_DIAGNOSTICS - 1).then(|| {
+        report
+            .diagnostics
+            .iter()
+            .filter(|d| d.severity == Severity::Error)
+            .count()
+    })
+}
+
 /// Repair `source`: `check`, apply every fix, repeat while fixes remain and the text keeps
-/// changing, at most `max_rounds` times.
+/// changing, at most `max_rounds` times, preserving the best non-regressing error state.
 pub fn repair(source: &str, max_rounds: usize) -> Repaired {
     let mut text = source.to_string();
     let mut report = check(&text);
+    let mut best_text = text.clone();
+    let mut best_report = report.clone();
+    let mut best_rounds = 0;
+    let mut best_errors = uncapped_error_count(&best_report);
     let mut rounds = 0;
     while rounds < max_rounds && report.diagnostics.iter().any(|d| !d.fixes.is_empty()) {
         let out = apply_fixes(&text, &report.diagnostics);
@@ -113,11 +128,23 @@ pub fn repair(source: &str, max_rounds: usize) -> Repaired {
         text = out.text;
         rounds += 1;
         report = check(&text);
+        let cur_errors = uncapped_error_count(&report);
+        let non_regressing = match (best_errors, cur_errors) {
+            (Some(b), Some(c)) => c <= b,
+            (None, _) => true,
+            (Some(_), None) => false,
+        };
+        if non_regressing {
+            best_text = text.clone();
+            best_report = report.clone();
+            best_rounds = rounds;
+            best_errors = cur_errors;
+        }
     }
     Repaired {
-        text,
-        rounds,
-        report,
+        text: best_text,
+        rounds: best_rounds,
+        report: best_report,
     }
 }
 
@@ -240,5 +267,23 @@ mod tests {
         let r = repair(TWO_OPEN, 0);
         assert_eq!((r.rounds, r.text.as_str()), (0, TWO_OPEN));
         assert!(!r.report.valid);
+    }
+
+    #[test]
+    fn repair_never_increases_error_count_on_hostile_counterexamples() {
+        for src in [
+            "graph->\nsubgraph a}\"\n\\\nE((o))[node",
+            "graph-- t -->\n;style a fill:red->{\"\"\n[\ndirection",
+        ] {
+            let before = check(src);
+            let repaired = repair(src, 3);
+            if let (Some(b), Some(a)) = (
+                uncapped_error_count(&before),
+                uncapped_error_count(&repaired.report),
+            ) {
+                assert!(a <= b, "repair increased error count {b} -> {a} on {src:?}");
+            }
+            assert_eq!(repair(&repaired.text, 3).rounds, 0);
+        }
     }
 }

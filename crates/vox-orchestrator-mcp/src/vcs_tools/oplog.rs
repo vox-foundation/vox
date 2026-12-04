@@ -29,13 +29,38 @@ pub async fn oplog_undo(state: &ServerState, args: serde_json::Value) -> String 
     };
 
     let orch = &state.orchestrator;
+    let trace_session_id = args
+        .get("session_id")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("default");
 
     match orch.undo_operation(op_id).await {
-        Ok(_) => ToolResult::ok(serde_json::json!({
-            "undone": true,
-            "operation_id": op_id.0,
-        }))
-        .to_json(),
+        Ok(_) => {
+            let _ = crate::trace_log::emit_trace_label(
+                state,
+                trace_session_id,
+                None,
+                None,
+                "user",
+                crate::trace_log::TraceLabel {
+                    target_event_id: None,
+                    signal: "oplog_undone".to_string(),
+                    value: "negative".to_string(),
+                    source: "oplog_undo".to_string(),
+                    confidence: 1.0,
+                    metadata: Some(serde_json::json!({
+                        "operation_id": op_id.0,
+                    })),
+                },
+            )
+            .await;
+            ToolResult::ok(serde_json::json!({
+                "undone": true,
+                "operation_id": op_id.0,
+            }))
+            .to_json()
+        }
         Err(e) => ToolResult::<String>::err_with_remediation(
             format!("Undo failed: {}", e),
             REM_OPLOG_UNDO,

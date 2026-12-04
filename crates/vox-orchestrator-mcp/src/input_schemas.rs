@@ -218,6 +218,7 @@ pub(super) fn tool_input_schema(name: &str) -> Map<String, Value> {
         "vox_get_context" => {}
         "vox_list_context" => {}
         "vox_context_budget" => {}
+        "vox_context_fetch" => {}
         "vox_set_agent_budget" => {}
         "vox_emergency_stop" => {}
         "vox_handoff_context" => {}

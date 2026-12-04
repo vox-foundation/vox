@@ -218,7 +218,12 @@ pub async fn get_context_budget(
     if let Err(e) = enforce_route(&gs, &connect.0, &headers, CONTEXT_SURFACES) {
         return e;
     }
-    let cfg = vox_orchestrator::config::OrchestratorConfig::snapshot().compaction;
+    let (cfg, _) = crate::chat_tools::chat::conversation::resolve_session_compaction_config(
+        gs.server_state(),
+        q.session_id.as_deref(),
+        None,
+    )
+    .await;
     let used_tokens = match (q.session_id.as_deref(), gs.server_state().db.as_ref()) {
         (Some(sid), Some(db)) => db.latest_interaction_tokens(sid).await.unwrap_or(0) as usize,
         _ => 0,

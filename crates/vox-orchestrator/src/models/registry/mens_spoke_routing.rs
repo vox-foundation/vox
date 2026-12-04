@@ -76,6 +76,7 @@ impl ModelRegistry {
         };
 
         let mut strengths = vec![crate::models::generated::StrengthTag::Generalist];
+        let mut supported_parameters: Vec<String> = Vec::new();
         for (spoke_key, &score) in &entry.per_spoke_scores {
             if score < 0.50 {
                 continue;
@@ -99,6 +100,13 @@ impl ModelRegistry {
                 }
                 k if k == SpokeKind::AgentHarness.as_str() => {
                     strengths.push(crate::models::generated::StrengthTag::Planning);
+                    strengths.push(crate::models::generated::StrengthTag::LongContext);
+                    supported_parameters.push("context_condense".to_string());
+                }
+                "context_condense" => {
+                    strengths.push(crate::models::generated::StrengthTag::Planning);
+                    strengths.push(crate::models::generated::StrengthTag::LongContext);
+                    supported_parameters.push("context_condense".to_string());
                 }
                 "speech_to_code" => {
                     strengths.push(crate::models::generated::StrengthTag::Parsing);
@@ -117,6 +125,7 @@ impl ModelRegistry {
             }
         }
         strengths.dedup();
+        supported_parameters.dedup();
 
         let pass1 = entry.overall_pass_at_1.clamp(0.0, 1.0);
         let spec = ModelSpec {
@@ -149,7 +158,7 @@ impl ModelRegistry {
             cache_read_cost_per_1k: 0.0,
             supports_prompt_caching: false,
             pricing_source: PricingSource::Telemetry,
-            supported_parameters: vec![],
+            supported_parameters,
         };
         self.register(spec);
 
@@ -319,6 +328,95 @@ impl ModelRegistry {
     ) -> vox_corpus::training::contract::OrganicSpokeKind {
         Self::score_conversational_turn_across_spokes(prompt, None).0
     }
+
+    /// Register a gate-passing MENS `harness` adapter as a `context_condense` candidate in
+    /// `models::select` (`HARN-09`).
+    pub fn register_harness_condense_candidate(
+        &mut self,
+        model_id: &str,
+        condense_pass_rate: f64,
+        latency_p50_ms: u32,
+    ) {
+        let score = condense_pass_rate.clamp(0.0, 1.0);
+        let id = model_id.to_string();
+        let spec = ModelSpec {
+            id: id.clone(),
+            canonical_slug: format!("voxlocal/{id}"),
+            provider: "voxlocal".to_string(),
+            provider_type: ProviderType::VoxLocal,
+            max_tokens: 8192,
+            cost_per_1k: 0.0,
+            cost_per_1k_input: 0.0,
+            cost_per_1k_output: 0.0,
+            is_free: true,
+            observed_cost_per_1k: Some(0.0),
+            strengths: vec![
+                crate::models::generated::StrengthTag::Generalist,
+                crate::models::generated::StrengthTag::Planning,
+                crate::models::generated::StrengthTag::LongContext,
+            ],
+            capabilities: ModelCapabilities {
+                supports_json: true,
+                supports_jsonl: true,
+                supports_tool_use: true,
+                supports_native_tools: true,
+                supports_reasoning: true,
+                writes_vox: false,
+                max_context: 32768,
+                latency_p50_ms: Some(latency_p50_ms),
+                intelligence_index: Some((score * 100.0) as f32),
+                tier: crate::models::generated::ModelTier::Local,
+                param_count_b: Some(4.0),
+                ..Default::default()
+            },
+            cache_creation_cost_per_1k: 0.0,
+            cache_read_cost_per_1k: 0.0,
+            supports_prompt_caching: false,
+            pricing_source: PricingSource::Telemetry,
+            supported_parameters: vec!["context_condense".to_string()],
+        };
+        self.register(spec);
+
+        let total_cases: i64 = 164;
+        let successes = ((score * total_cases as f64).round() as i64).min(total_cases);
+        let failures = (total_cases - successes).max(0) as u32;
+        self.bench.insert(
+            id.clone(),
+            super::bench_evidence::BenchEvidence {
+                cases: total_cases,
+                passed: successes,
+                errors: 0,
+                mean_score: score,
+                resolved_model_id: Some(id.clone()),
+                p50_ttft_ms: Some(40),
+                p50_latency_ms: Some(i64::from(latency_p50_ms)),
+                p95_latency_ms: Some(i64::from(latency_p50_ms) * 2),
+                mean_tokens_per_sec: Some(65.0),
+                cost_per_solve_usd: Some(0.0),
+                tokens_per_solve: Some(512.0),
+                last_recorded_at_ms: 1_710_000_002_000,
+            },
+        );
+        self.scoreboard.insert(
+            id.clone(),
+            ModelScore {
+                success_rate: score,
+                quality_score: score,
+                cost_per_success_usd: Some(0.0),
+                p50_latency_ms: Some(i64::from(latency_p50_ms)),
+                n_calls: total_cases,
+                success_count: successes,
+                p95_ttft_ms: Some(40),
+                p95_tpot_ms: Some(15.0),
+                goodput_tokens_per_sec: Some(65.0),
+                response_quality_ema: None,
+                benchmark_prior: None,
+            },
+        );
+        self.arm_stats
+            .insert(id, ((successes as u32).max(1), failures));
+        self.apply_routing_reference();
+    }
 }
 
 /// Pinned Qwen3-Embedding-0.6B bi-encoder embedder used for B3 retrieval-only lanes (`340-02`).
@@ -422,5 +520,17 @@ mod tests {
             Some("research_synthesis_eval")
         );
         assert_eq!(research_expert_reward_hook("rust"), None);
+    }
+
+    #[test]
+    fn harness_condense_candidate_selected_for_context_condense_intent() {
+        let mut reg = mens_only_registry();
+        reg.register_harness_condense_candidate("mens/v98-harness-4b", 0.701, 4384);
+        let req = super::select::ModelSelectionRequest::from_intent(
+            super::select::SelectionIntent::context_condense(),
+        );
+        let decision = super::select::decide(&req, &reg)
+            .expect("expected a decision for context_condense intent");
+        assert_eq!(decision.outcome.model_spec.id, "mens/v98-harness-4b");
     }
 }

@@ -26,10 +26,16 @@ tables:
     kind: ms_days
     days: 90
     time_column: created_at_ms
+  # Append-only local session trace log (`vox.trace_event.v1`, TRACE-01..05);
+  # bounded locally and never queued into `telemetry_upload_spool`.
   agent_session_events:
     kind: ms_days
-    days: 365
+    days: 90
     time_column: created_at_ms
+  agent_operations:
+    kind: ms_days
+    days: 30
+    time_column: ts_ms
   agents:
     kind: keep_forever
   skill_manifests:

@@ -37,6 +37,7 @@ pub use types::{
     VisusBaselineRow, WarningRow, WorkflowExecutionRow,
 };
 
+pub use ops_agents::{TraceEventRow, TraceEventWrite};
 pub use ops_build::{BuildDependencyShape, BuildHealthSummary, CrateSample, RegressionRow};
 pub use ops_mens_cloud::CloudCostSummary;
 pub use ops_mens_intelligence::{CorpusQualitySummary, GrpoStepRow};

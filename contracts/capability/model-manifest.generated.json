@@ -1008,6 +1008,15 @@
       "curated": true
     },
     {
+      "capability_id": "mcp.vox_context_fetch",
+      "mcp_tool": "vox_context_fetch",
+      "implicit": false,
+      "title": "Context Fetch",
+      "description_model": "Recover the original uncompacted content of a masked tool observation or compacted turn by BLAKE3 digest or turn id.",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
       "capability_id": "mcp.vox_context_handoff",
       "mcp_tool": "vox_context_handoff",
       "implicit": false,
@@ -12703,6 +12712,19 @@
       "curated": true
     },
     {
+      "capability_id": "cli.harness.eval.compaction",
+      "cli_path": [
+        "harness",
+        "eval",
+        "compaction"
+      ],
+      "implicit": false,
+      "title": "Harness Eval Compaction",
+      "description_model": "CLI operation `vox harness eval compaction`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
       "capability_id": "cli.harness.history",
       "cli_path": [
         "harness",
@@ -12817,6 +12839,70 @@
       ],
       "side_effect_class": "read_only",
       "scope_kind": "repository",
+      "reversible": true,
+      "requires_repo": true,
+      "curated": true
+    },
+    {
+      "capability_id": "cli.learner",
+      "cli_path": [
+        "learner"
+      ],
+      "implicit": false,
+      "title": "Learner",
+      "description_model": "CLI operation `vox learner`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.learner.delete",
+      "cli_path": [
+        "learner",
+        "delete"
+      ],
+      "implicit": false,
+      "title": "Learner Delete",
+      "description_model": "CLI operation `vox learner delete`",
+      "side_effect_class": "writes_files",
+      "reversible": false,
+      "curated": true
+    },
+    {
+      "capability_id": "cli.learner.export",
+      "cli_path": [
+        "learner",
+        "export"
+      ],
+      "implicit": false,
+      "title": "Learner Export",
+      "description_model": "CLI operation `vox learner export`",
+      "side_effect_class": "read_only",
+      "reversible": true,
+      "curated": true
+    },
+    {
+      "capability_id": "cli.learner.import",
+      "cli_path": [
+        "learner",
+        "import"
+      ],
+      "implicit": false,
+      "title": "Learner Import",
+      "description_model": "CLI operation `vox learner import`",
+      "side_effect_class": "writes_files",
+      "reversible": true,
+      "curated": true
+    },
+    {
+      "capability_id": "cli.learner.run",
+      "cli_path": [
+        "learner",
+        "run"
+      ],
+      "implicit": false,
+      "title": "Learner Run",
+      "description_model": "CLI operation `vox learner run`",
+      "side_effect_class": "writes_files",
       "reversible": true,
       "requires_repo": true,
       "curated": true

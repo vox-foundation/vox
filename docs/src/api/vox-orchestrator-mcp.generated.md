@@ -197,6 +197,7 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 | `skills_tools` | — |
 | `workspace_mcp` | — |
 | `plugin_tools` | — |
+| `trace_log` | — |
 | `trace_tools` | — |
 | `dei_tools` | — |
 | `kb_resources` | — |

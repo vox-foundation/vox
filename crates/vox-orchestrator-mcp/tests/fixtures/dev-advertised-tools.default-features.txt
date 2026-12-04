@@ -75,6 +75,7 @@ vox_conflict_diff
 vox_conflicts
 vox_consensus_run
 vox_context_budget
+vox_context_fetch
 vox_context_handoff
 vox_cost_history
 vox_coverage_report

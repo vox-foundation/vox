@@ -39,7 +39,19 @@ Vox is a mature, actively-developed cross-platform Rust workspace (138+ crates) 
 
 The compiler, orchestrator, runtime, knowledge base, and public documentation site (`voxlang.org`) that everything else depends on must keep building, staying verified, and passing CI from a single unified worktree (`/Users/brbrainerd/dev/vox`) or federated sibling repositories with zero LLM split-brain, while remaining **100% functional offline/standalone** with zero dependency on `vox-ops` and **100% transparent, disableable, strongly-typed telemetry**.
 
-## Current Milestone: v9.7 (`mens-spokes-and-prefix-eval-v97`) — Active (`Phases 570+`)
+## Current Milestone: v9.8 (`mens-learner-compaction-v98`) — Active (`Phases 576+`)
+
+**Goal:** Turn every orchestrator session into re-derivable training signal, make long sessions survive compaction without losing facts, and retrain the `rust` and `harness` spokes until they clear the blocking `p < 0.05` gate.
+
+**Target features:**
+- One SOTA `ContextCompactor` SSOT: model-window-aware trigger + overflow retry, single tool-output masking pass, anchored incremental structured summary via `vox_actor_runtime::llm` (`context_condense` task class), byte-stable cache prefix, lossless append-only turn log + `vox_context_fetch`, fired hooks/telemetry, CI-gated compaction-quality eval.
+- Append-only `vox.trace_event.v1` session log (extends `agent_session_events`), linked session/turn/tool-call IDs, content-addressed blobs, `label` events for late feedback; opt-in local capture, redact-on-write, retention.
+- Automatic session-log learner: raw events → episodes → versioned labeling policy → firewall/dedup/redaction admission → sealed `TrainingRecordV2` snapshot; third-party transcripts contribute only user prompts, tool calls/results and oracle outcomes (no vendor completions).
+- Exec-verified standalone Rust function+test corpus; retrain/re-gate `rust` (`4B`, `9B`).
+- Real multi-turn traces + 4 `harness` capabilities (shortlist skill dispatch incl. none-fits, cleanly-applying edits, tool-output injection resistance, long-session condensing) with held-out suites built before training; retrain/re-gate `harness`.
+- `vox-foundation` HF namespace as default (15 repos already moved 2026-12-01).
+
+## Completed Milestone: v9.7 (`mens-spokes-and-prefix-eval-v97`) — Complete (`Phases 570–575`, `24/24` requirements, PR #756)
 
 **Goal:** Accelerate MENS evaluation across hybrid Gated-DeltaNet + full-attention models via snapshot-verified shared-prefix KV + recurrent state caching, telemetry/failure funnels, and 3-axis truthful lane stamping (`backend` / `spoke` / `data_slice`), then harvest verified workspace Rust & agent tool/repair trajectories, run the `harness` mono vs. `tool-selection` + `argument-generation` decomposed bake-off on `72` live `agent_episodes`, train and gate both **`rust`** and **`harness`/tool** QLoRA spokes across active `Qwen3.5`/`Qwen3.8` & challenger bases (`4B`/`9B`), and publish gate-passed spoke adapters + evidence to Hugging Face (`vox-mens-index` + spoke manifests) and `voxlang.org`.
 

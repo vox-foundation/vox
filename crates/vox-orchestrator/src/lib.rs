@@ -233,8 +233,6 @@ pub mod snapshot;
 pub mod socrates;
 /// Serializable orchestrator state snapshots for UI and persistence.
 pub mod state;
-/// Rolling summarization of agent interactions.
-pub mod summary;
 /// Orchestrator-layer terminal session bridge (`TerminalBridge`) and fallback adapters.
 pub mod terminal_bridge;
 /// Cryptographic receipts for tool execution grounding.
@@ -300,7 +298,10 @@ pub use bootstrap::{
 };
 pub use budget::{AgentBudgetAllocation, BudgetManager, BudgetSignal};
 pub use compaction::{
-    CompactionConfig, CompactionEngine, CompactionResult, CompactionStrategy, Turn,
+    ANCHORED_SUMMARY_HEADER_PREFIX, AnchoredSummary, ArchivedContextBlob, CompactionCondenseBudget,
+    CompactionConfig, CompactionEngine, CompactionPassOutcome, CompactionResult,
+    CompactionStrategy, CondenseSummaryResult, ContextCompactor, Turn, compute_context_blake3,
+    is_context_overflow_error,
 };
 pub use config::{FieldType, OrchestratorConfig, OrchestratorConfigField, ScalingProfile};
 pub use conflicts::{ConflictId, ConflictManager, ConflictResolution, FileConflict};
@@ -381,7 +382,6 @@ pub use socrates::{
     SessionRetrievalEnvelope, SocratesGateOutcome, SocratesTaskContext, evaluate_socrates_gate,
     session_context_envelope_key,
 };
-pub use summary::SummaryManager;
 pub use tool_receipt::{ReceiptValidationResult, ToolReceipt, ToolReceiptError, ToolReceiptLedger};
 pub use topology::{
     AgentDelegationBinding, AgentRole, AgentTopologyNode, AgentTopologySnapshot, DelegationEdge,

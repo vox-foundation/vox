@@ -441,13 +441,6 @@ impl Orchestrator {
         std::sync::Arc::clone(&self.budget_manager)
     }
 
-    /// Get a handle to the summary manager.
-    pub fn summary_handle(
-        &self,
-    ) -> std::sync::Arc<std::sync::RwLock<crate::summary::SummaryManager>> {
-        std::sync::Arc::clone(&self.summary_manager)
-    }
-
     /// Access the model registry handle.
     pub fn models_handle(&self) -> std::sync::Arc<std::sync::RwLock<crate::models::ModelRegistry>> {
         std::sync::Arc::clone(&self.models)

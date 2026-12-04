@@ -104,6 +104,8 @@ pub mod graphify;
 pub mod info;
 /// `vox init` — scaffold `Vox.toml` / `src/main.vox` / skill markdown.
 pub mod init;
+/// Opt-in session training trace export & delete (`vox learner`).
+pub mod learner;
 /// Interactive telemetry-enabled execution orchestrator (`vox live`).
 #[cfg(feature = "live")]
 pub mod live;

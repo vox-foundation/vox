@@ -17105,6 +17105,7 @@ dependencies = [
  "vox-eval",
  "vox-kb-facets",
  "vox-mcp-registry",
+ "vox-redact",
  "workspace-hack",
  "xxhash-rust",
 ]

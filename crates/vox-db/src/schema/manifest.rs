@@ -42,7 +42,8 @@ use std::sync::OnceLock;
 // 97: feat(trials): Research Trial Tier-A tables (trial_campaigns, trial_campaigns_log, trial_runs, trial_samples)
 // 98: feat(gsd): GSD milestones, phases, requirements, and CAS-backed documents
 // 99: feat(scientia-v76): add research_session_sources table and continuum_tier/escalated_from session columns
-pub const BASELINE_VERSION: i64 = 99;
+// 100: feat(v9.8-trace): add additive nullable trace_event.v1 columns to agent_session_events and turn_id/tool_call_id to agent_operations
+pub const BASELINE_VERSION: i64 = 100;
 
 /// One ordered SQL slice (domain-scoped DDL); empty bodies are skipped in [`baseline_sql`].
 #[derive(Debug, Clone, Copy)]

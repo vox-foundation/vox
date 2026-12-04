@@ -26,6 +26,7 @@ pub mod cloud_estimate;
 #[cfg(feature = "gpu")]
 pub mod eval_collateral;
 pub(crate) mod eval_gate;
+pub(crate) mod eval_harness_suites;
 #[cfg(feature = "gpu")]
 mod eval_local;
 mod eval_local_prompt;

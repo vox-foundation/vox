@@ -5,7 +5,7 @@ use crate::params::ToolResult;
 use crate::server_state::ServerState;
 use crate::session_identity::normalize_chat_session_id;
 use vox_orchestrator::compaction::{
-    CompactionDirection, CompactionEngine, SignaturePreservingTurn,
+    CompactionDirection, CompactionEngine, ContextCompactor, SignaturePreservingTurn,
 };
 
 fn persist_history_to_context(
@@ -110,17 +110,18 @@ pub async fn chat_compact_up_to(state: &ServerState, args: serde_json::Value) ->
         CompactionDirection::UpToIndex(target_idx)
     };
 
+    let compacted_slice: &[ChatTranscriptEntry] = match direction {
+        CompactionDirection::UpToIndex(bound) => &history[..=bound.min(history.len() - 1)],
+        CompactionDirection::FromIndex(bound) => &history[bound.min(history.len() - 1)..],
+    };
+
     let summary_replacement = args
         .get("summary")
         .and_then(|v| v.as_str())
         .filter(|s| !s.trim().is_empty())
         .map(str::to_string)
         .unwrap_or_else(|| {
-            let slice = match direction {
-                CompactionDirection::UpToIndex(bound) => &history[..=bound.min(history.len() - 1)],
-                CompactionDirection::FromIndex(bound) => &history[bound.min(history.len() - 1)..],
-            };
-            let snippet: Vec<String> = slice
+            let snippet: Vec<String> = compacted_slice
                 .iter()
                 .take(6)
                 .map(|m| {
@@ -130,10 +131,80 @@ pub async fn chat_compact_up_to(state: &ServerState, args: serde_json::Value) ->
                 .collect();
             format!(
                 "[Compacted {} turns ({dir_str} index {target_idx})]: {}",
-                slice.len(),
+                compacted_slice.len(),
                 snippet.join(" | ")
             )
         });
+
+    let raw_history_key = format!("chat_raw_history:{session_id}");
+    {
+        let ctx_handle = state.orchestrator.context_handle();
+        let mut raw_history: Vec<ChatTranscriptEntry> =
+            match crate::sync_poison::poison_rw_read(ctx_handle.read(), "orchestrator context") {
+                Ok(guard) => guard
+                    .get(&raw_history_key)
+                    .and_then(|s| serde_json::from_str(&s).ok())
+                    .unwrap_or_default(),
+                Err(_) => Vec::new(),
+            };
+        for entry in &history {
+            if !raw_history.iter().any(|r| r.id == entry.id) {
+                raw_history.push(entry.clone());
+            }
+        }
+        if let Err(e) = persist_history_to_context(state, &raw_history_key, &raw_history) {
+            return ToolResult::<serde_json::Value>::err(format!(
+                "Failed to preserve raw history before compaction: {e}"
+            ))
+            .to_json();
+        }
+    }
+
+    let (cfg, _) =
+        super::conversation::resolve_session_compaction_config(state, Some(&session_id), None)
+            .await;
+    let compactor = ContextCompactor::new(cfg);
+
+    let blobs: Vec<vox_orchestrator::ArchivedContextBlob> = compacted_slice
+        .iter()
+        .map(|entry| {
+            let (blake3_full, blake3_short) =
+                vox_orchestrator::compute_context_blake3(&entry.content);
+            vox_orchestrator::ArchivedContextBlob {
+                blake3_full,
+                blake3_short,
+                turn_id: Some(entry.id.clone()),
+                role: entry.role.clone(),
+                content: entry.content.clone(),
+            }
+        })
+        .collect();
+    super::conversation::archive_context_blobs(state, &session_id, &blobs).await;
+
+    let before_ctx = serde_json::json!({
+        "session_id": session_id,
+        "direction": dir_str,
+        "target_index": target_idx,
+        "dropped_count": compacted_slice.len(),
+    })
+    .to_string();
+    let before_hooks = state
+        .hook_registry
+        .count(&vox_skills::HookEvent::BeforeCompaction);
+    let _ = state
+        .hook_registry
+        .fire(&vox_skills::HookEvent::BeforeCompaction, &before_ctx);
+    let dropped_turns: Vec<vox_orchestrator::Turn> = compacted_slice
+        .iter()
+        .map(|e| vox_orchestrator::Turn::new(e.role.clone(), e.content.clone()))
+        .collect();
+    let flush_summary =
+        vox_orchestrator::AnchoredSummary::extract_deterministic(&dropped_turns, None);
+    let flushed_facts = super::conversation::flush_compaction_memory_facts(
+        state,
+        &session_id,
+        flush_summary.to_memory_facts(&session_id),
+    );
 
     let sig_turns: Vec<SignaturePreservingTurn> = history
         .iter()
@@ -146,9 +217,8 @@ pub async fn chat_compact_up_to(state: &ServerState, args: serde_json::Value) ->
         })
         .collect();
 
-    let engine = CompactionEngine::new(state.orchestrator_config.compaction.clone());
     let outcome =
-        engine.compact_partial_with_signatures(&sig_turns, direction, summary_replacement);
+        compactor.compact_partial_with_signatures(&sig_turns, direction, summary_replacement);
     let now = now_ts();
     let compacted_history: Vec<ChatTranscriptEntry> = outcome
         .retained_turns
@@ -179,6 +249,28 @@ pub async fn chat_compact_up_to(state: &ServerState, args: serde_json::Value) ->
             "Failed to persist compacted history: {e}"
         ))
         .to_json();
+    }
+
+    let after_hooks = state
+        .hook_registry
+        .count(&vox_skills::HookEvent::AfterCompaction);
+    let audit_payload = serde_json::json!({
+        "session_id": session_id,
+        "direction": dir_str,
+        "compact_message_index": outcome.compact_message_index,
+        "dropped_count": compacted_slice.len(),
+        "flushed_memory_facts": flushed_facts,
+        "hooks_fired": before_hooks + after_hooks,
+        "compacted": true,
+    })
+    .to_string();
+    let _ = state
+        .hook_registry
+        .fire(&vox_skills::HookEvent::AfterCompaction, &audit_payload);
+    if let Some(ref db) = state.db {
+        let _ = db
+            .append_session_event(&session_id, "compacted", &audit_payload)
+            .await;
     }
 
     ToolResult::ok(serde_json::json!({
@@ -473,6 +565,24 @@ pub async fn chat_stream_cancel(state: &ServerState, args: serde_json::Value) ->
     if let Some((_, completed)) = state.resumable_streams.lock().get_mut(&session_id) {
         *completed = true;
     }
+    let _ = crate::trace_log::emit_trace_label(
+        state,
+        &session_id,
+        None,
+        None,
+        "user",
+        crate::trace_log::TraceLabel {
+            target_event_id: None,
+            signal: "turn_cancelled".to_string(),
+            value: "negative".to_string(),
+            source: "user_cancel".to_string(),
+            confidence: 1.0,
+            metadata: Some(serde_json::json!({
+                "cancelled_active_stream": cancelled,
+            })),
+        },
+    )
+    .await;
     ToolResult::ok(serde_json::json!({
         "session_id": session_id,
         "cancelled": cancelled,
@@ -548,7 +658,10 @@ mod tests {
 
     #[tokio::test]
     async fn chat_compact_up_to_and_edit_and_regenerate_work_end_to_end() {
-        let state = ServerState::new_test().await;
+        let mut state = ServerState::new_test().await;
+        let temp_mem = tempfile::tempdir().expect("tempdir");
+        state.orchestrator_config.memory.log_dir = temp_mem.path().to_path_buf();
+        state.orchestrator_config.memory.memory_md_path = temp_mem.path().join("MEMORY.md");
         let session_id = "hist-ops-session";
         let history_key = format!("chat_history:{session_id}");
         let initial = vec![
@@ -672,5 +785,112 @@ mod tests {
             edit_num_v["data"]["edited_message"]["content"],
             "Summary of turn 1 (numeric id edit)"
         );
+    }
+
+    #[tokio::test]
+    async fn chat_compact_up_to_archives_cas_and_preserves_raw_history() {
+        let mut state = ServerState::new_test().await;
+        let temp_mem = tempfile::tempdir().expect("tempdir");
+        state.orchestrator_config.memory.log_dir = temp_mem.path().to_path_buf();
+        state.orchestrator_config.memory.memory_md_path = temp_mem.path().join("MEMORY.md");
+        let session_id = "hist-cas-session";
+        let history_key = format!("chat_history:{session_id}");
+        let raw_key = format!("chat_raw_history:{session_id}");
+        let initial = vec![
+            ChatTranscriptEntry {
+                id: "turn-a".into(),
+                role: "user".into(),
+                content: "Original raw user prompt alpha".into(),
+                timestamp: 1,
+                context_files: vec![],
+                model_used: None,
+                tokens: None,
+                thought_signature: None,
+                edited_at: None,
+            },
+            ChatTranscriptEntry {
+                id: "turn-b".into(),
+                role: "assistant".into(),
+                content: "Original raw assistant response beta".into(),
+                timestamp: 2,
+                context_files: vec![],
+                model_used: Some("test-model".into()),
+                tokens: Some(10),
+                thought_signature: None,
+                edited_at: None,
+            },
+            ChatTranscriptEntry {
+                id: "turn-c".into(),
+                role: "user".into(),
+                content: "Latest question gamma".into(),
+                timestamp: 3,
+                context_files: vec![],
+                model_used: None,
+                tokens: None,
+                thought_signature: None,
+                edited_at: None,
+            },
+            ChatTranscriptEntry {
+                id: "turn-d".into(),
+                role: "assistant".into(),
+                content: "Latest answer delta".into(),
+                timestamp: 4,
+                context_files: vec![],
+                model_used: Some("test-model".into()),
+                tokens: Some(10),
+                thought_signature: None,
+                edited_at: None,
+            },
+        ];
+        persist_history_to_context(&state, &history_key, &initial).expect("persist initial");
+
+        let compact_raw = chat_compact_up_to(
+            &state,
+            serde_json::json!({
+                "session_id": session_id,
+                "message_id": "turn-b",
+                "direction": "up_to",
+                "summary": "Compact summary"
+            }),
+        )
+        .await;
+        let compact_v: serde_json::Value = serde_json::from_str(&compact_raw).expect("json");
+        assert_eq!(compact_v["success"], true);
+
+        let ctx_handle = state.orchestrator.context_handle();
+        let guard = ctx_handle.read().expect("context read lock");
+
+        // 1. chat_history:{sid} shrank to 3 entries
+        let shrunk: Vec<ChatTranscriptEntry> =
+            serde_json::from_str(&guard.get(&history_key).expect("chat_history present"))
+                .expect("parse shrunk");
+        assert_eq!(shrunk.len(), 3);
+
+        // 2. chat_raw_history:{sid} retains all 4 original entries verbatim
+        let raw: Vec<ChatTranscriptEntry> =
+            serde_json::from_str(&guard.get(&raw_key).expect("chat_raw_history present"))
+                .expect("parse raw");
+        assert_eq!(raw.len(), 4);
+        assert_eq!(raw[0].content, "Original raw user prompt alpha");
+        assert_eq!(raw[1].content, "Original raw assistant response beta");
+
+        // 3. context_cas:<blake3> and context_turn:<sid>:<id> retain original bytes
+        for entry in &initial[..2] {
+            let (full, short) = vox_orchestrator::compute_context_blake3(&entry.content);
+            assert_eq!(
+                guard.get(&format!("context_cas:{full}")).as_deref(),
+                Some(entry.content.as_str())
+            );
+            assert_eq!(
+                guard.get(&format!("context_cas:{short}")).as_deref(),
+                Some(entry.content.as_str())
+            );
+            let turn_raw = guard
+                .get(&format!("context_turn:{session_id}:{}", entry.id))
+                .expect("context_turn entry present");
+            let turn_json: serde_json::Value = serde_json::from_str(&turn_raw).expect("turn json");
+            assert_eq!(turn_json["digest"], full);
+            assert_eq!(turn_json["content"], entry.content);
+        }
     }
 }

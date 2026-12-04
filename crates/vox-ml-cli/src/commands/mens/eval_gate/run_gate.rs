@@ -14,7 +14,7 @@ const DEFAULT_VOX_LANG_POLICY_REL: &str = "mens/config/eval-gates.yaml";
 pub(crate) const TRAINED_SPOKE_POLICIES: &[(&str, &str)] = &[
     ("vox-lang", "mens/config/eval-gates.yaml"),
     ("rust", "mens/config/eval-gates-rust.yaml"),
-    ("harness", "mens/config/eval-gates-agents.yaml"),
+    ("harness", "mens/config/eval-gates-harness-v98.yaml"),
     ("tool-selection", "mens/config/eval-gates-agents.yaml"),
     ("argument-generation", "mens/config/eval-gates-agents.yaml"),
 ];

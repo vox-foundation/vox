@@ -219,7 +219,6 @@ Mens live in mdBook [`mens-training-ssot.md`](../../../docs/src/architecture/men
 | `snapshot` | Workspace snapshots and content hashing for diffs. |
 | `socrates` | Socrates evidence gate and shared task context types. |
 | `state` | Serializable orchestrator state snapshots for UI and persistence. |
-| `summary` | Rolling summarization of agent interactions. |
 | `terminal_bridge` | Orchestrator-layer terminal session bridge (`TerminalBridge`) and fallback adapters. |
 | `tool_receipt` | Cryptographic receipts for tool execution grounding. |
 | `topology` | — |

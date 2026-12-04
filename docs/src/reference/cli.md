@@ -927,6 +927,7 @@ The sections above document 50 of the 76 top-level `vox` commands. The remaining
 | `vox ext` | Extensions lane — unified entry for legacy and ML subcommands (`ext`) |
 | `vox grammar` | Export the Vox language grammar in various formats for MENS training |
 | `vox harness` | Evaluate the harness itself (not a model) against a golden task set with a pass^k multi-sample gate (`vox harness eval`) |
+| `vox learner` | Import, export, delete, and convert opt-in `vox.trace_event.v1` traces into sealed `TrainingRecordV2` snapshots (`vox learner import`, `vox learner run`, `vox learner export`, `vox learner delete`) |
 | `vox llm` | LLM-native context and prompt generation tools (`vox llm prompt`) |
 | `vox model` | Manage models: discovery, scoreboard, and explainability (`vox model`) |
 | `vox new` | Scaffold a new Vox application from opinionated presets (`vox new web`) |
@@ -1041,6 +1042,7 @@ This page maps **`vox` subcommands** in [`crates/vox-cli/src/lib.rs`](../../../c
 | `ext` | default | `commands::ext` |
 | `grammar` | default | `commands::grammar::handle` |
 | `harness` | default | `commands::harness` |
+| `learner` | default | `commands::learner` |
 | `llm` | default | `commands::llm` |
 | `new` | default | `commands::new` |
 | `play` | default | `commands::play` |

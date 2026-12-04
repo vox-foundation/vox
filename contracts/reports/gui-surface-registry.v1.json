@@ -44,6 +44,7 @@
     "harness",
     "init",
     "kb",
+    "learner",
     "live",
     "llm",
     "lock",
@@ -96,7 +97,7 @@
     "visus",
     "workflow"
   ],
-  "surface_count": 111,
+  "surface_count": 112,
   "unclassified_backfilled": [],
   "wiring_violations": []
 }

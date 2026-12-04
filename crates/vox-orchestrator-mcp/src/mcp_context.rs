@@ -214,16 +214,30 @@ pub async fn set_agent_budget(state: &ServerState, params: SetAgentBudgetParams)
 /// Handoff summarized context from one agent to another (async).
 pub async fn handoff_context(state: &ServerState, params: HandoffContextParams) -> String {
     let orch = &state.orchestrator;
-    let summary_handle = orch.summary_handle();
-    let sum_guard: std::sync::RwLockWriteGuard<vox_orchestrator::summary::SummaryManager> =
-        match crate::sync_poison::poison_rw_write(summary_handle.write(), "context summary") {
+    let ctx_handle = orch.context_handle();
+    let ctx: std::sync::RwLockWriteGuard<vox_orchestrator::context::ContextStore> =
+        match crate::sync_poison::poison_rw_write(ctx_handle.write(), "orchestrator context") {
             Ok(g) => g,
             Err(e) => {
                 return ToolResult::<String>::err_with_remediation(e.to_string(), REM_CTX_LOCK)
                     .to_json();
             }
         };
-    sum_guard.handoff(AgentId(params.from_agent), AgentId(params.to_agent));
+    let ctx_text = ctx
+        .get(&format!("agent_context:{}", params.from_agent))
+        .unwrap_or_else(|| "No prior context.".to_string());
+    ctx.set(
+        AgentId(params.to_agent),
+        format!("agent_context:{}", params.to_agent),
+        &ctx_text,
+        0,
+    );
+    ctx.set(
+        AgentId(params.to_agent),
+        format!("handoff:{}->{}", params.from_agent, params.to_agent),
+        &ctx_text,
+        0,
+    );
     ToolResult::ok(format!(
         "Context handed off from agent {} to {}",
         params.from_agent, params.to_agent
