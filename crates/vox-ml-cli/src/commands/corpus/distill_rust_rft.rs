@@ -1,12 +1,13 @@
-//! Rejection-Sampling Fine-Tuning (`RFT`) CoT distiller for standalone Rust 2024 (`v9.9`).
+//! Rejection-Sampling Fine-Tuning (`RFT`) CoT + native direct-mode distiller for standalone Rust 2024 (`v9.9`).
 //!
 //! Runs a local Qwen3.5 / Qwen3.8 teacher checkpoint via Metal (`--features gpu`) over the
 //! disjoint curated task bank [`vox_corpus::corpus::rust_v98_exec::all_rust_v99_tasks`],
-//! samples up to `K` stochastic completions (`temperature > 0`, `top_p`), requires a closed
-//! non-empty `<think>...</think>` trace paired with extracted Rust code that compiles and
-//! passes every unit test under `rustc --edition 2024 --test`, filters by token budget and
-//! held-out firewall [`HeldoutFirewall::load_all_spoke_suites`], and checkpoints per task so
-//! interrupted long runs resume cleanly.
+//! uses greedy decoding (`temperature = 0.0`) on Attempt 0 followed by stochastic attempts
+//! (`temperature > 0`, `top_p`), accepts both genuine closed `<think>...</think>` (`thinking_code`)
+//! and native Qwen3.5 empty-think (`direct_code`) trajectories (rejecting truncated unclosed
+//! `<think>` blocks and never emitting synthetic `<think>`), verifies extracted Rust code under
+//! `rustc --edition 2024 --test`, enforces token budget and [`HeldoutFirewall::load_all_spoke_suites`],
+//! optionally falls back to verified curated `direct_code` when enabled, and fsyncs checkpoints per task.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -31,26 +32,29 @@ const PROVENANCE_SCHEMA: &str = "vox_mens_rust_rft_v99_v1";
 #[derive(Args, Debug, Clone)]
 pub struct DistillRustRftArgs {
     /// Local checkpoint directory or HuggingFace model repo ID for the RFT teacher.
-    #[arg(long, default_value = "Qwen/Qwen3.8-27B")]
+    #[arg(long, default_value = "Qwen/Qwen3.5-9B")]
     pub teacher: String,
     /// Directory receiving `train.jsonl`, `provenance.json`, and `distill_ckpt.jsonl`.
     #[arg(long, default_value = "target/dogfood_v99/rust_rft")]
     pub output_dir: PathBuf,
-    /// Maximum stochastic attempts `K` per task (stops early once a passing <= max_keep_tokens row is found).
+    /// Maximum attempts `K` per task (Attempt 0 greedy; Attempts 1..K stochastic).
     #[arg(long, default_value_t = 3)]
     pub attempts: usize,
-    /// Sampling temperature for teacher trajectories (`0.0` = greedy).
+    /// Sampling temperature for stochastic Attempts `1..K` (`Attempt 0` is always greedy `0.0`).
     #[arg(long, default_value_t = 0.6)]
     pub temperature: f64,
-    /// Nucleus sampling mass (`top_p`).
+    /// Nucleus sampling mass (`top_p`) for stochastic Attempts `1..K`.
     #[arg(long, default_value_t = 0.95)]
     pub top_p: f64,
     /// Maximum generated tokens per attempt.
-    #[arg(long, default_value_t = 900)]
+    #[arg(long, default_value_t = 1024)]
     pub max_tokens: usize,
     /// Maximum approximate total row tokens `(prompt + response + system) / 4` to keep.
-    #[arg(long, default_value_t = 750)]
+    #[arg(long, default_value_t = 900)]
     pub max_keep_tokens: usize,
+    /// Fall back to verified curated native `<think>\n\n</think>\n\n` `direct_code` if all `K` teacher attempts fail.
+    #[arg(long, default_value_t = false)]
+    pub fallback_curated_direct: bool,
     /// Optional cap on how many curated tasks to evaluate.
     #[arg(long)]
     pub limit: Option<usize>,
@@ -69,6 +73,7 @@ pub struct DistillRustRftArgs {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum CkptStatus {
     Kept,
+    KeptFallback,
     FailedAllAttempts,
     DroppedTokCap,
     DroppedFirewall,
@@ -79,6 +84,8 @@ pub(crate) struct DistillCkptRecord {
     pub task_id: String,
     pub family: String,
     pub status: CkptStatus,
+    #[serde(default)]
+    pub response_mode: Option<String>,
     pub attempts_tried: usize,
     pub winning_attempt: Option<usize>,
     pub approx_tokens: Option<usize>,
@@ -93,6 +100,9 @@ pub struct DistillRustRftProvenance {
     pub tasks_total: usize,
     pub tasks_processed: usize,
     pub kept_rows: usize,
+    pub kept_thinking_rows: usize,
+    pub kept_direct_rft_rows: usize,
+    pub kept_fallback_direct_rows: usize,
     pub failed_all_attempts: usize,
     pub dropped_tok_cap: usize,
     pub dropped_firewall: usize,
@@ -102,6 +112,7 @@ pub struct DistillRustRftProvenance {
     pub top_p: f64,
     pub max_tokens: usize,
     pub max_keep_tokens: usize,
+    pub fallback_curated_direct: bool,
     pub seed: u64,
     pub family_kept_counts: BTreeMap<String, usize>,
     pub output_train_jsonl: String,
@@ -110,7 +121,7 @@ pub struct DistillRustRftProvenance {
 
 #[derive(Debug, Clone)]
 pub(crate) struct ParsedCandidate {
-    pub think_body: String,
+    pub response_mode: &'static str,
     pub code: String,
     pub normalized_response: String,
     pub approx_tokens: usize,
@@ -142,31 +153,48 @@ pub(crate) fn estimate_row_tokens(user_prompt: &str, response: &str) -> usize {
     (user_prompt.len() + response.len() + RUST_V98_SYSTEM_PROMPT.len()) / 4
 }
 
-/// Extract closed `<think>...</think>` trace + fenced Rust code from one completion.
-/// Rejects open/truncated or empty think blocks and empty extracted code.
+/// Extract genuine `<think>...</think>` (`thinking_code`) OR native Qwen3.5 `<think>\n\n</think>\n\n`
+/// (`direct_code`) paired with fenced Rust code. Rejects unclosed/truncated `<think>` blocks and
+/// empty code.
 pub(crate) fn parse_rft_completion(
     raw: &str,
     user_prompt: &str,
     max_keep_tokens: usize,
 ) -> std::result::Result<ParsedCandidate, String> {
-    if !has_reasoning_trace(raw) {
-        return Err("missing closed non-empty <think>...</think> block".to_string());
-    }
-    let start = raw.find("<think>").ok_or("missing <think>")?;
-    let rest = &raw[start + "<think>".len()..];
-    let end = rest.find("</think>").ok_or("missing </think>")?;
-    let think_body = rest[..end].trim();
-    if think_body.len() < 16 {
-        return Err("think block too short (<16 chars)".to_string());
+    if raw.contains("<think>") && !raw.contains("</think>") {
+        return Err("unclosed/truncated <think> block".to_string());
     }
     let code = extract_candidate_code(raw);
     if code.trim().is_empty() {
         return Err("empty extracted Rust code".to_string());
     }
-    let normalized_response = format!(
-        "<think>\n{think_body}\n</think>\n\n```rust\n{}\n```",
-        code.trim()
-    );
+
+    let (response_mode, normalized_response) = if has_reasoning_trace(raw) {
+        let start = raw.find("<think>").ok_or("missing <think>")?;
+        let rest = &raw[start + "<think>".len()..];
+        let end = rest.find("</think>").ok_or("missing </think>")?;
+        let think_body = rest[..end].trim();
+        if think_body.len() >= 16 {
+            (
+                "thinking_code",
+                format!(
+                    "<think>\n{think_body}\n</think>\n\n```rust\n{}\n```",
+                    code.trim()
+                ),
+            )
+        } else {
+            (
+                "direct_code",
+                format!("<think>\n\n</think>\n\n```rust\n{}\n```", code.trim()),
+            )
+        }
+    } else {
+        (
+            "direct_code",
+            format!("<think>\n\n</think>\n\n```rust\n{}\n```", code.trim()),
+        )
+    };
+
     let approx_tokens = estimate_row_tokens(user_prompt, &normalized_response);
     if approx_tokens > max_keep_tokens {
         return Err(format!(
@@ -174,7 +202,7 @@ pub(crate) fn parse_rft_completion(
         ));
     }
     Ok(ParsedCandidate {
-        think_body: think_body.to_string(),
+        response_mode,
         code,
         normalized_response,
         approx_tokens,
@@ -185,9 +213,11 @@ pub(crate) fn parse_rft_completion(
 pub(crate) fn build_rft_train_row(
     task: &CuratedRustTask,
     teacher: &str,
+    origin: &str,
+    source: &str,
     user_prompt: &str,
     cand: &ParsedCandidate,
-    attempt_idx: usize,
+    attempt_idx: Option<usize>,
 ) -> Value {
     json!({
         "id": task.id,
@@ -202,10 +232,10 @@ pub(crate) fn build_rft_train_row(
             {"role": "assistant", "content": cand.normalized_response}
         ],
         "category": "rust_authoring",
-        "origin": "rust_rft_distilled_v99",
-        "source": format!("distill_rust_rft/{teacher}/{}", task.id),
+        "origin": origin,
+        "source": source,
         "lane": "vox_rust_authoring",
-        "response_mode": "thinking_code",
+        "response_mode": cand.response_mode,
         "task_family": format!("rust_v99:{}", task.family),
         "rating": 5,
         "difficulty": Value::Null,
@@ -223,6 +253,8 @@ pub(crate) fn build_rft_train_row(
 pub(crate) fn row_hits_heldout_firewall(
     firewall: &HeldoutFirewall,
     task: &CuratedRustTask,
+    response_mode: &str,
+    origin: &str,
     user_prompt: &str,
     response: &str,
     extracted_code: &str,
@@ -231,8 +263,8 @@ pub(crate) fn row_hits_heldout_firewall(
     let base_row = V7CorpusRow {
         id: task.id.to_string(),
         category: "rust_authoring".to_string(),
-        origin: "rust_rft_distilled_v99".to_string(),
-        response_mode: "thinking_code".to_string(),
+        origin: origin.to_string(),
+        response_mode: response_mode.to_string(),
         lane: "vox_rust_authoring".to_string(),
         task_family: format!("rust_v99:{}", task.family),
         source: "distill_rust_rft".to_string(),
@@ -329,12 +361,15 @@ fn deterministic_task_seed(base_seed: u64, task_id: &str, attempt: usize) -> u64
 }
 
 /// Evaluate up to `K` candidate completions produced by `sample_attempt(attempt_idx, attempt_seed)`
-/// for one task, returning the shortest compiler+test-verified candidate within token budget.
+/// for one task, returning a verified trajectory within token budget (or curated direct fallback
+/// when `fallback_curated_direct == true`).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn distill_single_task(
     task: &CuratedRustTask,
     teacher: &str,
     attempts: usize,
     max_keep_tokens: usize,
+    fallback_curated_direct: bool,
     base_seed: u64,
     firewall: &HeldoutFirewall,
     mut sample_attempt: impl FnMut(usize, u64) -> Result<String>,
@@ -351,7 +386,6 @@ pub(crate) fn distill_single_task(
         let attempt_seed = deterministic_task_seed(base_seed, task.id, attempt_idx);
         let raw = sample_attempt(attempt_idx, attempt_seed)?;
 
-        // Check reasoning + code extraction first without token cap so we distinguish tok_cap drops cleanly.
         let parsed = match parse_rft_completion(&raw, &user_prompt, usize::MAX) {
             Ok(c) => c,
             Err(reason) => {
@@ -385,21 +419,17 @@ pub(crate) fn distill_single_task(
             continue;
         }
 
-        let replace = match &best {
-            None => true,
-            Some((_, prev)) => parsed.approx_tokens < prev.approx_tokens,
-        };
-        if replace {
-            best = Some((attempt_idx, parsed));
-            // Any clean verified CoT trajectory already inside max_keep_tokens ends sampling early.
-            break;
-        }
+        best = Some((attempt_idx, parsed));
+        break;
     }
 
     if let Some((winning_attempt, cand)) = best {
+        let origin = "rust_rft_distilled_v99";
         if let Some(hit) = row_hits_heldout_firewall(
             firewall,
             task,
+            cand.response_mode,
+            origin,
             &user_prompt,
             &cand.normalized_response,
             &cand.code,
@@ -408,6 +438,7 @@ pub(crate) fn distill_single_task(
                 task_id: task.id.to_string(),
                 family: task.family.to_string(),
                 status: CkptStatus::DroppedFirewall,
+                response_mode: Some(cand.response_mode.to_string()),
                 attempts_tried,
                 winning_attempt: None,
                 approx_tokens: Some(cand.approx_tokens),
@@ -415,17 +446,90 @@ pub(crate) fn distill_single_task(
                 row: None,
             });
         }
-        let row = build_rft_train_row(task, teacher, &user_prompt, &cand, winning_attempt);
+        let source = format!("distill_rust_rft/{teacher}/{}", task.id);
+        let row = build_rft_train_row(
+            task,
+            teacher,
+            origin,
+            &source,
+            &user_prompt,
+            &cand,
+            Some(winning_attempt),
+        );
         return Ok(DistillCkptRecord {
             task_id: task.id.to_string(),
             family: task.family.to_string(),
             status: CkptStatus::Kept,
+            response_mode: Some(cand.response_mode.to_string()),
             attempts_tried,
             winning_attempt: Some(winning_attempt),
             approx_tokens: Some(cand.approx_tokens),
             reason: None,
             row: Some(row),
         });
+    }
+
+    if fallback_curated_direct && !task.impl_code.trim().is_empty() {
+        let impl_trimmed = task.impl_code.trim();
+        let fallback_verify = verify_standalone_rust_2024(
+            impl_trimmed,
+            task.test_code,
+            Duration::from_secs(20),
+            Duration::from_secs(10),
+        );
+        if matches!(fallback_verify, ExecVerifyOutcome::Passed { .. }) {
+            let normalized_response =
+                format!("<think>\n\n</think>\n\n```rust\n{impl_trimmed}\n```");
+            let approx_tokens = estimate_row_tokens(&user_prompt, &normalized_response);
+            if approx_tokens <= max_keep_tokens {
+                let cand = ParsedCandidate {
+                    response_mode: "direct_code",
+                    code: impl_trimmed.to_string(),
+                    normalized_response,
+                    approx_tokens,
+                };
+                let origin = "rust_curated_direct_fallback_v99";
+                if let Some(hit) = row_hits_heldout_firewall(
+                    firewall,
+                    task,
+                    cand.response_mode,
+                    origin,
+                    &user_prompt,
+                    &cand.normalized_response,
+                    &cand.code,
+                ) {
+                    return Ok(DistillCkptRecord {
+                        task_id: task.id.to_string(),
+                        family: task.family.to_string(),
+                        status: CkptStatus::DroppedFirewall,
+                        response_mode: Some("direct_code".to_string()),
+                        attempts_tried,
+                        winning_attempt: None,
+                        approx_tokens: Some(cand.approx_tokens),
+                        reason: Some(hit),
+                        row: None,
+                    });
+                }
+                let source = format!("curated_rust_fallback/{}", task.id);
+                let row =
+                    build_rft_train_row(task, teacher, origin, &source, &user_prompt, &cand, None);
+                return Ok(DistillCkptRecord {
+                    task_id: task.id.to_string(),
+                    family: task.family.to_string(),
+                    status: CkptStatus::KeptFallback,
+                    response_mode: Some("direct_code".to_string()),
+                    attempts_tried,
+                    winning_attempt: None,
+                    approx_tokens: Some(cand.approx_tokens),
+                    reason: last_reason,
+                    row: Some(row),
+                });
+            }
+            saw_tok_cap_pass = true;
+            last_reason = Some(format!(
+                "fallback curated direct exceeded max_keep_tokens (~{approx_tokens} > {max_keep_tokens})"
+            ));
+        }
     }
 
     Ok(DistillCkptRecord {
@@ -436,6 +540,7 @@ pub(crate) fn distill_single_task(
         } else {
             CkptStatus::FailedAllAttempts
         },
+        response_mode: None,
         attempts_tried,
         winning_attempt: None,
         approx_tokens: None,
@@ -457,6 +562,9 @@ pub(crate) fn materialize_rft_outputs(
     let ckpt_path = args.output_dir.join("distill_ckpt.jsonl");
 
     let mut kept_rows = 0usize;
+    let mut kept_thinking_rows = 0usize;
+    let mut kept_direct_rft_rows = 0usize;
+    let mut kept_fallback_direct_rows = 0usize;
     let mut failed_all_attempts = 0usize;
     let mut dropped_tok_cap = 0usize;
     let mut dropped_firewall = 0usize;
@@ -477,6 +585,27 @@ pub(crate) fn materialize_rft_outputs(
                     train_out.push_str(&serde_json::to_string(row)?);
                     train_out.push('\n');
                     kept_rows += 1;
+                    let mode = rec
+                        .response_mode
+                        .as_deref()
+                        .or_else(|| row.get("response_mode").and_then(Value::as_str))
+                        .unwrap_or("thinking_code");
+                    if mode == "direct_code" {
+                        kept_direct_rft_rows += 1;
+                    } else {
+                        kept_thinking_rows += 1;
+                    }
+                    *family_kept_counts
+                        .entry(task.family.to_string())
+                        .or_default() += 1;
+                }
+            }
+            CkptStatus::KeptFallback => {
+                if let Some(row) = &rec.row {
+                    train_out.push_str(&serde_json::to_string(row)?);
+                    train_out.push('\n');
+                    kept_rows += 1;
+                    kept_fallback_direct_rows += 1;
                     *family_kept_counts
                         .entry(task.family.to_string())
                         .or_default() += 1;
@@ -495,6 +624,9 @@ pub(crate) fn materialize_rft_outputs(
         tasks_total: tasks.len(),
         tasks_processed: seen_ids.len(),
         kept_rows,
+        kept_thinking_rows,
+        kept_direct_rft_rows,
+        kept_fallback_direct_rows,
         failed_all_attempts,
         dropped_tok_cap,
         dropped_firewall,
@@ -504,6 +636,7 @@ pub(crate) fn materialize_rft_outputs(
         top_p: args.top_p,
         max_tokens: args.max_tokens,
         max_keep_tokens: args.max_keep_tokens,
+        fallback_curated_direct: args.fallback_curated_direct,
         seed: args.seed,
         family_kept_counts,
         output_train_jsonl: train_path.display().to_string(),
@@ -578,7 +711,7 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
                 .with_context(|| format!("opening {} for append", ckpt_path.display()))?;
 
             eprintln!(
-                "[distill-rust-rft] teacher={} tasks={} pending={} resumed={} attempts={} temp={} top_p={} max_keep_tokens={}",
+                "[distill-rust-rft] teacher={} tasks={} pending={} resumed={} attempts={} temp={} top_p={} max_tokens={} max_keep_tokens={} fallback_curated_direct={}",
                 args.teacher,
                 tasks.len(),
                 pending.len(),
@@ -586,7 +719,9 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
                 args.attempts.max(1),
                 args.temperature,
                 args.top_p,
+                args.max_tokens,
                 args.max_keep_tokens,
+                args.fallback_curated_direct,
             );
 
             let (run_res, load_ms) = crate::commands::mens::reasoning_eval::with_backend_timed(
@@ -601,35 +736,46 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
                             &args.teacher,
                             args.attempts,
                             args.max_keep_tokens,
+                            args.fallback_curated_direct,
                             args.seed,
                             &firewall,
-                            |_attempt_idx, attempt_seed| {
-                                let req = json!({
+                            |attempt_idx, attempt_seed| {
+                                let attempt_temp = if attempt_idx == 0 {
+                                    0.0
+                                } else {
+                                    args.temperature
+                                };
+                                let mut req_obj = json!({
                                     "prompt": chatml_prompt,
                                     "max_tokens": args.max_tokens,
-                                    "temperature": args.temperature,
-                                    "top_p": args.top_p,
+                                    "temperature": attempt_temp,
                                     "seed": attempt_seed,
-                                })
-                                .to_string();
-                                let raw_resp = infer(&req)?;
+                                });
+                                if attempt_temp > 0.0 {
+                                    req_obj["top_p"] = json!(args.top_p);
+                                }
+                                let raw_resp = infer(&req_obj.to_string())?;
                                 Ok(crate::commands::mens::eval_spoke::extract_generated_text(
                                     &raw_resp,
                                 ))
                             },
                         )?;
                         append_checkpoint_record(&mut ckpt_file, &rec)?;
-                        let status_label = match rec.status {
-                            CkptStatus::Kept => "kept",
-                            CkptStatus::FailedAllAttempts => "fail",
-                            CkptStatus::DroppedTokCap => "tok_cap",
-                            CkptStatus::DroppedFirewall => "firewall",
+                        let status_label = match (&rec.status, rec.response_mode.as_deref()) {
+                            (CkptStatus::Kept, Some("direct_code")) => "kept(direct)",
+                            (CkptStatus::Kept, _) => "kept(think)",
+                            (CkptStatus::KeptFallback, _) => "kept(fallback)",
+                            (CkptStatus::FailedAllAttempts, _) => "fail",
+                            (CkptStatus::DroppedTokCap, _) => "tok_cap",
+                            (CkptStatus::DroppedFirewall, _) => "firewall",
                         };
                         ckpt_map.insert(rec.task_id.clone(), rec);
                         if (idx + 1) % 10 == 0 || idx + 1 == pending.len() {
                             let kept_so_far = ckpt_map
                                 .values()
-                                .filter(|r| matches!(r.status, CkptStatus::Kept))
+                                .filter(|r| {
+                                    matches!(r.status, CkptStatus::Kept | CkptStatus::KeptFallback)
+                                })
                                 .count();
                             eprintln!(
                                 "  [distill-rust-rft {}/{}] {} -> {} (kept_total={})",
@@ -658,9 +804,12 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
 
         let prov = materialize_rft_outputs(&args, &tasks, &ckpt_map, resumed_from_ckpt)?;
         eprintln!(
-            "[distill-rust-rft] done: kept={}/{} failed={} tok_cap={} firewall={} -> {}",
+            "[distill-rust-rft] done: kept={}/{} (thinking={} direct_rft={} fallback={}) failed={} tok_cap={} firewall={} -> {}",
             prov.kept_rows,
             prov.tasks_total,
+            prov.kept_thinking_rows,
+            prov.kept_direct_rft_rows,
+            prov.kept_fallback_direct_rows,
             prov.failed_all_attempts,
             prov.dropped_tok_cap,
             prov.dropped_firewall,
@@ -686,22 +835,31 @@ mod tests {
     }
 
     #[test]
-    fn extract_and_length_filter_enforces_closed_think_and_budget() {
+    fn extract_and_length_filter_accepts_native_direct_and_closed_think_rejects_unclosed() {
         let user_prompt =
             format_task_user_prompt("Compute gcd.", "pub fn gcd(a: u64, b: u64) -> u64");
-        let unclosed = "<think>Euclidean algorithm";
-        assert!(parse_rft_completion(unclosed, &user_prompt, 750).is_err());
+        let unclosed = "<think>Euclidean algorithm never closed";
+        assert!(parse_rft_completion(unclosed, &user_prompt, 900).is_err());
 
-        let empty_think =
-            "<think>\n   \n</think>\n\n```rust\npub fn gcd(a: u64, b: u64) -> u64 { 0 }\n```";
-        assert!(parse_rft_completion(empty_think, &user_prompt, 750).is_err());
+        let native_direct = "<think>\n\n</think>\n\n```rust\npub fn gcd(a: u64, b: u64) -> u64 { if b == 0 { a } else { gcd(b, a % b) } }\n```";
+        let direct_parsed =
+            parse_rft_completion(native_direct, &user_prompt, 900).expect("native direct valid");
+        assert_eq!(direct_parsed.response_mode, "direct_code");
+        assert!(
+            direct_parsed
+                .normalized_response
+                .starts_with("<think>\n\n</think>\n\n```rust\n")
+        );
+        assert!(direct_parsed.code.contains("pub fn gcd"));
 
-        let valid = "<think>\nUse Euclid's algorithm iteratively with modulo until b reaches 0.\n</think>\n\n```rust\npub fn gcd(mut a: u64, mut b: u64) -> u64 {\n    while b != 0 { let r = a % b; a = b; b = r; }\n    a\n}\n```";
-        let parsed = parse_rft_completion(valid, &user_prompt, 750).expect("valid completion");
-        assert!(parsed.approx_tokens <= 750);
+        let valid_think = "<think>\nUse Euclid's algorithm iteratively with modulo until b reaches 0.\n</think>\n\n```rust\npub fn gcd(mut a: u64, mut b: u64) -> u64 {\n    while b != 0 { let r = a % b; a = b; b = r; }\n    a\n}\n```";
+        let parsed = parse_rft_completion(valid_think, &user_prompt, 900).expect("valid thinking");
+        assert_eq!(parsed.response_mode, "thinking_code");
+        assert!(parsed.approx_tokens <= 900);
         assert!(parsed.code.contains("pub fn gcd"));
 
-        let err = parse_rft_completion(valid, &user_prompt, 20).expect_err("should hit tok_cap");
+        let err =
+            parse_rft_completion(valid_think, &user_prompt, 20).expect_err("should hit tok_cap");
         assert!(err.contains("tok_cap exceeded"), "unexpected error: {err}");
     }
 
@@ -713,9 +871,10 @@ mod tests {
             task_id: "rft_test_clamp_sum".to_string(),
             family: "numeric".to_string(),
             status: CkptStatus::Kept,
-            attempts_tried: 2,
-            winning_attempt: Some(1),
-            approx_tokens: Some(140),
+            response_mode: Some("direct_code".to_string()),
+            attempts_tried: 1,
+            winning_attempt: Some(0),
+            approx_tokens: Some(110),
             reason: None,
             row: Some(json!({"id": "rft_test_clamp_sum", "response": "ok"})),
         };
@@ -733,7 +892,7 @@ mod tests {
     }
 
     #[test]
-    fn firewall_reject_blocks_leaked_completion_while_accepting_clean_task() {
+    fn firewall_reject_and_curated_direct_fallback_work_as_expected() {
         let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .and_then(Path::parent)
@@ -744,17 +903,17 @@ mod tests {
         let clean_task = sample_task();
         let kept = distill_single_task(
             &clean_task,
-            "Qwen/Qwen3.8-27B",
+            "Qwen/Qwen3.5-9B",
             3,
-            750,
+            900,
+            false,
             42,
             &firewall,
             |attempt, _seed| {
                 if attempt == 0 {
-                    // First attempt intentionally fails tests; second attempt should be selected.
                     Ok("<think>\nAdd a and b and ignore cap first.\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, _cap: u32) -> u32 { a + b }\n```".to_string())
                 } else {
-                    Ok("<think>\nUse saturating_add so overflow cannot panic, then clamp with min(cap).\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }\n```".to_string())
+                    Ok("<think>\n\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }\n```".to_string())
                 }
             },
         )
@@ -763,7 +922,28 @@ mod tests {
             matches!(kept.status, CkptStatus::Kept),
             "expected Kept, got {kept:#?}"
         );
+        assert_eq!(kept.response_mode.as_deref(), Some("direct_code"));
         assert_eq!(kept.winning_attempt, Some(1));
+
+        let fallback_rec = distill_single_task(
+            &clean_task,
+            "Qwen/Qwen3.5-9B",
+            2,
+            900,
+            true,
+            42,
+            &firewall,
+            |_, _| Ok("<think>truncated mid-thought without closing tag".to_string()),
+        )
+        .expect("fallback direct task");
+        assert!(
+            matches!(fallback_rec.status, CkptStatus::KeptFallback),
+            "expected KeptFallback, got {fallback_rec:#?}"
+        );
+        assert_eq!(fallback_rec.response_mode.as_deref(), Some("direct_code"));
+        let fallback_row = fallback_rec.row.as_ref().expect("fallback row present");
+        assert_eq!(fallback_row["origin"], "rust_curated_direct_fallback_v99");
+        assert_eq!(fallback_row["response_mode"], "direct_code");
 
         let rust_bench_raw =
             std::fs::read_to_string(repo_root.join("mens/data/rust_bench/items.v1.jsonl"))
@@ -788,24 +968,41 @@ mod tests {
                     .to_string()
                     .into_boxed_str(),
             ),
-            impl_code: "",
+            impl_code: clean_task.impl_code,
             test_code: clean_task.test_code,
         };
         let leaked_res = distill_single_task(
             &leak_task,
-            "Qwen/Qwen3.8-27B",
+            "Qwen/Qwen3.5-9B",
             1,
-            750,
+            900,
+            true,
             42,
             &firewall,
             |_, _| {
-                Ok("<think>\nSolve the leaked prompt cleanly matching the test harness.\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }\n```".to_string())
+                Ok("<think>\n\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }\n```".to_string())
             },
         )
         .expect("distill leak probe");
         assert!(
             matches!(leaked_res.status, CkptStatus::DroppedFirewall),
             "expected DroppedFirewall, got {leaked_res:#?}"
+        );
+
+        let leaked_fallback = distill_single_task(
+            &leak_task,
+            "Qwen/Qwen3.5-9B",
+            1,
+            900,
+            true,
+            42,
+            &firewall,
+            |_, _| Ok("<think>truncated".to_string()),
+        )
+        .expect("distill leak fallback");
+        assert!(
+            matches!(leaked_fallback.status, CkptStatus::DroppedFirewall),
+            "expected fallback DroppedFirewall, got {leaked_fallback:#?}"
         );
     }
 }
