@@ -238,7 +238,7 @@ pub(crate) fn build_rft_train_row(
         "response_mode": cand.response_mode,
         "task_family": format!("rust_v99:{}", task.family),
         "rating": 5,
-        "difficulty": Value::Null,
+        "difficulty": 2,
         "mix_weight": 1.0,
         "schema_version": "vox_dogfood_v1",
         "data_slice": "rust_rft_exec_verified_v99",
@@ -582,13 +582,17 @@ pub(crate) fn materialize_rft_outputs(
         match rec.status {
             CkptStatus::Kept => {
                 if let Some(row) = &rec.row {
-                    train_out.push_str(&serde_json::to_string(row)?);
+                    let mut row_val = row.clone();
+                    if row_val.get("difficulty").is_none_or(Value::is_null) {
+                        row_val["difficulty"] = json!(2);
+                    }
+                    train_out.push_str(&serde_json::to_string(&row_val)?);
                     train_out.push('\n');
                     kept_rows += 1;
                     let mode = rec
                         .response_mode
                         .as_deref()
-                        .or_else(|| row.get("response_mode").and_then(Value::as_str))
+                        .or_else(|| row_val.get("response_mode").and_then(Value::as_str))
                         .unwrap_or("thinking_code");
                     if mode == "direct_code" {
                         kept_direct_rft_rows += 1;
@@ -602,7 +606,11 @@ pub(crate) fn materialize_rft_outputs(
             }
             CkptStatus::KeptFallback => {
                 if let Some(row) = &rec.row {
-                    train_out.push_str(&serde_json::to_string(row)?);
+                    let mut row_val = row.clone();
+                    if row_val.get("difficulty").is_none_or(Value::is_null) {
+                        row_val["difficulty"] = json!(2);
+                    }
+                    train_out.push_str(&serde_json::to_string(&row_val)?);
                     train_out.push('\n');
                     kept_rows += 1;
                     kept_fallback_direct_rows += 1;
