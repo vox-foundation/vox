@@ -298,16 +298,17 @@ impl PersistentDaemon {
         // `VOX_GUI_DRIVE=1` refusing foreign adopt), pick an ephemeral loopback
         // port so the spawned `vox-orchestrator-d` does not immediately fail
         // with `Address already in use (os error 48)`.
-        if explicit_socket.is_none() && std::net::TcpListener::bind(&addr).is_err() {
-            if let Some(fallback_addr) = allocate_ephemeral_loopback_addr() {
-                tracing::warn!(
-                    target: "vox_gui::daemon",
-                    occupied_addr = %addr,
-                    fallback_addr = %fallback_addr,
-                    "default daemon socket is already in use; spawning GUI vox-orchestrator-d on fallback loopback port"
-                );
-                addr = fallback_addr;
-            }
+        if explicit_socket.is_none()
+            && std::net::TcpListener::bind(&addr).is_err()
+            && let Some(fallback_addr) = allocate_ephemeral_loopback_addr()
+        {
+            tracing::warn!(
+                target: "vox_gui::daemon",
+                occupied_addr = %addr,
+                fallback_addr = %fallback_addr,
+                "default daemon socket is already in use; spawning GUI vox-orchestrator-d on fallback loopback port"
+            );
+            addr = fallback_addr;
         }
 
         // Spawn a fresh daemon and keep the child alive.

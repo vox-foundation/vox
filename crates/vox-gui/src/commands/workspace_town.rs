@@ -481,10 +481,10 @@ pub(crate) fn scan(root: &Path) -> TownScanDto {
             if file_diffs.len() >= 8 {
                 break;
             }
-            if f.diff_added_lines > 0 || f.diff_deleted_lines > 0 || f.git_status.is_some() {
-                if let Ok(diff_dto) = inspect_file_diff_and_diagnostics(root, &f.path) {
-                    file_diffs.push(diff_dto);
-                }
+            if (f.diff_added_lines > 0 || f.diff_deleted_lines > 0 || f.git_status.is_some())
+                && let Ok(diff_dto) = inspect_file_diff_and_diagnostics(root, &f.path)
+            {
+                file_diffs.push(diff_dto);
             }
         }
     }

@@ -622,7 +622,8 @@ fn default_cells_for_size(size: &str, custom_spokes: &[CustomSpokeDto]) -> HashM
             ("review", "MISSING"),
             ("oratio-voice", "NOT FIT (16GB)"),
         ],
-        "27B" | "32B" | _ => &[
+        // 27B, 32B and any unknown (presumed larger) size.
+        _ => &[
             ("vox-lang", "NOT FIT (16GB)"),
             ("rust-expert", "NOT FIT (16GB)"),
             ("cargo-build", "NOT FIT (16GB)"),
@@ -886,36 +887,36 @@ pub fn read_live_telemetry(runs_root: &Path) -> MensLiveTelemetryDto {
     let mut ram_series = Vec::new();
     let mut latest_step = 0_u64;
 
-    if let Some(active_log) = candidates.iter().find(|p| p.is_file()) {
-        if let Ok(raw) = std::fs::read_to_string(active_log) {
-            for line in raw.lines().filter(|l| !l.trim().is_empty()) {
-                if let Ok(val) = serde_json::from_str::<serde_json::Value>(line) {
-                    if let Some(s) = val.get("step").and_then(serde_json::Value::as_u64) {
-                        latest_step = s;
-                    }
-                    if let Some(loss) = val.get("loss").and_then(serde_json::Value::as_f64) {
-                        loss_series.push((loss * 1000.0).round() / 1000.0);
-                    }
-                    if let Some(gpu) = val
-                        .get("gpu_util_pct")
-                        .or_else(|| val.get("gpu_pct"))
-                        .and_then(serde_json::Value::as_f64)
-                    {
-                        gpu_series.push(gpu);
-                    }
-                    if let Some(vram) = val
-                        .get("vram_used_gb")
-                        .or_else(|| val.get("vram_gb"))
-                        .and_then(serde_json::Value::as_f64)
-                    {
-                        vram_series.push(vram);
-                    }
-                    if let Some(cpu) = val.get("cpu_pct").and_then(serde_json::Value::as_f64) {
-                        cpu_series.push(cpu);
-                    }
-                    if let Some(ram) = val.get("ram_used_gb").and_then(serde_json::Value::as_f64) {
-                        ram_series.push(ram);
-                    }
+    if let Some(active_log) = candidates.iter().find(|p| p.is_file())
+        && let Ok(raw) = std::fs::read_to_string(active_log)
+    {
+        for line in raw.lines().filter(|l| !l.trim().is_empty()) {
+            if let Ok(val) = serde_json::from_str::<serde_json::Value>(line) {
+                if let Some(s) = val.get("step").and_then(serde_json::Value::as_u64) {
+                    latest_step = s;
+                }
+                if let Some(loss) = val.get("loss").and_then(serde_json::Value::as_f64) {
+                    loss_series.push((loss * 1000.0).round() / 1000.0);
+                }
+                if let Some(gpu) = val
+                    .get("gpu_util_pct")
+                    .or_else(|| val.get("gpu_pct"))
+                    .and_then(serde_json::Value::as_f64)
+                {
+                    gpu_series.push(gpu);
+                }
+                if let Some(vram) = val
+                    .get("vram_used_gb")
+                    .or_else(|| val.get("vram_gb"))
+                    .and_then(serde_json::Value::as_f64)
+                {
+                    vram_series.push(vram);
+                }
+                if let Some(cpu) = val.get("cpu_pct").and_then(serde_json::Value::as_f64) {
+                    cpu_series.push(cpu);
+                }
+                if let Some(ram) = val.get("ram_used_gb").and_then(serde_json::Value::as_f64) {
+                    ram_series.push(ram);
                 }
             }
         }

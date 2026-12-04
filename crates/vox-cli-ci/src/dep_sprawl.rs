@@ -18,14 +18,10 @@ const FROZEN_CORE: &[&str] = &[
     "vox-gamify",
 ];
 
+/// The cargo that is running us (`$CARGO`), else PATH. Looking `cargo` up on PATH from under
+/// `cargo run`/`cargo test` re-enters the build-broker shim, which aborts at its nesting limit.
 fn cargo_bin() -> PathBuf {
-    if let Ok(h) = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")) {
-        let win = PathBuf::from(&h).join(".cargo/bin/cargo.exe");
-        if win.is_file() {
-            return win;
-        }
-    }
-    PathBuf::from("cargo")
+    std::env::var_os("CARGO").map_or_else(|| PathBuf::from("cargo"), PathBuf::from)
 }
 
 /// Collect cap violations from a `cargo metadata` packages array.
@@ -86,7 +82,10 @@ pub fn run(repo_root: &Path, cap: usize) -> Result<()> {
         .output()?;
 
     if !output.status.success() {
-        return Err(anyhow!("cargo metadata failed"));
+        return Err(anyhow!(
+            "cargo metadata failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
     }
 
     let metadata: Value = serde_json::from_slice(&output.stdout)?;

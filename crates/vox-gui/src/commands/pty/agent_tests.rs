@@ -242,8 +242,10 @@ async fn live_slash_commands_and_compact_digest_execute_end_to_end() {
         .mount(&server)
         .await;
 
-    let mut counts = CorpusCountsDto::default();
-    counts.proj = 7;
+    let counts = CorpusCountsDto {
+        proj: 7,
+        ..Default::default()
+    };
     let ctx_payload = ContextBudgetPayload {
         used_tokens: 1200,
         usable_tokens: 16000,

@@ -868,7 +868,7 @@ mod tests {
                         let oversight = oversights[tested % oversights.len()];
                         let kb_scope = kb_scopes[tested % kb_scopes.len()];
                         let priority = priorities[tested % priorities.len()];
-                        let dry_run = tested % 2 == 0;
+                        let dry_run = tested.is_multiple_of(2);
                         let grounding = tested % 2 == 1;
                         let input = ChatTurnInput {
                             session_id: format!("sess-{tested}"),

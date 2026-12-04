@@ -16,11 +16,12 @@ fn resolved_ml_dependency_versions_are_unified_and_pinned() {
         .parent()
         .and_then(Path::parent)
         .expect("vox-cli manifest should be two levels below the workspace root");
-    let output = Command::new("cargo")
+    // `env!("CARGO")`, not PATH: a nested PATH lookup re-enters the build-broker shim.
+    let output = Command::new(env!("CARGO"))
         .current_dir(workspace_root)
         .args(["metadata", "--format-version", "1", "--locked"])
         .output()
-        .expect("spawn brokered cargo metadata --locked");
+        .expect("spawn cargo metadata --locked");
 
     assert!(
         output.status.success(),
