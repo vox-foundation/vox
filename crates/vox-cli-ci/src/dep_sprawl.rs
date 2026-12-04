@@ -82,10 +82,7 @@ pub fn run(repo_root: &Path, cap: usize) -> Result<()> {
         .output()?;
 
     if !output.status.success() {
-        return Err(anyhow!(
-            "cargo metadata failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
+        return Err(anyhow!("cargo metadata failed"));
     }
 
     let metadata: Value = serde_json::from_slice(&output.stdout)?;
