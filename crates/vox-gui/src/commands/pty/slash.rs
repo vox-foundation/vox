@@ -130,14 +130,10 @@ where
     }
     let ctx_res = context_budget_impl(b, Some(sid.to_string())).await;
     let sp_res = get_llm_spend_impl(b, Some(sid.to_string())).await;
-    if !updated && ctx_res.is_err() && sp_res.is_err() {
+    if !updated && let (Err(ctx_err), Err(sp_err)) = (&ctx_res, &sp_res) {
         return (
             1,
-            format!(
-                "[budget]\nBudget backend unavailable (context: {}; spend: {}).",
-                ctx_res.unwrap_err(),
-                sp_res.unwrap_err()
-            ),
+            format!("[budget]\nBudget backend unavailable (context: {ctx_err}; spend: {sp_err})."),
         );
     }
     let tok = match ctx_res {
