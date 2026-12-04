@@ -7,6 +7,7 @@
 
 pub mod bank;
 pub mod bank_ext;
+pub mod bank_v99;
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
@@ -388,12 +389,19 @@ fn serialize_exec_row(row: &V7CorpusRow) -> Value {
     })
 }
 
+/// All curated standalone Rust 2024 training tasks (`bank` + `bank_ext` + `bank_v99`, >= 500 tasks).
+pub fn all_rust_v99_tasks() -> Vec<bank::CuratedRustTask> {
+    let mut tasks = bank::curated_rust_2024_tasks();
+    tasks.extend(bank_ext::extended_rust_2024_tasks());
+    tasks.extend(bank_v99::v99_rust_2024_tasks());
+    tasks
+}
+
 /// Build the curated + sandbox-verified Rust 2024 training corpus (`target/dogfood_v98/rust_train/train.jsonl`).
 pub fn build_rust_v98_exec_corpus(
     cfg: &RustV98ExecConfig,
 ) -> anyhow::Result<RustV98ExecProvenance> {
-    let mut tasks = bank::curated_rust_2024_tasks();
-    tasks.extend(bank_ext::extended_rust_2024_tasks());
+    let tasks = all_rust_v99_tasks();
     let candidates: Vec<ExecRustCandidate> = tasks.iter().map(ExecRustCandidate::from).collect();
     build_rust_v98_exec_corpus_from_candidates(cfg, &candidates)
 }
@@ -682,18 +690,18 @@ mod tests {
         })
         .expect("curated rust v98 bank build");
         assert!(
-            full_prov.kept_exec_verified >= 240,
-            "expected >= 240 exec-verified rows, got {}: {full_prov:#?}",
+            full_prov.kept_exec_verified >= 500,
+            "expected >= 500 exec-verified rows, got {}: {full_prov:#?}",
             full_prov.kept_exec_verified
         );
         assert!(
-            full_prov.thinking_mode_rows >= 200,
-            "expected >= 200 thinking_mode_rows, got {}",
+            full_prov.thinking_mode_rows >= 420,
+            "expected >= 420 thinking_mode_rows, got {}",
             full_prov.thinking_mode_rows
         );
         assert!(
-            full_prov.direct_mode_rows >= 30,
-            "expected >= 30 direct_mode_rows, got {}",
+            full_prov.direct_mode_rows >= 60,
+            "expected >= 60 direct_mode_rows, got {}",
             full_prov.direct_mode_rows
         );
         assert_eq!(full_prov.dropped_parse_fail, 0);

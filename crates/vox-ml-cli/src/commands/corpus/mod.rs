@@ -10,6 +10,7 @@
 mod back_translate;
 pub(crate) mod build_v7;
 pub(crate) mod distill_gaps;
+pub(crate) mod distill_rust_rft;
 pub(crate) mod gapfill_seeds;
 pub(crate) mod generate;
 mod rft;
@@ -502,6 +503,8 @@ pub enum CorpusAction {
         #[arg(long, default_value_t = 42)]
         seed: u64,
     },
+    /// Distill verified Qwen CoT Rust trajectories (`v9.9`) via local Metal rejection sampling.
+    DistillRustRft(distill_rust_rft::DistillRustRftArgs),
 }
 
 /// Execute the native training data extraction or validation logic.
@@ -1122,6 +1125,7 @@ pub async fn run(action: CorpusAction) -> Result<()> {
             );
             Ok(())
         }
+        CorpusAction::DistillRustRft(args) => distill_rust_rft::run_distill_rust_rft_cli(args),
     }
 }
 

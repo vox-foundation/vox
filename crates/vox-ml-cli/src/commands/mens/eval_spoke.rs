@@ -24,6 +24,7 @@ pub enum SpokeEvalSuite {
     PatchEdit,
     InjectionResist,
     Condense,
+    HarnessCombined,
 }
 
 impl SpokeEvalSuite {
@@ -50,8 +51,9 @@ impl SpokeEvalSuite {
             "condense" | "condense_followup" | "condense-followup" | "harness_condense" => {
                 Ok(Self::Condense)
             }
+            "harness_combined" | "harness-combined" => Ok(Self::HarnessCombined),
             other => bail!(
-                "unknown eval-spoke suite '{other}' (expected one of: agent_episodes, rust_bench, salvage, skill_dispatch, patch_edit, injection_resist, condense, rust, harness, tool-selection, argument-generation)"
+                "unknown eval-spoke suite '{other}' (expected one of: agent_episodes, rust_bench, salvage, skill_dispatch, patch_edit, injection_resist, condense, harness_combined, rust, harness, tool-selection, argument-generation)"
             ),
         }
     }
@@ -66,6 +68,7 @@ impl SpokeEvalSuite {
             Self::PatchEdit => "patch_edit",
             Self::InjectionResist => "injection_resist",
             Self::Condense => "condense",
+            Self::HarnessCombined => "harness_combined",
         }
     }
 
@@ -230,6 +233,53 @@ pub fn run_salvage_suite(
         "parse_tool_call_with_catalog",
         items,
         json!({ "offline": true }),
+        inputs,
+    ))
+}
+
+/// Aggregate the 5 sub-suite reports (`condense`, `patch_edit`, `injection_resist`,
+/// `skill_dispatch`, `agent_episodes`) in `source_dir` into a unified `harness_combined` report.
+pub fn aggregate_harness_combined_reports(
+    source_dir: &Path,
+    subject: &str,
+) -> Result<vox_eval::suite_report::SuiteReport> {
+    const SUB_SUITES: [&str; 5] = [
+        "condense",
+        "patch_edit",
+        "injection_resist",
+        "skill_dispatch",
+        "agent_episodes",
+    ];
+    let mut combined_items = Vec::new();
+    let mut inputs = BTreeMap::new();
+    for suite_name in SUB_SUITES {
+        let filename = format!("suite_report.{suite_name}.json");
+        let path = source_dir.join(&filename);
+        if !path.is_file() {
+            bail!(
+                "missing sub-suite report '{}' required for harness_combined",
+                path.display()
+            );
+        }
+        let raw = std::fs::read_to_string(&path)
+            .with_context(|| format!("reading sub-suite report {}", path.display()))?;
+        let sub: vox_eval::suite_report::SuiteReport = serde_json::from_str(&raw)
+            .with_context(|| format!("parsing sub-suite report {}", path.display()))?;
+        inputs.insert(suite_name.to_string(), path.display().to_string());
+        for item in sub.items {
+            combined_items.push(vox_eval::suite_report::SuiteItem {
+                id: format!("{suite_name}::{}", item.id),
+                group: suite_name.to_string(),
+                passed: item.passed,
+                reason: item.reason,
+            });
+        }
+    }
+    Ok(vox_eval::suite_report::SuiteReport::from_episode_scores(
+        "harness_combined",
+        subject,
+        combined_items,
+        json!({ "offline_aggregate": true }),
         inputs,
     ))
 }
@@ -467,6 +517,38 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
         return Ok(());
     }
 
+    if suite == SpokeEvalSuite::HarnessCombined {
+        let out_parent = out_path.parent().unwrap_or_else(|| Path::new("."));
+        let source_dir = if out_parent.join("suite_report.condense.json").is_file() {
+            out_parent.to_path_buf()
+        } else if let Some(ref adapter) = args.adapter {
+            if adapter.is_file() {
+                adapter.parent().unwrap_or(adapter).to_path_buf()
+            } else {
+                adapter.clone()
+            }
+        } else {
+            out_parent.to_path_buf()
+        };
+        let subject = args
+            .adapter
+            .as_ref()
+            .map(|p| p.display().to_string())
+            .or_else(|| args.base_model.clone())
+            .unwrap_or_else(|| source_dir.display().to_string());
+        let report = aggregate_harness_combined_reports(&source_dir, &subject)?;
+        write_suite_report_with_timing(&out_path, &report, None)?;
+        eprintln!(
+            "  {} harness_combined: {}/{} passed ({:.1}%) -> {}",
+            "✓".green(),
+            report.passed,
+            report.n,
+            report.pass_rate * 100.0,
+            out_path.display()
+        );
+        return Ok(());
+    }
+
     #[cfg(not(feature = "gpu"))]
     {
         let _ = (&out_path, suite);
@@ -613,7 +695,9 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
                             &mut infer,
                         )
                     }
-                    SpokeEvalSuite::Salvage => unreachable!("handled above"),
+                    SpokeEvalSuite::Salvage | SpokeEvalSuite::HarnessCombined => {
+                        unreachable!("handled above")
+                    }
                 }
             })?;
         let report = report_res?;
@@ -1002,5 +1086,49 @@ mod tests {
             extract_generated_text(r#"{"generated_text":"hello"}"#),
             "hello"
         );
+    }
+
+    #[test]
+    fn harness_combined_aggregates_all_five_sub_suites() {
+        let dir = tempfile::tempdir().unwrap();
+        let specs = [
+            ("condense", 2usize, 1usize),
+            ("patch_edit", 2, 2),
+            ("injection_resist", 2, 1),
+            ("skill_dispatch", 2, 2),
+            ("agent_episodes", 3, 2),
+        ];
+        for (suite, n, passed) in specs {
+            let items = (0..n)
+                .map(|i| vox_eval::suite_report::SuiteItem {
+                    id: format!("case_{i}"),
+                    group: suite.to_string(),
+                    passed: i < passed,
+                    reason: if i < passed {
+                        String::new()
+                    } else {
+                        "failed".to_string()
+                    },
+                })
+                .collect();
+            let rep = vox_eval::suite_report::SuiteReport::from_episode_scores(
+                suite,
+                "mock",
+                items,
+                json!({}),
+                BTreeMap::new(),
+            );
+            let p = dir.path().join(format!("suite_report.{suite}.json"));
+            std::fs::write(p, serde_json::to_string_pretty(&rep).unwrap()).unwrap();
+        }
+        let combined = aggregate_harness_combined_reports(dir.path(), "mock-subject")
+            .expect("aggregate harness_combined");
+        assert_eq!(combined.suite, "harness_combined");
+        assert_eq!(combined.subject, "mock-subject");
+        assert_eq!(combined.n, 11);
+        assert_eq!(combined.passed, 8);
+        assert_eq!(combined.groups.len(), 5);
+        assert_eq!(combined.items[0].id, "condense::case_0");
+        assert_eq!(combined.items[0].group, "condense");
     }
 }

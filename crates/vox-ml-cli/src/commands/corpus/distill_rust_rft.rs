@@ -1,0 +1,811 @@
+//! Rejection-Sampling Fine-Tuning (`RFT`) CoT distiller for standalone Rust 2024 (`v9.9`).
+//!
+//! Runs a local Qwen3.5 / Qwen3.8 teacher checkpoint via Metal (`--features gpu`) over the
+//! disjoint curated task bank [`vox_corpus::corpus::rust_v98_exec::all_rust_v99_tasks`],
+//! samples up to `K` stochastic completions (`temperature > 0`, `top_p`), requires a closed
+//! non-empty `<think>...</think>` trace paired with extracted Rust code that compiles and
+//! passes every unit test under `rustc --edition 2024 --test`, filters by token budget and
+//! held-out firewall [`HeldoutFirewall::load_all_spoke_suites`], and checkpoints per task so
+//! interrupted long runs resume cleanly.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use anyhow::{Context, Result, bail};
+use clap::Args;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use vox_corpus::corpus::rust_bench::extract_candidate_code;
+use vox_corpus::corpus::rust_v98_exec::bank::CuratedRustTask;
+use vox_corpus::corpus::rust_v98_exec::{
+    ExecVerifyOutcome, RUST_V98_SYSTEM_PROMPT, all_rust_v99_tasks, verify_standalone_rust_2024,
+};
+use vox_corpus::corpus::v7::decontaminate::DecontaminateThresholds;
+use vox_corpus::corpus::v7::{HeldoutFirewall, V7CorpusRow};
+use vox_eval::qwen_reasoning::has_reasoning_trace;
+
+const PROVENANCE_SCHEMA: &str = "vox_mens_rust_rft_v99_v1";
+
+#[derive(Args, Debug, Clone)]
+pub struct DistillRustRftArgs {
+    /// Local checkpoint directory or HuggingFace model repo ID for the RFT teacher.
+    #[arg(long, default_value = "Qwen/Qwen3.8-27B")]
+    pub teacher: String,
+    /// Directory receiving `train.jsonl`, `provenance.json`, and `distill_ckpt.jsonl`.
+    #[arg(long, default_value = "target/dogfood_v99/rust_rft")]
+    pub output_dir: PathBuf,
+    /// Maximum stochastic attempts `K` per task (stops early once a passing <= max_keep_tokens row is found).
+    #[arg(long, default_value_t = 3)]
+    pub attempts: usize,
+    /// Sampling temperature for teacher trajectories (`0.0` = greedy).
+    #[arg(long, default_value_t = 0.6)]
+    pub temperature: f64,
+    /// Nucleus sampling mass (`top_p`).
+    #[arg(long, default_value_t = 0.95)]
+    pub top_p: f64,
+    /// Maximum generated tokens per attempt.
+    #[arg(long, default_value_t = 900)]
+    pub max_tokens: usize,
+    /// Maximum approximate total row tokens `(prompt + response + system) / 4` to keep.
+    #[arg(long, default_value_t = 750)]
+    pub max_keep_tokens: usize,
+    /// Optional cap on how many curated tasks to evaluate.
+    #[arg(long)]
+    pub limit: Option<usize>,
+    /// Deterministic base RNG seed (`attempt_seed = seed ^ hash(task.id) + attempt_idx`).
+    #[arg(long, default_value_t = 42)]
+    pub seed: u64,
+    /// Ignore any existing `distill_ckpt.jsonl` and start fresh.
+    #[arg(long, default_value_t = false)]
+    pub no_resume: bool,
+    /// Disable prompt KV prefix caching (`VOX_MENS_PREFIX_CACHE=0`).
+    #[arg(long, default_value_t = false)]
+    pub no_prefix_cache: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum CkptStatus {
+    Kept,
+    FailedAllAttempts,
+    DroppedTokCap,
+    DroppedFirewall,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct DistillCkptRecord {
+    pub task_id: String,
+    pub family: String,
+    pub status: CkptStatus,
+    pub attempts_tried: usize,
+    pub winning_attempt: Option<usize>,
+    pub approx_tokens: Option<usize>,
+    pub reason: Option<String>,
+    pub row: Option<Value>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DistillRustRftProvenance {
+    pub schema_version: String,
+    pub teacher: String,
+    pub tasks_total: usize,
+    pub tasks_processed: usize,
+    pub kept_rows: usize,
+    pub failed_all_attempts: usize,
+    pub dropped_tok_cap: usize,
+    pub dropped_firewall: usize,
+    pub resumed_from_ckpt: usize,
+    pub attempts_per_task: usize,
+    pub temperature: f64,
+    pub top_p: f64,
+    pub max_tokens: usize,
+    pub max_keep_tokens: usize,
+    pub seed: u64,
+    pub family_kept_counts: BTreeMap<String, usize>,
+    pub output_train_jsonl: String,
+    pub output_ckpt_jsonl: String,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct ParsedCandidate {
+    pub think_body: String,
+    pub code: String,
+    pub normalized_response: String,
+    pub approx_tokens: usize,
+}
+
+/// Format the user prompt identically to `eval_spoke::format_rust_bench_chatml` and `rust_v98_exec`.
+#[must_use]
+pub(crate) fn format_task_user_prompt(prompt: &str, signature: &str) -> String {
+    format!(
+        "{}\n\nRequired signature:\n```rust\n{}\n```",
+        prompt.trim(),
+        signature.trim()
+    )
+}
+
+/// Format full ChatML prompt with `RUST_V98_SYSTEM_PROMPT`.
+#[must_use]
+pub(crate) fn format_task_chatml(user_prompt: &str) -> String {
+    format!(
+        "<|im_start|>system\n{RUST_V98_SYSTEM_PROMPT}<|im_end|>\n\
+         <|im_start|>user\n{user_prompt}<|im_end|>\n\
+         <|im_start|>assistant\n"
+    )
+}
+
+/// Estimate ChatML row token length (`(prompt + response + system) / 4`).
+#[must_use]
+pub(crate) fn estimate_row_tokens(user_prompt: &str, response: &str) -> usize {
+    (user_prompt.len() + response.len() + RUST_V98_SYSTEM_PROMPT.len()) / 4
+}
+
+/// Extract closed `<think>...</think>` trace + fenced Rust code from one completion.
+/// Rejects open/truncated or empty think blocks and empty extracted code.
+pub(crate) fn parse_rft_completion(
+    raw: &str,
+    user_prompt: &str,
+    max_keep_tokens: usize,
+) -> std::result::Result<ParsedCandidate, String> {
+    if !has_reasoning_trace(raw) {
+        return Err("missing closed non-empty <think>...</think> block".to_string());
+    }
+    let start = raw.find("<think>").ok_or("missing <think>")?;
+    let rest = &raw[start + "<think>".len()..];
+    let end = rest.find("</think>").ok_or("missing </think>")?;
+    let think_body = rest[..end].trim();
+    if think_body.len() < 16 {
+        return Err("think block too short (<16 chars)".to_string());
+    }
+    let code = extract_candidate_code(raw);
+    if code.trim().is_empty() {
+        return Err("empty extracted Rust code".to_string());
+    }
+    let normalized_response = format!(
+        "<think>\n{think_body}\n</think>\n\n```rust\n{}\n```",
+        code.trim()
+    );
+    let approx_tokens = estimate_row_tokens(user_prompt, &normalized_response);
+    if approx_tokens > max_keep_tokens {
+        return Err(format!(
+            "tok_cap exceeded: ~{approx_tokens} > {max_keep_tokens}"
+        ));
+    }
+    Ok(ParsedCandidate {
+        think_body: think_body.to_string(),
+        code,
+        normalized_response,
+        approx_tokens,
+    })
+}
+
+/// Build the `vox_dogfood_v1` JSON row ready for `train.jsonl`.
+pub(crate) fn build_rft_train_row(
+    task: &CuratedRustTask,
+    teacher: &str,
+    user_prompt: &str,
+    cand: &ParsedCandidate,
+    attempt_idx: usize,
+) -> Value {
+    json!({
+        "id": task.id,
+        "prompt": user_prompt,
+        "response": cand.normalized_response,
+        "instruction": user_prompt,
+        "output": cand.normalized_response,
+        "system_prompt": RUST_V98_SYSTEM_PROMPT,
+        "messages": [
+            {"role": "system", "content": RUST_V98_SYSTEM_PROMPT},
+            {"role": "user", "content": user_prompt},
+            {"role": "assistant", "content": cand.normalized_response}
+        ],
+        "category": "rust_authoring",
+        "origin": "rust_rft_distilled_v99",
+        "source": format!("distill_rust_rft/{teacher}/{}", task.id),
+        "lane": "vox_rust_authoring",
+        "response_mode": "thinking_code",
+        "task_family": format!("rust_v99:{}", task.family),
+        "rating": 5,
+        "difficulty": Value::Null,
+        "mix_weight": 1.0,
+        "schema_version": "vox_dogfood_v1",
+        "data_slice": "rust_rft_exec_verified_v99",
+        "verification_tier": "rustc_2024_test_passed",
+        "teacher": teacher,
+        "attempt_index": attempt_idx,
+        "approx_tokens": cand.approx_tokens,
+    })
+}
+
+/// Fail-closed firewall check over full normalized response AND extracted Rust code.
+pub(crate) fn row_hits_heldout_firewall(
+    firewall: &HeldoutFirewall,
+    task: &CuratedRustTask,
+    user_prompt: &str,
+    response: &str,
+    extracted_code: &str,
+) -> Option<String> {
+    let thresholds = DecontaminateThresholds::default();
+    let base_row = V7CorpusRow {
+        id: task.id.to_string(),
+        category: "rust_authoring".to_string(),
+        origin: "rust_rft_distilled_v99".to_string(),
+        response_mode: "thinking_code".to_string(),
+        lane: "vox_rust_authoring".to_string(),
+        task_family: format!("rust_v99:{}", task.family),
+        source: "distill_rust_rft".to_string(),
+        prompt: user_prompt.to_string(),
+        response: response.to_string(),
+        think_tokens_est: 0,
+        construct_tags: vec!["rust_2024".to_string()],
+        rating: 5,
+        difficulty: None,
+        mix_weight: 1.0,
+        test_harness: None,
+        training_eligible: true,
+    };
+    if let Some(hit) = firewall.check_row(&base_row, &thresholds) {
+        return Some(format!("{hit:?}"));
+    }
+    if extracted_code != response {
+        let mut raw_row = base_row;
+        raw_row.response = extracted_code.to_string();
+        if let Some(hit) = firewall.check_row(&raw_row, &thresholds) {
+            return Some(format!("{hit:?}"));
+        }
+    }
+    None
+}
+
+/// Load existing checkpoint records, cleanly dropping a truncated last line if present.
+pub(crate) fn load_checkpoint(ckpt_path: &Path) -> Result<HashMap<String, DistillCkptRecord>> {
+    let mut map = HashMap::new();
+    if !ckpt_path.is_file() {
+        return Ok(map);
+    }
+    let file = std::fs::File::open(ckpt_path)
+        .with_context(|| format!("opening checkpoint {}", ckpt_path.display()))?;
+    let reader = BufReader::new(file);
+    let lines: Vec<String> = reader.lines().collect::<std::io::Result<_>>()?;
+    let last_idx = lines.len().saturating_sub(1);
+    for (idx, line) in lines.into_iter().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        match serde_json::from_str::<DistillCkptRecord>(trimmed) {
+            Ok(rec) => {
+                map.insert(rec.task_id.clone(), rec);
+            }
+            Err(err) if idx == last_idx => {
+                eprintln!(
+                    "[distill-rust-rft] ignoring torn trailing ckpt line at {}: {err}",
+                    ckpt_path.display()
+                );
+            }
+            Err(err) => {
+                bail!(
+                    "corrupt checkpoint record at line {} of {}: {err}",
+                    idx + 1,
+                    ckpt_path.display()
+                );
+            }
+        }
+    }
+    Ok(map)
+}
+
+fn append_checkpoint_record(ckpt_file: &mut std::fs::File, rec: &DistillCkptRecord) -> Result<()> {
+    let line = serde_json::to_string(rec)?;
+    writeln!(ckpt_file, "{line}")?;
+    ckpt_file.flush()?;
+    ckpt_file.sync_data()?;
+    Ok(())
+}
+
+fn find_repo_root() -> Result<PathBuf> {
+    let cwd = std::env::current_dir()?;
+    let mut cur = cwd.as_path();
+    loop {
+        if cur.join("mens/data/rust_bench/items.v1.jsonl").is_file() {
+            return Ok(cur.to_path_buf());
+        }
+        match cur.parent() {
+            Some(parent) => cur = parent,
+            None => return Ok(cwd),
+        }
+    }
+}
+
+fn deterministic_task_seed(base_seed: u64, task_id: &str, attempt: usize) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in task_id.as_bytes() {
+        h ^= u64::from(*b);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    base_seed ^ h.wrapping_add(attempt as u64)
+}
+
+/// Evaluate up to `K` candidate completions produced by `sample_attempt(attempt_idx, attempt_seed)`
+/// for one task, returning the shortest compiler+test-verified candidate within token budget.
+pub(crate) fn distill_single_task(
+    task: &CuratedRustTask,
+    teacher: &str,
+    attempts: usize,
+    max_keep_tokens: usize,
+    base_seed: u64,
+    firewall: &HeldoutFirewall,
+    mut sample_attempt: impl FnMut(usize, u64) -> Result<String>,
+) -> Result<DistillCkptRecord> {
+    let user_prompt = format_task_user_prompt(task.prompt, task.signature);
+    let mut best: Option<(usize, ParsedCandidate)> = None;
+    let mut saw_tok_cap_pass = false;
+    let mut last_reason: Option<String> = None;
+    let mut attempts_tried = 0usize;
+
+    let max_attempts = attempts.max(1);
+    for attempt_idx in 0..max_attempts {
+        attempts_tried += 1;
+        let attempt_seed = deterministic_task_seed(base_seed, task.id, attempt_idx);
+        let raw = sample_attempt(attempt_idx, attempt_seed)?;
+
+        // Check reasoning + code extraction first without token cap so we distinguish tok_cap drops cleanly.
+        let parsed = match parse_rft_completion(&raw, &user_prompt, usize::MAX) {
+            Ok(c) => c,
+            Err(reason) => {
+                last_reason = Some(reason);
+                continue;
+            }
+        };
+
+        match verify_standalone_rust_2024(
+            &parsed.code,
+            task.test_code,
+            Duration::from_secs(20),
+            Duration::from_secs(10),
+        ) {
+            ExecVerifyOutcome::Passed { .. } => {}
+            ExecVerifyOutcome::ParseFail(e)
+            | ExecVerifyOutcome::ForbiddenApi(e)
+            | ExecVerifyOutcome::CompileFail(e)
+            | ExecVerifyOutcome::TestFail(e) => {
+                last_reason = Some(e);
+                continue;
+            }
+        }
+
+        if parsed.approx_tokens > max_keep_tokens {
+            saw_tok_cap_pass = true;
+            last_reason = Some(format!(
+                "passing candidate exceeded max_keep_tokens (~{} > {})",
+                parsed.approx_tokens, max_keep_tokens
+            ));
+            continue;
+        }
+
+        let replace = match &best {
+            None => true,
+            Some((_, prev)) => parsed.approx_tokens < prev.approx_tokens,
+        };
+        if replace {
+            best = Some((attempt_idx, parsed));
+            // Any clean verified CoT trajectory already inside max_keep_tokens ends sampling early.
+            break;
+        }
+    }
+
+    if let Some((winning_attempt, cand)) = best {
+        if let Some(hit) = row_hits_heldout_firewall(
+            firewall,
+            task,
+            &user_prompt,
+            &cand.normalized_response,
+            &cand.code,
+        ) {
+            return Ok(DistillCkptRecord {
+                task_id: task.id.to_string(),
+                family: task.family.to_string(),
+                status: CkptStatus::DroppedFirewall,
+                attempts_tried,
+                winning_attempt: None,
+                approx_tokens: Some(cand.approx_tokens),
+                reason: Some(hit),
+                row: None,
+            });
+        }
+        let row = build_rft_train_row(task, teacher, &user_prompt, &cand, winning_attempt);
+        return Ok(DistillCkptRecord {
+            task_id: task.id.to_string(),
+            family: task.family.to_string(),
+            status: CkptStatus::Kept,
+            attempts_tried,
+            winning_attempt: Some(winning_attempt),
+            approx_tokens: Some(cand.approx_tokens),
+            reason: None,
+            row: Some(row),
+        });
+    }
+
+    Ok(DistillCkptRecord {
+        task_id: task.id.to_string(),
+        family: task.family.to_string(),
+        status: if saw_tok_cap_pass {
+            CkptStatus::DroppedTokCap
+        } else {
+            CkptStatus::FailedAllAttempts
+        },
+        attempts_tried,
+        winning_attempt: None,
+        approx_tokens: None,
+        reason: last_reason,
+        row: None,
+    })
+}
+
+/// Materialize `train.jsonl` + `provenance.json` deterministically from `ckpt_map` in `tasks` order.
+pub(crate) fn materialize_rft_outputs(
+    args: &DistillRustRftArgs,
+    tasks: &[CuratedRustTask],
+    ckpt_map: &HashMap<String, DistillCkptRecord>,
+    resumed_from_ckpt: usize,
+) -> Result<DistillRustRftProvenance> {
+    std::fs::create_dir_all(&args.output_dir)?;
+    let train_path = args.output_dir.join("train.jsonl");
+    let prov_path = args.output_dir.join("provenance.json");
+    let ckpt_path = args.output_dir.join("distill_ckpt.jsonl");
+
+    let mut kept_rows = 0usize;
+    let mut failed_all_attempts = 0usize;
+    let mut dropped_tok_cap = 0usize;
+    let mut dropped_firewall = 0usize;
+    let mut family_kept_counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut train_out = String::new();
+    let mut seen_ids = HashSet::new();
+
+    for task in tasks {
+        let Some(rec) = ckpt_map.get(task.id) else {
+            continue;
+        };
+        if !seen_ids.insert(task.id) {
+            continue;
+        }
+        match rec.status {
+            CkptStatus::Kept => {
+                if let Some(row) = &rec.row {
+                    train_out.push_str(&serde_json::to_string(row)?);
+                    train_out.push('\n');
+                    kept_rows += 1;
+                    *family_kept_counts
+                        .entry(task.family.to_string())
+                        .or_default() += 1;
+                }
+            }
+            CkptStatus::FailedAllAttempts => failed_all_attempts += 1,
+            CkptStatus::DroppedTokCap => dropped_tok_cap += 1,
+            CkptStatus::DroppedFirewall => dropped_firewall += 1,
+        }
+    }
+
+    std::fs::write(&train_path, train_out)?;
+    let prov = DistillRustRftProvenance {
+        schema_version: PROVENANCE_SCHEMA.to_string(),
+        teacher: args.teacher.clone(),
+        tasks_total: tasks.len(),
+        tasks_processed: seen_ids.len(),
+        kept_rows,
+        failed_all_attempts,
+        dropped_tok_cap,
+        dropped_firewall,
+        resumed_from_ckpt,
+        attempts_per_task: args.attempts.max(1),
+        temperature: args.temperature,
+        top_p: args.top_p,
+        max_tokens: args.max_tokens,
+        max_keep_tokens: args.max_keep_tokens,
+        seed: args.seed,
+        family_kept_counts,
+        output_train_jsonl: train_path.display().to_string(),
+        output_ckpt_jsonl: ckpt_path.display().to_string(),
+    };
+    std::fs::write(&prov_path, serde_json::to_string_pretty(&prov)? + "\n")?;
+    Ok(prov)
+}
+
+#[cfg(feature = "gpu")]
+fn resolve_teacher_dir(teacher: &str) -> Result<PathBuf> {
+    let candidate = PathBuf::from(teacher);
+    if candidate.is_dir() {
+        return Ok(candidate);
+    }
+    let files = vox_populi::mens::hub::download_model_blocking(teacher)
+        .with_context(|| format!("resolving teacher model '{teacher}'"))?;
+    Ok(files.cache_dir)
+}
+
+/// Run `vox mens corpus distill-rust-rft`.
+pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
+    #[cfg(not(feature = "gpu"))]
+    {
+        let _ = args;
+        bail!(
+            "`vox mens corpus distill-rust-rft` requires `--features gpu`; rebuild with `--features gpu,mens-hf-hub`"
+        );
+    }
+
+    #[cfg(feature = "gpu")]
+    {
+        if args.no_prefix_cache {
+            // SAFETY: single-threaded CLI entrypoint prior to backend creation.
+            #[allow(unsafe_code)]
+            unsafe {
+                std::env::set_var("VOX_MENS_PREFIX_CACHE", "0");
+            }
+        }
+        let repo_root = find_repo_root()?;
+        let firewall = HeldoutFirewall::load_all_spoke_suites(&repo_root)
+            .context("loading held-out spoke firewall")?;
+        let mut tasks = all_rust_v99_tasks();
+        if let Some(lim) = args.limit {
+            tasks.truncate(lim);
+        }
+
+        std::fs::create_dir_all(&args.output_dir)?;
+        let ckpt_path = args.output_dir.join("distill_ckpt.jsonl");
+        let mut ckpt_map = if args.no_resume {
+            if ckpt_path.is_file() {
+                std::fs::remove_file(&ckpt_path)?;
+            }
+            HashMap::new()
+        } else {
+            load_checkpoint(&ckpt_path)?
+        };
+        let resumed_from_ckpt = tasks.iter().filter(|t| ckpt_map.contains_key(t.id)).count();
+
+        let pending: Vec<CuratedRustTask> = tasks
+            .iter()
+            .copied()
+            .filter(|t| !ckpt_map.contains_key(t.id))
+            .collect();
+
+        if !pending.is_empty() {
+            let teacher_dir = resolve_teacher_dir(&args.teacher)?;
+            let mut ckpt_file = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&ckpt_path)
+                .with_context(|| format!("opening {} for append", ckpt_path.display()))?;
+
+            eprintln!(
+                "[distill-rust-rft] teacher={} tasks={} pending={} resumed={} attempts={} temp={} top_p={} max_keep_tokens={}",
+                args.teacher,
+                tasks.len(),
+                pending.len(),
+                resumed_from_ckpt,
+                args.attempts.max(1),
+                args.temperature,
+                args.top_p,
+                args.max_keep_tokens,
+            );
+
+            let (run_res, load_ms) = crate::commands::mens::reasoning_eval::with_backend_timed(
+                &teacher_dir,
+                true,
+                |infer| -> Result<()> {
+                    for (idx, task) in pending.iter().enumerate() {
+                        let user_prompt = format_task_user_prompt(task.prompt, task.signature);
+                        let chatml_prompt = format_task_chatml(&user_prompt);
+                        let rec = distill_single_task(
+                            task,
+                            &args.teacher,
+                            args.attempts,
+                            args.max_keep_tokens,
+                            args.seed,
+                            &firewall,
+                            |_attempt_idx, attempt_seed| {
+                                let req = json!({
+                                    "prompt": chatml_prompt,
+                                    "max_tokens": args.max_tokens,
+                                    "temperature": args.temperature,
+                                    "top_p": args.top_p,
+                                    "seed": attempt_seed,
+                                })
+                                .to_string();
+                                let raw_resp = infer(&req)?;
+                                Ok(crate::commands::mens::eval_spoke::extract_generated_text(
+                                    &raw_resp,
+                                ))
+                            },
+                        )?;
+                        append_checkpoint_record(&mut ckpt_file, &rec)?;
+                        let status_label = match rec.status {
+                            CkptStatus::Kept => "kept",
+                            CkptStatus::FailedAllAttempts => "fail",
+                            CkptStatus::DroppedTokCap => "tok_cap",
+                            CkptStatus::DroppedFirewall => "firewall",
+                        };
+                        ckpt_map.insert(rec.task_id.clone(), rec);
+                        if (idx + 1) % 10 == 0 || idx + 1 == pending.len() {
+                            let kept_so_far = ckpt_map
+                                .values()
+                                .filter(|r| matches!(r.status, CkptStatus::Kept))
+                                .count();
+                            eprintln!(
+                                "  [distill-rust-rft {}/{}] {} -> {} (kept_total={})",
+                                idx + 1,
+                                pending.len(),
+                                task.id,
+                                status_label,
+                                kept_so_far
+                            );
+                        }
+                    }
+                    Ok(())
+                },
+            )?;
+            run_res?;
+            if let Some(ms) = load_ms {
+                eprintln!("[distill-rust-rft] teacher_load_ms={ms}");
+            }
+        } else {
+            eprintln!(
+                "[distill-rust-rft] all {} tasks satisfied from checkpoint {}",
+                tasks.len(),
+                ckpt_path.display()
+            );
+        }
+
+        let prov = materialize_rft_outputs(&args, &tasks, &ckpt_map, resumed_from_ckpt)?;
+        eprintln!(
+            "[distill-rust-rft] done: kept={}/{} failed={} tok_cap={} firewall={} -> {}",
+            prov.kept_rows,
+            prov.tasks_total,
+            prov.failed_all_attempts,
+            prov.dropped_tok_cap,
+            prov.dropped_firewall,
+            prov.output_train_jsonl
+        );
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_task() -> CuratedRustTask {
+        CuratedRustTask {
+            id: "rft_test_clamp_sum",
+            family: "numeric",
+            prompt: "Return `a.saturating_add(b).min(cap)`.",
+            signature: "pub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32",
+            impl_code: "pub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }",
+            test_code: "#[cfg(test)] mod tests { use super::*; #[test] fn t() { assert_eq!(clamped_sum(5, 7, 10), 10); assert_eq!(clamped_sum(2, 3, 10), 5); } }",
+        }
+    }
+
+    #[test]
+    fn extract_and_length_filter_enforces_closed_think_and_budget() {
+        let user_prompt =
+            format_task_user_prompt("Compute gcd.", "pub fn gcd(a: u64, b: u64) -> u64");
+        let unclosed = "<think>Euclidean algorithm";
+        assert!(parse_rft_completion(unclosed, &user_prompt, 750).is_err());
+
+        let empty_think =
+            "<think>\n   \n</think>\n\n```rust\npub fn gcd(a: u64, b: u64) -> u64 { 0 }\n```";
+        assert!(parse_rft_completion(empty_think, &user_prompt, 750).is_err());
+
+        let valid = "<think>\nUse Euclid's algorithm iteratively with modulo until b reaches 0.\n</think>\n\n```rust\npub fn gcd(mut a: u64, mut b: u64) -> u64 {\n    while b != 0 { let r = a % b; a = b; b = r; }\n    a\n}\n```";
+        let parsed = parse_rft_completion(valid, &user_prompt, 750).expect("valid completion");
+        assert!(parsed.approx_tokens <= 750);
+        assert!(parsed.code.contains("pub fn gcd"));
+
+        let err = parse_rft_completion(valid, &user_prompt, 20).expect_err("should hit tok_cap");
+        assert!(err.contains("tok_cap exceeded"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn checkpoint_resume_roundtrip_and_torn_line_recovery() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let ckpt = tmp.path().join("distill_ckpt.jsonl");
+        let rec = DistillCkptRecord {
+            task_id: "rft_test_clamp_sum".to_string(),
+            family: "numeric".to_string(),
+            status: CkptStatus::Kept,
+            attempts_tried: 2,
+            winning_attempt: Some(1),
+            approx_tokens: Some(140),
+            reason: None,
+            row: Some(json!({"id": "rft_test_clamp_sum", "response": "ok"})),
+        };
+        let mut f = std::fs::File::create(&ckpt).expect("create ckpt");
+        append_checkpoint_record(&mut f, &rec).expect("append valid record");
+        writeln!(f, "{{\"task_id\":\"torn_half_line").expect("write torn tail");
+        drop(f);
+
+        let loaded = load_checkpoint(&ckpt).expect("load ckpt ignoring torn last line");
+        assert_eq!(loaded.len(), 1);
+        assert!(matches!(
+            loaded["rft_test_clamp_sum"].status,
+            CkptStatus::Kept
+        ));
+    }
+
+    #[test]
+    fn firewall_reject_blocks_leaked_completion_while_accepting_clean_task() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .expect("repo root");
+        let firewall =
+            HeldoutFirewall::load_all_spoke_suites(repo_root).expect("load spoke firewall");
+
+        let clean_task = sample_task();
+        let kept = distill_single_task(
+            &clean_task,
+            "Qwen/Qwen3.8-27B",
+            3,
+            750,
+            42,
+            &firewall,
+            |attempt, _seed| {
+                if attempt == 0 {
+                    // First attempt intentionally fails tests; second attempt should be selected.
+                    Ok("<think>\nAdd a and b and ignore cap first.\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, _cap: u32) -> u32 { a + b }\n```".to_string())
+                } else {
+                    Ok("<think>\nUse saturating_add so overflow cannot panic, then clamp with min(cap).\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }\n```".to_string())
+                }
+            },
+        )
+        .expect("distill clean task");
+        assert!(
+            matches!(kept.status, CkptStatus::Kept),
+            "expected Kept, got {kept:#?}"
+        );
+        assert_eq!(kept.winning_attempt, Some(1));
+
+        let rust_bench_raw =
+            std::fs::read_to_string(repo_root.join("mens/data/rust_bench/items.v1.jsonl"))
+                .expect("read rust_bench");
+        let leaked_item: Value =
+            serde_json::from_str(rust_bench_raw.lines().next().expect("item 0"))
+                .expect("parse item 0");
+        let leak_task = CuratedRustTask {
+            id: "rft_leak_probe",
+            family: "leak",
+            prompt: Box::leak(
+                leaked_item["prompt"]
+                    .as_str()
+                    .unwrap_or("leak")
+                    .to_string()
+                    .into_boxed_str(),
+            ),
+            signature: Box::leak(
+                leaked_item["signature"]
+                    .as_str()
+                    .unwrap_or("pub fn x()")
+                    .to_string()
+                    .into_boxed_str(),
+            ),
+            impl_code: "",
+            test_code: clean_task.test_code,
+        };
+        let leaked_res = distill_single_task(
+            &leak_task,
+            "Qwen/Qwen3.8-27B",
+            1,
+            750,
+            42,
+            &firewall,
+            |_, _| {
+                Ok("<think>\nSolve the leaked prompt cleanly matching the test harness.\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }\n```".to_string())
+            },
+        )
+        .expect("distill leak probe");
+        assert!(
+            matches!(leaked_res.status, CkptStatus::DroppedFirewall),
+            "expected DroppedFirewall, got {leaked_res:#?}"
+        );
+    }
+}
