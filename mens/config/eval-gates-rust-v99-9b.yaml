@@ -1,0 +1,14 @@
+# Size-calibrated Rust spoke eval gate for Qwen3.5-9B (v9.9).
+# Frozen base (`mens/runs/v99_baselines/qwen35_9b`): 43/80 (0.5375).
+supervised_ratio:
+  min_pct: 10.0
+  block: true
+
+suites:
+  rust_bench:
+    report_file: suite_report.rust_bench.json
+    min_problem_count: 80
+    min_pass_rate: 0.5775
+    max_mcnemar_p: 0.05
+    block: true
+    require_report: true

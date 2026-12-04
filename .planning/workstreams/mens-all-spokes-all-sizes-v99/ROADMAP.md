@@ -5,8 +5,8 @@
 | Phase | Title | Status | Scope |
 |---|---|---|---|
 | **584** | Milestone `v9.9` Scaffolding, 500+ Rust 2024 Bank & `distill-rust-rft` CLI | `complete` | Workstream setup, `bank_v99` (`264` new tasks -> `504` total, `0` leakage), `distill-rust-rft` local Metal RFT CLI, `harness_combined` aggregator, release build `--features gpu,mens-hf-hub` |
-| **585** | Complete Frozen 5-Size Baselines (`0.8B`, `2B`, `4B`, `9B`, `27B`) | `in_progress` | Run remaining `eval-spoke` baselines on Metal (`9B` `agent_episodes` + all 6 suites on `0.8B`, `2B`, `27B`), emit `contracts/reports/mens-v99-all-size-baselines.json` + per-size gate YAMLs |
-| **586** | Genuine Teacher/RFT CoT Distillation (`rust`) & Harness v99 Corpus | `pending` | Run `distill-rust-rft` across `500+` verified Rust tasks (`0` boilerplate `<think>`), plus expanded `harness` v99 corpus (`0` leakage) |
+| **585** | Complete Frozen 5-Size Baselines (`0.8B`, `2B`, `4B`, `9B`, `27B`) | `complete` | Run remaining `eval-spoke` baselines on Metal (`9B` `agent_episodes` + all 6 suites on `0.8B`, `2B`, `27B`), emit `contracts/reports/mens-v99-all-size-baselines.json` + per-size gate YAMLs |
+| **586** | Genuine Teacher/RFT CoT Distillation (`rust`) & Harness v99 Corpus | `in_progress` | Run `distill-rust-rft` across `504` verified Rust tasks (`0` boilerplate `<think>`), plus expanded `harness` v99 corpus (`0` leakage) |
 | **587** | Train, Gate & Auto-Publish `0.8B`, `2B`, `4B` (`harness` + `rust`) | `pending` | Train/evaluate/gate `0.8B`, `2B`, `4B` spokes with non-clobbering HF auto-publish |
 | **588** | Train, Gate & Auto-Publish `9B` (`harness` + `rust`) | `pending` | Train/evaluate/gate `9B` spokes and auto-publish passing bundles |
 | **589** | Train, Gate & Auto-Publish `27B` (`harness` + `rust` + collateral check) | `pending` | Train/evaluate/gate `27B` spokes and auto-publish passing bundles |
