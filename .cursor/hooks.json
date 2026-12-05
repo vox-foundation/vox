@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "matcher": "Shell",
+        "command": "node scripts/ci/test-scope-hook.mjs"
+      }
+    ]
+  }
+}

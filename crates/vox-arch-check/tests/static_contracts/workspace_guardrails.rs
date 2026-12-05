@@ -62,3 +62,22 @@ fn legacy_mcp_extract_script_stays_explicitly_gated() {
         script.display()
     );
 }
+
+#[test]
+fn agents_md_stays_concise_within_line_and_byte_budget() {
+    let root = workspace_root();
+    let agents_path = root.join("AGENTS.md");
+    let raw = std::fs::read(&agents_path)
+        .unwrap_or_else(|e| panic!("read {}: {e}", agents_path.display()));
+    let text = String::from_utf8_lossy(&raw);
+    let lines = text.lines().count();
+    assert!(
+        lines <= 220,
+        "AGENTS.md exceeds 220-line budget ({lines} lines); move detailed rationale to docs/src/contributors/agent-policy-companion-2026.md"
+    );
+    assert!(
+        raw.len() <= 16_384,
+        "AGENTS.md exceeds 16384-byte budget ({} bytes); move detailed rationale to docs/src/contributors/agent-policy-companion-2026.md",
+        raw.len()
+    );
+}

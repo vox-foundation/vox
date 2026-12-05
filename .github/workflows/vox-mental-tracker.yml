@@ -2,6 +2,7 @@ name: vox-mental-tracker
 
 on:
   push:
+    branches: [main]
     paths:
       - "apps/vox-mental-tracker/**"
       - ".github/workflows/vox-mental-tracker.yml"

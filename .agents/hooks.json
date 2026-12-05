@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/ci/test-scope-hook.mjs"
+          }
+        ]
+      }
+    ]
+  }
+}
