@@ -2,8 +2,9 @@
 // Tests serialize env + mock via std mutex; guard held for whole async body.
 use crate::common;
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use tokio::sync::Mutex;
 
 use axum::{
     Json, Router,
@@ -20,7 +21,7 @@ use vox_publisher::publication::PublicationManifest;
 use common::wait_for_local_server;
 use vox_publisher::scholarly::{self, fetch_scholarly_remote_status_for_adapter};
 
-static ZENODO_ENV_LOCK: Mutex<()> = Mutex::new(());
+static ZENODO_ENV_LOCK: Mutex<()> = Mutex::const_new(());
 
 fn swap_env(key: &str, val: Option<&str>) -> Option<String> {
     let prev = std::env::var(key).ok();
@@ -70,7 +71,7 @@ impl Drop for EnvRestore {
 
 #[tokio::test]
 async fn zenodo_adapter_submit_and_status_use_api_base_override() {
-    let _lock = ZENODO_ENV_LOCK.lock().expect("env lock");
+    let _lock = ZENODO_ENV_LOCK.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -144,7 +145,7 @@ async fn zenodo_adapter_submit_and_status_use_api_base_override() {
 
 #[tokio::test]
 async fn zenodo_create_deposition_retries_on_5xx_then_succeeds() {
-    let _lock = ZENODO_ENV_LOCK.lock().expect("env lock");
+    let _lock = ZENODO_ENV_LOCK.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -234,7 +235,7 @@ async fn zenodo_create_deposition_retries_on_5xx_then_succeeds() {
 
 #[tokio::test]
 async fn zenodo_attach_body_and_publish_mock() {
-    let _lock = ZENODO_ENV_LOCK.lock().expect("env lock");
+    let _lock = ZENODO_ENV_LOCK.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

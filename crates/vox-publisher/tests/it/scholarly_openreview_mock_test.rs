@@ -2,7 +2,7 @@
 // Tests serialize env + mock via std mutex; guard held for whole async body.
 use crate::common;
 
-use std::sync::Mutex;
+use tokio::sync::Mutex;
 
 use common::wait_for_local_server;
 
@@ -17,7 +17,7 @@ use tokio::net::TcpListener;
 use vox_publisher::publication::PublicationManifest;
 use vox_publisher::scholarly::{self, fetch_scholarly_remote_status_for_adapter};
 
-static OPENREVIEW_ENV_LOCK: Mutex<()> = Mutex::new(());
+static OPENREVIEW_ENV_LOCK: Mutex<()> = Mutex::const_new(());
 
 fn swap_env(key: &str, val: Option<&str>) -> Option<String> {
     let prev = std::env::var(key).ok();
@@ -71,7 +71,7 @@ struct NotesQuery {
 
 #[tokio::test]
 async fn openreview_adapter_submit_and_status_use_api_base_override() {
-    let _lock = OPENREVIEW_ENV_LOCK.lock().expect("env lock");
+    let _lock = OPENREVIEW_ENV_LOCK.lock().await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

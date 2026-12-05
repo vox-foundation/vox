@@ -184,6 +184,7 @@ jobs:
     if: always()
     steps:
       - name: Aggregate
+        working-directory: "."
         run: |
           if [ "${{ needs.vox-check.result }}" != "success" ] \
              || [ "${{ needs.vitest.result }}" != "success" ] \

@@ -6,7 +6,6 @@ mod atlas_floor_tests;
 mod cache_tests;
 mod cli_ingest_tests;
 mod cluster_tests;
-#[allow(dead_code)]
 #[path = "../common/mod.rs"]
 mod common;
 mod coverage_cli_tests;
