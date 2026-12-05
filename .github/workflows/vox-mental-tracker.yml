@@ -143,6 +143,9 @@ jobs:
         if: steps.pw_cache_save.outputs.cache-hit != 'true' && steps.pw_cache_restore.outputs.cache-hit != 'true'
         run: pnpm exec playwright install chromium
         working-directory: apps/vox-mental-tracker
+      - name: Build Vox app & bundle (populate dist/)
+        run: pnpm build:web
+        working-directory: apps/vox-mental-tracker
       - name: Playwright
         run: pnpm exec playwright test
         working-directory: apps/vox-mental-tracker
@@ -156,10 +159,15 @@ jobs:
 
   contracts:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-rust
+        with:
+          cache: "false"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install system deps (dbus/GTK for wry/keyring/soup on Linux)
         run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
       - name: Build vox-cli

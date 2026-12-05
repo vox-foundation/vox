@@ -32,7 +32,6 @@ mod sequence_ir;
 mod sequence_mermaid;
 mod sequence_props;
 mod sequence_repair_review;
-#[allow(dead_code)]
 #[path = "../support/mod.rs"]
 mod support;
 mod svg_corpus;
