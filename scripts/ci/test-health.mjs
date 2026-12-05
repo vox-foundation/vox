@@ -300,6 +300,7 @@ function scanConfigInvariants() {
     ciYml.includes('download-artifact');
 
   const ciRunsTestHealth = /test-health\.mjs\s+--check/.test(linuxJob) && /test-health\.mjs\s+--check/.test(uiJob);
+  const ciRunsScopeHookTests = /test-scope-hook\.test\.mjs/.test(linuxJob) && fs.existsSync(path.join(REPO_ROOT, 'scripts', 'ci', 'test-scope-hook.mjs'));
   const ciHasMergeQueueOrPush = /\b(merge_group|push)\b/.test(ciYml);
   const ciHasUiCoverageFloor =
     ((/--coverage\b/.test(uiJob) && /--min-ui-lines\b/.test(uiJob)) || /NODE_V8_COVERAGE/.test(uiJob)) &&
@@ -322,6 +323,7 @@ function scanConfigInvariants() {
     deadProxyVitest,
     sharedVoxArtifact,
     ciRunsTestHealth,
+    ciRunsScopeHookTests,
     ciHasMergeQueueOrPush,
     ciHasUiCoverageFloor,
     hasCoverageInclude,
@@ -826,6 +828,7 @@ function runCheck(report, opts) {
   if (!cfg.deadProxyNextest) failures.push('.config/nextest.toml must bake HTTPS_PROXY=http://127.0.0.1:9');
   if (!cfg.deadProxyCi) failures.push('.github/workflows/ci.yml must bake HTTPS_PROXY=http://127.0.0.1:9');
   if (!cfg.deadProxyVitest) failures.push('crates/vox-gui/ui/vitest.config.ts must bake HTTPS_PROXY=http://127.0.0.1:9');
+  if (!cfg.ciRunsScopeHookTests) failures.push('.github/workflows/ci.yml linux job must run scripts/ci/test-scope-hook.test.mjs');
   if (report.inventory.rustStaticGrepStandalone > 0) {
     failures.push(
       `Found ${report.inventory.rustStaticGrepStandalone} standalone static-grep test binaries in crates/*/tests/ (consolidate into static_contracts.rs or vox-arch-check)`,

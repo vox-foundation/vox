@@ -1,6 +1,7 @@
 ---
 description: Prevent use of retired Vox crates, env vars, and API symbols
-alwaysApply: true
+globs: ["crates/**/*.rs", "crates/**/*.ts", "crates/**/*.tsx", "examples/**/*.vox"]
+alwaysApply: false
 ---
 # Retired surfaces (LLM Guard)
 

@@ -3,7 +3,7 @@
   "hooks": {
     "preToolUse": [
       {
-        "matcher": "Shell",
+        "matcher": "Shell|Bash|mcp__.*__(ctx_)?shell",
         "command": "node scripts/ci/test-scope-hook.mjs"
       }
     ]

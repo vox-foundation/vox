@@ -46,7 +46,7 @@ a bundle id defined in `catalog.toml`. `minimal` maps to `vox-base` ("bare host
 binary, no plugins") because a language-only audience must not get a plugin
 host; `default` maps to `vox-fullstack` ("default developer experience with all
 built-in skill plugins"); `full` maps to `vox-dev` ("contributor / power-user
-development environment"). `crates/vox-cli/tests/distribution_tier_bundle_xref.rs`
+development environment"). `crates/vox-cli/tests/static_contracts/distribution_tier_bundle_xref.rs`
 asserts every tier's `bundle` resolves via `vox_plugin_catalog::bundle_resolved`,
 so the two files cannot drift apart silently. This decision is recorded in
 `docs/superpowers/plans/2026-09-05-00-INDEX.md` §2.1 and is binding: neither

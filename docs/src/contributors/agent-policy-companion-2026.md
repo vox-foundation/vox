@@ -21,7 +21,7 @@ Normative rules and non-negotiable invariants live in [AGENTS.md](../../../AGENT
 
 Tracked generated artifacts are marked `linguist-generated`/`-diff` in `.gitattributes`, collapsing in GitHub and local diffs (`docs/src/**/*.generated.md`, `contracts/reports/gui-surface-{coverage,registry}.v1.json`, `crates/vox-cli/tests/fixtures/command_catalog_paths_baseline.txt`, and `Cargo.lock`). Starlight-generated files (`docs/src/SUMMARY.md`, `docs/src/feed.xml`, `docs/src/architecture/architecture-index.md`) are `.gitignore`d. When reviewing a diff, read generator inputs rather than regenerated output, and let CI's `ssot-autoregen` job regenerate mechanical drift on PRs rather than opening post-merge fixup commits.
 
-For documentation governance and KB taxonomy rules, see [Documentation governance](documentation-governance.md) and [How Vox documentation works](../architecture/docs-system-ssot.md).
+For documentation governance and KB taxonomy rules, see [Documentation governance](documentation-governance.md) and [How Vox documentation works](../architecture/docs-system-ssot.md). Note: LLM-authored pages must set `authorship: "llm-assisted"` / `"llm-generated"` with `authorship_model` and must never fabricate `human_attested_by` or set `training_eligible: true` without human review.
 
 ## Cryptography provider background
 
@@ -41,7 +41,7 @@ Two concerns are separated under [Cryptography SSOT](../architecture/cryptograph
 Automation lives in `.vox` scripts executed via `vox run` (type-checked, cross-platform, `vox.script.*` telemetry, free from shell approval friction):
 
 | Need | Command | Notes |
-|---|---|---|
+| --- | --- | --- |
 | Pure computation | `vox run --interp scripts/foo.vox` | Interpreter isolation; no compile |
 | Script-shaped (default) | `vox run scripts/foo.vox` | Interpreter + repeatable `--caps` |
 | Native compile (opt-in) | `vox run --mode script scripts/foo.vox` | Requires cargo + rustc |
@@ -62,7 +62,7 @@ Derived from auditing `fix()` history (tracked in [Detector coverage ledger](det
 ## PR review, CodeRabbit, and CI workflow notes
 
 - **CodeRabbit free tier:** Runs on demand (`@coderabbitai review` once when ready) on PRs with `<= 100` changed files; skipped on larger PRs. Always self-review every hunk before merge, verify security guards by mutation testing, and inspect committed objects (`git show <sha>:<path>`) rather than trusting a dirty/parallel working tree.
-- **CI architecture:** `ci.yml` gates PRs via `Check, Build, and Test (Rust)` (`linux`, sharded `tests` under `ci-gate`, and conditional `ui` with `typecheck` + Vitest coverage + Playwright). Local development verifies touched crates only (`cargo check -p <crate>`, `cargo nextest run -p <crate>`, `cargo clippy -p <crate> -- -D warnings`, `pnpm --dir crates/vox-gui/ui exec vitest related <files> --run`, and `vox ci pre-push`), while hosted CI runs workspace suites and nightly runs `llvm-cov`. Full tier details live in [Local CI parity (pre-push)](local-ci-pre-push.md) and [CI runner contract](../ci/runner-contract.md).
+- **CI architecture & caching:** `ci.yml` gates PRs via `Check, Build, and Test (Rust)` (`linux`, sharded `tests` under `ci-gate`, and conditional `ui` with `typecheck` + Vitest coverage + Playwright). Workflow jobs are capped at 30 min (PR/merge_group) and 180 min (nightly) via `workflow-policy-guard`, require `concurrency:` with `cancel-in-progress: true` (`workflow-concurrency-guard`), and restrict `Swatinem/rust-cache`, `actions/cache`, and `setup-node` writes strictly to `main` (`vox ci cache-key-lint`) to protect the 10 GB LRU budget. Never quarantine PR failures into `ci-gate`. Local development verifies touched crates only (`cargo check -p <crate>`, `cargo nextest run -p <crate>`, `cargo clippy -p <crate> -- -D warnings`, `pnpm --dir crates/vox-gui/ui exec vitest related <files> --run`, and `vox ci pre-push`), while hosted CI runs workspace suites and nightly runs `llvm-cov`. Full tier details live in [Local CI parity (pre-push)](local-ci-pre-push.md) and [CI runner contract](../ci/runner-contract.md).
 
 ## Vox language enforcement rules
 
@@ -75,11 +75,7 @@ Applied to `.vox` files and enforced by `vox stub-check` and runtime checks ([La
 
 ## Retired Surfaces (Reference)
 
-Do not reintroduce retired symbols, crates, syntax, or env vars ([Retired symbols SSOT](../../../contracts/documentation/retired-symbols.v1.yaml)):
-
-- Crates: `vox-dei` -> `vox-orchestrator`; `vox-ars` -> `vox-openclaw-runtime`; `vox-ludus` -> `vox-gamify`; `vox-lexer`/`vox-parser`/`vox-hir`/`vox-typeck` -> `vox-compiler`; `crates/vox-dashboard` -> `crates/vox-gui`; `crates/vox-oratio` -> `crates/vox-speech`; `vox-dei-shim` -> `vox-research-shim`; `vox-bootstrap` -> `voxup`.
-- Tools & APIs: legacy `KbStore`/`KbRouter`/CRUD `vox_kb_*` tools -> `vox_kb_search` / `vox_kb_get` / `vox_kb_cite` + `kb_findings`; `recall()`/`recall_async()` -> `MemoryManager::lookup_fact_by_key`; `TURSO_URL` / `VOX_TURSO_URL` / `VOX_TURSO_TOKEN` -> `VOX_DB_URL` / `VOX_DB_TOKEN`.
-- Syntax & Execution: `@component fn Name()` -> `component Name() {}`; `@endpoint(...) fn` -> bare `server` / `query` / `mutation`; `@py.import` removed; `@native` -> `@place(native)`; `@capacitor/*` -> `@tauri-apps/plugin-*`; `vox-sherpa-transcribe` -> `vox-tauri-stt`; `wasm`/`gvisor`/`microvm` / `script-wasi` / `ProbeOnlyExecutor` / `MicroVmRuntime` -> interpreter `vox run` + `--caps`; `Qwen 2.5` -> `Qwen 3+` / `Qwen 3.5`.
+Do not reintroduce retired crates, syntax, tools, or environment variables. The authoritative machine-enforced registry lives in [Retired symbols SSOT](../../../contracts/documentation/retired-symbols.v1.yaml), with a concise session-critical summary in [`AGENTS.md`](../../../AGENTS.md#retired-surfaces) and enforcement via `vox ci retired-symbol-check`. When marking vestigial migration shims that must remain temporarily, annotate them with `// vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="..." canonical="..."` (`vox ci retirement-audit`).
 
 ## Build broker and multi-repository federation
 

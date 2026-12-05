@@ -7,24 +7,24 @@
 use serial_test::serial;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
+use tokio::sync::{Mutex, MutexGuard};
 use vox_cli::commands::pm::{self, PmCli};
 use vox_cli::commands::{add, lock, remove, sync, update};
 use vox_db::VoxDb;
 use vox_package::lockfile::PackageSource;
 use vox_package::{DownloadResponse, Lockfile, SemVer, content_hash};
 
-static PM_WORKDIR_GUARD: Mutex<()> = Mutex::new(());
+static PM_WORKDIR_GUARD: Mutex<()> = Mutex::const_new(());
 
 struct Pushd<'a> {
     previous: std::path::PathBuf,
-    _guard: std::sync::MutexGuard<'a, ()>,
+    _guard: MutexGuard<'a, ()>,
 }
 
 impl<'a> Pushd<'a> {
-    fn new(dir: &Path, guard: std::sync::MutexGuard<'a, ()>) -> Self {
+    fn new(dir: &Path, guard: MutexGuard<'a, ()>) -> Self {
         let previous = std::env::current_dir().expect("cwd");
         std::env::set_current_dir(dir).expect("chdir fixture");
         Self {
@@ -104,7 +104,7 @@ async fn seed_pm_local_index(root: &Path, name: &str, version: &str, artifact: &
 #[tokio::test]
 #[serial(pm_workdir)]
 async fn pm_path_dep_lock_sync_update_round_trip() {
-    let g = PM_WORKDIR_GUARD.lock().unwrap();
+    let g = PM_WORKDIR_GUARD.lock().await;
     let tmp = tempfile::tempdir().unwrap();
     prepare_sidecar(tmp.path());
 
@@ -149,7 +149,7 @@ async fn pm_path_dep_lock_sync_update_round_trip() {
 #[tokio::test]
 #[serial(pm_workdir)]
 async fn pm_lock_locked_rejects_stale_lock() {
-    let g = PM_WORKDIR_GUARD.lock().unwrap();
+    let g = PM_WORKDIR_GUARD.lock().await;
     let tmp = tempfile::tempdir().unwrap();
     let _ = prepare_sidecar(tmp.path());
     let root = tmp.path().join("proj2");
@@ -177,7 +177,7 @@ async fn pm_lock_locked_rejects_stale_lock() {
 #[tokio::test]
 #[serial(pm_workdir)]
 async fn pm_registry_sync_downloads_locked_artifact() {
-    let g = PM_WORKDIR_GUARD.lock().unwrap();
+    let g = PM_WORKDIR_GUARD.lock().await;
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("regproj");
     fs::create_dir_all(&root).unwrap();
@@ -217,7 +217,7 @@ async fn pm_registry_sync_downloads_locked_artifact() {
 #[tokio::test]
 #[serial(pm_workdir)]
 async fn pm_registry_sync_frozen_matches_manifest_after_lock() {
-    let g = PM_WORKDIR_GUARD.lock().unwrap();
+    let g = PM_WORKDIR_GUARD.lock().await;
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("frozenproj");
     fs::create_dir_all(&root).unwrap();
@@ -247,7 +247,7 @@ async fn pm_registry_sync_frozen_matches_manifest_after_lock() {
 #[tokio::test]
 #[serial(pm_workdir)]
 async fn pm_cli_mirror_indexes_artifact() {
-    let g = PM_WORKDIR_GUARD.lock().unwrap();
+    let g = PM_WORKDIR_GUARD.lock().await;
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("mirrorcli");
     fs::create_dir_all(&root).unwrap();
@@ -275,7 +275,7 @@ async fn pm_cli_mirror_indexes_artifact() {
 #[tokio::test]
 #[serial(pm_workdir)]
 async fn pm_cli_mirror_from_registry_stub() {
-    let g = PM_WORKDIR_GUARD.lock().unwrap();
+    let g = PM_WORKDIR_GUARD.lock().await;
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("mirrorfromreg");
     fs::create_dir_all(&root).unwrap();

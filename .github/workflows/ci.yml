@@ -81,6 +81,9 @@ jobs:
       - name: Test health & Hourglass gate
         run: node scripts/ci/test-health.mjs --check
 
+      - name: Cross-harness scope hook unit tests
+        run: node --test scripts/ci/test-scope-hook.test.mjs
+
       - name: Job-matrix change flags (ci-changes)
         id: ci_changes
         shell: bash

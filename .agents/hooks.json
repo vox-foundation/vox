@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "run_command",
+        "matcher": "run_command|ctx_shell|shell|ctx_execute|mcp__.*__(ctx_)?shell|call_mcp_tool",
         "hooks": [
           {
             "type": "command",

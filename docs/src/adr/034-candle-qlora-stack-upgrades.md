@@ -37,7 +37,7 @@ The dedicated upgrade train found the stack **already unified**, so it made no s
 
 Evidence:
 
-- `crates/vox-cli/tests/ml_dependency_health.rs` reads locked `cargo metadata` and fails if more than one version of any of these crates resolves.
+- `crates/vox-cli/tests/it/ml_dependency_health.rs` reads locked `cargo metadata` and fails if more than one version of any of these crates resolves.
 - `vox ci cuda-features` / `vox ci cuda-release-build` were repaired to target the current owners, `vox-plugin-speech` and `vox-ml-cli`.
 - `nightly.yml`'s fail-closed `ml-cuda-health` job (`ubuntu-latest`, pinned CUDA 12.6.3 toolkit, `CUDA_COMPUTE_CAP=80`) passed: [run 36821415478](https://github.com/vox-foundation/vox/actions/runs/36821415478) at head SHA `bc3214504f981e31817da3d9b4dbeae1b6cb0892`.
 

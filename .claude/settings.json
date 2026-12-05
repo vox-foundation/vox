@@ -26,7 +26,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash|mcp__lean-ctx__ctx_shell",
+        "matcher": "Bash|mcp__.*__(ctx_)?shell",
         "hooks": [
           {
             "type": "command",
