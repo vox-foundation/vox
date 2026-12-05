@@ -765,7 +765,7 @@ jobs:
         # Forbids `_ => String::new()` / `_ => "".to_string()` in HIR emitters.
         # Each unsupported (Feature, Target) cell must use unsupported_diagnostic()
         # to derive a code+message from the parity matrix. See §3.3 of the SSOT.
-        run: cargo nextest run -p vox-compiler --test parity_grep_gate
+        run: cargo nextest run -p vox-compiler --test static_contracts
         timeout-minutes: 90
         if: ${{ !cancelled() }}
 

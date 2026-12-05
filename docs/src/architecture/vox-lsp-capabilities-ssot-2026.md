@@ -39,7 +39,7 @@ sort_order: 6
 
 ## Integration coverage (2026-05-11)
 
-Automated exercises live in [`crates/vox-integration-tests/tests/lsp_capabilities_test.rs`](../../../crates/vox-integration-tests/tests/lsp_capabilities_test.rs) — asserts advertised capabilities vs absent document formatting, plus semantic tokens, completions, hover, symbols, code lenses, and quick-fix extraction.
+Automated exercises live in [`crates/vox-integration-tests/tests/it/lsp_capabilities_test.rs`](../../../crates/vox-integration-tests/tests/it/lsp_capabilities_test.rs) — asserts advertised capabilities vs absent document formatting, plus semantic tokens, completions, hover, symbols, code lenses, and quick-fix extraction.
 
 ## Next research steps
 
