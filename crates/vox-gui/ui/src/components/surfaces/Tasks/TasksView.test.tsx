@@ -42,8 +42,10 @@ vi.mock('../../../transport', async (importOriginal) => ({
   voxTransport: { listOrchestratorTasks: vi.fn().mockResolvedValue([]) },
 }));
 
-import { feedbackList, hopperList } from '../../../transport';
+import { feedbackList, hopperList, listenFeedbackChanged } from '../../../transport';
 import { TasksView } from './TasksView';
+import { TaskComposer } from './TaskComposer';
+import type { AttentionInbox } from '../../../hooks/useAttentionInbox';
 
 describe('TasksView', () => {
   beforeEach(() => {
@@ -262,5 +264,43 @@ describe('TasksView', () => {
     await waitFor(() => expect(invoke).toHaveBeenCalledWith('hopper_cancel', { itemId: 'task-1' }));
     await waitFor(() => expect(attention.refresh).toHaveBeenCalled());
     expect(hopperList).not.toHaveBeenCalled();
+  });
+
+  it('submits typed intent via TaskComposer onSubmit', () => {
+    const onSubmit = vi.fn();
+    render(<TaskComposer onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByPlaceholderText(/add a task/i), { target: { value: 'ship it' } });
+    fireEvent.click(screen.getByRole('button', { name: /add/i }));
+    expect(onSubmit).toHaveBeenCalledWith('ship it');
+  });
+
+  it('does not claim chat submissions land here, and says where rows really come from', () => {
+    const attention: AttentionInbox = {
+      approvals: [],
+      needsYou: [],
+      withheld: [],
+      blockedTasksCount: 0,
+      hopperTasks: [],
+      totalCount: 0,
+      refresh: vi.fn().mockResolvedValue(undefined),
+      resolveApproval: vi.fn().mockResolvedValue(undefined),
+      resolveFeedback: vi.fn().mockResolvedValue(undefined),
+    };
+    render(<TasksView attention={attention} />);
+    expect(screen.queryByText(/chat submissions land here/i)).toBeNull();
+    expect(screen.queryByText(/are not listed here yet/i)).toBeNull();
+    expect(screen.getByText(/tagged by origin/i)).toBeInTheDocument();
+    expect(screen.getByText(/hopper/i)).toBeInTheDocument();
+    expect(screen.getByText(/orchestrator task graph/i)).toBeInTheDocument();
+  });
+
+  it('mounts and unmounts without unhandled rejections when listenFeedbackChanged() rejects', async () => {
+    vi.mocked(hopperList).mockResolvedValueOnce([]);
+    vi.mocked(feedbackList).mockResolvedValueOnce({ needsYou: [], withheld: [] });
+    vi.mocked(listenFeedbackChanged).mockRejectedValueOnce(new Error('event bridge unavailable'));
+    const { unmount } = render(<TasksView />);
+    await waitFor(() => expect(screen.getByText('Tasks')).toBeInTheDocument());
+    unmount();
+    await Promise.resolve();
   });
 });

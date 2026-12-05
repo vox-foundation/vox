@@ -30,14 +30,8 @@ test.describe('IPC-failure degradation', () => {
       await page.goto('/');
       await page.waitForSelector('nav', { timeout: 15_000 });
       await expect(page.getByTestId('active-surface')).toHaveAttribute('data-view', view);
-      // Short bounded settle so async uncaught rejections have time to surface
-      // before assertion 1 (the affordance check below is auto-retrying and
-      // needs no sleep).
-      await page.waitForTimeout(1200);
 
-      // 1. Failures are HANDLED — no uncaught exceptions/rejections.
-      expect(pageErrors, `[${view}] uncaught page errors:\n${pageErrors.join('\n')}`).toEqual([]);
-      // 2. Not blank: the page body renders substantive content (shell + surface chrome).
+      // 1. Not blank: the page body renders substantive content (shell + surface chrome).
       const bodyText = (await page.locator('body').innerText()).trim();
       expect(bodyText.length, `[${view}] rendered blank on IPC failure`).toBeGreaterThan(0);
       // 3. Visible error affordance attributable to THIS surface. Scoped to the
@@ -60,6 +54,8 @@ test.describe('IPC-failure degradation', () => {
           { timeout: 10_000, message: `[${view}] no visible error affordance` },
         )
         .toBeGreaterThan(0);
+      // 3. Failures are HANDLED — no uncaught exceptions/rejections after error affordance renders.
+      expect(pageErrors, `[${view}] uncaught page errors:\n${pageErrors.join('\n')}`).toEqual([]);
       await ctx.close();
     });
   }

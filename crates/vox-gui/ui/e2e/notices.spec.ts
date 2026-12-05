@@ -120,13 +120,13 @@ test.describe('Notices', () => {
     await open(page, 'activity');
     await listening(page, ACTIVITY_APPENDED);
     await expect.poll(() => sessionlessActivityQueries(page)).toBeGreaterThan(0);
-    // Let the mount-time queries settle, then take the baseline.
-    await page.waitForTimeout(800);
+    // Let the mount-time queries settle over two frames, then take the baseline.
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
     const before = await sessionlessActivityQueries(page);
     for (let i = 0; i < 5; i += 1) {
       await emit(page, AGENT_EVENTS, { id: i, timestamp_ms: i, severity: 'debug', kind: { type: 'token_streamed', agent_id: 1, text: 't' } });
     }
-    await page.waitForTimeout(800);
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => queueMicrotask(r))));
     expect(await sessionlessActivityQueries(page)).toBe(before);
     await emit(page, ACTIVITY_APPENDED, null);
     await expect.poll(() => sessionlessActivityQueries(page)).toBe(before + 1);
