@@ -29,6 +29,8 @@ function parseArgs(argv) {
     fullWallS: null,
     linesPct: null,
     minScore: null,
+    uiV8Dir: null,
+    minUiLines: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -40,6 +42,8 @@ function parseArgs(argv) {
     else if (a === '--full-wall-s' && argv[i + 1]) opts.fullWallS = Number(argv[++i]);
     else if (a === '--lines-pct' && argv[i + 1]) opts.linesPct = Number(argv[++i]);
     else if (a === '--min-score' && argv[i + 1]) opts.minScore = Number(argv[++i]);
+    else if (a === '--ui-v8-dir' && argv[i + 1]) opts.uiV8Dir = argv[++i];
+    else if (a === '--min-ui-lines' && argv[i + 1]) opts.minUiLines = Number(argv[++i]);
   }
   if (!opts.census && !opts.json && !opts.check) opts.census = true;
   return opts;
@@ -108,7 +112,7 @@ function isPureStaticGrepRust(txt, relPath) {
   const hasIncludeOrRead = /include_str!|read_to_string|read_utf8_path_capped/.test(txt);
   if (!hasIncludeOrRead) return false;
   const hasRuntimeDomain =
-    /\b(vox_diagram|vox_compiler|vox_codegen|vox_db|vox_orchestrator|vox_eval|vox_corpus|vox_populi|vox_search|vox_workflow_runtime|vox_actor_runtime|vox_cli::commands|vox_cli::frontend|vox_cli_ci|vox_grammar_export|vox_code_audit|vox_publisher|vox_scientia|vox_doc_pipeline|vox_kb_facets)::|Command::new|tokio::|async fn |TempDir|tempdir\(|std::fs::write\(|proptest!|insta::assert/.test(
+    /\b(vox_diagram|vox_compiler|vox_codegen|vox_db|vox_orchestrator|vox_orchestrator_mcp|vox_eval|vox_corpus|vox_populi|vox_search|vox_workflow_runtime|vox_actor_runtime|vox_cli::commands|vox_cli::frontend|vox_cli_ci|vox_cli_core|vox_grammar_export|vox_code_audit|vox_publisher|vox_scientia|vox_doc_pipeline|vox_kb_facets|vox_config|vox_orchestrator_queue|vox_arch_check|vox_plugin_host|vox_speech|vox_integration_tests)::|Command::new|tokio::|async fn |TempDir|tempdir\(|fs::write\(|proptest!|insta::assert/.test(
       txt,
     );
   return !hasRuntimeDomain;
@@ -252,7 +256,8 @@ function scanConfigInvariants() {
   const pwCfg = readSafe(pwCfgPath);
   const covGates = readSafe(covGatesPath);
 
-  const ciGateSection = nextest.split('[profile.ci-gate]')[1] || '';
+  const ciGateMatch = nextest.match(/^\[profile\.ci-gate\][\s\S]*/m);
+  const ciGateSection = ciGateMatch ? ciGateMatch[0] : '';
   const nextestRetriesZero = /\bretries\s*=\s*0\b/.test(ciGateSection);
   const vitestRetriesZero = /\bretry\s*:\s*0\b|\bretries\s*:\s*0\b/.test(vitestCfg);
   const pwRetriesZero = /\bretries\s*:\s*0\b/.test(pwCfg) && !/retries:\s*process\.env\.CI\s*\?\s*[1-9]/.test(pwCfg);
@@ -262,7 +267,7 @@ function scanConfigInvariants() {
   const otherQuarantined =
     quarantineMatch && /golden_behavioral_gate/.test(quarantineMatch[1]) ? 1 : 0;
 
-  const deadProxyNextest = /HTTPS_PROXY\s*=\s*"http:\/\/127\.0\.0\.1:9"/.test(nextest);
+  const deadProxyNextest = /HTTPS_PROXY\s*=\s*"?http:\/\/127\.0\.0\.1:9"?/.test(nextest);
   const deadProxyCi = /HTTPS_PROXY:\s*"?http:\/\/127\.0\.0\.1:9"?/.test(ciYml);
   const deadProxyVitest = /127\.0\.0\.1:9/.test(vitestCfg);
 
@@ -273,7 +278,10 @@ function scanConfigInvariants() {
 
   const ciRunsTestHealth = /test-health\.mjs\s+--check/.test(ciYml);
   const ciHasMergeQueueOrPush = /\b(merge_group|push)\b/.test(ciYml);
-  const ciHasUiCoverageFloor = /--coverage/.test(ciYml) || /coverage/.test(vitestCfg);
+  const ciHasUiCoverageFloor =
+    (/--coverage|NODE_V8_COVERAGE|--min-ui-lines/.test(ciYml) && /coverage\s*:/.test(vitestCfg)) ||
+    /thresholds\s*:/.test(vitestCfg);
+  const hasCoverageInclude = /include\s*:\s*\[[^\]]*src\//.test(vitestCfg);
 
   // Check coverage-gates.toml baseline
   const baselineCovMatch = covGates.match(/workspace_min_lines_percent\s*=\s*([0-9.]+)/);
@@ -292,8 +300,67 @@ function scanConfigInvariants() {
     ciRunsTestHealth,
     ciHasMergeQueueOrPush,
     ciHasUiCoverageFloor,
+    hasCoverageInclude,
     configuredRustFloor,
   };
+}
+
+function measureUiV8Coverage(dir) {
+  if (!dir || !fs.existsSync(dir)) return null;
+  // V8 reports nested function ranges where the outer module wrapper has count>=1
+  // and uncalled inner functions have count=0. Overlay ranges sorted widest-first
+  // per URL so innermost range counts determine whether each byte was executed.
+  const fileFuncs = new Map();
+  const lengths = new Map();
+  for (const name of fs.readdirSync(dir)) {
+    if (!name.endsWith('.json')) continue;
+    let data;
+    try {
+      data = JSON.parse(readSafe(path.join(dir, name)));
+    } catch {
+      continue;
+    }
+    for (const entry of data.result || []) {
+      const url = entry.url || '';
+      if (
+        !url.includes('/crates/vox-gui/ui/src/') ||
+        /\.(test|spec)\.(ts|tsx)$/.test(url) ||
+        url.includes('test-setup.ts')
+      ) {
+        continue;
+      }
+      let maxEnd = lengths.get(url) || 0;
+      const list = fileFuncs.get(url) || [];
+      for (const fn of entry.functions || []) {
+        for (const r of fn.ranges || []) {
+          if (r.endOffset > maxEnd) maxEnd = r.endOffset;
+          list.push(r);
+        }
+      }
+      lengths.set(url, maxEnd);
+      fileFuncs.set(url, list);
+    }
+  }
+  let totalBytes = 0;
+  let coveredBytes = 0;
+  for (const [url, len] of lengths.entries()) {
+    if (len <= 0 || len > 5_000_000) continue;
+    const hit = new Uint8Array(len);
+    const ranges = (fileFuncs.get(url) || []).sort(
+      (a, b) => (b.endOffset - b.startOffset) - (a.endOffset - a.startOffset),
+    );
+    for (const r of ranges) {
+      const cs = Math.max(0, r.startOffset);
+      const ce = Math.min(len, r.endOffset);
+      const v = r.count > 0 ? 1 : 0;
+      hit.fill(v, cs, ce);
+    }
+    totalBytes += len;
+    let cov = 0;
+    for (let i = 0; i < len; i++) cov += hit[i];
+    coveredBytes += cov;
+  }
+  return totalBytes > 0 ? round1((100 * coveredBytes) / totalBytes) : null;
 }
 
 function buildCensus(opts) {
@@ -556,10 +623,11 @@ function buildCensus(opts) {
   );
 
   // Coverage
-  const linesPct = opts.linesPct ?? cfg.configuredRustFloor;
+  const uiV8Pct = measureUiV8Coverage(opts.uiV8Dir);
+  const linesPct = opts.linesPct ?? uiV8Pct ?? cfg.configuredRustFloor;
   const covLinePts = round1(10 * Math.min(1, linesPct / 70));
   const covFloorPts = cfg.ciHasUiCoverageFloor && cfg.configuredRustFloor >= 50 ? 3 : 0;
-  const covIncludePts = cfg.ciHasUiCoverageFloor ? 2 : 0;
+  const covIncludePts = cfg.ciHasUiCoverageFloor && cfg.hasCoverageInclude ? 2 : 0;
   const coverageScore = round1(covLinePts + covFloorPts + covIncludePts);
 
   // Determinism
@@ -633,6 +701,7 @@ function buildCensus(opts) {
       fastWallS,
       fullWallS,
       linesPct,
+      uiV8Pct,
     },
     configInvariants: cfg,
     score: {
@@ -730,6 +799,13 @@ function runCheck(report, opts) {
   }
   if (opts.minScore !== null && report.score.composite < opts.minScore) {
     failures.push(`Composite score ${report.score.composite} is below minimum ${opts.minScore}`);
+  }
+  if (opts.minUiLines !== null) {
+    if (report.timings.uiV8Pct === null) {
+      failures.push(`--min-ui-lines=${opts.minUiLines} requested, but no V8 coverage data found in --ui-v8-dir`);
+    } else if (report.timings.uiV8Pct < opts.minUiLines) {
+      failures.push(`UI V8 coverage ${report.timings.uiV8Pct}% is below minimum ${opts.minUiLines}%`);
+    }
   }
 
   if (failures.length > 0) {

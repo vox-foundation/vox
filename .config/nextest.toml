@@ -1,3 +1,11 @@
+experimental = ["setup-scripts"]
+
+[scripts.setup.dead_proxy_unix]
+command = 'sh -c "printf \"HTTPS_PROXY=http://127.0.0.1:9\nHTTP_PROXY=http://127.0.0.1:9\nNO_PROXY=127.0.0.1,localhost\n\" >> \"$NEXTEST_ENV\""'
+
+[scripts.setup.dead_proxy_win]
+command = 'cmd /C "echo HTTPS_PROXY=http://127.0.0.1:9>> %NEXTEST_ENV% & echo HTTP_PROXY=http://127.0.0.1:9>> %NEXTEST_ENV% & echo NO_PROXY=127.0.0.1,localhost>> %NEXTEST_ENV%"'
+
 [profile.default]
 retries = 2
 # Per-test hang detection (this cargo-nextest build does not accept profile-level `global-timeout`).
@@ -5,9 +13,17 @@ slow-timeout = { period = "60s", terminate-after = 3 }
 fail-fast = false
 
 [profile.ci]
-retries = 1
+retries = 0
 # llvm-cov / self-hosted runners: full `generate()` on large fixtures can exceed 240s wall time.
 slow-timeout = { period = "180s", terminate-after = 3 }
+
+[[profile.ci.scripts]]
+platform = { host = "cfg(unix)" }
+setup = "dead_proxy_unix"
+
+[[profile.ci.scripts]]
+platform = { host = "cfg(windows)" }
+setup = "dead_proxy_win"
 
 # ── Slow-test partition ──────────────────────────────────────────────────────
 #
@@ -47,18 +63,22 @@ slow-timeout = { period = "300s", terminate-after = 4 }
 # test, then delete its line here. nightly.yml keeps running them under `ci`.
 # Do not add to this list to make a PR green: a new failure is the PR's to fix.
 #
-# Remaining entry (2026-10-06):
-#   golden_behavioral_gate::golden_expect_blocks_match_interp_stdout spawns the
-#   `vox` binary (target/debug/vox or VOX_BIN) and fails loud when it is absent.
-#   A `tests` shard builds only its own `-p` crates' bins, and vox-integration-
-#   tests depends on vox-cli as a library, so the binary exists only when vox-cli
-#   lands in the same shard. It passes whenever the binary exists, including
-#   nightly's full-workspace run. Remove this line once the shard builds `vox`
-#   first (ci.yml) or the gate runs the interpreter in-process.
+# Remaining entries (2026-10-06):
+#   Resolved in v9.10 (https://github.com/vox-foundation/vox/issues/569):
+#   `linux` now uploads `target/debug/vox` as an artifact downloaded by every `tests`
+#   shard, so `golden_behavioral_gate::golden_expect_blocks_match_interp_stdout` runs
+#   un-quarantined under `ci-gate`.
 [profile.ci-gate]
-retries = 1
+retries = 0
 slow-timeout = { period = "180s", terminate-after = 3 }
 default-filter = '''not (
     (binary_id(=vox-codegen::emit_compile_harness) | (binary_id(=vox-workflow-runtime::adr021_parity) & test(/^generated_binary_/)) | (binary_id(=vox-codegen::emission_ladder_test) & (test(/_compiles_as_rust_script$/) | test(=ladder_contract_drives_each_fixture_target))) | binary_id(=vox-cli-tests::build_e2e) | binary_id(=vox-config::trybuild) | binary_id(=vox-cli-tests::workflow_runtime_no_db))
-  | (binary_id(=vox-integration-tests::golden_behavioral_gate) & test(=golden_expect_blocks_match_interp_stdout))
 )'''
+
+[[profile.ci-gate.scripts]]
+platform = { host = "cfg(unix)" }
+setup = "dead_proxy_unix"
+
+[[profile.ci-gate.scripts]]
+platform = { host = "cfg(windows)" }
+setup = "dead_proxy_win"
