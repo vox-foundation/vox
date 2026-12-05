@@ -16,6 +16,27 @@ async fn main() {
     let do_ai = a.iter().any(|x| x == "--ai");
     let ux_mode = a.iter().any(|x| x == "--ux-mode");
 
+    // Model-selection eval (paid: one call per case). Unlike the review, this
+    // exits 1 on a failing model so it can be scripted across candidates.
+    if let Some(spec) = get("--eval") {
+        let cfg_model = get("--model")
+            .unwrap_or_else(|| vox_config::model_defaults::VISUAL_REVIEW[0].to_string());
+        match vox_orchestrator_mcp::visus_review::eval::run_eval(Path::new(&spec), &cfg_model).await
+        {
+            Ok(score) => {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&score).unwrap_or_default()
+                );
+                std::process::exit(if score.passed { 0 } else { 1 });
+            }
+            Err(e) => {
+                eprintln!("gui-visual-review --eval: {e}");
+                std::process::exit(2);
+            }
+        }
+    }
+
     if let Some(bundle_dir) = get("--bundle") {
         let default_cache = if ux_mode {
             "contracts/reports/gui-visual-review/bundle-ux-cache.v1.json"

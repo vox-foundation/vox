@@ -93,10 +93,10 @@ defaults:
     verified_on: "2026-10-18"
   - role: visual_review
     models:
+      - "~anthropic/claude-haiku-latest"
       - "~google/gemini-flash-latest"
-      - "~google/gemini-pro-latest"
-    rationale: "GUI visual review vision-model preference, first vision-capable wins (moved from visual-review.config.v1.json model_preference)."
-    verified_on: "2026-10-30 (live OpenRouter ~alias list)"
+    rationale: "GUI visual review vision-model preference, first vision-capable wins. Haiku-class ($0.10/$0.50 per M tokens) replaced ~google/gemini-flash-latest, which now resolves to Gemini 4 Hydrogen ($1.50/$7.50 per M; ~$0.65/day nightly in 2026-11). Not yet scored on contracts/eval/gui-visual-review/cases.v1.json (the account had no credit on 2026-11-28): run that eval before trusting it. No Gemini flash-lite ~alias exists, so none is pinned."
+    verified_on: "2026-11-28 (live OpenRouter ~alias list; eval pending)"
   - role: visual_review_escalation
     model: "~anthropic/claude-opus-latest"
     rationale: "GUI visual review escalation model (moved from visual-review.config.v1.json escalation_model)."
