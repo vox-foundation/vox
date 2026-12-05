@@ -126,5 +126,15 @@ describe('layoutTown', () => {
     expect(Object.keys(layout.byPath)).toHaveLength(5000);
     expect(layout.districts).toHaveLength(100);
     expect(layout.roads).toHaveLength(layout.grid.w * layout.grid.h);
+    for (let i = 0; i < layout.districts.length; i++) {
+      const a = layout.districts[i];
+      for (let j = i + 1; j < layout.districts.length; j++) {
+        const b = layout.districts[j];
+        const separated = a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0;
+        expect(separated).toBe(true);
+      }
+    }
+    const repeat = layoutTown(big, new Set());
+    expect(repeat).toEqual(layout);
   });
 });

@@ -341,9 +341,9 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm typecheck
-          mkdir -p /tmp/vox-ui-v8
-          HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 NO_PROXY=127.0.0.1,localhost NODE_V8_COVERAGE=/tmp/vox-ui-v8 pnpm test
-          node ../../../scripts/ci/test-health.mjs --check --ui-v8-dir /tmp/vox-ui-v8 --min-ui-lines 50
+          mkdir -p /tmp/vox-ui-cov
+          HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 NO_PROXY=127.0.0.1,localhost pnpm exec vitest run --coverage --coverage.reporter=json-summary --coverage.reportsDirectory=/tmp/vox-ui-cov
+          node ../../../scripts/ci/test-health.mjs --check --ui-v8-dir /tmp/vox-ui-cov --min-ui-lines 50
           # v5.5: knip dual-pass against locked local knip (no dlx)
           pnpm run knip:files
           pnpm run knip:exports

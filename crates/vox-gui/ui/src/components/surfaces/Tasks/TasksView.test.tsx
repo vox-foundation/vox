@@ -301,6 +301,6 @@ describe('TasksView', () => {
     const { unmount } = render(<TasksView />);
     await waitFor(() => expect(screen.getByText('Tasks')).toBeInTheDocument());
     unmount();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
   });
 });

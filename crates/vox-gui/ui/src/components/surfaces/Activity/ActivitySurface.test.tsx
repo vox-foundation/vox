@@ -55,6 +55,6 @@ describe('ActivitySurface', () => {
     const { unmount } = render(<ActivitySurface pushToast={() => {}} />);
     await waitFor(() => expect(screen.getByText(/agent activity timeline/i)).toBeInTheDocument());
     unmount();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
   });
 });

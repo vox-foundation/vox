@@ -16,8 +16,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 
-const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
 function parseArgs(argv) {
   const opts = {
@@ -30,6 +32,7 @@ function parseArgs(argv) {
     linesPct: null,
     minScore: null,
     uiV8Dir: null,
+    uiCovSummary: null,
     minUiLines: null,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -43,6 +46,7 @@ function parseArgs(argv) {
     else if (a === '--lines-pct' && argv[i + 1]) opts.linesPct = Number(argv[++i]);
     else if (a === '--min-score' && argv[i + 1]) opts.minScore = Number(argv[++i]);
     else if (a === '--ui-v8-dir' && argv[i + 1]) opts.uiV8Dir = argv[++i];
+    else if (a === '--ui-cov-summary' && argv[i + 1]) opts.uiCovSummary = argv[++i];
     else if (a === '--min-ui-lines' && argv[i + 1]) opts.minUiLines = Number(argv[++i]);
   }
   if (!opts.census && !opts.json && !opts.check) opts.census = true;
@@ -243,6 +247,20 @@ function classifyPlaywrightSpec(txt, relPath) {
   return { tier: 'Top', rating, cases, asserts, sleeps, isReview };
 }
 
+function extractTomlProfile(toml, profileName) {
+  const escaped = profileName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`^\\[profile\\.${escaped}\\][^\\S\\n]*\\n([\\s\\S]*?)(?=^\\[(?!\\[)|$(?![\\s\\S]))`, 'm');
+  const m = toml.match(re);
+  return m ? m[1] : '';
+}
+
+function extractYamlJob(yml, jobName) {
+  const escaped = jobName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`^  ${escaped}:[^\\S\\n]*\\n([\\s\\S]*?)(?=^  [a-zA-Z0-9_-]+:|$(?![\\s\\S]))`, 'm');
+  const m = yml.match(re);
+  return m ? m[1] : '';
+}
+
 function scanConfigInvariants() {
   const nextestPath = path.join(REPO_ROOT, '.config', 'nextest.toml');
   const ciYmlPath = path.join(REPO_ROOT, '.github', 'workflows', 'ci.yml');
@@ -256,19 +274,24 @@ function scanConfigInvariants() {
   const pwCfg = readSafe(pwCfgPath);
   const covGates = readSafe(covGatesPath);
 
-  const ciGateMatch = nextest.match(/^\[profile\.ci-gate\][\s\S]*/m);
-  const ciGateSection = ciGateMatch ? ciGateMatch[0] : '';
-  const nextestRetriesZero = /\bretries\s*=\s*0\b/.test(ciGateSection);
+  const ciSection = extractTomlProfile(nextest, 'ci');
+  const ciGateSection = extractTomlProfile(nextest, 'ci-gate');
+  const nextestRetriesZero =
+    /\bretries\s*=\s*0\b/.test(ciSection) && /\bretries\s*=\s*0\b/.test(ciGateSection);
   const vitestRetriesZero = /\bretry\s*:\s*0\b|\bretries\s*:\s*0\b/.test(vitestCfg);
   const pwRetriesZero = /\bretries\s*:\s*0\b/.test(pwCfg) && !/retries:\s*process\.env\.CI\s*\?\s*[1-9]/.test(pwCfg);
 
-  const goldenQuarantined = /golden_behavioral_gate/.test(ciGateSection);
   const quarantineMatch = ciGateSection.match(/default-filter\s*=\s*'''([\s\S]*?)'''/);
-  const otherQuarantined =
-    quarantineMatch && /golden_behavioral_gate/.test(quarantineMatch[1]) ? 1 : 0;
+  const defaultFilter = quarantineMatch ? quarantineMatch[1] : '';
+  const goldenQuarantined = /golden_behavioral_gate/.test(defaultFilter);
+  const otherQuarantined = goldenQuarantined ? 1 : 0;
 
   const deadProxyNextest = /HTTPS_PROXY\s*=\s*"?http:\/\/127\.0\.0\.1:9"?/.test(nextest);
-  const deadProxyCi = /HTTPS_PROXY:\s*"?http:\/\/127\.0\.0\.1:9"?/.test(ciYml);
+  const linuxJob = extractYamlJob(ciYml, 'linux');
+  const testsJob = extractYamlJob(ciYml, 'tests');
+  const uiJob = extractYamlJob(ciYml, 'ui');
+  const hasDeadProxy = (txt) => /HTTPS_PROXY[:=]\s*"?http:\/\/127\.0\.0\.1:9"?/.test(txt);
+  const deadProxyCi = hasDeadProxy(linuxJob) && hasDeadProxy(testsJob) && hasDeadProxy(uiJob);
   const deadProxyVitest = /127\.0\.0\.1:9/.test(vitestCfg);
 
   const sharedVoxArtifact =
@@ -276,10 +299,11 @@ function scanConfigInvariants() {
     ciYml.includes('vox') &&
     ciYml.includes('download-artifact');
 
-  const ciRunsTestHealth = /test-health\.mjs\s+--check/.test(ciYml);
+  const ciRunsTestHealth = /test-health\.mjs\s+--check/.test(linuxJob) && /test-health\.mjs\s+--check/.test(uiJob);
   const ciHasMergeQueueOrPush = /\b(merge_group|push)\b/.test(ciYml);
   const ciHasUiCoverageFloor =
-    (/--coverage|NODE_V8_COVERAGE|--min-ui-lines/.test(ciYml) && /coverage\s*:/.test(vitestCfg)) ||
+    ((/--coverage\b/.test(uiJob) && /--min-ui-lines\b/.test(uiJob)) || /NODE_V8_COVERAGE/.test(uiJob)) &&
+    /coverage\s*:/.test(vitestCfg) &&
     /thresholds\s*:/.test(vitestCfg);
   const hasCoverageInclude = /include\s*:\s*\[[^\]]*src\//.test(vitestCfg);
 
@@ -305,11 +329,28 @@ function scanConfigInvariants() {
   };
 }
 
-function measureUiV8Coverage(dir) {
-  if (!dir || !fs.existsSync(dir)) return null;
-  // V8 reports nested function ranges where the outer module wrapper has count>=1
-  // and uncalled inner functions have count=0. Overlay ranges sorted widest-first
-  // per URL so innermost range counts determine whether each byte was executed.
+function measureUiV8Coverage(dir, summaryFile = null) {
+  const candidates = [];
+  if (summaryFile) candidates.push(summaryFile);
+  if (dir && fs.existsSync(dir)) {
+    const stat = fs.statSync(dir);
+    if (stat.isFile()) candidates.push(dir);
+    else if (stat.isDirectory()) candidates.push(path.join(dir, 'coverage-summary.json'));
+  }
+  for (const cand of candidates) {
+    if (!cand || !fs.existsSync(cand)) continue;
+    try {
+      const parsed = JSON.parse(readSafe(cand));
+      const pct = parsed?.total?.lines?.pct;
+      if (typeof pct === 'number' && Number.isFinite(pct)) {
+        return round1(pct);
+      }
+    } catch {
+      // fall through to next candidate
+    }
+  }
+  if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return null;
+  // Fallback for raw V8 inspector JSON files when coverage-summary.json is absent.
   const fileFuncs = new Map();
   const lengths = new Map();
   for (const name of fs.readdirSync(dir)) {
@@ -623,7 +664,7 @@ function buildCensus(opts) {
   );
 
   // Coverage
-  const uiV8Pct = measureUiV8Coverage(opts.uiV8Dir);
+  const uiV8Pct = measureUiV8Coverage(opts.uiV8Dir, opts.uiCovSummary);
   const linesPct = opts.linesPct ?? uiV8Pct ?? cfg.configuredRustFloor;
   const covLinePts = round1(10 * Math.min(1, linesPct / 70));
   const covFloorPts = cfg.ciHasUiCoverageFloor && cfg.configuredRustFloor >= 50 ? 3 : 0;
@@ -802,7 +843,7 @@ function runCheck(report, opts) {
   }
   if (opts.minUiLines !== null) {
     if (report.timings.uiV8Pct === null) {
-      failures.push(`--min-ui-lines=${opts.minUiLines} requested, but no V8 coverage data found in --ui-v8-dir`);
+      failures.push(`--min-ui-lines=${opts.minUiLines} requested, but no UI coverage data found (--ui-v8-dir / --ui-cov-summary)`);
     } else if (report.timings.uiV8Pct < opts.minUiLines) {
       failures.push(`UI V8 coverage ${report.timings.uiV8Pct}% is below minimum ${opts.minUiLines}%`);
     }
