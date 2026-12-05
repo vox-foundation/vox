@@ -2776,7 +2776,7 @@ pub async fn sync_all_sizes_with_spoke(
     for &size in &SIZES {
         let base_pin = resolve_ladder_base_pin(workspace_root, size)?;
         let repo_id = hub_repo::repo_id_for_size(&ns, size)?;
-        let rel_dir = hub_repo::local_run_dir_for_size(size)?;
+        let rel_dir = hub_repo::local_run_dir_for_size_and_spoke(size, spoke)?;
         let run_dir = root.join(&rel_dir);
 
         let local_manifest = if run_dir.join("candle_qlora_adapter.safetensors").is_file()

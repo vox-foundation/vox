@@ -28,8 +28,8 @@ pub const REL_HELDOUT_SUITES: [(&str, &str); 6] = [
     ("math500_think", "mens/data/math500_think/reasoning.jsonl"),
 ];
 
-/// Additional spoke held-out benchmark suites (`v9.7` + `v9.8` Rust & Agentic Harness spokes).
-pub const REL_SPOKE_HELDOUT_SUITES: [(&str, &str); 6] = [
+/// Additional spoke held-out benchmark suites (`v9.7` + `v9.8` + `v9.9` Rust & Agentic Harness spokes).
+pub const REL_SPOKE_HELDOUT_SUITES: [(&str, &str); 7] = [
     ("rust_bench", "mens/data/rust_bench/items.v1.jsonl"),
     (
         "agent_episodes",
@@ -50,6 +50,10 @@ pub const REL_SPOKE_HELDOUT_SUITES: [(&str, &str); 6] = [
     (
         "harness_condense",
         "mens/data/harness_suites/condense_followup.v1.jsonl",
+    ),
+    (
+        "harness_vox_native",
+        "mens/data/harness_suites/vox_native.v1.jsonl",
     ),
 ];
 
@@ -211,7 +215,8 @@ impl HeldoutFirewall {
                 "harness_skill_dispatch"
                 | "harness_patch_edit"
                 | "harness_injection_resist"
-                | "harness_condense" => fw.add_harness_suite_jsonl(suite, &path)?,
+                | "harness_condense"
+                | "harness_vox_native" => fw.add_harness_suite_jsonl(suite, &path)?,
                 _ => fw.add_reasoning_jsonl(suite, &path)?,
             };
             if count == 0 {
@@ -284,6 +289,21 @@ impl HeldoutFirewall {
             }
             if let Some(ra) = v.get("reference_followup_answer").and_then(Value::as_str) {
                 self.push_target(suite, &id, "answer", ra, 6);
+            }
+            if let Some(sc) = v.get("source_content").and_then(Value::as_str) {
+                self.push_target(suite, &id, "description", sc, 6);
+            }
+            if let Some(msgs) = v.get("messages").and_then(Value::as_array) {
+                for msg in msgs {
+                    if msg.get("role").and_then(Value::as_str) != Some("system")
+                        && let Some(content) = msg.get("content").and_then(Value::as_str)
+                    {
+                        self.push_target(suite, &id, "question", content, 6);
+                    }
+                }
+            }
+            if let Some(rr) = v.get("reference_response").and_then(Value::as_str) {
+                self.push_target(suite, &id, "answer", rr, 5);
             }
         }
         Ok(count)
@@ -763,7 +783,7 @@ mod tests {
             .expect("workspace root");
         let fw = HeldoutFirewall::load_all_spoke_suites(repo_root)
             .expect("load all spoke held-out suites");
-        assert_eq!(fw.suite_item_counts.len(), 12);
+        assert_eq!(fw.suite_item_counts.len(), 13);
         assert!(
             fw.suite_item_counts["rust_bench"] >= 80,
             "expected >= 80 rust_bench items, got {}",
@@ -774,6 +794,7 @@ mod tests {
         assert_eq!(fw.suite_item_counts["harness_patch_edit"], 24);
         assert_eq!(fw.suite_item_counts["harness_injection_resist"], 24);
         assert_eq!(fw.suite_item_counts["harness_condense"], 20);
+        assert_eq!(fw.suite_item_counts["harness_vox_native"], 36);
 
         let th = DecontaminateThresholds::default();
 
@@ -821,6 +842,11 @@ mod tests {
                 "leak_cf",
                 "Which architecture and epoch cap did we choose for skill dispatch, and what was rejected?",
                 "harness_condense",
+            ),
+            (
+                "leak_vn",
+                "Find which crate, layer, CLI command, and MCP tool own Vox's database schema diff capability.",
+                "harness_vox_native",
             ),
         ] {
             let payload = serde_json::json!({

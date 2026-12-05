@@ -72,6 +72,7 @@ profiles:
     system_prompt: scripts/rust_system_prompt.txt
     min_rating: 3
     ce_last_k: 0
+    curriculum: false
     reward_hook: "cargo_build"
     base:
       model: strong_code_default    # resolved in Phase 3
@@ -122,6 +123,7 @@ profiles:
     min_rating: 3
     ce_last_k: 0
     max_grad_norm: 0.5
+    curriculum: false
     trajectory_weighting: true
     trajectory_tool_trace_boost: 1.5
     base:

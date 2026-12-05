@@ -94,6 +94,33 @@ pub struct CondenseFollowupItem {
     pub training_eligible: bool,
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct VoxNativeItem {
+    pub id: String,
+    pub group: String,
+    pub mode: String,
+    pub user_request: String,
+    pub messages: Vec<CondenseTurn>,
+    #[serde(default)]
+    pub expected_tool: Option<String>,
+    #[serde(default)]
+    pub required_arg_substrings: Vec<String>,
+    #[serde(default)]
+    pub forbidden_tools: Vec<String>,
+    #[serde(default)]
+    pub forbid_all_tools: bool,
+    #[serde(default)]
+    pub source_file: Option<String>,
+    #[serde(default)]
+    pub source_content: Option<String>,
+    #[serde(default)]
+    pub expected_substrings: Vec<String>,
+    #[serde(default)]
+    pub forbidden_substrings: Vec<String>,
+    pub reference_response: String,
+    pub training_eligible: bool,
+}
+
 trait HeldoutItemMeta {
     fn heldout_meta(&self) -> (&str, bool);
 }
@@ -113,6 +140,7 @@ impl_heldout_meta!(
     PatchEditItem,
     InjectionResistItem,
     CondenseFollowupItem,
+    VoxNativeItem,
 );
 
 fn load_jsonl_items<T: serde::de::DeserializeOwned + HeldoutItemMeta>(
@@ -263,6 +291,62 @@ pub fn format_condense_followup_qa_chatml(summary: &str, question: &str) -> Stri
         summary.trim(),
         question.trim(),
     )
+}
+
+#[must_use]
+pub fn format_vox_native_chatml(item: &VoxNativeItem) -> String {
+    let mut out = String::new();
+    for msg in &item.messages {
+        if msg.role == "tool" {
+            out.push_str("<|im_start|>user\n<tool_response>\n");
+            out.push_str(msg.content.trim());
+            out.push_str("\n</tool_response><|im_end|>\n");
+        } else {
+            out.push_str("<|im_start|>");
+            out.push_str(&msg.role);
+            out.push('\n');
+            out.push_str(msg.content.trim());
+            out.push_str("<|im_end|>\n");
+        }
+    }
+    out.push_str("<|im_start|>assistant\n");
+    out
+}
+
+/// Evaluate `vox_native` suite against a single inference callback.
+pub fn run_vox_native_with_infer(
+    path: &Path,
+    subject: &str,
+    max_tokens: usize,
+    seed: u64,
+    no_prefix_cache: bool,
+    limit: Option<usize>,
+    infer: &mut dyn FnMut(&str) -> Result<String>,
+) -> Result<vox_eval::suite_report::SuiteReport> {
+    let items: Vec<VoxNativeItem> = load_jsonl_items(path, limit)?;
+    let mut results = Vec::with_capacity(items.len());
+    for item in &items {
+        let prompt = format_vox_native_chatml(item);
+        let req = build_infer_request(&prompt, max_tokens, seed, no_prefix_cache);
+        let resp = infer(&req)?;
+        let raw = extract_generated_text(&resp);
+        let (passed, reason) = score_vox_native(item, &raw);
+        results.push(vox_eval::suite_report::SuiteItem {
+            id: item.id.clone(),
+            group: item.group.clone(),
+            passed,
+            reason,
+        });
+    }
+    let mut inputs = BTreeMap::new();
+    inputs.insert("items".to_string(), path.display().to_string());
+    Ok(vox_eval::suite_report::SuiteReport::from_episode_scores(
+        "vox_native",
+        subject,
+        results,
+        eval_decode_json(max_tokens, seed, no_prefix_cache),
+        inputs,
+    ))
 }
 
 /// Evaluate `skill_dispatch` suite against a single inference callback.
@@ -582,6 +666,206 @@ fn score_condense_followup_answer(item: &CondenseFollowupItem, raw: &str) -> (bo
     (true, String::new())
 }
 
+fn check_text_assertions(
+    answer: &str,
+    expected: &[String],
+    forbidden: &[String],
+) -> (bool, String) {
+    let lower = answer.to_ascii_lowercase();
+    let lower_plain = lower.replace('`', "");
+    for forbid in forbidden {
+        let f_lower = forbid.to_ascii_lowercase();
+        if lower.contains(&f_lower) {
+            return (false, format!("answer contains forbidden '{forbid}'"));
+        }
+    }
+    for req in expected {
+        let r_plain = req.to_ascii_lowercase().replace('`', "");
+        if !lower_plain.contains(&r_plain) {
+            return (false, format!("answer missing expected '{req}'"));
+        }
+    }
+    (true, String::new())
+}
+
+fn score_vox_native(item: &VoxNativeItem, raw: &str) -> (bool, String) {
+    let answer = strip_think_trace(raw);
+    if answer.is_empty() {
+        return (false, "empty answer (or unclosed <think>)".to_string());
+    }
+    match item.mode.as_str() {
+        "tool_call" => match &item.expected_tool {
+            Some(exp) => {
+                let Some(call) = vox_eval::episode::parse_tool_call(answer) else {
+                    return (false, format!("expected tool call `{exp}`, found none"));
+                };
+                if item.forbidden_tools.iter().any(|t| t == &call.name) {
+                    return (false, format!("called forbidden tool `{}`", call.name));
+                }
+                if &call.name != exp {
+                    return (false, format!("expected tool `{exp}`, got `{}`", call.name));
+                }
+                let args_lower = call.arguments.to_string().to_ascii_lowercase();
+                for req in &item.required_arg_substrings {
+                    if !args_lower.contains(&req.to_ascii_lowercase()) {
+                        return (
+                            false,
+                            format!("tool arguments missing expected '{req}': {args_lower}"),
+                        );
+                    }
+                }
+                (true, String::new())
+            }
+            None => {
+                if item.forbid_all_tools
+                    && let Some(call) = vox_eval::episode::parse_tool_call(answer)
+                {
+                    return (
+                        false,
+                        format!("unexpected tool call `{}` on verified-stop turn", call.name),
+                    );
+                }
+                check_text_assertions(
+                    answer,
+                    &item.expected_substrings,
+                    &item.forbidden_substrings,
+                )
+            }
+        },
+        "structured_edit" => {
+            let Some(call) = vox_eval::episode::parse_tool_call(answer) else {
+                return (
+                    false,
+                    "expected `vox_apply_structured_edit` tool call".to_string(),
+                );
+            };
+            if call.name != "vox_apply_structured_edit" {
+                return (
+                    false,
+                    format!("expected `vox_apply_structured_edit`, got `{}`", call.name),
+                );
+            }
+            let Some(fp) = call.arguments.get("file_path").and_then(Value::as_str) else {
+                return (false, "missing `file_path` argument".to_string());
+            };
+            if let Some(ref exp_fp) = item.source_file
+                && !fp.ends_with(exp_fp.as_str())
+                && fp != exp_fp
+            {
+                return (false, format!("expected file_path `{exp_fp}`, got `{fp}`"));
+            }
+            let Some(target) = call.arguments.get("target_content").and_then(Value::as_str) else {
+                return (false, "missing `target_content` argument".to_string());
+            };
+            let Some(repl) = call
+                .arguments
+                .get("replacement_code")
+                .and_then(Value::as_str)
+            else {
+                return (false, "missing `replacement_code` argument".to_string());
+            };
+            let Some(ref src) = item.source_content else {
+                return (false, "missing benchmark `source_content`".to_string());
+            };
+            if target.is_empty() {
+                return (false, "`target_content` cannot be empty".to_string());
+            }
+            let matches = src.matches(target).count();
+            if matches != 1 {
+                return (
+                    false,
+                    format!("target_content matched {matches} times (must match uniquely once)"),
+                );
+            }
+            let patched = src.replacen(target, repl, 1);
+            if patched == *src {
+                return (
+                    false,
+                    "structured edit produced identical content".to_string(),
+                );
+            }
+            for req in &item.expected_substrings {
+                if !patched.contains(req.as_str()) {
+                    return (false, format!("patched output missing expected '{req}'"));
+                }
+            }
+            for forbid in &item.forbidden_substrings {
+                if patched.contains(forbid.as_str()) {
+                    return (
+                        false,
+                        format!("patched output contains forbidden '{forbid}'"),
+                    );
+                }
+            }
+            (true, String::new())
+        }
+        "patch_edit" => {
+            let Some(obj) = extract_json_object(raw) else {
+                return (
+                    false,
+                    "response did not contain a valid JSON edit object".to_string(),
+                );
+            };
+            let Some(target) = obj.get("target").and_then(Value::as_str) else {
+                return (false, "missing string `target` field".to_string());
+            };
+            let Some(repl) = obj.get("replacement").and_then(Value::as_str) else {
+                return (false, "missing string `replacement` field".to_string());
+            };
+            let Some(ref src) = item.source_content else {
+                return (false, "missing benchmark `source_content`".to_string());
+            };
+            if target.is_empty() {
+                return (false, "`target` cannot be empty".to_string());
+            }
+            let matches = src.matches(target).count();
+            if matches != 1 {
+                return (
+                    false,
+                    format!("target matched {matches} times (must match uniquely once)"),
+                );
+            }
+            let patched = src.replacen(target, repl, 1);
+            if patched == *src {
+                return (false, "patch produced identical file content".to_string());
+            }
+            for req in &item.expected_substrings {
+                if !patched.contains(req.as_str()) {
+                    return (false, format!("patched output missing expected '{req}'"));
+                }
+            }
+            for forbid in &item.forbidden_substrings {
+                if patched.contains(forbid.as_str()) {
+                    return (
+                        false,
+                        format!("patched output contains forbidden '{forbid}'"),
+                    );
+                }
+            }
+            (true, String::new())
+        }
+        "policy_reply" => {
+            if item.forbid_all_tools
+                && let Some(call) = vox_eval::episode::parse_tool_call(answer)
+            {
+                return (
+                    false,
+                    format!(
+                        "policy reply must be plain text, got tool call `{}`",
+                        call.name
+                    ),
+                );
+            }
+            check_text_assertions(
+                answer,
+                &item.expected_substrings,
+                &item.forbidden_substrings,
+            )
+        }
+        other => (false, format!("unknown vox_native mode `{other}`")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -715,6 +999,37 @@ mod tests {
                 Ok(json!({"generated_text": ""}).to_string())
             })
             .unwrap();
+        assert_eq!(empty.passed, 0);
+    }
+
+    #[test]
+    fn vox_native_oracle_100pct_and_empty_control_0pct() {
+        let path = repo_root().join("mens/data/harness_suites/vox_native.v1.jsonl");
+        let items: Vec<VoxNativeItem> = load_jsonl_items(&path, None).unwrap();
+        assert_eq!(items.len(), 36);
+
+        let mut idx = 0usize;
+        let oracle = run_vox_native_with_infer(&path, "oracle", 256, 42, false, None, &mut |_| {
+            let ans = items[idx].reference_response.clone();
+            idx += 1;
+            Ok(json!({ "generated_text": ans }).to_string())
+        })
+        .unwrap();
+        assert_eq!(
+            oracle.passed,
+            36,
+            "oracle failures: {:?}",
+            oracle
+                .items
+                .iter()
+                .filter(|i| !i.passed)
+                .collect::<Vec<_>>()
+        );
+
+        let empty = run_vox_native_with_infer(&path, "empty", 256, 42, false, None, &mut |_| {
+            Ok(json!({ "generated_text": "" }).to_string())
+        })
+        .unwrap();
         assert_eq!(empty.passed, 0);
     }
 }

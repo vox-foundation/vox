@@ -241,7 +241,19 @@ pub fn run_eval_gate(run_dir: PathBuf, policy_path: Option<PathBuf>) -> Result<i
             if !is_claimed && !has_artifacts {
                 continue;
             }
-            let spoke_policy = root_dir.join(spoke_policy_rel);
+            let mut resolved_rel = vox_populi::mens::gate_policy::resolve_spoke_policy_rel(
+                &run_dir,
+                root_dir,
+                spoke,
+                spoke_policy_rel,
+            );
+            let expected_v99_prefix = format!("mens/config/eval-gates-{spoke}-v99-");
+            if policy_label.starts_with(&expected_v99_prefix)
+                && root_dir.join(&policy_label).is_file()
+            {
+                resolved_rel = policy_label.clone();
+            }
+            let spoke_policy = root_dir.join(&resolved_rel);
             if spoke_policy.is_file()
                 && let (Ok(spoke_results), Ok(spoke_policy_val)) = (
                     check_run(&run_dir, &spoke_policy),
@@ -257,7 +269,7 @@ pub fn run_eval_gate(run_dir: PathBuf, policy_path: Option<PathBuf>) -> Result<i
                     "timestamp_unix": timestamp,
                     "source_commit": env!("VOX_GIT_HASH"),
                     "run_dir": run_dir.display().to_string(),
-                    "policy": spoke_policy_rel,
+                    "policy": resolved_rel,
                     "policy_blake3": spoke_policy_blake3,
                     "spoke": spoke,
                     "overall_passed": spoke_passed,

@@ -666,7 +666,9 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
             seed_base,
             output,
             force_restart,
-        } => eval_local::run_eval_local(
+            endpoint,
+            endpoint_model,
+        } => eval_local::run_eval_local_with_endpoint(
             model,
             base,
             bench,
@@ -677,6 +679,8 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
             seed_base,
             output,
             force_restart,
+            endpoint,
+            endpoint_model,
         ),
 
         PopuliAction::Hub(hub_action) => crate::commands::mens::hub::run_hub(hub_action).await,
@@ -744,6 +748,8 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                 max_tokens,
                 limit,
                 seed,
+                endpoint,
+                endpoint_model,
             } => crate::commands::mens::eval_spoke::run_eval_spoke_cli(
                 crate::commands::mens::eval_spoke::EvalSpokeArgs {
                     spoke,
@@ -755,6 +761,8 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                     max_tokens,
                     limit,
                     seed,
+                    endpoint,
+                    endpoint_model,
                 },
             ),
 

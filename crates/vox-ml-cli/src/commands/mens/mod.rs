@@ -32,6 +32,8 @@ mod eval_local;
 mod eval_local_prompt;
 pub(crate) mod eval_spoke;
 #[cfg(feature = "gpu")]
+pub(crate) mod http_endpoint_infer;
+#[cfg(feature = "gpu")]
 pub(crate) mod item_checkpoint;
 #[cfg(feature = "gpu")]
 pub(crate) mod ladder_serve;

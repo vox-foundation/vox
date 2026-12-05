@@ -89,6 +89,8 @@ pub struct DomainProfile {
     pub ce_last_k: Option<usize>,
     pub seq_len: Option<usize>,
     pub max_grad_norm: Option<f32>,
+    #[serde(default)]
+    pub curriculum: Option<bool>,
     pub trajectory_weighting: Option<bool>,
     pub trajectory_tool_trace_boost: Option<f32>,
     pub curriculum_schedule: Option<CurriculumSchedule>,
@@ -307,7 +309,7 @@ impl EffectiveDomainProfile {
             validation_split_ratio: def.validation_split_ratio,
             weight_decay: def.weight_decay,
             max_grad_norm: profile.max_grad_norm.or(def.max_grad_norm),
-            curriculum: def.curriculum,
+            curriculum: profile.curriculum.or(def.curriculum),
             trajectory_weighting: profile.trajectory_weighting.or(def.trajectory_weighting),
             trajectory_tool_trace_boost: profile.trajectory_tool_trace_boost,
             curriculum_schedule: cur_sched,
@@ -587,5 +589,22 @@ router:
         file.profiles.get_mut("rocks").unwrap().mode = Some("bogus_mode".into());
         let err = file.validate_all_profiles().unwrap_err().to_string();
         assert!(err.contains("invalid mode"), "got: {err}");
+    }
+
+    #[test]
+    fn per_profile_curriculum_override_applies_without_clobbering_vox_lang() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .unwrap()
+            .to_path_buf();
+        let harness =
+            EffectiveDomainProfile::load_domain_profile("harness", Some(&root)).expect("harness");
+        assert_eq!(harness.curriculum, Some(false));
+        let rust = EffectiveDomainProfile::load_domain_profile("rust", Some(&root)).expect("rust");
+        assert_eq!(rust.curriculum, Some(false));
+        let vox =
+            EffectiveDomainProfile::load_domain_profile("vox-lang", Some(&root)).expect("vox-lang");
+        assert_eq!(vox.curriculum, Some(true));
     }
 }

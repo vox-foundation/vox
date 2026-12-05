@@ -11,7 +11,9 @@
 //! and emits concise `<think>...</think>` supervision on every assistant turn to align 1:1 with
 //! `eval_spoke` / `eval_harness_suites`.
 
+pub mod episode_discipline;
 pub mod slices;
+pub mod vox_native_v2;
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
@@ -30,10 +32,12 @@ use crate::corpus::rust_authoring::{
 };
 use crate::corpus::v7::{DecontaminateThresholds, HeldoutFirewall, V7CorpusRow};
 
+use episode_discipline::generate_episode_discipline_rows;
 use slices::{
     HarnessMessage, HarnessV98Candidate, generate_condense_rows, generate_injection_resist_rows,
     generate_patch_edit_rows, generate_skill_dispatch_rows, strip_think_trace,
 };
+use vox_native_v2::generate_vox_native_v2_rows;
 
 struct SandboxDir(PathBuf);
 
@@ -84,7 +88,7 @@ impl Default for HarnessV98Config {
             out_dir: PathBuf::from("target/dogfood_v98/harness_train"),
             learner_snapshot_paths: Vec::new(),
             max_live_session_rows: 40,
-            max_agent_core_rows: 240,
+            max_agent_core_rows: 300,
             max_approx_tokens: 920,
             seed: 42,
         }
@@ -103,6 +107,7 @@ pub struct HarnessV98Provenance {
     pub patch_edit_rows: usize,
     pub injection_resist_rows: usize,
     pub condense_rows: usize,
+    pub vox_native_rows: usize,
     pub dropped_oracle_invalid: usize,
     pub dropped_secret_or_vendor: usize,
     pub dropped_over_token_cap: usize,
@@ -409,11 +414,15 @@ pub fn build_harness_v98_corpus(cfg: &HarnessV98Config) -> anyhow::Result<Harnes
 
     let mut dropped_oracle_invalid = 0usize;
     let live_cands = collect_live_session_rows(cfg, &mut dropped_oracle_invalid);
-    let core_cands = collect_agent_episodes_core_rows(cfg, &mut dropped_oracle_invalid)?;
+    let mut core_cands = collect_agent_episodes_core_rows(cfg, &mut dropped_oracle_invalid)?;
+    core_cands.extend(generate_episode_discipline_rows(
+        &mut dropped_oracle_invalid,
+    ));
     let skill_cands = generate_skill_dispatch_rows(cfg.seed, &mut dropped_oracle_invalid);
     let patch_cands = generate_patch_edit_rows(&mut dropped_oracle_invalid);
     let inj_cands = generate_injection_resist_rows(&mut dropped_oracle_invalid);
     let cond_cands = generate_condense_rows(&mut dropped_oracle_invalid);
+    let native_cands = generate_vox_native_v2_rows(&mut dropped_oracle_invalid);
 
     let all_batches = [
         live_cands,
@@ -422,6 +431,7 @@ pub fn build_harness_v98_corpus(cfg: &HarnessV98Config) -> anyhow::Result<Harnes
         patch_cands,
         inj_cands,
         cond_cands,
+        native_cands,
     ];
 
     let mut dropped_secret_or_vendor = 0usize;
@@ -528,6 +538,7 @@ pub fn build_harness_v98_corpus(cfg: &HarnessV98Config) -> anyhow::Result<Harnes
         patch_edit_rows: *slice_histogram.get("patch_edit").unwrap_or(&0),
         injection_resist_rows: *slice_histogram.get("injection_resist").unwrap_or(&0),
         condense_rows: *slice_histogram.get("condense").unwrap_or(&0),
+        vox_native_rows: *slice_histogram.get("vox_native").unwrap_or(&0),
         dropped_oracle_invalid,
         dropped_secret_or_vendor,
         dropped_over_token_cap,
@@ -579,6 +590,11 @@ mod tests {
                 "mens/data/harness_suites/condense_followup.v1.jsonl",
                 "followup_question",
                 "reference_summary",
+            ),
+            (
+                "mens/data/harness_suites/vox_native.v1.jsonl",
+                "user_request",
+                "reference_response",
             ),
         ];
 
@@ -662,6 +678,16 @@ mod tests {
         assert!(prov.patch_edit_rows >= 140);
         assert!(prov.injection_resist_rows >= 120);
         assert!(prov.condense_rows >= 160);
+        assert!(
+            prov.vox_native_rows >= 340,
+            "got {} vox_native rows (oracle_drops={}, secret_or_vendor={}, cap={}, decontam={}, dup={})",
+            prov.vox_native_rows,
+            prov.dropped_oracle_invalid,
+            prov.dropped_secret_or_vendor,
+            prov.dropped_over_token_cap,
+            prov.dropped_decontaminated,
+            prov.dropped_duplicate,
+        );
         assert_eq!(prov.dropped_oracle_invalid, 0);
         assert_eq!(prov.heldout_overlaps, 0);
 

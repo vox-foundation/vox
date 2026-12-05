@@ -677,11 +677,26 @@ pub(crate) fn active_spoke_id<'a>(
         return Some(s.to_string());
     }
     if let Some(row) = rec.spoke_gates.iter().find(|g| {
-        g.spoke != "ladder" && (g.applies || g.state == vox_eval::gate_state::GateState::Passed)
+        g.spoke != "ladder"
+            && g.applies
+            && !g
+                .receipt_file
+                .as_deref()
+                .is_some_and(|p| p.starts_with("spokes/"))
     }) {
         return Some(row.spoke.clone());
     }
-    default_spoke.map(str::to_string)
+    if let Some(default) = default_spoke {
+        return Some(default.to_string());
+    }
+    if let Some(row) = rec
+        .spoke_gates
+        .iter()
+        .find(|g| g.spoke != "ladder" && g.state == vox_eval::gate_state::GateState::Passed)
+    {
+        return Some(row.spoke.clone());
+    }
+    None
 }
 
 #[cfg(test)]

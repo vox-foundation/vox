@@ -58,6 +58,12 @@ pub enum PopuliMensTail {
         /// Deterministic episode/generation seed.
         #[arg(long, default_value_t = 42)]
         seed: u64,
+        /// Optional local OpenAI-compatible HTTP endpoint base URL (e.g. `http://127.0.0.1:18080/v1`).
+        #[arg(long)]
+        endpoint: Option<String>,
+        /// Model ID to send when `--endpoint` is set.
+        #[arg(long)]
+        endpoint_model: Option<String>,
     },
 
     /// Capture a base-model BFCL baseline so the beat-base eval gate has a real

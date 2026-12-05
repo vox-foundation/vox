@@ -74,7 +74,7 @@ pub fn model_uses_no_think_user_switch(model_or_type_hint: Option<&str>) -> bool
     if lower.is_empty() {
         return true;
     }
-    const NON_SWITCH_MARKERS: [&str; 17] = [
+    const NON_SWITCH_MARKERS: [&str; 18] = [
         "qwen3.5",
         "qwen3_5",
         "qwen3.6",
@@ -84,6 +84,7 @@ pub fn model_uses_no_think_user_switch(model_or_type_hint: Option<&str>) -> bool
         "qwen3_next",
         "qwen3-next",
         "qwen3guard",
+        "qwen4",
         "mimo",
         "frognano",
         "granite",

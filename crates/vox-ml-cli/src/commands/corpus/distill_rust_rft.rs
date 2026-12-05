@@ -34,6 +34,12 @@ pub struct DistillRustRftArgs {
     /// Local checkpoint directory or HuggingFace model repo ID for the RFT teacher.
     #[arg(long, default_value = "Qwen/Qwen3.5-9B")]
     pub teacher: String,
+    /// Optional OpenAI-compatible HTTP endpoint URL (e.g. `http://127.0.0.1:18080/v1`).
+    #[arg(long)]
+    pub endpoint: Option<String>,
+    /// Model identifier exposed by `--endpoint` (defaults to `--teacher`).
+    #[arg(long)]
+    pub endpoint_model: Option<String>,
     /// Directory receiving `train.jsonl`, `provenance.json`, and `distill_ckpt.jsonl`.
     #[arg(long, default_value = "target/dogfood_v99/rust_rft")]
     pub output_dir: PathBuf,
@@ -52,6 +58,12 @@ pub struct DistillRustRftArgs {
     /// Maximum approximate total row tokens `(prompt + response + system) / 4` to keep.
     #[arg(long, default_value_t = 900)]
     pub max_keep_tokens: usize,
+    /// Require genuine non-empty `<think>...</think>` traces (`thinking_code`); reject `direct_code`.
+    #[arg(long, default_value_t = false)]
+    pub require_thinking: bool,
+    /// Optional max character length of trimmed prose inside `<think>...</think>` after stripping duplicate fenced code blocks.
+    #[arg(long)]
+    pub max_think_chars: Option<usize>,
     /// Fall back to verified curated native `<think>\n\n</think>\n\n` `direct_code` if all `K` teacher attempts fail.
     #[arg(long, default_value_t = false)]
     pub fallback_curated_direct: bool,
@@ -153,13 +165,55 @@ pub(crate) fn estimate_row_tokens(user_prompt: &str, response: &str) -> usize {
     (user_prompt.len() + response.len() + RUST_V98_SYSTEM_PROMPT.len()) / 4
 }
 
+/// Strip any embedded fenced code blocks (` ```...``` `) inside `<think>...</think>` while
+/// preserving genuine prose lines verbatim.
+#[must_use]
+pub(crate) fn strip_fenced_blocks_from_think(raw_think: &str) -> String {
+    let mut kept_lines = Vec::new();
+    let mut in_fence = false;
+    let mut prev_blank = false;
+    for line in raw_think.lines() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") {
+            in_fence = !in_fence;
+            continue;
+        }
+        if in_fence {
+            continue;
+        }
+        let is_blank = line.trim().is_empty();
+        if is_blank {
+            if !prev_blank && !kept_lines.is_empty() {
+                kept_lines.push("");
+            }
+            prev_blank = true;
+        } else {
+            kept_lines.push(line.trim_end());
+            prev_blank = false;
+        }
+    }
+    kept_lines.join("\n").trim().to_string()
+}
+
 /// Extract genuine `<think>...</think>` (`thinking_code`) OR native Qwen3.5 `<think>\n\n</think>\n\n`
 /// (`direct_code`) paired with fenced Rust code. Rejects unclosed/truncated `<think>` blocks and
 /// empty code.
+#[cfg(test)]
 pub(crate) fn parse_rft_completion(
     raw: &str,
     user_prompt: &str,
     max_keep_tokens: usize,
+) -> std::result::Result<ParsedCandidate, String> {
+    parse_rft_completion_with_opts(raw, user_prompt, max_keep_tokens, false, None)
+}
+
+/// Parameterized RFT completion parser supporting `--require-thinking` and `--max-think-chars`.
+pub(crate) fn parse_rft_completion_with_opts(
+    raw: &str,
+    user_prompt: &str,
+    max_keep_tokens: usize,
+    require_thinking: bool,
+    max_think_chars: Option<usize>,
 ) -> std::result::Result<ParsedCandidate, String> {
     if raw.contains("<think>") && !raw.contains("</think>") {
         return Err("unclosed/truncated <think> block".to_string());
@@ -173,7 +227,15 @@ pub(crate) fn parse_rft_completion(
         let start = raw.find("<think>").ok_or("missing <think>")?;
         let rest = &raw[start + "<think>".len()..];
         let end = rest.find("</think>").ok_or("missing </think>")?;
-        let think_body = rest[..end].trim();
+        let think_body = strip_fenced_blocks_from_think(&rest[..end]);
+        if let Some(cap) = max_think_chars
+            && think_body.len() > cap
+        {
+            return Err(format!(
+                "think_body exceeded max_think_chars ({} > {cap})",
+                think_body.len()
+            ));
+        }
         if think_body.len() >= 16 {
             (
                 "thinking_code",
@@ -182,12 +244,16 @@ pub(crate) fn parse_rft_completion(
                     code.trim()
                 ),
             )
+        } else if require_thinking {
+            return Err("thinking trace missing or too short (< 16 chars)".to_string());
         } else {
             (
                 "direct_code",
                 format!("<think>\n\n</think>\n\n```rust\n{}\n```", code.trim()),
             )
         }
+    } else if require_thinking {
+        return Err("missing required <think>...</think> reasoning trace".to_string());
     } else {
         (
             "direct_code",
@@ -363,6 +429,7 @@ fn deterministic_task_seed(base_seed: u64, task_id: &str, attempt: usize) -> u64
 /// Evaluate up to `K` candidate completions produced by `sample_attempt(attempt_idx, attempt_seed)`
 /// for one task, returning a verified trajectory within token budget (or curated direct fallback
 /// when `fallback_curated_direct == true`).
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn distill_single_task(
     task: &CuratedRustTask,
@@ -370,6 +437,34 @@ pub(crate) fn distill_single_task(
     attempts: usize,
     max_keep_tokens: usize,
     fallback_curated_direct: bool,
+    base_seed: u64,
+    firewall: &HeldoutFirewall,
+    sample_attempt: impl FnMut(usize, u64) -> Result<String>,
+) -> Result<DistillCkptRecord> {
+    distill_single_task_with_opts(
+        task,
+        teacher,
+        attempts,
+        max_keep_tokens,
+        fallback_curated_direct,
+        false,
+        None,
+        base_seed,
+        firewall,
+        sample_attempt,
+    )
+}
+
+/// Evaluate up to `K` candidate completions for one task with optional thinking/think-length gates.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn distill_single_task_with_opts(
+    task: &CuratedRustTask,
+    teacher: &str,
+    attempts: usize,
+    max_keep_tokens: usize,
+    fallback_curated_direct: bool,
+    require_thinking: bool,
+    max_think_chars: Option<usize>,
     base_seed: u64,
     firewall: &HeldoutFirewall,
     mut sample_attempt: impl FnMut(usize, u64) -> Result<String>,
@@ -386,7 +481,13 @@ pub(crate) fn distill_single_task(
         let attempt_seed = deterministic_task_seed(base_seed, task.id, attempt_idx);
         let raw = sample_attempt(attempt_idx, attempt_seed)?;
 
-        let parsed = match parse_rft_completion(&raw, &user_prompt, usize::MAX) {
+        let parsed = match parse_rft_completion_with_opts(
+            &raw,
+            &user_prompt,
+            usize::MAX,
+            require_thinking,
+            max_think_chars,
+        ) {
             Ok(c) => c,
             Err(reason) => {
                 last_reason = Some(reason);
@@ -711,7 +812,6 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
             .collect();
 
         if !pending.is_empty() {
-            let teacher_dir = resolve_teacher_dir(&args.teacher)?;
             let mut ckpt_file = std::fs::OpenOptions::new()
                 .create(true)
                 .append(true)
@@ -719,7 +819,7 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
                 .with_context(|| format!("opening {} for append", ckpt_path.display()))?;
 
             eprintln!(
-                "[distill-rust-rft] teacher={} tasks={} pending={} resumed={} attempts={} temp={} top_p={} max_tokens={} max_keep_tokens={} fallback_curated_direct={}",
+                "[distill-rust-rft] teacher={} tasks={} pending={} resumed={} attempts={} temp={} top_p={} max_tokens={} max_keep_tokens={} require_thinking={} max_think_chars={:?} fallback_curated_direct={}",
                 args.teacher,
                 tasks.len(),
                 pending.len(),
@@ -729,78 +829,101 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
                 args.top_p,
                 args.max_tokens,
                 args.max_keep_tokens,
+                args.require_thinking,
+                args.max_think_chars,
                 args.fallback_curated_direct,
             );
 
-            let (run_res, load_ms) = crate::commands::mens::reasoning_eval::with_backend_timed(
-                &teacher_dir,
-                true,
-                |infer| -> Result<()> {
-                    for (idx, task) in pending.iter().enumerate() {
-                        let user_prompt = format_task_user_prompt(task.prompt, task.signature);
-                        let chatml_prompt = format_task_chatml(&user_prompt);
-                        let rec = distill_single_task(
-                            task,
-                            &args.teacher,
-                            args.attempts,
-                            args.max_keep_tokens,
-                            args.fallback_curated_direct,
-                            args.seed,
-                            &firewall,
-                            |attempt_idx, attempt_seed| {
-                                let attempt_temp = if attempt_idx == 0 {
-                                    0.0
-                                } else {
-                                    args.temperature
-                                };
-                                let mut req_obj = json!({
-                                    "prompt": chatml_prompt,
-                                    "max_tokens": args.max_tokens,
-                                    "temperature": attempt_temp,
-                                    "seed": attempt_seed,
-                                });
-                                if attempt_temp > 0.0 {
-                                    req_obj["top_p"] = json!(args.top_p);
-                                }
-                                let raw_resp = infer(&req_obj.to_string())?;
-                                Ok(crate::commands::mens::eval_spoke::extract_generated_text(
-                                    &raw_resp,
-                                ))
-                            },
-                        )?;
-                        append_checkpoint_record(&mut ckpt_file, &rec)?;
-                        let status_label = match (&rec.status, rec.response_mode.as_deref()) {
-                            (CkptStatus::Kept, Some("direct_code")) => "kept(direct)",
-                            (CkptStatus::Kept, _) => "kept(think)",
-                            (CkptStatus::KeptFallback, _) => "kept(fallback)",
-                            (CkptStatus::FailedAllAttempts, _) => "fail",
-                            (CkptStatus::DroppedTokCap, _) => "tok_cap",
-                            (CkptStatus::DroppedFirewall, _) => "firewall",
-                        };
-                        ckpt_map.insert(rec.task_id.clone(), rec);
-                        if (idx + 1) % 10 == 0 || idx + 1 == pending.len() {
-                            let kept_so_far = ckpt_map
-                                .values()
-                                .filter(|r| {
-                                    matches!(r.status, CkptStatus::Kept | CkptStatus::KeptFallback)
-                                })
-                                .count();
-                            eprintln!(
-                                "  [distill-rust-rft {}/{}] {} -> {} (kept_total={})",
-                                idx + 1,
-                                pending.len(),
-                                task.id,
-                                status_label,
-                                kept_so_far
-                            );
-                        }
+            let mut run_pending = |infer: &mut dyn FnMut(&str) -> Result<String>| -> Result<()> {
+                for (idx, task) in pending.iter().enumerate() {
+                    let user_prompt = format_task_user_prompt(task.prompt, task.signature);
+                    let chatml_prompt = format_task_chatml(&user_prompt);
+                    let rec = distill_single_task_with_opts(
+                        task,
+                        &args.teacher,
+                        args.attempts,
+                        args.max_keep_tokens,
+                        args.fallback_curated_direct,
+                        args.require_thinking,
+                        args.max_think_chars,
+                        args.seed,
+                        &firewall,
+                        |attempt_idx, attempt_seed| {
+                            let attempt_temp = if attempt_idx == 0 {
+                                0.0
+                            } else {
+                                args.temperature
+                            };
+                            let mut req_obj = json!({
+                                "prompt": chatml_prompt,
+                                "max_tokens": args.max_tokens,
+                                "temperature": attempt_temp,
+                                "seed": attempt_seed,
+                            });
+                            if attempt_temp > 0.0 {
+                                req_obj["top_p"] = json!(args.top_p);
+                            }
+                            let raw_resp = infer(&req_obj.to_string())?;
+                            Ok(crate::commands::mens::eval_spoke::extract_generated_text(
+                                &raw_resp,
+                            ))
+                        },
+                    )?;
+                    append_checkpoint_record(&mut ckpt_file, &rec)?;
+                    let status_label = match (&rec.status, rec.response_mode.as_deref()) {
+                        (CkptStatus::Kept, Some("direct_code")) => "kept(direct)",
+                        (CkptStatus::Kept, _) => "kept(think)",
+                        (CkptStatus::KeptFallback, _) => "kept(fallback)",
+                        (CkptStatus::FailedAllAttempts, _) => "fail",
+                        (CkptStatus::DroppedTokCap, _) => "tok_cap",
+                        (CkptStatus::DroppedFirewall, _) => "firewall",
+                    };
+                    ckpt_map.insert(rec.task_id.clone(), rec);
+                    if (idx + 1) % 10 == 0 || idx + 1 == pending.len() {
+                        let kept_so_far = ckpt_map
+                            .values()
+                            .filter(|r| {
+                                matches!(r.status, CkptStatus::Kept | CkptStatus::KeptFallback)
+                            })
+                            .count();
+                        eprintln!(
+                            "  [distill-rust-rft {}/{}] {} -> {} (kept_total={})",
+                            idx + 1,
+                            pending.len(),
+                            task.id,
+                            status_label,
+                            kept_so_far
+                        );
                     }
-                    Ok(())
-                },
-            )?;
-            run_res?;
-            if let Some(ms) = load_ms {
-                eprintln!("[distill-rust-rft] teacher_load_ms={ms}");
+                }
+                Ok(())
+            };
+
+            if let Some(ref endpoint_url) = args.endpoint {
+                let endpoint_model = args
+                    .endpoint_model
+                    .as_deref()
+                    .unwrap_or(&args.teacher)
+                    .to_string();
+                let mut ep_infer = |req_json: &str| {
+                    crate::commands::mens::http_endpoint_infer::infer_via_openai_endpoint(
+                        endpoint_url,
+                        &endpoint_model,
+                        req_json,
+                    )
+                };
+                run_pending(&mut ep_infer)?;
+            } else {
+                let teacher_dir = resolve_teacher_dir(&args.teacher)?;
+                let (run_res, load_ms) = crate::commands::mens::reasoning_eval::with_backend_timed(
+                    &teacher_dir,
+                    true,
+                    |backend_infer| run_pending(backend_infer),
+                )?;
+                run_res?;
+                if let Some(ms) = load_ms {
+                    eprintln!("[distill-rust-rft] teacher_load_ms={ms}");
+                }
             }
         } else {
             eprintln!(
@@ -869,6 +992,28 @@ mod tests {
         let err =
             parse_rft_completion(valid_think, &user_prompt, 20).expect_err("should hit tok_cap");
         assert!(err.contains("tok_cap exceeded"), "unexpected error: {err}");
+
+        assert!(
+            parse_rft_completion_with_opts(native_direct, &user_prompt, 900, true, None).is_err(),
+            "require_thinking must reject empty <think> direct_code"
+        );
+
+        let think_with_fence = "<think>\nNeed Euclid's algorithm:\n```rust\nlet x = 1;\n```\nHandle b == 0 cleanly.\n</think>\n\n```rust\npub fn gcd(mut a: u64, mut b: u64) -> u64 { while b != 0 { let r = a % b; a = b; b = r; } a }\n```";
+        let stripped =
+            parse_rft_completion_with_opts(think_with_fence, &user_prompt, 900, true, Some(120))
+                .expect("fenced block stripped from think_body");
+        assert_eq!(stripped.response_mode, "thinking_code");
+        assert!(!stripped.normalized_response.contains("let x = 1;"));
+        assert!(
+            stripped
+                .normalized_response
+                .contains("Handle b == 0 cleanly.")
+        );
+
+        let too_long =
+            parse_rft_completion_with_opts(think_with_fence, &user_prompt, 900, true, Some(10))
+                .expect_err("should reject think_body > max_think_chars");
+        assert!(too_long.contains("max_think_chars"), "got: {too_long}");
     }
 
     #[test]

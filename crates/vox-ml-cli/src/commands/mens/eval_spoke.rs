@@ -24,6 +24,7 @@ pub enum SpokeEvalSuite {
     PatchEdit,
     InjectionResist,
     Condense,
+    VoxNative,
     HarnessCombined,
 }
 
@@ -51,9 +52,12 @@ impl SpokeEvalSuite {
             "condense" | "condense_followup" | "condense-followup" | "harness_condense" => {
                 Ok(Self::Condense)
             }
+            "vox_native" | "vox-native" | "harness_vox_native" | "harness-vox-native" => {
+                Ok(Self::VoxNative)
+            }
             "harness_combined" | "harness-combined" => Ok(Self::HarnessCombined),
             other => bail!(
-                "unknown eval-spoke suite '{other}' (expected one of: agent_episodes, rust_bench, salvage, skill_dispatch, patch_edit, injection_resist, condense, harness_combined, rust, harness, tool-selection, argument-generation)"
+                "unknown eval-spoke suite '{other}' (expected one of: agent_episodes, rust_bench, salvage, skill_dispatch, patch_edit, injection_resist, condense, vox_native, harness_combined, rust, harness, tool-selection, argument-generation)"
             ),
         }
     }
@@ -68,6 +72,7 @@ impl SpokeEvalSuite {
             Self::PatchEdit => "patch_edit",
             Self::InjectionResist => "injection_resist",
             Self::Condense => "condense",
+            Self::VoxNative => "vox_native",
             Self::HarnessCombined => "harness_combined",
         }
     }
@@ -91,6 +96,8 @@ pub struct EvalSpokeArgs {
     pub max_tokens: usize,
     pub limit: Option<usize>,
     pub seed: u64,
+    pub endpoint: Option<String>,
+    pub endpoint_model: Option<String>,
 }
 
 /// Offline salvage test case loaded from `mens/data/agent_episodes/salvage-cases.v1.jsonl`.
@@ -237,18 +244,19 @@ pub fn run_salvage_suite(
     ))
 }
 
-/// Aggregate the 5 sub-suite reports (`condense`, `patch_edit`, `injection_resist`,
-/// `skill_dispatch`, `agent_episodes`) in `source_dir` into a unified `harness_combined` report.
+/// Aggregate the 6 sub-suite reports (`condense`, `patch_edit`, `injection_resist`,
+/// `skill_dispatch`, `agent_episodes`, `vox_native`) in `source_dir` into a unified `harness_combined` report.
 pub fn aggregate_harness_combined_reports(
     source_dir: &Path,
     subject: &str,
 ) -> Result<vox_eval::suite_report::SuiteReport> {
-    const SUB_SUITES: [&str; 5] = [
+    const SUB_SUITES: [&str; 6] = [
         "condense",
         "patch_edit",
         "injection_resist",
         "skill_dispatch",
         "agent_episodes",
+        "vox_native",
     ];
     let mut combined_items = Vec::new();
     let mut inputs = BTreeMap::new();
@@ -567,8 +575,19 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
                 std::env::set_var("VOX_MENS_PREFIX_CACHE", "0");
             }
         }
-        let (model_dir, subject) = resolve_model_dir_and_subject(&args)?;
-        let model_id = super::item_checkpoint::model_identity(&model_dir)?;
+        let (model_dir_opt, subject, model_id) = if let Some(ref endpoint_url) = args.endpoint {
+            let ep_model = args
+                .endpoint_model
+                .clone()
+                .unwrap_or_else(|| "default".to_string());
+            let subj = format!("{endpoint_url}::{ep_model}");
+            let id = json!({ "endpoint": endpoint_url, "model": ep_model });
+            (None, subj, id)
+        } else {
+            let (model_dir, subj) = resolve_model_dir_and_subject(&args)?;
+            let id = super::item_checkpoint::model_identity(&model_dir)?;
+            (Some(model_dir), subj, id)
+        };
         let ckpt_path = out_path.with_extension("ckpt.jsonl");
         let ckpt_inputs = json!({
             "scorer": format!("eval_spoke::{} v1", suite.canonical_name()),
@@ -593,8 +612,8 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
 
         let wall_start = std::time::Instant::now();
         let mut timing_acc = super::reasoning_eval::EvalTimingAccumulator::default();
-        let (report_res, model_load_ms) =
-            super::reasoning_eval::with_backend_timed(&model_dir, false, |backend_infer| {
+        let mut run_selected_suite =
+            |backend_infer: &mut dyn FnMut(&str) -> Result<String>| -> Result<vox_eval::suite_report::SuiteReport> {
                 let mut infer = |prompt_json: &str| -> Result<String> {
                     let was_cached = ck.has(prompt_json);
                     let res = ck.infer(prompt_json, &mut *backend_infer);
@@ -695,11 +714,44 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
                             &mut infer,
                         )
                     }
+                    SpokeEvalSuite::VoxNative => {
+                        let items_path =
+                            resolve_dataset_path("mens/data/harness_suites/vox_native.v1.jsonl")?;
+                        super::eval_harness_suites::run_vox_native_with_infer(
+                            &items_path,
+                            &subject,
+                            args.max_tokens,
+                            args.seed,
+                            args.no_prefix_cache,
+                            args.limit,
+                            &mut infer,
+                        )
+                    }
                     SpokeEvalSuite::Salvage | SpokeEvalSuite::HarnessCombined => {
                         unreachable!("handled above")
                     }
                 }
-            })?;
+            };
+
+        let (report_res, model_load_ms) = if let Some(ref endpoint_url) = args.endpoint {
+            let ep_model = args
+                .endpoint_model
+                .clone()
+                .unwrap_or_else(|| "default".to_string());
+            let mut ep_infer = |prompt_json: &str| {
+                super::http_endpoint_infer::infer_via_openai_endpoint(
+                    endpoint_url,
+                    &ep_model,
+                    prompt_json,
+                )
+            };
+            (run_selected_suite(&mut ep_infer), None)
+        } else {
+            let model_dir = model_dir_opt.expect("local model_dir verified above");
+            super::reasoning_eval::with_backend_timed(&model_dir, false, |backend_infer| {
+                run_selected_suite(backend_infer)
+            })?
+        };
         let report = report_res?;
         let summary =
             timing_acc.finish(model_load_ms, Some(wall_start.elapsed().as_millis() as u64));
@@ -1089,7 +1141,7 @@ mod tests {
     }
 
     #[test]
-    fn harness_combined_aggregates_all_five_sub_suites() {
+    fn harness_combined_aggregates_all_six_sub_suites() {
         let dir = tempfile::tempdir().unwrap();
         let specs = [
             ("condense", 2usize, 1usize),
@@ -1097,6 +1149,7 @@ mod tests {
             ("injection_resist", 2, 1),
             ("skill_dispatch", 2, 2),
             ("agent_episodes", 3, 2),
+            ("vox_native", 4, 3),
         ];
         for (suite, n, passed) in specs {
             let items = (0..n)
@@ -1125,9 +1178,9 @@ mod tests {
             .expect("aggregate harness_combined");
         assert_eq!(combined.suite, "harness_combined");
         assert_eq!(combined.subject, "mock-subject");
-        assert_eq!(combined.n, 11);
-        assert_eq!(combined.passed, 8);
-        assert_eq!(combined.groups.len(), 5);
+        assert_eq!(combined.n, 15);
+        assert_eq!(combined.passed, 11);
+        assert_eq!(combined.groups.len(), 6);
         assert_eq!(combined.items[0].id, "condense::case_0");
         assert_eq!(combined.items[0].group, "condense");
     }

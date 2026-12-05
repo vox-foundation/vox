@@ -648,6 +648,12 @@ pub enum PopuliAction {
         /// Discard this run's per-item checkpoint instead of resuming from it
         #[arg(long)]
         force_restart: bool,
+        /// Optional local OpenAI-compatible HTTP endpoint base URL (e.g. `http://127.0.0.1:18080/v1`).
+        #[arg(long)]
+        endpoint: Option<String>,
+        /// Model ID to send when `--endpoint` is set.
+        #[arg(long)]
+        endpoint_model: Option<String>,
     },
 
     /// Hugging Face Hub operations (upload / download model artifacts)

@@ -305,6 +305,37 @@ pub fn run_eval_local(
     output: Option<PathBuf>,
     force_restart: bool,
 ) -> Result<()> {
+    run_eval_local_with_endpoint(
+        model,
+        base,
+        bench,
+        max_tokens,
+        temperature,
+        samples,
+        k,
+        seed_base,
+        output,
+        force_restart,
+        None,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn run_eval_local_with_endpoint(
+    model: Option<PathBuf>,
+    base: Option<PathBuf>,
+    bench: PathBuf,
+    max_tokens: usize,
+    temperature: f32,
+    samples: usize,
+    k: usize,
+    seed_base: u64,
+    output: Option<PathBuf>,
+    force_restart: bool,
+    endpoint: Option<String>,
+    endpoint_model: Option<String>,
+) -> Result<()> {
     use owo_colors::OwoColorize;
 
     let n = samples.max(1);
@@ -312,18 +343,21 @@ pub fn run_eval_local(
         anyhow::bail!("--k must satisfy 1 <= k <= --samples (got k = {k}, samples = {n})");
     }
 
-    // `--base <dir>` points at a base-model snapshot with no adapter present
-    // (the `InferenceEngine::load` base-only path) — the baseline side of a
-    // pass@k/BFCL candidate-vs-base comparison. `--model` is the historical
-    // (adapter or merged run directory) entry point. Exactly one is required;
-    // both being set would silently prefer one over the other.
-    let is_base_only = base.is_some();
+    let use_endpoint = endpoint.is_some();
+    let is_base_only = base.is_some() || use_endpoint;
     #[cfg_attr(not(any(feature = "gpu", feature = "mens-hf-hub")), allow(unused_mut))]
-    let mut model = match (model, base) {
-        (Some(m), None) => m,
-        (None, Some(b)) => b,
-        (None, None) => anyhow::bail!("either --model or --base is required"),
-        (Some(_), Some(_)) => anyhow::bail!("--model and --base are mutually exclusive"),
+    let mut model = if let Some(ref ep_url) = endpoint {
+        if model.is_some() || base.is_some() {
+            anyhow::bail!("--endpoint cannot be combined with --model or --base");
+        }
+        PathBuf::from(endpoint_model.as_deref().unwrap_or(ep_url.as_str()))
+    } else {
+        match (model, base) {
+            (Some(m), None) => m,
+            (None, Some(b)) => b,
+            (None, None) => anyhow::bail!("either --model, --base, or --endpoint is required"),
+            (Some(_), Some(_)) => anyhow::bail!("--model and --base are mutually exclusive"),
+        }
     };
 
     #[cfg(any(feature = "gpu", feature = "mens-hf-hub"))]
@@ -336,7 +370,7 @@ pub fn run_eval_local(
         )?;
     }
 
-    if !model.exists() {
+    if !use_endpoint && !model.exists() {
         anyhow::bail!(
             "Model checkpoint not found at {}.\n  Run `vox mens train` first.",
             model.display()
@@ -401,8 +435,16 @@ pub fn run_eval_local(
     // stopped and its report is the one an uninterrupted run writes.
     let mut ck = match &output {
         Some(out) => {
+            let model_ident = if let Some(ref ep_url) = endpoint {
+                serde_json::json!({
+                    "endpoint": ep_url,
+                    "model": endpoint_model.as_deref().unwrap_or("default"),
+                })
+            } else {
+                super::item_checkpoint::model_identity(&model)?
+            };
             let inputs = checkpoint_inputs(
-                super::item_checkpoint::model_identity(&model)?,
+                model_ident,
                 is_base_only,
                 super::item_checkpoint::hash_json(&manifest),
                 max_tokens,
@@ -428,7 +470,45 @@ pub fn run_eval_local(
     };
     let wall_start = std::time::Instant::now();
     let mut timing_acc = super::reasoning_eval::EvalTimingAccumulator::default();
-    let (mut report, model_load_ms) =
+    let (mut report, model_load_ms) = if let Some(ref ep_url) = endpoint {
+        let ep_model = endpoint_model
+            .clone()
+            .unwrap_or_else(|| "default".to_string());
+        let mut backend_infer = |prompt_json: &str| {
+            super::http_endpoint_infer::infer_via_openai_endpoint(ep_url, &ep_model, prompt_json)
+        };
+        let mut infer = |prompt_json: &str| {
+            let was_cached = ck.as_ref().is_some_and(|c| c.has(prompt_json));
+            let res = match ck.as_mut() {
+                Some(ck) => ck.infer(prompt_json, &mut backend_infer),
+                None => backend_infer(prompt_json),
+            };
+            if let Ok(ref resp) = res {
+                if was_cached {
+                    timing_acc.record_cached();
+                } else {
+                    let wire = super::reasoning_eval::parse_inference_timing(resp);
+                    timing_acc.record_generated(&wire);
+                }
+            }
+            res
+        };
+        let rep = eval_local_report_with_options(
+            &model,
+            is_base_only,
+            &bench,
+            &benchmarks,
+            max_tokens,
+            temperature,
+            n,
+            k,
+            seed_base,
+            Some(ep_model.as_str()),
+            true,
+            &mut infer,
+        );
+        (rep, None)
+    } else {
         super::reasoning_eval::with_backend_timed(&model, true, |backend_infer| {
             let mut infer = |prompt_json: &str| {
                 let was_cached = ck.as_ref().is_some_and(|c| c.has(prompt_json));
@@ -446,7 +526,7 @@ pub fn run_eval_local(
                 }
                 res
             };
-            eval_local_report(
+            eval_local_report_with_options(
                 &model,
                 is_base_only,
                 &bench,
@@ -456,9 +536,12 @@ pub fn run_eval_local(
                 n,
                 k,
                 seed_base,
+                None,
+                false,
                 &mut infer,
             )
-        })?;
+        })?
+    };
     let timing_summary =
         timing_acc.finish(model_load_ms, Some(wall_start.elapsed().as_millis() as u64));
     if let Some(obj) = report.as_object_mut() {
@@ -606,6 +689,37 @@ fn eval_local_report(
     seed_base: u64,
     infer: &mut dyn FnMut(&str) -> Result<String>,
 ) -> serde_json::Value {
+    eval_local_report_with_options(
+        model,
+        is_base_only,
+        bench,
+        benchmarks,
+        max_tokens,
+        temperature,
+        n,
+        k,
+        seed_base,
+        None,
+        false,
+        infer,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn eval_local_report_with_options(
+    model: &std::path::Path,
+    is_base_only: bool,
+    bench: &std::path::Path,
+    benchmarks: &[serde_json::Value],
+    max_tokens: usize,
+    temperature: f32,
+    n: usize,
+    k: usize,
+    seed_base: u64,
+    model_hint_override: Option<&str>,
+    allow_missing_model_dir: bool,
+    infer: &mut dyn FnMut(&str) -> Result<String>,
+) -> serde_json::Value {
     use owo_colors::OwoColorize;
 
     let mut results: Vec<serde_json::Value> = Vec::new();
@@ -625,7 +739,9 @@ fn eval_local_report(
     #[cfg(feature = "gpu")]
     let _eval_session: Option<String> = None;
 
-    let model_hint = resolve_eval_model_hint(model);
+    let model_hint = model_hint_override
+        .map(str::to_string)
+        .or_else(|| resolve_eval_model_hint(model));
     let mut prepared: Vec<PreparedBench> = benchmarks
         .iter()
         .enumerate()
@@ -645,7 +761,7 @@ fn eval_local_report(
         let manifest_index = w.manifest_index;
 
         let (passes, samples_json): (Vec<bool>, Vec<serde_json::Value>) = if prompt.is_empty()
-            || !model.exists()
+            || (!allow_missing_model_dir && !model.exists())
         {
             failed_samples(n, seed_base, &id, "no prompt or model")
         } else {

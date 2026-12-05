@@ -32,6 +32,11 @@
       "path": "mens/data/harness_suites/condense_followup.v1.jsonl",
       "items": 20,
       "digest": "xxh3_128:b631d6999a6327ca553b6f0fa535940b"
+    },
+    "harness_vox_native": {
+      "path": "mens/data/harness_suites/vox_native.v1.jsonl",
+      "items": 36,
+      "digest": "xxh3_128:8cf4ebeb6179563c00076aeb420f5813"
     }
   }
 }

@@ -1110,7 +1110,7 @@ pub async fn run(action: CorpusAction) -> Result<()> {
             }
             std::fs::write(&provenance_out, serde_json::to_string_pretty(&prov)?)?;
             println!(
-                "Built harness v98 corpus: total={} (thinking={}, live={}, core={}, skill_dispatch={}, patch_edit={}, injection_resist={}, condense={}, heldout_overlaps={}) -> {} (provenance: {})",
+                "Built harness v98 corpus: total={} (thinking={}, live={}, core={}, skill_dispatch={}, patch_edit={}, injection_resist={}, condense={}, vox_native={}, heldout_overlaps={}) -> {} (provenance: {})",
                 prov.total_rows,
                 prov.thinking_mode_rows,
                 prov.live_session_rows,
@@ -1119,6 +1119,7 @@ pub async fn run(action: CorpusAction) -> Result<()> {
                 prov.patch_edit_rows,
                 prov.injection_resist_rows,
                 prov.condense_rows,
+                prov.vox_native_rows,
                 prov.heldout_overlaps,
                 prov.output_path,
                 provenance_out.display()
