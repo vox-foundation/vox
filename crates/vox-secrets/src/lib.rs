@@ -40,6 +40,7 @@ pub use redact::{
 };
 use resolver::{ResolveOptions, SecretResolver};
 pub use resolver::{ResolveProfile, parse_clavis_uri};
+pub use sources::account_keyring::{DEFAULT_ACCOUNT_KEYRING_SERVICE, KeyringTokenStore};
 pub use spec::{
     Capability, FreeTierOffer, Profile, ProviderManifestEntry, RequirementMode, RequirementSet,
     RotationPolicy, SecretBundle, SecretClass, SecretId, SecretMaterialKind, SecretMetadata,

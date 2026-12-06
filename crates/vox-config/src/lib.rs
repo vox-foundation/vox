@@ -77,9 +77,14 @@ pub use model_routing::{
     PromotionThresholds, SafetyConfig, load_model_pins_config, load_model_routing_config,
 };
 pub use paths::{
-    APP_DIR_NAME, DEFAULT_DB_FILENAME, MCP_SESSIONS_DIR_BASENAME, config_dir, data_dir,
-    default_db_path, dot_vox_user_dir, local_user_id, mcp_sessions_dir, repo_backend_artifact_dir,
-    repo_memory_cache_dir, repo_tooling_cache_dir, script_cache_dir, state_dir, user_home_dir,
+    ACCOUNT_PREFS_FILENAME, ACCOUNTS_DIR_NAME, ACCOUNTS_INDEX_FILENAME, APP_DIR_NAME,
+    DEFAULT_DB_FILENAME, MCP_SESSIONS_DIR_BASENAME, account_db_path_in, account_dir,
+    account_dir_in, account_prefs_path, account_prefs_path_in, accounts_dir, accounts_dir_in,
+    accounts_index_path, accounts_index_path_in, active_account_id, config_dir, data_dir,
+    default_db_path, dot_vox_user_dir, is_valid_account_id, local_user_id, mcp_sessions_dir,
+    repo_backend_artifact_dir, repo_memory_cache_dir, repo_tooling_cache_dir,
+    resolve_active_account_in, resolve_default_db_path_in, script_cache_dir, state_dir,
+    user_home_dir,
 };
 pub use policy::hitl_policy::HitlPolicy;
 pub use policy::overrides;
