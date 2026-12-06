@@ -1,0 +1,144 @@
+use serde::{Deserialize, Serialize};
+use std::fmt;
+
+use crate::error::AccountError;
+
+/// Validated, path-safe Vox account identifier (`acc_<32hex>` or explicit safe token).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct AccountId(String);
+
+impl AccountId {
+    /// Generate a fresh unique account identifier (`acc_<uuid_v4_simple>`).
+    #[must_use]
+    pub fn new_generated() -> Self {
+        Self(format!("acc_{}", uuid::Uuid::new_v4().simple()))
+    }
+
+    /// Parse and validate an existing account identifier.
+    pub fn parse(raw: &str) -> Result<Self, AccountError> {
+        let trimmed = raw.trim();
+        if !vox_config::is_valid_account_id(trimmed) {
+            return Err(AccountError::InvalidAccountId(raw.to_string()));
+        }
+        Ok(Self(trimmed.to_string()))
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for AccountId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// Identity/authentication provider backing an account.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AuthProviderKind {
+    LocalOffline,
+    Google,
+    GitHub,
+    EmailRelay,
+}
+
+impl AuthProviderKind {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::LocalOffline => "local_offline",
+            Self::Google => "google",
+            Self::GitHub => "github",
+            Self::EmailRelay => "email_relay",
+        }
+    }
+}
+
+impl fmt::Display for AuthProviderKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// Public (non-secret) account metadata persisted in `<data_dir>/accounts/index.toml`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccountRecord {
+    pub id: AccountId,
+    pub provider: AuthProviderKind,
+    pub display_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handle: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider_subject: Option<String>,
+    #[serde(default)]
+    pub in_place_db: bool,
+    pub created_at: String,
+    pub last_used_at: String,
+}
+
+/// On-disk registry persisted at `<data_dir>/accounts/index.toml`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccountIndex {
+    pub version: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_account: Option<String>,
+    #[serde(default)]
+    pub accounts: Vec<AccountRecord>,
+}
+
+impl Default for AccountIndex {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            active_account: None,
+            accounts: Vec::new(),
+        }
+    }
+}
+
+/// Parameters for creating a new account entry in [`crate::AccountManager`].
+#[derive(Debug, Clone)]
+pub struct NewAccountParams {
+    pub provider: AuthProviderKind,
+    pub display_name: String,
+    pub email: Option<String>,
+    pub handle: Option<String>,
+    pub avatar_url: Option<String>,
+    pub provider_subject: Option<String>,
+}
+
+/// OAuth/session credentials stored strictly in the OS keychain (never in `index.toml` or plain files).
+///
+/// `Debug` redacts `access_token` and `refresh_token` so secrets never leak to logs.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionTokens {
+    pub access_token: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refresh_token: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at_unix: Option<i64>,
+    #[serde(default)]
+    pub scopes: Vec<String>,
+}
+
+impl fmt::Debug for SessionTokens {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SessionTokens")
+            .field("access_token", &"[redacted]")
+            .field(
+                "refresh_token",
+                &self.refresh_token.as_ref().map(|_| "[redacted]"),
+            )
+            .field("expires_at_unix", &self.expires_at_unix)
+            .field("scopes", &self.scopes)
+            .finish()
+    }
+}

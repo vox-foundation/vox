@@ -17,11 +17,11 @@ rand = { workspace = true }
 reqwest = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-sha2 = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["rt", "macros", "net", "sync", "time"] }
 tracing = { workspace = true }
 urlencoding = { workspace = true }
+vox-crypto = { workspace = true }
 vox-http-client = { workspace = true }
 
 [dev-dependencies]

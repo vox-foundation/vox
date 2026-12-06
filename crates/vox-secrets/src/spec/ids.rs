@@ -153,7 +153,11 @@ pub enum SecretId {
     VoxIdentityKeyPath,
     VoxIdentityMasterPwd,
     VoxGithubClientId,
+    VoxGithubClientSecret,
     VoxGithubOauthToken,
+    VoxGoogleClientId,
+    VoxGoogleClientSecret,
+    VoxAuthRelayUrl,
     CoolifyWebhookUrl,
     CoolifyBaseUrl,
     CoolifyToken,
@@ -657,7 +661,11 @@ impl SecretId {
             | SecretId::VoxSwhidApiToken
             | SecretId::VoxIdentityKeyPath
             | SecretId::VoxGithubClientId
+            | SecretId::VoxGithubClientSecret
             | SecretId::VoxGithubOauthToken
+            | SecretId::VoxGoogleClientId
+            | SecretId::VoxGoogleClientSecret
+            | SecretId::VoxAuthRelayUrl
             | SecretId::CoolifyToken
             | SecretId::CoolifyReadToken
             | SecretId::TogetherTuningTemperature

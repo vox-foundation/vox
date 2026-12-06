@@ -1,5 +1,6 @@
 //! Secret sources (env, auth.json compatibility, Populi mesh env, external secret managers).
 
+pub mod account_keyring;
 pub mod auth_json;
 pub mod env;
 pub mod populi_env;
