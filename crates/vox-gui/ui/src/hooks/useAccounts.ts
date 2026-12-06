@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { voxTransport, type AccountSummary } from '../transport';
+import { voxTransport, type AccountSummary, type AuthProviderStatus } from '../transport';
 
 export const ACCOUNTS_CHANGED_EVENT = 'vox-accounts-changed';
 
@@ -12,9 +12,17 @@ export const FALLBACK_LOCAL_ACCOUNT: AccountSummary = {
   avatar_url: null,
   in_place_db: true,
   has_session: false,
+  session_status: 'local_offline',
   active: true,
   db_path: '',
 };
+
+const DEFAULT_PROVIDER_STATUSES: AuthProviderStatus[] = [
+  { id: 'local_offline', display_name: 'Local Offline Profile', configured: true, supports_device_flow: false, hint: null },
+  { id: 'google', display_name: 'Google', configured: false, supports_device_flow: false, hint: null },
+  { id: 'github', display_name: 'GitHub', configured: false, supports_device_flow: true, hint: null },
+  { id: 'email_relay', display_name: 'Email', configured: false, supports_device_flow: false, hint: null },
+];
 
 export function formatProviderLabel(provider: string): string {
   switch (provider) {
@@ -40,9 +48,19 @@ export function notifyAccountsChanged(): void {
 export function useAccounts() {
   const [activeAccount, setActiveAccount] = useState<AccountSummary>(FALLBACK_LOCAL_ACCOUNT);
   const [accounts, setAccounts] = useState<AccountSummary[]>([FALLBACK_LOCAL_ACCOUNT]);
+  const [providers, setProviders] = useState<AuthProviderStatus[]>(DEFAULT_PROVIDER_STATUSES);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
+    try {
+      const provList = await voxTransport.listAuthProviders();
+      if (Array.isArray(provList) && provList.length > 0) {
+        setProviders(provList);
+      }
+    } catch {
+      // Narrow tests may omit list_auth_providers mock
+    }
+
     try {
       const list = await voxTransport.listAccounts();
       if (list && Array.isArray(list.accounts) && list.accounts.length > 0) {
@@ -108,9 +126,24 @@ export function useAccounts() {
 
   const signOutAccount = useCallback(
     async (params?: { accountId?: string | null; all?: boolean }) => {
-      await voxTransport.signOutAccount(params);
+      if (params?.all) {
+        await voxTransport.signOutAllAccounts();
+      } else {
+        await voxTransport.signOutAccount(params);
+      }
       notifyAccountsChanged();
       await refresh();
+    },
+    [refresh],
+  );
+
+  const startOAuthSignIn = useCallback(
+    async (provider: 'google' | 'github') => {
+      const signedIn = await voxTransport.startOAuthSignIn(provider);
+      setActiveAccount(signedIn);
+      notifyAccountsChanged();
+      await refresh();
+      return signedIn;
     },
     [refresh],
   );
@@ -118,10 +151,12 @@ export function useAccounts() {
   return {
     activeAccount,
     accounts,
+    providers,
     loading,
     refresh,
     createLocalAccount,
     switchAccount,
     signOutAccount,
+    startOAuthSignIn,
   };
 }

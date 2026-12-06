@@ -16381,6 +16381,7 @@ name = "vox-account"
 version = "0.6.0"
 dependencies = [
  "chrono",
+ "reqwest 0.12.28",
  "serde",
  "serde_json",
  "tempfile",
@@ -16388,10 +16389,14 @@ dependencies = [
  "tokio",
  "toml 0.8.23",
  "tracing",
+ "url",
  "uuid",
  "vox-config",
  "vox-db",
+ "vox-http-client",
+ "vox-oauth-pkce",
  "vox-secrets",
+ "wiremock",
 ]
 
 [[package]]
