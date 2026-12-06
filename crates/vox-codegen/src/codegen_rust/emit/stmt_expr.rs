@@ -134,56 +134,17 @@ pub(super) fn emit_stmt(
             http_error_rid,
             enclosing_return_type,
         ),
-        HirStmt::Expr { expr, .. } => {
-            // Auto-reassignment for value-semantic mutator methods called as a
-            // bare statement (Task 2 corollary — `list_sort_value_semantics.vox`,
-            // one of Task 1b's eight goldens: `test_sort_by_key_bare_statement_reassigns`
-            // does `xs.sort_by_key(f)` with no assignment and expects `xs` updated).
-            //
-            // Vox's interpreter (`eval/stmt.rs`'s `HirStmt::Expr` arm) evaluates a
-            // bare `recv.method(...)` call and, when `recv` is a plain identifier
-            // and the result has the same runtime kind (List/Str/Object) as the
-            // current binding, writes the result back via `set_mut` — so idioms
-            // like `xs.push(y)`, `xs.reverse()`, `xs.sort_by_key(f)` "just work"
-            // without `xs = `. Native codegen has no runtime kind dispatch, so
-            // this mirrors that heuristic with a static allowlist of the
-            // value-semantic list mutators `try_emit_list_method`/
-            // `try_emit_list_hof` (method_emit.rs) already lower to
-            // expression-returning blocks: emit `name = <call>;` instead of a
-            // bare `<call>;`, so the block's result is bound back to `name`
-            // exactly like an explicit `xs = xs.push(y)`.
-            if let HirExpr::MethodCall(obj, method_name, ..) = expr
-                && let HirExpr::Ident(name, _) = obj.as_ref()
-                && VALUE_SEMANTIC_LIST_MUTATORS.contains(&method_name.as_str())
-            {
-                return format!(
-                    "{pad}{name} = {};\n",
-                    emit_expr_with(
-                        expr,
-                        is_route,
-                        is_actor,
-                        mutation_tx,
-                        inferred_types,
-                        usage,
-                        OwnershipMode::Owned,
-                        None,
-                    )
-                );
-            }
-            format!(
-                "{pad}{};\n",
-                emit_expr_with(
-                    expr,
-                    is_route,
-                    is_actor,
-                    mutation_tx,
-                    inferred_types,
-                    usage,
-                    OwnershipMode::Owned,
-                    None,
-                )
-            )
-        }
+        HirStmt::Expr { expr, .. } => emit_expr_stmt(
+            expr,
+            indent,
+            is_route,
+            is_actor,
+            mutation_tx,
+            inferred_types,
+            usage,
+            http_error_rid,
+            enclosing_return_type,
+        ),
         HirStmt::While {
             condition, body, ..
         } => {
@@ -242,6 +203,179 @@ pub(super) fn emit_stmt(
         }
         HirStmt::Break { .. } => format!("{pad}break;\n"),
         HirStmt::Continue { .. } => format!("{pad}continue;\n"),
+    }
+}
+
+/// Emit a sequence of statements at `indent`.
+#[allow(clippy::too_many_arguments)]
+fn emit_stmt_seq(
+    stmts: &[HirStmt],
+    indent: usize,
+    is_route: bool,
+    is_actor: bool,
+    mutation_tx: bool,
+    inferred_types: Option<&HashMap<Span, HirType>>,
+    usage: Option<&super::usage::UsageTracker>,
+    http_error_rid: Option<&str>,
+    enclosing_return_type: Option<&HirType>,
+) -> String {
+    let mut s = String::new();
+    for stmt in stmts {
+        s.push_str(&emit_stmt(
+            stmt,
+            indent,
+            is_route,
+            is_actor,
+            mutation_tx,
+            inferred_types,
+            usage,
+            http_error_rid,
+            enclosing_return_type,
+        ));
+    }
+    s
+}
+
+/// Emit an expression in statement position so nested `if` / `match` / `{ ... }`
+/// statements recurse through `emit_stmt` and preserve value-semantic list
+/// mutator write-backs (`xs.push(v)` -> `xs = ...;`).
+#[allow(clippy::too_many_arguments)]
+fn emit_expr_stmt(
+    expr: &HirExpr,
+    indent: usize,
+    is_route: bool,
+    is_actor: bool,
+    mutation_tx: bool,
+    inferred_types: Option<&HashMap<Span, HirType>>,
+    usage: Option<&super::usage::UsageTracker>,
+    http_error_rid: Option<&str>,
+    enclosing_return_type: Option<&HirType>,
+) -> String {
+    let pad = " ".repeat(indent * 4);
+    let emit_owned = |e: &HirExpr| {
+        emit_expr_with(
+            e,
+            is_route,
+            is_actor,
+            mutation_tx,
+            inferred_types,
+            usage,
+            OwnershipMode::Owned,
+            None,
+        )
+    };
+    match expr {
+        // Auto-reassignment for value-semantic mutator methods called as a
+        // bare statement (Task 2 corollary — `list_sort_value_semantics.vox`,
+        // one of Task 1b's eight goldens: `test_sort_by_key_bare_statement_reassigns`
+        // does `xs.sort_by_key(f)` with no assignment and expects `xs` updated).
+        //
+        // Vox's interpreter (`eval/stmt.rs`'s `HirStmt::Expr` arm) evaluates a
+        // bare `recv.method(...)` call and, when `recv` is a plain identifier
+        // and the result has the same runtime kind (List/Str/Object) as the
+        // current binding, writes the result back via `set_mut` — so idioms
+        // like `xs.push(y)`, `xs.reverse()`, `xs.sort_by_key(f)` "just work"
+        // without `xs = `. Native codegen has no runtime kind dispatch, so
+        // this mirrors that heuristic with a static allowlist of the
+        // value-semantic list mutators `try_emit_list_method`/
+        // `try_emit_list_hof` (method_emit.rs) already lower to
+        // expression-returning blocks: emit `name = <call>;` instead of a
+        // bare `<call>;`, so the block's result is bound back to `name`
+        // exactly like an explicit `xs = xs.push(y)`.
+        HirExpr::MethodCall(obj, method_name, ..)
+            if matches!(obj.as_ref(), HirExpr::Ident(..))
+                && VALUE_SEMANTIC_LIST_MUTATORS.contains(&method_name.as_str()) =>
+        {
+            let HirExpr::Ident(name, _) = obj.as_ref() else {
+                unreachable!();
+            };
+            format!("{pad}{name} = {};\n", emit_owned(expr))
+        }
+        HirExpr::Block(stmts, _) => {
+            let mut s = format!("{pad}{{\n");
+            s.push_str(&emit_stmt_seq(
+                stmts,
+                indent + 1,
+                is_route,
+                is_actor,
+                mutation_tx,
+                inferred_types,
+                usage,
+                http_error_rid,
+                enclosing_return_type,
+            ));
+            s.push_str(&format!("{pad}}}\n"));
+            s
+        }
+        HirExpr::If(cond, then_b, else_b, _) => {
+            let mut s = format!("{pad}if {} {{\n", emit_owned(cond));
+            s.push_str(&emit_stmt_seq(
+                then_b,
+                indent + 1,
+                is_route,
+                is_actor,
+                mutation_tx,
+                inferred_types,
+                usage,
+                http_error_rid,
+                enclosing_return_type,
+            ));
+            s.push_str(&format!("{pad}}}"));
+            if let Some(eb) = else_b {
+                s.push_str(" else {\n");
+                s.push_str(&emit_stmt_seq(
+                    eb,
+                    indent + 1,
+                    is_route,
+                    is_actor,
+                    mutation_tx,
+                    inferred_types,
+                    usage,
+                    http_error_rid,
+                    enclosing_return_type,
+                ));
+                s.push_str(&format!("{pad}}}"));
+            }
+            s.push('\n');
+            s
+        }
+        HirExpr::Match(obj, arms, _) => {
+            let matches_result = super::method_emit::is_db_table_op_call(obj)
+                && arms.iter().any(|a| {
+                    matches!(
+                        &a.pattern,
+                        HirPattern::Constructor(n, _, _) if n == "Ok" || n == "Error"
+                    )
+                });
+            let scrutinee = if matches_result {
+                super::method_emit::with_db_result_mode(|| emit_owned(obj))
+            } else {
+                emit_owned(obj)
+            };
+            let arm_pad = " ".repeat((indent + 1) * 4);
+            let mut s = format!("{pad}match {scrutinee} {{\n");
+            for arm in arms {
+                s.push_str(&format!(
+                    "{arm_pad}{} => {{\n",
+                    emit_pattern(&arm.pattern, is_route, is_actor, mutation_tx)
+                ));
+                s.push_str(&emit_expr_stmt(
+                    &arm.body,
+                    indent + 2,
+                    is_route,
+                    is_actor,
+                    mutation_tx,
+                    inferred_types,
+                    usage,
+                    http_error_rid,
+                    enclosing_return_type,
+                ));
+                s.push_str(&format!("{arm_pad}}}\n"));
+            }
+            s.push_str(&format!("{pad}}}\n"));
+            s
+        }
+        _ => format!("{pad}{};\n", emit_owned(expr)),
     }
 }
 
@@ -1517,6 +1651,11 @@ where
             "({}).{name}()",
             emit(&args[0].value, OwnershipMode::Owned)
         )),
+        // chr(code: int) -> str — matches eval/builtins.rs (`char::from_u32(n as u32)` with replacement fallback).
+        ("chr", 1) => Some(format!(
+            "char::from_u32(({}) as u32).unwrap_or(char::REPLACEMENT_CHARACTER).to_string()",
+            emit(&args[0].value, OwnershipMode::Owned)
+        )),
         _ => None,
     }
 }
@@ -1790,5 +1929,129 @@ mod semcov_escape_tests {
         assert_eq!(escape_rust_double_quoted_content("\\\""), "\\\\\\\"");
         // Plain text is untouched (content-only, no surrounding quotes added).
         assert_eq!(escape_rust_double_quoted_content("plain"), "plain");
+    }
+}
+
+#[cfg(test)]
+mod chr_builtin_tests {
+    #[test]
+    fn emits_char_from_u32_for_chr_builtin() {
+        let src = "fn letter_a() to str { return chr(65) }";
+        let module =
+            vox_compiler::parser::parse_script(vox_compiler::lexer::lex(src)).expect("parse");
+        let mut hir = vox_compiler::hir::lower_module(&module);
+        let _ = vox_compiler::typeck::typecheck_hir_module(src, &mut hir);
+        let f = hir.functions.first().expect("at least one function");
+        let out = crate::codegen_rust::emit::emit_fn(f, Some(&hir.inferred_types), &[]);
+        assert!(
+            out.contains("char::from_u32"),
+            "chr(65) must emit char::from_u32; got:\n{out}"
+        );
+        assert!(
+            !out.contains("chr.clone()"),
+            "chr(65) must not emit chr.clone(); got:\n{out}"
+        );
+    }
+}
+
+#[cfg(test)]
+mod stmt_list_mutator_tests {
+    fn emit_first_fn(src: &str) -> String {
+        let module =
+            vox_compiler::parser::parse_script(vox_compiler::lexer::lex(src)).expect("parse");
+        let mut hir = vox_compiler::hir::lower_module(&module);
+        let _ = vox_compiler::typeck::typecheck_hir_module(src, &mut hir);
+        let f = hir.functions.first().expect("at least one function");
+        crate::codegen_rust::emit::emit_fn(f, Some(&hir.inferred_types), &[])
+    }
+
+    #[test]
+    fn if_stmt_ending_in_list_push_writes_back_without_let_discard() {
+        let out = emit_first_fn(
+            "fn collect(tags: list[str]) to list[str] {
+                let mut kept: list[str] = []
+                for tag in tags {
+                    if true {
+                        kept.push(tag)
+                    }
+                }
+                return kept
+            }",
+        );
+        assert!(
+            out.contains("kept = "),
+            "statement-position if ending in kept.push(tag) must write back to kept; got:\n{out}"
+        );
+        assert!(
+            !out.contains("let _ = "),
+            "statement-position if must not wrap kept.push(tag) in `let _ =`; got:\n{out}"
+        );
+    }
+
+    #[test]
+    fn match_stmt_bare_and_block_arms_write_back_list_push() {
+        let out = emit_first_fn(
+            "fn collect_matches(a: Option[int], b: Option[int]) to list[int] {
+                let mut out: list[int] = []
+                match a {
+                    Some(v) => out.push(v)
+                    None => {}
+                }
+                match b {
+                    Some(v) => {
+                        out.push(v)
+                    }
+                    None => {}
+                }
+                return out
+            }",
+        );
+        let write_backs = out.matches("out = ({").count();
+        assert_eq!(
+            write_backs, 2,
+            "both bare and block match arms must emit `out = ...;` write-backs; got:\n{out}"
+        );
+    }
+
+    #[test]
+    fn expr_position_if_keeps_value_returning_form_without_semicolon() {
+        let out = emit_first_fn(
+            "fn pick(cond: bool) to int {
+                let x = if cond { 1 } else { 2 }
+                return x
+            }",
+        );
+        assert!(
+            out.contains("let x = if cond"),
+            "expression-position if must remain attached to let binding; got:\n{out}"
+        );
+        assert!(
+            out.contains("1i64\n") && !out.contains("1i64;\n"),
+            "expression-position if branch tail must not have a semicolon; got:\n{out}"
+        );
+        assert!(
+            out.contains("2i64\n") && !out.contains("2i64;\n"),
+            "expression-position else branch tail must not have a semicolon; got:\n{out}"
+        );
+    }
+
+    #[test]
+    fn tail_return_match_keeps_value_returning_arms_without_semicolon() {
+        let out = emit_first_fn(
+            "fn pick_opt(x: Option[int]) to int {
+                match x {
+                    Some(v) => v
+                    None => 0
+                }
+            }",
+        );
+        assert!(
+            out.contains("match x"),
+            "tail match must be emitted; got:\n{out}"
+        );
+        assert!(
+            out.contains("0i64\n") && !out.contains("0i64;\n"),
+            "tail-return match arm must not end with a semicolon; got:\n{out}"
+        );
     }
 }
