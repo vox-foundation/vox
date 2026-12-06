@@ -1,0 +1,85 @@
+//! Client-side AEAD encrypted sync outbox (`OPS-03`).
+//!
+//! Uses `vox-crypto` (ChaCha20-Poly1305 + BLAKE3) exclusively. Sync is off by default;
+//! disabling sync stops outbound delivery immediately with zero network traffic.
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use chrono::Utc;
+use serde::{Deserialize, Serialize};
+use vox_crypto::{SymKey, decrypt, encrypt, hex_encode, secure_hash};
+
+use crate::error::AccountError;
+
+pub const SYNC_CIPHER_V1: &str = "chacha20poly1305-v1";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SyncOutboxEnvelope {
+    pub schema_version: u32,
+    pub account_id: String,
+    pub entry_id: String,
+    pub kind: String,
+    pub cipher: String,
+    pub ciphertext_b64: String,
+    pub ciphertext_blake3_hex: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SyncFlushReport {
+    pub delivered: usize,
+    pub remaining: usize,
+    pub stopped_because_disabled: bool,
+}
+
+/// Seal `plaintext` client-side with ChaCha20-Poly1305 via `vox_crypto::encrypt` and compute its BLAKE3 digest.
+pub fn seal_sync_envelope(
+    account_id: &str,
+    kind: &str,
+    plaintext: &[u8],
+    key: &SymKey,
+) -> Result<SyncOutboxEnvelope, AccountError> {
+    let trimmed_kind = kind.trim();
+    if !matches!(trimmed_kind, "preferences" | "db_snapshot" | "metadata") {
+        return Err(AccountError::Serialize(format!(
+            "unsupported sync kind '{trimmed_kind}'"
+        )));
+    }
+    let ciphertext = encrypt(key, plaintext)
+        .map_err(|e| AccountError::Serialize(format!("client-side sync encryption failed: {e}")))?;
+    let digest = secure_hash(&ciphertext);
+    Ok(SyncOutboxEnvelope {
+        schema_version: 1,
+        account_id: account_id.to_string(),
+        entry_id: format!("sync_{}", uuid::Uuid::new_v4().simple()),
+        kind: trimmed_kind.to_string(),
+        cipher: SYNC_CIPHER_V1.to_string(),
+        ciphertext_b64: STANDARD.encode(&ciphertext),
+        ciphertext_blake3_hex: hex_encode(&digest),
+        created_at: Utc::now().to_rfc3339(),
+    })
+}
+
+/// Verify integrity digest and unseal a client-side encrypted `SyncOutboxEnvelope`.
+pub fn unseal_sync_envelope(
+    env: &SyncOutboxEnvelope,
+    key: &SymKey,
+) -> Result<Vec<u8>, AccountError> {
+    if env.cipher != SYNC_CIPHER_V1 {
+        return Err(AccountError::Serialize(format!(
+            "unsupported sync cipher '{}'",
+            env.cipher
+        )));
+    }
+    let ciphertext = STANDARD
+        .decode(env.ciphertext_b64.as_bytes())
+        .map_err(|e| AccountError::Serialize(format!("decode sync base64: {e}")))?;
+    let actual_hex = hex_encode(&secure_hash(&ciphertext));
+    if actual_hex != env.ciphertext_blake3_hex {
+        return Err(AccountError::Serialize(
+            "sync ciphertext BLAKE3 digest mismatch".to_string(),
+        ));
+    }
+    decrypt(key, &ciphertext)
+        .map_err(|e| AccountError::Serialize(format!("client-side sync decryption failed: {e}")))
+}

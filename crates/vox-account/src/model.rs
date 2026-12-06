@@ -86,6 +86,10 @@ pub struct AccountRecord {
     pub telemetry_attribution_enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub telemetry_subject_id: Option<String>,
+    #[serde(default)]
+    pub sync_enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sync_endpoint_url: Option<String>,
     pub created_at: String,
     pub last_used_at: String,
 }
