@@ -3,7 +3,6 @@
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::RngCore;
-use sha2::{Digest, Sha256};
 
 /// A generated PKCE pair: the secret verifier (kept in-process) and its
 /// S256 challenge (sent to the authorization server).
@@ -38,9 +37,7 @@ pub fn generate() -> PkcePair {
     rand::thread_rng().fill_bytes(&mut raw);
     let verifier = URL_SAFE_NO_PAD.encode(raw);
 
-    let mut hasher = Sha256::new();
-    hasher.update(verifier.as_bytes());
-    let challenge = URL_SAFE_NO_PAD.encode(hasher.finalize());
+    let challenge = URL_SAFE_NO_PAD.encode(vox_crypto::interop_sha256(verifier.as_bytes()));
 
     PkcePair {
         verifier,
@@ -93,10 +90,17 @@ mod tests {
     #[test]
     fn challenge_is_sha256_of_verifier() {
         let pair = generate();
-        let mut hasher = Sha256::new();
-        hasher.update(pair.verifier.as_bytes());
-        let expected = URL_SAFE_NO_PAD.encode(hasher.finalize());
+        let expected = URL_SAFE_NO_PAD.encode(vox_crypto::interop_sha256(pair.verifier.as_bytes()));
         assert_eq!(pair.challenge, expected);
+    }
+
+    #[test]
+    fn rfc7636_appendix_b_sha256_vector_matches() {
+        // RFC 7636 Appendix B test vector
+        let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+        let expected_challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+        let actual = URL_SAFE_NO_PAD.encode(vox_crypto::interop_sha256(verifier.as_bytes()));
+        assert_eq!(actual, expected_challenge);
     }
 
     #[test]
