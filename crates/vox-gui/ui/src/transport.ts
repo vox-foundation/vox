@@ -313,6 +313,14 @@ export interface AuthProviderStatus {
   hint?: string | null;
 }
 
+/** Mirrors Rust `EmailChallenge` from `vox-account`. */
+export interface EmailChallengeDto {
+  challenge_id: string;
+  delivery: string;
+  expires_in_secs: number;
+  magic_link_url?: string | null;
+}
+
 /** Mirrors Rust `AccountListResponseDto` from `commands/accounts.rs`. */
 export interface AccountListResponse {
   active_account_id: string;
@@ -764,6 +772,18 @@ class VoxTransport {
 
   startOAuthSignIn(provider: 'google' | 'github'): Promise<AccountSummary> {
     return safeInvoke<AccountSummary>('start_oauth_sign_in', { provider });
+  }
+
+  startEmailOtp(email: string): Promise<EmailChallengeDto> {
+    return safeInvoke<EmailChallengeDto>('start_email_otp', { email });
+  }
+
+  verifyEmailOtp(challengeId: string, code: string): Promise<AccountSummary> {
+    return safeInvoke<AccountSummary>('verify_email_otp', { challengeId, code });
+  }
+
+  startEmailMagicLink(email: string): Promise<AccountSummary> {
+    return safeInvoke<AccountSummary>('start_email_magic_link', { email });
   }
 
   getLlmSpend(sessionId?: string | null): Promise<LlmSpendDto> {

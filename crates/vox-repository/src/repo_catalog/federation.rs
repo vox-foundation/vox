@@ -104,6 +104,7 @@ pub fn default_federation_catalog() -> RepoCatalog {
                     "contracts/telemetry/".to_string(),
                     "contracts/gui/".to_string(),
                     "contracts/documentation/".to_string(),
+                    "contracts/accounts/".to_string(),
                 ],
                 cargo_patch_crates: Vec::new(),
                 ..Default::default()
@@ -119,6 +120,7 @@ pub fn default_federation_catalog() -> RepoCatalog {
                     "contracts/wire/".to_string(),
                     "contracts/ipc/".to_string(),
                     "contracts/telemetry/".to_string(),
+                    "contracts/accounts/".to_string(),
                 ],
                 cargo_patch_crates: vec!["vox-ops".to_string()],
                 ..Default::default()
