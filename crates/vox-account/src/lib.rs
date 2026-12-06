@@ -17,7 +17,8 @@ pub use error::AccountError;
 pub use manager::AccountManager;
 pub use model::{
     AccountId, AccountIndex, AccountRecord, AuthProviderDescriptor, AuthProviderKind,
-    NewAccountParams, SessionStatus, SessionTokens,
+    NewAccountParams, SessionStatus, SessionTokens, generate_telemetry_subject_id,
+    is_valid_telemetry_subject_id,
 };
 pub use oauth::{
     DeviceCodePrompt, GitHubOAuthConfig, GitHubOAuthProvider, GoogleOAuthConfig,

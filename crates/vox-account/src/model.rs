@@ -82,8 +82,30 @@ pub struct AccountRecord {
     pub in_place_db: bool,
     #[serde(default)]
     pub reauth_required: bool,
+    #[serde(default)]
+    pub telemetry_attribution_enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub telemetry_subject_id: Option<String>,
     pub created_at: String,
     pub last_used_at: String,
+}
+
+/// Generate a fresh random pseudonymous per-account telemetry subject ID (`tsub_<32hex>`).
+///
+/// Uses CSPRNG UUID v4 and is never derived from email, handle, or `provider_subject`.
+#[must_use]
+pub fn generate_telemetry_subject_id() -> String {
+    format!("tsub_{}", uuid::Uuid::new_v4().simple())
+}
+
+/// Validate strict format `tsub_<32 lowercase hex chars>`.
+#[must_use]
+pub fn is_valid_telemetry_subject_id(raw: &str) -> bool {
+    raw.len() == 37
+        && raw.starts_with("tsub_")
+        && raw[5..]
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// Runtime credential state of an account returned to CLI/GUI surfaces.

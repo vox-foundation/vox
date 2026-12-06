@@ -26,6 +26,7 @@ import { useBackendStatus } from '../../../hooks/useBackendStatus';
 import { SurfaceUnavailable } from '../../layout/SurfaceUnavailable';
 import { ServerConnectionSection } from './ServerConnectionSection';
 import { AccountsSection } from './AccountsSection';
+import { TelemetryAccountCard } from './TelemetryAccountCard';
 import { sectionLockedRemotely } from './settingsBackends';
 import { BentoGrid, BentoScrollRegion } from '../../ui/BentoGrid';
 import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
@@ -1239,6 +1240,9 @@ export function SettingsView({ pushToast, gamifyEnabled, hudTilesConfig, onHudTi
     // `applyTheme` (lib/theme) drives the [data-theme] attribute the CSS hooks
     // key off — the picker was previously inert.
     if (patch.theme !== undefined) applyTheme(next.theme);
+    if (patch.telemetry !== undefined && typeof voxTransport.setTelemetryConsentMode === 'function') {
+      void voxTransport.setTelemetryConsentMode(patch.telemetry).catch(() => {});
+    }
 
     // GUI-only preferences (theme/telemetry/sign/checkpointMins) always persist —
     // they don't depend on orchestrator hydration.
@@ -1748,6 +1752,15 @@ export function SettingsView({ pushToast, gamifyEnabled, hudTilesConfig, onHudTi
                 </span>
               </div>
             </div>
+            <TelemetryAccountCard
+              pushToast={pushToast}
+              onConsentSynced={consentState => {
+                const synced = consentState === 'granted' ? 'cloud' : valsRef.current.telemetry === 'off' ? 'off' : 'local';
+                if (valsRef.current.telemetry !== synced && hydrated) {
+                  setVals(prev => ({ ...prev, telemetry: synced }));
+                }
+              }}
+            />
           </>
         )}
 
