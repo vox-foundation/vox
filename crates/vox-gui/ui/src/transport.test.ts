@@ -117,11 +117,19 @@ describe('VoxTransport new methods', () => {
     expect(result).toEqual([]);
   });
 
-  it('getIdentitySummary calls get_identity_summary', async () => {
-    mockInvoke.mockResolvedValue({ display_name: 'Alice', os_user: 'Alice' });
-    const result = await voxTransport.getIdentitySummary();
-    expect(mockInvoke).toHaveBeenCalledWith('get_identity_summary');
-    expect(result).toEqual({ display_name: 'Alice', os_user: 'Alice' });
+  it('getActiveAccount calls get_active_account', async () => {
+    mockInvoke.mockResolvedValue({
+      id: 'acc_1',
+      provider: 'local_offline',
+      display_name: 'Alice',
+      in_place_db: true,
+      has_session: false,
+      active: true,
+      db_path: '/tmp/vox.db',
+    });
+    const result = await voxTransport.getActiveAccount();
+    expect(mockInvoke).toHaveBeenCalledWith('get_active_account');
+    expect(result.display_name).toBe('Alice');
   });
 
   it('getLlmSpend calls get_llm_spend with empty session scope', async () => {

@@ -1,3 +1,4 @@
+pub mod accounts;
 pub mod action_manifest;
 pub mod activity;
 pub mod app_state;
@@ -29,7 +30,6 @@ pub mod harness_eval;
 pub mod harness_issues;
 pub mod harness_town;
 pub mod hopper;
-pub mod identity;
 pub mod knowledge;
 pub mod llm_settings;
 pub mod llm_spend;

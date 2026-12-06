@@ -94,17 +94,81 @@ fn cli_parses_auth_login_alias_of_connect() {
     .expect("auth login");
     match r.cmd {
         Cli::Auth { cmd } => match cmd {
-            AuthCmd::Connect { args } => {
-                assert!(args.non_interactive);
-                assert_eq!(args.vault_url.as_deref(), Some("libsql://x"));
-                assert_eq!(args.vault_token.as_deref(), Some("y"));
+            AuthCmd::Login { vault, .. } => {
+                assert!(vault.non_interactive);
+                assert_eq!(vault.vault_url.as_deref(), Some("libsql://x"));
+                assert_eq!(vault.vault_token.as_deref(), Some("y"));
             }
             _other => {
-                panic!("expected AuthCmd::Connect for alias login, got other auth subcommand")
+                panic!("expected AuthCmd::Login for `vox auth login`, got other auth subcommand")
             }
         },
         _other => panic!("expected Cli::Auth, got non-Auth variant"),
     }
+}
+
+#[test]
+fn cli_parses_auth_account_subcommands() {
+    let login = VoxCliRoot::try_parse_from([
+        "vox",
+        "auth",
+        "login",
+        "--provider",
+        "local",
+        "--name",
+        "Alice",
+        "--handle",
+        "alice",
+        "--no-browser",
+        "--json",
+    ])
+    .expect("auth login local");
+    assert!(matches!(
+        login.cmd,
+        Cli::Auth {
+            cmd: AuthCmd::Login {
+                no_browser: true,
+                json: true,
+                ..
+            }
+        }
+    ));
+
+    let logout =
+        VoxCliRoot::try_parse_from(["vox", "auth", "logout", "--all"]).expect("auth logout --all");
+    assert!(matches!(
+        logout.cmd,
+        Cli::Auth {
+            cmd: AuthCmd::Logout { all: true, .. }
+        }
+    ));
+
+    let whoami =
+        VoxCliRoot::try_parse_from(["vox", "auth", "whoami", "--json"]).expect("auth whoami");
+    assert!(matches!(
+        whoami.cmd,
+        Cli::Auth {
+            cmd: AuthCmd::Whoami { json: true, .. }
+        }
+    ));
+
+    let switch =
+        VoxCliRoot::try_parse_from(["vox", "auth", "switch", "alice"]).expect("auth switch");
+    assert!(matches!(
+        switch.cmd,
+        Cli::Auth {
+            cmd: AuthCmd::Switch { .. }
+        }
+    ));
+
+    let status =
+        VoxCliRoot::try_parse_from(["vox", "auth", "status", "--json"]).expect("auth status");
+    assert!(matches!(
+        status.cmd,
+        Cli::Auth {
+            cmd: AuthCmd::Status { json: true }
+        }
+    ));
 }
 
 #[test]

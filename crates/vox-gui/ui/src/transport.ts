@@ -289,10 +289,24 @@ export interface ExecuteOutput {
   stderr: string;
 }
 
-/** Mirrors Rust `IdentitySummaryDto` from `commands/identity.rs`. */
-export interface IdentitySummary {
+/** Mirrors Rust `AccountSummaryDto` from `commands/accounts.rs`. */
+export interface AccountSummary {
+  id: string;
+  provider: 'local_offline' | 'google' | 'github' | 'email_relay' | string;
   display_name: string;
-  os_user?: string | null;
+  email?: string | null;
+  handle?: string | null;
+  avatar_url?: string | null;
+  in_place_db: boolean;
+  has_session: boolean;
+  active: boolean;
+  db_path: string;
+}
+
+/** Mirrors Rust `AccountListResponseDto` from `commands/accounts.rs`. */
+export interface AccountListResponse {
+  active_account_id: string;
+  accounts: AccountSummary[];
 }
 
 /** Mirrors Rust `LlmSpendDto` from `commands/user_config.rs` (camelCase on wire). */
@@ -699,8 +713,35 @@ class VoxTransport {
     );
   }
 
-  getIdentitySummary(): Promise<IdentitySummary> {
-    return safeInvoke<IdentitySummary>('get_identity_summary');
+  getActiveAccount(): Promise<AccountSummary> {
+    return safeInvoke<AccountSummary>('get_active_account');
+  }
+
+  listAccounts(): Promise<AccountListResponse> {
+    return safeInvoke<AccountListResponse>('list_accounts');
+  }
+
+  createLocalAccount(params: {
+    displayName: string;
+    handle?: string | null;
+    email?: string | null;
+  }): Promise<AccountSummary> {
+    return safeInvoke<AccountSummary>('create_local_account', {
+      displayName: params.displayName,
+      handle: params.handle ?? null,
+      email: params.email ?? null,
+    });
+  }
+
+  switchAccount(target: string): Promise<AccountSummary> {
+    return safeInvoke<AccountSummary>('switch_account', { target });
+  }
+
+  signOutAccount(params?: { accountId?: string | null; all?: boolean }): Promise<void> {
+    return safeInvoke<void>('sign_out_account', {
+      accountId: params?.accountId ?? null,
+      all: params?.all ?? false,
+    });
   }
 
   getLlmSpend(sessionId?: string | null): Promise<LlmSpendDto> {

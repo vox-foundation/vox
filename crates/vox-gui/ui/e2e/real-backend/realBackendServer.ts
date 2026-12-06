@@ -250,8 +250,31 @@ export async function startRealBackendServer(): Promise<RealBackendHandle> {
       }
       case 'get_gamify_settings':
         return { enabled: false, mode: 'off' };
-      case 'get_identity_summary':
-        return { display_name: 'operator@vox', os_user: 'operator' };
+      case 'get_active_account':
+        return {
+          id: 'acc_operator',
+          provider: 'local_offline',
+          display_name: 'operator@vox',
+          in_place_db: true,
+          has_session: false,
+          active: true,
+          db_path: '/tmp/vox.db',
+        };
+      case 'list_accounts':
+        return {
+          active_account_id: 'acc_operator',
+          accounts: [
+            {
+              id: 'acc_operator',
+              provider: 'local_offline',
+              display_name: 'operator@vox',
+              in_place_db: true,
+              has_session: false,
+              active: true,
+              db_path: '/tmp/vox.db',
+            },
+          ],
+        };
       case 'get_active_model':
         return 'anthropic/claude-sonnet';
       case 'list_model_cards':

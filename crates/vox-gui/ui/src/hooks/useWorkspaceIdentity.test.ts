@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { useWorkspaceIdentity } from './useWorkspaceIdentity';
 
-const mockGetIdentitySummary = vi.fn();
+const mockGetActiveAccount = vi.fn();
 
 vi.mock('../transport', () => ({
   voxTransport: {
-    getIdentitySummary: () => mockGetIdentitySummary(),
+    getActiveAccount: () => mockGetActiveAccount(),
   },
 }));
 
@@ -16,13 +16,13 @@ describe('useWorkspaceIdentity', () => {
   });
 
   it('defaults workspaceTitle to Operator before identity loads', () => {
-    mockGetIdentitySummary.mockReturnValue(new Promise(() => {}));
+    mockGetActiveAccount.mockReturnValue(new Promise(() => {}));
     const { result } = renderHook(() => useWorkspaceIdentity());
     expect(result.current.workspaceTitle).toBe('Operator');
   });
 
-  it('uses display_name from get_identity_summary when available', async () => {
-    mockGetIdentitySummary.mockResolvedValue({ display_name: 'Alice' });
+  it('uses display_name from get_active_account when available', async () => {
+    mockGetActiveAccount.mockResolvedValue({ display_name: 'Alice' });
     const { result } = renderHook(() => useWorkspaceIdentity());
     await waitFor(() => expect(result.current.workspaceTitle).toBe('Alice'));
   });

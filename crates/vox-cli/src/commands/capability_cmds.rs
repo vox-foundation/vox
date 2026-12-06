@@ -19,7 +19,11 @@ pub fn explain_output(index: &CapabilityIndex, query: &str, json: bool) -> Resul
     if json {
         return Ok(serde_json::to_string_pretty(&explain_rows(&r))?);
     }
-    Ok(render_resolution(index, query, &r))
+    let mut rendered = render_resolution(index, query, &r);
+    if let Some(account_id) = vox_config::active_account_id() {
+        rendered.push_str(&format!("\nActive account: {account_id}\n"));
+    }
+    Ok(rendered)
 }
 
 /// Text for `vox features [--domain <d>]`; `json` prints raw rows (domain) or the counts array.

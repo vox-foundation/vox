@@ -24,6 +24,25 @@ export function seedMockEnvironment(viewKey: string): void {
     if (!window.localStorage.getItem('vox_sidebar_mode')) {
       window.localStorage.setItem('vox_sidebar_mode', JSON.stringify('full'));
     }
+    if (!(window as any).__VOX_MOCK_ACCOUNTS__) {
+      (window as any).__VOX_MOCK_ACCOUNTS__ = {
+        activeId: 'acc_tester',
+        accounts: [
+          {
+            id: 'acc_tester',
+            provider: 'local_offline',
+            display_name: 'tester@vox',
+            email: null,
+            handle: 'tester',
+            avatar_url: null,
+            in_place_db: true,
+            has_session: false,
+            active: true,
+            db_path: '/tmp/vox.db',
+          },
+        ],
+      };
+    }
   } catch {
     // sandboxed contexts may deny localStorage
   }
@@ -83,7 +102,24 @@ export function eventPluginResponse(cmd: string, args: any): number | null | und
 }
 
 /** Commands that must succeed for the app shell to mount at all (single copy). */
-export function bootstrapResponse(cmd: string, viewKey: string): unknown {
+export function bootstrapResponse(cmd: string, viewKey: string, args?: any): unknown {
+  const store = (typeof window !== 'undefined' && (window as any).__VOX_MOCK_ACCOUNTS__) || {
+    activeId: 'acc_tester',
+    accounts: [
+      {
+        id: 'acc_tester',
+        provider: 'local_offline',
+        display_name: 'tester@vox',
+        email: null,
+        handle: 'tester',
+        avatar_url: null,
+        in_place_db: true,
+        has_session: false,
+        active: true,
+        db_path: '/tmp/vox.db',
+      },
+    ],
+  };
   switch (cmd) {
     case 'get_initial_view': return viewKey;
     case 'get_build_info': return { version: '0.6.0', display: '0.6.0+local (dev)' };
@@ -92,7 +128,40 @@ export function bootstrapResponse(cmd: string, viewKey: string): unknown {
     case 'get_action_manifest': return { x_vox_version: 2, schema_version: 1, generated_from: 'mock', actions: [] };
     case 'get_gui_preference': return null;
     case 'get_gamify_settings': return { enabled: false, mode: 'off' };
-    case 'get_identity_summary': return { display_name: 'tester@vox', os_user: 'tester' };
+    case 'get_active_account': {
+      const found = store.accounts.find((a: any) => a.id === store.activeId) ?? store.accounts[0];
+      return { ...found, active: true };
+    }
+    case 'list_accounts':
+      return {
+        active_account_id: store.activeId,
+        accounts: store.accounts.map((a: any) => ({ ...a, active: a.id === store.activeId })),
+      };
+    case 'create_local_account': {
+      const id = `acc_local_${store.accounts.length + 1}`;
+      const created = {
+        id,
+        provider: 'local_offline',
+        display_name: String(args?.displayName ?? 'New Profile'),
+        email: args?.email ?? null,
+        handle: args?.handle ?? null,
+        avatar_url: null,
+        in_place_db: false,
+        has_session: false,
+        active: false,
+        db_path: `/tmp/accounts/${id}/vox.db`,
+      };
+      store.accounts.push(created);
+      return created;
+    }
+    case 'switch_account': {
+      const target = String(args?.target ?? '');
+      const found = store.accounts.find((a: any) => a.id === target || a.handle === target) ?? store.accounts[0];
+      store.activeId = found.id;
+      return { ...found, active: true };
+    }
+    case 'sign_out_account':
+      return null;
     case 'get_active_model': return null;
     case 'get_selection_policy': return { chain: [], free_tier: true };
     case 'vox_docs_index': return [];
