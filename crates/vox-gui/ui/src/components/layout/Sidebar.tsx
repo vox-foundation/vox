@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { invokeCmd } from '../../transport';
 import { ChevronLeft } from 'lucide-react';
 import { Icon, KeycapIcon } from '../ui/Icons';
 import { AxisMark } from '../ui/AxisMark';
@@ -16,6 +15,7 @@ import type { ChatSession } from '../../lib/useChatSessions';
 import type { Toast } from '../../types/tauri';
 import { surfaceAvailability, useBackendStatus } from '../../hooks/useBackendStatus';
 import { BackendStatusPill } from './BackendStatusPill';
+import { SidebarAccountMenu } from './SidebarAccountMenu';
 import { UNAVAILABLE_COPY } from './SurfaceUnavailable';
 import { RomanTooltip } from '../ui/RomanTooltip';
 import {
@@ -242,6 +242,7 @@ export function Sidebar({
   agentsCount,
   mode,
   setMode,
+  pushToast,
   appVersion,
   policyBadge,
   needsYouCount,
@@ -383,19 +384,12 @@ export function Sidebar({
   const toggleMode = () => setMode(effectiveMode === 'rail' ? 'full' : 'rail');
 
   const { parent: activeParent } = resolveNavigation(view);
-  const [identity, setIdentity] = useState('operator@vox');
   const tone = useFreshness(lastOrchEventAt, {
     freshMs: liveFreshMs,
     usesPolling: orchUsesPolling,
   });
   const orchDotClass =
     tone === 'live' ? 'bg-(--color-status-pass)' : tone === 'poll' ? 'bg-brass' : 'bg-text-muted';
-
-  useEffect(() => {
-    invokeCmd<{ display_name: string }>('get_identity_summary')
-      .then(i => setIdentity(i.display_name))
-      .catch(() => {});
-  }, []);
 
   const { lang } = useLang();
   const { status: backendStatus } = useBackendStatus();
@@ -771,30 +765,19 @@ export function Sidebar({
             </div>
           )}
 
-          {/* Pinned Account Row (Phase 600 hooks account menu here) */}
-          <div
-            data-testid="sidebar-account-row"
-            className={`vox-sidebar-identity flex items-center ${
-              collapsed ? 'justify-center px-1' : 'gap-2 px-2'
-            } rounded-lg border border-(--color-nav-border) bg-(--color-nav-hover) py-1.5`}
-          >
-            <div className="relative size-6 shrink-0 rounded-full border border-(--color-nav-border-strong) bg-(--color-nav-active) grid place-items-center text-(--color-nav-accent) font-display text-[10px] font-bold">
-              V
-              <span
-                data-testid="sidebar-orch-freshness-dot"
-                aria-hidden="true"
-                className={`absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-(--color-nav-bg) ${orchDotClass}`}
-              />
-            </div>
-            {!collapsed && (
-              <div className="flex-1 leading-tight overflow-hidden" data-allow-ellipsis="true">
-                <div className="font-display text-[10px] font-semibold text-(--color-nav-text) truncate">{identity}</div>
-                <div className="font-mono text-[8px] font-medium text-(--color-nav-text-dim) truncate">
-                  Vox Axis · v{(appVersion ?? '0.6.0').split('+')[0].split(' ')[0]}
-                </div>
-              </div>
-            )}
-          </div>
+          <SidebarAccountMenu
+            collapsed={collapsed}
+            appVersion={appVersion}
+            orchDotClass={orchDotClass}
+            pushToast={pushToast}
+            onOpenSettingsAccounts={() => {
+              try {
+                localStorage.setItem('vox_settings_seed', JSON.stringify({ section: 'accounts' }));
+                window.dispatchEvent(new Event('vox-settings-seed'));
+              } catch { /* ignore storage errors */ }
+              onOpenTab('settings');
+            }}
+          />
         </div>
       </div>
 

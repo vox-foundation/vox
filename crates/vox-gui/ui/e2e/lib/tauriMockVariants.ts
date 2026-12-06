@@ -67,7 +67,7 @@ export function installEmptyStateMock(viewKey: string): void {
       if (DETAIL_CMDS.has(cmd)) return emptyDetailResponse(cmd);
       const ev = shared.eventPluginResponse(cmd, args);
       if (ev !== undefined) return ev;
-      return shared.bootstrapResponse(cmd, viewKey);
+      return shared.bootstrapResponse(cmd, viewKey, args);
     },
   };
 }
@@ -102,7 +102,7 @@ export function installErrorStateMock(viewKey: string): void {
       }
       const ev = shared.eventPluginResponse(cmd, args);
       if (ev !== undefined) return ev;
-      return shared.bootstrapResponse(cmd, viewKey);
+      return shared.bootstrapResponse(cmd, viewKey, args);
     },
   };
 }

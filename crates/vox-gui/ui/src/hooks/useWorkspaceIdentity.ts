@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { voxTransport } from '../transport';
+import { ACCOUNTS_CHANGED_EVENT } from './useAccounts';
 
 const DEFAULT_TITLE = 'Operator';
 
@@ -9,19 +10,25 @@ export function useWorkspaceIdentity(): { workspaceTitle: string } {
   useEffect(() => {
     let cancelled = false;
 
-    (async () => {
+    const load = async () => {
       try {
-        const summary = await voxTransport.getIdentitySummary();
+        const account = await voxTransport.getActiveAccount();
         if (cancelled) return;
-        const name = summary.display_name?.trim();
+        const name = account.display_name?.trim();
         setWorkspaceTitle(name && name.length > 0 ? name : DEFAULT_TITLE);
       } catch {
         if (!cancelled) setWorkspaceTitle(DEFAULT_TITLE);
       }
-    })();
+    };
 
+    void load();
+    const onChanged = () => {
+      void load();
+    };
+    window.addEventListener(ACCOUNTS_CHANGED_EVENT, onChanged);
     return () => {
       cancelled = true;
+      window.removeEventListener(ACCOUNTS_CHANGED_EVENT, onChanged);
     };
   }, []);
 

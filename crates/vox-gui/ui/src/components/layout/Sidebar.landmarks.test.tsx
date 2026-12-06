@@ -7,7 +7,33 @@ beforeEach(() => {
 });
 
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: vi.fn().mockResolvedValue({ display_name: 'operator@vox' }),
+  invoke: vi.fn().mockImplementation((cmd: string) => {
+    if (cmd === 'list_accounts') {
+      return Promise.resolve({
+        active_account_id: 'acc_local',
+        accounts: [
+          {
+            id: 'acc_local',
+            provider: 'local_offline',
+            display_name: 'operator@vox',
+            in_place_db: true,
+            has_session: false,
+            active: true,
+            db_path: '/tmp/vox.db',
+          },
+        ],
+      });
+    }
+    return Promise.resolve({
+      id: 'acc_local',
+      provider: 'local_offline',
+      display_name: 'operator@vox',
+      in_place_db: true,
+      has_session: false,
+      active: true,
+      db_path: '/tmp/vox.db',
+    });
+  }),
 }));
 vi.mock('../../generated/surfaceRegistry.generated', () => ({
   SURFACE_REGISTRY: [

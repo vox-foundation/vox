@@ -1,9 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import React from 'react';
 
+const { invokeMock } = vi.hoisted(() => ({
+  invokeMock: vi.fn(),
+}));
+
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: vi.fn().mockResolvedValue({ display_name: 'operator@vox' }),
+  invoke: invokeMock,
 }));
 
 vi.mock('../../generated/surfaceRegistry.generated', () => ({
@@ -39,6 +43,54 @@ const baseProps = {
   appVersion: '0.6.0',
 };
 
+function installDefaultAccountInvokeMock() {
+  let activeId = 'acc_local';
+  const accounts = [
+    {
+      id: 'acc_local',
+      provider: 'local_offline',
+      display_name: 'Local Operator',
+      handle: 'local',
+      in_place_db: true,
+      has_session: false,
+      active: true,
+      db_path: '/tmp/vox.db',
+    },
+    {
+      id: 'acc_work',
+      provider: 'local_offline',
+      display_name: 'Work Profile',
+      handle: 'work',
+      in_place_db: false,
+      has_session: false,
+      active: false,
+      db_path: '/tmp/accounts/acc_work/vox.db',
+    },
+  ];
+  invokeMock.mockImplementation((cmd: string, args?: Record<string, unknown>) => {
+    if (cmd === 'list_accounts') {
+      return Promise.resolve({
+        active_account_id: activeId,
+        accounts: accounts.map(a => ({ ...a, active: a.id === activeId })),
+      });
+    }
+    if (cmd === 'get_active_account') {
+      const found = accounts.find(a => a.id === activeId) ?? accounts[0];
+      return Promise.resolve({ ...found, active: true });
+    }
+    if (cmd === 'switch_account') {
+      const target = String(args?.target ?? '');
+      const found = accounts.find(a => a.id === target || a.handle === target) ?? accounts[0];
+      activeId = found.id;
+      return Promise.resolve({ ...found, active: true });
+    }
+    if (cmd === 'sign_out_account') {
+      return Promise.resolve(null);
+    }
+    return Promise.resolve(null);
+  });
+}
+
 function renderSidebar(extraProps: Partial<typeof baseProps> = {}) {
   return render(
     <LanguageProvider>
@@ -50,6 +102,7 @@ function renderSidebar(extraProps: Partial<typeof baseProps> = {}) {
 describe('Sidebar badges', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    installDefaultAccountInvokeMock();
     Element.prototype.scrollIntoView = vi.fn();
     window.localStorage.clear();
   });
@@ -432,5 +485,48 @@ describe('Sidebar Gigme toggle, never-hidden, and drag/keyboard separator', () =
       </LanguageProvider>,
     );
     expect(container.querySelector('svg[aria-label="Axis"]')).toBeInTheDocument();
+  });
+});
+
+describe('Sidebar pinned account menu (SIDE-06)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    installDefaultAccountInvokeMock();
+    Element.prototype.scrollIntoView = vi.fn();
+    window.localStorage.clear();
+  });
+
+  it('opens account menu, switches accounts, routes to Settings -> Accounts, and signs out', async () => {
+    const onOpenTab = vi.fn();
+    const pushToast = vi.fn();
+    renderSidebar({ mode: 'full', onOpenTab, pushToast });
+
+    await waitFor(() => {
+      expect(screen.getByText('Local Operator')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('sidebar-account-trigger'));
+    expect(screen.getByTestId('sidebar-account-menu')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('sidebar-account-item-acc_work'));
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith('switch_account', { target: 'acc_work' });
+    });
+
+    fireEvent.click(screen.getByTestId('sidebar-account-trigger'));
+    fireEvent.click(screen.getByTestId('sidebar-account-add'));
+    expect(onOpenTab).toHaveBeenCalledWith('settings');
+    expect(JSON.parse(window.localStorage.getItem('vox_settings_seed') ?? '{}')).toEqual({
+      section: 'accounts',
+    });
+
+    fireEvent.click(screen.getByTestId('sidebar-account-trigger'));
+    fireEvent.click(screen.getByTestId('sidebar-account-signout'));
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith('sign_out_account', {
+        accountId: 'acc_work',
+        all: false,
+      });
+    });
   });
 });
