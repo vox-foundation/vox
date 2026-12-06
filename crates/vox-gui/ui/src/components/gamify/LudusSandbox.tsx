@@ -207,11 +207,11 @@ export const MONUMENT_CALLOUTS: MonumentCallout[] = [
     id: 'monument-crypto',
     romanTier: 'II',
     label: 'Security & Secrets',
-    shortLabel: 'Clavis Vault',
+    shortLabel: 'Secrets Vault',
     crateHint: 'vox-crypto',
     surface: 'settings',
     targetView: 'settings',
-    purpose: 'Clavis vault governance, BLAKE3 and Ed25519 cryptographic envelopes, and policy gates.',
+    purpose: 'Secrets vault governance, cryptographic envelopes, and policy gates.',
     left: '84%',
     top: '35%',
     buildingUv: [0.84, 0.248],
@@ -1656,7 +1656,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                       ev.stopPropagation();
                       onNavigate?.(m.targetView);
                     }}
-                    className={`group relative inline-flex items-center gap-1 rounded-[4px] border-y-[1.5px] border-x border-border-strong bg-bg-surface text-text-primary ${
+                    className={`group relative inline-flex items-center gap-1 rounded-sm border-y-[1.5px] border-x border-border-strong bg-bg-surface text-text-primary ${
                       isHovered || isAlreadySelected
                         ? 'shadow-[0_6px_16px_rgba(28,20,12,0.45),0_0_18px_rgba(245,198,72,0.72),inset_0_1px_0_rgba(255,255,255,0.95)]'
                         : 'shadow-[0_3px_9px_rgba(28,20,12,0.36),inset_0_1px_0_rgba(255,255,255,0.88)]'
@@ -2498,7 +2498,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
               >
                 <div className="group flex flex-col items-center">
                   {!isCompactViewport && (
-                    <div className="mb-0.5 inline-flex items-center gap-1 rounded-[4px] border border-border-strong bg-bg-surface px-1.5 py-[1px] font-display text-[7.5px] font-bold tracking-wider text-text-primary shadow-[0_3px_8px_rgba(28,20,12,0.38)] transition-transform group-hover:scale-105">
+                    <div className="mb-0.5 inline-flex items-center gap-1 rounded-sm border border-border-strong bg-bg-surface px-1.5 py-[1px] font-display text-[7.5px] font-bold tracking-wider text-text-primary shadow-[0_3px_8px_rgba(28,20,12,0.38)] transition-transform group-hover:scale-105">
                       <span className={`size-1.5 rounded-full ${meta.dotColor} animate-pulse`} aria-hidden="true" />
                       <RoleRankEmblem rank={meta.rank} className="size-2.5 shrink-0 text-[#8C6214]" />
                       <span>{meta.legion}</span>

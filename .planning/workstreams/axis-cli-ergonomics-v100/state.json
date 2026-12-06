@@ -1,0 +1,21 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v10.0 — Axis CLI Ergonomics, Surface Deduplication & Concept-Art CV Flywheel",
+  "phases": [
+    { "number": 591, "name": "Study Docs & CV_STAGE=before Baseline Capture", "status": "completed" },
+    { "number": 592, "name": "Romanesque & Slate Concept Art Plates", "status": "completed" },
+    { "number": 593, "name": "Navigation Compression & Sidebar Polish", "status": "completed" },
+    { "number": 594, "name": "Zero-Memorization Command Studio & Deduplicated Explorer", "status": "completed" },
+    { "number": 595, "name": "Fabrica Script Runner & Audit/Learner Gatehouse", "status": "completed" },
+    { "number": 596, "name": "Vitest Guards, CV_STAGE=after Convergence & Visual Audit", "status": "completed" },
+    { "number": 597, "name": "/gsd-ui-review Materiality, Backdrop & Font Convergence", "status": "completed" },
+    { "number": 598, "name": "All-Surface Domain Reorganization, Text-Free Art, De-Jargonization & CLI Gaps", "status": "completed" }
+  ],
+  "next": {
+    "command": "/gsd-complete-milestone",
+    "label": "Milestone v10.0 + UI Review Phase 598 Complete",
+    "reason": "All 8 phases verified across Vitest (24 files / 250 tests + 7 files / 62 polish tests) and dual-theme Playwright CV v102 Pass 2 (16/16 captures, 0 target defects)"
+  },
+  "updated_at": "2026-12-06T17:48:00Z"
+}

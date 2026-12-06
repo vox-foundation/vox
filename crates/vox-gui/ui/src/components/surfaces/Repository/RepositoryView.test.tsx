@@ -118,4 +118,33 @@ describe('RepositoryView', () => {
       );
     });
   });
+
+  it('invokes safe lock --locked, deploy --dry-run, and default scripts/setup.vox tier runner', async () => {
+    render(<LanguageProvider><RepositoryView pushToast={vi.fn()} /></LanguageProvider>);
+    await waitFor(() => expect(screen.getByText('Workspace status')).toBeTruthy());
+
+    fireEvent.click(screen.getByRole('button', { name: /Lockfile Audit/i }));
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith(
+        'execute_command',
+        expect.objectContaining({ path: ['lock'], args: { __argv: ['--locked'] } }),
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Deploy Readiness/i }));
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith(
+        'execute_command',
+        expect.objectContaining({ path: ['deploy'], args: { __argv: ['--dry-run'] } }),
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Run Script' }));
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith(
+        'execute_command',
+        expect.objectContaining({ path: ['run'], args: { __argv: ['--interp', 'scripts/setup.vox'] } }),
+      );
+    });
+  });
 });

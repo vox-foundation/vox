@@ -1176,14 +1176,91 @@ export function installTauriMock(viewKey: string): void {
           );
           return null;
         }
-        case 'get_command_catalog': return {
-          generated_from: 'mock',
-          entries: ['check', 'build', 'test', 'run', 'fmt', 'audit', 'research', 'scientia'].map(n => ({
-            path: [n], command: `vox ${n}`, about: `Run vox ${n}`, aliases: [], has_subcommands: false,
-            compiled_in: true, source_group: 'core', feature_gate: null, tier: 'recommended',
-            arguments: [{ name: 'path', short: null, long: 'path', help: 'Target path', required: false, takes_value: true, value_kind: 'value', possible_values: [], default_values: [] }],
-          })),
-        };
+        case 'get_command_catalog': {
+          const makeEntry = (
+            path: string[],
+            about: string,
+            sourceGroup: string,
+            tier: 'recommended' | 'advanced' | 'feature_gated' = 'recommended',
+            extraArgs: Array<Record<string, unknown>> = [],
+          ) => ({
+            path,
+            command: `vox ${path.join(' ')}`,
+            about,
+            aliases: [],
+            has_subcommands: path.length > 1,
+            compiled_in: true,
+            source_group: sourceGroup,
+            feature_gate: null,
+            tier,
+            arguments: [
+              ...(extraArgs.length > 0
+                ? extraArgs
+                : [
+                    {
+                      name: 'path',
+                      short: null,
+                      long: 'path',
+                      help: 'Target workspace path',
+                      required: false,
+                      takes_value: true,
+                      value_kind: 'value',
+                      possible_values: [],
+                      default_values: [],
+                    },
+                  ]),
+            ],
+          });
+          const baseCore = ['check', 'build', 'test', 'run', 'fmt', 'audit', 'research', 'scientia'].map((n) =>
+            makeEntry([n], `Run vox ${n}`, 'core', 'recommended'),
+          );
+          const extraEntries = [
+            makeEntry(['ci', 'ssot-drift'], 'Verify docs and generated contract parity', 'ci', 'recommended', [
+              { name: 'write', short: null, long: 'write', help: 'Regenerate drifted artifacts in place', required: false, takes_value: false, value_kind: 'flag', possible_values: [], default_values: [] },
+              { name: 'strict', short: null, long: 'strict', help: 'Fail on any warning', required: false, takes_value: false, value_kind: 'flag', possible_values: [], default_values: [] },
+            ]),
+            makeEntry(['ci', 'pre-push'], 'Run full pre-push lint, typecheck, and test gates', 'ci', 'recommended'),
+            makeEntry(['ci', 'command-sync'], 'Synchronize CLI command catalog and reference docs', 'ci', 'recommended', [
+              { name: 'write', short: null, long: 'write', help: 'Write updated docs', required: false, takes_value: false, value_kind: 'flag', possible_values: [], default_values: [] },
+            ]),
+            makeEntry(['ci', 'capability-index'], 'Rebuild unified capability index across CLI, MCP, and GUI', 'ci', 'recommended'),
+            makeEntry(['doctor'], 'Diagnose workspace configuration, build environment, and health', 'core', 'recommended'),
+            makeEntry(['audit', 'code'], 'Run source-policy static detectors on workspace crates', 'audit', 'recommended', [
+              { name: 'crate', short: 'p', long: 'package', help: 'Filter detector scan to a crate', required: false, takes_value: true, value_kind: 'value', possible_values: ['vox-cli', 'vox-gui', 'vox-orchestrator'], default_values: [] },
+              { name: 'json', short: null, long: 'json', help: 'Emit machine-readable findings', required: false, takes_value: false, value_kind: 'flag', possible_values: [], default_values: [] },
+            ]),
+            makeEntry(['audit', 'arch'], 'Check crate layer boundaries and fan-in budgets', 'audit', 'recommended'),
+            makeEntry(['mens', 'train'], 'Launch model training or fine-tuning job', 'mens', 'recommended', [
+              { name: 'profile', short: null, long: 'profile', help: 'Domain training profile', required: false, takes_value: true, value_kind: 'value', possible_values: ['vox-core', 'vox-gui', 'vox-ci'], default_values: ['vox-core'] },
+              { name: 'dry_run', short: null, long: 'dry-run', help: 'Validate config without training', required: false, takes_value: false, value_kind: 'flag', possible_values: [], default_values: [] },
+            ]),
+            makeEntry(['learner', 'run'], 'Compact session trajectories and seal a local snapshot', 'mens', 'recommended', [
+              { name: 'repo_root', short: null, long: 'repo-root', help: 'Workspace root', required: false, takes_value: true, value_kind: 'value', possible_values: [], default_values: ['.'] },
+              { name: 'snapshot_id', short: null, long: 'snapshot-id', help: 'Snapshot identifier', required: false, takes_value: true, value_kind: 'value', possible_values: [], default_values: [] },
+            ]),
+            makeEntry(['lock'], 'Verify or update deterministic Vox.lock manifest', 'workspace', 'recommended'),
+            makeEntry(['sync'], 'Synchronize workspace dependencies and generated manifests', 'workspace', 'recommended'),
+            makeEntry(['pm'], 'Inspect package dependencies and workspace targets', 'workspace', 'advanced'),
+            makeEntry(['py'], 'Inspect or validate managed Python environment', 'workspace', 'advanced'),
+            makeEntry(['graph'], 'Inspect module and crate dependency graph', 'workspace', 'advanced'),
+            makeEntry(['repair'], 'Repair stale workspace caches and hook registrations', 'workspace', 'advanced'),
+            makeEntry(['telemetry'], 'Inspect local telemetry status and privacy settings', 'workspace', 'advanced'),
+            makeEntry(['db', 'status'], 'Inspect local database schema and migration status', 'data', 'advanced'),
+            makeEntry(['container', 'build'], 'Build an OCI container image from the current directory', 'deploy', 'advanced'),
+            makeEntry(['deploy'], 'Preview or push deployment bundle', 'deploy', 'recommended', [
+              { name: 'target', short: null, long: 'target', help: 'Deployment target environment', required: false, takes_value: true, value_kind: 'value', possible_values: ['local', 'staging', 'production'], default_values: ['local'] },
+              { name: 'dry_run', short: null, long: 'dry-run', help: 'Plan deployment without applying changes', required: false, takes_value: false, value_kind: 'flag', possible_values: [], default_values: ['true'] },
+            ]),
+            makeEntry(['skill', 'list'], 'List discovered and installed SKILL.md manifests', 'skills', 'recommended'),
+            makeEntry(['secrets', 'doctor'], 'Audit configured API keys and secret storage readiness', 'secrets', 'recommended'),
+            makeEntry(['ars', 'status'], 'Alias mirror for skill registry status (hidden by default)', 'ars', 'advanced'),
+            makeEntry(['ext', 'list'], 'Alias mirror for extension packages (hidden by default)', 'ext', 'advanced'),
+          ];
+          return {
+            generated_from: 'mock',
+            entries: [...baseCore, ...extraEntries],
+          };
+        }
         case 'get_full_registry': return { commands: [] };
         case 'vox_docs_index':
           return [

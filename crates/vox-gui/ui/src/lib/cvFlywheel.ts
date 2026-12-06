@@ -102,6 +102,16 @@ export interface GuiDomAuditMetrics {
   xtermHelperLeakCount?: number;
   terminalFontProportionalLeakCount?: number;
   terminalContrastViolationCount?: number;
+  distinctFontFamilyCount?: number;
+  distinctFontSizeCount?: number;
+  hardUnbeveledEdgeCount?: number;
+  skyBlueBrassClashCount?: number;
+  missingSurfaceBackdrop?: number;
+  friezeBannerAsset?: string;
+  hasRecessedTerminalWell?: boolean;
+  jargonLeakCount?: number;
+  surfaceBackdropAsset?: string;
+  surfaceDomain?: string;
 }
 
 export function makeRubricFromScalar(score: number): VisionRubricScores {

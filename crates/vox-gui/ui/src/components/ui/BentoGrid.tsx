@@ -54,7 +54,7 @@ export const BentoCard = React.forwardRef<HTMLElement, BentoCardProps>(
       ref={ref as never}
       data-slot="bento-card"
       className={cn(
-        'flex min-h-0 min-w-0 flex-col rounded-xl border border-border-subtle bg-bg-surface/90 p-3.5 text-text-primary shadow-xs',
+        'flex min-h-0 min-w-0 flex-col rounded-xl border border-border-subtle bg-bg-surface/84 p-3.5 text-text-primary shadow-sm',
         SPAN_CLASSES[span],
         className,
       )}
@@ -380,13 +380,13 @@ export function MasterDetailWorkbench({
           groupRef={groupRef}
           orientation="horizontal"
           onLayoutChanged={handleLayoutChanged}
-          className="min-h-[320px] flex-1 gap-0 rounded-xl border border-border-subtle bg-bg-surface/40"
+          className="vox-recessed-console-frame min-h-[320px] flex-1 gap-0 rounded-[14px]"
         >
           <ResizablePanel
             id="master"
             defaultSize={`${masterPct}%`}
             minSize={`${minMasterPct}%`}
-            className="flex min-h-0 min-w-0 flex-col p-3"
+            className="flex min-h-0 min-w-0 flex-col p-3.5"
           >
             {master}
           </ResizablePanel>
@@ -395,7 +395,7 @@ export function MasterDetailWorkbench({
             id="detail"
             defaultSize={`${100 - masterPct}%`}
             minSize={`${minDetailPct}%`}
-            className="flex min-h-0 min-w-0 flex-col bg-bg-elevated/45 p-3"
+            className="flex min-h-0 min-w-0 flex-col p-3.5"
           >
             {detail}
           </ResizablePanel>

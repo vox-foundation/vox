@@ -89,6 +89,16 @@ export interface DomQualityReport {
   unreadableSmallFontCount: number;
   discoveredSubTabLabels: string[];
   discoveredPopoverTriggers: string[];
+  distinctFontFamilyCount: number;
+  distinctFontSizeCount: number;
+  hardUnbeveledEdgeCount: number;
+  skyBlueBrassClashCount: number;
+  missingSurfaceBackdrop: number;
+  friezeBannerAsset: string;
+  hasRecessedTerminalWell: boolean;
+  jargonLeakCount: number;
+  surfaceBackdropAsset: string;
+  surfaceDomain: string;
 }
 
 /**
@@ -486,6 +496,98 @@ export function auditDomQualityInPage(surfId: string): DomQualityReport {
     }
   }
 
+  const normalizeFontFamily = (ff: string): string => {
+    const first = (ff.split(',')[0] || '').replace(/['"]/g, '').trim().toLowerCase();
+    if (!first) return 'unknown';
+    if (first.includes('cinzel')) return 'cinzel';
+    if (first.includes('palatino') || first.includes('garamond') || first.includes('book antiqua') || first.includes('georgia')) return 'palatino';
+    if (first.includes('inter') || first.includes('system-ui') || first.includes('sf pro')) return 'inter';
+    if (first.includes('jetbrains') || first.includes('monospace') || first.includes('sf mono')) return 'mono';
+    return first;
+  };
+  const visibleFontFamilies = new Set<string>();
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('main h1, main h2, main h3, main h4, main p, main button, main [role="tab"], main th, main td, main label'))) {
+    if (isTerminalWellEl(el) || el.closest('[data-terminal-mono="true"], .sr-only')) continue;
+    const r = el.getBoundingClientRect();
+    const st = window.getComputedStyle(el);
+    if (st.display === 'none' || st.visibility === 'hidden' || r.width < 8 || r.height < 8 || (el.textContent || '').trim().length === 0) continue;
+    visibleFontFamilies.add(normalizeFontFamily(st.fontFamily || ''));
+  }
+  const distinctFontFamilyCount = visibleFontFamilies.size;
+
+  const visibleFontSizes = new Set<number>();
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('main h1, main h2, main h3, main p, main button, main [role="tab"], main th, main td'))) {
+    if (isTerminalWellEl(el) || el.closest('.sr-only')) continue;
+    const r = el.getBoundingClientRect();
+    const st = window.getComputedStyle(el);
+    if (st.display === 'none' || st.visibility === 'hidden' || r.width < 8 || r.height < 8 || (el.textContent || '').trim().length === 0) continue;
+    const fs = parseFloat(st.fontSize || '');
+    if (Number.isFinite(fs) && fs > 0) visibleFontSizes.add(Math.round(fs));
+  }
+  const distinctFontSizeCount = visibleFontSizes.size;
+
+  let hardUnbeveledEdgeCount = 0;
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('main button, main input:not([type="checkbox"]):not([type="radio"]), main [data-slot="bento-card"]'))) {
+    if (isTerminalWellEl(el) || el.closest('.vox-segmented-brass-bar, [role="dialog"], .sr-only')) continue;
+    const r = el.getBoundingClientRect();
+    const st = window.getComputedStyle(el);
+    if (st.display === 'none' || st.visibility === 'hidden' || r.width < 18 || r.height < 16) continue;
+    const rad = parseFloat(st.borderTopLeftRadius || '0');
+    if (Number.isFinite(rad) && rad < 5) {
+      hardUnbeveledEdgeCount++;
+    }
+  }
+
+  let skyBlueBrassClashCount = 0;
+  const hasFriezeBanner = Boolean(document.querySelector('main [data-roman-frieze="true"]'));
+  if (hasFriezeBanner) {
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>('main button, main [role="tab"], main span, main div, main h2, main h3'))) {
+      if (isTerminalWellEl(el) || el.closest('.sr-only, [data-roman-frieze="true"]')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 8 || r.height < 8) continue;
+      const st = window.getComputedStyle(el);
+      if (st.display === 'none' || st.visibility === 'hidden') continue;
+      if (st.color === 'rgb(56, 189, 248)' || st.borderTopColor === 'rgb(56, 189, 248)') {
+        skyBlueBrassClashCount++;
+      }
+    }
+  }
+
+  const mainEl = document.querySelector<HTMLElement>('main');
+  const mainBgImg = mainEl ? window.getComputedStyle(mainEl).backgroundImage : 'none';
+  const missingSurfaceBackdrop = activeTheme !== 'high-contrast' && (!mainBgImg || mainBgImg === 'none') ? 1 : 0;
+  const mainBgUrls = Array.from((mainBgImg || '').matchAll(/url\(["']?([^"')]+)["']?\)/g)).map((m) => m[1] || '');
+  const mainBgAssetUrl = mainBgUrls.find((u) => u.includes('/assets/')) || '';
+  const surfaceBackdropAsset = mainBgAssetUrl ? mainBgAssetUrl.split('/').pop() || '' : '';
+  const surfaceDomain = mainEl?.dataset.surfaceDomain || '';
+
+  const jargonRe =
+    /\b(?:Clap Dispatcher|CLAP PARAMS|WR-08|Polyrepo|Fabrica Gatehouse|5-Spoke|CategoryFlip|SSOT INDEXED|Epistemic|Verificata|Lex & Statuta|Clavis|AGENTLANES|Warp-style|FileAffinityMap|QUIC overlay attestation|Silero VAD|IMRaD|Two-Tier Hybrid|OpenWiki)\b/gi;
+  let jargonLeakCount = 0;
+  if (mainEl) {
+    const seenJargonNodes = new Set<Node>();
+    for (const el of Array.from(mainEl.querySelectorAll<HTMLElement>('*'))) {
+      if (isTerminalWellEl(el) || el.closest('.sr-only, [data-terminal-mono="true"]')) continue;
+      const st = window.getComputedStyle(el);
+      if (st.display === 'none' || st.visibility === 'hidden') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) continue;
+      for (const child of Array.from(el.childNodes)) {
+        if (child.nodeType !== Node.TEXT_NODE || seenJargonNodes.has(child)) continue;
+        seenJargonNodes.add(child);
+        const matches = (child.nodeValue || '').match(jargonRe);
+        if (matches) jargonLeakCount += matches.length;
+      }
+    }
+  }
+
+  const friezeEl = document.querySelector<HTMLElement>('main [data-roman-frieze="true"]');
+  const friezeBg = friezeEl ? window.getComputedStyle(friezeEl).backgroundImage || '' : '';
+  const urlMatches = Array.from(friezeBg.matchAll(/url\(["']?([^"')]+)["']?\)/g)).map((m) => m[1] || '');
+  const assetUrl = urlMatches.find((u) => u.includes('/assets/')) || '';
+  const friezeBannerAsset = assetUrl ? assetUrl.split('/').pop() || '' : '';
+  const hasRecessedTerminalWell = Boolean(document.querySelector('main [data-terminal-well="true"]'));
+
   return {
     outerOverflowPx, scrollHostOverflowPx, clippedInteractiveCount, overlappingControlPairs,
     unstyledNativeSelectCount, lightThemeContrastLeakCount, controlHeightSpreadPx, rawEmojiCount,
@@ -494,5 +596,8 @@ export function auditDomQualityInPage(surfId: string): DomQualityReport {
     digitalColorLeakCount, chartPanelFillRatio, bracketedLabelCount, statusBarClippedSegmentCount,
     sidebarTruncatedLabelCount, surfaceToolbarHeightSpreadPx, unreadableSmallFontCount,
     discoveredSubTabLabels, discoveredPopoverTriggers,
+    distinctFontFamilyCount, distinctFontSizeCount, hardUnbeveledEdgeCount,
+    skyBlueBrassClashCount, missingSurfaceBackdrop, friezeBannerAsset, hasRecessedTerminalWell,
+    jargonLeakCount, surfaceBackdropAsset, surfaceDomain,
   };
 }

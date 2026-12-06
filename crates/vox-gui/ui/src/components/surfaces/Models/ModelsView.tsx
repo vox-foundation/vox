@@ -132,8 +132,8 @@ export function ModelsView({ pushToast, gamifyEnabled = false }: ModelsViewProps
     <div className="@container/surface flex min-w-0 flex-col gap-4">
       <RomanSurfaceHeader
         domainTag="COMPUTE · MODELS"
-        title="Model Registry, Leaderboard & Routing Posture"
-        subtitle="Compare active frontier and local MENS models, inspect live routing decisions, and verify backend availability."
+        title="Models & Routing"
+        subtitle="Compare frontier and local models, inspect routing rules, and check provider health."
         waxSealBadge="ROUTER LIVE"
         icon={<ModelIcon className="size-5 text-[#F3E5AB]" />}
         gauges={[

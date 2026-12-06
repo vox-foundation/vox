@@ -284,10 +284,10 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
   return (
     <section data-testid="oratio-studio-view" data-studio-focus={studioFocus} className="@container/surface flex min-h-0 min-w-0 flex-col gap-3.5">
       <RomanSurfaceHeader
-        domainTag="COMPUTE · SPEECH"
+        domainTag="COMPUTE · VOICE"
         title="Vox Oratio"
-        subtitle="Acoustic speech-to-code studio, Silero VAD tuning & live ASR telemetry"
-        waxSealBadge={capturing ? 'CAPTURING' : probing ? 'PROBING' : failedProbes > 0 ? 'ERROR' : 'ASR READY'}
+        subtitle="Live speech transcription, microphone tuning, and voice command telemetry."
+        waxSealBadge={capturing ? 'CAPTURING' : probing ? 'PROBING' : failedProbes > 0 ? 'ERROR' : 'READY'}
         icon={<Icon.mic className="size-5 text-brass" aria-hidden="true" />}
         gauges={[
           { label: 'Probes', valueText: `${healthyProbes}/2 OK`, ratio: healthyProbes / 2, tone: failedProbes > 0 ? 'crimson' : 'emerald',

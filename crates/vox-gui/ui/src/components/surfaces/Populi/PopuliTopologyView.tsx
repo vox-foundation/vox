@@ -63,9 +63,9 @@ export function PopuliTopologyView({
       className="@container/surface flex min-h-0 min-w-0 flex-col gap-3.5"
     >
       <RomanSurfaceHeader
-        domainTag={entrySurface === 'mesh' ? 'AGENTS · MESH' : 'COMPUTE · QUIC MESH'}
-        title={entrySurface === 'mesh' ? 'Vox Populi Mesh' : 'Vox Populi'}
-        subtitle="Hybrid compute placement, QUIC overlay attestation, and FileAffinityMap lock matrix"
+        domainTag={entrySurface === 'mesh' ? 'AGENTS · MESH' : 'COMPUTE · NODES'}
+        title={entrySurface === 'mesh' ? 'Agent Mesh' : 'Compute Nodes & Mesh'}
+        subtitle="Monitor worker nodes, cluster health, and shared file locks."
         waxSealBadge={data.probing ? 'PROBING' : data.failedProbes > 0 ? 'ERROR' : 'QUORUM OK'}
         icon={<Icon.users className="size-5 text-brass" aria-hidden="true" />}
         gauges={headerGauges}

@@ -137,7 +137,7 @@ export const HudPanels: React.FC<HudPanelsProps> = ({
                 type="button"
                 title={s === 0 ? 'Pause simulation' : `${s}x speed`}
                 onClick={() => onSetSpeed(s)}
-                className={`px-1 py-0.5 rounded font-mono text-[8.5px] transition-colors ${
+                className={`px-1 py-0.5 rounded-md font-mono text-[8.5px] transition-colors ${
                   currentSpeed === s
                     ? 'border border-[#9A7014] bg-linear-to-b from-[#F3E5AB] to-[#DFC878] text-[#1C140C] font-bold'
                     : 'border border-[#C59B27]/55 bg-[#FAF6EE] text-[#3B2A18] hover:border-[#8C6825] hover:bg-[#EFE6D5]'
@@ -267,7 +267,7 @@ export const HudPanels: React.FC<HudPanelsProps> = ({
                   type="button"
                   title={s === 0 ? 'Pause simulation' : `${s}x speed`}
                   onClick={() => onSetSpeed(s)}
-                  className={`px-1.5 py-0.5 rounded font-mono text-[9.5px] transition-colors ${
+                  className={`px-1.5 py-0.5 rounded-md font-mono text-[9.5px] transition-colors ${
                     currentSpeed === s
                       ? 'border border-[#9A7014] bg-linear-to-b from-[#F3E5AB] to-[#DFC878] text-[#1C140C] font-bold shadow-[0_0_8px_rgba(212,175,55,0.35)]'
                       : 'border border-[#C59B27]/55 bg-[#FAF6EE] text-[#3B2A18] hover:border-[#8C6825] hover:bg-[#EFE6D5]'

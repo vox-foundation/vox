@@ -667,8 +667,8 @@ export function ResearchView({
       <span className="sr-only">{useLabel('research')}</span>
       <RomanSurfaceHeader
         domainTag="KNOWLEDGE · RESEARCH"
-        title="Research Syntheses & Epistemic Investigation"
-        subtitle="Autonomous web research, epistemic DAG synthesis, and cross-source verification."
+        title="Research & Source Synthesis"
+        subtitle="Run web research, synthesize findings, and verify citations."
         waxSealBadge={lowEvidence ? 'LOW EVIDENCE' : 'VERIFICATA'}
         icon={<Icon.search className="size-5 text-text-primary" />}
         gauges={[

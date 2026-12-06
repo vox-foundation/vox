@@ -226,7 +226,7 @@ test.describe('Vox Axis Interactive Developer Dogfooding (Playwright E2E)', () =
       )
       .toBe(1);
 
-    await page.getByRole('button', { name: '`vox diff`' }).click();
+    await page.getByRole('button', { name: /Inspect Git Diff|vox diff/i }).click();
     await expect
       .poll(
         async () =>

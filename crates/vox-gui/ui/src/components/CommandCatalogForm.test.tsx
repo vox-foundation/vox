@@ -16,7 +16,7 @@ vi.mock('../transport', () => ({
   },
 }));
 
-import { CommandCatalogForm } from './CommandCatalogForm';
+import { CommandCatalogForm, argControl } from './CommandCatalogForm';
 
 function cat(path: string[]): CommandCatalogEntry {
   return {
@@ -93,5 +93,84 @@ describe('CommandCatalogForm run safety (WR-08)', () => {
     await act(async () => resolve({ exit_code: 0, stdout: 'done', stderr: '' }));
     await screen.findByText('done');
     expect((screen.getByRole('button', { name: 'Run' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('classifies count arguments as count even when takes_value is false', () => {
+    expect(
+      argControl({
+        name: 'verbose',
+        short: 'v',
+        long: 'verbose',
+        help: 'Verbosity',
+        required: false,
+        takes_value: false,
+        value_kind: 'count',
+      }),
+    ).toBe('count');
+    expect(
+      argControl({
+        name: 'json',
+        short: null,
+        long: 'json',
+        help: 'JSON output',
+        required: false,
+        takes_value: false,
+        value_kind: 'flag',
+      }),
+    ).toBe('flag');
+  });
+
+  it('applies Check Workspace and Deploy Status task recipes with valid CLI previews', async () => {
+    const checkEntry = { ...cat(['check']), source_group: 'core' };
+    const deployEntry: CommandCatalogEntry = {
+      ...cat(['deploy']),
+      source_group: 'deploy',
+      arguments: [
+        {
+          name: 'dry_run',
+          short: null,
+          long: 'dry-run',
+          help: 'Preview only',
+          required: false,
+          takes_value: false,
+          value_kind: 'flag',
+        },
+      ],
+    };
+    const arsEntry = { ...cat(['ars', 'status']), source_group: 'ars' };
+    const richCatalog = {
+      generated_from: 'test',
+      entries: [checkEntry, deployEntry, arsEntry],
+    } as CommandCatalog;
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    render(<CommandCatalogForm catalog={richCatalog} />);
+
+    // Alias mirrors collapsed by default; toggle reveals them
+    expect(document.querySelector('[data-catalog-path="ars status"]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Hide Aliases/i }));
+    expect(document.querySelector('[data-catalog-path="ars status"]')).not.toBeNull();
+
+    // Check Workspace recipe uses positional scripts/setup.vox instead of --path
+    fireEvent.click(screen.getByRole('button', { name: /Check Workspace/i }));
+    const preview = screen.getByTestId('catalog-cli-preview');
+    expect(preview.textContent).toContain('$ vox check scripts/setup.vox');
+    expect(preview.textContent).not.toContain('--path');
+
+    // Copy CLI writes the preview line cleanly
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy CLI' }));
+    });
+    expect(writeText).toHaveBeenCalledWith('vox check scripts/setup.vox');
+
+    // Deploy recipe populates hyphenated --dry-run checkbox
+    fireEvent.click(screen.getByRole('tab', { name: /Deploy & Env/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Deploy Status/i }));
+    expect(screen.getByTestId('catalog-cli-preview').textContent).toContain('--dry-run');
   });
 });

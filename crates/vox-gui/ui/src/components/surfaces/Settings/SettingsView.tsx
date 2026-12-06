@@ -673,7 +673,7 @@ export function KeysSecretsSection({ pushToast, gamifyEnabled }: { pushToast: (t
         )}
       </div>
       <p className="mt-0.5 text-[11px] text-text-muted">
-        Managed API keys and tokens (Vox Secrets / Clavis). Values are write-only — once saved they are never shown again, only a redacted preview.
+        Managed API keys and tokens (Vox Secrets Vault). Values are write-only — once saved they are never shown again, only a redacted preview.
       </p>
 
       {/* Actions: migrate auth.json + import .env */}
@@ -1404,8 +1404,8 @@ export function SettingsView({ pushToast, gamifyEnabled, hudTilesConfig, onHudTi
         domainTag="SYSTEM · SETTINGS"
         title={useLabel('settings')}
         headingLevel={2}
-        subtitle="LEX & STATUTA · CLAVIS SECRETS · ORCHESTRATOR POSTURE & ROUTING WEIGHTS"
-        waxSealBadge="CLAVIS SEALED"
+        subtitle="Workspace settings, API keys, model routing, and runtime preferences."
+        waxSealBadge="SECURED"
         icon={<Icon.shield className="size-4 text-[#F3E5AB]" />}
         gauges={[
           {
@@ -1513,7 +1513,7 @@ export function SettingsView({ pushToast, gamifyEnabled, hudTilesConfig, onHudTi
         </Glass>
 
         {/* Content */}
-        <Glass className="min-w-0 p-4 @3xl/surface:col-span-8 @5xl/surface:col-span-9 @3xl/surface:p-5">
+        <Glass className="vox-recessed-console-frame min-w-0 p-4 @3xl/surface:col-span-8 @5xl/surface:col-span-9 @3xl/surface:p-5">
           {sectionLocked && <SurfaceUnavailable viewKey={`settings:${section}`} reason="needs_local_machine" />}
           {sectionLocked && section === 'runtime' && <LlmSpendMeter />}
           {shownSection === 'server' && <ServerConnectionSection pushToast={pushToast} />}

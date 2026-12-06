@@ -10,6 +10,7 @@ import { Icon } from '../../ui/Icons';
 import { Skeleton } from '../../ui/Skeleton';
 import { RomanTooltip } from '../../ui/RomanTooltip';
 import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
+import { CommandWorkspaceNav } from '../../layout/CommandWorkspaceNav';
 import { useIsEmbeddedSurface } from '../../dashboard/EmbeddedSurfaceContext';
 import { cn } from '../../../lib/cn';
 import type { CapabilityGroup, CapabilityIndexEntry } from '../../../generated/capabilityIndex.generated';
@@ -110,7 +111,7 @@ const FALLBACK_GROUPS: readonly CapabilityGroup[] = [
     layer: 1,
     verbs: 1,
     compiled: 1,
-    summary: 'Clavis cryptographic secret resolution and secure key storage.',
+    summary: 'Secrets Vault cryptographic resolution and secure key storage.',
     docs: 'reference/secrets-ssot',
     rowId: 'vox_secrets_clavis_resolve',
     exemption: null,
@@ -240,7 +241,7 @@ const FALLBACK_ROWS: readonly CapabilityIndexEntry[] = [
     id: 'vox_secrets_clavis_resolve',
     kind: 'cli',
     title: 'vox_secrets_clavis_resolve',
-    summary: 'Resolves credentials, API tokens, and keyring secrets through Clavis without plaintext env leakage.',
+    summary: 'Resolves credentials, API tokens, and keyring secrets through Vox Secrets Vault without plaintext env leakage.',
     domain: 'secrets',
     cli: 'vox secrets resolve',
     mcp: null,
@@ -472,18 +473,13 @@ export function ExplorerView({
       aria-labelledby="explorer-title"
     >
       <RomanSurfaceHeader
-        domainTag="EXPLORER · MCP & CLI REGISTRY"
+        domainTag="COMMANDS · DIRECTORY"
         title="Capability Explorer"
+        headingId="explorer-title"
         subtitle="Everything Vox can do, by domain, and how you can reach it."
-        waxSealBadge="SSOT INDEXED"
+        waxSealBadge="INDEXED"
         icon={<Icon.search className="size-5 text-[#FFF8E7]" aria-hidden="true" />}
-        actions={
-          coverageAsOf && sha9 ? (
-            <span className="font-serif text-[11px] font-semibold text-[#5C441E]">
-              Coverage as of {sha9} ({coverageAsOf.date})
-            </span>
-          ) : undefined
-        }
+        actions={<CommandWorkspaceNav activeView="explorer" />}
         gauges={[
           {
             label: 'Domains',
@@ -647,13 +643,7 @@ export function ExplorerView({
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3.5">
             <div
-              style={{
-                backgroundImage:
-                  "linear-gradient(180deg, rgba(248, 243, 232, 0.96) 0%, rgba(235, 226, 208, 0.94) 100%), url('/assets/romanesque/travertine-parchment-tablet.jpg')",
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-              }}
-              className="vox-marble-tablet sticky top-0 z-10 flex flex-wrap items-center gap-2.5 @2xl/surface:gap-4 rounded-xl border-2 border-[#C59B27]/85 px-3 py-2 text-[#1C140C] shadow-[0_6px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.92)]"
+              className="vox-recessed-console-frame sticky top-0 z-10 flex flex-wrap items-center gap-2.5 @2xl/surface:gap-3 rounded-[14px] px-3 py-2.5"
             >
               <div className="relative min-w-0 basis-full @xl/surface:min-w-[220px] @xl/surface:basis-auto @xl/surface:flex-1">
                 <label htmlFor="explorer-search-input" className="sr-only">
@@ -661,7 +651,7 @@ export function ExplorerView({
                 </label>
                 <Icon.search
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#6B5125]"
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-muted"
                 />
                 <input
                   id="explorer-search-input"
@@ -680,7 +670,7 @@ export function ExplorerView({
                       setQuery('');
                     }
                   }}
-                  className="h-9 w-full rounded-lg border border-[#A67C1E]/75 bg-[#FDFBF7] pr-3 pl-9 text-[13px] font-medium text-[#1C140C] placeholder:text-[#7A6136] disabled:opacity-50"
+                  className="h-9 w-full rounded-lg border border-border-strong bg-bg-surface pr-3 pl-9 font-sans text-xs font-medium text-text-primary placeholder:text-text-muted disabled:opacity-50"
                 />
               </div>
 
@@ -702,48 +692,45 @@ export function ExplorerView({
                     >
                       <button
                         type="button"
+                        data-roman-plaque="true"
                         aria-pressed={pressed}
                         disabled={effectiveLoading}
                         onClick={() => toggleStatusChip(status)}
-                        className={cn(
-                          'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50',
-                          pressed
-                            ? 'border-[#8C6825] bg-bg-elevated text-text-primary'
-                            : 'border-[#A67C1E]/70 bg-[#EFE6D2] text-[#2B1F0F] hover:bg-white',
-                        )}
+                        className="vox-brass-plaque-btn inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] disabled:opacity-50"
                       >
                         {pressed && (
                           <Icon.check data-icon="check" className="size-3 shrink-0" aria-hidden="true" />
                         )}
                         <span>{label}</span>
-                        <span className="font-mono opacity-80">{count}</span>
+                        <span className="opacity-80">{count}</span>
                       </button>
                     </RomanTooltip>
                   );
                 })}
               </div>
 
-              <label className="inline-flex cursor-pointer items-center gap-2 text-[12px] font-semibold text-[#2B1F0F]">
+              <label className="inline-flex cursor-pointer items-center gap-2 font-sans text-xs font-semibold text-text-primary">
                 <input
                   type="checkbox"
                   checked={showExempt}
                   disabled={effectiveLoading}
                   onChange={(e) => setShowExempt(e.target.checked)}
                   style={{ accentColor: '#8C6825' }}
-                  className="size-4 rounded border-[#A67C1E]"
+                  className="size-4 rounded border-border-strong"
                 />
                 <span>Show exempt groups ({tree.totalExemptGroups})</span>
               </label>
 
-              {!effectiveLoading && effectiveRows.length > 0 && (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className="ml-auto font-mono text-[11px] font-semibold text-[#5C441E]"
-                >
-                  {statusLineText}
-                </div>
-              )}
+              <div className="ml-auto flex flex-wrap items-center gap-3 font-sans text-[11px] font-semibold text-text-muted">
+                {!effectiveLoading && effectiveRows.length > 0 && (
+                  <div role="status" aria-live="polite">
+                    {statusLineText}
+                  </div>
+                )}
+                {coverageAsOf && sha9 ? (
+                  <span>Coverage as of {sha9} ({coverageAsOf.date})</span>
+                ) : null}
+              </div>
             </div>
 
             {effectiveLoading ? (

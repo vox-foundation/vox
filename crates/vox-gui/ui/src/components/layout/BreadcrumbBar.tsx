@@ -73,7 +73,7 @@ export function BreadcrumbBar({ viewKey, onNavigate, gamifyEnabled }: Props) {
               );
               onNavigate(seg.key);
             }}
-            className="font-display text-[11px] uppercase tracking-[0.14em] hover:text-[#1C140C] transition"
+            className="rounded-sm px-1.5 py-0.5 font-display text-[11px] uppercase tracking-[0.14em] hover:text-[#1C140C] transition"
             aria-label={`Navigate to ${seg.label}`}
           >
             {content}
