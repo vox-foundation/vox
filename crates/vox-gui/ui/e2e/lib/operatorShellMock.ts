@@ -96,6 +96,9 @@ export function installOperatorShellMock(opts: OperatorShellMockOptions = {}): v
             { id: 'github', display_name: 'GitHub', configured: true, supports_device_flow: true, hint: null },
           ];
         case 'start_oauth_sign_in':
+        case 'start_email_otp':
+        case 'verify_email_otp':
+        case 'start_email_magic_link':
         case 'switch_account':
         case 'create_local_account':
         case 'sign_out_account':

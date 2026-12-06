@@ -5,8 +5,9 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use vox_account::{
     AccountError, AccountManager, AccountRecord, AuthProviderDescriptor, AuthProviderKind,
-    ClavisSessionStore, GitHubOAuthProvider, GoogleOAuthProvider, NewAccountParams,
-    SessionSecretStore, VoxAuthProvider, available_auth_providers,
+    ClavisSessionStore, EmailChallenge, EmailRelayProvider, GitHubOAuthProvider,
+    GoogleOAuthProvider, NewAccountParams, SessionSecretStore, VoxAuthProvider,
+    available_auth_providers,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -159,30 +160,41 @@ async fn restart_local_daemon_for_account(
     }
 }
 
-async fn revoke_google_sessions_best_effort<S: SessionSecretStore>(
+async fn revoke_remote_sessions_best_effort<S: SessionSecretStore>(
     mgr: &AccountManager<S>,
     account_id: Option<&str>,
     all: bool,
 ) {
     let google = GoogleOAuthProvider::from_clavis();
-    if !google.is_configured() {
-        return;
-    }
+    let email_relay = EmailRelayProvider::from_clavis();
     let Ok(accounts) = mgr.list_accounts() else {
         return;
     };
     let targets: Vec<AccountRecord> = if all {
         accounts
             .into_iter()
-            .filter(|a| a.provider == AuthProviderKind::Google)
+            .filter(|a| {
+                matches!(
+                    a.provider,
+                    AuthProviderKind::Google | AuthProviderKind::EmailRelay
+                )
+            })
             .collect()
     } else if let Some(id) = account_id.map(str::trim).filter(|s| !s.is_empty()) {
         accounts
             .into_iter()
-            .filter(|a| a.provider == AuthProviderKind::Google && a.id.as_str() == id)
+            .filter(|a| {
+                matches!(
+                    a.provider,
+                    AuthProviderKind::Google | AuthProviderKind::EmailRelay
+                ) && a.id.as_str() == id
+            })
             .collect()
     } else if let Ok(active) = mgr.active_account()
-        && active.provider == AuthProviderKind::Google
+        && matches!(
+            active.provider,
+            AuthProviderKind::Google | AuthProviderKind::EmailRelay
+        )
     {
         vec![active]
     } else {
@@ -195,7 +207,15 @@ async fn revoke_google_sessions_best_effort<S: SessionSecretStore>(
                 .refresh_token
                 .as_deref()
                 .unwrap_or(tok.access_token.as_str());
-            let _ = google.revoke_token(revoke_target).await;
+            match acc.provider {
+                AuthProviderKind::Google if google.is_configured() => {
+                    let _ = google.revoke_token(revoke_target).await;
+                }
+                AuthProviderKind::EmailRelay if email_relay.is_configured() => {
+                    let _ = email_relay.revoke_token(revoke_target).await;
+                }
+                _ => {}
+            }
         }
     }
 }
@@ -240,20 +260,77 @@ pub async fn switch_account(
 pub async fn sign_out_account(account_id: Option<String>, all: Option<bool>) -> Result<(), String> {
     let mgr = AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
     let sign_out_all = all.unwrap_or(false);
-    revoke_google_sessions_best_effort(&mgr, account_id.as_deref(), sign_out_all).await;
+    revoke_remote_sessions_best_effort(&mgr, account_id.as_deref(), sign_out_all).await;
     sign_out_account_with(&mgr, account_id, sign_out_all)
 }
 
 #[tauri::command]
 pub async fn sign_out_all_accounts() -> Result<usize, String> {
     let mgr = AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
-    revoke_google_sessions_best_effort(&mgr, None, true).await;
+    revoke_remote_sessions_best_effort(&mgr, None, true).await;
     mgr.sign_out_all().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub fn list_auth_providers() -> Vec<AuthProviderDescriptor> {
-    available_auth_providers()
+pub async fn list_auth_providers() -> Vec<AuthProviderDescriptor> {
+    tokio::task::spawn_blocking(available_auth_providers)
+        .await
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub async fn start_email_otp(email: String) -> Result<EmailChallenge, String> {
+    EmailRelayProvider::from_clavis()
+        .start_otp(&email)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn verify_email_otp(
+    challenge_id: String,
+    code: String,
+    state: tauri::State<'_, std::sync::Arc<crate::remote::backend::BackendState>>,
+) -> Result<AccountSummaryDto, String> {
+    let outcome = EmailRelayProvider::from_clavis()
+        .verify_code(&challenge_id, &code)
+        .await
+        .map_err(|e| e.to_string())?;
+    let dto = {
+        let mgr =
+            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+        let rec = mgr
+            .upsert_oauth_account(outcome, true)
+            .map_err(|e| e.to_string())?;
+        to_dto(&mgr, &rec, rec.id.as_str())
+    };
+    restart_local_daemon_for_account(&state, &dto.id).await;
+    Ok(dto)
+}
+
+#[tauri::command]
+pub async fn start_email_magic_link(
+    email: String,
+    state: tauri::State<'_, std::sync::Arc<crate::remote::backend::BackendState>>,
+) -> Result<AccountSummaryDto, String> {
+    let outcome = EmailRelayProvider::from_clavis()
+        .sign_in_magic_link(
+            &email,
+            |url| vox_oauth_pkce::open_browser(url).map_err(|e| AccountError::OAuth(e.to_string())),
+            Duration::from_secs(180),
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    let dto = {
+        let mgr =
+            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+        let rec = mgr
+            .upsert_oauth_account(outcome, true)
+            .map_err(|e| e.to_string())?;
+        to_dto(&mgr, &rec, rec.id.as_str())
+    };
+    restart_local_daemon_for_account(&state, &dto.id).await;
+    Ok(dto)
 }
 
 #[tauri::command]
