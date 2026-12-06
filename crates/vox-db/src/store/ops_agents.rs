@@ -1,4 +1,4 @@
-//! Agent session management and LLM interaction logging for [`VoxDb`].
+//! Agent session management and LLM interaction logging for [`crate::VoxDb`].
 //!
 //! Covers two V3/agents-domain table groups:
 //! - **`agent_sessions`** — lifecycle tracking: create, close, query.
@@ -8,7 +8,7 @@ use turso::params;
 
 use crate::store::types::{StoreError, TrainingPair};
 
-/// Write descriptor for [`VoxDb::append_trace_event`].
+/// Write descriptor for [`crate::VoxDb::append_trace_event`].
 #[derive(Debug, Clone)]
 pub struct TraceEventWrite<'a> {
     pub session_id: &'a str,
