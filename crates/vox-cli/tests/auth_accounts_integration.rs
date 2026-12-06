@@ -35,6 +35,8 @@ async fn cli_auth_commands_share_state_with_gui_and_isolate_db() {
             handle: Some("work".into()),
             email: Some("work@example.com".into()),
             no_browser: false,
+            code: None,
+            magic_link: false,
             json: true,
             vault: LoginArgs::default(),
         },

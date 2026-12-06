@@ -4,6 +4,8 @@ import { formatProviderLabel, useAccounts } from '../../../hooks/useAccounts';
 import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import type { Toast } from '../../../types/tauri';
 
+import type { EmailChallengeDto } from '../../../transport';
+
 interface AccountsSectionProps {
   pushToast: (t: Toast) => void;
 }
@@ -18,11 +20,81 @@ export function AccountsSection({ pushToast }: AccountsSectionProps) {
     switchAccount,
     signOutAccount,
     startOAuthSignIn,
+    startEmailOtp,
+    verifyEmailOtp,
+    startEmailMagicLink,
   } = useAccounts();
   const [displayName, setDisplayName] = useState('');
   const [handle, setHandle] = useState('');
   const [email, setEmail] = useState('');
+  const [relayEmail, setRelayEmail] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [emailChallenge, setEmailChallenge] = useState<EmailChallengeDto | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const emailProviderConfigured = Boolean(
+    providers.find(p => p.id === 'email_relay')?.configured,
+  );
+
+  const handleSendEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = relayEmail.trim();
+    if (!trimmed) {
+      pushToast({ tone: 'warn', title: 'Email required', body: 'Enter your email address.', cause: 'validation' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const challenge = await startEmailOtp(trimmed);
+      setEmailChallenge(challenge);
+      pushToast({ tone: 'ok', title: 'Verification code sent', body: trimmed, cause: 'backend-ok' });
+    } catch (err) {
+      pushToast({ tone: 'warn', title: 'Email code request failed', body: sanitizeErrorForToast(err), cause: 'backend-error' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailChallenge) return;
+    const trimmedCode = otpCode.trim();
+    if (!trimmedCode) {
+      pushToast({ tone: 'warn', title: 'Code required', body: 'Enter the one-time code.', cause: 'validation' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const signedIn = await verifyEmailOtp(emailChallenge.challenge_id, trimmedCode);
+      setEmailChallenge(null);
+      setOtpCode('');
+      setRelayEmail('');
+      pushToast({ tone: 'ok', title: 'Signed in with Email', body: signedIn.display_name, cause: 'backend-ok' });
+    } catch (err) {
+      pushToast({ tone: 'warn', title: 'Email verification failed', body: sanitizeErrorForToast(err), cause: 'backend-error' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleEmailMagicLink = async () => {
+    const trimmed = relayEmail.trim();
+    if (!trimmed) {
+      pushToast({ tone: 'warn', title: 'Email required', body: 'Enter your email address.', cause: 'validation' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const signedIn = await startEmailMagicLink(trimmed);
+      setEmailChallenge(null);
+      setRelayEmail('');
+      pushToast({ tone: 'ok', title: 'Signed in via magic link', body: signedIn.display_name, cause: 'backend-ok' });
+    } catch (err) {
+      pushToast({ tone: 'warn', title: 'Magic-link sign-in failed', body: sanitizeErrorForToast(err), cause: 'backend-error' });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleOAuthSignIn = async (provider: 'google' | 'github') => {
     setBusy(true);
@@ -274,7 +346,7 @@ export function AccountsSection({ pushToast }: AccountsSectionProps) {
 
       <Glass className="p-4 space-y-2">
         <div className="text-xs font-semibold text-text-primary">Remote sign-in providers</div>
-        <div className="grid grid-cols-1 gap-2 @xl/surface:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 @xl/surface:grid-cols-2">
           {(['google', 'github'] as const).map(providerId => {
             const desc = providers.find(p => p.id === providerId);
             const configured = desc?.configured ?? false;
@@ -300,27 +372,68 @@ export function AccountsSection({ pushToast }: AccountsSectionProps) {
               </button>
             );
           })}
-          {(() => {
-            const emailDesc = providers.find(p => p.id === 'email_relay');
-            const emailReady = emailDesc?.configured ?? false;
-            return (
-              <button
-                type="button"
-                disabled
-                data-testid="accounts-provider-email"
-                className="flex flex-col items-start rounded-lg border border-border-subtle bg-bg-base px-3 py-2 text-left opacity-65 cursor-not-allowed"
-              >
-                <span className="text-xs font-semibold text-text-primary">
-                  Email (OTP / Magic Link)
-                </span>
-                <span className="text-[10px] text-text-muted">
-                  {emailReady ? 'Relay ready (Phase 602 UI)' : 'Wired in Phase 602'}
-                </span>
-              </button>
-            );
-          })()}
         </div>
       </Glass>
+
+      {emailProviderConfigured && (
+        <Glass className="p-4 space-y-3" data-testid="accounts-email-section">
+          <div>
+            <div className="text-xs font-semibold text-text-primary">Sign in with Email</div>
+            <div className="text-[10px] text-text-muted">
+              One-time verification code or browser loopback magic link via Vox auth relay.
+            </div>
+          </div>
+          <form onSubmit={handleSendEmailOtp} className="flex flex-wrap gap-2">
+            <input
+              type="email"
+              aria-label="Sign-in email address"
+              placeholder="you@example.com"
+              data-testid="accounts-email-input"
+              value={relayEmail}
+              onChange={e => setRelayEmail(e.target.value)}
+              className="flex-1 min-w-44 rounded-lg border border-border-subtle bg-bg-base px-2.5 py-1.5 text-xs text-text-primary"
+            />
+            <button
+              type="submit"
+              disabled={busy}
+              data-testid="accounts-email-send-otp"
+              className="rounded-lg border border-brass/60 bg-brass/15 px-3 py-1.5 text-xs font-semibold text-text-primary hover:bg-brass/25 disabled:opacity-50"
+            >
+              Send code
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              data-testid="accounts-email-magic-link"
+              onClick={() => void handleEmailMagicLink()}
+              className="rounded-lg border border-border-subtle bg-bg-surface px-3 py-1.5 text-xs text-text-secondary hover:bg-overlay-subtle disabled:opacity-50"
+            >
+              Send magic link
+            </button>
+          </form>
+          {emailChallenge && (
+            <form onSubmit={handleVerifyEmailOtp} className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                aria-label="One-time verification code"
+                placeholder="6-digit code"
+                data-testid="accounts-email-otp-input"
+                value={otpCode}
+                onChange={e => setOtpCode(e.target.value)}
+                className="w-40 rounded-lg border border-border-subtle bg-bg-base px-2.5 py-1.5 font-mono text-xs text-text-primary"
+              />
+              <button
+                type="submit"
+                disabled={busy}
+                data-testid="accounts-email-verify-otp"
+                className="rounded-lg border border-brass/60 bg-brass/15 px-3 py-1.5 text-xs font-semibold text-text-primary hover:bg-brass/25 disabled:opacity-50"
+              >
+                Verify code
+              </button>
+            </form>
+          )}
+        </Glass>
+      )}
     </div>
   );
 }

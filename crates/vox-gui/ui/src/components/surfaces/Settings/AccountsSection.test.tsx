@@ -12,9 +12,12 @@ vi.mock('@tauri-apps/api/core', () => ({
 
 import { AccountsSection } from './AccountsSection';
 
-describe('AccountsSection (SURF-01)', () => {
+describe('AccountsSection (SURF-01 / AUTH-03)', () => {
+  let emailRelayConfigured = false;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    emailRelayConfigured = false;
     let activeId = 'acc_local';
     const accounts = [
       {
@@ -61,11 +64,39 @@ describe('AccountsSection (SURF-01)', () => {
         return Promise.resolve({ ...found, active: true });
       }
       if (cmd === 'list_auth_providers') {
-        return Promise.resolve([
+        const list = [
           { id: 'local_offline', display_name: 'Local Offline Profile', configured: true, supports_device_flow: false, hint: null },
           { id: 'google', display_name: 'Google', configured: true, supports_device_flow: false, hint: null },
           { id: 'github', display_name: 'GitHub', configured: true, supports_device_flow: true, hint: null },
-        ]);
+        ];
+        if (emailRelayConfigured) {
+          list.push({ id: 'email_relay', display_name: 'Email', configured: true, supports_device_flow: false, hint: null });
+        }
+        return Promise.resolve(list);
+      }
+      if (cmd === 'start_email_otp') {
+        return Promise.resolve({
+          challenge_id: 'chal_test_1',
+          delivery: 'otp',
+          expires_in_secs: 300,
+        });
+      }
+      if (cmd === 'verify_email_otp') {
+        const created = {
+          id: 'acc_email_1',
+          provider: 'email_relay',
+          display_name: 'grace',
+          handle: 'grace',
+          email: 'grace@example.com',
+          in_place_db: false,
+          has_session: true,
+          session_status: 'active',
+          active: true,
+          db_path: '/tmp/accounts/acc_email_1/vox.db',
+        };
+        accounts.push(created);
+        activeId = created.id;
+        return Promise.resolve(created);
       }
       if (cmd === 'start_oauth_sign_in') {
         const prov = String(args?.provider ?? 'google');
@@ -95,13 +126,14 @@ describe('AccountsSection (SURF-01)', () => {
     });
   });
 
-  it('lists accounts, creates a new local profile, switches, and signs out', async () => {
+  it('lists accounts, creates a new local profile, switches, signs in via OAuth, and hides unconfigured email relay', async () => {
     const pushToast = vi.fn();
     render(<AccountsSection pushToast={pushToast} />);
 
     await waitFor(() => {
       expect(screen.getByTestId('accounts-active-name').textContent).toBe('Local Operator');
     });
+    expect(screen.queryByTestId('accounts-email-section')).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Profile display name'), {
       target: { value: 'Work' },
@@ -137,6 +169,38 @@ describe('AccountsSection (SURF-01)', () => {
     fireEvent.click(screen.getByTestId('accounts-signout-all'));
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith('sign_out_all_accounts');
+    });
+  });
+
+  it('completes email OTP sign-in when auth relay is configured', async () => {
+    emailRelayConfigured = true;
+    const pushToast = vi.fn();
+    render(<AccountsSection pushToast={pushToast} />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('accounts-email-section')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByTestId('accounts-email-input'), {
+      target: { value: 'grace@example.com' },
+    });
+    fireEvent.click(screen.getByTestId('accounts-email-send-otp'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('accounts-email-otp-input')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByTestId('accounts-email-otp-input'), {
+      target: { value: '123456' },
+    });
+    fireEvent.click(screen.getByTestId('accounts-email-verify-otp'));
+
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith('verify_email_otp', {
+        challengeId: 'chal_test_1',
+        code: '123456',
+      });
+      expect(screen.getByTestId('accounts-active-name').textContent).toBe('grace');
     });
   });
 });

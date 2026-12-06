@@ -1,6 +1,7 @@
 //! Multi-account registry, `VoxAuthProvider` trait, Clavis keychain sessions,
 //! and per-account database & preferences isolation.
 
+pub mod email_relay;
 pub mod error;
 pub mod manager;
 pub mod model;
@@ -9,6 +10,8 @@ pub mod prefs;
 pub mod provider;
 mod refresh;
 pub mod secrets;
+
+pub use email_relay::{EmailChallenge, EmailRelayConfig, EmailRelayProvider};
 
 pub use error::AccountError;
 pub use manager::AccountManager;

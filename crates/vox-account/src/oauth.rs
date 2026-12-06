@@ -85,15 +85,16 @@ pub struct GoogleOAuthProvider {
 impl GoogleOAuthProvider {
     #[must_use]
     pub fn from_clavis() -> Self {
-        let client_id = resolve_non_empty(SecretId::VoxGoogleClientId);
-        let client_secret = resolve_non_empty(SecretId::VoxGoogleClientSecret);
-        let config = client_id.map(|id| GoogleOAuthConfig {
-            client_id: id,
-            client_secret,
-            auth_url: GOOGLE_AUTH_URL.to_string(),
-            token_url: GOOGLE_TOKEN_URL.to_string(),
-            userinfo_url: GOOGLE_USERINFO_URL.to_string(),
-            revoke_url: GOOGLE_REVOKE_URL.to_string(),
+        let config = resolve_non_empty(SecretId::VoxGoogleClientId).map(|id| {
+            let client_secret = resolve_non_empty(SecretId::VoxGoogleClientSecret);
+            GoogleOAuthConfig {
+                client_id: id,
+                client_secret,
+                auth_url: GOOGLE_AUTH_URL.to_string(),
+                token_url: GOOGLE_TOKEN_URL.to_string(),
+                userinfo_url: GOOGLE_USERINFO_URL.to_string(),
+                revoke_url: GOOGLE_REVOKE_URL.to_string(),
+            }
         });
         Self { config }
     }
@@ -275,15 +276,16 @@ pub struct GitHubOAuthProvider {
 impl GitHubOAuthProvider {
     #[must_use]
     pub fn from_clavis() -> Self {
-        let client_id = resolve_non_empty(SecretId::VoxGithubClientId);
-        let client_secret = resolve_non_empty(SecretId::VoxGithubClientSecret);
-        let config = client_id.map(|id| GitHubOAuthConfig {
-            client_id: id,
-            client_secret,
-            auth_url: GITHUB_AUTH_URL.to_string(),
-            token_url: GITHUB_TOKEN_URL.to_string(),
-            device_code_url: GITHUB_DEVICE_CODE_URL.to_string(),
-            userinfo_url: GITHUB_USERINFO_URL.to_string(),
+        let config = resolve_non_empty(SecretId::VoxGithubClientId).map(|id| {
+            let client_secret = resolve_non_empty(SecretId::VoxGithubClientSecret);
+            GitHubOAuthConfig {
+                client_id: id,
+                client_secret,
+                auth_url: GITHUB_AUTH_URL.to_string(),
+                token_url: GITHUB_TOKEN_URL.to_string(),
+                device_code_url: GITHUB_DEVICE_CODE_URL.to_string(),
+                userinfo_url: GITHUB_USERINFO_URL.to_string(),
+            }
         });
         Self { config }
     }
@@ -513,15 +515,17 @@ impl VoxAuthProvider for GitHubOAuthProvider {
     }
 }
 
-/// Enumerate all Vox authentication providers and their Clavis configuration status.
+/// Enumerate configured and discoverable Vox authentication providers.
+///
+/// `email_relay` is omitted when `VOX_AUTH_RELAY_URL` is unset so surfaces hide it cleanly.
 #[must_use]
 pub fn available_auth_providers() -> Vec<AuthProviderDescriptor> {
     let local = LocalOfflineProvider;
     let google = GoogleOAuthProvider::from_clavis();
     let github = GitHubOAuthProvider::from_clavis();
-    let email_configured = resolve_non_empty(SecretId::VoxAuthRelayUrl).is_some();
+    let email = crate::email_relay::EmailRelayProvider::from_clavis();
 
-    vec![
+    let mut providers = vec![
         AuthProviderDescriptor {
             id: local.kind().as_str(),
             display_name: local.display_name(),
@@ -547,17 +551,17 @@ pub fn available_auth_providers() -> Vec<AuthProviderDescriptor> {
                 "Configure VOX_GITHUB_CLIENT_ID in Clavis to enable GitHub sign-in.".to_string()
             }),
         },
-        AuthProviderDescriptor {
-            id: AuthProviderKind::EmailRelay.as_str(),
-            display_name: "Email",
-            configured: email_configured,
+    ];
+    if email.is_configured() {
+        providers.push(AuthProviderDescriptor {
+            id: email.kind().as_str(),
+            display_name: email.display_name(),
+            configured: true,
             supports_device_flow: false,
-            hint: (!email_configured).then(|| {
-                "Configure VOX_AUTH_RELAY_URL in Clavis to enable Email OTP/magic-link sign-in."
-                    .to_string()
-            }),
-        },
-    ]
+            hint: None,
+        });
+    }
+    providers
 }
 
 async fn run_pkce_loopback_authorize<F>(
@@ -687,14 +691,14 @@ async fn fetch_bearer_json<T: for<'de> Deserialize<'de>>(
         .map_err(|e| AccountError::OAuth(format!("decode userinfo JSON: {e}")))
 }
 
-fn is_reauth_error_code(code: &str, status: reqwest::StatusCode) -> bool {
+pub(crate) fn is_reauth_error_code(code: &str, status: reqwest::StatusCode) -> bool {
     matches!(
         code,
         "invalid_grant" | "bad_refresh_token" | "invalid_token" | "unauthorized_client"
     ) || status == reqwest::StatusCode::UNAUTHORIZED
 }
 
-fn resolve_non_empty(id: SecretId) -> Option<String> {
+pub(crate) fn resolve_non_empty(id: SecretId) -> Option<String> {
     vox_secrets::resolve_secret(id)
         .expose()
         .map(str::trim)
@@ -702,7 +706,7 @@ fn resolve_non_empty(id: SecretId) -> Option<String> {
         .map(str::to_string)
 }
 
-fn sanitize_handle(raw: &str) -> String {
+pub(crate) fn sanitize_handle(raw: &str) -> String {
     raw.trim()
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')

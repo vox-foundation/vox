@@ -152,6 +152,25 @@ describe('VoxTransport new methods', () => {
     const acc = await voxTransport.startOAuthSignIn('google');
     expect(mockInvoke).toHaveBeenCalledWith('start_oauth_sign_in', { provider: 'google' });
     expect(acc.provider).toBe('google');
+
+    mockInvoke.mockResolvedValueOnce({ challenge_id: 'chal_1', delivery: 'otp', expires_in_secs: 300 });
+    const chal = await voxTransport.startEmailOtp('ada@example.com');
+    expect(mockInvoke).toHaveBeenCalledWith('start_email_otp', { email: 'ada@example.com' });
+    expect(chal.challenge_id).toBe('chal_1');
+
+    mockInvoke.mockResolvedValueOnce({
+      id: 'acc_email_1',
+      provider: 'email_relay',
+      display_name: 'ada',
+      in_place_db: false,
+      has_session: true,
+      session_status: 'active',
+      active: true,
+      db_path: '/tmp/accounts/acc_email_1/vox.db',
+    });
+    const verified = await voxTransport.verifyEmailOtp('chal_1', '123456');
+    expect(mockInvoke).toHaveBeenCalledWith('verify_email_otp', { challengeId: 'chal_1', code: '123456' });
+    expect(verified.provider).toBe('email_relay');
   });
 
   it('getLlmSpend calls get_llm_spend with empty session scope', async () => {

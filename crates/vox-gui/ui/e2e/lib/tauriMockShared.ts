@@ -153,13 +153,74 @@ export function bootstrapResponse(cmd: string, viewKey: string, args?: any): unk
         active_account_id: store.activeId,
         accounts: store.accounts.map((a: any) => ({ ...a, active: a.id === store.activeId })),
       };
-    case 'list_auth_providers':
-      return [
+    case 'list_auth_providers': {
+      const list: Array<Record<string, unknown>> = [
         { id: 'local_offline', display_name: 'Local Offline Profile', configured: true, supports_device_flow: false, hint: null },
         { id: 'google', display_name: 'Google', configured: true, supports_device_flow: false, hint: null },
         { id: 'github', display_name: 'GitHub', configured: true, supports_device_flow: true, hint: null },
-        { id: 'email_relay', display_name: 'Email', configured: false, supports_device_flow: false, hint: 'Relay not configured' },
       ];
+      if (typeof window !== 'undefined' && (window as any).__VOX_MOCK_EMAIL_RELAY__ === true) {
+        list.push({ id: 'email_relay', display_name: 'Email', configured: true, supports_device_flow: false, hint: null });
+      }
+      return list;
+    }
+    case 'start_email_otp': {
+      store.pendingEmail = String(args?.email ?? 'operator@example.com');
+      return {
+        challenge_id: 'chal_mock_otp_1',
+        delivery: 'otp',
+        expires_in_secs: 300,
+      };
+    }
+    case 'verify_email_otp': {
+      const email = store.pendingEmail || 'operator@example.com';
+      const local = email.split('@')[0] || 'operator';
+      const id = 'acc_email_1';
+      const existing = store.accounts.find((a: any) => a.id === id);
+      if (existing) {
+        existing.has_session = true;
+        existing.session_status = 'active';
+        store.activeId = id;
+        return { ...existing, active: true };
+      }
+      const created = {
+        id,
+        provider: 'email_relay',
+        display_name: local,
+        email,
+        handle: local,
+        avatar_url: null,
+        in_place_db: false,
+        has_session: true,
+        session_status: 'active',
+        active: true,
+        db_path: `/tmp/accounts/${id}/vox.db`,
+      };
+      store.accounts.push(created);
+      store.activeId = id;
+      return created;
+    }
+    case 'start_email_magic_link': {
+      const email = String(args?.email ?? 'magic@example.com');
+      const local = email.split('@')[0] || 'magic';
+      const id = 'acc_email_magic_1';
+      const created = {
+        id,
+        provider: 'email_relay',
+        display_name: local,
+        email,
+        handle: local,
+        avatar_url: null,
+        in_place_db: false,
+        has_session: true,
+        session_status: 'active',
+        active: true,
+        db_path: `/tmp/accounts/${id}/vox.db`,
+      };
+      store.accounts.push(created);
+      store.activeId = id;
+      return created;
+    }
     case 'create_local_account': {
       const id = `acc_local_${store.accounts.length + 1}`;
       const created = {

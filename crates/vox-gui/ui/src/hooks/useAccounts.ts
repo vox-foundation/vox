@@ -21,7 +21,6 @@ const DEFAULT_PROVIDER_STATUSES: AuthProviderStatus[] = [
   { id: 'local_offline', display_name: 'Local Offline Profile', configured: true, supports_device_flow: false, hint: null },
   { id: 'google', display_name: 'Google', configured: false, supports_device_flow: false, hint: null },
   { id: 'github', display_name: 'GitHub', configured: false, supports_device_flow: true, hint: null },
-  { id: 'email_relay', display_name: 'Email', configured: false, supports_device_flow: false, hint: null },
 ];
 
 export function formatProviderLabel(provider: string): string {
@@ -148,6 +147,32 @@ export function useAccounts() {
     [refresh],
   );
 
+  const startEmailOtp = useCallback(async (email: string) => {
+    return await voxTransport.startEmailOtp(email);
+  }, []);
+
+  const verifyEmailOtp = useCallback(
+    async (challengeId: string, code: string) => {
+      const signedIn = await voxTransport.verifyEmailOtp(challengeId, code);
+      setActiveAccount(signedIn);
+      notifyAccountsChanged();
+      await refresh();
+      return signedIn;
+    },
+    [refresh],
+  );
+
+  const startEmailMagicLink = useCallback(
+    async (email: string) => {
+      const signedIn = await voxTransport.startEmailMagicLink(email);
+      setActiveAccount(signedIn);
+      notifyAccountsChanged();
+      await refresh();
+      return signedIn;
+    },
+    [refresh],
+  );
+
   return {
     activeAccount,
     accounts,
@@ -158,5 +183,8 @@ export function useAccounts() {
     switchAccount,
     signOutAccount,
     startOAuthSignIn,
+    startEmailOtp,
+    verifyEmailOtp,
+    startEmailMagicLink,
   };
 }

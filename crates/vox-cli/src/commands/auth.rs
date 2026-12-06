@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use vox_account::{
     AccountError, AccountManager, AccountRecord, AuthProviderKind, ClavisSessionStore,
-    GitHubOAuthProvider, GoogleOAuthProvider, NewAccountParams, SessionSecretStore,
-    VoxAuthProvider, available_auth_providers, open_browser,
+    EmailRelayProvider, GitHubOAuthProvider, GoogleOAuthProvider, NewAccountParams,
+    SessionSecretStore, VoxAuthProvider, available_auth_providers, open_browser,
 };
 use vox_identity::storage::{load_identity, save_identity};
 use vox_identity::{NodeIdentity, TrustedNodeRegistry};
@@ -31,6 +31,12 @@ pub enum AuthCmd {
         /// Do not launch a system browser (uses device/code flow when remote providers are enabled).
         #[arg(long)]
         no_browser: bool,
+        /// One-time code for email relay sign-in (`--provider email`).
+        #[arg(long)]
+        code: Option<String>,
+        /// Use magic-link loopback callback instead of OTP (`--provider email`).
+        #[arg(long)]
+        magic_link: bool,
         /// Emit machine-readable JSON output.
         #[arg(long)]
         json: bool,
@@ -123,12 +129,15 @@ pub async fn run(cmd: AuthCmd) -> Result<()> {
         }
         AuthCmd::Login {
             provider: Some(ref prov),
+            ref email,
+            ref code,
+            magic_link,
             no_browser,
             json: json_flag,
             ..
         } if matches!(
             prov.trim().to_ascii_lowercase().as_str(),
-            "google" | "github"
+            "google" | "github" | "email" | "email_relay"
         ) =>
         {
             let mgr = AccountManager::<ClavisSessionStore>::open_default()
@@ -179,6 +188,63 @@ pub async fn run(cmd: AuthCmd) -> Result<()> {
                             .await?
                     }
                 }
+                "email" | "email_relay" => {
+                    let relay = EmailRelayProvider::from_clavis();
+                    if !relay.is_configured() {
+                        anyhow::bail!(
+                            "Email sign-in is unavailable because VOX_AUTH_RELAY_URL is not configured in Clavis."
+                        );
+                    }
+                    let email_addr = match email.as_deref().map(str::trim).filter(|s| !s.is_empty())
+                    {
+                        Some(e) => e.to_string(),
+                        None => {
+                            print!("Email address: ");
+                            io::stdout().flush()?;
+                            let mut line = String::new();
+                            io::stdin().read_line(&mut line)?;
+                            line.trim().to_string()
+                        }
+                    };
+                    if magic_link {
+                        if no_browser {
+                            anyhow::bail!(
+                                "Magic-link sign-in requires a browser (omit `--magic-link` to use OTP)."
+                            );
+                        }
+                        relay
+                            .sign_in_magic_link(
+                                &email_addr,
+                                |url| {
+                                    eprintln!("Opening magic-link verification URL:\n  {url}");
+                                    open_browser(url)
+                                        .map_err(|e| AccountError::OAuth(e.to_string()))
+                                },
+                                Duration::from_secs(180),
+                            )
+                            .await?
+                    } else {
+                        let challenge = relay.start_otp(&email_addr).await?;
+                        let otp_code =
+                            match code.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                                Some(c) => c.to_string(),
+                                None => {
+                                    eprintln!(
+                                        "Sent verification code to {email_addr} (expires in {}s).",
+                                        challenge.expires_in_secs
+                                    );
+                                    print!("Verification code: ");
+                                    io::stdout().flush()?;
+                                    let mut line = String::new();
+                                    io::stdin().read_line(&mut line)?;
+                                    line.trim().to_string()
+                                }
+                            };
+                        relay
+                            .verify_code(&challenge.challenge_id, &otp_code)
+                            .await?
+                    }
+                }
                 _ => unreachable!(),
             };
             let rec = mgr.upsert_oauth_account(outcome, true)?;
@@ -197,7 +263,7 @@ pub async fn run(cmd: AuthCmd) -> Result<()> {
         } => {
             let mgr = AccountManager::<ClavisSessionStore>::open_default()
                 .context("open account manager")?;
-            revoke_google_tokens_best_effort(&mgr, account.as_deref(), all).await;
+            revoke_remote_tokens_best_effort(&mgr, account.as_deref(), all).await;
             let env_override = std::env::var("VOX_ACCOUNT").ok();
             let value = execute_account_cmd(&mgr, &cmd, env_override.as_deref())?;
             if json_flag {
@@ -258,36 +324,44 @@ fn account_to_json<S: SessionSecretStore>(
     })
 }
 
-async fn revoke_google_tokens_best_effort<S: SessionSecretStore>(
+async fn revoke_remote_tokens_best_effort<S: SessionSecretStore>(
     mgr: &AccountManager<S>,
     account: Option<&str>,
     all: bool,
 ) {
     let google = GoogleOAuthProvider::from_clavis();
-    if !google.is_configured() {
-        return;
-    }
+    let email_relay = EmailRelayProvider::from_clavis();
     let Ok(accounts) = mgr.list_accounts() else {
         return;
     };
     let targets: Vec<AccountRecord> = if all {
         accounts
             .into_iter()
-            .filter(|a| a.provider == AuthProviderKind::Google)
+            .filter(|a| {
+                matches!(
+                    a.provider,
+                    AuthProviderKind::Google | AuthProviderKind::EmailRelay
+                )
+            })
             .collect()
     } else if let Some(raw) = account.map(str::trim).filter(|s| !s.is_empty()) {
         accounts
             .into_iter()
             .filter(|a| {
-                a.provider == AuthProviderKind::Google
-                    && (a.id.as_str() == raw
-                        || a.handle
-                            .as_deref()
-                            .is_some_and(|h| h.eq_ignore_ascii_case(raw)))
+                matches!(
+                    a.provider,
+                    AuthProviderKind::Google | AuthProviderKind::EmailRelay
+                ) && (a.id.as_str() == raw
+                    || a.handle
+                        .as_deref()
+                        .is_some_and(|h| h.eq_ignore_ascii_case(raw)))
             })
             .collect()
     } else if let Ok(active) = mgr.active_account()
-        && active.provider == AuthProviderKind::Google
+        && matches!(
+            active.provider,
+            AuthProviderKind::Google | AuthProviderKind::EmailRelay
+        )
     {
         vec![active]
     } else {
@@ -300,13 +374,28 @@ async fn revoke_google_tokens_best_effort<S: SessionSecretStore>(
                 .refresh_token
                 .as_deref()
                 .unwrap_or(tok.access_token.as_str());
-            if let Err(err) = google.revoke_token(token_to_revoke).await {
-                tracing::debug!(
-                    target: "vox_cli::auth",
-                    account_id = %acc.id,
-                    error = %err,
-                    "best-effort Google token revocation failed"
-                );
+            match acc.provider {
+                AuthProviderKind::Google if google.is_configured() => {
+                    if let Err(err) = google.revoke_token(token_to_revoke).await {
+                        tracing::debug!(
+                            target: "vox_cli::auth",
+                            account_id = %acc.id,
+                            error = %err,
+                            "best-effort Google token revocation failed"
+                        );
+                    }
+                }
+                AuthProviderKind::EmailRelay if email_relay.is_configured() => {
+                    if let Err(err) = email_relay.revoke_token(token_to_revoke).await {
+                        tracing::debug!(
+                            target: "vox_cli::auth",
+                            account_id = %acc.id,
+                            error = %err,
+                            "best-effort Email relay token revocation failed"
+                        );
+                    }
+                }
+                _ => {}
             }
         }
     }
