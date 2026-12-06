@@ -1,9 +1,12 @@
 //! Account registry and multi-account switching commands backed by `vox-account`.
 
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 use vox_account::{
-    AccountManager, AccountRecord, AuthProviderKind, ClavisSessionStore, NewAccountParams,
-    SessionSecretStore,
+    AccountError, AccountManager, AccountRecord, AuthProviderDescriptor, AuthProviderKind,
+    ClavisSessionStore, GitHubOAuthProvider, GoogleOAuthProvider, NewAccountParams,
+    SessionSecretStore, VoxAuthProvider, available_auth_providers,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -16,6 +19,7 @@ pub struct AccountSummaryDto {
     pub avatar_url: Option<String>,
     pub in_place_db: bool,
     pub has_session: bool,
+    pub session_status: String,
     pub active: bool,
     pub db_path: String,
 }
@@ -32,6 +36,10 @@ fn to_dto<S: SessionSecretStore>(
     active_id: &str,
 ) -> AccountSummaryDto {
     let has_session = mgr.load_session(&rec.id).ok().flatten().is_some();
+    let session_status = mgr
+        .session_status(rec.id.as_str())
+        .map(|s| s.as_str().to_string())
+        .unwrap_or_else(|_| "signed_out".to_string());
     let db_path = mgr
         .db_path_for(rec.id.as_str())
         .map(|p| p.to_string_lossy().into_owned())
@@ -45,6 +53,7 @@ fn to_dto<S: SessionSecretStore>(
         avatar_url: rec.avatar_url.clone(),
         in_place_db: rec.in_place_db,
         has_session,
+        session_status,
         active: rec.id.as_str() == active_id,
         db_path,
     }
@@ -119,11 +128,7 @@ pub fn sign_out_account_with<S: SessionSecretStore>(
     all: bool,
 ) -> Result<(), String> {
     if all {
-        let accounts = mgr.list_accounts().map_err(|e| e.to_string())?;
-        for acc in accounts {
-            mgr.sign_out_account(acc.id.as_str())
-                .map_err(|e| e.to_string())?;
-        }
+        mgr.sign_out_all().map_err(|e| e.to_string())?;
         return Ok(());
     }
     let id = match account_id {
@@ -136,6 +141,63 @@ pub fn sign_out_account_with<S: SessionSecretStore>(
             .to_string(),
     };
     mgr.sign_out_account(&id).map_err(|e| e.to_string())
+}
+
+async fn restart_local_daemon_for_account(
+    state: &crate::remote::backend::BackendState,
+    account_id: &str,
+) {
+    if let crate::remote::backend::Backend::Local(daemon) = state.current().await
+        && let Err(err) = daemon.restart_for_account_switch().await
+    {
+        tracing::warn!(
+            target: "vox_gui::accounts",
+            account_id = %account_id,
+            error = %err,
+            "daemon restart after account switch deferred"
+        );
+    }
+}
+
+async fn revoke_google_sessions_best_effort<S: SessionSecretStore>(
+    mgr: &AccountManager<S>,
+    account_id: Option<&str>,
+    all: bool,
+) {
+    let google = GoogleOAuthProvider::from_clavis();
+    if !google.is_configured() {
+        return;
+    }
+    let Ok(accounts) = mgr.list_accounts() else {
+        return;
+    };
+    let targets: Vec<AccountRecord> = if all {
+        accounts
+            .into_iter()
+            .filter(|a| a.provider == AuthProviderKind::Google)
+            .collect()
+    } else if let Some(id) = account_id.map(str::trim).filter(|s| !s.is_empty()) {
+        accounts
+            .into_iter()
+            .filter(|a| a.provider == AuthProviderKind::Google && a.id.as_str() == id)
+            .collect()
+    } else if let Ok(active) = mgr.active_account()
+        && active.provider == AuthProviderKind::Google
+    {
+        vec![active]
+    } else {
+        Vec::new()
+    };
+
+    for acc in targets {
+        if let Ok(Some(tok)) = mgr.load_session(&acc.id) {
+            let revoke_target = tok
+                .refresh_token
+                .as_deref()
+                .unwrap_or(tok.access_token.as_str());
+            let _ = google.revoke_token(revoke_target).await;
+        }
+    }
 }
 
 #[tauri::command]
@@ -170,23 +232,70 @@ pub async fn switch_account(
             AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
         switch_account_with(&mgr, &target)?
     };
-    if let crate::remote::backend::Backend::Local(daemon) = state.current().await
-        && let Err(err) = daemon.restart_for_account_switch().await
-    {
-        tracing::warn!(
-            target: "vox_gui::accounts",
-            account_id = %switched.id,
-            error = %err,
-            "daemon restart after account switch deferred"
-        );
-    }
+    restart_local_daemon_for_account(&state, &switched.id).await;
     Ok(switched)
 }
 
 #[tauri::command]
-pub fn sign_out_account(account_id: Option<String>, all: Option<bool>) -> Result<(), String> {
+pub async fn sign_out_account(account_id: Option<String>, all: Option<bool>) -> Result<(), String> {
     let mgr = AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
-    sign_out_account_with(&mgr, account_id, all.unwrap_or(false))
+    let sign_out_all = all.unwrap_or(false);
+    revoke_google_sessions_best_effort(&mgr, account_id.as_deref(), sign_out_all).await;
+    sign_out_account_with(&mgr, account_id, sign_out_all)
+}
+
+#[tauri::command]
+pub async fn sign_out_all_accounts() -> Result<usize, String> {
+    let mgr = AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+    revoke_google_sessions_best_effort(&mgr, None, true).await;
+    mgr.sign_out_all().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn list_auth_providers() -> Vec<AuthProviderDescriptor> {
+    available_auth_providers()
+}
+
+#[tauri::command]
+pub async fn start_oauth_sign_in(
+    provider: String,
+    state: tauri::State<'_, std::sync::Arc<crate::remote::backend::BackendState>>,
+) -> Result<AccountSummaryDto, String> {
+    let key = provider.trim().to_ascii_lowercase();
+    let outcome = match key.as_str() {
+        "google" => GoogleOAuthProvider::from_clavis()
+            .sign_in_loopback(
+                |url| {
+                    vox_oauth_pkce::open_browser(url)
+                        .map_err(|e| AccountError::OAuth(e.to_string()))
+                },
+                Duration::from_secs(180),
+            )
+            .await
+            .map_err(|e| e.to_string())?,
+        "github" => GitHubOAuthProvider::from_clavis()
+            .sign_in_loopback(
+                |url| {
+                    vox_oauth_pkce::open_browser(url)
+                        .map_err(|e| AccountError::OAuth(e.to_string()))
+                },
+                Duration::from_secs(180),
+            )
+            .await
+            .map_err(|e| e.to_string())?,
+        other => return Err(format!("Unsupported browser OAuth provider '{other}'")),
+    };
+
+    let dto = {
+        let mgr =
+            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+        let rec = mgr
+            .upsert_oauth_account(outcome, true)
+            .map_err(|e| e.to_string())?;
+        to_dto(&mgr, &rec, rec.id.as_str())
+    };
+    restart_local_daemon_for_account(&state, &dto.id).await;
+    Ok(dto)
 }
 
 #[cfg(test)]

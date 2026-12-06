@@ -1,3 +1,4 @@
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -5,10 +6,13 @@ use chrono::Utc;
 
 use crate::error::AccountError;
 use crate::model::{
-    AccountId, AccountIndex, AccountRecord, AuthProviderKind, NewAccountParams, SessionTokens,
+    AccountId, AccountIndex, AccountRecord, AuthProviderKind, NewAccountParams, SessionStatus,
+    SessionTokens,
 };
+use crate::oauth::OAuthSignInOutcome;
 use crate::prefs::AccountPrefsStore;
 use crate::provider::LocalOfflineProvider;
+use crate::refresh::{CrossProcessRefreshLock, in_process_refresh_mutex};
 use crate::secrets::{ClavisSessionStore, SessionSecretStore};
 
 /// Multi-account registry and per-account storage coordinator.
@@ -85,6 +89,7 @@ impl<S: SessionSecretStore> AccountManager<S> {
             avatar_url: None,
             provider_subject: None,
             in_place_db: index.accounts.is_empty(),
+            reauth_required: false,
             created_at: now.clone(),
             last_used_at: now,
         };
@@ -186,6 +191,7 @@ impl<S: SessionSecretStore> AccountManager<S> {
             avatar_url: params.avatar_url,
             provider_subject: params.provider_subject,
             in_place_db: false,
+            reauth_required: false,
             created_at: now.clone(),
             last_used_at: now,
         };
@@ -222,11 +228,231 @@ impl<S: SessionSecretStore> AccountManager<S> {
             .lock
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let index = self.load_index_unlocked()?;
-        if !index.accounts.iter().any(|a| a.id == parsed) {
+        let mut index = self.load_index_unlocked()?;
+        let Some(rec) = index.accounts.iter_mut().find(|a| a.id == parsed) else {
             return Err(AccountError::NotFound(id.to_string()));
+        };
+        if rec.reauth_required {
+            rec.reauth_required = false;
+            self.save_index_atomic_unlocked(&index)?;
         }
         self.secret_store.delete_session(&parsed)
+    }
+
+    /// Sign out every registered account on this machine (clearing all keychain sessions).
+    pub fn sign_out_all(&self) -> Result<usize, AccountError> {
+        let _guard = self
+            .lock
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut index = self.load_index_unlocked()?;
+        let mut count = 0usize;
+        let mut dirty = false;
+        for rec in &mut index.accounts {
+            if rec.reauth_required {
+                rec.reauth_required = false;
+                dirty = true;
+            }
+            self.secret_store.delete_session(&rec.id)?;
+            count += 1;
+        }
+        if dirty {
+            self.save_index_atomic_unlocked(&index)?;
+        }
+        Ok(count)
+    }
+
+    /// Create or update an OAuth-backed account deduplicated by `(provider, provider_subject)` and store its tokens.
+    pub fn upsert_oauth_account(
+        &self,
+        outcome: OAuthSignInOutcome,
+        make_active: bool,
+    ) -> Result<AccountRecord, AccountError> {
+        let _guard = self
+            .lock
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut index = self.load_index_unlocked()?;
+        let now = now_rfc3339();
+
+        let existing_pos = index.accounts.iter().position(|a| {
+            a.provider == outcome.provider
+                && a.provider_subject.as_deref() == Some(outcome.provider_subject.as_str())
+        });
+
+        let record = if let Some(pos) = existing_pos {
+            let rec = &mut index.accounts[pos];
+            rec.display_name = outcome.display_name;
+            if outcome.email.is_some() {
+                rec.email = outcome.email;
+            }
+            if outcome.handle.is_some() {
+                rec.handle = outcome.handle;
+            }
+            if outcome.avatar_url.is_some() {
+                rec.avatar_url = outcome.avatar_url;
+            }
+            rec.reauth_required = false;
+            rec.last_used_at = now;
+            self.secret_store.store_session(&rec.id, &outcome.tokens)?;
+            rec.clone()
+        } else {
+            let id = AccountId::new_generated();
+            let dir = vox_config::account_dir_in(&self.data_dir, id.as_str())
+                .ok_or_else(|| AccountError::InvalidAccountId(id.to_string()))?;
+            std::fs::create_dir_all(&dir)?;
+            self.secret_store.store_session(&id, &outcome.tokens)?;
+
+            let unique_handle = outcome.handle.and_then(|h| {
+                let candidate = h.trim().to_string();
+                if candidate.is_empty() {
+                    return None;
+                }
+                if find_account(&index.accounts, &candidate).is_some() {
+                    Some(format!("{candidate}-{}", &id.as_str()[4..8]))
+                } else {
+                    Some(candidate)
+                }
+            });
+
+            let rec = AccountRecord {
+                id: id.clone(),
+                provider: outcome.provider,
+                display_name: outcome.display_name,
+                email: outcome.email,
+                handle: unique_handle,
+                avatar_url: outcome.avatar_url,
+                provider_subject: Some(outcome.provider_subject),
+                in_place_db: false,
+                reauth_required: false,
+                created_at: now.clone(),
+                last_used_at: now,
+            };
+            index.accounts.push(rec.clone());
+            rec
+        };
+
+        if make_active || index.active_account.is_none() {
+            index.active_account = Some(record.id.as_str().to_string());
+        }
+        self.save_index_atomic_unlocked(&index)?;
+        Ok(record)
+    }
+
+    pub fn mark_reauth_required(&self, id: &str, required: bool) -> Result<(), AccountError> {
+        let parsed = AccountId::parse(id)?;
+        let _guard = self
+            .lock
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut index = self.load_index_unlocked()?;
+        let Some(rec) = index.accounts.iter_mut().find(|a| a.id == parsed) else {
+            return Err(AccountError::NotFound(id.to_string()));
+        };
+        if rec.reauth_required != required {
+            rec.reauth_required = required;
+            self.save_index_atomic_unlocked(&index)?;
+        }
+        Ok(())
+    }
+
+    /// Inspect current session readiness for `id` (local_offline / active / needs_reauth / signed_out).
+    pub fn session_status(&self, id: &str) -> Result<SessionStatus, AccountError> {
+        let parsed = AccountId::parse(id)?;
+        let record = {
+            let _guard = self
+                .lock
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let index = self.load_index_unlocked()?;
+            index
+                .accounts
+                .into_iter()
+                .find(|a| a.id == parsed)
+                .ok_or_else(|| AccountError::NotFound(id.to_string()))?
+        };
+        if record.provider == AuthProviderKind::LocalOffline {
+            return Ok(SessionStatus::LocalOffline);
+        }
+        if record.reauth_required {
+            return Ok(SessionStatus::NeedsReauth);
+        }
+        let Some(tokens) = self.secret_store.load_session(&parsed)? else {
+            return Ok(SessionStatus::SignedOut);
+        };
+        if let Some(exp) = tokens.expires_at_unix
+            && exp <= Utc::now().timestamp()
+            && tokens.refresh_token.is_none()
+        {
+            return Ok(SessionStatus::NeedsReauth);
+        }
+        Ok(SessionStatus::Active)
+    }
+
+    /// Return valid session tokens for `account_id`, executing at most one refresh across concurrent tasks/processes.
+    pub async fn ensure_fresh_session<F, Fut>(
+        &self,
+        account_id: &str,
+        leeway_secs: i64,
+        refresher: F,
+    ) -> Result<SessionTokens, AccountError>
+    where
+        F: FnOnce(String) -> Fut,
+        Fut: Future<Output = Result<SessionTokens, AccountError>>,
+    {
+        let parsed = AccountId::parse(account_id)?;
+        let current = self.secret_store.load_session(&parsed)?.ok_or_else(|| {
+            AccountError::ReauthRequired {
+                account_id: account_id.to_string(),
+                reason: "no session stored in keychain".to_string(),
+            }
+        })?;
+        if !is_expiring(&current, leeway_secs) {
+            return Ok(current);
+        }
+
+        let lock_path = vox_config::account_dir_in(&self.data_dir, parsed.as_str())
+            .ok_or_else(|| AccountError::InvalidAccountId(account_id.to_string()))?
+            .join(".refresh.lock");
+        let proc_mutex = in_process_refresh_mutex(&lock_path);
+        let _in_proc_guard = proc_mutex.lock().await;
+        let _file_guard = CrossProcessRefreshLock::acquire(lock_path, account_id).await?;
+
+        // Re-check keychain after acquiring locks so peer CLI/GUI refresh wins without duplicating work.
+        let latest = self.secret_store.load_session(&parsed)?.ok_or_else(|| {
+            AccountError::ReauthRequired {
+                account_id: account_id.to_string(),
+                reason: "session cleared during refresh".to_string(),
+            }
+        })?;
+        if !is_expiring(&latest, leeway_secs) {
+            return Ok(latest);
+        }
+
+        let Some(refresh_token) = latest.refresh_token.clone() else {
+            let _ = self.mark_reauth_required(account_id, true);
+            return Err(AccountError::ReauthRequired {
+                account_id: account_id.to_string(),
+                reason: "access token expired and no refresh token is available".to_string(),
+            });
+        };
+
+        match refresher(refresh_token.clone()).await {
+            Ok(mut rotated) => {
+                if rotated.refresh_token.is_none() {
+                    rotated.refresh_token = Some(refresh_token);
+                }
+                self.secret_store.store_session(&parsed, &rotated)?;
+                let _ = self.mark_reauth_required(account_id, false);
+                Ok(rotated)
+            }
+            Err(err @ AccountError::ReauthRequired { .. }) => {
+                let _ = self.mark_reauth_required(account_id, true);
+                let _ = self.secret_store.delete_session(&parsed);
+                Err(err)
+            }
+            Err(err) => Err(err),
+        }
     }
 
     pub fn store_session(
@@ -316,6 +542,13 @@ fn find_account_pos(accounts: &[AccountRecord], key: &str) -> Option<usize> {
                 .as_deref()
                 .is_some_and(|h| h.eq_ignore_ascii_case(trimmed))
     })
+}
+
+fn is_expiring(tokens: &SessionTokens, leeway_secs: i64) -> bool {
+    match tokens.expires_at_unix {
+        Some(exp) => exp <= Utc::now().timestamp() + leeway_secs.max(0),
+        None => false,
+    }
 }
 
 fn now_rfc3339() -> String {

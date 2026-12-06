@@ -83,14 +83,23 @@ export function installOperatorShellMock(opts: OperatorShellMockOptions = {}): v
                 avatar_url: null,
                 in_place_db: true,
                 has_session: false,
+                session_status: 'local_offline',
                 active: true,
                 db_path: '/tmp/vox.db',
               },
             ],
           };
+        case 'list_auth_providers':
+          return [
+            { id: 'local_offline', display_name: 'Local Offline Profile', configured: true, supports_device_flow: false, hint: null },
+            { id: 'google', display_name: 'Google', configured: true, supports_device_flow: false, hint: null },
+            { id: 'github', display_name: 'GitHub', configured: true, supports_device_flow: true, hint: null },
+          ];
+        case 'start_oauth_sign_in':
         case 'switch_account':
         case 'create_local_account':
         case 'sign_out_account':
+        case 'sign_out_all_accounts':
           return null;
         case 'get_command_catalog':
           return { generated_from: 'e2e-mock', entries: [] };

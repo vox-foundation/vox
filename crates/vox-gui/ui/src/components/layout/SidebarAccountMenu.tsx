@@ -106,6 +106,7 @@ export function SidebarAccountMenu({
   };
 
   const providerLabel = formatProviderLabel(activeAccount.provider);
+  const needsReauth = activeAccount.session_status === 'needs_reauth';
   const versionShort = (appVersion ?? '0.6.0').split('+')[0].split(' ')[0];
 
   return (
@@ -148,6 +149,15 @@ export function SidebarAccountMenu({
               <span className="shrink-0 rounded border border-(--color-nav-border-strong) bg-(--color-nav-active) px-1 py-0 text-[8px] font-mono text-(--color-nav-text-dim)">
                 {providerLabel}
               </span>
+              {needsReauth && (
+                <span
+                  data-testid="sidebar-account-reauth-badge"
+                  title="Session expired — sign in again in Account settings"
+                  className="shrink-0 rounded border border-(--color-nav-accent) bg-(--color-nav-active) px-1 py-0 text-[8px] font-mono text-(--color-nav-accent)"
+                >
+                  Re-auth
+                </span>
+              )}
             </div>
             <div className="font-mono text-[8px] font-medium text-(--color-nav-text-dim) truncate">
               Vox Axis · v{versionShort}

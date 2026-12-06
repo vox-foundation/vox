@@ -3,9 +3,11 @@ use clap::Subcommand;
 use serde_json::{Value, json};
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 use vox_account::{
-    AccountManager, AccountRecord, AuthProviderKind, ClavisSessionStore, NewAccountParams,
-    SessionSecretStore,
+    AccountError, AccountManager, AccountRecord, AuthProviderKind, ClavisSessionStore,
+    GitHubOAuthProvider, GoogleOAuthProvider, NewAccountParams, SessionSecretStore,
+    VoxAuthProvider, available_auth_providers, open_browser,
 };
 use vox_identity::storage::{load_identity, save_identity};
 use vox_identity::{NodeIdentity, TrustedNodeRegistry};
@@ -119,6 +121,92 @@ pub async fn run(cmd: AuthCmd) -> Result<()> {
                 unreachable!()
             }
         }
+        AuthCmd::Login {
+            provider: Some(ref prov),
+            no_browser,
+            json: json_flag,
+            ..
+        } if matches!(
+            prov.trim().to_ascii_lowercase().as_str(),
+            "google" | "github"
+        ) =>
+        {
+            let mgr = AccountManager::<ClavisSessionStore>::open_default()
+                .context("open account manager")?;
+            let provider_key = prov.trim().to_ascii_lowercase();
+            let outcome = match provider_key.as_str() {
+                "google" => {
+                    if no_browser {
+                        anyhow::bail!(
+                            "Google OAuth requires a system browser (use without `--no-browser`, or sign in with `--provider github --no-browser`)."
+                        );
+                    }
+                    let google = GoogleOAuthProvider::from_clavis();
+                    google
+                        .sign_in_loopback(
+                            |url| {
+                                eprintln!("Opening browser for Google sign-in:\n  {url}");
+                                open_browser(url).map_err(|e| AccountError::OAuth(e.to_string()))
+                            },
+                            Duration::from_secs(180),
+                        )
+                        .await?
+                }
+                "github" => {
+                    let github = GitHubOAuthProvider::from_clavis();
+                    if no_browser {
+                        github
+                            .sign_in_device_flow(
+                                |prompt| {
+                                    eprintln!(
+                                        "GitHub device authorization:\n  Open: {}\n  Code: {}",
+                                        prompt.verification_uri, prompt.user_code
+                                    );
+                                },
+                                Duration::from_secs(180),
+                            )
+                            .await?
+                    } else {
+                        github
+                            .sign_in_loopback(
+                                |url| {
+                                    eprintln!("Opening browser for GitHub sign-in:\n  {url}");
+                                    open_browser(url)
+                                        .map_err(|e| AccountError::OAuth(e.to_string()))
+                                },
+                                Duration::from_secs(180),
+                            )
+                            .await?
+                    }
+                }
+                _ => unreachable!(),
+            };
+            let rec = mgr.upsert_oauth_account(outcome, true)?;
+            let value = account_to_json(&mgr, &rec, rec.id.as_str());
+            if json_flag {
+                println!("{}", serde_json::to_string_pretty(&value)?);
+            } else {
+                print_human_account_output(&cmd, &value);
+            }
+            Ok(())
+        }
+        AuthCmd::Logout {
+            ref account,
+            all,
+            json: json_flag,
+        } => {
+            let mgr = AccountManager::<ClavisSessionStore>::open_default()
+                .context("open account manager")?;
+            revoke_google_tokens_best_effort(&mgr, account.as_deref(), all).await;
+            let env_override = std::env::var("VOX_ACCOUNT").ok();
+            let value = execute_account_cmd(&mgr, &cmd, env_override.as_deref())?;
+            if json_flag {
+                println!("{}", serde_json::to_string_pretty(&value)?);
+            } else {
+                print_human_account_output(&cmd, &value);
+            }
+            Ok(())
+        }
         other => {
             let mgr = AccountManager::<ClavisSessionStore>::open_default()
                 .context("open account manager")?;
@@ -148,6 +236,10 @@ fn account_to_json<S: SessionSecretStore>(
     active_id: &str,
 ) -> Value {
     let has_session = mgr.load_session(&rec.id).ok().flatten().is_some();
+    let session_status = mgr
+        .session_status(rec.id.as_str())
+        .map(|s| s.as_str())
+        .unwrap_or("signed_out");
     let db_path = mgr
         .db_path_for(rec.id.as_str())
         .map(|p| p.to_string_lossy().into_owned())
@@ -160,9 +252,64 @@ fn account_to_json<S: SessionSecretStore>(
         "handle": rec.handle,
         "in_place_db": rec.in_place_db,
         "has_session": has_session,
+        "session_status": session_status,
         "active": rec.id.as_str() == active_id,
         "db_path": db_path,
     })
+}
+
+async fn revoke_google_tokens_best_effort<S: SessionSecretStore>(
+    mgr: &AccountManager<S>,
+    account: Option<&str>,
+    all: bool,
+) {
+    let google = GoogleOAuthProvider::from_clavis();
+    if !google.is_configured() {
+        return;
+    }
+    let Ok(accounts) = mgr.list_accounts() else {
+        return;
+    };
+    let targets: Vec<AccountRecord> = if all {
+        accounts
+            .into_iter()
+            .filter(|a| a.provider == AuthProviderKind::Google)
+            .collect()
+    } else if let Some(raw) = account.map(str::trim).filter(|s| !s.is_empty()) {
+        accounts
+            .into_iter()
+            .filter(|a| {
+                a.provider == AuthProviderKind::Google
+                    && (a.id.as_str() == raw
+                        || a.handle
+                            .as_deref()
+                            .is_some_and(|h| h.eq_ignore_ascii_case(raw)))
+            })
+            .collect()
+    } else if let Ok(active) = mgr.active_account()
+        && active.provider == AuthProviderKind::Google
+    {
+        vec![active]
+    } else {
+        Vec::new()
+    };
+
+    for acc in targets {
+        if let Ok(Some(tok)) = mgr.load_session(&acc.id) {
+            let token_to_revoke = tok
+                .refresh_token
+                .as_deref()
+                .unwrap_or(tok.access_token.as_str());
+            if let Err(err) = google.revoke_token(token_to_revoke).await {
+                tracing::debug!(
+                    target: "vox_cli::auth",
+                    account_id = %acc.id,
+                    error = %err,
+                    "best-effort Google token revocation failed"
+                );
+            }
+        }
+    }
 }
 
 /// Pure, deterministic executor for `vox auth` account subcommands (used by CLI and integration tests).
@@ -235,13 +382,13 @@ pub fn execute_account_cmd<S: SessionSecretStore>(
         }
         AuthCmd::Logout { account, all, .. } => {
             if *all {
-                let accounts = mgr.list_accounts()?;
-                let mut signed_out = Vec::new();
-                for acc in accounts {
-                    mgr.sign_out_account(acc.id.as_str())?;
-                    signed_out.push(acc.id.as_str().to_string());
-                }
-                Ok(json!({ "signed_out": signed_out, "all": true }))
+                let signed_out: Vec<String> = mgr
+                    .list_accounts()?
+                    .into_iter()
+                    .map(|a| a.id.as_str().to_string())
+                    .collect();
+                let count = mgr.sign_out_all()?;
+                Ok(json!({ "signed_out": signed_out, "count": count, "all": true }))
             } else {
                 let target_id = match account.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
                     Some(target) => {
@@ -289,6 +436,7 @@ pub fn execute_account_cmd<S: SessionSecretStore>(
             Ok(json!({
                 "active_account_id": active_id,
                 "accounts": rows,
+                "providers": available_auth_providers(),
             }))
         }
         _ => anyhow::bail!("Command does not use AccountManager"),
@@ -324,8 +472,9 @@ fn print_human_account_output(cmd: &AuthCmd, v: &Value) {
                     let id = row["id"].as_str().unwrap_or("");
                     let name = row["display_name"].as_str().unwrap_or("");
                     let prov = row["provider"].as_str().unwrap_or("");
+                    let status = row["session_status"].as_str().unwrap_or("unknown");
                     let handle = row["handle"].as_str().unwrap_or("-");
-                    println!("{marker} {name} [{handle}] ({prov}) — {id}");
+                    println!("{marker} {name} [{handle}] ({prov} · {status}) — {id}");
                 }
             }
         }

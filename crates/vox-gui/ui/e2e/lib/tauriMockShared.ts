@@ -27,6 +27,7 @@ export function seedMockEnvironment(viewKey: string): void {
     if (!(window as any).__VOX_MOCK_ACCOUNTS__) {
       (window as any).__VOX_MOCK_ACCOUNTS__ = {
         activeId: 'acc_tester',
+        prefsByAccount: {},
         accounts: [
           {
             id: 'acc_tester',
@@ -37,6 +38,7 @@ export function seedMockEnvironment(viewKey: string): void {
             avatar_url: null,
             in_place_db: true,
             has_session: false,
+            session_status: 'local_offline',
             active: true,
             db_path: '/tmp/vox.db',
           },
@@ -105,6 +107,7 @@ export function eventPluginResponse(cmd: string, args: any): number | null | und
 export function bootstrapResponse(cmd: string, viewKey: string, args?: any): unknown {
   const store = (typeof window !== 'undefined' && (window as any).__VOX_MOCK_ACCOUNTS__) || {
     activeId: 'acc_tester',
+    prefsByAccount: {},
     accounts: [
       {
         id: 'acc_tester',
@@ -115,6 +118,7 @@ export function bootstrapResponse(cmd: string, viewKey: string, args?: any): unk
         avatar_url: null,
         in_place_db: true,
         has_session: false,
+        session_status: 'local_offline',
         active: true,
         db_path: '/tmp/vox.db',
       },
@@ -126,7 +130,19 @@ export function bootstrapResponse(cmd: string, viewKey: string, args?: any): unk
     case 'get_orchestrator_status_bin': return new Uint8Array([0x80]);
     case 'get_orchestrator_status': return { agent_count: 0, agents: [], recent_events: [], alerts: [], peers: [] };
     case 'get_action_manifest': return { x_vox_version: 2, schema_version: 1, generated_from: 'mock', actions: [] };
-    case 'get_gui_preference': return null;
+    case 'get_gui_preference': {
+      const key = String(args?.key ?? '');
+      return (store.prefsByAccount?.[store.activeId] ?? {})[key] ?? null;
+    }
+    case 'set_gui_preference': {
+      const key = String(args?.key ?? '');
+      if (key) {
+        store.prefsByAccount = store.prefsByAccount ?? {};
+        store.prefsByAccount[store.activeId] = store.prefsByAccount[store.activeId] ?? {};
+        store.prefsByAccount[store.activeId][key] = String(args?.value ?? '');
+      }
+      return null;
+    }
     case 'get_gamify_settings': return { enabled: false, mode: 'off' };
     case 'get_active_account': {
       const found = store.accounts.find((a: any) => a.id === store.activeId) ?? store.accounts[0];
@@ -137,6 +153,13 @@ export function bootstrapResponse(cmd: string, viewKey: string, args?: any): unk
         active_account_id: store.activeId,
         accounts: store.accounts.map((a: any) => ({ ...a, active: a.id === store.activeId })),
       };
+    case 'list_auth_providers':
+      return [
+        { id: 'local_offline', display_name: 'Local Offline Profile', configured: true, supports_device_flow: false, hint: null },
+        { id: 'google', display_name: 'Google', configured: true, supports_device_flow: false, hint: null },
+        { id: 'github', display_name: 'GitHub', configured: true, supports_device_flow: true, hint: null },
+        { id: 'email_relay', display_name: 'Email', configured: false, supports_device_flow: false, hint: 'Relay not configured' },
+      ];
     case 'create_local_account': {
       const id = `acc_local_${store.accounts.length + 1}`;
       const created = {
@@ -148,10 +171,38 @@ export function bootstrapResponse(cmd: string, viewKey: string, args?: any): unk
         avatar_url: null,
         in_place_db: false,
         has_session: false,
+        session_status: 'local_offline',
         active: false,
         db_path: `/tmp/accounts/${id}/vox.db`,
       };
       store.accounts.push(created);
+      return created;
+    }
+    case 'start_oauth_sign_in': {
+      const prov = String(args?.provider ?? 'google');
+      const existing = store.accounts.find((a: any) => a.provider === prov);
+      if (existing) {
+        existing.has_session = true;
+        existing.session_status = 'active';
+        store.activeId = existing.id;
+        return { ...existing, active: true };
+      }
+      const id = `acc_${prov}_1`;
+      const created = {
+        id,
+        provider: prov,
+        display_name: prov === 'google' ? 'Ada Lovelace' : 'Octocat',
+        email: prov === 'google' ? 'ada@example.com' : 'octo@example.com',
+        handle: prov === 'google' ? 'ada' : 'octocat',
+        avatar_url: null,
+        in_place_db: false,
+        has_session: true,
+        session_status: 'active',
+        active: true,
+        db_path: `/tmp/accounts/${id}/vox.db`,
+      };
+      store.accounts.push(created);
+      store.activeId = id;
       return created;
     }
     case 'switch_account': {
@@ -160,8 +211,28 @@ export function bootstrapResponse(cmd: string, viewKey: string, args?: any): unk
       store.activeId = found.id;
       return { ...found, active: true };
     }
-    case 'sign_out_account':
+    case 'sign_out_account': {
+      const signAll = Boolean(args?.all);
+      const targetId = String(args?.accountId ?? store.activeId);
+      for (const acc of store.accounts) {
+        if (signAll || acc.id === targetId) {
+          acc.has_session = false;
+          if (acc.provider !== 'local_offline') {
+            acc.session_status = 'signed_out';
+          }
+        }
+      }
       return null;
+    }
+    case 'sign_out_all_accounts': {
+      for (const acc of store.accounts) {
+        acc.has_session = false;
+        if (acc.provider !== 'local_offline') {
+          acc.session_status = 'signed_out';
+        }
+      }
+      return store.accounts.length;
+    }
     case 'get_active_model': return null;
     case 'get_selection_policy': return { chain: [], free_tier: true };
     case 'vox_docs_index': return [];

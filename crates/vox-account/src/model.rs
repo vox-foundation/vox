@@ -80,8 +80,43 @@ pub struct AccountRecord {
     pub provider_subject: Option<String>,
     #[serde(default)]
     pub in_place_db: bool,
+    #[serde(default)]
+    pub reauth_required: bool,
     pub created_at: String,
     pub last_used_at: String,
+}
+
+/// Runtime credential state of an account returned to CLI/GUI surfaces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionStatus {
+    LocalOffline,
+    Active,
+    NeedsReauth,
+    SignedOut,
+}
+
+impl SessionStatus {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::LocalOffline => "local_offline",
+            Self::Active => "active",
+            Self::NeedsReauth => "needs_reauth",
+            Self::SignedOut => "signed_out",
+        }
+    }
+}
+
+/// Configuration status of an authentication provider surfaced to pickers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuthProviderDescriptor {
+    pub id: &'static str,
+    pub display_name: &'static str,
+    pub configured: bool,
+    pub supports_device_flow: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
 }
 
 /// On-disk registry persisted at `<data_dir>/accounts/index.toml`.

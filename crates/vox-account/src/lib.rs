@@ -4,15 +4,23 @@
 pub mod error;
 pub mod manager;
 pub mod model;
+pub mod oauth;
 pub mod prefs;
 pub mod provider;
+mod refresh;
 pub mod secrets;
 
 pub use error::AccountError;
 pub use manager::AccountManager;
 pub use model::{
-    AccountId, AccountIndex, AccountRecord, AuthProviderKind, NewAccountParams, SessionTokens,
+    AccountId, AccountIndex, AccountRecord, AuthProviderDescriptor, AuthProviderKind,
+    NewAccountParams, SessionStatus, SessionTokens,
+};
+pub use oauth::{
+    DeviceCodePrompt, GitHubOAuthConfig, GitHubOAuthProvider, GoogleOAuthConfig,
+    GoogleOAuthProvider, OAuthSignInOutcome, available_auth_providers,
 };
 pub use prefs::AccountPrefsStore;
 pub use provider::{LocalOfflineProvider, VoxAuthProvider};
 pub use secrets::{ClavisSessionStore, MemorySessionStore, SessionSecretStore};
+pub use vox_oauth_pkce::open_browser;

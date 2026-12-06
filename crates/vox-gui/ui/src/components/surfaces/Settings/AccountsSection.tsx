@@ -9,12 +9,42 @@ interface AccountsSectionProps {
 }
 
 export function AccountsSection({ pushToast }: AccountsSectionProps) {
-  const { activeAccount, accounts, loading, createLocalAccount, switchAccount, signOutAccount } =
-    useAccounts();
+  const {
+    activeAccount,
+    accounts,
+    providers,
+    loading,
+    createLocalAccount,
+    switchAccount,
+    signOutAccount,
+    startOAuthSignIn,
+  } = useAccounts();
   const [displayName, setDisplayName] = useState('');
   const [handle, setHandle] = useState('');
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const handleOAuthSignIn = async (provider: 'google' | 'github') => {
+    setBusy(true);
+    try {
+      const signedIn = await startOAuthSignIn(provider);
+      pushToast({
+        tone: 'ok',
+        title: `Signed in with ${formatProviderLabel(provider)}`,
+        body: signedIn.display_name,
+        cause: 'backend-ok',
+      });
+    } catch (err) {
+      pushToast({
+        tone: 'warn',
+        title: `${formatProviderLabel(provider)} sign-in failed`,
+        body: sanitizeErrorForToast(err),
+        cause: 'backend-error',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleCreateLocal = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,9 +135,32 @@ export function AccountsSection({ pushToast }: AccountsSectionProps) {
             </div>
             <div className="text-[11px] font-mono text-text-muted">
               {formatProviderLabel(activeAccount.provider)}
+              {activeAccount.session_status ? ` · ${activeAccount.session_status}` : ''}
               {activeAccount.handle ? ` · @${activeAccount.handle}` : ''}
               {activeAccount.email ? ` · ${activeAccount.email}` : ''}
             </div>
+            {activeAccount.session_status === 'needs_reauth' && (
+              <div
+                role="alert"
+                data-testid="accounts-reauth-banner"
+                className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-brass/50 bg-brass/10 px-2.5 py-1.5 text-[11px] text-text-primary"
+              >
+                <span>Session expired or revoked. Sign in again to restore cloud access.</span>
+                {(activeAccount.provider === 'google' || activeAccount.provider === 'github') && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    data-testid="accounts-reauth-action"
+                    onClick={() =>
+                      void handleOAuthSignIn(activeAccount.provider as 'google' | 'github')
+                    }
+                    className="shrink-0 rounded border border-brass/60 bg-brass/20 px-2 py-0.5 text-[10px] font-semibold hover:bg-brass/30 disabled:opacity-50"
+                  >
+                    Re-authenticate
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -222,22 +275,50 @@ export function AccountsSection({ pushToast }: AccountsSectionProps) {
       <Glass className="p-4 space-y-2">
         <div className="text-xs font-semibold text-text-primary">Remote sign-in providers</div>
         <div className="grid grid-cols-1 gap-2 @xl/surface:grid-cols-3">
-          {[
-            { id: 'google', label: 'Google (OAuth PKCE)', note: 'Wired in Phase 601' },
-            { id: 'github', label: 'GitHub (OAuth / Device)', note: 'Wired in Phase 601' },
-            { id: 'email', label: 'Email (OTP / Magic Link)', note: 'Wired in Phase 602' },
-          ].map(p => (
-            <button
-              key={p.id}
-              type="button"
-              disabled
-              data-testid={`accounts-provider-${p.id}`}
-              className="flex flex-col items-start rounded-lg border border-border-subtle bg-bg-base px-3 py-2 text-left opacity-65 cursor-not-allowed"
-            >
-              <span className="text-xs font-semibold text-text-primary">{p.label}</span>
-              <span className="text-[10px] text-text-muted">{p.note}</span>
-            </button>
-          ))}
+          {(['google', 'github'] as const).map(providerId => {
+            const desc = providers.find(p => p.id === providerId);
+            const configured = desc?.configured ?? false;
+            const title = providerId === 'google' ? 'Google (System Browser PKCE)' : 'GitHub (Browser PKCE / Device)';
+            const note = configured
+              ? `Sign in with ${desc?.display_name ?? providerId}`
+              : (desc?.hint ?? 'Configure provider Client ID in Clavis.');
+            return (
+              <button
+                key={providerId}
+                type="button"
+                disabled={busy || !configured}
+                data-testid={`accounts-provider-${providerId}`}
+                onClick={() => void handleOAuthSignIn(providerId)}
+                className={`flex flex-col items-start rounded-lg border px-3 py-2 text-left transition-colors ${
+                  configured
+                    ? 'border-brass/50 bg-bg-surface hover:bg-overlay-subtle cursor-pointer'
+                    : 'border-border-subtle bg-bg-base opacity-65 cursor-not-allowed'
+                } disabled:opacity-60`}
+              >
+                <span className="text-xs font-semibold text-text-primary">{title}</span>
+                <span className="text-[10px] text-text-muted">{note}</span>
+              </button>
+            );
+          })}
+          {(() => {
+            const emailDesc = providers.find(p => p.id === 'email_relay');
+            const emailReady = emailDesc?.configured ?? false;
+            return (
+              <button
+                type="button"
+                disabled
+                data-testid="accounts-provider-email"
+                className="flex flex-col items-start rounded-lg border border-border-subtle bg-bg-base px-3 py-2 text-left opacity-65 cursor-not-allowed"
+              >
+                <span className="text-xs font-semibold text-text-primary">
+                  Email (OTP / Magic Link)
+                </span>
+                <span className="text-[10px] text-text-muted">
+                  {emailReady ? 'Relay ready (Phase 602 UI)' : 'Wired in Phase 602'}
+                </span>
+              </button>
+            );
+          })()}
         </div>
       </Glass>
     </div>

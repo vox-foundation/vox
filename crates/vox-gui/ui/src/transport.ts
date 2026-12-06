@@ -299,8 +299,18 @@ export interface AccountSummary {
   avatar_url?: string | null;
   in_place_db: boolean;
   has_session: boolean;
+  session_status?: 'local_offline' | 'active' | 'needs_reauth' | 'signed_out' | string;
   active: boolean;
   db_path: string;
+}
+
+/** Mirrors Rust `AuthProviderDescriptor` from `vox-account`. */
+export interface AuthProviderStatus {
+  id: 'local_offline' | 'google' | 'github' | 'email_relay' | string;
+  display_name: string;
+  configured: boolean;
+  supports_device_flow: boolean;
+  hint?: string | null;
 }
 
 /** Mirrors Rust `AccountListResponseDto` from `commands/accounts.rs`. */
@@ -742,6 +752,18 @@ class VoxTransport {
       accountId: params?.accountId ?? null,
       all: params?.all ?? false,
     });
+  }
+
+  signOutAllAccounts(): Promise<number> {
+    return safeInvoke<number>('sign_out_all_accounts');
+  }
+
+  listAuthProviders(): Promise<AuthProviderStatus[]> {
+    return safeInvoke<AuthProviderStatus[]>('list_auth_providers');
+  }
+
+  startOAuthSignIn(provider: 'google' | 'github'): Promise<AccountSummary> {
+    return safeInvoke<AccountSummary>('start_oauth_sign_in', { provider });
   }
 
   getLlmSpend(sessionId?: string | null): Promise<LlmSpendDto> {

@@ -46,10 +46,24 @@ async fn cli_auth_commands_share_state_with_gui_and_isolate_db() {
     assert_eq!(work["in_place_db"], false);
     assert_eq!(gui_mgr.active_account().unwrap().id.as_str(), work_id);
 
-    // 3. `vox auth status --json` lists both accounts with work active
+    // 3. `vox auth status --json` lists both accounts with work active + session_status + providers
     let status = execute_account_cmd(&cli_mgr, &AuthCmd::Status { json: true }, None).unwrap();
     assert_eq!(status["active_account_id"], work_id);
     assert_eq!(status["accounts"].as_array().unwrap().len(), 2);
+    assert!(
+        status["accounts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|row| row["session_status"] == "local_offline")
+    );
+    assert!(
+        status["providers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["id"] == "google" && p["id"] != "")
+    );
 
     // 4. `VOX_ACCOUNT=local` overrides whoami without mutating index.toml
     let overridden = execute_account_cmd(
@@ -127,6 +141,36 @@ async fn cli_auth_commands_share_state_with_gui_and_isolate_db() {
         None,
     )
     .unwrap();
+    assert_eq!(
+        cli_mgr
+            .load_session(&AccountId::parse(&work_id).unwrap())
+            .unwrap(),
+        None
+    );
+
+    // 8. `vox auth logout --all` clears every stored session cleanly
+    cli_mgr
+        .store_session(
+            &AccountId::parse(&work_id).unwrap(),
+            &SessionTokens {
+                access_token: "tok2".into(),
+                refresh_token: None,
+                expires_at_unix: None,
+                scopes: vec![],
+            },
+        )
+        .unwrap();
+    let logout_all = execute_account_cmd(
+        &cli_mgr,
+        &AuthCmd::Logout {
+            account: None,
+            all: true,
+            json: true,
+        },
+        None,
+    )
+    .unwrap();
+    assert_eq!(logout_all["all"], true);
     assert_eq!(
         cli_mgr
             .load_session(&AccountId::parse(&work_id).unwrap())
