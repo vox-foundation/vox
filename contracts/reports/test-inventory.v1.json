@@ -1275,7 +1275,7 @@
     "sleep_sites": 292,
     "env_var_reads": 994,
     "env_var_mutations": 1156,
-    "command_new": 673,
+    "command_new": 674,
     "serial_test": 113,
     "proptest_colon_colon": 29,
     "quickcheck_colon_colon": 2,
