@@ -295,7 +295,7 @@ const STATUS_CHIPS: readonly { status: ExplorerStatus; label: string }[] = [
   { status: 'dedicated', label: 'Dedicated surface' },
   { status: 'generic_form', label: 'Generic form' },
   { status: 'cli_only', label: 'CLI-only' },
-  { status: 'mcp_only', label: 'Agent tools only' },
+  { status: 'mcp_only', label: 'MCP-only / orphan' },
 ];
 
 const TREE_ID = 'capability-explorer-treegrid';
@@ -470,11 +470,12 @@ export function ExplorerView({
     <section
       ref={hostRef}
       className="@container/surface flex h-full min-h-0 min-w-0 flex-col gap-3.5 p-3 @2xl/surface:gap-5 @2xl/surface:p-4"
-      aria-label="Capability Explorer"
+      aria-labelledby="explorer-title"
     >
       <RomanSurfaceHeader
         domainTag="COMMANDS · DIRECTORY"
         title="Capability Explorer"
+        headingId="explorer-title"
         subtitle="Everything Vox can do, by domain, and how you can reach it."
         waxSealBadge="INDEXED"
         icon={<Icon.search className="size-5 text-[#FFF8E7]" aria-hidden="true" />}

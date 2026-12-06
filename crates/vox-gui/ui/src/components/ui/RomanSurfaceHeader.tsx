@@ -29,6 +29,8 @@ export interface RomanSurfaceHeaderProps {
   actions?: React.ReactNode;
   /** Optional heading level override (default 1; pass 2 when surface tests expect h2) */
   headingLevel?: 1 | 2;
+  /** Optional DOM id on the rendered heading element */
+  headingId?: string;
   className?: string;
 }
 
@@ -177,6 +179,7 @@ export function RomanSurfaceHeader({
   gauges,
   actions,
   headingLevel = 1,
+  headingId,
   className = '',
 }: RomanSurfaceHeaderProps) {
   const HeadingTag = headingLevel === 2 ? 'h2' : 'h1';
@@ -270,6 +273,7 @@ export function RomanSurfaceHeader({
                   <span className="size-1 rounded-full bg-[#3B2608]" aria-hidden="true" />
                 </span>
                 <HeadingTag
+                  id={headingId}
                   className="font-display text-base sm:text-lg font-bold tracking-[0.06em] text-text-primary truncate"
                   style={{ textShadow: '0 1px 0 rgba(255, 255, 255, 0.72)' }}
                 >

@@ -1644,6 +1644,13 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
   border-color: #475569 !important;
   color: #CBD5E1 !important;
 }
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) button.vox-brass-plaque-btn[data-action]:not([disabled]),
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) .vox-brass-plaque-btn[data-action],
+:is(html[data-theme="void"], html[data-theme="slate"]) button.vox-brass-plaque-btn[data-action]:not([disabled]),
+:is(html[data-theme="void"], html[data-theme="slate"]) .vox-brass-plaque-btn[data-action] {
+  text-transform: none !important;
+  letter-spacing: 0.02em !important;
+}
 
 /* Pipe-Segmented Cast-Brass Tab Bar (`[FAST | DEEP]`, `[SYNTHESIS | DAG & CLAIMS | DIAGNOSTICS]`) */
 html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) .vox-segmented-brass-bar {
