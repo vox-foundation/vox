@@ -19,6 +19,7 @@ import { StatusBarCluster } from '../common/StatusBarCluster';
 import { NotificationCenter } from '../common/NotificationCenter';
 import { RepoSwitcherPill, type ActiveRepoBadgeSummary } from './RepoSwitcherPill';
 import type { Notice } from '../../lib/noticeStore';
+import { formatProviderLabel, useAccounts } from '../../hooks/useAccounts';
 
 type KpiState = typeof INITIAL_KPIS;
 
@@ -149,6 +150,7 @@ export function BottomStatusBar({
   onMarkAllNoticesRead,
   activeRepoSummary = null,
 }: BottomStatusBarProps) {
+  const { activeAccount } = useAccounts();
   const tone = useFreshness(lastOrchEventAt, {
     freshMs: liveFreshMs,
     usesPolling: orchUsesPolling,
@@ -342,6 +344,22 @@ export function BottomStatusBar({
         </button>
       )}
       <StatusBarCluster onOpenDrawer={onOpenResearchDrawer} />
+      <button
+        type="button"
+        data-testid="bottom-status-bar-account"
+        onClick={() => {
+          try {
+            localStorage.setItem('vox_settings_seed', JSON.stringify({ section: 'accounts' }));
+            window.dispatchEvent(new Event('vox-settings-seed'));
+          } catch { /* ignore storage errors */ }
+          onNavigate('settings');
+        }}
+        title={`Active account: ${activeAccount.display_name} (${formatProviderLabel(activeAccount.provider)})`}
+        className="inline-flex shrink-0 items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] text-text-muted hover:bg-overlay-subtle hover:text-text-secondary transition cursor-pointer"
+      >
+        <Icon.users className="size-3 shrink-0" aria-hidden="true" />
+        <span className="max-[979px]:sr-only max-w-[14ch] truncate">{activeAccount.display_name}</span>
+      </button>
       <RepoSwitcherPill activeRepoSummary={activeRepoSummary} onNavigate={onNavigate} />
       <div className="relative shrink-0">
         <button

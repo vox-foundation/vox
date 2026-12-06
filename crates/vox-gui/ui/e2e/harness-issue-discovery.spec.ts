@@ -54,8 +54,31 @@ function installHarnessIssuesMock(): void {
           return null;
         case 'get_gamify_settings':
           return { enabled: false, mode: 'off' };
-        case 'get_identity_summary':
-          return { display_name: 'tester@vox', os_user: 'tester' };
+        case 'get_active_account':
+          return {
+            id: 'acc_tester',
+            provider: 'local_offline',
+            display_name: 'tester@vox',
+            in_place_db: true,
+            has_session: false,
+            active: true,
+            db_path: '/tmp/vox.db',
+          };
+        case 'list_accounts':
+          return {
+            active_account_id: 'acc_tester',
+            accounts: [
+              {
+                id: 'acc_tester',
+                provider: 'local_offline',
+                display_name: 'tester@vox',
+                in_place_db: true,
+                has_session: false,
+                active: true,
+                db_path: '/tmp/vox.db',
+              },
+            ],
+          };
         case 'get_active_model':
           return null;
         case 'get_selection_policy':

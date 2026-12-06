@@ -2420,7 +2420,7 @@ export function installTauriMock(viewKey: string): void {
         default: {
           const ev = shared.eventPluginResponse(cmd, args);
           if (ev !== undefined) return ev;
-          return shared.bootstrapResponse(cmd, viewKey);
+          return shared.bootstrapResponse(cmd, viewKey, args);
         }
       }
     } finally {

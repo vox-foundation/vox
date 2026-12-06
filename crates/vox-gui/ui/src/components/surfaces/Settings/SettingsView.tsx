@@ -25,6 +25,7 @@ import { useOnboardingGate } from '../Onboarding/useOnboardingGate';
 import { useBackendStatus } from '../../../hooks/useBackendStatus';
 import { SurfaceUnavailable } from '../../layout/SurfaceUnavailable';
 import { ServerConnectionSection } from './ServerConnectionSection';
+import { AccountsSection } from './AccountsSection';
 import { sectionLockedRemotely } from './settingsBackends';
 import { BentoGrid, BentoScrollRegion } from '../../ui/BentoGrid';
 import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
@@ -36,6 +37,7 @@ import { decode } from '@msgpack/msgpack';
 const GUI_PREF_KEYS = ['theme', 'telemetry', 'sign', 'checkpointMins'] as const;
 
 export const SECTIONS = [
+  { id: 'accounts',     icon: 'users',   label: 'Accounts' },
   { id: 'server',       icon: 'link',    label: 'Server' },
   { id: 'orchestrator', icon: 'cpu',     label: 'Orchestrator' },
   { id: 'scaling',      icon: 'cpu',     label: 'Scaling' },
@@ -1516,6 +1518,7 @@ export function SettingsView({ pushToast, gamifyEnabled, hudTilesConfig, onHudTi
         <Glass className="vox-recessed-console-frame min-w-0 p-4 @3xl/surface:col-span-8 @5xl/surface:col-span-9 @3xl/surface:p-5">
           {sectionLocked && <SurfaceUnavailable viewKey={`settings:${section}`} reason="needs_local_machine" />}
           {sectionLocked && section === 'runtime' && <LlmSpendMeter />}
+          {shownSection === 'accounts' && <AccountsSection pushToast={pushToast} />}
           {shownSection === 'server' && <ServerConnectionSection pushToast={pushToast} />}
           {shownSection === 'orchestrator' && (
             <>
