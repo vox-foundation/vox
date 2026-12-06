@@ -357,4 +357,19 @@ describe('Sidebar hide and restore button', () => {
     const childList = screen.getByTestId('sidebar-child-list');
     expect(childList.className).toContain('sr-only');
   });
+
+  it('renders the AxisMark glyph + AXIS wordmark, Vox Axis footer, and rail mark', () => {
+    const { container, rerender } = renderSidebar();
+    expect(container.querySelector('svg[aria-label="Axis"]')).toBeInTheDocument();
+    expect(screen.getByText('AXIS')).toBeInTheDocument();
+    expect(screen.queryByText('VOX')).toBeNull();
+    expect(screen.getByText(/Vox Axis/)).toBeInTheDocument();
+
+    rerender(
+      <LanguageProvider>
+        <Sidebar {...baseProps} mode="rail" />
+      </LanguageProvider>,
+    );
+    expect(container.querySelector('svg[aria-label="Axis"]')).toBeInTheDocument();
+  });
 });

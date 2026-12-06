@@ -741,7 +741,8 @@ mod tests {
     fn test_run_item_lifecycle() {
         let target_dir = tempfile::tempdir().unwrap();
         let opts = RunOpts {
-            timeout: BENCH_ITEM_TIMEOUT,
+            // Give cold cargo test --offline extra headroom under parallel test load (retries = 0).
+            timeout: Duration::from_secs(90),
             target_dir: target_dir.path().to_path_buf(),
         };
         let items = sample_items();

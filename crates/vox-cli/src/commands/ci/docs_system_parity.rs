@@ -125,7 +125,7 @@ pub const GATE_PROBES: &[Probe] = &[
     },
     Probe {
         gate_id: "frontmatter-governance-parity",
-        source_rel: "crates/vox-doc-pipeline/tests/frontmatter_governance_parity.rs",
+        source_rel: "crates/vox-arch-check/tests/static_contracts/frontmatter_governance_parity.rs",
         needle: "test_frontmatter_governance_parity",
     },
     Probe {

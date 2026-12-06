@@ -6,6 +6,21 @@ export default defineConfig({
   test: {
     // Project-level DOM env (t3code no-dom-test-environment) — do not set per-file.
     environment: 'jsdom',
+    retry: 0,
+    env: {
+      HTTPS_PROXY: 'http://127.0.0.1:9',
+      HTTP_PROXY: 'http://127.0.0.1:9',
+      NO_PROXY: '127.0.0.1,localhost',
+    },
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json-summary'],
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test-setup.ts', 'src/generated/**'],
+      thresholds: {
+        lines: 50,
+      },
+    },
     include: [
       'src/**/*.{test,spec}.{ts,tsx}',
       'e2e/lib/**/*.test.ts',

@@ -137,12 +137,12 @@ However, a line-by-line call-graph audit of `crates/vox-orchestrator-mcp/src/cha
 
 - **Location:**
   - [`crates/vox-orchestrator-mcp/src/dispatch.rs`](../../../crates/vox-orchestrator-mcp/src/dispatch.rs) (`L806`)
-  - [`crates/vox-orchestrator-mcp/tests/transfer_budget.rs`](../../../crates/vox-orchestrator-mcp/tests/transfer_budget.rs) (`L9–33`)
+  - [`crates/vox-orchestrator-mcp/tests/it/transfer_budget.rs`](../../../crates/vox-orchestrator-mcp/tests/it/transfer_budget.rs) (`L9–33`)
 - **Root Cause:**
   - `dispatch.rs:806` calls `dei_tools::orchestrator_status(state).await` unconditionally, ignoring `args["compact"]` and `args["omit_idle_subagents"]` instead of routing to `dei_tools::orchestrator_status_compact(state, omit_idle_subagents)`.
   - `transfer_budget.rs` tests a hardcoded 5-field `serde_json::json!` literal instead of building a 900-row / 1.1 MiB payload and asserting that `orchestrator_status_compact` + `cap_and_summarize_tool_output` keep the wire payload under `256 KiB` and `4` DB round-trips.
 - **Remediation (`T3-REGEN-WORKTREE-04`):**
-  - Route `vox_orchestrator_status` in `dispatch.rs` to `orchestrator_status_compact` when `compact == true` (defaulting `omit_idle_subagents` to `true`), and upgrade `crates/vox-orchestrator-mcp/tests/transfer_budget.rs` to exercise the real compact projection and 1.1 MiB tool-output capping functions.
+  - Route `vox_orchestrator_status` in `dispatch.rs` to `orchestrator_status_compact` when `compact == true` (defaulting `omit_idle_subagents` to `true`), and upgrade `crates/vox-orchestrator-mcp/tests/it/transfer_budget.rs` to exercise the real compact projection and 1.1 MiB tool-output capping functions.
 
 ### `GAP-10`: `t3Wave3Rpc.ts` `unwrapMcpData` Fails on Tauri `invoke_mcp_tool` `{ is_error, result }` Wrapper (`t3Wave3Rpc.ts`)
 

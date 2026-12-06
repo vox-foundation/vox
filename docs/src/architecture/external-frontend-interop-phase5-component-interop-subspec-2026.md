@@ -34,7 +34,7 @@ The spec is organised as **tiers of fidelity** so cost is assessed honestly — 
 | Capability | State | Evidence |
 |---|---|---|
 | `import react MyButton from "../ui/MyButton.tsx"` parses | ✅ default-only | [`parser/descent/decl/head.rs:95-150`](../../../crates/vox-compiler/src/parser/descent/decl/head.rs); AST `ImportPathKind::ReactComponent { local_name, module_specifier }` ([`ast/decl/types.rs:33-55`](../../../crates/vox-ast/src/decl/types.rs)) |
-| Destructured + slash/dot symbol imports | ✅ | `import lib/chrome as { A, B }` and `import lib.chrome.X` both pass ([`parser_import_syntax_test.rs`](../../../crates/vox-compiler/tests/parser_import_syntax_test.rs)) |
+| Destructured + slash/dot symbol imports | ✅ | `import lib/chrome as { A, B }` and `import lib.chrome.X` both pass ([`parser_import_syntax_test.rs`](../../../crates/vox-compiler/tests/it/parser_import_syntax_test.rs)) |
 | Lowers to HIR | ✅ | `HirImport.es_module_specifier: Option<String>` ([`hir/nodes/decl.rs:227-249`](../../../crates/vox-compiler/src/hir/nodes/decl.rs)); [`hir/lower/mod.rs:139-151`](../../../crates/vox-compiler/src/hir/lower/mod.rs) |
 | Web target emits the ES import | ✅ default-only | [`reactive.rs:947-964`](../../../crates/vox-codegen-ts/src/reactive/mod.rs) → `format!("import {item} from \"{spec}\";")` |
 | **RN target emits the ES import** | ❌ **missing** | [`rn/component.rs:1221-1277`](../../../crates/vox-rn-codegen/src/component.rs) has no Phase-5 block; PascalCase tags become `RnNode::CustomComponent` with **no import** ([`rn/component.rs:469-492`](../../../crates/vox-rn-codegen/src/component.rs)) |
@@ -146,7 +146,7 @@ import react { Button as MuiButton } from "@mui/material"             // aliased
 - The `module_specifier` is preserved and emitted **verbatim**; Vox does no path rewriting — the bundler's `exports`-map resolution does the work.
 - AST: extend `ReactComponent` with `kind: Default | Named(Vec<(imported, local)>) | Namespace(local)`; HIR `HirImport` gains the same; the emitter switches `format!` per kind (`import X from`, `import { a as b } from`, `import * as X from`).
 - Record bare-specifier package names (e.g. `@mui/material`) for C4 manifest emission.
-- This is parse-time only (no new keyword/token), tested in [`parser_import_syntax_test.rs`](../../../crates/vox-compiler/tests/parser_import_syntax_test.rs), not in the LSP language-surface SSOT.
+- This is parse-time only (no new keyword/token), tested in [`parser_import_syntax_test.rs`](../../../crates/vox-compiler/tests/it/parser_import_syntax_test.rs), not in the LSP language-surface SSOT.
 
 ## 8. JSX-tag registration (C2) — web + RN seams
 

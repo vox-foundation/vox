@@ -566,7 +566,7 @@ If you are reading this doc for the first time and want to verify the claims:
 - **Compiler stages**: [`crates/vox-compiler/src/`](../../../crates/vox-compiler/src/) (~38k LOC, 5 stages, 65 integration tests)
 - **Diagnostic shape**: [`crates/vox-compiler/src/typeck/diagnostics.rs:96`](../../../crates/vox-compiler/src/typeck/diagnostics.rs:96)
 - **Effect enforcement**: [`crates/vox-compiler/src/typeck/effect_check.rs`](../../../crates/vox-compiler/src/typeck/effect_check.rs)
-- **ADR-028 (workflow/activity still reserved)**: [`crates/vox-compiler/src/pipeline.rs:21`](../../../crates/vox-compiler/src/pipeline.rs:21), [`crates/vox-compiler/tests/tombstone_test.rs`](../../../crates/vox-compiler/tests/tombstone_test.rs)
+- **ADR-028 (workflow/activity still reserved)**: [`crates/vox-compiler/src/pipeline.rs:21`](../../../crates/vox-compiler/src/pipeline.rs:21), [`crates/vox-compiler/tests/it/tombstone_test.rs`](../../../crates/vox-compiler/tests/it/tombstone_test.rs)
 - **47 detectors**: [`crates/vox-code-audit/src/detectors/`](../../../crates/vox-code-audit/src/detectors/)
 - **Repair MVP**: [`crates/vox-cli/src/commands/repair.rs`](../../../crates/vox-cli/src/commands/repair.rs)
 - **MCP server tools**: [`crates/vox-orchestrator-mcp/src/lib.rs`](../../../crates/vox-orchestrator-mcp/src/lib.rs)

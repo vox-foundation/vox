@@ -57,7 +57,7 @@ test.describe('GUI visual audit', () => {
       // The app shell (sidebar nav) must mount before we judge the surface itself.
       await page.waitForSelector('nav', { timeout: 15_000 });
       await expect(page.getByTestId('active-surface')).toHaveAttribute('data-view', view);
-      await page.waitForTimeout(1600);
+      await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: `e2e/screens/${view}.png`, fullPage: true });
 
       // ── Visual-audit assertions ─────────────────────────────────────────
@@ -81,11 +81,11 @@ test.describe('GUI visual audit', () => {
     const page = await ctx.newPage();
     await addMockInitScript(page, installTauriMock, 'dashboard');
     await page.goto('/');
-    await page.waitForTimeout(1000);
+    await page.waitForSelector('nav', { timeout: 15_000 });
     await page.keyboard.press('Control+k');
-    await page.waitForTimeout(400);
+    await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.type('search');
-    await page.waitForTimeout(600);
+    await expect(page.getByRole('dialog')).toContainText(/search/i);
     await page.screenshot({ path: 'e2e/screens/_command-palette.png', fullPage: false });
     await ctx.close();
   });
@@ -102,7 +102,8 @@ test.describe('GUI visual audit', () => {
       await page.addInitScript((m: string) => localStorage.setItem('vox_sidebar_mode', JSON.stringify(m)), sbMode);
       await page.goto('/');
       await page.waitForSelector('nav', { timeout: 15_000 });
-      await page.waitForTimeout(1200);
+      await expect(page.locator('aside').first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: `e2e/screens/_sidebar-${sbMode}.png`, fullPage: false });
       await expect(page.locator('[data-surface-error]')).toHaveCount(0);
       expect(pageErrors, `[sidebar-${sbMode}] uncaught page errors:\n${pageErrors.join('\n')}`).toEqual([]);

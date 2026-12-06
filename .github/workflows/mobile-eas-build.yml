@@ -13,6 +13,7 @@ name: Mobile EAS Build (RN/Expo)
 on:
   merge_group:
   push:
+    branches: [main]
     paths:
       - 'apps/vox-mental-tracker/**'
       - 'crates/vox-codegen/**'

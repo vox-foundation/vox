@@ -276,4 +276,4 @@ Wire example:
 
 ## 8. Golden test requirement
 
-Any change to type encoding, the error envelope shape, or query parameter serialization MUST update the corresponding golden test fixtures under `crates/vox-codegen/tests/golden/wire-format/` (see `crates/vox-codegen/tests/wire_format_golden.rs`) before the change is merged. Expand that directory as new wire fixtures are added.
+Any change to type encoding, the error envelope shape, or query parameter serialization MUST update the corresponding golden test fixtures under `crates/vox-codegen/tests/golden/wire-format/` (see `crates/vox-arch-check/tests/static_contracts/wire_format_golden.rs`) before the change is merged. Expand that directory as new wire fixtures are added.

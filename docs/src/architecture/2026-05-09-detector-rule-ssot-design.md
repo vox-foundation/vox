@@ -196,7 +196,7 @@ Per [AGENTS.md §Test-First Policy](../../../AGENTS.md):
 3. `cargo test -p vox-code-audit` clean, including the parity tests for every migrated detector.
 4. `vox ci detect-rules-bench` produces `contracts/reports/code-audit/rules-bench-latest.json` with non-empty entries for every migrated rule.
 5. `vox ci detect-rules-bench --check` passes (no F1 below per-rule threshold).
-6. `scientia_heuristics.rs` consumes the unified `RulePack` API; the existing acceptance tests in [`crates/vox-publisher/tests/scientia_novelty_acceptance.rs`](../../../crates/vox-publisher/tests/scientia_novelty_acceptance.rs) remain green.
+6. `scientia_heuristics.rs` consumes the unified `RulePack` API; the existing acceptance tests in [`crates/vox-publisher/tests/it/scientia_novelty_acceptance.rs`](../../../crates/vox-publisher/tests/it/scientia_novelty_acceptance.rs) remain green.
 7. Doc-pipeline and pre-commit hooks pass (`cargo run -p vox-doc-pipeline -- --check`).
 
 ## Out of scope (deliberately deferred)

@@ -36,7 +36,7 @@ training_eligible: false
 
 ## What is NOT started (the exigent core)
 
-The whole point of the initiative was to close **structural pipeline-gap patterns** — places where a construct is silently dropped between stages. As of 2026-06-15, **6 of 7 are now covered** (#1, #3, #4, #5, #6, #7) by dedicated tests in `crates/vox-compiler/src/semcov_struct_pipeline_tests.rs`, `crates/vox-compiler/tests/decl_lowering_test.rs`, `crates/vox-cli/tests/effort_pricing_parity.rs`, and `crates/vox-cli/tests/behavioral_stdout_interp.rs`. Only #2 (doc-drift) remains, and it is not a coverage gap. The lowering match was also made **exhaustive** (`hir/lower/mod.rs`): a new un-lowered `Decl` variant is now a compile error, not a silent runtime warning.
+The whole point of the initiative was to close **structural pipeline-gap patterns** — places where a construct is silently dropped between stages. As of 2026-06-15, **6 of 7 are now covered** (#1, #3, #4, #5, #6, #7) by dedicated tests in `crates/vox-compiler/src/semcov_struct_pipeline_tests.rs`, `crates/vox-compiler/tests/it/decl_lowering_test.rs`, `crates/vox-cli/tests/effort_pricing_parity.rs`, and `crates/vox-cli/tests/it/behavioral_stdout_interp.rs`. Only #2 (doc-drift) remains, and it is not a coverage gap. The lowering match was also made **exhaustive** (`hir/lower/mod.rs`): a new un-lowered `Decl` variant is now a compile error, not a silent runtime warning.
 
 | # | Pattern | Coverage | Evidence |
 |---|---------|----------|----------|

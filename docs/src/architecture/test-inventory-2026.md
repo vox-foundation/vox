@@ -69,22 +69,22 @@ Machine-readable JSON:
 | `crates/vox-codegen/src/codegen_rust/mod.rs` | 5 |
 | `crates/vox-compiler/tests/golden_dashboard_chrome_test.rs` | 5 |
 | `crates/vox-compiler/tests/golden_mesh_surface_test.rs` | 5 |
-| `crates/vox-integration-tests/tests/orchestrator_e2e_test.rs` | 5 |
+| `crates/vox-integration-tests/tests/it/orchestrator_e2e_test.rs` | 5 |
 | `crates/vox-integration-tests/tests/pipeline/includes/include_01.rs` | 5 |
 | `crates/vox-compiler/tests/golden_for_loop_test.rs` | 4 |
 | `crates/vox-compiler/tests/golden_svg_vuv_test.rs` | 4 |
 | `crates/vox-eval/src/lib.rs` | 4 |
 | `crates/vox-integration-tests/tests/parity_contracts_test.rs` | 4 |
-| `crates/vox-cli/tests/run_benchmark.rs` | 3 |
+| `crates/vox-cli/tests/it/run_benchmark.rs` | 3 |
 | `crates/vox-cli/tests/run_mode_dispatch.rs` | 3 |
 | `crates/vox-compiler/tests/bug_handler_lambda_repro.rs` | 3 |
 | `crates/vox-compiler/tests/golden_svg_snake_case_test.rs` | 3 |
 | `crates/vox-integration-tests/tests/codegen_rust_test.rs` | 3 |
 | `crates/vox-plugin-mens-candle-metal/src/inference.rs` | 3 |
-| `crates/vox-codegen/tests/generated_project_builds_outside_repo.rs` | 2 |
-| `crates/vox-compiler/tests/tombstone_test.rs` | 2 |
+| `crates/vox-codegen/tests/it/generated_project_builds_outside_repo.rs` | 2 |
+| `crates/vox-compiler/tests/it/tombstone_test.rs` | 2 |
 | `crates/vox-compiler/tests/web_ir_environment_gates_test.rs` | 2 |
-| `crates/vox-integration-tests/tests/cli_test.rs` | 2 |
+| `crates/vox-integration-tests/tests/it/cli_test.rs` | 2 |
 | `crates/vox-integration-tests/tests/ts_emit_typecheck_test.rs` | 2 |
 
 ## Rust files by kind

@@ -28,12 +28,12 @@ describe('LineChartWidget', () => {
         ]}
       />,
     );
-    expect(screen.getByRole('img', { name: /Budget Burn/i })).toBeDefined();
+    expect(screen.getByRole('img', { name: /Budget Burn/i })).toBeInTheDocument();
   });
 
   it('shows empty state when series empty', () => {
     render(<LineChartWidget title="Queue Depth" series={[]} />);
-    expect(screen.getByText(/No data yet/i)).toBeDefined();
+    expect(screen.getByText(/No data yet/i)).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: /Queue Depth/i })).toBeNull();
   });
 });

@@ -307,7 +307,8 @@ graphify-out/COVERAGE_BEHAVIORS_*
 .worktrees/
 
 # Antigravity agents custom rules and skills mount (Track D T0)
-/.agents/
+/.agents/*
+!/.agents/hooks.json
 
 # Scratch output from `cargo ... > file 2>&1` redirects (Windows process-orphan
 # avoidance). Never commit these — agents redirect cargo output here.

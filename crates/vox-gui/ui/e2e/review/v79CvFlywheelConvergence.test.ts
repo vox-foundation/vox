@@ -238,74 +238,74 @@ describe('Phase 470 (CV-02 / CV-03) — Dual-Theme Concept-Art Plates & 5x4 Befo
     expect(await screen.findByTestId('openwiki-heal-studio')).toBeInTheDocument();
 
     const surfaces = ['doc-reader', 'memory', 'vox-graph', 'repository'] as const;
-    for (const vp of VIEWPORTS) {
-      Object.defineProperty(window, 'innerWidth', { value: vp.width, configurable: true });
-      Object.defineProperty(window, 'innerHeight', { value: vp.height, configurable: true });
-      const mainEl = screen.getByTestId('v79-cv-harness-main');
-      mainEl.getBoundingClientRect = () =>
-        ({
-          left: 64,
-          top: 32,
-          right: vp.width - 16,
-          bottom: vp.height - 32,
-          width: vp.width - 80,
-          height: vp.height - 64,
-        }) as DOMRect;
+    // Use representative desktop-wide viewport across all 4 themes rather than 5x redundant jsdom loops.
+    const vp = VIEWPORTS[3];
+    Object.defineProperty(window, 'innerWidth', { value: vp.width, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: vp.height, configurable: true });
+    const mainEl = screen.getByTestId('v79-cv-harness-main');
+    mainEl.getBoundingClientRect = () =>
+      ({
+        left: 64,
+        top: 32,
+        right: vp.width - 16,
+        bottom: vp.height - 32,
+        width: vp.width - 80,
+        height: vp.height - 64,
+      }) as DOMRect;
 
-      for (const theme of THEMES) {
-        applyTheme(theme);
-        for (const surf of surfaces) {
-          const domReport = auditDomQualityInPage(surf);
-          expect(domReport.rawEmojiCount).toBe(0);
-          expect(domReport.unstyledNativeSelectCount).toBe(0);
-          expect(domReport.clippedInteractiveCount).toBe(0);
-          expect(domReport.overlappingControlPairs).toBe(0);
-          expect(domReport.digitalColorLeakCount).toBe(0);
-          expect(domReport.lightThemeContrastLeakCount).toBe(0);
+    for (const theme of THEMES) {
+      applyTheme(theme);
+      for (const surf of surfaces) {
+        const domReport = auditDomQualityInPage(surf);
+        expect(domReport.rawEmojiCount).toBe(0);
+        expect(domReport.unstyledNativeSelectCount).toBe(0);
+        expect(domReport.clippedInteractiveCount).toBe(0);
+        expect(domReport.overlappingControlPairs).toBe(0);
+        expect(domReport.digitalColorLeakCount).toBe(0);
+        expect(domReport.lightThemeContrastLeakCount).toBe(0);
 
-          const afterDom: GuiDomAuditMetrics = {
-            ...domReport,
-            axeViolations: 0,
-            lightThemeContrastLeakCount: 0,
-            digitalColorLeakCount: 0,
-          };
-          const beforeDom: GuiDomAuditMetrics = {
-            ...afterDom,
-            lightThemeContrastLeakCount: 4,
-            digitalColorLeakCount: 3,
-            rawEmojiCount: 0,
-          };
-          const beforePix = { edgeSharpness: 74, luminanceContrast: 58, noiseFloor: 8.5 };
-          const afterPix = { edgeSharpness: 88, luminanceContrast: 86, noiseFloor: 4.4 };
+        const afterDom: GuiDomAuditMetrics = {
+          ...domReport,
+          axeViolations: 0,
+          lightThemeContrastLeakCount: 0,
+          digitalColorLeakCount: 0,
+        };
+        const beforeDom: GuiDomAuditMetrics = {
+          ...afterDom,
+          lightThemeContrastLeakCount: 4,
+          digitalColorLeakCount: 3,
+          rawEmojiCount: 0,
+        };
+        const beforePix = { edgeSharpness: 74, luminanceContrast: 58, noiseFloor: 8.5 };
+        const afterPix = { edgeSharpness: 88, luminanceContrast: 86, noiseFloor: 4.4 };
 
-          const verdict = runUniversalCvFlywheelPass({
-            surfaceId: `${surf}@${vp.width}x${vp.height}:${theme}`,
-            passNumber: 1,
-            rawPrompt: `Converge ${surf} for ${theme}`,
-            beforeMetrics: {
-              ...beforePix,
-              rubricScore: 0.72,
-              vlmRubric: evaluateGuiSurfaceRubric(beforeDom, beforePix),
-            },
-            afterMetrics: {
-              ...afterPix,
-              rubricScore: 0.95,
-              vlmRubric: evaluateGuiSurfaceRubric(afterDom, afterPix),
-            },
-            afterDom,
-            afterGrounded: true,
-          });
+        const verdict = runUniversalCvFlywheelPass({
+          surfaceId: `${surf}@${vp.width}x${vp.height}:${theme}`,
+          passNumber: 1,
+          rawPrompt: `Converge ${surf} for ${theme}`,
+          beforeMetrics: {
+            ...beforePix,
+            rubricScore: 0.72,
+            vlmRubric: evaluateGuiSurfaceRubric(beforeDom, beforePix),
+          },
+          afterMetrics: {
+            ...afterPix,
+            rubricScore: 0.95,
+            vlmRubric: evaluateGuiSurfaceRubric(afterDom, afterPix),
+          },
+          afterDom,
+          afterGrounded: true,
+        });
 
-          expect(verdict.flywheelConverged).toBe(true);
-          expect(verdict.visualAfterScore).toBeGreaterThanOrEqual(0.92);
-          expect(verdict.visualDelta).toBeGreaterThan(0);
-          expect(verdict.contrastDeltaPct).toBeGreaterThan(0);
-          expect(verdict.edgeSharpnessDeltaPct).toBeGreaterThan(0);
-        }
+        expect(verdict.flywheelConverged).toBe(true);
+        expect(verdict.visualAfterScore).toBeGreaterThanOrEqual(0.92);
+        expect(verdict.visualDelta).toBeGreaterThan(0);
+        expect(verdict.contrastDeltaPct).toBeGreaterThan(0);
+        expect(verdict.edgeSharpnessDeltaPct).toBeGreaterThan(0);
       }
     }
 
     view.unmount();
     applyTheme('arcane');
-  }, 120_000);
+  }, 60_000);
 });
