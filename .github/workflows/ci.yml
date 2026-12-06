@@ -277,9 +277,24 @@ jobs:
           fi
           python3 -m pip install --user --break-system-packages numpy pyarrow
           uv python install 3.12
+          # Pre-warm uv's offline wheel/metadata cache for vox-compiler Python worker tests before the egress proxy lock.
+          warm_dir=$(mktemp -d)
+          printf '[project]\nname = "vox-python"\nversion = "0.0.0"\nrequires-python = ">=3.12"\ndependencies = ["numpy>=2.1", "pyarrow>=17"]\n' > "$warm_dir/pyproject.toml"
+          uv --directory "$warm_dir" lock && uv --directory "$warm_dir" sync --frozen
+          printf '[project]\nname = "vox-python"\nversion = "0.0.0"\nrequires-python = ">=3.12"\ndependencies = ["numpy==2.5.4", "pyarrow==26.0.1", "polars==2.1.0"]\n' > "$warm_dir/pyproject.toml"
+          rm -f "$warm_dir/uv.lock"
+          uv --directory "$warm_dir" lock && uv --directory "$warm_dir" sync --frozen
+          rm -rf "$warm_dir"
 
       - name: Prefetch Cargo crates before proxy egress lock
-        run: cargo fetch --locked
+        shell: bash
+        env:
+          SHARD_P_ARGS: ${{ needs.linux.outputs[format('shard_{0}_p_args', matrix.shard)] }}
+        run: |
+          cargo fetch --locked
+          if [[ " $SHARD_P_ARGS " == *" vox-cli-tests "* ]]; then
+            npm install -g typescript@5
+          fi
 
       - name: Tests (this shard's crates)
         shell: bash
@@ -287,6 +302,7 @@ jobs:
           # crate names validated by `vox ci affected-crates`; one balanced group per shard
           SHARD_P_ARGS: ${{ needs.linux.outputs[format('shard_{0}_p_args', matrix.shard)] }}
           CARGO_NET_OFFLINE: "true"
+          UV_OFFLINE: "1"
           HTTPS_PROXY: "http://127.0.0.1:9"
           HTTP_PROXY: "http://127.0.0.1:9"
           NO_PROXY: "127.0.0.1,localhost"
