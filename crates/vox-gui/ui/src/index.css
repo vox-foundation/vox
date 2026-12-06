@@ -757,12 +757,30 @@
 html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) main {
   background-color: var(--color-bg-base);
   background-image:
-    linear-gradient(180deg, rgba(250, 246, 238, 0.88) 0%, rgba(244, 237, 223, 0.85) 88%, rgba(238, 228, 208, 0.82) 100%),
-    url('/assets/romanesque/carrara-seamless-stone.jpg');
+    radial-gradient(circle at 50% 38%, rgba(251, 247, 239, 0.54) 0%, rgba(244, 236, 220, 0.44) 60%, rgba(232, 220, 198, 0.36) 100%),
+    url('/assets/romanesque/v101-backdrop-atrium-carrara.jpg');
   background-repeat: no-repeat, no-repeat;
-  background-position: center, center;
-  background-size: cover, cover;
+  background-position: center top, center top;
+  background-size: 100% 100%, cover;
   color: var(--color-text-primary);
+}
+
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) main[data-surface-domain="foundry"] {
+  background-image:
+    radial-gradient(circle at 50% 38%, rgba(251, 247, 239, 0.52) 0%, rgba(244, 236, 220, 0.42) 60%, rgba(232, 220, 198, 0.34) 100%),
+    url('/assets/romanesque/v102-backdrop-foundry-carrara.jpg');
+}
+
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) main[data-surface-domain="library"] {
+  background-image:
+    radial-gradient(circle at 50% 38%, rgba(251, 247, 239, 0.52) 0%, rgba(244, 236, 220, 0.42) 60%, rgba(232, 220, 198, 0.34) 100%),
+    url('/assets/romanesque/v102-backdrop-library-carrara.jpg');
+}
+
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) main[data-surface-domain="observatory"] {
+  background-image:
+    radial-gradient(circle at 50% 38%, rgba(251, 247, 239, 0.52) 0%, rgba(244, 236, 220, 0.42) 60%, rgba(232, 220, 198, 0.34) 100%),
+    url('/assets/romanesque/v102-backdrop-observatory-carrara.jpg');
 }
 
 html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) :is(main, [role="dialog"]) table:not(.xterm):not(.xterm *):not([data-terminal-well="true"]):not([data-terminal-well="true"] *) {
@@ -786,7 +804,7 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
   color: #1E160D !important;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700 !important;
   border-bottom: 1.5px solid #B88E28 !important;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
@@ -1062,7 +1080,36 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
   background: radial-gradient(circle, var(--color-overlay-subtle) 0%, transparent 65%) !important;
 }
 
-:is(html[data-theme="void"], html[data-theme="slate"], html[data-theme="high-contrast"]) main {
+:is(html[data-theme="void"], html[data-theme="slate"]) main {
+  background-color: var(--color-bg-base) !important;
+  background-image:
+    radial-gradient(circle at 50% 38%, rgba(15, 19, 24, 0.40) 0%, rgba(12, 15, 20, 0.50) 65%, rgba(9, 12, 16, 0.62) 100%),
+    url('/assets/romanesque/v101-backdrop-atrium-slate.jpg') !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-position: center top, center top !important;
+  background-size: 100% 100%, cover !important;
+  color: var(--color-text-primary) !important;
+}
+
+:is(html[data-theme="void"], html[data-theme="slate"]) main[data-surface-domain="foundry"] {
+  background-image:
+    radial-gradient(circle at 50% 38%, rgba(15, 19, 24, 0.40) 0%, rgba(12, 15, 20, 0.50) 65%, rgba(9, 12, 16, 0.62) 100%),
+    url('/assets/romanesque/v102-backdrop-foundry-slate.jpg') !important;
+}
+
+:is(html[data-theme="void"], html[data-theme="slate"]) main[data-surface-domain="library"] {
+  background-image:
+    radial-gradient(circle at 50% 38%, rgba(15, 19, 24, 0.40) 0%, rgba(12, 15, 20, 0.50) 65%, rgba(9, 12, 16, 0.62) 100%),
+    url('/assets/romanesque/v102-backdrop-library-slate.jpg') !important;
+}
+
+:is(html[data-theme="void"], html[data-theme="slate"]) main[data-surface-domain="observatory"] {
+  background-image:
+    radial-gradient(circle at 50% 38%, rgba(15, 19, 24, 0.40) 0%, rgba(12, 15, 20, 0.50) 65%, rgba(9, 12, 16, 0.62) 100%),
+    url('/assets/romanesque/v102-backdrop-observatory-slate.jpg') !important;
+}
+
+html[data-theme="high-contrast"] main {
   background-color: var(--color-bg-base) !important;
   background-image: none !important;
   color: var(--color-text-primary) !important;
@@ -1213,16 +1260,24 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
 }
 
-:is(html[data-theme="void"], html[data-theme="slate"], html[data-theme="high-contrast"]) main [role="tab"][aria-selected="true"]:not(.xterm):not(.xterm *):not([data-terminal-mono="true"]):not([data-terminal-mono="true"] *):not([data-terminal-well="true"]):not([data-terminal-well="true"] *),
-:is(html[data-theme="void"], html[data-theme="slate"], html[data-theme="high-contrast"]) main [role="tablist"] button[role="tab"][aria-selected="true"]:not(.xterm):not(.xterm *):not([data-terminal-mono="true"]):not([data-terminal-mono="true"] *):not([data-terminal-well="true"]):not([data-terminal-well="true"] *) {
+:is(html[data-theme="void"], html[data-theme="slate"]) main [role="tab"][aria-selected="true"]:not(.vox-segmented-brass-bar > *):not(.xterm):not(.xterm *):not([data-terminal-mono="true"]):not([data-terminal-mono="true"] *):not([data-terminal-well="true"]):not([data-terminal-well="true"] *),
+:is(html[data-theme="void"], html[data-theme="slate"]) main [role="tablist"] button[role="tab"][aria-selected="true"]:not(.vox-segmented-brass-bar > *):not(.xterm):not(.xterm *):not([data-terminal-mono="true"]):not([data-terminal-mono="true"] *):not([data-terminal-well="true"]):not([data-terminal-well="true"] *) {
+  background: linear-gradient(180deg, #3B3321 0%, #241E12 100%) !important;
+  color: #FEF3C7 !important;
+  border: 1.5px solid #D4AF37 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45) !important;
+}
+
+html[data-theme="high-contrast"] main [role="tab"][aria-selected="true"]:not(.vox-segmented-brass-bar > *):not(.xterm):not(.xterm *):not([data-terminal-mono="true"]):not([data-terminal-mono="true"] *):not([data-terminal-well="true"]):not([data-terminal-well="true"] *),
+html[data-theme="high-contrast"] main [role="tablist"] button[role="tab"][aria-selected="true"]:not(.vox-segmented-brass-bar > *):not(.xterm):not(.xterm *):not([data-terminal-mono="true"]):not([data-terminal-mono="true"] *):not([data-terminal-well="true"]):not([data-terminal-well="true"] *) {
   background: var(--color-bg-elevated) !important;
   color: var(--color-accent-default) !important;
   border: 1.5px solid var(--color-accent-default) !important;
   box-shadow: 0 2px 8px var(--color-overlay-hover) !important;
 }
 
-:is(html[data-theme="void"], html[data-theme="slate"], html[data-theme="high-contrast"]) main [role="tab"][aria-selected="false"]:not(.xterm):not(.xterm *):not([data-terminal-mono="true"]):not([data-terminal-mono="true"] *):not([data-terminal-well="true"]):not([data-terminal-well="true"] *),
-:is(html[data-theme="void"], html[data-theme="slate"], html[data-theme="high-contrast"]) main [role="tablist"] button[role="tab"][aria-selected="false"]:not(.xterm):not(.xterm *):not([data-terminal-mono="true"]):not([data-terminal-mono="true"] *):not([data-terminal-well="true"]):not([data-terminal-well="true"] *) {
+:is(html[data-theme="void"], html[data-theme="slate"], html[data-theme="high-contrast"]) main [role="tab"][aria-selected="false"]:not(.vox-segmented-brass-bar > *):not(.xterm):not(.xterm *):not([data-terminal-mono="true"]):not([data-terminal-mono="true"] *):not([data-terminal-well="true"]):not([data-terminal-well="true"] *),
+:is(html[data-theme="void"], html[data-theme="slate"], html[data-theme="high-contrast"]) main [role="tablist"] button[role="tab"][aria-selected="false"]:not(.vox-segmented-brass-bar > *):not(.xterm):not(.xterm *):not([data-terminal-mono="true"]):not([data-terminal-mono="true"] *):not([data-terminal-well="true"]):not([data-terminal-well="true"] *) {
   background: var(--color-bg-surface) !important;
   color: var(--color-text-secondary) !important;
   border: 1px solid var(--color-border-subtle) !important;
@@ -1371,6 +1426,66 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85) !important;
 }
 
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) [data-roman-frieze-relief="true"][data-frieze-domain="commands"].vox-roman-frieze-banner {
+  background-image:
+    linear-gradient(90deg, rgba(250, 246, 238, 0.78) 0%, rgba(246, 239, 224, 0.58) 56%, rgba(250, 246, 238, 0.24) 100%),
+    url('/assets/romanesque/v101-frieze-command-scriptorium-carrara.jpg') !important;
+}
+
+:is(html[data-theme="void"], html[data-theme="slate"]) [data-roman-frieze-relief="true"][data-frieze-domain="commands"].vox-roman-frieze-banner {
+  background-image:
+    linear-gradient(90deg, rgba(16, 20, 24, 0.80) 0%, rgba(20, 25, 30, 0.54) 56%, rgba(16, 20, 24, 0.28) 100%),
+    url('/assets/romanesque/v101-frieze-command-scriptorium-slate.jpg') !important;
+}
+
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) [data-roman-frieze-relief="true"][data-frieze-domain="fabrica"].vox-roman-frieze-banner {
+  background-image:
+    linear-gradient(90deg, rgba(250, 246, 238, 0.78) 0%, rgba(246, 239, 224, 0.58) 56%, rgba(250, 246, 238, 0.24) 100%),
+    url('/assets/romanesque/v101-frieze-fabrica-foundry-carrara.jpg') !important;
+}
+
+:is(html[data-theme="void"], html[data-theme="slate"]) [data-roman-frieze-relief="true"][data-frieze-domain="fabrica"].vox-roman-frieze-banner {
+  background-image:
+    linear-gradient(90deg, rgba(16, 20, 24, 0.80) 0%, rgba(20, 25, 30, 0.54) 56%, rgba(16, 20, 24, 0.28) 100%),
+    url('/assets/romanesque/v101-frieze-fabrica-foundry-slate.jpg') !important;
+}
+
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) [data-roman-frieze-relief="true"][data-frieze-domain="scientia"].vox-roman-frieze-banner {
+  background-image:
+    linear-gradient(90deg, rgba(250, 246, 238, 0.78) 0%, rgba(246, 239, 224, 0.58) 56%, rgba(250, 246, 238, 0.24) 100%),
+    url('/assets/romanesque/v102-frieze-library-carrara.jpg') !important;
+}
+
+:is(html[data-theme="void"], html[data-theme="slate"]) [data-roman-frieze-relief="true"][data-frieze-domain="scientia"].vox-roman-frieze-banner {
+  background-image:
+    linear-gradient(90deg, rgba(16, 20, 24, 0.80) 0%, rgba(20, 25, 30, 0.54) 56%, rgba(16, 20, 24, 0.28) 100%),
+    url('/assets/romanesque/v102-frieze-library-slate.jpg') !important;
+}
+
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) [data-roman-frieze-relief="true"][data-frieze-domain="compute"].vox-roman-frieze-banner {
+  background-image:
+    linear-gradient(90deg, rgba(250, 246, 238, 0.78) 0%, rgba(246, 239, 224, 0.58) 56%, rgba(250, 246, 238, 0.24) 100%),
+    url('/assets/romanesque/v102-frieze-observatory-carrara.jpg') !important;
+}
+
+:is(html[data-theme="void"], html[data-theme="slate"]) [data-roman-frieze-relief="true"][data-frieze-domain="compute"].vox-roman-frieze-banner {
+  background-image:
+    linear-gradient(90deg, rgba(16, 20, 24, 0.80) 0%, rgba(20, 25, 30, 0.54) 56%, rgba(16, 20, 24, 0.28) 100%),
+    url('/assets/romanesque/v102-frieze-observatory-slate.jpg') !important;
+}
+
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) [data-roman-frieze-relief="true"][data-frieze-domain="imperium"].vox-roman-frieze-banner {
+  background-image:
+    linear-gradient(90deg, rgba(250, 246, 238, 0.78) 0%, rgba(246, 239, 224, 0.58) 56%, rgba(250, 246, 238, 0.24) 100%),
+    url('/assets/romanesque/v102-frieze-forum-carrara.jpg') !important;
+}
+
+:is(html[data-theme="void"], html[data-theme="slate"]) [data-roman-frieze-relief="true"][data-frieze-domain="imperium"].vox-roman-frieze-banner {
+  background-image:
+    linear-gradient(90deg, rgba(16, 20, 24, 0.80) 0%, rgba(20, 25, 30, 0.54) 56%, rgba(16, 20, 24, 0.28) 100%),
+    url('/assets/romanesque/v102-frieze-forum-slate.jpg') !important;
+}
+
 /* Medallion coin portrait inside RomanSurfaceHeader */
 .vox-coin-portrait-carrara {
   display: block;
@@ -1410,11 +1525,12 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
 
 /* Outer Recessed Architectural Console Frame + Sunken Tablets */
 html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) .vox-recessed-console-frame {
-  background-color: #EFE5D3 !important;
+  background-color: rgba(239, 229, 211, 0.88) !important;
   background-image:
-    linear-gradient(180deg, rgba(247, 241, 229, 0.96) 0%, rgba(235, 224, 202, 0.96) 100%),
+    linear-gradient(180deg, rgba(248, 242, 230, 0.88) 0%, rgba(235, 224, 202, 0.90) 100%),
     url('/assets/romanesque/carrara-seamless-stone.jpg') !important;
   background-size: cover !important;
+  backdrop-filter: blur(5px);
   border: 2px solid #B88E28 !important;
   border-radius: 12px !important;
   box-shadow:
@@ -1423,8 +1539,9 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
     inset 0 -2px 0 rgba(158, 123, 47, 0.35) !important;
 }
 :is(html[data-theme="void"], html[data-theme="slate"]) .vox-recessed-console-frame {
-  background-color: #15191D !important;
-  background-image: linear-gradient(180deg, #181D22 0%, #111519 100%) !important;
+  background-color: rgba(18, 22, 27, 0.84) !important;
+  background-image: linear-gradient(180deg, rgba(24, 29, 35, 0.84) 0%, rgba(16, 20, 25, 0.88) 100%) !important;
+  backdrop-filter: blur(5px);
   border: 1.5px solid #9A7B2C !important;
   border-radius: 12px !important;
   box-shadow:
@@ -1470,6 +1587,7 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
   background-color: #DFC06C !important;
   background-image: linear-gradient(180deg, #F8ECC2 0%, #E5C773 48%, #BE942A 100%) !important;
   border: 1.5px solid #8C6214 !important;
+  border-radius: 8px !important;
   color: #1C140C !important;
   font-family: var(--font-display) !important;
   font-weight: 700 !important;
@@ -1501,6 +1619,7 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
   background-color: #1B2228 !important;
   background-image: linear-gradient(180deg, #273038 0%, #171D22 100%) !important;
   border: 1.5px solid #C59B27 !important;
+  border-radius: 8px !important;
   color: #F3E5AB !important;
   font-family: var(--font-display) !important;
   font-weight: 700 !important;
@@ -1530,7 +1649,7 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
 html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) .vox-segmented-brass-bar {
   display: inline-flex;
   align-items: center;
-  border-radius: 6px !important;
+  border-radius: 10px !important;
   border: 1.5px solid #8C6214 !important;
   background-color: #EBD8A7 !important;
   background-image: linear-gradient(180deg, #F6E6BA 0%, #DEC06E 100%) !important;
@@ -1541,7 +1660,7 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
 :is(html[data-theme="void"], html[data-theme="slate"]) .vox-segmented-brass-bar {
   display: inline-flex;
   align-items: center;
-  border-radius: 6px !important;
+  border-radius: 10px !important;
   border: 1.5px solid #B88E28 !important;
   background-color: #161B20 !important;
   background-image: linear-gradient(180deg, #21282F 0%, #14191D 100%) !important;
@@ -1562,12 +1681,14 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
 html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) .vox-segmented-brass-bar > button:last-child {
   border-right: 0 !important;
 }
-html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) .vox-segmented-brass-bar > button[aria-selected="true"] {
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) .vox-segmented-brass-bar > button[aria-selected="true"],
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) .vox-segmented-brass-bar > button[data-active="true"] {
   background: linear-gradient(180deg, #FCEEA8 0%, #D4A936 100%) !important;
   color: #1C140C !important;
   font-weight: 700 !important;
 }
-html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) .vox-segmented-brass-bar > button[aria-selected="false"] {
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) .vox-segmented-brass-bar > button[aria-selected="false"],
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) .vox-segmented-brass-bar > button[data-active="false"] {
   background: linear-gradient(180deg, #FAF3E2 0%, #EDE1C8 100%) !important;
   color: #3E2F1D !important;
 }
@@ -1584,12 +1705,14 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
 :is(html[data-theme="void"], html[data-theme="slate"]) .vox-segmented-brass-bar > button:last-child {
   border-right: 0 !important;
 }
-:is(html[data-theme="void"], html[data-theme="slate"]) .vox-segmented-brass-bar > button[aria-selected="true"] {
+:is(html[data-theme="void"], html[data-theme="slate"]) .vox-segmented-brass-bar > button[aria-selected="true"],
+:is(html[data-theme="void"], html[data-theme="slate"]) .vox-segmented-brass-bar > button[data-active="true"] {
   background: linear-gradient(180deg, #3B3321 0%, #241E12 100%) !important;
   color: #FEF3C7 !important;
   font-weight: 700 !important;
 }
-:is(html[data-theme="void"], html[data-theme="slate"]) .vox-segmented-brass-bar > button[aria-selected="false"] {
+:is(html[data-theme="void"], html[data-theme="slate"]) .vox-segmented-brass-bar > button[aria-selected="false"],
+:is(html[data-theme="void"], html[data-theme="slate"]) .vox-segmented-brass-bar > button[data-active="false"] {
   background: transparent !important;
   color: #CBD5E1 !important;
 }
@@ -1600,6 +1723,7 @@ button.vox-enameled-emerald-btn,
   background-color: #1B5E3A !important;
   background-image: linear-gradient(180deg, #247A4C 0%, #1B5E3A 55%, #134429 100%) !important;
   border: 1.5px solid #C59B27 !important;
+  border-radius: 8px !important;
   color: #FAF6EE !important;
   font-family: var(--font-display) !important;
   font-weight: 700 !important;
@@ -1612,6 +1736,7 @@ button.vox-enameled-crimson-btn,
   background-color: #7F1D1D !important;
   background-image: linear-gradient(180deg, #992222 0%, #7F1D1D 55%, #5B1212 100%) !important;
   border: 1.5px solid #C59B27 !important;
+  border-radius: 8px !important;
   color: #FAF6EE !important;
   font-family: var(--font-display) !important;
   font-weight: 700 !important;
@@ -1642,4 +1767,97 @@ button.vox-enameled-crimson-btn,
     transparent 1px,
     transparent 8px
   );
+}
+
+/* Warm Antique-Brass Theme Accent (avoids cold sky-blue #38bdf8 clashing with gold frames) */
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) .vox-roman-accent {
+  color: #785312 !important;
+}
+:is(html[data-theme="void"], html[data-theme="slate"]) .vox-roman-accent {
+  color: #E2BE5B !important;
+}
+html[data-theme="high-contrast"] .vox-roman-accent {
+  color: var(--color-accent-default) !important;
+}
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) .vox-roman-chip:not([class*="text-status-"]) {
+  border-color: rgba(154, 116, 28, 0.55) !important;
+  background-color: rgba(244, 236, 220, 0.92) !important;
+  color: #4A330D !important;
+}
+:is(html[data-theme="void"], html[data-theme="slate"]) .vox-roman-chip:not([class*="text-status-"]) {
+  border-color: rgba(197, 155, 39, 0.45) !important;
+  background-color: #1A2026 !important;
+  color: #E2BE5B !important;
+}
+html[data-theme="high-contrast"] .vox-roman-chip {
+  border-color: var(--color-border-strong) !important;
+  background-color: var(--color-bg-elevated) !important;
+}
+html[data-theme="high-contrast"] .vox-roman-chip:not([class*="text-status-"]) {
+  color: var(--color-text-primary) !important;
+}
+
+/* High-contrast theme coverage for v10.0 recessed & brass architectural surfaces */
+html[data-theme="high-contrast"] .vox-recessed-console-frame {
+  background-color: var(--color-bg-surface) !important;
+  background-image: none !important;
+  border: 2px solid var(--color-border-strong) !important;
+  border-radius: 12px !important;
+  color: var(--color-text-primary) !important;
+}
+html[data-theme="high-contrast"] .vox-recessed-tablet {
+  background-color: var(--color-bg-elevated) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--color-border-strong) !important;
+  color: var(--color-text-primary) !important;
+}
+html[data-theme="high-contrast"] button.vox-brass-plaque-btn,
+html[data-theme="high-contrast"] .vox-brass-plaque-btn {
+  background-color: var(--color-bg-elevated) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--color-border-strong) !important;
+  border-radius: 8px !important;
+  color: var(--color-text-primary) !important;
+}
+html[data-theme="high-contrast"] .vox-segmented-brass-bar {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px !important;
+  border: 1.5px solid var(--color-border-strong) !important;
+  background-color: var(--color-bg-surface) !important;
+  background-image: none !important;
+  overflow: hidden;
+}
+html[data-theme="high-contrast"] .vox-segmented-brass-bar > button[aria-selected="true"],
+html[data-theme="high-contrast"] .vox-segmented-brass-bar > button[data-active="true"] {
+  background: var(--color-bg-elevated) !important;
+  color: var(--color-accent-default) !important;
+  font-weight: 700 !important;
+}
+html[data-theme="high-contrast"] .vox-segmented-brass-bar > button[aria-selected="false"],
+html[data-theme="high-contrast"] .vox-segmented-brass-bar > button[data-active="false"] {
+  background: transparent !important;
+  color: var(--color-text-primary) !important;
+}
+
+/* Dual-Surface Recessed Basalt-Obsidian Terminal Well (light & dark themes) */
+.vox-terminal-well {
+  background-color: #0F1318 !important;
+  background-image: linear-gradient(180deg, #141920 0%, #0C1014 100%) !important;
+  border: 1.5px solid #B88E28 !important;
+  border-radius: 10px !important;
+  color: #F3E5AB !important;
+  font-family: var(--font-terminal-mono) !important;
+  box-shadow:
+    inset 0 3px 12px rgba(0, 0, 0, 0.8),
+    0 1px 0 rgba(212, 175, 55, 0.22) !important;
+}
+.vox-terminal-well :is(span, div, p):not([class*="text-status-"]) {
+  color: #D8CBB0 !important;
+}
+.vox-terminal-well :is(pre, code) {
+  font-family: var(--font-terminal-mono) !important;
+}
+.vox-terminal-well :is(pre, code):not([class*="text-status-"]) {
+  color: #F8ECC2 !important;
 }

@@ -15,6 +15,7 @@ import { recordGamifyGuiEvent } from '../../../lib/gamifyGuiEvents';
 import { useLabel } from '../../../hooks/useLanguage';
 import { BentoCard, BentoGrid, BentoScrollRegion } from '../../ui/BentoGrid';
 import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
+import { VoxSelect } from '../../ui/Select';
 import { Icon } from '../../ui/Icons';
 import type { Toast } from '../../../types/tauri';
 
@@ -46,7 +47,9 @@ export function RepositoryView({ pushToast, gamifyEnabled, condensed }: Reposito
   const [isolation, setIsolation] = useState<IsolationStatus | null>(null);
   const [isolationBusy, setIsolationBusy] = useState(false);
   const [isolationError, setIsolationError] = useState<string | null>(null);
-  const [probeFilter, setProbeFilter] = useState<'all' | 'vcs' | 'check'>('all');
+  const [probeFilter, setProbeFilter] = useState<'all' | 'vcs' | 'check' | 'scripts' | 'ops'>('all');
+  const [selectedScript, setSelectedScript] = useState('scripts/setup.vox');
+  const [scriptTier, setScriptTier] = useState<'interp' | 'standard' | 'native'>('interp');
 
   const refetchIsolation = useCallback(async () => {
     try {
@@ -191,9 +194,9 @@ export function RepositoryView({ pushToast, gamifyEnabled, condensed }: Reposito
     <section className="@container/surface flex min-h-0 min-w-0 flex-col gap-3.5 rounded-xl border border-border-subtle bg-bg-surface p-3.5 @2xl/surface:p-4">
       <RomanSurfaceHeader
         domainTag="WORKSPACE · REPOSITORY"
-        title="Repository Polyrepo & JJ VCS Ledger"
-        subtitle="Inspect working-tree status, active branches, polyrepo roots, and compiler diagnostics."
-        waxSealBadge="VCS ACTIVE"
+        title="Repository & Version Control"
+        subtitle="Inspect workspace status, branch isolation, .vox scripts, and deployment checks."
+        waxSealBadge="SYNCED"
         icon={<GitIcon className="size-5 text-text-primary" />}
         gauges={repoGauges}
       />
@@ -202,112 +205,241 @@ export function RepositoryView({ pushToast, gamifyEnabled, condensed }: Reposito
         onRepositoryChanged={() => void refetchIsolation()}
       />
       <BentoGrid preset="hero">
-        <BentoCard span="hero-main" className="gap-3">
-          <div
-            style={{
-              backgroundImage:
-                'linear-gradient(90deg, rgba(248,243,233,0.95) 0%, rgba(235,224,205,0.93) 100%), url(/assets/romanesque/white-marble-frieze-banner.jpg)',
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-            }}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border-2 border-[#C59B27] px-3 py-2 text-[#1C140C] shadow-[0_3px_10px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.9)]"
-          >
-            <h2 className="font-display text-xs font-bold text-[#1C140C] tracking-wider uppercase">{useLabel('repo-harness')}</h2>
-            <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono">
-              <span className="rounded border border-[#8C6825] bg-bg-elevated px-2 py-0.5 text-text-secondary">
-                DEFAULT: <strong className="text-text-primary uppercase">{isolation?.strategy_default ?? 'shared_branch'}</strong>
+        <BentoCard span="hero-main" className="vox-recessed-console-frame gap-3 rounded-[14px]">
+          <div className="vox-recessed-tablet flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-text-primary">
+            <h2 className="vox-roman-accent font-display text-xs font-bold tracking-wider uppercase">{useLabel('repo-harness')}</h2>
+            <div className="flex flex-wrap items-center gap-2 font-sans text-[11px]">
+              <span className="vox-roman-chip rounded-lg border px-2 py-0.5">
+                MODE: <strong className="uppercase">{(isolation?.strategy_default ?? 'shared_branch').replace(/_/g, ' ')}</strong>
               </span>
-              <span className="rounded border border-[#8C6825] bg-bg-elevated px-2 py-0.5 text-text-secondary">
-                AGENTLANES: <strong className="text-text-primary">{agentCount}</strong>
+              <span className="vox-roman-chip rounded-lg border px-2 py-0.5">
+                AGENT LANES: <strong>{agentCount}</strong>
               </span>
-              <span className={`rounded border px-2 py-0.5 ${conflictCount > 0 ? 'border-amber-500/50 bg-amber-500/15 text-amber-800' : 'border-emerald-600/50 bg-emerald-500/15 text-emerald-700'}`}>
+              <span className={`rounded-lg border px-2 py-0.5 ${conflictCount > 0 ? 'border-status-warn/60 bg-bg-surface text-status-warn' : 'border-status-ok/50 bg-bg-surface text-status-ok'}`}>
                 CONFLICTS: <strong>{conflictCount}</strong>
               </span>
             </div>
           </div>
+
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Workspace probe lanes">
+            {(
+              [
+                ['all', 'All'],
+                ['check', 'Health & Check'],
+                ['vcs', 'VCS & Diff'],
+                ['scripts', '.vox Scripts'],
+                ['ops', 'Packages & Deploy'],
+              ] as const
+            ).map(([laneId, laneLabel]) => (
+              <button
+                key={laneId}
+                type="button"
+                data-roman-plaque="true"
+                aria-pressed={probeFilter === laneId}
+                onClick={() => setProbeFilter(laneId)}
+                className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-lg px-3 font-display text-[11px] tracking-wider uppercase"
+              >
+                {laneLabel}
+              </button>
+            ))}
+          </div>
+
           <div className="grid grid-cols-1 gap-2 @lg/surface:grid-cols-2">
             {(probeFilter === 'all' || probeFilter === 'vcs') && (
               <button
                 type="button"
-                style={{
-                  backgroundImage:
-                    'linear-gradient(180deg, rgba(250,246,237,0.96) 0%, rgba(236,226,207,0.95) 100%), url(/assets/romanesque/travertine-parchment-tablet.jpg)',
-                  backgroundSize: 'cover',
-                }}
-                className="flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-lg border-2 border-[#C59B27] px-3 py-2.5 text-left text-sm font-bold text-[#1C140C] shadow-sm transition hover:border-[#8C6825]"
+                className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
                 disabled={busy}
                 onClick={() => runAction('Workspace status', ['status'])}
               >
                 <span>Workspace status</span>
-                <span className="rounded border border-[#8C6825] bg-bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-text-primary">vox status</span>
+                <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox status</span>
               </button>
             )}
             {(probeFilter === 'all' || probeFilter === 'check') && (
               <button
                 type="button"
-                style={{
-                  backgroundImage:
-                    'linear-gradient(180deg, rgba(250,246,237,0.96) 0%, rgba(236,226,207,0.95) 100%), url(/assets/romanesque/travertine-parchment-tablet.jpg)',
-                  backgroundSize: 'cover',
-                }}
-                className="flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-lg border-2 border-[#C59B27] px-3 py-2.5 text-left text-sm font-bold text-[#1C140C] shadow-sm transition hover:border-[#8C6825]"
+                className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
                 disabled={busy}
                 onClick={() => runAction('Repository health', ['check', 'workspace'])}
               >
                 <span>Repo health check</span>
-                <span className="rounded border border-[#8C6825] bg-bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-text-primary">vox check workspace</span>
+                <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox check workspace</span>
               </button>
             )}
             {(probeFilter === 'all' || probeFilter === 'check') && (
               <button
                 type="button"
-                style={{
-                  backgroundImage:
-                    'linear-gradient(180deg, rgba(250,246,237,0.96) 0%, rgba(236,226,207,0.95) 100%), url(/assets/romanesque/travertine-parchment-tablet.jpg)',
-                  backgroundSize: 'cover',
-                }}
-                className="flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-lg border-2 border-[#C59B27] px-3 py-2.5 text-left text-sm font-bold text-[#1C140C] shadow-sm transition hover:border-[#8C6825]"
+                className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
                 disabled={busy}
                 onClick={() => runAction('Vox check', ['check'])}
               >
-                <span className="font-mono text-[#1C140C]">Run Vox Check</span>
-                <span className="rounded border border-[#8C6825] bg-bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-text-primary">typecheck + lint</span>
+                <span>Run Vox Check</span>
+                <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">typecheck + lint</span>
               </button>
             )}
             {(probeFilter === 'all' || probeFilter === 'vcs') && (
               <button
                 type="button"
-                aria-label="`vox diff`"
-                style={{
-                  backgroundImage:
-                    'linear-gradient(180deg, rgba(250,246,237,0.96) 0%, rgba(236,226,207,0.95) 100%), url(/assets/romanesque/travertine-parchment-tablet.jpg)',
-                  backgroundSize: 'cover',
-                }}
-                className="flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-lg border-2 border-[#C59B27] px-3 py-2.5 text-left text-sm font-bold text-[#1C140C] shadow-sm transition hover:border-[#8C6825]"
+                aria-label="Inspect Git Diff (vox diff)"
+                className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
                 disabled={busy}
                 onClick={() => runAction('List changed files', ['diff'])}
               >
-                <span className="font-mono text-[#1C140C]">Inspect Git Diff</span>
-                <span className="rounded border border-[#8C6825] bg-bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-text-primary">working tree</span>
+                <span>Inspect Git Diff</span>
+                <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">working tree</span>
+              </button>
+            )}
+            {(probeFilter === 'all' || probeFilter === 'ops') && (
+              <>
+                <button
+                  type="button"
+                  className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
+                  disabled={busy}
+                  onClick={() => runAction('Lockfile audit', ['lock'], ['--locked'])}
+                >
+                  <span>Lockfile Audit</span>
+                  <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox lock --locked</span>
+                </button>
+                <button
+                  type="button"
+                  className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
+                  disabled={busy}
+                  onClick={() => runAction('Workspace sync', ['sync'])}
+                >
+                  <span>Workspace Sync</span>
+                  <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox sync</span>
+                </button>
+                <button
+                  type="button"
+                  className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
+                  disabled={busy}
+                  onClick={() => runAction('Python environment', ['py', 'doctor'])}
+                >
+                  <span>Python Environment</span>
+                  <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox py doctor</span>
+                </button>
+                <button
+                  type="button"
+                  className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
+                  disabled={busy}
+                  onClick={() => runAction('Deploy preview', ['deploy'], ['--dry-run'])}
+                >
+                  <span>Deploy Readiness</span>
+                  <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox deploy --dry-run</span>
+                </button>
+                <button
+                  type="button"
+                  className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
+                  disabled={busy}
+                  onClick={() => runAction('Contract drift', ['ci', 'ssot-drift'])}
+                >
+                  <span>Contract Drift</span>
+                  <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox ci ssot-drift</span>
+                </button>
+                <button
+                  type="button"
+                  className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
+                  disabled={busy}
+                  onClick={() => runAction('Architecture check', ['audit', 'arch'])}
+                >
+                  <span>Architecture Check</span>
+                  <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox audit arch</span>
+                </button>
+              </>
+            )}
+            {(probeFilter === 'all' || probeFilter === 'check') && (
+              <button
+                type="button"
+                className="vox-recessed-tablet flex min-w-0 flex-wrap items-center justify-between gap-1.5 rounded-[10px] px-3.5 py-2.5 text-left font-display text-xs font-bold text-text-primary transition hover:border-border-strong"
+                disabled={busy}
+                onClick={() => runAction('Workspace Doctor', ['doctor'])}
+              >
+                <span>Workspace Doctor</span>
+                <span className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">vox doctor</span>
               </button>
             )}
           </div>
+
+          {(probeFilter === 'all' || probeFilter === 'scripts') && (
+            <div className="vox-recessed-tablet space-y-2.5 rounded-[12px] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="vox-roman-accent font-display text-xs font-bold tracking-wider uppercase">
+                  Fabrica .vox Script Runner
+                </span>
+                <span className="font-sans text-[11px] text-text-muted">VoxLang-first automation without memorizing flags</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <VoxSelect
+                  id="fabrica-script-select"
+                  aria-label="Fabrica automation script"
+                  value={selectedScript}
+                  onValueChange={setSelectedScript}
+                  options={[
+                    { value: 'scripts/setup.vox', label: 'scripts/setup.vox (Hooks & Binaries)' },
+                    { value: 'scripts/sync-superpowers-skills.vox', label: 'scripts/sync-superpowers-skills.vox (Skill Sync)' },
+                    { value: 'scripts/ci-proximity-drift.vox', label: 'scripts/ci-proximity-drift.vox (CI Proximity Check)' },
+                  ]}
+                  className="h-8 min-w-[240px] flex-1 rounded-lg border border-border-strong bg-bg-surface px-2.5 font-sans text-xs text-text-primary"
+                />
+                <div className="flex items-center gap-1" role="group" aria-label="Script execution tier">
+                  {(
+                    [
+                      ['interp', 'Fast (--interp)'],
+                      ['standard', 'Standard'],
+                      ['native', 'Native (--mode script)'],
+                    ] as const
+                  ).map(([tierId, tierLabel]) => (
+                    <button
+                      key={tierId}
+                      type="button"
+                      data-roman-plaque="true"
+                      aria-pressed={scriptTier === tierId}
+                      onClick={() => setScriptTier(tierId)}
+                      className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-lg px-2.5 font-display text-[11px]"
+                    >
+                      {tierLabel}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  data-roman-plaque="true"
+                  disabled={busy}
+                  onClick={() => {
+                    const tierArgs =
+                      scriptTier === 'interp'
+                        ? ['--interp']
+                        : scriptTier === 'native'
+                          ? ['--mode', 'script']
+                          : [];
+                    void runAction(`Script ${selectedScript}`, ['run'], [...tierArgs, selectedScript]);
+                  }}
+                  className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-lg px-3.5 font-display text-[11px] font-bold tracking-wider uppercase disabled:opacity-50"
+                >
+                  Run Script
+                </button>
+              </div>
+            </div>
+          )}
           <BentoScrollRegion
             ariaLabel="Workspace probe stream"
-            className="max-h-[380px] rounded-lg border-2 border-[#C59B27] bg-bg-elevated shadow-inner"
+            data-terminal-well="true"
+            data-terminal-mono="true"
+            className="vox-terminal-well max-h-[380px]"
           >
             <pre
               aria-label="Command output"
               aria-live="polite"
               aria-busy={busy}
-              className="p-3 font-mono text-xs whitespace-pre-wrap break-words text-text-primary"
+              className="p-3 text-xs whitespace-pre-wrap break-words"
             >
               {output}
             </pre>
           </BentoScrollRegion>
         </BentoCard>
 
-        <BentoCard span="hero-rail" className="gap-2 bg-overlay-subtle">
+        <BentoCard span="hero-rail" className="vox-recessed-console-frame gap-2 rounded-[14px]">
           <BentoScrollRegion ariaLabel="VCS agent isolation status" className="max-h-[480px]">
             <IsolationPanel
               status={isolation}

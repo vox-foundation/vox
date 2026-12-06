@@ -4,6 +4,7 @@ import { invokeCmd } from '../../../transport';
 import { BentoCard, BentoGrid, BentoScrollRegion } from '../../ui/BentoGrid';
 import { Icon } from '../../ui/Icons';
 import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
+import { CommandWorkspaceNav } from '../../layout/CommandWorkspaceNav';
 import { mapDiscoveredSkills, type DiscoveredSkill } from './discovery';
 import { SkillDetailPanel, type SkillDetail } from './SkillDetailPanel';
 import type { Toast } from '../../../types/tauri';
@@ -249,11 +250,10 @@ export function SkillsPluginsView({ pushToast }: SkillsPluginsViewProps) {
     <button
       type="button"
       role="tab"
+      data-slot="tab"
       aria-selected={tab === id}
       onClick={() => setTab(id)}
-      className={`rounded-md px-3 py-1.5 font-display text-[11px] tracking-wider uppercase transition ${
-        tab === id ? 'bg-brass/10 text-brass ring-1 ring-brass/30' : 'text-text-muted hover:text-text-secondary'
-      }`}
+      className="inline-flex h-8 items-center px-3 font-display text-[11px] tracking-wider uppercase transition-colors"
     >
       {label}
     </button>
@@ -314,34 +314,28 @@ export function SkillsPluginsView({ pushToast }: SkillsPluginsViewProps) {
     <div className="@container/surface flex min-h-0 min-w-0 flex-col gap-3.5">
       <RomanSurfaceHeader
         domainTag="COMMANDS · SKILLS & PLUGINS"
-        title="Plugin & Agent Capability Registry"
-        subtitle="Browse, install, and manage agentskills.io skills and plugin manifests."
-        waxSealBadge="REGISTRY LIVE"
+        title="Skills & Plugins"
+        subtitle="Browse, install, and manage agent skills and extensions."
+        waxSealBadge="LIVE"
         icon={<Icon.puzzle className="size-5 text-[#F3E5AB]" />}
         gauges={skillsGauges}
+        actions={<CommandWorkspaceNav activeView="skills" />}
       />
       <BentoGrid preset="hero">
-        <BentoCard span={detail ? 'hero-main' : 'full'} className="gap-3 p-3.5 @2xl/surface:p-4">
-          <div
-            style={{
-              backgroundImage:
-                "linear-gradient(180deg, rgba(248, 243, 232, 0.96) 0%, rgba(235, 226, 208, 0.94) 100%), url('/assets/romanesque/travertine-parchment-tablet.jpg')",
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-            }}
-            className="vox-marble-tablet flex flex-wrap items-center gap-2 rounded-xl border-2 border-[#C59B27]/85 px-3 py-2 text-[#1C140C] shadow-[0_6px_16px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.92)]"
-          >
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-[#A67C1E] bg-[#EFE6D2] text-[#785312]">
-              <Icon.catalog className="size-4" aria-hidden="true" />
+        <BentoCard span={detail ? 'hero-main' : 'full'} className="vox-recessed-console-frame gap-3 rounded-[14px] p-3.5 @2xl/surface:p-4">
+          <div className="vox-recessed-tablet flex flex-wrap items-center gap-3 rounded-xl px-3.5 py-2.5">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-bg-elevated">
+              <Icon.catalog className="size-4 vox-roman-accent" aria-hidden="true" />
             </span>
-            <div className="font-display text-sm font-bold tracking-widest uppercase text-[#1C140C]">Skills &amp; Plugins</div>
-            <div className="flex flex-wrap items-center gap-1 @xl/surface:ml-2" role="tablist" aria-label="Skills and plugins views">
+            <div className="font-display text-sm font-bold tracking-widest uppercase text-text-primary">Extension Directory</div>
+            <div className="vox-segmented-brass-bar shrink-0 @xl/surface:ml-2" role="tablist" aria-label="Skills and plugins views">
               <TabButton id="installed" label="Installed" />
               <TabButton id="marketplace" label="Marketplace" />
               <TabButton id="discovered" label="Discovered" />
             </div>
             <button
               type="button"
+              data-roman-plaque="true"
               aria-label="Refresh list"
               onClick={() =>
                 tab === 'installed'
@@ -350,9 +344,9 @@ export function SkillsPluginsView({ pushToast }: SkillsPluginsViewProps) {
                     ? refreshMarketplace()
                     : refreshDiscovered()
               }
-              className="ml-auto flex items-center gap-1.5 rounded-md border border-[#A67C1E] bg-[#EFE6D2] px-2 py-1 font-mono text-[10px] font-semibold text-[#2B1F0F] hover:bg-white"
+              className="vox-brass-plaque-btn ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg px-3 font-display text-[11px] tracking-wider uppercase"
             >
-              <Icon.refresh className="size-3" aria-hidden="true" /> refresh
+              <Icon.refresh className="size-3.5" aria-hidden="true" /> Refresh
             </button>
           </div>
 
@@ -410,7 +404,7 @@ export function SkillsPluginsView({ pushToast }: SkillsPluginsViewProps) {
                 type="button"
                 aria-label="Close detail panel"
                 onClick={() => setDetail(null)}
-                className="flex items-center rounded-md border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[10px] text-text-secondary hover:bg-overlay-subtle"
+                className="flex items-center rounded-md border border-border-subtle bg-overlay-subtle px-2 py-1 font-sans text-[11px] text-text-secondary hover:bg-overlay-subtle"
               >
                 <Icon.close className="size-3.5" aria-hidden="true" />
               </button>
@@ -518,7 +512,7 @@ function MarketplaceTab(props: {
               onKeyDown={(e) => e.key === 'Enter' && runSearch()}
               placeholder="Search for skills…"
               aria-label="Search for skills"
-              className="min-w-[160px] flex-1 rounded-md border border-border-subtle bg-overlay-subtle px-3 py-1.5 font-mono text-xs text-text-secondary placeholder:text-text-muted focus:outline-hidden focus:ring-1 focus:ring-brass/40"
+              className="min-w-[160px] flex-1 rounded-md border border-border-subtle bg-overlay-subtle px-3 py-1.5 font-sans text-xs text-text-secondary placeholder:text-text-muted focus:outline-hidden focus:ring-1 focus:ring-brass/40"
             />
             <button
               type="button"
@@ -601,13 +595,14 @@ function DiscoveredTab(props: {
             onKeyDown={(e) => e.key === 'Enter' && onAdd()}
             placeholder="https://github.com/owner/repo  or  C:/path/to/skill"
             aria-label="Skill git URL or path"
-            className="min-w-[160px] flex-1 rounded-md border border-border-subtle bg-overlay-subtle px-3 py-1.5 font-mono text-xs text-text-secondary placeholder:text-text-muted focus:outline-hidden focus:ring-1 focus:ring-brass/40"
+            className="min-w-[160px] flex-1 rounded-md border border-border-subtle bg-overlay-subtle px-3 py-1.5 font-sans text-xs text-text-secondary placeholder:text-text-muted focus:outline-hidden focus:ring-1 focus:ring-brass/40"
           />
           <button
             type="button"
             onClick={onAdd}
             disabled={!!busy}
-            className="flex items-center gap-1.5 rounded-md border border-emerald-400/30 bg-emerald-400/10 px-3 py-1.5 font-display text-[11px] tracking-wider uppercase text-emerald-300 hover:bg-emerald-400/20 disabled:opacity-40"
+            data-roman-plaque="true"
+            className="vox-brass-plaque-btn flex items-center gap-1.5 rounded-md px-3 py-1.5 font-display text-[11px] tracking-wider uppercase disabled:opacity-40"
           >
             Add
           </button>
@@ -671,7 +666,7 @@ function Section({
     <div className="min-w-0">
       <div className="mb-2 flex items-center gap-2">
         <div className="font-display text-[11px] tracking-[0.2em] uppercase text-text-muted">{title}</div>
-        <span className="rounded-full bg-overlay-subtle px-2 py-0.5 font-mono text-[10px] text-text-muted">{count}</span>
+        <span className="rounded-full bg-overlay-subtle px-2 py-0.5 font-sans text-[11px] text-text-muted">{count}</span>
       </div>
       {toolbar}
       <div className="grid grid-cols-1 gap-2.5 @2xl/surface:grid-cols-2 @5xl/surface:grid-cols-3">{children}</div>
@@ -701,23 +696,23 @@ function Row(props: {
   const { id, title, subtitle, version, tags, busy, actions } = props;
   const toneCls = (t: Action['tone']) =>
     t === 'ok'
-      ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300 hover:bg-emerald-400/20'
+      ? 'vox-brass-plaque-btn'
       : t === 'danger'
-        ? 'border-rose-400/30 bg-rose-400/10 text-rose-300 hover:bg-rose-400/20'
-        : 'border-border-subtle bg-overlay-subtle text-text-secondary hover:bg-overlay-subtle';
+        ? 'vox-enameled-crimson-btn'
+        : 'vox-brass-plaque-btn';
   return (
-    <BentoCard className="justify-between gap-3 bg-overlay-subtle p-3">
+    <BentoCard className="vox-recessed-tablet justify-between gap-3 rounded-xl p-3.5">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-xs text-brass">{title}</span>
-          {version ? <span className="font-mono text-[10px] text-text-muted">{version}</span> : null}
+          <span className="vox-roman-accent font-display text-sm font-semibold">{title}</span>
+          {version ? <span className="font-sans text-[11px] text-text-muted">{version}</span> : null}
         </div>
-        {subtitle ? <div className="mt-1 wrap-break-word text-xs text-text-secondary">{subtitle}</div> : null}
-        <div className="mt-1 font-mono text-[10px] text-text-muted break-all">{id}</div>
+        {subtitle ? <div className="mt-1 wrap-break-word font-sans text-xs text-text-secondary">{subtitle}</div> : null}
+        <div className="mt-1 font-sans text-[11px] text-text-muted break-all">{id}</div>
         {tags && tags.length > 0 ? (
-          <div className="mt-1.5 flex flex-wrap gap-1">
+          <div className="mt-2 flex flex-wrap gap-1.5">
             {tags.filter(Boolean).map((t, i) => (
-              <span key={`${t}-${i}`} className="rounded-sm bg-overlay-subtle px-1.5 py-0.5 font-mono text-[9px] text-text-muted">
+              <span key={`${t}-${i}`} className="vox-roman-chip rounded-lg border px-2 py-0.5 font-sans text-[11px]">
                 {t}
               </span>
             ))}
@@ -730,9 +725,10 @@ function Row(props: {
             <button
               key={a.label}
               type="button"
+              data-roman-plaque={a.tone === 'danger' ? undefined : 'true'}
               onClick={a.onClick}
               disabled={busy}
-              className={`rounded-md border px-3 py-1.5 font-display text-[11px] tracking-wider uppercase transition disabled:cursor-not-allowed disabled:opacity-40 ${toneCls(
+              className={`inline-flex h-8 items-center rounded-lg px-3 font-display text-[11px] tracking-wider uppercase transition disabled:cursor-not-allowed disabled:opacity-40 ${toneCls(
                 a.tone,
               )}`}
             >

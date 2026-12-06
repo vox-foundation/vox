@@ -161,12 +161,13 @@ export function ExplorerTree({
     docsPath ? (
       <Button
         variant="outline"
-        size="xs"
+        size="sm"
         tabIndex={-1}
         data-action="docs"
+        data-roman-plaque="true"
         aria-label={`Open docs for ${capName}`}
         icon={!narrow ? <Icon.book className="size-3" aria-hidden="true" /> : undefined}
-        className="whitespace-nowrap shrink-0 text-text-secondary"
+        className="vox-brass-plaque-btn h-7 whitespace-nowrap shrink-0 rounded-md px-2 text-[11px]"
         onClick={() => onOpenDoc?.(docKey(docsPath))}
       >
         {narrow ? <Icon.book className="size-3" aria-hidden="true" /> : 'Open docs'}
@@ -178,12 +179,13 @@ export function ExplorerTree({
     return (
       <Button
         variant="outline"
-        size="xs"
+        size="sm"
         tabIndex={-1}
         data-action="explain"
+        data-roman-plaque="true"
         aria-label={`Explain capability ${capName}`}
         aria-disabled={disabled ? 'true' : undefined}
-        className={cn('whitespace-nowrap shrink-0 text-text-secondary', disabled && 'opacity-50 cursor-not-allowed')}
+        className={cn('vox-brass-plaque-btn h-7 whitespace-nowrap shrink-0 rounded-md px-2 text-[11px]', disabled && 'opacity-50 cursor-not-allowed')}
         onClick={disabled ? undefined : () => onExplain?.(targetId!)}
       >
         Explain capability
@@ -198,11 +200,11 @@ export function ExplorerTree({
       return (
         <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap">
           {g.viewKey ? (
-            <Button variant="outline" size="xs" tabIndex={-1} data-action="primary" className="whitespace-nowrap shrink-0 text-text-primary" onClick={() => onNavigate?.(g.viewKey!)}>
+            <Button variant="outline" size="sm" tabIndex={-1} data-action="primary" data-roman-plaque="true" className="vox-brass-plaque-btn h-7 whitespace-nowrap shrink-0 rounded-md px-2 text-[11px]" onClick={() => onNavigate?.(g.viewKey!)}>
               Open surface
             </Button>
           ) : (
-            <Button variant="outline" size="xs" tabIndex={-1} data-action="primary" className="whitespace-nowrap shrink-0 text-text-primary" onClick={() => onOpenForm?.([g.name])}>
+            <Button variant="outline" size="sm" tabIndex={-1} data-action="primary" data-roman-plaque="true" className="vox-brass-plaque-btn h-7 whitespace-nowrap shrink-0 rounded-md px-2 text-[11px]" onClick={() => onOpenForm?.([g.name])}>
               Open form
             </Button>
           )}
@@ -221,12 +223,13 @@ export function ExplorerTree({
           {reasonId && <span id={reasonId} className="sr-only">{reason}</span>}
           <Button
             variant="outline"
-            size="xs"
+            size="sm"
             tabIndex={-1}
             data-action="primary"
+            data-roman-plaque="true"
             aria-disabled={reason ? 'true' : undefined}
             aria-describedby={reasonId}
-            className={cn('whitespace-nowrap shrink-0 text-text-primary', reason && 'opacity-50 cursor-not-allowed text-text-muted')}
+            className={cn('vox-brass-plaque-btn h-7 whitespace-nowrap shrink-0 rounded-md px-2 text-[11px]', reason && 'opacity-50 cursor-not-allowed text-text-muted')}
             onClick={reason ? undefined : () => onOpenForm?.(v.path)}
           >
             Open form
@@ -248,8 +251,12 @@ export function ExplorerTree({
     return null;
   };
 
+  const rowGridCols = narrow
+    ? 'grid-cols-[minmax(180px,1fr)_104px_minmax(220px,auto)]'
+    : 'grid-cols-[minmax(0,1fr)_136px_404px]';
+
   return (
-    <Glass inset={false} className="vox-marble-tablet min-h-0 flex-1 overflow-hidden rounded-xl">
+    <Glass inset={false} className="vox-recessed-console-frame min-h-0 flex-1 overflow-hidden rounded-[14px]">
       <div
         id={treeId}
         ref={containerRef}
@@ -257,12 +264,15 @@ export function ExplorerTree({
         aria-label="Capabilities"
         aria-colcount={3}
         aria-rowcount={rows.length + 1}
-        className="h-full max-h-[68vh] overflow-y-auto pb-4 custom-scrollbar"
+        className="h-full max-h-[68vh] overflow-auto pb-4 custom-scrollbar"
       >
         <div
           role="row"
           aria-rowindex={1}
-          className="sticky top-0 z-10 grid grid-cols-[1fr_132px_348px] items-center border-b-2 border-[#B88E28] bg-[#EDE3D0] px-4 py-2 font-display text-[11px] font-bold uppercase tracking-[0.12em] text-[#1C140C]"
+          className={cn(
+            'sticky top-0 z-10 grid items-center border-b-2 border-[#B88E28] bg-[#EDE3D0] px-4 py-2 font-display text-[11px] font-bold uppercase tracking-[0.12em] text-[#1C140C]',
+            rowGridCols,
+          )}
         >
           <div role="columnheader">Capability</div>
           <div role="columnheader">Status</div>
@@ -380,7 +390,7 @@ export function ExplorerTree({
                 }}
                 className={cn(
                   'border-b border-[#C59B27]/35 transition-colors hover:bg-[#E5D8C1]/65',
-                  row.kind === 'exemption_strip' ? 'p-2' : 'grid grid-cols-[1fr_132px_348px] items-center pr-3',
+                  row.kind === 'exemption_strip' ? 'p-2' : cn('grid items-center pr-3', rowGridCols),
                   row.kind === 'domain' && 'min-h-[38px] bg-[#E8DEC9]/75',
                   (row.kind === 'group' || row.kind === 'mcp_group') && 'min-h-[44px]',
                   (row.kind === 'verb' || row.kind === 'mcp_tool') && 'min-h-[34px]',
@@ -413,13 +423,13 @@ export function ExplorerTree({
                       {row.kind === 'domain' && (
                         <div className="flex min-w-0 items-center gap-2">
                           <span className="truncate font-display text-[13px] uppercase tracking-[0.14em] text-text-primary">{row.domainLabel}</span>
-                          <span className="font-mono text-[11px] text-text-muted">{row.domainLeafCount ?? 0}</span>
+                          <span className="font-sans text-[11px] text-text-muted">{row.domainLeafCount ?? 0}</span>
                         </div>
                       )}
 
                       {row.kind === 'group' && row.group && (
                         <div className="min-w-0 flex-1 py-1">
-                          <div className="truncate font-mono text-[13px] text-text-primary">vox {row.group.name}</div>
+                          <div className="truncate font-sans text-[13px] font-semibold text-text-primary">vox {row.group.name}</div>
                           <div className="flex items-center gap-1 truncate text-[11px] text-text-muted">
                             {row.group.exemption && (
                               <>
@@ -439,7 +449,7 @@ export function ExplorerTree({
                                       e.stopPropagation();
                                       onExplain?.(row.group!.crateRowId!);
                                     }}
-                                    className="text-text-secondary underline-offset-2 hover:underline focus-visible:underline"
+                                    className="rounded-sm px-1 text-text-secondary underline-offset-2 hover:underline focus-visible:underline"
                                   >
                                     {row.group.crate}
                                     {row.group.layer !== null ? ` · L${row.group.layer}` : ''}
@@ -453,11 +463,16 @@ export function ExplorerTree({
                                 <span aria-hidden="true">·</span>
                               </>
                             )}
-                            <span>{row.group.verbCount} verbs</span>
-                            {row.group.summary && (
+                            {row.group.verbCount > 0 && (
+                              <span>
+                                {row.group.verbCount === 1 ? '1 verb' : `${row.group.verbCount} verbs`}
+                              </span>
+                            )}
+                            {row.group.summary &&
+                              row.group.summary.replace(/`/g, '').trim().toLowerCase() !== `cli operation vox ${row.group.name}`.toLowerCase() && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span className="truncate">{row.group.summary}</span>
+                                <span className="truncate">{row.group.summary.replace(/`/g, '')}</span>
                               </>
                             )}
                           </div>
@@ -467,21 +482,21 @@ export function ExplorerTree({
                       {row.kind === 'mcp_group' && row.mcpGroup && (
                         <div className="flex min-w-0 items-center gap-2">
                           <span className="truncate font-sans text-[13px] text-text-primary">MCP-only tools</span>
-                          <span className="font-mono text-[11px] text-text-muted">({row.mcpGroup.tools.length})</span>
+                          <span className="font-sans text-[11px] text-text-muted">({row.mcpGroup.tools.length})</span>
                         </div>
                       )}
 
                       {row.kind === 'verb' && row.verb && (
                         <div className="flex min-w-0 items-center gap-2 truncate">
-                          <span className="truncate font-mono text-[13px] text-text-secondary">{row.verb.cli}</span>
-                          {row.verb.summary && <span className="truncate text-[13px] text-text-muted">{row.verb.summary}</span>}
+                          <span className="truncate font-sans text-[13px] text-text-secondary">{row.verb.cli}</span>
+                          {row.verb.summary && <span className="truncate text-[13px] text-text-muted">{row.verb.summary.replace(/`/g, '')}</span>}
                         </div>
                       )}
 
                       {row.kind === 'mcp_tool' && row.mcpTool && (
                         <div className="flex min-w-0 items-center gap-2 truncate">
-                          <span className="truncate font-mono text-[13px] text-text-secondary">{row.mcpTool.mcp}</span>
-                          {row.mcpTool.summary && <span className="truncate text-[13px] text-text-muted">{row.mcpTool.summary}</span>}
+                          <span className="truncate font-sans text-[13px] text-text-secondary">{row.mcpTool.mcp}</span>
+                          {row.mcpTool.summary && <span className="truncate text-[13px] text-text-muted">{row.mcpTool.summary.replace(/`/g, '')}</span>}
                         </div>
                       )}
                     </div>

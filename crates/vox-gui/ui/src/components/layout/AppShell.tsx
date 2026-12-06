@@ -6,6 +6,7 @@ import { SurfaceScrollHost } from './SurfaceScrollHost';
 import { BreadcrumbBar } from './BreadcrumbBar';
 import { BottomStatusBar } from './BottomStatusBar';
 import type { ActiveRepoBadgeSummary } from './RepoSwitcherPill';
+import { surfaceDomainForView } from '../../lib/navigation';
 import { SurfaceErrorBoundary } from '../ui/ErrorBoundary';
 import type { DashboardData } from '../../types/dashboard';
 import type { PolicyBadge } from './Sidebar';
@@ -171,7 +172,12 @@ export function AppShell({
         />
 
         {/* data-view: stable hook for e2e to assert which surface is mounted (the workbench tab bar that used to expose this was removed in #460). */}
-        <main className="flex-1 flex flex-col min-w-0 relative" data-testid="active-surface" data-view={activeView}>
+        <main
+          className="flex-1 flex flex-col min-w-0 relative"
+          data-testid="active-surface"
+          data-view={activeView}
+          data-surface-domain={surfaceDomainForView(activeView)}
+        >
           {/* The page's one h1 (axe page-has-heading-one): surfaces carry section headings only, so a surface docked inside another cannot add a second. */}
           <h1 className="sr-only">{surfaceLabel}</h1>
           <div className={`${sidebarMode === 'hidden' ? 'pl-32 pr-4' : 'px-4'} pt-2.5 pb-0 transition-[padding] duration-200`}>

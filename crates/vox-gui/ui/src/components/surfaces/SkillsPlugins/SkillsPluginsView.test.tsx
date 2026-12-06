@@ -35,7 +35,7 @@ describe('SkillsPluginsView', () => {
 
   it('renders the Skills & Plugins heading', () => {
     render(<SkillsPluginsView pushToast={vi.fn()} />);
-    expect(screen.getByText(/Skills/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Skills & Plugins/ })).toBeTruthy();
   });
 
   it('every button carries an explicit type="button"', async () => {

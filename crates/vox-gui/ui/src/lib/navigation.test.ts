@@ -10,6 +10,8 @@ import {
   orderedChildren,
   labelForNavKey,
   childLabelFor,
+  surfaceDomainForView,
+  type ArchitecturalDomain,
 } from './navigation';
 import { SURFACE_REGISTRY } from '../generated/surfaceRegistry.generated';
 
@@ -137,5 +139,24 @@ describe('unchanged plumbing', () => {
   });
   it('breadcrumbsForView includes parent and child', () => {
     expect(breadcrumbsForView('console').map(c => c.key)).toEqual(['workspace', 'console']);
+  });
+});
+
+describe('surfaceDomainForView architectural domain mapping', () => {
+  it('partitions surfaces across all five architectural domains with forum fallback', () => {
+    const cases: Array<[string, ArchitecturalDomain]> = [
+      ['catalog', 'scriptorium'],
+      ['explorer', 'scriptorium'],
+      ['repository', 'foundry'],
+      ['harness-health', 'foundry'],
+      ['memory', 'library'],
+      ['models', 'observatory'],
+      ['settings', 'observatory'],
+      ['dashboard', 'forum'],
+      ['unknown-view', 'forum'],
+    ];
+    for (const [view, expected] of cases) {
+      expect(surfaceDomainForView(view)).toBe(expected);
+    }
   });
 });

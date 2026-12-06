@@ -352,7 +352,7 @@ export function Console({ pushToast, gamifyEnabled = false, initialAgentId = nul
 
   return (
     <div ref={consoleRootRef} className="flex h-full min-h-0 flex-col gap-1 min-[1100px]:gap-2 rounded-xl border border-brass/40 bg-bg-surface p-2 min-[1100px]:p-3" data-testid="console-root">
-      <RomanSurfaceHeader domainTag="WORKSPACE - CONSOLE" title="Warp Console & Terminal Bridge" subtitle="Interactive Warp-style block stream, multi-agent terminal tabs, and capability execution." waxSealBadge="CONSOLE READY" icon={<Icon.terminal className="size-5 text-text-primary" />} gauges={consoleGauges} className="max-[1099px]:py-1" />
+      <RomanSurfaceHeader domainTag="WORKSPACE · CONSOLE" title="Interactive Console" subtitle="Run commands, manage agent terminal tabs, and inspect live output." waxSealBadge="CONSOLE READY" icon={<Icon.terminal className="size-5 text-text-primary" />} gauges={consoleGauges} className="max-[1099px]:py-1" />
       <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="min-w-0 flex-1">
           <AgentStrip agents={agents} onOpen={(id) => setOpenAgentId(id)} />

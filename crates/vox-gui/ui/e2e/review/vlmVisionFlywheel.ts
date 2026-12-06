@@ -66,6 +66,12 @@ export function conceptArtPlateForSurface(surfaceId: string, activeTheme?: strin
   ) {
     return `${CONCEPT_ART_DIR}/v79-concept-openwiki-studio-${variant}.jpg`;
   }
+  if (id === 'catalog' || id === 'explorer' || id === 'skills') {
+    return `${CONCEPT_ART_DIR}/v100-concept-command-studio-${variant}.jpg`;
+  }
+  if (id === 'harness-health') {
+    return `${CONCEPT_ART_DIR}/v100-concept-fabrica-gatehouse-${variant}.jpg`;
+  }
   if (
     id.includes('vox-graph') || id.includes('vox-search') || id.includes('code-atlas') ||
     id.includes('repository') || id.includes('multirepo')
@@ -74,10 +80,10 @@ export function conceptArtPlateForSurface(surfaceId: string, activeTheme?: strin
   }
   if (
     id.includes('console') || id.includes('terminal') || id.includes('chat') ||
-    id.includes('catalog') || id.includes('mercatus') || id.includes('approvals') ||
+    id.includes('mercatus') || id.includes('approvals') ||
     id.includes('gsd') ||
     id.includes('policies') || id.includes('models') ||
-    id.includes('coderabbit') || id.includes('skills') || id.includes('settings') ||
+    id.includes('coderabbit') || id.includes('settings') ||
     id.includes('sub-agents')
   ) {
     return `${CONCEPT_ART_DIR}/v74-concept-bento-workbench-${variant}.jpg`;
@@ -174,6 +180,19 @@ export async function extractChromaticSpatialVisionSignals(
       const hasTerminalWell = wellBoxes.length > 0;
       const inWell = (px: number, py: number): boolean =>
         wellBoxes.some((b) => px >= b.x0 && px <= b.x1 && py >= b.y0 && py <= b.y1);
+      const navBoxes = Array.from(document.querySelectorAll('aside.vox-sidebar-shell'))
+        .filter(isVisibleEl)
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            x0: Math.floor((r.left / vw) * W),
+            y0: Math.floor((r.top / vh) * H),
+            x1: Math.ceil((r.right / vw) * W),
+            y1: Math.ceil((r.bottom / vh) * H),
+          };
+        });
+      const inNav = (px: number, py: number): boolean =>
+        navBoxes.some((b) => px >= b.x0 && px <= b.x1 && py >= b.y0 && py <= b.y1);
 
       const data = await decodeToRgba(sB64, 'image/png', W, H);
       const refData = await decodeToRgba(rB64, rMime, W, H);
@@ -194,7 +213,7 @@ export async function extractChromaticSpatialVisionSignals(
         histScreen[8 + Math.min(7, Math.floor(g / 32))] += 1;
         histScreen[16 + Math.min(7, Math.floor(b / 32))] += 1;
 
-        if (!insideTerminalWell && luma > 14) {
+        if (!insideTerminalWell && !inNav(px, py) && luma > 14) {
           nonVoid++;
           if (r >= 165 && g >= 150 && b >= 125 && r >= b - 4) {
             ivoryMarbleCount++;
@@ -356,9 +375,18 @@ export async function evaluateVlmSurfaceCritique(
     }
   }
 
-  // Q1: Daylight-aware Dual-Surface & Slate materiality (meanLuminance > 65 in Carrara/Travertine is canonical, never penalized)
+  const missingBackdrop = (dom.missingSurfaceBackdrop ?? 0) > 0;
+  const skyBlueClashes = dom.skyBlueBrassClashCount ?? 0;
+  const needsTerminalWell = ['catalog', 'repository', 'harness-health'].includes(surfaceId.toLowerCase());
+  const missingTerminalWell = needsTerminalWell && dom.hasRecessedTerminalWell === false;
+  const fontFamilies = dom.distinctFontFamilyCount ?? 2;
+  const fontSizes = dom.distinctFontSizeCount ?? 4;
+  const hardEdges = dom.hardUnbeveledEdgeCount ?? 0;
+  const jargonLeaks = dom.jargonLeakCount ?? 0;
+
+  // Q1: Daylight-aware Dual-Surface & Slate materiality + atmospheric backdrop coherence
   const marbleBonus = Math.min(0.18, visionSignals.ivoryMarbleLuminanceRatio * 1.6);
-  const dualWellBonus = hasTerminalWell ? 0.14 : 0;
+  const dualWellBonus = hasTerminalWell ? 0.12 : 0;
   const warmScore = isSlateTheme
     ? Math.min(
         0.99,
@@ -370,11 +398,17 @@ export async function evaluateVlmSurfaceCritique(
   const coldPenalty = isSlateTheme
     ? Math.min(0.25, (dom.digitalColorLeakCount ?? 0) * 0.05)
     : Math.min(0.45, visionSignals.coldDigitalSlateCyanRatio * 1.4 + (dom.digitalColorLeakCount ?? 0) * 0.05);
-  const q1Score = Number(Math.max(0.25, Math.min(0.99, warmScore - coldPenalty)).toFixed(4));
+  const backdropPenalty = missingBackdrop ? 0.14 : 0;
+  const clashPenalty = skyBlueClashes > 0 ? Math.min(0.18, skyBlueClashes * 0.06) : 0;
+  const q1Score = Number(Math.max(0.25, Math.min(0.99, warmScore - coldPenalty - backdropPenalty - clashPenalty)).toFixed(4));
   const q1Answer =
-    q1Score >= 0.82
-      ? `Calibrated ${activeTheme} materiality (${(visionSignals.ivoryMarbleLuminanceRatio * 100).toFixed(1)}% marble chrome, ${(visionSignals.warmRomanesquePaletteRatio * 100).toFixed(1)}% warm palette${hasTerminalWell ? ', Dual-Surface recessed terminal well' : ''}).`
-      : `Surface exhibits cold digital leaks (${(visionSignals.coldDigitalSlateCyanRatio * 100).toFixed(1)}% cold pixels, ${dom.digitalColorLeakCount ?? 0} leaks).`;
+    missingBackdrop
+      ? `Missing atmospheric architectural backdrop on <main> in ${activeTheme} mode.`
+      : skyBlueClashes > 0
+        ? `Found ${skyBlueClashes} sky-blue (#38bdf8) controls clashing with Roman brass mouldings.`
+        : q1Score >= 0.85
+          ? `Calibrated ${activeTheme} materiality (${(visionSignals.ivoryMarbleLuminanceRatio * 100).toFixed(1)}% marble chrome, ${(visionSignals.warmRomanesquePaletteRatio * 100).toFixed(1)}% warm palette${hasTerminalWell ? ', Dual-Surface recessed terminal well' : ''}).`
+          : `Surface exhibits cold digital leaks (${(visionSignals.coldDigitalSlateCyanRatio * 100).toFixed(1)}% cold pixels, ${dom.digitalColorLeakCount ?? 0} leaks).`;
 
   // Q2: Classical Header / Workspace Header Structure (Slate/High-Contrast hide classical marble pillars/frieze by design)
   const dupFriezePenalty = (visionSignals.friezeHeaderCount ?? 1) > 1 ? 0.22 : 0;
@@ -390,33 +424,44 @@ export async function evaluateVlmSurfaceCritique(
     (visionSignals.friezeHeaderCount ?? 1) > 1
       ? `Detected ${visionSignals.friezeHeaderCount} duplicate <RomanSurfaceHeader> banners stacked on the same surface.`
       : isSlateTheme
-        ? `Clean geometric ${activeTheme} header chrome rendered with ${visionSignals.romanOrnamentCount} semantic status accents.`
+        ? `Clean geometric ${activeTheme} header chrome rendered with ${visionSignals.romanOrnamentCount} semantic status accents (${dom.friezeBannerAsset || 'default'}).`
         : visionSignals.hasVisibleMarbleFrieze
-          ? `Scriptorium header chrome paired with ${visionSignals.flutedPillarCount} classical tablets/pillars and ${visionSignals.romanOrnamentCount} ornaments.`
+          ? `Scriptorium header chrome (${dom.friezeBannerAsset || 'default'}) paired with ${visionSignals.flutedPillarCount} classical tablets/pillars and ${visionSignals.romanOrnamentCount} ornaments.`
           : `Missing Plate 2 white Carrara marble bas-relief frieze header (<RomanSurfaceHeader>).`;
 
-  // Q3: Graphics & Surface Richness
+  // Q3: Graphics, Terminal Well & Surface Richness
   const skelPenalty = (dom.skeletonCount ?? 0) * 0.12;
   const unlitPenalty = dom.unlitLandmarkCount * 0.08;
   const coldQ3Penalty = isSlateTheme ? 0 : visionSignals.coldDigitalSlateCyanRatio * 0.5;
-  const q3Score = Number(Math.max(0.25, Math.min(0.99, 0.95 - skelPenalty - unlitPenalty - coldQ3Penalty)).toFixed(4));
+  const wellPenalty = missingTerminalWell ? 0.1 : 0;
+  const q3Score = Number(Math.max(0.25, Math.min(0.99, 0.96 - skelPenalty - unlitPenalty - coldQ3Penalty - wellPenalty)).toFixed(4));
   const q3Answer =
-    (dom.skeletonCount ?? 0) > 0
-      ? `Captured ${dom.skeletonCount} unhydrated loading skeleton bars.`
-      : `Crisp vector semiotics and surface chrome rendered with zero loading skeletons.`;
+    missingTerminalWell
+      ? `CLI surface ${surfaceId} lacks a recessed Dual-Surface terminal well ([data-terminal-well="true"]).`
+      : (dom.skeletonCount ?? 0) > 0
+        ? `Captured ${dom.skeletonCount} unhydrated loading skeleton bars.`
+        : `Crisp vector semiotics, atmospheric stone depth, and calibrated controls rendered with zero skeletons.`;
 
-  // Q4: Layout Density & Theme-Scoped Typography (terminal mono excluded via :not(.xterm) / [data-terminal-well])
+  // Q4: Layout Density, Type-Scale Cohesion & Soft Beveled Controls
   const backtickPenalty = (dom.rawBacktickCount ?? 0) * 0.08;
   const overlapPenalty = dom.overlappingControlPairs * 0.12;
   const dupPenalty = (dom.duplicateControlGroupCount ?? 0) * 0.08;
-  const fontPenalty = Math.max(0, (0.9 - (visionSignals.romanFontCoverageRatio ?? 1)) * 0.35);
+  const fontFamilyPenalty = fontFamilies > 2 ? Math.min(0.18, (fontFamilies - 2) * 0.07) : 0;
+  const fontSizePenalty = fontSizes > 5 ? Math.min(0.12, (fontSizes - 5) * 0.03) : 0;
+  const hardEdgePenalty = hardEdges > 0 ? Math.min(0.15, hardEdges * 0.025) : 0;
+  const fontCoveragePenalty = Math.max(0, (0.9 - (visionSignals.romanFontCoverageRatio ?? 1)) * 0.35);
+  const jargonPenalty = jargonLeaks > 0 ? Math.min(0.2, jargonLeaks * 0.06) : 0;
   const q4Score = Number(
-    Math.max(0.25, Math.min(0.99, 0.96 - backtickPenalty - overlapPenalty - dupPenalty - fontPenalty)).toFixed(4),
+    Math.max(0.25, Math.min(0.99, 0.96 - backtickPenalty - overlapPenalty - dupPenalty - fontCoveragePenalty - fontFamilyPenalty - fontSizePenalty - hardEdgePenalty - jargonPenalty)).toFixed(4),
   );
   const q4Answer =
-    (dom.rawBacktickCount ?? 0) > 0
+    jargonLeaks > 0
+      ? `Found ${jargonLeaks} opaque technical jargon or Latin label leaks on ${surfaceId}.`
+      : (dom.rawBacktickCount ?? 0) > 0
       ? `Found ${dom.rawBacktickCount} raw markdown backticks in button/heading labels.`
-      : `Controls cleanly clustered with ${((visionSignals.romanFontCoverageRatio ?? 1) * 100).toFixed(1)}% theme font coverage.`;
+      : fontFamilies > 2 || fontSizes > 5 || hardEdges > 0
+        ? `Typography/shape drift detected: ${fontFamilies} font families, ${fontSizes} font sizes, ${hardEdges} hard <5px edges.`
+        : `Cohesive 2-family type scale (${fontSizes} distinct sizes), zero hard unbeveled edges, and ${((visionSignals.romanFontCoverageRatio ?? 1) * 100).toFixed(1)}% theme font coverage.`;
 
   // Q5: Holistic Convergence (accounts for calibrated Dual-Surface terminal wells and High-Contrast AAA black/white)
   const cleanTerminalWell = hasTerminalWell && (dom.terminalContrastViolationCount ?? 0) === 0;
@@ -430,10 +475,10 @@ export async function evaluateVlmSurfaceCritique(
   const q5Answer = `Chromatic and structural convergence with ${referenceConceptArtPlate.split('/').pop()} is ${(q5Score * 100).toFixed(1)}% (histogram similarity ${(visionSignals.conceptArtHistogramSimilarity * 100).toFixed(1)}%).`;
 
   const vlmQueries: VlmVisualQueryAnswer[] = [
-    { id: 'q1_themingAndMateriality', question: 'Does the surface exhibit calibrated Scriptorium / Slate materiality with zero digital color leaks?', score: q1Score, answer: q1Answer },
-    { id: 'q2_classicalHeaderAndGauges', question: 'Does the surface feature clean theme-appropriate header architecture and ornaments?', score: q2Score, answer: q2Answer },
-    { id: 'q3_graphicsAndSimulatorRichness', question: 'Are graphics crisp and hydrated with zero loading skeletons?', score: q3Score, answer: q3Answer },
-    { id: 'q4_layoutDensityAndHierarchy', question: 'Is layout well-clustered with isolated terminal monospace and zero overlapping controls?', score: q4Score, answer: q4Answer },
+    { id: 'q1_themingAndMateriality', question: 'Does the surface exhibit calibrated Scriptorium / Slate materiality with atmospheric backdrop and zero palette clashes?', score: q1Score, answer: q1Answer },
+    { id: 'q2_classicalHeaderAndGauges', question: 'Does the surface feature domain-distinct header architecture and ornaments?', score: q2Score, answer: q2Answer },
+    { id: 'q3_graphicsAndSimulatorRichness', question: 'Are graphics crisp with calibrated Dual-Surface recessed terminal wells and zero skeletons?', score: q3Score, answer: q3Answer },
+    { id: 'q4_layoutDensityAndHierarchy', question: 'Is typography unified (<=2 families, <=5 sizes) with soft beveled controls and zero hard edges?', score: q4Score, answer: q4Answer },
     { id: 'q5_conceptArtConvergence', question: 'How closely does the rendered surface converge toward the paired Concept Art plate?', score: q5Score, answer: q5Answer },
   ];
 
@@ -448,6 +493,27 @@ export async function evaluateVlmSurfaceCritique(
     }, ${visionSignals.romanOrnamentCount} ornaments, ${(visionSignals.warmRomanesquePaletteRatio * 100).toFixed(1)}% warm palette vs ${(visionSignals.coldDigitalSlateCyanRatio * 100).toFixed(1)}% cold tones, and ${(visionSignals.conceptArtHistogramSimilarity * 100).toFixed(1)}% histogram similarity to ${referenceConceptArtPlate.split('/').pop()}.`;
 
   const actionableDirectives: string[] = [...(ledgerDirectives ?? [])];
+  if (jargonLeaks > 0) {
+    actionableDirectives.push(`Replace ${jargonLeaks} opaque technical jargon or Latin terms on ${surfaceId} with plain developer English.`);
+  }
+  if (missingBackdrop) {
+    actionableDirectives.push(`Restore atmospheric architectural stone backdrop image on <main> in ${activeTheme} mode.`);
+  }
+  if (skyBlueClashes > 0) {
+    actionableDirectives.push(`Eliminate ${skyBlueClashes} sky-blue (#38bdf8) controls clashing with warm brass frames on ${surfaceId}.`);
+  }
+  if (missingTerminalWell) {
+    actionableDirectives.push(`Wrap CLI preview/output stream on ${surfaceId} in a recessed obsidian terminal well ([data-terminal-well="true"]).`);
+  }
+  if (fontFamilies > 2) {
+    actionableDirectives.push(`Consolidate non-terminal typography on ${surfaceId} to <=2 font families (currently ${fontFamilies}).`);
+  }
+  if (fontSizes > 5) {
+    actionableDirectives.push(`Tighten font-size hierarchy on ${surfaceId} to <=5 sizes (currently ${fontSizes}).`);
+  }
+  if (hardEdges > 0) {
+    actionableDirectives.push(`Replace ${hardEdges} hard unbeveled (<5px radius) controls/cards on ${surfaceId} with soft beveled stone/brass tablets.`);
+  }
   if (!visionSignals.hasVisibleMarbleFrieze && !isSlateTheme && !hasTerminalWell) {
     actionableDirectives.push(`Add <RomanSurfaceHeader> with carved marble bas-relief frieze banner to ${surfaceId}.`);
   }

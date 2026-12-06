@@ -181,6 +181,36 @@ export function RomanSurfaceHeader({
 }: RomanSurfaceHeaderProps) {
   const HeadingTag = headingLevel === 2 ? 'h2' : 'h1';
   const tagUpper = domainTag.toUpperCase();
+  const friezeDomain: 'commands' | 'fabrica' | 'scientia' | 'compute' | 'imperium' =
+    tagUpper.includes('COMMAND') || tagUpper.includes('EXPLORER') || tagUpper.includes('SKILL')
+      ? 'commands'
+      : tagUpper.includes('WORKSPACE') ||
+          tagUpper.includes('REPOSITORY') ||
+          tagUpper.includes('DIAGNOSTICS') ||
+          tagUpper.includes('HARNESS') ||
+          tagUpper.includes('FABRIKA') ||
+          tagUpper.includes('FABRICA') ||
+          tagUpper.includes('QUALITY')
+        ? 'fabrica'
+        : tagUpper.includes('KNOWLEDGE') ||
+            tagUpper.includes('RESEARCH') ||
+            tagUpper.includes('MEMORY') ||
+            tagUpper.includes('PUBLICATION') ||
+            tagUpper.includes('FINDINGS') ||
+            tagUpper.includes('DISCOVERY')
+          ? 'scientia'
+          : tagUpper.includes('COMPUTE') ||
+              tagUpper.includes('MODEL') ||
+              tagUpper.includes('MARKET') ||
+              tagUpper.includes('MERCATUS') ||
+              tagUpper.includes('SYSTEM') ||
+              tagUpper.includes('SETTINGS') ||
+              tagUpper.includes('VOICE') ||
+              tagUpper.includes('SPEECH') ||
+              tagUpper.includes('TRAINING') ||
+              tagUpper.includes('NODES')
+            ? 'compute'
+            : 'imperium';
   const reliefVariant: 'column' | 'laurel' | 'rosette' | 'mosaic' =
     tagUpper.includes('KNOWLEDGE') || tagUpper.includes('EXPLORER')
       ? 'column'
@@ -202,6 +232,7 @@ export function RomanSurfaceHeader({
     <header
       data-roman-frieze="true"
       data-roman-frieze-relief="true"
+      data-frieze-domain={friezeDomain}
       className={`vox-roman-frieze-banner vox-animate-marble-sheen relative overflow-hidden rounded-xl border-2 border-[#C59B27] px-2.5 py-2.5 shadow-[0_6px_18px_rgba(120,83,18,0.22),inset_0_2px_0_rgba(255,255,255,0.92),inset_0_-2px_0_rgba(168,132,47,0.45)] ${className}`}
     >
       {/* Top & bottom burnished gold cornice fillets */}

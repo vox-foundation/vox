@@ -30,6 +30,7 @@ export const PARENT_CHILD_MAP: Record<string, { parent: string; child?: string }
   repository: { parent: 'workspace', child: 'repository' },
   browser: { parent: 'workspace', child: 'browser' },
   harness: { parent: 'workspace', child: 'harness' },
+  'harness-health': { parent: 'workspace', child: 'harness-health' },
   coderabbit: { parent: 'workspace', child: 'coderabbit' },
   // Commands.
   catalog: { parent: 'commands', child: 'catalog' },
@@ -122,12 +123,27 @@ export const WORKBENCH_DOMAINS = [
 
 export type TopLevelView = typeof TOP_LEVEL_VIEWS[number];
 
+export type ArchitecturalDomain = 'forum' | 'library' | 'foundry' | 'scriptorium' | 'observatory';
+
+/**
+ * Partition every registered surface into one of 5 architectural room domains
+ * so each domain receives matching room backdrops and sculpted header friezes.
+ */
+export function surfaceDomainForView(viewKey: string): ArchitecturalDomain {
+  const { parent } = resolveNavigation(viewKey);
+  if (parent === 'commands' || parent === 'explorer') return 'scriptorium';
+  if (parent === 'workspace') return 'foundry';
+  if (parent === 'knowledge') return 'library';
+  if (parent === 'compute' || parent === 'mercatus' || parent === 'settings') return 'observatory';
+  return 'forum';
+}
+
 /** Sub-tab display order per parent (registry rows are alphabetical; UI order is intent order). */
 export const CHILD_ORDER_BY_PARENT: Record<string, string[]> = {
   runs: ['approvals', 'needs-you', 'runs', 'policies'],
   agents: ['dashboard', 'gsd', 'flow', 'tasks', 'mesh', 'sub-agents'],
   knowledge: ['memory', 'scientia', 'research', 'activity', 'publications', 'vox-search'],
-  workspace: ['console', 'repository', 'browser', 'harness', 'coderabbit'],
+  workspace: ['console', 'repository', 'browser', 'harness', 'harness-health', 'coderabbit'],
   commands: ['catalog', 'skills'],
   compute: ['models', 'mens', 'populi', 'oratio'],
   settings: ['settings', 'gamify'],

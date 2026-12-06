@@ -479,7 +479,7 @@ export function Dashboard({
           <div className="flex items-center gap-2 min-w-0">
             <span className="size-2 rounded-full bg-[#8C6825] shrink-0" aria-hidden="true" />
             <p className="font-display text-[11px] font-bold uppercase tracking-wider text-[#1C140C] shrink-0">Mission Control</p>
-            <span className="text-[11px] font-medium text-[#4A381D] truncate">Dispatch new work or adjust posture in the Loquela composer.</span>
+            <span className="text-[11px] font-medium text-[#4A381D] truncate">Dispatch new work or adjust settings in the Chat composer.</span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {customizeMode && (
@@ -631,19 +631,15 @@ export function Dashboard({
       <div className="mx-5 mb-2.5 rounded-xl border-2 border-[#C59B27] bg-bg-surface shadow-[0_10px_28px_rgba(0,0,0,0.25)] overflow-hidden">
         <div
           data-roman-frieze="true"
-          style={{
-            backgroundImage:
-              'linear-gradient(115deg, rgba(255,252,245,0) 35%, rgba(255,248,225,0.48) 50%, rgba(255,252,245,0) 65%), linear-gradient(90deg, rgba(246,240,229,0.88) 0%, rgba(238,229,212,0.74) 48%, rgba(246,240,229,0.88) 100%), url(/assets/romanesque/white-marble-frieze-banner.jpg)',
-            backgroundSize: '240% 100%, 100% 100%, cover',
-            backgroundPosition: 'center',
-          }}
-          className="vox-animate-marble-sheen flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-xs border-b-2 border-[#C59B27]"
+          data-roman-frieze-relief="true"
+          data-frieze-domain="imperium"
+          className="vox-roman-frieze-banner vox-animate-marble-sheen flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-xs border-b-2 border-[#C59B27]"
         >
           <div className="flex items-center gap-2 min-w-0">
             <RomanMedallion active size="sm">
               <Icon.romanColumn className="size-3.5 text-[#FFF8E7]" aria-hidden="true" />
             </RomanMedallion>
-            <span className="font-display text-[11px] font-bold text-[#1C140C] uppercase tracking-[0.14em] truncate">
+            <span className="font-display text-[11px] font-bold text-text-primary uppercase tracking-[0.14em] truncate">
               Workspace Architecture Map
             </span>
             <span className="hidden sm:inline-block rounded border border-[#785312] bg-linear-to-b from-[#F2D67B] via-[#D4AF37] to-[#9A741C] px-2 py-0.5 font-display text-[9px] font-bold text-[#1A1205]">
@@ -660,7 +656,7 @@ export function Dashboard({
               <button
                 type="button"
                 onClick={() => onNavigate?.('vox-harness-river')}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#5B6B24] bg-bg-elevated px-2.5 py-1 font-display text-[10px] uppercase tracking-wider text-text-primary transition hover:border-[#8FA339]"
+                className="vox-brass-plaque-btn inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-display text-[11px] uppercase tracking-wider transition"
               >
                 <Icon.aqueductArch className="size-3" aria-hidden="true" />
                 <span>Pipeline Cascade</span>
@@ -675,9 +671,9 @@ export function Dashboard({
               <button
                 type="button"
                 onClick={() => onNavigate?.('vox-Ludus-view')}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#D4AF37]/60 bg-bg-elevated px-2.5 py-1 font-display text-[10px] font-semibold uppercase tracking-wider text-text-primary transition hover:border-[#D4AF37]"
+                className="vox-brass-plaque-btn inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-wider transition"
               >
-                <Icon.astrolabeRadar className="size-3 text-brass" aria-hidden="true" />
+                <Icon.astrolabeRadar className="size-3" aria-hidden="true" />
                 <span>Full-Screen Map</span>
               </button>
             </RomanTooltip>
@@ -690,7 +686,7 @@ export function Dashboard({
               <button
                 type="button"
                 onClick={() => setSandboxCollapsed(!sandboxCollapsed)}
-                className="rounded-md border border-[#D4AF37]/30 bg-bg-elevated px-2.5 py-1 font-display text-[10px] uppercase tracking-wider text-text-secondary hover:border-[#D4AF37] hover:text-text-primary"
+                className="vox-brass-plaque-btn rounded-md px-2.5 py-1 font-display text-[11px] uppercase tracking-wider transition"
               >
                 {sandboxCollapsed ? 'Expand' : 'Collapse'}
               </button>

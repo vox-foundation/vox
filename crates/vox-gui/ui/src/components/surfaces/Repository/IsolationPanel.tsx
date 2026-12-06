@@ -86,31 +86,33 @@ export function IsolationPanel({ status, onSetDefault, busy, unavailableNote }: 
         {agents.length === 0 ? (
           <p className="text-xs text-text-muted">No per-agent overrides.</p>
         ) : (
-          <table className="w-full text-left text-xs text-text-secondary">
-            <thead className="text-text-muted">
-              <tr>
-                <th className="py-1 pl-3 pr-4">Agent</th>
-                <th className="py-1">Strategy</th>
-              </tr>
-            </thead>
-            <tbody>
-              {agents.map((row) => (
-                <tr key={row.agentId} className="border-t border-border-subtle">
-                  <td className="py-1 pl-3 pr-4 font-mono">A-{row.agentId}</td>
-                  <td className="py-1">{strategyLabel(row.strategy)}</td>
+          <div className="overflow-x-auto px-1">
+            <table className="w-full text-left text-xs text-text-secondary">
+              <thead className="text-text-muted">
+                <tr>
+                  <th className="py-1.5 pl-3 pr-4">Agent</th>
+                  <th className="py-1.5 pr-2">Strategy</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {agents.map((row) => (
+                  <tr key={row.agentId} className="border-t border-border-subtle">
+                    <td className="py-1.5 pl-3 pr-4 font-sans">A-{row.agentId}</td>
+                    <td className="py-1.5 pr-2">{strategyLabel(row.strategy)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
       <div>
         <h4 className="mb-1 text-xs text-text-muted">Active conflicts</h4>
         {conflicts.length === 0 ? (
-          <p className="text-xs text-emerald-300/80">No active conflicts</p>
+          <p className="text-xs text-status-ok">No active conflicts</p>
         ) : (
-          <ul className="space-y-1 text-xs text-rose-300">
+          <ul className="space-y-1 text-xs text-status-error">
             {conflicts.map((c) => (
               <li key={c.id} className="font-mono break-all">
                 {c.path} <span className="text-text-muted">— agents {c.sides.join(', ')}</span>
@@ -141,7 +143,7 @@ export function IsolationPanel({ status, onSetDefault, busy, unavailableNote }: 
                 if (pending) onSetDefault?.(pending);
                 setPending(null);
               }}
-              className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-sm text-rose-200 hover:bg-rose-500/20"
+              className="rounded-lg border border-status-error/40 bg-status-error/10 px-3 py-1.5 text-sm text-status-error hover:bg-status-error/20"
             >
               Change strategy
             </Button>
