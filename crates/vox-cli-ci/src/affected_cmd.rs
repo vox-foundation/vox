@@ -7,8 +7,190 @@ pub struct CrateGraph {
     pub crates: BTreeMap<String, Vec<String>>,
 }
 
+fn pkg_feature_map(pkg: &serde_json::Value) -> BTreeMap<&str, Vec<&str>> {
+    let mut out = BTreeMap::new();
+    if let Some(obj) = pkg["features"].as_object() {
+        for (fname, items) in obj {
+            let vals = items
+                .as_array()
+                .map(|arr| arr.iter().filter_map(|v| v.as_str()).collect())
+                .unwrap_or_default();
+            out.insert(fname.as_str(), vals);
+        }
+    }
+    out
+}
+
+fn pkg_dep_by_key(pkg: &serde_json::Value) -> BTreeMap<&str, &serde_json::Value> {
+    let mut out = BTreeMap::new();
+    if let Some(deps) = pkg["dependencies"].as_array() {
+        for d in deps {
+            let key = d["rename"].as_str().or_else(|| d["name"].as_str());
+            if let Some(k) = key {
+                out.insert(k, d);
+            }
+        }
+    }
+    out
+}
+
+fn active_dep_keys_for_pkg<'a>(
+    dep_by_key: &BTreeMap<&'a str, &'a serde_json::Value>,
+    feats: &BTreeMap<&str, Vec<&'a str>>,
+    enabled: &BTreeSet<String>,
+) -> BTreeSet<&'a str> {
+    let mut active: BTreeSet<&str> = dep_by_key
+        .iter()
+        .filter(|(_, d)| !d["optional"].as_bool().unwrap_or(false))
+        .map(|(&k, _)| k)
+        .collect();
+    for f in enabled {
+        if let Some(items) = feats.get(f.as_str()) {
+            for item in items {
+                if let Some(dep_name) = item.strip_prefix("dep:") {
+                    active.insert(dep_name);
+                } else if let Some((dep_part, _)) = item.split_once('/') {
+                    if !dep_part.ends_with('?') {
+                        active.insert(dep_part);
+                    }
+                } else if dep_by_key.contains_key(*item) {
+                    active.insert(*item);
+                }
+            }
+        }
+    }
+    active
+}
+
+fn graph_from_no_deps(meta: &serde_json::Value) -> CrateGraph {
+    let empty_vec = vec![];
+    let packages = meta["packages"].as_array().unwrap_or(&empty_vec);
+    let pkgs_by_name: BTreeMap<&str, &serde_json::Value> = packages
+        .iter()
+        .filter_map(|p| p["name"].as_str().map(|n| (n, p)))
+        .collect();
+
+    let mut enabled_features: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for (&name, &p) in &pkgs_by_name {
+        let mut set = BTreeSet::new();
+        if p["features"]["default"].is_array() {
+            set.insert("default".to_string());
+        }
+        enabled_features.insert(name.to_string(), set);
+    }
+
+    loop {
+        let mut changed = false;
+        for (&name, &p) in &pkgs_by_name {
+            let feats = pkg_feature_map(p);
+            let snapshot: Vec<String> = enabled_features
+                .get(name)
+                .map(|s| s.iter().cloned().collect())
+                .unwrap_or_default();
+            for f in &snapshot {
+                if let Some(items) = feats.get(f.as_str()) {
+                    for item in items {
+                        if !item.contains('/')
+                            && !item.starts_with("dep:")
+                            && feats.contains_key(*item)
+                            && let Some(set) = enabled_features.get_mut(name)
+                            && set.insert((*item).to_string())
+                        {
+                            changed = true;
+                        }
+                    }
+                }
+            }
+
+            let dep_by_key = pkg_dep_by_key(p);
+            let current_enabled = enabled_features.get(name).cloned().unwrap_or_default();
+            let active_keys = active_dep_keys_for_pkg(&dep_by_key, &feats, &current_enabled);
+
+            for key in &active_keys {
+                let Some(d) = dep_by_key.get(key).copied() else {
+                    continue;
+                };
+                let Some(target) = d["name"].as_str() else {
+                    continue;
+                };
+                let Some(&target_pkg) = pkgs_by_name.get(target) else {
+                    continue;
+                };
+                if d["uses_default_features"].as_bool().unwrap_or(true)
+                    && target_pkg["features"]["default"].is_array()
+                    && let Some(tset) = enabled_features.get_mut(target)
+                    && tset.insert("default".to_string())
+                {
+                    changed = true;
+                }
+                if let Some(df_arr) = d["features"].as_array() {
+                    for df in df_arr.iter().filter_map(|v| v.as_str()) {
+                        if let Some(tset) = enabled_features.get_mut(target)
+                            && tset.insert(df.to_string())
+                        {
+                            changed = true;
+                        }
+                    }
+                }
+            }
+
+            for f in &current_enabled {
+                if let Some(items) = feats.get(f.as_str()) {
+                    for item in items {
+                        let Some((dep_part, feat_part)) = item.split_once('/') else {
+                            continue;
+                        };
+                        let dep_key = dep_part.strip_suffix('?').unwrap_or(dep_part);
+                        if !active_keys.contains(dep_key) {
+                            continue;
+                        }
+                        let Some(target) = dep_by_key.get(dep_key).and_then(|d| d["name"].as_str())
+                        else {
+                            continue;
+                        };
+                        if pkgs_by_name.contains_key(target)
+                            && let Some(tset) = enabled_features.get_mut(target)
+                            && tset.insert(feat_part.to_string())
+                        {
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    let mut crates = BTreeMap::new();
+    for (&name, &p) in &pkgs_by_name {
+        let feats = pkg_feature_map(p);
+        let dep_by_key = pkg_dep_by_key(p);
+        let current_enabled = enabled_features.get(name).cloned().unwrap_or_default();
+        let active_keys = active_dep_keys_for_pkg(&dep_by_key, &feats, &current_enabled);
+        let mut deps: Vec<String> = active_keys
+            .into_iter()
+            .filter_map(|k| dep_by_key.get(k).and_then(|d| d["name"].as_str()))
+            .filter(|dep_name| pkgs_by_name.contains_key(*dep_name))
+            .map(String::from)
+            .collect();
+        deps.sort();
+        deps.dedup();
+        crates.insert(name.to_string(), deps);
+    }
+
+    CrateGraph {
+        schema_version: 1,
+        crates,
+    }
+}
+
 pub fn graph_from_metadata(meta: &serde_json::Value) -> CrateGraph {
     let empty_vec = vec![];
+    let Some(resolve_nodes) = meta["resolve"]["nodes"].as_array() else {
+        return graph_from_no_deps(meta);
+    };
     let members: std::collections::BTreeSet<String> = meta["workspace_members"]
         .as_array()
         .unwrap_or(&empty_vec)
@@ -22,7 +204,7 @@ pub fn graph_from_metadata(meta: &serde_json::Value) -> CrateGraph {
         }
     }
     let mut crates: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for node in meta["resolve"]["nodes"].as_array().unwrap_or(&empty_vec) {
+    for node in resolve_nodes {
         let id = node["id"].as_str().unwrap_or("");
         if !members.contains(id) {
             continue;
@@ -49,19 +231,37 @@ pub fn graph_from_metadata(meta: &serde_json::Value) -> CrateGraph {
     }
 }
 
-pub fn regen_graph(out_path: &std::path::Path) -> Result<(), String> {
-    let output = std::process::Command::new("cargo")
-        .args(["metadata", "--format-version", "1"])
-        .output()
-        .map_err(|e| format!("cargo metadata: {e}"))?;
+fn workspace_metadata_no_deps(target_file: &std::path::Path) -> Result<serde_json::Value, String> {
+    let manifest_path = target_file
+        .parent()
+        .and_then(|p| p.parent())
+        .and_then(|p| p.parent())
+        .map(|p| {
+            if p.as_os_str().is_empty() {
+                std::path::PathBuf::from("Cargo.toml")
+            } else {
+                p.join("Cargo.toml")
+            }
+        })
+        .filter(|m| m.is_file());
+    let mut cmd = std::process::Command::new("cargo");
+    cmd.args(["metadata", "--no-deps", "--format-version", "1"]);
+    if let Some(m) = &manifest_path {
+        cmd.arg("--manifest-path").arg(m);
+    }
+    let output = cmd.output().map_err(|e| format!("cargo metadata: {e}"))?;
     if !output.status.success() {
         return Err(format!(
-            "cargo metadata failed: {}",
-            String::from_utf8_lossy(&output.stderr)
+            "cargo metadata failed ({}): {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
-    let meta: serde_json::Value =
-        serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())?;
+    serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())
+}
+
+pub fn regen_graph(out_path: &std::path::Path) -> Result<(), String> {
+    let meta = workspace_metadata_no_deps(out_path)?;
     let graph = graph_from_metadata(&meta);
     let json = serde_json::to_string_pretty(&graph).map_err(|e| e.to_string())? + "\n";
     std::fs::create_dir_all(out_path.parent().unwrap_or(std::path::Path::new("."))).ok();
@@ -70,12 +270,7 @@ pub fn regen_graph(out_path: &std::path::Path) -> Result<(), String> {
 }
 
 pub fn check_graph(committed: &std::path::Path) -> Result<(), String> {
-    let output = std::process::Command::new("cargo")
-        .args(["metadata", "--format-version", "1"])
-        .output()
-        .map_err(|e| e.to_string())?;
-    let meta: serde_json::Value =
-        serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())?;
+    let meta = workspace_metadata_no_deps(committed)?;
     let fresh = serde_json::to_string_pretty(&graph_from_metadata(&meta))
         .map_err(|e| e.to_string())?
         + "\n";
@@ -514,5 +709,15 @@ mod tests {
             String::new(),
         ]);
         assert_eq!(code, 0);
+    }
+
+    #[test]
+    fn check_graph_matches_committed_contract_offline() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .canonicalize()
+            .expect("repo root");
+        super::check_graph(&root.join("contracts/ci/crate-graph.v1.json"))
+            .expect("no-deps graph matches committed crate-graph.v1.json");
     }
 }
