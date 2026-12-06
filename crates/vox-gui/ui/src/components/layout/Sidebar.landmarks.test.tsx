@@ -25,7 +25,7 @@ const baseProps = {
   onOpenTab: vi.fn(),
   agentsCount: 2,
   data: { agents: [], stream: [], alerts: [], skills: [], peers: [], kpis: {} as any, contextChips: [] },
-  mode: 'default' as const,
+  mode: 'full' as const,
   setMode: vi.fn(),
   pushToast: vi.fn(),
   appVersion: '0.6.0',

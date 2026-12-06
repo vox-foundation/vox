@@ -16,7 +16,7 @@ vi.mock('../../generated/surfaceRegistry.generated', () => ({
   ],
 }));
 
-import { Sidebar } from './Sidebar';
+import { Sidebar, normalizeSidebarMode } from './Sidebar';
 import { LanguageProvider } from '../../hooks/useLanguage';
 
 const baseProps = {
@@ -33,7 +33,7 @@ const baseProps = {
     kpis: {} as any,
     contextChips: [],
   },
-  mode: 'default' as const,
+  mode: 'full' as const,
   setMode: vi.fn(),
   pushToast: vi.fn(),
   appVersion: '0.6.0',
@@ -161,25 +161,31 @@ describe('Sidebar accordion (default and wide modes)', () => {
     window.localStorage.clear();
   });
 
-  it('expands the parent containing the active view in wide mode', () => {
-    renderSidebar({ view: 'flow', mode: 'wide' });
+  it('expands the parent containing the active view in full mode', () => {
+    renderSidebar({ view: 'flow', mode: 'full' });
     expect(screen.getByRole('button', { name: /^flow$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^tasks$/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^policies$/i })).not.toBeInTheDocument();
   });
 
-  it('expands the parent containing the active view in default mode as well', () => {
-    renderSidebar({ view: 'flow', mode: 'default' });
-    expect(screen.getByRole('button', { name: /^flow$/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^tasks$/i })).toBeInTheDocument();
+  it('normalizes legacy sidebar modes (hidden -> rail, default/wide -> full)', () => {
+    expect(normalizeSidebarMode('hidden')).toBe('rail');
+    expect(normalizeSidebarMode(JSON.stringify('hidden'))).toBe('rail');
+    expect(normalizeSidebarMode('default')).toBe('full');
+    expect(normalizeSidebarMode('wide')).toBe('full');
+    expect(normalizeSidebarMode(JSON.stringify('wide'))).toBe('full');
+    expect(normalizeSidebarMode('rail')).toBe('rail');
+    expect(normalizeSidebarMode('full')).toBe('full');
+    expect(normalizeSidebarMode('unknown')).toBe('full');
+    expect(normalizeSidebarMode(undefined)).toBe('full');
   });
 
   it('names the runs child "Runs" under the "Review" parent, in the active language', () => {
-    renderSidebar({ view: 'runs', mode: 'wide' });
+    renderSidebar({ view: 'runs', mode: 'full' });
     expect(screen.getByRole('button', { name: /^runs$/i })).toBeInTheDocument();
     cleanup();
     window.localStorage.setItem('vox.lang', 'la');
-    renderSidebar({ view: 'runs', mode: 'wide' });
+    renderSidebar({ view: 'runs', mode: 'full' });
     expect(screen.getByRole('button', { name: /^cursus$/i })).toBeInTheDocument();
   });
 
@@ -205,7 +211,7 @@ describe('Sidebar accordion (default and wide modes)', () => {
 
   it('clicking a child calls onOpenTab with that child key', () => {
     const onOpenTab = vi.fn();
-    renderSidebar({ view: 'flow', mode: 'wide', onOpenTab });
+    renderSidebar({ view: 'flow', mode: 'full', onOpenTab });
     fireEvent.click(screen.getByRole('button', { name: /^tasks$/i }));
     expect(onOpenTab).toHaveBeenCalledWith('tasks');
   });
@@ -213,7 +219,7 @@ describe('Sidebar accordion (default and wide modes)', () => {
   it('the peek chevron expands a parent without navigating (does not call onOpenParent/onOpenTab)', () => {
     const onOpenParent = vi.fn();
     const onOpenTab = vi.fn();
-    renderSidebar({ view: 'flow', mode: 'wide', onOpenParent, onOpenTab });
+    renderSidebar({ view: 'flow', mode: 'full', onOpenParent, onOpenTab });
     fireEvent.click(screen.getByRole('button', { name: /expand knowledge/i }));
     expect(onOpenParent).not.toHaveBeenCalled();
     expect(onOpenTab).not.toHaveBeenCalled();
@@ -222,7 +228,7 @@ describe('Sidebar accordion (default and wide modes)', () => {
   });
 
   it('clicking the active parent\'s own chevron collapses its default-expanded children', () => {
-    renderSidebar({ view: 'flow', mode: 'wide' });
+    renderSidebar({ view: 'flow', mode: 'full' });
     expect(screen.getByRole('button', { name: /^tasks$/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /collapse agents/i }));
     expect(screen.queryByRole('button', { name: /^tasks$/i })).not.toBeInTheDocument();
@@ -244,10 +250,10 @@ describe('Sidebar chat sessions section (Task 9)', () => {
     message_count: 1, conversation_id: 1, repository_id: 'repo-a', ...overrides,
   });
 
-  it('renders SessionSidebarSection (not the generic static children list) when the chat parent is expanded in wide mode and chatSessions is provided', () => {
+  it('renders SessionSidebarSection (not the generic static children list) when the chat parent is expanded in full mode and chatSessions is provided', () => {
     renderSidebar({
       view: 'chat',
-      mode: 'wide',
+      mode: 'full',
       chatSessions: [chatSession()],
       activeSessionId: 's1',
     });
@@ -259,7 +265,7 @@ describe('Sidebar chat sessions section (Task 9)', () => {
   });
 
   it('does not render the session section when chatSessions is not provided, even with the chat parent expanded', () => {
-    renderSidebar({ view: 'chat', mode: 'wide' });
+    renderSidebar({ view: 'chat', mode: 'full' });
     expect(screen.queryByRole('button', { name: /new session/i })).not.toBeInTheDocument();
   });
 
@@ -267,7 +273,7 @@ describe('Sidebar chat sessions section (Task 9)', () => {
     const onSessionChange = vi.fn();
     renderSidebar({
       view: 'chat',
-      mode: 'wide',
+      mode: 'full',
       chatSessions: [chatSession({ session_id: 's1', title: 'First chat' })],
       activeSessionId: null,
       onSessionChange,
@@ -305,7 +311,7 @@ describe('Sidebar remote gating', () => {
         <StaticBackendStatusProvider
           status={{ mode: 'remote', url: 'https://vox.lan:3921/', profile: null, surfaces: [{ surface: 'dashboard', available: true, reason: null }] }}
         >
-          <Sidebar {...baseProps} mode="wide" view="dashboard" />
+          <Sidebar {...baseProps} mode="full" view="dashboard" />
         </StaticBackendStatusProvider>
       </LanguageProvider>,
     );
@@ -315,39 +321,94 @@ describe('Sidebar remote gating', () => {
   });
 });
 
-describe('Sidebar hide and restore button', () => {
+describe('Sidebar Gigme toggle, never-hidden, and drag/keyboard separator', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     Element.prototype.scrollIntoView = vi.fn();
     window.localStorage.clear();
   });
 
-  it('hides the sidebar completely when Hide sidebar button is clicked and restores it via Show sidebar button', () => {
+  it('omits hide/restore buttons and toggles full <-> rail via the single Gigme header button', () => {
     const setMode = vi.fn();
-    renderSidebar({ mode: 'default', setMode });
+    const { rerender } = renderSidebar({ mode: 'full', setMode });
 
-    const hideBtn = screen.getByTestId('sidebar-hide-button');
-    expect(hideBtn).toHaveAttribute('aria-label', 'Hide sidebar');
-    expect(hideBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByTestId('sidebar-hide-button')).toBeNull();
+    expect(screen.queryByTestId('sidebar-restore-button')).toBeNull();
 
-    fireEvent.click(hideBtn);
-    expect(setMode).toHaveBeenCalledWith('hidden');
+    const toggleBtn = screen.getByTestId('sidebar-toggle-button');
+    expect(toggleBtn).toHaveAttribute('aria-label', 'Collapse navigation sidebar');
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(toggleBtn);
+    expect(setMode).toHaveBeenCalledWith('rail');
 
-    const aside = screen.getByRole('complementary', { name: 'Sidebar' });
-    expect(aside).toHaveAttribute('data-sidebar-hidden', 'true');
-    expect(screen.queryByRole('navigation', { name: 'Primary navigation' })).toBeNull();
+    rerender(
+      <LanguageProvider>
+        <Sidebar {...baseProps} mode="rail" setMode={setMode} />
+      </LanguageProvider>,
+    );
+    const expandBtn = screen.getByTestId('sidebar-toggle-button');
+    expect(expandBtn).toHaveAttribute('aria-label', 'Expand navigation sidebar');
+    expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(expandBtn);
+    expect(setMode).toHaveBeenCalledWith('full');
+  });
 
-    const restoreBtn = screen.getByTestId('sidebar-restore-button');
-    expect(restoreBtn).toHaveAttribute('aria-label', 'Show sidebar');
-    expect(restoreBtn).toHaveAttribute('aria-expanded', 'false');
+  it('exposes accessible separator attributes, double-click toggle, and keyboard resizing', () => {
+    const setMode = vi.fn();
+    renderSidebar({ mode: 'full', setMode });
 
-    fireEvent.click(restoreBtn);
-    expect(setMode).toHaveBeenCalledWith('default');
-    expect(screen.getByRole('navigation', { name: 'Primary navigation' })).toBeInTheDocument();
+    const sep = screen.getByRole('separator', { name: 'Resize navigation sidebar' });
+    expect(sep).toHaveAttribute('aria-valuemin', '56');
+    expect(sep).toHaveAttribute('aria-valuemax', '220');
+    expect(sep).toHaveAttribute('aria-valuenow', '220');
+
+    fireEvent.doubleClick(sep);
+    expect(setMode).toHaveBeenLastCalledWith('rail');
+
+    fireEvent.keyDown(sep, { key: 'ArrowLeft' });
+    expect(setMode).toHaveBeenLastCalledWith('rail');
+
+    fireEvent.keyDown(sep, { key: 'ArrowRight' });
+    expect(setMode).toHaveBeenLastCalledWith('full');
+
+    fireEvent.keyDown(sep, { key: 'Enter' });
+    expect(setMode).toHaveBeenLastCalledWith('rail');
+
+    fireEvent.keyDown(sep, { key: ' ' });
+    expect(setMode).toHaveBeenLastCalledWith('rail');
+  });
+
+  it('snaps to rail or full on pointer drag release across the 138px midpoint', () => {
+    const setMode = vi.fn();
+    const { rerender } = renderSidebar({ mode: 'full', setMode });
+    const sep = screen.getByTestId('sidebar-resize-handle');
+
+    // Drag full (220px) left by 140px -> 80px (< 138px) => snaps to rail
+    fireEvent.pointerDown(sep, { button: 0, clientX: 220, pointerId: 1 });
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 80 }));
+    fireEvent(window, new MouseEvent('pointerup', { clientX: 80 }));
+    expect(setMode).toHaveBeenLastCalledWith('rail');
+
+    // Short drag left by 20px -> 200px (>= 138px) => stays full
+    fireEvent.pointerDown(sep, { button: 0, clientX: 220, pointerId: 2 });
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 200 }));
+    fireEvent(window, new MouseEvent('pointerup', { clientX: 200 }));
+    expect(setMode).toHaveBeenLastCalledWith('full');
+
+    // Drag rail (56px) right by 140px -> 196px (>= 138px) => snaps to full
+    rerender(
+      <LanguageProvider>
+        <Sidebar {...baseProps} mode="rail" setMode={setMode} />
+      </LanguageProvider>,
+    );
+    fireEvent.pointerDown(screen.getByTestId('sidebar-resize-handle'), { button: 0, clientX: 56, pointerId: 3 });
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 196 }));
+    fireEvent(window, new MouseEvent('pointerup', { clientX: 196 }));
+    expect(setMode).toHaveBeenLastCalledWith('full');
   });
 
   it('groups top-level navigation under the 5 v4.0 domain headers and collapses non-chat child list visually by default (NAV-CONSOLIDATE-01..02)', () => {
-    renderSidebar({ mode: 'default', view: 'dashboard' });
+    renderSidebar({ mode: 'full', view: 'dashboard' });
     expect(screen.getByTestId('sidebar-domain-group-operate-chat')).toBeInTheDocument();
     expect(screen.getByTestId('sidebar-domain-group-agents-runs')).toBeInTheDocument();
     expect(screen.getByTestId('sidebar-domain-group-workspace')).toBeInTheDocument();
