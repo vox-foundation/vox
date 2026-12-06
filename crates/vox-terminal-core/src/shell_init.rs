@@ -681,22 +681,39 @@ if (-not $global:__VoxOsc633Loaded) {
     return $out
   }
 
-  [Console]::Out.Write((& $function:global:prompt))
-  [Console]::Out.Flush()
-
   Import-Module PSReadLine -ErrorAction SilentlyContinue
+  $voxPsrlReady = $false
   if (Get-Module -Name PSReadLine) {
-    foreach ($chord in @('Enter', 'Ctrl+j')) {
-      Set-PSReadLineKeyHandler -Chord $chord -ScriptBlock {
-        $line = $null; $cursor = $null
-        [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
+    $voxAcceptLine = {
+      $line = $null; $cursor = $null
+      [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
+      $global:__VoxInExec = $true
+      $enc = $line -replace '\\','\x5c' -replace ';','\x3b' -replace "`r",'' -replace "`n",'\x0a'
+      [Console]::Write("$([char]27)]633;E;$enc$([char]7)$([char]27)]633;C$([char]7)")
+      [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
+    }
+    try {
+      foreach ($chord in @('Enter', 'Ctrl+j')) {
+        Set-PSReadLineKeyHandler -Chord $chord -ScriptBlock $voxAcceptLine
+      }
+      $voxPsrlReady = $true
+    } catch {}
+    try { Set-PSReadLineKeyHandler -Chord 'Ctrl+Enter' -ScriptBlock $voxAcceptLine } catch {}
+  }
+  if (-not $voxPsrlReady) {
+    function global:PSConsoleHostReadLine {
+      $line = [Console]::In.ReadLine()
+      if ($null -ne $line) {
         $global:__VoxInExec = $true
         $enc = $line -replace '\\','\x5c' -replace ';','\x3b' -replace "`r",'' -replace "`n",'\x0a'
         [Console]::Write("$([char]27)]633;E;$enc$([char]7)$([char]27)]633;C$([char]7)")
-        [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
       }
+      return $line
     }
   }
+
+  [Console]::Out.Write((& $function:global:prompt))
+  [Console]::Out.Flush()
 }
 "#;
 
@@ -974,6 +991,46 @@ mod tests {
         assert!(pwsh_argv.contains(&"-NoLogo".to_string()));
         assert!(pwsh_argv.contains(&"-NoExit".to_string()));
         assert!(pwsh_argv.contains(&"-File".to_string()));
+    }
+
+    #[test]
+    fn pwsh_shim_registers_psreadline_and_fallback_before_initial_prompt() {
+        let fake_home = tempfile::tempdir().expect("fake home");
+        let pwsh_shim = prepare_shell_command_with_dirs(
+            "pwsh",
+            None,
+            ShellInitDirs {
+                home_dir: Some(fake_home.path()),
+                nu_config_dir: None,
+            },
+        )
+        .unwrap();
+        let pwsh_dir = pwsh_shim.shim_dir.expect("pwsh tempdir");
+        let init_ps1 = fs::read_to_string(pwsh_dir.path().join("init.ps1")).expect("init.ps1");
+
+        let import_idx = init_ps1
+            .find("Import-Module PSReadLine -ErrorAction SilentlyContinue")
+            .expect("Import-Module PSReadLine");
+        let handler_idx = init_ps1
+            .find("Set-PSReadLineKeyHandler -Chord $chord")
+            .expect("Set-PSReadLineKeyHandler");
+        let fallback_idx = init_ps1
+            .find("function global:PSConsoleHostReadLine")
+            .expect("PSConsoleHostReadLine fallback");
+        let prompt_write_idx = init_ps1
+            .find("[Console]::Out.Write((& $function:global:prompt))")
+            .expect("initial prompt write");
+        let prompt_flush_idx = init_ps1
+            .find("[Console]::Out.Flush()")
+            .expect("initial prompt flush");
+
+        assert!(
+            import_idx < handler_idx
+                && handler_idx < fallback_idx
+                && fallback_idx < prompt_write_idx
+                && prompt_write_idx < prompt_flush_idx,
+            "PSReadLine + fallback registration must complete before initial 633;A/633;B prompt flush"
+        );
     }
 
     #[test]

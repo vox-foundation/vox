@@ -737,6 +737,51 @@ fn prepare_submit_entry(
     Ok((entry, security_level, has_osc633_pty))
 }
 
+pub(crate) fn pty_line_ending(shell_name: &str) -> &'static str {
+    if cfg!(windows) || matches!(shell_name, "pwsh" | "powershell") {
+        "\r"
+    } else {
+        "\n"
+    }
+}
+
+fn intent_uses_pty(entry: &Entry, line: &str) -> bool {
+    match classify(line) {
+        InputIntent::Command { .. } | InputIntent::Agent(_) => false,
+        InputIntent::StructuredShell(_) => entry.shell_name == "nu",
+        InputIntent::Shell(_) | InputIntent::VoxNative(_) => true,
+    }
+}
+
+#[derive(Clone, Copy)]
+enum PreDispatchWait {
+    None,
+    RunningBlock(BlockId),
+    InitialPrompt,
+}
+
+fn pre_dispatch_wait_kind(
+    entry: &Entry,
+    has_osc633_pty: bool,
+    line: &str,
+    origin: &BlockOrigin,
+) -> PreDispatchWait {
+    if !has_osc633_pty {
+        return PreDispatchWait::None;
+    }
+    let s = lock(&entry.session);
+    if let Some(running_id) = s.open_block_id() {
+        if matches!(origin, BlockOrigin::Agent { .. }) {
+            return PreDispatchWait::RunningBlock(running_id);
+        }
+        return PreDispatchWait::None;
+    }
+    if !s.is_at_prompt() && !s.is_alt_screen() && intent_uses_pty(entry, line) {
+        return PreDispatchWait::InitialPrompt;
+    }
+    PreDispatchWait::None
+}
+
 fn dispatch_submit_on_entry(
     id: &str,
     entry: &Entry,
@@ -763,11 +808,12 @@ fn dispatch_submit_on_entry(
                 return Ok(SubmitWaitTarget::Settled(bid));
             }
             {
+                let eol = pty_line_ending(&entry.shell_name);
                 let mut pty_guard = lock(&entry.pty);
                 let pty = pty_guard
                     .as_mut()
                     .ok_or_else(|| anyhow!("terminal session {id} is closed"))?;
-                pty.write(format!("{line}\n").as_bytes())?;
+                pty.write(format!("{line}{eol}").as_bytes())?;
             }
             return Ok(SubmitWaitTarget::AwaitPty {
                 block_id: running_id,
@@ -836,10 +882,11 @@ fn dispatch_submit_on_entry(
 
         if let Some((display_input, shell_cmd)) = pty_shell_target {
             let block_id = lock(&entry.session).begin_pty_submission(display_input, origin);
+            let eol = pty_line_ending(&entry.shell_name);
             let write_res = {
                 let mut pty_guard = lock(&entry.pty);
                 match pty_guard.as_mut() {
-                    Some(pty) => pty.write(format!("{shell_cmd}\n").as_bytes()),
+                    Some(pty) => pty.write(format!("{shell_cmd}{eol}").as_bytes()),
                     None => Err(anyhow!("terminal session {id} is closed")),
                 }
             };
@@ -876,17 +923,22 @@ impl LocalHost {
     ) -> Result<BlockId> {
         let (entry, security_level, has_osc633_pty) =
             prepare_submit_entry(self, id, line, &origin)?;
-        let active_running_id = if has_osc633_pty && matches!(origin, BlockOrigin::Agent { .. }) {
-            lock(&entry.session).open_block_id()
-        } else {
-            None
-        };
-        if let Some(running_id) = active_running_id {
-            entry
-                .wait_until_async(Duration::from_millis(5000), |s| {
-                    s.open_block_id() != Some(running_id) && s.is_at_prompt()
-                })
-                .await;
+        match pre_dispatch_wait_kind(&entry, has_osc633_pty, line, &origin) {
+            PreDispatchWait::None => {}
+            PreDispatchWait::RunningBlock(running_id) => {
+                entry
+                    .wait_until_async(Duration::from_millis(5000), |s| {
+                        s.open_block_id() != Some(running_id) && s.is_at_prompt()
+                    })
+                    .await;
+            }
+            PreDispatchWait::InitialPrompt => {
+                entry
+                    .wait_until_async(Duration::from_millis(5000), |s| {
+                        s.is_at_prompt() || s.open_block_id().is_some() || s.is_alt_screen()
+                    })
+                    .await;
+            }
         }
         match dispatch_submit_on_entry(id, &entry, security_level, has_osc633_pty, line, origin)? {
             SubmitWaitTarget::Settled(bid) => Ok(bid),
@@ -916,15 +968,18 @@ impl LocalHost {
     pub fn submit_with_origin(&self, id: &str, line: &str, origin: BlockOrigin) -> Result<BlockId> {
         let (entry, security_level, has_osc633_pty) =
             prepare_submit_entry(self, id, line, &origin)?;
-        let active_running_id = if has_osc633_pty && matches!(origin, BlockOrigin::Agent { .. }) {
-            lock(&entry.session).open_block_id()
-        } else {
-            None
-        };
-        if let Some(running_id) = active_running_id {
-            entry.wait_until(Duration::from_millis(5000), |s| {
-                s.open_block_id() != Some(running_id) && s.is_at_prompt()
-            });
+        match pre_dispatch_wait_kind(&entry, has_osc633_pty, line, &origin) {
+            PreDispatchWait::None => {}
+            PreDispatchWait::RunningBlock(running_id) => {
+                entry.wait_until(Duration::from_millis(5000), |s| {
+                    s.open_block_id() != Some(running_id) && s.is_at_prompt()
+                });
+            }
+            PreDispatchWait::InitialPrompt => {
+                entry.wait_until(Duration::from_millis(5000), |s| {
+                    s.is_at_prompt() || s.open_block_id().is_some() || s.is_alt_screen()
+                });
+            }
         }
         match dispatch_submit_on_entry(id, &entry, security_level, has_osc633_pty, line, origin)? {
             SubmitWaitTarget::Settled(bid) => Ok(bid),
@@ -1495,5 +1550,39 @@ mod tests {
         let block = host.block(&sid, bid).expect("block");
         assert!(block.plain_output().contains("auto-shell-ok"));
         host.close(&sid).unwrap();
+    }
+
+    #[test]
+    fn pty_line_ending_and_pre_dispatch_wait_kind_respect_prompt_readiness() {
+        assert_eq!(pty_line_ending("pwsh"), "\r");
+        assert_eq!(pty_line_ending("powershell"), "\r");
+        if !cfg!(windows) {
+            assert_eq!(pty_line_ending("zsh"), "\n");
+            assert_eq!(pty_line_ending("bash"), "\n");
+        }
+
+        let entry =
+            Entry::new_with_size_and_shell("t-wait", None, 1024, 80, 24, "pwsh".to_string());
+        // Before 633;B, an osc633-capable PTY shell submission waits for InitialPrompt.
+        assert!(matches!(
+            pre_dispatch_wait_kind(&entry, true, "!echo hi", &BlockOrigin::User),
+            PreDispatchWait::InitialPrompt
+        ));
+        // Non-PTY intents (slash commands, ?agent) never block on initial prompt readiness.
+        assert!(matches!(
+            pre_dispatch_wait_kind(&entry, true, "/help", &BlockOrigin::User),
+            PreDispatchWait::None
+        ));
+        assert!(matches!(
+            pre_dispatch_wait_kind(&entry, true, "?status", &BlockOrigin::User),
+            PreDispatchWait::None
+        ));
+
+        // Once 633;B arrives, prompt is ready and no pre-dispatch wait is needed.
+        entry.feed(b"\x1b]633;A\x07PS > \x1b]633;B\x07");
+        assert!(matches!(
+            pre_dispatch_wait_kind(&entry, true, "!echo hi", &BlockOrigin::User),
+            PreDispatchWait::None
+        ));
     }
 }
