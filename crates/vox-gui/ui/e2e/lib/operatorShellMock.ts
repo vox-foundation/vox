@@ -104,6 +104,21 @@ export function installOperatorShellMock(opts: OperatorShellMockOptions = {}): v
         case 'sign_out_account':
         case 'sign_out_all_accounts':
           return null;
+        case 'get_account_telemetry_state':
+        case 'set_telemetry_consent_mode':
+        case 'set_account_telemetry_opt_in':
+        case 'rotate_account_telemetry_id':
+          return {
+            consent_state: 'denied',
+            remote_allowed: false,
+            account_id: 'acc_tester',
+            account_display_name: 'tester@vox',
+            attribution_enabled: false,
+            telemetry_subject_id: null,
+            pending_spool_count: 0,
+          };
+        case 'preview_telemetry_spool':
+          return { pending_count: 0, account_subject_id: null, consent_state: 'denied', payload: { records: [] } };
         case 'get_command_catalog':
           return { generated_from: 'e2e-mock', entries: [] };
         case 'get_action_manifest':
