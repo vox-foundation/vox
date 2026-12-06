@@ -21,7 +21,9 @@ export function seedMockEnvironment(viewKey: string): void {
         activeTab: viewKey,
       }),
     );
-    window.localStorage.setItem('vox_sidebar_mode', JSON.stringify('default'));
+    if (!window.localStorage.getItem('vox_sidebar_mode')) {
+      window.localStorage.setItem('vox_sidebar_mode', JSON.stringify('full'));
+    }
   } catch {
     // sandboxed contexts may deny localStorage
   }

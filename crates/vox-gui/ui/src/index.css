@@ -1117,15 +1117,13 @@ html[data-theme="high-contrast"] main {
 
 :is(html[data-theme="void"], html[data-theme="slate"], html[data-theme="high-contrast"]) :is(
   .vox-marble-tablet:not(.vox-recessed-tablet):not(.vox-recessed-console-frame),
-  aside,
+  aside:not(.vox-sidebar-shell),
   header:not([data-roman-frieze-relief="true"]),
   footer,
   [data-roman-frieze="true"]:not([data-roman-frieze-relief="true"]),
   main section > header:not([data-roman-frieze="true"]),
   main details > summary:not(.vox-brass-drawer-summary),
-  main [role="tablist"]:not(.vox-segmented-brass-bar),
-  .vox-sidebar-header,
-  .vox-sidebar-item-active
+  main [role="tablist"]:not(.vox-segmented-brass-bar)
 ) {
   background-color: var(--color-bg-surface) !important;
   background-image: none !important;
@@ -1135,10 +1133,18 @@ html[data-theme="high-contrast"] main {
   animation: none !important;
 }
 
-:is(html[data-theme="void"], html[data-theme="slate"], html[data-theme="high-contrast"]) .vox-sidebar-item-active {
-  background-color: var(--color-bg-elevated) !important;
-  border-color: var(--color-accent-default) !important;
-  color: var(--color-text-primary) !important;
+.vox-sidebar-shell,
+.vox-sidebar-flyout {
+  --color-text-primary: var(--color-nav-text);
+  --color-text-secondary: var(--color-nav-text);
+  --color-text-muted: var(--color-nav-text-dim);
+  --color-border-subtle: var(--color-nav-border);
+  --color-border-strong: var(--color-nav-border-strong);
+  --color-overlay-subtle: var(--color-nav-hover);
+  --color-overlay-hover: var(--color-nav-active);
+  --color-bg-surface: var(--color-nav-bg);
+  --color-bg-elevated: var(--color-nav-active);
+  --color-accent-default: var(--color-nav-accent);
 }
 
 :is(html[data-theme="void"], html[data-theme="slate"], html[data-theme="high-contrast"]) [data-roman-medallion="true"] {

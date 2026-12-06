@@ -94,6 +94,16 @@ export const tokens = {
       "subtle": "rgba(184, 134, 11, 0.08)",
       "hover": "rgba(184, 134, 11, 0.14)",
       "solid": "#FAF6EE"
+    },
+    "nav": {
+      "bg": "#1c2431",
+      "active": "#2c3a4f",
+      "hover": "rgba(255, 255, 255, 0.06)",
+      "text": "#e2e8f0",
+      "text-dim": "#a8b3c4",
+      "border": "#2e3b4e",
+      "border-strong": "#475870",
+      "accent": "#e0c478"
     }
   },
   "space": {

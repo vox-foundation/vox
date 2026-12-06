@@ -8,9 +8,9 @@ description: >
 preference_keys:
   - key: vox_sidebar_mode
     type: enum
-    values: [rail, default, wide]
-    default: default
-    description: Sidebar width mode
+    values: [rail, full]
+    default: full
+    description: Sidebar width mode (legacy hidden->rail, default/wide->full migrated on read)
 
   - key: vox_hud_mode
     type: enum
