@@ -1,5 +1,20 @@
 # Project Retrospective
 
+## Milestone: v10.0 (`axis-cli-ergonomics-v100`) — Axis CLI Ergonomics, 5-Domain Surface Reorganization & Concept-Art CV Flywheel
+
+**Shipped:** 2026-12-06 | **Phases:** `8` (`Phases 591–598`) | **Requirements:** `32/32` (`100%`) | **PR:** #762 (`9a1c710654d2f8d2c973fb391e12d308130c7105`)
+**Workstream:** `.planning/workstreams/axis-cli-ergonomics-v100/`
+
+### What Was Built
+- **Research Baseline & Concept-Art Pipeline (`Phases 591–592`):** Published `docs/src/architecture/axis-cli-ergonomics-and-surface-consolidation-research-2026.md` (`vox-doc-pipeline --lint-only` exit `0`), captured dual-theme `CV_STAGE=before` baselines, and staged `4` Romanesque & Slate plates (`command-studio`, `fabrica-gatehouse`) into `crates/vox-gui/ui/public/assets/romanesque/`.
+- **Navigation, Command Studio, Explorer & Fabrica Gatehouse (`Phases 593–595`):** Wired `harness-health` under `Workspace`, added the unified `CommandWorkspaceNav` switcher (`Command Studio | Skills & Plugins | Capability Matrix`), compressed `Catalog.tsx`, upgraded `CommandCatalogForm.tsx` with categorized Quick Task Recipes, `Hide alias mirrors`, `<Collapsible>` flags, `Copy CLI`/`Open Console`, bounded `ExplorerRail` scrolling (`rawBacktickCount: 0`, `smallFont: 54 -> 0`), built the `.vox` script tier runner and `lock`/`sync`/`py check`/`deploy` cards in `RepositoryView.tsx`, and added `Static Audits & CI Gates` + `Session Learner` tabs in `HarnessHealthView.tsx`.
+- **Materiality Convergence & 5-Domain Reorganization (`Phases 596–598`):** Hardened `e2e/review/audits.ts` & `vlmVisionFlywheel.ts` with adversarial DOM detectors (`ff`, `fs`, `hard`, `clash`, `noBg`, `well`, `jargon`), partitioned all `33` `SURFACE_REGISTRY` surfaces into `5` architectural domains (`scriptorium`, `foundry`, `library`, `observatory`, `forum`), staged `18` additional `v101`/`v102` Carrara & Slate plates (`12` pixel-verified text-free domain backdrops & friezes), eliminated `#38bdf8` slider/tab clashes and jargon leaks (`jargon = 0`), expanded CLI Quick Task Recipes from `6` to `12`, and passed `24/24` Vitest (`250/250` tests) + `7/7` post-polish (`62/62` tests) + `16/16` dual-theme Playwright `v102` Pass 2 captures (`vlmOverallScore >= 0.9424`, `0` defects).
+
+### What Worked
+- **Adversarial DOM/CV Detectors + Text-Free Asset Inspection:** Stripping legacy CV floor padding and adding direct DOM detectors for font drift, `<5px` unbeveled edges, `#38bdf8` vs brass clashes, missing backdrops, and jargon leaks forced every regression into the open before merge and converged cleanly in two passes.
+
+---
+
 ## Milestone: v8.9 (`adversarial-docs-graphics-crosslink-overhaul-v89`) — Adversarial `voxlang.org` Overhaul, Bespoke Infographics & Pre-Merge Review Closure
 
 **Shipped:** 2026-11-18 | **Phases:** 7 (`Phases 526–532`) | **Requirements:** 28/28 (`100%`)
