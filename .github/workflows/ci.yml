@@ -278,11 +278,15 @@ jobs:
           python3 -m pip install --user --break-system-packages numpy pyarrow
           uv python install 3.12
 
+      - name: Prefetch Cargo crates before proxy egress lock
+        run: cargo fetch --locked
+
       - name: Tests (this shard's crates)
         shell: bash
         env:
           # crate names validated by `vox ci affected-crates`; one balanced group per shard
           SHARD_P_ARGS: ${{ needs.linux.outputs[format('shard_{0}_p_args', matrix.shard)] }}
+          CARGO_NET_OFFLINE: "true"
           HTTPS_PROXY: "http://127.0.0.1:9"
           HTTP_PROXY: "http://127.0.0.1:9"
           NO_PROXY: "127.0.0.1,localhost"
