@@ -17,7 +17,7 @@
 - [x] **Phase 598: Gigme-Style Sidebar** - Drag-snap rail↔full sidebar, keyboard/ARIA, Mod+B, theme tokens, persistence migration, Playwright coverage
 - [x] **Phase 599: Account Core & Keychain Spike** - Spike loopback redirect + native keyring, then `vox-account` with local offline profile, per-account data dirs, active-account pointer, daemon restart on switch
 - [x] **Phase 600: Account Surfaces (GUI + CLI)** - Account row/menu, Settings Accounts section, `vox auth` CLI, real identity replacing stub, CLI integration tests
-- [ ] **Phase 601: Direct OAuth Sign-In (Google & GitHub)** - System-browser loopback PKCE, GitHub device fallback, refresh single-flight, sign-out/revocation, mocked-provider E2E
+- [x] **Phase 601: Direct OAuth Sign-In (Google & GitHub)** - System-browser loopback PKCE, GitHub device fallback, refresh single-flight, sign-out/revocation, mocked-provider E2E
 - [ ] **Phase 602: Email Sign-In via Auth Relay** - vox-owned auth-relay contract, OTP primary + magic link, reference relay in vox-ops
 - [ ] **Phase 603: Account-Linked Telemetry** - Consent SSOT, per-account pseudonymous opt-in ID, spool purge, preview, vox-ops ingest + storage SSOT reconciliation
 - [ ] **Phase 604: Optional Sync & Live Verification** - Encrypted opt-in sync contract to vox-ops, real-backend sign-in + telemetry attribution run
@@ -128,7 +128,7 @@
 | 598. Gigme-Style Sidebar | 1/1 | Complete | 2026-12-06 |
 | 599. Account Core & Keychain Spike | 1/1 | Complete | 2026-12-06 |
 | 600. Account Surfaces (GUI + CLI) | 1/1 | Complete | 2026-12-06 |
-| 601. Direct OAuth Sign-In | 0/TBD | Not started | - |
+| 601. Direct OAuth Sign-In | 1/1 | Complete | 2026-12-06 |
 | 602. Email Sign-In via Auth Relay | 0/TBD | Not started | - |
 | 603. Account-Linked Telemetry | 0/TBD | Not started | - |
 | 604. Optional Sync & Live Verification | 0/TBD | Not started | - |

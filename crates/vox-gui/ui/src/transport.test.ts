@@ -124,12 +124,34 @@ describe('VoxTransport new methods', () => {
       display_name: 'Alice',
       in_place_db: true,
       has_session: false,
+      session_status: 'local_offline',
       active: true,
       db_path: '/tmp/vox.db',
     });
     const result = await voxTransport.getActiveAccount();
     expect(mockInvoke).toHaveBeenCalledWith('get_active_account');
     expect(result.display_name).toBe('Alice');
+  });
+
+  it('startOAuthSignIn and listAuthProviders call Tauri OAuth commands', async () => {
+    mockInvoke.mockResolvedValueOnce([{ id: 'google', display_name: 'Google', configured: true, supports_device_flow: false }]);
+    const providers = await voxTransport.listAuthProviders();
+    expect(mockInvoke).toHaveBeenCalledWith('list_auth_providers');
+    expect(providers[0].id).toBe('google');
+
+    mockInvoke.mockResolvedValueOnce({
+      id: 'acc_google_1',
+      provider: 'google',
+      display_name: 'Ada',
+      in_place_db: false,
+      has_session: true,
+      session_status: 'active',
+      active: true,
+      db_path: '/tmp/accounts/acc_google_1/vox.db',
+    });
+    const acc = await voxTransport.startOAuthSignIn('google');
+    expect(mockInvoke).toHaveBeenCalledWith('start_oauth_sign_in', { provider: 'google' });
+    expect(acc.provider).toBe('google');
   });
 
   it('getLlmSpend calls get_llm_spend with empty session scope', async () => {

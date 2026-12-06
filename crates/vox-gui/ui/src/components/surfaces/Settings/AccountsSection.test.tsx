@@ -60,8 +60,36 @@ describe('AccountsSection (SURF-01)', () => {
         const found = accounts.find(a => a.id === activeId) ?? accounts[0];
         return Promise.resolve({ ...found, active: true });
       }
+      if (cmd === 'list_auth_providers') {
+        return Promise.resolve([
+          { id: 'local_offline', display_name: 'Local Offline Profile', configured: true, supports_device_flow: false, hint: null },
+          { id: 'google', display_name: 'Google', configured: true, supports_device_flow: false, hint: null },
+          { id: 'github', display_name: 'GitHub', configured: true, supports_device_flow: true, hint: null },
+        ]);
+      }
+      if (cmd === 'start_oauth_sign_in') {
+        const prov = String(args?.provider ?? 'google');
+        const created = {
+          id: `acc_${prov}_1`,
+          provider: prov,
+          display_name: prov === 'google' ? 'Ada Lovelace' : 'Octocat',
+          handle: prov === 'google' ? 'ada' : 'octocat',
+          email: prov === 'google' ? 'ada@example.com' : null,
+          in_place_db: false,
+          has_session: true,
+          session_status: 'active',
+          active: true,
+          db_path: `/tmp/accounts/acc_${prov}_1/vox.db`,
+        };
+        accounts.push(created);
+        activeId = created.id;
+        return Promise.resolve(created);
+      }
       if (cmd === 'sign_out_account') {
         return Promise.resolve(null);
+      }
+      if (cmd === 'sign_out_all_accounts') {
+        return Promise.resolve(accounts.length);
       }
       return Promise.resolve(null);
     });
@@ -98,6 +126,17 @@ describe('AccountsSection (SURF-01)', () => {
         accountId: 'acc_work',
         all: false,
       });
+    });
+
+    fireEvent.click(screen.getByTestId('accounts-provider-google'));
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith('start_oauth_sign_in', { provider: 'google' });
+      expect(screen.getByTestId('accounts-active-name').textContent).toBe('Ada Lovelace');
+    });
+
+    fireEvent.click(screen.getByTestId('accounts-signout-all'));
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith('sign_out_all_accounts');
     });
   });
 });
