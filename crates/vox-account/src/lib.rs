@@ -10,6 +10,7 @@ pub mod prefs;
 pub mod provider;
 mod refresh;
 pub mod secrets;
+pub mod sync;
 
 pub use email_relay::{EmailChallenge, EmailRelayConfig, EmailRelayProvider};
 
@@ -27,4 +28,5 @@ pub use oauth::{
 pub use prefs::AccountPrefsStore;
 pub use provider::{LocalOfflineProvider, VoxAuthProvider};
 pub use secrets::{ClavisSessionStore, MemorySessionStore, SessionSecretStore};
+pub use sync::{SyncFlushReport, SyncOutboxEnvelope, seal_sync_envelope, unseal_sync_envelope};
 pub use vox_oauth_pkce::open_browser;

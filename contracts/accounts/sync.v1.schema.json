@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://voxlang.org/contracts/accounts/sync.v1.schema.json",
+  "title": "Vox Encrypted Account Sync Contract v1",
+  "description": "Opt-in client-side AEAD encrypted outbox sync contract (`OPS-03`). Payloads are sealed client-side with vox-crypto ChaCha20-Poly1305 before storage or transmission. Off by default.",
+  "type": "object",
+  "x-endpoints": {
+    "outbox_push": {
+      "method": "POST",
+      "path": "/v1/sync/outbox",
+      "request_ref": "#/$defs/SyncOutboxEnvelopeV1",
+      "response_ref": "#/$defs/SyncIngestReceiptV1"
+    },
+    "blobs_list": {
+      "method": "GET",
+      "path": "/v1/sync/blobs",
+      "response_ref": "#/$defs/SyncBlobListResponseV1"
+    }
+  },
+  "$defs": {
+    "SyncOutboxEnvelopeV1": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "account_id",
+        "entry_id",
+        "kind",
+        "cipher",
+        "ciphertext_b64",
+        "ciphertext_blake3_hex",
+        "created_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": { "type": "integer", "const": 1 },
+        "account_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "entry_id": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["preferences", "db_snapshot", "metadata"] },
+        "cipher": { "type": "string", "const": "chacha20poly1305-v1" },
+        "ciphertext_b64": { "type": "string", "minLength": 16 },
+        "ciphertext_blake3_hex": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "created_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "SyncIngestReceiptV1": {
+      "type": "object",
+      "required": ["accepted", "entry_id", "ciphertext_blake3_hex"],
+      "properties": {
+        "accepted": { "type": "boolean" },
+        "entry_id": { "type": "string" },
+        "ciphertext_blake3_hex": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "SyncBlobListResponseV1": {
+      "type": "object",
+      "required": ["account_id", "blobs"],
+      "properties": {
+        "account_id": { "type": "string" },
+        "blobs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SyncOutboxEnvelopeV1" }
+        }
+      }
+    }
+  }
+}

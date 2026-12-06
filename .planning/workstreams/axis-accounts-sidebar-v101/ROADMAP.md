@@ -20,7 +20,7 @@
 - [x] **Phase 601: Direct OAuth Sign-In (Google & GitHub)** - System-browser loopback PKCE, GitHub device fallback, refresh single-flight, sign-out/revocation, mocked-provider E2E
 - [x] **Phase 602: Email Sign-In via Auth Relay** - vox-owned auth-relay contract, OTP primary + magic link, reference relay in vox-ops
 - [x] **Phase 603: Account-Linked Telemetry** - Consent SSOT, per-account pseudonymous opt-in ID, spool purge, preview, vox-ops ingest + storage SSOT reconciliation
-- [ ] **Phase 604: Optional Sync & Live Verification** - Encrypted opt-in sync contract to vox-ops, real-backend sign-in + telemetry attribution run
+- [x] **Phase 604: Optional Sync & Live Verification** - Encrypted opt-in sync contract to vox-ops, real-backend sign-in + telemetry attribution run
 
 ## Phase Details
 
@@ -131,4 +131,4 @@
 | 601. Direct OAuth Sign-In | 1/1 | Complete | 2026-12-06 |
 | 602. Email Sign-In via Auth Relay | 1/1 | Complete | 2026-12-06 |
 | 603. Account-Linked Telemetry | 1/1 | Complete | 2026-12-06 |
-| 604. Optional Sync & Live Verification | 0/TBD | Not started | - |
+| 604. Optional Sync & Live Verification | 1/1 | Complete | 2026-12-06 |
