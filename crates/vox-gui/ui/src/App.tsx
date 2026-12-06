@@ -7,7 +7,7 @@ import {
   stripRateLimitedPrefix,
 } from './lib/backendGuard';
 import { AppShell } from './components/layout/AppShell';
-import { SidebarMode } from './components/layout/Sidebar';
+import { SidebarMode, normalizeSidebarMode } from './lib/sidebarMode';
 import { renderSurfaceContent } from './components/layout/surfaceComponents';
 import { resolveNavigation, parseViewFromLocation, syncViewToLocation, seedDiscoveryPresetForLegacyKey, labelForNavKey, DEFAULT_CHILD_BY_PARENT } from './lib/navigation';
 import { useActiveView } from './hooks/useActiveView';
@@ -377,10 +377,25 @@ export default function App() {
   const [kpis, setKpis] = useState(INITIAL_KPIS);
   const { activeView, navigateTo: openTab } = useActiveView();
   const { activeDoc, openDoc: openDocTab, closeDoc: closeDocViewer } = useDocViewer();
-  const [sidebarMode, setSidebarMode] = useLocalStorage<SidebarMode>(
+  const [rawSidebarMode, setRawSidebarMode] = useLocalStorage<string>(
     SHELL_PREFERENCE_KEYS.sidebarMode,
-    'default',
+    'full',
   );
+  const sidebarMode = normalizeSidebarMode(rawSidebarMode);
+  const setSidebarMode = useCallback(
+    (next: SidebarMode | ((prev: SidebarMode) => SidebarMode)) => {
+      setRawSidebarMode(prev => {
+        const current = normalizeSidebarMode(prev);
+        return typeof next === 'function' ? next(current) : next;
+      });
+    },
+    [setRawSidebarMode],
+  );
+  useEffect(() => {
+    if (rawSidebarMode !== sidebarMode) {
+      setRawSidebarMode(sidebarMode);
+    }
+  }, [rawSidebarMode, sidebarMode, setRawSidebarMode]);
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [isResearchDrawerOpen, setIsResearchDrawerOpen] = useState(false);
@@ -1856,7 +1871,7 @@ export default function App() {
 
   const actionHandlers = useMemo(() => ({
     'open-palette': () => setIsCommandOpen(true),
-    'toggle-sidebar': () => setSidebarMode(m => m === 'rail' ? 'default' : m === 'default' ? 'wide' : 'rail'),
+    'toggle-sidebar': () => setSidebarMode(m => (normalizeSidebarMode(m) === 'rail' ? 'full' : 'rail')),
     'pause-resume-agent': () => togglePauseSelectedRef.current(),
     'toggle-inspector': () => setIsInspectorOpen(p => !p),
     'show-shortcuts': () => setShortcutsOpen(true),

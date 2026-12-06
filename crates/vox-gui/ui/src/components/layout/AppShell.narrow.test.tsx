@@ -20,7 +20,7 @@ vi.mock('../ui/ErrorBoundary', () => ({ SurfaceErrorBoundary: ({ children }: { c
 
 const props = {
   activeView: 'dashboard', onNavigate: vi.fn(), onOpenParent: vi.fn(), onOpenTab: vi.fn(),
-  sidebarMode: 'wide' as const, setSidebarMode: vi.fn(), agentsCount: 0,
+  sidebarMode: 'full' as const, setSidebarMode: vi.fn(), agentsCount: 0,
   data: INITIAL_DATA as DashboardData, pushToast: vi.fn(), appVersion: '0.6.0',
   policyBadge: { count: 0, status: 'not_run' as const }, needsYouCount: 0, pendingApprovals: 0,
   kpis: INITIAL_KPIS, onOpenCommandPalette: vi.fn(), lastOrchEventAt: null, orchUsesPolling: false,
@@ -48,6 +48,6 @@ describe('AppShell on a narrow viewport', () => {
   it('keeps the stored sidebar mode on a wide viewport', () => {
     narrowMedia(false);
     render(<AppShell {...props}><div>surface</div></AppShell>);
-    expect(screen.getByTestId('sidebar').getAttribute('data-mode')).toBe('wide');
+    expect(screen.getByTestId('sidebar').getAttribute('data-mode')).toBe('full');
   });
 });

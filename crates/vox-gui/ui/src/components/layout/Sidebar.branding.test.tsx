@@ -25,7 +25,7 @@ const baseProps = {
   onOpenTab: vi.fn(),
   agentsCount: 2,
   data: { agents: [], stream: [], alerts: [], skills: [], peers: [], kpis: {} as any, contextChips: [] },
-  mode: 'default' as const, // NOT 'rail' — the wide lockup
+  mode: 'full' as const, // NOT 'rail' — the wide lockup
   setMode: vi.fn(),
   pushToast: vi.fn(),
   appVersion: '0.6.0',

@@ -62,6 +62,14 @@
   --color-overlay-subtle: rgba(184, 134, 11, 0.08);
   --color-overlay-hover: rgba(184, 134, 11, 0.14);
   --color-overlay-solid: #FAF6EE;
+  --color-nav-bg: #1c2431;
+  --color-nav-active: #2c3a4f;
+  --color-nav-hover: rgba(255, 255, 255, 0.06);
+  --color-nav-text: #e2e8f0;
+  --color-nav-text-dim: #a8b3c4;
+  --color-nav-border: #2e3b4e;
+  --color-nav-border-strong: #475870;
+  --color-nav-accent: #e0c478;
   --space-0: 0px;
   --space-1: 4px;
   --space-2: 8px;

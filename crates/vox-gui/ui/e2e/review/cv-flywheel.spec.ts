@@ -881,18 +881,19 @@ test.describe('Shared-Package CV Flywheel (@ngi/platform-ssot) — Chat, Docking
       expect(dom.overlappingControlPairs, `dashboard ${res.tag} overlappingControlPairs`).toBe(0);
     }
 
-    // 2. Verify hidden-sidebar mode has ZERO top-left collision between [ Sidebar › ] and AGENTS › DASHBOARD
+    // 2. Verify collapsed rail mode has ZERO top-left collision and restores cleanly
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.getByTestId('sidebar-hide-button').click();
-    await page.waitForSelector('[data-testid="sidebar-restore-button"]', { timeout: 10_000 });
+    await page.getByTestId('sidebar-toggle-button').click();
+    await page.waitForSelector('aside[data-sidebar-mode="rail"]', { timeout: 10_000 });
     await page.waitForTimeout(350);
     await page.screenshot({
-      path: join(SURFACES_OUT_DIR, 'v58-dashboard-sidebar-hidden-1440x900.png'),
+      path: join(SURFACES_OUT_DIR, 'v58-dashboard-sidebar-rail-1440x900.png'),
       animations: 'disabled',
     });
-    const hiddenDom = await auditDomInPage(page, 'dashboard-sidebar-hidden');
-    expect(hiddenDom.overlappingControlPairs, 'hidden sidebar overlappingControlPairs').toBe(0);
-    await page.getByTestId('sidebar-restore-button').click();
+    const railDom = await auditDomInPage(page, 'dashboard-sidebar-rail');
+    expect(railDom.overlappingControlPairs, 'rail sidebar overlappingControlPairs').toBe(0);
+    await page.getByTestId('sidebar-toggle-button').click();
+    await page.waitForSelector('aside[data-sidebar-mode="full"]', { timeout: 10_000 });
     await page.waitForTimeout(250);
 
     // 3. Capture RomanTooltip progressive disclosure on Dashboard KPI & BottomStatusBar Repo Version popover

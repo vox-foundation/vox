@@ -39,7 +39,7 @@ const baseProps = {
   onNavigate: vi.fn(),
   onOpenParent: vi.fn(),
   onOpenTab: vi.fn(),
-  sidebarMode: 'default' as const,
+  sidebarMode: 'full' as const,
   setSidebarMode: vi.fn(),
   agentsCount: 0,
   data: INITIAL_DATA as DashboardData,
