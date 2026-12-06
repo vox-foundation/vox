@@ -16380,6 +16380,7 @@ checksum = "051eb1abcf10076295e815102942cc58f9d5e3b4560e46e53c21e8ff6f3af7b1"
 name = "vox-account"
 version = "0.6.0"
 dependencies = [
+ "base64 0.22.1",
  "chrono",
  "reqwest 0.12.28",
  "serde",
@@ -16392,6 +16393,7 @@ dependencies = [
  "url",
  "uuid",
  "vox-config",
+ "vox-crypto",
  "vox-db",
  "vox-http-client",
  "vox-oauth-pkce",

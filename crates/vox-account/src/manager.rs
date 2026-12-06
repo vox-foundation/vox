@@ -14,6 +14,7 @@ use crate::prefs::AccountPrefsStore;
 use crate::provider::LocalOfflineProvider;
 use crate::refresh::{CrossProcessRefreshLock, in_process_refresh_mutex};
 use crate::secrets::{ClavisSessionStore, SessionSecretStore};
+use crate::sync::{SyncFlushReport, SyncOutboxEnvelope, seal_sync_envelope};
 
 /// Multi-account registry and per-account storage coordinator.
 ///
@@ -92,6 +93,8 @@ impl<S: SessionSecretStore> AccountManager<S> {
             reauth_required: false,
             telemetry_attribution_enabled: false,
             telemetry_subject_id: None,
+            sync_enabled: false,
+            sync_endpoint_url: None,
             created_at: now.clone(),
             last_used_at: now,
         };
@@ -196,6 +199,8 @@ impl<S: SessionSecretStore> AccountManager<S> {
             reauth_required: false,
             telemetry_attribution_enabled: false,
             telemetry_subject_id: None,
+            sync_enabled: false,
+            sync_endpoint_url: None,
             created_at: now.clone(),
             last_used_at: now,
         };
@@ -331,6 +336,8 @@ impl<S: SessionSecretStore> AccountManager<S> {
                 reauth_required: false,
                 telemetry_attribution_enabled: false,
                 telemetry_subject_id: None,
+                sync_enabled: false,
+                sync_endpoint_url: None,
                 created_at: now.clone(),
                 last_used_at: now,
             };
@@ -617,6 +624,153 @@ impl<S: SessionSecretStore> AccountManager<S> {
             .filter(|id| is_valid_telemetry_subject_id(id))
     }
 
+    /// Directory holding encrypted sync outbox envelopes for `id`.
+    pub fn account_sync_outbox_dir(&self, id: &str) -> Result<PathBuf, AccountError> {
+        let parsed = AccountId::parse(id)?;
+        let dir = vox_config::account_dir_in(&self.data_dir, parsed.as_str())
+            .ok_or_else(|| AccountError::InvalidAccountId(id.to_string()))?;
+        Ok(dir.join("sync-outbox"))
+    }
+
+    /// Enable or disable optional encrypted account sync (`OPS-03`).
+    pub fn set_account_sync_enabled(
+        &self,
+        id: &str,
+        enabled: bool,
+        endpoint_url: Option<String>,
+    ) -> Result<AccountRecord, AccountError> {
+        let parsed = AccountId::parse(id)?;
+        let _guard = self
+            .lock
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut index = self.load_index_unlocked()?;
+        let rec = index
+            .accounts
+            .iter_mut()
+            .find(|a| a.id == parsed)
+            .ok_or_else(|| AccountError::NotFound(id.to_string()))?;
+        rec.sync_enabled = enabled;
+        if let Some(ep) = endpoint_url {
+            let trimmed = ep.trim().trim_end_matches('/').to_string();
+            rec.sync_endpoint_url = (!trimmed.is_empty()).then_some(trimmed);
+        }
+        let cloned = rec.clone();
+        self.save_index_atomic_unlocked(&index)?;
+        Ok(cloned)
+    }
+
+    /// Encrypt and stage a payload into `<account>/sync-outbox/` iff `sync_enabled == true`.
+    ///
+    /// Returns `Ok(None)` without writing anything when sync is disabled (default).
+    pub fn enqueue_encrypted_sync(
+        &self,
+        id: &str,
+        kind: &str,
+        plaintext: &[u8],
+        key: &vox_crypto::SymKey,
+    ) -> Result<Option<PathBuf>, AccountError> {
+        let parsed = AccountId::parse(id)?;
+        let enabled = {
+            let _guard = self
+                .lock
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let index = self.load_index_unlocked()?;
+            let rec = index
+                .accounts
+                .iter()
+                .find(|a| a.id == parsed)
+                .ok_or_else(|| AccountError::NotFound(id.to_string()))?;
+            rec.sync_enabled
+        };
+        if !enabled {
+            return Ok(None);
+        }
+
+        let env = seal_sync_envelope(parsed.as_str(), kind, plaintext, key)?;
+        let outbox_dir = self.account_sync_outbox_dir(parsed.as_str())?;
+        std::fs::create_dir_all(&outbox_dir)?;
+        let file_path = outbox_dir.join(format!("{}.json", env.entry_id));
+        let body = serde_json::to_vec_pretty(&env)
+            .map_err(|e| AccountError::Serialize(format!("encode sync envelope: {e}")))?;
+        std::fs::write(&file_path, body)?;
+        Ok(Some(file_path))
+    }
+
+    /// Flush staged encrypted sync envelopes iff `sync_enabled == true`; stops with zero egress when disabled.
+    pub async fn flush_sync_outbox(
+        &self,
+        id: &str,
+        bearer_token: Option<&str>,
+    ) -> Result<SyncFlushReport, AccountError> {
+        let parsed = AccountId::parse(id)?;
+        let rec = {
+            let _guard = self
+                .lock
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let index = self.load_index_unlocked()?;
+            index
+                .accounts
+                .into_iter()
+                .find(|a| a.id == parsed)
+                .ok_or_else(|| AccountError::NotFound(id.to_string()))?
+        };
+
+        let outbox_dir = self.account_sync_outbox_dir(parsed.as_str())?;
+        let mut pending = list_sync_files(&outbox_dir)?;
+        pending.sort();
+
+        if !rec.sync_enabled {
+            return Ok(SyncFlushReport {
+                delivered: 0,
+                remaining: pending.len(),
+                stopped_because_disabled: true,
+            });
+        }
+
+        let Some(ref base_url) = rec.sync_endpoint_url else {
+            return Err(AccountError::ProviderNotConfigured {
+                provider: "sync",
+                hint: "Set sync endpoint URL when enabling optional encrypted sync.",
+            });
+        };
+
+        let url = format!("{}/v1/sync/outbox", base_url.trim_end_matches('/'));
+        let client = vox_http_client::client();
+        let mut delivered = 0usize;
+        let mut remaining = 0usize;
+
+        for path in pending {
+            let raw = std::fs::read_to_string(&path)?;
+            let env: SyncOutboxEnvelope = serde_json::from_str(&raw)
+                .map_err(|e| AccountError::Serialize(format!("decode sync envelope: {e}")))?;
+            let mut req = client.post(&url).json(&env);
+            if let Some(tok) = bearer_token.filter(|s| !s.trim().is_empty())
+                && let Ok(auth) = vox_http_client::bearer_auth_header(tok)
+            {
+                req = req.header(reqwest::header::AUTHORIZATION, auth);
+            }
+            let resp = req
+                .send()
+                .await
+                .map_err(|e| AccountError::OAuth(format!("sync outbox delivery failed: {e}")))?;
+            if resp.status().is_success() {
+                let _ = std::fs::remove_file(&path);
+                delivered += 1;
+            } else {
+                remaining += 1;
+            }
+        }
+
+        Ok(SyncFlushReport {
+            delivered,
+            remaining,
+            stopped_because_disabled: false,
+        })
+    }
+
     fn load_index_unlocked(&self) -> Result<AccountIndex, AccountError> {
         let path = self.index_path();
         match std::fs::read_to_string(&path) {
@@ -665,6 +819,21 @@ fn is_expiring(tokens: &SessionTokens, leeway_secs: i64) -> bool {
         Some(exp) => exp <= Utc::now().timestamp() + leeway_secs.max(0),
         None => false,
     }
+}
+
+fn list_sync_files(dir: &Path) -> Result<Vec<PathBuf>, AccountError> {
+    if !dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.extension().is_some_and(|e| e == "json") {
+            out.push(path);
+        }
+    }
+    Ok(out)
 }
 
 fn purge_pending_dir(dir: &Path) -> Result<usize, AccountError> {
