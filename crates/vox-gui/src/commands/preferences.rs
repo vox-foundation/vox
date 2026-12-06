@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use serde_json::json;
+use vox_telemetry::config::ConsentState;
 
 use crate::remote::backend::{Backend, BackendState};
 use crate::remote::calls::{BackendCalls, tool_data};
@@ -12,6 +13,31 @@ use crate::remote::local_prefs::AxisLocalPrefs;
 
 /// Local mode never writes the client file: a denial or an unreachable daemon is surfaced
 /// to the UI, so preferences have exactly one home per mode.
+/// Map Settings `gui.telemetry` mode string to canonical `vox_telemetry` `ConsentState` (`TELEM-01`).
+#[must_use]
+pub fn consent_state_for_gui_telemetry_mode(value: &str) -> ConsentState {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "cloud" | "granted" => ConsentState::Granted,
+        _ => ConsentState::Denied,
+    }
+}
+
+/// Reconcile a persisted `gui.telemetry` preference with the SSOT `vox_telemetry::config::remote_consent()`.
+#[must_use]
+pub fn reconcile_gui_telemetry_pref(
+    stored: Option<String>,
+    consent: ConsentState,
+) -> Option<String> {
+    match consent {
+        ConsentState::Granted => Some("cloud".to_string()),
+        ConsentState::Denied => match stored.as_deref() {
+            Some("off") => Some("off".to_string()),
+            _ => Some("local".to_string()),
+        },
+        ConsentState::Unset => stored,
+    }
+}
+
 pub(crate) async fn get_gui_preference_impl<B: BackendCalls>(
     b: &B,
     remote: bool,
@@ -55,7 +81,14 @@ pub async fn get_gui_preference(
     let local = AxisLocalPrefs::for_app(&app)?;
     let b = backend.current().await;
     let remote = matches!(b, Backend::Remote(_));
-    get_gui_preference_impl(&b, remote, &local, key).await
+    let val = get_gui_preference_impl(&b, remote, &local, key.clone()).await?;
+    if key == "gui.telemetry" {
+        return Ok(reconcile_gui_telemetry_pref(
+            val,
+            vox_telemetry::config::remote_consent(),
+        ));
+    }
+    Ok(val)
 }
 
 #[tauri::command]
@@ -68,7 +101,15 @@ pub async fn set_gui_preference(
     let local = AxisLocalPrefs::for_app(&app)?;
     let b = backend.current().await;
     let remote = matches!(b, Backend::Remote(_));
-    set_gui_preference_impl(&b, remote, &local, key, value).await
+    set_gui_preference_impl(&b, remote, &local, key.clone(), value.clone()).await?;
+    if key == "gui.telemetry" {
+        let consent = consent_state_for_gui_telemetry_mode(&value);
+        vox_telemetry::config::set_remote_consent(consent);
+        if consent == ConsentState::Denied {
+            crate::commands::telemetry::purge_all_pending_spools_best_effort();
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -153,5 +194,34 @@ mod tests {
         let src = include_str!("preferences.rs");
         let (body, _) = src.split_once("#[cfg(test)]").unwrap();
         assert!(!body.contains("vox_db"));
+    }
+
+    #[test]
+    fn gui_telemetry_mode_maps_and_reconciles_with_consent_state() {
+        assert_eq!(
+            consent_state_for_gui_telemetry_mode("cloud"),
+            ConsentState::Granted
+        );
+        assert_eq!(
+            consent_state_for_gui_telemetry_mode("local"),
+            ConsentState::Denied
+        );
+        assert_eq!(
+            consent_state_for_gui_telemetry_mode("off"),
+            ConsentState::Denied
+        );
+
+        assert_eq!(
+            reconcile_gui_telemetry_pref(Some("local".into()), ConsentState::Granted).as_deref(),
+            Some("cloud")
+        );
+        assert_eq!(
+            reconcile_gui_telemetry_pref(Some("cloud".into()), ConsentState::Denied).as_deref(),
+            Some("local")
+        );
+        assert_eq!(
+            reconcile_gui_telemetry_pref(Some("off".into()), ConsentState::Denied).as_deref(),
+            Some("off")
+        );
     }
 }

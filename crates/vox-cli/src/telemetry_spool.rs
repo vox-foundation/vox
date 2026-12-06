@@ -168,16 +168,59 @@ pub fn export_jsonl(root: &Path, w: &mut dyn std::io::Write) -> Result<usize> {
     Ok(n)
 }
 
-/// Render up to `limit` pending spool files as a batched OTLP/HTTP JSON preview to `w`
-/// without making network calls or deleting files (`TELEM-04`).
-pub fn preview_pending(root: &Path, limit: usize, w: &mut dyn std::io::Write) -> Result<usize> {
+/// Render up to `limit` pending spool files as a batched OTLP/HTTP JSON value (`TELEM-04`).
+pub fn preview_pending_json(
+    root: &Path,
+    limit: usize,
+    account_subject_id: Option<&str>,
+) -> Result<(usize, serde_json::Value)> {
     let paths = list_pending(root)?;
     let mut envelopes = Vec::new();
     for p in paths.into_iter().take(limit.max(1)) {
         envelopes.push(read_payload(&p)?);
     }
     let count = envelopes.len();
-    let merged = vox_telemetry_otlp::otlp_json::merge_otlp_log_batch(&envelopes);
+    let mut merged = vox_telemetry_otlp::otlp_json::merge_otlp_log_batch(&envelopes);
+    if let Some(sub) = account_subject_id.filter(|s| !s.trim().is_empty())
+        && let Some(obj) = merged.as_object_mut()
+    {
+        obj.insert(
+            "account_subject_id".to_string(),
+            serde_json::Value::String(sub.to_string()),
+        );
+    }
+    Ok((count, merged))
+}
+
+/// Delete every queued `.json` payload under `root/pending` (`TELEM-03`).
+pub fn purge_pending(root: &Path) -> Result<usize> {
+    let pending = pending_dir(root);
+    if !pending.is_dir() {
+        return Ok(0);
+    }
+    let mut removed = 0usize;
+    for p in list_pending(root)? {
+        if fs::remove_file(&p).is_ok() {
+            removed += 1;
+        }
+    }
+    Ok(removed)
+}
+
+/// Render up to `limit` pending spool files as a batched OTLP/HTTP JSON preview to `w`
+/// without making network calls or deleting files (`TELEM-04`).
+pub fn preview_pending(root: &Path, limit: usize, w: &mut dyn std::io::Write) -> Result<usize> {
+    preview_pending_with_account(root, limit, None, w)
+}
+
+/// Render preview batch including optional per-account pseudonymous `account_subject_id`.
+pub fn preview_pending_with_account(
+    root: &Path,
+    limit: usize,
+    account_subject_id: Option<&str>,
+    w: &mut dyn std::io::Write,
+) -> Result<usize> {
+    let (count, merged) = preview_pending_json(root, limit, account_subject_id)?;
     let pretty = serde_json::to_string_pretty(&merged).context("serialize OTLP preview")?;
     writeln!(w, "{pretty}").context("write OTLP preview")?;
     Ok(count)
@@ -429,5 +472,37 @@ mod prune_tests {
             .and_then(|v| v.as_array())
             .expect("logRecords");
         assert_eq!(records.len(), 2);
+    }
+
+    #[test]
+    fn preview_json_attaches_account_subject_id_only_when_opted_in_and_purge_empties_spool() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        enqueue(
+            root,
+            &serde_json::json!({
+                "resourceLogs": [{
+                    "resource": { "attributes": [] },
+                    "scopeLogs": [{ "scope": { "name": "vox-telemetry-otlp" }, "logRecords": [{ "body": { "stringValue": "vox.check" } }] }]
+                }]
+            }),
+        )
+        .unwrap();
+
+        let (c_none, v_none) = preview_pending_json(root, 10, None).unwrap();
+        assert_eq!(c_none, 1);
+        assert!(v_none.get("account_subject_id").is_none());
+
+        let (c_sub, v_sub) =
+            preview_pending_json(root, 10, Some("tsub_0123456789abcdef0123456789abcdef")).unwrap();
+        assert_eq!(c_sub, 1);
+        assert_eq!(
+            v_sub.get("account_subject_id").and_then(|v| v.as_str()),
+            Some("tsub_0123456789abcdef0123456789abcdef")
+        );
+
+        let purged = purge_pending(root).unwrap();
+        assert_eq!(purged, 1);
+        assert_eq!(pending_count(root), 0);
     }
 }

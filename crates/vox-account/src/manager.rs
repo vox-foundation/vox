@@ -7,7 +7,7 @@ use chrono::Utc;
 use crate::error::AccountError;
 use crate::model::{
     AccountId, AccountIndex, AccountRecord, AuthProviderKind, NewAccountParams, SessionStatus,
-    SessionTokens,
+    SessionTokens, generate_telemetry_subject_id, is_valid_telemetry_subject_id,
 };
 use crate::oauth::OAuthSignInOutcome;
 use crate::prefs::AccountPrefsStore;
@@ -90,6 +90,8 @@ impl<S: SessionSecretStore> AccountManager<S> {
             provider_subject: None,
             in_place_db: index.accounts.is_empty(),
             reauth_required: false,
+            telemetry_attribution_enabled: false,
+            telemetry_subject_id: None,
             created_at: now.clone(),
             last_used_at: now,
         };
@@ -192,6 +194,8 @@ impl<S: SessionSecretStore> AccountManager<S> {
             provider_subject: params.provider_subject,
             in_place_db: false,
             reauth_required: false,
+            telemetry_attribution_enabled: false,
+            telemetry_subject_id: None,
             created_at: now.clone(),
             last_used_at: now,
         };
@@ -325,6 +329,8 @@ impl<S: SessionSecretStore> AccountManager<S> {
                 provider_subject: Some(outcome.provider_subject),
                 in_place_db: false,
                 reauth_required: false,
+                telemetry_attribution_enabled: false,
+                telemetry_subject_id: None,
                 created_at: now.clone(),
                 last_used_at: now,
             };
@@ -501,6 +507,116 @@ impl<S: SessionSecretStore> AccountManager<S> {
         Ok(AccountPrefsStore::new(path))
     }
 
+    /// Directory holding queued pending telemetry files scoped to `id`.
+    pub fn account_telemetry_spool_dir(&self, id: &str) -> Result<PathBuf, AccountError> {
+        let parsed = AccountId::parse(id)?;
+        let dir = vox_config::account_dir_in(&self.data_dir, parsed.as_str())
+            .ok_or_else(|| AccountError::InvalidAccountId(id.to_string()))?;
+        Ok(dir.join("telemetry-spool"))
+    }
+
+    /// Delete all pending `.json` files in `id`'s spool (and an optional extra spool root such as CLI/repo queue).
+    pub fn purge_account_telemetry_spool(
+        &self,
+        id: &str,
+        extra_spool_root: Option<&Path>,
+    ) -> Result<usize, AccountError> {
+        let account_spool = self.account_telemetry_spool_dir(id)?;
+        let mut removed = purge_pending_dir(&account_spool.join("pending"))?;
+        if let Some(extra) = extra_spool_root
+            && extra != account_spool
+        {
+            removed += purge_pending_dir(&extra.join("pending"))?;
+        }
+        Ok(removed)
+    }
+
+    /// Enable or disable per-account pseudonymous telemetry attribution (`TELEM-02`, `TELEM-03`).
+    ///
+    /// Enabling generates a random `tsub_<32hex>` ID if absent; disabling clears opt-in and
+    /// purges pending telemetry spool files for this account.
+    pub fn set_account_telemetry_opt_in(
+        &self,
+        id: &str,
+        enabled: bool,
+        extra_spool_root: Option<&Path>,
+    ) -> Result<(AccountRecord, usize), AccountError> {
+        let parsed = AccountId::parse(id)?;
+        let updated = {
+            let _guard = self
+                .lock
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut index = self.load_index_unlocked()?;
+            let rec = index
+                .accounts
+                .iter_mut()
+                .find(|a| a.id == parsed)
+                .ok_or_else(|| AccountError::NotFound(id.to_string()))?;
+            rec.telemetry_attribution_enabled = enabled;
+            if enabled
+                && rec
+                    .telemetry_subject_id
+                    .as_deref()
+                    .is_none_or(|s| !is_valid_telemetry_subject_id(s))
+            {
+                rec.telemetry_subject_id = Some(generate_telemetry_subject_id());
+            }
+            let cloned = rec.clone();
+            self.save_index_atomic_unlocked(&index)?;
+            cloned
+        };
+        let purged = if !enabled {
+            self.purge_account_telemetry_spool(parsed.as_str(), extra_spool_root)?
+        } else {
+            0
+        };
+        Ok((updated, purged))
+    }
+
+    /// Rotate an account's random pseudonymous telemetry subject ID and purge its pending spool (`TELEM-02`, `TELEM-03`).
+    pub fn rotate_account_telemetry_id(
+        &self,
+        id: &str,
+        extra_spool_root: Option<&Path>,
+    ) -> Result<(AccountRecord, usize), AccountError> {
+        let parsed = AccountId::parse(id)?;
+        let updated = {
+            let _guard = self
+                .lock
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut index = self.load_index_unlocked()?;
+            let rec = index
+                .accounts
+                .iter_mut()
+                .find(|a| a.id == parsed)
+                .ok_or_else(|| AccountError::NotFound(id.to_string()))?;
+            let prev = rec.telemetry_subject_id.clone();
+            let mut next = generate_telemetry_subject_id();
+            while prev.as_deref() == Some(next.as_str()) {
+                next = generate_telemetry_subject_id();
+            }
+            rec.telemetry_subject_id = Some(next);
+            let cloned = rec.clone();
+            self.save_index_atomic_unlocked(&index)?;
+            cloned
+        };
+        let purged = self.purge_account_telemetry_spool(parsed.as_str(), extra_spool_root)?;
+        Ok((updated, purged))
+    }
+
+    /// Return the active account's pseudonymous telemetry ID iff attribution is explicitly opted in.
+    #[must_use]
+    pub fn active_telemetry_subject_id(&self, env_override: Option<&str>) -> Option<String> {
+        let rec = self.active_account_with_override(env_override).ok()?;
+        if !rec.telemetry_attribution_enabled {
+            return None;
+        }
+        rec.telemetry_subject_id
+            .filter(|id| is_valid_telemetry_subject_id(id))
+    }
+
     fn load_index_unlocked(&self) -> Result<AccountIndex, AccountError> {
         let path = self.index_path();
         match std::fs::read_to_string(&path) {
@@ -549,6 +665,22 @@ fn is_expiring(tokens: &SessionTokens, leeway_secs: i64) -> bool {
         Some(exp) => exp <= Utc::now().timestamp() + leeway_secs.max(0),
         None => false,
     }
+}
+
+fn purge_pending_dir(dir: &Path) -> Result<usize, AccountError> {
+    if !dir.is_dir() {
+        return Ok(0);
+    }
+    let mut removed = 0usize;
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.extension().is_some_and(|ext| ext == "json") && std::fs::remove_file(&path).is_ok()
+        {
+            removed += 1;
+        }
+    }
+    Ok(removed)
 }
 
 fn now_rfc3339() -> String {

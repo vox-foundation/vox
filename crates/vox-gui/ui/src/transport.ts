@@ -321,6 +321,25 @@ export interface EmailChallengeDto {
   magic_link_url?: string | null;
 }
 
+/** Mirrors Rust `TelemetryAccountStateDto` from `commands/telemetry.rs`. */
+export interface TelemetryAccountStateDto {
+  consent_state: 'granted' | 'denied' | 'unset' | string;
+  remote_allowed: boolean;
+  account_id: string;
+  account_display_name: string;
+  attribution_enabled: boolean;
+  telemetry_subject_id?: string | null;
+  pending_spool_count: number;
+}
+
+/** Mirrors Rust `TelemetryPreviewDto` from `commands/telemetry.rs`. */
+export interface TelemetryPreviewDto {
+  pending_count: number;
+  account_subject_id?: string | null;
+  consent_state: string;
+  payload: unknown;
+}
+
 /** Mirrors Rust `AccountListResponseDto` from `commands/accounts.rs`. */
 export interface AccountListResponse {
   active_account_id: string;
@@ -784,6 +803,28 @@ class VoxTransport {
 
   startEmailMagicLink(email: string): Promise<AccountSummary> {
     return safeInvoke<AccountSummary>('start_email_magic_link', { email });
+  }
+
+  getAccountTelemetryState(): Promise<TelemetryAccountStateDto> {
+    return safeInvoke<TelemetryAccountStateDto>('get_account_telemetry_state');
+  }
+
+  setTelemetryConsentMode(mode: string): Promise<TelemetryAccountStateDto> {
+    return safeInvoke<TelemetryAccountStateDto>('set_telemetry_consent_mode', { mode });
+  }
+
+  setAccountTelemetryOptIn(enabled: boolean): Promise<TelemetryAccountStateDto> {
+    return safeInvoke<TelemetryAccountStateDto>('set_account_telemetry_opt_in', { enabled });
+  }
+
+  rotateAccountTelemetryId(): Promise<TelemetryAccountStateDto> {
+    return safeInvoke<TelemetryAccountStateDto>('rotate_account_telemetry_id');
+  }
+
+  previewTelemetrySpool(limit?: number): Promise<TelemetryPreviewDto> {
+    return safeInvoke<TelemetryPreviewDto>('preview_telemetry_spool', {
+      limit: limit ?? 50,
+    });
   }
 
   getLlmSpend(sessionId?: string | null): Promise<LlmSpendDto> {

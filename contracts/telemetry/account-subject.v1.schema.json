@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://voxlang.org/schemas/telemetry/account-subject.v1.schema.json",
+  "title": "Vox Pseudonymous Account Telemetry Subject v1",
+  "description": "Optional per-account random rotatable pseudonymous identifier attached to opted-in telemetry payloads. Never derived from email, handle, or OAuth provider_subject.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "account_subject_id": {
+      "type": ["string", "null"],
+      "pattern": "^tsub_[0-9a-f]{32}$",
+      "description": "CSPRNG UUIDv4-derived rotatable pseudonymous token (tsub_<32hex>); null when per-account attribution is opted out (default)."
+    }
+  }
+}

@@ -173,6 +173,31 @@ describe('VoxTransport new methods', () => {
     expect(verified.provider).toBe('email_relay');
   });
 
+  it('calls unified account telemetry commands', async () => {
+    mockInvoke.mockResolvedValueOnce({
+      consent_state: 'granted',
+      remote_allowed: true,
+      account_id: 'acc_1',
+      account_display_name: 'Ada',
+      attribution_enabled: true,
+      telemetry_subject_id: 'tsub_0123456789abcdef0123456789abcdef',
+      pending_spool_count: 1,
+    });
+    const st = await voxTransport.setAccountTelemetryOptIn(true);
+    expect(mockInvoke).toHaveBeenCalledWith('set_account_telemetry_opt_in', { enabled: true });
+    expect(st.attribution_enabled).toBe(true);
+
+    mockInvoke.mockResolvedValueOnce({
+      pending_count: 1,
+      account_subject_id: 'tsub_0123456789abcdef0123456789abcdef',
+      consent_state: 'granted',
+      payload: { records: [] },
+    });
+    const prev = await voxTransport.previewTelemetrySpool(20);
+    expect(mockInvoke).toHaveBeenCalledWith('preview_telemetry_spool', { limit: 20 });
+    expect(prev.pending_count).toBe(1);
+  });
+
   it('getLlmSpend calls get_llm_spend with empty session scope', async () => {
     mockInvoke.mockResolvedValue({
       sessionUsd: 0.1,

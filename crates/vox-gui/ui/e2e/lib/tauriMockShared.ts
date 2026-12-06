@@ -294,6 +294,48 @@ export function bootstrapResponse(cmd: string, viewKey: string, args?: any): unk
       }
       return store.accounts.length;
     }
+    case 'get_account_telemetry_state':
+    case 'set_telemetry_consent_mode':
+    case 'set_account_telemetry_opt_in':
+    case 'rotate_account_telemetry_id': {
+      store.telemetry = store.telemetry ?? { consent_state: 'denied', enabledByAcc: {}, idsByAcc: {}, pending: 0 };
+      const acc = store.accounts.find((a: any) => a.id === store.activeId) ?? store.accounts[0];
+      if (cmd === 'set_telemetry_consent_mode') {
+        const mode = String(args?.mode ?? 'local');
+        store.telemetry.consent_state = mode === 'cloud' ? 'granted' : 'denied';
+        if (store.telemetry.consent_state === 'denied') store.telemetry.pending = 0;
+      } else if (cmd === 'set_account_telemetry_opt_in') {
+        const enabled = Boolean(args?.enabled);
+        store.telemetry.enabledByAcc[acc.id] = enabled;
+        if (enabled && !store.telemetry.idsByAcc[acc.id]) {
+          store.telemetry.idsByAcc[acc.id] = 'tsub_11111111111111111111111111111111';
+        }
+        if (!enabled) store.telemetry.pending = 0;
+      } else if (cmd === 'rotate_account_telemetry_id') {
+        store.telemetry.idsByAcc[acc.id] = 'tsub_22222222222222222222222222222222';
+        store.telemetry.pending = 0;
+      }
+      return {
+        consent_state: store.telemetry.consent_state,
+        remote_allowed: store.telemetry.consent_state === 'granted',
+        account_id: acc.id,
+        account_display_name: acc.display_name,
+        attribution_enabled: Boolean(store.telemetry.enabledByAcc[acc.id]),
+        telemetry_subject_id: store.telemetry.idsByAcc[acc.id] ?? null,
+        pending_spool_count: store.telemetry.pending ?? 0,
+      };
+    }
+    case 'preview_telemetry_spool': {
+      store.telemetry = store.telemetry ?? { consent_state: 'denied', enabledByAcc: {}, idsByAcc: {}, pending: 0 };
+      const acc = store.accounts.find((a: any) => a.id === store.activeId) ?? store.accounts[0];
+      const sub = store.telemetry.enabledByAcc[acc.id] ? (store.telemetry.idsByAcc[acc.id] ?? null) : null;
+      return {
+        pending_count: store.telemetry.pending ?? 0,
+        account_subject_id: sub,
+        consent_state: store.telemetry.consent_state,
+        payload: sub ? { account_subject_id: sub, records: [] } : { records: [] },
+      };
+    }
     case 'get_active_model': return null;
     case 'get_selection_policy': return { chain: [], free_tier: true };
     case 'vox_docs_index': return [];

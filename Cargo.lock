@@ -17567,6 +17567,7 @@ dependencies = [
  "vox-search",
  "vox-secrets",
  "vox-speech",
+ "vox-telemetry",
  "vox-terminal-core",
  "wiremock",
  "workspace-hack",
