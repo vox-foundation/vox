@@ -3,11 +3,11 @@
   "summary": {
     "workspace_crate_count": 134,
     "rust_files_scanned": 4927,
-    "cargo_unit_test_functions": 14670,
+    "cargo_unit_test_functions": 14668,
     "cargo_integration_test_functions": 3910,
     "cargo_bench_functions": 0,
     "cargo_ignored_test_functions": 104,
-    "cargo_test_functions_total": 18580,
+    "cargo_test_functions_total": 18578,
     "webir_related_ignored_tests": 1,
     "webir_ignored_tests_likely_retired_note": 0
   },
@@ -565,7 +565,7 @@
       "integration_rs_files": 0
     },
     "vox-orchestrator-mcp": {
-      "unit_tests": 1170,
+      "unit_tests": 1168,
       "integration_tests": 122,
       "bench_tests": 0,
       "ignored_tests": 2,
