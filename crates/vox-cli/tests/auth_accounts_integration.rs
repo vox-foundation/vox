@@ -1,5 +1,5 @@
 use vox_account::{AccountId, AccountManager, MemorySessionStore, SessionTokens};
-use vox_cli::commands::auth::{AuthCmd, execute_account_cmd};
+use vox_cli::commands::auth::{AuthCmd, execute_account_cmd, execute_account_cmd_with};
 use vox_cli::commands::login_shared::LoginArgs;
 use vox_db::{DbConfig, VoxDb};
 
@@ -49,7 +49,14 @@ async fn cli_auth_commands_share_state_with_gui_and_isolate_db() {
     assert_eq!(gui_mgr.active_account().unwrap().id.as_str(), work_id);
 
     // 3. `vox auth status --json` lists both accounts with work active + session_status + providers
-    let status = execute_account_cmd(&cli_mgr, &AuthCmd::Status { json: true }, None).unwrap();
+    let status = execute_account_cmd_with(&cli_mgr, &AuthCmd::Status { json: true }, None, |id| {
+        vox_secrets::resolve_env_only(id)
+            .expose()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    })
+    .unwrap();
     assert_eq!(status["active_account_id"], work_id);
     assert_eq!(status["accounts"].as_array().unwrap().len(), 2);
     assert!(

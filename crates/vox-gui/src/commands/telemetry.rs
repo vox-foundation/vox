@@ -60,9 +60,10 @@ fn consent_label(state: ConsentState) -> &'static str {
 pub(crate) fn purge_all_pending_spools_best_effort() {
     let shared = shared_spool_root();
     if let Ok(mgr) = AccountManager::<ClavisSessionStore>::open_default()
-        && let Ok(active) = mgr.active_account()
+        && mgr
+            .purge_all_accounts_telemetry_spools(Some(&shared))
+            .is_ok()
     {
-        let _ = mgr.purge_account_telemetry_spool(active.id.as_str(), Some(&shared));
         return;
     }
     for path in pending_json_paths(&shared) {
@@ -175,10 +176,8 @@ pub async fn set_telemetry_consent_mode(mode: String) -> Result<TelemetryAccount
         let mgr =
             AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
         let shared = shared_spool_root();
-        if consent == ConsentState::Denied
-            && let Ok(active) = mgr.active_account()
-        {
-            let _ = mgr.purge_account_telemetry_spool(active.id.as_str(), Some(&shared));
+        if consent == ConsentState::Denied {
+            let _ = mgr.purge_all_accounts_telemetry_spools(Some(&shared));
         }
         get_account_telemetry_state_with(&mgr, &shared)
     })

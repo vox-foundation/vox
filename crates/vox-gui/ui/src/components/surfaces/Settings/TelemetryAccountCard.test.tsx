@@ -111,4 +111,28 @@ describe('TelemetryAccountCard (TELEM-01..04)', () => {
       expect(screen.getByTestId('telemetry-subject-id').textContent).toContain('disabled');
     });
   });
+
+  it('renders a retry notice when state loading fails and recovers on retry', async () => {
+    const defaultImpl = invokeMock.getMockImplementation()!;
+    let shouldFail = true;
+    invokeMock.mockImplementation((cmd: string, args?: Record<string, unknown>) => {
+      if (cmd === 'get_account_telemetry_state' && shouldFail) {
+        return Promise.reject(new Error('daemon unavailable'));
+      }
+      return defaultImpl(cmd, args);
+    });
+
+    render(<TelemetryAccountCard pushToast={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('telemetry-account-error')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('telemetry-account-error').textContent).toContain('daemon unavailable');
+
+    shouldFail = false;
+    fireEvent.click(screen.getByTestId('telemetry-account-retry'));
+    await waitFor(() => {
+      expect(screen.getByTestId('telemetry-account-card')).toBeInTheDocument();
+    });
+  });
 });
