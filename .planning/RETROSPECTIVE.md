@@ -1,5 +1,21 @@
 # Project Retrospective
 
+## Milestone: v10.1 (`axis-accounts-sidebar-v101`) — Axis Accounts, Gigme-Style Sidebar & Account-Linked Telemetry
+
+**Shipped:** 2026-12-07 | **Phases:** `7` (`Phases 598–604`) | **Requirements:** `31/31` (`100%`) | **PR:** #771 (`0d2ecd4bb2673a61fe56332921498a7307facc3a`) | **vox-ops:** `2ebd993076cefd4e7e9a13431625bb5f33a26000`
+**Workstream:** `.planning/workstreams/axis-accounts-sidebar-v101/`
+
+### What Was Built
+- **Gigme-Style Drag-Snap Sidebar (`Phase 598`):** Replaced close/hide buttons and restore pill with a persistent `56px` icon rail <-> `220px` full sidebar snapping at `138px`, keyboard/ARIA `separator`, `Mod+B`, 4-theme `--color-nav-*` token parity, and `shell-persistence.v1.yaml` migration.
+- **Multi-Account Core & Direct OAuth (`Phases 599–601`):** Shipped `vox-account` and `vox-oauth-pkce` with local offline profile adoption of `<data_dir>/vox.db`, per-account `<data_dir>/accounts/<id>/` isolation, OS Keychain tokens via Clavis, daemon restart on switch, Google/GitHub loopback PKCE + GitHub `--no-browser` device flow, single-flight refresh locking, and revocation.
+- **Auth Relay, Account Telemetry & Encrypted Sync (`Phases 602–604`):** Built `EmailRelayProvider` backed by private `~/dev/vox-ops` (`vox-ops-auth-relay`, `vox-ops-telemetry-ingest`, SQL stores), unified `gui.telemetry` <-> `ConsentState` with rotatable `tsub_<32hex>` IDs and spool purge, shipped ChaCha20-Poly1305 AAD-bound sync, and remediated all `/gsd-code-review --fix` findings (`604-REVIEW-FIX.md`, `v10.1-REVIEW-FIX.md`).
+
+### What Worked
+- **Vox-Owned Contracts Before Cross-Repo Wiring:** Defining JSON schemas under `contracts/accounts/` kept `vox` strictly independent of `~/dev/vox-ops` (`standalone-sovereignty OK`, `cross-repo-parity OK`) while enabling real end-to-end relay & ingest tests.
+- **Fail-Closed Crypto, Spool Purge & Bounded I/O Reviews:** Post-milestone 5-axis and GSD code reviews caught missing AAD/owner scoping, unbounded header line reads, and SSOT claim drift before shipping on `main` (`PR #771`, `17/17` PR checks + `merge_group` green).
+
+---
+
 ## Milestone: v10.4 (`axis-chat-sanctuary-v104`) — Concept-Art Chat Sanctuary, 33-Page Dual-Theme CV Audit & Local MENS Harness
 
 **Shipped:** 2026-12-07 | **Phases:** `4` (`Phases 612–615`) | **Requirements:** `16/16` (`100%`) | **PR:** #764 (`542ea62d68f0eac0c34f158894906097f1ca8c7f`)
