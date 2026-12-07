@@ -303,7 +303,7 @@ export function RomanSurfaceHeader({
           </div>
 
           {(gauges && gauges.length > 0) || actions ? (
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5">
               {gauges && gauges.length >= 2 ? (
                 <>
                   <RomanBrassGauge {...gauges[0]!} />

@@ -883,7 +883,7 @@ describe('ResearchView', () => {
       render(<ResearchView />);
 
       expect(screen.getByTestId('research-archetype-launchpad')).toBeInTheDocument();
-      expect(screen.getAllByText('VERIFICATA').length).toBe(1);
+      expect(screen.getAllByText('Citation Verified').length).toBe(1);
 
       const empiricalBtn = screen.getByTestId('archetype-empirical-arxiv');
       fireEvent.click(empiricalBtn);

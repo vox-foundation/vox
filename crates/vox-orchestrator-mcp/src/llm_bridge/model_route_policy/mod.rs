@@ -11,10 +11,11 @@ mod types;
 #[allow(unsafe_code)] // tests use `set_var` / `remove_var` under a global lock (Rust 2024)
 mod tests;
 
+pub(crate) use policy::sticky_mens_vox_local_spec;
 #[cfg(test)]
 pub(crate) use resolve::build_selection_request;
 pub use resolve::{
-    build_selection_request_with_decision_pack, mcp_global_llm_context_fill_ratio,
+    McpModelChoice, build_selection_request_with_decision_pack, mcp_global_llm_context_fill_ratio,
     mcp_provider_telemetry_labels, resolve_mcp_chat_model, resolve_mcp_chat_model_sync,
     resolve_mcp_chat_model_with_rationale,
 };

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Glass } from '../../ui/Glass';
 import { Icon } from '../../ui/Icons';
+import { Tooltip } from '../../ui/Tooltip';
 import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import type { ChatMessage } from '../../../lib/chatCorrelation';
 import type { StreamItem } from '../../../types/dashboard';
@@ -119,7 +120,7 @@ export function MessageBubble({
   return (
     <div
       id={`msg-${message.id}`}
-      className={`max-w-[92%] sm:max-w-[85%] rounded-xl border px-3 py-2 text-[12px] leading-relaxed whitespace-pre-wrap wrap-break-word ${tone}`}
+      className={`group relative max-w-[92%] sm:max-w-[85%] rounded-2xl border px-3.5 py-2.5 text-[12.5px] leading-relaxed whitespace-pre-wrap wrap-break-word transition-colors ${tone}`}
     >
       {!isSystem && isUser && (
         <div className="sr-only mb-0.5 font-mono text-[11px] uppercase tracking-[0.08em] text-text-muted">
@@ -167,7 +168,7 @@ export function MessageBubble({
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="rounded border border-border-subtle px-2 py-0.5 font-mono text-[11px] text-text-muted"
+              className="rounded-lg border border-border-subtle px-2.5 py-1 font-mono text-[11px] text-text-muted transition hover:text-text-primary"
             >
               Cancel
             </button>
@@ -179,14 +180,14 @@ export function MessageBubble({
                 setEditing(false);
                 onEditInPlace?.(message, draftText);
               }}
-              className="rounded border border-brass/50 bg-brass/20 px-2 py-0.5 font-mono text-[11px] text-brass"
+              className="rounded-lg border border-brass/50 bg-brass/20 px-2.5 py-1 font-mono text-[11px] text-brass transition hover:bg-brass/30"
             >
               Save edit
             </button>
           </div>
         </div>
       ) : displayContent.startsWith('LLM error:') ? (
-        <div className="my-1 rounded-lg border border-brass/45 bg-bg-base/80 px-2.5 py-2 text-[11px] text-text-primary">
+        <div className="my-1 rounded-xl border border-brass/45 bg-bg-base/80 px-3 py-2 text-[11px] text-text-primary">
           <div className="mb-1 flex items-center justify-between gap-2 font-display text-[11px] font-bold uppercase tracking-[0.13em] text-brass">
             <span className="inline-flex items-center gap-1">
               <Icon.bolt className="size-3.5 text-brass" aria-hidden="true" />
@@ -196,7 +197,7 @@ export function MessageBubble({
               <button
                 type="button"
                 onClick={() => onRegenerateTurn(message)}
-                className="inline-flex items-center gap-1 rounded border border-brass/55 bg-brass/15 px-2 py-0.5 font-mono text-[11px] text-brass hover:bg-brass/25"
+                className="inline-flex items-center gap-1 rounded-lg border border-brass/55 bg-brass/15 px-2.5 py-1 font-mono text-[11px] text-brass hover:bg-brass/25"
               >
                 <Icon.refresh className="size-3 shrink-0" aria-hidden="true" />
                 <span>Retry on Auto Router</span>
@@ -254,69 +255,74 @@ export function MessageBubble({
           />
         )}
       {!isSystem && (onForkTurn || onRewindTurn || onEditInPlace || onRegenerateTurn || onCompactUpTo) && (
-        <div className="mt-1.5 flex flex-wrap items-center justify-end gap-1 border-t border-border-subtle/50 pt-1">
+        <div className="mt-1.5 flex items-center justify-end gap-1 opacity-85 sm:opacity-0 transition-opacity duration-150 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
           {onEditInPlace && (
-            <button
-              type="button"
-              data-testid={`chat-turn-edit-btn-${message.id}`}
-              title="Edit message in-place without rewinding subsequent turns"
-              onClick={() => {
-                setDraftText(displayContent);
-                setEditing(true);
-              }}
-              className="inline-flex items-center gap-1 rounded border border-border-subtle bg-bg-base/70 px-1.5 py-0.5 font-mono text-[11px] text-text-muted transition hover:border-brass/40 hover:text-brass"
-            >
-              <Icon.penQuill className="size-3 shrink-0" aria-hidden="true" />
-              <span>Edit</span>
-            </button>
+            <Tooltip content="Edit message in-place without rewinding subsequent turns" side="top">
+              <button
+                type="button"
+                data-testid={`chat-turn-edit-btn-${message.id}`}
+                onClick={() => {
+                  setDraftText(displayContent);
+                  setEditing(true);
+                }}
+                className="relative inline-flex size-6 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated/90 text-text-muted transition hover:border-brass/45 hover:text-brass"
+              >
+                <Icon.penQuill className="size-3 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Edit</span>
+              </button>
+            </Tooltip>
           )}
           {onRegenerateTurn && (
-            <button
-              type="button"
-              data-testid={`chat-turn-regenerate-btn-${message.id}`}
-              title="Truncate transcript from this message and regenerate the assistant turn"
-              onClick={() => onRegenerateTurn(message)}
-              className="inline-flex items-center gap-1 rounded border border-border-subtle bg-bg-base/70 px-1.5 py-0.5 font-mono text-[11px] text-text-muted transition hover:border-brass/40 hover:text-brass"
-            >
-              <Icon.refresh className="size-3 shrink-0" aria-hidden="true" />
-              <span>Regenerate</span>
-            </button>
+            <Tooltip content="Truncate transcript from this message and regenerate the assistant turn" side="top">
+              <button
+                type="button"
+                data-testid={`chat-turn-regenerate-btn-${message.id}`}
+                onClick={() => onRegenerateTurn(message)}
+                className="relative inline-flex size-6 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated/90 text-text-muted transition hover:border-brass/45 hover:text-brass"
+              >
+                <Icon.refresh className="size-3 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Regenerate</span>
+              </button>
+            </Tooltip>
           )}
           {onCompactUpTo && (
-            <button
-              type="button"
-              data-testid={`chat-turn-compact-btn-${message.id}`}
-              title="Compact turns up to this message while preserving thought signatures"
-              onClick={() => onCompactUpTo(message)}
-              className="inline-flex items-center gap-1 rounded border border-border-subtle bg-bg-base/70 px-1.5 py-0.5 font-mono text-[11px] text-text-muted transition hover:border-brass/40 hover:text-brass"
-            >
-              <Icon.scissors className="size-3 shrink-0" aria-hidden="true" />
-              <span>Compact Here</span>
-            </button>
+            <Tooltip content="Compact turns up to this message while preserving thought signatures" side="top">
+              <button
+                type="button"
+                data-testid={`chat-turn-compact-btn-${message.id}`}
+                onClick={() => onCompactUpTo(message)}
+                className="relative inline-flex size-6 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated/90 text-text-muted transition hover:border-brass/45 hover:text-brass"
+              >
+                <Icon.scissors className="size-3 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Compact Here</span>
+              </button>
+            </Tooltip>
           )}
           {onForkTurn && (
-            <button
-              type="button"
-              data-testid={`chat-turn-fork-btn-${message.id}`}
-              title="Branch a new conversation session from this turn without mutating the current thread"
-              onClick={() => onForkTurn(message)}
-              className="inline-flex items-center gap-1 rounded border border-border-subtle bg-bg-base/70 px-1.5 py-0.5 font-mono text-[11px] text-text-muted transition hover:border-brass/40 hover:text-brass"
-            >
-              <Icon.branch className="size-3 shrink-0" aria-hidden="true" />
-              <span>Branch here</span>
-            </button>
+            <Tooltip content="Branch a new conversation session from this turn without mutating the current thread" side="top">
+              <button
+                type="button"
+                data-testid={`chat-turn-fork-btn-${message.id}`}
+                onClick={() => onForkTurn(message)}
+                className="relative inline-flex size-6 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated/90 text-text-muted transition hover:border-brass/45 hover:text-brass"
+              >
+                <Icon.branch className="size-3 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Branch here</span>
+              </button>
+            </Tooltip>
           )}
           {onRewindTurn && (
-            <button
-              type="button"
-              data-testid={`chat-turn-rewind-btn-${message.id}`}
-              title="Rewind conversation and restore Jujutsu (vox-vcs) checkpoint to this turn"
-              onClick={() => onRewindTurn(message)}
-              className="inline-flex items-center gap-1 rounded border border-border-subtle bg-bg-base/70 px-1.5 py-0.5 font-mono text-[11px] text-text-muted transition hover:border-brass/40 hover:text-brass"
-            >
-              <Icon.rotateCcw className="size-3 shrink-0" aria-hidden="true" />
-              <span>Rewind</span>
-            </button>
+            <Tooltip content="Rewind conversation and restore Jujutsu (vox-vcs) checkpoint to this turn" side="top">
+              <button
+                type="button"
+                data-testid={`chat-turn-rewind-btn-${message.id}`}
+                onClick={() => onRewindTurn(message)}
+                className="relative inline-flex size-6 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated/90 text-text-muted transition hover:border-brass/45 hover:text-brass"
+              >
+                <Icon.rotateCcw className="size-3 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Rewind</span>
+              </button>
+            </Tooltip>
           )}
         </div>
       )}
@@ -333,6 +339,86 @@ function HarnessIssueSummary({ issue }: { issue: HarnessIssueRow }) {
       className={`self-center rounded-sm border border-(--color-status-warn)/30 bg-(--color-status-warn)/8 px-2 py-1 text-center text-[11px] ${statusTone}`}
     >
       Issue detected ({issue.status}): {issue.summary}
+    </div>
+  );
+}
+
+const CHAT_EXAMPLE_QUESTIONS: ReadonlyArray<{
+  id: string;
+  title: string;
+  subtitle: string;
+  prompt: string;
+  icon: 'spark' | 'brain' | 'catalog' | 'bolt';
+}> = [
+  {
+    id: 'mens-routing',
+    title: 'MENS Routing',
+    subtitle: 'Inspect hybrid model tiers & offline research fallback',
+    prompt: 'Explain how Vox routes chat turns across local MENS models, tools, and research fallbacks without failing when web search is offline.',
+    icon: 'brain',
+  },
+  {
+    id: 'compiler-arch',
+    title: 'Compiler Layers',
+    subtitle: 'Summarize crate layers & vox check invariants',
+    prompt: 'Audit crates/vox-compiler architecture boundaries and summarize the primary verification checks in vox check.',
+    icon: 'catalog',
+  },
+  {
+    id: 'mens-readiness',
+    title: 'Local Models',
+    subtitle: 'Review active Qwen & MENS adapters on disk',
+    prompt: 'Summarize which local MENS runs and Qwen checkpoints are ready on this machine and how vox-ml-cli serves them.',
+    icon: 'spark',
+  },
+  {
+    id: 'axis-cli-map',
+    title: 'Axis Commands',
+    subtitle: 'Explore mapped commands & dock controls',
+    prompt: 'What are the core CLI commands surfaced across Vox Axis panels and how do I inspect live session execution?',
+    icon: 'bolt',
+  },
+];
+
+export function ChatExampleQuestionCards({ compact = false }: { compact?: boolean }) {
+  const dispatchExample = (prompt: string) => {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(
+      new CustomEvent('vox:dispatch-prompt', { detail: { prompt, autoSubmit: true } }),
+    );
+  };
+
+  return (
+    <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+      {CHAT_EXAMPLE_QUESTIONS.map((q, idx) => {
+        const Glyph = Icon[q.icon];
+        return (
+          <button
+            key={q.id}
+            type="button"
+            data-testid={`chat-example-question-${q.id}`}
+            onClick={() => dispatchExample(q.prompt)}
+            style={{ animationDelay: `${idx * 45}ms` }}
+            className={`vox-animate-sanctuary-card group flex items-center gap-2.5 rounded-xl border border-brass/30 bg-bg-elevated/88 text-left shadow-xs backdrop-blur-xs transition hover:-translate-y-0.5 hover:border-brass/65 hover:bg-brass/10 ${
+              compact ? 'px-2.5 py-2' : 'px-3 py-2.5'
+            }`}
+          >
+            <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg border border-brass/35 bg-brass/12 text-brass transition group-hover:scale-105 group-hover:bg-brass/20">
+              <Glyph className="size-3.5 shrink-0" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-display text-[11px] font-semibold uppercase tracking-[0.13em] text-text-primary group-hover:text-brass">
+                {q.title}
+              </span>
+              {!compact && (
+                <span className="mt-0.5 block line-clamp-1 font-mono text-[11px] text-text-muted">
+                  {q.subtitle}
+                </span>
+              )}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -372,6 +458,7 @@ export function ChatTranscript({
   );
   const scrollRef = useRef<HTMLDivElement>(null);
   const [pinnedToBottom, setPinnedToBottom] = useState(true);
+  const [isScrollable, setIsScrollable] = useState(false);
   const lastMsgText = messages.length > 0 ? messages[messages.length - 1]?.text : '';
 
   const chunkedWindow = computeChunkedThreadWindow(timeline, chunksLoaded, CHUNK_SIZE);
@@ -547,8 +634,10 @@ export function ChatTranscript({
 
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el || !pinnedToBottom) return;
+    if (!el) return;
     const scroller = el.parentElement ?? el;
+    setIsScrollable(scroller.scrollHeight - scroller.clientHeight > 48);
+    if (!pinnedToBottom) return;
     if (typeof scroller.scrollTo === 'function') {
       scroller.scrollTo({ top: scroller.scrollHeight });
     } else {
@@ -593,14 +682,10 @@ export function ChatTranscript({
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
+    const scrollable = el.scrollHeight - el.clientHeight > 48;
+    setIsScrollable(scrollable);
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    setPinnedToBottom(distanceFromBottom <= 64);
-  };
-
-  const insertPromptSnippet = (token: string) => {
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('vox:atlas-mention', { detail: { token } }));
-    }
+    setPinnedToBottom(!scrollable || distanceFromBottom <= 140);
   };
 
   return (
@@ -624,57 +709,63 @@ export function ChatTranscript({
         data-persist-eligible={String(persistEligible)}
         className="mx-auto flex w-full max-w-[900px] flex-col gap-2 pb-3"
       >
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <ChatVerbosityControl value={verbosity} onChange={setVerbosity} />
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-border-subtle bg-overlay-subtle/80 p-0.5">
             {branchBanner && (
               <span
                 data-testid="chat-session-branch-badge"
-                className="inline-flex items-center gap-1 rounded border border-brass/35 bg-brass/10 px-2 py-0.5 font-mono text-[11px] text-brass"
+                className="inline-flex items-center gap-1 rounded-lg border border-brass/35 bg-brass/10 px-2 py-0.5 font-mono text-[11px] text-brass"
               >
                 <Icon.branch className="size-3 shrink-0" aria-hidden="true" />
                 <span>{branchBanner}</span>
               </span>
             )}
-            <button
-              type="button"
-              data-testid="chat-consensus-trigger"
-              disabled={consensusBusy}
-              onClick={handleRunConsensus}
-              className="inline-flex items-center gap-1 rounded border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 font-mono text-[11px] text-text-muted transition hover:border-brass/40 hover:text-brass"
-            >
-              <Icon.plus className="size-3 shrink-0" aria-hidden="true" />
-              <span>Consensus<span className="@max-[560px]:hidden"> (2–4)</span></span>
-            </button>
-            <button
-              type="button"
-              data-testid="chat-branch-compare-trigger"
-              onClick={handleOpenBranchComparison}
-              className="inline-flex items-center gap-1 rounded border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 font-mono text-[11px] text-text-muted transition hover:border-brass/40 hover:text-brass"
-            >
-              <Icon.branch className="size-3 shrink-0" aria-hidden="true" />
-              <span>Compare<span className="@max-[560px]:hidden"> Branches</span></span>
-            </button>
-            <button
-              type="button"
-              data-testid="chat-arena-compare-toggle"
-              aria-pressed={arenaModeEnabled}
-              onClick={() => {
-                const next = !arenaModeEnabled;
-                setArenaModeEnabled(next);
-                if (next && !arenaComparison) {
-                  handleRunArenaCompare();
-                }
-              }}
-              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] transition ${
-                arenaModeEnabled
-                  ? 'border-brass/50 bg-brass/20 text-brass'
-                  : 'border-border-subtle bg-overlay-subtle text-text-muted hover:border-brass/40 hover:text-brass'
-              }`}
-            >
-              <Icon.gladiusShield className="size-3 shrink-0" aria-hidden="true" />
-              <span>Arena<span className="@max-[560px]:hidden"> Compare</span></span>
-            </button>
+            <Tooltip content="Consensus Comparison (2–4 models)" side="bottom">
+              <button
+                type="button"
+                data-testid="chat-consensus-trigger"
+                disabled={consensusBusy}
+                onClick={handleRunConsensus}
+                className="relative inline-flex size-7 items-center justify-center rounded-lg border border-transparent text-text-muted transition hover:border-brass/40 hover:bg-brass/10 hover:text-brass"
+              >
+                <Icon.users className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Consensus (2–4)</span>
+              </button>
+            </Tooltip>
+            <Tooltip content="Compare Divergent Branches" side="bottom">
+              <button
+                type="button"
+                data-testid="chat-branch-compare-trigger"
+                onClick={handleOpenBranchComparison}
+                className="relative inline-flex size-7 items-center justify-center rounded-lg border border-transparent text-text-muted transition hover:border-brass/40 hover:bg-brass/10 hover:text-brass"
+              >
+                <Icon.branch className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Compare Branches</span>
+              </button>
+            </Tooltip>
+            <Tooltip content="Toggle Side-by-Side Arena Comparison" side="bottom">
+              <button
+                type="button"
+                data-testid="chat-arena-compare-toggle"
+                aria-pressed={arenaModeEnabled}
+                onClick={() => {
+                  const next = !arenaModeEnabled;
+                  setArenaModeEnabled(next);
+                  if (next && !arenaComparison) {
+                    handleRunArenaCompare();
+                  }
+                }}
+                className={`relative inline-flex size-7 items-center justify-center rounded-lg border transition ${
+                  arenaModeEnabled
+                    ? 'border-brass/50 bg-brass/20 text-brass shadow-xs'
+                    : 'border-transparent text-text-muted hover:border-brass/40 hover:bg-brass/10 hover:text-brass'
+                }`}
+              >
+                <Icon.gladiusShield className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Arena Compare</span>
+              </button>
+            </Tooltip>
           </div>
         </div>
         {chunkedWindow.hasMoreOlder && (
@@ -683,7 +774,7 @@ export function ChatTranscript({
               type="button"
               data-testid="chat-load-older-chunks"
               onClick={() => setChunksLoaded((c) => c + 1)}
-              className="rounded border border-border-subtle bg-overlay-subtle px-2.5 py-0.5 font-mono text-[11px] text-text-muted transition hover:border-brass/40 hover:text-brass"
+              className="rounded-lg border border-border-subtle bg-overlay-subtle px-3 py-1 font-mono text-[11px] text-text-muted transition hover:border-brass/40 hover:text-brass"
             >
               Load older turns ({chunkedWindow.totalItems - chunkedWindow.loadedCount} earlier)
             </button>
@@ -764,56 +855,31 @@ export function ChatTranscript({
         {timeline.length <= 2 && (
           <div
             data-testid="chat-session-brief-deck"
-            className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-bg-elevated/45 px-3 py-2"
+            className="mt-3 flex flex-col gap-2.5 rounded-2xl border border-brass/25 bg-bg-elevated/70 p-3 backdrop-blur-xs"
           >
-            <div className="flex items-center gap-2 whitespace-nowrap">
-              <span className="size-1.5 rounded-full bg-brass" aria-hidden="true" />
-              <span className="font-mono text-[11px] text-text-muted">Quick actions</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 font-display text-[11px] uppercase tracking-[0.13em] text-brass">
+                <Icon.spark className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>Ask the Sanctuary Orchestrator</span>
+              </span>
+              <span className="font-mono text-[11px] text-text-muted">Click any prompt to run</span>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => insertPromptSnippet('/check crates/vox-compiler')}
-                className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md border border-border-subtle bg-overlay-subtle px-2.5 font-mono text-[11px] text-text-secondary transition hover:border-brass/40 hover:text-brass"
-              >
-                <span>Check Code</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => insertPromptSnippet('@kb:verified architecture invariants')}
-                className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md border border-border-subtle bg-overlay-subtle px-2.5 font-mono text-[11px] text-text-secondary transition hover:border-brass/40 hover:text-brass"
-              >
-                <span>Search Docs</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => insertPromptSnippet('@browser:active inspect accessibility refs')}
-                className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md border border-border-subtle bg-overlay-subtle px-2.5 font-mono text-[11px] text-text-secondary transition hover:border-brass/40 hover:text-brass"
-              >
-                <span>Inspect Browser</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => insertPromptSnippet('/eval --mens-five-spokes')}
-                className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md border border-border-subtle bg-overlay-subtle px-2.5 font-mono text-[11px] text-text-secondary transition hover:border-brass/40 hover:text-brass"
-              >
-                <span>Run Evaluation</span>
-              </button>
-            </div>
+            <ChatExampleQuestionCards compact />
           </div>
         )}
 
-        {!pinnedToBottom && (
-          <div className="sticky bottom-2 flex justify-center">
+        {!pinnedToBottom && isScrollable && (
+          <div className="pointer-events-none sticky bottom-2 flex justify-end pr-2">
             <button
               type="button"
               data-testid="chat-scroll-latest"
               onClick={() => {
                 setPinnedToBottom(true);
                 const el = scrollRef.current;
-                if (el) el.scrollTop = el.scrollHeight;
+                const scroller = el?.parentElement ?? el;
+                if (scroller) scroller.scrollTop = scroller.scrollHeight;
               }}
-              className="inline-flex items-center gap-1 rounded-full border border-brass/40 bg-bg-base/95 px-3 py-1 font-mono text-[11px] text-brass shadow-lg transition hover:bg-brass/15"
+              className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-brass/50 bg-bg-elevated/95 px-3 py-1 font-mono text-[11px] text-brass shadow-lg transition hover:bg-brass/15"
             >
               <Icon.arrowDown className="size-3 shrink-0" aria-hidden="true" />
               <span>Latest</span>

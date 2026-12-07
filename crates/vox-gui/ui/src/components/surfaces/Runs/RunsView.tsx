@@ -123,7 +123,7 @@ export function RunsView({ pushToast, gamifyEnabled = false }: RunsViewProps) {
       key: 'success_rate', 
       header: 'Ok%', 
       render: (r: ScoreboardRow) => (
-        <span className={r.success_rate > 0.9 ? 'text-emerald-400' : r.success_rate > 0.75 ? 'text-amber-400' : 'text-rose-400'}>
+        <span className={r.success_rate > 0.9 ? 'text-(--color-status-pass)' : r.success_rate > 0.75 ? 'text-(--color-status-warn)' : 'text-(--color-status-fail)'}>
           {(r.success_rate * 100).toFixed(0)}%
         </span>
       ) 
@@ -336,7 +336,7 @@ export function RunsView({ pushToast, gamifyEnabled = false }: RunsViewProps) {
                   {selectedRun.last_error}
                 </pre>
               ) : (
-                <div className="mt-2 text-[10px] text-emerald-300">No recorded error for this run.</div>
+                <div className="mt-2 text-[11px] text-(--color-status-pass)">No recorded error for this run.</div>
               )}
             </Glass>
           )}

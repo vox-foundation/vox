@@ -116,9 +116,9 @@ export function formatBlockSearchCorpus(block: ExtendedTermBlockDto): string {
 }
 
 const ACTION_BTN_CLS =
-  'h-6 rounded border border-border-subtle px-2 py-1 text-[11px] font-semibold text-text-secondary hover:border-border-strong hover:text-text-primary';
+  'h-6 rounded-lg border border-border-subtle px-2 py-1 text-[11px] font-semibold text-text-secondary hover:border-border-strong hover:text-text-primary';
 const META_CHIP_CLS =
-  'inline-flex items-center gap-1 rounded border border-border-subtle bg-bg-elevated px-2 py-1 text-[11px] leading-[1.25] font-semibold text-text-secondary';
+  'inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-bg-elevated px-2 py-1 text-[11px] leading-[1.25] font-semibold text-text-secondary';
 
 export function BlockCard({
   block, isPinned, isFocused, compact = false, searchQuery,
@@ -201,14 +201,14 @@ export function BlockCard({
             type="button" data-testid={`term-block-collapse-${block.id}`}
             aria-label={collapsed ? 'Expand command output' : 'Collapse command output'}
             onClick={(e) => { e.stopPropagation(); setCollapsed((prev) => !prev); }}
-            className="inline-flex size-6 items-center justify-center rounded text-text-muted hover:bg-overlay-hover hover:text-text-primary"
+            className="inline-flex size-6 items-center justify-center rounded-lg text-text-muted hover:bg-overlay-hover hover:text-text-primary"
           >
             {collapsed ? <Icon.chevR className="size-4" aria-hidden="true" /> : <Icon.chevronDown className="size-4" aria-hidden="true" />}
           </button>
-          <span className={`rounded border px-2 py-1 text-[11px] leading-[1.25] font-semibold uppercase tracking-wider ${
-            isAgentTurn ? 'inline-flex items-center gap-1 border-brass/40 bg-overlay-subtle text-accent'
-              : isSlashMeta ? 'inline-flex items-center gap-1 border-border-strong bg-bg-elevated text-accent'
-              : agentOrigin ? 'border-border-strong bg-overlay-subtle text-accent'
+          <span className={`rounded-lg border px-2 py-1 text-[11px] leading-[1.25] font-semibold uppercase tracking-wider ${
+            isAgentTurn ? 'inline-flex items-center gap-1 border-brass/40 bg-overlay-subtle text-brass'
+              : isSlashMeta ? 'inline-flex items-center gap-1 border-border-strong bg-bg-elevated text-brass'
+              : agentOrigin ? 'border-border-strong bg-overlay-subtle text-brass'
               : 'border-border-subtle bg-bg-elevated text-text-secondary'
           }`}>
             {isAgentTurn ? <Icon.spark className="size-3" aria-hidden="true" /> : isSlashMeta ? <Icon.command className="size-3" aria-hidden="true" /> : null}
@@ -218,12 +218,12 @@ export function BlockCard({
             <span data-testid="term-explain-fix-context" className={META_CHIP_CLS}>{`Scrubbed #${explainTargetId}`}</span>
           ) : null}
           {isPinned && (
-            <span className="inline-flex items-center gap-1 rounded border border-brass bg-overlay-subtle px-2 py-1 text-[11px] leading-[1.25] font-semibold text-accent">
+            <span className="inline-flex items-center gap-1 rounded-lg border border-brass bg-overlay-subtle px-2 py-1 text-[11px] leading-[1.25] font-semibold text-brass">
               <Icon.pin className="size-3" aria-hidden="true" /><span>Pinned</span>
             </span>
           )}
           {isStructured && (
-            <span data-testid="term-block-structured-badge" className="rounded border border-border-subtle bg-bg-elevated px-2 py-1 text-[11px] leading-[1.25] font-semibold uppercase tracking-wider text-text-secondary">
+            <span data-testid="term-block-structured-badge" className="rounded-lg border border-border-subtle bg-bg-elevated px-2 py-1 text-[11px] leading-[1.25] font-semibold uppercase tracking-wider text-text-secondary">
               structured json
             </span>
           )}
@@ -233,7 +233,7 @@ export function BlockCard({
               role="tablist"
               aria-label="Structured output view"
               onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center gap-1 rounded border border-border-subtle bg-bg-elevated p-1"
+              className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-bg-elevated p-1"
             >
               <button
                 type="button"
@@ -241,9 +241,9 @@ export function BlockCard({
                 data-testid="term-ledger-tab-json"
                 aria-selected={ledgerView === 'json'}
                 onClick={() => setLedgerView('json')}
-                className={`rounded px-2 py-1 text-[11px] leading-[1.25] font-semibold transition-colors ${
+                className={`rounded-lg px-2 py-1 text-[11px] leading-[1.25] font-semibold transition-colors ${
                   ledgerView === 'json'
-                    ? 'bg-bg-surface text-accent shadow-xs'
+                    ? 'bg-bg-surface text-brass shadow-xs'
                     : 'text-text-secondary hover:text-text-primary'
                 }`}
               >
@@ -255,9 +255,9 @@ export function BlockCard({
                 data-testid="term-ledger-tab-table"
                 aria-selected={ledgerView === 'table'}
                 onClick={() => setLedgerView('table')}
-                className={`rounded px-2 py-1 text-[11px] leading-[1.25] font-semibold transition-colors ${
+                className={`rounded-lg px-2 py-1 text-[11px] leading-[1.25] font-semibold transition-colors ${
                   ledgerView === 'table'
-                    ? 'bg-bg-surface text-accent shadow-xs'
+                    ? 'bg-bg-surface text-brass shadow-xs'
                     : 'text-text-secondary hover:text-text-primary'
                 }`}
               >
@@ -284,7 +284,7 @@ export function BlockCard({
             <span>{statusLabel}</span>
           </span>
           {block.status === 'Running' && (isAgentTurn ? (onCancelAgentTurn || onInterrupt) : onInterrupt) && (
-            <Button variant="ghost" size="xs" onClick={(e) => { e.stopPropagation(); (isAgentTurn ? (onCancelAgentTurn ?? onInterrupt) : onInterrupt)?.(block); }} className="h-6 gap-1 rounded border border-(--color-status-fail)/50 px-2 py-1 text-[11px] font-semibold text-(--color-status-fail) hover:bg-overlay-hover">
+            <Button variant="ghost" size="xs" onClick={(e) => { e.stopPropagation(); (isAgentTurn ? (onCancelAgentTurn ?? onInterrupt) : onInterrupt)?.(block); }} className="h-6 gap-1 rounded-lg border border-(--color-status-fail)/50 px-2 py-1 text-[11px] font-semibold text-(--color-status-fail) hover:bg-overlay-hover">
               <Icon.stop className="size-3" aria-hidden="true" /><span>{isAgentTurn ? 'Stop Stream' : 'Interrupt Process'}</span>
             </Button>
           )}
@@ -339,9 +339,9 @@ export function BlockCard({
             aria-label="Command stdin input" type={block.credential_prompt ? 'password' : 'text'} autoComplete="off"
             value={stdinValue} onChange={(e) => setStdinValue(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submitStdin(); } else handleCtrlB(e); }}
-            className="h-6 min-w-40 flex-1 rounded border border-border-strong bg-bg-base px-2 py-1 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-ring"
+            className="h-6 min-w-40 flex-1 rounded-lg border border-border-strong bg-bg-base px-2 py-1 text-xs text-text-primary focus:outline-none focus:ring-1 focus:ring-ring"
           />
-          <Button variant="secondary" size="xs" onClick={submitStdin} className="h-6 px-2 py-1 text-[11px] font-semibold">Send Stdin Line</Button>
+          <Button variant="secondary" size="xs" onClick={submitStdin} className="h-6 rounded-lg px-2 py-1 text-[11px] font-semibold">Send Stdin Line</Button>
           <Button variant="ghost" size="xs" data-testid="term-block-promote-bg" onClick={() => onPromoteBg?.(block)} className={`gap-1 ${ACTION_BTN_CLS}`}>
             <span>Promote to Background</span><span className="text-text-muted">(Ctrl+B)</span>
           </Button>
@@ -357,7 +357,7 @@ export function BlockCard({
             aria-label={isDiagnosing ? 'Diagnosing Failed Block...' : 'Explain / Fix Failed Block'}
             disabled={isDiagnosing}
             onClick={(e) => { e.stopPropagation(); onExplainFixBlock?.(block); }}
-            className="h-6 gap-1 rounded border border-brass bg-overlay-subtle px-2 py-1 text-[11px] font-semibold text-accent hover:border-border-strong"
+            className="h-6 gap-1 rounded-lg border border-brass bg-overlay-subtle px-2 py-1 text-[11px] font-semibold text-brass hover:border-border-strong"
           >
             <Icon.spark className="size-3 shrink-0" aria-hidden="true" />
             <span>{isDiagnosing ? 'Diagnosing Failed Block...' : 'Explain / Fix Failed Block'}</span>
@@ -369,7 +369,7 @@ export function BlockCard({
         <Button
           variant={isPinned ? 'primary' : 'ghost'} size="xs" data-testid={`term-block-pin-${block.id}`}
           onClick={(e) => { e.stopPropagation(); onPin(block); }}
-          className={`h-6 gap-1 rounded border px-2 py-1 text-[11px] font-semibold ${isPinned ? 'border-brass bg-overlay-subtle text-accent' : 'border-border-subtle text-text-secondary hover:border-border-strong hover:text-text-primary'}`}
+          className={`h-6 gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${isPinned ? 'border-brass bg-overlay-subtle text-brass' : 'border-border-subtle text-text-secondary hover:border-border-strong hover:text-text-primary'}`}
         >
           <Icon.pin className="size-3" aria-hidden="true" /><span>{isPinned ? 'Unpin' : 'Pin'}</span>
         </Button>

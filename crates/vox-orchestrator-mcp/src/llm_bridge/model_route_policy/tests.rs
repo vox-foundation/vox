@@ -1424,3 +1424,46 @@ fn vox_local_preferred_for_codegen_even_when_enforce_free_tier_only_or_clutch_fr
     }
     vox_config::snapshot::bump(&["vox_populi::inference_PROFILE"]);
 }
+
+#[test]
+fn sticky_mens_ignores_cloud_web_search_requirement_when_offline_but_keeps_vision_strict() {
+    let mut config = OrchestratorConfig::for_testing();
+    config.cost_preference = CostPreference::Performance;
+    let orch = Orchestrator::new(config);
+
+    // Search/research cue without supplied web evidence still resolves for local MENS weights.
+    let ok = super::resolve::resolve_mcp_chat_model_sync_with_rationale(
+        &orch,
+        "Explain how Vox routes chat turns across local MENS models, tools, and research fallbacks without failing on zero search hits.",
+        Some("mens/qwen3.5-0.8b"),
+        McpChatModelResolution {
+            complexity: 5,
+            web_evidence_supplied: false,
+            ..Default::default()
+        },
+    )
+    .expect("sticky mens/ model must not fail SupportsWebSearch offline");
+    assert_eq!(ok.model.id, "mens/qwen3.5-0.8b");
+
+    // Multimodal vision requirements remain strict on text-only sticky mens weights.
+    let err = match super::resolve::resolve_mcp_chat_model_sync_with_rationale(
+        &orch,
+        "describe this screenshot image in detail",
+        Some("mens/qwen3.5-0.8b"),
+        McpChatModelResolution {
+            complexity: 5,
+            web_evidence_supplied: false,
+            ..Default::default()
+        },
+    ) {
+        Ok(c) => panic!(
+            "text-only local MENS must enforce SupportsVision, got {}",
+            c.model.id
+        ),
+        Err(e) => e,
+    };
+    assert!(
+        err.contains("does not satisfy inferred capability requirements"),
+        "{err}"
+    );
+}

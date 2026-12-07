@@ -379,7 +379,7 @@ pub async fn do_chat_completions(
         top_p: req.top_p,
         model: req.model.clone(),
         output_mode: has_tools.then(|| "tool_args_json".to_string()),
-        max_retries: 3,
+        max_retries: 1,
         schema: has_tools.then(|| serde_json::json!({"name": "string", "arguments": "object"})),
         stream: false,
         // `/v1/chat/completions` has no system-role-carrying wire field of its

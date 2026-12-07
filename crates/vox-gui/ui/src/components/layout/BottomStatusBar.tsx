@@ -85,6 +85,7 @@ function Segment({
   buttonRef,
   ariaLabel,
   badge,
+  displayClass,
   className = '',
   valueMaxWidthClass = 'max-w-[18ch] xl:max-w-[36ch]',
 }: {
@@ -98,6 +99,7 @@ function Segment({
   /** Set only on a card that opens a popover. */
   expanded?: boolean;
   buttonRef?: React.Ref<HTMLButtonElement>;
+  displayClass?: string;
   className?: string;
   valueMaxWidthClass?: string;
 }) {
@@ -110,7 +112,7 @@ function Segment({
       aria-label={ariaLabel}
       aria-haspopup={expanded === undefined ? undefined : 'dialog'}
       aria-expanded={expanded}
-      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-[11px] text-text-muted hover:bg-overlay-subtle hover:text-text-secondary transition ${className}`}
+      className={`${displayClass ?? 'inline-flex'} shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] text-text-muted hover:bg-overlay-subtle hover:text-text-secondary transition ${className}`}
     >
       <span data-card-label className="uppercase tracking-[0.08em] text-text-muted">{label}</span>
       <span
@@ -207,6 +209,7 @@ export function BottomStatusBar({
             testId="bottom-status-bar-engine"
             label={label}
             value={engineValue}
+            valueMaxWidthClass="max-w-[12ch] min-[1180px]:max-w-none"
             onClick={() => onNavigate('agents')}
           />
         );
@@ -229,7 +232,7 @@ export function BottomStatusBar({
             testId="bottom-status-bar-mesh"
             label={label}
             value={meshValue}
-            className="max-[1399px]:hidden"
+            displayClass="hidden min-[1480px]:inline-flex"
             onClick={() => onNavigate('mesh')}
           />
         );
@@ -241,8 +244,8 @@ export function BottomStatusBar({
             label={label}
             value={routingCardValue(routingSummary)}
             ariaLabel="Open routing details"
-            className="max-[1199px]:hidden"
-            valueMaxWidthClass="max-w-[14ch] min-[1400px]:max-w-[24ch] 2xl:max-w-[36ch]"
+            displayClass="hidden min-[1280px]:inline-flex"
+            valueMaxWidthClass="max-w-[12ch] min-[1560px]:max-w-[24ch] 2xl:max-w-[32ch]"
             badge={
               routingProblems > 0 ? (
                 <span
@@ -272,10 +275,10 @@ export function BottomStatusBar({
                 ? `${(needsYouCount ?? 0) > 0 ? needsYouCount : '—'} · couldn't load ${needsYouDegraded.join(', ')}`
                 : String(needsYouCount ?? 0)
             }
-            className={
+            displayClass={
               (needsYouCount ?? 0) === 0 && needsYouDegraded.length === 0
-                ? 'max-[1180px]:hidden'
-                : 'max-[1039px]:hidden'
+                ? 'hidden min-[1181px]:inline-flex'
+                : 'hidden min-[1040px]:inline-flex'
             }
             onClick={() => onNavigate('needs-you')}
           />
@@ -320,7 +323,7 @@ export function BottomStatusBar({
                 setOpenPanel(null);
                 onNavigate('settings');
               }}
-              className="mt-2 w-full rounded-sm border border-border-subtle px-2 py-1 text-[11px] text-text-secondary hover:bg-overlay-subtle"
+              className="mt-2 w-full rounded-lg border border-border-subtle px-2 py-1 text-[11px] text-text-secondary hover:bg-overlay-subtle"
             >
               Budget settings
             </button>
@@ -333,7 +336,7 @@ export function BottomStatusBar({
           data-testid="achievements-trigger"
           aria-label="Open achievements"
           onClick={onOpenAchievements}
-          className="inline-flex shrink-0 items-center justify-center rounded-sm px-1.5 py-0.5 text-brass hover:bg-overlay-subtle hover:text-text-primary transition"
+          className="inline-flex shrink-0 items-center justify-center rounded-lg px-1.5 py-0.5 text-brass hover:bg-overlay-subtle hover:text-text-primary transition"
         >
           <Icon.trophy className="size-3.5" aria-hidden="true" />
         </button>
@@ -347,7 +350,7 @@ export function BottomStatusBar({
           onClick={() => setOpenPanel((p) => (p === 'configure' ? null : 'configure'))}
           aria-expanded={openPanel === 'configure'}
           aria-label="Configure status bar"
-          className="inline-flex items-center gap-0.5 rounded-sm px-1.5 py-0.5 text-[11px] text-text-muted hover:bg-overlay-subtle hover:text-text-secondary transition"
+          className="inline-flex items-center gap-0.5 rounded-lg px-1.5 py-0.5 text-[11px] text-text-muted hover:bg-overlay-subtle hover:text-text-secondary transition"
         >
           <span className="max-[979px]:sr-only">Configure </span>
           <Icon.chevronDown className="size-3 shrink-0" aria-hidden="true" />
@@ -379,7 +382,7 @@ export function BottomStatusBar({
       <div
         data-testid="bottom-status-bar-freshness"
         title={fresh.title}
-        className={`ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-sm border px-2 py-0.5 ${fresh.pill}`}
+        className={`ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-0.5 ${fresh.pill}`}
       >
         <span className={`size-1.5 rounded-full ${fresh.dot}`} />
         <span className="uppercase tracking-[0.08em] max-[639px]:sr-only">{fresh.label}</span>

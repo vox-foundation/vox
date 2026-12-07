@@ -28,26 +28,90 @@ pub fn validate_checkpoint_manifest(
     // (192–224 bytes on macOS) rejected every such run as "too small"; size the
     // weights inside it instead.
     let sized = if checkpoint.is_dir() {
-        ["candle_qlora_adapter.safetensors", "merged.safetensors"]
-            .iter()
-            .map(|f| checkpoint.join(f))
-            .find(|p| p.is_file())
-            .ok_or_else(|| {
-                anyhow::anyhow!(
-                    "checkpoint directory {} holds no candle_qlora_adapter.safetensors or merged.safetensors",
-                    checkpoint.display()
-                )
-            })?
+        [
+            "candle_qlora_adapter.safetensors",
+            "merged.safetensors",
+            "model.safetensors",
+            "model.safetensors.index.json",
+        ]
+        .iter()
+        .map(|f| checkpoint.join(f))
+        .find(|p| p.is_file())
+        .ok_or_else(|| {
+            anyhow::anyhow!(
+                "checkpoint directory {} holds no candle_qlora_adapter.safetensors, merged.safetensors, model.safetensors, or model.safetensors.index.json",
+                checkpoint.display()
+            )
+        })?
     } else {
         checkpoint.to_path_buf()
     };
-    let meta = std::fs::metadata(&sized)?;
-    if meta.len() < 256 {
-        anyhow::bail!(
-            "checkpoint {} too small ({} bytes)",
-            sized.display(),
-            meta.len()
-        );
+    if sized
+        .file_name()
+        .is_some_and(|n| n == "model.safetensors.index.json")
+    {
+        let raw = std::fs::read_to_string(&sized)?;
+        let val: serde_json::Value = serde_json::from_str(&raw).map_err(|e| {
+            anyhow::anyhow!("invalid safetensors index JSON at {}: {e}", sized.display())
+        })?;
+        let weight_map = val
+            .get("weight_map")
+            .and_then(|v| v.as_object())
+            .filter(|m| !m.is_empty())
+            .ok_or_else(|| {
+                anyhow::anyhow!(
+                    "safetensors index {} missing non-empty weight_map",
+                    sized.display()
+                )
+            })?;
+        let base_dir = sized.parent().unwrap_or(run_dir);
+        let mut checked = std::collections::HashSet::new();
+        for shard_val in weight_map.values() {
+            let shard_name = shard_val.as_str().ok_or_else(|| {
+                anyhow::anyhow!(
+                    "safetensors index {} has non-string weight_map shard entry",
+                    sized.display()
+                )
+            })?;
+            let rel = std::path::Path::new(shard_name);
+            if shard_name.is_empty()
+                || rel.is_absolute()
+                || rel
+                    .components()
+                    .any(|c| !matches!(c, std::path::Component::Normal(_)))
+            {
+                anyhow::bail!(
+                    "safetensors index {} contains unsafe shard path {shard_name:?}",
+                    sized.display()
+                );
+            }
+            if checked.insert(shard_name.to_string()) {
+                let shard_path = base_dir.join(rel);
+                let shard_meta = std::fs::metadata(&shard_path).map_err(|e| {
+                    anyhow::anyhow!(
+                        "safetensors index {} references missing shard {}: {e}",
+                        sized.display(),
+                        shard_path.display()
+                    )
+                })?;
+                if shard_meta.len() < 256 {
+                    anyhow::bail!(
+                        "checkpoint shard {} too small ({} bytes)",
+                        shard_path.display(),
+                        shard_meta.len()
+                    );
+                }
+            }
+        }
+    } else {
+        let meta = std::fs::metadata(&sized)?;
+        if meta.len() < 256 {
+            anyhow::bail!(
+                "checkpoint {} too small ({} bytes)",
+                sized.display(),
+                meta.len()
+            );
+        }
     }
     if let Ok(Some(m)) = load_manifest(run_dir) {
         if m.vocab_size != params.vocab_size {
@@ -101,5 +165,40 @@ mod part_io_tests {
         std::fs::write(dir.join("candle_qlora_adapter.safetensors"), vec![0u8; 8]).unwrap();
         assert!(validate_checkpoint_manifest(&dir, &dir, params).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn base_hf_model_directory_validates_with_single_or_sharded_safetensors() {
+        let base = std::env::temp_dir().join(format!("vox-hf-ckpt-{}", std::process::id()));
+        let single = base.join("single");
+        let sharded = base.join("sharded");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&single).unwrap();
+        std::fs::create_dir_all(&sharded).unwrap();
+
+        let params = ArchParams::default().to_validate_params(None);
+
+        std::fs::write(single.join("model.safetensors"), vec![0u8; 512]).unwrap();
+        validate_checkpoint_manifest(&single, &single, params.clone())
+            .expect("raw HF directory with model.safetensors must validate");
+
+        std::fs::write(
+            sharded.join("model.safetensors.index.json"),
+            r#"{"weight_map":{"w":"model-00001-of-00001.safetensors"}}"#,
+        )
+        .unwrap();
+        assert!(
+            validate_checkpoint_manifest(&sharded, &sharded, params.clone()).is_err(),
+            "index JSON with missing shard must fail validation"
+        );
+        std::fs::write(
+            sharded.join("model-00001-of-00001.safetensors"),
+            vec![0u8; 512],
+        )
+        .unwrap();
+        validate_checkpoint_manifest(&sharded, &sharded, params)
+            .expect("sharded HF directory with valid index and shard must validate");
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

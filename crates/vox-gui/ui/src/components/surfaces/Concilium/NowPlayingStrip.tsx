@@ -30,7 +30,7 @@ export function NowPlayingStrip({
     <header
       data-slot="concilium-now-playing"
       data-testid="concilium-now-playing"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-strong bg-bg-surface px-3.5 py-2.5 text-text-primary shadow-sm"
+      className="flex flex-col gap-2.5 rounded-xl border border-border-strong bg-bg-surface px-3.5 py-2.5 text-text-primary shadow-sm"
     >
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -38,8 +38,8 @@ export function NowPlayingStrip({
             <Icon.flow className="size-4 text-[var(--color-accent-default)]" aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="rounded border border-brass/45 bg-brass/15 px-1.5 py-0.5 font-display text-[9px] font-bold tracking-[0.14em] uppercase text-[var(--color-accent-default)]">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded border border-brass/45 bg-brass/15 px-1.5 py-0.5 font-display text-[9px] font-bold tracking-[0.14em] uppercase text-text-primary">
                 VOX CONCILIUM
               </span>
               <h2 className="truncate font-display text-xs sm:text-sm font-bold tracking-[0.08em] text-text-primary">
@@ -69,10 +69,10 @@ export function NowPlayingStrip({
             className="flex items-center gap-1.5 rounded-lg border border-[var(--color-status-pass)]/35 bg-[var(--color-status-pass)]/10 px-2.5 py-1"
           >
             <span className="size-2 rounded-full bg-[var(--color-status-pass)]" aria-hidden="true" />
-            <span className="text-[10px] uppercase tracking-wider text-[var(--color-status-pass)]">
+            <span className="text-[10px] uppercase tracking-wider text-text-primary">
               Parked (0 tok/s)
             </span>
-            <span className="font-bold text-[var(--color-status-pass)]" data-testid="concilium-parked-workers">
+            <span className="font-bold text-text-primary" data-testid="concilium-parked-workers">
               {parkedWorkers}
             </span>
           </div>
@@ -92,25 +92,25 @@ export function NowPlayingStrip({
             className="flex items-center gap-1.5 rounded-lg border border-[var(--color-status-fail)]/35 bg-[var(--color-status-fail)]/10 px-2.5 py-1"
           >
             <Icon.lockKeyhole className="size-3 text-[var(--color-status-fail)]" aria-hidden="true" />
-            <span className="text-[10px] uppercase tracking-wider text-[var(--color-status-fail)]">
+            <span className="text-[10px] uppercase tracking-wider text-text-primary">
               Active File Locks
             </span>
-            <span className="font-bold text-[var(--color-status-fail)]" data-testid="concilium-active-locks">
+            <span className="font-bold text-text-primary" data-testid="concilium-active-locks">
               {activeLocks}
             </span>
           </div>
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-border-subtle bg-bg-elevated px-3 py-1.5 font-mono text-[11px]">
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-bg-elevated px-3 py-1.5 font-mono text-[11px]">
+        <div className="flex min-w-0 flex-1 basis-[220px] items-center gap-2">
           <span
             className={`size-2 shrink-0 rounded-full ${
               isLive ? 'bg-[var(--color-status-pass)] animate-pulse' : 'bg-[var(--color-text-muted)]'
             }`}
             aria-hidden="true"
           />
-          <span className="shrink-0 font-display text-[9px] font-bold uppercase tracking-widest text-[var(--color-accent-default)]">
+          <span className="shrink-0 font-display text-[9px] font-bold uppercase tracking-widest text-text-primary">
             NOW PLAYING
           </span>
           <span
@@ -121,7 +121,7 @@ export function NowPlayingStrip({
           </span>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+        <div className="flex max-w-full flex-wrap items-center gap-1.5">
           <button
             type="button"
             tabIndex={0}
@@ -159,7 +159,7 @@ export function NowPlayingStrip({
             onClick={onToggleLive}
             className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-display text-[9px] font-bold uppercase tracking-wider transition-colors ${
               isLive
-                ? 'border-[var(--color-status-pass)]/40 bg-[var(--color-status-pass)]/12 text-[var(--color-status-pass)] hover:border-[var(--color-status-pass)]'
+                ? 'border-[var(--color-status-pass)]/50 bg-[var(--color-status-pass)]/15 text-text-primary hover:border-[var(--color-status-pass)]'
                 : 'border-border-subtle bg-bg-surface text-text-secondary hover:border-border-strong'
             }`}
           >

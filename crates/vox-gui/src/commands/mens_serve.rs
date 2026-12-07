@@ -14,6 +14,7 @@
 //! second instance while one is already held (an unsafe restart would either
 //! fail to bind the port or double-load a model into memory).
 
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 
@@ -53,13 +54,14 @@ fn stderr_log_path() -> std::path::PathBuf {
 pub struct MensServeState {
     child: Mutex<Option<Child>>,
     port: Mutex<Option<u16>>,
+    start_lock: tokio::sync::Mutex<()>,
 }
 
 impl MensServeState {
     /// Whether a spawned child is still alive, self-healing the slot if the
     /// process has exited on its own (crash, model load failure, `kill -9`
     /// from outside the GUI) so a stale `running: true` never lingers.
-    fn is_running(&self) -> bool {
+    pub(crate) fn is_running(&self) -> bool {
         let Ok(mut slot) = self.child.lock() else {
             return false;
         };
@@ -131,6 +133,12 @@ impl MensServeState {
             if reachable == Some(true) {
                 return Ok(());
             }
+            if !self.is_running() {
+                self.stop();
+                return Err(format!(
+                    "vox-ml-cli mens serve exited before becoming ready on port {port}"
+                ));
+            }
             if std::time::Instant::now() >= deadline {
                 self.stop();
                 return Err(format!(
@@ -168,6 +176,273 @@ impl MensServeState {
     pub fn shutdown_if_spawned(&self) {
         self.stop();
     }
+
+    /// Start the best locally available MENS or cached HF base model on the
+    /// default port if nothing is already running and `VOX_GUI_SKIP_AUTO_MENS_SERVE`
+    /// is unset. Returns `Ok(None)` when skipped or when no local model exists.
+    pub(crate) async fn ensure_started_best_local(
+        &self,
+        repo_root: &Path,
+    ) -> Result<Option<u16>, String> {
+        let hf_hub = default_hf_hub_dir();
+        let port = default_port();
+        self.ensure_started_best_local_with(repo_root, Some(&hf_hub), port, |model, p| {
+            build_serve_command(model, p).spawn()
+        })
+        .await
+    }
+
+    async fn ensure_started_best_local_with<F>(
+        &self,
+        repo_root: &Path,
+        hf_hub_dir: Option<&Path>,
+        port: u16,
+        spawn: F,
+    ) -> Result<Option<u16>, String>
+    where
+        F: FnOnce(&str, u16) -> std::io::Result<Child>,
+    {
+        if skip_auto_mens_serve_env() {
+            return Ok(None);
+        }
+        if let Some(p) = self.running_port() {
+            return Ok(Some(p));
+        }
+        let _guard = self.start_lock.lock().await;
+        if let Some(p) = self.running_port() {
+            return Ok(Some(p));
+        }
+        let repo_owned = repo_root.to_path_buf();
+        let hf_owned = hf_hub_dir.map(Path::to_path_buf);
+        let model_dir = tokio::task::spawn_blocking(move || {
+            discover_best_local_model_dir_with_hf_cache(&repo_owned, hf_owned.as_deref())
+        })
+        .await
+        .map_err(|e| format!("failed to scan local models: {e}"))?;
+        let Some(model_dir) = model_dir else {
+            return Ok(None);
+        };
+        let model_arg = model_dir.to_string_lossy().to_string();
+        self.start_with(port, move || spawn(&model_arg, port))
+            .await?;
+        Ok(Some(port))
+    }
+}
+
+pub(crate) fn skip_auto_mens_serve_env() -> bool {
+    std::env::var_os("VOX_GUI_SKIP_AUTO_MENS_SERVE").is_some_and(|v| !v.is_empty() && v != "0")
+}
+
+fn default_hf_hub_dir() -> PathBuf {
+    if let Some(p) = std::env::var_os("HF_HUB_CACHE").filter(|v| !v.is_empty()) {
+        return PathBuf::from(p);
+    }
+    if let Some(p) = std::env::var_os("HF_HOME").filter(|v| !v.is_empty()) {
+        return PathBuf::from(p).join("hub");
+    }
+    vox_config::paths::user_home_dir()
+        .join(".cache")
+        .join("huggingface")
+        .join("hub")
+}
+
+fn read_json_field_str(path: &Path, key: &str) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let val: serde_json::Value = serde_json::from_str(&text).ok()?;
+    val.get(key).and_then(|v| v.as_str()).map(str::to_string)
+}
+
+fn read_json_field_bool(path: &Path, key: &str) -> Option<bool> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let val: serde_json::Value = serde_json::from_str(&text).ok()?;
+    val.get(key).and_then(|v| v.as_bool())
+}
+
+fn run_name_rank(name: &str) -> u8 {
+    let lower = name.to_ascii_lowercase();
+    match lower.as_str() {
+        "qwen3.5-2b" => 0,
+        "qwen3.5-0.8b" => 1,
+        "qwen3.5-4b" => 2,
+        "v99-harness-v2-2b" => 3,
+        _ if lower.contains("2b") => 4,
+        _ if lower.contains("0.8b") || lower.contains("0.6b") => 5,
+        _ if lower.contains("4b") => 6,
+        _ => 7,
+    }
+}
+
+fn hf_qwen35_size_rank(dir_name: &str) -> u8 {
+    let suffix = dir_name
+        .strip_prefix("models--Qwen--Qwen3.5-")
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if suffix == "2b" || suffix.starts_with("2b-") {
+        0
+    } else if suffix == "0.8b" || suffix.starts_with("0.8b-") {
+        1
+    } else if suffix == "4b" || suffix.starts_with("4b-") {
+        2
+    } else if suffix == "9b" || suffix.starts_with("9b-") {
+        3
+    } else {
+        4
+    }
+}
+
+fn index_has_existing_shards(dir: &Path) -> bool {
+    let index_path = dir.join("model.safetensors.index.json");
+    let Ok(raw) = std::fs::read_to_string(&index_path) else {
+        return false;
+    };
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return false;
+    };
+    let Some(weight_map) = val.get("weight_map").and_then(|v| v.as_object()) else {
+        return false;
+    };
+    if weight_map.is_empty() {
+        return false;
+    }
+    let mut seen = std::collections::HashSet::new();
+    for v in weight_map.values() {
+        let Some(name) = v.as_str() else {
+            return false;
+        };
+        let p = Path::new(name);
+        if name.is_empty()
+            || p.is_absolute()
+            || p.components()
+                .any(|c| !matches!(c, std::path::Component::Normal(_)))
+        {
+            return false;
+        }
+        if seen.insert(name) && !dir.join(p).is_file() {
+            return false;
+        }
+    }
+    true
+}
+
+fn hf_snapshot_is_serveable(dir: &Path) -> bool {
+    dir.is_dir()
+        && dir.join("tokenizer.json").is_file()
+        && dir.join("config.json").is_file()
+        && (dir.join("model.safetensors").is_file() || index_has_existing_shards(dir))
+}
+
+/// Discover the best locally serveable MENS run directory or cached HF Qwen3.5
+/// base model snapshot.
+#[allow(dead_code)]
+pub(crate) fn discover_best_local_model_dir(repo_root: &Path) -> Option<PathBuf> {
+    discover_best_local_model_dir_with_hf_cache(repo_root, Some(&default_hf_hub_dir()))
+}
+
+pub(crate) fn discover_best_local_model_dir_with_hf_cache(
+    repo_root: &Path,
+    hf_hub_dir: Option<&Path>,
+) -> Option<PathBuf> {
+    let mut best: Option<((u8, u8, String), PathBuf)> = None;
+    let mut consider = |tier: u8, rank: u8, label: String, path: PathBuf| {
+        let key = (tier, rank, label);
+        let replace = match &best {
+            None => true,
+            Some((cur_key, _)) => &key < cur_key,
+        };
+        if replace {
+            best = Some((key, path));
+        }
+    };
+
+    let runs_dir = repo_root.join("mens").join("runs");
+    if let Ok(entries) = std::fs::read_dir(&runs_dir) {
+        for entry in entries.flatten() {
+            let dir = entry.path();
+            if !dir.is_dir() {
+                continue;
+            }
+            let has_adapter = dir.join("candle_qlora_adapter.safetensors").is_file()
+                && dir.join("adapter_manifest.json").is_file()
+                && dir.join("tokenizer.json").is_file();
+            let has_merged =
+                dir.join("merged.safetensors").is_file() && dir.join("tokenizer.json").is_file();
+            let has_base = hf_snapshot_is_serveable(&dir);
+            if !(has_adapter || has_merged || has_base) {
+                continue;
+            }
+
+            let collateral_path = dir.join("collateral_damage_report.json");
+            let collateral_pass = if collateral_path.is_file() {
+                match read_json_field_str(&collateral_path, "status") {
+                    Some(s) if s == "pass" => true,
+                    _ => continue,
+                }
+            } else {
+                false
+            };
+
+            let receipt_path = dir.join("gate_receipt.json");
+            if receipt_path.is_file()
+                && read_json_field_bool(&receipt_path, "overall_passed") == Some(false)
+            {
+                continue;
+            }
+
+            let requires_gate = dir.join("training_manifest.json").is_file() || has_adapter;
+            let tier = if collateral_pass {
+                0
+            } else if !requires_gate && (has_merged || has_base) {
+                1
+            } else {
+                3
+            };
+            let name = entry.file_name().to_string_lossy().to_string();
+            consider(tier, run_name_rank(&name), name.to_ascii_lowercase(), dir);
+        }
+    }
+
+    if let Some(hub) = hf_hub_dir
+        && let Ok(entries) = std::fs::read_dir(hub)
+    {
+        for entry in entries.flatten() {
+            let dir = entry.path();
+            if !dir.is_dir() {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !name.starts_with("models--Qwen--Qwen3.5-") {
+                continue;
+            }
+            let snapshots_dir = dir.join("snapshots");
+            if !snapshots_dir.is_dir() {
+                continue;
+            }
+            let main_snap = std::fs::read_to_string(dir.join("refs").join("main"))
+                .ok()
+                .map(|h| snapshots_dir.join(h.trim()))
+                .filter(|p| hf_snapshot_is_serveable(p));
+            let snap = main_snap.or_else(|| {
+                let mut snaps: Vec<PathBuf> = std::fs::read_dir(&snapshots_dir)
+                    .ok()?
+                    .flatten()
+                    .map(|e| e.path())
+                    .filter(|p| hf_snapshot_is_serveable(p))
+                    .collect();
+                snaps.sort();
+                snaps.into_iter().next()
+            });
+            if let Some(snap_dir) = snap {
+                consider(
+                    2,
+                    hf_qwen35_size_rank(&name),
+                    name.to_ascii_lowercase(),
+                    snap_dir,
+                );
+            }
+        }
+    }
+
+    best.map(|(_, path)| path)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -416,5 +691,187 @@ mod tests {
     #[test]
     fn default_port_matches_the_ollama_conflict_alt_constant() {
         assert_eq!(default_port(), 11435);
+    }
+
+    #[test]
+    fn discover_best_local_model_dir_prefers_passing_gate_runs_then_hf_base_then_adapter() {
+        let tmp = tempfile::TempDir::new().expect("tempdir");
+        let repo = tmp.path().join("repo");
+        let hf = tmp.path().join("hf_hub");
+        let runs = repo.join("mens").join("runs");
+        std::fs::create_dir_all(&runs).unwrap();
+        std::fs::create_dir_all(&hf).unwrap();
+
+        assert_eq!(
+            discover_best_local_model_dir_with_hf_cache(&repo, Some(&hf)),
+            None
+        );
+
+        // Incomplete adapter run (missing adapter_manifest.json / tokenizer.json) must be skipped.
+        let incomplete = runs.join("incomplete-run");
+        std::fs::create_dir_all(&incomplete).unwrap();
+        std::fs::write(
+            incomplete.join("candle_qlora_adapter.safetensors"),
+            b"partial",
+        )
+        .unwrap();
+        assert_eq!(
+            discover_best_local_model_dir_with_hf_cache(&repo, Some(&hf)),
+            None
+        );
+
+        // Un-gated adapter run (no collateral_damage_report.json)
+        let ungated = runs.join("qwen3.5-0.8b");
+        std::fs::create_dir_all(&ungated).unwrap();
+        std::fs::write(ungated.join("candle_qlora_adapter.safetensors"), b"adapter").unwrap();
+        std::fs::write(ungated.join("adapter_manifest.json"), b"{}").unwrap();
+        std::fs::write(ungated.join("tokenizer.json"), b"{}").unwrap();
+        assert_eq!(
+            discover_best_local_model_dir_with_hf_cache(&repo, Some(&hf)),
+            Some(ungated.clone())
+        );
+
+        // Cached HF Qwen3.5-4B & Qwen3.5-2B base models: HF 2B beats un-gated adapter and 4B.
+        let hf_4b = hf
+            .join("models--Qwen--Qwen3.5-4B")
+            .join("snapshots")
+            .join("s4b");
+        let hf_2b = hf
+            .join("models--Qwen--Qwen3.5-2B")
+            .join("snapshots")
+            .join("s2b");
+        std::fs::create_dir_all(&hf_4b).unwrap();
+        std::fs::create_dir_all(&hf_2b).unwrap();
+        std::fs::write(hf_4b.join("tokenizer.json"), b"{}").unwrap();
+        std::fs::write(hf_4b.join("config.json"), b"{}").unwrap();
+        std::fs::write(
+            hf_4b.join("model.safetensors.index.json"),
+            r#"{"weight_map":{"w":"model-00001-of-00001.safetensors"}}"#,
+        )
+        .unwrap();
+        std::fs::write(hf_4b.join("model-00001-of-00001.safetensors"), b"shard").unwrap();
+        std::fs::write(hf_2b.join("tokenizer.json"), b"{}").unwrap();
+        std::fs::write(hf_2b.join("config.json"), b"{}").unwrap();
+        std::fs::write(hf_2b.join("model.safetensors"), b"weights").unwrap();
+        assert_eq!(
+            discover_best_local_model_dir_with_hf_cache(&repo, Some(&hf)),
+            Some(hf_2b.clone())
+        );
+
+        // Failed collateral run must be ignored.
+        let failed = runs.join("qwen3.5-2b-bad");
+        std::fs::create_dir_all(&failed).unwrap();
+        std::fs::write(failed.join("candle_qlora_adapter.safetensors"), b"adapter").unwrap();
+        std::fs::write(failed.join("adapter_manifest.json"), b"{}").unwrap();
+        std::fs::write(failed.join("tokenizer.json"), b"{}").unwrap();
+        std::fs::write(
+            failed.join("collateral_damage_report.json"),
+            r#"{"status":"fail"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            discover_best_local_model_dir_with_hf_cache(&repo, Some(&hf)),
+            Some(hf_2b)
+        );
+
+        // Passing collateral gate run beats HF base models.
+        let passing = runs.join("qwen3.5-2b");
+        std::fs::create_dir_all(&passing).unwrap();
+        std::fs::write(passing.join("candle_qlora_adapter.safetensors"), b"adapter").unwrap();
+        std::fs::write(passing.join("adapter_manifest.json"), b"{}").unwrap();
+        std::fs::write(passing.join("tokenizer.json"), b"{}").unwrap();
+        std::fs::write(
+            passing.join("collateral_damage_report.json"),
+            r#"{"status":"pass"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            discover_best_local_model_dir_with_hf_cache(&repo, Some(&hf)),
+            Some(passing)
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn start_with_fails_fast_when_child_exits_immediately() {
+        let state = MensServeState::default();
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind ephemeral port");
+        let dead_port = listener.local_addr().expect("local addr").port();
+        drop(listener);
+
+        let started = std::time::Instant::now();
+        let err = state
+            .start_with(dead_port, || {
+                #[cfg(unix)]
+                {
+                    Command::new("true")
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .spawn()
+                }
+                #[cfg(windows)]
+                {
+                    Command::new("cmd")
+                        .args(["/C", "exit", "1"])
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .spawn()
+                }
+            })
+            .await
+            .expect_err("exiting child must abort readiness wait");
+        assert!(err.contains("exited before becoming ready"), "got: {err}");
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(5),
+            "dead child must fail fast rather than waiting 60s (took {:?})",
+            started.elapsed()
+        );
+        assert!(!state.is_running());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn ensure_started_best_local_boots_discovered_model_and_reuses_running_child() {
+        let tmp = tempfile::TempDir::new().expect("tempdir");
+        let repo = tmp.path().join("repo");
+        let hf = tmp.path().join("hf_hub");
+        let run = repo.join("mens").join("runs").join("qwen3.5-2b");
+        std::fs::create_dir_all(&run).unwrap();
+        std::fs::create_dir_all(&hf).unwrap();
+        std::fs::write(run.join("candle_qlora_adapter.safetensors"), b"adapter").unwrap();
+        std::fs::write(run.join("adapter_manifest.json"), b"{}").unwrap();
+        std::fs::write(run.join("tokenizer.json"), b"{}").unwrap();
+        std::fs::write(
+            run.join("collateral_damage_report.json"),
+            r#"{"status":"pass"}"#,
+        )
+        .unwrap();
+
+        let state = MensServeState::default();
+        let port = spawn_fake_health_server();
+        let spawn_count = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let count_a = spawn_count.clone();
+        let started_port = state
+            .ensure_started_best_local_with(&repo, Some(&hf), port, |model, _p| {
+                assert_eq!(model, run.to_string_lossy());
+                count_a.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                spawn_dummy_child()
+            })
+            .await
+            .expect("ensure_started_best_local_with should succeed");
+        assert_eq!(started_port, Some(port));
+        assert_eq!(spawn_count.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+        // Second call reuses the already-running child without spawning again.
+        let count_b = spawn_count.clone();
+        let reused_port = state
+            .ensure_started_best_local_with(&repo, Some(&hf), port, |_, _| {
+                count_b.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                spawn_dummy_child()
+            })
+            .await
+            .expect("reuse should succeed");
+        assert_eq!(reused_port, Some(port));
+        assert_eq!(spawn_count.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+        assert!(state.stop());
     }
 }

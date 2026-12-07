@@ -84,11 +84,11 @@ function tierBadgeLabel(tier: ComputeTier): string {
 function tierIcon(tier: ComputeTier): React.ReactNode {
   switch (tier) {
     case 'local_mens_gpu':
-      return <Icon.cpu className="size-4 text-[var(--color-accent-default)]" aria-hidden="true" />;
+      return <Icon.cpu className="size-4 text-brass" aria-hidden="true" />;
     case 'populi_quic_peer':
       return <Icon.globe className="size-4 text-[var(--color-status-pass)]" aria-hidden="true" />;
     case 'cloud_bandit':
-      return <Icon.spark className="size-4 text-[var(--color-accent-default)]" aria-hidden="true" />;
+      return <Icon.spark className="size-4 text-brass" aria-hidden="true" />;
     case 'inline_cpu':
       return <Icon.terminal className="size-4 text-text-secondary" aria-hidden="true" />;
   }
@@ -146,6 +146,10 @@ export function HybridComputeNodeCard({
   );
   const isMigratingHere = migratingTargetNodeId === node.node_id;
   const canMigrate = Boolean(selectedWorkerId) && !isWorkerDockedHere && !migratingTargetNodeId;
+  const eyebrow = tierBadgeLabel(node.tier);
+  const rawTitle = node.display_name || node.node_id;
+  const cardTitle =
+    rawTitle.trim().toLowerCase() === eyebrow.trim().toLowerCase() ? node.node_id : rawTitle;
 
   return (
     <article
@@ -159,9 +163,9 @@ export function HybridComputeNodeCard({
       <div className="space-y-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 font-display text-[10px] font-bold tracking-[0.14em] text-[var(--color-accent-default)] uppercase">
+            <div className="flex items-center gap-1.5 font-display text-[11px] font-bold tracking-[0.14em] text-brass uppercase">
               {tierIcon(node.tier)}
-              <span className="truncate">{tierBadgeLabel(node.tier)}</span>
+              <span className="truncate">{eyebrow}</span>
             </div>
             <button
               type="button"
@@ -170,11 +174,11 @@ export function HybridComputeNodeCard({
               onClick={() => onInspectNode?.(node.node_id)}
               className="mt-0.5 text-left font-mono text-xs font-bold text-text-primary hover:underline"
             >
-              {node.display_name || node.node_id}
+              {cardTitle}
             </button>
           </div>
           <span
-            className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${nodeStatusClasses(
+            className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[11px] uppercase ${nodeStatusClasses(
               node.status,
             )}`}
           >
@@ -202,12 +206,12 @@ export function HybridComputeNodeCard({
                   className="h-1.5 w-full overflow-hidden rounded-full bg-overlay-subtle"
                 >
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[var(--color-accent-default)] to-[var(--color-status-pass)]"
+                    className="h-full rounded-full bg-gradient-to-r from-brass to-[var(--color-status-pass)]"
                     style={{ width: `${vramPct}%` }}
                   />
                 </div>
               )}
-              <div className="flex items-center justify-between text-[10px] text-text-muted">
+              <div className="flex items-center justify-between text-[11px] text-text-muted">
                 <span>Warm KV-Cache Prefixes</span>
                 <span className="text-[var(--color-status-pass)]">{node.kv_cache_warm_prefixes ?? 0} warm</span>
               </div>
@@ -222,7 +226,7 @@ export function HybridComputeNodeCard({
                   {node.rtt_ms != null ? `${node.rtt_ms}ms RTT` : 'RTT n/a'}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-[10px] text-text-muted">
+              <div className="flex items-center justify-between text-[11px] text-text-muted">
                 <span className="truncate">{node.gpu_summary ?? 'Peer compute'}</span>
                 {node.vram_total_mb != null && (
                   <span className="shrink-0 text-text-primary">{formatVramGb(node.vram_total_mb)}</span>
@@ -235,13 +239,13 @@ export function HybridComputeNodeCard({
             <div className="space-y-1">
               <div className="flex items-center justify-between text-text-secondary">
                 <span>Thompson Bandit Arm</span>
-                <span className="text-[var(--color-accent-default)]">
+                <span className="text-brass">
                   {node.bandit_weight != null
                     ? `${Math.round(node.bandit_weight * 100)}% weight`
                     : 'adaptive'}
                 </span>
               </div>
-              <div className="text-[10px] text-text-muted">
+              <div className="text-[11px] text-text-muted">
                 {node.gpu_summary ?? 'Frontier router with fallback quorum'}
               </div>
             </div>

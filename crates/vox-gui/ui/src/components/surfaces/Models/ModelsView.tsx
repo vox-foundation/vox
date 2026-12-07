@@ -198,7 +198,7 @@ export function ModelsView({ pushToast, gamifyEnabled = false }: ModelsViewProps
               Free only
             </label>
             <div className="rounded-lg border border-[#8C6825] bg-bg-elevated px-2.5 py-1 text-right">
-              <div className="text-[9px] uppercase tracking-widest text-text-secondary">Active</div>
+              <div className="text-[11px] uppercase tracking-widest text-text-secondary">Active</div>
               <div className="font-mono text-xs text-text-primary font-semibold">{activeModel ?? 'auto-route'}</div>
             </div>
           </div>
@@ -284,7 +284,7 @@ function ModelGrid({ title, items, activeModel, onSetDefault }: {
     <section className="min-w-0">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="font-display text-[11px] tracking-[0.2em] uppercase text-brass">{title}</div>
-        <span className="font-mono text-[10px] text-text-muted">{items.length} models</span>
+        <span className="font-mono text-[11px] text-text-muted">{items.length} models</span>
       </div>
       <BentoScrollRegion ariaLabel={`${title} model catalog`} className="max-h-[36rem] pr-1">
         <div role="list" className="grid grid-cols-1 gap-3 @xl/surface:grid-cols-2 @4xl/surface:grid-cols-3 @6xl/surface:grid-cols-4">
@@ -301,15 +301,15 @@ function ModelGrid({ title, items, activeModel, onSetDefault }: {
                 <div className="flex flex-wrap justify-between gap-2">
                   <div className="min-w-0">
                     <div className="font-mono text-xs text-text-primary truncate font-medium" title={m.id}>{m.id}</div>
-                    <div className="text-[10px] text-text-secondary">{m.provider} · {m.tier}</div>
+                    <div className="text-[11px] text-text-secondary">{m.provider} · {m.tier}</div>
                   </div>
                   {m.is_free && <RomanWaxSealBadge label="FREE" tone="emerald" />}
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-[10px] font-mono text-[#D6CEBF] @xs/surface:grid-cols-4">
-                  <div><span className="text-[#8C806B]">ctx</span> {Math.round(m.max_tokens / 1000)}k</div>
+                <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-text-secondary @xs/surface:grid-cols-4">
+                  <div><span className="text-text-muted">ctx</span> {Math.round(m.max_tokens / 1000)}k</div>
                   <div>{priceLabel(m.is_free ? 0 : m.cost_per_1k > 0 ? m.cost_per_1k * 1000 : null, m.is_free)}</div>
-                  <div><span className="text-[#8C806B]">p50</span> {m.latency_p50_ms ?? '—'}</div>
-                  <div><span className="text-[#8C806B]">qual</span> {m.quality_score != null ? m.quality_score.toFixed(2) : '—'}</div>
+                  <div><span className="text-text-muted">p50</span> {m.latency_p50_ms ?? '—'}</div>
+                  <div><span className="text-text-muted">qual</span> {m.quality_score != null ? m.quality_score.toFixed(2) : '—'}</div>
                 </div>
                 <button
                   type="button"
@@ -317,10 +317,10 @@ function ModelGrid({ title, items, activeModel, onSetDefault }: {
                   aria-pressed={isActive}
                   aria-current={isActive ? 'true' : undefined}
                   aria-label={`Set ${m.id} as active model${isActive ? ' (currently active)' : ''}`}
-                  className={`mt-auto rounded-lg border px-3 py-1.5 text-[10px] uppercase tracking-widest transition-colors ${
+                  className={`mt-auto rounded-lg border px-3 py-1.5 text-[11px] uppercase tracking-widest transition-colors ${
                     isActive
-                      ? 'border-[#D4AF37] bg-[#D4AF37]/20 text-[#F3E5AB] font-semibold shadow-[0_0_12px_rgba(212,175,55,0.3)]'
-                      : 'border-[#D4AF37]/30 text-[#D6CEBF] hover:bg-[#D4AF37]/10 hover:text-[#F3E5AB]'
+                      ? 'border-brass bg-brass/20 text-text-primary font-semibold shadow-xs'
+                      : 'border-brass/30 text-text-secondary hover:bg-brass/10 hover:text-text-primary'
                   }`}
                 >
                   {isActive ? 'Active' : 'Set active'}

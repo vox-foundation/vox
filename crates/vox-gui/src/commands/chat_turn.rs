@@ -305,6 +305,7 @@ pub async fn chat_turn(
     app_handle: tauri::AppHandle,
     input: ChatTurnInput,
     backend: State<'_, Arc<crate::remote::backend::BackendState>>,
+    mens_serve: State<'_, Arc<crate::commands::mens_serve::MensServeState>>,
 ) -> Result<ChatTurnDto, ChatTurnError> {
     if input.session_id.trim().is_empty() {
         return Err(classify_turn_error("session_id must not be empty"));
@@ -312,18 +313,107 @@ pub async fn chat_turn(
     if input.content.trim().is_empty() {
         return Err(classify_turn_error("content must not be empty"));
     }
+    let is_remote = backend.is_remote();
+    if !is_remote {
+        maybe_auto_bootstrap_local_mens(&input, mens_serve.inner().as_ref()).await;
+    }
     let result = match input.execution {
-        Execution::Sync => run_sync(&backend.current().await, &input).await,
+        Execution::Sync => run_sync_with_mens_serve(&backend.current().await, &input, None).await,
         Execution::Background => run_background(app_handle, input, backend).await,
         Execution::Plan => run_plan(&backend.current().await, &input).await,
     };
     result.map_err(|e| classify_turn_error(&e))
 }
 
+fn should_probe_for_auto_mens_serve(
+    input: &ChatTurnInput,
+    mens_running: bool,
+    skip_env: bool,
+) -> bool {
+    if skip_env || mens_running {
+        return false;
+    }
+    !matches!(
+        input.tier.as_deref().map(str::trim),
+        Some(t) if t.eq_ignore_ascii_case("cloud")
+    )
+}
+
+async fn ollama_tags_reachable(base: &str) -> bool {
+    let url = format!("{}/api/tags", base.trim_end_matches('/'));
+    vox_http_client::client()
+        .get(url)
+        .timeout(std::time::Duration::from_millis(400))
+        .send()
+        .await
+        .is_ok_and(|r| r.status().is_success())
+}
+
+async fn maybe_auto_bootstrap_local_mens(
+    input: &ChatTurnInput,
+    mens_serve: &crate::commands::mens_serve::MensServeState,
+) {
+    if !should_probe_for_auto_mens_serve(
+        input,
+        mens_serve.is_running(),
+        crate::commands::mens_serve::skip_auto_mens_serve_env(),
+    ) {
+        return;
+    }
+    let candidates = vox_config::inference::vox_local_endpoint_probe_candidates();
+    let (vox_local_reachable, _) =
+        vox_orchestrator_mcp::gui_ops::models::probe_vox_local_bases(&candidates).await;
+    if vox_local_reachable == Some(true) {
+        return;
+    }
+    if !matches!(
+        input.tier.as_deref().map(str::trim),
+        Some(t) if t.eq_ignore_ascii_case("local")
+    ) {
+        let ollama_base = vox_config::inference::local_ollama_populi_base_url();
+        if ollama_tags_reachable(&ollama_base).await {
+            return;
+        }
+    }
+    let repo_root = std::env::var_os("VOX_REPO_ROOT")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_dir())
+        .unwrap_or_else(vox_repository::resolve_repo_root_for_ci);
+    match mens_serve.ensure_started_best_local(&repo_root).await {
+        Ok(Some(port)) => {
+            tracing::info!(
+                target: "vox_gui::chat_turn",
+                port,
+                "auto-started local vox-ml-cli mens serve for chat turn"
+            );
+        }
+        Ok(None) => {}
+        Err(e) => {
+            tracing::warn!(
+                target: "vox_gui::chat_turn",
+                error = %e,
+                "auto-bootstrap of local vox-ml-cli mens serve failed; continuing chat turn"
+            );
+        }
+    }
+}
+
 /// `vox_chat_message` (with its longer client deadline, see
 /// [`crate::remote::calls::deadline_for_tool`]) and then the assistant reply into the
 /// display transcript.
+#[cfg_attr(not(test), allow(dead_code))]
 async fn run_sync<B: BackendCalls>(b: &B, input: &ChatTurnInput) -> Result<ChatTurnDto, String> {
+    run_sync_with_mens_serve(b, input, None).await
+}
+
+async fn run_sync_with_mens_serve<B: BackendCalls>(
+    b: &B,
+    input: &ChatTurnInput,
+    mens_serve: Option<&crate::commands::mens_serve::MensServeState>,
+) -> Result<ChatTurnDto, String> {
+    if let Some(ms) = mens_serve {
+        maybe_auto_bootstrap_local_mens(input, ms).await;
+    }
     let envelope = b
         .call_tool("vox_chat_message", sync_tool_args(input))
         .await?;
@@ -940,5 +1030,33 @@ mod tests {
             }
         }
         assert_eq!(tested, 144);
+    }
+
+    #[test]
+    fn auto_mens_serve_gate_respects_cloud_tier_running_state_and_skip_env() {
+        let auto_input = ChatTurnInput {
+            session_id: "s1".into(),
+            content: "hi".into(),
+            ..Default::default()
+        };
+        assert!(should_probe_for_auto_mens_serve(&auto_input, false, false));
+        assert!(!should_probe_for_auto_mens_serve(&auto_input, true, false));
+        assert!(!should_probe_for_auto_mens_serve(&auto_input, false, true));
+
+        let local_input = ChatTurnInput {
+            tier: Some("local".into()),
+            ..auto_input
+        };
+        assert!(should_probe_for_auto_mens_serve(&local_input, false, false));
+
+        let cloud_input = ChatTurnInput {
+            tier: Some("cloud".into()),
+            ..local_input
+        };
+        assert!(!should_probe_for_auto_mens_serve(
+            &cloud_input,
+            false,
+            false
+        ));
     }
 }

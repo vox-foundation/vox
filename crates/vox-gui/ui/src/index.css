@@ -1868,3 +1868,59 @@ html[data-theme="high-contrast"] .vox-segmented-brass-bar > button[data-active="
 .vox-terminal-well :is(pre, code):not([class*="text-status-"]) {
   color: #F8ECC2 !important;
 }
+
+/* v10.3 Chat Sanctuary Backdrop, Crest Animation & Non-Hard-Edge Relief */
+@keyframes vox-sanctuary-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.vox-animate-sanctuary-card {
+  animation: vox-sanctuary-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vox-animate-sanctuary-card {
+    animation: none !important;
+  }
+}
+
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) .vox-chat-sanctuary-stage {
+  background-color: #F6F0E4 !important;
+  background-image:
+    linear-gradient(180deg, rgba(250, 246, 238, 0.88) 0%, rgba(246, 239, 224, 0.82) 50%, rgba(250, 246, 238, 0.90) 100%),
+    url('/assets/romanesque/v103-concept-chat-sanctuary-carrara.jpg') !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+
+:is(html[data-theme="void"], html[data-theme="slate"]) .vox-chat-sanctuary-stage {
+  background-color: #101419 !important;
+  background-image:
+    linear-gradient(180deg, rgba(16, 20, 25, 0.88) 0%, rgba(18, 23, 29, 0.82) 50%, rgba(16, 20, 25, 0.92) 100%),
+    url('/assets/romanesque/v103-concept-chat-sanctuary-slate.jpg') !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+
+html[data-theme="high-contrast"] .vox-chat-sanctuary-stage {
+  background-color: var(--bg-base) !important;
+  background-image: none !important;
+}
+
+:where([data-testid="chat-surface-layout"] button:not([role="tab"])),
+:where(.loquela-bar button),
+.dockview-theme-vox .dv-default-tab {
+  border-radius: 8px;
+}
+
+[data-testid="chat-surface-layout"] button.rounded-full,
+.loquela-bar button.rounded-full {
+  border-radius: 9999px;
+}

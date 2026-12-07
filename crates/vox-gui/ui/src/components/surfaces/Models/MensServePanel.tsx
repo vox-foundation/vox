@@ -116,7 +116,7 @@ export function MensServePanel({ pushToast }: MensServePanelProps) {
         <div className="flex items-center gap-2">
           <span
             aria-hidden
-            className={`size-2 rounded-full ${reachable ? 'bg-emerald-400' : 'bg-zinc-600'}`}
+            className={`size-2 rounded-full ${reachable ? 'bg-(--color-status-pass)' : 'bg-zinc-600'}`}
           />
           <span className="font-mono text-[10px] text-text-muted">
             {reachable ? `online · ${modelCount} models` : running ? 'starting…' : 'offline'}

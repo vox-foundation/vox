@@ -68,6 +68,7 @@ describe('GamifyView', () => {
 
   it('exposes companion bars as accessible progressbars', async () => {
     render(<LanguageProvider><GamifyView pushToast={() => {}} /></LanguageProvider>);
+    fireEvent.click(screen.getByTestId('ludus-subtab-collegium'));
     await waitFor(() => expect(screen.getByText('Sparky')).toBeDefined());
     const bars = screen.getAllByRole('progressbar');
     expect(bars.length).toBeGreaterThan(0);
@@ -77,6 +78,10 @@ describe('GamifyView', () => {
 
   it('every button carries an explicit type="button"', async () => {
     render(<LanguageProvider><GamifyView pushToast={() => {}} /></LanguageProvider>);
+    for (const b of screen.getAllByRole('button')) {
+      expect(b.getAttribute('type')).toBe('button');
+    }
+    fireEvent.click(screen.getByTestId('ludus-subtab-collegium'));
     await waitFor(() => expect(screen.getByText('Sparky')).toBeDefined());
     for (const b of screen.getAllByRole('button')) {
       expect(b.getAttribute('type')).toBe('button');

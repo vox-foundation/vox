@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { sanitizeErrorForToast } from '../../../lib/backendGuard';
-import { ChatTranscript } from './ChatTranscript';
+import { ChatTranscript, ChatExampleQuestionCards } from './ChatTranscript';
 import type { StreamItem } from '../../../types/dashboard';
 import { EmptyState } from '../../ui/EmptyState';
-import { Icon, KeycapIcon } from '../../ui/Icons';
+import { Icon } from '../../ui/Icons';
 import {
   ChatExecutionRail,
   countCompletedTurns,
@@ -41,7 +41,7 @@ import { EmbeddedSurfaceProvider } from '../../dashboard/EmbeddedSurfaceContext'
 import { useStore } from 'zustand';
 import { useLudusStore } from '../../gamify/store';
 import { Tooltip } from '../../ui/Tooltip';
-import { RomanMedallion, RomanBrassGauge } from '../../ui/RomanTooltip';
+import { RomanMedallion } from '../../ui/RomanTooltip';
 import { RomanWaxSealBadge } from '../../ui/RomanSurfaceHeader';
 import {
   getTerminalBridgeState,
@@ -888,15 +888,36 @@ export function ChatSurface({
     );
 
   const centerContent = (
-    <>
+    <div className="vox-chat-sanctuary-stage flex h-full min-h-0 flex-col rounded-xl p-1.5">
       {messages.length === 0 && !(agentStreamItems?.length ?? 0) ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <EmptyState
-            icon={<Icon.spark className="size-8 text-brass" aria-hidden="true" />}
-            title="No messages yet"
-            description="Describe a task in the composer below to start this session."
-            headingLevel={2}
-          />
+        <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
+          <div className="mx-auto flex w-full max-w-[820px] flex-col items-center px-3 pt-4 pb-6">
+            <div className="vox-animate-sanctuary-card relative mb-2 size-20 overflow-hidden rounded-full border-2 border-brass/70 shadow-[0_8px_22px_rgba(28,20,12,0.28)]">
+              <img
+                src="/assets/romanesque/v103-chat-crest-carrara.jpg"
+                alt=""
+                aria-hidden="true"
+                className="vox-coin-portrait-carrara size-full object-cover"
+              />
+              <img
+                src="/assets/romanesque/v103-chat-crest-slate.jpg"
+                alt=""
+                aria-hidden="true"
+                className="vox-coin-portrait-slate size-full object-cover"
+              />
+            </div>
+            <EmptyState
+              icon={<Icon.spark className="size-6 text-brass" aria-hidden="true" />}
+              title="No messages yet"
+              description="Ask the Sanctuary Orchestrator directly or launch an example inquiry below."
+              headingLevel={2}
+            />
+            {composer != null && (
+              <div className="mt-1 w-full">
+                <ChatExampleQuestionCards />
+              </div>
+            )}
+          </div>
         </div>
       ) : (
         <ChatTranscript
@@ -909,7 +930,7 @@ export function ChatSurface({
       )}
       {composer != null ? (
         <div
-          className="mt-auto shrink-0 border-t border-border-subtle pt-3"
+          className="mt-auto shrink-0 border-t border-border-subtle/70 pt-2.5"
           data-testid="chat-composer-dock"
         >
           {showHumaneWrapUp ? (
@@ -1093,14 +1114,14 @@ export function ChatSurface({
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleAddKbPin();
                     }}
-                    className="w-36 rounded border border-border-subtle bg-overlay-subtle px-2 py-0.5 font-mono text-[11px] text-text-primary placeholder:text-text-muted outline-hidden focus:border-brass/40"
+                    className="w-36 rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-0.5 font-mono text-[11px] text-text-primary placeholder:text-text-muted outline-hidden focus:border-brass/40"
                   />
                   <button
                     type="button"
                     data-testid="kb-inspector-add-pin-btn"
                     aria-label="Submit pinned context citation"
                     onClick={handleAddKbPin}
-                    className="whitespace-nowrap rounded border border-brass/30 bg-brass/10 px-1.5 py-0.5 font-mono text-[11px] text-brass hover:bg-brass/20"
+                    className="whitespace-nowrap rounded-lg border border-brass/30 bg-brass/10 px-2 py-0.5 font-mono text-[11px] text-brass hover:bg-brass/20"
                   >
                     Pin
                   </button>
@@ -1123,7 +1144,7 @@ export function ChatSurface({
           ) : null}
         </div>
       ) : null}
-    </>
+    </div>
   );
 
   // Supersedes the Task 1.4 CorePanelId-only alias now that opt-in panels exist.
@@ -1401,87 +1422,129 @@ export function ChatSurface({
     setOpenPanelIds(new Set(api.panels.map((p) => p.id)));
   };
 
+  const toggleTacticalMapDockRef = useRef(toggleTacticalMapDock);
+  toggleTacticalMapDockRef.current = toggleTacticalMapDock;
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.altKey) && e.key.toLowerCase() === 'm') {
         e.preventDefault();
-        toggleTacticalMapDock();
+        toggleTacticalMapDockRef.current();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+  }, []);
 
   const isFocusPreset = !openPanelIds.has('executionRail') && !openPanelIds.has('terminal') && !openPanelIds.has('harness') && !openPanelIds.has('urbs');
   const isSplitPreset = openPanelIds.has('executionRail') && openPanelIds.has('terminal');
   const isMultiPreset = openPanelIds.has('harness') || openPanelIds.has('urbs');
   const isTacticalMapOpen = openPanelIds.has('urbs');
+  const hasAnyRightDockOpen =
+    openPanelIds.has('executionRail') ||
+    openPanelIds.has('terminal') ||
+    openPanelIds.has('harness') ||
+    openPanelIds.has('urbs') ||
+    openPanelIds.has('todos');
+
+  const toggleRightDock = () => {
+    if (hasAnyRightDockOpen) {
+      applyWorkspacePreset([]);
+    } else {
+      applyWorkspacePreset(['executionRail']);
+    }
+  };
 
   const layoutPresetsBar = (
     <div
       role="group"
       aria-label="Quick workspace layout presets"
       data-testid="chat-header-layout-presets"
-      className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border-subtle bg-overlay-solid/90 px-1.5 py-0.5 font-mono text-[11px]"
+      className="inline-flex items-center gap-1 rounded-xl border border-brass/35 bg-overlay-solid/85 p-1 font-mono text-[11px] shadow-xs"
     >
-      <span className="px-1 text-[11px] uppercase tracking-[0.08em] text-text-muted max-[1023px]:hidden">Layout:</span>
-      <button
-        type="button"
-        data-testid="chat-header-preset-focus"
-        data-cv-subsurface="preset-focus"
-        onClick={() => applyWorkspacePreset([])}
-        className={`whitespace-nowrap rounded px-2 py-0.5 transition ${
-          isFocusPreset
-            ? 'border border-brass/50 bg-brass/18 text-brass font-medium shadow-xs'
-            : 'text-text-muted hover:bg-overlay-hover hover:text-brass'
-        }`}
-      >
-        Focus
-      </button>
-      <button
-        type="button"
-        data-testid="chat-header-preset-split"
-        data-cv-subsurface="preset-split"
-        onClick={() => applyWorkspacePreset(['executionRail', 'terminal'])}
-        className={`whitespace-nowrap rounded px-2 py-0.5 transition ${
-          isSplitPreset
-            ? 'border border-brass/50 bg-brass/18 text-brass font-medium shadow-xs'
-            : 'text-text-muted hover:bg-overlay-hover hover:text-brass'
-        }`}
-      >
-        Split Code
-      </button>
-      <button
-        type="button"
-        data-testid="chat-header-preset-multi"
-        data-cv-subsurface="preset-multi"
-        onClick={() => applyWorkspacePreset(['urbs', 'executionRail', 'harness'])}
-        className={`whitespace-nowrap rounded px-2 py-0.5 transition ${
-          isMultiPreset
-            ? 'border border-brass/50 bg-brass/18 text-brass font-medium shadow-xs'
-            : 'text-text-muted hover:bg-overlay-hover hover:text-brass'
-        }`}
-      >
-        Multi-Agent
-      </button>
-      <button
-        type="button"
-        data-testid="urbs-tactical-map-toggle"
-        onClick={toggleTacticalMapDock}
-        title="Toggle Split-Dock Tactical Map (Mod+M / Alt+M)"
-        className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 transition ${
-          isTacticalMapOpen
-            ? 'border border-brass/60 bg-brass/20 text-brass font-medium shadow-xs'
-            : 'text-text-muted hover:bg-overlay-hover hover:text-brass'
-        }`}
-      >
-        <Icon.romanColumn className="size-3 shrink-0" aria-hidden="true" />
-        <span>Tactical Map</span>
-        <span className="inline-flex items-center gap-0.5 max-[1160px]:hidden">
-          <KeycapIcon keyName="Mod" className="size-3 shrink-0" />
-          <span>M</span>
-        </span>
-      </button>
+      <Tooltip content="Focus Sanctuary (collapse side docks)" side="bottom">
+        <button
+          type="button"
+          data-testid="chat-header-preset-focus"
+          data-cv-subsurface="preset-focus"
+          aria-pressed={isFocusPreset}
+          onClick={() => applyWorkspacePreset([])}
+          className={`relative inline-flex size-7 items-center justify-center rounded-lg border transition ${
+            isFocusPreset
+              ? 'border-brass/55 bg-brass/20 text-brass shadow-xs'
+              : 'border-transparent text-text-muted hover:border-brass/35 hover:bg-overlay-hover hover:text-brass'
+          }`}
+        >
+          <Icon.square className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="sr-only">Focus</span>
+        </button>
+      </Tooltip>
+      <Tooltip content="Split Code Workspace (Execution Rail + Terminal)" side="bottom">
+        <button
+          type="button"
+          data-testid="chat-header-preset-split"
+          data-cv-subsurface="preset-split"
+          aria-pressed={isSplitPreset}
+          onClick={() => applyWorkspacePreset(['executionRail', 'terminal'])}
+          className={`relative inline-flex size-7 items-center justify-center rounded-lg border transition ${
+            isSplitPreset
+              ? 'border-brass/55 bg-brass/20 text-brass shadow-xs'
+              : 'border-transparent text-text-muted hover:border-brass/35 hover:bg-overlay-hover hover:text-brass'
+          }`}
+        >
+          <Icon.splitRight className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="sr-only">Split Code</span>
+        </button>
+      </Tooltip>
+      <Tooltip content="Multi-Agent Imperium (Urbs Map + Execution + Harness)" side="bottom">
+        <button
+          type="button"
+          data-testid="chat-header-preset-multi"
+          data-cv-subsurface="preset-multi"
+          aria-pressed={isMultiPreset}
+          onClick={() => applyWorkspacePreset(['urbs', 'executionRail', 'harness'])}
+          className={`relative inline-flex size-7 items-center justify-center rounded-lg border transition ${
+            isMultiPreset
+              ? 'border-brass/55 bg-brass/20 text-brass shadow-xs'
+              : 'border-transparent text-text-muted hover:border-brass/35 hover:bg-overlay-hover hover:text-brass'
+          }`}
+        >
+          <Icon.users className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="sr-only">Multi-Agent</span>
+        </button>
+      </Tooltip>
+      <Tooltip content="Toggle Tactical Map Dock (Mod+M / Alt+M)" side="bottom">
+        <button
+          type="button"
+          data-testid="urbs-tactical-map-toggle"
+          aria-pressed={isTacticalMapOpen}
+          onClick={toggleTacticalMapDock}
+          className={`relative inline-flex size-7 items-center justify-center rounded-lg border transition ${
+            isTacticalMapOpen
+              ? 'border-brass/60 bg-brass/20 text-brass shadow-xs'
+              : 'border-transparent text-text-muted hover:border-brass/35 hover:bg-overlay-hover hover:text-brass'
+          }`}
+        >
+          <Icon.romanColumn className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="sr-only">Tactical Map</span>
+        </button>
+      </Tooltip>
+      <Tooltip content={hasAnyRightDockOpen ? 'Collapse right dock drawer' : 'Expand Execution Rail dock'} side="bottom">
+        <button
+          type="button"
+          data-testid="chat-toggle-right-dock"
+          aria-pressed={hasAnyRightDockOpen}
+          onClick={toggleRightDock}
+          className={`relative inline-flex size-7 items-center justify-center rounded-lg border transition ${
+            hasAnyRightDockOpen
+              ? 'border-brass/45 bg-brass/14 text-brass'
+              : 'border-transparent text-text-muted hover:border-brass/35 hover:bg-overlay-hover hover:text-brass'
+          }`}
+        >
+          <Icon.splitDown className="size-3.5 shrink-0 -rotate-90" aria-hidden="true" />
+          <span className="sr-only">{hasAnyRightDockOpen ? 'Collapse side dock' : 'Open side dock'}</span>
+        </button>
+      </Tooltip>
     </div>
   );
 
@@ -1634,7 +1697,9 @@ export function ChatSurface({
         <div
           data-testid="chat-top-header-bar"
           data-roman-frieze="true"
-          className="vox-animate-marble-sheen mb-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-brass/45 bg-overlay-solid/90 px-3 py-1.5 shadow-xs"
+          data-roman-frieze-relief="true"
+          data-frieze-domain="imperium"
+          className="vox-roman-frieze-banner vox-animate-marble-sheen mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-brass/45 px-3 py-1.5 shadow-xs"
         >
           <div className="flex min-w-0 items-center gap-2 font-mono text-xs">
             <RomanMedallion active size="sm">
@@ -1653,7 +1718,7 @@ export function ChatSurface({
                 type="button"
                 data-testid="urbs-district-filter-pill"
                 onClick={() => useLudusStore.getState().setSelectedDistrictFilter(null)}
-                className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-brass/50 bg-brass/15 px-2 py-0.5 font-mono text-[11px] font-medium text-brass hover:bg-brass/25"
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-brass/50 bg-brass/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-brass hover:bg-brass/25"
                 title="Clear Urbs District Filter"
               >
                 <span>District Filter: {selectedDistrictFilter}</span>
@@ -1662,15 +1727,6 @@ export function ChatSurface({
             )}
           </div>
           <div className="flex items-center gap-2">
-            <div className="max-xl:hidden">
-              <RomanBrassGauge
-                label="DOCKS"
-                valueText={`${openPanelIds.size} OPEN`}
-                ratio={Math.min(1, openPanelIds.size / 6)}
-                tone="gold"
-                purpose="Active docked workspace panels inside Chat"
-              />
-            </div>
             {layoutPresetsBar}
             {!tabBarTrailingSlot ? panelsMenu : null}
           </div>
@@ -1780,17 +1836,25 @@ export function ChatSurface({
             }
             const liveDockW = dockRootRef.current?.clientWidth ?? 0;
             if (liveDockW > 0) {
+              if (liveDockW < 1120) {
+                event.api.getPanel('executionRail')?.api?.setSize?.({ width: 290 });
+              }
               const migratedV66 = window.localStorage.getItem('gui.chat.dockview_v66_2col') === '1';
-              const hasTooManyCols = liveDockW < 1560 && event.api.groups.length > 3;
+              const hasTooManyCols =
+                (liveDockW < 1560 && event.api.groups.length > 3) ||
+                (liveDockW < 1120 && event.api.groups.length > 2);
               if (!migratedV66 || hasTooManyCols) {
                 window.localStorage.setItem('gui.chat.dockview_v66_2col', '1');
                 const openOptIns = event.api.panels
                   .map((p) => p.id as ChatDockPanelId)
                   .filter((id) => id !== 'transcript' && id !== 'executionRail' && id !== 'todos');
                 if (openOptIns.length > 1 || hasTooManyCols) {
-                  const keepPreset: ChatDockPanelId[] = openOptIns.includes('urbs')
-                    ? ['urbs', 'executionRail']
-                    : ['executionRail'];
+                  const keepPreset: ChatDockPanelId[] =
+                    liveDockW < 1120
+                      ? ['executionRail']
+                      : openOptIns.includes('urbs')
+                        ? ['urbs', 'executionRail']
+                        : ['executionRail'];
                   applyWorkspacePreset(keepPreset);
                 }
               }

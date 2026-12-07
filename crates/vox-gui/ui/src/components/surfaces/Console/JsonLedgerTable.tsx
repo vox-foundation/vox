@@ -167,10 +167,10 @@ export function JsonLedgerTable({ data }: JsonLedgerTableProps) {
   };
 
   const copyBtnCls =
-    'h-6 rounded border border-border-subtle px-2 py-1 text-[11px] font-semibold text-text-secondary hover:text-text-primary';
+    'h-6 rounded-lg border border-border-subtle px-2 py-1 text-[11px] font-semibold text-text-secondary hover:text-text-primary';
 
   return (
-    <div data-testid="term-ledger-table" data-terminal-mono="true" style={TERMINAL_MONO_STYLE} className="flex flex-col rounded-md border border-border-subtle bg-bg-surface">
+    <div data-testid="term-ledger-table" data-terminal-mono="true" style={TERMINAL_MONO_STYLE} className="flex flex-col rounded-lg border border-border-subtle bg-bg-surface">
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-bg-elevated px-2 py-1">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <Icon.search className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
@@ -181,16 +181,16 @@ export function JsonLedgerTable({ data }: JsonLedgerTableProps) {
             className="h-6 min-w-0 flex-1 bg-transparent text-xs font-normal text-text-primary placeholder:text-text-muted outline-none"
           />
           {filterQuery.length > 0 && (
-            <Button size="xs" variant="ghost" aria-label="Clear filter" onClick={() => setFilterQuery('')} className="h-6 px-2 py-1 text-[11px] font-semibold">
+            <Button size="xs" variant="ghost" aria-label="Clear filter" onClick={() => setFilterQuery('')} className="h-6 rounded-lg px-2 py-1 text-[11px] font-semibold">
               Clear Filter
             </Button>
           )}
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded border border-border-subtle bg-bg-surface px-2 py-1 text-[11px] leading-[1.25] font-semibold text-text-muted">
+          <span className="rounded-lg border border-border-subtle bg-bg-surface px-2 py-1 text-[11px] leading-[1.25] font-semibold text-text-muted">
             {`${filteredRows.length} of ${totalSourceRows} rows`}
           </span>
-          {copiedFormat && <span role="status" className="text-[11px] font-semibold text-accent">Copied</span>}
+          {copiedFormat && <span role="status" className="text-[11px] font-semibold text-brass">Copied</span>}
           <Button size="xs" variant="ghost" onClick={() => void copyPayload('csv')} className={copyBtnCls}>Copy CSV</Button>
           <Button size="xs" variant="ghost" onClick={() => void copyPayload('json')} className={copyBtnCls}>Copy JSON</Button>
         </div>
@@ -220,11 +220,11 @@ export function JsonLedgerTable({ data }: JsonLedgerTableProps) {
                     <button
                       type="button" aria-label={`${col.header} sort column`}
                       onClick={tsCol?.getToggleSortingHandler()}
-                      className="inline-flex items-center gap-1 text-left uppercase transition-colors hover:text-text-primary"
+                      className="inline-flex items-center gap-1 rounded-lg text-left uppercase transition-colors hover:text-text-primary"
                     >
                       <span>{col.header}</span>
-                      {sortDir === 'asc' ? <Icon.arrowUp className="size-3 shrink-0 text-accent" aria-hidden="true" />
-                        : sortDir === 'desc' ? <Icon.arrowDown className="size-3 shrink-0 text-accent" aria-hidden="true" />
+                      {sortDir === 'asc' ? <Icon.arrowUp className="size-3 shrink-0 text-brass" aria-hidden="true" />
+                        : sortDir === 'desc' ? <Icon.arrowDown className="size-3 shrink-0 text-brass" aria-hidden="true" />
                         : <Icon.arrowUpDown className="size-3 shrink-0 text-text-muted" aria-hidden="true" />}
                     </button>
                   </th>
@@ -256,12 +256,12 @@ export function JsonLedgerTable({ data }: JsonLedgerTableProps) {
                             <div className="flex flex-col items-start gap-1">
                               <button
                                 type="button" aria-expanded={isExpanded} onClick={() => toggleCell(cellId)}
-                                className="rounded border border-border-subtle bg-bg-elevated px-2 py-1 text-[11px] font-semibold text-accent hover:border-border-strong"
+                                className="rounded-lg border border-border-subtle bg-bg-elevated px-2 py-1 text-[11px] font-semibold text-brass hover:border-border-strong"
                               >
                                 {Array.isArray(val) ? `[${val.length}]` : '{...}'}
                               </button>
                               {isExpanded && (
-                                <pre data-terminal-mono="true" style={TERMINAL_MONO_STYLE} className="max-w-[320px] whitespace-pre-wrap break-words rounded border border-border-subtle bg-bg-surface p-2 text-[11px] leading-[1.45] text-text-primary">
+                                <pre data-terminal-mono="true" style={TERMINAL_MONO_STYLE} className="max-w-[320px] whitespace-pre-wrap break-words rounded-lg border border-border-subtle bg-bg-surface p-2 text-[11px] leading-[1.45] text-text-primary">
                                   {JSON.stringify(val, null, 2)}
                                 </pre>
                               )}
