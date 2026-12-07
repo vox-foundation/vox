@@ -450,7 +450,7 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
   );
 
   return (
-    <section data-testid="gamify-view" className="space-y-1.5 text-[#E6DCB8]">
+    <section data-testid="gamify-view" className="space-y-1.5 text-text-primary">
       {/* Observatory Domain Bas-Relief Frieze Header */}
       <div
         data-roman-frieze="true"

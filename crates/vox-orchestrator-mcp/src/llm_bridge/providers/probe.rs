@@ -133,6 +133,30 @@ pub(crate) async fn probe_vox_local_health(client: &reqwest::Client) -> Result<(
     }
 }
 
+/// Probe the healthy VoxLocal endpoint and return its live `/v1/models` IDs (if any).
+pub(crate) async fn probe_vox_local_models(
+    client: &reqwest::Client,
+) -> Result<Vec<String>, HttpInferError> {
+    probe_vox_local_health(client).await?;
+    let base = vox_local_generate_base_url();
+    let url = format!("{}/v1/models", base.trim_end_matches('/'));
+    let Ok(resp) = client
+        .get(&url)
+        .timeout(Duration::from_secs(VOX_LOCAL_PROBE_TIMEOUT_SECS))
+        .send()
+        .await
+    else {
+        return Ok(Vec::new());
+    };
+    if !resp.status().is_success() {
+        return Ok(Vec::new());
+    }
+    let Ok(body) = resp.json::<serde_json::Value>().await else {
+        return Ok(Vec::new());
+    };
+    Ok(crate::gui_ops::models::parse_vox_local_model_ids(&body))
+}
+
 /// Walk `candidates` and return the first base whose `/health` or `/ready` body
 /// identifies `vox-ml-cli`. Does not read or write the TTL cache.
 pub(crate) async fn probe_vox_local_health_among(

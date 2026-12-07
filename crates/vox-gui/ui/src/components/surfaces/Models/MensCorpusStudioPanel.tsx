@@ -698,13 +698,13 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
            ----------------------------------------------------------------- */}
         <div
           data-testid="mens-arch-mix-sources"
-          className="xl:col-span-3 flex flex-col justify-between rounded-xl border border-brass/40 bg-black/40 p-2.5 shadow-inner"
+          className="xl:col-span-3 flex flex-col justify-between rounded-xl border border-brass/40 bg-bg-surface/85 p-2.5 shadow-inner"
         >
           <div className="space-y-2">
             <div className="flex items-center justify-between border-b border-brass/25 pb-1.5">
               <div className="flex items-center gap-1.5">
                 <Layers className="size-3.5 text-brass" />
-                <span className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-[#F3E5AB]">
+                <span className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-text-primary">
                   I · Mix Sources &amp; Auto-DAG
                 </span>
               </div>
@@ -1059,7 +1059,7 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
                       data-testid="mens-save-row-sync-btn"
                       disabled={isSavingRow}
                       onClick={handleSaveRowAndSync}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-brass/80 bg-brass/28 px-3 py-1 font-display text-[11px] font-bold uppercase tracking-wider text-[#F3E5AB] shadow-xs transition hover:bg-brass/40 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-brass/80 bg-brass/28 px-3 py-1 font-display text-[11px] font-bold uppercase tracking-wider text-text-primary shadow-xs transition hover:bg-brass/40 disabled:opacity-50"
                     >
                       <Save className="size-3" />
                       <span>
@@ -1082,13 +1082,13 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
            ----------------------------------------------------------------- */}
         <div
           data-testid="mens-arch-ladder-checkpoints"
-          className="xl:col-span-3 flex flex-col justify-between rounded-xl border border-brass/40 bg-black/40 p-2.5 shadow-inner"
+          className="xl:col-span-3 flex flex-col justify-between rounded-xl border border-brass/40 bg-bg-surface/85 p-2.5 shadow-inner"
         >
           <div className="space-y-2">
             <div className="flex items-center justify-between border-b border-brass/25 pb-1.5">
               <div className="flex items-center gap-1.5">
                 <ShieldCheck className="size-3.5 text-brass" />
-                <span className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-[#F3E5AB]">
+                <span className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-text-primary">
                   III · Ladder Checkpoints &amp; Gate
                 </span>
               </div>
@@ -1115,7 +1115,7 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
                   >
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-display text-[11px] font-bold text-[#F3E5AB]">
+                        <span className="font-display text-[11px] font-bold text-text-primary">
                           {rung.label}
                         </span>
                         <span
@@ -1123,7 +1123,7 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
                             rung.status.includes('GATED')
                               ? 'bg-(--color-status-pass)/18 text-(--color-status-pass) border border-(--color-status-pass)/40'
                               : rung.status.includes('LIVE')
-                                ? 'bg-brass/25 text-[#F3E5AB] border border-brass/50'
+                                ? 'bg-brass/25 text-text-primary border border-brass/50'
                                 : rung.status.includes('CACHED')
                                   ? 'bg-brass/18 text-brass border border-brass/40'
                                   : 'bg-overlay-subtle text-text-muted'

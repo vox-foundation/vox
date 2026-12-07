@@ -64,7 +64,9 @@ pub(crate) fn model_spec_to_llm_config(spec: &ModelSpec) -> Option<LlmConfig> {
                 api_key: None,
                 temperature: None,
                 top_p: None,
-                max_tokens: Some(spec.max_tokens),
+                max_tokens: Some(crate::llm_bridge::clamp_http_max_output_tokens(
+                    spec.max_tokens,
+                )),
                 reasoning_max_tokens: None,
                 response_format: None,
                 tools: None,
@@ -91,7 +93,9 @@ pub(crate) fn model_spec_to_llm_config(spec: &ModelSpec) -> Option<LlmConfig> {
                 api_key: None,
                 temperature: None,
                 top_p: None,
-                max_tokens: Some(spec.max_tokens),
+                max_tokens: Some(crate::llm_bridge::clamp_http_max_output_tokens(
+                    spec.max_tokens,
+                )),
                 reasoning_max_tokens: None,
                 response_format: None,
                 tools: None,
@@ -132,7 +136,9 @@ pub(crate) fn model_spec_to_llm_config(spec: &ModelSpec) -> Option<LlmConfig> {
                 api_key: None,
                 temperature: None,
                 top_p: None,
-                max_tokens: Some(spec.max_tokens),
+                max_tokens: Some(crate::llm_bridge::clamp_http_max_output_tokens(
+                    spec.max_tokens,
+                )),
                 reasoning_max_tokens: None,
                 response_format: None,
                 tools: None,

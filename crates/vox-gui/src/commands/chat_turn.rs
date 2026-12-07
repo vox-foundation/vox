@@ -314,11 +314,11 @@ pub async fn chat_turn(
         return Err(classify_turn_error("content must not be empty"));
     }
     let is_remote = backend.is_remote();
+    if !is_remote {
+        maybe_auto_bootstrap_local_mens(&input, mens_serve.inner().as_ref()).await;
+    }
     let result = match input.execution {
-        Execution::Sync => {
-            let ms = (!is_remote).then_some(mens_serve.inner().as_ref());
-            run_sync_with_mens_serve(&backend.current().await, &input, ms).await
-        }
+        Execution::Sync => run_sync_with_mens_serve(&backend.current().await, &input, None).await,
         Execution::Background => run_background(app_handle, input, backend).await,
         Execution::Plan => run_plan(&backend.current().await, &input).await,
     };
@@ -375,7 +375,10 @@ async fn maybe_auto_bootstrap_local_mens(
             return;
         }
     }
-    let repo_root = vox_repository::resolve_repo_root_for_ci();
+    let repo_root = std::env::var_os("VOX_REPO_ROOT")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_dir())
+        .unwrap_or_else(vox_repository::resolve_repo_root_for_ci);
     match mens_serve.ensure_started_best_local(&repo_root).await {
         Ok(Some(port)) => {
             tracing::info!(

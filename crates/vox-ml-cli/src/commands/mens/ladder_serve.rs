@@ -28,6 +28,42 @@ fn snapshot_has_weights(dir: &Path) -> bool {
             || dir.join("model.safetensors.index.json").is_file())
 }
 
+fn is_safe_single_component(raw: &str) -> bool {
+    if raw.is_empty()
+        || raw == "."
+        || raw == ".."
+        || raw.contains('/')
+        || raw.contains('\\')
+        || raw.contains(':')
+    {
+        return false;
+    }
+    let mut comps = Path::new(raw).components();
+    matches!(comps.next(), Some(Component::Normal(_))) && comps.next().is_none()
+}
+
+fn validated_snapshot_dir(
+    snapshots_dir: &Path,
+    canon_snapshots_dir: &Path,
+    segment: &str,
+) -> Option<PathBuf> {
+    if !is_safe_single_component(segment) {
+        return None;
+    }
+    let cand = snapshots_dir.join(segment);
+    if std::fs::symlink_metadata(&cand)
+        .ok()
+        .is_some_and(|m| m.file_type().is_symlink())
+    {
+        return None;
+    }
+    let canon = std::fs::canonicalize(&cand).ok()?;
+    if !canon.starts_with(canon_snapshots_dir) {
+        return None;
+    }
+    snapshot_has_weights(&cand).then_some(cand)
+}
+
 fn resolve_hf_local_snapshot_in(model: &Path, hub_dir: &Path) -> Option<PathBuf> {
     let raw = model.to_str()?.trim();
     if raw.is_empty() || raw.starts_with('/') || raw.starts_with('.') || raw.contains('\\') {
@@ -35,19 +71,12 @@ fn resolve_hf_local_snapshot_in(model: &Path, hub_dir: &Path) -> Option<PathBuf>
     }
     let (repo_id, rev) = raw
         .split_once('@')
-        .map(|(r, v)| (r.trim(), Some(v.trim()).filter(|s| !s.is_empty())))
+        .map(|(r, v)| (r.trim(), Some(v.trim())))
         .unwrap_or((raw, None));
     let mut parts = repo_id.split('/');
     let owner = parts.next()?;
     let repo = parts.next()?;
-    if parts.next().is_some()
-        || owner.is_empty()
-        || repo.is_empty()
-        || owner == "."
-        || owner == ".."
-        || repo == "."
-        || repo == ".."
-        || owner.contains(':')
+    if parts.next().is_some() || !is_safe_single_component(owner) || !is_safe_single_component(repo)
     {
         return None;
     }
@@ -57,33 +86,41 @@ fn resolve_hf_local_snapshot_in(model: &Path, hub_dir: &Path) -> Option<PathBuf>
     if !snapshots_dir.is_dir() {
         return None;
     }
+    let canon_snapshots_dir = std::fs::canonicalize(&snapshots_dir).ok()?;
 
     if let Some(r) = rev {
-        let direct = snapshots_dir.join(r);
-        if snapshot_has_weights(&direct) {
+        if !is_safe_single_component(r) {
+            return None;
+        }
+        if let Some(direct) = validated_snapshot_dir(&snapshots_dir, &canon_snapshots_dir, r) {
             return Some(direct);
         }
         let ref_file = repo_cache.join("refs").join(r);
-        if let Ok(hash) = std::fs::read_to_string(&ref_file) {
-            let cand = snapshots_dir.join(hash.trim());
-            if snapshot_has_weights(&cand) {
-                return Some(cand);
-            }
+        if let Ok(hash) = std::fs::read_to_string(&ref_file)
+            && let Some(cand) =
+                validated_snapshot_dir(&snapshots_dir, &canon_snapshots_dir, hash.trim())
+        {
+            return Some(cand);
         }
+        return None;
     }
 
     let main_ref = repo_cache.join("refs").join("main");
-    if let Ok(hash) = std::fs::read_to_string(&main_ref) {
-        let cand = snapshots_dir.join(hash.trim());
-        if snapshot_has_weights(&cand) {
-            return Some(cand);
-        }
+    if let Ok(hash) = std::fs::read_to_string(&main_ref)
+        && let Some(cand) =
+            validated_snapshot_dir(&snapshots_dir, &canon_snapshots_dir, hash.trim())
+    {
+        return Some(cand);
     }
 
     let mut dirs: Vec<PathBuf> = std::fs::read_dir(&snapshots_dir)
         .ok()?
-        .filter_map(|e| e.ok().map(|ent| ent.path()))
-        .filter(|p| snapshot_has_weights(p))
+        .filter_map(|e| e.ok())
+        .filter_map(|ent| {
+            let name = ent.file_name();
+            let seg = name.to_str()?;
+            validated_snapshot_dir(&snapshots_dir, &canon_snapshots_dir, seg)
+        })
         .collect();
     dirs.sort();
     dirs.into_iter().next()
@@ -288,8 +325,23 @@ mod tests {
                 .expect("must resolve sharded HF snapshot");
         assert_eq!(got_mlx, mlx_snap);
 
-        // Non-repo or missing repo returns None.
+        // Non-repo, traversal, or missing repo returns None.
         assert!(resolve_hf_local_snapshot_in(Path::new("mens/runs/qwen3.5-2b"), &hub).is_none());
         assert!(resolve_hf_local_snapshot_in(Path::new("Qwen/NotCached"), &hub).is_none());
+
+        let escaped = tmp.path().join("outside");
+        fs::create_dir_all(&escaped).unwrap();
+        fs::write(escaped.join("model.safetensors"), b"outside").unwrap();
+        assert!(
+            resolve_hf_local_snapshot_in(Path::new("Qwen/Qwen3.5-2B@../../outside"), &hub)
+                .is_none(),
+            "@rev traversal outside snapshots must be rejected"
+        );
+        fs::write(repo.join("refs").join("main"), "../../outside\n").unwrap();
+        assert!(
+            resolve_hf_local_snapshot_in(Path::new("Qwen/Qwen3.5-2B"), &hub)
+                != Some(escaped.clone()),
+            "malicious refs/main must not resolve outside snapshots"
+        );
     }
 }

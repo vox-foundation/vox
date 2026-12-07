@@ -317,8 +317,11 @@ export function Loquela({
       );
     }
   }, [kbScope, oversightLevel]);
+  const dispatchBlockedRef = useRef(false);
+  dispatchBlockedRef.current = Boolean(taskInProgress || agentPaused);
   useEffect(() => {
     const onAtlasMention = (ev: Event) => {
+      if (dispatchBlockedRef.current || !taRef.current?.isConnected) return;
       const custom = ev as CustomEvent<{ token?: string }>;
       const token = custom.detail?.token;
       if (token) {
@@ -326,6 +329,7 @@ export function Loquela({
       }
     };
     const onDispatchPrompt = (ev: Event) => {
+      if (dispatchBlockedRef.current || !taRef.current?.isConnected) return;
       const custom = ev as CustomEvent<{ prompt?: string; autoSubmit?: boolean }>;
       const prompt = custom.detail?.prompt?.trim();
       if (!prompt) return;
@@ -1543,6 +1547,7 @@ export function Loquela({
                 aria-keyshortcuts="Alt+T"
                 aria-expanded={tierOpen}
                 aria-label="Choose model tier"
+                aria-description={`Current model tier: ${triggerLabel}`}
                 onClick={() => { setTierOpen(o => !o); setPostureOpen(false); setSkillOpen(false); setModeOpen(false); if (!tierOpen) setTierQuery(''); }}
                 className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2 transition ${
                   TIER_BUTTON_TONE[isRoutingTierId(effectiveTierId) ? effectiveTierId : 'cloud'] ?? TIER_BUTTON_TONE.auto
@@ -1609,6 +1614,7 @@ export function Loquela({
                 aria-keyshortcuts="Alt+M"
                 aria-expanded={modeOpen}
                 aria-label="Choose send mode"
+                aria-description={`Current send mode: ${SEND_MODES.find(m => m.id === executionMode)?.label ?? executionMode}`}
                 onClick={() => { setModeOpen(o => !o); setPostureOpen(false); setTierOpen(false); setSkillOpen(false); }}
                 className={`relative inline-flex h-7 items-center gap-1 rounded-full border px-2 transition ${SEND_MODE_TONE[executionMode]}`}
               >

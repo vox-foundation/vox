@@ -912,9 +912,11 @@ export function ChatSurface({
               description="Ask the Sanctuary Orchestrator directly or launch an example inquiry below."
               headingLevel={2}
             />
-            <div className="mt-1 w-full">
-              <ChatExampleQuestionCards />
-            </div>
+            {composer != null && (
+              <div className="mt-1 w-full">
+                <ChatExampleQuestionCards />
+              </div>
+            )}
           </div>
         </div>
       ) : (
@@ -1420,16 +1422,19 @@ export function ChatSurface({
     setOpenPanelIds(new Set(api.panels.map((p) => p.id)));
   };
 
+  const toggleTacticalMapDockRef = useRef(toggleTacticalMapDock);
+  toggleTacticalMapDockRef.current = toggleTacticalMapDock;
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.altKey) && e.key.toLowerCase() === 'm') {
         e.preventDefault();
-        toggleTacticalMapDock();
+        toggleTacticalMapDockRef.current();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+  }, []);
 
   const isFocusPreset = !openPanelIds.has('executionRail') && !openPanelIds.has('terminal') && !openPanelIds.has('harness') && !openPanelIds.has('urbs');
   const isSplitPreset = openPanelIds.has('executionRail') && openPanelIds.has('terminal');

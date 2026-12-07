@@ -1909,8 +1909,13 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
   background-position: center !important;
 }
 
-[data-testid="chat-surface-layout"] button:not([role="tab"]),
-.loquela-bar button,
+html[data-theme="high-contrast"] .vox-chat-sanctuary-stage {
+  background-color: var(--bg-base) !important;
+  background-image: none !important;
+}
+
+:where([data-testid="chat-surface-layout"] button:not([role="tab"])),
+:where(.loquela-bar button),
 .dockview-theme-vox .dv-default-tab {
   border-radius: 8px;
 }

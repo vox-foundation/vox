@@ -133,6 +133,12 @@ impl MensServeState {
             if reachable == Some(true) {
                 return Ok(());
             }
+            if !self.is_running() {
+                self.stop();
+                return Err(format!(
+                    "vox-ml-cli mens serve exited before becoming ready on port {port}"
+                ));
+            }
             if std::time::Instant::now() >= deadline {
                 self.stop();
                 return Err(format!(
@@ -206,8 +212,14 @@ impl MensServeState {
         if let Some(p) = self.running_port() {
             return Ok(Some(p));
         }
-        let Some(model_dir) = discover_best_local_model_dir_with_hf_cache(repo_root, hf_hub_dir)
-        else {
+        let repo_owned = repo_root.to_path_buf();
+        let hf_owned = hf_hub_dir.map(Path::to_path_buf);
+        let model_dir = tokio::task::spawn_blocking(move || {
+            discover_best_local_model_dir_with_hf_cache(&repo_owned, hf_owned.as_deref())
+        })
+        .await
+        .map_err(|e| format!("failed to scan local models: {e}"))?;
+        let Some(model_dir) = model_dir else {
             return Ok(None);
         };
         let model_arg = model_dir.to_string_lossy().to_string();
@@ -278,11 +290,45 @@ fn hf_qwen35_size_rank(dir_name: &str) -> u8 {
     }
 }
 
+fn index_has_existing_shards(dir: &Path) -> bool {
+    let index_path = dir.join("model.safetensors.index.json");
+    let Ok(raw) = std::fs::read_to_string(&index_path) else {
+        return false;
+    };
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return false;
+    };
+    let Some(weight_map) = val.get("weight_map").and_then(|v| v.as_object()) else {
+        return false;
+    };
+    if weight_map.is_empty() {
+        return false;
+    }
+    let mut seen = std::collections::HashSet::new();
+    for v in weight_map.values() {
+        let Some(name) = v.as_str() else {
+            return false;
+        };
+        let p = Path::new(name);
+        if name.is_empty()
+            || p.is_absolute()
+            || p.components()
+                .any(|c| !matches!(c, std::path::Component::Normal(_)))
+        {
+            return false;
+        }
+        if seen.insert(name) && !dir.join(p).is_file() {
+            return false;
+        }
+    }
+    true
+}
+
 fn hf_snapshot_is_serveable(dir: &Path) -> bool {
     dir.is_dir()
         && dir.join("tokenizer.json").is_file()
-        && (dir.join("model.safetensors").is_file()
-            || dir.join("model.safetensors.index.json").is_file())
+        && dir.join("config.json").is_file()
+        && (dir.join("model.safetensors").is_file() || index_has_existing_shards(dir))
 }
 
 /// Discover the best locally serveable MENS run directory or cached HF Qwen3.5
@@ -315,10 +361,12 @@ pub(crate) fn discover_best_local_model_dir_with_hf_cache(
             if !dir.is_dir() {
                 continue;
             }
-            let has_adapter = dir.join("candle_qlora_adapter.safetensors").is_file();
-            let has_merged = dir.join("merged.safetensors").is_file();
-            let has_base = dir.join("model.safetensors").is_file()
-                || dir.join("model.safetensors.index.json").is_file();
+            let has_adapter = dir.join("candle_qlora_adapter.safetensors").is_file()
+                && dir.join("adapter_manifest.json").is_file()
+                && dir.join("tokenizer.json").is_file();
+            let has_merged =
+                dir.join("merged.safetensors").is_file() && dir.join("tokenizer.json").is_file();
+            let has_base = hf_snapshot_is_serveable(&dir);
             if !(has_adapter || has_merged || has_base) {
                 continue;
             }
@@ -659,10 +707,25 @@ mod tests {
             None
         );
 
+        // Incomplete adapter run (missing adapter_manifest.json / tokenizer.json) must be skipped.
+        let incomplete = runs.join("incomplete-run");
+        std::fs::create_dir_all(&incomplete).unwrap();
+        std::fs::write(
+            incomplete.join("candle_qlora_adapter.safetensors"),
+            b"partial",
+        )
+        .unwrap();
+        assert_eq!(
+            discover_best_local_model_dir_with_hf_cache(&repo, Some(&hf)),
+            None
+        );
+
         // Un-gated adapter run (no collateral_damage_report.json)
         let ungated = runs.join("qwen3.5-0.8b");
         std::fs::create_dir_all(&ungated).unwrap();
         std::fs::write(ungated.join("candle_qlora_adapter.safetensors"), b"adapter").unwrap();
+        std::fs::write(ungated.join("adapter_manifest.json"), b"{}").unwrap();
+        std::fs::write(ungated.join("tokenizer.json"), b"{}").unwrap();
         assert_eq!(
             discover_best_local_model_dir_with_hf_cache(&repo, Some(&hf)),
             Some(ungated.clone())
@@ -680,8 +743,15 @@ mod tests {
         std::fs::create_dir_all(&hf_4b).unwrap();
         std::fs::create_dir_all(&hf_2b).unwrap();
         std::fs::write(hf_4b.join("tokenizer.json"), b"{}").unwrap();
-        std::fs::write(hf_4b.join("model.safetensors.index.json"), b"{}").unwrap();
+        std::fs::write(hf_4b.join("config.json"), b"{}").unwrap();
+        std::fs::write(
+            hf_4b.join("model.safetensors.index.json"),
+            r#"{"weight_map":{"w":"model-00001-of-00001.safetensors"}}"#,
+        )
+        .unwrap();
+        std::fs::write(hf_4b.join("model-00001-of-00001.safetensors"), b"shard").unwrap();
         std::fs::write(hf_2b.join("tokenizer.json"), b"{}").unwrap();
+        std::fs::write(hf_2b.join("config.json"), b"{}").unwrap();
         std::fs::write(hf_2b.join("model.safetensors"), b"weights").unwrap();
         assert_eq!(
             discover_best_local_model_dir_with_hf_cache(&repo, Some(&hf)),
@@ -692,6 +762,8 @@ mod tests {
         let failed = runs.join("qwen3.5-2b-bad");
         std::fs::create_dir_all(&failed).unwrap();
         std::fs::write(failed.join("candle_qlora_adapter.safetensors"), b"adapter").unwrap();
+        std::fs::write(failed.join("adapter_manifest.json"), b"{}").unwrap();
+        std::fs::write(failed.join("tokenizer.json"), b"{}").unwrap();
         std::fs::write(
             failed.join("collateral_damage_report.json"),
             r#"{"status":"fail"}"#,
@@ -706,6 +778,8 @@ mod tests {
         let passing = runs.join("qwen3.5-2b");
         std::fs::create_dir_all(&passing).unwrap();
         std::fs::write(passing.join("candle_qlora_adapter.safetensors"), b"adapter").unwrap();
+        std::fs::write(passing.join("adapter_manifest.json"), b"{}").unwrap();
+        std::fs::write(passing.join("tokenizer.json"), b"{}").unwrap();
         std::fs::write(
             passing.join("collateral_damage_report.json"),
             r#"{"status":"pass"}"#,
@@ -718,6 +792,43 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn start_with_fails_fast_when_child_exits_immediately() {
+        let state = MensServeState::default();
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind ephemeral port");
+        let dead_port = listener.local_addr().expect("local addr").port();
+        drop(listener);
+
+        let started = std::time::Instant::now();
+        let err = state
+            .start_with(dead_port, || {
+                #[cfg(unix)]
+                {
+                    Command::new("true")
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .spawn()
+                }
+                #[cfg(windows)]
+                {
+                    Command::new("cmd")
+                        .args(["/C", "exit", "1"])
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .spawn()
+                }
+            })
+            .await
+            .expect_err("exiting child must abort readiness wait");
+        assert!(err.contains("exited before becoming ready"), "got: {err}");
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(5),
+            "dead child must fail fast rather than waiting 60s (took {:?})",
+            started.elapsed()
+        );
+        assert!(!state.is_running());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn ensure_started_best_local_boots_discovered_model_and_reuses_running_child() {
         let tmp = tempfile::TempDir::new().expect("tempdir");
         let repo = tmp.path().join("repo");
@@ -726,6 +837,8 @@ mod tests {
         std::fs::create_dir_all(&run).unwrap();
         std::fs::create_dir_all(&hf).unwrap();
         std::fs::write(run.join("candle_qlora_adapter.safetensors"), b"adapter").unwrap();
+        std::fs::write(run.join("adapter_manifest.json"), b"{}").unwrap();
+        std::fs::write(run.join("tokenizer.json"), b"{}").unwrap();
         std::fs::write(
             run.join("collateral_damage_report.json"),
             r#"{"status":"pass"}"#,

@@ -8,6 +8,7 @@ pub(super) struct PreparedTurnContext {
     pub retrieval_evidence: Option<crate::memory::RetrievalEvidenceEnvelope>,
     pub preamble_skipped_reason: Option<&'static str>,
     pub all_context_files: Vec<String>,
+    pub web_evidence_injected: bool,
 }
 
 pub(super) async fn prepare_turn_context_and_retrieval(
@@ -294,6 +295,7 @@ pub(super) async fn prepare_turn_context_and_retrieval(
     // (before the preamble); execute Direct/LocalRag/QuickWeb/DeepMultiWave and
     // auto-escalate with warm seeding when `continuum_mode == Auto`.
     let mut deep_answer: Option<Result<String, String>> = None;
+    let mut web_evidence_injected = false;
     if explicit_search_result.is_none() && vox_orchestrator::is_chat_research_enabled() {
         use vox_orchestrator_types::socrates_policy::{
             CragEscalationPolicy, ResearchContinuumMode, ResearchContinuumTier,
@@ -338,6 +340,9 @@ pub(super) async fn prepare_turn_context_and_retrieval(
                                 )
                                 .await;
                             context_parts.push(block);
+                            if signals.source_count > 0 {
+                                web_evidence_injected = true;
+                            }
                             if let Some((ResearchContinuumTier::DeepMultiWave, deep_reason)) =
                                 should_escalate_quick_to_deep(
                                     intent,
@@ -379,6 +384,9 @@ pub(super) async fn prepare_turn_context_and_retrieval(
                 )
                 .await;
                 context_parts.push(block);
+                if signals.source_count > 0 {
+                    web_evidence_injected = true;
+                }
                 if let Some((ResearchContinuumTier::DeepMultiWave, reason)) =
                     should_escalate_quick_to_deep(
                         intent,
@@ -531,6 +539,7 @@ pub(super) async fn prepare_turn_context_and_retrieval(
         retrieval_evidence,
         preamble_skipped_reason,
         all_context_files,
+        web_evidence_injected,
     }
 }
 

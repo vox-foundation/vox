@@ -148,7 +148,10 @@ fn derive_served_model_name(model_path: &std::path::Path) -> String {
             .and_then(|p| p.file_name())
             .and_then(|s| s.to_str())
         && models_dir.starts_with("models--")
-        && let Some((_, repo)) = models_dir.rsplit_once("--")
+        && let Some(repo) = models_dir
+            .strip_prefix("models--")
+            .and_then(|rest| rest.split_once("--"))
+            .map(|(_, r)| r)
         && !repo.is_empty()
     {
         return repo.to_ascii_lowercase();
@@ -488,12 +491,17 @@ mod tests {
             validate_serve_checkpoint(&hf_single).expect("HF single safetensors dir must validate");
         assert_eq!(resolved_single, hf_single.as_path());
 
-        // 3. Sharded HF base model directory with model.safetensors.index.json.
+        // 3. Sharded HF base model directory with model.safetensors.index.json + shard.
         let hf_sharded = tmp.path().join("hf-sharded");
         std::fs::create_dir_all(&hf_sharded).unwrap();
         std::fs::write(
             hf_sharded.join("model.safetensors.index.json"),
-            vec![b' '; 512],
+            r#"{"weight_map":{"w":"model-00001-of-00001.safetensors"}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            hf_sharded.join("model-00001-of-00001.safetensors"),
+            vec![0u8; 512],
         )
         .unwrap();
         let resolved_sharded =
@@ -516,5 +524,13 @@ mod tests {
             .join("2fc06364715b967f1860aea9cf38778875588b17");
         std::fs::create_dir_all(&hf_snap).unwrap();
         assert_eq!(derive_served_model_name(&hf_snap), "qwen3.5-0.8b");
+
+        let hf_double_dash = tmp
+            .path()
+            .join("models--org--foo--bar")
+            .join("snapshots")
+            .join("rev1");
+        std::fs::create_dir_all(&hf_double_dash).unwrap();
+        assert_eq!(derive_served_model_name(&hf_double_dash), "foo--bar");
     }
 }

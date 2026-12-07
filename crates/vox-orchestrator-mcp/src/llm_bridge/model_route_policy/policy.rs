@@ -57,7 +57,7 @@ pub(super) fn mcp_local_model_allowed(m: &ModelSpec) -> bool {
 /// Synthesize a sticky VoxLocal catalog row for `mens/<run>` when the orch
 /// registry has not yet merged MensCatalog (OpenRouter TTL can skip refresh).
 #[must_use]
-pub(super) fn sticky_mens_vox_local_spec(id: &str) -> Option<ModelSpec> {
+pub(crate) fn sticky_mens_vox_local_spec(id: &str) -> Option<ModelSpec> {
     let trimmed = id.trim();
     if !trimmed.starts_with("mens/") || trimmed.len() <= "mens/".len() {
         return None;
@@ -67,7 +67,7 @@ pub(super) fn sticky_mens_vox_local_spec(id: &str) -> Option<ModelSpec> {
         canonical_slug: trimmed.to_string(),
         provider: "populi_local".to_string(),
         provider_type: ProviderType::VoxLocal,
-        max_tokens: 512,
+        max_tokens: 32_768,
         cost_per_1k: 0.0,
         cost_per_1k_input: 0.0,
         cost_per_1k_output: 0.0,

@@ -255,13 +255,12 @@ export function MessageBubble({
           />
         )}
       {!isSystem && (onForkTurn || onRewindTurn || onEditInPlace || onRegenerateTurn || onCompactUpTo) && (
-        <div className="mt-1.5 flex items-center justify-end gap-1 opacity-0 pointer-events-none transition-opacity duration-150 group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto">
+        <div className="mt-1.5 flex items-center justify-end gap-1 opacity-85 sm:opacity-0 transition-opacity duration-150 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
           {onEditInPlace && (
-            <Tooltip content="Edit message in-place" side="top">
+            <Tooltip content="Edit message in-place without rewinding subsequent turns" side="top">
               <button
                 type="button"
                 data-testid={`chat-turn-edit-btn-${message.id}`}
-                title="Edit message in-place without rewinding subsequent turns"
                 onClick={() => {
                   setDraftText(displayContent);
                   setEditing(true);
@@ -274,11 +273,10 @@ export function MessageBubble({
             </Tooltip>
           )}
           {onRegenerateTurn && (
-            <Tooltip content="Regenerate from this turn" side="top">
+            <Tooltip content="Truncate transcript from this message and regenerate the assistant turn" side="top">
               <button
                 type="button"
                 data-testid={`chat-turn-regenerate-btn-${message.id}`}
-                title="Truncate transcript from this message and regenerate the assistant turn"
                 onClick={() => onRegenerateTurn(message)}
                 className="relative inline-flex size-6 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated/90 text-text-muted transition hover:border-brass/45 hover:text-brass"
               >
@@ -288,11 +286,10 @@ export function MessageBubble({
             </Tooltip>
           )}
           {onCompactUpTo && (
-            <Tooltip content="Compact turns up to here" side="top">
+            <Tooltip content="Compact turns up to this message while preserving thought signatures" side="top">
               <button
                 type="button"
                 data-testid={`chat-turn-compact-btn-${message.id}`}
-                title="Compact turns up to this message while preserving thought signatures"
                 onClick={() => onCompactUpTo(message)}
                 className="relative inline-flex size-6 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated/90 text-text-muted transition hover:border-brass/45 hover:text-brass"
               >
@@ -302,11 +299,10 @@ export function MessageBubble({
             </Tooltip>
           )}
           {onForkTurn && (
-            <Tooltip content="Branch new thread from here" side="top">
+            <Tooltip content="Branch a new conversation session from this turn without mutating the current thread" side="top">
               <button
                 type="button"
                 data-testid={`chat-turn-fork-btn-${message.id}`}
-                title="Branch a new conversation session from this turn without mutating the current thread"
                 onClick={() => onForkTurn(message)}
                 className="relative inline-flex size-6 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated/90 text-text-muted transition hover:border-brass/45 hover:text-brass"
               >
@@ -316,11 +312,10 @@ export function MessageBubble({
             </Tooltip>
           )}
           {onRewindTurn && (
-            <Tooltip content="Rewind & restore JJ checkpoint" side="top">
+            <Tooltip content="Rewind conversation and restore Jujutsu (vox-vcs) checkpoint to this turn" side="top">
               <button
                 type="button"
                 data-testid={`chat-turn-rewind-btn-${message.id}`}
-                title="Rewind conversation and restore Jujutsu (vox-vcs) checkpoint to this turn"
                 onClick={() => onRewindTurn(message)}
                 className="relative inline-flex size-6 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated/90 text-text-muted transition hover:border-brass/45 hover:text-brass"
               >
@@ -412,7 +407,7 @@ export function ChatExampleQuestionCards({ compact = false }: { compact?: boolea
               <Glyph className="size-3.5 shrink-0" aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-display text-[11px] font-semibold uppercase tracking-[0.09em] text-text-primary group-hover:text-brass">
+              <span className="block truncate font-display text-[11px] font-semibold uppercase tracking-[0.13em] text-text-primary group-hover:text-brass">
                 {q.title}
               </span>
               {!compact && (
@@ -687,16 +682,10 @@ export function ChatTranscript({
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
-    const scrollable = el.scrollHeight - el.clientHeight > 64;
+    const scrollable = el.scrollHeight - el.clientHeight > 48;
     setIsScrollable(scrollable);
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     setPinnedToBottom(!scrollable || distanceFromBottom <= 140);
-  };
-
-  const insertPromptSnippet = (token: string) => {
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('vox:atlas-mention', { detail: { token } }));
-    }
   };
 
   return (
@@ -737,7 +726,6 @@ export function ChatTranscript({
                 type="button"
                 data-testid="chat-consensus-trigger"
                 disabled={consensusBusy}
-                title="Consensus (2–4)"
                 onClick={handleRunConsensus}
                 className="relative inline-flex size-7 items-center justify-center rounded-lg border border-transparent text-text-muted transition hover:border-brass/40 hover:bg-brass/10 hover:text-brass"
               >
@@ -749,7 +737,6 @@ export function ChatTranscript({
               <button
                 type="button"
                 data-testid="chat-branch-compare-trigger"
-                title="Compare Branches"
                 onClick={handleOpenBranchComparison}
                 className="relative inline-flex size-7 items-center justify-center rounded-lg border border-transparent text-text-muted transition hover:border-brass/40 hover:bg-brass/10 hover:text-brass"
               >
@@ -762,7 +749,6 @@ export function ChatTranscript({
                 type="button"
                 data-testid="chat-arena-compare-toggle"
                 aria-pressed={arenaModeEnabled}
-                title="Arena Compare"
                 onClick={() => {
                   const next = !arenaModeEnabled;
                   setArenaModeEnabled(next);
@@ -872,7 +858,7 @@ export function ChatTranscript({
             className="mt-3 flex flex-col gap-2.5 rounded-2xl border border-brass/25 bg-bg-elevated/70 p-3 backdrop-blur-xs"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 font-display text-[11px] uppercase tracking-[0.12em] text-brass">
+              <span className="inline-flex items-center gap-2 font-display text-[11px] uppercase tracking-[0.13em] text-brass">
                 <Icon.spark className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>Ask the Sanctuary Orchestrator</span>
               </span>

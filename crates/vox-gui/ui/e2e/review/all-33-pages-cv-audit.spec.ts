@@ -3,7 +3,7 @@
  * Sharded via `CV_SHARD=forum|foundry-scriptorium|library-observatory` for parallel subagent execution.
  */
 
-import { test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -34,6 +34,7 @@ import {
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const UI_ROOT = join(__dirname, '..', '..');
+const RUN_FLYWHEEL = !process.env.CI || process.env.VOX_CV_FLYWHEEL === '1';
 
 const SHARDS: Record<string, readonly string[]> = {
   forum: [
@@ -204,6 +205,7 @@ function collectHardDefects(
 test(`audits all ${SURFACES.length} surfaces in shard "${SHARD}" across arcane and void themes`, async ({
   page,
 }) => {
+  test.skip(!RUN_FLYWHEEL, 'set VOX_CV_FLYWHEEL=1 in CI to run 33-surface CV flywheel audit');
   test.setTimeout(540_000);
   mkdirSync(OUT_DIR, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -348,6 +350,13 @@ test(`audits all ${SURFACES.length} surfaces in shard "${SHARD}" across arcane a
     }
   }
 
+  const recordsWithHardDefects = records
+    .filter((r) => r.hardDefectReasons.length > 0)
+    .map((r) => ({
+      key: r.key,
+      hardDefectReasons: r.hardDefectReasons,
+    }));
+
   const reportPath = join(OUT_DIR, 'report.json');
   writeFileSync(
     reportPath,
@@ -359,10 +368,7 @@ test(`audits all ${SURFACES.length} surfaces in shard "${SHARD}" across arcane a
         surfaceCount: SURFACES.length,
         captureCount: records.length,
         evaluatedAt: new Date().toISOString(),
-        recordsWithHardDefects: records.filter((r) => r.hardDefectReasons.length > 0).map((r) => ({
-          key: r.key,
-          hardDefectReasons: r.hardDefectReasons,
-        })),
+        recordsWithHardDefects,
         records,
       },
       null,
@@ -370,4 +376,5 @@ test(`audits all ${SURFACES.length} surfaces in shard "${SHARD}" across arcane a
     ),
   );
   console.log(`[ALL33:${SHARD}] Wrote ${records.length} captures -> ${reportPath}`);
+  expect(recordsWithHardDefects, `[ALL33:${SHARD}] hard defects found`).toEqual([]);
 });

@@ -217,6 +217,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
     let retrieval_evidence = prepared.retrieval_evidence;
     let preamble_skipped_reason = prepared.preamble_skipped_reason;
     let all_context_files = prepared.all_context_files;
+    let web_evidence_injected = prepared.web_evidence_injected;
     let user_prompt = if prior_conversation.is_empty() {
         turn_user_prompt.clone()
     } else {
@@ -369,6 +370,13 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
             vec![],
         )),
         Some(Err(e)) => {
+            research_trace.continuum_tier = if web_evidence_injected {
+                vox_orchestrator_types::socrates_policy::ResearchContinuumTier::QuickWeb
+            } else if retrieval_evidence.is_some() {
+                vox_orchestrator_types::socrates_policy::ResearchContinuumTier::LocalRag
+            } else {
+                vox_orchestrator_types::socrates_policy::ResearchContinuumTier::Direct
+            };
             research_trace.push(super::research_turn::StageRecord::new(
                 "fallback",
                 "degraded",
@@ -393,6 +401,11 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
             vec![],
         )
     } else {
+        let is_local_tier = params
+            .tier
+            .as_deref()
+            .is_some_and(|t| t.trim().eq_ignore_ascii_case("local"));
+        let web_evidence_or_local = web_evidence_injected || is_local_tier;
         match params.cognitive_profile.as_deref() {
             Some(profile) => {
                 let base_temperature = if profile == "creative" {
@@ -426,7 +439,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                         params.tier.as_deref(),
                         profile_clutch,
                         params.risk.as_deref(),
-                        !research_trace.sources.is_empty(),
+                        web_evidence_or_local,
                     )
                     .await
                 } else {
@@ -463,11 +476,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                         &user_prompt,
                         &expanded_prompt,
                         session_id.as_str(),
-                        !research_trace.sources.is_empty()
-                            || params
-                                .tier
-                                .as_deref()
-                                .is_some_and(|t| t.trim().eq_ignore_ascii_case("local")),
+                        web_evidence_or_local,
                     )
                     .await
                     {
@@ -514,11 +523,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                 // built-in web search capability for this turn (D-fix: see
                 // `McpChatModelResolution::web_evidence_supplied`). Also allow
                 // `tier: "local"` turns when web search yields zero offline hits.
-                !research_trace.sources.is_empty()
-                    || params
-                        .tier
-                        .as_deref()
-                        .is_some_and(|t| t.trim().eq_ignore_ascii_case("local")),
+                web_evidence_or_local,
             )
             .await
             {

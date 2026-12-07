@@ -52,7 +52,6 @@ export function ChatVerbosityControl({
               type="button"
               role="radio"
               aria-checked={active}
-              title={`${o.label} — ${o.hint}`}
               onClick={() => onChange(o.value)}
               className={`relative inline-flex size-7 items-center justify-center rounded-lg border transition ${
                 active
