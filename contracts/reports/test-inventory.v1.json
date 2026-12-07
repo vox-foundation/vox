@@ -3,11 +3,11 @@
   "summary": {
     "workspace_crate_count": 133,
     "rust_files_scanned": 4907,
-    "cargo_unit_test_functions": 14632,
+    "cargo_unit_test_functions": 14646,
     "cargo_integration_test_functions": 3895,
     "cargo_bench_functions": 0,
     "cargo_ignored_test_functions": 103,
-    "cargo_test_functions_total": 18527,
+    "cargo_test_functions_total": 18541,
     "webir_related_ignored_tests": 1,
     "webir_ignored_tests_likely_retired_note": 0
   },
@@ -365,7 +365,7 @@
       "integration_rs_files": 26
     },
     "vox-gui": {
-      "unit_tests": 408,
+      "unit_tests": 411,
       "integration_tests": 15,
       "bench_tests": 0,
       "ignored_tests": 1,
@@ -501,7 +501,7 @@
       "integration_rs_files": 4
     },
     "vox-ml-cli": {
-      "unit_tests": 618,
+      "unit_tests": 621,
       "integration_tests": 3,
       "bench_tests": 0,
       "ignored_tests": 4,
@@ -557,7 +557,7 @@
       "integration_rs_files": 0
     },
     "vox-orchestrator-mcp": {
-      "unit_tests": 1163,
+      "unit_tests": 1170,
       "integration_tests": 122,
       "bench_tests": 0,
       "ignored_tests": 2,
@@ -749,7 +749,7 @@
       "integration_rs_files": 0
     },
     "vox-populi": {
-      "unit_tests": 616,
+      "unit_tests": 617,
       "integration_tests": 145,
       "bench_tests": 0,
       "ignored_tests": 4,
@@ -1273,8 +1273,8 @@
   },
   "test_file_patterns": {
     "sleep_sites": 292,
-    "env_var_reads": 994,
-    "env_var_mutations": 1156,
+    "env_var_reads": 1003,
+    "env_var_mutations": 1168,
     "command_new": 673,
     "serial_test": 113,
     "proptest_colon_colon": 29,
