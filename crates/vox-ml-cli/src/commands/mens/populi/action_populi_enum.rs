@@ -270,6 +270,9 @@ pub enum PopuliAction {
         /// Enable document-masked sequence packing with per-document RoPE position reset.
         #[arg(long, default_value_t = false)]
         sequence_packing: bool,
+        /// Monolithic ORPO odds-ratio loss weight `lambda` (default off: 0.0).
+        #[arg(long)]
+        orpo_lambda: Option<f64>,
     },
 
     #[cfg(not(feature = "gpu"))]

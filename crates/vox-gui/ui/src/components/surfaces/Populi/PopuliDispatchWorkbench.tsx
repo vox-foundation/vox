@@ -5,7 +5,7 @@ import { invokeCmd } from '../../../transport';
 import type { Toast } from '../../../types/tauri';
 import type { MeshNode } from '../Mesh/MeshView';
 import { Icon } from '../../ui/Icons';
-import { RomanRotaryKnob } from '../../ui/RomanRotaryKnob';
+import { Slider } from '../../ui/Slider';
 import { VoxSelect } from '../../ui/Select';
 import type { ProbeKey, ProbeState } from './PeerAttestationInspector';
 
@@ -156,32 +156,39 @@ export function PopuliDispatchWorkbench({
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-2.5">
         <div className="flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-lg border border-brass/30 bg-brass/10 text-[var(--color-accent-default)]">
+          <span className="flex size-7 items-center justify-center rounded-lg border border-brass/30 bg-brass/10 text-brass">
             <Icon.send className="size-3.5" aria-hidden="true" />
           </span>
           <div>
             <h2 className="font-display text-xs font-bold tracking-[0.14em] text-text-primary uppercase">
               Dispatch Job &amp; QUIC Gossip Control
             </h2>
-            <p className="font-mono text-[10px] text-text-muted">
+            <p className="font-mono text-[11px] text-text-muted">
               Remote .vox workload dispatch, overlay probe health ({healthyCount}/2 OK), and gossip cadence
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <RomanRotaryKnob
-            ariaLabel="Populi gossip heartbeat cadence"
-            label="Gossip"
-            size="sm"
-            min={100}
-            max={2000}
-            step={50}
-            value={gossipCadenceMs}
-            formatValue={(v) => `${v}ms`}
-            onValueChange={onCadenceChange}
-            onValueCommit={onCadenceCommit}
-          />
+          <div className="flex min-w-[164px] flex-col gap-1 rounded-lg border border-border-subtle bg-bg-elevated/65 px-2.5 py-1.5">
+            <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-text-muted">
+              <span>Gossip</span>
+              <span className="font-semibold text-text-primary tabular-nums">{gossipCadenceMs}ms</span>
+            </div>
+            <Slider
+              ariaLabel="Populi gossip heartbeat cadence"
+              min={100}
+              max={2000}
+              step={50}
+              value={[gossipCadenceMs]}
+              onValueChange={([v]) => {
+                if (v !== undefined) onCadenceChange(v);
+              }}
+              onValueCommit={([v]) => {
+                if (v !== undefined) onCadenceCommit(v);
+              }}
+            />
+          </div>
           <button
             type="button"
             data-slot="button"
@@ -190,15 +197,15 @@ export function PopuliDispatchWorkbench({
             onClick={() => void onRunProbes()}
             className="inline-flex items-center gap-1.5 rounded-lg border border-brass/55 bg-brass/15 px-3 py-1.5 font-display text-[11px] font-bold tracking-wider text-text-primary uppercase transition-colors hover:border-brass hover:bg-brass/25 disabled:opacity-45"
           >
-            <Icon.refresh className="size-3.5 text-[var(--color-accent-default)]" aria-hidden="true" />
+            <Icon.refresh className="size-3.5 text-brass" aria-hidden="true" />
             <span>{probing ? 'Probing...' : 'Run Overlay Probe'}</span>
           </button>
         </div>
       </div>
 
       {!dispatchConfigured && (
-        <div className="flex items-start gap-2 rounded-md border border-brass/30 bg-brass/10 px-3 py-2 text-[11px] text-text-primary">
-          <Icon.alert className="mt-0.5 size-3.5 shrink-0 text-[var(--color-accent-default)]" aria-hidden="true" />
+        <div className="flex items-start gap-2 rounded-lg border border-brass/30 bg-brass/10 px-3 py-2 text-[11px] text-text-primary">
+          <Icon.alert className="mt-0.5 size-3.5 shrink-0 text-brass" aria-hidden="true" />
           <span>
             Dispatch is disabled: no populi control plane is reachable. Configure{' '}
             <code className="font-mono text-text-primary">VOX_ORCHESTRATOR_MESH_CONTROL_URL</code> (or{' '}

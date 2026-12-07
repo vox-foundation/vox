@@ -560,6 +560,9 @@ pub(super) async fn run_gpu_training(
         use_rslora: opts.use_rslora,
         token_normalized_grad_accum: opts.token_normalized_grad_accum,
         sequence_packing: opts.sequence_packing,
+        weight_decay: opts.weight_decay,
+        max_grad_norm: opts.max_grad_norm,
+        orpo_lambda: opts.orpo_lambda.unwrap_or(0.0),
     };
     let model_name_for_stats = config
         .base_model
@@ -567,7 +570,7 @@ pub(super) async fn run_gpu_training(
         .unwrap_or_else(|| "scratch".to_string());
     let preset_for_stats = preset.clone().unwrap_or_else(|| "unknown".to_string());
 
-    let system_prompt = vox_corpus::training::generate_training_system_prompt();
+    let system_prompt = resolve_training_system_prompt(opts.system_prompt_path.as_deref());
 
     let summary = vox_populi::mens::run_mens_training(
         train_backend,
@@ -593,6 +596,21 @@ pub(super) async fn run_gpu_training(
     }
 
     Ok(final_pick)
+}
+
+/// Resolve the system prompt from an optional domain-profile path, falling back
+/// to the default corpus system prompt when unset or unreadable/empty.
+fn resolve_training_system_prompt(system_prompt_path: Option<&std::path::Path>) -> String {
+    if let Some(path) = system_prompt_path
+        && path.is_file()
+        && let Ok(raw) = std::fs::read_to_string(path)
+    {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() {
+            return trimmed.to_string();
+        }
+    }
+    vox_corpus::training::generate_training_system_prompt()
 }
 
 /// The resume base invariant, checked before the base download and memory

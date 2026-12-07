@@ -401,6 +401,8 @@ pub(crate) fn with_backend_timed<T>(
         vox_populi::mens::DeviceKind::Best,
         &vox_plugin_host::probe(),
     );
+    vox_plugin_host::verify_installed_plugin_matches_workspace_build(plugin_id)
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
     let loaded = vox_plugin_host::cached_code_plugin(plugin_id).with_context(|| {
         format!("{plugin_id} plugin not found — install vox-plugin-{plugin_id}")
     })?;

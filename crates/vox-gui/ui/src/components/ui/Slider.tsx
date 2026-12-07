@@ -43,7 +43,7 @@ const Slider = React.forwardRef<React.ComponentRef<typeof SliderPrimitive.Root>,
         >
           <SliderPrimitive.Range
             data-slot="slider-range"
-            className="absolute h-full bg-primary"
+            className="absolute h-full bg-brass"
           />
         </SliderPrimitive.Track>
         {thumbValues.map((_, idx) => {
@@ -55,7 +55,7 @@ const Slider = React.forwardRef<React.ComponentRef<typeof SliderPrimitive.Root>,
               key={idx}
               data-slot="slider-thumb"
               aria-label={thumbLabel}
-              className="block size-4 rounded-full border-2 border-primary bg-popover shadow-sm transition-colors hover:bg-bg-surface focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none"
+              className="block size-4 rounded-full border-2 border-brass bg-popover shadow-sm transition-colors hover:bg-bg-surface focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none"
             />
           );
         })}

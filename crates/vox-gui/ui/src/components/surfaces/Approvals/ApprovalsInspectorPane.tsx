@@ -52,29 +52,29 @@ const RISK_MATRIX: Array<{
     id: 'read_only',
     badge: 'AUTO',
     examples: 'vox_search_query, vox_skill_list',
-    toneClass: 'text-emerald-400',
-    badgeClass: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-400',
+    toneClass: 'text-(--color-status-pass)',
+    badgeClass: 'border-(--color-status-pass)/35 bg-bg-surface text-(--color-status-pass)',
   },
   {
     id: 'writes_files',
     badge: 'ACCEPT EDITS',
     examples: 'vox_patch, vox_plan_resume',
     toneClass: 'text-text-primary',
-    badgeClass: 'border-[#D4AF37]/40 bg-[#78350F]/20 text-text-primary',
+    badgeClass: 'border-brass/40 bg-brass/12 text-text-primary',
   },
   {
     id: 'shell_exec',
     badge: 'ASK GATE',
     examples: 'vox_run_shell, vox_mesh_dispatch',
-    toneClass: 'text-amber-400',
-    badgeClass: 'border-amber-400/30 bg-amber-400/10 text-amber-400',
+    toneClass: 'text-(--color-status-warn)',
+    badgeClass: 'border-(--color-status-warn)/35 bg-bg-surface text-(--color-status-warn)',
   },
   {
     id: 'policy_mutation',
     badge: 'ALWAYS HITL',
     examples: 'vox_add_approval_allowlist_entry',
-    toneClass: 'text-rose-400',
-    badgeClass: 'border-rose-400/30 bg-rose-400/10 text-rose-400',
+    toneClass: 'text-(--color-status-fail)',
+    badgeClass: 'border-(--color-status-fail)/35 bg-bg-surface text-(--color-status-fail)',
   },
 ];
 
@@ -106,7 +106,7 @@ export function ApprovalsInspectorPane({
     >
       <div className="flex flex-col gap-3">
         {selected ? (
-          <div className="rounded-xl border border-[#D4AF37]/40 bg-bg-surface p-3.5">
+          <div className="rounded-xl border border-brass/40 bg-bg-surface p-3.5">
             <div className="flex items-center justify-between gap-2">
               <span className="font-display text-xs tracking-widest text-brass uppercase">
                 {`Request #${selected.approval_id}`}
@@ -146,7 +146,7 @@ export function ApprovalsInspectorPane({
                   onClick={() => onResolve(selected.approval_id, 'approved', selected.tool)}
                   variant="outline"
                   size="xs"
-                  className="border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10"
+                  className="border-(--color-status-pass)/30 text-(--color-status-pass) hover:bg-(--color-status-pass)/10"
                 >
                   <Icon.check className="size-3 mr-1" aria-hidden="true" />
                   Grant Execution
@@ -159,7 +159,7 @@ export function ApprovalsInspectorPane({
                   onClick={() => onResolve(selected.approval_id, 'rejected', selected.tool)}
                   variant="outline"
                   size="xs"
-                  className="border-rose-500/30 text-rose-400 hover:bg-rose-500/10"
+                  className="border-(--color-status-fail)/30 text-(--color-status-fail) hover:bg-(--color-status-fail)/10"
                 >
                   <Icon.x className="size-3 mr-1" aria-hidden="true" />
                   Deny Execution
@@ -168,9 +168,9 @@ export function ApprovalsInspectorPane({
             </div>
           </div>
         ) : (
-          <div className="rounded-xl border border-[#D4AF37]/35 bg-bg-surface p-4">
+          <div className="rounded-xl border border-brass/35 bg-bg-surface p-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-display text-xs tracking-widest text-emerald-300 uppercase">
+              <span className="font-display text-xs tracking-widest text-(--color-status-pass) uppercase">
                 Gate Secured · No Parked Payloads
               </span>
               <RomanWaxSealBadge label={permissionMode.replace(/_/g, ' ')} tone="emerald" />
@@ -181,12 +181,12 @@ export function ApprovalsInspectorPane({
           </div>
         )}
 
-        <div className="rounded-xl border border-[#D4AF37]/35 bg-bg-surface p-3.5">
+        <div className="rounded-xl border border-brass/35 bg-bg-surface p-3.5">
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-            <span className="font-display text-[10px] tracking-widest text-brass uppercase">
+            <span className="font-display text-[11px] tracking-widest text-brass uppercase">
               Tool Capability Risk Classification Matrix
             </span>
-            <span className="rounded border border-[#D4AF37]/25 bg-bg-elevated px-2 py-0.5 font-mono text-[10px] text-text-secondary">
+            <span className="rounded-lg border border-brass/25 bg-bg-elevated px-2 py-0.5 font-mono text-[11px] text-text-secondary">
               contracts/terminal/exec-policy.v1.yaml
             </span>
           </div>
@@ -199,16 +199,16 @@ export function ApprovalsInspectorPane({
                   className={`rounded-lg border p-2.5 transition-colors ${
                     highlighted
                       ? 'border-brass bg-brass/10'
-                      : 'border-[#D4AF37]/25 bg-bg-elevated'
+                      : 'border-brass/25 bg-bg-elevated'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className={`font-mono text-[10px] ${tier.toneClass}`}>{tier.id}</span>
-                    <span className={`rounded border px-1.5 py-0.5 font-mono text-[9px] ${tier.badgeClass}`}>
+                    <span className={`font-mono text-[11px] ${tier.toneClass}`}>{tier.id}</span>
+                    <span className={`rounded-lg border px-1.5 py-0.5 font-mono text-[11px] ${tier.badgeClass}`}>
                       {tier.badge}
                     </span>
                   </div>
-                  <div className="mt-1 font-mono text-[10px] text-text-secondary">{tier.examples}</div>
+                  <div className="mt-1 font-mono text-[11px] text-text-secondary">{tier.examples}</div>
                 </div>
               );
             })}

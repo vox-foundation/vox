@@ -10,7 +10,8 @@ import { LeaderboardArenaPanel, type VerifiedLeaderboardEntry } from './Leaderbo
 import { GAMIFY_POLL_MS } from '../../../config/constants';
 import type { Toast } from '../../../types/tauri';
 import { useIsEmbeddedSurface } from '../../dashboard/EmbeddedSurfaceContext';
-import { RomanTooltip, RomanMedallion } from '../../ui/RomanTooltip';
+import { RomanTooltip } from '../../ui/RomanTooltip';
+import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
 import { Icon } from '../../ui/Icons';
 
 export type ViewId = string;
@@ -150,7 +151,7 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
                   type="button"
                   onClick={() => ack(n.id)}
                   aria-label={`Acknowledge ${n.title}`}
-                  className="shrink-0 rounded-md border border-border-strong bg-bg-surface px-2.5 py-1 font-mono text-[10px] font-semibold text-text-primary hover:border-(--color-accent-default) transition"
+                  className="shrink-0 rounded-md border border-border-strong bg-bg-surface px-2.5 py-1 font-mono text-[11px] font-semibold text-text-primary hover:border-(--color-accent-default) transition"
                 >
                   Ack
                 </button>
@@ -220,7 +221,7 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
             <Icon.romanColumn className="size-3.5 text-[#8C6214]" />
             <span>Collegium Guild Sanctuaries</span>
           </div>
-          <span className="inline-flex items-center gap-1.5 font-sans text-[10px] font-semibold text-[#5C4428]">
+          <span className="inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold text-[#5C4428]">
             <span className="size-1.5 rounded-full bg-[#10B981] shadow-[0_0_5px_#10B981] animate-pulse" />
             <span>Hover any sanctuary for architectural halo &amp; guild telemetry · Click to enter</span>
           </span>
@@ -264,19 +265,19 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
                   className="pointer-events-none absolute inset-0 rounded-xl opacity-0 ring-2 ring-inset ring-[#FFF3C4]/90 bg-[radial-gradient(circle_at_50%_38%,rgba(255,248,210,0.32),transparent_68%)] transition-opacity duration-200 group-hover:opacity-100"
                 />
                 {/* Top-right Live Activity Guidance Beacon */}
-                <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-[4px] border border-border-strong bg-bg-surface/95 px-1.5 py-0.5 font-mono text-[8.5px] font-bold text-text-primary shadow-sm">
+                <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md border border-border-strong bg-bg-surface/95 px-1.5 py-0.5 font-mono text-[11px] font-bold text-text-primary shadow-sm">
                   <span className="size-1.5 rounded-full bg-(--color-status-pass) animate-pulse" />
                   <span>{s.activity}</span>
                 </span>
                 {/* Diegetic Plinth Architrave Inscription anchored cleanly at monument base */}
-                <div className="absolute inset-x-1.5 bottom-1.5 rounded-[6px] border border-border-strong bg-bg-surface/96 px-2 py-1 shadow-[0_3px_10px_rgba(28,20,12,0.42),inset_0_1px_0_rgba(255,255,255,0.45)]">
+                <div className="absolute inset-x-1.5 bottom-1.5 rounded-md border border-border-strong bg-bg-surface/96 px-2 py-1 shadow-[0_3px_10px_rgba(28,20,12,0.42),inset_0_1px_0_rgba(255,255,255,0.45)]">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="truncate font-display text-[10px] font-bold uppercase tracking-[0.06em] text-text-primary">
+                    <span className="truncate font-display text-[11px] font-bold uppercase tracking-[0.06em] text-text-primary">
                       {s.tier} · {s.title}
                     </span>
                     <Icon.externalLink className="size-3 shrink-0 text-text-primary" aria-hidden="true" />
                   </div>
-                  <div className="truncate font-sans text-[9px] font-semibold text-text-secondary">
+                  <div className="truncate font-sans text-[11px] font-semibold text-text-secondary">
                     {s.subtitle}
                   </div>
                 </div>
@@ -295,7 +296,7 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
           <Icon.gladiusShield className="size-3.5 text-[#8C6214]" />
           <span>Companion Assistants &amp; Familiars</span>
         </div>
-        <span className="font-mono text-[9.5px] font-semibold text-[#5C4428]">
+        <span className="font-mono text-[11px] font-semibold text-[#5C4428]">
           Hover card for familiar sanctuary &amp; vitality
         </span>
       </div>
@@ -337,7 +338,7 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
                 <div className="group relative rounded-xl border border-[#C59B27]/70 bg-linear-to-b from-[#FFFDF9] to-[#F2E9D8] p-3 shadow-sm transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#8C6214] hover:shadow-[0_6px_20px_rgba(28,20,12,0.18),0_0_20px_rgba(212,175,55,0.42)]">
                   <span
                     aria-hidden="true"
-                    className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-[#10B981]/55 bg-[#D1FAE5] px-1.5 py-0.5 font-mono text-[8px] font-bold text-[#065F46]"
+                    className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-[#10B981]/55 bg-[#D1FAE5] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#065F46]"
                   >
                     <span className="size-1.5 rounded-full bg-(--color-success,rgb(16_185_129)) animate-pulse" />
                     <span>READY</span>
@@ -354,7 +355,7 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
                   <div className="truncate text-center font-display text-[12px] font-bold text-(--color-text-primary)">
                     {c.name}
                   </div>
-                  <div className="text-center font-mono text-[10px] uppercase tracking-wider text-[#5C4428]">
+                  <div className="text-center font-mono text-[11px] uppercase tracking-wider text-[#5C4428]">
                     {c.mood} · {c.language}
                   </div>
                   <div className="mt-2 space-y-1.5">
@@ -377,7 +378,7 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
           <Icon.scrollTabula className="size-3.5 text-[#8C6214]" />
           <span>Active Engineering Quests</span>
         </div>
-        <span className="font-mono text-[9.5px] font-semibold text-[#5C4428]">
+        <span className="font-mono text-[11px] font-semibold text-[#5C4428]">
           Hover quest tablet for reward &amp; sanctuary hint
         </span>
       </div>
@@ -412,7 +413,7 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
                       <div className="truncate text-[11px] text-[#5C4428]">{q.hint}</div>
                     </div>
                     <span
-                      className={`inline-flex shrink-0 items-center gap-1 rounded-sm border px-2 py-0.5 font-mono text-[10px] uppercase font-semibold ${
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] uppercase font-semibold ${
                         q.completed
                           ? 'border-[#10B981]/50 bg-[#10B981]/15 text-[#065F46]'
                           : 'border-[#C59B27]/60 bg-[#F3E5AB]/55 text-(--color-text-primary)'
@@ -434,7 +435,7 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
                       tone="bg-[#D4AF37]"
                     />
                   </div>
-                  <div className="mt-1.5 flex items-center gap-2 font-mono text-[10px] text-[#5C4428]">
+                  <div className="mt-1.5 flex items-center gap-2 font-mono text-[11px] text-[#5C4428]">
                     <Icon.denariusCoin className="size-3 text-[#8C6214]" />
                     <span>
                       +{q.xp_reward} XP · +{q.crystal_reward} Crystals · {q.quest_type}
@@ -450,40 +451,17 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
   );
 
   return (
-    <section data-testid="gamify-view" className="space-y-1.5 text-[#E6DCB8]">
-      {/* Plate 2 Luminous White Carrara Marble Frieze Header */}
-      <div
-        data-roman-frieze="true"
-        className="vox-animate-marble-sheen relative overflow-hidden rounded-xl border-2 border-[#C59B27] px-3 py-1.5 shadow-[0_6px_18px_rgba(28,20,12,0.18),inset_0_2px_0_rgba(255,255,255,0.92)]"
-        style={{
-          backgroundImage: `linear-gradient(115deg, rgba(255,252,245,0) 35%, rgba(255,248,225,0.48) 50%, rgba(255,252,245,0) 65%), linear-gradient(90deg, rgba(250,246,238,0.92) 0%, rgba(242,235,221,0.82) 48%, rgba(250,246,238,0.92) 100%), url('/assets/romanesque/carrara-acanthus-header-band.jpg')`,
-          backgroundSize: '240% 100%, 100% 100%, cover',
-          backgroundPosition: 'center, center, center',
-        }}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <RomanMedallion active size="sm">
-              <Icon.romanColumn className="size-3.5 text-[#FFF8E7]" />
-            </RomanMedallion>
-            <h2 className="font-display text-sm font-bold tracking-widest text-(--color-text-primary) uppercase">
-              {useLabel('gamification')}
-            </h2>
-            <span className="text-[#8C6825] font-bold" aria-hidden="true">·</span>
-            <span className="font-display text-xs font-bold tracking-wider text-[#2B2014] uppercase">
-              Workspace Civilization &amp; Engineering Simulator
-            </span>
-            <span className="hidden rounded-full border border-[#785312] bg-linear-to-b from-[#F2D67B] via-[#D4AF37] to-[#9A741C] px-2.5 py-0.5 font-display text-[10px] font-bold text-[#1A1205] sm:inline-block shadow-sm">
-              7 Crate Districts · 48 Modules
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Single Clean Architrave Header Segmented Tabs (matching Concept Art Option A) */}
+    <section data-testid="gamify-view" className="space-y-1.5 text-text-primary">
+      <RomanSurfaceHeader
+        domainTag="OBSERVATORY"
+        title={useLabel('gamification')}
+        headingLevel={2}
+        actions={
+          <div className="flex flex-wrap items-center gap-1.5">
             <div
               role="group"
               aria-label="Civilization sub-surfaces"
-              className="flex flex-wrap items-center rounded-lg border border-border-subtle bg-bg-elevated p-0.5"
+              className="flex flex-wrap items-center rounded-md border border-border-subtle bg-bg-elevated p-0.5"
             >
               <RomanTooltip
                 title="Workspace Map"
@@ -498,9 +476,9 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
                     setSubtab('urbs');
                     setSimMode('urbs');
                   }}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-serif text-[11px] font-semibold tracking-wide transition ${
+                  className={`flex items-center gap-1 rounded-md px-2 py-0.5 font-display text-[11px] font-semibold tracking-wide transition ${
                     subtab === 'urbs' && simMode === 'urbs'
-                      ? 'border border-(--color-accent-default) bg-bg-surface text-text-primary shadow-sm'
+                      ? 'border border-(--color-accent-default) bg-bg-surface text-text-primary shadow-2xs'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
@@ -522,14 +500,14 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
                     setSubtab('urbs');
                     setSimMode('river');
                   }}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-serif text-[11px] font-semibold tracking-wide transition ${
+                  className={`flex items-center gap-1 rounded-md px-2 py-0.5 font-display text-[11px] font-semibold tracking-wide transition ${
                     subtab === 'urbs' && simMode === 'river'
-                      ? 'border border-(--color-accent-default) bg-bg-surface text-text-primary shadow-sm'
+                      ? 'border border-(--color-accent-default) bg-bg-surface text-text-primary shadow-2xs'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
                   <Icon.aqueductArch className="size-3 shrink-0" />
-                  <span>Live River · Pipeline</span>
+                  <span>Live River</span>
                 </button>
               </RomanTooltip>
 
@@ -543,9 +521,9 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
                   data-testid="ludus-subtab-collegium"
                   aria-pressed={subtab === 'collegium'}
                   onClick={() => setSubtab('collegium')}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-serif text-[11px] font-semibold tracking-wide transition ${
+                  className={`flex items-center gap-1 rounded-md px-2 py-0.5 font-display text-[11px] font-semibold tracking-wide transition ${
                     subtab === 'collegium'
-                      ? 'border border-(--color-accent-default) bg-bg-surface text-text-primary shadow-sm'
+                      ? 'border border-(--color-accent-default) bg-bg-surface text-text-primary shadow-2xs'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
@@ -564,9 +542,9 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
                   data-testid="ludus-subtab-arena"
                   aria-pressed={subtab === 'arena'}
                   onClick={() => setSubtab('arena')}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-serif text-[11px] font-semibold tracking-wide transition ${
+                  className={`flex items-center gap-1 rounded-md px-2 py-0.5 font-display text-[11px] font-semibold tracking-wide transition ${
                     subtab === 'arena'
-                      ? 'border border-(--color-accent-default) bg-bg-surface text-text-primary shadow-sm'
+                      ? 'border border-(--color-accent-default) bg-bg-surface text-text-primary shadow-2xs'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
@@ -585,20 +563,20 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
                 type="button"
                 onClick={refresh}
                 disabled={loading}
-                className="rounded-md border border-border-subtle bg-bg-elevated px-2.5 py-1 font-mono text-[10px] text-text-secondary hover:border-border-strong hover:text-text-primary transition"
+                className="rounded-md border border-border-subtle bg-bg-elevated px-2.5 py-0.5 font-display text-[11px] font-semibold text-text-secondary hover:border-border-strong hover:text-text-primary transition"
               >
                 {loading ? 'Loading…' : 'Refresh'}
               </button>
             </RomanTooltip>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* Primary Simulator Sandbox Container */}
       {showUrbs && (
-        <div className="overflow-hidden rounded-2xl border-2 border-border-strong bg-bg-surface shadow-2xl">
+        <div className="overflow-hidden rounded-xl border border-border-strong bg-bg-surface shadow-lg">
           {simMode === 'urbs' ? (
-            <div className="h-[calc(100vh-208px)] min-h-[465px] max-h-[860px] w-full">
+            <div className="h-[calc(100vh-116px)] min-h-[440px] max-h-[920px] w-full">
               <LudusSandbox energy={profile?.energy ?? 0} maxEnergy={profile?.max_energy ?? 0} onNavigate={onNavigate} />
             </div>
           ) : (
@@ -609,10 +587,10 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
         </div>
       )}
 
-      {/* When on Workspace Map (subtab === 'urbs'), render Collegium sections inside a progressive-disclosure accordion */}
+      {/* When on Workspace Map (subtab === 'urbs'), render Collegium sections inside a progressive-disclosure strip */}
       {subtab === 'urbs' && (
         <div
-          className="vox-marble-tablet relative overflow-hidden rounded-xl border border-border-strong bg-bg-surface px-3 py-1 shadow-[0_4px_12px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.25)]"
+          className="relative overflow-hidden rounded-lg border border-border-subtle bg-bg-surface px-3 py-1 shadow-2xs"
         >
           <div className="flex items-center justify-between font-serif text-[11px] font-bold tracking-wide text-text-primary">
             <span className="inline-flex items-center gap-1.5">
@@ -623,16 +601,11 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
             <button
               type="button"
               onClick={() => setSubtab('collegium')}
-              className="inline-flex items-center gap-1 rounded border border-border-strong bg-bg-elevated px-2.5 py-0.5 font-mono text-[10px] font-semibold text-text-primary hover:border-(--color-accent-default) transition-colors"
+              className="inline-flex items-center gap-1 rounded-md border border-border-strong bg-bg-elevated px-2.5 py-0.5 font-display text-[11px] font-semibold text-text-primary hover:border-(--color-accent-default) transition-colors"
             >
               <span>Open Arena &amp; Quests</span>
               <Icon.externalLink className="size-3 shrink-0" aria-hidden="true" />
             </button>
-          </div>
-          <div className="pointer-events-none absolute -left-[9999px] top-0 z-[-1] w-[800px] opacity-0">
-            {renderNotifications()}
-            {renderCompanions()}
-            {renderQuests()}
           </div>
         </div>
       )}
@@ -677,7 +650,7 @@ function Bar({ label, value, max, tone }: { label: string; value: number; max: n
   const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
   return (
     <div className="flex items-center gap-2">
-      <span className="w-12 shrink-0 font-mono text-[9px] uppercase tracking-wider text-text-secondary">{label}</span>
+      <span className="w-12 shrink-0 font-mono text-[11px] uppercase tracking-wider text-text-secondary">{label}</span>
       <div
         className="h-1.5 flex-1 overflow-hidden rounded-full bg-bg-elevated border border-border-subtle"
         role="progressbar"

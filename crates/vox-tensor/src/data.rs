@@ -30,6 +30,9 @@ pub struct ChatmlTurn {
 pub struct TrainingPair {
     pub prompt: Option<String>,
     pub response: Option<String>,
+    /// Optional rejected completion for preference optimization (e.g. ORPO).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rejected: Option<String>,
     /// Optional multi-turn messages. If present, typically preferred over single-turn prompt/response.
     pub messages: Option<Vec<ChatmlTurn>>,
     /// Optional quality rating (1-5). Absent means unrated.
@@ -63,6 +66,7 @@ struct TrainingPairRaw {
     pub input: Option<String>,
     pub response: Option<String>,
     pub output: Option<String>,
+    pub rejected: Option<String>,
     #[serde(alias = "turns")]
     pub messages: Option<Vec<ChatmlTurn>>,
     pub rating: Option<u8>,
@@ -94,6 +98,7 @@ impl<'de> Deserialize<'de> for TrainingPair {
                 }
             }),
             response: raw.response.or(raw.output),
+            rejected: raw.rejected,
             messages: raw.messages,
             rating: raw.rating,
             category: raw.category,
@@ -116,6 +121,10 @@ impl TrainingPair {
 
     pub fn effective_response(&self) -> Option<&String> {
         self.response.as_ref()
+    }
+
+    pub fn effective_rejected(&self) -> Option<&String> {
+        self.rejected.as_ref().filter(|s| !s.trim().is_empty())
     }
 }
 

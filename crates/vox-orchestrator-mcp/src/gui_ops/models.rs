@@ -377,7 +377,7 @@ fn local_availability(
     }
 }
 
-fn parse_vox_local_model_ids(body: &serde_json::Value) -> Vec<String> {
+pub(crate) fn parse_vox_local_model_ids(body: &serde_json::Value) -> Vec<String> {
     body.get("data")
         .and_then(|d| d.as_array())
         .map(|rows| {

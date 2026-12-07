@@ -129,8 +129,8 @@ export const MONUMENT_CALLOUTS: MonumentCallout[] = [
     purpose: 'Vox parser, HIR typechecker, effect gate, and Rust/TSX code generator.',
     left: '29%',
     top: '22%',
-    buildingUv: [0.288, 0.138],
-    plinthUv: [0.292, 0.218],
+    buildingUv: [0.16, 0.14],
+    plinthUv: [0.16, 0.22],
     haloRadiusUv: [0.095, 0.075],
     monumentArt: '/assets/romanesque/monument-temple-compiler.jpg',
     defaultFilePath: 'crates/vox-compiler/src/typeck/mod.rs',
@@ -145,10 +145,10 @@ export const MONUMENT_CALLOUTS: MonumentCallout[] = [
     targetView: 'flow',
     purpose: 'Multi-agent turn coordinator, spoke router, worktree leases, and tool verification.',
     left: '14%',
-    top: '74%',
-    buildingUv: [0.108, 0.655],
-    plinthUv: [0.138, 0.742],
-    haloRadiusUv: [0.088, 0.078],
+    top: '48%',
+    buildingUv: [0.15, 0.45],
+    plinthUv: [0.15, 0.52],
+    haloRadiusUv: [0.092, 0.082],
     monumentArt: '/assets/romanesque/monument-pantheon-orchestrator.jpg',
     defaultFilePath: 'crates/vox-orchestrator/src/router.rs',
   },
@@ -160,12 +160,12 @@ export const MONUMENT_CALLOUTS: MonumentCallout[] = [
     crateHint: 'vox-gui',
     surface: 'dashboard',
     targetView: 'dashboard',
-    purpose: 'Vox Axis Tauri 2 desktop workbench and all 32 interactive operator surfaces.',
-    left: '57%',
-    top: '28%',
-    buildingUv: [0.562, 0.202],
-    plinthUv: [0.575, 0.278],
-    haloRadiusUv: [0.078, 0.072],
+    purpose: 'Vox Axis Tauri 2 desktop workbench and all 33 interactive operator surfaces.',
+    left: '55%',
+    top: '20%',
+    buildingUv: [0.555, 0.165],
+    plinthUv: [0.555, 0.24],
+    haloRadiusUv: [0.088, 0.078],
     monumentArt: '/assets/romanesque/monument-rotunda-gui.jpg',
     defaultFilePath: 'crates/vox-gui/ui/src/App.tsx',
   },
@@ -178,11 +178,11 @@ export const MONUMENT_CALLOUTS: MonumentCallout[] = [
     surface: 'memory',
     targetView: 'memory',
     purpose: 'Turso/SQLite state store, Tantivy hybrid search index, and Scientia knowledge graph.',
-    left: '47%',
-    top: '37%',
-    buildingUv: [0.478, 0.298],
-    plinthUv: [0.468, 0.368],
-    haloRadiusUv: [0.078, 0.058],
+    left: '54%',
+    top: '52%',
+    buildingUv: [0.54, 0.49],
+    plinthUv: [0.54, 0.56],
+    haloRadiusUv: [0.086, 0.068],
     monumentArt: '/assets/romanesque/monument-library-knowledge.jpg',
     defaultFilePath: 'crates/vox-db/src/turso.rs',
   },
@@ -195,11 +195,11 @@ export const MONUMENT_CALLOUTS: MonumentCallout[] = [
     surface: 'mens',
     targetView: 'mens',
     purpose: 'Native QLoRA fine-tuning ladder (0.6B–32B), 8-spoke adapters, and Hugging Face sync.',
-    left: '86%',
-    top: '69%',
-    buildingUv: [0.865, 0.605],
-    plinthUv: [0.862, 0.692],
-    haloRadiusUv: [0.088, 0.072],
+    left: '73%',
+    top: '75%',
+    buildingUv: [0.73, 0.72],
+    plinthUv: [0.73, 0.78],
+    haloRadiusUv: [0.092, 0.076],
     monumentArt: '/assets/romanesque/monument-foundry-mens.jpg',
     defaultFilePath: 'crates/vox-mens/src/qlora.rs',
   },
@@ -207,16 +207,16 @@ export const MONUMENT_CALLOUTS: MonumentCallout[] = [
     id: 'monument-crypto',
     romanTier: 'II',
     label: 'Security & Secrets',
-    shortLabel: 'Clavis Vault',
+    shortLabel: 'Secrets Vault',
     crateHint: 'vox-crypto',
     surface: 'settings',
     targetView: 'settings',
-    purpose: 'Clavis vault governance, BLAKE3 and Ed25519 cryptographic envelopes, and policy gates.',
-    left: '84%',
-    top: '35%',
-    buildingUv: [0.84, 0.248],
-    plinthUv: [0.842, 0.348],
-    haloRadiusUv: [0.112, 0.088],
+    purpose: 'Secrets vault governance, cryptographic envelopes, and policy gates.',
+    left: '82%',
+    top: '32%',
+    buildingUv: [0.825, 0.285],
+    plinthUv: [0.825, 0.36],
+    haloRadiusUv: [0.105, 0.088],
     monumentArt: '/assets/romanesque/monument-vault-crypto.jpg',
     defaultFilePath: 'crates/vox-crypto/src/envelope.rs',
   },
@@ -229,10 +229,10 @@ export const MONUMENT_CALLOUTS: MonumentCallout[] = [
     surface: 'mesh',
     targetView: 'mesh',
     purpose: 'Distributed iroh QUIC peer mesh, live VRAM selector, and task dispatch queue.',
-    left: '72%',
-    top: '62%',
-    buildingUv: [0.73, 0.552],
-    plinthUv: [0.722, 0.622],
+    left: '38%',
+    top: '71%',
+    buildingUv: [0.38, 0.68],
+    plinthUv: [0.38, 0.74],
     haloRadiusUv: [0.075, 0.065],
     monumentArt: '/assets/romanesque/monument-portus-mesh.jpg',
     defaultFilePath: 'crates/vox-populi/src/mesh.rs',
@@ -273,7 +273,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
   const embedded = useIsEmbeddedSurface();
   const [showTimelineDrawer, setShowTimelineDrawer] = useState(false);
   const [showPriorityDrawer, setShowPriorityDrawer] = useState(false);
-  const [showRadarDrawer, setShowRadarDrawer] = useState(true);
+  const [showRadarDrawer, setShowRadarDrawer] = useState(false);
   const [showLensMenu, setShowLensMenu] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -292,6 +292,26 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
   const [buildStage, setBuildStage] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ path: string; sx: number; sy: number } | null>(null);
   const [selection, setSelection] = useState<ImperiumSelection | null>(null);
+  const [closeUpMonumentId, setCloseUpMonumentId] = useState<string | null>(null);
+  const [isDarkTheme, setIsDarkTheme] = useState<boolean>(() => {
+    if (typeof document === 'undefined') return false;
+    const t = document.documentElement.getAttribute('data-theme');
+    return t === 'void' || t === 'slate';
+  });
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const syncTheme = () => {
+      const t = document.documentElement.getAttribute('data-theme');
+      setIsDarkTheme(t === 'void' || t === 'slate');
+    };
+    syncTheme();
+    const obs = new MutationObserver(syncTheme);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => obs.disconnect();
+  }, []);
+  const themeVariant = isDarkTheme ? 'slate' : 'carrara';
+  const urbsPlateSrc = `/assets/romanesque/v104-urbs-polychrome-roma-${themeVariant}.webp`;
+  const closeUpMonument = MONUMENT_CALLOUTS.find((m) => m.id === closeUpMonumentId) ?? null;
   const [lens, setLens] = useState<UrbsLens>('architecture');
   const [hoveredMonumentId, setHoveredMonumentId] = useState<string | null>(null);
   const [canvasHoveredMonumentId, setCanvasHoveredMonumentId] = useState<string | null>(null);
@@ -846,17 +866,14 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
 
   useEffect(() => {
     if (typeof Image === 'undefined') return;
-    if (dioramaImgRef.current && dioramaImgRef.current.complete && dioramaImgRef.current.naturalWidth > 0) {
-      return;
-    }
     const img = new Image();
-    img.src = '/assets/romanesque/urbs-white-gold-citadel-bg.jpg';
+    img.src = urbsPlateSrc;
     img.onload = () => {
       dioramaImgRef.current = img;
       blitRef.current();
     };
     dioramaImgRef.current = img;
-  }, []);
+  }, [urbsPlateSrc]);
 
   useEffect(() => { blit(); }, [blit]);
 
@@ -1037,6 +1054,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
         const alreadySelected =
           selection?.kind === 'district' && selection.name === matchedDistrict.name;
         setSelection({ kind: 'district', name: matchedDistrict.name });
+        setCloseUpMonumentId(hitMon.id);
         if (onNavigate && (alreadySelected || e.metaKey || e.shiftKey || embedded)) {
           onNavigate(hitMon.targetView);
         }
@@ -1446,14 +1464,27 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
       </div>
     );
   }
+  const openMonumentCloseUp = (m: MonumentCallout) => {
+    if (!layout) return;
+    const shortKey = m.crateHint.replace('vox-', '');
+    const matchedDistrict = layout.districts.find((d) => d.name.includes(shortKey)) ?? layout.districts[0];
+    if (matchedDistrict) {
+      jumpToTile((matchedDistrict.x0 + matchedDistrict.x1) / 2, (matchedDistrict.y0 + matchedDistrict.y1) / 2);
+      setSelection({ kind: 'district', name: matchedDistrict.name });
+    }
+    setCloseUpMonumentId(m.id);
+  };
+
   return (
-    <div
-      ref={wrapRef}
-      className="relative h-full w-full overflow-hidden rounded-xl border border-[#C59B27]/65 bg-[#F5EFE2]"
-    >
-      {/* Phase 384 Uncropped Safe-Frame Sunlit White/Gold Roman Metropolis Panorama */}
+    <div className="flex h-full w-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-bg-surface">
+      <div
+        ref={wrapRef}
+        data-diegetic-scene="true"
+        className="relative flex-1 min-h-0 w-full overflow-hidden"
+      >
+      {/* Polychrome Rome 2.5D Pre-Rendered Diorama Backdrop */}
       <img
-        src="/assets/romanesque/urbs-white-gold-citadel-bg.jpg"
+        src={urbsPlateSrc}
         alt=""
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-98 select-none"
@@ -1487,7 +1518,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
         }}
       />
 
-      {/* Diegetic Sunlit Vignette + Architectural Plinth Entablature Inscriptions */}
+      {/* Aurora Hills Diegetic SVG Hit-Masks (0 hovering HTML text boxes) */}
       {layout && (
         <div className="pointer-events-none absolute inset-0 z-[5]">
           <svg
@@ -1495,218 +1526,145 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full opacity-90"
+            className="pointer-events-none absolute inset-0 h-full w-full opacity-80"
           >
             <defs>
               <linearGradient id="urbs-sunlit-vignette" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#FFF7D6" stopOpacity="0.12" />
+                <stop offset="0%" stopColor="#FFF7D6" stopOpacity="0.08" />
                 <stop offset="60%" stopColor="#FFF7D6" stopOpacity="0" />
-                <stop offset="100%" stopColor="var(--color-text-primary)" stopOpacity="0.09" />
+                <stop offset="100%" stopColor="var(--color-text-primary)" stopOpacity="0.08" />
               </linearGradient>
             </defs>
             <rect x="0" y="0" width="100" height="100" fill="url(#urbs-sunlit-vignette)" />
           </svg>
 
-          {/* Subtle Diegetic Affordance Legend (Top-Left beneath Architrave Bar: clarifies interactive monuments vs scenery) */}
-          {!embedded && viewportSize.w >= 720 && viewportSize.h >= 420 && (
-            <div
-              data-testid="urbs-interactivity-guide"
-              className="pointer-events-none absolute left-3 top-[58px] z-10 flex items-center gap-1.5 rounded-[5px] border border-border-strong bg-bg-surface/94 px-2 py-0.5 font-sans text-[8.5px] font-semibold text-text-primary shadow-[0_3px_10px_rgba(28,20,12,0.22)]"
-            >
-              <span className="inline-block size-1.5 rounded-full bg-(--color-status-pass) animate-pulse" />
-              <span>Lit plinths = Interactive crates (hover for halo &amp; vignette · click to inspect)</span>
+          <svg
+            data-testid="urbs-hit-masks"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="pointer-events-auto absolute inset-0 z-[6] h-full w-full"
+            aria-label="Interactive Polychrome Rome landmarks"
+          >
+            {MONUMENT_CALLOUTS.map((m) => {
+              const shortKey = m.crateHint.replace('vox-', '');
+              const isAlreadySelected =
+                selection?.kind === 'district' && selection.name.includes(shortKey);
+              const isHovered = hoveredMonumentId === m.id;
+              const cx = m.buildingUv[0] * 100;
+              const cy = m.buildingUv[1] * 100;
+              const rx = m.haloRadiusUv[0] * 100;
+              const ry = m.haloRadiusUv[1] * 100;
+              const pts = [
+                `${(cx - rx * 0.9).toFixed(2)},${(cy - ry * 0.65).toFixed(2)}`,
+                `${(cx + rx * 0.9).toFixed(2)},${(cy - ry * 0.65).toFixed(2)}`,
+                `${(cx + rx).toFixed(2)},${(cy + ry * 0.75).toFixed(2)}`,
+                `${(cx - rx).toFixed(2)},${(cy + ry * 0.75).toFixed(2)}`,
+              ].join(' ');
+              return (
+                <polygon
+                  key={m.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${m.label} (${m.crateHint})`}
+                  data-testid={`monument-hit-${m.id}`}
+                  data-urbs-landmark-state="lit"
+                  points={pts}
+                  onMouseEnter={() => syncMonumentHover(m.id, false)}
+                  onMouseLeave={() => syncMonumentHover(null, false)}
+                  onClick={(ev) => {
+                    ev.stopPropagation();
+                    openMonumentCloseUp(m);
+                  }}
+                  onKeyDown={(ev) => {
+                    if (ev.key === 'Enter' || ev.key === ' ') {
+                      ev.preventDefault();
+                      openMonumentCloseUp(m);
+                    }
+                  }}
+                  className="cursor-pointer outline-none transition-all duration-150"
+                  fill={isHovered || isAlreadySelected ? 'rgba(212, 175, 55, 0.18)' : 'rgba(212, 175, 55, 0.01)'}
+                  stroke={isHovered || isAlreadySelected ? 'rgba(243, 229, 171, 0.85)' : 'rgba(212, 175, 55, 0.22)'}
+                  strokeWidth={isHovered || isAlreadySelected ? '0.45' : '0.16'}
+                />
+              );
+            })}
+          </svg>
+        </div>
+      )}
+
+      {/* Aurora Hills Shallow-DoF Close-Up Inspection Mechanism Node */}
+      {layout && closeUpMonument && (
+        <div
+          data-testid="urbs-closeup-node"
+          role="dialog"
+          aria-label={`${closeUpMonument.label} Close-Up Inspection`}
+          style={{
+            backgroundImage: `url('/assets/romanesque/v104-closeup-architrave-tablet-${themeVariant}.webp')`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+          }}
+          className="animate-in fade-in zoom-in-95 duration-200 absolute inset-0 z-30 flex flex-col justify-between p-4 sm:p-6 backdrop-blur-[2px]"
+        >
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-border-subtle bg-bg-surface/94 px-3 py-1.5 shadow-sm">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                data-testid="urbs-closeup-back"
+                onClick={() => setCloseUpMonumentId(null)}
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-border-subtle bg-bg-elevated px-2.5 font-display text-[11px] font-semibold text-text-primary hover:border-accent-default cursor-pointer"
+              >
+                <Icon.chevL className="size-3 shrink-0" aria-hidden="true" />
+                <span>Back to Urbs</span>
+              </button>
+              <span className="font-display text-xs font-bold uppercase tracking-wider text-text-primary truncate">
+                {closeUpMonument.romanTier} · {closeUpMonument.label}
+              </span>
+              <span className="hidden sm:inline font-mono text-[11px] text-brass">
+                {closeUpMonument.crateHint}
+              </span>
+            </div>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate(closeUpMonument.targetView)}
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-accent-default/65 bg-accent-default/15 px-2.5 font-display text-[11px] font-semibold text-text-primary hover:bg-accent-default/25 cursor-pointer"
+              >
+                <span>Open {closeUpMonument.surface}</span>
+              </button>
+            )}
+          </div>
+          {selection && (
+            <div className="mx-auto my-auto max-h-[calc(100%-56px)] w-full max-w-3xl overflow-y-auto rounded-xl border border-border-subtle bg-bg-surface/96 p-3 shadow-2xl">
+              <ImperiumInspector
+                variant="closeup"
+                selection={selection}
+                layout={layout}
+                harness={harness}
+                buildings={buildings}
+                agentTasks={agentTasks}
+                scanRoot={scanRoot}
+                quarantinedDistricts={quarantinedDistrictsList}
+                onToggleQuarantine={toggleDistrictQuarantine}
+                collisionZones={collisionRadar.collisions}
+                onSerializeCollision={(zone) => {
+                  if (zone.agentB) {
+                    useLudusStore.getState().updateAgentTask(zone.agentB, null);
+                  }
+                }}
+                onSplitWorktreeCollision={(zone) => {
+                  void worktreeSpawnVariant(`urbs-split-${zone.districtId}`, [
+                    zone.agentA,
+                    zone.agentB,
+                  ]).catch(() => {});
+                }}
+                onSelect={setSelection}
+                onJumpToTile={jumpToTile}
+                onRefreshHarness={() => {
+                  fetchHarnessSnapshot().then(setHarness).catch(() => {});
+                }}
+              />
             </div>
           )}
-
-          {MONUMENT_CALLOUTS.filter(
-            (m) =>
-              !embedded ||
-              (viewportSize.w >= 760
-                ? ['monument-compiler', 'monument-gui', 'monument-crypto', 'monument-orchestrator', 'monument-mens'].includes(m.id)
-                : ['monument-compiler', 'monument-orchestrator', 'monument-mens'].includes(m.id)),
-          ).map((m) => {
-            const shortKey = m.crateHint.replace('vox-', '');
-            const matchedDistrict = layout.districts.find((d) => d.name.includes(shortKey));
-            const liveTaskEntry = Object.entries(agentTasks).find(
-              ([, t]) =>
-                t.filePath.includes(m.crateHint) ||
-                (matchedDistrict && t.filePath.includes(matchedDistrict.name)),
-            );
-            const liveTaskForMonument = liveTaskEntry?.[1];
-            const assignedCohort =
-              liveTaskEntry?.[0] ??
-              (m.id === 'monument-compiler'
-                ? 'LEGIO-01'
-                : m.id === 'monument-db'
-                  ? 'LEGIO-02'
-                  : m.id === 'monument-mens'
-                    ? 'LEGIO-03'
-                    : 'Standby');
-            const errCount = matchedDistrict
-              ? matchedDistrict.buildings.reduce(
-                  (acc, b) => acc + (buildings[b.path]?.errors ?? 0),
-                  0,
-                )
-              : 0;
-            const gateCount = activeGates.filter((g) => g.district.includes(shortKey)).length;
-            const activeFilePath =
-              liveTaskForMonument?.filePath ??
-              matchedDistrict?.buildings.find((b) => b.isTouched || (b.diffAdded ?? 0) > 0)?.path ??
-              m.defaultFilePath;
-            const shortFileBadge = activeFilePath.split('/').slice(-2).join('/');
-            const isAlreadySelected =
-              selection?.kind === 'district' && selection.name.includes(shortKey);
-            const isHovered = hoveredMonumentId === m.id;
-            const isActiveBeacon =
-              Boolean(liveTaskForMonument) ||
-              m.id === 'monument-compiler' ||
-              m.id === 'monument-orchestrator';
-            const hasAlert = errCount > 0 || gateCount > 0;
-
-            // Project monument plinth UV directly through `livePanoRect` so inscription sits
-            // physically on the carved stone base of its building at every resolution & camera pan.
-            let leftStyle = m.left;
-            let topStyle = m.top;
-            if (viewportSize.w > 120 && viewportSize.h > 80) {
-              const rawX = livePanoRect.drawX + m.plinthUv[0] * livePanoRect.drawW;
-              const rawY = livePanoRect.drawY + m.plinthUv[1] * livePanoRect.drawH;
-              const padX = embedded ? 58 : 78;
-              const minTop = embedded ? 36 : 54;
-              const maxTop = viewportSize.h - (embedded ? 20 : 54);
-              const clampedX = Math.max(padX, Math.min(viewportSize.w - padX, rawX));
-              const clampedY = Math.max(minTop, Math.min(maxTop, rawY));
-              leftStyle = `${Math.round(clampedX)}px`;
-              topStyle = `${Math.round(clampedY)}px`;
-            }
-
-            const rawModuleLeaf = shortFileBadge.split('/').pop() ?? shortFileBadge;
-            const conciseModuleLeaf =
-              rawModuleLeaf.length > 14
-                ? rawModuleLeaf.replace(/\.(tsx|ts|rs)$/, '')
-                : rawModuleLeaf;
-
-            // Compact architectural plinth inscription fits cleanly within each building's carved base
-            const plaqueLabel = m.shortLabel;
-            const activityTag = hasAlert
-              ? `${errCount + gateCount}!`
-              : liveTaskForMonument
-                ? 'LIVE'
-                : assignedCohort !== 'Standby'
-                  ? assignedCohort.replace('LEGIO-0', 'L')
-                  : null;
-
-            return (
-              <div
-                key={m.id}
-                style={{ left: leftStyle, top: topStyle }}
-                onMouseEnter={() => syncMonumentHover(m.id, false)}
-                onMouseLeave={() => syncMonumentHover(null, false)}
-                className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 transition-transform duration-150 ${
-                  isHovered || isAlreadySelected ? 'z-20 scale-[1.06]' : 'z-10'
-                }`}
-              >
-                <RomanTooltip
-                  title={`${m.romanTier} · ${m.label}`}
-                  purpose={m.purpose}
-                  previewImageSrc={m.monumentArt}
-                  crateBadge={m.crateHint}
-                  statusBadge={hasAlert ? `${errCount + gateCount} Gate/Diag` : isActiveBeacon ? 'Active Sanctuary' : 'Interactive'}
-                  metrics={[
-                    {
-                      label: 'Garrison',
-                      value: assignedCohort,
-                      tone: isActiveBeacon ? 'emerald' : 'gold',
-                    },
-                    {
-                      label: 'Health',
-                      value: errCount > 0 ? `${errCount} Err` : gateCount > 0 ? `${gateCount} Gate` : 'Verified',
-                      tone: hasAlert ? 'crimson' : 'emerald',
-                    },
-                    {
-                      label: 'Module',
-                      value: conciseModuleLeaf,
-                      tone: 'gold',
-                    },
-                  ]}
-                  actionHint={
-                    onNavigate
-                      ? `Click to inspect ${m.crateHint} · Click again, double-click, or press open icon to open ${m.targetView}`
-                      : `Click to focus & inspect ${m.crateHint} on the map`
-                  }
-                  forceOpen={canvasHoveredMonumentId === m.id}
-                  placement={m.plinthUv[1] < 0.42 ? 'bottom' : 'top'}
-                >
-                  <button
-                    type="button"
-                    data-testid={`urbs-${m.id}`}
-                    data-diegetic-plaque="true"
-                    data-activity-state={hasAlert ? 'attention' : isActiveBeacon ? 'active' : 'ready'}
-                    onClick={(ev) => {
-                      ev.stopPropagation();
-                      const dist = matchedDistrict ?? layout.districts[0];
-                      if (dist) {
-                        jumpToTile((dist.x0 + dist.x1) / 2, (dist.y0 + dist.y1) / 2);
-                        setSelection({ kind: 'district', name: dist.name });
-                      }
-                      if (onNavigate && (isAlreadySelected || ev.metaKey || ev.shiftKey || embedded)) {
-                        onNavigate(m.targetView);
-                      }
-                    }}
-                    onDoubleClick={(ev) => {
-                      ev.stopPropagation();
-                      onNavigate?.(m.targetView);
-                    }}
-                    className={`group relative inline-flex items-center gap-1 rounded-[4px] border-y-[1.5px] border-x border-border-strong bg-bg-surface text-text-primary ${
-                      isHovered || isAlreadySelected
-                        ? 'shadow-[0_6px_16px_rgba(28,20,12,0.45),0_0_18px_rgba(245,198,72,0.72),inset_0_1px_0_rgba(255,255,255,0.95)]'
-                        : 'shadow-[0_3px_9px_rgba(28,20,12,0.36),inset_0_1px_0_rgba(255,255,255,0.88)]'
-                    } ${
-                      embedded ? 'px-1.5 py-[1px] text-[7.5px]' : 'px-1.5 py-[2px] text-[8px]'
-                    } font-display font-bold tracking-[0.06em] transition-[box-shadow,border-color] cursor-pointer`}
-                  >
-                    {/* Diegetic Upward Architectural Pediment Finial anchored to building plinth */}
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -top-[5px] left-1/2 -translate-x-1/2 h-0 w-0 border-x-[4px] border-b-[5px] border-x-transparent border-b-[#B88E28]"
-                    />
-                    {/* Activity Guidance Brazier Seal + Roman Tier */}
-                    <span className="inline-flex items-center gap-1 font-mono text-[7.5px] font-bold text-text-primary">
-                      <span
-                        className={`size-1.5 shrink-0 rounded-full ${
-                          hasAlert
-                            ? 'animate-pulse bg-[#D97706] shadow-[0_0_5px_#F59E0B]'
-                            : isActiveBeacon
-                              ? 'animate-pulse bg-(--color-success,rgb(16_185_129)) shadow-[0_0_5px_var(--color-status-pass)]'
-                              : 'bg-[#B8860B] shadow-[0_0_4px_#D4AF37]'
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <span>{m.romanTier}·</span>
-                    </span>
-                    <span className="whitespace-nowrap uppercase">{plaqueLabel}</span>
-                    {!embedded && activityTag && (
-                      <span className="rounded-[2px] border border-border-subtle bg-bg-elevated px-1 py-[0.5px] font-mono text-[6.5px] font-bold tracking-tight text-text-primary">
-                        {activityTag}
-                      </span>
-                    )}
-                    {onNavigate && (
-                      <span
-                        data-testid={`open-${m.id}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onNavigate(m.targetView);
-                        }}
-                        title={`Jump directly to ${m.label} (${m.targetView})`}
-                        className="ml-0.5 inline-flex items-center whitespace-nowrap rounded-[2px] border border-border-subtle bg-bg-elevated p-0.5 font-display text-[7px] font-bold text-text-primary hover:border-border-strong transition-colors"
-                      >
-                        <Icon.externalLink className="size-2.5 shrink-0" aria-hidden="true" />
-                      </span>
-                    )}
-                  </button>
-                </RomanTooltip>
-              </div>
-            );
-          })}
         </div>
       )}
 
@@ -1715,512 +1673,19 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
           Simulation loading — no workspace data yet.
         </div>
       )}
-      {layout && embedded && (
-        <div
-          data-testid="urbs-landmark-bar"
-          style={{
-            backgroundImage:
-              'linear-gradient(90deg, rgba(250,246,238,0.96) 0%, rgba(242,234,218,0.95) 50%, rgba(250,246,238,0.96) 100%), url(/assets/romanesque/white-marble-frieze-banner.jpg)',
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-          }}
-          className="pointer-events-auto absolute left-2 top-2 max-w-[calc(100%-108px)] px-1.5 py-0.5 text-[8.5px] z-10 flex flex-nowrap items-center justify-start gap-1 overflow-hidden rounded-xl border border-[#C59B27]/85 font-display text-(--color-text-primary) shadow-[0_6px_18px_rgba(28,20,12,0.28),inset_0_1px_0_rgba(255,255,255,0.9)]"
-        >
-          {[
-            {
-              id: 'FORVM',
-              label: 'Workspace Map',
-              shortLabel: 'Map',
-              purpose: 'Reset camera to fit the entire repository architecture and inspect core compiler crates.',
-              actionHint: 'Click to fit map & inspect Core Architecture (click again to open Dashboard)',
-              surface: 'dashboard',
-              lit: true,
-              detail: `${layout.districts.length} crates`,
-              icon: Icon.romanColumn,
-              onClick: () => {
-                fitWorld();
-                const d =
-                  layout.districts.find(
-                    (dist) => dist.archetype === 'acropolis_engine' || dist.landmark,
-                  ) ?? layout.districts[0];
-                if (selection?.kind === 'landmark' && selection.id === 'FORVM' && onNavigate) {
-                  onNavigate('dashboard');
-                } else {
-                  setSelection(d ? { kind: 'district', name: d.name } : { kind: 'landmark', id: 'FORVM' });
-                }
-              },
-            },
-            {
-              id: 'PRAETORIVM',
-              label: 'Orchestrator',
-              shortLabel: 'Orchestrator',
-              purpose: 'Focus the central Agent Orchestrator hub coordinating active turns, spokes, and worktrees.',
-              actionHint: 'Click to focus Orchestrator (click again or double-click to open Operations Flow)',
-              surface: 'flow',
-              lit: true,
-              detail: 'Live',
-              icon: Icon.brazierTorch,
-              onClick: () => {
-                const d =
-                  layout.districts.find(
-                    (dist) => dist.archetype === 'praetorium_hub' || (dist.layer ?? 1) === 2,
-                  ) ?? layout.districts[0];
-                if (d) jumpToTile((d.x0 + d.x1) / 2, (d.y0 + d.y1) / 2);
-                if (selection?.kind === 'landmark' && selection.id === 'PRAETORIVM' && onNavigate) {
-                  onNavigate('flow');
-                } else {
-                  setSelection({ kind: 'landmark', id: 'PRAETORIVM' });
-                }
-              },
-            },
-            {
-              id: 'CASTRVM',
-              label: 'CI & Gates',
-              shortLabel: 'CI Gates',
-              purpose: 'Inspect continuous integration runners, TOESTUB static audit gates, and compiler verification.',
-              actionHint: 'Click to focus CI Fortress (click again or double-click to open Pipeline Cascade)',
-              surface: 'harness',
-              lit: Boolean(harness.ci),
-              detail: harness.ci ? `${harness.ci.runners.length}/${harness.ci.runners.length}` : 'verified',
-              icon: Icon.gladiusShield,
-              onClick: () => {
-                jumpToTile(layout.landmarks.castrum.x, layout.landmarks.castrum.y);
-                if (selection?.kind === 'landmark' && selection.id === 'CASTRVM' && onNavigate) {
-                  onNavigate('harness');
-                } else {
-                  setSelection({ kind: 'landmark', id: 'CASTRVM' });
-                }
-              },
-            },
-            {
-              id: 'PORTVS',
-              label: 'Task Queue',
-              shortLabel: 'Tasks',
-              purpose: 'Inspect the task queue harbor where new user goals and background jobs enter the workspace.',
-              actionHint: 'Click to focus Task Harbor (click again or double-click to open Task Queue)',
-              surface: 'tasks',
-              lit: harness.queueLen !== null,
-              detail: harness.queueLen !== null ? `${harness.queueLen} queued` : '0 queued',
-              icon: Icon.romanGalley,
-              onClick: () => {
-                jumpToTile(layout.landmarks.portus.x, layout.landmarks.portus.y);
-                if (selection?.kind === 'landmark' && selection.id === 'PORTVS' && onNavigate) {
-                  onNavigate('tasks');
-                } else {
-                  setSelection({ kind: 'landmark', id: 'PORTVS' });
-                }
-              },
-            },
-          ].filter((lm, idx) => !(viewportSize.w > 0 && viewportSize.w < 360 && idx >= 2)).map((lm) => {
-            return (
-              <RomanTooltip
-                key={lm.id}
-                title={lm.label}
-                purpose={lm.purpose}
-                actionHint={lm.actionHint}
-                statusBadge={lm.detail}
-                placement="bottom"
-              >
-                <button
-                  type="button"
-                  data-urbs-landmark={lm.id}
-                  data-urbs-landmark-state={lm.lit ? 'lit' : 'unlit'}
-                  onClick={lm.onClick}
-                  onDoubleClick={(ev) => {
-                    ev.stopPropagation();
-                    onNavigate?.(lm.surface);
-                  }}
-                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-1.5 py-0.5 transition ${
-                    lm.lit
-                      ? 'border-[#C59B27]/80 bg-[#FAF5E8] text-(--color-text-primary) hover:border-[#B8860B] hover:bg-white'
-                      : 'border-[#C59B27]/45 bg-[#EFE6D5] text-[#5C4428] hover:text-(--color-text-primary)'
-                  }`}
-                >
-                  <span
-                    className={`size-1.5 rounded-full ${
-                      lm.lit ? 'bg-[#B8860B] shadow-[0_0_6px_#D4AF37]' : 'bg-[#8C7D64]'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="font-semibold tracking-wider uppercase text-[8px]">
-                    {lm.shortLabel}
-                  </span>
-                </button>
-              </RomanTooltip>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Embedded Right-Hand Compact Full-Screen Map Pill */}
-      {layout && embedded && (
-        <div className="pointer-events-auto absolute right-2 top-2 z-10 flex items-center gap-1">
-          <RomanTooltip
-            title="Full-Screen Workspace Map"
-            purpose={`Open the full-screen Urbs Simulator (${activeGates.length} priority alerts, Git Timeline, and 7-Region Astrolabe Radar).`}
-            actionHint="Click to expand Workspace Map"
-            placement="left"
-          >
-            <button
-              type="button"
-              onClick={() => onNavigate?.('gamify')}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#C59B27]/85 bg-linear-to-b from-[#FAF6EE]/96 to-[#EFE5D2]/96 px-2 py-0.5 font-display text-[8.5px] font-bold uppercase tracking-wider text-(--color-text-primary) shadow-md hover:border-[#B8860B]"
-            >
-              <Icon.astrolabeRadar className="size-2.5 text-[#8C6214]" aria-hidden="true" />
-              <span>Full Map</span>
-              <Icon.externalLink className="size-2.5 shrink-0" aria-hidden="true" />
-            </button>
-          </RomanTooltip>
-        </div>
-      )}
-
-      {/* Unified Architrave Bar at top-2.5 (Concept Art Option A: Consolidated 1-Row Toolbar when !embedded) */}
-      {layout && !embedded && (
-        <div
-          style={{
-            backgroundImage:
-              'linear-gradient(90deg, rgba(250,246,238,0.96) 0%, rgba(242,234,218,0.95) 50%, rgba(250,246,238,0.96) 100%), url(/assets/romanesque/white-marble-frieze-banner.jpg)',
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-          }}
-          className="pointer-events-auto absolute left-2.5 right-2.5 top-2.5 z-10 flex flex-nowrap items-center justify-between gap-2 rounded-xl border-2 border-[#C59B27]/80 px-2.5 py-1 text-[10px] font-display text-(--color-text-primary) shadow-[0_8px_24px_rgba(28,20,12,0.28),inset_0_1px_0_rgba(255,255,255,0.9)]"
-        >
-          {/* Left: Sovereign Crest Plate + 4 compact Landmark Medallion buttons */}
-          <div data-testid="urbs-landmark-bar" className="flex min-w-0 items-center gap-1.5 overflow-x-auto no-scrollbar">
-            <RomanCrestPlate variant="imperium" size="sm" />
-            {[
-              {
-                id: 'FORVM',
-                label: 'Workspace Map',
-                shortLabel: 'Workspace Map',
-                purpose: 'Reset camera to fit the entire repository architecture and inspect core compiler crates.',
-                actionHint: 'Click to fit map & inspect Core Architecture (click again to open Dashboard)',
-                surface: 'dashboard',
-                lit: true,
-                detail: `${layout.districts.length} crates`,
-                icon: Icon.romanColumn,
-                onClick: () => {
-                  fitWorld();
-                  const d =
-                    layout.districts.find(
-                      (dist) => dist.archetype === 'acropolis_engine' || dist.landmark,
-                    ) ?? layout.districts[0];
-                  if (selection?.kind === 'landmark' && selection.id === 'FORVM' && onNavigate) {
-                    onNavigate('dashboard');
-                  } else {
-                    setSelection(d ? { kind: 'district', name: d.name } : { kind: 'landmark', id: 'FORVM' });
-                  }
-                },
-              },
-              {
-                id: 'PRAETORIVM',
-                label: 'Orchestrator',
-                shortLabel: 'Orchestrator',
-                purpose: 'Focus the central Agent Orchestrator hub coordinating active turns, spokes, and worktrees.',
-                actionHint: 'Click to focus Orchestrator (click again or open icon to open Operations Flow)',
-                surface: 'flow',
-                lit: true,
-                detail: 'Live',
-                icon: Icon.brazierTorch,
-                onClick: () => {
-                  const d =
-                    layout.districts.find(
-                      (dist) => dist.archetype === 'praetorium_hub' || (dist.layer ?? 1) === 2,
-                    ) ?? layout.districts[0];
-                  if (d) jumpToTile((d.x0 + d.x1) / 2, (d.y0 + d.y1) / 2);
-                  if (selection?.kind === 'landmark' && selection.id === 'PRAETORIVM' && onNavigate) {
-                    onNavigate('flow');
-                  } else {
-                    setSelection({ kind: 'landmark', id: 'PRAETORIVM' });
-                  }
-                },
-              },
-              {
-                id: 'CASTRVM',
-                label: 'CI & Gates',
-                shortLabel: 'CI Gates',
-                purpose: 'Inspect continuous integration runners, TOESTUB static audit gates, and compiler verification.',
-                actionHint: 'Click to focus CI Fortress (click again or open icon to open Pipeline Cascade)',
-                surface: 'harness',
-                lit: Boolean(harness.ci),
-                detail: harness.ci ? `${harness.ci.runners.length}/${harness.ci.runners.length}` : 'verified',
-                icon: Icon.gladiusShield,
-                onClick: () => {
-                  jumpToTile(layout.landmarks.castrum.x, layout.landmarks.castrum.y);
-                  if (selection?.kind === 'landmark' && selection.id === 'CASTRVM' && onNavigate) {
-                    onNavigate('harness');
-                  } else {
-                    setSelection({ kind: 'landmark', id: 'CASTRVM' });
-                  }
-                },
-              },
-              {
-                id: 'PORTVS',
-                label: 'Task Queue',
-                shortLabel: 'Tasks',
-                purpose: 'Inspect the task queue harbor where new user goals and background jobs enter the workspace.',
-                actionHint: 'Click to focus Task Harbor (click again or open icon to open Task Queue)',
-                surface: 'tasks',
-                lit: harness.queueLen !== null,
-                detail: harness.queueLen !== null ? `${harness.queueLen} queued` : '0 queued',
-                icon: Icon.romanGalley,
-                onClick: () => {
-                  jumpToTile(layout.landmarks.portus.x, layout.landmarks.portus.y);
-                  if (selection?.kind === 'landmark' && selection.id === 'PORTVS' && onNavigate) {
-                    onNavigate('tasks');
-                  } else {
-                    setSelection({ kind: 'landmark', id: 'PORTVS' });
-                  }
-                },
-              },
-            ].filter((lm, idx) => !(viewportSize.w > 0 && viewportSize.w < 360 && idx >= 2)).map((lm) => {
-              const IconComp = lm.icon;
-              const isSelected = selection?.kind === 'landmark' && selection.id === lm.id;
-              return (
-                <RomanTooltip
-                  key={lm.id}
-                  title={lm.label}
-                  purpose={lm.purpose}
-                  actionHint={lm.actionHint}
-                  statusBadge={lm.detail}
-                  placement="bottom"
-                >
-                  <button
-                    type="button"
-                    data-urbs-landmark={lm.id}
-                    data-urbs-landmark-state={lm.lit ? 'lit' : 'unlit'}
-                    onClick={lm.onClick}
-                    onDoubleClick={(ev) => {
-                      ev.stopPropagation();
-                      onNavigate?.(lm.surface);
-                    }}
-                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-0.5 transition-colors ${
-                      lm.lit
-                        ? 'border-[#C59B27]/80 bg-[#FAF5E8] text-(--color-text-primary) hover:border-[#B8860B] hover:bg-white'
-                        : 'border-[#C59B27]/45 bg-[#EFE6D5] text-[#5C4428] hover:text-(--color-text-primary)'
-                    }`}
-                  >
-                    <RomanMedallion size="sm" active={isSelected || lm.lit}>
-                      <IconComp className="size-3 text-[#D4AF37]" />
-                    </RomanMedallion>
-                    <span className="font-semibold tracking-wider uppercase text-[9.5px]">
-                      {lm.shortLabel}
-                    </span>
-                    {onNavigate && (
-                      <span
-                        data-testid={`landmark-open-${lm.id.toLowerCase()}`}
-                        onClick={(ev) => {
-                          ev.stopPropagation();
-                          onNavigate(lm.surface);
-                        }}
-                        title={`Open ${lm.label} surface (${lm.surface})`}
-                        className="inline-flex items-center justify-center rounded border border-[#C59B27]/55 bg-[#F3E5AB]/70 p-0.5 font-display text-[8.5px] font-bold text-(--color-text-primary) hover:bg-[#D4AF37]/50"
-                      >
-                        <Icon.externalLink className="size-2.5 shrink-0" aria-hidden="true" />
-                      </span>
-                    )}
-                  </button>
-                </RomanTooltip>
-              );
-            })}
-          </div>
-
-          {/* Center/Right: Primary Lens + [ Lens & Layout ] + [ Alerts & History ] */}
-          <div data-testid="urbs-lens-bar" className="relative flex items-center gap-1.5 font-sans text-[9.5px]">
-            {/* Primary Architecture lens button */}
-            <RomanTooltip
-              title="Architecture Lens"
-              purpose="Highlights the 7 architectural layers (L0 Foundation through L5 Surfaces) and crate dependency viaducts."
-              actionHint={lens === 'architecture' ? 'Currently active map lens' : 'Click to switch map overlay to Architecture'}
-              placement="bottom"
-            >
-              <button
-                type="button"
-                data-urbs-lens="architecture"
-                onClick={() => setLens('architecture')}
-                className={`group inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-0.5 font-display text-[9.5px] uppercase tracking-wider transition ${
-                  lens === 'architecture'
-                    ? 'border-[#8C6214] bg-linear-to-b from-[#FAF0D7] to-[#E6C762]/65 font-semibold text-(--color-text-primary) shadow-sm'
-                    : 'border-[#C59B27]/75 bg-[#FAF5E8] text-(--color-text-primary) hover:border-[#B8860B] hover:bg-white'
-                }`}
-              >
-                <Icon.romanColumn className={`size-3 ${lens === 'architecture' ? 'text-[#8C6214]' : 'text-[#8C6214]'}`} aria-hidden="true" />
-                <span>Architecture</span>
-              </button>
-            </RomanTooltip>
-
-            {/* Compact [ Lens & Layout ▾ ] Menu Button */}
-            <div className="relative">
-              <RomanTooltip
-                title="Lens & Layout Settings"
-                purpose="Switch map overlays (Diagnostics, Agents, Pipeline, Token Spend) and repository preset / attention layout."
-                actionHint="Click to toggle Lens & Layout dropdown menu"
-                placement="bottom"
-              >
-                <button
-                  type="button"
-                  data-testid="urbs-lens-layout-menu"
-                  onClick={() => setShowLensMenu((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 font-display text-[9.5px] font-semibold uppercase tracking-wider transition ${
-                    showLensMenu
-                      ? 'border-[#8C6214] bg-linear-to-b from-[#FAF0D7] to-[#E6C762]/65 text-(--color-text-primary)'
-                      : 'border-[#C59B27]/75 bg-[#FAF5E8] text-(--color-text-primary) hover:border-[#B8860B] hover:bg-white'
-                  }`}
-                >
-                  <Icon.astrolabeRadar className="size-3 text-[#8C6214]" aria-hidden="true" />
-                  <span>Lens &amp; Layout</span>
-                  <Icon.chevronDown className="size-3 shrink-0" aria-hidden="true" />
-                </button>
-              </RomanTooltip>
-
-              {/* Popover Dropdown (Always in DOM for tests/a11y, visible when showLensMenu is true) */}
-              <div
-                className={
-                  showLensMenu
-                    ? "absolute right-0 top-full mt-2 z-30 flex flex-col gap-2 rounded-xl border-2 border-[#D4AF37]/65 bg-bg-elevated/98 p-3 shadow-[0_12px_32px_rgba(0,0,0,0.3)] backdrop-blur-md min-w-[280px]"
-                    : "pointer-events-none absolute -left-[9999px] top-0 z-[-1] flex flex-col gap-2 opacity-0 min-w-[280px]"
-                }
-              >
-                <div className="flex flex-col gap-1 border-b border-[#D4AF37]/25 pb-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-[9px] font-semibold uppercase tracking-widest text-[#8C6214]">Repo:</span>
-                    <VoxSelect
-                      size="xs"
-                      data-testid="urbs-repo-preset-select"
-                      aria-label="Repository simulation preset"
-                      value={presetId}
-                      onValueChange={(next) => {
-                        setPresetId(next as UrbsRepoPresetId);
-                        setSelection(null);
-                      }}
-                      options={Object.values(URBS_REPO_PRESETS).map((preset) => ({
-                        value: preset.id,
-                        label: preset.label,
-                      }))}
-                      className="w-auto min-w-[160px] border-[#D4AF37]/45 bg-bg-surface font-mono text-[9.5px] text-text-primary"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-2 mt-1">
-                    <span className="font-display text-[9px] font-semibold uppercase tracking-widest text-[#8C6214]">Layout:</span>
-                    <VoxSelect
-                      size="xs"
-                      data-testid="urbs-focus-mode-select"
-                      aria-label="Real-estate attention focus mode"
-                      value={focusMode}
-                      onValueChange={(next) => setFocusMode(next as RealEstateFocusMode)}
-                      options={[
-                        { value: 'attention', label: 'Attention Weighted' },
-                        { value: 'worksite_only', label: 'Active Worksite Only' },
-                        { value: 'proportional', label: 'Proportional LoC' },
-                      ]}
-                      className="w-auto min-w-[160px] border-[#D4AF37]/45 bg-bg-surface font-mono text-[9.5px] text-text-primary"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <span className="font-display text-[9px] font-semibold uppercase tracking-widest text-[#8C6214]">Map Lenses:</span>
-                  <div className="grid grid-cols-2 gap-1">
-                    {(
-                      [
-                        {
-                          id: 'health',
-                          label: 'Health & Diagnostics',
-                          icon: Icon.brazierTorch,
-                        },
-                        {
-                          id: 'agents',
-                          label: 'Live Agents',
-                          icon: Icon.gladiusShield,
-                        },
-                        {
-                          id: 'pipeline',
-                          label: 'Task Pipeline',
-                          icon: Icon.romanGalley,
-                        },
-                        {
-                          id: 'cost',
-                          label: 'Token Spend',
-                          icon: Icon.denariusCoin,
-                        },
-                      ] as const
-                    ).map((item) => {
-                      const active = lens === item.id;
-                      const LensIcon = item.icon;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          data-urbs-lens={item.id}
-                          onClick={() => {
-                            setLens(item.id);
-                          }}
-                          className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 font-display text-[9px] uppercase tracking-wider transition ${
-                            active
-                              ? 'border-[#8C6214] bg-linear-to-b from-[#FAF0D7] to-[#E6C762]/65 font-semibold text-text-primary'
-                              : 'border-border-subtle bg-bg-surface text-text-secondary hover:border-[#D4AF37]/60 hover:text-text-primary'
-                          }`}
-                        >
-                          <LensIcon className={`size-3 ${active ? 'text-[#8C6214]' : 'text-[#D4AF37]'}`} aria-hidden="true" />
-                          <span className="truncate">{item.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Compact [ Alerts & History ] Button */}
-            <RomanTooltip
-              title="Alerts & History Overlays"
-              purpose="Toggle priority alerts drawer and git timeline scrubber."
-              actionHint="Click to toggle Alerts & History drawers"
-              placement="bottom"
-            >
-              <button
-                type="button"
-                data-testid="urbs-alerts-history-menu"
-                onClick={() => {
-                  const next = !(showPriorityDrawer || showTimelineDrawer);
-                  setShowPriorityDrawer(next);
-                  setShowTimelineDrawer(next);
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 font-display text-[9.5px] font-semibold uppercase tracking-wider transition-colors ${
-                  showPriorityDrawer || showTimelineDrawer
-                    ? 'border-[#8C6214] bg-linear-to-b from-[#FAF0D7] to-[#E6C762]/65 text-(--color-text-primary)'
-                    : 'border-[#C59B27]/75 bg-[#FAF5E8] text-(--color-text-primary) hover:border-[#B8860B] hover:bg-white'
-                }`}
-              >
-                <Icon.gladiusShield className="size-3 text-[#8C6214]" aria-hidden="true" />
-                <span>Alerts &amp; History</span>
-                <Icon.chevronDown className="size-3 shrink-0" aria-hidden="true" />
-                {activeGates.length > 0 && (
-                  <span className="rounded-full border border-[#C59B27]/50 bg-[#F3E5AB] px-1 font-sans text-[8.5px] font-bold text-(--color-text-primary)">
-                    {activeGates.length}
-                  </span>
-                )}
-              </button>
-            </RomanTooltip>
-          </div>
-        </div>
-      )}
-      {layout && !embedded && (
+      {/* Landmark & Controls moved cleanly into the single bottom architectural plinth rail */}
+      {layout && !embedded && showPriorityDrawer && (
         <div
           data-testid="urbs-priority-dock"
-          className={
-            showPriorityDrawer
-              ? "pointer-events-auto absolute right-2.5 top-16 z-10 w-[236px] rounded-xl border-2 border-[#C59B27]/65 bg-bg-elevated/95 p-2.5 text-text-primary shadow-lg"
-              : "pointer-events-none absolute -left-[9999px] top-0 z-[-1] w-[236px] opacity-0"
-          }
+          className="pointer-events-auto absolute right-2.5 top-16 z-10 w-[236px] rounded-xl border-2 border-[#C59B27]/65 bg-bg-elevated/95 p-2.5 text-text-primary shadow-lg"
         >
           <div className="mb-1.5 flex items-center justify-between border-b border-[#D4AF37]/30 pb-1">
-            <span className="inline-flex items-center gap-1.5 font-display text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#F3E5AB]">
+            <span className="inline-flex items-center gap-1.5 font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F3E5AB]">
               <Icon.gladiusShield className="size-3.5 text-[#D4AF37]" aria-hidden="true" />
               <span>Priority Alerts</span>
             </span>
             <div className="flex items-center gap-1.5">
-              <span className="font-mono text-[8.5px] text-[#B8A88A]">
+              <span className="font-mono text-[11px] text-[#B8A88A]">
                 {activePreset.language}
               </span>
               <button
@@ -2228,7 +1693,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                 onClick={() => setShowPriorityDrawer(false)}
                 title="Close Priority Alerts"
                 aria-label="Close Priority Alerts"
-                className="inline-flex items-center justify-center rounded p-0.5 text-[#8C7D64] hover:text-[#F3E5AB] transition-colors"
+                className="inline-flex items-center justify-center rounded-md p-0.5 text-[#8C7D64] hover:text-[#F3E5AB] transition-colors"
               >
                 <Icon.close className="size-3 shrink-0" aria-hidden="true" />
               </button>
@@ -2240,7 +1705,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
               return (
                 <div
                   key={`gate-${gate.id}`}
-                  className="flex w-full items-center justify-between gap-1 rounded border border-[#D4AF37]/50 bg-bg-elevated/90 px-2 py-1 font-mono text-[9px] text-[#F3E5AB]"
+                  className="flex w-full items-center justify-between gap-1 rounded-md border border-[#D4AF37]/50 bg-bg-elevated/90 px-2 py-1 font-mono text-[11px] text-[#F3E5AB]"
                 >
                   <button
                     type="button"
@@ -2261,7 +1726,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                     onClick={() => {
                       setResolvedGateIds((prev) => new Set([...prev, gate.id]));
                     }}
-                    className="shrink-0 rounded border border-emerald-600/55 bg-emerald-500/15 px-1.5 py-0.5 text-[8px] font-semibold text-emerald-700 hover:bg-emerald-500/25"
+                    className="shrink-0 rounded-md border border-emerald-600/55 bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/25"
                     title="Approve decision gate"
                   >
                     Approve
@@ -2278,7 +1743,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                 return (
                   <div
                     key={`err-${path}`}
-                    className="flex w-full items-center justify-between gap-1 rounded border border-rose-500/60 bg-rose-950/60 px-2 py-1 font-mono text-[9px] text-rose-100"
+                    className="flex w-full items-center justify-between gap-1 rounded-md border border-rose-500/60 bg-rose-950/60 px-2 py-1 font-mono text-[11px] text-rose-100"
                   >
                     <button
                       type="button"
@@ -2297,7 +1762,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                       onClick={() => {
                         openSpeculumLoupe(path, Math.round(viewportSize.w * 0.52), Math.round(viewportSize.h * 0.36));
                       }}
-                      className="shrink-0 rounded border border-[#D4AF37]/60 bg-bg-surface px-1.5 py-0.5 text-[8px] font-semibold text-text-primary hover:border-[#D4AF37]"
+                      className="shrink-0 rounded-md border border-[#D4AF37]/60 bg-bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-text-primary hover:border-[#D4AF37]"
                       title="Inspect file diff & compiler diagnostics"
                     >
                       Inspect
@@ -2320,7 +1785,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                       if (plot) jumpToTile(plot.x, plot.y);
                       if (dist) setSelection({ kind: 'district', name: dist.name });
                     }}
-                    className="flex w-full items-center justify-between gap-1 rounded border border-[#D4AF37]/40 bg-bg-surface px-2 py-1 text-left font-mono text-[9px] text-text-primary hover:border-[#D4AF37]"
+                    className="flex w-full items-center justify-between gap-1 rounded-md border border-[#D4AF37]/40 bg-bg-surface px-2 py-1 text-left font-mono text-[11px] text-text-primary hover:border-[#D4AF37]"
                   >
                     <span className="inline-flex min-w-0 items-center gap-1 truncate">
                       <RoleRankEmblem rank={agentId} className="size-2.5 shrink-0 text-[#8C6214]" />
@@ -2328,7 +1793,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                       <Icon.arrowRight className="size-2.5 shrink-0 text-text-secondary" aria-hidden="true" />
                       <span className="truncate">{shortName}</span>
                     </span>
-                    <span className="shrink-0 text-[8.5px] text-emerald-700 font-semibold">ACTIVE</span>
+                    <span className="shrink-0 text-[11px] text-emerald-700 font-semibold">ACTIVE</span>
                   </button>
                 );
               })}
@@ -2351,12 +1816,12 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                         setSelection({ kind: 'district', name: district });
                         openSpeculumLoupe(plot.path, Math.round(viewportSize.w * 0.52), Math.round(viewportSize.h * 0.36));
                       }}
-                      className="flex w-full items-center justify-between gap-1 rounded border border-[#7B8C32]/50 bg-bg-surface/90 px-2 py-1 text-left font-mono text-[9px] text-text-primary hover:bg-bg-elevated"
+                      className="flex w-full items-center justify-between gap-1 rounded-md border border-[#7B8C32]/50 bg-bg-surface/90 px-2 py-1 text-left font-mono text-[11px] text-text-primary hover:bg-bg-elevated"
                     >
                     <span className="truncate">
                       {district}/{shortName}
                     </span>
-                    <span className="shrink-0 text-[8.5px] text-[#DCE7B6]">
+                    <span className="shrink-0 text-[11px] text-[#DCE7B6]">
                       +{plot.diffAdded ?? 12}/-{plot.diffDeleted ?? 3}
                     </span>
                   </button>
@@ -2365,7 +1830,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
           </div>
         </div>
       )}
-      {layout && !embedded && selection && (
+      {layout && selection && !closeUpMonument && !embedded && (
         <ImperiumInspector
           selection={selection}
           layout={layout}
@@ -2436,12 +1901,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
             ref={(el) => { if (el) spriteEls.current.set(id, el); else spriteEls.current.delete(id); }}
             className="absolute will-change-transform"
           >
-            <div className="flex flex-col items-center">
-              <RomanCitizenSvg />
-              <span className="rounded-sm border border-[#D4AF37]/60 bg-bg-elevated/95 px-1.5 py-0.5 font-mono text-[9px] text-[#F3E5AB] shadow-md">
-                {id} · {agentTasks[id]?.filePath.split('/').pop() ?? 'active'}
-              </span>
-            </div>
+            <RomanCitizenSvg />
           </div>
         ))}
         {ambientRosters.map((c) => {
@@ -2497,13 +1957,6 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                 disabled={isCompactViewport || Boolean(dragBanner)}
               >
                 <div className="group flex flex-col items-center">
-                  {!isCompactViewport && (
-                    <div className="mb-0.5 inline-flex items-center gap-1 rounded-[4px] border border-border-strong bg-bg-surface px-1.5 py-[1px] font-display text-[7.5px] font-bold tracking-wider text-text-primary shadow-[0_3px_8px_rgba(28,20,12,0.38)] transition-transform group-hover:scale-105">
-                      <span className={`size-1.5 rounded-full ${meta.dotColor} animate-pulse`} aria-hidden="true" />
-                      <RoleRankEmblem rank={meta.rank} className="size-2.5 shrink-0 text-[#8C6214]" />
-                      <span>{meta.legion}</span>
-                    </div>
-                  )}
                   <RomanCitizenSvg />
                 </div>
               </RomanTooltip>
@@ -2530,32 +1983,22 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
           </svg>
         )}
       </div>
-      {buildStage && (
-        <div className="absolute right-2 top-2 rounded-sm border border-[#D4AF37]/50 bg-bg-elevated/90 px-2 py-1 font-display text-[10px] tracking-widest text-[#F3E5AB]">
-          BUILD · {buildStage}
-        </div>
-      )}
-      {paused && (
-        <div className="absolute right-2 top-14 z-20 rounded-sm border border-amber-700/50 bg-black/85 px-2.5 py-1 font-sans text-[10px] font-medium tracking-wide text-amber-300 shadow-md">
-          SIM PAUSED — live stream unavailable
-          <span className="sr-only">SIM PAVSED</span>
-        </div>
-      )}
+      {/* Paused/build status surfaced in bottom plinth ledger */}
       {menu && (
         <div
           className="absolute z-20 rounded-lg border border-[#D4AF37]/50 bg-bg-surface p-1 text-[11px] text-[#F3E5AB] shadow-lg"
           style={{ left: menu.sx + 8, top: menu.sy + 8 }}
         >
           <div className="max-w-[220px] truncate px-2 py-1 font-mono text-[#B8A88A]">{menu.path}</div>
-          <button type="button" className="block w-full rounded-sm px-2 py-1 text-left hover:bg-bg-elevated"
+          <button type="button" className="block w-full rounded-md px-2 py-1 text-left hover:bg-bg-elevated"
             onClick={() => { voxTransport.openLocator({ kind: 'file', value: scanRoot ? `${scanRoot}/${menu.path}` : menu.path }).catch(() => {}); setMenu(null); }}>
             Open file in editor
           </button>
-          <button type="button" className="block w-full rounded-sm px-2 py-1 text-left hover:bg-bg-elevated"
+          <button type="button" className="block w-full rounded-md px-2 py-1 text-left hover:bg-bg-elevated"
             onClick={() => { useLudusStore.getState().setFocusedFile(menu.path); setMenu(null); }}>
             Focus on map
           </button>
-          <div className="px-2 py-1 font-mono text-[10px] text-[#B8A88A]">
+          <div className="px-2 py-1 font-mono text-[11px] text-[#B8A88A]">
             WARN {buildings[menu.path]?.warnings ?? 0} · ERR {buildings[menu.path]?.errors ?? 0}
           </div>
         </div>
@@ -2575,11 +2018,11 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
             className="pointer-events-auto absolute bottom-1.5 right-1.5 z-10 w-[148px] rounded-xl border border-[#C59B27]/85 bg-linear-to-b from-[#FAF6EE]/95 to-[#EFE5D2]/95 p-1.5 shadow-[0_8px_22px_rgba(28,20,12,0.32),inset_0_1px_0_rgba(255,255,255,0.9)]"
           >
             <div className="flex items-center justify-between px-0.5 pb-1">
-              <span className="inline-flex items-center gap-1 font-display text-[8px] font-bold uppercase tracking-[0.12em] text-(--color-text-primary)">
+              <span className="inline-flex items-center gap-1 font-display text-[11px] font-bold uppercase tracking-[0.12em] text-(--color-text-primary)">
                 <Icon.astrolabeRadar className="size-2.5 text-[#8C6214]" aria-hidden="true" />
                 <span>Radar</span>
               </span>
-              <span className="font-sans text-[8px] font-semibold text-[#5C4428]">
+              <span className="font-sans text-[11px] font-semibold text-[#5C4428]">
                 7 Tiers ({layout.districts.length})
               </span>
             </div>
@@ -2667,7 +2110,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
         </RomanTooltip>
       )}
 
-      {layout && !embedded && !selection && (
+      {layout && !embedded && !selection && (showPriorityDrawer || showTimelineDrawer) && (
         showTimelineDrawer ? (
           <div className="pointer-events-auto absolute bottom-[62px] left-2.5 max-w-[calc(100%-220px)] z-10 flex justify-start">
             <ViaTemporisScrubber
@@ -2709,16 +2152,9 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                 type="button"
                 data-testid="urbs-git-timeline-trigger"
                 onClick={() => setShowTimelineDrawer(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[#C59B27]/80 bg-linear-to-b from-[#FAF6EE]/96 to-[#EFE5D2]/96 px-2.5 py-1 font-display text-[9.5px] font-semibold uppercase tracking-wider text-(--color-text-primary) shadow-[0_6px_18px_rgba(28,20,12,0.3)] hover:border-[#B8860B] transition"
+                className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[#C59B27]/80 bg-linear-to-b from-[#FAF6EE]/96 to-[#EFE5D2]/96 px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-wider text-(--color-text-primary) shadow-[0_6px_18px_rgba(28,20,12,0.3)] hover:border-[#B8860B] transition"
               >
-                <div className="relative size-4 shrink-0 overflow-hidden rounded-full border border-[#C59B27]/80 shadow-[0_0_6px_rgba(212,175,55,0.4)]">
-                  <img
-                    src="/assets/romanesque/wax-seal-medallion.jpg"
-                    alt=""
-                    aria-hidden="true"
-                    className="size-full object-cover"
-                  />
-                </div>
+                <Icon.clock className="size-3.5 shrink-0 text-[#8C6214]" aria-hidden="true" />
                 <span className="inline-flex items-center gap-1 font-semibold text-(--color-text-primary)">
                   <span>
                     Git Step {selectedTurn}/{viaMilestones[viaMilestones.length - 1]?.turnNumber ?? 3}
@@ -2731,7 +2167,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
         )
       )}
       {/* Phase 364 / 384: Compact Single-Row Semiotic Layer Navigator & Developer Command Dock */}
-      {layout && !embedded && (
+      {layout && !embedded && (showPriorityDrawer || showTimelineDrawer) && (
         <div
           data-testid="urbs-developer-action-dock"
           style={{
@@ -2744,7 +2180,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
         >
           {/* Semiotic Architectural Layer Filter Pills (L0..L5) */}
           <div data-testid="urbs-semiotic-layer-pills" className="flex shrink-0 items-center gap-0.5">
-            <span className="mr-0.5 font-display text-[8px] font-bold uppercase tracking-[0.12em] text-[#5C4318]">
+            <span className="mr-0.5 font-display text-[11px] font-bold uppercase tracking-[0.12em] text-[#5C4318]">
               Tiers:
             </span>
             {[
@@ -2778,7 +2214,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                       }
                     }
                   }}
-                  className={`rounded border px-1.5 py-0.5 font-display text-[8px] font-bold uppercase tracking-wider transition ${
+                  className={`rounded-md border px-1.5 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider transition ${
                     isAct
                       ? 'border-[#8C6214] bg-linear-to-b from-[#FAF0D7] to-[#E6C762]/65 text-(--color-text-primary) shadow-sm'
                       : 'border-[#B38728]/55 bg-[#F8F3E8]/90 text-[#3B2B10] hover:border-[#8C6214] hover:bg-white'
@@ -2812,7 +2248,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                     setDevActionReceipt(`Dispatched cargo check -p ${crateName}`);
                     void voxTransport.executeCommand(['check'], { crate: crateName }).catch(() => {});
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[8.5px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
                 >
                   <span>Check Crate</span>
                 </button>
@@ -2823,7 +2259,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                     setDevActionReceipt(`Running test suite for ${crateName}`);
                     void voxTransport.executeCommand(['test'], { crate: crateName }).catch(() => {});
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[8.5px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
                 >
                   <Icon.check className="size-3 shrink-0" aria-hidden="true" />
                   <span>Run Tests</span>
@@ -2841,7 +2277,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                       setDevActionReceipt(`Opened Speculum Diff Loupe on ${firstPlot.path}`);
                     }
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[8.5px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
                 >
                   <Icon.spark className="size-3 shrink-0" aria-hidden="true" />
                   <span>Diff Loupe</span>
@@ -2875,7 +2311,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                         );
                       });
                   }}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-display text-[8.5px] font-semibold uppercase tracking-wider shadow-sm ${
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider shadow-sm ${
                     isPinned
                       ? 'border-[#7B8C32] bg-emerald-500/15 text-text-primary'
                       : 'border-[#8C6214]/80 bg-bg-elevated text-text-primary hover:border-[#D4AF37]'
@@ -2895,7 +2331,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                         : `Quarantined ${crateName} from autonomous edits`,
                     );
                   }}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-display text-[8.5px] font-semibold uppercase tracking-wider shadow-sm ${
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider shadow-sm ${
                     isQuarantined
                       ? 'border-amber-600 bg-amber-500/20 text-text-primary'
                       : 'border-[#8C6214]/80 bg-bg-elevated text-text-primary hover:border-[#D4AF37]'
@@ -2926,7 +2362,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                       .catch(() => {});
                     setDevActionReceipt(`Dispatched LEGIO-01 agent to ${crateName}`);
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[8.5px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
                 >
                   <Icon.chevR className="size-3 shrink-0" aria-hidden="true" />
                   <span>Spawn Agent</span>
@@ -2971,7 +2407,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                         );
                       });
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#B38728] bg-linear-to-b from-[#D4AF37] to-[#9A711C] px-2 py-0.5 font-display text-[8.5px] font-bold uppercase tracking-wider text-[#1A1208] shadow-sm hover:brightness-110"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#B38728] bg-linear-to-b from-[#D4AF37] to-[#9A711C] px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider text-[#1A1208] shadow-sm hover:brightness-110"
                 >
                   <Icon.spark className="size-3 shrink-0" aria-hidden="true" />
                   <span>Yield ({claimedYieldXp} XP)</span>
@@ -2983,84 +2419,314 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
           {devActionReceipt && (
             <span
               data-testid="urbs-dev-action-receipt"
-              className="rounded border border-[#8C6214]/50 bg-bg-elevated px-2 py-0.5 font-mono text-[8.5px] text-text-primary"
+              className="rounded-md border border-border-subtle bg-bg-elevated px-2 py-0.5 font-mono text-[11px] text-text-primary"
             >
               {devActionReceipt}
             </span>
           )}
         </div>
       )}
+      </div>
 
+      {/* Single Flush Bottom Architectural Plinth Bar (0 overlays over painted scene) */}
       <div
-        className={`absolute ${
-          embedded
-            ? 'bottom-1.5 left-1.5 right-1.5 max-w-[calc(100%-12px)] overflow-x-auto no-scrollbar'
-            : 'bottom-1.5 left-[142px] max-w-[calc(100%-348px)]'
-        } z-10 flex flex-nowrap items-center gap-1`}
+        data-diegetic-plinth-ledger="true"
+        className="flex h-9 shrink-0 items-center justify-between gap-2 border-t border-border-subtle bg-bg-surface/96 px-2.5 text-[11px]"
       >
-        <HudPanels
-          treasuryUsd={treasuryUsd}
-          spendUsd={treasuryUsd}
-          energy={energy}
-          maxEnergy={maxEnergy}
-          speed={speed}
-          simSpeed={speed}
-          onSetSpeed={setSpeed}
-          embedded={embedded}
-          onNavigate={onNavigate}
-        />
-        <RomanTooltip
-          title="Fit city to view"
-          purpose="Centers and zooms the camera so all architectural districts and monuments fit cleanly on screen."
-          actionHint="Click to reset camera zoom & position"
-        >
+        <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {layout && (
+            <div data-testid="urbs-landmark-bar" className="flex shrink-0 items-center gap-1">
+              {[
+                {
+                  id: 'FORVM',
+                  label: 'Workspace Map',
+                  shortLabel: embedded ? 'Map' : 'Map',
+                  purpose: 'Reset camera to fit the entire repository architecture and inspect core compiler crates.',
+                  actionHint: 'Click to inspect Core Architecture (double-click opens Dashboard)',
+                  surface: 'dashboard',
+                  lit: true,
+                  detail: `${layout.districts.length} crates`,
+                  onClick: () => {
+                    fitWorld();
+                    const d =
+                      layout.districts.find(
+                        (dist) => dist.archetype === 'acropolis_engine' || dist.landmark,
+                      ) ?? layout.districts[0];
+                    if (selection?.kind === 'landmark' && selection.id === 'FORVM' && onNavigate) {
+                      onNavigate('dashboard');
+                    } else {
+                      setSelection(d ? { kind: 'district', name: d.name } : { kind: 'landmark', id: 'FORVM' });
+                    }
+                  },
+                },
+                {
+                  id: 'PRAETORIVM',
+                  label: 'Orchestrator',
+                  shortLabel: 'Orchestrator',
+                  purpose: 'Focus the central Agent Orchestrator hub coordinating active turns, spokes, and worktrees.',
+                  actionHint: 'Click to focus Orchestrator (double-click opens Operations Flow)',
+                  surface: 'flow',
+                  lit: true,
+                  detail: 'Live',
+                  onClick: () => {
+                    const d =
+                      layout.districts.find(
+                        (dist) => dist.archetype === 'praetorium_hub' || (dist.layer ?? 1) === 2,
+                      ) ?? layout.districts[0];
+                    if (d) jumpToTile((d.x0 + d.x1) / 2, (d.y0 + d.y1) / 2);
+                    if (selection?.kind === 'landmark' && selection.id === 'PRAETORIVM' && onNavigate) {
+                      onNavigate('flow');
+                    } else {
+                      setSelection({ kind: 'landmark', id: 'PRAETORIVM' });
+                    }
+                  },
+                },
+                {
+                  id: 'CASTRVM',
+                  label: 'CI & Gates',
+                  shortLabel: 'CI',
+                  purpose: 'Inspect continuous integration runners, TOESTUB static audit gates, and compiler verification.',
+                  actionHint: 'Click to focus CI Fortress (double-click opens Pipeline Cascade)',
+                  surface: 'harness',
+                  lit: Boolean(harness.ci),
+                  detail: harness.ci ? `${harness.ci.runners.length}/${harness.ci.runners.length}` : 'verified',
+                  onClick: () => {
+                    jumpToTile(layout.landmarks.castrum.x, layout.landmarks.castrum.y);
+                    if (selection?.kind === 'landmark' && selection.id === 'CASTRVM' && onNavigate) {
+                      onNavigate('harness');
+                    } else {
+                      setSelection({ kind: 'landmark', id: 'CASTRVM' });
+                    }
+                  },
+                },
+                {
+                  id: 'PORTVS',
+                  label: 'Task Queue',
+                  shortLabel: 'Tasks',
+                  purpose: 'Inspect the task queue harbor where new user goals and background jobs enter the workspace.',
+                  actionHint: 'Click to focus Task Harbor (double-click opens Task Queue)',
+                  surface: 'tasks',
+                  lit: harness.queueLen !== null,
+                  detail: harness.queueLen !== null ? `${harness.queueLen} queued` : '0 queued',
+                  onClick: () => {
+                    jumpToTile(layout.landmarks.portus.x, layout.landmarks.portus.y);
+                    if (selection?.kind === 'landmark' && selection.id === 'PORTVS' && onNavigate) {
+                      onNavigate('tasks');
+                    } else {
+                      setSelection({ kind: 'landmark', id: 'PORTVS' });
+                    }
+                  },
+                },
+              ].filter((_lm, idx) => !(embedded && idx >= 2)).map((lm) => (
+                <button
+                  key={lm.id}
+                  type="button"
+                  data-urbs-landmark={lm.id}
+                  data-urbs-landmark-state="lit"
+                  title={`${lm.label} — ${lm.actionHint}`}
+                  onClick={lm.onClick}
+                  onDoubleClick={(ev) => {
+                    ev.stopPropagation();
+                    onNavigate?.(lm.surface);
+                  }}
+                  className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-border-subtle bg-bg-elevated px-2 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary hover:border-accent-default cursor-pointer"
+                >
+                  <span
+                    className={`size-1.5 rounded-full ${lm.lit ? 'bg-status-pass' : 'bg-brass'}`}
+                    aria-hidden="true"
+                  />
+                  <span>{lm.shortLabel}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {!embedded && (
+            <div data-testid="urbs-lens-bar" className="relative flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                data-urbs-lens="architecture"
+                onClick={() => setLens('architecture')}
+                className={`inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-md border px-2 font-display text-[11px] uppercase tracking-wider transition cursor-pointer ${
+                  lens === 'architecture'
+                    ? 'border-accent-default bg-accent-default/15 font-semibold text-text-primary'
+                    : 'border-border-subtle bg-bg-elevated text-text-secondary hover:border-border-strong'
+                }`}
+              >
+                <span>Arch</span>
+              </button>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  data-testid="urbs-lens-layout-menu"
+                  onClick={() => setShowLensMenu((v) => !v)}
+                  className={`inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-md border px-2 font-display text-[11px] font-semibold uppercase tracking-wider transition cursor-pointer ${
+                    showLensMenu
+                      ? 'border-accent-default bg-accent-default/15 text-text-primary'
+                      : 'border-border-subtle bg-bg-elevated text-text-primary hover:border-border-strong'
+                  }`}
+                >
+                  <span>Lens</span>
+                  <Icon.chevronDown className="size-3 shrink-0" aria-hidden="true" />
+                </button>
+                {showLensMenu && (
+                  <div className="absolute left-0 bottom-full mb-1.5 z-40 flex flex-col gap-2 rounded-xl border border-border-strong bg-bg-elevated/98 p-3 shadow-2xl backdrop-blur-md min-w-[270px]">
+                    <div className="flex flex-col gap-1 border-b border-border-subtle pb-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-text-muted">Repo:</span>
+                        <VoxSelect
+                          size="xs"
+                          data-testid="urbs-repo-preset-select"
+                          aria-label="Repository simulation preset"
+                          value={presetId}
+                          onValueChange={(next) => {
+                            setPresetId(next as UrbsRepoPresetId);
+                            setSelection(null);
+                          }}
+                          options={Object.values(URBS_REPO_PRESETS).map((preset) => ({
+                            value: preset.id,
+                            label: preset.label,
+                          }))}
+                          className="w-auto min-w-[160px] border-border-subtle bg-bg-surface font-display text-[11px] text-text-primary"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2 mt-1">
+                        <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-text-muted">Layout:</span>
+                        <VoxSelect
+                          size="xs"
+                          data-testid="urbs-focus-mode-select"
+                          aria-label="Real-estate attention focus mode"
+                          value={focusMode}
+                          onValueChange={(next) => setFocusMode(next as RealEstateFocusMode)}
+                          options={[
+                            { value: 'attention', label: 'Attention Weighted' },
+                            { value: 'worksite_only', label: 'Active Worksite Only' },
+                            { value: 'proportional', label: 'Proportional LoC' },
+                          ]}
+                          className="w-auto min-w-[160px] border-border-subtle bg-bg-surface font-display text-[11px] text-text-primary"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1">
+                      {(
+                        [
+                          { id: 'health', label: 'Health' },
+                          { id: 'agents', label: 'Live Agents' },
+                          { id: 'pipeline', label: 'Pipeline' },
+                          { id: 'cost', label: 'Token Spend' },
+                        ] as const
+                      ).map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          data-urbs-lens={item.id}
+                          onClick={() => setLens(item.id)}
+                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-display text-[11px] uppercase tracking-wider transition ${
+                            lens === item.id
+                              ? 'border-accent-default bg-accent-default/15 font-semibold text-text-primary'
+                              : 'border-border-subtle bg-bg-surface text-text-secondary hover:border-border-strong'
+                          }`}
+                        >
+                          <span className="truncate">{item.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                data-testid="urbs-alerts-history-menu"
+                onClick={() => {
+                  const next = !(showPriorityDrawer || showTimelineDrawer);
+                  setShowPriorityDrawer(next);
+                  setShowTimelineDrawer(next);
+                }}
+                className={`inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-md border px-2 font-display text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                  showPriorityDrawer || showTimelineDrawer
+                    ? 'border-accent-default bg-accent-default/15 text-text-primary'
+                    : 'border-border-subtle bg-bg-elevated text-text-primary hover:border-border-strong'
+                }`}
+              >
+                <span>Alerts</span>
+                {activeGates.length > 0 && (
+                  <span className="rounded-full bg-accent-default/20 px-1 font-display text-[11px] font-bold text-text-primary">
+                    {activeGates.length}
+                  </span>
+                )}
+              </button>
+            </div>
+          )}
+
+          {buildStage && (
+            <span className="hidden xl:inline font-display text-[11px] uppercase tracking-wider text-brass shrink-0">
+              {buildStage}
+            </span>
+          )}
+          {paused && (
+            <span className="hidden lg:inline font-display text-[11px] text-amber-500 shrink-0">
+              Paused
+              <span className="sr-only">SIM PAVSED</span>
+            </span>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <HudPanels
+            treasuryUsd={treasuryUsd}
+            spendUsd={treasuryUsd}
+            energy={energy}
+            maxEnergy={maxEnergy}
+            speed={speed}
+            simSpeed={speed}
+            onSetSpeed={setSpeed}
+            embedded={true}
+            onNavigate={onNavigate}
+          />
+          {embedded && onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('gamify')}
+              className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-border-subtle bg-bg-elevated px-2 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary hover:border-accent-default cursor-pointer"
+            >
+              <span>Full Map</span>
+            </button>
+          )}
           <button
             type="button"
             title="Fit city to view"
             aria-label="Fit city to view"
             onClick={fitWorld}
-            className={`pointer-events-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#C59B27]/85 bg-linear-to-b from-[#FAF6EE]/96 to-[#EFE6D5]/96 ${
-              embedded ? 'px-1.5 py-0.5 text-[8.5px]' : 'px-2.5 py-1 text-[10px]'
-            } font-display font-bold uppercase tracking-wider text-(--color-text-primary) hover:border-[#9A7014] hover:bg-[#FAF6EE]`}
+            className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-border-subtle bg-bg-elevated px-2 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary hover:border-accent-default cursor-pointer"
           >
             <Icon.homeVilla className="size-3 shrink-0" aria-hidden="true" />
-            <span>{embedded ? 'Fit' : 'Fit Map'}</span>
+            <span>Fit</span>
           </button>
-        </RomanTooltip>
-        {!embedded && (
-          <>
-            <RomanTooltip
-              title="Zoom out"
-              purpose="Step camera zoom out to view broader architectural connections."
-              actionHint="Click to zoom out"
-            >
+          {!embedded && (
+            <>
               <button
                 type="button"
                 title="Zoom out"
                 aria-label="Zoom out"
                 onClick={() => stepZoom(1 / 1.2)}
-                className="pointer-events-auto rounded-lg border border-[#C59B27]/85 bg-linear-to-b from-[#FAF6EE]/96 to-[#EFE6D5]/96 px-2.5 py-1 font-display text-[11px] font-bold text-(--color-text-primary) hover:border-[#9A7014] hover:bg-[#FAF6EE]"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border-subtle bg-bg-elevated font-display text-[11px] font-bold text-text-primary hover:border-accent-default cursor-pointer"
               >
                 −
               </button>
-            </RomanTooltip>
-            <RomanTooltip
-              title="Zoom in"
-              purpose="Step camera zoom in to inspect individual crate buildings and file diagnostics."
-              actionHint="Click to zoom in"
-            >
               <button
                 type="button"
                 title="Zoom in"
                 aria-label="Zoom in"
                 onClick={() => stepZoom(1.2)}
-                className="pointer-events-auto rounded-lg border border-[#C59B27]/85 bg-linear-to-b from-[#FAF6EE]/96 to-[#EFE6D5]/96 px-2.5 py-1 font-display text-[11px] font-bold text-(--color-text-primary) hover:border-[#9A7014] hover:bg-[#FAF6EE]"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border-subtle bg-bg-elevated font-display text-[11px] font-bold text-text-primary hover:border-accent-default cursor-pointer"
               >
                 +
               </button>
-            </RomanTooltip>
-          </>
-        )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

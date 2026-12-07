@@ -85,6 +85,12 @@ pub struct LoraFactors {
 }
 
 impl LoraFactors {
+    /// Scaling multiplier `(effective_alpha / rank)` matching training.
+    #[must_use]
+    pub fn scaling(&self) -> f64 {
+        self.alpha / self.rank.max(1) as f64
+    }
+
     /// This layer's dense delta `(B @ A) * alpha/rank`. Caller drops it right
     /// after adding it — never store the result.
     pub fn delta(&self) -> candle_core::Result<Tensor> {

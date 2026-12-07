@@ -76,7 +76,7 @@ function stepIcon(s: SelectionStep): React.ReactNode {
 }
 
 const BTN =
-  'rounded-sm border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[10px] text-text-secondary hover:bg-overlay-subtle disabled:opacity-40';
+  'rounded-md border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-secondary hover:bg-overlay-subtle disabled:opacity-40';
 
 interface Props {
   pushToast: (t: Toast) => void;
@@ -211,7 +211,7 @@ export function PriorityChainEditor({ pushToast }: Props) {
                 <Icon.gripVertical className="size-3.5" aria-hidden="true" />
               </span>
               <span aria-hidden="true" className="inline-flex items-center font-mono text-[11px] text-brass">{stepIcon(s)}</span>
-              <span className="font-mono text-[10px] text-text-muted">{i + 1}.</span>
+              <span className="font-mono text-[11px] text-text-muted">{i + 1}.</span>
               <span className="flex-1 text-[12px] text-text-secondary">{stepLabel(s)}</span>
               <button type="button" className={`${BTN} inline-flex items-center justify-center`} disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`Move step ${i + 1} up`} title="Move up">
                 <Icon.arrowUp className="size-3" aria-hidden="true" />
@@ -228,7 +228,7 @@ export function PriorityChainEditor({ pushToast }: Props) {
               </button>
               <button
                 type="button"
-                className="inline-flex items-center justify-center rounded-sm border border-rose-500/20 bg-rose-500/4 px-2 py-1 font-mono text-[10px] text-rose-300 hover:bg-rose-500/10"
+                className="inline-flex items-center justify-center rounded-md border border-rose-500/20 bg-rose-500/4 px-2 py-1 font-mono text-[11px] text-rose-300 hover:bg-rose-500/10"
                 onClick={() => removeStep(i)}
                 aria-label={`Remove step ${i + 1}`}
                 title="Remove step"
@@ -295,12 +295,12 @@ function AddStepMenu({
   };
 
   const sel =
-    'rounded-sm border border-border-subtle bg-black/30 px-2 py-1 font-mono text-[11px] text-text-primary focus:border-brass/40 focus:outline-hidden';
+    'rounded-md border border-border-subtle bg-black/30 px-2 py-1 font-mono text-[11px] text-text-primary focus:border-brass/40 focus:outline-hidden';
 
   return (
     <div className="mt-3 space-y-2 rounded-md border border-border-subtle bg-black/20 p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-display text-[10px] uppercase tracking-widest text-text-muted">Step type</span>
+        <span className="font-display text-[11px] uppercase tracking-widest text-text-muted">Step type</span>
         <VoxSelect
           size="xs"
           aria-label="Step type"
@@ -371,7 +371,7 @@ function AddStepMenu({
       {kind === 'fallback_when' && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-display text-[10px] uppercase tracking-widest text-text-muted">When</span>
+            <span className="font-display text-[11px] uppercase tracking-widest text-text-muted">When</span>
             <VoxSelect
               size="xs"
               aria-label="Fallback condition"
@@ -395,7 +395,7 @@ function AddStepMenu({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-display text-[10px] uppercase tracking-widest text-text-muted">Then</span>
+            <span className="font-display text-[11px] uppercase tracking-widest text-text-muted">Then</span>
             <VoxSelect
               size="xs"
               aria-label="Fallback action"

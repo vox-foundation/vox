@@ -95,7 +95,7 @@ export function ConsoleSessionBar({
               key={s.id}
               role="group"
               aria-label={`Session ${s.id}`}
-              className={`inline-flex min-h-7 items-center gap-1 rounded border pl-2 pr-1 ${
+              className={`inline-flex min-h-7 items-center gap-1 rounded-lg border pl-2 pr-1 ${
                 isActive ? 'border-brass bg-bg-elevated font-semibold text-text-primary' : 'border-border-subtle bg-bg-base text-text-secondary'
               }`}
             >
@@ -110,7 +110,7 @@ export function ConsoleSessionBar({
               >
                 <span className="min-w-12 truncate">{primaryLabel}</span>
                 {s.git_branch ? (
-                  <span className="hidden min-[1100px]:inline-flex max-w-28 items-center gap-1 rounded bg-overlay-subtle px-1 text-[11px] text-text-secondary">
+                  <span className="hidden min-[1100px]:inline-flex max-w-28 items-center gap-1 rounded-lg bg-overlay-subtle px-1 text-[11px] text-text-secondary">
                     <Icon.branch className="size-3 shrink-0" aria-hidden="true" />
                     <span className="truncate">{s.git_branch}</span>
                   </span>
@@ -123,7 +123,7 @@ export function ConsoleSessionBar({
                   aria-label={`Close session ${s.id}`}
                   title={`Close session ${s.id}`}
                   onClick={() => (runningCmd?.trim() ? setConfirmCloseSid(s.id) : onCloseSession(s.id))}
-                  className="inline-flex size-6 shrink-0 items-center justify-center rounded text-text-muted hover:bg-overlay-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-lg text-text-muted hover:bg-overlay-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   <Icon.close className="size-3" aria-hidden="true" />
                 </button>
@@ -132,16 +132,16 @@ export function ConsoleSessionBar({
           );
         })}
 
-        <Button size="xs" variant="secondary" data-testid="term-new-session" onClick={onNewSession} className="h-6 border border-border-strong bg-bg-elevated px-2 py-1 text-[11px] font-semibold text-text-primary">
+        <Button size="xs" variant="secondary" data-testid="term-new-session" onClick={onNewSession} className="h-6 rounded-lg border border-border-strong bg-bg-elevated px-2 py-1 text-[11px] font-semibold text-text-primary">
           + new session
         </Button>
 
-        <Button size="xs" variant="ghost" data-testid="term-split-right" aria-label="Split Pane Right" disabled={leafCount >= MAX_SPLIT_PANES} onClick={onSplitRight} className="h-6 gap-1 px-2 py-1 text-[11px] font-semibold">
+        <Button size="xs" variant="ghost" data-testid="term-split-right" aria-label="Split Pane Right" disabled={leafCount >= MAX_SPLIT_PANES} onClick={onSplitRight} className="h-6 gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold">
           <Icon.splitRight className="size-4" aria-hidden="true" />
           <span>Split Pane Right</span>
         </Button>
 
-        <Button size="xs" variant="ghost" data-testid="term-split-down" aria-label="Split Pane Down" disabled={leafCount >= MAX_SPLIT_PANES} onClick={onSplitDown} className="h-6 gap-1 px-2 py-1 text-[11px] font-semibold">
+        <Button size="xs" variant="ghost" data-testid="term-split-down" aria-label="Split Pane Down" disabled={leafCount >= MAX_SPLIT_PANES} onClick={onSplitDown} className="h-6 gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold">
           <Icon.splitDown className="size-4" aria-hidden="true" />
           <span>Split Pane Down</span>
         </Button>
@@ -153,13 +153,13 @@ export function ConsoleSessionBar({
               data-testid="term-voxify-subshell"
               aria-label={isVoxified ? 'Subshell Voxified - click to re-inject hooks' : 'Voxify Subshell - inject OSC 633 prompt hooks'}
               onClick={() => onVoxifySubshell(activeSessionId)}
-              className={`inline-flex h-6 items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
+              className={`inline-flex h-6 items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
                 isVoxified
                   ? 'border-border-subtle bg-bg-elevated text-text-secondary hover:text-text-primary'
-                  : 'border-brass bg-overlay-subtle text-accent hover:bg-brass/20'
+                  : 'border-brass bg-overlay-subtle text-brass hover:bg-brass/20'
               }`}
             >
-              {isVoxified ? <Icon.check className="size-3 text-(--color-status-pass)" aria-hidden="true" /> : <Icon.spark className="size-3 text-accent" aria-hidden="true" />}
+              {isVoxified ? <Icon.check className="size-3 text-(--color-status-pass)" aria-hidden="true" /> : <Icon.spark className="size-3 text-brass" aria-hidden="true" />}
               <span>{isVoxified ? 'Subshell Voxified' : 'Voxify Subshell'}</span>
             </button>
           ) : null}
@@ -176,7 +176,7 @@ export function ConsoleSessionBar({
             type="button"
             data-testid="term-control-mode-pill"
             onClick={onCycleControlMode}
-            className={`h-6 rounded border px-2 py-1 text-[11px] font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
+            className={`h-6 rounded-lg border px-2 py-1 text-[11px] font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
               controlMode === 'autopilot' ? 'border-(--color-status-pass) bg-overlay-subtle text-(--color-status-pass)' : 'border-border-strong bg-bg-elevated text-text-primary'
             }`}
           >
@@ -191,10 +191,10 @@ export function ConsoleSessionBar({
             Foreground command still running. Terminate process and close session?
           </span>
           <div className="flex items-center gap-2">
-            <Button size="xs" variant="ghost" onClick={() => { const sid = confirmCloseSid; setConfirmCloseSid(null); onCloseSession?.(sid); }} className="h-6 rounded border border-(--color-status-fail) bg-(--color-status-fail) px-2 py-1 text-[11px] font-semibold text-bg-base hover:opacity-90">
+            <Button size="xs" variant="ghost" onClick={() => { const sid = confirmCloseSid; setConfirmCloseSid(null); onCloseSession?.(sid); }} className="h-6 rounded-lg border border-(--color-status-fail) bg-(--color-status-fail) px-2 py-1 text-[11px] font-semibold text-bg-base hover:opacity-90">
               Confirm Close Session
             </Button>
-            <Button size="xs" variant="ghost" onClick={() => setConfirmCloseSid(null)} className="h-6 px-2 py-1 text-[11px] font-semibold">
+            <Button size="xs" variant="ghost" onClick={() => setConfirmCloseSid(null)} className="h-6 rounded-lg px-2 py-1 text-[11px] font-semibold">
               Keep Session Open
             </Button>
           </div>

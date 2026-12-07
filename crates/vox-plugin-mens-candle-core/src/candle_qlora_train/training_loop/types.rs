@@ -15,6 +15,14 @@ pub struct QloraTrainingResume {
 }
 
 #[derive(Debug, Clone)]
+pub struct EncodedRejectedStep {
+    pub raw_token_len: usize,
+    pub ids: Vec<u32>,
+    pub prefix_len: usize,
+    pub trunc_offset: usize,
+}
+
+#[derive(Debug, Clone)]
 pub struct EncodedTrainStep {
     pub raw_token_len: usize,
     pub ids: Vec<u32>,
@@ -22,6 +30,7 @@ pub struct EncodedTrainStep {
     pub trunc_offset: usize,
     pub sample_weight: f64,
     pub token_weights: Option<Vec<f32>>,
+    pub rejected: Option<EncodedRejectedStep>,
 }
 
 /// One encoded, mask-validated training example buffered for sequence packing.

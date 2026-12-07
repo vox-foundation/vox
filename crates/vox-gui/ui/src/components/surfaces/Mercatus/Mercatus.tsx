@@ -396,9 +396,9 @@ export function Mercatus({ condensed }: { condensed?: boolean }) {
   return (
     <section className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4 p-4">
       <RomanSurfaceHeader
-        domainTag="MARKET · MERCATUS"
-        title={`${navLabel} — Token & Compute Exchange Ledger`}
-        subtitle="Real-time model pricing, context window capacity, free-tier availability, and budget burn telemetry."
+        domainTag="MARKET · EXCHANGE"
+        title={`${navLabel} — Model Pricing & Budget`}
+        subtitle="Compare real-time model pricing, context windows, free tiers, and spend telemetry."
         waxSealBadge={synced ? 'LIVE SYNC' : 'OFFLINE'}
         icon={<Icon.denariusCoin className="size-5 text-brass" />}
         gauges={[

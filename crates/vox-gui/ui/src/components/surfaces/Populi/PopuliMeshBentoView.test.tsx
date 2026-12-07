@@ -93,7 +93,7 @@ describe('PopuliMeshBentoView (Slice 435-A · AXIS-BENTO-01)', () => {
     const pushToast = vi.fn();
     const { container } = render(<PopuliMeshBentoView pushToast={pushToast} />);
 
-    expect(screen.getByRole('heading', { name: 'Vox Populi' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Compute Nodes & Mesh' })).toBeInTheDocument();
     const chartSvg = screen.getByTestId('populi-quic-topology-svg');
     expect(chartSvg).toHaveAttribute('data-cv-chart', 'true');
     expect(screen.getByRole('region', { name: 'Populi mesh peer matrix' })).toBeInTheDocument();

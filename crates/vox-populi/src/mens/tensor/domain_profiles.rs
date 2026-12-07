@@ -88,6 +88,8 @@ pub struct DomainProfile {
     pub min_rating: Option<u8>,
     pub ce_last_k: Option<usize>,
     pub seq_len: Option<usize>,
+    #[serde(default)]
+    pub weight_decay: Option<f32>,
     pub max_grad_norm: Option<f32>,
     #[serde(default)]
     pub curriculum: Option<bool>,
@@ -307,7 +309,7 @@ impl EffectiveDomainProfile {
             ce_last_k: profile.ce_last_k.or(def.ce_last_k),
             seq_len: profile.seq_len.or(def.seq_len),
             validation_split_ratio: def.validation_split_ratio,
-            weight_decay: def.weight_decay,
+            weight_decay: profile.weight_decay.or(def.weight_decay),
             max_grad_norm: profile.max_grad_norm.or(def.max_grad_norm),
             curriculum: profile.curriculum.or(def.curriculum),
             trajectory_weighting: profile.trajectory_weighting.or(def.trajectory_weighting),

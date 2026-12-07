@@ -159,10 +159,10 @@ export function ScientiaDashboard({ pushToast, hideHeader = false }: ScientiaDas
     <section className="@container/surface flex min-h-0 min-w-0 flex-col gap-3.5">
       {!hideHeader ? (
         <RomanSurfaceHeader
-          domainTag="KNOWLEDGE · SCIENTIA"
-          title="Scientia Epistemic Discovery & Verification Ledger"
-          subtitle="Publication pipeline queue snapshot · Track machine-verified research claims, novelty evidence, and publication readiness."
-          waxSealBadge="EPISTEMIC LEDGER"
+          domainTag="KNOWLEDGE · FINDINGS"
+          title="Research Findings & Verification"
+          subtitle="Publication queue snapshot · Track verified research claims, supporting evidence, and publication readiness."
+          waxSealBadge="VERIFIED"
           icon={<ScientiaIcon className="size-5 text-brass-bright" />}
           gauges={
             snap

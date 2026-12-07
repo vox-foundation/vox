@@ -12,6 +12,8 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
@@ -76,9 +78,38 @@ pub struct DistillRustRftArgs {
     /// Ignore any existing `distill_ckpt.jsonl` and start fresh.
     #[arg(long, default_value_t = false)]
     pub no_resume: bool,
+    /// Re-run tasks that previously ended in `failed_all_attempts`, `dropped_tok_cap`, or `dropped_firewall` while keeping already `kept` rows from checkpoint.
+    #[arg(long, default_value_t = false)]
+    pub retry_failed: bool,
+    /// Number of concurrent inference workers when `--endpoint` is set (`1..=8`).
+    #[arg(long, default_value_t = 1)]
+    pub concurrency: usize,
     /// Disable prompt KV prefix caching (`VOX_MENS_PREFIX_CACHE=0`).
     #[arg(long, default_value_t = false)]
     pub no_prefix_cache: bool,
+    /// Merge and re-verify existing distilled JSONL files into a clean empty-`<think>` `direct_code` corpus.
+    #[arg(long)]
+    pub merge_clean_direct: Vec<PathBuf>,
+    /// Keep at most one verified solution per task id when merging (`Qwen4` > `Qwen3.5` > curated).
+    #[arg(long, default_value_t = false)]
+    pub dedup_best_per_task: bool,
+    /// Capture one greedy (`attempt_index=0, temperature=0`) failing attempt as `rejected` for kept stochastic wins missing rejected pairs.
+    #[arg(long, default_value_t = false)]
+    pub backfill_rejected_greedy: bool,
+    /// Anchor-only harvest mode: forces `attempts=1`, `temperature=0.0`, disables curated fallback,
+    /// and stamps `data_slice="anchor"` + `origin="rust_base_greedy_anchor_v103"`.
+    #[arg(long, default_value_t = false)]
+    pub anchors_only: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub(crate) struct RejectedCandidate {
+    pub attempt_index: usize,
+    pub failure_class: String,
+    pub error_summary: String,
+    pub response_mode: String,
+    pub normalized_response: String,
+    pub approx_tokens: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -103,6 +134,8 @@ pub(crate) struct DistillCkptRecord {
     pub approx_tokens: Option<usize>,
     pub reason: Option<String>,
     pub row: Option<Value>,
+    #[serde(default)]
+    pub rejected_attempts: Vec<RejectedCandidate>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -119,6 +152,8 @@ pub struct DistillRustRftProvenance {
     pub dropped_tok_cap: usize,
     pub dropped_firewall: usize,
     pub resumed_from_ckpt: usize,
+    #[serde(default)]
+    pub orpo_paired_rows: usize,
     pub attempts_per_task: usize,
     pub temperature: f64,
     pub top_p: f64,
@@ -163,6 +198,44 @@ pub(crate) fn format_task_chatml(user_prompt: &str) -> String {
 #[must_use]
 pub(crate) fn estimate_row_tokens(user_prompt: &str, response: &str) -> usize {
     (user_prompt.len() + response.len() + RUST_V98_SYSTEM_PROMPT.len()) / 4
+}
+
+/// Strip `///` outer doc comments and any top-level `#[cfg(test)] mod ... { ... }` test blocks
+/// from teacher Rust code so `verify_standalone_rust_2024` can append `task.test_code` without `E0428`.
+#[must_use]
+pub(crate) fn strip_cfg_test_and_doctests(code: &str) -> String {
+    let mut kept_lines = Vec::new();
+    let mut skipping_cfg_test = false;
+    let mut cfg_test_saw_brace = false;
+    let mut cfg_test_depth: usize = 0;
+
+    for line in code.lines() {
+        let trimmed = line.trim_start();
+        if !skipping_cfg_test && trimmed.starts_with("#[cfg(test)]") {
+            skipping_cfg_test = true;
+            cfg_test_saw_brace = false;
+            cfg_test_depth = 0;
+        }
+        if skipping_cfg_test {
+            for ch in line.chars() {
+                if ch == '{' {
+                    cfg_test_saw_brace = true;
+                    cfg_test_depth += 1;
+                } else if ch == '}' && cfg_test_depth > 0 {
+                    cfg_test_depth -= 1;
+                }
+            }
+            if cfg_test_saw_brace && cfg_test_depth == 0 {
+                skipping_cfg_test = false;
+            }
+            continue;
+        }
+        if trimmed.starts_with("///") {
+            continue;
+        }
+        kept_lines.push(line.trim_end());
+    }
+    kept_lines.join("\n").trim().to_string()
 }
 
 /// Strip any embedded fenced code blocks (` ```...``` `) inside `<think>...</think>` while
@@ -218,7 +291,7 @@ pub(crate) fn parse_rft_completion_with_opts(
     if raw.contains("<think>") && !raw.contains("</think>") {
         return Err("unclosed/truncated <think> block".to_string());
     }
-    let code = extract_candidate_code(raw);
+    let code = strip_cfg_test_and_doctests(&extract_candidate_code(raw));
     if code.trim().is_empty() {
         return Err("empty extracted Rust code".to_string());
     }
@@ -456,6 +529,40 @@ pub(crate) fn distill_single_task(
 }
 
 /// Evaluate up to `K` candidate completions for one task with optional thinking/think-length gates.
+fn classify_exec_failure(outcome: &ExecVerifyOutcome) -> Option<(&'static str, &str)> {
+    match outcome {
+        ExecVerifyOutcome::Passed { .. } => None,
+        ExecVerifyOutcome::ParseFail(e) => Some(("parse_fail", e.as_str())),
+        ExecVerifyOutcome::ForbiddenApi(e) => Some(("forbidden_api", e.as_str())),
+        ExecVerifyOutcome::CompileFail(e) => Some(("compile_fail", e.as_str())),
+        ExecVerifyOutcome::TestFail(e) => Some(("test_fail", e.as_str())),
+    }
+}
+
+pub(crate) fn select_best_rejected(cands: &[RejectedCandidate]) -> Option<&RejectedCandidate> {
+    cands.iter().min_by_key(|c| {
+        let non_greedy = u8::from(c.attempt_index != 0);
+        let class_rank = match c.failure_class.as_str() {
+            "compile_fail" => 0u8,
+            "test_fail" => 1,
+            "forbidden_api" => 2,
+            _ => 3,
+        };
+        (non_greedy, class_rank, c.attempt_index)
+    })
+}
+
+fn attach_rejected_to_row(row: &mut Value, rej: &RejectedCandidate) {
+    let chosen_resp = row.get("response").and_then(Value::as_str).unwrap_or("");
+    if rej.normalized_response == chosen_resp || rej.normalized_response.trim().is_empty() {
+        return;
+    }
+    row["rejected"] = json!(rej.normalized_response);
+    row["rejected_failure_class"] = json!(rej.failure_class);
+    row["rejected_attempt_index"] = json!(rej.attempt_index);
+}
+
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn distill_single_task_with_opts(
     task: &CuratedRustTask,
@@ -467,16 +574,58 @@ pub(crate) fn distill_single_task_with_opts(
     max_think_chars: Option<usize>,
     base_seed: u64,
     firewall: &HeldoutFirewall,
+    sample_attempt: impl FnMut(usize, u64) -> Result<String>,
+) -> Result<DistillCkptRecord> {
+    distill_single_task_core(
+        task,
+        teacher,
+        attempts,
+        0,
+        Vec::new(),
+        false,
+        max_keep_tokens,
+        fallback_curated_direct,
+        require_thinking,
+        max_think_chars,
+        base_seed,
+        firewall,
+        sample_attempt,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn distill_single_task_core(
+    task: &CuratedRustTask,
+    teacher: &str,
+    attempts: usize,
+    attempt_offset: usize,
+    seed_rejected: Vec<RejectedCandidate>,
+    anchors_only: bool,
+    max_keep_tokens: usize,
+    fallback_curated_direct: bool,
+    require_thinking: bool,
+    max_think_chars: Option<usize>,
+    base_seed: u64,
+    firewall: &HeldoutFirewall,
     mut sample_attempt: impl FnMut(usize, u64) -> Result<String>,
 ) -> Result<DistillCkptRecord> {
+    let effective_attempts = if anchors_only { 1 } else { attempts.max(1) };
+    let effective_fallback = if anchors_only {
+        false
+    } else {
+        fallback_curated_direct
+    };
+    let effective_offset = if anchors_only { 0 } else { attempt_offset };
+
     let user_prompt = format_task_user_prompt(task.prompt, task.signature);
     let mut best: Option<(usize, ParsedCandidate)> = None;
+    let mut rejected_attempts = seed_rejected;
     let mut saw_tok_cap_pass = false;
     let mut last_reason: Option<String> = None;
-    let mut attempts_tried = 0usize;
+    let mut attempts_tried = effective_offset;
 
-    let max_attempts = attempts.max(1);
-    for attempt_idx in 0..max_attempts {
+    for local_idx in 0..effective_attempts {
+        let attempt_idx = effective_offset + local_idx;
         attempts_tried += 1;
         let attempt_seed = deterministic_task_seed(base_seed, task.id, attempt_idx);
         let raw = sample_attempt(attempt_idx, attempt_seed)?;
@@ -495,20 +644,39 @@ pub(crate) fn distill_single_task_with_opts(
             }
         };
 
-        match verify_standalone_rust_2024(
+        let verify_outcome = verify_standalone_rust_2024(
             &parsed.code,
             task.test_code,
             Duration::from_secs(20),
             Duration::from_secs(10),
-        ) {
-            ExecVerifyOutcome::Passed { .. } => {}
-            ExecVerifyOutcome::ParseFail(e)
-            | ExecVerifyOutcome::ForbiddenApi(e)
-            | ExecVerifyOutcome::CompileFail(e)
-            | ExecVerifyOutcome::TestFail(e) => {
-                last_reason = Some(e);
-                continue;
+        );
+        if let Some((failure_class, err_msg)) = classify_exec_failure(&verify_outcome) {
+            if parsed.approx_tokens <= max_keep_tokens
+                && row_hits_heldout_firewall(
+                    firewall,
+                    task,
+                    parsed.response_mode,
+                    "rust_rft_rejected_v103",
+                    &user_prompt,
+                    &parsed.normalized_response,
+                    &parsed.code,
+                )
+                .is_none()
+                && !rejected_attempts
+                    .iter()
+                    .any(|r| r.normalized_response == parsed.normalized_response)
+            {
+                rejected_attempts.push(RejectedCandidate {
+                    attempt_index: attempt_idx,
+                    failure_class: failure_class.to_string(),
+                    error_summary: err_msg.chars().take(240).collect(),
+                    response_mode: parsed.response_mode.to_string(),
+                    normalized_response: parsed.normalized_response,
+                    approx_tokens: parsed.approx_tokens,
+                });
             }
+            last_reason = Some(err_msg.to_string());
+            continue;
         }
 
         if parsed.approx_tokens > max_keep_tokens {
@@ -525,7 +693,11 @@ pub(crate) fn distill_single_task_with_opts(
     }
 
     if let Some((winning_attempt, cand)) = best {
-        let origin = "rust_rft_distilled_v99";
+        let origin = if anchors_only {
+            "rust_base_greedy_anchor_v103"
+        } else {
+            "rust_rft_distilled_v99"
+        };
         if let Some(hit) = row_hits_heldout_firewall(
             firewall,
             task,
@@ -545,10 +717,11 @@ pub(crate) fn distill_single_task_with_opts(
                 approx_tokens: Some(cand.approx_tokens),
                 reason: Some(hit),
                 row: None,
+                rejected_attempts,
             });
         }
         let source = format!("distill_rust_rft/{teacher}/{}", task.id);
-        let row = build_rft_train_row(
+        let mut row = build_rft_train_row(
             task,
             teacher,
             origin,
@@ -557,6 +730,11 @@ pub(crate) fn distill_single_task_with_opts(
             &cand,
             Some(winning_attempt),
         );
+        if anchors_only {
+            row["data_slice"] = json!("anchor");
+        } else if let Some(rej) = select_best_rejected(&rejected_attempts) {
+            attach_rejected_to_row(&mut row, rej);
+        }
         return Ok(DistillCkptRecord {
             task_id: task.id.to_string(),
             family: task.family.to_string(),
@@ -567,10 +745,11 @@ pub(crate) fn distill_single_task_with_opts(
             approx_tokens: Some(cand.approx_tokens),
             reason: None,
             row: Some(row),
+            rejected_attempts,
         });
     }
 
-    if fallback_curated_direct && !task.impl_code.trim().is_empty() {
+    if effective_fallback && !task.impl_code.trim().is_empty() {
         let impl_trimmed = task.impl_code.trim();
         let fallback_verify = verify_standalone_rust_2024(
             impl_trimmed,
@@ -609,6 +788,7 @@ pub(crate) fn distill_single_task_with_opts(
                         approx_tokens: Some(cand.approx_tokens),
                         reason: Some(hit),
                         row: None,
+                        rejected_attempts,
                     });
                 }
                 let source = format!("curated_rust_fallback/{}", task.id);
@@ -624,6 +804,7 @@ pub(crate) fn distill_single_task_with_opts(
                     approx_tokens: Some(cand.approx_tokens),
                     reason: last_reason,
                     row: Some(row),
+                    rejected_attempts,
                 });
             }
             saw_tok_cap_pass = true;
@@ -647,6 +828,7 @@ pub(crate) fn distill_single_task_with_opts(
         approx_tokens: None,
         reason: last_reason,
         row: None,
+        rejected_attempts,
     })
 }
 
@@ -669,6 +851,7 @@ pub(crate) fn materialize_rft_outputs(
     let mut failed_all_attempts = 0usize;
     let mut dropped_tok_cap = 0usize;
     let mut dropped_firewall = 0usize;
+    let mut orpo_paired_rows = 0usize;
     let mut family_kept_counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut train_out = String::new();
     let mut seen_ids = HashSet::new();
@@ -686,6 +869,21 @@ pub(crate) fn materialize_rft_outputs(
                     let mut row_val = row.clone();
                     if row_val.get("difficulty").is_none_or(Value::is_null) {
                         row_val["difficulty"] = json!(2);
+                    }
+                    if row_val
+                        .get("rejected")
+                        .and_then(Value::as_str)
+                        .is_none_or(|s| s.trim().is_empty())
+                        && let Some(rej) = select_best_rejected(&rec.rejected_attempts)
+                    {
+                        attach_rejected_to_row(&mut row_val, rej);
+                    }
+                    if row_val
+                        .get("rejected")
+                        .and_then(Value::as_str)
+                        .is_some_and(|s| !s.trim().is_empty())
+                    {
+                        orpo_paired_rows += 1;
                     }
                     train_out.push_str(&serde_json::to_string(&row_val)?);
                     train_out.push('\n');
@@ -740,6 +938,7 @@ pub(crate) fn materialize_rft_outputs(
         dropped_tok_cap,
         dropped_firewall,
         resumed_from_ckpt,
+        orpo_paired_rows,
         attempts_per_task: args.attempts.max(1),
         temperature: args.temperature,
         top_p: args.top_p,
@@ -766,8 +965,390 @@ fn resolve_teacher_dir(teacher: &str) -> Result<PathBuf> {
     Ok(files.cache_dir)
 }
 
+fn has_unannotated_map_with_or_default(code: &str) -> bool {
+    if !code.contains(".or_default()") {
+        return false;
+    }
+    code.lines().any(|line| {
+        let trimmed = line.trim();
+        trimmed.starts_with("let ")
+            && !trimmed.split('=').next().unwrap_or("").contains(':')
+            && (trimmed.contains("BTreeMap::new()") || trimmed.contains("HashMap::new()"))
+    })
+}
+
+fn extract_row_assistant_text(row: &Value) -> Option<&str> {
+    if let Some(s) = row.get("response").and_then(Value::as_str)
+        && !s.trim().is_empty()
+    {
+        return Some(s);
+    }
+    row.get("messages")
+        .and_then(Value::as_array)
+        .and_then(|msgs| {
+            msgs.iter()
+                .rev()
+                .find(|m| m.get("role").and_then(Value::as_str) == Some("assistant"))
+                .and_then(|m| m.get("content").and_then(Value::as_str))
+        })
+        .filter(|s| !s.trim().is_empty())
+}
+
+fn teacher_priority_rank(teacher: &str, attempt_idx: Option<usize>) -> (u8, u8) {
+    let model_rank = if teacher.contains("Qwen4") {
+        4
+    } else if teacher.contains("Qwen3.5") {
+        3
+    } else if !teacher.is_empty() && !teacher.starts_with("curated") {
+        2
+    } else {
+        1
+    };
+    let attempt_rank = if attempt_idx == Some(0) { 1 } else { 0 };
+    (model_rank, attempt_rank)
+}
+
+pub(crate) fn merge_clean_direct_from_files(
+    sources: &[PathBuf],
+    output_dir: &Path,
+    max_keep_tokens: usize,
+    tasks: &[CuratedRustTask],
+    firewall: &HeldoutFirewall,
+    dedup_best_per_task: bool,
+) -> Result<DistillRustRftProvenance> {
+    let task_map: HashMap<&str, CuratedRustTask> =
+        tasks.iter().copied().map(|t| (t.id, t)).collect();
+    let mut seen_pairs: HashSet<(String, String)> = HashSet::new();
+    let mut accepted_per_task: HashMap<&'static str, usize> = HashMap::new();
+    let mut best_teacher_by_task: HashMap<&'static str, ((u8, u8, usize), Value, &'static str)> =
+        HashMap::new();
+    let mut kept_rows_vec: Vec<Value> = Vec::new();
+    let mut family_kept_counts: BTreeMap<String, usize> = BTreeMap::new();
+
+    let mut kept_teacher_rows = 0usize;
+    let mut kept_curated_rows = 0usize;
+    let mut failed_verify = 0usize;
+    let mut dropped_tok_cap = 0usize;
+    let mut dropped_firewall = 0usize;
+    let mut dropped_fallback = 0usize;
+    let mut dropped_unannotated_map = 0usize;
+
+    for src_path in sources {
+        let file = std::fs::File::open(src_path)
+            .with_context(|| format!("opening merge source {}", src_path.display()))?;
+        let reader = BufReader::new(file);
+        for (line_idx, line_res) in reader.lines().enumerate() {
+            let line = line_res?;
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let val: Value = serde_json::from_str(trimmed).with_context(|| {
+                format!("parsing line {} of {}", line_idx + 1, src_path.display())
+            })?;
+            let Some(task_id) = val.get("id").and_then(Value::as_str) else {
+                continue;
+            };
+            let Some(&task) = task_map.get(task_id) else {
+                continue;
+            };
+            let origin = val.get("origin").and_then(Value::as_str).unwrap_or("");
+            if origin.contains("fallback") {
+                dropped_fallback += 1;
+                continue;
+            }
+            let Some(raw_assistant) = extract_row_assistant_text(&val) else {
+                continue;
+            };
+            let code = strip_cfg_test_and_doctests(&extract_candidate_code(raw_assistant));
+            let code_trimmed = code.trim();
+            if code_trimmed.is_empty() {
+                continue;
+            }
+            if has_unannotated_map_with_or_default(code_trimmed) {
+                dropped_unannotated_map += 1;
+                continue;
+            }
+            let code_hash =
+                vox_crypto::hex_encode(&vox_crypto::secure_hash(code_trimmed.as_bytes()));
+            if !seen_pairs.insert((task.id.to_string(), code_hash)) {
+                continue;
+            }
+            if !matches!(
+                verify_standalone_rust_2024(
+                    code_trimmed,
+                    task.test_code,
+                    Duration::from_secs(20),
+                    Duration::from_secs(10),
+                ),
+                ExecVerifyOutcome::Passed { .. }
+            ) {
+                failed_verify += 1;
+                continue;
+            }
+            let normalized_response =
+                format!("<think>\n\n</think>\n\n```rust\n{code_trimmed}\n```");
+            let user_prompt = format_task_user_prompt(task.prompt, task.signature);
+            let approx_tokens = estimate_row_tokens(&user_prompt, &normalized_response);
+            if approx_tokens > max_keep_tokens {
+                dropped_tok_cap += 1;
+                continue;
+            }
+            let cand = ParsedCandidate {
+                response_mode: "direct_code",
+                code: code_trimmed.to_string(),
+                normalized_response,
+                approx_tokens,
+            };
+            let row_origin = "rust_direct_clean_v99";
+            if row_hits_heldout_firewall(
+                firewall,
+                &task,
+                cand.response_mode,
+                row_origin,
+                &user_prompt,
+                &cand.normalized_response,
+                &cand.code,
+            )
+            .is_some()
+            {
+                dropped_firewall += 1;
+                continue;
+            }
+            let teacher = val
+                .get("teacher")
+                .and_then(Value::as_str)
+                .unwrap_or("unknown");
+            let attempt_idx = val
+                .get("attempt_index")
+                .and_then(Value::as_u64)
+                .map(|n| n as usize);
+            let source = format!("merge_clean_direct/{teacher}/{}", task.id);
+            let mut row = build_rft_train_row(
+                &task,
+                teacher,
+                row_origin,
+                &source,
+                &user_prompt,
+                &cand,
+                attempt_idx,
+            );
+            row["data_slice"] = json!("rust_direct_clean_v99");
+            if dedup_best_per_task {
+                let (m_rank, a_rank) = teacher_priority_rank(teacher, attempt_idx);
+                // Prefer highest-tier teacher, greedy attempt 0, and clean uncommented code
+                let comment_penalty = usize::from(cand.code.contains("//"));
+                let score = (m_rank, a_rank, 1usize.saturating_sub(comment_penalty));
+                let replace = best_teacher_by_task
+                    .get(task.id)
+                    .is_none_or(|(prev_score, _, _)| score > *prev_score);
+                if replace {
+                    best_teacher_by_task.insert(task.id, (score, row, task.family));
+                }
+                *accepted_per_task.entry(task.id).or_default() = 1;
+            } else {
+                kept_rows_vec.push(row);
+                kept_teacher_rows += 1;
+                *accepted_per_task.entry(task.id).or_default() += 1;
+                *family_kept_counts
+                    .entry(task.family.to_string())
+                    .or_default() += 1;
+            }
+        }
+    }
+
+    if dedup_best_per_task {
+        for &task in tasks {
+            if let Some((_, row, fam)) = best_teacher_by_task.remove(task.id) {
+                kept_rows_vec.push(row);
+                kept_teacher_rows += 1;
+                *family_kept_counts.entry(fam.to_string()).or_default() += 1;
+            }
+        }
+    }
+
+    for &task in tasks {
+        if accepted_per_task.get(task.id).copied().unwrap_or(0) > 0 {
+            continue;
+        }
+        let code_trimmed = task.impl_code.trim();
+        if code_trimmed.is_empty() {
+            continue;
+        }
+        if has_unannotated_map_with_or_default(code_trimmed) {
+            dropped_unannotated_map += 1;
+            continue;
+        }
+        let code_hash = vox_crypto::hex_encode(&vox_crypto::secure_hash(code_trimmed.as_bytes()));
+        if !seen_pairs.insert((task.id.to_string(), code_hash)) {
+            continue;
+        }
+        if !matches!(
+            verify_standalone_rust_2024(
+                code_trimmed,
+                task.test_code,
+                Duration::from_secs(20),
+                Duration::from_secs(10),
+            ),
+            ExecVerifyOutcome::Passed { .. }
+        ) {
+            failed_verify += 1;
+            continue;
+        }
+        let normalized_response = format!("<think>\n\n</think>\n\n```rust\n{code_trimmed}\n```");
+        let user_prompt = format_task_user_prompt(task.prompt, task.signature);
+        let approx_tokens = estimate_row_tokens(&user_prompt, &normalized_response);
+        if approx_tokens > max_keep_tokens {
+            dropped_tok_cap += 1;
+            continue;
+        }
+        let cand = ParsedCandidate {
+            response_mode: "direct_code",
+            code: code_trimmed.to_string(),
+            normalized_response,
+            approx_tokens,
+        };
+        let row_origin = "rust_curated_clean_v99";
+        if row_hits_heldout_firewall(
+            firewall,
+            &task,
+            cand.response_mode,
+            row_origin,
+            &user_prompt,
+            &cand.normalized_response,
+            &cand.code,
+        )
+        .is_some()
+        {
+            dropped_firewall += 1;
+            continue;
+        }
+        let source = format!("curated_rust_clean/{}", task.id);
+        let mut row = build_rft_train_row(
+            &task,
+            "curated_v99",
+            row_origin,
+            &source,
+            &user_prompt,
+            &cand,
+            None,
+        );
+        row["data_slice"] = json!("rust_direct_clean_v99");
+        kept_rows_vec.push(row);
+        kept_curated_rows += 1;
+        *accepted_per_task.entry(task.id).or_default() += 1;
+        *family_kept_counts
+            .entry(task.family.to_string())
+            .or_default() += 1;
+    }
+
+    std::fs::create_dir_all(output_dir)?;
+    let train_path = output_dir.join("train.jsonl");
+    let prov_path = output_dir.join("provenance.json");
+    let mut train_out = String::new();
+    for row in &kept_rows_vec {
+        train_out.push_str(&serde_json::to_string(row)?);
+        train_out.push('\n');
+    }
+    std::fs::write(&train_path, train_out)?;
+
+    let kept_rows = kept_teacher_rows + kept_curated_rows;
+    let prov = DistillRustRftProvenance {
+        schema_version: PROVENANCE_SCHEMA.to_string(),
+        teacher: format!("merge_clean_direct({})", sources.len()),
+        tasks_total: tasks.len(),
+        tasks_processed: accepted_per_task.len(),
+        kept_rows,
+        kept_thinking_rows: 0,
+        kept_direct_rft_rows: kept_teacher_rows,
+        kept_fallback_direct_rows: kept_curated_rows,
+        failed_all_attempts: failed_verify + dropped_fallback + dropped_unannotated_map,
+        dropped_tok_cap,
+        dropped_firewall,
+        resumed_from_ckpt: 0,
+        orpo_paired_rows: 0,
+        attempts_per_task: 1,
+        temperature: 0.0,
+        top_p: 1.0,
+        max_tokens: max_keep_tokens,
+        max_keep_tokens,
+        fallback_curated_direct: false,
+        seed: 42,
+        family_kept_counts,
+        output_train_jsonl: train_path.display().to_string(),
+        output_ckpt_jsonl: prov_path.display().to_string(),
+    };
+    std::fs::write(&prov_path, serde_json::to_string_pretty(&prov)? + "\n")?;
+    eprintln!(
+        "[merge-clean-direct] kept_rows={} (teacher={} curated={}) tasks_covered={}/{} dropped_fallback={} dropped_unannotated_map={} failed_verify={} dropped_tok_cap={} dropped_firewall={} -> {}",
+        prov.kept_rows,
+        kept_teacher_rows,
+        kept_curated_rows,
+        prov.tasks_processed,
+        prov.tasks_total,
+        dropped_fallback,
+        dropped_unannotated_map,
+        failed_verify,
+        dropped_tok_cap,
+        dropped_firewall,
+        train_path.display()
+    );
+    Ok(prov)
+}
+
+fn run_merge_clean_direct(args: &DistillRustRftArgs) -> Result<()> {
+    let repo_root = find_repo_root()?;
+    let firewall = HeldoutFirewall::load_all_spoke_suites(&repo_root)
+        .context("loading held-out spoke firewall")?;
+    let mut tasks = all_rust_v99_tasks();
+    if let Some(lim) = args.limit {
+        tasks.truncate(lim);
+    }
+    let _ = merge_clean_direct_from_files(
+        &args.merge_clean_direct,
+        &args.output_dir,
+        args.max_keep_tokens,
+        &tasks,
+        &firewall,
+        args.dedup_best_per_task,
+    )?;
+    Ok(())
+}
+
+pub(crate) type RetryFailedSeedMap = HashMap<String, (usize, Vec<RejectedCandidate>)>;
+
+pub(crate) fn prepare_ckpt_for_run(
+    ckpt_path: &Path,
+    no_resume: bool,
+    retry_failed: bool,
+) -> Result<(HashMap<String, DistillCkptRecord>, RetryFailedSeedMap)> {
+    if no_resume {
+        if ckpt_path.is_file() {
+            std::fs::remove_file(ckpt_path)?;
+        }
+        return Ok((HashMap::new(), HashMap::new()));
+    }
+    let mut loaded = load_checkpoint(ckpt_path)?;
+    let mut retry_seeds = HashMap::new();
+    if retry_failed {
+        for (id, rec) in &loaded {
+            if !matches!(rec.status, CkptStatus::Kept | CkptStatus::KeptFallback) {
+                retry_seeds.insert(
+                    id.clone(),
+                    (rec.attempts_tried, rec.rejected_attempts.clone()),
+                );
+            }
+        }
+        loaded.retain(|_, r| matches!(r.status, CkptStatus::Kept | CkptStatus::KeptFallback));
+    }
+    Ok((loaded, retry_seeds))
+}
+
 /// Run `vox mens corpus distill-rust-rft`.
 pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
+    if !args.merge_clean_direct.is_empty() {
+        return run_merge_clean_direct(&args);
+    }
     #[cfg(not(feature = "gpu"))]
     {
         let _ = args;
@@ -795,14 +1376,8 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
 
         std::fs::create_dir_all(&args.output_dir)?;
         let ckpt_path = args.output_dir.join("distill_ckpt.jsonl");
-        let mut ckpt_map = if args.no_resume {
-            if ckpt_path.is_file() {
-                std::fs::remove_file(&ckpt_path)?;
-            }
-            HashMap::new()
-        } else {
-            load_checkpoint(&ckpt_path)?
-        };
+        let (mut ckpt_map, retry_seeds) =
+            prepare_ckpt_for_run(&ckpt_path, args.no_resume, args.retry_failed)?;
         let resumed_from_ckpt = tasks.iter().filter(|t| ckpt_map.contains_key(t.id)).count();
 
         let pending: Vec<CuratedRustTask> = tasks
@@ -811,90 +1386,113 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
             .filter(|t| !ckpt_map.contains_key(t.id))
             .collect();
 
+        let effective_attempts = if args.anchors_only {
+            1
+        } else {
+            args.attempts.max(1)
+        };
+        let effective_temp = if args.anchors_only {
+            0.0
+        } else {
+            args.temperature
+        };
+
         if !pending.is_empty() {
-            let mut ckpt_file = std::fs::OpenOptions::new()
+            let ckpt_file = std::fs::OpenOptions::new()
                 .create(true)
                 .append(true)
                 .open(&ckpt_path)
                 .with_context(|| format!("opening {} for append", ckpt_path.display()))?;
+            let ckpt_state = Mutex::new((ckpt_file, ckpt_map));
 
             eprintln!(
-                "[distill-rust-rft] teacher={} tasks={} pending={} resumed={} attempts={} temp={} top_p={} max_tokens={} max_keep_tokens={} require_thinking={} max_think_chars={:?} fallback_curated_direct={}",
+                "[distill-rust-rft] teacher={} tasks={} pending={} resumed={} attempts={} concurrency={} retry_failed={} anchors_only={} temp={} top_p={} max_tokens={} max_keep_tokens={} require_thinking={} max_think_chars={:?} fallback_curated_direct={}",
                 args.teacher,
                 tasks.len(),
                 pending.len(),
                 resumed_from_ckpt,
-                args.attempts.max(1),
-                args.temperature,
+                effective_attempts,
+                args.concurrency.clamp(1, 8),
+                args.retry_failed,
+                args.anchors_only,
+                effective_temp,
                 args.top_p,
                 args.max_tokens,
                 args.max_keep_tokens,
                 args.require_thinking,
                 args.max_think_chars,
-                args.fallback_curated_direct,
+                args.fallback_curated_direct && !args.anchors_only,
             );
 
-            let mut run_pending = |infer: &mut dyn FnMut(&str) -> Result<String>| -> Result<()> {
-                for (idx, task) in pending.iter().enumerate() {
-                    let user_prompt = format_task_user_prompt(task.prompt, task.signature);
-                    let chatml_prompt = format_task_chatml(&user_prompt);
-                    let rec = distill_single_task_with_opts(
-                        task,
-                        &args.teacher,
-                        args.attempts,
-                        args.max_keep_tokens,
-                        args.fallback_curated_direct,
-                        args.require_thinking,
-                        args.max_think_chars,
-                        args.seed,
-                        &firewall,
-                        |attempt_idx, attempt_seed| {
-                            let attempt_temp = if attempt_idx == 0 {
-                                0.0
-                            } else {
-                                args.temperature
-                            };
-                            let mut req_obj = json!({
-                                "prompt": chatml_prompt,
-                                "max_tokens": args.max_tokens,
-                                "temperature": attempt_temp,
-                                "seed": attempt_seed,
-                            });
-                            if attempt_temp > 0.0 {
-                                req_obj["top_p"] = json!(args.top_p);
-                            }
-                            let raw_resp = infer(&req_obj.to_string())?;
-                            Ok(crate::commands::mens::eval_spoke::extract_generated_text(
-                                &raw_resp,
-                            ))
-                        },
-                    )?;
-                    append_checkpoint_record(&mut ckpt_file, &rec)?;
-                    let status_label = match (&rec.status, rec.response_mode.as_deref()) {
-                        (CkptStatus::Kept, Some("direct_code")) => "kept(direct)",
-                        (CkptStatus::Kept, _) => "kept(think)",
-                        (CkptStatus::KeptFallback, _) => "kept(fallback)",
-                        (CkptStatus::FailedAllAttempts, _) => "fail",
-                        (CkptStatus::DroppedTokCap, _) => "tok_cap",
-                        (CkptStatus::DroppedFirewall, _) => "firewall",
-                    };
-                    ckpt_map.insert(rec.task_id.clone(), rec);
-                    if (idx + 1) % 10 == 0 || idx + 1 == pending.len() {
-                        let kept_so_far = ckpt_map
-                            .values()
-                            .filter(|r| {
-                                matches!(r.status, CkptStatus::Kept | CkptStatus::KeptFallback)
-                            })
-                            .count();
-                        eprintln!(
-                            "  [distill-rust-rft {}/{}] {} -> {} (kept_total={})",
-                            idx + 1,
-                            pending.len(),
-                            task.id,
-                            status_label,
-                            kept_so_far
-                        );
-                    }
+            let run_task_with = |done_idx: usize,
+                                 task: &CuratedRustTask,
+                                 infer: &mut dyn FnMut(&str) -> Result<String>|
+             -> Result<()> {
+                let user_prompt = format_task_user_prompt(task.prompt, task.signature);
+                let chatml_prompt = format_task_chatml(&user_prompt);
+                let (attempt_offset, seed_rejected) =
+                    retry_seeds.get(task.id).cloned().unwrap_or_default();
+                let rec = distill_single_task_core(
+                    task,
+                    &args.teacher,
+                    effective_attempts,
+                    attempt_offset,
+                    seed_rejected,
+                    args.anchors_only,
+                    args.max_keep_tokens,
+                    args.fallback_curated_direct,
+                    args.require_thinking,
+                    args.max_think_chars,
+                    args.seed,
+                    &firewall,
+                    |attempt_idx, attempt_seed| {
+                        let attempt_temp = if attempt_idx == 0 || args.anchors_only {
+                            0.0
+                        } else {
+                            effective_temp
+                        };
+                        let mut req_obj = json!({
+                            "prompt": chatml_prompt,
+                            "max_tokens": args.max_tokens,
+                            "temperature": attempt_temp,
+                            "seed": attempt_seed,
+                        });
+                        if attempt_temp > 0.0 {
+                            req_obj["top_p"] = json!(args.top_p);
+                        }
+                        let raw_resp = infer(&req_obj.to_string())?;
+                        Ok(crate::commands::mens::eval_spoke::extract_generated_text(
+                            &raw_resp,
+                        ))
+                    },
+                )?;
+                let mut guard = ckpt_state
+                    .lock()
+                    .map_err(|_| anyhow::anyhow!("distill checkpoint mutex poisoned"))?;
+                let (ref mut file, ref mut map) = *guard;
+                append_checkpoint_record(file, &rec)?;
+                let status_label = match (&rec.status, rec.response_mode.as_deref()) {
+                    (CkptStatus::Kept, Some("direct_code")) => "kept(direct)",
+                    (CkptStatus::Kept, _) => "kept(think)",
+                    (CkptStatus::KeptFallback, _) => "kept(fallback)",
+                    (CkptStatus::FailedAllAttempts, _) => "fail",
+                    (CkptStatus::DroppedTokCap, _) => "tok_cap",
+                    (CkptStatus::DroppedFirewall, _) => "firewall",
+                };
+                map.insert(rec.task_id.clone(), rec);
+                if (done_idx + 1) % 10 == 0 || done_idx + 1 == pending.len() {
+                    let kept_so_far = map
+                        .values()
+                        .filter(|r| matches!(r.status, CkptStatus::Kept | CkptStatus::KeptFallback))
+                        .count();
+                    eprintln!(
+                        "  [distill-rust-rft {}/{}] {} -> {} (kept_total={})",
+                        done_idx + 1,
+                        pending.len(),
+                        task.id,
+                        status_label,
+                        kept_so_far
+                    );
                 }
                 Ok(())
             };
@@ -905,32 +1503,164 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
                     .as_deref()
                     .unwrap_or(&args.teacher)
                     .to_string();
-                let mut ep_infer = |req_json: &str| {
-                    crate::commands::mens::http_endpoint_infer::infer_via_openai_endpoint(
-                        endpoint_url,
-                        &endpoint_model,
-                        req_json,
-                    )
-                };
-                run_pending(&mut ep_infer)?;
+                let workers = args.concurrency.clamp(1, 8).min(pending.len());
+                let next_idx = AtomicUsize::new(0);
+                let completed = AtomicUsize::new(0);
+                std::thread::scope(|s| -> Result<()> {
+                    let mut handles = Vec::with_capacity(workers);
+                    for _ in 0..workers {
+                        handles.push(s.spawn(|| -> Result<()> {
+                            let mut ep_infer = |req_json: &str| {
+                                crate::commands::mens::http_endpoint_infer::infer_via_openai_endpoint(
+                                    endpoint_url,
+                                    &endpoint_model,
+                                    req_json,
+                                )
+                            };
+                            loop {
+                                let i = next_idx.fetch_add(1, Ordering::Relaxed);
+                                if i >= pending.len() {
+                                    break;
+                                }
+                                let done_n = completed.fetch_add(1, Ordering::Relaxed);
+                                run_task_with(done_n, &pending[i], &mut ep_infer)?;
+                            }
+                            Ok(())
+                        }));
+                    }
+                    for h in handles {
+                        h.join()
+                            .map_err(|_| anyhow::anyhow!("distill endpoint worker panicked"))??;
+                    }
+                    Ok(())
+                })?;
             } else {
                 let teacher_dir = resolve_teacher_dir(&args.teacher)?;
                 let (run_res, load_ms) = crate::commands::mens::reasoning_eval::with_backend_timed(
                     &teacher_dir,
                     true,
-                    |backend_infer| run_pending(backend_infer),
+                    |backend_infer| -> Result<()> {
+                        for (idx, task) in pending.iter().enumerate() {
+                            run_task_with(idx, task, backend_infer)?;
+                        }
+                        Ok(())
+                    },
                 )?;
                 run_res?;
                 if let Some(ms) = load_ms {
                     eprintln!("[distill-rust-rft] teacher_load_ms={ms}");
                 }
             }
+            ckpt_map = ckpt_state
+                .into_inner()
+                .map_err(|_| anyhow::anyhow!("distill checkpoint mutex poisoned"))?
+                .1;
         } else {
             eprintln!(
                 "[distill-rust-rft] all {} tasks satisfied from checkpoint {}",
                 tasks.len(),
                 ckpt_path.display()
             );
+        }
+
+        if args.backfill_rejected_greedy {
+            let backfill_targets: Vec<CuratedRustTask> = tasks
+                .iter()
+                .copied()
+                .filter(|t| {
+                    ckpt_map.get(t.id).is_some_and(|r| {
+                        r.status == CkptStatus::Kept
+                            && r.winning_attempt.unwrap_or(0) >= 1
+                            && r.rejected_attempts.is_empty()
+                            && r.row.as_ref().and_then(|v| v.get("rejected")).is_none()
+                    })
+                })
+                .collect();
+            if !backfill_targets.is_empty() {
+                eprintln!(
+                    "[distill-rust-rft] backfilling greedy rejected attempts for {} stochastic-win tasks",
+                    backfill_targets.len()
+                );
+                let teacher_dir = resolve_teacher_dir(&args.teacher)?;
+                let mut ckpt_file = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&ckpt_path)?;
+                let (bf_res, _) = crate::commands::mens::reasoning_eval::with_backend_timed(
+                    &teacher_dir,
+                    true,
+                    |backend_infer| -> Result<()> {
+                        for (idx, task) in backfill_targets.iter().enumerate() {
+                            let user_prompt = format_task_user_prompt(task.prompt, task.signature);
+                            let chatml_prompt = format_task_chatml(&user_prompt);
+                            let seed = deterministic_task_seed(args.seed, task.id, 0);
+                            let req_obj = json!({
+                                "prompt": chatml_prompt,
+                                "max_tokens": args.max_tokens,
+                                "temperature": 0.0,
+                                "seed": seed,
+                            });
+                            let raw_resp = backend_infer(&req_obj.to_string())?;
+                            let generated =
+                                crate::commands::mens::eval_spoke::extract_generated_text(
+                                    &raw_resp,
+                                );
+                            if let Ok(parsed) = parse_rft_completion_with_opts(
+                                &generated,
+                                &user_prompt,
+                                args.max_keep_tokens,
+                                args.require_thinking,
+                                args.max_think_chars,
+                            ) {
+                                let outcome = verify_standalone_rust_2024(
+                                    &parsed.code,
+                                    task.test_code,
+                                    Duration::from_secs(20),
+                                    Duration::from_secs(10),
+                                );
+                                if let Some((fc, err)) = classify_exec_failure(&outcome)
+                                    && row_hits_heldout_firewall(
+                                        &firewall,
+                                        task,
+                                        parsed.response_mode,
+                                        "rust_rft_rejected_v103",
+                                        &user_prompt,
+                                        &parsed.normalized_response,
+                                        &parsed.code,
+                                    )
+                                    .is_none()
+                                {
+                                    let rej = RejectedCandidate {
+                                        attempt_index: 0,
+                                        failure_class: fc.to_string(),
+                                        error_summary: err.chars().take(240).collect(),
+                                        response_mode: parsed.response_mode.to_string(),
+                                        normalized_response: parsed.normalized_response,
+                                        approx_tokens: parsed.approx_tokens,
+                                    };
+                                    if let Some(rec) = ckpt_map.get_mut(task.id) {
+                                        if let Some(ref mut row_val) = rec.row {
+                                            attach_rejected_to_row(row_val, &rej);
+                                        }
+                                        rec.rejected_attempts.push(rej);
+                                        append_checkpoint_record(&mut ckpt_file, rec)?;
+                                    }
+                                }
+                            }
+                            if (idx + 1) % 10 == 0 || idx + 1 == backfill_targets.len() {
+                                eprintln!(
+                                    "  [backfill-rejected {}/{}] {}",
+                                    idx + 1,
+                                    backfill_targets.len(),
+                                    task.id
+                                );
+                            }
+                        }
+                        Ok(())
+                    },
+                )?;
+                bf_res?;
+            }
         }
 
         let prov = materialize_rft_outputs(&args, &tasks, &ckpt_map, resumed_from_ckpt)?;
@@ -1014,6 +1744,28 @@ mod tests {
             parse_rft_completion_with_opts(think_with_fence, &user_prompt, 900, true, Some(10))
                 .expect_err("should reject think_body > max_think_chars");
         assert!(too_long.contains("max_think_chars"), "got: {too_long}");
+
+        let task = sample_task();
+        let with_cfg_test = "<think>\nUse saturating_add then min.\n</think>\n\n```rust\n/// Doc comment to strip\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 {\n    a.saturating_add(b).min(cap)\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n    #[test]\n    fn extra() { assert_eq!(clamped_sum(1, 2, 5), 3); }\n}\n```";
+        let clean_parsed = parse_rft_completion_with_opts(
+            with_cfg_test,
+            &format_task_user_prompt(task.prompt, task.signature),
+            900,
+            true,
+            Some(400),
+        )
+        .expect("should strip cfg(test) and doctests cleanly");
+        assert!(!clean_parsed.code.contains("mod tests"));
+        assert!(!clean_parsed.code.contains("/// Doc"));
+        assert!(matches!(
+            verify_standalone_rust_2024(
+                &clean_parsed.code,
+                task.test_code,
+                Duration::from_secs(20),
+                Duration::from_secs(10),
+            ),
+            ExecVerifyOutcome::Passed { .. }
+        ));
     }
 
     #[test]
@@ -1030,6 +1782,7 @@ mod tests {
             approx_tokens: Some(110),
             reason: None,
             row: Some(json!({"id": "rft_test_clamp_sum", "response": "ok"})),
+            rejected_attempts: Vec::new(),
         };
         let mut f = std::fs::File::create(&ckpt).expect("create ckpt");
         append_checkpoint_record(&mut f, &rec).expect("append valid record");
@@ -1157,5 +1910,318 @@ mod tests {
             matches!(leaked_fallback.status, CkptStatus::DroppedFirewall),
             "expected fallback DroppedFirewall, got {leaked_fallback:#?}"
         );
+    }
+
+    #[test]
+    fn merge_clean_direct_filters_fallback_and_unannotated_map_and_normalizes_empty_think() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .expect("repo root");
+        let firewall =
+            HeldoutFirewall::load_all_spoke_suites(repo_root).expect("load spoke firewall");
+        let task = CuratedRustTask {
+            id: "rft_test_clamp_sum",
+            family: "numeric",
+            prompt: "Return `a.saturating_add(b).min(cap)`.",
+            signature: "pub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32",
+            impl_code: "pub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }",
+            test_code: "#[cfg(test)] mod tests { use super::*; #[test] fn t() { assert_eq!(clamped_sum(5, 7, 10), 10); } }",
+        };
+        let bad_or_default = "let mut m = BTreeMap::new();\nm.entry(1).or_default().push(2);";
+        assert!(has_unannotated_map_with_or_default(bad_or_default));
+        let good_annotated = "let mut m: BTreeMap<usize, Vec<usize>> = BTreeMap::new();\nm.entry(1).or_default().push(2);";
+        assert!(!has_unannotated_map_with_or_default(good_annotated));
+
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let src = tmp.path().join("src.jsonl");
+        let out_dir = tmp.path().join("out");
+        let user_prompt = format_task_user_prompt(task.prompt, task.signature);
+
+        let fallback_row = json!({
+            "id": task.id,
+            "origin": "rust_curated_direct_fallback_v99",
+            "teacher": "Qwen/Qwen3.5-9B",
+            "response": "<think>\n\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }\n```",
+            "prompt": user_prompt,
+        });
+        let teacher_think_row = json!({
+            "id": task.id,
+            "origin": "rust_rft_distilled_v99",
+            "teacher": "Qwen4-35B",
+            "response": "<think>\nAdd and clamp.\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 {\n    let s = a.saturating_add(b);\n    if s > cap { cap } else { s }\n}\n```",
+            "prompt": user_prompt,
+        });
+        std::fs::write(
+            &src,
+            format!("{fallback_row}\n{teacher_think_row}\n{teacher_think_row}\n"),
+        )
+        .expect("write src");
+
+        let prov = merge_clean_direct_from_files(&[src], &out_dir, 900, &[task], &firewall, false)
+            .expect("merge");
+        assert_eq!(prov.kept_rows, 1);
+        assert_eq!(prov.kept_thinking_rows, 0);
+        assert_eq!(prov.kept_direct_rft_rows, 1);
+        assert_eq!(prov.kept_fallback_direct_rows, 0);
+        let written = std::fs::read_to_string(out_dir.join("train.jsonl")).expect("read train");
+        let parsed: Value = serde_json::from_str(written.lines().next().expect("line 1")).unwrap();
+        assert_eq!(parsed["response_mode"], "direct_code");
+        assert!(
+            parsed["response"]
+                .as_str()
+                .unwrap()
+                .starts_with("<think>\n\n</think>\n\n```rust\n")
+        );
+
+        // Verify dedup_best_per_task keeps exactly 1 highest-priority teacher row per task.
+        let src_multi = tmp.path().join("src_multi.jsonl");
+        let out_dedup = tmp.path().join("out_dedup");
+        let qwen35_row = json!({
+            "id": task.id,
+            "origin": "rust_rft_distilled_v99",
+            "teacher": "Qwen/Qwen3.5-9B",
+            "attempt_index": 0,
+            "response": "<think>\n\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }\n```",
+            "prompt": user_prompt,
+        });
+        std::fs::write(&src_multi, format!("{qwen35_row}\n{teacher_think_row}\n"))
+            .expect("write src_multi");
+        let dedup_prov =
+            merge_clean_direct_from_files(&[src_multi], &out_dedup, 900, &[task], &firewall, true)
+                .expect("merge dedup");
+        assert_eq!(dedup_prov.kept_rows, 1);
+        let dedup_written =
+            std::fs::read_to_string(out_dedup.join("train.jsonl")).expect("read dedup");
+        let dedup_parsed: Value =
+            serde_json::from_str(dedup_written.lines().next().expect("line 1")).unwrap();
+        assert_eq!(dedup_parsed["teacher"], "Qwen4-35B");
+    }
+
+    #[test]
+    fn mixed_attempts_capture_rejected_with_failure_class_and_emit_orpo_triple() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .expect("repo root");
+        let firewall =
+            HeldoutFirewall::load_all_spoke_suites(repo_root).expect("load spoke firewall");
+        let task = sample_task();
+        let rec = distill_single_task(
+            &task,
+            "Qwen/Qwen3.5-2B",
+            3,
+            900,
+            false,
+            42,
+            &firewall,
+            |attempt, _seed| {
+                if attempt == 0 {
+                    Ok("<think>\n\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, _cap: u32) -> u32 { a + \"oops\" }\n```".to_string())
+                } else {
+                    Ok("<think>\n\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }\n```".to_string())
+                }
+            },
+        )
+        .expect("distill mixed");
+
+        assert_eq!(rec.status, CkptStatus::Kept);
+        assert_eq!(rec.winning_attempt, Some(1));
+        assert_eq!(rec.rejected_attempts.len(), 1);
+        assert_eq!(rec.rejected_attempts[0].attempt_index, 0);
+        assert_eq!(rec.rejected_attempts[0].failure_class, "compile_fail");
+
+        let row = rec.row.as_ref().expect("kept row");
+        assert!(row["prompt"].as_str().is_some_and(|s| !s.is_empty()));
+        assert!(
+            row["response"]
+                .as_str()
+                .is_some_and(|s| s.contains(".min(cap)"))
+        );
+        assert!(row["rejected"].as_str().is_some_and(|s| s.contains("oops")));
+        assert_eq!(row["rejected_failure_class"], "compile_fail");
+        assert_eq!(row["rejected_attempt_index"], 0);
+    }
+
+    #[test]
+    fn anchors_only_emits_rustc_verified_greedy_rows_tagged_anchor() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .expect("repo root");
+        let firewall =
+            HeldoutFirewall::load_all_spoke_suites(repo_root).expect("load spoke firewall");
+        let task = sample_task();
+        let mut attempts_seen = Vec::new();
+        let kept = distill_single_task_core(
+            &task,
+            "Qwen/Qwen3.5-2B",
+            5,
+            0,
+            Vec::new(),
+            true,
+            900,
+            true,
+            false,
+            None,
+            42,
+            &firewall,
+            |attempt_idx, _seed| {
+                attempts_seen.push(attempt_idx);
+                Ok("<think>\n\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }\n```".to_string())
+            },
+        )
+        .expect("anchors_only kept");
+        assert_eq!(
+            attempts_seen,
+            vec![0],
+            "anchors_only must try only Attempt 0"
+        );
+        assert_eq!(kept.status, CkptStatus::Kept);
+        let row = kept.row.as_ref().expect("row");
+        assert_eq!(row["data_slice"], "anchor");
+        assert_eq!(row["origin"], "rust_base_greedy_anchor_v103");
+
+        let mut fail_seen = Vec::new();
+        let failed = distill_single_task_core(
+            &task,
+            "Qwen/Qwen3.5-2B",
+            5,
+            0,
+            Vec::new(),
+            true,
+            900,
+            true,
+            false,
+            None,
+            42,
+            &firewall,
+            |attempt_idx, _seed| {
+                fail_seen.push(attempt_idx);
+                Ok("<think>\n\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, _cap: u32) -> u32 { a + b }\n```".to_string())
+            },
+        )
+        .expect("anchors_only fail");
+        assert_eq!(fail_seen, vec![0]);
+        assert_eq!(
+            failed.status,
+            CkptStatus::FailedAllAttempts,
+            "anchors_only must never use curated fallback"
+        );
+        assert_eq!(failed.rejected_attempts.len(), 1);
+    }
+
+    #[test]
+    fn retry_failed_preserves_kept_resamples_only_failed_and_attaches_round1_rejected() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .expect("repo root");
+        let firewall =
+            HeldoutFirewall::load_all_spoke_suites(repo_root).expect("load spoke firewall");
+        let t_fail = sample_task();
+        let t_kept = CuratedRustTask {
+            id: "rft_test_kept_already",
+            family: "numeric",
+            prompt: "Return `x * 2`.",
+            signature: "pub fn dbl(x: i32) -> i32",
+            impl_code: "pub fn dbl(x: i32) -> i32 { x * 2 }",
+            test_code: "#[cfg(test)] mod tests { use super::*; #[test] fn t() { assert_eq!(dbl(3), 6); } }",
+        };
+
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let ckpt_path = tmp.path().join("distill_ckpt.jsonl");
+
+        // Round 1: t_kept passes Attempt 0; t_fail fails Attempt 0 (compile_fail).
+        let r_kept = distill_single_task(
+            &t_kept,
+            "Qwen/Qwen3.5-2B",
+            1,
+            900,
+            false,
+            42,
+            &firewall,
+            |_, _| {
+                Ok(
+                    "<think>\n\n</think>\n\n```rust\npub fn dbl(x: i32) -> i32 { x * 2 }\n```"
+                        .to_string(),
+                )
+            },
+        )
+        .unwrap();
+        let r_fail = distill_single_task(
+            &t_fail,
+            "Qwen/Qwen3.5-2B",
+            1,
+            900,
+            false,
+            42,
+            &firewall,
+            |_, _| Ok("<think>\n\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, _cap: u32) -> u32 { a + \"bad\" }\n```".to_string()),
+        )
+        .unwrap();
+        assert_eq!(r_kept.status, CkptStatus::Kept);
+        assert_eq!(r_fail.status, CkptStatus::FailedAllAttempts);
+        assert_eq!(r_fail.rejected_attempts.len(), 1);
+        assert_eq!(r_fail.rejected_attempts[0].attempt_index, 0);
+
+        let mut ckpt_f = std::fs::File::create(&ckpt_path).unwrap();
+        append_checkpoint_record(&mut ckpt_f, &r_kept).unwrap();
+        append_checkpoint_record(&mut ckpt_f, &r_fail).unwrap();
+        drop(ckpt_f);
+
+        // Round 2: retry_failed skips t_kept, retries t_fail starting at attempt_offset=1,
+        // and attaches Round 1's Attempt 0 failure as rejected.
+        let (mut ckpt_map, retry_seeds) = prepare_ckpt_for_run(&ckpt_path, false, true).unwrap();
+        assert!(ckpt_map.contains_key(t_kept.id));
+        assert!(!ckpt_map.contains_key(t_fail.id));
+
+        let tasks = [t_kept, t_fail];
+        let mut called_ids = Vec::new();
+        let mut seen_attempt_indices = Vec::new();
+        for t in &tasks {
+            if ckpt_map.contains_key(t.id) {
+                continue;
+            }
+            called_ids.push(t.id);
+            let (offset, seed_rej) = retry_seeds.get(t.id).cloned().unwrap_or_default();
+            let rec = distill_single_task_core(
+                t,
+                "Qwen/Qwen3.5-2B",
+                2,
+                offset,
+                seed_rej,
+                false,
+                900,
+                false,
+                false,
+                None,
+                1042,
+                &firewall,
+                |attempt_idx, _seed| {
+                    seen_attempt_indices.push(attempt_idx);
+                    Ok("<think>\n\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }\n```".to_string())
+                },
+            )
+            .unwrap();
+            ckpt_map.insert(rec.task_id.clone(), rec);
+        }
+        assert_eq!(
+            called_ids,
+            vec![t_fail.id],
+            "kept task must not be resampled"
+        );
+        assert_eq!(
+            seen_attempt_indices,
+            vec![1],
+            "Round 2 must start at attempt_offset=1"
+        );
+        let updated = &ckpt_map[t_fail.id];
+        assert_eq!(updated.status, CkptStatus::Kept);
+        assert_eq!(updated.winning_attempt, Some(1));
+        let row = updated.row.as_ref().unwrap();
+        assert!(row["rejected"].as_str().unwrap().contains("bad"));
+        assert_eq!(row["rejected_attempt_index"], 0);
+        assert_eq!(row["rejected_failure_class"], "compile_fail");
     }
 }

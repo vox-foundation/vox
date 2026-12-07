@@ -82,7 +82,41 @@ pub enum LoadError {
         expected: String,
         found: String,
     },
+    /// The installed plugin dylib in the plugins directory has a different
+    /// SHA3-256 than the freshly built `target/release/` artifact in this workspace.
+    #[error("{0}")]
+    StaleWorkspaceArtifact(StaleWorkspaceArtifactError),
 }
+
+/// Fail-closed drift error when the installed code plugin dylib lags the workspace release build.
+#[derive(Debug, Clone)]
+pub struct StaleWorkspaceArtifactError {
+    pub plugin_id: String,
+    pub installed_path: PathBuf,
+    pub installed_sha3: String,
+    pub workspace_build_path: PathBuf,
+    pub workspace_build_sha3: String,
+}
+
+impl std::fmt::Display for StaleWorkspaceArtifactError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "installed '{id}' plugin is stale vs local workspace release build:\n  \
+             installed: {} (sha3-256: {})\n  \
+             workspace: {} (sha3-256: {})\n\n\
+             Sync the local plugin & Plugin.toml artifacts-sha3 with:\n  \
+             target/release/vox-ml-cli mens sync-local-plugin --plugin {id}",
+            self.installed_path.display(),
+            self.installed_sha3,
+            self.workspace_build_path.display(),
+            self.workspace_build_sha3,
+            id = self.plugin_id,
+        )
+    }
+}
+
+impl std::error::Error for StaleWorkspaceArtifactError {}
 
 #[derive(Debug, Error)]
 #[error("plugin '{id}' has ABI version {plugin_abi}, host supports {host_abi_min}..={host_abi}")]

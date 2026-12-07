@@ -205,7 +205,7 @@ export function PublicationsView({ pushToast }: SurfaceDecoratorProps) {
       <RomanSurfaceHeader
         domainTag="KNOWLEDGE · PUBLICATIONS"
         title="Publication Classification, 7-Stage Control & arXiv.org Ledger"
-        subtitle="Classify scholarly tier and arXiv subject taxonomy, autofill zero-stub IMRaD manuscripts and BibTeX, verify 12-point readiness gates, and advance manuscripts across all 7 lifecycle stages."
+        subtitle="Classify scholarly tier and arXiv subject taxonomy, autofill zero-stub Structured Manuscript drafts and BibTeX, verify 12-point readiness gates, and advance manuscripts across all 7 lifecycle stages."
         waxSealBadge={arxivReadyCount > 0 ? `${arxivReadyCount} ARXIV READY` : 'ARCHIVAL LEDGER'}
         icon={<Icon.book className="size-5 text-[#F3E5AB]" />}
         gauges={[
@@ -224,7 +224,7 @@ export function PublicationsView({ pushToast }: SurfaceDecoratorProps) {
             valueText: `${arxivReadyCount}`,
             ratio: manifests.length > 0 ? arxivReadyCount / manifests.length : 0,
             tone: 'emerald',
-            purpose: 'Manifests meeting full IMRaD and BibTeX arXiv readiness',
+            purpose: 'Manifests meeting full Structured Manuscript and BibTeX arXiv readiness',
             actionHint: 'Click to view populated lifecycle stages',
             active: stageFilter === 'populated',
             onClick: () => setStageFilter((f) => (f === 'populated' ? 'all' : 'populated')),
@@ -370,16 +370,16 @@ export function PublicationsView({ pushToast }: SurfaceDecoratorProps) {
                             {m.publication_id}
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-1">
-                            <span className="rounded border border-border-strong bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] text-text-secondary">
+                            <span className="rounded-md border border-border-strong bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] text-text-secondary">
                               {m.candidate_class ?? m.content_type}
                             </span>
                             {cat && (
-                              <span className="rounded border border-(--color-gold-500)/45 bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] text-text-primary">
+                              <span className="rounded-md border border-(--color-gold-500)/45 bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] text-text-primary">
                                 {cat}
                               </span>
                             )}
                             {typeof score === 'number' && (
-                              <span className="rounded border border-(--color-status-pass)/40 bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] text-(--color-status-pass)">
+                              <span className="rounded-md border border-(--color-status-pass)/40 bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] text-(--color-status-pass)">
                                 {score}%
                               </span>
                             )}
@@ -430,7 +430,7 @@ export function PublicationsView({ pushToast }: SurfaceDecoratorProps) {
                   <RomanWaxSealBadge label="main.tex + .bib" tone="gold" />
                 </div>
                 <p className="mt-2 font-serif text-xs leading-relaxed text-text-secondary">
-                  Autofill IMRaD sections grounded in calibrated claim evidence (<code className="font-mono font-semibold text-text-primary">95% CI</code>) and packaged into validated <code className="font-mono font-semibold text-text-primary">.tar.gz</code> bundles.
+                  Autofill Structured Manuscript sections grounded in calibrated claim evidence (<code className="font-mono font-semibold text-text-primary">95% CI</code>) and packaged into validated <code className="font-mono font-semibold text-text-primary">.tar.gz</code> bundles.
                 </p>
               </div>
               <div className="vox-recessed-tablet min-w-0 p-3.5">
@@ -593,7 +593,7 @@ function PublicationDetail({
       await onManifestMutated();
       toastOk(
         pushToast,
-        autofillImrad ? 'IMRaD sections & classification saved' : 'Classification saved',
+        autofillImrad ? 'Structured Manuscript sections & classification saved' : 'Classification saved',
         `${report.arxiv_primary_category} · ${report.readiness_score}% arXiv ready`,
       );
     } catch (err) {
@@ -689,7 +689,7 @@ function PublicationDetail({
               } catch (err) {
                 pushToast({
                   tone: 'warn',
-                  title: 'IMRaD preview failed',
+                  title: 'Structured Manuscript preview failed',
                   body: sanitizeErrorForToast(err),
                   cause: 'backend-error',
                 });
@@ -699,7 +699,7 @@ function PublicationDetail({
             }}
             className="inline-flex h-8 items-center rounded-lg border border-brass/45 bg-bg-elevated px-3 text-xs font-medium text-text-primary transition-colors hover:border-brass disabled:opacity-40"
           >
-            Preview IMRaD
+            Preview Structured Manuscript
           </button>
           <button
             type="button"
@@ -945,7 +945,7 @@ function PublicationDetail({
             onClick={() => handleSaveClassification(true)}
             className="inline-flex h-8 items-center rounded-lg border border-(--color-status-pass)/50 bg-bg-elevated px-3 text-xs font-medium text-(--color-status-pass) transition-colors hover:border-(--color-status-pass) disabled:opacity-40"
           >
-            Autofill Scientific IMRaD (0-Stub LaTeX)
+            Autofill Structured Manuscript (0-Stub LaTeX)
           </button>
         </div>
       </div>
@@ -968,7 +968,7 @@ function PublicationDetail({
           {PUBLICATION_STAGES.map((s, i) => (
             <React.Fragment key={s}>
               <span
-                className={`rounded px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider ${
+                className={`rounded-md px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider ${
                   i <= resolvedStageIdx
                     ? 'border border-(--color-gold-500)/60 bg-bg-elevated font-semibold text-text-primary'
                     : 'border border-border-strong bg-bg-surface text-text-muted'
@@ -1021,7 +1021,7 @@ function PublicationDetail({
               {readiness.checks.map((chk) => (
                 <li
                   key={chk.id}
-                  className="flex items-start justify-between gap-2 rounded border border-border-strong bg-bg-surface px-2.5 py-1.5 text-[11px]"
+                  className="flex items-start justify-between gap-2 rounded-md border border-border-strong bg-bg-surface px-2.5 py-1.5 text-[11px]"
                 >
                   <div className="min-w-0">
                     <div className="font-semibold text-text-primary">{chk.label}</div>
@@ -1054,7 +1054,7 @@ function PublicationDetail({
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Artifact preview tabs">
               {(
                 [
-                  ['imrad', 'IMRaD Markdown'],
+                  ['imrad', 'Structured Manuscript Markdown'],
                   ['latex', 'main.tex'],
                   ['bibtex', 'references.bib'],
                   ['metadata', 'arxiv-metadata.json'],
@@ -1170,7 +1170,7 @@ function PublicationDetail({
                   venue.recommended_venues.map((v) => (
                     <span
                       key={v}
-                      className="rounded border border-(--color-gold-500)/45 bg-bg-elevated px-2 py-0.5 font-mono text-[11px] text-text-primary"
+                      className="rounded-md border border-(--color-gold-500)/45 bg-bg-elevated px-2 py-0.5 font-mono text-[11px] text-text-primary"
                     >
                       {v}
                     </span>
@@ -1209,7 +1209,7 @@ function PublicationDetail({
                 Reply window enforces pre-archival peer objection time; Atlas gate requires multi-provider replayability benchmarks.
               </p>
               {!venue.critic_allowed && (
-                <div className="rounded border border-(--color-status-warn)/35 bg-bg-elevated p-2 text-xs text-(--color-status-warn)">
+                <div className="rounded-md border border-(--color-status-warn)/35 bg-bg-elevated p-2 text-xs text-(--color-status-warn)">
                   Venue forbids LLM-critic approvals — add a second human approver.
                 </div>
               )}

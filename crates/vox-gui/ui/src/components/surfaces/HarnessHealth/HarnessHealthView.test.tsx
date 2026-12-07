@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 vi.mock('../../../transport', () => ({
   voxTransport: {
     harnessEvalHistory: vi.fn(),
     harnessEvalRegressions: vi.fn(),
+    executeCommand: vi.fn(),
   },
 }));
 
@@ -21,7 +22,13 @@ describe('HarnessHealthView', () => {
   beforeEach(() => {
     vi.mocked(voxTransport.harnessEvalHistory).mockReset();
     vi.mocked(voxTransport.harnessEvalRegressions).mockReset();
+    vi.mocked(voxTransport.executeCommand).mockReset();
     vi.mocked(voxTransport.harnessEvalRegressions).mockResolvedValue([]);
+    vi.mocked(voxTransport.executeCommand).mockResolvedValue({
+      exit_code: 0,
+      stdout: 'gatehouse ok',
+      stderr: '',
+    });
   });
 
   it('renders recent runs from harness_eval_history', async () => {
@@ -95,5 +102,32 @@ describe('HarnessHealthView', () => {
       expect(screen.getByText(/pass rate dropped from 100.0% to 50.0%/i)).toBeInTheDocument();
     });
     expect(screen.getByText('crates/vox-orchestrator/src/runtime.rs')).toBeInTheDocument();
+  });
+
+  it('switches to Code Audits and Session Learning tabs with isolated output and vox learner run', async () => {
+    vi.mocked(voxTransport.harnessEvalHistory).mockResolvedValue([]);
+    vi.mocked(voxTransport.executeCommand)
+      .mockResolvedValueOnce({ exit_code: 0, stdout: 'code audit clean', stderr: '' })
+      .mockResolvedValueOnce({ exit_code: 0, stdout: 'learner snapshot sealed', stderr: '' });
+
+    renderWithClient(<HarnessHealthView />);
+    await screen.findByRole('heading', { level: 2, name: 'No harness eval runs yet' });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Code Audits & CI' }));
+    fireEvent.click(screen.getByRole('button', { name: /Code Policy Audit/i }));
+    await waitFor(() => {
+      expect(voxTransport.executeCommand).toHaveBeenCalledWith(['audit', 'code'], { __argv: [] });
+    });
+    expect(screen.getByLabelText('Gatehouse audit command output').textContent).toContain('code audit clean');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Session Learning' }));
+    expect(screen.getByLabelText('Gatehouse learner command output').textContent).not.toContain('code audit clean');
+    fireEvent.click(screen.getByRole('button', { name: 'Run Trajectory Compaction' }));
+    await waitFor(() => {
+      expect(voxTransport.executeCommand).toHaveBeenCalledWith(['learner', 'run'], {
+        __argv: ['--repo-root', '.', '--snapshot-id', 'session-7d'],
+      });
+    });
+    expect(screen.getByLabelText('Gatehouse learner command output').textContent).toContain('learner snapshot sealed');
   });
 });

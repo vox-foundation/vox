@@ -1,6 +1,6 @@
 import React from 'react';
 import type { HarnessTierId, RiverSnapshot } from './riverTypes';
-import { RomanTooltip, RomanBrassGauge, RomanMedallion } from '../../ui/RomanTooltip';
+import { RomanTooltip, RomanBrassGauge } from '../../ui/RomanTooltip';
 import { Icon } from '../../ui/Icons';
 
 export interface WaveformTierStripProps {
@@ -64,7 +64,7 @@ export function WaveformTierStrip({
   return (
     <div
       data-testid="harness-waveform-tier-strip"
-      className="@container space-y-1.5 rounded-xl border border-[#C59B27]/40 bg-bg-surface p-2 font-mono text-[11px] text-text-primary shadow-sm"
+      className="@container space-y-1.5 rounded-xl border border-border-subtle bg-bg-surface p-2 font-mono text-[11px] text-text-primary shadow-xs"
     >
       {/* Top Row: 3 Symmetrical Roman Brass Dial Gauges (Concept Art Option B) + Live Waveform */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-1.5">
@@ -129,11 +129,9 @@ export function WaveformTierStrip({
           </div>
 
           <div className="flex items-center gap-2 rounded-lg border border-border-subtle bg-bg-elevated px-2.5 py-1">
-            <RomanMedallion size="sm">
-              <Icon.romanColumn className="size-3 text-brass" />
-            </RomanMedallion>
+            <Icon.romanColumn className="size-3.5 text-brass shrink-0" aria-hidden="true" />
             <div>
-              <div className="text-[9px] font-serif uppercase tracking-wider text-text-secondary">
+              <div className="text-[9px] font-mono uppercase tracking-wider text-text-secondary">
                 AGENTS
               </div>
               <div className="text-xs font-semibold text-text-primary">
@@ -162,37 +160,31 @@ export function WaveformTierStrip({
               disabled={!isInteractive}
               data-testid={`tier-card-${tier.tierId}`}
               onClick={isInteractive ? () => onSelectTier!(tier.tierId) : undefined}
-              style={{
-                backgroundImage:
-                  "linear-gradient(180deg, rgba(248, 243, 232, 0.96) 0%, rgba(235, 226, 208, 0.94) 100%), url('/assets/romanesque/travertine-parchment-tablet.jpg')",
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-              }}
-              className={`vox-marble-tablet flex w-full flex-col items-start justify-between rounded-lg border-2 border-[#C59B27]/85 p-2 text-left text-[#1C140C] transition shadow-[0_6px_16px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.92)] ${
-                focusedTier === tier.tierId ? 'ring-2 ring-[#8C6825]' : ''
+              className={`flex w-full flex-col items-start justify-between rounded-lg border border-border-subtle bg-bg-elevated/90 p-2 text-left text-text-primary transition shadow-2xs ${
+                focusedTier === tier.tierId ? 'ring-1 ring-accent-default border-accent-default' : ''
               } ${
                 isInteractive
-                  ? 'cursor-pointer hover:border-[#8C6825] hover:shadow-[0_4px_16px_rgba(212,175,55,0.35)]'
+                  ? 'cursor-pointer hover:border-accent-default'
                   : 'cursor-default'
               }`}
             >
               <div className="flex w-full items-center justify-between gap-1">
-                <span className="font-serif text-[11px] font-bold tracking-wide text-[#1C140C]">
+                <span className="font-display text-[11px] font-bold tracking-wide text-text-primary">
                   {meta.plainTitle}
                 </span>
-                <span className="rounded border border-[#8C6825] bg-bg-elevated px-1.5 py-0.5 text-[9px] font-mono text-text-primary">
+                <span className="rounded border border-border-subtle bg-bg-surface px-1.5 py-0.5 text-[9px] font-mono text-text-primary">
                   {tier.latencySlo}
                 </span>
               </div>
-              <div className="mt-0.5 text-[8.5px] font-mono font-semibold uppercase tracking-wider text-[#5C441E]">
+              <div className="mt-0.5 text-[8.5px] font-mono font-semibold uppercase tracking-wider text-text-muted">
                 {tier.title}
               </div>
-              <div className="mt-0.5 truncate w-full text-[11px] font-bold text-[#1C140C]">
+              <div className="mt-0.5 truncate w-full text-[11px] font-bold text-text-primary">
                 {tier.modelLabel}
               </div>
               <div className="mt-0.5 flex w-full items-center justify-between text-[9px]">
-                <span className="truncate font-semibold text-[#6B5125]">{tier.badge}</span>
-                <span className="shrink-0 font-bold text-[#4D5D1E]">{tier.tokenDeltaLabel}</span>
+                <span className="truncate font-semibold text-text-secondary">{tier.badge}</span>
+                <span className="shrink-0 font-bold text-status-pass">{tier.tokenDeltaLabel}</span>
               </div>
             </button>
           );

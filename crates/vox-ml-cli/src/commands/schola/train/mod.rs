@@ -12,7 +12,7 @@ pub use run_train::run_train;
 pub use spawn::spawn_train_with_log;
 
 /// Per-invocation switches for `vox mens train` that are not training knobs.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct TrainRunOpts {
     /// Resolve and print the run, then return before the base-model download
     /// (no weights loaded, nothing written to the output directory).
@@ -29,4 +29,12 @@ pub struct TrainRunOpts {
     pub token_normalized_grad_accum: bool,
     /// `--sequence-packing`: pack sequences with block-diagonal causal masks & RoPE reset.
     pub sequence_packing: bool,
+    /// Optional domain-profile system prompt file resolved via `--domain`.
+    pub system_prompt_path: Option<std::path::PathBuf>,
+    /// Optional AdamW weight decay resolved via `--domain`.
+    pub weight_decay: Option<f64>,
+    /// Optional global gradient norm clip threshold resolved via `--domain`.
+    pub max_grad_norm: Option<f64>,
+    /// `--orpo-lambda`: monolithic ORPO odds-ratio loss weight (0.0 disables ORPO).
+    pub orpo_lambda: Option<f64>,
 }

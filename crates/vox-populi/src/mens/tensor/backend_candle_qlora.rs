@@ -72,6 +72,8 @@ impl TrainingBackend for CandleQloraBackend {
 
         let plugin_id =
             super::backend_select::select_mens_backend(device_kind, &vox_plugin_host::probe());
+        vox_plugin_host::verify_installed_plugin_matches_workspace_build(plugin_id)
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
         let loaded = vox_plugin_host::load_code_plugin(&registry, plugin_id).map_err(|e| {
             let hint = if super::backend_select::has_prebuilt_artifact(plugin_id) {
                 format!("Install it with: vox plugin install {plugin_id}")

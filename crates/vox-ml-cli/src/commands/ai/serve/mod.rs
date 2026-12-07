@@ -73,7 +73,26 @@ pub fn run_serve(config: &ServeConfig) -> Result<()> {
         );
     }
 
-    let model_size = std::fs::metadata(&config.model_path)?.len();
+    let model_size = if config.model_path.is_dir() {
+        [
+            "candle_qlora_adapter.safetensors",
+            "merged.safetensors",
+            "model.safetensors",
+            "model.safetensors.index.json",
+        ]
+        .iter()
+        .map(|f| config.model_path.join(f))
+        .find(|p| p.is_file())
+        .and_then(|p| std::fs::metadata(p).ok())
+        .map(|m| m.len())
+        .unwrap_or_else(|| {
+            std::fs::metadata(&config.model_path)
+                .map(|m| m.len())
+                .unwrap_or(0)
+        })
+    } else {
+        std::fs::metadata(&config.model_path)?.len()
+    };
     eprintln!(
         "  Model:       {} ({:.1} MB)",
         config.model_path.display(),
@@ -88,6 +107,68 @@ pub fn run_serve(config: &ServeConfig) -> Result<()> {
     run_serve_inner(config)
 }
 
+#[cfg_attr(not(feature = "execution-api"), allow(dead_code))]
+fn resolve_serve_run_dir_for_path(model_path: &std::path::Path) -> &std::path::Path {
+    if model_path.is_dir() {
+        model_path
+    } else {
+        model_path.parent().unwrap_or(std::path::Path::new("."))
+    }
+}
+
+#[cfg_attr(not(feature = "execution-api"), allow(dead_code))]
+fn validate_serve_checkpoint(model_path: &std::path::Path) -> Result<&std::path::Path> {
+    use vox_populi::mens::tensor::manifest::{
+        ArchParams, CheckpointKind, validate_checkpoint_manifest,
+    };
+
+    let run_dir = resolve_serve_run_dir_for_path(model_path);
+    let arch = ArchParams::from_manifest(run_dir)?;
+    let kind = if run_dir.join("candle_qlora_adapter.safetensors").is_file() {
+        Some(CheckpointKind::Lora)
+    } else if run_dir.join("merged.safetensors").is_file() {
+        Some(CheckpointKind::Merged)
+    } else {
+        None
+    };
+    validate_checkpoint_manifest(model_path, run_dir, arch.to_validate_params(kind))?;
+    Ok(run_dir)
+}
+
+#[cfg_attr(not(feature = "execution-api"), allow(dead_code))]
+fn derive_served_model_name(model_path: &std::path::Path) -> String {
+    if model_path
+        .parent()
+        .and_then(|p| p.file_name())
+        .and_then(|s| s.to_str())
+        == Some("snapshots")
+        && let Some(models_dir) = model_path
+            .parent()
+            .and_then(|p| p.parent())
+            .and_then(|p| p.file_name())
+            .and_then(|s| s.to_str())
+        && models_dir.starts_with("models--")
+        && let Some(repo) = models_dir
+            .strip_prefix("models--")
+            .and_then(|rest| rest.split_once("--"))
+            .map(|(_, r)| r)
+        && !repo.is_empty()
+    {
+        return repo.to_ascii_lowercase();
+    }
+    if model_path.is_dir()
+        && let Some(name) = model_path.file_name().and_then(|s| s.to_str())
+        && !name.is_empty()
+    {
+        return name.to_string();
+    }
+    model_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("vox-ml-cli-model")
+        .to_string()
+}
+
 #[cfg(feature = "execution-api")]
 #[cfg_attr(not(feature = "execution-api"), allow(dead_code))]
 fn run_serve_inner(config: &ServeConfig) -> Result<()> {
@@ -97,28 +178,9 @@ fn run_serve_inner(config: &ServeConfig) -> Result<()> {
 
     use owo_colors::OwoColorize;
 
-    let run_dir = config
-        .model_path
-        .parent()
-        .unwrap_or(std::path::Path::new("."));
+    let run_dir = validate_serve_checkpoint(&config.model_path)?;
 
-    let arch = vox_populi::mens::tensor::manifest::ArchParams::from_manifest(run_dir)?;
-    if let Err(e) = vox_populi::mens::tensor::manifest::validate_checkpoint_manifest(
-        &config.model_path,
-        run_dir,
-        arch.to_validate_params(Some(
-            vox_populi::mens::tensor::manifest::CheckpointKind::Lora,
-        )),
-    ) {
-        anyhow::bail!("{e}");
-    }
-
-    let model_name = config
-        .model_path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("vox-ml-cli-model")
-        .to_string();
+    let model_name = derive_served_model_name(&config.model_path);
 
     let system_prompt = config
         .system_prompt
@@ -399,5 +461,76 @@ mod tests {
             msg.contains("not found"),
             "error should mention 'not found': {msg}"
         );
+    }
+
+    #[test]
+    fn validate_serve_checkpoint_reads_manifest_from_directory_and_accepts_hf_base() {
+        let tmp = tempfile::TempDir::new().expect("tempdir");
+
+        // 1. Fine-tuned MENS run directory with non-default arch in training_manifest.json.
+        let lora_dir = tmp.path().join("qwen3.5-2b");
+        std::fs::create_dir_all(&lora_dir).unwrap();
+        std::fs::write(
+            lora_dir.join("candle_qlora_adapter.safetensors"),
+            vec![0u8; 512],
+        )
+        .unwrap();
+        std::fs::write(
+            lora_dir.join("training_manifest.json"),
+            r#"{"vocab_size":248320,"d_model":2048,"n_heads":16,"n_layers":24,"base_model":"Qwen/Qwen3.5-2B","tokenizer_path":null,"train_file":"train.jsonl","rank":16,"alpha":32.0,"seq_len":1024,"epochs":1,"run_id":null,"git_sha":null,"device_profile":null}"#,
+        )
+        .unwrap();
+        let resolved = validate_serve_checkpoint(&lora_dir).expect("LoRA run dir must validate");
+        assert_eq!(resolved, lora_dir.as_path());
+
+        // 2. Raw HF base model directory with model.safetensors and no training_manifest.json.
+        let hf_single = tmp.path().join("hf-single");
+        std::fs::create_dir_all(&hf_single).unwrap();
+        std::fs::write(hf_single.join("model.safetensors"), vec![0u8; 512]).unwrap();
+        let resolved_single =
+            validate_serve_checkpoint(&hf_single).expect("HF single safetensors dir must validate");
+        assert_eq!(resolved_single, hf_single.as_path());
+
+        // 3. Sharded HF base model directory with model.safetensors.index.json + shard.
+        let hf_sharded = tmp.path().join("hf-sharded");
+        std::fs::create_dir_all(&hf_sharded).unwrap();
+        std::fs::write(
+            hf_sharded.join("model.safetensors.index.json"),
+            r#"{"weight_map":{"w":"model-00001-of-00001.safetensors"}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            hf_sharded.join("model-00001-of-00001.safetensors"),
+            vec![0u8; 512],
+        )
+        .unwrap();
+        let resolved_sharded =
+            validate_serve_checkpoint(&hf_sharded).expect("HF sharded index dir must validate");
+        assert_eq!(resolved_sharded, hf_sharded.as_path());
+    }
+
+    #[test]
+    fn derive_served_model_name_preserves_dots_and_hf_repo_names() {
+        let tmp = tempfile::TempDir::new().expect("tempdir");
+
+        let run_dir = tmp.path().join("qwen3.5-2b");
+        std::fs::create_dir_all(&run_dir).unwrap();
+        assert_eq!(derive_served_model_name(&run_dir), "qwen3.5-2b");
+
+        let hf_snap = tmp
+            .path()
+            .join("models--Qwen--Qwen3.5-0.8B")
+            .join("snapshots")
+            .join("2fc06364715b967f1860aea9cf38778875588b17");
+        std::fs::create_dir_all(&hf_snap).unwrap();
+        assert_eq!(derive_served_model_name(&hf_snap), "qwen3.5-0.8b");
+
+        let hf_double_dash = tmp
+            .path()
+            .join("models--org--foo--bar")
+            .join("snapshots")
+            .join("rev1");
+        std::fs::create_dir_all(&hf_double_dash).unwrap();
+        assert_eq!(derive_served_model_name(&hf_double_dash), "foo--bar");
     }
 }

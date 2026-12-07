@@ -240,16 +240,16 @@ export function Dashboard({
       case 'stream':
         return (
           <div className={isAgentsTab ? 'h-full' : 'sr-only'}>
-            <Glass className="h-full p-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-3">
+            <Glass className="h-full min-w-0 p-5">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="font-display text-[18px] font-semibold tracking-tight text-text-primary">The Stream</h2>
-                    <span className="rounded-full border border-border-subtle bg-overlay-subtle px-2 py-0.5 font-mono text-[10px] text-text-muted">{stream.length} events</span>
+                    <span className="shrink-0 rounded-full border border-border-subtle bg-overlay-subtle px-2 py-0.5 font-mono text-[10px] text-text-muted">{stream.length} events</span>
                   </div>
                   <p className="mt-0.5 text-[11px] text-text-muted">Mission-control feed · live agent telemetry</p>
                 </div>
-                <div className="flex gap-1 rounded-lg border border-border-subtle bg-overlay-subtle p-1">
+                <div className="flex max-w-full flex-wrap gap-1 rounded-lg border border-border-subtle bg-overlay-subtle p-1">
                   {filters.map(f => (
                     <button
                       key={f}
@@ -282,13 +282,13 @@ export function Dashboard({
       case 'alerts':
         return (
           <div className={isAgentsTab ? 'h-full' : 'sr-only'}>
-            <Glass className="h-full p-5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Icon.alert className="size-4 text-amber-300" />
-                  <h2 className="font-display text-[14px] font-semibold tracking-wide text-text-primary">System · Telemetry & Alerts</h2>
+            <Glass className="h-full min-w-0 p-5">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Icon.alert className="size-4 shrink-0 text-amber-300" />
+                  <h2 className="min-w-0 font-display text-[14px] font-semibold tracking-wide text-text-primary">System · Telemetry &amp; Alerts</h2>
                 </div>
-                <span className="font-mono text-[10px] text-text-muted">{data.alerts.length} open</span>
+                <span className="shrink-0 font-mono text-[10px] text-text-muted">{data.alerts.length} open</span>
               </div>
               <div className="mt-3 flex flex-col gap-2">
                 {data.alerts.length === 0 ? (
@@ -305,10 +305,10 @@ export function Dashboard({
       case 'agents':
         return (
           <div className={isAgentsTab ? 'h-full' : 'sr-only'}>
-            <Glass className="h-full p-5">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-[14px] font-semibold tracking-wide text-text-primary">Active Agents</h2>
-                <span className="font-mono text-[10px] text-text-muted">{data.agents.length} shards</span>
+            <Glass className="h-full min-w-0 p-5">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <h2 className="min-w-0 font-display text-[14px] font-semibold tracking-wide text-text-primary">Active Agents</h2>
+                <span className="shrink-0 font-mono text-[10px] text-text-muted">{data.agents.length} shards</span>
               </div>
               <div className="mt-3 flex flex-col gap-2">
                 {data.agents.length === 0 ? (
@@ -479,7 +479,7 @@ export function Dashboard({
           <div className="flex items-center gap-2 min-w-0">
             <span className="size-2 rounded-full bg-[#8C6825] shrink-0" aria-hidden="true" />
             <p className="font-display text-[11px] font-bold uppercase tracking-wider text-[#1C140C] shrink-0">Mission Control</p>
-            <span className="text-[11px] font-medium text-[#4A381D] truncate">Dispatch new work or adjust posture in the Loquela composer.</span>
+            <span className="text-[11px] font-medium text-[#4A381D] truncate">Dispatch new work or adjust settings in the Chat composer.</span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {customizeMode && (
@@ -628,29 +628,17 @@ export function Dashboard({
       </div>
 
       {/* Workspace Architecture & Simulation Map (Plate 2 Romanesque Edition - immediately below KPI strip) */}
-      <div className="mx-5 mb-2.5 rounded-xl border-2 border-[#C59B27] bg-bg-surface shadow-[0_10px_28px_rgba(0,0,0,0.25)] overflow-hidden">
+      <div className="mx-4 mb-2 rounded-xl border border-border-subtle bg-bg-surface shadow-md overflow-hidden">
         <div
-          data-roman-frieze="true"
-          style={{
-            backgroundImage:
-              'linear-gradient(115deg, rgba(255,252,245,0) 35%, rgba(255,248,225,0.48) 50%, rgba(255,252,245,0) 65%), linear-gradient(90deg, rgba(246,240,229,0.88) 0%, rgba(238,229,212,0.74) 48%, rgba(246,240,229,0.88) 100%), url(/assets/romanesque/white-marble-frieze-banner.jpg)',
-            backgroundSize: '240% 100%, 100% 100%, cover',
-            backgroundPosition: 'center',
-          }}
-          className="vox-animate-marble-sheen flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-xs border-b-2 border-[#C59B27]"
+          className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-xs border-b border-border-subtle bg-bg-elevated/70"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <RomanMedallion active size="sm">
-              <Icon.romanColumn className="size-3.5 text-[#FFF8E7]" aria-hidden="true" />
-            </RomanMedallion>
-            <span className="font-display text-[11px] font-bold text-[#1C140C] uppercase tracking-[0.14em] truncate">
+            <Icon.romanColumn className="size-3.5 text-brass shrink-0" aria-hidden="true" />
+            <span className="font-display text-[11px] font-bold text-text-primary uppercase tracking-[0.12em] truncate">
               Workspace Architecture Map
             </span>
-            <span className="hidden sm:inline-block rounded border border-[#785312] bg-linear-to-b from-[#F2D67B] via-[#D4AF37] to-[#9A741C] px-2 py-0.5 font-display text-[9px] font-bold text-[#1A1205]">
-              Click any building or subsystem to navigate
-            </span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <RomanTooltip
               title="Execution Pipeline Cascade"
               purpose="Inspect the 3-tier model cascade and laminar task verification stream from code generation to gated merge."
@@ -660,7 +648,7 @@ export function Dashboard({
               <button
                 type="button"
                 onClick={() => onNavigate?.('vox-harness-river')}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#5B6B24] bg-bg-elevated px-2.5 py-1 font-display text-[10px] uppercase tracking-wider text-text-primary transition hover:border-[#8FA339]"
+                className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-bg-surface px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary hover:border-accent-default transition"
               >
                 <Icon.aqueductArch className="size-3" aria-hidden="true" />
                 <span>Pipeline Cascade</span>
@@ -675,9 +663,9 @@ export function Dashboard({
               <button
                 type="button"
                 onClick={() => onNavigate?.('vox-Ludus-view')}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#D4AF37]/60 bg-bg-elevated px-2.5 py-1 font-display text-[10px] font-semibold uppercase tracking-wider text-text-primary transition hover:border-[#D4AF37]"
+                className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-bg-surface px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary hover:border-accent-default transition"
               >
-                <Icon.astrolabeRadar className="size-3 text-brass" aria-hidden="true" />
+                <Icon.astrolabeRadar className="size-3" aria-hidden="true" />
                 <span>Full-Screen Map</span>
               </button>
             </RomanTooltip>
@@ -690,7 +678,7 @@ export function Dashboard({
               <button
                 type="button"
                 onClick={() => setSandboxCollapsed(!sandboxCollapsed)}
-                className="rounded-md border border-[#D4AF37]/30 bg-bg-elevated px-2.5 py-1 font-display text-[10px] uppercase tracking-wider text-text-secondary hover:border-[#D4AF37] hover:text-text-primary"
+                className="rounded-md border border-border-subtle bg-bg-surface px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary hover:border-accent-default transition"
               >
                 {sandboxCollapsed ? 'Expand' : 'Collapse'}
               </button>
@@ -711,7 +699,7 @@ export function Dashboard({
         <div
           role="tablist"
           aria-label="Dashboard secondary panels"
-          className="flex items-center gap-1.5 border-b border-[#D4AF37]/25 pb-2"
+          className="flex flex-wrap items-center gap-1.5 border-b border-[#D4AF37]/25 pb-2"
         >
           <button
             type="button"

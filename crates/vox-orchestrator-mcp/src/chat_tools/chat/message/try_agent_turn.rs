@@ -125,15 +125,35 @@ pub(super) async fn try_run_agent_turn(
         // honored entirely: log it so it's debug-visible instead of vanishing
         // silently into an unrelated auto-selected fallback.
         Err(e) => {
-            if request_model_override.is_some() {
-                tracing::warn!(
-                    target: "vox_mcp::model_selection",
-                    pref = ?pref,
-                    error = %e,
-                    "user-supplied model pref failed to resolve; falling back to call_llm pipeline"
-                );
+            if tier.is_some_and(|t| t.trim().eq_ignore_ascii_case("local"))
+                && pref.is_none()
+                && let Ok(live_models) =
+                    crate::llm_bridge::providers::probe_vox_local_models(&state.http_client).await
+                && let Some(live_id) = live_models.first()
+                && let Some(spec) = crate::llm_bridge::sticky_mens_vox_local_spec(&format!(
+                    "mens/{}",
+                    live_id.trim_start_matches("mens/")
+                ))
+            {
+                crate::llm_bridge::McpModelChoice {
+                    model: spec,
+                    is_free: true,
+                    rationale: Some(format!(
+                        "Live VoxLocal model ({live_id}) resolved for tier=local"
+                    )),
+                    pinned: None,
+                }
+            } else {
+                if request_model_override.is_some() {
+                    tracing::warn!(
+                        target: "vox_mcp::model_selection",
+                        pref = ?pref,
+                        error = %e,
+                        "user-supplied model pref failed to resolve; falling back to call_llm pipeline"
+                    );
+                }
+                return None;
             }
-            return None;
         }
     };
 
@@ -147,10 +167,32 @@ pub(super) async fn try_run_agent_turn(
     // unreachable instead of failing on `127.0.0.1:11434/v1/chat/completions`.
     let local_probe_err: Option<String> = match choice.model.provider_type {
         vox_orchestrator::models::ProviderType::VoxLocal => {
-            crate::llm_bridge::providers::probe_vox_local_health(&state.http_client)
-                .await
-                .err()
-                .map(|e| e.message)
+            match crate::llm_bridge::providers::probe_vox_local_models(&state.http_client).await {
+                Ok(live_ids) => {
+                    if pref.is_none() && choice.pinned.is_none() && !live_ids.is_empty() {
+                        let current_stem = choice
+                            .model
+                            .id
+                            .trim()
+                            .trim_start_matches("mens/")
+                            .to_ascii_lowercase();
+                        let matches_live = live_ids.iter().any(|id| {
+                            id.trim().trim_start_matches("mens/").to_ascii_lowercase()
+                                == current_stem
+                        });
+                        if !matches_live {
+                            let live_stem = live_ids[0].trim().trim_start_matches("mens/");
+                            choice.model.id = format!("mens/{live_stem}");
+                            choice.model.canonical_slug = choice.model.id.clone();
+                            choice.rationale = Some(format!(
+                                "Aligned unpinned VoxLocal target to live served model ({live_stem})"
+                            ));
+                        }
+                    }
+                    None
+                }
+                Err(e) => Some(e.message),
+            }
         }
         vox_orchestrator::models::ProviderType::Ollama
         | vox_orchestrator::models::ProviderType::PopuliMesh
@@ -226,6 +268,10 @@ pub(super) async fn try_run_agent_turn(
     );
     let pinned = choice.pinned;
 
+    let stream_tokens = !matches!(
+        model.provider_type,
+        vox_orchestrator::models::ProviderType::VoxLocal
+    );
     let mut llm_config = super::super::agent_loop::model_spec_to_llm_config(&model)?;
     // Thread sampling overrides through on the mapped path exactly as the
     // `call_llm` fallback already does (via `temperature_override`/`top_p_override`
@@ -256,8 +302,8 @@ pub(super) async fn try_run_agent_turn(
         // arrive, carrying this turn's session_id so the GUI's
         // `resolveSessionForEvent` can route the frame straight to the
         // quick-chat bubble instead of only updating once the full reply is
-        // back.
-        true,
+        // back. Disable SSE streaming on unary `VoxLocal` (`vox mens serve`).
+        stream_tokens,
     ))
     .await
     {
@@ -456,17 +502,20 @@ pub(super) async fn execute_cognitive_profile_fallback(
     web_evidence_supplied: bool,
 ) -> Result<(String, String, u64, Option<String>, Vec<Value>), (crate::chat_hop::TurnOutcome, String)>
 {
-    let resolution_template = McpChatModelResolution {
-        allow_cheapest_fallback: profile == "fast",
-        complexity: match profile {
-            "reasoning" => 9,
-            "creative" => 7,
-            _ => 5,
+    let resolution_template = resolution_for_tier(
+        params.tier.as_deref(),
+        McpChatModelResolution {
+            allow_cheapest_fallback: profile == "fast",
+            complexity: match profile {
+                "reasoning" => 9,
+                "creative" => 7,
+                _ => 5,
+            },
+            web_evidence_supplied,
+            capability_prompt: Some(expanded_prompt.to_string()),
+            ..Default::default()
         },
-        web_evidence_supplied,
-        capability_prompt: Some(expanded_prompt.to_string()),
-        ..Default::default()
-    };
+    );
     let profile_complexity = resolution_template.complexity;
     match resolve_chat_llm_model(
         state,

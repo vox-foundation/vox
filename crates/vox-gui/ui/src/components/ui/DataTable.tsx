@@ -30,6 +30,7 @@ export interface DataTableProps<T> {
   loading?: boolean;
   getRowId: (row: T) => string;
   density?: 'compact' | 'default' | 'comfortable';
+  tableLayout?: 'auto' | 'fixed';
 }
 
 const DENSITY_CLASS = {
@@ -54,6 +55,7 @@ export function DataTable<T>({
   loading = false,
   getRowId,
   density = 'default',
+  tableLayout = 'auto',
 }: DataTableProps<T>) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
@@ -140,10 +142,10 @@ export function DataTable<T>({
   return (
     <div
       data-slot="data-table"
-      className="w-full overflow-x-auto rounded-xl border border-border-subtle bg-bg-surface/80 backdrop-blur-xl"
+      className="w-full min-w-0 overflow-x-auto rounded-xl border border-border-subtle bg-bg-surface/80 backdrop-blur-xl"
     >
       {selectable && selectedIds.size > 0 && (
-        <div className="flex items-center justify-between border-b border-border-subtle bg-brass/10 px-4 py-2 text-xs text-brass">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-brass/10 px-4 py-2 text-xs text-brass">
           <span>{selectedIds.size} rows selected</span>
           <div className="flex items-center gap-2">
             <Button size="xs" variant="primary" onClick={() => onRowAction?.(Array.from(selectedIds).join(','), 'bulk-pause')}>
@@ -155,7 +157,7 @@ export function DataTable<T>({
           </div>
         </div>
       )}
-      <table className="w-full border-collapse text-left">
+      <table className={cn('w-full border-collapse text-left', tableLayout === 'fixed' && 'table-fixed')}>
         <thead>
           <tr className="border-b border-border-subtle bg-overlay-subtle">
             {selectable && (
@@ -263,7 +265,7 @@ export function DataTable<T>({
                           </td>
                         )}
                         {columns.map((col) => (
-                          <td key={col.key} className={DENSITY_CLASS[density]}>
+                          <td key={col.key} className={cn('min-w-0', DENSITY_CLASS[density])}>
                             {col.render ? col.render(row) : record[col.key]}
                           </td>
                         ))}

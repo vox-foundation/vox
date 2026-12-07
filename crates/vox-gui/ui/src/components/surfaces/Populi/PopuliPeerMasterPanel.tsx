@@ -39,7 +39,7 @@ export function PopuliPeerMasterPanel({
               data-testid={`populi-filter-${f}`}
               aria-pressed={peerFilter === f}
               onClick={() => onPeerFilterChange(f)}
-              className={`rounded-md border px-2.5 py-1 font-display text-[10px] tracking-wider uppercase transition-colors ${
+              className={`rounded-md border px-2.5 py-1 font-display text-[11px] tracking-wider uppercase transition-colors ${
                 peerFilter === f
                   ? 'border-brass bg-brass/20 text-text-primary'
                   : 'border-border-subtle bg-bg-surface text-text-secondary hover:border-brass/45'
@@ -49,7 +49,7 @@ export function PopuliPeerMasterPanel({
             </button>
           ))}
         </div>
-        <span className="font-mono text-[10px] text-text-muted">
+        <span className="font-mono text-[11px] text-text-muted">
           {visibleNodes.length} visible | pending: {effectivePending ?? 'n/a'}
         </span>
       </div>
@@ -97,7 +97,7 @@ export function PopuliPeerMasterPanel({
                 </div>
                 <div className="flex items-center gap-2">
                   {node.vram_gb != null && (
-                    <span className="rounded border border-border-subtle bg-bg-surface px-2 py-0.5 font-mono text-[10px] text-text-secondary">
+                    <span className="rounded-md border border-border-subtle bg-bg-surface px-2 py-0.5 font-mono text-[11px] text-text-secondary">
                       {node.vram_gb} GB
                     </span>
                   )}
@@ -119,7 +119,7 @@ export function PopuliPeerMasterPanel({
       >
         <table className="w-full text-left text-xs">
           <thead>
-            <tr className="text-[10px] tracking-wider text-text-muted uppercase">
+            <tr className="text-[11px] tracking-wider text-text-muted uppercase">
               <th scope="col" className="px-2 py-1 font-display">
                 Node
               </th>

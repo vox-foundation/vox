@@ -15,21 +15,15 @@ export function BackendAvailability({ statuses }: { statuses: ProviderStatus[] }
   if (statuses.length === 0) return null;
   return (
     <Glass
-      style={{
-        backgroundImage:
-          'linear-gradient(180deg, rgba(248,243,233,0.95) 0%, rgba(235,224,205,0.94) 100%), url(/assets/romanesque/travertine-parchment-tablet.jpg)',
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }}
-      className="p-4 border-2 border-[#C59B27] text-[#1C140C] shadow-[0_6px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.9)]"
+      className="vox-recessed-tablet p-4 border-2 border-border-strong text-text-primary"
     >
-      <div className="flex items-center justify-between border-b border-[#9E7B2F]/45 pb-2">
-        <div className="font-display text-[11px] font-bold tracking-[0.2em] uppercase text-[#1C140C]">
+      <div className="flex items-center justify-between border-b border-border-strong/45 pb-2">
+        <div className="font-display text-[11px] font-bold tracking-[0.2em] uppercase text-text-primary">
           Backend availability
         </div>
         <RomanWaxSealBadge label="MONITORED" tone="gold" />
       </div>
-      <div role="list" className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+      <div role="list" className="mt-2.5 grid grid-cols-1 gap-2">
         {statuses.map(s => {
           const live = s.is_local ? s.local_reachable === true : s.key_present;
           const label = s.is_local

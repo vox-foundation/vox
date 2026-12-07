@@ -10,7 +10,7 @@ import { Icon } from '../../ui/Icons';
 import { VoxSelect } from '../../ui/Select';
 import { Sparkline } from '../../ui/Sparkline';
 import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
-import { RomanRotaryKnob } from '../../ui/RomanRotaryKnob';
+import { Slider } from '../../ui/Slider';
 import { renderHighlights, UnifiedHit, SearchResponse } from '../Search/searchHelpers';
 import { attachItemsFromHits, AttachItem } from '../../../lib/loquelaContext';
 import { MEMORY_RECALL_DEBOUNCE_MS } from '../../../config/constants';
@@ -153,7 +153,7 @@ function HitCard({
           data-testid={`expand-hit-${index}`}
           aria-expanded={expanded}
           onClick={e => { e.stopPropagation(); setExpanded(prev => !prev); }}
-          className="vox-brass-plaque-btn inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] transition-colors"
+          className="vox-brass-plaque-btn inline-flex h-7 items-center gap-1 rounded-sm px-2 text-[11px] transition-colors"
         >
           <span>{expanded ? 'Collapse' : 'Expand'}</span>
         </button>
@@ -164,7 +164,7 @@ function HitCard({
           data-testid={`research-hit-${index}`}
           title="Launch deep Research on this memory hit"
           onClick={e => { e.stopPropagation(); onResearchTopic(); }}
-          className="vox-brass-plaque-btn inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] transition-colors"
+          className="vox-brass-plaque-btn inline-flex h-7 items-center gap-1 rounded-sm px-2 text-[11px] transition-colors"
         >
           <Icon.search aria-hidden="true" className="size-3" />
           <span>Research</span>
@@ -175,7 +175,7 @@ function HitCard({
             data-slot="button"
             data-roman-plaque="true"
             onClick={e => { e.stopPropagation(); onOpen(); }}
-            className="vox-brass-plaque-btn inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] transition-colors"
+            className="vox-brass-plaque-btn inline-flex h-7 items-center gap-1 rounded-sm px-2 text-[11px] transition-colors"
           >
             <Icon.link aria-hidden="true" className="size-3" />
             <span>Open</span>
@@ -186,7 +186,7 @@ function HitCard({
           data-slot="button"
           data-roman-plaque="true"
           onClick={e => { e.stopPropagation(); onPin(); }}
-          className="vox-brass-plaque-btn inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] transition-colors"
+          className="vox-brass-plaque-btn inline-flex h-7 items-center gap-1 rounded-sm px-2 text-[11px] transition-colors"
         >
           <Icon.pin aria-hidden="true" className="size-3" />
           <span>Pin</span>
@@ -566,9 +566,9 @@ export function MemoryView({ pushToast, onAttachContext }: MemoryViewProps) {
       {/* Roman Bas-Relief Surface Header Frieze with Dual Chronometers & Central Coin Signet */}
       <RomanSurfaceHeader
         domainTag="KNOWLEDGE · MEMORY"
-        title="Codex Vector Shards & Context Ledger"
-        subtitle="Inspect persistent vector index shards, embedding density, and context retrieval telemetry."
-        waxSealBadge="CODEX SYNCED"
+        title="Knowledge Memory & Context"
+        subtitle="Inspect saved workspace context, vector recall, and memory index health."
+        waxSealBadge="INDEX SYNCED"
         icon={<Icon.memory className="size-5 text-text-primary" />}
         gauges={[
           {
@@ -680,7 +680,7 @@ export function MemoryView({ pushToast, onAttachContext }: MemoryViewProps) {
               onKeyDown={e => e.key === 'Enter' && recall()}
               aria-label="Recall query"
               placeholder="Recall… e.g. 'ed25519 invariants', 'checkpoint stall'"
-              className="h-8 min-w-[90px] flex-1 bg-transparent font-serif text-sm font-medium text-text-primary placeholder:text-text-muted outline-hidden"
+              className="h-8 min-w-[90px] flex-1 rounded-md bg-transparent font-serif text-sm font-medium text-text-primary placeholder:text-text-muted outline-hidden"
             />
           </div>
 
@@ -790,7 +790,7 @@ export function MemoryView({ pushToast, onAttachContext }: MemoryViewProps) {
               <div className="vox-recessed-tablet @3xl/surface:col-span-4 p-4 space-y-4">
                 <div className="flex flex-col items-center gap-1.5">
                   <h3 className="font-display text-xs font-bold uppercase tracking-[0.15em] text-text-primary text-center">
-                    Corpus Taxonomy &amp; HNSW Shards
+                    Knowledge Sources &amp; Shards
                   </h3>
                   <div className="vox-rule w-full" aria-hidden="true" />
                 </div>
@@ -835,25 +835,28 @@ export function MemoryView({ pushToast, onAttachContext }: MemoryViewProps) {
                   })}
                 </div>
 
-                {/* Physical Knurled Brass TOP-K Knob */}
                 <div
-                  className="vox-recessed-subwell rounded-xl p-3 space-y-2"
+                  className="rounded-lg border border-border-subtle bg-bg-elevated/65 p-3 space-y-2"
                   title="Top-K controls how many highest-ranking vector + lexical chunks merge into retrieval context; 8–15 balances precision vs token budget"
                 >
-                  <div className="flex items-center justify-around gap-3">
-                    <RomanRotaryKnob
-                      ariaLabel="Top-K retrieval depth"
-                      label="Top-K Depth"
-                      value={topK}
-                      min={1}
-                      max={50}
-                      step={1}
-                      detents={[5, 8, 15, 25, 50]}
-                      size="lg"
-                      formatValue={(v) => `${v} hits`}
-                      onValueChange={(v) => setTopK(v)}
-                    />
-                    <div className="flex flex-col items-end text-right gap-1">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-1 flex-col gap-1.5 min-w-0">
+                      <div className="flex items-center justify-between font-mono text-[11px] text-text-muted">
+                        <span className="uppercase tracking-wider font-semibold">Top-K Depth</span>
+                        <span className="font-semibold text-text-primary tabular-nums">{topK} hits</span>
+                      </div>
+                      <Slider
+                        ariaLabel="Top-K retrieval depth"
+                        min={1}
+                        max={50}
+                        step={1}
+                        value={[topK]}
+                        onValueChange={([v]) => {
+                          if (v !== undefined) setTopK(v);
+                        }}
+                      />
+                    </div>
+                    <div className="flex flex-col items-end text-right gap-0.5 shrink-0 border-l border-border-subtle pl-3">
                       <span className="font-display text-[11px] font-bold uppercase tracking-wider text-text-muted">
                         Vector Dim
                       </span>
@@ -956,7 +959,7 @@ export function MemoryView({ pushToast, onAttachContext }: MemoryViewProps) {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2.5">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <h2 className="font-display text-sm font-bold uppercase tracking-[0.14em] text-text-primary">
-                      Mnemosyne · Citations &amp; Codex Reader
+                      Citations &amp; Context Reader
                     </h2>
                     <span className="font-mono text-xs text-text-secondary">
                       {hits.length > 0 ? `${hits.length} matched hits` : `${(totalEntries ?? 0).toLocaleString()} indexed entries`}
@@ -1038,7 +1041,7 @@ export function MemoryView({ pushToast, onAttachContext }: MemoryViewProps) {
                         INVARIANT
                       </span>
                       <span className="font-display text-xs font-bold uppercase tracking-[0.12em] text-text-primary">
-                        Codex Specification · Hybrid HNSW &amp; RRF Grounding
+                        Hybrid Keyword &amp; Semantic Search
                       </span>
                     </div>
                     <span

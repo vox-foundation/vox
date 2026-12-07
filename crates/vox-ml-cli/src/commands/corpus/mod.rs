@@ -14,6 +14,7 @@ pub(crate) mod distill_rust_rft;
 pub(crate) mod gapfill_seeds;
 pub(crate) mod generate;
 mod rft;
+pub(crate) mod rust_spoke_mix;
 pub(crate) mod source_pool;
 mod stats;
 pub(crate) mod synth;
@@ -505,6 +506,8 @@ pub enum CorpusAction {
     },
     /// Distill verified Qwen CoT Rust trajectories (`v9.9`) via local Metal rejection sampling.
     DistillRustRft(distill_rust_rft::DistillRustRftArgs),
+    /// Combine on-policy RFT, base-greedy anchor, and ORPO pairs into a firewall/length-verified Rust mix (`v10.3`).
+    BuildRustSpokeMix(rust_spoke_mix::BuildRustSpokeMixArgs),
 }
 
 /// Execute the native training data extraction or validation logic.
@@ -1127,6 +1130,7 @@ pub async fn run(action: CorpusAction) -> Result<()> {
             Ok(())
         }
         CorpusAction::DistillRustRft(args) => distill_rust_rft::run_distill_rust_rft_cli(args),
+        CorpusAction::BuildRustSpokeMix(args) => rust_spoke_mix::run_build_rust_spoke_mix_cli(args),
     }
 }
 

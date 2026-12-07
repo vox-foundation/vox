@@ -434,6 +434,13 @@ fn resolve_mcp_chat_model_sync_inner(
             .iter()
             .all(|c| m.capabilities.supports(*c))
     };
+    let sticky_caps_ok = |m: &ModelSpec| {
+        required_capabilities.iter().all(|c| {
+            (*c == vox_orchestrator::models::Capability::SupportsWebSearch
+                && vox_orchestrator::route_policy::is_local_http_provider(&m.provider_type))
+                || m.capabilities.supports(*c)
+        })
+    };
     let preference = {
         let config_handle = orch.config_handle();
         vox_orchestrator::sync_lock::rw_read(&*config_handle).cost_preference
@@ -478,7 +485,7 @@ fn resolve_mcp_chat_model_sync_inner(
                         "Sticky MCP model uses Ollama but vox_populi::inference_PROFILE does not allow local Ollama HTTP; use desktop_ollama or lan_gateway, pick a cloud model, or clear the override (see docs/src/architecture/mobile-edge-ai-ssot.md).".into(),
                     );
                 }
-                if !caps_ok(&m) {
+                if !sticky_caps_ok(&m) {
                     return Err(
                         "Sticky MCP model does not satisfy inferred capability requirements for this prompt."
                             .into(),
@@ -492,7 +499,7 @@ fn resolve_mcp_chat_model_sync_inner(
             // skip supplemental catalog refresh). Synthesize VoxLocal so sticky
             // pins do not silently fall through to openrouter/auto.
             if let Some(m) = sticky_mens_vox_local_spec(id) {
-                if !caps_ok(&m) {
+                if !sticky_caps_ok(&m) {
                     return Err(
                         "Sticky MCP model does not satisfy inferred capability requirements for this prompt."
                             .into(),

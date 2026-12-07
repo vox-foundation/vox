@@ -321,9 +321,9 @@ pub(super) fn build_train_cfg(
         adapter_config: AdapterTrainingConfig {
             learning_rate: config.learning_rate,
             lr_schedule: LrSchedule::LinearWarmup { warmup_steps },
-            weight_decay: 0.01,
+            weight_decay: config.weight_decay.unwrap_or(0.01),
             gradient_accumulation_steps: config.grad_accum.max(1),
-            max_grad_norm: Some(1.0),
+            max_grad_norm: config.max_grad_norm.or(Some(1.0)),
         },
         num_epochs: config.epochs,
         use_paged_optimizer: false,
@@ -1339,6 +1339,17 @@ mod tests {
             !cfg.use_paged_optimizer,
             "paged optimizer skips clip_grad_norm entirely; must be disabled"
         );
+        assert!((cfg.adapter_config.weight_decay - 0.01).abs() < 1e-12);
+        assert_eq!(cfg.adapter_config.max_grad_norm, Some(1.0));
+
+        let custom = LoraTrainingConfig {
+            weight_decay: Some(0.05),
+            max_grad_norm: Some(0.5),
+            ..Default::default()
+        };
+        let custom_cfg = build_train_cfg(&custom, 10);
+        assert!((custom_cfg.adapter_config.weight_decay - 0.05).abs() < 1e-12);
+        assert_eq!(custom_cfg.adapter_config.max_grad_norm, Some(0.5));
     }
 
     /// The big frozen projection weights must load through a CPU-resident

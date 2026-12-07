@@ -248,7 +248,7 @@ export function AgentTurnContent({
     <div
       key={key}
       data-testid="term-proposed-command-card"
-      className="flex flex-wrap items-center justify-between gap-2 rounded border border-border-strong bg-bg-elevated p-2"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-strong bg-bg-elevated p-2"
     >
       <code data-terminal-mono="true" style={TERMINAL_MONO_STYLE} className="min-w-0 flex-1 break-all text-xs leading-[1.45] font-normal text-text-primary">
         {`$ ${cmd}`}
@@ -260,7 +260,7 @@ export function AgentTurnContent({
           data-testid={isRepairTurn ? 'term-proposed-fix-run' : 'term-proposed-cmd-run'}
           aria-label={isRepairTurn ? `Run Fix ${cmd}` : `Run Command ${cmd}`}
           onClick={(e) => { e.stopPropagation(); onRunProposedCommand?.(cmd); }}
-          className="h-6 gap-1 rounded border border-(--color-accent-default) bg-(--color-accent-default) px-2 py-1 text-[11px] font-semibold text-bg-base"
+          className="h-6 gap-1 rounded-lg border border-brass bg-brass px-2 py-1 text-[11px] font-semibold text-primary-foreground"
         >
           <Icon.play className="size-3" aria-hidden="true" />
           <span>{isRepairTurn ? 'Run Fix' : 'Run Command'}</span>
@@ -271,7 +271,7 @@ export function AgentTurnContent({
           data-testid={isRepairTurn ? 'term-proposed-fix-edit' : 'term-proposed-cmd-edit'}
           aria-label={`Edit in Prompt ${cmd}`}
           onClick={(e) => { e.stopPropagation(); onEditInPrompt?.(cmd); }}
-          className="h-6 gap-1 rounded border border-border-strong bg-bg-surface px-2 py-1 text-[11px] font-semibold text-text-primary"
+          className="h-6 gap-1 rounded-lg border border-border-strong bg-bg-surface px-2 py-1 text-[11px] font-semibold text-text-primary"
         >
           <Icon.edit className="size-3" aria-hidden="true" />
           <span>Edit in Prompt</span>
@@ -285,7 +285,7 @@ export function AgentTurnContent({
             e.stopPropagation();
             void navigator.clipboard?.writeText?.(cmd)?.catch(() => {});
           }}
-          className="h-6 rounded border border-border-subtle px-2 py-1 text-[11px] font-semibold text-text-secondary"
+          className="h-6 rounded-lg border border-border-subtle px-2 py-1 text-[11px] font-semibold text-text-secondary"
         >
           Copy
         </Button>
@@ -304,7 +304,7 @@ export function AgentTurnContent({
       {modelLabel ? (
         <span
           data-testid="term-agent-model-pill"
-          className="inline-flex items-center gap-1 self-start rounded border border-border-strong bg-bg-elevated px-2 py-1 text-[11px] leading-[1.25] font-semibold text-accent"
+          className="inline-flex items-center gap-1 self-start rounded-lg border border-border-strong bg-bg-elevated px-2 py-1 text-[11px] leading-[1.25] font-semibold text-brass"
         >
           <Icon.cpu className="size-3 shrink-0" aria-hidden="true" />
           <span>{modelLabel}</span>
@@ -331,7 +331,7 @@ export function AgentTurnContent({
               size="xs"
               variant="ghost"
               onClick={(e) => { e.stopPropagation(); onCancelAgentTurn(block); }}
-              className="h-6 gap-1 rounded border border-(--color-status-fail)/50 px-2 py-1 text-[11px] font-semibold text-(--color-status-fail)"
+              className="h-6 gap-1 rounded-lg border border-(--color-status-fail)/50 px-2 py-1 text-[11px] font-semibold text-(--color-status-fail)"
             >
               <Icon.stop className="size-3" aria-hidden="true" />
               <span>Stop Stream</span>
@@ -360,7 +360,7 @@ export function AgentTurnContent({
               data-testid="term-clavis-open-secrets"
               aria-label="Open Keys & Secrets in Settings"
               onClick={(e) => { e.stopPropagation(); openKeysAndSecrets(); }}
-              className="h-6 gap-1 rounded border border-(--color-accent-default) bg-(--color-accent-default) px-2 py-1 text-[11px] font-semibold text-bg-base"
+              className="h-6 gap-1 rounded-lg border border-brass bg-brass px-2 py-1 text-[11px] font-semibold text-primary-foreground"
             >
               <Icon.lockKeyhole className="size-3" aria-hidden="true" />
               <span>Open Keys &amp; Secrets</span>
@@ -375,7 +375,7 @@ export function AgentTurnContent({
                 if (onRunSecretsDoctor) onRunSecretsDoctor();
                 else onRunProposedCommand?.('vox secrets doctor');
               }}
-              className="h-6 gap-1 rounded border border-border-strong bg-bg-surface px-2 py-1 text-[11px] font-semibold text-text-primary"
+              className="h-6 gap-1 rounded-lg border border-border-strong bg-bg-surface px-2 py-1 text-[11px] font-semibold text-text-primary"
             >
               <Icon.terminal className="size-3" aria-hidden="true" />
               <span>Run Secrets Doctor</span>
@@ -405,7 +405,7 @@ export function AgentTurnContent({
         <div
           data-testid="term-agent-stream-error"
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded border border-(--color-status-fail) bg-bg-elevated p-2 text-xs text-(--color-status-fail)"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-(--color-status-fail) bg-bg-elevated p-2 text-xs text-(--color-status-fail)"
         >
           <span>{`Agent stream interrupted: ${streamErrorText}. Click Retry Agent Turn to request a fresh response.`}</span>
           {onRetryAgentTurn ? (
@@ -415,7 +415,7 @@ export function AgentTurnContent({
               data-testid="term-agent-retry"
               aria-label="Retry Agent Turn"
               onClick={(e) => { e.stopPropagation(); onRetryAgentTurn(block); }}
-              className="h-6 gap-1 rounded border border-border-strong bg-bg-surface px-2 py-1 text-[11px] font-semibold text-text-primary"
+              className="h-6 gap-1 rounded-lg border border-border-strong bg-bg-surface px-2 py-1 text-[11px] font-semibold text-text-primary"
             >
               <Icon.refresh className="size-3" aria-hidden="true" />
               <span>Retry Agent Turn</span>

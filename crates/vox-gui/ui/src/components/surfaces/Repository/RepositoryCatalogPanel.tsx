@@ -116,7 +116,7 @@ export function RepositoryCatalogPanel({
     <BentoCard
       span="full"
       data-testid="repo-catalog-panel"
-      className="gap-3 border-border-subtle bg-bg-surface p-3.5 @2xl/surface:p-4"
+      className="vox-recessed-console-frame gap-3 rounded-[14px] p-3.5 @2xl/surface:p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -151,16 +151,17 @@ export function RepositoryCatalogPanel({
                   : 'border-(--color-status-warn)/45 bg-(--color-status-warn)/12 text-(--color-status-warn)'
               }`}
             >
-              OpenWiki {wiki.page_count ?? 0}/{wiki.total_pages ?? 6}{' '}
+              Project Wiki {wiki.page_count ?? 0}/{wiki.total_pages ?? 6}{' '}
               {staleCount > 0 ? `· ${staleCount} stale` : wiki.initialized ? '· fresh' : '· uninit'}
             </span>
           )}
           <button
             type="button"
+            data-roman-plaque="true"
             data-testid="repo-catalog-refresh-btn"
             disabled={loading || busyAction !== null}
             onClick={() => void runCatalogAction('refresh', 'Refresh Repository Catalog')}
-            className="inline-flex items-center gap-1 rounded border border-border-subtle bg-bg-elevated px-2 py-1 font-mono text-[10px] text-text-primary hover:border-brass/50 disabled:opacity-50"
+            className="vox-brass-plaque-btn inline-flex h-8 items-center gap-1.5 rounded-lg px-3 font-display text-[11px] disabled:opacity-50"
           >
             <Icon.refresh className={`size-3 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             Refresh
@@ -229,23 +230,25 @@ export function RepositoryCatalogPanel({
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
+                        data-roman-plaque="true"
                         data-testid={`repo-switch-btn-${targetKey}`}
                         disabled={busyAction !== null}
                         onClick={() =>
                           void runCatalogAction('switch', `Switch to ${r.display_name}`, { target: targetKey })
                         }
-                        className="rounded border border-brass/50 bg-brass/15 px-2 py-0.5 font-mono text-[10px] text-text-primary hover:bg-brass/25 disabled:opacity-50"
+                        className="vox-brass-plaque-btn inline-flex h-7 items-center rounded-lg px-2.5 font-display text-[11px] disabled:opacity-50"
                       >
                         {isActive ? 'Active' : 'Switch'}
                       </button>
                       <button
                         type="button"
+                        data-roman-plaque="true"
                         data-testid={`repo-remove-btn-${targetKey}`}
                         disabled={busyAction !== null}
                         onClick={() =>
                           void runCatalogAction('remove', `Remove ${r.display_name}`, { target: targetKey })
                         }
-                        className="rounded border border-border-subtle bg-bg-elevated px-2 py-0.5 font-mono text-[10px] text-text-muted hover:text-(--color-status-error) disabled:opacity-50"
+                        className="vox-brass-plaque-btn inline-flex h-7 items-center rounded-lg px-2.5 font-display text-[11px] disabled:opacity-50"
                       >
                         Remove
                       </button>
@@ -267,18 +270,15 @@ export function RepositoryCatalogPanel({
             </span>
             <button
               type="button"
+              data-roman-plaque="true"
               data-testid="repo-access-mode-toggle"
               aria-pressed={readOnlyMode}
               onClick={() => setReadOnlyMode((v) => !v)}
-              className={`rounded border px-2 py-0.5 font-mono text-[10px] transition ${
-                readOnlyMode
-                  ? 'border-(--color-status-warn)/50 bg-(--color-status-warn)/12 text-(--color-status-warn)'
-                  : 'border-brass/50 bg-brass/15 text-text-primary'
-              }`}
+              className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-lg px-3 font-display text-[11px]"
             >
               {readOnlyMode
-                ? 'Mode: Zero-Footprint Read-Only'
-                : 'Mode: Two-Tier Hybrid (docs/wiki/)'}
+                ? 'Mode: Read-Only Preview'
+                : 'Mode: Docs + Wiki Sync'}
             </button>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -289,7 +289,7 @@ export function RepositoryCatalogPanel({
               value={targetPath}
               onChange={(e) => setTargetPath(e.target.value)}
               placeholder="Path (blank = current workspace)"
-              className="rounded border border-border-subtle bg-bg-surface px-2.5 py-1.5 font-mono text-[11px] text-text-primary placeholder:text-text-muted"
+              className="rounded-sm border border-border-strong bg-bg-surface px-2.5 py-1.5 font-sans text-xs text-text-primary placeholder:text-text-muted"
             />
             <input
               type="text"
@@ -298,7 +298,7 @@ export function RepositoryCatalogPanel({
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Display name (optional)"
-              className="rounded border border-border-subtle bg-bg-surface px-2.5 py-1.5 font-mono text-[11px] text-text-primary placeholder:text-text-muted"
+              className="rounded-sm border border-border-strong bg-bg-surface px-2.5 py-1.5 font-sans text-xs text-text-primary placeholder:text-text-muted"
             />
           </div>
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -312,12 +312,14 @@ export function RepositoryCatalogPanel({
                   read_only: readOnlyMode,
                 })
               }
-              className="rounded border border-brass/50 bg-brass/15 px-2.5 py-1 font-mono text-[10px] font-semibold text-text-primary hover:bg-brass/25 disabled:opacity-50"
+              data-roman-plaque="true"
+              className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-lg px-3 font-display text-[11px] disabled:opacity-50"
             >
               Onboard & Scaffold
             </button>
             <button
               type="button"
+              data-roman-plaque="true"
               data-testid="repo-onboard-add-btn"
               disabled={busyAction !== null || !targetPath.trim()}
               onClick={() =>
@@ -327,37 +329,39 @@ export function RepositoryCatalogPanel({
                   read_only: readOnlyMode,
                 })
               }
-              className="rounded border border-border-subtle bg-bg-surface px-2.5 py-1 font-mono text-[10px] text-text-primary hover:border-brass/50 disabled:opacity-50"
+              className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-lg px-3 font-display text-[11px] disabled:opacity-50"
             >
               Add to Catalog
             </button>
             <button
               type="button"
+              data-roman-plaque="true"
               data-testid="repo-wiki-init-btn"
               disabled={busyAction !== null}
               onClick={() =>
-                void runCatalogAction('wiki_init', 'Build 5-Layer OpenWiki', {
+                void runCatalogAction('wiki_init', 'Build Project Wiki', {
                   path: targetPath.trim() || undefined,
                   read_only: readOnlyMode,
                 })
               }
-              className="rounded border border-border-subtle bg-bg-surface px-2.5 py-1 font-mono text-[10px] text-text-primary hover:border-brass/50 disabled:opacity-50"
+              className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-lg px-3 font-display text-[11px] disabled:opacity-50"
             >
-              Build 5-Layer OpenWiki
+              Build Project Wiki
             </button>
             <button
               type="button"
+              data-roman-plaque="true"
               data-testid="repo-wiki-heal-btn"
               disabled={busyAction !== null}
               onClick={() =>
-                void runCatalogAction('wiki_heal_tier1', 'Auto-Heal Tier-1 OpenWiki', {
+                void runCatalogAction('wiki_heal_tier1', 'Repair Repo Index', {
                   path: targetPath.trim() || undefined,
                   read_only: readOnlyMode,
                 })
               }
-              className="rounded border border-(--color-status-pass)/45 bg-(--color-status-pass)/12 px-2.5 py-1 font-mono text-[10px] text-(--color-status-pass) hover:bg-(--color-status-pass)/20 disabled:opacity-50"
+              className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-lg px-3 font-display text-[11px] disabled:opacity-50"
             >
-              Auto-Heal Tier-1
+              Repair Repo Index
             </button>
           </div>
         </div>

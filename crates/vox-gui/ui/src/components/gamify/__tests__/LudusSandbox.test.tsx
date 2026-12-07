@@ -53,6 +53,11 @@ describe('LudusSandbox (Phase 264: Multi-Repo Simulation Presets, Focus Mode & P
   it('renders the Live Developer Priority Dock, Repo Preset Switcher, and Focus Mode Switcher', async () => {
     render(<LudusSandbox />);
 
+    const alertsToggle = await screen.findByTestId('urbs-alerts-history-menu');
+    fireEvent.click(alertsToggle);
+    const lensToggle = await screen.findByTestId('urbs-lens-layout-menu');
+    fireEvent.click(lensToggle);
+
     await waitFor(() => expect(screen.getByTestId('urbs-priority-dock')).toBeTruthy());
     expect(screen.getByTestId('urbs-repo-preset-select')).toBeTruthy();
     expect(screen.getByTestId('urbs-focus-mode-select')).toBeTruthy();
@@ -68,6 +73,8 @@ describe('LudusSandbox (Phase 264: Multi-Repo Simulation Presets, Focus Mode & P
     const user = userEvent.setup();
     render(<LudusSandbox />);
 
+    await user.click(await screen.findByTestId('urbs-lens-layout-menu'));
+    fireEvent.click(await screen.findByTestId('urbs-alerts-history-menu'));
     const presetSelect = await screen.findByTestId('urbs-repo-preset-select');
     await user.click(presetSelect);
     await user.click(await screen.findByRole('option', { name: URBS_REPO_PRESETS.ts_monorepo.label }));
@@ -104,6 +111,7 @@ describe('LudusSandbox (Phase 264: Multi-Repo Simulation Presets, Focus Mode & P
   it('persists Pin Context via setSessionContextPins and Yield claim via setGuiPreference with rollback on failure', async () => {
     render(<LudusSandbox />);
 
+    fireEvent.click(await screen.findByTestId('urbs-alerts-history-menu'));
     const errBtn = (await screen.findAllByTestId('urbs-priority-item-error'))[0]!;
     fireEvent.click(errBtn);
 

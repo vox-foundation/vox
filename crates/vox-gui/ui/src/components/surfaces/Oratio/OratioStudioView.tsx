@@ -4,9 +4,8 @@ import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import type { Toast } from '../../../types/tauri';
 import type { TranscribeResult } from '../Loquela/oratioVoiceInput';
 import { BentoCard, BentoGrid, BentoScrollRegion } from '../../ui/BentoGrid';
-import { RomanRotaryKnob } from '../../ui/RomanRotaryKnob';
 import { RomanSurfaceHeader, RomanWaxSealBadge } from '../../ui/RomanSurfaceHeader';
-import { RomanMedallion } from '../../ui/RomanTooltip';
+import { Slider } from '../../ui/Slider';
 import { Icon } from '../../ui/Icons';
 import { DiegeticFxStage } from '../../fx/DiegeticFxStage';
 
@@ -268,7 +267,7 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
   const statusFacts = useMemo(() => parseProbeFacts(probes.status, 'Session'), [probes.status]);
   const knobSpecs = [
     {
-      title: 'VAD Sensitivity', desc: 'Silero speech energy gate persisted across studio sessions.',
+      title: 'VAD Sensitivity', desc: 'Local voice speech energy gate persisted across studio sessions.',
       ariaLabel: 'Oratio VAD threshold', label: 'VAD', min: 10, max: 90, step: 5, value: vadThreshold,
       formatValue: (v: number) => `${v}%`, onChange: setVadThreshold,
       onCommit: (v: number) => commitNumericPref(PREF_VAD, v, 10, 90, committedVadRef, confirmedVadRef, setVadThreshold, 'VAD threshold rollback'),
@@ -284,17 +283,17 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
   return (
     <section data-testid="oratio-studio-view" data-studio-focus={studioFocus} className="@container/surface flex min-h-0 min-w-0 flex-col gap-3.5">
       <RomanSurfaceHeader
-        domainTag="COMPUTE · SPEECH"
+        domainTag="COMPUTE · VOICE"
         title="Vox Oratio"
-        subtitle="Acoustic speech-to-code studio, Silero VAD tuning & live ASR telemetry"
-        waxSealBadge={capturing ? 'CAPTURING' : probing ? 'PROBING' : failedProbes > 0 ? 'ERROR' : 'ASR READY'}
+        subtitle="Live speech transcription, microphone tuning, and voice command telemetry."
+        waxSealBadge={capturing ? 'CAPTURING' : probing ? 'PROBING' : failedProbes > 0 ? 'ERROR' : 'READY'}
         icon={<Icon.mic className="size-5 text-brass" aria-hidden="true" />}
         gauges={[
           { label: 'Probes', valueText: `${healthyProbes}/2 OK`, ratio: healthyProbes / 2, tone: failedProbes > 0 ? 'crimson' : 'emerald',
             purpose: 'Oratio doctor and backend status CLI diagnostics (exit 0)', actionHint: 'Click to focus acoustic runtime diagnostics',
             active: studioFocus === 'probes', onClick: () => setStudioFocus((f) => (f === 'probes' ? 'all' : 'probes')) },
           { label: 'VAD Gate', valueText: `${vadThreshold}%`, ratio: vadRatio, tone: 'gold',
-            purpose: 'Silero voice-activity threshold gating microphone frames', actionHint: 'Click to focus Silero VAD & capture controls',
+            purpose: 'Local Voice Detection threshold gating microphone frames', actionHint: 'Click to focus Local Voice Detection & capture controls',
             active: studioFocus === 'vad', onClick: () => setStudioFocus((f) => (f === 'vad' ? 'all' : 'vad')) },
           { label: 'Utterances', valueText: `${history.length} LOG`, ratio: Math.min(1, history.length / 10), tone: history.length > 0 ? 'emerald' : 'gold',
             purpose: 'Captured speech-to-code utterances stored in session ledger', actionHint: 'Click to focus transcript history ledger',
@@ -314,8 +313,8 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
         <DiegeticFxStage preset="voice-harmonics" activeBoost={capturing ? 1.55 : 0.85 + vadRatio * 0.45} intensity={1.15} testId="oratio-fx-voice-harmonics" />
         <div className="relative z-10 flex h-full flex-col justify-between p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="rounded border border-border-strong bg-bg-surface/90 px-2.5 py-0.5 font-display text-[9.5px] font-bold tracking-[0.14em] text-text-primary uppercase">
-              LIVE ACOUSTIC HARMONIC &amp; SILERO VAD STAGE
+            <span className="rounded-md border border-border-strong bg-bg-surface/90 px-2.5 py-0.5 font-display text-[11px] font-bold tracking-[0.14em] text-text-primary uppercase">
+              LIVE ACOUSTIC HARMONIC &amp; LOCAL VOICE DETECTION STAGE
             </span>
             <RomanWaxSealBadge label={capturing ? `LISTENING · ${captureSeconds}S` : `VAD GATE ${vadThreshold}%`} tone="emerald" />
           </div>
@@ -324,7 +323,7 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
               const levelPct = Math.round(Math.min(100, Math.max(14, weight * (capturing ? 96 : 42 + (100 - vadThreshold) * 0.45))));
               return (
                 <div key={idx} className="flex h-full flex-1 items-end">
-                  <div style={{ height: `${levelPct}%`, backgroundColor: levelPct >= vadThreshold ? 'var(--color-primary)' : 'var(--color-border-strong)' }} className="w-full rounded-xs transition-[height,background-color] duration-200" />
+                  <div style={{ height: `${levelPct}%`, backgroundColor: levelPct >= vadThreshold ? 'var(--color-primary)' : 'var(--color-border-strong)' }} className="w-full rounded-md transition-[height,background-color] duration-200" />
                 </div>
               );
             })}
@@ -336,7 +335,9 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
         <BentoCard as="section" span="hero-main" data-testid="oratio-controls-card" className={studioFocus === 'vad' || studioFocus === 'probes' ? 'ring-2 ring-brass/65' : undefined}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2.5">
             <div className="flex items-center gap-2">
-              <RomanMedallion active size="sm"><Icon.mic className="size-3.5 text-text-primary" aria-hidden="true" /></RomanMedallion>
+              <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-border-subtle bg-bg-elevated text-brass">
+                <Icon.mic className="size-3.5" aria-hidden="true" />
+              </span>
               <div>
                 <h2 className="font-display text-xs font-bold tracking-wider text-text-primary uppercase">Push-to-Talk &amp; Acoustic Calibration</h2>
                 <p className="text-[11px] text-text-muted">16 kHz PCM16 capture routed via deterministic Oratio STT refinement</p>
@@ -356,15 +357,29 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
             </div>
           )}
 
-          <div className="mb-3.5 grid grid-cols-1 gap-3 @xl/surface:grid-cols-2">
+          <div className="mb-3 grid grid-cols-1 gap-2.5 @xl/surface:grid-cols-2">
             {knobSpecs.map((k) => (
-              <div key={k.ariaLabel} className="flex items-center justify-between gap-3 rounded-lg border border-border-subtle bg-bg-elevated/60 p-3">
-                <div className="min-w-0">
-                  <div className="font-display text-[11px] font-bold tracking-wider text-text-primary uppercase">{k.title}</div>
-                  <p className="mt-0.5 text-[11px] text-text-muted">{k.desc}</p>
+              <div key={k.ariaLabel} className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-bg-elevated/60 p-3">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <div className="font-display text-[11px] font-bold tracking-wider text-text-primary uppercase truncate">{k.title}</div>
+                  <span className="font-mono text-[11px] font-semibold text-brass tabular-nums shrink-0">
+                    {k.formatValue ? k.formatValue(k.value) : String(k.value)}
+                  </span>
                 </div>
-                <RomanRotaryKnob ariaLabel={k.ariaLabel} label={k.label} min={k.min} max={k.max} step={k.step}
-                  value={k.value} formatValue={k.formatValue} onValueChange={k.onChange} onValueCommit={k.onCommit} />
+                <Slider
+                  ariaLabel={k.ariaLabel}
+                  min={k.min}
+                  max={k.max}
+                  step={k.step}
+                  value={[k.value]}
+                  onValueChange={([v]) => {
+                    if (v !== undefined) k.onChange(v);
+                  }}
+                  onValueCommit={([v]) => {
+                    if (v !== undefined) k.onCommit(v);
+                  }}
+                />
+                <p className="text-[11px] text-text-muted">{k.desc}</p>
               </div>
             ))}
           </div>
@@ -376,13 +391,13 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
               return (
                 <div key={key} className="rounded-lg border border-border-subtle bg-bg-elevated/45 p-2.5">
                   <div className="mb-2 flex items-center justify-between gap-2">
-                    <span className="font-display text-[10.5px] font-bold tracking-wider text-text-primary uppercase">{label}</span>
+                    <span className="font-display text-[11px] font-bold tracking-wider text-text-primary uppercase">{label}</span>
                     <RomanWaxSealBadge label={!p ? 'PENDING' : ok ? 'HEALTHY' : 'FAULT'} tone={!p ? 'gold' : ok ? 'emerald' : 'crimson'} />
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {facts.map((f) => (
-                      <span key={`${f.label}-${f.value}`} className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-bg-surface px-2 py-0.5 font-mono text-[10.5px] text-text-secondary">
-                        <strong className="font-display text-[9px] tracking-wider text-brass uppercase">{f.label}:</strong>
+                      <span key={`${f.label}-${f.value}`} className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-bg-surface px-2 py-0.5 font-mono text-[11px] text-text-secondary">
+                        <strong className="font-display text-[11px] tracking-wider text-brass uppercase">{f.label}:</strong>
                         <span>{f.value}</span>
                       </span>
                     ))}
@@ -402,11 +417,11 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
             <div className="flex items-center gap-1.5">
               <button type="button" data-testid="oratio-copy-latest-btn" disabled={history.length === 0}
                 onClick={() => history[0] && void handleCopyText(history[0].refinedText || history[0].text)}
-                className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-bg-elevated px-2 py-1 font-display text-[10px] tracking-wider text-text-secondary uppercase transition-colors hover:border-brass/50 hover:text-text-primary disabled:opacity-40">
+                className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-bg-elevated px-2 py-1 font-display text-[11px] tracking-wider text-text-secondary uppercase transition-colors hover:border-brass/50 hover:text-text-primary disabled:opacity-40">
                 <Icon.file className="size-3" aria-hidden="true" /><span>Copy</span>
               </button>
               <button type="button" data-testid="oratio-clear-history-btn" disabled={history.length === 0} onClick={() => void handleClearHistory()}
-                className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-bg-elevated px-2 py-1 font-display text-[10px] tracking-wider text-text-secondary uppercase transition-colors hover:border-brass/50 hover:text-text-primary disabled:opacity-40">
+                className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-bg-elevated px-2 py-1 font-display text-[11px] tracking-wider text-text-secondary uppercase transition-colors hover:border-brass/50 hover:text-text-primary disabled:opacity-40">
                 <Icon.trash className="size-3" aria-hidden="true" /><span>Clear</span>
               </button>
             </div>
@@ -415,7 +430,9 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
           <BentoScrollRegion ariaLabel="Oratio transcript history" className="max-h-80 flex-1 pr-1">
             {history.length === 0 ? (
               <div data-testid="oratio-empty-ledger" className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border-subtle bg-bg-elevated/35 px-4 py-8 text-center">
-                <RomanMedallion size="sm"><Icon.mic className="size-3.5 text-text-primary" aria-hidden="true" /></RomanMedallion>
+                <span className="inline-flex size-8 items-center justify-center rounded-md border border-border-subtle bg-bg-surface text-brass">
+                  <Icon.mic className="size-3.5" aria-hidden="true" />
+                </span>
                 <div className="font-display text-xs font-bold tracking-wider text-text-primary uppercase">No Utterances Recorded</div>
                 <p className="max-w-xs text-[11px] leading-relaxed text-text-muted">Trigger Push-to-Talk to sample microphone audio and log refined Vox commands here.</p>
               </div>
@@ -423,12 +440,12 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
               <ul className="space-y-2">
                 {history.map((item) => (
                   <li key={item.id} data-testid="oratio-utterance-row" className="rounded-lg border border-border-subtle bg-bg-elevated/55 p-2.5">
-                    <div className="flex items-center justify-between gap-2 text-[10px] text-text-muted">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-text-muted">
                       <span className="font-mono">{item.seconds}s window · {formatCapturedClock(item.capturedAt)}</span>
                       <button type="button" onClick={() => void handleCopyText(item.refinedText || item.text)} className="font-display tracking-wider text-brass uppercase transition-colors hover:text-text-primary">Copy</button>
                     </div>
                     <div className="mt-1 font-mono text-xs font-semibold text-text-primary break-words">{item.refinedText || item.text}</div>
-                    {item.rawText && item.rawText !== (item.refinedText || item.text) && <div className="mt-1 font-mono text-[10.5px] text-text-muted">raw: {item.rawText}</div>}
+                    {item.rawText && item.rawText !== (item.refinedText || item.text) && <div className="mt-1 font-mono text-[11px] text-text-muted">raw: {item.rawText}</div>}
                   </li>
                 ))}
               </ul>

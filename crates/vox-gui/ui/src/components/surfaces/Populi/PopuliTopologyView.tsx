@@ -60,12 +60,12 @@ export function PopuliTopologyView({
       data-testid="populi-mesh-bento-view"
       data-peer-filter={peerFilter}
       data-entry-surface={entrySurface}
-      className="@container/surface flex min-h-0 min-w-0 flex-col gap-3.5"
+      className="@container/surface flex min-h-0 min-w-0 flex-1 flex-col gap-3.5"
     >
       <RomanSurfaceHeader
-        domainTag={entrySurface === 'mesh' ? 'AGENTS · MESH' : 'COMPUTE · QUIC MESH'}
-        title={entrySurface === 'mesh' ? 'Vox Populi Mesh' : 'Vox Populi'}
-        subtitle="Hybrid compute placement, QUIC overlay attestation, and FileAffinityMap lock matrix"
+        domainTag={entrySurface === 'mesh' ? 'AGENTS · MESH' : 'COMPUTE · NODES'}
+        title={entrySurface === 'mesh' ? 'Agent Mesh' : 'Compute Nodes & Mesh'}
+        subtitle="Monitor worker nodes, cluster health, and shared file locks."
         waxSealBadge={data.probing ? 'PROBING' : data.failedProbes > 0 ? 'ERROR' : 'QUORUM OK'}
         icon={<Icon.users className="size-5 text-brass" aria-hidden="true" />}
         gauges={headerGauges}
@@ -75,7 +75,7 @@ export function PopuliTopologyView({
             data-slot="button"
             data-testid="populi-refresh-btn"
             onClick={data.refreshAll}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-bg-elevated px-2.5 py-1 font-display text-[10px] font-bold tracking-wider text-text-primary uppercase hover:border-brass"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-bg-elevated px-2.5 py-1 font-display text-[11px] font-bold tracking-wider text-text-primary uppercase hover:border-brass"
           >
             <Icon.refresh className="size-3" aria-hidden="true" />
             <span>Refresh</span>

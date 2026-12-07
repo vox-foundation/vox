@@ -169,7 +169,7 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
             type="button"
             data-testid={`select-approval-${r.approval_id}`}
             onClick={() => setSelectedApprovalId(r.approval_id)}
-            className={`rounded px-1.5 py-0.5 font-mono text-left transition-colors ${
+            className={`rounded-lg px-2 py-0.5 font-mono text-left transition-colors ${
               isCurrent
                 ? 'bg-brass/15 text-brass'
                 : 'text-text-muted hover:bg-overlay-subtle hover:text-text-primary'
@@ -192,7 +192,7 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
       header: 'Requested At',
       width: 180,
       render: (r: PendingApproval) => (
-        <span className="flex items-center gap-1 font-mono text-[10px] text-text-muted">
+        <span className="flex items-center gap-1 font-mono text-[11px] text-text-muted">
           <Icon.clock className="size-3" aria-hidden="true" />
           {formatRequestedAt(r.requested_at_ms)}
         </span>
@@ -210,7 +210,7 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
             aria-label={`Resolve approval for ${r.tool}`}
             className="flex items-center gap-2"
           >
-            <label className="flex items-center gap-1 text-[10px] text-text-muted cursor-pointer select-none">
+            <label className="flex items-center gap-1 text-[11px] text-text-muted cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={!!alwaysAllow[r.approval_id]}
@@ -227,7 +227,7 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
               aria-label={`Approve ${r.summary}`}
               variant="outline"
               size="xs"
-              className="border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/10"
+              className="border-(--color-status-pass)/30 text-(--color-status-pass) hover:bg-(--color-status-pass)/10"
             >
               <Icon.check className="size-3 mr-1" aria-hidden="true" /> Approve
             </Button>
@@ -237,7 +237,7 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
               aria-label={`Reject ${r.summary}`}
               variant="outline"
               size="xs"
-              className="border-rose-500/20 text-rose-400 hover:bg-rose-500/10"
+              className="border-(--color-status-fail)/30 text-(--color-status-fail) hover:bg-(--color-status-fail)/10"
             >
               <Icon.x className="size-3 mr-1" aria-hidden="true" /> Reject
             </Button>
@@ -255,32 +255,32 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
   const masterPane = (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
       <BentoGrid preset="triad" data-testid="approvals-security-deck">
-        <BentoCard className="border-[#D4AF37]/35">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-display text-[10px] tracking-widest text-[#D4AF37] uppercase">Active Gate Mode</span>
-            <RomanWaxSealBadge label={permissionMode.replace(/_/g, ' ')} tone="gold" />
+        <BentoCard className="border-brass/35">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 font-display text-[11px] tracking-widest text-brass uppercase">Active Gate Mode</span>
+            <RomanWaxSealBadge label={permissionMode.replace(/_/g, ' ')} tone="gold" className="max-w-full shrink-0" />
           </div>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-[#D6CEBF]">
+          <p className="mt-1.5 text-[11px] leading-relaxed text-text-secondary">
             {PERMISSION_MODE_OPTIONS.find((m) => m.id === permissionMode)?.hint}
           </p>
         </BentoCard>
 
-        <BentoCard className="border-[#D4AF37]/35">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-display text-[10px] tracking-widest text-[#D4AF37] uppercase">Authenticated Wire</span>
-            <RomanWaxSealBadge label="DispatchRequest" tone="emerald" />
+        <BentoCard className="border-brass/35">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 font-display text-[11px] tracking-widest text-brass uppercase">Authenticated Wire</span>
+            <RomanWaxSealBadge label="DispatchRequest" tone="emerald" className="max-w-full shrink-0" />
           </div>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-[#D6CEBF]">
+          <p className="mt-1.5 text-[11px] leading-relaxed text-text-secondary">
             Permission mode rides on the top-level authenticated IPC envelope rather than untrusted tool JSON arguments.
           </p>
         </BentoCard>
 
-        <BentoCard className="border-[#D4AF37]/35">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-display text-[10px] tracking-widest text-[#D4AF37] uppercase">Allowlist Guard</span>
-            <RomanWaxSealBadge label={`${approvals.length} queued`} tone={approvals.length > 0 ? 'crimson' : 'emerald'} />
+        <BentoCard className="border-brass/35">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 font-display text-[11px] tracking-widest text-brass uppercase">Allowlist Guard</span>
+            <RomanWaxSealBadge label={`${approvals.length} queued`} tone={approvals.length > 0 ? 'crimson' : 'emerald'} className="max-w-full shrink-0" />
           </div>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-[#D6CEBF]">
+          <p className="mt-1.5 text-[11px] leading-relaxed text-text-secondary">
             Adding a tool to the repository allowlist (Always allow) requires explicit HITL confirmation.
           </p>
         </BentoCard>
@@ -353,10 +353,10 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
           },
         ]}
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex max-w-full flex-wrap items-center gap-2">
             <span className="sr-only">{useLabel('appr-pending')}</span>
-            <div role="group" aria-label="Permission mode" className="flex items-center gap-2">
-              <span className="text-[10px] uppercase tracking-[0.15em] text-[#D4AF37]">Mode</span>
+            <div role="group" aria-label="Permission mode" className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] uppercase tracking-[0.15em] text-brass">Mode</span>
               <Segment
                 value={permissionMode}
                 onChange={(id) => setMode(id as PermissionMode)}

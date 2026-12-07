@@ -1181,7 +1181,7 @@ export function installTauriMock(viewKey: string): void {
             path: string[],
             about: string,
             sourceGroup: string,
-            tier: 'recommended' | 'optional' | 'alias' = 'recommended',
+            tier: 'recommended' | 'advanced' | 'feature_gated' = 'recommended',
             extraArgs: Array<Record<string, unknown>> = [],
           ) => ({
             path,
@@ -1204,7 +1204,7 @@ export function installTauriMock(viewKey: string): void {
                       help: 'Target workspace path',
                       required: false,
                       takes_value: true,
-                      value_kind: 'path',
+                      value_kind: 'value',
                       possible_values: [],
                       default_values: [],
                     },
@@ -1216,44 +1216,45 @@ export function installTauriMock(viewKey: string): void {
           );
           const extraEntries = [
             makeEntry(['ci', 'ssot-drift'], 'Verify docs and generated contract parity', 'ci', 'recommended', [
-              { name: 'write', short: null, long: 'write', help: 'Regenerate drifted artifacts in place', required: false, takes_value: false, value_kind: 'bool', possible_values: [], default_values: [] },
-              { name: 'strict', short: null, long: 'strict', help: 'Fail on any warning', required: false, takes_value: false, value_kind: 'bool', possible_values: [], default_values: [] },
+              { name: 'write', short: null, long: 'write', help: 'Regenerate drifted artifacts in place', required: false, takes_value: false, value_kind: 'flag', possible_values: [], default_values: [] },
+              { name: 'strict', short: null, long: 'strict', help: 'Fail on any warning', required: false, takes_value: false, value_kind: 'flag', possible_values: [], default_values: [] },
             ]),
             makeEntry(['ci', 'pre-push'], 'Run full pre-push lint, typecheck, and test gates', 'ci', 'recommended'),
             makeEntry(['ci', 'command-sync'], 'Synchronize CLI command catalog and reference docs', 'ci', 'recommended', [
-              { name: 'write', short: null, long: 'write', help: 'Write updated docs', required: false, takes_value: false, value_kind: 'bool', possible_values: [], default_values: [] },
+              { name: 'write', short: null, long: 'write', help: 'Write updated docs', required: false, takes_value: false, value_kind: 'flag', possible_values: [], default_values: [] },
             ]),
             makeEntry(['ci', 'capability-index'], 'Rebuild unified capability index across CLI, MCP, and GUI', 'ci', 'recommended'),
             makeEntry(['doctor'], 'Diagnose workspace configuration, build environment, and health', 'core', 'recommended'),
             makeEntry(['audit', 'code'], 'Run source-policy static detectors on workspace crates', 'audit', 'recommended', [
               { name: 'crate', short: 'p', long: 'package', help: 'Filter detector scan to a crate', required: false, takes_value: true, value_kind: 'value', possible_values: ['vox-cli', 'vox-gui', 'vox-orchestrator'], default_values: [] },
-              { name: 'json', short: null, long: 'json', help: 'Emit machine-readable findings', required: false, takes_value: false, value_kind: 'bool', possible_values: [], default_values: [] },
+              { name: 'json', short: null, long: 'json', help: 'Emit machine-readable findings', required: false, takes_value: false, value_kind: 'flag', possible_values: [], default_values: [] },
             ]),
             makeEntry(['audit', 'arch'], 'Check crate layer boundaries and fan-in budgets', 'audit', 'recommended'),
             makeEntry(['mens', 'train'], 'Launch model training or fine-tuning job', 'mens', 'recommended', [
-              { name: 'profile', short: null, long: 'profile', help: 'Domain training profile', required: false, takes_value: true, value_kind: 'choice', possible_values: ['vox-core', 'vox-gui', 'vox-ci'], default_values: ['vox-core'] },
-              { name: 'dry_run', short: null, long: 'dry-run', help: 'Validate config without training', required: false, takes_value: false, value_kind: 'bool', possible_values: [], default_values: [] },
+              { name: 'profile', short: null, long: 'profile', help: 'Domain training profile', required: false, takes_value: true, value_kind: 'value', possible_values: ['vox-core', 'vox-gui', 'vox-ci'], default_values: ['vox-core'] },
+              { name: 'dry_run', short: null, long: 'dry-run', help: 'Validate config without training', required: false, takes_value: false, value_kind: 'flag', possible_values: [], default_values: [] },
             ]),
-            makeEntry(['mens', 'learner'], 'Compact session trajectories and extract durable rules', 'mens', 'recommended', [
-              { name: 'window', short: null, long: 'window', help: 'History window', required: false, takes_value: true, value_kind: 'choice', possible_values: ['24h', '7d', '30d'], default_values: ['7d'] },
+            makeEntry(['learner', 'run'], 'Compact session trajectories and seal a local snapshot', 'mens', 'recommended', [
+              { name: 'repo_root', short: null, long: 'repo-root', help: 'Workspace root', required: false, takes_value: true, value_kind: 'value', possible_values: [], default_values: ['.'] },
+              { name: 'snapshot_id', short: null, long: 'snapshot-id', help: 'Snapshot identifier', required: false, takes_value: true, value_kind: 'value', possible_values: [], default_values: [] },
             ]),
             makeEntry(['lock'], 'Verify or update deterministic Vox.lock manifest', 'workspace', 'recommended'),
             makeEntry(['sync'], 'Synchronize workspace dependencies and generated manifests', 'workspace', 'recommended'),
-            makeEntry(['pm'], 'Inspect package dependencies and workspace targets', 'workspace', 'optional'),
-            makeEntry(['py'], 'Inspect or validate managed Python environment', 'workspace', 'optional'),
-            makeEntry(['graph'], 'Inspect module and crate dependency graph', 'workspace', 'optional'),
-            makeEntry(['repair'], 'Repair stale workspace caches and hook registrations', 'workspace', 'optional'),
-            makeEntry(['telemetry'], 'Inspect local telemetry status and privacy settings', 'workspace', 'optional'),
-            makeEntry(['db', 'migrate'], 'Run database schema migrations against configured target', 'data', 'optional'),
-            makeEntry(['container'], 'Build or inspect OCI container images', 'deploy', 'optional'),
+            makeEntry(['pm'], 'Inspect package dependencies and workspace targets', 'workspace', 'advanced'),
+            makeEntry(['py'], 'Inspect or validate managed Python environment', 'workspace', 'advanced'),
+            makeEntry(['graph'], 'Inspect module and crate dependency graph', 'workspace', 'advanced'),
+            makeEntry(['repair'], 'Repair stale workspace caches and hook registrations', 'workspace', 'advanced'),
+            makeEntry(['telemetry'], 'Inspect local telemetry status and privacy settings', 'workspace', 'advanced'),
+            makeEntry(['db', 'status'], 'Inspect local database schema and migration status', 'data', 'advanced'),
+            makeEntry(['container', 'build'], 'Build an OCI container image from the current directory', 'deploy', 'advanced'),
             makeEntry(['deploy'], 'Preview or push deployment bundle', 'deploy', 'recommended', [
-              { name: 'target', short: null, long: 'target', help: 'Deployment target environment', required: false, takes_value: true, value_kind: 'choice', possible_values: ['local', 'staging', 'production'], default_values: ['local'] },
-              { name: 'dry_run', short: null, long: 'dry-run', help: 'Plan deployment without applying changes', required: false, takes_value: false, value_kind: 'bool', possible_values: [], default_values: ['true'] },
+              { name: 'target', short: null, long: 'target', help: 'Deployment target environment', required: false, takes_value: true, value_kind: 'value', possible_values: ['local', 'staging', 'production'], default_values: ['local'] },
+              { name: 'dry_run', short: null, long: 'dry-run', help: 'Plan deployment without applying changes', required: false, takes_value: false, value_kind: 'flag', possible_values: [], default_values: ['true'] },
             ]),
             makeEntry(['skill', 'list'], 'List discovered and installed SKILL.md manifests', 'skills', 'recommended'),
             makeEntry(['secrets', 'doctor'], 'Audit configured API keys and secret storage readiness', 'secrets', 'recommended'),
-            makeEntry(['ars', 'status'], 'Alias mirror for skill registry status (hidden by default)', 'ars', 'alias'),
-            makeEntry(['ext', 'list'], 'Alias mirror for extension packages (hidden by default)', 'ext', 'alias'),
+            makeEntry(['ars', 'status'], 'Alias mirror for skill registry status (hidden by default)', 'ars', 'advanced'),
+            makeEntry(['ext', 'list'], 'Alias mirror for extension packages (hidden by default)', 'ext', 'advanced'),
           ];
           return {
             generated_from: 'mock',
@@ -1639,13 +1640,22 @@ export function installTauriMock(viewKey: string): void {
         // correlate the agent-event stream against; sync turns return the reply itself.
         case 'chat_turn': {
           const background = args?.input?.execution !== 'sync';
+          const promptText = String(args?.input?.content ?? args?.input?.prompt ?? '');
+          const isLegacySummaryPrompt = promptText.trim() === 'Summarize the repository layout';
+          const replyContent = isLegacySummaryPrompt
+            ? 'Mock quick-chat reply.'
+            : promptText.toLowerCase().includes('mens')
+              ? 'Local MENS routing inspects `mens/runs/*` adapters and Qwen3.5 checkpoints on Metal/Candle (`vox-ml-cli mens serve --port 11435`), while `research_intent` falls back to direct LLM inference whenever web search returns zero hits.'
+              : promptText.toLowerCase().includes('compiler')
+                ? '`crates/vox-compiler` keeps lexer, parser, HIR lowering, typechecker, and Rust/TS codegen cleanly layered behind `vox check`. Verified `cargo check -p vox-compiler` and AST/typeck unit checks stay green.'
+                : 'Sanctuary Orchestrator ready — routing verified across local MENS Inference (`qwen3.5-2b`), `vox-search`, and Axis dockable panels.';
           return {
             id: 9001,
             role: 'assistant',
-            content: background ? '' : 'Mock quick-chat reply.',
+            content: background ? '' : replyContent,
             created_at: new Date().toISOString(),
             task_id: background ? '101' : null,
-            model_id: args?.input?.model_override ?? 'anthropic/claude-opus',
+            model_id: args?.input?.model_override ?? 'mens/qwen3.5-2b (local)',
             events: [],
           };
         }

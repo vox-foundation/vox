@@ -37,9 +37,9 @@ const SHELL_MODE_OPTIONS = [
 ] as const;
 
 const MODE_BADGE_TONES: Record<ResolvedIntentKind, string> = {
-  vox: 'border-brass/50 bg-brass/15 text-accent',
+  vox: 'border-brass/50 bg-brass/15 text-brass',
   agent: 'border-(--color-status-warn) bg-overlay-subtle text-(--color-status-warn)',
-  slash: 'border-brass/50 bg-brass/15 text-accent',
+  slash: 'border-brass/50 bg-brass/15 text-brass',
   nu: 'border-border-strong bg-bg-elevated text-text-primary',
   shell: 'border-(--color-status-pass)/50 bg-overlay-subtle text-(--color-status-pass)',
 };
@@ -304,20 +304,20 @@ export function ScriptoriumPromptEditor({
       {pastedLineCount >= 2 && (
         <div
           data-testid="term-paste-safety-banner"
-          className="flex items-center justify-between gap-2 rounded border border-(--color-status-warn) bg-bg-elevated px-3 py-1 text-xs font-normal text-text-primary"
+          className="flex items-center justify-between gap-2 rounded-lg border border-(--color-status-warn) bg-bg-elevated px-3 py-1 text-xs font-normal text-text-primary"
         >
           <span>{`Pasted ${pastedLineCount} lines into editor - review script and press Enter to execute.`}</span>
           <button
             type="button"
             aria-label="Clear prompt"
             onClick={() => { setValue(''); setCursorOffset(0); setPastedLineCount(0); textareaRef.current?.focus(); }}
-            className="h-6 rounded border border-border-subtle bg-bg-surface px-2 py-1 text-[11px] font-semibold text-text-secondary hover:text-text-primary"
+            className="h-6 rounded-lg border border-border-subtle bg-bg-surface px-2 py-1 text-[11px] font-semibold text-text-secondary hover:text-text-primary"
           >
             Clear Prompt
           </button>
         </div>
       )}
-      <div className="relative flex items-start gap-2 rounded-md border border-border-subtle bg-bg-surface p-2 focus-within:border-accent focus-within:ring-1 focus-within:ring-brass/30">
+      <div className="relative flex items-start gap-2 rounded-lg border border-border-subtle bg-bg-surface p-2 focus-within:border-brass focus-within:ring-1 focus-within:ring-brass/30">
         <VoxSelect
           data-testid="term-shell-mode-select"
           aria-label="Terminal input mode"
@@ -341,7 +341,7 @@ export function ScriptoriumPromptEditor({
           data-testid="console-input-mode-badge"
           data-terminal-mono="true"
           style={TERMINAL_MONO_STYLE}
-          className={`inline-flex h-6 shrink-0 items-center rounded border px-2 py-1 text-[11px] font-semibold uppercase tracking-wider ${MODE_BADGE_TONES[intent.modeBadge]}`}
+          className={`inline-flex h-6 shrink-0 items-center rounded-lg border px-2 py-1 text-[11px] font-semibold uppercase tracking-wider ${MODE_BADGE_TONES[intent.modeBadge]}`}
         >
           {intent.modeBadge}
         </span>
@@ -354,7 +354,7 @@ export function ScriptoriumPromptEditor({
               const next = trimmed.startsWith('?') ? trimmed : `?${trimmed}`;
               setValue(next); setCursorOffset(next.length); textareaRef.current?.focus();
             }}
-            className="inline-flex h-6 shrink-0 items-center gap-1 rounded border border-brass/50 bg-brass/15 px-2 py-1 text-[11px] font-semibold text-accent transition hover:bg-brass/25"
+            className="inline-flex h-6 shrink-0 items-center gap-1 rounded-lg border border-brass/50 bg-brass/15 px-2 py-1 text-[11px] font-semibold text-brass transition hover:bg-brass/25"
           >
             <Icon.spark className="size-3" aria-hidden="true" />
             <span>AI Assist</span>
@@ -416,7 +416,7 @@ export function ScriptoriumPromptEditor({
               return !prev;
             });
           }}
-          className="inline-flex h-6 shrink-0 items-center justify-center rounded border border-border-subtle bg-bg-elevated px-2 py-1 text-[11px] font-semibold text-text-secondary transition hover:text-text-primary disabled:opacity-50"
+          className="inline-flex h-6 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated px-2 py-1 text-[11px] font-semibold text-text-secondary transition hover:text-text-primary disabled:opacity-50"
         >
           <Icon.clock className="size-3" aria-hidden="true" />
           <span className="sr-only">Search command history</span>
@@ -427,7 +427,7 @@ export function ScriptoriumPromptEditor({
           aria-label={intent.kind === 'agent' ? 'Ask agent' : 'Run command'}
           disabled={disabled || !value.trim()}
           onClick={submitCurrentBuffer}
-          className="inline-flex h-6 shrink-0 items-center gap-1 rounded border border-brass/50 bg-brass/15 px-2 py-1 text-[11px] font-semibold text-accent transition hover:bg-brass/25 disabled:pointer-events-none disabled:opacity-50"
+          className="inline-flex h-6 shrink-0 items-center gap-1 rounded-lg border border-brass/50 bg-brass/15 px-2 py-1 text-[11px] font-semibold text-brass transition hover:bg-brass/25 disabled:pointer-events-none disabled:opacity-50"
         >
           <span>{intent.kind === 'agent' ? 'Ask Agent' : 'Run Command'}</span>
         </button>

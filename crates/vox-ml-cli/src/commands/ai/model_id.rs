@@ -12,7 +12,7 @@ pub fn requested_model_matches_loaded(requested: &str, loaded: &str) -> bool {
             .unwrap_or(without)
     }
     let requested = requested.trim();
-    !requested.is_empty() && stem(requested) == stem(loaded)
+    !requested.is_empty() && stem(requested).eq_ignore_ascii_case(stem(loaded))
 }
 
 /// `Some(message)` when the client named a different model than this process loaded.
@@ -41,6 +41,10 @@ mod tests {
         assert!(requested_model_matches_loaded(
             "mens/e2e-smoke-metal",
             "mens/e2e-smoke-metal"
+        ));
+        assert!(requested_model_matches_loaded(
+            "mens/Qwen3.5-2B",
+            "qwen3.5-2b"
         ));
     }
 

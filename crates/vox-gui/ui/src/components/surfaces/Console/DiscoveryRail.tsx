@@ -105,7 +105,7 @@ export function DiscoveryRail({
                 }
                 setCollapsed(false);
               }}
-              className="inline-flex size-6 items-center justify-center rounded border border-border-subtle bg-bg-elevated text-text-muted transition-colors hover:border-border-strong hover:bg-overlay-hover hover:text-text-primary"
+              className="inline-flex size-6 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated text-text-muted transition-colors hover:border-border-strong hover:bg-overlay-hover hover:text-text-primary"
             >
               <Icon.chevL className="size-3" aria-hidden="true" />
             </button>
@@ -123,8 +123,8 @@ export function DiscoveryRail({
 
   const fallbackInsert = (cmd: string) => onUseAction?.(cmd, 'runbook');
   const tabCls = (active: boolean) =>
-    `rounded px-2 py-1 text-[11px] leading-[1.25] font-semibold transition-colors ${
-      active ? 'bg-bg-surface text-accent shadow-xs' : 'text-text-secondary hover:text-text-primary'
+    `rounded-lg px-2 py-1 text-[11px] leading-[1.25] font-semibold transition-colors ${
+      active ? 'bg-bg-surface text-brass shadow-xs' : 'text-text-secondary hover:text-text-primary'
     }`;
 
   return (
@@ -144,14 +144,14 @@ export function DiscoveryRail({
               type="button" data-testid="discovery-rail-hide-button"
               aria-label="Collapse discovery rail" aria-expanded={true}
               onClick={() => { manualExpandNarrowRef.current = false; setCollapsed(true); }}
-              className="inline-flex size-6 items-center justify-center rounded border border-border-subtle bg-bg-elevated text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary"
+              className="inline-flex size-6 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary"
             >
               <Icon.chevR className="size-3" aria-hidden="true" />
             </button>
           </Tooltip>
         </div>
 
-        <div role="tablist" aria-label="Discovery rail mode" className="grid grid-cols-2 gap-1 rounded border border-border-subtle bg-bg-elevated p-1">
+        <div role="tablist" aria-label="Discovery rail mode" className="grid grid-cols-2 gap-1 rounded-lg border border-border-subtle bg-bg-elevated p-1">
           <button type="button" role="tab" data-testid="discovery-tab-help" aria-selected={currentTab === 'help'} onClick={() => selectTab('help')} className={tabCls(currentTab === 'help')}>
             Action Help
           </button>
@@ -174,7 +174,7 @@ export function DiscoveryRail({
             <div className="flex flex-col gap-2 pt-1">
               <div className="font-display text-[11px] leading-[1.25] font-semibold uppercase tracking-wider text-text-muted">Quick Idioms</div>
               {Object.values(LOCAL_ACTION_HELP).slice(0, 4).map((item) => (
-                <div key={item.action_id} className="flex flex-col gap-1 rounded border border-border-subtle bg-bg-elevated px-2 py-1 text-left text-xs text-text-primary hover:border-brass">
+                <div key={item.action_id} className="flex flex-col gap-1 rounded-lg border border-border-subtle bg-bg-elevated px-2 py-1 text-left text-xs text-text-primary hover:border-brass">
                   <div data-terminal-mono="true" style={TERMINAL_MONO_STYLE} className="text-xs leading-[1.45] font-semibold text-text-primary">{item.example}</div>
                   <div className="line-clamp-2 text-[11px] leading-[1.25] font-normal text-text-secondary">{item.about}</div>
                 </div>
@@ -198,7 +198,7 @@ export function DiscoveryRail({
             <Button
               size="xs" variant="secondary" onClick={handleUse}
               aria-label={`Use Suggested Action ${help.example}`}
-              className="mt-1 h-6 self-start rounded border border-brass bg-bg-elevated px-2 py-1 text-[11px] font-semibold text-text-primary hover:border-border-strong"
+              className="mt-1 h-6 self-start rounded-lg border border-brass bg-bg-elevated px-2 py-1 text-[11px] font-semibold text-text-primary hover:border-border-strong"
             >
               Use Suggested Action
             </Button>

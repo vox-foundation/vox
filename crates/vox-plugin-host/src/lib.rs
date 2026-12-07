@@ -24,6 +24,7 @@ pub use capability::{CapabilitySet, probe};
 pub use discover::discover;
 pub use errors::{
     AbiMismatchError, ChecksumMismatchError, LoadError, PluginMissingError, SkillNotInstalledError,
+    StaleWorkspaceArtifactError,
 };
 pub use host_impl::DefaultVoxHost;
 pub use loader::{LoadedCodePlugin, Loader};
@@ -78,6 +79,207 @@ pub fn format_install_hint(plugin_id: &str, cargo_feature_hint: Option<&str>) ->
     }
     out.push_str("\n\nSee: docs/src/reference/plugins.md");
     out
+}
+
+fn sha3_256_hex(bytes: &[u8]) -> String {
+    use sha3::{Digest, Sha3_256};
+    let mut h = Sha3_256::new();
+    h.update(bytes);
+    data_encoding::HEXLOWER.encode(&h.finalize())
+}
+
+fn read_workspace_plugin_meta(
+    workspace_plugin_toml: &std::path::Path,
+    plugin_id: &str,
+) -> Result<(String, String, toml::Value), errors::LoadError> {
+    let raw =
+        std::fs::read_to_string(workspace_plugin_toml).map_err(|source| errors::LoadError::Io {
+            path: workspace_plugin_toml.to_path_buf(),
+            source,
+        })?;
+    let val: toml::Value =
+        toml::from_str(&raw).map_err(|source| errors::LoadError::ManifestParse {
+            path: workspace_plugin_toml.to_path_buf(),
+            source,
+        })?;
+    let version = val
+        .get("plugin")
+        .and_then(|p| p.get("version"))
+        .and_then(toml::Value::as_str)
+        .ok_or_else(|| {
+            errors::LoadError::InitFailed(format!(
+                "missing [plugin].version in {}",
+                workspace_plugin_toml.display()
+            ))
+        })?
+        .to_string();
+    let triple = current_target_triple_key();
+    let filename = val
+        .get("plugin")
+        .and_then(|p| p.get("payload"))
+        .and_then(|p| p.get("artifacts"))
+        .and_then(|a| a.get(triple))
+        .and_then(toml::Value::as_str)
+        .ok_or_else(|| {
+            errors::LoadError::InitFailed(format!(
+                "plugin '{plugin_id}' in {} has no [plugin.payload.artifacts] entry for '{triple}'",
+                workspace_plugin_toml.display()
+            ))
+        })?
+        .to_string();
+    Ok((version, filename, val))
+}
+
+/// Fail closed when the installed `plugin_id` dylib differs in SHA3-256 from a locally built
+/// `target/release/<artifact>` under `workspace_root`. No-op outside a workspace checkout or when
+/// no local release build exists yet.
+pub fn check_plugin_freshness_at_roots(
+    plugin_id: &str,
+    plugins_root: &std::path::Path,
+    workspace_root: &std::path::Path,
+) -> Result<(), errors::LoadError> {
+    let manifest_path = workspace_root
+        .join("crates")
+        .join(format!("vox-plugin-{plugin_id}"))
+        .join("Plugin.toml");
+    if !manifest_path.is_file() {
+        return Ok(());
+    }
+    let (version, filename, _val) = match read_workspace_plugin_meta(&manifest_path, plugin_id) {
+        Ok(meta) => meta,
+        Err(_) => return Ok(()),
+    };
+    let workspace_build_path = workspace_root
+        .join("target")
+        .join("release")
+        .join(&filename);
+    if !workspace_build_path.is_file() {
+        return Ok(());
+    }
+    let installed_path = plugins_root.join(plugin_id).join(&version).join(&filename);
+    if !installed_path.is_file() {
+        return Ok(());
+    }
+    let installed_bytes =
+        std::fs::read(&installed_path).map_err(|source| errors::LoadError::Io {
+            path: installed_path.clone(),
+            source,
+        })?;
+    let workspace_bytes =
+        std::fs::read(&workspace_build_path).map_err(|source| errors::LoadError::Io {
+            path: workspace_build_path.clone(),
+            source,
+        })?;
+    let installed_sha3 = sha3_256_hex(&installed_bytes);
+    let workspace_build_sha3 = sha3_256_hex(&workspace_bytes);
+    if installed_sha3 != workspace_build_sha3 {
+        return Err(errors::LoadError::StaleWorkspaceArtifact(
+            errors::StaleWorkspaceArtifactError {
+                plugin_id: plugin_id.to_string(),
+                installed_path,
+                installed_sha3,
+                workspace_build_path,
+                workspace_build_sha3,
+            },
+        ));
+    }
+    Ok(())
+}
+
+/// Verify that an installed code plugin matches any locally built `target/release/` artifact
+/// in the current workspace checkout before loading or serving.
+pub fn verify_installed_plugin_matches_workspace_build(
+    plugin_id: &str,
+) -> Result<(), errors::LoadError> {
+    let Some(plugin_dir) = workspace_local_plugin_source(plugin_id) else {
+        return Ok(());
+    };
+    let Some(workspace_root) = plugin_dir.parent().and_then(|p| p.parent()) else {
+        return Ok(());
+    };
+    check_plugin_freshness_at_roots(plugin_id, &resolve_plugins_root(), workspace_root)
+}
+
+/// Copy `target/release/<artifact>` and update `Plugin.toml`'s `[plugin.payload.artifacts-sha3]`
+/// into `<plugins_root>/<plugin_id>/<version>/`, returning `(installed_dylib_path, sha3_hex)`.
+pub fn sync_local_workspace_plugin_at_roots(
+    plugin_id: &str,
+    plugins_root: &std::path::Path,
+    workspace_root: &std::path::Path,
+) -> Result<(std::path::PathBuf, String), String> {
+    let crate_dir = workspace_root
+        .join("crates")
+        .join(format!("vox-plugin-{plugin_id}"));
+    let src_manifest = crate_dir.join("Plugin.toml");
+    let (version, filename, mut manifest_val) =
+        read_workspace_plugin_meta(&src_manifest, plugin_id)
+            .map_err(|e| format!("reading {}: {e}", src_manifest.display()))?;
+    let workspace_build_path = workspace_root
+        .join("target")
+        .join("release")
+        .join(&filename);
+    if !workspace_build_path.is_file() {
+        return Err(format!(
+            "missing local release plugin build at {} — build it first with:\n  cargo build -p vox-plugin-{plugin_id} --release",
+            workspace_build_path.display()
+        ));
+    }
+    let build_bytes = std::fs::read(&workspace_build_path)
+        .map_err(|e| format!("reading {}: {e}", workspace_build_path.display()))?;
+    let sha3 = sha3_256_hex(&build_bytes);
+
+    let dest_dir = plugins_root.join(plugin_id).join(&version);
+    std::fs::create_dir_all(&dest_dir)
+        .map_err(|e| format!("creating {}: {e}", dest_dir.display()))?;
+    let dest_dylib = dest_dir.join(&filename);
+    std::fs::copy(&workspace_build_path, &dest_dylib).map_err(|e| {
+        format!(
+            "copying {} -> {}: {e}",
+            workspace_build_path.display(),
+            dest_dylib.display()
+        )
+    })?;
+
+    let triple = current_target_triple_key();
+    let plugin_tbl = manifest_val
+        .get_mut("plugin")
+        .and_then(toml::Value::as_table_mut)
+        .ok_or_else(|| "missing [plugin] table in Plugin.toml".to_string())?;
+    let payload_tbl = plugin_tbl
+        .get_mut("payload")
+        .and_then(toml::Value::as_table_mut)
+        .ok_or_else(|| "missing [plugin.payload] table in Plugin.toml".to_string())?;
+    let sha_tbl = payload_tbl
+        .entry("artifacts-sha3")
+        .or_insert_with(|| toml::Value::Table(toml::map::Map::new()))
+        .as_table_mut()
+        .ok_or_else(|| "[plugin.payload.artifacts-sha3] is not a table".to_string())?;
+    sha_tbl.insert(triple.to_string(), toml::Value::String(sha3.clone()));
+
+    let updated_toml = toml::to_string_pretty(&manifest_val)
+        .map_err(|e| format!("serializing Plugin.toml: {e}"))?;
+    std::fs::write(dest_dir.join("Plugin.toml"), updated_toml)
+        .map_err(|e| format!("writing {}: {e}", dest_dir.join("Plugin.toml").display()))?;
+
+    check_plugin_freshness_at_roots(plugin_id, plugins_root, workspace_root)
+        .map_err(|e| format!("post-sync freshness check failed: {e}"))?;
+    Ok((dest_dylib, sha3))
+}
+
+/// Sync the locally built release plugin artifact and `Plugin.toml` SHA3 into `resolve_plugins_root()`.
+pub fn sync_local_workspace_plugin(
+    plugin_id: &str,
+) -> Result<(std::path::PathBuf, String), String> {
+    let plugin_dir = workspace_local_plugin_source(plugin_id).ok_or_else(|| {
+        format!(
+            "cannot locate crates/vox-plugin-{plugin_id}/Plugin.toml from current working directory"
+        )
+    })?;
+    let workspace_root = plugin_dir
+        .parent()
+        .and_then(|p| p.parent())
+        .ok_or_else(|| "cannot resolve workspace root from plugin crate dir".to_string())?;
+    sync_local_workspace_plugin_at_roots(plugin_id, &resolve_plugins_root(), workspace_root)
 }
 
 /// Detect the in-tree source directory for a plugin id when running from a
@@ -220,10 +422,7 @@ pub fn load_code_plugin(
             path: dylib_path.clone(),
             source,
         })?;
-        use sha3::{Digest, Sha3_256};
-        let mut h = Sha3_256::new();
-        h.update(&bytes);
-        let actual = data_encoding::HEXLOWER.encode(&h.finalize());
+        let actual = sha3_256_hex(&bytes);
         if &actual != expected {
             return Err(errors::LoadError::ChecksumMismatch(
                 errors::ChecksumMismatchError {
@@ -591,5 +790,96 @@ mod load_code_plugin_checksum_tests {
                  resolution instead of before it"
             ),
         }
+    }
+}
+
+#[cfg(test)]
+mod workspace_freshness_guard_tests {
+    use super::*;
+
+    fn setup_fake_workspace(
+        root: &std::path::Path,
+        plugin_id: &str,
+        version: &str,
+        artifact_name: &str,
+        workspace_bytes: &[u8],
+    ) {
+        let triple = current_target_triple_key();
+        let crate_dir = root.join("crates").join(format!("vox-plugin-{plugin_id}"));
+        std::fs::create_dir_all(&crate_dir).unwrap();
+        std::fs::write(
+            crate_dir.join("Plugin.toml"),
+            format!(
+                "[plugin]\nid = \"{plugin_id}\"\nname = \"Demo\"\nversion = \"{version}\"\n\n\
+                 [plugin.payload]\nkind = \"code\"\nabi-version = {VOX_PLUGIN_ABI_VERSION}\n\n\
+                 [plugin.payload.artifacts]\n\"{triple}\" = \"{artifact_name}\"\n"
+            ),
+        )
+        .unwrap();
+        let target_rel = root.join("target").join("release");
+        std::fs::create_dir_all(&target_rel).unwrap();
+        std::fs::write(target_rel.join(artifact_name), workspace_bytes).unwrap();
+    }
+
+    #[test]
+    fn stale_workspace_build_fails_closed_naming_both_sha3s_and_sync_command() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ws = tmp.path().join("ws");
+        let plugins_root = tmp.path().join("plugins");
+        let plugin_id = "mens-candle-metal";
+        let version = env!("CARGO_PKG_VERSION");
+        let artifact = "libdemo_guard.dylib";
+
+        let fresh_bytes = b"fresh-workspace-dylib-v2";
+        let stale_bytes = b"stale-installed-dylib-v1";
+        setup_fake_workspace(&ws, plugin_id, version, artifact, fresh_bytes);
+
+        let inst_dir = plugins_root.join(plugin_id).join(version);
+        std::fs::create_dir_all(&inst_dir).unwrap();
+        std::fs::write(inst_dir.join(artifact), stale_bytes).unwrap();
+
+        let err = check_plugin_freshness_at_roots(plugin_id, &plugins_root, &ws)
+            .expect_err("stale installed dylib must fail closed");
+        let msg = err.to_string();
+        assert!(matches!(err, LoadError::StaleWorkspaceArtifact(_)));
+        assert!(msg.contains(&sha3_256_hex(stale_bytes)), "got: {msg}");
+        assert!(msg.contains(&sha3_256_hex(fresh_bytes)), "got: {msg}");
+        assert!(
+            msg.contains("sync-local-plugin --plugin mens-candle-metal"),
+            "got: {msg}"
+        );
+    }
+
+    #[test]
+    fn sync_local_workspace_plugin_updates_dylib_and_manifest_sha3_then_passes_guard() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ws = tmp.path().join("ws");
+        let plugins_root = tmp.path().join("plugins");
+        let plugin_id = "mens-candle-metal";
+        let version = env!("CARGO_PKG_VERSION");
+        let artifact = "libdemo_guard.dylib";
+        let fresh_bytes = b"fresh-workspace-dylib-v2";
+
+        setup_fake_workspace(&ws, plugin_id, version, artifact, fresh_bytes);
+        let inst_dir = plugins_root.join(plugin_id).join(version);
+        std::fs::create_dir_all(&inst_dir).unwrap();
+        std::fs::write(inst_dir.join(artifact), b"old-stale-bytes").unwrap();
+
+        let (dest, sha3) =
+            sync_local_workspace_plugin_at_roots(plugin_id, &plugins_root, &ws).unwrap();
+        assert_eq!(dest, inst_dir.join(artifact));
+        assert_eq!(sha3, sha3_256_hex(fresh_bytes));
+        assert_eq!(std::fs::read(&dest).unwrap(), fresh_bytes);
+
+        let manifest_raw = std::fs::read_to_string(inst_dir.join("Plugin.toml")).unwrap();
+        let manifest: toml::Value = toml::from_str(&manifest_raw).unwrap();
+        let triple = current_target_triple_key();
+        let recorded = manifest["plugin"]["payload"]["artifacts-sha3"][triple]
+            .as_str()
+            .expect("artifacts-sha3 recorded");
+        assert_eq!(recorded, sha3);
+
+        check_plugin_freshness_at_roots(plugin_id, &plugins_root, &ws)
+            .expect("synced plugin passes freshness check");
     }
 }

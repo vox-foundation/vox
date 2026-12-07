@@ -57,7 +57,7 @@ pub(super) fn mcp_local_model_allowed(m: &ModelSpec) -> bool {
 /// Synthesize a sticky VoxLocal catalog row for `mens/<run>` when the orch
 /// registry has not yet merged MensCatalog (OpenRouter TTL can skip refresh).
 #[must_use]
-pub(super) fn sticky_mens_vox_local_spec(id: &str) -> Option<ModelSpec> {
+pub(crate) fn sticky_mens_vox_local_spec(id: &str) -> Option<ModelSpec> {
     let trimmed = id.trim();
     if !trimmed.starts_with("mens/") || trimmed.len() <= "mens/".len() {
         return None;
@@ -67,7 +67,7 @@ pub(super) fn sticky_mens_vox_local_spec(id: &str) -> Option<ModelSpec> {
         canonical_slug: trimmed.to_string(),
         provider: "populi_local".to_string(),
         provider_type: ProviderType::VoxLocal,
-        max_tokens: 8192,
+        max_tokens: 32_768,
         cost_per_1k: 0.0,
         cost_per_1k_input: 0.0,
         cost_per_1k_output: 0.0,
@@ -77,8 +77,14 @@ pub(super) fn sticky_mens_vox_local_spec(id: &str) -> Option<ModelSpec> {
             vox_orchestrator::models::generated::StrengthTag::Codegen,
         ],
         capabilities: vox_orchestrator::models::ModelCapabilities {
-            tier: vox_orchestrator::models::ModelTier::Local,
+            supports_json: true,
+            supports_jsonl: true,
+            supports_tool_use: true,
+            supports_native_tools: true,
+            supports_reasoning: true,
             writes_vox: true,
+            max_context: 32768,
+            tier: vox_orchestrator::models::ModelTier::Local,
             ..Default::default()
         },
         supported_parameters: vec![],
@@ -122,5 +128,21 @@ pub(super) fn apply_gemini_policy(
                 chosen
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sticky_mens_vox_local_spec;
+    use vox_orchestrator::models::Capability;
+
+    #[test]
+    fn sticky_mens_vox_local_spec_advertises_local_chat_tool_and_reasoning_caps() {
+        let spec = sticky_mens_vox_local_spec("mens/qwen3.5-0.8b").expect("mens prefix");
+        assert!(spec.capabilities.supports(Capability::SupportsToolUse));
+        assert!(spec.capabilities.supports(Capability::SupportsReasoning));
+        assert!(spec.capabilities.supports(Capability::SupportsJson));
+        assert!(!spec.capabilities.supports(Capability::SupportsVision));
+        assert!(sticky_mens_vox_local_spec("openrouter/auto").is_none());
     }
 }

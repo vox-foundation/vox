@@ -35,7 +35,7 @@ describe('MeshView', () => {
 
   it('renders the mesh heading', () => {
     render(<MeshView pushToast={vi.fn()} />);
-    expect(screen.getByText('Vox Populi Mesh')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Agent Mesh' })).toBeTruthy();
   });
 
   it('every button carries an explicit type="button"', async () => {

@@ -209,6 +209,7 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
             use_rslora,
             token_normalized_grad_accum,
             sequence_packing,
+            orpo_lambda,
         } => {
             if no_hf_sync {
                 #[allow(unsafe_code)]
@@ -302,6 +303,8 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                     use_rslora,
                     token_normalized_grad_accum,
                     sequence_packing,
+                    orpo_lambda,
+                    ..Default::default()
                 },
             )
             .await
@@ -892,6 +895,20 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                 output,
                 format,
             } => crate::commands::mens::system_prompt_template::run(output, &format).await,
+
+            super::mens_tail_subcommands::PopuliMensTail::SyncLocalPlugin { plugin } => {
+                #[cfg(feature = "gpu")]
+                {
+                    crate::commands::mens::plugin_heal::sync_local_plugin_cmd(&plugin)
+                }
+                #[cfg(not(feature = "gpu"))]
+                {
+                    let _ = plugin;
+                    anyhow::bail!(
+                        "vox mens sync-local-plugin requires the `gpu` feature; rebuild with `--features gpu`"
+                    )
+                }
+            }
 
             #[cfg(feature = "cloud")]
             super::mens_tail_subcommands::PopuliMensTail::CloudEstimate {

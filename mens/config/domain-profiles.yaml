@@ -73,7 +73,14 @@ profiles:
     min_rating: 3
     ce_last_k: 0
     curriculum: false
-    reward_hook: "cargo_build"
+    chatml:
+      im_start: "<|im_start|>"
+      im_end: "<|im_end|>"
+      role_system: "system"
+      role_user: "user"
+      role_assistant: "assistant"
+      user_no_think_switch: false
+      supervise_empty_think: true
     base:
       model: strong_code_default    # resolved in Phase 3
       method: qlora

@@ -83,9 +83,9 @@ const noopToast = () => {};
 import { MemoryView } from './MemoryView';
 
 describe('MemoryView', () => {
-  it('renders the Mnemosyne heading', () => {
+  it('renders the Knowledge Memory & Context heading', () => {
     render(<LanguageProvider><MemoryView pushToast={noopToast} /></LanguageProvider>);
-    expect(screen.getByText(/Mnemosyne/i)).toBeDefined();
+    expect(screen.getByText(/Knowledge Memory & Context/i)).toBeDefined();
   });
 
   it('renders the navigation tabs (P2.3)', () => {

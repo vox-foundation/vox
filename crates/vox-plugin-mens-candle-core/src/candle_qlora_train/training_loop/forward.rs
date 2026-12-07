@@ -378,6 +378,162 @@ fn chunked_masked_cross_entropy_sum(
     total.ok_or_else(|| anyhow::anyhow!("chunked_masked_cross_entropy_sum: no active mask rows"))
 }
 
+pub(crate) enum HeadChunkNll {
+    Finite(f32),
+    NonFinite { kind: &'static str },
+}
+
+/// Evaluate chunked `lm_head` + masked negative log-likelihood on `hidden_3d` under `with_no_grad`.
+pub(crate) fn chunked_head_nll_no_grad<M: ForwardCeGraph>(
+    model: &M,
+    hidden_3d: &candle_core::Tensor,
+    targets_flat: &candle_core::Tensor,
+    mask_vec: &[f32],
+    mask_sum: f32,
+    max_tgt: usize,
+) -> Result<HeadChunkNll> {
+    let hidden_2d = hidden_3d.flatten_to(1)?;
+    let n_rows = hidden_2d.dim(0)?;
+    let mut checked_vocab = false;
+    let mut logprob_sum_f64 = 0.0f64;
+    for start in (0..n_rows).step_by(CE_ROW_CHUNK_SIZE) {
+        let end = (start + CE_ROW_CHUNK_SIZE).min(n_rows);
+        let mask_slice = &mask_vec[start..end];
+        if mask_slice.iter().all(|&m| m == 0.0) {
+            continue;
+        }
+        let len = end - start;
+        let h_slice = hidden_2d.narrow(0, start, len)?.contiguous()?;
+        let logits_c = candle_core::with_no_grad(|| model.head_forward_rows(&h_slice))?;
+        if !checked_vocab {
+            check_max_target_vocab(max_tgt, logits_c.dim(1)?)?;
+            checked_vocab = true;
+        }
+        let targets_c = targets_flat.narrow(0, start, len)?;
+        let sum_c = candle_core::with_no_grad(|| {
+            masked_chunk_logprob_sum(&logits_c, &targets_c, mask_slice)
+        })?;
+        let sum_val = scalar_f32(&sum_c)?;
+        if !sum_val.is_finite() {
+            let kind = if sum_val.is_nan() { "nan" } else { "inf" };
+            return Ok(HeadChunkNll::NonFinite { kind });
+        }
+        logprob_sum_f64 += sum_val as f64;
+    }
+    let loss_scalar = (-logprob_sum_f64 / (mask_sum as f64)) as f32;
+    if !loss_scalar.is_finite() {
+        let kind = if loss_scalar.is_nan() { "nan" } else { "inf" };
+        return Ok(HeadChunkNll::NonFinite { kind });
+    }
+    Ok(HeadChunkNll::Finite(loss_scalar))
+}
+
+/// Chunked 256-row `lm_head` backward from detached `final_hidden_3d`, returning
+/// `(unweighted_nll_scalar, DetachedHeadBackward)`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn chunked_head_backward_from_hidden<M: ForwardCeGraph>(
+    model: &M,
+    final_hidden_3d: &candle_core::Tensor,
+    targets_flat: &candle_core::Tensor,
+    mask_vec: &[f32],
+    mask_sum: f32,
+    max_tgt: usize,
+    effective_sample_weight: f64,
+    trainable_vars: &[candle_core::Var],
+    grad_accum_steps: usize,
+    device: &Device,
+) -> Result<std::result::Result<(f32, DetachedHeadBackward), &'static str>> {
+    let hidden_shape = final_hidden_3d.dims().to_vec();
+    let final_hidden_2d = final_hidden_3d.flatten_to(1)?;
+    let n_rows = final_hidden_2d.dim(0)?;
+    let hidden_dtype = final_hidden_2d.dtype();
+    let d_model = final_hidden_2d.dim(1)?;
+    let accum = grad_accum_steps.max(1) as f64;
+    let scale_coeff = -(effective_sample_weight / ((mask_sum as f64) * accum)) as f32;
+    let scale_t = candle_core::Tensor::new(&[scale_coeff], device)?;
+
+    let mut checked_vocab = false;
+    let mut unweighted_nll_sum = 0.0f64;
+    let mut head_grads: Option<candle_core::backprop::GradStore> = None;
+    let mut d_hidden_chunks: Vec<candle_core::Tensor> =
+        Vec::with_capacity(n_rows.div_ceil(CE_ROW_CHUNK_SIZE));
+
+    for start in (0..n_rows).step_by(CE_ROW_CHUNK_SIZE) {
+        let end = (start + CE_ROW_CHUNK_SIZE).min(n_rows);
+        let len = end - start;
+        let mask_slice = &mask_vec[start..end];
+        if mask_slice.iter().all(|&m| m == 0.0) {
+            d_hidden_chunks.push(candle_core::Tensor::zeros(
+                (len, d_model),
+                hidden_dtype,
+                device,
+            )?);
+            continue;
+        }
+
+        let h_slice = final_hidden_2d.narrow(0, start, len)?.contiguous()?;
+        let h_var = candle_core::Var::from_tensor(&h_slice)?;
+        let logits_c = model.head_forward_rows(h_var.as_tensor())?;
+        if !checked_vocab {
+            check_max_target_vocab(max_tgt, logits_c.dim(1)?)?;
+            checked_vocab = true;
+        }
+        let targets_c = targets_flat.narrow(0, start, len)?;
+        let sum_c = masked_chunk_logprob_sum(&logits_c, &targets_c, mask_slice)?;
+        let sum_val = scalar_f32(&sum_c)?;
+        if !sum_val.is_finite() {
+            let kind = if sum_val.is_nan() { "nan" } else { "inf" };
+            return Ok(Err(kind));
+        }
+        unweighted_nll_sum += -(sum_val as f64);
+
+        let chunk_loss = sum_c.broadcast_mul(&scale_t)?;
+        let mut chunk_grads = chunk_loss.backward()?;
+        let d_h_c = chunk_grads.remove(h_var.as_tensor()).ok_or_else(|| {
+            anyhow::anyhow!(
+                "chunked head backward: missing gradient for hidden chunk [{start}..{end}]"
+            )
+        })?;
+        d_hidden_chunks.push(d_h_c);
+
+        if let Some(ref mut acc) = head_grads {
+            qlora_rs::accumulate_grads_for_vars(acc, &chunk_grads, trainable_vars)?;
+            drop(chunk_grads);
+        } else {
+            chunk_grads.retain_vars(trainable_vars);
+            head_grads = Some(chunk_grads);
+        }
+
+        drop(chunk_loss);
+        drop(sum_c);
+        drop(logits_c);
+        drop(h_var);
+        drop(h_slice);
+        model.sync_device()?;
+    }
+
+    let loss_scalar = (unweighted_nll_sum / (mask_sum as f64)) as f32;
+    if !loss_scalar.is_finite() {
+        let kind = if loss_scalar.is_nan() { "nan" } else { "inf" };
+        return Ok(Err(kind));
+    }
+    let d_final_hidden = candle_core::Tensor::cat(&d_hidden_chunks, 0)?.reshape(hidden_shape)?;
+    Ok(Ok((
+        loss_scalar,
+        DetachedHeadBackward {
+            head_grads,
+            d_final_hidden,
+        },
+    )))
+}
+
+pub(crate) fn checkpoint_segment_count<M: ForwardCeGraph>(
+    config: &LoraTrainingConfig,
+    model: &M,
+) -> usize {
+    gradient_checkpoint_segments(config, model.num_layers())
+}
+
 fn run_masked_ce_with_head<M: ForwardCeGraph>(
     model: &M,
     ids: &[u32],
@@ -406,48 +562,27 @@ fn run_masked_ce_with_head<M: ForwardCeGraph>(
                 Some(doc_ids) => model.forward_packed_hidden_eager(&input_ids, doc_ids),
                 None => model.forward_hidden_eager(&input_ids),
             })?;
-            let hidden_2d = hidden_3d.flatten_to(1)?;
-            let n_rows = hidden_2d.dim(0)?;
-            let mut checked_vocab = false;
-            let mut logprob_sum_f64 = 0.0f64;
-            for start in (0..n_rows).step_by(CE_ROW_CHUNK_SIZE) {
-                let end = (start + CE_ROW_CHUNK_SIZE).min(n_rows);
-                let mask_slice = &mask_vec[start..end];
-                if mask_slice.iter().all(|&m| m == 0.0) {
-                    continue;
+            match chunked_head_nll_no_grad(
+                model,
+                &hidden_3d,
+                &targets_flat,
+                &mask_vec,
+                mask_sum,
+                max_tgt,
+            )? {
+                HeadChunkNll::NonFinite { kind } => {
+                    Ok(MaskedCeForward::NonFinite { kind, mask_sum })
                 }
-                let len = end - start;
-                let h_slice = hidden_2d.narrow(0, start, len)?.contiguous()?;
-                let logits_c = candle_core::with_no_grad(|| model.head_forward_rows(&h_slice))?;
-                if !checked_vocab {
-                    check_max_target_vocab(max_tgt, logits_c.dim(1)?)?;
-                    checked_vocab = true;
-                }
-                let targets_c = targets_flat.narrow(0, start, len)?;
-                let sum_c = candle_core::with_no_grad(|| {
-                    masked_chunk_logprob_sum(&logits_c, &targets_c, mask_slice)
-                })?;
-                let sum_val = scalar_f32(&sum_c)?;
-                if !sum_val.is_finite() {
-                    let kind = if sum_val.is_nan() { "nan" } else { "inf" };
-                    return Ok(MaskedCeForward::NonFinite { kind, mask_sum });
-                }
-                logprob_sum_f64 += sum_val as f64;
+                HeadChunkNll::Finite(loss_scalar) => Ok(MaskedCeForward::Finite {
+                    loss: None,
+                    loss_scalar,
+                    supervised_tokens,
+                    theoretical_tokens,
+                    syntax_weight_sum: mask_sum,
+                    segments: None,
+                    detached_head: None,
+                }),
             }
-            let loss_scalar = (-logprob_sum_f64 / (mask_sum as f64)) as f32;
-            if !loss_scalar.is_finite() {
-                let kind = if loss_scalar.is_nan() { "nan" } else { "inf" };
-                return Ok(MaskedCeForward::NonFinite { kind, mask_sum });
-            }
-            Ok(MaskedCeForward::Finite {
-                loss: None,
-                loss_scalar,
-                supervised_tokens,
-                theoretical_tokens,
-                syntax_weight_sum: mask_sum,
-                segments: None,
-                detached_head: None,
-            })
         }
         HeadCeMode::EagerTape => {
             let hidden_3d = match packed_doc_ids {
@@ -508,94 +643,29 @@ fn run_masked_ce_with_head<M: ForwardCeGraph>(
                     .forward_checkpointed_packed_hidden_segments(&input_ids, doc_ids, n_segments)?,
                 None => model.forward_checkpointed_hidden_segments(&input_ids, n_segments)?,
             };
-            let hidden_shape = final_hidden_3d.dims().to_vec();
-            let final_hidden_2d = final_hidden_3d.flatten_to(1)?;
-            let n_rows = final_hidden_2d.dim(0)?;
-            let hidden_dtype = final_hidden_2d.dtype();
-            let d_model = final_hidden_2d.dim(1)?;
-            let accum = grad_accum_steps.max(1) as f64;
-            let scale_coeff = -(effective_sample_weight / ((mask_sum as f64) * accum)) as f32;
-            let scale_t = candle_core::Tensor::new(&[scale_coeff], device)?;
-
-            let mut checked_vocab = false;
-            let mut unweighted_nll_sum = 0.0f64;
-            let mut head_grads: Option<candle_core::backprop::GradStore> = None;
-            let mut d_hidden_chunks: Vec<candle_core::Tensor> =
-                Vec::with_capacity(n_rows.div_ceil(CE_ROW_CHUNK_SIZE));
-
-            for start in (0..n_rows).step_by(CE_ROW_CHUNK_SIZE) {
-                let end = (start + CE_ROW_CHUNK_SIZE).min(n_rows);
-                let len = end - start;
-                let mask_slice = &mask_vec[start..end];
-                if mask_slice.iter().all(|&m| m == 0.0) {
-                    d_hidden_chunks.push(candle_core::Tensor::zeros(
-                        (len, d_model),
-                        hidden_dtype,
-                        device,
-                    )?);
-                    continue;
-                }
-
-                let h_slice = final_hidden_2d.narrow(0, start, len)?.contiguous()?;
-                let h_var = candle_core::Var::from_tensor(&h_slice)?;
-                let logits_c = model.head_forward_rows(h_var.as_tensor())?;
-                if !checked_vocab {
-                    check_max_target_vocab(max_tgt, logits_c.dim(1)?)?;
-                    checked_vocab = true;
-                }
-                let targets_c = targets_flat.narrow(0, start, len)?;
-                let sum_c = masked_chunk_logprob_sum(&logits_c, &targets_c, mask_slice)?;
-                let sum_val = scalar_f32(&sum_c)?;
-                if !sum_val.is_finite() {
-                    let kind = if sum_val.is_nan() { "nan" } else { "inf" };
-                    return Ok(MaskedCeForward::NonFinite { kind, mask_sum });
-                }
-                unweighted_nll_sum += -(sum_val as f64);
-
-                let chunk_loss = sum_c.broadcast_mul(&scale_t)?;
-                let mut chunk_grads = chunk_loss.backward()?;
-                let d_h_c = chunk_grads.remove(h_var.as_tensor()).ok_or_else(|| {
-                    anyhow::anyhow!(
-                        "chunked head backward: missing gradient for hidden chunk [{start}..{end}]"
-                    )
-                })?;
-                d_hidden_chunks.push(d_h_c);
-
-                if let Some(ref mut acc) = head_grads {
-                    qlora_rs::accumulate_grads_for_vars(acc, &chunk_grads, trainable_vars)?;
-                    drop(chunk_grads);
-                } else {
-                    chunk_grads.retain_vars(trainable_vars);
-                    head_grads = Some(chunk_grads);
-                }
-
-                drop(chunk_loss);
-                drop(sum_c);
-                drop(logits_c);
-                drop(h_var);
-                drop(h_slice);
-                model.sync_device()?;
-            }
-
-            let loss_scalar = (unweighted_nll_sum / (mask_sum as f64)) as f32;
-            if !loss_scalar.is_finite() {
-                let kind = if loss_scalar.is_nan() { "nan" } else { "inf" };
-                return Ok(MaskedCeForward::NonFinite { kind, mask_sum });
-            }
-            let d_final_hidden =
-                candle_core::Tensor::cat(&d_hidden_chunks, 0)?.reshape(hidden_shape)?;
-            Ok(MaskedCeForward::Finite {
-                loss: None,
-                loss_scalar,
-                supervised_tokens,
-                theoretical_tokens,
-                syntax_weight_sum: mask_sum,
-                segments: Some(segments),
-                detached_head: Some(DetachedHeadBackward {
-                    head_grads,
-                    d_final_hidden,
+            match chunked_head_backward_from_hidden(
+                model,
+                &final_hidden_3d,
+                &targets_flat,
+                &mask_vec,
+                mask_sum,
+                max_tgt,
+                effective_sample_weight,
+                trainable_vars,
+                grad_accum_steps,
+                device,
+            )? {
+                Err(kind) => Ok(MaskedCeForward::NonFinite { kind, mask_sum }),
+                Ok((loss_scalar, detached_head)) => Ok(MaskedCeForward::Finite {
+                    loss: None,
+                    loss_scalar,
+                    supervised_tokens,
+                    theoretical_tokens,
+                    syntax_weight_sum: mask_sum,
+                    segments: Some(segments),
+                    detached_head: Some(detached_head),
                 }),
-            })
+            }
         }
     }
 }

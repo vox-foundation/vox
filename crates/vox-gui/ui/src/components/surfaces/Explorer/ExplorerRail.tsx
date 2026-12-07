@@ -85,7 +85,7 @@ export function ExplorerRail({
   return (
     <Glass
       inset={false}
-      className="vox-marble-tablet w-[228px] shrink-0 rounded-xl p-2 max-h-full overflow-y-auto custom-scrollbar"
+      className="vox-recessed-console-frame w-[228px] shrink-0 rounded-[14px] p-2 max-h-[calc(100vh-250px)] overflow-y-auto custom-scrollbar"
     >
       <nav aria-label="Domains" className="space-y-1">
         {items.map((item, idx) => {
@@ -130,16 +130,16 @@ export function ExplorerRail({
               className={cn(
                 'flex h-9 w-full flex-col justify-center gap-0.5 rounded-lg px-2.5 text-left transition-colors',
                 isSelected
-                  ? 'border border-[#8C6825] bg-bg-elevated text-text-primary'
+                  ? 'border border-border-strong bg-bg-elevated text-text-primary'
                   : isZero
-                    ? 'text-text-muted hover:bg-[#DFD2BC]/70'
-                    : 'text-[#1E150C] hover:bg-[#DFD2BC]/85',
+                    ? 'text-text-muted hover:bg-overlay-subtle'
+                    : 'text-text-primary hover:bg-overlay-subtle',
               )}
             >
               <span className="sr-only">{srText}</span>
-              <span aria-hidden="true" className="flex items-center justify-between gap-1.5 w-full">
-                <span className="truncate font-display text-[10.5px] font-bold tracking-[0.04em]">{item.label}</span>
-                <span className={cn('shrink-0 font-serif text-[10.5px] font-bold tabular-nums', isSelected ? 'text-[#D4AF37]' : 'text-[#5C441E]')}>
+              <span aria-hidden="true" className="flex w-full items-center justify-between gap-1.5">
+                <span className="truncate font-display text-[11px] font-bold tracking-[0.04em]">{item.label}</span>
+                <span className={cn('shrink-0 font-sans text-[11px] font-bold tabular-nums', isSelected ? 'vox-roman-accent' : 'text-text-muted')}>
                   {item.mix.total}
                 </span>
               </span>

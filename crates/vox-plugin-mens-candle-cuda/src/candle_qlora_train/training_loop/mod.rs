@@ -28,7 +28,7 @@ use crate::{
 // vox-plugin-mens-candle-core — byte-for-byte identical to the Metal plugin's
 // copies.
 pub use vox_plugin_mens_candle_core::candle_qlora_train::training_loop::{
-    checkpoint, curriculum, encoding, forward, telem_helpers,
+    checkpoint, curriculum, encoding, forward, orpo, telem_helpers,
 };
 
 // `logic` stays local: `checkpointed_backward_step` (gradient-checkpointing
@@ -331,6 +331,8 @@ pub fn run_training_loop(
     let mut total_theoretical_tokens: u64 = 0;
     let mut total_syntax_weight: f64 = 0.0;
     let mut skip_non_finite: u64 = 0;
+    let mut last_orpo_breakdown: Option<orpo::OrpoLossBreakdown> = None;
+    let mut orpo_steps_count: u64 = 0;
     // Human stderr progress line (cadence: train_log::progress_line_due).
     let loop_start_opt_step = optimizer_step_count;
     let mut line_printed_any = false;
@@ -481,7 +483,12 @@ pub fn run_training_loop(
 
                 total_tokens += enc.raw_token_len;
 
-                if !encoding::token_ids_in_model_vocab(&enc.ids, bundle.vocab) {
+                if !encoding::token_ids_in_model_vocab(&enc.ids, bundle.vocab)
+                    || enc
+                        .rejected
+                        .as_ref()
+                        .is_some_and(|r| !encoding::token_ids_in_model_vocab(&r.ids, bundle.vocab))
+                {
                     skip_token_id_oob += 1;
                     if !token_oob_warned {
                         token_oob_warned = true;
@@ -512,8 +519,15 @@ pub fn run_training_loop(
                     enc,
                     mask_sum,
                 };
+                let is_orpo_pair = item.enc.rejected.is_some() && config.orpo_lambda > 0.0;
                 if pack_enabled {
-                    wbfd_packer.push_or_flush(Some(item), &mut rng);
+                    if is_orpo_pair {
+                        wbfd_packer.push_or_flush(None, &mut rng);
+                        wbfd_packer.drain_ready_bins(&mut norm_queue, usize::MAX);
+                        norm_queue.push(vec![item]);
+                    } else {
+                        wbfd_packer.push_or_flush(Some(item), &mut rng);
+                    }
                 } else {
                     norm_queue.push(vec![item]);
                 }
@@ -619,96 +633,27 @@ pub fn run_training_loop(
                     },
                     None => forward::HeadCeMode::EagerTape,
                 };
-                let forward_res = if bin.len() == 1 {
-                    forward::forward_masked_ce(
+                let loss_val_micro = if bin.len() == 1
+                    && last_item.enc.rejected.is_some()
+                    && config.orpo_lambda > 0.0
+                {
+                    let rej = last_item.enc.rejected.as_ref().expect("checked");
+                    let orpo_res = match orpo::forward_orpo_pair(
                         &model,
                         &last_item.enc.ids,
                         last_item.enc.prefix_len,
                         last_item.enc.trunc_offset,
-                        last_item.enc.sample_weight * norm_scale,
                         last_item.enc.token_weights.as_deref(),
+                        &rej.ids,
+                        rej.prefix_len,
+                        rej.trunc_offset,
+                        last_item.enc.sample_weight * norm_scale,
                         config,
                         head_mode,
                         device,
-                    )
-                } else {
-                    let packed_refs: Vec<forward::PackedSampleRef<'_>> = bin
-                        .iter()
-                        .map(|s| forward::PackedSampleRef {
-                            ids: &s.enc.ids,
-                            prefix_len: s.enc.prefix_len,
-                            trunc_offset: s.enc.trunc_offset,
-                            sample_weight: s.enc.sample_weight,
-                            token_weights: s.enc.token_weights.as_deref(),
-                        })
-                        .collect();
-                    forward::forward_packed_masked_ce(
-                        &model,
-                        &packed_refs,
-                        norm_scale,
-                        config,
-                        head_mode,
-                        device,
-                    )
-                };
-                let loss_result = match forward_res {
-                    Ok(r) => r,
-                    Err(e) => {
-                        return Err(checkpoint_and_bail_on_oom(
-                            e,
-                            trainer,
-                            out,
-                            config,
-                            db_tx,
-                            run_id,
-                            epoch,
-                            global_step,
-                            win_min,
-                            &shuffled_indices,
-                            last_loss_val,
-                            run_start_inst,
-                            total_tokens,
-                            total_step_count,
-                        ));
-                    }
-                };
-
-                let loss_val_micro = match loss_result {
-                    MaskedCeForward::NoSupervision => {
-                        skip_no_supervised_positions += 1;
-                        None
-                    }
-                    MaskedCeForward::NonFinite { kind, mask_sum } => {
-                        skip_non_finite += 1;
-                        train_log::warn(&format!(
-                            "Non-finite loss ({kind}) before backward at epoch {epoch} micro_step {global_step} (skip update); mask_sum={mask_sum:.3}",
-                        ));
-                        None
-                    }
-                    MaskedCeForward::Finite {
-                        loss,
-                        loss_scalar,
-                        supervised_tokens,
-                        theoretical_tokens,
-                        syntax_weight_sum,
-                        segments,
-                        detached_head,
-                    } => {
-                        let backward_result = match (segments, detached_head, loss) {
-                            (Some(segs), Some(dh), _) => {
-                                // Gradient-checkpointed backward: thread the boundary
-                                // cotangent from chunked lm_head backward through every segment.
-                                logic::checkpointed_backward_step(trainer, &model, dh, segs)
-                                    .map_err(|e| anyhow::anyhow!("{e}"))
-                            }
-                            (None, None, Some(loss_t)) => trainer
-                                .backward_step(&loss_t)
-                                .map_err(|e| anyhow::anyhow!("{e}")),
-                            _ => Err(anyhow::anyhow!(
-                                "inconsistent MaskedCeForward::Finite head/segment state"
-                            )),
-                        };
-                        if let Err(e) = backward_result {
+                    ) {
+                        Ok(r) => r,
+                        Err(e) => {
                             return Err(checkpoint_and_bail_on_oom(
                                 e,
                                 trainer,
@@ -726,74 +671,285 @@ pub fn run_training_loop(
                                 total_step_count,
                             ));
                         }
-                        total_valid_tokens = total_valid_tokens.saturating_add(supervised_tokens);
-                        if !first_backward_logged {
-                            first_backward_logged = true;
-                            train_log::info(&format!(
-                                "Training started: first backward pass done after {:.1}s ({} optimizer steps planned, grad_accum={grad_accum}).",
-                                run_start_inst.elapsed().as_secs_f64(),
-                                total_optimizer_steps_planned,
+                    };
+                    match orpo_res {
+                        orpo::OrpoForward::NoSupervision => {
+                            skip_no_supervised_positions += 1;
+                            None
+                        }
+                        orpo::OrpoForward::NonFinite { kind } => {
+                            skip_non_finite += 1;
+                            train_log::warn(&format!(
+                                "Non-finite ORPO loss ({kind}) before backward at epoch {epoch} micro_step {global_step} (skip update)",
+                            ));
+                            None
+                        }
+                        orpo::OrpoForward::Finite {
+                            loss,
+                            breakdown,
+                            supervised_tokens,
+                            theoretical_tokens,
+                            syntax_weight_sum,
+                            segments_chosen,
+                            dh_chosen,
+                            segments_rejected,
+                            dh_rejected,
+                        } => {
+                            let backward_result = match (
+                                segments_chosen,
+                                dh_chosen,
+                                segments_rejected,
+                                dh_rejected,
+                                loss,
+                            ) {
+                                (Some(sw), Some(dhw), Some(sl), Some(dhl), _) => {
+                                    logic::checkpointed_orpo_backward_step(
+                                        trainer, &model, dhw, sw, dhl, sl,
+                                    )
+                                }
+                                (None, None, None, None, Some(loss_t)) => trainer
+                                    .backward_step(&loss_t)
+                                    .map_err(|e| anyhow::anyhow!("{e}")),
+                                _ => Err(anyhow::anyhow!(
+                                    "inconsistent OrpoForward::Finite head/segment state"
+                                )),
+                            };
+                            if let Err(e) = backward_result {
+                                return Err(checkpoint_and_bail_on_oom(
+                                    e,
+                                    trainer,
+                                    out,
+                                    config,
+                                    db_tx,
+                                    run_id,
+                                    epoch,
+                                    global_step,
+                                    win_min,
+                                    &shuffled_indices,
+                                    last_loss_val,
+                                    run_start_inst,
+                                    total_tokens,
+                                    total_step_count,
+                                ));
+                            }
+                            total_valid_tokens =
+                                total_valid_tokens.saturating_add(supervised_tokens);
+                            if !first_backward_logged {
+                                first_backward_logged = true;
+                                train_log::info(&format!(
+                                    "Training started (ORPO): first backward pass done after {:.1}s ({} optimizer steps planned, grad_accum={grad_accum}, orpo_lambda={}).",
+                                    run_start_inst.elapsed().as_secs_f64(),
+                                    total_optimizer_steps_planned,
+                                    config.orpo_lambda,
+                                ));
+                            }
+                            total_theoretical_tokens =
+                                total_theoretical_tokens.saturating_add(theoretical_tokens);
+                            total_syntax_weight += syntax_weight_sum as f64;
+                            last_orpo_breakdown = Some(breakdown);
+                            orpo_steps_count = orpo_steps_count.saturating_add(1);
+
+                            lr_applied_this_step = trainer.current_lr();
+                            if pack_enabled {
+                                packed_pairs_consumed =
+                                    packed_pairs_consumed.saturating_add(bin.len() as u64);
+                                packed_bins_emitted = packed_bins_emitted.saturating_add(1);
+                            }
+
+                            if trainer.pending_accumulation_steps() == 0 {
+                                optimizer_step_count += 1;
+                                completed_opt_step_this_micro = true;
+                                let planned_opt_now = effective_opt_steps_planned(
+                                    pack_enabled,
+                                    packed_pairs_consumed,
+                                    packed_bins_emitted,
+                                    total_steps_planned,
+                                    grad_accum,
+                                    total_optimizer_steps_planned,
+                                    optimizer_step_count,
+                                );
+                                trainer.config.adapter_config.learning_rate = compute_cosine_lr(
+                                    optimizer_step_count,
+                                    warmup_steps,
+                                    planned_opt_now,
+                                    config.learning_rate,
+                                );
+                                trainer.update_lr();
+                            }
+                            Some(breakdown.total_unweighted_loss as f32)
+                        }
+                    }
+                } else {
+                    let forward_res = if bin.len() == 1 {
+                        forward::forward_masked_ce(
+                            &model,
+                            &last_item.enc.ids,
+                            last_item.enc.prefix_len,
+                            last_item.enc.trunc_offset,
+                            last_item.enc.sample_weight * norm_scale,
+                            last_item.enc.token_weights.as_deref(),
+                            config,
+                            head_mode,
+                            device,
+                        )
+                    } else {
+                        let packed_refs: Vec<forward::PackedSampleRef<'_>> = bin
+                            .iter()
+                            .map(|s| forward::PackedSampleRef {
+                                ids: &s.enc.ids,
+                                prefix_len: s.enc.prefix_len,
+                                trunc_offset: s.enc.trunc_offset,
+                                sample_weight: s.enc.sample_weight,
+                                token_weights: s.enc.token_weights.as_deref(),
+                            })
+                            .collect();
+                        forward::forward_packed_masked_ce(
+                            &model,
+                            &packed_refs,
+                            norm_scale,
+                            config,
+                            head_mode,
+                            device,
+                        )
+                    };
+                    let loss_result = match forward_res {
+                        Ok(r) => r,
+                        Err(e) => {
+                            return Err(checkpoint_and_bail_on_oom(
+                                e,
+                                trainer,
+                                out,
+                                config,
+                                db_tx,
+                                run_id,
+                                epoch,
+                                global_step,
+                                win_min,
+                                &shuffled_indices,
+                                last_loss_val,
+                                run_start_inst,
+                                total_tokens,
+                                total_step_count,
                             ));
                         }
-                        total_theoretical_tokens =
-                            total_theoretical_tokens.saturating_add(theoretical_tokens);
-                        total_syntax_weight += syntax_weight_sum as f64;
+                    };
 
-                        lr_applied_this_step = trainer.current_lr();
-                        if pack_enabled {
-                            packed_pairs_consumed =
-                                packed_pairs_consumed.saturating_add(bin.len() as u64);
-                            packed_bins_emitted = packed_bins_emitted.saturating_add(1);
+                    match loss_result {
+                        MaskedCeForward::NoSupervision => {
+                            skip_no_supervised_positions += 1;
+                            None
                         }
+                        MaskedCeForward::NonFinite { kind, mask_sum } => {
+                            skip_non_finite += 1;
+                            train_log::warn(&format!(
+                                "Non-finite loss ({kind}) before backward at epoch {epoch} micro_step {global_step} (skip update); mask_sum={mask_sum:.3}",
+                            ));
+                            None
+                        }
+                        MaskedCeForward::Finite {
+                            loss,
+                            loss_scalar,
+                            supervised_tokens,
+                            theoretical_tokens,
+                            syntax_weight_sum,
+                            segments,
+                            detached_head,
+                        } => {
+                            let backward_result = match (segments, detached_head, loss) {
+                                (Some(segs), Some(dh), _) => {
+                                    // Gradient-checkpointed backward: thread the boundary
+                                    // cotangent from chunked lm_head backward through every segment.
+                                    logic::checkpointed_backward_step(trainer, &model, dh, segs)
+                                        .map_err(|e| anyhow::anyhow!("{e}"))
+                                }
+                                (None, None, Some(loss_t)) => trainer
+                                    .backward_step(&loss_t)
+                                    .map_err(|e| anyhow::anyhow!("{e}")),
+                                _ => Err(anyhow::anyhow!(
+                                    "inconsistent MaskedCeForward::Finite head/segment state"
+                                )),
+                            };
+                            if let Err(e) = backward_result {
+                                return Err(checkpoint_and_bail_on_oom(
+                                    e,
+                                    trainer,
+                                    out,
+                                    config,
+                                    db_tx,
+                                    run_id,
+                                    epoch,
+                                    global_step,
+                                    win_min,
+                                    &shuffled_indices,
+                                    last_loss_val,
+                                    run_start_inst,
+                                    total_tokens,
+                                    total_step_count,
+                                ));
+                            }
+                            total_valid_tokens =
+                                total_valid_tokens.saturating_add(supervised_tokens);
+                            if !first_backward_logged {
+                                first_backward_logged = true;
+                                train_log::info(&format!(
+                                    "Training started: first backward pass done after {:.1}s ({} optimizer steps planned, grad_accum={grad_accum}).",
+                                    run_start_inst.elapsed().as_secs_f64(),
+                                    total_optimizer_steps_planned,
+                                ));
+                            }
+                            total_theoretical_tokens =
+                                total_theoretical_tokens.saturating_add(theoretical_tokens);
+                            total_syntax_weight += syntax_weight_sum as f64;
 
-                        if trainer.pending_accumulation_steps() == 0 {
-                            optimizer_step_count += 1;
-                            completed_opt_step_this_micro = true;
-                            let planned_opt_now = effective_opt_steps_planned(
-                                pack_enabled,
-                                packed_pairs_consumed,
-                                packed_bins_emitted,
-                                total_steps_planned,
-                                grad_accum,
-                                total_optimizer_steps_planned,
-                                optimizer_step_count,
-                            );
-                            trainer.config.adapter_config.learning_rate = compute_cosine_lr(
-                                optimizer_step_count,
-                                warmup_steps,
-                                planned_opt_now,
-                                config.learning_rate,
-                            );
-                            trainer.update_lr();
+                            lr_applied_this_step = trainer.current_lr();
+                            if pack_enabled {
+                                packed_pairs_consumed =
+                                    packed_pairs_consumed.saturating_add(bin.len() as u64);
+                                packed_bins_emitted = packed_bins_emitted.saturating_add(1);
+                            }
 
-                            // CUDA memory-pool trim: periodically return freed VRAM to the OS
-                            // so long runs do not balloon driver-held memory or fragment the
-                            // pool. cuMemPoolTrimTo(0) returns ALL pooled memory, forcing the
-                            // next step to re-request it — so trimming every step is pure
-                            // overhead when there is VRAM margin. With the bf16 budget leaving
-                            // a real margin, the default is every 16 optimizer steps; drop it
-                            // (VOX_MENS_TRIM_EVERY_OPT_STEPS=1) only on a memory-tight run.
-                            // Best-effort — log + continue on driver error. Gated on `cuda`.
-                            #[cfg(feature = "cuda")]
-                            {
-                                let trim_every: u32 =
-                                    std::env::var("VOX_MENS_TRIM_EVERY_OPT_STEPS")
-                                        .ok()
-                                        .and_then(|s| s.parse::<u32>().ok())
-                                        .filter(|n| *n >= 1)
-                                        .unwrap_or(16);
-                                if optimizer_step_count.is_multiple_of(trim_every)
-                                    && let Err(e) = crate::device::mem_pool::trim_default_pool(0)
+                            if trainer.pending_accumulation_steps() == 0 {
+                                optimizer_step_count += 1;
+                                completed_opt_step_this_micro = true;
+                                let planned_opt_now = effective_opt_steps_planned(
+                                    pack_enabled,
+                                    packed_pairs_consumed,
+                                    packed_bins_emitted,
+                                    total_steps_planned,
+                                    grad_accum,
+                                    total_optimizer_steps_planned,
+                                    optimizer_step_count,
+                                );
+                                trainer.config.adapter_config.learning_rate = compute_cosine_lr(
+                                    optimizer_step_count,
+                                    warmup_steps,
+                                    planned_opt_now,
+                                    config.learning_rate,
+                                );
+                                trainer.update_lr();
+
+                                #[cfg(feature = "cuda")]
                                 {
-                                    tracing::warn!(
-                                        error = %e,
-                                        step = optimizer_step_count,
-                                        "cuMemPoolTrimTo failed (non-fatal)"
-                                    );
+                                    let trim_every: u32 =
+                                        std::env::var("VOX_MENS_TRIM_EVERY_OPT_STEPS")
+                                            .ok()
+                                            .and_then(|s| s.parse::<u32>().ok())
+                                            .filter(|n| *n >= 1)
+                                            .unwrap_or(16);
+                                    if optimizer_step_count.is_multiple_of(trim_every)
+                                        && let Err(e) =
+                                            crate::device::mem_pool::trim_default_pool(0)
+                                    {
+                                        tracing::warn!(
+                                            error = %e,
+                                            step = optimizer_step_count,
+                                            "cuMemPoolTrimTo failed (non-fatal)"
+                                        );
+                                    }
                                 }
                             }
+                            Some(loss_scalar)
                         }
-                        Some(loss_scalar)
                     }
                 };
 
@@ -831,7 +987,9 @@ pub fn run_training_loop(
                 });
 
                 let elapsed_since_progress = last_progress.elapsed();
-                if elapsed_since_progress >= progress_every {
+                if elapsed_since_progress >= progress_every
+                    || (orpo_steps_count == 1 && last_orpo_breakdown.is_some())
+                {
                     let now = Instant::now();
                     let dt = now
                         .duration_since(progress_anchor_time)
@@ -871,7 +1029,7 @@ pub fn run_training_loop(
                     } else {
                         None
                     };
-                    let step_payload = telem_helpers::build_train_step_payload(
+                    let mut step_payload = telem_helpers::build_train_step_payload(
                         epoch,
                         global_step,
                         optimizer_step_count,
@@ -893,6 +1051,17 @@ pub fn run_training_loop(
                         grad_accum as u64,
                         total_syntax_weight,
                     );
+                    if let Some(bd) = last_orpo_breakdown
+                        && let Some(obj) = step_payload.as_object_mut()
+                    {
+                        obj.insert("orpo_sft_loss".into(), serde_json::json!(bd.sft_loss));
+                        obj.insert("orpo_or_loss".into(), serde_json::json!(bd.or_loss));
+                        obj.insert(
+                            "orpo_log_odds_margin".into(),
+                            serde_json::json!(bd.log_odds_margin),
+                        );
+                        obj.insert("orpo_steps".into(), serde_json::json!(orpo_steps_count));
+                    }
                     telemetry::append(out, telemetry_schema::events::TRAIN_STEP, step_payload)?;
                     progress_anchor_step = optimizer_step_count;
                     progress_anchor_time = now;

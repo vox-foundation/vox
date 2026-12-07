@@ -35,6 +35,7 @@ pub use model_route_policy::{
     mcp_provider_telemetry_labels, resolve_mcp_chat_model, resolve_mcp_chat_model_sync,
     resolve_mcp_chat_model_with_rationale, validate_jev_training_isolation,
 };
+pub(crate) use model_route_policy::{McpModelChoice, sticky_mens_vox_local_spec};
 
 /// Clamp requested max output tokens for HTTP chat APIs (OpenRouter / Gemini caps).
 /// Also emits Track-E default-decision events for all limits (once per process).

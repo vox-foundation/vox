@@ -410,7 +410,9 @@ pub async fn run_train(
     // `--preset`, `run_train` takes the preset of its live size pick (D-03, D-06).
     let mut effective_preset = preset.clone();
     let mut effective_validation_split_ratio = validation_split_ratio;
-    let mut _effective_max_grad_norm = None; // pass down if needed
+    let mut effective_weight_decay: Option<f64> = None;
+    let mut effective_max_grad_norm: Option<f64> = None;
+    let mut effective_system_prompt_path: Option<PathBuf> = None;
     let mut effective_curriculum = curriculum;
     let mut effective_trajectory_weighting_enabled = trajectory_weighting_enabled;
     let mut effective_trajectory_tool_trace_boost = trajectory_tool_trace_boost;
@@ -446,7 +448,9 @@ pub async fn run_train(
                 effective_validation_split_ratio = profile
                     .validation_split_ratio
                     .unwrap_or(validation_split_ratio);
-                _effective_max_grad_norm = profile.max_grad_norm;
+                effective_weight_decay = profile.weight_decay.map(f64::from);
+                effective_max_grad_norm = profile.max_grad_norm.map(f64::from);
+                effective_system_prompt_path = profile.system_prompt.clone();
                 effective_curriculum = profile.curriculum.unwrap_or(curriculum);
                 effective_trajectory_weighting_enabled = profile
                     .trajectory_weighting
@@ -550,6 +554,17 @@ pub async fn run_train(
             card_spokes.clone(),
             card_provenance_attribution,
         );
+    let mut opts = opts;
+    if opts.system_prompt_path.is_none() {
+        opts.system_prompt_path = effective_system_prompt_path;
+    }
+    if opts.weight_decay.is_none() {
+        opts.weight_decay = effective_weight_decay;
+    }
+    if opts.max_grad_norm.is_none() {
+        opts.max_grad_norm = effective_max_grad_norm;
+    }
+    let plan_only = opts.plan_only;
     let train_res = train::run_train(
         backend.into(),
         effective_model,
@@ -606,7 +621,7 @@ pub async fn run_train(
         opts,
     )
     .await;
-    if opts.plan_only {
+    if plan_only {
         return train_res.map(|_| ());
     }
     let record = run_start.finish(&card_output_dir, &card_model, &card_preset, &train_res);

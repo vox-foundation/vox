@@ -221,4 +221,12 @@ pub enum PopuliMensTail {
         #[arg(long, default_value = "text")]
         format: String,
     },
+
+    /// Copy the workspace release plugin dylib and update Plugin.toml artifacts-sha3 in the local plugins root.
+    #[command(name = "sync-local-plugin")]
+    SyncLocalPlugin {
+        /// Plugin identifier (e.g. `mens-candle-metal`, `mens-candle-cuda`).
+        #[arg(long, default_value = "mens-candle-metal")]
+        plugin: String,
+    },
 }

@@ -516,7 +516,7 @@ export function ChatExecutionRail({
       <Glass className="flex h-full flex-col gap-2 overflow-y-auto custom-scrollbar p-2 pb-4">
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-1">
           <div className="flex items-center gap-1.5">
-            <h2 className="text-[11px] uppercase tracking-[0.08em] text-brass">{useLabel('chat-execution')}</h2>
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-text-primary">{useLabel('chat-execution')}</h2>
             {displayTasks.length > 0 && (
               <svg
                 data-testid="execution-rail-progress-ring"
@@ -544,11 +544,11 @@ export function ChatExecutionRail({
             <span
               data-testid="execution-rail-cas-rev"
               title={`Task list version v${ledgerRev} (${pendingDeltasCount} recent edits synced with assistant)`}
-              className="whitespace-nowrap rounded border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 font-mono text-[11px] text-brass"
+              className="whitespace-nowrap rounded-lg border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 font-mono text-[11px] text-text-primary"
             >
               <span className="@max-[280px]:hidden">Synced · </span>v{ledgerRev}
             </span>
-            <span className="whitespace-nowrap rounded border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 font-mono text-[11px] text-text-secondary">
+            <span className="whitespace-nowrap rounded-lg border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 font-mono text-[11px] text-text-secondary">
               {displayTasks.length === 0 ? 'IDLE' : `${displayTasks.length} ACTIVE`}
             </span>
           </div>
@@ -577,10 +577,10 @@ export function ChatExecutionRail({
               data-testid={`execution-rail-tab-${tab.id}`}
               aria-selected={activeInspectorTab === tab.id}
               onClick={() => setActiveInspectorTab(tab.id)}
-              className={`min-w-0 truncate rounded-t px-1 py-1 text-center tracking-tight transition ${
+              className={`min-w-0 truncate rounded-lg px-1 py-1 text-center tracking-tight transition ${
                 activeInspectorTab === tab.id
-                  ? 'border-b-2 border-brass bg-brass/12 text-brass font-semibold'
-                  : 'border-b-2 border-transparent text-text-muted hover:text-text-secondary'
+                  ? 'border-b-2 border-brass bg-brass/12 text-text-primary font-semibold'
+                  : 'border-b-2 border-transparent text-text-secondary hover:text-text-primary'
               }`}
             >
               {tab.label}
@@ -602,7 +602,7 @@ export function ChatExecutionRail({
                   <span className="font-display text-[11px] font-semibold uppercase tracking-[0.13em] text-text-secondary">
                     Plan & Execution Steps
                   </span>
-                  <span className="font-mono text-[11px] text-(--color-status-pass)">
+                  <span className="font-mono text-[11px] font-semibold text-text-primary">
                     {completedTaskCount}/{displayTasks.length} done
                   </span>
                 </div>
@@ -687,10 +687,10 @@ export function ChatExecutionRail({
                         onClick={() => handleToggleTaskStatus(task)}
                         className={`mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] font-bold transition ${
                           isDone
-                            ? 'border-(--color-status-pass)/60 bg-(--color-status-pass)/20 text-(--color-status-pass)'
+                            ? 'border-(--color-status-pass)/60 bg-(--color-status-pass)/20 text-text-primary'
                             : isRunning
-                              ? 'border-brass/60 bg-brass/15 text-brass'
-                              : 'border-border-subtle bg-overlay-subtle text-text-muted hover:text-text-primary'
+                              ? 'border-brass/60 bg-brass/15 text-text-primary'
+                              : 'border-border-subtle bg-overlay-subtle text-text-secondary hover:text-text-primary'
                         }`}
                       >
                         <PlanStepGlyph
@@ -711,12 +711,12 @@ export function ChatExecutionRail({
                               if (e.key === 'Enter') handleCommitEditTask(task.id);
                               if (e.key === 'Escape') setEditingTaskId(null);
                             }}
-                            className="w-full rounded border border-brass/40 bg-surface-base/70 px-1.5 py-0.5 text-xs text-text-primary outline-hidden"
+                            className="w-full rounded-lg border border-brass/40 bg-surface-base/70 px-1.5 py-0.5 text-xs text-text-primary outline-hidden"
                           />
                         ) : (
                           <p
                             className={`text-xs leading-snug truncate whitespace-normal line-clamp-2 wrap-break-word ${
-                              isDone ? 'text-(--color-status-pass)/90' : 'text-text-secondary'
+                              isDone ? 'text-text-primary font-medium' : 'text-text-secondary'
                             }`}
                             title={task.title}
                             onDoubleClick={() => handleStartEditTask(task)}
@@ -737,7 +737,7 @@ export function ChatExecutionRail({
                           aria-label={`Cycle priority for ${task.title} (P${taskPriority})`}
                           title={`Priority P${taskPriority} (click to cycle P1..P3)`}
                           onClick={() => handleCycleTaskPriority(task)}
-                          className="whitespace-nowrap rounded border border-border-subtle bg-surface-base/60 px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:border-brass/40 hover:text-brass"
+                          className="whitespace-nowrap rounded-lg border border-border-subtle bg-surface-base/60 px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:border-brass/40 hover:text-brass"
                         >
                           P{taskPriority}
                         </button>
@@ -747,7 +747,7 @@ export function ChatExecutionRail({
                           aria-label={`Flag doubt on ${task.title}`}
                           title="Flag for review"
                           onClick={() => handleDoubtTask(task)}
-                          className="whitespace-nowrap rounded px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:bg-overlay-medium hover:text-(--color-status-warn)"
+                          className="whitespace-nowrap rounded-lg px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:bg-overlay-medium hover:text-(--color-status-warn)"
                         >
                           ?
                         </button>
@@ -757,7 +757,7 @@ export function ChatExecutionRail({
                           aria-label={`Force verify on ${task.title}`}
                           title="Verify step"
                           onClick={() => handleVerifyTask(task)}
-                          className="inline-flex items-center justify-center whitespace-nowrap rounded px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:bg-overlay-medium hover:text-(--color-status-pass)"
+                          className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:bg-overlay-medium hover:text-(--color-status-pass)"
                         >
                           <PlanStepGlyph state="completed" className="size-3 shrink-0" />
                         </button>
@@ -766,7 +766,7 @@ export function ChatExecutionRail({
                           data-testid={`execution-rail-task-edit-${task.id}`}
                           aria-label={`Edit task ${task.title}`}
                           onClick={() => handleStartEditTask(task)}
-                          className="inline-flex items-center justify-center whitespace-nowrap rounded px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:bg-overlay-medium hover:text-brass"
+                          className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:bg-overlay-medium hover:text-brass"
                         >
                           <Icon.penQuill className="size-3 shrink-0" aria-hidden="true" />
                         </button>
@@ -775,7 +775,7 @@ export function ChatExecutionRail({
                           data-testid={`execution-rail-task-remove-${task.id}`}
                           aria-label={`Remove task ${task.title}`}
                           onClick={() => handleRemoveTask(task)}
-                          className="whitespace-nowrap rounded px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:bg-overlay-medium hover:text-(--color-status-fail)"
+                          className="whitespace-nowrap rounded-lg px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:bg-overlay-medium hover:text-(--color-status-fail)"
                         >
                           ×
                         </button>
@@ -807,14 +807,14 @@ export function ChatExecutionRail({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleAddTask();
               }}
-              className="min-w-0 flex-1 rounded border border-border-subtle bg-overlay-subtle px-2 py-1 text-[11px] text-text-primary placeholder:text-text-muted focus:border-brass/40 focus:outline-hidden"
+              className="min-w-0 flex-1 rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-1 text-[11px] text-text-primary placeholder:text-text-muted focus:border-brass/40 focus:outline-hidden"
             />
             <button
               type="button"
               data-testid="execution-rail-add-task-btn"
               aria-label="Submit new session task"
               onClick={handleAddTask}
-              className="shrink-0 rounded border border-brass/30 bg-brass/10 px-2 py-1 font-mono text-[11px] text-brass transition hover:bg-brass/20"
+              className="shrink-0 rounded-lg border border-brass/30 bg-brass/10 px-2.5 py-1 font-mono text-[11px] font-medium text-text-primary transition hover:bg-brass/20"
             >
               Add
             </button>
@@ -844,7 +844,7 @@ export function ChatExecutionRail({
               data-testid="execution-rail-routing"
               title={routingLine}
               onClick={() => onOpenRouting?.()}
-              className="truncate whitespace-normal line-clamp-2 wrap-break-word rounded-sm px-2 py-0.5 text-left text-[11px] leading-snug text-text-secondary transition hover:bg-overlay-subtle hover:text-brass"
+              className="truncate whitespace-normal line-clamp-2 wrap-break-word rounded-lg px-2 py-0.5 text-left text-[11px] leading-snug text-text-secondary transition hover:bg-overlay-subtle hover:text-brass"
             >
               {routingLine}
             </button>
@@ -860,10 +860,10 @@ export function ChatExecutionRail({
                   window.location.hash = '#view=mens';
                 }
               }}
-              className="flex flex-wrap items-center justify-between gap-1.5 rounded-sm border border-border-subtle bg-overlay-subtle px-2 py-0.5 text-left text-[11px] text-text-secondary transition hover:border-brass/40 hover:text-brass"
+              className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-0.5 text-left text-[11px] text-text-secondary transition hover:border-brass/40 hover:text-brass"
             >
               <span className="uppercase tracking-[0.08em] text-text-muted">Spoke</span>
-              <span className="truncate font-mono text-[11px] text-(--color-status-pass)">
+              <span className="truncate font-mono text-[11px] font-medium text-text-primary">
                 {(() => {
                   const runningTitle = (
                     tasks.find((t) => t.status === 'running' || t.status === 'in_progress')?.title ??
@@ -966,13 +966,13 @@ export function ChatExecutionRail({
             <div
               data-testid="chat-turn-receipt-badge"
               aria-label="Turn compaction and posture receipt"
-              className="flex flex-wrap items-center justify-between gap-1 rounded border border-border-subtle bg-overlay-subtle/80 px-2 py-1 font-mono text-[11px] text-text-muted"
+              className="flex flex-wrap items-center justify-between gap-1 rounded-lg border border-border-subtle bg-overlay-subtle/80 px-2 py-1 font-mono text-[11px] text-text-muted"
             >
               <span className="truncate text-text-secondary">
                 Goal Anchor: {anchorPreserved ? 'Kept' : 'Recency'} · {effBudgetTokens.toLocaleString()} BPE
                 {compactionAudit != null ? ` (${compactionAudit.kept_messages}/${compactionAudit.total_loaded} msgs)` : ''}
               </span>
-              <span className="shrink-0 text-brass">
+              <span className="shrink-0 font-medium text-text-primary">
                 {effClutch}/{effRisk} · @{effKb}
               </span>
             </div>
@@ -1004,7 +1004,7 @@ export function ChatExecutionRail({
                 return (
                   <li
                     key={pin.id}
-                    className="flex items-center justify-between gap-1.5 rounded border border-border-subtle bg-overlay-subtle px-2 py-1"
+                    className="flex items-center justify-between gap-1.5 rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-1"
                   >
                     {isEditingPin ? (
                       <input
@@ -1018,11 +1018,11 @@ export function ChatExecutionRail({
                           if (e.key === 'Enter') handleCommitPinEdit(pin.id);
                           if (e.key === 'Escape') setEditingPinId(null);
                         }}
-                        className="min-w-0 flex-1 rounded border border-brass/40 bg-surface-base/70 px-1.5 py-0.5 font-mono text-[11px] text-text-primary outline-hidden"
+                        className="min-w-0 flex-1 rounded-lg border border-brass/40 bg-surface-base/70 px-1.5 py-0.5 font-mono text-[11px] text-text-primary outline-hidden"
                       />
                     ) : (
                       <span
-                        className="min-w-0 flex-1 line-clamp-2 break-all font-mono text-[11px] leading-snug text-brass"
+                        className="min-w-0 flex-1 line-clamp-2 break-all font-mono text-[11px] leading-snug text-text-primary"
                         title={pin.label}
                         onDoubleClick={() => {
                           setEditingPinId(pin.id);
@@ -1044,7 +1044,7 @@ export function ChatExecutionRail({
                           setEditingPinId(pin.id);
                           setEditingPinDraft(pin.label);
                         }}
-                        className="inline-flex items-center justify-center rounded px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:bg-overlay-medium hover:text-brass"
+                        className="inline-flex items-center justify-center rounded-lg px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:bg-overlay-medium hover:text-brass"
                       >
                         <Icon.penQuill className="size-3 shrink-0" aria-hidden="true" />
                       </button>
@@ -1053,7 +1053,7 @@ export function ChatExecutionRail({
                         data-testid={`execution-rail-context-remove-${pin.id}`}
                         aria-label={`Remove context ${pin.label}`}
                         onClick={() => handleRemovePin(pin.id)}
-                        className="rounded px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:bg-overlay-medium hover:text-(--color-status-fail)"
+                        className="rounded-lg px-1 py-0.5 font-mono text-[11px] text-text-muted transition hover:bg-overlay-medium hover:text-(--color-status-fail)"
                       >
                         ×
                       </button>
@@ -1074,14 +1074,14 @@ export function ChatExecutionRail({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleAddContextPin();
               }}
-              className="min-w-0 flex-1 rounded border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-primary placeholder:text-text-muted focus:border-brass/40 focus:outline-hidden"
+              className="min-w-0 flex-1 rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-primary placeholder:text-text-muted focus:border-brass/40 focus:outline-hidden"
             />
             <button
               type="button"
               data-testid="execution-rail-add-context-btn"
               aria-label="Pin session context"
               onClick={handleAddContextPin}
-              className="shrink-0 rounded border border-brass/30 bg-brass/10 px-2 py-1 font-mono text-[11px] text-brass transition hover:bg-brass/20"
+              className="shrink-0 rounded-lg border border-brass/30 bg-brass/10 px-2 py-1 font-mono text-[11px] font-medium text-text-primary transition hover:bg-brass/20"
             >
               Pin
             </button>
@@ -1102,7 +1102,7 @@ export function ChatExecutionRail({
                 type="button"
                 data-testid="chat-checkpoint-capture-btn"
                 onClick={handleCaptureCheckpoint}
-                className="rounded border border-brass/30 bg-brass/10 px-1.5 py-0.5 font-mono text-[11px] text-brass hover:bg-brass/20"
+                className="rounded-lg border border-brass/30 bg-brass/10 px-1.5 py-0.5 font-mono text-[11px] font-medium text-text-primary hover:bg-brass/20"
               >
                 + Capture
               </button>
@@ -1110,7 +1110,7 @@ export function ChatExecutionRail({
                 type="button"
                 data-testid="execution-rail-session-interop-btn"
                 onClick={() => setSessionInteropOpen((o) => !o)}
-                className="inline-flex items-center gap-1 rounded border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 font-mono text-[11px] text-text-secondary hover:border-brass/40 hover:text-brass"
+                className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 font-mono text-[11px] text-text-secondary hover:border-brass/40 hover:text-brass"
               >
                 <Icon.arrowLeftRight className="size-3 shrink-0" aria-hidden="true" />
                 <span>CLI Import</span>
@@ -1120,7 +1120,7 @@ export function ChatExecutionRail({
           {restoredRefBanner && (
             <div
               data-testid="chat-checkpoint-status-banner"
-              className="rounded border border-brass/30 bg-brass/10 px-2 py-0.5 font-mono text-[11px] text-brass"
+              className="rounded-lg border border-brass/30 bg-brass/10 px-2 py-0.5 font-mono text-[11px] text-text-primary"
             >
               {restoredRefBanner}
             </div>
@@ -1131,7 +1131,7 @@ export function ChatExecutionRail({
                 <li
                   key={ckpt.ref_name}
                   data-testid={`chat-checkpoint-row-${ckpt.turn_count}`}
-                  className="flex items-center justify-between gap-1.5 rounded border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-secondary"
+                  className="flex items-center justify-between gap-1.5 rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-secondary"
                 >
                   <span className="truncate">
                     Turn #{ckpt.turn_count} · {ckpt.commit_oid.slice(0, 8)}
@@ -1140,7 +1140,7 @@ export function ChatExecutionRail({
                     type="button"
                     data-testid={`chat-checkpoint-restore-${ckpt.turn_count}`}
                     onClick={() => handleRestoreCheckpoint(ckpt.turn_count)}
-                    className="shrink-0 rounded border border-border-subtle bg-bg-base px-1.5 py-0.5 text-[11px] text-brass hover:bg-brass/15"
+                    className="shrink-0 rounded-lg border border-border-subtle bg-bg-base px-1.5 py-0.5 text-[11px] font-medium text-text-primary hover:bg-brass/15"
                   >
                     Restore
                   </button>
@@ -1167,29 +1167,29 @@ export function ChatExecutionRail({
             </span>
             <span
               data-testid="execution-rail-route-tier"
-              className="rounded border border-brass/30 bg-brass/10 px-1.5 py-0.5 font-mono text-[11px] text-brass"
+              className="rounded-lg border border-brass/30 bg-brass/10 px-1.5 py-0.5 font-mono text-[11px] text-text-primary"
             >
               Route: {activeRouteStatus.activeTier}
             </span>
-            <span className="rounded border border-(--color-status-pass)/30 bg-(--color-status-pass)/10 px-1.5 py-0.5 font-mono text-[11px] text-(--color-status-pass)">
+            <span className="rounded-lg border border-(--color-status-pass)/30 bg-(--color-status-pass)/10 px-1.5 py-0.5 font-mono text-[11px] font-medium text-text-primary">
               All checks passing
             </span>
           </div>
           <div
             data-testid="execution-rail-hooks-status"
-            className="flex items-center justify-between gap-1 rounded border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-secondary"
+            className="flex items-center justify-between gap-1 rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-secondary"
           >
             <span title="Deterministic PreToolUse, PostToolBatch & Stop lifecycle hooks active (.env & SSOT guarded)">
               .vox Hooks: 3 active
             </span>
-            <span className="text-brass" title="Oracle tier architectural escalation ready">
+            <span className="font-medium text-text-primary" title="Oracle tier architectural escalation ready">
               Oracle: Ready
             </span>
           </div>
           <div className="rounded-md border border-border-subtle bg-overlay-subtle/80 px-2.5 py-1.5">
-            <div className="mb-0.5 flex items-center justify-between font-mono text-[11px] text-text-muted">
+            <div className="mb-0.5 flex items-center justify-between font-mono text-[11px] text-text-secondary">
               <span>Verification & Response Pace</span>
-              <span className="text-(--color-status-pass)">100% pass rate</span>
+              <span className="font-semibold text-text-primary">100% pass rate</span>
             </div>
             <svg
               data-testid="execution-rail-health-svg"
@@ -1221,21 +1221,21 @@ export function ChatExecutionRail({
             <button
               type="button"
               onClick={() => onNavigate?.('console')}
-              className="inline-flex items-center justify-center whitespace-nowrap rounded border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-secondary transition hover:border-brass/40 hover:text-brass"
+              className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-secondary transition hover:border-brass/40 hover:text-brass"
             >
               Terminal
             </button>
             <button
               type="button"
               onClick={() => onNavigate?.('browser')}
-              className="inline-flex items-center justify-center whitespace-nowrap rounded border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-secondary transition hover:border-brass/40 hover:text-brass"
+              className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-secondary transition hover:border-brass/40 hover:text-brass"
             >
               Browser
             </button>
             <button
               type="button"
               onClick={() => onNavigate?.('research')}
-              className="inline-flex items-center justify-center whitespace-nowrap rounded border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-secondary transition hover:border-brass/40 hover:text-brass"
+              className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-secondary transition hover:border-brass/40 hover:text-brass"
             >
               Research
             </button>

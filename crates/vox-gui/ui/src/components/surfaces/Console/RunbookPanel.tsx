@@ -128,7 +128,7 @@ export function RunbookPanel({ cwd, selectedRunbookId, onInsert, onRun }: Runboo
 
   return (
     <div data-testid="term-runbook-panel" className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className="flex h-8 items-center gap-2 rounded-md border border-border-subtle bg-bg-base px-2">
+      <div className="flex h-8 items-center gap-2 rounded-lg border border-border-subtle bg-bg-base px-2">
         <Icon.search className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
         <input
           type="search" data-slot="inline-search-input" data-testid="term-runbook-filter" value={filterQuery}
@@ -137,7 +137,7 @@ export function RunbookPanel({ cwd, selectedRunbookId, onInsert, onRun }: Runboo
           className="h-6 min-w-0 flex-1 bg-transparent text-xs font-normal text-text-primary placeholder:text-text-muted outline-none"
         />
         {filterQuery.length > 0 && (
-          <Button size="xs" variant="ghost" aria-label="Clear filter" onClick={() => setFilterQuery('')} className="h-6 px-2 py-1 text-[11px] font-semibold">
+          <Button size="xs" variant="ghost" aria-label="Clear filter" onClick={() => setFilterQuery('')} className="h-6 rounded-lg px-2 py-1 text-[11px] font-semibold">
             Clear Filter
           </Button>
         )}
@@ -154,7 +154,7 @@ export function RunbookPanel({ cwd, selectedRunbookId, onInsert, onRun }: Runboo
             data-testid="term-runbook-reload"
             aria-label="Reload Runbooks"
             onClick={() => { setLoaded(false); setReloadSeq((n) => n + 1); }}
-            className="h-6 self-start rounded border border-border-subtle px-2 py-1 text-[11px] font-semibold"
+            className="h-6 self-start rounded-lg border border-border-subtle px-2 py-1 text-[11px] font-semibold"
           >
             Reload Runbooks
           </Button>
@@ -182,13 +182,13 @@ export function RunbookPanel({ cwd, selectedRunbookId, onInsert, onRun }: Runboo
               <div key={rb.id} data-testid={`term-runbook-card-${rb.id}`} className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-bg-elevated p-2">
                 <button
                   type="button" aria-expanded={isExpanded} aria-label={`${rb.title} runbook details`}
-                  onClick={() => setExpandedId(rb.id)} className="flex w-full items-start justify-between gap-2 text-left"
+                  onClick={() => setExpandedId(rb.id)} className="flex w-full items-start justify-between gap-2 rounded-lg text-left"
                 >
                   <div className="flex min-w-0 flex-col gap-1">
                     <span className="truncate text-sm leading-[1.3] font-semibold text-text-primary">{rb.title}</span>
                     <span className="truncate text-[11px] leading-[1.25] font-normal text-text-muted">{rb.path}</span>
                   </div>
-                  <span className={`shrink-0 rounded border border-border-subtle px-2 py-1 text-[11px] leading-[1.25] font-semibold uppercase ${rb.kind === 'vox' ? 'bg-brass/15 text-accent' : 'bg-bg-surface text-text-secondary'}`}>
+                  <span className={`shrink-0 rounded-lg border border-border-subtle px-2 py-1 text-[11px] leading-[1.25] font-semibold uppercase ${rb.kind === 'vox' ? 'bg-brass/15 text-brass' : 'bg-bg-surface text-text-secondary'}`}>
                     {rb.kind === 'vox' ? '.vox' : 'MD'}
                   </span>
                 </button>
@@ -214,7 +214,7 @@ export function RunbookPanel({ cwd, selectedRunbookId, onInsert, onRun }: Runboo
                               aria-invalid={isMissing || undefined}
                               value={val} onChange={(e) => setParamValue(rb.id, param.name, e.target.value)}
                               placeholder={param.default_value ?? param.name}
-                              className={`h-6 w-full rounded border bg-bg-base px-2 py-1 text-xs font-normal text-text-primary placeholder:text-text-muted outline-none focus:border-border-strong ${isMissing ? 'border-(--color-status-fail)' : 'border-border-subtle'}`}
+                              className={`h-6 w-full rounded-lg border bg-bg-base px-2 py-1 text-xs font-normal text-text-primary placeholder:text-text-muted outline-none focus:border-border-strong ${isMissing ? 'border-(--color-status-fail)' : 'border-border-subtle'}`}
                             />
                           )}
                         </div>
@@ -229,10 +229,10 @@ export function RunbookPanel({ cwd, selectedRunbookId, onInsert, onRun }: Runboo
                       {interpolated}
                     </pre>
                     <div className="flex flex-wrap items-center justify-end gap-2">
-                      <Button size="xs" variant="secondary" data-testid="term-runbook-insert" aria-label={`Insert into prompt ${rb.title}`} disabled={missingParams.length > 0} onClick={() => { if (missingParams.length === 0) onInsert(interpolated); }} className="h-6 rounded border border-border-subtle px-2 py-1 text-[11px] font-semibold">
+                      <Button size="xs" variant="secondary" data-testid="term-runbook-insert" aria-label={`Insert into prompt ${rb.title}`} disabled={missingParams.length > 0} onClick={() => { if (missingParams.length === 0) onInsert(interpolated); }} className="h-6 rounded-lg border border-border-subtle px-2 py-1 text-[11px] font-semibold">
                         Insert into Prompt
                       </Button>
-                      <Button size="xs" variant="primary" data-testid="term-runbook-run" aria-label={`Run runbook ${rb.title}`} disabled={missingParams.length > 0} onClick={() => { if (missingParams.length === 0) onRun(interpolated); }} className="h-6 rounded px-2 py-1 text-[11px] font-semibold">
+                      <Button size="xs" variant="primary" data-testid="term-runbook-run" aria-label={`Run runbook ${rb.title}`} disabled={missingParams.length > 0} onClick={() => { if (missingParams.length === 0) onRun(interpolated); }} className="h-6 rounded-lg px-2 py-1 text-[11px] font-semibold">
                         Run Runbook
                       </Button>
                     </div>

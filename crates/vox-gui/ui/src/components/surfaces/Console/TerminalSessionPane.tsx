@@ -352,7 +352,7 @@ export function TerminalSessionPane({
   const activeSubshellHint = !compact && !isVoxified ? detectSubshellShellHint(findRunningCommand(paneState.blocks)) : null;
 
   const searchTriggerBtn = (
-    <Button size="xs" variant="ghost" data-testid="term-search-trigger" aria-label="Search Output" onClick={() => setSearchOpen((p) => !p)} className="h-6 gap-1 px-2 py-1 text-[11px] font-semibold">
+    <Button size="xs" variant="ghost" data-testid="term-search-trigger" aria-label="Search Output" onClick={() => setSearchOpen((p) => !p)} className="h-6 gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold">
       <Icon.search className="size-4" aria-hidden="true" />{!compact ? <span>Search Output</span> : null}
     </Button>
   );
@@ -362,20 +362,20 @@ export function TerminalSessionPane({
       <div className="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-1 border-b border-border-subtle bg-bg-surface px-2 py-1 text-xs">
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           {compact ? <span className="shrink-0 text-[11px] font-semibold text-text-secondary">{`term:${effectiveSessionId ?? 'detached'} (${paneState.blocks.length})`}</span> : null}
-          {paneState.cwd ? <span title={paneState.cwd} className="inline-flex min-w-0 items-center gap-1 truncate rounded border border-border-subtle bg-bg-elevated px-2 py-1 text-[11px] font-semibold text-text-secondary"><Icon.folder className="size-3 shrink-0" aria-hidden="true" /><span className="truncate">{basenameOfPath(paneState.cwd)}</span></span> : null}
-          {paneState.gitBranch ? <span title={paneState.gitBranch} className="inline-flex min-w-0 max-w-36 items-center gap-1 truncate rounded border border-border-subtle bg-bg-elevated px-2 py-1 text-[11px] font-semibold text-text-secondary"><Icon.branch className="size-3 shrink-0" aria-hidden="true" /><span className="truncate">{paneState.gitBranch}</span></span> : null}
+          {paneState.cwd ? <span title={paneState.cwd} className="inline-flex min-w-0 items-center gap-1 truncate rounded-lg border border-border-subtle bg-bg-elevated px-2 py-1 text-[11px] font-semibold text-text-secondary"><Icon.folder className="size-3 shrink-0" aria-hidden="true" /><span className="truncate">{basenameOfPath(paneState.cwd)}</span></span> : null}
+          {paneState.gitBranch ? <span title={paneState.gitBranch} className="inline-flex min-w-0 max-w-36 items-center gap-1 truncate rounded-lg border border-border-subtle bg-bg-elevated px-2 py-1 text-[11px] font-semibold text-text-secondary"><Icon.branch className="size-3 shrink-0" aria-hidden="true" /><span className="truncate">{paneState.gitBranch}</span></span> : null}
           {webglFallbackNotice ? <span role="status" className="truncate text-[11px] text-text-muted">WebGL renderer reset - switched to DOM terminal renderer automatically.</span> : null}
         </div>
         <div className="flex flex-wrap items-center gap-1">
-          <div role="group" aria-label="Terminal view mode" className="inline-flex h-6 items-center rounded border border-border-subtle bg-bg-elevated">
-            <button type="button" data-testid="term-view-mode-blocks" aria-pressed={!showVt} onClick={() => { setManualExitRawOverride(true); setViewMode('blocks'); }} className={`h-full rounded-l px-2 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${!showVt ? 'bg-overlay-subtle text-accent' : 'text-text-secondary hover:text-text-primary'}`}>View Blocks</button>
-            <button type="button" data-testid="term-view-mode-toggle" aria-pressed={showVt} onClick={() => { setManualExitRawOverride(false); setViewMode((p) => (p === 'blocks' ? 'vt' : 'blocks')); }} className={`h-full rounded-r border-l border-border-subtle px-2 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${showVt ? 'bg-overlay-subtle text-accent' : 'text-text-secondary hover:text-text-primary'}`}>View Raw VT</button>
+          <div role="group" aria-label="Terminal view mode" className="inline-flex h-6 items-center gap-1 rounded-lg border border-border-subtle bg-bg-elevated p-0.5">
+            <button type="button" data-testid="term-view-mode-blocks" aria-pressed={!showVt} onClick={() => { setManualExitRawOverride(true); setViewMode('blocks'); }} className={`h-full rounded-lg px-2 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${!showVt ? 'bg-overlay-subtle text-brass' : 'text-text-secondary hover:text-text-primary'}`}>View Blocks</button>
+            <button type="button" data-testid="term-view-mode-toggle" aria-pressed={showVt} onClick={() => { setManualExitRawOverride(false); setViewMode((p) => (p === 'blocks' ? 'vt' : 'blocks')); }} className={`h-full rounded-lg px-2 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${showVt ? 'bg-overlay-subtle text-brass' : 'text-text-secondary hover:text-text-primary'}`}>View Raw VT</button>
           </div>
           {compact ? <Tooltip content="Search Output">{searchTriggerBtn}</Tooltip> : searchTriggerBtn}
-          {onSplitRight ? <Button size="xs" variant="ghost" data-testid={activePane ? 'term-split-right' : `term-split-right-${paneId}`} aria-label="Split Pane Right" onClick={onSplitRight} className="h-6 px-2 py-1 text-[11px] font-semibold">Split Pane Right</Button> : null}
-          {onSplitDown ? <Button size="xs" variant="ghost" data-testid={activePane ? 'term-split-down' : `term-split-down-${paneId}`} aria-label="Split Pane Down" onClick={onSplitDown} className="h-6 px-2 py-1 text-[11px] font-semibold">Split Pane Down</Button> : null}
-          {onClosePane ? <Button size="xs" variant="ghost" data-testid={activePane ? 'term-close-pane' : `term-close-pane-${paneId}`} aria-label="Close Terminal Pane" onClick={onClosePane} className="h-6 gap-1 px-2 py-1 text-[11px] font-semibold"><Icon.close className="size-3" aria-hidden="true" /><span>Close Terminal Pane</span></Button> : null}
-          {compact && onOpenConsole ? <Button size="xs" variant="ghost" data-testid="chat-term-open-console" onClick={() => { requestConsoleBlockFocus({ sessionId: effectiveSessionId ?? null, blockId: focusedBlockId ?? internalFocusedBlockId ?? null }); onOpenConsole(); }} className="h-6 gap-1 px-2 py-1 text-[11px] font-semibold text-accent"><Icon.externalLink className="size-3" aria-hidden="true" /><span>Open in Console</span></Button> : null}
+          {onSplitRight ? <Button size="xs" variant="ghost" data-testid={activePane ? 'term-split-right' : `term-split-right-${paneId}`} aria-label="Split Pane Right" onClick={onSplitRight} className="h-6 rounded-lg px-2 py-1 text-[11px] font-semibold">Split Pane Right</Button> : null}
+          {onSplitDown ? <Button size="xs" variant="ghost" data-testid={activePane ? 'term-split-down' : `term-split-down-${paneId}`} aria-label="Split Pane Down" onClick={onSplitDown} className="h-6 rounded-lg px-2 py-1 text-[11px] font-semibold">Split Pane Down</Button> : null}
+          {onClosePane ? <Button size="xs" variant="ghost" data-testid={activePane ? 'term-close-pane' : `term-close-pane-${paneId}`} aria-label="Close Terminal Pane" onClick={onClosePane} className="h-6 gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold"><Icon.close className="size-3" aria-hidden="true" /><span>Close Terminal Pane</span></Button> : null}
+          {compact && onOpenConsole ? <Button size="xs" variant="ghost" data-testid="chat-term-open-console" onClick={() => { requestConsoleBlockFocus({ sessionId: effectiveSessionId ?? null, blockId: focusedBlockId ?? internalFocusedBlockId ?? null }); onOpenConsole(); }} className="h-6 gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-brass"><Icon.externalLink className="size-3" aria-hidden="true" /><span>Open in Console</span></Button> : null}
         </div>
       </div>
 
@@ -384,14 +384,14 @@ export function TerminalSessionPane({
       {paneState.altScreen && !manualExitRawOverride ? (
         <div data-testid="term-tui-active-banner" className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-(--color-status-warn) bg-bg-elevated px-3 text-[11px] font-semibold text-text-primary">
           <div className="flex items-center gap-2"><span className="size-2 animate-pulse rounded-full bg-(--color-status-pass)" aria-hidden="true" /><Icon.terminal className="size-4 text-(--color-status-pass)" aria-hidden="true" /><span>TUI Active - Return on exit</span></div>
-          <Button size="xs" variant="ghost" onClick={() => setManualExitRawOverride(true)} className="h-6 px-2 py-1 text-[11px] font-semibold">Exit Raw View</Button>
+          <Button size="xs" variant="ghost" onClick={() => setManualExitRawOverride(true)} className="h-6 rounded-lg px-2 py-1 text-[11px] font-semibold">Exit Raw View</Button>
         </div>
       ) : null}
 
       {activeSubshellHint && effectiveSessionId && onVoxifySubshell ? (
         <div data-testid="term-subshell-voxify-banner" className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-bg-elevated px-2 text-[11px] font-semibold text-text-secondary">
           <span>Nested subshell detected - prompt framing paused</span>
-          <button type="button" data-testid="term-voxify-subshell-inline" aria-label="Voxify Subshell" onClick={() => onVoxifySubshell(effectiveSessionId)} className="inline-flex h-6 items-center gap-1 rounded border border-border-subtle bg-bg-surface px-2 py-1 text-[11px] font-semibold text-accent hover:text-text-primary">
+          <button type="button" data-testid="term-voxify-subshell-inline" aria-label="Voxify Subshell" onClick={() => onVoxifySubshell(effectiveSessionId)} className="inline-flex h-6 items-center gap-1 rounded-lg border border-border-subtle bg-bg-surface px-2 py-1 text-[11px] font-semibold text-brass hover:text-text-primary">
             <Icon.spark className="size-3" aria-hidden="true" />
             <span>Voxify Subshell</span>
           </button>
@@ -401,7 +401,7 @@ export function TerminalSessionPane({
       {disconnectError ? (
         <div role="alert" className="flex shrink-0 items-center justify-between gap-2 border-b border-(--color-status-fail)/50 bg-bg-elevated px-3 py-2 text-xs text-text-primary">
           <span className="truncate">{`Terminal session bridge unavailable: ${disconnectError}. Click Reconnect Session to re-attach to the daemon.`}</span>
-          <Button size="xs" variant="outline" onClick={() => void handleReconnect()} className="h-6 shrink-0 px-2 py-1 text-[11px] font-semibold">Reconnect Session</Button>
+          <Button size="xs" variant="outline" onClick={() => void handleReconnect()} className="h-6 shrink-0 rounded-lg px-2 py-1 text-[11px] font-semibold">Reconnect Session</Button>
         </div>
       ) : null}
 
@@ -438,8 +438,8 @@ export function TerminalSessionPane({
 
       {compact ? (
         <form onSubmit={(e) => { e.preventDefault(); const trimmed = dockInput.trim(); if (!trimmed) return; setDockInput(''); void submitLine(trimmed); }} className="flex shrink-0 items-center gap-2 border-t border-border-subtle bg-bg-surface p-2">
-          <input type="text" data-terminal-mono="true" value={dockInput} onChange={(e) => { if (e.target.value) preemptAutopilot(); setDockInput(e.target.value); }} data-testid="dock-term-input" aria-label="dock terminal input" placeholder="Run shell command..." style={{ fontFamily: TERMINAL_MONO_FONT_STACK }} className="h-6 min-w-0 flex-1 rounded border border-border-subtle bg-bg-base px-2 text-xs text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" />
-          <Button type="submit" size="xs" variant="secondary" className="h-6 px-2 py-1 text-[11px] font-semibold">Run Command</Button>
+          <input type="text" data-terminal-mono="true" value={dockInput} onChange={(e) => { if (e.target.value) preemptAutopilot(); setDockInput(e.target.value); }} data-testid="dock-term-input" aria-label="dock terminal input" placeholder="Run shell command..." style={{ fontFamily: TERMINAL_MONO_FONT_STACK }} className="h-6 min-w-0 flex-1 rounded-lg border border-border-subtle bg-bg-base px-2 text-xs text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" />
+          <Button type="submit" size="xs" variant="secondary" className="h-6 rounded-lg px-2 py-1 text-[11px] font-semibold">Run Command</Button>
         </form>
       ) : null}
     </div>

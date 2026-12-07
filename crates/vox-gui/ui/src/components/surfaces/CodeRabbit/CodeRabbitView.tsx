@@ -398,7 +398,7 @@ export function CodeRabbitView({ pushToast }: CodeRabbitViewProps): React.ReactE
               <div className="rounded-lg border border-border-subtle bg-bg-base/80 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-1">
                   <span className="font-display text-[10px] tracking-widest text-[#D4AF37] uppercase">Rate-Limit Guard</span>
-                  <span className="font-mono text-[9px] text-emerald-300">5 PRs / hr</span>
+                  <span className="font-mono text-[11px] text-(--color-status-pass)">5 PRs / hr</span>
                 </div>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-text-secondary">
                   Batches repository slices into 150-file review PRs paced to respect CodeRabbit Pro hourly quotas.

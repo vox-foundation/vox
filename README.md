@@ -502,8 +502,12 @@ Curiosity, bug reports, sceptical benchmarks, and experiments are welcome. Expec
 
 Apache-2.0 project. Maintainer: Bertrand Reyna-Brainerd. GitHub org: Vox Foundation (legal entity still in formation). Sponsorship pays for `eval.voxlang.org`, CI, and `vox model eval-compare` runs.
 
-- [Open Collective](https://opencollective.com/vox-foundation) · [GitHub Sponsors](https://github.com/sponsors/brbrainerd) · [Grant notes](docs/src/contributors/sustainability-and-funding-ssot-2026.md)
+- [Open Collective](https://opencollective.com/vox-foundation) · [GitHub Sponsors](https://github.com/sponsors/brbrainerd) · [Ko-fi](https://ko-fi.com/voxlang) · [Grant notes](docs/src/contributors/sustainability-and-funding-ssot-2026.md)
 - Suggested amounts, if you want a default: $500/mo, $50/mo, or $5/mo. The ledger is public.
+
+### Centurion Sponsors
+
+_Open — become the first Centurion Sponsor via [GitHub Sponsors](https://github.com/sponsors/brbrainerd) or [Open Collective](https://opencollective.com/vox-foundation)._
 
 ## License & Contact
 

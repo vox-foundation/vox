@@ -36,6 +36,7 @@ export function Glass({
 
   return (
     <Comp
+      data-slot={isButton ? undefined : 'card'}
       {...buttonProps}
       {...(ariaLabel ? { 'aria-label': ariaLabel } : {})}
       {...rest}
