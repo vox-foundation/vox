@@ -7,8 +7,9 @@ use std::collections::HashMap;
 use vox_compiler::ast::span::Span;
 use vox_compiler::hir::{DurabilityKind, HirFn, HirStmt, HirType};
 
+use super::ownership::OwnershipMode;
 use super::script_db::with_activity_journal_inner;
-use super::stmt_expr::emit_stmt;
+use super::stmt_expr::{emit_expr_with, emit_stmt};
 use super::types::emit_type;
 
 fn activity_inner_return_type(ret: Option<&HirType>) -> String {
@@ -414,7 +415,30 @@ pub(super) fn emit_plain_body(
         .as_ref()
         .is_some_and(|t| !matches!(t, HirType::Unit));
     for (i, stmt) in func.body.iter().enumerate() {
-        let s = emit_stmt(
+        // Vox last-expr return: a fn with a non-Unit return type whose final
+        // statement is a bare expression (e.g. `fn area(..) to float { match .. }`)
+        // returns that expression's value. Emit as a value expression without a
+        // trailing `;` so compound tail expressions (`match`, `if`, `{ .. }`)
+        // keep their value-returning arms instead of statement-position `;`.
+        if i + 1 == n
+            && returns_value
+            && let HirStmt::Expr { expr, .. } = stmt
+        {
+            out.push_str("    ");
+            out.push_str(&emit_expr_with(
+                expr,
+                false,
+                false,
+                false,
+                inferred_types,
+                usage,
+                OwnershipMode::Owned,
+                None,
+            ));
+            out.push('\n');
+            continue;
+        }
+        out.push_str(&emit_stmt(
             stmt,
             1,
             false,
@@ -424,22 +448,7 @@ pub(super) fn emit_plain_body(
             usage,
             None,
             func.return_type.as_ref(),
-        );
-        // Vox last-expr return: a fn with a non-Unit return type whose final
-        // statement is a bare expression (e.g. `fn area(..) to float { match .. }`)
-        // returns that expression's value. Drop the trailing `;` so the Rust fn
-        // returns the value instead of `()` (otherwise E0308 mismatched types).
-        if i + 1 == n && returns_value && matches!(stmt, HirStmt::Expr { .. }) {
-            match s.strip_suffix(";\n") {
-                Some(body) => {
-                    out.push_str(body);
-                    out.push('\n');
-                }
-                None => out.push_str(&s),
-            }
-        } else {
-            out.push_str(&s);
-        }
+        ));
     }
     out
 }
