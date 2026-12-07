@@ -47,16 +47,15 @@ impl CrossProcessRefreshLock {
                     return Ok(Self { path, token });
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    if let Some(stale_token) = read_stale_lock_token(&path) {
-                        if std::fs::read_to_string(&path).ok().as_deref()
-                            == Some(stale_token.as_str())
-                        {
-                            let _ = std::fs::remove_file(&path);
-                        }
-                        continue;
-                    }
                     if Instant::now() >= deadline {
                         return Err(AccountError::RefreshLockTimeout(account_id.to_string()));
+                    }
+                    if let Some(stale_token) = read_stale_lock_token(&path)
+                        && std::fs::read_to_string(&path).ok().as_deref()
+                            == Some(stale_token.as_str())
+                        && std::fs::remove_file(&path).is_ok()
+                    {
+                        continue;
                     }
                     tokio::time::sleep(POLL_STEP).await;
                 }

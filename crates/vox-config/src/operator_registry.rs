@@ -168,6 +168,20 @@ pub const OPERATOR_TUNING_ENVS: &[OperatorEnvSpec] = &[
         config_class: ConfigClass::Bootstrap,
     },
     OperatorEnvSpec {
+        name: "VOX_ACCOUNT",
+        description: "Active Vox account override (account ID or handle) for CLI and GUI routing.",
+        defaults: "",
+
+        config_class: ConfigClass::UserPreference,
+    },
+    OperatorEnvSpec {
+        name: "VOX_TELEMETRY_SPOOL_DIR",
+        description: "Override directory for local telemetry spool files.",
+        defaults: "",
+
+        config_class: ConfigClass::UserPreference,
+    },
+    OperatorEnvSpec {
         name: "VOX_NEWS_SITE_BASE_URL",
         description: "Base URL for syndication site generation.",
         defaults: "http://localhost:3000",

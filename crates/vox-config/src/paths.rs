@@ -96,17 +96,17 @@ pub fn resolve_active_account_in(
     if let Some(raw_override) = env_override {
         let trimmed = raw_override.trim();
         if !trimmed.is_empty() {
-            if let Some(ref idx) = parsed {
-                if let Some(found) = idx.accounts.iter().find(|entry| {
+            if let Some(ref idx) = parsed
+                && let Some(found) = idx.accounts.iter().find(|entry| {
                     entry.id == trimmed
                         || entry
                             .handle
                             .as_deref()
                             .is_some_and(|h| h.eq_ignore_ascii_case(trimmed))
-                }) && is_valid_account_id(&found.id)
-                {
-                    return Some((found.id.clone(), found.in_place_db));
-                }
+                })
+                && is_valid_account_id(&found.id)
+            {
+                return Some((found.id.clone(), found.in_place_db));
             }
             if is_valid_account_id(trimmed) {
                 return Some((trimmed.to_string(), false));

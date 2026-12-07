@@ -549,6 +549,7 @@ pub fn run_operator_env_guard(root: &Path, all: bool) -> Result<()> {
         "PATH",
         "HOME",
         "USER",
+        "USERNAME",
         "TEMP",
         "TMP",
         "TMPDIR",

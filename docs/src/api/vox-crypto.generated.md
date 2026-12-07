@@ -43,6 +43,8 @@ Cryptographic primitives and thin facades (hashing, signing, age/x25519).
 graph {
     direction: right
     node vox_crypto: "vox-crypto"
+    node vox_account: "vox-account"
+    vox_account -> vox_crypto
     node vox_actor_runtime: "vox-actor-runtime"
     vox_actor_runtime -> vox_crypto
     node vox_cli: "vox-cli"
@@ -59,14 +61,12 @@ graph {
     vox_identity -> vox_crypto
     node vox_ml_cli: "vox-ml-cli"
     vox_ml_cli -> vox_crypto
+    node vox_oauth_pkce: "vox-oauth-pkce"
+    vox_oauth_pkce -> vox_crypto
     node vox_orchestrator: "vox-orchestrator"
     vox_orchestrator -> vox_crypto
     node vox_orchestrator_mcp: "vox-orchestrator-mcp"
     vox_orchestrator_mcp -> vox_crypto
-    node vox_orchestrator_queue: "vox-orchestrator-queue"
-    vox_orchestrator_queue -> vox_crypto
-    node vox_plugin_populi_mesh: "vox-plugin-populi-mesh"
-    vox_plugin_populi_mesh -> vox_crypto
 }
 ```
 
@@ -74,6 +74,7 @@ graph {
 
 | Consumer Crate | Role |
 |---|---|
+| [`vox-account`](./vox-account.generated.md) | Direct workspace dependent |
 | [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | Direct workspace dependent |
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |
 | [`vox-cli-ci`](./vox-cli-ci.generated.md) | Direct workspace dependent |
@@ -82,6 +83,7 @@ graph {
 | [`vox-gui`](./vox-gui.generated.md) | Direct workspace dependent |
 | [`vox-identity`](./vox-identity.generated.md) | Direct workspace dependent |
 | [`vox-ml-cli`](./vox-ml-cli.generated.md) | Direct workspace dependent |
+| [`vox-oauth-pkce`](./vox-oauth-pkce.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-queue`](./vox-orchestrator-queue.generated.md) | Direct workspace dependent |
@@ -106,25 +108,27 @@ graph {
 | `fn` | `facades::generate_sym_key` | `pub fn generate_sym_key() -> SymKey` | [`crates/vox-crypto/src/facades.rs#L118-L122`](../../../crates/vox-crypto/src/facades.rs#L118-L122) | — |
 | `fn` | `facades::encrypt` | `pub fn encrypt(key: &SymKey, plaintext: &[u8]) -> Result<Vec<u8>, String>` | [`crates/vox-crypto/src/facades.rs#L124-L135`](../../../crates/vox-crypto/src/facades.rs#L124-L135) | — |
 | `fn` | `facades::decrypt` | `pub fn decrypt(key: &SymKey, ciphertext: &[u8]) -> Result<Vec<u8>, String>` | [`crates/vox-crypto/src/facades.rs#L137-L143`](../../../crates/vox-crypto/src/facades.rs#L137-L143) | — |
-| `fn` | `facades::encrypt_with_nonce` | `pub fn encrypt_with_nonce(key: &SymKey, nonce: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, String>` | [`crates/vox-crypto/src/facades.rs#L164-L171`](../../../crates/vox-crypto/src/facades.rs#L164-L171) | — |
-| `fn` | `facades::decrypt_with_nonce` | `pub fn decrypt_with_nonce(` | [`crates/vox-crypto/src/facades.rs#L173`](../../../crates/vox-crypto/src/facades.rs#L173) | — |
-| `struct` | `facades::SigningKey` | `pub struct SigningKey` | [`crates/vox-crypto/src/facades.rs#L188-L190`](../../../crates/vox-crypto/src/facades.rs#L188-L190) | — |
-| `struct` | `facades::VerifyingKey` | `pub struct VerifyingKey` | [`crates/vox-crypto/src/facades.rs#L193-L195`](../../../crates/vox-crypto/src/facades.rs#L193-L195) | — |
-| `fn` | `facades::generate_signing_keypair` | `pub fn generate_signing_keypair() -> (SigningKey, VerifyingKey)` | [`crates/vox-crypto/src/facades.rs#L209-L219`](../../../crates/vox-crypto/src/facades.rs#L209-L219) | — |
-| `fn` | `facades::sign` | `pub fn sign(key: &SigningKey, message: &[u8]) -> [u8; 64]` | [`crates/vox-crypto/src/facades.rs#L221-L224`](../../../crates/vox-crypto/src/facades.rs#L221-L224) | — |
-| `fn` | `facades::verify` | `pub fn verify(key: &VerifyingKey, message: &[u8], sig: &[u8; 64]) -> bool` | [`crates/vox-crypto/src/facades.rs#L226-L230`](../../../crates/vox-crypto/src/facades.rs#L226-L230) | — |
-| `fn` | `facades::signing_key_from_bytes` | `pub fn signing_key_from_bytes(bytes: &[u8; 32]) -> SigningKey` | [`crates/vox-crypto/src/facades.rs#L232-L236`](../../../crates/vox-crypto/src/facades.rs#L232-L236) | — |
-| `fn` | `facades::signing_key_to_bytes` | `pub fn signing_key_to_bytes(key: &SigningKey) -> [u8; 32]` | [`crates/vox-crypto/src/facades.rs#L238-L240`](../../../crates/vox-crypto/src/facades.rs#L238-L240) | — |
-| `fn` | `facades::to_verifying_key` | `pub fn to_verifying_key(signing_key: &SigningKey) -> VerifyingKey` | [`crates/vox-crypto/src/facades.rs#L242-L246`](../../../crates/vox-crypto/src/facades.rs#L242-L246) | — |
-| `fn` | `facades::verifying_key_to_bytes` | `pub fn verifying_key_to_bytes(key: &VerifyingKey) -> [u8; 32]` | [`crates/vox-crypto/src/facades.rs#L248-L250`](../../../crates/vox-crypto/src/facades.rs#L248-L250) | — |
-| `fn` | `facades::verifying_key_from_bytes` | `pub fn verifying_key_from_bytes(bytes: &[u8; 32]) -> Result<VerifyingKey, String>` | [`crates/vox-crypto/src/facades.rs#L252-L256`](../../../crates/vox-crypto/src/facades.rs#L252-L256) | — |
-| `fn` | `facades::verify_signature_hex` | `pub fn verify_signature_hex(` | [`crates/vox-crypto/src/facades.rs#L259`](../../../crates/vox-crypto/src/facades.rs#L259) | Verify a signature against a hex-encoded public key and signature. |
-| `struct` | `facades::EncryptionSecretKey` | `pub struct EncryptionSecretKey(pub x25519_dalek::StaticSecret)` | [`crates/vox-crypto/src/facades.rs#L286`](../../../crates/vox-crypto/src/facades.rs#L286) | — |
-| `struct` | `facades::EncryptionPublicKey` | `pub struct EncryptionPublicKey(pub x25519_dalek::PublicKey)` | [`crates/vox-crypto/src/facades.rs#L287`](../../../crates/vox-crypto/src/facades.rs#L287) | — |
-| `fn` | `facades::generate_encryption_keypair` | `pub fn generate_encryption_keypair() -> (EncryptionSecretKey, EncryptionPublicKey)` | [`crates/vox-crypto/src/facades.rs#L304-L308`](../../../crates/vox-crypto/src/facades.rs#L304-L308) | — |
-| `fn` | `facades::seal` | `pub fn seal(public_key: &EncryptionPublicKey, plaintext: &[u8]) -> Result<Vec<u8>, String>` | [`crates/vox-crypto/src/facades.rs#L310-L328`](../../../crates/vox-crypto/src/facades.rs#L310-L328) | — |
-| `fn` | `facades::unseal` | `pub fn unseal(secret_key: &EncryptionSecretKey, ciphertext: &[u8]) -> Result<Vec<u8>, String>` | [`crates/vox-crypto/src/facades.rs#L330-L350`](../../../crates/vox-crypto/src/facades.rs#L330-L350) | — |
-| `fn` | `facades::encryption_secret_key_from_bytes` | `pub fn encryption_secret_key_from_bytes(bytes: [u8; 32]) -> EncryptionSecretKey` | [`crates/vox-crypto/src/facades.rs#L352-L354`](../../../crates/vox-crypto/src/facades.rs#L352-L354) | — |
-| `fn` | `facades::encryption_public_key_from_bytes` | `pub fn encryption_public_key_from_bytes(bytes: [u8; 32]) -> EncryptionPublicKey` | [`crates/vox-crypto/src/facades.rs#L356-L358`](../../../crates/vox-crypto/src/facades.rs#L356-L358) | — |
-| `fn` | `facades::encryption_public_key_to_bytes` | `pub fn encryption_public_key_to_bytes(key: &EncryptionPublicKey) -> [u8; 32]` | [`crates/vox-crypto/src/facades.rs#L360-L362`](../../../crates/vox-crypto/src/facades.rs#L360-L362) | — |
+| `fn` | `facades::encrypt_with_aad` | `pub fn encrypt_with_aad(key: &SymKey, plaintext: &[u8], aad: &[u8]) -> Result<Vec<u8>, String>` | [`crates/vox-crypto/src/facades.rs#L145-L162`](../../../crates/vox-crypto/src/facades.rs#L145-L162) | — |
+| `fn` | `facades::decrypt_with_aad` | `pub fn decrypt_with_aad(key: &SymKey, ciphertext: &[u8], aad: &[u8]) -> Result<Vec<u8>, String>` | [`crates/vox-crypto/src/facades.rs#L164-L175`](../../../crates/vox-crypto/src/facades.rs#L164-L175) | — |
+| `fn` | `facades::encrypt_with_nonce` | `pub fn encrypt_with_nonce(key: &SymKey, nonce: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, String>` | [`crates/vox-crypto/src/facades.rs#L196-L203`](../../../crates/vox-crypto/src/facades.rs#L196-L203) | — |
+| `fn` | `facades::decrypt_with_nonce` | `pub fn decrypt_with_nonce(` | [`crates/vox-crypto/src/facades.rs#L205`](../../../crates/vox-crypto/src/facades.rs#L205) | — |
+| `struct` | `facades::SigningKey` | `pub struct SigningKey` | [`crates/vox-crypto/src/facades.rs#L220-L222`](../../../crates/vox-crypto/src/facades.rs#L220-L222) | — |
+| `struct` | `facades::VerifyingKey` | `pub struct VerifyingKey` | [`crates/vox-crypto/src/facades.rs#L225-L227`](../../../crates/vox-crypto/src/facades.rs#L225-L227) | — |
+| `fn` | `facades::generate_signing_keypair` | `pub fn generate_signing_keypair() -> (SigningKey, VerifyingKey)` | [`crates/vox-crypto/src/facades.rs#L241-L251`](../../../crates/vox-crypto/src/facades.rs#L241-L251) | — |
+| `fn` | `facades::sign` | `pub fn sign(key: &SigningKey, message: &[u8]) -> [u8; 64]` | [`crates/vox-crypto/src/facades.rs#L253-L256`](../../../crates/vox-crypto/src/facades.rs#L253-L256) | — |
+| `fn` | `facades::verify` | `pub fn verify(key: &VerifyingKey, message: &[u8], sig: &[u8; 64]) -> bool` | [`crates/vox-crypto/src/facades.rs#L258-L262`](../../../crates/vox-crypto/src/facades.rs#L258-L262) | — |
+| `fn` | `facades::signing_key_from_bytes` | `pub fn signing_key_from_bytes(bytes: &[u8; 32]) -> SigningKey` | [`crates/vox-crypto/src/facades.rs#L264-L268`](../../../crates/vox-crypto/src/facades.rs#L264-L268) | — |
+| `fn` | `facades::signing_key_to_bytes` | `pub fn signing_key_to_bytes(key: &SigningKey) -> [u8; 32]` | [`crates/vox-crypto/src/facades.rs#L270-L272`](../../../crates/vox-crypto/src/facades.rs#L270-L272) | — |
+| `fn` | `facades::to_verifying_key` | `pub fn to_verifying_key(signing_key: &SigningKey) -> VerifyingKey` | [`crates/vox-crypto/src/facades.rs#L274-L278`](../../../crates/vox-crypto/src/facades.rs#L274-L278) | — |
+| `fn` | `facades::verifying_key_to_bytes` | `pub fn verifying_key_to_bytes(key: &VerifyingKey) -> [u8; 32]` | [`crates/vox-crypto/src/facades.rs#L280-L282`](../../../crates/vox-crypto/src/facades.rs#L280-L282) | — |
+| `fn` | `facades::verifying_key_from_bytes` | `pub fn verifying_key_from_bytes(bytes: &[u8; 32]) -> Result<VerifyingKey, String>` | [`crates/vox-crypto/src/facades.rs#L284-L288`](../../../crates/vox-crypto/src/facades.rs#L284-L288) | — |
+| `fn` | `facades::verify_signature_hex` | `pub fn verify_signature_hex(` | [`crates/vox-crypto/src/facades.rs#L291`](../../../crates/vox-crypto/src/facades.rs#L291) | Verify a signature against a hex-encoded public key and signature. |
+| `struct` | `facades::EncryptionSecretKey` | `pub struct EncryptionSecretKey(pub x25519_dalek::StaticSecret)` | [`crates/vox-crypto/src/facades.rs#L318`](../../../crates/vox-crypto/src/facades.rs#L318) | — |
+| `struct` | `facades::EncryptionPublicKey` | `pub struct EncryptionPublicKey(pub x25519_dalek::PublicKey)` | [`crates/vox-crypto/src/facades.rs#L319`](../../../crates/vox-crypto/src/facades.rs#L319) | — |
+| `fn` | `facades::generate_encryption_keypair` | `pub fn generate_encryption_keypair() -> (EncryptionSecretKey, EncryptionPublicKey)` | [`crates/vox-crypto/src/facades.rs#L336-L340`](../../../crates/vox-crypto/src/facades.rs#L336-L340) | — |
+| `fn` | `facades::seal` | `pub fn seal(public_key: &EncryptionPublicKey, plaintext: &[u8]) -> Result<Vec<u8>, String>` | [`crates/vox-crypto/src/facades.rs#L342-L360`](../../../crates/vox-crypto/src/facades.rs#L342-L360) | — |
+| `fn` | `facades::unseal` | `pub fn unseal(secret_key: &EncryptionSecretKey, ciphertext: &[u8]) -> Result<Vec<u8>, String>` | [`crates/vox-crypto/src/facades.rs#L362-L382`](../../../crates/vox-crypto/src/facades.rs#L362-L382) | — |
+| `fn` | `facades::encryption_secret_key_from_bytes` | `pub fn encryption_secret_key_from_bytes(bytes: [u8; 32]) -> EncryptionSecretKey` | [`crates/vox-crypto/src/facades.rs#L384-L386`](../../../crates/vox-crypto/src/facades.rs#L384-L386) | — |
+| `fn` | `facades::encryption_public_key_from_bytes` | `pub fn encryption_public_key_from_bytes(bytes: [u8; 32]) -> EncryptionPublicKey` | [`crates/vox-crypto/src/facades.rs#L388-L390`](../../../crates/vox-crypto/src/facades.rs#L388-L390) | — |
+| `fn` | `facades::encryption_public_key_to_bytes` | `pub fn encryption_public_key_to_bytes(key: &EncryptionPublicKey) -> [u8; 32]` | [`crates/vox-crypto/src/facades.rs#L392-L394`](../../../crates/vox-crypto/src/facades.rs#L392-L394) | — |
 

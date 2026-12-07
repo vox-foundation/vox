@@ -150,9 +150,9 @@ async fn unconfigured_email_relay_returns_provider_not_configured_and_is_hidden_
     let err = unconfigured.start_otp("a@example.com").await.unwrap_err();
     assert!(matches!(err, AccountError::ProviderNotConfigured { .. }));
 
-    if std::env::var("VOX_AUTH_RELAY_URL")
-        .ok()
-        .map(|s| s.trim().to_string())
+    if vox_secrets::resolve_env_only(vox_secrets::SecretId::VoxAuthRelayUrl)
+        .expose()
+        .map(str::trim)
         .filter(|s| !s.is_empty())
         .is_none()
     {

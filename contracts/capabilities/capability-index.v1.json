@@ -5298,6 +5298,150 @@
       }
     },
     {
+      "id": "cli.auth.logout",
+      "kind": "cli",
+      "title": "Auth Logout",
+      "summary": "CLI operation `vox auth logout`",
+      "op_id": "auth.logout",
+      "status": "active",
+      "domain": "secrets",
+      "product_lane": "platform",
+      "side_effect_class": "writes_files",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "auth",
+          "logout"
+        ],
+        "invocation": "vox auth logout",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.auth.status",
+      "kind": "cli",
+      "title": "Auth Status",
+      "summary": "CLI operation `vox auth status`",
+      "op_id": "auth.status",
+      "status": "active",
+      "domain": "secrets",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "auth",
+          "status"
+        ],
+        "invocation": "vox auth status",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.auth.switch",
+      "kind": "cli",
+      "title": "Auth Switch",
+      "summary": "CLI operation `vox auth switch`",
+      "op_id": "auth.switch",
+      "status": "active",
+      "domain": "secrets",
+      "product_lane": "platform",
+      "side_effect_class": "writes_files",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "auth",
+          "switch"
+        ],
+        "invocation": "vox auth switch",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
       "id": "cli.auth.trust",
       "kind": "cli",
       "title": "Auth Trust",
@@ -50059,6 +50203,250 @@
       }
     },
     {
+      "id": "cli.telemetry.account",
+      "kind": "cli",
+      "title": "Telemetry Account",
+      "summary": "CLI operation `vox telemetry account`",
+      "op_id": "telemetry.account",
+      "status": "active",
+      "domain": "platform",
+      "product_lane": "platform",
+      "side_effect_class": "writes_files",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "telemetry",
+          "account"
+        ],
+        "invocation": "vox telemetry account",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-telemetry",
+        "layer": 1,
+        "rule": "crate_name_match"
+      },
+      "source_path": "crates/vox-telemetry/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.telemetry.account.opt-in",
+      "kind": "cli",
+      "title": "Telemetry Account Opt-in",
+      "summary": "CLI operation `vox telemetry account opt-in`",
+      "op_id": "telemetry.account.opt-in",
+      "status": "active",
+      "domain": "platform",
+      "product_lane": "platform",
+      "side_effect_class": "writes_files",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "telemetry",
+          "account",
+          "opt-in"
+        ],
+        "invocation": "vox telemetry account opt-in",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-telemetry",
+        "layer": 1,
+        "rule": "crate_name_match"
+      },
+      "source_path": "crates/vox-telemetry/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.telemetry.account.opt-out",
+      "kind": "cli",
+      "title": "Telemetry Account Opt-out",
+      "summary": "CLI operation `vox telemetry account opt-out`",
+      "op_id": "telemetry.account.opt-out",
+      "status": "active",
+      "domain": "platform",
+      "product_lane": "platform",
+      "side_effect_class": "writes_files",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "telemetry",
+          "account",
+          "opt-out"
+        ],
+        "invocation": "vox telemetry account opt-out",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-telemetry",
+        "layer": 1,
+        "rule": "crate_name_match"
+      },
+      "source_path": "crates/vox-telemetry/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.telemetry.account.rotate-id",
+      "kind": "cli",
+      "title": "Telemetry Account Rotate-id",
+      "summary": "CLI operation `vox telemetry account rotate-id`",
+      "op_id": "telemetry.account.rotate-id",
+      "status": "active",
+      "domain": "platform",
+      "product_lane": "platform",
+      "side_effect_class": "writes_files",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "telemetry",
+          "account",
+          "rotate-id"
+        ],
+        "invocation": "vox telemetry account rotate-id",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-telemetry",
+        "layer": 1,
+        "rule": "crate_name_match"
+      },
+      "source_path": "crates/vox-telemetry/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.telemetry.account.status",
+      "kind": "cli",
+      "title": "Telemetry Account Status",
+      "summary": "CLI operation `vox telemetry account status`",
+      "op_id": "telemetry.account.status",
+      "status": "active",
+      "domain": "platform",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "telemetry",
+          "account",
+          "status"
+        ],
+        "invocation": "vox telemetry account status",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-telemetry",
+        "layer": 1,
+        "rule": "crate_name_match"
+      },
+      "source_path": "crates/vox-telemetry/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": "cli_only",
+        "basis": "graph-key",
+        "ambiguous": true,
+        "reason": null
+      }
+    },
+    {
       "id": "cli.telemetry.consent",
       "kind": "cli",
       "title": "Telemetry Consent",
@@ -70643,6 +71031,37 @@
         "ambiguous": false,
         "reason": "UI entry point has no callers by design"
       }
+    },
+    {
+      "id": "crate.vox-account",
+      "kind": "crate",
+      "title": "vox-account",
+      "summary": "Multi-account registry, VoxAuthProvider trait, Clavis keychain session storage, and per-account DB/prefs isolation.",
+      "op_id": null,
+      "status": null,
+      "domain": "platform",
+      "product_lane": null,
+      "side_effect_class": null,
+      "tier": null,
+      "cli": null,
+      "mcp": null,
+      "gui": null,
+      "owner": {
+        "crate": "vox-account",
+        "layer": 3,
+        "rule": "self"
+      },
+      "source_path": "crates/vox-account/",
+      "docs": [
+        {
+          "path": "docs/src/architecture/where-things-live.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": null
     },
     {
       "id": "crate.vox-actor-runtime",

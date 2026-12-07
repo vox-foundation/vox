@@ -44,13 +44,13 @@ Confirm `provider = "local_offline"` and `in_place_db = true` pointing to `<data
    ```
 2. Complete consent in the system browser; verify loopback `127.0.0.1` callback closes cleanly, `vox auth whoami` and GUI Sidebar show the Google account, and tokens exist only in the OS keychain (never plaintext in `<data_dir>/accounts/index.toml`).
 3. Repeat for GitHub via browser (`vox auth login --provider github`) or headless device flow (`vox auth login --provider github --no-browser`).
-4. Confirm per-account `VoxDb` isolation by creating a preference or conversation in one account, switching back to the local profile in GUI or via `vox auth switch local`, and confirming the other account's state is absent.
+4. Confirm per-account `VoxDb` isolation by creating a preference or conversation in one account, switching back to the local profile in GUI or via `vox auth switch` (passing `local`), and confirming the other account's state is absent.
 
 ### C. Email OTP & Loopback Magic-Link via `vox-ops-auth-relay`
 
 ```bash
-# In ../vox-ops:
-VOX_AUTH_RELAY_BIND=127.0.0.1:8788 cargo run -p vox-ops-auth-relay
+# In ../vox-ops (default bind 127.0.0.1:8788):
+cargo run --bin vox-ops-auth-relay
 
 # With VOX_AUTH_RELAY_URL=http://127.0.0.1:8788:
 vox auth login --provider email --email operator@example.com

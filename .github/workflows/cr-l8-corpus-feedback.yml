@@ -324,6 +324,7 @@ jobs:
           shared-key: workspace
           save-if: false
 
+      - uses: ./.github/actions/install-linux-system-deps
       - name: Build vox-langtool (lightweight DB/GUI-free compiler check CLI)
         run: cargo build -p vox-langtool --bin vox-langtool
 

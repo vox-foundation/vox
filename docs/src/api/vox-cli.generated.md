@@ -65,6 +65,7 @@ For the end-user CLI surface and subcommand map, see the `vox` binary crate root
 
 | Dependency | Kind |
 |---|---|
+| [`vox-account`](./vox-account.generated.md) | Normal |
 | [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | Normal |
 | [`vox-audit`](./vox-audit.generated.md) | Normal |
 | [`vox-bounded-fs`](./vox-bounded-fs.generated.md) | Normal |
@@ -188,6 +189,8 @@ For the end-user CLI surface and subcommand map, see the `vox` binary crate root
 graph {
     direction: right
     node vox_cli: "vox-cli"
+    node vox_account: "vox-account"
+    vox_cli -> vox_account
     node vox_actor_runtime: "vox-actor-runtime"
     vox_cli -> vox_actor_runtime
     node vox_audit: "vox-audit"
@@ -210,8 +213,6 @@ graph {
     vox_cli -> vox_cli_review
     node vox_cli_share: "vox-cli-share"
     vox_cli -> vox_cli_share
-    node vox_code_audit: "vox-code-audit"
-    vox_cli -> vox_code_audit
     node vox_cli_tests: "vox-cli-tests"
     vox_cli_tests -> vox_cli
     node vox_gui: "vox-gui"
@@ -237,8 +238,8 @@ graph {
 | `struct` | `VoxCliRoot` | `pub struct VoxCliRoot` | [`crates/vox-cli/src/lib.rs#L126-L133`](../../../crates/vox-cli/src/lib.rs#L126-L133) | — |
 | `enum` | `Cli` | `pub enum Cli` | [`crates/vox-cli/src/lib.rs#L138`](../../../crates/vox-cli/src/lib.rs#L138) | Collection of subcommands exposing all features of the `vox` binary. |
 | `fn` | `init_telemetry_sinks` | `pub fn init_telemetry_sinks(db: Option<vox_db::VoxDb>)` | [`crates/vox-cli/src/lib.rs#L773-L776`](../../../crates/vox-cli/src/lib.rs#L773-L776) | Register the process-wide telemetry sinks.  `db` is `Some` when the workspace journey DB opened successfully at startup. |
-| `fn` | `run_vox_cli` | `pub async fn run_vox_cli() -> anyhow::Result<()>` | [`crates/vox-cli/src/lib.rs#L856-L859`](../../../crates/vox-cli/src/lib.rs#L856-L859) | Run the `vox` CLI (parsed from `std::env::args`). |
-| `fn` | `run_vox_cli_from_parsed` | `pub async fn run_vox_cli_from_parsed(root: VoxCliRoot) -> anyhow::Result<()>` | [`crates/vox-cli/src/lib.rs#L863-L887`](../../../crates/vox-cli/src/lib.rs#L863-L887) | Run after parsing a [`VoxCliRoot`]: global env hints (`VOX_CLI_*`, `RUST_LOG`), [`init_tracing_for_cli`], then dispatch. |
+| `fn` | `run_vox_cli` | `pub async fn run_vox_cli() -> anyhow::Result<()>` | [`crates/vox-cli/src/lib.rs#L863-L866`](../../../crates/vox-cli/src/lib.rs#L863-L866) | Run the `vox` CLI (parsed from `std::env::args`). |
+| `fn` | `run_vox_cli_from_parsed` | `pub async fn run_vox_cli_from_parsed(root: VoxCliRoot) -> anyhow::Result<()>` | [`crates/vox-cli/src/lib.rs#L870-L894`](../../../crates/vox-cli/src/lib.rs#L870-L894) | Run after parsing a [`VoxCliRoot`]: global env hints (`VOX_CLI_*`, `RUST_LOG`), [`init_tracing_for_cli`], then dispatch. |
 | `enum` | `argv_normalize::RecoveryKind` | `pub enum RecoveryKind` | [`crates/vox-cli/src/argv_normalize.rs#L28-L34`](../../../crates/vox-cli/src/argv_normalize.rs#L28-L34) | — |
 | `struct` | `argv_normalize::RecoveryCandidate` | `pub struct RecoveryCandidate` | [`crates/vox-cli/src/argv_normalize.rs#L37-L44`](../../../crates/vox-cli/src/argv_normalize.rs#L37-L44) | — |
 | `enum` | `argv_normalize::RecoveryOutcome` | `pub enum RecoveryOutcome` | [`crates/vox-cli/src/argv_normalize.rs#L47-L51`](../../../crates/vox-cli/src/argv_normalize.rs#L47-L51) | — |

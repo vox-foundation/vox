@@ -8,7 +8,6 @@ import { BreadcrumbBar } from './BreadcrumbBar';
 import { BottomStatusBar } from './BottomStatusBar';
 import { surfaceDomainForView } from '../../lib/navigation';
 import type { ActiveRepoBadgeSummary } from './RepoSwitcherPill';
-import { surfaceDomainForView } from '../../lib/navigation';
 import { SurfaceErrorBoundary } from '../ui/ErrorBoundary';
 import type { DashboardData } from '../../types/dashboard';
 import type { PolicyBadge } from './Sidebar';
