@@ -41,7 +41,11 @@ export function TelemetryAccountCard({ pushToast, onConsentSynced }: TelemetryAc
       void loadState();
     };
     window.addEventListener(ACCOUNTS_CHANGED_EVENT, onChanged);
-    return () => window.removeEventListener(ACCOUNTS_CHANGED_EVENT, onChanged);
+    window.addEventListener('vox-telemetry-consent-changed', onChanged);
+    return () => {
+      window.removeEventListener(ACCOUNTS_CHANGED_EVENT, onChanged);
+      window.removeEventListener('vox-telemetry-consent-changed', onChanged);
+    };
   }, [loadState]);
 
   const handleToggleAttribution = async (enabled: boolean) => {
@@ -132,82 +136,107 @@ export function TelemetryAccountCard({ pushToast, onConsentSynced }: TelemetryAc
     );
   }
 
+  const statusTone =
+    state.consent_state === 'granted'
+      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300'
+      : 'border-brass/40 bg-brass/10 text-text-secondary';
+
   return (
     <div
-      className="mt-4 space-y-3 rounded-xl border border-border-subtle bg-overlay-subtle p-3"
+      className="mt-4 space-y-3 rounded-xl border border-border-subtle bg-overlay-subtle p-4"
       data-testid="telemetry-account-card"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <div className="font-display text-[12px] text-text-primary">
-            Account Pseudonymous Attribution & Consent SSOT
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="font-display text-[13px] font-semibold tracking-tight text-text-primary">
+            Account Pseudonymous Attribution &amp; Consent SSOT
           </div>
-          <div className="text-[11px] text-text-muted">
-            Shared CLI/GUI consent:{' '}
-            <span className="font-mono font-semibold" data-testid="telemetry-consent-badge">
-              {state.consent_state}
-            </span>{' '}
-            · Pending spool:{' '}
-            <span className="font-mono" data-testid="telemetry-pending-count">
-              {state.pending_spool_count}
-            </span>
-          </div>
+          <p className="text-[11px] text-text-muted">
+            Opt-in attaches a random, rotatable <code className="font-mono">tsub_*</code> ID never derived from your email or OAuth subject.
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            data-testid="telemetry-attribution-toggle"
-            onClick={() => void handleToggleAttribution(!state.attribution_enabled)}
-            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
-              state.attribution_enabled
-                ? 'border-brass/60 bg-brass/20 text-text-primary'
-                : 'border-border-subtle bg-bg-base text-text-secondary hover:bg-bg-surface'
-            } disabled:opacity-50`}
-          >
-            {state.attribution_enabled ? 'Disable attribution' : 'Enable attribution'}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            data-testid="telemetry-rotate-id"
-            onClick={() => void handleRotateId()}
-            className="rounded-lg border border-border-subtle bg-bg-base px-2.5 py-1 text-xs text-text-secondary hover:bg-bg-surface disabled:opacity-50"
-          >
-            Rotate ID &amp; purge spool
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            data-testid="telemetry-preview-btn"
-            onClick={() => void handlePreview()}
-            className="rounded-lg border border-border-subtle bg-bg-base px-2.5 py-1 text-xs text-text-secondary hover:bg-bg-surface disabled:opacity-50"
-          >
-            Preview upload
-          </button>
+        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+          <span className={`rounded-full border px-2 py-0.5 font-semibold ${statusTone}`}>
+            consent: <span data-testid="telemetry-consent-badge">{state.consent_state}</span>
+          </span>
+          <span className="rounded-full border border-border-subtle bg-bg-base px-2 py-0.5 text-text-secondary">
+            spool: <span data-testid="telemetry-pending-count">{state.pending_spool_count}</span>
+          </span>
         </div>
       </div>
 
-      <div className="rounded-md border border-border-subtle bg-bg-base px-2.5 py-1.5 font-mono text-[10px] text-text-muted">
-        <div>
-          Active account: <span className="text-text-primary">{state.account_display_name}</span> (
-          {state.account_id})
+      <div className="grid grid-cols-1 gap-2 rounded-lg border border-border-subtle bg-bg-base p-2.5 font-mono text-[11px] text-text-muted @lg/surface:grid-cols-2">
+        <div className="min-w-0">
+          <div className="text-[9px] uppercase tracking-wider text-text-muted">Active account</div>
+          <div className="mt-0.5 truncate text-text-primary">
+            {state.account_display_name}{' '}
+            <span className="text-[10px] text-text-muted">({state.account_id})</span>
+          </div>
         </div>
-        <div data-testid="telemetry-subject-id">
-          Pseudonymous subject ID:{' '}
-          {state.attribution_enabled && state.telemetry_subject_id
-            ? state.telemetry_subject_id
-            : '(disabled — random ID generated on opt-in; never derived from email)'}
+        <div className="min-w-0">
+          <div className="text-[9px] uppercase tracking-wider text-text-muted">Pseudonymous subject ID</div>
+          <div
+            data-testid="telemetry-subject-id"
+            className={`mt-0.5 truncate ${
+              state.attribution_enabled && state.telemetry_subject_id
+                ? 'font-semibold text-brass'
+                : 'text-text-muted'
+            }`}
+          >
+            {state.attribution_enabled && state.telemetry_subject_id
+              ? state.telemetry_subject_id
+              : '(disabled — random ID generated on opt-in; never derived from email)'}
+          </div>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          data-testid="telemetry-attribution-toggle"
+          onClick={() => void handleToggleAttribution(!state.attribution_enabled)}
+          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+            state.attribution_enabled
+              ? 'border-brass/65 bg-brass/20 text-text-primary hover:bg-brass/30'
+              : 'border-brass/50 bg-brass/10 text-text-primary hover:bg-brass/20'
+          } disabled:opacity-50`}
+        >
+          {state.attribution_enabled ? 'Disable attribution' : 'Enable attribution'}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          data-testid="telemetry-rotate-id"
+          onClick={() => void handleRotateId()}
+          className="rounded-lg border border-border-subtle bg-bg-base px-3 py-1.5 text-xs text-text-secondary hover:bg-bg-surface disabled:opacity-50"
+        >
+          Rotate ID &amp; purge spool
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          data-testid="telemetry-preview-btn"
+          onClick={() => void handlePreview()}
+          className="rounded-lg border border-border-subtle bg-bg-base px-3 py-1.5 text-xs text-text-secondary hover:bg-bg-surface disabled:opacity-50"
+        >
+          Preview upload
+        </button>
       </div>
 
       {preview && (
-        <pre
-          data-testid="telemetry-preview-json"
-          className="max-h-48 overflow-auto rounded-md border border-border-subtle bg-bg-base p-2 font-mono text-[10px] text-text-secondary"
-        >
-          {JSON.stringify(preview.payload, null, 2)}
-        </pre>
+        <div className="overflow-hidden rounded-lg border border-border-subtle bg-bg-base">
+          <div className="flex items-center justify-between border-b border-border-subtle bg-bg-surface px-3 py-1.5 text-[10px] font-mono text-text-muted">
+            <span>Dry-run OTLP upload preview · 0 network calls made</span>
+            <span>{preview.pending_count} pending</span>
+          </div>
+          <pre
+            data-testid="telemetry-preview-json"
+            className="max-h-48 overflow-auto p-2.5 font-mono text-[10px] text-text-secondary"
+          >
+            {JSON.stringify(preview.payload, null, 2)}
+          </pre>
+        </div>
       )}
     </div>
   );

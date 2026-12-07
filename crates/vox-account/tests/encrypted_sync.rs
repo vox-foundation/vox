@@ -1,7 +1,7 @@
 use serde_json::json;
 use vox_account::{
     AccountManager, AuthProviderKind, MemorySessionStore, NewAccountParams, SyncOutboxEnvelope,
-    unseal_sync_envelope,
+    seal_sync_envelope, unseal_sync_envelope,
 };
 use vox_crypto::generate_sym_key;
 use wiremock::matchers::{method, path};
@@ -83,4 +83,40 @@ async fn encrypted_sync_off_by_default_enqueues_ciphertext_and_stops_when_disabl
     let report_stopped = mgr.flush_sync_outbox(rec.id.as_str(), None).await.unwrap();
     assert!(report_stopped.stopped_because_disabled);
     assert_eq!(report_stopped.delivered, 0);
+}
+
+#[test]
+fn unseal_rejects_tampered_envelope_metadata_aad() {
+    let key = generate_sym_key();
+    let payload = br#"{"theme":"dark"}"#;
+    let env = seal_sync_envelope("acc_alpha", "preferences", payload, &key).unwrap();
+    assert_eq!(unseal_sync_envelope(&env, &key).unwrap(), payload);
+
+    let mut bad_kind = env.clone();
+    bad_kind.kind = "metadata".to_string();
+    assert!(
+        unseal_sync_envelope(&bad_kind, &key).is_err(),
+        "tampering env.kind must fail AEAD authentication"
+    );
+
+    let mut bad_account = env.clone();
+    bad_account.account_id = "acc_beta".to_string();
+    assert!(
+        unseal_sync_envelope(&bad_account, &key).is_err(),
+        "tampering env.account_id must fail AEAD authentication"
+    );
+
+    let mut bad_entry = env.clone();
+    bad_entry.entry_id = "sync_tampered".to_string();
+    assert!(
+        unseal_sync_envelope(&bad_entry, &key).is_err(),
+        "tampering env.entry_id must fail AEAD authentication"
+    );
+
+    let mut bad_created_at = env.clone();
+    bad_created_at.created_at = "2000-01-01T00:00:00Z".to_string();
+    assert!(
+        unseal_sync_envelope(&bad_created_at, &key).is_err(),
+        "tampering env.created_at must fail AEAD authentication"
+    );
 }

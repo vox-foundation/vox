@@ -1,7 +1,7 @@
 use blake3;
 use chacha20poly1305::{
     ChaCha20Poly1305, Nonce,
-    aead::{Aead, AeadCore, KeyInit, OsRng},
+    aead::{Aead, AeadCore, KeyInit, OsRng, Payload},
 };
 use sha3::{Digest, Sha3_256};
 use xxhash_rust::xxh3::xxh3_64;
@@ -140,6 +140,38 @@ pub fn decrypt(key: &SymKey, ciphertext: &[u8]) -> Result<Vec<u8>, String> {
     }
     let (nonce_bytes, payload) = ciphertext.split_at(12);
     decrypt_with_nonce(key, nonce_bytes, payload)
+}
+
+pub fn encrypt_with_aad(key: &SymKey, plaintext: &[u8], aad: &[u8]) -> Result<Vec<u8>, String> {
+    let cipher = ChaCha20Poly1305::new(&key.0.into());
+    let nonce = ChaCha20Poly1305::generate_nonce(&mut OsRng);
+
+    let ciphertext = cipher
+        .encrypt(
+            &nonce,
+            Payload {
+                msg: plaintext,
+                aad,
+            },
+        )
+        .map_err(|e| format!("Encryption failed: {}", e))?;
+
+    let mut output = nonce.to_vec();
+    output.extend(ciphertext);
+    Ok(output)
+}
+
+pub fn decrypt_with_aad(key: &SymKey, ciphertext: &[u8], aad: &[u8]) -> Result<Vec<u8>, String> {
+    if ciphertext.len() < CHACHA20POLY1305_NONCE_LEN {
+        return Err("Ciphertext too short".into());
+    }
+    let (nonce_bytes, payload) = ciphertext.split_at(CHACHA20POLY1305_NONCE_LEN);
+    let cipher = ChaCha20Poly1305::new(&key.0.into());
+    let nonce = checked_nonce(nonce_bytes)?;
+
+    cipher
+        .decrypt(nonce, Payload { msg: payload, aad })
+        .map_err(|e| format!("Decryption failed: {}", e))
 }
 
 /// Required ChaCha20Poly1305 nonce length, in bytes (96-bit IETF nonce).
@@ -931,5 +963,42 @@ mod semcov_wave41_tests {
             );
         }
         // If from_bytes returns Err that is also acceptable — the key was rejected.
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn encrypt_decrypt_with_aad_roundtrip() {
+        let key = generate_sym_key();
+        let plaintext = b"authenticated payload";
+        let aad = b"vox-sync-v1|1|acc_123|entry_1|preferences|2026-12-07T00:00:00Z";
+        let ct = encrypt_with_aad(&key, plaintext, aad).expect("encrypt_with_aad");
+        let pt = decrypt_with_aad(&key, &ct, aad).expect("decrypt_with_aad");
+        assert_eq!(pt, plaintext);
+    }
+
+    #[test]
+    fn decrypt_with_aad_rejects_tampered_aad() {
+        let key = generate_sym_key();
+        let plaintext = b"authenticated payload";
+        let aad = b"vox-sync-v1|1|acc_123|entry_1|preferences|2026-12-07T00:00:00Z";
+        let ct = encrypt_with_aad(&key, plaintext, aad).expect("encrypt_with_aad");
+
+        assert!(
+            decrypt_with_aad(
+                &key,
+                &ct,
+                b"vox-sync-v1|1|acc_999|entry_1|preferences|2026-12-07T00:00:00Z"
+            )
+            .is_err(),
+            "tampered AAD must fail authentication"
+        );
+        assert!(
+            decrypt_with_aad(&key, &ct, b"").is_err(),
+            "empty AAD must fail authentication"
+        );
     }
 }

@@ -1,5 +1,6 @@
 //! Account registry and multi-account switching commands backed by `vox-account`.
 
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -9,6 +10,31 @@ use vox_account::{
     GoogleOAuthProvider, NewAccountParams, SessionSecretStore, SessionStatus, VoxAuthProvider,
     available_auth_providers,
 };
+
+#[derive(Clone)]
+pub struct SharedAccountManager(Arc<Mutex<Option<Arc<AccountManager<ClavisSessionStore>>>>>);
+
+impl SharedAccountManager {
+    #[must_use]
+    pub fn new_default() -> Self {
+        Self(Arc::new(Mutex::new(None)))
+    }
+
+    pub fn get(&self) -> Result<Arc<AccountManager<ClavisSessionStore>>, String> {
+        let mut guard = self
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(ref mgr) = *guard {
+            return Ok(Arc::clone(mgr));
+        }
+        let mgr = Arc::new(
+            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?,
+        );
+        *guard = Some(Arc::clone(&mgr));
+        Ok(mgr)
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AccountSummaryDto {
@@ -201,7 +227,9 @@ fn collect_revocation_targets<S: SessionSecretStore>(
             .filter(|a| {
                 matches!(
                     a.provider,
-                    AuthProviderKind::Google | AuthProviderKind::EmailRelay
+                    AuthProviderKind::Google
+                        | AuthProviderKind::GitHub
+                        | AuthProviderKind::EmailRelay
                 )
             })
             .collect()
@@ -211,7 +239,9 @@ fn collect_revocation_targets<S: SessionSecretStore>(
             .filter(|a| {
                 matches!(
                     a.provider,
-                    AuthProviderKind::Google | AuthProviderKind::EmailRelay
+                    AuthProviderKind::Google
+                        | AuthProviderKind::GitHub
+                        | AuthProviderKind::EmailRelay
                 ) && (a.id.as_str() == target
                     || a.handle
                         .as_deref()
@@ -221,7 +251,7 @@ fn collect_revocation_targets<S: SessionSecretStore>(
     } else if let Ok(active) = mgr.active_account()
         && matches!(
             active.provider,
-            AuthProviderKind::Google | AuthProviderKind::EmailRelay
+            AuthProviderKind::Google | AuthProviderKind::GitHub | AuthProviderKind::EmailRelay
         )
     {
         vec![active]
@@ -232,21 +262,31 @@ fn collect_revocation_targets<S: SessionSecretStore>(
     let mut tokens = Vec::new();
     for acc in targets {
         if let Ok(Some(tok)) = mgr.load_session(&acc.id) {
-            let revoke_target = tok.refresh_token.unwrap_or(tok.access_token);
+            let revoke_target = if acc.provider == AuthProviderKind::GitHub {
+                tok.access_token
+            } else {
+                tok.refresh_token.unwrap_or(tok.access_token)
+            };
             tokens.push((acc.provider, revoke_target));
         }
     }
     tokens
 }
 
-async fn revoke_remote_sessions_best_effort(account_id: Option<String>, all: bool) {
-    let Ok((google, email_relay, targets)) = tokio::task::spawn_blocking(move || {
+async fn revoke_remote_sessions_best_effort(
+    shared_mgr: SharedAccountManager,
+    account_id: Option<String>,
+    all: bool,
+) {
+    let Ok((google, github, email_relay, targets)) = tokio::task::spawn_blocking(move || {
         let google = GoogleOAuthProvider::from_clavis();
+        let github = GitHubOAuthProvider::from_clavis();
         let email_relay = EmailRelayProvider::from_clavis();
-        let targets = AccountManager::<ClavisSessionStore>::open_default()
+        let targets = shared_mgr
+            .get()
             .map(|mgr| collect_revocation_targets(&mgr, account_id.as_deref(), all))
             .unwrap_or_default();
-        (google, email_relay, targets)
+        (google, github, email_relay, targets)
     })
     .await
     else {
@@ -258,6 +298,9 @@ async fn revoke_remote_sessions_best_effort(account_id: Option<String>, all: boo
             AuthProviderKind::Google if google.is_configured() => {
                 let _ = google.revoke_token(&revoke_target).await;
             }
+            AuthProviderKind::GitHub if github.is_configured() => {
+                let _ = github.revoke_token(&revoke_target).await;
+            }
             AuthProviderKind::EmailRelay if email_relay.is_configured() => {
                 let _ = email_relay.revoke_token(&revoke_target).await;
             }
@@ -267,10 +310,12 @@ async fn revoke_remote_sessions_best_effort(account_id: Option<String>, all: boo
 }
 
 #[tauri::command]
-pub async fn get_active_account() -> Result<AccountSummaryDto, String> {
-    tokio::task::spawn_blocking(|| {
-        let mgr =
-            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+pub async fn get_active_account(
+    shared_mgr: tauri::State<'_, SharedAccountManager>,
+) -> Result<AccountSummaryDto, String> {
+    let shared_mgr = shared_mgr.inner().clone();
+    tokio::task::spawn_blocking(move || {
+        let mgr = shared_mgr.get()?;
         get_active_account_with(&mgr)
     })
     .await
@@ -278,10 +323,12 @@ pub async fn get_active_account() -> Result<AccountSummaryDto, String> {
 }
 
 #[tauri::command]
-pub async fn list_accounts() -> Result<AccountListResponseDto, String> {
-    tokio::task::spawn_blocking(|| {
-        let mgr =
-            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+pub async fn list_accounts(
+    shared_mgr: tauri::State<'_, SharedAccountManager>,
+) -> Result<AccountListResponseDto, String> {
+    let shared_mgr = shared_mgr.inner().clone();
+    tokio::task::spawn_blocking(move || {
+        let mgr = shared_mgr.get()?;
         list_accounts_with(&mgr)
     })
     .await
@@ -293,10 +340,11 @@ pub async fn create_local_account(
     display_name: String,
     handle: Option<String>,
     email: Option<String>,
+    shared_mgr: tauri::State<'_, SharedAccountManager>,
 ) -> Result<AccountSummaryDto, String> {
+    let shared_mgr = shared_mgr.inner().clone();
     tokio::task::spawn_blocking(move || {
-        let mgr =
-            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+        let mgr = shared_mgr.get()?;
         create_local_account_with(&mgr, display_name, handle, email)
     })
     .await
@@ -307,10 +355,11 @@ pub async fn create_local_account(
 pub async fn switch_account(
     target: String,
     state: tauri::State<'_, std::sync::Arc<crate::remote::backend::BackendState>>,
+    shared_mgr: tauri::State<'_, SharedAccountManager>,
 ) -> Result<AccountSummaryDto, String> {
+    let shared_mgr = shared_mgr.inner().clone();
     let switched = tokio::task::spawn_blocking(move || {
-        let mgr =
-            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+        let mgr = shared_mgr.get()?;
         switch_account_with(&mgr, &target)
     })
     .await
@@ -320,12 +369,16 @@ pub async fn switch_account(
 }
 
 #[tauri::command]
-pub async fn sign_out_account(account_id: Option<String>, all: Option<bool>) -> Result<(), String> {
+pub async fn sign_out_account(
+    account_id: Option<String>,
+    all: Option<bool>,
+    shared_mgr: tauri::State<'_, SharedAccountManager>,
+) -> Result<(), String> {
     let sign_out_all = all.unwrap_or(false);
-    revoke_remote_sessions_best_effort(account_id.clone(), sign_out_all).await;
+    let shared_mgr = shared_mgr.inner().clone();
+    revoke_remote_sessions_best_effort(shared_mgr.clone(), account_id.clone(), sign_out_all).await;
     tokio::task::spawn_blocking(move || {
-        let mgr =
-            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+        let mgr = shared_mgr.get()?;
         sign_out_account_with(&mgr, account_id, sign_out_all)
     })
     .await
@@ -333,11 +386,13 @@ pub async fn sign_out_account(account_id: Option<String>, all: Option<bool>) -> 
 }
 
 #[tauri::command]
-pub async fn sign_out_all_accounts() -> Result<usize, String> {
-    revoke_remote_sessions_best_effort(None, true).await;
-    tokio::task::spawn_blocking(|| {
-        let mgr =
-            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+pub async fn sign_out_all_accounts(
+    shared_mgr: tauri::State<'_, SharedAccountManager>,
+) -> Result<usize, String> {
+    let shared_mgr = shared_mgr.inner().clone();
+    revoke_remote_sessions_best_effort(shared_mgr.clone(), None, true).await;
+    tokio::task::spawn_blocking(move || {
+        let mgr = shared_mgr.get()?;
         mgr.sign_out_all().map_err(|e| e.to_string())
     })
     .await
@@ -352,7 +407,11 @@ pub async fn list_auth_providers() -> Vec<AuthProviderDescriptor> {
 }
 
 #[tauri::command]
-pub async fn start_email_otp(email: String) -> Result<EmailChallenge, String> {
+pub async fn start_email_otp(
+    email: String,
+    shared_mgr: tauri::State<'_, SharedAccountManager>,
+) -> Result<EmailChallenge, String> {
+    let _ = &shared_mgr;
     let relay = tokio::task::spawn_blocking(EmailRelayProvider::from_clavis)
         .await
         .map_err(|e| e.to_string())?;
@@ -364,7 +423,9 @@ pub async fn verify_email_otp(
     challenge_id: String,
     code: String,
     state: tauri::State<'_, std::sync::Arc<crate::remote::backend::BackendState>>,
+    shared_mgr: tauri::State<'_, SharedAccountManager>,
 ) -> Result<AccountSummaryDto, String> {
+    let shared_mgr = shared_mgr.inner().clone();
     let relay = tokio::task::spawn_blocking(EmailRelayProvider::from_clavis)
         .await
         .map_err(|e| e.to_string())?;
@@ -373,8 +434,7 @@ pub async fn verify_email_otp(
         .await
         .map_err(|e| e.to_string())?;
     let dto = tokio::task::spawn_blocking(move || {
-        let mgr =
-            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+        let mgr = shared_mgr.get()?;
         let rec = mgr
             .upsert_oauth_account(outcome, true)
             .map_err(|e| e.to_string())?;
@@ -390,7 +450,9 @@ pub async fn verify_email_otp(
 pub async fn start_email_magic_link(
     email: String,
     state: tauri::State<'_, std::sync::Arc<crate::remote::backend::BackendState>>,
+    shared_mgr: tauri::State<'_, SharedAccountManager>,
 ) -> Result<AccountSummaryDto, String> {
+    let shared_mgr = shared_mgr.inner().clone();
     let relay = tokio::task::spawn_blocking(EmailRelayProvider::from_clavis)
         .await
         .map_err(|e| e.to_string())?;
@@ -403,8 +465,7 @@ pub async fn start_email_magic_link(
         .await
         .map_err(|e| e.to_string())?;
     let dto = tokio::task::spawn_blocking(move || {
-        let mgr =
-            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+        let mgr = shared_mgr.get()?;
         let rec = mgr
             .upsert_oauth_account(outcome, true)
             .map_err(|e| e.to_string())?;
@@ -420,7 +481,9 @@ pub async fn start_email_magic_link(
 pub async fn start_oauth_sign_in(
     provider: String,
     state: tauri::State<'_, std::sync::Arc<crate::remote::backend::BackendState>>,
+    shared_mgr: tauri::State<'_, SharedAccountManager>,
 ) -> Result<AccountSummaryDto, String> {
+    let shared_mgr = shared_mgr.inner().clone();
     let key = provider.trim().to_ascii_lowercase();
     let outcome = match key.as_str() {
         "google" => {
@@ -457,8 +520,7 @@ pub async fn start_oauth_sign_in(
     };
 
     let dto = tokio::task::spawn_blocking(move || {
-        let mgr =
-            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+        let mgr = shared_mgr.get()?;
         let rec = mgr
             .upsert_oauth_account(outcome, true)
             .map_err(|e| e.to_string())?;

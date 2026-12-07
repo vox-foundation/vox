@@ -270,21 +270,22 @@ export function Sidebar({
   const collapsed = effectiveMode === 'rail';
 
   const asideRef = useRef<HTMLElement>(null);
+  const separatorRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [dragWidth, setDragWidth] = useState<number | null>(null);
   const dragActiveRef = useRef(false);
   const lastWidthRef = useRef(canonicalWidth);
   const rafRef = useRef<number | null>(null);
   const cleanupDragRef = useRef<(() => void) | null>(null);
 
-  const displayWidth = dragWidth ?? canonicalWidth;
+  const ariaWidth = Math.max(SIDEBAR_RAIL_WIDTH, Math.min(SIDEBAR_FULL_WIDTH, Math.round(canonicalWidth)));
 
   useEffect(() => {
     if (!isDragging) {
       lastWidthRef.current = canonicalWidth;
       asideRef.current?.style.setProperty('--sidebar-width', `${canonicalWidth}px`);
+      separatorRef.current?.setAttribute('aria-valuenow', String(ariaWidth));
     }
-  }, [canonicalWidth, isDragging]);
+  }, [canonicalWidth, isDragging, ariaWidth]);
 
   useEffect(() => {
     return () => {
@@ -292,6 +293,22 @@ export function Sidebar({
       if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
     };
   }, []);
+
+  const completeDrag = () => {
+    if (!dragActiveRef.current) return;
+    dragActiveRef.current = false;
+    if (rafRef.current != null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    cleanupDragRef.current?.();
+    setIsDragging(false);
+    const nextMode: SidebarMode = lastWidthRef.current < SIDEBAR_SNAP_MIDPOINT ? 'rail' : 'full';
+    const snappedWidth = sidebarWidthForMode(nextMode);
+    asideRef.current?.style.setProperty('--sidebar-width', `${snappedWidth}px`);
+    separatorRef.current?.setAttribute('aria-valuenow', String(snappedWidth));
+    setMode(nextMode);
+  };
 
   const handleSeparatorPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
@@ -303,7 +320,6 @@ export function Sidebar({
     lastWidthRef.current = startW;
     dragActiveRef.current = true;
     setIsDragging(true);
-    setDragWidth(startW);
 
     try {
       e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -321,51 +337,25 @@ export function Sidebar({
       if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
       rafRef.current = requestAnimationFrame(() => {
         asideRef.current?.style.setProperty('--sidebar-width', `${nextW}px`);
-        setDragWidth(nextW);
+        separatorRef.current?.setAttribute('aria-valuenow', String(Math.round(nextW)));
       });
-    };
-
-    const finishDrag = () => {
-      if (!dragActiveRef.current) return;
-      dragActiveRef.current = false;
-      if (rafRef.current != null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-      cleanupListeners();
-      setIsDragging(false);
-      setDragWidth(null);
-      const nextMode: SidebarMode = lastWidthRef.current < SIDEBAR_SNAP_MIDPOINT ? 'rail' : 'full';
-      asideRef.current?.style.setProperty('--sidebar-width', `${sidebarWidthForMode(nextMode)}px`);
-      setMode(nextMode);
     };
 
     const cleanupListeners = () => {
       window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', finishDrag);
-      window.removeEventListener('pointercancel', finishDrag);
+      window.removeEventListener('pointerup', completeDrag);
+      window.removeEventListener('pointercancel', completeDrag);
       cleanupDragRef.current = null;
     };
 
     cleanupDragRef.current = cleanupListeners;
     window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', finishDrag);
-    window.addEventListener('pointercancel', finishDrag);
+    window.addEventListener('pointerup', completeDrag);
+    window.addEventListener('pointercancel', completeDrag);
   };
 
   const handleSeparatorLostCapture = () => {
-    if (!dragActiveRef.current) return;
-    dragActiveRef.current = false;
-    if (rafRef.current != null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-    cleanupDragRef.current?.();
-    setIsDragging(false);
-    setDragWidth(null);
-    const nextMode: SidebarMode = lastWidthRef.current < SIDEBAR_SNAP_MIDPOINT ? 'rail' : 'full';
-    asideRef.current?.style.setProperty('--sidebar-width', `${sidebarWidthForMode(nextMode)}px`);
-    setMode(nextMode);
+    completeDrag();
   };
 
   const handleSeparatorKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -451,7 +441,6 @@ export function Sidebar({
 
   const settingsEntry = SURFACE_REGISTRY.find(e => e.viewKey === 'settings');
   const explorerEntry = SURFACE_REGISTRY.find(e => e.viewKey === 'explorer');
-  const ariaWidth = Math.max(SIDEBAR_RAIL_WIDTH, Math.min(SIDEBAR_FULL_WIDTH, Math.round(displayWidth)));
 
   return (
     <aside
@@ -465,7 +454,7 @@ export function Sidebar({
         isDragging ? '' : 'transition-[width] duration-150 ease-out'
       }`}
       style={{
-        ['--sidebar-width' as string]: `${displayWidth}px`,
+        ['--sidebar-width' as string]: `${canonicalWidth}px`,
         width: 'var(--sidebar-width)',
         minWidth: 'var(--sidebar-width)',
       }}
@@ -783,6 +772,7 @@ export function Sidebar({
 
       {/* Drag-resize edge separator (snaps 56px rail <-> 220px full at 138px midpoint; double-click or arrow keys toggle) */}
       <div
+        ref={separatorRef}
         data-testid="sidebar-resize-handle"
         role="separator"
         aria-orientation="vertical"
@@ -800,10 +790,10 @@ export function Sidebar({
       >
         <div
           aria-hidden="true"
-          className={`mx-auto h-full w-[2px] transition-colors ${
+          className={`m-auto rounded-full transition-all duration-150 ${
             isDragging
-              ? 'bg-(--color-nav-accent)'
-              : 'bg-transparent group-hover:bg-(--color-nav-accent)/75 group-focus-visible:bg-(--color-nav-accent)'
+              ? 'h-24 w-[3px] bg-(--color-nav-accent) shadow-xs'
+              : 'h-12 w-[2px] bg-(--color-nav-border-strong)/70 group-hover:h-20 group-hover:w-[3px] group-hover:bg-(--color-nav-accent) group-focus-visible:h-20 group-focus-visible:bg-(--color-nav-accent)'
           }`}
         />
       </div>

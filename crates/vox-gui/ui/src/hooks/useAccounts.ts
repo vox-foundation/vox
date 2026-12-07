@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { voxTransport, type AccountSummary, type AuthProviderStatus } from '../transport';
 
 export const ACCOUNTS_CHANGED_EVENT = 'vox-accounts-changed';
@@ -44,7 +44,7 @@ export function notifyAccountsChanged(): void {
   }
 }
 
-export function useAccounts() {
+function useAccountsState() {
   const [activeAccount, setActiveAccount] = useState<AccountSummary>(FALLBACK_LOCAL_ACCOUNT);
   const [accounts, setAccounts] = useState<AccountSummary[]>([FALLBACK_LOCAL_ACCOUNT]);
   const [providers, setProviders] = useState<AuthProviderStatus[]>(DEFAULT_PROVIDER_STATUSES);
@@ -183,18 +183,49 @@ export function useAccounts() {
     [refresh],
   );
 
-  return {
-    activeAccount,
-    accounts,
-    providers,
-    loading,
-    refresh,
-    createLocalAccount,
-    switchAccount,
-    signOutAccount,
-    startOAuthSignIn,
-    startEmailOtp,
-    verifyEmailOtp,
-    startEmailMagicLink,
-  };
+  return useMemo(
+    () => ({
+      activeAccount,
+      accounts,
+      providers,
+      loading,
+      refresh,
+      createLocalAccount,
+      switchAccount,
+      signOutAccount,
+      startOAuthSignIn,
+      startEmailOtp,
+      verifyEmailOtp,
+      startEmailMagicLink,
+    }),
+    [
+      activeAccount,
+      accounts,
+      providers,
+      loading,
+      refresh,
+      createLocalAccount,
+      switchAccount,
+      signOutAccount,
+      startOAuthSignIn,
+      startEmailOtp,
+      verifyEmailOtp,
+      startEmailMagicLink,
+    ],
+  );
+}
+
+export type AccountsContextValue = ReturnType<typeof useAccountsState>;
+
+const AccountsContext = createContext<AccountsContextValue | null>(null);
+
+export const AccountsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const value = useAccountsState();
+  return React.createElement(AccountsContext.Provider, { value }, children);
+};
+
+export function useAccounts(): AccountsContextValue {
+  const ctx = useContext(AccountsContext);
+  if (ctx) return ctx;
+  return useAccountsState();
 }

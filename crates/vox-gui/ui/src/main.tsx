@@ -11,6 +11,7 @@ import { applyTheme } from './lib/theme'
 import { voxTransport } from './transport'
 import { backendAvailable, installBackendUnavailableRejectionFilter } from './lib/backendGuard'
 import { BackendStatusProvider } from './hooks/useBackendStatus'
+import { AccountsProvider } from './hooks/useAccounts'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -52,7 +53,9 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
       <LanguageProvider>
         <QueryClientProvider client={queryClient}>
           <BackendStatusProvider>
-            <App />
+            <AccountsProvider>
+              <App />
+            </AccountsProvider>
           </BackendStatusProvider>
         </QueryClientProvider>
       </LanguageProvider>

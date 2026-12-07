@@ -7,7 +7,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
-use vox_crypto::{SymKey, decrypt, encrypt, hex_encode, secure_hash};
+use vox_crypto::{SymKey, decrypt_with_aad, encrypt_with_aad, hex_encode, secure_hash};
 
 use crate::error::AccountError;
 
@@ -32,7 +32,17 @@ pub struct SyncFlushReport {
     pub stopped_because_disabled: bool,
 }
 
-/// Seal `plaintext` client-side with ChaCha20-Poly1305 via `vox_crypto::encrypt` and compute its BLAKE3 digest.
+fn envelope_aad(
+    schema_version: u32,
+    account_id: &str,
+    entry_id: &str,
+    kind: &str,
+    created_at: &str,
+) -> Vec<u8> {
+    format!("vox-sync-v1|{schema_version}|{account_id}|{entry_id}|{kind}|{created_at}").into_bytes()
+}
+
+/// Seal `plaintext` client-side with ChaCha20-Poly1305 AEAD (bound to envelope metadata AAD) via `vox_crypto::encrypt_with_aad` and compute its BLAKE3 digest.
 pub fn seal_sync_envelope(
     account_id: &str,
     kind: &str,
@@ -45,18 +55,28 @@ pub fn seal_sync_envelope(
             "unsupported sync kind '{trimmed_kind}'"
         )));
     }
-    let ciphertext = encrypt(key, plaintext)
+    let schema_version = 1;
+    let entry_id = format!("sync_{}", uuid::Uuid::new_v4().simple());
+    let created_at = Utc::now().to_rfc3339();
+    let aad = envelope_aad(
+        schema_version,
+        account_id,
+        &entry_id,
+        trimmed_kind,
+        &created_at,
+    );
+    let ciphertext = encrypt_with_aad(key, plaintext, &aad)
         .map_err(|e| AccountError::Serialize(format!("client-side sync encryption failed: {e}")))?;
     let digest = secure_hash(&ciphertext);
     Ok(SyncOutboxEnvelope {
-        schema_version: 1,
+        schema_version,
         account_id: account_id.to_string(),
-        entry_id: format!("sync_{}", uuid::Uuid::new_v4().simple()),
+        entry_id,
         kind: trimmed_kind.to_string(),
         cipher: SYNC_CIPHER_V1.to_string(),
         ciphertext_b64: STANDARD.encode(&ciphertext),
         ciphertext_blake3_hex: hex_encode(&digest),
-        created_at: Utc::now().to_rfc3339(),
+        created_at,
     })
 }
 
@@ -80,6 +100,13 @@ pub fn unseal_sync_envelope(
             "sync ciphertext BLAKE3 digest mismatch".to_string(),
         ));
     }
-    decrypt(key, &ciphertext)
+    let aad = envelope_aad(
+        env.schema_version,
+        &env.account_id,
+        &env.entry_id,
+        &env.kind,
+        &env.created_at,
+    );
+    decrypt_with_aad(key, &ciphertext, &aad)
         .map_err(|e| AccountError::Serialize(format!("client-side sync decryption failed: {e}")))
 }
