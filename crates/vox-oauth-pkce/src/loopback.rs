@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::extract::{Query, State};
+use axum::http::StatusCode;
 use axum::response::Html;
 use axum::routing::get;
 use serde::Deserialize;
@@ -37,7 +38,18 @@ struct LoopbackState {
 async fn handle_callback(
     State(state): State<Arc<LoopbackState>>,
     Query(q): Query<CallbackQuery>,
-) -> Html<&'static str> {
+) -> (StatusCode, Html<&'static str>) {
+    // Verify CSRF state before consuming the oneshot channel or shutting down the
+    // listener so stray/attacker requests cannot DoS an active sign-in attempt.
+    if q.state.as_deref() != Some(state.expected_state.as_str()) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Html(
+                "<html><body><h3>Sign-in failed</h3><p>Invalid or missing OAuth state.</p></body></html>",
+            ),
+        );
+    }
+
     let result = if let Some(err) = q.error {
         let detail = q
             .error_description
@@ -48,27 +60,27 @@ async fn handle_callback(
             "provider returned error: {detail}"
         )))
     } else {
-        match (q.state, q.code) {
-            (Some(got_state), Some(code)) if got_state == state.expected_state => {
-                if code.is_empty() {
-                    Err(OAuthError::TokenExchange(
-                        "missing code in callback".to_string(),
-                    ))
-                } else {
-                    Ok(LoopbackCallback {
-                        code,
-                        state: got_state,
-                    })
-                }
-            }
-            (Some(_), _) | (None, _) => Err(OAuthError::StateMismatch),
+        match q.code {
+            Some(code) if !code.is_empty() => Ok(LoopbackCallback {
+                code,
+                state: state.expected_state.clone(),
+            }),
+            _ => Err(OAuthError::TokenExchange(
+                "missing code in callback".to_string(),
+            )),
         }
     };
 
-    let html = if result.is_ok() {
-        "<html><body><h3>Sign-in complete</h3><p>You can close this tab and return to Vox.</p></body></html>"
+    let (status, html) = if result.is_ok() {
+        (
+            StatusCode::OK,
+            "<html><body><h3>Sign-in complete</h3><p>You can close this tab and return to Vox.</p></body></html>",
+        )
     } else {
-        "<html><body><h3>Sign-in failed</h3><p>Return to Vox for details.</p></body></html>"
+        (
+            StatusCode::BAD_REQUEST,
+            "<html><body><h3>Sign-in failed</h3><p>Return to Vox for details.</p></body></html>",
+        )
     };
 
     if let Some(tx) = state
@@ -87,7 +99,7 @@ async fn handle_callback(
     {
         let _ = shutdown_tx.send(());
     }
-    Html(html)
+    (status, Html(html))
 }
 
 /// Bound ephemeral `127.0.0.1:0` HTTP listener awaiting a single OAuth callback.
@@ -148,19 +160,25 @@ impl LoopbackListener {
             let _ = shutdown_rx.await;
         });
 
-        let server_handle = tokio::spawn(async move {
+        let mut server_handle = tokio::spawn(async move {
             let _ = server.await;
         });
 
-        let outcome = match tokio::time::timeout(timeout, rx).await {
-            Ok(Ok(res)) => res,
-            Ok(Err(_)) => Err(OAuthError::TokenExchange(
-                "callback channel dropped before response".to_string(),
-            )),
-            Err(_) => Err(OAuthError::TimedOut(timeout)),
+        let (rx_resolved, outcome) = match tokio::time::timeout(timeout, rx).await {
+            Ok(Ok(res)) => (true, res),
+            Ok(Err(_)) => (
+                false,
+                Err(OAuthError::TokenExchange(
+                    "callback channel dropped before response".to_string(),
+                )),
+            ),
+            Err(_) => (false, Err(OAuthError::TimedOut(timeout))),
         };
 
-        // Ensure server shuts down on timeout too.
+        if rx_resolved {
+            // Wait briefly for graceful shutdown so the HTML page flushes cleanly before aborting.
+            let _ = tokio::time::timeout(Duration::from_millis(250), &mut server_handle).await;
+        }
         server_handle.abort();
         outcome
     }
@@ -224,7 +242,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn rejects_missing_state() {
+    async fn rejects_missing_state_with_400_and_keeps_listener_running() {
         let listener = LoopbackListener::bind("/callback").await.expect("bind");
         let redirect = listener.redirect_uri();
         let handle = tokio::spawn(async move {
@@ -233,17 +251,26 @@ mod tests {
                 .await
         });
         let client = reqwest::Client::builder().no_proxy().build().unwrap();
-        let _ = client
+        let bad = client
             .get(format!("{redirect}?code=abc"))
             .send()
             .await
             .expect("get");
-        let err = handle.await.expect("join").unwrap_err();
-        assert!(matches!(err, OAuthError::StateMismatch));
+        assert_eq!(bad.status(), reqwest::StatusCode::BAD_REQUEST);
+
+        let good = client
+            .get(format!("{redirect}?code=real&state=expected"))
+            .send()
+            .await
+            .expect("good get");
+        assert!(good.status().is_success());
+        let cb = handle.await.expect("join").expect("callback succeeds");
+        assert_eq!(cb.code, "real");
+        assert_eq!(cb.state, "expected");
     }
 
     #[tokio::test]
-    async fn rejects_wrong_state() {
+    async fn rejects_wrong_state_with_400_and_keeps_listener_running() {
         let listener = LoopbackListener::bind("/callback").await.expect("bind");
         let redirect = listener.redirect_uri();
         let handle = tokio::spawn(async move {
@@ -252,13 +279,28 @@ mod tests {
                 .await
         });
         let client = reqwest::Client::builder().no_proxy().build().unwrap();
-        let _ = client
+        let bad_code = client
             .get(format!("{redirect}?code=abc&state=wrong"))
             .send()
             .await
             .expect("get");
-        let err = handle.await.expect("join").unwrap_err();
-        assert!(matches!(err, OAuthError::StateMismatch));
+        assert_eq!(bad_code.status(), reqwest::StatusCode::BAD_REQUEST);
+
+        let bad_err = client
+            .get(format!("{redirect}?error=access_denied&state=wrong"))
+            .send()
+            .await
+            .expect("get error");
+        assert_eq!(bad_err.status(), reqwest::StatusCode::BAD_REQUEST);
+
+        let good = client
+            .get(format!("{redirect}?code=valid&state=expected"))
+            .send()
+            .await
+            .expect("good get");
+        assert!(good.status().is_success());
+        let cb = handle.await.expect("join").expect("callback succeeds");
+        assert_eq!(cb.code, "valid");
     }
 
     #[tokio::test]

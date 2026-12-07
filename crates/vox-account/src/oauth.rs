@@ -84,9 +84,12 @@ pub struct GoogleOAuthProvider {
 
 impl GoogleOAuthProvider {
     #[must_use]
-    pub fn from_clavis() -> Self {
-        let config = resolve_non_empty(SecretId::VoxGoogleClientId).map(|id| {
-            let client_secret = resolve_non_empty(SecretId::VoxGoogleClientSecret);
+    pub fn from_clavis_with<F>(mut resolve: F) -> Self
+    where
+        F: FnMut(SecretId) -> Option<String>,
+    {
+        let config = normalize_secret(resolve(SecretId::VoxGoogleClientId)).map(|id| {
+            let client_secret = normalize_secret(resolve(SecretId::VoxGoogleClientSecret));
             GoogleOAuthConfig {
                 client_id: id,
                 client_secret,
@@ -97,6 +100,11 @@ impl GoogleOAuthProvider {
             }
         });
         Self { config }
+    }
+
+    #[must_use]
+    pub fn from_clavis() -> Self {
+        Self::from_clavis_with(resolve_non_empty)
     }
 
     #[must_use]
@@ -155,14 +163,18 @@ impl GoogleOAuthProvider {
         )
         .await?;
 
+        let verified_email = if user.email_verified == Some(false) {
+            None
+        } else {
+            user.email.filter(|e| !e.trim().is_empty())
+        };
         let display_name = user
             .name
             .clone()
             .filter(|s| !s.trim().is_empty())
-            .or_else(|| user.email.clone())
+            .or_else(|| verified_email.clone())
             .unwrap_or_else(|| "Google Operator".to_string());
-        let handle = user
-            .email
+        let handle = verified_email
             .as_deref()
             .and_then(|e| e.split('@').next())
             .map(sanitize_handle)
@@ -172,7 +184,7 @@ impl GoogleOAuthProvider {
             provider: AuthProviderKind::Google,
             provider_subject: user.sub,
             display_name,
-            email: user.email,
+            email: verified_email,
             handle,
             avatar_url: user.picture,
             tokens: token_resp.into_session_tokens(&["openid", "email", "profile"]),
@@ -275,9 +287,12 @@ pub struct GitHubOAuthProvider {
 
 impl GitHubOAuthProvider {
     #[must_use]
-    pub fn from_clavis() -> Self {
-        let config = resolve_non_empty(SecretId::VoxGithubClientId).map(|id| {
-            let client_secret = resolve_non_empty(SecretId::VoxGithubClientSecret);
+    pub fn from_clavis_with<F>(mut resolve: F) -> Self
+    where
+        F: FnMut(SecretId) -> Option<String>,
+    {
+        let config = normalize_secret(resolve(SecretId::VoxGithubClientId)).map(|id| {
+            let client_secret = normalize_secret(resolve(SecretId::VoxGithubClientSecret));
             GitHubOAuthConfig {
                 client_id: id,
                 client_secret,
@@ -288,6 +303,11 @@ impl GitHubOAuthProvider {
             }
         });
         Self { config }
+    }
+
+    #[must_use]
+    pub fn from_clavis() -> Self {
+        Self::from_clavis_with(resolve_non_empty)
     }
 
     #[must_use]
@@ -410,6 +430,10 @@ impl GitHubOAuthProvider {
                     AccountError::OAuth(format!("github device token poll failed: {e}"))
                 })?;
 
+            if poll_resp.status().is_server_error() {
+                continue;
+            }
+
             let value: serde_json::Value = poll_resp
                 .json()
                 .await
@@ -453,12 +477,29 @@ impl GitHubOAuthProvider {
         cfg: &GitHubOAuthConfig,
         token_resp: OAuthTokenResponse,
     ) -> Result<OAuthSignInOutcome, AccountError> {
-        let user: GitHubUser = fetch_bearer_json(
-            &vox_http_client::client(),
-            &cfg.userinfo_url,
-            &token_resp.access_token,
-        )
-        .await?;
+        let client = vox_http_client::client();
+        let user: GitHubUser =
+            fetch_bearer_json(&client, &cfg.userinfo_url, &token_resp.access_token).await?;
+
+        let email = match user.email.filter(|e| !e.trim().is_empty()) {
+            Some(e) => Some(e),
+            None => {
+                let emails_url = format!("{}/emails", cfg.userinfo_url.trim_end_matches('/'));
+                fetch_bearer_json::<Vec<GitHubUserEmail>>(
+                    &client,
+                    &emails_url,
+                    &token_resp.access_token,
+                )
+                .await
+                .ok()
+                .and_then(|emails| {
+                    emails
+                        .into_iter()
+                        .find(|e| e.primary && e.verified && !e.email.trim().is_empty())
+                        .map(|e| e.email)
+                })
+            }
+        };
 
         let display_name = user
             .name
@@ -469,7 +510,7 @@ impl GitHubOAuthProvider {
             provider: AuthProviderKind::GitHub,
             provider_subject: user.id.to_string(),
             display_name,
-            email: user.email,
+            email,
             handle: Some(sanitize_handle(&user.login)),
             avatar_url: user.avatar_url,
             tokens: token_resp.into_session_tokens(&["read:user", "user:email"]),
@@ -515,15 +556,18 @@ impl VoxAuthProvider for GitHubOAuthProvider {
     }
 }
 
-/// Enumerate configured and discoverable Vox authentication providers.
+/// Enumerate configured and discoverable Vox authentication providers using a custom secret resolver.
 ///
 /// `email_relay` is omitted when `VOX_AUTH_RELAY_URL` is unset so surfaces hide it cleanly.
 #[must_use]
-pub fn available_auth_providers() -> Vec<AuthProviderDescriptor> {
+pub fn available_auth_providers_with<F>(mut resolve: F) -> Vec<AuthProviderDescriptor>
+where
+    F: FnMut(SecretId) -> Option<String>,
+{
     let local = LocalOfflineProvider;
-    let google = GoogleOAuthProvider::from_clavis();
-    let github = GitHubOAuthProvider::from_clavis();
-    let email = crate::email_relay::EmailRelayProvider::from_clavis();
+    let google = GoogleOAuthProvider::from_clavis_with(&mut resolve);
+    let github = GitHubOAuthProvider::from_clavis_with(&mut resolve);
+    let email = crate::email_relay::EmailRelayProvider::from_clavis_with(&mut resolve);
 
     let mut providers = vec![
         AuthProviderDescriptor {
@@ -562,6 +606,14 @@ pub fn available_auth_providers() -> Vec<AuthProviderDescriptor> {
         });
     }
     providers
+}
+
+/// Enumerate configured and discoverable Vox authentication providers.
+///
+/// `email_relay` is omitted when `VOX_AUTH_RELAY_URL` is unset so surfaces hide it cleanly.
+#[must_use]
+pub fn available_auth_providers() -> Vec<AuthProviderDescriptor> {
+    available_auth_providers_with(resolve_non_empty)
 }
 
 async fn run_pkce_loopback_authorize<F>(
@@ -646,8 +698,7 @@ async fn post_form_json<T: for<'de> Deserialize<'de>>(
 
     if !status.is_success() {
         if let Some(acc_id) = reauth_account_id
-            && (status == reqwest::StatusCode::BAD_REQUEST
-                || status == reqwest::StatusCode::UNAUTHORIZED)
+            && status == reqwest::StatusCode::UNAUTHORIZED
         {
             return Err(AccountError::ReauthRequired {
                 account_id: acc_id.to_string(),
@@ -691,19 +742,51 @@ async fn fetch_bearer_json<T: for<'de> Deserialize<'de>>(
         .map_err(|e| AccountError::OAuth(format!("decode userinfo JSON: {e}")))
 }
 
+/// Validate that an outbound endpoint URL uses `https` or loopback `http` (`127.0.0.1`, `localhost`, `::1`).
+pub fn validate_remote_or_loopback_http_url(raw: &str) -> Result<url::Url, AccountError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.chars().any(char::is_control) {
+        return Err(AccountError::OAuth(
+            "endpoint URL must be non-empty and free of control characters".to_string(),
+        ));
+    }
+    let parsed = url::Url::parse(trimmed)
+        .map_err(|e| AccountError::OAuth(format!("invalid endpoint URL '{trimmed}': {e}")))?;
+    let host = parsed
+        .host_str()
+        .filter(|h| !h.is_empty())
+        .ok_or_else(|| AccountError::OAuth(format!("endpoint URL missing host: '{trimmed}'")))?;
+    let allowed = match parsed.scheme() {
+        "https" => true,
+        "http" => {
+            host.eq_ignore_ascii_case("localhost")
+                || host == "127.0.0.1"
+                || host == "[::1]"
+                || host == "::1"
+        }
+        _ => false,
+    };
+    if !allowed {
+        return Err(AccountError::OAuth(format!(
+            "endpoint URL must use https or loopback http: '{trimmed}'"
+        )));
+    }
+    Ok(parsed)
+}
+
 pub(crate) fn is_reauth_error_code(code: &str, status: reqwest::StatusCode) -> bool {
     matches!(
         code,
-        "invalid_grant" | "bad_refresh_token" | "invalid_token" | "unauthorized_client"
+        "invalid_grant" | "bad_refresh_token" | "invalid_token"
     ) || status == reqwest::StatusCode::UNAUTHORIZED
 }
 
+pub(crate) fn normalize_secret(raw: Option<String>) -> Option<String> {
+    raw.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
 pub(crate) fn resolve_non_empty(id: SecretId) -> Option<String> {
-    vox_secrets::resolve_secret(id)
-        .expose()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string)
+    normalize_secret(vox_secrets::resolve_secret(id).expose().map(str::to_string))
 }
 
 pub(crate) fn sanitize_handle(raw: &str) -> String {
@@ -761,6 +844,8 @@ struct GoogleUserInfo {
     #[serde(default)]
     email: Option<String>,
     #[serde(default)]
+    email_verified: Option<bool>,
+    #[serde(default)]
     name: Option<String>,
     #[serde(default)]
     picture: Option<String>,
@@ -776,6 +861,15 @@ struct GitHubUser {
     email: Option<String>,
     #[serde(default)]
     avatar_url: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GitHubUserEmail {
+    email: String,
+    #[serde(default)]
+    primary: bool,
+    #[serde(default)]
+    verified: bool,
 }
 
 #[derive(Debug, Deserialize)]

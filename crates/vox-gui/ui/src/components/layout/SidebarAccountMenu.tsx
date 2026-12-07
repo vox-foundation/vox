@@ -62,9 +62,11 @@ export function SidebarAccountMenu({
     }
     const rect = triggerRef.current?.getBoundingClientRect();
     if (rect && typeof window !== 'undefined') {
+      const menuWidth = 240;
+      const maxLeft = Math.max(8, window.innerWidth - menuWidth - 8);
       setMenuPos({
         bottom: Math.max(8, window.innerHeight - rect.bottom),
-        left: rect.right + 8,
+        left: Math.min(Math.max(8, rect.right + 8), maxLeft),
       });
     }
     setOpen(true);
@@ -106,7 +108,13 @@ export function SidebarAccountMenu({
   };
 
   const providerLabel = formatProviderLabel(activeAccount.provider);
-  const needsReauth = activeAccount.session_status === 'needs_reauth';
+  const needsReauth =
+    activeAccount.session_status === 'needs_reauth' ||
+    activeAccount.session_status === 'revoked' ||
+    activeAccount.session_status === 'expired';
+  const rawAvatar = activeAccount.avatar_url?.trim() ?? '';
+  const safeAvatarUrl =
+    rawAvatar.startsWith('https://') || rawAvatar.startsWith('http://') ? rawAvatar : null;
   const versionShort = (appVersion ?? '0.6.0').split('+')[0].split(' ')[0];
 
   return (
@@ -125,10 +133,11 @@ export function SidebarAccountMenu({
         } rounded-lg border border-(--color-nav-border) bg-(--color-nav-hover) py-1.5 text-left transition-colors hover:border-(--color-nav-border-strong) hover:bg-(--color-nav-active) cursor-pointer`}
       >
         <div className="relative size-6 shrink-0 rounded-full border border-(--color-nav-border-strong) bg-(--color-nav-active) grid place-items-center text-(--color-nav-accent) font-display text-[10px] font-bold">
-          {activeAccount.avatar_url ? (
+          {safeAvatarUrl ? (
             <img
-              src={activeAccount.avatar_url}
+              src={safeAvatarUrl}
               alt=""
+              referrerPolicy="no-referrer"
               className="size-full rounded-full object-cover"
             />
           ) : (

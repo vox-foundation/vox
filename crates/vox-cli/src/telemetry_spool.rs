@@ -168,6 +168,22 @@ pub fn export_jsonl(root: &Path, w: &mut dyn std::io::Write) -> Result<usize> {
     Ok(n)
 }
 
+fn build_otlp_batch(
+    envelopes: &[serde_json::Value],
+    account_subject_id: Option<&str>,
+) -> serde_json::Value {
+    let mut merged = vox_telemetry_otlp::otlp_json::merge_otlp_log_batch(envelopes);
+    if let Some(sub) = account_subject_id.map(str::trim).filter(|s| !s.is_empty())
+        && let Some(obj) = merged.as_object_mut()
+    {
+        obj.insert(
+            "account_subject_id".to_string(),
+            serde_json::Value::String(sub.to_string()),
+        );
+    }
+    merged
+}
+
 /// Render up to `limit` pending spool files as a batched OTLP/HTTP JSON value (`TELEM-04`).
 pub fn preview_pending_json(
     root: &Path,
@@ -180,15 +196,7 @@ pub fn preview_pending_json(
         envelopes.push(read_payload(&p)?);
     }
     let count = envelopes.len();
-    let mut merged = vox_telemetry_otlp::otlp_json::merge_otlp_log_batch(&envelopes);
-    if let Some(sub) = account_subject_id.filter(|s| !s.trim().is_empty())
-        && let Some(obj) = merged.as_object_mut()
-    {
-        obj.insert(
-            "account_subject_id".to_string(),
-            serde_json::Value::String(sub.to_string()),
-        );
-    }
+    let merged = build_otlp_batch(&envelopes, account_subject_id);
     Ok((count, merged))
 }
 
@@ -234,6 +242,18 @@ pub async fn upload_pending(
     bearer: Option<&str>,
     dry_run: bool,
 ) -> Result<(usize, usize)> {
+    upload_pending_with_account(root, url, bearer, None, dry_run).await
+}
+
+/// POST pending JSON payloads in batches of up to 100 records per request to `url`, attaching
+/// optional pseudonymous `account_subject_id` when the active account opted in (`TELEM-02`).
+pub async fn upload_pending_with_account(
+    root: &Path,
+    url: &str,
+    bearer: Option<&str>,
+    account_subject_id: Option<&str>,
+    dry_run: bool,
+) -> Result<(usize, usize)> {
     if !dry_run && !vox_telemetry::config::is_remote_allowed() {
         return Err(anyhow!(
             "remote telemetry upload is disabled (consent not granted or VOX_TELEMETRY=off; run `vox telemetry consent grant`)"
@@ -263,7 +283,7 @@ pub async fn upload_pending(
         if batch_payloads.is_empty() {
             continue;
         }
-        let merged = vox_telemetry_otlp::otlp_json::merge_otlp_log_batch(&batch_payloads);
+        let merged = build_otlp_batch(&batch_payloads, account_subject_id);
         let raw = serde_json::to_string(&merged).context("serialize batched OTLP body")?;
         if dry_run {
             eprintln!(
@@ -283,10 +303,9 @@ pub async fn upload_pending(
             "application/json; charset=utf-8",
         );
         if let Some(t) = bearer.filter(|s| !s.trim().is_empty()) {
-            req = req.header(
-                reqwest::header::AUTHORIZATION,
-                format!("Bearer {}", t.trim()),
-            );
+            let auth = vox_http_client::bearer_auth_header(t.trim())
+                .context("invalid telemetry upload bearer token")?;
+            req = req.header(reqwest::header::AUTHORIZATION, auth);
         }
         let resp = req
             .send()
