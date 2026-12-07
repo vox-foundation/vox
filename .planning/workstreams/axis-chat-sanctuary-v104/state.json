@@ -1,0 +1,18 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v10.4 — Chat Sanctuary, 33-Page CV Audit & Local MENS Harness",
+  "status": "archived",
+  "phases": [
+    { "number": 612, "name": "Chat Sanctuary Concept Art & Dockable Declutter", "status": "completed" },
+    { "number": 613, "name": "All-33-Pages Dual-Theme CV Audit & Contrast/Responsive Fixes", "status": "completed" },
+    { "number": 614, "name": "Research Zero-Hits Fallback & Local MENS Auto-Serve Harness", "status": "completed" },
+    { "number": 615, "name": "Live MENS E2E Demo & Adversarial /gsd-code-review --fix", "status": "completed" }
+  ],
+  "next": {
+    "command": "/gsd-new-milestone",
+    "label": "Start Next Milestone",
+    "reason": "Milestone v10.4 (Phases 612-615, 16/16 requirements, PR #764) shipped and archived"
+  },
+  "updated_at": "2026-12-07T06:40:00Z"
+}

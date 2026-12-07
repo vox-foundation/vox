@@ -1,5 +1,22 @@
 # Project Retrospective
 
+## Milestone: v10.4 (`axis-chat-sanctuary-v104`) — Concept-Art Chat Sanctuary, 33-Page Dual-Theme CV Audit & Local MENS Harness
+
+**Shipped:** 2026-12-07 | **Phases:** `4` (`Phases 612–615`) | **Requirements:** `16/16` (`100%`) | **PR:** #764 (`542ea62d68f0eac0c34f158894906097f1ca8c7f`)
+**Workstream:** `.planning/workstreams/axis-chat-sanctuary-v104/`
+
+### What Was Built
+- **Concept-Art Chat Sanctuary (`Phase 612`):** Staged Carrara & Basalt Chat Sanctuary plates (`v103-concept-chat-sanctuary-{carrara,slate}.jpg`, `v103-chat-crest-{carrara,slate}.jpg`), `.vox-chat-sanctuary-stage`, decluttered icon-only layout controls, hover/focus-revealed bubble action icons, champagne bronze Dockview active styling, and animated `ChatExampleQuestionCards` (`6/6` captures clean, `0.9088–0.9324`).
+- **All-33-Pages Dual-Theme CV Audit (`Phase 613`):** Audited all `33` Axis surfaces across `forum`, `foundry-scriptorium`, and `library-observatory` shards (`66/66` captures clean, `0` hard defects), fixing `ApprovalsInspectorPane` badge contrast, responsive header/footer wrapping, and hardcoded hex leaks.
+- **Research Zero-Hits Fallback & Auto-Bootstrapped Local MENS (`Phase 614`):** Fixed implicit `QuickWeb` 0-hit auto-escalation to `DeepMultiWave`, added strict HF snapshot & `weight_map` shard validation, offloaded local MENS/HF discovery via `spawn_blocking`, auto-started `:11435` across Sync/Background/Plan, aligned `/v1/models` unpinned routing, and hardened unary `VoxLocal` HTTP retries.
+- **Live Metal E2E & Adversarial Review Closure (`Phase 615`):** Verified live `Axis -> vox-orchestrator-d -> qwen3.5-0.8b` Arcane example-card & Void `"ANT"` turns, fixed `6` Critical + `7` Warning findings (`615-REVIEW-FIX.md`), and fixed `tauriMock` legacy prompt matching so all `521` CI Playwright specs and shards passed.
+
+### What Worked
+- **Explicit State Flags Over Inferred Heuristics (`web_evidence_injected` & `is_running()`):** Replacing inferred source-list emptiness and blind 60s wait loops with explicit injection booleans and early-exit polling eliminated subtle stale fallback leaks and UI stalls.
+- **Isolated E2E Config & Mock Parity Checks:** Testing Playwright against an ephemeral Vite port (`1429`) avoided workspace collisions while immediately isolating the `typeck/checker.rs` vs `ChatExampleQuestionCards` prompt mismatch in `tauriMock.ts`.
+
+---
+
 ## Milestone: v10.0 (`axis-cli-ergonomics-v100`) — Axis CLI Ergonomics, 5-Domain Surface Reorganization & Concept-Art CV Flywheel
 
 **Shipped:** 2026-12-06 | **Phases:** `8` (`Phases 591–598`) | **Requirements:** `32/32` (`100%`) | **PR:** #762 (`9a1c710654d2f8d2c973fb391e12d308130c7105`)
