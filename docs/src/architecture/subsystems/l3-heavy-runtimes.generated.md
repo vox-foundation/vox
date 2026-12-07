@@ -18,6 +18,8 @@ Core execution engines: unified Vox compiler/codegen, VoxDb/Turso, multi-agent o
 graph {
     direction: down
     node l3_heavy_runtimes: "Layer 3 — Compiler, VoxDb, Orchestrator, Search & Runtimes"
+    node vox_account: "vox-account (library)"
+    l3_heavy_runtimes -> vox_account
     node vox_actor_runtime: "vox-actor-runtime (library)"
     l3_heavy_runtimes -> vox_actor_runtime
     node vox_cli_core: "vox-cli-core (library)"
@@ -56,8 +58,6 @@ graph {
     l3_heavy_runtimes -> vox_lsp
     node vox_ml_cli: "vox-ml-cli (binary)"
     l3_heavy_runtimes -> vox_ml_cli
-    node vox_oauth_pkce: "vox-oauth-pkce (library)"
-    l3_heavy_runtimes -> vox_oauth_pkce
 }
 ```
 
@@ -65,6 +65,7 @@ graph {
 
 | Crate | Kind | Fan-In Cap | LoC Baseline |
 |---|---|---|---|
+| [`vox-account`](../../api/vox-account.generated.md) | `library` | — | 4000 |
 | [`vox-actor-runtime`](../../api/vox-actor-runtime.generated.md) | `library` | — | 15000 |
 | [`vox-cli-core`](../../api/vox-cli-core.generated.md) | `library` | — | — |
 | [`vox-code-audit`](../../api/vox-code-audit.generated.md) | `library` | — | 25000 |

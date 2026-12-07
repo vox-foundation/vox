@@ -34,6 +34,7 @@ provider-agnostic core + an OpenRouter-specific driver.
 
 | Dependency | Kind |
 |---|---|
+| [`vox-crypto`](./vox-crypto.generated.md) | Normal |
 | [`vox-http-client`](./vox-http-client.generated.md) | Normal |
 
 ## Public API Surface
@@ -42,8 +43,15 @@ provider-agnostic core + an OpenRouter-specific driver.
 
 | Module | Description |
 |---|---|
+| `loopback` | — |
 | `openrouter` | — |
 | `pkce` | — |
+
+### Functions
+
+| Function | Description |
+|---|---|
+| `open_browser` | Open an OAuth authorization or device-verification URL in the OS default browser. |
 
 ## Dependency Topology
 
@@ -51,8 +59,12 @@ provider-agnostic core + an OpenRouter-specific driver.
 graph {
     direction: right
     node vox_oauth_pkce: "vox-oauth-pkce"
+    node vox_crypto: "vox-crypto"
+    vox_oauth_pkce -> vox_crypto
     node vox_http_client: "vox-http-client"
     vox_oauth_pkce -> vox_http_client
+    node vox_account: "vox-account"
+    vox_account -> vox_oauth_pkce
     node vox_cli_research: "vox-cli-research"
     vox_cli_research -> vox_oauth_pkce
     node vox_gui: "vox-gui"
@@ -64,6 +76,7 @@ graph {
 
 | Consumer Crate | Role |
 |---|---|
+| [`vox-account`](./vox-account.generated.md) | Direct workspace dependent |
 | [`vox-cli-research`](./vox-cli-research.generated.md) | Direct workspace dependent |
 | [`vox-gui`](./vox-gui.generated.md) | Direct workspace dependent |
 
@@ -71,9 +84,16 @@ graph {
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
+| `fn` | `open_browser` | `pub fn open_browser(url: &str) -> Result<(), OAuthError>` | [`crates/vox-oauth-pkce/src/lib.rs#L52-L58`](../../../crates/vox-oauth-pkce/src/lib.rs#L52-L58) | Open an OAuth authorization or device-verification URL in the OS default browser. |
+| `struct` | `loopback::LoopbackCallback` | `pub struct LoopbackCallback` | [`crates/vox-oauth-pkce/src/loopback.rs#L19-L22`](../../../crates/vox-oauth-pkce/src/loopback.rs#L19-L22) | Validated authorization code and CSRF state returned on the loopback callback. |
+| `struct` | `loopback::LoopbackListener` | `pub struct LoopbackListener` | [`crates/vox-oauth-pkce/src/loopback.rs#L106-L110`](../../../crates/vox-oauth-pkce/src/loopback.rs#L106-L110) | Bound ephemeral `127.0.0.1:0` HTTP listener awaiting a single OAuth callback. |
+| `fn` | `loopback::bind` | `pub async fn bind(callback_path: &str) -> Result<Self, OAuthError>` | [`crates/vox-oauth-pkce/src/loopback.rs#L114-L129`](../../../crates/vox-oauth-pkce/src/loopback.rs#L114-L129) | Bind an ephemeral loopback TCP port (`127.0.0.1:0`) for `callback_path`. |
+| `fn` | `loopback::port` | `pub fn port(&self) -> u16` | [`crates/vox-oauth-pkce/src/loopback.rs#L132-L134`](../../../crates/vox-oauth-pkce/src/loopback.rs#L132-L134) | — |
+| `fn` | `loopback::redirect_uri` | `pub fn redirect_uri(&self) -> String` | [`crates/vox-oauth-pkce/src/loopback.rs#L137-L139`](../../../crates/vox-oauth-pkce/src/loopback.rs#L137-L139) | — |
+| `fn` | `loopback::wait_for_callback` | `pub async fn wait_for_callback(` | [`crates/vox-oauth-pkce/src/loopback.rs#L142`](../../../crates/vox-oauth-pkce/src/loopback.rs#L142) | Accept one callback request matching `expected_state`, then shut down gracefully. |
 | `enum` | `openrouter::OAuthError` | `pub enum OAuthError` | [`crates/vox-oauth-pkce/src/openrouter.rs#L21-L36`](../../../crates/vox-oauth-pkce/src/openrouter.rs#L21-L36) | — |
 | `fn` | `openrouter::run_openrouter_flow` | `pub async fn run_openrouter_flow() -> Result<String, OAuthError>` | [`crates/vox-oauth-pkce/src/openrouter.rs#L139-L205`](../../../crates/vox-oauth-pkce/src/openrouter.rs#L139-L205) | Run the full loopback PKCE flow against OpenRouter and return the provisioned API key on success. Opens the system browser; blocks (async) until the callback arrives or `CALLBACK_TIMEOUT` elapses. |
-| `struct` | `pkce::PkcePair` | `pub struct PkcePair` | [`crates/vox-oauth-pkce/src/pkce.rs#L16-L19`](../../../crates/vox-oauth-pkce/src/pkce.rs#L16-L19) | A generated PKCE pair: the secret verifier (kept in-process) and its S256 challenge (sent to the authorization server).  `Debug` is hand-written to **redact `verifier`** so the code verifier — a bearer-adjacent OAuth secret — can never leak into logs/traces via `tracing::debug!(?pair)`. `challenge` is not secret (it's sent to the authorization server in the clear) and stays visible. |
-| `fn` | `pkce::generate` | `pub fn generate() -> PkcePair` | [`crates/vox-oauth-pkce/src/pkce.rs#L36-L49`](../../../crates/vox-oauth-pkce/src/pkce.rs#L36-L49) | Generate a new PKCE pair using a 64-byte random verifier (RFC 7636 §4.1 requires 43-128 chars of unreserved base64url chars; 64 raw bytes -> 86 base64url chars, comfortably in range) and its S256 challenge. |
-| `fn` | `pkce::generate_state` | `pub fn generate_state() -> String` | [`crates/vox-oauth-pkce/src/pkce.rs#L52-L56`](../../../crates/vox-oauth-pkce/src/pkce.rs#L52-L56) | Generate a random `state` value (32 bytes, base64url) for CSRF binding. |
+| `struct` | `pkce::PkcePair` | `pub struct PkcePair` | [`crates/vox-oauth-pkce/src/pkce.rs#L15-L18`](../../../crates/vox-oauth-pkce/src/pkce.rs#L15-L18) | A generated PKCE pair: the secret verifier (kept in-process) and its S256 challenge (sent to the authorization server).  `Debug` is hand-written to **redact `verifier`** so the code verifier — a bearer-adjacent OAuth secret — can never leak into logs/traces via `tracing::debug!(?pair)`. `challenge` is not secret (it's sent to the authorization server in the clear) and stays visible. |
+| `fn` | `pkce::generate` | `pub fn generate() -> PkcePair` | [`crates/vox-oauth-pkce/src/pkce.rs#L35-L46`](../../../crates/vox-oauth-pkce/src/pkce.rs#L35-L46) | Generate a new PKCE pair using a 64-byte random verifier (RFC 7636 §4.1 requires 43-128 chars of unreserved base64url chars; 64 raw bytes -> 86 base64url chars, comfortably in range) and its S256 challenge. |
+| `fn` | `pkce::generate_state` | `pub fn generate_state() -> String` | [`crates/vox-oauth-pkce/src/pkce.rs#L49-L53`](../../../crates/vox-oauth-pkce/src/pkce.rs#L49-L53) | Generate a random `state` value (32 bytes, base64url) for CSRF binding. |
 

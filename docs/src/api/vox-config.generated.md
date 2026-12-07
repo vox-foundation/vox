@@ -113,6 +113,8 @@ graph {
     vox_config -> vox_secrets
     node vox_telemetry: "vox-telemetry"
     vox_config -> vox_telemetry
+    node vox_account: "vox-account"
+    vox_account -> vox_config
     node vox_actor_runtime: "vox-actor-runtime"
     vox_actor_runtime -> vox_config
     node vox_audit: "vox-audit"
@@ -135,8 +137,6 @@ graph {
     vox_db -> vox_config
     node vox_deploy_codegen: "vox-deploy-codegen"
     vox_deploy_codegen -> vox_config
-    node vox_effort_audit: "vox-effort-audit"
-    vox_effort_audit -> vox_config
 }
 ```
 
@@ -144,6 +144,7 @@ graph {
 
 | Consumer Crate | Role |
 |---|---|
+| [`vox-account`](./vox-account.generated.md) | Direct workspace dependent |
 | [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | Direct workspace dependent |
 | [`vox-audit`](./vox-audit.generated.md) | Direct workspace dependent |
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |

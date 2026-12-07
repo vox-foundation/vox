@@ -43,6 +43,8 @@ Cryptographic primitives and thin facades (hashing, signing, age/x25519).
 graph {
     direction: right
     node vox_crypto: "vox-crypto"
+    node vox_account: "vox-account"
+    vox_account -> vox_crypto
     node vox_actor_runtime: "vox-actor-runtime"
     vox_actor_runtime -> vox_crypto
     node vox_cli: "vox-cli"
@@ -59,14 +61,12 @@ graph {
     vox_identity -> vox_crypto
     node vox_ml_cli: "vox-ml-cli"
     vox_ml_cli -> vox_crypto
+    node vox_oauth_pkce: "vox-oauth-pkce"
+    vox_oauth_pkce -> vox_crypto
     node vox_orchestrator: "vox-orchestrator"
     vox_orchestrator -> vox_crypto
     node vox_orchestrator_mcp: "vox-orchestrator-mcp"
     vox_orchestrator_mcp -> vox_crypto
-    node vox_orchestrator_queue: "vox-orchestrator-queue"
-    vox_orchestrator_queue -> vox_crypto
-    node vox_plugin_populi_mesh: "vox-plugin-populi-mesh"
-    vox_plugin_populi_mesh -> vox_crypto
 }
 ```
 
@@ -74,6 +74,7 @@ graph {
 
 | Consumer Crate | Role |
 |---|---|
+| [`vox-account`](./vox-account.generated.md) | Direct workspace dependent |
 | [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | Direct workspace dependent |
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |
 | [`vox-cli-ci`](./vox-cli-ci.generated.md) | Direct workspace dependent |
@@ -82,6 +83,7 @@ graph {
 | [`vox-gui`](./vox-gui.generated.md) | Direct workspace dependent |
 | [`vox-identity`](./vox-identity.generated.md) | Direct workspace dependent |
 | [`vox-ml-cli`](./vox-ml-cli.generated.md) | Direct workspace dependent |
+| [`vox-oauth-pkce`](./vox-oauth-pkce.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-queue`](./vox-orchestrator-queue.generated.md) | Direct workspace dependent |

@@ -65,6 +65,7 @@ For the end-user CLI surface and subcommand map, see the `vox` binary crate root
 
 | Dependency | Kind |
 |---|---|
+| [`vox-account`](./vox-account.generated.md) | Normal |
 | [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | Normal |
 | [`vox-audit`](./vox-audit.generated.md) | Normal |
 | [`vox-bounded-fs`](./vox-bounded-fs.generated.md) | Normal |
@@ -188,6 +189,8 @@ For the end-user CLI surface and subcommand map, see the `vox` binary crate root
 graph {
     direction: right
     node vox_cli: "vox-cli"
+    node vox_account: "vox-account"
+    vox_cli -> vox_account
     node vox_actor_runtime: "vox-actor-runtime"
     vox_cli -> vox_actor_runtime
     node vox_audit: "vox-audit"
@@ -210,8 +213,6 @@ graph {
     vox_cli -> vox_cli_review
     node vox_cli_share: "vox-cli-share"
     vox_cli -> vox_cli_share
-    node vox_code_audit: "vox-code-audit"
-    vox_cli -> vox_code_audit
     node vox_cli_tests: "vox-cli-tests"
     vox_cli_tests -> vox_cli
     node vox_gui: "vox-gui"
