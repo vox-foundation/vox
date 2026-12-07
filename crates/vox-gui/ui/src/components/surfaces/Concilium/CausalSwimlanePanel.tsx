@@ -29,12 +29,12 @@ export function formatComputeTierBadge(tier: ComputeTier): {
     case 'local_mens_gpu':
       return {
         label: 'LOCAL MENS GPU',
-        className: 'border-[var(--color-status-pass)]/50 bg-[var(--color-status-pass)]/12 text-[var(--color-status-pass)]',
+        className: 'border-[var(--color-status-pass)]/50 bg-[var(--color-status-pass)]/12 text-text-primary',
       };
     case 'populi_quic_peer':
       return {
         label: 'POPULI QUIC PEER',
-        className: 'border-[var(--color-status-warn)]/50 bg-[var(--color-status-warn)]/12 text-[var(--color-status-warn)]',
+        className: 'border-[var(--color-status-warn)]/50 bg-[var(--color-status-warn)]/12 text-text-primary',
       };
     case 'inline_cpu':
       return {
@@ -50,12 +50,12 @@ function spanToneClasses(kind: ConciliumSpanKind): string {
       return 'border-brass bg-brass/20 text-text-primary';
     case 'tool_call':
     case 'writing':
-      return 'border-[var(--color-status-pass)]/60 bg-[var(--color-status-pass)]/15 text-[var(--color-status-pass)]';
+      return 'border-[var(--color-status-pass)]/60 bg-[var(--color-status-pass)]/15 text-text-primary';
     case 'parked':
       return 'border-dashed border-border-strong bg-bg-surface text-text-secondary';
     case 'lock_wait':
     case 'trip':
-      return 'border-[var(--color-status-fail)]/60 bg-[var(--color-status-fail)]/15 text-[var(--color-status-fail)]';
+      return 'border-[var(--color-status-fail)]/60 bg-[var(--color-status-fail)]/15 text-text-primary';
   }
 }
 
@@ -129,7 +129,7 @@ export function CausalSwimlanePanel({
             data-testid="concilium-wakeup-arcs"
             viewBox={`0 0 800 ${svgHeight}`}
             preserveAspectRatio="none"
-            className="pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible"
+            className="pointer-events-none absolute inset-y-0 right-0 left-0 lg:left-[19rem] z-10 h-full w-full lg:w-[calc(100%-19rem)] overflow-visible opacity-75"
             aria-label="@mention doorbell wakeup arcs"
           >
             <defs>
@@ -147,12 +147,12 @@ export function CausalSwimlanePanel({
                     l.roster_name === arc.target_agent.replace(/^@/, ''),
                 ),
               );
-              const startX = 250 + ((idx * 110) % 260);
-              const startY = 12;
-              const endX = 420 + ((idx * 95) % 300);
-              const endY = Math.min(svgHeight - 10, 28 + targetIdx * 56);
+              const startX = 120 + ((idx * 140) % 280);
+              const startY = 6;
+              const endX = 420 + ((idx * 110) % 280);
+              const endY = Math.min(svgHeight - 6, 8 + targetIdx * 58);
               const ctrlX = (startX + endX) / 2;
-              const ctrlY = Math.max(4, Math.min(startY, endY) - 18);
+              const ctrlY = Math.max(2, Math.min(startY, endY) - 10);
               const d = `M ${startX} ${startY} Q ${ctrlX} ${ctrlY} ${endX} ${endY}`;
               return (
                 <g key={`${arc.from_seq}-${arc.target_span_id}-${idx}`}>
@@ -160,10 +160,11 @@ export function CausalSwimlanePanel({
                     d={d}
                     fill="none"
                     stroke="url(#concilium-wakeup-gold)"
-                    strokeWidth="2"
+                    strokeWidth="1.5"
+                    strokeDasharray="4 3"
                     strokeLinecap="round"
                   />
-                  <circle cx={endX} cy={endY} r="3.5" fill="var(--color-accent-default)" stroke="#D4AF37" strokeWidth="1.2" />
+                  <circle cx={endX} cy={endY} r="3" fill="var(--color-accent-default)" stroke="#D4AF37" strokeWidth="1" />
                   <title>{`#seq-${arc.from_seq} -> ${arc.mention} (${arc.target_span_id})`}</title>
                 </g>
               );
@@ -205,12 +206,10 @@ export function CausalSwimlanePanel({
             >
               <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-2 lg:w-72">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-xs font-bold text-text-primary">
-                      @{lane.roster_name.replace(/^@/, '')}
-                    </span>
-                    <span className="font-mono text-[10px] text-text-secondary">
-                      {lane.roster_name}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center font-mono text-xs font-bold text-text-primary">
+                      <span aria-hidden="true">@</span>
+                      <span>{lane.roster_name.replace(/^@/, '')}</span>
                     </span>
                     <span className="rounded border border-border-subtle bg-bg-surface px-1.5 py-0.5 font-mono text-[9px] uppercase text-text-secondary">
                       {lane.role}
@@ -226,9 +225,9 @@ export function CausalSwimlanePanel({
                     {lane.file_lock_prefix && (
                       <span
                         data-slot="concilium-file-lock-shield"
-                        className="inline-flex items-center gap-1 rounded border border-[var(--color-status-fail)]/45 bg-[var(--color-status-fail)]/12 px-1.5 py-0.5 text-[var(--color-status-fail)]"
+                        className="inline-flex items-center gap-1 rounded border border-[var(--color-status-fail)]/45 bg-[var(--color-status-fail)]/12 px-1.5 py-0.5 text-text-primary"
                       >
-                        <Icon.lockKeyhole className="size-2.5" aria-hidden="true" />
+                        <Icon.lockKeyhole className="size-2.5 text-[var(--color-status-fail)]" aria-hidden="true" />
                         <span>[FileLock] {lane.file_lock_prefix}</span>
                       </span>
                     )}
@@ -241,7 +240,7 @@ export function CausalSwimlanePanel({
                       0 tok/s · #seq-{lane.parked_since_seq ?? 0}
                     </span>
                   ) : (
-                    <span className="inline-block rounded border border-[var(--color-status-pass)]/40 bg-[var(--color-status-pass)]/12 px-1.5 py-0.5 font-bold text-[var(--color-status-pass)]">
+                    <span className="inline-block rounded border border-[var(--color-status-pass)]/45 bg-[var(--color-status-pass)]/12 px-1.5 py-0.5 font-bold text-text-primary">
                       {lane.tok_per_sec} tok/s
                     </span>
                   )}
@@ -271,7 +270,7 @@ export function CausalSwimlanePanel({
                     >
                       <span className="truncate font-medium">{renderSpanLabel(span, lane)}</span>
                       {span.file_lock_prefix && (
-                        <span className="shrink-0 rounded bg-overlay-subtle px-1 text-[8px] text-[var(--color-status-fail)]">
+                        <span className="shrink-0 rounded bg-bg-surface/90 px-1 text-[8px] text-text-primary">
                           [FileLock] {span.file_lock_prefix}
                         </span>
                       )}

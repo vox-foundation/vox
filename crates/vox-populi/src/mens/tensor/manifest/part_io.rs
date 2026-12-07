@@ -28,16 +28,21 @@ pub fn validate_checkpoint_manifest(
     // (192–224 bytes on macOS) rejected every such run as "too small"; size the
     // weights inside it instead.
     let sized = if checkpoint.is_dir() {
-        ["candle_qlora_adapter.safetensors", "merged.safetensors"]
-            .iter()
-            .map(|f| checkpoint.join(f))
-            .find(|p| p.is_file())
-            .ok_or_else(|| {
-                anyhow::anyhow!(
-                    "checkpoint directory {} holds no candle_qlora_adapter.safetensors or merged.safetensors",
-                    checkpoint.display()
-                )
-            })?
+        [
+            "candle_qlora_adapter.safetensors",
+            "merged.safetensors",
+            "model.safetensors",
+            "model.safetensors.index.json",
+        ]
+        .iter()
+        .map(|f| checkpoint.join(f))
+        .find(|p| p.is_file())
+        .ok_or_else(|| {
+            anyhow::anyhow!(
+                "checkpoint directory {} holds no candle_qlora_adapter.safetensors, merged.safetensors, model.safetensors, or model.safetensors.index.json",
+                checkpoint.display()
+            )
+        })?
     } else {
         checkpoint.to_path_buf()
     };
@@ -101,5 +106,31 @@ mod part_io_tests {
         std::fs::write(dir.join("candle_qlora_adapter.safetensors"), vec![0u8; 8]).unwrap();
         assert!(validate_checkpoint_manifest(&dir, &dir, params).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn base_hf_model_directory_validates_with_single_or_sharded_safetensors() {
+        let base = std::env::temp_dir().join(format!("vox-hf-ckpt-{}", std::process::id()));
+        let single = base.join("single");
+        let sharded = base.join("sharded");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&single).unwrap();
+        std::fs::create_dir_all(&sharded).unwrap();
+
+        let params = ArchParams::default().to_validate_params(None);
+
+        std::fs::write(single.join("model.safetensors"), vec![0u8; 512]).unwrap();
+        validate_checkpoint_manifest(&single, &single, params.clone())
+            .expect("raw HF directory with model.safetensors must validate");
+
+        std::fs::write(
+            sharded.join("model.safetensors.index.json"),
+            vec![b' '; 512],
+        )
+        .unwrap();
+        validate_checkpoint_manifest(&sharded, &sharded, params)
+            .expect("sharded HF directory with model.safetensors.index.json must validate");
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

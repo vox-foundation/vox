@@ -189,7 +189,7 @@ export function TasksView({
     {
       key: 'priority',
       header: 'Priority',
-      width: 110,
+      width: 114,
       render: (r: TaskRow) => (
         <VoxSelect
           size="xs"
@@ -210,15 +210,15 @@ export function TasksView({
             { value: String(TASK_PRIORITY_WIRE.normal), label: 'Normal' },
             { value: String(TASK_PRIORITY_WIRE.background), label: 'Background' },
           ]}
-          className="w-24 bg-bg-elevated text-text-primary border-border-subtle text-xs"
+          className="w-full max-w-24 bg-bg-elevated text-text-primary border-border-subtle text-xs"
         />
       ),
     },
     {
       key: 'id',
       header: 'Task ID',
-      width: 112,
-      render: (r: TaskRow) => <span className="whitespace-nowrap font-mono text-text-muted">#{r.id.toString().slice(0, 8)}</span>,
+      width: 96,
+      render: (r: TaskRow) => <span className="font-mono text-text-muted break-all">#{r.id.toString().slice(0, 8)}</span>,
     },
     {
       key: 'description',
@@ -226,15 +226,15 @@ export function TasksView({
       render: (r: TaskRow) => {
         const isBlocked = r.lifecycle === 'blocked';
         return (
-          <div className={`flex flex-col gap-1 min-w-0 ${isBlocked ? 'opacity-55' : ''}`}>
-            <div className="flex items-center gap-2">
+          <div className={`flex min-w-0 flex-col gap-1 ${isBlocked ? 'opacity-55' : ''}`}>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span
                 onClick={() => {
                   if (!isBlocked && r.write_files && r.write_files.length > 0) {
                     useLudusStore.getState().setFocusedFile(r.write_files[0]);
                   }
                 }}
-                className={`text-[13px] text-text-secondary truncate ${isBlocked ? '' : 'cursor-pointer hover:text-brass'}`}
+                className={`min-w-0 break-words text-[13px] text-text-secondary line-clamp-2 ${isBlocked ? '' : 'cursor-pointer hover:text-brass'}`}
                 title={r.description}
               >
                 {r.description}
@@ -246,7 +246,7 @@ export function TasksView({
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <span className="font-mono text-[9px] uppercase tracking-widest text-text-muted">
                 {r.agent_id != null ? `agent ${r.agent_id} · ` : ''}
                 {r.lifecycle}
@@ -254,7 +254,7 @@ export function TasksView({
               {r.depends_on.length > 0 && (
                 <span
                   title="Runs after the listed task(s) complete"
-                  className="rounded-sm border border-border-subtle bg-overlay-subtle px-1 font-mono text-[9px] text-text-muted"
+                  className="max-w-full break-all rounded-sm border border-border-subtle bg-overlay-subtle px-1 font-mono text-[9px] text-text-muted"
                 >
                   → after #{r.depends_on.join(', #')}
                 </span>
@@ -262,7 +262,7 @@ export function TasksView({
               {(overlaps.get(r.id)?.length ?? 0) > 0 && (
                 <span
                   title="These tasks write the same files — the orchestrator serializes them via file locks and may split VCS changes"
-                  className="inline-flex items-center gap-1 rounded-sm border border-amber-400/30 bg-amber-400/10 px-1 font-mono text-[9px] text-amber-300"
+                  className="inline-flex max-w-full break-all items-center gap-1 rounded-sm border border-amber-400/30 bg-amber-400/10 px-1 font-mono text-[9px] text-amber-300"
                 >
                   <Icon.alert className="size-2.5 shrink-0" aria-hidden="true" />
                   <span>overlaps #{overlaps.get(r.id)!.join(', #')}</span>
@@ -271,7 +271,7 @@ export function TasksView({
               {r.remote_node && (
                 <span
                   title="Executing remotely on a mesh node via A2A lease"
-                  className="rounded-sm border border-cyan-400/30 bg-cyan-400/10 px-1 font-mono text-[9px] text-cyan-300"
+                  className="max-w-full break-all rounded-sm border border-cyan-400/30 bg-cyan-400/10 px-1 font-mono text-[9px] text-cyan-300"
                 >
                   mesh: {r.remote_node}
                 </span>
@@ -284,10 +284,10 @@ export function TasksView({
     },
     {
       key: 'actions',
-      header: '',
-      width: 50,
+      header: 'Actions',
+      width: 84,
       render: (r: TaskRow) => (
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-0.5">
           {r.origin === 'hopper' && r.lifecycle !== 'completed' && (
             <Button variant="ghost" size="xs" onClick={() => markDone(r)} disabled={busy} title="Mark done">
               <Icon.check className="size-3.5 text-text-muted hover:text-emerald-400 transition-colors" />
@@ -374,7 +374,7 @@ export function TasksView({
         </div>
       )}
 
-      <BentoGrid preset="hero" className="flex-1 items-start">
+      <BentoGrid preset="hero" className="min-w-0 flex-1 items-start">
         <BentoCard as="section" span="hero-rail" className="gap-3">
           <div className="font-display text-[11px] tracking-[0.2em] uppercase text-text-secondary">
             Queue Controls & Composer
@@ -425,7 +425,7 @@ export function TasksView({
           </div>
         </BentoCard>
 
-        <BentoCard as="section" span="hero-main" className="gap-3">
+        <BentoCard as="section" span="hero-main" className="min-w-0 gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="font-display text-[11px] tracking-[0.2em] uppercase text-text-secondary">
               Task Queue Matrix
@@ -439,6 +439,7 @@ export function TasksView({
               getRowId={r => String(r.id)}
               groupBy={r => (r.lifecycle === 'in_progress' ? 'In progress' : r.lifecycle === 'blocked' ? 'Blocked' : r.lifecycle === 'completed' ? 'Completed' : 'Queued')}
               loading={loading}
+              tableLayout="fixed"
               emptyState={
                 <EmptyState
                   variant="no-data"

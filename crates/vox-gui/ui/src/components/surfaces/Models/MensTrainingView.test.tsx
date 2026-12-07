@@ -179,7 +179,7 @@ describe('MensTrainingView', () => {
     expect(status.textContent).toMatch(/1 substantive/i);
   });
 
-  it('loads and renders the 5-spoke before/after scorecard when Load 5-Spoke Benchmark is clicked', async () => {
+  it('loads and renders the five-domain before/after scorecard when Load Five-Domain Benchmark is clicked', async () => {
     invokeMock.mockImplementation((cmd: string) => {
       if (cmd === 'get_active_model') return Promise.resolve('Qwen/Qwen3-8B');
       if (cmd === 'execute_command') {
@@ -283,7 +283,7 @@ describe('MensTrainingView', () => {
     });
 
     render(<MensTrainingView pushToast={noop} />);
-    const btn = await screen.findByRole('button', { name: /load 5-spoke benchmark/i });
+    const btn = await screen.findByRole('button', { name: /load five-domain benchmark/i });
     fireEvent.click(btn);
 
     const card = await screen.findByTestId('mens-spoke-scorecard');

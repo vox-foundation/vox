@@ -45,9 +45,9 @@ export function ScientiaSurface(props: SurfaceDecoratorProps) {
     <div className="flex min-h-0 flex-col gap-3 p-4">
       <RomanSurfaceHeader
         domainTag="KNOWLEDGE · SCIENTIA"
-        title="Scientia Epistemic Discovery & Verification Ledger"
+        title="Scientia Evidence & Verification Ledger"
         subtitle="Publication pipeline queue snapshot · Track machine-verified research claims, novelty evidence, and publication readiness."
-        waxSealBadge="EPISTEMIC LEDGER"
+        waxSealBadge="EVIDENCE & VERIFICATION LEDGER"
         icon={<ScientiaIcon className="size-5 text-text-primary" />}
         gauges={[
           {
@@ -62,7 +62,7 @@ export function ScientiaSurface(props: SurfaceDecoratorProps) {
             valueText: '95% CI',
             ratio: 0.95,
             tone: 'emerald',
-            purpose: 'Epistemic Bayesian calibration and novelty audit gate',
+            purpose: 'Evidence calibration and novelty audit gate',
           },
         ]}
       />

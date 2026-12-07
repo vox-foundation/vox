@@ -77,7 +77,7 @@ export function LiveAgentLens({
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border-subtle pb-2.5">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="rounded border border-brass/45 bg-brass/15 px-1.5 py-0.5 font-display text-[9px] font-bold uppercase tracking-widest text-[var(--color-accent-default)]">
+            <span className="rounded border border-brass/45 bg-brass/15 px-1.5 py-0.5 font-display text-[9px] font-bold uppercase tracking-widest text-text-primary">
               LIVE AGENT LENS
             </span>
             <h3 className="truncate font-mono text-sm font-bold text-text-primary">
@@ -92,7 +92,7 @@ export function LiveAgentLens({
           <span className="rounded border border-border-strong bg-bg-elevated px-2 py-0.5 uppercase text-text-primary">
             {lane.status}
           </span>
-          <span className="rounded border border-[var(--color-status-pass)]/40 bg-[var(--color-status-pass)]/12 px-2 py-0.5 text-[var(--color-status-pass)]">
+          <span className="rounded border border-[var(--color-status-pass)]/45 bg-[var(--color-status-pass)]/12 px-2 py-0.5 text-text-primary">
             {lane.tok_per_sec} tok/s
           </span>
         </div>
@@ -107,7 +107,7 @@ export function LiveAgentLens({
         <div className="rounded-lg border border-border-subtle bg-bg-elevated p-2">
           <div className="text-[9px] uppercase text-text-muted">Workspace &amp; Lock</div>
           <div className="mt-0.5 font-bold text-text-primary">jj {lane.workspace_mode}</div>
-          <div className="truncate text-[9px] text-[var(--color-status-fail)]">
+          <div className="truncate text-[9px] text-text-secondary">
             {lane.file_lock_prefix ?? 'no exclusive lock'}
           </div>
         </div>
@@ -116,11 +116,11 @@ export function LiveAgentLens({
           <div className="mt-0.5 font-bold text-text-primary">
             {lane.used_tokens.toLocaleString()} / {lane.max_tokens.toLocaleString()}
           </div>
-          <div className="text-[9px] text-[var(--color-status-pass)]">{tokenRatio}% utilized</div>
+          <div className="text-[9px] text-text-secondary">{tokenRatio}% utilized</div>
         </div>
         <div className="rounded-lg border border-border-subtle bg-bg-elevated p-2">
           <div className="text-[9px] uppercase text-text-muted">KV-Cache Prefix</div>
-          <div className="mt-0.5 font-bold text-[var(--color-status-pass)]">
+          <div className="mt-0.5 font-bold text-text-primary">
             {lane.kv_cache_hit_pct != null ? `${lane.kv_cache_hit_pct}% warm` : 'N/A'}
           </div>
           <div className="text-[9px] text-text-muted">
@@ -184,20 +184,20 @@ export function LiveAgentLens({
         className="space-y-2.5 rounded-lg border border-border-subtle bg-bg-elevated p-2.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-display text-[10px] font-bold uppercase tracking-widest text-[var(--color-accent-default)]">
+          <span className="font-display text-[10px] font-bold uppercase tracking-widest text-text-primary">
             Operator Pilot Controls (4 Actions)
           </span>
           {lastActionReceipt && (
             <span
               data-testid="concilium-pilot-receipt"
-              className="rounded border border-[var(--color-status-pass)]/40 bg-[var(--color-status-pass)]/12 px-2 py-0.5 font-mono text-[10px] text-[var(--color-status-pass)]"
+              className="rounded border border-[var(--color-status-pass)]/45 bg-[var(--color-status-pass)]/12 px-2 py-0.5 font-mono text-[10px] text-text-primary"
             >
               {lastActionReceipt}
             </span>
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="flex flex-wrap items-stretch gap-2">
           <button
             type="button"
             tabIndex={0}
@@ -209,9 +209,9 @@ export function LiveAgentLens({
                 agent_id: lane.agent_id,
               })
             }
-            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-border-strong bg-bg-surface px-2.5 py-1.5 font-display text-[10px] font-bold uppercase tracking-wider text-text-secondary hover:border-brass hover:text-text-primary"
+            className="inline-flex min-w-0 flex-1 basis-[130px] items-center justify-center gap-1.5 rounded-md border border-border-strong bg-bg-surface px-2.5 py-1.5 text-center font-display text-[10px] font-bold uppercase tracking-wider leading-tight text-text-primary hover:border-brass whitespace-normal"
           >
-            <Icon.pause className="size-3 text-text-secondary" aria-hidden="true" />
+            <Icon.pause className="size-3 shrink-0 text-text-secondary" aria-hidden="true" />
             <span>Park (0 tok/s)</span>
           </button>
 
@@ -228,13 +228,13 @@ export function LiveAgentLens({
                 workspace_mode: 'share',
               })
             }
-            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[var(--color-status-pass)]/50 bg-[var(--color-status-pass)]/12 px-2.5 py-1.5 font-display text-[10px] font-bold uppercase tracking-wider text-[var(--color-status-pass)] hover:border-[var(--color-status-pass)]"
+            className="inline-flex min-w-0 flex-1 basis-[170px] items-center justify-center gap-1.5 rounded-md border border-[var(--color-status-pass)]/50 bg-[var(--color-status-pass)]/15 px-2.5 py-1.5 text-center font-display text-[10px] font-bold uppercase tracking-wider leading-tight text-text-primary hover:border-[var(--color-status-pass)] whitespace-normal"
           >
-            <Icon.branch className="size-3" aria-hidden="true" />
+            <Icon.branch className="size-3 shrink-0 text-[var(--color-status-pass)]" aria-hidden="true" />
             <span>Fork Warm Context (jj share)</span>
           </button>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex min-w-0 flex-1 basis-[170px] items-center gap-1.5">
             <VoxSelect
               aria-label="Swap Compute Tier"
               data-testid="pilot-swap-compute-select"
@@ -248,7 +248,7 @@ export function LiveAgentLens({
                   target_tier: nextTier as ComputeTier,
                 })
               }
-              className="border-border-strong bg-bg-surface font-mono text-[10px] text-text-primary"
+              className="w-full border-border-strong bg-bg-surface font-mono text-[10px] text-text-primary"
             />
           </div>
         </div>

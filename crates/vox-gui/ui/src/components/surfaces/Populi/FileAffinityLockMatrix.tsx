@@ -27,38 +27,38 @@ export function FileAffinityLockMatrix({ locks, headSeq }: FileAffinityLockMatri
     <section
       data-slot="populi-lock-matrix"
       data-testid="populi-lock-matrix"
-      aria-label="FileAffinityMap Lock Matrix"
+      aria-label="Workspace File Lock Matrix"
       className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-border-strong bg-bg-surface p-3.5 text-text-primary"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2">
         <div className="flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-lg border border-brass/30 bg-brass/10 text-[var(--color-accent-default)]">
+          <span className="flex size-7 items-center justify-center rounded-lg border border-brass/30 bg-brass/10 text-brass">
             <Icon.lockKeyhole className="size-3.5" aria-hidden="true" />
           </span>
           <div>
             <h2 className="font-display text-xs font-bold tracking-[0.14em] text-text-primary uppercase">
-              FileAffinityMap Lock Matrix
+              Workspace File Lock Matrix
             </h2>
-            <p className="font-mono text-[10px] text-text-muted">
+            <p className="font-mono text-[11px] text-text-muted">
               Rust-enforced directory and prefix leases across swarm workspace modes
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
-          <span className="rounded border border-border-strong bg-bg-elevated px-2 py-0.5 text-text-primary">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+          <span className="rounded-lg border border-border-strong bg-bg-elevated px-2 py-0.5 text-text-primary">
             {locks.length} active lease{locks.length === 1 ? '' : 's'}
           </span>
           {contendedCount > 0 && (
             <span
               data-testid="lock-matrix-contended-badge"
-              className="inline-flex items-center gap-1 rounded border border-[var(--color-status-fail)]/50 bg-[var(--color-status-fail)]/12 px-2 py-0.5 text-[var(--color-status-fail)]"
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-status-fail)]/50 bg-[var(--color-status-fail)]/12 px-2 py-0.5 text-[var(--color-status-fail)]"
             >
               <Icon.shield className="size-3" aria-hidden="true" />
               <span>{contendedCount} contended</span>
             </span>
           )}
           {headSeq != null && headSeq > 0 && (
-            <span className="rounded border border-border-subtle bg-bg-elevated px-2 py-0.5 text-text-secondary">
+            <span className="rounded-lg border border-border-subtle bg-bg-elevated px-2 py-0.5 text-text-secondary">
               head #seq-{headSeq}
             </span>
           )}
@@ -70,7 +70,7 @@ export function FileAffinityLockMatrix({ locks, headSeq }: FileAffinityLockMatri
           data-testid="populi-lock-matrix-empty"
           className="rounded-lg border border-dashed border-border-subtle bg-overlay-subtle px-3 py-5 text-center font-mono text-[11px] text-text-muted"
         >
-          No active FileAffinityMap prefix leases. Workers hold clean uncontended scopes.
+          No active file-lock leases. Workers hold clean uncontended scopes.
         </div>
       ) : (
         <div className="overflow-x-auto">

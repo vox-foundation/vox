@@ -103,8 +103,11 @@ export function SharedSequenceBoard({
       </div>
 
       <div
+        role="region"
+        tabIndex={0}
+        aria-label="Shared #seq sequence board entries"
         data-testid="concilium-seq-entries"
-        className="max-h-60 min-h-[120px] space-y-2 overflow-y-auto pr-1 font-mono text-[11px]"
+        className="max-h-60 min-h-[120px] space-y-2 overflow-y-auto pr-1 font-mono text-[11px] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
       >
         {filteredEntries.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border-subtle bg-overlay-subtle p-4 text-center text-xs text-text-muted">
@@ -138,18 +141,18 @@ export function SharedSequenceBoard({
                     {entry.is_watchdog_alert && (
                       <span
                         data-slot="concilium-watchdog-badge"
-                        className="inline-flex items-center gap-1 rounded border border-[var(--color-status-fail)]/60 bg-[var(--color-status-fail)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[var(--color-status-fail)]"
+                        className="inline-flex items-center gap-1 rounded border border-[var(--color-status-fail)]/60 bg-[var(--color-status-fail)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-text-primary"
                       >
-                        <Icon.alert className="size-2.5" aria-hidden="true" />
+                        <Icon.alert className="size-2.5 text-[var(--color-status-fail)]" aria-hidden="true" />
                         <span>WATCHDOG ALERT</span>
                       </span>
                     )}
                     {entry.receipt_badge && (
                       <span
                         data-slot="concilium-receipt-badge"
-                        className="inline-flex items-center gap-1 rounded border border-[var(--color-status-pass)]/50 bg-[var(--color-status-pass)]/12 px-1.5 py-0.5 text-[9px] font-bold text-[var(--color-status-pass)]"
+                        className="inline-flex items-center gap-1 rounded border border-[var(--color-status-pass)]/50 bg-[var(--color-status-pass)]/12 px-1.5 py-0.5 text-[9px] font-bold text-text-primary"
                       >
-                        <Icon.check className="size-2.5" aria-hidden="true" />
+                        <Icon.check className="size-2.5 text-[var(--color-status-pass)]" aria-hidden="true" />
                         <span>{entry.receipt_badge}</span>
                       </span>
                     )}
@@ -175,8 +178,8 @@ export function SharedSequenceBoard({
                       </span>
                     ))}
                     {entry.file_lock_prefix && (
-                      <span className="inline-flex items-center gap-1 rounded border border-[var(--color-status-fail)]/40 bg-[var(--color-status-fail)]/10 px-1.5 py-0.5 text-[9px] text-[var(--color-status-fail)]">
-                        <Icon.lockKeyhole className="size-2.5" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1 rounded border border-[var(--color-status-fail)]/40 bg-[var(--color-status-fail)]/10 px-1.5 py-0.5 text-[9px] text-text-primary">
+                        <Icon.lockKeyhole className="size-2.5 text-[var(--color-status-fail)]" aria-hidden="true" />
                         <span>[FileLock] {entry.file_lock_prefix}</span>
                       </span>
                     )}

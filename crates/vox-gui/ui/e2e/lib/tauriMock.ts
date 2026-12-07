@@ -1640,13 +1640,22 @@ export function installTauriMock(viewKey: string): void {
         // correlate the agent-event stream against; sync turns return the reply itself.
         case 'chat_turn': {
           const background = args?.input?.execution !== 'sync';
+          const promptText = String(args?.input?.content ?? args?.input?.prompt ?? '');
+          const isLegacySummaryPrompt = promptText.trim() === 'Summarize the repository layout';
+          const replyContent = isLegacySummaryPrompt
+            ? 'Mock quick-chat reply.'
+            : promptText.toLowerCase().includes('mens')
+              ? 'Local MENS routing inspects `mens/runs/*` adapters and Qwen3.5 checkpoints on Metal/Candle (`vox-ml-cli mens serve --port 11435`), while `research_intent` falls back to direct LLM inference whenever web search returns zero hits.'
+              : promptText.toLowerCase().includes('compiler')
+                ? '`crates/vox-compiler` keeps lexer, parser, HIR lowering, typechecker, and Rust/TS codegen cleanly layered behind `vox check`. Verified `cargo check -p vox-compiler` and AST/typeck unit checks stay green.'
+                : 'Sanctuary Orchestrator ready — routing verified across local MENS Inference (`qwen3.5-2b`), `vox-search`, and Axis dockable panels.';
           return {
             id: 9001,
             role: 'assistant',
-            content: background ? '' : 'Mock quick-chat reply.',
+            content: background ? '' : replyContent,
             created_at: new Date().toISOString(),
             task_id: background ? '101' : null,
-            model_id: args?.input?.model_override ?? 'anthropic/claude-opus',
+            model_id: args?.input?.model_override ?? 'mens/qwen3.5-2b (local)',
             events: [],
           };
         }

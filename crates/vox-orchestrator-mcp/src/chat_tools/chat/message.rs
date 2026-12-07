@@ -344,28 +344,46 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
     let mut turn_tpot_ms: Option<f64> = None;
     let mut turn_classified_spoke: Option<String> = None;
     let mut turn_tool_ledger: Vec<String> = Vec::new();
-    let (response_text, model_used, tokens, selection_reason, events) = if let Some(deep) =
-        deep_answer
-    {
-        match deep {
-            Ok(answer) => (
-                answer,
-                research_trace.model.clone().unwrap_or_default(),
-                0u64,
-                Some("deep research pipeline synthesis".to_string()),
-                vec![],
+    let explicit_deep_requested = intent.explicit
+        || params
+            .research_mode
+            .as_deref()
+            .is_some_and(|m| m.trim().eq_ignore_ascii_case("deep"))
+        || params.force_research == Some(true);
+    let deep_resolved = match deep_answer {
+        Some(Ok(answer)) => Some((
+            answer,
+            research_trace.model.clone().unwrap_or_default(),
+            0u64,
+            Some("deep research pipeline synthesis".to_string()),
+            vec![],
+        )),
+        Some(Err(e)) if explicit_deep_requested => Some((
+            // Status message, not an answer: the trace shows the failing stage and the sources.
+            format!(
+                "Deep research failed: {e}\n\nNo answer was generated. The research trace below shows which stage failed and what was retrieved."
             ),
-            Err(e) => (
-                // Status message, not an answer: the trace shows the failing stage and the sources.
-                format!(
-                    "Deep research failed: {e}\n\nNo answer was generated. The research trace below shows which stage failed and what was retrieved."
-                ),
-                "none".to_string(),
-                0u64,
-                Some("deep research failed".to_string()),
-                vec![],
-            ),
+            "none".to_string(),
+            0u64,
+            Some("deep research failed".to_string()),
+            vec![],
+        )),
+        Some(Err(e)) => {
+            research_trace.push(super::research_turn::StageRecord::new(
+                "fallback",
+                "degraded",
+                None,
+                format!("implicit deep research failed ({e}); falling back to normal chat turn"),
+                serde_json::json!({ "error": e }),
+            ));
+            None
         }
+        None => None,
+    };
+    let (response_text, model_used, tokens, selection_reason, events) = if let Some(deep_tuple) =
+        deep_resolved
+    {
+        deep_tuple
     } else if let Some(local_res) = explicit_search_result {
         (
             local_res,
@@ -445,7 +463,11 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                         &user_prompt,
                         &expanded_prompt,
                         session_id.as_str(),
-                        !research_trace.sources.is_empty(),
+                        !research_trace.sources.is_empty()
+                            || params
+                                .tier
+                                .as_deref()
+                                .is_some_and(|t| t.trim().eq_ignore_ascii_case("local")),
                     )
                     .await
                     {
@@ -490,8 +512,13 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                 // Quick research already ran web retrieval and injected numbered
                 // sources into `user_prompt` — the model doesn't need its own
                 // built-in web search capability for this turn (D-fix: see
-                // `McpChatModelResolution::web_evidence_supplied`).
-                !research_trace.sources.is_empty(),
+                // `McpChatModelResolution::web_evidence_supplied`). Also allow
+                // `tier: "local"` turns when web search yields zero offline hits.
+                !research_trace.sources.is_empty()
+                    || params
+                        .tier
+                        .as_deref()
+                        .is_some_and(|t| t.trim().eq_ignore_ascii_case("local")),
             )
             .await
             {
@@ -798,5 +825,259 @@ mod continuum_posture_tests {
         assert!(combined.starts_with("user turn body"));
         assert!(combined.contains("## Turn Runtime Context"));
         assert!(combined.contains("crates/vox-orchestrator-mcp/src/chat_tools/chat/message.rs"));
+    }
+
+    fn hermetic_openrouter_state(model_id: &str) -> ServerState {
+        use std::path::PathBuf;
+        use std::sync::Arc;
+        use tokio::sync::Mutex;
+        use vox_orchestrator::models::spec::PricingSource;
+        use vox_orchestrator::models::{ModelCapabilities, ModelSpec, ProviderType};
+        use vox_orchestrator::{
+            AffinityGroupRegistry, Orchestrator, OrchestratorConfig, SessionConfig, SessionManager,
+        };
+        use vox_repository::{RepoCapabilities, RepositoryContext};
+        use vox_skills::new_registry_arc;
+
+        let cfg = OrchestratorConfig::for_testing();
+        let orch_cfg = cfg.clone();
+        let groups = AffinityGroupRegistry::new(vec![]);
+        let session_cfg = SessionConfig {
+            persist: false,
+            sessions_dir: std::env::temp_dir().join("vox-mcp-continuum-test-sessions"),
+            ..SessionConfig::default()
+        };
+        let session_manager = SessionManager::new(session_cfg).expect("session manager");
+        let repository = RepositoryContext {
+            root: PathBuf::from("."),
+            git_root: None,
+            repository_id: "continuum-posture-test".into(),
+            origin_url: None,
+            capabilities: RepoCapabilities {
+                vox_project: false,
+                cargo_workspace: false,
+                cargo_package: false,
+                node_workspace: false,
+                python_project: false,
+                go_module: false,
+                git: false,
+            },
+            has_vox_agents_dir: false,
+            vox_toml: None,
+        };
+        let state = ServerState::hermetic_stub(
+            cfg,
+            repository,
+            Arc::new(Orchestrator::with_groups(orch_cfg, groups)),
+            Arc::new(Mutex::new(session_manager)),
+            new_registry_arc(),
+        );
+        let spec = ModelSpec {
+            id: model_id.to_string(),
+            canonical_slug: model_id.to_string(),
+            provider: "test".to_string(),
+            provider_type: ProviderType::OpenRouter,
+            max_tokens: 8192,
+            cost_per_1k: 0.0,
+            cost_per_1k_input: 0.0,
+            cost_per_1k_output: 0.0,
+            observed_cost_per_1k: None,
+            cache_creation_cost_per_1k: 0.0,
+            cache_read_cost_per_1k: 0.0,
+            supports_prompt_caching: false,
+            pricing_source: PricingSource::Bootstrap,
+            is_free: false,
+            strengths: Vec::new(),
+            capabilities: ModelCapabilities {
+                supports_web_search: true,
+                ..ModelCapabilities::default()
+            },
+            supported_parameters: Vec::new(),
+        };
+        state
+            .orchestrator
+            .models_handle()
+            .write()
+            .expect("models lock")
+            .register(spec);
+        *state.mcp_chat_model_override.write() = Some(model_id.to_string());
+        state
+    }
+
+    #[tokio::test]
+    #[allow(unsafe_code)]
+    #[allow(clippy::await_holding_lock)]
+    async fn implicit_deep_research_failure_falls_back_to_llm_instead_of_bricking() {
+        use wiremock::matchers::method;
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let _env_guard = crate::chat_tools::chat::agent_loop::CHAT_MESSAGE_ENV_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "id": "chatcmpl-fallback",
+                "model": "test-model",
+                "choices": [{
+                    "index": 0,
+                    "message": {"role": "assistant", "content": "llm fallback answer"},
+                    "finish_reason": "stop",
+                }],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+            })))
+            .mount(&server)
+            .await;
+
+        let prev_base = std::env::var("OPENROUTER_BASE_URL").ok();
+        let prev_key = std::env::var("OPENROUTER_API_KEY").ok();
+        unsafe {
+            std::env::set_var("OPENROUTER_BASE_URL", server.uri());
+            std::env::set_var("OPENROUTER_API_KEY", "test-key");
+        }
+        vox_config::snapshot::bump(&["OPENROUTER_BASE_URL"]);
+
+        let state = hermetic_openrouter_state("test-openrouter-implicit-deep-fallback");
+        // Comparative cue triggers ResearchMode::Deep implicitly (`explicit: false`).
+        let params: ChatMessageParams = serde_json::from_value(serde_json::json!({
+            "prompt": "compare SearXNG vs Tavily for offline search"
+        }))
+        .expect("params");
+        let response_json = chat_message(&state, params).await;
+
+        unsafe {
+            match prev_base {
+                Some(v) => std::env::set_var("OPENROUTER_BASE_URL", v),
+                None => std::env::remove_var("OPENROUTER_BASE_URL"),
+            }
+            match prev_key {
+                Some(v) => std::env::set_var("OPENROUTER_API_KEY", v),
+                None => std::env::remove_var("OPENROUTER_API_KEY"),
+            }
+        }
+        vox_config::snapshot::bump(&["OPENROUTER_BASE_URL"]);
+
+        let parsed: serde_json::Value = serde_json::from_str(&response_json).expect("json");
+        assert_eq!(parsed["success"], true, "{response_json}");
+        let content = parsed["data"]["message"]["content"]
+            .as_str()
+            .unwrap_or_default();
+        assert!(
+            content.contains("llm fallback answer"),
+            "implicit deep failure must fall through to LLM answer, got: {response_json}"
+        );
+        assert_ne!(
+            parsed["data"]["model_used"].as_str(),
+            Some("none"),
+            "{response_json}"
+        );
+        let trace_ev = parsed["data"]["events"]
+            .as_array()
+            .and_then(|evs| evs.iter().find(|e| e["kind"] == "research_trace"))
+            .expect("research_trace event");
+        assert!(
+            trace_ev["stages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|s| s["stage"] == "fallback" && s["status"] == "degraded"),
+            "expected fallback stage on research_trace: {trace_ev}"
+        );
+    }
+
+    #[tokio::test]
+    async fn explicit_deep_research_failure_remains_fail_closed() {
+        let state = hermetic_openrouter_state("test-openrouter-explicit-deep-failclosed");
+        let params: ChatMessageParams = serde_json::from_value(serde_json::json!({
+            "prompt": "/deepresearch compare SearXNG vs Tavily"
+        }))
+        .expect("params");
+        let response_json = chat_message(&state, params).await;
+        let parsed: serde_json::Value = serde_json::from_str(&response_json).expect("json");
+        assert_eq!(parsed["success"], true, "{response_json}");
+        let content = parsed["data"]["message"]["content"]
+            .as_str()
+            .unwrap_or_default();
+        assert!(
+            content.starts_with("Deep research failed:"),
+            "explicit /deepresearch must fail closed, got: {response_json}"
+        );
+        assert_eq!(
+            parsed["data"]["model_used"].as_str(),
+            Some("none"),
+            "{response_json}"
+        );
+    }
+
+    #[tokio::test]
+    #[allow(unsafe_code)]
+    #[allow(clippy::await_holding_lock)]
+    async fn implicit_quick_research_zero_hits_answers_via_llm_without_deep_escalation() {
+        use wiremock::matchers::method;
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let _env_guard = crate::chat_tools::chat::agent_loop::CHAT_MESSAGE_ENV_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "id": "chatcmpl-quick-zero",
+                "model": "test-model",
+                "choices": [{
+                    "index": 0,
+                    "message": {"role": "assistant", "content": "quick zero-hit llm answer"},
+                    "finish_reason": "stop",
+                }],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+            })))
+            .mount(&server)
+            .await;
+
+        let prev_base = std::env::var("OPENROUTER_BASE_URL").ok();
+        let prev_key = std::env::var("OPENROUTER_API_KEY").ok();
+        unsafe {
+            std::env::set_var("OPENROUTER_BASE_URL", server.uri());
+            std::env::set_var("OPENROUTER_API_KEY", "test-key");
+        }
+        vox_config::snapshot::bump(&["OPENROUTER_BASE_URL"]);
+
+        let state = hermetic_openrouter_state("test-openrouter-implicit-quick-zero");
+        let params: ChatMessageParams = serde_json::from_value(serde_json::json!({
+            "prompt": "What is the latest release of tokio?"
+        }))
+        .expect("params");
+        let response_json = chat_message(&state, params).await;
+
+        unsafe {
+            match prev_base {
+                Some(v) => std::env::set_var("OPENROUTER_BASE_URL", v),
+                None => std::env::remove_var("OPENROUTER_BASE_URL"),
+            }
+            match prev_key {
+                Some(v) => std::env::set_var("OPENROUTER_API_KEY", v),
+                None => std::env::remove_var("OPENROUTER_API_KEY"),
+            }
+        }
+        vox_config::snapshot::bump(&["OPENROUTER_BASE_URL"]);
+
+        let parsed: serde_json::Value = serde_json::from_str(&response_json).expect("json");
+        assert_eq!(parsed["success"], true, "{response_json}");
+        let content = parsed["data"]["message"]["content"]
+            .as_str()
+            .unwrap_or_default();
+        assert!(
+            content.contains("quick zero-hit llm answer"),
+            "implicit quick zero-hit turn must answer via LLM, got: {response_json}"
+        );
+        let trace_ev = parsed["data"]["events"]
+            .as_array()
+            .and_then(|evs| evs.iter().find(|e| e["kind"] == "research_trace"))
+            .expect("research_trace event");
+        assert_ne!(
+            trace_ev["continuum_tier"].as_str(),
+            Some("deep_multi_wave"),
+            "implicit quick zero-hit turn must not escalate to deep_multi_wave: {trace_ev}"
+        );
     }
 }

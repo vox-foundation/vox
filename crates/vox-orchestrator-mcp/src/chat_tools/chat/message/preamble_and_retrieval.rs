@@ -339,16 +339,12 @@ pub(super) async fn prepare_turn_context_and_retrieval(
                                 .await;
                             context_parts.push(block);
                             if let Some((ResearchContinuumTier::DeepMultiWave, deep_reason)) =
-                                super::super::research_turn::evaluate_continuum_escalation(
+                                should_escalate_quick_to_deep(
+                                    intent,
                                     &policy,
-                                    intent.continuum_mode,
-                                    ResearchContinuumTier::QuickWeb,
                                     local_conf,
                                     contradiction_ratio,
-                                    signals.crag_quality,
-                                    signals.source_count,
-                                    false,
-                                    false,
+                                    &signals,
                                 )
                             {
                                 research_trace.record_escalation(
@@ -383,19 +379,14 @@ pub(super) async fn prepare_turn_context_and_retrieval(
                 )
                 .await;
                 context_parts.push(block);
-                if intent.continuum_mode == ResearchContinuumMode::Auto
-                    && let Some((ResearchContinuumTier::DeepMultiWave, reason)) =
-                        super::super::research_turn::evaluate_continuum_escalation(
-                            &policy,
-                            intent.continuum_mode,
-                            ResearchContinuumTier::QuickWeb,
-                            local_conf,
-                            contradiction_ratio,
-                            signals.crag_quality,
-                            signals.source_count,
-                            false,
-                            false,
-                        )
+                if let Some((ResearchContinuumTier::DeepMultiWave, reason)) =
+                    should_escalate_quick_to_deep(
+                        intent,
+                        &policy,
+                        local_conf,
+                        contradiction_ratio,
+                        &signals,
+                    )
                 {
                     research_trace.record_escalation(
                         ResearchContinuumTier::QuickWeb,
@@ -543,6 +534,44 @@ pub(super) async fn prepare_turn_context_and_retrieval(
     }
 }
 
+fn should_escalate_quick_to_deep(
+    intent: &super::super::research_intent::ResearchIntent,
+    policy: &vox_orchestrator_types::socrates_policy::CragEscalationPolicy,
+    local_conf: f64,
+    contradiction_ratio: f64,
+    signals: &super::super::research_turn::QuickEscalationSignals,
+) -> Option<(
+    vox_orchestrator_types::socrates_policy::ResearchContinuumTier,
+    vox_orchestrator_types::socrates_policy::EscalationReason,
+)> {
+    use vox_orchestrator_types::socrates_policy::{ResearchContinuumMode, ResearchContinuumTier};
+    if intent.continuum_mode != ResearchContinuumMode::Auto {
+        return None;
+    }
+    // Never auto-escalate an implicit QuickWeb turn to DeepMultiWave when web search
+    // retrieved zero sources (e.g. offline or SearXNG unreachable) — let the normal LLM
+    // chat turn answer instead of running deep research only to halt on 0 hits.
+    if !intent.explicit && signals.source_count == 0 {
+        return None;
+    }
+    match super::super::research_turn::evaluate_continuum_escalation(
+        policy,
+        intent.continuum_mode,
+        ResearchContinuumTier::QuickWeb,
+        local_conf,
+        contradiction_ratio,
+        signals.crag_quality,
+        signals.source_count,
+        false,
+        false,
+    ) {
+        Some((ResearchContinuumTier::DeepMultiWave, reason)) => {
+            Some((ResearchContinuumTier::DeepMultiWave, reason))
+        }
+        _ => None,
+    }
+}
+
 fn local_signals_from_evidence(
     evidence: Option<&crate::memory::RetrievalEvidenceEnvelope>,
 ) -> (f64, f64, f64, usize) {
@@ -628,6 +657,60 @@ mod tests {
             Some((
                 ResearchContinuumTier::QuickWeb,
                 EscalationReason::HighContradiction
+            ))
+        );
+    }
+
+    #[test]
+    fn implicit_quick_with_zero_sources_does_not_escalate_to_deep() {
+        let intent = crate::chat_tools::chat::research_intent::classify_research_intent_from_params(
+            crate::chat_tools::chat::research_intent::ResearchIntentParams {
+                prompt: "What is the latest release of tokio?",
+                ..Default::default()
+            },
+        );
+        assert!(!intent.explicit);
+        let signals = crate::chat_tools::chat::research_turn::QuickEscalationSignals {
+            warm_seed_hits: vec![],
+            crag_quality: 0.0,
+            source_count: 0,
+        };
+        assert_eq!(
+            should_escalate_quick_to_deep(
+                &intent,
+                &CragEscalationPolicy::default(),
+                1.0,
+                0.0,
+                &signals,
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn implicit_quick_with_low_quality_nonzero_sources_still_escalates() {
+        let intent = crate::chat_tools::chat::research_intent::classify_research_intent_from_params(
+            crate::chat_tools::chat::research_intent::ResearchIntentParams {
+                prompt: "What is the latest release of tokio?",
+                ..Default::default()
+            },
+        );
+        let signals = crate::chat_tools::chat::research_turn::QuickEscalationSignals {
+            warm_seed_hits: vec![],
+            crag_quality: 0.25,
+            source_count: 1,
+        };
+        assert_eq!(
+            should_escalate_quick_to_deep(
+                &intent,
+                &CragEscalationPolicy::default(),
+                1.0,
+                0.0,
+                &signals,
+            ),
+            Some((
+                ResearchContinuumTier::DeepMultiWave,
+                EscalationReason::LowCragQuality
             ))
         );
     }

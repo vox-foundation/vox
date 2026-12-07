@@ -194,7 +194,7 @@ export function CodeAtlasCanvas({ compact = false, onMentionNode }: CodeAtlasCan
             title="Materialize and synchronize AST & OpenWiki cross-edges from mounted shards"
             disabled={loading}
             onClick={() => void fetchAtlas()}
-            className="inline-flex h-8 items-center rounded border border-border-strong bg-bg-elevated px-3 font-sans text-xs font-medium text-text-primary hover:border-brass/50 disabled:opacity-50"
+            className="inline-flex h-8 items-center rounded-md border border-border-strong bg-bg-elevated px-3 font-sans text-xs font-medium text-text-primary hover:border-brass/50 disabled:opacity-50"
           >
             {loading ? 'Syncing…' : 'Sync Graph'}
           </button>
@@ -205,7 +205,7 @@ export function CodeAtlasCanvas({ compact = false, onMentionNode }: CodeAtlasCan
         <div
           role="alert"
           data-testid="atlas-error-banner"
-          className="mb-3 rounded border border-(--color-status-error)/45 bg-(--color-status-error)/10 px-3 py-2 font-mono text-[11px] text-(--color-status-error)"
+          className="mb-3 rounded-md border border-(--color-status-error)/45 bg-(--color-status-error)/10 px-3 py-2 font-mono text-[11px] text-(--color-status-error)"
         >
           {errorMsg}
         </div>
@@ -219,7 +219,7 @@ export function CodeAtlasCanvas({ compact = false, onMentionNode }: CodeAtlasCan
           value={searchFilter}
           onChange={(e) => setSearchFilter(e.target.value)}
           placeholder="Filter crates, symbols, OpenWiki docs, or paths…"
-          className="h-8 min-w-[200px] flex-1 rounded border border-border-strong bg-bg-surface px-3 font-mono text-xs text-text-primary placeholder:text-text-secondary"
+          className="h-8 min-w-[200px] flex-1 rounded-md border border-border-strong bg-bg-surface px-3 font-mono text-xs text-text-primary placeholder:text-text-secondary"
         />
         <span data-testid="atlas-budget-pill" className="font-mono text-[11px] font-medium text-text-secondary">
           Culled Viewport: {visibleNodes.length}/{ATLAS_MAX_NODES_BUDGET} nodes ·{' '}
@@ -262,7 +262,7 @@ export function CodeAtlasCanvas({ compact = false, onMentionNode }: CodeAtlasCan
                   </div>
                   <span
                     data-testid={`atlas-diff-badge-${node.id}`}
-                    className="rounded border border-border-subtle bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] uppercase text-text-primary"
+                    className="rounded-md border border-border-subtle bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] uppercase text-text-primary"
                   >
                     {node.diffStatus}
                   </span>
@@ -272,7 +272,7 @@ export function CodeAtlasCanvas({ compact = false, onMentionNode }: CodeAtlasCan
                   {node.activeAgentId && (
                     <span
                       data-testid={`atlas-agent-badge-${node.id}`}
-                      className="inline-flex items-center gap-1 rounded border border-brass/35 bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] text-text-primary"
+                      className="inline-flex items-center gap-1 rounded-md border border-brass/35 bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] text-text-primary"
                     >
                       <Icon.waxSeal className="size-3 shrink-0" aria-hidden="true" />
                       <span>{node.activeAgentId}</span>
@@ -281,7 +281,7 @@ export function CodeAtlasCanvas({ compact = false, onMentionNode }: CodeAtlasCan
                   {node.blastRadiusCount !== undefined && (
                     <span
                       data-testid={`atlas-blast-badge-${node.id}`}
-                      className="rounded border border-(--color-status-warn)/40 bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] text-(--color-status-warn)"
+                      className="rounded-md border border-(--color-status-warn)/40 bg-bg-surface px-1.5 py-0.5 font-mono text-[11px] text-(--color-status-warn)"
                     >
                       blast:{node.blastRadiusCount}
                     </span>
@@ -300,7 +300,7 @@ export function CodeAtlasCanvas({ compact = false, onMentionNode }: CodeAtlasCan
                       e.stopPropagation();
                       handleMention(node);
                     }}
-                    className="inline-flex h-7 items-center rounded border border-brass/50 bg-bg-surface px-2.5 font-mono text-[11px] text-text-primary hover:border-brass"
+                    className="inline-flex h-7 items-center rounded-md border border-brass/50 bg-bg-surface px-2.5 font-mono text-[11px] text-text-primary hover:border-brass"
                   >
                     @ Mention in Chat
                   </button>

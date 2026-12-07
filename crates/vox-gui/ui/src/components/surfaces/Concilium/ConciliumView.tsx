@@ -16,6 +16,8 @@ import { NowPlayingStrip } from './NowPlayingStrip';
 import { CausalSwimlanePanel } from './CausalSwimlanePanel';
 import { SharedSequenceBoard } from './SharedSequenceBoard';
 import { LiveAgentLens } from './LiveAgentLens';
+import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
+import { Icon } from '../../ui/Icons';
 import {
   DEFAULT_SNAPSHOT,
   applyAgentEventFrame,
@@ -221,6 +223,14 @@ export function ConciliumView({
       data-focus-mode={focusMode}
       className="@container/surface flex h-full min-h-0 min-w-0 flex-col gap-3 bg-bg-base p-3 text-text-primary"
     >
+      <RomanSurfaceHeader
+        domainTag={initialFocus === 'board' ? 'AGENTS · SUB-AGENTS' : 'AGENTS · FLOW'}
+        title={initialFocus === 'board' ? 'Sub-Agent Swarm & Sequence Board' : 'Agent Operations Flow'}
+        subtitle="Real-time causal swimlanes, shared #seq board, and live worker steering."
+        waxSealBadge={isLive ? 'LIVE STREAM' : 'PAUSED'}
+        icon={<Icon.flow className="size-5 text-text-primary" aria-hidden="true" />}
+        className="shrink-0"
+      />
       <NowPlayingStrip
         activeWorkers={effectiveLanes.filter((l) => l.status === 'working').length}
         parkedWorkers={

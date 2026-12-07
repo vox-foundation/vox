@@ -15,7 +15,7 @@ export type DiscoveryPreset = 'timeline' | 'inbox' | 'review' | 'archive';
 const PRESETS: Array<{ id: DiscoveryPreset; label: string; summary: string }> = [
   { id: 'timeline', label: 'Timeline', summary: 'Live workspace and agent chronicle events.' },
   { id: 'inbox', label: 'Inbox', summary: 'Untriaged research findings awaiting review.' },
-  { id: 'review', label: 'Review', summary: 'Epistemic confidence gate and critic triage.' },
+  { id: 'review', label: 'Review', summary: 'Evidence-gated confidence check and critic triage.' },
   { id: 'archive', label: 'Archive', summary: 'Zenodo DOI and Software Heritage provenance.' },
 ];
 
@@ -82,7 +82,7 @@ export function DiscoverySurface({ pushToast, gamifyEnabled, condensed }: Discov
     <div className="@container/surface flex min-h-0 min-w-0 flex-col gap-3.5">
       <RomanSurfaceHeader
         domainTag="KNOWLEDGE · DISCOVERY"
-        title="Epistemic Activity & Discovery Ledger"
+        title="Evidence-Gated Activity & Discovery Ledger"
         subtitle="TIMELINE · INBOX · REVIEW · ARCHIVAL PROVENANCE"
         waxSealBadge="CHRONICLE LIVE"
         icon={<Icon.bolt className="size-4 text-text-primary" />}
@@ -105,7 +105,7 @@ export function DiscoverySurface({ pushToast, gamifyEnabled, condensed }: Discov
             valueText: preset.toUpperCase(),
             ratio: PRESETS.length > 0 ? (presetIndex + 1) / PRESETS.length : 0,
             tone: 'emerald',
-            purpose: 'Current epistemic discovery pipeline stage',
+            purpose: 'Current evidence-gated discovery pipeline stage',
             actionHint: 'Click to advance to the next discovery preset tab',
             active: preset !== 'timeline',
             onClick: () => selectPreset(PRESETS[(presetIndex + 1) % PRESETS.length]!.id),
@@ -193,7 +193,7 @@ export function DiscoverySurface({ pushToast, gamifyEnabled, condensed }: Discov
                     <span className="font-display text-xs font-semibold uppercase tracking-wider text-text-primary">
                       {p.label} Lane
                     </span>
-                    <span className="rounded border border-border-subtle bg-bg-elevated px-2 py-0.5 font-mono text-[11px] text-text-muted">
+                    <span className="rounded-md border border-border-subtle bg-bg-elevated px-2 py-0.5 font-mono text-[11px] text-text-muted">
                       {isCurrent ? 'active' : seen ? 'inspected' : 'pending'}
                     </span>
                   </div>
@@ -229,7 +229,7 @@ export function DiscoverySurface({ pushToast, gamifyEnabled, condensed }: Discov
                         new CustomEvent('vox://navigate-surface', { detail: { view: dest.id } }),
                       )
                     }
-                    className="vox-brass-plaque-btn inline-flex h-8 items-center rounded px-2.5 text-[11px] transition-colors"
+                    className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-md px-2.5 text-[11px] transition-colors"
                   >
                     <span>{dest.label}</span>
                   </button>

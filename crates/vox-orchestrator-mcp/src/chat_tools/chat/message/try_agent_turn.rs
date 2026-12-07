@@ -226,6 +226,10 @@ pub(super) async fn try_run_agent_turn(
     );
     let pinned = choice.pinned;
 
+    let stream_tokens = !matches!(
+        model.provider_type,
+        vox_orchestrator::models::ProviderType::VoxLocal
+    );
     let mut llm_config = super::super::agent_loop::model_spec_to_llm_config(&model)?;
     // Thread sampling overrides through on the mapped path exactly as the
     // `call_llm` fallback already does (via `temperature_override`/`top_p_override`
@@ -256,8 +260,8 @@ pub(super) async fn try_run_agent_turn(
         // arrive, carrying this turn's session_id so the GUI's
         // `resolveSessionForEvent` can route the frame straight to the
         // quick-chat bubble instead of only updating once the full reply is
-        // back.
-        true,
+        // back. Disable SSE streaming on unary `VoxLocal` (`vox mens serve`).
+        stream_tokens,
     ))
     .await
     {

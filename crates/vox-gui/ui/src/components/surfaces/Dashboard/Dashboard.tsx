@@ -240,16 +240,16 @@ export function Dashboard({
       case 'stream':
         return (
           <div className={isAgentsTab ? 'h-full' : 'sr-only'}>
-            <Glass className="h-full p-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-3">
+            <Glass className="h-full min-w-0 p-5">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="font-display text-[18px] font-semibold tracking-tight text-text-primary">The Stream</h2>
-                    <span className="rounded-full border border-border-subtle bg-overlay-subtle px-2 py-0.5 font-mono text-[10px] text-text-muted">{stream.length} events</span>
+                    <span className="shrink-0 rounded-full border border-border-subtle bg-overlay-subtle px-2 py-0.5 font-mono text-[10px] text-text-muted">{stream.length} events</span>
                   </div>
                   <p className="mt-0.5 text-[11px] text-text-muted">Mission-control feed · live agent telemetry</p>
                 </div>
-                <div className="flex gap-1 rounded-lg border border-border-subtle bg-overlay-subtle p-1">
+                <div className="flex max-w-full flex-wrap gap-1 rounded-lg border border-border-subtle bg-overlay-subtle p-1">
                   {filters.map(f => (
                     <button
                       key={f}
@@ -282,13 +282,13 @@ export function Dashboard({
       case 'alerts':
         return (
           <div className={isAgentsTab ? 'h-full' : 'sr-only'}>
-            <Glass className="h-full p-5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Icon.alert className="size-4 text-amber-300" />
-                  <h2 className="font-display text-[14px] font-semibold tracking-wide text-text-primary">System · Telemetry & Alerts</h2>
+            <Glass className="h-full min-w-0 p-5">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Icon.alert className="size-4 shrink-0 text-amber-300" />
+                  <h2 className="min-w-0 font-display text-[14px] font-semibold tracking-wide text-text-primary">System · Telemetry &amp; Alerts</h2>
                 </div>
-                <span className="font-mono text-[10px] text-text-muted">{data.alerts.length} open</span>
+                <span className="shrink-0 font-mono text-[10px] text-text-muted">{data.alerts.length} open</span>
               </div>
               <div className="mt-3 flex flex-col gap-2">
                 {data.alerts.length === 0 ? (
@@ -305,10 +305,10 @@ export function Dashboard({
       case 'agents':
         return (
           <div className={isAgentsTab ? 'h-full' : 'sr-only'}>
-            <Glass className="h-full p-5">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-[14px] font-semibold tracking-wide text-text-primary">Active Agents</h2>
-                <span className="font-mono text-[10px] text-text-muted">{data.agents.length} shards</span>
+            <Glass className="h-full min-w-0 p-5">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <h2 className="min-w-0 font-display text-[14px] font-semibold tracking-wide text-text-primary">Active Agents</h2>
+                <span className="shrink-0 font-mono text-[10px] text-text-muted">{data.agents.length} shards</span>
               </div>
               <div className="mt-3 flex flex-col gap-2">
                 {data.agents.length === 0 ? (
@@ -646,7 +646,7 @@ export function Dashboard({
               Click any building or subsystem to navigate
             </span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <RomanTooltip
               title="Execution Pipeline Cascade"
               purpose="Inspect the 3-tier model cascade and laminar task verification stream from code generation to gated merge."
@@ -707,7 +707,7 @@ export function Dashboard({
         <div
           role="tablist"
           aria-label="Dashboard secondary panels"
-          className="flex items-center gap-1.5 border-b border-[#D4AF37]/25 pb-2"
+          className="flex flex-wrap items-center gap-1.5 border-b border-[#D4AF37]/25 pb-2"
         >
           <button
             type="button"

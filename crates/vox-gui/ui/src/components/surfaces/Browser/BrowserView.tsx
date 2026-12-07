@@ -886,12 +886,12 @@ export function BrowserView({ pushToast, gamifyEnabled }: BrowserViewProps) {
             </button>
           </div>
           {preview && (
-            <p className="text-[11px] text-text-muted font-mono">
-              source={preview.source} active={String(preview.active)} url={preview.url ?? '—'}
+            <p className="text-[11px] text-text-muted">
+              source={preview.source} active={String(preview.active)} url=<code data-terminal-mono="true" className="font-mono">{preview.url ?? '—'}</code>
             </p>
           )}
           {validateOut && (
-            <pre className="max-h-40 overflow-auto rounded-lg bg-black/40 p-3 text-[11px] text-text-muted font-mono whitespace-pre-wrap">
+            <pre data-terminal-mono="true" className="max-h-40 overflow-auto rounded-lg bg-black/40 p-3 text-[11px] text-text-muted font-mono whitespace-pre-wrap">
               {validateOut}
             </pre>
           )}
@@ -911,7 +911,7 @@ export function BrowserView({ pushToast, gamifyEnabled }: BrowserViewProps) {
             >
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
                 <div>
-                  <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-brass">
+                  <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-brass">
                     Playwright &amp; Songhand Browser Harness Control Deck
                   </h3>
                   <p className="text-xs text-text-muted mt-1">
@@ -925,7 +925,7 @@ export function BrowserView({ pushToast, gamifyEnabled }: BrowserViewProps) {
                     type="button"
                     data-testid="browser-launch-songhand-cta"
                     onClick={() => setTab('agent')}
-                    className="rounded-lg bg-brass/20 text-brass border border-brass/30 px-3.5 py-2 text-[11px] font-mono uppercase tracking-wider hover:bg-brass/30"
+                    className="rounded-lg bg-brass/20 text-brass border border-brass/30 px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider hover:bg-brass/30"
                   >
                     Open Songhand &amp; Agent View
                   </button>
@@ -934,7 +934,7 @@ export function BrowserView({ pushToast, gamifyEnabled }: BrowserViewProps) {
                     data-testid="browser-run-playwright-cta"
                     disabled={busy || !candidatePlaywrightUrl}
                     onClick={runPlaywrightValidate}
-                    className="rounded-lg bg-overlay-subtle border border-border-subtle text-text-secondary px-3.5 py-2 text-[11px] font-mono uppercase tracking-wider hover:border-white/20 disabled:opacity-50"
+                    className="rounded-lg bg-overlay-subtle border border-border-subtle text-text-secondary px-3.5 py-2 text-[11px] font-semibold uppercase tracking-wider hover:border-white/20 disabled:opacity-50"
                   >
                     Run Playwright Suite
                   </button>
@@ -944,47 +944,47 @@ export function BrowserView({ pushToast, gamifyEnabled }: BrowserViewProps) {
               <div className="grid gap-3 md:grid-cols-3">
                 <div className="rounded-lg border border-border-subtle bg-black/25 p-3.5 space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-brass">
+                    <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-brass">
                       Songhand AI Primitives
                     </span>
-                    <span className="rounded bg-brass/15 px-1.5 py-0.5 font-mono text-[10px] text-brass">
+                    <span className="rounded-md bg-brass/15 px-1.5 py-0.5 text-[11px] font-semibold text-brass">
                       MCP Ready
                     </span>
                   </div>
                   <p className="text-xs text-text-secondary">
-                    Natural-language <code className="font-mono text-[11px]">vox_browser_act</code>,{' '}
-                    <code className="font-mono text-[11px]">vox_browser_extract</code>, and schema-constrained{' '}
-                    <code className="font-mono text-[11px]">vox_browser_extract_json</code> over live CDP tabs.
+                    Natural-language <code data-terminal-mono="true" className="font-mono text-[11px]">vox_browser_act</code>,{' '}
+                    <code data-terminal-mono="true" className="font-mono text-[11px]">vox_browser_extract</code>, and schema-constrained{' '}
+                    <code data-terminal-mono="true" className="font-mono text-[11px]">vox_browser_extract_json</code> over live CDP tabs.
                   </p>
                 </div>
 
                 <div className="rounded-lg border border-border-subtle bg-black/25 p-3.5 space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-emerald-400">
+                    <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-(--color-status-pass)">
                       Accessibility [eN] Refs
                     </span>
-                    <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                    <span className="rounded-md border border-(--color-status-pass)/35 bg-(--color-status-pass)/12 px-1.5 py-0.5 text-[11px] font-semibold text-(--color-status-pass)">
                       Deterministic
                     </span>
                   </div>
                   <p className="text-xs text-text-secondary">
-                    Capture <code className="font-mono text-[11px]">vox_browser_snapshot</code> bounding boxes and drive{' '}
-                    <code className="font-mono text-[11px]">click_ref</code> / <code className="font-mono text-[11px]">fill_ref</code> with{' '}
-                    <code className="font-mono text-[11px]">needs_human</code> safety locks.
+                    Capture <code data-terminal-mono="true" className="font-mono text-[11px]">vox_browser_snapshot</code> bounding boxes and drive{' '}
+                    <code data-terminal-mono="true" className="font-mono text-[11px]">click_ref</code> / <code data-terminal-mono="true" className="font-mono text-[11px]">fill_ref</code> with{' '}
+                    <code data-terminal-mono="true" className="font-mono text-[11px]">needs_human</code> safety locks.
                   </p>
                 </div>
 
                 <div className="rounded-lg border border-border-subtle bg-black/25 p-3.5 space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#D4AF37]">
+                    <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-brass">
                       Chat &amp; Dock Integration
                     </span>
-                    <span className="rounded bg-[#D4AF37]/15 px-1.5 py-0.5 font-mono text-[10px] text-[#F3E5AB]">
+                    <span className="rounded-md border border-brass/35 bg-brass/15 px-1.5 py-0.5 text-[11px] font-semibold text-brass">
                       Loquela Linked
                     </span>
                   </div>
                   <p className="text-xs text-text-secondary">
-                    Dock Browser side-by-side in Chat (<code className="inline-flex items-center gap-0.5 font-mono text-[11px]"><span>Panels</span><Icon.chevronDown className="size-3 inline-block shrink-0" aria-hidden="true" /><span>→ Browser</span></code>) and pipe extracted DOM/snapshots into <code className="font-mono text-[11px]">Loquela</code>.
+                    Dock Browser side-by-side in Chat (<code className="inline-flex items-center gap-0.5 text-[11px]"><span>Panels</span><Icon.chevronDown className="size-3 inline-block shrink-0" aria-hidden="true" /><span>→ Browser</span></code>) and pipe extracted DOM/snapshots into <code data-terminal-mono="true" className="font-mono text-[11px]">Loquela</code>.
                   </p>
                 </div>
               </div>
@@ -1043,7 +1043,7 @@ export function BrowserView({ pushToast, gamifyEnabled }: BrowserViewProps) {
                 data-testid="browser-capture-snapshot-btn"
                 disabled={busy || !pageId}
                 onClick={captureSnapshot}
-                className="rounded-lg border border-border-subtle bg-overlay-subtle px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-text-secondary hover:border-white/20 disabled:opacity-50"
+                className="rounded-lg border border-border-subtle bg-overlay-subtle px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-secondary hover:border-white/20 disabled:opacity-50"
               >
                 Snapshot [eN] ({Object.keys(snapshotRefs).length})
               </button>
@@ -1051,7 +1051,7 @@ export function BrowserView({ pushToast, gamifyEnabled }: BrowserViewProps) {
                 type="button"
                 data-testid="browser-send-to-chat"
                 onClick={sendBrowserContextToChat}
-                className="rounded-lg border border-brass/30 bg-brass/15 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-brass hover:bg-brass/25"
+                className="rounded-lg border border-brass/30 bg-brass/15 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-brass hover:bg-brass/25"
               >
                 Send Context to Chat
               </button>
@@ -1064,10 +1064,10 @@ export function BrowserView({ pushToast, gamifyEnabled }: BrowserViewProps) {
             className="rounded-xl border border-border-subtle bg-bg-surface/70 p-3 space-y-2.5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-brass">
+              <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-brass">
                 Songhand Agentic Browser Bar (Act · Extract · Schema JSON · Wait · DOM)
               </span>
-              <span className="font-mono text-[10px] text-text-muted">
+              <span className="text-[11px] text-text-muted">
                 Control lock: <strong className="text-text-secondary">{controlMode.toUpperCase()}</strong>
               </span>
             </div>
@@ -1084,7 +1084,7 @@ export function BrowserView({ pushToast, gamifyEnabled }: BrowserViewProps) {
                   { value: 'wait_for', label: 'Wait For Selector' },
                   { value: 'read_dom', label: 'Read DOM Text' },
                 ]}
-                className="h-9 rounded-lg border-border-subtle bg-overlay-subtle px-2.5 font-mono text-xs text-text-primary"
+                className="h-9 rounded-lg border-border-subtle bg-overlay-subtle px-2.5 text-xs text-text-primary"
               />
               <input
                 aria-label="Songhand instruction"
@@ -1103,18 +1103,19 @@ export function BrowserView({ pushToast, gamifyEnabled }: BrowserViewProps) {
                 data-testid="browser-songhand-run"
                 disabled={busy}
                 onClick={runSonghandCommand}
-                className="h-9 rounded-lg bg-brass/20 border border-brass/30 px-4 font-mono text-[11px] uppercase tracking-wider text-brass hover:bg-brass/30 disabled:opacity-50"
+                className="h-9 rounded-lg bg-brass/20 border border-brass/30 px-4 text-[11px] font-semibold uppercase tracking-wider text-brass hover:bg-brass/30 disabled:opacity-50"
               >
                 Run Songhand
               </button>
             </div>
             {songhandOp === 'extract_json' && (
               <label className="block space-y-1">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-text-muted">
+                <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                   JSON Schema (draft-07)
                 </span>
                 <input
                   aria-label="Extraction JSON schema"
+                  data-terminal-mono="true"
                   value={songhandSchema}
                   onChange={(e) => setSonghandSchema(e.target.value)}
                   className="w-full rounded-lg border border-border-subtle bg-overlay-subtle px-3 py-1.5 font-mono text-xs text-text-secondary"
@@ -1124,6 +1125,7 @@ export function BrowserView({ pushToast, gamifyEnabled }: BrowserViewProps) {
             {songhandOutput && (
               <pre
                 data-testid="browser-songhand-output"
+                data-terminal-mono="true"
                 className="max-h-36 overflow-auto rounded-lg border border-white/5 bg-black/50 p-2.5 font-mono text-[11px] text-text-secondary whitespace-pre-wrap"
               >
                 {songhandOutput}

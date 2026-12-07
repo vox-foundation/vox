@@ -266,7 +266,7 @@ export function ContextWindowMeter({
               data-testid={`context-meter-slice-${s.key}`}
               aria-pressed={isSelected}
               onClick={() => handleSliceToggle(s.key)}
-              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.2 font-mono text-[11px] transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 font-mono text-[11px] transition-colors ${
                 isSelected
                   ? 'border-brass/60 bg-brass/20 text-brass'
                   : 'border-border-subtle bg-overlay-subtle text-text-muted hover:text-text-secondary'
@@ -282,7 +282,7 @@ export function ContextWindowMeter({
       {activeSpec && (
         <div
           data-testid="context-meter-slice-inspector"
-          className="flex items-center justify-between gap-2 rounded border border-brass/35 bg-brass/10 px-2 py-0.5 font-mono text-[11px] text-text-secondary"
+          className="flex items-center justify-between gap-2 rounded-lg border border-brass/35 bg-brass/10 px-2 py-0.5 font-mono text-[11px] text-text-secondary"
         >
           <span className="truncate text-brass">{activeSpec.fullLabel}</span>
           <span className="shrink-0 tabular-nums">
@@ -296,7 +296,7 @@ export function ContextWindowMeter({
       <div className="flex flex-wrap items-center justify-between gap-1">
         {onStrategyChange ? (
           <div className="flex items-center gap-1 min-w-0">
-            <div className="inline-flex rounded border border-border-subtle bg-overlay-subtle p-0.5" role="group" aria-label="Select compaction strategy">
+            <div className="inline-flex rounded-lg border border-border-subtle bg-overlay-subtle p-0.5" role="group" aria-label="Select compaction strategy">
               {strategies.map((s) => (
                 <button
                   key={s}
@@ -304,7 +304,7 @@ export function ContextWindowMeter({
                   data-testid={`context-meter-strategy-${s}`}
                   aria-pressed={strategy === s}
                   onClick={() => onStrategyChange(s)}
-                  className={`whitespace-nowrap rounded-xs px-1 py-0.2 font-mono text-[11px] transition ${
+                  className={`whitespace-nowrap rounded-md px-1.5 py-0.5 font-mono text-[11px] transition ${
                     strategy === s
                       ? 'bg-brass/20 text-brass'
                       : 'text-text-muted hover:text-text-secondary'
@@ -325,7 +325,7 @@ export function ContextWindowMeter({
               data-testid="context-meter-clear-tools-btn"
               title="Surgically clear stale intermediate tool outputs while keeping user/assistant reasoning and recent tool outputs"
               onClick={onClearToolOutputs}
-              className="whitespace-nowrap rounded border border-brass/30 bg-brass/10 px-1 py-0.2 font-mono text-[11px] text-brass transition hover:bg-brass/20"
+              className="whitespace-nowrap rounded-lg border border-brass/30 bg-brass/10 px-1.5 py-0.5 font-mono text-[11px] text-brass transition hover:bg-brass/20"
             >
               Clear Tools
               {reclaimedToolTokens && reclaimedToolTokens > 0

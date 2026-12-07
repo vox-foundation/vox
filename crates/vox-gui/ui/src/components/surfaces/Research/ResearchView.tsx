@@ -202,14 +202,14 @@ export function MisguidanceFlagModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="inline-flex items-center justify-center text-text-muted hover:text-text-secondary text-lg leading-none px-2 py-1 rounded"
+            className="inline-flex items-center justify-center text-text-muted hover:text-text-secondary text-lg leading-none px-2 py-1 rounded-md"
           >
             <Icon.close className="size-4 shrink-0" aria-hidden="true" />
           </button>
         </div>
 
         {error && (
-          <div className="mt-3 p-2.5 rounded border border-(--color-status-fail)/35 bg-bg-elevated text-xs text-(--color-status-fail)">
+          <div className="mt-3 p-2.5 rounded-md border border-(--color-status-fail)/35 bg-bg-elevated text-xs text-(--color-status-fail)">
             {error}
           </div>
         )}
@@ -251,7 +251,7 @@ export function MisguidanceFlagModal({
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Describe why this source is misleading or provide a correction diff…"
               rows={3}
-              className="w-full rounded border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-brass/50 resize-none leading-relaxed font-mono"
+              className="w-full rounded-md border border-border-subtle bg-bg-elevated px-3 py-2 text-xs text-text-primary outline-none focus:border-brass/50 resize-none leading-relaxed font-mono"
             />
           </div>
         </div>
@@ -262,7 +262,7 @@ export function MisguidanceFlagModal({
             data-slot="button"
             onClick={onClose}
             disabled={submitting}
-            className="h-8 rounded border border-border-subtle bg-bg-elevated px-3 text-xs text-text-muted hover:text-text-secondary transition-colors disabled:opacity-50"
+            className="h-8 rounded-md border border-border-subtle bg-bg-elevated px-3 text-xs text-text-muted hover:text-text-secondary transition-colors disabled:opacity-50"
           >
             Cancel
           </button>
@@ -271,7 +271,7 @@ export function MisguidanceFlagModal({
             data-slot="button"
             onClick={handleSubmit}
             disabled={submitting}
-            className="h-8 rounded border border-brass/50 bg-brass/20 hover:bg-brass/30 text-brass px-4 text-xs font-semibold transition-colors disabled:opacity-50"
+            className="h-8 rounded-md border border-brass/50 bg-brass/20 hover:bg-brass/30 text-brass px-4 text-xs font-semibold transition-colors disabled:opacity-50"
           >
             {submitting ? 'Submitting…' : 'Submit Flag'}
           </button>
@@ -669,7 +669,7 @@ export function ResearchView({
         domainTag="KNOWLEDGE · RESEARCH"
         title="Research & Source Synthesis"
         subtitle="Run web research, synthesize findings, and verify citations."
-        waxSealBadge={lowEvidence ? 'LOW EVIDENCE' : 'VERIFICATA'}
+        waxSealBadge={lowEvidence ? 'LOW EVIDENCE' : 'Citation Verified'}
         icon={<Icon.search className="size-5 text-text-primary" />}
         gauges={[
           {
@@ -700,7 +700,7 @@ export function ResearchView({
               : `${Math.round((detail?.wave_stability ?? 0.85) * 100)}%`,
             ratio: detail?.citation_precision ?? detail?.wave_stability ?? 0.85,
             tone: 'emerald',
-            purpose: 'Epistemic citation precision and multi-wave corroboration stability',
+            purpose: 'Citation precision and multi-wave corroboration stability',
             actionHint: 'Toggle Fast / Deep Research lane',
             active: lane === 'deep',
             onClick: () => setLane((prev) => (prev === 'fast' ? 'deep' : 'fast')),
@@ -899,7 +899,7 @@ export function ResearchView({
                 ];
                 setDomainMode((prev) => order[(order.indexOf(prev) + 1) % order.length]!);
               }}
-              className="vox-brass-plaque-btn inline-flex h-8 items-center gap-1 rounded px-2.5 text-[11px] transition-colors"
+              className="vox-brass-plaque-btn inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-[11px] transition-colors"
             >
               <span>
                 Mode:{' '}
@@ -948,7 +948,7 @@ export function ResearchView({
                         new CustomEvent('vox://open-doc', { detail: { path: targetPath } }),
                       )
                     }
-                    className="inline-flex h-7 max-w-[16rem] items-center truncate rounded border border-border-subtle bg-bg-surface px-2 font-mono text-[11px] text-brass hover:border-brass transition-colors"
+                    className="inline-flex h-7 max-w-[16rem] items-center truncate rounded-md border border-border-subtle bg-bg-surface px-2 font-mono text-[11px] text-brass hover:border-brass transition-colors"
                   >
                     <span className="truncate">{label}</span>
                   </button>
@@ -995,7 +995,7 @@ export function ResearchView({
                     return (
                       <span
                         key={p.id}
-                        className="inline-flex h-8 items-center gap-1.5 rounded border border-(--color-status-pass)/35 bg-bg-elevated px-2.5 text-xs font-medium text-(--color-status-pass)"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--color-status-pass)/35 bg-bg-elevated px-2.5 text-xs font-medium text-(--color-status-pass)"
                       >
                         <Icon.check className="size-3 shrink-0" aria-hidden="true" />
                         <span>{p.name}</span>
@@ -1007,7 +1007,7 @@ export function ResearchView({
                     return (
                       <span
                         key={p.id}
-                        className="inline-flex h-8 items-center gap-1.5 rounded border border-brass/40 bg-bg-elevated px-2.5 text-xs font-mono text-brass"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-brass/40 bg-bg-elevated px-2.5 text-xs font-mono text-brass"
                       >
                         <Icon.waxSeal className="size-3 shrink-0" aria-hidden="true" />
                         <span>{p.name} ({remaining}/{p.quota_usage.units_limit} left)</span>
@@ -1018,7 +1018,7 @@ export function ResearchView({
                     return (
                       <span
                         key={p.id}
-                        className="inline-flex h-8 items-center gap-1.5 rounded border border-brass/35 bg-bg-elevated px-2.5 text-xs font-medium text-brass"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-brass/35 bg-bg-elevated px-2.5 text-xs font-medium text-brass"
                       >
                         <Icon.waxSeal className="size-3 shrink-0" aria-hidden="true" />
                         <span>{p.name}</span>
@@ -1033,7 +1033,7 @@ export function ResearchView({
                       type="button"
                       data-slot="button"
                       onClick={openEngineDrawer}
-                      className="inline-flex h-8 items-center gap-1.5 rounded border border-border-subtle bg-bg-elevated px-2.5 text-xs font-medium text-text-secondary hover:text-text-primary hover:border-brass/45 transition-colors"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-bg-elevated px-2.5 text-xs font-medium text-text-secondary hover:text-text-primary hover:border-brass/45 transition-colors"
                     >
                       {label}
                     </button>
@@ -1069,7 +1069,7 @@ export function ResearchView({
                       aria-pressed={domainMode === mode}
                       title={modeTips[mode]}
                       onClick={() => setDomainMode(mode)}
-                      className={`h-8 rounded border px-2.5 text-xs font-medium capitalize transition-colors ${
+                      className={`h-8 rounded-md border px-2.5 text-xs font-medium capitalize transition-colors ${
                         domainMode === mode
                           ? 'border-brass/50 bg-brass/20 text-brass font-semibold'
                           : 'border-transparent text-text-secondary hover:bg-bg-surface hover:text-text-primary'
@@ -1103,7 +1103,7 @@ export function ResearchView({
                       aria-pressed={scope === s}
                       title={scopeTips[s]}
                       onClick={() => setScope(s)}
-                      className={`h-8 rounded border px-2.5 text-xs font-medium capitalize transition-colors ${
+                      className={`h-8 rounded-md border px-2.5 text-xs font-medium capitalize transition-colors ${
                         scope === s
                           ? 'border-brass/50 bg-brass/20 text-brass font-semibold'
                           : 'border-transparent text-text-secondary hover:bg-bg-surface hover:text-text-primary'
@@ -1131,7 +1131,7 @@ export function ResearchView({
                     aria-pressed={waves === w}
                     title={`Execute up to ${w} adversarial corroboration wave(s); exits early when stability >= Confidence Gate`}
                     onClick={() => setWaves(w)}
-                    className={`h-8 rounded border px-2.5 text-xs font-mono transition-colors ${
+                    className={`h-8 rounded-md border px-2.5 text-xs font-mono transition-colors ${
                       waves === w
                         ? 'border-brass/50 bg-brass/20 text-brass font-semibold'
                         : 'border-transparent text-text-secondary hover:bg-bg-surface hover:text-text-primary'
@@ -1153,7 +1153,7 @@ export function ResearchView({
                   value={siteScope}
                   onChange={(e) => setSiteScope(e.target.value)}
                   placeholder="docs.rs, arxiv.org"
-                  className="h-8 w-36 max-w-full @sm/surface:w-40 rounded border border-border-subtle bg-bg-surface px-2.5 text-xs font-mono text-text-primary outline-hidden focus:border-brass/50"
+                  className="h-8 w-36 max-w-full @sm/surface:w-40 rounded-md border border-border-subtle bg-bg-surface px-2.5 text-xs font-mono text-text-primary outline-hidden focus:border-brass/50"
                 />
               </div>
             </div>
@@ -1186,7 +1186,7 @@ export function ResearchView({
               data-slot="button"
               data-testid="degraded-setup-configure-btn"
               onClick={openEngineDrawer}
-              className="h-8 rounded border border-(--color-status-warn)/45 bg-bg-elevated px-3 text-xs font-medium text-text-primary hover:border-brass/50 transition-colors shrink-0"
+              className="h-8 rounded-md border border-(--color-status-warn)/45 bg-bg-elevated px-3 text-xs font-medium text-text-primary hover:border-brass/50 transition-colors shrink-0"
             >
               Configure Keys
             </button>
@@ -1213,7 +1213,7 @@ export function ResearchView({
                 setLane('deep');
                 void run('deep');
               }}
-              className="h-8 rounded border border-(--color-status-warn)/45 bg-bg-elevated px-3 text-xs font-medium text-text-primary hover:border-brass/50 transition-colors"
+              className="h-8 rounded-md border border-(--color-status-warn)/45 bg-bg-elevated px-3 text-xs font-medium text-text-primary hover:border-brass/50 transition-colors"
             >
               Re-run in Deep Lane
             </button>
@@ -1243,7 +1243,7 @@ export function ResearchView({
             data-slot="button"
             data-testid="dismiss-resync-banner-btn"
             onClick={() => setResyncNotice(null)}
-            className="h-8 rounded border border-(--color-status-warn)/45 bg-bg-elevated px-2.5 text-xs font-medium text-text-primary hover:border-brass/50"
+            className="h-8 rounded-md border border-(--color-status-warn)/45 bg-bg-elevated px-2.5 text-xs font-medium text-text-primary hover:border-brass/50"
           >
             Dismiss
           </button>
@@ -1363,7 +1363,7 @@ export function ResearchView({
               data-testid="load-frame-stream-btn"
               disabled={loadingFrameChunk}
               onClick={() => { void loadFrameChunk(detail.frame_stream_id!, 0, 100); }}
-              className="inline-flex h-8 items-center rounded border border-brass/45 bg-bg-elevated px-3 text-xs font-medium text-brass hover:bg-brass/15 disabled:opacity-50"
+              className="inline-flex h-8 items-center rounded-md border border-brass/45 bg-bg-elevated px-3 text-xs font-medium text-brass hover:bg-brass/15 disabled:opacity-50"
             >
               {loadingFrameChunk ? 'Streaming…' : 'Load Frame Preview'}
             </button>
@@ -1385,7 +1385,7 @@ export function ResearchView({
                 <div className="flex flex-col items-center gap-1.5 pb-1">
                   <div className="flex w-full items-center justify-between gap-2">
                     <span className="font-display text-xs font-bold uppercase tracking-[0.16em] text-text-primary">
-                      Scientia · Epistemic Synthesis
+                      Scientia · Source Synthesis
                     </span>
                   </div>
                   <div className="vox-rule w-full" aria-hidden="true" />
@@ -1414,7 +1414,7 @@ export function ResearchView({
                         value={sessionSearchQuery}
                         onChange={(e) => setSessionSearchQuery(e.target.value)}
                         placeholder="Search past sessions by query or status…"
-                        className="mb-1.5 h-8 w-full rounded border border-border-subtle bg-bg-elevated px-2.5 font-sans text-xs text-text-primary placeholder:text-text-muted outline-hidden focus:border-brass"
+                        className="mb-1.5 h-8 w-full rounded-md border border-border-subtle bg-bg-elevated px-2.5 font-sans text-xs text-text-primary placeholder:text-text-muted outline-hidden focus:border-brass"
                       />
                     )}
                     {(() => {
@@ -1500,7 +1500,7 @@ export function ResearchView({
                         {(effectiveSynthesisModel != null || effectiveQualityScore != null || effectiveWaveCount != null) && (
                           <div
                             data-testid="research-telemetry-ribbon"
-                            className="inline-flex items-center gap-1.5 rounded border border-border-subtle bg-bg-elevated px-2 py-0.5 text-[11px] font-mono text-text-secondary"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-bg-elevated px-2 py-0.5 text-[11px] font-mono text-text-secondary"
                           >
                             {effectiveSynthesisModel && (
                               <span className="inline-flex items-center gap-1 text-brass">
@@ -1528,7 +1528,7 @@ export function ResearchView({
                           aria-pressed={showJudgeInspector}
                           title="Inspect claim-level citation precision, grounding verdicts, and epistemic verifier confidence"
                           onClick={() => setShowJudgeInspector(prev => !prev)}
-                          className="vox-brass-plaque-btn inline-flex h-8 items-center rounded px-2 text-xs transition-colors"
+                          className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-md px-2 text-xs transition-colors"
                         >
                           Judge
                         </button>
@@ -1537,7 +1537,7 @@ export function ResearchView({
                           data-slot="button"
                           title="Verify empirical hypotheses or reproduce numbers interactively in a sandboxed session"
                           onClick={() => setIsReplModalOpen(true)}
-                          className="vox-brass-plaque-btn inline-flex h-8 items-center rounded px-2 text-xs transition-colors"
+                          className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-md px-2 text-xs transition-colors"
                         >
                           Sandbox REPL
                         </button>
@@ -1569,7 +1569,7 @@ export function ResearchView({
                               setIsSavingToKb(false);
                             }
                           }}
-                          className="vox-brass-plaque-btn inline-flex h-8 items-center rounded px-2 text-xs disabled:opacity-50 transition-colors"
+                          className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-md px-2 text-xs disabled:opacity-50 transition-colors"
                         >
                           {isSavingToKb ? 'Saving…' : 'Save to KB'}
                         </button>
@@ -1602,7 +1602,7 @@ export function ResearchView({
                               setIsPromotingScientia(false);
                             }
                           }}
-                          className="vox-brass-plaque-btn inline-flex h-8 items-center rounded px-2 text-xs disabled:opacity-50 transition-colors"
+                          className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-md px-2 text-xs disabled:opacity-50 transition-colors"
                         >
                           {isPromotingScientia ? 'Promoting…' : 'Promote'}
                         </button>
@@ -1610,7 +1610,7 @@ export function ResearchView({
                           type="button"
                           data-slot="button"
                           onClick={() => setIsPublishModalOpen(true)}
-                          className="vox-brass-plaque-btn inline-flex h-8 items-center rounded px-2 text-xs transition-colors"
+                          className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-md px-2 text-xs transition-colors"
                         >
                           Publish SSOT
                         </button>
@@ -1670,7 +1670,7 @@ export function ResearchView({
                               }),
                             );
                           }}
-                          className="vox-brass-plaque-btn inline-flex h-8 items-center rounded px-2 text-xs transition-colors"
+                          className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-md px-2 text-xs transition-colors"
                         >
                           Edit in Doc Dock
                         </button>
@@ -1678,7 +1678,7 @@ export function ResearchView({
                           type="button"
                           data-slot="button"
                           onClick={() => setDetail(null)}
-                          className="inline-flex h-8 items-center rounded border border-border-subtle bg-bg-elevated px-2 text-xs font-medium text-text-muted hover:text-text-primary transition-colors"
+                          className="inline-flex h-8 items-center rounded-md border border-border-subtle bg-bg-elevated px-2 text-xs font-medium text-text-muted hover:text-text-primary transition-colors"
                         >
                           Close
                         </button>
@@ -1787,7 +1787,7 @@ export function ResearchView({
                               {detail.session.status === 'completed' ? (
                                 <span
                                   data-testid="research-completed-summary-pill"
-                                  className="inline-flex items-center gap-1 rounded border border-(--color-status-pass)/40 bg-bg-surface px-2 py-0.5 font-mono text-[11px] text-(--color-status-pass)"
+                                  className="inline-flex items-center gap-1 rounded-md border border-(--color-status-pass)/40 bg-bg-surface px-2 py-0.5 font-mono text-[11px] text-(--color-status-pass)"
                                 >
                                   <Icon.check className="size-3 shrink-0" aria-hidden="true" />
                                   <span>
@@ -1822,7 +1822,7 @@ export function ResearchView({
                                 value={steerPrompt}
                                 onChange={(e) => setSteerPrompt(e.target.value)}
                                 placeholder="Steer next wave: focus benchmarks, exclude blogs…"
-                                className="h-8 w-56 max-w-full rounded border border-border-strong bg-bg-surface px-2.5 font-sans text-xs text-text-primary placeholder:text-text-muted outline-hidden focus:border-brass"
+                                className="h-8 w-56 max-w-full rounded-md border border-border-strong bg-bg-surface px-2.5 font-sans text-xs text-text-primary placeholder:text-text-muted outline-hidden focus:border-brass"
                               />
                               <button
                                 type="button"
@@ -1848,7 +1848,7 @@ export function ResearchView({
                                   setSteerPrompt('');
                                   void run('deep', scope, nextWaves, refinedQuery);
                                 }}
-                                className="vox-brass-plaque-btn inline-flex h-8 items-center gap-1 rounded px-2.5 text-[11px] disabled:opacity-50 transition-colors"
+                                className="vox-brass-plaque-btn inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-[11px] disabled:opacity-50 transition-colors"
                               >
                                 <Icon.play className="size-3 shrink-0" aria-hidden="true" />
                                 <span>+1 Wave Refinement</span>
@@ -1875,7 +1875,7 @@ export function ResearchView({
                                     prev === 'repo_local' ? 'global_library' : 'repo_local',
                                   )
                                 }
-                                className="vox-brass-plaque-btn inline-flex h-8 items-center rounded px-2.5 text-[11px] transition-colors"
+                                className="vox-brass-plaque-btn inline-flex h-8 items-center rounded-md px-2.5 text-[11px] transition-colors"
                               >
                                 <span>
                                   {researchStorageScope === 'global_library'
@@ -1921,7 +1921,7 @@ export function ResearchView({
                                     setIsDirectIndexingKb(false);
                                   }
                                 }}
-                                className="vox-brass-plaque-btn inline-flex h-8 items-center gap-1 rounded px-2.5 text-[11px] disabled:opacity-50 transition-colors"
+                                className="vox-brass-plaque-btn inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-[11px] disabled:opacity-50 transition-colors"
                               >
                                 <Icon.bolt className="size-3 shrink-0" aria-hidden="true" />
                                 <span>{isDirectIndexingKb ? 'Indexing…' : 'Index Now'}</span>
@@ -1967,7 +1967,7 @@ export function ResearchView({
                                         setFlagTargetUrl(url);
                                         setIsFlagModalOpen(true);
                                       }}
-                                      className="inline-flex h-7 shrink-0 items-center rounded border border-border-subtle bg-bg-elevated px-2.5 text-[11px] font-medium text-text-secondary hover:text-text-primary hover:border-brass/45 transition-colors"
+                                      className="inline-flex h-7 shrink-0 items-center rounded-md border border-border-subtle bg-bg-elevated px-2.5 text-[11px] font-medium text-text-secondary hover:text-text-primary hover:border-brass/45 transition-colors"
                                     >
                                       Flag Citation
                                     </button>
@@ -2052,7 +2052,7 @@ export function ResearchView({
                   <div className="rounded-lg border border-border-strong bg-bg-surface p-3">
                     <div className="mb-2 flex items-center justify-between">
                       <span className="font-display text-xs font-semibold uppercase tracking-wider text-text-secondary">
-                        Epistemic Research DAG
+                        Source Synthesis DAG
                       </span>
                       <span className="font-mono text-[11px] text-text-muted">
                         {dagNodes.length} nodes · {dagEdges.length} edges

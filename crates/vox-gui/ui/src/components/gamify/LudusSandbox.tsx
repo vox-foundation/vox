@@ -1511,7 +1511,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
           {!embedded && viewportSize.w >= 720 && viewportSize.h >= 420 && (
             <div
               data-testid="urbs-interactivity-guide"
-              className="pointer-events-none absolute left-3 top-[58px] z-10 flex items-center gap-1.5 rounded-[5px] border border-border-strong bg-bg-surface/94 px-2 py-0.5 font-sans text-[8.5px] font-semibold text-text-primary shadow-[0_3px_10px_rgba(28,20,12,0.22)]"
+              className="pointer-events-none absolute left-3 top-[58px] z-10 flex items-center gap-1.5 rounded-[5px] border border-border-strong bg-bg-surface/94 px-2 py-0.5 font-sans text-[11px] font-semibold text-text-primary shadow-[0_3px_10px_rgba(28,20,12,0.22)]"
             >
               <span className="inline-block size-1.5 rounded-full bg-(--color-status-pass) animate-pulse" />
               <span>Lit plinths = Interactive crates (hover for halo &amp; vignette · click to inspect)</span>
@@ -1570,7 +1570,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
             if (viewportSize.w > 120 && viewportSize.h > 80) {
               const rawX = livePanoRect.drawX + m.plinthUv[0] * livePanoRect.drawW;
               const rawY = livePanoRect.drawY + m.plinthUv[1] * livePanoRect.drawH;
-              const padX = embedded ? 58 : 78;
+              const padX = embedded ? 76 : 92;
               const minTop = embedded ? 36 : 54;
               const maxTop = viewportSize.h - (embedded ? 20 : 54);
               const clampedX = Math.max(padX, Math.min(viewportSize.w - padX, rawX));
@@ -1656,12 +1656,12 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                       ev.stopPropagation();
                       onNavigate?.(m.targetView);
                     }}
-                    className={`group relative inline-flex items-center gap-1 rounded-sm border-y-[1.5px] border-x border-border-strong bg-bg-surface text-text-primary ${
+                    className={`group relative inline-flex items-center gap-1 rounded-md border-y-[1.5px] border-x border-border-strong bg-bg-surface text-text-primary ${
                       isHovered || isAlreadySelected
                         ? 'shadow-[0_6px_16px_rgba(28,20,12,0.45),0_0_18px_rgba(245,198,72,0.72),inset_0_1px_0_rgba(255,255,255,0.95)]'
                         : 'shadow-[0_3px_9px_rgba(28,20,12,0.36),inset_0_1px_0_rgba(255,255,255,0.88)]'
                     } ${
-                      embedded ? 'px-1.5 py-[1px] text-[7.5px]' : 'px-1.5 py-[2px] text-[8px]'
+                      embedded ? 'px-1.5 py-[1px] text-[11px]' : 'px-1.5 py-[2px] text-[11px]'
                     } font-display font-bold tracking-[0.06em] transition-[box-shadow,border-color] cursor-pointer`}
                   >
                     {/* Diegetic Upward Architectural Pediment Finial anchored to building plinth */}
@@ -1670,7 +1670,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                       className="pointer-events-none absolute -top-[5px] left-1/2 -translate-x-1/2 h-0 w-0 border-x-[4px] border-b-[5px] border-x-transparent border-b-[#B88E28]"
                     />
                     {/* Activity Guidance Brazier Seal + Roman Tier */}
-                    <span className="inline-flex items-center gap-1 font-mono text-[7.5px] font-bold text-text-primary">
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-text-primary">
                       <span
                         className={`size-1.5 shrink-0 rounded-full ${
                           hasAlert
@@ -1685,7 +1685,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                     </span>
                     <span className="whitespace-nowrap uppercase">{plaqueLabel}</span>
                     {!embedded && activityTag && (
-                      <span className="rounded-[2px] border border-border-subtle bg-bg-elevated px-1 py-[0.5px] font-mono text-[6.5px] font-bold tracking-tight text-text-primary">
+                      <span className="rounded-md border border-border-subtle bg-bg-elevated px-1 py-[0.5px] font-mono text-[11px] font-bold tracking-tight text-text-primary">
                         {activityTag}
                       </span>
                     )}
@@ -1697,7 +1697,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                           onNavigate(m.targetView);
                         }}
                         title={`Jump directly to ${m.label} (${m.targetView})`}
-                        className="ml-0.5 inline-flex items-center whitespace-nowrap rounded-[2px] border border-border-subtle bg-bg-elevated p-0.5 font-display text-[7px] font-bold text-text-primary hover:border-border-strong transition-colors"
+                        className="ml-0.5 inline-flex items-center whitespace-nowrap rounded-md border border-border-subtle bg-bg-elevated p-0.5 font-display text-[11px] font-bold text-text-primary hover:border-border-strong transition-colors"
                       >
                         <Icon.externalLink className="size-2.5 shrink-0" aria-hidden="true" />
                       </span>
@@ -1724,7 +1724,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
             backgroundSize: 'cover',
             backgroundPosition: 'center',
           }}
-          className="pointer-events-auto absolute left-2 top-2 max-w-[calc(100%-108px)] px-1.5 py-0.5 text-[8.5px] z-10 flex flex-nowrap items-center justify-start gap-1 overflow-hidden rounded-xl border border-[#C59B27]/85 font-display text-(--color-text-primary) shadow-[0_6px_18px_rgba(28,20,12,0.28),inset_0_1px_0_rgba(255,255,255,0.9)]"
+          className="pointer-events-auto absolute left-2 top-2 max-w-[calc(100%-108px)] px-1.5 py-0.5 text-[11px] z-10 flex flex-wrap items-center justify-start gap-1 rounded-xl border border-[#C59B27]/85 font-display text-(--color-text-primary) shadow-[0_6px_18px_rgba(28,20,12,0.28),inset_0_1px_0_rgba(255,255,255,0.9)]"
         >
           {[
             {
@@ -1842,7 +1842,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                     }`}
                     aria-hidden="true"
                   />
-                  <span className="font-semibold tracking-wider uppercase text-[8px]">
+                  <span className="font-semibold tracking-wider uppercase text-[11px]">
                     {lm.shortLabel}
                   </span>
                 </button>
@@ -1864,7 +1864,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
             <button
               type="button"
               onClick={() => onNavigate?.('gamify')}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#C59B27]/85 bg-linear-to-b from-[#FAF6EE]/96 to-[#EFE5D2]/96 px-2 py-0.5 font-display text-[8.5px] font-bold uppercase tracking-wider text-(--color-text-primary) shadow-md hover:border-[#B8860B]"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#C59B27]/85 bg-linear-to-b from-[#FAF6EE]/96 to-[#EFE5D2]/96 px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider text-(--color-text-primary) shadow-md hover:border-[#B8860B]"
             >
               <Icon.astrolabeRadar className="size-2.5 text-[#8C6214]" aria-hidden="true" />
               <span>Full Map</span>
@@ -1883,7 +1883,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
             backgroundSize: 'cover',
             backgroundPosition: 'center',
           }}
-          className="pointer-events-auto absolute left-2.5 right-2.5 top-2.5 z-10 flex flex-nowrap items-center justify-between gap-2 rounded-xl border-2 border-[#C59B27]/80 px-2.5 py-1 text-[10px] font-display text-(--color-text-primary) shadow-[0_8px_24px_rgba(28,20,12,0.28),inset_0_1px_0_rgba(255,255,255,0.9)]"
+          className="pointer-events-auto absolute left-2.5 right-2.5 top-2.5 z-10 flex flex-nowrap items-center justify-between gap-2 rounded-xl border-2 border-[#C59B27]/80 px-2.5 py-1 text-[11px] font-display text-(--color-text-primary) shadow-[0_8px_24px_rgba(28,20,12,0.28),inset_0_1px_0_rgba(255,255,255,0.9)]"
         >
           {/* Left: Sovereign Crest Plate + 4 compact Landmark Medallion buttons */}
           <div data-testid="urbs-landmark-bar" className="flex min-w-0 items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -2003,7 +2003,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                     <RomanMedallion size="sm" active={isSelected || lm.lit}>
                       <IconComp className="size-3 text-[#D4AF37]" />
                     </RomanMedallion>
-                    <span className="font-semibold tracking-wider uppercase text-[9.5px]">
+                    <span className="font-semibold tracking-wider uppercase text-[11px]">
                       {lm.shortLabel}
                     </span>
                     {onNavigate && (
@@ -2014,7 +2014,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                           onNavigate(lm.surface);
                         }}
                         title={`Open ${lm.label} surface (${lm.surface})`}
-                        className="inline-flex items-center justify-center rounded border border-[#C59B27]/55 bg-[#F3E5AB]/70 p-0.5 font-display text-[8.5px] font-bold text-(--color-text-primary) hover:bg-[#D4AF37]/50"
+                        className="inline-flex items-center justify-center rounded-md border border-[#C59B27]/55 bg-[#F3E5AB]/70 p-0.5 font-display text-[11px] font-bold text-(--color-text-primary) hover:bg-[#D4AF37]/50"
                       >
                         <Icon.externalLink className="size-2.5 shrink-0" aria-hidden="true" />
                       </span>
@@ -2026,7 +2026,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
           </div>
 
           {/* Center/Right: Primary Lens + [ Lens & Layout ] + [ Alerts & History ] */}
-          <div data-testid="urbs-lens-bar" className="relative flex items-center gap-1.5 font-sans text-[9.5px]">
+          <div data-testid="urbs-lens-bar" className="relative flex items-center gap-1.5 font-sans text-[11px]">
             {/* Primary Architecture lens button */}
             <RomanTooltip
               title="Architecture Lens"
@@ -2038,7 +2038,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                 type="button"
                 data-urbs-lens="architecture"
                 onClick={() => setLens('architecture')}
-                className={`group inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-0.5 font-display text-[9.5px] uppercase tracking-wider transition ${
+                className={`group inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-0.5 font-display text-[11px] uppercase tracking-wider transition ${
                   lens === 'architecture'
                     ? 'border-[#8C6214] bg-linear-to-b from-[#FAF0D7] to-[#E6C762]/65 font-semibold text-(--color-text-primary) shadow-sm'
                     : 'border-[#C59B27]/75 bg-[#FAF5E8] text-(--color-text-primary) hover:border-[#B8860B] hover:bg-white'
@@ -2061,7 +2061,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                   type="button"
                   data-testid="urbs-lens-layout-menu"
                   onClick={() => setShowLensMenu((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 font-display text-[9.5px] font-semibold uppercase tracking-wider transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider transition ${
                     showLensMenu
                       ? 'border-[#8C6214] bg-linear-to-b from-[#FAF0D7] to-[#E6C762]/65 text-(--color-text-primary)'
                       : 'border-[#C59B27]/75 bg-[#FAF5E8] text-(--color-text-primary) hover:border-[#B8860B] hover:bg-white'
@@ -2073,17 +2073,14 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                 </button>
               </RomanTooltip>
 
-              {/* Popover Dropdown (Always in DOM for tests/a11y, visible when showLensMenu is true) */}
+              {/* Popover Dropdown */}
+              {showLensMenu && (
               <div
-                className={
-                  showLensMenu
-                    ? "absolute right-0 top-full mt-2 z-30 flex flex-col gap-2 rounded-xl border-2 border-[#D4AF37]/65 bg-bg-elevated/98 p-3 shadow-[0_12px_32px_rgba(0,0,0,0.3)] backdrop-blur-md min-w-[280px]"
-                    : "pointer-events-none absolute -left-[9999px] top-0 z-[-1] flex flex-col gap-2 opacity-0 min-w-[280px]"
-                }
+                className="absolute right-0 top-full mt-2 z-30 flex flex-col gap-2 rounded-xl border-2 border-[#D4AF37]/65 bg-bg-elevated/98 p-3 shadow-[0_12px_32px_rgba(0,0,0,0.3)] backdrop-blur-md min-w-[280px]"
               >
                 <div className="flex flex-col gap-1 border-b border-[#D4AF37]/25 pb-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-[9px] font-semibold uppercase tracking-widest text-[#8C6214]">Repo:</span>
+                    <span className="font-display text-[11px] font-semibold uppercase tracking-widest text-[#8C6214]">Repo:</span>
                     <VoxSelect
                       size="xs"
                       data-testid="urbs-repo-preset-select"
@@ -2097,11 +2094,11 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                         value: preset.id,
                         label: preset.label,
                       }))}
-                      className="w-auto min-w-[160px] border-[#D4AF37]/45 bg-bg-surface font-mono text-[9.5px] text-text-primary"
+                      className="w-auto min-w-[160px] border-[#D4AF37]/45 bg-bg-surface font-mono text-[11px] text-text-primary"
                     />
                   </div>
                   <div className="flex items-center justify-between gap-2 mt-1">
-                    <span className="font-display text-[9px] font-semibold uppercase tracking-widest text-[#8C6214]">Layout:</span>
+                    <span className="font-display text-[11px] font-semibold uppercase tracking-widest text-[#8C6214]">Layout:</span>
                     <VoxSelect
                       size="xs"
                       data-testid="urbs-focus-mode-select"
@@ -2113,13 +2110,13 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                         { value: 'worksite_only', label: 'Active Worksite Only' },
                         { value: 'proportional', label: 'Proportional LoC' },
                       ]}
-                      className="w-auto min-w-[160px] border-[#D4AF37]/45 bg-bg-surface font-mono text-[9.5px] text-text-primary"
+                      className="w-auto min-w-[160px] border-[#D4AF37]/45 bg-bg-surface font-mono text-[11px] text-text-primary"
                     />
                   </div>
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <span className="font-display text-[9px] font-semibold uppercase tracking-widest text-[#8C6214]">Map Lenses:</span>
+                  <span className="font-display text-[11px] font-semibold uppercase tracking-widest text-[#8C6214]">Map Lenses:</span>
                   <div className="grid grid-cols-2 gap-1">
                     {(
                       [
@@ -2155,7 +2152,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                           onClick={() => {
                             setLens(item.id);
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 font-display text-[9px] uppercase tracking-wider transition ${
+                          className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 font-display text-[11px] uppercase tracking-wider transition ${
                             active
                               ? 'border-[#8C6214] bg-linear-to-b from-[#FAF0D7] to-[#E6C762]/65 font-semibold text-text-primary'
                               : 'border-border-subtle bg-bg-surface text-text-secondary hover:border-[#D4AF37]/60 hover:text-text-primary'
@@ -2169,6 +2166,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                   </div>
                 </div>
               </div>
+              )}
             </div>
 
             {/* Compact [ Alerts & History ] Button */}
@@ -2186,7 +2184,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                   setShowPriorityDrawer(next);
                   setShowTimelineDrawer(next);
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 font-display text-[9.5px] font-semibold uppercase tracking-wider transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider transition-colors ${
                   showPriorityDrawer || showTimelineDrawer
                     ? 'border-[#8C6214] bg-linear-to-b from-[#FAF0D7] to-[#E6C762]/65 text-(--color-text-primary)'
                     : 'border-[#C59B27]/75 bg-[#FAF5E8] text-(--color-text-primary) hover:border-[#B8860B] hover:bg-white'
@@ -2196,7 +2194,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                 <span>Alerts &amp; History</span>
                 <Icon.chevronDown className="size-3 shrink-0" aria-hidden="true" />
                 {activeGates.length > 0 && (
-                  <span className="rounded-full border border-[#C59B27]/50 bg-[#F3E5AB] px-1 font-sans text-[8.5px] font-bold text-(--color-text-primary)">
+                  <span className="rounded-full border border-[#C59B27]/50 bg-[#F3E5AB] px-1 font-sans text-[11px] font-bold text-(--color-text-primary)">
                     {activeGates.length}
                   </span>
                 )}
@@ -2205,22 +2203,18 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
           </div>
         </div>
       )}
-      {layout && !embedded && (
+      {layout && !embedded && showPriorityDrawer && (
         <div
           data-testid="urbs-priority-dock"
-          className={
-            showPriorityDrawer
-              ? "pointer-events-auto absolute right-2.5 top-16 z-10 w-[236px] rounded-xl border-2 border-[#C59B27]/65 bg-bg-elevated/95 p-2.5 text-text-primary shadow-lg"
-              : "pointer-events-none absolute -left-[9999px] top-0 z-[-1] w-[236px] opacity-0"
-          }
+          className="pointer-events-auto absolute right-2.5 top-16 z-10 w-[236px] rounded-xl border-2 border-[#C59B27]/65 bg-bg-elevated/95 p-2.5 text-text-primary shadow-lg"
         >
           <div className="mb-1.5 flex items-center justify-between border-b border-[#D4AF37]/30 pb-1">
-            <span className="inline-flex items-center gap-1.5 font-display text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#F3E5AB]">
+            <span className="inline-flex items-center gap-1.5 font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F3E5AB]">
               <Icon.gladiusShield className="size-3.5 text-[#D4AF37]" aria-hidden="true" />
               <span>Priority Alerts</span>
             </span>
             <div className="flex items-center gap-1.5">
-              <span className="font-mono text-[8.5px] text-[#B8A88A]">
+              <span className="font-mono text-[11px] text-[#B8A88A]">
                 {activePreset.language}
               </span>
               <button
@@ -2228,7 +2222,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                 onClick={() => setShowPriorityDrawer(false)}
                 title="Close Priority Alerts"
                 aria-label="Close Priority Alerts"
-                className="inline-flex items-center justify-center rounded p-0.5 text-[#8C7D64] hover:text-[#F3E5AB] transition-colors"
+                className="inline-flex items-center justify-center rounded-md p-0.5 text-[#8C7D64] hover:text-[#F3E5AB] transition-colors"
               >
                 <Icon.close className="size-3 shrink-0" aria-hidden="true" />
               </button>
@@ -2240,7 +2234,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
               return (
                 <div
                   key={`gate-${gate.id}`}
-                  className="flex w-full items-center justify-between gap-1 rounded border border-[#D4AF37]/50 bg-bg-elevated/90 px-2 py-1 font-mono text-[9px] text-[#F3E5AB]"
+                  className="flex w-full items-center justify-between gap-1 rounded-md border border-[#D4AF37]/50 bg-bg-elevated/90 px-2 py-1 font-mono text-[11px] text-[#F3E5AB]"
                 >
                   <button
                     type="button"
@@ -2261,7 +2255,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                     onClick={() => {
                       setResolvedGateIds((prev) => new Set([...prev, gate.id]));
                     }}
-                    className="shrink-0 rounded border border-emerald-600/55 bg-emerald-500/15 px-1.5 py-0.5 text-[8px] font-semibold text-emerald-700 hover:bg-emerald-500/25"
+                    className="shrink-0 rounded-md border border-emerald-600/55 bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/25"
                     title="Approve decision gate"
                   >
                     Approve
@@ -2278,7 +2272,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                 return (
                   <div
                     key={`err-${path}`}
-                    className="flex w-full items-center justify-between gap-1 rounded border border-rose-500/60 bg-rose-950/60 px-2 py-1 font-mono text-[9px] text-rose-100"
+                    className="flex w-full items-center justify-between gap-1 rounded-md border border-rose-500/60 bg-rose-950/60 px-2 py-1 font-mono text-[11px] text-rose-100"
                   >
                     <button
                       type="button"
@@ -2297,7 +2291,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                       onClick={() => {
                         openSpeculumLoupe(path, Math.round(viewportSize.w * 0.52), Math.round(viewportSize.h * 0.36));
                       }}
-                      className="shrink-0 rounded border border-[#D4AF37]/60 bg-bg-surface px-1.5 py-0.5 text-[8px] font-semibold text-text-primary hover:border-[#D4AF37]"
+                      className="shrink-0 rounded-md border border-[#D4AF37]/60 bg-bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-text-primary hover:border-[#D4AF37]"
                       title="Inspect file diff & compiler diagnostics"
                     >
                       Inspect
@@ -2320,7 +2314,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                       if (plot) jumpToTile(plot.x, plot.y);
                       if (dist) setSelection({ kind: 'district', name: dist.name });
                     }}
-                    className="flex w-full items-center justify-between gap-1 rounded border border-[#D4AF37]/40 bg-bg-surface px-2 py-1 text-left font-mono text-[9px] text-text-primary hover:border-[#D4AF37]"
+                    className="flex w-full items-center justify-between gap-1 rounded-md border border-[#D4AF37]/40 bg-bg-surface px-2 py-1 text-left font-mono text-[11px] text-text-primary hover:border-[#D4AF37]"
                   >
                     <span className="inline-flex min-w-0 items-center gap-1 truncate">
                       <RoleRankEmblem rank={agentId} className="size-2.5 shrink-0 text-[#8C6214]" />
@@ -2328,7 +2322,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                       <Icon.arrowRight className="size-2.5 shrink-0 text-text-secondary" aria-hidden="true" />
                       <span className="truncate">{shortName}</span>
                     </span>
-                    <span className="shrink-0 text-[8.5px] text-emerald-700 font-semibold">ACTIVE</span>
+                    <span className="shrink-0 text-[11px] text-emerald-700 font-semibold">ACTIVE</span>
                   </button>
                 );
               })}
@@ -2351,12 +2345,12 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                         setSelection({ kind: 'district', name: district });
                         openSpeculumLoupe(plot.path, Math.round(viewportSize.w * 0.52), Math.round(viewportSize.h * 0.36));
                       }}
-                      className="flex w-full items-center justify-between gap-1 rounded border border-[#7B8C32]/50 bg-bg-surface/90 px-2 py-1 text-left font-mono text-[9px] text-text-primary hover:bg-bg-elevated"
+                      className="flex w-full items-center justify-between gap-1 rounded-md border border-[#7B8C32]/50 bg-bg-surface/90 px-2 py-1 text-left font-mono text-[11px] text-text-primary hover:bg-bg-elevated"
                     >
                     <span className="truncate">
                       {district}/{shortName}
                     </span>
-                    <span className="shrink-0 text-[8.5px] text-[#DCE7B6]">
+                    <span className="shrink-0 text-[11px] text-[#DCE7B6]">
                       +{plot.diffAdded ?? 12}/-{plot.diffDeleted ?? 3}
                     </span>
                   </button>
@@ -2438,7 +2432,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
           >
             <div className="flex flex-col items-center">
               <RomanCitizenSvg />
-              <span className="rounded-sm border border-[#D4AF37]/60 bg-bg-elevated/95 px-1.5 py-0.5 font-mono text-[9px] text-[#F3E5AB] shadow-md">
+              <span className="rounded-md border border-[#D4AF37]/60 bg-bg-elevated/95 px-1.5 py-0.5 font-mono text-[11px] text-[#F3E5AB] shadow-md">
                 {id} · {agentTasks[id]?.filePath.split('/').pop() ?? 'active'}
               </span>
             </div>
@@ -2498,7 +2492,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
               >
                 <div className="group flex flex-col items-center">
                   {!isCompactViewport && (
-                    <div className="mb-0.5 inline-flex items-center gap-1 rounded-sm border border-border-strong bg-bg-surface px-1.5 py-[1px] font-display text-[7.5px] font-bold tracking-wider text-text-primary shadow-[0_3px_8px_rgba(28,20,12,0.38)] transition-transform group-hover:scale-105">
+                    <div className="mb-0.5 inline-flex items-center gap-1 rounded-md border border-border-strong bg-bg-surface px-1.5 py-[1px] font-display text-[11px] font-bold tracking-wider text-text-primary shadow-[0_3px_8px_rgba(28,20,12,0.38)] transition-transform group-hover:scale-105">
                       <span className={`size-1.5 rounded-full ${meta.dotColor} animate-pulse`} aria-hidden="true" />
                       <RoleRankEmblem rank={meta.rank} className="size-2.5 shrink-0 text-[#8C6214]" />
                       <span>{meta.legion}</span>
@@ -2531,12 +2525,12 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
         )}
       </div>
       {buildStage && (
-        <div className="absolute right-2 top-2 rounded-sm border border-[#D4AF37]/50 bg-bg-elevated/90 px-2 py-1 font-display text-[10px] tracking-widest text-[#F3E5AB]">
+        <div className="absolute right-2 top-2 rounded-md border border-[#D4AF37]/50 bg-bg-elevated/90 px-2 py-1 font-display text-[11px] tracking-widest text-[#F3E5AB]">
           BUILD · {buildStage}
         </div>
       )}
       {paused && (
-        <div className="absolute right-2 top-14 z-20 rounded-sm border border-amber-700/50 bg-black/85 px-2.5 py-1 font-sans text-[10px] font-medium tracking-wide text-amber-300 shadow-md">
+        <div className="absolute right-2 top-14 z-20 rounded-md border border-amber-700/50 bg-black/85 px-2.5 py-1 font-sans text-[11px] font-medium tracking-wide text-amber-300 shadow-md">
           SIM PAUSED — live stream unavailable
           <span className="sr-only">SIM PAVSED</span>
         </div>
@@ -2547,15 +2541,15 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
           style={{ left: menu.sx + 8, top: menu.sy + 8 }}
         >
           <div className="max-w-[220px] truncate px-2 py-1 font-mono text-[#B8A88A]">{menu.path}</div>
-          <button type="button" className="block w-full rounded-sm px-2 py-1 text-left hover:bg-bg-elevated"
+          <button type="button" className="block w-full rounded-md px-2 py-1 text-left hover:bg-bg-elevated"
             onClick={() => { voxTransport.openLocator({ kind: 'file', value: scanRoot ? `${scanRoot}/${menu.path}` : menu.path }).catch(() => {}); setMenu(null); }}>
             Open file in editor
           </button>
-          <button type="button" className="block w-full rounded-sm px-2 py-1 text-left hover:bg-bg-elevated"
+          <button type="button" className="block w-full rounded-md px-2 py-1 text-left hover:bg-bg-elevated"
             onClick={() => { useLudusStore.getState().setFocusedFile(menu.path); setMenu(null); }}>
             Focus on map
           </button>
-          <div className="px-2 py-1 font-mono text-[10px] text-[#B8A88A]">
+          <div className="px-2 py-1 font-mono text-[11px] text-[#B8A88A]">
             WARN {buildings[menu.path]?.warnings ?? 0} · ERR {buildings[menu.path]?.errors ?? 0}
           </div>
         </div>
@@ -2575,11 +2569,11 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
             className="pointer-events-auto absolute bottom-1.5 right-1.5 z-10 w-[148px] rounded-xl border border-[#C59B27]/85 bg-linear-to-b from-[#FAF6EE]/95 to-[#EFE5D2]/95 p-1.5 shadow-[0_8px_22px_rgba(28,20,12,0.32),inset_0_1px_0_rgba(255,255,255,0.9)]"
           >
             <div className="flex items-center justify-between px-0.5 pb-1">
-              <span className="inline-flex items-center gap-1 font-display text-[8px] font-bold uppercase tracking-[0.12em] text-(--color-text-primary)">
+              <span className="inline-flex items-center gap-1 font-display text-[11px] font-bold uppercase tracking-[0.12em] text-(--color-text-primary)">
                 <Icon.astrolabeRadar className="size-2.5 text-[#8C6214]" aria-hidden="true" />
                 <span>Radar</span>
               </span>
-              <span className="font-sans text-[8px] font-semibold text-[#5C4428]">
+              <span className="font-sans text-[11px] font-semibold text-[#5C4428]">
                 7 Tiers ({layout.districts.length})
               </span>
             </div>
@@ -2709,7 +2703,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                 type="button"
                 data-testid="urbs-git-timeline-trigger"
                 onClick={() => setShowTimelineDrawer(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[#C59B27]/80 bg-linear-to-b from-[#FAF6EE]/96 to-[#EFE5D2]/96 px-2.5 py-1 font-display text-[9.5px] font-semibold uppercase tracking-wider text-(--color-text-primary) shadow-[0_6px_18px_rgba(28,20,12,0.3)] hover:border-[#B8860B] transition"
+                className="inline-flex items-center gap-1.5 rounded-lg border-2 border-[#C59B27]/80 bg-linear-to-b from-[#FAF6EE]/96 to-[#EFE5D2]/96 px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-wider text-(--color-text-primary) shadow-[0_6px_18px_rgba(28,20,12,0.3)] hover:border-[#B8860B] transition"
               >
                 <div className="relative size-4 shrink-0 overflow-hidden rounded-full border border-[#C59B27]/80 shadow-[0_0_6px_rgba(212,175,55,0.4)]">
                   <img
@@ -2744,7 +2738,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
         >
           {/* Semiotic Architectural Layer Filter Pills (L0..L5) */}
           <div data-testid="urbs-semiotic-layer-pills" className="flex shrink-0 items-center gap-0.5">
-            <span className="mr-0.5 font-display text-[8px] font-bold uppercase tracking-[0.12em] text-[#5C4318]">
+            <span className="mr-0.5 font-display text-[11px] font-bold uppercase tracking-[0.12em] text-[#5C4318]">
               Tiers:
             </span>
             {[
@@ -2778,7 +2772,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                       }
                     }
                   }}
-                  className={`rounded border px-1.5 py-0.5 font-display text-[8px] font-bold uppercase tracking-wider transition ${
+                  className={`rounded-md border px-1.5 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider transition ${
                     isAct
                       ? 'border-[#8C6214] bg-linear-to-b from-[#FAF0D7] to-[#E6C762]/65 text-(--color-text-primary) shadow-sm'
                       : 'border-[#B38728]/55 bg-[#F8F3E8]/90 text-[#3B2B10] hover:border-[#8C6214] hover:bg-white'
@@ -2812,7 +2806,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                     setDevActionReceipt(`Dispatched cargo check -p ${crateName}`);
                     void voxTransport.executeCommand(['check'], { crate: crateName }).catch(() => {});
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[8.5px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
                 >
                   <span>Check Crate</span>
                 </button>
@@ -2823,7 +2817,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                     setDevActionReceipt(`Running test suite for ${crateName}`);
                     void voxTransport.executeCommand(['test'], { crate: crateName }).catch(() => {});
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[8.5px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
                 >
                   <Icon.check className="size-3 shrink-0" aria-hidden="true" />
                   <span>Run Tests</span>
@@ -2841,7 +2835,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                       setDevActionReceipt(`Opened Speculum Diff Loupe on ${firstPlot.path}`);
                     }
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[8.5px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
                 >
                   <Icon.spark className="size-3 shrink-0" aria-hidden="true" />
                   <span>Diff Loupe</span>
@@ -2875,7 +2869,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                         );
                       });
                   }}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-display text-[8.5px] font-semibold uppercase tracking-wider shadow-sm ${
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider shadow-sm ${
                     isPinned
                       ? 'border-[#7B8C32] bg-emerald-500/15 text-text-primary'
                       : 'border-[#8C6214]/80 bg-bg-elevated text-text-primary hover:border-[#D4AF37]'
@@ -2895,7 +2889,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                         : `Quarantined ${crateName} from autonomous edits`,
                     );
                   }}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-display text-[8.5px] font-semibold uppercase tracking-wider shadow-sm ${
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider shadow-sm ${
                     isQuarantined
                       ? 'border-amber-600 bg-amber-500/20 text-text-primary'
                       : 'border-[#8C6214]/80 bg-bg-elevated text-text-primary hover:border-[#D4AF37]'
@@ -2926,7 +2920,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                       .catch(() => {});
                     setDevActionReceipt(`Dispatched LEGIO-01 agent to ${crateName}`);
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[8.5px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#8C6214]/80 bg-bg-elevated px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary shadow-sm hover:border-[#D4AF37]"
                 >
                   <Icon.chevR className="size-3 shrink-0" aria-hidden="true" />
                   <span>Spawn Agent</span>
@@ -2971,7 +2965,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                         );
                       });
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#B38728] bg-linear-to-b from-[#D4AF37] to-[#9A711C] px-2 py-0.5 font-display text-[8.5px] font-bold uppercase tracking-wider text-[#1A1208] shadow-sm hover:brightness-110"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#B38728] bg-linear-to-b from-[#D4AF37] to-[#9A711C] px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider text-[#1A1208] shadow-sm hover:brightness-110"
                 >
                   <Icon.spark className="size-3 shrink-0" aria-hidden="true" />
                   <span>Yield ({claimedYieldXp} XP)</span>
@@ -2983,7 +2977,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
           {devActionReceipt && (
             <span
               data-testid="urbs-dev-action-receipt"
-              className="rounded border border-[#8C6214]/50 bg-bg-elevated px-2 py-0.5 font-mono text-[8.5px] text-text-primary"
+              className="rounded-md border border-[#8C6214]/50 bg-bg-elevated px-2 py-0.5 font-mono text-[11px] text-text-primary"
             >
               {devActionReceipt}
             </span>
@@ -3020,7 +3014,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
             aria-label="Fit city to view"
             onClick={fitWorld}
             className={`pointer-events-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#C59B27]/85 bg-linear-to-b from-[#FAF6EE]/96 to-[#EFE6D5]/96 ${
-              embedded ? 'px-1.5 py-0.5 text-[8.5px]' : 'px-2.5 py-1 text-[10px]'
+              embedded ? 'px-1.5 py-0.5 text-[11px]' : 'px-2.5 py-1 text-[11px]'
             } font-display font-bold uppercase tracking-wider text-(--color-text-primary) hover:border-[#9A7014] hover:bg-[#FAF6EE]`}
           >
             <Icon.homeVilla className="size-3 shrink-0" aria-hidden="true" />

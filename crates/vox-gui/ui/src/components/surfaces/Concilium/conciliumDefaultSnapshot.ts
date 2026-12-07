@@ -124,7 +124,7 @@ export const DEFAULT_SNAPSHOT: ConciliumSnapshotDto = {
       seq: 119,
       channel: '#main',
       sender: 'coordinator',
-      body: '@coder @verifier Wave 1 started with exclusive FileAffinityMap leases.',
+      body: '@coder @verifier Wave 1 started with exclusive file-lock leases.',
       mentions: ['@coder', '@verifier'],
       timestamp_ms: 1731800001000,
       traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',

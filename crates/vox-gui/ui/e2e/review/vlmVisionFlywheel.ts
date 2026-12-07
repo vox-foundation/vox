@@ -78,6 +78,15 @@ export function conceptArtPlateForSurface(surfaceId: string, activeTheme?: strin
   ) {
     return `${CONCEPT_ART_DIR}/v79-concept-multirepo-atlas-${variant}.jpg`;
   }
+  if (id === 'chat' || id.startsWith('chat-')) {
+    return `${CONCEPT_ART_DIR}/v103-concept-chat-sanctuary-${variant}.jpg`;
+  }
+  if (id === 'browser' || id.startsWith('browser-')) {
+    return `${CONCEPT_ART_DIR}/v102-backdrop-foundry-${variant}.jpg`;
+  }
+  if (id === 'runs' || id.startsWith('runs-')) {
+    return `${CONCEPT_ART_DIR}/v74-concept-bento-workbench-${variant}.jpg`;
+  }
   if (
     id.includes('console') || id.includes('terminal') || id.includes('chat') ||
     id.includes('mercatus') || id.includes('approvals') ||

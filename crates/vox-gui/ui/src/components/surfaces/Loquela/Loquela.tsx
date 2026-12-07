@@ -158,6 +158,7 @@ function Chip({
         <button
           type="button"
           data-testid={`loquela-chip-edit-${chip.id}`}
+          data-allow-ellipsis="true"
           aria-label={`Edit ${chip.label}`}
           onClick={() => {
             setDraft(chip.label);
@@ -324,8 +325,23 @@ export function Loquela({
         setText((prev) => (prev.trim().length > 0 ? `${prev.trim()} ${token} ` : `${token} `));
       }
     };
+    const onDispatchPrompt = (ev: Event) => {
+      const custom = ev as CustomEvent<{ prompt?: string; autoSubmit?: boolean }>;
+      const prompt = custom.detail?.prompt?.trim();
+      if (!prompt) return;
+      if (custom.detail?.autoSubmit) {
+        void dispatchPromptRef.current(prompt);
+      } else {
+        setText(prompt);
+        taRef.current?.focus();
+      }
+    };
     window.addEventListener('vox:atlas-mention', onAtlasMention);
-    return () => window.removeEventListener('vox:atlas-mention', onAtlasMention);
+    window.addEventListener('vox:dispatch-prompt', onDispatchPrompt);
+    return () => {
+      window.removeEventListener('vox:atlas-mention', onAtlasMention);
+      window.removeEventListener('vox:dispatch-prompt', onDispatchPrompt);
+    };
   }, []);
   useEffect(() => {
     const onBrowserContext = (ev: Event) => {
@@ -1016,20 +1032,15 @@ export function Loquela({
   };
 
   const canSend = !!text.trim() || !!intent.goal.trim();
+  const dispatchPromptRef = useRef<(rawText: string) => Promise<void>>(async () => {});
 
-  const send = async () => {
-    if (!canSend) return;
-    // A slash command typed and Entered directly (never opening/selecting
-    // from the autocomplete dropdown) skips `runSlash` entirely -- that's
-    // the ONLY place `onSlashCommand` was wired. Without this check, e.g.
-    // "/spawn fix the login bug" (dropdown closes once trailing text no
-    // longer looks like an active command search) fell through to a plain
-    // chat submit with the literal "/spawn " prefix still in the text.
-    if (isAppSlashCommand(text)) {
-      const handled = await onSlashCommand?.(text.trim(), { setText });
+  const submitPrompt = async (rawText: string, intentFields: IntentFields) => {
+    if (!rawText.trim() && !intentFields.goal.trim()) return;
+    if (isAppSlashCommand(rawText)) {
+      const handled = await onSlashCommand?.(rawText.trim(), { setText });
       if (handled) {
-        promptHistoryRef.current.pushSubmittedPrompt(text);
-        setHistory(h => [text.trim(), ...h].slice(0, COMPOSER_HISTORY_CAP));
+        promptHistoryRef.current.pushSubmittedPrompt(rawText);
+        setHistory(h => [rawText.trim(), ...h].slice(0, COMPOSER_HISTORY_CAP));
         setHistIdx(-1);
         setText('');
         setIntent(EMPTY_INTENT);
@@ -1038,9 +1049,9 @@ export function Loquela({
       }
     }
     const pickedModel = isRoutingTierId(effectiveTierId) ? null : effectiveTierId;
-    let desc = composeDescription(text, intent);
+    let desc = composeDescription(rawText, intentFields);
     const extraContext: Array<{ kind: string; ref: string }> = [];
-    if (text.includes('@term')) {
+    if (rawText.includes('@term')) {
       extraContext.push({
         kind: 'terminal',
         ref: termBridge.activeSessionId ?? 'session',
@@ -1057,7 +1068,7 @@ export function Loquela({
 
     const payload: ChatPayload = {
       description: desc,
-      priority: effortToPriority(intent.effort),
+      priority: effortToPriority(intentFields.effort),
       active_skill: activeSkill?.id,
       mode,
       tier: isRoutingTierId(effectiveTierId) ? effectiveTierId : 'auto',
@@ -1068,19 +1079,22 @@ export function Loquela({
       oversight_level: oversightLevel,
       kb_scope: kbScope,
       context: [...chips.map(c => ({ kind: c.kind, ref: c.label })), ...extraContext],
-      // Emitted explicitly for BOTH toggle positions: `buildChatTurn` maps it
-      // to `execution`, and both go to the same `chat_turn` command. Never
-      // derived from the absence of a sentinel -- the old
-      // `task_category: 'chat' | undefined` encoding is gone.
       execution_mode: executionMode,
     } as ChatPayload & { context: Array<{ kind: string; ref: string }> };
     onSubmit(payload);
-    promptHistoryRef.current.pushSubmittedPrompt(text);
-    setHistory(h => [text.trim(), ...h].slice(0, COMPOSER_HISTORY_CAP));
+    promptHistoryRef.current.pushSubmittedPrompt(rawText);
+    setHistory(h => [rawText.trim(), ...h].slice(0, COMPOSER_HISTORY_CAP));
     setHistIdx(-1);
     setText("");
     setIntent(EMPTY_INTENT);
     setIntentOpen(false);
+  };
+
+  dispatchPromptRef.current = (rawText: string) => submitPrompt(rawText, EMPTY_INTENT);
+
+  const send = async () => {
+    if (!canSend) return;
+    await submitPrompt(text, intent);
   };
 
   const popoverVisible =
@@ -1418,7 +1432,7 @@ export function Loquela({
                 onClick={() => void send()}
                 disabled={!canSend}
                 aria-label="Run (Enter)"
-                className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border px-3.5 font-display text-[11px] font-semibold uppercase tracking-[0.13em] transition ${
+                className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3.5 font-display text-[11px] font-semibold uppercase tracking-[0.13em] transition ${
                   canSend
                     ? 'border-brass bg-brass text-black hover:bg-brass/90'
                     : 'border-brass/65 bg-brass/22 text-brass cursor-not-allowed'
@@ -1426,7 +1440,7 @@ export function Loquela({
               >
                 <Icon.send className="size-3.5" />
                 Run
-                <kbd className="inline-flex items-center rounded-sm border border-current px-1 py-0.5 text-[11px] opacity-80">
+                <kbd className="inline-flex items-center rounded border border-current px-1 py-0.5 text-[11px] opacity-80">
                   <KeycapIcon keyName="Enter" className="size-2.5" />
                 </kbd>
               </button>
@@ -1440,16 +1454,16 @@ export function Loquela({
 
         <div ref={postureRootRef} className="w-full">
         <div
-          className="loquela-bar relative mt-1.5 flex flex-nowrap items-center gap-1 border-t border-border-subtle/60 pt-1.5 text-[11px] whitespace-nowrap"
+          className="loquela-bar relative mt-1.5 flex flex-nowrap items-center gap-1.5 border-t border-border-subtle/60 pt-1.5 text-[11px] whitespace-nowrap"
         >
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1.5">
             <Tooltip content="Attach local file(s) to context" side="top">
-              <button type="button" data-loquela-toolbar-item="true" aria-label="Attach local file(s) to context" onClick={attachContext} className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border-subtle bg-overlay-subtle text-text-muted hover:text-text-primary hover:border-brass/40 transition">
+              <button type="button" data-loquela-toolbar-item="true" aria-label="Attach local file(s) to context" onClick={attachContext} className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-overlay-subtle text-text-muted hover:text-text-primary hover:border-brass/40 transition">
                 <Icon.plus className="size-3.5" aria-hidden="true" />
               </button>
             </Tooltip>
             <Tooltip content="Attach a URL to context" side="top">
-              <button type="button" data-loquela-toolbar-item="true" aria-label="Attach a URL to context" onClick={attachUrl} className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border-subtle bg-overlay-subtle text-text-muted hover:text-text-primary hover:border-brass/40 transition">
+              <button type="button" data-loquela-toolbar-item="true" aria-label="Attach a URL to context" onClick={attachUrl} className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-overlay-subtle text-text-muted hover:text-text-primary hover:border-brass/40 transition">
                 <Icon.link className="size-3.5" aria-hidden="true" />
               </button>
             </Tooltip>
@@ -1461,7 +1475,7 @@ export function Loquela({
                 onClick={toggleMic}
                 disabled={transcribing}
                 aria-pressed={recording}
-                className={`flex size-7 shrink-0 items-center justify-center rounded-md border transition ${
+                className={`flex size-7 shrink-0 items-center justify-center rounded-lg border transition ${
                   transcribing
                     ? 'border-border-subtle bg-overlay-subtle text-text-muted cursor-wait'
                     : recording
@@ -1501,7 +1515,7 @@ export function Loquela({
               >
                 <Icon.bolt className="size-3 text-brass shrink-0" aria-hidden="true" />
                 <span>
-                  {CLUTCH_DETENTS.find((d) => d.id === control.clutch)?.label ?? control.clutch}
+                  <span className="@max-[460px]:hidden">{CLUTCH_DETENTS.find((d) => d.id === control.clutch)?.label ?? control.clutch}</span>
                   <span className="@max-[720px]:hidden"> · {control.risk}</span>
                 </span>
                 <Icon.chevR className="size-2.5 rotate-90 text-brass shrink-0" aria-hidden="true" />
@@ -1520,7 +1534,7 @@ export function Loquela({
             </button>
           )}
 
-          <div className="relative flex min-w-0 shrink items-center gap-1" ref={tierRootRef}>
+          <div className="relative flex shrink-0 items-center gap-1" ref={tierRootRef}>
             <Tooltip content="Select which model tier to run on (Alt+T to cycle)" side="top">
               <button
                 type="button"
@@ -1530,13 +1544,13 @@ export function Loquela({
                 aria-expanded={tierOpen}
                 aria-label="Choose model tier"
                 onClick={() => { setTierOpen(o => !o); setPostureOpen(false); setSkillOpen(false); setModeOpen(false); if (!tierOpen) setTierQuery(''); }}
-                className={`inline-flex h-7 min-w-0 items-center gap-1 rounded-full border px-2 transition ${
+                className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2 transition ${
                   TIER_BUTTON_TONE[isRoutingTierId(effectiveTierId) ? effectiveTierId : 'cloud'] ?? TIER_BUTTON_TONE.auto
                 }`}
               >
                 <Icon.cpu className="size-3 shrink-0 text-(--color-status-info)" />
-                <span className="text-text-muted @max-[740px]:hidden">Run on</span>
-                <span className="@max-[680px]:max-w-[7ch] max-w-[11ch] truncate text-text-primary">{triggerLabel}</span>
+                <span className="hidden @[741px]:inline text-text-muted">Run on</span>
+                <span className="hidden @[521px]:inline max-w-[11ch] truncate text-text-primary">{triggerLabel}</span>
                 <Icon.chevR className="size-2.5 shrink-0 text-text-muted rotate-90" />
               </button>
             </Tooltip>
@@ -1596,16 +1610,17 @@ export function Loquela({
                 aria-expanded={modeOpen}
                 aria-label="Choose send mode"
                 onClick={() => { setModeOpen(o => !o); setPostureOpen(false); setTierOpen(false); setSkillOpen(false); }}
-                className={`inline-flex h-7 items-center gap-1 rounded-full border px-2 transition ${SEND_MODE_TONE[executionMode]}`}
+                className={`relative inline-flex h-7 items-center gap-1 rounded-full border px-2 transition ${SEND_MODE_TONE[executionMode]}`}
               >
                 <Icon.bolt className="size-3 shrink-0" />
-                <span className="@max-[520px]:max-w-[5ch] @max-[680px]:max-w-[7ch] max-w-[10ch] truncate">{SEND_MODES.find(m => m.id === executionMode)?.label}</span>
+                <span aria-hidden="true">{executionMode === 'chat' ? 'Chat' : executionMode === 'task' ? 'Task' : 'Plan'}</span>
+                <span className="sr-only">{SEND_MODES.find(m => m.id === executionMode)?.label}</span>
                 <Icon.chevR className="size-2.5 shrink-0 text-text-muted rotate-90" />
               </button>
             </Tooltip>
             <Popover open={modeOpen}>
               {SEND_MODES.map(m => (
-                <button key={m.id} type="button" aria-label={`Set send mode: ${m.label}`} onClick={() => { setExecutionMode(m.id); setModeOpen(false); syncSessionPosture({ execution_mode: m.id }); }} className={`flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left hover:bg-overlay-subtle ${executionMode === m.id ? "bg-overlay-subtle" : ""}`}>
+                <button key={m.id} type="button" aria-label={`Set send mode: ${m.label}`} onClick={() => { setExecutionMode(m.id); setModeOpen(false); syncSessionPosture({ execution_mode: m.id }); }} className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-overlay-subtle ${executionMode === m.id ? "bg-overlay-subtle" : ""}`}>
                   <div className="flex-1">
                     <div className="text-[11px] text-text-primary">{m.label}</div>
                     <div className="font-mono text-[11px] text-text-muted">{m.hint}</div>
@@ -1618,7 +1633,7 @@ export function Loquela({
           {executionMode === 'task' && (
             <span
               aria-label="Interaction mode"
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-border-subtle bg-overlay-subtle px-2 text-text-secondary"
+              className="inline-flex h-7 items-center gap-1 rounded-lg border border-border-subtle bg-overlay-subtle px-2 text-text-secondary"
             >
               {mode === 'verify' ? 'Verify' : 'Act'}
             </span>
@@ -1629,7 +1644,7 @@ export function Loquela({
             data-loquela-toolbar-item="true"
             onClick={() => setPostureOpen((o) => !o)}
             title="Active @kb retrieval scope (click to configure in Posture & Routing, or Alt+K to cycle)"
-            className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-1.5 font-mono text-[11px] transition ${KB_SCOPE_TONE[kbScope]}`}
+            className={`hidden @[541px]:inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-1.5 font-mono text-[11px] transition ${KB_SCOPE_TONE[kbScope]}`}
           >
             <span>@kb:{kbScope}</span>
           </button>
@@ -1640,7 +1655,7 @@ export function Loquela({
               data-testid="loquela-compact-context-chip"
               onClick={() => void onSlashCommand?.('/compact', { setText })}
               title="Summarize and compact context window to save ~60–80% tokens on subsequent turns"
-              className="@max-[820px]:hidden inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-(--color-status-pass)/35 bg-(--color-status-pass)/10 px-2 font-mono text-[11px] text-(--color-status-pass) hover:bg-(--color-status-pass)/20"
+              className="hidden @[821px]:inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-(--color-status-pass)/35 bg-(--color-status-pass)/10 px-2 font-mono text-[11px] text-(--color-status-pass) hover:bg-(--color-status-pass)/20"
             >
               Compact Context (~{Math.round(Math.max(tokens, contextTokens) / 1000)}k tok)
             </button>
