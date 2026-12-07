@@ -89,7 +89,10 @@ pub struct Session {
     open_id: Option<BlockId>,
     saw_prompt_start: bool,
     prompt_ready: bool,
+    saw_prompt_ready_for_open: bool,
+    saw_preexec_ever: bool,
     in_exec: bool,
+    pre_exec_output: String,
     cwd: Option<String>,
     git_branch: Option<String>,
     control_epoch: u64,
@@ -115,7 +118,10 @@ impl Session {
             open_id: None,
             saw_prompt_start: false,
             prompt_ready: false,
+            saw_prompt_ready_for_open: false,
+            saw_preexec_ever: false,
             in_exec: false,
+            pre_exec_output: String::new(),
             cwd: None,
             git_branch: None,
             control_epoch: 0,
@@ -279,8 +285,10 @@ impl Session {
         self.blocks.push(block);
         self.open_id = Some(id);
         self.saw_prompt_start = false;
+        self.saw_prompt_ready_for_open = self.prompt_ready;
         self.prompt_ready = false;
         self.in_exec = false;
+        self.pre_exec_output.clear();
         let _ = self.tx.send(ev);
         id
     }
@@ -289,6 +297,8 @@ impl Session {
     pub fn finish_open_block_on_eof(&mut self, exit_code: i32) {
         self.in_exec = false;
         self.prompt_ready = false;
+        self.saw_prompt_ready_for_open = false;
+        self.pre_exec_output.clear();
         if let Some(id) = self.open_id.take() {
             let ev = if let Some(b) = self.blocks.iter_mut().find(|b| b.id == id) {
                 b.finish(exit_code);
@@ -312,6 +322,8 @@ impl Session {
     pub fn cancel_open_block(&mut self) {
         self.in_exec = false;
         self.prompt_ready = false;
+        self.saw_prompt_ready_for_open = false;
+        self.pre_exec_output.clear();
         if let Some(id) = self.open_id.take() {
             let ev = if let Some(b) = self.blocks.iter_mut().find(|b| b.id == id) {
                 b.cancel();
@@ -578,20 +590,50 @@ impl Session {
                         }
                     };
                     let _ = self.tx.send(ev);
+                } else if self.saw_prompt_ready_for_open
+                    && !self.saw_preexec_ever
+                    && !self.pre_exec_output.trim().is_empty()
+                    && let Some(id) = self.open_id.take()
+                {
+                    // Fallback for shells/headless ConPTY where preexec (`633;E`/`633;C`) and
+                    // `633;D` were skipped, yet the command produced output and returned to prompt.
+                    self.saw_prompt_ready_for_open = false;
+                    let buffered = std::mem::take(&mut self.pre_exec_output);
+                    let chunk = OutputChunk::text(Stream::Stdout, buffered);
+                    let ev = if let Some(b) = self.blocks.iter_mut().find(|b| b.id == id) {
+                        b.push(chunk.clone());
+                        let _ = self.tx.send(SessionEvent::OutputAppended { id, chunk });
+                        b.finish(0);
+                        Self::closed_event_for(b)
+                    } else {
+                        let _ = self.tx.send(SessionEvent::OutputAppended { id, chunk });
+                        SessionEvent::BlockClosed {
+                            id,
+                            exit_code: Some(0),
+                            status: Some(BlockStatus::Ok),
+                        }
+                    };
+                    let _ = self.tx.send(ev);
                 }
+                self.pre_exec_output.clear();
                 self.in_exec = false;
                 self.saw_prompt_start = true;
+                self.prompt_ready = false;
             }
             Osc633Event::PromptEnd => {
                 if self.vt_shadow.is_alt_screen() {
                     return;
                 }
                 self.prompt_ready = true;
+                if self.open_id.is_some() {
+                    self.saw_prompt_ready_for_open = true;
+                }
             }
             Osc633Event::CommandLine(cmd) => {
                 if self.vt_shadow.is_alt_screen() {
                     return;
                 }
+                self.saw_preexec_ever = true;
                 self.saw_prompt_start = false;
                 self.prompt_ready = false;
                 if let Some(id) = self.open_id {
@@ -617,6 +659,8 @@ impl Session {
                 if self.vt_shadow.is_alt_screen() {
                     return;
                 }
+                self.saw_preexec_ever = true;
+                self.pre_exec_output.clear();
                 self.saw_prompt_start = false;
                 self.prompt_ready = false;
                 self.in_exec = true;
@@ -639,21 +683,42 @@ impl Session {
                 // Append only primary-screen bytes emitted during command execution (`633;C` .. `633;D`)
                 // so kernel TTY echo before `633;C` and full-screen TUI redraws inside `alt_screen`
                 // (including entry/exit/single-chunk frames) never pollute Block::plain_output().
+                // When an open PTY block has not yet seen `633;C` and we are not rendering a
+                // prompt (`633;A` .. `633;B`), keep a bounded buffer so a headless shell that skips
+                // `633;E`/`633;C`/`633;D` still closes with its output on the next `633;A`.
                 if !primary_text.is_empty()
-                    && self.in_exec
                     && let Some(id) = self.open_id
                 {
-                    let chunk = OutputChunk::text(Stream::Stdout, primary_text);
-                    if let Some(b) = self.blocks.iter_mut().find(|b| b.id == id) {
-                        b.push(chunk.clone());
+                    if self.in_exec {
+                        let chunk = OutputChunk::text(Stream::Stdout, primary_text);
+                        if let Some(b) = self.blocks.iter_mut().find(|b| b.id == id) {
+                            b.push(chunk.clone());
+                        }
+                        let _ = self.tx.send(SessionEvent::OutputAppended { id, chunk });
+                    } else if !(self.saw_prompt_start && !self.prompt_ready) {
+                        let remaining = self
+                            .max_block_bytes
+                            .saturating_sub(self.pre_exec_output.len());
+                        if remaining > 0 {
+                            if primary_text.len() <= remaining {
+                                self.pre_exec_output.push_str(&primary_text);
+                            } else {
+                                let mut end = remaining;
+                                while end > 0 && !primary_text.is_char_boundary(end) {
+                                    end -= 1;
+                                }
+                                self.pre_exec_output.push_str(&primary_text[..end]);
+                            }
+                        }
                     }
-                    let _ = self.tx.send(SessionEvent::OutputAppended { id, chunk });
                 }
             }
             Osc633Event::Exit(code) => {
                 if self.vt_shadow.is_alt_screen() {
                     return;
                 }
+                self.pre_exec_output.clear();
+                self.saw_prompt_ready_for_open = false;
                 self.in_exec = false;
                 self.prompt_ready = false;
                 if let Some(id) = self.open_id.take() {
@@ -769,5 +834,54 @@ mod tests {
         }
         assert!(saw_opened, "expected a BlockOpened event");
         assert!(saw_closed, "expected a BlockClosed event");
+    }
+
+    #[test]
+    fn prompt_start_closes_open_pty_block_with_buffered_output_when_preexec_skipped() {
+        let mut session = Session::new("pwsh-fallback");
+        session.on_pty_bytes(b"\x1b]633;A\x07PS > \x1b]633;B\x07");
+        assert!(session.is_at_prompt());
+
+        let bid = session.begin_pty_submission("echo real-terminal-ok".into(), BlockOrigin::User);
+        assert_eq!(session.open_block_id(), Some(bid));
+        assert!(!session.is_at_prompt());
+
+        // Simulate headless ConPTY / missing PSReadLine where 633;E/633;C/633;D are skipped
+        // and output arrives directly followed by the next prompt's 633;A / 633;B.
+        session.on_pty_bytes(b"real-terminal-ok\r\n");
+        assert_eq!(session.open_block_id(), Some(bid));
+
+        session.on_pty_bytes(b"\x1b]633;A\x07PS > \x1b]633;B\x07");
+        assert_eq!(session.open_block_id(), None);
+        assert!(session.is_at_prompt());
+
+        let block = session.blocks().iter().find(|b| b.id == bid).unwrap();
+        assert_eq!(block.status, BlockStatus::Ok);
+        assert_eq!(block.exit_code, Some(0));
+        assert!(
+            block.plain_output().contains("real-terminal-ok"),
+            "fallback output missing: {:?}",
+            block.plain_output()
+        );
+    }
+
+    #[test]
+    fn preexec_discards_pre_exec_echo_and_spurious_prompt_does_not_close_empty_block() {
+        let mut session = Session::new("spurious-prompt");
+        let bid = session.begin_pty_submission("echo ok".into(), BlockOrigin::User);
+
+        // A prompt rendered before preexec (e.g. host entering interactive loop) has no
+        // command output and must leave the block open; prompt text must not leak in.
+        session.on_pty_bytes(b"\x1b]633;A\x07PS > \x1b]633;B\x07");
+        assert_eq!(session.open_block_id(), Some(bid));
+
+        // Kernel TTY echo before 633;C is discarded once 633;C arrives.
+        session.on_pty_bytes(b"echo ok\r\n");
+        session.on_pty_bytes(b"\x1b]633;E;echo ok\x07\x1b]633;C\x07ok\n\x1b]633;D;0\x07");
+
+        assert_eq!(session.open_block_id(), None);
+        let block = session.blocks().iter().find(|b| b.id == bid).unwrap();
+        assert_eq!(block.status, BlockStatus::Ok);
+        assert_eq!(block.plain_output(), "ok\n");
     }
 }
