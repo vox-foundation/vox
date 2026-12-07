@@ -3,7 +3,7 @@ use std::time::Duration;
 use serde_json::json;
 use vox_account::{
     AccountError, AccountManager, AuthProviderKind, EmailRelayConfig, EmailRelayProvider,
-    MemorySessionStore, SessionStatus, VoxAuthProvider, available_auth_providers,
+    MemorySessionStore, SessionStatus, VoxAuthProvider, available_auth_providers_with,
 };
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -157,9 +157,15 @@ async fn unconfigured_email_relay_returns_provider_not_configured_and_is_hidden_
         .is_none()
     {
         assert!(
-            !available_auth_providers()
-                .iter()
-                .any(|p| p.id == "email_relay"),
+            !available_auth_providers_with(|id| {
+                vox_secrets::resolve_env_only(id)
+                    .expose()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+            })
+            .iter()
+            .any(|p| p.id == "email_relay"),
             "email_relay must be omitted when VOX_AUTH_RELAY_URL is not configured"
         );
     }

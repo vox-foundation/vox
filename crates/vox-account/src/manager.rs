@@ -9,7 +9,7 @@ use crate::model::{
     AccountId, AccountIndex, AccountRecord, AuthProviderKind, NewAccountParams, SessionStatus,
     SessionTokens, generate_telemetry_subject_id, is_valid_telemetry_subject_id,
 };
-use crate::oauth::OAuthSignInOutcome;
+use crate::oauth::{OAuthSignInOutcome, validate_remote_or_loopback_http_url};
 use crate::prefs::AccountPrefsStore;
 use crate::provider::LocalOfflineProvider;
 use crate::refresh::{CrossProcessRefreshLock, in_process_refresh_mutex};
@@ -290,13 +290,16 @@ impl<S: SessionSecretStore> AccountManager<S> {
         });
 
         let record = if let Some(pos) = existing_pos {
+            let rec_id = index.accounts[pos].id.clone();
+            let resolved_handle =
+                resolve_unique_handle(&index.accounts, Some(pos), &rec_id, outcome.handle);
             let rec = &mut index.accounts[pos];
             rec.display_name = outcome.display_name;
             if outcome.email.is_some() {
                 rec.email = outcome.email;
             }
-            if outcome.handle.is_some() {
-                rec.handle = outcome.handle;
+            if resolved_handle.is_some() {
+                rec.handle = resolved_handle;
             }
             if outcome.avatar_url.is_some() {
                 rec.avatar_url = outcome.avatar_url;
@@ -312,17 +315,7 @@ impl<S: SessionSecretStore> AccountManager<S> {
             std::fs::create_dir_all(&dir)?;
             self.secret_store.store_session(&id, &outcome.tokens)?;
 
-            let unique_handle = outcome.handle.and_then(|h| {
-                let candidate = h.trim().to_string();
-                if candidate.is_empty() {
-                    return None;
-                }
-                if find_account(&index.accounts, &candidate).is_some() {
-                    Some(format!("{candidate}-{}", &id.as_str()[4..8]))
-                } else {
-                    Some(candidate)
-                }
-            });
+            let unique_handle = resolve_unique_handle(&index.accounts, None, &id, outcome.handle);
 
             let rec = AccountRecord {
                 id: id.clone(),
@@ -455,7 +448,19 @@ impl<S: SessionSecretStore> AccountManager<S> {
                 if rotated.refresh_token.is_none() {
                     rotated.refresh_token = Some(refresh_token);
                 }
-                self.secret_store.store_session(&parsed, &rotated)?;
+                {
+                    let _guard = self
+                        .lock
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    if self.secret_store.load_session(&parsed)?.is_none() {
+                        return Err(AccountError::ReauthRequired {
+                            account_id: account_id.to_string(),
+                            reason: "session signed out during token refresh".to_string(),
+                        });
+                    }
+                    self.secret_store.store_session(&parsed, &rotated)?;
+                }
                 let _ = self.mark_reauth_required(account_id, false);
                 Ok(rotated)
             }
@@ -538,10 +543,27 @@ impl<S: SessionSecretStore> AccountManager<S> {
         Ok(removed)
     }
 
+    /// Delete all pending `.json` files across every registered account's telemetry spool
+    /// (plus an optional shared spool root such as CLI/repo queue).
+    pub fn purge_all_accounts_telemetry_spools(
+        &self,
+        shared_spool_root: Option<&Path>,
+    ) -> Result<usize, AccountError> {
+        let accounts = self.list_accounts()?;
+        let mut removed = 0usize;
+        for acc in accounts {
+            removed += self.purge_account_telemetry_spool(acc.id.as_str(), None)?;
+        }
+        if let Some(shared) = shared_spool_root {
+            removed += purge_pending_dir(&shared.join("pending"))?;
+        }
+        Ok(removed)
+    }
+
     /// Enable or disable per-account pseudonymous telemetry attribution (`TELEM-02`, `TELEM-03`).
     ///
     /// Enabling generates a random `tsub_<32hex>` ID if absent; disabling clears opt-in and
-    /// purges pending telemetry spool files for this account.
+    /// `telemetry_subject_id`, and purges pending telemetry spool files for this account.
     pub fn set_account_telemetry_opt_in(
         &self,
         id: &str,
@@ -561,13 +583,16 @@ impl<S: SessionSecretStore> AccountManager<S> {
                 .find(|a| a.id == parsed)
                 .ok_or_else(|| AccountError::NotFound(id.to_string()))?;
             rec.telemetry_attribution_enabled = enabled;
-            if enabled
-                && rec
+            if enabled {
+                if rec
                     .telemetry_subject_id
                     .as_deref()
                     .is_none_or(|s| !is_valid_telemetry_subject_id(s))
-            {
-                rec.telemetry_subject_id = Some(generate_telemetry_subject_id());
+                {
+                    rec.telemetry_subject_id = Some(generate_telemetry_subject_id());
+                }
+            } else {
+                rec.telemetry_subject_id = None;
             }
             let cloned = rec.clone();
             self.save_index_atomic_unlocked(&index)?;
@@ -640,6 +665,18 @@ impl<S: SessionSecretStore> AccountManager<S> {
         endpoint_url: Option<String>,
     ) -> Result<AccountRecord, AccountError> {
         let parsed = AccountId::parse(id)?;
+        let validated_endpoint = match endpoint_url {
+            Some(ep) => {
+                let trimmed = ep.trim().trim_end_matches('/').to_string();
+                if trimmed.is_empty() {
+                    Some(None)
+                } else {
+                    validate_remote_or_loopback_http_url(&trimmed)?;
+                    Some(Some(trimmed))
+                }
+            }
+            None => None,
+        };
         let _guard = self
             .lock
             .lock()
@@ -651,9 +688,8 @@ impl<S: SessionSecretStore> AccountManager<S> {
             .find(|a| a.id == parsed)
             .ok_or_else(|| AccountError::NotFound(id.to_string()))?;
         rec.sync_enabled = enabled;
-        if let Some(ep) = endpoint_url {
-            let trimmed = ep.trim().trim_end_matches('/').to_string();
-            rec.sync_endpoint_url = (!trimmed.is_empty()).then_some(trimmed);
+        if let Some(ep) = validated_endpoint {
+            rec.sync_endpoint_url = ep;
         }
         let cloned = rec.clone();
         self.save_index_atomic_unlocked(&index)?;
@@ -738,6 +774,7 @@ impl<S: SessionSecretStore> AccountManager<S> {
         };
 
         let url = format!("{}/v1/sync/outbox", base_url.trim_end_matches('/'));
+        validate_remote_or_loopback_http_url(&url)?;
         let client = vox_http_client::client();
         let mut delivered = 0usize;
         let mut remaining = 0usize;
@@ -747,9 +784,10 @@ impl<S: SessionSecretStore> AccountManager<S> {
             let env: SyncOutboxEnvelope = serde_json::from_str(&raw)
                 .map_err(|e| AccountError::Serialize(format!("decode sync envelope: {e}")))?;
             let mut req = client.post(&url).json(&env);
-            if let Some(tok) = bearer_token.filter(|s| !s.trim().is_empty())
-                && let Ok(auth) = vox_http_client::bearer_auth_header(tok)
-            {
+            if let Some(tok) = bearer_token.filter(|s| !s.trim().is_empty()) {
+                let auth = vox_http_client::bearer_auth_header(tok).map_err(|e| {
+                    AccountError::OAuth(format!("invalid sync bearer token header: {e}"))
+                })?;
                 req = req.header(reqwest::header::AUTHORIZATION, auth);
             }
             let resp = req
@@ -757,7 +795,14 @@ impl<S: SessionSecretStore> AccountManager<S> {
                 .await
                 .map_err(|e| AccountError::OAuth(format!("sync outbox delivery failed: {e}")))?;
             if resp.status().is_success() {
-                let _ = std::fs::remove_file(&path);
+                if let Err(err) = std::fs::remove_file(&path) {
+                    tracing::warn!(
+                        target: "vox_account::sync",
+                        path = %path.display(),
+                        error = %err,
+                        "failed to remove delivered sync outbox envelope"
+                    );
+                }
                 delivered += 1;
             } else {
                 remaining += 1;
@@ -793,10 +838,34 @@ impl<S: SessionSecretStore> AccountManager<S> {
         }
         let body = toml::to_string_pretty(index)
             .map_err(|e| AccountError::Serialize(format!("encode accounts index: {e}")))?;
-        let tmp = path.with_extension(format!("toml.tmp.{}", std::process::id()));
+        let tmp = path.with_extension(format!("toml.tmp.{}", uuid::Uuid::new_v4()));
         std::fs::write(&tmp, body)?;
         std::fs::rename(&tmp, &path)?;
         Ok(())
+    }
+}
+
+fn resolve_unique_handle(
+    accounts: &[AccountRecord],
+    exclude_pos: Option<usize>,
+    id: &AccountId,
+    raw_handle: Option<String>,
+) -> Option<String> {
+    let candidate = raw_handle
+        .map(|h| h.trim().to_string())
+        .filter(|s| !s.is_empty())?;
+    let collides = accounts.iter().enumerate().any(|(idx, a)| {
+        Some(idx) != exclude_pos
+            && (a.id.as_str() == candidate
+                || a.handle
+                    .as_deref()
+                    .is_some_and(|h| h.eq_ignore_ascii_case(&candidate)))
+    });
+    if collides {
+        let suffix = id.as_str().get(4..8).unwrap_or(id.as_str());
+        Some(format!("{candidate}-{suffix}"))
+    } else {
+        Some(candidate)
     }
 }
 

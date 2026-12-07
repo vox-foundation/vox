@@ -101,32 +101,39 @@ async fn google_loopback_pkce_happy_path_state_check_and_revoke() {
         SessionStatus::Active
     );
 
-    // State mismatch must be rejected
+    // State mismatch must be rejected with HTTP 400 without allowing sign-in completion
+    let (bad_status_tx, bad_status_rx) = tokio::sync::oneshot::channel();
     let mismatch = provider
         .sign_in_loopback(
-            |auth_url| {
+            move |auth_url| {
                 let parsed = url::Url::parse(auth_url).unwrap();
                 let params: std::collections::HashMap<_, _> = parsed.query_pairs().collect();
                 let redirect_uri = params.get("redirect_uri").unwrap().to_string();
+                let tx = std::sync::Mutex::new(Some(bad_status_tx));
                 tokio::spawn(async move {
                     let cb = format!("{redirect_uri}?code=evil&state=wrong_state");
-                    let _ = reqwest::Client::builder()
+                    let resp = reqwest::Client::builder()
                         .no_proxy()
                         .build()
                         .unwrap()
                         .get(cb)
                         .send()
-                        .await;
+                        .await
+                        .unwrap();
+                    if let Some(sender) = tx.lock().unwrap().take() {
+                        let _ = sender.send(resp.status().as_u16());
+                    }
                 });
                 Ok(())
             },
-            Duration::from_secs(5),
+            Duration::from_millis(250),
         )
         .await
         .unwrap_err();
+    assert_eq!(bad_status_rx.await.unwrap(), 400);
     assert!(
-        mismatch.to_string().contains("state mismatch"),
-        "got {mismatch}"
+        matches!(mismatch, AccountError::OAuth(_)),
+        "unexpected error on rejected state mismatch: {mismatch}"
     );
 
     // Revoke + sign out

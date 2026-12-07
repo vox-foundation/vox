@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   voxTransport,
   type TelemetryAccountStateDto,
@@ -16,19 +16,24 @@ interface TelemetryAccountCardProps {
 export function TelemetryAccountCard({ pushToast, onConsentSynced }: TelemetryAccountCardProps) {
   const [state, setState] = useState<TelemetryAccountStateDto | null>(null);
   const [preview, setPreview] = useState<TelemetryPreviewDto | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const onConsentSyncedRef = useRef(onConsentSynced);
+  onConsentSyncedRef.current = onConsentSynced;
 
   const loadState = useCallback(async () => {
     try {
       const next = await voxTransport.getAccountTelemetryState();
       if (next && typeof next.account_id === 'string') {
         setState(next);
-        onConsentSynced?.(next.consent_state);
+        setLoadError(null);
+        onConsentSyncedRef.current?.(next.consent_state);
       }
-    } catch {
-      // Narrow tests / daemonless contexts may omit get_account_telemetry_state
+    } catch (err) {
+      setLoadError(sanitizeErrorForToast(err));
     }
-  }, [onConsentSynced]);
+  }, []);
 
   useEffect(() => {
     void loadState();
@@ -106,7 +111,26 @@ export function TelemetryAccountCard({ pushToast, onConsentSynced }: TelemetryAc
     }
   };
 
-  if (!state) return null;
+  if (!state) {
+    if (!loadError) return null;
+    return (
+      <div
+        role="alert"
+        data-testid="telemetry-account-error"
+        className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle bg-overlay-subtle p-3 text-xs text-text-secondary"
+      >
+        <span>Unable to load account telemetry state: {loadError}</span>
+        <button
+          type="button"
+          onClick={() => void loadState()}
+          data-testid="telemetry-account-retry"
+          className="rounded-lg border border-border-subtle bg-bg-base px-2.5 py-1 text-xs text-text-primary hover:bg-bg-surface"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div

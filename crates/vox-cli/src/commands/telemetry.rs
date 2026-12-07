@@ -180,16 +180,14 @@ pub async fn run(cmd: TelemetryCmd) -> Result<()> {
             }
             ConsentAction::Deny => {
                 set_remote_consent(ConsentState::Denied);
-                let spool_root = telemetry_spool::spool_root();
-                let mut purged = telemetry_spool::purge_pending(&spool_root).unwrap_or(0);
-                if let Ok(mgr) =
-                    vox_account::AccountManager::<vox_account::ClavisSessionStore>::open_default()
-                    && let Ok(active) = mgr.active_account()
-                {
-                    purged += mgr
-                        .purge_account_telemetry_spool(active.id.as_str(), None)
-                        .unwrap_or(0);
-                }
+                let shared = telemetry_spool::spool_root();
+                let purged =
+                    match vox_account::AccountManager::<vox_account::ClavisSessionStore>::open_default() {
+                        Ok(mgr) => mgr
+                            .purge_all_accounts_telemetry_spools(Some(&shared))
+                            .unwrap_or_else(|_| telemetry_spool::purge_pending(&shared).unwrap_or(0)),
+                        Err(_) => telemetry_spool::purge_pending(&shared).unwrap_or(0),
+                    };
                 println!("Remote telemetry upload: DISABLED");
                 println!("Purged {purged} pending telemetry payload(s) from the local spool.");
                 println!("To opt in at any time: vox telemetry consent grant");
@@ -304,7 +302,8 @@ pub async fn run(cmd: TelemetryCmd) -> Result<()> {
             dry_run,
             url,
         } => {
-            let root = resolve_spool(spool);
+            let custom_spool = spool.is_some();
+            let shared_root = resolve_spool(spool);
             let url_str = if let Some(u) = url.filter(|s| !s.trim().is_empty()) {
                 u
             } else {
@@ -317,9 +316,40 @@ pub async fn run(cmd: TelemetryCmd) -> Result<()> {
                 vox_secrets::resolve_secret(vox_secrets::SecretId::VoxTelemetryUploadToken)
                     .expose()
                     .map(str::to_owned);
-            let (ok, fail) =
-                telemetry_spool::upload_pending(&root, url_str.trim(), bearer.as_deref(), dry_run)
-                    .await?;
+            let mgr =
+                vox_account::AccountManager::<vox_account::ClavisSessionStore>::open_default().ok();
+            let account_subject_id = mgr
+                .as_ref()
+                .and_then(|m| m.active_telemetry_subject_id(None));
+            let mut ok = 0usize;
+            let mut fail = 0usize;
+            if !custom_spool
+                && let Some(ref m) = mgr
+                && let Ok(active) = m.active_account()
+                && let Ok(acc_spool) = m.account_telemetry_spool_dir(active.id.as_str())
+                && acc_spool != shared_root
+            {
+                let (a_ok, a_fail) = telemetry_spool::upload_pending_with_account(
+                    &acc_spool,
+                    url_str.trim(),
+                    bearer.as_deref(),
+                    account_subject_id.as_deref(),
+                    dry_run,
+                )
+                .await?;
+                ok += a_ok;
+                fail += a_fail;
+            }
+            let (s_ok, s_fail) = telemetry_spool::upload_pending_with_account(
+                &shared_root,
+                url_str.trim(),
+                bearer.as_deref(),
+                account_subject_id.as_deref(),
+                dry_run,
+            )
+            .await?;
+            ok += s_ok;
+            fail += s_fail;
             if fail > 0 {
                 anyhow::bail!("upload: {ok} ok, {fail} failed (see logs)");
             }

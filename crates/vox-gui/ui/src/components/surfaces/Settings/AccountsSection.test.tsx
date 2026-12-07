@@ -152,18 +152,23 @@ describe('AccountsSection (SURF-01 / AUTH-03)', () => {
       expect(screen.getByTestId('accounts-active-name').textContent).toBe('Work');
     });
 
-    fireEvent.click(screen.getByTestId('accounts-signout-active'));
-    await waitFor(() => {
-      expect(invokeMock).toHaveBeenCalledWith('sign_out_account', {
-        accountId: 'acc_work',
-        all: false,
-      });
-    });
+    expect(screen.getByTestId('accounts-provider-github')).toHaveTextContent(
+      'GitHub (System Browser PKCE)',
+    );
+    expect(screen.queryByTestId('accounts-signout-active')).toBeNull();
 
     fireEvent.click(screen.getByTestId('accounts-provider-google'));
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith('start_oauth_sign_in', { provider: 'google' });
       expect(screen.getByTestId('accounts-active-name').textContent).toBe('Ada Lovelace');
+    });
+
+    fireEvent.click(screen.getByTestId('accounts-signout-active'));
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith('sign_out_account', {
+        accountId: 'acc_google_1',
+        all: false,
+      });
     });
 
     fireEvent.click(screen.getByTestId('accounts-signout-all'));
@@ -201,6 +206,45 @@ describe('AccountsSection (SURF-01 / AUTH-03)', () => {
         code: '123456',
       });
       expect(screen.getByTestId('accounts-active-name').textContent).toBe('grace');
+    });
+  });
+
+  it('offers re-authentication action for email_relay accounts when session expires', async () => {
+    emailRelayConfigured = true;
+    const defaultImpl = invokeMock.getMockImplementation()!;
+    invokeMock.mockImplementation((cmd: string, args?: Record<string, unknown>) => {
+      if (cmd === 'list_accounts') {
+        return Promise.resolve({
+          active_account_id: 'acc_email_expired',
+          accounts: [
+            {
+              id: 'acc_email_expired',
+              provider: 'email_relay',
+              display_name: 'grace',
+              handle: 'grace',
+              email: 'grace@example.com',
+              in_place_db: false,
+              has_session: true,
+              session_status: 'expired',
+              active: true,
+              db_path: '/tmp/accounts/acc_email_expired/vox.db',
+            },
+          ],
+        });
+      }
+      return defaultImpl(cmd, args);
+    });
+
+    const pushToast = vi.fn();
+    render(<AccountsSection pushToast={pushToast} />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('accounts-reauth-banner')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId('accounts-reauth-action'));
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith('start_email_otp', { email: 'grace@example.com' });
+      expect(screen.getByTestId('accounts-email-otp-input')).toBeInTheDocument();
     });
   });
 });

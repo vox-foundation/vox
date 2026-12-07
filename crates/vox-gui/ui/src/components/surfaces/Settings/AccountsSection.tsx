@@ -35,6 +35,42 @@ export function AccountsSection({ pushToast }: AccountsSectionProps) {
   const emailProviderConfigured = Boolean(
     providers.find(p => p.id === 'email_relay')?.configured,
   );
+  const isLocalOfflineOnly =
+    activeAccount.provider === 'local_offline' && !activeAccount.has_session;
+  const needsReauth =
+    activeAccount.session_status === 'needs_reauth' ||
+    activeAccount.session_status === 'revoked' ||
+    activeAccount.session_status === 'expired';
+
+  const handleEmailReauth = async () => {
+    const targetEmail = (activeAccount.email ?? relayEmail).trim();
+    if (!targetEmail) {
+      document.querySelector<HTMLInputElement>('[data-testid="accounts-email-input"]')?.focus();
+      pushToast({
+        tone: 'info',
+        title: 'Email required',
+        body: 'Enter your email address below to re-authenticate.',
+        cause: 'validation',
+      });
+      return;
+    }
+    setRelayEmail(targetEmail);
+    setBusy(true);
+    try {
+      const challenge = await startEmailOtp(targetEmail);
+      setEmailChallenge(challenge);
+      pushToast({ tone: 'ok', title: 'Verification code sent', body: targetEmail, cause: 'backend-ok' });
+    } catch (err) {
+      pushToast({
+        tone: 'warn',
+        title: 'Email code request failed',
+        body: sanitizeErrorForToast(err),
+        cause: 'backend-error',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleSendEmailOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -211,7 +247,7 @@ export function AccountsSection({ pushToast }: AccountsSectionProps) {
               {activeAccount.handle ? ` · @${activeAccount.handle}` : ''}
               {activeAccount.email ? ` · ${activeAccount.email}` : ''}
             </div>
-            {activeAccount.session_status === 'needs_reauth' && (
+            {needsReauth && (
               <div
                 role="alert"
                 data-testid="accounts-reauth-banner"
@@ -231,19 +267,32 @@ export function AccountsSection({ pushToast }: AccountsSectionProps) {
                     Re-authenticate
                   </button>
                 )}
+                {activeAccount.provider === 'email_relay' && emailProviderConfigured && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    data-testid="accounts-reauth-action"
+                    onClick={() => void handleEmailReauth()}
+                    className="shrink-0 rounded border border-brass/60 bg-brass/20 px-2 py-0.5 text-[10px] font-semibold hover:bg-brass/30 disabled:opacity-50"
+                  >
+                    Re-authenticate
+                  </button>
+                )}
               </div>
             )}
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              data-testid="accounts-signout-active"
-              onClick={() => void handleSignOut(activeAccount.id, false)}
-              className="rounded-lg border border-border-subtle bg-bg-surface px-3 py-1.5 text-xs text-text-secondary hover:bg-overlay-subtle disabled:opacity-50"
-            >
-              Sign out
-            </button>
+            {!isLocalOfflineOnly && (
+              <button
+                type="button"
+                disabled={busy}
+                data-testid="accounts-signout-active"
+                onClick={() => void handleSignOut(activeAccount.id, false)}
+                className="rounded-lg border border-border-subtle bg-bg-surface px-3 py-1.5 text-xs text-text-secondary hover:bg-overlay-subtle disabled:opacity-50"
+              >
+                Sign out
+              </button>
+            )}
             <button
               type="button"
               disabled={busy}
@@ -350,7 +399,7 @@ export function AccountsSection({ pushToast }: AccountsSectionProps) {
           {(['google', 'github'] as const).map(providerId => {
             const desc = providers.find(p => p.id === providerId);
             const configured = desc?.configured ?? false;
-            const title = providerId === 'google' ? 'Google (System Browser PKCE)' : 'GitHub (Browser PKCE / Device)';
+            const title = providerId === 'google' ? 'Google (System Browser PKCE)' : 'GitHub (System Browser PKCE)';
             const note = configured
               ? `Sign in with ${desc?.display_name ?? providerId}`
               : (desc?.hint ?? 'Configure provider Client ID in Clavis.');

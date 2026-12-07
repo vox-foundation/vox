@@ -27,6 +27,7 @@ pub(crate) fn in_process_refresh_mutex(lock_path: &Path) -> Arc<tokio::sync::Mut
 
 pub(crate) struct CrossProcessRefreshLock {
     path: PathBuf,
+    token: String,
 }
 
 impl CrossProcessRefreshLock {
@@ -34,16 +35,24 @@ impl CrossProcessRefreshLock {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
+        let token = format!("pid={};nonce={}", std::process::id(), uuid::Uuid::new_v4());
         let deadline = Instant::now() + LOCK_TIMEOUT;
         loop {
             match OpenOptions::new().write(true).create_new(true).open(&path) {
                 Ok(mut f) => {
-                    let _ = writeln!(f, "pid={}", std::process::id());
-                    return Ok(Self { path });
+                    if let Err(e) = f.write_all(token.as_bytes()).and_then(|()| f.flush()) {
+                        let _ = std::fs::remove_file(&path);
+                        return Err(AccountError::Io(e));
+                    }
+                    return Ok(Self { path, token });
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    if is_lock_stale(&path) {
-                        let _ = std::fs::remove_file(&path);
+                    if let Some(stale_token) = read_stale_lock_token(&path) {
+                        if std::fs::read_to_string(&path).ok().as_deref()
+                            == Some(stale_token.as_str())
+                        {
+                            let _ = std::fs::remove_file(&path);
+                        }
                         continue;
                     }
                     if Instant::now() >= deadline {
@@ -59,19 +68,18 @@ impl CrossProcessRefreshLock {
 
 impl Drop for CrossProcessRefreshLock {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
+        if std::fs::read_to_string(&self.path).ok().as_deref() == Some(self.token.as_str()) {
+            let _ = std::fs::remove_file(&self.path);
+        }
     }
 }
 
-fn is_lock_stale(path: &Path) -> bool {
-    let Ok(meta) = std::fs::metadata(path) else {
-        return false;
-    };
-    let Ok(modified) = meta.modified() else {
-        return false;
-    };
-    let Ok(age) = SystemTime::now().duration_since(modified) else {
-        return false;
-    };
-    age >= STALE_LOCK_AGE
+fn read_stale_lock_token(path: &Path) -> Option<String> {
+    let meta = std::fs::metadata(path).ok()?;
+    let modified = meta.modified().ok()?;
+    let age = SystemTime::now().duration_since(modified).ok()?;
+    if age < STALE_LOCK_AGE {
+        return None;
+    }
+    std::fs::read_to_string(path).ok()
 }

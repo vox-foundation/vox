@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { voxTransport, type AccountSummary, type AuthProviderStatus } from '../transport';
 
 export const ACCOUNTS_CHANGED_EVENT = 'vox-accounts-changed';
@@ -49,32 +49,40 @@ export function useAccounts() {
   const [accounts, setAccounts] = useState<AccountSummary[]>([FALLBACK_LOCAL_ACCOUNT]);
   const [providers, setProviders] = useState<AuthProviderStatus[]>(DEFAULT_PROVIDER_STATUSES);
   const [loading, setLoading] = useState(true);
+  const requestSeqRef = useRef(0);
 
   const refresh = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     try {
       const provList = await voxTransport.listAuthProviders();
+      if (seq !== requestSeqRef.current) return;
       if (Array.isArray(provList) && provList.length > 0) {
         setProviders(provList);
       }
     } catch {
       // Narrow tests may omit list_auth_providers mock
     }
+    if (seq !== requestSeqRef.current) return;
 
     try {
       const list = await voxTransport.listAccounts();
+      if (seq !== requestSeqRef.current) return;
       if (list && Array.isArray(list.accounts) && list.accounts.length > 0) {
         setAccounts(list.accounts);
         const active =
           list.accounts.find(a => a.active || a.id === list.active_account_id) ?? list.accounts[0];
         setActiveAccount(active);
+        setLoading(false);
         return;
       }
     } catch {
       // Fallback to getActiveAccount when listAccounts isn't mocked in narrow tests
     }
+    if (seq !== requestSeqRef.current) return;
 
     try {
       const active = await voxTransport.getActiveAccount();
+      if (seq !== requestSeqRef.current) return;
       if (active && active.display_name) {
         setActiveAccount(active);
         setAccounts([active]);
@@ -82,7 +90,9 @@ export function useAccounts() {
     } catch {
       // Keep fallback local profile
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 

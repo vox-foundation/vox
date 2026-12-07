@@ -24,6 +24,7 @@ pub use model::{
 pub use oauth::{
     DeviceCodePrompt, GitHubOAuthConfig, GitHubOAuthProvider, GoogleOAuthConfig,
     GoogleOAuthProvider, OAuthSignInOutcome, available_auth_providers,
+    available_auth_providers_with, validate_remote_or_loopback_http_url,
 };
 pub use prefs::AccountPrefsStore;
 pub use provider::{LocalOfflineProvider, VoxAuthProvider};

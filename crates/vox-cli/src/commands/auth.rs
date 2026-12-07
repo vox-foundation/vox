@@ -7,7 +7,8 @@ use std::time::Duration;
 use vox_account::{
     AccountError, AccountManager, AccountRecord, AuthProviderKind, ClavisSessionStore,
     EmailRelayProvider, GitHubOAuthProvider, GoogleOAuthProvider, NewAccountParams,
-    SessionSecretStore, VoxAuthProvider, available_auth_providers, open_browser,
+    SessionSecretStore, SessionStatus, VoxAuthProvider, available_auth_providers_with,
+    open_browser,
 };
 use vox_identity::storage::{load_identity, save_identity};
 use vox_identity::{NodeIdentity, TrustedNodeRegistry};
@@ -117,9 +118,7 @@ pub async fn run(cmd: AuthCmd) -> Result<()> {
         AuthCmd::Untrust { node_id } => run_untrust(node_id).await,
         AuthCmd::Connect { args } => super::login_shared::run_login(args.into()).await,
         AuthCmd::Login { ref vault, .. }
-            if vault.vault_url.is_some()
-                || vault.vault_token.is_some()
-                || vault.non_interactive =>
+            if vault.vault_url.is_some() || vault.vault_token.is_some() =>
         {
             if let AuthCmd::Login { vault, .. } = cmd {
                 super::login_shared::run_login(vault.into()).await
@@ -263,8 +262,14 @@ pub async fn run(cmd: AuthCmd) -> Result<()> {
         } => {
             let mgr = AccountManager::<ClavisSessionStore>::open_default()
                 .context("open account manager")?;
-            revoke_remote_tokens_best_effort(&mgr, account.as_deref(), all).await;
             let env_override = std::env::var("VOX_ACCOUNT").ok();
+            revoke_remote_tokens_best_effort(
+                &mgr,
+                account.as_deref(),
+                all,
+                env_override.as_deref(),
+            )
+            .await;
             let value = execute_account_cmd(&mgr, &cmd, env_override.as_deref())?;
             if json_flag {
                 println!("{}", serde_json::to_string_pretty(&value)?);
@@ -301,13 +306,25 @@ fn account_to_json<S: SessionSecretStore>(
     rec: &AccountRecord,
     active_id: &str,
 ) -> Value {
-    let has_session = mgr.load_session(&rec.id).ok().flatten().is_some();
-    let session_status = mgr
-        .session_status(rec.id.as_str())
-        .map(|s| s.as_str())
-        .unwrap_or("signed_out");
-    let db_path = mgr
-        .db_path_for(rec.id.as_str())
+    let tokens = mgr.load_session(&rec.id).ok().flatten();
+    let has_session = tokens.is_some();
+    let session_status = if rec.provider == AuthProviderKind::LocalOffline {
+        SessionStatus::LocalOffline
+    } else if rec.reauth_required {
+        SessionStatus::NeedsReauth
+    } else if let Some(ref tok) = tokens {
+        if let Some(exp) = tok.expires_at_unix
+            && exp <= chrono::Utc::now().timestamp()
+            && tok.refresh_token.is_none()
+        {
+            SessionStatus::NeedsReauth
+        } else {
+            SessionStatus::Active
+        }
+    } else {
+        SessionStatus::SignedOut
+    };
+    let db_path = vox_config::account_db_path_in(mgr.data_dir(), rec.id.as_str(), rec.in_place_db)
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default();
     json!({
@@ -318,7 +335,7 @@ fn account_to_json<S: SessionSecretStore>(
         "handle": rec.handle,
         "in_place_db": rec.in_place_db,
         "has_session": has_session,
-        "session_status": session_status,
+        "session_status": session_status.as_str(),
         "active": rec.id.as_str() == active_id,
         "db_path": db_path,
     })
@@ -328,6 +345,7 @@ async fn revoke_remote_tokens_best_effort<S: SessionSecretStore>(
     mgr: &AccountManager<S>,
     account: Option<&str>,
     all: bool,
+    env_override: Option<&str>,
 ) {
     let google = GoogleOAuthProvider::from_clavis();
     let email_relay = EmailRelayProvider::from_clavis();
@@ -357,7 +375,7 @@ async fn revoke_remote_tokens_best_effort<S: SessionSecretStore>(
                         .is_some_and(|h| h.eq_ignore_ascii_case(raw)))
             })
             .collect()
-    } else if let Ok(active) = mgr.active_account()
+    } else if let Ok(active) = mgr.active_account_with_override(env_override)
         && matches!(
             active.provider,
             AuthProviderKind::Google | AuthProviderKind::EmailRelay
@@ -407,6 +425,26 @@ pub fn execute_account_cmd<S: SessionSecretStore>(
     cmd: &AuthCmd,
     env_override: Option<&str>,
 ) -> Result<Value> {
+    execute_account_cmd_with(mgr, cmd, env_override, |id| {
+        vox_secrets::resolve_secret(id)
+            .expose()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    })
+}
+
+/// Executor for `vox auth` account subcommands using a custom secret resolver (avoids host Keychain probes in tests).
+pub fn execute_account_cmd_with<S, F>(
+    mgr: &AccountManager<S>,
+    cmd: &AuthCmd,
+    env_override: Option<&str>,
+    resolve_secret: F,
+) -> Result<Value>
+where
+    S: SessionSecretStore,
+    F: FnMut(vox_secrets::SecretId) -> Option<String>,
+{
     match cmd {
         AuthCmd::Login {
             provider,
@@ -451,17 +489,17 @@ pub fn execute_account_cmd<S: SessionSecretStore>(
                 }
                 "google" => {
                     anyhow::bail!(
-                        "Google OAuth loopback PKCE sign-in is wired in Phase 601 (no_browser={no_browser}); use `--provider local` for offline profiles now."
+                        "Google OAuth sign-in requires the async CLI runner (`vox auth login --provider google`; no_browser={no_browser}); use `--provider local` for offline profiles."
                     )
                 }
                 "github" => {
                     anyhow::bail!(
-                        "GitHub OAuth / device-flow sign-in is wired in Phase 601 (no_browser={no_browser}); use `--provider local` for offline profiles now."
+                        "GitHub OAuth / device-flow sign-in requires the async CLI runner (`vox auth login --provider github`; no_browser={no_browser}); use `--provider local` for offline profiles."
                     )
                 }
                 "email" | "email_relay" => {
                     anyhow::bail!(
-                        "Email auth-relay sign-in is wired in Phase 602; use `--provider local` for offline profiles now."
+                        "Email auth-relay sign-in requires the async CLI runner (`vox auth login --provider email`); use `--provider local` for offline profiles."
                     )
                 }
                 other => anyhow::bail!(
@@ -525,7 +563,7 @@ pub fn execute_account_cmd<S: SessionSecretStore>(
             Ok(json!({
                 "active_account_id": active_id,
                 "accounts": rows,
-                "providers": available_auth_providers(),
+                "providers": available_auth_providers_with(resolve_secret),
             }))
         }
         _ => anyhow::bail!("Command does not use AccountManager"),

@@ -1,5 +1,18 @@
 # Milestones
 
+## v10.1 Axis Accounts, Gigme-Style Sidebar & Account-Linked Telemetry (Shipped: 2026-12-06)
+
+**Phases completed:** 7 phases (`Phases 598–604`), 31/31 requirements verified (`100%`) — post-milestone 5-axis code review & security audit remediated ([`v10.1-REVIEW.md`](workstreams/axis-accounts-sidebar-v101/v10.1-REVIEW.md), [`v10.1-SECURITY-AUDIT.md`](workstreams/axis-accounts-sidebar-v101/v10.1-SECURITY-AUDIT.md), [`v10.1-REVIEW-FIX.md`](workstreams/axis-accounts-sidebar-v101/v10.1-REVIEW-FIX.md))  
+**Archive:** [`v10.1-ROADMAP.md`](workstreams/axis-accounts-sidebar-v101/milestones/v10.1-ROADMAP.md) | [`v10.1-REQUIREMENTS.md`](workstreams/axis-accounts-sidebar-v101/milestones/v10.1-REQUIREMENTS.md) | [`v10.1-MILESTONE-AUDIT.md`](workstreams/axis-accounts-sidebar-v101/milestones/v10.1-MILESTONE-AUDIT.md)
+
+**Key accomplishments:**
+
+- **Gigme-Style Drag-Snap Sidebar (`Phase 598`):** Replaced close/hide toggles with a persistent `56px` icon rail <-> `220px` full sidebar snapping at the `138px` midpoint, full keyboard/ARIA separator controls, `Mod+B`, 4-theme `--color-nav-*` semantic token styling, and `shell-persistence.v1.yaml` migration (`7/7` Playwright Chromium tests green).
+- **Multi-Account Core, Clavis Keychain & GUI/CLI Parity (`Phases 599–602`):** Shipped `crates/vox-account` and `vox-oauth-pkce` with offline local profiles adopting `<data_dir>/vox.db` in place, per-account `<data_dir>/accounts/<id>/` isolation, OS Keychain token storage, Google/GitHub loopback PKCE + GitHub `--no-browser` device flow, single-flight cross-process refresh locking, and `EmailRelayProvider` backed by `~/dev/vox-ops` `vox-ops-auth-relay` (OTP + loopback magic-link, bearer-authenticated sync, CRLF/attempt/rate-limit hardening).
+- **Account-Linked Pseudonymous Telemetry & Opt-In Encrypted Sync (`Phases 603–604`):** Unified `gui.telemetry` with `vox_telemetry::config::ConsentState`, added rotatable `tsub_<32hex>` opt-in attribution attached consistently across CLI preview and upload batches with multi-account spool purge on deny/rotation, hardened `vox-ops-telemetry-ingest` + fenced PostgreSQL 17 DDL, and shipped client-side ChaCha20-Poly1305 encrypted outbox sync (`16/16` unscoped `vox-account`, `23/23` `vox-oauth-pkce`, `18/18` `vox-ops --offline`, `91/91` Vitest, `7/7` Playwright, `cross-repo-parity OK`, `standalone-sovereignty OK`).
+
+---
+
 ## v9.6 High-Signal Deduplicated Corpus (`dogfood_v7`), Gap-Filled Intelligence, `W-BFD` Packing & 5/5 Gated Qwen3.5/3.8 Ladder Release (Shipped: 2026-11-30)
 
 **Phases completed:** 5 phases (`Phases 565–569`, building on `v9.4`/`v9.5` `Phases 547–564`), 21/21 requirements verified (`100%`) — `/gsd-code-review --fix` applied ([`569-REVIEW.md`](workstreams/mens-corpus-intelligence-balance-v96/phases/569-hf-github-sync-summary/569-REVIEW.md), [`569-REVIEW-FIX.md`](workstreams/mens-corpus-intelligence-balance-v96/phases/569-hf-github-sync-summary/569-REVIEW-FIX.md))  

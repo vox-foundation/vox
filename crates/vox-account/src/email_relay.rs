@@ -10,7 +10,10 @@ use vox_secrets::SecretId;
 
 use crate::error::AccountError;
 use crate::model::{AuthProviderKind, SessionTokens};
-use crate::oauth::{OAuthSignInOutcome, is_reauth_error_code, resolve_non_empty, sanitize_handle};
+use crate::oauth::{
+    OAuthSignInOutcome, is_reauth_error_code, normalize_secret, resolve_non_empty, sanitize_handle,
+    validate_remote_or_loopback_http_url,
+};
 use crate::provider::VoxAuthProvider;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,8 +29,16 @@ impl EmailRelayConfig {
     }
 
     #[must_use]
+    pub fn from_clavis_with<F>(mut resolve: F) -> Option<Self>
+    where
+        F: FnMut(SecretId) -> Option<String>,
+    {
+        normalize_secret(resolve(SecretId::VoxAuthRelayUrl)).map(Self::with_base_url)
+    }
+
+    #[must_use]
     pub fn from_clavis() -> Option<Self> {
-        resolve_non_empty(SecretId::VoxAuthRelayUrl).map(Self::with_base_url)
+        Self::from_clavis_with(resolve_non_empty)
     }
 
     fn endpoint(&self, path: &str) -> String {
@@ -52,10 +63,18 @@ pub struct EmailRelayProvider {
 
 impl EmailRelayProvider {
     #[must_use]
-    pub fn from_clavis() -> Self {
+    pub fn from_clavis_with<F>(resolve: F) -> Self
+    where
+        F: FnMut(SecretId) -> Option<String>,
+    {
         Self {
-            config: EmailRelayConfig::from_clavis(),
+            config: EmailRelayConfig::from_clavis_with(resolve),
         }
+    }
+
+    #[must_use]
+    pub fn from_clavis() -> Self {
+        Self::from_clavis_with(resolve_non_empty)
     }
 
     #[must_use]
@@ -139,6 +158,7 @@ impl EmailRelayProvider {
         F: FnOnce(&str) -> Result<(), AccountError>,
     {
         let cfg = self.require_config()?;
+        let base_parsed = validate_remote_or_loopback_http_url(&cfg.base_url)?;
         let normalized = normalize_email(email)?;
         let listener = LoopbackListener::bind("/callback")
             .await
@@ -161,6 +181,14 @@ impl EmailRelayProvider {
         .await?;
 
         if let Some(ref url) = challenge.magic_link_url {
+            let magic_parsed = validate_remote_or_loopback_http_url(url)?;
+            let magic_host = magic_parsed.host_str().unwrap_or_default();
+            let base_host = base_parsed.host_str().unwrap_or_default();
+            if !magic_host.eq_ignore_ascii_case(base_host) && magic_host != "127.0.0.1" {
+                return Err(AccountError::OAuth(format!(
+                    "magic_link_url host '{magic_host}' does not match relay host '{base_host}'"
+                )));
+            }
             open_url(url)?;
         }
 
@@ -240,6 +268,7 @@ async fn post_json_contract<Req: Serialize + ?Sized, Resp: for<'de> Deserialize<
     body: &Req,
     reauth_account_id: Option<&str>,
 ) -> Result<Resp, AccountError> {
+    validate_remote_or_loopback_http_url(url)?;
     let resp = client
         .post(url)
         .header(ACCEPT, "application/json")
@@ -274,8 +303,7 @@ async fn post_json_contract<Req: Serialize + ?Sized, Resp: for<'de> Deserialize<
 
     if !status.is_success() {
         if let Some(acc_id) = reauth_account_id
-            && (status == reqwest::StatusCode::BAD_REQUEST
-                || status == reqwest::StatusCode::UNAUTHORIZED)
+            && status == reqwest::StatusCode::UNAUTHORIZED
         {
             return Err(AccountError::ReauthRequired {
                 account_id: acc_id.to_string(),
