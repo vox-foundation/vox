@@ -115,7 +115,7 @@
       {
         "id": "secrets",
         "label": "Secrets",
-        "cli": 20,
+        "cli": 23,
         "mcp": 0,
         "surfaces": 1
       },
@@ -192,7 +192,7 @@
       {
         "id": "platform",
         "label": "Platform (other)",
-        "cli": 54,
+        "cli": 59,
         "mcp": 128,
         "surfaces": 3
       }

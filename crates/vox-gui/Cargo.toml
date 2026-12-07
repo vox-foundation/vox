@@ -30,6 +30,8 @@ vox-db = { workspace = true }
 vox-gamify = { workspace = true }
 vox-secrets = { workspace = true }
 vox-oauth-pkce = { workspace = true }
+vox-account = { workspace = true }
+vox-telemetry = { workspace = true }
 vox-http-client = { workspace = true }
 reqwest = { workspace = true }
 rustls = { workspace = true }

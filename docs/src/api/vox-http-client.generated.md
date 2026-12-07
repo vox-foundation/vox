@@ -71,6 +71,8 @@ Shared [`reqwest::Client`] / [`reqwest::ClientBuilder`] presets for Vox outbound
 graph {
     direction: right
     node vox_http_client: "vox-http-client"
+    node vox_account: "vox-account"
+    vox_account -> vox_http_client
     node vox_actor_runtime: "vox-actor-runtime"
     vox_actor_runtime -> vox_http_client
     node vox_audit: "vox-audit"
@@ -93,8 +95,6 @@ graph {
     vox_gui -> vox_http_client
     node vox_llm_egress: "vox-llm-egress"
     vox_llm_egress -> vox_http_client
-    node vox_ml_cli: "vox-ml-cli"
-    vox_ml_cli -> vox_http_client
 }
 ```
 
@@ -102,6 +102,7 @@ graph {
 
 | Consumer Crate | Role |
 |---|---|
+| [`vox-account`](./vox-account.generated.md) | Direct workspace dependent |
 | [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | Direct workspace dependent |
 | [`vox-audit`](./vox-audit.generated.md) | Direct workspace dependent |
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |

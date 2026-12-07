@@ -57,8 +57,68 @@ export function installOperatorShellMock(opts: OperatorShellMockOptions = {}): v
           return new Uint8Array([0x80]);
         case 'get_orchestrator_status':
           return { agent_count: 0, agents: [], recent_events: [], alerts: [], peers: [] };
-        case 'get_identity_summary':
-          return { display_name: 'tester@vox', os_user: 'tester' };
+        case 'get_active_account':
+          return {
+            id: 'acc_tester',
+            provider: 'local_offline',
+            display_name: 'tester@vox',
+            email: null,
+            handle: 'tester',
+            avatar_url: null,
+            in_place_db: true,
+            has_session: false,
+            active: true,
+            db_path: '/tmp/vox.db',
+          };
+        case 'list_accounts':
+          return {
+            active_account_id: 'acc_tester',
+            accounts: [
+              {
+                id: 'acc_tester',
+                provider: 'local_offline',
+                display_name: 'tester@vox',
+                email: null,
+                handle: 'tester',
+                avatar_url: null,
+                in_place_db: true,
+                has_session: false,
+                session_status: 'local_offline',
+                active: true,
+                db_path: '/tmp/vox.db',
+              },
+            ],
+          };
+        case 'list_auth_providers':
+          return [
+            { id: 'local_offline', display_name: 'Local Offline Profile', configured: true, supports_device_flow: false, hint: null },
+            { id: 'google', display_name: 'Google', configured: true, supports_device_flow: false, hint: null },
+            { id: 'github', display_name: 'GitHub', configured: true, supports_device_flow: true, hint: null },
+          ];
+        case 'start_oauth_sign_in':
+        case 'start_email_otp':
+        case 'verify_email_otp':
+        case 'start_email_magic_link':
+        case 'switch_account':
+        case 'create_local_account':
+        case 'sign_out_account':
+        case 'sign_out_all_accounts':
+          return null;
+        case 'get_account_telemetry_state':
+        case 'set_telemetry_consent_mode':
+        case 'set_account_telemetry_opt_in':
+        case 'rotate_account_telemetry_id':
+          return {
+            consent_state: 'denied',
+            remote_allowed: false,
+            account_id: 'acc_tester',
+            account_display_name: 'tester@vox',
+            attribution_enabled: false,
+            telemetry_subject_id: null,
+            pending_spool_count: 0,
+          };
+        case 'preview_telemetry_spool':
+          return { pending_count: 0, account_subject_id: null, consent_state: 'denied', payload: { records: [] } };
         case 'get_command_catalog':
           return { generated_from: 'e2e-mock', entries: [] };
         case 'get_action_manifest':

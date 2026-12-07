@@ -1,0 +1,36 @@
+[package]
+name = "vox-account"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Multi-account registry, VoxAuthProvider trait, Clavis keychain session storage, and per-account DB/prefs isolation."
+
+[dependencies]
+base64 = { workspace = true }
+chrono = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+toml = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true, features = ["v4", "serde"] }
+vox-config = { workspace = true }
+vox-crypto = { workspace = true }
+vox-http-client = { workspace = true }
+vox-oauth-pkce = { workspace = true }
+vox-secrets = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+vox-db = { workspace = true }
+wiremock = { workspace = true }
+
+[lints]
+workspace = true

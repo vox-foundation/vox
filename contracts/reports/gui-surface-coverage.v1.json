@@ -430,6 +430,18 @@
       "feature_gate": null
     },
     {
+      "path": "auth logout",
+      "feature_gate": null
+    },
+    {
+      "path": "auth status",
+      "feature_gate": null
+    },
+    {
+      "path": "auth switch",
+      "feature_gate": null
+    },
+    {
       "path": "auth trust",
       "feature_gate": null
     },
@@ -4126,6 +4138,26 @@
       "feature_gate": null
     },
     {
+      "path": "telemetry account",
+      "feature_gate": null
+    },
+    {
+      "path": "telemetry account opt-in",
+      "feature_gate": null
+    },
+    {
+      "path": "telemetry account opt-out",
+      "feature_gate": null
+    },
+    {
+      "path": "telemetry account rotate-id",
+      "feature_gate": null
+    },
+    {
+      "path": "telemetry account status",
+      "feature_gate": null
+    },
+    {
       "path": "telemetry consent",
       "feature_gate": null
     },
@@ -4369,6 +4401,9 @@
     "auth.connect",
     "auth.init",
     "auth.login",
+    "auth.logout",
+    "auth.status",
+    "auth.switch",
     "auth.trust",
     "auth.trust-list",
     "auth.unlock",
@@ -5621,6 +5656,11 @@
     "sync",
     "task.status",
     "telemetry",
+    "telemetry.account",
+    "telemetry.account.opt-in",
+    "telemetry.account.opt-out",
+    "telemetry.account.rotate-id",
+    "telemetry.account.status",
     "telemetry.consent",
     "telemetry.consent.deny",
     "telemetry.consent.grant",
@@ -5769,6 +5809,7 @@
     "concilium_pilot_action",
     "concilium_placement",
     "concilium_snapshot",
+    "create_local_account",
     "delete_knowledge_node",
     "discovery_help",
     "discovery_record",
@@ -5786,7 +5827,9 @@
     "gamify_due_actions",
     "gamify_kpi_summary",
     "generate_research_doc_draft",
+    "get_account_telemetry_state",
     "get_action_manifest",
+    "get_active_account",
     "get_active_model",
     "get_archive_status",
     "get_auto_model_recommendation",
@@ -5799,7 +5842,6 @@
     "get_gamify_settings",
     "get_gui_preference",
     "get_gui_run",
-    "get_identity_summary",
     "get_initial_view",
     "get_kb_health",
     "get_llm_config",
@@ -5855,6 +5897,8 @@
     "interrupt_orchestrator_task",
     "invoke_mcp_tool",
     "latest_plan_session_for_chat",
+    "list_accounts",
+    "list_auth_providers",
     "list_branches",
     "list_discovery_inbox",
     "list_gamify_companions",
@@ -5916,6 +5960,7 @@
     "preview_start",
     "preview_status",
     "preview_stop",
+    "preview_telemetry_spool",
     "probe_all_search_providers",
     "probe_search_provider",
     "promote_scientia_candidate",
@@ -5935,6 +5980,7 @@
     "resolve_default_task_policy",
     "resolve_harness_fix_proposal",
     "resume_orchestrator_agent",
+    "rotate_account_telemetry_id",
     "rotate_signing_key",
     "run_autofill",
     "save_research_doc",
@@ -5959,6 +6005,7 @@
     "search_model_cards",
     "secretary_confirm_task",
     "secrets_backend_status",
+    "set_account_telemetry_opt_in",
     "set_active_model",
     "set_context_budget_strategy",
     "set_gamify_settings",
@@ -5973,8 +6020,11 @@
     "set_stt_config",
     "set_task_mesh_policy",
     "set_task_policy_override",
+    "set_telemetry_consent_mode",
     "set_user_config",
     "set_vcs_isolation_strategy",
+    "sign_out_account",
+    "sign_out_all_accounts",
     "signing_key_status",
     "skip_orchestrator_verify",
     "spawn_agent_event_stream",
@@ -5984,13 +6034,17 @@
     "spawn_orchestrator_config_watch",
     "spawn_orchestrator_status_stream",
     "spawn_scientia_queue_stream",
+    "start_email_magic_link",
+    "start_email_otp",
     "start_gui_run",
     "start_mic_capture",
+    "start_oauth_sign_in",
     "start_research_async",
     "stop_mic_capture_and_transcribe",
     "submit_orchestrator_task",
     "suggest_evidence_improvements",
     "suggest_model_for_task",
+    "switch_account",
     "term_agent_cancel",
     "term_agent_explain_fix",
     "term_agent_prompt",
@@ -6017,6 +6071,7 @@
     "untrust_mesh_node",
     "update_plan_node",
     "vcs_town_status",
+    "verify_email_otp",
     "verify_openrouter_key",
     "vox_docs_index",
     "vox_graphify_status",

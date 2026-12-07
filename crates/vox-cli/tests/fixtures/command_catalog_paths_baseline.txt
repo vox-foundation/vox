@@ -21,6 +21,10 @@ audit/retirement
 auth
 auth/connect
 auth/init
+auth/login
+auth/logout
+auth/status
+auth/switch
 auth/trust
 auth/trust-list
 auth/unlock
@@ -628,6 +632,11 @@ speech
 stop
 sync
 telemetry
+telemetry/account
+telemetry/account/opt-in
+telemetry/account/opt-out
+telemetry/account/rotate-id
+telemetry/account/status
 telemetry/consent
 telemetry/consent/deny
 telemetry/consent/grant

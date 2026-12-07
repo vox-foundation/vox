@@ -21,7 +21,7 @@ category: "Language Reference"
 
 Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/cli/command-registry.yaml) (itself projected from [`contracts/operations/catalog.v1.yaml`](../../../contracts/operations/catalog.v1.yaml)).
 
-**schema_version:** `1` · **vox-cli operations:** 1058
+**schema_version:** `1` · **vox-cli operations:** 1066
 
 | Path | Status | Feature gate | Latin ns | Product lane | Catalog group |
 |------|--------|--------------|----------|--------------|----------------|
@@ -132,6 +132,9 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox auth connect` | active | — | ars | platform | — |
 | `vox auth init` | active | — | ars | platform | — |
 | `vox auth login` | active | — | ars | platform | — |
+| `vox auth logout` | active | — | ars | platform | — |
+| `vox auth status` | active | — | ars | platform | — |
+| `vox auth switch` | active | — | ars | platform | — |
 | `vox auth trust` | active | — | ars | platform | — |
 | `vox auth trust-list` | active | — | ars | platform | — |
 | `vox auth unlock` | active | — | ars | platform | — |
@@ -1057,6 +1060,11 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox stub-check` | active | stub-check | diag | platform | — |
 | `vox sync` | active | — | pm | platform | — |
 | `vox telemetry` | active | — | ci | platform | — |
+| `vox telemetry account` | active | — | ci | platform | — |
+| `vox telemetry account opt-in` | active | — | ci | platform | — |
+| `vox telemetry account opt-out` | active | — | ci | platform | — |
+| `vox telemetry account rotate-id` | active | — | ci | platform | — |
+| `vox telemetry account status` | active | — | ci | platform | — |
 | `vox telemetry consent` | active | — | ci | platform | — |
 | `vox telemetry consent deny` | active | — | ci | platform | — |
 | `vox telemetry consent grant` | active | — | ci | platform | — |

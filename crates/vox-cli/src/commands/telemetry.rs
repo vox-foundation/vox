@@ -19,6 +19,19 @@ pub enum ConsentAction {
     Status,
 }
 
+/// Actions for `vox telemetry account` (`TELEM-02`, `TELEM-03`).
+#[derive(Subcommand, Clone)]
+pub enum AccountTelemetryAction {
+    /// Show the active account's telemetry attribution opt-in status and pseudonymous ID.
+    Status,
+    /// Opt the active account in to pseudonymous attribution (`tsub_<32hex>`).
+    OptIn,
+    /// Opt the active account out of attribution and purge its pending telemetry spool.
+    OptOut,
+    /// Rotate the active account's pseudonymous ID and purge its pending telemetry spool.
+    RotateId,
+}
+
 /// Actions for `vox telemetry intelligence` (`INTEL-03`).
 #[derive(Subcommand, Clone)]
 pub enum IntelligenceAction {
@@ -98,6 +111,11 @@ pub enum TelemetryCmd {
         #[command(subcommand)]
         action: IntelligenceAction,
     },
+    /// Manage per-account pseudonymous telemetry attribution (`TELEM-02`, `TELEM-03`).
+    Account {
+        #[command(subcommand)]
+        action: AccountTelemetryAction,
+    },
 }
 
 pub async fn run(cmd: TelemetryCmd) -> Result<()> {
@@ -162,8 +180,16 @@ pub async fn run(cmd: TelemetryCmd) -> Result<()> {
             }
             ConsentAction::Deny => {
                 set_remote_consent(ConsentState::Denied);
+                let shared = telemetry_spool::spool_root();
+                let purged =
+                    match vox_account::AccountManager::<vox_account::ClavisSessionStore>::open_default() {
+                        Ok(mgr) => mgr
+                            .purge_all_accounts_telemetry_spools(Some(&shared))
+                            .unwrap_or_else(|_| telemetry_spool::purge_pending(&shared).unwrap_or(0)),
+                        Err(_) => telemetry_spool::purge_pending(&shared).unwrap_or(0),
+                    };
                 println!("Remote telemetry upload: DISABLED");
-                println!("No events will be uploaded. Local spool is unaffected.");
+                println!("Purged {purged} pending telemetry payload(s) from the local spool.");
                 println!("To opt in at any time: vox telemetry consent grant");
             }
             ConsentAction::Status => {
@@ -228,11 +254,21 @@ pub async fn run(cmd: TelemetryCmd) -> Result<()> {
             format,
         } => {
             let root = resolve_spool(spool);
+            let account_subject_id =
+                vox_account::AccountManager::<vox_account::ClavisSessionStore>::open_default()
+                    .ok()
+                    .and_then(|mgr| mgr.active_telemetry_subject_id(None));
             if format.eq_ignore_ascii_case("table") {
                 let paths = telemetry_spool::list_pending(&root)?;
-                println!("spool_root:    {}", root.display());
-                println!("pending_total: {}", paths.len());
-                println!("showing:       {}", paths.len().min(limit));
+                println!("spool_root:         {}", root.display());
+                println!(
+                    "account_subject_id: {}",
+                    account_subject_id
+                        .as_deref()
+                        .unwrap_or("(none — opted out)")
+                );
+                println!("pending_total:      {}", paths.len());
+                println!("showing:            {}", paths.len().min(limit));
                 for p in paths.into_iter().take(limit) {
                     let val = telemetry_spool::read_payload(&p)?;
                     println!(
@@ -243,7 +279,12 @@ pub async fn run(cmd: TelemetryCmd) -> Result<()> {
                 }
             } else {
                 let mut stdout = std::io::stdout().lock();
-                let n = telemetry_spool::preview_pending(&root, limit, &mut stdout)?;
+                let n = telemetry_spool::preview_pending_with_account(
+                    &root,
+                    limit,
+                    account_subject_id.as_deref(),
+                    &mut stdout,
+                )?;
                 eprintln!("previewed {n} record(s) (no network calls made; spool unchanged)");
             }
         }
@@ -261,7 +302,8 @@ pub async fn run(cmd: TelemetryCmd) -> Result<()> {
             dry_run,
             url,
         } => {
-            let root = resolve_spool(spool);
+            let custom_spool = spool.is_some();
+            let shared_root = resolve_spool(spool);
             let url_str = if let Some(u) = url.filter(|s| !s.trim().is_empty()) {
                 u
             } else {
@@ -274,9 +316,40 @@ pub async fn run(cmd: TelemetryCmd) -> Result<()> {
                 vox_secrets::resolve_secret(vox_secrets::SecretId::VoxTelemetryUploadToken)
                     .expose()
                     .map(str::to_owned);
-            let (ok, fail) =
-                telemetry_spool::upload_pending(&root, url_str.trim(), bearer.as_deref(), dry_run)
-                    .await?;
+            let mgr =
+                vox_account::AccountManager::<vox_account::ClavisSessionStore>::open_default().ok();
+            let account_subject_id = mgr
+                .as_ref()
+                .and_then(|m| m.active_telemetry_subject_id(None));
+            let mut ok = 0usize;
+            let mut fail = 0usize;
+            if !custom_spool
+                && let Some(ref m) = mgr
+                && let Ok(active) = m.active_account()
+                && let Ok(acc_spool) = m.account_telemetry_spool_dir(active.id.as_str())
+                && acc_spool != shared_root
+            {
+                let (a_ok, a_fail) = telemetry_spool::upload_pending_with_account(
+                    &acc_spool,
+                    url_str.trim(),
+                    bearer.as_deref(),
+                    account_subject_id.as_deref(),
+                    dry_run,
+                )
+                .await?;
+                ok += a_ok;
+                fail += a_fail;
+            }
+            let (s_ok, s_fail) = telemetry_spool::upload_pending_with_account(
+                &shared_root,
+                url_str.trim(),
+                bearer.as_deref(),
+                account_subject_id.as_deref(),
+                dry_run,
+            )
+            .await?;
+            ok += s_ok;
+            fail += s_fail;
             if fail > 0 {
                 anyhow::bail!("upload: {ok} ok, {fail} failed (see logs)");
             }
@@ -322,6 +395,60 @@ pub async fn run(cmd: TelemetryCmd) -> Result<()> {
                             }))?
                         );
                     }
+                }
+            }
+        }
+        TelemetryCmd::Account { action } => {
+            let mgr =
+                vox_account::AccountManager::<vox_account::ClavisSessionStore>::open_default()
+                    .context("open account manager")?;
+            let active = mgr.active_account().context("resolve active account")?;
+            let shared_spool = telemetry_spool::spool_root();
+            match action {
+                AccountTelemetryAction::Status => {
+                    println!("account_id:                   {}", active.id);
+                    println!("display_name:                 {}", active.display_name);
+                    println!(
+                        "telemetry_attribution_enabled: {}",
+                        active.telemetry_attribution_enabled
+                    );
+                    println!(
+                        "telemetry_subject_id:         {}",
+                        active.telemetry_subject_id.as_deref().unwrap_or("(unset)")
+                    );
+                }
+                AccountTelemetryAction::OptIn => {
+                    let (updated, _) = mgr
+                        .set_account_telemetry_opt_in(active.id.as_str(), true, Some(&shared_spool))
+                        .context("opt in account telemetry")?;
+                    println!(
+                        "Opted in account {} with pseudonymous subject {}",
+                        updated.id,
+                        updated.telemetry_subject_id.unwrap_or_default()
+                    );
+                }
+                AccountTelemetryAction::OptOut => {
+                    let (updated, purged) = mgr
+                        .set_account_telemetry_opt_in(
+                            active.id.as_str(),
+                            false,
+                            Some(&shared_spool),
+                        )
+                        .context("opt out account telemetry")?;
+                    println!(
+                        "Opted out account {}; purged {purged} pending spool payload(s)",
+                        updated.id
+                    );
+                }
+                AccountTelemetryAction::RotateId => {
+                    let (updated, purged) = mgr
+                        .rotate_account_telemetry_id(active.id.as_str(), Some(&shared_spool))
+                        .context("rotate account telemetry ID")?;
+                    println!(
+                        "Rotated account {} pseudonymous subject to {}; purged {purged} pending spool payload(s)",
+                        updated.id,
+                        updated.telemetry_subject_id.unwrap_or_default()
+                    );
                 }
             }
         }

@@ -2,11 +2,12 @@ import React from 'react';
 import { Backdrop } from '../ui/Backdrop';
 import { TooltipProvider } from '../ui/Tooltip';
 import { Sidebar, type SidebarMode } from './Sidebar';
+import { normalizeSidebarMode } from '../../lib/sidebarMode';
 import { SurfaceScrollHost } from './SurfaceScrollHost';
 import { BreadcrumbBar } from './BreadcrumbBar';
 import { BottomStatusBar } from './BottomStatusBar';
-import type { ActiveRepoBadgeSummary } from './RepoSwitcherPill';
 import { surfaceDomainForView } from '../../lib/navigation';
+import type { ActiveRepoBadgeSummary } from './RepoSwitcherPill';
 import { SurfaceErrorBoundary } from '../ui/ErrorBoundary';
 import type { DashboardData } from '../../types/dashboard';
 import type { PolicyBadge } from './Sidebar';
@@ -145,7 +146,7 @@ export function AppShell({
           onOpenTab={onOpenTab}
           agentsCount={agentsCount}
           data={data}
-          mode={sidebarMode === 'hidden' ? 'hidden' : narrow ? 'rail' : sidebarMode}
+          mode={narrow ? 'rail' : normalizeSidebarMode(sidebarMode)}
           setMode={setSidebarMode}
           pushToast={pushToast}
           appVersion={appVersion}
@@ -180,7 +181,7 @@ export function AppShell({
         >
           {/* The page's one h1 (axe page-has-heading-one): surfaces carry section headings only, so a surface docked inside another cannot add a second. */}
           <h1 className="sr-only">{surfaceLabel}</h1>
-          <div className={`${sidebarMode === 'hidden' ? 'pl-32 pr-4' : 'px-4'} pt-2.5 pb-0 transition-[padding] duration-200`}>
+          <div className="px-4 pt-2.5 pb-0">
             <BreadcrumbBar viewKey={activeView} onNavigate={onNavigate} gamifyEnabled={gamifyEnabled} />
           </div>
 

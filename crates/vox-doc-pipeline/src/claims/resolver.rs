@@ -465,6 +465,8 @@ impl GroundTruthRegistry {
             "vox-secrets-env",
             "vox-secrets-local",
             "vox-repository",
+            "vox-ops-auth-relay",
+            "vox-ops-telemetry-ingest",
         ] {
             known_vox_identifiers.insert(non_crate_id.to_string());
         }
@@ -587,6 +589,31 @@ impl GroundTruthRegistry {
         {
             for v in parsed.variables {
                 env_vars.insert(v.name);
+            }
+        }
+        let managed_secrets_path = repo_root.join("contracts/secrets/managed-env-names.v1.json");
+        if managed_secrets_path.is_file()
+            && let Ok(content) = fs::read_to_string(&managed_secrets_path)
+            && let Ok(val) = serde_json::from_str::<serde_json::Value>(&content)
+            && let Some(secrets) = val.get("secrets").and_then(|v| v.as_array())
+        {
+            for entry in secrets {
+                if let Some(canonical) = entry.get("canonical_env").and_then(|v| v.as_str())
+                    && !canonical.is_empty()
+                {
+                    env_vars.insert(canonical.to_string());
+                }
+                for key in ["aliases", "deprecated_aliases"] {
+                    if let Some(arr) = entry.get(key).and_then(|v| v.as_array()) {
+                        for alias in arr {
+                            if let Some(s) = alias.as_str()
+                                && !s.is_empty()
+                            {
+                                env_vars.insert(s.to_string());
+                            }
+                        }
+                    }
+                }
             }
         }
         for v in [

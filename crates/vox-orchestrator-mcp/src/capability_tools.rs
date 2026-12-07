@@ -48,9 +48,15 @@ pub fn explain(args: ExplainArgs) -> String {
     };
     let text = render_resolution(index, &args.query, &r);
     match serde_json::to_value(explain_rows(&r)) {
-        Ok(rows) => {
-            ToolResult::ok_with_meta(rows, json!({ "text": text, "match": kind })).to_json()
-        }
+        Ok(rows) => ToolResult::ok_with_meta(
+            rows,
+            json!({
+                "text": text,
+                "match": kind,
+                "active_account": vox_config::active_account_id(),
+            }),
+        )
+        .to_json(),
         Err(e) => err(format!("serialize rows: {e}"), "report this as a bug"),
     }
 }
@@ -96,6 +102,7 @@ mod tests {
         assert_eq!(v["data"][0]["id"], "cli.check");
         assert!(v["meta"]["text"].as_str().unwrap().contains("Equivalents"));
         assert_eq!(v["meta"]["match"], "exact");
+        assert!(v["meta"].get("active_account").is_some());
     }
 
     #[test]

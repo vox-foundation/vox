@@ -21,7 +21,30 @@ export function seedMockEnvironment(viewKey: string): void {
         activeTab: viewKey,
       }),
     );
-    window.localStorage.setItem('vox_sidebar_mode', JSON.stringify('default'));
+    if (!window.localStorage.getItem('vox_sidebar_mode')) {
+      window.localStorage.setItem('vox_sidebar_mode', JSON.stringify('full'));
+    }
+    if (!(window as any).__VOX_MOCK_ACCOUNTS__) {
+      (window as any).__VOX_MOCK_ACCOUNTS__ = {
+        activeId: 'acc_tester',
+        prefsByAccount: {},
+        accounts: [
+          {
+            id: 'acc_tester',
+            provider: 'local_offline',
+            display_name: 'tester@vox',
+            email: null,
+            handle: 'tester',
+            avatar_url: null,
+            in_place_db: true,
+            has_session: false,
+            session_status: 'local_offline',
+            active: true,
+            db_path: '/tmp/vox.db',
+          },
+        ],
+      };
+    }
   } catch {
     // sandboxed contexts may deny localStorage
   }
@@ -81,16 +104,238 @@ export function eventPluginResponse(cmd: string, args: any): number | null | und
 }
 
 /** Commands that must succeed for the app shell to mount at all (single copy). */
-export function bootstrapResponse(cmd: string, viewKey: string): unknown {
+export function bootstrapResponse(cmd: string, viewKey: string, args?: any): unknown {
+  const store = (typeof window !== 'undefined' && (window as any).__VOX_MOCK_ACCOUNTS__) || {
+    activeId: 'acc_tester',
+    prefsByAccount: {},
+    accounts: [
+      {
+        id: 'acc_tester',
+        provider: 'local_offline',
+        display_name: 'tester@vox',
+        email: null,
+        handle: 'tester',
+        avatar_url: null,
+        in_place_db: true,
+        has_session: false,
+        session_status: 'local_offline',
+        active: true,
+        db_path: '/tmp/vox.db',
+      },
+    ],
+  };
   switch (cmd) {
     case 'get_initial_view': return viewKey;
     case 'get_build_info': return { version: '0.6.0', display: '0.6.0+local (dev)' };
     case 'get_orchestrator_status_bin': return new Uint8Array([0x80]);
     case 'get_orchestrator_status': return { agent_count: 0, agents: [], recent_events: [], alerts: [], peers: [] };
     case 'get_action_manifest': return { x_vox_version: 2, schema_version: 1, generated_from: 'mock', actions: [] };
-    case 'get_gui_preference': return null;
+    case 'get_gui_preference': {
+      const key = String(args?.key ?? '');
+      return (store.prefsByAccount?.[store.activeId] ?? {})[key] ?? null;
+    }
+    case 'set_gui_preference': {
+      const key = String(args?.key ?? '');
+      if (key) {
+        store.prefsByAccount = store.prefsByAccount ?? {};
+        store.prefsByAccount[store.activeId] = store.prefsByAccount[store.activeId] ?? {};
+        store.prefsByAccount[store.activeId][key] = String(args?.value ?? '');
+      }
+      return null;
+    }
     case 'get_gamify_settings': return { enabled: false, mode: 'off' };
-    case 'get_identity_summary': return { display_name: 'tester@vox', os_user: 'tester' };
+    case 'get_active_account': {
+      const found = store.accounts.find((a: any) => a.id === store.activeId) ?? store.accounts[0];
+      return { ...found, active: true };
+    }
+    case 'list_accounts':
+      return {
+        active_account_id: store.activeId,
+        accounts: store.accounts.map((a: any) => ({ ...a, active: a.id === store.activeId })),
+      };
+    case 'list_auth_providers': {
+      const list: Array<Record<string, unknown>> = [
+        { id: 'local_offline', display_name: 'Local Offline Profile', configured: true, supports_device_flow: false, hint: null },
+        { id: 'google', display_name: 'Google', configured: true, supports_device_flow: false, hint: null },
+        { id: 'github', display_name: 'GitHub', configured: true, supports_device_flow: true, hint: null },
+      ];
+      if (typeof window !== 'undefined' && (window as any).__VOX_MOCK_EMAIL_RELAY__ === true) {
+        list.push({ id: 'email_relay', display_name: 'Email', configured: true, supports_device_flow: false, hint: null });
+      }
+      return list;
+    }
+    case 'start_email_otp': {
+      store.pendingEmail = String(args?.email ?? 'operator@example.com');
+      return {
+        challenge_id: 'chal_mock_otp_1',
+        delivery: 'otp',
+        expires_in_secs: 300,
+      };
+    }
+    case 'verify_email_otp': {
+      const email = store.pendingEmail || 'operator@example.com';
+      const local = email.split('@')[0] || 'operator';
+      const id = 'acc_email_1';
+      const existing = store.accounts.find((a: any) => a.id === id);
+      if (existing) {
+        existing.has_session = true;
+        existing.session_status = 'active';
+        store.activeId = id;
+        return { ...existing, active: true };
+      }
+      const created = {
+        id,
+        provider: 'email_relay',
+        display_name: local,
+        email,
+        handle: local,
+        avatar_url: null,
+        in_place_db: false,
+        has_session: true,
+        session_status: 'active',
+        active: true,
+        db_path: `/tmp/accounts/${id}/vox.db`,
+      };
+      store.accounts.push(created);
+      store.activeId = id;
+      return created;
+    }
+    case 'start_email_magic_link': {
+      const email = String(args?.email ?? 'magic@example.com');
+      const local = email.split('@')[0] || 'magic';
+      const id = 'acc_email_magic_1';
+      const created = {
+        id,
+        provider: 'email_relay',
+        display_name: local,
+        email,
+        handle: local,
+        avatar_url: null,
+        in_place_db: false,
+        has_session: true,
+        session_status: 'active',
+        active: true,
+        db_path: `/tmp/accounts/${id}/vox.db`,
+      };
+      store.accounts.push(created);
+      store.activeId = id;
+      return created;
+    }
+    case 'create_local_account': {
+      const id = `acc_local_${store.accounts.length + 1}`;
+      const created = {
+        id,
+        provider: 'local_offline',
+        display_name: String(args?.displayName ?? 'New Profile'),
+        email: args?.email ?? null,
+        handle: args?.handle ?? null,
+        avatar_url: null,
+        in_place_db: false,
+        has_session: false,
+        session_status: 'local_offline',
+        active: false,
+        db_path: `/tmp/accounts/${id}/vox.db`,
+      };
+      store.accounts.push(created);
+      return created;
+    }
+    case 'start_oauth_sign_in': {
+      const prov = String(args?.provider ?? 'google');
+      const existing = store.accounts.find((a: any) => a.provider === prov);
+      if (existing) {
+        existing.has_session = true;
+        existing.session_status = 'active';
+        store.activeId = existing.id;
+        return { ...existing, active: true };
+      }
+      const id = `acc_${prov}_1`;
+      const created = {
+        id,
+        provider: prov,
+        display_name: prov === 'google' ? 'Ada Lovelace' : 'Octocat',
+        email: prov === 'google' ? 'ada@example.com' : 'octo@example.com',
+        handle: prov === 'google' ? 'ada' : 'octocat',
+        avatar_url: null,
+        in_place_db: false,
+        has_session: true,
+        session_status: 'active',
+        active: true,
+        db_path: `/tmp/accounts/${id}/vox.db`,
+      };
+      store.accounts.push(created);
+      store.activeId = id;
+      return created;
+    }
+    case 'switch_account': {
+      const target = String(args?.target ?? '');
+      const found = store.accounts.find((a: any) => a.id === target || a.handle === target) ?? store.accounts[0];
+      store.activeId = found.id;
+      return { ...found, active: true };
+    }
+    case 'sign_out_account': {
+      const signAll = Boolean(args?.all);
+      const targetId = String(args?.accountId ?? store.activeId);
+      for (const acc of store.accounts) {
+        if (signAll || acc.id === targetId) {
+          acc.has_session = false;
+          if (acc.provider !== 'local_offline') {
+            acc.session_status = 'signed_out';
+          }
+        }
+      }
+      return null;
+    }
+    case 'sign_out_all_accounts': {
+      for (const acc of store.accounts) {
+        acc.has_session = false;
+        if (acc.provider !== 'local_offline') {
+          acc.session_status = 'signed_out';
+        }
+      }
+      return store.accounts.length;
+    }
+    case 'get_account_telemetry_state':
+    case 'set_telemetry_consent_mode':
+    case 'set_account_telemetry_opt_in':
+    case 'rotate_account_telemetry_id': {
+      store.telemetry = store.telemetry ?? { consent_state: 'denied', enabledByAcc: {}, idsByAcc: {}, pending: 0 };
+      const acc = store.accounts.find((a: any) => a.id === store.activeId) ?? store.accounts[0];
+      if (cmd === 'set_telemetry_consent_mode') {
+        const mode = String(args?.mode ?? 'local');
+        store.telemetry.consent_state = mode === 'cloud' ? 'granted' : 'denied';
+        if (store.telemetry.consent_state === 'denied') store.telemetry.pending = 0;
+      } else if (cmd === 'set_account_telemetry_opt_in') {
+        const enabled = Boolean(args?.enabled);
+        store.telemetry.enabledByAcc[acc.id] = enabled;
+        if (enabled && !store.telemetry.idsByAcc[acc.id]) {
+          store.telemetry.idsByAcc[acc.id] = 'tsub_11111111111111111111111111111111';
+        }
+        if (!enabled) store.telemetry.pending = 0;
+      } else if (cmd === 'rotate_account_telemetry_id') {
+        store.telemetry.idsByAcc[acc.id] = 'tsub_22222222222222222222222222222222';
+        store.telemetry.pending = 0;
+      }
+      return {
+        consent_state: store.telemetry.consent_state,
+        remote_allowed: store.telemetry.consent_state === 'granted',
+        account_id: acc.id,
+        account_display_name: acc.display_name,
+        attribution_enabled: Boolean(store.telemetry.enabledByAcc[acc.id]),
+        telemetry_subject_id: store.telemetry.idsByAcc[acc.id] ?? null,
+        pending_spool_count: store.telemetry.pending ?? 0,
+      };
+    }
+    case 'preview_telemetry_spool': {
+      store.telemetry = store.telemetry ?? { consent_state: 'denied', enabledByAcc: {}, idsByAcc: {}, pending: 0 };
+      const acc = store.accounts.find((a: any) => a.id === store.activeId) ?? store.accounts[0];
+      const sub = store.telemetry.enabledByAcc[acc.id] ? (store.telemetry.idsByAcc[acc.id] ?? null) : null;
+      return {
+        pending_count: store.telemetry.pending ?? 0,
+        account_subject_id: sub,
+        consent_state: store.telemetry.consent_state,
+        payload: sub ? { account_subject_id: sub, records: [] } : { records: [] },
+      };
+    }
     case 'get_active_model': return null;
     case 'get_selection_policy': return { chain: [], free_tier: true };
     case 'vox_docs_index': return [];

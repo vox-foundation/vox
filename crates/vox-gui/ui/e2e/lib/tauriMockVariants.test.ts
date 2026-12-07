@@ -72,7 +72,7 @@ describe('installEmptyStateMock', () => {
   it('does not throw for any bootstrap command', async () => {
     const bootstrapCmds = [
       'get_build_info', 'get_orchestrator_status_bin', 'get_action_manifest',
-      'get_gui_preference', 'get_gamify_settings', 'get_identity_summary',
+      'get_gui_preference', 'get_gamify_settings', 'get_active_account', 'list_accounts',
     ];
     await withFakeWindow(async (win) => {
       runInstallerWithShared(installEmptyStateMock, 'dashboard');

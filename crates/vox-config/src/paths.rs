@@ -9,6 +9,131 @@ use std::path::{Path, PathBuf};
 pub const APP_DIR_NAME: &str = "vox";
 /// Default database filename.
 pub const DEFAULT_DB_FILENAME: &str = "vox.db";
+/// Subdirectory under `<data_dir>` holding per-account directories and `index.toml`.
+pub const ACCOUNTS_DIR_NAME: &str = "accounts";
+/// Account registry filename under `<data_dir>/accounts/`.
+pub const ACCOUNTS_INDEX_FILENAME: &str = "index.toml";
+/// Per-account preferences filename under `<data_dir>/accounts/<id>/`.
+pub const ACCOUNT_PREFS_FILENAME: &str = "prefs.json";
+
+#[derive(Debug, serde::Deserialize)]
+struct MinimalAccountIndex {
+    active_account: Option<String>,
+    #[serde(default)]
+    accounts: Vec<MinimalAccountEntry>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct MinimalAccountEntry {
+    id: String,
+    #[serde(default)]
+    handle: Option<String>,
+    #[serde(default)]
+    in_place_db: bool,
+}
+
+/// Validate an account identifier so it can never traverse outside `<data_dir>/accounts/`.
+pub fn is_valid_account_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 128
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// Accounts root under a given data dir (`<data_dir>/accounts`).
+pub fn accounts_dir_in(data_dir: &Path) -> PathBuf {
+    data_dir.join(ACCOUNTS_DIR_NAME)
+}
+
+/// Account index path under a given data dir (`<data_dir>/accounts/index.toml`).
+pub fn accounts_index_path_in(data_dir: &Path) -> PathBuf {
+    accounts_dir_in(data_dir).join(ACCOUNTS_INDEX_FILENAME)
+}
+
+/// Account-scoped directory (`<data_dir>/accounts/<account_id>`), or `None` if `account_id` is invalid.
+pub fn account_dir_in(data_dir: &Path, account_id: &str) -> Option<PathBuf> {
+    if !is_valid_account_id(account_id) {
+        return None;
+    }
+    Some(accounts_dir_in(data_dir).join(account_id))
+}
+
+/// Resolve the database path for an account under `data_dir`.
+///
+/// The first adopted local profile uses `in_place_db = true` (`<data_dir>/vox.db`).
+/// Additional accounts use `<data_dir>/accounts/<account_id>/vox.db`.
+pub fn account_db_path_in(data_dir: &Path, account_id: &str, in_place_db: bool) -> Option<PathBuf> {
+    if !is_valid_account_id(account_id) {
+        return None;
+    }
+    if in_place_db {
+        Some(data_dir.join(DEFAULT_DB_FILENAME))
+    } else {
+        Some(
+            accounts_dir_in(data_dir)
+                .join(account_id)
+                .join(DEFAULT_DB_FILENAME),
+        )
+    }
+}
+
+/// Per-account preferences JSON path (`<data_dir>/accounts/<account_id>/prefs.json`).
+pub fn account_prefs_path_in(data_dir: &Path, account_id: &str) -> Option<PathBuf> {
+    account_dir_in(data_dir, account_id).map(|d| d.join(ACCOUNT_PREFS_FILENAME))
+}
+
+/// Resolve `(active_account_id, in_place_db)` from `accounts/index.toml` and optional `VOX_ACCOUNT` override.
+pub fn resolve_active_account_in(
+    data_dir: &Path,
+    env_override: Option<&str>,
+) -> Option<(String, bool)> {
+    let index_path = accounts_index_path_in(data_dir);
+    let parsed: Option<MinimalAccountIndex> = std::fs::read_to_string(&index_path)
+        .ok()
+        .and_then(|raw| toml::from_str(&raw).ok());
+
+    if let Some(raw_override) = env_override {
+        let trimmed = raw_override.trim();
+        if !trimmed.is_empty() {
+            if let Some(ref idx) = parsed
+                && let Some(found) = idx.accounts.iter().find(|entry| {
+                    entry.id == trimmed
+                        || entry
+                            .handle
+                            .as_deref()
+                            .is_some_and(|h| h.eq_ignore_ascii_case(trimmed))
+                })
+                && is_valid_account_id(&found.id)
+            {
+                return Some((found.id.clone(), found.in_place_db));
+            }
+            if is_valid_account_id(trimmed) {
+                return Some((trimmed.to_string(), false));
+            }
+            return None;
+        }
+    }
+
+    let idx = parsed?;
+    let active_id = idx.active_account.filter(|id| is_valid_account_id(id))?;
+    let in_place = idx
+        .accounts
+        .iter()
+        .find(|e| e.id == active_id)
+        .is_some_and(|e| e.in_place_db);
+    Some((active_id, in_place))
+}
+
+/// Resolve the default database path for `data_dir`, honoring `accounts/index.toml` and `VOX_ACCOUNT`.
+pub fn resolve_default_db_path_in(data_dir: &Path, env_override: Option<&str>) -> PathBuf {
+    if let Some((account_id, in_place)) = resolve_active_account_in(data_dir, env_override)
+        && let Some(path) = account_db_path_in(data_dir, &account_id, in_place)
+    {
+        return path;
+    }
+    data_dir.join(DEFAULT_DB_FILENAME)
+}
 
 /// Resolve the Vox data directory. Env `VOX_DATA_DIR` overrides; else platform default.
 pub fn data_dir() -> Option<PathBuf> {
@@ -105,9 +230,38 @@ fn platform_cache_dir() -> Option<PathBuf> {
     }
 }
 
-/// Default database path: `<data_dir>/vox.db`.
+/// Accounts root (`<data_dir>/accounts`).
+pub fn accounts_dir() -> Option<PathBuf> {
+    data_dir().map(|d| accounts_dir_in(&d))
+}
+
+/// Accounts registry file (`<data_dir>/accounts/index.toml`).
+pub fn accounts_index_path() -> Option<PathBuf> {
+    data_dir().map(|d| accounts_index_path_in(&d))
+}
+
+/// Active account ID from `VOX_ACCOUNT` or `<data_dir>/accounts/index.toml`.
+pub fn active_account_id() -> Option<String> {
+    let data = data_dir()?;
+    let env_override = std::env::var("VOX_ACCOUNT").ok();
+    resolve_active_account_in(&data, env_override.as_deref()).map(|(id, _)| id)
+}
+
+/// Account-scoped directory under `<data_dir>/accounts/<account_id>`.
+pub fn account_dir(account_id: &str) -> Option<PathBuf> {
+    data_dir().and_then(|d| account_dir_in(&d, account_id))
+}
+
+/// Per-account preferences JSON file path (`<data_dir>/accounts/<account_id>/prefs.json`).
+pub fn account_prefs_path(account_id: &str) -> Option<PathBuf> {
+    data_dir().and_then(|d| account_prefs_path_in(&d, account_id))
+}
+
+/// Default database path: account-scoped when an account is active, else `<data_dir>/vox.db`.
 pub fn default_db_path() -> Option<PathBuf> {
-    data_dir().map(|d| d.join(DEFAULT_DB_FILENAME))
+    let data = data_dir()?;
+    let env_override = std::env::var("VOX_ACCOUNT").ok();
+    Some(resolve_default_db_path_in(&data, env_override.as_deref()))
 }
 
 /// State directory for durable objects: `<data_dir>/state/`.
@@ -718,5 +872,81 @@ mod repo_path_tests {
         } else {
             assert_eq!(roots.len(), 5);
         }
+    }
+
+    #[test]
+    fn account_db_path_resolution_respects_in_place_isolation_and_override() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let root = tmp.path();
+
+        // 1. No index.toml -> <data_dir>/vox.db
+        assert_eq!(
+            resolve_default_db_path_in(root, None),
+            root.join(DEFAULT_DB_FILENAME)
+        );
+
+        // 2. Active account with in_place_db = true -> <data_dir>/vox.db
+        let accounts_dir = accounts_dir_in(root);
+        std::fs::create_dir_all(&accounts_dir).expect("mkdir accounts");
+        std::fs::write(
+            accounts_index_path_in(root),
+            r#"
+active_account = "acc_local"
+
+[[accounts]]
+id = "acc_local"
+handle = "local"
+in_place_db = true
+
+[[accounts]]
+id = "acc_second"
+handle = "alice"
+in_place_db = false
+"#,
+        )
+        .expect("write index");
+
+        assert_eq!(
+            resolve_default_db_path_in(root, None),
+            root.join(DEFAULT_DB_FILENAME)
+        );
+
+        // 3. VOX_ACCOUNT override by handle -> isolated <data_dir>/accounts/acc_second/vox.db
+        assert_eq!(
+            resolve_default_db_path_in(root, Some("ALICE")),
+            root.join("accounts")
+                .join("acc_second")
+                .join(DEFAULT_DB_FILENAME)
+        );
+
+        // 4. Switching active_account in index -> isolated path
+        std::fs::write(
+            accounts_index_path_in(root),
+            r#"
+active_account = "acc_second"
+
+[[accounts]]
+id = "acc_local"
+handle = "local"
+in_place_db = true
+
+[[accounts]]
+id = "acc_second"
+handle = "alice"
+in_place_db = false
+"#,
+        )
+        .expect("rewrite index");
+        assert_eq!(
+            resolve_default_db_path_in(root, None),
+            root.join("accounts")
+                .join("acc_second")
+                .join(DEFAULT_DB_FILENAME)
+        );
+
+        // 5. Path traversal IDs are rejected
+        assert!(!is_valid_account_id("../evil"));
+        assert!(!is_valid_account_id("a/b"));
+        assert_eq!(account_dir_in(root, "../evil"), None);
     }
 }

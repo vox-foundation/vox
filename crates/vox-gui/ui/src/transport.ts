@@ -289,10 +289,61 @@ export interface ExecuteOutput {
   stderr: string;
 }
 
-/** Mirrors Rust `IdentitySummaryDto` from `commands/identity.rs`. */
-export interface IdentitySummary {
+/** Mirrors Rust `AccountSummaryDto` from `commands/accounts.rs`. */
+export interface AccountSummary {
+  id: string;
+  provider: 'local_offline' | 'google' | 'github' | 'email_relay' | string;
   display_name: string;
-  os_user?: string | null;
+  email?: string | null;
+  handle?: string | null;
+  avatar_url?: string | null;
+  in_place_db: boolean;
+  has_session: boolean;
+  session_status?: 'local_offline' | 'active' | 'needs_reauth' | 'signed_out' | string;
+  active: boolean;
+  db_path: string;
+}
+
+/** Mirrors Rust `AuthProviderDescriptor` from `vox-account`. */
+export interface AuthProviderStatus {
+  id: 'local_offline' | 'google' | 'github' | 'email_relay' | string;
+  display_name: string;
+  configured: boolean;
+  supports_device_flow: boolean;
+  hint?: string | null;
+}
+
+/** Mirrors Rust `EmailChallenge` from `vox-account`. */
+export interface EmailChallengeDto {
+  challenge_id: string;
+  delivery: string;
+  expires_in_secs: number;
+  magic_link_url?: string | null;
+}
+
+/** Mirrors Rust `TelemetryAccountStateDto` from `commands/telemetry.rs`. */
+export interface TelemetryAccountStateDto {
+  consent_state: 'granted' | 'denied' | 'unset' | string;
+  remote_allowed: boolean;
+  account_id: string;
+  account_display_name: string;
+  attribution_enabled: boolean;
+  telemetry_subject_id?: string | null;
+  pending_spool_count: number;
+}
+
+/** Mirrors Rust `TelemetryPreviewDto` from `commands/telemetry.rs`. */
+export interface TelemetryPreviewDto {
+  pending_count: number;
+  account_subject_id?: string | null;
+  consent_state: string;
+  payload: unknown;
+}
+
+/** Mirrors Rust `AccountListResponseDto` from `commands/accounts.rs`. */
+export interface AccountListResponse {
+  active_account_id: string;
+  accounts: AccountSummary[];
 }
 
 /** Mirrors Rust `LlmSpendDto` from `commands/user_config.rs` (camelCase on wire). */
@@ -699,8 +750,81 @@ class VoxTransport {
     );
   }
 
-  getIdentitySummary(): Promise<IdentitySummary> {
-    return safeInvoke<IdentitySummary>('get_identity_summary');
+  getActiveAccount(): Promise<AccountSummary> {
+    return safeInvoke<AccountSummary>('get_active_account');
+  }
+
+  listAccounts(): Promise<AccountListResponse> {
+    return safeInvoke<AccountListResponse>('list_accounts');
+  }
+
+  createLocalAccount(params: {
+    displayName: string;
+    handle?: string | null;
+    email?: string | null;
+  }): Promise<AccountSummary> {
+    return safeInvoke<AccountSummary>('create_local_account', {
+      displayName: params.displayName,
+      handle: params.handle ?? null,
+      email: params.email ?? null,
+    });
+  }
+
+  switchAccount(target: string): Promise<AccountSummary> {
+    return safeInvoke<AccountSummary>('switch_account', { target });
+  }
+
+  signOutAccount(params?: { accountId?: string | null; all?: boolean }): Promise<void> {
+    return safeInvoke<void>('sign_out_account', {
+      accountId: params?.accountId ?? null,
+      all: params?.all ?? false,
+    });
+  }
+
+  signOutAllAccounts(): Promise<number> {
+    return safeInvoke<number>('sign_out_all_accounts');
+  }
+
+  listAuthProviders(): Promise<AuthProviderStatus[]> {
+    return safeInvoke<AuthProviderStatus[]>('list_auth_providers');
+  }
+
+  startOAuthSignIn(provider: 'google' | 'github'): Promise<AccountSummary> {
+    return safeInvoke<AccountSummary>('start_oauth_sign_in', { provider });
+  }
+
+  startEmailOtp(email: string): Promise<EmailChallengeDto> {
+    return safeInvoke<EmailChallengeDto>('start_email_otp', { email });
+  }
+
+  verifyEmailOtp(challengeId: string, code: string): Promise<AccountSummary> {
+    return safeInvoke<AccountSummary>('verify_email_otp', { challengeId, code });
+  }
+
+  startEmailMagicLink(email: string): Promise<AccountSummary> {
+    return safeInvoke<AccountSummary>('start_email_magic_link', { email });
+  }
+
+  getAccountTelemetryState(): Promise<TelemetryAccountStateDto> {
+    return safeInvoke<TelemetryAccountStateDto>('get_account_telemetry_state');
+  }
+
+  setTelemetryConsentMode(mode: string): Promise<TelemetryAccountStateDto> {
+    return safeInvoke<TelemetryAccountStateDto>('set_telemetry_consent_mode', { mode });
+  }
+
+  setAccountTelemetryOptIn(enabled: boolean): Promise<TelemetryAccountStateDto> {
+    return safeInvoke<TelemetryAccountStateDto>('set_account_telemetry_opt_in', { enabled });
+  }
+
+  rotateAccountTelemetryId(): Promise<TelemetryAccountStateDto> {
+    return safeInvoke<TelemetryAccountStateDto>('rotate_account_telemetry_id');
+  }
+
+  previewTelemetrySpool(limit?: number): Promise<TelemetryPreviewDto> {
+    return safeInvoke<TelemetryPreviewDto>('preview_telemetry_spool', {
+      limit: limit ?? 50,
+    });
   }
 
   getLlmSpend(sessionId?: string | null): Promise<LlmSpendDto> {

@@ -1,6 +1,14 @@
 {
   "schema_version": 1,
   "crates": {
+    "vox-account": [
+      "vox-config",
+      "vox-crypto",
+      "vox-db",
+      "vox-http-client",
+      "vox-oauth-pkce",
+      "vox-secrets"
+    ],
     "vox-actor-runtime": [
       "vox-bounded-fs",
       "vox-config",
@@ -46,6 +54,7 @@
       "workspace-hack"
     ],
     "vox-cli": [
+      "vox-account",
       "vox-actor-runtime",
       "vox-audit",
       "vox-bounded-fs",
@@ -383,6 +392,7 @@
       "workspace-hack"
     ],
     "vox-gui": [
+      "vox-account",
       "vox-actor-runtime",
       "vox-build-meta",
       "vox-cli",
@@ -407,6 +417,7 @@
       "vox-search",
       "vox-secrets",
       "vox-speech",
+      "vox-telemetry",
       "vox-terminal-core",
       "workspace-hack"
     ],
@@ -502,6 +513,7 @@
       "workspace-hack"
     ],
     "vox-oauth-pkce": [
+      "vox-crypto",
       "vox-http-client"
     ],
     "vox-openai": [],

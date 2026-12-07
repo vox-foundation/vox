@@ -90,6 +90,7 @@ async fn main() {
         .manage(commands::mic::MicCaptureState::default())
         .manage(commands::pty::PtyManager::default())
         .manage(commands::pty::warp::PtyWarpState::new_default())
+        .manage(commands::accounts::SharedAccountManager::new_default())
         .manage(persistent_daemon.clone())
         .manage(std::sync::Arc::new(remote::backend::BackendState::new(
             persistent_daemon,
@@ -256,7 +257,22 @@ async fn main() {
             commands::chat::chat_rename_session,
             commands::chat::chat_archive_session,
             commands::chat::chat_unarchive_session,
-            commands::identity::get_identity_summary,
+            commands::accounts::get_active_account,
+            commands::accounts::list_accounts,
+            commands::accounts::create_local_account,
+            commands::accounts::switch_account,
+            commands::accounts::sign_out_account,
+            commands::accounts::sign_out_all_accounts,
+            commands::accounts::list_auth_providers,
+            commands::accounts::start_oauth_sign_in,
+            commands::accounts::start_email_otp,
+            commands::accounts::verify_email_otp,
+            commands::accounts::start_email_magic_link,
+            commands::telemetry::get_account_telemetry_state,
+            commands::telemetry::set_telemetry_consent_mode,
+            commands::telemetry::set_account_telemetry_opt_in,
+            commands::telemetry::rotate_account_telemetry_id,
+            commands::telemetry::preview_telemetry_spool,
             commands::harness::get_task_diff,
             commands::graphify::vox_graphify_status,
             commands::harness::list_repo_files,

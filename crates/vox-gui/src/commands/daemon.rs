@@ -389,6 +389,9 @@ impl PersistentDaemon {
             "RUST_MIN_STACK",
             // VoxLocal (`vox mens serve`) base URL — Metal e2e uses :11435.
             "VOX_LOCAL_ENDPOINT",
+            // Active account & data-dir scoping (Phase 599).
+            "VOX_ACCOUNT",
+            "VOX_DATA_DIR",
         ] {
             if let Ok(v) = std::env::var(key)
                 && !v.trim().is_empty()
@@ -503,6 +506,15 @@ impl PersistentDaemon {
     /// `ensure()` to re-resolve rather than pinging first.
     pub async fn invalidate(&self) {
         *self.resolved.write().await = None;
+    }
+
+    /// Restart the local orchestrator daemon after an active-account switch so the
+    /// new process attaches to the newly active account's `VoxDb` and preferences.
+    pub async fn restart_for_account_switch(&self) -> Result<String, String> {
+        self.refuse_kill_while_busy()?;
+        self.shutdown_if_spawned();
+        self.invalidate().await;
+        self.ensure_live().await
     }
 
     /// Spawn a background task that periodically (every [`SUPERVISION_INTERVAL`])
@@ -995,6 +1007,27 @@ mod tests {
         );
         *pd.last_resolve_error.write().await = None;
         assert_eq!(*pd.last_resolve_error.read().await, None);
+    }
+
+    #[tokio::test]
+    async fn restart_for_account_switch_refuses_while_busy_and_invalidates_when_idle() {
+        let pd = PersistentDaemon::default();
+        *pd.resolved.write().await = Some(("127.0.0.1:9999".to_string(), "tok-old".to_string()));
+
+        // Busy guard refuses restart and preserves cached (addr, token).
+        let guard = pd.in_flight_guard();
+        let err = pd.restart_for_account_switch().await.unwrap_err();
+        assert!(
+            err.contains("in flight"),
+            "unexpected busy error message: {err}"
+        );
+        assert_eq!(pd.token().await.as_deref(), Some("tok-old"));
+        drop(guard);
+
+        // Once idle, shutdown + invalidate drops cached daemon coordinates.
+        pd.shutdown_if_spawned();
+        pd.invalidate().await;
+        assert_eq!(pd.token().await, None);
     }
 
     const D_20MS: std::time::Duration = std::time::Duration::from_millis(20);

@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://voxlang.org/contracts/accounts/auth-relay.v1.schema.json",
+  "title": "Vox Email Auth Relay Contract v1",
+  "description": "Vox-owned HTTP JSON contract for email OTP (primary) and loopback-code magic-link sign-in. Redirect URIs for magic links MUST be RFC 8252 loopback HTTP URLs (http://127.0.0.1:<port>/...) and redirects MUST carry only opaque single-use exchange codes + state — never access or refresh tokens in URLs or vox:// deep links.",
+  "type": "object",
+  "x-endpoints": {
+    "start": {
+      "method": "POST",
+      "path": "/v1/auth/email/start",
+      "request_ref": "#/$defs/StartRequest",
+      "response_ref": "#/$defs/StartResponse"
+    },
+    "verify": {
+      "method": "POST",
+      "path": "/v1/auth/email/verify",
+      "request_ref": "#/$defs/VerifyRequest",
+      "response_ref": "#/$defs/SessionResponse"
+    },
+    "magic": {
+      "method": "GET",
+      "path": "/v1/auth/email/magic",
+      "description": "Consumes magic-link token and redirects (302) strictly to validated http://127.0.0.1:<port>/... redirect_uri?code=<opaque_code>&state=<state>; never puts tokens in redirect URLs."
+    },
+    "refresh": {
+      "method": "POST",
+      "path": "/v1/auth/email/refresh",
+      "request_ref": "#/$defs/RefreshRequest",
+      "response_ref": "#/$defs/RefreshResponse"
+    },
+    "revoke": {
+      "method": "POST",
+      "path": "/v1/auth/email/revoke",
+      "request_ref": "#/$defs/RevokeRequest",
+      "response_ref": "#/$defs/RevokeResponse"
+    }
+  },
+  "$defs": {
+    "StartRequest": {
+      "type": "object",
+      "required": ["email", "mode"],
+      "additionalProperties": false,
+      "properties": {
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 320 },
+        "mode": { "type": "string", "enum": ["otp", "magic_link"] },
+        "redirect_uri": {
+          "type": "string",
+          "pattern": "^http://127\\.0\\.0\\.1:[0-9]{1,5}/.*$"
+        },
+        "state": { "type": "string", "minLength": 8, "maxLength": 256 }
+      }
+    },
+    "StartResponse": {
+      "type": "object",
+      "required": ["challenge_id", "delivery", "expires_in_secs"],
+      "properties": {
+        "challenge_id": { "type": "string", "minLength": 8 },
+        "delivery": { "type": "string", "enum": ["otp", "magic_link"] },
+        "expires_in_secs": { "type": "integer", "minimum": 30 },
+        "magic_link_url": { "type": ["string", "null"] }
+      }
+    },
+    "VerifyRequest": {
+      "type": "object",
+      "required": ["challenge_id", "code"],
+      "additionalProperties": false,
+      "properties": {
+        "challenge_id": { "type": "string", "minLength": 8 },
+        "code": { "type": "string", "minLength": 4, "maxLength": 256 }
+      }
+    },
+    "SessionResponse": {
+      "type": "object",
+      "required": ["subject", "email", "access_token"],
+      "properties": {
+        "subject": { "type": "string", "minLength": 4 },
+        "email": { "type": "string", "format": "email" },
+        "display_name": { "type": ["string", "null"] },
+        "access_token": { "type": "string", "minLength": 8 },
+        "refresh_token": { "type": ["string", "null"] },
+        "expires_in": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    },
+    "RefreshRequest": {
+      "type": "object",
+      "required": ["refresh_token"],
+      "additionalProperties": false,
+      "properties": {
+        "refresh_token": { "type": "string", "minLength": 8 }
+      }
+    },
+    "RefreshResponse": {
+      "type": "object",
+      "required": ["access_token"],
+      "properties": {
+        "access_token": { "type": "string", "minLength": 8 },
+        "refresh_token": { "type": ["string", "null"] },
+        "expires_in": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    },
+    "RevokeRequest": {
+      "type": "object",
+      "required": ["token"],
+      "additionalProperties": false,
+      "properties": {
+        "token": { "type": "string", "minLength": 8 }
+      }
+    },
+    "RevokeResponse": {
+      "type": "object",
+      "required": ["revoked"],
+      "properties": {
+        "revoked": { "type": "boolean" }
+      }
+    },
+    "ErrorResponse": {
+      "type": "object",
+      "required": ["error"],
+      "properties": {
+        "error": { "type": "string" },
+        "error_description": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

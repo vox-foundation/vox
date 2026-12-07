@@ -71,6 +71,7 @@ vox-foundation            = { path = "crates/vox-foundation", version = "0.6.0" 
 vox-llm-config            = { path = "crates/vox-llm-config" }
 vox-llm-egress            = { path = "crates/vox-llm-egress", version = "0.6.0" }
 vox-oauth-pkce            = { path = "crates/vox-oauth-pkce", version = "0.6.0" }
+vox-account               = { path = "crates/vox-account", version = "0.6.0" }
 
 
 vox-audit                 = { path = "crates/vox-audit" }
@@ -305,7 +306,7 @@ memmap2            = "0.9"
 # `contracts/crypto/transport-providers.v1.json` for the full provider
 # accounting and why two providers are currently unavoidable.
 hf-hub             = { version = "1", default-features = false, features = ["blocking", "rustls-tls"] }
-keyring            = "3"
+keyring            = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
 qlora-rs           = "1.0.5"
 peft-rs            = "1.0"
 bytes              = "1"

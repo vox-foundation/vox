@@ -6,6 +6,16 @@
     "border": { "subtle": { "value": "rgba(138, 106, 38, 0.30)" }, "strong": { "value": "rgba(138, 106, 38, 0.56)" } },
     "accent": { "default": { "value": "{color.gold.700}" }, "secondary": { "value": "{color.verdigris.700}" } },
     "status": { "pass": { "value": "{color.verdigris.700}" }, "fail": { "value": "{color.oxblood.600}" }, "warn": { "value": "{color.terracotta.600}" }, "info": { "value": "#1d4e89" } },
-    "overlay": { "subtle": { "value": "rgba(138, 106, 38, 0.06)" }, "hover": { "value": "rgba(138, 106, 38, 0.12)" }, "solid": { "value": "{color.travertine.50}" } }
+    "overlay": { "subtle": { "value": "rgba(138, 106, 38, 0.06)" }, "hover": { "value": "rgba(138, 106, 38, 0.12)" }, "solid": { "value": "{color.travertine.50}" } },
+    "nav": {
+      "bg": { "value": "#211c16" },
+      "active": { "value": "#342b20" },
+      "hover": { "value": "rgba(246, 241, 231, 0.07)" },
+      "text": { "value": "#f6f1e7" },
+      "text-dim": { "value": "#c4b8a5" },
+      "border": { "value": "#3d3326" },
+      "border-strong": { "value": "#5c4d39" },
+      "accent": { "value": "#e0c478" }
+    }
   }
 }

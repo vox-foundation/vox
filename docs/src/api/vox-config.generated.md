@@ -113,6 +113,8 @@ graph {
     vox_config -> vox_secrets
     node vox_telemetry: "vox-telemetry"
     vox_config -> vox_telemetry
+    node vox_account: "vox-account"
+    vox_account -> vox_config
     node vox_actor_runtime: "vox-actor-runtime"
     vox_actor_runtime -> vox_config
     node vox_audit: "vox-audit"
@@ -135,8 +137,6 @@ graph {
     vox_db -> vox_config
     node vox_deploy_codegen: "vox-deploy-codegen"
     vox_deploy_codegen -> vox_config
-    node vox_effort_audit: "vox-effort-audit"
-    vox_effort_audit -> vox_config
 }
 ```
 
@@ -144,6 +144,7 @@ graph {
 
 | Consumer Crate | Role |
 |---|---|
+| [`vox-account`](./vox-account.generated.md) | Direct workspace dependent |
 | [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | Direct workspace dependent |
 | [`vox-audit`](./vox-audit.generated.md) | Direct workspace dependent |
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |
@@ -202,7 +203,7 @@ graph {
 | `struct` | `config_key::GuiSurface` | `pub struct GuiSurface` | [`crates/vox-config/src/config_key.rs#L62-L66`](../../../crates/vox-config/src/config_key.rs#L62-L66) | GUI surfacing directive. `None` on a `ConfigKey` = not surfaced. |
 | `struct` | `config_key::ConfigKey` | `pub struct ConfigKey` | [`crates/vox-config/src/config_key.rs#L70-L85`](../../../crates/vox-config/src/config_key.rs#L70-L85) | One operational config knob. Reuses `operator_registry::ConfigClass`. |
 | `fn` | `config_key::validate_numeric` | `pub fn validate_numeric(&self, v: f64) -> bool` | [`crates/vox-config/src/config_key.rs#L90-L98`](../../../crates/vox-config/src/config_key.rs#L90-L98) | A numeric value is valid iff finite and within `bound` (if any). |
-| `fn` | `config_registry::registered_keys` | `pub fn registered_keys() -> impl Iterator<Item = &'static str>` | [`crates/vox-config/src/config_registry.rs#L2197-L2199`](../../../crates/vox-config/src/config_registry.rs#L2197-L2199) | All registered keys (for the parity gate). |
+| `fn` | `config_registry::registered_keys` | `pub fn registered_keys() -> impl Iterator<Item = &'static str>` | [`crates/vox-config/src/config_registry.rs#L2225-L2227`](../../../crates/vox-config/src/config_registry.rs#L2225-L2227) | All registered keys (for the parity gate). |
 | `struct` | `config_watch::ConfigSnapshot` | `pub struct ConfigSnapshot` | [`crates/vox-config/src/config_watch.rs#L14-L19`](../../../crates/vox-config/src/config_watch.rs#L14-L19) | Point-in-time view of the config revision and the keys changed in the last bump. |
 | `struct` | `config_watch::ConfigWatch` | `pub struct ConfigWatch` | [`crates/vox-config/src/config_watch.rs#L23-L26`](../../../crates/vox-config/src/config_watch.rs#L23-L26) | Watch channel for config changes. Clone [`subscribe`](Self::subscribe) receivers to fan out to multiple consumers. |
 | `fn` | `config_watch::new` | `pub fn new() -> Self` | [`crates/vox-config/src/config_watch.rs#L31-L34`](../../../crates/vox-config/src/config_watch.rs#L31-L34) | Create a new watch channel at revision 0. |

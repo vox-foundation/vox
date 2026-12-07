@@ -117,11 +117,85 @@ describe('VoxTransport new methods', () => {
     expect(result).toEqual([]);
   });
 
-  it('getIdentitySummary calls get_identity_summary', async () => {
-    mockInvoke.mockResolvedValue({ display_name: 'Alice', os_user: 'Alice' });
-    const result = await voxTransport.getIdentitySummary();
-    expect(mockInvoke).toHaveBeenCalledWith('get_identity_summary');
-    expect(result).toEqual({ display_name: 'Alice', os_user: 'Alice' });
+  it('getActiveAccount calls get_active_account', async () => {
+    mockInvoke.mockResolvedValue({
+      id: 'acc_1',
+      provider: 'local_offline',
+      display_name: 'Alice',
+      in_place_db: true,
+      has_session: false,
+      session_status: 'local_offline',
+      active: true,
+      db_path: '/tmp/vox.db',
+    });
+    const result = await voxTransport.getActiveAccount();
+    expect(mockInvoke).toHaveBeenCalledWith('get_active_account');
+    expect(result.display_name).toBe('Alice');
+  });
+
+  it('startOAuthSignIn and listAuthProviders call Tauri OAuth commands', async () => {
+    mockInvoke.mockResolvedValueOnce([{ id: 'google', display_name: 'Google', configured: true, supports_device_flow: false }]);
+    const providers = await voxTransport.listAuthProviders();
+    expect(mockInvoke).toHaveBeenCalledWith('list_auth_providers');
+    expect(providers[0].id).toBe('google');
+
+    mockInvoke.mockResolvedValueOnce({
+      id: 'acc_google_1',
+      provider: 'google',
+      display_name: 'Ada',
+      in_place_db: false,
+      has_session: true,
+      session_status: 'active',
+      active: true,
+      db_path: '/tmp/accounts/acc_google_1/vox.db',
+    });
+    const acc = await voxTransport.startOAuthSignIn('google');
+    expect(mockInvoke).toHaveBeenCalledWith('start_oauth_sign_in', { provider: 'google' });
+    expect(acc.provider).toBe('google');
+
+    mockInvoke.mockResolvedValueOnce({ challenge_id: 'chal_1', delivery: 'otp', expires_in_secs: 300 });
+    const chal = await voxTransport.startEmailOtp('ada@example.com');
+    expect(mockInvoke).toHaveBeenCalledWith('start_email_otp', { email: 'ada@example.com' });
+    expect(chal.challenge_id).toBe('chal_1');
+
+    mockInvoke.mockResolvedValueOnce({
+      id: 'acc_email_1',
+      provider: 'email_relay',
+      display_name: 'ada',
+      in_place_db: false,
+      has_session: true,
+      session_status: 'active',
+      active: true,
+      db_path: '/tmp/accounts/acc_email_1/vox.db',
+    });
+    const verified = await voxTransport.verifyEmailOtp('chal_1', '123456');
+    expect(mockInvoke).toHaveBeenCalledWith('verify_email_otp', { challengeId: 'chal_1', code: '123456' });
+    expect(verified.provider).toBe('email_relay');
+  });
+
+  it('calls unified account telemetry commands', async () => {
+    mockInvoke.mockResolvedValueOnce({
+      consent_state: 'granted',
+      remote_allowed: true,
+      account_id: 'acc_1',
+      account_display_name: 'Ada',
+      attribution_enabled: true,
+      telemetry_subject_id: 'tsub_0123456789abcdef0123456789abcdef',
+      pending_spool_count: 1,
+    });
+    const st = await voxTransport.setAccountTelemetryOptIn(true);
+    expect(mockInvoke).toHaveBeenCalledWith('set_account_telemetry_opt_in', { enabled: true });
+    expect(st.attribution_enabled).toBe(true);
+
+    mockInvoke.mockResolvedValueOnce({
+      pending_count: 1,
+      account_subject_id: 'tsub_0123456789abcdef0123456789abcdef',
+      consent_state: 'granted',
+      payload: { records: [] },
+    });
+    const prev = await voxTransport.previewTelemetrySpool(20);
+    expect(mockInvoke).toHaveBeenCalledWith('preview_telemetry_spool', { limit: 20 });
+    expect(prev.pending_count).toBe(1);
   });
 
   it('getLlmSpend calls get_llm_spend with empty session scope', async () => {

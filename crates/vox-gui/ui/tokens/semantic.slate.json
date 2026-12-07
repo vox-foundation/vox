@@ -6,7 +6,17 @@
     "border": { "subtle": { "value": "{color.basalt.600}" }, "strong": { "value": "#3f4c56" } },
     "accent": { "default": { "value": "#38bdf8" }, "secondary": { "value": "#10b981" } },
     "status": { "pass": { "value": "#10b981" }, "fail": { "value": "#f87171" }, "warn": { "value": "#fbbf24" }, "info": { "value": "#60a5fa" } },
-    "overlay": { "subtle": { "value": "rgba(255, 255, 255, 0.04)" }, "hover": { "value": "rgba(255, 255, 255, 0.08)" }, "solid": { "value": "{color.basalt.850}" } }
+    "overlay": { "subtle": { "value": "rgba(255, 255, 255, 0.04)" }, "hover": { "value": "rgba(255, 255, 255, 0.08)" }, "solid": { "value": "{color.basalt.850}" } },
+    "nav": {
+      "bg": { "value": "#0b1120" },
+      "active": { "value": "#1e293b" },
+      "hover": { "value": "rgba(255, 255, 255, 0.06)" },
+      "text": { "value": "#dbeafe" },
+      "text-dim": { "value": "#94a3b8" },
+      "border": { "value": "#1e293b" },
+      "border-strong": { "value": "#334155" },
+      "accent": { "value": "#38bdf8" }
+    }
   },
   "font": {
     "display": { "value": "'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" },
