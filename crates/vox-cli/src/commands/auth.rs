@@ -348,6 +348,7 @@ async fn revoke_remote_tokens_best_effort<S: SessionSecretStore>(
     env_override: Option<&str>,
 ) {
     let google = GoogleOAuthProvider::from_clavis();
+    let github = GitHubOAuthProvider::from_clavis();
     let email_relay = EmailRelayProvider::from_clavis();
     let Ok(accounts) = mgr.list_accounts() else {
         return;
@@ -358,7 +359,9 @@ async fn revoke_remote_tokens_best_effort<S: SessionSecretStore>(
             .filter(|a| {
                 matches!(
                     a.provider,
-                    AuthProviderKind::Google | AuthProviderKind::EmailRelay
+                    AuthProviderKind::Google
+                        | AuthProviderKind::GitHub
+                        | AuthProviderKind::EmailRelay
                 )
             })
             .collect()
@@ -368,7 +371,9 @@ async fn revoke_remote_tokens_best_effort<S: SessionSecretStore>(
             .filter(|a| {
                 matches!(
                     a.provider,
-                    AuthProviderKind::Google | AuthProviderKind::EmailRelay
+                    AuthProviderKind::Google
+                        | AuthProviderKind::GitHub
+                        | AuthProviderKind::EmailRelay
                 ) && (a.id.as_str() == raw
                     || a.handle
                         .as_deref()
@@ -378,7 +383,7 @@ async fn revoke_remote_tokens_best_effort<S: SessionSecretStore>(
     } else if let Ok(active) = mgr.active_account_with_override(env_override)
         && matches!(
             active.provider,
-            AuthProviderKind::Google | AuthProviderKind::EmailRelay
+            AuthProviderKind::Google | AuthProviderKind::GitHub | AuthProviderKind::EmailRelay
         )
     {
         vec![active]
@@ -400,6 +405,16 @@ async fn revoke_remote_tokens_best_effort<S: SessionSecretStore>(
                             account_id = %acc.id,
                             error = %err,
                             "best-effort Google token revocation failed"
+                        );
+                    }
+                }
+                AuthProviderKind::GitHub if github.is_configured() => {
+                    if let Err(err) = github.revoke_token(&tok.access_token).await {
+                        tracing::debug!(
+                            target: "vox_cli::auth",
+                            account_id = %acc.id,
+                            error = %err,
+                            "best-effort GitHub token revocation failed"
                         );
                     }
                 }

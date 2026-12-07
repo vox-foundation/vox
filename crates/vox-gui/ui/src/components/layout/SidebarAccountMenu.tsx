@@ -33,8 +33,22 @@ export function SidebarAccountMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
+  const getEnabledMenuItems = (): HTMLElement[] => {
+    if (!menuRef.current) return [];
+    return Array.from(
+      menuRef.current.querySelectorAll<HTMLElement>(
+        '[role="menuitem"]:not([disabled]), [role="menuitemradio"]:not([disabled])',
+      ),
+    ).filter((el) => el.getAttribute('aria-disabled') !== 'true');
+  };
+
   useEffect(() => {
     if (!open) return;
+    const rafId = requestAnimationFrame(() => {
+      const items = getEnabledMenuItems();
+      const firstMenuItem = items.find((el) => el.getAttribute('role') === 'menuitem') ?? items[0];
+      firstMenuItem?.focus();
+    });
     const onOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (menuRef.current?.contains(target)) return;
@@ -43,6 +57,7 @@ export function SidebarAccountMenu({
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
         setOpen(false);
         triggerRef.current?.focus();
       }
@@ -50,10 +65,39 @@ export function SidebarAccountMenu({
     document.addEventListener('mousedown', onOutside);
     document.addEventListener('keydown', onKey);
     return () => {
+      cancelAnimationFrame(rafId);
       document.removeEventListener('mousedown', onOutside);
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
+
+  const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setOpen(false);
+      triggerRef.current?.focus();
+      return;
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') {
+      return;
+    }
+    const items = getEnabledMenuItems();
+    if (items.length === 0) return;
+    e.preventDefault();
+    const activeEl = document.activeElement as HTMLElement | null;
+    const currentIndex = activeEl ? items.indexOf(activeEl) : -1;
+    if (e.key === 'Home') {
+      items[0]?.focus();
+    } else if (e.key === 'End') {
+      items[items.length - 1]?.focus();
+    } else if (e.key === 'ArrowDown') {
+      const nextIndex = currentIndex >= 0 ? (currentIndex + 1) % items.length : 0;
+      items[nextIndex]?.focus();
+    } else if (e.key === 'ArrowUp') {
+      const nextIndex = currentIndex >= 0 ? (currentIndex - 1 + items.length) % items.length : items.length - 1;
+      items[nextIndex]?.focus();
+    }
+  };
 
   const toggleOpen = () => {
     if (open) {
@@ -151,24 +195,24 @@ export function SidebarAccountMenu({
         </div>
         {!collapsed && (
           <div className="flex-1 leading-tight overflow-hidden" data-allow-ellipsis="true">
-            <div className="flex items-center gap-1 min-w-0">
-              <span className="font-display text-[10px] font-semibold text-(--color-nav-text) truncate">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-sans text-[11px] font-semibold normal-case tracking-normal text-(--color-nav-text) truncate">
                 {activeAccount.display_name}
               </span>
-              <span className="shrink-0 rounded border border-(--color-nav-border-strong) bg-(--color-nav-active) px-1 py-0 text-[8px] font-mono text-(--color-nav-text-dim)">
+              <span className="shrink-0 rounded-full border border-(--color-nav-border-strong) bg-(--color-nav-active) px-1.5 py-0 text-[8px] font-mono uppercase tracking-wider text-(--color-nav-text-dim)">
                 {providerLabel}
               </span>
               {needsReauth && (
                 <span
                   data-testid="sidebar-account-reauth-badge"
                   title="Session expired — sign in again in Account settings"
-                  className="shrink-0 rounded border border-(--color-nav-accent) bg-(--color-nav-active) px-1 py-0 text-[8px] font-mono text-(--color-nav-accent)"
+                  className="shrink-0 rounded-full border border-(--color-nav-accent) bg-(--color-nav-active) px-1.5 py-0 text-[8px] font-mono uppercase text-(--color-nav-accent)"
                 >
                   Re-auth
                 </span>
               )}
             </div>
-            <div className="font-mono text-[8px] font-medium text-(--color-nav-text-dim) truncate">
+            <div className="font-mono text-[9px] font-medium normal-case tracking-normal text-(--color-nav-text-dim) truncate">
               Vox Axis · v{versionShort}
             </div>
           </div>
@@ -183,17 +227,19 @@ export function SidebarAccountMenu({
             role="menu"
             aria-label="Account menu"
             data-testid="sidebar-account-menu"
+            onKeyDown={handleMenuKeyDown}
             style={
               menuPos
                 ? { bottom: `${menuPos.bottom}px`, left: `${menuPos.left}px` }
                 : { bottom: '12px', left: '64px' }
             }
-            className="vox-sidebar-flyout fixed z-[99999] w-60 rounded-xl border border-(--color-nav-border-strong) bg-(--color-nav-bg) p-1.5 text-(--color-nav-text) shadow-2xl pointer-events-auto"
+            className="vox-sidebar-flyout fixed z-[99999] w-64 rounded-xl border border-(--color-nav-border-strong) bg-(--color-nav-bg) p-2 text-(--color-nav-text) shadow-2xl ring-1 ring-(--color-nav-border-strong)/40 pointer-events-auto"
           >
-            <div className="px-2 py-1 text-[9px] font-display font-bold uppercase tracking-widest text-(--color-nav-text-dim) border-b border-(--color-nav-border) mb-1">
-              Accounts
+            <div className="flex items-center justify-between px-2 py-1 text-[9px] font-display font-bold uppercase tracking-widest text-(--color-nav-text-dim) border-b border-(--color-nav-border) mb-1.5">
+              <span>Accounts</span>
+              <span className="font-mono text-[9px]">{accounts.length}</span>
             </div>
-            <div className="flex flex-col gap-0.5 max-h-48 overflow-y-auto">
+            <div className="flex flex-col gap-1 max-h-52 overflow-y-auto">
               {accounts.map(acc => {
                 const isCurrent = acc.active || acc.id === activeAccount.id;
                 return (
@@ -207,15 +253,18 @@ export function SidebarAccountMenu({
                       if (!isCurrent) void handleSwitch(acc.id, acc.display_name);
                       else setOpen(false);
                     }}
-                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors ${
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2 py-1.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--color-nav-accent) ${
                       isCurrent
-                        ? 'bg-(--color-nav-active) text-(--color-nav-text) font-semibold'
-                        : 'text-(--color-nav-text-dim) hover:bg-(--color-nav-hover) hover:text-(--color-nav-text)'
+                        ? 'border-(--color-nav-accent)/45 bg-(--color-nav-active) text-(--color-nav-text) font-semibold'
+                        : 'border-transparent text-(--color-nav-text-dim) hover:border-(--color-nav-border) hover:bg-(--color-nav-hover) hover:text-(--color-nav-text)'
                     }`}
                   >
+                    <span className="size-6 shrink-0 rounded-full border border-(--color-nav-border-strong) bg-(--color-nav-hover) grid place-items-center text-[10px] font-bold text-(--color-nav-accent)">
+                      {initialsFor(acc.display_name)}
+                    </span>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate">{acc.display_name}</div>
-                      <div className="truncate font-mono text-[10px] text-(--color-nav-text-dim)">
+                      <div className="truncate normal-case">{acc.display_name}</div>
+                      <div className="truncate font-mono text-[10px] normal-case text-(--color-nav-text-dim)">
                         {formatProviderLabel(acc.provider)}
                         {acc.handle ? ` · @${acc.handle}` : ''}
                       </div>

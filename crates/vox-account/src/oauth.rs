@@ -540,6 +540,52 @@ impl GitHubOAuthProvider {
         .await?;
         Ok(resp.into_session_tokens(&["read:user", "user:email"]))
     }
+
+    pub async fn revoke_token(&self, access_token: &str) -> Result<(), AccountError> {
+        let cfg = self.require_config()?;
+        let Some(secret) = cfg
+            .client_secret
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        else {
+            tracing::info!(
+                "GitHub local session cleared; remote app token revocation requires VOX_GITHUB_CLIENT_SECRET"
+            );
+            return Ok(());
+        };
+
+        let trimmed_userinfo = cfg.userinfo_url.trim_end_matches('/');
+        let api_base = trimmed_userinfo
+            .strip_suffix("/user")
+            .unwrap_or(trimmed_userinfo);
+        let url = format!("{api_base}/applications/{}/token", cfg.client_id);
+        let client = vox_http_client::client();
+        let resp = client
+            .delete(&url)
+            .basic_auth(&cfg.client_id, Some(secret))
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "vox-account")
+            .json(&serde_json::json!({ "access_token": access_token }))
+            .send()
+            .await
+            .map_err(|e| AccountError::OAuth(format!("github revoke request failed: {e}")))?;
+
+        let status = resp.status();
+        if matches!(
+            status,
+            reqwest::StatusCode::NO_CONTENT
+                | reqwest::StatusCode::OK
+                | reqwest::StatusCode::NOT_FOUND
+        ) {
+            return Ok(());
+        }
+
+        let body = resp.text().await.unwrap_or_default();
+        Err(AccountError::OAuth(format!(
+            "github revoke failed with {status}: {body}"
+        )))
+    }
 }
 
 impl VoxAuthProvider for GitHubOAuthProvider {

@@ -90,6 +90,7 @@ async fn main() {
         .manage(commands::mic::MicCaptureState::default())
         .manage(commands::pty::PtyManager::default())
         .manage(commands::pty::warp::PtyWarpState::new_default())
+        .manage(commands::accounts::SharedAccountManager::new_default())
         .manage(persistent_daemon.clone())
         .manage(std::sync::Arc::new(remote::backend::BackendState::new(
             persistent_daemon,

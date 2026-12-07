@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { GitBranch, Globe, KeyRound } from 'lucide-react';
 import { Glass } from '../../ui/Glass';
 import { formatProviderLabel, useAccounts } from '../../../hooks/useAccounts';
 import { sanitizeErrorForToast } from '../../../lib/backendGuard';
@@ -234,52 +235,30 @@ export function AccountsSection({ pushToast }: AccountsSectionProps) {
         </p>
       </div>
 
-      <Glass className="p-4 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <div className="text-[11px] uppercase tracking-wider text-text-muted">Active account</div>
-            <div className="text-sm font-semibold text-text-primary" data-testid="accounts-active-name">
-              {activeAccount.display_name}
+      <Glass className="p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="size-10 shrink-0 rounded-full border border-brass/55 bg-brass/15 grid place-items-center font-display text-sm font-bold text-text-primary">
+              {activeAccount.display_name.trim().slice(0, 1).toUpperCase() || 'V'}
             </div>
-            <div className="text-[11px] font-mono text-text-muted">
-              {formatProviderLabel(activeAccount.provider)}
-              {activeAccount.session_status ? ` · ${activeAccount.session_status}` : ''}
-              {activeAccount.handle ? ` · @${activeAccount.handle}` : ''}
-              {activeAccount.email ? ` · ${activeAccount.email}` : ''}
-            </div>
-            {needsReauth && (
-              <div
-                role="alert"
-                data-testid="accounts-reauth-banner"
-                className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-brass/50 bg-brass/10 px-2.5 py-1.5 text-[11px] text-text-primary"
-              >
-                <span>Session expired or revoked. Sign in again to restore cloud access.</span>
-                {(activeAccount.provider === 'google' || activeAccount.provider === 'github') && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    data-testid="accounts-reauth-action"
-                    onClick={() =>
-                      void handleOAuthSignIn(activeAccount.provider as 'google' | 'github')
-                    }
-                    className="shrink-0 rounded border border-brass/60 bg-brass/20 px-2 py-0.5 text-[10px] font-semibold hover:bg-brass/30 disabled:opacity-50"
-                  >
-                    Re-authenticate
-                  </button>
-                )}
-                {activeAccount.provider === 'email_relay' && emailProviderConfigured && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    data-testid="accounts-reauth-action"
-                    onClick={() => void handleEmailReauth()}
-                    className="shrink-0 rounded border border-brass/60 bg-brass/20 px-2 py-0.5 text-[10px] font-semibold hover:bg-brass/30 disabled:opacity-50"
-                  >
-                    Re-authenticate
-                  </button>
-                )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
+                  Active account
+                </span>
+                <span className="rounded-full border border-brass/50 bg-brass/15 px-2 py-0 text-[9px] font-mono font-semibold text-text-primary">
+                  {activeAccount.session_status ?? 'local_offline'}
+                </span>
               </div>
-            )}
+              <div className="text-sm font-semibold text-text-primary truncate" data-testid="accounts-active-name">
+                {activeAccount.display_name}
+              </div>
+              <div className="text-[11px] font-mono text-text-muted truncate">
+                {formatProviderLabel(activeAccount.provider)}
+                {activeAccount.handle ? ` · @${activeAccount.handle}` : ''}
+                {activeAccount.email ? ` · ${activeAccount.email}` : ''}
+              </div>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             {!isLocalOfflineOnly && (
@@ -304,6 +283,39 @@ export function AccountsSection({ pushToast }: AccountsSectionProps) {
             </button>
           </div>
         </div>
+        {needsReauth && (
+          <div
+            role="alert"
+            data-testid="accounts-reauth-banner"
+            className="flex items-center justify-between gap-2 rounded-lg border border-brass/50 bg-brass/10 px-2.5 py-1.5 text-[11px] text-text-primary"
+          >
+            <span>Session expired or revoked. Sign in again to restore cloud access.</span>
+            {(activeAccount.provider === 'google' || activeAccount.provider === 'github') && (
+              <button
+                type="button"
+                disabled={busy}
+                data-testid="accounts-reauth-action"
+                onClick={() =>
+                  void handleOAuthSignIn(activeAccount.provider as 'google' | 'github')
+                }
+                className="shrink-0 rounded border border-brass/60 bg-brass/20 px-2 py-0.5 text-[10px] font-semibold hover:bg-brass/30 disabled:opacity-50"
+              >
+                Re-authenticate
+              </button>
+            )}
+            {activeAccount.provider === 'email_relay' && emailProviderConfigured && (
+              <button
+                type="button"
+                disabled={busy}
+                data-testid="accounts-reauth-action"
+                onClick={() => void handleEmailReauth()}
+                className="shrink-0 rounded border border-brass/60 bg-brass/20 px-2 py-0.5 text-[10px] font-semibold hover:bg-brass/30 disabled:opacity-50"
+              >
+                Re-authenticate
+              </button>
+            )}
+          </div>
+        )}
         {activeAccount.db_path && (
           <div className="rounded-md border border-border-subtle bg-bg-base px-2.5 py-1.5 font-mono text-[10px] text-text-muted truncate" title={activeAccount.db_path}>
             DB: {activeAccount.db_path}
@@ -314,22 +326,32 @@ export function AccountsSection({ pushToast }: AccountsSectionProps) {
       <Glass className="p-4 space-y-2">
         <div className="text-xs font-semibold text-text-primary">Registered accounts</div>
         {loading && <div className="text-xs text-text-muted">Loading accounts…</div>}
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           {accounts.map(acc => {
             const isCurrent = acc.active || acc.id === activeAccount.id;
+            const initial = acc.display_name.trim().slice(0, 1).toUpperCase() || 'V';
             return (
               <div
                 key={acc.id}
                 data-testid={`accounts-row-${acc.id}`}
-                className="flex items-center justify-between gap-2 rounded-lg border border-border-subtle bg-bg-base px-3 py-2"
+                className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 transition-colors ${
+                  isCurrent
+                    ? 'border-brass/55 bg-brass/10'
+                    : 'border-border-subtle bg-bg-base'
+                }`}
               >
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-text-primary truncate">
-                    {acc.display_name}
-                    {acc.handle ? <span className="ml-1.5 font-mono text-[10px] text-text-muted">@{acc.handle}</span> : null}
-                  </div>
-                  <div className="font-mono text-[10px] text-text-muted truncate">
-                    {formatProviderLabel(acc.provider)} · {acc.id}
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="size-7 shrink-0 rounded-full border border-border-subtle bg-bg-surface grid place-items-center text-[11px] font-semibold text-text-primary">
+                    {initial}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-text-primary truncate">
+                      {acc.display_name}
+                      {acc.handle ? <span className="ml-1.5 font-mono text-[10px] font-normal text-text-muted">@{acc.handle}</span> : null}
+                    </div>
+                    <div className="font-mono text-[10px] text-text-muted truncate">
+                      {formatProviderLabel(acc.provider)} · {acc.id}
+                    </div>
                   </div>
                 </div>
                 {isCurrent ? (
@@ -395,7 +417,7 @@ export function AccountsSection({ pushToast }: AccountsSectionProps) {
 
       <Glass className="p-4 space-y-2">
         <div className="text-xs font-semibold text-text-primary">Remote sign-in providers</div>
-        <div className="grid grid-cols-1 gap-2 @xl/surface:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2.5 @xl/surface:grid-cols-2">
           {(['google', 'github'] as const).map(providerId => {
             const desc = providers.find(p => p.id === providerId);
             const configured = desc?.configured ?? false;
@@ -403,6 +425,7 @@ export function AccountsSection({ pushToast }: AccountsSectionProps) {
             const note = configured
               ? `Sign in with ${desc?.display_name ?? providerId}`
               : (desc?.hint ?? 'Configure provider Client ID in Clavis.');
+            const ProviderIcon = providerId === 'google' ? Globe : GitBranch;
             return (
               <button
                 key={providerId}
@@ -410,14 +433,25 @@ export function AccountsSection({ pushToast }: AccountsSectionProps) {
                 disabled={busy || !configured}
                 data-testid={`accounts-provider-${providerId}`}
                 onClick={() => void handleOAuthSignIn(providerId)}
-                className={`flex flex-col items-start rounded-lg border px-3 py-2 text-left transition-colors ${
+                className={`flex items-start justify-between gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors ${
                   configured
                     ? 'border-brass/50 bg-bg-surface hover:bg-overlay-subtle cursor-pointer'
                     : 'border-border-subtle bg-bg-base opacity-65 cursor-not-allowed'
                 } disabled:opacity-60`}
               >
-                <span className="text-xs font-semibold text-text-primary">{title}</span>
-                <span className="text-[10px] text-text-muted">{note}</span>
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <span className="mt-0.5 size-7 shrink-0 rounded-md border border-border-subtle bg-bg-base grid place-items-center text-text-secondary">
+                    <ProviderIcon className="size-3.5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block text-xs font-semibold text-text-primary">{title}</span>
+                    <span className="block text-[10px] text-text-muted">{note}</span>
+                  </div>
+                </div>
+                <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-border-subtle bg-bg-base px-2 py-0.5 font-mono text-[9px] text-text-secondary">
+                  <KeyRound className="size-2.5" aria-hidden="true" />
+                  {configured ? 'Ready' : 'Setup'}
+                </span>
               </button>
             );
           })}
@@ -461,7 +495,10 @@ export function AccountsSection({ pushToast }: AccountsSectionProps) {
             </button>
           </form>
           {emailChallenge && (
-            <form onSubmit={handleVerifyEmailOtp} className="flex flex-wrap items-center gap-2">
+            <form
+              onSubmit={handleVerifyEmailOtp}
+              className="flex flex-wrap items-center gap-2 rounded-lg border border-brass/40 bg-brass/10 p-2.5"
+            >
               <input
                 type="text"
                 aria-label="One-time verification code"

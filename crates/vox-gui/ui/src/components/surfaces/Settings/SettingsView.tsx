@@ -1240,9 +1240,6 @@ export function SettingsView({ pushToast, gamifyEnabled, hudTilesConfig, onHudTi
     // `applyTheme` (lib/theme) drives the [data-theme] attribute the CSS hooks
     // key off — the picker was previously inert.
     if (patch.theme !== undefined) applyTheme(next.theme);
-    if (patch.telemetry !== undefined && typeof voxTransport.setTelemetryConsentMode === 'function') {
-      void voxTransport.setTelemetryConsentMode(patch.telemetry).catch(() => {});
-    }
 
     // GUI-only preferences (theme/telemetry/sign/checkpointMins) always persist —
     // they don't depend on orchestrator hydration.
@@ -1252,6 +1249,9 @@ export function SettingsView({ pushToast, gamifyEnabled, hudTilesConfig, onHudTi
       ) as Partial<SettingsState>;
       if (Object.keys(guiPatch).length > 0) {
         await guiPrefMutation.mutateAsync(guiPatch);
+        if ('telemetry' in guiPatch) {
+          window.dispatchEvent(new CustomEvent('vox-telemetry-consent-changed'));
+        }
       }
       // Defer orchestrator persistence until real values are loaded, so we never
       // write defaults over a user's on-disk config before hydration completes.

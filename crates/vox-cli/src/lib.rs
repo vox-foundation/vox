@@ -792,6 +792,13 @@ fn spool_sink_enabled(cfg: &vox_telemetry::TelemetryConfig) -> bool {
     cfg.enabled && cfg.remote_upload
 }
 
+fn spool_sink_enabled_with_consent(
+    cfg: &vox_telemetry::TelemetryConfig,
+    remote_allowed: bool,
+) -> bool {
+    spool_sink_enabled(cfg) && remote_allowed
+}
+
 /// Sink-selection logic for [`init_telemetry_sinks`], parameterized on an
 /// explicit config so it's testable without racing the process-wide
 /// `VOX_TELEMETRY` env var / global recorder `OnceLock`.
@@ -822,7 +829,7 @@ fn init_telemetry_sinks_for(db: Option<vox_db::VoxDb>, cfg: &vox_telemetry::Tele
         )));
     }
 
-    if spool_sink_enabled(cfg) {
+    if spool_sink_enabled_with_consent(cfg, vox_telemetry::config::is_remote_allowed()) {
         sinks.push(Arc::new(crate::telemetry_sink::SpoolSink::new(
             crate::telemetry_spool::spool_root(),
         )));
@@ -933,5 +940,17 @@ mod tests {
     #[test]
     fn spool_sink_disabled_when_master_switch_off_even_if_remote_upload_on() {
         assert!(!super::spool_sink_enabled(&cfg(false, true)));
+    }
+
+    #[test]
+    fn spool_sink_disabled_when_remote_consent_not_allowed() {
+        assert!(!super::spool_sink_enabled_with_consent(
+            &cfg(true, true),
+            false
+        ));
+        assert!(super::spool_sink_enabled_with_consent(
+            &cfg(true, true),
+            true
+        ));
     }
 }

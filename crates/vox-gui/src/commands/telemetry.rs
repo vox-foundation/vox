@@ -158,10 +158,12 @@ pub fn preview_telemetry_spool_with<S: SessionSecretStore>(
 }
 
 #[tauri::command]
-pub async fn get_account_telemetry_state() -> Result<TelemetryAccountStateDto, String> {
-    tokio::task::spawn_blocking(|| {
-        let mgr =
-            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+pub async fn get_account_telemetry_state(
+    shared_mgr: tauri::State<'_, crate::commands::accounts::SharedAccountManager>,
+) -> Result<TelemetryAccountStateDto, String> {
+    let shared_mgr = shared_mgr.inner().clone();
+    tokio::task::spawn_blocking(move || {
+        let mgr = shared_mgr.get()?;
         get_account_telemetry_state_with(&mgr, &shared_spool_root())
     })
     .await
@@ -169,12 +171,15 @@ pub async fn get_account_telemetry_state() -> Result<TelemetryAccountStateDto, S
 }
 
 #[tauri::command]
-pub async fn set_telemetry_consent_mode(mode: String) -> Result<TelemetryAccountStateDto, String> {
+pub async fn set_telemetry_consent_mode(
+    mode: String,
+    shared_mgr: tauri::State<'_, crate::commands::accounts::SharedAccountManager>,
+) -> Result<TelemetryAccountStateDto, String> {
+    let shared_mgr = shared_mgr.inner().clone();
     tokio::task::spawn_blocking(move || {
         let consent = crate::commands::preferences::consent_state_for_gui_telemetry_mode(&mode);
         set_remote_consent(consent);
-        let mgr =
-            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+        let mgr = shared_mgr.get()?;
         let shared = shared_spool_root();
         if consent == ConsentState::Denied {
             let _ = mgr.purge_all_accounts_telemetry_spools(Some(&shared));
@@ -188,10 +193,11 @@ pub async fn set_telemetry_consent_mode(mode: String) -> Result<TelemetryAccount
 #[tauri::command]
 pub async fn set_account_telemetry_opt_in(
     enabled: bool,
+    shared_mgr: tauri::State<'_, crate::commands::accounts::SharedAccountManager>,
 ) -> Result<TelemetryAccountStateDto, String> {
+    let shared_mgr = shared_mgr.inner().clone();
     tokio::task::spawn_blocking(move || {
-        let mgr =
-            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+        let mgr = shared_mgr.get()?;
         set_account_telemetry_opt_in_with(&mgr, enabled, &shared_spool_root())
     })
     .await
@@ -199,10 +205,12 @@ pub async fn set_account_telemetry_opt_in(
 }
 
 #[tauri::command]
-pub async fn rotate_account_telemetry_id() -> Result<TelemetryAccountStateDto, String> {
-    tokio::task::spawn_blocking(|| {
-        let mgr =
-            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+pub async fn rotate_account_telemetry_id(
+    shared_mgr: tauri::State<'_, crate::commands::accounts::SharedAccountManager>,
+) -> Result<TelemetryAccountStateDto, String> {
+    let shared_mgr = shared_mgr.inner().clone();
+    tokio::task::spawn_blocking(move || {
+        let mgr = shared_mgr.get()?;
         rotate_account_telemetry_id_with(&mgr, &shared_spool_root())
     })
     .await
@@ -210,10 +218,13 @@ pub async fn rotate_account_telemetry_id() -> Result<TelemetryAccountStateDto, S
 }
 
 #[tauri::command]
-pub async fn preview_telemetry_spool(limit: Option<usize>) -> Result<TelemetryPreviewDto, String> {
+pub async fn preview_telemetry_spool(
+    limit: Option<usize>,
+    shared_mgr: tauri::State<'_, crate::commands::accounts::SharedAccountManager>,
+) -> Result<TelemetryPreviewDto, String> {
+    let shared_mgr = shared_mgr.inner().clone();
     tokio::task::spawn_blocking(move || {
-        let mgr =
-            AccountManager::<ClavisSessionStore>::open_default().map_err(|e| e.to_string())?;
+        let mgr = shared_mgr.get()?;
         preview_telemetry_spool_with(&mgr, &shared_spool_root(), limit.unwrap_or(50))
     })
     .await
