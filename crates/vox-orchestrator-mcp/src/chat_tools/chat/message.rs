@@ -910,8 +910,14 @@ mod continuum_posture_tests {
     }
 
     #[tokio::test]
-    #[allow(unsafe_code)]
-    #[allow(clippy::await_holding_lock)]
+    #[allow(
+        unsafe_code,
+        reason = "test serializes env/global state via CHAT_MESSAGE_ENV_LOCK"
+    )]
+    #[allow(
+        clippy::await_holding_lock,
+        reason = "CHAT_MESSAGE_ENV_LOCK intentionally serializes async env tests"
+    )]
     async fn implicit_deep_research_failure_falls_back_to_llm_instead_of_bricking() {
         use wiremock::matchers::method;
         use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -1015,8 +1021,14 @@ mod continuum_posture_tests {
     }
 
     #[tokio::test]
-    #[allow(unsafe_code)]
-    #[allow(clippy::await_holding_lock)]
+    #[allow(
+        unsafe_code,
+        reason = "test serializes env/global state via CHAT_MESSAGE_ENV_LOCK"
+    )]
+    #[allow(
+        clippy::await_holding_lock,
+        reason = "CHAT_MESSAGE_ENV_LOCK intentionally serializes async env tests"
+    )]
     async fn implicit_quick_research_zero_hits_answers_via_llm_without_deep_escalation() {
         use wiremock::matchers::method;
         use wiremock::{Mock, MockServer, ResponseTemplate};
