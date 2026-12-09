@@ -101,10 +101,50 @@ impl SotaRoutingMode {
     }
 }
 
+/// Return true if the string contains a `.vox` file extension reference (e.g. `setup.vox`, `main.vox`),
+/// avoiding false positives on `.vox/` or `.vox\` directory paths.
+pub fn has_vox_file_extension(lower: &str) -> bool {
+    let bytes = lower.as_bytes();
+    let ext = b".vox";
+    let mut start = 0;
+    while let Some(pos) = lower[start..].find(".vox") {
+        let abs_pos = start + pos;
+        start = abs_pos + ext.len();
+
+        // Must be immediately preceded by an identifier character (alphanumeric, '_', '-')
+        if abs_pos == 0 {
+            continue;
+        }
+        let prev_char = bytes[abs_pos - 1] as char;
+        let is_valid_prev =
+            prev_char.is_ascii_alphanumeric() || prev_char == '_' || prev_char == '-';
+        if !is_valid_prev {
+            continue;
+        }
+
+        // Must be at end-of-string or followed by a non-path / non-ident delimiter
+        // (whitespace, quotes, backtick, comma, colon, semicolon, paren, bracket — explicitly NOT '/', '\', or alphanumeric)
+        if abs_pos + ext.len() < bytes.len() {
+            let next_char = bytes[abs_pos + ext.len()] as char;
+            let is_invalid_next = next_char.is_ascii_alphanumeric()
+                || next_char == '/'
+                || next_char == '\\'
+                || next_char == '_'
+                || next_char == '-';
+            if is_invalid_next {
+                continue;
+            }
+        }
+
+        return true;
+    }
+    false
+}
+
 /// Detect whether the user prompt asks to author `.vox` code or a `.vox` automation script.
 pub fn is_vox_script_request(prompt: &str) -> bool {
     let lower = prompt.to_ascii_lowercase();
-    lower.contains(".vox")
+    has_vox_file_extension(&lower)
         || lower.contains("vox script")
         || lower.contains("voxscript")
         || lower.contains("voxlang")
@@ -195,6 +235,9 @@ pub async fn run(args: ChatArgs) -> Result<()> {
     });
 
     let effective_model_arg = if let Some(cap) = args.budget_usd {
+        if !cap.is_finite() {
+            bail!("--budget-usd must be a finite number (got {cap})");
+        }
         if cap <= 0.0 {
             let sig = vox_orchestrator::budget::BudgetSignal::CostExceeded {
                 cost_usd: 0.0,
@@ -217,7 +260,7 @@ pub async fn run(args: ChatArgs) -> Result<()> {
 
     let candidates: Vec<(LlmConfig, String, String)> =
         if let Some(mode) = SotaRoutingMode::parse(&effective_model_arg) {
-            let routed = route_sota_mode(mode, &args.message).await?;
+            let routed = route_sota_mode(mode, &args.message, args.budget_usd).await?;
             if let Some((_, primary_id, reason)) = routed.first() {
                 eprintln!("sota-route[{}]: {primary_id} ({reason})", mode.label());
             }
@@ -232,15 +275,21 @@ pub async fn run(args: ChatArgs) -> Result<()> {
             )]
         };
 
-    let base_url = std::env::var("VOX_LOCAL_ENDPOINT")
-        .unwrap_or_else(|_| "http://127.0.0.1:11434".to_string());
+    let base_url = vox_config::inference::resolve_vox_local_base_url();
 
     let opts = ActivityOptions::new();
     let mut last_err = String::new();
     let mut final_response = None;
     let mut active_config = candidates[0].0.clone();
+    let original_candidates_count = candidates.len();
+    let mut candidates_vec = candidates;
+    let mut reroute_hops_used = 0;
+    const MAX_404_REROUTE_HOPS: usize = 1;
 
-    for (idx, (mut config, model_id, _reason)) in candidates.into_iter().enumerate() {
+    let mut idx = 0;
+    while idx < candidates_vec.len() {
+        let (mut config, model_id, _reason) = candidates_vec[idx].clone();
+        idx += 1;
         config.telemetry_task_category = Some(if vox_mode {
             "cli-chat-vox-script".to_string()
         } else {
@@ -258,7 +307,7 @@ pub async fn run(args: ChatArgs) -> Result<()> {
 
         match chat_result {
             Ok(resp) if !resp.content.trim().is_empty() => {
-                if idx > 0 {
+                if idx > 1 {
                     eprintln!("sota-route[fallback#{idx}]: succeeded with {model_id}");
                 }
                 active_config = config;
@@ -278,6 +327,48 @@ pub async fn run(args: ChatArgs) -> Result<()> {
                     last_err = e;
                 }
                 eprintln!("sota-route[candidate#{idx} {model_id}]: {last_err}");
+
+                // If this is a 404 / model-not-found / no longer available error:
+                // 1. Record a disk 404 tombstone so ~/.vox/cache/model-tombstones.v1.json
+                //    immediately marks the dead model Deprecated/Outage.
+                // 2. If candidates.len() == 1, perform at most 1 automatic re-route hop.
+                if is_model_not_found_error(&last_err) {
+                    let now_unix = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0);
+                    let mut registry = vox_orchestrator::models::ModelRegistry::from_cache();
+                    let hint = registry.record_404_tombstone(
+                        &model_id,
+                        &config.provider,
+                        &last_err,
+                        now_unix,
+                    );
+                    if let Some(ref h) = hint {
+                        eprintln!(
+                            "sota-route[404-tombstone]: recorded dead model {model_id}. Replacement hint: {h}"
+                        );
+                    } else {
+                        eprintln!("sota-route[404-tombstone]: recorded dead model {model_id}");
+                    }
+
+                    if original_candidates_count == 1 && reroute_hops_used < MAX_404_REROUTE_HOPS {
+                        reroute_hops_used += 1;
+                        if let Some((rerouted_cfg, rerouted_id, rerouted_reason)) =
+                            find_404_failover_candidate_with_hint(
+                                &model_id,
+                                hint.as_deref(),
+                                &args.message,
+                                &registry,
+                            )
+                        {
+                            eprintln!(
+                                "sota-route[404-reroute]: re-routing to {rerouted_id} ({rerouted_reason})"
+                            );
+                            candidates_vec.push((rerouted_cfg, rerouted_id, rerouted_reason));
+                        }
+                    }
+                }
             }
         }
     }
@@ -292,10 +383,25 @@ pub async fn run(args: ChatArgs) -> Result<()> {
         }
     };
 
+    let mut cumulative_spend_usd = response.cost_usd.unwrap_or(0.0);
+
     // Compiler-in-the-loop verification & self-repair for `.vox` script writer requests.
     if vox_mode {
         for attempt in 1..=2 {
+            if let Some(cap) = args.budget_usd.filter(|&c| c > 0.0)
+                && cumulative_spend_usd >= cap
+            {
+                eprintln!(
+                    "vox-script-verify: skipping paid self-repair retry (cumulative spend ${cumulative_spend_usd:.5} >= --budget-usd ${cap:.5})"
+                );
+                break;
+            }
             let blocks = extract_vox_code_blocks(&response.content);
+            if blocks.is_empty() && !response.content.contains("fn ") {
+                // Plain Markdown prose with zero `.vox` code blocks and zero `fn ` declarations;
+                // do not feed plain English prose to verify_vox_snippet.
+                break;
+            }
             let target_code = blocks
                 .first()
                 .cloned()
@@ -326,6 +432,7 @@ pub async fn run(args: ChatArgs) -> Result<()> {
                     if let vox_actor_runtime::ActivityResult::Ok(Ok(repaired)) =
                         llm_chat(&opts, messages.clone(), active_config.clone()).await
                     {
+                        cumulative_spend_usd += repaired.cost_usd.unwrap_or(0.0);
                         if !repaired.content.trim().is_empty() {
                             response = repaired;
                         }
@@ -394,77 +501,92 @@ pub fn build_sota_selection_request(
         TaskCategory::Chat
     };
 
-    let intent = match mode {
-        SotaRoutingMode::Free => SelectionIntent {
-            task: task_category,
-            axes: SelectionAxes::COST_FIRST,
-            complexity: 4,
-            context_size_hint: None,
-            caller_hint: Some("chat-free"),
-            prefer_local: false,
-            max_cost_usd_per_call: Some(0.0),
-            cacheable_workload: false,
-            allow_free_in_performance_mode: true,
-            context_fill_ratio: None,
-        },
-        SotaRoutingMode::Efficient => SelectionIntent {
-            task: task_category,
-            axes: SelectionAxes::COST_FIRST,
-            complexity: 3,
-            context_size_hint: None,
-            caller_hint: Some("chat-efficient"),
-            prefer_local: false,
-            max_cost_usd_per_call: None,
-            cacheable_workload: false,
-            allow_free_in_performance_mode: false,
-            context_fill_ratio: None,
-        },
-        SotaRoutingMode::Balanced => SelectionIntent {
-            task: task_category,
-            axes: SelectionAxes::BALANCED,
-            complexity: 6,
-            context_size_hint: None,
-            caller_hint: Some("chat-balanced"),
-            prefer_local: false,
-            max_cost_usd_per_call: None,
-            cacheable_workload: false,
-            allow_free_in_performance_mode: false,
-            context_fill_ratio: None,
-        },
-        SotaRoutingMode::Genius => SelectionIntent {
-            task: if is_code {
-                TaskCategory::CodeGen
-            } else {
-                TaskCategory::Chat
+    let (intent, clutch) = match mode {
+        SotaRoutingMode::Free => (
+            SelectionIntent {
+                task: task_category,
+                axes: SelectionAxes::FREE,
+                complexity: 4,
+                context_size_hint: None,
+                caller_hint: Some("chat-free"),
+                prefer_local: false,
+                max_cost_usd_per_call: Some(0.0),
+                cacheable_workload: false,
+                allow_free_in_performance_mode: true,
+                context_fill_ratio: None,
             },
-            axes: SelectionAxes::QUALITY_FIRST,
-            complexity: 9,
-            context_size_hint: None,
-            caller_hint: Some("chat-genius"),
-            prefer_local: false,
-            max_cost_usd_per_call: None,
-            cacheable_workload: false,
-            allow_free_in_performance_mode: false,
-            context_fill_ratio: None,
-        },
-        SotaRoutingMode::Auto => SelectionIntent {
-            task: task_category,
-            axes: if is_code {
-                SelectionAxes::QUALITY_FIRST
-            } else {
-                SelectionAxes::BALANCED
+            Some(vox_orchestrator::mode::ClutchProfile::Free),
+        ),
+        SotaRoutingMode::Efficient => (
+            SelectionIntent {
+                task: task_category,
+                axes: SelectionAxes::EFFICIENCY,
+                complexity: 3,
+                context_size_hint: None,
+                caller_hint: Some("chat-efficient"),
+                prefer_local: false,
+                max_cost_usd_per_call: None,
+                cacheable_workload: false,
+                allow_free_in_performance_mode: false,
+                context_fill_ratio: None,
             },
-            complexity: if is_code { 7 } else { 5 },
-            context_size_hint: None,
-            caller_hint: Some("chat-auto"),
-            prefer_local: false,
-            max_cost_usd_per_call: None,
-            cacheable_workload: false,
-            allow_free_in_performance_mode: false,
-            context_fill_ratio: None,
-        },
+            Some(vox_orchestrator::mode::ClutchProfile::Efficiency),
+        ),
+        SotaRoutingMode::Balanced => (
+            SelectionIntent {
+                task: task_category,
+                axes: SelectionAxes::BALANCED,
+                complexity: 6,
+                context_size_hint: None,
+                caller_hint: Some("chat-balanced"),
+                prefer_local: false,
+                max_cost_usd_per_call: None,
+                cacheable_workload: false,
+                allow_free_in_performance_mode: false,
+                context_fill_ratio: None,
+            },
+            Some(vox_orchestrator::mode::ClutchProfile::Balanced),
+        ),
+        SotaRoutingMode::Genius => (
+            SelectionIntent {
+                task: if is_code {
+                    TaskCategory::CodeGen
+                } else {
+                    TaskCategory::Chat
+                },
+                axes: SelectionAxes::QUALITY_FIRST,
+                complexity: 9,
+                context_size_hint: None,
+                caller_hint: Some("chat-genius"),
+                prefer_local: false,
+                max_cost_usd_per_call: None,
+                cacheable_workload: false,
+                allow_free_in_performance_mode: false,
+                context_fill_ratio: None,
+            },
+            Some(vox_orchestrator::mode::ClutchProfile::Genius),
+        ),
+        SotaRoutingMode::Auto => (
+            SelectionIntent {
+                task: task_category,
+                axes: if is_code {
+                    SelectionAxes::QUALITY_FIRST
+                } else {
+                    SelectionAxes::BALANCED
+                },
+                complexity: if is_code { 7 } else { 5 },
+                context_size_hint: None,
+                caller_hint: Some("chat-auto"),
+                prefer_local: false,
+                max_cost_usd_per_call: None,
+                cacheable_workload: false,
+                allow_free_in_performance_mode: false,
+                context_fill_ratio: None,
+            },
+            None,
+        ),
     };
-    ModelSelectionRequest::from_intent(intent)
+    ModelSelectionRequest::from_intent(intent).with_clutch(clutch)
 }
 
 /// Vox's canonical selection for a chat turn: the cached catalog plus every persisted
@@ -472,6 +594,7 @@ pub fn build_sota_selection_request(
 async fn route_sota_mode(
     mode: SotaRoutingMode,
     prompt: &str,
+    budget_usd: Option<f64>,
 ) -> Result<Vec<(LlmConfig, String, String)>> {
     use vox_orchestrator::models::{ModelRegistry, decide, llm_config_for_spec};
 
@@ -488,7 +611,10 @@ async fn route_sota_mode(
         registry.inject_evidence_from_db(&db).await;
     }
 
-    let request = build_sota_selection_request(mode, prompt);
+    let mut request = build_sota_selection_request(mode, prompt);
+    if let Some(cap) = budget_usd.filter(|&c| c > 0.0 && c.is_finite()) {
+        request.intent.max_cost_usd_per_call = Some(cap);
+    }
     let task_category = request.intent.task;
     let decision = decide(&request, &registry).with_context(|| {
         format!(
@@ -521,11 +647,15 @@ async fn route_sota_mode(
     }
 
     if mode == SotaRoutingMode::Free {
-        let mut or_free = LlmConfig::openrouter("qwen/qwen3-coder:free");
+        let free_slug = vox_config::OPENROUTER_FREE_FALLBACK_MODELS
+            .first()
+            .copied()
+            .unwrap_or("qwen/qwen3-coder:free");
+        let mut or_free = LlmConfig::openrouter(free_slug);
         or_free.cost_per_1k = Some(0.0);
         cascade.push((
             or_free,
-            "qwen/qwen3-coder:free".to_string(),
+            free_slug.to_string(),
             "openrouter verified :free fallback".to_string(),
         ));
     } else if cascade.len() < 2 {
@@ -538,6 +668,72 @@ async fn route_sota_mode(
     }
 
     Ok(cascade)
+}
+
+/// Return true if the error message indicates an HTTP 404 / model not found / no longer available failure.
+pub fn is_model_not_found_error(err_str: &str) -> bool {
+    let lower = err_str.to_ascii_lowercase();
+    err_str.contains("MODEL_NOT_FOUND")
+        || lower.contains("status 404")
+        || lower.contains("404 not found")
+        || lower.contains("(404)")
+        || lower.contains("http 404")
+        || lower.contains("model not found")
+        || lower.contains("not_found")
+        || lower.contains("no longer available")
+}
+
+/// Helper to select at most 1 automatic failover candidate when a model hits a 404 tombstone.
+pub fn find_404_failover_candidate(
+    failed_model_id: &str,
+    prompt: &str,
+    registry: &vox_orchestrator::models::ModelRegistry,
+) -> Option<(LlmConfig, String, String)> {
+    find_404_failover_candidate_with_hint(failed_model_id, None, prompt, registry)
+}
+
+/// Prefer an extracted upstream replacement hint when routable, else fall back to canonical `decide()`.
+pub fn find_404_failover_candidate_with_hint(
+    failed_model_id: &str,
+    replacement_hint: Option<&str>,
+    prompt: &str,
+    registry: &vox_orchestrator::models::ModelRegistry,
+) -> Option<(LlmConfig, String, String)> {
+    use vox_orchestrator::models::{decide, llm_config_for_spec};
+
+    let request = build_sota_selection_request(SotaRoutingMode::Auto, prompt);
+    let task_category = request.intent.task;
+    if let Some(hint) = replacement_hint
+        && let Some(spec) = registry.get(hint)
+        && spec.id != failed_model_id
+        && registry.operational_status(&spec.id).is_routable()
+    {
+        let cfg = llm_config_for_spec(&spec, task_category);
+        return Some((
+            cfg,
+            spec.id.clone(),
+            format!("404 replacement hint `{hint}`"),
+        ));
+    }
+    if let Some(decision) = decide(&request, registry) {
+        if decision.selected_model != failed_model_id {
+            let cfg = llm_config_for_spec(&decision.outcome.model_spec, task_category);
+            return Some((
+                cfg,
+                decision.selected_model.clone(),
+                format!("404 failover reroute: {}", decision.outcome.reason),
+            ));
+        }
+        for alt_id in &decision.alternatives {
+            if alt_id != failed_model_id {
+                if let Some(spec) = registry.get(alt_id) {
+                    let cfg = llm_config_for_spec(&spec, task_category);
+                    return Some((cfg, alt_id.clone(), "404 failover alternative".to_string()));
+                }
+            }
+        }
+    }
+    None
 }
 
 fn is_connection_error(err: &str) -> bool {
@@ -594,8 +790,7 @@ pub(crate) fn resolve_chat_config_with_auto_pick(
             model.to_string()
         };
 
-        let base_url = std::env::var("VOX_LOCAL_ENDPOINT")
-            .unwrap_or_else(|_| "http://127.0.0.1:11434".to_string());
+        let base_url = vox_config::inference::resolve_vox_local_base_url();
         let chat_url = format!("{}/v1/chat/completions", base_url.trim_end_matches('/'));
         Ok(LlmConfig {
             provider: "voxlocal".to_string(),
@@ -617,7 +812,7 @@ pub(crate) fn resolve_chat_config_with_auto_pick(
             telemetry_strength_tag: None,
             telemetry_trace_id: None,
             telemetry_attempt_number: None,
-            telemetry_skip_interaction: true,
+            telemetry_skip_interaction: false,
             seed: None,
         })
     } else if model.starts_with("ollama")
@@ -627,6 +822,10 @@ pub(crate) fn resolve_chat_config_with_auto_pick(
         || model.starts_with("local")
     {
         Ok(LlmConfig::ollama(model))
+    } else if model.starts_with("google-direct/") {
+        Ok(LlmConfig::direct("gemini", model))
+    } else if model.starts_with("anthropic-direct/") {
+        Ok(LlmConfig::direct("anthropic", model))
     } else {
         Ok(LlmConfig::openrouter(model))
     }
@@ -707,7 +906,7 @@ mod tests {
         .expect("injected pick");
         assert_eq!(auto_cfg.provider, "voxlocal");
         assert_eq!(auto_cfg.model, pin);
-        assert!(auto_cfg.base_url.unwrap().contains("11434"));
+        assert!(auto_cfg.base_url.unwrap().contains("11435"));
 
         let refused =
             resolve_chat_config_with_auto_pick("auto-local", Some(Err("unreadable".into())));
@@ -783,6 +982,18 @@ mod tests {
             "Write a .vox script that formats files"
         ));
         assert!(!is_vox_script_request("What is the capital of France?"));
+        assert!(!is_vox_script_request(
+            "Review .vox/store.sqlite and ~/.vox/clavis_vault.db lock contention"
+        ));
+        assert!(!is_vox_script_request(
+            "Inspect /Users/me/.vox/cache/model-catalog.v1.json"
+        ));
+        assert!(is_vox_script_request(
+            "Write scripts/setup.vox to check env"
+        ));
+        assert!(is_vox_script_request(
+            "Implement a vox script for migrations"
+        ));
 
         let sample_reply = "Here is your script:\n```vox\nfn add(a: int, b: int) to int {\n    return a + b\n}\n\nfn main() to Unit {\n    print(str(add(2, 3)))\n}\n```\n";
         let blocks = extract_vox_code_blocks(sample_reply);
@@ -807,5 +1018,36 @@ mod tests {
         let args = ChatArgs::try_parse_from(["chat", "check budget", "--budget-usd", "0.0"])
             .expect("budget_usd flag should parse");
         assert_eq!(args.budget_usd, Some(0.0));
+    }
+
+    #[test]
+    fn test_is_model_not_found_error_and_failover_candidate() {
+        assert!(is_model_not_found_error(
+            "MODEL_NOT_FOUND: LLM API returned error (404)"
+        ));
+        assert!(is_model_not_found_error(
+            "LLM API returned error (404): Not Found"
+        ));
+        assert!(is_model_not_found_error("provider returned status 404"));
+        assert!(is_model_not_found_error(
+            "The model `mistral/7b` is no longer available"
+        ));
+        assert!(is_model_not_found_error(
+            "model not found in upstream registry"
+        ));
+        assert!(!is_model_not_found_error(
+            "rate limit exceeded, try again in 5s"
+        ));
+        assert!(!is_model_not_found_error(
+            "HTTP request failed: connection refused"
+        ));
+
+        let registry = vox_orchestrator::models::ModelRegistry::from_cache();
+        // If the failed model is excluded, the failover helper should return an alternative or None
+        let candidate = find_404_failover_candidate("nonexistent/dead-model", "hello", &registry);
+        if let Some((cfg, id, _)) = candidate {
+            assert_ne!(id, "nonexistent/dead-model");
+            assert_ne!(cfg.model, "nonexistent/dead-model");
+        }
     }
 }

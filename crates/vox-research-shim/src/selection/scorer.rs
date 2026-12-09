@@ -146,6 +146,15 @@ impl ModelScorer {
                     score += w.economy_free_bonus;
                 }
             }
+            CostPreference::Balanced => {
+                match model.capabilities.tier {
+                    ModelTier::Pro => score += w.performance_pro_tier * 0.75,
+                    ModelTier::Fast => score += w.performance_fast_tier * 0.5,
+                    _ => {}
+                }
+                score -= (model.cost_per_1k * w.economy_cost_penalty_factor * 0.35)
+                    .min(w.economy_cost_cap * 0.5);
+            }
             CostPreference::Performance => match model.capabilities.tier {
                 ModelTier::Pro => score += w.performance_pro_tier,
                 ModelTier::Fast => score += w.performance_fast_tier,

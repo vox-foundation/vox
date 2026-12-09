@@ -7,11 +7,11 @@ use axum::http::HeaderMap;
 use axum::routing::get;
 use axum::{Json, Router};
 use schemars::JsonSchema;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use vox_orchestrator::catalog::{MensCatalog, ModelCatalog};
 use vox_orchestrator::models::{
-    ModelRegistry, ModelSelectionRequest, ModelSpec, SelectionIntent, TaskCategory, decide,
+    ModelRegistry, ModelSelectionRequest, ModelSpec, SelectionAxes, SelectionIntent, TaskCategory,
 };
 
 use crate::gui_ops::dto::models::{
@@ -185,6 +185,164 @@ pub fn api_v2_router() -> Router<GatewayState> {
         .route("/models/snapshot", get(get_models_snapshot))
         .route("/models/routing-explain", get(get_routing_explanation))
         .route("/models/routing-health", get(get_routing_health))
+        .route(
+            "/models/intelligence-diagnostics",
+            get(get_routing_intelligence_diagnostics),
+        )
+}
+
+/// Summary of the verified on-disk `CommunityIntelligenceBundleV1` (`INTEL-03a`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IntelligenceBundleStatusDto {
+    pub version: String,
+    pub scope: vox_orchestrator::models::intelligence_bundle::BundleScope,
+    pub expires_at_ms: i64,
+    pub routing_priors_count: usize,
+    pub bench_priors_count: usize,
+}
+
+/// Dry-run (`emit_telemetry = false`) model winners across all four Clutch detents (`INTEL-03a`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClutchWinnersPreviewDto {
+    pub free: Option<String>,
+    pub efficiency: Option<String>,
+    pub balanced: Option<String>,
+    pub genius: Option<String>,
+}
+
+/// Vox Axis GUI routing intelligence observability payload (`INTEL-03a`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoutingIntelligenceDiagnosticsDto {
+    pub active_tombstones_count: usize,
+    pub tombstoned_models: Vec<String>,
+    pub active_capability_overrides_count: usize,
+    pub intelligence_bundle_status: Option<IntelligenceBundleStatusDto>,
+    pub clutch_winners_preview: ClutchWinnersPreviewDto,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct RoutingSummaryWithDiagnosticsDto {
+    #[serde(flatten)]
+    pub summary: RoutingSummaryDto,
+    pub intelligence_diagnostics: RoutingIntelligenceDiagnosticsDto,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct ModelsSnapshotWithDiagnosticsDto {
+    #[serde(flatten)]
+    pub snapshot: ModelsSnapshotDto,
+    pub intelligence_diagnostics: RoutingIntelligenceDiagnosticsDto,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct RoutingHealthWithDiagnosticsDto {
+    #[serde(flatten)]
+    pub health: vox_orchestrator::models::health::RoutingHealth,
+    pub intelligence_diagnostics: RoutingIntelligenceDiagnosticsDto,
+}
+
+fn current_unix_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Pure constructor for [`RoutingIntelligenceDiagnosticsDto`] from loaded ledgers, bundle, and registry.
+#[must_use]
+pub fn build_routing_intelligence_diagnostics(
+    reg: &ModelRegistry,
+    tombstones: &vox_orchestrator::models::tombstone::ModelTombstoneLedgerV1,
+    cap_overrides: &vox_orchestrator::models::capability_override::ModelCapabilityOverrideLedgerV1,
+    bundle: Option<&vox_orchestrator::models::intelligence_bundle::CommunityIntelligenceBundleV1>,
+    now_unix: u64,
+) -> RoutingIntelligenceDiagnosticsDto {
+    let mut tombstoned_models: Vec<String> = tombstones
+        .entries
+        .values()
+        .filter(|entry| entry.expires_at_unix > now_unix)
+        .map(|entry| entry.model_id.clone())
+        .collect();
+    tombstoned_models.sort();
+    tombstoned_models.dedup();
+    let active_tombstones_count = tombstones
+        .entries
+        .values()
+        .filter(|entry| entry.expires_at_unix > now_unix)
+        .count();
+
+    let active_capability_overrides_count = cap_overrides.active_overrides_count(now_unix);
+
+    let intelligence_bundle_status = bundle.map(|b| IntelligenceBundleStatusDto {
+        version: b.bundle_version.clone(),
+        scope: b.bundle_scope,
+        expires_at_ms: b.expires_at_ms,
+        routing_priors_count: b.model_routing_priors.len(),
+        bench_priors_count: b.model_bench_spoke_priors.len(),
+    });
+
+    let pick_for_clutch =
+        |clutch: vox_orchestrator::mode::ClutchProfile, axes: SelectionAxes| -> Option<String> {
+            let mut intent = SelectionIntent::for_task(TaskCategory::CodeGen);
+            intent.axes = axes;
+            let req = ModelSelectionRequest::from_intent(intent).with_clutch(Some(clutch));
+            vox_orchestrator::models::select::decide_with_telemetry(&req, reg, false)
+                .map(|d| d.selected_model)
+        };
+
+    let clutch_winners_preview = ClutchWinnersPreviewDto {
+        free: pick_for_clutch(
+            vox_orchestrator::mode::ClutchProfile::Free,
+            SelectionAxes::FREE,
+        ),
+        efficiency: pick_for_clutch(
+            vox_orchestrator::mode::ClutchProfile::Efficiency,
+            SelectionAxes::EFFICIENCY,
+        ),
+        balanced: pick_for_clutch(
+            vox_orchestrator::mode::ClutchProfile::Balanced,
+            SelectionAxes::BALANCED,
+        ),
+        genius: pick_for_clutch(
+            vox_orchestrator::mode::ClutchProfile::Genius,
+            SelectionAxes::QUALITY_FIRST,
+        ),
+    };
+
+    RoutingIntelligenceDiagnosticsDto {
+        active_tombstones_count,
+        tombstoned_models,
+        active_capability_overrides_count,
+        intelligence_bundle_status,
+        clutch_winners_preview,
+    }
+}
+
+/// Compute [`RoutingIntelligenceDiagnosticsDto`] from the local cache ledgers, cached intelligence
+/// bundle, and the provided [`ModelRegistry`] (`INTEL-03a`).
+#[must_use]
+pub fn compute_routing_intelligence_diagnostics(
+    reg: &ModelRegistry,
+    now_unix: u64,
+) -> RoutingIntelligenceDiagnosticsDto {
+    use vox_orchestrator::models::capability_override::ModelCapabilityOverrideLedgerV1;
+    use vox_orchestrator::models::intelligence_bundle::load_cached_bundle_if_valid;
+    use vox_orchestrator::models::tombstone::ModelTombstoneLedgerV1;
+
+    let tombstones =
+        ModelTombstoneLedgerV1::load_from_cache_path(&ModelTombstoneLedgerV1::default_cache_path());
+    let cap_overrides = ModelCapabilityOverrideLedgerV1::load_from_cache_path(
+        &ModelCapabilityOverrideLedgerV1::default_cache_path(),
+    );
+    let bundle = load_cached_bundle_if_valid(None);
+
+    build_routing_intelligence_diagnostics(
+        reg,
+        &tombstones,
+        &cap_overrides,
+        bundle.as_ref(),
+        now_unix,
+    )
 }
 
 fn guard_models(
@@ -204,21 +362,11 @@ pub async fn registry_with_scoreboard(db: Option<&Arc<vox_db::VoxDb>>) -> ModelR
     let Some(db) = db else {
         return reg;
     };
-    if let Ok(rows) = db.get_model_scoreboard(7).await {
-        reg.inject_scoreboard_latency(&rows);
-        reg.inject_scoreboard(
-            rows.into_iter()
-                .map(|row| {
-                    (
-                        row.model_id.clone(),
-                        vox_orchestrator::models::ModelScore::from(row),
-                    )
-                })
-                .collect(),
-        );
-    }
-    if let Ok(pricing) = db.get_pricing_catalog().await {
-        reg.inject_pricing_catalog(pricing);
+    reg.inject_evidence_from_db(db.as_ref()).await;
+    if let Some(bundle) =
+        vox_orchestrator::models::intelligence_bundle::load_cached_bundle_if_valid(None)
+    {
+        let _ = reg.apply_community_intelligence_bundle(&bundle);
     }
     reg.apply_routing_reference();
     reg
@@ -320,12 +468,17 @@ fn routing_provenance(
 }
 
 pub async fn routing_summary(st: &ServerState) -> RoutingSummaryDto {
-    let reg = ModelRegistry::from_cache();
+    let reg = registry_with_scoreboard(st.db.as_ref()).await;
+    routing_summary_with_registry(st, &reg).await
+}
+
+async fn routing_summary_with_registry(st: &ServerState, reg: &ModelRegistry) -> RoutingSummaryDto {
     let cfg = vox_config::load_model_routing_config();
     let prefs = models_preferences(st).await;
-    let decision = decide(
+    let decision = vox_orchestrator::models::select::decide_with_telemetry(
         &ModelSelectionRequest::from_intent(SelectionIntent::for_task(TaskCategory::CodeGen)),
-        &reg,
+        reg,
+        false,
     );
     let (family, resolved_from, reason) = match &decision {
         Some(d) => {
@@ -490,7 +643,15 @@ pub async fn get_routing_summary_gui(
     if let Err(e) = guard_models(&gs, &connect.0, &headers) {
         return e;
     }
-    ok(routing_summary(gs.server_state()).await)
+    let st = gs.server_state();
+    let reg = registry_with_scoreboard(st.db.as_ref()).await;
+    let summary = routing_summary_with_registry(st, &reg).await;
+    let intelligence_diagnostics =
+        compute_routing_intelligence_diagnostics(&reg, current_unix_secs());
+    ok(RoutingSummaryWithDiagnosticsDto {
+        summary,
+        intelligence_diagnostics,
+    })
 }
 
 /// GET /api/v2/models/scoreboard?window_days=
@@ -539,11 +700,18 @@ pub async fn get_models_snapshot(
         return e;
     }
     let st = gs.server_state();
-    ok(ModelsSnapshotDto {
+    let reg = registry_with_scoreboard(st.db.as_ref()).await;
+    let intelligence_diagnostics =
+        compute_routing_intelligence_diagnostics(&reg, current_unix_secs());
+    let snapshot = ModelsSnapshotDto {
         cards: model_cards(st, q.limit.unwrap_or(2000)).await,
-        routing: routing_summary(st).await,
+        routing: routing_summary_with_registry(st, &reg).await,
         active_model: models_preferences(st).await.active_model,
         providers: provider_status().await,
+    };
+    ok(ModelsSnapshotWithDiagnosticsDto {
+        snapshot,
+        intelligence_diagnostics,
     })
 }
 
@@ -589,12 +757,28 @@ pub async fn get_routing_health(
         return e;
     }
     let registry = registry_with_scoreboard(gs.server_state().db.as_ref()).await;
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    ok(vox_orchestrator::models::health::check_routing_health(
-        &registry, now,
+    let now = current_unix_secs();
+    let health = vox_orchestrator::models::health::check_routing_health(&registry, now);
+    let intelligence_diagnostics = compute_routing_intelligence_diagnostics(&registry, now);
+    ok(RoutingHealthWithDiagnosticsDto {
+        health,
+        intelligence_diagnostics,
+    })
+}
+
+/// GET /api/v2/models/intelligence-diagnostics — standalone routing intelligence diagnostics (`INTEL-03a`).
+pub async fn get_routing_intelligence_diagnostics(
+    State(gs): State<GatewayState>,
+    connect: ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Json<Value> {
+    if let Err(e) = guard_models(&gs, &connect.0, &headers) {
+        return e;
+    }
+    let registry = registry_with_scoreboard(gs.server_state().db.as_ref()).await;
+    ok(compute_routing_intelligence_diagnostics(
+        &registry,
+        current_unix_secs(),
     ))
 }
 #[cfg(test)]
@@ -958,5 +1142,111 @@ mod tests {
         assert_eq!(v["error"]["message"], "unknown mode");
         let v = body(super::get_routing_health(State(gs), peer(), HeaderMap::new()).await).await;
         assert!(v["data"].is_object(), "{v}");
+        assert!(v["data"]["intelligence_diagnostics"].is_object(), "{v}");
+    }
+
+    #[test]
+    fn routing_intelligence_diagnostics_serializes_tombstones_overrides_bundle_and_clutch_winners()
+    {
+        use vox_orchestrator::models::capability_override::{
+            ModelCapabilityOverrideLedgerV1, UnsupportedCapability,
+        };
+        use vox_orchestrator::models::intelligence_bundle::{
+            BundleScope, CommunityIntelligenceBundleV1, ModelBenchSpokePriorRowV1,
+            ModelRoutingPriorRowV1,
+        };
+        use vox_orchestrator::models::tombstone::ModelTombstoneLedgerV1;
+
+        let now = 1_760_000_000_u64;
+        let mut reg = super::ModelRegistry::new();
+        reg.clear();
+        reg.register(sample_mens_spec("mens/local-free-8b", 32_768));
+
+        let mut tombstones = ModelTombstoneLedgerV1::default();
+        tombstones.record_tombstone(
+            "models/gemini-2.5-flash",
+            "google",
+            404,
+            "deprecated, use models/gemini-3.8-flash",
+            now,
+        );
+
+        let mut overrides = ModelCapabilityOverrideLedgerV1::default();
+        overrides.record_override(
+            "google-direct/gemma-3-27b-it",
+            "google",
+            UnsupportedCapability::SupportsToolUse,
+            400,
+            "Function calling is not supported",
+            now,
+        );
+
+        let bundle = CommunityIntelligenceBundleV1 {
+            schema_version: 1,
+            bundle_version: "2026.12.09.1".into(),
+            bundle_scope: BundleScope::PublicCommunityK20,
+            generated_at_ms: 1_760_000_000_000,
+            expires_at_ms: 1_760_604_800_000,
+            k_anonymity_floor: 20,
+            min_events_floor: 50,
+            laplace_epsilon: 1.0,
+            signer_public_key_hex: "00".repeat(32),
+            ed25519_signature_hex: "11".repeat(64),
+            model_routing_priors: vec![ModelRoutingPriorRowV1 {
+                model_id_hash: "aa".repeat(32),
+                provider: "voxlocal".into(),
+                task_category: "codegen".into(),
+                distinct_clients: 25,
+                total_events: 100,
+                empirical_success_rate: 0.94,
+                modal_duration_bucket: "lt1s".into(),
+            }],
+            model_bench_spoke_priors: vec![ModelBenchSpokePriorRowV1 {
+                model_id_hash: "aa".repeat(32),
+                spoke: "rust".into(),
+                distinct_clients: 22,
+                total_events: 80,
+                empirical_pass_rate: 0.88,
+            }],
+            error_surface_priors: vec![],
+            default_decision_priors: vec![],
+            prompt_profile_priors: vec![],
+            skill_reliability_priors: vec![],
+            training_throughput_priors: vec![],
+            domain_misguidance_hotspots: vec![],
+        };
+
+        let diag = super::build_routing_intelligence_diagnostics(
+            &reg,
+            &tombstones,
+            &overrides,
+            Some(&bundle),
+            now + 10,
+        );
+        let json = serde_json::to_value(&diag).expect("serialize diagnostics");
+
+        assert_eq!(json["active_tombstones_count"], 1);
+        assert_eq!(
+            json["tombstoned_models"],
+            serde_json::json!(["models/gemini-2.5-flash"])
+        );
+        assert_eq!(json["active_capability_overrides_count"], 1);
+        assert_eq!(
+            json["intelligence_bundle_status"],
+            serde_json::json!({
+                "version": "2026.12.09.1",
+                "scope": "public_community_k20",
+                "expires_at_ms": 1_760_604_800_000_i64,
+                "routing_priors_count": 1,
+                "bench_priors_count": 1
+            })
+        );
+        assert_eq!(
+            json["clutch_winners_preview"]["free"],
+            serde_json::json!("mens/local-free-8b")
+        );
+        assert!(json["clutch_winners_preview"].get("efficiency").is_some());
+        assert!(json["clutch_winners_preview"].get("balanced").is_some());
+        assert!(json["clutch_winners_preview"].get("genius").is_some());
     }
 }

@@ -1,5 +1,20 @@
 # Project Retrospective
 
+## Milestone: v11.3 (`orchestrator-self-improvement-v113` + `v11.1` `orchestrator-gemini-telemetry-e2e-v111`) — Unified Orchestrator Selection Funnel, Live Gemini/Helios Closed-Loop Telemetry & Autonomic Self-Improvement
+
+**Shipped:** 2026-12-09 | **Phases:** `12` (`Phases 628–639`) | **Requirements:** `48/48` (`100%`)
+**Workstreams:** `.planning/workstreams/orchestrator-gemini-telemetry-e2e-v111/` & `.planning/workstreams/orchestrator-self-improvement-v113/`
+
+### What Was Built
+- **Multi-Mode Gemini Discovery & Pinned Helios Telemetry (`Phases 628–634`):** Shipped `SSL_CERT_FILE`/`CURL_CA_BUNDLE` root-CA loading, `<2s` non-blocking `vox model explain`, `GoogleDirectCatalog` (`x-goog-api-key`, pagination, Gemini 3.5/3.8/4.x), `CostPreference::Balanced` & `RiskPosture` decoupling, domain-separated `vox-crypto` BLAKE3 public-slug hashing, poison-pill spool quarantine, Coolify Helios `vox-ops-server` Postgres migration, and Ed25519-pinned `OperatorFleet` bundle hydration.
+- **Unified `decide()` Funnel, Universal Telemetry & Runtime Failover (`Phases 635–637`):** Fixed `.vox/` script-detection hijack and `120s` unary LLM timeouts (verified on live `88.77s` architecture review), unified `:11435` `VoxLocal` atomic health caching and `vox-gamify` header auth + `local_only` privacy gating, collapsed `select()`/`FreeTierRouter`/legacy resolvers onto `decide()` with bounded Thompson exploration and `SocratesEscalationVerdict`, added universal `vox_actor_runtime::llm` `ModelCall` telemetry across unary/retry/stream paths, isolated `[bench:*]`/`[canary:*]` rows from production scoreboards, and added 1-hop 404 failover honoring `replacement_hint`.
+- **Autonomic Daemon Worker, Thinking Budgets & Capability Override Ledger (`Phases 638–639`):** Built hard-link atomic `AutonomicLeaseLock` + periodic spool drain, Helios bundle sync, and `$0.02/day` micro-shadow canary planning; added deterministic cross-catalog peer pricing enrichment, dialect-specific thinking-token headroom, provider-scoped 24h HTTP 400 capability learning, dry-run GUI routing diagnostics, and remediated all 26 `/gsd-code-review --fix` & security audit findings (`850/850` unit tests).
+
+### What Worked
+- **Doubt-Driven Architecture Blueprint Before Multi-Lane Execution:** Auditing all five routing paths and five telemetry feedback loops upfront (`orchestrator-triggers-endpoints-and-improvement-research-2026.md`) exposed hidden coupling (`serde_json::to_value` `f32` precision drift, cross-provider capability poisoning, `create_new` lock file TOCTOU, and `gui_ops` telemetry pollution) that targeted tests and parallel review lanes closed cleanly before shipping.
+
+---
+
 ## Milestone: v10.1 (`axis-accounts-sidebar-v101`) — Axis Accounts, Gigme-Style Sidebar & Account-Linked Telemetry
 
 **Shipped:** 2026-12-07 | **Phases:** `7` (`Phases 598–604`) | **Requirements:** `31/31` (`100%`) | **PR:** #771 (`0d2ecd4bb2673a61fe56332921498a7307facc3a`) | **vox-ops:** `2ebd993076cefd4e7e9a13431625bb5f33a26000`

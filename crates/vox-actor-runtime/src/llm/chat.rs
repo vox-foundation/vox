@@ -36,6 +36,7 @@ use crate::{ActivityOptions, ActivityResult, execute_activity};
 /// point for a future retry-with-larger-context-model cascade) without re-parsing the
 /// message body themselves.
 pub const CONTEXT_EXCEEDED_PREFIX: &str = "CONTEXT_LENGTH_EXCEEDED: ";
+pub const MODEL_NOT_FOUND_PREFIX: &str = "MODEL_NOT_FOUND: ";
 
 /// `error_class` tag `map_egress_error` assigns to `vox_llm_egress::EgressError::RateLimited`.
 /// Kept `pub` (and re-exported via `vox_actor_runtime::llm`) so downstream callers —
@@ -54,11 +55,95 @@ pub const RATE_LIMITED_ERROR_CLASS: &str = "rate-limited";
 /// a separate HTTP-issuing path — see that module's doc for why there are two).
 pub const RATE_LIMITED_PREFIX: &str = "RATE_LIMITED: ";
 
+/// Normalizes an egress/internal error class and optional HTTP status code onto
+/// the canonical taxonomy enum: `"rate_limited"`, `"timeout"`, `"auth_error"`,
+/// `"not_found"`, `"server_error"`, `"client_error"`, `"transport_error"`, `"unknown"`.
+pub fn normalize_taxonomy_error_class(error_class: &str, http_status: Option<u16>) -> &'static str {
+    if error_class == "rate-limited" || error_class == "rate_limited" || http_status == Some(429) {
+        return "rate_limited";
+    }
+    if error_class == "timeout"
+        || error_class == "connection-timeout"
+        || http_status == Some(408)
+        || http_status == Some(504)
+    {
+        return "timeout";
+    }
+    if error_class == "auth_error"
+        || error_class == "auth-error"
+        || error_class == "auth"
+        || http_status == Some(401)
+        || http_status == Some(403)
+    {
+        return "auth_error";
+    }
+    if error_class == "model-not-found"
+        || error_class == "not_found"
+        || error_class == "not-found"
+        || http_status == Some(404)
+    {
+        return "not_found";
+    }
+    if error_class == "server-error"
+        || error_class == "server_error"
+        || error_class == "server"
+        || http_status.is_some_and(|s| s >= 500)
+    {
+        return "server_error";
+    }
+    if error_class == "transport-error"
+        || error_class == "transport_error"
+        || error_class == "transport"
+        || error_class == "stream-connect-error"
+    {
+        return "transport_error";
+    }
+    if error_class == "client-error"
+        || error_class == "client_error"
+        || error_class == "client"
+        || error_class == "context-exceeded"
+        || error_class == "decode-error"
+        || http_status.is_some_and(|s| (400..500).contains(&s))
+    {
+        return "client_error";
+    }
+    "unknown"
+}
+
+pub(super) fn classify_error_message_for_taxonomy(msg: &str) -> &'static str {
+    if msg.starts_with(RATE_LIMITED_PREFIX) {
+        return "rate_limited";
+    }
+    if msg.starts_with(MODEL_NOT_FOUND_PREFIX) {
+        return "not_found";
+    }
+    if msg.starts_with(CONTEXT_EXCEEDED_PREFIX) || msg.starts_with("Failed to parse response JSON:")
+    {
+        return "client_error";
+    }
+    if msg.starts_with("HTTP request failed:") {
+        let lower = msg.to_ascii_lowercase();
+        if lower.contains("timed out") || lower.contains("timeout") {
+            return "timeout";
+        }
+        return "transport_error";
+    }
+    if let Some(after) = msg.strip_prefix("LLM API returned error (")
+        && let Some((code_str, _)) = after.split_once(')')
+        && let Ok(code) = code_str.parse::<u16>()
+    {
+        return normalize_taxonomy_error_class("unknown", Some(code));
+    }
+    "unknown"
+}
+
 /// Maps a `vox_llm_egress::EgressError` to `llm_chat`'s `(message, http_status,
 /// error_class)` triple. Pulled out of the `llm_chat` closure body so the
 /// context-overflow prefixing (and the rest of the classification) is unit-testable
 /// without spinning up the whole durable-activity/telemetry plumbing.
-fn map_egress_error(e: &vox_llm_egress::EgressError) -> (String, Option<u16>, &'static str) {
+pub(crate) fn map_egress_error(
+    e: &vox_llm_egress::EgressError,
+) -> (String, Option<u16>, &'static str) {
     match e {
         vox_llm_egress::EgressError::RateLimited { .. } => (
             format!("{RATE_LIMITED_PREFIX}{e}"),
@@ -67,7 +152,18 @@ fn map_egress_error(e: &vox_llm_egress::EgressError) -> (String, Option<u16>, &'
         ),
         vox_llm_egress::EgressError::Status { code, body } => {
             let msg = format!("LLM API returned error ({}): {}", code, body);
-            if e.is_context_exceeded() {
+            if *code == 404
+                || (*code == 400
+                    && (body.to_lowercase().contains("no longer available")
+                        || body.to_lowercase().contains("model not found")
+                        || body.to_lowercase().contains("not_found")))
+            {
+                (
+                    format!("{MODEL_NOT_FOUND_PREFIX}{msg}"),
+                    Some(*code),
+                    "model-not-found",
+                )
+            } else if e.is_context_exceeded() {
                 (
                     format!("{CONTEXT_EXCEEDED_PREFIX}{msg}"),
                     Some(*code),
@@ -95,6 +191,71 @@ fn map_egress_error(e: &vox_llm_egress::EgressError) -> (String, Option<u16>, &'
             None,
             "decode-error",
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_map_egress_error_model_not_found() {
+        let e = vox_llm_egress::EgressError::Status {
+            code: 404,
+            body: "Model not found".to_string(),
+        };
+        let (msg, status, class) = map_egress_error(&e);
+        assert!(msg.starts_with(MODEL_NOT_FOUND_PREFIX));
+        assert_eq!(status, Some(404));
+        assert_eq!(class, "model-not-found");
+    }
+
+    #[test]
+    fn test_normalize_taxonomy_error_class() {
+        assert_eq!(
+            normalize_taxonomy_error_class("rate-limited", Some(429)),
+            "rate_limited"
+        );
+        assert_eq!(
+            normalize_taxonomy_error_class("rate_limited", None),
+            "rate_limited"
+        );
+        assert_eq!(
+            normalize_taxonomy_error_class("timeout", Some(408)),
+            "timeout"
+        );
+        assert_eq!(
+            normalize_taxonomy_error_class("connection-timeout", None),
+            "timeout"
+        );
+        assert_eq!(
+            normalize_taxonomy_error_class("auth_error", Some(401)),
+            "auth_error"
+        );
+        assert_eq!(
+            normalize_taxonomy_error_class("model-not-found", Some(404)),
+            "not_found"
+        );
+        assert_eq!(
+            normalize_taxonomy_error_class("server-error", Some(500)),
+            "server_error"
+        );
+        assert_eq!(
+            normalize_taxonomy_error_class("transport-error", None),
+            "transport_error"
+        );
+        assert_eq!(
+            normalize_taxonomy_error_class("client-error", Some(400)),
+            "client_error"
+        );
+        assert_eq!(
+            normalize_taxonomy_error_class("decode-error", None),
+            "client_error"
+        );
+        assert_eq!(
+            normalize_taxonomy_error_class("something_unexpected", None),
+            "unknown"
+        );
     }
 }
 
@@ -190,6 +351,39 @@ pub async fn llm_chat(
 
                     let _ = record_telemetry_attempt(&config, "success", latency, None).await;
                     if !config.telemetry_skip_interaction {
+                        let trace_ctx = vox_telemetry::current_trace_ctx();
+                        vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::ModelCall(
+                            vox_telemetry::ModelCallEvent {
+                                model: resp.model.clone(),
+                                provider: config.provider.clone(),
+                                route_profile: None,
+                                selection_rationale: None,
+                                prompt_tokens: resp.prompt_tokens,
+                                completion_tokens: resp.completion_tokens,
+                                cache_read_input_tokens: (resp.cache_read_tokens > 0)
+                                    .then_some(resp.cache_read_tokens),
+                                cache_creation_input_tokens: None,
+                                latency_ms: resp.latency_ms,
+                                cost_usd: cost_usd.unwrap_or(0.0),
+                                cost_source: if resp.cost_usd.is_some() {
+                                    "provider_reported".to_string()
+                                } else {
+                                    "catalog_estimate".to_string()
+                                },
+                                error_class: None,
+                                retry_attempt: config
+                                    .telemetry_attempt_number
+                                    .map(|a| a.max(0) as u32)
+                                    .unwrap_or(0),
+                                task_id: trace_ctx.task_id,
+                                parent_task_id: trace_ctx.parent_task_id,
+                                trace_id: config
+                                    .telemetry_trace_id
+                                    .clone()
+                                    .or_else(|| Some(trace_ctx.trace_id.to_string())),
+                                caller_agent_id: trace_ctx.caller_agent_id,
+                            }
+                        ));
                         let _ = record_telemetry_outcome(
                             &config,
                             &messages,
@@ -245,6 +439,35 @@ pub async fn llm_chat(
                         ));
                     }
                     if !config.telemetry_skip_interaction {
+                        let trace_ctx = vox_telemetry::current_trace_ctx();
+                        let norm_error = normalize_taxonomy_error_class(error_class, http_status);
+                        vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::ModelCall(
+                            vox_telemetry::ModelCallEvent {
+                                model: config.model.clone(),
+                                provider: config.provider.clone(),
+                                route_profile: None,
+                                selection_rationale: None,
+                                prompt_tokens: 0,
+                                completion_tokens: 0,
+                                cache_read_input_tokens: None,
+                                cache_creation_input_tokens: None,
+                                latency_ms: 0,
+                                cost_usd: 0.0,
+                                cost_source: "none".to_string(),
+                                error_class: Some(norm_error.to_string()),
+                                retry_attempt: config
+                                    .telemetry_attempt_number
+                                    .map(|a| a.max(0) as u32)
+                                    .unwrap_or(0),
+                                task_id: trace_ctx.task_id,
+                                parent_task_id: trace_ctx.parent_task_id,
+                                trace_id: config
+                                    .telemetry_trace_id
+                                    .clone()
+                                    .or_else(|| Some(trace_ctx.trace_id.to_string())),
+                                caller_agent_id: trace_ctx.caller_agent_id,
+                            }
+                        ));
                         let _ = record_telemetry_outcome(
                             &config,
                             &messages,
@@ -405,47 +628,95 @@ pub async fn infer_with_retry(
     candidates: Vec<LlmConfig>,
 ) -> ActivityResult<Result<(LlmResponse, LlmConfig), String>> {
     let mut last_error = "No LLM candidates provided".to_string();
-    // Inherit trace_id from the ambient TRACE_CTX if one is active (set by dispatch scope);
-    // otherwise mint a fresh UUID so orphan calls outside any task still have a trace_id.
-    let trace_id = vox_telemetry::current_trace_ctx().trace_id.to_string();
-    let mut attempt_number = 0;
+    // Inherit explicit trace_id from the first candidate if set, else ambient TRACE_CTX.
+    let trace_id = candidates
+        .first()
+        .and_then(|c| c.telemetry_trace_id.clone())
+        .unwrap_or_else(|| vox_telemetry::current_trace_ctx().trace_id.to_string());
+    let mut attempt_number: i32 = 0;
+    let mut attempts: u32 = 0;
+    let mut terminal_error_class: &'static str = "unknown";
+    let started = std::time::Instant::now();
 
     let terminal_fallback = candidates.first().cloned();
 
     for mut candidate in candidates {
         attempt_number += 1;
+        attempts += 1;
+        let caller_skip = candidate.telemetry_skip_interaction;
         candidate.telemetry_trace_id = Some(trace_id.clone());
         candidate.telemetry_attempt_number = Some(attempt_number);
         candidate.telemetry_skip_interaction = true;
 
         match llm_chat(options, messages.clone(), candidate.clone()).await {
             ActivityResult::Ok(Ok(response)) => {
-                // Record final interaction success. `latency_ms` and
-                // `cache_read_tokens` used to be hardcoded `0` here, which dragged
-                // every latency aggregate in `model_scoreboard` toward zero; they now
-                // come from the egress response the served candidate produced.
-                let _ = record_telemetry_outcome(
-                    &candidate,
-                    &messages,
-                    &response.content,
-                    &response.model,
-                    response.prompt_tokens as i64,
-                    response.completion_tokens as i64,
-                    response.cache_read_tokens as i64,
-                    response.cost_usd,
-                    response.latency_ms as i64,
-                    true,
-                    response.ttft_ms.map(|v| v as i64),
-                    response.tpot_ms,
-                )
-                .await;
+                candidate.telemetry_skip_interaction = caller_skip;
+                if !caller_skip {
+                    let trace_ctx = vox_telemetry::current_trace_ctx();
+                    vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::ModelCall(
+                        vox_telemetry::ModelCallEvent {
+                            model: response.model.clone(),
+                            provider: candidate.provider.clone(),
+                            route_profile: None,
+                            selection_rationale: None,
+                            prompt_tokens: response.prompt_tokens,
+                            completion_tokens: response.completion_tokens,
+                            cache_read_input_tokens: (response.cache_read_tokens > 0)
+                                .then_some(response.cache_read_tokens),
+                            cache_creation_input_tokens: None,
+                            latency_ms: response.latency_ms,
+                            cost_usd: response.cost_usd.unwrap_or(0.0),
+                            cost_source: if response.cost_usd.is_some()
+                                && candidate.cost_per_1k.is_none()
+                            {
+                                "provider_reported".to_string()
+                            } else {
+                                "catalog_estimate".to_string()
+                            },
+                            error_class: None,
+                            retry_attempt: attempts.saturating_sub(1),
+                            task_id: trace_ctx.task_id,
+                            parent_task_id: trace_ctx.parent_task_id,
+                            trace_id: Some(trace_id.clone()),
+                            caller_agent_id: trace_ctx.caller_agent_id,
+                        }
+                    ));
+                    // Record final interaction success. `latency_ms` and
+                    // `cache_read_tokens` come from the egress response the served
+                    // candidate produced.
+                    let _ = record_telemetry_outcome(
+                        &candidate,
+                        &messages,
+                        &response.content,
+                        &response.model,
+                        response.prompt_tokens as i64,
+                        response.completion_tokens as i64,
+                        response.cache_read_tokens as i64,
+                        response.cost_usd,
+                        response.latency_ms as i64,
+                        true,
+                        response.ttft_ms.map(|v| v as i64),
+                        response.tpot_ms,
+                    )
+                    .await;
+                }
 
                 return ActivityResult::Ok(Ok((response, candidate)));
             }
             ActivityResult::Ok(Err(api_err)) => {
+                terminal_error_class = classify_error_message_for_taxonomy(&api_err);
                 last_error = format!("Candidate {} failed: {}", candidate.model, api_err);
             }
             ActivityResult::Failed(activity_err) => {
+                terminal_error_class = match &activity_err {
+                    crate::ActivityError::Timeout(_) => "timeout",
+                    crate::ActivityError::RetriesExhausted { last_error, .. } => {
+                        classify_error_message_for_taxonomy(last_error)
+                    }
+                    crate::ActivityError::ExecutionError(msg) => {
+                        classify_error_message_for_taxonomy(msg)
+                    }
+                };
                 last_error = format!(
                     "Candidate {} activity error: {:?}",
                     candidate.model, activity_err
@@ -457,24 +728,49 @@ pub async fn infer_with_retry(
         }
     }
 
-    // Record terminal failure interaction
+    // Record terminal failure interaction when caller did not skip telemetry.
     if let Some(mut terminal_config) = terminal_fallback {
-        terminal_config.telemetry_trace_id = Some(trace_id);
-        let _ = record_telemetry_outcome(
-            &terminal_config,
-            &messages,
-            &last_error,
-            &terminal_config.model,
-            0,
-            0,
-            0,
-            None,
-            0,
-            false,
-            None,
-            None,
-        )
-        .await;
+        let caller_skip = terminal_config.telemetry_skip_interaction;
+        if !caller_skip {
+            terminal_config.telemetry_trace_id = Some(trace_id.clone());
+            let trace_ctx = vox_telemetry::current_trace_ctx();
+            vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::ModelCall(
+                vox_telemetry::ModelCallEvent {
+                    model: terminal_config.model.clone(),
+                    provider: terminal_config.provider.clone(),
+                    route_profile: None,
+                    selection_rationale: None,
+                    prompt_tokens: 0,
+                    completion_tokens: 0,
+                    cache_read_input_tokens: None,
+                    cache_creation_input_tokens: None,
+                    latency_ms: started.elapsed().as_millis() as u64,
+                    cost_usd: 0.0,
+                    cost_source: "none".to_string(),
+                    error_class: Some(terminal_error_class.to_string()),
+                    retry_attempt: attempts.saturating_sub(1),
+                    task_id: trace_ctx.task_id,
+                    parent_task_id: trace_ctx.parent_task_id,
+                    trace_id: Some(trace_id),
+                    caller_agent_id: trace_ctx.caller_agent_id,
+                }
+            ));
+            let _ = record_telemetry_outcome(
+                &terminal_config,
+                &messages,
+                &last_error,
+                &terminal_config.model,
+                0,
+                0,
+                0,
+                None,
+                0,
+                false,
+                None,
+                None,
+            )
+            .await;
+        }
     }
 
     ActivityResult::Ok(Err(last_error))
@@ -701,5 +997,140 @@ mod infer_with_retry_latency_tests {
         v.as_object_mut().expect("object").remove("seed");
         let cfg: LlmConfig = serde_json::from_value(v).expect("deserialize without seed");
         assert!(cfg.seed.is_none());
+    }
+
+    #[tokio::test]
+    async fn infer_with_retry_respects_telemetry_skip_interaction_and_emits_single_model_call() {
+        use wiremock::matchers::method;
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let rec = super::test_telemetry_capture::shared_recorder();
+
+        let fail_server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(503).set_body_string("overloaded"))
+            .mount(&fail_server)
+            .await;
+
+        let ok_server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "model": "served-model",
+                "choices": [{"message": {"role": "assistant", "content": "recovered"}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5}
+            })))
+            .mount(&ok_server)
+            .await;
+
+        // 1. When `telemetry_skip_interaction = true`, ZERO `ModelCall` events are emitted
+        // on both success and terminal exhaustion.
+        let skip_trace = "trace-infer-skip-true";
+        let mut skip_fail = mock_config(format!("{}/chat/completions", fail_server.uri()));
+        skip_fail.telemetry_trace_id = Some(skip_trace.to_string());
+        skip_fail.telemetry_skip_interaction = true;
+        let mut skip_ok = mock_config(format!("{}/chat/completions", ok_server.uri()));
+        skip_ok.telemetry_trace_id = Some(skip_trace.to_string());
+        skip_ok.telemetry_skip_interaction = true;
+
+        let res = infer_with_retry(
+            &ActivityOptions::new(),
+            vec![],
+            vec![skip_fail.clone(), skip_ok],
+        )
+        .await;
+        match res {
+            ActivityResult::Ok(Ok((_, winning_cfg))) => {
+                assert!(winning_cfg.telemetry_skip_interaction);
+            }
+            other => panic!("expected Ok, got {other:?}"),
+        }
+        let _ = infer_with_retry(&ActivityOptions::new(), vec![], vec![skip_fail]).await;
+        assert!(
+            rec.model_calls_for_trace(skip_trace).is_empty(),
+            "telemetry_skip_interaction = true must suppress terminal ModelCall events"
+        );
+
+        // 2. When `telemetry_skip_interaction = false`, inner candidate failures do not emit
+        // duplicate ModelCall events; exactly ONE terminal ModelCall is emitted with retry_attempt = 1.
+        let emit_trace = "trace-infer-skip-false-ok";
+        let mut c1 = mock_config(format!("{}/chat/completions", fail_server.uri()));
+        c1.telemetry_trace_id = Some(emit_trace.to_string());
+        c1.telemetry_skip_interaction = false;
+        let mut c2 = mock_config(format!("{}/chat/completions", ok_server.uri()));
+        c2.telemetry_trace_id = Some(emit_trace.to_string());
+        c2.telemetry_skip_interaction = false;
+
+        let res2 = infer_with_retry(&ActivityOptions::new(), vec![], vec![c1, c2]).await;
+        match res2 {
+            ActivityResult::Ok(Ok((_, winning_cfg))) => {
+                assert!(!winning_cfg.telemetry_skip_interaction);
+            }
+            other => panic!("expected Ok, got {other:?}"),
+        }
+        let emitted = rec.model_calls_for_trace(emit_trace);
+        assert_eq!(emitted.len(), 1, "expected exactly 1 terminal ModelCall");
+        assert_eq!(emitted[0].model, "served-model");
+        assert_eq!(emitted[0].retry_attempt, 1);
+        assert!(emitted[0].error_class.is_none());
+
+        // 3. Terminal exhaustion with `telemetry_skip_interaction = false` emits ONE error ModelCall.
+        let err_trace = "trace-infer-skip-false-err";
+        let mut e1 = mock_config(format!("{}/chat/completions", fail_server.uri()));
+        e1.telemetry_trace_id = Some(err_trace.to_string());
+        e1.telemetry_skip_interaction = false;
+        let mut e2 = e1.clone();
+        e2.model = "second-fail".to_string();
+
+        let err_res = infer_with_retry(&ActivityOptions::new(), vec![], vec![e1, e2]).await;
+        assert!(matches!(err_res, ActivityResult::Ok(Err(_))));
+        let err_calls = rec.model_calls_for_trace(err_trace);
+        assert_eq!(err_calls.len(), 1, "expected 1 terminal failure ModelCall");
+        assert_eq!(err_calls[0].retry_attempt, 1);
+        assert_eq!(err_calls[0].error_class.as_deref(), Some("server_error"));
+    }
+}
+
+#[cfg(test)]
+pub(super) mod test_telemetry_capture {
+    use std::sync::{Arc, Mutex, OnceLock};
+    use vox_telemetry::{ModelCallEvent, TelemetryEvent, TelemetryRecorder, set_global_recorder};
+
+    #[derive(Default)]
+    pub(crate) struct CapturingRecorder {
+        events: Mutex<Vec<TelemetryEvent>>,
+    }
+
+    impl CapturingRecorder {
+        pub(crate) fn model_calls_for_trace(&self, trace_id: &str) -> Vec<ModelCallEvent> {
+            self.events
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .iter()
+                .filter_map(|ev| match ev {
+                    TelemetryEvent::ModelCall(mc) if mc.trace_id.as_deref() == Some(trace_id) => {
+                        Some(mc.clone())
+                    }
+                    _ => None,
+                })
+                .collect()
+        }
+    }
+
+    impl TelemetryRecorder for CapturingRecorder {
+        fn record(&self, event: &TelemetryEvent) {
+            self.events
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(event.clone());
+        }
+    }
+
+    pub(crate) fn shared_recorder() -> &'static Arc<CapturingRecorder> {
+        static REC: OnceLock<Arc<CapturingRecorder>> = OnceLock::new();
+        REC.get_or_init(|| {
+            let r = Arc::new(CapturingRecorder::default());
+            set_global_recorder(r.clone());
+            r
+        })
     }
 }

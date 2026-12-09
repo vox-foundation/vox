@@ -24,12 +24,14 @@ use super::spec::{ModelSpec, PricingSource};
 /// separately). This is the `scoreboard: None` answer of [`resolve_eligibility`].
 fn base_confidence_from_pricing(m: &ModelSpec) -> ModelConfidence {
     match m.pricing_source {
-        PricingSource::Telemetry | PricingSource::UserConfig => ModelConfidence::Confirmed,
-        PricingSource::Unknown => ModelConfidence::Provisional,
-        PricingSource::LiteLLM
-        | PricingSource::OpenRouter
+        PricingSource::Telemetry
+        | PricingSource::UserConfig
         | PricingSource::AnthropicDirect
-        | PricingSource::Bootstrap => ModelConfidence::Shadowed,
+        | PricingSource::GoogleDirect => ModelConfidence::Confirmed,
+        PricingSource::Unknown => ModelConfidence::Provisional,
+        PricingSource::LiteLLM | PricingSource::OpenRouter | PricingSource::Bootstrap => {
+            ModelConfidence::Shadowed
+        }
     }
 }
 

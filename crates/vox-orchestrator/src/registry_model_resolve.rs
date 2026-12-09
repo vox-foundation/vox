@@ -13,6 +13,18 @@ use crate::usage::RemainingBudget;
 pub fn infer_prompt_capability_hints(prompt: &str) -> (bool, bool) {
     let p = prompt.to_lowercase();
     let requires_vision = false;
+    let latest_with_temporal_or_web_cue = p.contains("latest ")
+        && (p.contains("latest news")
+            || p.contains("search web")
+            || p.contains("current price")
+            || p.contains("today")
+            || p.contains("2026")
+            || p.contains("2027")
+            || p.contains("news")
+            || p.contains("price")
+            || p.contains("web")
+            || p.contains("internet")
+            || p.contains("online"));
     let requires_web_search = p.contains("web search")
         || p.contains("search web")
         || p.contains("search the web")
@@ -29,8 +41,10 @@ pub fn infer_prompt_capability_hints(prompt: &str) -> (bool, bool) {
         || p.contains("real-time")
         || p.contains("real time")
         || p.contains("stock price")
+        || p.contains("current price")
         || p.contains("weather today")
-        || p.contains("latest ")
+        || p.contains("latest news")
+        || latest_with_temporal_or_web_cue
         || p.contains("current event")
         || p.contains("today's ")
         || p.contains(" news");
@@ -110,12 +124,51 @@ fn model_matches_task_strength(m: &ModelSpec, task: TaskCategory) -> bool {
         .any(|s| *s == strength || *s == StrengthTag::Generalist)
 }
 
+fn resolve_override_entry(models: &ModelRegistry, id: &str) -> Result<ModelSpec, String> {
+    let spec = models.get(id).ok_or_else(|| {
+        format!(
+            "Model override '{id}' is not in the registry; clear the override or pick a valid id from the model list"
+        )
+    })?;
+    if !models.operational_status(&spec.id).is_routable() {
+        return Err(format!(
+            "Model override '{id}' is currently unavailable (outage/tombstoned)"
+        ));
+    }
+    Ok(spec)
+}
+
 pub fn resolve_model_with_registry_fallbacks(
+    models: &ModelRegistry,
+    cost_preference_override: Option<CostPreference>,
+    cfg: InferenceConfig,
+    user_prompt: &str,
+    preferred_id: Option<&str>,
+    params: RegistryModelResolutionParams,
+    availability_hint: Option<&[RemainingBudget]>,
+) -> Result<(ModelSpec, bool), String> {
+    let hard_pin_secret =
+        vox_secrets::resolve_secret(vox_secrets::SecretId::VoxRoutingHardPinModel);
+    resolve_model_with_registry_fallbacks_with_pin(
+        models,
+        cost_preference_override,
+        cfg,
+        user_prompt,
+        preferred_id,
+        hard_pin_secret.expose(),
+        params,
+        availability_hint,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn resolve_model_with_registry_fallbacks_with_pin(
     models: &ModelRegistry,
     cost_preference_override: Option<CostPreference>,
     mut cfg: InferenceConfig,
     user_prompt: &str,
     preferred_id: Option<&str>,
+    hard_pin_model: Option<&str>,
     params: RegistryModelResolutionParams,
     availability_hint: Option<&[RemainingBudget]>,
 ) -> Result<(ModelSpec, bool), String> {
@@ -126,60 +179,104 @@ pub fn resolve_model_with_registry_fallbacks(
         cfg.modalities.web_search = true;
     }
     let free_only = cfg.is_free_only();
-    if let Some(id) = preferred_id.map(str::trim).filter(|s| !s.is_empty()) {
-        if let Some(spec) = models.get(id) {
-            if params.privacy_requires_local && !model_supports_privacy_local_inference(&spec) {
-                return Err(format!(
-                    "Model override '{id}' is not eligible for privacy-local routing"
-                ));
-            }
-            return Ok((spec, free_only));
-        }
-        return Err(format!(
-            "Model override '{id}' is not in the registry; clear the override or pick a valid id from the model list"
-        ));
-    }
-    if let Some(pin) =
-        vox_secrets::resolve_secret(vox_secrets::SecretId::VoxRoutingHardPinModel).expose()
-    {
-        let p = pin.trim();
-        if !p.is_empty() {
-            if let Some(spec) = models.get(p) {
-                if params.privacy_requires_local && !model_supports_privacy_local_inference(&spec) {
-                    return Err(
-                        "Pinned routing model is not eligible for privacy-local routing".into(),
-                    );
-                }
-                return Ok((spec, free_only));
-            }
-        }
-    }
     let complexity = params.complexity.clamp(1, 10);
     let preference = cost_preference_override.unwrap_or_else(|| cfg.quality.to_cost_preference());
 
+    if let Some(id) = preferred_id.map(str::trim).filter(|s| !s.is_empty()) {
+        let spec = resolve_override_entry(models, id)?;
+        if params.privacy_requires_local && !model_supports_privacy_local_inference(&spec) {
+            return Err(format!(
+                "Model override '{id}' is not eligible for privacy-local routing"
+            ));
+        }
+        emit_legacy_decision_event(&params, "preferred_id", preference, &spec);
+        return Ok((spec, free_only));
+    }
+
     let manual_enforced_id: Option<&str> = match &cfg.tier {
-        TierProfile::Manual(id) if models.get(id).is_some() => Some(id.as_str()),
+        TierProfile::Manual(id) if resolve_override_entry(models, id).is_ok() => Some(id.as_str()),
         _ => None,
+    };
+
+    if let Some(p) = hard_pin_model.map(str::trim).filter(|s| !s.is_empty()) {
+        let spec = resolve_override_entry(models, p)
+            .map_err(|_| format!("Pinned routing model '{p}' is unavailable or not registered"))?;
+        if params.privacy_requires_local && !model_supports_privacy_local_inference(&spec) {
+            return Err("Pinned routing model is not eligible for privacy-local routing".into());
+        }
+        if !inference_predicate(&spec, &cfg, &params, free_only, vis, manual_enforced_id) {
+            return Err(format!(
+                "Pinned routing model '{p}' does not satisfy active inference constraints"
+            ));
+        }
+        emit_legacy_decision_event(&params, "hard_pin_secret", preference, &spec);
+        return Ok((spec, free_only));
+    }
+
+    // FUNNEL-03: Delegate primary scored pick through canonical `models::select::decide_with_telemetry`
+    // when `!contextual_bandit_enabled()` (or whenever no manual pin / per-call budget slice overrides it),
+    // falling through to predicate-filtered registry queries when synthetic/BYOK constraints require it.
+    let mut selected = if manual_enforced_id.is_none()
+        && availability_hint.is_none()
+        && !crate::orchestration_feature_flags::orchestration_feature_flags_cached()
+            .contextual_bandit_enabled()
+    {
+        let axes = match preference {
+            CostPreference::Economy => crate::models::select::SelectionAxes::COST_FIRST,
+            CostPreference::Balanced => crate::models::select::SelectionAxes::BALANCED,
+            CostPreference::Performance => crate::models::select::SelectionAxes::QUALITY_FIRST,
+        };
+        let mut intent = crate::models::select::SelectionIntent::for_task(params.task);
+        intent.axes = axes;
+        intent.complexity = complexity;
+        intent.context_fill_ratio = params.context_fill_ratio;
+        intent.prefer_local = params.privacy_requires_local;
+        intent.allow_free_in_performance_mode = free_only;
+
+        let mut req = crate::models::select::ModelSelectionRequest::from_intent(intent)
+            .with_fim(params.free_tier_fill_in_middle)
+            .with_latency_critical(params.free_tier_latency_critical)
+            .with_force_free_pool(free_only);
+        if params.privacy_requires_local {
+            req.candidate_scope = crate::models::select::CandidateScope::LocalOnly;
+        }
+        if vis || cfg.modalities.vision {
+            req.required_capabilities
+                .push(crate::models::generated::Capability::SupportsVision);
+        }
+        if cfg.modalities.web_search {
+            req.required_capabilities
+                .push(crate::models::generated::Capability::SupportsWebSearch);
+        }
+
+        crate::models::select::decide_with_telemetry(&req, models, false)
+            .map(|d| d.outcome.model_spec)
+            .filter(|m| inference_predicate(m, &cfg, &params, free_only, vis, manual_enforced_id))
+    } else {
+        None
     };
 
     let mut registry_pred =
         |m: &ModelSpec| inference_predicate(m, &cfg, &params, free_only, vis, manual_enforced_id);
 
-    let mut selected = models.best_for_with_filter(
-        params.task,
-        complexity,
-        preference,
-        false,
-        &mut registry_pred,
-        None,
-    );
+    selected = selected.or_else(|| {
+        models.best_for_with_filter(
+            params.task,
+            complexity,
+            preference,
+            false,
+            &mut registry_pred,
+            None,
+        )
+    });
 
     selected = selected.or_else(|| {
         let candidates: Vec<ModelSpec> = models
             .list_models()
             .into_iter()
             .filter(|m| {
-                inference_predicate(m, &cfg, &params, free_only, vis, manual_enforced_id)
+                models.operational_status(&m.id).is_routable()
+                    && inference_predicate(m, &cfg, &params, free_only, vis, manual_enforced_id)
                     && model_matches_task_strength(m, params.task)
             })
             .collect();
@@ -213,10 +310,10 @@ pub fn resolve_model_with_registry_fallbacks(
     });
 
     if params.allow_cheapest_fallback {
-        selected = selected.or_else(|| models.cheapest());
+        selected = selected.or_else(|| models.cheapest_with_filter(&mut registry_pred));
     }
     let model = selected.ok_or_else(|| "No models available in registry".to_string())?;
-    emit_legacy_decision_event(&params, preferred_id, &cfg, &model);
+    emit_legacy_decision_event(&params, "scored", preference, &model);
     Ok((model, free_only))
 }
 
@@ -225,36 +322,19 @@ pub fn resolve_model_with_registry_fallbacks(
 /// `models::select::select()` path.
 ///
 /// `intent_caller` is set to `"legacy_registry_resolve"` to disambiguate
-/// from the new SSOT in dashboards. Axes are reconstructed from the
-/// `InferenceConfig.quality` knob; the legacy resolver doesn't carry the
-/// 3-axis user knob, so this is a best-effort projection.
+/// from the new SSOT in dashboards. Axes are reconstructed from the effective
+/// [`CostPreference`] so overrides are reflected accurately.
 fn emit_legacy_decision_event(
     params: &RegistryModelResolutionParams,
-    preferred_id: Option<&str>,
-    cfg: &InferenceConfig,
+    reason: &str,
+    cost_pref: CostPreference,
     model: &ModelSpec,
 ) {
     use vox_telemetry::{SelectionDecisionEvent, TelemetryEvent};
 
-    let reason = if preferred_id
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .is_some()
-    {
-        "preferred_id"
-    } else if vox_secrets::resolve_secret(vox_secrets::SecretId::VoxRoutingHardPinModel)
-        .expose()
-        .map(|p| !p.trim().is_empty())
-        .unwrap_or(false)
-    {
-        "hard_pin_secret"
-    } else {
-        "scored"
-    };
-    // Approximate axes from the legacy CostPreference projection.
-    let cost_pref = cfg.quality.to_cost_preference();
     let axes = match cost_pref {
         CostPreference::Economy => (70u8, 15u8, 15u8),
+        CostPreference::Balanced => (33u8, 33u8, 34u8),
         CostPreference::Performance => (15u8, 15u8, 70u8),
     };
     let event = SelectionDecisionEvent {
@@ -376,5 +456,136 @@ mod semcov_wave1_tests {
 
         let free = spec_for_pred("openrouter", true);
         assert!(inference_predicate(&free, &cfg, &params, true, false, None));
+    }
+
+    #[test]
+    fn resolve_delegates_fim_and_latency_hints_through_decide() {
+        let mut reg = ModelRegistry::default();
+        let mut non_fim = spec_for_pred("ollama", true);
+        non_fim.id = "local/general-coder".into();
+        non_fim.canonical_slug = "local/general-coder".into();
+        non_fim.provider_type = crate::models::ProviderType::Ollama;
+        non_fim.strengths = vec![StrengthTag::Codegen];
+        non_fim.capabilities.intelligence_index = Some(60.0);
+
+        let mut fim = non_fim.clone();
+        fim.id = "mistral/codestral-local".into();
+        fim.canonical_slug = "mistral/codestral-local".into();
+        fim.provider = "mistral".into();
+        fim.capabilities.intelligence_index = Some(52.0);
+
+        reg.register(non_fim);
+        reg.register(fim);
+
+        let fim_params = RegistryModelResolutionParams {
+            task: TaskCategory::CodeGen,
+            complexity: 5,
+            free_tier_fill_in_middle: true,
+            ..Default::default()
+        };
+        let (chosen, _) = resolve_model_with_registry_fallbacks(
+            &reg,
+            Some(CostPreference::Balanced),
+            InferenceConfig::default(),
+            "complete function body",
+            None,
+            fim_params,
+            None,
+        )
+        .expect("FIM resolve via decide()");
+        assert_eq!(chosen.id, "mistral/codestral-local");
+    }
+
+    #[test]
+    fn technical_latest_terms_do_not_force_web_search_while_temporal_cues_do() {
+        assert!(!infer_prompt_capability_hints("show me the latest commit").1);
+        assert!(!infer_prompt_capability_hints("bump to the latest version of serde").1);
+        assert!(infer_prompt_capability_hints("what is the latest news on Rust").1);
+        assert!(infer_prompt_capability_hints("what is the current price of BTC").1);
+        assert!(infer_prompt_capability_hints("find the latest AI benchmarks in 2026").1);
+        assert!(infer_prompt_capability_hints("latest scores today").1);
+    }
+
+    #[test]
+    fn hard_pin_and_tombstone_and_cheapest_fallback_are_fail_closed() {
+        let mut reg = ModelRegistry::default();
+        reg.clear();
+        let mut cloud = spec_for_pred("openrouter", false);
+        cloud.id = "cloud/paid".into();
+        cloud.canonical_slug = "cloud/paid".into();
+        cloud.cost_per_1k = 0.01;
+        cloud.strengths = vec![StrengthTag::Codegen];
+        reg.register(cloud);
+
+        // 1. Tombstoned override must fail closed.
+        reg.set_operational_status(
+            "cloud/paid",
+            crate::models::spec::ModelOperationalStatus::Outage,
+        );
+        assert!(
+            resolve_model_with_registry_fallbacks(
+                &reg,
+                None,
+                InferenceConfig::default(),
+                "write code",
+                Some("cloud/paid"),
+                RegistryModelResolutionParams::default(),
+                None,
+            )
+            .is_err()
+        );
+        reg.set_operational_status(
+            "cloud/paid",
+            crate::models::spec::ModelOperationalStatus::Operational,
+        );
+
+        // 2. Non-empty hard pin that fails to resolve or fails predicate must return Err (never fall through).
+        assert!(
+            resolve_model_with_registry_fallbacks_with_pin(
+                &reg,
+                None,
+                InferenceConfig::default(),
+                "write code",
+                None,
+                Some("missing/pinned-model"),
+                RegistryModelResolutionParams::default(),
+                None,
+            )
+            .is_err()
+        );
+
+        let local_only_params = RegistryModelResolutionParams {
+            allow_cheapest_fallback: true,
+            privacy_requires_local: true,
+            ..Default::default()
+        };
+        assert!(
+            resolve_model_with_registry_fallbacks_with_pin(
+                &reg,
+                None,
+                InferenceConfig::default(),
+                "write code",
+                None,
+                Some("cloud/paid"),
+                local_only_params,
+                None,
+            )
+            .is_err()
+        );
+
+        // 3. allow_cheapest_fallback must still honor privacy_requires_local predicate!
+        assert!(
+            resolve_model_with_registry_fallbacks_with_pin(
+                &reg,
+                None,
+                InferenceConfig::default(),
+                "write code",
+                None,
+                None,
+                local_only_params,
+                None,
+            )
+            .is_err()
+        );
     }
 }

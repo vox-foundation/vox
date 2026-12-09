@@ -1,10 +1,11 @@
 use clap::Parser;
 use owo_colors::OwoColorize;
 use std::collections::HashMap;
-use vox_db::{DbConfig, VoxDb};
+use vox_db::store::types::ModelScoreboardRow;
+use vox_orchestrator::mode::{ClutchProfile, RiskPosture, effective_axes};
 use vox_orchestrator::models::{
-    MIN_CALLS_FOR_CONFIDENT_RANK, ModelRegistry, ModelScore, ModelSpec, pareto_frontier,
-    pareto_point_for,
+    MIN_CALLS_FOR_CONFIDENT_RANK, ModelRegistry, ModelScore, ModelSpec, RoutingTask, SelectionAxes,
+    pareto_frontier, pareto_point_for,
 };
 use vox_orchestrator::types::TaskCategory;
 
@@ -13,12 +14,18 @@ use vox_orchestrator::types::TaskCategory;
 pub struct ExplainArgs {
     /// Task description or prompt.
     pub task: String,
-    /// Explicit task category (optional).
+    /// Explicit task category (optional; inferred from task description when omitted).
     #[arg(long)]
     pub category: Option<String>,
-    /// Estimated complexity (1-10).
-    #[arg(long, default_value_t = 5)]
-    pub complexity: u8,
+    /// Estimated complexity (1-10; inferred from task description when omitted).
+    #[arg(long)]
+    pub complexity: Option<u8>,
+    /// Clutch detent (`free`, `efficiency`, `balanced`, `genius`) routed through canonical `decide()`.
+    #[arg(long)]
+    pub clutch: Option<String>,
+    /// Acceptable risk posture (`high`, `moderate`, `low`).
+    #[arg(long)]
+    pub risk: Option<String>,
     /// Also show the free-tier router's ranked candidates with the human-readable
     /// rationale for each (the same rationale the MCP selection path emits).
     #[arg(long)]
@@ -29,6 +36,155 @@ pub struct ExplainArgs {
     /// (with --free-tier) Request fill-in-the-middle-capable free models.
     #[arg(long)]
     pub fim: bool,
+}
+
+/// Infer [`TaskCategory`] from a natural-language task prompt when `--category` is omitted.
+#[must_use]
+pub(crate) fn infer_task_category(prompt: &str) -> TaskCategory {
+    use std::str::FromStr;
+    let trimmed = prompt.trim();
+    if !trimmed.contains(char::is_whitespace)
+        && let Ok(exact) = TaskCategory::from_str(trimmed)
+    {
+        return exact;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    let has_any = |needles: &[&str]| needles.iter().any(|n| lower.contains(n));
+
+    if has_any(&["screenshot", "image", "visual", "vision", "ui mockup"]) {
+        TaskCategory::Visus
+    } else if has_any(&[
+        "debug",
+        "deadlock",
+        "race condition",
+        "segfault",
+        "regression",
+        "root cause",
+        "panic",
+        "fix bug",
+        "broken",
+    ]) {
+        TaskCategory::Debugging
+    } else if has_any(&[
+        "review",
+        "audit",
+        "security",
+        "vulnerability",
+        "threat model",
+        "critique",
+    ]) {
+        TaskCategory::Review
+    } else if has_any(&[
+        "architect",
+        "architecture",
+        "roadmap",
+        "migration plan",
+        "system design",
+        "design a ",
+        "plan ",
+        "decompose",
+    ]) {
+        TaskCategory::Planning
+    } else if has_any(&[
+        "research",
+        "literature",
+        "survey",
+        "citation",
+        "compare ",
+        "investigate",
+    ]) {
+        TaskCategory::Research
+    } else if has_any(&["unit test", "integration test", "test suite", "coverage"]) {
+        TaskCategory::Testing
+    } else if has_any(&["typecheck", "borrow check", "lifetime", "trait bound"]) {
+        TaskCategory::TypeChecking
+    } else if has_any(&["parse", "extract", "classify", "triage", "summarize"]) {
+        TaskCategory::Parsing
+    } else if has_any(&["mcp", "tool chain", "orchestrat", "workflow"]) {
+        TaskCategory::ToolOrchestration
+    } else if has_any(&[
+        "implement",
+        "refactor",
+        "write ",
+        "function",
+        "struct ",
+        "crate",
+        "rust",
+        ".vox",
+        "code",
+    ]) {
+        TaskCategory::CodeGen
+    } else {
+        TaskCategory::General
+    }
+}
+
+/// Infer task complexity (`1..=10`) from a natural-language task prompt when `--complexity` is omitted.
+#[must_use]
+pub(crate) fn infer_task_complexity(prompt: &str, category: TaskCategory) -> u8 {
+    let lower = prompt.trim().to_ascii_lowercase();
+    let words = lower.split_whitespace().count();
+
+    if words <= 4
+        && ["hi", "hello", "ping", "typo", "rename"]
+            .iter()
+            .any(|k| lower.contains(k))
+    {
+        return 2;
+    }
+
+    let mut score: u8 = match category {
+        TaskCategory::Debugging | TaskCategory::Planning => 6,
+        TaskCategory::Review
+        | TaskCategory::Research
+        | TaskCategory::CodeGen
+        | TaskCategory::TypeChecking
+        | TaskCategory::ToolOrchestration => 5,
+        TaskCategory::Testing | TaskCategory::Visus | TaskCategory::Ars => 5,
+        TaskCategory::Parsing | TaskCategory::InterAgent => 3,
+        TaskCategory::General | TaskCategory::Chat | TaskCategory::CodeEffortJudge => 4,
+    };
+
+    if words >= 40 {
+        score = score.max(8);
+    } else if words >= 20 {
+        score = score.max(7);
+    } else if words >= 10 {
+        score = score.max(6);
+    }
+
+    let hard_signals = [
+        "architect",
+        "architecture",
+        "distributed",
+        "consensus",
+        "deadlock",
+        "race condition",
+        "root cause",
+        "security",
+        "migration",
+        "multi-tier",
+        "cross-crate",
+        "end-to-end",
+        "concurrency",
+        "pareto",
+        "bayesian",
+        "regression",
+    ];
+    let hits = hard_signals.iter().filter(|s| lower.contains(**s)).count();
+    if hits >= 3 {
+        score = score.saturating_add(3).max(8);
+    } else if hits >= 2 {
+        score = score.saturating_add(2).max(7);
+    } else if hits == 1 {
+        score = score.saturating_add(1).max(6);
+    }
+
+    if words >= 24 {
+        score = score.saturating_add(1);
+    }
+
+    score.clamp(1, 10)
 }
 
 /// Task M3: renders a model's success rate with its 95% Wilson credible interval, and a
@@ -186,31 +342,165 @@ fn render_candidate_sections(
     out
 }
 
+/// Parses daemon `/models/scoreboard` JSON payload (array of ScoreboardRowDto or ModelScoreboardRow)
+/// into `ModelScoreboardRow` entries.
+pub(crate) fn parse_daemon_scoreboard_json(
+    val: &serde_json::Value,
+    window_days: i64,
+) -> Vec<ModelScoreboardRow> {
+    let Some(arr) = val.as_array() else {
+        return Vec::new();
+    };
+    arr.iter()
+        .filter_map(|item| {
+            let model_id = item.get("model_id")?.as_str()?.to_string();
+            let task_category = item
+                .get("task_category")
+                .and_then(|v| v.as_str())
+                .unwrap_or("general")
+                .to_string();
+            let strength_tag = item
+                .get("strength_tag")
+                .and_then(|v| v.as_str())
+                .unwrap_or("general")
+                .to_string();
+            let n_calls = item.get("n_calls").and_then(|v| v.as_i64()).unwrap_or(0);
+            let success_rate = item
+                .get("success_rate")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.0);
+            let p50_latency_ms = item.get("p50_latency_ms").and_then(|v| v.as_i64());
+            let p99_latency_ms = item.get("p99_latency_ms").and_then(|v| v.as_i64());
+            let cost_per_success_usd = item.get("cost_per_success_usd").and_then(|v| v.as_f64());
+            let quality_score = item
+                .get("quality_score")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(1.0);
+            let success_count = item
+                .get("success_count")
+                .and_then(|v| v.as_i64())
+                .unwrap_or_else(|| (n_calls as f64 * success_rate).round() as i64);
+            let cumulative_cost_usd = item
+                .get("cumulative_cost_usd")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.0);
+            let updated_at_ms = item
+                .get("updated_at_ms")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0);
+            let p95_ttft_ms = item.get("p95_ttft_ms").and_then(|v| v.as_i64());
+            let p95_tpot_ms = item.get("p95_tpot_ms").and_then(|v| v.as_f64());
+            let goodput_tokens_per_sec =
+                item.get("goodput_tokens_per_sec").and_then(|v| v.as_f64());
+            Some(ModelScoreboardRow {
+                model_id,
+                task_category,
+                strength_tag,
+                window_days,
+                n_calls,
+                success_rate,
+                p50_latency_ms,
+                p99_latency_ms,
+                cost_per_success_usd,
+                quality_score,
+                updated_at_ms,
+                success_count,
+                cumulative_cost_usd,
+                p95_ttft_ms,
+                p95_tpot_ms,
+                goodput_tokens_per_sec,
+            })
+        })
+        .collect()
+}
+
+/// Hydrates registry scoreboard while preserving community intelligence bundle priors.
+///
+/// If `scores` is non-empty, injects the local scoreboard rows, replacing the scoreboard.
+/// Then, if a valid signed `bundle` is present, applies the community intelligence priors
+/// on top so that bundle priors are not wiped out for models lacking local scoreboard entries.
+pub fn hydrate_scoreboard_preserving_bundle_priors(
+    registry: &mut ModelRegistry,
+    scores: HashMap<String, ModelScore>,
+    bundle: Option<&vox_orchestrator::models::intelligence_bundle::CommunityIntelligenceBundleV1>,
+) {
+    if !scores.is_empty() {
+        registry.inject_scoreboard(scores);
+    }
+    if let Some(b) = bundle {
+        registry.apply_community_intelligence_bundle(b);
+    }
+}
+
 pub async fn run(args: ExplainArgs) -> anyhow::Result<()> {
     // 1. Setup Registry
-    let mut registry = ModelRegistry::new();
+    let mut registry = ModelRegistry::from_cache();
 
-    // 2. Load Scoreboard from DB
-    let db_config = DbConfig::resolve_canonical().map_err(anyhow::Error::msg)?;
-    let db = VoxDb::connect(db_config).await?;
-    let db_scores = db.get_model_scoreboard(7).await?;
+    // 2. Load Scoreboard from DB or daemon fallback
+    let db =
+        vox_db::connect_workspace_journey_optional(vox_db::DbConnectSurface::CliWorkspace, true)
+            .await;
+
+    let db_scores: Vec<ModelScoreboardRow> = if let Some(ref db) = db {
+        db.get_model_scoreboard(7).await.unwrap_or_default()
+    } else {
+        match crate::daemon_db_proxy::api_v2_get("/models/scoreboard").await {
+            Ok(val) => parse_daemon_scoreboard_json(&val, 7),
+            Err(e) => {
+                eprintln!(
+                    "note: vox.db unreachable and daemon /models/scoreboard unavailable ({e}); proceeding with empty scoreboard"
+                );
+                Vec::new()
+            }
+        }
+    };
+
+    // 2b. Sync installed local Ollama tags and DB benchmark evidence when available
+    vox_orchestrator::catalog::sync_installed_ollama(
+        &mut registry,
+        vox_config::local_ollama_populi_base_url(),
+    )
+    .await;
+    if let Some(ref db) = db {
+        registry.inject_evidence_from_db(db).await;
+    }
 
     let mut scores = HashMap::new();
     for row in db_scores {
         scores.insert(row.model_id.clone(), ModelScore::from(row));
     }
-    registry.inject_scoreboard(scores);
+    let cached_bundle =
+        vox_orchestrator::models::intelligence_bundle::load_cached_bundle_if_valid(None);
+    hydrate_scoreboard_preserving_bundle_priors(&mut registry, scores, cached_bundle.as_ref());
 
-    // 3. Construct simulation parameters
-    let category = if let Some(cat_str) = args.category {
-        use std::str::FromStr;
-        TaskCategory::from_str(&cat_str).unwrap_or(TaskCategory::General)
-    } else {
-        TaskCategory::General
-    };
-
-    let complexity = args.complexity;
+    // 3. Construct simulation parameters (inferring category & complexity when omitted)
     let description = args.task;
+    let category = if let Some(ref cat_str) = args.category {
+        use std::str::FromStr;
+        TaskCategory::from_str(cat_str).unwrap_or_else(|()| infer_task_category(&description))
+    } else {
+        infer_task_category(&description)
+    };
+    let complexity = args
+        .complexity
+        .map(|c| c.clamp(1, 10))
+        .unwrap_or_else(|| infer_task_complexity(&description, category));
+
+    let parsed_clutch = match args.clutch.as_deref() {
+        Some(raw) => Some(ClutchProfile::from_label(raw).ok_or_else(|| {
+            anyhow::anyhow!(
+                "invalid --clutch '{}': expected free, efficiency, balanced, or genius",
+                raw
+            )
+        })?),
+        None => None,
+    };
+    let parsed_risk = match args.risk.as_deref() {
+        Some(raw) => Some(RiskPosture::from_label(raw).ok_or_else(|| {
+            anyhow::anyhow!("invalid --risk '{}': expected high, moderate, or low", raw)
+        })?),
+        None => None,
+    };
 
     // 4. Run Selection Explain
     println!(
@@ -218,7 +508,40 @@ pub async fn run(args: ExplainArgs) -> anyhow::Result<()> {
         " EXPLAIN ".on_blue().white().bold(),
         description.italic()
     );
-    println!("Category: {:?}, Complexity: {}", category, complexity);
+    println!(
+        "Category: {:?}{} | Complexity: {}{}",
+        category,
+        if args.category.is_none() {
+            " (inferred)"
+        } else {
+            ""
+        },
+        complexity,
+        if args.complexity.is_none() {
+            " (inferred)"
+        } else {
+            ""
+        }
+    );
+    if parsed_clutch.is_some() || parsed_risk.is_some() {
+        let risk = parsed_risk.unwrap_or(RiskPosture::Moderate);
+        let resolved_risk = risk.resolve();
+        if let Some(clutch) = parsed_clutch {
+            let resolved_clutch = clutch.resolve();
+            let axes = effective_axes(clutch, risk);
+            println!(
+                "Clutch: {:?} (cost_preference={:?}, axes={:?}, force_free_pool={})",
+                clutch, resolved_clutch.cost_preference, axes, resolved_clutch.force_free_pool
+            );
+        }
+        println!(
+            "Risk: {:?} (grounding={}, socrates={}, approval={:?})",
+            risk,
+            resolved_risk.grounding_enforce,
+            resolved_risk.socrates_enforce,
+            resolved_risk.approval
+        );
+    }
     let snap =
         vox_actor_runtime::route_capability_policy::RouteCapabilityPolicySnapshot::from_env();
     println!(
@@ -237,35 +560,121 @@ pub async fn run(args: ExplainArgs) -> anyhow::Result<()> {
     }
     println!("---");
 
-    let strength = vox_orchestrator::models::task_category_strength(category);
-    let candidates = registry.explain_selection(
-        category,
-        strength,
-        complexity,
-        vox_orchestrator::config::CostPreference::Performance,
-    );
+    if let Some(clutch) = parsed_clutch {
+        let risk = parsed_risk.unwrap_or(RiskPosture::Moderate);
+        let (cost, responsiveness, intelligence) = effective_axes(clutch, risk);
+        let routing_task = RoutingTask {
+            category,
+            complexity,
+            ..Default::default()
+        };
+        let mut req = ModelRegistry::request_for_mode(&routing_task, clutch);
+        req.intent.axes = SelectionAxes {
+            cost,
+            responsiveness,
+            intelligence,
+        };
+        for p_intent in vox_orchestrator::models::infer_prompt_intents(&description) {
+            for cap in vox_orchestrator::models::intent_required_capabilities(p_intent) {
+                if !req.required_capabilities.contains(cap) {
+                    req.required_capabilities.push(*cap);
+                }
+            }
+        }
 
-    if candidates.is_empty() {
-        println!("{}", "❌ No suitable models found in registry.".red());
-        return Ok(());
+        let Some(decision) =
+            vox_orchestrator::models::select::decide_with_telemetry(&req, &registry, false)
+        else {
+            println!(
+                "{}",
+                "❌ No eligible models satisfied canonical decide() under this clutch.".red()
+            );
+            return Ok(());
+        };
+
+        let mut ordered_specs: Vec<ModelSpec> = vec![decision.outcome.model_spec.clone()];
+        for alt_id in &decision.alternatives {
+            if let Some(spec) = registry.get(alt_id) {
+                ordered_specs.push(spec);
+            }
+        }
+
+        let (ranked, unranked) = partition_by_rank_confidence(&ordered_specs, |id| {
+            registry.get_score(id).map(|s| s.n_calls)
+        });
+        println!(
+            "{} {}",
+            " RANK ".on_green().black().bold(),
+            render_candidate_sections(&ranked, &unranked, |id| registry.get_score(id).cloned())
+        );
+
+        let sb = &decision.score_breakdown;
+        println!(
+            "Decision Breakdown: route={:?}, candidates={}, intelligence={:.3}, efficiency={:.3}, latency={:.3}, pricing={:?}, confidence={}",
+            decision.provider_route,
+            sb.candidate_count,
+            sb.intelligence_score,
+            sb.efficiency_score,
+            sb.latency_score,
+            decision.pricing_confidence,
+            decision.discovery_state.as_str()
+        );
+        println!("Rationale: {}", decision.outcome.reason);
+        if !decision.alternatives.is_empty() {
+            println!("Alternatives: {}", decision.alternatives.join(", "));
+        }
+        if !decision.rejection_reasons.is_empty() {
+            println!(
+                "Demotions / Exclusions ({} total, showing up to 8):",
+                decision.rejection_reasons.len()
+            );
+            for r in decision.rejection_reasons.iter().take(8) {
+                println!("  - {}", r.dimmed());
+            }
+        }
+
+        let selected_calls = registry
+            .get_score(&decision.selected_model)
+            .map_or(0, |s| s.n_calls);
+        println!(
+            "\nSelection: {} (tier={:?}, cost_per_1k=${:.5}){}",
+            decision.selected_model.green().bold(),
+            decision.outcome.model_spec.capabilities.tier,
+            decision.outcome.model_spec.cost_per_1k,
+            selection_note(selected_calls).yellow()
+        );
+    } else {
+        let strength = vox_orchestrator::models::task_category_strength(category);
+        let candidates = registry.explain_selection(
+            category,
+            strength,
+            complexity,
+            vox_orchestrator::config::CostPreference::Performance,
+        );
+
+        if candidates.is_empty() {
+            println!("{}", "❌ No suitable models found in registry.".red());
+            return Ok(());
+        }
+
+        let (ranked, unranked) = partition_by_rank_confidence(&candidates, |id| {
+            registry.get_score(id).map(|s| s.n_calls)
+        });
+        println!(
+            "{} {}",
+            " RANK ".on_green().black().bold(),
+            render_candidate_sections(&ranked, &unranked, |id| registry.get_score(id).cloned())
+        );
+
+        let selected_calls = registry
+            .get_score(&candidates[0].id)
+            .map_or(0, |s| s.n_calls);
+        println!(
+            "\nSelection: {}{}",
+            candidates[0].id.green().bold(),
+            selection_note(selected_calls).yellow()
+        );
     }
-
-    let (ranked, unranked) =
-        partition_by_rank_confidence(&candidates, |id| registry.get_score(id).map(|s| s.n_calls));
-    println!(
-        "{} {}",
-        " RANK ".on_green().black().bold(),
-        render_candidate_sections(&ranked, &unranked, |id| registry.get_score(id).cloned())
-    );
-
-    let selected_calls = registry
-        .get_score(&candidates[0].id)
-        .map_or(0, |s| s.n_calls);
-    println!(
-        "\nSelection: {}{}",
-        candidates[0].id.green().bold(),
-        selection_note(selected_calls).yellow()
-    );
 
     // 4b. Free-tier router rationale (opt-in) — surfaces WHY each free model is
     // chosen, using the same FreeTierRouter the MCP selection path uses.
@@ -294,11 +703,13 @@ pub async fn run(args: ExplainArgs) -> anyhow::Result<()> {
     }
 
     // 5. Show most recent trace ID
-    if let Ok(Some(tid)) = db
-        .get_last_interaction_trace_id(&category.to_string())
-        .await
-    {
-        println!("Recent Trace ID: {}", tid.dimmed());
+    if let Some(ref db) = db {
+        if let Ok(Some(tid)) = db
+            .get_last_interaction_trace_id(&category.to_string())
+            .await
+        {
+            println!("Recent Trace ID: {}", tid.dimmed());
+        }
     }
 
     Ok(())
@@ -646,5 +1057,121 @@ mod tests {
             selection_note(2)
         );
         assert_eq!(selection_note(MIN_CALLS_FOR_CONFIDENT_RANK), "");
+    }
+
+    #[test]
+    fn infer_category_and_complexity_elevate_architecture_and_debugging_prompts() {
+        let arch_prompt = "Architect a distributed multi-tier model routing consensus engine across crates with Bayesian priors";
+        let cat_arch = super::infer_task_category(arch_prompt);
+        let cx_arch = super::infer_task_complexity(arch_prompt, cat_arch);
+        assert_eq!(cat_arch, TaskCategory::Planning);
+        assert!(
+            cx_arch >= 7,
+            "complex architecture prompt must infer complexity >= 6, got {cx_arch}"
+        );
+
+        let dbg_prompt = "Debug a deadlock and race condition regression in the actor runtime";
+        let cat_dbg = super::infer_task_category(dbg_prompt);
+        let cx_dbg = super::infer_task_complexity(dbg_prompt, cat_dbg);
+        assert_eq!(cat_dbg, TaskCategory::Debugging);
+        assert!(
+            cx_dbg >= 7,
+            "debugging race/deadlock prompt must infer complexity >= 6, got {cx_dbg}"
+        );
+
+        let simple_prompt = "fix typo";
+        let cat_simple = super::infer_task_category(simple_prompt);
+        let cx_simple = super::infer_task_complexity(simple_prompt, cat_simple);
+        assert!(
+            cx_simple <= 3,
+            "trivial prompt should infer low complexity, got {cx_simple}"
+        );
+    }
+
+    #[test]
+    #[allow(unsafe_code)]
+    fn hydrate_scoreboard_preserving_bundle_priors_preserves_local_scores_and_applies_bundle() {
+        use std::collections::HashMap;
+        use vox_orchestrator::models::intelligence_bundle::{
+            BundleScope, CommunityIntelligenceBundleV1, ModelRoutingPriorRowV1, model_id_blake3_hex,
+        };
+        use vox_orchestrator::models::{ModelRegistry, ModelTier, ProviderType};
+
+        let mut reg = ModelRegistry::default();
+        let model_a = "provider/model-a";
+        let model_b = "provider/model-b";
+        reg.register(free_spec(model_a, ProviderType::OpenRouter, ModelTier::Pro));
+        reg.register(free_spec(model_b, ProviderType::OpenRouter, ModelTier::Pro));
+
+        // Create local scores only for model_a
+        let mut scores = HashMap::new();
+        let local_score_a = model_score(95, 100, 0.01, 100);
+        scores.insert(model_a.to_string(), local_score_a);
+
+        // Create a signed bundle with priors for model_b
+        let mut bundle = CommunityIntelligenceBundleV1 {
+            schema_version: 1,
+            bundle_version: "2026.12.08.1".into(),
+            bundle_scope: BundleScope::PublicCommunityK20,
+            generated_at_ms: 1_729_380_000_000,
+            expires_at_ms: 4_102_444_800_000,
+            k_anonymity_floor: 20,
+            min_events_floor: 50,
+            laplace_epsilon: 1.0,
+            signer_public_key_hex: String::new(),
+            ed25519_signature_hex: String::new(),
+            model_routing_priors: vec![ModelRoutingPriorRowV1 {
+                model_id_hash: model_id_blake3_hex(model_b),
+                provider: "openrouter".into(),
+                task_category: "codegen".into(),
+                distinct_clients: 24,
+                total_events: 82,
+                empirical_success_rate: 0.88,
+                modal_duration_bucket: "lt1s".into(),
+            }],
+            model_bench_spoke_priors: vec![],
+            error_surface_priors: vec![],
+            default_decision_priors: vec![],
+            prompt_profile_priors: vec![],
+            skill_reliability_priors: vec![],
+            training_throughput_priors: vec![],
+            domain_misguidance_hotspots: vec![],
+        };
+        bundle.sign_with_seed(&[7u8; 32]);
+
+        // When bundle is None
+        super::hydrate_scoreboard_preserving_bundle_priors(&mut reg, scores.clone(), None);
+        assert!(reg.get_score(model_a).is_some());
+        assert!(reg.get_score(model_b).is_none());
+
+        // Allowlist the test signer so apply_community_intelligence_bundle verifies and hydrates model_b
+        let prev_allow = std::env::var("VOX_TELEMETRY_BUNDLE_SIGNER_ALLOWLIST").ok();
+        unsafe {
+            std::env::set_var(
+                "VOX_TELEMETRY_BUNDLE_SIGNER_ALLOWLIST",
+                &bundle.signer_public_key_hex,
+            );
+        }
+        super::hydrate_scoreboard_preserving_bundle_priors(&mut reg, scores, Some(&bundle));
+        unsafe {
+            match prev_allow {
+                Some(v) => std::env::set_var("VOX_TELEMETRY_BUNDLE_SIGNER_ALLOWLIST", v),
+                None => std::env::remove_var("VOX_TELEMETRY_BUNDLE_SIGNER_ALLOWLIST"),
+            }
+        }
+        assert_eq!(
+            reg.get_score(model_a)
+                .expect("local score preserved")
+                .n_calls,
+            100
+        );
+        let b_score = reg
+            .get_score(model_b)
+            .expect("bundle prior applied for locally unobserved model_b");
+        assert!(
+            b_score.success_rate > 0.50 && b_score.success_rate <= 0.95,
+            "expected Empirical-Bayes blended bundle prior > 0.50, got {}",
+            b_score.success_rate
+        );
     }
 }

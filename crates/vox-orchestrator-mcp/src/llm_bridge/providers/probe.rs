@@ -77,6 +77,7 @@ async fn health_ok_at(client: &reqwest::Client, base: &str) -> bool {
 }
 
 fn store_probe_winner(base: String, fingerprint: String) {
+    vox_config::inference::record_vox_local_health_snapshot(Some(base.clone()));
     let mut cache = vox_local_probe_cache()
         .lock()
         .unwrap_or_else(|e| e.into_inner());
@@ -129,7 +130,16 @@ pub(crate) async fn probe_vox_local_health(client: &reqwest::Client) -> Result<(
             store_probe_winner(base, fp);
             Ok(())
         }
-        Err(e) => Err(e),
+        Err(e) => {
+            let has_prior_winner = vox_local_probe_cache()
+                .lock()
+                .ok()
+                .is_some_and(|g| g.is_some());
+            if !has_prior_winner {
+                vox_config::inference::record_vox_local_health_snapshot(None);
+            }
+            Err(e)
+        }
     }
 }
 

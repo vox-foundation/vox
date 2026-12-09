@@ -22,12 +22,48 @@ fn default_user_agent() -> String {
     )
 }
 
-/// Builder with user-agent, connect timeout, and idle pool cap suitable for CLI and services.
+/// Builder with user-agent, connect timeout, idle pool cap, and system/env CA roots suitable for CLI and services.
 pub fn client_builder() -> reqwest::ClientBuilder {
-    reqwest::Client::builder()
+    let builder = reqwest::Client::builder()
         .user_agent(default_user_agent())
         .connect_timeout(CONNECT_TIMEOUT)
-        .pool_idle_timeout(POOL_IDLE_TIMEOUT)
+        .pool_idle_timeout(POOL_IDLE_TIMEOUT);
+    apply_system_ca_bundle(builder)
+}
+
+/// Applies custom root certificates from `SSL_CERT_FILE` or `CURL_CA_BUNDLE` if set to a readable path.
+pub fn apply_system_ca_bundle(mut builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+    let env_path = std::env::var_os("SSL_CERT_FILE").or_else(|| std::env::var_os("CURL_CA_BUNDLE"));
+    let Some(path) = env_path else {
+        return builder;
+    };
+    if path.is_empty() {
+        return builder;
+    }
+    let path = std::path::Path::new(&path);
+    if let Ok(bytes) = std::fs::read(path) {
+        let certs = extract_root_certificates(&bytes);
+        for cert in certs {
+            builder = builder.add_root_certificate(cert);
+        }
+    }
+    builder
+}
+
+/// Extracts `reqwest::Certificate` instances from PEM-encoded bytes.
+///
+/// Skips invalid PEM items or malformed certificates cleanly.
+pub fn extract_root_certificates(pem_bytes: &[u8]) -> Vec<reqwest::Certificate> {
+    let mut reader = std::io::BufReader::new(pem_bytes);
+    let mut certificates = Vec::new();
+    for item in rustls_pemfile::certs(&mut reader) {
+        if let Ok(der) = item
+            && let Ok(cert) = reqwest::Certificate::from_der(der.as_ref())
+        {
+            certificates.push(cert);
+        }
+    }
+    certificates
 }
 
 /// Fall-back client when a custom builder chain fails to [`build`](reqwest::ClientBuilder::build).
@@ -113,3 +149,56 @@ mod populi_middleware {
 
 #[cfg(feature = "middleware")]
 pub use populi_middleware::populi_control_plane_client;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TEST_CERT_PEM: &str = r#"-----BEGIN CERTIFICATE-----
+MIIC6DCCAdCgAwIBAgIUQMBwaUsSteuSclpl0pFGvnsJT6cwDQYJKoZIhvcNAQEL
+BQAwFDESMBAGA1UEAwwJVm94VGVzdENBMB4XDTI2MTIwODIyMTMyNloXDTI3MTIw
+ODIyMTMyNlowFDESMBAGA1UEAwwJVm94VGVzdENBMIIBIjANBgkqhkiG9w0BAQEF
+AAOCAQ8AMIIBCgKCAQEA1uTtO8zEiN1LUKREq8xlcb2I+eIdFvOtH4z3JzjOtUYQ
+X2jC9BzfN4EzWZsUQm2xI2IEaPW5MECnpry0gMVNo9TpORRgSDtpWWBC6eyWNwV3
+SHIwGiPyL6IQJcWYodXQJTIhkjSN7BWtte5ZVpAHyNGqtu6EjKmSpOFuY4v+2ewd
+mJ++oAqGXw6M3njHAw0kNQJUGY9JU8n7cLabMSdcmI2uZHWkr+ZvG6b2UURXnfV3
+8E0mNyOXDWPa0rVxPY82MW+jcsnnFG+rmCsWbgH2P6LgWjDo35loB6GSJ4o+wzar
+OLG67NSNqiFjW6CAXR2BX9lz1fvP+jtLJTxZdW3mmwIDAQABozIwMDAdBgNVHQ4E
+FgQU0W4l4KIQNrVX2bT/q5UWh6Ooqf8wDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG
+9w0BAQsFAAOCAQEAfww/Pd1AwSHfvPCgWhVI4PtnQG+QOivrOsIO+8ywej+XsOKo
+rNYapkemoBk5kuZAgboJlQuRTOAKamvq6uXmdKboZ/75d4c+cCHYFlk5g6pSaSMY
+Tr01qIKxqfutYGmneLlKR72L+mBL0hFzPsLezQKmLPchW5LInIDhRvQTWcrUHbZO
+m2PaQTc3Ct1I+/FmxZqJqcaTjbCRsWaCHjkt0rzbYipWWK9ARyzEPdZnHtPieRIe
+yPsgdxjoY4FFC5NlMNfiKtVfUomrM1x4Gk7qeeNC3PQca7IjNAd6CFAw1h6oLMoR
+7N0DJhiwisXYK2V0FNg+xofFjSHvotQZHC9RgA==
+-----END CERTIFICATE-----
+"#;
+
+    #[test]
+    fn parse_multi_cert_pem_with_malformed_block_extracts_valid_cert() {
+        let multi_pem = format!(
+            "{}\n-----BEGIN CERTIFICATE-----\nINVALID_BASE64_DATA\n-----END CERTIFICATE-----\n{}",
+            TEST_CERT_PEM, TEST_CERT_PEM
+        );
+        let certs = extract_root_certificates(multi_pem.as_bytes());
+        assert_eq!(certs.len(), 2);
+    }
+
+    #[test]
+    #[allow(unsafe_code)]
+    fn missing_or_unreadable_ssl_cert_file_degrades_cleanly() {
+        let prev = std::env::var_os("SSL_CERT_FILE");
+        unsafe {
+            std::env::set_var("SSL_CERT_FILE", "/nonexistent/path/to/ca.pem");
+        }
+        let builder = client_builder();
+        let client = builder.build();
+        unsafe {
+            match prev {
+                Some(v) => std::env::set_var("SSL_CERT_FILE", v),
+                None => std::env::remove_var("SSL_CERT_FILE"),
+            }
+        }
+        assert!(client.is_ok());
+    }
+}

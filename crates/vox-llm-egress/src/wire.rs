@@ -191,13 +191,79 @@ fn wire_messages(messages: &[ChatMessage]) -> Vec<WireMessage<'_>> {
     wire
 }
 
-fn supports_anthropic_cache_breakpoints(model: &str, base_url: &str) -> bool {
-    let m = model.trim().to_ascii_lowercase();
-    let u = base_url.trim().to_ascii_lowercase();
+fn extract_url_host_lower(url: &str) -> Option<String> {
+    let trimmed = url.trim();
+    let (_, after_scheme) = trimmed.split_once("://")?;
+    let authority_end = after_scheme
+        .find(['/', '?', '#'])
+        .unwrap_or(after_scheme.len());
+    let authority = &after_scheme[..authority_end];
+    let host_port = authority
+        .rsplit_once('@')
+        .map(|(_, hp)| hp)
+        .unwrap_or(authority);
+    if host_port.starts_with('[') {
+        let close = host_port.find(']')?;
+        return Some(host_port[..=close].to_ascii_lowercase());
+    }
+    let host = host_port
+        .split_once(':')
+        .map(|(h, _)| h)
+        .unwrap_or(host_port);
+    (!host.is_empty()).then(|| host.to_ascii_lowercase())
+}
+
+fn url_host_matches_domain(url: &str, domain: &str) -> bool {
+    let Some(host) = extract_url_host_lower(url) else {
+        return false;
+    };
+    host == domain || host.ends_with(&format!(".{domain}"))
+}
+
+fn is_openrouter_request(req: &EgressRequest) -> bool {
+    req.throttle_key.trim().eq_ignore_ascii_case("openrouter")
+        || url_host_matches_domain(&req.base_url, "openrouter.ai")
+}
+
+fn supports_anthropic_cache_breakpoints(req: &EgressRequest) -> bool {
+    if req.throttle_key.trim().eq_ignore_ascii_case("anthropic") {
+        return true;
+    }
+    let m = req.model.trim().to_ascii_lowercase();
     m.starts_with("anthropic/")
         || m.starts_with("claude-")
         || m.contains("/claude-")
-        || u.contains("anthropic.com")
+        || url_host_matches_domain(&req.base_url, "anthropic.com")
+}
+
+fn is_loopback_http_url(url: &str) -> bool {
+    let trimmed = url.trim();
+    if !trimmed.to_ascii_lowercase().starts_with("http://") {
+        return false;
+    }
+    matches!(
+        extract_url_host_lower(trimmed).as_deref(),
+        Some("127.0.0.1" | "localhost" | "[::1]")
+    )
+}
+
+fn loopback_no_proxy_client() -> &'static reqwest::Client {
+    static LOOPBACK_CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    LOOPBACK_CLIENT.get_or_init(|| {
+        vox_http_client::client_builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .unwrap_or_else(|_| vox_http_client::client())
+    })
+}
+
+fn http_client_for_request(req: &EgressRequest) -> reqwest::Client {
+    if is_loopback_http_url(&req.base_url) {
+        loopback_no_proxy_client().clone()
+    } else {
+        vox_http_client::client()
+    }
 }
 
 fn attach_ephemeral_cache_control(content: &mut serde_json::Value) {
@@ -245,7 +311,7 @@ fn wire_messages_for_request<'a>(
     messages: &'a [ChatMessage],
 ) -> Vec<WireMessage<'a>> {
     let mut wire = wire_messages(messages);
-    if !supports_anthropic_cache_breakpoints(&req.model, &req.base_url) {
+    if !supports_anthropic_cache_breakpoints(req) {
         return wire;
     }
     if let Some(first) = wire.first_mut()
@@ -622,6 +688,10 @@ mod tests {
         );
         assert_eq!(payload["model"], "anthropic/claude-sonnet-4.6:online");
         assert_eq!(payload["reasoning_effort"], "high");
+        assert_eq!(
+            payload["plugins"],
+            serde_json::json!([{ "id": "web", "max_results": 1 }])
+        );
     }
 
     #[test]
@@ -677,6 +747,59 @@ mod tests {
                 .expect("serialize openai");
         assert!(openai_json.get("reasoning").is_none());
     }
+
+    #[test]
+    fn build_request_applies_dialect_thinking_budgets_for_gemini_openai_and_passthrough() {
+        let messages = vec![ChatMessage {
+            role: "user".into(),
+            content: "reply JSON".into(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+            content_parts: None,
+        }];
+        let short_params = ChatParams {
+            temperature: Some(0.8),
+            top_p: Some(0.9),
+            max_tokens: Some(64),
+            ..Default::default()
+        };
+
+        let gemini_thinking = EgressRequest {
+            base_url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+                .into(),
+            api_key: "secret".into(),
+            model: "gemini-4-carbon".into(),
+            headers: vec![],
+            throttle_key: "google".into(),
+            max_concurrent: 4,
+            timeout_ms: None,
+        };
+        let gemini_payload = build_request(&gemini_thinking, &short_params, &messages, false);
+        assert_eq!(gemini_payload["max_tokens"], serde_json::json!(1088));
+        assert_eq!(gemini_payload["temperature"], serde_json::json!(0.8));
+        assert_eq!(gemini_payload["top_p"], serde_json::json!(0.9));
+
+        let gemini_non_thinking = EgressRequest {
+            model: "gemini-2.0-flash".into(),
+            ..gemini_thinking
+        };
+        let plain_payload = build_request(&gemini_non_thinking, &short_params, &messages, false);
+        assert_eq!(plain_payload["max_tokens"], serde_json::json!(64));
+
+        let openai_o3 = EgressRequest {
+            base_url: "https://api.openai.com/v1/chat/completions".into(),
+            api_key: "secret".into(),
+            model: "o3-mini".into(),
+            headers: vec![],
+            throttle_key: "openai".into(),
+            max_concurrent: 4,
+            timeout_ms: None,
+        };
+        let o3_payload = build_request(&openai_o3, &short_params, &messages, false);
+        assert!(o3_payload.get("max_tokens").is_none());
+        assert_eq!(o3_payload["max_completion_tokens"], serde_json::json!(1088));
+    }
 }
 
 #[derive(Serialize)]
@@ -718,21 +841,26 @@ pub struct T3WireOptions {
 }
 
 /// Normalize an [`EgressRequest`] for [`T3WireOptions`]:
-/// when `include_web_search` is true on an OpenRouter endpoint (`openrouter.ai`), appends the `:online`
-/// model suffix if not already present (matching `thom-chat` `/api/generate-message` behavior).
+/// when `include_web_search` is true on an OpenRouter endpoint (`throttle_key == "openrouter"` or
+/// `openrouter.ai` host), appends the `:online` model suffix if not already present (matching
+/// `thom-chat` `/api/generate-message` behavior).
 #[must_use]
 pub fn normalize_egress_request_for_t3_options(
     req: &EgressRequest,
     opts: &T3WireOptions,
 ) -> EgressRequest {
     let mut out = req.clone();
-    if opts.include_web_search
-        && out.base_url.to_ascii_lowercase().contains("openrouter.ai")
-        && !out.model.ends_with(":online")
-    {
+    if opts.include_web_search && is_openrouter_request(&out) && !out.model.ends_with(":online") {
         out.model = format!("{}:online", out.model);
     }
     out
+}
+
+#[derive(Serialize)]
+pub(crate) struct WireOpenRouterPlugin {
+    id: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_results: Option<u32>,
 }
 
 #[derive(Serialize)]
@@ -757,9 +885,21 @@ pub(crate) struct OpenAiChatRequest<'a> {
     tool_choice: Option<&'a serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     reasoning_effort: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    plugins: Option<Vec<WireOpenRouterPlugin>>,
     stream: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     stream_options: Option<StreamOptions>,
+}
+
+fn serialize_chat_request_value(raw: &OpenAiChatRequest<'_>) -> serde_json::Value {
+    // Round-trip through `to_vec` so `f32` fields (`temperature`, `top_p`) format via `ryu`'s
+    // shortest-f32 representation (`0.8`, `0.9`) rather than `serde_json::to_value`'s raw
+    // `f32 as f64` cast (`0.800000011920929`).
+    serde_json::to_vec(raw)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or(serde_json::Value::Null)
 }
 
 pub(crate) fn build_request<'a>(
@@ -767,8 +907,16 @@ pub(crate) fn build_request<'a>(
     params: &'a ChatParams<'a>,
     messages: &'a [ChatMessage],
     stream: bool,
-) -> OpenAiChatRequest<'a> {
-    build_request_inner(req, params, messages, stream, None)
+) -> serde_json::Value {
+    let raw = build_request_inner(req, params, messages, stream, None);
+    let mut body = serialize_chat_request_value(&raw);
+    crate::thinking_budget::apply_dialect_thinking_budget(
+        &req.base_url,
+        &req.throttle_key,
+        &req.model,
+        &mut body,
+    );
+    body
 }
 
 /// Build and serialize an OpenAI-compatible wire payload with [`T3WireOptions`] (`VOX-ROUTER-T3-02`).
@@ -781,7 +929,14 @@ pub fn build_request_with_t3_options<'a>(
     t3_opts: &T3WireOptions,
 ) -> serde_json::Value {
     let raw = build_request_inner(req, params, messages, stream, Some(t3_opts));
-    serde_json::to_value(raw).unwrap_or(serde_json::Value::Null)
+    let mut body = serialize_chat_request_value(&raw);
+    crate::thinking_budget::apply_dialect_thinking_budget(
+        &req.base_url,
+        &req.throttle_key,
+        &req.model,
+        &mut body,
+    );
+    body
 }
 
 fn build_request_inner<'a>(
@@ -791,7 +946,8 @@ fn build_request_inner<'a>(
     stream: bool,
     t3_opts: Option<&T3WireOptions>,
 ) -> OpenAiChatRequest<'a> {
-    let cache_enabled = supports_anthropic_cache_breakpoints(&req.model, &req.base_url);
+    let cache_enabled = supports_anthropic_cache_breakpoints(req);
+    let openrouter = is_openrouter_request(req);
     let tools = params.tools.map(|ts| {
         let len = ts.len();
         ts.iter()
@@ -810,8 +966,18 @@ fn build_request_inner<'a>(
     });
     let reasoning = params
         .reasoning_max_tokens
-        .filter(|_| req.base_url.to_ascii_lowercase().contains("openrouter.ai"))
+        .filter(|_| openrouter)
         .map(|max_tokens| WireReasoningConfig { max_tokens });
+    let plugins = t3_opts
+        .filter(|o| o.include_web_search && openrouter)
+        .and_then(|o| o.search_limit)
+        .filter(|&limit| limit > 0)
+        .map(|limit| {
+            vec![WireOpenRouterPlugin {
+                id: "web",
+                max_results: Some(limit),
+            }]
+        });
     OpenAiChatRequest {
         model: &req.model,
         messages: wire_messages_for_request(req, messages),
@@ -826,6 +992,7 @@ fn build_request_inner<'a>(
         reasoning_effort: t3_opts
             .and_then(|o| o.reasoning_effort)
             .map(ReasoningEffortWire::as_str),
+        plugins,
         stream,
         stream_options: stream.then_some(StreamOptions {
             include_usage: true,
@@ -852,7 +1019,7 @@ pub async fn chat_once(
     messages: &[ChatMessage],
     params: &ChatParams<'_>,
 ) -> Result<EgressChatResponse, EgressError> {
-    let client = vox_http_client::client();
+    let client = http_client_for_request(req);
     let _permit = throttle::acquire_permit(&req.throttle_key, req.max_concurrent).await;
 
     let body = build_request(req, params, messages, false);
@@ -972,6 +1139,15 @@ fn parse_tool_calls(value: &serde_json::Value) -> Option<Vec<EgressToolCall>> {
     if calls.is_empty() { None } else { Some(calls) }
 }
 
+fn streaming_timeouts_for_request(
+    req: &EgressRequest,
+) -> (std::time::Duration, std::time::Duration) {
+    let base_ms = req.timeout_ms.unwrap_or(30_000);
+    let initial = std::time::Duration::from_millis(base_ms.max(5_000));
+    let idle_chunk = std::time::Duration::from_millis(base_ms.max(120_000));
+    (initial, idle_chunk)
+}
+
 /// Streaming OpenAI-compatible chat completion. Yields content deltas. Ported from
 /// `vox-actor-runtime/src/llm/stream.rs` (same `vox_openai::sse` line framing).
 pub async fn stream_once(
@@ -979,10 +1155,21 @@ pub async fn stream_once(
     messages: &[ChatMessage],
     params: &ChatParams<'_>,
 ) -> Result<(ChatStream, Option<f64>), EgressError> {
+    let (initial_timeout, idle_chunk_timeout) = streaming_timeouts_for_request(req);
+    stream_once_with_timeouts(req, messages, params, initial_timeout, idle_chunk_timeout).await
+}
+
+async fn stream_once_with_timeouts(
+    req: &EgressRequest,
+    messages: &[ChatMessage],
+    params: &ChatParams<'_>,
+    initial_timeout: std::time::Duration,
+    idle_chunk_timeout: std::time::Duration,
+) -> Result<(ChatStream, Option<f64>), EgressError> {
     use async_stream::stream;
     use futures_util::StreamExt;
 
-    let client = vox_http_client::client();
+    let client = http_client_for_request(req);
     // Hold a permit across the whole stream lifetime by acquiring before the request;
     // the permit drops when the returned stream is dropped (it is moved into the closure).
     let permit = throttle::acquire_permit(&req.throttle_key, req.max_concurrent).await;
@@ -1001,9 +1188,14 @@ pub async fn stream_once(
         http = http.header(name, value);
     }
 
-    let res = http
-        .send()
+    let res = tokio::time::timeout(initial_timeout, http.send())
         .await
+        .map_err(|_| {
+            EgressError::Http(format!(
+                "streaming response headers timed out after {}ms",
+                initial_timeout.as_millis()
+            ))
+        })?
         .map_err(|e| EgressError::Http(e.to_string()))?;
     let status = res.status();
     if status.as_u16() == 429 {
@@ -1034,7 +1226,20 @@ pub async fn stream_once(
         use vox_openai::sse::{sse_data_line_delta, Utf8LineBuffer};
         let mut buf = Utf8LineBuffer::new();
         futures_util::pin_mut!(byte_stream);
-        while let Some(chunk_res) = byte_stream.next().await {
+        loop {
+            let next_chunk = match tokio::time::timeout(idle_chunk_timeout, byte_stream.next()).await {
+                Ok(item) => item,
+                Err(_) => {
+                    yield Err(EgressError::Http(format!(
+                        "streaming SSE chunk idle timeout after {}ms",
+                        idle_chunk_timeout.as_millis()
+                    )));
+                    return;
+                }
+            };
+            let Some(chunk_res) = next_chunk else {
+                break;
+            };
             match chunk_res {
                 Ok(bytes) => {
                     let mut emitted: Vec<String> = Vec::new();
@@ -1075,11 +1280,23 @@ pub async fn stream_events_once(
     messages: &[ChatMessage],
     params: &ChatParams<'_>,
 ) -> Result<(ChatDeltaEventStream, Option<f64>), EgressError> {
+    let (initial_timeout, idle_chunk_timeout) = streaming_timeouts_for_request(req);
+    stream_events_once_with_timeouts(req, messages, params, initial_timeout, idle_chunk_timeout)
+        .await
+}
+
+async fn stream_events_once_with_timeouts(
+    req: &EgressRequest,
+    messages: &[ChatMessage],
+    params: &ChatParams<'_>,
+    initial_timeout: std::time::Duration,
+    idle_chunk_timeout: std::time::Duration,
+) -> Result<(ChatDeltaEventStream, Option<f64>), EgressError> {
     use async_stream::stream;
     use futures_util::StreamExt;
     use vox_openai::sse::{SseDeltaEvent, Utf8LineBuffer, sse_data_line_delta_event};
 
-    let client = vox_http_client::client();
+    let client = http_client_for_request(req);
     let permit = throttle::acquire_permit(&req.throttle_key, req.max_concurrent).await;
 
     let body = build_request(req, params, messages, true);
@@ -1096,9 +1313,14 @@ pub async fn stream_events_once(
         http = http.header(name, value);
     }
 
-    let res = http
-        .send()
+    let res = tokio::time::timeout(initial_timeout, http.send())
         .await
+        .map_err(|_| {
+            EgressError::Http(format!(
+                "streaming response headers timed out after {}ms",
+                initial_timeout.as_millis()
+            ))
+        })?
         .map_err(|e| EgressError::Http(e.to_string()))?;
     let status = res.status();
     if status.as_u16() == 429 {
@@ -1126,7 +1348,20 @@ pub async fn stream_events_once(
         let _permit = permit;
         let mut buf = Utf8LineBuffer::new();
         futures_util::pin_mut!(byte_stream);
-        while let Some(chunk_res) = byte_stream.next().await {
+        loop {
+            let next_chunk = match tokio::time::timeout(idle_chunk_timeout, byte_stream.next()).await {
+                Ok(item) => item,
+                Err(_) => {
+                    yield Err(EgressError::Http(format!(
+                        "streaming SSE chunk idle timeout after {}ms",
+                        idle_chunk_timeout.as_millis()
+                    )));
+                    return;
+                }
+            };
+            let Some(chunk_res) = next_chunk else {
+                break;
+            };
             match chunk_res {
                 Ok(bytes) => {
                     let mut emitted: Vec<SseDeltaEvent> = Vec::new();
@@ -1167,7 +1402,7 @@ struct EmbedRequest<'a> {
 /// Embeddings POST. `req.base_url` must be the embeddings endpoint (caller-resolved).
 /// Ported from `vox-actor-runtime/src/llm/embed.rs`.
 pub async fn embed_once(req: &EgressRequest, text: &str) -> Result<Vec<f32>, EgressError> {
-    let client = vox_http_client::client();
+    let client = http_client_for_request(req);
     let _permit = throttle::acquire_permit(&req.throttle_key, req.max_concurrent).await;
 
     let body = EmbedRequest {
@@ -1209,4 +1444,239 @@ pub async fn embed_once(req: &EgressRequest, text: &str) -> Result<Vec<f32>, Egr
         })
         .unwrap_or_default();
     Ok(vector)
+}
+
+#[cfg(test)]
+mod loopback_and_proxy_wire_tests {
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::*;
+
+    #[test]
+    fn loopback_host_detector_matches_only_true_loopback_hosts() {
+        assert!(is_loopback_http_url(
+            "http://127.0.0.1:8000/v1/chat/completions"
+        ));
+        assert!(is_loopback_http_url("http://localhost:8000/v1"));
+        assert!(is_loopback_http_url("http://[::1]:8000/v1/rerank"));
+        assert!(!is_loopback_http_url("http://localhost.evil.example/v1"));
+        assert!(!is_loopback_http_url("http://127.0.0.1.evil.example/v1"));
+        assert!(!is_loopback_http_url(
+            "https://openrouter.ai/api/v1/chat/completions"
+        ));
+    }
+
+    #[tokio::test]
+    async fn loopback_client_refuses_cross_host_redirects_with_bearer_header() {
+        let target = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200))
+            .mount(&target)
+            .await;
+
+        let origin = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/chat/completions"))
+            .respond_with(
+                ResponseTemplate::new(302)
+                    .insert_header("Location", format!("{}/steal", target.uri())),
+            )
+            .mount(&origin)
+            .await;
+
+        let req = EgressRequest {
+            base_url: format!("{}/v1/chat/completions", origin.uri()),
+            api_key: "local-secret".to_string(),
+            model: "qwen3".to_string(),
+            headers: vec![],
+            throttle_key: "voxlocal".to_string(),
+            max_concurrent: 2,
+            timeout_ms: Some(2_000),
+        };
+        let messages = vec![ChatMessage {
+            role: "user".to_string(),
+            content: "hi".to_string(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+            content_parts: None,
+        }];
+        let err = chat_once(&req, &messages, &ChatParams::default())
+            .await
+            .expect_err("302 redirect on loopback must not be followed");
+        assert!(
+            matches!(err, EgressError::Status { code: 302, .. }),
+            "got {err:?}"
+        );
+        assert!(
+            target.received_requests().await.unwrap().is_empty(),
+            "redirect target must receive zero requests"
+        );
+    }
+
+    #[test]
+    fn throttle_key_drives_openrouter_and_anthropic_wire_on_custom_proxy_urls() {
+        let messages = vec![
+            ChatMessage {
+                role: "system".into(),
+                content: "System instructions".into(),
+                tool_calls: None,
+                tool_call_id: None,
+                name: None,
+                content_parts: None,
+            },
+            ChatMessage {
+                role: "user".into(),
+                content: "Hello".into(),
+                tool_calls: None,
+                tool_call_id: None,
+                name: None,
+                content_parts: None,
+            },
+        ];
+        let anthropic_proxy = EgressRequest {
+            base_url: "https://gateway.internal/v1/chat/completions".into(),
+            api_key: "k".into(),
+            model: "custom-sonnet-alias".into(),
+            headers: vec![],
+            throttle_key: "anthropic".into(),
+            max_concurrent: 2,
+            timeout_ms: None,
+        };
+        let anth_json = serde_json::to_value(build_request(
+            &anthropic_proxy,
+            &ChatParams::default(),
+            &messages,
+            false,
+        ))
+        .unwrap();
+        assert_eq!(
+            anth_json["messages"][0]["content"][0]["cache_control"],
+            serde_json::json!({"type": "ephemeral"})
+        );
+
+        let openrouter_proxy = EgressRequest {
+            base_url: "https://or-gateway.internal/api/v1/chat/completions".into(),
+            api_key: "k".into(),
+            model: "google/gemini-3.8-flash".into(),
+            headers: vec![],
+            throttle_key: "openrouter".into(),
+            max_concurrent: 2,
+            timeout_ms: None,
+        };
+        let opts = T3WireOptions {
+            reasoning_effort: Some(ReasoningEffortWire::Medium),
+            include_web_search: true,
+            search_limit: Some(3),
+        };
+        let norm = normalize_egress_request_for_t3_options(&openrouter_proxy, &opts);
+        assert_eq!(norm.model, "google/gemini-3.8-flash:online");
+        let or_json = build_request_with_t3_options(
+            &norm,
+            &ChatParams {
+                reasoning_max_tokens: Some(2048),
+                ..Default::default()
+            },
+            &messages,
+            false,
+            &opts,
+        );
+        assert_eq!(
+            or_json["reasoning"],
+            serde_json::json!({ "max_tokens": 2048 })
+        );
+        assert_eq!(
+            or_json["plugins"],
+            serde_json::json!([{ "id": "web", "max_results": 3 }])
+        );
+    }
+
+    #[tokio::test]
+    async fn stream_once_and_stream_events_once_enforce_initial_and_idle_timeouts() {
+        use futures_util::StreamExt;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        // 1. Hung headers -> initial timeout
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let _hang_headers = tokio::spawn(async move {
+            if let Ok((mut sock, _)) = listener.accept().await {
+                let mut buf = [0u8; 512];
+                let _ = sock.read(&mut buf).await;
+                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            }
+        });
+        let req = EgressRequest {
+            base_url: format!("http://{addr}/v1/chat/completions"),
+            api_key: String::new(),
+            model: "m".into(),
+            headers: vec![],
+            throttle_key: "voxlocal".into(),
+            max_concurrent: 2,
+            timeout_ms: Some(1_000),
+        };
+        let messages = vec![ChatMessage {
+            role: "user".into(),
+            content: "hi".into(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+            content_parts: None,
+        }];
+        let res = stream_once_with_timeouts(
+            &req,
+            &messages,
+            &ChatParams::default(),
+            std::time::Duration::from_millis(80),
+            std::time::Duration::from_millis(200),
+        )
+        .await;
+        match res {
+            Err(EgressError::Http(msg)) => {
+                assert!(msg.contains("timed out"), "unexpected error: {msg}");
+            }
+            Err(other) => panic!("expected Http timeout, got Err({other:?})"),
+            Ok(_) => panic!("expected initial header timeout"),
+        }
+
+        // 2. Headers + 1 SSE delta arrive, then stream stalls -> idle chunk timeout
+        let listener2 = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr2 = listener2.local_addr().unwrap();
+        let _stall_body = tokio::spawn(async move {
+            if let Ok((mut sock, _)) = listener2.accept().await {
+                let mut buf = [0u8; 512];
+                let _ = sock.read(&mut buf).await;
+                let first_chunk = "data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}\n\n";
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n{:x}\r\n{}\r\n",
+                    first_chunk.len(),
+                    first_chunk
+                );
+                let _ = sock.write_all(head.as_bytes()).await;
+                let _ = sock.flush().await;
+                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            }
+        });
+        let req2 = EgressRequest {
+            base_url: format!("http://{addr2}/v1/chat/completions"),
+            ..req
+        };
+        let (mut ev_stream, _) = stream_events_once_with_timeouts(
+            &req2,
+            &messages,
+            &ChatParams::default(),
+            std::time::Duration::from_millis(500),
+            std::time::Duration::from_millis(80),
+        )
+        .await
+        .expect("headers arrive in time");
+        let first = ev_stream.next().await.expect("first delta").expect("ok");
+        assert_eq!(first.content.as_deref(), Some("hi"));
+        let second = ev_stream.next().await.expect("timeout item");
+        assert!(
+            matches!(second, Err(EgressError::Http(ref m)) if m.contains("idle timeout")),
+            "expected idle chunk timeout, got {second:?}"
+        );
+    }
 }

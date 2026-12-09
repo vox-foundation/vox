@@ -117,14 +117,11 @@ const EXAMPLE_FILES: &[&str] = &[
 const PENDING_14B_14C: &[&str] = &[
     // 14b
     "crates/vox-orchestrator-mcp/src/chat_tools/mod.rs",
-    "crates/vox-orchestrator-mcp/src/llm_bridge/providers/gemini.rs",
     // 14c
     "crates/vox-cli-research/src/chat.rs",
     "crates/vox-cli/src/commands/status.rs",
     "crates/vox-code-audit/src/review/providers.rs",
     "crates/vox-corpus/src/synthetic_gen/bodies/_tool_pairs_body.rs",
-    "crates/vox-gamify/src/ai/client/transport.rs",
-    "crates/vox-gamify/src/ai/constants.rs",
     "crates/vox-scientia/src/evidence_assist.rs",
     "crates/vox-secrets/src/spec/registry/llm.rs",
 ];

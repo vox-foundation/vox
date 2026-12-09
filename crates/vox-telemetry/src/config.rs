@@ -499,12 +499,21 @@ mod tests {
     #[test]
     #[serial]
     fn default_is_local_on_remote_off() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let prior_xdg = std::env::var_os("XDG_CONFIG_HOME");
         unsafe {
+            std::env::set_var("XDG_CONFIG_HOME", tmp.path());
             std::env::remove_var("VOX_TELEMETRY");
             std::env::remove_var("VOX_BENCHMARK_TELEMETRY");
             std::env::remove_var("VOX_MCP_LLM_COST_EVENTS");
         }
         let cfg = TelemetryConfig::from_env();
+        unsafe {
+            match prior_xdg {
+                Some(v) => std::env::set_var("XDG_CONFIG_HOME", v),
+                None => std::env::remove_var("XDG_CONFIG_HOME"),
+            }
+        }
         assert!(cfg.enabled);
         assert!(!cfg.remote_upload);
         assert!(cfg.research_metrics);

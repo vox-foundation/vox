@@ -218,6 +218,7 @@ Mens live in mdBook [`mens-training-ssot.md`](../../../docs/src/architecture/men
 | `session` | Durable agent session records and managers. |
 | `snapshot` | Workspace snapshots and content hashing for diffs. |
 | `socrates` | Socrates evidence gate and shared task context types. |
+| `socrates_verdict` | Canonical unified Socrates escalation verdict reconciling gate, fusion, and tier cascade (`FUNNEL-04`). |
 | `state` | Serializable orchestrator state snapshots for UI and persistence. |
 | `terminal_bridge` | Orchestrator-layer terminal session bridge (`TerminalBridge`) and fallback adapters. |
 | `tool_receipt` | Cryptographic receipts for tool execution grounding. |

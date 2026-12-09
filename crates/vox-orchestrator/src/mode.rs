@@ -190,16 +190,13 @@ impl TriggerSource {
 
 // ── Task 3: effective_axes ──────────────────────────────────────────────────
 
-/// The (cost, responsiveness, intelligence) triple the scorer should use, after risk
-/// overrides the clutch. `ModelLean::Intelligence` (Low risk) forces an
-/// intelligence-weighted axis regardless of a cheaper clutch detent.
+/// The `(cost, responsiveness, intelligence)` triple the scorer should use for `clutch`.
+///
+/// `RiskPosture` governs grounding, Socrates verification, approval tier, and abstention gates;
+/// it never overrides `Free`, `Efficiency`, or `Balanced` into `Genius` spend (`MODE-02`).
 #[must_use]
-pub fn effective_axes(clutch: ClutchProfile, risk: RiskPosture) -> (u8, u8, u8) {
-    let base = clutch.resolve().axes;
-    match risk.resolve().model_lean {
-        ModelLean::Intelligence => (15, 15, 70),
-        ModelLean::Neutral => base,
-    }
+pub fn effective_axes(clutch: ClutchProfile, _risk: RiskPosture) -> (u8, u8, u8) {
+    clutch.resolve().axes
 }
 
 #[cfg(test)]
@@ -207,18 +204,15 @@ mod semcov_behavior_tests {
     use super::*;
     use crate::config::CostPreference;
 
-    // Catches: regression that maps Balanced (the default tier) to Performance,
-    // silently routing the most common quality tier to paid models and breaking
-    // the free-by-default product directive.
     #[test]
-    fn to_cost_preference_balanced_and_flash_are_economy_premium_is_performance() {
+    fn to_cost_preference_maps_flash_balanced_and_premium_distinctly() {
         assert_eq!(
             QualityLevel::Flash.to_cost_preference(),
             CostPreference::Economy
         );
         assert_eq!(
             QualityLevel::Balanced.to_cost_preference(),
-            CostPreference::Economy
+            CostPreference::Balanced
         );
         assert_eq!(
             QualityLevel::Premium.to_cost_preference(),
@@ -260,6 +254,7 @@ mod clutch_tests {
 
         let bal = ClutchProfile::Balanced.resolve();
         assert_eq!(bal.quality, QualityLevel::Balanced);
+        assert_eq!(bal.cost_preference, CostPreference::Balanced);
         assert_eq!(bal.axes, (33, 33, 34));
 
         let genius = ClutchProfile::Genius.resolve();
@@ -319,11 +314,12 @@ mod risk_tests {
 #[cfg(test)]
 mod interaction_tests {
     use super::*;
+    use crate::config::CostPreference;
 
     #[test]
-    fn low_risk_overrides_efficiency_cheap_pick() {
+    fn low_risk_preserves_efficiency_clutch_axes() {
         let axes = effective_axes(ClutchProfile::Efficiency, RiskPosture::Low);
-        assert_eq!(axes, (15, 15, 70));
+        assert_eq!(axes, (70, 15, 15));
     }
 
     #[test]
@@ -336,6 +332,57 @@ mod interaction_tests {
     fn genius_already_intelligent_unchanged_by_low_risk() {
         let axes = effective_axes(ClutchProfile::Genius, RiskPosture::Low);
         assert_eq!(axes, (15, 15, 70));
+    }
+
+    #[test]
+    fn clutch_by_risk_matrix_preserves_clutch_axes_and_cost_pref_while_keeping_low_risk_gates() {
+        let clutches = [
+            (ClutchProfile::Free, (70, 15, 15), CostPreference::Economy),
+            (
+                ClutchProfile::Efficiency,
+                (70, 15, 15),
+                CostPreference::Economy,
+            ),
+            (
+                ClutchProfile::Balanced,
+                (33, 33, 34),
+                CostPreference::Balanced,
+            ),
+            (
+                ClutchProfile::Genius,
+                (15, 15, 70),
+                CostPreference::Performance,
+            ),
+        ];
+        let risks = [RiskPosture::High, RiskPosture::Moderate, RiskPosture::Low];
+
+        for (clutch, expected_axes, expected_cost_pref) in clutches {
+            let resolved_clutch = clutch.resolve();
+            assert_eq!(resolved_clutch.axes, expected_axes, "{clutch:?}");
+            assert_eq!(
+                resolved_clutch.cost_preference, expected_cost_pref,
+                "{clutch:?}"
+            );
+            for risk in risks {
+                assert_eq!(
+                    effective_axes(clutch, risk),
+                    expected_axes,
+                    "{clutch:?} x {risk:?} must preserve clutch axes"
+                );
+                let resolved_risk = risk.resolve();
+                if risk == RiskPosture::Low {
+                    assert!(
+                        resolved_risk.grounding_enforce,
+                        "Low risk must enforce grounding under {clutch:?}"
+                    );
+                    assert!(
+                        resolved_risk.socrates_enforce,
+                        "Low risk must enforce Socrates under {clutch:?}"
+                    );
+                    assert_eq!(resolved_risk.approval, ApprovalLean::Review);
+                }
+            }
+        }
     }
 }
 

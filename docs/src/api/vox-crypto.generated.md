@@ -92,6 +92,7 @@ graph {
 | [`vox-scientia`](./vox-scientia.generated.md) | Direct workspace dependent |
 | [`vox-search`](./vox-search.generated.md) | Direct workspace dependent |
 | [`vox-secrets`](./vox-secrets.generated.md) | Direct workspace dependent |
+| [`vox-telemetry-otlp`](./vox-telemetry-otlp.generated.md) | Direct workspace dependent |
 
 ### Deep Public Symbols (Source-Anchored)
 

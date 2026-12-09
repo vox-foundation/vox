@@ -76,6 +76,7 @@ pub enum DiscoverySource {
     OpenRouter,
     LiteLlm,
     AnthropicDirect,
+    GoogleDirect,
     PopuliMesh,
 }
 
@@ -86,6 +87,7 @@ impl DiscoverySource {
             Self::OpenRouter => "openrouter",
             Self::LiteLlm => "litellm",
             Self::AnthropicDirect => "anthropic_direct",
+            Self::GoogleDirect => "google_direct",
             Self::PopuliMesh => "populi_mesh",
         }
     }

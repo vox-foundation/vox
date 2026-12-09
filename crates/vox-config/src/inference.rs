@@ -189,8 +189,16 @@ pub const DIRECT_CLOUD_PROVIDERS: &[&str] = &[
     "gemini",
 ];
 
+fn resolve_clavis(id: vox_secrets::SecretId) -> vox_secrets::ResolvedSecret {
+    if cfg!(test) {
+        vox_secrets::resolve_env_only(id)
+    } else {
+        vox_secrets::resolve_secret(id)
+    }
+}
+
 fn secret_url_or(id: vox_secrets::SecretId, default: &str) -> String {
-    vox_secrets::resolve_secret(id)
+    resolve_clavis(id)
         .expose()
         .map(str::trim)
         .filter(|v| !v.is_empty() && v.contains("://"))
@@ -238,8 +246,9 @@ pub fn direct_chat_completions_url(provider: &str) -> Option<String> {
 #[must_use]
 pub fn native_model_id(provider: &str, catalog_id: &str) -> String {
     match provider {
-        "gemini" => catalog_id
-            .strip_prefix("google/")
+        "gemini" => ["google-direct/", "google/", "models/"]
+            .iter()
+            .find_map(|&p| catalog_id.strip_prefix(p))
             .unwrap_or(catalog_id)
             .to_string(),
         // OpenRouter spells Anthropic versions with dots (`claude-opus-4.7`); the
@@ -264,6 +273,22 @@ pub fn native_model_id(provider: &str, catalog_id: &str) -> String {
 #[cfg(test)]
 mod direct_provider_tests {
     use super::*;
+
+    #[test]
+    fn test_gemini_prefix_stripping() {
+        assert_eq!(
+            native_model_id("gemini", "google-direct/gemini-flash-latest"),
+            "gemini-flash-latest"
+        );
+        assert_eq!(
+            native_model_id("gemini", "google/gemini-flash-latest"),
+            "gemini-flash-latest"
+        );
+        assert_eq!(
+            native_model_id("gemini", "models/gemini-flash-latest"),
+            "gemini-flash-latest"
+        );
+    }
 
     #[test]
     fn every_direct_provider_has_an_https_endpoint() {
@@ -357,6 +382,76 @@ pub fn vox_local_health_identifies_serve(body: &str) -> bool {
         .unwrap_or(false)
 }
 
+static VOX_LOCAL_HEALTH_CACHE: std::sync::OnceLock<
+    std::sync::RwLock<Option<(Option<String>, std::time::Instant)>>,
+> = std::sync::OnceLock::new();
+
+fn vox_local_health_slot()
+-> &'static std::sync::RwLock<Option<(Option<String>, std::time::Instant)>> {
+    VOX_LOCAL_HEALTH_CACHE.get_or_init(|| std::sync::RwLock::new(None))
+}
+
+/// Record an out-of-band `VoxLocal` (`vox mens serve`) health snapshot so hot-path callers
+/// (`decide()`, `resolve_egress()`) can read reachability and active port without inline I/O.
+pub fn record_vox_local_health_snapshot(active_base_url: Option<String>) {
+    let normalized = active_base_url
+        .as_deref()
+        .map(normalize_vox_local_base_url)
+        .filter(|s| !s.is_empty());
+    if let Ok(mut guard) = vox_local_health_slot().write() {
+        *guard = Some((normalized, std::time::Instant::now()));
+    }
+}
+
+/// Read the cached `VoxLocal` health snapshot if younger than `max_age`.
+/// Returns `None` when the cache is cold or expired, `Some(Some(url))` when reachable at `url`,
+/// and `Some(None)` when recently verified offline.
+#[must_use]
+pub fn cached_vox_local_health_snapshot(max_age: std::time::Duration) -> Option<Option<String>> {
+    let guard = vox_local_health_slot().read().ok()?;
+    let (url_opt, recorded_at) = guard.as_ref()?;
+    if recorded_at.elapsed() <= max_age {
+        Some(url_opt.clone())
+    } else {
+        None
+    }
+}
+
+/// Clear the cached `VoxLocal` health snapshot (used by hermetic unit tests).
+pub fn clear_vox_local_health_snapshot() {
+    if let Ok(mut guard) = vox_local_health_slot().write() {
+        *guard = None;
+    }
+}
+
+/// Resolve the active `VoxLocal` base URL without inline network I/O:
+/// 1. Explicit `VOX_LOCAL_ENDPOINT` environment override
+/// 2. Explicit `SecretId::VoxOrchestratorPopuliInferenceBaseUrl` Clavis setting
+/// 3. Fresh (`<= 30s`) verified health-snapshot URL (`:11435` or `:11434`)
+/// 4. Conflict-free default `VOX_LOCAL_ENDPOINT_OLLAMA_CONFLICT_ALT` (`http://127.0.0.1:11435`)
+///    so cold `VoxLocal` egress never accidentally hits an ambient `Ollama` server on `:11434`.
+#[must_use]
+pub fn resolve_vox_local_base_url() -> String {
+    if let Ok(raw) = std::env::var("VOX_LOCAL_ENDPOINT") {
+        let norm = normalize_vox_local_base_url(&raw);
+        if !norm.is_empty() {
+            return norm;
+        }
+    }
+    if let Some(secret) =
+        resolve_clavis(vox_secrets::SecretId::VoxOrchestratorPopuliInferenceBaseUrl)
+            .expose()
+            .map(normalize_vox_local_base_url)
+            .filter(|s| !s.is_empty())
+    {
+        return secret;
+    }
+    if let Some(Some(verified_url)) = cached_vox_local_health_snapshot(crate::timeouts::D_30S) {
+        return verified_url;
+    }
+    VOX_LOCAL_ENDPOINT_OLLAMA_CONFLICT_ALT.to_string()
+}
+
 /// Local Ollama-compatible API base URL.
 ///
 /// Precedence: **`VOX_POPULI_LOCAL_OLLAMA_URL`** → **`POPULI_URL`** → **`OLLAMA_URL`** → `http://localhost:11434`.
@@ -364,10 +459,9 @@ static LOCAL_OLLAMA_BASE_CACHE: SnapshotCache<String> = SnapshotCache::new();
 
 pub fn local_ollama_populi_base_url() -> String {
     LOCAL_OLLAMA_BASE_CACHE.get_or_init(|| {
-        if let Some(secret) =
-            vox_secrets::resolve_secret(vox_secrets::SecretId::VoxPopuliLocalOllamaUrl)
-                .expose()
-                .map(std::string::ToString::to_string)
+        if let Some(secret) = resolve_clavis(vox_secrets::SecretId::VoxPopuliLocalOllamaUrl)
+            .expose()
+            .map(std::string::ToString::to_string)
         {
             return secret;
         }
@@ -386,16 +480,20 @@ pub fn local_ollama_populi_base_url() -> String {
 
 /// Hugging Face Hub / Inference token for router and Hub APIs.
 ///
-/// Precedence: **`HF_TOKEN`** → **`HUGGING_FACE_HUB_TOKEN`**.
+/// Precedence via Clavis: **`HF_TOKEN`** → **`HUGGING_FACE_HUB_TOKEN`** → secure store.
+/// In `#[cfg(test)]` builds of `vox-config`, uses `resolve_env_only` so macOS Keychain prompts
+/// never block headless unit tests.
 pub fn huggingface_hub_token() -> Option<String> {
-    vox_secrets::resolve_env_only(vox_secrets::SecretId::HuggingFaceToken)
+    resolve_clavis(vox_secrets::SecretId::HuggingFaceToken)
         .expose()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
         .map(std::string::ToString::to_string)
 }
 
 /// OpenRouter API key (`OPENROUTER_API_KEY`).
 pub fn openrouter_api_key() -> Option<String> {
-    vox_secrets::resolve_secret(vox_secrets::SecretId::OpenRouterApiKey)
+    resolve_clavis(vox_secrets::SecretId::OpenRouterApiKey)
         .expose()
         .map(std::string::ToString::to_string)
 }
@@ -470,6 +568,20 @@ pub fn hf_router_chat_completions_url() -> String {
             .filter(|s| !s.trim().is_empty())
             .unwrap_or_else(|| "https://router.huggingface.co/v1/chat/completions".to_string())
     })
+}
+
+/// Canonical HF Inference Providers router embeddings URL derived from [`hf_router_chat_completions_url`].
+#[must_use]
+pub fn hf_router_embeddings_url() -> String {
+    let chat_url = hf_router_chat_completions_url();
+    let trimmed = chat_url.trim().trim_end_matches('/');
+    if let Some(prefix) = trimmed.strip_suffix("/chat/completions") {
+        format!("{prefix}/embeddings")
+    } else if trimmed.ends_with("/v1") {
+        format!("{trimmed}/embeddings")
+    } else {
+        "https://router.huggingface.co/v1/embeddings".to_string()
+    }
 }
 
 /// Sanitize a string for ChatML formatting by replacing control tokens that could
@@ -1170,5 +1282,49 @@ mod tests {
         ));
         assert!(!vox_local_health_identifies_serve(r#"{"status":"ok"}"#));
         assert!(!vox_local_health_identifies_serve("Ollama is running"));
+    }
+
+    #[test]
+    fn resolve_vox_local_base_url_prefers_snapshot_and_defaults_to_11435_when_cold() {
+        let _g = crate::toml_config::test_support::CONFIG_TEST_LOCK
+            .lock()
+            .expect("env lock");
+        let prior = std::env::var("VOX_LOCAL_ENDPOINT").ok();
+        unsafe {
+            std::env::remove_var("VOX_LOCAL_ENDPOINT");
+        }
+        clear_vox_local_health_snapshot();
+        assert_eq!(resolve_vox_local_base_url(), "http://127.0.0.1:11435");
+
+        record_vox_local_health_snapshot(Some("http://127.0.0.1:11434/".into()));
+        assert_eq!(resolve_vox_local_base_url(), "http://127.0.0.1:11434");
+
+        record_vox_local_health_snapshot(None);
+        assert_eq!(
+            cached_vox_local_health_snapshot(crate::timeouts::D_30S),
+            Some(None)
+        );
+        assert_eq!(resolve_vox_local_base_url(), "http://127.0.0.1:11435");
+        clear_vox_local_health_snapshot();
+        unsafe {
+            match prior {
+                Some(v) => std::env::set_var("VOX_LOCAL_ENDPOINT", v),
+                None => std::env::remove_var("VOX_LOCAL_ENDPOINT"),
+            }
+        }
+    }
+
+    #[test]
+    fn hf_router_embeddings_url_derives_from_router_chat_url() {
+        let _g = TEST_ENV_LOCK.lock().expect("env lock");
+        let _home = HomeGuard::new();
+        unsafe {
+            std::env::remove_var("VOX_HF_ROUTER_CHAT_COMPLETIONS_URL");
+        }
+        crate::snapshot::bump(&["VOX_HF_ROUTER_CHAT_COMPLETIONS_URL"]);
+        assert_eq!(
+            hf_router_embeddings_url(),
+            "https://router.huggingface.co/v1/embeddings"
+        );
     }
 }

@@ -14,9 +14,9 @@ fn per_account_telemetry_defaults_off_rotates_and_purges_spool() {
         .create_account(
             NewAccountParams {
                 provider: AuthProviderKind::Google,
-                display_name: "Ada".into(),
-                email: Some("ada@example.com".into()),
-                handle: Some("ada".into()),
+                display_name: "Grace Hopper".into(),
+                email: Some("grace@example.com".into()),
+                handle: Some("grace".into()),
                 avatar_url: None,
                 provider_subject: Some("google-raw-sub-123".into()),
             },
@@ -38,7 +38,8 @@ fn per_account_telemetry_defaults_off_rotates_and_purges_spool() {
     assert!(opted_in.telemetry_attribution_enabled);
     let sub1 = opted_in.telemetry_subject_id.clone().unwrap();
     assert!(is_valid_telemetry_subject_id(&sub1), "invalid {sub1}");
-    assert!(!sub1.contains("ada"));
+    // Use a non-hex handle ("grace") so random 32-hex UUIDs cannot collide (~0.73% for "ada").
+    assert!(!sub1.contains("grace"));
     assert!(!sub1.contains("google"));
     assert_eq!(
         mgr.active_telemetry_subject_id(None).as_deref(),

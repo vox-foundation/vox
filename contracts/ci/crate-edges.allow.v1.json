@@ -2171,6 +2171,10 @@
     ],
     [
       "vox-telemetry-otlp",
+      "vox-crypto"
+    ],
+    [
+      "vox-telemetry-otlp",
       "vox-telemetry"
     ],
     [

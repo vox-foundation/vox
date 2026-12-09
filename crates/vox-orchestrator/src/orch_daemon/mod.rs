@@ -4,6 +4,7 @@
 //! `127.0.0.1:9745`, optional `tcp://` prefix, or **`stdio`** / **`-`** / **`stdin`** for one line in, one line out on stdio.
 //! **`vox-mcp`** uses the same variable as a **TCP peer address** for `orch.ping` health checks (stdio skipped).
 
+pub mod autonomic_worker;
 mod client;
 mod dei_dispatch;
 

@@ -1,0 +1,161 @@
+{
+  "x-vox-version": 1,
+  "milestone": "v11.1",
+  "workstream": "orchestrator-gemini-telemetry-e2e-v111",
+  "verified_at_utc": "2026-12-09T01:37:00Z",
+  "clavis_vault": {
+    "gemini_api_key_stored": true,
+    "telemetry_upload_url_stored": true,
+    "telemetry_upload_token_stored": true,
+    "telemetry_bundle_signer_allowlist_stored": true,
+    "remote_consent": "granted",
+    "remote_upload_enabled": true,
+    "secret_bytes_printed": 0
+  },
+  "dynamic_discovery": {
+    "command": "vox model discover --force",
+    "total_models_cached": 453,
+    "counts_by_source": {
+      "openrouter": 357,
+      "google_direct": 53,
+      "huggingface": 3,
+      "mens_local": 24,
+      "anthropic_direct": 0,
+      "ollama": 0,
+      "populi_mesh": 0
+    },
+    "specialty_media_excluded_from_text_routing": [
+      "lyria",
+      "tts",
+      "image",
+      "imagen",
+      "veo",
+      "audio",
+      "robotics",
+      "aqa",
+      "banana",
+      "transcribe",
+      "computer-use"
+    ],
+    "tombstone_ledger_verified": {
+      "cache_path": "~/.vox/cache/model-tombstones.v1.json",
+      "retired_model_id": "google-direct/gemini-2.5-flash",
+      "http_status": 404,
+      "replacement_hint": "gemini-3.5-flash-lite",
+      "confidence_transition": "confirmed -> deprecated"
+    }
+  },
+  "multimode_selection_before_and_after_learning": {
+    "task_prompt": "implement multi-mode telemetry routing",
+    "inferred_category": "CodeGen",
+    "inferred_complexity": 5,
+    "low_risk_decoupling_verified": true,
+    "clutches": {
+      "free": {
+        "axes": [70, 15, 15],
+        "cost_preference": "Economy",
+        "force_free_pool": true,
+        "selected_before": "nvidia/nemotron-3.5-super-vl:free",
+        "selected_after": "nvidia/nemotron-3.5-super-vl:free",
+        "tier": "Free",
+        "cost_per_1k_usd": 0.0
+      },
+      "efficiency": {
+        "axes": [70, 15, 15],
+        "cost_preference": "Economy",
+        "selected_before": "google-direct/gemma-4-26b-a4b-it",
+        "selected_after": "google-direct/gemini-3.5-flash-lite",
+        "tier": "Fast",
+        "pareto_optimal": true,
+        "empirical_shift_reason": "gemini-3.5-flash-lite achieved 83%-100% pass rate at 500-624ms p50 vs gemma-4-26b-a4b-it 40% at 4551ms"
+      },
+      "balanced": {
+        "axes": [33, 33, 34],
+        "cost_preference": "Balanced",
+        "selected_before": "google-direct/antigravity-preview-latest",
+        "selected_after": "google-direct/gemini-flash-latest",
+        "tier": "Pro",
+        "pareto_optimal": true,
+        "empirical_shift_reason": "antigravity-preview-latest failed 0/5 (100% error) on public BYOK while gemini-flash-latest / gemini-3.8-flash scored 0.67-0.71 on codegen with 0% error"
+      },
+      "genius": {
+        "axes": [15, 15, 70],
+        "cost_preference": "Performance",
+        "selected_before": "google-direct/gemini-4-hydrogen",
+        "selected_after": "google-direct/gemini-3.1-pro-preview",
+        "top_benchmarked_elite_alternative": "google/gemini-4-carbon",
+        "tier": "Elite",
+        "empirical_shift_reason": "gemini-4-hydrogen failed 60% (0.20 score) while gemini-4-carbon scored 0.80 (4/5) on codegen and 1.00 (3/3) on json at 146-156 tok/s"
+      }
+    }
+  },
+  "live_benchmark_summary": {
+    "total_actual_spend_usd": 0.0353,
+    "budget_ceiling_usd": 0.2,
+    "local_voxdb_benchmark_rows": 151,
+    "models_measured": {
+      "google-direct/gemini-3.5-flash-lite": {
+        "json_chat_pass_rate": 1.0,
+        "codegen_score": 0.53,
+        "combined_json_codegen_score": 0.83,
+        "p50_ttft_ms": 501,
+        "p50_latency_ms": 558,
+        "error_rate": 0.0
+      },
+      "google-direct/gemini-3.8-flash": {
+        "codegen_score": 0.71,
+        "p50_ttft_ms": 4012,
+        "error_rate": 0.0
+      },
+      "google-direct/gemini-flash-latest": {
+        "codegen_score": 0.67,
+        "p50_ttft_ms": 3716,
+        "error_rate": 0.0
+      },
+      "google-direct/gemini-pro-latest": {
+        "codegen_score": 0.64,
+        "p50_ttft_ms": 5218,
+        "error_rate": 0.0
+      },
+      "google-direct/gemini-4-carbon": {
+        "codegen_score": 0.8,
+        "json_pass_rate": 1.0,
+        "mean_tokens_per_sec": 152.0
+      },
+      "google-direct/gemini-2.5-flash": {
+        "http_status": 404,
+        "tombstoned": true
+      }
+    }
+  },
+  "helios_coolify_telemetry_and_learning": {
+    "public_https_endpoint": "https://vox-telemetry.178-156-212-19.sslip.io",
+    "tailnet_https_endpoint": "https://helios.tail4f69a0.ts.net:14443",
+    "custom_domain_router_ready": "https://telemetry.voxlang.org",
+    "postgres_container": "q40ck888ggkkcsosgcwgc0oo",
+    "database": "vox_ops",
+    "fenced_roles": [
+      "vox_ops_owner",
+      "vox_ingest_app",
+      "vox_ops_app"
+    ],
+    "privilege_vector": "t|f|f|t|f|f|t",
+    "ingested_events_verified": {
+      "vox.model_call": 63,
+      "vox.model_bench_case": 63,
+      "vox.default_decision": 12,
+      "vox.command": 6,
+      "total": 144
+    },
+    "signed_intelligence_bundle": {
+      "bundle_status": "SYNCED & VERIFIED",
+      "bundle_version": "2026.12.09.1",
+      "bundle_scope": "OperatorFleet",
+      "signer_public_key_hex": "da5d05167c1ceef579ceafd7f2076aceb8287b48e4e1ad64bffcf15eeed40535",
+      "ed25519_signature_hex_len": 128,
+      "model_routing_priors_count": 18,
+      "model_bench_spoke_priors_count": 12,
+      "public_community_k20_floor_enforced": true
+    }
+  }
+}

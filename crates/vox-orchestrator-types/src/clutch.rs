@@ -13,13 +13,14 @@ pub enum QualityLevel {
 impl QualityLevel {
     /// Map quality level to a cost preference for model selection.
     ///
-    /// Free-by-default policy: `Flash` and `Balanced` both resolve to `Economy`
-    /// so that the two most common quality tiers prefer free/cheap models.
-    /// Only `Premium` opts in to `Performance` (paid-model-preferred) routing.
+    /// - `Flash` resolves to [`CostPreference::Economy`].
+    /// - `Balanced` resolves to [`CostPreference::Balanced`] (`MODE-02`).
+    /// - `Premium` resolves to [`CostPreference::Performance`].
     #[must_use]
     pub fn to_cost_preference(self) -> CostPreference {
         match self {
-            Self::Flash | Self::Balanced => CostPreference::Economy,
+            Self::Flash => CostPreference::Economy,
+            Self::Balanced => CostPreference::Balanced,
             Self::Premium => CostPreference::Performance,
         }
     }
@@ -106,7 +107,7 @@ impl ClutchProfile {
             },
             Self::Balanced => ResolvedClutch {
                 quality: QualityLevel::Balanced,
-                cost_preference: CostPreference::Economy,
+                cost_preference: CostPreference::Balanced,
                 axes: (33, 33, 34),
                 force_free_pool: false,
                 always_delegate_free: false,
@@ -123,5 +124,43 @@ impl ClutchProfile {
                 budget_gate: BudgetAggressiveness::Relaxed,
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quality_level_and_clutch_profiles_resolve_distinct_cost_preferences() {
+        assert_eq!(
+            QualityLevel::Flash.to_cost_preference(),
+            CostPreference::Economy
+        );
+        assert_eq!(
+            QualityLevel::Balanced.to_cost_preference(),
+            CostPreference::Balanced
+        );
+        assert_eq!(
+            QualityLevel::Premium.to_cost_preference(),
+            CostPreference::Performance
+        );
+
+        assert_eq!(
+            ClutchProfile::Free.resolve().cost_preference,
+            CostPreference::Economy
+        );
+        assert_eq!(
+            ClutchProfile::Efficiency.resolve().cost_preference,
+            CostPreference::Economy
+        );
+        assert_eq!(
+            ClutchProfile::Balanced.resolve().cost_preference,
+            CostPreference::Balanced
+        );
+        assert_eq!(
+            ClutchProfile::Genius.resolve().cost_preference,
+            CostPreference::Performance
+        );
     }
 }

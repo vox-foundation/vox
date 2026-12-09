@@ -570,6 +570,8 @@ pub fn run_operator_env_guard(root: &Path, all: bool) -> Result<()> {
         "GIT_WORK_TREE",
         "TERM",
         "COLORTERM",
+        "SSL_CERT_FILE",
+        "CURL_CA_BUNDLE",
     ];
     for s in SYSTEM_ALLOWLIST {
         names.insert((*s).to_string());

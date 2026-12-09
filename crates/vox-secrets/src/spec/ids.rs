@@ -84,6 +84,8 @@ pub enum SecretId {
     PopuliApiKey,
     VoxTelemetryUploadUrl,
     VoxTelemetryUploadToken,
+    /// CSV of hex Ed25519 public keys trusted to sign self-hosted OperatorFleet bundles.
+    VoxTelemetryBundleSignerAllowlist,
     WebhookIngressToken,
     VoxMcpHttpBearerToken,
     VoxMcpHttpReadBearerToken,
@@ -807,6 +809,16 @@ mod tests {
         let spec = SecretId::VoxResearchTrialSignerAllowlist.spec();
         assert_eq!(spec.canonical_env, "VOX_RESEARCH_TRIAL_SIGNER_ALLOWLIST");
         assert_eq!(spec.policy, crate::policy::SecretPolicy::optional_skip());
+
+        let bundle_spec = SecretId::VoxTelemetryBundleSignerAllowlist.spec();
+        assert_eq!(
+            bundle_spec.canonical_env,
+            "VOX_TELEMETRY_BUNDLE_SIGNER_ALLOWLIST"
+        );
+        assert_eq!(
+            bundle_spec.policy,
+            crate::policy::SecretPolicy::optional_skip()
+        );
     }
 
     #[test]

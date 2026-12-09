@@ -20,6 +20,8 @@ pub(crate) struct GeminiContent {
 #[derive(Debug, Deserialize)]
 pub(crate) struct GeminiPart {
     pub text: Option<String>,
+    #[serde(default)]
+    pub thought: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
