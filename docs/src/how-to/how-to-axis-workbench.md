@@ -45,9 +45,9 @@ graph {
 ```
 
 <div class="vox-media-frame">
-  <img src="/assets/axis/axis_dual_mode_architecture.webp" alt="Vox Axis Dual-Mode Transport Architecture: Local Tauri 2 IPC vs Remote TOFU SPKI-Pinned TLS Gateway" width="1376" height="768" loading="lazy" decoding="async" />
+  <img src="/assets/axis/axis_dual_mode_architecture.webp" alt="Vox Axis Dual-Mode Architecture: Offline Local Tauri 2 IPC and Apple Silicon MLX vs SHA-256 Key-Pinned Remote TLS Daemon" width="1376" height="660" loading="lazy" decoding="async" />
   <div class="vox-media-caption">
-    <strong>Dual-Mode Transport (<code>transport.ts</code>)</strong> — <em>Runs 100% offline in Local Mode over in-process Tauri 2 IPC against local <code>VoxDb</code> (v99) and <code>Clavis</code>, or connects in Remote Mode over TOFU SPKI SHA-256 pinned TLS to <code>vox-orchestrator-d</code>.</em>
+    <strong>Dual-Mode Transport (<code>transport.ts</code>)</strong> — <em>Runs 100% offline in Local Mode over in-process Tauri 2 IPC with local SQLite, OS-keyring <code>Clavis</code> secrets, and Apple Silicon MLX / Rust QLoRA, or connects in Remote Mode over SHA-256 key-pinned TLS.</em>
   </div>
 </div>
 
@@ -104,6 +104,7 @@ The **Loquela** control bar (`crates/vox-gui/ui/src/components/surfaces/Loquela/
 | `Alt+R` | **Risk Posture** | Cycles `Conservative`, `Balanced`, and `Autonomous` tool approval boundaries. |
 | `Alt+C` | **Compaction Strategy** | Switches `cl100k_base` BPE token budgeting (`2,400` / `4,000` / `8,000` tokens with 20% goal-anchor preservation). |
 | `Alt+/` | **Keybind HUD Overlay** | Toggles the live shortcut reference overlay (`loquela-keybind-hud-panel`). |
+| **Loquela → CV Flywheel** | `cv_mode` & `cv_max_passes` (`0..=5`) | Configures automatic post-write visual verification (`off \| auto \| dom \| vlm \| deep_audit`) scaled by active clutch (`free` spends zero paid vision tokens; `efficiency`/`balanced`/`genius` escalate passes, viewports, themes, and `oMLX`/cloud `TaskCategory::Visus` routes). |
 
 ## 4. Switching Between the 4 Enforced WCAG Theme Profiles
 
@@ -210,3 +211,45 @@ Vox Axis unites live research, federated corpus search, passive discovery auto-s
 Step-by-step tutorials:
 - **[Deep Research, Knowledge Preflight & Scientia Publication](../tutorials/tut-deep-research-and-scientia.mdx)**
 - **[Managing Knowledgebases, Self-Healing OpenWiki & the Doc Studio](../tutorials/tut-knowledgebase-and-openwiki.mdx)**
+
+## 7. Clutch-Aware In-Chat CV Flywheel & `<ChatCvFlywheelReceipt>`
+
+Whenever a chat turn modifies a UI file (`.vox`, `.tsx`, `.svelte`, `.jsx`), `agent_loop.rs` automatically runs the 3-stage CV Flywheel configured in **Loquela** ([`chat-auto-cv-flywheel-routing-ssot-2026.md`](../architecture/chat-auto-cv-flywheel-routing-ssot-2026.md)):
+
+1. **Stage 0 (VUV v2 Compile Gate):** Runs zero-warning `vox check` and WebIR validation on `.vox` views at 0 LLM tokens.
+2. **Stage 1 (Deterministic DOM / Axe / RGBA Audit):** Evaluates 35 layout, contrast, overflow, overlap, and touch-target metrics (`audits.ts` + `computeRgbaFrameCvMetrics`). Failures inject a `<= 250`-token JSON repair digest (`cv_digest.rs`) without spending vision tokens.
+3. **Stage 2 (Cached VLM Convergence & `<ChatCvFlywheelReceipt>`):** When a live frame capture is present and `cv_mode` permits VLM review, routes through BLAKE3-cached `TaskCategory::Visus` (`oMLX` local VLM on Apple Silicon or fast-to-frontier cloud escalation) and renders an inline **`<ChatCvFlywheelReceipt>`** in the transcript and Execution Rail with an interactive **Before/After `clip-path` wipe loupe**, `+1 CV Pass`, and `Promote Baseline` controls.
+
+<div class="vox-showcase-grid">
+  <div class="vox-showcase-card">
+    <img src="/assets/axis/hd/cv-flywheel-before-light-1280.webp" alt="Pass 1 Before Stage-1 CV Repair: unframed Harness Health VUV v2 deck exceeding the 0.300 whitespace waste ratio cap" width="1280" height="800" loading="lazy" decoding="async" />
+    <div class="vox-showcase-body">
+      <span class="vox-showcase-badge">Pass 1 · Before Stage-1 Digest</span>
+      <h3 class="vox-showcase-title">Detected Framing &amp; Whitespace Defect</h3>
+      <p class="vox-showcase-desc">
+        Stage 1 flags <code>whitespaceWasteRatio=0.438 (&gt;0.300)</code> in a 68-token JSON digest at $0 vision cost.
+      </p>
+    </div>
+  </div>
+
+  <div class="vox-showcase-card">
+    <img src="/assets/axis/hd/cv-flywheel-after-light-1280.webp" alt="Pass 2 After Stage-1 CV Repair: BentoCard-framed Harness Health VUV v2 deck with 0.184 whitespace ratio, 0 clipped controls, and 0 Axe violations" width="1280" height="800" loading="lazy" decoding="async" />
+    <div class="vox-showcase-body">
+      <span class="vox-showcase-badge vox-showcase-badge--gold">Pass 2 · Converged (0 Violations)</span>
+      <h3 class="vox-showcase-title">Converged <code>.vox</code> VUV v2 Frame</h3>
+      <p class="vox-showcase-desc">
+        <code>BentoCard</code>-framed deck (0.957 CV score, 0 clips, 0 Axe violations) — scrub Light &amp; Dark themes on the <a href="/#in-chat-visual-self-repair">voxlang.org frontpage loupe</a>.
+      </p>
+    </div>
+  </div>
+</div>
+
+## 8. `.vox` VUV v2 In-Place Self-Hosting (`vox-vuv-hybrid`)
+
+Vox Axis dogfoods the VUV v2 compiler directly inside `crates/vox-gui/vox_src/` under `authoring_track: vox-vuv-hybrid` (`PoliciesView.vox`, `ApprovalsView.vox`, `ModelsView.vox`, `SkillsPluginsView.vox`, `CommandCatalogForm.vox`, `HarnessHealthView.vox`, and `GsdStudioView.vox`):
+
+```bash
+VOX_SECRETS_BACKEND=env_only cargo run -p vox-cli -- ci gui-vuv-sync --check
+```
+
+`vox ci gui-vuv-sync --check` enforces zero-warning typechecking, WebIR compile-time validation, byte-for-byte parity with `crates/vox-gui/ui/src/generated/vuv/*VuvDeck.tsx`, and live JSX host consumption.

@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "surface_id": "harness-health",
+  "title": "Auto UI Visual Self-Repair — Live Pass-1 → Pass-2 Wipe",
+  "clutch_tier": "balanced",
+  "stage1_cost_usd": 0,
+  "stage1_digest_tokens": 74,
+  "stage1_token_budget": 250,
+  "before": {
+    "pass": 1,
+    "label": "Pass 1 (Wrapped Tabs, Clipped CTA & 2.1:1 Contrast)",
+    "score": 0.812,
+    "whitespace_waste": 0.438,
+    "clipped_controls": 1,
+    "axe_violations": 4,
+    "light_1280": "/assets/axis/hd/cv-flywheel-before-light-1280.webp",
+    "light_2560": "/assets/axis/hd/cv-flywheel-before-light-2560.webp",
+    "dark_1280": "/assets/axis/hd/cv-flywheel-before-dark-1280.webp",
+    "dark_2560": "/assets/axis/hd/cv-flywheel-before-dark-2560.webp"
+  },
+  "after": {
+    "pass": 2,
+    "label": "Pass 2 (Auto-Repaired in 380ms · 1-Row & 7.8:1 Contrast)",
+    "score": 0.968,
+    "whitespace_waste": 0.124,
+    "clipped_controls": 0,
+    "axe_violations": 0,
+    "light_1280": "/assets/axis/hd/cv-flywheel-after-light-1280.webp",
+    "light_2560": "/assets/axis/hd/cv-flywheel-after-light-2560.webp",
+    "dark_1280": "/assets/axis/hd/cv-flywheel-after-dark-1280.webp",
+    "dark_2560": "/assets/axis/hd/cv-flywheel-after-dark-2560.webp"
+  },
+  "stage1_digest": {
+    "schema_version": 1,
+    "stage": 1,
+    "viewport": "1280x800",
+    "theme": "dual",
+    "counts": [
+      42,
+      1,
+      4,
+      1
+    ],
+    "top_findings": [
+      {
+        "c": "vox/cv/toolbar-wrap-and-clip",
+        "s": "[data-testid=\"harness-health-toolbar\"]",
+        "m": "2-row toolbar wrap (+42px clip on Export Report) + 24px tap target (<38px desktop floor)"
+      },
+      {
+        "c": "vox/cv/contrast-and-bento-frame",
+        "s": "[data-testid=\"harness-health-runs\"]",
+        "m": "muted fg contrast 2.1:1 (<4.5:1 AA) and 43.8% empty lower pane; frame in BentoCard with semantic tokens"
+      }
+    ],
+    "truncated": 0
+  }
+}

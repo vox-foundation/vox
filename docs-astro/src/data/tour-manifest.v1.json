@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "generated_by": "crates/vox-gui/ui/e2e/review/frontpage-tour-capture.spec.ts",
+  "gui_source_sha256": "b340ec9d5ba96ca77da9346ac1ec9b794b8b872ce230cfaac98d14cab4a9b517",
+  "gui_source_file_count": 908,
+  "surface_registry_total": 33,
+  "vuv_self_hosted_surfaces": [
+    "gsd",
+    "approvals",
+    "policies",
+    "catalog",
+    "skills",
+    "harness-health",
+    "models"
+  ],
+  "cv_summary": {
+    "capture_count": 48,
+    "passing_capture_count": 48,
+    "mean_vlm_overall_score": 0.968,
+    "min_vlm_overall_score": 0.9481,
+    "total_axe_violations": 0,
+    "total_outer_overflow_px": 0
+  },
+  "tour_slides": [
+    "urbs-civilization",
+    "urbs-imperium-inspector",
+    "chat-multidock",
+    "gsd",
+    "harness",
+    "research",
+    "memory",
+    "doc-reader",
+    "publications",
+    "theme"
+  ]
+}
