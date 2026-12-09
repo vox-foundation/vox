@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "has_compile_times": true,
-  "crates_without_compile_times": 1,
+  "crates_without_compile_times": 0,
   "crates": [
     {
       "crate": "vox-account",
@@ -247,9 +247,9 @@
     {
       "crate": "vox-crypto",
       "compile_s": 0.3,
-      "dependents": 73,
+      "dependents": 74,
       "blast_s": 611.0,
-      "fan_in": 18,
+      "fan_in": 19,
       "touches_90d": 5,
       "churn_compile_pain_score": 1.5
     },
