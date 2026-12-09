@@ -99,7 +99,7 @@ Today, model routing spans **five distinct selection entry points** across `vox-
 | `custom` | `{CUSTOM_OPENAI_BASE_URL}/chat/completions` | `Authorization: Bearer` | `CustomOpenaiApiKey` |
 
 ### Verified Wire & Learning Discrepancies
-1. **`VoxLocal` 4-Way Port/Path Mismatch:** When `VOX_LOCAL_ENDPOINT` is unset, `select.rs` probes `:11435` TCP (`VOX_LOCAL_ENDPOINT_OLLAMA_CONFLICT_ALT`), `resolve_egress.rs` defaults to `http://127.0.0.1:11434/v1/chat/completions`, and MCP `provider_endpoints.rs` posts to `{url}/generate`.
+1. **`VoxLocal` 4-Way Port/Path Mismatch:** When `VOX_LOCAL_ENDPOINT` is unset, `select.rs` probes `:11435` TCP (the `:11435` Ollama-conflict alternate endpoint), `resolve_egress.rs` defaults to `http://127.0.0.1:11434/v1/chat/completions`, and MCP `provider_endpoints.rs` posts to `{url}/generate`.
 2. **Query-String Key Leak in `vox-gamify`:** `crates/vox-gamify/src/ai/client/transport.rs` calls `:streamGenerateContent?key={}` instead of header auth through `vox_actor_runtime::llm`.
 3. **Partial `ModelCallEvent` Coverage:** `vox_actor_runtime::llm::{llm_chat, llm_stream}` writes `llm_attempts`/`llm_interactions` when a `VoxDb` handle is attached, but only MCP `llm_bridge/infer.rs` and `vox model bench` emit `TelemetryEvent::ModelCall`.
 4. **Dormant Learning Writers & Manual Sync:**

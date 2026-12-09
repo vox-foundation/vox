@@ -735,7 +735,7 @@ mod tests {
             s.capabilities.param_count_b = Some(b);
             RankedModel { spec: s, parts }
         };
-        let mut rungs = vec![
+        let mut rungs = [
             rung("local/a-0.8b", 0.8),
             rung("local/b-4b", 4.0),
             rung("local/c-9b", 9.0),

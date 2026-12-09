@@ -40,7 +40,11 @@ impl SpoolSink {
         let path = pending.join(format!("{id}.json"));
         let body = serde_json::to_vec_pretty(value).context("serialize telemetry payload")?;
         fs::write(&path, body).with_context(|| format!("write {}", path.display()))?;
-        if self.enqueue_count.fetch_add(1, Ordering::Relaxed) % PRUNE_EVERY_N_ENQUEUES == 0 {
+        if self
+            .enqueue_count
+            .fetch_add(1, Ordering::Relaxed)
+            .is_multiple_of(PRUNE_EVERY_N_ENQUEUES)
+        {
             let _ = crate::telemetry_spool::prune(
                 &self.root,
                 crate::telemetry_spool::DEFAULT_MAX_SPOOL_BYTES,

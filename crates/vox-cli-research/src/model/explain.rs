@@ -563,9 +563,11 @@ pub async fn run(args: ExplainArgs) -> anyhow::Result<()> {
     if let Some(clutch) = parsed_clutch {
         let risk = parsed_risk.unwrap_or(RiskPosture::Moderate);
         let (cost, responsiveness, intelligence) = effective_axes(clutch, risk);
-        let mut routing_task = RoutingTask::default();
-        routing_task.category = category;
-        routing_task.complexity = complexity;
+        let routing_task = RoutingTask {
+            category,
+            complexity,
+            ..Default::default()
+        };
         let mut req = ModelRegistry::request_for_mode(&routing_task, clutch);
         req.intent.axes = SelectionAxes {
             cost,

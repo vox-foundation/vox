@@ -98,11 +98,12 @@ pub fn redact_event(
                 continue;
             };
             let normalized = normalize_enum_alias(k, raw_s);
-            if let Some(allowed) = &rule.allowed {
-                if !allowed.is_empty() && !allowed.contains(&normalized) {
-                    // Out-of-taxonomy string -> omit field
-                    continue;
-                }
+            if let Some(allowed) = &rule.allowed
+                && !allowed.is_empty()
+                && !allowed.contains(&normalized)
+            {
+                // Out-of-taxonomy string -> omit field
+                continue;
             }
             attrs.insert(k.clone(), Value::String(normalized));
         } else {

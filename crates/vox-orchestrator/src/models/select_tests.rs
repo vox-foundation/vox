@@ -1496,9 +1496,11 @@ mod phase630_four_clutch_tests {
 
         let r = multi_tier_synthetic_registry();
         let pick_for = |clutch: ClutchProfile| {
-            let mut task = crate::models::RoutingTask::default();
-            task.category = TaskCategory::CodeGen;
-            task.complexity = 6;
+            let task = crate::models::RoutingTask {
+                category: TaskCategory::CodeGen,
+                complexity: 6,
+                ..Default::default()
+            };
             let req = ModelRegistry::request_for_mode(&task, clutch);
             decide(&req, &r).expect("decision must succeed")
         };
@@ -1570,9 +1572,11 @@ mod phase630_four_clutch_tests {
         ));
         r.set_premium_alias_for_test("codegen", "synth/cloud-elite-reasoning");
 
-        let mut task = crate::models::RoutingTask::default();
-        task.category = TaskCategory::CodeGen;
-        task.complexity = 6;
+        let task = crate::models::RoutingTask {
+            category: TaskCategory::CodeGen,
+            complexity: 6,
+            ..Default::default()
+        };
 
         let bal_before = decide(
             &ModelRegistry::request_for_mode(&task, ClutchProfile::Balanced),
@@ -1686,9 +1690,11 @@ mod phase630_four_clutch_tests {
             Some(56.0),
         ));
 
-        let mut task = crate::models::RoutingTask::default();
-        task.category = TaskCategory::CodeGen;
-        task.complexity = 6;
+        let task = crate::models::RoutingTask {
+            category: TaskCategory::CodeGen,
+            complexity: 6,
+            ..Default::default()
+        };
         let cloud_req = ModelRegistry::request_for_mode(&task, ClutchProfile::Balanced);
         let cloud_dec = decide(&cloud_req, &r).expect("cloud candidate selected");
         assert_eq!(cloud_dec.selected_model, "synth/cloud-pro-live");

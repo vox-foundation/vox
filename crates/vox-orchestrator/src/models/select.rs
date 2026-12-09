@@ -527,12 +527,12 @@ fn decide_inner(
             } else if candidates.iter().any(|m| {
                 !(is_local_provider(&m.provider_type)
                     && !has_verified_quality_signal(m, registry)
-                    && m.capabilities.param_count_b.map_or(true, |b| b < 9.0))
+                    && m.capabilities.param_count_b.is_none_or(|b| b < 9.0))
             }) {
                 candidates.retain(|m| {
                     !(is_local_provider(&m.provider_type)
                         && !has_verified_quality_signal(m, registry)
-                        && m.capabilities.param_count_b.map_or(true, |b| b < 9.0))
+                        && m.capabilities.param_count_b.is_none_or(|b| b < 9.0))
                 });
             }
         } else if candidates.iter().any(|m| {

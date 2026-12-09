@@ -594,7 +594,7 @@ mod tests {
         // Sample bundle is signed with [7u8; 32], so its public key must be passed in extra allowlist for PublicCommunityK20
         let allowed_pk = bundle.signer_public_key_hex.clone();
         bundle
-            .verify_bundle_signature_with_allowlist(&[allowed_pk.clone()])
+            .verify_bundle_signature_with_allowlist(std::slice::from_ref(&allowed_pk))
             .expect("valid signed bundle with allowlist must verify");
 
         // Without allowlist, random keypair is rejected!
@@ -605,7 +605,7 @@ mod tests {
         tampered.model_routing_priors[0].empirical_success_rate = 0.99;
         assert!(
             tampered
-                .verify_bundle_signature_with_allowlist(&[allowed_pk.clone()])
+                .verify_bundle_signature_with_allowlist(std::slice::from_ref(&allowed_pk))
                 .is_err()
         );
 
@@ -841,7 +841,7 @@ mod tests {
         );
         assert!(
             bundle
-                .verify_bundle_signature_with_allowlist(&[pk.clone()])
+                .verify_bundle_signature_with_allowlist(std::slice::from_ref(&pk))
                 .is_err()
         );
 

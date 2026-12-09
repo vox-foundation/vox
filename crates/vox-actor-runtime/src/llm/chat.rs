@@ -103,7 +103,7 @@ pub fn normalize_taxonomy_error_class(error_class: &str, http_status: Option<u16
         || error_class == "client"
         || error_class == "context-exceeded"
         || error_class == "decode-error"
-        || http_status.is_some_and(|s| s >= 400 && s < 500)
+        || http_status.is_some_and(|s| (400..500).contains(&s))
     {
         return "client_error";
     }

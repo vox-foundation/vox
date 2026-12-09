@@ -57,13 +57,10 @@ pub fn extract_root_certificates(pem_bytes: &[u8]) -> Vec<reqwest::Certificate> 
     let mut reader = std::io::BufReader::new(pem_bytes);
     let mut certificates = Vec::new();
     for item in rustls_pemfile::certs(&mut reader) {
-        match item {
-            Ok(der) => {
-                if let Ok(cert) = reqwest::Certificate::from_der(der.as_ref()) {
-                    certificates.push(cert);
-                }
-            }
-            Err(_) => {}
+        if let Ok(der) = item
+            && let Ok(cert) = reqwest::Certificate::from_der(der.as_ref())
+        {
+            certificates.push(cert);
         }
     }
     certificates
