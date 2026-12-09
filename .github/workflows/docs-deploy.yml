@@ -8,6 +8,10 @@ on:
       - 'docs-astro/**'
       - 'crates/vox-doc-pipeline/**'
       - 'crates/vox-diagram/**'
+      - 'crates/vox-gui/ui/src/**'
+      - 'crates/vox-gui/vox_src/**'
+      - 'crates/vox-gui/ui/e2e/review/frontpage-tour-capture.spec.ts'
+      - 'contracts/gui/**'
       - 'examples/**'
       - '.github/workflows/docs-deploy.yml'
       # 20-09: repo Markdown mounted at /repo/<route>/ (contracts/documentation/site-mounted-repo-docs.v1.json)
@@ -111,6 +115,25 @@ jobs:
       - name: Install docs-astro deps
         working-directory: docs-astro
         run: pnpm install --frozen-lockfile
+
+      - name: Verify VoxAxis Auto-Tour & CV Before/After Manifest Parity
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const m = JSON.parse(fs.readFileSync("docs-astro/src/data/tour-manifest.v1.json", "utf8"));
+            const c = JSON.parse(fs.readFileSync("docs-astro/src/data/cv-before-after.v1.json", "utf8"));
+            if (!m.gui_source_sha256 || m.surface_registry_total < 33) throw new Error("Invalid tour-manifest.v1.json");
+            if (c.stage1_digest_tokens > 250) throw new Error("CV Stage-1 digest exceeds 250-token budget");
+            for (const slug of [...m.tour_slides, "cv-flywheel-before", "cv-flywheel-after"]) {
+              for (const theme of ["light", "dark"]) {
+                for (const w of [1280, 2560]) {
+                  const p = `docs/src/assets/axis/hd/${slug}-${theme}-${w}.webp`;
+                  if (!fs.existsSync(p)) throw new Error(`Missing auto-tour capture: ${p}`);
+                }
+              }
+            }
+            console.log(`Auto-tour manifest OK: sha256=${m.gui_source_sha256.slice(0, 12)}, slides=${m.tour_slides.length}`);
+          '
 
       - name: Build Starlight
         working-directory: docs-astro

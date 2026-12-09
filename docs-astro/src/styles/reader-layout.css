@@ -918,10 +918,10 @@ main:has(.vox-home-hero) .content-panel:has(> .sl-container > h1#_top) {
 
 .vox-home-epigraph img {
   flex: none;
-  width: 96px;
+  width: 66px;
   height: 96px;
-  object-fit: cover;
-  border-radius: 50%;
+  object-fit: contain;
+  border-radius: 0.5rem;
   border: 1px solid rgba(212, 175, 55, 0.55);
 }
 
