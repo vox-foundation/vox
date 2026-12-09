@@ -32,8 +32,8 @@ pub(crate) fn model_spec_to_llm_config(spec: &ModelSpec) -> Option<LlmConfig> {
     match spec.provider_type {
         ProviderType::OpenRouter => Some(LlmConfig::openrouter(spec.id.clone())),
         ProviderType::GoogleDirect | ProviderType::Anthropic => {
-            let wire =
-                vox_orchestrator::models::key_guard::inference_wire_for(&spec.provider_type)?;
+            let wire = vox_orchestrator::models::key_guard::inference_wire_for(&spec.provider_type)
+                .unwrap_or(vox_orchestrator::models::key_guard::InferenceWire::OpenRouterFallback);
             let mut cfg = match wire {
                 vox_orchestrator::models::key_guard::InferenceWire::Native => {
                     let provider = match spec.provider_type {
