@@ -43,6 +43,8 @@ pub enum Exclusion {
     Superseded { by: String },
     /// Its graded `vox models bench` pass rate is confidently below the floor.
     FailedBenchmark,
+    /// Tombstoned or marked in operational outage (`!operational_status.is_routable()`).
+    Outage,
 }
 
 /// A candidate and the parts of its routing score.
@@ -73,6 +75,12 @@ impl Ranking {
 const STRENGTH_OVERRIDE_MARGIN: f64 = 0.15;
 
 impl ModelRegistry {
+    /// Lookup recorded contextual-bandit `(alpha, beta)` (`(successes, failures)`) observations for `model_id`.
+    #[must_use]
+    pub fn arm_stats_for(&self, model_id: &str) -> Option<(u32, u32)> {
+        self.arm_stats.get(model_id).copied()
+    }
+
     /// The ranking behind [`Self::best_for_with_filter`], with the same two passes: penalties
     /// are respected unless that leaves nothing.
     pub fn rank_with_filter(
@@ -172,7 +180,9 @@ impl ModelRegistry {
         // stale tagged entry cannot outlive its untagged successor.
         let mut untagged_successors: Vec<&ModelSpec> = Vec::new();
         for m in self.models_iter() {
-            let why = if respect_penalties && self.is_penalized(&m.id, task_type) {
+            let why = if !self.operational_status(&m.id).is_routable() {
+                Some(Exclusion::Outage)
+            } else if respect_penalties && self.is_penalized(&m.id, task_type) {
                 Some(Exclusion::Penalized)
             } else if preference == CostPreference::Performance
                 && m.is_free
@@ -224,30 +234,63 @@ impl ModelRegistry {
                     .map_or_else(String::new, |c| c.id.clone());
                 excluded.push((m.id.clone(), Exclusion::Superseded { by }));
             } else {
+                let mut parts = auto_score_parts(
+                    m,
+                    complexity,
+                    false,
+                    task.and_then(|t| t.context_fill_ratio),
+                    preference,
+                    None,
+                    scoreboard.get(&m.id),
+                );
+                let bandit_flag =
+                    crate::orchestration_feature_flags::orchestration_feature_flags_cached()
+                        .contextual_bandit_enabled();
+                if let Some((alpha, beta)) = self.arm_stats_for(&m.id)
+                    && (bandit_flag || alpha.saturating_add(beta) > 0)
+                {
+                    parts.total += bandit_posterior_mean_bonus(alpha, beta);
+                }
                 ranked.push(RankedModel {
                     spec: (*m).clone(),
-                    parts: auto_score_parts(
-                        m,
-                        complexity,
-                        false,
-                        task.and_then(|t| t.context_fill_ratio),
-                        preference,
-                        None,
-                        scoreboard.get(&m.id),
-                    ),
+                    parts,
                 });
             }
         }
-        ranked.sort_by(|a, b| self.rank_order(b, a));
+        let prefer_mesh = vox_secrets::resolve_secret(vox_secrets::SecretId::VoxRoutingPreferMesh)
+            .expose()
+            .map(|s: &str| s.trim() == "true")
+            .unwrap_or(false);
+        ranked.sort_by(|a, b| self.rank_order_with_mesh(b, a, prefer_mesh));
         Ranking { ranked, excluded }
     }
 
     /// `Greater` when `a` should be chosen over `b`: score, then cheaper, then higher observed
-    /// success, then lower observed latency, then mesh when mesh is preferred, then smaller id.
-    fn rank_order(&self, a: &RankedModel, b: &RankedModel) -> std::cmp::Ordering {
+    /// success, then lower observed latency, then mesh when mesh is preferred, then larger
+    /// `param_count_b`, then alias/newer release, then smaller id.
+    pub(crate) fn rank_order(&self, a: &RankedModel, b: &RankedModel) -> std::cmp::Ordering {
+        let prefer_mesh = vox_secrets::resolve_secret(vox_secrets::SecretId::VoxRoutingPreferMesh)
+            .expose()
+            .map(|s: &str| s.trim() == "true")
+            .unwrap_or(false);
+        self.rank_order_with_mesh(a, b, prefer_mesh)
+    }
+
+    pub(crate) fn rank_order_with_mesh(
+        &self,
+        a: &RankedModel,
+        b: &RankedModel,
+        prefer_mesh: bool,
+    ) -> std::cmp::Ordering {
         let sb = self.scoreboard_snapshot();
         let success = |m: &ModelSpec| sb.get(&m.id).map(|s| s.success_rate).unwrap_or(0.5);
         let latency = |m: &ModelSpec| sb.get(&m.id).and_then(|s| s.p50_latency_ms).unwrap_or(2000);
+        let params = |m: &ModelSpec| {
+            m.capabilities
+                .param_count_b
+                .filter(|p| p.is_finite() && *p > 0.0)
+                .unwrap_or(0.0)
+        };
         a.parts
             .total
             .total_cmp(&b.parts.total)
@@ -255,11 +298,6 @@ impl ModelRegistry {
             .then_with(|| success(&a.spec).total_cmp(&success(&b.spec)))
             .then_with(|| latency(&b.spec).cmp(&latency(&a.spec)))
             .then_with(|| {
-                let prefer_mesh =
-                    vox_secrets::resolve_secret(vox_secrets::SecretId::VoxRoutingPreferMesh)
-                        .expose()
-                        .map(|s: &str| s.trim() == "true")
-                        .unwrap_or(false);
                 if prefer_mesh {
                     (a.spec.provider_type == ProviderType::PopuliMesh)
                         .cmp(&(b.spec.provider_type == ProviderType::PopuliMesh))
@@ -267,8 +305,31 @@ impl ModelRegistry {
                     std::cmp::Ordering::Equal
                 }
             })
+            .then_with(|| params(&a.spec).total_cmp(&params(&b.spec)))
+            .then_with(|| {
+                a.spec
+                    .capabilities
+                    .is_alias_target
+                    .cmp(&b.spec.capabilities.is_alias_target)
+            })
+            .then_with(|| {
+                a.spec
+                    .capabilities
+                    .released_at
+                    .unwrap_or(0)
+                    .cmp(&b.spec.capabilities.released_at.unwrap_or(0))
+            })
             .then_with(|| b.spec.id.cmp(&a.spec.id))
     }
+}
+
+#[inline]
+fn bandit_posterior_mean_bonus(alpha: u32, beta: u32) -> f64 {
+    let total = f64::from(alpha) + f64::from(beta);
+    if total <= 0.0 {
+        return 0.0;
+    }
+    (((f64::from(alpha) / total) - 0.5) * 0.10).clamp(-0.05, 0.05)
 }
 
 fn request_cost(m: &ModelSpec, task: Option<&RoutingTask>) -> f64 {
@@ -646,6 +707,50 @@ mod tests {
     }
 
     #[test]
+    fn exact_ties_break_by_param_count_b_descending_before_id() {
+        let reg = ModelRegistry::default();
+        let parts = auto_score_parts(
+            &spec(
+                "acme/any",
+                ProviderType::Ollama,
+                0.0,
+                true,
+                vec![StrengthTag::Generalist],
+            ),
+            5,
+            false,
+            None,
+            CostPreference::Balanced,
+            None,
+            None,
+        );
+        let rung = |id: &str, b: f32| {
+            let mut s = spec(
+                id,
+                ProviderType::Ollama,
+                0.0,
+                true,
+                vec![StrengthTag::Generalist],
+            );
+            s.capabilities.param_count_b = Some(b);
+            RankedModel { spec: s, parts }
+        };
+        let mut rungs = vec![
+            rung("local/a-0.8b", 0.8),
+            rung("local/b-4b", 4.0),
+            rung("local/c-9b", 9.0),
+            rung("local/d-27b", 27.0),
+        ];
+        rungs.sort_by(|a, b| reg.rank_order(b, a));
+        let ordered: Vec<&str> = rungs.iter().map(|r| r.spec.id.as_str()).collect();
+        assert_eq!(
+            ordered,
+            vec!["local/d-27b", "local/c-9b", "local/b-4b", "local/a-0.8b"],
+            "larger parameter count must win ties before lexicographical id"
+        );
+    }
+
+    #[test]
     fn the_ranking_agrees_with_best_for_on_every_gate() {
         use crate::types::{AgentTask, Budget, TaskId, TaskPriority};
         fn agree(
@@ -718,5 +823,106 @@ mod tests {
         );
         let r = agree(&reg, CostPreference::Economy, "", None);
         assert_eq!(r.chosen().map(|m| m.id.as_str()), Some("acme/only"));
+    }
+
+    #[test]
+    fn bandit_arm_stats_posterior_bonus_is_bounded_and_steers_ranking_and_decide() {
+        assert_eq!(bandit_posterior_mean_bonus(0, 0), 0.0);
+        assert!((bandit_posterior_mean_bonus(5, 5) - 0.0).abs() < 1e-12);
+        assert!((bandit_posterior_mean_bonus(100, 0) - 0.05).abs() < 1e-12);
+        assert!((bandit_posterior_mean_bonus(0, 100) - (-0.05)).abs() < 1e-12);
+
+        let mut reg = ModelRegistry::default();
+        let mut a = spec(
+            "acme/a-twin",
+            ProviderType::Ollama,
+            0.01,
+            false,
+            vec![StrengthTag::Codegen, StrengthTag::Generalist],
+        );
+        a.pricing_source = PricingSource::UserConfig;
+        let mut b = a.clone();
+        b.id = "acme/b-twin".into();
+        b.canonical_slug = "acme/b-twin".into();
+        reg.register(a);
+        reg.register(b);
+
+        // Baseline: lexicographical tie-break picks `acme/a-twin`.
+        let before = reg.rank_with_filter(
+            TaskCategory::CodeGen,
+            5,
+            CostPreference::Balanced,
+            false,
+            |_| None,
+            None,
+        );
+        assert_eq!(before.chosen().map(|m| m.id.as_str()), Some("acme/a-twin"));
+
+        // Record strong positive outcomes on `acme/b-twin` and failures on `acme/a-twin`.
+        for _ in 0..8 {
+            reg.record_bandit_outcome("acme/b-twin", true);
+            reg.record_bandit_outcome("acme/a-twin", false);
+        }
+        assert_eq!(reg.arm_stats_for("acme/b-twin"), Some((8, 0)));
+        assert_eq!(reg.arm_stats_for("acme/a-twin"), Some((0, 8)));
+
+        let after = reg.rank_with_filter(
+            TaskCategory::CodeGen,
+            5,
+            CostPreference::Balanced,
+            false,
+            |_| None,
+            None,
+        );
+        assert_eq!(after.chosen().map(|m| m.id.as_str()), Some("acme/b-twin"));
+
+        let req = crate::models::select::ModelSelectionRequest::from_intent(
+            crate::models::select::SelectionIntent::for_task(TaskCategory::CodeGen),
+        );
+        let decision =
+            crate::models::select::decide_with_telemetry(&req, &reg, false).expect("decide pick");
+        assert_eq!(decision.selected_model, "acme/b-twin");
+    }
+
+    #[test]
+    fn tombstoned_outage_models_are_excluded_from_rank_and_best_for() {
+        let mut reg = ModelRegistry::default();
+        reg.register(spec(
+            "acme/tombstoned-cheap",
+            ProviderType::Ollama,
+            0.0001,
+            false,
+            vec![StrengthTag::Codegen, StrengthTag::Generalist],
+        ));
+        reg.register(spec(
+            "acme/healthy-backup",
+            ProviderType::Ollama,
+            0.05,
+            false,
+            vec![StrengthTag::Codegen, StrengthTag::Generalist],
+        ));
+        reg.set_operational_status(
+            "acme/tombstoned-cheap",
+            crate::models::spec::ModelOperationalStatus::Outage,
+        );
+
+        let r = reg.rank_with_filter(
+            TaskCategory::CodeGen,
+            5,
+            CostPreference::Economy,
+            false,
+            |_| None,
+            None,
+        );
+        assert_eq!(
+            r.chosen().map(|m| m.id.as_str()),
+            Some("acme/healthy-backup")
+        );
+        assert_eq!(reason(&r, "acme/tombstoned-cheap"), Some(Exclusion::Outage));
+        assert_eq!(
+            reg.best_for(TaskCategory::CodeGen, 5, CostPreference::Economy)
+                .map(|m| m.id),
+            Some("acme/healthy-backup".into())
+        );
     }
 }

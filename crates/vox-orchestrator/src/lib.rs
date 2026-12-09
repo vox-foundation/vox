@@ -231,6 +231,8 @@ pub mod session;
 pub mod snapshot;
 /// Socrates evidence gate and shared task context types.
 pub mod socrates;
+/// Canonical unified Socrates escalation verdict reconciling gate, fusion, and tier cascade (`FUNNEL-04`).
+pub mod socrates_verdict;
 /// Serializable orchestrator state snapshots for UI and persistence.
 pub mod state;
 /// Orchestrator-layer terminal session bridge (`TerminalBridge`) and fallback adapters.

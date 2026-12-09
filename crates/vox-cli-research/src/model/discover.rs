@@ -101,6 +101,14 @@ pub async fn run(args: DiscoverArgs) -> anyhow::Result<()> {
         report.openrouter_count.to_string().green()
     );
     println!(
+        "  ✅ Google Direct: {} models",
+        report.google_direct_count.to_string().green()
+    );
+    println!(
+        "  ✅ Anthropic Direct: {} models",
+        report.anthropic_count.to_string().green()
+    );
+    println!(
         "  ✅ Ollama: {} models",
         report.ollama_count.to_string().green()
     );
@@ -136,7 +144,9 @@ pub async fn run(args: DiscoverArgs) -> anyhow::Result<()> {
             // Real inference requires the OpenRouter key (resolved through the
             // model-agnostic secrets facade). Without it we print the plan and
             // exit 0 — never fabricate eval results.
-            if vox_secrets::resolve_secret(vox_secrets::SecretId::OpenRouterApiKey).is_present() {
+            if vox_secrets::resolve_secret(vox_secrets::SecretId::OpenRouterApiKey).is_present()
+                || vox_secrets::resolve_secret(vox_secrets::SecretId::GeminiApiKey).is_present()
+            {
                 println!(
                     "\n{} Running batch eval over the backlog...",
                     " INFO ".on_blue().white().bold()
@@ -155,7 +165,7 @@ pub async fn run(args: DiscoverArgs) -> anyhow::Result<()> {
                 .await?;
             } else {
                 println!(
-                    "\n{} OPENROUTER_API_KEY not configured — skipping live eval; run the command above when a key is set.",
+                    "\n{} OPENROUTER_API_KEY / GEMINI_API_KEY not configured — skipping live eval; run the command above when a key is set.",
                     " NOTE ".on_yellow().black().bold()
                 );
             }

@@ -30,48 +30,73 @@ pub struct EgressResolveInput {
     pub api_key_override: Option<String>,
 }
 
-/// Resolve the unary request timeout (ms). Precedence: explicit positive `timeout_ms`
-/// → shared `vox_config::timeouts::HTTP_REQUEST`. Mirrors the retired
-/// `vox-actor-runtime/llm/timeout.rs::request_timeout` (now single-sourced here).
+/// Resolve the unary LLM request timeout (ms). Precedence: explicit positive `timeout_ms`
+/// → shared `vox_config::timeouts::LLM_UNARY_REQUEST` (`120s`, preventing 30s mid-JSON truncation).
 fn resolve_timeout_ms(timeout_ms: Option<u64>) -> u64 {
     match timeout_ms {
         Some(ms) if ms > 0 => ms,
-        _ => crate::timeouts::HTTP_REQUEST.as_millis() as u64,
+        _ => crate::timeouts::LLM_UNARY_REQUEST.as_millis() as u64,
     }
 }
 
-static OPENROUTER_KEY_CACHE: SnapshotCache<String> = SnapshotCache::new();
-static OPENAI_KEY_CACHE: SnapshotCache<String> = SnapshotCache::new();
-static ANTHROPIC_KEY_CACHE: SnapshotCache<String> = SnapshotCache::new();
+static OPENROUTER_KEY_CACHE: SnapshotCache<Option<String>> = SnapshotCache::new();
+static OPENAI_KEY_CACHE: SnapshotCache<Option<String>> = SnapshotCache::new();
+static ANTHROPIC_KEY_CACHE: SnapshotCache<Option<String>> = SnapshotCache::new();
+
+fn resolve_clavis_secret(id: vox_secrets::SecretId) -> vox_secrets::ResolvedSecret {
+    if cfg!(test) {
+        vox_secrets::resolve_env_only(id)
+    } else {
+        vox_secrets::resolve_secret(id)
+    }
+}
+
+fn resolve_cached_nonempty_secret(
+    cache: &SnapshotCache<Option<String>>,
+    id: vox_secrets::SecretId,
+) -> String {
+    if let Some(cached) = cache.get_or_init(|| {
+        resolve_clavis_secret(id)
+            .expose()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    }) {
+        return cached;
+    }
+    // Never pin an empty/unset result across the process lifetime: re-resolve via Clavis
+    // when the snapshot slot held None (`SEC-W04`).
+    resolve_clavis_secret(id)
+        .expose()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_default()
+}
 
 fn resolve_api_key(provider: &str) -> String {
     match provider {
-        "openrouter" => OPENROUTER_KEY_CACHE.get_or_init(|| {
-            vox_secrets::resolve_secret(vox_secrets::SecretId::OpenRouterApiKey)
-                .expose()
-                .unwrap_or_default()
-                .to_string()
-        }),
-        "openai" => OPENAI_KEY_CACHE.get_or_init(|| {
-            vox_secrets::resolve_secret(vox_secrets::SecretId::OpenaiApiKey)
-                .expose()
-                .unwrap_or_default()
-                .to_string()
-        }),
-        "anthropic" => ANTHROPIC_KEY_CACHE.get_or_init(|| {
-            vox_secrets::resolve_secret(vox_secrets::SecretId::AnthropicApiKey)
-                .expose()
-                .unwrap_or_default()
-                .to_string()
-        }),
+        "openrouter" => resolve_cached_nonempty_secret(
+            &OPENROUTER_KEY_CACHE,
+            vox_secrets::SecretId::OpenRouterApiKey,
+        ),
+        "openai" => {
+            resolve_cached_nonempty_secret(&OPENAI_KEY_CACHE, vox_secrets::SecretId::OpenaiApiKey)
+        }
+        "anthropic" => resolve_cached_nonempty_secret(
+            &ANTHROPIC_KEY_CACHE,
+            vox_secrets::SecretId::AnthropicApiKey,
+        ),
         "hf_router" | "huggingface" | "hf_endpoint" => {
             crate::inference::huggingface_hub_token().unwrap_or_default()
         }
         other => direct_provider_secret(other)
             .and_then(|id| {
-                vox_secrets::resolve_secret(id)
+                resolve_clavis_secret(id)
                     .expose()
-                    .map(|s| s.trim().to_string())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
             })
             .unwrap_or_default(),
     }
@@ -103,14 +128,12 @@ fn extra_headers(provider: &str, model: &str) -> Vec<(String, String)> {
     if provider != "openrouter" {
         return headers;
     }
-    if let Some(v) =
-        vox_secrets::resolve_secret(vox_secrets::SecretId::VoxOpenrouterHttpReferer).expose()
+    if let Some(v) = resolve_clavis_secret(vox_secrets::SecretId::VoxOpenrouterHttpReferer).expose()
         && !v.trim().is_empty()
     {
         headers.push(("HTTP-Referer".to_string(), v.to_string()));
     }
-    if let Some(v) =
-        vox_secrets::resolve_secret(vox_secrets::SecretId::VoxOpenrouterAppTitle).expose()
+    if let Some(v) = resolve_clavis_secret(vox_secrets::SecretId::VoxOpenrouterAppTitle).expose()
         && !v.trim().is_empty()
     {
         headers.push(("X-Title".to_string(), v.to_string()));
@@ -132,7 +155,7 @@ static ROUTE_HINT_CACHE: SnapshotCache<crate::OpenRouterRouteHint> = SnapshotCac
 fn openrouter_route_hint_from_env() -> crate::OpenRouterRouteHint {
     ROUTE_HINT_CACHE.get_or_init(|| {
         use crate::{OpenRouterRouteHint, RouteCostPreference, derive_openrouter_route_hint};
-        let raw = vox_secrets::resolve_secret(vox_secrets::SecretId::VoxOpenrouterRouteHint)
+        let raw = resolve_clavis_secret(vox_secrets::SecretId::VoxOpenrouterRouteHint)
             .expose()
             .unwrap_or("")
             .to_string();
@@ -141,11 +164,10 @@ fn openrouter_route_hint_from_env() -> crate::OpenRouterRouteHint {
             "quality" | "performance" | "best" => OpenRouterRouteHint::Quality,
             "fallback" | "resilience" => OpenRouterRouteHint::Fallback,
             _ => {
-                let pref_raw =
-                    vox_secrets::resolve_secret(vox_secrets::SecretId::VoxCostPreference)
-                        .expose()
-                        .unwrap_or("")
-                        .to_string();
+                let pref_raw = resolve_clavis_secret(vox_secrets::SecretId::VoxCostPreference)
+                    .expose()
+                    .unwrap_or("")
+                    .to_string();
                 let pref = match pref_raw.trim().to_ascii_lowercase().as_str() {
                     "performance" | "quality" => RouteCostPreference::Performance,
                     _ => RouteCostPreference::Economy,
@@ -180,29 +202,58 @@ pub fn resolve_egress(input: &EgressResolveInput) -> Result<EgressRequest, Strin
     if chat_requires_nonempty_api_key(&input.provider) && api_key.is_empty() {
         return Err("No API key available for LLM provider".to_string());
     }
-    let base_url =
-        input
-            .base_url_override
-            .clone()
-            .unwrap_or_else(|| match input.provider.as_str() {
-                "openrouter" => crate::inference::openrouter_chat_completions_url(),
-                "openai" => crate::inference::openai_chat_completions_url(),
-                "hf_router" | "huggingface" => crate::inference::hf_router_chat_completions_url(),
-                p if crate::inference::DIRECT_CLOUD_PROVIDERS.contains(&p) => {
-                    crate::inference::direct_chat_completions_url(p)
-                        .unwrap_or_else(crate::inference::openrouter_chat_completions_url)
+    let base_url = match input
+        .base_url_override
+        .as_deref()
+        .map(str::trim)
+        .filter(|u| !u.is_empty())
+    {
+        Some(explicit) => explicit.to_string(),
+        None => match input.provider.as_str() {
+            "openrouter" => crate::inference::openrouter_chat_completions_url(),
+            "openai" => crate::inference::openai_chat_completions_url(),
+            "hf_router" | "huggingface" => crate::inference::hf_router_chat_completions_url(),
+            "hf_endpoint" => crate::inference::hf_dedicated_chat_completions_url()
+                .map(|u| u.trim().to_string())
+                .filter(|u| !u.is_empty() && u.contains("://"))
+                .ok_or_else(|| {
+                    "hf_endpoint requires base_url_override or HF_DEDICATED_CHAT_URL".to_string()
+                })?,
+            "custom" => {
+                let configured = crate::env_parse::resolve_config_str("CUSTOM_OPENAI_BASE_URL", "");
+                let trimmed = configured.trim().trim_end_matches('/');
+                if trimmed.is_empty() || !trimmed.contains("://") {
+                    return Err(
+                        "custom LLM provider requires an explicit base_url_override or CUSTOM_OPENAI_BASE_URL"
+                            .to_string(),
+                    );
                 }
-                "ollama" => format!(
-                    "{}/v1/chat/completions",
-                    crate::inference::local_ollama_populi_base_url().trim_end_matches('/')
-                ),
-                "voxlocal" | "populi_local" => {
-                    let base = std::env::var("VOX_LOCAL_ENDPOINT")
-                        .unwrap_or_else(|_| "http://127.0.0.1:11434".to_string());
-                    format!("{}/v1/chat/completions", base.trim_end_matches('/'))
+                if trimmed.ends_with("/chat/completions") {
+                    trimmed.to_string()
+                } else {
+                    format!("{trimmed}/chat/completions")
                 }
-                _ => crate::inference::openrouter_chat_completions_url(),
-            });
+            }
+            p if crate::inference::DIRECT_CLOUD_PROVIDERS.contains(&p) => {
+                crate::inference::direct_chat_completions_url(p).ok_or_else(|| {
+                    format!("no direct chat completions URL configured for provider '{p}'")
+                })?
+            }
+            "ollama" => format!(
+                "{}/v1/chat/completions",
+                crate::inference::local_ollama_populi_base_url().trim_end_matches('/')
+            ),
+            "voxlocal" | "populi_local" => {
+                let base = crate::inference::resolve_vox_local_base_url();
+                format!("{}/v1/chat/completions", base.trim_end_matches('/'))
+            }
+            other => {
+                return Err(format!(
+                    "unknown LLM provider '{other}' requires an explicit base_url_override"
+                ));
+            }
+        },
+    };
     Ok(EgressRequest {
         base_url,
         api_key,
@@ -237,8 +288,8 @@ mod tests {
         assert!(req.base_url.contains("huggingface"), "got {}", req.base_url);
         assert_eq!(req.throttle_key, "hf_router");
         assert!(req.max_concurrent >= 1);
-        // Unset timeout falls back to the SSOT default (non-zero).
-        assert!(req.timeout_ms.unwrap() > 0);
+        // Unset timeout falls back to the 120s LLM_UNARY_REQUEST SSOT default.
+        assert_eq!(req.timeout_ms, Some(120_000));
     }
 
     #[test]
@@ -356,6 +407,77 @@ mod tests {
         match resolve_egress(&input) {
             Ok(req) => assert_eq!(req.throttle_key, "openrouter"),
             Err(e) => assert!(e.contains("No API key"), "unexpected error: {e}"),
+        }
+    }
+
+    #[test]
+    fn custom_hf_endpoint_and_unknown_providers_never_exfiltrate_to_openrouter() {
+        use crate::toml_config::test_support::{CONFIG_TEST_LOCK as TEST_ENV_LOCK, HomeGuard};
+        let _g = TEST_ENV_LOCK.lock().expect("env lock");
+        let _home = HomeGuard::new();
+        unsafe {
+            std::env::remove_var("CUSTOM_OPENAI_BASE_URL");
+            std::env::remove_var("HF_DEDICATED_CHAT_URL");
+        }
+        let _ = crate::toml_config::unset_user_config_value("CUSTOM_OPENAI_BASE_URL");
+        let _ = crate::toml_config::unset_user_config_value("HF_DEDICATED_CHAT_URL");
+        crate::snapshot::bump(&["CUSTOM_OPENAI_BASE_URL", "HF_DEDICATED_CHAT_URL"]);
+
+        for provider in ["custom", "hf_endpoint", "cohere_unconfigured"] {
+            let err = resolve_egress(&EgressResolveInput {
+                provider: provider.into(),
+                model: "m".into(),
+                base_url_override: None,
+                timeout_ms: None,
+                api_key_override: Some("vendor-secret-key".into()),
+            })
+            .expect_err("unconfigured non-openrouter provider must error rather than fall through");
+            assert!(
+                !err.contains("openrouter.ai"),
+                "{provider} unexpected error: {err}"
+            );
+        }
+
+        // With explicit base_url_override, custom/hf_endpoint resolve to that exact origin.
+        let ok = resolve_egress(&EgressResolveInput {
+            provider: "custom".into(),
+            model: "m".into(),
+            base_url_override: Some("https://byok.internal/v1/chat/completions".into()),
+            timeout_ms: None,
+            api_key_override: Some("vendor-secret-key".into()),
+        })
+        .expect("custom with explicit base_url_override succeeds");
+        assert_eq!(ok.base_url, "https://byok.internal/v1/chat/completions");
+    }
+
+    #[test]
+    fn empty_key_is_not_permanently_cached_across_late_env_injection() {
+        use crate::toml_config::test_support::{CONFIG_TEST_LOCK as TEST_ENV_LOCK, HomeGuard};
+        let _g = TEST_ENV_LOCK.lock().expect("env lock");
+        let _home = HomeGuard::new();
+
+        let test_cache: SnapshotCache<Option<String>> = SnapshotCache::new();
+        let prev = std::env::var("OPENAI_API_KEY").ok();
+        unsafe {
+            std::env::remove_var("OPENAI_API_KEY");
+        }
+        // If the host vault has no OPENAI_API_KEY, first resolution returns empty, and setting
+        // the env var WITHOUT snapshot::bump must immediately resolve non-empty.
+        let first =
+            resolve_cached_nonempty_secret(&test_cache, vox_secrets::SecretId::OpenaiApiKey);
+        if first.is_empty() {
+            unsafe {
+                std::env::set_var("OPENAI_API_KEY", "sk-late-injected-test-key");
+            }
+            let second =
+                resolve_cached_nonempty_secret(&test_cache, vox_secrets::SecretId::OpenaiApiKey);
+            assert_eq!(second, "sk-late-injected-test-key");
+        }
+        unsafe {
+            match prev {
+                Some(v) => std::env::set_var("OPENAI_API_KEY", v),
+                None => std::env::remove_var("OPENAI_API_KEY"),
+            }
         }
     }
 }

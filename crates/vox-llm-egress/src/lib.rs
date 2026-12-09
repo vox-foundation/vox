@@ -12,11 +12,15 @@ use serde::{Deserialize, Serialize};
 
 mod measured;
 pub mod repetition_guard;
+pub mod thinking_budget;
 pub mod throttle;
 mod wire;
 
 pub use measured::{MeasuredCompletion, stream_measured_once};
 pub use repetition_guard::{RepetitionGuard, RepetitionTripped};
+pub use thinking_budget::{
+    apply_dialect_thinking_budget, is_openai_o_series_model, is_thinking_capable_model,
+};
 pub use throttle::{Permit, acquire_permit, on_rate_limited, on_success, retry_after_from_headers};
 pub use vox_openai::sse::{SseDeltaEvent, ToolCallDelta};
 pub use wire::{

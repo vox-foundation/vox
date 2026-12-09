@@ -37,7 +37,13 @@ impl ModelRegistry {
                 .build()
                 .map_err(|e| RefreshFail::Runtime(e.to_string()))?;
             rt.block_on(async {
-                if let Ok(db) = vox_db::VoxDb::open_default().await {
+                // drift-allow(timeout-literal): non-blocking 250ms DB lock probe when daemon/trainer holds vox.db
+                if let Ok(Ok(db)) = tokio::time::timeout(
+                    Duration::from_millis(250),
+                    vox_db::VoxDb::open_default(),
+                )
+                .await
+                {
                     if let Ok(Some(last_str)) = db
                         .get_user_preference("global", MODEL_CATALOG_LAST_REFRESH_KEY)
                         .await
@@ -90,7 +96,30 @@ impl ModelRegistry {
                     }
                 }
 
-                let db_opt = vox_db::VoxDb::open_default().await.ok();
+                if let Ok(mut google_models) =
+                    crate::catalog::GoogleDirectCatalog::new().refresh().await
+                {
+                    for m in &mut google_models {
+                        if m.pricing_source == crate::models::spec::PricingSource::Bootstrap {
+                            m.pricing_source =
+                                crate::models::spec::PricingSource::GoogleDirect;
+                        }
+                    }
+                    for m in google_models {
+                        if !models.iter().any(|existing| existing.id == m.id) {
+                            models.push(m);
+                        }
+                    }
+                }
+
+                // drift-allow(timeout-literal): non-blocking 250ms DB lock probe when daemon/trainer holds vox.db
+                let db_opt = tokio::time::timeout(
+                    Duration::from_millis(250),
+                    vox_db::VoxDb::open_default(),
+                )
+                .await
+                .ok()
+                .and_then(Result::ok);
 
                 #[cfg(feature = "populi-transport")]
                 {
@@ -154,36 +183,39 @@ impl ModelRegistry {
                         .await;
                 }
 
-                // Apply LiteLLM pricing patches via the canonical apply_litellm_pricing()
-                // method so both foreground and background refresh paths share the same
-                // matching logic (exact → litellm_provider+suffix → suffix fallback).
+                // Apply LiteLLM pricing patches (when available) and unconditionally run
+                // offline cross-catalog peer enrichment before saving `model-catalog.v1.json`.
+                let mut tmp = ModelRegistry {
+                    models: models.into_iter().map(|m| (m.id.clone(), m)).collect(),
+                    agent_overrides: HashMap::new(),
+                    premium_alias: HashMap::new(),
+                    scoreboard: HashMap::new(),
+                    bench: HashMap::new(),
+                    arm_stats: HashMap::new(),
+                    penalty_map: HashMap::new(),
+                    operational_status: HashMap::new(),
+                    reference: super::reference::RoutingReference::FALLBACK,
+                };
                 if !litellm_entries.is_empty() {
-                    let mut tmp = ModelRegistry {
-                        models: models.into_iter().map(|m| (m.id.clone(), m)).collect(),
-                        agent_overrides: HashMap::new(),
-                        premium_alias: HashMap::new(),
-                        scoreboard: HashMap::new(),
-                        bench: HashMap::new(),
-                        arm_stats: HashMap::new(),
-                        penalty_map: HashMap::new(),
-                        operational_status: HashMap::new(),
-                        reference: super::reference::RoutingReference::FALLBACK,
-                    };
                     tmp.apply_litellm_pricing(&litellm_entries);
-                    models = tmp.list_models();
                     tracing::debug!(
                         target: "vox.orchestrator.models",
                         litellm_entries = litellm_entries.len(),
                         "applied litellm pricing patches"
                     );
                 }
+                tmp.enrich_direct_specs_from_cached_peers();
+                models = tmp.list_models();
+                models.sort_by(|a, b| a.id.cmp(&b.id));
 
                 if let Ok(json) = serde_json::to_string(&models) {
-                    let cache_file = vox_config::paths::dot_vox_user_dir().join("cache").join("model-catalog.v1.json");
-                    if let Some(parent) = cache_file.parent() {
-                        let _ = std::fs::create_dir_all(parent);
-                    }
-                    let _ = std::fs::write(&cache_file, json);
+                    let cache_file = vox_config::paths::dot_vox_user_dir()
+                        .join("cache")
+                        .join("model-catalog.v1.json");
+                    let _ = super::super::tombstone::atomic_write_bytes(
+                        &cache_file,
+                        json.as_bytes(),
+                    );
                 }
 
                 Ok(Some(models))
@@ -213,6 +245,7 @@ impl ModelRegistry {
             for m in models {
                 self.register(m);
             }
+            self.enrich_direct_specs_from_cached_peers();
             tracing::info!(target: "vox.orchestrator.models", count, "catalog refresh merged into model registry");
         } else {
             tracing::debug!(target: "vox.orchestrator.models", "catalog refresh skipped (within min refresh interval)");
@@ -276,7 +309,24 @@ impl ModelRegistry {
         }
 
         registry.register_mens_local_candidates();
+        registry.enrich_direct_specs_from_cached_peers();
         registry.apply_routing_reference();
+        let now_unix = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        let ledger = super::super::tombstone::ModelTombstoneLedgerV1::load_from_cache_path(
+            &super::super::tombstone::ModelTombstoneLedgerV1::default_cache_path(),
+        );
+        registry.apply_tombstone_ledger(&ledger, now_unix);
+        let cap_overrides =
+            super::super::capability_override::ModelCapabilityOverrideLedgerV1::load_from_cache_path(
+                &super::super::capability_override::ModelCapabilityOverrideLedgerV1::default_cache_path(),
+            );
+        registry.apply_capability_override_ledger(&cap_overrides, now_unix);
+        if let Some(bundle) = super::intelligence_bundle::load_cached_bundle_if_valid(None) {
+            registry.apply_community_intelligence_bundle(&bundle);
+        }
         registry
     }
 
@@ -355,8 +405,253 @@ impl ModelRegistry {
         registry.register_mens_local_candidates();
         // Test builds stay on the fixed constants (hermetic, like `maybe_refresh_catalogs`).
         #[cfg(not(test))]
-        registry.apply_routing_reference();
+        {
+            registry.enrich_direct_specs_from_cached_peers();
+            registry.apply_routing_reference();
+            let now_unix = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs();
+            let ledger = super::super::tombstone::ModelTombstoneLedgerV1::load_from_cache_path(
+                &super::super::tombstone::ModelTombstoneLedgerV1::default_cache_path(),
+            );
+            registry.apply_tombstone_ledger(&ledger, now_unix);
+            let cap_overrides =
+                super::super::capability_override::ModelCapabilityOverrideLedgerV1::load_from_cache_path(
+                    &super::super::capability_override::ModelCapabilityOverrideLedgerV1::default_cache_path(),
+                );
+            registry.apply_capability_override_ledger(&cap_overrides, now_unix);
+            if let Some(bundle) = super::intelligence_bundle::load_cached_bundle_if_valid(None) {
+                registry.apply_community_intelligence_bundle(&bundle);
+            }
+        }
         registry
+    }
+
+    /// Apply unexpired 24h capability overrides from [`ModelCapabilityOverrideLedgerV1`] (`INTEL-02`).
+    pub fn apply_capability_override_ledger(
+        &mut self,
+        ledger: &super::super::capability_override::ModelCapabilityOverrideLedgerV1,
+        now_unix: u64,
+    ) -> usize {
+        let mut modified = 0usize;
+        for spec in self.models.values_mut() {
+            if ledger.apply_to_spec(spec, now_unix) {
+                modified += 1;
+            }
+        }
+        modified
+    }
+
+    /// 100% offline cross-catalog enrichment (`INTEL-01a`): for `GoogleDirect` / `Anthropic`
+    /// direct catalog entries, adopt higher `max_context` (when direct fell back to default),
+    /// missing `intelligence_index`, and live non-zero `cost_per_1k_input`/`cost_per_1k_output`
+    /// (when `pricing_source` was tier-estimated/unpriced) from already-loaded cached peers
+    /// sharing the normalized `google/<bare>` or `anthropic/<bare>` slug.
+    pub fn enrich_direct_specs_from_cached_peers(&mut self) -> usize {
+        fn normalize_vendor_slug(raw: &str, default_vendor: Option<&str>) -> Option<String> {
+            let lower = raw.trim().to_ascii_lowercase();
+            if lower.is_empty() || lower.ends_with(":free") {
+                return None;
+            }
+            let without_models = lower.strip_prefix("models/").unwrap_or(&lower);
+            if let Some(bare) = without_models
+                .strip_prefix("google-direct/")
+                .or_else(|| without_models.strip_prefix("google/"))
+            {
+                return (!bare.is_empty()).then(|| format!("google/{bare}"));
+            }
+            if let Some(bare) = without_models
+                .strip_prefix("anthropic-direct/")
+                .or_else(|| without_models.strip_prefix("anthropic/"))
+            {
+                return (!bare.is_empty()).then(|| format!("anthropic/{bare}"));
+            }
+            default_vendor.map(|vendor| format!("{vendor}/{without_models}"))
+        }
+
+        #[derive(Clone)]
+        struct PeerSnapshot {
+            id: String,
+            max_context: u64,
+            intelligence_index: Option<f32>,
+            cost_per_1k: f64,
+            cost_per_1k_input: f64,
+            cost_per_1k_output: f64,
+            cache_creation_cost_per_1k: f64,
+            cache_read_cost_per_1k: f64,
+            supports_prompt_caching: bool,
+            pricing_source: PricingSource,
+            is_free: bool,
+        }
+
+        fn peer_pricing_rank(src: &PricingSource) -> u8 {
+            match src {
+                PricingSource::Telemetry => 6,
+                PricingSource::UserConfig => 5,
+                PricingSource::OpenRouter => 4,
+                PricingSource::LiteLLM => 3,
+                PricingSource::GoogleDirect | PricingSource::AnthropicDirect => 2,
+                PricingSource::Bootstrap => 1,
+                PricingSource::Unknown => 0,
+            }
+        }
+
+        fn peer_is_better(candidate: &PeerSnapshot, incumbent: &PeerSnapshot) -> bool {
+            let cand_priced = candidate.cost_per_1k > 0.0
+                || candidate.cost_per_1k_input > 0.0
+                || candidate.cost_per_1k_output > 0.0;
+            let inc_priced = incumbent.cost_per_1k > 0.0
+                || incumbent.cost_per_1k_input > 0.0
+                || incumbent.cost_per_1k_output > 0.0;
+            peer_pricing_rank(&candidate.pricing_source)
+                .cmp(&peer_pricing_rank(&incumbent.pricing_source))
+                .then_with(|| (candidate.cost_per_1k > 0.0).cmp(&(incumbent.cost_per_1k > 0.0)))
+                .then_with(|| cand_priced.cmp(&inc_priced))
+                .then_with(|| incumbent.id.cmp(&candidate.id))
+                .is_gt()
+        }
+
+        let mut peer_by_slug: HashMap<String, PeerSnapshot> = HashMap::new();
+        for spec in self.models.values() {
+            if matches!(
+                spec.provider_type,
+                ProviderType::GoogleDirect | ProviderType::Anthropic
+            ) || spec.is_free
+            {
+                continue;
+            }
+            let snap = PeerSnapshot {
+                id: spec.id.clone(),
+                max_context: spec.capabilities.max_context,
+                intelligence_index: spec.capabilities.intelligence_index,
+                cost_per_1k: spec.cost_per_1k,
+                cost_per_1k_input: spec.cost_per_1k_input,
+                cost_per_1k_output: spec.cost_per_1k_output,
+                cache_creation_cost_per_1k: spec.cache_creation_cost_per_1k,
+                cache_read_cost_per_1k: spec.cache_read_cost_per_1k,
+                supports_prompt_caching: spec.supports_prompt_caching,
+                pricing_source: spec.pricing_source.clone(),
+                is_free: spec.is_free,
+            };
+            for candidate in [&spec.canonical_slug, &spec.id] {
+                if let Some(key) = normalize_vendor_slug(candidate, None) {
+                    match peer_by_slug.get_mut(&key) {
+                        Some(existing) => {
+                            if peer_is_better(&snap, existing) {
+                                *existing = snap.clone();
+                            }
+                        }
+                        None => {
+                            peer_by_slug.insert(key, snap.clone());
+                        }
+                    }
+                }
+            }
+        }
+
+        if peer_by_slug.is_empty() {
+            return 0;
+        }
+
+        let mut enriched = 0usize;
+        for spec in self.models.values_mut() {
+            let default_vendor = match spec.provider_type {
+                ProviderType::GoogleDirect => Some("google"),
+                ProviderType::Anthropic => Some("anthropic"),
+                _ => None,
+            };
+            let Some(vendor) = default_vendor else {
+                continue;
+            };
+            if spec.supported_parameters.iter().any(|p| p == "embedding") {
+                continue;
+            }
+
+            let peer = normalize_vendor_slug(&spec.canonical_slug, Some(vendor))
+                .and_then(|k| peer_by_slug.get(&k))
+                .or_else(|| {
+                    normalize_vendor_slug(&spec.id, Some(vendor)).and_then(|k| peer_by_slug.get(&k))
+                });
+            let Some(peer) = peer else {
+                continue;
+            };
+
+            let mut changed = false;
+
+            let fell_back_to_default_ctx = match spec.provider_type {
+                ProviderType::GoogleDirect => {
+                    matches!(spec.capabilities.max_context, 0 | 8_192 | 131_072)
+                }
+                ProviderType::Anthropic => {
+                    matches!(spec.capabilities.max_context, 0 | 200_000)
+                }
+                _ => false,
+            };
+            if fell_back_to_default_ctx && peer.max_context > spec.capabilities.max_context {
+                spec.capabilities.max_context = peer.max_context;
+                changed = true;
+            }
+
+            if spec.capabilities.intelligence_index.is_none() && peer.intelligence_index.is_some() {
+                spec.capabilities.intelligence_index = peer.intelligence_index;
+                changed = true;
+            }
+
+            let tier_estimated_pricing = matches!(
+                spec.pricing_source,
+                PricingSource::GoogleDirect
+                    | PricingSource::AnthropicDirect
+                    | PricingSource::Bootstrap
+                    | PricingSource::Unknown
+            );
+            let peer_has_live_pricing = !peer.is_free
+                && matches!(
+                    peer.pricing_source,
+                    PricingSource::OpenRouter | PricingSource::LiteLLM | PricingSource::Telemetry
+                )
+                && (peer.cost_per_1k_input > 0.0 || peer.cost_per_1k_output > 0.0);
+
+            if tier_estimated_pricing && peer_has_live_pricing {
+                if peer.cost_per_1k_input > 0.0 {
+                    spec.cost_per_1k_input = peer.cost_per_1k_input;
+                }
+                if peer.cost_per_1k_output > 0.0 {
+                    spec.cost_per_1k_output = peer.cost_per_1k_output;
+                    spec.cost_per_1k = if peer.cost_per_1k > 0.0 {
+                        peer.cost_per_1k
+                    } else {
+                        peer.cost_per_1k_output
+                    };
+                } else if peer.cost_per_1k > 0.0 && spec.cost_per_1k == 0.0 {
+                    spec.cost_per_1k = peer.cost_per_1k;
+                }
+                spec.is_free = spec.cost_per_1k == 0.0
+                    && spec.cost_per_1k_input == 0.0
+                    && spec.cost_per_1k_output == 0.0;
+                if peer.supports_prompt_caching && !spec.supports_prompt_caching {
+                    spec.supports_prompt_caching = true;
+                }
+                if spec.cache_creation_cost_per_1k == 0.0 && peer.cache_creation_cost_per_1k > 0.0 {
+                    spec.cache_creation_cost_per_1k = peer.cache_creation_cost_per_1k;
+                }
+                if spec.cache_read_cost_per_1k == 0.0 && peer.cache_read_cost_per_1k > 0.0 {
+                    spec.cache_read_cost_per_1k = peer.cache_read_cost_per_1k;
+                }
+                spec.pricing_source = match spec.provider_type {
+                    ProviderType::GoogleDirect => PricingSource::GoogleDirect,
+                    ProviderType::Anthropic => PricingSource::AnthropicDirect,
+                    _ => peer.pricing_source.clone(),
+                };
+                changed = true;
+            }
+
+            if changed {
+                enriched += 1;
+            }
+        }
+
+        enriched
     }
 }
 
@@ -386,5 +681,70 @@ mod tests {
             .expect("mens 8b candidate seeded");
         assert_eq!(m.provider_type, ProviderType::VoxLocal);
         assert!(m.is_free);
+    }
+
+    #[test]
+    fn enrich_direct_specs_picks_highest_provenance_peer_deterministically_and_clears_is_free() {
+        let mut reg = ModelRegistry::default();
+        reg.clear();
+
+        let direct = ModelSpec {
+            id: "claude-sonnet-4.6".into(),
+            canonical_slug: "anthropic/claude-sonnet-4.6".into(),
+            provider: "anthropic".into(),
+            provider_type: ProviderType::Anthropic,
+            max_tokens: 8_192,
+            cost_per_1k: 0.0,
+            cost_per_1k_input: 0.0,
+            cost_per_1k_output: 0.0,
+            is_free: true,
+            observed_cost_per_1k: None,
+            strengths: vec![],
+            capabilities: ModelCapabilities::default(),
+            supported_parameters: vec![],
+            cache_creation_cost_per_1k: 0.0,
+            cache_read_cost_per_1k: 0.0,
+            supports_prompt_caching: false,
+            pricing_source: PricingSource::Unknown,
+        };
+
+        let mut litellm_peer = direct.clone();
+        litellm_peer.id = "anthropic/claude-sonnet-4.6-litellm".into();
+        litellm_peer.provider_type = ProviderType::OpenRouter;
+        litellm_peer.pricing_source = PricingSource::LiteLLM;
+        litellm_peer.is_free = false;
+        litellm_peer.cost_per_1k = 0.012;
+        litellm_peer.cost_per_1k_input = 0.0025;
+        litellm_peer.cost_per_1k_output = 0.012;
+
+        let mut or_peer = litellm_peer.clone();
+        or_peer.id = "anthropic/claude-sonnet-4.6-openrouter".into();
+        or_peer.pricing_source = PricingSource::OpenRouter;
+        or_peer.cost_per_1k = 0.015;
+        or_peer.cost_per_1k_input = 0.003;
+        or_peer.cost_per_1k_output = 0.015;
+
+        let mut telemetry_peer = or_peer.clone();
+        telemetry_peer.id = "anthropic/claude-sonnet-4.6-telemetry".into();
+        telemetry_peer.pricing_source = PricingSource::Telemetry;
+        telemetry_peer.cost_per_1k = 0.014;
+        telemetry_peer.cost_per_1k_input = 0.0028;
+        telemetry_peer.cost_per_1k_output = 0.014;
+
+        reg.register(direct);
+        reg.register(litellm_peer);
+        reg.register(or_peer);
+        reg.register(telemetry_peer);
+
+        assert_eq!(reg.enrich_direct_specs_from_cached_peers(), 1);
+        let enriched = reg.get("claude-sonnet-4.6").expect("enriched direct");
+        assert!(
+            !enriched.is_free,
+            "enriched paid direct spec must clear is_free"
+        );
+        assert!(
+            (enriched.cost_per_1k_output - 0.014).abs() < 1e-9,
+            "Telemetry peer must win deterministically over OpenRouter and LiteLLM"
+        );
     }
 }

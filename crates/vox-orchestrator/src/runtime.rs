@@ -737,20 +737,14 @@ impl TaskProcessor for AiTaskProcessor {
     ) -> anyhow::Result<crate::types::TaskId> {
         // Drive Console: a task's clutch (explicit hint, or category/source policy)
         // overrides the global cost preference and can force the free-only model
-        // pool; a Low-risk posture (model_lean=Intelligence) nudges selection toward
-        // Performance. No policy anywhere ⇒ unchanged global behavior.
+        // pool. RiskPosture governs grounding/Socrates/approval gates independently
+        // without overriding the active clutch's cost_preference (`MODE-02`).
         let (overrides, global_default) = {
             let cfg = crate::sync_lock::rw_read(&*self.orchestrator.config);
             (cfg.task_policy.clone(), cfg.cost_preference)
         };
-        let (mut cost_pref, force_free_pool, resolved_risk, clutch) =
+        let (cost_pref, force_free_pool, _resolved_risk, clutch) =
             resolve_task_cost_policy(&task, &overrides, global_default);
-        if matches!(
-            resolved_risk.resolve().model_lean,
-            crate::mode::ModelLean::Intelligence
-        ) {
-            cost_pref = crate::config::CostPreference::Performance;
-        }
         let mut allowed_providers = std::collections::HashSet::new();
         if let Some(db) = self.orchestrator.db() {
             let tracker = crate::usage::UsageTracker::new_ref(&db);

@@ -358,17 +358,85 @@ pub async fn run(cmd: TelemetryCmd) -> Result<()> {
         TelemetryCmd::Intelligence { action } => {
             use vox_orchestrator::models::intelligence_bundle::{
                 default_bundle_cache_path, is_community_intelligence_enabled,
-                load_cached_bundle_if_valid,
+                load_cached_bundle_if_valid, sync_community_intelligence_from_remote,
             };
             let enabled = is_community_intelligence_enabled();
             let cache_path = default_bundle_cache_path();
             match action {
-                IntelligenceAction::Status | IntelligenceAction::Sync => {
+                IntelligenceAction::Status => {
                     println!("community_intelligence_enabled: {enabled}");
                     println!("cache_path:                     {}", cache_path.display());
                     if let Some(bundle) = load_cached_bundle_if_valid(Some(&cache_path)) {
                         println!("bundle_status:                  VERIFIED (Ed25519 + k>=20)");
                         println!("bundle_version:                 {}", bundle.bundle_version);
+                        println!("bundle_scope:                   {:?}", bundle.bundle_scope);
+                        println!(
+                            "signer_public_key_hex:          {}",
+                            bundle.signer_public_key_hex
+                        );
+                        println!(
+                            "model_routing_priors_count:     {}",
+                            bundle.model_routing_priors.len()
+                        );
+                    } else {
+                        println!(
+                            "bundle_status:                  OFFLINE_FALLBACK (static local priors active)"
+                        );
+                    }
+                }
+                IntelligenceAction::Sync => {
+                    println!("community_intelligence_enabled: {enabled}");
+                    println!("cache_path:                     {}", cache_path.display());
+                    let synced =
+                        sync_community_intelligence_from_remote(None, Some(&cache_path)).await?;
+                    if let Some(bundle) = synced {
+                        println!("bundle_status:                  SYNCED & VERIFIED");
+                        println!("bundle_version:                 {}", bundle.bundle_version);
+                        println!("bundle_scope:                   {:?}", bundle.bundle_scope);
+                        println!(
+                            "signer_public_key_hex:          {}",
+                            bundle.signer_public_key_hex
+                        );
+                        println!(
+                            "model_routing_priors_count:     {}",
+                            bundle.model_routing_priors.len()
+                        );
+                        println!(
+                            "model_bench_spoke_priors_count: {}",
+                            bundle.model_bench_spoke_priors.len()
+                        );
+                        println!(
+                            "error_surface_priors_count:     {}",
+                            bundle.error_surface_priors.len()
+                        );
+                        println!(
+                            "default_decision_priors_count:  {}",
+                            bundle.default_decision_priors.len()
+                        );
+                        println!(
+                            "prompt_profile_priors_count:    {}",
+                            bundle.prompt_profile_priors.len()
+                        );
+                        println!(
+                            "skill_reliability_priors_count: {}",
+                            bundle.skill_reliability_priors.len()
+                        );
+                        println!(
+                            "training_throughput_count:      {}",
+                            bundle.training_throughput_priors.len()
+                        );
+                        println!(
+                            "domain_misguidance_count:       {}",
+                            bundle.domain_misguidance_hotspots.len()
+                        );
+                    } else if let Some(bundle) = load_cached_bundle_if_valid(Some(&cache_path)) {
+                        println!("bundle_status:                  CACHED (no remote sync)");
+                        println!("bundle_version:                 {}", bundle.bundle_version);
+                        println!("bundle_scope:                   {:?}", bundle.bundle_scope);
+                        println!(
+                            "signer_public_key_hex:          {}",
+                            bundle.signer_public_key_hex
+                        );
                         println!(
                             "model_routing_priors_count:     {}",
                             bundle.model_routing_priors.len()

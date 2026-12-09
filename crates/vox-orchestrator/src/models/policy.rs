@@ -340,6 +340,9 @@ fn select_pinned(
     registry: &ModelRegistry,
 ) -> Option<SelectionOutcome> {
     let model = registry.get(id)?;
+    if !registry.operational_status(&model.id).is_routable() {
+        return None;
+    }
     if !super::select::supports_intent_constraints_public(&model, intent) {
         return None;
     }
@@ -357,7 +360,10 @@ fn select_pinned(
 /// Economy-path ordering: best-for-task → cheapest-free.
 fn select_free(intent: &SelectionIntent, registry: &ModelRegistry) -> Option<SelectionOutcome> {
     let want_local = intent.prefer_local;
-    let pred = move |m: &crate::models::ModelSpec| {
+    let pred = |m: &crate::models::ModelSpec| {
+        if !registry.operational_status(&m.id).is_routable() {
+            return false;
+        }
         if want_local {
             matches!(
                 m.provider_type,

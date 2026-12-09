@@ -4,22 +4,50 @@
 //! by `vox telemetry upload` when the user has configured upload credentials
 //! (ADR 023).
 
+use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 
+use anyhow::Context;
+use uuid::Uuid;
 use vox_telemetry::{TelemetryEvent, TelemetryRecorder};
 use vox_telemetry_otlp::{otlp_json::to_otlp_log, project::project_event, redact::redact_event};
 
-/// `TelemetryRecorder` sink that writes events as JSON files to the local spool.
+const PRUNE_EVERY_N_ENQUEUES: u64 = 64;
+
+/// `TelemetryRecorder` sink that writes redacted OTLP JSON files to the local spool.
 ///
-/// `record` spawns a tokio task to avoid holding an async executor during file I/O.
-/// Errors are logged at DEBUG (spool failure is non-critical).
+/// `record` performs a synchronous, non-dropping file write so short-lived CLI commands
+/// never drop final telemetry envelopes on process exit, while amortizing full-directory
+/// `prune` scans to once every 64 enqueues. Errors are logged at DEBUG (spool failure is
+/// non-critical).
 pub struct SpoolSink {
     root: PathBuf,
+    enqueue_count: AtomicU64,
 }
 
 impl SpoolSink {
     pub fn new(root: PathBuf) -> Self {
-        Self { root }
+        Self {
+            root,
+            enqueue_count: AtomicU64::new(0),
+        }
+    }
+
+    fn enqueue_with_amortized_prune(&self, value: &serde_json::Value) -> anyhow::Result<PathBuf> {
+        let pending = crate::telemetry_spool::ensure_spool(&self.root)?;
+        let id = Uuid::new_v4();
+        let path = pending.join(format!("{id}.json"));
+        let body = serde_json::to_vec_pretty(value).context("serialize telemetry payload")?;
+        fs::write(&path, body).with_context(|| format!("write {}", path.display()))?;
+        if self.enqueue_count.fetch_add(1, Ordering::Relaxed) % PRUNE_EVERY_N_ENQUEUES == 0 {
+            let _ = crate::telemetry_spool::prune(
+                &self.root,
+                crate::telemetry_spool::DEFAULT_MAX_SPOOL_BYTES,
+                crate::telemetry_spool::DEFAULT_MAX_SPOOL_AGE,
+            );
+        }
+        Ok(path)
     }
 }
 
@@ -39,23 +67,12 @@ impl TelemetryRecorder for SpoolSink {
         let install_id = vox_telemetry::config::install_id();
         let otlp_json = to_otlp_log(&record, &install_id);
 
-        let root = self.root.clone();
-        // Defensive: `tokio::spawn` panics when called outside a Tokio runtime.
-        // Most `vox` codepaths run inside one, but tests and sync utility binaries
-        // may not. Falling back to a blocking write keeps record_event! panic-free.
-        match tokio::runtime::Handle::try_current() {
-            Ok(_) => {
-                tokio::spawn(async move {
-                    if let Err(err) = crate::telemetry_spool::enqueue(&root, &otlp_json) {
-                        tracing::debug!(?err, "SpoolSink: enqueue failed");
-                    }
-                });
-            }
-            Err(_) => {
-                if let Err(err) = crate::telemetry_spool::enqueue(&root, &otlp_json) {
-                    tracing::debug!(?err, "SpoolSink: enqueue failed (sync)");
-                }
-            }
+        // Write synchronously (~40 µs local 1 KiB JSON write) so short-lived CLI subcommands
+        // (`vox model discover`, `vox model bench`, `vox model explain`) never drop final
+        // telemetry envelopes when the Tokio runtime shuts down on process exit, while
+        // amortizing full-directory `prune` scans to once every 64 enqueues.
+        if let Err(err) = self.enqueue_with_amortized_prune(&otlp_json) {
+            tracing::debug!(?err, "SpoolSink: enqueue failed");
         }
     }
 }
@@ -63,6 +80,8 @@ impl TelemetryRecorder for SpoolSink {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs::FileTimes;
+    use std::time::{Duration, SystemTime};
     use vox_telemetry::{LintFindingEvent, TelemetryEvent};
 
     #[test]
@@ -86,37 +105,64 @@ mod tests {
 
     /// Regression: prior to the A5 guard, `SpoolSink::record` panicked when
     /// invoked outside a Tokio runtime ("there is no reactor running").
-    /// Verify the sync fallback path does not panic.
+    /// Verify the synchronous non-dropping enqueue path works outside Tokio.
     #[test]
     fn record_does_not_panic_without_tokio_runtime() {
         let tmp = tempfile::tempdir().expect("tempdir");
         let sink = SpoolSink::new(tmp.path().to_path_buf());
         sink.record(&sample_event());
-        // Sync fallback enqueues to the spool directory; verify the side effect.
         let pending = tmp.path().join("pending");
         assert!(
             pending.exists(),
-            "sync fallback should have created the pending/ subdirectory at {}",
+            "synchronous enqueue should have created the pending/ subdirectory at {}",
             pending.display()
         );
     }
 
-    /// When a Tokio runtime IS available, the recorder spawns an async task
-    /// instead of blocking. Verify both paths reach the same final state by
-    /// running enough time for the spawned task to complete.
+    /// Verify `SpoolSink::record` performs a synchronous, non-dropping `enqueue`
+    /// inside a Tokio runtime (immediately visible on disk without yielding) and
+    /// amortizes full-directory `prune` scans to once every 64 enqueues.
     #[tokio::test(flavor = "current_thread")]
-    async fn record_spawns_inside_tokio_runtime() {
+    async fn record_enqueues_synchronously_with_amortized_pruning() {
         let tmp = tempfile::tempdir().expect("tempdir");
         let sink = SpoolSink::new(tmp.path().to_path_buf());
+
+        // First enqueue (index 0: `0 % 64 == 0`) writes synchronously and runs initial prune.
         sink.record(&sample_event());
-        // Yield twice so the spawned task gets scheduled to completion.
-        tokio::task::yield_now().await;
-        tokio::task::yield_now().await;
         let pending = tmp.path().join("pending");
         assert!(
             pending.exists(),
-            "async spawn should have created the pending/ subdirectory at {}",
+            "synchronous enqueue should immediately create pending/ at {}",
             pending.display()
+        );
+
+        // Plant an age-expired file after index 0; enqueues 1..=63 must NOT scan/evict it.
+        let expired = pending.join("expired.json");
+        fs::write(&expired, b"{}").expect("write expired");
+        // drift-allow(timeout-literal,duplicate-numeric-literal): test fixture duration
+        let old_mtime = SystemTime::now()
+            - (crate::telemetry_spool::DEFAULT_MAX_SPOOL_AGE + Duration::from_secs(60));
+        let f = fs::OpenOptions::new()
+            .write(true)
+            .open(&expired)
+            .expect("open expired");
+        f.set_times(FileTimes::new().set_modified(old_mtime))
+            .expect("set_times");
+        drop(f);
+
+        for _ in 1..PRUNE_EVERY_N_ENQUEUES {
+            sink.record(&sample_event());
+        }
+        assert!(
+            expired.exists(),
+            "enqueues 1..64 must skip full-directory prune scan"
+        );
+
+        // Enqueue index 64 (`64 % 64 == 0`) triggers the amortized prune scan.
+        sink.record(&sample_event());
+        assert!(
+            !expired.exists(),
+            "65th enqueue (index 64) must run amortized prune and evict expired file"
         );
     }
 }

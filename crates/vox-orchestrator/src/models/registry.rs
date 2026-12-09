@@ -298,6 +298,67 @@ impl ModelRegistry {
         self.operational_status.insert(model_id.into(), status);
     }
 
+    /// Query whether an exact model ID key is registered (no fuzzy suffix match).
+    #[must_use]
+    pub fn contains_exact_id(&self, model_id: &str) -> bool {
+        self.models.contains_key(model_id.trim())
+    }
+
+    /// Apply active 404 deprecation tombstones by marking matching models `Outage`,
+    /// respecting provider scope so direct-provider 404s never poison OpenRouter peers.
+    pub fn apply_tombstone_ledger(
+        &mut self,
+        ledger: &super::tombstone::ModelTombstoneLedgerV1,
+        now_unix: u64,
+    ) -> usize {
+        let mut marked = 0usize;
+        let mut matching_ids: Vec<String> = Vec::new();
+        let mut expired_ids: Vec<String> = Vec::new();
+        for m in self.models.values() {
+            if ledger.is_tombstoned_for_spec(m, now_unix) {
+                matching_ids.push(m.id.clone());
+            } else if ledger.has_only_expired_tombstone_for_spec(m, now_unix) {
+                expired_ids.push(m.id.clone());
+            }
+        }
+        for id in expired_ids {
+            if self.operational_status.get(&id)
+                == Some(&super::spec::ModelOperationalStatus::Outage)
+            {
+                self.operational_status.remove(&id);
+            }
+        }
+        for id in matching_ids {
+            self.operational_status
+                .insert(id, super::spec::ModelOperationalStatus::Outage);
+            marked += 1;
+        }
+        marked
+    }
+
+    /// Record an observed HTTP 404 / model-not-found tombstone to the local cache ledger,
+    /// mark matching registered models as `Outage`, and return any extracted replacement hint.
+    pub fn record_404_tombstone(
+        &mut self,
+        model_id: &str,
+        provider: &str,
+        body: &str,
+        now_unix: u64,
+    ) -> Option<String> {
+        let cache_path = super::tombstone::ModelTombstoneLedgerV1::default_cache_path();
+        let mut ledger =
+            super::tombstone::ModelTombstoneLedgerV1::load_from_cache_path(&cache_path);
+        ledger.prune_expired(now_unix);
+        let hint = ledger.record_tombstone(model_id, provider, 404, body, now_unix);
+        let _ = ledger.save_to_cache_path(&cache_path);
+        self.operational_status.insert(
+            model_id.to_string(),
+            super::spec::ModelOperationalStatus::Outage,
+        );
+        self.apply_tombstone_ledger(&ledger, now_unix);
+        hint
+    }
+
     /// Query the live operational health status for `model_id` (defaults to `Operational`).
     #[must_use]
     pub fn operational_status(&self, model_id: &str) -> super::spec::ModelOperationalStatus {
@@ -393,8 +454,141 @@ impl ModelRegistry {
         false
     }
 
-    pub fn inject_scoreboard(&mut self, scores: HashMap<String, ModelScore>) {
+    pub fn inject_scoreboard(&mut self, mut scores: HashMap<String, ModelScore>) {
+        for (model_id, prev) in std::mem::take(&mut self.scoreboard) {
+            if let Some(dest) = scores.get_mut(&model_id) {
+                if dest.response_quality_ema.is_none() {
+                    dest.response_quality_ema = prev.response_quality_ema;
+                }
+                if dest.benchmark_prior.is_none() {
+                    dest.benchmark_prior = prev.benchmark_prior;
+                }
+            } else if prev.response_quality_ema.is_some() || prev.benchmark_prior.is_some() {
+                scores.insert(model_id, prev);
+            }
+        }
         self.scoreboard = scores;
+    }
+
+    /// Aggregate multi-row `(model_id, task_category, strength_tag)` scoreboard slices into
+    /// one `n_calls`-weighted [`ModelScore`] per `model_id` (`WR-04`).
+    #[must_use]
+    pub fn aggregate_scoreboard_rows(
+        rows: &[vox_db::store::types::ModelScoreboardRow],
+    ) -> HashMap<String, ModelScore> {
+        let mut grouped: HashMap<String, Vec<&vox_db::store::types::ModelScoreboardRow>> =
+            HashMap::new();
+        for row in rows {
+            grouped.entry(row.model_id.clone()).or_default().push(row);
+        }
+
+        let mut out = HashMap::with_capacity(grouped.len());
+        for (model_id, group) in grouped {
+            if group.len() == 1 {
+                out.insert(model_id, ModelScore::from(group[0].clone()));
+                continue;
+            }
+            let total_calls: i64 = group.iter().map(|r| r.n_calls.max(0)).sum();
+            let total_successes: i64 = group.iter().map(|r| r.success_count.max(0)).sum();
+            let use_equal_weights = total_calls == 0;
+            let row_weight = |r: &vox_db::store::types::ModelScoreboardRow| -> f64 {
+                if use_equal_weights {
+                    1.0
+                } else {
+                    r.n_calls.max(0) as f64
+                }
+            };
+            let row_weight_u128 = |r: &vox_db::store::types::ModelScoreboardRow| -> u128 {
+                if use_equal_weights {
+                    1
+                } else {
+                    r.n_calls.max(0) as u128
+                }
+            };
+
+            let weight_sum: f64 = group.iter().map(|r| row_weight(r)).sum::<f64>().max(1.0);
+            let success_rate = group
+                .iter()
+                .map(|r| r.success_rate * row_weight(r))
+                .sum::<f64>()
+                / weight_sum;
+            let quality_score = group
+                .iter()
+                .map(|r| r.quality_score * row_weight(r))
+                .sum::<f64>()
+                / weight_sum;
+
+            let mut cost_sum = 0.0_f64;
+            let mut cost_w = 0.0_f64;
+            let mut p50_sum = 0_u128;
+            let mut p50_w = 0_u128;
+            let mut ttft_sum = 0_u128;
+            let mut ttft_w = 0_u128;
+            let mut tpot_sum = 0.0_f64;
+            let mut tpot_w = 0.0_f64;
+            let mut goodput_sum = 0.0_f64;
+            let mut goodput_w = 0.0_f64;
+
+            for r in &group {
+                let wf = row_weight(r);
+                let wi = row_weight_u128(r);
+                if wf > 0.0 {
+                    if let Some(c) = r.cost_per_success_usd {
+                        cost_sum += c * wf;
+                        cost_w += wf;
+                    }
+                    if let Some(tpot) = r.p95_tpot_ms {
+                        tpot_sum += tpot * wf;
+                        tpot_w += wf;
+                    }
+                    if let Some(gp) = r.goodput_tokens_per_sec {
+                        goodput_sum += gp * wf;
+                        goodput_w += wf;
+                    }
+                }
+                if wi > 0 {
+                    if let Some(lat) = r.p50_latency_ms
+                        && lat > 0
+                    {
+                        p50_sum = p50_sum.saturating_add((lat as u128).saturating_mul(wi));
+                        p50_w = p50_w.saturating_add(wi);
+                    }
+                    if let Some(ttft) = r.p95_ttft_ms
+                        && ttft > 0
+                    {
+                        ttft_sum = ttft_sum.saturating_add((ttft as u128).saturating_mul(wi));
+                        ttft_w = ttft_w.saturating_add(wi);
+                    }
+                }
+            }
+
+            out.insert(
+                model_id,
+                ModelScore {
+                    success_rate,
+                    quality_score,
+                    cost_per_success_usd: (cost_w > 0.0).then(|| cost_sum / cost_w),
+                    p50_latency_ms: (p50_w > 0)
+                        .then(|| ((p50_sum / p50_w).min(i64::MAX as u128)) as i64),
+                    n_calls: total_calls,
+                    success_count: total_successes,
+                    p95_ttft_ms: (ttft_w > 0)
+                        .then(|| ((ttft_sum / ttft_w).min(i64::MAX as u128)) as i64),
+                    p95_tpot_ms: (tpot_w > 0.0).then(|| tpot_sum / tpot_w),
+                    goodput_tokens_per_sec: (goodput_w > 0.0).then(|| goodput_sum / goodput_w),
+                    response_quality_ema: None,
+                    benchmark_prior: None,
+                },
+            );
+        }
+        out
+    }
+
+    /// Aggregate and inject multi-row scoreboard slices while preserving any existing
+    /// in-memory `response_quality_ema` and `benchmark_prior` values (`WR-04`).
+    pub fn inject_scoreboard_rows(&mut self, rows: &[vox_db::store::types::ModelScoreboardRow]) {
+        let aggregated = Self::aggregate_scoreboard_rows(rows);
+        self.inject_scoreboard(aggregated);
     }
 
     /// Update the deterministic `ResponseQualityAnalyzer` EMA (`0.0..=1.0`, normalized from `0..=100`)
@@ -456,11 +650,7 @@ impl ModelRegistry {
     pub async fn inject_evidence_from_db(&mut self, db: &vox_db::VoxDb) {
         if let Ok(rows) = db.get_model_scoreboard(7).await {
             self.inject_scoreboard_latency(&rows);
-            self.inject_scoreboard(
-                rows.into_iter()
-                    .map(|row| (row.model_id.clone(), ModelScore::from(row)))
-                    .collect(),
-            );
+            self.inject_scoreboard_rows(&rows);
         }
         if let Ok(arms) = db.list_model_arm_stats(7).await {
             self.inject_arm_stats(arms);
@@ -557,7 +747,7 @@ impl ModelRegistry {
         &mut self,
         rows: &[vox_db::store::types::ModelScoreboardRow],
     ) -> usize {
-        let mut updated = 0;
+        let mut weighted_by_id: HashMap<&str, (u128, u128)> = HashMap::new();
         for row in rows {
             let Some(p50) = row.p50_latency_ms else {
                 continue;
@@ -565,10 +755,24 @@ impl ModelRegistry {
             if p50 <= 0 {
                 continue;
             }
-            if let Some(spec) = self.models.get_mut(&row.model_id) {
-                let clamped = p50.min(u32::MAX as i64) as u32;
+            let w = row.n_calls.max(1) as u128;
+            let entry = weighted_by_id
+                .entry(row.model_id.as_str())
+                .or_insert((0, 0));
+            entry.0 = entry.0.saturating_add((p50 as u128).saturating_mul(w));
+            entry.1 = entry.1.saturating_add(w);
+        }
+
+        let mut updated = 0;
+        for (model_id, (sum, weight)) in weighted_by_id {
+            if weight == 0 {
+                continue;
+            }
+            if let Some(spec) = self.models.get_mut(model_id) {
+                let avg = sum / weight;
+                let clamped = avg.min(u32::MAX as u128) as u32;
                 tracing::debug!(
-                    model_id = %row.model_id,
+                    model_id = %model_id,
                     catalog_p50 = ?spec.capabilities.latency_p50_ms,
                     observed_p50 = clamped,
                     "Calibrating model latency p50 from scoreboard telemetry"
@@ -601,77 +805,82 @@ impl ModelRegistry {
                 .as_deref()
                 .map(|p| format!("{}/{}", p, suffix));
 
-            let found_key = if self.models.contains_key(litellm_id.as_str()) {
-                Some(litellm_id.clone())
-            } else if let Some(ref wp) = with_provider {
-                if self.models.contains_key(wp.as_str()) {
-                    Some(wp.clone())
+            let mut target_keys: Vec<String> = Vec::new();
+            if self.models.contains_key(litellm_id.as_str()) {
+                target_keys.push(litellm_id.clone());
+            }
+            if let Some(ref wp) = with_provider
+                && self.models.contains_key(wp.as_str())
+                && !target_keys.contains(wp)
+            {
+                target_keys.push(wp.clone());
+            }
+            // Match exact bare-slug across canonical provider namespaces (e.g. OpenRouter `google/<slug>`
+            // AND `GoogleDirect` `google-direct/<slug>`, or `anthropic/<slug>`) so coexistence never aborts.
+            for k in self.models.keys() {
+                let exact_provider_slug = k == suffix
+                    || k.strip_prefix("google/") == Some(suffix)
+                    || k.strip_prefix("google-direct/") == Some(suffix)
+                    || k.strip_prefix("anthropic/") == Some(suffix);
+                if exact_provider_slug && !target_keys.contains(k) {
+                    target_keys.push(k.clone());
+                }
+            }
+            if target_keys.is_empty() {
+                let slash_suffix = format!("/{suffix}");
+                let mut matches = self
+                    .models
+                    .keys()
+                    .filter(|k| k.as_str() == suffix || k.ends_with(&slash_suffix));
+                if let (Some(key), None) = (matches.next().cloned(), matches.next()) {
+                    target_keys.push(key);
                 } else {
-                    // Suffix fallback — only match when exactly one model ID ends with the
-                    // bare name. If multiple models share the suffix the match is ambiguous
-                    // and nondeterministic (HashMap ordering), so we skip and log instead.
-                    let mut matches = self.models.keys().filter(|k| k.ends_with(suffix));
-                    match (matches.next().cloned(), matches.next()) {
-                        (Some(key), None) => Some(key),
-                        _ => {
-                            tracing::debug!(
-                                target: "vox.orchestrator.models",
-                                suffix,
-                                litellm_id,
-                                "ambiguous or missing suffix match in apply_litellm_pricing; skipping"
-                            );
-                            None
-                        }
+                    tracing::debug!(
+                        target: "vox.orchestrator.models",
+                        suffix,
+                        litellm_id,
+                        "ambiguous or missing suffix match in apply_litellm_pricing; skipping"
+                    );
+                }
+            }
+
+            for key in target_keys {
+                let Some(spec) = self.models.get_mut(&key) else {
+                    continue;
+                };
+
+                // Telemetry is always the highest-trust source; never downgrade it.
+                if spec.pricing_source == PricingSource::Telemetry {
+                    continue;
+                }
+
+                if let Some(cost_in) = entry.cost_per_1k_input {
+                    if cost_in > 0.0 {
+                        spec.cost_per_1k_input = cost_in;
                     }
                 }
-            } else {
-                // Same deterministic suffix fallback without provider prefix.
-                let mut matches = self.models.keys().filter(|k| k.ends_with(suffix));
-                match (matches.next().cloned(), matches.next()) {
-                    (Some(key), None) => Some(key),
-                    _ => {
-                        tracing::debug!(
-                            target: "vox.orchestrator.models",
-                            suffix,
-                            litellm_id,
-                            "ambiguous or missing suffix match in apply_litellm_pricing; skipping"
-                        );
-                        None
+                if let Some(cost_out) = entry.cost_per_1k_output {
+                    if cost_out > 0.0 {
+                        spec.cost_per_1k_output = cost_out;
+                        spec.cost_per_1k = cost_out; // keep legacy blended field in sync
                     }
                 }
-            };
-
-            let Some(key) = found_key else { continue };
-            let Some(spec) = self.models.get_mut(&key) else {
-                continue;
-            };
-
-            // Telemetry is always the highest-trust source; never downgrade it.
-            if spec.pricing_source == PricingSource::Telemetry {
-                continue;
-            }
-
-            if let Some(cost_in) = entry.cost_per_1k_input {
-                if cost_in > 0.0 {
-                    spec.cost_per_1k_input = cost_in;
+                if let Some(cache_create) = entry.cache_creation_cost_per_1k {
+                    spec.cache_creation_cost_per_1k = cache_create;
+                }
+                if let Some(cache_read) = entry.cache_read_cost_per_1k {
+                    spec.cache_read_cost_per_1k = cache_read;
+                }
+                if let Some(caching) = entry.supports_prompt_caching {
+                    spec.supports_prompt_caching = caching;
+                }
+                if !matches!(
+                    spec.pricing_source,
+                    PricingSource::GoogleDirect | PricingSource::AnthropicDirect
+                ) {
+                    spec.pricing_source = PricingSource::LiteLLM;
                 }
             }
-            if let Some(cost_out) = entry.cost_per_1k_output {
-                if cost_out > 0.0 {
-                    spec.cost_per_1k_output = cost_out;
-                    spec.cost_per_1k = cost_out; // keep legacy blended field in sync
-                }
-            }
-            if let Some(cache_create) = entry.cache_creation_cost_per_1k {
-                spec.cache_creation_cost_per_1k = cache_create;
-            }
-            if let Some(cache_read) = entry.cache_read_cost_per_1k {
-                spec.cache_read_cost_per_1k = cache_read;
-            }
-            if let Some(caching) = entry.supports_prompt_caching {
-                spec.supports_prompt_caching = caching;
-            }
-            spec.pricing_source = PricingSource::LiteLLM;
         }
     }
 
@@ -692,9 +901,19 @@ impl ModelRegistry {
     /// Credential gate used by the canonical selector: true iff the provider's
     /// primary key is resolvable right now (local providers always pass).
     pub(crate) fn key_is_present_for(m: &ModelSpec) -> bool {
-        // Through `selection_key_available` so a test can pin the provider set per thread
-        // (`key_guard::set_test_key_availability`); with no override it is the same Clavis check.
-        super::key_guard::selection_key_available(&m.provider_type)
+        // Through `inference_wire_for` so a test can pin the provider set per thread
+        // (`key_guard::set_test_key_availability`). `OpenRouterFallback` requires `m.id` to be
+        // a genuine `vendor/model` OpenRouter slug (excluding internal `google-direct/*` /
+        // `anthropic-direct/*` prefixes or bare vendor-native IDs).
+        match super::key_guard::inference_wire_for(&m.provider_type) {
+            Some(super::key_guard::InferenceWire::Native) => true,
+            Some(super::key_guard::InferenceWire::OpenRouterFallback) => {
+                m.id.contains('/')
+                    && !m.id.starts_with("google-direct/")
+                    && !m.id.starts_with("anthropic-direct/")
+            }
+            None => false,
+        }
     }
 
     pub(super) fn min_refresh_interval() -> Duration {
@@ -736,3 +955,64 @@ pub use selection_queries::llm_config_for_spec;
 
 #[cfg(all(test, feature = "runtime"))]
 mod tests;
+
+#[cfg(test)]
+mod scoreboard_aggregation_tests {
+    use super::*;
+    use vox_db::store::types::ModelScoreboardRow;
+
+    fn sample_row(
+        model_id: &str,
+        task_category: &str,
+        n_calls: i64,
+        success_rate: f64,
+        quality_score: f64,
+        p50_latency_ms: Option<i64>,
+    ) -> ModelScoreboardRow {
+        ModelScoreboardRow {
+            model_id: model_id.into(),
+            task_category: task_category.into(),
+            strength_tag: "codegen".into(),
+            window_days: 7,
+            n_calls,
+            success_rate,
+            p50_latency_ms,
+            p99_latency_ms: None,
+            cost_per_success_usd: Some(0.01),
+            quality_score,
+            updated_at_ms: 1_760_000_000_000,
+            success_count: ((n_calls as f64) * success_rate).round() as i64,
+            cumulative_cost_usd: 0.1,
+            p95_ttft_ms: Some(150),
+            p95_tpot_ms: Some(12.0),
+            goodput_tokens_per_sec: Some(65.0),
+        }
+    }
+
+    #[test]
+    fn multi_row_scoreboard_aggregates_weighted_by_n_calls_and_preserves_ema_and_bench_prior() {
+        let mut reg = ModelRegistry::default();
+        reg.clear();
+        reg.record_response_quality_observation("acme/multi", 80.0);
+        let prior = super::bench_evidence::ExternalBenchmarkPrior {
+            swe_bench_verified: Some(0.72),
+            ..Default::default()
+        };
+        reg.set_model_benchmark_prior("acme/multi", prior.clone());
+
+        let rows = vec![
+            sample_row("acme/multi", "codegen", 90, 0.90, 0.80, Some(200)),
+            sample_row("acme/multi", "review", 10, 0.40, 0.30, Some(1200)),
+        ];
+        reg.inject_scoreboard_rows(&rows);
+
+        let score = reg.get_score("acme/multi").expect("aggregated score");
+        assert_eq!(score.n_calls, 100);
+        assert_eq!(score.success_count, 85);
+        assert!((score.success_rate - 0.85).abs() < 1e-9);
+        assert!((score.quality_score - 0.75).abs() < 1e-9);
+        assert_eq!(score.p50_latency_ms, Some(300));
+        assert_eq!(score.response_quality_ema, Some(0.80));
+        assert_eq!(score.benchmark_prior, Some(prior));
+    }
+}

@@ -1,0 +1,48 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v11.1",
+  "phases": [
+    {
+      "id": 628,
+      "status": "complete",
+      "name": "Outbound TLS Proxy Root Trust, <2s Non-Blocking Explain & Canonical VoxDb Store Unification"
+    },
+    {
+      "id": 629,
+      "status": "complete",
+      "name": "GoogleDirectCatalog Live Auto-Discovery (Gemini 3.5 / 3.8 / 4.x), Header Auth, Tier Pricing & 404 Deprecation Tombstoning"
+    },
+    {
+      "id": 630,
+      "status": "complete",
+      "name": "Unified decide() Multi-Mode Clutch Router (free / efficiency / balanced / genius) & RiskPosture Decoupling"
+    },
+    {
+      "id": 631,
+      "status": "complete",
+      "name": "Telemetry Taxonomy Parity, Deterministic vox-crypto Public-Slug BLAKE3 Hashing & Poison-Pill Spool Quarantine"
+    },
+    {
+      "id": 632,
+      "status": "complete",
+      "name": "Coolify / Helios vox-ops-server OTLP Ingest Reconciliation, Fenced Postgres Migration & Dual HTTPS Ingress"
+    },
+    {
+      "id": 633,
+      "status": "complete",
+      "name": "Pinned Ed25519 CommunityIntelligenceBundleV1 (OperatorFleet + PublicCommunityK20) & Closed-Loop Model Learning"
+    },
+    {
+      "id": 634,
+      "status": "complete",
+      "name": "Holistic All-Modes Live E2E Proof, Before/After Routing Scorecard & Doubt-Driven Closure"
+    }
+  ],
+  "next": {
+    "command": "/gsd-complete-milestone",
+    "label": "Complete milestone v11.1",
+    "reason": "All phases 628-634 verified and milestone audit passed"
+  },
+  "updated_at": "2026-12-09T01:45:00.000Z"
+}

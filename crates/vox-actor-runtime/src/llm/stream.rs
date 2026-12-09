@@ -20,6 +20,21 @@ pub async fn llm_stream(
     messages: Vec<ChatMessage>,
     config: LlmConfig,
 ) -> Result<Pin<Box<dyn Stream<Item = Result<String, String>> + Send>>, String> {
+    llm_stream_with_cost(messages, config)
+        .await
+        .map(|(stream, _cost_usd)| stream)
+}
+
+async fn llm_stream_with_cost(
+    messages: Vec<ChatMessage>,
+    config: LlmConfig,
+) -> Result<
+    (
+        Pin<Box<dyn Stream<Item = Result<String, String>> + Send>>,
+        Option<f64>,
+    ),
+    String,
+> {
     // Resolve once (single-source) and stream via the sanctioned egress core.
     let input = vox_config::resolve_egress::EgressResolveInput {
         provider: config.provider.clone(),
@@ -61,14 +76,82 @@ pub async fn llm_stream(
         tool_choice: config.tool_choice.as_ref(),
     };
 
-    // Streaming cost is gamify's concern (it has the cost_reporter); the facade records
-    // cost via its non-streaming telemetry path, so it ignores the surfaced cost here.
-    let (inner, _cost_usd) = vox_llm_egress::stream_once(&ereq, &wire_msgs, &params)
-        .await
-        .map_err(|e| e.to_string())?;
-    // Map the core's structured error item type to the facade's String error.
-    let mapped = inner.map(|item| item.map_err(|e| e.to_string()));
-    Ok(Box::pin(mapped))
+    let stream_start = std::time::Instant::now();
+    let stream_res = vox_llm_egress::stream_once(&ereq, &wire_msgs, &params).await;
+
+    if !config.telemetry_skip_interaction {
+        let trace_ctx = vox_telemetry::current_trace_ctx();
+        let latency_ms = stream_start.elapsed().as_millis() as u64;
+        let retry_attempt = config
+            .telemetry_attempt_number
+            .map(|a| a.max(0) as u32)
+            .unwrap_or(0);
+        let trace_id = config
+            .telemetry_trace_id
+            .clone()
+            .or_else(|| Some(trace_ctx.trace_id.to_string()));
+
+        match &stream_res {
+            Ok((_, cost_usd)) => {
+                vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::ModelCall(
+                    vox_telemetry::ModelCallEvent {
+                        model: config.model.clone(),
+                        provider: config.provider.clone(),
+                        route_profile: None,
+                        selection_rationale: None,
+                        prompt_tokens: 0,
+                        completion_tokens: 0,
+                        cache_read_input_tokens: None,
+                        cache_creation_input_tokens: None,
+                        latency_ms,
+                        cost_usd: cost_usd.unwrap_or(0.0),
+                        cost_source: if cost_usd.is_some() {
+                            "provider_reported".to_string()
+                        } else {
+                            "estimated".to_string()
+                        },
+                        error_class: None,
+                        retry_attempt,
+                        task_id: trace_ctx.task_id,
+                        parent_task_id: trace_ctx.parent_task_id,
+                        trace_id,
+                        caller_agent_id: trace_ctx.caller_agent_id,
+                    }
+                ));
+            }
+            Err(e) => {
+                let (_, http_status, error_class) = super::chat::map_egress_error(e);
+                let norm_error =
+                    super::chat::normalize_taxonomy_error_class(error_class, http_status);
+                vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::ModelCall(
+                    vox_telemetry::ModelCallEvent {
+                        model: config.model.clone(),
+                        provider: config.provider.clone(),
+                        route_profile: None,
+                        selection_rationale: None,
+                        prompt_tokens: 0,
+                        completion_tokens: 0,
+                        cache_read_input_tokens: None,
+                        cache_creation_input_tokens: None,
+                        latency_ms,
+                        cost_usd: 0.0,
+                        cost_source: "none".to_string(),
+                        error_class: Some(norm_error.to_string()),
+                        retry_attempt,
+                        task_id: trace_ctx.task_id,
+                        parent_task_id: trace_ctx.parent_task_id,
+                        trace_id,
+                        caller_agent_id: trace_ctx.caller_agent_id,
+                    }
+                ));
+            }
+        }
+    }
+
+    let (inner, cost_usd) = stream_res.map_err(|e| super::chat::map_egress_error(&e).0)?;
+    // Map the core's structured error item type through `map_egress_error` so prefixes stay consistent.
+    let mapped = inner.map(|item| item.map_err(|e| super::chat::map_egress_error(&e).0));
+    Ok((Box::pin(mapped), cost_usd))
 }
 
 /// One streamed completion measured end to end (time to first token, tokens/sec, the served
@@ -107,9 +190,82 @@ pub async fn llm_stream_measured(
         tools: None,
         tool_choice: None,
     };
-    vox_llm_egress::stream_measured_once(&ereq, &wire_msgs, &params)
-        .await
-        .map_err(|e| e.to_string())
+    let stream_start = std::time::Instant::now();
+    let stream_res = vox_llm_egress::stream_measured_once(&ereq, &wire_msgs, &params).await;
+
+    if !config.telemetry_skip_interaction {
+        let trace_ctx = vox_telemetry::current_trace_ctx();
+        let retry_attempt = config
+            .telemetry_attempt_number
+            .map(|a| a.max(0) as u32)
+            .unwrap_or(0);
+        let trace_id = config
+            .telemetry_trace_id
+            .clone()
+            .or_else(|| Some(trace_ctx.trace_id.to_string()));
+
+        match &stream_res {
+            Ok(m) => {
+                vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::ModelCall(
+                    vox_telemetry::ModelCallEvent {
+                        model: m
+                            .served_model
+                            .clone()
+                            .unwrap_or_else(|| config.model.clone()),
+                        provider: config.provider.clone(),
+                        route_profile: None,
+                        selection_rationale: None,
+                        prompt_tokens: m.prompt_tokens,
+                        completion_tokens: m.completion_tokens,
+                        cache_read_input_tokens: None,
+                        cache_creation_input_tokens: None,
+                        latency_ms: m.latency_ms,
+                        cost_usd: m.cost_usd.unwrap_or(0.0),
+                        cost_source: if m.cost_usd.is_some() {
+                            "provider_reported".to_string()
+                        } else {
+                            "estimated".to_string()
+                        },
+                        error_class: None,
+                        retry_attempt,
+                        task_id: trace_ctx.task_id,
+                        parent_task_id: trace_ctx.parent_task_id,
+                        trace_id,
+                        caller_agent_id: trace_ctx.caller_agent_id,
+                    }
+                ));
+            }
+            Err(e) => {
+                let latency_ms = stream_start.elapsed().as_millis() as u64;
+                let (_, http_status, error_class) = super::chat::map_egress_error(e);
+                let norm_error =
+                    super::chat::normalize_taxonomy_error_class(error_class, http_status);
+                vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::ModelCall(
+                    vox_telemetry::ModelCallEvent {
+                        model: config.model.clone(),
+                        provider: config.provider.clone(),
+                        route_profile: None,
+                        selection_rationale: None,
+                        prompt_tokens: 0,
+                        completion_tokens: 0,
+                        cache_read_input_tokens: None,
+                        cache_creation_input_tokens: None,
+                        latency_ms,
+                        cost_usd: 0.0,
+                        cost_source: "none".to_string(),
+                        error_class: Some(norm_error.to_string()),
+                        retry_attempt,
+                        task_id: trace_ctx.task_id,
+                        parent_task_id: trace_ctx.parent_task_id,
+                        trace_id,
+                        caller_agent_id: trace_ctx.caller_agent_id,
+                    }
+                ));
+            }
+        }
+    }
+
+    stream_res.map_err(|e| super::chat::map_egress_error(&e).0)
 }
 
 type LlmStreamActivityFuture = Pin<
@@ -136,25 +292,47 @@ pub async fn llm_stream_activity(
     config: LlmConfig,
 ) -> ActivityResult<Pin<Box<dyn Stream<Item = Result<String, String>> + Send>>> {
     let activity_name = format!("llm_stream_{}_{}", config.provider, config.model);
+    let caller_skip = config.telemetry_skip_interaction;
+    let trace_id = config
+        .telemetry_trace_id
+        .clone()
+        .unwrap_or_else(|| vox_telemetry::current_trace_ctx().trace_id.to_string());
+    let attempt_counter = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let last_cost_usd = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let activity_start = std::time::Instant::now();
 
-    execute_activity(&activity_name, options, || {
+    let result = execute_activity(&activity_name, options, || {
         let messages = messages.clone();
-        let config = config.clone();
+        let mut inner_config = config.clone();
+        let trace_id = trace_id.clone();
+        let attempt_counter = attempt_counter.clone();
+        let last_cost_usd = last_cost_usd.clone();
 
         let fut = async move {
+            let attempt_num =
+                attempt_counter.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+            inner_config.telemetry_skip_interaction = true;
+            inner_config.telemetry_attempt_number = Some(attempt_num as i32);
+            inner_config.telemetry_trace_id = Some(trace_id);
+
             let start = std::time::Instant::now();
-            match llm_stream(messages, config.clone()).await {
-                Ok(stream) => {
+            match llm_stream_with_cost(messages, inner_config.clone()).await {
+                Ok((stream, cost_usd)) => {
+                    *last_cost_usd.lock().unwrap_or_else(|e| e.into_inner()) = cost_usd;
                     let latency = start.elapsed().as_millis() as i64;
-                    let _ =
-                        super::chat::record_telemetry_attempt(&config, "success", latency, None)
-                            .await;
+                    let _ = super::chat::record_telemetry_attempt(
+                        &inner_config,
+                        "success",
+                        latency,
+                        None,
+                    )
+                    .await;
                     Ok(stream)
                 }
                 Err(err_msg) => {
                     let latency = start.elapsed().as_millis() as i64;
                     let _ = super::chat::record_telemetry_attempt(
-                        &config,
+                        &inner_config,
                         "error",
                         latency,
                         Some("stream-connect-error"),
@@ -167,12 +345,15 @@ pub async fn llm_stream_activity(
                                 subsystem: "llm.stream".into(),
                                 error_class: "stream-connect-error".into(),
                                 http_status: None,
-                                retry_attempt: 0,
-                                retried: false,
-                                model: Some(config.model.clone()),
+                                retry_attempt: attempt_num.saturating_sub(1),
+                                retried: attempt_num > 1,
+                                model: Some(inner_config.model.clone()),
                                 provider: None,
                                 task_id: trace_ctx.task_id,
-                                trace_id: Some(trace_ctx.trace_id.to_string()),
+                                trace_id: inner_config
+                                    .telemetry_trace_id
+                                    .clone()
+                                    .or_else(|| Some(trace_ctx.trace_id.to_string())),
                             }
                         ));
                     }
@@ -185,7 +366,85 @@ pub async fn llm_stream_activity(
         let fut_typed: LlmStreamActivityFuture = Box::pin(fut);
         fut_typed
     })
-    .await
+    .await;
+
+    if !caller_skip {
+        let trace_ctx = vox_telemetry::current_trace_ctx();
+        let latency_ms = activity_start.elapsed().as_millis() as u64;
+        let attempts = attempt_counter.load(std::sync::atomic::Ordering::Relaxed);
+        let base_retry_attempt = attempts.saturating_sub(1);
+
+        match &result {
+            ActivityResult::Ok(_) => {
+                let cost_usd = *last_cost_usd.lock().unwrap_or_else(|e| e.into_inner());
+                vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::ModelCall(
+                    vox_telemetry::ModelCallEvent {
+                        model: config.model.clone(),
+                        provider: config.provider.clone(),
+                        route_profile: None,
+                        selection_rationale: None,
+                        prompt_tokens: 0,
+                        completion_tokens: 0,
+                        cache_read_input_tokens: None,
+                        cache_creation_input_tokens: None,
+                        latency_ms,
+                        cost_usd: cost_usd.unwrap_or(0.0),
+                        cost_source: if cost_usd.is_some() {
+                            "provider_reported".to_string()
+                        } else {
+                            "estimated".to_string()
+                        },
+                        error_class: None,
+                        retry_attempt: base_retry_attempt,
+                        task_id: trace_ctx.task_id,
+                        parent_task_id: trace_ctx.parent_task_id,
+                        trace_id: Some(trace_id),
+                        caller_agent_id: trace_ctx.caller_agent_id,
+                    }
+                ));
+            }
+            ActivityResult::Failed(act_err) => {
+                let (norm_error, retry_attempt) = match act_err {
+                    crate::ActivityError::Timeout(_) => ("timeout", base_retry_attempt),
+                    crate::ActivityError::RetriesExhausted {
+                        attempts: a,
+                        last_error,
+                    } => (
+                        super::chat::classify_error_message_for_taxonomy(last_error),
+                        a.saturating_sub(1),
+                    ),
+                    crate::ActivityError::ExecutionError(msg) => (
+                        super::chat::classify_error_message_for_taxonomy(msg),
+                        base_retry_attempt,
+                    ),
+                };
+                vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::ModelCall(
+                    vox_telemetry::ModelCallEvent {
+                        model: config.model.clone(),
+                        provider: config.provider.clone(),
+                        route_profile: None,
+                        selection_rationale: None,
+                        prompt_tokens: 0,
+                        completion_tokens: 0,
+                        cache_read_input_tokens: None,
+                        cache_creation_input_tokens: None,
+                        latency_ms,
+                        cost_usd: 0.0,
+                        cost_source: "none".to_string(),
+                        error_class: Some(norm_error.to_string()),
+                        retry_attempt,
+                        task_id: trace_ctx.task_id,
+                        parent_task_id: trace_ctx.parent_task_id,
+                        trace_id: Some(trace_id),
+                        caller_agent_id: trace_ctx.caller_agent_id,
+                    }
+                ));
+            }
+            ActivityResult::Cancelled => {}
+        }
+    }
+
+    result
 }
 
 /// Token + tool-call single-pass streaming implementation yielding [`vox_openai::sse::SseDeltaEvent`].
@@ -237,8 +496,8 @@ pub async fn llm_stream_events(
 
     let (inner, _cost_usd) = vox_llm_egress::stream_events_once(&ereq, &wire_msgs, &params)
         .await
-        .map_err(|e| e.to_string())?;
-    let mapped = inner.map(|item| item.map_err(|e| e.to_string()));
+        .map_err(|e| super::chat::map_egress_error(&e).0)?;
+    let mapped = inner.map(|item| item.map_err(|e| super::chat::map_egress_error(&e).0));
     Ok(Box::pin(mapped))
 }
 
@@ -405,5 +664,113 @@ mod tests {
             ActivityResult::Failed(e) => panic!("expected RetriesExhausted, got Failed({e:?})"),
             ActivityResult::Cancelled => panic!("expected Failed(RetriesExhausted), got Cancelled"),
         }
+    }
+
+    #[tokio::test]
+    async fn streaming_entrypoints_preserve_classified_error_prefixes() {
+        use wiremock::matchers::method;
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let cases: &[(u16, &str, &str)] = &[
+            (
+                404,
+                "model not found",
+                super::super::chat::MODEL_NOT_FOUND_PREFIX,
+            ),
+            (429, "rate limit", super::super::chat::RATE_LIMITED_PREFIX),
+            (
+                400,
+                "maximum context length is 4096 tokens",
+                super::super::chat::CONTEXT_EXCEEDED_PREFIX,
+            ),
+        ];
+
+        for &(status, body, expected_prefix) in cases {
+            let server = MockServer::start().await;
+            Mock::given(method("POST"))
+                .respond_with(ResponseTemplate::new(status).set_body_string(body))
+                .mount(&server)
+                .await;
+            let cfg = test_config("openrouter", format!("{}/chat/completions", server.uri()));
+
+            let err_stream = match llm_stream(vec![], cfg.clone()).await {
+                Err(e) => e,
+                Ok(_) => panic!("expected llm_stream Err for {status}"),
+            };
+            assert!(
+                err_stream.starts_with(expected_prefix),
+                "llm_stream expected prefix {expected_prefix:?}, got {err_stream:?}"
+            );
+
+            let err_measured = llm_stream_measured(vec![], cfg.clone())
+                .await
+                .expect_err("expected llm_stream_measured Err");
+            assert!(
+                err_measured.starts_with(expected_prefix),
+                "llm_stream_measured expected prefix {expected_prefix:?}, got {err_measured:?}"
+            );
+
+            let err_events = match llm_stream_events(vec![], cfg).await {
+                Err(e) => e,
+                Ok(_) => panic!("expected llm_stream_events Err for {status}"),
+            };
+            assert!(
+                err_events.starts_with(expected_prefix),
+                "llm_stream_events expected prefix {expected_prefix:?}, got {err_events:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn llm_stream_activity_emits_single_terminal_model_call_and_respects_skip() {
+        use wiremock::matchers::method;
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let rec = super::super::chat::test_telemetry_capture::shared_recorder();
+
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(502).set_body_string("upstream error"))
+            .up_to_n_times(1)
+            .mount(&server)
+            .await;
+        let sse = "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\ndata: [DONE]\n\n";
+        Mock::given(method("POST"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("content-type", "text/event-stream")
+                    .set_body_string(sse),
+            )
+            .mount(&server)
+            .await;
+
+        let trace_emit = "trace-stream-activity-emit";
+        let mut cfg = test_config("openrouter", format!("{}/chat/completions", server.uri()));
+        cfg.telemetry_skip_interaction = false;
+        cfg.telemetry_trace_id = Some(trace_emit.to_string());
+
+        let options = ActivityOptions::new()
+            .with_retries(1)
+            .with_initial_backoff(vox_config::timeouts::D_1MS);
+        let res = llm_stream_activity(&options, vec![], cfg).await;
+        assert!(matches!(res, ActivityResult::Ok(_)));
+
+        let calls = rec.model_calls_for_trace(trace_emit);
+        assert_eq!(
+            calls.len(),
+            1,
+            "inner retry failure must not emit duplicate ModelCall; expected 1 terminal event"
+        );
+        assert_eq!(calls[0].retry_attempt, 1);
+        assert!(calls[0].error_class.is_none());
+
+        // When `telemetry_skip_interaction = true`, zero ModelCall events are emitted.
+        let trace_skip = "trace-stream-activity-skip";
+        let mut skip_cfg = test_config("openrouter", format!("{}/chat/completions", server.uri()));
+        skip_cfg.telemetry_skip_interaction = true;
+        skip_cfg.telemetry_trace_id = Some(trace_skip.to_string());
+        let skip_res = llm_stream_activity(&options, vec![], skip_cfg).await;
+        assert!(matches!(skip_res, ActivityResult::Ok(_)));
+        assert!(rec.model_calls_for_trace(trace_skip).is_empty());
     }
 }

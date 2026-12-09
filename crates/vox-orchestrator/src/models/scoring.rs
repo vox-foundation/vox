@@ -221,7 +221,11 @@ pub(super) fn quality_score(m: &ModelSpec) -> f64 {
     )
 }
 
-/// The unscaled context-length + paid/free proxy used for a model with no benchmark.
+/// The unscaled context-length + paid/free + parameter-scale proxy used for a model with no benchmark.
+///
+/// Scales monotonically with `capabilities.param_count_b` around an `8.0B` neutral pivot
+/// (`0.8B < 2B < 4B < 9B < 27B`) so unbenchmarked sub-2B local models cannot tie or outscore
+/// larger local rungs or `Pro` cloud models on proxy quality alone.
 #[must_use]
 pub(super) fn proxy_quality(m: &ModelSpec) -> f64 {
     let token_component = (m.max_tokens as f64).log10().clamp(1.0, 7.0) / 7.0;
@@ -230,7 +234,15 @@ pub(super) fn proxy_quality(m: &ModelSpec) -> f64 {
     } else {
         QUALITY_PAID_COMPONENT
     };
-    (token_component * QUALITY_TOKEN_WEIGHT) + (paid_component * QUALITY_PAID_WEIGHT)
+    let base = (token_component * QUALITY_TOKEN_WEIGHT) + (paid_component * QUALITY_PAID_WEIGHT);
+    let param_delta = m
+        .capabilities
+        .param_count_b
+        .filter(|b| b.is_finite() && *b > 0.0)
+        .map_or(0.0, |b| {
+            ((f64::from(b) / 8.0).ln() * 0.08).clamp(-0.22, 0.16)
+        });
+    (base + param_delta).clamp(0.05, 1.0)
 }
 
 #[must_use]
@@ -535,6 +547,7 @@ pub fn auto_score_parts(
         CostPreference::Economy => {
             w.efficiency = w.efficiency.saturating_add(ECONOMY_EFFICIENCY_BONUS)
         }
+        CostPreference::Balanced => {}
         CostPreference::Performance => {
             w.precision = w.precision.saturating_add(PERFORMANCE_PRECISION_BONUS)
         }
@@ -600,12 +613,25 @@ pub fn auto_score_parts(
         .map(|s: &str| s.trim() == "true")
         .unwrap_or(false);
 
+    let has_verified_quality = m.capabilities.intelligence_index.is_some()
+        || matches!(
+            m.capabilities.quality_prior.as_ref().map(|p| &p.source),
+            Some(
+                super::spec::QualitySource::Measured { .. }
+                    | super::spec::QualitySource::Benchmark { .. }
+            )
+        );
+    let skip_unbenchmarked_balanced_local_bonus =
+        preference == CostPreference::Balanced && !has_verified_quality;
+
     #[cfg_attr(not(feature = "populi-transport"), allow(unused_mut))]
     let mut mens_bonus = if m.provider_type == crate::models::ProviderType::PopuliMesh {
         if prefer_mesh {
             0.8 // High bonus to strongly prefer mesh
         } else if *m.id == *"mens/vox-language-model" {
             0.25
+        } else if skip_unbenchmarked_balanced_local_bonus {
+            0.0
         } else {
             ZERO_COST_BASE_BONUS
         }
@@ -616,23 +642,11 @@ pub fn auto_score_parts(
             crate::models::ProviderType::Ollama | crate::models::ProviderType::VoxLocal
         )
     {
-        // Other local zero-cost providers (Ollama, VoxLocal) earn the same small
-        // base bonus PopuliMesh gets for being free. Hosted free endpoints do not:
-        // they already max the efficiency axis, and the bonus on top outranked
-        // measurably better paid models costing fractions of a cent. The mesh-only
-        // tiers above (0.8 prefer_mesh / 0.25 the mesh flagship) stay
-        // PopuliMesh-specific, since those reflect an explicit mesh-preference
-        // policy or a specific first-party model, not "any free model".
-        //
-        // Complexity-gated (not applied at/above COMPLEXITY_HIGH_CUTOFF): even
-        // with this bonus at zero, `efficiency_score`'s max-value-for-free
-        // behavior plus Ollama's optimistic default `latency_score` fallback
-        // already give local models a structural edge that a flat additive
-        // bonus would only worsen at high complexity. Restricting the bonus to
-        // low/mid complexity keeps it purely a "make local competitive when it
-        // plausibly should win" nudge, never a contributor to it winning hard
-        // tasks. See `free_local_model_does_not_win_high_complexity` below.
-        ZERO_COST_BASE_BONUS
+        if skip_unbenchmarked_balanced_local_bonus {
+            0.0
+        } else {
+            ZERO_COST_BASE_BONUS
+        }
     } else {
         0.0
     };
@@ -1356,6 +1370,88 @@ mod tests {
             high_boost > low_boost,
             "higher multi-benchmark prior + Flesch-Kincaid response quality EMA must increase scoreboard_feedback_boost ({high_boost} vs {low_boost})"
         );
+    }
+
+    #[test]
+    fn balanced_preference_keeps_neutral_weights_scales_param_count_and_withholds_unbenchmarked_local_bonus()
+     {
+        let local_for_b = |b: f32| {
+            let mut m = make_spec(ProviderType::Ollama, 0.0, true);
+            m.max_tokens = 32_768;
+            m.capabilities.param_count_b = Some(b);
+            m
+        };
+        let m_08 = local_for_b(0.8);
+        let m_2 = local_for_b(2.0);
+        let m_4 = local_for_b(4.0);
+        let m_9 = local_for_b(9.0);
+        let m_27 = local_for_b(27.0);
+
+        assert!(proxy_quality(&m_08) < proxy_quality(&m_2));
+        assert!(proxy_quality(&m_2) < proxy_quality(&m_4));
+        assert!(proxy_quality(&m_4) < proxy_quality(&m_9));
+        assert!(proxy_quality(&m_9) < proxy_quality(&m_27));
+
+        let _g = AxesOverrideGuard::set(AutoRoutingPriority {
+            efficiency: 33,
+            precision: 34,
+            latency: 33,
+            availability: 20,
+            balance: 5,
+            mobile: 0,
+        });
+        let p_08 = auto_score_parts(&m_08, 5, false, None, CostPreference::Balanced, None, None);
+        assert_eq!(p_08.efficiency.weight, 33);
+        assert_eq!(p_08.quality.weight, 34);
+        assert_eq!(
+            p_08.free_bonus, 0.0,
+            "unbenchmarked local model must not receive +0.10 zero-cost bonus under Balanced at complexity >= 4"
+        );
+
+        let p_4 = auto_score_parts(&m_4, 5, false, None, CostPreference::Balanced, None, None);
+        let p_9 = auto_score_parts(&m_9, 5, false, None, CostPreference::Balanced, None, None);
+        let p_27 = auto_score_parts(&m_27, 5, false, None, CostPreference::Balanced, None, None);
+        assert!(p_08.total < p_4.total && p_4.total < p_9.total && p_9.total < p_27.total);
+
+        let mut pro_cloud = make_spec(ProviderType::GoogleDirect, 0.00175, false);
+        pro_cloud.max_tokens = 128_000;
+        pro_cloud.capabilities.tier = crate::models::ModelTier::Pro;
+        pro_cloud.capabilities.intelligence_index = Some(54.0);
+        let p_pro = auto_score_parts(
+            &pro_cloud,
+            5,
+            false,
+            None,
+            CostPreference::Balanced,
+            None,
+            None,
+        );
+        assert!(
+            p_pro.total > p_08.total,
+            "Pro cloud model ({}) must outscore unbenchmarked 0.8B local ({}) under Balanced",
+            p_pro.total,
+            p_08.total
+        );
+
+        let mut measured_local = m_4.clone();
+        measured_local.capabilities.quality_prior = Some(crate::models::spec::QualityPrior {
+            value: 0.72,
+            source: crate::models::spec::QualitySource::Measured {
+                score: 0.75,
+                cases: 25,
+                prior: 0.60,
+            },
+        });
+        let p_measured = auto_score_parts(
+            &measured_local,
+            5,
+            false,
+            None,
+            CostPreference::Balanced,
+            None,
+            None,
+        );
+        assert_eq!(p_measured.free_bonus, ZERO_COST_BASE_BONUS);
     }
 }
 

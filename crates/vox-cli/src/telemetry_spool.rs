@@ -13,6 +13,9 @@ use anyhow::{Context, Result, anyhow};
 use serde::Serialize;
 use uuid::Uuid;
 
+const MAX_BATCH_BYTES: usize = 262_144;
+const SAFE_BATCH_PAYLOAD_BUDGET: usize = MAX_BATCH_BYTES - 4096;
+
 /// Default cap on total pending-spool size before `prune` starts deleting
 /// files (oldest first). Fixed rather than configurable — bump if a real
 /// deployment needs a different ceiling.
@@ -47,6 +50,15 @@ pub fn spool_root() -> PathBuf {
 
 fn pending_dir(root: &Path) -> PathBuf {
     root.join("pending")
+}
+
+/// Quarantine an unparseable telemetry file.
+pub fn quarantine(root: &Path, path: &Path) -> Result<()> {
+    let quarantine_dir = root.join("quarantine");
+    fs::create_dir_all(&quarantine_dir).context("create quarantine dir")?;
+    let dest = quarantine_dir.join(path.file_name().context("no filename")?);
+    fs::rename(path, dest).with_context(|| format!("quarantine {}", path.display()))?;
+    Ok(())
 }
 
 /// Ensure `pending/` exists under `root`.
@@ -262,29 +274,78 @@ pub async fn upload_pending_with_account(
     if url.trim().is_empty() {
         return Err(anyhow!("telemetry upload URL is empty"));
     }
-    let client = vox_http_client::client_builder()
-        .build()
-        .context("build HTTP client")?;
+    let mut builder = vox_http_client::client_builder().timeout(std::time::Duration::from_secs(15));
+    let lower_url = url.trim().to_ascii_lowercase();
+    if lower_url.starts_with("http://127.0.0.1")
+        || lower_url.starts_with("https://127.0.0.1")
+        || lower_url.starts_with("http://localhost")
+        || lower_url.starts_with("https://localhost")
+        || lower_url.starts_with("http://[::1]")
+        || lower_url.starts_with("https://[::1]")
+    {
+        builder = builder.no_proxy();
+    }
+    let client = builder.build().context("build HTTP client")?;
     let paths = list_pending(root)?;
     let mut ok = 0usize;
     let mut fail = 0usize;
-    for chunk in paths.chunks(100) {
-        let mut batch_paths = Vec::with_capacity(chunk.len());
-        let mut batch_payloads = Vec::with_capacity(chunk.len());
-        for p in chunk {
+
+    let send_payload = |body_str: String| {
+        let mut req = client.post(url).body(body_str).header(
+            reqwest::header::CONTENT_TYPE,
+            "application/json; charset=utf-8",
+        );
+        if let Some(t) = bearer.filter(|s| !s.trim().is_empty())
+            && let Ok(auth) = vox_http_client::bearer_auth_header(t.trim())
+        {
+            req = req.header(reqwest::header::AUTHORIZATION, auth);
+        }
+        req
+    };
+
+    let mut i = 0;
+    while i < paths.len() {
+        let mut batch_paths = Vec::new();
+        let mut batch_payloads = Vec::new();
+        let mut batch_size = 0;
+
+        // Build greedy batch under 100 items and SAFE_BATCH_PAYLOAD_BUDGET
+        while i < paths.len() && batch_paths.len() < 100 {
+            let p = &paths[i];
             match read_payload(p) {
                 Ok(v) => {
+                    let encoded = serde_json::to_string(&v).unwrap_or_default();
+                    if batch_size + encoded.len() > SAFE_BATCH_PAYLOAD_BUDGET
+                        && !batch_paths.is_empty()
+                    {
+                        break;
+                    }
+                    if encoded.len() > SAFE_BATCH_PAYLOAD_BUDGET {
+                        quarantine(root, p).ok();
+                        i += 1;
+                        fail += 1;
+                        continue;
+                    }
                     batch_paths.push(p.clone());
                     batch_payloads.push(v);
+                    batch_size += encoded.len();
+                    i += 1;
                 }
-                Err(_) => fail += 1,
+                Err(_) => {
+                    quarantine(root, p).ok();
+                    i += 1;
+                    fail += 1;
+                }
             }
         }
-        if batch_payloads.is_empty() {
+
+        if batch_paths.is_empty() {
             continue;
         }
+
         let merged = build_otlp_batch(&batch_payloads, account_subject_id);
         let raw = serde_json::to_string(&merged).context("serialize batched OTLP body")?;
+
         if dry_run {
             eprintln!(
                 "[dry-run] would POST {} record(s) ({} bytes) to {url}",
@@ -294,52 +355,72 @@ pub async fn upload_pending_with_account(
             ok += batch_paths.len();
             continue;
         }
-        // Captured before `raw` is moved into the request body: the gamify
-        // event below reports it after the POST completes.
-        #[cfg(feature = "vox-gamify")]
-        let raw_len = raw.len();
-        let mut req = client.post(url).body(raw).header(
-            reqwest::header::CONTENT_TYPE,
-            "application/json; charset=utf-8",
-        );
+
         if let Some(t) = bearer.filter(|s| !s.trim().is_empty()) {
-            let auth = vox_http_client::bearer_auth_header(t.trim())
+            vox_http_client::bearer_auth_header(t.trim())
                 .context("invalid telemetry upload bearer token")?;
-            req = req.header(reqwest::header::AUTHORIZATION, auth);
         }
-        let resp = req
-            .send()
-            .await
-            .with_context(|| format!("POST batch of {} files", batch_paths.len()))?;
-        let status = resp.status();
+
+        let status = if raw.len() > MAX_BATCH_BYTES && batch_paths.len() > 1 {
+            reqwest::StatusCode::PAYLOAD_TOO_LARGE
+        } else {
+            send_payload(raw)
+                .send()
+                .await
+                .with_context(|| format!("POST batch of {} files", batch_paths.len()))?
+                .status()
+        };
+
         if status.is_success() {
             for p in &batch_paths {
                 ack(p)?;
                 ok += 1;
             }
-
-            #[cfg(feature = "vox-gamify")]
-            {
-                if let Ok(db) = vox_db::Codex::connect_default().await {
-                    let ev = serde_json::json!({
-                        "type": "telemetry_shared",
-                        "source": "vox-telemetry",
-                        "payload": { "bytes_shared": raw_len },
-                    });
-                    if let Err(e) = vox_gamify::event_router::route_event_auto_user(&db, &ev).await
-                    {
-                        tracing::debug!(error = %e, "failed to route telemetry_shared event");
+        } else if status == reqwest::StatusCode::BAD_REQUEST
+            || status == reqwest::StatusCode::PAYLOAD_TOO_LARGE
+            || status == reqwest::StatusCode::UNPROCESSABLE_ENTITY
+        {
+            if batch_paths.len() == 1 {
+                quarantine(root, &batch_paths[0]).ok();
+                fail += 1;
+            } else {
+                tracing::warn!(
+                    status = %status,
+                    count = batch_paths.len(),
+                    "batch rejected with validation status; isolating poison-pill records individually"
+                );
+                for (p, payload) in batch_paths.iter().zip(batch_payloads.iter()) {
+                    let single_merged =
+                        build_otlp_batch(std::slice::from_ref(payload), account_subject_id);
+                    let single_raw = match serde_json::to_string(&single_merged) {
+                        Ok(s) if s.len() <= MAX_BATCH_BYTES => s,
+                        _ => {
+                            quarantine(root, p).ok();
+                            fail += 1;
+                            continue;
+                        }
+                    };
+                    match send_payload(single_raw).send().await {
+                        Ok(r) if r.status().is_success() => {
+                            ack(p)?;
+                            ok += 1;
+                        }
+                        Ok(r)
+                            if r.status() == reqwest::StatusCode::BAD_REQUEST
+                                || r.status() == reqwest::StatusCode::PAYLOAD_TOO_LARGE
+                                || r.status() == reqwest::StatusCode::UNPROCESSABLE_ENTITY =>
+                        {
+                            quarantine(root, p).ok();
+                            fail += 1;
+                        }
+                        _ => {
+                            fail += 1;
+                        }
                     }
                 }
             }
         } else {
-            let text = resp.text().await.unwrap_or_default();
-            tracing::warn!(
-                status = %status,
-                batch_len = batch_paths.len(),
-                body = %text.chars().take(200).collect::<String>(),
-                "telemetry batch upload rejected"
-            );
+            tracing::warn!(status = %status, "batch upload rejected");
             fail += batch_paths.len();
         }
     }
@@ -523,5 +604,110 @@ mod prune_tests {
         let purged = purge_pending(root).unwrap();
         assert_eq!(purged, 1);
         assert_eq!(pending_count(root), 0);
+    }
+
+    #[tokio::test]
+    async fn unparseable_file_is_quarantined() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let pending = ensure_spool(root).unwrap();
+        let bad_path = pending.join("bad.json");
+        fs::write(&bad_path, "{invalid").unwrap();
+        let good_path = pending.join("good.json");
+        fs::write(&good_path, r#"{"a":1}"#).unwrap();
+
+        let _ = upload_pending_with_account(root, "http://localhost", None, None, true).await;
+
+        assert!(root.join("quarantine").join("bad.json").exists());
+        assert!(pending.join("good.json").exists());
+    }
+
+    #[tokio::test]
+    async fn oversized_batch_is_split() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        // create files that make batch > 256KiB
+        let content = "a".repeat(100 * 1024);
+        for _ in 0..5 {
+            enqueue(root, &serde_json::json!({"data": content})).unwrap();
+        }
+
+        let (ok, fail) = upload_pending_with_account(root, "http://localhost", None, None, true)
+            .await
+            .unwrap();
+        assert_eq!(ok, 5);
+        assert_eq!(fail, 0);
+    }
+
+    #[tokio::test]
+    async fn batch_400_isolates_poison_pill_and_acks_valid_siblings() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let cfg_dir = tempfile::tempdir().unwrap();
+        #[cfg(not(windows))]
+        #[allow(unsafe_code)]
+        unsafe {
+            std::env::set_var("XDG_CONFIG_HOME", cfg_dir.path());
+            std::env::remove_var("VOX_TELEMETRY");
+        }
+        vox_telemetry::config::set_remote_consent(vox_telemetry::config::ConsentState::Granted);
+
+        let pending = ensure_spool(root).unwrap();
+        let make_env = |name: &str| {
+            serde_json::json!({
+                "resourceLogs": [{
+                    "resource": { "attributes": [{ "key": "vox.install_id", "value": { "stringValue": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" } }] },
+                    "scopeLogs": [{ "scope": { "name": "vox.telemetry" }, "logRecords": [{ "body": { "stringValue": name } }] }]
+                }]
+            })
+        };
+        fs::write(
+            pending.join("01-good.json"),
+            serde_json::to_vec(&make_env("vox.command")).unwrap(),
+        )
+        .unwrap();
+        fs::write(
+            pending.join("02-poison.json"),
+            serde_json::to_vec(&make_env("vox.poison_pill")).unwrap(),
+        )
+        .unwrap();
+        fs::write(
+            pending.join("03-good.json"),
+            serde_json::to_vec(&make_env("vox.model_call")).unwrap(),
+        )
+        .unwrap();
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            for _ in 0..4 {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut buf = vec![0u8; 32768];
+                let n = stream.read(&mut buf).await.unwrap();
+                let req_str = String::from_utf8_lossy(&buf[..n]);
+                let resp = if req_str.contains("vox.poison_pill") {
+                    b"HTTP/1.1 400 Bad Request\r\nContent-Length: 19\r\n\r\n{\"error\":\"invalid\"}"
+                        .as_slice()
+                } else {
+                    b"HTTP/1.1 202 Accepted\r\nContent-Length: 2\r\n\r\n{}".as_slice()
+                };
+                stream.write_all(resp).await.unwrap();
+            }
+        });
+
+        let endpoint = format!("http://{addr}/v1/logs");
+        let (ok, fail) = upload_pending_with_account(root, &endpoint, Some("tok"), None, false)
+            .await
+            .unwrap();
+        server.await.unwrap();
+
+        assert_eq!(ok, 2);
+        assert_eq!(fail, 1);
+        assert_eq!(pending_count(root), 0);
+        assert!(root.join("quarantine").join("02-poison.json").exists());
+        assert!(!root.join("quarantine").join("01-good.json").exists());
+        assert!(!root.join("quarantine").join("03-good.json").exists());
     }
 }

@@ -14,14 +14,15 @@ default = []
 # `remote` adds ONLY the async uploader (the compile-out unit). We hand-encode the OTLP/HTTP
 # logs JSON envelope, so NO `opentelemetry*` SDK deps are needed here (they are traces-only in
 # the workspace pin and dragging the `logs` feature in would be a workspace-global change).
-remote = ["dep:reqwest", "dep:governor", "dep:tokio"]
+remote = ["dep:reqwest", "dep:governor", "dep:tokio", "dep:rustls-pemfile"]
 
 [dependencies]
 vox-telemetry = { workspace = true }
+vox-crypto = { path = "../vox-crypto" }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-sha2 = { workspace = true }
 reqwest = { workspace = true, optional = true }
+rustls-pemfile = { workspace = true, optional = true }
 governor = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true }
 workspace-hack = { version = "0.6", path = "../workspace-hack" }

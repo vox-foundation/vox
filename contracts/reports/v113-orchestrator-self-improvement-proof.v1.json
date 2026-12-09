@@ -1,0 +1,86 @@
+{
+  "x-vox-version": 1,
+  "milestone": "v11.3",
+  "workstream": "orchestrator-self-improvement-v113",
+  "verified_at_utc": "2026-12-09T05:35:00Z",
+  "requirements_satisfied": 20,
+  "requirements_total": 20,
+  "phases_completed": [635, 636, 637, 638, 639],
+  "unit_and_integration_tests": {
+    "total_passed": 819,
+    "total_failed": 0,
+    "suites": {
+      "vox_config_lib_and_cross_module": 153,
+      "vox_llm_egress_lib": 46,
+      "vox_db_ops_agents": 6,
+      "vox_actor_runtime_llm": 39,
+      "vox_gamify_ai": 24,
+      "vox_orchestrator_models_socrates_daemon_resolve": 392,
+      "vox_orchestrator_mcp_llm_bridge_and_gui_models": 130,
+      "vox_cli_research_chat_and_explain": 29
+    }
+  },
+  "maintainability_metrics": {
+    "models_select_rs_loc_before": 3484,
+    "models_select_rs_loc_after": 1589,
+    "models_select_rs_loc_budget": 1600,
+    "fan_in_deltas": {
+      "vox_config": 0,
+      "vox_secrets": 0,
+      "vox_http_client": 0
+    },
+    "single_selection_funnel": "select(), select_with_telemetry(), select_via_scorer_public(), registry_model_resolve, and MCP free_tier_latency_critical / FIM delegate through canonical models::select::decide()",
+    "socrates_unification": "crates/vox-orchestrator/src/socrates_verdict.rs (SocratesEscalationVerdict)"
+  },
+  "live_e2e_proofs": {
+    "dogfood_long_vox_path_review": {
+      "command": "vox chat --model anthropic/claude-sonnet-4.6 --budget-usd 0.08 < doubt-orchestrator-v12-prompt.md",
+      "elapsed_seconds": 88.77,
+      "prompt_tokens": 2086,
+      "completion_tokens": 3922,
+      "cost_usd": 0.06509,
+      "mid_json_30s_truncation": false,
+      "vox_dir_compiler_hijack_triggered": false,
+      "facade_model_call_otlp_spooled": true
+    },
+    "runtime_1hop_404_failover": {
+      "command": "vox chat --model google-direct/gemini-2.5-flash --budget-usd 0.02 \"Reply with the single word OK\"",
+      "initial_http_status": 404,
+      "tombstone_recorded": "google-direct/gemini-2.5-flash",
+      "extracted_replacement_hint": "gemini-3.5-flash-lite",
+      "reroute_hops_used": 1,
+      "max_404_reroute_hops": 1,
+      "failover_selected_model": "google-direct/gemini-3.5-flash-lite",
+      "reply": "OK",
+      "cost_usd": 0.00028
+    },
+    "thinking_budget_short_max_tokens_bench": {
+      "command": "vox model bench --max-usd 0.03 --suites chat --repeats 1 --model google-direct/gemini-4-carbon --model google-direct/gemini-flash-latest",
+      "total_spend_usd": 0.0012,
+      "gemini_4_carbon_pass_rate": 1.0,
+      "gemini_4_carbon_cases": "2/2",
+      "gemini_flash_latest_pass_rate": 1.0,
+      "gemini_flash_latest_cases": "2/2",
+      "error_rate": 0.0
+    },
+    "helios_telemetry_and_bundle_closure": {
+      "endpoint": "https://vox-telemetry.178-156-212-19.sslip.io",
+      "otlp_events_uploaded": 35,
+      "bundle_status": "SYNCED & VERIFIED",
+      "bundle_version": "2026.12.09.1",
+      "bundle_scope": "OperatorFleet",
+      "signer_public_key_hex": "da5d05167c1ceef579ceafd7f2076aceb8287b48e4e1ad64bffcf15eeed40535",
+      "model_routing_priors_count": 20,
+      "model_bench_spoke_priors_count": 12,
+      "explain_preserved_bundle_priors_verified": true,
+      "offline_direct_pricing_enrichment_verified": "google-direct/gemini-flash-latest cost_per_1k=$0.00375"
+    }
+  },
+  "ci_and_governance_gates": {
+    "secret_env_guard": "OK",
+    "secrets_parity": "OK",
+    "cross_repo_parity": "OK (4/4 repos, 58 shared contracts)",
+    "vox_doc_pipeline_lint": "OK (0 hard errors)",
+    "vox_audit_arch_v113_delta": "0 violations, 0 fan-in increases"
+  }
+}

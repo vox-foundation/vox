@@ -65,8 +65,13 @@ impl ModelRegistry {
                 == Some(crate::models::autonomic::ModelConfidence::Shadowed)
         };
         let exclude_elite = excludes_elite(clutch);
+        let force_free = matches!(clutch, ClutchProfile::Free);
         let preferred = self.rank_task_with_filter(task, preference, |m| {
-            if exclude_elite && m.capabilities.tier == ModelTier::Elite {
+            if !self.operational_status(&m.id).is_routable() {
+                Some(Exclusion::Filtered)
+            } else if force_free && !m.is_free {
+                Some(Exclusion::NotFree)
+            } else if exclude_elite && m.capabilities.tier == ModelTier::Elite {
                 Some(Exclusion::FlagshipExcludedByMode)
             } else if !key_ok(&m.provider_type) {
                 Some(Exclusion::NoProviderKey)
@@ -87,7 +92,11 @@ impl ModelRegistry {
             return None;
         }
         let fallback = self.rank_task_with_filter(task, preference, |m| {
-            if !key_ok(&m.provider_type) {
+            if !self.operational_status(&m.id).is_routable() {
+                Some(Exclusion::Filtered)
+            } else if force_free && !m.is_free {
+                Some(Exclusion::NotFree)
+            } else if !key_ok(&m.provider_type) {
                 Some(Exclusion::NoProviderKey)
             } else if failed_bench(m) {
                 Some(Exclusion::FailedBenchmark)
@@ -114,6 +123,50 @@ impl ModelRegistry {
         self.best_for_task_in_mode_keyed(task, preference, clutch, &selection_key_available, |m| {
             gate.exclusion(m)
         })
+    }
+
+    /// Build a canonical [`crate::models::select::ModelSelectionRequest`] for `clutch` and `task`,
+    /// wiring `clutch: Some(clutch)` and `force_free_pool: matches!(clutch, ClutchProfile::Free)`
+    /// into [`crate::models::select::decide`] (`MODE-01`, `MODE-02`).
+    #[must_use]
+    pub fn request_for_mode(
+        task: &RoutingTask,
+        clutch: ClutchProfile,
+    ) -> crate::models::select::ModelSelectionRequest {
+        let resolved = clutch.resolve();
+        let (cost, responsiveness, intelligence) = resolved.axes;
+        let mut intent = crate::models::select::SelectionIntent::for_task(task.category);
+        intent.complexity = task.complexity;
+        intent.context_fill_ratio = task.context_fill_ratio;
+        intent.allow_free_in_performance_mode = matches!(clutch, ClutchProfile::Free);
+        if resolved.force_free_pool {
+            intent.max_cost_usd_per_call = Some(0.0);
+        }
+        intent.axes = crate::models::select::SelectionAxes {
+            cost,
+            responsiveness,
+            intelligence,
+        };
+        crate::models::select::ModelSelectionRequest {
+            intent,
+            required_capabilities: Vec::new(),
+            candidate_scope: crate::models::select::CandidateScope::AllProviders,
+            clutch: Some(clutch),
+            force_free_pool: matches!(clutch, ClutchProfile::Free) || resolved.force_free_pool,
+            requires_fim: false,
+            latency_critical: false,
+        }
+    }
+
+    /// Canonical `decide()` selection for a task under an explicit [`ClutchProfile`].
+    #[must_use]
+    pub fn select_for_mode(
+        &self,
+        task: &RoutingTask,
+        clutch: ClutchProfile,
+    ) -> Option<crate::models::select::ModelSelectionDecision> {
+        let req = Self::request_for_mode(task, clutch);
+        crate::models::select::decide(&req, self)
     }
 }
 

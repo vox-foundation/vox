@@ -8,6 +8,25 @@ pub const MAX_OTLP_BATCH_RECORDS: usize = 100;
 /// Maximum serialized byte size of a single OTLP/HTTP POST batch (`256 KiB`).
 pub const MAX_OTLP_BATCH_BYTES: usize = 256 * 1024;
 
+/// Extracts `reqwest::Certificate` instances from PEM-encoded bytes.
+///
+/// Skips invalid PEM items or malformed certificates cleanly.
+pub fn extract_root_certificates(pem_bytes: &[u8]) -> Vec<reqwest::Certificate> {
+    let mut reader = std::io::BufReader::new(pem_bytes);
+    let mut certificates = Vec::new();
+    for item in rustls_pemfile::certs(&mut reader) {
+        match item {
+            Ok(der) => {
+                if let Ok(cert) = reqwest::Certificate::from_der(der.as_ref()) {
+                    certificates.push(cert);
+                }
+            }
+            Err(_) => {}
+        }
+    }
+    certificates
+}
+
 /// Async OTLP/HTTP uploader (feature `remote` only).
 ///
 /// Reads pending clean spool records and POSTs them to the central OTLP endpoint
@@ -58,11 +77,34 @@ pub async fn upload_pending_otlp_with_auth(
     }
 
     // drift-allow(reqwest-bypass): feature-gated OTLP exporter avoids vox-http-client crate edge
-    let client = reqwest::Client::builder()
+    let mut builder = reqwest::Client::builder()
         // drift-allow(timeout-literal): bounded OTLP telemetry batch upload timeout
-        .timeout(std::time::Duration::from_secs(10))
-        .build()
-        .map_err(std::io::Error::other)?;
+        .timeout(std::time::Duration::from_secs(10));
+
+    let lower_ep = endpoint.to_ascii_lowercase();
+    if lower_ep.starts_with("http://127.0.0.1")
+        || lower_ep.starts_with("https://127.0.0.1")
+        || lower_ep.starts_with("http://localhost")
+        || lower_ep.starts_with("https://localhost")
+        || lower_ep.starts_with("http://[::1]")
+        || lower_ep.starts_with("https://[::1]")
+    {
+        builder = builder.no_proxy();
+    }
+
+    if let Some(path) =
+        std::env::var_os("SSL_CERT_FILE").or_else(|| std::env::var_os("CURL_CA_BUNDLE"))
+    {
+        if !path.is_empty() {
+            if let Ok(bytes) = fs::read(&path) {
+                for cert in extract_root_certificates(&bytes) {
+                    builder = builder.add_root_certificate(cert);
+                }
+            }
+        }
+    }
+
+    let client = builder.build().map_err(std::io::Error::other)?;
 
     let mut uploaded = 0usize;
     for chunk in paths.chunks(MAX_OTLP_BATCH_RECORDS) {
@@ -161,5 +203,53 @@ mod tests {
             .unwrap();
         assert_eq!(n, 0);
         assert!(bad.exists() && other.exists());
+    }
+
+    const TEST_CERT_PEM: &str = r#"-----BEGIN CERTIFICATE-----
+MIIC6DCCAdCgAwIBAgIUQMBwaUsSteuSclpl0pFGvnsJT6cwDQYJKoZIhvcNAQEL
+BQAwFDESMBAGA1UEAwwJVm94VGVzdENBMB4XDTI2MTIwODIyMTMyNloXDTI3MTIw
+ODIyMTMyNlowFDESMBAGA1UEAwwJVm94VGVzdENBMIIBIjANBgkqhkiG9w0BAQEF
+AAOCAQ8AMIIBCgKCAQEA1uTtO8zEiN1LUKREq8xlcb2I+eIdFvOtH4z3JzjOtUYQ
+X2jC9BzfN4EzWZsUQm2xI2IEaPW5MECnpry0gMVNo9TpORRgSDtpWWBC6eyWNwV3
+SHIwGiPyL6IQJcWYodXQJTIhkjSN7BWtte5ZVpAHyNGqtu6EjKmSpOFuY4v+2ewd
+mJ++oAqGXw6M3njHAw0kNQJUGY9JU8n7cLabMSdcmI2uZHWkr+ZvG6b2UURXnfV3
+8E0mNyOXDWPa0rVxPY82MW+jcsnnFG+rmCsWbgH2P6LgWjDo35loB6GSJ4o+wzar
+OLG67NSNqiFjW6CAXR2BX9lz1fvP+jtLJTxZdW3mmwIDAQABozIwMDAdBgNVHQ4E
+FgQU0W4l4KIQNrVX2bT/q5UWh6Ooqf8wDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG
+9w0BAQsFAAOCAQEAfww/Pd1AwSHfvPCgWhVI4PtnQG+QOivrOsIO+8ywej+XsOKo
+rNYapkemoBk5kuZAgboJlQuRTOAKamvq6uXmdKboZ/75d4c+cCHYFlk5g6pSaSMY
+Tr01qIKxqfutYGmneLlKR72L+mBL0hFzPsLezQKmLPchW5LInIDhRvQTWcrUHbZO
+m2PaQTc3Ct1I+/FmxZqJqcaTjbCRsWaCHjkt0rzbYipWWK9ARyzEPdZnHtPieRIe
+yPsgdxjoY4FFC5NlMNfiKtVfUomrM1x4Gk7qeeNC3PQca7IjNAd6CFAw1h6oLMoR
+7N0DJhiwisXYK2V0FNg+xofFjSHvotQZHC9RgA==
+-----END CERTIFICATE-----
+"#;
+
+    #[test]
+    fn parse_multi_cert_pem_with_malformed_block_extracts_valid_cert() {
+        let multi_pem = format!(
+            "{}\n-----BEGIN CERTIFICATE-----\nINVALID_BASE64_DATA\n-----END CERTIFICATE-----\n{}",
+            TEST_CERT_PEM, TEST_CERT_PEM
+        );
+        let certs = extract_root_certificates(multi_pem.as_bytes());
+        assert_eq!(certs.len(), 2);
+    }
+
+    #[tokio::test]
+    #[allow(unsafe_code)]
+    async fn missing_or_unreadable_ssl_cert_file_degrades_cleanly() {
+        let prev = std::env::var_os("SSL_CERT_FILE");
+        unsafe {
+            std::env::set_var("SSL_CERT_FILE", "/nonexistent/path/to/ca.pem");
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let res = upload_pending_otlp(dir.path(), "http://127.0.0.1:9/v1/logs").await;
+        unsafe {
+            match prev {
+                Some(v) => std::env::set_var("SSL_CERT_FILE", v),
+                None => std::env::remove_var("SSL_CERT_FILE"),
+            }
+        }
+        assert!(res.is_ok());
     }
 }

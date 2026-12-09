@@ -65,6 +65,12 @@ pub(crate) fn build_selection_request(
         intent,
         required_capabilities,
         candidate_scope: CandidateScope::AllProviders,
+        clutch,
+        force_free_pool: clutch.is_some_and(|c| {
+            matches!(c, vox_orchestrator::mode::ClutchProfile::Free) || c.resolve().force_free_pool
+        }),
+        requires_fim: false,
+        latency_critical: false,
     }
 }
 
@@ -446,8 +452,17 @@ fn resolve_mcp_chat_model_sync_inner(
         vox_orchestrator::sync_lock::rw_read(&*config_handle).cost_preference
     };
     let task = res.task_category;
-    let vox_local_route_preferred =
-        !res.exclude_local_http && VOX_LOCAL_PREFERRED_TASKS.contains(&task);
+    let explicit_non_free_clutch = matches!(
+        res.clutch,
+        Some(
+            vox_orchestrator::mode::ClutchProfile::Efficiency
+                | vox_orchestrator::mode::ClutchProfile::Balanced
+                | vox_orchestrator::mode::ClutchProfile::Genius
+        )
+    );
+    let vox_local_route_preferred = !res.exclude_local_http
+        && !explicit_non_free_clutch
+        && VOX_LOCAL_PREFERRED_TASKS.contains(&task);
 
     // Chat role pin (Task 13): VOX_MODEL_FORCE_CHAT, then VOX_MODEL_FORCE. A
     // research-role pin never reaches chat.
@@ -521,35 +536,89 @@ fn resolve_mcp_chat_model_sync_inner(
         }
     }
 
-    if res.free_tier_latency_critical {
-        // Route latency-critical free selection through the FreeTierRouter
-        // (ModelTier::Fast bonus + vision/JSON/FIM hard-constraints) instead of
-        // the registry's max_tokens sort. `accept` re-applies the local-Ollama /
-        // routing-profile gating the router does not know about.
-        let free = registry.free_models();
-        if let Some((m, rationale)) = super::free_tier_adapter::route_free_tier_latency(
-            &free,
-            &res,
-            &required_capabilities,
-            |m| caps_ok(m) && mcp_local_model_allowed(m) && routing_allows(m),
-        ) {
-            tracing::info!(
-                model_id = %m.id,
-                provider = ?m.provider_type,
-                rationale,
-                route = "free-tier:latency-critical",
-                "MCP free-tier model selected via FreeTierRouter"
-            );
-            *rationale_out = Some(rationale.to_string());
-            let m = enforce_free_tier_if_needed(&registry, &res, m)?;
-            return Ok((m.clone(), m.is_free));
-        }
-        if res.allow_cheapest_fallback {
-            if let Some(m) = registry.cheapest_free_with_filter(|m| {
-                caps_ok(m) && mcp_local_model_allowed(m) && routing_allows(m)
-            }) {
-                let m = enforce_free_tier_if_needed(&registry, &res, m.clone())?;
+    if res.free_tier_latency_critical || res.free_tier_fill_in_middle {
+        // FUNNEL-02: Route latency-critical / FIM free-tier turns through canonical
+        // `models::select::decide()` using first-class `latency_critical` + `requires_fim`
+        // request hints, falling back to pure `FreeTierRouter` only for synthetic keyless
+        // test fixtures where `decide()`'s live Clavis key-guard filters every provider.
+        let mut free_req = build_selection_request(
+            res.task_category,
+            res.complexity,
+            false,
+            false,
+            vox_orchestrator::config::CostPreference::Economy,
+            required_capabilities.clone(),
+            Some(vox_orchestrator::mode::ClutchProfile::Free),
+            res.risk,
+            res.context_fill_ratio,
+        )
+        .with_latency_critical(res.free_tier_latency_critical)
+        .with_fim(res.free_tier_fill_in_middle);
+        free_req.force_free_pool = true;
+
+        let has_fast_free_peer = res.free_tier_latency_critical
+            && registry.free_models().into_iter().any(|m| {
+                m.capabilities.tier == vox_orchestrator::models::ModelTier::Fast
+                    && caps_ok(&m)
+                    && mcp_local_model_allowed(&m)
+                    && routing_allows(&m)
+            });
+
+        if let Some(decision) = vox_orchestrator::models::select::decide(&free_req, &registry) {
+            let m = decision.outcome.model_spec;
+            let tier_ok = !has_fast_free_peer
+                || m.capabilities.tier == vox_orchestrator::models::ModelTier::Fast;
+            if m.is_free
+                && tier_ok
+                && caps_ok(&m)
+                && mcp_local_model_allowed(&m)
+                && routing_allows(&m)
+            {
+                let rationale = format!(
+                    "decide(free, latency_critical={}, fim={}): {:?}",
+                    res.free_tier_latency_critical,
+                    res.free_tier_fill_in_middle,
+                    decision.outcome.reason
+                );
+                tracing::info!(
+                    model_id = %m.id,
+                    provider = ?m.provider_type,
+                    rationale = %rationale,
+                    route = "free-tier:decide",
+                    "MCP free-tier model selected via canonical decide()"
+                );
+                *rationale_out = Some(rationale);
+                let m = enforce_free_tier_if_needed(&registry, &res, m)?;
                 return Ok((m.clone(), m.is_free));
+            }
+        }
+
+        if res.free_tier_latency_critical {
+            let free = registry.free_models();
+            if let Some((m, rationale)) = super::free_tier_adapter::route_free_tier_latency(
+                &free,
+                &res,
+                &required_capabilities,
+                |m| caps_ok(m) && mcp_local_model_allowed(m) && routing_allows(m),
+            ) {
+                tracing::info!(
+                    model_id = %m.id,
+                    provider = ?m.provider_type,
+                    rationale,
+                    route = "free-tier:latency-critical",
+                    "MCP free-tier model selected via FreeTierRouter fallback"
+                );
+                *rationale_out = Some(rationale.to_string());
+                let m = enforce_free_tier_if_needed(&registry, &res, m)?;
+                return Ok((m.clone(), m.is_free));
+            }
+            if res.allow_cheapest_fallback {
+                if let Some(m) = registry.cheapest_free_with_filter(|m| {
+                    caps_ok(m) && mcp_local_model_allowed(m) && routing_allows(m)
+                }) {
+                    let m = enforce_free_tier_if_needed(&registry, &res, m.clone())?;
+                    return Ok((m.clone(), m.is_free));
+                }
             }
         }
     }
@@ -561,7 +630,7 @@ fn resolve_mcp_chat_model_sync_inner(
             .into_iter()
             .filter(|m| !res.enforce_free_tier_only || m.is_free)
             .filter(|m| caps_ok(m))
-            .filter(|m| matches!(m.provider_type, ProviderType::VoxLocal))
+            .filter(|m| m.provider_type == ProviderType::VoxLocal)
             .filter(mcp_local_model_allowed)
             .filter(|m| routing_allows(m))
             .max_by(|a, b| a.max_tokens.cmp(&b.max_tokens))
@@ -603,7 +672,13 @@ fn resolve_mcp_chat_model_sync_inner(
     if let Some(decision) = decide(&req, &registry) {
         let mut m = decision.outcome.model_spec.clone();
         if caps_ok(&m) && mcp_local_model_allowed(&m) && routing_allows(&m) {
-            m = apply_gemini_policy(&registry, m, false);
+            let preserve_native_google_direct = m.provider_type == ProviderType::GoogleDirect
+                && vox_orchestrator::models::key_guard::inference_wire_for(
+                    &ProviderType::GoogleDirect,
+                ) == Some(vox_orchestrator::models::key_guard::InferenceWire::Native);
+            if !preserve_native_google_direct {
+                m = apply_gemini_policy(&registry, m, false);
+            }
             let m = enforce_free_tier_if_needed(&registry, &res, m)?;
             *rationale_out = Some(decision.outcome.reason.to_string());
             return Ok((m.clone(), m.is_free));
@@ -828,9 +903,9 @@ mod tests {
     }
 
     #[test]
-    fn low_risk_overrides_cheap_clutch_toward_intelligence() {
-        // Free clutch is cost-first, but Low risk's ModelLean::Intelligence must
-        // override toward intelligence-weighted axes.
+    fn low_risk_preserves_cheap_clutch_axes() {
+        // RiskPosture governs grounding/Socrates/approval gates, never silently
+        // overrides Free/Efficiency/Balanced clutch axes into Genius spend (`MODE-02`).
         let req = build_selection_request(
             TaskCategory::CodeGen,
             3,
@@ -842,7 +917,116 @@ mod tests {
             Some(vox_orchestrator::mode::RiskPosture::Low),
             None,
         );
-        assert_eq!(req.intent.axes, SelectionAxes::QUALITY_FIRST);
+        assert_eq!(req.intent.axes, SelectionAxes::COST_FIRST);
+        assert_eq!(
+            req.clutch,
+            Some(vox_orchestrator::mode::ClutchProfile::Free)
+        );
+        assert!(req.force_free_pool);
+    }
+
+    #[test]
+    fn google_direct_selection_preserved_when_native_gemini_wire_is_active() {
+        use vox_orchestrator::models::spec::PricingSource;
+        use vox_orchestrator::models::{
+            ModelCapabilities, ModelRegistry, ModelSpec, ModelTier, ProviderType,
+        };
+
+        let _guard = crate::chat_tools::chat::agent_loop::CHAT_MESSAGE_ENV_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _env = UnsetEnv::new(&[
+            "VOX_ROUTE_POLICY_PROFILE",
+            "VOX_INFERENCE_PRIVACY",
+            "VOX_MODEL_FORCE",
+            "VOX_MODEL_FORCE_CHAT",
+        ]);
+        vox_orchestrator::models::key_guard::set_test_key_availability(Some(vec![
+            ProviderType::GoogleDirect,
+            ProviderType::OpenRouter,
+        ]));
+
+        let cfg = vox_orchestrator::OrchestratorConfig::for_testing();
+        let groups = vox_orchestrator::AffinityGroupRegistry::new(vec![]);
+        let orch = vox_orchestrator::Orchestrator::with_groups(cfg, groups);
+
+        let direct_gemini = ModelSpec {
+            id: "direct-studio/synth-gemini-reasoning".into(),
+            canonical_slug: "direct-studio/synth-gemini-reasoning".into(),
+            provider: "google".into(),
+            provider_type: ProviderType::GoogleDirect,
+            max_tokens: 1_000_000,
+            cost_per_1k: 0.007,
+            cost_per_1k_input: 0.002,
+            cost_per_1k_output: 0.012,
+            is_free: false,
+            observed_cost_per_1k: None,
+            strengths: vec![vox_orchestrator::models::StrengthTag::Generalist],
+            capabilities: ModelCapabilities {
+                tier: ModelTier::Elite,
+                supports_reasoning: true,
+                max_context: 1_000_000,
+                ..Default::default()
+            },
+            cache_creation_cost_per_1k: 0.0,
+            cache_read_cost_per_1k: 0.0,
+            supports_prompt_caching: true,
+            pricing_source: PricingSource::UserConfig,
+            supported_parameters: vec![],
+        };
+        let openrouter_target = ModelSpec {
+            id: vox_config::gemini_route_targets_from_env().openrouter_model,
+            canonical_slug: "or/fallback".into(),
+            provider: "openrouter".into(),
+            provider_type: ProviderType::OpenRouter,
+            max_tokens: 128_000,
+            cost_per_1k: 0.0005,
+            cost_per_1k_input: 0.0002,
+            cost_per_1k_output: 0.0008,
+            is_free: false,
+            observed_cost_per_1k: None,
+            strengths: vec![vox_orchestrator::models::StrengthTag::Generalist],
+            capabilities: ModelCapabilities {
+                tier: ModelTier::Fast,
+                max_context: 128_000,
+                ..Default::default()
+            },
+            cache_creation_cost_per_1k: 0.0,
+            cache_read_cost_per_1k: 0.0,
+            supports_prompt_caching: false,
+            pricing_source: PricingSource::UserConfig,
+            supported_parameters: vec![],
+        };
+
+        {
+            let handle = orch.models_handle();
+            let mut registry: std::sync::RwLockWriteGuard<'_, ModelRegistry> =
+                vox_orchestrator::sync_lock::rw_write(&*handle);
+            registry.clear();
+            registry.register(direct_gemini);
+            registry.register(openrouter_target);
+        }
+
+        let (mut rationale, mut pinned) = (None, None);
+        let res = resolve_mcp_chat_model_sync_inner(
+            &orch,
+            "architect a distributed consensus protocol",
+            None,
+            McpChatModelResolution {
+                allow_cheapest_fallback: false,
+                task_category: TaskCategory::Research,
+                complexity: 8,
+                clutch: Some(vox_orchestrator::mode::ClutchProfile::Genius),
+                ..Default::default()
+            },
+            &mut rationale,
+            &mut pinned,
+        );
+        vox_orchestrator::models::key_guard::set_test_key_availability(None);
+
+        let (chosen, _) = res.expect("resolves GoogleDirect candidate");
+        assert_eq!(chosen.provider_type, ProviderType::GoogleDirect);
+        assert_eq!(chosen.id, "direct-studio/synth-gemini-reasoning");
     }
 
     /// Chat is what the GUI shows: on the default (cost-leaning) axes it must not resolve to a flagship

@@ -35,6 +35,11 @@ impl ModelRegistry {
         self.models.insert(spec.id.clone(), spec);
     }
 
+    /// Remove a model specification from the live in-memory registry (e.g. upon runtime HTTP 404 tombstoning).
+    pub fn remove(&mut self, id: &str) -> Option<ModelSpec> {
+        self.models.remove(id.trim())
+    }
+
     /// Make a live Ollama listing authoritative for Ollama entries: drop every Ollama model
     /// not in `installed` (bootstrap suggestions the user never pulled would otherwise win
     /// free routing and fail at dispatch). `None` means Ollama was unreachable, so no Ollama
@@ -110,9 +115,12 @@ impl ModelRegistry {
                 PricingSource::OpenRouter
                     | PricingSource::LiteLLM
                     | PricingSource::AnthropicDirect
+                    | PricingSource::GoogleDirect
                     | PricingSource::Telemetry
             );
-            if priced && !local {
+            let preserve_direct_tier = spec.provider_type == ProviderType::GoogleDirect
+                && spec.capabilities.tier != super::ModelTier::Unknown;
+            if priced && !local && !preserve_direct_tier {
                 let tier = super::tiering::derive_tier_with(
                     spec.is_free,
                     spec.cost_per_1k_output,
@@ -214,6 +222,9 @@ impl ModelRegistry {
             .models
             .values()
             .filter(|m| {
+                if !self.operational_status(&m.id).is_routable() {
+                    return false;
+                }
                 // Task 2.1b: `Performance` preference historically excluded every
                 // free model outright, at any complexity — including trivial
                 // low-complexity tasks where a free local (e.g. Ollama) model is
@@ -296,14 +307,7 @@ impl ModelRegistry {
 
     /// Return the best free model for a given task category.
     pub fn best_free_for(&self, task_type: TaskCategory) -> Option<ModelSpec> {
-        let strength = task_category_strength(task_type);
-
-        self.models
-            .values()
-            .filter(|m| m.is_free && Self::matches_strength(m, strength))
-            .max_by_key(|m| m.max_tokens)
-            .cloned()
-            .or_else(|| self.cheapest_free())
+        self.best_free_for_with_filter(task_type, |_| true)
     }
 
     /// Like [`Self::best_free_for`] but only considers models for which `pred` returns true.
@@ -317,7 +321,12 @@ impl ModelRegistry {
 
         self.models
             .values()
-            .filter(|m| m.is_free && Self::matches_strength(m, strength) && pred(m))
+            .filter(|m| {
+                self.operational_status(&m.id).is_routable()
+                    && m.is_free
+                    && Self::matches_strength(m, strength)
+                    && pred(m)
+            })
             .max_by_key(|m| m.max_tokens)
             .cloned()
             .or_else(|| self.cheapest_free_with_filter(&mut pred))
@@ -327,7 +336,7 @@ impl ModelRegistry {
     pub fn free_models(&self) -> Vec<ModelSpec> {
         self.models
             .values()
-            .filter(|m| m.is_free)
+            .filter(|m| self.operational_status(&m.id).is_routable() && m.is_free)
             .cloned()
             .collect()
     }
@@ -336,7 +345,7 @@ impl ModelRegistry {
     pub fn cheapest_free(&self) -> Option<ModelSpec> {
         self.models
             .values()
-            .filter(|m| m.is_free)
+            .filter(|m| self.operational_status(&m.id).is_routable() && m.is_free)
             .min_by(|a, b| {
                 a.cost_per_1k
                     .total_cmp(&b.cost_per_1k)
@@ -353,7 +362,7 @@ impl ModelRegistry {
     ) -> Option<ModelSpec> {
         self.models
             .values()
-            .filter(|m| m.is_free && pred(m))
+            .filter(|m| self.operational_status(&m.id).is_routable() && m.is_free && pred(m))
             .min_by(|a, b| {
                 a.cost_per_1k
                     .total_cmp(&b.cost_per_1k)
@@ -366,7 +375,12 @@ impl ModelRegistry {
     pub fn cheapest(&self) -> Option<ModelSpec> {
         self.models
             .values()
-            .min_by(|a, b| a.cost_per_1k.total_cmp(&b.cost_per_1k))
+            .filter(|m| self.operational_status(&m.id).is_routable())
+            .min_by(|a, b| {
+                a.cost_per_1k
+                    .total_cmp(&b.cost_per_1k)
+                    .then_with(|| a.id.cmp(&b.id))
+            })
             .cloned()
     }
 
@@ -378,7 +392,7 @@ impl ModelRegistry {
     ) -> Option<ModelSpec> {
         self.models
             .values()
-            .filter(|m| pred(m))
+            .filter(|m| self.operational_status(&m.id).is_routable() && pred(m))
             .min_by(|a, b| {
                 a.cost_per_1k
                     .total_cmp(&b.cost_per_1k)
@@ -491,25 +505,49 @@ impl ModelRegistry {
         &mut self,
         bundle: &super::intelligence_bundle::CommunityIntelligenceBundleV1,
     ) -> usize {
+        self.apply_community_intelligence_bundle_with_allowlist(bundle, &[])
+    }
+
+    pub(crate) fn apply_community_intelligence_bundle_with_allowlist(
+        &mut self,
+        bundle: &super::intelligence_bundle::CommunityIntelligenceBundleV1,
+        extra_operator_pubkeys: &[String],
+    ) -> usize {
         if !super::intelligence_bundle::is_community_intelligence_enabled() {
             return 0;
         }
-        if bundle.verify_bundle_signature().is_err() {
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        if bundle.is_expired(now_ms) {
+            return 0;
+        }
+        if bundle
+            .verify_bundle_signature_with_allowlist(extra_operator_pubkeys)
+            .is_err()
+        {
             return 0;
         }
         let mut updated = 0usize;
         for model_id in self.models.keys().cloned().collect::<Vec<_>>() {
             let model_hash = super::intelligence_bundle::model_id_blake3_hex(&model_id);
+            let canonical_hash = self
+                .models
+                .get(&model_id)
+                .map(|m| super::intelligence_bundle::model_id_blake3_hex(&m.canonical_slug));
+            let matches_hash =
+                |h: &str| h == model_hash || canonical_hash.as_deref().is_some_and(|ch| ch == h);
             let matching: Vec<&super::intelligence_bundle::ModelRoutingPriorRowV1> = bundle
                 .model_routing_priors
                 .iter()
-                .filter(|r| r.model_id_hash == model_hash)
+                .filter(|r| matches_hash(&r.model_id_hash))
                 .collect();
             let matching_bench: Vec<&super::intelligence_bundle::ModelBenchSpokePriorRowV1> =
                 bundle
                     .model_bench_spoke_priors
                     .iter()
-                    .filter(|r| r.model_id_hash == model_hash)
+                    .filter(|r| matches_hash(&r.model_id_hash))
                     .collect();
             if matching.is_empty() && matching_bench.is_empty() {
                 continue;
@@ -518,11 +556,12 @@ impl ModelRegistry {
             let local_n = entry.n_calls.max(0) as u64;
 
             if !matching.is_empty() {
+                let total_weight: f64 = matching.iter().map(|r| r.total_events.max(1) as f64).sum();
                 let community_rate = matching
                     .iter()
-                    .map(|r| r.empirical_success_rate)
+                    .map(|r| r.empirical_success_rate * (r.total_events.max(1) as f64))
                     .sum::<f64>()
-                    / (matching.len() as f64);
+                    / total_weight.max(1.0);
                 let base_local_rate = if entry.n_calls > 0 {
                     entry.success_rate
                 } else {
@@ -536,11 +575,15 @@ impl ModelRegistry {
             }
 
             if !matching_bench.is_empty() {
+                let total_bench_weight: f64 = matching_bench
+                    .iter()
+                    .map(|r| r.total_events.max(1) as f64)
+                    .sum();
                 let community_pass = matching_bench
                     .iter()
-                    .map(|r| r.empirical_pass_rate)
+                    .map(|r| r.empirical_pass_rate * (r.total_events.max(1) as f64))
                     .sum::<f64>()
-                    / (matching_bench.len() as f64);
+                    / total_bench_weight.max(1.0);
                 let base_local_q = if entry.n_calls > 0
                     && entry.quality_score > 0.0
                     && (entry.quality_score - 1.0).abs() > 1e-6
@@ -558,11 +601,14 @@ impl ModelRegistry {
             }
 
             if entry.n_calls == 0 {
-                entry.n_calls = 1;
-                entry.success_count = i64::from(entry.success_rate >= 0.5);
+                let rate_for_arm = if !matching.is_empty() {
+                    entry.success_rate
+                } else {
+                    entry.quality_score
+                };
                 let arm = self.arm_stats.entry(model_id).or_insert((0, 0));
                 if *arm == (0, 0) {
-                    let s = (entry.success_rate * 4.0).round().clamp(1.0, 4.0) as u32;
+                    let s = (rate_for_arm * 4.0).round().clamp(1.0, 4.0) as u32;
                     *arm = (s, 4u32.saturating_sub(s));
                 }
             }
@@ -654,6 +700,24 @@ impl ModelRegistry {
         }
 
         (qa_new, qb_new)
+    }
+
+    /// Record runtime retry / repair preference feedback when `failed_model` failed or
+    /// required repair and `recovery_model` succeeded (`SELF-04`).
+    ///
+    /// Executes an online Bradley-Terry preference update (`recovery_model` > `failed_model`)
+    /// and updates contextual bandit `arm_stats` Beta posteriors. No-op if both IDs match.
+    pub fn record_retry_repair_feedback(
+        &mut self,
+        failed_model: &str,
+        recovery_model: &str,
+    ) -> Option<(f64, f64)> {
+        let failed = failed_model.trim();
+        let recovered = recovery_model.trim();
+        if failed.is_empty() || recovered.is_empty() || failed == recovered {
+            return None;
+        }
+        Some(self.record_arena_preference_outcome(recovered, failed, 1.0))
     }
 
     /// Builds a [`vox_actor_runtime::llm::LlmConfig`] for the best matching model when the `runtime` feature is on.
@@ -815,5 +879,159 @@ mod tests {
         reg.register(spec("llama3", ProviderType::Ollama, 0.0, true));
         reg.reconcile_ollama(Some(&["llama3".to_string()]));
         assert!(reg.get("llama3").is_some());
+    }
+
+    #[test]
+    fn retry_repair_feedback_updates_bradley_terry_and_bandit_arms() {
+        let mut reg = registry();
+        let (q_recovered, q_failed) = reg
+            .record_retry_repair_feedback("paid/big", "paid/small")
+            .expect("distinct models update preference");
+        assert!(q_recovered > 0.50);
+        assert!(q_failed < 0.50);
+        assert!(
+            reg.record_retry_repair_feedback("paid/small", "paid/small")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn outage_models_are_filtered_from_free_cheapest_and_explain_queries() {
+        let mut reg = registry();
+        reg.register(spec("free/b", ProviderType::VoxLocal, 0.0, true));
+        reg.set_operational_status(
+            "free/a",
+            crate::models::spec::ModelOperationalStatus::Outage,
+        );
+        reg.set_operational_status(
+            "paid/small",
+            crate::models::spec::ModelOperationalStatus::Outage,
+        );
+
+        assert_eq!(reg.free_models().len(), 1);
+        assert_eq!(reg.free_models()[0].id, "free/b");
+        assert_eq!(reg.cheapest_free().map(|m| m.id), Some("free/b".into()));
+        assert_eq!(
+            reg.best_free_for(TaskCategory::CodeGen).map(|m| m.id),
+            Some("free/b".into())
+        );
+        assert_eq!(
+            reg.cheapest_with_filter(|m| !m.is_free).map(|m| m.id),
+            Some("paid/big".into())
+        );
+        let explained = reg.explain_selection(
+            TaskCategory::CodeGen,
+            crate::models::generated::StrengthTag::Generalist,
+            5,
+            CostPreference::Balanced,
+        );
+        assert!(
+            explained
+                .iter()
+                .all(|m| m.id != "free/a" && m.id != "paid/small")
+        );
+    }
+
+    #[test]
+    fn community_bundle_application_rejects_expired_weights_by_events_and_is_idempotent_on_cold_models()
+     {
+        use crate::models::intelligence_bundle::{
+            BundleScope, CommunityIntelligenceBundleV1, ModelRoutingPriorRowV1, model_id_blake3_hex,
+        };
+
+        let mut reg = registry();
+        let hash = model_id_blake3_hex("free/a");
+
+        // Expired bundle is rejected (0 updated).
+        let mut expired = CommunityIntelligenceBundleV1 {
+            schema_version: 1,
+            bundle_version: "2025.01.01.1".into(),
+            bundle_scope: BundleScope::OperatorFleet,
+            generated_at_ms: 1_000_000,
+            expires_at_ms: 2_000_000,
+            k_anonymity_floor: 1,
+            min_events_floor: 1,
+            laplace_epsilon: 1.0,
+            signer_public_key_hex: String::new(),
+            ed25519_signature_hex: String::new(),
+            model_routing_priors: vec![ModelRoutingPriorRowV1 {
+                model_id_hash: hash.clone(),
+                provider: "voxlocal".into(),
+                task_category: "codegen".into(),
+                distinct_clients: 2,
+                total_events: 10,
+                empirical_success_rate: 0.95,
+                modal_duration_bucket: "lt1s".into(),
+            }],
+            model_bench_spoke_priors: vec![],
+            error_surface_priors: vec![],
+            default_decision_priors: vec![],
+            prompt_profile_priors: vec![],
+            skill_reliability_priors: vec![],
+            training_throughput_priors: vec![],
+            domain_misguidance_hotspots: vec![],
+        };
+        expired.sign_with_seed(&[11u8; 32]);
+        let pk = expired.signer_public_key_hex.clone();
+        assert_eq!(
+            reg.apply_community_intelligence_bundle_with_allowlist(
+                &expired,
+                std::slice::from_ref(&pk)
+            ),
+            0
+        );
+
+        // Unexpired bundle with two task-category rows (900 events @ 0.60, 100 events @ 0.10 -> weighted 0.55).
+        let mut live = expired;
+        live.expires_at_ms = 4_102_444_800_000;
+        live.model_routing_priors = vec![
+            ModelRoutingPriorRowV1 {
+                model_id_hash: hash.clone(),
+                provider: "voxlocal".into(),
+                task_category: "codegen".into(),
+                distinct_clients: 25,
+                total_events: 900,
+                empirical_success_rate: 0.60,
+                modal_duration_bucket: "lt1s".into(),
+            },
+            ModelRoutingPriorRowV1 {
+                model_id_hash: hash,
+                provider: "voxlocal".into(),
+                task_category: "review".into(),
+                distinct_clients: 25,
+                total_events: 100,
+                empirical_success_rate: 0.10,
+                modal_duration_bucket: "lt1s".into(),
+            },
+        ];
+        live.sign_with_seed(&[11u8; 32]);
+
+        assert_eq!(
+            reg.apply_community_intelligence_bundle_with_allowlist(
+                &live,
+                std::slice::from_ref(&pk)
+            ),
+            1
+        );
+        let first = reg
+            .get_score("free/a")
+            .expect("scoreboard entry visible")
+            .clone();
+        assert_eq!(first.n_calls, 0, "cold model must keep n_calls == 0");
+        assert!((first.success_rate - 0.55).abs() < 1e-9);
+        let first_arm = reg.arm_stats_for("free/a");
+
+        // Second application must be 100% idempotent.
+        assert_eq!(
+            reg.apply_community_intelligence_bundle_with_allowlist(
+                &live,
+                std::slice::from_ref(&pk)
+            ),
+            1
+        );
+        let second = reg.get_score("free/a").expect("scoreboard entry visible");
+        assert_eq!(second.n_calls, 0);
+        assert!((second.success_rate - first.success_rate).abs() < 1e-12);
+        assert_eq!(reg.arm_stats_for("free/a"), first_arm);
     }
 }

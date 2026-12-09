@@ -17595,6 +17595,7 @@ dependencies = [
  "reqwest 0.12.28",
  "reqwest-middleware 0.4.2",
  "reqwest-retry",
+ "rustls-pemfile",
  "serde",
  "serde_json",
  "tracing",
@@ -19200,11 +19201,12 @@ version = "0.6.0"
 dependencies = [
  "governor",
  "reqwest 0.12.28",
+ "rustls-pemfile",
  "serde",
  "serde_json",
- "sha2 0.11.0",
  "tempfile",
  "tokio",
+ "vox-crypto",
  "vox-telemetry",
  "workspace-hack",
 ]

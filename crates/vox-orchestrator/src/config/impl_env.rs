@@ -145,9 +145,10 @@ impl OrchestratorConfig {
         if let Some(val) = secrets_opt(vox_secrets::SecretId::VoxOrchestratorCostPreference) {
             match val.to_lowercase().as_str() {
                 "performance" => self.cost_preference = CostPreference::Performance,
+                "balanced" => self.cost_preference = CostPreference::Balanced,
                 "economy" => self.cost_preference = CostPreference::Economy,
                 _ => tracing::warn!(
-                    "VOX_ORCHESTRATOR_COST_PREFERENCE: invalid value '{}', expected 'performance' or 'economy'",
+                    "VOX_ORCHESTRATOR_COST_PREFERENCE: invalid value '{}', expected 'performance', 'balanced', or 'economy'",
                     val
                 ),
             }

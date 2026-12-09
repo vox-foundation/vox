@@ -931,6 +931,7 @@
     ],
     "vox-telemetry": [],
     "vox-telemetry-otlp": [
+      "vox-crypto",
       "vox-telemetry",
       "workspace-hack"
     ],

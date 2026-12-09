@@ -32,18 +32,36 @@ pub(crate) fn model_spec_to_llm_config(spec: &ModelSpec) -> Option<LlmConfig> {
     match spec.provider_type {
         ProviderType::OpenRouter => Some(LlmConfig::openrouter(spec.id.clone())),
         ProviderType::GoogleDirect | ProviderType::Anthropic => {
-            let model = if spec.id.contains('/') {
-                spec.id.clone()
-            } else if !spec.canonical_slug.is_empty() && spec.canonical_slug.contains('/') {
-                spec.canonical_slug.clone()
-            } else {
-                match spec.provider_type {
-                    ProviderType::GoogleDirect => format!("google/{}", spec.id),
-                    ProviderType::Anthropic => format!("anthropic/{}", spec.id),
-                    _ => spec.id.clone(),
+            let wire =
+                vox_orchestrator::models::key_guard::inference_wire_for(&spec.provider_type)?;
+            let mut cfg = match wire {
+                vox_orchestrator::models::key_guard::InferenceWire::Native => {
+                    let provider = match spec.provider_type {
+                        ProviderType::GoogleDirect => "gemini",
+                        ProviderType::Anthropic => "anthropic",
+                        _ => unreachable!(),
+                    };
+                    LlmConfig::direct(provider, spec.id.clone())
+                }
+                vox_orchestrator::models::key_guard::InferenceWire::OpenRouterFallback => {
+                    let model = if spec.id.contains('/') {
+                        spec.id.clone()
+                    } else if !spec.canonical_slug.is_empty() && spec.canonical_slug.contains('/') {
+                        spec.canonical_slug.clone()
+                    } else {
+                        match spec.provider_type {
+                            ProviderType::GoogleDirect => format!("google/{}", spec.id),
+                            ProviderType::Anthropic => format!("anthropic/{}", spec.id),
+                            _ => spec.id.clone(),
+                        }
+                    };
+                    LlmConfig::openrouter(model)
                 }
             };
-            Some(LlmConfig::openrouter(model))
+            cfg.max_tokens = Some(crate::llm_bridge::clamp_http_max_output_tokens(
+                spec.max_tokens,
+            ));
+            Some(cfg)
         }
         ProviderType::Ollama => {
             // An empty/unset OLLAMA_URL must not disable tool-calling: the

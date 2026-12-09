@@ -1,25 +1,7 @@
 #![cfg_attr(test, allow(unsafe_code))] // test-only std::env::set_var (edition 2024)
-//! `select()` — single-source-of-truth model selection.
+//! `select()` / `decide()` — single-source-of-truth model selection.
 //!
-//! Council-ratified 2026-05-15 (model-pipeline SSOT consolidation). Every model
-//! selection in Vox should flow through [`select`] so that:
-//!
-//! 1. **Multi-axis user input** ([`SelectionAxes`]) — cost / responsiveness /
-//!    intelligence knobs (each 0-100) drive routing instead of binary
-//!    Economy/Performance.
-//! 2. **Caller-hint conventions** ([`SelectionIntent::repair_loop`],
-//!    [`SelectionIntent::research`], etc.) give every Vox subsystem a
-//!    consistent starting point.
-//! 3. **Transparency** ([`SelectionOutcome::reason`]) — the caller always
-//!    knows *why* a model was picked (premium-alias pin? scorer? env
-//!    override?) so debugging routing surprises is trivial.
-//! 4. **Hardcoded-string elimination** — replaces the ad-hoc constants in
-//!    `vox-config::bootstrap_inference` (`REPAIR_LOOP_PREFERRED`,
-//!    `RESEARCH_FLASH_FALLBACK`, etc.) with intent-driven resolution that
-//!    respects the current catalog + premium aliases.
-//!
-//! See [`docs/src/architecture/model-selection-2026-q2.md`](../../../../docs/src/architecture/model-selection-2026-q2.md)
-//! §8 for the design rationale and migration plan.
+//! See [`docs/src/architecture/model-selection-2026-q2.md`](../../../../docs/src/architecture/model-selection-2026-q2.md) §8.
 
 use crate::config::CostPreference;
 use crate::models::{ModelRegistry, ModelSpec, ProviderType, TaskCategory};
@@ -38,6 +20,10 @@ pub struct ModelSelectionRequest {
     pub intent: SelectionIntent,
     pub required_capabilities: Vec<super::generated::Capability>,
     pub candidate_scope: CandidateScope,
+    pub clutch: Option<vox_orchestrator_types::ClutchProfile>,
+    pub force_free_pool: bool,
+    pub requires_fim: bool,
+    pub latency_critical: bool,
 }
 
 /// Where candidate models may be drawn from.
@@ -82,7 +68,44 @@ impl ModelSelectionRequest {
             intent,
             required_capabilities: Vec::new(),
             candidate_scope: CandidateScope::AllProviders,
+            clutch: None,
+            force_free_pool: false,
+            requires_fim: false,
+            latency_critical: false,
         }
+    }
+
+    /// Request Fill-in-the-Middle (FIM) code-completion capability (`FUNNEL-02`).
+    #[must_use]
+    pub fn with_fim(mut self, requires_fim: bool) -> Self {
+        self.requires_fim = requires_fim;
+        self
+    }
+
+    /// Prioritize ultra-low-latency inference (`FUNNEL-02`).
+    #[must_use]
+    pub fn with_latency_critical(mut self, latency_critical: bool) -> Self {
+        self.latency_critical = latency_critical;
+        self
+    }
+
+    /// Attach an explicit [`vox_orchestrator_types::ClutchProfile`] detent (`MODE-01`, `MODE-02`).
+    #[must_use]
+    pub fn with_clutch(mut self, clutch: Option<vox_orchestrator_types::ClutchProfile>) -> Self {
+        self.clutch = clutch;
+        if clutch.is_some_and(|c| {
+            matches!(c, vox_orchestrator_types::ClutchProfile::Free) || c.resolve().force_free_pool
+        }) {
+            self.force_free_pool = true;
+        }
+        self
+    }
+
+    /// Explicitly enforce the `$0.00` free-model pool (`MODE-01`).
+    #[must_use]
+    pub fn with_force_free_pool(mut self, force_free_pool: bool) -> Self {
+        self.force_free_pool = force_free_pool;
+        self
     }
 
     /// Attach T3-style turn controls (`reasoning_effort` and `include_web_search`) by
@@ -120,26 +143,76 @@ pub fn decide(
     request: &ModelSelectionRequest,
     registry: &ModelRegistry,
 ) -> Option<ModelSelectionDecision> {
+    decide_with_telemetry(request, registry, true)
+}
+
+/// Canonical selector entry point with optional `SelectionDecisionEvent` emission
+/// (`emit_telemetry = false` for read-only dry-run surfaces such as `vox model explain`).
+#[must_use]
+#[inline(never)]
+pub fn decide_with_telemetry(
+    request: &ModelSelectionRequest,
+    registry: &ModelRegistry,
+    emit_telemetry: bool,
+) -> Option<ModelSelectionDecision> {
+    decide_inner(request, registry, emit_telemetry, true)
+}
+
+#[must_use]
+#[inline(never)]
+fn decide_inner(
+    request: &ModelSelectionRequest,
+    registry: &ModelRegistry,
+    emit_telemetry: bool,
+    honor_active_policy: bool,
+) -> Option<ModelSelectionDecision> {
     use std::collections::HashSet;
+    use vox_orchestrator_types::ClutchProfile;
 
     let all = registry.list_models();
     let mut rejection_reasons: Vec<String> = Vec::new();
     let mut candidates: Vec<ModelSpec> = Vec::new();
-    // Code-review fix: computed once, loop-invariant — `decide()` builds its
-    // own candidate set independently of `best_for_internal`'s filter chain
-    // (its later `.or_else` scored-fallback is the only branch that reaches
-    // that filter), so without this check here a premium-alias or
-    // directly-`select()`-returned cloud model would sail through `decide()`
-    // regardless of VOX_INFERENCE_PRIVACY=local_only.
     let privacy_local_only = crate::route_policy::inference_privacy_local_only_from_env();
+
+    let is_free_clutch = matches!(request.clutch, Some(ClutchProfile::Free))
+        || request.force_free_pool
+        || request.intent.axes == SelectionAxes::FREE;
+    let is_efficiency_clutch = !is_free_clutch
+        && (matches!(request.clutch, Some(ClutchProfile::Efficiency))
+            || request.intent.axes == SelectionAxes::EFFICIENCY);
+    let is_genius_clutch = !is_free_clutch
+        && !is_efficiency_clutch
+        && (matches!(request.clutch, Some(ClutchProfile::Genius))
+            || (!request.latency_critical && request.intent.axes.intelligence >= 50));
+    let is_balanced_clutch = !is_free_clutch
+        && !is_efficiency_clutch
+        && !is_genius_clutch
+        && matches!(request.clutch, Some(ClutchProfile::Balanced));
 
     for m in all {
         if !registry.operational_status(&m.id).is_routable() {
             rejection_reasons.push(format!("{} rejected: operational_status=outage", m.id));
             continue;
         }
+        if m.strengths.is_empty()
+            && (m.supported_parameters.iter().any(|p| p == "embedding")
+                || (!m.capabilities.supports_json && m.provider_type == ProviderType::GoogleDirect))
+        {
+            rejection_reasons.push(format!(
+                "{} rejected: non-text/embedding specialty endpoint",
+                m.id
+            ));
+            continue;
+        }
         if !scope_allows(m.provider_type.clone(), request.candidate_scope) {
             rejection_reasons.push(format!("{} rejected: outside candidate_scope", m.id));
+            continue;
+        }
+        if is_free_clutch && !is_strictly_zero_cost(&m) {
+            rejection_reasons.push(format!(
+                "{} rejected: paid model excluded by Free clutch",
+                m.id
+            ));
             continue;
         }
         if !request
@@ -163,7 +236,13 @@ pub fn decide(
             continue;
         }
         let conf = confidence_state_for_model(&m, registry);
-        if !is_routing_eligible(conf) {
+        let bootstrap_curated_ok = m.pricing_source == super::spec::PricingSource::Bootstrap
+            && conf == super::autonomic::ModelConfidence::Shadowed
+            && registry
+                .bench_evidence(&m.id)
+                .and_then(super::bench_evidence::BenchEvidence::verdict)
+                .is_none();
+        if !is_routing_eligible(conf) && !bootstrap_curated_ok {
             rejection_reasons.push(format!(
                 "{} gated: confidence_state={}",
                 m.id,
@@ -182,6 +261,9 @@ pub fn decide(
                     continue;
                 }
                 if !scope_allows(m.provider_type.clone(), request.candidate_scope) {
+                    continue;
+                }
+                if is_free_clutch && !is_strictly_zero_cost(&m) {
                     continue;
                 }
                 if !request
@@ -214,6 +296,17 @@ pub fn decide(
         }
     }
 
+    if candidates.is_empty()
+        && let Some(force) = vox_config::inference::forced_model()
+        && let Some(model) = registry.get(&force)
+        && registry.operational_status(&model.id).is_routable()
+        && scope_allows(model.provider_type.clone(), request.candidate_scope)
+        && (!is_free_clutch || is_strictly_zero_cost(&model))
+        && crate::route_policy::privacy_allows_model_for_mode(&model, privacy_local_only)
+    {
+        candidates.push(model);
+    }
+
     if candidates.is_empty() {
         return None;
     }
@@ -239,62 +332,249 @@ pub fn decide(
         candidates = healthy;
     }
 
+    // MODE-04: When `!request.intent.prefer_local`, do not let `ProviderType::VoxLocal` preempt
+    // keyed cloud models unless a local VoxLocal endpoint is actually configured or reachable.
+    // (`prefer_local == true` spoke/flywheel callers remain 100% untouched.)
+    if !request.intent.prefer_local
+        && candidates
+            .iter()
+            .any(|m| !is_local_provider(&m.provider_type))
+        && candidates
+            .iter()
+            .any(|m| m.provider_type == ProviderType::VoxLocal)
+        && !vox_local_endpoint_configured_or_reachable()
+    {
+        let mut reachable = Vec::with_capacity(candidates.len());
+        for m in candidates {
+            if m.provider_type == ProviderType::VoxLocal {
+                rejection_reasons.push(format!(
+                    "{} demoted: VoxLocal endpoint not configured/reachable (keyed cloud candidates available)",
+                    m.id
+                ));
+            } else {
+                reachable.push(m);
+            }
+        }
+        candidates = reachable;
+    }
+
+    // FUNNEL-02: FIM & latency_critical candidate shaping with graceful fallback on tiny synthetic registries.
+    if request.requires_fim && candidates.iter().any(model_supports_fim) {
+        let mut fim_ready = Vec::with_capacity(candidates.len());
+        for m in candidates {
+            if model_supports_fim(&m) {
+                fim_ready.push(m);
+            } else {
+                rejection_reasons.push(format!(
+                    "{} demoted: does not advertise FIM support (requires_fim=true)",
+                    m.id
+                ));
+            }
+        }
+        candidates = fim_ready;
+    }
+    if request.latency_critical
+        && !matches!(request.clutch, Some(ClutchProfile::Genius))
+        && !request.intent.prefer_local
+        && candidates.iter().any(is_low_latency_preferred)
+    {
+        let mut fast = Vec::with_capacity(candidates.len());
+        for m in candidates {
+            if is_low_latency_preferred(&m) {
+                fast.push(m);
+            } else {
+                rejection_reasons.push(format!(
+                    "{} demoted: latency_critical prefers Fast/Groq/Cerebras/flash-lite tier",
+                    m.id
+                ));
+            }
+        }
+        candidates = fast;
+    }
+
+    // Apply 4-clutch tier shaping (`MODE-01`, `MODE-02`, `MODE-03`) with graceful non-empty
+    // fallback so small synthetic test registries never starve while multi-tier catalogs separate cleanly.
+    let complexity = request.intent.complexity;
+    if is_free_clutch && complexity >= 4 && !request.intent.prefer_local {
+        let non_tiny_free = candidates
+            .iter()
+            .any(|m| !is_tiny_unbenchmarked_local(m, 2.0));
+        if non_tiny_free {
+            let mut filtered = Vec::with_capacity(candidates.len());
+            for m in candidates {
+                if is_tiny_unbenchmarked_local(&m, 2.0) {
+                    rejection_reasons.push(format!(
+                        "{} demoted: <2.0B unbenchmarked local model under Free clutch at complexity >= 4",
+                        m.id
+                    ));
+                } else {
+                    filtered.push(m);
+                }
+            }
+            candidates = filtered;
+        }
+    } else if is_efficiency_clutch && !request.intent.prefer_local {
+        // 1. Exclude Elite when any Fast or Pro (or non-Elite) candidate exists.
+        if candidates
+            .iter()
+            .any(|m| m.capabilities.tier != super::ModelTier::Elite)
+        {
+            let mut non_elite = Vec::with_capacity(candidates.len());
+            for m in candidates {
+                if m.capabilities.tier == super::ModelTier::Elite {
+                    rejection_reasons.push(format!(
+                        "{} demoted: Elite tier excluded by Efficiency clutch",
+                        m.id
+                    ));
+                } else {
+                    non_elite.push(m);
+                }
+            }
+            candidates = non_elite;
+        }
+        // 2. Exclude < 2.0B local models on complexity >= 4 when a >= 2B or cloud Fast/Pro model is eligible.
+        if complexity >= 4
+            && candidates.iter().any(|m| {
+                (!is_local_provider(&m.provider_type)
+                    && matches!(
+                        m.capabilities.tier,
+                        super::ModelTier::Fast | super::ModelTier::Pro | super::ModelTier::Light
+                    ))
+                    || (is_local_provider(&m.provider_type)
+                        && m.capabilities.param_count_b.is_some_and(|b| b >= 2.0))
+            })
+        {
+            let mut sized = Vec::with_capacity(candidates.len());
+            for m in candidates {
+                if is_local_provider(&m.provider_type)
+                    && m.capabilities.param_count_b.is_some_and(|b| b < 2.0)
+                {
+                    rejection_reasons.push(format!(
+                        "{} demoted: <2.0B local model excluded by Efficiency clutch at complexity >= 4",
+                        m.id
+                    ));
+                } else {
+                    sized.push(m);
+                }
+            }
+            candidates = sized;
+        }
+        // 3. Prefer Fast / light-cost cloud or fast verified (>= 2B) local models over Free/Pro when present.
+        let is_eff_preferred = |m: &ModelSpec| {
+            (!m.is_free
+                && matches!(
+                    m.capabilities.tier,
+                    super::ModelTier::Fast | super::ModelTier::Light
+                ))
+                || (is_local_provider(&m.provider_type)
+                    && has_verified_quality_signal(m, registry)
+                    && !m.capabilities.param_count_b.is_some_and(|b| b < 2.0))
+        };
+        if candidates.iter().any(is_eff_preferred) {
+            candidates.retain(is_eff_preferred);
+        } else if candidates
+            .iter()
+            .any(|m| m.capabilities.tier == super::ModelTier::Fast)
+        {
+            candidates.retain(|m| m.capabilities.tier == super::ModelTier::Fast);
+        }
+    } else if is_balanced_clutch && !request.intent.prefer_local {
+        // 1. Exclude Elite when any non-Elite candidate exists.
+        if candidates
+            .iter()
+            .any(|m| m.capabilities.tier != super::ModelTier::Elite)
+        {
+            let mut non_elite = Vec::with_capacity(candidates.len());
+            for m in candidates {
+                if m.capabilities.tier == super::ModelTier::Elite {
+                    rejection_reasons.push(format!(
+                        "{} demoted: Elite tier excluded by Balanced clutch",
+                        m.id
+                    ));
+                } else {
+                    non_elite.push(m);
+                }
+            }
+            candidates = non_elite;
+        }
+        // 2. On complexity >= 4, prefer ModelTier::Pro (or intelligence_index >= 55.0 / gate-passed >= 9.0B local)
+        // over ModelTier::Fast, Free, and < 9.0B unbenchmarked local models.
+        if complexity >= 4 {
+            let is_bal_preferred = |m: &ModelSpec| {
+                (!m.is_free && m.capabilities.tier == super::ModelTier::Pro)
+                    || (!is_local_provider(&m.provider_type)
+                        && m.capabilities.tier != super::ModelTier::Elite
+                        && m.capabilities
+                            .intelligence_index
+                            .is_some_and(|idx| idx >= 55.0))
+                    || (is_local_provider(&m.provider_type)
+                        && m.capabilities.param_count_b.is_some_and(|b| b >= 9.0)
+                        && has_verified_quality_signal(m, registry))
+            };
+            if candidates.iter().any(is_bal_preferred) {
+                let mut preferred = Vec::with_capacity(candidates.len());
+                for m in candidates {
+                    if is_bal_preferred(&m) {
+                        preferred.push(m);
+                    } else {
+                        rejection_reasons.push(format!(
+                            "{} demoted: Balanced clutch prefers Pro / verified >=9B tier at complexity >= 4",
+                            m.id
+                        ));
+                    }
+                }
+                candidates = preferred;
+            } else if candidates.iter().any(|m| {
+                !(is_local_provider(&m.provider_type)
+                    && !has_verified_quality_signal(m, registry)
+                    && m.capabilities.param_count_b.map_or(true, |b| b < 9.0))
+            }) {
+                candidates.retain(|m| {
+                    !(is_local_provider(&m.provider_type)
+                        && !has_verified_quality_signal(m, registry)
+                        && m.capabilities.param_count_b.map_or(true, |b| b < 9.0))
+                });
+            }
+        } else if candidates.iter().any(|m| {
+            !(is_local_provider(&m.provider_type)
+                && !has_verified_quality_signal(m, registry)
+                && m.capabilities.param_count_b.is_some_and(|b| b < 2.0))
+        }) {
+            candidates.retain(|m| {
+                !(is_local_provider(&m.provider_type)
+                    && !has_verified_quality_signal(m, registry)
+                    && m.capabilities.param_count_b.is_some_and(|b| b < 2.0))
+            });
+        }
+    }
+
     let candidate_ids: HashSet<String> = candidates.iter().map(|m| m.id.clone()).collect();
     let intent = &request.intent;
+    let mut effective_axes = intent.axes.to_routing_priority(intent.prefer_local);
+    if request.latency_critical {
+        effective_axes.latency = effective_axes.latency.saturating_add(55).max(85);
+    }
+    let effective_cost_pref = if is_free_clutch || is_efficiency_clutch {
+        CostPreference::Economy
+    } else if is_balanced_clutch {
+        CostPreference::Balanced
+    } else if is_genius_clutch {
+        CostPreference::Performance
+    } else {
+        intent.axes.to_cost_preference()
+    };
+    let allow_free_in_perf = intent.allow_free_in_performance_mode
+        || is_free_clutch
+        || candidates.iter().all(|m| m.is_free);
+    let exclude_elite_in_rank = !is_genius_clutch
+        && intent.axes.intelligence < 50
+        && candidates
+            .iter()
+            .any(|m| m.capabilities.tier != super::ModelTier::Elite);
 
-    let selected = select(intent, registry)
-        .filter(|o| candidate_ids.contains(&o.model_id))
-        .or_else(|| {
-            // Scoped fallback through registry scorer constrained to candidate set.
-            // Intentionally inherits `intent.allow_free_in_performance_mode` here
-            // rather than hardcoding `false`: this is still the same caller-supplied
-            // intent, so a research intent's free-tier preference should still apply
-            // to its own fallback path. Every non-research SelectionIntent constructor
-            // hardcodes this field `false`, so decide()'s fallback stays inert for
-            // chat/coding/etc. traffic today — this is a deliberate, not incidental,
-            // consequence of threading the flag through by intent rather than by caller.
-            // Same flagship rule as `select_via_scorer`: on cost- or speed-leaning axes the
-            // fallback must not resolve to a flagship while another candidate fits.
-            let no_flagship = intent.axes.intelligence < 50;
-            let routing_task = intent.context_fill_ratio.map(|ratio| super::RoutingTask {
-                category: intent.task,
-                complexity: intent.complexity,
-                context_fill_ratio: Some(ratio),
-                ..Default::default()
-            });
-            let pick = |exclude_elite: bool| {
-                registry.best_for_with_filter(
-                    intent.task,
-                    intent.complexity,
-                    intent.axes.to_cost_preference(),
-                    intent.allow_free_in_performance_mode,
-                    |m| {
-                        candidate_ids.contains(&m.id)
-                            && (!exclude_elite || m.capabilities.tier != super::ModelTier::Elite)
-                    },
-                    routing_task.as_ref(),
-                )
-            };
-            let model = if no_flagship {
-                pick(true).or_else(|| pick(false))
-            } else {
-                pick(false)
-            }?;
-            Some(SelectionOutcome {
-                model_id: model.id.clone(),
-                model_spec: model,
-                reason: SelectionReason::Scored,
-                effective_axes: intent.axes.to_routing_priority(intent.prefer_local),
-            })
-        })?;
-
-    // The candidates in the scorer's own order, under this request's axes and chat's flagship rule
-    // (the same guard and rule as `select_via_scorer`), so "alternatives" are the real runners-up
-    // rather than HashMap order.
+    // Build the canonical ranked candidate list under this request's axes and clutch filters.
     let scored = {
-        let _axes = crate::models::scoring::AxesOverrideGuard::set(
-            intent.axes.to_routing_priority(intent.prefer_local),
-        );
+        let _axes = crate::models::scoring::AxesOverrideGuard::set(effective_axes);
         let routing_task = intent.context_fill_ratio.map(|ratio| super::RoutingTask {
             category: intent.task,
             complexity: intent.complexity,
@@ -304,14 +584,12 @@ pub fn decide(
         registry.rank_with_filter(
             intent.task,
             intent.complexity,
-            intent.axes.to_cost_preference(),
-            intent.allow_free_in_performance_mode,
+            effective_cost_pref,
+            allow_free_in_perf,
             |m| {
                 if !candidate_ids.contains(&m.id) {
                     Some(super::ranking::Exclusion::Filtered)
-                } else if intent.axes.intelligence < 50
-                    && m.capabilities.tier == super::ModelTier::Elite
-                {
+                } else if exclude_elite_in_rank && m.capabilities.tier == super::ModelTier::Elite {
                     Some(super::ranking::Exclusion::FlagshipExcludedByMode)
                 } else {
                     None
@@ -320,6 +598,214 @@ pub fn decide(
             routing_task.as_ref(),
         )
     };
+
+    let forced_override = vox_config::inference::forced_model().and_then(|force| {
+        let model = registry.get(&force)?;
+        if !registry.operational_status(&model.id).is_routable()
+            || !scope_allows(model.provider_type.clone(), request.candidate_scope)
+            || (is_free_clutch && !is_strictly_zero_cost(&model))
+            || !crate::route_policy::privacy_allows_model_for_mode(&model, privacy_local_only)
+        {
+            return None;
+        }
+        Some(SelectionOutcome {
+            model_id: force,
+            model_spec: model,
+            reason: SelectionReason::EnvOverride {
+                env_var: "VOX_MODEL_FORCE",
+            },
+            effective_axes,
+        })
+    });
+
+    // Resolve the winning SelectionOutcome:
+    // 0. Ordered active policy (if installed and yields an eligible candidate).
+    // 1. VOX_MODEL_FORCE strict env pin (if routable + privacy/scope-eligible).
+    // 2. prefer_local local-first path (preserves 5-spoke / 8-spoke MENS flywheel ratchets 100%).
+    // 3. Genius empirical scorer + premium_alias tie-breaker (no blind short-circuit!).
+    // 4. General ranked scorer winner.
+    let selected: SelectionOutcome = if honor_active_policy
+        && let Some(policy) = super::policy::active_policy()
+        && let Some(o) = super::policy::resolve_policy(
+            &policy,
+            intent,
+            registry,
+            &super::policy::PolicyContext::from_env(),
+        )
+        .filter(|o| candidate_ids.contains(&o.model_id))
+    {
+        o
+    } else if let Some(forced) = forced_override {
+        forced
+    } else if intent.prefer_local
+        && let Some(local_out) = select_local_first_in_set(intent, registry, &candidate_ids)
+    {
+        local_out
+    } else if is_genius_clutch {
+        let alias_key = crate::models::task_category_premium_key(intent.task);
+        let resolved_alias: Option<(String, String)> = registry
+            .premium_alias_for(alias_key)
+            .map(str::to_string)
+            .and_then(|raw| {
+                let alias_spec = registry.get(&raw)?;
+                if !registry.operational_status(&alias_spec.id).is_routable()
+                    || !scope_allows(alias_spec.provider_type.clone(), request.candidate_scope)
+                    || (is_free_clutch && !is_strictly_zero_cost(&alias_spec))
+                    || !request
+                        .required_capabilities
+                        .iter()
+                        .all(|cap| alias_spec.capabilities.supports(*cap))
+                    || !supports_intent_constraints(&alias_spec, intent)
+                    || !ModelRegistry::key_is_present_for(&alias_spec)
+                    || !crate::route_policy::privacy_allows_model_for_mode(
+                        &alias_spec,
+                        privacy_local_only,
+                    )
+                {
+                    return None;
+                }
+                if candidate_ids.contains(&alias_spec.id) {
+                    if registry.is_superseded_in_registry(&alias_spec) {
+                        return None;
+                    }
+                    return Some((raw, alias_spec.id));
+                }
+                let stripped = raw.strip_prefix('~')?;
+                let family = super::family::family_key(stripped);
+                let target = candidates
+                    .iter()
+                    .filter(|c| super::family::family_key(&c.id) == family)
+                    .max_by_key(|c| {
+                        (
+                            c.capabilities.released_at.unwrap_or(0),
+                            super::family::version_tuple(&c.id),
+                            c.id.clone(),
+                        )
+                    })?;
+                if registry.is_superseded_in_registry(target) {
+                    return None;
+                }
+                Some((raw, target.id.clone()))
+            });
+        if !scored.ranked.is_empty() {
+            let has_empirical_evidence = scored.ranked.iter().any(|r| {
+                has_verified_quality_signal(&r.spec, registry)
+                    || registry
+                        .get_score(&r.spec.id)
+                        .is_some_and(|s| s.n_calls > 0)
+            });
+            let alias_weight = if has_empirical_evidence { 0.08 } else { 0.35 };
+            let genius_bonus = |m: &ModelSpec| -> f64 {
+                let tier_bonus = match m.capabilities.tier {
+                    super::ModelTier::Elite => 0.12,
+                    super::ModelTier::Pro => 0.05,
+                    super::ModelTier::Fast => 0.0,
+                    _ => -0.05,
+                };
+                let reasoning_bonus = if m.capabilities.supports_reasoning {
+                    0.05
+                } else {
+                    0.0
+                };
+                let alias_bonus = if resolved_alias
+                    .as_ref()
+                    .is_some_and(|(_, target_id)| target_id == &m.id)
+                {
+                    alias_weight
+                } else {
+                    0.0
+                };
+                tier_bonus + reasoning_bonus + alias_bonus
+            };
+            let best = scored
+                .ranked
+                .iter()
+                .max_by(|a, b| {
+                    let sa = a.parts.total + genius_bonus(&a.spec);
+                    let sb = b.parts.total + genius_bonus(&b.spec);
+                    sa.total_cmp(&sb).then_with(|| registry.rank_order(a, b))
+                })
+                .expect("non-empty scored.ranked");
+            let reason = if let Some((ref raw_alias, ref target_id)) = resolved_alias
+                && target_id == &best.spec.id
+            {
+                SelectionReason::PremiumAlias {
+                    task: intent.task,
+                    alias_model_id: raw_alias.clone(),
+                }
+            } else {
+                SelectionReason::Scored
+            };
+            SelectionOutcome {
+                model_id: best.spec.id.clone(),
+                model_spec: best.spec.clone(),
+                reason,
+                effective_axes,
+            }
+        } else if let Some((raw_alias, target_id)) = resolved_alias
+            && let Some(model) = registry.get(&target_id)
+        {
+            SelectionOutcome {
+                model_id: model.id.clone(),
+                model_spec: model,
+                reason: SelectionReason::PremiumAlias {
+                    task: intent.task,
+                    alias_model_id: raw_alias,
+                },
+                effective_axes,
+            }
+        } else {
+            let model = candidates.first()?.clone();
+            SelectionOutcome {
+                model_id: model.id.clone(),
+                model_spec: model,
+                reason: SelectionReason::Scored,
+                effective_axes,
+            }
+        }
+    } else if let Some(first) = scored.ranked.first() {
+        SelectionOutcome {
+            model_id: first.spec.id.clone(),
+            model_spec: first.spec.clone(),
+            reason: SelectionReason::Scored,
+            effective_axes,
+        }
+    } else {
+        // Fallback when strength tags excluded every candidate in `scored`: pick best remaining candidate.
+        let _axes = crate::models::scoring::AxesOverrideGuard::set(effective_axes);
+        let model = candidates.iter().cloned().max_by(|a, b| {
+            let sa = super::scoring::auto_score_model(
+                a,
+                intent.complexity,
+                false,
+                intent.context_fill_ratio,
+                effective_cost_pref,
+                None,
+                registry.scoreboard_snapshot().get(&a.id),
+            );
+            let sb = super::scoring::auto_score_model(
+                b,
+                intent.complexity,
+                false,
+                intent.context_fill_ratio,
+                effective_cost_pref,
+                None,
+                registry.scoreboard_snapshot().get(&b.id),
+            );
+            sa.total_cmp(&sb).then_with(|| b.id.cmp(&a.id))
+        })?;
+        SelectionOutcome {
+            model_id: model.id.clone(),
+            model_spec: model,
+            reason: SelectionReason::Scored,
+            effective_axes,
+        }
+    };
+
+    if emit_telemetry {
+        emit_decision_event(intent, &selected);
+    }
+
     let alternatives: Vec<String> = scored
         .ranked
         .iter()
@@ -358,17 +844,196 @@ pub fn decide(
     })
 }
 
+fn is_local_provider(provider_type: &ProviderType) -> bool {
+    matches!(
+        provider_type,
+        ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::PopuliMesh
+    )
+}
+
+fn model_supports_fim(m: &ModelSpec) -> bool {
+    let p = m.provider.to_ascii_lowercase();
+    let id = m.id.to_ascii_lowercase();
+    let slug = m.canonical_slug.to_ascii_lowercase();
+    matches!(
+        m.provider_type,
+        ProviderType::Mistral | ProviderType::DeepSeek
+    ) || p == "mistral"
+        || p == "deepseek"
+        || id.contains("codestral")
+        || slug.contains("codestral")
+        || id.contains("deepseek")
+        || slug.contains("deepseek")
+        || (id.contains("qwen") && id.contains("coder"))
+        || (slug.contains("qwen") && slug.contains("coder"))
+        || m.supported_parameters
+            .iter()
+            .any(|s| s.eq_ignore_ascii_case("fim"))
+}
+
+fn is_low_latency_preferred(m: &ModelSpec) -> bool {
+    let id = m.id.to_ascii_lowercase();
+    matches!(
+        m.capabilities.tier,
+        super::ModelTier::Fast | super::ModelTier::Light
+    ) || matches!(m.provider_type, ProviderType::Groq | ProviderType::Cerebras)
+        || id.contains("flash-lite")
+        || id.contains("flash_lite")
+        || id.contains("groq")
+        || id.contains("cerebras")
+        || m.capabilities.latency_p50_ms.is_some_and(|ms| ms <= 600)
+}
+
+fn is_strictly_zero_cost(m: &ModelSpec) -> bool {
+    m.is_free && m.cost_per_1k <= 0.0 && m.cost_per_1k_input <= 0.0 && m.cost_per_1k_output <= 0.0
+}
+
+fn has_verified_quality_signal(m: &ModelSpec, registry: &ModelRegistry) -> bool {
+    m.capabilities.intelligence_index.is_some()
+        || matches!(
+            m.capabilities.quality_prior.as_ref().map(|p| &p.source),
+            Some(
+                super::spec::QualitySource::Measured { .. }
+                    | super::spec::QualitySource::Benchmark { .. }
+            )
+        )
+        || registry
+            .bench_evidence(&m.id)
+            .and_then(super::bench_evidence::BenchEvidence::verdict)
+            == Some(super::autonomic::ModelConfidence::Confirmed)
+}
+
+fn is_tiny_unbenchmarked_local(m: &ModelSpec, cutoff_b: f32) -> bool {
+    is_local_provider(&m.provider_type)
+        && m.capabilities.param_count_b.is_some_and(|b| b < cutoff_b)
+        && m.capabilities.intelligence_index.is_none()
+        && !matches!(
+            m.capabilities.quality_prior.as_ref().map(|p| &p.source),
+            Some(
+                super::spec::QualitySource::Measured { .. }
+                    | super::spec::QualitySource::Benchmark { .. }
+            )
+        )
+}
+
+#[cfg(test)]
+thread_local! {
+    static TEST_VOX_LOCAL_REACHABLE_OVERRIDE: std::cell::RefCell<Option<bool>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn set_test_vox_local_reachable(reachable: Option<bool>) {
+    TEST_VOX_LOCAL_REACHABLE_OVERRIDE.with(|c| *c.borrow_mut() = reachable);
+}
+
+fn parse_loopback_socket_addr(url: &str) -> Option<std::net::SocketAddr> {
+    let stripped = url
+        .trim()
+        .strip_prefix("http://")
+        .or_else(|| url.trim().strip_prefix("https://"))
+        .unwrap_or(url.trim());
+    let host_port = stripped.split('/').next()?.trim();
+    if let Ok(addr) = host_port.parse::<std::net::SocketAddr>() {
+        return Some(addr);
+    }
+    let (host, port_str) = host_port.rsplit_once(':')?;
+    let port: u16 = port_str.parse().ok()?;
+    if host.eq_ignore_ascii_case("localhost") {
+        Some(std::net::SocketAddr::from(([127, 0, 0, 1], port)))
+    } else {
+        let ip: std::net::IpAddr = host.trim_matches(['[', ']']).parse().ok()?;
+        Some(std::net::SocketAddr::new(ip, port))
+    }
+}
+
+fn vox_local_endpoint_configured_or_reachable() -> bool {
+    #[cfg(test)]
+    if let Some(overridden) = TEST_VOX_LOCAL_REACHABLE_OVERRIDE.with(|c| *c.borrow()) {
+        return overridden;
+    }
+
+    // drift-allow(timeout-literal): 15ms loopback TCP reachability probe per MODE-04 spec
+    let timeout = std::time::Duration::from_millis(15);
+    let explicit_url = std::env::var("VOX_LOCAL_ENDPOINT")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            vox_secrets::resolve_secret(
+                vox_secrets::SecretId::VoxOrchestratorPopuliInferenceBaseUrl,
+            )
+            .expose()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+        });
+
+    // Fast lock-free path: when no explicit VOX_LOCAL_ENDPOINT override is set, consult the 30s
+    // out-of-band health cache first so warm `decide()` calls perform zero socket I/O.
+    if explicit_url.is_none()
+        && let Some(cached) =
+            vox_config::inference::cached_vox_local_health_snapshot(vox_config::timeouts::D_30S)
+    {
+        return cached.is_some();
+    }
+
+    if let Some(url) = explicit_url {
+        return match parse_loopback_socket_addr(&url) {
+            Some(addr) if addr.ip().is_loopback() => {
+                let ok = std::net::TcpStream::connect_timeout(&addr, timeout).is_ok();
+                vox_config::inference::record_vox_local_health_snapshot(ok.then_some(url));
+                ok
+            }
+            // Explicit non-loopback endpoint (e.g. remote host/container) configured by operator:
+            // trust configuration without blocking `decide()` on external TCP I/O.
+            _ => true,
+        };
+    }
+
+    // When cold and no explicit VOX_LOCAL_ENDPOINT is configured, probe only the dedicated
+    // `vox mens serve` conflict-free port (:11435) once and cache for 30s so an ambient Ollama
+    // daemon on :11434 cannot masquerade as a live VoxLocal server and subsequent `decide()` calls do 0 I/O.
+    let ok = parse_loopback_socket_addr(vox_config::VOX_LOCAL_ENDPOINT_OLLAMA_CONFLICT_ALT)
+        .filter(|addr| addr.ip().is_loopback())
+        .is_some_and(|addr| std::net::TcpStream::connect_timeout(&addr, timeout).is_ok());
+    vox_config::inference::record_vox_local_health_snapshot(
+        ok.then(|| vox_config::VOX_LOCAL_ENDPOINT_OLLAMA_CONFLICT_ALT.to_string()),
+    );
+    ok
+}
+
+fn select_local_first_in_set(
+    intent: &SelectionIntent,
+    registry: &ModelRegistry,
+    allowed_ids: &std::collections::HashSet<String>,
+) -> Option<SelectionOutcome> {
+    let effective_axes = intent.axes.to_routing_priority(true);
+    let model = registry
+        .list_models()
+        .into_iter()
+        .filter(|m| allowed_ids.contains(&m.id))
+        .filter(|m| is_local_provider(&m.provider_type))
+        .filter(|m| registry.operational_status(&m.id).is_routable())
+        .filter(|m| supports_intent_constraints(m, intent))
+        .max_by(|a, b| {
+            score_for_intent(a, intent)
+                .partial_cmp(&score_for_intent(b, intent))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })?;
+    Some(SelectionOutcome {
+        model_id: model.id.clone(),
+        model_spec: model,
+        reason: SelectionReason::LocalOnly,
+        effective_axes,
+    })
+}
+
 fn scope_allows(provider_type: ProviderType, scope: CandidateScope) -> bool {
     match scope {
         CandidateScope::AllProviders => true,
-        CandidateScope::LocalOnly => matches!(
-            provider_type,
-            ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::PopuliMesh
-        ),
-        CandidateScope::CloudOnly => !matches!(
-            provider_type,
-            ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::PopuliMesh
-        ),
+        CandidateScope::LocalOnly => is_local_provider(&provider_type),
+        CandidateScope::CloudOnly => !is_local_provider(&provider_type),
     }
 }
 
@@ -376,6 +1041,9 @@ fn confidence_state_for_model(
     m: &ModelSpec,
     registry: &ModelRegistry,
 ) -> super::autonomic::ModelConfidence {
+    if registry.operational_status(&m.id) == super::spec::ModelOperationalStatus::Outage {
+        return super::autonomic::ModelConfidence::Deprecated;
+    }
     let pins = vox_config::load_model_pins_config().unwrap_or_default();
     if pins.retired_ids.iter().any(|id| id == &m.id) {
         return super::autonomic::ModelConfidence::Deprecated;
@@ -414,13 +1082,7 @@ fn is_routing_eligible(conf: super::autonomic::ModelConfidence) -> bool {
 
 // ─── User-facing axes ──────────────────────────────────────────────────────
 
-/// Three-axis user-facing model-selection knob, 0-100 per axis.
-///
-/// Projected onto the lower-level 6-axis [`AutoRoutingPriority`] inside
-/// [`select`]. The remaining three system-derived axes (availability, balance,
-/// mobile) get sensible defaults that respect [`SelectionIntent::prefer_local`].
-///
-/// Axis sum can be anything; the scorer normalizes by total weight.
+/// Three-axis user-facing model-selection knob (0-100 per axis), projected onto [`AutoRoutingPriority`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SelectionAxes {
     /// 0 = cost is no concern; 100 = absolutely cheapest. Maps to `efficiency`.
@@ -432,6 +1094,20 @@ pub struct SelectionAxes {
 }
 
 impl SelectionAxes {
+    /// **Free**: 85 / 10 / 5. Zero-spend pool (`$0.00` models only).
+    pub const FREE: Self = Self {
+        cost: 85,
+        responsiveness: 10,
+        intelligence: 5,
+    };
+
+    /// **Efficiency**: 55 / 30 / 15. Fast, low-cost cloud / verified local models.
+    pub const EFFICIENCY: Self = Self {
+        cost: 55,
+        responsiveness: 30,
+        intelligence: 15,
+    };
+
     /// **Cost-first**: 70 / 15 / 15. Use for classifiers, CI lints, NLI checks.
     pub const COST_FIRST: Self = Self {
         cost: 70,
@@ -462,9 +1138,7 @@ impl SelectionAxes {
         intelligence: 15,
     };
 
-    /// Parse `cost:N,responsiveness:N,intelligence:N` from the
-    /// `VOX_MODEL_AXES` env var. Unknown keys are ignored; missing keys default
-    /// to [`SelectionAxes::BALANCED`].
+    /// Parse `cost:N,responsiveness:N,intelligence:N` from `VOX_MODEL_AXES` (defaults to [`SelectionAxes::BALANCED`]).
     #[must_use]
     pub fn from_env() -> Self {
         let Ok(raw) = std::env::var("VOX_MODEL_AXES") else {
@@ -488,10 +1162,7 @@ impl SelectionAxes {
         out
     }
 
-    /// Project the 3-axis user knob onto the 6-axis `AutoRoutingPriority` that
-    /// the existing scorer in `models::scoring::auto_score_model` expects.
-    /// System-derived axes (availability, balance, mobile) get conservative
-    /// defaults that the scorer's intent-aware heuristics will fine-tune.
+    /// Project the 3-axis user knob onto the 6-axis [`AutoRoutingPriority`] consumed by `auto_score_model`.
     #[must_use]
     pub fn to_routing_priority(self, prefer_local: bool) -> AutoRoutingPriority {
         AutoRoutingPriority {
@@ -504,12 +1175,15 @@ impl SelectionAxes {
         }
     }
 
-    /// Derive a binary [`CostPreference`] hint for legacy callers that haven't
-    /// migrated to multi-axis. Picks `Economy` when cost weight clearly
-    /// dominates; `Performance` otherwise.
+    /// Derive a 3-way [`CostPreference`] (`Economy` / `Balanced` / `Performance`)
+    /// from the 3-axis knob (`MODE-02`).
     #[must_use]
     pub fn to_cost_preference(self) -> CostPreference {
-        if self.cost as u16 > (self.intelligence as u16).saturating_add(self.responsiveness as u16)
+        if (25..=45).contains(&self.cost) && (25..=48).contains(&self.intelligence) {
+            CostPreference::Balanced
+        } else if self.cost as u16
+            > (self.intelligence as u16).saturating_add(self.responsiveness as u16)
+            || (self.cost > self.intelligence && self.cost >= 45)
         {
             CostPreference::Economy
         } else {
@@ -526,37 +1200,26 @@ impl Default for SelectionAxes {
 
 // ─── Intent ─────────────────────────────────────────────────────────────────
 
-/// Describes what the caller is trying to do. Drives [`select`]'s choice of
-/// premium-alias resolution, caller-hint defaults, and routing priorities.
+/// Describes what the caller is trying to do for [`decide`] / [`select`].
 #[derive(Debug, Clone)]
 pub struct SelectionIntent {
     pub task: TaskCategory,
     pub axes: SelectionAxes,
-    /// 1-10. Used by the underlying scorer to bias toward higher-precision
-    /// models on complex tasks. See `models::scoring::auto_score_model`.
+    /// 1-10 complexity bias for `models::scoring::auto_score_model`.
     pub complexity: u8,
-    /// If Some, models with `max_context` below this size are penalized.
+    /// Minimum required context window size, if constrained.
     pub context_size_hint: Option<usize>,
-    /// Free-form caller identifier for telemetry + premium-alias resolution.
-    /// Examples: `"repair-loop"`, `"research"`, `"review"`, `"nli-classifier"`,
-    /// `"ide-autocomplete"`, `"plan-mode"`.
+    /// Free-form caller identifier for telemetry and routing diagnostics.
     pub caller_hint: Option<&'static str>,
-    /// True if the caller wants local-only models (privacy, offline, mobile).
+    /// True if the caller prefers local-only models.
     pub prefer_local: bool,
-    /// Hard ceiling on per-call USD cost. Models whose cost exceeds this are
-    /// excluded. `None` = no ceiling.
+    /// Hard ceiling on per-call USD cost (`None` = unconstrained).
     pub max_cost_usd_per_call: Option<f64>,
-    /// True if the caller does multi-turn or repeated-prompt workloads
-    /// (e.g. `vox repair` 3-attempt loop, agent ReAct). Prefers models with
-    /// `supports_prompt_caching = true` when available.
+    /// True for multi-turn or repeated-prompt workloads favoring KV caching.
     pub cacheable_workload: bool,
-    /// When true, free-tier (`ModelSpec.is_free`) models are allowed to
-    /// compete even under `CostPreference::Performance`, which otherwise
-    /// excludes them unconditionally (`registry.rs::best_for_internal`).
-    /// Defaults to `false` everywhere except `SelectionIntent::research()`,
-    /// which sets it from `VOX_RESEARCH_PREFER_FREE_TIER`.
+    /// Allows free-tier (`is_free`) models to compete under `CostPreference::Performance`.
     pub allow_free_in_performance_mode: bool,
-    /// Optional context fill ratio (`0.0..=1.0`) for cache-aware efficiency scoring (`SOTA-LIVE-ROUTE-01`).
+    /// Optional context fill ratio (`0.0..=1.0`) for cache-aware efficiency scoring.
     pub context_fill_ratio: Option<f32>,
 }
 
@@ -579,20 +1242,12 @@ impl SelectionIntent {
     }
 
     /// Pre-baked intent for the `vox repair` 3-attempt LLM loop.
-    /// Sonnet-cacheable shape: BALANCED axes, cacheable_workload=true.
     #[must_use]
     pub fn repair_loop() -> Self {
         Self {
-            task: TaskCategory::CodeGen,
-            axes: SelectionAxes::BALANCED,
-            complexity: 5,
-            context_size_hint: None,
             caller_hint: Some("repair-loop"),
-            prefer_local: false,
-            max_cost_usd_per_call: None,
             cacheable_workload: true,
-            allow_free_in_performance_mode: false,
-            context_fill_ratio: None,
+            ..Self::for_task(TaskCategory::CodeGen)
         }
     }
 
@@ -600,16 +1255,11 @@ impl SelectionIntent {
     #[must_use]
     pub fn research() -> Self {
         Self {
-            task: TaskCategory::Research,
             axes: SelectionAxes::QUALITY_FIRST,
             complexity: 7,
-            context_size_hint: None,
             caller_hint: Some("research"),
-            prefer_local: false,
-            max_cost_usd_per_call: None,
-            cacheable_workload: false,
             allow_free_in_performance_mode: vox_config::inference::research_prefer_free_tier(),
-            context_fill_ratio: None,
+            ..Self::for_task(TaskCategory::Research)
         }
     }
 
@@ -617,16 +1267,11 @@ impl SelectionIntent {
     #[must_use]
     pub fn review() -> Self {
         Self {
-            task: TaskCategory::Review,
             axes: SelectionAxes::QUALITY_FIRST,
             complexity: 6,
-            context_size_hint: None,
             caller_hint: Some("review"),
-            prefer_local: false,
-            max_cost_usd_per_call: None,
             cacheable_workload: true,
-            allow_free_in_performance_mode: false,
-            context_fill_ratio: None,
+            ..Self::for_task(TaskCategory::Review)
         }
     }
 
@@ -634,16 +1279,12 @@ impl SelectionIntent {
     #[must_use]
     pub fn nli_classifier() -> Self {
         Self {
-            task: TaskCategory::Parsing,
             axes: SelectionAxes::COST_FIRST,
             complexity: 2,
-            context_size_hint: None,
             caller_hint: Some("nli-classifier"),
             prefer_local: true,
             max_cost_usd_per_call: Some(0.01),
-            cacheable_workload: false,
-            allow_free_in_performance_mode: false,
-            context_fill_ratio: None,
+            ..Self::for_task(TaskCategory::Parsing)
         }
     }
 
@@ -651,16 +1292,12 @@ impl SelectionIntent {
     #[must_use]
     pub fn snippet_triage() -> Self {
         Self {
-            task: TaskCategory::Parsing,
             axes: SelectionAxes::FAST,
             complexity: 2,
-            context_size_hint: None,
             caller_hint: Some("snippet-triage"),
             prefer_local: true,
             max_cost_usd_per_call: Some(0.005),
-            cacheable_workload: false,
-            allow_free_in_performance_mode: false,
-            context_fill_ratio: None,
+            ..Self::for_task(TaskCategory::Parsing)
         }
     }
 
@@ -668,16 +1305,12 @@ impl SelectionIntent {
     #[must_use]
     pub fn claim_extraction() -> Self {
         Self {
-            task: TaskCategory::Parsing,
             axes: SelectionAxes::FAST,
             complexity: 3,
-            context_size_hint: None,
             caller_hint: Some("claim-extraction"),
             prefer_local: true,
             max_cost_usd_per_call: Some(0.01),
-            cacheable_workload: false,
-            allow_free_in_performance_mode: false,
-            context_fill_ratio: None,
+            ..Self::for_task(TaskCategory::Parsing)
         }
     }
 
@@ -685,16 +1318,11 @@ impl SelectionIntent {
     #[must_use]
     pub fn ide_autocomplete() -> Self {
         Self {
-            task: TaskCategory::CodeGen,
             axes: SelectionAxes::FAST,
             complexity: 3,
-            context_size_hint: None,
             caller_hint: Some("ide-autocomplete"),
             prefer_local: true,
-            max_cost_usd_per_call: None,
-            cacheable_workload: false,
-            allow_free_in_performance_mode: false,
-            context_fill_ratio: None,
+            ..Self::for_task(TaskCategory::CodeGen)
         }
     }
 
@@ -702,54 +1330,38 @@ impl SelectionIntent {
     #[must_use]
     pub fn plan_mode() -> Self {
         Self {
-            task: TaskCategory::Planning,
             axes: SelectionAxes::QUALITY_FIRST,
             complexity: 8,
-            context_size_hint: None,
             caller_hint: Some("plan-mode"),
-            prefer_local: false,
-            max_cost_usd_per_call: None,
-            cacheable_workload: false,
-            allow_free_in_performance_mode: false,
-            context_fill_ratio: None,
+            ..Self::for_task(TaskCategory::Planning)
         }
     }
 
     /// Pre-baked intent for automatic Mermaid diagram syntax repair (`MERMAID-03`).
-    /// Uses fast, low-cost parsing/codegen routing with a strict per-call cost ceiling
-    /// ($0.005) and prompt-caching enabled so diagram self-healing never exhausts turn budget.
     #[must_use]
     pub fn mermaid_repair() -> Self {
         Self {
-            task: TaskCategory::Parsing,
             axes: SelectionAxes::FAST,
             complexity: 2,
-            context_size_hint: None,
             caller_hint: Some("mermaid-repair"),
             prefer_local: true,
             max_cost_usd_per_call: Some(0.005),
             cacheable_workload: true,
             allow_free_in_performance_mode: true,
-            context_fill_ratio: None,
+            ..Self::for_task(TaskCategory::Parsing)
         }
     }
 
     /// Pre-baked intent for context-compaction summarization (`COMPACT-06`).
-    /// Uses fast local-first parsing routing with a strict per-call cost ceiling so
-    /// MENS `harness` / `context_condense` models can serve anchored condensation cleanly.
     #[must_use]
     pub fn context_condense() -> Self {
         Self {
-            task: TaskCategory::Parsing,
             axes: SelectionAxes::FAST,
             complexity: 3,
-            context_size_hint: None,
             caller_hint: Some("context_condense"),
             prefer_local: true,
             max_cost_usd_per_call: Some(0.01),
-            cacheable_workload: false,
-            allow_free_in_performance_mode: false,
-            context_fill_ratio: None,
+            ..Self::for_task(TaskCategory::Parsing)
         }
     }
 }
@@ -765,25 +1377,19 @@ pub struct SelectionOutcome {
     pub effective_axes: AutoRoutingPriority,
 }
 
-/// Why [`select`] returned the model it did. Useful for telemetry, debugging
-/// routing surprises, and showing users why their request hit a given LLM.
+/// Why [`decide`] / [`select`] returned the model it did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SelectionReason {
-    /// The `premium_alias` map in `model-routing.v1.yaml` pinned this task to
-    /// a specific model id. Honored when the caller's intelligence weight is
-    /// high (>= 50) or when the alias model is present in the registry.
+    /// Contract `premium_alias` pin selected for high-intelligence / Genius routing.
     PremiumAlias {
         task: TaskCategory,
         alias_model_id: String,
     },
-    /// The scorer in `models::scoring::auto_score_model` returned this model
-    /// as the highest-ranked candidate for the projected axes.
+    /// Highest-ranked candidate under the projected axes.
     Scored,
-    /// The caller asked for `prefer_local: true`. Selected the best local
-    /// (Ollama / VoxLocal) model. If no local model is available, falls
-    /// through to `Scored`.
+    /// Selected via `prefer_local: true`.
     LocalOnly,
-    /// An env var (`VOX_MODEL_FORCE`) hardcoded the choice.
+    /// Forced by an environment override (`VOX_MODEL_FORCE` or policy pin).
     EnvOverride { env_var: &'static str },
 }
 
@@ -818,50 +1424,29 @@ impl std::fmt::Display for SelectionReason {
 
 // ─── Entry point ────────────────────────────────────────────────────────────
 
-/// Single-source-of-truth model selection.
-///
-/// Resolution order:
-///   1. `VOX_MODEL_FORCE` env override (returns immediately if matches a known model id).
-///   2. `prefer_local`: search local-tier models first; fall through to scorer if none.
-///   3. `premium_alias` honor: if the task has a premium alias AND the caller's
-///      `axes.intelligence >= 50`, return the alias-pinned model when present
-///      in the registry.
-///   4. Otherwise: project axes → [`AutoRoutingPriority`], install via env for
-///      the scorer to read, then delegate to
-///      [`ModelRegistry::best_for_with_filter`] with caller-supplied filters
-///      (max_cost ceiling, cacheable_workload preference).
-///
-/// Returns `None` when no model satisfies the intent (e.g. all filtered out).
-///
-/// **SAFETY (env mutation):** when axes need to be projected, this function
-/// temporarily sets `VOX_AUTO_ROUTING_PRIORITY` so the existing scorer reads
-/// the caller-specific weights. The mutation is restored on return.
-#[allow(unsafe_code)]
+/// Single-source-of-truth model selection, delegating directly through [`decide_with_telemetry`] (`FUNNEL-01`).
 pub fn select(intent: &SelectionIntent, registry: &ModelRegistry) -> Option<SelectionOutcome> {
-    // 0. Ordered selection-policy chain (process-global, set by the daemon from
-    //    the persisted `selection_policy` user preference). When no policy is
-    //    installed, or the policy is empty, or the policy yields nothing, this
-    //    falls through to the pre-existing cascade in `select_inner` — so
-    //    default behavior is unchanged.
-    if let Some(policy) = super::policy::active_policy() {
-        let ctx = super::policy::PolicyContext::from_env();
-        if let Some(o) = super::policy::resolve_policy(&policy, intent, registry, &ctx) {
-            emit_decision_event(intent, &o);
-            return Some(o);
-        }
-    }
-
-    let outcome = select_inner(intent, registry);
-    if let Some(ref o) = outcome {
-        emit_decision_event(intent, o);
-    }
-    outcome
+    select_with_telemetry(intent, registry, true)
 }
 
-/// Select honoring an explicitly-supplied [`super::policy::SelectionPolicy`]
-/// and [`super::policy::PolicyContext`] (used by callers that thread a policy
-/// directly rather than via the process global — and by tests). Falls through
-/// to the pre-existing cascade when the policy yields nothing.
+/// [`select`] with explicit control over [`SelectionDecisionEvent`] telemetry emission.
+#[must_use]
+#[inline(never)]
+pub fn select_with_telemetry(
+    intent: &SelectionIntent,
+    registry: &ModelRegistry,
+    emit_telemetry: bool,
+) -> Option<SelectionOutcome> {
+    decide_with_telemetry(
+        &ModelSelectionRequest::from_intent(intent.clone()),
+        registry,
+        emit_telemetry,
+    )
+    .map(|d| d.outcome)
+}
+
+/// Select honoring an explicit [`super::policy::SelectionPolicy`] and [`super::policy::PolicyContext`],
+/// falling through to [`select`] when the policy yields nothing.
 #[must_use]
 #[inline(never)]
 pub fn select_with_policy(
@@ -875,40 +1460,6 @@ pub fn select_with_policy(
         return Some(o);
     }
     select(intent, registry)
-}
-
-fn select_inner(intent: &SelectionIntent, registry: &ModelRegistry) -> Option<SelectionOutcome> {
-    // 1. VOX_MODEL_FORCE strict pin (env var, then ~/.vox/config.toml).
-    if let Some(force) = vox_config::inference::forced_model() {
-        if let Some(model) = registry.get(&force) {
-            return Some(SelectionOutcome {
-                model_id: force,
-                model_spec: model,
-                reason: SelectionReason::EnvOverride {
-                    env_var: "VOX_MODEL_FORCE",
-                },
-                effective_axes: intent.axes.to_routing_priority(intent.prefer_local),
-            });
-        }
-        tracing::warn!(pin = %force, "VOX_MODEL_FORCE model not in registry; selection continues unpinned");
-    }
-
-    // 2. Local-only path.
-    if intent.prefer_local
-        && let Some(outcome) = select_local_first(intent, registry)
-    {
-        return Some(outcome);
-    }
-
-    // 3. Premium-alias honor when intelligence axis is high.
-    if intent.axes.intelligence >= 50
-        && let Some(outcome) = select_via_premium_alias(intent, registry)
-    {
-        return Some(outcome);
-    }
-
-    // 4. General scorer path.
-    select_via_scorer(intent, registry)
 }
 
 /// Emit a [`SelectionDecisionEvent`] for telemetry / L3 council-report consumption.
@@ -939,133 +1490,19 @@ fn emit_decision_event(intent: &SelectionIntent, outcome: &SelectionOutcome) {
     vox_telemetry::record_event!(&TelemetryEvent::SelectionDecision(event));
 }
 
-fn select_local_first(
-    intent: &SelectionIntent,
-    registry: &ModelRegistry,
-) -> Option<SelectionOutcome> {
-    let effective_axes = intent.axes.to_routing_priority(true);
-    let model = registry
-        .list_models()
-        .into_iter()
-        .filter(|m| {
-            matches!(
-                m.provider_type,
-                ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::PopuliMesh
-            )
-        })
-        .filter(|m| registry.operational_status(&m.id).is_routable())
-        .filter(|m| supports_intent_constraints(m, intent))
-        .max_by(|a, b| {
-            score_for_intent(a, intent)
-                .partial_cmp(&score_for_intent(b, intent))
-                .unwrap_or(std::cmp::Ordering::Equal)
-        })?;
-    Some(SelectionOutcome {
-        model_id: model.id.clone(),
-        model_spec: model,
-        reason: SelectionReason::LocalOnly,
-        effective_axes,
-    })
-}
-
-fn select_via_premium_alias(
-    intent: &SelectionIntent,
-    registry: &ModelRegistry,
-) -> Option<SelectionOutcome> {
-    let key = crate::models::task_category_premium_key(intent.task);
-    let alias = registry.premium_alias_for(key)?.to_string();
-    let model = registry.get(&alias)?;
-    if !registry.operational_status(&model.id).is_routable() {
-        return None;
-    }
-    if registry.is_superseded_in_registry(&model) {
-        return None;
-    }
-    if !supports_intent_constraints(&model, intent) {
-        return None;
-    }
-    // Code-review fix: this path bypasses `best_for_internal` (a raw
-    // `registry.get`), so it must apply the same privacy hard-filter itself
-    // — otherwise VOX_INFERENCE_PRIVACY=local_only never actually blocks a
-    // premium-alias cloud pick, since this branch runs before the scorer
-    // path in `select_inner` and the alias lookup has no filter of its own.
-    if !crate::route_policy::privacy_allows_model_for_mode(
-        &model,
-        crate::route_policy::inference_privacy_local_only_from_env(),
-    ) {
-        return None;
-    }
-    if !ModelRegistry::key_is_present_for(&model) {
-        return None;
-    }
-    let effective_axes = intent.axes.to_routing_priority(intent.prefer_local);
-    Some(SelectionOutcome {
-        model_id: model.id.clone(),
-        model_spec: model,
-        reason: SelectionReason::PremiumAlias {
-            task: intent.task,
-            alias_model_id: alias,
-        },
-        effective_axes,
-    })
-}
-
-fn select_via_scorer(
-    intent: &SelectionIntent,
-    registry: &ModelRegistry,
-) -> Option<SelectionOutcome> {
-    let effective_axes = intent.axes.to_routing_priority(intent.prefer_local);
-    let cost_pref = intent.axes.to_cost_preference();
-    let intent_clone = intent.clone();
-    // Install this request's axes as the scorer's base weights for the duration
-    // of the pass, so per-task SelectionAxes actually drive the choice (not just
-    // the global VOX_AUTO_ROUTING_PRIORITY env). Restored on drop.
-    let _axes_guard = crate::models::scoring::AxesOverrideGuard::set(effective_axes);
-    // Cost- or speed-leaning intents (intelligence axis below the premium-alias threshold of 50) must
-    // not resolve to a flagship while another candidate fits; fall back only when nothing else does.
-    let no_flagship = intent.axes.intelligence < 50;
-    let routing_task = intent.context_fill_ratio.map(|ratio| super::RoutingTask {
-        category: intent.task,
-        complexity: intent.complexity,
-        context_fill_ratio: Some(ratio),
-        ..Default::default()
-    });
-    let pick = |exclude_elite: bool| {
-        registry.best_for_with_filter(
-            intent.task,
-            intent.complexity,
-            cost_pref,
-            intent.allow_free_in_performance_mode,
-            |m| {
-                (!exclude_elite || m.capabilities.tier != crate::models::ModelTier::Elite)
-                    && registry.operational_status(&m.id).is_routable()
-                    && supports_intent_constraints(m, &intent_clone)
-                    && ModelRegistry::key_is_present_for(m)
-            },
-            routing_task.as_ref(),
-        )
-    };
-    let model = if no_flagship {
-        pick(true).or_else(|| pick(false))
-    } else {
-        pick(false)
-    }?;
-    drop(_axes_guard);
-    Some(SelectionOutcome {
-        model_id: model.id.clone(),
-        model_spec: model,
-        reason: SelectionReason::Scored,
-        effective_axes,
-    })
-}
-
-/// Crate-internal accessor for the policy resolver: run the scorer path with
-/// the (possibly axis-shaped) intent.
+/// Crate-internal accessor for the policy resolver: run the canonical `decide` scorer path
+/// without re-entering `active_policy()`.
 pub(crate) fn select_via_scorer_public(
     intent: &SelectionIntent,
     registry: &ModelRegistry,
 ) -> Option<SelectionOutcome> {
-    select_via_scorer(intent, registry)
+    decide_inner(
+        &ModelSelectionRequest::from_intent(intent.clone()),
+        registry,
+        false,
+        false,
+    )
+    .map(|d| d.outcome)
 }
 
 /// Crate-internal accessor for the policy resolver: check intent hard filters.
@@ -1074,8 +1511,7 @@ pub(crate) fn supports_intent_constraints_public(m: &ModelSpec, intent: &Selecti
     supports_intent_constraints(m, intent)
 }
 
-/// True iff `m` satisfies the intent's hard filters
-/// (max-cost ceiling, cacheable_workload preference, context size).
+/// True iff `m` satisfies the intent's hard filters (max-cost ceiling, context size).
 fn supports_intent_constraints(m: &ModelSpec, intent: &SelectionIntent) -> bool {
     if let Some(max_cost) = intent.max_cost_usd_per_call {
         let blended = if m.cost_per_1k_input > 0.0 || m.cost_per_1k_output > 0.0 {
@@ -1084,10 +1520,6 @@ fn supports_intent_constraints(m: &ModelSpec, intent: &SelectionIntent) -> bool 
             m.cost_per_1k
         };
         if blended > max_cost * 1000.0 {
-            // `max_cost_usd_per_call` budgets a single typical call, not a
-            // raw per-1k rate; multiply by an assumed ~1k-token call.
-            // Conservative — if user supplied a very tight ceiling, this
-            // still excludes the obviously-too-expensive options.
             return false;
         }
     }
@@ -1100,26 +1532,20 @@ fn supports_intent_constraints(m: &ModelSpec, intent: &SelectionIntent) -> bool 
     true
 }
 
-/// Lightweight scoring used by the local-first path. Not a substitute for
-/// the registry's full scorer; just enough to rank within the local-tier
-/// subset. Higher is better.
+/// Lightweight scoring used by the `prefer_local` subset ranker.
 fn score_for_intent(m: &ModelSpec, intent: &SelectionIntent) -> f64 {
     let mut s = 1.0;
     if intent.cacheable_workload && m.supports_prompt_caching {
         s += 0.5;
     }
-    // Prefer models with stronger strength match.
     let want = crate::models::task_category_strength(intent.task);
     if m.strengths.contains(&want) {
         s += 0.5;
     }
-    // Incorporate calibrated quality prior (e.g. BenchEvidence from 5-spoke MENS eval)
-    // and VoxLocal domain specialization so calibrated MENS adapters beat uncalibrated
-    // generic Ollama models on `prefer_local` routes (`ROUTE-MENS-03`).
     if let Some(ref prior) = m.capabilities.quality_prior {
         s += prior.value * 0.4;
     }
-    if matches!(m.provider_type, ProviderType::VoxLocal) && m.capabilities.writes_vox {
+    if m.provider_type == ProviderType::VoxLocal && m.capabilities.writes_vox {
         s += 0.1;
     }
     if intent.caller_hint == Some("context_condense") {
@@ -1146,1386 +1572,12 @@ fn score_for_intent(m: &ModelSpec, intent: &SelectionIntent) -> f64 {
 }
 
 /// Convenience: build a fresh registry from cache + run [`select`].
-///
-/// Use this from crates that don't already hold a `ModelRegistry` handle.
-/// Crates inside vox-orchestrator should hold a registry directly to avoid
-/// re-loading the catalog on every selection.
 pub fn select_with_default_registry(intent: &SelectionIntent) -> Option<SelectionOutcome> {
     let registry = ModelRegistry::from_cache();
     select(intent, &registry)
 }
 
-// NOTE (U.3 / Phase 7): local-vs-cloud spoke-inference routing is not wired yet.
-// When it is, read the spoke's `SpokeRouter.prefer_local` hint and set
-// `ModelSelectionRequest.candidate_scope` (LocalOnly) before `decide()`, at the
-// real inference call site — landing the routing helper together with its
-// consumer and an end-to-end test, not speculatively ahead of it.
-
 #[cfg(test)]
-mod tests {
-    // Rust 2024 made std::env::{set_var,remove_var} unsafe; #[file_serial] tests below.
-    #![allow(unsafe_code)]
-    // Env-mutating tests exercise `from_env` cascades; they are `#[file_serial]` so no
-    // other env-mutating test runs concurrently, and each restores the prior value.
-    use serial_test::file_serial;
-
-    use super::*;
-
-    #[test]
-    fn axes_project_onto_routing_priority() {
-        let axes = SelectionAxes::QUALITY_FIRST;
-        let prio = axes.to_routing_priority(false);
-        assert_eq!(prio.efficiency, 15);
-        assert_eq!(prio.precision, 70);
-        assert_eq!(prio.latency, 15);
-        assert_eq!(prio.mobile, 0);
-    }
-
-    #[test]
-    fn prefer_local_pushes_mobile_weight_high() {
-        let axes = SelectionAxes::BALANCED;
-        let prio = axes.to_routing_priority(true);
-        assert_eq!(prio.mobile, 70);
-    }
-
-    #[test]
-    fn axes_to_cost_preference_picks_economy_when_cost_dominates() {
-        assert_eq!(
-            SelectionAxes::COST_FIRST.to_cost_preference(),
-            CostPreference::Economy
-        );
-        assert_eq!(
-            SelectionAxes::QUALITY_FIRST.to_cost_preference(),
-            CostPreference::Performance
-        );
-        assert_eq!(
-            SelectionAxes::BALANCED.to_cost_preference(),
-            CostPreference::Performance
-        );
-        assert_eq!(
-            SelectionAxes::FAST.to_cost_preference(),
-            CostPreference::Performance
-        );
-    }
-
-    #[test]
-    fn presets_are_internally_consistent() {
-        for (name, p) in [
-            ("COST_FIRST", SelectionAxes::COST_FIRST),
-            ("BALANCED", SelectionAxes::BALANCED),
-            ("QUALITY_FIRST", SelectionAxes::QUALITY_FIRST),
-            ("FAST", SelectionAxes::FAST),
-        ] {
-            assert_eq!(
-                p.cost as u16 + p.responsiveness as u16 + p.intelligence as u16,
-                100,
-                "preset {name} should sum to 100 for clarity"
-            );
-        }
-    }
-
-    #[test]
-    #[file_serial]
-    #[allow(unsafe_code)]
-    fn from_env_returns_default_when_unset() {
-        // SAFETY: tests are gated by the parent test serialization; we restore.
-        let prior = std::env::var("VOX_MODEL_AXES").ok();
-        unsafe { std::env::remove_var("VOX_MODEL_AXES") };
-        assert_eq!(SelectionAxes::from_env(), SelectionAxes::BALANCED);
-        unsafe {
-            if let Some(v) = prior {
-                std::env::set_var("VOX_MODEL_AXES", v);
-            }
-        }
-    }
-
-    #[test]
-    #[file_serial]
-    #[allow(unsafe_code)]
-    fn from_env_parses_custom_axes() {
-        let prior = std::env::var("VOX_MODEL_AXES").ok();
-        unsafe {
-            std::env::set_var(
-                "VOX_MODEL_AXES",
-                "cost:80,intelligence:10,responsiveness:10",
-            )
-        };
-        let axes = SelectionAxes::from_env();
-        assert_eq!(axes.cost, 80);
-        assert_eq!(axes.intelligence, 10);
-        assert_eq!(axes.responsiveness, 10);
-        unsafe {
-            match prior {
-                Some(v) => std::env::set_var("VOX_MODEL_AXES", v),
-                None => std::env::remove_var("VOX_MODEL_AXES"),
-            }
-        }
-    }
-
-    #[test]
-    fn intent_repair_loop_is_cacheable() {
-        let i = SelectionIntent::repair_loop();
-        assert!(i.cacheable_workload);
-        assert_eq!(i.caller_hint, Some("repair-loop"));
-        assert_eq!(i.task, TaskCategory::CodeGen);
-    }
-
-    #[test]
-    fn intent_research_uses_quality_first_axes() {
-        let i = SelectionIntent::research();
-        assert_eq!(i.axes, SelectionAxes::QUALITY_FIRST);
-        assert_eq!(i.task, TaskCategory::Research);
-    }
-
-    #[test]
-    fn research_intent_allows_free_when_prefer_free_tier_env_set() {
-        let intent = SelectionIntent::research();
-        // This assertion documents the contract this task establishes: default
-        // (no env set) must preserve existing behavior: free models excluded.
-        assert!(!intent.allow_free_in_performance_mode);
-    }
-
-    #[test]
-    fn intent_nli_has_tight_cost_ceiling() {
-        let i = SelectionIntent::nli_classifier();
-        assert_eq!(i.axes, SelectionAxes::COST_FIRST);
-        assert!(i.max_cost_usd_per_call.is_some());
-    }
-
-    #[test]
-    fn intent_ide_autocomplete_prefers_local_and_fast() {
-        let i = SelectionIntent::ide_autocomplete();
-        assert!(i.prefer_local);
-        assert_eq!(i.axes, SelectionAxes::FAST);
-    }
-
-    #[test]
-    fn test_local_first_research_intents() {
-        let nli = SelectionIntent::nli_classifier();
-        assert!(
-            nli.prefer_local,
-            "NLI classifier must prefer local execution"
-        );
-
-        let triage = SelectionIntent::snippet_triage();
-        assert!(
-            triage.prefer_local,
-            "snippet triage must prefer local execution"
-        );
-
-        let extract = SelectionIntent::claim_extraction();
-        assert!(
-            extract.prefer_local,
-            "claim extraction must prefer local execution"
-        );
-
-        let synth = SelectionIntent::research();
-        assert!(
-            !synth.prefer_local,
-            "synthesis must allow cloud frontier models"
-        );
-    }
-
-    // #[file_serial]: calls decide() against the real bootstrap registry and
-    // asserts on the resulting provider type; races against the privacy-
-    // override tests below the same way select_with_empty_policy_falls_
-    // through_to_cascade did (see its own comment).
-    #[test]
-    #[file_serial]
-    fn decide_respects_candidate_scope_cloud_only() {
-        let registry = ModelRegistry::new();
-        let req = ModelSelectionRequest {
-            intent: SelectionIntent::for_task(TaskCategory::CodeGen),
-            required_capabilities: vec![],
-            candidate_scope: CandidateScope::CloudOnly,
-        };
-        if let Some(decision) = decide(&req, &registry) {
-            assert!(!matches!(
-                decision.outcome.model_spec.provider_type,
-                ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::PopuliMesh
-            ));
-        }
-    }
-
-    #[test]
-    #[file_serial]
-    fn decide_populates_non_placeholder_fields() {
-        let registry = ModelRegistry::new();
-        let req =
-            ModelSelectionRequest::from_intent(SelectionIntent::for_task(TaskCategory::CodeGen));
-        if let Some(decision) = decide(&req, &registry) {
-            assert!(decision.score_breakdown.candidate_count > 0);
-            assert!(!decision.selected_model.is_empty());
-            assert!(!decision.discovery_state.as_str().is_empty());
-        }
-    }
-
-    #[test]
-    fn confidence_state_tracks_pricing_source() {
-        let registry = ModelRegistry::new();
-        let mut model = registry
-            .list_models()
-            .into_iter()
-            .next()
-            .expect("at least one model");
-        model.id = "test-model-not-retired".to_string();
-        model.pricing_source = super::super::spec::PricingSource::Unknown;
-        model.provider_type = super::super::ProviderType::OpenRouter;
-        model.capabilities.intelligence_index = None;
-        assert_eq!(
-            confidence_state_for_model(&model, &registry),
-            super::super::autonomic::ModelConfidence::Provisional
-        );
-        model.pricing_source = super::super::spec::PricingSource::Telemetry;
-        assert_eq!(
-            confidence_state_for_model(&model, &registry),
-            super::super::autonomic::ModelConfidence::Confirmed
-        );
-    }
-
-    #[test]
-    #[file_serial]
-    fn exploration_budget_gate_blocks_unknown_when_exhausted() {
-        let prior_enable = std::env::var("VOX_ROUTING_ENABLE_EXPLORATION").ok();
-        let prior_budget = std::env::var("VOX_EXPLORATION_BUDGET_EXHAUSTED").ok();
-        unsafe {
-            std::env::set_var("VOX_ROUTING_ENABLE_EXPLORATION", "1");
-            std::env::set_var("VOX_EXPLORATION_BUDGET_EXHAUSTED", "1");
-        }
-        assert!(exploration_enabled());
-        assert!(exploration_budget_exhausted());
-        let mut m = ModelRegistry::new()
-            .list_models()
-            .into_iter()
-            .next()
-            .expect("at least one model");
-        m.pricing_source = super::super::spec::PricingSource::Unknown;
-        let blocked = exploration_budget_exhausted()
-            && m.pricing_source == super::super::spec::PricingSource::Unknown;
-        assert!(blocked);
-        unsafe {
-            match prior_enable {
-                Some(v) => std::env::set_var("VOX_ROUTING_ENABLE_EXPLORATION", v),
-                None => std::env::remove_var("VOX_ROUTING_ENABLE_EXPLORATION"),
-            }
-            match prior_budget {
-                Some(v) => std::env::set_var("VOX_EXPLORATION_BUDGET_EXHAUSTED", v),
-                None => std::env::remove_var("VOX_EXPLORATION_BUDGET_EXHAUSTED"),
-            }
-        }
-    }
-
-    #[test]
-    #[file_serial]
-    #[allow(unsafe_code)]
-    fn select_with_premium_alias_honors_alias_when_intelligence_high() {
-        // The premium alias for codegen (the contract's `premium_codegen` role) is gated by
-        // the key-present check added in the B3 key-gated candidate filter
-        // (`select_via_premium_alias` -> `ModelRegistry::key_is_present_for`).
-        // A hosted CI runner with no OPENROUTER_API_KEY configured must still be
-        // able to exercise the premium-alias *routing* logic in isolation, so
-        // set a test key here (mirrors `key_gate_admits_provider_when_key_present`).
-        let prior_anthropic = std::env::var("ANTHROPIC_API_KEY").ok();
-        let prior_openrouter = std::env::var("OPENROUTER_API_KEY").ok();
-        // SAFETY: #[file_serial]; prior values restored below.
-        unsafe {
-            std::env::set_var("ANTHROPIC_API_KEY", "test-key");
-            std::env::set_var("OPENROUTER_API_KEY", "test-or-key");
-        };
-        let registry = ModelRegistry::new();
-        let intent = SelectionIntent {
-            axes: SelectionAxes::QUALITY_FIRST,
-            ..SelectionIntent::for_task(TaskCategory::CodeGen)
-        };
-        let outcome = select(&intent, &registry);
-        unsafe {
-            match prior_anthropic {
-                Some(v) => std::env::set_var("ANTHROPIC_API_KEY", v),
-                None => std::env::remove_var("ANTHROPIC_API_KEY"),
-            }
-            match prior_openrouter {
-                Some(v) => std::env::set_var("OPENROUTER_API_KEY", v),
-                None => std::env::remove_var("OPENROUTER_API_KEY"),
-            }
-        }
-        let outcome = outcome.expect("a model exists");
-        // With QUALITY_FIRST axes (intelligence=70), premium alias should fire.
-        // The alias for codegen is the contract's `premium_codegen` live alias.
-        match outcome.reason {
-            SelectionReason::PremiumAlias {
-                ref alias_model_id, ..
-            } => {
-                assert_eq!(alias_model_id, vox_config::model_defaults::PREMIUM_CODEGEN);
-            }
-            other => panic!("expected PremiumAlias, got {:?}", other),
-        }
-    }
-
-    #[test]
-    #[file_serial]
-    fn select_falls_back_to_scorer_when_intelligence_low() {
-        let registry = ModelRegistry::new();
-        let intent = SelectionIntent {
-            axes: SelectionAxes::COST_FIRST,
-            ..SelectionIntent::for_task(TaskCategory::CodeGen)
-        };
-        let outcome = select(&intent, &registry).expect("a model exists");
-        match outcome.reason {
-            SelectionReason::Scored => {}
-            SelectionReason::LocalOnly => {} // acceptable fallback
-            other => panic!("expected Scored or LocalOnly, got {:?}", other),
-        }
-    }
-
-    #[test]
-    fn context_condense_intent_prefers_local_condense_capable_model() {
-        let intent = SelectionIntent::context_condense();
-        assert_eq!(intent.caller_hint, Some("context_condense"));
-        assert_eq!(intent.task, TaskCategory::Parsing);
-        assert!(intent.prefer_local);
-        assert_eq!(intent.max_cost_usd_per_call, Some(0.01));
-
-        let mut registry = ModelRegistry::default();
-        let generic_local = key_gate_spec("ollama-generic", ProviderType::Ollama);
-        let mut harness_local = key_gate_spec("vox-mens-harness-4b", ProviderType::VoxLocal);
-        harness_local
-            .supported_parameters
-            .push("context_condense".to_string());
-        registry.register(generic_local);
-        registry.register(harness_local);
-
-        let chosen = select(&intent, &registry).expect("local candidate chosen");
-        assert_eq!(chosen.model_id, "vox-mens-harness-4b");
-    }
-
-    // ── Wave-14 adversarial tests ────────────────────────────────────────────
-
-    #[cfg(test)]
-    mod semcov_wave14_tests {
-        use super::*;
-        use crate::models::{ModelRegistry, TaskCategory};
-
-        #[test]
-        fn cost_first_axes_economy_when_cost_exceeds_sum_of_others() {
-            // Catches: `>` replaced with `>=` in to_cost_preference, making COST_FIRST
-            // resolve to Performance instead of Economy when other axes sum == cost axis.
-            let axes = SelectionAxes {
-                cost: 40,
-                responsiveness: 20,
-                intelligence: 20,
-            };
-            // 40 > (20 + 20) = 40 is FALSE → Performance; only strictly greater triggers Economy.
-            assert_eq!(axes.to_cost_preference(), CostPreference::Performance);
-
-            let axes_strictly_greater = SelectionAxes {
-                cost: 41,
-                responsiveness: 20,
-                intelligence: 20,
-            };
-            // 41 > 40 → Economy
-            assert_eq!(
-                axes_strictly_greater.to_cost_preference(),
-                CostPreference::Economy
-            );
-        }
-
-        #[test]
-        fn to_routing_priority_prefer_local_false_sets_mobile_to_zero() {
-            // Catches: prefer_local=false branch accidentally inheriting mobile=70
-            // from a nearby prefer_local=true call in the same thread.
-            let axes = SelectionAxes::QUALITY_FIRST;
-            let prio = axes.to_routing_priority(false);
-            assert_eq!(
-                prio.mobile, 0,
-                "prefer_local=false must set mobile=0, not inherit 70"
-            );
-        }
-
-        #[test]
-        fn context_size_hint_zero_never_filters_models() {
-            // Catches: `Some(0)` context hint incorrectly filtering all models whose
-            // max_context is also 0 (unknown) — the guard should treat 0-context models
-            // as unconstrained, not reject them.
-            let registry = ModelRegistry::new();
-            // Pull any model out and verify a 0-hint doesn't filter it.
-            if let Some(m) = registry.list_models().into_iter().next() {
-                let intent = SelectionIntent {
-                    context_size_hint: Some(0),
-                    ..SelectionIntent::for_task(TaskCategory::CodeGen)
-                };
-                // supports_intent_constraints_public uses the public re-export.
-                // We only test that a model with any context passes a 0 hint.
-                let passes = supports_intent_constraints_public(&m, &intent);
-                // A 0 min_ctx should NOT exclude a model. Even if model_ctx == 0,
-                // 0 < 0 is false so the check must pass.
-                assert!(
-                    passes,
-                    "context_size_hint=0 must not filter model (max_context={})",
-                    m.capabilities.max_context
-                );
-            }
-        }
-
-        #[test]
-        fn max_cost_ceiling_zero_filters_all_non_free_models() {
-            // Catches: `>` vs `>=` in the cost ceiling check — a model with
-            // cost_per_1k > 0 but ceiling = 0 must be rejected, not sneaking through.
-            let registry = ModelRegistry::new();
-            let paid_model = registry
-                .list_models()
-                .into_iter()
-                .find(|m| m.cost_per_1k > 0.0 || m.cost_per_1k_input > 0.0);
-            if let Some(m) = paid_model {
-                let intent = SelectionIntent {
-                    max_cost_usd_per_call: Some(0.0),
-                    ..SelectionIntent::for_task(TaskCategory::CodeGen)
-                };
-                let passes = supports_intent_constraints_public(&m, &intent);
-                assert!(
-                    !passes,
-                    "paid model must be filtered when max_cost_usd_per_call=0.0"
-                );
-            }
-        }
-
-        #[test]
-        #[file_serial]
-        #[allow(unsafe_code)]
-        fn from_env_ignores_unknown_key_without_panicking() {
-            // Catches: unknown keys in VOX_MODEL_AXES causing a panic or
-            // silently overwriting a known axis due to partial-match logic.
-            unsafe { std::env::set_var("VOX_MODEL_AXES", "boguskey:99,cost:55") };
-            let axes = SelectionAxes::from_env();
-            unsafe { std::env::remove_var("VOX_MODEL_AXES") };
-            assert_eq!(axes.cost, 55, "known key 'cost' must be parsed");
-            // responsiveness and intelligence stay at defaults when omitted.
-            assert_eq!(
-                axes.responsiveness,
-                SelectionAxes::BALANCED.responsiveness,
-                "missing responsiveness must default to BALANCED.responsiveness"
-            );
-        }
-
-        #[test]
-        #[file_serial]
-        #[allow(unsafe_code)]
-        fn from_env_invalid_numeric_value_falls_back_to_default_for_that_axis() {
-            // Catches: invalid parse (e.g. "cost:abc") panicking instead of
-            // leaving the axis at the running default.
-            unsafe { std::env::set_var("VOX_MODEL_AXES", "cost:abc,intelligence:60") };
-            let axes = SelectionAxes::from_env();
-            unsafe { std::env::remove_var("VOX_MODEL_AXES") };
-            // cost parse fails → remains at BALANCED default (33)
-            assert_eq!(axes.cost, SelectionAxes::BALANCED.cost);
-            // intelligence parses fine
-            assert_eq!(axes.intelligence, 60);
-        }
-
-        #[test]
-        fn scope_cloud_only_excludes_all_local_provider_types() {
-            // Catches: scope_allows returning true for PopuliMesh or VoxLocal
-            // when CloudOnly is set — a plausible copy-paste bug adding a new
-            // local ProviderType without updating the cloud-exclusion arm.
-            use crate::models::ProviderType;
-            for local_provider in [
-                ProviderType::Ollama,
-                ProviderType::VoxLocal,
-                ProviderType::PopuliMesh,
-            ] {
-                assert!(
-                    !scope_allows(local_provider.clone(), CandidateScope::CloudOnly),
-                    "{local_provider:?} must be excluded from CloudOnly scope"
-                );
-            }
-        }
-
-        #[test]
-        #[file_serial]
-        fn decide_returns_none_when_no_candidates_match_scope_and_capability() {
-            // Catches: decide() panicking or returning a model that violates scope,
-            // rather than returning None, when every registry model is filtered out.
-            // We require a capability that no builtin model advertises to force the
-            // candidate list empty, exercising the None-return branch.
-            use crate::models::generated::Capability;
-            let registry = ModelRegistry::new();
-            // Capability::Vision is the most likely to be absent on local-only light models;
-            // pair it with LocalOnly scope for maximal rejection.
-            let req = ModelSelectionRequest {
-                intent: SelectionIntent::for_task(TaskCategory::CodeGen),
-                required_capabilities: vec![
-                    Capability::SupportsVision,
-                    Capability::SupportsAudioInput,
-                ],
-                candidate_scope: CandidateScope::LocalOnly,
-            };
-            // Either None (no candidates) or Some(d) where the model must be local.
-            if let Some(d) = decide(&req, &registry) {
-                assert!(
-                    matches!(
-                        d.outcome.model_spec.provider_type,
-                        crate::models::ProviderType::Ollama
-                            | crate::models::ProviderType::VoxLocal
-                            | crate::models::ProviderType::PopuliMesh
-                    ),
-                    "scope=LocalOnly must never return a cloud model"
-                );
-            }
-            // The key invariant is: no panic, correct scope on any returned model.
-        }
-    }
-
-    // #[file_serial]: this test's two select() calls must observe the same
-    // TEST_PRIVACY_OVERRIDE state (or lack of it) across both calls; without
-    // this it can race the privacy-override tests above and see the override
-    // flip mid-test, making the two calls' candidate sets diverge.
-    #[test]
-    #[file_serial]
-    fn select_with_empty_policy_falls_through_to_cascade() {
-        // BALANCED axes (this intent's default) resolve to `CostPreference::Performance`
-        // (cost=33 <= intelligence+responsiveness=67), which excludes every
-        // free-tier model from the scorer (`registry.rs::best_for_internal`)
-        // unless `allow_free_in_performance_mode` is set — and every paid
-        // candidate is separately excluded by the B3 key-gated candidate filter
-        // when no provider key is configured. On a hosted runner with no
-        // ANTHROPIC_API_KEY, that leaves zero eligible candidates for either
-        // call below. So the provider set is pinned to Anthropic for this thread: the real Clavis
-        // check also reads the user's vault and keychain, so on a machine with other provider keys
-        // the candidate set (and the pick) depended on state this test does not control.
-        struct KeysPinned;
-        impl Drop for KeysPinned {
-            fn drop(&mut self) {
-                crate::models::key_guard::set_test_key_availability(None);
-            }
-        }
-        crate::models::key_guard::set_test_key_availability(Some(vec![ProviderType::Anthropic]));
-        let _keys = KeysPinned;
-        let registry = ModelRegistry::new();
-        let intent = SelectionIntent::for_task(TaskCategory::CodeGen);
-        // An empty policy carries no steps, so the resolver yields nothing and
-        // `select_with_policy` falls through to the pre-existing `select` cascade.
-        let policy = crate::models::policy::SelectionPolicy::default();
-        let ctx = crate::models::policy::PolicyContext::default();
-        let via_policy = select_with_policy(&intent, &registry, &policy, &ctx);
-        let via_cascade = select(&intent, &registry);
-        let via_policy = via_policy.expect("a model exists for codegen");
-        let via_cascade = via_cascade.expect("a model exists for codegen");
-        assert_eq!(via_policy.model_id, via_cascade.model_id);
-    }
-
-    // With the provider set pinned for the thread, selection must not look at the ambient
-    // credentials at all: a key appearing in the environment (or the vault) between two calls on a
-    // developer machine changes nothing. This is what made the test above flaky.
-    #[test]
-    #[file_serial]
-    #[allow(unsafe_code)]
-    fn pinned_provider_keys_ignore_the_ambient_environment() {
-        struct KeysPinned;
-        impl Drop for KeysPinned {
-            fn drop(&mut self) {
-                crate::models::key_guard::set_test_key_availability(None);
-            }
-        }
-        crate::models::key_guard::set_test_key_availability(Some(vec![ProviderType::Anthropic]));
-        let _keys = KeysPinned;
-        let registry = ModelRegistry::new();
-        let intent = SelectionIntent::for_task(TaskCategory::CodeGen);
-        let before = select(&intent, &registry).expect("a pinned Anthropic model is selectable");
-
-        let prior = std::env::var("DEEPSEEK_API_KEY").ok();
-        // SAFETY: #[file_serial]; prior value restored below.
-        unsafe { std::env::set_var("DEEPSEEK_API_KEY", "ambient-key") };
-        let after = select(&intent, &registry);
-        unsafe {
-            match prior {
-                Some(v) => std::env::set_var("DEEPSEEK_API_KEY", v),
-                None => std::env::remove_var("DEEPSEEK_API_KEY"),
-            }
-        }
-        let after = after.expect("still selectable");
-        assert_eq!(before.model_id, after.model_id);
-        assert_eq!(before.model_spec.provider_type, ProviderType::Anthropic);
-    }
-
-    // ── Phase-2 wiring: key-gated candidate filter (B3) ─────────────────────
-    fn key_gate_spec(id: &str, provider_type: ProviderType) -> ModelSpec {
-        crate::models::ModelSpec {
-            id: id.into(),
-            canonical_slug: id.into(),
-            provider: "test".into(),
-            provider_type,
-            max_tokens: 32_000,
-            cost_per_1k: 0.001,
-            cost_per_1k_input: 0.001,
-            cost_per_1k_output: 0.001,
-            is_free: false,
-            observed_cost_per_1k: None,
-            strengths: vec![crate::models::StrengthTag::Generalist],
-            capabilities: Default::default(),
-            cache_creation_cost_per_1k: 0.0,
-            cache_read_cost_per_1k: 0.0,
-            supports_prompt_caching: false,
-            // UserConfig ⇒ ModelConfidence::Confirmed ⇒ routing-eligible
-            // (discovery_pipeline.rs:25-34), so only the key gate is under test.
-            pricing_source: crate::models::spec::PricingSource::UserConfig,
-            supported_parameters: vec![],
-        }
-    }
-
-    #[test]
-    #[file_serial]
-    #[allow(unsafe_code)]
-    fn key_gate_excludes_keyless_provider_and_reports_rejection() {
-        // SAFETY: #[file_serial] serializes env mutation; mirrors models/tests.rs:133-140.
-        unsafe {
-            std::env::remove_var("ANTHROPIC_API_KEY");
-            std::env::remove_var("VOX_ANTHROPIC_API_KEY");
-        }
-        let mut registry = ModelRegistry::default();
-        registry.register(key_gate_spec(
-            "anthropic-direct-test",
-            ProviderType::Anthropic,
-        ));
-        registry.register(key_gate_spec("ollama-local-test", ProviderType::Ollama));
-        let req =
-            ModelSelectionRequest::from_intent(SelectionIntent::for_task(TaskCategory::CodeGen));
-        // No vendor key and no OpenRouter key either, so the Anthropic model has no wire.
-        crate::models::key_guard::set_test_key_availability(Some(vec![]));
-        let d = decide(&req, &registry).expect("local (keyless-OK) candidate remains");
-        crate::models::key_guard::set_test_key_availability(None);
-        assert_eq!(d.selected_model, "ollama-local-test");
-        assert!(
-            d.rejection_reasons
-                .iter()
-                .any(|r| r.contains("anthropic-direct-test") && r.contains("missing provider key")),
-            "keyless provider must be rejected with a key reason: {:?}",
-            d.rejection_reasons
-        );
-    }
-
-    // Code-review fix: `decide()` built its own candidate set independently of
-    // `best_for_internal`'s privacy filter — this proves the privacy check
-    // added directly to `decide()`'s candidate loop actually excludes a cloud
-    // candidate under local_only, not just best_for_internal's own callers.
-    #[test]
-    #[file_serial]
-    #[allow(unsafe_code)]
-    fn decide_excludes_cloud_candidate_under_local_only_privacy() {
-        // This test targets the *privacy* rejection path specifically, so the
-        // cloud candidate must clear the (separate, earlier-in-the-loop) B3
-        // key-gated candidate filter first — otherwise on a runner with no
-        // OPENROUTER_API_KEY it is rejected as "missing provider key" instead
-        // of "privacy mode excludes cloud", and the assertion below fails for
-        // the wrong reason. Mirrors `key_gate_admits_provider_when_key_present`.
-        let prior = std::env::var("OPENROUTER_API_KEY").ok();
-        // SAFETY: #[file_serial]; prior value restored below.
-        unsafe { std::env::set_var("OPENROUTER_API_KEY", "test-key") };
-        crate::route_policy::set_test_privacy_override(Some("local_only"));
-        let mut registry = ModelRegistry::default();
-        registry.register(key_gate_spec("cloud-test", ProviderType::OpenRouter));
-        registry.register(key_gate_spec(
-            "ollama-local-privacy-test",
-            ProviderType::Ollama,
-        ));
-        let req =
-            ModelSelectionRequest::from_intent(SelectionIntent::for_task(TaskCategory::CodeGen));
-        let d = decide(&req, &registry);
-        crate::route_policy::set_test_privacy_override(None);
-        unsafe {
-            match prior {
-                Some(v) => std::env::set_var("OPENROUTER_API_KEY", v),
-                None => std::env::remove_var("OPENROUTER_API_KEY"),
-            }
-        }
-        let d = d.expect("local candidate must still be selectable under local_only");
-        assert_eq!(d.selected_model, "ollama-local-privacy-test");
-        assert!(
-            d.rejection_reasons
-                .iter()
-                .any(|r| r.contains("cloud-test") && r.contains("privacy mode excludes cloud")),
-            "cloud provider must be rejected with a privacy reason: {:?}",
-            d.rejection_reasons
-        );
-    }
-
-    // Same coverage for `select_via_premium_alias`'s own privacy check: with
-    // QUALITY_FIRST axes (intelligence=70) the premium-alias path would
-    // normally fire and return a cloud alias model (see
-    // `select_with_premium_alias_honors_alias_when_intelligence_high` above);
-    // under local_only it must be skipped so `select_inner` falls through to
-    // the scorer path instead.
-    #[test]
-    #[file_serial]
-    fn select_skips_cloud_premium_alias_under_local_only_privacy() {
-        crate::route_policy::set_test_privacy_override(Some("local_only"));
-        let registry = ModelRegistry::new();
-        let intent = SelectionIntent {
-            axes: SelectionAxes::QUALITY_FIRST,
-            ..SelectionIntent::for_task(TaskCategory::CodeGen)
-        };
-        let outcome = select(&intent, &registry);
-        crate::route_policy::set_test_privacy_override(None);
-        // None, Scored, or LocalOnly are all acceptable here — only PremiumAlias is a failure.
-        if let Some(SelectionReason::PremiumAlias { .. }) = outcome.map(|o| o.reason) {
-            panic!("premium-alias (cloud) pick must not survive under local_only privacy")
-        }
-    }
-
-    #[test]
-    #[file_serial]
-    #[allow(unsafe_code)]
-    fn key_gate_admits_provider_when_key_present() {
-        let prior = std::env::var("ANTHROPIC_API_KEY").ok();
-        // SAFETY: #[file_serial]; prior value restored below.
-        unsafe { std::env::set_var("ANTHROPIC_API_KEY", "test-key") };
-        let mut registry = ModelRegistry::default();
-        registry.register(key_gate_spec(
-            "anthropic-direct-test",
-            ProviderType::Anthropic,
-        ));
-        let req =
-            ModelSelectionRequest::from_intent(SelectionIntent::for_task(TaskCategory::CodeGen));
-        let d = decide(&req, &registry).expect("keyed candidate is eligible");
-        assert_eq!(d.selected_model, "anthropic-direct-test");
-        #[allow(unsafe_code)]
-        unsafe {
-            match prior {
-                Some(v) => std::env::set_var("ANTHROPIC_API_KEY", v),
-                None => std::env::remove_var("ANTHROPIC_API_KEY"),
-            }
-        }
-    }
-
-    #[test]
-    #[file_serial]
-    #[allow(unsafe_code)]
-    fn select_via_scorer_excludes_keyless_provider() {
-        unsafe {
-            std::env::remove_var("ANTHROPIC_API_KEY");
-            std::env::remove_var("VOX_ANTHROPIC_API_KEY");
-        }
-        let mut registry = ModelRegistry::default();
-        registry.register(key_gate_spec(
-            "anthropic-direct-scorer-test",
-            ProviderType::Anthropic,
-        ));
-        registry.register(key_gate_spec("ollama-scorer-test", ProviderType::Ollama));
-
-        let intent = SelectionIntent::research();
-        let outcome = select_via_scorer(&intent, &registry);
-        if let Some(o) = outcome {
-            assert_ne!(
-                o.model_id, "anthropic-direct-scorer-test",
-                "select_via_scorer returned a keyless-provider candidate"
-            );
-        }
-    }
-
-    // ── Non-research intents: key-gating must degrade gracefully too ────────
-    //
-    // `select()`'s key-presence gate (added alongside `decide()`'s pre-existing
-    // one — see `key_gate_*` tests above and git history: `decide()` gained
-    // `key_is_present_for` in 54d2758fba "B3", and `select_via_scorer` /
-    // `select_via_premium_alias` converged to the same rule afterward) backs
-    // EVERY `SelectionIntent` constructor, not just `SelectionIntent::research()`.
-    // These two tests prove non-research callers (`repair_loop()` stands in for
-    // `ide_autocomplete()` / `plan_mode()` / `review()` / `for_task()`, which all
-    // share the same `select_inner()` cascade) still degrade gracefully: no
-    // keyless candidate leaks through, and a present key is still admitted.
-
-    #[test]
-    #[file_serial]
-    #[allow(unsafe_code)]
-    fn select_via_scorer_falls_back_gracefully_for_non_research_intent_when_key_missing() {
-        unsafe {
-            std::env::remove_var("ANTHROPIC_API_KEY");
-            std::env::remove_var("VOX_ANTHROPIC_API_KEY");
-        }
-        let mut registry = ModelRegistry::default();
-        registry.register(key_gate_spec(
-            "anthropic-direct-repair-test",
-            ProviderType::Anthropic,
-        ));
-        registry.register(key_gate_spec(
-            "ollama-repair-fallback-test",
-            ProviderType::Ollama,
-        ));
-
-        // Use a non-research intent — repair_loop is representative of the
-        // "everyday" callers whose behavior this test protects.
-        let intent = SelectionIntent::repair_loop();
-        let outcome = select_via_scorer(&intent, &registry);
-        if let Some(o) = outcome {
-            assert_ne!(
-                o.model_id, "anthropic-direct-repair-test",
-                "select_via_scorer must not select a keyless provider for non-research intents either"
-            );
-        }
-        // A None outcome is also acceptable (no eligible candidate) — the
-        // assertion above is what matters: never silently return a keyless
-        // candidate regardless of which intent asked.
-    }
-
-    #[test]
-    #[file_serial]
-    #[allow(unsafe_code)]
-    fn select_admits_non_research_intent_when_key_present() {
-        let prior = std::env::var("ANTHROPIC_API_KEY").ok();
-        unsafe { std::env::set_var("ANTHROPIC_API_KEY", "test-key") };
-        let mut registry = ModelRegistry::default();
-        registry.register(key_gate_spec(
-            "anthropic-direct-repair-keyed-test",
-            ProviderType::Anthropic,
-        ));
-
-        let intent = SelectionIntent::repair_loop();
-        let outcome = select(&intent, &registry);
-        // With a key present and no better-scoring alternative registered,
-        // select() should be ABLE to choose the keyed candidate for a
-        // non-research intent too — proving the gate doesn't just always
-        // reject, it correctly admits when the key is actually there.
-        assert!(
-            outcome.is_some(),
-            "select() should find a candidate when a key is present"
-        );
-
-        #[allow(unsafe_code)]
-        unsafe {
-            match prior {
-                Some(v) => std::env::set_var("ANTHROPIC_API_KEY", v),
-                None => std::env::remove_var("ANTHROPIC_API_KEY"),
-            }
-        }
-    }
-
-    #[test]
-    #[file_serial]
-    fn select_skips_a_premium_alias_pin_that_a_newer_family_member_supersedes() {
-        // Contract pins are live `~…-latest` aliases (never superseded), so pin codegen to a
-        // concrete bootstrap id here. Re-register it as a dated local-provider spec (no key
-        // needed) and add a newer member of the same family.
-        let mut registry = ModelRegistry::new();
-        registry.set_premium_alias_for_test(
-            crate::models::task_category_premium_key(TaskCategory::CodeGen),
-            "anthropic/claude-3-7-sonnet",
-        );
-        let mut pin = registry
-            .get("anthropic/claude-3-7-sonnet")
-            .expect("bootstrap pin");
-        pin.provider_type = crate::models::ProviderType::Ollama;
-        pin.capabilities.released_at = Some(1_700_000_000);
-        let mut newer = pin.clone();
-        newer.id = "anthropic/claude-sonnet-5.5".into();
-        newer.canonical_slug = newer.id.clone();
-        newer.capabilities.released_at = Some(1_790_000_000);
-        registry.register(pin);
-        registry.register(newer);
-        let intent = SelectionIntent {
-            axes: SelectionAxes::QUALITY_FIRST,
-            ..SelectionIntent::for_task(TaskCategory::CodeGen)
-        };
-        let outcome = select(&intent, &registry).expect("a model exists");
-        assert!(
-            !matches!(outcome.reason, SelectionReason::PremiumAlias { .. }),
-            "the superseded pin must not be honoured, got {:?}",
-            outcome.reason
-        );
-    }
-
-    fn tiered_spec(
-        id: &str,
-        tier: crate::models::ModelTier,
-        cost: f64,
-    ) -> crate::models::ModelSpec {
-        crate::models::ModelSpec {
-            id: id.into(),
-            canonical_slug: id.into(),
-            provider: "test".into(),
-            provider_type: crate::models::ProviderType::Ollama,
-            max_tokens: 200_000,
-            cost_per_1k: cost,
-            cost_per_1k_input: cost,
-            cost_per_1k_output: cost,
-            is_free: false,
-            observed_cost_per_1k: None,
-            strengths: vec![
-                crate::models::StrengthTag::Codegen,
-                crate::models::StrengthTag::Generalist,
-            ],
-            capabilities: crate::models::ModelCapabilities {
-                tier,
-                ..Default::default()
-            },
-            cache_creation_cost_per_1k: 0.0,
-            cache_read_cost_per_1k: 0.0,
-            supports_prompt_caching: false,
-            pricing_source: crate::models::spec::PricingSource::Bootstrap,
-            supported_parameters: vec![],
-        }
-    }
-
-    /// The Elite model is the CHEAPEST here, so without the exclusion it wins under cost-leaning axes.
-    fn flagship_registry() -> ModelRegistry {
-        let mut r = ModelRegistry::default();
-        r.register(tiered_spec(
-            "acme/flagship-9",
-            crate::models::ModelTier::Elite,
-            0.0005,
-        ));
-        r.register(tiered_spec(
-            "acme/workhorse-9",
-            crate::models::ModelTier::Pro,
-            0.02,
-        ));
-        r
-    }
-
-    #[test]
-    #[file_serial]
-    fn scorer_excludes_a_flagship_on_cost_first_axes() {
-        let intent = SelectionIntent {
-            axes: SelectionAxes::COST_FIRST,
-            complexity: 10,
-            ..SelectionIntent::for_task(TaskCategory::CodeGen)
-        };
-        let out = select(&intent, &flagship_registry()).expect("a model exists");
-        assert_eq!(out.model_id, "acme/workhorse-9");
-    }
-
-    #[test]
-    #[file_serial]
-    fn scorer_excludes_a_flagship_on_balanced_axes() {
-        let intent = SelectionIntent {
-            axes: SelectionAxes::BALANCED,
-            complexity: 10,
-            ..SelectionIntent::for_task(TaskCategory::CodeGen)
-        };
-        let out = select(&intent, &flagship_registry()).expect("a model exists");
-        assert_eq!(out.model_id, "acme/workhorse-9");
-    }
-
-    #[test]
-    #[file_serial]
-    fn scorer_allows_a_flagship_on_quality_first_axes() {
-        let intent = SelectionIntent {
-            axes: SelectionAxes::QUALITY_FIRST,
-            complexity: 10,
-            ..SelectionIntent::for_task(TaskCategory::CodeGen)
-        };
-        let out = select(&intent, &flagship_registry()).expect("a model exists");
-        assert_eq!(
-            out.model_id, "acme/flagship-9",
-            "quality-first applies no tier exclusion"
-        );
-    }
-
-    #[test]
-    #[file_serial]
-    fn scorer_falls_back_to_a_flagship_when_it_is_the_only_candidate() {
-        let mut r = ModelRegistry::default();
-        r.register(tiered_spec(
-            "acme/flagship-9",
-            crate::models::ModelTier::Elite,
-            0.0005,
-        ));
-        let intent = SelectionIntent {
-            axes: SelectionAxes::COST_FIRST,
-            complexity: 10,
-            ..SelectionIntent::for_task(TaskCategory::CodeGen)
-        };
-        let out =
-            select(&intent, &r).expect("must not return None when the only candidate is Elite");
-        assert_eq!(out.model_id, "acme/flagship-9");
-    }
-
-    #[test]
-    #[file_serial]
-    fn decide_alternatives_follow_the_ranking() {
-        fn confirmed(id: &str, cost: f64, released_at: Option<u64>) -> crate::models::ModelSpec {
-            crate::models::ModelSpec {
-                id: id.into(),
-                canonical_slug: id.into(),
-                provider: "test".into(),
-                provider_type: crate::models::ProviderType::Ollama,
-                max_tokens: 64_000,
-                cost_per_1k: cost,
-                cost_per_1k_input: cost,
-                cost_per_1k_output: cost,
-                is_free: false,
-                observed_cost_per_1k: None,
-                strengths: vec![
-                    crate::models::StrengthTag::Codegen,
-                    crate::models::StrengthTag::Generalist,
-                ],
-                capabilities: crate::models::ModelCapabilities {
-                    released_at,
-                    ..Default::default()
-                },
-                cache_creation_cost_per_1k: 0.0,
-                cache_read_cost_per_1k: 0.0,
-                supports_prompt_caching: false,
-                pricing_source: crate::models::spec::PricingSource::UserConfig,
-                supported_parameters: vec![],
-            }
-        }
-        let mut registry = ModelRegistry::default();
-        registry.register(confirmed("acme/widget-4.8", 0.001, Some(1_700_000_000)));
-        registry.register(confirmed("acme/widget-5.5", 0.02, Some(1_760_000_000)));
-        registry.register(confirmed("acme/gadget", 0.005, None));
-        registry.register(confirmed("acme/gizmo", 0.01, None));
-        let req =
-            ModelSelectionRequest::from_intent(SelectionIntent::for_task(TaskCategory::CodeGen));
-        let decision = decide(&req, &registry).expect("confirmed local candidates");
-        assert!(
-            !decision
-                .alternatives
-                .contains(&"acme/widget-4.8".to_string()),
-            "a superseded model is not an alternative: {:?}",
-            decision.alternatives
-        );
-        assert!(!decision.alternatives.contains(&decision.selected_model));
-        assert_eq!(
-            decision.alternatives.len(),
-            2,
-            "{:?}",
-            decision.alternatives
-        );
-    }
-}
-
-#[cfg(test)]
-mod semcov_wave1c_tests {
-    #![allow(unused_imports)]
-    use super::*;
-
-    #[test]
-    fn selection_reason_display_is_non_empty_and_distinct() {
-        // Fix Task 7: `SelectionReason` needs a human-readable `Display` impl for
-        // ModelBadge's tooltip — a raw `{:?}` passthrough is not acceptable copy.
-        let premium = SelectionReason::PremiumAlias {
-            task: TaskCategory::CodeGen,
-            alias_model_id: "anthropic/claude-opus-4.7".to_string(),
-        };
-        let scored = SelectionReason::Scored;
-        let local_only = SelectionReason::LocalOnly;
-        let env_override = SelectionReason::EnvOverride {
-            env_var: "VOX_MODEL_FORCE",
-        };
-
-        let premium_s = premium.to_string();
-        let scored_s = scored.to_string();
-        let local_only_s = local_only.to_string();
-        let env_override_s = env_override.to_string();
-
-        for s in [&premium_s, &scored_s, &local_only_s, &env_override_s] {
-            assert!(
-                !s.is_empty(),
-                "SelectionReason::to_string() must not be empty"
-            );
-        }
-
-        let all = [
-            premium_s.as_str(),
-            scored_s.as_str(),
-            local_only_s.as_str(),
-            env_override_s.as_str(),
-        ];
-        for i in 0..all.len() {
-            for j in (i + 1)..all.len() {
-                assert_ne!(
-                    all[i], all[j],
-                    "each SelectionReason variant must render a distinct message"
-                );
-            }
-        }
-
-        // The premium-alias message should surface the alias id for transparency.
-        assert!(premium_s.contains("anthropic/claude-opus-4.7"));
-        // The env-override message should surface the env var name.
-        assert!(env_override_s.contains("VOX_MODEL_FORCE"));
-    }
-
-    #[test]
-    fn scope_allows_enforces_provider_locality() {
-        // AllProviders admits everything.
-        assert!(scope_allows(
-            ProviderType::Anthropic,
-            CandidateScope::AllProviders
-        ));
-        assert!(scope_allows(
-            ProviderType::Ollama,
-            CandidateScope::AllProviders
-        ));
-
-        // LocalOnly admits only the three local providers.
-        assert!(scope_allows(
-            ProviderType::Ollama,
-            CandidateScope::LocalOnly
-        ));
-        assert!(scope_allows(
-            ProviderType::VoxLocal,
-            CandidateScope::LocalOnly
-        ));
-        assert!(scope_allows(
-            ProviderType::PopuliMesh,
-            CandidateScope::LocalOnly
-        ));
-        assert!(!scope_allows(
-            ProviderType::Anthropic,
-            CandidateScope::LocalOnly
-        ));
-
-        // CloudOnly is the exact complement of LocalOnly.
-        assert!(scope_allows(
-            ProviderType::Anthropic,
-            CandidateScope::CloudOnly
-        ));
-        assert!(!scope_allows(
-            ProviderType::Ollama,
-            CandidateScope::CloudOnly
-        ));
-        assert!(!scope_allows(
-            ProviderType::VoxLocal,
-            CandidateScope::CloudOnly
-        ));
-        assert!(!scope_allows(
-            ProviderType::PopuliMesh,
-            CandidateScope::CloudOnly
-        ));
-    }
-
-    #[test]
-    fn mermaid_repair_intent_sets_fast_axes_and_cost_ceiling() {
-        let intent = SelectionIntent::mermaid_repair();
-        assert_eq!(intent.caller_hint, Some("mermaid-repair"));
-        assert_eq!(intent.axes, SelectionAxes::FAST);
-        assert_eq!(intent.max_cost_usd_per_call, Some(0.005));
-        assert!(intent.prefer_local);
-        assert!(intent.cacheable_workload);
-        assert!(intent.allow_free_in_performance_mode);
-    }
-
-    #[test]
-    fn t3_operational_status_outage_excluded_and_degraded_demoted() {
-        use crate::models::{ModelOperationalStatus, StrengthTag};
-        let mut registry = ModelRegistry::default();
-        let mut m_outage = ModelRegistry::new()
-            .list_models()
-            .into_iter()
-            .next()
-            .unwrap();
-        m_outage.id = "local/outage-model".into();
-        m_outage.canonical_slug = "local/outage-model".into();
-        m_outage.provider_type = ProviderType::Ollama;
-        m_outage.is_free = false;
-        m_outage.cost_per_1k = 0.005;
-        m_outage.cost_per_1k_input = 0.005;
-        m_outage.cost_per_1k_output = 0.005;
-        m_outage.pricing_source = crate::models::spec::PricingSource::UserConfig;
-        m_outage.strengths = vec![StrengthTag::Codegen];
-
-        let mut m_degraded = m_outage.clone();
-        m_degraded.id = "local/degraded-model".into();
-        m_degraded.canonical_slug = "local/degraded-model".into();
-
-        let mut m_healthy = m_outage.clone();
-        m_healthy.id = "local/healthy-model".into();
-        m_healthy.canonical_slug = "local/healthy-model".into();
-
-        registry.register(m_outage);
-        registry.register(m_degraded);
-        registry.register(m_healthy);
-
-        registry.ingest_t3_status_indicator("local/outage-model", "outage");
-        registry.ingest_t3_status_indicator("local/degraded-model", "degraded");
-        registry.ingest_t3_status_indicator("local/healthy-model", "operational");
-
-        assert_eq!(
-            registry.operational_status("local/outage-model"),
-            ModelOperationalStatus::Outage
-        );
-        assert_eq!(
-            registry.operational_status("local/degraded-model"),
-            ModelOperationalStatus::Degraded
-        );
-
-        let mut req =
-            ModelSelectionRequest::from_intent(SelectionIntent::for_task(TaskCategory::CodeGen));
-        req.candidate_scope = CandidateScope::LocalOnly;
-
-        let decision = decide(&req, &registry).expect("healthy candidate should be chosen");
-        assert_eq!(decision.selected_model, "local/healthy-model");
-        assert!(
-            decision
-                .rejection_reasons
-                .iter()
-                .any(|r| r.contains("local/outage-model rejected: operational_status=outage"))
-        );
-        assert!(
-            decision
-                .rejection_reasons
-                .iter()
-                .any(|r| r.contains("local/degraded-model demoted: operational_status=degraded"))
-        );
-
-        // If the healthy model also goes into Outage, the Degraded model acts as fallback.
-        registry.set_operational_status("local/healthy-model", ModelOperationalStatus::Outage);
-        let fallback =
-            decide(&req, &registry).expect("degraded candidate should serve as fallback");
-        assert_eq!(fallback.selected_model, "local/degraded-model");
-    }
-
-    #[test]
-    fn t3_controls_attach_reasoning_and_web_search_capabilities() {
-        use crate::models::{Capability, ReasoningEffort};
-        let req = ModelSelectionRequest::from_intent(SelectionIntent::research())
-            .with_t3_controls(Some(ReasoningEffort::High), true);
-        assert!(
-            req.required_capabilities
-                .contains(&Capability::SupportsReasoning)
-        );
-        assert!(
-            req.required_capabilities
-                .contains(&Capability::SupportsWebSearch)
-        );
-        assert_eq!(
-            ReasoningEffort::from_wire_str("high"),
-            Some(ReasoningEffort::High)
-        );
-        assert_eq!(ReasoningEffort::Medium.as_wire_str(), "medium");
-    }
-
-    #[test]
-    fn t3_reconcile_turn_cost_delta_tracks_credits_and_provenance() {
-        use crate::models::CostProvenanceTier;
-        let mut registry = ModelRegistry::default();
-        let mut cloud_paid = ModelRegistry::new()
-            .list_models()
-            .into_iter()
-            .next()
-            .unwrap();
-        cloud_paid.id = "anthropic/claude-sonnet-4.6".into();
-        cloud_paid.provider_type = ProviderType::OpenRouter;
-        cloud_paid.is_free = false;
-        cloud_paid.cost_per_1k_input = 0.003;
-        cloud_paid.cost_per_1k_output = 0.015;
-        cloud_paid.cache_read_cost_per_1k = 0.0003;
-
-        let mut cloud_free = cloud_paid.clone();
-        cloud_free.id = "meta-llama/llama-4-maverick:free".into();
-        cloud_free.is_free = true;
-
-        registry.register(cloud_paid);
-        registry.register(cloud_free);
-
-        // Platform credits with pre/post balance delta (t3router poll_credit_delta pattern)
-        let r_platform = registry.reconcile_turn_cost_delta(
-            "anthropic/claude-sonnet-4.6",
-            false,
-            Some(100.0),
-            Some(98.5),
-            1000,
-            1000,
-            500,
-            None,
-        );
-        assert_eq!(r_platform.tier, CostProvenanceTier::PlatformCredits);
-        assert_eq!(r_platform.credits_deducted, Some(1.5));
-        assert_eq!(r_platform.credits_remaining, Some(98.5));
-        assert!(r_platform.cost_usd_delta > 0.0);
-
-        // BYOK key provenance
-        let r_byok = registry.reconcile_turn_cost_delta(
-            "anthropic/claude-sonnet-4.6",
-            true,
-            None,
-            None,
-            1000,
-            500,
-            0,
-            Some(0.0105),
-        );
-        assert_eq!(r_byok.tier, CostProvenanceTier::Byok);
-        assert!((r_byok.cost_usd_delta - 0.0105).abs() < 1e-9);
-
-        // :free model provenance -> 0 USD delta
-        let r_free = registry.reconcile_turn_cost_delta(
-            "meta-llama/llama-4-maverick:free",
-            false,
-            None,
-            None,
-            2000,
-            1000,
-            0,
-            None,
-        );
-        assert_eq!(r_free.tier, CostProvenanceTier::FreeTier);
-        assert_eq!(r_free.cost_usd_delta, 0.0);
-    }
-
-    #[test]
-    fn t3_resumable_turn_stream_replays_after_cursor_and_supports_cancellation() {
-        use crate::models::{ResumableTurnStreamRegistry, TurnStreamEventKind};
-        let mut reg = ResumableTurnStreamRegistry::default();
-        reg.start_turn("thread-42", "run-1");
-        assert!(reg.is_generating("thread-42"));
-        assert_eq!(reg.run_id("thread-42").as_deref(), Some("run-1"));
-
-        let s1 = reg.append_chunk("thread-42", TurnStreamEventKind::ReasoningDelta, "think-1 ");
-        let s2 = reg.append_chunk("thread-42", TurnStreamEventKind::TextDelta, "Hello ");
-
-        // Mid-stream multi-tab join (`subscribe_or_replay`) atomically replays seq 2 and subscribes to seq 3
-        let (replayed_live, rx) = reg
-            .subscribe_or_replay("thread-42", 1)
-            .expect("active stream");
-        assert_eq!(replayed_live.len(), 1);
-        assert_eq!(replayed_live[0].sequence, 2);
-
-        let s3 = reg.append_chunk("thread-42", TurnStreamEventKind::TextDelta, "world!");
-        assert_eq!((s1, s2, s3), (1, 2, 3));
-        let streamed_chunk = rx.try_recv().expect("live subscriber received seq 3");
-        assert_eq!(streamed_chunk.sequence, 3);
-        assert_eq!(streamed_chunk.payload, "world!");
-
-        // Client reconnects with snapshot sequence = 1; should receive only seq 2 and 3
-        let replayed = reg.replay_after("thread-42", 1);
-        assert_eq!(replayed.len(), 2);
-        assert_eq!(replayed[0].sequence, 2);
-        assert_eq!(replayed[1].sequence, 3);
-
-        let (text, reasoning, last_seq) = reg.accumulated_snapshot("thread-42");
-        assert_eq!(text, "Hello world!");
-        assert_eq!(reasoning, "think-1 ");
-        assert_eq!(last_seq, 3);
-
-        // Out-of-band cancellation (thom-chat cancel-generation pattern)
-        assert!(reg.cancel_turn("thread-42"));
-        assert!(!reg.is_generating("thread-42"));
-        assert!(reg.is_cancelled("thread-42"));
-        assert!(!reg.cancel_turn("thread-42"));
-    }
-
-    #[test]
-    fn t3_enhance_prompt_preserves_rule_tags_and_privacy_posture_gates_persistence() {
-        use crate::models::SessionPrivacyPosture;
-        let receipt = ModelRegistry::enhance_user_prompt_for_spoke(
-            "um write a .vox actor for Counter following @vox_grammar and @no_semicolons",
-            None,
-        );
-        assert_eq!(receipt.target_spoke, "vox_lang");
-        assert_eq!(
-            receipt.preserved_rule_tags,
-            vec!["@vox_grammar".to_string(), "@no_semicolons".to_string()]
-        );
-        assert!(receipt.enhanced_prompt.contains("@vox_grammar"));
-        assert!(receipt.enhanced_prompt.contains("@no_semicolons"));
-        assert!(!receipt.enhanced_prompt.contains(" um "));
-
-        assert!(SessionPrivacyPosture::Standard.should_persist_to_db());
-        assert!(SessionPrivacyPosture::Standard.should_persist_memories());
-        assert!(!SessionPrivacyPosture::Ephemeral.should_persist_to_db());
-        assert!(!SessionPrivacyPosture::Ephemeral.should_persist_memories());
-        assert!(SessionPrivacyPosture::LocalPrivate.should_persist_to_db());
-        assert!(!SessionPrivacyPosture::LocalPrivate.should_persist_memories());
-        assert!(SessionPrivacyPosture::LocalPrivate.requires_local_only_models());
-    }
-}
+#[allow(unsafe_code)]
+#[path = "select_tests.rs"]
+mod tests;

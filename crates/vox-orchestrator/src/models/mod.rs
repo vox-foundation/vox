@@ -3,6 +3,7 @@ pub mod admission;
 pub mod auto_select;
 pub mod autonomic;
 pub mod bench_evidence;
+pub mod capability_override;
 pub mod consensus;
 pub mod cost_tier;
 pub mod discovery_pipeline;
@@ -31,6 +32,7 @@ pub mod spec;
 #[cfg(test)]
 mod tests;
 pub mod tiering;
+pub mod tombstone;
 pub mod vram;
 
 pub use auto_select::{

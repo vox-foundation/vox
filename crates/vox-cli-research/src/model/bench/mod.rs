@@ -85,6 +85,7 @@ pub struct CaseOutcome {
     pub cost_usd: f64,
     pub cost_reported: bool,
     pub error_class: Option<String>,
+    pub error_detail: Option<String>,
 }
 
 /// Per-model aggregate across the three axes.
@@ -307,7 +308,12 @@ fn classify_error(e: &str) -> String {
         || l.contains("unauthorized")
     {
         "auth"
-    } else if l.contains("404") || l.contains("not found") || l.contains("no endpoints") {
+    } else if l.contains("404")
+        || l.contains("not found")
+        || l.contains("no endpoints")
+        || l.contains("model_not_found")
+        || l.contains("no longer available")
+    {
         "not_found"
     } else if l.contains("status 5") || l.contains(" 50") {
         "server"
@@ -320,7 +326,12 @@ fn classify_error(e: &str) -> String {
 }
 
 fn supports_tools(spec: &ModelSpec) -> bool {
-    spec.supported_parameters.is_empty() || spec.supported_parameters.iter().any(|p| p == "tools")
+    spec.capabilities.supports_tool_use
+        && (spec.supported_parameters.is_empty()
+            || spec
+                .supported_parameters
+                .iter()
+                .any(|p| p == "tools" || p == "tool_choice"))
 }
 
 fn cases_for(spec: &ModelSpec, cases: &[BenchCase]) -> Vec<BenchCase> {
@@ -375,6 +386,7 @@ async fn run_case(
         cost_usd: 0.0,
         cost_reported: false,
         error_class: None,
+        error_detail: None,
     };
     let started = std::time::Instant::now();
     let reported_cost = if case.suite == Suite::ToolCall {
@@ -409,6 +421,7 @@ async fn run_case(
             }
             Err(e) => {
                 out.error_class = Some(classify_error(&e));
+                out.error_detail = Some(e.clone());
                 tracing::debug!(model = %spec.id, case = %case.id, error = %e, "bench call failed");
                 out.latency_ms = started.elapsed().as_millis() as u64;
                 None
@@ -436,6 +449,7 @@ async fn run_case(
             }
             Err(e) => {
                 out.error_class = Some(classify_error(&e));
+                out.error_detail = Some(e.clone());
                 tracing::debug!(model = %spec.id, case = %case.id, error = %e, "bench call failed");
                 out.latency_ms = started.elapsed().as_millis() as u64;
                 None
@@ -448,6 +462,58 @@ async fn run_case(
     }
     out.cost_reported = reported_cost.is_some();
     out.cost_usd = reported_cost.unwrap_or_else(|| price.cost(out.input_tokens, out.output_tokens));
+
+    let taxonomy_error_class = out.error_class.as_deref().map(|ec| match ec {
+        "auth" => "auth_error".to_string(),
+        "server" => "server_error".to_string(),
+        "client" => "client_error".to_string(),
+        "transport" => "transport_error".to_string(),
+        "empty" => "validation".to_string(),
+        "rate_limited" | "timeout" | "not_found" => ec.to_string(),
+        _ => "unknown".to_string(),
+    });
+    vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::ModelCall(
+        vox_telemetry::ModelCallEvent {
+            model: spec.id.clone(),
+            provider: spec.provider.clone(),
+            route_profile: Some("bench".to_string()),
+            selection_rationale: None,
+            prompt_tokens: out.input_tokens.min(u64::from(u32::MAX)) as u32,
+            completion_tokens: out.output_tokens.min(u64::from(u32::MAX)) as u32,
+            cache_read_input_tokens: None,
+            cache_creation_input_tokens: None,
+            latency_ms: out.latency_ms,
+            cost_usd: out.cost_usd,
+            cost_source: if out.cost_reported {
+                "provider_reported".to_string()
+            } else {
+                "catalog_estimate".to_string()
+            },
+            error_class: taxonomy_error_class,
+            retry_attempt: repeat,
+            task_id: None,
+            parent_task_id: None,
+            trace_id: None,
+            caller_agent_id: None,
+        }
+    ));
+
+    let bench_task_cat = match case.suite {
+        Suite::Codegen | Suite::VoxGen => "codegen",
+        Suite::Reasoning => "planning",
+        Suite::Needle => "research",
+        Suite::Json | Suite::ToolCall | Suite::Chat => "unknown",
+    };
+    vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::ModelBenchCase(
+        vox_telemetry::ModelBenchCaseEvent {
+            model_id: spec.id.clone(),
+            fixture_id: case.id.clone(),
+            task_category: bench_task_cat.to_string(),
+            passed: out.passed,
+            latency_ms: out.latency_ms,
+        }
+    ));
+
     out
 }
 
@@ -695,6 +761,48 @@ pub async fn execute(args: BenchArgs) -> anyhow::Result<serde_json::Value> {
     let aborted = aborted.load(std::sync::atomic::Ordering::SeqCst);
     let summaries = summarize(&outcomes);
     print_summary(&summaries);
+    if !args.no_write {
+        for o in outcomes
+            .iter()
+            .filter(|o| o.error_class.as_deref() == Some("not_found"))
+        {
+            if let Some((spec, ..)) = plan.iter().find(|(s, ..)| s.id == o.model_id) {
+                if let Some(hint) = registry.record_404_tombstone(
+                    &o.model_id,
+                    &spec.provider,
+                    o.error_detail
+                        .as_deref()
+                        .unwrap_or("HTTP 404 model not found"),
+                    (now_ms() / 1000) as u64,
+                ) {
+                    println!(
+                        "{} {} is not found: {}. Hint: {}",
+                        " TOMBSTONE ".on_red().white().bold(),
+                        o.model_id,
+                        o.error_detail.as_deref().unwrap_or("unknown"),
+                        hint
+                    );
+                } else {
+                    println!(
+                        "{} {} is not found: {}.",
+                        " TOMBSTONE ".on_red().white().bold(),
+                        o.model_id,
+                        o.error_detail.as_deref().unwrap_or("unknown")
+                    );
+                }
+                if o.model_id != spec.id {
+                    registry.record_404_tombstone(
+                        &spec.id,
+                        &spec.provider,
+                        o.error_detail
+                            .as_deref()
+                            .unwrap_or("HTTP 404 model not found"),
+                        (now_ms() / 1000) as u64,
+                    );
+                }
+            }
+        }
+    }
     println!(
         "spent ${spent:.4} of ${:.2}{}",
         args.max_usd,
@@ -780,6 +888,21 @@ pub async fn execute(args: BenchArgs) -> anyhow::Result<serde_json::Value> {
         "routes": routes,
         "cases": outcomes,
     }))
+}
+
+#[cfg(test)]
+mod classify_error_tests {
+    use super::*;
+
+    #[test]
+    fn test_classify_error() {
+        assert_eq!(
+            classify_error(
+                "MODEL_NOT_FOUND: HTTP 404 models/foo is no longer available to new users. Please update your code to use models/bar"
+            ),
+            "not_found"
+        );
+    }
 }
 
 /// Tier and strengths read off measured suite scores (`vox model classify --measure`).
@@ -907,6 +1030,7 @@ mod tests {
             cost_usd: cost,
             cost_reported: true,
             error_class: err.map(str::to_string),
+            error_detail: None,
         }
     }
 
@@ -1047,5 +1171,33 @@ mod tests {
         assert_eq!(classify_error("HTTP status 401: invalid api key"), "auth");
         assert_eq!(classify_error("operation timed out"), "timeout");
         assert_eq!(classify_error("connection reset by peer"), "transport");
+    }
+
+    #[test]
+    fn supports_tools_requires_capabilities_and_parameters() {
+        let reg = ModelRegistry::default();
+        let (mut spec, _) = resolve_target(&reg, "openrouter:acme/test");
+        spec.capabilities.supports_tool_use = false;
+        spec.supported_parameters.clear();
+        assert!(
+            !supports_tools(&spec),
+            "capability override with supports_tool_use=false must not support tools"
+        );
+
+        spec.capabilities.supports_tool_use = true;
+        spec.supported_parameters.clear();
+        assert!(
+            supports_tools(&spec),
+            "supports_tool_use=true with empty parameters defaults to supported"
+        );
+
+        spec.supported_parameters = vec!["tools".to_string()];
+        assert!(supports_tools(&spec));
+
+        spec.supported_parameters = vec!["tool_choice".to_string()];
+        assert!(supports_tools(&spec));
+
+        spec.supported_parameters = vec!["temperature".to_string()];
+        assert!(!supports_tools(&spec));
     }
 }
