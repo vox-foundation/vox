@@ -16,16 +16,29 @@ const DB_CONNECT_RETRY_BACKOFF: [Duration; 3] = [
     Duration::from_millis(750),
 ];
 
-async fn connect_db_with_retry() -> Option<VoxDb> {
+async fn connect_db_once(
+    override_db_path: Option<&std::path::Path>,
+    skip_log: bool,
+) -> Option<VoxDb> {
+    if let Some(path) = override_db_path {
+        VoxDb::connect(vox_db::DbConfig::Local {
+            path: path.to_string_lossy().into_owned(),
+        })
+        .await
+        .ok()
+    } else {
+        connect_workspace_journey_optional(DbConnectSurface::MensTraining, skip_log).await
+    }
+}
+
+async fn connect_db_with_retry(override_db_path: Option<&std::path::Path>) -> Option<VoxDb> {
     for delay in DB_CONNECT_RETRY_BACKOFF {
-        if let Some(db) =
-            connect_workspace_journey_optional(DbConnectSurface::MensTraining, true).await
-        {
+        if let Some(db) = connect_db_once(override_db_path, true).await {
             return Some(db);
         }
         tokio::time::sleep(delay).await;
     }
-    connect_workspace_journey_optional(DbConnectSurface::MensTraining, false).await
+    connect_db_once(override_db_path, false).await
 }
 
 async fn flush_events_batch(db: &VoxDb, batch: &[TrainingDbEvent]) {
@@ -159,6 +172,13 @@ async fn flush_events_batch(db: &VoxDb, batch: &[TrainingDbEvent]) {
 pub fn spawn_training_db_writer(
     run_id: String,
 ) -> tokio::sync::mpsc::UnboundedSender<TrainingDbEvent> {
+    spawn_training_db_writer_inner(run_id, None)
+}
+
+fn spawn_training_db_writer_inner(
+    run_id: String,
+    override_db_path: Option<std::path::PathBuf>,
+) -> tokio::sync::mpsc::UnboundedSender<TrainingDbEvent> {
     let (db_tx, mut db_rx) = tokio::sync::mpsc::unbounded_channel::<TrainingDbEvent>();
 
     let db_run_id = run_id.clone();
@@ -194,7 +214,7 @@ pub fn spawn_training_db_writer(
                         }
                     }
 
-                    if let Some(db) = connect_db_with_retry().await {
+                    if let Some(db) = connect_db_with_retry(override_db_path.as_deref()).await {
                         flush_events_batch(&db, &batch).await;
                         // Drop DB immediately so file lock is released across idle waits
                         drop(db);
@@ -229,18 +249,13 @@ mod tests {
     static TEST_SERIAL_COUNTER: AtomicUsize = AtomicUsize::new(1);
 
     #[tokio::test]
-    #[allow(unsafe_code)]
     async fn spawn_training_db_writer_flushes_events_and_releases_lock() {
         let temp = tempfile::tempdir().expect("tempdir");
         let db_file = temp.path().join(format!(
             "test_vox_{}.db",
             TEST_SERIAL_COUNTER.fetch_add(1, Ordering::SeqCst)
         ));
-
-        // Point VOX_DB_PATH to isolated sqlite file
-        unsafe {
-            std::env::set_var("VOX_DB_PATH", db_file.to_str().unwrap());
-        }
+        let db_path_str = db_file.to_string_lossy().into_owned();
 
         let run_id = format!(
             "run_test_{}",
@@ -249,7 +264,7 @@ mod tests {
                 .unwrap_or_default()
                 .as_millis()
         );
-        let writer_tx = spawn_training_db_writer(run_id.clone());
+        let writer_tx = spawn_training_db_writer_inner(run_id.clone(), Some(db_file));
 
         // Send start event
         writer_tx
@@ -263,25 +278,36 @@ mod tests {
             })
             .expect("send start event");
 
-        // Give background writer thread a moment to connect, write, and drop connection
-        tokio::time::sleep(Duration::from_millis(400)).await;
-
-        // While spawn_training_db_writer is alive and waiting on db_rx, verify a second connection succeeds immediately
-        let direct_db =
-            vox_db::connect_workspace_journey_optional(DbConnectSurface::MensTraining, true)
-                .await
-                .expect("second connection should succeed immediately while db_writer is idle");
-
-        // Verify the event was persisted
-        let record = direct_db
-            .get_training_run(&run_id)
+        // Poll bounded window (dropping read connection between attempts so cold CI migrations never starve)
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(15);
+        let record = loop {
+            if let Ok(db) = VoxDb::connect(vox_db::DbConfig::Local {
+                path: db_path_str.clone(),
+            })
             .await
-            .expect("query training run")
-            .expect("training run record exists");
+            {
+                let found = db.get_training_run(&run_id).await.ok().flatten();
+                drop(db);
+                if let Some(rec) = found {
+                    break rec;
+                }
+            }
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "training run record exists within timeout"
+            );
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        };
         assert_eq!(record.run_id, run_id);
         assert_eq!(record.adapter_tag.as_deref(), Some("lora-test"));
         assert_eq!(record.planned_steps, Some(10));
 
+        // While spawn_training_db_writer is alive and waiting on db_rx, verify a second connection succeeds immediately
+        let direct_db = VoxDb::connect(vox_db::DbConfig::Local {
+            path: db_path_str.clone(),
+        })
+        .await
+        .expect("second connection should succeed immediately while db_writer is idle");
         drop(direct_db);
 
         // Send checkpoint event
@@ -295,26 +321,30 @@ mod tests {
             })
             .expect("send checkpoint event");
 
-        tokio::time::sleep(Duration::from_millis(400)).await;
-
-        // Verify direct_db can connect again and sees updated checkpoint
-        let direct_db2 =
-            vox_db::connect_workspace_journey_optional(DbConnectSurface::MensTraining, true)
-                .await
-                .expect("third connection should succeed");
-        let record2 = direct_db2
-            .get_training_run(&run_id)
+        let checkpoint_deadline = tokio::time::Instant::now() + Duration::from_secs(15);
+        let record2 = loop {
+            if let Ok(db) = VoxDb::connect(vox_db::DbConfig::Local {
+                path: db_path_str.clone(),
+            })
             .await
-            .expect("query updated training run")
-            .expect("updated record exists");
+            {
+                let found = db.get_training_run(&run_id).await.ok().flatten();
+                drop(db);
+                if let Some(rec) = found
+                    && rec.global_step == 5
+                {
+                    break rec;
+                }
+            }
+            assert!(
+                tokio::time::Instant::now() < checkpoint_deadline,
+                "updated checkpoint record exists within timeout"
+            );
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        };
         assert_eq!(record2.global_step, 5);
-        drop(direct_db2);
 
         // Close writer channel
         drop(writer_tx);
-
-        unsafe {
-            std::env::remove_var("VOX_DB_PATH");
-        }
     }
 }
