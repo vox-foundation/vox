@@ -1282,7 +1282,7 @@
   "test_file_patterns": {
     "sleep_sites": 299,
     "env_var_reads": 1022,
-    "env_var_mutations": 1208,
+    "env_var_mutations": 1206,
     "command_new": 675,
     "serial_test": 116,
     "proptest_colon_colon": 29,
