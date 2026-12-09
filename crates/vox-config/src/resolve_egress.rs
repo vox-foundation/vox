@@ -42,6 +42,7 @@ fn resolve_timeout_ms(timeout_ms: Option<u64>) -> u64 {
 static OPENROUTER_KEY_CACHE: SnapshotCache<Option<String>> = SnapshotCache::new();
 static OPENAI_KEY_CACHE: SnapshotCache<Option<String>> = SnapshotCache::new();
 static ANTHROPIC_KEY_CACHE: SnapshotCache<Option<String>> = SnapshotCache::new();
+static HF_TOKEN_CACHE: SnapshotCache<Option<String>> = SnapshotCache::new();
 
 fn resolve_clavis_secret(id: vox_secrets::SecretId) -> vox_secrets::ResolvedSecret {
     if cfg!(test) {
@@ -64,9 +65,9 @@ fn resolve_cached_nonempty_secret(
     }) {
         return cached;
     }
-    // Never pin an empty/unset result across the process lifetime: re-resolve via Clavis
-    // when the snapshot slot held None (`SEC-W04`).
-    resolve_clavis_secret(id)
+    // Never pin an empty/unset result across late env injection (`SEC-W04`), while avoiding
+    // repeated disk/keyring probes on the hot path within the same snapshot revision.
+    vox_secrets::resolve_env_only(id)
         .expose()
         .map(str::trim)
         .filter(|s| !s.is_empty())
@@ -88,7 +89,7 @@ fn resolve_api_key(provider: &str) -> String {
             vox_secrets::SecretId::AnthropicApiKey,
         ),
         "hf_router" | "huggingface" | "hf_endpoint" => {
-            crate::inference::huggingface_hub_token().unwrap_or_default()
+            resolve_cached_nonempty_secret(&HF_TOKEN_CACHE, vox_secrets::SecretId::HuggingFaceToken)
         }
         other => direct_provider_secret(other)
             .and_then(|id| {
