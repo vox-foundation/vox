@@ -187,7 +187,7 @@ export const guiTour: CarouselSlide[] = [
     ai: 'VUV v2 checks 35 static rules (totality, typed IPC, contrast tokens, >=11px type, >=44px touch targets) before emitting TSX.',
     users: '`vox ci gui-vuv-sync --check` guarantees byte-identical parity between `.vox` source and the live desktop app.',
     cli: 'vox ci gui-vuv-sync --check',
-    linkHref: '/architecture/vuv-v2-compile-time-gui-guarantees-ssot-2026/',
+    linkHref: '/how-to/how-to-author-views/',
     linkLabel: 'VUV v2 guarantees',
     image: {
       base: 'gsd',
@@ -207,7 +207,7 @@ export const subsystems: CarouselSlide[] = [
     ai: 'In our 100-task multi-turn repair benchmark, models passed 82.0% in Vox vs. 68.0% in TypeScript (`McNemar p = 0.0031`).',
     users: 'Hollow `onClick` controls, swapped entity IDs, and raw hex colors fail `vox check` with a line number.',
     cli: 'vox check src/main.vox',
-    linkHref: '/architecture/vuv-v2-compile-time-gui-guarantees-ssot-2026/',
+    linkHref: '/how-to/how-to-author-views/',
     linkLabel: 'VUV v2 specification',
     code: {
       text: '$ vox check Mock.vox\nerror[vox/vuv/hollow-handler]: Interactive event handler has an empty body — wire a real state update, machine event, or @endpoint mutation.\nError: Check failed with 1 error(s) and 0 warning(s)',
@@ -241,7 +241,7 @@ export const subsystems: CarouselSlide[] = [
     ai: 'Stage 1 compresses overflow, contrast, occlusion, and touch-target failures into a `<= 250`-token JSON repair digest.',
     users: 'Inspect Pass-1 vs. Pass-2 repairs via an inline wipe loupe, trigger `+1 CV Pass`, or `Promote Baseline` from chat.',
     cli: 'vox chat',
-    linkHref: '/architecture/chat-auto-cv-flywheel-routing-ssot-2026/',
+    linkHref: '/how-to/how-to-axis-workbench/',
     linkLabel: 'CV flywheel routing',
     code: {
       text: '{"schema_version":1,"stage":1,"viewport":"1440x900","theme":"arcane","counts":[0,0,1,2],\n "top_findings":[{"c":"vox/cv/toolbar-row-wrap","s":"[data-slot=\\"loquela-composer-bar\\"]",\n   "m":"composerToolbarRowCount=2 (>1); @KB:AUTO wrapped onto orphan row"}]}',
