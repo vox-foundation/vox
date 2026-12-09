@@ -1,6 +1,6 @@
 ---
 title: "Vox"
-description: "Pre-1.0 statically typed full-stack and agent language, VUV v2 compile-time UI guarantee engine, capability-sandboxed interpreter, and Vox Axis Tauri 2 workbench."
+description: "Pre-1.0 statically typed language, capability-sandboxed runtime, verified multi-agent harness, and native Tauri 2 desktop workbench (Vox Axis)."
 sort_order: 0
 category: "Getting Started"
 status: "current"
@@ -29,10 +29,10 @@ import ThemedPictures from '../../docs-astro/src/components/ThemedPictures.astro
     Vox
   </h1>
   <p class="vox-home-lead">
-    A statically typed language and verification suite built so humans and coding agents ship web and native desktop apps that fail at compile time instead of in front of users — paired with <strong>Vox Axis</strong>, a 33-view Tauri 2 workbench.
+    Vox is an experimental programming language for web applications, and for the AI agents that help write and run them. It comes with a command-line toolchain and a desktop app, <strong>Vox Axis</strong>.
   </p>
   <figure class="vox-home-epigraph">
-    <img src="./assets/nathaniel_hawthorne_bust.webp" alt="Bust of Nathaniel Hawthorne" width="66" height="96" loading="lazy" decoding="async" />
+    <img src="./assets/nathaniel_hawthorne_bust.webp" alt="Bust of Nathaniel Hawthorne" width="96" height="96" loading="lazy" decoding="async" />
     <blockquote>
       <p>
         “Is it a fact — or have I dreamt it — that, by means of electricity, the world of matter has become a great nerve, vibrating thousands of miles in a breathless point of time? Rather, the round globe is a vast head, a brain, instinct with intelligence!”
@@ -41,49 +41,51 @@ import ThemedPictures from '../../docs-astro/src/components/ThemedPictures.astro
     </blockquote>
   </figure>
   <div class="vox-home-actions">
-    <a href="#try-it" class="vox-hero-btn-primary">Inspect compiler output ↓</a>
-    <a href="#vox-axis-workbench" class="vox-hero-btn-gold">Tour Vox Axis ↓</a>
+    <a href="#try-it" class="vox-hero-btn-primary">Try the playground ↓</a>
+    <a href="#vox-axis-workbench" class="vox-hero-btn-gold">See the desktop app ↓</a>
     <a href="/tutorials/tut-getting-started/" class="vox-hero-btn-secondary">Quickstart →</a>
   </div>
   <div class="vox-home-banner-frame">
-    <img src="./assets/vox_hero_banner.webp" alt="Vox — typed full-stack and agent language, VUV v2 compile-time UI checks, and the Vox Axis desktop workbench" width="1376" height="459" fetchpriority="high" decoding="async" />
+    <img src="./assets/vox_hero_banner.webp" alt="Vox — a typed language, a sandboxed runtime and the Vox Axis desktop app" width="1376" height="459" fetchpriority="high" decoding="async" />
   </div>
 </div>
 
-## Pick your starting point
+## Three ways in
+
+Pick the depth that suits you. Each path ends somewhere you can run something.
 
 <div class="vox-progressive-tiers" data-testid="progressive-onboarding-tiers">
   <div class="vox-tier-card vox-tier-card--cyan">
     <div>
       <h3 class="vox-tier-title">
-        <span class="vox-tier-accent--cyan">1 min:</span> Inspect real compiler output
+        <span class="vox-tier-accent--cyan">1 minute:</span> Read and run in the browser
       </h3>
       <p class="vox-tier-body">
-        Browse four real programs beside the SQL, Rust, TypeScript, React, and MCP JSON captured from the compiler.
+        The playground below shows three short programs next to what the compiler produced from them. Nothing to install.
       </p>
       <ul class="vox-tier-list--cyan">
-        <li>63.7% fewer Syntax-K tokens than 4-file stacks</li>
-        <li>35 VUV v2 static UI &amp; token guarantees</li>
-        <li>Instant sandbox via <span class="vox-tier-code--cyan">vox run --caps</span></li>
+        <li>Read the program and its output side by side</li>
+        <li>Edit it to see how the code highlights</li>
+        <li>Run your own file with <span class="vox-tier-code--cyan">vox run --interp</span></li>
       </ul>
     </div>
     <a href="#try-it" class="vox-tier-btn-cyan-bottom">
-      Open playground ↓
+      Open the playground ↓
     </a>
   </div>
 
   <div class="vox-tier-card vox-tier-card--amber">
     <div>
       <h3 class="vox-tier-title">
-        <span class="vox-tier-accent--amber">5 min:</span> Build for web or Tauri 2
+        <span class="vox-tier-accent--amber">5 minutes:</span> Check and build a small app
       </h3>
       <p class="vox-tier-body">
-        Compile from source and emit either React 19 + Axum or Svelte 5 runes + Tauri 2 desktop IPC.
+        Install from source, then let the compiler tell you what is wrong before anything runs.
       </p>
       <ul class="vox-tier-list--amber">
-        <li>Check types &amp; UI rules with <span class="vox-tier-code--amber">vox check</span></li>
-        <li>Emit web or Svelte/Tauri via <span class="vox-tier-code--amber">vox build</span></li>
-        <li>Import existing TSX/Svelte via <span class="vox-tier-code--amber">vox import-ui</span></li>
+        <li>Type-check with <span class="vox-tier-code--amber">vox check</span></li>
+        <li>Run tests with <span class="vox-tier-code--amber">vox test</span></li>
+        <li>Generate the app with <span class="vox-tier-code--amber">vox build</span></li>
       </ul>
     </div>
     <a href="/tutorials/tut-getting-started/#2-5-minute-single-file-full-stack-app" class="vox-tier-btn-amber">
@@ -94,15 +96,15 @@ import ThemedPictures from '../../docs-astro/src/components/ThemedPictures.astro
   <div class="vox-tier-card vox-tier-card--emerald">
     <div>
       <h3 class="vox-tier-title">
-        <span class="vox-tier-accent--emerald">15 min:</span> Supervise agents in Axis
+        <span class="vox-tier-accent--emerald">15 minutes:</span> Work with agents
       </h3>
       <p class="vox-tier-body">
-        Launch <a href="https://github.com/vox-foundation/vox-axis" class="vox-tier-link">Vox Axis ↗</a> to map blast radius, query the HippoRAG KB, and run the CV repair loop.
+        Run an agent tool server, search a knowledge base, and watch it all in the desktop app, <a href="https://github.com/vox-foundation/vox-axis" class="vox-tier-link">vox-axis ↗</a>.
       </p>
       <ul class="vox-tier-list--emerald">
-        <li>33 views (7 self-hosted in <span class="vox-tier-code--emerald">.vox</span>)</li>
-        <li>$0 Stage-1 DOM/Axe visual self-repair</li>
-        <li>Local Qwen3.5/3.8 QLoRA &amp; <span class="vox-tier-code--emerald">oMLX</span> serving</li>
+        <li>Durable <span class="vox-tier-code--emerald">workflow</span> runs that can resume</li>
+        <li>Searchable project knowledge with <span class="vox-tier-code--emerald">vox kb</span></li>
+        <li>The 33 Axis views, from chat to publishing</li>
       </ul>
     </div>
     <a href="/how-to/how-to-axis-workbench/" class="vox-tier-btn-emerald">
@@ -113,107 +115,141 @@ import ThemedPictures from '../../docs-astro/src/components/ThemedPictures.astro
 
 <a id="try-it"></a>
 
-## Captured compiler projections
+## What the compiler produces
 
-Switch across four programs and six output tabs captured directly from `vox run` and `vox build`: terminal evaluation, SQLite DDL, Rust/Axum handlers, typed TypeScript client, React TSX, and MCP tool schema.
+The three examples below are small, real programs. For each one, the tabs show what `vox run` prints and what `vox build` generates: the database table, the Rust server, the TypeScript client, the React component and the agent tool description. The output was captured from the compiler, not written by hand. The browser cannot run the compiler itself, so editing the code changes only the highlighting.
 
 <VoxPlayground />
 
-## Guided tour: Vox Axis (33 views, auto-synced from source)
+## Vox Axis, the desktop app
 
-[Vox Axis](https://github.com/vox-foundation/vox-axis) is our Tauri 2 desktop workbench ([guide](/how-to/how-to-axis-workbench/)). Seven of its surfaces now compile directly from `.vox` via VUV v2, and CI refreshes these Light and Dark captures from `crates/vox-gui` whenever the workbench changes.
+[Vox Axis](https://github.com/vox-foundation/vox-axis) is a desktop app, built with Tauri 2, for supervising agents, browsing the codebase, searching project knowledge and editing documents. It has 33 views ([guide](/how-to/how-to-axis-workbench/)). Each slide below explains what a view is for, why it works that way, and what it means for people and for AI-written code. Captures are available in light and dark.
 
 <VoxGuiTourCarousel />
-
-<a id="in-chat-visual-self-repair"></a>
-
-## In-chat visual self-repair (Before / After)
-
-When an agent edits a UI file (`.vox`, `.tsx`, `.svelte`), the chat loop runs a deterministic headless DOM + Axe + RGBA check before touching any paid vision model. Failures compress into a `<= 250`-token JSON digest so the model fixes wrapped toolbars, clipped labels, and contrast leaks on the next pass.
 
 <VoxCvBeforeAfterLoupe />
 
 {/* SYNC-FROM-README: why_vox */}
 ## Why Vox
 
-Conventional stacks restate the same domain fact across SQL migrations, server structs, wire JSON, and UI props — leaving humans and coding agents to chase renamed fields and unwired buttons at runtime.
+A typical web app restates one domain model in four places:
+
+1. A **database schema** (SQL or an ORM migration).
+2. A **backend** (Rust, Go, Python, or Node) that validates and serves it.
+3. A **wire contract**, usually JSON.
+4. A **frontend** (TypeScript/React) that reads that JSON.
+
+Names and types can drift at each boundary. People and coding agents both spend time keeping the copies aligned.
 
 <div align="center">
-  <img src="./assets/schema-fragmentation.webp" alt="Hand-synced SQL, Rust, JSON, and UI copies drifting apart versus a single checked Vox declaration projecting SQLite/Turso, Axum or Tauri 2, React 19 or Svelte 5, and MCP schemas" width="760" height="424" loading="lazy" decoding="async" />
+  <img src="./assets/schema-fragmentation.webp" alt="One field written four times: SQL completed_at, Rust Option DateTime, JSON completedAt null, and TypeScript isDone, beside one Vox table that emits done: bool to every layer" width="760" height="424" loading="lazy" decoding="async" />
   <p>
-    <strong>Compile-time projection and UI totality (`vox check` + VUV v2)</strong><br />
-    <em>One checked `.vox` source (written directly or lifted via `vox import-ui`) emits SQLite/Turso, Rust (Axum or Tauri 2), React 19 or Svelte 5, and MCP schemas while blocking 35 classes of broken UI and styling drift.</em>
+    <strong>One field, written four times</strong><br />
+    <em>completed_at, completedAt, and isDone are the same fact. Each boundary renames it or changes its type. A Vox table states it once, and every layer keeps that name and type.</em>
   </p>
 </div>
 
-Six concrete bets drive the language and surrounding toolchain:
+These are the choices that follow from that, and what each one buys.
 
-- **63.7% lower token surface (`Syntax-K`) with dual verified targets.** `table`, `query`, `mutation`, `component`, `workflow`, and `tool` share one type environment and emit React 19 + Axum or Svelte 5 runes + Tauri 2 `Channel<T>` (`--target=svelte-ts --backend=rust-tauri`).
-- **35 compile-time UI guarantees (`VUV v2`).** WebIR validation rejects hollow interactive controls (`vox/vuv/hollow-handler`), untyped `fetch`/`invoke` strings, off-contract hex colors, `<11px` type, and `<44px` mobile tap targets before emitting code.
-- **No `null`, no unchecked exceptions, no bare string IDs.** Missing data is `Option[T]`, failures are `Result[T]` propagated with `?`, and entity keys are phantom-typed (`Id[Task]` cannot swap with `Id[User]`).
-- **Bare keywords open scopes; `@decorators` tune runtime policy.** `@pure`, `@auth`, `@durable`, `@live`, `@uses`, and `@ai(structured_output = T)` modify declarations without growing the reserved keyword set.
-- **Instant `--caps` sandbox or native Rust + TypeScript build.** `vox run --interp --caps` evaluates in memory with zero Cargo startup and no ambient authority; `vox build` emits ordinary Rust and TypeScript (external server builds currently require `VOX_REPO_ROOT`).
-- **Agent tools and durable workflows are first-class declarations.** `tool` compiles to an in-language function and a signed MCP tool (`ADR-029`); `workflow` and `activity` synthesize SQLite replay journals (`ADR-019`).
+**One declaration, projected.** A second schema, written by hand, drifts, and an agent copying it drifts the same way. A `table` is the source. SQL, the server types, the JSON shape, and the TypeScript client are generated from it. `vox build` emits SQLite/Turso, Rust (Axum), and React/TypeScript, because one stack is what the tests can actually cover. Django, Vue, and other frameworks are outside that path.
+
+**Missing values and failures are typed.** Generated code skips a failure it cannot see. `Option[T]` is `Some(x)` or `None`. `Result[T]` is `Ok(x)` or `Error(msg)`. Code that ignores either case does not type-check. `?` returns the error to the caller.
+
+**Ids are typed.** A task id and a user id are different facts. A boundary takes `Id[Task]` rather than a bare string, so the two cannot be swapped.
+
+**Keywords open scopes. Decorators modify them.** `table`, `query`, `mutation`, `server`, `component`, `workflow`, `activity`, `tool`, and `resource` each open a scope. `@auth`, `@pure`, `@durable`, and `@uses` change how a declaration runs. One spelling means people and agents copy the same form. A new behavior is a decorator, so the keyword list stays stable.
+
+**The same file runs now, or compiles.** Scripts, repo automation, and the browser playground should start without a Rust build. A shipped app should be ordinary Rust and TypeScript. `vox run` interprets the file. `--caps` is the list of effects the host grants (filesystem, network, and the rest). `vox build` emits the database, the server, and the client from that same file. The two executors are still being matched, and a generated server build needs a Vox source checkout (`VOX_REPO_ROOT`).
+
+**A tool is a function in the same file.** An agent tool kept in a side schema drifts like a hand-written JSON contract. `tool` is a typed function plus a short description. The program and an MCP client call that declaration, and a failure comes back as `Result`.
 {/* SYNC-END: why_vox */}
 
-## Empirical benchmark & core subsystems
+<details class="vox-details-card">
+  <summary class="vox-details-summary">
+    New to <code>Option[T]</code> and <code>Result[T]</code>?
+  </summary>
+  <div style="margin-top: 0.75rem; font-size: 0.95rem; line-height: 1.6;">
+    <p>In JavaScript or Python, any variable can turn out to be <code>null</code>, <code>undefined</code> or <code>None</code>, and a function can throw without saying so. Both are common causes of crashes on unusual input.</p>
+    <ul>
+      <li><strong><code>Option[T]</code></strong> is a value that may be missing: <code>Some(value)</code> or <code>None</code>. The compiler rejects code that uses it without checking.</li>
+      <li><strong><code>Result[T]</code></strong> is an operation that may fail: <code>Ok(value)</code> or <code>Error(message)</code>. Adding <code>?</code> returns the error to the caller early.</li>
+    </ul>
+    <p style="margin-bottom: 0;">The <a href="/reference/ref-syntax/">syntax reference</a> has the details, and the second playground example shows a <code>Result</code> in use.</p>
+  </div>
+</details>
 
-In a seeded 100-task multi-turn repair benchmark, models given compiler diagnostics passed **[82.0% Pass@1 in Vox vs. 68.0% in TypeScript](/architecture/vox-vs-ts-empirical-benchmark-2026/)** (Pass@3 `94.0% vs. 81.0%`, paired McNemar $p = 0.0031$). It is an author-run benchmark on one task distribution — read the linked methodology and raw task rules before generalizing.
+## Does it help models write better code?
 
-Step through the twelve subsystems below; every terminal block is real command output.
+In one seeded benchmark, models given compiler feedback across several turns passed [82.0% of tasks in Vox against 68.0% in TypeScript](/architecture/vox-vs-ts-empirical-benchmark-2026/). That is 100 tasks, with a statistically significant difference (McNemar p = 0.0031). It is one benchmark, on one task set, run by the project's own authors, and it should be read that way. The page linked above gives the method.
+
+## What is inside
+
+Vox is several systems that share one workspace. The slides below take them in turn: what each one is, why it is built the way it is, and what it gives an AI agent and a person. Where a slide shows a terminal, the output is real.
 
 <VoxSubsystemsCarousel />
 
-## Tradeoffs & current maturity
+## Where Vox fits
+
+Vox is early software, and some of its choices will suit you better than others.
 
 <details open class="vox-details-card">
   <summary class="vox-details-summary">
-    When Vox fits, and when to pick something else
+    When Vox fits, and when another tool is the better pick
   </summary>
   <div style="margin-top: 0.85rem;">
 
-| Bet | What you gain | What you pay |
+| Choice | What you get | What it costs |
 |:---|:---|:---|
-| **Two verified codegen stacks** | Checked emission to React 19 + Axum or Svelte 5 + Tauri 2 over SQLite/Turso (`VoxDb v100`), plus VUV v2 UI checks. | Teams standardized on Django, Spring, Go, or Vue cannot swap the generated framework. |
-| **Algebraic totality** | Missing values (`Option[T]`), errors (`Result[T]`), and swapped `Id[T]` keys fail before runtime. | Every fallible query, tool call, or parse step must be matched or propagated with `?`. |
-| **Dual execution lanes** | `vox run --caps` runs scripts and `eval.voxlang.org` immediately; `vox build` emits standalone Rust &amp; TS. | Compiling an emitted Rust server outside this workspace still requires a local checkout (`VOX_REPO_ROOT`). |
-| **Pre-1.0 research cadence** | Open compiler, 33-view workbench, HippoRAG KB, and pure-Rust QLoRA trainer (`0.8B–27B`) in one Apache-2.0 tree. | Retired syntax becomes an immediate parse error; install from source with Cargo. |
+| One fixed stack | Generated code targets Axum, React 19 and SQLite/Turso, and CI exercises exactly that stack. | Teams on Go, Python, Vue or Svelte cannot swap the generated framework. |
+| A strict compiler | Unhandled missing values and errors are caught before the program runs, whether a person or a model wrote the code. | You handle `Ok`/`Error` and `Some`/`None` everywhere. |
+| Two ways to run | `vox run` starts at once inside the permissions you grant. `vox build` generates Rust and TypeScript. | A generated server built outside this repository needs a local Vox checkout (`VOX_REPO_ROOT`). |
+| Early software | The compiler, the desktop app and the model-training lab are all open to inspect. | Syntax and flags still change, and there are no prebuilt binaries yet. |
 
   </div>
 </details>
 
 <details class="vox-details-card">
   <summary class="vox-details-summary">
-    Subsystem snapshot (verified 2026-12-08; full 60-row matrix in README)
+    What works today (checked 2026-11-18; the full table is in the README)
   </summary>
   <div style="margin-top: 0.85rem;">
 
-| Subsystem | State | Verified scope |
+| Area | Status | Notes |
 |:---|:---|:---|
-| `vox check`, VUV v2 &amp; `vox run --caps` | Working | 57-rule parser, HM + capability typechecker, 35 WebIR UI checks, and sandboxed AST interpreter. |
-| `VoxDb` (`v100`), `Clavis` &amp; `vox kb` | Working | SQLite/Turso baseline `100`, unified secret vault, and 3-layer Tantivy BM25 + HippoRAG PageRank KB. |
-| `vox build`, `import-ui` &amp; `import-types` | Prototype | React 19 + Axum, Svelte 5 + Tauri 2 `Channel<T>`, `.tsx`/`.svelte` → `.vox` lifter, and 7 self-hosted Axis decks. |
-| `vox mcp`, workflows &amp; **Vox Axis** | Prototype | 424 MCP tools with `BLAKE3/HMAC` receipts, journaled replay, 33 GUI views, and 3-stage Clutch CV flywheel. |
-| `vox mens` &amp; Apple Silicon `oMLX` | Prototype | Pure-Rust QLoRA (`Qwen3.5/3.8 0.8B–27B`), Candle-to-MLX LoRA exporter / `merge-qlora --gguf-out`, 8-spoke scope guard, and [HF hub models](https://huggingface.co/vox-foundation/vox-mens-index). |
+| Compiler and type checker (`vox check`) | Working | Parser, type checker, and JSON-Schema output for structured model replies. |
+| Interpreter (`vox run`) | Working | Scripts, repo automation, and the sandbox used by the playground. |
+| Database and secrets (`vox-db`, `vox secrets`) | Working | SQLite/Turso at schema version 99, and the Clavis secret resolver. |
+| Knowledge base (`vox kb`) | Working | Keyword and hybrid search with trust levels for what gets indexed. |
+| Generated apps (`vox build`) | Prototype | React, Axum and database code. Compiling a generated server needs `VOX_REPO_ROOT`. |
+| Durable workflows (`workflow`, `activity`) | Prototype | Journaled replay, signals and timers. See [ADR-019](/adr/019-durable-workflow-journal-contract-v1/) and [ADR-021](/adr/021-generated-workflow-durability-parity/). |
+| Agent tools and Vox Axis (`vox mcp`, `vox-gui`) | Prototype | 424 tools, signed receipts, 33 views. |
+| Local model training (`vox mens`) | Prototype | Metal, CUDA and CPU training, with adapters on [Hugging Face](https://huggingface.co/vox-foundation/vox-mens-index). |
 
-Details: [README 60-row status matrix](https://github.com/vox-foundation/vox#status) · [stability matrix](/reference/stability/) · [v1.0 release criteria](/architecture/v1-release-criteria/)
+Details: [README status tables](https://github.com/vox-foundation/vox#status) · [stability matrix](/reference/stability/) · [v1.0 criteria](/architecture/v1-release-criteria/)
 
   </div>
 </details>
 
-## Documentation map ([Diátaxis](https://diataxis.fr/))
+## How the project is organised
 
-| Goal | Entry points |
+Vox lives in four repositories: the language and toolchain, the desktop app, this website, and a private repository for optional telemetry and cloud GPU brokers. The core never depends on the private one. The [README](https://github.com/vox-foundation/vox#architecture--separation-of-concerns-across-repositories) lists what each repository owns.
+
+## Documentation
+
+The docs are organised by what you are trying to do ([Diátaxis](https://diataxis.fr/)).
+
+| If you want to | Start here |
 |:---|:---|
-| **Tutorials** | [Installation](/reference/installation/) · [Getting started](/tutorials/tut-getting-started/) · [UI &amp; Svelte/Tauri integration](/tutorials/tut-ui-integration/) · [Deep research &amp; Scientia](/tutorials/tut-deep-research-and-scientia/) · [Knowledge base &amp; OpenWiki](/tutorials/tut-knowledgebase-and-openwiki/) · [Durable workflows](/tutorials/tut-workflow-durability/) |
-| **How-to guides** | [Authoring VUV v2 views](/how-to/how-to-author-views/) · [Vox Axis workbench](/how-to/how-to-axis-workbench/) · [Train MENS on Metal &amp; oMLX](/how-to/how-to-train-mens-macos-metal/) · [Publish an arXiv bundle](/how-to/how-to-scientia-publication/) · [AI agents &amp; MCP](/how-to/how-to-ai-agents/) |
-| **Architecture &amp; proofs** | [Why Vox for AI](/explanation/why-vox-for-ai/) · [Vox vs. TypeScript benchmark](/architecture/vox-vs-ts-empirical-benchmark-2026/) · [VUV v2 UI guarantees](/architecture/vuv-v2-compile-time-gui-guarantees-ssot-2026/) · [In-chat CV flywheel](/architecture/chat-auto-cv-flywheel-routing-ssot-2026/) · [Dynamic GUI auto-tour](/architecture/voxlang-dynamic-gui-autotour-cv-pipeline-2026/) |
-| **Reference &amp; governance** | [Syntax](/reference/ref-syntax/) · [Web &amp; desktop stack](/reference/vox-web-stack/) · [CLI](/reference/cli/) · [Decorators](/reference/ref-decorators/) · [Where things live](/architecture/where-things-live/) · [Contributor hub](/contributors/contributor-hub/) |
+| **Learn step by step** | [Installation](/reference/installation/) · [Getting started](/tutorials/tut-getting-started/) · [Deep research and Scientia](/tutorials/tut-deep-research-and-scientia/) · [Knowledge base and OpenWiki](/tutorials/tut-knowledgebase-and-openwiki/) · [First full-stack app](/tutorials/tut-first-app/) · [Full-stack walkthrough](/tutorials/tut-fullstack-walkthrough/) · [Durable workflows](/tutorials/tut-workflow-durability/) |
+| **Do a specific task** | [Vox Axis](/how-to/how-to-axis-workbench/) · [Publish a paper](/how-to/how-to-scientia-publication/) · [AI agents and MCP](/how-to/how-to-ai-agents/) · [Bootstrap an external app](/how-to/external-app-bootstrap/) · [Troubleshooting](/how-to/troubleshooting-faq/) |
+| **Understand the design** | [Why Vox for AI](/explanation/why-vox-for-ai/) · [Compiler architecture](/explanation/expl-architecture/) · [Vox vs TypeScript benchmark](/architecture/vox-vs-ts-empirical-benchmark-2026/) · [FAQ](/explanation/faq/) |
+| **Look something up** | [Syntax](/reference/ref-syntax/) · [CLI](/reference/cli/) · [Decorators](/reference/ref-decorators/) · [Search and retrieval](/reference/ref-search/) · [Stability](/reference/stability/) |
+| **Contribute or audit** | [Where things live](/architecture/where-things-live/) · [Contributor hub](/contributors/contributor-hub/) · [Agents policy](/repo/agents-md/) |
 
-## Stewardship &amp; license
+## People and licence
 
-Led by Bertrand Reyna-Brainerd and stewarded by the Vox Foundation (in formation) across four repositories (`vox`, `vox-axis`, `voxlang.org`, and air-gapped private `vox-ops`). Open source under [Apache-2.0](https://github.com/vox-foundation/vox/blob/main/LICENSE), funded transparently via [Open Collective](https://opencollective.com/vox-foundation), [GitHub Sponsors](https://github.com/sponsors/brbrainerd), and [Ko-fi](https://ko-fi.com/voxlang).
+Vox is led by Bertrand Reyna-Brainerd and stewarded by the Vox Foundation, which is still being formed. Funding is public through [Open Collective](https://opencollective.com/vox-foundation). The code is under the [Apache 2.0 licence](https://github.com/vox-foundation/vox/blob/main/LICENSE), free for personal, academic and commercial use with attribution.
 
-[Core repo](https://github.com/vox-foundation/vox) · [Vox Axis](https://github.com/vox-foundation/vox-axis) · [voxlang.org repo](https://github.com/vox-foundation/voxlang.org) · [Issues](https://github.com/vox-foundation/vox/issues) · [RSS](https://voxlang.org/feed.xml) · [`llms.txt`](https://voxlang.org/llms.txt)
+[Core repository](https://github.com/vox-foundation/vox) · [Vox Axis](https://github.com/vox-foundation/vox-axis) · [This website](https://github.com/vox-foundation/voxlang.org) · [Issues](https://github.com/vox-foundation/vox/issues) · [RSS](https://voxlang.org/feed.xml) · [`llms.txt`](https://voxlang.org/llms.txt)
 
 <ThemedPictures />
