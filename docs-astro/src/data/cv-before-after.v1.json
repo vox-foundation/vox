@@ -6,7 +6,7 @@
   "stage1_cost_usd": 0,
   "stage1_digest_tokens": 221,
   "stage1_token_budget": 250,
-  "captured_at": "2026-12-09T12:18:53.759Z",
+  "captured_at": "2026-12-10T23:15:56.350Z",
   "before": {
     "pass": 1,
     "label": "Pass 1 (4 Clipped Filters, 1 AA Contrast Violations & 35.4% Empty Pane)",
