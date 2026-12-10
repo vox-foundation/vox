@@ -856,21 +856,15 @@ mod tests {
         root
     }
 
-    /// Write a README.md `<!-- ANCHOR: why_vox -->` block and a matching
-    /// `docs/src/index.mdx` (valid frontmatter + `SYNC-FROM-README: why_vox`
-    /// block) under `root`, in the exact marker shapes
-    /// `lint::lint_readme_sync_paths` / `readme_anchor` / `mdx_sync_block`
-    /// expect (`why_vox` is the sole entry in `lint::SYNCED_BLOCKS`).
+    /// Write a README.md and `docs/src/index.mdx` pair under `root` for `lint_in`
+    /// fixture tests (`why_vox` was retired from `lint::SYNCED_BLOCKS` in `UNIFY-02`,
+    /// while `lint::lint_readme_sync_paths` still verifies both root files exist).
     pub(super) fn write_readme_sync_fixture(root: &Path, readme_body: &str, mdx_body: &str) {
-        std::fs::write(
-            root.join("README.md"),
-            format!("<!-- ANCHOR: why_vox -->\n{readme_body}\n<!-- ANCHOR_END: why_vox -->\n"),
-        )
-        .unwrap();
+        std::fs::write(root.join("README.md"), format!("# Vox\n\n{readme_body}\n")).unwrap();
         std::fs::write(
             root.join("docs/src/index.mdx"),
             format!(
-                "---\ntitle: \"Index\"\ndescription: \"Test fixture index page for lint_in tests.\"\ncategory: \"Concepts\"\n---\n\n{{/* SYNC-FROM-README: why_vox */}}\n{mdx_body}\n{{/* SYNC-END: why_vox */}}\n"
+                "---\ntitle: \"Index\"\ndescription: \"Test fixture index page for lint_in tests.\"\ncategory: \"Concepts\"\n---\n\n{mdx_body}\n"
             ),
         )
         .unwrap();
@@ -884,13 +878,14 @@ mod tests {
 
     #[test]
     fn lint_in_reads_readme_sync_under_root_not_cwd() {
-        // In-sync pair under `root` must lint clean (a cwd-reading lint_in fails here:
-        // cargo's cwd is crates/vox-doc-pipeline, which has no docs/src).
+        // Both files present under `root` (even with distinct prose now that `why_vox`
+        // is retired from `SYNCED_BLOCKS`) must lint clean.
         let root = fixture_root();
-        write_readme_sync_fixture(&root, "Same text.", "Same text.");
+        write_readme_sync_fixture(&root, "README prose.", "Visual frontpage prose.");
         assert_eq!(lint_in(&root, &["--paths=index.mdx".to_string()]), 0);
-        // Drift under `root` must be reported.
-        write_readme_sync_fixture(&root, "Same text.", "Different text.");
+        // Removing `README.md` under `root` must fail (a cwd-reading `lint_in` would
+        // silently pass or fail based on cargo's working directory instead of `root`).
+        std::fs::remove_file(root.join("README.md")).unwrap();
         assert_ne!(lint_in(&root, &["--paths=index.mdx".to_string()]), 0);
     }
 

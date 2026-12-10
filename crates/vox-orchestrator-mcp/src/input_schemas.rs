@@ -247,6 +247,11 @@ pub(super) fn tool_input_schema(name: &str) -> Map<String, Value> {
         "vox_memory_save_db" => {}
         "vox_memory_recall_db" => {}
         "vox_list_models" => {}
+        "vox_local_model_status" => {}
+        "vox_local_model_up" => {}
+        "vox_local_model_down" => {}
+        "vox_local_model_swap" => {}
+        "vox_local_model_pull" => {}
         "vox_suggest_model" => {}
         "vox_set_model" => {}
         "vox_set_active_model" => {}

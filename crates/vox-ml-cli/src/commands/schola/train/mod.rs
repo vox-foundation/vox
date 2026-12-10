@@ -37,4 +37,8 @@ pub struct TrainRunOpts {
     pub max_grad_norm: Option<f64>,
     /// `--orpo-lambda`: monolithic ORPO odds-ratio loss weight (0.0 disables ORPO).
     pub orpo_lambda: Option<f64>,
+    /// `--kl-beta`: Schulman `k3` reverse-KL anchor weight against frozen NF4 base (0.0 disables).
+    pub kl_beta: Option<f64>,
+    /// `--dpo-beta`: reference-anchored DPO/RPO margin scale replacing ORPO log-odds (requires `--orpo-lambda > 0`).
+    pub dpo_beta: Option<f64>,
 }

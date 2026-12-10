@@ -59,6 +59,15 @@ pub struct SubmitTaskInput {
     /// Composer knowledge retrieval scope (`auto`|`docs`|`code`|`memory`|`off`); forwarded as `enqueue_hints.kb_scope`.
     #[serde(default)]
     pub kb_scope: Option<String>,
+    /// Skills explicitly excluded by the composer for this turn; forwarded as `enqueue_hints.skill_exclusions`.
+    #[serde(default)]
+    pub skill_exclusions: Vec<String>,
+    /// Chat CV flywheel mode (`auto`|`off`|`stage1_only`|`deep_audit`); forwarded as `enqueue_hints.cv_mode`.
+    #[serde(default)]
+    pub cv_mode: Option<String>,
+    /// Optional CV flywheel pass cap (`1..=5`); forwarded as `enqueue_hints.cv_max_passes`.
+    #[serde(default)]
+    pub cv_max_passes: Option<u8>,
 }
 
 #[derive(Debug, Serialize)]
@@ -140,6 +149,21 @@ fn submit_task_params(input: SubmitTaskInput) -> serde_json::Value {
     }
     if let Some(kb_scope) = input.kb_scope.as_deref().filter(|k| !k.trim().is_empty()) {
         enqueue_hints.insert("kb_scope".into(), serde_json::json!(kb_scope));
+    }
+    if !input.skill_exclusions.is_empty() {
+        enqueue_hints.insert(
+            "skill_exclusions".into(),
+            serde_json::json!(input.skill_exclusions),
+        );
+    }
+    if let Some(cv_mode) = input.cv_mode.as_deref().filter(|c| !c.trim().is_empty()) {
+        enqueue_hints.insert("cv_mode".into(), serde_json::json!(cv_mode));
+    }
+    if let Some(cv_max_passes) = input.cv_max_passes {
+        enqueue_hints.insert(
+            "cv_max_passes".into(),
+            serde_json::json!(cv_max_passes.min(5)),
+        );
     }
     if !enqueue_hints.is_empty()
         && let Some(obj) = params.as_object_mut()
@@ -562,6 +586,9 @@ mod submit_params_tests {
             turn_id: None,
             oversight_level: None,
             kb_scope: None,
+            skill_exclusions: vec![],
+            cv_mode: None,
+            cv_max_passes: None,
         }
     }
 
@@ -627,5 +654,20 @@ mod submit_params_tests {
         i.turn_id = Some("".into());
         let params = submit_task_params(i);
         assert!(params.get("enqueue_hints").is_none());
+    }
+
+    #[test]
+    fn submit_params_carry_cv_flywheel_and_skill_exclusion_hints() {
+        let mut i = input(None);
+        i.skill_exclusions = vec!["legacy-skill".into()];
+        i.cv_mode = Some("deep_audit".into());
+        i.cv_max_passes = Some(8);
+        let params = submit_task_params(i);
+        assert_eq!(
+            params["enqueue_hints"]["skill_exclusions"],
+            serde_json::json!(["legacy-skill"])
+        );
+        assert_eq!(params["enqueue_hints"]["cv_mode"], "deep_audit");
+        assert_eq!(params["enqueue_hints"]["cv_max_passes"], 5);
     }
 }

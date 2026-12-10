@@ -1,0 +1,10 @@
+// expect-error: web_ir_validate.layout.toolbar_wrap_risk
+component Bad() {
+    state count: int = 0
+    view: toolbar() {
+        button(w="180px", on_click={count = count + 1}) { "Primary Action One" }
+        button(w="180px", on_click={count = count + 1}) { "Primary Action Two" }
+        button(w="180px", on_click={count = count + 1}) { "Primary Action Three" }
+        button(w="180px", on_click={count = count + 1}) { "Primary Action Four" }
+    }
+}

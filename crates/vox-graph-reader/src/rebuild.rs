@@ -202,6 +202,7 @@ pub fn rebuild_graph(
             id: n.id.clone(),
             label: n.label.clone(),
             kind: n.kind.clone(),
+            ..Default::default()
         });
     }
 
@@ -228,6 +229,7 @@ pub fn rebuild_graph(
                         id: cn.id.clone(),
                         label: cn.label.clone(),
                         kind: cn.kind.clone(),
+                        ..Default::default()
                     });
                 }
             }
@@ -271,6 +273,7 @@ pub fn rebuild_graph(
                 id: id.clone(),
                 label: name.to_string(),
                 kind: kind.to_string(),
+                ..Default::default()
             });
         }
     }

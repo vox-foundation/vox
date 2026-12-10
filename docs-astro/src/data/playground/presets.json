@@ -1,5 +1,5 @@
 {
-  "capturedWith": "vox 0.6.0 (workspace), 2026-11-19",
+  "capturedWith": "vox 0.6.0 (workspace), 2026-12-09",
   "commands": {
     "runtime": "vox run --interp main.vox",
     "build": "vox build main.vox -o out"
@@ -58,21 +58,22 @@
     },
     {
       "id": "vuv",
-      "label": "4. UI views",
-      "summary": "A component written in the Vox UI vocabulary (VUV): layout and text primitives, a typed button, and local state.",
+      "label": "4. Svelte 5 + Tauri 2",
+      "buildCommand": "vox build workbench.vox --target=svelte-ts --backend=rust-tauri",
+      "summary": "VUV v2 desktop projection (`--target=svelte-ts --backend=rust-tauri`): Svelte 5 runes, typed `#[tauri::command]` IPC, `Channel<T>` streams, and `@uses(fs)` Tauri 2 ACLs.",
       "flow": [
-        { "from": "view: column(gap=2, pad=4)", "to": "<div className=\"flex flex-col gap-2 p-4\">", "note": "layout words become class lists" },
-        { "from": "state count: int = 0", "to": "useState(0)", "note": "local state becomes a React hook with the same type" },
-        { "from": "on_click={count = count + 1}", "to": "onClick={() => set_count(count + 1)}", "note": "event names are snake_case in Vox and camelCase in the output" },
-        { "from": "Counter(label=\"First\")", "to": "<Counter label={\"First\"} />", "note": "one component used twice, with a typed argument" }
+        { "from": "state / derived", "to": "$state<T>() / $derived() / $props()", "note": "pure Svelte 5 runes in src/lib/WorkbenchView.svelte (enforced by audit_no_svelte4_syntax)" },
+        { "from": "button(@cancellable)", "to": "create_task() in vox-client.ts & commands.ts", "note": "dual-transport Tauri invoke / HTTP client with automatic list_tasks invalidation" },
+        { "from": "@live Stream[str]", "to": "tauri::ipc::Channel<String>", "note": "stream_watch_events in src/lib/commands.ts bound to watch_events in src-tauri/src/main.rs" },
+        { "from": "@uses(fs)", "to": "capabilities/default.json", "note": "projects least-privilege fs:allow-read / fs:allow-write Tauri 2 ACLs" }
       ],
       "notes": {
-        "runtime": "This file declares components and no `main`, so `vox run` has nothing to execute. The component runs in the browser, as React.",
-        "sql": "No table in this file, so no SQL is emitted.",
-        "rust": "No query, mutation or tool in this file, so no server code is emitted.",
-        "client": "No query or mutation in this file, so no fetch client is emitted.",
-        "ui": "The VUV vocabulary replaces class strings and angle-bracket JSX. Each word (column, heading, text, button) maps to one HTML element and a fixed set of classes.",
-        "mcp": "No `tool` in this file, so there is no MCP server."
+        "runtime": "Captured from `examples/golden/svelte_tauri_workbench/`: `vox check` followed by `vox build --target=svelte-ts --backend=rust-tauri` and the emitted `src-tauri/capabilities/default.json` ACL.",
+        "sql": "No `table` is declared in `workbench.vox`, so no SQL DDL is emitted.",
+        "rust": "Real `src-tauri/src/main.rs` emitted by `vox-codegen`: lowers queries, mutations, and `@live` streams into typed `#[tauri::command]` handlers and `tauri::ipc::Channel<String>`, initializing `tauri_plugin_fs` from `@uses(fs)`.",
+        "client": "Real `src/lib/commands.ts` emitted by `vox-codegen` (`TAURI2-03`): typed `@tauri-apps/api/core` `invoke` bindings and `Channel<string>` stream subscriptions (`vox-client.ts` is also emitted for dual Tauri/HTTP routing).",
+        "ui": "Real `src/lib/WorkbenchView.svelte` emitted by `vox-codegen-svelte`: Svelte 5 runes (`$props`, `$state`, `$derived`) audited by `audit_no_svelte4_syntax`.",
+        "mcp": "No `tool` is declared in `workbench.vox`, so no MCP server is emitted."
       }
     }
   ]

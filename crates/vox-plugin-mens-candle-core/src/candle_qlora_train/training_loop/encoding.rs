@@ -115,6 +115,26 @@ pub fn try_encode_training_step(
     } else {
         return Ok(TryEncodeOutcome::SkipShortSeq);
     };
+    let raw_response = if let Some(orig_turns) = pair.messages.as_deref() {
+        orig_turns
+            .iter()
+            .rev()
+            .find(|t| t.role == config.chatml.role_assistant || t.role == "assistant")
+            .map(|t| t.content.as_str())
+    } else {
+        pair.effective_response().map(String::as_str)
+    };
+    let rebased_spans = match (pair.syntax_spans.as_deref(), raw_response) {
+        (Some(spans), Some(resp)) => {
+            crate::candle_qlora_train::ce_mask_align::rebase_syntax_spans_to_chatml_assistant(
+                text.as_str(),
+                config.chatml.im_end.as_str(),
+                resp,
+                spans,
+            )
+        }
+        _ => None,
+    };
     let prefix_len = crate::candle_qlora_train::ce_mask_align::aligned_prefix_token_len(
         tokenizer,
         prefix_text.as_str(),
@@ -130,12 +150,14 @@ pub fn try_encode_training_step(
         return Ok(TryEncodeOutcome::SkipShortSeq);
     }
     let (sample_weight, _) = super::logic::trajectory_weight_for_pair(pair, config);
-    let token_weights = pair.syntax_spans.as_ref().map(|spans| {
-        crate::candle_qlora_train::ce_mask_align::align_syntax_spans_to_tokens(
+    let token_weights = rebased_spans.as_deref().map(|spans| {
+        let mut tw = crate::candle_qlora_train::ce_mask_align::align_syntax_spans_to_tokens(
             &enc,
             spans,
             trunc_offset,
-        )
+        );
+        tw.truncate(ids.len());
+        tw
     });
     let rejected =
         encode_rejected_step(pair, messages.as_deref(), system_prompt, tokenizer, config)?;
@@ -156,4 +178,111 @@ pub fn token_ids_in_model_vocab(ids: &[u32], vocab: usize) -> bool {
         return false;
     }
     ids.iter().all(|&id| (id as usize) < vocab)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vox_tensor::data::{ChatmlTurn, SyntaxSpan};
+
+    fn chatml_word_tokenizer() -> Tokenizer {
+        let tok_json = br#"{"version":"1.0","truncation":null,"padding":null,"added_tokens":[],"normalizer":null,"pre_tokenizer":{"type":"Whitespace"},"post_processor":null,"decoder":null,"model":{"type":"WordLevel","vocab":{"<|im_start|>system":0,"<|im_start|>user":1,"<|im_start|>assistant":2,"<|im_end|>":3,"<think>":4,"</think>":5,"/no_think":6,"sys":7,"fix":8,"pub":9,"fn":10,"sq":11,"x":12,"<unk>":13},"unk_token":"<unk>"}}"#;
+        Tokenizer::from_bytes(tok_json).expect("valid chatml test tokenizer")
+    }
+
+    #[test]
+    fn try_encode_training_step_rebases_response_syntax_spans_past_prompt_and_empty_think() {
+        let tok = chatml_word_tokenizer();
+        let mut cfg = LoraTrainingConfig {
+            seq_len: 128,
+            ..Default::default()
+        };
+        cfg.chatml.user_no_think_switch = false;
+
+        let raw_resp = "pub fn sq x";
+        assert_eq!(&raw_resp[7..9], "sq");
+        // User prompt echoes the full response text to prove rebasing anchors on the
+        // assistant turn suffix rather than the first substring match.
+        let pair = TrainingPair {
+            prompt: Some("fix pub fn sq x".to_string()),
+            response: Some(raw_resp.to_string()),
+            syntax_spans: Some(vec![SyntaxSpan {
+                start: 7,
+                end: 9,
+                weight: 3.5,
+                kind: "diff_focus".to_string(),
+            }]),
+            ..Default::default()
+        };
+
+        let outcome = try_encode_training_step(&pair, "sys", &tok, &cfg, 10).expect("encode");
+        let TryEncodeOutcome::Encoded(step) = outcome else {
+            panic!("expected Encoded outcome");
+        };
+        let tw = step.token_weights.expect("token_weights present");
+        assert_eq!(tw.len(), step.ids.len());
+
+        // Locate the assistant's "sq" token id (11) after prefix_len and verify ONLY that
+        // token carries weight 3.5 while prompt occurrences of "sq" remain 1.0.
+        let sq_id = 11u32;
+        let weighted_indices: Vec<usize> = tw
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &w)| ((w - 3.5).abs() < 1e-5).then_some(i))
+            .collect();
+        assert_eq!(
+            weighted_indices.len(),
+            1,
+            "expected exactly one weighted token in assistant turn, got weights={tw:?} ids={:?}",
+            step.ids
+        );
+        let asst_sq_idx = weighted_indices[0];
+        assert!(
+            asst_sq_idx >= step.prefix_len,
+            "weighted token idx {asst_sq_idx} must lie in supervised assistant suffix (>= {})",
+            step.prefix_len
+        );
+        assert_eq!(step.ids[asst_sq_idx], sq_id);
+
+        // Multi-turn messages path must rebase identically.
+        let pair_msgs = TrainingPair {
+            messages: Some(vec![
+                ChatmlTurn {
+                    role: "user".to_string(),
+                    content: "fix pub fn sq x".to_string(),
+                },
+                ChatmlTurn {
+                    role: "assistant".to_string(),
+                    content: raw_resp.to_string(),
+                },
+            ]),
+            syntax_spans: pair.syntax_spans.clone(),
+            ..Default::default()
+        };
+        let TryEncodeOutcome::Encoded(step_msgs) =
+            try_encode_training_step(&pair_msgs, "sys", &tok, &cfg, 10).expect("encode msgs")
+        else {
+            panic!("expected Encoded outcome for messages");
+        };
+        assert_eq!(step_msgs.token_weights.unwrap()[asst_sq_idx], 3.5);
+
+        // Out-of-bounds span must safely drop to None (uniform weights) instead of panicking or hitting im_end.
+        let bad_pair = TrainingPair {
+            prompt: Some("fix pub fn sq x".to_string()),
+            response: Some(raw_resp.to_string()),
+            syntax_spans: Some(vec![SyntaxSpan {
+                start: 999,
+                end: 1010,
+                weight: 4.0,
+                kind: "oob".to_string(),
+            }]),
+            ..Default::default()
+        };
+        let TryEncodeOutcome::Encoded(bad_step) =
+            try_encode_training_step(&bad_pair, "sys", &tok, &cfg, 10).expect("encode oob")
+        else {
+            panic!("expected Encoded outcome for oob");
+        };
+        assert!(bad_step.token_weights.is_none());
+    }
 }

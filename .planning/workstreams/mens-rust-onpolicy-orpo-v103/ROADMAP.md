@@ -11,8 +11,8 @@
 | **607** | Anchors, STaR Round 2 & Mix Builder | `complete` | DATA-01, DATA-02, DATA-03 | Base-greedy anchor set; `--retry-failed` round-2 sampling; one mix builder (SFT + anchors + ORPO pairs) with provenance, `0` firewall overlap, `0` truncation. Code + tests only — no large sampling runs yet |
 | **608** | Pre-Training Confirmation Gate (no full training) | `complete` | VERIFY-01 | All scoped tests; ≤10-step smoke train on `0.8B` with finite SFT+ORPO loss and non-zero delta; guarded serving round-trip shows outputs differ from base; plugin guard passes. **Blocks 609–611** |
 | **609** | `Qwen3.5-2B` Canary (combined recipe) | `complete` | CANARY-01 | Harvest 2B on-policy SFT rows, rejected pairs, and anchors from 2B itself; train; fresh `rust_bench` eval; gate vs `8/80` base with new `eval-gates-rust-v103-2b.yaml` |
-| **610** | Improve Outcomes: 2B Ablations & Recipe Lock | `pending` | TUNE-01 | Pre-registered grid (ORPO `λ` × anchor weight) on 2B; pick the recipe with most wins and fewest regressions; write findings doc under `docs/src/architecture/` |
-| **611** | Promote to `Qwen3.5-4B` & Pause | `pending` | PROMO-01 | Apply locked recipe to 4B (reuse v9.9 on-policy data + 4B pairs/anchors); gate `>= 36/80`, `p < 0.05`; **pause for user review** — no ladder continuation, no HF sync |
+| **610** | Improve Outcomes: 2B Ablations & Recipe Lock | `complete` | TUNE-01 | Pre-registered grid (ORPO `λ` × anchor weight) on 2B; pick the recipe with most wins and fewest regressions; write findings doc under `docs/src/architecture/` |
+| **611** | Promote to `Qwen3.5-4B` & Pause | `complete` | PROMO-01 | Apply locked recipe to 4B (reuse v9.9 on-policy data + 4B pairs/anchors); gate `>= 36/80`, `p < 0.05`; **pause for user review** — no ladder continuation, no HF sync |
 
 ## Phase Details
 

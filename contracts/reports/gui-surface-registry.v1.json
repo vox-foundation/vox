@@ -42,6 +42,8 @@
     "graph",
     "gui",
     "harness",
+    "import-types",
+    "import-ui",
     "init",
     "kb",
     "learner",
@@ -97,7 +99,7 @@
     "visus",
     "workflow"
   ],
-  "surface_count": 112,
+  "surface_count": 114,
   "unclassified_backfilled": [],
   "wiring_violations": []
 }

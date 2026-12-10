@@ -229,3 +229,87 @@ fn catalog_add_switch_and_remove_persist_active_context() {
         remove_repository_from_catalog(primary.path(), "ext-sat").expect("remove ext");
     assert_eq!(after_remove.repositories.len(), 1);
 }
+
+#[test]
+fn onboard_repository_harness_aligns_with_discovered_docs_root() {
+    let home = tempdir().expect("home");
+
+    // Case 1: Existing repository with `docs/src/` (e.g., Vox / Starlight docs).
+    let docs_src_repo = tempdir().expect("docs_src_repo");
+    fs::create_dir_all(docs_src_repo.path().join("docs/src")).expect("docs/src");
+    fs::write(
+        docs_src_repo.path().join("docs/src/guide.md"),
+        "# Guide\nDocs in docs/src\n",
+    )
+    .expect("guide");
+
+    let summary_src =
+        onboard_repository_harness_with_home(docs_src_repo.path(), false, home.path())
+            .expect("onboard docs_src");
+    assert!(!summary_src.read_only);
+    assert!(
+        docs_src_repo
+            .path()
+            .join("docs/src/openwiki/README.md")
+            .is_file(),
+        "must create README under docs/src/openwiki/"
+    );
+    assert!(
+        !docs_src_repo.path().join("docs/wiki").exists(),
+        "must NEVER create parallel docs/wiki/ when docs/src/ exists"
+    );
+
+    let vox_md_src = fs::read_to_string(docs_src_repo.path().join("VOX.md")).unwrap();
+    assert!(
+        vox_md_src.contains("docs/src/openwiki/README.md"),
+        "VOX.md must point to docs/src/openwiki/README.md"
+    );
+    let agents_md_src = fs::read_to_string(docs_src_repo.path().join("AGENTS.md")).unwrap();
+    assert!(
+        agents_md_src.contains("docs/src/openwiki/README.md"),
+        "AGENTS.md must point to docs/src/openwiki/README.md"
+    );
+    let llms_txt_src =
+        fs::read_to_string(docs_src_repo.path().join(".well-known/llms.txt")).unwrap();
+    assert!(
+        llms_txt_src.contains("/docs/src/openwiki/README.md"),
+        "llms.txt must point to /docs/src/openwiki/README.md"
+    );
+
+    // Case 2: Existing repository with `docs/` (e.g., docs/README.md external polyglot repo).
+    let docs_repo = tempdir().expect("docs_repo");
+    fs::create_dir_all(docs_repo.path().join("docs")).expect("docs");
+    fs::write(
+        docs_repo.path().join("docs/README.md"),
+        "# Docs\nDocs in docs/\n",
+    )
+    .expect("docs readme");
+
+    let summary_docs = onboard_repository_harness_with_home(docs_repo.path(), false, home.path())
+        .expect("onboard docs");
+    assert!(!summary_docs.read_only);
+    assert!(
+        docs_repo.path().join("docs/openwiki/README.md").is_file(),
+        "must create README under docs/openwiki/"
+    );
+    assert!(
+        !docs_repo.path().join("docs/wiki").exists(),
+        "must NEVER create parallel docs/wiki/ when docs/ exists"
+    );
+
+    let vox_md_docs = fs::read_to_string(docs_repo.path().join("VOX.md")).unwrap();
+    assert!(
+        vox_md_docs.contains("docs/openwiki/README.md"),
+        "VOX.md must point to docs/openwiki/README.md"
+    );
+    let agents_md_docs = fs::read_to_string(docs_repo.path().join("AGENTS.md")).unwrap();
+    assert!(
+        agents_md_docs.contains("docs/openwiki/README.md"),
+        "AGENTS.md must point to docs/openwiki/README.md"
+    );
+    let llms_txt_docs = fs::read_to_string(docs_repo.path().join(".well-known/llms.txt")).unwrap();
+    assert!(
+        llms_txt_docs.contains("/docs/openwiki/README.md"),
+        "llms.txt must point to /docs/openwiki/README.md"
+    );
+}

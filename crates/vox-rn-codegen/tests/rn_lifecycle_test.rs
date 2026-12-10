@@ -276,3 +276,168 @@ component Page() {
         "RN target must emit PaperProvider guidance for react-native-paper, got:\n{tsx}"
     );
 }
+
+#[test]
+fn rn_lowers_all_30_vuv_v2_primitives_and_safe_area_without_unsupported_diagnostics() {
+    let src = r#"
+component KitchenSink() {
+    state active: bool = false
+    state open_dlg: bool = false
+    state open_sheet: bool = false
+    view: app_shell(safe_area=true) {
+        dock_shell() {
+            surface_header(title="Overview")
+            toolbar() {
+                button(on_click={fn() { open_dlg = true }}) { "Open" }
+                switch(checked=active, on_change={fn(v: bool) { active = v }})
+                icon(name="sparkles")
+                badge(label="v2")
+                avatar(name="Vox")
+            }
+            split_pane() {
+                scroll_area() {
+                    bento_grid() {
+                        bento_card() {
+                            stat_kpi(label="Hits", value="42")
+                            sparkline()
+                            area_chart(fill_parent=true)
+                        }
+                        bento_card() {
+                            combobox()
+                            slider()
+                            rotary_knob()
+                            tabs() {
+                                tab(label="One") {
+                                    data_table()
+                                }
+                            }
+                        }
+                    }
+                    terminal_well()
+                    empty_state(title="None")
+                    skeleton()
+                }
+            }
+            status_bar()
+            dialog(open=open_dlg) { text { "Dialog" } }
+            sheet(open=open_sheet) { text { "Sheet" } }
+            popover(open=false) { text { "Pop" } }
+            dropdown_menu(open=false) { text { "Menu" } }
+            command_palette(open=false) { text { "Cmd" } }
+        }
+    }
+}
+"#;
+    let m = parse(lex(src)).expect("parse");
+    let hir = lower_module(&m);
+    let out = generate_rn(&hir, &CodegenOptions::default()).expect("rn emit");
+    let unsupported: Vec<_> = out
+        .diagnostics
+        .iter()
+        .filter(|d| d.code == "vox/codegen/rn-unsupported-tag")
+        .collect();
+    assert!(
+        unsupported.is_empty(),
+        "all 30 VUV v2 primitives must lower cleanly without rn-unsupported-tag; got:\n{unsupported:#?}"
+    );
+    let tsx = out
+        .files
+        .iter()
+        .find(|(n, _)| n == "KitchenSink.tsx")
+        .map(|(_, c)| c.as_str())
+        .expect("KitchenSink.tsx");
+    assert!(
+        tsx.contains("SafeAreaView") && tsx.contains("react-native-safe-area-context"),
+        "safe_area must emit <SafeAreaView>; got:\n{tsx}"
+    );
+    assert!(
+        tsx.contains("<Switch") && tsx.contains("Switch, StyleSheet"),
+        "switch primitive must emit <Switch> and import Switch; got:\n{tsx}"
+    );
+    assert!(
+        tsx.contains("<Modal ") && tsx.contains("<ScrollView"),
+        "modal/sheet/scroll_area must map to RN Modal and ScrollView; got:\n{tsx}"
+    );
+}
+
+#[test]
+fn rn_wires_back_button_deep_link_and_push_into_mobile_ts_and_app_entries() {
+    let base = r#"
+query handle_back() to bool { return true }
+query resolve_link(url: str) to str { return "/home" }
+mutation save_token(token: str) to str { return token }
+
+@back_button { on_press: handle_back }
+@deep_link { scheme: "voxapp" universal_link: "app.vox.dev" on_link: resolve_link }
+@push { on_register: save_token }
+
+component Home() {
+    view: column(safe_area=true) {
+        text { "Home" }
+    }
+}
+"#;
+    // Routed Expo Router case
+    let routed_src = format!("{base}\nroutes {{\n    \"/\" to Home\n}}\n");
+    let m_routed = parse(lex(&routed_src)).expect("parse routed");
+    let hir_routed = lower_module(&m_routed);
+    let out_routed = generate_rn(&hir_routed, &CodegenOptions::default()).expect("rn routed");
+
+    let mobile_ts = out_routed
+        .files
+        .iter()
+        .find(|(n, _)| n == "mobile.ts")
+        .map(|(_, c)| c.as_str())
+        .expect("mobile.ts");
+    let first_export = mobile_ts.find("export ").unwrap_or(mobile_ts.len());
+    let use_effect_import = mobile_ts.find("import { useEffect } from 'react';");
+    assert!(
+        use_effect_import.is_some_and(|idx| idx < first_export),
+        "mobile.ts must hoist React import to top of file; got:\n{mobile_ts}"
+    );
+    assert!(
+        mobile_ts.contains("endpoints.resolve_link({ url:"),
+        "mobile.ts deep-link handler must use named-object vox-client param shape; got:\n{mobile_ts}"
+    );
+
+    let layout = out_routed
+        .files
+        .iter()
+        .find(|(n, _)| n == "app/_layout.tsx")
+        .map(|(_, c)| c.as_str())
+        .expect("app/_layout.tsx");
+    assert!(
+        layout.contains("installBackButtonHandler()")
+            && layout.contains("useDeepLinkRouting(")
+            && layout.contains("installPushNotifications()"),
+        "app/_layout.tsx must wire @back_button, @deep_link, and @push; got:\n{layout}"
+    );
+
+    let app_json = out_routed
+        .files
+        .iter()
+        .find(|(n, _)| n == "app.json")
+        .map(|(_, c)| c.as_str())
+        .expect("app.json");
+    assert!(
+        app_json.contains("\"scheme\": \"voxapp\"")
+            && app_json.contains("\"applinks:app.vox.dev\""),
+        "app.json must propagate @deep_link scheme and associatedDomains; got:\n{app_json}"
+    );
+
+    // Unrouted App.tsx fallback case
+    let m_flat = parse(lex(base)).expect("parse flat");
+    let hir_flat = lower_module(&m_flat);
+    let out_flat = generate_rn(&hir_flat, &CodegenOptions::default()).expect("rn flat");
+    let app_tsx = out_flat
+        .files
+        .iter()
+        .find(|(n, _)| n == "App.tsx")
+        .map(|(_, c)| c.as_str())
+        .expect("App.tsx");
+    assert!(
+        app_tsx.contains("installBackButtonHandler()")
+            && app_tsx.contains("installPushNotifications()"),
+        "App.tsx must wire @back_button and @push in useEffect; got:\n{app_tsx}"
+    );
+}

@@ -89,5 +89,15 @@ mod parity_tests {
                 "risk[{i}] socrates_enforce mismatch"
             );
         }
+
+        let cv_modes: Vec<&str> = doc["cv_mode"]
+            .as_sequence()
+            .expect("cv_mode sequence")
+            .iter()
+            .map(|row| row["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(cv_modes, ["off", "auto", "dom", "vlm", "deep_audit"]);
+        assert_eq!(doc["cv_max_passes"]["min"].as_u64(), Some(0));
+        assert_eq!(doc["cv_max_passes"]["max"].as_u64(), Some(5));
     }
 }

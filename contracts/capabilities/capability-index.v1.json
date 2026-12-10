@@ -70645,6 +70645,37 @@
       }
     },
     {
+      "id": "crate.vox-account",
+      "kind": "crate",
+      "title": "vox-account",
+      "summary": "Multi-account registry, VoxAuthProvider trait, Clavis keychain session storage, and per-account DB/prefs isolation.",
+      "op_id": null,
+      "status": null,
+      "domain": "platform",
+      "product_lane": null,
+      "side_effect_class": null,
+      "tier": null,
+      "cli": null,
+      "mcp": null,
+      "gui": null,
+      "owner": {
+        "crate": "vox-account",
+        "layer": 3,
+        "rule": "self"
+      },
+      "source_path": "crates/vox-account/",
+      "docs": [
+        {
+          "path": "docs/src/architecture/where-things-live.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": null
+    },
+    {
       "id": "crate.vox-actor-runtime",
       "kind": "crate",
       "title": "vox-actor-runtime",

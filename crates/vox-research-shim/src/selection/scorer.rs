@@ -131,7 +131,9 @@ impl ModelScorer {
             | ProviderType::DeepSeek
             | ProviderType::SambaNova => score += w.direct_free_bonus,
             ProviderType::GoogleDirect => score += w.google_direct_penalty,
-            ProviderType::Ollama | ProviderType::VoxLocal => score += w.ollama_penalty,
+            ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::OmlxLocal => {
+                score += w.ollama_penalty
+            }
             ProviderType::PopuliMesh => score += w.openrouter_bonus,
             ProviderType::Anthropic | ProviderType::HuggingFaceRouter | ProviderType::Custom(_) => {
                 score += w.openrouter_bonus;
@@ -145,6 +147,15 @@ impl ModelScorer {
                 if model.is_free {
                     score += w.economy_free_bonus;
                 }
+            }
+            CostPreference::Balanced => {
+                match model.capabilities.tier {
+                    ModelTier::Pro => score += w.performance_pro_tier * 0.75,
+                    ModelTier::Fast => score += w.performance_fast_tier * 0.5,
+                    _ => {}
+                }
+                score -= (model.cost_per_1k * w.economy_cost_penalty_factor * 0.35)
+                    .min(w.economy_cost_cap * 0.5);
             }
             CostPreference::Performance => match model.capabilities.tier {
                 ModelTier::Pro => score += w.performance_pro_tier,

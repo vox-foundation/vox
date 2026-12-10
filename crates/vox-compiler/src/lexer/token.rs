@@ -258,6 +258,12 @@ pub enum Token {
     /// `@webhook` — verified-inbound-webhook decorator (CC-04 / GA-16).
     #[token("@webhook")]
     AtWebhook,
+    /// `@live` — streaming query subscription endpoint (`FMWK-04`).
+    #[token("@live")]
+    AtLive,
+    /// `@cache` — pure cached query/server endpoint policy (`FMWK-05`).
+    #[token("@cache")]
+    AtCache,
     /// `@public` — opts an `@endpoint` out of `@auth` requirement
     /// (Phase-3 HTTP-ergonomics; one half of the
     /// `@public XOR @auth(...)` rule). Composes after `@endpoint(...)`.
@@ -642,6 +648,8 @@ impl std::fmt::Display for Token {
             Token::AtPii => write!(f, "@pii"),
             Token::AtEmbed => write!(f, "@embed"),
             Token::AtWebhook => write!(f, "@webhook"),
+            Token::AtLive => write!(f, "@live"),
+            Token::AtCache => write!(f, "@cache"),
             Token::AtAuth => write!(f, "@auth"),
             Token::AtOfflineCapable => write!(f, "@offline_capable"),
             Token::AtCollaborative => write!(f, "@collaborative"),

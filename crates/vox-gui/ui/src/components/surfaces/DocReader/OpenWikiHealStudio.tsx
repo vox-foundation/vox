@@ -63,8 +63,15 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
   }, [loadStudio]);
 
   const runHealAction = async (
-    action: 'wiki_heal_tier1' | 'wiki_heal_apply' | 'wiki_heal_demote' | 'wiki_heal_reject' | 'wiki_init',
+    action:
+      | 'wiki_heal_tier1'
+      | 'wiki_heal_apply'
+      | 'wiki_heal_demote'
+      | 'wiki_heal_reject'
+      | 'wiki_init'
+      | 'wiki_heal_scan',
     proposalId?: string,
+    supersededBy?: string,
   ) => {
     if (typeof voxTransport.invokeMcpTool !== 'function') return;
     setBusyAction(proposalId ? `${action}:${proposalId}` : action);
@@ -72,6 +79,7 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
     try {
       const args: Record<string, unknown> = { action };
       if (proposalId) args.proposal_id = proposalId;
+      if (supersededBy) args.superseded_by = supersededBy;
       const res = await voxTransport.invokeMcpTool('vox_repo_catalog_refresh', args);
       const err = extractToolError(res, `${action} failed.`);
       if (err) {
@@ -137,6 +145,16 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
           <Button
             variant="outline"
             size="sm"
+            data-testid="openwiki-scan-propose-btn"
+            className="h-8 px-3 text-xs"
+            disabled={busyAction !== null}
+            onClick={() => void runHealAction('wiki_heal_scan')}
+          >
+            Scan &amp; Propose Heals
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             data-testid="openwiki-heal-tier1-btn"
             className="h-8 px-3 text-xs"
             disabled={busyAction !== null}
@@ -174,7 +192,12 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
               <button
                 key={pg.rel_path}
                 type="button"
-                onClick={() => onSelectDocPath?.(`docs/wiki/${pg.rel_path}`)}
+                onClick={() =>
+                  onSelectDocPath?.(
+                    pg.doc_path ??
+                      `${wikiStatus?.wiki_dir ?? 'docs/openwiki'}/${pg.rel_path}`,
+                  )
+                }
                 className="flex items-center justify-between gap-2 rounded border border-border-subtle bg-bg-elevated px-2.5 py-1.5 text-left font-mono text-[11px] text-text-primary hover:border-brass/50"
               >
                 <span className="truncate">{pg.rel_path}</span>
@@ -243,7 +266,7 @@ export function OpenWikiHealStudio({ onSelectDocPath, compact = false }: OpenWik
                   editingMarkdown={editingMarkdown}
                   busyAction={busyAction}
                   onChangeMarkdown={setEditingMarkdown}
-                  onAction={(act, id) => void runHealAction(act, id)}
+                  onAction={(act, id, sup) => void runHealAction(act, id, sup)}
                 />
               )}
             </div>

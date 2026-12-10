@@ -1,0 +1,48 @@
+extern component RomanSurfaceHeader(domainTag: str, title: str, subtitle: str, waxSealBadge: str) = "../../components/ui/RomanSurfaceHeader"
+extern component RomanBrassGauge(label: str, valueText: str, ratio: float, tone: str, purpose: str, actionHint: str, active: bool, onClick: fn() to Unit) = "../../components/ui/RomanTooltip"
+
+component ApprovalsVuvDeck(domain_tag: str, title: str, subtitle: str, wax_seal: str, parked_value: str, parked_ratio: float, parked_tone: str, shell_value: str, shell_ratio: float, shell_tone: str, shell_hint: str, shell_active: bool, mode_value: str, mode_ratio: float, mode_active: bool, cli_command: str, on_show_all: fn() to Unit, on_toggle_shell: fn() to Unit, on_cycle_mode: fn() to Unit) {
+    view: column(gap="2") {
+        RomanSurfaceHeader(
+            domainTag=domain_tag,
+            title=title,
+            subtitle=subtitle,
+            waxSealBadge=wax_seal
+        )
+        row(gap="2", wrap=true, align="center") {
+            RomanBrassGauge(
+                label="Parked",
+                valueText=parked_value,
+                ratio=parked_ratio,
+                tone=parked_tone,
+                purpose="Pending HITL tool calls awaiting approval decision",
+                actionHint="Click to show all parked approvals",
+                active=not shell_active,
+                onClick=on_show_all
+            )
+            RomanBrassGauge(
+                label="Shell",
+                valueText=shell_value,
+                ratio=shell_ratio,
+                tone=shell_tone,
+                purpose="Pending terminal/shell invocations",
+                actionHint=shell_hint,
+                active=shell_active,
+                onClick=on_toggle_shell
+            )
+            RomanBrassGauge(
+                label="MODE",
+                valueText=mode_value,
+                ratio=mode_ratio,
+                tone="gold",
+                purpose="Active permission gate security posture",
+                actionHint="Click to cycle active permission gate mode",
+                active=mode_active,
+                onClick=on_cycle_mode
+            )
+            terminal_well(aria_label="Approvals gate CLI command") {
+                text(size="xs") { cli_command }
+            }
+        }
+    }
+}

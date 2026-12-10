@@ -142,6 +142,7 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | `gui_coverage_exemptions` | — |
 | `gui_honesty` | — |
 | `gui_surface_coverage` | — |
+| `gui_tour_parity` | — |
 | `gui_version_sync` | — |
 | `gui_visual_review` | — |
 | `harness_trust_guard` | — |

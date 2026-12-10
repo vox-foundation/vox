@@ -1,28 +1,51 @@
 use serde_json::Value;
-use sha2::{Digest, Sha256};
+use vox_crypto::{hex_encode, secure_hash};
 use vox_telemetry::TelemetryEvent;
 
 /// Salt-hash an open/growing identifier before it leaves the process, using the same
-/// `install_salt` + SHA-256 + lowercase-hex pattern as `skill_id_hash`
-/// (`vox-orchestrator-mcp/src/chat_tools/mod.rs`). Used for fields whose real value
-/// space cannot be a bounded taxonomy enum (model ids, lint rule ids).
-///
-/// The salt is memoized: `config::install_salt()` does an uncached
-/// `read_to_string` (and writes a freshly generated salt on read failure), and
-/// `project_event` runs synchronously inside `SpoolSink::record` for *every*
-/// event — `LintFinding` alone fires once per diagnostic. Same `OnceLock`
-/// pattern as `redact::allowlist()`.
+/// `install_salt` + BLAKE3 + lowercase-hex pattern as `skill_id_hash`.
+/// Used for fields whose real value space cannot be a bounded taxonomy enum (model ids, lint rule ids).
 fn salted_hash(raw: &str) -> String {
     static SALT: std::sync::OnceLock<[u8; 16]> = std::sync::OnceLock::new();
     let salt = SALT.get_or_init(vox_telemetry::config::install_salt);
-    let mut hasher = Sha256::new();
-    hasher.update(salt);
-    hasher.update(raw.as_bytes());
-    hasher
-        .finalize()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    let salt_hex = hex_encode(salt);
+    hash_model_identifier(raw, &salt_hex)
+}
+
+/// Salt-hash or normalize-hash a model identifier.
+///
+/// If `raw` looks like a local filesystem path, hash WITH `install_salt`.
+/// Otherwise (public catalog slug like `google/gemini-flash-latest`, `google-direct/gemini-flash-latest`,
+/// `openrouter/...`, `mens/qwen...`), normalize prefix and hash UNSALTED via BLAKE3 hex.
+/// This matches `intelligence_bundle::model_id_blake3_hex` 1:1 across clients while keeping
+/// local file paths salted.
+pub fn hash_model_identifier(raw: &str, install_salt: &str) -> String {
+    let trimmed = raw.trim();
+    let is_local_path = trimmed.starts_with('/')
+        || trimmed.starts_with('.')
+        || trimmed.starts_with('~')
+        || trimmed.starts_with("file://")
+        || trimmed.contains('\\')
+        || (trimmed.len() > 2 && trimmed.as_bytes()[1] == b':');
+
+    if is_local_path {
+        let mut buf = Vec::with_capacity(install_salt.len() + 1 + trimmed.len());
+        buf.extend_from_slice(install_salt.as_bytes());
+        buf.push(b':');
+        buf.extend_from_slice(trimmed.as_bytes());
+        hex_encode(&secure_hash(&buf))
+    } else {
+        let canonical = trimmed
+            .strip_prefix("google-direct/")
+            .map(|s| format!("google/{s}"))
+            .or_else(|| {
+                trimmed
+                    .strip_prefix("models/")
+                    .map(|s| format!("google/{s}"))
+            })
+            .unwrap_or_else(|| trimmed.to_string());
+        hex_encode(&secure_hash(canonical.as_bytes()))
+    }
 }
 
 /// Bucket a free-form `ErrorEvent.subsystem` path (e.g. `"llm.http"`, `"orch.circuit_breaker"`)
@@ -431,5 +454,45 @@ pub fn count_bucket(n: u64) -> String {
         4..=9 => "4_to_9".into(),
         10..=24 => "10_to_24".into(),
         _ => "gte25".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_hash_model_identifier_public_slug() {
+        let salt = "0123456789abcdef0123456789abcdef";
+        let h1 = hash_model_identifier("google/gemini-flash-latest", salt);
+        let h2 = hash_model_identifier("google-direct/gemini-flash-latest", salt);
+        let h3 = hash_model_identifier("models/gemini-flash-latest", salt);
+        assert_eq!(h1, h2);
+        assert_eq!(h1, h3);
+        assert_eq!(h1.len(), 64);
+        assert!(
+            h1.chars()
+                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+        );
+
+        // Salt does not affect public model hash
+        let h4 = hash_model_identifier("google/gemini-flash-latest", "different-salt");
+        assert_eq!(h1, h4);
+    }
+
+    #[test]
+    fn test_hash_model_identifier_local_path_salted() {
+        let salt1 = "salt1";
+        let salt2 = "salt2";
+        let path = "/Users/user/.cache/models/qwen.gguf";
+        let h1 = hash_model_identifier(path, salt1);
+        let h2 = hash_model_identifier(path, salt2);
+        assert_ne!(h1, h2);
+        assert_eq!(h1.len(), 64);
+
+        let win_path = "C:\\models\\qwen.gguf";
+        let hw1 = hash_model_identifier(win_path, salt1);
+        let hw2 = hash_model_identifier(win_path, salt2);
+        assert_ne!(hw1, hw2);
     }
 }

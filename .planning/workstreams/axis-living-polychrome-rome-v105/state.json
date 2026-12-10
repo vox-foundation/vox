@@ -1,0 +1,21 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v10.5 — Living Polychrome Rome, Seamless Loop, Telemetry-Proportional Activity & Unified Theme Polarity",
+  "phases": [
+    { "number": 620, "name": "Unified Sidebar Theme Polarity & Remaining v10.4 Defect Closure", "status": "completed" },
+    { "number": 621, "name": "Multi-Frame Temporal & Counterfactual CV Flywheel Harness", "status": "completed" },
+    { "number": 622, "name": "Periodic Loop Clock & Perspective UV Scene Rigs", "status": "completed" },
+    { "number": 623, "name": "Perspective-Clipped Hydraulics & Single-Canvas Lock", "status": "completed" },
+    { "number": 624, "name": "Occlusion-Masked Street Crowds & Closed-Loop Sky Crows", "status": "completed" },
+    { "number": 625, "name": "Monument-Specific Functional Activity Rigging", "status": "completed" },
+    { "number": 626, "name": "Docked Chat Live-Scene Parity & Multi-Resolution Performance Hardening", "status": "completed" },
+    { "number": 627, "name": "Multi-Pass Critical CV Flywheel Convergence & All-33-Surfaces Verification", "status": "completed" }
+  ],
+  "next": {
+    "command": "/gsd-complete-milestone",
+    "label": "Milestone v10.5 Complete",
+    "reason": "All Phases 620–627 implemented and verified with 0/96 hard defects and 0 out-of-mask water flow"
+  },
+  "updated_at": "2026-12-07T06:14:00Z"
+}

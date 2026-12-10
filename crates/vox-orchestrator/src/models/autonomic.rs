@@ -76,6 +76,7 @@ pub enum DiscoverySource {
     OpenRouter,
     LiteLlm,
     AnthropicDirect,
+    GoogleDirect,
     PopuliMesh,
 }
 
@@ -86,6 +87,7 @@ impl DiscoverySource {
             Self::OpenRouter => "openrouter",
             Self::LiteLlm => "litellm",
             Self::AnthropicDirect => "anthropic_direct",
+            Self::GoogleDirect => "google_direct",
             Self::PopuliMesh => "populi_mesh",
         }
     }
@@ -108,9 +110,9 @@ pub fn diff_and_emit_discovery(
         if prior.contains(&m.id) {
             continue;
         }
-        if retired.contains(m.id.as_str()) {
-            // Council-retired ids must not trigger discovery; otherwise an
-            // OpenRouter alias resurrection would re-introduce them silently.
+        if retired.contains(m.id.as_str()) || vox_config::is_retired_model_id(&m.id) {
+            // Council-retired ids must not trigger discovery under any provider dialect;
+            // otherwise an upstream alias resurrection would re-introduce them silently.
             continue;
         }
         let event = DiscoveryEvent {

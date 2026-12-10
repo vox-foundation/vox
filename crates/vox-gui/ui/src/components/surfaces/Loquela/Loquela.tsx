@@ -44,7 +44,7 @@ import {
   resolveInternalModeSlash,
 } from '../../../lib/slashRouter';
 import { DriveConsole } from './DriveConsole';
-import { CLUTCH_DETENTS, defaultControl, publishControlState, publishModelOverride, type ClutchId, type ControlState, type RiskId } from '../../../lib/driveConsole';
+import { CLUTCH_DETENTS, CV_MODES, CV_MODE_OPTIONS, defaultControl, publishControlState, publishModelOverride, type ClutchId, type ControlState, type CvModeId, type RiskId } from '../../../lib/driveConsole';
 import { PromptHistoryController } from '../../../lib/chat/promptHistory';
 import { registerLoquelaDriveApi } from '../../../lib/useDriveBus';
 import type { DriveExecution } from '../../../lib/axisDrive';
@@ -303,6 +303,8 @@ export function Loquela({
   const [tierQuery, setTierQuery] = useState('');
   const [oversightLevel, setOversightLevel] = useState<OversightLevelId>('balanced');
   const [kbScope, setKbScope] = useState<KbScopeMode>('auto');
+  const [cvMode, setCvMode] = useState<CvModeId>('auto');
+  const [cvMaxPasses, setCvMaxPasses] = useState<number | null>(null);
   const [control, setControl] = useState<ControlState>(defaultControl);
   useEffect(() => {
     publishControlState(control);
@@ -420,6 +422,8 @@ export function Loquela({
     execution_mode: 'chat' | 'task' | 'plan';
     oversight_level: OversightLevelId;
     kb_scope: KbScopeMode;
+    cv_mode: CvModeId;
+    cv_max_passes: number | null;
   }>) => {
     const nextPosture = {
       clutch: overrides.clutch ?? control.clutch,
@@ -429,6 +433,8 @@ export function Loquela({
       execution_mode: overrides.execution_mode ?? executionMode,
       oversight_level: overrides.oversight_level ?? oversightLevel,
       kb_scope: overrides.kb_scope ?? kbScope,
+      cv_mode: overrides.cv_mode ?? cvMode,
+      cv_max_passes: overrides.cv_max_passes !== undefined ? overrides.cv_max_passes : cvMaxPasses,
     };
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
@@ -458,6 +464,8 @@ export function Loquela({
         execution_mode?: 'chat' | 'task' | 'plan' | null;
         oversight_level?: OversightLevelId | null;
         kb_scope?: KbScopeMode | null;
+        cv_mode?: CvModeId | null;
+        cv_max_passes?: number | null;
       }>('get_session_chat_posture', { sessionId: null }),
     )
       .then((saved) => {
@@ -486,6 +494,12 @@ export function Loquela({
         if (saved.kb_scope && KB_SCOPE_CYCLE.includes(saved.kb_scope)) {
           setKbScope(saved.kb_scope);
         }
+        if (saved.cv_mode && CV_MODES.includes(saved.cv_mode)) {
+          setCvMode(saved.cv_mode);
+        }
+        if (typeof saved.cv_max_passes === 'number' && Number.isFinite(saved.cv_max_passes)) {
+          setCvMaxPasses(Math.max(0, Math.min(5, Math.round(saved.cv_max_passes))));
+        }
       })
       .catch(() => {});
   }, []);
@@ -503,6 +517,18 @@ export function Loquela({
       },
       setMode: (nextMode: string) => {
         setMode(nextMode === 'plan' || nextMode === 'verify' ? nextMode : 'act');
+      },
+      setCvMode: (nextCvMode: string) => {
+        if (CV_MODES.includes(nextCvMode as CvModeId)) {
+          setCvMode(nextCvMode as CvModeId);
+        }
+      },
+      setCvMaxPasses: (passes: number | null) => {
+        setCvMaxPasses(
+          typeof passes === 'number' && Number.isFinite(passes)
+            ? Math.max(0, Math.min(5, Math.round(passes)))
+            : null,
+        );
       },
       setDryRun: () => undefined,
       setExecution: (execution: DriveExecution) => {
@@ -1081,6 +1107,8 @@ export function Loquela({
       risk: control.risk,
       oversight_level: oversightLevel,
       kb_scope: kbScope,
+      cv_mode: cvMode,
+      cv_max_passes: cvMaxPasses,
       context: [...chips.map(c => ({ kind: c.kind, ref: c.label })), ...extraContext],
       execution_mode: executionMode,
     } as ChatPayload & { context: Array<{ kind: string; ref: string }> };
@@ -1669,7 +1697,7 @@ export function Loquela({
           {estCost != null && (
             <div className="@max-[820px]:hidden ml-auto flex shrink-0 items-center gap-2">
               <span className="font-mono text-[11px] text-text-muted tabular-nums" data-testid="loquela-cost-estimate">
-                ~{tokens} tok · {estCost === 0 ? '$0.000 (Local · 0% markup)' : `~$${estCost.toFixed(3)} (0% markup)`}
+                ~{tokens} tok · {estCost === 0 ? 'local · $0' : `~$${estCost.toFixed(3)}`}
               </span>
             </div>
           )}
@@ -1957,6 +1985,65 @@ export function Loquela({
                 <span className="font-mono text-[11px] tabular-nums text-text-secondary">
                   {groundingFloor}%
                 </span>
+              </div>
+            </div>
+
+            <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-text-muted">
+              CV Flywheel
+            </span>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <VoxSelect
+                size="xs"
+                aria-label="CV Flywheel mode"
+                title="Automatic In-Chat CV Flywheel mode"
+                data-testid="loquela-cv-mode-select"
+                value={cvMode}
+                onValueChange={(v) => {
+                  const next = v as CvModeId;
+                  setCvMode(next);
+                  syncSessionPosture({ cv_mode: next });
+                }}
+                options={CV_MODE_OPTIONS.map((o) => ({ value: o.id, label: o.label }))}
+                className="h-7 w-auto shrink-0 font-mono text-[11px]"
+              />
+              <div className="flex min-w-[148px] flex-1 items-center gap-2 rounded-md border border-border-subtle bg-overlay-subtle px-2.5 py-1.5">
+                <span className="font-mono text-[11px] text-text-muted shrink-0">Passes</span>
+                <Slider
+                  ariaLabel="CV Flywheel max passes"
+                  min={0}
+                  max={5}
+                  step={1}
+                  value={[
+                    cvMaxPasses
+                      ?? (control.clutch === 'genius' ? 3 : control.clutch === 'balanced' ? 2 : 1),
+                  ]}
+                  onValueChange={([v]) => {
+                    if (v !== undefined) {
+                      const clamped = Math.max(0, Math.min(5, Math.round(v)));
+                      setCvMaxPasses(clamped);
+                      syncSessionPosture({ cv_max_passes: clamped });
+                    }
+                  }}
+                />
+                <span
+                  data-testid="loquela-cv-max-passes-label"
+                  className="font-mono text-[11px] text-text-primary tabular-nums shrink-0"
+                >
+                  {cvMaxPasses === null ? 'Auto' : `${cvMaxPasses}/5`}
+                </span>
+                {cvMaxPasses !== null && (
+                  <button
+                    type="button"
+                    data-testid="loquela-cv-max-passes-reset"
+                    onClick={() => {
+                      setCvMaxPasses(null);
+                      syncSessionPosture({ cv_max_passes: null });
+                    }}
+                    className="rounded px-1 text-[10px] font-mono text-text-muted hover:text-brass"
+                  >
+                    Auto
+                  </button>
+                )}
               </div>
             </div>
 

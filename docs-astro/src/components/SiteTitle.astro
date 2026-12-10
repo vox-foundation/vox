@@ -6,12 +6,12 @@ import type { Props } from '@astrojs/starlight/props';
   <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true" class="vox-brand-logo">
     <defs>
       <linearGradient id="voxBrandLeft" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#38bdf8" />
-        <stop offset="100%" stop-color="#0284c7" />
+        <stop offset="0%" stop-color="#f8ecc2" />
+        <stop offset="100%" stop-color="#b88e28" />
       </linearGradient>
       <linearGradient id="voxBrandRight" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#7dd3fc" />
-        <stop offset="100%" stop-color="#0ea5e9" />
+        <stop offset="0%" stop-color="#e5c773" />
+        <stop offset="100%" stop-color="#8c6214" />
       </linearGradient>
     </defs>
     <polygon points="3,5 11,5 16,20 12,27" fill="url(#voxBrandLeft)" />
@@ -34,11 +34,13 @@ import type { Props } from '@astrojs/starlight/props';
   }
   .vox-brand-logo {
     flex-shrink: 0;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.28));
   }
   .vox-brand-domain {
-    font-weight: 800;
-    font-size: 1.15rem;
-    letter-spacing: -0.02em;
+    font-family: var(--font-display, Georgia, serif);
+    font-weight: 700;
+    font-size: 1.08rem;
+    letter-spacing: 0.02em;
     color: var(--sl-color-white);
   }
   .vox-brand-badge {
@@ -46,30 +48,42 @@ import type { Props } from '@astrojs/starlight/props';
     align-items: center;
     border-radius: 5px;
     overflow: hidden;
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    font-size: 0.7rem;
+    border: 1px solid rgba(197, 155, 39, 0.55);
+    font-family: var(--font-mono, monospace);
+    font-size: 0.68rem;
     font-weight: 700;
     line-height: 1;
   }
   .vox-brand-ver {
     padding: 0.22rem 0.45rem;
-    background: rgba(15, 23, 42, 0.9);
-    color: #e2e8f0;
+    background: #14181c;
+    color: #f5efe2;
   }
   .vox-brand-tag {
     padding: 0.22rem 0.45rem;
-    background: rgba(2, 132, 199, 0.45);
-    color: #7dd3fc;
+    background: linear-gradient(180deg, #f8ecc2 0%, #dfc068 100%);
+    color: #1c140c;
   }
   :global(:root[data-theme='light']) .vox-brand-badge {
-    border-color: rgba(2, 132, 199, 0.5);
+    border-color: #8c6214;
   }
   :global(:root[data-theme='light']) .vox-brand-ver {
-    background: #1e293b;
-    color: #f8fafc;
+    background: #efe6d5;
+    color: #1c140c;
   }
   :global(:root[data-theme='light']) .vox-brand-tag {
-    background: #0284c7;
-    color: #ffffff;
+    background: linear-gradient(180deg, #8c6214 0%, #6e4b0e 100%);
+    color: #fcf9f2;
+  }
+  @media (max-width: 30rem) {
+    .vox-site-title {
+      gap: 0.4rem;
+    }
+    .vox-brand-domain {
+      font-size: 0.95rem;
+    }
+    .vox-brand-tag {
+      display: none;
+    }
   }
 </style>

@@ -127,6 +127,7 @@ Grouped map of **top-level trees** — use this before inventing a new parallel 
 | [`vox-drift-check`](../../../crates/vox-drift-check/) | Workspace drift and pattern-repetition linter (multi-language: Rust, TypeScript, Vox). |
 | [`vox-codegen`](../../../crates/vox-codegen/) | Codegen + WebIR + hir_export extracted from vox-compiler. Consumes analysis types from vox-compiler. |
 | [`vox-rn-codegen`](../../../crates/vox-rn-codegen/) | React Native + Expo TypeScript codegen extracted from vox-codegen. |
+| [`vox-codegen-svelte`](../../../crates/vox-codegen-svelte/) | Svelte 5 / TypeScript runes, `.svelte.ts` stores, and SvelteKit static codegen peer to `vox-codegen-ts`. |
 | [`vox-codegen/src/projection_bundle.rs`](../../../crates/vox-codegen/src/projection_bundle.rs) | **`project_bundle_from_hir`** — SSOT assembly of WebIR, AppContract, RuntimeProjection, ShellProjection, and RequiredRuntimeCapabilities for emitters. |
 | [`vox-compiler/src/shell_projection.rs`](../../../crates/vox-compiler/src/shell_projection.rs) | Typed shell/mobile primitive projection from HIR (`@back_button`, `@deep_link`, `@push`). |
 | [`vox-compiler/src/required_capabilities.rs`](../../../crates/vox-compiler/src/required_capabilities.rs) | HIR-derived sorted capability id list for packaging / filtered Tauri `runtime-capabilities.projection.json`. |
@@ -336,6 +337,7 @@ Grouped map of **top-level trees** — use this before inventing a new parallel 
 | `@versioned` / `@tracked` decorator + interpreter `repo.*` VCS store (auto-snapshot-on-success) | Decorator spine in `crates/vox-compiler/`: lexer token (`src/lexer/token.rs` `AtVersioned`/`AtTracked`) → parser (`src/parser/descent/decl/head.rs` `is_versioned`) → `FnDecl.is_versioned` (`crates/vox-ast/src/decl/fundecl.rs`) → `HirFn.is_versioned` + `uses vcs` injection (`src/hir/lower/decl.rs`) → `VoxValue::Fn { name, is_versioned }` (`src/eval/value.rs`); the auto-`repo.snapshot()` hook fires on successful return in both call paths (`src/eval/mod.rs` `Interpreter::call` + `src/eval/expr.rs` Call arm) against the in-memory `RepoStore` (`src/eval/repo.rs`). Interpreter-only (`--mode interp`); inert in the compiled arms. See [`vcs-as-vox-language-feature-jujutsu-2026.md`](./vcs-as-vox-language-feature-jujutsu-2026.md) §4.3. |
 | Add a code generator (Rust target) | `crates/vox-codegen/src/codegen_rust/` |
 | Add a code generator (TypeScript target) | `crates/vox-codegen-ts/src/` |
+| Add a code generator (Svelte 5 / TypeScript target) | `crates/vox-codegen-svelte/src/` |
 | Naked-objects admin UI codegen (opt-in table → list/detail/edit React) | `crates/vox-codegen-ts/src/admin_emit.rs` |
 | VUV contrast / color-vocabulary guarantee (gray-on-white refuses compile) | `crates/vox-codegen/src/web_ir/validate_palette.rs` + palette SSOT `contracts/tokens/tailwind-palette.v1.json`; canonical WCAG fn `vox_compiler::tokens::wcag21_contrast_ratio` |
 | VUV occlusion / tier-inversion guarantee (Z-tiers, escape-hatch checks) | `crates/vox-codegen/src/web_ir/validate_layer.rs`; tiers in `vox_compiler::hir::nodes::layer` (`LayerTier`, `may_parent_surfaces`); z-ladder `ZTier::z_value()` in `web_ir/mod.rs` |

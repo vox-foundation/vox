@@ -2,7 +2,9 @@
 title: "ADR 006: Mens full-graph Candle QLoRA with qlora-rs"
 description: "Official documentation for ADR 006: Mens full-graph Candle QLoRA with qlora-rs for the Vox language."
 category: "Architecture Decisions (ADRs)"
-training_eligible: true
+status: "legacy"
+superseded_by: "docs/src/reference/mens-training.md"
+training_eligible: false
 
 schema_type: "TechArticle"
 ---
@@ -38,7 +40,7 @@ Product goals (Phase 2c) require **deeper** use of base weights: per-layer atten
    Burn training consumes **VoxTokenizer** JSONL via `vox_tensor::data::load_all`. Wiring Hugging Face tokenization into the Burn path would require a parallel data pipeline and is **deferred**. CLI continues to reject `--backend lora` + `--tokenizer hf` with a message pointing to `--backend qlora`.
 
 5. **Adapter format v2 + merge**  
-   Adapters export LoRA matrices per logical layer (`mid0`, …, `lm_head`) with sidecar JSON mapping adapter prefixes → base safetensors keys. `vox schola merge-qlora` merges LoRA deltas into **f32** base tensors for those keys (reload for inference outside this ADR).
+   Adapters export LoRA matrices per logical layer (`mid0`, …, `lm_head`) with sidecar JSON mapping adapter prefixes → base safetensors keys. `vox mens merge-qlora` merges LoRA deltas into **f32** base tensors for those keys (reload for inference outside this ADR).
 
 ## Consequences
 

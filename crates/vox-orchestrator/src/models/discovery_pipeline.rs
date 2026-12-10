@@ -24,12 +24,14 @@ use super::spec::{ModelSpec, PricingSource};
 /// separately). This is the `scoreboard: None` answer of [`resolve_eligibility`].
 fn base_confidence_from_pricing(m: &ModelSpec) -> ModelConfidence {
     match m.pricing_source {
-        PricingSource::Telemetry | PricingSource::UserConfig => ModelConfidence::Confirmed,
-        PricingSource::Unknown => ModelConfidence::Provisional,
-        PricingSource::LiteLLM
-        | PricingSource::OpenRouter
+        PricingSource::Telemetry
+        | PricingSource::UserConfig
         | PricingSource::AnthropicDirect
-        | PricingSource::Bootstrap => ModelConfidence::Shadowed,
+        | PricingSource::GoogleDirect => ModelConfidence::Confirmed,
+        PricingSource::Unknown => ModelConfidence::Provisional,
+        PricingSource::LiteLLM | PricingSource::OpenRouter | PricingSource::Bootstrap => {
+            ModelConfidence::Shadowed
+        }
     }
 }
 
@@ -115,7 +117,12 @@ pub fn pending_eval_candidates(
 ) -> Vec<String> {
     models
         .iter()
-        .filter(|m| !retired.contains(&m.id))
+        .filter(|m| {
+            !retired.contains(&m.id)
+                && !vox_config::is_retired_model_id(&m.id)
+                && (m.canonical_slug.is_empty()
+                    || !vox_config::is_retired_model_id(&m.canonical_slug))
+        })
         .filter(|m| !models_with_scoreboard.contains(&m.id))
         .filter(|m| base_confidence_from_pricing(m) != ModelConfidence::Confirmed)
         .map(|m| m.id.clone())

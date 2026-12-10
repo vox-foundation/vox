@@ -230,3 +230,36 @@ fn parse_id(s: &str) -> u64 {
         );
     }
 }
+
+#[test]
+fn compact_for_llm_emits_single_line_code_span_replace_and_saves_tokens() {
+    let source = r#"
+fn bad(x: int) to str {
+    return x + 1
+}
+
+fn bad_two() to int {
+    return unknown_sym
+}
+"#;
+    let file = Path::new("src/sample.vox");
+    let full_json = vox_cli::pipeline::format_check_for_llm_json(source, file);
+    let (compact, errors, _warnings) =
+        vox_cli::pipeline::format_check_for_llm_compact(source, file);
+    assert!(errors >= 2, "expected errors; got compact:\n{compact}");
+    let first_diag_line = compact.lines().next().expect("line");
+    assert!(
+        first_diag_line.starts_with("[vox/") && first_diag_line.contains(".."),
+        "expected [code] file:start..end format; got: {first_diag_line}"
+    );
+    assert!(
+        first_diag_line.contains("| replace="),
+        "expected replace= field; got: {first_diag_line}"
+    );
+    let compact_tokens = vox_codegen::cv_digest::count_compact_tokens(&compact);
+    let full_tokens = vox_codegen::cv_digest::count_compact_tokens(&full_json);
+    assert!(
+        compact_tokens * 100 <= full_tokens * 80,
+        "TOK-03 requires <= 80% tokens vs raw envelope ({compact_tokens} vs {full_tokens})"
+    );
+}

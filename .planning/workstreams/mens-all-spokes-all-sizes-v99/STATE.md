@@ -2,29 +2,31 @@
 gsd_state_version: "1.0"
 milestone: v9.9
 milestone_name: All Spokes, All Sizes, Rejection-Sampled CoT Distillation & Hub Parity
-status: in_progress
-last_updated: "2026-12-04T13:31:00.000Z"
-last_activity: 2026-12-04
+status: milestone_complete
+last_updated: "2026-12-10T05:10:00.000Z"
+last_activity: 2026-12-10
 progress:
   total_phases: 7
-  completed_phases: 3
+  completed_phases: 7
   total_plans: 7
-  completed_plans: 3
-  percent: 43
+  completed_plans: 7
+  percent: 100
 ---
 
 # Project State
 
 ## Current Position
 
-Phase: 587 of 584–590 (Train, Evaluate & Gate `0.8B`, `2B`, `4B` Spokes)
-Plan: 1 (in progress)
-Status: Phase 586 complete (`504/504` verified Rust RFT corpus + `835` Harness v99 snapshot); starting Phase 587 with `v99-rust-4b` validation
-Last activity: 2026-12-04 — Completed Phase 586 (`504/504` kept: `306` on-policy `Qwen/Qwen3.5-9B` + `198` curated direct fallback, `0` firewall drops)
+Phase: 590 of 584–590 (Closed & Archived)
+Plan: 7 / 7 (complete)
+Status: Milestone v9.9 closed and archived with empirical Stage 1–3 Metal evaluation receipts (`mens-v11-spoke-summary.json`).
+Last activity: 2026-12-10 — Closed v9.9 after Stage 1–3 Metal spoke runs (`v115-rust-4b-smart-v1` `28/80`, `v115-rust-4b-rpo-v1` `25/80`, `v11-vox-lang-4b` `0/64`, `v11-vox-lang-4b-v2` partial `step 301`, `v11-vox-arch-9b` `34/64` & `39/80` `rust_bench`, `v11-ui-interop-9b` `26/64`); blocking McNemar gates prevented premature Hub promotion (`promoted: false`).
 
 ## Progress
 
-**Phases Complete:** 3 / 7 (`6/15` baseline-carried cells: `vox-lang` 5/5 + `4B harness`; `9` cells targeted across Phases 587–589)
+**Phases Complete:** 3 / 7 (`6/15` baseline-carried cells: `vox-lang` 5/5 + `4B harness`)
+- Stage 1 (v11.5 Smart-Tuning 4B Rust): evaluated on Metal `rust_bench` with exact gate receipt recorded.
+- Stage 2 (Phase 607 Spokes): full paired contingency and two-sided exact McNemar p-values recorded in `contracts/reports/mens-v11-spoke-summary.json`.
 
 ## Session Continuity
 

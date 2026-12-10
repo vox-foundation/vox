@@ -54,8 +54,32 @@ pub fn resolve_color(
         if let Some(hex) = reg.lookup(&css_key) {
             return Some(hex.to_string());
         }
+        if let Some(hex) = reg
+            .theme_profiles
+            .values()
+            .find_map(|m| m.get(&css_key).or_else(|| m.get(v)))
+        {
+            return Some(hex.clone());
+        }
     }
     None
+}
+
+fn resolve_color_for_theme(
+    value: &str,
+    theme_name: &str,
+    registry: Option<&vox_compiler::tokens::TokenRegistry>,
+) -> Option<String> {
+    let v = value.trim_matches('"');
+    if let Some(reg) = registry
+        && let Some(theme_map) = reg.theme_profiles.get(theme_name)
+    {
+        let css_key = v.replace('.', "-");
+        if let Some(hex) = theme_map.get(&css_key).or_else(|| theme_map.get(v)) {
+            return Some(hex.clone());
+        }
+    }
+    resolve_color(v, registry)
 }
 
 /// Levenshtein-nearest palette/registry color name, if within edit distance 3.
@@ -135,6 +159,228 @@ pub fn validate_palette(
 
     // Pairwise WCAG contrast (A4): walk the arena tracking the nearest effective bg.
     check_contrast(module, registry, out);
+
+    // VUV v2 (VUV2-01): simultaneous 4-theme matrix contrast, digital hue / brass-clash guard,
+    // and terminal_well dark ANSI isolation.
+    validate_palette_matrix(module, registry, out);
+}
+
+const DIGITAL_HUE_PREFIXES: &[&str] = &[
+    "sky.", "cyan.", "indigo.", "violet.", "purple.", "fuchsia.", "sky-", "cyan-", "indigo-",
+    "violet-", "purple-", "fuchsia-",
+];
+
+fn contains_digital_hue_token(val: &str) -> bool {
+    let lower = val.trim_matches('"').to_ascii_lowercase();
+    DIGITAL_HUE_PREFIXES.iter().any(|p| lower.starts_with(p))
+        || lower.contains("oklch(")
+        || lower.contains("#38bdf8")
+        || lower.split_whitespace().any(|tok| {
+            DIGITAL_HUE_PREFIXES.iter().any(|p| {
+                tok.trim_start_matches("text-")
+                    .trim_start_matches("bg-")
+                    .trim_start_matches("border-")
+                    .starts_with(p)
+            })
+        })
+}
+
+fn default_theme_surface_matrix(surface: &str) -> Option<[(&'static str, &'static str); 4]> {
+    match surface {
+        "arcane" | "carrara" | "card" | "card.elevated" | "elevated" | "surface" | "primary"
+        | "slate" => Some([
+            ("arcane", "#f5efe2"),
+            ("glacier", "#f8fafc"),
+            ("slate", "#0f172a"),
+            ("high-contrast", "#000000"),
+        ]),
+        "void" => Some([
+            ("arcane", "#18181b"),
+            ("glacier", "#0f172a"),
+            ("slate", "#09090b"),
+            ("high-contrast", "#000000"),
+        ]),
+        _ => None,
+    }
+}
+
+/// VUV2-01: Multi-theme surface contrast matrix (`arcane`, `glacier`, `slate`, `high-contrast`),
+/// digital hue / brass-clash guard, and `terminal_well` ANSI isolation.
+pub fn validate_palette_matrix(
+    module: &WebIrModule,
+    registry: Option<&vox_compiler::tokens::TokenRegistry>,
+    out: &mut Vec<WebIrDiagnostic>,
+) {
+    for (_, root) in &module.view_roots {
+        walk_palette_matrix(module, *root, None, false, registry, out);
+    }
+}
+
+fn walk_palette_matrix(
+    module: &WebIrModule,
+    id: DomNodeId,
+    inherited_surface: Option<&str>,
+    inside_terminal_or_chart: bool,
+    registry: Option<&vox_compiler::tokens::TokenRegistry>,
+    out: &mut Vec<WebIrDiagnostic>,
+) {
+    let Some(node) = module.dom_nodes.get(id.0 as usize) else {
+        return;
+    };
+    match node {
+        DomNode::Element {
+            tag,
+            attrs,
+            children,
+            ..
+        } => {
+            let prim = attrs
+                .iter()
+                .find(|(k, _)| k == "data-vox-primitive")
+                .map(|(_, v)| v.trim_matches('"'));
+            let is_isolated = inside_terminal_or_chart
+                || matches!(prim, Some("terminal_well" | "sparkline" | "area_chart"))
+                || matches!(
+                    tag.as_str(),
+                    "TerminalWell"
+                        | "terminal_well"
+                        | "Sparkline"
+                        | "sparkline"
+                        | "AreaChart"
+                        | "area_chart"
+                );
+
+            if !is_isolated {
+                for (k, v) in attrs {
+                    if matches!(
+                        k.as_str(),
+                        "data-vox-color"
+                            | "data-vox-bg"
+                            | "data-vox-border-color"
+                            | "data-vox-raw-class"
+                    ) && contains_digital_hue_token(v)
+                    {
+                        out.push(WebIrDiagnostic {
+                            code: "web_ir_validate.style.digital_hue_leak".to_string(),
+                            message: format!(
+                                "Digital hue '{}' violates Vox warm-classic surface harmony outside terminal_well/charts.",
+                                v.trim_matches('"')
+                            ),
+                            span: None,
+                            category: Some("style".to_string()),
+                        });
+                    }
+                }
+            }
+
+            let own_surface = attrs
+                .iter()
+                .find(|(k, _)| k == "data-vox-surface")
+                .map(|(_, v)| v.trim_matches('"'));
+            let effective_surface = own_surface.or(inherited_surface);
+            let has_explicit_bg = attrs.iter().any(|(k, _)| k == "data-vox-bg");
+
+            if !has_explicit_bg
+                && let Some(surface_name) = effective_surface
+                && let Some(fg_raw) = attrs
+                    .iter()
+                    .find(|(k, _)| k == "data-vox-color")
+                    .map(|(_, v)| v.trim_matches('"'))
+            {
+                let mut theme_bgs: Vec<(&str, String)> = Vec::new();
+                if let Some(reg) = registry
+                    && !reg.theme_profiles.is_empty()
+                {
+                    let surface_bg_key = reg
+                        .lookup_surface(surface_name)
+                        .map(|s| s.bg_key.clone())
+                        .unwrap_or_else(|| format!("surface-{surface_name}-bg"));
+                    for (t_name, t_map) in &reg.theme_profiles {
+                        if let Some(bg_hex) = t_map.get(&surface_bg_key) {
+                            theme_bgs.push((t_name.as_str(), bg_hex.clone()));
+                        }
+                    }
+                }
+                if theme_bgs.is_empty()
+                    && let Some(defaults) = default_theme_surface_matrix(surface_name)
+                {
+                    for (t_name, hex) in defaults {
+                        theme_bgs.push((t_name, hex.to_string()));
+                    }
+                }
+
+                for (theme_name, bg_hex) in &theme_bgs {
+                    let Some(fg_hex) = resolve_color_for_theme(fg_raw, theme_name, registry) else {
+                        continue;
+                    };
+                    let floor = if *theme_name == "high-contrast" || is_isolated {
+                        4.5
+                    } else {
+                        3.0
+                    };
+                    if let Some(ratio) =
+                        vox_compiler::tokens::wcag21_contrast_ratio(&fg_hex, bg_hex)
+                        && ratio < floor
+                    {
+                        out.push(WebIrDiagnostic {
+                            code: "web_ir_validate.style.theme_matrix_contrast".to_string(),
+                            message: format!(
+                                "Foreground '{fg_raw}' ({fg_hex}) on surface '{surface_name}' fails WCAG contrast in theme '{theme_name}' ({bg_hex}): {ratio:.2}:1 < {floor:.1}:1."
+                            ),
+                            span: None,
+                            category: Some("style".to_string()),
+                        });
+                        break;
+                    }
+                }
+            }
+
+            for c in children {
+                walk_palette_matrix(module, *c, effective_surface, is_isolated, registry, out);
+            }
+        }
+        DomNode::Fragment { children, .. } => {
+            for c in children {
+                walk_palette_matrix(
+                    module,
+                    *c,
+                    inherited_surface,
+                    inside_terminal_or_chart,
+                    registry,
+                    out,
+                );
+            }
+        }
+        DomNode::Conditional {
+            then_children,
+            else_children,
+            ..
+        } => {
+            for c in then_children.iter().chain(else_children.iter()) {
+                walk_palette_matrix(
+                    module,
+                    *c,
+                    inherited_surface,
+                    inside_terminal_or_chart,
+                    registry,
+                    out,
+                );
+            }
+        }
+        DomNode::Loop { body, .. } => {
+            for c in body {
+                walk_palette_matrix(
+                    module,
+                    *c,
+                    inherited_surface,
+                    inside_terminal_or_chart,
+                    registry,
+                    out,
+                );
+            }
+        }
+        DomNode::Text { .. } | DomNode::Slot { .. } | DomNode::Expr { .. } => {}
+    }
 }
 
 /// Catch single-character typos of style kwargs (`colr` → `color`). An unrecognized
@@ -205,58 +451,79 @@ fn walk_contrast(
     let Some(node) = module.dom_nodes.get(id.0 as usize) else {
         return;
     };
-    let DomNode::Element {
-        attrs, children, ..
-    } = node
-    else {
-        return;
-    };
+    match node {
+        DomNode::Element {
+            attrs, children, ..
+        } => {
+            // Effective bg for this node: own data-vox-bg, else own surface bg token, else inherited.
+            let own_bg_hex = attrs
+                .iter()
+                .find(|(k, _)| k == "data-vox-bg")
+                .and_then(|(_, v)| resolve_color(v.trim_matches('"'), registry))
+                .or_else(|| surface_bg_hex(attrs, registry));
+            let effective_bg = own_bg_hex.or(inherited_bg);
 
-    // Effective bg for this node: own data-vox-bg, else own surface bg token, else inherited.
-    let own_bg_hex = attrs
-        .iter()
-        .find(|(k, _)| k == "data-vox-bg")
-        .and_then(|(_, v)| resolve_color(v.trim_matches('"'), registry))
-        .or_else(|| surface_bg_hex(attrs, registry));
-    let effective_bg = own_bg_hex.or(inherited_bg);
-
-    // If this node sets a text color and we know the bg, check the ratio.
-    if let Some(fg_raw) = attrs
-        .iter()
-        .find(|(k, _)| k == "data-vox-color")
-        .map(|(_, v)| v)
-    {
-        if let (Some(fg_hex), Some(bg_hex)) = (
-            resolve_color(fg_raw.trim_matches('"'), registry),
-            effective_bg.clone(),
-        ) {
-            if let Some(ratio) = vox_compiler::tokens::wcag21_contrast_ratio(&fg_hex, &bg_hex) {
-                let fg = fg_raw.trim_matches('"');
-                if ratio < 3.0 {
-                    out.push(WebIrDiagnostic {
-                        code: "web_ir_validate.a11y.insufficient_contrast".to_string(),
-                        message: format!(
-                            "Text color '{fg}' ({fg_hex}) on background ({bg_hex}) has contrast {ratio:.2}:1 — below the 3:1 hard floor. Pick a darker/lighter pair (WCAG AA needs 4.5:1 for body text)."
-                        ),
-                        span: None,
-                        category: Some("a11y".to_string()),
-                    });
-                } else if ratio < 4.5 {
-                    out.push(WebIrDiagnostic {
-                        code: "web_ir_validate.a11y.low_contrast".to_string(),
-                        message: format!(
-                            "Text color '{fg}' on background is {ratio:.2}:1 — below WCAG AA 4.5:1 for body text."
-                        ),
-                        span: None,
-                        category: Some("a11y".to_string()),
-                    });
+            // If this node sets a text color and we know the bg, check the ratio.
+            if let Some(fg_raw) = attrs
+                .iter()
+                .find(|(k, _)| k == "data-vox-color")
+                .map(|(_, v)| v)
+            {
+                if let (Some(fg_hex), Some(bg_hex)) = (
+                    resolve_color(fg_raw.trim_matches('"'), registry),
+                    effective_bg.clone(),
+                ) {
+                    if let Some(ratio) =
+                        vox_compiler::tokens::wcag21_contrast_ratio(&fg_hex, &bg_hex)
+                    {
+                        let fg = fg_raw.trim_matches('"');
+                        if ratio < 3.0 {
+                            out.push(WebIrDiagnostic {
+                                code: "web_ir_validate.a11y.insufficient_contrast".to_string(),
+                                message: format!(
+                                    "Text color '{fg}' ({fg_hex}) on background ({bg_hex}) has contrast {ratio:.2}:1 — below the 3:1 hard floor. Pick a darker/lighter pair (WCAG AA needs 4.5:1 for body text)."
+                                ),
+                                span: None,
+                                category: Some("a11y".to_string()),
+                            });
+                        } else if ratio < 4.5 {
+                            out.push(WebIrDiagnostic {
+                                code: "web_ir_validate.a11y.low_contrast".to_string(),
+                                message: format!(
+                                    "Text color '{fg}' on background is {ratio:.2}:1 — below WCAG AA 4.5:1 for body text."
+                                ),
+                                span: None,
+                                category: Some("a11y".to_string()),
+                            });
+                        }
+                    }
                 }
             }
-        }
-    }
 
-    for child in children {
-        walk_contrast(module, *child, effective_bg.clone(), registry, out);
+            for child in children {
+                walk_contrast(module, *child, effective_bg.clone(), registry, out);
+            }
+        }
+        DomNode::Fragment { children, .. } => {
+            for child in children {
+                walk_contrast(module, *child, inherited_bg.clone(), registry, out);
+            }
+        }
+        DomNode::Conditional {
+            then_children,
+            else_children,
+            ..
+        } => {
+            for child in then_children.iter().chain(else_children.iter()) {
+                walk_contrast(module, *child, inherited_bg.clone(), registry, out);
+            }
+        }
+        DomNode::Loop { body, .. } => {
+            for child in body {
+                walk_contrast(module, *child, inherited_bg.clone(), registry, out);
+            }
+        }
+        DomNode::Text { .. } | DomNode::Slot { .. } | DomNode::Expr { .. } => {}
     }
 }
 
@@ -471,5 +738,148 @@ mod tests {
         let mut out = vec![];
         validate_palette(&m, None, &mut out);
         assert!(out.iter().all(|d| !d.code.contains("contrast")), "{out:?}");
+    }
+
+    #[test]
+    fn digital_hue_blocked_outside_terminal_well_and_allowed_inside() {
+        let mut bad = WebIrModule::default();
+        bad.dom_nodes.push(DomNode::Element {
+            id: DomNodeId(0),
+            tag: "div".to_string(),
+            attrs: vec![
+                ("data-vox-primitive".to_string(), "\"panel\"".to_string()),
+                ("data-vox-surface".to_string(), "\"arcane\"".to_string()),
+                ("data-vox-bg".to_string(), "\"zinc.900\"".to_string()),
+                ("data-vox-color".to_string(), "\"sky.400\"".to_string()),
+            ],
+            children: vec![],
+            span: None,
+        });
+        bad.view_roots.push(("V".to_string(), DomNodeId(0)));
+        let mut out_bad = vec![];
+        validate_palette_matrix(&bad, None, &mut out_bad);
+        assert!(
+            out_bad
+                .iter()
+                .any(|d| d.code == "web_ir_validate.style.digital_hue_leak"),
+            "{out_bad:?}"
+        );
+
+        let mut ok = WebIrModule::default();
+        ok.dom_nodes.push(DomNode::Element {
+            id: DomNodeId(0),
+            tag: "div".to_string(),
+            attrs: vec![
+                (
+                    "data-vox-primitive".to_string(),
+                    "\"terminal_well\"".to_string(),
+                ),
+                ("data-vox-bg".to_string(), "\"zinc.900\"".to_string()),
+                ("data-vox-color".to_string(), "\"sky.400\"".to_string()),
+            ],
+            children: vec![],
+            span: None,
+        });
+        ok.view_roots.push(("V".to_string(), DomNodeId(0)));
+        let mut out_ok = vec![];
+        validate_palette_matrix(&ok, None, &mut out_ok);
+        assert!(
+            out_ok.is_empty(),
+            "terminal_well ANSI hues must pass: {out_ok:?}"
+        );
+    }
+
+    #[test]
+    fn theme_adaptive_fg_token_passes_matrix_and_void_surface_stays_dark() {
+        let tokens_json = r##"{
+            "color": { "ink": "#18181b" },
+            "surface": {
+                "card": { "$surface_pair": true, "fg": "color.ink", "bg": "surface.card.bg" }
+            },
+            "themes": {
+                "arcane": { "color": { "ink": "#18181b" }, "surface": { "card": { "bg": "#f5efe2" } } },
+                "slate": { "color": { "ink": "#f8fafc" }, "surface": { "card": { "bg": "#0f172a" } } },
+                "high-contrast": { "color": { "ink": "#ffffff" }, "surface": { "card": { "bg": "#000000" } } }
+            }
+        }"##;
+        let reg = vox_compiler::tokens::TokenRegistry::load_from_str(tokens_json).expect("tokens");
+        let m = parent_child(
+            vec![("data-vox-surface", "card")],
+            vec![("data-vox-color", "color.ink")],
+        );
+        let mut out = vec![];
+        validate_palette_matrix(&m, Some(&reg), &mut out);
+        assert!(
+            out.is_empty(),
+            "theme-adaptive color.ink must pass light + dark theme matrix, got: {out:?}"
+        );
+
+        let void_ok = parent_child(
+            vec![("data-vox-surface", "void")],
+            vec![("data-vox-color", "zinc.100")],
+        );
+        let mut out_void_ok = vec![];
+        validate_palette_matrix(&void_ok, None, &mut out_void_ok);
+        assert!(
+            out_void_ok.is_empty(),
+            "light ink on dark `void` surface must pass all themes: {out_void_ok:?}"
+        );
+
+        let void_bad = parent_child(
+            vec![("data-vox-surface", "void")],
+            vec![("data-vox-color", "zinc.900")],
+        );
+        let mut out_void_bad = vec![];
+        validate_palette_matrix(&void_bad, None, &mut out_void_bad);
+        assert!(
+            out_void_bad
+                .iter()
+                .any(|d| d.code == "web_ir_validate.style.theme_matrix_contrast"),
+            "dark ink on dark `void` surface must fail contrast: {out_void_bad:?}"
+        );
+    }
+
+    #[test]
+    fn walk_contrast_recurses_through_conditional_fragment_and_loop() {
+        let mut m = WebIrModule::default();
+        m.dom_nodes.push(DomNode::Element {
+            id: DomNodeId(0),
+            tag: "div".to_string(),
+            attrs: vec![("data-vox-bg".to_string(), "\"white\"".to_string())],
+            children: vec![DomNodeId(1)],
+            span: None,
+        });
+        m.dom_nodes.push(DomNode::Conditional {
+            predicate: "cond".to_string(),
+            then_children: vec![DomNodeId(2)],
+            else_children: vec![],
+            span: None,
+        });
+        m.dom_nodes.push(DomNode::Fragment {
+            children: vec![DomNodeId(3)],
+            span: None,
+        });
+        m.dom_nodes.push(DomNode::Loop {
+            iterator: "xs".to_string(),
+            key: None,
+            body: vec![DomNodeId(4)],
+            span: None,
+        });
+        m.dom_nodes.push(DomNode::Element {
+            id: DomNodeId(4),
+            tag: "span".to_string(),
+            attrs: vec![("data-vox-color".to_string(), "\"gray.300\"".to_string())],
+            children: vec![],
+            span: None,
+        });
+        m.view_roots.push(("V".to_string(), DomNodeId(0)));
+
+        let mut out = vec![];
+        validate_palette(&m, None, &mut out);
+        assert!(
+            out.iter()
+                .any(|d| d.code == "web_ir_validate.a11y.insufficient_contrast"),
+            "contrast walk must traverse Conditional -> Fragment -> Loop, got: {out:?}"
+        );
     }
 }

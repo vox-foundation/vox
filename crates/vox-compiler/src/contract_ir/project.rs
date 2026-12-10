@@ -6,7 +6,8 @@
 //! never silently lossy.
 
 use super::{
-    ContractEndpoint, ContractField, ContractType, ContractTypeKind, ContractVariant, WireType,
+    ContractCachePolicy, ContractEndpoint, ContractField, ContractType, ContractTypeKind,
+    ContractVariant, WireType,
 };
 use crate::hir::{HirEndpointFn, HirType, HirTypeDef};
 
@@ -66,6 +67,14 @@ pub(super) fn endpoint(e: &HirEndpointFn) -> ContractEndpoint {
         params,
         response,
         is_pure: e.is_pure,
+        invalidates: e.invalidates.clone(),
+        optimistic_fn: e.optimistic_fn.clone(),
+        is_live: e.is_live,
+        cache_policy: e.cache_policy.as_ref().map(|c| ContractCachePolicy {
+            ttl: Some(c.ttl.clone()),
+            tags: c.tags.clone(),
+            vary: c.vary.clone(),
+        }),
     }
 }
 
@@ -124,7 +133,7 @@ fn named(name: &str) -> WireType {
 
 fn generic(name: &str, args: &[HirType]) -> WireType {
     match name {
-        "list" | "List" | "Vec" | "Array" if args.len() == 1 => {
+        "list" | "List" | "Vec" | "Array" | "Stream" if args.len() == 1 => {
             WireType::Array(Box::new(ty(&args[0])))
         }
         "Option" if args.len() == 1 => {

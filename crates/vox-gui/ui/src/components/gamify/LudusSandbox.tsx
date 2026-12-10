@@ -33,6 +33,7 @@ import { worldBounds, occupiedWorldBounds, worldPx, tileFromWorld } from './urbs
 import { WorldRenderer, type HarnessSnapshot } from './urbs/worldRenderer';
 import {
   computeSafePanoramaRect,
+  computeUrbsTelemetryProfile,
   drawDiegeticCrowdsAndGalleys,
   drawDiegeticWatercourses,
   type PanoramaRect,
@@ -127,10 +128,10 @@ export const MONUMENT_CALLOUTS: MonumentCallout[] = [
     surface: 'explorer',
     targetView: 'explorer',
     purpose: 'Vox parser, HIR typechecker, effect gate, and Rust/TSX code generator.',
-    left: '29%',
-    top: '22%',
-    buildingUv: [0.16, 0.14],
-    plinthUv: [0.16, 0.22],
+    left: '16.5%',
+    top: '14.5%',
+    buildingUv: [0.165, 0.145],
+    plinthUv: [0.165, 0.22],
     haloRadiusUv: [0.095, 0.075],
     monumentArt: '/assets/romanesque/monument-temple-compiler.jpg',
     defaultFilePath: 'crates/vox-compiler/src/typeck/mod.rs',
@@ -144,10 +145,10 @@ export const MONUMENT_CALLOUTS: MonumentCallout[] = [
     surface: 'flow',
     targetView: 'flow',
     purpose: 'Multi-agent turn coordinator, spoke router, worktree leases, and tool verification.',
-    left: '14%',
-    top: '48%',
-    buildingUv: [0.15, 0.45],
-    plinthUv: [0.15, 0.52],
+    left: '27.8%',
+    top: '34.5%',
+    buildingUv: [0.278, 0.345],
+    plinthUv: [0.278, 0.42],
     haloRadiusUv: [0.092, 0.082],
     monumentArt: '/assets/romanesque/monument-pantheon-orchestrator.jpg',
     defaultFilePath: 'crates/vox-orchestrator/src/router.rs',
@@ -161,10 +162,10 @@ export const MONUMENT_CALLOUTS: MonumentCallout[] = [
     surface: 'dashboard',
     targetView: 'dashboard',
     purpose: 'Vox Axis Tauri 2 desktop workbench and all 33 interactive operator surfaces.',
-    left: '55%',
-    top: '20%',
-    buildingUv: [0.555, 0.165],
-    plinthUv: [0.555, 0.24],
+    left: '55.8%',
+    top: '17.5%',
+    buildingUv: [0.558, 0.175],
+    plinthUv: [0.558, 0.25],
     haloRadiusUv: [0.088, 0.078],
     monumentArt: '/assets/romanesque/monument-rotunda-gui.jpg',
     defaultFilePath: 'crates/vox-gui/ui/src/App.tsx',
@@ -179,9 +180,9 @@ export const MONUMENT_CALLOUTS: MonumentCallout[] = [
     targetView: 'memory',
     purpose: 'Turso/SQLite state store, Tantivy hybrid search index, and Scientia knowledge graph.',
     left: '54%',
-    top: '52%',
-    buildingUv: [0.54, 0.49],
-    plinthUv: [0.54, 0.56],
+    top: '49.5%',
+    buildingUv: [0.54, 0.495],
+    plinthUv: [0.54, 0.565],
     haloRadiusUv: [0.086, 0.068],
     monumentArt: '/assets/romanesque/monument-library-knowledge.jpg',
     defaultFilePath: 'crates/vox-db/src/turso.rs',
@@ -195,10 +196,10 @@ export const MONUMENT_CALLOUTS: MonumentCallout[] = [
     surface: 'mens',
     targetView: 'mens',
     purpose: 'Native QLoRA fine-tuning ladder (0.6B–32B), 8-spoke adapters, and Hugging Face sync.',
-    left: '73%',
-    top: '75%',
-    buildingUv: [0.73, 0.72],
-    plinthUv: [0.73, 0.78],
+    left: '71.8%',
+    top: '74.2%',
+    buildingUv: [0.718, 0.742],
+    plinthUv: [0.718, 0.802],
     haloRadiusUv: [0.092, 0.076],
     monumentArt: '/assets/romanesque/monument-foundry-mens.jpg',
     defaultFilePath: 'crates/vox-mens/src/qlora.rs',
@@ -212,8 +213,8 @@ export const MONUMENT_CALLOUTS: MonumentCallout[] = [
     surface: 'settings',
     targetView: 'settings',
     purpose: 'Secrets vault governance, cryptographic envelopes, and policy gates.',
-    left: '82%',
-    top: '32%',
+    left: '82.5%',
+    top: '28.5%',
     buildingUv: [0.825, 0.285],
     plinthUv: [0.825, 0.36],
     haloRadiusUv: [0.105, 0.088],
@@ -229,11 +230,11 @@ export const MONUMENT_CALLOUTS: MonumentCallout[] = [
     surface: 'mesh',
     targetView: 'mesh',
     purpose: 'Distributed iroh QUIC peer mesh, live VRAM selector, and task dispatch queue.',
-    left: '38%',
-    top: '71%',
-    buildingUv: [0.38, 0.68],
-    plinthUv: [0.38, 0.74],
-    haloRadiusUv: [0.075, 0.065],
+    left: '85.5%',
+    top: '82.5%',
+    buildingUv: [0.855, 0.825],
+    plinthUv: [0.855, 0.885],
+    haloRadiusUv: [0.085, 0.075],
     monumentArt: '/assets/romanesque/monument-portus-mesh.jpg',
     defaultFilePath: 'crates/vox-populi/src/mesh.rs',
   },
@@ -311,6 +312,7 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
   }, []);
   const themeVariant = isDarkTheme ? 'slate' : 'carrara';
   const urbsPlateSrc = `/assets/romanesque/v104-urbs-polychrome-roma-${themeVariant}.webp`;
+  const [plateLoaded, setPlateLoaded] = useState(false);
   const closeUpMonument = MONUMENT_CALLOUTS.find((m) => m.id === closeUpMonumentId) ?? null;
   const [lens, setLens] = useState<UrbsLens>('architecture');
   const [hoveredMonumentId, setHoveredMonumentId] = useState<string | null>(null);
@@ -725,9 +727,23 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
     ctx.clearRect(0, 0, cw, ch);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    const nowMs = performance.now();
-    const activeTaskCount = Object.keys(agentTasks).length;
+    const tStart = performance.now();
+    const nowMs = tStart;
+    const taskList = Object.values(agentTasks);
+    const activeTaskCount = taskList.length;
     const totalErrCount = Object.values(buildings).reduce((s, b) => s + (b.errors ?? 0), 0);
+    const totalWarnCount = Object.values(buildings).reduce((s, b) => s + (b.warnings ?? 0), 0);
+    const telemetryProfile = computeUrbsTelemetryProfile({
+      activeTaskCount,
+      errorCount: totalErrCount,
+      warningCount: totalWarnCount,
+      compilerTaskCount: taskList.filter((t) => t.filePath.includes('compiler')).length,
+      mensTaskCount: taskList.filter((t) => t.filePath.includes('mens')).length,
+      scientiaTaskCount: taskList.filter((t) => t.filePath.includes('db') || t.filePath.includes('search')).length,
+      queueLen: harness.queueLen ?? 0,
+      busyRunners: harness.ci?.runners.filter((r) => r.busy).length ?? 0,
+      isDarkPlate: isDarkTheme,
+    });
     const bgImg = dioramaImgRef.current;
     const baseCam = fitBounds(
       occupiedWorldBounds(layout),
@@ -755,17 +771,23 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
     if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
       ctx.save();
       const skyGrad = ctx.createLinearGradient(0, 0, 0, ch);
-      skyGrad.addColorStop(0, '#DFEDF5');
-      skyGrad.addColorStop(0.5, '#F3EBD8');
-      skyGrad.addColorStop(1, '#1C6E85');
+      if (isDarkTheme) {
+        skyGrad.addColorStop(0, '#0F172A');
+        skyGrad.addColorStop(0.5, '#111827');
+        skyGrad.addColorStop(1, '#0F2940');
+      } else {
+        skyGrad.addColorStop(0, '#DFEDF5');
+        skyGrad.addColorStop(0.5, '#F3EBD8');
+        skyGrad.addColorStop(1, '#1C6E85');
+      }
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, cw, ch);
-      ctx.globalAlpha = 0.99;
+      ctx.globalAlpha = 1;
       ctx.drawImage(bgImg, panoRect.drawX, panoRect.drawY, panoRect.drawW, panoRect.drawH);
       ctx.restore();
     }
-    drawDiegeticWatercourses(ctx, panoRect, nowMs, activeTaskCount, totalErrCount);
-    drawDiegeticCrowdsAndGalleys(ctx, panoRect, nowMs, activeTaskCount);
+    drawDiegeticWatercourses(ctx, panoRect, nowMs, activeTaskCount, totalErrCount, telemetryProfile);
+    drawDiegeticCrowdsAndGalleys(ctx, panoRect, nowMs, activeTaskCount, telemetryProfile);
     const hasPaintedPanorama = Boolean(bgImg && bgImg.complete && bgImg.naturalWidth > 0);
     if (!hasPaintedPanorama) {
       const renderer = (rendererRef.current ??= new WorldRenderer());
@@ -846,6 +868,17 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
       );
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const gPerf = globalThis as {
+      __VOX_URBS_LAST_BLIT_MS__?: number;
+      __VOX_URBS_PANO_NORM__?: { u0: number; v0: number; uW: number; vH: number };
+    };
+    gPerf.__VOX_URBS_LAST_BLIT_MS__ = Number((performance.now() - tStart).toFixed(2));
+    gPerf.__VOX_URBS_PANO_NORM__ = {
+      u0: panoRect.drawX / Math.max(1, cw),
+      v0: panoRect.drawY / Math.max(1, ch),
+      uW: panoRect.drawW / Math.max(1, cw),
+      vH: panoRect.drawH / Math.max(1, ch),
+    };
   }, [
     layout,
     buildings,
@@ -859,20 +892,39 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
     collisionRadar.collisions,
     activeToolPulses,
     embedded,
+    isDarkTheme,
   ]);
 
   const blitRef = useRef(blit);
   blitRef.current = blit;
 
   useEffect(() => {
+    const onScrub = () => blitRef.current();
+    window.addEventListener('vox-loop-scrub', onScrub);
+    return () => window.removeEventListener('vox-loop-scrub', onScrub);
+  }, []);
+
+  useEffect(() => {
     if (typeof Image === 'undefined') return;
+    let cancelled = false;
     const img = new Image();
     img.src = urbsPlateSrc;
     img.onload = () => {
+      if (cancelled) return;
       dioramaImgRef.current = img;
+      setPlateLoaded(true);
       blitRef.current();
     };
-    dioramaImgRef.current = img;
+    if (img.complete && img.naturalWidth > 0) {
+      dioramaImgRef.current = img;
+      setPlateLoaded(true);
+      blitRef.current();
+    } else if (!dioramaImgRef.current) {
+      setPlateLoaded(false);
+    }
+    return () => {
+      cancelled = true;
+    };
   }, [urbsPlateSrc]);
 
   useEffect(() => { blit(); }, [blit]);
@@ -1482,12 +1534,14 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
         data-diegetic-scene="true"
         className="relative flex-1 min-h-0 w-full overflow-hidden"
       >
-      {/* Polychrome Rome 2.5D Pre-Rendered Diorama Backdrop */}
+      {/* Polychrome Rome 2.5D Pre-Rendered Diorama Backdrop (hidden once canvas plate locks 1:1) */}
       <img
         src={urbsPlateSrc}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-98 select-none"
+        className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center select-none transition-opacity duration-150 ${
+          plateLoaded && !canvas2dUnsupportedRef.current ? 'opacity-0' : 'opacity-98'
+        }`}
       />
       <canvas
         ref={canvasRef}
@@ -1542,7 +1596,13 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
             data-testid="urbs-hit-masks"
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
-            className="pointer-events-auto absolute inset-0 z-[6] h-full w-full"
+            style={{
+              left: `${Math.round(livePanoRect.drawX)}px`,
+              top: `${Math.round(livePanoRect.drawY)}px`,
+              width: `${Math.round(livePanoRect.drawW)}px`,
+              height: `${Math.round(livePanoRect.drawH)}px`,
+            }}
+            className="pointer-events-auto absolute z-[6]"
             aria-label="Interactive Polychrome Rome landmarks"
           >
             {MONUMENT_CALLOUTS.map((m) => {
@@ -1554,11 +1614,19 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
               const cy = m.buildingUv[1] * 100;
               const rx = m.haloRadiusUv[0] * 100;
               const ry = m.haloRadiusUv[1] * 100;
+              const panoW = Math.max(1, livePanoRect.drawW);
+              const panoH = Math.max(1, livePanoRect.drawH);
+              const uMin = viewportSize.w > 32 ? Math.max(0.5, ((-livePanoRect.drawX + 2) / panoW) * 100) : 0.5;
+              const uMax = viewportSize.w > 32 ? Math.min(99.5, ((viewportSize.w - livePanoRect.drawX - 2) / panoW) * 100) : 99.5;
+              const vMin = viewportSize.h > 32 ? Math.max(0.5, ((-livePanoRect.drawY + 2) / panoH) * 100) : 0.5;
+              const vMax = viewportSize.h > 32 ? Math.min(99.5, ((viewportSize.h - livePanoRect.drawY - 2) / panoH) * 100) : 99.5;
+              const clampX = (x: number) => Math.max(uMin, Math.min(uMax, x)).toFixed(2);
+              const clampY = (y: number) => Math.max(vMin, Math.min(vMax, y)).toFixed(2);
               const pts = [
-                `${(cx - rx * 0.9).toFixed(2)},${(cy - ry * 0.65).toFixed(2)}`,
-                `${(cx + rx * 0.9).toFixed(2)},${(cy - ry * 0.65).toFixed(2)}`,
-                `${(cx + rx).toFixed(2)},${(cy + ry * 0.75).toFixed(2)}`,
-                `${(cx - rx).toFixed(2)},${(cy + ry * 0.75).toFixed(2)}`,
+                `${clampX(cx - rx * 0.9)},${clampY(cy - ry * 0.65)}`,
+                `${clampX(cx + rx * 0.9)},${clampY(cy - ry * 0.65)}`,
+                `${clampX(cx + rx)},${clampY(cy + ry * 0.75)}`,
+                `${clampX(cx - rx)},${clampY(cy + ry * 0.75)}`,
               ].join(' ');
               return (
                 <polygon
@@ -1582,9 +1650,9 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
                     }
                   }}
                   className="cursor-pointer outline-none transition-all duration-150"
-                  fill={isHovered || isAlreadySelected ? 'rgba(212, 175, 55, 0.18)' : 'rgba(212, 175, 55, 0.01)'}
-                  stroke={isHovered || isAlreadySelected ? 'rgba(243, 229, 171, 0.85)' : 'rgba(212, 175, 55, 0.22)'}
-                  strokeWidth={isHovered || isAlreadySelected ? '0.45' : '0.16'}
+                  fill={isHovered || isAlreadySelected ? 'rgba(212, 175, 55, 0.14)' : 'transparent'}
+                  stroke={isHovered || isAlreadySelected ? 'rgba(243, 229, 171, 0.85)' : 'transparent'}
+                  strokeWidth={isHovered || isAlreadySelected ? '0.42' : '0'}
                 />
               );
             })}
@@ -1893,8 +1961,8 @@ export const LudusSandbox: React.FC<Props> = ({ energy = 0, maxEnergy = 0, onNav
           />
         </div>
       )}
-      {/* Citizens & Draggable Roman Legion Vexillum Standard Banners */}
-      <div className="pointer-events-none absolute inset-0">
+      {/* Citizens & Draggable Roman Legion Vexillum Standard Banners (hidden pin sprites when photorealistic painted plate is active) */}
+      <div className={`pointer-events-none absolute inset-0 ${plateLoaded && !canvas2dUnsupportedRef.current ? 'opacity-0' : ''}`}>
         {activeCitizenIds.map((id) => (
           <div
             key={id}

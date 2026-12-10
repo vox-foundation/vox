@@ -448,6 +448,7 @@ impl LowerCtx {
             view,
             styles: r.styles.clone(),
             layer,
+            extern_module: r.extern_module.clone(),
             span: r.span,
         }
     }

@@ -93,7 +93,7 @@ pub async fn suggest(
     confidence: Option<f64>,
 ) -> Vec<EvidenceSuggestion> {
     let messages = build_prompt(claim_text, verdict, confidence);
-    let mut config = LlmConfig::openrouter("anthropic/claude-3.5-sonnet");
+    let mut config = LlmConfig::openrouter(vox_config::model_defaults::CODE_REVIEW);
     config.temperature = Some(0.2);
     config.max_tokens = Some(800);
 

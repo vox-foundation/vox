@@ -1892,6 +1892,9 @@ fn phase_163_to_168_edit_recovery_prefix_kv_universal_salvage_and_deescalation_w
 
     let local_cfg = LlmConfig::ollama("vox-mens-qwen35-4b");
     assert!(!provider_uses_prefix_kv_cache(&local_cfg));
+
+    let omlx_cfg = LlmConfig::direct("omlx", "qwen3.5-4b");
+    assert!(provider_uses_prefix_kv_cache(&omlx_cfg));
     assert_eq!(KV_CACHE_OVERFLOW_MASK_THRESHOLD_TOKENS, 24_000);
 
     // 3. Phase 165 (`SOTA-UNIVERSAL-SALVAGE-01..04`): `salvage_tool_calls_from_text`

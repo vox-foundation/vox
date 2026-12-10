@@ -1,0 +1,7 @@
+// expect-error: web_ir_validate.overlay.loose_z_index
+component Bad() {
+    state n: int = 0
+    view: overlay() {
+        modal(z="999", bg="white") { text(color="zinc.900") { "loose z" } }
+    }
+}

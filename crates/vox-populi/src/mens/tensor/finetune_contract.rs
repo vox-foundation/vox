@@ -115,6 +115,12 @@ pub struct ExecSpec {
     pub qlora_ce_last_k: usize,
     /// Dynamic curriculum schedule for difficult-gated training.
     pub curriculum_schedule: Option<super::training_config::CurriculumSchedule>,
+    /// Preference loss weight `lambda` (0.0 disables ORPO/RPO).
+    pub orpo_lambda: f64,
+    /// Schulman `k3` reverse-KL anchor weight `beta` against frozen NF4 base (0.0 disables).
+    pub kl_beta: f64,
+    /// Reference-anchored DPO/RPO margin scale `beta` (0.0 uses ORPO log-odds).
+    pub dpo_beta: f64,
 }
 
 impl Default for ExecSpec {
@@ -140,6 +146,9 @@ impl Default for ExecSpec {
             qlora_proxy_max_layers: None,
             qlora_ce_last_k: 1,
             curriculum_schedule: None,
+            orpo_lambda: 0.0,
+            kl_beta: 0.0,
+            dpo_beta: 0.0,
         }
     }
 }
@@ -242,6 +251,9 @@ impl FineTuneContract {
                 qlora_proxy_max_layers: config.qlora_proxy_max_layers,
                 qlora_ce_last_k: config.qlora_ce_last_k,
                 curriculum_schedule: config.curriculum_schedule.clone(),
+                orpo_lambda: config.orpo_lambda,
+                kl_beta: config.kl_beta,
+                dpo_beta: config.dpo_beta,
             },
             artifact: ArtifactSpec {
                 deployment_target: config.deployment_target,
@@ -322,6 +334,18 @@ pub fn finetune_contract_digest(c: &FineTuneContract) -> String {
         if let Some(ref ph) = s.curriculum_phases {
             ph.hash(&mut h);
         }
+    }
+    if c.exec.orpo_lambda != 0.0 {
+        "orpo_lambda".hash(&mut h);
+        c.exec.orpo_lambda.to_bits().hash(&mut h);
+    }
+    if c.exec.kl_beta != 0.0 {
+        "kl_beta".hash(&mut h);
+        c.exec.kl_beta.to_bits().hash(&mut h);
+    }
+    if c.exec.dpo_beta != 0.0 {
+        "dpo_beta".hash(&mut h);
+        c.exec.dpo_beta.to_bits().hash(&mut h);
     }
 
     c.artifact.adapter_schema_version.hash(&mut h);
@@ -481,6 +505,74 @@ mod digest_tests {
         assert_ne!(
             finetune_contract_digest(&c_a),
             finetune_contract_digest(&c_b)
+        );
+    }
+
+    #[test]
+    fn finetune_contract_digest_changes_with_smart_tuning_betas() {
+        let base = FineTuneContract::from_training_config(
+            &LoraTrainingConfig::default(),
+            PopuliTrainBackend::CandleQlora,
+        );
+        let with_kl = FineTuneContract::from_training_config(
+            &LoraTrainingConfig {
+                kl_beta: 0.05,
+                ..Default::default()
+            },
+            PopuliTrainBackend::CandleQlora,
+        );
+        let with_rpo = FineTuneContract::from_training_config(
+            &LoraTrainingConfig {
+                orpo_lambda: 0.25,
+                dpo_beta: 0.1,
+                ..Default::default()
+            },
+            PopuliTrainBackend::CandleQlora,
+        );
+        let with_orpo_same_val = FineTuneContract::from_training_config(
+            &LoraTrainingConfig {
+                orpo_lambda: 0.05,
+                ..Default::default()
+            },
+            PopuliTrainBackend::CandleQlora,
+        );
+        let with_orpo_plus_kl = FineTuneContract::from_training_config(
+            &LoraTrainingConfig {
+                orpo_lambda: 0.1,
+                kl_beta: 0.1,
+                ..Default::default()
+            },
+            PopuliTrainBackend::CandleQlora,
+        );
+        let with_orpo_plus_dpo = FineTuneContract::from_training_config(
+            &LoraTrainingConfig {
+                orpo_lambda: 0.1,
+                dpo_beta: 0.1,
+                ..Default::default()
+            },
+            PopuliTrainBackend::CandleQlora,
+        );
+        assert_ne!(
+            finetune_contract_digest(&base),
+            finetune_contract_digest(&with_kl)
+        );
+        assert_ne!(
+            finetune_contract_digest(&with_kl),
+            finetune_contract_digest(&with_orpo_same_val),
+            "kl_beta=0.05 and orpo_lambda=0.05 must not collide in finetune_contract_digest"
+        );
+        assert_ne!(
+            finetune_contract_digest(&with_orpo_plus_kl),
+            finetune_contract_digest(&with_orpo_plus_dpo),
+            "(orpo=0.1, kl=0.1) and (orpo=0.1, dpo=0.1) must not collide in finetune_contract_digest"
+        );
+        assert_ne!(
+            finetune_contract_digest(&base),
+            finetune_contract_digest(&with_rpo)
+        );
+        assert_ne!(
+            finetune_contract_digest(&with_kl),
+            finetune_contract_digest(&with_rpo)
         );
     }
 }

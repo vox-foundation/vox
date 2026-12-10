@@ -10,9 +10,9 @@ pub(crate) fn ollama_default_url() -> String {
     vox_config::inference::local_ollama_populi_base_url()
 }
 pub(crate) const OLLAMA_DEFAULT_MODEL: &str = "codellama";
-pub(crate) const GEMINI_DEFAULT_MODEL: &str = "gemini-2.5-flash";
+pub(crate) const GEMINI_DEFAULT_MODEL: &str = "gemini-flash-latest";
 pub(crate) const GEMINI_ENDPOINT_TEMPLATE: &str =
-    "https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent?key={KEY}";
+    "https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent";
 pub(crate) const HTTP_TIMEOUT_SECS: u64 = 15;
 pub(crate) const OLLAMA_PROBE_TIMEOUT_SECS: u64 = 2;
 
@@ -32,6 +32,15 @@ mod tests {
         assert_eq!(
             super::OPENROUTER_FREE_MODELS,
             vox_config::OPENROUTER_FREE_FALLBACK_MODELS
+        );
+    }
+
+    #[test]
+    fn gemini_endpoint_template_omits_query_param_api_key() {
+        assert!(
+            !super::GEMINI_ENDPOINT_TEMPLATE.contains("?key=")
+                && !super::GEMINI_ENDPOINT_TEMPLATE.contains("&key="),
+            "Gemini auth must travel in x-goog-api-key header, never URL query params"
         );
     }
 }

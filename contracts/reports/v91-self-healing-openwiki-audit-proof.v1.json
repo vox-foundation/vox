@@ -1,0 +1,82 @@
+{
+  "x-vox-version": 1,
+  "schema_version": 1,
+  "milestone": "v9.1",
+  "workstream": "openwiki-self-healing-docs-ssot-v91",
+  "verified_at_utc": "2026-12-09T22:30:00Z",
+  "all_gates_passed": true,
+  "requirements_satisfied": 28,
+  "requirements_total": 28,
+  "phases_completed": [534, 535, 536, 537, 538, 539, 540],
+  "verified_test_suites": {
+    "total_passed": 426,
+    "total_failed": 0,
+    "suites": {
+      "vox_repository_repo_catalog_lib": 14,
+      "vox_project_scaffold_lib": 14,
+      "vox_doc_pipeline_lib": 177,
+      "vox_graph_reader_lib": 98,
+      "vox_search_promotion_lib": 10,
+      "vox_search_kb_lib": 77,
+      "vox_cli_commands_init_lib": 1,
+      "vox_cli_v91_self_healing_openwiki_e2e_proof": 1,
+      "vox_gui_axis_openwiki_memory_repo_vitest": 34
+    }
+  },
+  "golden_drift_benchmark_v2": {
+    "artifact": "contracts/reports/docs-freshness/golden-drift-eval-set.v2.json",
+    "total_cases": 89,
+    "drift_cases": 63,
+    "benign_cases": 26,
+    "scored_cases": 89,
+    "human_reviewed_cases": 0,
+    "agent_reviewed_cases": 89,
+    "precision": 0.979,
+    "recall": 0.730,
+    "false_positive_rate": 0.009,
+    "technical_thresholds_met": true,
+    "eligible_for_bot_promotion": false
+  },
+  "vox_corpus_and_docs_gates": {
+    "docs_wiki_absent_on_vox": true,
+    "vox_doc_pipeline_lint_hard_errors": 0,
+    "reader_facing_baseline_deficits": 0,
+    "suppressions_count": 0,
+    "wave_539_remediated_pages_scanned": 13,
+    "wave_539_remediated_mentions_extracted": 1418,
+    "wave_539_remediated_actionable_deficits": 0,
+    "doctest_md_strict_files_checked": 1235,
+    "check_links_internal_links_checked": 9650,
+    "retired_symbol_check": "OK",
+    "vox_arch_check_errors": 0,
+    "toestub_skeleton_tdd_guard": "OK"
+  },
+  "kb_beir_eval": {
+    "split": "dev",
+    "queries": 76,
+    "dev_all_recall_at_5": 0.5520,
+    "dev_all_recall_at_10": 0.6879,
+    "dev_all_mrr_at_10": 0.6077,
+    "dev_all_ndcg_at_10": 0.5489,
+    "dev_seed_recall_at_5": 0.5986,
+    "dev_seed_recall_at_10": 0.7795,
+    "dev_seed_mrr_at_10": 0.7015,
+    "dev_seed_ndcg_at_10": 0.6262
+  },
+  "polyglot_external_repo_e2e_proof": {
+    "test_target": "crates/vox-cli/tests/v91_self_healing_openwiki_e2e_proof.rs",
+    "languages_verified": ["Rust", "TypeScript", "Python", "Go", "SQL"],
+    "canonical_docs_root_discovered": "docs/openwiki",
+    "docs_wiki_created_when_docs_exists": false,
+    "readonly_upstream_zero_footprint_verified": true,
+    "cross_repo_leakage_hits": 0,
+    "openwiki_layers_generated": 6,
+    "oversized_module_subpages_generated": true,
+    "orphaned_subpage_pruned_on_tier1_heal": true,
+    "tier1_llm_calls": 0,
+    "operator_prose_preserved": true,
+    "tier2_wiremock_model_agnostic_facade_verified": true,
+    "tier2_four_gates_and_cited_numeric_replacement_verified": true,
+    "incremental_kb_reindex_immediate_search_hit_verified": true
+  }
+}

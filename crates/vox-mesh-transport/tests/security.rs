@@ -70,6 +70,7 @@ impl JobExecutor for SpyExecutor {
                     vox: "0.0.0-test".to_string(),
                     task_kinds: vec![vox_mesh_types::TaskKind::VoxScript],
                     engines: Vec::new(),
+                    inference: None,
                 },
                 // Likewise for QueueStats: a spy that fell through to Output
                 // here would make the queue-stats tests assert on a shape the
@@ -628,7 +629,7 @@ async fn a_v1_peer_is_told_which_machine_to_upgrade() {
     )
     .await;
     assert!(
-        matches!(resp, Some(JobResponse::Failed(ref m)) if m.contains("v1") && m.contains("v2")),
+        matches!(resp, Some(JobResponse::Failed(ref m)) if m.contains("v1") && m.contains("v3")),
         "{resp:?}"
     );
     assert_eq!(close, Some(REFUSED_PROTO));
@@ -671,8 +672,8 @@ fn isolation_default_is_the_interpreter_and_there_is_no_third_tier() {
 }
 
 #[test]
-fn proto_is_two_and_limits_carry_every_bound() {
-    assert_eq!(vox_mesh_transport::protocol::PROTO, 2);
+fn proto_is_three_and_limits_carry_every_bound() {
+    assert_eq!(vox_mesh_transport::protocol::PROTO, 3);
     let l = JobLimits::default();
     assert_eq!(l.max_payload_for(TaskKind::VoxScript), 4 * 1024 * 1024);
     assert_eq!(l.max_memory_bytes, 512 * 1024 * 1024);

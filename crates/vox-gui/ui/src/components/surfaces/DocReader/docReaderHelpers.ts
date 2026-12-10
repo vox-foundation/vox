@@ -30,6 +30,7 @@ export interface KbStatusDto {
 
 export interface OpenWikiPageSummaryDto {
   rel_path: string;
+  doc_path?: string;
   exists: boolean;
   region_ids?: string[];
   legacy_mermaid_blocks?: number;
@@ -50,8 +51,17 @@ export interface HealGateReportDto {
   rewrite_guard_passed?: boolean;
   doc_lint_passed?: boolean;
   vox_diagram_passed?: boolean;
+  diagram_check_passed?: boolean;
   doctest_passed?: boolean;
   [k: string]: unknown;
+}
+
+export interface StalenessQueueItemDto {
+  doc_path: string;
+  days_overdue: number;
+  retrieval_usage_count?: number;
+  priority_score: number;
+  estimated_tokens?: number;
 }
 
 export interface KbHealProposalDto {

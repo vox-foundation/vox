@@ -116,7 +116,7 @@ use batch_and_eval_gate::{
 /// dispatch is never affected — see [`stream_final_answer`]'s doc comment.
 /// `false` (every pre-existing caller) reproduces the exact prior behavior:
 /// one plain `llm_chat` call per iteration, no bus emissions.
-#[allow(clippy::too_many_arguments)]
+#[allow(dead_code, clippy::too_many_arguments)]
 pub(crate) async fn run_agent_turn(
     state: &ServerState,
     session_id: Option<&str>,
@@ -128,6 +128,36 @@ pub(crate) async fn run_agent_turn(
     llm_config_template: LlmConfig,
     max_iterations: usize,
     stream_tokens: bool,
+) -> Result<AgentTurnOutcome, String> {
+    run_agent_turn_with_cv(
+        state,
+        session_id,
+        prior_conversation,
+        system_prompt,
+        user_message,
+        permission_mode,
+        active_skill_id,
+        llm_config_template,
+        max_iterations,
+        stream_tokens,
+        None,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn run_agent_turn_with_cv(
+    state: &ServerState,
+    session_id: Option<&str>,
+    prior_conversation: Vec<LlmChatMessage>,
+    system_prompt: String,
+    user_message: String,
+    permission_mode: Option<&str>,
+    active_skill_id: Option<String>,
+    llm_config_template: LlmConfig,
+    max_iterations: usize,
+    stream_tokens: bool,
+    cv_policy: Option<super::cv_flywheel::CvFlywheelPolicy>,
 ) -> Result<AgentTurnOutcome, String> {
     let mut harness_scorer = super::harness_issue_scorer::HarnessIssueScorer::new();
     // Read once per turn, not per tool call — the flag cannot change mid-turn
@@ -349,6 +379,8 @@ pub(crate) async fn run_agent_turn(
     let mut stop_hook_intervened = false;
     let mut false_refusal_retries = 0usize;
     let mut search_tool_calls_in_turn = 0usize;
+    let mut cv_state =
+        super::cv_flywheel::CvFlywheelSessionState::new(cv_policy.unwrap_or_default());
 
     static NEXT_TRACE_TURN_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     let turn_seq_num = NEXT_TRACE_TURN_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -900,6 +932,29 @@ pub(crate) async fn run_agent_turn(
                     call,
                     &content,
                 );
+                if call_succeeded
+                    && cv_state.can_run_pass()
+                    && let Some(ui_target) = super::cv_flywheel::extract_ui_write_target(
+                        &call.name,
+                        &call.arguments,
+                        state.workspace_root.as_deref(),
+                    )
+                {
+                    super::cv_flywheel::run_cv_flywheel_post_write_pass(
+                        state,
+                        session_id,
+                        &turn_id,
+                        &trace_id,
+                        &mut trace_seq,
+                        &mut cv_state,
+                        &ui_target,
+                        &user_message,
+                        &mut content,
+                        &mut events,
+                        &mut telemetry,
+                    )
+                    .await;
+                }
 
                 let (capped_content, capped_tokens_saved, capped_blob) =
                     cap_and_summarize_tool_output_with_blob(&call.name, &content);

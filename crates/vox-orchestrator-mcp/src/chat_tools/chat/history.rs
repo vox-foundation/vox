@@ -473,6 +473,8 @@ pub async fn chat_regenerate(state: &ServerState, args: serde_json::Value) -> St
             grounding_check_enabled: None,
             research_mode: None,
             waves: None,
+            cv_mode: None,
+            cv_max_passes: None,
         };
         return super::message::chat_message(state, params).await;
     }

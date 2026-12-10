@@ -92,6 +92,15 @@ pub fn generate_reactive_component(
     // Mood() }`. Include their names so the ref is recognized, and import them
     // from `./forms` (not the per-component `./Name` convention).
     let form_names: HashSet<String> = hir.forms.iter().map(|f| f.name.clone()).collect();
+    let extern_comp_modules: std::collections::HashMap<&str, &str> = hir
+        .components
+        .iter()
+        .filter_map(|c| {
+            c.extern_module
+                .as_deref()
+                .map(|spec| (c.name.as_str(), spec))
+        })
+        .collect();
     let known_components: HashSet<String> = hir
         .components
         .iter()
@@ -104,6 +113,12 @@ pub fn generate_reactive_component(
     for comp in &sorted_refs {
         if form_names.contains(comp) {
             out.push_str(&format!("import {{ {comp} }} from \"./forms\";\n"));
+        } else if let Some(spec) = extern_comp_modules.get(comp.as_str()) {
+            if spec.ends_with(".svelte") {
+                out.push_str(&format!("import {comp} from \"{spec}\";\n"));
+            } else {
+                out.push_str(&format!("import {{ {comp} }} from \"{spec}\";\n"));
+            }
         } else {
             out.push_str(&format!("import {{ {comp} }} from \"./{comp}\";\n"));
         }

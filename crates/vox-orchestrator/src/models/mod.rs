@@ -3,8 +3,10 @@ pub mod admission;
 pub mod auto_select;
 pub mod autonomic;
 pub mod bench_evidence;
+pub mod capability_override;
 pub mod consensus;
 pub mod cost_tier;
+pub mod credit_health;
 pub mod discovery_pipeline;
 pub mod family;
 pub mod generated;
@@ -31,14 +33,18 @@ pub mod spec;
 #[cfg(test)]
 mod tests;
 pub mod tiering;
+pub mod tombstone;
 pub mod vram;
 
 pub use auto_select::{
-    AutoModelSelection, select_for_free_memory, select_optimal_local_model_for_host,
-    select_optimal_spoke_and_size,
+    AutoModelSelection, inference_serve_floor_mb, select_for_free_memory,
+    select_optimal_local_model_for_host, select_optimal_spoke_and_size,
 };
 pub use cost_tier::{
     CHEAP_COST_PER_1K_USD, CostTier, blended_cost_per_1k, cost_tier_for, cost_tier_for_blended,
+};
+pub use credit_health::{
+    ProviderCreditSnapshot, RateLimitCooldownTracker, fetch_openrouter_credit_snapshot,
 };
 pub use generated::{
     Capability, CapabilityFlags, ModelTier, PromptIntent, StrengthTag, infer_capabilities,
@@ -74,6 +80,7 @@ pub use spec::{
 };
 pub use vox_orchestrator_types::TaskCategory;
 pub use vram::{
-    VramFit, VramProbe, estimate_vram_fit, free_vram_mb_hint, refresh_free_vram_hint_from_nvml,
+    BYTES_PER_PARAM_DEFAULT_Q4, VramFit, VramProbe, estimate_vram_fit, free_vram_mb_hint,
+    infer_bytes_per_param, refresh_free_vram_hint_from_nvml, refresh_free_vram_mb_hint_from_host,
     register_vram_probe, registered_vram_probe,
 };

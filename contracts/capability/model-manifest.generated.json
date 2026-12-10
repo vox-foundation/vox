@@ -6625,6 +6625,18 @@
       "curated": true
     },
     {
+      "capability_id": "cli.ci.gui-vuv-sync",
+      "cli_path": [
+        "ci",
+        "gui-vuv-sync"
+      ],
+      "implicit": false,
+      "title": "Ci Gui-vuv-sync",
+      "description_model": "CLI operation `vox ci gui-vuv-sync`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
       "capability_id": "cli.ci.harness-trust-guard",
       "cli_path": [
         "ci",
@@ -7538,6 +7550,18 @@
       "curated": true
     },
     {
+      "capability_id": "cli.ci.spoke-policy-guard",
+      "cli_path": [
+        "ci",
+        "spoke-policy-guard"
+      ],
+      "implicit": false,
+      "title": "Ci Spoke-policy-guard",
+      "description_model": "CLI operation `vox ci spoke-policy-guard`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
       "capability_id": "cli.ci.sql-surface-guard",
       "cli_path": [
         "ci",
@@ -7631,6 +7655,18 @@
       "title": "Ci Sync-ignore-files",
       "description_model": "CLI operation `vox ci sync-ignore-files`",
       "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.ci.syntax-k-check",
+      "cli_path": [
+        "ci",
+        "syntax-k-check"
+      ],
+      "implicit": false,
+      "title": "Ci Syntax-k-check",
+      "description_model": "CLI operation `vox ci syntax-k-check`",
+      "side_effect_class": "read_only",
       "curated": true
     },
     {
@@ -12757,6 +12793,38 @@
       "title": "Harness Report",
       "description_model": "CLI operation `vox harness report`",
       "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.import-types",
+      "cli_path": [
+        "import-types"
+      ],
+      "implicit": false,
+      "title": "Import Types",
+      "description_model": "Extract TypeScript or Svelte component prop signatures into strict Vox extern declarations",
+      "intent_tags": [
+        "interop",
+        "ui"
+      ],
+      "side_effect_class": "writes_files",
+      "reversible": true,
+      "curated": true
+    },
+    {
+      "capability_id": "cli.import-ui",
+      "cli_path": [
+        "import-ui"
+      ],
+      "implicit": false,
+      "title": "Import UI",
+      "description_model": "Lift TSX, Svelte 5, or HTML templates into canonical VUV v2 Vox components",
+      "intent_tags": [
+        "interop",
+        "ui"
+      ],
+      "side_effect_class": "writes_files",
+      "reversible": true,
       "curated": true
     },
     {

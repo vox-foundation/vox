@@ -79,7 +79,7 @@ impl std::fmt::Display for PrivacyRoutingDecision {
 pub fn model_supports_privacy_local_inference(model: &ModelSpec) -> bool {
     matches!(
         model.provider_type,
-        ProviderType::Ollama | ProviderType::VoxLocal
+        ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::OmlxLocal
     )
 }
 

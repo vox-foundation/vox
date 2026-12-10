@@ -273,6 +273,12 @@ pub enum PopuliAction {
         /// Monolithic ORPO odds-ratio loss weight `lambda` (default off: 0.0).
         #[arg(long)]
         orpo_lambda: Option<f64>,
+        /// Clamped Schulman `k3` reverse-KL anchor weight `beta` against frozen NF4 base (default off: 0.0).
+        #[arg(long)]
+        kl_beta: Option<f64>,
+        /// Reference-anchored DPO/RPO margin scale `beta` replacing ORPO log-odds when `> 0.0` (requires `--orpo-lambda > 0`).
+        #[arg(long)]
+        dpo_beta: Option<f64>,
     },
 
     #[cfg(not(feature = "gpu"))]

@@ -563,7 +563,10 @@ pub(super) async fn run_gpu_training(
         weight_decay: opts.weight_decay,
         max_grad_norm: opts.max_grad_norm,
         orpo_lambda: opts.orpo_lambda.unwrap_or(0.0),
+        kl_beta: opts.kl_beta.unwrap_or(0.0),
+        dpo_beta: opts.dpo_beta.unwrap_or(0.0),
     };
+    config.validate_smart_tuning()?;
     let model_name_for_stats = config
         .base_model
         .clone()

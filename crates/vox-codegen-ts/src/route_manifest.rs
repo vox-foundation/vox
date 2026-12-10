@@ -96,6 +96,13 @@ fn validate_contract_branch(
             ));
         }
     }
+    if let Some(err) = meta_str(&e.meta, "error") {
+        if !component_names.contains(&err) {
+            errors.push(format!(
+                "route manifest: errorComponent `{err}` (path {path:?}) has no matching generated .tsx"
+            ));
+        }
+    }
     for c in &e.children {
         validate_contract_branch(c, component_names, query_names, errors);
     }
@@ -166,10 +173,19 @@ pub fn emit_route_manifest_from_web_ir(web: &WebIrModule, _hir: &HirModule) -> O
         s.push_str("// Inside route components, use `useVoxServerQuery` from `./vox-tanstack-query` for cache/dedup.\n");
     }
 
+    let has_search = has_search_params_any(&top);
     s.push_str("\nexport type VoxRoute = {\n");
     s.push_str("  path: string\n");
     s.push_str("  component: ComponentType<any>\n");
-    s.push_str("  loader?: (ctx: { params: Record<string, string> }) => Promise<unknown>\n");
+    if has_search {
+        s.push_str("  loader?: (ctx: { params: Record<string, string>; search?: Record<string, unknown> }) => Promise<unknown>\n");
+        s.push_str(
+            "  validateSearch?: (raw: Record<string, unknown>) => Record<string, unknown>\n",
+        );
+        s.push_str("  loaderDeps?: (ctx: { search: Record<string, unknown> }) => Record<string, unknown>\n");
+    } else {
+        s.push_str("  loader?: (ctx: { params: Record<string, string> }) => Promise<unknown>\n");
+    }
     s.push_str("  pendingComponent?: ComponentType\n");
     s.push_str("  errorComponent?: ComponentType<{ error: Error }>\n");
     s.push_str("  children?: VoxRoute[]\n");
@@ -241,31 +257,58 @@ fn emit_route_path_builder(top: &[&RouteContract]) -> String {
     s.push_str("export const routePath = {\n");
     for p in &deduped {
         let pattern = RoutePattern::parse(p);
-        let mut params: Vec<&str> = Vec::new();
+        let mut params: Vec<(&str, bool)> = Vec::new();
         let mut template = String::new();
         let mut has_wildcard = false;
         for seg in &pattern.segments {
-            template.push('/');
             match seg {
-                Segment::Literal(lit) => template.push_str(lit),
+                Segment::Literal(lit) => {
+                    template.push('/');
+                    template.push_str(lit);
+                }
                 Segment::Param(name) => {
-                    template.push_str("${");
-                    template.push_str(name);
-                    template.push('}');
-                    params.push(name.as_str());
+                    let is_opt = name.ends_with('?');
+                    let clean = name.trim_end_matches('?');
+                    if clean.is_empty() {
+                        continue;
+                    }
+                    if is_opt {
+                        if template.is_empty() {
+                            template.push_str(&format!(
+                                "/${{{clean} !== undefined ? encodeURIComponent(String({clean})) : \"\"}}"
+                            ));
+                        } else {
+                            template.push_str(&format!(
+                                "${{{clean} !== undefined ? `/${{encodeURIComponent(String({clean}))}}` : \"\"}}"
+                            ));
+                        }
+                    } else {
+                        template.push_str(&format!("/${{encodeURIComponent(String({clean}))}}"));
+                    }
+                    params.push((clean, is_opt));
                 }
                 Segment::Wildcard => {
-                    template.push('*');
+                    template.push_str("/*");
                     has_wildcard = true;
                 }
             }
         }
-        if pattern.segments.is_empty() {
+        if template.is_empty() {
             template.push('/');
         }
         let arg_list = params
             .iter()
-            .map(|name| format!("{name}: string"))
+            .enumerate()
+            .map(|(idx, &(clean, is_opt))| {
+                let has_later_required = params[idx + 1..].iter().any(|&(_, opt)| !opt);
+                if is_opt && !has_later_required {
+                    format!("{clean}?: string")
+                } else if is_opt {
+                    format!("{clean}: string | undefined")
+                } else {
+                    format!("{clean}: string")
+                }
+            })
             .collect::<Vec<_>>()
             .join(", ");
         if params.is_empty() {
@@ -300,6 +343,9 @@ fn collect_contract_component_names(e: &RouteContract, names: &mut BTreeSet<Stri
     if let Some(p) = meta_str(&e.meta, "pending") {
         names.insert(p);
     }
+    if let Some(err) = meta_str(&e.meta, "error") {
+        names.insert(err);
+    }
     for c in &e.children {
         collect_contract_component_names(c, names);
     }
@@ -318,18 +364,109 @@ fn has_dynamic_params(path: &str) -> bool {
     path.contains(':')
 }
 
+struct SearchFieldMeta<'a> {
+    name: &'a str,
+    ts_type: &'a str,
+    default_expr: &'a str,
+}
+
+fn search_params_list(meta: &serde_json::Value) -> Vec<SearchFieldMeta<'_>> {
+    meta.get("searchParams")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|item| {
+                    let name = item.get("name")?.as_str()?;
+                    let ts_type = item
+                        .get("tsType")
+                        .and_then(|t| t.as_str())
+                        .unwrap_or("string");
+                    let default_expr = item
+                        .get("defaultExpr")
+                        .and_then(|d| d.as_str())
+                        .unwrap_or("\"\"");
+                    Some(SearchFieldMeta {
+                        name,
+                        ts_type,
+                        default_expr,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn has_search_params_any(routes: &[&RouteContract]) -> bool {
+    routes.iter().any(|r| {
+        !search_params_list(&r.meta).is_empty()
+            || r.children
+                .iter()
+                .any(|c| !search_params_list(&c.meta).is_empty() || has_search_params_any(&[c]))
+    })
+}
+
 fn emit_contract_route_object(e: &RouteContract, indent: &str) -> String {
     let component = meta_str(&e.meta, "component").unwrap_or_else(|| "Unknown".to_string());
     let index = e.pattern.trim() == "/";
+    let search_fields = search_params_list(&e.meta);
     let mut block = String::new();
     block.push_str(&format!("{indent}{{\n"));
     block.push_str(&format!("{indent}  path: {:?},\n", e.pattern));
     block.push_str(&format!("{indent}  component: {component},\n"));
+    if !search_fields.is_empty() {
+        let validate_fields = search_fields
+            .iter()
+            .map(|f| {
+                let n = f.name;
+                let d = f.default_expr;
+                match f.ts_type {
+                    "number" => format!(
+                        "{n}: typeof raw[\"{n}\"] === \"number\" ? raw[\"{n}\"] : (raw[\"{n}\"] !== undefined ? Number(raw[\"{n}\"]) : {d})"
+                    ),
+                    "boolean" => format!(
+                        "{n}: typeof raw[\"{n}\"] === \"boolean\" ? raw[\"{n}\"] : (raw[\"{n}\"] === \"true\" ? true : (raw[\"{n}\"] === \"false\" ? false : {d}))"
+                    ),
+                    _ => format!(
+                        "{n}: typeof raw[\"{n}\"] === \"string\" ? raw[\"{n}\"] : (raw[\"{n}\"] !== undefined ? String(raw[\"{n}\"]) : {d})"
+                    ),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        let deps_fields = search_fields
+            .iter()
+            .map(|f| format!("{n}: search?.[\"{n}\"]", n = f.name))
+            .collect::<Vec<_>>()
+            .join(", ");
+        block.push_str(&format!(
+            "{indent}  validateSearch: (raw: Record<string, unknown>) => ({{ {validate_fields} }}),\n"
+        ));
+        block.push_str(&format!(
+            "{indent}  loaderDeps: ({{ search }}) => ({{ {deps_fields} }}),\n"
+        ));
+    }
     if let Some(l) = meta_str(&e.meta, "loader") {
+        let mut arg_parts = Vec::new();
         if has_dynamic_params(&e.pattern) {
-            let inner = dynamic_param_object_innards(&e.pattern);
+            arg_parts.push(dynamic_param_object_innards(&e.pattern));
+        }
+        if !search_fields.is_empty() {
+            for f in &search_fields {
+                arg_parts.push(format!(
+                    "{n}: (search?.[\"{n}\"] as {ty} | undefined) ?? {d}",
+                    n = f.name,
+                    ty = f.ts_type,
+                    d = f.default_expr
+                ));
+            }
             block.push_str(&format!(
-                "{indent}  loader: async ({{ params }}) => {l}({{ {inner} }}),\n"
+                "{indent}  loader: async ({{ params, search }}) => {l}({{ {} }}),\n",
+                arg_parts.join(", ")
+            ));
+        } else if !arg_parts.is_empty() {
+            block.push_str(&format!(
+                "{indent}  loader: async ({{ params }}) => {l}({{ {} }}),\n",
+                arg_parts.join(", ")
             ));
         } else {
             block.push_str(&format!("{indent}  loader: async () => {l}({{}}),\n"));
@@ -337,6 +474,9 @@ fn emit_contract_route_object(e: &RouteContract, indent: &str) -> String {
     }
     if let Some(p) = meta_str(&e.meta, "pending") {
         block.push_str(&format!("{indent}  pendingComponent: {p},\n"));
+    }
+    if let Some(err) = meta_str(&e.meta, "error") {
+        block.push_str(&format!("{indent}  errorComponent: {err},\n"));
     }
     if index {
         block.push_str(&format!("{indent}  index: true,\n"));
@@ -417,6 +557,12 @@ fn get_contract_route_json(e: &RouteContract) -> serde_json::Value {
     if let Some(p) = meta_str(&e.meta, "pending") {
         obj.insert("pendingComponent".to_string(), serde_json::json!(p));
     }
+    if let Some(err) = meta_str(&e.meta, "error") {
+        obj.insert("errorComponent".to_string(), serde_json::json!(err));
+    }
+    if let Some(sp) = e.meta.get("searchParams") {
+        obj.insert("searchParams".to_string(), sp.clone());
+    }
     if e.pattern.trim() == "/" {
         obj.insert("index".to_string(), serde_json::json!(true));
     }
@@ -461,8 +607,36 @@ mod tests {
         let refs: Vec<&RouteContract> = contracts.iter().collect();
         let out = emit_route_path_builder(&refs);
         assert!(
-            out.contains("\"/users/:id\": (id: string): string => `/users/${id}`"),
+            out.contains(
+                "\"/users/:id\": (id: string): string => `/users/${encodeURIComponent(String(id))}`"
+            ),
             "{out}"
+        );
+    }
+
+    #[test]
+    fn route_path_builder_handles_optional_and_empty_params_cleanly() {
+        let contracts = [
+            rc("/users/:id?", "UserOpt"),
+            rc("/broken/:", "BrokenEmptyParam"),
+        ];
+        let refs: Vec<&RouteContract> = contracts.iter().collect();
+        let out = emit_route_path_builder(&refs);
+        assert!(
+            out.contains("\"/users/:id?\": (id?: string): string =>"),
+            "optional param must strip `?` into TS optional arg; got:\n{out}"
+        );
+        assert!(
+            !out.contains("${id?}"),
+            "must never emit invalid `${{id?}}` syntax; got:\n{out}"
+        );
+        assert!(
+            out.contains("encodeURIComponent(String(id))"),
+            "optional param must URL-encode interpolated value; got:\n{out}"
+        );
+        assert!(
+            out.contains("\"/broken/:\": (): string => \"/broken/:\""),
+            "empty param name must be skipped cleanly; got:\n{out}"
         );
     }
 

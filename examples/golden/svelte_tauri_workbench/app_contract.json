@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "http_routes": [],
+  "server_fns": [],
+  "query_fns": [
+    {
+      "name": "list_tasks",
+      "route_path": "/api/query/list_tasks",
+      "signature": "fn(filter: str) -> List[str]"
+    },
+    {
+      "name": "watch_events",
+      "route_path": "/api/query/watch_events",
+      "signature": "fn(channel_name: str) -> Stream[str]",
+      "is_live": true
+    }
+  ],
+  "mutation_fns": [
+    {
+      "name": "create_task",
+      "route_path": "/api/mutation/create_task",
+      "signature": "fn(title: str) -> Result[str]",
+      "wraps_db_transaction": false,
+      "invalidates": [
+        "list_tasks"
+      ]
+    }
+  ],
+  "mcp_tools": [],
+  "mcp_resources": [],
+  "server_config": {
+    "bind_host": "127.0.0.1",
+    "default_port": 3000,
+    "port_env_var": "VOX_PORT",
+    "dev_proxy_env_var": "VOX_SSR_DEV_URL",
+    "static_assets_embed_dir": "public/"
+  }
+}

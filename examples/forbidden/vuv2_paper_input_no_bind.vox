@@ -1,0 +1,7 @@
+// expect-error: vox/vuv/paper-control
+component Bad() {
+    state n: int = 0
+    view: column() {
+        input(aria_label="Orphan Field")
+    }
+}

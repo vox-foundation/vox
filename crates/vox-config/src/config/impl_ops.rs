@@ -65,10 +65,16 @@ impl VoxConfig {
         cfg
     }
 
+    /// Active model ID after normalizing any retired/404 model identifier from legacy TOML or env.
+    #[must_use]
+    pub fn effective_model(&self) -> String {
+        crate::model_routing::warn_and_migrate_retired_model(&self.model, "VoxConfig.model")
+    }
+
     /// Get the value of a config key by name. Used by the `vox_config_get` MCP tool (alias `vox_get_config`).
     pub fn get_key(&self, key: &str) -> Option<String> {
         match key {
-            "model" => Some(self.model.clone()),
+            "model" => Some(self.effective_model()),
             "daily_budget_usd" => Some(self.daily_budget_usd.to_string()),
             "per_session_budget_usd" => Some(self.per_session_budget_usd.to_string()),
             "data_dir" => Some(self.data_dir.display().to_string()),
@@ -98,7 +104,12 @@ impl VoxConfig {
     /// or use `vox config set` in the CLI).
     pub fn set_key(&mut self, key: &str, value: &str) -> bool {
         match key {
-            "model" => self.model = value.to_string(),
+            "model" => {
+                self.model = crate::model_routing::warn_and_migrate_retired_model(
+                    value,
+                    "VoxConfig::set_key(model)",
+                );
+            }
             "daily_budget_usd" => {
                 if let Ok(v) = value.parse() {
                     self.daily_budget_usd = v;
@@ -231,7 +242,8 @@ impl VoxConfig {
 
         if let Some(vox) = parsed.vox {
             if let Some(v) = vox.model {
-                self.model = v;
+                self.model =
+                    crate::model_routing::warn_and_migrate_retired_model(&v, "Vox.toml[vox.model]");
             }
             if let Some(v) = vox.daily_budget_usd {
                 self.daily_budget_usd = v;
@@ -310,7 +322,7 @@ impl VoxConfig {
 
     fn apply_env(&mut self) {
         if let Some(v) = vox_secrets::resolve_secret(vox_secrets::SecretId::VoxModel).expose() {
-            self.model = v.to_string();
+            self.model = crate::model_routing::warn_and_migrate_retired_model(v, "VOX_MODEL");
         }
         if let Some(v) = vox_secrets::resolve_secret(vox_secrets::SecretId::VoxBudgetUsd).expose()
             && let Ok(f) = v.parse()

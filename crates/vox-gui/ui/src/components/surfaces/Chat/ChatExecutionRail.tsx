@@ -35,6 +35,13 @@ import {
   type TaskLedgerDeltaEventDetail,
 } from '../../../lib/taskLedgerSync';
 import type { CompactionAuditDto, PostureAuditDto, SessionChatPostureDto } from '../../../types/tauri';
+import type { TurnEventDto } from '../../../types/dashboard';
+import {
+  ChatCvFlywheelReceipt,
+  CV_FLYWHEEL_LATEST_EVENT,
+  CV_FLYWHEEL_PLUS_ONE_EVENT,
+  CV_FLYWHEEL_PROMOTE_EVENT,
+} from './ChatCvFlywheelReceipt';
 
 export interface SessionContextPin {
   id: string;
@@ -74,6 +81,8 @@ export interface ChatExecutionRailProps {
   compactionAudit?: CompactionAuditDto | null;
   /** Optional turn-level session posture audit receipt from `vox_chat_message`. */
   postureAudit?: PostureAuditDto | null;
+  /** Optional latest CV Flywheel receipt for the active session. */
+  cvFlywheelReceipt?: TurnEventDto | null;
 }
 
 /** Finished assistant replies (done or failed): the rail re-reads the context budget when this grows. */
@@ -199,7 +208,71 @@ export function ChatExecutionRail({
   turnsCompleted = 0,
   compactionAudit = null,
   postureAudit = null,
+  cvFlywheelReceipt = null,
 }: ChatExecutionRailProps) {
+  const [liveCvReceipt, setLiveCvReceipt] = useState<TurnEventDto | null>(null);
+  const [cvActionNotice, setCvActionNotice] = useState<string | null>(null);
+  const [promotedCvSurfaces, setPromotedCvSurfaces] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setLiveCvReceipt(null);
+    setCvActionNotice(null);
+    setPromotedCvSurfaces({});
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sanitizeCvSurface = (raw: unknown): string => {
+      if (typeof raw !== 'string') return 'surface';
+      const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 120);
+      return cleaned || 'surface';
+    };
+    const matchesActiveSession = (evSessionId: unknown): boolean => {
+      if (typeof sessionId !== 'string' || !sessionId.trim()) return true;
+      if (typeof evSessionId !== 'string' || !evSessionId.trim()) return false;
+      return evSessionId.trim() === sessionId.trim();
+    };
+    const onCvEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent<TurnEventDto>).detail;
+      if (
+        detail &&
+        (detail.kind === 'cv_flywheel_pass' || detail.kind === 'cv_flywheel_verdict') &&
+        matchesActiveSession(detail.session_id)
+      ) {
+        setLiveCvReceipt(detail);
+      }
+    };
+    const onPlusOne = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ surfaceId?: string; sessionId?: string | null }>).detail;
+      if (!matchesActiveSession(detail?.sessionId)) return;
+      const surface = sanitizeCvSurface(detail?.surfaceId);
+      setCvActionNotice(`Queued +1 CV pass prompt for ${surface}`);
+      window.dispatchEvent(
+        new CustomEvent('vox:dispatch-prompt', {
+          detail: {
+            prompt: `Run +1 CV Flywheel verification pass on ${surface} and repair any remaining visual layout or contrast findings.`,
+            autoSubmit: false,
+          },
+        }),
+      );
+    };
+    const onPromote = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ surfaceId?: string; sessionId?: string | null }>).detail;
+      if (!matchesActiveSession(detail?.sessionId)) return;
+      const surface = sanitizeCvSurface(detail?.surfaceId);
+      setPromotedCvSurfaces((prev) => ({ ...prev, [surface]: true }));
+      setCvActionNotice(`Baseline promoted for ${surface}`);
+    };
+    window.addEventListener(CV_FLYWHEEL_LATEST_EVENT, onCvEvent);
+    window.addEventListener(CV_FLYWHEEL_PLUS_ONE_EVENT, onPlusOne);
+    window.addEventListener(CV_FLYWHEEL_PROMOTE_EVENT, onPromote);
+    return () => {
+      window.removeEventListener(CV_FLYWHEEL_LATEST_EVENT, onCvEvent);
+      window.removeEventListener(CV_FLYWHEEL_PLUS_ONE_EVENT, onPlusOne);
+      window.removeEventListener(CV_FLYWHEEL_PROMOTE_EVENT, onPromote);
+    };
+  }, [sessionId]);
+  const effectiveCvReceipt = cvFlywheelReceipt ?? liveCvReceipt;
   const [budget, setBudget] = useState<ContextBudgetPayload | null>(null);
   const [reclaimedToolTokens, setReclaimedToolTokens] = useState<number>(0);
   const budgetSessionRef = useRef(sessionId);
@@ -228,18 +301,30 @@ export function ChatExecutionRail({
 
   const handleCaptureCheckpoint = () => {
     const tid = sessionId ?? 'default-session';
-    void vcsCheckpointCapture(tid).then((rec) => {
-      setGitCheckpoints((prev) => [...prev, rec]);
-      setRestoredRefBanner(`Captured ${rec.ref_name}`);
-    });
+    void vcsCheckpointCapture(tid)
+      .then((rec) => {
+        setGitCheckpoints((prev) => [...prev, rec]);
+        setRestoredRefBanner(`Captured ${rec.ref_name}`);
+      })
+      .catch((err) => {
+        setRestoredRefBanner(
+          `Checkpoint error: ${err instanceof Error ? err.message : 'failed'}`,
+        );
+      });
   };
 
   const handleRestoreCheckpoint = (targetTurn: number) => {
     const tid = sessionId ?? 'default-session';
-    void vcsCheckpointRestore(tid, targetTurn).then((res) => {
-      setGitCheckpoints((prev) => prev.filter((c) => c.turn_count <= targetTurn));
-      setRestoredRefBanner(`Restored ${res.ref_name}`);
-    });
+    void vcsCheckpointRestore(tid, targetTurn)
+      .then((res) => {
+        setGitCheckpoints((prev) => prev.filter((c) => c.turn_count <= targetTurn));
+        setRestoredRefBanner(`Restored ${res.ref_name}`);
+      })
+      .catch((err) => {
+        setRestoredRefBanner(
+          `Restore error: ${err instanceof Error ? err.message : 'failed'}`,
+        );
+      });
   };
 
   useEffect(() => {
@@ -558,7 +643,7 @@ export function ChatExecutionRail({
           role="tablist"
           aria-label="Session inspector sections"
           data-testid="execution-rail-segmented-tabs"
-          className="grid shrink-0 grid-cols-4 gap-0.5 overflow-hidden border-b border-border-subtle bg-overlay-solid/90 px-0.5 pt-0.5 font-mono text-[11px]"
+          className="grid shrink-0 grid-cols-2 @xs:grid-cols-4 gap-1 border-b border-border-subtle bg-overlay-solid/90 px-1 py-1 font-mono text-[11px]"
         >
           {(
             [
@@ -577,7 +662,7 @@ export function ChatExecutionRail({
               data-testid={`execution-rail-tab-${tab.id}`}
               aria-selected={activeInspectorTab === tab.id}
               onClick={() => setActiveInspectorTab(tab.id)}
-              className={`min-w-0 truncate rounded-lg px-1 py-1 text-center tracking-tight transition ${
+              className={`min-w-0 whitespace-nowrap rounded-lg px-1.5 py-1 text-center tracking-normal transition ${
                 activeInspectorTab === tab.id
                   ? 'border-b-2 border-brass bg-brass/12 text-text-primary font-semibold'
                   : 'border-b-2 border-transparent text-text-secondary hover:text-text-primary'
@@ -807,7 +892,7 @@ export function ChatExecutionRail({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleAddTask();
               }}
-              className="min-w-0 flex-1 rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-1 text-[11px] text-text-primary placeholder:text-text-muted focus:border-brass/40 focus:outline-hidden"
+              className="w-0 min-w-0 flex-1 rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-1 text-[11px] text-text-primary placeholder:text-text-muted focus:border-brass/40 focus:outline-hidden"
             />
             <button
               type="button"
@@ -842,9 +927,10 @@ export function ChatExecutionRail({
             <button
               type="button"
               data-testid="execution-rail-routing"
+              data-allow-ellipsis="true"
               title={routingLine}
               onClick={() => onOpenRouting?.()}
-              className="truncate whitespace-normal line-clamp-2 wrap-break-word rounded-lg px-2 py-0.5 text-left text-[11px] leading-snug text-text-secondary transition hover:bg-overlay-subtle hover:text-brass"
+              className="w-full max-w-full truncate whitespace-normal line-clamp-2 wrap-break-word rounded-lg px-2 py-0.5 text-left text-[11px] leading-snug text-text-secondary transition hover:bg-overlay-subtle hover:text-brass"
             >
               {routingLine}
             </button>
@@ -865,18 +951,21 @@ export function ChatExecutionRail({
               <span className="uppercase tracking-[0.08em] text-text-muted">Spoke</span>
               <span className="truncate font-mono text-[11px] font-medium text-text-primary">
                 {(() => {
+                  const activeModelLabel = routing?.model ?? 'Auto';
+                  const spoke = postureAudit?.classified_spoke?.trim();
+                  if (spoke) return `${spoke} · ${activeModelLabel}`;
                   const runningTitle = (
                     tasks.find((t) => t.status === 'running' || t.status === 'in_progress')?.title ??
                     tasks[0]?.title ??
                     ''
                   ).toLowerCase();
-                  if (runningTitle.includes('rust') || runningTitle.includes('cargo')) return 'rust_workspace · Qwen3-8B';
-                  if (runningTitle.includes('shell') || runningTitle.includes('pwsh')) return 'structured_shell · Qwen3-8B';
-                  if (runningTitle.includes('mcp') || runningTitle.includes('tool')) return 'mcp_tool_chain · Qwen3-8B';
-                  if (runningTitle.includes('voice') || runningTitle.includes('speech')) return 'speech_to_code · Qwen3-8B';
-                  if (runningTitle.includes('mesh') || runningTitle.includes('populi')) return 'populi_mesh · Qwen3-8B';
-                  if (runningTitle.includes('skill')) return 'skill_creation · Qwen3-8B';
-                  return 'vox_lang · Qwen3-8B';
+                  if (runningTitle.includes('rust') || runningTitle.includes('cargo')) return `rust_workspace · ${activeModelLabel}`;
+                  if (runningTitle.includes('shell') || runningTitle.includes('pwsh')) return `structured_shell · ${activeModelLabel}`;
+                  if (runningTitle.includes('mcp') || runningTitle.includes('tool')) return `mcp_tool_chain · ${activeModelLabel}`;
+                  if (runningTitle.includes('voice') || runningTitle.includes('speech')) return `speech_to_code · ${activeModelLabel}`;
+                  if (runningTitle.includes('mesh') || runningTitle.includes('populi')) return `populi_mesh · ${activeModelLabel}`;
+                  if (runningTitle.includes('skill')) return `skill_creation · ${activeModelLabel}`;
+                  return `vox_lang · ${activeModelLabel}`;
                 })()}
               </span>
             </button>
@@ -979,6 +1068,32 @@ export function ChatExecutionRail({
           );
         })()}
 
+        {effectiveCvReceipt && (
+          <div className="flex flex-col gap-1">
+            <ChatCvFlywheelReceipt
+              event={effectiveCvReceipt}
+              sessionId={sessionId}
+              promoted={Boolean(
+                promotedCvSurfaces[
+                  typeof effectiveCvReceipt.surface_id === 'string'
+                    ? effectiveCvReceipt.surface_id
+                    : 'surface'
+                ],
+              )}
+              compact
+            />
+            {cvActionNotice && (
+              <div
+                role="status"
+                data-testid="cv-flywheel-rail-notice"
+                className="rounded-lg border border-brass/30 bg-brass/10 px-2 py-0.5 font-mono text-[11px] text-text-primary"
+              >
+                {cvActionNotice}
+              </div>
+            )}
+          </div>
+        )}
+
         <section
           role="region"
           aria-label="Session context"
@@ -1074,7 +1189,7 @@ export function ChatExecutionRail({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleAddContextPin();
               }}
-              className="min-w-0 flex-1 rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-primary placeholder:text-text-muted focus:border-brass/40 focus:outline-hidden"
+              className="w-0 min-w-0 flex-1 rounded-lg border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-primary placeholder:text-text-muted focus:border-brass/40 focus:outline-hidden"
             />
             <button
               type="button"
@@ -1093,11 +1208,11 @@ export function ChatExecutionRail({
           aria-label="Git checkpoints and session interop"
           className="flex shrink-0 flex-col gap-1.5 border-t border-border-subtle pt-1.5"
         >
-          <div className="flex items-center justify-between gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-1">
             <span className="font-display text-[11px] uppercase tracking-[0.13em] text-text-muted">
               Git Checkpoints
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
                 data-testid="chat-checkpoint-capture-btn"

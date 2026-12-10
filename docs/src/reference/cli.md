@@ -7,7 +7,7 @@ schema_type: "TechArticle"
 ---
 # Reference: `vox` CLI (minimal compiler binary)
 
-The **`vox`** executable is built from `crates/vox-cli` (repository root). This binary serves as the primary compiler driver and orchestrator. Starting in v0.5, specialized domains like **ML/AI training (`vox mens`)**, **mesh coordination (`vox populi`)**, and **speech-to-code (`vox speech`)** are decoupled into a separate binary (`vox-ml-cli`) but remain accessible through the main `vox` CLI via transparent delegation. (Training internals live in `vox-ml-cli`'s `commands::schola` module, reached via `vox mens train`.)
+The **`vox`** executable is built from `crates/vox-cli` (repository root). This binary serves as the primary compiler driver and orchestrator. Starting in v0.5, specialized domains like **ML/AI training (`vox mens`)**, **mesh coordination (`vox populi`)**, and **speech-to-code (`vox speech`)** are decoupled into a separate binary (`vox-ml-cli`) but remain accessible through the main `vox` CLI via transparent delegation. (Training internals live in `vox-ml-cli` reached via `vox mens train`.)
 
 ## Toolchain Binary Split
 
@@ -116,6 +116,11 @@ Compile a `.vox` source file.
 | _(positional)_ | — | Path to the `.vox` file |
 
 **Also writes** generated **Rust** under `target/generated/` (backend crate). If the module declares `@v0` UI components and output files are missing, the CLI invokes Vercel's `npx v0 add` sidecar process.
+
+### `vox import-ui <file>` and `vox import-types <file>`
+
+- **`vox import-ui <file> [-o <out.vox>] [--component <Name>] [--check] [--json]`** lifts a React `.tsx`, Svelte 5 `.svelte`, or HTML template into canonical VUV v2 `.vox` source and runs parse, typecheck, and VUV v2 diagnostics (`--check` exits non-zero on any diagnostic).
+- **`vox import-types <file> [-o <out.vox>] [--json-out <out.vox.types.json>] [--module <spec>] [--json]`** extracts typed `.vox` `extern component` / `extern fn` declarations and a deterministic `.vox.types.json` boundary manifest from TypeScript or Svelte modules.
 
 ### `vox island …` (retired 2026-05-03)
 
@@ -1042,6 +1047,8 @@ This page maps **`vox` subcommands** in [`crates/vox-cli/src/lib.rs`](../../../c
 | `ext` | default | `commands::ext` |
 | `grammar` | default | `commands::grammar::handle` |
 | `harness` | default | `commands::harness` |
+| `import-types` | default | `commands::import_ui::run_import_types` |
+| `import-ui` | default | `commands::import_ui::run_import_ui` |
 | `learner` | default | `commands::learner` |
 | `llm` | default | `commands::llm` |
 | `new` | default | `commands::new` |

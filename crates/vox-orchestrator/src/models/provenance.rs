@@ -11,8 +11,10 @@ pub enum ResolvedFrom {
     Catalog,
     /// Still carries the compiled bootstrap JSON's pricing: its version may be stale.
     Bootstrap,
-    /// On-device or mesh inference (Ollama, VoxLocal, Populi mesh).
+    /// On-device or local inference (Ollama, VoxLocal, OmlxLocal).
     Local,
+    /// Populi peer-to-peer compute mesh inference.
+    Mesh,
 }
 
 impl ResolvedFrom {
@@ -23,6 +25,7 @@ impl ResolvedFrom {
             Self::Catalog => "catalog",
             Self::Bootstrap => "bootstrap",
             Self::Local => "local",
+            Self::Mesh => "mesh",
         }
     }
 }
@@ -33,7 +36,8 @@ impl ResolvedFrom {
 #[must_use]
 pub fn resolved_from(spec: &ModelSpec) -> ResolvedFrom {
     match (&spec.provider_type, &spec.pricing_source) {
-        (ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::PopuliMesh, _) => {
+        (ProviderType::PopuliMesh, _) => ResolvedFrom::Mesh,
+        (ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::OmlxLocal, _) => {
             ResolvedFrom::Local
         }
         (_, PricingSource::Bootstrap) => ResolvedFrom::Bootstrap,
@@ -104,7 +108,7 @@ mod tests {
         for provider in [
             ProviderType::Ollama,
             ProviderType::VoxLocal,
-            ProviderType::PopuliMesh,
+            ProviderType::OmlxLocal,
         ] {
             for pricing in [PricingSource::Bootstrap, PricingSource::UserConfig] {
                 assert_eq!(
@@ -117,9 +121,21 @@ mod tests {
     }
 
     #[test]
+    fn populi_mesh_yields_resolved_from_mesh() {
+        for pricing in [PricingSource::Bootstrap, PricingSource::UserConfig] {
+            assert_eq!(
+                resolved_from(&spec(ProviderType::PopuliMesh, pricing.clone())),
+                ResolvedFrom::Mesh,
+                "PopuliMesh priced by {pricing:?}"
+            );
+        }
+    }
+
+    #[test]
     fn wire_names_match_the_turn_event_contract() {
         assert_eq!(ResolvedFrom::Catalog.as_str(), "catalog");
         assert_eq!(ResolvedFrom::Bootstrap.as_str(), "bootstrap");
         assert_eq!(ResolvedFrom::Local.as_str(), "local");
+        assert_eq!(ResolvedFrom::Mesh.as_str(), "mesh");
     }
 }

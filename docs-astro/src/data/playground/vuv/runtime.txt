@@ -1,0 +1,14 @@
+$ vox check examples/golden/svelte_tauri_workbench/workbench.vox
+Check passed: 0 errors, 0 warnings
+
+$ vox build examples/golden/svelte_tauri_workbench/workbench.vox --target=svelte-ts --backend=rust-tauri -o examples/golden/svelte_tauri_workbench
+Emitted src/lib/WorkbenchView.svelte, src/lib/commands.ts, src/lib/vox-client.ts, src-tauri/src/main.rs, src-tauri/capabilities/default.json
+
+// src-tauri/capabilities/default.json:
+{
+  "$schema": "https://schema.tauri.app/config/2/capability.json",
+  "identifier": "default",
+  "description": "Default permissions projected from Vox @uses / runtime-capabilities.v1.yaml",
+  "windows": ["main"],
+  "permissions": ["core:default", "fs:allow-read", "fs:allow-write"]
+}

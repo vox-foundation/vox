@@ -193,8 +193,48 @@ describe('ChatTranscript verbosity control', () => {
     expect(screen.getByTestId('chat-arena-vote-b')).toHaveTextContent(
       'mens/five-spoke-challenger',
     );
-    expect(screen.getByTestId('chat-turn-fork-btn-msg-12')).toBeInTheDocument();
-    expect(screen.getByTestId('chat-turn-rewind-btn-msg-12')).toBeInTheDocument();
+    expect(screen.getByTestId('chat-turn-more-actions-btn-msg-12')).toBeInTheDocument();
+    expect(screen.getByTestId('turn-provenance-pill')).toBeInTheDocument();
+  });
+
+  it('never fabricates 1.8s latency and opens provenance hover popover on focus with endpoint, rationale, and score bars', () => {
+    render(
+      <MessageBubble
+        message={msg({
+          id: 'msg-prov-1',
+          modelId: 'google/gemini-pro-latest',
+          events: [
+            {
+              ...example('routing_decision'),
+              resolved_from: 'catalog',
+              resolved_id: 'google/gemini-pro-latest',
+              tier: 'paid_cloud',
+              provider: 'openrouter',
+              endpoint_label: 'openrouter.ai/api/v1',
+              via_gateway: 'openrouter',
+              reason: 'Balanced quality and latency leader',
+              top_candidates: [
+                {
+                  id: 'google/gemini-pro-latest',
+                  provider: 'openrouter',
+                  tier: 'paid_cloud',
+                  is_free: false,
+                  score: 0.91,
+                  parts: { quality: 0.95, latency: 0.85, efficiency: 0.82 },
+                },
+              ],
+            },
+          ],
+        })}
+      />,
+    );
+    expect(screen.queryByText(/1\.8s/)).not.toBeInTheDocument();
+    const pill = screen.getByTestId('turn-provenance-pill');
+    expect(pill).toHaveTextContent('Cloud · google/gemini-pro-latest');
+    fireEvent.focus(pill);
+    expect(screen.getByTestId('provenance-hover-popover')).toBeInTheDocument();
+    expect(screen.getByTestId('provenance-hover-popover')).toHaveTextContent('openrouter.ai/api/v1');
+    expect(screen.getByTestId('provenance-hover-popover')).toHaveTextContent('Balanced quality and latency leader');
   });
 });
 

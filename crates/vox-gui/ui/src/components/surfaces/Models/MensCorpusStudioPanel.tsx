@@ -901,17 +901,17 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
               {records.map((rec) => {
                 const isSelected = rec.line_number === selectedLineNumber;
                 return (
-                  <button
-                    key={rec.line_number}
-                    type="button"
-                    data-testid={`mens-jsonl-row-${rec.line_number}`}
-                    onClick={() => handleSelectRecord(rec)}
-                    className={`w-full flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left font-display text-[11px] transition ${
-                      isSelected
-                        ? 'bg-brass/22 text-[#F3E5AB]'
-                        : 'hover:bg-overlay-subtle/60 text-text-secondary'
-                    }`}
-                  >
+                    <button
+                      key={rec.line_number}
+                      type="button"
+                      data-testid={`mens-jsonl-row-${rec.line_number}`}
+                      onClick={() => handleSelectRecord(rec)}
+                      className={`w-full min-w-0 overflow-hidden flex flex-wrap items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left font-display text-[11px] transition ${
+                        isSelected
+                          ? 'bg-brass/22 text-text-primary font-semibold'
+                          : 'hover:bg-overlay-subtle/60 text-text-secondary'
+                      }`}
+                    >
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="shrink-0 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-brass">
                         #{rec.line_number}
@@ -1050,8 +1050,8 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
                     />
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className="font-mono text-[11px] text-text-muted">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 min-w-0">
+                    <span className="min-w-0 truncate font-mono text-[11px] text-text-muted">
                       Active source: {activeSourceObj?.label ?? 'vox_reasoning_traces.jsonl'}
                     </span>
                     <button
@@ -1059,7 +1059,7 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
                       data-testid="mens-save-row-sync-btn"
                       disabled={isSavingRow}
                       onClick={handleSaveRowAndSync}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-brass/80 bg-brass/28 px-3 py-1 font-display text-[11px] font-bold uppercase tracking-wider text-text-primary shadow-xs transition hover:bg-brass/40 disabled:opacity-50"
+                      className="max-w-full shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-brass/80 bg-brass/28 px-3 py-1 font-display text-[11px] font-bold uppercase tracking-wider text-text-primary shadow-xs transition hover:bg-brass/40 disabled:opacity-50"
                     >
                       <Save className="size-3 shrink-0" />
                       <span>

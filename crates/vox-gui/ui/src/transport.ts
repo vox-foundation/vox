@@ -2114,6 +2114,8 @@ export interface ChatTurnInput {
   domain_mode?: string | null;
   site_scope?: string | null;
   waves?: number | null;
+  cv_mode?: string | null;
+  cv_max_passes?: number | null;
   /** End-to-end ChatHop correlation (UUID minted once per send). */
   trace_id?: string | null;
   /** Per-submit turn id (UUID); pairs with Drive `last_turn_id`. */
@@ -2299,6 +2301,114 @@ export function scientiaPublicationStageAdvance<T = unknown>(args: {
 
 export function scientiaV76AuditDiff<T = unknown>(): Promise<T> {
   return safeInvoke<T>('scientia_v76_audit_diff');
+}
+
+export interface LocalMensRunEntry {
+  model_id: string;
+  run_name: string;
+  run_dir?: string | null;
+  readiness: 'ServeablePassed' | 'TrainedUngated' | 'TrainingInProgress' | 'HubPullablePassed' | string;
+  param_count_b?: number | null;
+  max_context: number;
+  intelligence_index?: number | null;
+  hub_repo_id?: string | null;
+}
+
+export interface LocalModelStatusDto {
+  running: boolean;
+  port?: number | null;
+  active_model?: string | null;
+  auto_load?: boolean;
+  keep_alive_policy?: string;
+  mens_runs?: LocalMensRunEntry[];
+}
+
+async function callMcpJson<T>(
+  tool: string,
+  args: Record<string, unknown>,
+  fallbackError: string,
+): Promise<T> {
+  const res = await safeInvoke<{
+    is_error?: boolean;
+    result?: { success?: boolean; data?: T; error?: unknown } | T | string;
+  }>('invoke_mcp_tool', {
+    tool,
+    args,
+    ...(currentPermissionMode !== null ? { permissionMode: currentPermissionMode } : {}),
+  });
+  let parsed = res?.result;
+  if (typeof parsed === 'string') {
+    const rawStr = parsed;
+    if (res?.is_error) throw new Error(rawStr || fallbackError);
+    try {
+      parsed = JSON.parse(rawStr) as typeof parsed;
+    } catch {
+      throw new Error(rawStr || fallbackError);
+    }
+  }
+  const rec = parsed && typeof parsed === 'object' ? (parsed as { success?: boolean; data?: T; error?: unknown }) : null;
+  if (res?.is_error || !rec || rec.success === false || ('error' in rec && rec.error)) {
+    throw new Error(extractDaemonError(rec?.error, fallbackError));
+  }
+  return ('data' in rec ? rec.data : (parsed as T)) as T;
+}
+
+export function localModelStatus(): Promise<LocalModelStatusDto> {
+  return callMcpJson<LocalModelStatusDto>(
+    'vox_local_model_status',
+    {},
+    'Failed to read local model status',
+  );
+}
+
+export function localModelUp(model?: string | null, port?: number | null): Promise<LocalModelStatusDto> {
+  return callMcpJson<LocalModelStatusDto>(
+    'vox_local_model_up',
+    { ...(model ? { model } : {}), ...(port != null ? { port } : {}) },
+    'Failed to start local model runtime',
+  );
+}
+
+export function localModelDown(): Promise<LocalModelStatusDto> {
+  return callMcpJson<LocalModelStatusDto>(
+    'vox_local_model_down',
+    {},
+    'Failed to stop local model runtime',
+  );
+}
+
+export function localModelSwap(
+  model: string,
+  backend: 'auto' | 'mens_serve' | 'ollama' = 'auto',
+): Promise<LocalModelStatusDto> {
+  return callMcpJson<LocalModelStatusDto>(
+    'vox_local_model_swap',
+    { model, backend },
+    'Failed to swap local model runtime',
+  );
+}
+
+export function localModelPull(
+  model: string,
+  opts?: { namespace?: string; requireGates?: boolean },
+): Promise<{ model: string; local_path: string; stdout?: string }> {
+  return callMcpJson<{ model: string; local_path: string; stdout?: string }>(
+    'vox_local_model_pull',
+    {
+      model,
+      ...(opts?.namespace ? { namespace: opts.namespace } : {}),
+      ...(opts?.requireGates !== undefined ? { require_gates: opts.requireGates } : {}),
+    },
+    'Failed to pull local model from Hub',
+  );
+}
+
+export function probeMeshPeer(nodeId?: string): Promise<Record<string, unknown>> {
+  return callMcpJson<Record<string, unknown>>(
+    'vox_mesh_nodes',
+    nodeId ? { node_id: nodeId } : {},
+    'Failed to probe mesh peer',
+  );
 }
 
 export * from './transport/t3Wave3Rpc';

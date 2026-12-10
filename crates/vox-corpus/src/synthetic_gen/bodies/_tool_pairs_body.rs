@@ -1,3 +1,22 @@
+fn default_example_model_id() -> &'static str {
+    static MODEL_ID: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    MODEL_ID.get_or_init(|| {
+        let raw = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../contracts/orchestration/model-defaults.v1.yaml"
+        ));
+        serde_yaml::from_str::<serde_yaml::Value>(raw)
+            .ok()
+            .and_then(|v| {
+                v.get("roles")?
+                    .get("classifier_primary")?
+                    .as_str()
+                    .map(str::to_string)
+            })
+            .expect("contracts/orchestration/model-defaults.v1.yaml roles.classifier_primary")
+    })
+}
+
 pub(crate) fn tool_prompt_templates() -> &'static [String] {
     &TEMPLATES.tool_definitions
 }
@@ -107,7 +126,7 @@ pub(crate) fn example_args_for_tool(tool: &str, rng: &mut Rng) -> Value {
         }
         "vox_compaction_status" => json!({ "agent_id": 1 }),
         "vox_session_create" => {
-            json!({ "agent_id": 1, "model_id": "anthropic/claude-3-5-haiku", "system_prompt": "You are a Vox expert." })
+            json!({ "agent_id": 1, "model_id": default_example_model_id(), "system_prompt": "You are a Vox expert." })
         }
         "vox_session_reset" | "vox_session_info" | "vox_session_compact" => {
             json!({ "session_id": "sess-abc123" })
@@ -124,7 +143,7 @@ pub(crate) fn example_args_for_tool(tool: &str, rng: &mut Rng) -> Value {
         "vox_drain_agent" => json!({ "agent_id": 2 }),
         "vox_cost_history" => json!({ "since_hours": 24 }),
         "vox_config_set" => {
-            json!({ "max_agents": 4, "default_model": "anthropic/claude-3-5-haiku" })
+            json!({ "max_agents": 4, "default_model": default_example_model_id() })
         }
         "vox_map_agent_session" => {
             json!({ "session_id": "sess-abc123", "agent_id": 1 })
@@ -132,7 +151,7 @@ pub(crate) fn example_args_for_tool(tool: &str, rng: &mut Rng) -> Value {
         "vox_poll_events" => json!({ "since_ms": 0, "limit": 20 }),
         "vox_heartbeat" => json!({ "agent_id": 1, "session_id": "sess-abc123" }),
         "vox_record_cost" => {
-            json!({ "agent_id": 1, "input_tokens": 1200, "output_tokens": 400, "model_id": "claude-3-5-haiku" })
+            json!({ "agent_id": 1, "input_tokens": 1200, "output_tokens": 400, "model_id": default_example_model_id() })
         }
         "vox_git_log" => json!({ "max_commits": 10 }),
         "vox_git_diff" => json!({ "path": "src/main.vox" }),
@@ -183,8 +202,8 @@ pub(crate) fn example_args_for_tool(tool: &str, rng: &mut Rng) -> Value {
         }
         "vox_list_models" => json!({}),
         "vox_suggest_model" => json!({ "task": "codegen" }),
-        "vox_set_model" => json!({ "agent_id": 1, "model_id": "anthropic/claude-3-5-haiku" }),
-        "vox_set_active_model" => json!({ "model_id": "anthropic/claude-3-5-haiku" }),
+        "vox_set_model" => json!({ "agent_id": 1, "model_id": default_example_model_id() }),
+        "vox_set_active_model" => json!({ "model_id": default_example_model_id() }),
         "vox_oratio_transcribe" => json!({ "path": "recordings/meeting.wav" }),
         "vox_chat_message" => {
             json!({ "message": "Generate a Vox actor for rate limiting", "session_id": "sess-abc123" })

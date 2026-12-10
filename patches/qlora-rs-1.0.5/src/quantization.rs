@@ -558,7 +558,7 @@ fn dequantize_nf4_gpu(
     let packed = Tensor::from_slice(&quantized.data, n_bytes, device)?.to_dtype(DType::U32)?;
     let lo = low_lut.index_select(&packed, 0)?; // [n_bytes]
     let hi = high_lut.index_select(&packed, 0)?; // [n_bytes]
-    // Interleave back to element order: [lo0, hi0, lo1, hi1, ...].
+                                                 // Interleave back to element order: [lo0, hi0, lo1, hi1, ...].
     let codes = Tensor::stack(&[&lo, &hi], 1)?.reshape((n_bytes * 2,))?;
     let codes = codes.narrow(0, 0, numel)?; // drop any trailing padding nibble
 

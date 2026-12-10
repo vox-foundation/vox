@@ -95,8 +95,55 @@ describe('DocReader', () => {
               auto_region_count: 6,
               legacy_mermaid_blocks: 0,
               stale_pages: ['interfaces-and-apis.md'],
-              pages: [{ rel_path: 'README.md', exists: true }, { rel_path: 'interfaces-and-apis.md', exists: true }],
+              pages: [
+                {
+                  rel_path: 'README.md',
+                  doc_path: 'docs/src/openwiki/README.md',
+                  exists: true,
+                },
+                {
+                  rel_path: 'interfaces-and-apis.md',
+                  doc_path: 'docs/src/openwiki/interfaces-and-apis.md',
+                  exists: true,
+                },
+              ],
             },
+          },
+        });
+      }
+      if (tool === 'vox_repo_catalog_refresh' && args?.action === 'wiki_staleness_queue') {
+        return Promise.resolve({
+          is_error: false,
+          result: {
+            success: true,
+            data: {
+              queue: [
+                {
+                  doc_path: 'docs/src/architecture/old-guide.md',
+                  days_overdue: 14,
+                  priority_score: 42,
+                  retrieval_usage_count: 3,
+                },
+              ],
+            },
+          },
+        });
+      }
+      if (tool === 'vox_repo_catalog_refresh' && args?.action === 'wiki_heal_scan') {
+        return Promise.resolve({
+          is_error: false,
+          result: {
+            success: true,
+            data: { scanned: true, proposals_staged: 1 },
+          },
+        });
+      }
+      if (tool === 'vox_repo_catalog_refresh' && args?.action === 'wiki_heal_demote') {
+        return Promise.resolve({
+          is_error: false,
+          result: {
+            success: true,
+            data: { demoted: true, doc_path: args.doc_path },
           },
         });
       }
@@ -225,6 +272,13 @@ describe('DocReader', () => {
       expect(screen.getByTestId('openwiki-diff-inspector')).toBeDefined();
     });
 
+    fireEvent.click(screen.getByTestId('openwiki-scan-propose-btn'));
+    await waitFor(() => {
+      expect(mockInvokeMcpTool).toHaveBeenCalledWith('vox_repo_catalog_refresh', {
+        action: 'wiki_heal_scan',
+      });
+    });
+
     fireEvent.click(screen.getByTestId('openwiki-apply-proposal-heal-p1'));
     await waitFor(() => {
       expect(mockInvokeMcpTool).toHaveBeenCalledWith('vox_repo_catalog_refresh', {
@@ -240,6 +294,17 @@ describe('DocReader', () => {
       });
     });
 
+    fireEvent.click(screen.getByText('interfaces-and-apis.md'));
+    await waitFor(() => {
+      expect(voxTransport.readDocMarkdown).toHaveBeenCalledWith(
+        'docs/src/openwiki/interfaces-and-apis.md',
+      );
+      expect(voxTransport.readDocMarkdown).not.toHaveBeenCalledWith(
+        'docs/wiki/interfaces-and-apis.md',
+      );
+      expect(screen.getByTestId('kb-tab-health')).toBeDefined();
+    });
+
     fireEvent.click(screen.getByTestId('kb-tab-health'));
     await waitFor(() => {
       expect(screen.getByTestId('kb-health-panel')).toBeDefined();
@@ -248,6 +313,28 @@ describe('DocReader', () => {
     fireEvent.click(screen.getByTestId('kb-verify-stale-btn'));
     await waitFor(() => {
       expect(screen.getByTestId('kb-stale-verify-count').textContent).toBe('1');
+      expect(mockInvokeMcpTool).toHaveBeenCalledWith('vox_repo_catalog_refresh', {
+        action: 'wiki_staleness_queue',
+      });
+      expect(
+        screen.getByTestId('kb-staleness-row-docs/src/architecture/old-guide.md'),
+      ).toBeDefined();
+      expect(screen.getByText(/Priority: 42 · 14 days overdue/)).toBeDefined();
+    });
+
+    fireEvent.change(
+      screen.getByTestId('kb-superseded-input-docs/src/architecture/old-guide.md'),
+      {
+        target: { value: 'docs/src/architecture/new-guide.md' },
+      },
+    );
+    fireEvent.click(screen.getByTestId('kb-demote-btn-docs/src/architecture/old-guide.md'));
+    await waitFor(() => {
+      expect(mockInvokeMcpTool).toHaveBeenCalledWith('vox_repo_catalog_refresh', {
+        action: 'wiki_heal_demote',
+        doc_path: 'docs/src/architecture/old-guide.md',
+        superseded_by: 'docs/src/architecture/new-guide.md',
+      });
     });
   });
 

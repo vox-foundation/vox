@@ -2,7 +2,9 @@
 title: "ADR 001 — Burn Backend Selection for vox-tensor"
 description: "Official documentation for ADR 001 — Burn Backend Selection for vox-tensor for the Vox language. Detailed technical reference, architectu"
 category: "Architecture Decisions (ADRs)"
-training_eligible: true
+status: "legacy"
+superseded_by: "docs/src/adr/006-mens-full-graph-qlora-qlora-rs.md"
+training_eligible: false
 
 schema_type: "TechArticle"
 ---

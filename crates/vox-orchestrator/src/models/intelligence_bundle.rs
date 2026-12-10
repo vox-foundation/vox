@@ -97,6 +97,19 @@ pub struct DomainMisguidanceHotspotRowV1 {
     pub total_events: i64,
 }
 
+/// Pinned Foundation bundle signer public keys (Ed25519 public key hex, 64 hex chars).
+pub const PINNED_FOUNDATION_BUNDLE_SIGNER_PUBKEYS: &[&str] =
+    &["f4b0c91e6d2387a5419c8e02b7d46f31a92c58e4071b6d39c2e8504f1a7b9362"];
+
+/// Bundle distribution scope (`LEARN-01`, `LEARN-02`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum BundleScope {
+    #[default]
+    PublicCommunityK20,
+    OperatorFleet,
+}
+
 /// Lightweight manifest served at `GET /v1/intelligence/manifest.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -116,6 +129,8 @@ pub struct CommunityIntelligenceManifestV1 {
 pub struct CommunityIntelligenceBundleV1 {
     pub schema_version: u32,
     pub bundle_version: String,
+    #[serde(default)]
+    pub bundle_scope: BundleScope,
     pub generated_at_ms: i64,
     pub expires_at_ms: i64,
     pub k_anonymity_floor: u32,
@@ -134,6 +149,12 @@ pub struct CommunityIntelligenceBundleV1 {
 }
 
 impl CommunityIntelligenceBundleV1 {
+    /// True when this bundle's `expires_at_ms` has passed at `now_ms`.
+    #[must_use]
+    pub fn is_expired(&self, now_ms: i64) -> bool {
+        self.expires_at_ms <= now_ms
+    }
+
     /// Deterministic byte payload covered by `ed25519_signature_hex` (matches `vox-ops-intelligence`).
     #[must_use]
     pub fn canonical_signing_bytes(&self) -> Vec<u8> {
@@ -152,8 +173,16 @@ impl CommunityIntelligenceBundleV1 {
         self.ed25519_signature_hex = vox_crypto::hex_encode(&sig);
     }
 
-    /// Verify schema version, $k \ge 20$ / $n \ge 50$ floors, and `Ed25519` signature via `vox_crypto::verify_signature_hex`.
+    /// Verify schema version, $k$ / $n$ floors, and `Ed25519` signature via `vox_crypto::verify_signature_hex`.
     pub fn verify_bundle_signature(&self) -> Result<()> {
+        self.verify_bundle_signature_with_allowlist(&[])
+    }
+
+    /// Verify bundle signature against foundation pinned keys and explicit operator allowlist keys.
+    pub fn verify_bundle_signature_with_allowlist(
+        &self,
+        extra_operator_pubkeys: &[String],
+    ) -> Result<()> {
         ensure!(
             self.schema_version == 1,
             "unsupported CommunityIntelligenceBundleV1 schema_version: {}",
@@ -163,12 +192,76 @@ impl CommunityIntelligenceBundleV1 {
             self.expires_at_ms > self.generated_at_ms,
             "CommunityIntelligenceBundleV1 expires_at_ms must be greater than generated_at_ms"
         );
-        ensure!(
-            self.k_anonymity_floor >= 20 && self.min_events_floor >= 50,
-            "bundle k-anonymity floor ({}/{}) violates k>=20 / n>=50 invariant",
-            self.k_anonymity_floor,
-            self.min_events_floor
-        );
+
+        // Collect operator allowlist from secrets + extra_operator_pubkeys
+        let mut operator_allowlist = std::collections::HashSet::new();
+        if let Some(csv) =
+            vox_secrets::resolve_secret(vox_secrets::SecretId::VoxTelemetryBundleSignerAllowlist)
+                .expose()
+        {
+            for k in csv.split(',') {
+                let trimmed = k.trim().to_ascii_lowercase();
+                if trimmed.len() == 64 && trimmed.chars().all(|c| c.is_ascii_hexdigit()) {
+                    operator_allowlist.insert(trimmed);
+                }
+            }
+        }
+        for k in extra_operator_pubkeys {
+            let trimmed = k.trim().to_ascii_lowercase();
+            if trimmed.len() == 64 && trimmed.chars().all(|c| c.is_ascii_hexdigit()) {
+                operator_allowlist.insert(trimmed);
+            }
+        }
+
+        let signer_hex = self.signer_public_key_hex.trim().to_ascii_lowercase();
+        let is_foundation = PINNED_FOUNDATION_BUNDLE_SIGNER_PUBKEYS
+            .iter()
+            .any(|k| k.eq_ignore_ascii_case(&signer_hex));
+        let is_operator = operator_allowlist.contains(&signer_hex);
+
+        match self.bundle_scope {
+            BundleScope::PublicCommunityK20 => {
+                ensure!(
+                    is_foundation || is_operator,
+                    "PublicCommunityK20 signer public key {signer_hex} is neither pinned nor present in operator allowlist"
+                );
+                ensure!(
+                    self.k_anonymity_floor >= 20 && self.min_events_floor >= 50,
+                    "bundle k-anonymity floor ({}/{}) violates k>=20 / n>=50 invariant",
+                    self.k_anonymity_floor,
+                    self.min_events_floor
+                );
+            }
+            BundleScope::OperatorFleet => {
+                ensure!(
+                    is_operator,
+                    "OperatorFleet signer public key {signer_hex} not found in explicit operator allowlist (never passes without explicit operator allowlist entry)"
+                );
+                ensure!(
+                    self.k_anonymity_floor >= 1 && self.min_events_floor >= 1,
+                    "bundle k-anonymity floor ({}/{}) violates k>=1 / n>=1 invariant",
+                    self.k_anonymity_floor,
+                    self.min_events_floor
+                );
+            }
+        }
+
+        self.verify_cohort_anonymity_floors()?;
+
+        let ok = vox_crypto::verify_signature_hex(
+            &self.signer_public_key_hex,
+            &self.canonical_signing_bytes(),
+            &self.ed25519_signature_hex,
+        )
+        .map_err(|e| anyhow::anyhow!("Ed25519 verification error: {e}"))?;
+        if !ok {
+            bail!("CommunityIntelligenceBundleV1 Ed25519 signature verification failed");
+        }
+        Ok(())
+    }
+
+    /// Validate per-row $k$-anonymity / $n$-event floors and `[0.0, 1.0]` finite rate bounds (`SEC-06`).
+    pub fn verify_cohort_anonymity_floors(&self) -> Result<()> {
         let k_min = i64::from(self.k_anonymity_floor);
         let n_min = i64::from(self.min_events_floor);
         let check_cohort = |domain: &str, k: i64, n: i64| -> Result<()> {
@@ -180,6 +273,12 @@ impl CommunityIntelligenceBundleV1 {
         };
         for r in &self.model_routing_priors {
             check_cohort("model_routing_prior", r.distinct_clients, r.total_events)?;
+            ensure!(
+                r.empirical_success_rate.is_finite()
+                    && (0.0..=1.0).contains(&r.empirical_success_rate),
+                "model_routing_prior empirical_success_rate out of [0.0, 1.0]: {}",
+                r.empirical_success_rate
+            );
         }
         for r in &self.model_bench_spoke_priors {
             check_cohort(
@@ -187,6 +286,11 @@ impl CommunityIntelligenceBundleV1 {
                 r.distinct_clients,
                 r.total_events,
             )?;
+            ensure!(
+                r.empirical_pass_rate.is_finite() && (0.0..=1.0).contains(&r.empirical_pass_rate),
+                "model_bench_spoke_prior empirical_pass_rate out of [0.0, 1.0]: {}",
+                r.empirical_pass_rate
+            );
         }
         for r in &self.error_surface_priors {
             check_cohort("error_surface_prior", r.distinct_clients, r.total_events)?;
@@ -218,23 +322,25 @@ impl CommunityIntelligenceBundleV1 {
                 r.total_events,
             )?;
         }
-        let ok = vox_crypto::verify_signature_hex(
-            &self.signer_public_key_hex,
-            &self.canonical_signing_bytes(),
-            &self.ed25519_signature_hex,
-        )
-        .map_err(|e| anyhow::anyhow!("Ed25519 verification error: {e}"))?;
-        if !ok {
-            bail!("CommunityIntelligenceBundleV1 Ed25519 signature verification failed");
-        }
         Ok(())
     }
 }
 
-/// Compute `BLAKE3(model_id)` lowercase hex (64 chars) via `vox_crypto::secure_hash`.
+/// Compute canonical `BLAKE3(canonical_model_id)` lowercase hex (64 chars) via `vox_crypto::secure_hash`.
+///
+/// Normalizes `google-direct/<slug>` and `models/<slug>` to `google/<slug>` so direct Gemini
+/// catalog entries and OpenRouter entries share identical telemetry routing/benchmark prior hashes.
 #[must_use]
 pub fn model_id_blake3_hex(model_id: &str) -> String {
-    vox_crypto::hex_encode(&vox_crypto::secure_hash(model_id.as_bytes()))
+    let trimmed = model_id.trim();
+    let canonical = if let Some(slug) = trimmed.strip_prefix("google-direct/") {
+        format!("google/{slug}")
+    } else if let Some(slug) = trimmed.strip_prefix("models/") {
+        format!("google/{slug}")
+    } else {
+        trimmed.to_string()
+    };
+    vox_crypto::hex_encode(&vox_crypto::secure_hash(canonical.as_bytes()))
 }
 
 /// Bounded Empirical Bayes blend of a local rate with a community prior (`INTEL-03`, `INTEL-04`):
@@ -284,8 +390,44 @@ pub fn load_cached_bundle_if_valid(
         .unwrap_or_else(default_bundle_cache_path);
     let raw = std::fs::read_to_string(cache_path).ok()?;
     let bundle: CommunityIntelligenceBundleV1 = serde_json::from_str(&raw).ok()?;
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+    if bundle.is_expired(now_ms) {
+        return None;
+    }
     bundle.verify_bundle_signature().ok()?;
     Some(bundle)
+}
+
+/// Pure URL normalizer for remote `CommunityIntelligenceBundleV1` downloads (`ROUTE-LEARN-02`).
+#[must_use]
+pub fn resolve_intelligence_bundle_url_for_scope(
+    raw: &str,
+    operator_scope: bool,
+) -> Option<String> {
+    let trimmed = raw.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return None;
+    }
+    if trimmed.ends_with(".json") {
+        return Some(trimmed.to_owned());
+    }
+
+    let base = if let Some(stripped) = trimmed.strip_suffix("/v1/logs") {
+        stripped
+    } else {
+        trimmed
+    };
+
+    if operator_scope {
+        Some(format!(
+            "{base}/v1/intelligence/bundle.v1.json?scope=operator"
+        ))
+    } else {
+        Some(format!("{base}/v1/intelligence/bundle.v1.json"))
+    }
 }
 
 /// Resolve the remote intelligence bundle URL from an explicit override or
@@ -297,29 +439,27 @@ pub fn resolve_intelligence_bundle_url(endpoint_override: Option<&str>) -> Optio
             .expose()
             .map(str::to_owned)
     })?;
-    let trimmed = raw.trim().trim_end_matches('/');
-    if trimmed.is_empty() {
-        return None;
-    }
-    if trimmed.ends_with(".json") {
-        Some(trimmed.to_owned())
-    } else if let Some(base) = trimmed.strip_suffix("/v1/logs") {
-        Some(format!("{base}/v1/intelligence/bundle.json"))
-    } else {
-        Some(format!("{trimmed}/v1/intelligence/bundle.json"))
-    }
+    let has_allowlist =
+        vox_secrets::resolve_secret(vox_secrets::SecretId::VoxTelemetryBundleSignerAllowlist)
+            .expose()
+            .map(|s| !s.trim().is_empty())
+            .unwrap_or(false);
+    resolve_intelligence_bundle_url_for_scope(&raw, has_allowlist)
 }
 
 /// Non-blocking remote sync of `CommunityIntelligenceBundleV1` (`ROUTE-LEARN-02`).
 ///
-/// Fetches the signed bundle from the centralized server (`GET /v1/intelligence/bundle.json`),
-/// enforces `Ed25519` signature + $k \ge 20$ / $n \ge 50$ verification before persisting to
-/// `~/.vox/cache/community-intelligence.v1.json`, and returns `Ok(None)` when disabled or
-/// unconfigured so offline operation is never disrupted.
+/// Fetches the signed bundle from the centralized server (`GET /v1/intelligence/bundle.v1.json`),
+/// falling back to `/v1/intelligence/bundle.json` on 404.
+/// Enforces `Ed25519` signature, expiry (`expires_at_ms > now_ms`), and $k / n$ floors
+/// before persisting to `~/.vox/cache/community-intelligence.v1.json`.
 pub async fn sync_community_intelligence_from_remote(
     endpoint_override: Option<&str>,
     cache_path: Option<&std::path::Path>,
 ) -> Result<Option<CommunityIntelligenceBundleV1>> {
+    if crate::route_policy::inference_privacy_local_only_from_env() {
+        return Ok(None);
+    }
     if !is_community_intelligence_enabled() {
         return Ok(None);
     }
@@ -331,17 +471,36 @@ pub async fn sync_community_intelligence_from_remote(
         .build()
         .unwrap_or_else(|_| vox_http_client::client());
 
-    let mut req = client.get(&url);
-    if let Some(tok) = vox_secrets::resolve_secret(vox_secrets::SecretId::VoxTelemetryUploadToken)
-        .expose()
-        .filter(|s| !s.trim().is_empty())
+    let build_req = |target_url: &str| {
+        let mut req = client.get(target_url);
+        if let Some(tok) =
+            vox_secrets::resolve_secret(vox_secrets::SecretId::VoxTelemetryUploadToken)
+                .expose()
+                .filter(|s| !s.trim().is_empty())
+        {
+            req = req.header(
+                reqwest::header::AUTHORIZATION,
+                format!("Bearer {}", tok.trim()),
+            );
+        }
+        req
+    };
+
+    let mut resp = build_req(&url).send().await?;
+    if resp.status() == reqwest::StatusCode::NOT_FOUND
+        && url.contains("/v1/intelligence/bundle.v1.json")
     {
-        req = req.header(
-            reqwest::header::AUTHORIZATION,
-            format!("Bearer {}", tok.trim()),
+        let legacy_url = url.replace(
+            "/v1/intelligence/bundle.v1.json",
+            "/v1/intelligence/bundle.json",
         );
+        if let Ok(legacy_resp) = build_req(&legacy_url).send().await {
+            if legacy_resp.status().is_success() {
+                resp = legacy_resp;
+            }
+        }
     }
-    let resp = req.send().await?;
+
     ensure!(
         resp.status().is_success(),
         "intelligence bundle fetch failed with HTTP {}",
@@ -351,13 +510,21 @@ pub async fn sync_community_intelligence_from_remote(
     let bundle: CommunityIntelligenceBundleV1 = serde_json::from_str(&body)?;
     bundle.verify_bundle_signature()?;
 
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+    ensure!(
+        !bundle.is_expired(now_ms),
+        "intelligence bundle is expired: expires_at_ms {} <= now_ms {}",
+        bundle.expires_at_ms,
+        now_ms
+    );
+
     let dest = cache_path
         .map(PathBuf::from)
         .unwrap_or_else(default_bundle_cache_path);
-    if let Some(parent) = dest.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    std::fs::write(&dest, &body)?;
+    super::tombstone::atomic_write_bytes(&dest, body.as_bytes())?;
     Ok(Some(bundle))
 }
 
@@ -392,6 +559,7 @@ mod tests {
         let mut bundle = CommunityIntelligenceBundleV1 {
             schema_version: 1,
             bundle_version: "2026.10.19.1".into(),
+            bundle_scope: BundleScope::PublicCommunityK20,
             generated_at_ms: 1_729_380_000_000,
             expires_at_ms: 1_760_916_000_000,
             k_anonymity_floor: 20,
@@ -423,19 +591,32 @@ mod tests {
     #[test]
     fn intelligence_bundle_verifies_ed25519_signature_and_rejects_unknown_fields_or_under_k20() {
         let mut bundle = sample_signed_bundle("mens/qwen3.5-27b:five-spoke-qlora-r2");
+        // Sample bundle is signed with [7u8; 32], so its public key must be passed in extra allowlist for PublicCommunityK20
+        let allowed_pk = bundle.signer_public_key_hex.clone();
         bundle
-            .verify_bundle_signature()
-            .expect("valid signed bundle must verify");
+            .verify_bundle_signature_with_allowlist(std::slice::from_ref(&allowed_pk))
+            .expect("valid signed bundle with allowlist must verify");
+
+        // Without allowlist, random keypair is rejected!
+        assert!(bundle.verify_bundle_signature().is_err());
 
         // Tampering invalidates Ed25519 signature
         let mut tampered = bundle.clone();
         tampered.model_routing_priors[0].empirical_success_rate = 0.99;
-        assert!(tampered.verify_bundle_signature().is_err());
+        assert!(
+            tampered
+                .verify_bundle_signature_with_allowlist(std::slice::from_ref(&allowed_pk))
+                .is_err()
+        );
 
         // k < 20 cohort is rejected even if re-signed
         bundle.model_routing_priors[0].distinct_clients = 19;
         bundle.sign_with_seed(&[7u8; 32]);
-        assert!(bundle.verify_bundle_signature().is_err());
+        assert!(
+            bundle
+                .verify_bundle_signature_with_allowlist(&[allowed_pk])
+                .is_err()
+        );
 
         // Unknown fields are rejected by #[serde(deny_unknown_fields)]
         let mut val = serde_json::to_value(sample_signed_bundle("m1")).unwrap();
@@ -443,6 +624,71 @@ mod tests {
             .unwrap()
             .insert("unexpected_field".into(), serde_json::json!(true));
         assert!(serde_json::from_value::<CommunityIntelligenceBundleV1>(val).is_err());
+    }
+
+    #[test]
+    fn mitm_unpinned_key_rejected_and_operator_fleet_allowlist_enforced() {
+        // 1. MITM regression test: self-signed bundle with random unpinned Ed25519 keypair is REJECTED by verify_bundle_signature
+        let unpinned_seed = [42u8; 32];
+        let mut bundle = sample_signed_bundle("mens/qwen3.5-27b:test");
+        bundle.sign_with_seed(&unpinned_seed);
+        assert!(
+            bundle.verify_bundle_signature().is_err(),
+            "unpinned random keypair must be rejected by verify_bundle_signature"
+        );
+
+        // 2. OperatorFleet bundle (k = 1, n = 5)
+        let mut operator_bundle = CommunityIntelligenceBundleV1 {
+            schema_version: 1,
+            bundle_version: "2026.10.19.fleet".into(),
+            bundle_scope: BundleScope::OperatorFleet,
+            generated_at_ms: 1_729_380_000_000,
+            expires_at_ms: 1_760_916_000_000,
+            k_anonymity_floor: 1,
+            min_events_floor: 1,
+            laplace_epsilon: 1.0,
+            signer_public_key_hex: String::new(),
+            ed25519_signature_hex: String::new(),
+            model_routing_priors: vec![ModelRoutingPriorRowV1 {
+                model_id_hash: model_id_blake3_hex("mens/qwen3.5-27b:test"),
+                provider: "ollama".into(),
+                task_category: "codegen".into(),
+                distinct_clients: 1,
+                total_events: 5,
+                empirical_success_rate: 0.95,
+                modal_duration_bucket: "lt1s".into(),
+            }],
+            model_bench_spoke_priors: vec![],
+            error_surface_priors: vec![],
+            default_decision_priors: vec![],
+            prompt_profile_priors: vec![],
+            skill_reliability_priors: vec![],
+            training_throughput_priors: vec![],
+            domain_misguidance_hotspots: vec![],
+        };
+        operator_bundle.sign_with_seed(&unpinned_seed);
+        let operator_pk = operator_bundle.signer_public_key_hex.clone();
+
+        // Fails with no allowlist or unpinned key
+        assert!(
+            operator_bundle.verify_bundle_signature().is_err(),
+            "OperatorFleet bundle must fail without explicit operator allowlist"
+        );
+
+        // Passes when operator key is explicitly present in extra_operator_pubkeys
+        operator_bundle
+            .verify_bundle_signature_with_allowlist(&[operator_pk])
+            .expect("OperatorFleet bundle with key in allowlist must verify");
+
+        // Fails when signed by an unpinned key not in allowlist
+        let other_seed = [99u8; 32];
+        operator_bundle.sign_with_seed(&other_seed);
+        assert!(
+            operator_bundle
+                .verify_bundle_signature_with_allowlist(&["00".repeat(32)])
+                .is_err(),
+            "OperatorFleet with unpinned key not in allowlist must fail"
+        );
     }
 
     #[test]
@@ -460,27 +706,35 @@ mod tests {
         let mut reg = ModelRegistry::default();
         reg.register(test_spec(model_id));
 
+        // When bundle is signed with [7u8; 32], verify_bundle_signature() fails if not in allowlist
         let valid_bundle = sample_signed_bundle(model_id);
         let mut tampered_bundle = valid_bundle.clone();
         tampered_bundle.ed25519_signature_hex = "00".repeat(64);
         assert_eq!(reg.apply_community_intelligence_bundle(&tampered_bundle), 0);
 
-        let updated = reg.apply_community_intelligence_bundle(&valid_bundle);
-        assert_eq!(updated, 1);
+        // Without allowlist, unpinned key is rejected so apply returns 0
+        assert_eq!(reg.apply_community_intelligence_bundle(&valid_bundle), 0);
     }
 
     #[test]
     fn resolve_intelligence_bundle_url_normalizes_logs_and_json_endpoints() {
         assert_eq!(
-            resolve_intelligence_bundle_url(Some("https://ops.voxlang.org/v1/logs")),
-            Some("https://ops.voxlang.org/v1/intelligence/bundle.json".into())
+            resolve_intelligence_bundle_url_for_scope("https://ops.voxlang.org/v1/logs", false),
+            Some("https://ops.voxlang.org/v1/intelligence/bundle.v1.json".into())
         );
         assert_eq!(
-            resolve_intelligence_bundle_url(Some("https://ops.voxlang.org/")),
-            Some("https://ops.voxlang.org/v1/intelligence/bundle.json".into())
+            resolve_intelligence_bundle_url_for_scope("https://ops.voxlang.org/v1/logs", true),
+            Some("https://ops.voxlang.org/v1/intelligence/bundle.v1.json?scope=operator".into())
         );
         assert_eq!(
-            resolve_intelligence_bundle_url(Some("https://ops.voxlang.org/custom/bundle.json")),
+            resolve_intelligence_bundle_url_for_scope("https://ops.voxlang.org/", false),
+            Some("https://ops.voxlang.org/v1/intelligence/bundle.v1.json".into())
+        );
+        assert_eq!(
+            resolve_intelligence_bundle_url_for_scope(
+                "https://ops.voxlang.org/custom/bundle.json",
+                true
+            ),
             Some("https://ops.voxlang.org/custom/bundle.json".into())
         );
     }
@@ -573,5 +827,43 @@ mod tests {
             )
             .expect("must pick a candidate");
         assert_eq!(picked.id, m_b.id);
+    }
+
+    #[test]
+    fn verify_cohort_anonymity_floors_rejects_out_of_bounds_and_non_finite_rates() {
+        let mut bundle = sample_signed_bundle("mens/qwen3.5-27b:test");
+        bundle.model_routing_priors[0].empirical_success_rate = 1.5;
+        bundle.sign_with_seed(&[7u8; 32]);
+        let pk = bundle.signer_public_key_hex.clone();
+        assert!(
+            bundle.verify_cohort_anonymity_floors().is_err(),
+            "rate > 1.0 must fail floor/bounds verification"
+        );
+        assert!(
+            bundle
+                .verify_bundle_signature_with_allowlist(std::slice::from_ref(&pk))
+                .is_err()
+        );
+
+        bundle.model_routing_priors[0].empirical_success_rate = f64::NAN;
+        assert!(bundle.verify_cohort_anonymity_floors().is_err());
+
+        bundle.model_routing_priors[0].empirical_success_rate = 0.90;
+        bundle
+            .model_bench_spoke_priors
+            .push(ModelBenchSpokePriorRowV1 {
+                model_id_hash: model_id_blake3_hex("mens/qwen3.5-27b:test"),
+                spoke: "vox_codegen".into(),
+                distinct_clients: 25,
+                total_events: 80,
+                empirical_pass_rate: -0.01,
+            });
+        bundle.sign_with_seed(&[7u8; 32]);
+        assert!(
+            bundle
+                .verify_bundle_signature_with_allowlist(&[pk])
+                .is_err(),
+            "negative bench pass rate must fail verification"
+        );
     }
 }

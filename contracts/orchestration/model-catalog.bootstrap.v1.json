@@ -74,8 +74,8 @@
     "supported_parameters": []
   },
   {
-    "id": "google/gemini-2.0-flash-lite",
-    "canonical_slug": "google/gemini-flash-lite",
+    "id": "google/gemini-3.5-flash-lite",
+    "canonical_slug": "google/gemini-3.5-flash-lite",
     "provider": "google",
     "provider_type": "google_direct",
     "max_tokens": 1000000,
@@ -89,12 +89,15 @@
     ],
     "capabilities": {
       "tier": "free",
-      "supports_json": false,
-      "supports_vision": false,
+      "supports_json": true,
+      "supports_vision": true,
       "supports_native_tools": true,
       "max_context": 1048576
     },
-    "supported_parameters": []
+    "supported_parameters": [
+      "tools",
+      "response_format"
+    ]
   },
   {
     "id": "meta-llama/llama-4-maverick",
@@ -432,6 +435,78 @@
     "_note": "80.6% SWE-bench Verified. Leads ARC-AGI-2 abstract reasoning and GPQA at 94.3%. Primary research alias as of 2026-05-15."
   },
   {
+    "id": "google/gemini-4-carbon",
+    "canonical_slug": "google/gemini-4-carbon",
+    "provider": "openrouter",
+    "provider_type": "open_router",
+    "max_tokens": 1048576,
+    "cost_per_1k": 0.015,
+    "cost_per_1k_input": 0.0025,
+    "cost_per_1k_output": 0.015,
+    "is_free": false,
+    "strengths": [
+      "research",
+      "logic",
+      "planning",
+      "visus",
+      "long_context",
+      "codegen",
+      "review"
+    ],
+    "capabilities": {
+      "tier": "elite",
+      "supports_json": true,
+      "supports_vision": true,
+      "supports_native_tools": true,
+      "supports_reasoning": true,
+      "max_context": 1048576
+    },
+    "supported_parameters": [
+      "tools",
+      "tool_choice",
+      "response_format",
+      "thinking",
+      "reasoning"
+    ],
+    "_note": "Dec 2026 live Gemini 4 Pro flagship (replaces retired gemini-4-argon and gemini-2.5-pro). Current target of ~google/gemini-pro-latest."
+  },
+  {
+    "id": "google/gemini-4-neon",
+    "canonical_slug": "google/gemini-4-neon",
+    "provider": "openrouter",
+    "provider_type": "open_router",
+    "max_tokens": 1048576,
+    "cost_per_1k": 0.003,
+    "cost_per_1k_input": 0.0005,
+    "cost_per_1k_output": 0.003,
+    "is_free": false,
+    "strengths": [
+      "research",
+      "generalist",
+      "codegen",
+      "visus",
+      "vision",
+      "long_context",
+      "inter_agent"
+    ],
+    "capabilities": {
+      "tier": "fast",
+      "supports_json": true,
+      "supports_vision": true,
+      "supports_native_tools": true,
+      "supports_reasoning": true,
+      "max_context": 1048576
+    },
+    "supported_parameters": [
+      "tools",
+      "tool_choice",
+      "response_format",
+      "thinking",
+      "reasoning"
+    ],
+    "_note": "Dec 2026 live Gemini 4 Flash-class multimodal endpoint (codename neon, canonical family google/gemini-flash)."
+  },
+  {
     "id": "google/gemini-3-flash",
     "canonical_slug": "google/gemini-3-flash",
     "provider": "google_direct",
@@ -687,12 +762,12 @@
     "_note": "35B-A3B sparse MoE (3B active, SWE-bench Verified 73.4). Apache 2.0. Primary +32B low-latency MoE sidecar target."
   },
   {
-    "id": "anthropic/claude-3-7-sonnet",
-    "canonical_slug": "anthropic/claude-3-7-sonnet",
+    "id": "anthropic/claude-sonnet-5.5",
+    "canonical_slug": "anthropic/claude-sonnet-5.5",
     "provider": "openrouter",
     "provider_type": "open_router",
     "max_tokens": 200000,
-    "cost_per_1k": 0.009,
+    "cost_per_1k": 0.015,
     "cost_per_1k_input": 0.003,
     "cost_per_1k_output": 0.015,
     "is_free": false,
@@ -749,14 +824,14 @@
     "supported_parameters": ["tools", "tool_choice", "response_format"]
   },
   {
-    "id": "google/gemini-2.0-flash",
-    "canonical_slug": "google/gemini-2.0-flash",
+    "id": "google/gemini-3.8-flash",
+    "canonical_slug": "google/gemini-3.8-flash",
     "provider": "openrouter",
     "provider_type": "open_router",
     "max_tokens": 1048576,
-    "cost_per_1k": 0.00025,
-    "cost_per_1k_input": 0.0001,
-    "cost_per_1k_output": 0.0004,
+    "cost_per_1k": 0.00125,
+    "cost_per_1k_input": 0.00025,
+    "cost_per_1k_output": 0.00125,
     "is_free": false,
     "strengths": ["research", "inter_agent", "long_context", "vision", "codegen", "visus"],
     "capabilities": {
@@ -764,9 +839,10 @@
       "supports_json": true,
       "supports_vision": true,
       "supports_native_tools": true,
+      "supports_reasoning": true,
       "max_context": 1048576
     },
-    "supported_parameters": ["tools", "tool_choice", "response_format"]
+    "supported_parameters": ["tools", "tool_choice", "response_format", "thinking", "reasoning"]
   },
   {
     "id": "openai/gpt-4o-mini",

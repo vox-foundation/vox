@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import type { MeshNode } from '../Mesh/MeshView';
 import { RomanWaxSealBadge } from '../../ui/RomanSurfaceHeader';
+import { VoxSelect } from '../../ui/Select';
 
 export type ProbeKey = 'status' | 'registry';
 export type ProbeState =
@@ -48,10 +49,25 @@ export function parseOverlayFacts(
 export function PeerAttestationInspector({
   inspectedNode,
   probes,
+  probing = false,
+  onProbePeer,
+  onToggleTrust,
+  onPinPeerModel,
 }: {
   inspectedNode: MeshNode | null;
   probes: Partial<Record<ProbeKey, ProbeState>>;
+  probing?: boolean;
+  onProbePeer?: (nodeId: string) => void;
+  onToggleTrust?: (node: MeshNode) => void;
+  onPinPeerModel?: (nodeId: string, modelId: string) => void;
 }) {
+  const [pinnedModel, setPinnedModel] = useState('');
+  const advertised = inspectedNode?.advertised_models ?? [];
+  const effectivePinnedModel =
+    pinnedModel && advertised.includes(pinnedModel) ? pinnedModel : (advertised[0] ?? '');
+  useEffect(() => {
+    setPinnedModel('');
+  }, [inspectedNode?.id]);
   const statusFacts = parseOverlayFacts(probes.status, 'Overlay');
   const registryFacts = parseOverlayFacts(probes.registry, 'Snapshot');
   return (
@@ -110,6 +126,55 @@ export function PeerAttestationInspector({
               )}
             </div>
           </div>
+          {(onProbePeer || onToggleTrust || onPinPeerModel) && (
+            <div className="flex flex-wrap items-center gap-2 rounded-md border border-border-subtle bg-bg-surface p-2">
+              {onProbePeer && (
+                <button
+                  type="button"
+                  disabled={probing}
+                  onClick={() => onProbePeer(inspectedNode.id)}
+                  className="rounded-md border border-border-subtle px-2.5 py-1 text-[11px] text-text-primary hover:bg-overlay-subtle disabled:opacity-50"
+                >
+                  Probe Peer
+                </button>
+              )}
+              {onToggleTrust && (
+                <button
+                  type="button"
+                  onClick={() => onToggleTrust(inspectedNode)}
+                  className="rounded-md border border-border-subtle px-2.5 py-1 text-[11px] text-text-primary hover:bg-overlay-subtle"
+                >
+                  {inspectedNode.trust_tier === 'verified' || inspectedNode.trust_tier === 'trusted'
+                    ? 'Revoke Trust'
+                    : 'Trust Peer'}
+                </button>
+              )}
+              {onPinPeerModel &&
+                advertised.length > 0 && (
+                  <div className="flex items-center gap-1.5 ml-auto">
+                    <VoxSelect
+                      size="xs"
+                      aria-label="Pin peer model"
+                      value={effectivePinnedModel}
+                      onValueChange={setPinnedModel}
+                      options={advertised.map((m) => ({
+                        value: m,
+                        label: m,
+                      }))}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onPinPeerModel(inspectedNode.id, effectivePinnedModel)
+                      }
+                      className="rounded-md border border-border-subtle px-2 py-1 text-[11px] text-text-primary hover:bg-overlay-subtle"
+                    >
+                      Pin Model
+                    </button>
+                  </div>
+                )}
+            </div>
+          )}
         </div>
       ) : (
         <div className="rounded-lg border border-dashed border-border-subtle bg-bg-surface/60 p-4 text-xs text-text-muted">

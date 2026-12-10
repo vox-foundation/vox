@@ -80,6 +80,8 @@ pub enum ChatRouteBackend {
     CascadeFallback,
     /// Vox-trained MENS checkpoint at 127.0.0.1:11434 (custom wire protocol).
     VoxLocal,
+    /// Apple Silicon oMLX server at 127.0.0.1:8000/v1 (OpenAI/Anthropic compat + tiered prefix KV cache).
+    OmlxLocal,
 }
 
 /// Resolved high-level route before HTTP client configuration.
@@ -134,6 +136,7 @@ pub fn backend_telemetry_labels(backend: ChatRouteBackend) -> (&'static str, &'s
         ChatRouteBackend::PopuliMesh => ("mens", "populi_mesh"),
         ChatRouteBackend::CascadeFallback => ("custom", "cascade"),
         ChatRouteBackend::VoxLocal => ("vox", "local"),
+        ChatRouteBackend::OmlxLocal => ("omlx", "local"),
     }
 }
 

@@ -248,6 +248,7 @@ fn format_pricing_source(source: &PricingSource) -> String {
         PricingSource::Bootstrap => "bootstrap".dimmed().to_string(),
         PricingSource::OpenRouter => "openrouter".cyan().to_string(),
         PricingSource::AnthropicDirect => "anthropic-api".cyan().to_string(),
+        PricingSource::GoogleDirect => "google-api".cyan().to_string(),
         PricingSource::LiteLLM => "litellm".blue().to_string(),
         PricingSource::UserConfig => "user-config".magenta().to_string(),
         PricingSource::Telemetry => "telemetry".green().to_string(),

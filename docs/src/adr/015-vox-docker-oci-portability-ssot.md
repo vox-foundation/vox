@@ -2,7 +2,9 @@
 title: "ADR 015: Vox Docker/OCI portability SSOT"
 description: "Formalizes Docker/OCI-backed application portability, layered SSOT boundaries, and the rule against a portability god object."
 category: "Architecture Decisions (ADRs)"
-training_eligible: true
+status: "legacy"
+superseded_by: "docs/src/reference/vox-portability-ssot.md"
+training_eligible: false
 
 schema_type: "TechArticle"
 ---

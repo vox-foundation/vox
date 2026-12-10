@@ -1525,6 +1525,7 @@ mod local_compat_b07_planner_tests {
                 qlora_proxy_max_layers: None,
                 qlora_ce_last_k: 1,
                 curriculum_schedule: None,
+                ..ExecSpec::default()
             },
             artifact: ArtifactSpec::default(),
         }

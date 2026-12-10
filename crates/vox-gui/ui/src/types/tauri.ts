@@ -146,6 +146,7 @@ export interface PostureAuditDto {
   grounding_check_enabled?: boolean | null;
   research_mode?: string | null;
   domain_mode?: string | null;
+  classified_spoke?: string | null;
   hydrated_from_session_posture: boolean;
 }
 
@@ -178,6 +179,10 @@ export interface ChatPayload {
   oversight_level?: OversightLevelId | null;
   /** Session-pinned @kb context scope from the Loquela composer. */
   kb_scope?: KbScopeMode | null;
+  /** Chat In-Place CV Flywheel mode override (`off|auto|dom|vlm|deep_audit`). */
+  cv_mode?: 'off' | 'auto' | 'dom' | 'vlm' | 'deep_audit' | string | null;
+  /** Chat In-Place CV Flywheel pass budget (`0..=5`). */
+  cv_max_passes?: number | null;
   /** Explicit model pick for this submit; maps to the model_override enqueue hint. */
   model_override?: string | null;
   /**

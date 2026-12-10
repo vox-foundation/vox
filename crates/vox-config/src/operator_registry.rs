@@ -12,6 +12,135 @@ pub enum ConfigClass {
     CiGate,
 }
 
+/// Local model keep-alive residency policy (`VOX_LOCAL_KEEP_ALIVE`).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum LocalKeepAlivePolicy {
+    /// Unload model runtime immediately upon release of the last client lease.
+    #[default]
+    UnloadOnLastLease,
+    /// Keep model resident for a specified duration after last release before evicting.
+    Duration(std::time::Duration),
+    /// Retain resident model in VRAM indefinitely until explicit shutdown/eviction.
+    Forever,
+}
+
+impl LocalKeepAlivePolicy {
+    /// Parse keep-alive policy from string (`"0"`, `"forever"`, `"5m"`, `"30m"`, etc.).
+    #[must_use]
+    pub fn parse_policy(raw: &str) -> Self {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() || trimmed == "0" || trimmed.eq_ignore_ascii_case("unload") {
+            return Self::UnloadOnLastLease;
+        }
+        if trimmed.eq_ignore_ascii_case("forever") || trimmed.eq_ignore_ascii_case("infinite") {
+            return Self::Forever;
+        }
+        // Try duration parse e.g. 5m, 30s, 1h, 300
+        if let Some(dur) = parse_keep_alive_duration(trimmed) {
+            Self::Duration(dur)
+        } else {
+            Self::UnloadOnLastLease
+        }
+    }
+}
+
+fn parse_keep_alive_duration(s: &str) -> Option<std::time::Duration> {
+    let lower = s.to_ascii_lowercase();
+    if let Some(num_str) = lower.strip_suffix("ms") {
+        num_str
+            .trim()
+            .parse::<u64>()
+            .ok()
+            .map(std::time::Duration::from_millis)
+    } else if let Some(num_str) = lower.strip_suffix('s') {
+        num_str
+            .trim()
+            .parse::<u64>()
+            .ok()
+            .map(std::time::Duration::from_secs)
+    } else if let Some(num_str) = lower.strip_suffix('m') {
+        num_str
+            .trim()
+            .parse::<u64>()
+            .ok()
+            .map(|m| std::time::Duration::from_secs(m * 60))
+    } else if let Some(num_str) = lower.strip_suffix('h') {
+        num_str
+            .trim()
+            .parse::<u64>()
+            .ok()
+            .map(|h| std::time::Duration::from_secs(h * 3600))
+    } else if let Ok(secs) = lower.trim().parse::<u64>() {
+        Some(std::time::Duration::from_secs(secs))
+    } else {
+        None
+    }
+}
+
+/// Preferred local inference backend (`VOX_LOCAL_PREFERRED_BACKEND`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LocalPreferredBackend {
+    #[default]
+    Auto,
+    MensServe,
+    Ollama,
+    Omlx,
+}
+
+impl LocalPreferredBackend {
+    #[must_use]
+    pub fn parse_backend(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "mens_serve" | "mens" | "vox_local" => Self::MensServe,
+            "ollama" => Self::Ollama,
+            "omlx" => Self::Omlx,
+            _ => Self::Auto,
+        }
+    }
+}
+
+/// Inference privacy mode (`VOX_INFERENCE_PRIVACY`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum InferencePrivacyMode {
+    #[default]
+    Any,
+    MeshOnly,
+    LocalOnly,
+}
+
+impl InferencePrivacyMode {
+    #[must_use]
+    pub fn parse_mode(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "local_only" | "local" => Self::LocalOnly,
+            "mesh_only" | "mesh" => Self::MeshOnly,
+            _ => Self::Any,
+        }
+    }
+}
+
+/// Cloud fallback policy (`VOX_CLOUD_FALLBACK_POLICY`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CloudFallbackPolicy {
+    #[default]
+    Auto,
+    FreeCloudFirst,
+    AskBeforeCloud,
+    Never,
+}
+
+impl CloudFallbackPolicy {
+    #[must_use]
+    pub fn parse_policy(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "free_cloud_first" | "free_first" => Self::FreeCloudFirst,
+            "ask_before_cloud" | "ask" => Self::AskBeforeCloud,
+            "never" => Self::Never,
+            _ => Self::Auto,
+        }
+    }
+}
+
 pub struct OperatorEnvSpec {
     pub name: &'static str,
     pub description: &'static str,

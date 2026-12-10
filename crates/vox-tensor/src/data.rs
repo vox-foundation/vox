@@ -10,6 +10,7 @@ pub struct SyntaxSpan {
     pub start: usize,
     pub end: usize,
     pub weight: f32,
+    #[serde(default)]
     pub kind: String,
 }
 
@@ -999,5 +1000,17 @@ mod semcov_wave4_tests {
             "at least one real supervised token expected"
         );
         assert_eq!(input_ids.len(), labels.len());
+    }
+
+    #[test]
+    fn training_pair_deserializes_syntax_span_without_kind() {
+        let raw = r#"{"prompt":"fix sq","response":"pub fn sq(x: i32) -> i32 { x * x }","syntax_spans":[{"start":7,"end":9,"weight":2.5}]}"#;
+        let pair: TrainingPair = serde_json::from_str(raw).expect("SyntaxSpan.kind must default");
+        let spans = pair.syntax_spans.expect("spans present");
+        assert_eq!(spans.len(), 1);
+        assert_eq!(spans[0].start, 7);
+        assert_eq!(spans[0].end, 9);
+        assert!((spans[0].weight - 2.5).abs() < 1e-5);
+        assert_eq!(spans[0].kind, "");
     }
 }

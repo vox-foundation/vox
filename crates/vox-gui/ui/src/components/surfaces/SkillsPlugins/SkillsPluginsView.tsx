@@ -3,8 +3,7 @@ import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import { invokeCmd } from '../../../transport';
 import { BentoCard, BentoGrid, BentoScrollRegion } from '../../ui/BentoGrid';
 import { Icon } from '../../ui/Icons';
-import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
-import { CommandWorkspaceNav } from '../../layout/CommandWorkspaceNav';
+import { SkillsPluginsVuvDeck } from '../../../generated/vuv/SkillsPluginsVuvDeck';
 import { mapDiscoveredSkills, type DiscoveredSkill } from './discovery';
 import { SkillDetailPanel, type SkillDetail } from './SkillDetailPanel';
 import type { Toast } from '../../../types/tauri';
@@ -262,64 +261,47 @@ export function SkillsPluginsView({ pushToast }: SkillsPluginsViewProps) {
   const installedTotal = skills.length + plugins.length;
   const activeDiscovered = discovered.filter((d) => d.installed).length;
 
-  const skillsGauges = [
-    {
-      label: 'Installed',
-      valueText: `${skills.length} Active`,
-      ratio: installedTotal > 0 ? skills.length / installedTotal : 0,
-      tone: 'gold' as const,
-      purpose: 'Installed agentskills.io and custom skill packages',
-      actionHint:
-        tab === 'installed' && installedFilter === 'skills'
-          ? 'Click to show both skills and plugins'
-          : 'Click to filter Installed tab to skills',
-      active: tab === 'installed' && installedFilter === 'skills',
-      onClick: () => {
-        setTab('installed');
-        setInstalledFilter((f) => (tab === 'installed' && f === 'skills' ? 'all' : 'skills'));
-      },
-    },
-    {
-      label: 'Plugins',
-      valueText: `${plugins.length} Active`,
-      ratio: installedTotal > 0 ? plugins.length / installedTotal : 0,
-      tone: 'emerald' as const,
-      purpose: 'Active compiled and script plugin extensions',
-      actionHint:
-        tab === 'installed' && installedFilter === 'plugins'
-          ? 'Click to show both skills and plugins'
-          : 'Click to filter Installed tab to plugins',
-      active: tab === 'installed' && installedFilter === 'plugins',
-      onClick: () => {
-        setTab('installed');
-        setInstalledFilter((f) => (tab === 'installed' && f === 'plugins' ? 'all' : 'plugins'));
-      },
-    },
-    {
-      label: 'Discovered',
-      valueText: `${discovered.length} Roots`,
-      ratio: discovered.length > 0 ? activeDiscovered / discovered.length : 0,
-      tone: 'gold' as const,
-      purpose: 'Active SKILL.md roots out of discovered workspace and user directories',
-      actionHint:
-        tab === 'discovered'
-          ? 'Click to return to Installed view'
-          : 'Click to open Discovered skills tab',
-      active: tab === 'discovered',
-      onClick: () => setTab((t) => (t === 'discovered' ? 'installed' : 'discovered')),
-    },
-  ];
-
   return (
     <div className="@container/surface flex min-h-0 min-w-0 flex-col gap-3.5">
-      <RomanSurfaceHeader
-        domainTag="COMMANDS · SKILLS & PLUGINS"
+      <SkillsPluginsVuvDeck
+        domain_tag="COMMANDS · SKILLS & PLUGINS"
         title="Skills & Plugins"
         subtitle="Browse, install, and manage agent skills and extensions."
-        waxSealBadge="LIVE"
-        icon={<Icon.puzzle className="size-5 text-[#F3E5AB]" />}
-        gauges={skillsGauges}
-        actions={<CommandWorkspaceNav activeView="skills" />}
+        wax_seal="LIVE"
+        skills_value={`${skills.length} Active`}
+        skills_ratio={installedTotal > 0 ? skills.length / installedTotal : 0}
+        skills_hint={
+          tab === 'installed' && installedFilter === 'skills'
+            ? 'Click to show both skills and plugins'
+            : 'Click to filter Installed tab to skills'
+        }
+        skills_active={tab === 'installed' && installedFilter === 'skills'}
+        plugins_value={`${plugins.length} Active`}
+        plugins_ratio={installedTotal > 0 ? plugins.length / installedTotal : 0}
+        plugins_hint={
+          tab === 'installed' && installedFilter === 'plugins'
+            ? 'Click to show both skills and plugins'
+            : 'Click to filter Installed tab to plugins'
+        }
+        plugins_active={tab === 'installed' && installedFilter === 'plugins'}
+        discovered_value={`${discovered.length} Roots`}
+        discovered_ratio={discovered.length > 0 ? activeDiscovered / discovered.length : 0}
+        discovered_hint={
+          tab === 'discovered'
+            ? 'Click to return to Installed view'
+            : 'Click to open Discovered skills tab'
+        }
+        discovered_active={tab === 'discovered'}
+        cli_command={`$ vox skill ${tab === 'discovered' ? 'discover' : 'list'}`}
+        on_filter_skills={() => {
+          setTab('installed');
+          setInstalledFilter((f) => (tab === 'installed' && f === 'skills' ? 'all' : 'skills'));
+        }}
+        on_filter_plugins={() => {
+          setTab('installed');
+          setInstalledFilter((f) => (tab === 'installed' && f === 'plugins' ? 'all' : 'plugins'));
+        }}
+        on_toggle_discovered={() => setTab((t) => (t === 'discovered' ? 'installed' : 'discovered'))}
       />
       <BentoGrid preset="hero">
         <BentoCard span={detail ? 'hero-main' : 'full'} className="vox-recessed-console-frame gap-3 rounded-[14px] p-3.5 @2xl/surface:p-4">

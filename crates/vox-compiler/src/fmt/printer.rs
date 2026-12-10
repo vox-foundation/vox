@@ -295,6 +295,9 @@ impl Printer {
 
     fn print_reactive_component(&mut self, r: &ReactiveComponentDecl) {
         self.write_indent();
+        if r.extern_module.is_some() {
+            self.out.push_str("extern ");
+        }
         self.out.push_str("component ");
         self.out.push_str(&r.name);
         self.out.push('(');
@@ -307,6 +310,12 @@ impl Printer {
                 self.out.push_str(": ");
                 self.print_type(ty);
             }
+        }
+        if let Some(module) = &r.extern_module {
+            self.out.push_str(") = \"");
+            self.out.push_str(module);
+            self.out.push_str("\"\n\n");
+            return;
         }
         self.out.push_str(") {\n");
         self.indent();

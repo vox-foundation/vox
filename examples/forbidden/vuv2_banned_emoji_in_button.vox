@@ -1,0 +1,5 @@
+// expect-error: vox/vuv/banned-glyph
+component Bad() {
+    state n: int = 0
+    view: button(on_click={n = n + 1}) { "🚀 Launch" }
+}

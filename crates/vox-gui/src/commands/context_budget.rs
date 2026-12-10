@@ -57,6 +57,10 @@ pub struct SessionChatPostureDto {
     pub grounding_check_enabled: Option<bool>,
     #[serde(default)]
     pub compaction_strategy: Option<String>,
+    #[serde(default)]
+    pub cv_mode: Option<String>,
+    #[serde(default)]
+    pub cv_max_passes: Option<u8>,
 }
 
 pub(crate) fn pins_pref_key(session_id: Option<&str>) -> String {
@@ -444,6 +448,8 @@ mod tests {
             kb_scope: Some("code".into()),
             grounding_check_enabled: Some(true),
             compaction_strategy: Some("conservative".into()),
+            cv_mode: Some("auto".into()),
+            cv_max_passes: Some(2),
         };
         let raw_json = serde_json::to_string(&posture).unwrap();
         let b = FakeBackend::new()

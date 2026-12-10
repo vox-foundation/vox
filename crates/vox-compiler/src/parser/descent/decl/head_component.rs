@@ -198,6 +198,7 @@ impl Parser {
             view,
             styles: vec![],
             layer: None,
+            extern_module: None,
             span: start.merge(self.span()),
         })
     }

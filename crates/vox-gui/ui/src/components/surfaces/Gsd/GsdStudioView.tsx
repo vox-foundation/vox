@@ -5,7 +5,7 @@ import { Button } from '../../ui/Button';
 import { StatusPill } from '../../ui/StatusPill';
 import type { StatusToneKind } from '../../../styles/tokens';
 import { EmptyState } from '../../ui/EmptyState';
-import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
+import { GsdStudioVuvDeck } from '../../../generated/vuv/GsdStudioVuvDeck';
 import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import type { Toast } from '../../../types/tauri';
 import { GsdDocumentsPane, type GsdDocumentHeader } from './GsdDocumentsPane';
@@ -185,6 +185,7 @@ export function GsdStudioView({
   const requirements = snapshot?.requirements ?? [];
   const documents = snapshot?.documents ?? [];
   const completedCount = phases.filter((p) => p.status === 'completed').length;
+  const openCount = Math.max(0, phases.length - completedCount);
   const activeMs = snapshot?.active_milestone;
   const displayedPhases = phases.filter((p) => {
     if (phaseFilter === 'completed') return p.status === 'completed';
@@ -321,62 +322,42 @@ export function GsdStudioView({
 
   return (
     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4 p-4" data-testid="gsd-studio-view">
-      <RomanSurfaceHeader
-        domainTag="AGENTS · GSD"
+      <GsdStudioVuvDeck
+        domain_tag="AGENTS · GSD"
         title="GSD Milestone & Phase Studio"
         subtitle={
           activeMs
             ? `${activeMs.milestone_id} · ${activeMs.title} (Phases ${activeMs.start_phase}–${activeMs.end_phase})`
             : 'No active .planning milestone found'
         }
-        gauges={[
-          {
-            label: 'Phases',
-            valueText: `${phases.length}`,
-            ratio: phases.length > 0 ? displayedPhases.length / phases.length : 0,
-            tone: 'gold',
-            purpose: 'Total milestone phases in .planning roadmap',
-            actionHint: 'Click to show all milestone phases',
-            active: phaseFilter === 'all' && phases.length > 0,
-            onClick: () => setPhaseFilter('all'),
-          },
-          {
-            label: 'Verified',
-            valueText: `${completedCount}/${phases.length}`,
-            ratio: phases.length > 0 ? completedCount / phases.length : 0,
-            tone: completedCount === phases.length && phases.length > 0 ? 'emerald' : 'gold',
-            purpose: 'Completed and verified roadmap phases',
-            actionHint: phaseFilter === 'completed' ? 'Click to show all phases' : 'Click to filter roadmap to completed phases',
-            active: phaseFilter === 'completed',
-            onClick: () => setPhaseFilter((f) => (f === 'completed' ? 'all' : 'completed')),
-          },
-          {
-            label: 'Active',
-            valueText: `${phases.length - completedCount}`,
-            ratio: phases.length > 0 ? (phases.length - completedCount) / phases.length : 0,
-            tone: 'gold',
-            purpose: 'Planned or executing phases awaiting verification',
-            actionHint: phaseFilter === 'pending' ? 'Click to show all phases' : 'Click to filter roadmap to pending phases',
-            active: phaseFilter === 'pending',
-            onClick: () => setPhaseFilter((f) => (f === 'pending' ? 'all' : 'pending')),
-          },
-        ]}
-        actions={
-          <div className="flex items-center gap-2">
-            <StatusPill tone={healthy ? 'pass' : 'warn'} size="sm" label={healthy ? 'Health OK' : 'Health Drift'} />
-            {onNavigate && (
-              <Button size="sm" variant="ghost" onClick={() => onNavigate('flow')}>Open Flow DAG</Button>
-            )}
-            <Button size="sm" variant="outline" onClick={() => void loadStatus()} disabled={loading}>Refresh</Button>
-          </div>
-        }
+        wax_seal={healthy ? 'HEALTH OK' : 'HEALTH DRIFT'}
+        milestone_value={activeMs ? activeMs.milestone_id : 'NONE'}
+        phases_value={`${completedCount}/${phases.length}`}
+        phases_ratio={phases.length > 0 ? completedCount / phases.length : 0}
+        open_value={`${openCount}`}
+        open_ratio={phases.length > 0 ? openCount / phases.length : 0}
+        pending_active={phaseFilter === 'pending'}
+        completed_active={phaseFilter === 'completed'}
+        cli_command={`$ vox gsd status${activeMs ? ` --milestone ${activeMs.milestone_id}` : ''}`}
+        on_filter_all={() => setPhaseFilter('all')}
+        on_filter_completed={() => setPhaseFilter((f) => (f === 'completed' ? 'all' : 'completed'))}
+        on_filter_pending={() => setPhaseFilter((f) => (f === 'pending' ? 'all' : 'pending'))}
       />
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <StatusPill tone={healthy ? 'pass' : 'warn'} size="sm" label={healthy ? 'Health OK' : 'Health Drift'} />
+        {onNavigate && (
+          <Button size="sm" variant="ghost" onClick={() => onNavigate('flow')}>Open Flow DAG</Button>
+        )}
+        <Button size="sm" variant="outline" onClick={() => void loadStatus()} disabled={loading}>Refresh</Button>
+      </div>
 
       <BentoGrid preset="hero">
         <BentoCard span="hero-main" className="gap-2">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <div className="text-[12px] font-semibold text-text-primary">Milestone Progress</div>
+              <div className="text-[12px] font-semibold text-text-primary">
+                {activeMs ? `Milestone Progress · ${activeMs.milestone_id} · ${activeMs.title}` : 'Milestone Progress'}
+              </div>
               <div className="text-[11px] text-text-muted">
                 {completedCount}/{phases.length} phases verified · Next recommended:{' '}
                 <code className="text-text-secondary">{snapshot?.next_recommended_skill || '/gsd-plan-phase'}</code>

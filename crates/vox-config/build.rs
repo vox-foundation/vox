@@ -3,17 +3,25 @@ use std::fmt::Write as _;
 const MODEL_DEFAULTS: &str = "../../contracts/orchestration/model-defaults.v1.yaml";
 
 fn main() {
-    println!("cargo:rerun-if-changed=../../contracts/orchestration/model-pins.v1.yaml");
-    println!("cargo:rerun-if-changed=../../contracts/orchestration/model-routing.v1.yaml");
-    println!("cargo:rerun-if-changed={MODEL_DEFAULTS}");
-    generate_model_defaults();
+    let manifest_dir =
+        std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    for rel in [
+        "../../contracts/orchestration/model-pins.v1.yaml",
+        "../../contracts/orchestration/model-routing.v1.yaml",
+        MODEL_DEFAULTS,
+    ] {
+        let abs = manifest_dir.join(rel);
+        let watched = abs.canonicalize().unwrap_or(abs);
+        println!("cargo:rerun-if-changed={}", watched.display());
+    }
+    generate_model_defaults(&manifest_dir.join(MODEL_DEFAULTS));
 }
 
 /// Task 14: generate `vox_config::model_defaults` consts from the single
 /// model-defaults contract, so a const context (registry rows, `pub const`
 /// fallbacks) still reads the contract rather than a hard-coded literal.
-fn generate_model_defaults() {
-    let raw = std::fs::read_to_string(MODEL_DEFAULTS).expect("read model-defaults.v1.yaml");
+fn generate_model_defaults(model_defaults_path: &std::path::Path) {
+    let raw = std::fs::read_to_string(model_defaults_path).expect("read model-defaults.v1.yaml");
     let doc: serde_yaml::Value = serde_yaml::from_str(&raw).expect("parse model-defaults.v1.yaml");
     let entries = doc["defaults"]
         .as_sequence()

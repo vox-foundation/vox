@@ -54,6 +54,7 @@ pub async fn directory(ep: &Endpoint, trust: &Arc<MeshTrust>) -> Vec<PeerEntry> 
                 vox,
                 task_kinds,
                 engines: _,
+                inference: _,
             } => Some(PeerEntry {
                 endpoint_id,
                 label,

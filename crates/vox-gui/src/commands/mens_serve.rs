@@ -482,17 +482,66 @@ fn build_serve_command(model: &str, port: u16) -> Command {
 #[tauri::command]
 pub async fn mens_serve_status(
     state: tauri::State<'_, std::sync::Arc<MensServeState>>,
+    daemon: tauri::State<'_, std::sync::Arc<super::daemon::PersistentDaemon>>,
 ) -> Result<MensServeStatusDto, String> {
+    if let Ok(addr) = daemon.ensure().await
+        && let Some(token) = daemon.token().await
+    {
+        let client = vox_orchestrator::orch_daemon::OrchDaemonClient::with_token(addr, token);
+        if let Ok(res) = client
+            .call("orch.local_model.status", serde_json::json!({}))
+            .await
+            && let Some(running) = res.get("running").and_then(|v| v.as_bool())
+        {
+            let port = res
+                .get("port")
+                .and_then(|v| v.as_u64())
+                .and_then(|p| u16::try_from(p).ok());
+            if running || !state.is_running() {
+                return Ok(MensServeStatusDto {
+                    running,
+                    port,
+                    default_port: default_port(),
+                });
+            }
+        }
+    }
     Ok(state.status())
 }
 
 #[tauri::command]
 pub async fn mens_serve_start(
     state: tauri::State<'_, std::sync::Arc<MensServeState>>,
+    daemon: tauri::State<'_, std::sync::Arc<super::daemon::PersistentDaemon>>,
     model: String,
     port: Option<u16>,
 ) -> Result<MensServeStatusDto, String> {
     let port = port.unwrap_or_else(default_port);
+    let _ = daemon.acquire_lease().await;
+    if let Ok(addr) = daemon.ensure().await
+        && let Some(token) = daemon.token().await
+    {
+        let client = vox_orchestrator::orch_daemon::OrchDaemonClient::with_token(addr, token);
+        if let Ok(res) = client
+            .call(
+                "orch.local_model.start",
+                serde_json::json!({ "model": model, "port": port }),
+            )
+            .await
+            && res.get("running").and_then(|v| v.as_bool()) == Some(true)
+        {
+            let bound_port = res
+                .get("port")
+                .and_then(|v| v.as_u64())
+                .and_then(|p| u16::try_from(p).ok())
+                .unwrap_or(port);
+            return Ok(MensServeStatusDto {
+                running: true,
+                port: Some(bound_port),
+                default_port: default_port(),
+            });
+        }
+    }
     state
         .start_with(port, move || build_serve_command(&model, port).spawn())
         .await?;
@@ -502,7 +551,16 @@ pub async fn mens_serve_start(
 #[tauri::command]
 pub async fn mens_serve_stop(
     state: tauri::State<'_, std::sync::Arc<MensServeState>>,
+    daemon: tauri::State<'_, std::sync::Arc<super::daemon::PersistentDaemon>>,
 ) -> Result<MensServeStatusDto, String> {
+    if let Ok(addr) = daemon.ensure().await
+        && let Some(token) = daemon.token().await
+    {
+        let client = vox_orchestrator::orch_daemon::OrchDaemonClient::with_token(addr, token);
+        let _ = client
+            .call("orch.local_model.stop", serde_json::json!({}))
+            .await;
+    }
     state.stop();
     Ok(state.status())
 }

@@ -21,9 +21,10 @@ use clap::Args;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use vox_corpus::corpus::rust_bench::extract_candidate_code;
-use vox_corpus::corpus::rust_v98_exec::bank::CuratedRustTask;
 use vox_corpus::corpus::rust_v98_exec::{
-    ExecVerifyOutcome, RUST_V98_SYSTEM_PROMPT, all_rust_v99_tasks, verify_standalone_rust_2024,
+    ExecRustCandidate, ExecVerifyOutcome, RUST_V98_SYSTEM_PROMPT, all_rust_v99_tasks,
+    all_rust_v113_candidates, verify_standalone_rust_2024,
+    verify_standalone_rust_2024_compile_only,
 };
 use vox_corpus::corpus::v7::decontaminate::DecontaminateThresholds;
 use vox_corpus::corpus::v7::{HeldoutFirewall, V7CorpusRow};
@@ -100,6 +101,24 @@ pub struct DistillRustRftArgs {
     /// and stamps `data_slice="anchor"` + `origin="rust_base_greedy_anchor_v103"`.
     #[arg(long, default_value_t = false)]
     pub anchors_only: bool,
+    /// Enable 1 leak-free compiler-diagnostic self-repair turn when Attempt 0 fails with
+    /// `ParseFail` or `CompileFail` (automatically disabled when `--anchors-only` is active).
+    #[arg(long, default_value_t = false)]
+    pub compiler_repair: bool,
+    /// Curated standalone Rust 2024 task bank (`v99` = 568 tasks, `v113` = 1,368 tasks).
+    #[arg(long, default_value = "v99")]
+    pub bank: String,
+}
+
+pub(crate) fn load_task_bank(bank: &str) -> Result<Vec<ExecRustCandidate>> {
+    match bank.trim() {
+        "v99" => Ok(all_rust_v99_tasks()
+            .iter()
+            .map(ExecRustCandidate::from)
+            .collect()),
+        "v113" => Ok(all_rust_v113_candidates()),
+        other => bail!("unknown --bank {other:?}; expected 'v99' or 'v113'"),
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -200,40 +219,105 @@ pub(crate) fn estimate_row_tokens(user_prompt: &str, response: &str) -> usize {
     (user_prompt.len() + response.len() + RUST_V98_SYSTEM_PROMPT.len()) / 4
 }
 
-/// Strip `///` outer doc comments and any top-level `#[cfg(test)] mod ... { ... }` test blocks
-/// from teacher Rust code so `verify_standalone_rust_2024` can append `task.test_code` without `E0428`.
+fn is_test_only_attr(trimmed_attr: &str) -> bool {
+    trimmed_attr.starts_with("#[cfg(test)]")
+        || trimmed_attr == "#[test]"
+        || trimmed_attr.starts_with("#[test]")
+}
+
+fn update_code_brace_depth(
+    line: &str,
+    saw_brace: &mut bool,
+    saw_semi_at_zero: &mut bool,
+    depth: &mut usize,
+) {
+    let stripped = vox_corpus::corpus::rust_bench::strip_comments_and_strings(line);
+    for b in stripped.bytes() {
+        match b {
+            b'{' => {
+                *saw_brace = true;
+                *depth += 1;
+            }
+            b'}' => {
+                *depth = depth.saturating_sub(1);
+            }
+            b';' if !*saw_brace && *depth == 0 => {
+                *saw_semi_at_zero = true;
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Strip `///` outer doc comments, top-level `#[cfg(test)]` items/modules (including semicolon
+/// items like `#[cfg(test)]\nuse super::*;`), and bare `#[test]` functions (including multi-attribute
+/// headers and functions containing `'{'` / `'}'` / `'"'` literals) from teacher Rust code so
+/// `verify_standalone_rust_2024` can append `task.test_code` without collisions.
 #[must_use]
 pub(crate) fn strip_cfg_test_and_doctests(code: &str) -> String {
-    let mut kept_lines = Vec::new();
-    let mut skipping_cfg_test = false;
-    let mut cfg_test_saw_brace = false;
-    let mut cfg_test_depth: usize = 0;
+    let mut kept_lines: Vec<&str> = Vec::new();
+    let mut pending_attrs: Vec<&str> = Vec::new();
+    let mut pending_has_test_attr = false;
+    let mut skipping_test_item = false;
+    let mut test_item_saw_brace = false;
+    let mut test_item_depth: usize = 0;
 
     for line in code.lines() {
         let trimmed = line.trim_start();
-        if !skipping_cfg_test && trimmed.starts_with("#[cfg(test)]") {
-            skipping_cfg_test = true;
-            cfg_test_saw_brace = false;
-            cfg_test_depth = 0;
-        }
-        if skipping_cfg_test {
-            for ch in line.chars() {
-                if ch == '{' {
-                    cfg_test_saw_brace = true;
-                    cfg_test_depth += 1;
-                } else if ch == '}' && cfg_test_depth > 0 {
-                    cfg_test_depth -= 1;
-                }
-            }
-            if cfg_test_saw_brace && cfg_test_depth == 0 {
-                skipping_cfg_test = false;
+        if skipping_test_item {
+            let mut saw_semi = false;
+            update_code_brace_depth(
+                line,
+                &mut test_item_saw_brace,
+                &mut saw_semi,
+                &mut test_item_depth,
+            );
+            if (test_item_saw_brace && test_item_depth == 0) || (!test_item_saw_brace && saw_semi) {
+                skipping_test_item = false;
             }
             continue;
         }
         if trimmed.starts_with("///") {
             continue;
         }
+        if trimmed.starts_with("#[") && !trimmed.starts_with("#![") {
+            if is_test_only_attr(trimmed) {
+                pending_has_test_attr = true;
+            }
+            pending_attrs.push(line.trim_end());
+            continue;
+        }
+        if !pending_attrs.is_empty() {
+            if trimmed.is_empty() {
+                pending_attrs.push("");
+                continue;
+            }
+            if pending_has_test_attr {
+                pending_attrs.clear();
+                pending_has_test_attr = false;
+                skipping_test_item = true;
+                test_item_saw_brace = false;
+                test_item_depth = 0;
+                let mut saw_semi = false;
+                update_code_brace_depth(
+                    line,
+                    &mut test_item_saw_brace,
+                    &mut saw_semi,
+                    &mut test_item_depth,
+                );
+                if (test_item_saw_brace && test_item_depth == 0)
+                    || (!test_item_saw_brace && saw_semi)
+                {
+                    skipping_test_item = false;
+                }
+                continue;
+            }
+            kept_lines.append(&mut pending_attrs);
+        }
         kept_lines.push(line.trim_end());
+    }
+    if !pending_attrs.is_empty() && !pending_has_test_attr {
+        kept_lines.append(&mut pending_attrs);
     }
     kept_lines.join("\n").trim().to_string()
 }
@@ -350,7 +434,7 @@ pub(crate) fn parse_rft_completion_with_opts(
 
 /// Build the `vox_dogfood_v1` JSON row ready for `train.jsonl`.
 pub(crate) fn build_rft_train_row(
-    task: &CuratedRustTask,
+    task: &ExecRustCandidate,
     teacher: &str,
     origin: &str,
     source: &str,
@@ -391,7 +475,7 @@ pub(crate) fn build_rft_train_row(
 /// Fail-closed firewall check over full normalized response AND extracted Rust code.
 pub(crate) fn row_hits_heldout_firewall(
     firewall: &HeldoutFirewall,
-    task: &CuratedRustTask,
+    task: &ExecRustCandidate,
     response_mode: &str,
     origin: &str,
     user_prompt: &str,
@@ -505,7 +589,7 @@ fn deterministic_task_seed(base_seed: u64, task_id: &str, attempt: usize) -> u64
 #[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn distill_single_task(
-    task: &CuratedRustTask,
+    task: &ExecRustCandidate,
     teacher: &str,
     attempts: usize,
     max_keep_tokens: usize,
@@ -565,7 +649,7 @@ fn attach_rejected_to_row(row: &mut Value, rej: &RejectedCandidate) {
 #[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn distill_single_task_with_opts(
-    task: &CuratedRustTask,
+    task: &ExecRustCandidate,
     teacher: &str,
     attempts: usize,
     max_keep_tokens: usize,
@@ -593,9 +677,34 @@ pub(crate) fn distill_single_task_with_opts(
     )
 }
 
+fn truncate_chars_clean(text: &str, max_chars: usize) -> String {
+    if text.chars().count() <= max_chars {
+        return text.to_string();
+    }
+    let mut out: String = text.chars().take(max_chars).collect();
+    out.push_str("\n... [truncated]");
+    out
+}
+
+fn format_compiler_repair_chatml(
+    user_prompt: &str,
+    prior_assistant_turn: &str,
+    repair_feedback: &str,
+) -> String {
+    let capped_prior = truncate_chars_clean(prior_assistant_turn, 2000);
+    format!(
+        "<|im_start|>system\n{RUST_V98_SYSTEM_PROMPT}<|im_end|>\n\
+         <|im_start|>user\n{user_prompt}<|im_end|>\n\
+         <|im_start|>assistant\n{capped_prior}<|im_end|>\n\
+         <|im_start|>user\n{repair_feedback}<|im_end|>\n\
+         <|im_start|>assistant\n"
+    )
+}
+
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn distill_single_task_core(
-    task: &CuratedRustTask,
+    task: &ExecRustCandidate,
     teacher: &str,
     attempts: usize,
     attempt_offset: usize,
@@ -609,6 +718,41 @@ pub(crate) fn distill_single_task_core(
     firewall: &HeldoutFirewall,
     mut sample_attempt: impl FnMut(usize, u64) -> Result<String>,
 ) -> Result<DistillCkptRecord> {
+    distill_single_task_core_with_repair(
+        task,
+        teacher,
+        attempts,
+        attempt_offset,
+        seed_rejected,
+        anchors_only,
+        false,
+        max_keep_tokens,
+        fallback_curated_direct,
+        require_thinking,
+        max_think_chars,
+        base_seed,
+        firewall,
+        |attempt_idx, attempt_seed, _prompt_override| sample_attempt(attempt_idx, attempt_seed),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn distill_single_task_core_with_repair(
+    task: &ExecRustCandidate,
+    teacher: &str,
+    attempts: usize,
+    attempt_offset: usize,
+    seed_rejected: Vec<RejectedCandidate>,
+    anchors_only: bool,
+    compiler_repair: bool,
+    max_keep_tokens: usize,
+    fallback_curated_direct: bool,
+    require_thinking: bool,
+    max_think_chars: Option<usize>,
+    base_seed: u64,
+    firewall: &HeldoutFirewall,
+    mut sample_attempt: impl FnMut(usize, u64, Option<&str>) -> Result<String>,
+) -> Result<DistillCkptRecord> {
     let effective_attempts = if anchors_only { 1 } else { attempts.max(1) };
     let effective_fallback = if anchors_only {
         false
@@ -616,19 +760,46 @@ pub(crate) fn distill_single_task_core(
         fallback_curated_direct
     };
     let effective_offset = if anchors_only { 0 } else { attempt_offset };
+    let effective_repair = compiler_repair && !anchors_only && effective_offset == 0;
 
-    let user_prompt = format_task_user_prompt(task.prompt, task.signature);
+    let user_prompt = format_task_user_prompt(&task.prompt, &task.signature);
+    if effective_repair
+        && let Some(hit) = row_hits_heldout_firewall(
+            firewall,
+            task,
+            "direct_code",
+            "rust_rft_repair_prompt_v115",
+            &user_prompt,
+            &task.signature,
+            &task.signature,
+        )
+    {
+        return Ok(DistillCkptRecord {
+            task_id: task.id.to_string(),
+            family: task.family.to_string(),
+            status: CkptStatus::DroppedFirewall,
+            response_mode: None,
+            attempts_tried: 0,
+            winning_attempt: None,
+            approx_tokens: None,
+            reason: Some(hit),
+            row: None,
+            rejected_attempts: seed_rejected,
+        });
+    }
+
     let mut best: Option<(usize, ParsedCandidate)> = None;
     let mut rejected_attempts = seed_rejected;
     let mut saw_tok_cap_pass = false;
     let mut last_reason: Option<String> = None;
     let mut attempts_tried = effective_offset;
+    let mut pending_repair_chatml: Option<String> = None;
 
     for local_idx in 0..effective_attempts {
         let attempt_idx = effective_offset + local_idx;
         attempts_tried += 1;
-        let attempt_seed = deterministic_task_seed(base_seed, task.id, attempt_idx);
-        let raw = sample_attempt(attempt_idx, attempt_seed)?;
+        let attempt_seed = deterministic_task_seed(base_seed, &task.id, attempt_idx);
+        let raw = sample_attempt(attempt_idx, attempt_seed, None)?;
 
         let parsed = match parse_rft_completion_with_opts(
             &raw,
@@ -639,6 +810,33 @@ pub(crate) fn distill_single_task_core(
         ) {
             Ok(c) => c,
             Err(reason) => {
+                if effective_repair && pending_repair_chatml.is_none() {
+                    let prior_clean = row_hits_heldout_firewall(
+                        firewall,
+                        task,
+                        "direct_code",
+                        "rust_rft_repair_raw0_v115",
+                        &user_prompt,
+                        &raw,
+                        &extract_candidate_code(&raw),
+                    )
+                    .is_none();
+                    let prior_body = if prior_clean {
+                        raw.as_str()
+                    } else {
+                        "// [previous output omitted]"
+                    };
+                    let feedback = format!(
+                        "Your previous output could not be parsed as a valid self-contained ```rust fenced solution ({reason}). \
+                         Output a complete, self-contained Rust 2024 implementation matching:\n```rust\n{}\n```",
+                        task.signature.trim()
+                    );
+                    pending_repair_chatml = Some(format_compiler_repair_chatml(
+                        &user_prompt,
+                        prior_body,
+                        &feedback,
+                    ));
+                }
                 last_reason = Some(reason);
                 continue;
             }
@@ -646,22 +844,62 @@ pub(crate) fn distill_single_task_core(
 
         let verify_outcome = verify_standalone_rust_2024(
             &parsed.code,
-            task.test_code,
+            &task.test_code,
             Duration::from_secs(20),
             Duration::from_secs(10),
         );
         if let Some((failure_class, err_msg)) = classify_exec_failure(&verify_outcome) {
-            if parsed.approx_tokens <= max_keep_tokens
-                && row_hits_heldout_firewall(
-                    firewall,
-                    task,
-                    parsed.response_mode,
-                    "rust_rft_rejected_v103",
-                    &user_prompt,
-                    &parsed.normalized_response,
-                    &parsed.code,
+            let parsed_passes_firewall = row_hits_heldout_firewall(
+                firewall,
+                task,
+                parsed.response_mode,
+                "rust_rft_rejected_v103",
+                &user_prompt,
+                &parsed.normalized_response,
+                &parsed.code,
+            )
+            .is_none();
+
+            if effective_repair
+                && pending_repair_chatml.is_none()
+                && matches!(
+                    verify_outcome,
+                    ExecVerifyOutcome::ParseFail(_) | ExecVerifyOutcome::CompileFail(_)
                 )
-                .is_none()
+            {
+                let standalone =
+                    verify_standalone_rust_2024_compile_only(&parsed.code, Duration::from_secs(20));
+                let repair_feedback = match standalone {
+                    ExecVerifyOutcome::CompileFail(diag) | ExecVerifyOutcome::ParseFail(diag) => {
+                        Some(format!(
+                            "Your previous Rust implementation failed to compile under `rustc --edition 2024`:\n```\n{diag}\n```\n\
+                             Fix the compiler error(s) and output a complete, self-contained Rust 2024 implementation matching:\n```rust\n{}\n```",
+                            task.signature.trim()
+                        ))
+                    }
+                    ExecVerifyOutcome::Passed { .. } => Some(format!(
+                        "Your previous Rust implementation compiled standalone, but did not match the exact required public item name, visibility, or type signature. \
+                         Output a complete, self-contained Rust 2024 implementation matching this exact signature:\n```rust\n{}\n```",
+                        task.signature.trim()
+                    )),
+                    ExecVerifyOutcome::ForbiddenApi(_) | ExecVerifyOutcome::TestFail(_) => None,
+                };
+                if let Some(feedback) = repair_feedback {
+                    let prior_body = if parsed_passes_firewall {
+                        format!("```rust\n{}\n```", parsed.code.trim())
+                    } else {
+                        "```rust\n// [previous attempt omitted]\n```".to_string()
+                    };
+                    pending_repair_chatml = Some(format_compiler_repair_chatml(
+                        &user_prompt,
+                        &prior_body,
+                        &feedback,
+                    ));
+                }
+            }
+
+            if parsed.approx_tokens <= max_keep_tokens
+                && parsed_passes_firewall
                 && !rejected_attempts
                     .iter()
                     .any(|r| r.normalized_response == parsed.normalized_response)
@@ -690,6 +928,62 @@ pub(crate) fn distill_single_task_core(
 
         best = Some((attempt_idx, parsed));
         break;
+    }
+
+    // Post-loop 1-turn compiler-diagnostic self-repair (`WARNING-04`):
+    // Runs only AFTER all `effective_attempts` single-turn attempts fail (never stealing a
+    // stochastic 1-turn slot), and normalizes repaired code into `direct_code` (`<think>\n\n</think>`)
+    // so single-turn training never supervises CoT prose referencing omitted turn-1 compiler diagnostics.
+    if best.is_none()
+        && effective_repair
+        && let Some(repair_prompt) = pending_repair_chatml.take()
+    {
+        let repair_attempt_idx = effective_offset + effective_attempts;
+        attempts_tried += 1;
+        let repair_seed = deterministic_task_seed(base_seed, &task.id, repair_attempt_idx);
+        let raw_repair = sample_attempt(repair_attempt_idx, repair_seed, Some(&repair_prompt))?;
+        match parse_rft_completion_with_opts(
+            &raw_repair,
+            &user_prompt,
+            usize::MAX,
+            false,
+            max_think_chars,
+        ) {
+            Ok(repaired) => {
+                let verify_outcome = verify_standalone_rust_2024(
+                    &repaired.code,
+                    &task.test_code,
+                    Duration::from_secs(20),
+                    Duration::from_secs(10),
+                );
+                if let Some((_fc, err_msg)) = classify_exec_failure(&verify_outcome) {
+                    last_reason = Some(err_msg.to_string());
+                } else {
+                    let clean_code = repaired.code.trim().to_string();
+                    let direct_resp = format!("<think>\n\n</think>\n\n```rust\n{clean_code}\n```");
+                    let direct_tokens = estimate_row_tokens(&user_prompt, &direct_resp);
+                    if direct_tokens > max_keep_tokens {
+                        saw_tok_cap_pass = true;
+                        last_reason = Some(format!(
+                            "repaired candidate exceeded max_keep_tokens (~{direct_tokens} > {max_keep_tokens})"
+                        ));
+                    } else {
+                        best = Some((
+                            repair_attempt_idx.max(1),
+                            ParsedCandidate {
+                                response_mode: "direct_code",
+                                normalized_response: direct_resp,
+                                code: clean_code,
+                                approx_tokens: direct_tokens,
+                            },
+                        ));
+                    }
+                }
+            }
+            Err(reason) => {
+                last_reason = Some(reason);
+            }
+        }
     }
 
     if let Some((winning_attempt, cand)) = best {
@@ -753,7 +1047,7 @@ pub(crate) fn distill_single_task_core(
         let impl_trimmed = task.impl_code.trim();
         let fallback_verify = verify_standalone_rust_2024(
             impl_trimmed,
-            task.test_code,
+            &task.test_code,
             Duration::from_secs(20),
             Duration::from_secs(10),
         );
@@ -835,7 +1129,7 @@ pub(crate) fn distill_single_task_core(
 /// Materialize `train.jsonl` + `provenance.json` deterministically from `ckpt_map` in `tasks` order.
 pub(crate) fn materialize_rft_outputs(
     args: &DistillRustRftArgs,
-    tasks: &[CuratedRustTask],
+    tasks: &[ExecRustCandidate],
     ckpt_map: &HashMap<String, DistillCkptRecord>,
     resumed_from_ckpt: usize,
 ) -> Result<DistillRustRftProvenance> {
@@ -857,10 +1151,10 @@ pub(crate) fn materialize_rft_outputs(
     let mut seen_ids = HashSet::new();
 
     for task in tasks {
-        let Some(rec) = ckpt_map.get(task.id) else {
+        let Some(rec) = ckpt_map.get(&task.id) else {
             continue;
         };
-        if !seen_ids.insert(task.id) {
+        if !seen_ids.insert(task.id.as_str()) {
             continue;
         }
         match rec.status {
@@ -1012,16 +1306,15 @@ pub(crate) fn merge_clean_direct_from_files(
     sources: &[PathBuf],
     output_dir: &Path,
     max_keep_tokens: usize,
-    tasks: &[CuratedRustTask],
+    tasks: &[ExecRustCandidate],
     firewall: &HeldoutFirewall,
     dedup_best_per_task: bool,
 ) -> Result<DistillRustRftProvenance> {
-    let task_map: HashMap<&str, CuratedRustTask> =
-        tasks.iter().copied().map(|t| (t.id, t)).collect();
+    let task_map: HashMap<&str, &ExecRustCandidate> =
+        tasks.iter().map(|t| (t.id.as_str(), t)).collect();
     let mut seen_pairs: HashSet<(String, String)> = HashSet::new();
-    let mut accepted_per_task: HashMap<&'static str, usize> = HashMap::new();
-    let mut best_teacher_by_task: HashMap<&'static str, ((u8, u8, usize), Value, &'static str)> =
-        HashMap::new();
+    let mut accepted_per_task: HashMap<&str, usize> = HashMap::new();
+    let mut best_teacher_by_task: HashMap<&str, ((u8, u8, usize), Value, &str)> = HashMap::new();
     let mut kept_rows_vec: Vec<Value> = Vec::new();
     let mut family_kept_counts: BTreeMap<String, usize> = BTreeMap::new();
 
@@ -1077,7 +1370,7 @@ pub(crate) fn merge_clean_direct_from_files(
             if !matches!(
                 verify_standalone_rust_2024(
                     code_trimmed,
-                    task.test_code,
+                    &task.test_code,
                     Duration::from_secs(20),
                     Duration::from_secs(10),
                 ),
@@ -1088,7 +1381,7 @@ pub(crate) fn merge_clean_direct_from_files(
             }
             let normalized_response =
                 format!("<think>\n\n</think>\n\n```rust\n{code_trimmed}\n```");
-            let user_prompt = format_task_user_prompt(task.prompt, task.signature);
+            let user_prompt = format_task_user_prompt(&task.prompt, &task.signature);
             let approx_tokens = estimate_row_tokens(&user_prompt, &normalized_response);
             if approx_tokens > max_keep_tokens {
                 dropped_tok_cap += 1;
@@ -1103,7 +1396,7 @@ pub(crate) fn merge_clean_direct_from_files(
             let row_origin = "rust_direct_clean_v99";
             if row_hits_heldout_firewall(
                 firewall,
-                &task,
+                task,
                 cand.response_mode,
                 row_origin,
                 &user_prompt,
@@ -1125,7 +1418,7 @@ pub(crate) fn merge_clean_direct_from_files(
                 .map(|n| n as usize);
             let source = format!("merge_clean_direct/{teacher}/{}", task.id);
             let mut row = build_rft_train_row(
-                &task,
+                task,
                 teacher,
                 row_origin,
                 &source,
@@ -1140,16 +1433,17 @@ pub(crate) fn merge_clean_direct_from_files(
                 let comment_penalty = usize::from(cand.code.contains("//"));
                 let score = (m_rank, a_rank, 1usize.saturating_sub(comment_penalty));
                 let replace = best_teacher_by_task
-                    .get(task.id)
+                    .get(task.id.as_str())
                     .is_none_or(|(prev_score, _, _)| score > *prev_score);
                 if replace {
-                    best_teacher_by_task.insert(task.id, (score, row, task.family));
+                    best_teacher_by_task
+                        .insert(task.id.as_str(), (score, row, task.family.as_str()));
                 }
-                *accepted_per_task.entry(task.id).or_default() = 1;
+                *accepted_per_task.entry(task.id.as_str()).or_default() = 1;
             } else {
                 kept_rows_vec.push(row);
                 kept_teacher_rows += 1;
-                *accepted_per_task.entry(task.id).or_default() += 1;
+                *accepted_per_task.entry(task.id.as_str()).or_default() += 1;
                 *family_kept_counts
                     .entry(task.family.to_string())
                     .or_default() += 1;
@@ -1158,8 +1452,8 @@ pub(crate) fn merge_clean_direct_from_files(
     }
 
     if dedup_best_per_task {
-        for &task in tasks {
-            if let Some((_, row, fam)) = best_teacher_by_task.remove(task.id) {
+        for task in tasks {
+            if let Some((_, row, fam)) = best_teacher_by_task.remove(task.id.as_str()) {
                 kept_rows_vec.push(row);
                 kept_teacher_rows += 1;
                 *family_kept_counts.entry(fam.to_string()).or_default() += 1;
@@ -1167,8 +1461,13 @@ pub(crate) fn merge_clean_direct_from_files(
         }
     }
 
-    for &task in tasks {
-        if accepted_per_task.get(task.id).copied().unwrap_or(0) > 0 {
+    for task in tasks {
+        if accepted_per_task
+            .get(task.id.as_str())
+            .copied()
+            .unwrap_or(0)
+            > 0
+        {
             continue;
         }
         let code_trimmed = task.impl_code.trim();
@@ -1186,7 +1485,7 @@ pub(crate) fn merge_clean_direct_from_files(
         if !matches!(
             verify_standalone_rust_2024(
                 code_trimmed,
-                task.test_code,
+                &task.test_code,
                 Duration::from_secs(20),
                 Duration::from_secs(10),
             ),
@@ -1196,7 +1495,7 @@ pub(crate) fn merge_clean_direct_from_files(
             continue;
         }
         let normalized_response = format!("<think>\n\n</think>\n\n```rust\n{code_trimmed}\n```");
-        let user_prompt = format_task_user_prompt(task.prompt, task.signature);
+        let user_prompt = format_task_user_prompt(&task.prompt, &task.signature);
         let approx_tokens = estimate_row_tokens(&user_prompt, &normalized_response);
         if approx_tokens > max_keep_tokens {
             dropped_tok_cap += 1;
@@ -1211,7 +1510,7 @@ pub(crate) fn merge_clean_direct_from_files(
         let row_origin = "rust_curated_clean_v99";
         if row_hits_heldout_firewall(
             firewall,
-            &task,
+            task,
             cand.response_mode,
             row_origin,
             &user_prompt,
@@ -1225,7 +1524,7 @@ pub(crate) fn merge_clean_direct_from_files(
         }
         let source = format!("curated_rust_clean/{}", task.id);
         let mut row = build_rft_train_row(
-            &task,
+            task,
             "curated_v99",
             row_origin,
             &source,
@@ -1236,7 +1535,7 @@ pub(crate) fn merge_clean_direct_from_files(
         row["data_slice"] = json!("rust_direct_clean_v99");
         kept_rows_vec.push(row);
         kept_curated_rows += 1;
-        *accepted_per_task.entry(task.id).or_default() += 1;
+        *accepted_per_task.entry(task.id.as_str()).or_default() += 1;
         *family_kept_counts
             .entry(task.family.to_string())
             .or_default() += 1;
@@ -1300,7 +1599,7 @@ fn run_merge_clean_direct(args: &DistillRustRftArgs) -> Result<()> {
     let repo_root = find_repo_root()?;
     let firewall = HeldoutFirewall::load_all_spoke_suites(&repo_root)
         .context("loading held-out spoke firewall")?;
-    let mut tasks = all_rust_v99_tasks();
+    let mut tasks = load_task_bank(&args.bank)?;
     if let Some(lim) = args.limit {
         tasks.truncate(lim);
     }
@@ -1369,7 +1668,7 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
         let repo_root = find_repo_root()?;
         let firewall = HeldoutFirewall::load_all_spoke_suites(&repo_root)
             .context("loading held-out spoke firewall")?;
-        let mut tasks = all_rust_v99_tasks();
+        let mut tasks = load_task_bank(&args.bank)?;
         if let Some(lim) = args.limit {
             tasks.truncate(lim);
         }
@@ -1378,12 +1677,15 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
         let ckpt_path = args.output_dir.join("distill_ckpt.jsonl");
         let (mut ckpt_map, retry_seeds) =
             prepare_ckpt_for_run(&ckpt_path, args.no_resume, args.retry_failed)?;
-        let resumed_from_ckpt = tasks.iter().filter(|t| ckpt_map.contains_key(t.id)).count();
-
-        let pending: Vec<CuratedRustTask> = tasks
+        let resumed_from_ckpt = tasks
             .iter()
-            .copied()
-            .filter(|t| !ckpt_map.contains_key(t.id))
+            .filter(|t| ckpt_map.contains_key(&t.id))
+            .count();
+
+        let pending: Vec<ExecRustCandidate> = tasks
+            .iter()
+            .filter(|t| !ckpt_map.contains_key(&t.id))
+            .cloned()
             .collect();
 
         let effective_attempts = if args.anchors_only {
@@ -1406,7 +1708,8 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
             let ckpt_state = Mutex::new((ckpt_file, ckpt_map));
 
             eprintln!(
-                "[distill-rust-rft] teacher={} tasks={} pending={} resumed={} attempts={} concurrency={} retry_failed={} anchors_only={} temp={} top_p={} max_tokens={} max_keep_tokens={} require_thinking={} max_think_chars={:?} fallback_curated_direct={}",
+                "[distill-rust-rft] bank={} teacher={} tasks={} pending={} resumed={} attempts={} concurrency={} retry_failed={} anchors_only={} temp={} top_p={} max_tokens={} max_keep_tokens={} require_thinking={} max_think_chars={:?} fallback_curated_direct={}",
+                args.bank,
                 args.teacher,
                 tasks.len(),
                 pending.len(),
@@ -1425,34 +1728,36 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
             );
 
             let run_task_with = |done_idx: usize,
-                                 task: &CuratedRustTask,
+                                 task: &ExecRustCandidate,
                                  infer: &mut dyn FnMut(&str) -> Result<String>|
              -> Result<()> {
-                let user_prompt = format_task_user_prompt(task.prompt, task.signature);
+                let user_prompt = format_task_user_prompt(&task.prompt, &task.signature);
                 let chatml_prompt = format_task_chatml(&user_prompt);
                 let (attempt_offset, seed_rejected) =
-                    retry_seeds.get(task.id).cloned().unwrap_or_default();
-                let rec = distill_single_task_core(
+                    retry_seeds.get(&task.id).cloned().unwrap_or_default();
+                let rec = distill_single_task_core_with_repair(
                     task,
                     &args.teacher,
                     effective_attempts,
                     attempt_offset,
                     seed_rejected,
                     args.anchors_only,
+                    args.compiler_repair,
                     args.max_keep_tokens,
                     args.fallback_curated_direct,
                     args.require_thinking,
                     args.max_think_chars,
                     args.seed,
                     &firewall,
-                    |attempt_idx, attempt_seed| {
+                    |attempt_idx, attempt_seed, prompt_override| {
                         let attempt_temp = if attempt_idx == 0 || args.anchors_only {
                             0.0
                         } else {
                             effective_temp
                         };
+                        let active_prompt = prompt_override.unwrap_or(chatml_prompt.as_str());
                         let mut req_obj = json!({
-                            "prompt": chatml_prompt,
+                            "prompt": active_prompt,
                             "max_tokens": args.max_tokens,
                             "temperature": attempt_temp,
                             "seed": attempt_seed,
@@ -1564,17 +1869,17 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
         }
 
         if args.backfill_rejected_greedy {
-            let backfill_targets: Vec<CuratedRustTask> = tasks
+            let backfill_targets: Vec<ExecRustCandidate> = tasks
                 .iter()
-                .copied()
                 .filter(|t| {
-                    ckpt_map.get(t.id).is_some_and(|r| {
+                    ckpt_map.get(&t.id).is_some_and(|r| {
                         r.status == CkptStatus::Kept
                             && r.winning_attempt.unwrap_or(0) >= 1
                             && r.rejected_attempts.is_empty()
                             && r.row.as_ref().and_then(|v| v.get("rejected")).is_none()
                     })
                 })
+                .cloned()
                 .collect();
             if !backfill_targets.is_empty() {
                 eprintln!(
@@ -1591,9 +1896,10 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
                     true,
                     |backend_infer| -> Result<()> {
                         for (idx, task) in backfill_targets.iter().enumerate() {
-                            let user_prompt = format_task_user_prompt(task.prompt, task.signature);
+                            let user_prompt =
+                                format_task_user_prompt(&task.prompt, &task.signature);
                             let chatml_prompt = format_task_chatml(&user_prompt);
-                            let seed = deterministic_task_seed(args.seed, task.id, 0);
+                            let seed = deterministic_task_seed(args.seed, &task.id, 0);
                             let req_obj = json!({
                                 "prompt": chatml_prompt,
                                 "max_tokens": args.max_tokens,
@@ -1614,7 +1920,7 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
                             ) {
                                 let outcome = verify_standalone_rust_2024(
                                     &parsed.code,
-                                    task.test_code,
+                                    &task.test_code,
                                     Duration::from_secs(20),
                                     Duration::from_secs(10),
                                 );
@@ -1638,7 +1944,7 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
                                         normalized_response: parsed.normalized_response,
                                         approx_tokens: parsed.approx_tokens,
                                     };
-                                    if let Some(rec) = ckpt_map.get_mut(task.id) {
+                                    if let Some(rec) = ckpt_map.get_mut(&task.id) {
                                         if let Some(ref mut row_val) = rec.row {
                                             attach_rejected_to_row(row_val, &rej);
                                         }
@@ -1684,14 +1990,14 @@ pub fn run_distill_rust_rft_cli(args: DistillRustRftArgs) -> Result<()> {
 mod tests {
     use super::*;
 
-    fn sample_task() -> CuratedRustTask {
-        CuratedRustTask {
-            id: "rft_test_clamp_sum",
-            family: "numeric",
-            prompt: "Return `a.saturating_add(b).min(cap)`.",
-            signature: "pub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32",
-            impl_code: "pub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }",
-            test_code: "#[cfg(test)] mod tests { use super::*; #[test] fn t() { assert_eq!(clamped_sum(5, 7, 10), 10); assert_eq!(clamped_sum(2, 3, 10), 5); } }",
+    fn sample_task() -> ExecRustCandidate {
+        ExecRustCandidate {
+            id: "rft_test_clamp_sum".to_string(),
+            family: "numeric".to_string(),
+            prompt: "Return `a.saturating_add(b).min(cap)`.".to_string(),
+            signature: "pub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32".to_string(),
+            impl_code: "pub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }".to_string(),
+            test_code: "#[cfg(test)] mod tests { use super::*; #[test] fn t() { assert_eq!(clamped_sum(5, 7, 10), 10); assert_eq!(clamped_sum(2, 3, 10), 5); } }".to_string(),
         }
     }
 
@@ -1749,7 +2055,7 @@ mod tests {
         let with_cfg_test = "<think>\nUse saturating_add then min.\n</think>\n\n```rust\n/// Doc comment to strip\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 {\n    a.saturating_add(b).min(cap)\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n    #[test]\n    fn extra() { assert_eq!(clamped_sum(1, 2, 5), 3); }\n}\n```";
         let clean_parsed = parse_rft_completion_with_opts(
             with_cfg_test,
-            &format_task_user_prompt(task.prompt, task.signature),
+            &format_task_user_prompt(&task.prompt, &task.signature),
             900,
             true,
             Some(400),
@@ -1760,7 +2066,7 @@ mod tests {
         assert!(matches!(
             verify_standalone_rust_2024(
                 &clean_parsed.code,
-                task.test_code,
+                &task.test_code,
                 Duration::from_secs(20),
                 Duration::from_secs(10),
             ),
@@ -1857,25 +2163,16 @@ mod tests {
         let leaked_item: Value =
             serde_json::from_str(rust_bench_raw.lines().next().expect("item 0"))
                 .expect("parse item 0");
-        let leak_task = CuratedRustTask {
-            id: "rft_leak_probe",
-            family: "leak",
-            prompt: Box::leak(
-                leaked_item["prompt"]
-                    .as_str()
-                    .unwrap_or("leak")
-                    .to_string()
-                    .into_boxed_str(),
-            ),
-            signature: Box::leak(
-                leaked_item["signature"]
-                    .as_str()
-                    .unwrap_or("pub fn x()")
-                    .to_string()
-                    .into_boxed_str(),
-            ),
-            impl_code: clean_task.impl_code,
-            test_code: clean_task.test_code,
+        let leak_task = ExecRustCandidate {
+            id: "rft_leak_probe".to_string(),
+            family: "leak".to_string(),
+            prompt: leaked_item["prompt"].as_str().unwrap_or("leak").to_string(),
+            signature: leaked_item["signature"]
+                .as_str()
+                .unwrap_or("pub fn x()")
+                .to_string(),
+            impl_code: clean_task.impl_code.clone(),
+            test_code: clean_task.test_code.clone(),
         };
         let leaked_res = distill_single_task(
             &leak_task,
@@ -1920,13 +2217,13 @@ mod tests {
             .expect("repo root");
         let firewall =
             HeldoutFirewall::load_all_spoke_suites(repo_root).expect("load spoke firewall");
-        let task = CuratedRustTask {
-            id: "rft_test_clamp_sum",
-            family: "numeric",
-            prompt: "Return `a.saturating_add(b).min(cap)`.",
-            signature: "pub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32",
-            impl_code: "pub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }",
-            test_code: "#[cfg(test)] mod tests { use super::*; #[test] fn t() { assert_eq!(clamped_sum(5, 7, 10), 10); } }",
+        let task = ExecRustCandidate {
+            id: "rft_test_clamp_sum".to_string(),
+            family: "numeric".to_string(),
+            prompt: "Return `a.saturating_add(b).min(cap)`.".to_string(),
+            signature: "pub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32".to_string(),
+            impl_code: "pub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }".to_string(),
+            test_code: "#[cfg(test)] mod tests { use super::*; #[test] fn t() { assert_eq!(clamped_sum(5, 7, 10), 10); } }".to_string(),
         };
         let bad_or_default = "let mut m = BTreeMap::new();\nm.entry(1).or_default().push(2);";
         assert!(has_unannotated_map_with_or_default(bad_or_default));
@@ -1936,7 +2233,7 @@ mod tests {
         let tmp = tempfile::tempdir().expect("tempdir");
         let src = tmp.path().join("src.jsonl");
         let out_dir = tmp.path().join("out");
-        let user_prompt = format_task_user_prompt(task.prompt, task.signature);
+        let user_prompt = format_task_user_prompt(&task.prompt, &task.signature);
 
         let fallback_row = json!({
             "id": task.id,
@@ -1958,8 +2255,15 @@ mod tests {
         )
         .expect("write src");
 
-        let prov = merge_clean_direct_from_files(&[src], &out_dir, 900, &[task], &firewall, false)
-            .expect("merge");
+        let prov = merge_clean_direct_from_files(
+            &[src],
+            &out_dir,
+            900,
+            std::slice::from_ref(&task),
+            &firewall,
+            false,
+        )
+        .expect("merge");
         assert_eq!(prov.kept_rows, 1);
         assert_eq!(prov.kept_thinking_rows, 0);
         assert_eq!(prov.kept_direct_rft_rows, 1);
@@ -2120,13 +2424,15 @@ mod tests {
         let firewall =
             HeldoutFirewall::load_all_spoke_suites(repo_root).expect("load spoke firewall");
         let t_fail = sample_task();
-        let t_kept = CuratedRustTask {
-            id: "rft_test_kept_already",
-            family: "numeric",
-            prompt: "Return `x * 2`.",
-            signature: "pub fn dbl(x: i32) -> i32",
-            impl_code: "pub fn dbl(x: i32) -> i32 { x * 2 }",
-            test_code: "#[cfg(test)] mod tests { use super::*; #[test] fn t() { assert_eq!(dbl(3), 6); } }",
+        let t_kept = ExecRustCandidate {
+            id: "rft_test_kept_already".to_string(),
+            family: "numeric".to_string(),
+            prompt: "Return `x * 2`.".to_string(),
+            signature: "pub fn dbl(x: i32) -> i32".to_string(),
+            impl_code: "pub fn dbl(x: i32) -> i32 { x * 2 }".to_string(),
+            test_code:
+                "#[cfg(test)] mod tests { use super::*; #[test] fn t() { assert_eq!(dbl(3), 6); } }"
+                    .to_string(),
         };
 
         let tmp = tempfile::tempdir().expect("tempdir");
@@ -2173,18 +2479,18 @@ mod tests {
         // Round 2: retry_failed skips t_kept, retries t_fail starting at attempt_offset=1,
         // and attaches Round 1's Attempt 0 failure as rejected.
         let (mut ckpt_map, retry_seeds) = prepare_ckpt_for_run(&ckpt_path, false, true).unwrap();
-        assert!(ckpt_map.contains_key(t_kept.id));
-        assert!(!ckpt_map.contains_key(t_fail.id));
+        assert!(ckpt_map.contains_key(&t_kept.id));
+        assert!(!ckpt_map.contains_key(&t_fail.id));
 
         let tasks = [t_kept, t_fail];
         let mut called_ids = Vec::new();
         let mut seen_attempt_indices = Vec::new();
         for t in &tasks {
-            if ckpt_map.contains_key(t.id) {
+            if ckpt_map.contains_key(&t.id) {
                 continue;
             }
-            called_ids.push(t.id);
-            let (offset, seed_rej) = retry_seeds.get(t.id).cloned().unwrap_or_default();
+            called_ids.push(t.id.as_str());
+            let (offset, seed_rej) = retry_seeds.get(&t.id).cloned().unwrap_or_default();
             let rec = distill_single_task_core(
                 t,
                 "Qwen/Qwen3.5-2B",
@@ -2208,7 +2514,7 @@ mod tests {
         }
         assert_eq!(
             called_ids,
-            vec![t_fail.id],
+            vec![tasks[1].id.as_str()],
             "kept task must not be resampled"
         );
         assert_eq!(
@@ -2216,12 +2522,239 @@ mod tests {
             vec![1],
             "Round 2 must start at attempt_offset=1"
         );
-        let updated = &ckpt_map[t_fail.id];
+        let updated = &ckpt_map[&tasks[1].id];
         assert_eq!(updated.status, CkptStatus::Kept);
         assert_eq!(updated.winning_attempt, Some(1));
         let row = updated.row.as_ref().unwrap();
         assert!(row["rejected"].as_str().unwrap().contains("bad"));
         assert_eq!(row["rejected_attempt_index"], 0);
         assert_eq!(row["rejected_failure_class"], "compile_fail");
+    }
+
+    #[test]
+    fn load_task_bank_supports_v99_and_v113() {
+        let v99 = load_task_bank("v99").expect("v99 bank");
+        let v113 = load_task_bank("v113").expect("v113 bank");
+        assert_eq!(v99.len(), 568);
+        assert_eq!(v113.len(), 1368);
+        assert!(load_task_bank("unknown").is_err());
+    }
+
+    #[test]
+    fn strip_cfg_test_and_doctests_strips_bare_top_level_test_fns_and_multi_attrs() {
+        let raw = "\
+/// Outer doc
+pub fn inc(x: i32) -> i32 {
+    x + 1
+}
+
+#[test]
+fn bare_unit_test() {
+    assert_eq!(inc(1), 2);
+}
+
+#[test]
+#[should_panic(expected = \"boom\")]
+fn bare_panic_test() {
+    if true {
+        panic!(\"boom\");
+    }
+}
+
+pub fn dec(x: i32) -> i32 {
+    x - 1
+}
+";
+        let cleaned = strip_cfg_test_and_doctests(raw);
+        assert!(cleaned.contains("pub fn inc(x: i32) -> i32"));
+        assert!(cleaned.contains("pub fn dec(x: i32) -> i32"));
+        assert!(!cleaned.contains("bare_unit_test"), "got: {cleaned}");
+        assert!(!cleaned.contains("bare_panic_test"), "got: {cleaned}");
+        assert!(!cleaned.contains("#[test]"), "got: {cleaned}");
+        assert!(!cleaned.contains("#[should_panic"), "got: {cleaned}");
+
+        // CRITICAL-04 regressions: semicolon #[cfg(test)] items and '{' / '}' / '"' char literals
+        let tricky = r#"
+#[cfg(test)]
+use super::*;
+
+#[test]
+fn brace_chars_in_test() {
+    let open = '{';
+    let quote = '"';
+    assert_ne!(open, quote);
+}
+
+pub fn solve_after_semi_and_char_braces(x: i32) -> i32 {
+    x + 42
+}
+"#;
+        let tricky_cleaned = strip_cfg_test_and_doctests(tricky);
+        assert!(
+            tricky_cleaned.contains("pub fn solve_after_semi_and_char_braces"),
+            "semicolon #[cfg(test)] or char braces ate solution: {tricky_cleaned}"
+        );
+        assert!(!tricky_cleaned.contains("brace_chars_in_test"));
+        assert!(!tricky_cleaned.contains("use super::*;"));
+    }
+
+    #[test]
+    fn compiler_repair_triggers_leak_free_turn_sets_attempt_1_and_handles_oversized_or_contaminated_attempt0()
+     {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .expect("repo root");
+        let firewall =
+            HeldoutFirewall::load_all_spoke_suites(repo_root).expect("load spoke firewall");
+
+        let mut task = sample_task();
+        task.test_code = "#[cfg(test)] mod tests { use super::*; const SECRET_TEST_HARNESS_CONST_999: u32 = 10; #[test] fn t() { assert_eq!(clamped_sum(5, 7, SECRET_TEST_HARNESS_CONST_999), 10); } }".to_string();
+
+        // 1. Standalone CompileFail across 2 single-turn attempts -> post-loop repair turn (idx 2)
+        //    receives sanitized rustc diagnostic + signature, zero test leakage, and normalizes to direct_code.
+        let mut seen_prompts: Vec<Option<String>> = Vec::new();
+        let rec = distill_single_task_core_with_repair(
+            &task,
+            "Qwen/Qwen3.5-4B",
+            2,
+            0,
+            Vec::new(),
+            false,
+            true,
+            900,
+            false,
+            false,
+            None,
+            42,
+            &firewall,
+            |attempt_idx, _seed, prompt_override| {
+                seen_prompts.push(prompt_override.map(str::to_string));
+                if attempt_idx < 2 {
+                    Ok("<think>\n\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, _cap: u32) -> u32 { a + \"bad_type\" }\n```".to_string())
+                } else {
+                    Ok("<think>\nLooking at the compiler error E0277 from my previous turn, I will fix it.\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }\n```".to_string())
+                }
+            },
+        )
+        .expect("repair standalone compile fail");
+        assert_eq!(rec.status, CkptStatus::Kept);
+        assert_eq!(rec.winning_attempt, Some(2));
+        assert_eq!(seen_prompts.len(), 3);
+        assert!(seen_prompts[0].is_none());
+        assert!(
+            seen_prompts[1].is_none(),
+            "stochastic attempt 1 must not be hijacked by repair"
+        );
+        let repair_chatml = seen_prompts[2]
+            .as_deref()
+            .expect("post-loop repair turn must get repair prompt");
+        assert!(repair_chatml.contains(&task.signature));
+        assert!(!repair_chatml.contains("SECRET_TEST_HARNESS_CONST_999"));
+        assert!(!repair_chatml.contains("vox_rust_v98_sandbox_"));
+        let row = rec.row.as_ref().expect("kept row");
+        assert_eq!(row["response_mode"], "direct_code");
+        assert!(
+            !row["response"].as_str().unwrap().contains("previous turn"),
+            "repaired chosen response must strip turn-2 CoT referencing omitted turn-1 diagnostics"
+        );
+        assert!(row["rejected"].as_str().unwrap().contains("bad_type"));
+        assert_eq!(row["rejected_failure_class"], "compile_fail");
+
+        // 2. Signature mismatch against `task.test_code` where standalone `rlib` compiles cleanly (`attempts = 1` -> `winning_attempt = Some(1)`):
+        //    Repair prompt must ONLY remind of `task.signature` and NEVER leak `task.test_code` stderr!
+        let mut sig_prompts: Vec<Option<String>> = Vec::new();
+        let rec_sig = distill_single_task_core_with_repair(
+            &task,
+            "Qwen/Qwen3.5-4B",
+            1,
+            0,
+            Vec::new(),
+            false,
+            true,
+            900,
+            false,
+            false,
+            None,
+            42,
+            &firewall,
+            |attempt_idx, _seed, prompt_override| {
+                sig_prompts.push(prompt_override.map(str::to_string));
+                if attempt_idx == 0 {
+                    Ok("<think>\n\n</think>\n\n```rust\npub fn wrong_fn_name(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }\n```".to_string())
+                } else {
+                    Ok("<think>\n\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }\n```".to_string())
+                }
+            },
+        )
+        .expect("repair signature mismatch");
+        assert_eq!(rec_sig.status, CkptStatus::Kept);
+        assert_eq!(rec_sig.winning_attempt, Some(1));
+        let sig_repair = sig_prompts[1].as_deref().expect("signature repair prompt");
+        assert!(sig_repair.contains(&task.signature));
+        assert!(!sig_repair.contains("SECRET_TEST_HARNESS_CONST_999"));
+
+        // 3. `anchors_only == true` disables `compiler_repair` automatically.
+        let mut anchor_calls = 0usize;
+        let rec_anchor = distill_single_task_core_with_repair(
+            &task,
+            "Qwen/Qwen3.5-4B",
+            3,
+            0,
+            Vec::new(),
+            true,
+            true,
+            900,
+            false,
+            false,
+            None,
+            42,
+            &firewall,
+            |_attempt_idx, _seed, prompt_override| {
+                anchor_calls += 1;
+                assert!(prompt_override.is_none());
+                Ok("<think>\n\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, _cap: u32) -> u32 { a + \"bad\" }\n```".to_string())
+            },
+        )
+        .expect("anchors_only disables repair");
+        assert_eq!(anchor_calls, 1);
+        assert_eq!(rec_anchor.status, CkptStatus::FailedAllAttempts);
+
+        // 4. `RFT-03`: Oversized Attempt 0 (`approx_tokens > max_keep_tokens`) still repairs to valid `chosen` while omitting `rejected`.
+        let huge_think = "Reasoning step ".repeat(300);
+        let rec_oversized0 = distill_single_task_core_with_repair(
+            &task,
+            "Qwen/Qwen3.5-4B",
+            1,
+            0,
+            Vec::new(),
+            false,
+            true,
+            220,
+            false,
+            false,
+            None,
+            42,
+            &firewall,
+            |attempt_idx, _seed, _prompt_override| {
+                if attempt_idx == 0 {
+                    Ok(format!("<think>\n{huge_think}\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, _cap: u32) -> u32 {{ a + \"bad\" }}\n```"))
+                } else {
+                    Ok("<think>\n\n</think>\n\n```rust\npub fn clamped_sum(a: u32, b: u32, cap: u32) -> u32 { a.saturating_add(b).min(cap) }\n```".to_string())
+                }
+            },
+        )
+        .expect("oversized attempt 0 repair");
+        assert_eq!(rec_oversized0.status, CkptStatus::Kept);
+        assert_eq!(rec_oversized0.winning_attempt, Some(1));
+        assert!(rec_oversized0.rejected_attempts.is_empty());
+        assert!(
+            rec_oversized0
+                .row
+                .as_ref()
+                .unwrap()
+                .get("rejected")
+                .is_none()
+        );
     }
 }

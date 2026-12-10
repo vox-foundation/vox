@@ -333,13 +333,38 @@ fn generate_axum_local_server(
     })
 }
 
+#[derive(Debug, Default, Clone, Copy)]
+struct TauriPluginCaps {
+    stt: bool,
+    fs: bool,
+    dialog: bool,
+    notification: bool,
+    http: bool,
+    shell: bool,
+}
+
+impl TauriPluginCaps {
+    fn from_capability_ids(ids: &[String]) -> Self {
+        let mut caps = Self::default();
+        for id in ids {
+            match id.as_str() {
+                "speech" | "microphone" => caps.stt = true,
+                "fs" | "fs.read" | "fs.write" => caps.fs = true,
+                "dialog" => caps.dialog = true,
+                "notifications" | "notify" => caps.notification = true,
+                "net.http" => caps.http = true,
+                "shell" => caps.shell = true,
+                _ => {}
+            }
+        }
+        caps
+    }
+}
+
 /// Tauri 2 desktop/mobile shell: workspace root + `src-tauri/` binary crate (no Axum in `main`).
 ///
-/// `@endpoint` functions are lowered to `#[tauri::command]` handlers in `src-tauri/src/main.rs`
-/// (see [`emit_tauri_main_rs`]). The browser/TS side uses Contract-IR [`crate::codegen_ts::vox_client`]
-/// (`vox-client.ts`), which branches on `isTauri()` and calls `invoke` instead of `fetch`.
-/// [`CodegenOutput::api_client_ts`] stays empty: legacy Rust-path `api.ts` emit is retired
-/// ([`emit_api_client`]); consumers must import generated `vox-client.ts`.
+/// `@endpoint` functions are lowered to strongly-typed `#[tauri::command]` handlers in
+/// `src-tauri/src/main.rs` (`<Name>Request` + `VoxCommandError` + `Channel<T>` for `@live`).
 fn generate_tauri_workspace(
     module: &HirModule,
     package_name: &str,
@@ -354,21 +379,15 @@ fn generate_tauri_workspace(
     }
 
     let bundle = project_bundle_from_hir(module);
-    // Gate the STT plugin (build-script ACL, plugin init, capability permission, Cargo dep) on the
-    // derived `speech` capability: ANY `Speech.*` use needs the plugin. The `microphone` capability
-    // (OS mic permission) is a strictly narrower concern owned by `transcribe_microphone` and does
-    // not gate the plugin (file-based `transcribe` needs the plugin without the mic permission).
-    let needs_stt = bundle
-        .capabilities
-        .capability_ids
-        .iter()
-        .any(|c| c == "speech");
+    let cap_ids = &bundle.capabilities.capability_ids;
+    let plugins = TauriPluginCaps::from_capability_ids(cap_ids);
+    let needs_stt = plugins.stt;
 
     files.insert("Cargo.toml".to_string(), emit_workspace_root_toml());
 
     files.insert(
         "src-tauri/Cargo.toml".to_string(),
-        emit_cargo_toml_tauri_app(package_name, module, needs_stt),
+        emit_cargo_toml_tauri_app(package_name, module, plugins),
     );
 
     files.insert(
@@ -380,7 +399,7 @@ fn generate_tauri_workspace(
     let marker = rust_app_shell_marker(RustAppShell::TauriApp);
     files.insert(
         "src-tauri/src/main.rs".to_string(),
-        emit_tauri_main_rs(marker, &app, package_name, needs_stt),
+        emit_tauri_main_rs(marker, &app, package_name, plugins),
     );
 
     let lib_rs = script_db::with_app_lane(&app, || emit_lib(&app));
@@ -405,7 +424,7 @@ fn generate_tauri_workspace(
 
     files.insert(
         "src-tauri/capabilities/default.json".to_string(),
-        emit_tauri_default_capability_json(needs_stt),
+        vox_tauri_codegen::serialize_tauri_default_capability_json(cap_ids),
     );
 
     if !module.mcp_tools.is_empty() || !module.mcp_resources.is_empty() {
@@ -459,42 +478,98 @@ fn emit_tauri_build_rs(needs_stt: bool) -> String {
     .to_string()
 }
 
-/// A `#[tauri::command]` wrapper over the endpoint's lib fn (see
-/// `script_db::prepare_app_module`): deserialize each declared param, call the
-/// lib fn by path (the command shares its name), and return `Result` as Tauri
-/// requires for async commands.
+fn pascal_case_ident(raw: &str) -> String {
+    raw.split('_')
+        .filter(|s| !s.is_empty())
+        .map(|part| {
+            let mut chs = part.chars();
+            match chs.next() {
+                Some(first) => first.to_uppercase().to_string() + chs.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect()
+}
+
+fn live_channel_item_rust_type(ret: Option<&vox_compiler::hir::HirType>) -> String {
+    match ret {
+        Some(vox_compiler::hir::HirType::Generic(name, args))
+            if matches!(name.as_str(), "Stream" | "List" | "list") =>
+        {
+            args.first()
+                .map(types::emit_type)
+                .unwrap_or_else(|| "serde_json::Value".to_string())
+        }
+        other => other
+            .map(types::emit_type)
+            .unwrap_or_else(|| "serde_json::Value".to_string()),
+    }
+}
+
+/// A strongly-typed `#[tauri::command]` wrapper (`TAURI2-01` / `TAURI2-02`) over the
+/// endpoint's lib fn: uses typed `<Name>Request` structs, structured `VoxCommandError`,
+/// and `tauri::ipc::Channel<T>` for `@live` streaming queries.
 fn emit_tauri_command(
     sf: &vox_compiler::hir::HirEndpointFn,
     module: &HirModule,
     crate_ident: &str,
 ) -> String {
-    let mut out = format!(
-        "#[tauri::command]\nasync fn {}(request: serde_json::Value) -> Result<",
-        sf.name
-    );
+    let mut out = String::new();
+    let req_struct = format!("{}Request", pascal_case_ident(&sf.name));
+    let has_params = !sf.params.is_empty();
+
+    if has_params {
+        out.push_str(&format!(
+            "#[derive(Debug, Clone, serde::Deserialize)]\npub struct {req_struct} {{\n"
+        ));
+        for p in &sf.params {
+            let ty = match p.type_ann.as_ref().map(types::emit_type).as_deref() {
+                None | Some("Json") | Some("serde_json::Value") => "serde_json::Value".to_string(),
+                Some(t) => t.to_string(),
+            };
+            out.push_str(&format!("    pub {}: {ty},\n", p.name));
+        }
+        out.push_str("}\n\n");
+    }
+
     let ret = sf.return_type.as_ref().map(types::emit_type);
     let returns_json = ret.as_deref() == Some("Json");
-    out.push_str(match ret.as_deref() {
+    let ret_rust = match ret.as_deref() {
         None => "()",
         Some("Json") => "serde_json::Value",
         Some(r) => r,
-    });
-    out.push_str(", String> {\n");
+    };
+
+    let mut sig_params = Vec::new();
+    if has_params {
+        sig_params.push(format!("request: {req_struct}"));
+    }
+    if sf.is_live {
+        let item_ty = live_channel_item_rust_type(sf.return_type.as_ref());
+        sig_params.push(format!("on_event: tauri::ipc::Channel<{item_ty}>"));
+    }
+
+    out.push_str(&format!(
+        "#[tauri::command]\nasync fn {}({}) -> Result<{ret_rust}, VoxCommandError> {{\n",
+        sf.name,
+        sig_params.join(", ")
+    ));
+
     let mut args = Vec::new();
     for p in &sf.params {
         let name = &p.name;
-        let get = format!("request[\"{name}\"].clone()");
         match p.type_ann.as_ref().map(types::emit_type).as_deref() {
-            None | Some("serde_json::Value") => out.push_str(&format!("    let {name} = {get};\n")),
-            Some("Json") => out.push_str(&format!(
-                "    let {name} = {}({get});\n",
-                types::VOX_JSON_RUST_TYPE
-            )),
-            Some(ty) => out.push_str(&format!(
-                "    let {name}: {ty} = serde_json::from_value({get}).map_err(|e| format!(\"invalid parameter `{name}`: {{e}}\"))?;\n"
-            )),
+            Some("Json") => {
+                out.push_str(&format!(
+                    "    let {name} = {}(request.{name});\n",
+                    types::VOX_JSON_RUST_TYPE
+                ));
+                args.push(name.clone());
+            }
+            _ => {
+                args.push(format!("request.{name}"));
+            }
         }
-        args.push(name.clone());
     }
     let is_async = module
         .functions
@@ -506,7 +581,16 @@ fn emit_tauri_command(
         args.join(", "),
         if is_async { ".await" } else { "" }
     );
-    if returns_json {
+
+    if sf.is_live {
+        out.push_str(&format!("    let items = {call};\n"));
+        out.push_str("    for item in &items {\n");
+        out.push_str(
+            "        on_event.send(item.clone()).map_err(|e| VoxCommandError::internal(e.to_string()))?;\n",
+        );
+        out.push_str("    }\n");
+        out.push_str("    Ok(items)\n}\n\n");
+    } else if returns_json {
         out.push_str(&format!("    Ok({call}.0)\n}}\n\n"));
     } else {
         out.push_str(&format!("    Ok({call})\n}}\n\n"));
@@ -518,7 +602,7 @@ fn emit_tauri_main_rs(
     shell_header: &str,
     module: &HirModule,
     package_name: &str,
-    needs_stt: bool,
+    plugins: TauriPluginCaps,
 ) -> String {
     let mut out = format!(
         r#"{shell_header}// Generated by Vox Compiler — Tauri 2 application entry
@@ -530,6 +614,29 @@ use {}::*;
 "#,
         package_name.replace('-', "_")
     );
+
+    if !module.endpoint_fns.is_empty() {
+        out.push_str(
+            r#"#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct VoxCommandError {
+    pub code: String,
+    pub message: String,
+    pub retryable: bool,
+}
+
+impl VoxCommandError {
+    pub fn internal(msg: impl Into<String>) -> Self {
+        Self {
+            code: "vox/command/error".to_string(),
+            message: msg.into(),
+            retryable: false,
+        }
+    }
+}
+
+"#,
+        );
+    }
 
     let has_tables = !module.tables.is_empty();
     let has_scheduled = module
@@ -547,8 +654,23 @@ use {}::*;
 
     out.push_str("fn main() {\n");
     out.push_str("    tauri::Builder::default()\n");
-    if needs_stt {
+    if plugins.stt {
         out.push_str("        .plugin(vox_tauri_stt::plugin::init())\n");
+    }
+    if plugins.fs {
+        out.push_str("        .plugin(tauri_plugin_fs::init())\n");
+    }
+    if plugins.dialog {
+        out.push_str("        .plugin(tauri_plugin_dialog::init())\n");
+    }
+    if plugins.notification {
+        out.push_str("        .plugin(tauri_plugin_notification::init())\n");
+    }
+    if plugins.http {
+        out.push_str("        .plugin(tauri_plugin_http::init())\n");
+    }
+    if plugins.shell {
+        out.push_str("        .plugin(tauri_plugin_shell::init())\n");
     }
 
     if !command_names.is_empty() {
@@ -678,44 +800,41 @@ use {}::*;
     out
 }
 
-fn emit_tauri_default_capability_json(needs_stt: bool) -> String {
-    let permissions = if needs_stt {
-        r#"["core:default", "vox-stt:default"]"#
-    } else {
-        r#"["core:default"]"#
-    };
-    format!(
-        r#"{{
-  "$schema": "https://schema.tauri.app/config/2/capability.json",
-  "identifier": "default",
-  "description": "Default permissions for the main window",
-  "windows": ["main"],
-  "permissions": {permissions}
-}}
-"#
-    )
-}
-
 /// Path deps in `src-tauri/Cargo.toml` must reach the repo `crates/` tree (`..` ×3 from `target/generated/src-tauri/`).
 fn adjust_crate_paths_for_src_tauri_manifest(deps: &str) -> String {
     deps.replace("../../crates/", "../../../crates/")
 }
 
 /// `src-tauri/Cargo.toml` — Tauri binary + library; omits Axum/rust-embed server stack.
-fn emit_cargo_toml_tauri_app(name: &str, module: &HirModule, needs_stt: bool) -> String {
+fn emit_cargo_toml_tauri_app(name: &str, module: &HirModule, plugins: TauriPluginCaps) -> String {
     let rust_import_deps =
         adjust_crate_paths_for_src_tauri_manifest(&emit_rust_import_dependencies(module));
     let fixture_deps =
         adjust_crate_paths_for_src_tauri_manifest(&emit_generated_extra_deps(module));
-    let stt_dep = if needs_stt {
-        vox_crate_dep_line(
+    let mut plugin_deps = String::new();
+    if plugins.stt {
+        plugin_deps.push_str(&vox_crate_dep_line(
             "vox-tauri-stt",
             "../../..",
             ", features = [\"tauri-plugin\"]",
-        )
-    } else {
-        String::new()
-    };
+        ));
+    }
+    if plugins.fs {
+        plugin_deps.push_str("tauri-plugin-fs = \"2\"\n");
+    }
+    if plugins.dialog {
+        plugin_deps.push_str("tauri-plugin-dialog = \"2\"\n");
+    }
+    if plugins.notification {
+        plugin_deps.push_str("tauri-plugin-notification = \"2\"\n");
+    }
+    if plugins.http {
+        plugin_deps.push_str("tauri-plugin-http = \"2\"\n");
+    }
+    if plugins.shell {
+        plugin_deps.push_str("tauri-plugin-shell = \"2\"\n");
+    }
+    let stt_dep = plugin_deps;
     let orchestrator_dep = if module_needs_vox_orchestrator(module) {
         vox_crate_dep_line("vox-orchestrator", "../../..", "")
     } else {

@@ -71,7 +71,25 @@ struct ViewCallEmission {
 }
 
 const PRIMITIVE_CONSUMED_PROPS: &[&str] = &[
-    "size", "weight", "align", "wrap", "scroll", "bleed", "variant", "level", "surface", "z",
+    "size",
+    "weight",
+    "align",
+    "wrap",
+    "scroll",
+    "bleed",
+    "variant",
+    "level",
+    "surface",
+    "z",
+    "orientation",
+    "cols",
+    "fill_parent",
+    "motion",
+    "collapse_priority",
+    "ellipsis",
+    "embedded",
+    "loading_fallback",
+    "todo_reason",
 ];
 
 /// Walk a JSX-shaped attribute list and split it into:

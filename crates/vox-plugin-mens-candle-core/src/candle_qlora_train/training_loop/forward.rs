@@ -106,17 +106,24 @@ pub fn build_token_mask_vec(
         .collect();
 
     if let Some(tw) = token_weights {
-        for (i, &w) in tw.iter().enumerate() {
-            let target_idx = i + 1;
-            if target_idx < ids_len && i < mask_vec.len() {
-                mask_vec[i] *= w;
+        for (i, slot) in mask_vec.iter_mut().enumerate() {
+            if let Some(&w) = tw.get(i + 1)
+                && w.is_finite()
+                && w > 0.0
+            {
+                *slot *= w;
             }
         }
     }
     mask_vec
 }
 
-/// Total supervised mask weight for an encoded step prior to backward.
+/// Unweighted active supervised token count for an encoded step prior to backward.
+///
+/// Using the unweighted active token count (rather than the `SyntaxSpan`-boosted sum)
+/// preserves per-sequence `1 / mask_sum` self-normalization under `--token-normalized-grad-accum`
+/// so `--diff-focus-weight` redistributes gradient within a sequence without inflating that
+/// sequence's weight relative to equal-length anchor rows.
 pub fn supervised_mask_sum_preview(
     ids_len: usize,
     prefix_len: usize,
@@ -132,7 +139,8 @@ pub fn supervised_mask_sum_preview(
         qlora_ce_last_k,
     )
     .into_iter()
-    .sum()
+    .filter(|&w| w > 0.0)
+    .count() as f32
 }
 
 /// Scale factor correcting length bias across a `grad_accum` window.
@@ -220,6 +228,33 @@ pub fn forward_masked_ce<M: ForwardCeGraph>(
     head_mode: HeadCeMode<'_>,
     device: &Device,
 ) -> Result<MaskedCeForward<M::Segment>> {
+    forward_masked_ce_with_kl(
+        model,
+        ids,
+        prefix_len,
+        trunc_offset,
+        sample_weight,
+        token_weights,
+        config,
+        head_mode,
+        config.kl_beta,
+        device,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn forward_masked_ce_with_kl<M: ForwardCeGraph>(
+    model: &M,
+    ids: &[u32],
+    prefix_len: usize,
+    trunc_offset: usize,
+    sample_weight: f64,
+    token_weights: Option<&[f32]>,
+    config: &LoraTrainingConfig,
+    head_mode: HeadCeMode<'_>,
+    kl_beta: f64,
+    device: &Device,
+) -> Result<MaskedCeForward<M::Segment>> {
     let ids_len = ids.len();
     if ids_len < 2 {
         return Ok(MaskedCeForward::NoSupervision);
@@ -245,6 +280,7 @@ pub fn forward_masked_ce<M: ForwardCeGraph>(
         mask_vec,
         sample_weight,
         config,
+        kl_beta,
         head_mode,
         device,
     )
@@ -264,9 +300,45 @@ pub fn forward_packed_masked_ce<M: ForwardCeGraph>(
     head_mode: HeadCeMode<'_>,
     device: &Device,
 ) -> Result<MaskedCeForward<M::Segment>> {
-    let (ids, doc_ids, mask_vec, unweighted_mask_sum, weighted_mask_sum) =
+    let (ids, doc_ids, mut mask_vec, mut unweighted_mask_sum, mut weighted_mask_sum) =
         build_packed_mask_and_doc_ids(samples, config.qlora_ce_last_k);
     let ids_len = ids.len();
+    if samples.iter().any(|s| s.token_weights.is_some()) && !mask_vec.is_empty() {
+        // Normalize each document's active syntax weights inside the packed forward so a
+        // `--diff-focus-weight` document contributes proportional to its unweighted active
+        // token count (`n_d`) + `sample_weight` rather than its boosted raw span sum (`WARNING-03`).
+        let mut cursor = 0usize;
+        let mut norm_unweighted = 0.0f32;
+        let mut norm_weighted = 0.0f32;
+        let valid_samples: Vec<&PackedSampleRef<'_>> =
+            samples.iter().filter(|s| s.ids.len() >= 2).collect();
+        for (doc_idx, sample) in valid_samples.iter().enumerate() {
+            if doc_idx > 0 {
+                cursor += 1; // cross-doc boundary zero slot
+            }
+            let seg_len = sample.ids.len() - 1;
+            let seg = &mut mask_vec[cursor..cursor + seg_len];
+            let active_count = seg.iter().filter(|&&w| w > 0.0).count() as f32;
+            let seg_weighted_sum: f32 = seg.iter().copied().sum();
+            let sample_w = sample.sample_weight.max(0.0) as f32;
+            if active_count > 0.0 && seg_weighted_sum > 0.0 && sample_w > 0.0 {
+                let target_weighted = active_count * sample_w;
+                if (seg_weighted_sum - target_weighted).abs() > 1e-6 {
+                    let scale = target_weighted / seg_weighted_sum;
+                    for w in seg.iter_mut() {
+                        if *w > 0.0 {
+                            *w *= scale;
+                        }
+                    }
+                }
+                norm_unweighted += active_count;
+                norm_weighted += target_weighted;
+            }
+            cursor += seg_len;
+        }
+        unweighted_mask_sum = norm_unweighted;
+        weighted_mask_sum = norm_weighted;
+    }
     if ids_len < 2
         || unweighted_mask_sum <= 0.0
         || weighted_mask_sum <= 0.0
@@ -289,6 +361,7 @@ pub fn forward_packed_masked_ce<M: ForwardCeGraph>(
         mask_vec,
         effective_sample_weight,
         config,
+        config.kl_beta,
         head_mode,
         device,
     )
@@ -350,6 +423,52 @@ fn masked_chunk_logprob_sum(
     Ok(logprobs.broadcast_mul(&mask_c)?.sum_all()?)
 }
 
+/// Evaluate detached frozen-base (`pi_ref`) full-vocabulary log-probabilities (`[len, vocab]` F32)
+/// for chunk `[start..start + len]`. Computed chunk-by-chunk (`CE_ROW_CHUNK_SIZE = 256`) and
+/// dropped immediately after the chunk loss so no full-sequence `[seq, vocab]` tensor is ever held.
+fn eval_frozen_ref_chunk_log_softmax<M: ForwardCeGraph>(
+    model: &M,
+    ref_hidden_2d: &candle_core::Tensor,
+    start: usize,
+    len: usize,
+) -> Result<candle_core::Tensor> {
+    let ref_slice = ref_hidden_2d.narrow(0, start, len)?.contiguous()?;
+    qlora_rs::with_lora_disabled(|| {
+        candle_core::with_no_grad(|| -> Result<candle_core::Tensor> {
+            let ref_logits_c = model.head_forward_rows(&ref_slice)?;
+            let ref_logits_f32 = ref_logits_c.to_dtype(candle_core::DType::F32)?;
+            drop(ref_logits_c);
+            let log_p_ref = candle_nn::ops::log_softmax(&ref_logits_f32, 1)?;
+            Ok(log_p_ref.detach())
+        })
+    })
+}
+
+/// Positive masked chunk cost `sum_i mask_i * (-log pi_theta(y_i) + kl_beta * D_KL(pi_ref || pi_theta)_i)`
+/// using exact full-vocabulary forward KL (`sum_v pi_ref(v) * (log pi_ref(v) - log pi_theta(v))`).
+///
+/// Full-vocabulary forward KL anchors all `|V|` logits toward the frozen base distribution with
+/// strictly bounded `O(1)` per-token logit gradients `(1 + kl_beta) * pi_theta(v) - (1[v == y_i] + kl_beta * pi_ref(v))`
+/// and equals `0.0` identically when `pi_theta == pi_ref`.
+fn masked_chunk_nll_plus_kl_sum(
+    logits_c: &candle_core::Tensor,
+    targets_c: &candle_core::Tensor,
+    mask_slice: &[f32],
+    ref_log_sm: &candle_core::Tensor,
+    kl_beta: f64,
+) -> Result<candle_core::Tensor> {
+    let len = mask_slice.len();
+    let logits_f32 = logits_c.to_dtype(candle_core::DType::F32)?;
+    let mask_c = candle_core::Tensor::from_slice(mask_slice, len, logits_c.device())?;
+    let log_sm = candle_nn::ops::log_softmax(&logits_f32, 1)?;
+    let logp_pol = log_sm.gather(&targets_c.unsqueeze(1)?, 1)?.flatten_all()?;
+    let nll_tok = logp_pol.neg()?;
+    let p_ref = ref_log_sm.exp()?;
+    let kl_tok = (p_ref * (ref_log_sm - &log_sm)?)?.sum(1)?;
+    let cost_tok = (nll_tok + (kl_tok * kl_beta)?)?;
+    Ok(cost_tok.broadcast_mul(&mask_c)?.sum_all()?)
+}
+
 #[cfg(test)]
 fn chunked_masked_cross_entropy_sum(
     logits: &candle_core::Tensor,
@@ -392,10 +511,30 @@ pub(crate) fn chunked_head_nll_no_grad<M: ForwardCeGraph>(
     mask_sum: f32,
     max_tgt: usize,
 ) -> Result<HeadChunkNll> {
+    chunked_head_nll_no_grad_with_kl(
+        model,
+        hidden_3d,
+        targets_flat,
+        mask_vec,
+        mask_sum,
+        max_tgt,
+        None,
+    )
+}
+
+pub(crate) fn chunked_head_nll_no_grad_with_kl<M: ForwardCeGraph>(
+    model: &M,
+    hidden_3d: &candle_core::Tensor,
+    targets_flat: &candle_core::Tensor,
+    mask_vec: &[f32],
+    mask_sum: f32,
+    max_tgt: usize,
+    ref_hidden_2d_and_beta: Option<(&candle_core::Tensor, f64)>,
+) -> Result<HeadChunkNll> {
     let hidden_2d = hidden_3d.flatten_to(1)?;
     let n_rows = hidden_2d.dim(0)?;
     let mut checked_vocab = false;
-    let mut logprob_sum_f64 = 0.0f64;
+    let mut cost_sum_f64 = 0.0f64;
     for start in (0..n_rows).step_by(CE_ROW_CHUNK_SIZE) {
         let end = (start + CE_ROW_CHUNK_SIZE).min(n_rows);
         let mask_slice = &mask_vec[start..end];
@@ -403,24 +542,43 @@ pub(crate) fn chunked_head_nll_no_grad<M: ForwardCeGraph>(
             continue;
         }
         let len = end - start;
+        let targets_c = targets_flat.narrow(0, start, len)?;
+        let lp_ref = if let Some((ref_h2d, _)) = ref_hidden_2d_and_beta {
+            Some(eval_frozen_ref_chunk_log_softmax(
+                model, ref_h2d, start, len,
+            )?)
+        } else {
+            None
+        };
         let h_slice = hidden_2d.narrow(0, start, len)?.contiguous()?;
         let logits_c = candle_core::with_no_grad(|| model.head_forward_rows(&h_slice))?;
         if !checked_vocab {
             check_max_target_vocab(max_tgt, logits_c.dim(1)?)?;
             checked_vocab = true;
         }
-        let targets_c = targets_flat.narrow(0, start, len)?;
-        let sum_c = candle_core::with_no_grad(|| {
-            masked_chunk_logprob_sum(&logits_c, &targets_c, mask_slice)
-        })?;
-        let sum_val = scalar_f32(&sum_c)?;
-        if !sum_val.is_finite() {
-            let kind = if sum_val.is_nan() { "nan" } else { "inf" };
-            return Ok(HeadChunkNll::NonFinite { kind });
+        if let (Some(ref_lp), Some((_, kl_beta))) = (lp_ref.as_ref(), ref_hidden_2d_and_beta) {
+            let cost_c = candle_core::with_no_grad(|| {
+                masked_chunk_nll_plus_kl_sum(&logits_c, &targets_c, mask_slice, ref_lp, kl_beta)
+            })?;
+            let cost_val = scalar_f32(&cost_c)?;
+            if !cost_val.is_finite() {
+                let kind = if cost_val.is_nan() { "nan" } else { "inf" };
+                return Ok(HeadChunkNll::NonFinite { kind });
+            }
+            cost_sum_f64 += cost_val as f64;
+        } else {
+            let sum_c = candle_core::with_no_grad(|| {
+                masked_chunk_logprob_sum(&logits_c, &targets_c, mask_slice)
+            })?;
+            let sum_val = scalar_f32(&sum_c)?;
+            if !sum_val.is_finite() {
+                let kind = if sum_val.is_nan() { "nan" } else { "inf" };
+                return Ok(HeadChunkNll::NonFinite { kind });
+            }
+            cost_sum_f64 += -(sum_val as f64);
         }
-        logprob_sum_f64 += sum_val as f64;
     }
-    let loss_scalar = (-logprob_sum_f64 / (mask_sum as f64)) as f32;
+    let loss_scalar = (cost_sum_f64 / (mask_sum.max(1.0) as f64)) as f32;
     if !loss_scalar.is_finite() {
         let kind = if loss_scalar.is_nan() { "nan" } else { "inf" };
         return Ok(HeadChunkNll::NonFinite { kind });
@@ -443,17 +601,52 @@ pub(crate) fn chunked_head_backward_from_hidden<M: ForwardCeGraph>(
     grad_accum_steps: usize,
     device: &Device,
 ) -> Result<std::result::Result<(f32, DetachedHeadBackward), &'static str>> {
+    chunked_head_backward_from_hidden_with_kl(
+        model,
+        final_hidden_3d,
+        targets_flat,
+        mask_vec,
+        mask_sum,
+        max_tgt,
+        effective_sample_weight,
+        trainable_vars,
+        grad_accum_steps,
+        None,
+        device,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn chunked_head_backward_from_hidden_with_kl<M: ForwardCeGraph>(
+    model: &M,
+    final_hidden_3d: &candle_core::Tensor,
+    targets_flat: &candle_core::Tensor,
+    mask_vec: &[f32],
+    mask_sum: f32,
+    max_tgt: usize,
+    effective_sample_weight: f64,
+    trainable_vars: &[candle_core::Var],
+    grad_accum_steps: usize,
+    ref_hidden_2d_and_beta: Option<(&candle_core::Tensor, f64)>,
+    device: &Device,
+) -> Result<std::result::Result<(f32, DetachedHeadBackward), &'static str>> {
     let hidden_shape = final_hidden_3d.dims().to_vec();
     let final_hidden_2d = final_hidden_3d.flatten_to(1)?;
     let n_rows = final_hidden_2d.dim(0)?;
     let hidden_dtype = final_hidden_2d.dtype();
     let d_model = final_hidden_2d.dim(1)?;
     let accum = grad_accum_steps.max(1) as f64;
-    let scale_coeff = -(effective_sample_weight / ((mask_sum as f64) * accum)) as f32;
+    let denom = mask_sum.max(1.0) as f64;
+    let base_scale = (effective_sample_weight / (denom * accum)) as f32;
+    let scale_coeff = if ref_hidden_2d_and_beta.is_some() {
+        base_scale
+    } else {
+        -base_scale
+    };
     let scale_t = candle_core::Tensor::new(&[scale_coeff], device)?;
 
     let mut checked_vocab = false;
-    let mut unweighted_nll_sum = 0.0f64;
+    let mut unweighted_cost_sum = 0.0f64;
     let mut head_grads: Option<candle_core::backprop::GradStore> = None;
     let mut d_hidden_chunks: Vec<candle_core::Tensor> =
         Vec::with_capacity(n_rows.div_ceil(CE_ROW_CHUNK_SIZE));
@@ -471,6 +664,15 @@ pub(crate) fn chunked_head_backward_from_hidden<M: ForwardCeGraph>(
             continue;
         }
 
+        let targets_c = targets_flat.narrow(0, start, len)?;
+        let lp_ref = if let Some((ref_h2d, _)) = ref_hidden_2d_and_beta {
+            Some(eval_frozen_ref_chunk_log_softmax(
+                model, ref_h2d, start, len,
+            )?)
+        } else {
+            None
+        };
+
         let h_slice = final_hidden_2d.narrow(0, start, len)?.contiguous()?;
         let h_var = candle_core::Var::from_tensor(&h_slice)?;
         let logits_c = model.head_forward_rows(h_var.as_tensor())?;
@@ -478,14 +680,28 @@ pub(crate) fn chunked_head_backward_from_hidden<M: ForwardCeGraph>(
             check_max_target_vocab(max_tgt, logits_c.dim(1)?)?;
             checked_vocab = true;
         }
-        let targets_c = targets_flat.narrow(0, start, len)?;
-        let sum_c = masked_chunk_logprob_sum(&logits_c, &targets_c, mask_slice)?;
-        let sum_val = scalar_f32(&sum_c)?;
-        if !sum_val.is_finite() {
-            let kind = if sum_val.is_nan() { "nan" } else { "inf" };
-            return Ok(Err(kind));
-        }
-        unweighted_nll_sum += -(sum_val as f64);
+        let sum_c = if let (Some(ref_lp), Some((_, kl_beta))) =
+            (lp_ref.as_ref(), ref_hidden_2d_and_beta)
+        {
+            let cost_c =
+                masked_chunk_nll_plus_kl_sum(&logits_c, &targets_c, mask_slice, ref_lp, kl_beta)?;
+            let cost_val = scalar_f32(&cost_c)?;
+            if !cost_val.is_finite() {
+                let kind = if cost_val.is_nan() { "nan" } else { "inf" };
+                return Ok(Err(kind));
+            }
+            unweighted_cost_sum += cost_val as f64;
+            cost_c
+        } else {
+            let lp_sum = masked_chunk_logprob_sum(&logits_c, &targets_c, mask_slice)?;
+            let sum_val = scalar_f32(&lp_sum)?;
+            if !sum_val.is_finite() {
+                let kind = if sum_val.is_nan() { "nan" } else { "inf" };
+                return Ok(Err(kind));
+            }
+            unweighted_cost_sum += -(sum_val as f64);
+            lp_sum
+        };
 
         let chunk_loss = sum_c.broadcast_mul(&scale_t)?;
         let mut chunk_grads = chunk_loss.backward()?;
@@ -509,10 +725,11 @@ pub(crate) fn chunked_head_backward_from_hidden<M: ForwardCeGraph>(
         drop(logits_c);
         drop(h_var);
         drop(h_slice);
+        drop(lp_ref);
         model.sync_device()?;
     }
 
-    let loss_scalar = (unweighted_nll_sum / (mask_sum as f64)) as f32;
+    let loss_scalar = (unweighted_cost_sum / denom) as f32;
     if !loss_scalar.is_finite() {
         let kind = if loss_scalar.is_nan() { "nan" } else { "inf" };
         return Ok(Err(kind));
@@ -534,6 +751,7 @@ pub(crate) fn checkpoint_segment_count<M: ForwardCeGraph>(
     gradient_checkpoint_segments(config, model.num_layers())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_masked_ce_with_head<M: ForwardCeGraph>(
     model: &M,
     ids: &[u32],
@@ -541,6 +759,7 @@ fn run_masked_ce_with_head<M: ForwardCeGraph>(
     mask_vec: Vec<f32>,
     effective_sample_weight: f64,
     config: &LoraTrainingConfig,
+    kl_beta: f64,
     head_mode: HeadCeMode<'_>,
     device: &Device,
 ) -> Result<MaskedCeForward<M::Segment>> {
@@ -553,8 +772,20 @@ fn run_masked_ce_with_head<M: ForwardCeGraph>(
     let max_tgt = ids[1..].iter().copied().max().unwrap_or(0) as usize;
     let input_ids = candle_core::Tensor::new(&ids[..ids_len - 1], device)?.unsqueeze(0)?;
     let targets_flat = candle_core::Tensor::new(&ids[1..], device)?;
-    let supervised_tokens = mask_sum.max(0.0) as u64;
+    let supervised_tokens = mask_vec.iter().filter(|&&w| w > 0.0).count() as u64;
     let theoretical_tokens = (ids_len.saturating_sub(1)) as u64;
+    let ref_hidden_2d = if kl_beta > 0.0 {
+        let h3 = qlora_rs::with_lora_disabled(|| {
+            candle_core::with_no_grad(|| match packed_doc_ids {
+                Some(doc_ids) => model.forward_packed_hidden_eager(&input_ids, doc_ids),
+                None => model.forward_hidden_eager(&input_ids),
+            })
+        })?;
+        Some(h3.flatten_to(1)?)
+    } else {
+        None
+    };
+    let ref_and_beta = ref_hidden_2d.as_ref().map(|h| (h, kl_beta));
 
     match head_mode {
         HeadCeMode::NoGradPreflight => {
@@ -562,13 +793,14 @@ fn run_masked_ce_with_head<M: ForwardCeGraph>(
                 Some(doc_ids) => model.forward_packed_hidden_eager(&input_ids, doc_ids),
                 None => model.forward_hidden_eager(&input_ids),
             })?;
-            match chunked_head_nll_no_grad(
+            match chunked_head_nll_no_grad_with_kl(
                 model,
                 &hidden_3d,
                 &targets_flat,
                 &mask_vec,
                 mask_sum,
                 max_tgt,
+                ref_and_beta,
             )? {
                 HeadChunkNll::NonFinite { kind } => {
                     Ok(MaskedCeForward::NonFinite { kind, mask_sum })
@@ -600,22 +832,39 @@ fn run_masked_ce_with_head<M: ForwardCeGraph>(
                     continue;
                 }
                 let len = end - start;
+                let targets_c = targets_flat.narrow(0, start, len)?;
+                let lp_ref = if let Some((ref_h2d, _)) = ref_and_beta {
+                    Some(eval_frozen_ref_chunk_log_softmax(
+                        model, ref_h2d, start, len,
+                    )?)
+                } else {
+                    None
+                };
                 let h_slice = hidden_2d.narrow(0, start, len)?;
                 let logits_c = model.head_forward_rows(&h_slice)?;
                 if !checked_vocab {
                     check_max_target_vocab(max_tgt, logits_c.dim(1)?)?;
                     checked_vocab = true;
                 }
-                let targets_c = targets_flat.narrow(0, start, len)?;
-                let sum_c = masked_chunk_logprob_sum(&logits_c, &targets_c, mask_slice)?;
+                let sum_c = if let (Some(ref_lp), Some((_, beta))) = (lp_ref.as_ref(), ref_and_beta)
+                {
+                    masked_chunk_nll_plus_kl_sum(&logits_c, &targets_c, mask_slice, ref_lp, beta)?
+                } else {
+                    masked_chunk_logprob_sum(&logits_c, &targets_c, mask_slice)?
+                };
                 total = Some(match total {
                     Some(acc) => (acc + sum_c)?,
                     None => sum_c,
                 });
             }
-            let logprob_sum = total
+            let raw_sum = total
                 .ok_or_else(|| anyhow::anyhow!("run_masked_ce_with_head: no active mask rows"))?;
-            let unweighted = (logprob_sum / (mask_sum as f64))?.neg()?;
+            let denom = mask_sum.max(1.0) as f64;
+            let unweighted = if ref_and_beta.is_some() {
+                (raw_sum / denom)?
+            } else {
+                (raw_sum / denom)?.neg()?
+            };
             let w_t = candle_core::Tensor::new(&[effective_sample_weight as f32], device)?;
             let loss = unweighted.broadcast_mul(&w_t)?;
             let loss_scalar = scalar_f32(&unweighted)?;
@@ -643,7 +892,7 @@ fn run_masked_ce_with_head<M: ForwardCeGraph>(
                     .forward_checkpointed_packed_hidden_segments(&input_ids, doc_ids, n_segments)?,
                 None => model.forward_checkpointed_hidden_segments(&input_ids, n_segments)?,
             };
-            match chunked_head_backward_from_hidden(
+            let res = chunked_head_backward_from_hidden_with_kl(
                 model,
                 &final_hidden_3d,
                 &targets_flat,
@@ -653,8 +902,11 @@ fn run_masked_ce_with_head<M: ForwardCeGraph>(
                 effective_sample_weight,
                 trainable_vars,
                 grad_accum_steps,
+                ref_and_beta,
                 device,
-            )? {
+            )?;
+            drop(ref_hidden_2d);
+            match res {
                 Err(kind) => Ok(MaskedCeForward::NonFinite { kind, mask_sum }),
                 Ok((loss_scalar, detached_head)) => Ok(MaskedCeForward::Finite {
                     loss: None,
@@ -1141,6 +1393,562 @@ mod tests {
                 max_diff < 1e-5,
                 "detached chunked head grad mismatch for {name}: max_diff={max_diff}"
             );
+        }
+    }
+
+    #[test]
+    fn qlora_with_lora_disabled_bypasses_all_entrypoints_and_unwinds() {
+        use candle_core::{DType, Tensor};
+        use qlora_rs::quantization::ComputeDType;
+        use qlora_rs::{QLoraConfig, QuantizedLinear};
+
+        let mut qcfg = QLoraConfig::preset_all_bf16(4, 8);
+        qcfg.quantization.compute_dtype = ComputeDType::F32;
+        let dev = Device::Cpu;
+        let (out_f, in_f, rank) = (24usize, 24usize, 4usize);
+
+        let w_vec: Vec<f32> = (0..(out_f * in_f))
+            .map(|i| (((i * 23 + 7) % 97) as f32 - 48.0) * 0.01)
+            .collect();
+        let a_vec: Vec<f32> = (0..(rank * in_f))
+            .map(|i| (((i * 11 + 3) % 41) as f32 - 20.0) * 0.05)
+            .collect();
+        let b_vec: Vec<f32> = (0..(out_f * rank))
+            .map(|i| (((i * 19 + 5) % 31) as f32 - 15.0) * 0.05)
+            .collect();
+        let w = Tensor::from_vec(w_vec, (out_f, in_f), &dev).unwrap();
+        let a = Tensor::from_vec(a_vec, (rank, in_f), &dev).unwrap();
+        let b = Tensor::from_vec(b_vec, (out_f, rank), &dev).unwrap();
+
+        let base = QuantizedLinear::from_weight_frozen(&w, None, &qcfg, &dev).unwrap();
+        let adapted =
+            QuantizedLinear::from_weight_with_lora(&w, None, &a, &b, 2.0, &qcfg, &dev).unwrap();
+        let x = Tensor::ones(&[3, in_f], DType::F32, &dev).unwrap();
+
+        assert!(!qlora_rs::is_lora_disabled());
+        let diff_active = (&adapted.forward(&x).unwrap() - &base.forward(&x).unwrap())
+            .unwrap()
+            .abs()
+            .unwrap()
+            .flatten_all()
+            .unwrap()
+            .max(0)
+            .unwrap()
+            .to_scalar::<f32>()
+            .unwrap();
+        assert!(diff_active > 1e-2);
+
+        qlora_rs::with_lora_disabled(|| {
+            assert!(qlora_rs::is_lora_disabled());
+            for (name, got, want) in [
+                (
+                    "forward",
+                    adapted.forward(&x).unwrap(),
+                    base.forward(&x).unwrap(),
+                ),
+                (
+                    "forward_padded_gemm",
+                    adapted.forward_padded_gemm(&x, 8).unwrap(),
+                    base.forward_padded_gemm(&x, 8).unwrap(),
+                ),
+                (
+                    "forward_f32_head",
+                    adapted.forward_f32_head(&x).unwrap(),
+                    base.forward_f32_head(&x).unwrap(),
+                ),
+            ] {
+                let err = (&got - &want)
+                    .unwrap()
+                    .abs()
+                    .unwrap()
+                    .flatten_all()
+                    .unwrap()
+                    .max(0)
+                    .unwrap()
+                    .to_scalar::<f32>()
+                    .unwrap();
+                assert_eq!(
+                    err, 0.0,
+                    "{name} leaked LoRA delta under with_lora_disabled"
+                );
+            }
+        });
+        assert!(!qlora_rs::is_lora_disabled());
+
+        let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            qlora_rs::with_lora_disabled(|| {
+                panic!("unwind check");
+            });
+        }));
+        assert!(caught.is_err());
+        assert!(!qlora_rs::is_lora_disabled());
+    }
+
+    #[test]
+    fn kl_beta_matches_eager_checkpointed_nograd_and_packed_on_qlora_graph() {
+        use candle_core::{DType, Tensor, Var};
+        use candle_nn::{VarBuilder, VarMap};
+        use qlora_rs::quantization::ComputeDType;
+        use qlora_rs::{QLoraConfig, QuantizedLinear};
+
+        struct QSeg {
+            input: Tensor,
+            idx: usize,
+        }
+        struct QModel {
+            embed: Tensor,
+            layers: Vec<QuantizedLinear>,
+            lm_head: QuantizedLinear,
+        }
+        impl QModel {
+            fn apply_layer(&self, h: &Tensor, idx: usize) -> Result<Tensor> {
+                let delta = self.layers[idx].forward(h)?.tanh()?;
+                Ok((h + delta)?)
+            }
+            fn recompute(&self, seg: &QSeg) -> (Var, Tensor) {
+                let iv = Var::from_tensor(&seg.input).unwrap();
+                let out = self.apply_layer(iv.as_tensor(), seg.idx).unwrap();
+                (iv, out)
+            }
+        }
+        impl ForwardCeGraph for QModel {
+            type Segment = QSeg;
+            fn forward_hidden_eager(&self, input_ids: &Tensor) -> Result<Tensor> {
+                let (b, s) = input_ids.dims2()?;
+                let d = self.embed.dim(1)?;
+                let mut cur = self
+                    .embed
+                    .index_select(&input_ids.flatten_all()?, 0)?
+                    .reshape((b, s, d))?;
+                for i in 0..self.layers.len() {
+                    cur = self.apply_layer(&cur, i)?;
+                }
+                Ok(cur)
+            }
+            fn forward_packed_hidden_eager(
+                &self,
+                input_ids: &Tensor,
+                _doc_ids: &[u32],
+            ) -> Result<Tensor> {
+                self.forward_hidden_eager(input_ids)
+            }
+            fn forward_checkpointed_hidden_segments(
+                &self,
+                input_ids: &Tensor,
+                _n_segments: usize,
+            ) -> Result<(Tensor, Vec<Self::Segment>)> {
+                let (b, s) = input_ids.dims2()?;
+                let d = self.embed.dim(1)?;
+                let mut cur = self
+                    .embed
+                    .index_select(&input_ids.flatten_all()?, 0)?
+                    .reshape((b, s, d))?
+                    .detach();
+                let mut segs = Vec::new();
+                for i in 0..self.layers.len() {
+                    segs.push(QSeg {
+                        input: cur.clone(),
+                        idx: i,
+                    });
+                    cur = candle_core::with_no_grad(|| self.apply_layer(&cur, i))?.detach();
+                }
+                Ok((cur, segs))
+            }
+            fn forward_checkpointed_packed_hidden_segments(
+                &self,
+                input_ids: &Tensor,
+                _doc_ids: &[u32],
+                n_segments: usize,
+            ) -> Result<(Tensor, Vec<Self::Segment>)> {
+                self.forward_checkpointed_hidden_segments(input_ids, n_segments)
+            }
+            fn head_forward_rows(&self, hidden_2d: &Tensor) -> Result<Tensor> {
+                Ok(self.lm_head.forward_f32_head(hidden_2d)?)
+            }
+            fn num_layers(&self) -> usize {
+                self.layers.len()
+            }
+        }
+
+        let dev = Device::Cpu;
+        let d = 16usize;
+        let vocab = 24usize;
+        let mut qcfg = QLoraConfig::preset_all_bf16(4, 8);
+        qcfg.quantization.compute_dtype = ComputeDType::F32;
+
+        let varmap = VarMap::new();
+        let vb = VarBuilder::from_varmap(&varmap, DType::F32, &dev);
+        let mk_w = |rows: usize, cols: usize, salt: usize| -> Tensor {
+            let v: Vec<f32> = (0..(rows * cols))
+                .map(|i| (((i * 17 + salt) % 61) as f32 - 30.0) * 0.03)
+                .collect();
+            Tensor::from_vec(v, (rows, cols), &dev).unwrap()
+        };
+        let mut l0 =
+            QuantizedLinear::from_weight_with_varbuilder(&mk_w(d, d, 3), None, &qcfg, vb.pp("l0"))
+                .unwrap();
+        let mut l1 =
+            QuantizedLinear::from_weight_with_varbuilder(&mk_w(d, d, 9), None, &qcfg, vb.pp("l1"))
+                .unwrap();
+        let mut head = QuantizedLinear::from_weight_with_varbuilder(
+            &mk_w(vocab, d, 15),
+            None,
+            &qcfg,
+            vb.pp("head"),
+        )
+        .unwrap();
+        // Activate non-zero LoRA B matrices so policy != frozen reference!
+        let _ = l0.lora_mut();
+        let _ = l1.lora_mut();
+        let _ = head.lora_mut();
+        for var in varmap.all_vars() {
+            let shape = var.as_tensor().dims().to_vec();
+            let n: usize = shape.iter().product();
+            let vals: Vec<f32> = (0..n)
+                .map(|i| (((i * 13 + 5) % 29) as f32 - 14.0) * 0.04)
+                .collect();
+            var.set(&Tensor::from_vec(vals, shape, &dev).unwrap())
+                .unwrap();
+        }
+
+        let model = QModel {
+            embed: mk_w(vocab, d, 21),
+            layers: vec![l0, l1],
+            lm_head: head,
+        };
+        let trainable_vars = varmap.all_vars();
+
+        let ids: Vec<u32> = (0..310).map(|i| ((i * 5 + 1) % vocab) as u32).collect();
+        let cfg_no_kl = LoraTrainingConfig {
+            qlora_ce_last_k: 0,
+            kl_beta: 0.0,
+            ..Default::default()
+        };
+        let cfg_kl = LoraTrainingConfig {
+            qlora_ce_last_k: 0,
+            kl_beta: 0.2,
+            ..Default::default()
+        };
+
+        let base_nll = match forward_masked_ce(
+            &model,
+            &ids,
+            32,
+            0,
+            1.5,
+            None,
+            &cfg_no_kl,
+            HeadCeMode::NoGradPreflight,
+            &dev,
+        )
+        .unwrap()
+        {
+            MaskedCeForward::Finite { loss_scalar, .. } => loss_scalar,
+            _ => panic!("expected finite"),
+        };
+
+        let preflight_kl = match forward_masked_ce(
+            &model,
+            &ids,
+            32,
+            0,
+            1.5,
+            None,
+            &cfg_kl,
+            HeadCeMode::NoGradPreflight,
+            &dev,
+        )
+        .unwrap()
+        {
+            MaskedCeForward::Finite { loss_scalar, .. } => loss_scalar,
+            _ => panic!("expected finite"),
+        };
+        // Nonnegative k3 KL with policy != reference must strictly increase objective over pure NLL.
+        assert!(
+            preflight_kl > base_nll + 1e-5,
+            "expected kl_beta > 0 to add positive k3 KL penalty: base={base_nll}, kl={preflight_kl}"
+        );
+
+        let grad_accum_steps = 2usize;
+        let (eager_scalar, eager_grads) = match forward_masked_ce(
+            &model,
+            &ids,
+            32,
+            0,
+            1.5,
+            None,
+            &cfg_kl,
+            HeadCeMode::EagerTape,
+            &dev,
+        )
+        .unwrap()
+        {
+            MaskedCeForward::Finite {
+                loss: Some(loss),
+                loss_scalar,
+                ..
+            } => {
+                let s = Tensor::new(1.0f32 / grad_accum_steps as f32, &dev).unwrap();
+                (
+                    loss_scalar,
+                    loss.broadcast_mul(&s).unwrap().backward().unwrap(),
+                )
+            }
+            _ => panic!("expected eager finite"),
+        };
+        assert!((eager_scalar - preflight_kl).abs() < 1e-5);
+
+        let (ckpt_scalar, mut ckpt_grads, mut upstream, segs) = match forward_masked_ce(
+            &model,
+            &ids,
+            32,
+            0,
+            1.5,
+            None,
+            &cfg_kl,
+            HeadCeMode::Checkpointed {
+                trainable_vars: &trainable_vars,
+                grad_accum_steps,
+            },
+            &dev,
+        )
+        .unwrap()
+        {
+            MaskedCeForward::Finite {
+                loss_scalar,
+                segments: Some(segs),
+                detached_head: Some(dh),
+                ..
+            } => (loss_scalar, dh.head_grads.unwrap(), dh.d_final_hidden, segs),
+            _ => panic!("expected ckpt finite"),
+        };
+        assert!((ckpt_scalar - eager_scalar).abs() < 1e-5);
+
+        for seg in segs.into_iter().rev() {
+            let (iv, out) = model.recompute(&seg);
+            let mut sg = qlora_rs::backward_from_cotangent(&out, &upstream).unwrap();
+            upstream = sg.remove(iv.as_tensor()).unwrap();
+            qlora_rs::accumulate_grads_for_vars(&mut ckpt_grads, &sg, &trainable_vars).unwrap();
+        }
+
+        for (idx, var) in trainable_vars.iter().enumerate() {
+            let ge = eager_grads
+                .get(var.as_tensor())
+                .unwrap()
+                .flatten_all()
+                .unwrap()
+                .to_vec1::<f32>()
+                .unwrap();
+            let gc = ckpt_grads
+                .get(var.as_tensor())
+                .unwrap()
+                .flatten_all()
+                .unwrap()
+                .to_vec1::<f32>()
+                .unwrap();
+            let max_diff = ge
+                .iter()
+                .zip(gc.iter())
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0f32, f32::max);
+            assert!(
+                max_diff < 1e-4,
+                "kl_beta EagerTape vs Checkpointed grad mismatch on var[{idx}]: {max_diff}"
+            );
+        }
+
+        // Packed SFT parity with kl_beta > 0
+        let s1 = PackedSampleRef {
+            ids: &ids[..140],
+            prefix_len: 16,
+            trunc_offset: 0,
+            sample_weight: 1.0,
+            token_weights: None,
+        };
+        let s2 = PackedSampleRef {
+            ids: &ids[140..290],
+            prefix_len: 20,
+            trunc_offset: 0,
+            sample_weight: 1.25,
+            token_weights: None,
+        };
+        let packed_samples = [s1, s2];
+        let packed_eager = match forward_packed_masked_ce(
+            &model,
+            &packed_samples,
+            1.0,
+            &cfg_kl,
+            HeadCeMode::EagerTape,
+            &dev,
+        )
+        .unwrap()
+        {
+            MaskedCeForward::Finite { loss_scalar, .. } => loss_scalar,
+            _ => panic!("expected packed eager"),
+        };
+        let packed_ckpt = match forward_packed_masked_ce(
+            &model,
+            &packed_samples,
+            1.0,
+            &cfg_kl,
+            HeadCeMode::Checkpointed {
+                trainable_vars: &trainable_vars,
+                grad_accum_steps: 1,
+            },
+            &dev,
+        )
+        .unwrap()
+        {
+            MaskedCeForward::Finite { loss_scalar, .. } => loss_scalar,
+            _ => panic!("expected packed ckpt"),
+        };
+        assert!((packed_eager - packed_ckpt).abs() < 1e-5);
+    }
+
+    #[test]
+    fn build_token_mask_vec_shifts_token_weights_to_causal_target_and_counts_unweighted_supervised_tokens()
+     {
+        // Sequence: [t0, t1, t2, t3, t4], prefix_len = 2.
+        // Causal prediction slots:
+        //   slot 0: t0 -> t1 (masked prompt, 0.0)
+        //   slot 1: t1 -> t2 (supervised, tw[2] = 1.0)
+        //   slot 2: t2 -> t3 (supervised, tw[3] = 3.5)
+        //   slot 3: t3 -> t4 (supervised, tw[4] = 1.0)
+        let tw = [1.0f32, 1.0, 1.0, 3.5, 1.0];
+        let mask = build_token_mask_vec(5, 2, 0, Some(&tw), 0);
+        assert_eq!(mask, vec![0.0, 1.0, 3.5, 1.0]);
+
+        let dev = candle_core::Device::Cpu;
+        struct MiniCeGraph {
+            embed: candle_core::Tensor,
+            head: candle_core::Var,
+        }
+        impl ForwardCeGraph for MiniCeGraph {
+            type Segment = candle_core::Tensor;
+            fn forward_hidden_eager(
+                &self,
+                input_ids: &candle_core::Tensor,
+            ) -> Result<candle_core::Tensor> {
+                let (b, s) = input_ids.dims2()?;
+                let d = self.embed.dim(1)?;
+                Ok(self
+                    .embed
+                    .index_select(&input_ids.flatten_all()?, 0)?
+                    .reshape((b, s, d))?)
+            }
+            fn forward_packed_hidden_eager(
+                &self,
+                input_ids: &candle_core::Tensor,
+                _doc_ids: &[u32],
+            ) -> Result<candle_core::Tensor> {
+                self.forward_hidden_eager(input_ids)
+            }
+            fn forward_checkpointed_hidden_segments(
+                &self,
+                input_ids: &candle_core::Tensor,
+                _n_segments: usize,
+            ) -> Result<(candle_core::Tensor, Vec<Self::Segment>)> {
+                let h = self.forward_hidden_eager(input_ids)?;
+                Ok((h.detach(), vec![h.detach()]))
+            }
+            fn forward_checkpointed_packed_hidden_segments(
+                &self,
+                input_ids: &candle_core::Tensor,
+                _doc_ids: &[u32],
+                n_segments: usize,
+            ) -> Result<(candle_core::Tensor, Vec<Self::Segment>)> {
+                self.forward_checkpointed_hidden_segments(input_ids, n_segments)
+            }
+            fn head_forward_rows(
+                &self,
+                hidden_2d: &candle_core::Tensor,
+            ) -> Result<candle_core::Tensor> {
+                Ok(hidden_2d.matmul(self.head.as_tensor())?)
+            }
+            fn num_layers(&self) -> usize {
+                1
+            }
+        }
+        let embed = candle_core::Tensor::ones((16, 8), candle_core::DType::F32, &dev).unwrap();
+        let head = candle_core::Var::from_tensor(
+            &candle_core::Tensor::ones((8, 16), candle_core::DType::F32, &dev).unwrap(),
+        )
+        .unwrap();
+        let trainable_vars = vec![head.clone()];
+        let model = MiniCeGraph { embed, head };
+        let cfg = LoraTrainingConfig::default();
+        let ids = [1u32, 2, 3, 4, 5];
+
+        for mode in [
+            HeadCeMode::NoGradPreflight,
+            HeadCeMode::EagerTape,
+            HeadCeMode::Checkpointed {
+                trainable_vars: &trainable_vars,
+                grad_accum_steps: 1,
+            },
+        ] {
+            match forward_masked_ce(&model, &ids, 2, 0, 1.0, Some(&tw), &cfg, mode, &dev).unwrap() {
+                MaskedCeForward::Finite {
+                    supervised_tokens,
+                    syntax_weight_sum,
+                    ..
+                } => {
+                    assert_eq!(
+                        supervised_tokens, 3,
+                        "supervised_tokens must report unweighted active target count (3), not weighted mask_sum"
+                    );
+                    assert!((syntax_weight_sum - 5.5).abs() < 1e-5);
+                }
+                _ => panic!("expected Finite"),
+            }
+        }
+
+        // Verify supervised_mask_sum_preview and forward_packed_masked_ce preserve
+        // per-document self-normalization under --diff-focus-weight (WARNING-03).
+        let preview = supervised_mask_sum_preview(5, 2, 0, Some(&tw), 0);
+        assert!(
+            (preview - 3.0).abs() < 1e-6,
+            "supervised_mask_sum_preview must equal unweighted active token count (3.0), got {preview}"
+        );
+        let anchor_ids = [6u32, 7, 8, 9, 10];
+        let packed_samples = [
+            PackedSampleRef {
+                ids: &ids,
+                prefix_len: 2,
+                trunc_offset: 0,
+                sample_weight: 1.0,
+                token_weights: Some(&tw),
+            },
+            PackedSampleRef {
+                ids: &anchor_ids,
+                prefix_len: 2,
+                trunc_offset: 0,
+                sample_weight: 1.0,
+                token_weights: None,
+            },
+        ];
+        let packed_boosted = forward_packed_masked_ce(
+            &model,
+            &packed_samples,
+            1.0,
+            &cfg,
+            HeadCeMode::NoGradPreflight,
+            &dev,
+        )
+        .unwrap();
+        match packed_boosted {
+            MaskedCeForward::Finite {
+                supervised_tokens,
+                syntax_weight_sum,
+                ..
+            } => {
+                assert_eq!(supervised_tokens, 6);
+                assert!(
+                    (syntax_weight_sum - 6.0).abs() < 1e-5,
+                    "packed forward must normalize per-doc active weights to unweighted token count (6.0), got {syntax_weight_sum}"
+                );
+            }
+            _ => panic!("expected Finite packed forward"),
         }
     }
 }

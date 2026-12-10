@@ -1,0 +1,7 @@
+// expect-error: vox/vuv/fixed-chart-size
+component Bad() {
+    state n: int = 0
+    view: panel() {
+        sparkline(w="320px", h="120px")
+    }
+}

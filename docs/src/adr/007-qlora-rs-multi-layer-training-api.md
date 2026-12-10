@@ -2,7 +2,9 @@
 title: "ADR 007: qlora-rs multi-layer training API (Phase 2c architecture gate)"
 description: "Official documentation for ADR 007: qlora-rs multi-layer training API (Phase 2c architecture gate) for the Vox language."
 category: "Architecture Decisions (ADRs)"
-training_eligible: true
+status: "legacy"
+superseded_by: "docs/src/reference/mens-training.md"
+training_eligible: false
 
 schema_type: "TechArticle"
 ---

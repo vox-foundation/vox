@@ -1,5 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { invokeCmd } from '../../../transport';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  invokeCmd,
+  localModelPull,
+  localModelStatus,
+  localModelSwap,
+  type LocalMensRunEntry,
+} from '../../../transport';
 import { Glass } from '../../ui/Glass';
 import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import type { Toast } from '../../../types/tauri';
@@ -34,8 +40,28 @@ export function MensServePanel({ pushToast }: MensServePanelProps) {
   const [busy, setBusy] = useState(false);
   const [reachable, setReachable] = useState<boolean | null>(null);
   const [modelCount, setModelCount] = useState(0);
+  const [mensRuns, setMensRuns] = useState<LocalMensRunEntry[]>([]);
+  const mountedRef = useRef(true);
+
+  const refreshLocalCatalog = () => {
+    void localModelStatus()
+      .then((res) => {
+        if (!mountedRef.current) return;
+        if (Array.isArray(res?.mens_runs)) {
+          setMensRuns(res.mens_runs);
+        }
+        const active = res?.active_model;
+        if (active) {
+          setModel((prev) => (prev ? prev : active));
+        }
+      })
+      .catch(() => {
+        // Optional enrichment when MCP host is available.
+      });
+  };
 
   useEffect(() => {
+    mountedRef.current = true;
     let cancelled = false;
     invokeCmd<MensServeStatus>('mens_serve_status')
       .then((s) => {
@@ -48,8 +74,10 @@ export function MensServePanel({ pushToast }: MensServePanelProps) {
           pushToast({ tone: 'warn', title: 'mens serve status failed', body: sanitizeErrorForToast(err), cause: 'backend-error' });
         }
       });
+    refreshLocalCatalog();
     return () => {
       cancelled = true;
+      mountedRef.current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch initial serve status on mount
   }, []);
@@ -107,6 +135,37 @@ export function MensServePanel({ pushToast }: MensServePanelProps) {
     }
   };
 
+  const swap = async () => {
+    const target = model.trim();
+    if (!target) return;
+    setBusy(true);
+    try {
+      const next = await localModelSwap(target, 'auto');
+      setRunning(Boolean(next?.running));
+      if (next?.port != null) setPort(next.port);
+      pushToast({ tone: 'ok', title: 'Local model swapped', body: target, cause: 'backend-ok' });
+    } catch (err) {
+      pushToast({ tone: 'warn', title: 'Local swap failed', body: sanitizeErrorForToast(err), cause: 'backend-error' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pull = async (targetOverride?: string) => {
+    const target = (targetOverride ?? model).trim();
+    if (!target) return;
+    setBusy(true);
+    try {
+      const res = await localModelPull(target);
+      pushToast({ tone: 'ok', title: 'Hub pull complete', body: res.local_path || target, cause: 'backend-ok' });
+      refreshLocalCatalog();
+    } catch (err) {
+      pushToast({ tone: 'warn', title: 'Hub pull failed', body: sanitizeErrorForToast(err), cause: 'backend-error' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Glass className="p-4 space-y-3">
       <div className="flex items-center justify-between">
@@ -132,7 +191,6 @@ export function MensServePanel({ pushToast }: MensServePanelProps) {
             value={model}
             onChange={(e) => setModel(e.target.value)}
             placeholder="/path/to/mens/run/dir"
-            disabled={running}
             className="rounded-lg border border-border-subtle bg-transparent px-2 py-1.5 font-mono text-xs text-text-primary"
           />
         </label>
@@ -148,25 +206,73 @@ export function MensServePanel({ pushToast }: MensServePanelProps) {
           />
         </label>
         {running ? (
-          <button
-            type="button"
-            onClick={stop}
-            disabled={busy}
-            className="rounded-lg border border-border-subtle px-3 py-1.5 text-[10px] uppercase tracking-widest hover:bg-overlay-subtle disabled:opacity-50"
-          >
-            Stop
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={swap}
+              disabled={busy || !model.trim()}
+              className="rounded-lg border border-border-subtle px-3 py-1.5 text-[10px] uppercase tracking-widest hover:bg-overlay-subtle disabled:opacity-50"
+            >
+              Swap
+            </button>
+            <button
+              type="button"
+              onClick={stop}
+              disabled={busy}
+              className="rounded-lg border border-border-subtle px-3 py-1.5 text-[10px] uppercase tracking-widest hover:bg-overlay-subtle disabled:opacity-50"
+            >
+              Stop
+            </button>
+          </>
         ) : (
-          <button
-            type="button"
-            onClick={start}
-            disabled={busy || !model}
-            className="rounded-lg border border-border-subtle px-3 py-1.5 text-[10px] uppercase tracking-widest hover:bg-overlay-subtle disabled:opacity-50"
-          >
-            Start
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => void pull()}
+              disabled={busy || !model.trim()}
+              className="rounded-lg border border-border-subtle px-3 py-1.5 text-[10px] uppercase tracking-widest hover:bg-overlay-subtle disabled:opacity-50"
+            >
+              Pull
+            </button>
+            <button
+              type="button"
+              onClick={start}
+              disabled={busy || !model}
+              className="rounded-lg border border-border-subtle px-3 py-1.5 text-[10px] uppercase tracking-widest hover:bg-overlay-subtle disabled:opacity-50"
+            >
+              Start
+            </button>
+          </>
         )}
       </div>
+      {mensRuns.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 border-t border-border-subtle pt-2" data-testid="mens-run-readiness-list">
+          {mensRuns.slice(0, 6).map((run) => {
+            const passed = run.readiness === 'ServeablePassed';
+            const hub = run.readiness === 'HubPullablePassed';
+            return (
+              <button
+                key={`${run.run_name}-${run.model_id}`}
+                type="button"
+                onClick={() => {
+                  if (hub) {
+                    void pull(run.hub_repo_id ?? run.model_id);
+                  } else {
+                    setModel(run.run_dir ?? run.run_name);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-bg-elevated px-2 py-1 font-mono text-[10px] text-text-secondary hover:text-text-primary"
+                title={hub ? 'Pull from Hugging Face Hub' : 'Select run'}
+              >
+                <span>{run.run_name}</span>
+                <span className={passed ? 'text-(--color-status-pass)' : 'text-text-muted'}>
+                  {passed ? 'PASSED' : hub ? 'HUB' : run.readiness}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </Glass>
   );
 }

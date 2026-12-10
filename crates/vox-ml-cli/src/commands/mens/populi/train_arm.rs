@@ -69,10 +69,26 @@ pub async fn run_train(
     #[cfg_attr(not(feature = "cloud"), allow(unused_variables))] persistent: bool,
     opts: train::TrainRunOpts,
 ) -> anyhow::Result<()> {
+    let early_orpo = opts.orpo_lambda.unwrap_or(0.0);
+    let early_kl = opts.kl_beta.unwrap_or(0.0);
+    let early_dpo = opts.dpo_beta.unwrap_or(0.0);
+    vox_populi::mens::LoraTrainingConfig {
+        orpo_lambda: early_orpo,
+        kl_beta: early_kl,
+        dpo_beta: early_dpo,
+        ..Default::default()
+    }
+    .validate_smart_tuning()?;
+
     if opts.plan_only && cloud != "local" {
         anyhow::bail!("--plan-only is local-only (got --cloud {cloud})");
     }
     if cloud != "local" {
+        if early_orpo != 0.0 || early_kl != 0.0 || early_dpo != 0.0 {
+            anyhow::bail!(
+                "--orpo-lambda, --kl-beta, and --dpo-beta are currently supported on --cloud local only (got --cloud {cloud})"
+            );
+        }
         #[cfg(feature = "cloud")]
         {
             use vox_populi::mens::cloud::{
@@ -303,6 +319,9 @@ pub async fn run_train(
                 "Cloud dispatch requires the 'cloud' feature. Rebuild with: cargo build -p vox-cli --features cloud"
             );
         }
+    }
+    if !opts.plan_only && crate::commands::mens::preflight::targets_apple_metal_gpu(&device) {
+        crate::commands::mens::preflight::preflight_omlx_metal_residency(None).await?;
     }
     let process_priority = if background {
         "low".to_string()

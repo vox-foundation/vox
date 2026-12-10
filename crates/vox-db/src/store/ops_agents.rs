@@ -341,6 +341,20 @@ impl crate::VoxDb {
             .await
     }
 
+    /// Whether an LLM interaction is synthetic benchmark/canary traffic that must be
+    /// excluded from live `model_scoreboard` production percentiles and counters.
+    #[must_use]
+    pub fn is_synthetic_benchmark_or_canary(task_category: &str, session_id: &str) -> bool {
+        let cat = task_category.to_ascii_lowercase();
+        let sess = session_id.to_ascii_lowercase();
+        cat == "bench"
+            || cat == "canary"
+            || cat.starts_with("bench:")
+            || cat.starts_with("canary:")
+            || sess.starts_with("bench")
+            || sess.starts_with("canary")
+    }
+
     /// Record a complete LLM outcome, writing to both the `llm_interactions` table for full-text
     /// retention and the `model_scoreboard` aggregation buffer for intelligent routing.
     pub async fn record_llm_outcome(
@@ -408,37 +422,41 @@ impl crate::VoxDb {
                 let rowid = conn.last_insert_rowid();
 
                 // 2. Upsert to model_scoreboard (7-day window)
-                let window_days = 7;
-                let cost_to_add = cost_usd.unwrap_or(0.0);
+                // Skip model_scoreboard rollup for synthetic benchmark or canary probes so
+                // synthetic evaluation runs never pollute production model_scoreboard percentiles.
+                if !Self::is_synthetic_benchmark_or_canary(task_category.as_str(), session_id.as_str()) {
+                    let window_days = 7;
+                    let cost_to_add = cost_usd.unwrap_or(0.0);
 
-                // Note: p50/p99 approximations require separate compute batches.
-                // We do a simple exponential moving average for quality/cost here for now,
-                // or just increment the counters and let batch jobs recalculate p50.
-                // An ungraded turn (`quality_score` NULL) leaves the stored quality untouched.
-                conn.execute(
-                    "INSERT INTO model_scoreboard
-                        (model_id, task_category, strength_tag, window_days, n_calls, success_rate, success_count, cumulative_cost_usd, cost_per_success_usd, quality_score, updated_at_ms)
-                     VALUES (?1, ?2, ?3, ?4, 1, ?5, CAST(?5 AS INTEGER), ?6, ?6, COALESCE(?7, 1.0), ?8)
-                     ON CONFLICT(model_id, task_category, strength_tag, window_days) DO UPDATE SET
-                        n_calls = n_calls + 1,
-                        success_rate = ((success_rate * n_calls) + ?5) / (n_calls + 1),
-                        success_count = success_count + CAST(?5 AS INTEGER),
-                        cumulative_cost_usd = cumulative_cost_usd + ?6,
-                        cost_per_success_usd = ((cost_per_success_usd * (success_rate * n_calls)) + ?6) / MAX(1.0, (success_rate * n_calls) + ?5),
-                        quality_score = CASE WHEN ?7 IS NULL THEN quality_score
-                                             ELSE ((quality_score * n_calls) + ?7) / (n_calls + 1) END,
-                        updated_at_ms = ?8",
-                    params![
-                        model_id.as_str(),
-                        task_category.as_str(),
-                        strength_tag.as_str(),
-                        window_days,
-                        if success { 1.0 } else { 0.0 },
-                        cost_to_add,
-                        quality_score,
-                        now_ms
-                    ]
-                ).await?;
+                    // Note: p50/p99 approximations require separate compute batches.
+                    // We do a simple exponential moving average for quality/cost here for now,
+                    // or just increment the counters and let batch jobs recalculate p50.
+                    // An ungraded turn (`quality_score` NULL) leaves the stored quality untouched (or defaults to neutral 0.5 on first insert).
+                    conn.execute(
+                        "INSERT INTO model_scoreboard
+                            (model_id, task_category, strength_tag, window_days, n_calls, success_rate, success_count, cumulative_cost_usd, cost_per_success_usd, quality_score, updated_at_ms)
+                         VALUES (?1, ?2, ?3, ?4, 1, ?5, CAST(?5 AS INTEGER), ?6, ?6, COALESCE(?7, 0.5), ?8)
+                         ON CONFLICT(model_id, task_category, strength_tag, window_days) DO UPDATE SET
+                            n_calls = n_calls + 1,
+                            success_rate = ((success_rate * n_calls) + ?5) / (n_calls + 1),
+                            success_count = success_count + CAST(?5 AS INTEGER),
+                            cumulative_cost_usd = cumulative_cost_usd + ?6,
+                            cost_per_success_usd = ((cost_per_success_usd * (success_rate * n_calls)) + ?6) / MAX(1.0, (success_rate * n_calls) + ?5),
+                            quality_score = CASE WHEN ?7 IS NULL THEN quality_score
+                                                 ELSE ((quality_score * n_calls) + ?7) / (n_calls + 1) END,
+                            updated_at_ms = ?8",
+                        params![
+                            model_id.as_str(),
+                            task_category.as_str(),
+                            strength_tag.as_str(),
+                            window_days,
+                            if success { 1.0 } else { 0.0 },
+                            cost_to_add,
+                            quality_score,
+                            now_ms
+                        ]
+                    ).await?;
+                }
 
                 Ok::<_, StoreError>(rowid)
             })
@@ -1330,5 +1348,130 @@ mod interaction_token_tests {
             .expect("rec 3");
         assert_eq!(db.latest_interaction_tokens("s1").await.expect("read"), 340);
         assert_eq!(db.latest_interaction_tokens("s2").await.expect("read"), 18);
+    }
+
+    #[tokio::test]
+    async fn synthetic_bench_and_canary_do_not_pollute_model_scoreboard() {
+        assert!(VoxDb::is_synthetic_benchmark_or_canary(
+            "bench",
+            "prod-sess"
+        ));
+        assert!(VoxDb::is_synthetic_benchmark_or_canary(
+            "canary",
+            "prod-sess"
+        ));
+        assert!(VoxDb::is_synthetic_benchmark_or_canary(
+            "bench:coding",
+            "prod-sess"
+        ));
+        assert!(VoxDb::is_synthetic_benchmark_or_canary(
+            "canary:smoke",
+            "prod-sess"
+        ));
+        assert!(VoxDb::is_synthetic_benchmark_or_canary(
+            "general",
+            "bench-run-123"
+        ));
+        assert!(VoxDb::is_synthetic_benchmark_or_canary(
+            "general",
+            "canary-probe-456"
+        ));
+        assert!(!VoxDb::is_synthetic_benchmark_or_canary(
+            "chat",
+            "user-session-1"
+        ));
+
+        let db = VoxDb::connect(DbConfig::Memory).await.expect("open db");
+
+        let mut synthetic_outcome = outcome("bench-sess-1", 100, 20);
+        synthetic_outcome.task_category = "bench";
+        synthetic_outcome.model_id = "test-model-synth";
+        db.record_llm_outcome(synthetic_outcome)
+            .await
+            .expect("record synth");
+
+        let scoreboard = db.get_model_scoreboard(7).await.expect("get scoreboard");
+        assert!(
+            scoreboard.iter().all(|s| s.model_id != "test-model-synth"),
+            "synthetic bench interaction must not insert into model_scoreboard"
+        );
+
+        let mut prod_outcome = outcome("prod-sess-1", 100, 20);
+        prod_outcome.task_category = "chat";
+        prod_outcome.model_id = "test-model-prod";
+        db.record_llm_outcome(prod_outcome)
+            .await
+            .expect("record prod");
+
+        let scoreboard = db.get_model_scoreboard(7).await.expect("get scoreboard");
+        assert!(
+            scoreboard.iter().any(|s| s.model_id == "test-model-prod"),
+            "prod interaction must insert into model_scoreboard"
+        );
+    }
+
+    #[tokio::test]
+    async fn ungraded_turns_do_not_inflate_quality_score() {
+        let db = VoxDb::connect(DbConfig::Memory).await.expect("open db");
+
+        // 1. Initial turn is ungraded (quality_score: None).
+        let mut initial_ungraded = outcome("prod-sess-1", 100, 20);
+        initial_ungraded.task_category = "chat";
+        initial_ungraded.model_id = "test-model-ungraded";
+        initial_ungraded.quality_score = None;
+        db.record_llm_outcome(initial_ungraded)
+            .await
+            .expect("record initial ungraded");
+
+        let scoreboard = db.get_model_scoreboard(7).await.expect("get scoreboard");
+        let entry = scoreboard
+            .iter()
+            .find(|s| s.model_id == "test-model-ungraded")
+            .expect("entry present");
+        assert_eq!(
+            entry.quality_score, 0.5,
+            "Initial ungraded turn must default to neutral 0.5, not 1.0"
+        );
+
+        // 2. Graded turn with quality 0.8 blends with previous quality.
+        let mut graded = outcome("prod-sess-2", 100, 20);
+        graded.task_category = "chat";
+        graded.model_id = "test-model-ungraded";
+        graded.quality_score = Some(0.8);
+        db.record_llm_outcome(graded)
+            .await
+            .expect("record graded turn");
+
+        let scoreboard = db.get_model_scoreboard(7).await.expect("get scoreboard");
+        let entry = scoreboard
+            .iter()
+            .find(|s| s.model_id == "test-model-ungraded")
+            .expect("entry present");
+        let expected_blended = (0.5 + 0.8) / 2.0;
+        assert!(
+            (entry.quality_score - expected_blended).abs() < 1e-6,
+            "Graded turn must blend with existing score: expected {expected_blended}, got {}",
+            entry.quality_score
+        );
+
+        // 3. Subsequent ungraded turn preserves previous quality score untouched.
+        let mut second_ungraded = outcome("prod-sess-3", 100, 20);
+        second_ungraded.task_category = "chat";
+        second_ungraded.model_id = "test-model-ungraded";
+        second_ungraded.quality_score = None;
+        db.record_llm_outcome(second_ungraded)
+            .await
+            .expect("record second ungraded turn");
+
+        let scoreboard = db.get_model_scoreboard(7).await.expect("get scoreboard");
+        let entry = scoreboard
+            .iter()
+            .find(|s| s.model_id == "test-model-ungraded")
+            .expect("entry present");
+        assert!(
+            (entry.quality_score - expected_blended).abs() < 1e-6,
+            "Subsequent ungraded turn must leave quality score unchanged: expected {expected_blended}, got {}",
+            entry.quality_score
+        );
     }
 }

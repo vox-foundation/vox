@@ -92,8 +92,8 @@ graph {
     vox_effort_audit -> vox_telemetry
     node vox_effort_route: "vox-effort-route"
     vox_effort_route -> vox_telemetry
-    node vox_orchestrator: "vox-orchestrator"
-    vox_orchestrator -> vox_telemetry
+    node vox_gui: "vox-gui"
+    vox_gui -> vox_telemetry
 }
 ```
 
@@ -112,6 +112,7 @@ graph {
 | [`vox-db`](./vox-db.generated.md) | Direct workspace dependent |
 | [`vox-effort-audit`](./vox-effort-audit.generated.md) | Direct workspace dependent |
 | [`vox-effort-route`](./vox-effort-route.generated.md) | Direct workspace dependent |
+| [`vox-gui`](./vox-gui.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-models`](./vox-orchestrator-models.generated.md) | Direct workspace dependent |

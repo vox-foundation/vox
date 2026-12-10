@@ -14,6 +14,7 @@ export const CHAT_TURN_KEYS = [
   'grounding_check_enabled', 'priority', 'dry_run', 'allow_duplicate',
   'mode', 'oversight_level', 'kb_scope', 'chat_session_id', 'force_research',
   'research_mode', 'research_scope', 'domain_mode', 'site_scope', 'waves',
+  'cv_mode', 'cv_max_passes',
   'trace_id', 'turn_id',
 ] as const;
 
@@ -69,6 +70,8 @@ export interface ChatTurnSource {
   domain_mode?: string | null;
   site_scope?: string | null;
   waves?: number | null;
+  cv_mode?: string | null;
+  cv_max_passes?: number | null;
   /** Pre-minted correlation ids (Drive send); App must prefer these. */
   turn_id?: string | null;
   trace_id?: string | null;
@@ -118,6 +121,11 @@ export function buildChatTurn(payload: ChatTurnSource, ctx: BuildChatTurnCtx): C
     domain_mode: payload.domain_mode ?? researchSlash?.domainMode ?? null,
     site_scope: payload.site_scope ?? researchSlash?.siteScope ?? null,
     waves: payload.waves ?? null,
+    cv_mode: payload.cv_mode ?? null,
+    cv_max_passes:
+      typeof payload.cv_max_passes === 'number' && Number.isFinite(payload.cv_max_passes)
+        ? Math.max(0, Math.min(5, Math.round(payload.cv_max_passes)))
+        : null,
     trace_id: traceId,
     turn_id: turnId,
   };

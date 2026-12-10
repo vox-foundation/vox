@@ -46,6 +46,8 @@ SSOT for `vox-populi` MENS tensor code and `vox-plugin-mens-candle-cuda`.
 | `Llama3RopeScaling` | Llama-3.1 piecewise RoPE frequency scaling parameters (`rope_scaling.rope_type == "llama3"`). |
 | `HfTransformerLayout` | Structured transformer layout from HF `config.json` (GPT-2, Qwen2-style, qwen3_5-style). |
 | `ParsedTransformerLayout` | Layout + coarse [`HfArchitecture`] bucket (GPT-2 vs stacked causal LM field layout). |
+| `MlxLoraParameters` | MLX LoRA hyperparameters embedded inside `adapter_config.json` (`OMLX-02`). |
+| `MlxLoraAdapterConfig` | Top-level `adapter_config.json` payload emitted for `mlx-lm` / `oMLX` LoRA serving (`OMLX-02`). |
 
 ### Enums
 
@@ -70,6 +72,8 @@ SSOT for `vox-populi` MENS tensor code and `vox-plugin-mens-candle-cuda`.
 | `parse_transformer_layout` | Parse `config.json` and classify architecture for legacy CLI / tests. |
 | `detect_hf_architecture` | — |
 | `config_dims_for_architecture` | Load [`ConfigDims`] from a Hugging Face `config.json` for `arch`.  Prefer [`HfTransformerLayout::from_config_path`] for new code; this keeps older call sites stable. |
+| `lora` | Construct a standard LoRA `adapter_config.json` payload. |
+| `candle_weight_key_to_mlx_lora_pair` | Map a Candle/Hugging Face base weight key (e.g. `"model.layers.0.self_attn.q_proj.weight"` or `"model.language_model.layers.0.self_attn.q_proj.weight"`) into its paired MLX `adapters.safetensors` keys `(lora_a, lora_b)`.  Vision tower and multi-token prediction weights are excluded cleanly. |
 
 ## Dependency Topology
 
@@ -116,9 +120,13 @@ graph {
 | `fn` | `parse_rms_norm_eps_path` | `pub fn parse_rms_norm_eps_path(path: &Path) -> Option<f64>` | [`crates/vox-hf-layout/src/lib.rs#L140-L143`](../../../crates/vox-hf-layout/src/lib.rs#L140-L143) | Extract `rms_norm_eps` from `config.json` at `path`. |
 | `fn` | `parse_llama3_rope_scaling_str` | `pub fn parse_llama3_rope_scaling_str(raw: &str) -> Option<Llama3RopeScaling>` | [`crates/vox-hf-layout/src/lib.rs#L146-L180`](../../../crates/vox-hf-layout/src/lib.rs#L146-L180) | Extract Llama-3.1 RoPE scaling (`rope_scaling.rope_type == "llama3"`) from `config.json`. |
 | `fn` | `parse_llama3_rope_scaling_path` | `pub fn parse_llama3_rope_scaling_path(path: &Path) -> Option<Llama3RopeScaling>` | [`crates/vox-hf-layout/src/lib.rs#L183-L186`](../../../crates/vox-hf-layout/src/lib.rs#L183-L186) | Extract Llama-3.1 RoPE scaling from `config.json` at `path`. |
-| `fn` | `validate_supported_hf_config` | `pub fn validate_supported_hf_config(v: &Value) -> anyhow::Result<()>` | [`crates/vox-hf-layout/src/lib.rs#L475-L537`](../../../crates/vox-hf-layout/src/lib.rs#L475-L537) | Fail closed at `config.json` parse for sparse MoE and unsupported architectures (`qwen3_5_moe`, `qwen3_next`, `qwen4_exp*`, `gpt_oss`, `glm4_moe`, `gemma3/4`, etc.) so they never fall through into dense QLoRA or GPT-2 weight loading. |
-| `struct` | `ParsedTransformerLayout` | `pub struct ParsedTransformerLayout` | [`crates/vox-hf-layout/src/lib.rs#L603-L608`](../../../crates/vox-hf-layout/src/lib.rs#L603-L608) | Layout + coarse [`HfArchitecture`] bucket (GPT-2 vs stacked causal LM field layout). |
-| `fn` | `parse_transformer_layout` | `pub fn parse_transformer_layout(path: &Path) -> anyhow::Result<ParsedTransformerLayout>` | [`crates/vox-hf-layout/src/lib.rs#L611-L626`](../../../crates/vox-hf-layout/src/lib.rs#L611-L626) | Parse `config.json` and classify architecture for legacy CLI / tests. |
-| `fn` | `detect_hf_architecture` | `pub fn detect_hf_architecture(config_path: &Path) -> anyhow::Result<HfArchitecture>` | [`crates/vox-hf-layout/src/lib.rs#L644-L650`](../../../crates/vox-hf-layout/src/lib.rs#L644-L650) | — |
-| `fn` | `config_dims_for_architecture` | `pub fn config_dims_for_architecture(` | [`crates/vox-hf-layout/src/lib.rs#L674`](../../../crates/vox-hf-layout/src/lib.rs#L674) | Load [`ConfigDims`] from a Hugging Face `config.json` for `arch`.  Prefer [`HfTransformerLayout::from_config_path`] for new code; this keeps older call sites stable. |
+| `fn` | `validate_supported_hf_config` | `pub fn validate_supported_hf_config(v: &Value) -> anyhow::Result<()>` | [`crates/vox-hf-layout/src/lib.rs#L491-L553`](../../../crates/vox-hf-layout/src/lib.rs#L491-L553) | Fail closed at `config.json` parse for sparse MoE and unsupported architectures (`qwen3_5_moe`, `qwen3_next`, `qwen4_exp*`, `gpt_oss`, `glm4_moe`, `gemma3/4`, etc.) so they never fall through into dense QLoRA or GPT-2 weight loading. |
+| `struct` | `ParsedTransformerLayout` | `pub struct ParsedTransformerLayout` | [`crates/vox-hf-layout/src/lib.rs#L619-L624`](../../../crates/vox-hf-layout/src/lib.rs#L619-L624) | Layout + coarse [`HfArchitecture`] bucket (GPT-2 vs stacked causal LM field layout). |
+| `fn` | `parse_transformer_layout` | `pub fn parse_transformer_layout(path: &Path) -> anyhow::Result<ParsedTransformerLayout>` | [`crates/vox-hf-layout/src/lib.rs#L627-L642`](../../../crates/vox-hf-layout/src/lib.rs#L627-L642) | Parse `config.json` and classify architecture for legacy CLI / tests. |
+| `fn` | `detect_hf_architecture` | `pub fn detect_hf_architecture(config_path: &Path) -> anyhow::Result<HfArchitecture>` | [`crates/vox-hf-layout/src/lib.rs#L660-L666`](../../../crates/vox-hf-layout/src/lib.rs#L660-L666) | — |
+| `fn` | `config_dims_for_architecture` | `pub fn config_dims_for_architecture(` | [`crates/vox-hf-layout/src/lib.rs#L705`](../../../crates/vox-hf-layout/src/lib.rs#L705) | Load [`ConfigDims`] from a Hugging Face `config.json` for `arch`.  Prefer [`HfTransformerLayout::from_config_path`] for new code; this keeps older call sites stable. |
+| `struct` | `MlxLoraParameters` | `pub struct MlxLoraParameters` | [`crates/vox-hf-layout/src/lib.rs#L739-L745`](../../../crates/vox-hf-layout/src/lib.rs#L739-L745) | MLX LoRA hyperparameters embedded inside `adapter_config.json` (`OMLX-02`). |
+| `struct` | `MlxLoraAdapterConfig` | `pub struct MlxLoraAdapterConfig` | [`crates/vox-hf-layout/src/lib.rs#L749-L753`](../../../crates/vox-hf-layout/src/lib.rs#L749-L753) | Top-level `adapter_config.json` payload emitted for `mlx-lm` / `oMLX` LoRA serving (`OMLX-02`). |
+| `fn` | `lora` | `pub fn lora(num_layers: usize, rank: usize, scale: f64, dropout: f64) -> Self` | [`crates/vox-hf-layout/src/lib.rs#L758-L769`](../../../crates/vox-hf-layout/src/lib.rs#L758-L769) | Construct a standard LoRA `adapter_config.json` payload. |
+| `fn` | `candle_weight_key_to_mlx_lora_pair` | `pub fn candle_weight_key_to_mlx_lora_pair(weight_key: &str) -> Option<(String, String)>` | [`crates/vox-hf-layout/src/lib.rs#L779-L796`](../../../crates/vox-hf-layout/src/lib.rs#L779-L796) | Map a Candle/Hugging Face base weight key (e.g. `"model.layers.0.self_attn.q_proj.weight"` or `"model.language_model.layers.0.self_attn.q_proj.weight"`) into its paired MLX `adapters.safetensors` keys `(lora_a, lora_b)`.  Vision tower and multi-token prediction weights are excluded cleanly. |
 

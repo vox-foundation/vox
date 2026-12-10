@@ -1,6 +1,6 @@
 ---
 title: "Frontpage and README Editorial Style (2026)"
-description: "The writing register, section structure, banned wording and README-versus-frontpage split for voxlang.org and the repository README."
+description: "Writing register, SINGLE-DEMO-01 deduplication contract, COPY-GATE-v114 anti-slop rubric, and the README-versus-frontpage split for voxlang.org and the 3 public repositories."
 category: "Contributors"
 status: "current"
 topic: "doc-governance"
@@ -12,48 +12,55 @@ authorship_model: "claude-opus-4-6"
 # Frontpage and README Editorial Style (2026)
 
 <!-- kb:summary -->
-Rules for the two pages most readers see first: the voxlang.org frontpage and the repository README. It sets a plain news-report register, a what/why/benefit structure for every section, the wording to avoid, and which page owns which content. A Playwright check enforces the banned wording on the frontpage. The goal is that a newcomer learns what Vox is and why it works the way it does without being sold to.
+Defines the writing register, Single-Demonstration Contract (`SINGLE-DEMO-01`), banned wording rubric (`COPY-GATE-v114`), and surface ownership split between `voxlang.org` (`docs/src/index.mdx`) and the three public repository READMEs (`README.md`, `crates/vox-gui/README.md`, and `docs-astro/README.md`). Enforces third-person news-report prose, strict four-grade maturity labels (`Working`, `Prototype`, `Research`, `Not started`), retirement of the legacy `why_vox` frontpage clone lock, and `BLAKE3`-verified authentic Playwright captures.
 <!-- /kb:summary -->
 
 ## Register
 
-Write like a careful news report about the project.
+Write like a careful news report about the system.
 
-- State what something is, then why it was built that way, then who gains. Keep the three separate.
-- Prefer a number or a link to an adjective. If a claim has a source, link it. If it comes from the project's own benchmark, say so.
-- Third person, present tense, short sentences. Explain a term the first time it appears.
-- Name limits next to the feature they limit: "Prototype", "needs `VOX_REPO_ROOT`", "one benchmark, 100 tasks".
-- Do not repeat a claim. The idea that one declaration produces a database table, a server, a client and an agent tool is made in one place on the frontpage (the playground and "Why Vox") and nowhere else.
+- State what a mechanism does, why it avoids a specific failure mode, and what operational constraint applies today. Keep those three statements distinct.
+- Prefer a reproducible count or contract link to an adjective. When a figure comes from an author-run benchmark, name the task count, test statistic, and distribution limit next to the claim.
+- Use third person, present tense, and concrete subject-verb-object sentences (`<= 24` words median sentence length). Gloss internal domain names on first mention.
+- Use strictly four maturity grades across all status tables: `Working`, `Prototype`, `Research`, and `Not started`. Never use `Stable`, `Production`, `GA`, or `Complete` as a maturity grade.
+- Cap punctuation noise to at most **1 em-dash (`—`) per paragraph or card** (`<= 8` across rendered frontpage prose), zero raw emojis, and zero bracketed button labels.
 
-## Structure of a feature section or slide
+## Single-Demonstration Contract (`SINGLE-DEMO-01`) and `why_vox` Clone Retirement
 
-1. **What it is.** One or two sentences.
-2. **Why it is built this way.** The problem it avoids.
-3. **For AI-written code.** What an agent gets that it would not otherwise have.
-4. **For the person using it.** The practical difference.
-5. **Try it.** A real command and a link.
+Each flagship concept has one canonical home per surface:
 
-Terminal output shown on the page must be real output of the command shown. If it was shortened, say so.
+1. **Multi-target compiler projection is demonstrated once on `voxlang.org` `/`:**
+   - `<VoxPlayground />` under `## What the compiler produces` (`#try-it`) is the sole frontpage demonstration of compiling one `.vox` declaration across runtime evaluation, SQLite/Turso DDL, Rust/Axum or Tauri 2 IPC, Svelte 5 runes or React 19 UI, TypeScript client bindings, and signed MCP tool schemas.
+   - Milestone `v11.4` retires the legacy `why_vox` 1:1 frontpage sync lock (`SYNCED_BLOCKS = &[]` in `crates/vox-doc-pipeline/src/pipeline/lint.rs`) and removes `## Why Vox` and `schema-fragmentation.webp` from `docs/src/index.mdx`.
+   - Because GitHub Markdown cannot mount Astro islands, `README.md` demonstrates execution and projection once in `## Code & Execution Lanes` (`vox_two_lanes_architecture.webp`), while `README.md`'s `## Why Vox` explains why the verification language, capability sandbox, signed multi-agent harness, quarantined 3-layer HippoRAG KB, and local pure-Rust QLoRA trainer operate in one closed loop (without a second projection diagram).
+2. **Central desktop tour & live CV repair (`## Vox Axis, the desktop app`):**
+   - `<VoxGuiTourCarousel />` (collapsed single `<= 190`-char architectural caption + metadata/CLI/`BLAKE3` pill bar) and `<VoxCvBeforeAfterLoupe />` (`#in-chat-visual-self-repair`) share one Roman frame directly beneath `<VoxPlayground />`.
+3. **Six-pillar deep subsystem breadth (`## What is inside`):**
+   - `<VoxInsideCodex />` replaces the retired 12-tab `<VoxSubsystemsCarousel />` with a 2×3 Classical Roman Domain Tablet Bento (`I`–`VI`) driving a shared Obsidian Basalt Scriptorium Proof Well across Vox's `134` Cargo crates and `8` runtime skill packages without re-pitching multi-target CRUD projection.
+4. **Empirical benchmark (`82.0% vs. 68.0%`, `N = 100`, McNemar `p = 0.0031`):**
+   - Stated **once** on `/` in `## Empirical benchmark, tradeoffs & documentation` (and at most twice in `README.md`) with its author-run single-suite caveat and methodology link (`/architecture/vox-vs-ts-empirical-benchmark-2026/`).
 
-## Wording to avoid
+## Wording and formatting gates (`COPY-GATE-v114`)
 
-Do not use: revolutionary, seamless, seamlessly, blazing, blazingly, cutting-edge, game-changing, supercharge, unlock, effortless, effortlessly, next-generation, world-class, best-in-class, magical, 10x, turnkey, "zero drift", "100%" as a bare guarantee. The frontpage check in `docs-astro/tests/suite-portal-showcase.spec.ts` fails on these.
+1. **Banned promotional and AI-slop lexicon (`0` matches in `suite-portal-showcase.spec.ts`):**
+   Do not use: `revolutionary`, `seamless`, `seamlessly`, `blazing`, `blazingly`, `cutting-edge`, `game-changing`, `supercharge`, `unlock`, `effortless`, `effortlessly`, `next-generation`, `next-gen`, `world-class`, `best-in-class`, `magical`, `turnkey`, `zero drift`, `zero-drift`, `10x`, `unleash`, `empower`, `elevate`, `streamline`, `paradigm shift`, `battle-tested`, `production-ready`, `enterprise-grade`, `industrial-strength`, `bulletproof`, `future-proof`, `hyperscale`, `synergy`, `holistic`, `delve`, `tapestry`, `testament to`, rhetorical `"it's not just ... it's"`, or bare `"100%"` guarantees outside measured pass ratios (such as `48/48` or `12/12`).
+2. **Zero raw backticks (`rawBacktickCount === 0`):**
+   CommonMark and MDX do not parse inline backticks inside raw HTML (`<div align="center">`, `<p>`, `<details>`, or JSX tags). Always use `<code>...</code>` inside HTML/JSX blocks, and render carousel slide strings through an inline `<code>` tokenizer rather than raw `textContent`.
+3. **Qualified MENS spoke identifiers (`vox audit docs --check-drift`):**
+   Because **vox-lang** is registered as a retired crate alias for `vox-compiler` (`RETIRED_CRATE_REPLACEMENTS`), never wrap the bare spoke name in backticks when referring to the active MENS training spoke; always qualify it inside the code span as `` `spoke:vox-lang` `` or `` `--spoke=vox-lang` ``.
+4. **Standard Markdown links in the Diátaxis footer (`docs_orphan_pages`):**
+   `build_inbound_link_graph` indexes standard Markdown `[Label](/route/)` links and ignores raw HTML `<a>` JSX anchor tags. Always keep the frontpage Diátaxis directory in standard Markdown table syntax.
 
 ## Which page owns what
 
-| Content | Frontpage (voxlang.org) | README (repository) |
-| :--- | :--- | :--- |
-| Audience | Someone deciding whether to look further | Someone building, changing or auditing the repository |
-| Owns | What Vox is, the playground, the two tours, the "Why Vox" explanation, a short status summary | Build and install steps, the full status tables and log, repository layout, contributing, citations, licence |
-| Does not repeat | Repository layout, the full status matrix, the change log | Interactive demos and the slide-by-slide tours |
-| Shared text | The `why_vox` block, kept identical in both files | The same block |
+| Content | Frontpage (`docs/src/index.mdx`) | Core README (`README.md`) | Satellite READMEs (`vox-gui`, `docs-astro`) |
+| :--- | :--- | :--- | :--- |
+| **Audience** | Visitor evaluating the language, compiler output, and workbench | Contributor building, auditing, or extending the Cargo workspace | Operator of **Vox Axis** or maintainer of **`voxlang.org`** |
+| **Owns** | Hero, `## Three ways in` (`1 minute:` / `5 minutes:` / `15 minutes:`), `<VoxPlayground />`, `<VoxGuiTourCarousel />` + `<VoxCvBeforeAfterLoupe />`, `<VoxInsideCodex />`, single benchmark citation, compact tradeoffs/status drawers, Diátaxis Markdown link map | Closed-loop `## Why Vox` thesis, `## Code & Execution Lanes` (`vox_two_lanes_architecture.webp`), 6-pillar architecture table, 60-row status matrix, changelog, `## The CLI` (`vox commands --recommended`), Cargo install steps, academic references | `crates/vox-gui/README.md`: all 33 `SURFACE_REGISTRY` views & dual transport; `docs-astro/README.md`: Astro/Starlight pipeline, `BLAKE3` auto-tour, and `eval.voxlang.org` |
+| **Excludes** | `## Why Vox` clone, `schema-fragmentation.webp`, animated `.webp` loops, 60-row matrix, changelog | Second projection diagram (`schema-fragmentation.webp`), interactive Astro islands | Language grammar tables, 60-row compiler status matrix, duplicate tour animations |
 
-Counts that appear on both pages (tool count, view count, benchmark figures) must come from a generated source or be checked by the docs drift audit. Do not retype a number that a generator already publishes.
+## Graphics and Live-GUI Provenance
 
-## Graphics
-
-- Prefer a real capture or a real command output to an illustration.
-- Any text inside an image must be exact and must match what the product does. Re-generate the image if it does not.
-- Provide light and dark versions, or use a vector (SVG) that works on both.
-- Captures are taken at 2× and shipped at 1280 and 2560 pixels wide.
-- Say when a capture uses sample data.
+- Every GUI screenshot and Pass-1 / Pass-2 CV comparison on `voxlang.org` must render from the live `crates/vox-gui/ui` application via Playwright (`frontpage-tour-capture.spec.ts` at `2880×1800` physical pixels, Sharp-encoded to `1280w` and `2560w` Light & Dark `.webp` files and `BLAKE3`-verified against `docs-astro/src/data/tour-manifest.v1.json`). Synthetic HTML mockups are forbidden.
+- Never embed `.svg`, `<source>`, or `srcset` attributes in `README.md` or raw `docs/src/index.mdx` (`vox ci readme-assets`).
+- Keep above-the-fold eager image transfer on `/` (`vox_hero_banner.webp` + `nathaniel_hawthorne_bust.webp`) within the `<= 120 KiB` WAN budget (`<= 85 KiB` target, `CLS === 0`, `LCP <= 350 ms` at `10 Mbps`), and disclose whenever workbench captures display seeded harness data.

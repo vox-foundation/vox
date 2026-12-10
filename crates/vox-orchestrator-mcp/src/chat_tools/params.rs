@@ -159,6 +159,12 @@ pub struct ChatMessageParams {
     /// Opt-in post-reply grounding check toggle from the GUI composer.
     #[serde(default)]
     pub grounding_check_enabled: Option<bool>,
+    /// Chat In-Place CV Flywheel mode (`off|auto|dom|vlm|deep_audit`).
+    #[serde(default)]
+    pub cv_mode: Option<String>,
+    /// Chat In-Place CV Flywheel pass budget (`0..=5`).
+    #[serde(default)]
+    pub cv_max_passes: Option<u8>,
 }
 
 fn default_chat_history_session_id() -> String {
@@ -601,6 +607,11 @@ mod chat_params_tests {
         assert_eq!(p.waves, Some(4));
         assert_eq!(p.domain_mode.as_deref(), Some("scholarly"));
         assert_eq!(p.site_scope.as_deref(), Some("arxiv.org"));
+
+        let cv_json = r#"{"prompt": "fix layout", "cv_mode": "vlm", "cv_max_passes": 3}"#;
+        let cv_p: ChatMessageParams = serde_json::from_str(cv_json).unwrap();
+        assert_eq!(cv_p.cv_mode.as_deref(), Some("vlm"));
+        assert_eq!(cv_p.cv_max_passes, Some(3));
     }
 
     #[test]

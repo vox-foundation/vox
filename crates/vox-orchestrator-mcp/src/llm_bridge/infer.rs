@@ -359,6 +359,9 @@ pub async fn mcp_infer_tool_completion(
     let mut tried_local_fallback = false;
     let mut tried_google_direct_fallback = false;
     let mut tried_secondary_cloud = false;
+    let mut reroute_404_hops: u8 = 0;
+    const MAX_404_REROUTE_HOPS: u8 = 1;
+    let mut last_failed_model_id: Option<String> = None;
     // Phase D: track how many fallback retries have occurred for telemetry.
     let mut retry_attempt: u32 = 0;
 
@@ -510,7 +513,7 @@ pub async fn mcp_infer_tool_completion(
             (system_prompt, routing.user_prompt)
         };
 
-        let mut user_parts = vec![vox_openai::ChatMessagePart::Text { text: final_user }];
+        let mut owned_image_urls: Vec<String> = Vec::new();
         if let Some(ref manifest) = attachment_manifest {
             if let Some(db) = state.db.as_ref() {
                 for attachment in &manifest.attachments {
@@ -519,11 +522,7 @@ pub async fn mcp_infer_tool_completion(
                             Ok(bytes) => {
                                 let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
                                 let url = format!("data:{};base64,{}", attachment.mime_type, b64);
-                                user_parts.push(vox_openai::ChatMessagePart::ImageUrl {
-                                    image_url: vox_openai::ImageUrl {
-                                        url: Box::leak(url.into_boxed_str()),
-                                    },
-                                });
+                                owned_image_urls.push(url);
                             }
                             Err(e) => {
                                 tracing::warn!(sha = %attachment.sha256, error = %e, "Failed to fetch attachment from CAS");
@@ -532,6 +531,13 @@ pub async fn mcp_infer_tool_completion(
                     }
                 }
             }
+        }
+
+        let mut user_parts = vec![vox_openai::ChatMessagePart::Text { text: final_user }];
+        for url in &owned_image_urls {
+            user_parts.push(vox_openai::ChatMessagePart::ImageUrl {
+                image_url: vox_openai::ImageUrl { url: url.as_str() },
+            });
         }
 
         let user_content = if user_parts.len() > 1 {
@@ -613,6 +619,10 @@ pub async fn mcp_infer_tool_completion(
                 // which preserves the prior per-call behavior for orphan callers.
                 let trace_ctx = vox_telemetry::current_trace_ctx();
 
+                // Direct provider HTTP bridge: this loop invokes `infer_via_provider_adapter`
+                // rather than delegating through `vox_actor_runtime::llm::{llm_chat, llm_stream}`.
+                // We keep this ModelCallEvent emission so every direct non-vox_actor_runtime turn
+                // emits ModelCallEvent exactly once.
                 vox_telemetry::record_event!(&vox_telemetry::TelemetryEvent::ModelCall(
                     vox_telemetry::ModelCallEvent {
                         model: model.id.clone(),
@@ -719,6 +729,16 @@ pub async fn mcp_infer_tool_completion(
                     }
                 }
 
+                // SELF-04: when a runtime failover/retry recovers after an earlier model failed,
+                // apply online Bradley-Terry preference + bandit posterior updates on the live registry.
+                if let Some(ref failed_id) = last_failed_model_id {
+                    if failed_id != &model.id {
+                        let models_arc = state.orchestrator.models_handle();
+                        let mut reg = vox_orchestrator::sync_lock::rw_write(&*models_arc);
+                        let _ = reg.record_retry_repair_feedback(failed_id, &model.id);
+                    }
+                }
+
                 return Ok((text, model.id, total_tok));
             }
             Err(e) => {
@@ -770,6 +790,92 @@ pub async fn mcp_infer_tool_completion(
                 };
                 let http_status_opt: Option<u16> = if e.status > 0 { Some(e.status) } else { None };
                 let provider_str = format!("{:?}", model.provider_type);
+                let now_unix = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+
+                // INTEL-02: downgrade capability for 24h ONLY on explicit HTTP 400 unsupported-parameter payloads.
+                if e.status == 400 {
+                    let cap_path =
+                        vox_orchestrator::models::capability_override::ModelCapabilityOverrideLedgerV1::default_cache_path();
+                    let mut cap_ledger =
+                        vox_orchestrator::models::capability_override::ModelCapabilityOverrideLedgerV1::load_from_cache_path(&cap_path);
+                    if let Some(downgraded) = cap_ledger.record_from_http_error(
+                        &model.id,
+                        &provider_str,
+                        e.status,
+                        &e.message,
+                        now_unix,
+                    ) {
+                        cap_ledger.prune_expired(now_unix);
+                        let _ = cap_ledger.save_to_cache_path(&cap_path);
+                        let models_arc = state.orchestrator.models_handle();
+                        let mut reg = vox_orchestrator::sync_lock::rw_write(&*models_arc);
+                        let _ = reg.apply_capability_override_ledger(&cap_ledger, now_unix);
+                        tracing::warn!(
+                            target: "vox.mcp.llm",
+                            model_id = %model.id,
+                            capability = downgraded.as_str(),
+                            "Recorded 24h capability override after explicit HTTP 400 unsupported-parameter response"
+                        );
+                    }
+                }
+
+                // SELF-03: runtime HTTP 404 / MODEL_NOT_FOUND tombstoning + max 1-hop automatic failover.
+                if e.status == 404 || e.message.contains("MODEL_NOT_FOUND:") {
+                    let tomb_path =
+                        vox_orchestrator::models::tombstone::ModelTombstoneLedgerV1::default_cache_path();
+                    let mut tomb_ledger =
+                        vox_orchestrator::models::tombstone::ModelTombstoneLedgerV1::load_from_cache_path(&tomb_path);
+                    let _ = tomb_ledger.record_tombstone(
+                        &model.id,
+                        &provider_str,
+                        404,
+                        &e.message,
+                        now_unix,
+                    );
+                    tomb_ledger.prune_expired(now_unix);
+                    let _ = tomb_ledger.save_to_cache_path(&tomb_path);
+                    {
+                        let models_arc = state.orchestrator.models_handle();
+                        let mut reg = vox_orchestrator::sync_lock::rw_write(&*models_arc);
+                        reg.remove(&model.id);
+                    }
+                    if reroute_404_hops < MAX_404_REROUTE_HOPS {
+                        let failed_id = model.id.clone();
+                        let rerouted = resolve_mcp_chat_model(
+                            state,
+                            routing.user_prompt,
+                            None,
+                            routing.resolution_template.clone(),
+                            routing.user_id,
+                        )
+                        .await
+                        .ok()
+                        .map(|(m, _)| m)
+                        .filter(|m| m.id != failed_id);
+                        let fallback_spec = match rerouted {
+                            Some(m) => Some(m),
+                            None => best_non_ollama_model_except(state, &failed_id).await,
+                        };
+                        if let Some(fb) = fallback_spec {
+                            emit_llm_error_event(
+                                "model-not-found",
+                                Some(404),
+                                retry_attempt,
+                                true,
+                                &failed_id,
+                                &provider_str,
+                            );
+                            last_failed_model_id = Some(failed_id);
+                            model = fb;
+                            reroute_404_hops += 1;
+                            retry_attempt += 1;
+                            continue;
+                        }
+                    }
+                }
 
                 if !tried_google_direct_fallback {
                     if let Some(fb) = google_direct_fallback_for_gemini(state, &model) {
@@ -781,6 +887,7 @@ pub async fn mcp_infer_tool_completion(
                             &model.id,
                             &provider_str,
                         );
+                        last_failed_model_id = Some(model.id.clone());
                         model = fb;
                         tried_google_direct_fallback = true;
                         retry_attempt += 1;
@@ -800,6 +907,7 @@ pub async fn mcp_infer_tool_completion(
                             &model.id,
                             &provider_str,
                         );
+                        last_failed_model_id = Some(model.id.clone());
                         model = fb;
                         tried_local_fallback = true;
                         retry_attempt += 1;
@@ -818,6 +926,7 @@ pub async fn mcp_infer_tool_completion(
                             &model.id,
                             &provider_str,
                         );
+                        last_failed_model_id = Some(model.id.clone());
                         model = fb;
                         tried_secondary_cloud = true;
                         retry_attempt += 1;

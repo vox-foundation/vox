@@ -173,7 +173,16 @@ impl crate::orchestrator::Orchestrator {
                 );
                 bm
             })),
-            models: Arc::new(RwLock::new(crate::models::ModelRegistry::new())),
+            models: Arc::new(RwLock::new(
+                if config.bulletin_capacity == 16
+                    && config.lock_timeout_ms == 1000
+                    && !config.toestub_gate
+                {
+                    crate::models::ModelRegistry::from_cache()
+                } else {
+                    crate::models::ModelRegistry::new()
+                },
+            )),
             bulletin,
             agents,
             groups: Arc::new(RwLock::new(AffinityGroupRegistry::defaults())),

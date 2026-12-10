@@ -483,6 +483,26 @@ pub enum CiCmd {
         #[arg(long)]
         no_ai: bool,
     },
+    /// Compile and check byte-for-byte parity between `crates/vox-gui/vox_src/*.vox` and generated TSX (`AXIS-01`).
+    #[command(name = "gui-vuv-sync")]
+    GuiVuvSync {
+        /// Check parity without writing files (default when neither `--write` nor `--check` is passed).
+        #[arg(long)]
+        check: bool,
+        /// Regenerate `crates/vox-gui/ui/src/generated/vuv/*.tsx` from `.vox` sources.
+        #[arg(long)]
+        write: bool,
+    },
+    /// Verify or refresh BLAKE3 Merkle provenance for Vox Axis auto-tour WebP captures (`CAPTURE-04`).
+    #[command(name = "gui-tour-parity")]
+    GuiTourParity {
+        /// Validate `tour-manifest.v1.json`, `cv-before-after.v1.json`, `carousels.ts`, and all `.webp` captures (default when `--write-fingerprint` is omitted).
+        #[arg(long)]
+        check: bool,
+        /// Recompute and write `gui_source_blake3` and per-asset `blake3` & `bytes` in `docs-astro/src/data/tour-manifest.v1.json`.
+        #[arg(long)]
+        write_fingerprint: bool,
+    },
     /// Fail if changed LF-policy text files contain CRLF / CR (`*.ps1` exempt). Forward-only unless `--all`.
     #[command(name = "line-endings")]
     LineEndings {
@@ -504,6 +524,9 @@ pub enum CiCmd {
     /// and required paths exist.
     #[command(name = "spoke-check")]
     SpokeCheck,
+    /// Enforce `contracts/mens/spoke-scope-policy.v1.yaml` across profiles, presets, mixes, hub cards, and corpus extractors.
+    #[command(name = "spoke-policy-guard")]
+    SpokePolicyGuard,
     /// Reap stale `vox*` processes that lock this worktree's `target/` build
     /// output (Windows os-error-5 on relink). Dry-run unless `--apply`.
     #[command(name = "free-binary")]
@@ -681,6 +704,13 @@ pub enum CiCmd {
     /// Validate GRAMMAR_SSOT.md against LEXER_KEYWORDS and LEXER_DECORATORS.
     #[command(name = "grammar-ssot-parity")]
     GrammarSsotParity,
+    /// Verify Milestone v11 Syntax-K source (>=45%) and Svelte 5 emitted (>=55%) token savings ratchet.
+    #[command(name = "syntax-k-check")]
+    SyntaxKCheck {
+        /// Write/refresh contracts/eval/syntax-k-v11-baseline.json.
+        #[arg(long)]
+        update: bool,
+    },
     /// Umbrella gate: grammar SSOT, canonical golden ladder, feature matrix smoke, ladder-scoped k-budget.
     #[command(name = "pipeline-parity")]
     PipelineParity,
@@ -1437,6 +1467,8 @@ impl CiCmd {
             CiCmd::LineEndings { .. } => Some("ci-gate/ci.line-endings"),
             CiCmd::BomCheck => Some("ci-gate/ci.bom-check"),
             CiCmd::SpokeCheck => Some("ci-gate/ci.spoke-check"),
+            CiCmd::SpokePolicyGuard => Some("ci-gate/ci.spoke-policy-guard"),
+            CiCmd::GuiVuvSync { .. } => Some("ci-gate/ci.gui-vuv-sync"),
             CiCmd::FreeBinary { .. } => Some("ci-gate/ci.free-binary"),
             CiCmd::DataSsotGuards => Some("ci-gate/ci.data-ssot-guards"),
             CiCmd::FeatureMatrix => Some("ci-gate/ci.feature-matrix"),

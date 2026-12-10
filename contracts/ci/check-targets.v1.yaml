@@ -182,6 +182,28 @@ checks:
     pr_scope: path
     command: ["cargo", "run", "-q", "-p", "vox-cli", "--", "ci", "spoke-check"]
 
+  - id: spoke-policy-guard
+    description: "vox ci spoke-policy-guard (enforce contracts/mens/spoke-scope-policy.v1.yaml boundaries)"
+    category: arch
+    blocking: true
+    runs_on:
+      - pre-push
+      - ci
+    rust_only: true
+    pr_scope: path
+    command: ["cargo", "run", "-q", "-p", "vox-cli", "--", "ci", "spoke-policy-guard"]
+
+  - id: gui-vuv-sync
+    description: "vox ci gui-vuv-sync --check (enforce VoxAxis .vox VUV v2 <-> TSX deterministic parity)"
+    category: arch
+    blocking: true
+    runs_on:
+      - pre-push
+      - ci
+    rust_only: true
+    pr_scope: path
+    command: ["cargo", "run", "-q", "-p", "vox-cli", "--", "ci", "gui-vuv-sync", "--check"]
+
   - id: arch-check
     description: "cargo run -p vox-arch-check (architecture layer + LoC budget validation)"
     category: arch

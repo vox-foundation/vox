@@ -326,6 +326,8 @@ async fn async_main() -> anyhow::Result<()> {
         ));
         tracing::warn!("term.* terminal sessions disabled on a non-loopback bind");
     }
+    let local_supervisor = state.local_supervisor.clone();
+    extras.push(Arc::new(LocalSupervisorDispatch(local_supervisor.clone())));
     let extra: Option<Arc<dyn orch_daemon::ExtraDispatch>> =
         Some(Arc::new(orch_daemon::ChainDispatch(extras)));
 
@@ -337,6 +339,60 @@ async fn async_main() -> anyhow::Result<()> {
         }
         tracing::error!(error = %e, "Failed to spawn HTTP gateway");
     }
+
+    // Wire LeaseRegistry 0 <-> 1 transitions into LocalModelSupervisor
+    let hook_sup = local_supervisor.clone();
+    orch_daemon::global_lease_registry().set_transition_hook(Some(Arc::new(move |transition| {
+        let sup = hook_sup.clone();
+        tokio::spawn(async move {
+            match transition {
+                orch_daemon::Transition::FirstLeaseAcquired => sup.on_first_lease().await,
+                orch_daemon::Transition::LastLeaseReleased => {
+                    sup.on_last_lease_or_shutdown(false).await;
+                }
+            }
+        });
+    })));
+
+    // Background watcher: poll MENS runs for newly gated models to promote into registry
+    let watcher_sup = local_supervisor.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+            watcher_sup.poll_mens_runs_promotion().await;
+        }
+    });
+
+    // SIGINT / SIGTERM graceful shutdown listener
+    let shutdown_sup = local_supervisor.clone();
+    tokio::spawn(async move {
+        #[cfg(unix)]
+        {
+            use tokio::signal::unix::{SignalKind, signal};
+            let mut sigterm = signal(SignalKind::terminate()).ok();
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => {
+                    tracing::info!("vox-orchestrator-d received SIGINT, stopping local models...");
+                }
+                _ = async {
+                    if let Some(s) = sigterm.as_mut() {
+                        s.recv().await;
+                    } else {
+                        std::future::pending::<()>().await;
+                    }
+                } => {
+                    tracing::info!("vox-orchestrator-d received SIGTERM, stopping local models...");
+                }
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = tokio::signal::ctrl_c().await;
+            tracing::info!("vox-orchestrator-d received Ctrl+C, stopping local models...");
+        }
+        shutdown_sup.on_last_lease_or_shutdown(true).await;
+        std::process::exit(0);
+    });
 
     if let Some((listener, bind)) = tcp_listener_and_bind {
         orch_daemon::serve_listener_with_extra(
@@ -350,6 +406,90 @@ async fn async_main() -> anyhow::Result<()> {
         .await
     } else {
         orch_daemon::run_stdio_server_with_extra(repository_id, orch, extra).await
+    }
+}
+
+struct LocalSupervisorDispatch(Arc<vox_orchestrator_mcp::local_supervisor::LocalModelSupervisor>);
+
+#[async_trait::async_trait]
+impl orch_daemon::ExtraDispatch for LocalSupervisorDispatch {
+    async fn try_handle(
+        &self,
+        req: &vox_foundation::protocol::DispatchRequest,
+    ) -> Option<vox_foundation::protocol::DispatchResponse> {
+        match req.method.as_str() {
+            "orch.local_model.status" => {
+                let (running, port, model) = self.0.serve_status();
+                Some(orch_daemon::response_result(
+                    &req.id,
+                    serde_json::json!({
+                        "running": running,
+                        "port": port,
+                        "active_model": model,
+                    }),
+                ))
+            }
+            "orch.local_model.start" => {
+                let Some(model) = req
+                    .params
+                    .get("model")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                else {
+                    return Some(orch_daemon::response_err(
+                        &req.id,
+                        "params.model (non-empty string) required",
+                    ));
+                };
+                let port = req
+                    .params
+                    .get("port")
+                    .and_then(|v| v.as_u64())
+                    .and_then(|p| u16::try_from(p).ok());
+                match self.0.start_explicit(model, port).await {
+                    Ok(bound_port) => Some(orch_daemon::response_result(
+                        &req.id,
+                        serde_json::json!({ "running": true, "port": bound_port }),
+                    )),
+                    Err(e) => Some(orch_daemon::response_err(&req.id, e.to_string())),
+                }
+            }
+            "orch.local_model.stop" => {
+                self.0.stop_serve().await;
+                Some(orch_daemon::response_result(
+                    &req.id,
+                    serde_json::json!({ "running": false }),
+                ))
+            }
+            "orch.local_model.hot_swap" => {
+                let Some(model) = req
+                    .params
+                    .get("model")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                else {
+                    return Some(orch_daemon::response_err(
+                        &req.id,
+                        "params.model (non-empty string) required",
+                    ));
+                };
+                let backend = req
+                    .params
+                    .get("backend")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("auto");
+                match self.0.hot_swap(model, backend).await {
+                    Ok(()) => Some(orch_daemon::response_result(
+                        &req.id,
+                        serde_json::json!({ "ok": true }),
+                    )),
+                    Err(e) => Some(orch_daemon::response_err(&req.id, e.to_string())),
+                }
+            }
+            _ => None,
+        }
     }
 }
 

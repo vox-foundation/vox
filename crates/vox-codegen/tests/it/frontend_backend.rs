@@ -40,6 +40,21 @@ fn typescript_target_matches_direct_emitter_output() {
 }
 
 #[test]
+fn svelte_ts_target_matches_direct_emitter_output() {
+    let hir = hir_for(SRC);
+    let opts = CodegenOptions::default();
+
+    let direct = vox_codegen::codegen_svelte::generate_with_options(&hir, opts.clone())
+        .expect("direct emit ok");
+    let via_seam = emit_frontend(Target::SvelteTs, &hir, opts).expect("seam emit ok");
+
+    assert_eq!(
+        via_seam.files, direct.files,
+        "SvelteTs seam output must equal direct codegen_svelte::generate_with_options output"
+    );
+}
+
+#[test]
 fn backend_targets_are_rejected_with_typed_error() {
     let hir = hir_for(SRC);
     for t in [Target::RustAxum, Target::Interpreter, Target::RustTauri] {

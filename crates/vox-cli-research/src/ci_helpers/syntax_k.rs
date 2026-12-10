@@ -248,6 +248,79 @@ pub fn run_source_token_budget(root: &Path, tolerance: f64, update: bool) -> Res
     Ok(())
 }
 
+/// Verify Milestone v11 Syntax-K source (`>= 45%`) and Svelte 5 emitted (`>= 55%`) token savings (`TOK-01`).
+pub fn run_syntax_k_v11_check(root: &Path, update: bool) -> Result<()> {
+    let baseline_path = root.join("contracts/eval/syntax-k-v11-baseline.json");
+    if update {
+        let report = vox_codegen::syntax_k::write_v11_baseline_json(&baseline_path)
+            .map_err(|e| anyhow!("syntax-k-check --update failed: {e}"))?;
+        if report.aggregate_source_savings_pct < 45.0 {
+            anyhow::bail!(
+                "Syntax-K v11 source savings {:.2}% below required 45.00%",
+                report.aggregate_source_savings_pct
+            );
+        }
+        if report.aggregate_emitted_savings_pct < 55.0 {
+            anyhow::bail!(
+                "Syntax-K v11 emitted Svelte 5 savings {:.2}% below required 55.00%",
+                report.aggregate_emitted_savings_pct
+            );
+        }
+        println!(
+            "Updated {} (source_savings={:.2}%, emitted_savings={:.2}%)",
+            baseline_path.display(),
+            report.aggregate_source_savings_pct,
+            report.aggregate_emitted_savings_pct
+        );
+        return Ok(());
+    }
+
+    if !baseline_path.is_file() {
+        anyhow::bail!(
+            "Missing v11 Syntax-K baseline at {} (run `vox ci syntax-k-check --update`)",
+            baseline_path.display()
+        );
+    }
+    let baseline_raw = fs::read_to_string(&baseline_path)?;
+    let baseline: vox_codegen::syntax_k::SyntaxKV11Report = serde_json::from_str(&baseline_raw)?;
+    let report = vox_codegen::syntax_k::evaluate_v11_token_savings()
+        .map_err(|e| anyhow!("evaluate_v11_token_savings failed: {e}"))?;
+
+    if report.aggregate_source_savings_pct < 45.0 {
+        anyhow::bail!(
+            "Syntax-K v11 source savings {:.2}% below required 45.00%",
+            report.aggregate_source_savings_pct
+        );
+    }
+    if report.aggregate_emitted_savings_pct < 55.0 {
+        anyhow::bail!(
+            "Syntax-K v11 emitted Svelte 5 savings {:.2}% below required 55.00%",
+            report.aggregate_emitted_savings_pct
+        );
+    }
+    if report.aggregate_source_savings_pct + 1.0 < baseline.aggregate_source_savings_pct {
+        anyhow::bail!(
+            "Syntax-K v11 source savings regressed: {:.2}% vs baseline {:.2}%",
+            report.aggregate_source_savings_pct,
+            baseline.aggregate_source_savings_pct
+        );
+    }
+    if report.aggregate_emitted_savings_pct + 1.0 < baseline.aggregate_emitted_savings_pct {
+        anyhow::bail!(
+            "Syntax-K v11 emitted Svelte 5 savings regressed: {:.2}% vs baseline {:.2}%",
+            report.aggregate_emitted_savings_pct,
+            baseline.aggregate_emitted_savings_pct
+        );
+    }
+    println!(
+        "Syntax-K v11 OK ({} fixtures, source_savings={:.2}%, emitted_savings={:.2}%)",
+        report.fixtures.len(),
+        report.aggregate_source_savings_pct,
+        report.aggregate_emitted_savings_pct
+    );
+    Ok(())
+}
+
 #[cfg(test)]
 mod k_complexity_budget_tests {
     use super::*;

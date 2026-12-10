@@ -394,7 +394,7 @@ pub(crate) fn provider_uses_prefix_kv_cache(cfg: &LlmConfig) -> bool {
     let m = cfg.model.trim().to_ascii_lowercase();
     if matches!(
         p.as_str(),
-        "anthropic" | "gemini" | "google" | "deepseek" | "openai"
+        "anthropic" | "gemini" | "google" | "deepseek" | "openai" | "omlx" | "omlx_local"
     ) {
         return true;
     }

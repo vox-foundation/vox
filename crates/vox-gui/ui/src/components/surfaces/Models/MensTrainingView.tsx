@@ -547,10 +547,7 @@ function RotaryArcDial({
   cliFlag?: string;
   onClick: () => void;
 }) {
-  const radius = 20;
-  const circumference = 2 * Math.PI * radius;
-  const arcSpan = circumference * 0.75;
-  const dashOffset = arcSpan * (1 - Math.max(0.1, Math.min(1, fraction)));
+  const fillPct = Math.round(Math.max(10, Math.min(100, fraction * 100)));
 
   return (
     <Tooltip content={`Click to cycle ${label} (${cliFlag ?? subLabel})`}>
@@ -558,44 +555,23 @@ function RotaryArcDial({
         type="button"
         onClick={onClick}
         title={`Click to step ${label} (${subLabel})`}
-        className="group flex flex-col items-center rounded-lg border border-border-subtle bg-overlay-subtle/50 px-1 py-1 transition-colors duration-200 hover:border-brass/60 hover:bg-bg-elevated active:scale-95"
+        className="group min-w-0 flex flex-col items-stretch gap-1 rounded-lg border border-border-subtle bg-overlay-subtle/50 px-2 py-1.5 text-left transition-colors duration-200 hover:border-brass/60 hover:bg-bg-elevated active:scale-95"
       >
-        <div className="relative flex items-center justify-center">
-          <svg width="48" height="48" viewBox="0 0 52 52" aria-hidden="true">
-            <circle
-              cx="26"
-              cy="26"
-              r={radius}
-              fill="none"
-              stroke="rgba(255,255,255,0.1)"
-              strokeWidth="4"
-              strokeDasharray={`${arcSpan} ${circumference}`}
-              strokeDashoffset="0"
-              strokeLinecap="round"
-              transform="rotate(135 26 26)"
-            />
-            <circle
-              cx="26"
-              cy="26"
-              r={radius}
-              fill="none"
-              stroke={accentColor}
-              strokeWidth="4"
-              strokeDasharray={`${arcSpan} ${circumference}`}
-              strokeDashoffset={dashOffset}
-              strokeLinecap="round"
-              transform="rotate(135 26 26)"
-              className="transition-[stroke-dashoffset] duration-300 ease-out"
-            />
-          </svg>
-          <span className="absolute font-mono text-[11px] font-semibold text-text-primary transition-colors group-hover:text-brass">
+        <div className="flex items-baseline justify-between gap-1 min-w-0">
+          <span className="font-sans text-[11px] font-medium text-text-secondary truncate">
+            {label}
+          </span>
+          <span className="font-mono text-[11px] font-bold text-text-primary shrink-0">
             {displayValue}
           </span>
         </div>
-        <span className="font-sans text-[11px] font-medium text-text-secondary leading-tight">
-          {label}
-        </span>
-        <span className="font-mono text-[11px] text-text-muted leading-tight">{subLabel}</span>
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-overlay-subtle border border-border-subtle/70">
+          <div
+            className="h-full rounded-full transition-[width] duration-300"
+            style={{ width: `${fillPct}%`, backgroundColor: accentColor }}
+          />
+        </div>
+        <span className="font-mono text-[10px] text-text-muted leading-tight truncate">{cliFlag ?? subLabel}</span>
       </button>
     </Tooltip>
   );
@@ -2461,7 +2437,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                   type="button"
                   data-testid="mens-cell-hot-swap-serve-btn"
                   onClick={handleHotSwapServeCell}
-                  className="inline-flex items-center justify-center gap-0.5 rounded-md border border-border-subtle bg-overlay-subtle px-1 py-1 text-text-primary transition hover:border-brass/45 hover:text-brass"
+                  className="min-w-0 inline-flex items-center justify-center gap-0.5 rounded-md border border-border-subtle bg-overlay-subtle px-1 py-1 text-text-primary transition hover:border-brass/45 hover:text-text-primary"
                 >
                   <Rocket className="size-2.5 shrink-0 text-brass" />
                   <span>Serve</span>

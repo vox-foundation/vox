@@ -2660,6 +2660,18 @@ operations:
 - surface: vox-cli
   path:
   - ci
+  - gui-vuv-sync
+  status: active
+  latin_ns: ci
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - ci
   - harness-trust-guard
   status: active
   latin_ns: ci
@@ -3567,6 +3579,18 @@ operations:
 - surface: vox-cli
   path:
   - ci
+  - spoke-policy-guard
+  status: active
+  latin_ns: ci
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - ci
   - sql-surface-guard
   status: active
   latin_ns: null
@@ -3652,6 +3676,18 @@ operations:
   path:
   - ci
   - sync-ignore-files
+  status: active
+  latin_ns: ci
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - ci
+  - syntax-k-check
   status: active
   latin_ns: ci
   product_lane: platform
@@ -9012,6 +9048,28 @@ operations:
   handler_rust: null
 - surface: vox-cli
   path:
+  - import-types
+  status: active
+  latin_ns: null
+  product_lane: app
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: commands::import_ui::run_import_types
+- surface: vox-cli
+  path:
+  - import-ui
+  status: active
+  latin_ns: null
+  product_lane: app
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: commands::import_ui::run_import_ui
+- surface: vox-cli
+  path:
   - init
   status: active
   latin_ns: pm
@@ -9759,6 +9817,83 @@ operations:
   ref_cli_required: false
   reachability_required: null
   handler_rust: commands::model::list
+- surface: vox-cli
+  path:
+  - model
+  - local
+  status: active
+  latin_ns: null
+  product_lane: ai
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::model::local
+- surface: vox-cli
+  path:
+  - model
+  - local
+  - down
+  status: active
+  latin_ns: null
+  product_lane: ai
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::model::local
+- surface: vox-cli
+  path:
+  - model
+  - local
+  - pull
+  status: active
+  latin_ns: null
+  product_lane: ai
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::model::local
+- surface: vox-cli
+  path:
+  - model
+  - local
+  - status
+  status: active
+  latin_ns: null
+  product_lane: ai
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::model::local
+- surface: vox-cli
+  path:
+  - model
+  - local
+  - swap
+  status: active
+  latin_ns: null
+  product_lane: ai
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::model::local
+- surface: vox-cli
+  path:
+  - model
+  - local
+  - up
+  status: active
+  latin_ns: null
+  product_lane: ai
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::model::local
 - surface: vox-cli
   path:
   - model

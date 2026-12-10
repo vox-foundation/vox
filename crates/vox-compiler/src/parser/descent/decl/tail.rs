@@ -164,31 +164,45 @@ impl Parser {
             self.parse_expr()
         }
     }
-    /// Optional `with loader: name` / `with pending: Name` / `with (loader: a, pending: b, error: E)` on a route line.
+    /// Optional `with loader: name` / `with pending: Name` / `with search: { q: str = "" }` / `with (loader: a, pending: b, error: E, search: { ... })` on a route line.
     fn parse_optional_route_with_clause(
         &mut self,
-    ) -> Result<(Option<String>, Option<String>, Option<String>), ()> {
+    ) -> Result<
+        (
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Vec<crate::ast::decl::RouteSearchField>,
+        ),
+        (),
+    > {
         if !self.eat(&Token::With) {
-            return Ok((None, None, None));
+            return Ok((None, None, None, Vec::new()));
         }
         let mut loader_name = None;
         let mut pending_component_name = None;
         let mut error_component_name = None;
+        let mut search_params = Vec::new();
         if self.eat(&Token::LParen) {
             if !matches!(self.peek(), Token::RParen) {
                 loop {
                     let key = self.parse_ident_name()?;
                     self.expect(&Token::Colon)?;
-                    let _val = self.parse_ident_name()?;
                     match key.as_str() {
-                        "loader" => loader_name = Some(_val),
-                        "pending" => pending_component_name = Some(_val),
-                        "error" => error_component_name = Some(_val),
+                        "loader" => loader_name = Some(self.parse_ident_name()?),
+                        "pending" => pending_component_name = Some(self.parse_ident_name()?),
+                        "error" => error_component_name = Some(self.parse_ident_name()?),
+                        "search" => search_params = self.parse_route_search_schema_block()?,
                         _ => {
                             self.errors.push(ParseError::classified(
                                 self.span(),
-                                "In `routes { ... }`, `with (...)` only supports `loader:`, `pending:`, and `error:` keys",
-                                vec!["loader".into(), "pending".into(), "error".into()],
+                                "In `routes { ... }`, `with (...)` only supports `loader:`, `pending:`, `error:`, and `search:` keys",
+                                vec![
+                                    "loader".into(),
+                                    "pending".into(),
+                                    "error".into(),
+                                    "search".into(),
+                                ],
                                 Some(key),
                                 ParseErrorClass::Declaration,
                             ));
@@ -208,16 +222,21 @@ impl Parser {
         } else {
             let key = self.parse_ident_name()?;
             self.expect(&Token::Colon)?;
-            let val = self.parse_ident_name()?;
             match key.as_str() {
-                "loader" => loader_name = Some(val),
-                "pending" => pending_component_name = Some(val),
-                "error" => error_component_name = Some(val),
+                "loader" => loader_name = Some(self.parse_ident_name()?),
+                "pending" => pending_component_name = Some(self.parse_ident_name()?),
+                "error" => error_component_name = Some(self.parse_ident_name()?),
+                "search" => search_params = self.parse_route_search_schema_block()?,
                 _ => {
                     self.errors.push(ParseError::classified(
                         self.span(),
-                        "In `routes { ... }`, use `with loader: fnName`, `with pending: Spinner`, or `with error: Err` (or `with (loader: a, pending: b, error: E)`)",
-                        vec!["loader".into(), "pending".into(), "error".into()],
+                        "In `routes { ... }`, use `with loader: fnName`, `with pending: Spinner`, `with error: Err`, or `with search: { ... }`",
+                        vec![
+                            "loader".into(),
+                            "pending".into(),
+                            "error".into(),
+                            "search".into(),
+                        ],
                         Some(key),
                         ParseErrorClass::Declaration,
                     ));
@@ -225,7 +244,42 @@ impl Parser {
                 }
             }
         }
-        Ok((loader_name, pending_component_name, error_component_name))
+        Ok((
+            loader_name,
+            pending_component_name,
+            error_component_name,
+            search_params,
+        ))
+    }
+
+    fn parse_route_search_schema_block(
+        &mut self,
+    ) -> Result<Vec<crate::ast::decl::RouteSearchField>, ()> {
+        self.expect(&Token::LBrace)?;
+        let mut fields = Vec::new();
+        loop {
+            self.skip_newlines();
+            if self.eat(&Token::RBrace) {
+                break;
+            }
+            let f_start = self.span();
+            let name = self.parse_ident_name()?;
+            self.expect(&Token::Colon)?;
+            let type_ann = self.parse_type_expr()?;
+            let default = if self.eat(&Token::Eq) {
+                Some(self.parse_expr()?)
+            } else {
+                None
+            };
+            fields.push(crate::ast::decl::RouteSearchField {
+                name,
+                type_ann,
+                default,
+                span: f_start.merge(self.span()),
+            });
+            self.eat(&Token::Comma);
+        }
+        Ok(fields)
     }
 
     /// Parse child entries until `}` (consumes the closing brace).
@@ -284,7 +338,7 @@ impl Parser {
         }
         self.advance();
         let component_name = self.parse_ident_name()?;
-        let (loader_name, pending_component_name, error_component_name) =
+        let (loader_name, pending_component_name, error_component_name, search_params) =
             self.parse_optional_route_with_clause()?;
         let children = if matches!(self.peek(), Token::LBrace) {
             self.advance();
@@ -301,6 +355,7 @@ impl Parser {
             loader_name,
             pending_component_name,
             error_component_name,
+            search_params,
             span: entry_start.merge(self.span()),
         })
     }

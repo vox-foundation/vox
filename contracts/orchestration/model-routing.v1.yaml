@@ -243,3 +243,38 @@ prompt_intent_inference:
         intents: ["web_search"]
       - pattern: "(json|schema|structured|valid object)"
         intents: ["json_mode"]
+
+# Declarative codename-to-canonical-family continuity rules so vendor codename
+# releases (e.g. Gemini 4 `carbon`/`argon` -> `gemini-pro`, `neon` -> `gemini-flash`,
+# OpenAI `gpt-6-astra` / `gpt-5.5-pro` -> `gpt-astra`, `gpt-6-sol` -> `gpt-sol`,
+# Claude `fable` -> `claude-fable`) join their canonical `~vendor/family-latest`
+# lineages without ad-hoc router forks.
+family_continuities:
+  - vendor: "google"
+    match_tokens: ["gemini", "carbon"]
+    target_family_name: "gemini-pro"
+    codename_generation: [4, 2]
+  - vendor: "google"
+    match_tokens: ["gemini", "argon"]
+    target_family_name: "gemini-pro"
+    codename_generation: [4, 0]
+  - vendor: "google"
+    match_tokens: ["gemini", "neon"]
+    target_family_name: "gemini-flash"
+    codename_generation: [4, 1]
+  - vendor: "openai"
+    match_tokens: ["gpt", "astra"]
+    target_family_name: "gpt-astra"
+    codename_generation: [6, 0]
+  - vendor: "openai"
+    match_tokens: ["gpt", "pro"]
+    target_family_name: "gpt-astra"
+    codename_generation: []
+  - vendor: "openai"
+    match_tokens: ["gpt", "sol"]
+    target_family_name: "gpt-sol"
+    codename_generation: [6, 0]
+  - vendor: "anthropic"
+    match_tokens: ["claude", "fable"]
+    target_family_name: "claude-fable"
+    codename_generation: [5, 6]

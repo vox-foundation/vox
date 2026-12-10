@@ -148,6 +148,7 @@ component TaskBadge() {
             Target::RustAxum,
             Target::RustTauri,
             Target::TypeScript,
+            Target::SvelteTs,
         ] {
             let bundle_res = project_and_validate(hir, target);
             assert!(

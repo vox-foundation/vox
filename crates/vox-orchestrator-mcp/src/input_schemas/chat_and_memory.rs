@@ -118,6 +118,18 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
 
         // ── Models ──────────────────────────────────────────────────────────
         "vox_list_models" => parse_obj(r#"{"type":"object","additionalProperties":false}"#),
+        "vox_local_model_status" | "vox_local_model_down" => {
+            parse_obj(r#"{"type":"object","additionalProperties":false}"#)
+        }
+        "vox_local_model_up" => parse_obj(
+            r#"{"type":"object","properties":{"model":{"type":"string","description":"Optional run or HF model id; omits to use local auto-load"},"port":{"type":"integer","minimum":1,"maximum":65535}},"additionalProperties":false}"#,
+        ),
+        "vox_local_model_swap" => parse_obj(
+            r#"{"type":"object","properties":{"model":{"type":"string","minLength":1},"backend":{"type":"string","enum":["auto","mens_serve","ollama"]}},"required":["model"],"additionalProperties":false}"#,
+        ),
+        "vox_local_model_pull" => parse_obj(
+            r#"{"type":"object","properties":{"model":{"type":"string","minLength":1},"namespace":{"type":"string"},"require_gates":{"type":"boolean"}},"required":["model"],"additionalProperties":false}"#,
+        ),
         "vox_suggest_model" => parse_obj(
             r#"{"type":"object","properties":{"task_category":{"type":"string","description":"e.g. codegen, review, testing"}},"required":["task_category"],"additionalProperties":false}"#,
         ),

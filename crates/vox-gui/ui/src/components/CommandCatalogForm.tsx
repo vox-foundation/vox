@@ -9,6 +9,7 @@ import { RomanMedallion } from './ui/RomanTooltip';
 import { Icon } from './ui/Icons';
 import { VoxSelect } from './ui/Select';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/Collapsible';
+import { CommandCatalogVuvDeck } from '../generated/vuv/CommandCatalogVuvDeck';
 
 export interface ExecuteOutput {
     exit_code: number;
@@ -356,6 +357,20 @@ export function CommandCatalogForm({
 
     const masterPane = (
         <div onClick={focusControlOnClick} className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 text-text-primary">
+            <CommandCatalogVuvDeck
+                show_header={!renderWorkbench}
+                visible_value={`${visibleCommands.length}/${commandList.length}`}
+                visible_ratio={commandList.length > 0 ? visibleCommands.length / commandList.length : 0}
+                catalog_active={domainFilter === 'all' && filterQuery.trim().length === 0}
+                aliases_value={`${aliasMirrorCount} Mirrors`}
+                aliases_active={!hideAliasMirrors}
+                cli_preview={`$ ${currentCommand ? buildCliPreview(currentCommand, argValues, argsInput) : 'vox features --domain all'}`}
+                on_clear_filter={() => {
+                    setDomainFilter('all');
+                    setFilterQuery('');
+                }}
+                on_toggle_aliases={() => setHideAliasMirrors((h) => !h)}
+            />
             <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                     <RomanMedallion active size="sm">

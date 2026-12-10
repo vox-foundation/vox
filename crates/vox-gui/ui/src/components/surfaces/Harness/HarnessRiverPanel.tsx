@@ -24,7 +24,6 @@ import { RomanTooltip } from '../../ui/RomanTooltip';
 import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
 import { VoxSelect } from '../../ui/Select';
 import { Icon } from '../../ui/Icons';
-import { DiegeticFxStage } from '../../fx/DiegeticFxStage';
 
 type RiverTimeWindow = '15m' | '1h' | '24h' | 'session';
 
@@ -101,6 +100,8 @@ export function HarnessRiverPanel({
   }));
   const [aqueductReceipt, setAqueductReceipt] = useState<string | null>(null);
   const [aqueductYieldXp, setAqueductYieldXp] = useState<number>(250);
+  const plateImgRef = useRef<HTMLImageElement | null>(null);
+  const [plateLoaded, setPlateLoaded] = useState<boolean>(false);
 
   useEffect(() => subscribeControlState(setBusControl), []);
   useEffect(() => subscribeModelOverride(setBusModelOverride), []);
@@ -222,6 +223,47 @@ export function HarnessRiverPanel({
     ],
   );
 
+  const [isDarkTheme, setIsDarkTheme] = useState<boolean>(() => {
+    if (typeof document === 'undefined') return false;
+    const t = document.documentElement.getAttribute('data-theme');
+    return t === 'void' || t === 'slate' || t === 'high-contrast';
+  });
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const sync = () => {
+      const t = document.documentElement.getAttribute('data-theme');
+      setIsDarkTheme(t === 'void' || t === 'slate' || t === 'high-contrast');
+    };
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => obs.disconnect();
+  }, []);
+
+  const aqueductPlateUrl = `/assets/romanesque/v104-aqueduct-castellum-${isDarkTheme ? 'slate' : 'carrara'}.webp`;
+
+  useEffect(() => {
+    if (typeof Image === 'undefined') return;
+    let cancelled = false;
+    const img = new Image();
+    img.src = aqueductPlateUrl;
+    img.onload = () => {
+      if (cancelled) return;
+      plateImgRef.current = img;
+      setPlateLoaded(true);
+    };
+    if (img.complete && img.naturalWidth > 0) {
+      plateImgRef.current = img;
+      setPlateLoaded(true);
+    } else if (!plateImgRef.current) {
+      setPlateLoaded(false);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [aqueductPlateUrl]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -282,24 +324,50 @@ export function HarnessRiverPanel({
       if (typeof ctx!.setTransform === 'function') {
         ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
+      const tStart = performance.now();
       const phaseSec = (nowMs - startMs) / 1000;
-      renderRiverFrame(ctx!, cssW, cssH, snapshot, phaseSec);
+      renderRiverFrame(ctx!, cssW, cssH, snapshot, phaseSec, {
+        plateImg: plateImgRef.current,
+        isDarkTheme,
+        sluiceGates,
+        suppressCanvasBanner: true,
+      });
+      (globalThis as { __VOX_HARNESS_LAST_RENDER_MS__?: number }).__VOX_HARNESS_LAST_RENDER_MS__ =
+        Number((performance.now() - tStart).toFixed(2));
 
       if (!prefersReducedMotion) {
         animId = requestAnimationFrame(draw);
       }
     };
 
-    renderRiverFrame(ctx, cachedW, cachedH, snapshot, 0);
+    const onScrub = () => {
+      const dpr = typeof window !== 'undefined' ? Math.min(2, Math.max(1, window.devicePixelRatio || 1)) : 1;
+      ctx!.setTransform?.(dpr, 0, 0, dpr, 0, 0);
+      renderRiverFrame(ctx!, cachedW, cachedH, snapshot, 0, {
+        plateImg: plateImgRef.current,
+        isDarkTheme,
+        sluiceGates,
+        suppressCanvasBanner: true,
+      });
+    };
+    window.addEventListener('vox-loop-scrub', onScrub);
+
+    renderRiverFrame(ctx, cachedW, cachedH, snapshot, 0, {
+      plateImg: plateImgRef.current,
+      isDarkTheme,
+      sluiceGates,
+      suppressCanvasBanner: true,
+    });
     if (!prefersReducedMotion) {
       animId = requestAnimationFrame(draw);
     }
 
     return () => {
       if (animId) cancelAnimationFrame(animId);
+      window.removeEventListener('vox-loop-scrub', onScrub);
       if (ro) ro.disconnect();
     };
-  }, [snapshot]);
+  }, [snapshot, isDarkTheme, sluiceGates, plateLoaded]);
 
   const canNavigateTier = Boolean(onOpenRouting || onFocusComposer);
   const handleSelectTier = (_tierId: HarnessTierId) => {
@@ -400,26 +468,6 @@ export function HarnessRiverPanel({
         setAqueductReceipt(`Claim Yield failed: ${sanitizeErrorForToast(err)}`);
       });
   };
-
-  const [isDarkTheme, setIsDarkTheme] = useState<boolean>(() => {
-    if (typeof document === 'undefined') return false;
-    const t = document.documentElement.getAttribute('data-theme');
-    return t === 'void' || t === 'slate';
-  });
-
-  useEffect(() => {
-    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
-    const sync = () => {
-      const t = document.documentElement.getAttribute('data-theme');
-      setIsDarkTheme(t === 'void' || t === 'slate');
-    };
-    sync();
-    const obs = new MutationObserver(sync);
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    return () => obs.disconnect();
-  }, []);
-
-  const aqueductPlateUrl = `/assets/romanesque/v104-aqueduct-castellum-${isDarkTheme ? 'slate' : 'carrara'}.webp`;
 
   return (
     <section
@@ -620,18 +668,16 @@ export function HarnessRiverPanel({
             <div
               data-diegetic-scene="true"
               className={condensed ? 'relative z-10 h-[170px] w-full overflow-hidden' : 'relative z-10 h-[220px] xl:h-[260px] w-full overflow-hidden'}
-              style={{
-                backgroundImage: `url('${aqueductPlateUrl}')`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-              }}
+              style={
+                plateLoaded
+                  ? undefined
+                  : {
+                      backgroundImage: `url('${aqueductPlateUrl}')`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center',
+                    }
+              }
             >
-              <DiegeticFxStage
-                preset="river-cascade"
-                activeBoost={interceptorArmed ? 1.3 : 0.75}
-                intensity={1.15}
-                testId="harness-river-fx-stage"
-              />
               <canvas
                 ref={canvasRef}
                 data-testid="harness-river-canvas"

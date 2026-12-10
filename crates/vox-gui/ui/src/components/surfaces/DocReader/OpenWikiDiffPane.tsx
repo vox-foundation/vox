@@ -10,6 +10,7 @@ export interface OpenWikiDiffPaneProps {
   onAction: (
     action: 'wiki_heal_apply' | 'wiki_heal_demote' | 'wiki_heal_reject',
     proposalId: string,
+    supersededBy?: string,
   ) => void;
 }
 
@@ -20,6 +21,7 @@ export function OpenWikiDiffPane({
   onChangeMarkdown,
   onAction,
 }: OpenWikiDiffPaneProps) {
+  const [supersededByInput, setSupersededByInput] = React.useState('');
   const diffCols = useMemo(
     () =>
       splitDiffColumns(
@@ -51,7 +53,11 @@ export function OpenWikiDiffPane({
             [
               ['RewriteGuard', proposal.gate_report_json?.rewrite_guard_passed],
               ['DocLint', proposal.gate_report_json?.doc_lint_passed],
-              ['VoxDiagram', proposal.gate_report_json?.vox_diagram_passed],
+              [
+                'VoxDiagram',
+                proposal.gate_report_json?.diagram_check_passed ??
+                  proposal.gate_report_json?.vox_diagram_passed,
+              ],
               ['Doctest', proposal.gate_report_json?.doctest_passed],
             ] as const
           ).map(([label, ok]) => (
@@ -116,14 +122,30 @@ export function OpenWikiDiffPane({
         >
           {editingMarkdown === null ? 'Edit' : 'Preview Diff'}
         </Button>
-        <Button
-          data-testid={`openwiki-demote-proposal-${proposal.id}`}
-          className="text-[11px]"
-          disabled={busyAction !== null}
-          onClick={() => onAction('wiki_heal_demote', proposal.id)}
-        >
-          Demote to Legacy
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            data-testid={`openwiki-demote-proposal-${proposal.id}`}
+            className="text-[11px]"
+            disabled={busyAction !== null}
+            onClick={() =>
+              onAction(
+                'wiki_heal_demote',
+                proposal.id,
+                supersededByInput.trim() || undefined,
+              )
+            }
+          >
+            Demote to Legacy
+          </Button>
+          <input
+            type="text"
+            placeholder="superseded_by (optional)"
+            aria-label="Superseded by doc path"
+            value={supersededByInput}
+            onChange={(e) => setSupersededByInput(e.target.value)}
+            className="h-6 w-36 rounded border border-border-subtle bg-bg-surface px-1.5 font-mono text-[10px] text-text-primary placeholder:text-text-muted"
+          />
+        </div>
         <Button
           data-testid={`openwiki-reject-proposal-${proposal.id}`}
           className="text-[11px]"

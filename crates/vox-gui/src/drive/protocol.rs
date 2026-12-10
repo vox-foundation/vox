@@ -50,6 +50,8 @@ pub struct DriveSet {
     pub dry_run: Option<bool>,
     pub allow_duplicate: Option<bool>,
     pub mode: Option<String>,
+    pub cv_mode: Option<String>,
+    pub cv_max_passes: Option<u8>,
     pub context_files: Option<Vec<String>>,
     pub refresh_catalog: Option<bool>,
     #[serde(flatten)]
@@ -73,6 +75,8 @@ pub struct DriveKnobs {
     pub dry_run: Option<bool>,
     pub allow_duplicate: Option<bool>,
     pub mode: Option<String>,
+    pub cv_mode: Option<String>,
+    pub cv_max_passes: Option<u8>,
     pub context_files: Vec<String>,
 }
 
@@ -195,6 +199,8 @@ pub const ALLOWED_SET_KEYS: &[&str] = &[
     "dry_run",
     "allow_duplicate",
     "mode",
+    "cv_mode",
+    "cv_max_passes",
     "context_files",
     "refresh_catalog",
 ];
@@ -222,10 +228,24 @@ pub fn apply_set(state: &mut DriveState, set: DriveSet) -> Result<(), DriveApply
         state.knobs.tier = Some(tier);
     }
     if let Some(clutch) = set.clutch {
-        state.knobs.clutch = Some(clutch);
+        let norm = clutch.trim().to_ascii_lowercase();
+        if !matches!(norm.as_str(), "free" | "efficiency" | "balanced" | "genius") {
+            return Err(DriveApplyError {
+                code: DriveErrorCode::UnknownKey,
+                message: format!("invalid_clutch:{clutch}"),
+            });
+        }
+        state.knobs.clutch = Some(norm);
     }
     if let Some(risk) = set.risk {
-        state.knobs.risk = Some(risk);
+        let norm = risk.trim().to_ascii_lowercase();
+        if !matches!(norm.as_str(), "high" | "moderate" | "low") {
+            return Err(DriveApplyError {
+                code: DriveErrorCode::UnknownKey,
+                message: format!("invalid_risk:{risk}"),
+            });
+        }
+        state.knobs.risk = Some(norm);
     }
     if let Some(v) = set.grounding_check_enabled {
         state.knobs.grounding_check_enabled = Some(v);
@@ -253,6 +273,26 @@ pub fn apply_set(state: &mut DriveState, set: DriveSet) -> Result<(), DriveApply
     }
     if let Some(v) = set.mode {
         state.knobs.mode = Some(v);
+    }
+    if let Some(v) = set.cv_mode {
+        let norm = v.trim().to_ascii_lowercase();
+        let mapped = match norm.as_str() {
+            "none" | "disabled" | "false" | "0" => "off".to_string(),
+            _ => norm,
+        };
+        if !matches!(
+            mapped.as_str(),
+            "off" | "auto" | "dom" | "vlm" | "deep_audit"
+        ) {
+            return Err(DriveApplyError {
+                code: DriveErrorCode::UnknownKey,
+                message: format!("invalid_cv_mode:{v}"),
+            });
+        }
+        state.knobs.cv_mode = Some(mapped);
+    }
+    if let Some(v) = set.cv_max_passes {
+        state.knobs.cv_max_passes = Some(v.min(5));
     }
     if let Some(v) = set.context_files {
         state.knobs.context_files = v;
@@ -312,6 +352,8 @@ mod tests {
             "execution",
             "clutch",
             "risk",
+            "cv_mode",
+            "cv_max_passes",
         ] {
             assert!(contract.set_keys.contains_key(key), "missing set key {key}");
         }
@@ -366,6 +408,20 @@ mod tests {
             .collect();
         assert_eq!(drive_clutch, clutch);
         assert_eq!(drive_risk, risk);
+
+        let console_cv_modes: Vec<String> = console["cv_mode"]
+            .as_sequence()
+            .unwrap()
+            .iter()
+            .map(|row| row["id"].as_str().unwrap().to_string())
+            .collect();
+        let drive_cv_modes: Vec<String> = contract.set_keys["cv_mode"]["values"]
+            .as_sequence()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(drive_cv_modes, console_cv_modes);
     }
 
     #[test]
@@ -399,5 +455,73 @@ mod tests {
         );
         assert_eq!(state.knobs.execution, Some(DriveExecution::Sync));
         assert_eq!(state.plane, DrivePlane::Live);
+    }
+
+    #[test]
+    fn apply_set_normalizes_cv_mode_and_validates_clutch_and_risk_enums() {
+        let mut state = DriveState::empty_live();
+        apply_set(
+            &mut state,
+            DriveSet {
+                clutch: Some("  Balanced ".into()),
+                risk: Some(" LOW ".into()),
+                cv_mode: Some("  DISABLED ".into()),
+                ..DriveSet::default()
+            },
+        )
+        .expect("normalized valid knobs");
+        assert_eq!(state.knobs.clutch.as_deref(), Some("balanced"));
+        assert_eq!(state.knobs.risk.as_deref(), Some("low"));
+        assert_eq!(state.knobs.cv_mode.as_deref(), Some("off"));
+
+        apply_set(
+            &mut state,
+            DriveSet {
+                cv_mode: Some("none".into()),
+                ..DriveSet::default()
+            },
+        )
+        .expect("none aliases off");
+        assert_eq!(state.knobs.cv_mode.as_deref(), Some("off"));
+
+        apply_set(
+            &mut state,
+            DriveSet {
+                cv_mode: Some(" DEEP_AUDIT ".into()),
+                ..DriveSet::default()
+            },
+        )
+        .expect("case-insensitive deep_audit");
+        assert_eq!(state.knobs.cv_mode.as_deref(), Some("deep_audit"));
+
+        let bad_clutch = apply_set(
+            &mut state,
+            DriveSet {
+                clutch: Some("turbo".into()),
+                ..DriveSet::default()
+            },
+        )
+        .expect_err("invalid clutch rejected");
+        assert_eq!(bad_clutch.code, DriveErrorCode::UnknownKey);
+
+        let bad_risk = apply_set(
+            &mut state,
+            DriveSet {
+                risk: Some("reckless".into()),
+                ..DriveSet::default()
+            },
+        )
+        .expect_err("invalid risk rejected");
+        assert_eq!(bad_risk.code, DriveErrorCode::UnknownKey);
+
+        let bad_cv = apply_set(
+            &mut state,
+            DriveSet {
+                cv_mode: Some("bogus".into()),
+                ..DriveSet::default()
+            },
+        )
+        .expect_err("invalid cv_mode rejected");
+        assert_eq!(bad_cv.code, DriveErrorCode::UnknownKey);
     }
 }

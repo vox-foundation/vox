@@ -18,6 +18,9 @@ use std::path::{Path, PathBuf};
 /// Relative path from repository root to the runtime capability packaging SSOT.
 pub const RUNTIME_CAPABILITIES_REL: &str = "contracts/capability/runtime-capabilities.v1.yaml";
 
+const EMBEDDED_RUNTIME_CAPABILITIES_YAML: &str =
+    include_str!("../../../contracts/capability/runtime-capabilities.v1.yaml");
+
 #[derive(Debug, Clone)]
 pub struct TauriEmitParams<'a> {
     pub identifier: &'a str,
@@ -186,6 +189,20 @@ struct RuntimeCapabilityProjectionRow {
     web_csp_note: Option<String>,
 }
 
+fn expand_capability_shorthands<'a, I>(ids: I) -> BTreeSet<String>
+where
+    I: IntoIterator<Item = &'a str>,
+{
+    ids.into_iter()
+        .flat_map(|id| match id {
+            "fs" => vec!["fs.read".to_string(), "fs.write".to_string()],
+            "net" => vec!["net.http".to_string()],
+            "notify" => vec!["notifications".to_string()],
+            other => vec![other.to_string()],
+        })
+        .collect()
+}
+
 fn emit_runtime_capabilities_projection(
     contracts_repo_root: &Path,
     packaging_dir: &Path,
@@ -199,11 +216,16 @@ fn emit_runtime_capabilities_projection(
         fs::read_to_string(&yaml_path).with_context(|| format!("read {}", yaml_path.display()))?;
     let doc: RuntimeCapabilitiesYaml =
         serde_yaml::from_str(&raw).with_context(|| format!("parse {}", yaml_path.display()))?;
+    let expanded_required =
+        required_ids.map(|ids| expand_capability_shorthands(ids.iter().map(String::as_str)));
 
     let mut tauri_all: BTreeSet<String> = BTreeSet::new();
     let mut rows: Vec<RuntimeCapabilityProjectionRow> = Vec::with_capacity(doc.capabilities.len());
     for c in &doc.capabilities {
-        if required_ids.is_some_and(|ids| !ids.contains(&c.id)) {
+        if expanded_required
+            .as_ref()
+            .is_some_and(|ids| !ids.contains(&c.id))
+        {
             continue;
         }
         for p in &c.tauri_permission {
@@ -234,6 +256,42 @@ fn emit_runtime_capabilities_projection(
         .context("serialize runtime-capabilities.projection.json")?;
     fs::write(&out_path, json).with_context(|| format!("write {}", out_path.display()))?;
     Ok(Some(out_path))
+}
+
+/// Resolve sorted, deduplicated Tauri v2 permission identifiers for a list of
+/// Vox `RequiredRuntimeCapabilities` ids using `runtime-capabilities.v1.yaml`.
+#[must_use]
+pub fn tauri_permissions_for_capabilities(capability_ids: &[String]) -> Vec<String> {
+    let mut perms: BTreeSet<String> = BTreeSet::new();
+    perms.insert("core:default".to_string());
+    if capability_ids.is_empty() {
+        return perms.into_iter().collect();
+    }
+    let expanded = expand_capability_shorthands(capability_ids.iter().map(String::as_str));
+    let doc: RuntimeCapabilitiesYaml = serde_yaml::from_str(EMBEDDED_RUNTIME_CAPABILITIES_YAML)
+        .expect("embedded contracts/capability/runtime-capabilities.v1.yaml must be valid YAML");
+    for row in &doc.capabilities {
+        if expanded.contains(&row.id) {
+            for p in &row.tauri_permission {
+                perms.insert(p.clone());
+            }
+        }
+    }
+    perms.into_iter().collect()
+}
+
+/// Emit `src-tauri/capabilities/default.json` derived from `RequiredRuntimeCapabilities` (`TAURI2-04`).
+#[must_use]
+pub fn serialize_tauri_default_capability_json(capability_ids: &[String]) -> String {
+    let permissions = tauri_permissions_for_capabilities(capability_ids);
+    let doc = serde_json::json!({
+        "$schema": "https://schema.tauri.app/config/2/capability.json",
+        "identifier": "default",
+        "description": "Default permissions projected from Vox @uses / runtime-capabilities.v1.yaml",
+        "windows": ["main"],
+        "permissions": permissions,
+    });
+    serde_json::to_string_pretty(&doc).unwrap_or_else(|_| "{}".to_string()) + "\n"
 }
 
 /// Writes `tauri/tauri.conf.json` plus `tauri/README.md` under `out_root`.
@@ -317,6 +375,28 @@ mod tests {
         seed_placeholder_icon(&src_tauri).unwrap();
         let icon = fs::read(src_tauri.join("icons/icon.png")).expect("icon written");
         assert!(icon.starts_with(b"\x89PNG\r\n\x1a\n"), "not a PNG");
+    }
+
+    #[test]
+    fn tauri_capabilities_default_json_projects_from_ssot_yaml() {
+        let cap_json = serialize_tauri_default_capability_json(&[
+            "fs.read".to_string(),
+            "notifications".to_string(),
+            "net.http".to_string(),
+            "speech".to_string(),
+        ]);
+        let v: serde_json::Value = serde_json::from_str(&cap_json).expect("valid capability json");
+        let perms = v["permissions"]
+            .as_array()
+            .expect("permissions array")
+            .iter()
+            .filter_map(|p| p.as_str())
+            .collect::<Vec<_>>();
+        assert!(perms.contains(&"core:default"));
+        assert!(perms.contains(&"fs:allow-read"));
+        assert!(perms.contains(&"notification:default"));
+        assert!(perms.contains(&"http:default"));
+        assert!(perms.contains(&"vox-stt:default"));
     }
 
     #[test]
@@ -445,5 +525,52 @@ capabilities:
         fs::create_dir_all(&nested).unwrap();
         let got = find_contracts_repo_root(&nested).expect("root");
         assert_eq!(got, repo);
+    }
+
+    #[test]
+    fn expands_shorthand_capability_ids_in_runtime_projection() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().join("repo");
+        let cap_dir = repo.join("contracts/capability");
+        fs::create_dir_all(&cap_dir).unwrap();
+        fs::write(
+            cap_dir.join("runtime-capabilities.v1.yaml"),
+            r#"schema_version: 1
+capabilities:
+  - id: fs.read
+    tauri_permission: [fs:allow-read]
+  - id: fs.write
+    tauri_permission: [fs:allow-write]
+  - id: net.http
+    tauri_permission: [http:default]
+  - id: notifications
+    tauri_permission: [notification:default]
+"#,
+        )
+        .unwrap();
+
+        let p = TauriEmitParams {
+            identifier: "com.example.app",
+            display_name: "Example",
+            frontend_dist_relative: "../public",
+        };
+        let required = vox_compiler::required_capabilities::RequiredRuntimeCapabilities {
+            schema_version:
+                vox_compiler::required_capabilities::REQUIRED_CAPABILITIES_SCHEMA_VERSION,
+            capability_ids: vec!["fs".to_string(), "net".to_string(), "notify".to_string()],
+        };
+        let out = emit_tauri_packaging_hints(tmp.path(), &p, Some(&repo), Some(&required)).unwrap();
+        let proj = out.join("runtime-capabilities.projection.json");
+        let body: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&proj).unwrap()).unwrap();
+        assert_eq!(
+            body["tauri_permission_allow_list"],
+            serde_json::json!([
+                "fs:allow-read",
+                "fs:allow-write",
+                "http:default",
+                "notification:default"
+            ])
+        );
     }
 }

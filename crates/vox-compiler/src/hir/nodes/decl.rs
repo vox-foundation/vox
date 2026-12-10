@@ -542,7 +542,30 @@ pub struct HirEndpointFn {
     /// `@auth(provider:, roles:)` guard — `None` = public endpoint, `Some` = auth required.
     #[serde(default)]
     pub auth: Option<HirAuth>,
+    /// Query endpoint names invalidated when this mutation succeeds (`FMWK-03`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub invalidates: Vec<String>,
+    /// Optional optimistic reducer function name on a mutation (`FMWK-03`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub optimistic_fn: Option<String>,
+    /// Live streaming endpoint flag (`@live`, `FMWK-04`).
+    #[serde(default)]
+    pub is_live: bool,
+    /// Cache TTL/tags/vary policy (`@cache(...)`, `FMWK-05`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_policy: Option<HirCachePolicy>,
     /// Span covering the declaration.
+    pub span: Span,
+}
+
+/// `@cache(ttl:, tags:, vary:)` policy lowered to HIR (`FMWK-05`).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct HirCachePolicy {
+    pub ttl: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub vary: Vec<String>,
     pub span: Span,
 }
 
@@ -668,6 +691,9 @@ pub struct HirReactiveComponent {
     /// Optional `@layer(tier:)` Z-tier declaration (GA-26).
     #[serde(default)]
     pub layer: Option<crate::hir::nodes::layer::HirLayerDecl>,
+    /// Optional external Svelte/React/TSX module specifier (`extern component Name(...) = "./File.svelte"`).
+    #[serde(default)]
+    pub extern_module: Option<String>,
     pub span: Span,
 }
 

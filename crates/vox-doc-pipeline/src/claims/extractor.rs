@@ -185,15 +185,16 @@ fn floor_char_boundary(s: &str, mut idx: usize) -> usize {
     idx
 }
 
-/// Check if the text surrounding the inline code on the same line indicates an illustrative or historical mention.
+/// Check if the text surrounding the inline code on the same line indicates an illustrative or historical mention,
+/// or an explicit negative prohibition (e.g. "Do not create", "never create", "was deleted", "retired").
 fn is_descriptive_context(content: &str, byte_offset: usize) -> bool {
     let end = floor_char_boundary(content, byte_offset);
-    let start = floor_char_boundary(content, byte_offset.saturating_sub(90));
+    let line_start = content[..end].rfind('\n').map(|i| i + 1).unwrap_or(0);
     let line_end = content[end..]
         .find('\n')
         .map(|i| end + i)
         .unwrap_or(content.len());
-    let slice = content[start..line_end].to_lowercase();
+    let slice = content[line_start..line_end].to_lowercase();
     slice.contains("retired")
         || slice.contains("deprecated")
         || slice.contains("replaced by")
@@ -202,6 +203,7 @@ fn is_descriptive_context(content: &str, byte_offset: usize) -> bool {
         || slice.contains("formerly")
         || slice.contains("previously")
         || slice.contains("deleted")
+        || slice.contains("was deleted")
         || slice.contains("removed")
         || slice.contains("archived")
         || slice.contains("planned")
@@ -209,6 +211,30 @@ fn is_descriptive_context(content: &str, byte_offset: usize) -> bool {
         || slice.contains("roadmap")
         || slice.contains("e.g.")
         || slice.contains("for example")
+        || slice.contains("do not create")
+        || slice.contains("do not edit")
+        || slice.contains("never create")
+        || slice.contains("never edit")
+        || slice.contains("not create")
+        || slice.contains("not hand-edit")
+        || slice.contains("do not hand-edit")
+        || slice.contains("prohibited")
+        || slice.contains("banned")
+}
+
+/// Frontmatter metadata keys for SKILL.md specs (e.g. `vox-id`, `vox-category`, `vox-tools`, `vox-permissions`)
+/// that match the `vox-[a-z0-9]+` pattern but are illustrative metadata keys rather than crate dependencies.
+fn is_skill_metadata_key(raw: &str) -> bool {
+    matches!(
+        raw,
+        "vox-id"
+            | "vox-category"
+            | "vox-tools"
+            | "vox-permissions"
+            | "vox-version"
+            | "vox-shell"
+            | "vox-structured-output"
+    )
 }
 
 fn is_placeholder_target(raw: &str) -> bool {
@@ -238,7 +264,7 @@ fn classify_inline_code(
     if raw.is_empty() {
         return None;
     }
-    let effective_role = if is_placeholder_target(raw) {
+    let effective_role = if is_placeholder_target(raw) || is_skill_metadata_key(raw) {
         MentionRole::Mentions
     } else {
         role
@@ -517,5 +543,63 @@ vox audit docs
             .find(|m| m.raw_text == "vox audit docs")
             .expect("live mention");
         assert_eq!(cmd.role, MentionRole::Prescribes);
+    }
+
+    #[test]
+    fn negative_prohibitions_and_skill_metadata_downgrade_to_mentions() {
+        let doc = r#"
+---
+title: "Policy"
+status: "current"
+---
+Do not create or edit `docs/src/SUMMARY.md`.
+The file `docs/src/architecture/old.md` was deleted and retired.
+Never create `docs/src/phantom.md` in this directory.
+New skills use frontmatter with metadata `vox-id`, `vox-category`, `vox-tools`, and `vox-permissions`.
+See positive requirement `docs/src/missing.md` and use crate `vox-codex`.
+"#;
+        let mentions = extract_mentions(Path::new("docs/src/guide.md"), doc);
+
+        let summary_mention = mentions
+            .iter()
+            .find(|m| m.raw_text == "docs/src/SUMMARY.md")
+            .expect("summary mention");
+        assert_eq!(summary_mention.role, MentionRole::Mentions);
+
+        let deleted_mention = mentions
+            .iter()
+            .find(|m| m.raw_text == "docs/src/architecture/old.md")
+            .expect("deleted mention");
+        assert_eq!(deleted_mention.role, MentionRole::Mentions);
+
+        let never_mention = mentions
+            .iter()
+            .find(|m| m.raw_text == "docs/src/phantom.md")
+            .expect("never mention");
+        assert_eq!(never_mention.role, MentionRole::Mentions);
+
+        for key in ["vox-id", "vox-category", "vox-tools", "vox-permissions"] {
+            let meta_mention = mentions
+                .iter()
+                .find(|m| m.raw_text == key)
+                .unwrap_or_else(|| panic!("missing mention for {key}"));
+            assert_eq!(
+                meta_mention.role,
+                MentionRole::Mentions,
+                "expected Mentions for skill metadata {key}"
+            );
+        }
+
+        let positive_file = mentions
+            .iter()
+            .find(|m| m.raw_text == "docs/src/missing.md")
+            .expect("positive file mention");
+        assert_eq!(positive_file.role, MentionRole::Prescribes);
+
+        let positive_crate = mentions
+            .iter()
+            .find(|m| m.raw_text == "vox-codex")
+            .expect("positive crate mention");
+        assert_eq!(positive_crate.role, MentionRole::Prescribes);
     }
 }

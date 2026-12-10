@@ -26,33 +26,33 @@ vox mens train --device cuda
 
 Generated defaults snapshot: [Mens train defaults (generated)](mens-train-defaults.generated.md). For the adapter ladder, hub-and-spoke architecture, and Hugging Face model card gating, see [MENS models, spokes and gating](mens-models.md). For corpus filtering, pair ratings, and AST diversity analysis, see the [MENS Quality Scoring System](mens-quality-scoring.md).
 
-> **Code SSOT:** `vox mens train` dispatches through `vox_populi::mens::tensor::run_mens_training` ([`lora_train.rs`](../../../crates/vox-populi/src/mens/tensor/lora_train.rs)). **`PopuliTrainBackend::BurnLora` is rejected at runtime** with an explicit error; the **supported** native trainer is **`CandleQlora`** (`--backend qlora`, `--tokenizer hf` for HF-shaped models). **`vox mens serve` (local, `cloud=local`)** delegates to **`vox-schola serve`** for QLoRA run directories — not the Burn `execution-api` binary. Treat **Burn `merge-weights` + `execution-api` serve** as a separate, legacy in-tree lane. See [Mens local serving SSOT (Schola + orchestrator)](mens-serving-ssot.md).
+> **Code SSOT:** `vox mens train` dispatches through `vox_populi::mens::tensor::run_mens_training` ([`lora_train.rs`](../../../crates/vox-populi/src/mens/tensor/lora_train.rs)). **`PopuliTrainBackend::BurnLora` is rejected at runtime** with an explicit error; the **supported** native trainer is **`CandleQlora`** (`--backend qlora`, `--tokenizer hf` for HF-shaped models). **`vox mens serve` (local, `cloud=local`)** serves QLoRA run directories directly in-process via `vox-ml-cli` — not the Burn `execution-api` binary. Treat **Burn `merge-weights` + `execution-api` serve** as a separate, legacy in-tree lane. See [Mens local serving SSOT](mens-serving-ssot.md).
 
 ## Truth tables (train → merge → serve)
 
 | Path | Train (CLI) | Merge | Serve in-tree |
 |------|-------------|-------|----------------|
-| **Candle QLoRA** | `vox mens train --backend qlora --tokenizer hf …` | **`vox mens merge-qlora`** / **`vox schola merge-qlora`** (alias `merge-adapter`) → f32 subset shards (optional external vLLM/Ollama/HF) | **Yes (local)** — **`vox-schola serve --model <run_dir>`** or **`vox mens serve --model <run_dir>`** (OpenAI + Ollama-shaped HTTP, including `/api/generate` for Ludus/orchestrator). Merged safetensors subset is **not** loaded by Schola. |
-| **Burn LoRA** | **Not** via `schola train` dispatch (use historical/legacy flows if you still maintain Burn checkpoints) | `vox mens merge-weights` → `model_merged.bin` | **Yes** — **`vox mens serve`** with **`execution-api`** + **`gpu`**: Burn checkpoints (`*.bin` / merged). This is **not** the QLoRA `vox-schola` path above. |
+| **Candle QLoRA** | `vox mens train --backend qlora --tokenizer hf …` | **`vox mens merge-qlora`** (alias `merge-adapter`) → f32 subset shards (optional external vLLM/Ollama/HF) | **Yes (local)** — **`vox mens serve --model <run_dir>`** (OpenAI + Ollama-shaped HTTP, including `/api/generate` for Ludus/orchestrator). Merged safetensors subset is **not** loaded by local serve. |
+| **Burn LoRA** | **Not** via modern training dispatch (use historical/legacy flows if you still maintain Burn checkpoints) | `vox mens merge-weights` → `model_merged.bin` | **Yes** — **`vox mens serve`** with **`execution-api`** + **`gpu`**: Burn checkpoints (`*.bin` / merged). This is **not** the QLoRA path above. |
 
 ## External serving is a supported lane
 
 For Candle QLoRA **merged** artifacts and multi-node deploys, external runtimes remain first-class.
 
-- Treat **vLLM**, **Ollama.app**, **HF Transformers**, and **OpenAI-compatible** gateways as deployment targets for **merged** QLoRA outputs and for teams that do not run Schola.
+- Treat **vLLM**, **Ollama.app**, **HF Transformers**, and **OpenAI-compatible** gateways as deployment targets for **merged** QLoRA outputs and for teams that do not run local serving.
 - Training and merge write **`external_serving_handoff_v1.json`** (schema: `contracts/eval/external-serving-handoff.schema.json`) next to artifacts for automation.
-- **Local dev default:** Schola on a chosen port + **`POPULI_URL`** / **`POPULI_MODEL`** — [Mens local serving SSOT](mens-serving-ssot.md).
+- **Local dev default:** local serving on a chosen port + **`POPULI_URL`** / **`POPULI_MODEL`** — [Mens local serving SSOT](mens-serving-ssot.md).
 
 ## Why
 
 - **One canonical CLI** for in-repo native fine-tuning: **`vox mens train`**.
 - **Contract-first control plane** (in `vox-populi::mens::tensor`): **`FineTuneContract`** + **`ExecutionPlanner`** + **`preflight_train`** gate impossible combos before kernels run (`finetune_contract.rs`, `execution_planner.rs`, `preflight_train.rs`). **Preflight output schema (F04, extend alongside code):** [`contracts/mens/training-preflight.schema.json`](../../../contracts/mens/training-preflight.schema.json). After a successful `preflight_for_contract` inside `run_mens_training`, the trainer writes **`training-preflight.json`** next to run artifacts when an output directory is set (fields: `schema_version`, `contract_digest`, `execution_kernel`, optional `notes`). Capability table: [hf-finetune-capability-matrix.md](../archive/research-2026-q1/hf-finetune-capability-matrix.md). Gap labels: [hf-finetune-gap-matrix.md](hf-finetune-gap-matrix.md).
 - **Honest execution-kernel split**:
-  - **Burn + wgpu LoRA** (`--backend lora`): default **`VoxTokenizer`** JSONL; optional **`--tokenizer hf`** for **GPT-2-shaped** HF configs + ChatML-supervised HF tokenization + optional **embed warm-start** (`burn_hf_load.rs`). **Not** NF4 QLoRA.
-  - **Candle + qlora-rs** (`--backend qlora`, `--tokenizer hf`): **NF4-quantized full-graph training** over loaded decoder blocks with trainable LoRA adapters. Current trainer path is full graph only (LM-head-only/partial-depth flags are parsed for contract compatibility but rejected at runtime). **Context embeddings** stay **mmap `f32`** (`index_select`). Same **`--device`** story: CUDA / Metal with **`mens-candle-cuda`** / **`mens-candle-metal`**, else CPU; **`VOX_CANDLE_DEVICE=cpu`** forces CPU. Telemetry includes **`execution_kernel`**, **`telemetry_schema`**, and **`candle_compat_mode`** for cutover observability.
+  - **Burn + wgpu LoRA** (`--backend lora`): legacy path; default **`VoxTokenizer`** JSONL; optional **`--tokenizer hf`** for **GPT-2-shaped** HF configs + ChatML-supervised HF tokenization. **Not** NF4 QLoRA.
+  - **Candle + qlora-rs** (`--backend qlora`, `--tokenizer hf`): **NF4-quantized full-graph training** over loaded decoder blocks with trainable LoRA adapters. Supports `--lora-exclude-lm-head` for tied embeddings and memory efficiency alongside full-graph LoRA. **Context embeddings** stay **mmap `f32`** (`index_select`). Same **`--device`** story: CUDA / Metal with **`mens-candle-cuda`** / **`mens-candle-metal`**, else CPU; **`VOX_CANDLE_DEVICE=cpu`** forces CPU. Telemetry includes **`execution_kernel`**, **`telemetry_schema`**, and **`candle_compat_mode`** for cutover observability.
 - **Remaining gaps (explicit)**: full **causal NF4** blocks in Candle (see [candle-full-graph-feasibility.md](../archive/research-2026-q1/candle-full-graph-feasibility.md)); Burn **`LoraAttention::merge`** requires **`use_rope == false`** (GPT-2-style); RoPE stacks must stay **unmerged** or use native LoRA modules at serve time. **Double quant:** `QLoraConfig.quantization.double_quant` defaults **on**; CLI **`--qlora-no-double-quant`** disables for ablation. See [ADR 006 (full-graph)](../adr/006-mens-full-graph-qlora-qlora-rs.md) and [ADR 007 (API gate)](../adr/007-qlora-rs-multi-layer-training-api.md).
 - **GPU visibility (Burn)**: stderr + **`burn_wgpu_device`** under **`vox_mens_gpu`**.
-- **CI / CUDA**: When **`nvcc`** is on `PATH`, CI runs **`scripts/check_cuda_feature_builds.sh`**. See [`ci/runner-contract.md`](../ci/runner-contract.md#optional-cuda-compile-gate).
+- **CI / CUDA**: When **`nvcc`** is on `PATH`, CI runs `vox ci cuda-features`. See [`ci/runner-contract.md`](../ci/runner-contract.md#optional-cuda-compile-gate).
 
 ## Provenance and trajectory metadata (2026 update)
 
@@ -91,14 +91,13 @@ It intentionally excludes runtime-only telemetry counters and post-hoc eval outc
 | Piece | Role |
 |--------|------|
 | **`vox-cli`** `vox mens train` | **Compile:** `cargo build -p vox-cli --features gpu` (default features are **`mens-base` only**). **Operational default:** `--backend qlora --tokenizer hf` (Candle QLoRA). Legacy `--backend lora` is deprecated and retained only for compatibility context. **Mobile edge export:** **`--deployment-target mobile_edge`** or **`--preset mobile_edge`** → planner gates + **`--device cpu`** required; see [mobile-edge-ai.md](mobile-edge-ai.md). |
-| **`vox-cli`** `vox mens serve` | **`cloud=local`:** delegates to **`vox-schola serve`** (QLoRA **run directory**; **`gpu`**). **Burn HTTP** for **`*.bin` / `merge-weights`** is the separate **`execution-api`** Axum server when that feature is enabled. SSOT: [mens-serving-ssot.md](mens-serving-ssot.md). |
+| **`vox-cli`** `vox mens serve` | **`cloud=local`:** serves QLoRA **run directory** directly in-process via `vox-ml-cli` (**`gpu`**). **Burn HTTP** for **`*.bin` / `merge-weights`** is the separate **`execution-api`** Axum server when that feature is enabled. SSOT: [mens-serving-ssot.md](mens-serving-ssot.md). |
 | **`vox-populi`** `PopuliTrainBackend` | Enum + `FromStr` / serde in `crates/vox-populi/src/mens/tensor/train_backend.rs`. |
 | **`vox-populi`** `TrainingBackend` | Trait in `tensor/backend.rs`; Candle implementation in `tensor/backend_candle_qlora.rs` + `tensor/candle_qlora_train` modules. |
 | **`vox-populi`** `run_mens_training` | Dispatch in `tensor/lora_train.rs` with contract/planner/preflight gates. |
 | **`vox-populi`** `LoraTrainingConfig` | `tensor/training_config.rs` (`MensTokenizerMode`, provenance/trajectory knobs). |
-| **`vox train`** | Legacy: **`--provider local`** **spawns** **`vox mens train`** with **`--data-mode strict`** (stale fingerprint → blocking refresh, then train) and a default 4080-class QLoRA recipe (see `crates/vox-cli/src/commands/ai/train.rs`). **`--native`** uses the old Burn scratch trainer when built with **`mens-dei`**. Together remote unchanged. |
+| **`vox mens train`** | Canonical native training: **`--provider local`** with **`--data-mode strict`** (stale fingerprint → blocking refresh, then train) and a default 4080-class QLoRA recipe (see `crates/vox-ml-cli/src/commands/ai/train.rs`). Together remote unchanged. |
 | **`vox mens train-uv`** | **Retired** — bails; use **`vox mens train --backend qlora`**. |
-| **`vox-schola train`** | When `vox` is discoverable (`VOX_EXE`, sibling of `vox-schola`, or `PATH`), **`train` forwards to `vox mens train`** with the same QLoRA flags (set **`VOX_SCHOLA_FORWARD=never`** to run the standalone schola trainer; **`VOX_SCHOLA_FORWARD=always`** requires `vox`). |
 
 ## Training data mode (`--data-mode`)
 
@@ -109,10 +108,10 @@ It intentionally excludes runtime-only telemetry counters and post-hoc eval outc
 
 ## Data prep orchestration (SSOT)
 
-- **Mix + train input**: `vox_corpus::training::mix_prepare` — refresh `mens/config/mix.yaml`, optional sync of `data_dir/train.jsonl` into the mix **primary** source path (workspace-relative), resolve mixed output relative to **workspace root** (not mutable CWD). Used by `vox mens train` (`schola/train/gpu.rs`), `vox-schola train` (or forwarded `vox mens train`), and the **Mix** stage of `vox mens pipeline`.
+- **Mix + train input**: `vox_corpus::training::mix_prepare` — refresh `mens/config/mix.yaml`, optional sync of `data_dir/train.jsonl` into the mix **primary** source path (workspace-relative), resolve mixed output relative to **workspace root** (not mutable CWD). Used by `vox mens train` and the **Mix** stage of `vox mens pipeline`.
 - **Pipeline / stale-regen**: after a stale fingerprint is detected (both modes, unless `VOX_TRAIN_SKIP_CORPUS_MIX` / skip env applies), `train_arm` runs pipeline + `copy_mix_output_to_train_jsonl` and may set `VOX_TRAIN_SKIP_CORPUS_MIX=1`. **`strict`** requires the refresh path to succeed; **`auto-refresh`** tolerates some failures with stderr warnings.
-- **Hugging Face base weights**: `vox_populi::mens::hub::download_model_blocking` — shared blocking download used by CLI GPU train and `vox-schola train` (same behavior as the previous per-call-site `Runtime::block_on` threads).
-- **Normative CLI for operators**: **`vox mens train`**; **`vox-schola`** defaults to forwarding into `vox` when present (see table above).
+- **Hugging Face base weights**: `vox_populi::mens::hub::download_model_blocking` — shared blocking download used by CLI GPU train (same behavior as the previous per-call-site `Runtime::block_on` threads).
+- **Normative CLI for operators**: **`vox mens train`** (see table above).
 
 ## Documentation corpus lane
 
@@ -140,22 +139,21 @@ Documentation extraction exists, but keep the current boundaries explicit:
 - `crates/vox-populi/src/mens/tensor/hf_keymap.rs` — shared HF weight key maps
 - `crates/vox-populi/src/mens/tensor/training_text.rs` — prompt / ChatML text policy
 - `crates/vox-populi/src/mens/tensor/telemetry_schema.rs` — stable telemetry keys
-- `crates/vox-populi/src/mens/tensor/adapter_schema_v3.rs` — adapter manifest v3 + merge bridge
+- `crates/vox-plugin-mens-candle-core/src/adapter_schema_v3.rs` — adapter manifest v3 + merge bridge
 - `crates/vox-populi/src/mens/tensor/training_config.rs` — `LoraTrainingConfig`
 - `crates/vox-populi/src/mens/tensor/backend.rs` — `TrainingBackend` trait
 - `crates/vox-populi/src/mens/tensor/backend_candle_qlora.rs` — Candle qlora-rs entry
 - `crates/vox-populi/src/mens/tensor/candle_qlora_train/*` — trainer graph, loop, checkpoints
 - `crates/vox-populi/src/mens/tensor/train_log.rs` — `[mens-train]` stderr + fallback notes
-- `crates/vox-populi/src/mens/tensor/qlora_preflight.rs` — HF safetensors + tokenizer checks
+- `crates/vox-plugin-mens-candle-core/src/qlora_preflight.rs` — HF safetensors + tokenizer checks
 - `crates/vox-populi/src/mens/tensor/operator_messages.rs` — shared operator error strings
 - `crates/vox-populi/src/mens/tensor/lora_train.rs` — `run_mens_training`
-- `crates/vox-cli/src/commands/mens/mod.rs` — `--backend` CLI mapping
-- `crates/vox-cli/src/commands/schola/train.rs` — `run_train` → `run_mens_training`
-- `crates/vox-schola/src/train.rs` — standalone `vox-schola train` QLoRA path
-- `crates/vox-cli/src/commands/mens/mod.rs` — `train-uv` **retired** (inline bail; use `vox mens train --backend qlora`)
+- `crates/vox-ml-cli/src/commands/mens/mod.rs` — `--backend` CLI mapping
+- `crates/vox-ml-cli/src/commands/schola/train/mod.rs` — `run_train` → `run_mens_training`
+- `crates/vox-ml-cli/src/commands/mens/mod.rs` — `train-uv` **retired** (inline bail; use `vox mens train --backend qlora`)
 - `crates/vox-corpus/src/training/mix_prepare.rs` — Mens mix + primary-source sync + copy helpers (workspace-root SSOT)
 - `crates/vox-populi/src/mens/hub.rs` — `download_model_blocking` (HF snapshot for training)
-- `AGENTS.md` § 2.2.3, `docs/src/reference/cli.md` (Mens), `docs/src/expl-ml-pipeline.md` (train matrix)
+- `AGENTS.md` § 2.2.3, `docs/src/reference/cli.md` (Mens), `docs/src/explanation/expl-ml-pipeline.md` (train matrix)
 - Plans: `.cursor/plans/native_qlora_ssot_dea968e4.plan.md`, `.cursor/plans/qlora_ssot_grounded_plan_cc5501f2.plan.md`
 
 ## Full-graph QLoRA design (Phase 2c)
@@ -225,7 +223,7 @@ So: **QLoRA is “better” for large-model, VRAM-efficient fine-tuning on shipp
 | Strengths | Weaknesses |
 |-----------|------------|
 | **NF4 base + trainable LoRA** on **real** HF shards; **VRAM-efficient** vs full fine-tune; matches **operator expectations** for “train Qwen locally”. | Native qwen3_5 hybrid path is now enforced in Candle; keep eval-local quality checks in your promotion gate for each model tier. |
-| **NVIDIA CUDA** (and Metal) **first-class** when built with **`mens-candle-cuda`** / **`mens-candle-metal`**. | **`vox-schola serve`** loads the **training run dir** (adapter + tokenizer), not standalone **`merge-qlora`** merged shards; use **vLLM / Ollama.app / HF** for those **f32** subset exports. |
+| **NVIDIA CUDA** (and Metal) **first-class** when built with **`mens-candle-cuda`** / **`mens-candle-metal`**. | **`vox mens serve`** loads the **training run dir** (adapter + tokenizer), not standalone **`merge-qlora`** merged shards; use **vLLM / Ollama.app / HF** for those **f32** subset exports. |
 | Strong **preflight** (`qlora_preflight`) catches tokenizer / embedding width / shard key issues **before** long runs. | **`--qlora-require-full-proxy-stack`** is intentionally strict and can hard-fail when shard coverage is incomplete. |
 | **Preset family** (`qwen_4080_16g`, `4080`, etc.) tuned for **16G** cards. | **Patch + contract** coupling: in-tree **`qlora-rs`** patch for stable deep stacks; upgrade pins need care (`VOX_PATCH.md`). |
 
@@ -238,8 +236,8 @@ Use this as an ordered gate; skip steps that do not apply to your target backend
 3. **Training acceptance profile**: `cargo run -p vox-cli -- ci mesh-gate --profile training` (alias: `mens-gate`; see [mens-finetune-acceptance-runbook.md](../archive/research-2026-q1/mens-finetune-acceptance-runbook.md)).
 4. **Language/tooling confidence** (orthogonal to trainer): `cargo check --workspace`, `cargo test` for areas you touched; MCP **`vox-orchestrator-mcp`** and orchestrator paths assume a healthy **`vox`** binary and repo root — see [AGENTS.md](../../../AGENTS.md) § orchestration / capability registry.
 5. **Data**: canonical **`train.jsonl`** under **`--data-dir`** (often **`target/dogfood`** after corpus mix). Operator mix (**`vox mens corpus mix --config mens/config/mix.yaml`**) is **strict by default**: every non-optional `mens/config/mix.yaml` source must exist and emit at least one row. Use **`--allow-missing-sources`** for the old warn-only behavior (automation / first-time trees). A JSON report is written next to the mix output (**`*.mix_report.json`**, same stem as the mixed JSONL) with per-source weights, line counts, and output share. Optional: **`VOX_TRAIN_SKIP_CORPUS_MIX=1`** when the JSONL is already final.
-6. **Choose artifact + inference**: **Burn** → **`merge-weights`** → **`vox mens serve`** (**`execution-api`**); **QLoRA** → **`vox-schola serve`** / **`vox mens serve --model <run_dir>`** (local), or **`merge-qlora`** → external **vLLM / Ollama / HF** for merged shards.
-7. **Long runs (detached)**: **`--log-dir`** always re-invokes the current binary with logs redirected and the parent exiting immediately. **`--background`** alone does the same using the default log directory (**`<repo>/mens/runs/logs`** when the workspace root is known, else **`mens/runs/logs`** relative to the process cwd). On Windows, spawns use **`CREATE_BREAKAWAY_FROM_JOB`** so IDE/agent job objects are less likely to tear down the trainer when the parent exits. **`vox mens train`** behaves the same (**`--background`** defaults logs to **`mens/runs/logs`**). Monitor with **`Get-Content …\train_*.log -Wait -Tail 25`** or **`tail -f`**. Gate wrappers: **`scripts/populi/release_training_gate.ps1`** (training profile), **`scripts/mens_release_gate.ps1`** (m1m4) — isolated `target` + temp **`vox.exe`** copy to avoid Windows file locks during nested **`cargo`**.
+6. **Choose artifact + inference**: **Burn** → **`merge-weights`** → **`vox mens serve`** (**`execution-api`**); **QLoRA** → **`vox mens serve --model <run_dir>`** (local), or **`merge-qlora`** → external **vLLM / Ollama / HF** for merged shards.
+7. **Long runs (detached)**: **`--log-dir`** always re-invokes the current binary with logs redirected and the parent exiting immediately. **`--background`** alone does the same using the default log directory (**`<repo>/mens/runs/logs`** when the workspace root is known, else **`mens/runs/logs`** relative to the process cwd). On Windows, spawns use **`CREATE_BREAKAWAY_FROM_JOB`** so IDE/agent job objects are less likely to tear down the trainer when the parent exits. **`vox mens train`** behaves the same (**`--background`** defaults logs to **`mens/runs/logs`**). Monitor with **`Get-Content …\train_*.log -Wait -Tail 25`** or **`tail -f`**. Gate execution uses [`scripts/mens/gate_safe.vox`](../../../scripts/mens/gate_safe.vox) with isolated `target` to avoid Windows file locks during nested `cargo`.
 
 **“Full model build” in practice** means: (a) **data** corpus at quality gate, (b) **trainer** chosen and **manifest** recorded, (c) **merge/export** aligned with **where inference will run** (Vox HTTP vs external LLM), (d) **eval** (`vox mens corpus eval` / `eval-local` where applicable) before promoting artifacts.
 
@@ -259,7 +257,7 @@ Use this as an ordered gate; skip steps that do not apply to your target backend
 - **Local-first safety knobs**: `--require-gpu` fails if runtime resolves to CPU; `--allow-cpu-fallback=false` disables automatic fallback for `--device best`.
 - **CPU smoke**: `VOX_CANDLE_DEVICE=cpu` forces Candle on CPU for debugging.
 - **IDE / Cursor timeouts (long builds + train + gates)**: Hosted agent tools often cap wall time (~tens of seconds to a few minutes). Prefer **detach + log** instead of blocking a single tool invocation on **`mesh-gate`** (alias: `mens-gate`; training profile commonly **5–40+ minutes** depending on cold compile and disk):
-  - **Mens gate**: from repo root, **`vox run scripts/mens/gate_safe.vox`** (uses `VOX_GATE_PROFILE=training` via env; returns immediately if `vox ci mens-gate` detaches, else use `nohup` for agent sessions). Watch **`target/mens-gate-logs/`**. For quick local signal without the full gate, run a **single** targeted test (examples in **Regression tests** below).
+  - **Mens gate**: from repo root, **`vox run scripts/mens/gate_safe.vox`** (uses `VOX_GATE_PROFILE=training` via env; returns immediately if the gate detaches, else use `nohup` for agent sessions). Watch **`target/mens-gate-logs/`**. For quick local signal without the full gate, run a **single** targeted test (examples in **Regression tests** below).
   - **Train**: `vox run scripts/mens/train_dogfood.vox` or `vox mens train … --background`. Monitor with `Get-Content mens/runs/logs/train_*.log -Wait -Tail 25` (or `tail -f`).
   - **CUDA `cargo` build**: detached build: `vox ci cuda-release-build`. Example train launcher: [`scripts/mens/train_dogfood.vox`](../../../scripts/mens/train_dogfood.vox).
   - **Skip corpus mix** (optional): `VOX_TRAIN_SKIP_CORPUS_MIX=1` skips the pre-train `mix` refresh when you already have the desired `train.jsonl` or need a shorter path under automation.
@@ -267,7 +265,7 @@ Use this as an ordered gate; skip steps that do not apply to your target backend
 
     | Variable | Default | Effect |
     |---|---|---|
-    | `VOX_MENS_DOMAIN` | `vox-lang` | Adapter domain (`rust-expert`, `agents`, …) |
+    | `VOX_MENS_DOMAIN` | `code-expert` | Adapter domain (`rust-expert`, `agents`, …) |
     | `VOX_MENS_EPOCHS` | `3` | Training epoch count |
     | `VOX_MENS_SKIP_MIX` | unset | `1`/`true` → skip Step 1 corpus mix |
     | `VOX_MENS_SKIP_EVAL` | unset | `1`/`true` → skip Step 2 pre-flight gate |
@@ -301,8 +299,8 @@ Use this as an ordered gate; skip steps that do not apply to your target backend
 ## Pre-push release gate (acceptance matrix)
 
 - **Canonical (cross-platform)**: `cargo run -p vox-cli -- ci mesh-gate --profile training` (add `--profile ci_full` for the wider matrix; alias: `mens-gate`).  
-  Steps live in [`scripts/populi/gates.yaml`](../../../scripts/populi/gates.yaml) (legacy fallback `scripts/mens/gates.yaml`). Nested `cargo` steps use OS temp `…/vox-targets/<repo-hash>/nested-ci` as `CARGO_TARGET_DIR` (not under repo `target/`).
-- **Thin shims**: `pwsh scripts/populi/release_training_gate.ps1`, `pwsh scripts/populi/release_ci_full_gate.ps1`, `pwsh scripts/mens_release_gate.ps1` (m1m4) — all forward to [`scripts/mens/gate_safe.vox`](../../../scripts/mens/gate_safe.vox) (**`vox ci mesh-gate`** is canonical; legacy PowerShell shims may forward). **Cursor / agent wall-clock limits:** run **`pwsh scripts/populi/release_training_gate.ps1 -Detach`** (or **`release_ci_full_gate.ps1 -Detach`**) so a **new** PowerShell process owns the multi-minute nested `cargo test` work; tail **`target/mens-gate-logs/mens_gate_*.log`**. Optional **`-LogFile C:\path\to\gate.log`** pins the tee path. Bash peers remain where present — mirrors [`mens-finetune-acceptance-runbook.md`](../archive/research-2026-q1/mens-finetune-acceptance-runbook.md) rows 1–10 (planner, keymap, strict preflight, Burn smoke, parity tests, merge, `merge_v2`).
+  Steps live in [`scripts/populi/gates.yaml`](../../../scripts/populi/gates.yaml). Nested `cargo` steps use OS temp `…/vox-targets/<repo-hash>/nested-ci` as `CARGO_TARGET_DIR` (not under repo `target/`).
+- **Runner**: [`scripts/mens/gate_safe.vox`](../../../scripts/mens/gate_safe.vox) (**`vox ci mesh-gate`** is canonical).
 
 ## Regression tests
 
@@ -370,8 +368,8 @@ Recommended rollout order: shadow (`routing_experimental`), then training scorin
 |--------------------|--------|
 | **`vox mens merge-weights`** | Merges **Burn** LoRA checkpoints (`*.bin` from `--backend lora`) into `model_merged.bin`. Requires **`gpu`**. |
 | **`candle_qlora_adapter.safetensors`** | **LoRA A/B per logical layer** (`mid0`…`lm_head`); manifest **`adapter_manifest.json`** format **`vox_mens_adapter`** v3 (`PopuliAdapterManifestV3`). |
-| **`vox schola merge-qlora`** (alias **`merge-adapter`**) | **Candle QLoRA path only:** reads **v3** adapter manifest + LoRA tensors and merges into **f32** base shards for keys in `base_key_map` (subset output safetensors). Distinct from **`merge-weights`** and from Burn **`*.bin`** checkpoints. There is **no** supported conversion from Burn **`*.bin`** LoRA checkpoints into Candle adapter safetensors for this command — use **`merge-weights`** for Burn → `model_merged.bin`. |
-| **`vox mens serve` (`cloud=local`)** | Spawns **`vox-schola serve`**: QLoRA **run directory** (adapter + tokenizer). |
+| **`vox mens merge-qlora`** (alias **`merge-adapter`**) | **Candle QLoRA path only:** reads **v3** adapter manifest + LoRA tensors and merges into **f32** base shards for keys in `base_key_map` (subset output safetensors). Distinct from **`merge-weights`** and from Burn **`*.bin`** checkpoints. There is **no** supported conversion from Burn **`*.bin`** LoRA checkpoints into Candle adapter safetensors for this command — use **`merge-weights`** for Burn → `model_merged.bin`. |
+| **`vox mens serve` (`cloud=local`)** | Serves QLoRA **run directory** (adapter + tokenizer) locally. |
 | **`vox mens serve` (Burn, `execution-api`)** | Loads **Burn** checkpoints: LoRA `*.bin` **or** merged **`model_merged.bin`** from **`merge-weights`**. Does **not** apply to Candle **`merge-qlora`** output safetensors. |
 | **`populi_adapter_manifest_v3.json`** | Unified adapter manifest (method + quant + layer order + `base_key_map`); written beside v2 meta on Candle runs. |
 | **Full causal NF4 + PEFT parity** | Open work — deeper block coverage beyond o_proj proxy stack. |

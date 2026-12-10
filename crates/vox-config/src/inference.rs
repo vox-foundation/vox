@@ -3,7 +3,16 @@
 //! This module is the **SSOT** for reading env vars used across CLI, MCP, and runtime. Callers that
 //! need HTTP probes (health, model lists) use `vox_actor_runtime::inference_env::probe_populi_capabilities`.
 
+use crate::operator_registry::{
+    CloudFallbackPolicy, InferencePrivacyMode, LocalKeepAlivePolicy, LocalPreferredBackend,
+};
 use crate::snapshot::SnapshotCache;
+
+pub use crate::operator_registry::{
+    CloudFallbackPolicy as InferenceCloudFallbackPolicy, InferencePrivacyMode as InferencePrivacy,
+    LocalKeepAlivePolicy as InferenceLocalKeepAlivePolicy,
+    LocalPreferredBackend as InferenceLocalPreferredBackend,
+};
 
 /// Where chat / completion traffic is expected to run (desktop daemon vs cloud vs on-device).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -189,8 +198,16 @@ pub const DIRECT_CLOUD_PROVIDERS: &[&str] = &[
     "gemini",
 ];
 
+fn resolve_clavis(id: vox_secrets::SecretId) -> vox_secrets::ResolvedSecret {
+    if cfg!(test) {
+        vox_secrets::resolve_env_only(id)
+    } else {
+        vox_secrets::resolve_secret(id)
+    }
+}
+
 fn secret_url_or(id: vox_secrets::SecretId, default: &str) -> String {
-    vox_secrets::resolve_secret(id)
+    resolve_clavis(id)
         .expose()
         .map(str::trim)
         .filter(|v| !v.is_empty() && v.contains("://"))
@@ -237,33 +254,53 @@ pub fn direct_chat_completions_url(provider: &str) -> Option<String> {
 /// API expects. Groq/Cerebras/SambaNova ids legitimately contain `/`, so they pass through.
 #[must_use]
 pub fn native_model_id(provider: &str, catalog_id: &str) -> String {
+    let migrated = crate::model_routing::warn_and_migrate_retired_model_for_provider(
+        Some(provider),
+        catalog_id,
+        "native_model_id",
+    );
+    let cid = migrated.as_str();
     match provider {
-        "gemini" => catalog_id
-            .strip_prefix("google/")
-            .unwrap_or(catalog_id)
-            .to_string(),
+        "gemini" => crate::model_routing::to_google_direct_bare(cid),
         // OpenRouter spells Anthropic versions with dots (`claude-opus-4.7`); the
         // Anthropic API uses dashes (`claude-opus-4-7`).
-        "anthropic" => catalog_id
-            .strip_prefix("anthropic/")
-            .unwrap_or(catalog_id)
-            .replace('.', "-"),
-        "deepseek" => catalog_id
-            .strip_prefix("deepseek/")
-            .unwrap_or(catalog_id)
+        "anthropic" => crate::model_routing::to_anthropic_direct_bare(cid),
+        "openai" => crate::model_routing::to_openai_direct_bare(cid),
+        "deepseek" => cid
+            .strip_prefix("deepseek-direct/")
+            .or_else(|| cid.strip_prefix("~deepseek/"))
+            .or_else(|| cid.strip_prefix("deepseek/"))
+            .unwrap_or(cid)
             .to_string(),
-        "mistral" => catalog_id
-            .strip_prefix("mistralai/")
-            .or_else(|| catalog_id.strip_prefix("mistral/"))
-            .unwrap_or(catalog_id)
+        "mistral" => cid
+            .strip_prefix("mistral-direct/")
+            .or_else(|| cid.strip_prefix("mistralai/"))
+            .or_else(|| cid.strip_prefix("mistral/"))
+            .unwrap_or(cid)
             .to_string(),
-        _ => catalog_id.to_string(),
+        _ => cid.to_string(),
     }
 }
 
 #[cfg(test)]
 mod direct_provider_tests {
     use super::*;
+
+    #[test]
+    fn test_gemini_prefix_stripping() {
+        assert_eq!(
+            native_model_id("gemini", "google-direct/gemini-flash-latest"),
+            "gemini-flash-latest"
+        );
+        assert_eq!(
+            native_model_id("gemini", "google/gemini-flash-latest"),
+            "gemini-flash-latest"
+        );
+        assert_eq!(
+            native_model_id("gemini", "models/gemini-flash-latest"),
+            "gemini-flash-latest"
+        );
+    }
 
     #[test]
     fn every_direct_provider_has_an_https_endpoint() {
@@ -338,10 +375,44 @@ pub fn vox_local_endpoint_probe_candidates_from(explicit: Option<&str>) -> Vec<S
         .collect()
 }
 
-/// VoxLocal probe targets: explicit **`VOX_LOCAL_ENDPOINT`** or the default candidate list.
+/// Re-read `~/.vox/config.toml` from disk into the in-memory cache and signal snapshot bump,
+/// ensuring subsequent queries to flat keys, probe candidates, and policy readers refresh immediately.
+pub fn reload_flat_user_llm_config() {
+    crate::toml_config::reload_user_config();
+}
+
+/// Resolves explicit `VOX_LOCAL_ENDPOINT` with standard config precedence:
+/// 1. `VOX_LOCAL_ENDPOINT` environment variable or `~/.vox/config.toml` flat key
+/// 2. `SecretId::VoxOrchestratorPopuliInferenceBaseUrl` Clavis setting
+/// 3. Empty string (`""`) default (caller may fallback to probe candidates).
+#[must_use]
+pub fn resolve_vox_local_endpoint_config() -> String {
+    let configured = crate::env_parse::resolve_config_str("VOX_LOCAL_ENDPOINT", "");
+    if !configured.trim().is_empty() {
+        return normalize_vox_local_base_url(configured.trim());
+    }
+    if let Some(secret) =
+        resolve_clavis(vox_secrets::SecretId::VoxOrchestratorPopuliInferenceBaseUrl)
+            .expose()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    {
+        return normalize_vox_local_base_url(secret);
+    }
+    String::new()
+}
+
+/// VoxLocal probe targets: explicit **`VOX_LOCAL_ENDPOINT`** (from env, Clavis, or config.toml)
+/// or the default candidate list.
 #[must_use]
 pub fn vox_local_endpoint_probe_candidates() -> Vec<String> {
-    vox_local_endpoint_probe_candidates_from(std::env::var("VOX_LOCAL_ENDPOINT").ok().as_deref())
+    let resolved = resolve_vox_local_endpoint_config();
+    let explicit = if resolved.is_empty() {
+        None
+    } else {
+        Some(resolved.as_str())
+    };
+    vox_local_endpoint_probe_candidates_from(explicit)
 }
 
 /// True when a `/health` or `/ready` body identifies `vox mens serve` (`vox-ml-cli`).
@@ -357,17 +428,107 @@ pub fn vox_local_health_identifies_serve(body: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Local Ollama-compatible API base URL.
+static VOX_LOCAL_HEALTH_CACHE: std::sync::OnceLock<
+    std::sync::RwLock<Option<(Option<String>, std::time::Instant)>>,
+> = std::sync::OnceLock::new();
+
+fn vox_local_health_slot()
+-> &'static std::sync::RwLock<Option<(Option<String>, std::time::Instant)>> {
+    VOX_LOCAL_HEALTH_CACHE.get_or_init(|| std::sync::RwLock::new(None))
+}
+
+/// Record an out-of-band `VoxLocal` (`vox mens serve`) health snapshot so hot-path callers
+/// (`decide()`, `resolve_egress()`) can read reachability and active port without inline I/O.
+pub fn record_vox_local_health_snapshot(active_base_url: Option<String>) {
+    let normalized = active_base_url
+        .as_deref()
+        .map(normalize_vox_local_base_url)
+        .filter(|s| !s.is_empty());
+    if let Ok(mut guard) = vox_local_health_slot().write() {
+        *guard = Some((normalized, std::time::Instant::now()));
+    }
+}
+
+/// Read the cached `VoxLocal` health snapshot if younger than `max_age`.
+/// Returns `None` when the cache is cold or expired, `Some(Some(url))` when reachable at `url`,
+/// and `Some(None)` when recently verified offline.
+#[must_use]
+pub fn cached_vox_local_health_snapshot(max_age: std::time::Duration) -> Option<Option<String>> {
+    let guard = vox_local_health_slot().read().ok()?;
+    let (url_opt, recorded_at) = guard.as_ref()?;
+    if recorded_at.elapsed() <= max_age {
+        Some(url_opt.clone())
+    } else {
+        None
+    }
+}
+
+/// Clear the cached `VoxLocal` health snapshot (used by hermetic unit tests).
+pub fn clear_vox_local_health_snapshot() {
+    if let Ok(mut guard) = vox_local_health_slot().write() {
+        *guard = None;
+    }
+}
+
+/// Resolve the active `VoxLocal` base URL without inline network I/O:
+/// 1. Explicit `VOX_LOCAL_ENDPOINT` (env, Clavis, or config.toml)
+/// 2. Fresh (`<= 30s`) verified health-snapshot URL (`:11435` or `:11434`)
+/// 3. Conflict-free default `VOX_LOCAL_ENDPOINT_OLLAMA_CONFLICT_ALT` (`http://127.0.0.1:11435`)
+///    so cold `VoxLocal` egress never accidentally hits an ambient `Ollama` server on `:11434`.
+#[must_use]
+pub fn resolve_vox_local_base_url() -> String {
+    let explicit = resolve_vox_local_endpoint_config();
+    if !explicit.is_empty() {
+        return explicit;
+    }
+    if let Some(Some(verified_url)) = cached_vox_local_health_snapshot(crate::timeouts::D_30S) {
+        return verified_url;
+    }
+    VOX_LOCAL_ENDPOINT_OLLAMA_CONFLICT_ALT.to_string()
+}
+
+/// Resolve `VOX_LOCAL_AUTO_LOAD` (default `true`).
+#[must_use]
+pub fn local_auto_load() -> bool {
+    crate::env_parse::resolve_config_bool("VOX_LOCAL_AUTO_LOAD", true)
+}
+
+/// Resolve `VOX_LOCAL_KEEP_ALIVE` policy (default `"0"` -> UnloadOnLastLease).
+#[must_use]
+pub fn local_keep_alive_policy() -> LocalKeepAlivePolicy {
+    let raw = crate::env_parse::resolve_config_str("VOX_LOCAL_KEEP_ALIVE", "0");
+    LocalKeepAlivePolicy::parse_policy(&raw)
+}
+
+/// Resolve `VOX_LOCAL_PREFERRED_BACKEND` (default `"auto"` -> Auto).
+#[must_use]
+pub fn local_preferred_backend() -> LocalPreferredBackend {
+    let raw = crate::env_parse::resolve_config_str("VOX_LOCAL_PREFERRED_BACKEND", "auto");
+    LocalPreferredBackend::parse_backend(&raw)
+}
+
+/// Resolve `VOX_INFERENCE_PRIVACY` (default `"any"` -> Any).
+#[must_use]
+pub fn inference_privacy_mode() -> InferencePrivacyMode {
+    let raw = crate::env_parse::resolve_config_str("VOX_INFERENCE_PRIVACY", "any");
+    InferencePrivacyMode::parse_mode(&raw)
+}
+
+/// Resolve `VOX_CLOUD_FALLBACK_POLICY` (default `"auto"` -> Auto).
+#[must_use]
+pub fn cloud_fallback_policy() -> CloudFallbackPolicy {
+    let raw = crate::env_parse::resolve_config_str("VOX_CLOUD_FALLBACK_POLICY", "auto");
+    CloudFallbackPolicy::parse_policy(&raw)
+}
 ///
 /// Precedence: **`VOX_POPULI_LOCAL_OLLAMA_URL`** → **`POPULI_URL`** → **`OLLAMA_URL`** → `http://localhost:11434`.
 static LOCAL_OLLAMA_BASE_CACHE: SnapshotCache<String> = SnapshotCache::new();
 
 pub fn local_ollama_populi_base_url() -> String {
     LOCAL_OLLAMA_BASE_CACHE.get_or_init(|| {
-        if let Some(secret) =
-            vox_secrets::resolve_secret(vox_secrets::SecretId::VoxPopuliLocalOllamaUrl)
-                .expose()
-                .map(std::string::ToString::to_string)
+        if let Some(secret) = resolve_clavis(vox_secrets::SecretId::VoxPopuliLocalOllamaUrl)
+            .expose()
+            .map(std::string::ToString::to_string)
         {
             return secret;
         }
@@ -384,18 +545,106 @@ pub fn local_ollama_populi_base_url() -> String {
     })
 }
 
+/// Default local Apple Silicon `oMLX` base URL (`127.0.0.1:8000/v1`).
+pub const OMLX_BASE_URL_DEFAULT: &str = "http://127.0.0.1:8000/v1";
+
+/// Normalize an `oMLX` base URL to its `/v1` API prefix (no trailing slash).
+///
+/// Requires an explicit `http://` or `https://` scheme with a non-empty authority (falling back to
+/// [`OMLX_BASE_URL_DEFAULT`] otherwise), and strips known endpoint subpaths
+/// (`/v1/chat/completions`, `/v1/messages`, `/v1/embeddings`, `/v1/rerank`, `/v1/models`, as well
+/// as bare `/chat/completions`, `/messages`, `/embeddings`, `/rerank`, `/models`) before
+/// normalizing to `/v1`.
+#[must_use]
+pub fn normalize_omlx_v1_base(raw: &str) -> String {
+    let trimmed = raw.trim().trim_end_matches('/');
+    let lower = trimmed.to_ascii_lowercase();
+    if trimmed.is_empty() || !(lower.starts_with("http://") || lower.starts_with("https://")) {
+        return OMLX_BASE_URL_DEFAULT.to_string();
+    }
+    let Some(scheme_sep) = trimmed.find("://") else {
+        return OMLX_BASE_URL_DEFAULT.to_string();
+    };
+    let authority_start = scheme_sep + 3;
+    let after_scheme = &trimmed[authority_start..];
+    if after_scheme.is_empty() || after_scheme.starts_with('/') {
+        return OMLX_BASE_URL_DEFAULT.to_string();
+    }
+
+    let mut base = trimmed;
+    for suffix in [
+        "/v1/chat/completions",
+        "/v1/messages",
+        "/v1/embeddings",
+        "/v1/rerank",
+        "/v1/models",
+        "/chat/completions",
+        "/messages",
+        "/embeddings",
+        "/rerank",
+        "/models",
+    ] {
+        if base.len() > authority_start + suffix.len()
+            && base[base.len() - suffix.len()..].eq_ignore_ascii_case(suffix)
+        {
+            base = base[..base.len() - suffix.len()].trim_end_matches('/');
+            break;
+        }
+    }
+
+    if base.len() > authority_start + 3 && base[base.len() - 3..].eq_ignore_ascii_case("/v1") {
+        format!("{}/v1", &base[..base.len() - 3])
+    } else {
+        format!("{base}/v1")
+    }
+}
+
+/// Resolved `oMLX` `/v1` base URL via Clavis `VOX_OMLX_BASE_URL` (default `http://127.0.0.1:8000/v1`).
+#[must_use]
+pub fn omlx_base_url() -> String {
+    let raw = resolve_clavis(vox_secrets::SecretId::VoxOmlxBaseUrl)
+        .expose()
+        .unwrap_or("")
+        .to_string();
+    normalize_omlx_v1_base(&raw)
+}
+
+#[must_use]
+pub fn omlx_chat_completions_url() -> String {
+    format!("{}/chat/completions", omlx_base_url())
+}
+
+#[must_use]
+pub fn omlx_anthropic_messages_url() -> String {
+    format!("{}/messages", omlx_base_url())
+}
+
+#[must_use]
+pub fn omlx_embeddings_url() -> String {
+    format!("{}/embeddings", omlx_base_url())
+}
+
+#[must_use]
+pub fn omlx_rerank_url() -> String {
+    format!("{}/rerank", omlx_base_url())
+}
+
 /// Hugging Face Hub / Inference token for router and Hub APIs.
 ///
-/// Precedence: **`HF_TOKEN`** → **`HUGGING_FACE_HUB_TOKEN`**.
+/// Precedence via Clavis: **`HF_TOKEN`** → **`HUGGING_FACE_HUB_TOKEN`** → secure store.
+/// In `#[cfg(test)]` builds of `vox-config`, uses `resolve_env_only` so macOS Keychain prompts
+/// never block headless unit tests.
 pub fn huggingface_hub_token() -> Option<String> {
-    vox_secrets::resolve_env_only(vox_secrets::SecretId::HuggingFaceToken)
+    resolve_clavis(vox_secrets::SecretId::HuggingFaceToken)
         .expose()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
         .map(std::string::ToString::to_string)
 }
 
 /// OpenRouter API key (`OPENROUTER_API_KEY`).
 pub fn openrouter_api_key() -> Option<String> {
-    vox_secrets::resolve_secret(vox_secrets::SecretId::OpenRouterApiKey)
+    resolve_clavis(vox_secrets::SecretId::OpenRouterApiKey)
         .expose()
         .map(std::string::ToString::to_string)
 }
@@ -470,6 +719,20 @@ pub fn hf_router_chat_completions_url() -> String {
             .filter(|s| !s.trim().is_empty())
             .unwrap_or_else(|| "https://router.huggingface.co/v1/chat/completions".to_string())
     })
+}
+
+/// Canonical HF Inference Providers router embeddings URL derived from [`hf_router_chat_completions_url`].
+#[must_use]
+pub fn hf_router_embeddings_url() -> String {
+    let chat_url = hf_router_chat_completions_url();
+    let trimmed = chat_url.trim().trim_end_matches('/');
+    if let Some(prefix) = trimmed.strip_suffix("/chat/completions") {
+        format!("{prefix}/embeddings")
+    } else if trimmed.ends_with("/v1") {
+        format!("{trimmed}/embeddings")
+    } else {
+        "https://router.huggingface.co/v1/embeddings".to_string()
+    }
 }
 
 /// Sanitize a string for ChatML formatting by replacing control tokens that could
@@ -634,11 +897,13 @@ pub fn forced_model() -> Option<String> {
     forced_model_from(&crate::env_parse::resolve_config_str("VOX_MODEL_FORCE", ""))
 }
 
-/// Pure half of [`forced_model`]: trims, and treats blank or `auto` as unset.
+/// Pure half of [`forced_model`]: trims, treats blank or `auto` as unset,
+/// and upgrades retired/404 model pins to their active dialect-preserving replacement.
 #[must_use]
 pub fn forced_model_from(raw: &str) -> Option<String> {
     let v = raw.trim();
-    (!v.is_empty() && !v.eq_ignore_ascii_case("auto")).then(|| v.to_string())
+    (!v.is_empty() && !v.eq_ignore_ascii_case("auto"))
+        .then(|| crate::model_routing::warn_and_migrate_retired_model(v, "VOX_MODEL_FORCE"))
 }
 
 /// A role a model can be pinned for independently (Task 13). Each role reads
@@ -1170,5 +1435,150 @@ mod tests {
         ));
         assert!(!vox_local_health_identifies_serve(r#"{"status":"ok"}"#));
         assert!(!vox_local_health_identifies_serve("Ollama is running"));
+    }
+
+    #[test]
+    fn resolve_vox_local_base_url_prefers_snapshot_and_defaults_to_11435_when_cold() {
+        let _g = crate::toml_config::test_support::CONFIG_TEST_LOCK
+            .lock()
+            .expect("env lock");
+        let prior = std::env::var("VOX_LOCAL_ENDPOINT").ok();
+        unsafe {
+            std::env::remove_var("VOX_LOCAL_ENDPOINT");
+        }
+        clear_vox_local_health_snapshot();
+        assert_eq!(resolve_vox_local_base_url(), "http://127.0.0.1:11435");
+
+        record_vox_local_health_snapshot(Some("http://127.0.0.1:11434/".into()));
+        assert_eq!(resolve_vox_local_base_url(), "http://127.0.0.1:11434");
+
+        record_vox_local_health_snapshot(None);
+        assert_eq!(
+            cached_vox_local_health_snapshot(crate::timeouts::D_30S),
+            Some(None)
+        );
+        assert_eq!(resolve_vox_local_base_url(), "http://127.0.0.1:11435");
+        clear_vox_local_health_snapshot();
+        unsafe {
+            match prior {
+                Some(v) => std::env::set_var("VOX_LOCAL_ENDPOINT", v),
+                None => std::env::remove_var("VOX_LOCAL_ENDPOINT"),
+            }
+        }
+    }
+
+    #[test]
+    fn normalize_omlx_v1_base_requires_http_scheme_and_strips_endpoint_subpaths() {
+        assert_eq!(normalize_omlx_v1_base(""), OMLX_BASE_URL_DEFAULT);
+        assert_eq!(
+            normalize_omlx_v1_base("127.0.0.1:8000"),
+            OMLX_BASE_URL_DEFAULT
+        );
+        assert_eq!(
+            normalize_omlx_v1_base("ftp://127.0.0.1:8000/v1"),
+            OMLX_BASE_URL_DEFAULT
+        );
+        assert_eq!(normalize_omlx_v1_base("http:///v1"), OMLX_BASE_URL_DEFAULT);
+        assert_eq!(
+            normalize_omlx_v1_base("http://127.0.0.1:8000/v1/chat/completions"),
+            "http://127.0.0.1:8000/v1"
+        );
+        assert_eq!(
+            normalize_omlx_v1_base("http://127.0.0.1:8000/v1/messages/"),
+            "http://127.0.0.1:8000/v1"
+        );
+        assert_eq!(
+            normalize_omlx_v1_base("http://127.0.0.1:8000/v1/embeddings"),
+            "http://127.0.0.1:8000/v1"
+        );
+        assert_eq!(
+            normalize_omlx_v1_base("http://127.0.0.1:8000/v1/rerank"),
+            "http://127.0.0.1:8000/v1"
+        );
+        assert_eq!(
+            normalize_omlx_v1_base("https://omlx.internal:9443/v1/models"),
+            "https://omlx.internal:9443/v1"
+        );
+    }
+
+    #[test]
+    fn hf_router_embeddings_url_derives_from_router_chat_url() {
+        let _g = TEST_ENV_LOCK.lock().expect("env lock");
+        let _home = HomeGuard::new();
+        unsafe {
+            std::env::remove_var("VOX_HF_ROUTER_CHAT_COMPLETIONS_URL");
+        }
+        crate::snapshot::bump(&["VOX_HF_ROUTER_CHAT_COMPLETIONS_URL"]);
+        assert_eq!(
+            hf_router_embeddings_url(),
+            "https://router.huggingface.co/v1/embeddings"
+        );
+    }
+
+    #[test]
+    fn typed_lifecycle_and_privacy_defaults_and_parsers() {
+        assert_eq!(
+            LocalKeepAlivePolicy::parse_policy("0"),
+            LocalKeepAlivePolicy::UnloadOnLastLease
+        );
+        assert_eq!(
+            LocalKeepAlivePolicy::parse_policy("forever"),
+            LocalKeepAlivePolicy::Forever
+        );
+        assert_eq!(
+            LocalKeepAlivePolicy::parse_policy("5m"),
+            LocalKeepAlivePolicy::Duration(std::time::Duration::from_secs(300))
+        );
+        assert_eq!(
+            LocalKeepAlivePolicy::parse_policy("30m"),
+            LocalKeepAlivePolicy::Duration(std::time::Duration::from_secs(1800))
+        );
+
+        assert_eq!(
+            LocalPreferredBackend::parse_backend("auto"),
+            LocalPreferredBackend::Auto
+        );
+        assert_eq!(
+            LocalPreferredBackend::parse_backend("mens_serve"),
+            LocalPreferredBackend::MensServe
+        );
+        assert_eq!(
+            LocalPreferredBackend::parse_backend("ollama"),
+            LocalPreferredBackend::Ollama
+        );
+        assert_eq!(
+            LocalPreferredBackend::parse_backend("omlx"),
+            LocalPreferredBackend::Omlx
+        );
+
+        assert_eq!(
+            InferencePrivacyMode::parse_mode("any"),
+            InferencePrivacyMode::Any
+        );
+        assert_eq!(
+            InferencePrivacyMode::parse_mode("mesh_only"),
+            InferencePrivacyMode::MeshOnly
+        );
+        assert_eq!(
+            InferencePrivacyMode::parse_mode("local_only"),
+            InferencePrivacyMode::LocalOnly
+        );
+
+        assert_eq!(
+            CloudFallbackPolicy::parse_policy("auto"),
+            CloudFallbackPolicy::Auto
+        );
+        assert_eq!(
+            CloudFallbackPolicy::parse_policy("free_cloud_first"),
+            CloudFallbackPolicy::FreeCloudFirst
+        );
+        assert_eq!(
+            CloudFallbackPolicy::parse_policy("ask_before_cloud"),
+            CloudFallbackPolicy::AskBeforeCloud
+        );
+        assert_eq!(
+            CloudFallbackPolicy::parse_policy("never"),
+            CloudFallbackPolicy::Never
+        );
     }
 }

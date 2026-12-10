@@ -15,6 +15,7 @@ fn test_cache_management_cycle() {
             id: "a".to_string(),
             label: "a".to_string(),
             kind: "fn".to_string(),
+            ..Default::default()
         }],
         edges: vec![],
     };

@@ -96,14 +96,14 @@ export const tokens = {
       "solid": "#FAF6EE"
     },
     "nav": {
-      "bg": "#1c2431",
-      "active": "#2c3a4f",
-      "hover": "rgba(255, 255, 255, 0.06)",
-      "text": "#e2e8f0",
-      "text-dim": "#a8b3c4",
-      "border": "#2e3b4e",
-      "border-strong": "#475870",
-      "accent": "#e0c478"
+      "bg": "#F5EFE2",
+      "active": "#E8DCC6",
+      "hover": "rgba(184, 134, 11, 0.12)",
+      "text": "#1C140C",
+      "text-dim": "#553D22",
+      "border": "rgba(184, 134, 11, 0.34)",
+      "border-strong": "rgba(184, 134, 11, 0.62)",
+      "accent": "#7D5F20"
     }
   },
   "space": {

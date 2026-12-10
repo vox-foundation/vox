@@ -285,17 +285,17 @@ export const PLATFORM_MODELS_SNAPSHOT = [
     ]
   },
   {
-    "id": "google/gemini-2.5-pro",
+    "id": "google/gemini-4-carbon",
     "wireModel": "~google/gemini-pro-latest",
-    "pinnedFallbackSlug": "google/gemini-4-argon",
+    "pinnedFallbackSlug": "google/gemini-4-carbon",
     "gateway": "openrouter",
     "fallbackGateways": [
       "openrouter"
     ],
-    "label": "Gemini Pro / 4 Argon (:latest)",
+    "label": "Gemini Pro / 4 Carbon (:latest)",
     "vendor": "google",
     "family": "google/gemini-pro",
-    "familyVersion": 4,
+    "familyVersion": 4.2,
     "modality": "multimodal",
     "costTier": "pro",
     "contentPolicy": "safe",
@@ -325,9 +325,9 @@ export const PLATFORM_MODELS_SNAPSHOT = [
     ]
   },
   {
-    "id": "google/gemini-2.5-flash",
+    "id": "google/gemini-3.8-flash",
     "wireModel": "~google/gemini-flash-latest",
-    "pinnedFallbackSlug": "google/gemini-3.1-flash-lite-preview",
+    "pinnedFallbackSlug": "google/gemini-3.5-flash-lite",
     "gateway": "openrouter",
     "fallbackGateways": [
       "openrouter"
@@ -335,12 +335,12 @@ export const PLATFORM_MODELS_SNAPSHOT = [
     "label": "Gemini Flash (:latest)",
     "vendor": "google",
     "family": "google/gemini-flash",
-    "familyVersion": 3.1,
+    "familyVersion": 3.8,
     "modality": "multimodal",
     "costTier": "economy",
     "contentPolicy": "safe",
     "promptStyle": "natural_language",
-    "supportsReasoning": false,
+    "supportsReasoning": true,
     "supportsVision": true,
     "supportsStructuredOutputs": true,
     "supportsImageOutput": false,
@@ -397,13 +397,13 @@ export const PLATFORM_MODELS_SNAPSHOT = [
       "code_generation"
     ],
     "fallbacks": [
-      "~deepseek/deepseek-v4-flash-latest",
+      "~deepseek/deepseek-flash-latest",
       "openrouter/free"
     ]
   },
   {
     "id": "qwen/qwen-3-coder",
-    "wireModel": "~deepseek/deepseek-v4-flash-latest",
+    "wireModel": "~deepseek/deepseek-flash-latest",
     "pinnedFallbackSlug": "qwen/qwen3-coder",
     "gateway": "openrouter",
     "fallbackGateways": [
@@ -512,13 +512,13 @@ export const PLATFORM_MODELS_SNAPSHOT = [
     ],
     "fallbacks": [
       "google/gemma-4-31b-it:free",
-      "nvidia/nemotron-3.5-super-vl:free"
+      "baidu/ernie-5.5-flash-preview:free"
     ]
   },
   {
     "id": "google/gemini-3.1-flash-image",
     "wireModel": "google/gemini-3.1-flash-image",
-    "pinnedFallbackSlug": "google/gemini-2.5-flash-image",
+    "pinnedFallbackSlug": "google/gemini-3.1-flash-image",
     "gateway": "openrouter",
     "fallbackGateways": [
       "openrouter",
@@ -551,7 +551,7 @@ export const PLATFORM_MODELS_SNAPSHOT = [
       "inpaint_edit"
     ],
     "fallbacks": [
-      "google/gemini-nano-banana-2.1",
+      "google/gemini-nano-banana-3",
       "google/gemini-3-pro-image"
     ]
   },
@@ -596,17 +596,17 @@ export const PLATFORM_MODELS_SNAPSHOT = [
     ]
   },
   {
-    "id": "google/gemini-nano-banana-2.1",
-    "wireModel": "google/gemini-nano-banana-2.1",
-    "pinnedFallbackSlug": "google/gemini-3.1-flash-lite-image",
+    "id": "google/gemini-nano-banana-3",
+    "wireModel": "google/gemini-nano-banana-3",
+    "pinnedFallbackSlug": "google/gemini-3.1-flash-image",
     "gateway": "openrouter",
     "fallbackGateways": [
       "openrouter"
     ],
-    "label": "Gemini Nano Banana 2.1",
+    "label": "Gemini Nano Banana 3",
     "vendor": "google",
     "family": "google/gemini-nano-banana",
-    "familyVersion": 2.1,
+    "familyVersion": 3,
     "modality": "image",
     "costTier": "economy",
     "contentPolicy": "safe",
@@ -670,7 +670,7 @@ export const PLATFORM_MODELS_SNAPSHOT = [
     ],
     "fallbacks": [
       "google/gemini-3-pro-image",
-      "openai/gpt-5-image-mini"
+      "openai/gpt-5.4-image-2"
     ]
   },
   {
@@ -1192,7 +1192,7 @@ export const LIVE_FREE_MODELS_SNAPSHOT = [
   "openrouter/free",
   "google/gemma-4-31b-it:free",
   "google/gemma-4-26b-a4b-it:free",
-  "nvidia/nemotron-3.5-super-vl:free",
+  "baidu/ernie-5.5-flash-preview:free",
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
   "nvidia/nemotron-3-ultra-550b-a55b:free",
   "nvidia/nemotron-3.5-lightning:free",
@@ -1241,6 +1241,9 @@ export const LEGACY_MODEL_ALIASES_SNAPSHOT: Readonly<Record<string, string>> = {
   "google/gemini-1.5-pro": "~google/gemini-pro-latest",
   "google/gemini-2.0-pro-exp-02-05": "~google/gemini-pro-latest",
   "google/gemini-2.5-pro": "~google/gemini-pro-latest",
+  "google/gemini-4-argon": "~google/gemini-pro-latest",
+  "models/gemini-4-argon": "~google/gemini-pro-latest",
+  "gemini-4-argon": "~google/gemini-pro-latest",
   "google/gemini-2.5-pro-preview-05-06": "~google/gemini-pro-latest",
   "google/gemini-2.5-pro-latest": "~google/gemini-pro-latest",
   "~google/gemini-2.5-pro-latest": "~google/gemini-pro-latest",
@@ -1250,17 +1253,20 @@ export const LEGACY_MODEL_ALIASES_SNAPSHOT: Readonly<Record<string, string>> = {
   "google/gemini-2.5-flash-preview-05-20": "~google/gemini-flash-latest",
   "google/gemini-2.5-flash-latest": "~google/gemini-flash-latest",
   "~google/gemini-2.5-flash-latest": "~google/gemini-flash-latest",
+  "google/gemini-2.5-flash-image": "google/gemini-3.1-flash-image",
   "google/gemini-2.5-flash-image-preview": "google/gemini-3.1-flash-image",
+  "google/gemini-nano-banana-2.1": "google/gemini-nano-banana-3",
   "google/imagen-4": "google/gemini-3-pro-image",
   "openai/gpt-image-1": "openai/gpt-5.4-image-2",
+  "openai/gpt-5-image-mini": "openai/gpt-5.4-image-2",
   "deepseek/deepseek-r1-0528": "~deepseek/deepseek-pro-latest",
   "deepseek/deepseek-r1": "~deepseek/deepseek-pro-latest",
   "deepseek/deepseek-r1-latest": "~deepseek/deepseek-pro-latest",
   "~deepseek/deepseek-r1-latest": "~deepseek/deepseek-pro-latest",
-  "qwen/qwen-2.5-coder-32b-instruct": "~deepseek/deepseek-v4-flash-latest",
-  "qwen/qwen-3-coder": "~deepseek/deepseek-v4-flash-latest",
-  "qwen/qwen-3-coder-latest": "~deepseek/deepseek-v4-flash-latest",
-  "~qwen/qwen-3-coder-latest": "~deepseek/deepseek-v4-flash-latest",
+  "qwen/qwen-2.5-coder-32b-instruct": "~deepseek/deepseek-flash-latest",
+  "qwen/qwen-3-coder": "~deepseek/deepseek-flash-latest",
+  "qwen/qwen-3-coder-latest": "~deepseek/deepseek-flash-latest",
+  "~qwen/qwen-3-coder-latest": "~deepseek/deepseek-flash-latest",
   "black-forest-labs/flux-1.1-pro": "black-forest-labs/flux-2-pro",
   "black-forest-labs/flux-pro": "black-forest-labs/flux-2-pro",
   "black-forest-labs/flux-schnell": "black-forest-labs/flux-2-schnell"
@@ -1268,7 +1274,7 @@ export const LEGACY_MODEL_ALIASES_SNAPSHOT: Readonly<Record<string, string>> = {
 export const VISUAL_SURFACE_ROUTES_SNAPSHOT = [
   {
     "surface": "character_reference_sheet",
-    "primaryModel": "google/gemini-nano-banana-2.1",
+    "primaryModel": "google/gemini-nano-banana-3",
     "primaryGateway": "openrouter",
     "fallbackChain": [
       "google/gemini-3-pro-image",
@@ -1279,7 +1285,7 @@ export const VISUAL_SURFACE_ROUTES_SNAPSHOT = [
     "requiresReferenceImages": true,
     "maxReferenceImages": 4,
     "permitsAdultTier2": false,
-    "rationale": "Routes multi-reference character turnaround sheets through Gemini Nano Banana 2.1 on OpenRouter (`modalities: ['image', 'text']`) with PuLID/FLUX fallback."
+    "rationale": "Routes multi-reference character turnaround sheets through Gemini Nano Banana 3 on OpenRouter (`modalities: ['image', 'text']`) with PuLID/FLUX fallback."
   },
   {
     "surface": "vn_bust_3x4",

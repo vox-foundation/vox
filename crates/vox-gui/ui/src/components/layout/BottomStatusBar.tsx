@@ -18,6 +18,7 @@ import type { MeshNode } from '../surfaces/Mesh/MeshView';
 import { StatusBarCluster } from '../common/StatusBarCluster';
 import { NotificationCenter } from '../common/NotificationCenter';
 import { RepoSwitcherPill, type ActiveRepoBadgeSummary } from './RepoSwitcherPill';
+import { BottomStatusBarRoutingPopover } from './BottomStatusBarRoutingPopover';
 import type { Notice } from '../../lib/noticeStore';
 
 type KpiState = typeof INITIAL_KPIS;
@@ -156,15 +157,21 @@ export function BottomStatusBar({
   const fresh = freshnessClasses(tone);
   const visible = resolveVisibleHudTiles(hudTilesConfig);
 
-  // One popover at a time: the Configure menu or the Spend card's detail.
-  const [openPanel, setOpenPanel] = useState<'configure' | 'spend' | null>(null);
+  // One popover at a time: Configure, Spend detail, or Routing & local runtime.
+  const [openPanel, setOpenPanel] = useState<'configure' | 'spend' | 'routing' | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const spendTriggerRef = useRef<HTMLButtonElement>(null);
+  const routingTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (openPanel === null) return;
-    const activeTrigger = openPanel === 'spend' ? spendTriggerRef : triggerRef;
+    const activeTrigger =
+      openPanel === 'spend'
+        ? spendTriggerRef
+        : openPanel === 'routing'
+          ? routingTriggerRef
+          : triggerRef;
     const onOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (panelRef.current?.contains(target)) return;
@@ -238,31 +245,43 @@ export function BottomStatusBar({
         );
       case 'active_model':
         return (
-          <Segment
-            key={kind}
-            testId="bottom-status-bar-routing"
-            label={label}
-            value={routingCardValue(routingSummary)}
-            ariaLabel="Open routing details"
-            displayClass="hidden min-[1280px]:inline-flex"
-            valueMaxWidthClass="max-w-[12ch] min-[1560px]:max-w-[24ch] 2xl:max-w-[32ch]"
-            badge={
-              routingProblems > 0 ? (
-                <span
-                  role="img"
-                  data-testid="bottom-status-bar-routing-health"
-                  aria-label={`Routing health: ${routingProblems} ${routingProblems === 1 ? 'problem' : 'problems'}`}
-                  className="size-1.5 shrink-0 rounded-full"
-                  style={{ background: 'var(--color-status-warn)' }}
-                />
-              ) : null
-            }
-            onClick={() => {
-              onNavigate('models');
-              // ponytail: one timed retry for a surface that mounts after navigation; a ref handshake if it ever misses.
-              window.setTimeout(() => document.getElementById('routing-panel')?.scrollIntoView?.({ block: 'start' }), 150);
-            }}
-          />
+          <span key={kind} className="hidden min-[1280px]:inline-flex shrink-0 items-center">
+            <Segment
+              testId="bottom-status-bar-routing"
+              label={label}
+              value={routingCardValue(routingSummary)}
+              ariaLabel="Open routing details"
+              valueMaxWidthClass="max-w-[12ch] min-[1560px]:max-w-[24ch] 2xl:max-w-[32ch]"
+              badge={
+                routingProblems > 0 ? (
+                  <span
+                    role="img"
+                    data-testid="bottom-status-bar-routing-health"
+                    aria-label={`Routing health: ${routingProblems} ${routingProblems === 1 ? 'problem' : 'problems'}`}
+                    className="size-1.5 shrink-0 rounded-full"
+                    style={{ background: 'var(--color-status-warn)' }}
+                  />
+                ) : null
+              }
+              onClick={() => {
+                onNavigate('models');
+                // ponytail: one timed retry for a surface that mounts after navigation; a ref handshake if it ever misses.
+                window.setTimeout(() => document.getElementById('routing-panel')?.scrollIntoView?.({ block: 'start' }), 150);
+              }}
+            />
+            <button
+              ref={routingTriggerRef}
+              type="button"
+              data-testid="bottom-status-bar-routing-trigger"
+              aria-label="Routing & local runtime popover"
+              aria-haspopup="dialog"
+              aria-expanded={openPanel === 'routing'}
+              onClick={() => setOpenPanel((p) => (p === 'routing' ? null : 'routing'))}
+              className="inline-flex shrink-0 items-center rounded p-0.5 text-text-muted hover:bg-overlay-subtle hover:text-text-secondary"
+            >
+              <Icon.chevronUp className="size-3 shrink-0" aria-hidden="true" />
+            </button>
+          </span>
         );
       case 'pending_approvals':
         return (
@@ -328,6 +347,15 @@ export function BottomStatusBar({
               Budget settings
             </button>
           </div>
+        ) : null}
+        {openPanel === 'routing' ? (
+          <BottomStatusBarRoutingPopover
+            panelRef={panelRef}
+            routingSummary={routingSummary}
+            routingHealth={routingHealth}
+            onClose={() => setOpenPanel(null)}
+            onOpenModels={() => onNavigate('models')}
+          />
         ) : null}
       </div>
       {gamifyEnabled && onOpenAchievements && (

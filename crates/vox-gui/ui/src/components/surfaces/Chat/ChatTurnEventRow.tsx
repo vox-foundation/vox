@@ -3,6 +3,7 @@ import type { TurnEventDto } from '../../../types/dashboard';
 import { getTerminalBridgeState } from '../../../lib/terminalBridge';
 import { isKnownTurnEvent, modeLabel, routingModelLabel } from '../../../lib/turnEvents';
 import { isTerminalToolName, openTerminalInConsole } from './ChatTerminalBlockCard';
+import { ChatCvFlywheelReceipt } from './ChatCvFlywheelReceipt';
 import { ResearchTracePanel, type ResearchTrace } from './ResearchTracePanel';
 
 const CHIP =
@@ -14,6 +15,7 @@ interface ChatTurnEventRowProps {
    *  and re-dispatches the turn. Only rendered for `skill_activated` events. */
   onExcludeSkill?: (skillId: string) => void;
   onNavigate?: (viewKey: string) => void;
+  sessionId?: string | null;
 }
 
 /**
@@ -26,7 +28,12 @@ interface ChatTurnEventRowProps {
  * are additive and forward compatibility matters more than a hard failure
  * on an unknown one.
  */
-export function ChatTurnEventRow({ event, onExcludeSkill, onNavigate }: ChatTurnEventRowProps) {
+export function ChatTurnEventRow({
+  event,
+  onExcludeSkill,
+  onNavigate,
+  sessionId = null,
+}: ChatTurnEventRowProps) {
   if (!isKnownTurnEvent(event)) return null;
   if (event.kind === 'skill_activated') {
     const skillId = typeof event.skill_id === 'string' ? event.skill_id : 'unknown';
@@ -157,6 +164,11 @@ export function ChatTurnEventRow({ event, onExcludeSkill, onNavigate }: ChatTurn
 
   if (event.kind === 'research_trace') {
     return <ResearchTracePanel trace={event as unknown as ResearchTrace} />;
+  }
+  if (event.kind === 'cv_flywheel_pass' || event.kind === 'cv_flywheel_verdict') {
+    const resolvedSessionId =
+      sessionId ?? (typeof event.session_id === 'string' ? event.session_id : null);
+    return <ChatCvFlywheelReceipt event={event} sessionId={resolvedSessionId} />;
   }
   return null;
 }

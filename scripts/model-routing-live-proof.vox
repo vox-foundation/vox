@@ -75,23 +75,28 @@ fn read_report(path: str) to Option[Json] {
     return Some(parsed.unwrap())
 }
 
-// The raw alias id the openrouter leg proves resolution for: the contract's
-// `premium_research` default, read here so this script never pins a vendor id.
-fn contract_alias_id() to str {
+// Look up a single-model `role` from `contracts/orchestration/model-defaults.v1.yaml`
+// so this script never pins a stale or versioned vendor id literal.
+fn contract_role_model(role: str) to str {
     let text = fs.read_to_string("contracts/orchestration/model-defaults.v1.yaml")
     if text.is_err() {
         return ""
     }
+    let want = "- role: " + role
     let mut in_role = false
     for line in text.unwrap().split("\n") {
         let t = line.trim()
         if t.starts_with("- role:") {
-            in_role = t is "- role: premium_research"
+            in_role = t is want
         } else if in_role and t.starts_with("model:") {
             return t.replace("model:", "").replace("\"", "").trim()
         }
     }
     return ""
+}
+
+fn contract_alias_id() to str {
+    return contract_role_model("premium_research")
 }
 
 fn verdict(kind: str, leg: str, detail: str) {
@@ -247,8 +252,8 @@ fn main() {
         ["MistralApiKey", "mistral:mistral-small-latest"],
         ["DeepSeekApiKey", "deepseek:deepseek-chat"],
         ["SambaNovaApiKey", "sambanova:Meta-Llama-3.3-70B-Instruct"],
-        ["AnthropicApiKey", "anthropic:claude-haiku-4-5"],
-        ["GeminiApiKey", "gemini:gemini-2.5-flash"],
+        ["AnthropicApiKey", "anthropic:" + contract_role_model("anthropic_direct_haiku")],
+        ["GeminiApiKey", "gemini:" + contract_role_model("gemini_direct_flash")],
     ]
     let mut direct: list[str] = []
     for w in wires {

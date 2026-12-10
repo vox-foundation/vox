@@ -65,6 +65,8 @@ fn universal_reward_command_path(cli: &Cli) -> Option<&'static str> {
         Cli::Plan { .. } => Some("plan"),
         Cli::Doctor { .. } => Some("doctor"),
         Cli::Term { .. } => Some("term"),
+        Cli::ImportUi { .. } => Some("import_ui"),
+        Cli::ImportTypes { .. } => Some("import_types"),
         _ => Some("command"),
     }
 }
@@ -150,6 +152,8 @@ fn command_verb(cli: &Cli) -> &'static str {
         Cli::Plan { .. } => "plan",
         Cli::Doctor { .. } => "doctor",
         Cli::Term { .. } => "term",
+        Cli::ImportUi { .. } => "import_ui",
+        Cli::ImportTypes { .. } => "import_types",
         _ => "unknown",
     }
 }
@@ -652,6 +656,34 @@ async fn dispatch_cli_inner(cli: Cli, global: &GlobalOpts) -> anyhow::Result<()>
                 force_local: local,
             })
             .await?;
+        }
+        Cli::ImportUi {
+            path,
+            out,
+            component_name,
+            check,
+        } => {
+            crate::commands::import_ui::run_import_ui(
+                &path,
+                out.as_deref(),
+                component_name.as_deref(),
+                check,
+                global.json,
+            )?;
+        }
+        Cli::ImportTypes {
+            path,
+            out,
+            json_out,
+            module_spec,
+        } => {
+            crate::commands::import_ui::run_import_types(
+                &path,
+                out.as_deref(),
+                json_out.as_deref(),
+                module_spec.as_deref(),
+                global.json,
+            )?;
         }
         Cli::Grammar { args } => {
             crate::commands::grammar::handle(args);

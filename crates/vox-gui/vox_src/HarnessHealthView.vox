@@ -1,0 +1,38 @@
+extern component RomanSurfaceHeader(domainTag: str, title: str, subtitle: str, waxSealBadge: str) = "../../components/ui/RomanSurfaceHeader"
+extern component RomanBrassGauge(label: str, valueText: str, ratio: float, tone: str, purpose: str, actionHint: str, active: bool, onClick: fn() to Unit) = "../../components/ui/RomanTooltip"
+
+component HarnessHealthVuvDeck(domain_tag: str, title: str, subtitle: str, wax_seal: str, runs_value: str, runs_ratio: float, runs_active: bool, reg_value: str, reg_ratio: float, reg_tone: str, reg_active: bool, cli_command: str, on_toggle_runs: fn() to Unit, on_toggle_regressions: fn() to Unit) {
+    view: column(gap="2") {
+        RomanSurfaceHeader(
+            domainTag=domain_tag,
+            title=title,
+            subtitle=subtitle,
+            waxSealBadge=wax_seal
+        )
+        row(gap="2", wrap=true, align="center") {
+            RomanBrassGauge(
+                label="Runs",
+                valueText=runs_value,
+                ratio=runs_ratio,
+                tone="gold",
+                purpose="Recorded evaluation runs",
+                actionHint="Toggle harness evaluation filter",
+                active=runs_active,
+                onClick=on_toggle_runs
+            )
+            RomanBrassGauge(
+                label="Regressions",
+                valueText=reg_value,
+                ratio=reg_ratio,
+                tone=reg_tone,
+                purpose="Active commit-range regression flags",
+                actionHint="Inspect regression flags and static audit probes",
+                active=reg_active,
+                onClick=on_toggle_regressions
+            )
+            terminal_well(aria_label="Harness evaluation CLI command") {
+                text(size="xs") { cli_command }
+            }
+        }
+    }
+}

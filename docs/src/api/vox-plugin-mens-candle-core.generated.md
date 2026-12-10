@@ -101,6 +101,7 @@ code moved verbatim.
 | `inference_device` | — |
 | `manifest` | — |
 | `merge` | — |
+| `mlx_export` | — |
 | `model_card` | — |
 | `operator_messages` | — |
 | `qk_norm` | — |
@@ -172,7 +173,7 @@ graph {
 | `struct` | `config::ContextFilter` | `pub struct ContextFilter` | [`crates/vox-plugin-mens-candle-core/src/config.rs#L61-L66`](../../../crates/vox-plugin-mens-candle-core/src/config.rs#L61-L66) | ContextFilter used to filter training pairs based on categories, difficulty, and ratings. |
 | `struct` | `config::CurriculumSchedule` | `pub struct CurriculumSchedule` | [`crates/vox-plugin-mens-candle-core/src/config.rs#L70-L76`](../../../crates/vox-plugin-mens-candle-core/src/config.rs#L70-L76) | Dynamic curriculum schedule for difficult-gated training. |
 | `struct` | `config::ChatmlConfig` | `pub struct ChatmlConfig` | [`crates/vox-plugin-mens-candle-core/src/config.rs#L84-L99`](../../../crates/vox-plugin-mens-candle-core/src/config.rs#L84-L99) | Dynamic ChatML separator configuration (registry-driven). |
-| `struct` | `config::LoraTrainingConfig` | `pub struct LoraTrainingConfig` | [`crates/vox-plugin-mens-candle-core/src/config.rs#L117-L235`](../../../crates/vox-plugin-mens-candle-core/src/config.rs#L117-L235) | Full configuration for one LoRA / QLoRA training run. |
+| `struct` | `config::LoraTrainingConfig` | `pub struct LoraTrainingConfig` | [`crates/vox-plugin-mens-candle-core/src/config.rs#L117`](../../../crates/vox-plugin-mens-candle-core/src/config.rs#L117) | Full configuration for one LoRA / QLoRA training run. |
 | `enum` | `device::DeviceKind` | `pub enum DeviceKind` | [`crates/vox-plugin-mens-candle-core/src/device.rs#L13-L24`](../../../crates/vox-plugin-mens-candle-core/src/device.rs#L13-L24) | CLI / env device intent for the Candle backend. |
 | `struct` | `device::GpuInfo` | `pub struct GpuInfo` | [`crates/vox-plugin-mens-candle-core/src/device.rs#L28-L32`](../../../crates/vox-plugin-mens-candle-core/src/device.rs#L28-L32) | Best-effort local GPU description. |
 | `struct` | `external_serving_handoff::ExternalServingHandoffV1` | `pub struct ExternalServingHandoffV1` | [`crates/vox-plugin-mens-candle-core/src/external_serving_handoff.rs#L10-L24`](../../../crates/vox-plugin-mens-candle-core/src/external_serving_handoff.rs#L10-L24) | — |

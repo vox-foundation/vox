@@ -79,6 +79,10 @@ fn default_user_no_think_switch() -> bool {
     true
 }
 
+fn is_zero_f64(v: &f64) -> bool {
+    *v == 0.0
+}
+
 /// Dynamic ChatML separator configuration (registry-driven).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ChatmlConfig {
@@ -235,6 +239,38 @@ pub struct LoraTrainingConfig {
     /// Odds-ratio preference optimization (ORPO) weight `lambda` (0.0 disables ORPO).
     #[serde(default)]
     pub orpo_lambda: f64,
+    /// Nonnegative full-vocabulary chunked forward-KL anchor weight `beta` (`D_KL(pi_ref || pi_theta)`) against frozen NF4 base (`0.0` disables).
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub kl_beta: f64,
+    /// Reference-anchored DPO/RPO margin scale `beta` replacing ORPO log-odds when `> 0.0` (`0.0` uses ORPO).
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub dpo_beta: f64,
+}
+
+impl LoraTrainingConfig {
+    /// Validate smart-tuning regularization and preference hyperparameters before training.
+    pub fn validate_smart_tuning(&self) -> anyhow::Result<()> {
+        if !self.orpo_lambda.is_finite() || self.orpo_lambda < 0.0 {
+            anyhow::bail!(
+                "orpo_lambda must be finite and >= 0.0 (got {})",
+                self.orpo_lambda
+            );
+        }
+        if !self.kl_beta.is_finite() || self.kl_beta < 0.0 {
+            anyhow::bail!("kl_beta must be finite and >= 0.0 (got {})", self.kl_beta);
+        }
+        if !self.dpo_beta.is_finite() || self.dpo_beta < 0.0 {
+            anyhow::bail!("dpo_beta must be finite and >= 0.0 (got {})", self.dpo_beta);
+        }
+        if self.dpo_beta > 0.0 && self.orpo_lambda <= 0.0 {
+            anyhow::bail!(
+                "dpo_beta > 0.0 ({}) requires orpo_lambda > 0.0 (got {}) so preference pairs are active",
+                self.dpo_beta,
+                self.orpo_lambda
+            );
+        }
+        Ok(())
+    }
 }
 
 impl Default for LoraTrainingConfig {
@@ -300,6 +336,8 @@ impl Default for LoraTrainingConfig {
             weight_decay: None,
             max_grad_norm: None,
             orpo_lambda: 0.0,
+            kl_beta: 0.0,
+            dpo_beta: 0.0,
         }
     }
 }
@@ -342,5 +380,50 @@ mod tests {
             .remove("max_runtime_secs");
         let omitted: LoraTrainingConfig = serde_json::from_value(raw).expect("omitted default");
         assert_eq!(omitted.max_runtime_secs, None);
+    }
+
+    #[test]
+    fn smart_tuning_betas_validate_and_preserve_default_json_schema() {
+        let cfg_default = LoraTrainingConfig::default();
+        assert_eq!(cfg_default.kl_beta, 0.0);
+        assert_eq!(cfg_default.dpo_beta, 0.0);
+        assert!(cfg_default.validate_smart_tuning().is_ok());
+
+        let json_default = serde_json::to_value(&cfg_default).expect("serialize default");
+        let obj = json_default.as_object().expect("object");
+        assert!(
+            !obj.contains_key("kl_beta") && !obj.contains_key("dpo_beta"),
+            "zero default kl_beta/dpo_beta must be omitted from JSON wire schema"
+        );
+
+        let mut cfg_active = LoraTrainingConfig {
+            kl_beta: 0.05,
+            dpo_beta: 0.1,
+            orpo_lambda: 0.25,
+            ..Default::default()
+        };
+        assert!(cfg_active.validate_smart_tuning().is_ok());
+        let json_active = serde_json::to_string(&cfg_active).expect("serialize active");
+        let parsed: LoraTrainingConfig = serde_json::from_str(&json_active).expect("round-trip");
+        assert!((parsed.kl_beta - 0.05).abs() < 1e-12);
+        assert!((parsed.dpo_beta - 0.1).abs() < 1e-12);
+
+        // dpo_beta > 0 without positive orpo_lambda must fail validation instead of silently no-oping
+        cfg_active.orpo_lambda = 0.0;
+        assert!(cfg_active.validate_smart_tuning().is_err());
+
+        for bad in [-0.01, f64::NAN, f64::INFINITY] {
+            let bad_kl = LoraTrainingConfig {
+                kl_beta: bad,
+                ..Default::default()
+            };
+            assert!(bad_kl.validate_smart_tuning().is_err());
+            let bad_dpo = LoraTrainingConfig {
+                dpo_beta: bad,
+                orpo_lambda: 0.25,
+                ..Default::default()
+            };
+            assert!(bad_dpo.validate_smart_tuning().is_err());
+        }
     }
 }

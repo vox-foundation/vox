@@ -1990,8 +1990,8 @@ export function ChatSurface({
                     onClick={() => setRoutingDrawerTab('matrix')}
                     className={`whitespace-nowrap rounded px-2.5 py-0.5 font-mono text-[11px] transition ${
                       routingDrawerTab === 'matrix'
-                        ? 'bg-brass/20 text-brass'
-                        : 'text-text-muted hover:text-text-primary'
+                        ? 'bg-brass/20 font-semibold text-text-primary'
+                        : 'text-text-secondary hover:text-text-primary'
                     }`}
                   >
                     Priorities
@@ -2004,8 +2004,8 @@ export function ChatSurface({
                     onClick={() => setRoutingDrawerTab('models')}
                     className={`whitespace-nowrap rounded px-2.5 py-0.5 font-mono text-[11px] transition ${
                       routingDrawerTab === 'models'
-                        ? 'bg-brass/20 text-brass'
-                        : 'text-text-muted hover:text-text-primary'
+                        ? 'bg-brass/20 font-semibold text-text-primary'
+                        : 'text-text-secondary hover:text-text-primary'
                     }`}
                   >
                     Model Comparison

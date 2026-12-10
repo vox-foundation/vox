@@ -1,16 +1,26 @@
+use quote::ToTokens;
 use std::collections::HashMap;
 use std::path::Path;
+use syn::spanned::Spanned;
 use syn::visit::Visit;
 
 /// Frontend callees that mark a backend boundary crossing. The arg0 string literal becomes
 /// the target. TODO: a declarative config when a 3rd boundary kind lands — see spec §non-fork.
 const BOUNDARY_CALLEES: &[&str] = &["invoke", "callTool"];
 
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default)]
 pub struct ExtractedNode {
     pub id: String,
     pub label: String,
     pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_line: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_line: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc_summary: Option<String>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
@@ -40,7 +50,7 @@ pub struct ExtractedGraph {
 /// Bump when the extraction scheme changes (node-id format, edge rules). Folded into the
 /// per-file cache key in `rebuild` so unchanged files re-extract instead of returning a
 /// graph built under the old scheme.
-pub const EXTRACTOR_VERSION: &str = "5";
+pub const EXTRACTOR_VERSION: &str = "6";
 
 // Symbol id scheme (EXTRACTOR_VERSION 5). Ids are unique and deterministic per file content:
 //
@@ -132,6 +142,43 @@ fn impl_container(node: &syn::ItemImpl) -> String {
     }
 }
 
+fn extract_doc_summary(attrs: &[syn::Attribute]) -> Option<String> {
+    let mut doc_lines = Vec::new();
+    for attr in attrs {
+        if attr.path().is_ident("doc") {
+            if let syn::Meta::NameValue(nv) = &attr.meta {
+                if let syn::Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(s),
+                    ..
+                }) = &nv.value
+                {
+                    let val = s.value();
+                    let trimmed = val.trim();
+                    if !trimmed.is_empty() {
+                        doc_lines.push(trimmed.to_string());
+                    }
+                }
+            }
+        }
+    }
+    if doc_lines.is_empty() {
+        None
+    } else {
+        Some(doc_lines.join(" "))
+    }
+}
+
+fn signature_from_item(item: &impl quote::ToTokens) -> Option<String> {
+    let s = item.to_token_stream().to_string();
+    let first = s.split('{').next().unwrap_or(&s).trim();
+    let cleaned = first.trim_end_matches(';').trim();
+    if cleaned.is_empty() {
+        None
+    } else {
+        Some(cleaned.to_string())
+    }
+}
+
 struct RustVisitor {
     module_id: String,
     /// Enclosing container segments (see the id scheme).
@@ -145,22 +192,43 @@ struct RustVisitor {
 }
 
 impl RustVisitor {
-    fn def(&mut self, name: String, kind: &str) -> String {
+    fn def(
+        &mut self,
+        name: String,
+        kind: &str,
+        span: proc_macro2::Span,
+        sig: Option<String>,
+        doc: Option<String>,
+    ) -> String {
         let id = self
             .ids
             .alloc(qualify_in(&self.module_id, &self.scope, &name));
+        let start_line = span.start().line;
+        let end_line = span.end().line.max(start_line);
         self.nodes.push(ExtractedNode {
             id: id.clone(),
             label: name,
             kind: kind.to_string(),
+            start_line: Some(start_line),
+            end_line: Some(end_line),
+            signature: sig,
+            doc_summary: doc,
         });
         id
     }
 
     /// Define a fn/method and walk its body with it as the edge source and a scope.
-    fn def_fn(&mut self, ident: &syn::Ident, kind: &str, walk: impl FnOnce(&mut Self)) {
+    fn def_fn(
+        &mut self,
+        ident: &syn::Ident,
+        kind: &str,
+        span: proc_macro2::Span,
+        sig: Option<String>,
+        doc: Option<String>,
+        walk: impl FnOnce(&mut Self),
+    ) {
         let name = ident.to_string();
-        let id = self.def(name.clone(), kind);
+        let id = self.def(name.clone(), kind, span, sig, doc);
         let old_fn = self.current_fn.replace(id);
         self.scope.push(name);
         walk(self);
@@ -190,17 +258,23 @@ impl RustVisitor {
 
 impl<'ast> Visit<'ast> for RustVisitor {
     fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
-        self.def_fn(&node.sig.ident, "fn", |v| {
+        let doc = extract_doc_summary(&node.attrs);
+        let sig = Some(node.sig.to_token_stream().to_string());
+        self.def_fn(&node.sig.ident, "fn", node.span(), sig, doc, |v| {
             syn::visit::visit_item_fn(v, node)
         });
     }
     fn visit_impl_item_fn(&mut self, node: &'ast syn::ImplItemFn) {
-        self.def_fn(&node.sig.ident, "method", |v| {
+        let doc = extract_doc_summary(&node.attrs);
+        let sig = Some(node.sig.to_token_stream().to_string());
+        self.def_fn(&node.sig.ident, "method", node.span(), sig, doc, |v| {
             syn::visit::visit_impl_item_fn(v, node)
         });
     }
     fn visit_trait_item_fn(&mut self, node: &'ast syn::TraitItemFn) {
-        self.def_fn(&node.sig.ident, "method", |v| {
+        let doc = extract_doc_summary(&node.attrs);
+        let sig = Some(node.sig.to_token_stream().to_string());
+        self.def_fn(&node.sig.ident, "method", node.span(), sig, doc, |v| {
             syn::visit::visit_trait_item_fn(v, node)
         });
     }
@@ -211,7 +285,9 @@ impl<'ast> Visit<'ast> for RustVisitor {
     }
     fn visit_item_trait(&mut self, node: &'ast syn::ItemTrait) {
         let name = node.ident.to_string();
-        self.def(name.clone(), "trait");
+        let doc = extract_doc_summary(&node.attrs);
+        let sig = signature_from_item(node);
+        self.def(name.clone(), "trait", node.span(), sig, doc);
         self.enter(name, true, |v| syn::visit::visit_item_trait(v, node));
     }
     fn visit_item_mod(&mut self, node: &'ast syn::ItemMod) {
@@ -222,15 +298,21 @@ impl<'ast> Visit<'ast> for RustVisitor {
         }
     }
     fn visit_item_struct(&mut self, node: &'ast syn::ItemStruct) {
-        self.def(node.ident.to_string(), "struct");
+        let doc = extract_doc_summary(&node.attrs);
+        let sig = signature_from_item(node);
+        self.def(node.ident.to_string(), "struct", node.span(), sig, doc);
         syn::visit::visit_item_struct(self, node);
     }
     fn visit_item_enum(&mut self, node: &'ast syn::ItemEnum) {
-        self.def(node.ident.to_string(), "enum");
+        let doc = extract_doc_summary(&node.attrs);
+        let sig = signature_from_item(node);
+        self.def(node.ident.to_string(), "enum", node.span(), sig, doc);
         syn::visit::visit_item_enum(self, node);
     }
     fn visit_item_type(&mut self, node: &'ast syn::ItemType) {
-        self.def(node.ident.to_string(), "type");
+        let doc = extract_doc_summary(&node.attrs);
+        let sig = signature_from_item(node);
+        self.def(node.ident.to_string(), "type", node.span(), sig, doc);
         syn::visit::visit_item_type(self, node);
     }
     /// Call targets: `f()` -> bare `f` (free fns only); `Self::f()` -> the enclosing
@@ -337,6 +419,79 @@ pub fn extract_ast_in_module_with_wrappers(
     ExtractedGraph { nodes, edges }
 }
 
+/// Locate a symbol definition in file content and return `(start_line, end_line, slice_text)`.
+/// Lines are 1-based.
+pub fn find_symbol_span_in_file(
+    path: &Path,
+    content: &str,
+    symbol: &str,
+) -> Option<(usize, usize, String)> {
+    let g = extract_ast_in_module(path, content, "");
+    let clean_sym = symbol.rsplit("::").next().unwrap_or(symbol).trim();
+    if let Some(node) = g.nodes.iter().find(|n| {
+        n.label == clean_sym || n.id == symbol || n.id.rsplit("::").next() == Some(clean_sym)
+    }) {
+        if let (Some(s), Some(e)) = (node.start_line, node.end_line) {
+            let lines: Vec<&str> = content.lines().collect();
+            if s >= 1 && s <= lines.len() {
+                let end = e.min(lines.len()).max(s);
+                let slice = lines[s - 1..end].join("\n");
+                return Some((s, end, slice));
+            }
+        }
+    }
+
+    // Fallback: heuristic scan if AST didn't capture or lacked line bounds
+    let lines: Vec<&str> = content.lines().collect();
+    let needles = [
+        format!("fn {clean_sym}"),
+        format!("struct {clean_sym}"),
+        format!("enum {clean_sym}"),
+        format!("trait {clean_sym}"),
+        format!("type {clean_sym}"),
+        format!("function {clean_sym}"),
+        format!("interface {clean_sym}"),
+        format!("class {clean_sym}"),
+        format!("const {clean_sym}"),
+        format!("component {clean_sym}"),
+        format!("actor {clean_sym}"),
+        format!("workflow {clean_sym}"),
+        format!("table {clean_sym}"),
+        format!("def {clean_sym}"),
+        format!("func {clean_sym}"),
+    ];
+    for (i, line) in lines.iter().enumerate() {
+        let trimmed = line.trim();
+        if needles.iter().any(|needle| trimmed.contains(needle)) {
+            let start_line = i + 1;
+            let mut depth = 0i32;
+            let mut opened = false;
+            let mut end_idx = i;
+            for (j, l) in lines.iter().enumerate().skip(i) {
+                for ch in l.chars() {
+                    if ch == '{' {
+                        depth += 1;
+                        opened = true;
+                    } else if ch == '}' {
+                        depth -= 1;
+                    }
+                }
+                end_idx = j;
+                if opened && depth <= 0 {
+                    break;
+                }
+                if !opened && l.trim().ends_with(';') {
+                    break;
+                }
+            }
+            let slice = lines[i..=end_idx].join("\n");
+            return Some((start_line, end_idx + 1, slice));
+        }
+    }
+
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -363,5 +518,159 @@ mod tests {
         let g = extract_ast(Path::new("m.rs"), "struct S; impl S { fn f() {} }");
         let ids: Vec<&str> = g.nodes.iter().map(|n| n.id.as_str()).collect();
         assert_eq!(ids, vec!["S", "S::f"]);
+    }
+
+    #[test]
+    fn extract_rust_ast_line_spans_signatures_and_docstrings() {
+        let mut code = String::new();
+        for _ in 0..35 {
+            code.push_str("// padding line to verify line numbers past 30\n");
+        }
+        code.push_str(
+            r#"
+/// A widget representing an entity.
+pub struct Widget {
+    pub id: u64,
+}
+
+/// Operations on widgets.
+pub trait WidgetOps {
+    fn run(&self);
+}
+
+impl WidgetOps for Widget {
+    /// Execute the widget operation.
+    pub fn run(&self) {
+        let _ = 1;
+    }
+}
+
+/// Standalone helper function.
+pub fn calculate_metric(x: i32) -> i32 {
+    x * 2
+}
+"#,
+        );
+
+        let g = extract_ast_in_module(Path::new("widget.rs"), &code, "widget");
+        let widget_struct = g.nodes.iter().find(|n| n.label == "Widget").unwrap();
+        assert!(widget_struct.start_line.unwrap() > 30);
+        assert!(widget_struct.end_line.unwrap() >= widget_struct.start_line.unwrap());
+        assert_eq!(
+            widget_struct.doc_summary.as_deref(),
+            Some("A widget representing an entity.")
+        );
+        assert!(
+            widget_struct
+                .signature
+                .as_deref()
+                .unwrap()
+                .contains("struct Widget")
+        );
+
+        let run_fn = g
+            .nodes
+            .iter()
+            .find(|n| n.id == "widget::<Widget as WidgetOps>::run" && n.kind == "method")
+            .unwrap();
+        assert!(run_fn.start_line.unwrap() > 40);
+        assert_eq!(
+            run_fn.doc_summary.as_deref(),
+            Some("Execute the widget operation.")
+        );
+        assert!(run_fn.signature.as_deref().unwrap().contains("fn run"));
+
+        let calc_fn = g
+            .nodes
+            .iter()
+            .find(|n| n.label == "calculate_metric")
+            .unwrap();
+        assert!(calc_fn.start_line.unwrap() > 50);
+        assert_eq!(
+            calc_fn.doc_summary.as_deref(),
+            Some("Standalone helper function.")
+        );
+
+        let span = find_symbol_span_in_file(Path::new("widget.rs"), &code, "calculate_metric")
+            .expect("find_symbol_span_in_file should find calculate_metric");
+        assert_eq!(span.0, calc_fn.start_line.unwrap());
+        assert_eq!(span.1, calc_fn.end_line.unwrap());
+        assert!(span.2.contains("pub fn calculate_metric"));
+    }
+
+    #[cfg(feature = "tree-sitter-grammars")]
+    #[test]
+    fn extract_ts_python_ast_spans_and_docstrings() {
+        let ts_code = r#"
+/**
+ * User account representation.
+ */
+export interface UserAccount {
+    id: string;
+    email: string;
+}
+
+/**
+ * Service function to fetch user.
+ */
+export function fetchUser(id: string): UserAccount {
+    return { id, email: "a@b.com" };
+}
+
+/**
+ * Functional component renderer.
+ */
+export const UserView = (props: { id: string }) => {
+    return null;
+};
+"#;
+        let g = extract_ast_in_module(Path::new("user.ts"), ts_code, "user");
+        let iface = g.nodes.iter().find(|n| n.label == "UserAccount").unwrap();
+        assert_eq!(iface.kind, "trait");
+        assert_eq!(iface.start_line, Some(5));
+        assert!(iface.end_line.unwrap() >= 8);
+        assert_eq!(
+            iface.doc_summary.as_deref(),
+            Some("User account representation.")
+        );
+
+        let fn_node = g.nodes.iter().find(|n| n.label == "fetchUser").unwrap();
+        assert_eq!(fn_node.kind, "fn");
+        assert_eq!(fn_node.start_line, Some(13));
+        assert_eq!(
+            fn_node.doc_summary.as_deref(),
+            Some("Service function to fetch user.")
+        );
+
+        let comp_node = g.nodes.iter().find(|n| n.label == "UserView").unwrap();
+        assert_eq!(comp_node.start_line, Some(20));
+
+        let span = find_symbol_span_in_file(Path::new("user.ts"), ts_code, "fetchUser").unwrap();
+        assert_eq!(span.0, 13);
+        assert!(span.2.contains("export function fetchUser"));
+
+        let py_code = r#"
+class DataEngine:
+    """Core processor for telemetry."""
+    def process(self, batch):
+        """Process incoming batch."""
+        return len(batch)
+"#;
+        let g_py = extract_ast_in_module(Path::new("engine.py"), py_code, "engine");
+        let cls_node = g_py.nodes.iter().find(|n| n.label == "DataEngine").unwrap();
+        assert_eq!(cls_node.kind, "struct");
+        assert_eq!(cls_node.start_line, Some(2));
+        assert_eq!(
+            cls_node.doc_summary.as_deref(),
+            Some("Core processor for telemetry.")
+        );
+
+        let method_node = g_py.nodes.iter().find(|n| n.label == "process").unwrap();
+        assert_eq!(method_node.kind, "method");
+        assert_eq!(method_node.start_line, Some(4));
+        assert_eq!(
+            method_node.doc_summary.as_deref(),
+            Some("Process incoming batch.")
+        );
     }
 }

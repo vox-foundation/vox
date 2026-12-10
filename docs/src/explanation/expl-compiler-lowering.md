@@ -10,9 +10,9 @@ schema_type: "TechArticle"
 
 Understand how the Vox compiler transforms high-level source code into optimized Rust and TypeScript output.
 
-**Operational summary (non-archive):** Parser → **HIR** → **WebIR** (with `lower_hir_to_web_ir` + `validate_web_ir`) → **`codegen_rust` / `codegen_ts`** inside [`vox-compiler`](../../../crates/vox-compiler). Milestones **`M1–M3`** and the operational catalog live in [`internal-web-ir-implementation-blueprint.md`](../architecture/internal-web-ir-implementation-blueprint.md). Archived research links below are **historical** context only.
+**Operational summary (non-archive):** Parser → **HIR** → **WebIR** (with `lower_hir_to_web_ir` + `validate_web_ir`) → **`codegen_rust` / `codegen_ts`** inside [`vox-codegen`](../../../crates/vox-codegen) and [`vox-codegen-ts`](../../../crates/vox-codegen-ts). Milestones **`M1–M3`** and the operational catalog live in [`internal-web-ir-implementation-blueprint.md`](../architecture/internal-web-ir-implementation-blueprint.md). Archived research links below are **historical** context only.
 
-Implementation note: current production code keeps these stages under `crates/vox-compiler/src/` with explicit modules for parser, HIR lowering, typecheck, and dual-target emitters.
+Implementation note: current production code coordinates parser, HIR lowering, and typecheck under `crates/vox-compiler/src/` with AST structures in `crates/vox-ast/` and dual-target emitters in `crates/vox-codegen/` and `crates/vox-codegen-ts/`.
 
 ## 1. Syntax to AST (Abstract Syntax Tree)
 

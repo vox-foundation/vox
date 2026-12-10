@@ -27,10 +27,16 @@ pub mod trust;
 
 pub use caps_spec::CapsSpec;
 pub use directory::{MeshQueueTotals, PeerEntry, directory, queue_stats};
-pub use endpoint::{JobExecutor, ReceivedJob, bind, serve};
+pub use endpoint::{JobExecutor, MeshEndpoint, ReceivedJob, bind, serve};
 pub use identity::load_or_create;
 pub use interp_executor::InterpExecutor;
 pub use mailbox::{Inbox, MailboxLimits, Outbox};
-pub use protocol::{ALPN, Hello, Isolation, JobId, JobLimits, JobRequest, PROTO, check_hello};
-pub use trust::{MeshTrust, TrustLevel, TrustedEndpoint};
+pub use protocol::{
+    ALPN, Hello, Isolation, JobId, JobLimits, JobRequest, JobResponse, MeshInferenceInventory,
+    ModelAdvertisement, PROTO, check_hello,
+};
+pub use trust::{
+    MeshTrust, TrustLevel, TrustedEndpoint, parse_peer_endpoint_id,
+    sync_trusted_nodes_into_mesh_trust,
+};
 pub use vox_mesh_types::TaskKind;

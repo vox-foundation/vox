@@ -7,12 +7,13 @@ import React from "react";
 
 export interface ButtonProps {
   label: string;
+  on_press: () => unit;
 }
 
-export function Button({ label }: ButtonProps): React.ReactElement {
+export function Button({ label, on_press }: ButtonProps): React.ReactElement {
   return (
     <div className="px-4">
-    <button className={["inline-flex", "items-center", "justify-center", "rounded-md", "text-sm", "font-medium", "ring-offset-background", "transition-colors", "focus-visible:outline-none", "focus-visible:ring-2", "focus-visible:ring-ring", "focus-visible:ring-offset-2", "disabled:pointer-events-none", "disabled:opacity-50", "bg-primary", "text-primary-foreground", "hover:bg-primary/90", "h-10", "px-4", "py-2"].filter(Boolean).join(" ")}>
+    <button className={["inline-flex", "items-center", "justify-center", "rounded-md", "text-sm", "font-medium", "ring-offset-background", "transition-colors", "focus-visible:outline-none", "focus-visible:ring-2", "focus-visible:ring-ring", "focus-visible:ring-offset-2", "disabled:pointer-events-none", "disabled:opacity-50", "bg-primary", "text-primary-foreground", "hover:bg-primary/90", "h-10", "px-4", "py-2"].filter(Boolean).join(" ")} onClick={on_press}>
       {label}
     </button>
     </div>
@@ -155,7 +156,7 @@ import React from "react";
 import { Button } from "./Button";
 
 export function VoxApp(): React.ReactElement {
-  return <Button label={""} />;
+  return <Button label={""} on_press={undefined as any} />;
 }
 
 

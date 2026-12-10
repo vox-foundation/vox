@@ -300,7 +300,7 @@ export function RomanBrassGauge({
   label: string;
   valueText: string;
   ratio: number;
-  tone?: 'gold' | 'emerald' | 'crimson';
+  tone?: 'gold' | 'emerald' | 'crimson' | (string & {});
   purpose?: string;
   actionHint?: string;
   active?: boolean;

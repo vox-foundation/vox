@@ -408,6 +408,51 @@ impl<'a> Checker<'a> {
                             }
                             return Ty::Unit;
                         }
+                        let is_navigate_call = matches!(
+                            callee.as_ref(),
+                            HirExpr::Ident(name, _) if name == "navigate"
+                        );
+                        if is_navigate_call {
+                            if args.is_empty() || args.len() > 2 {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        format!(
+                                            "`navigate` expects 1 or 2 arguments (path, optional search), got {}",
+                                            args.len()
+                                        ),
+                                        *span,
+                                        self.source,
+                                    )
+                                    .with_code(
+                                        crate::typeck::diagnostics::codes::TYPES_ARG_COUNT_MISMATCH,
+                                    ),
+                                );
+                                for a in args {
+                                    let _ = self.check_expr(&a.value, None);
+                                }
+                                return Ty::Unit;
+                            }
+                            let path_ty = self.check_expr(&args[0].value, Some(&Ty::Str));
+                            if let Err(msg) = self.uf.unify(&path_ty, &Ty::Str) {
+                                self.diags.push(
+                                    Diagnostic::error(
+                                        format!("`navigate` path must be `str`: {msg}"),
+                                        super::hir_expr_span(&args[0].value),
+                                        self.source,
+                                    )
+                                    .with_code(
+                                        crate::typeck::diagnostics::codes::TYPES_ARG_TYPE_MISMATCH,
+                                    ),
+                                );
+                            }
+                            let search_arg = args.get(1).map(|a| &a.value);
+                            if let HirExpr::StringLit(target_path, _) = &args[0].value {
+                                self.check_route_navigation(target_path, search_arg, *span);
+                            } else if let Some(s) = search_arg {
+                                let _ = self.check_expr(s, None);
+                            }
+                            return Ty::Unit;
+                        }
                         // Pre-bind generic type variables by unifying the declared return type
                         // with the expected type *before* checking arguments.  This lets
                         // `Ok(ObjectLit)` propagate `Result[T] ~ Result[MatrixProduct]` →
@@ -988,18 +1033,14 @@ impl<'a> Checker<'a> {
             }
 
             HirExpr::Jsx(el) => {
-                for attr in &el.attributes {
-                    let _ = self.check_expr(&attr.value, None);
-                }
+                self.check_jsx_component_props(&el.tag, &el.attributes, el.span);
                 for child in &el.children {
                     let _ = self.check_expr(child, None);
                 }
                 Ty::Element
             }
             HirExpr::JsxSelfClosing(el) => {
-                for attr in &el.attributes {
-                    let _ = self.check_expr(&attr.value, None);
-                }
+                self.check_jsx_component_props(&el.tag, &el.attributes, el.span);
                 Ty::Element
             }
             HirExpr::JsxFragment(children, _) => {
@@ -1351,6 +1392,253 @@ impl<'a> Checker<'a> {
             _ => None,
         }
     }
+
+    fn check_jsx_component_props(&mut self, tag: &str, attrs: &[HirJsxAttr], call_span: Span) {
+        if tag == "link"
+            && let Some(to_attr) = attrs.iter().find(|a| a.name == "to" || a.name == "href")
+            && let HirExpr::StringLit(target_path, _) = &to_attr.value
+        {
+            let search_expr = attrs.iter().find(|a| a.name == "search").map(|a| &a.value);
+            self.check_route_navigation(target_path, search_expr, call_span);
+        }
+        let mut checked_attrs = Vec::with_capacity(attrs.len());
+        for attr in attrs {
+            let ty = self.check_expr(&attr.value, None);
+            checked_attrs.push((attr, ty));
+        }
+        let Some(sig) = self.env.lookup_component(tag).cloned() else {
+            return;
+        };
+        if !sig.is_extern && sig.params.is_empty() {
+            return;
+        }
+        for (attr, actual_ty) in &checked_attrs {
+            if matches!(
+                attr.name.as_str(),
+                "class" | "className" | "key" | "ref" | "id" | "style" | "children"
+            ) {
+                continue;
+            }
+            let Some(param) = sig.params.iter().find(|p| p.name == attr.name) else {
+                self.diags.push(
+                    Diagnostic::error(
+                        format!("Unknown prop '{}' on component '{}'", attr.name, tag),
+                        super::hir_expr_span(&attr.value),
+                        self.source,
+                    )
+                    .with_code(crate::typeck::diagnostics::codes::TYPES_FIELD_NOT_FOUND),
+                );
+                continue;
+            };
+            let resolved_actual = self.uf.resolve(actual_ty);
+            let expected = match &param.ty {
+                Ty::Option(inner) if !matches!(resolved_actual, Ty::Option(_)) => {
+                    inner.as_ref().clone()
+                }
+                other => other.clone(),
+            };
+            if let Err(msg) = self.uf.unify(actual_ty, &expected) {
+                self.diags.push(
+                    Diagnostic::error(
+                        format!(
+                            "Type mismatch for prop '{}' on component '{}': {msg}",
+                            attr.name, tag
+                        ),
+                        super::hir_expr_span(&attr.value),
+                        self.source,
+                    )
+                    .with_code(crate::typeck::diagnostics::codes::TYPES_ARG_TYPE_MISMATCH),
+                );
+            }
+        }
+        for param in &sig.params {
+            if !param.optional && !attrs.iter().any(|a| a.name == param.name) {
+                self.diags.push(
+                    Diagnostic::error(
+                        format!(
+                            "Missing required prop '{}' on component '{}'",
+                            param.name, tag
+                        ),
+                        call_span,
+                        self.source,
+                    )
+                    .with_code(crate::typeck::diagnostics::codes::TYPES_ARG_COUNT_MISMATCH),
+                );
+            }
+        }
+    }
+
+    fn check_route_navigation(
+        &mut self,
+        target_path: &str,
+        search_expr: Option<&HirExpr>,
+        call_span: Span,
+    ) {
+        if target_path.starts_with("http://")
+            || target_path.starts_with("https://")
+            || target_path.starts_with('#')
+            || target_path.starts_with("mailto:")
+        {
+            if let Some(expr) = search_expr {
+                let _ = self.check_expr(expr, None);
+            }
+            return;
+        }
+        let routes = self.env.routes().to_vec();
+        if routes.is_empty() && search_expr.is_none() {
+            return;
+        }
+        let matched = routes
+            .iter()
+            .find(|r| route_pattern_matches(&r.path, target_path));
+        let Some(route_sig) = matched else {
+            self.diags.push(
+                Diagnostic::error(
+                    format!(
+                        "Unknown route '{target_path}': no matching entry declared in `routes {{ ... }}`"
+                    ),
+                    call_span,
+                    self.source,
+                )
+                .with_code("vox/route/unknown-route"),
+            );
+            if let Some(expr) = search_expr {
+                let _ = self.check_expr(expr, None);
+            }
+            return;
+        };
+        match search_expr {
+            Some(HirExpr::ObjectLit(fields, obj_span)) => {
+                for (fname, fexpr) in fields {
+                    let Some((_, expected_ty, _)) =
+                        route_sig.search_params.iter().find(|(n, _, _)| n == fname)
+                    else {
+                        let _ = self.check_expr(fexpr, None);
+                        self.diags.push(
+                            Diagnostic::error(
+                                format!(
+                                    "Unknown search param '{fname}' for route '{}'",
+                                    route_sig.path
+                                ),
+                                *obj_span,
+                                self.source,
+                            )
+                            .with_code("vox/route/invalid-search-param"),
+                        );
+                        continue;
+                    };
+                    let actual_ty = self.check_expr(fexpr, Some(expected_ty));
+                    if let Err(msg) = self.uf.unify(&actual_ty, expected_ty) {
+                        self.diags.push(
+                            Diagnostic::error(
+                                format!(
+                                    "Invalid search param '{fname}' for route '{}': {msg}",
+                                    route_sig.path
+                                ),
+                                super::hir_expr_span(fexpr),
+                                self.source,
+                            )
+                            .with_code("vox/route/invalid-search-param"),
+                        );
+                    }
+                }
+                for (req_name, _, has_default) in &route_sig.search_params {
+                    if !*has_default && !fields.iter().any(|(fnm, _)| fnm == req_name) {
+                        self.diags.push(
+                            Diagnostic::error(
+                                format!(
+                                    "Missing required search param '{req_name}' for route '{}'",
+                                    route_sig.path
+                                ),
+                                *obj_span,
+                                self.source,
+                            )
+                            .with_code("vox/route/invalid-search-param"),
+                        );
+                    }
+                }
+            }
+            Some(other) => {
+                let expected_record = Ty::Record(
+                    route_sig
+                        .search_params
+                        .iter()
+                        .map(|(n, ty, _)| (n.clone(), ty.clone()))
+                        .collect(),
+                );
+                let actual_ty = self.check_expr(other, Some(&expected_record));
+                if let Err(msg) = self.uf.unify(&actual_ty, &expected_record) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            format!(
+                                "Invalid search object for route '{}': {msg}",
+                                route_sig.path
+                            ),
+                            super::hir_expr_span(other),
+                            self.source,
+                        )
+                        .with_code("vox/route/invalid-search-param"),
+                    );
+                }
+            }
+            None => {
+                for (req_name, _, has_default) in &route_sig.search_params {
+                    if !*has_default {
+                        self.diags.push(
+                            Diagnostic::error(
+                                format!(
+                                    "Navigation to route '{}' is missing required search param '{req_name}'",
+                                    route_sig.path
+                                ),
+                                call_span,
+                                self.source,
+                            )
+                            .with_code("vox/route/invalid-search-param"),
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn strip_route_slashes(s: &str) -> &str {
+    let base = s.split('?').next().unwrap_or(s);
+    if base.len() > 1 {
+        base.trim_end_matches('/')
+    } else {
+        base
+    }
+}
+
+fn route_pattern_matches(pattern: &str, concrete: &str) -> bool {
+    let pat = strip_route_slashes(pattern);
+    let con = strip_route_slashes(concrete);
+    if pat == con {
+        return true;
+    }
+    let pat_segs: Vec<&str> = pat.split('/').collect();
+    let con_segs: Vec<&str> = con.split('/').collect();
+    if let Some(last) = pat_segs.last()
+        && (*last == "*" || last.starts_with('*'))
+    {
+        if con_segs.len() + 1 < pat_segs.len() {
+            return false;
+        }
+        return pat_segs[..pat_segs.len() - 1]
+            .iter()
+            .zip(con_segs.iter())
+            .all(|(p, c)| {
+                *p == *c || ((p.starts_with(':') || p.starts_with('$')) && !c.is_empty())
+            });
+    }
+    if pat_segs.len() != con_segs.len() {
+        return false;
+    }
+    pat_segs
+        .iter()
+        .zip(con_segs.iter())
+        .all(|(p, c)| *p == *c || ((p.starts_with(':') || p.starts_with('$')) && !c.is_empty()))
 }
 
 /// Headers from literal `scan_csv` paths in this function. A runtime string,

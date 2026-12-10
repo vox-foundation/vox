@@ -122,6 +122,12 @@ fn tier2_four_gates_accepts_grounded_patch_and_rejects_violations() {
     let demoted = demote_doc_to_legacy(&root, rel_doc).expect("demote");
     assert!(demoted.contains("status: \"legacy\""));
 
+    let demoted_target =
+        demote_doc_to_legacy_with_target(&root, rel_doc, Some("docs/src/adr/045.md"))
+            .expect("demote with target");
+    assert!(demoted_target.contains("status: \"legacy\""));
+    assert!(demoted_target.contains("superseded_by: \"docs/src/adr/045.md\""));
+
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -294,5 +300,207 @@ fn retired_crate_rename_is_planned_as_one_gated_line_and_writes_nothing() {
             .expect("re-apply")
             .is_empty()
     );
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn tier1_heal_repairs_shifted_anchors_in_nested_subpages() {
+    let root = setup_polyglot_fixture("nested-tier1");
+    let pages_rel = crate::pipeline::openwiki_polyglot::openwiki_pages_rel(&root);
+    let subpage_dir = root.join(&pages_rel).join("notes");
+    fs::create_dir_all(&subpage_dir).unwrap();
+    let subpage_file = subpage_dir.join("submodule.md");
+
+    let subpage_rel = format!("{pages_rel}/notes/submodule.md");
+    let md = String::from(
+        "---\ntitle: \"Submodule\"\ndescription: \"Submodule reference.\"\ncategory: \"Architecture SSOTs\"\n---\n\n# Submodule\n\nCustom human note pointing to [`verify_session`](../../../src/lib.rs#L2-L4).\n",
+    );
+    fs::write(&subpage_file, &md).unwrap();
+
+    // Mutate src/lib.rs to shift lines
+    fs::write(
+        root.join("src/lib.rs"),
+        "// Line 1\n// Line 2\n// Line 3\n// Line 4\n/// Authenticate user session v2.\npub fn verify_session(token: &str, strict: bool) -> bool {\n    strict && !token.is_empty()\n}\n",
+    )
+    .unwrap();
+
+    let report = heal_tier1_deterministic(&root, &["src/lib.rs".to_string()], true, None)
+        .expect("tier1 heal on subpage");
+
+    assert_eq!(report.llm_calls, 0);
+    assert!(
+        report.updated_pages.contains(&subpage_rel),
+        "expected {subpage_rel} in updated_pages: {:?}",
+        report.updated_pages
+    );
+    let repaired_text = fs::read_to_string(&subpage_file).unwrap();
+    assert!(
+        repaired_text.contains("#L6-L8"),
+        "nested subpage anchor should be repaired to #L6-L8, got:\n{repaired_text}"
+    );
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+struct DummyRewriter {
+    replacement: String,
+}
+
+impl SectionProseRewriter for DummyRewriter {
+    fn rewrite_section(
+        &self,
+        _doc_rel_path: &str,
+        _section: &ProseSectionSlice,
+        _evidence_citations: &[String],
+        _evidence_spans: &[crate::claims::llm_verifier::EvidenceSpan],
+    ) -> Option<String> {
+        Some(self.replacement.clone())
+    }
+}
+
+struct TestJudge(crate::claims::llm_verifier::ClaimVerdictKind);
+
+impl crate::claims::llm_verifier::ClaimEntailmentJudge for TestJudge {
+    fn judge(
+        &self,
+        _claim: &crate::claims::llm_verifier::DocClaimCandidate,
+        _evidence: &[crate::claims::llm_verifier::EvidenceSpan],
+    ) -> Option<crate::claims::llm_verifier::JudgeOutput> {
+        Some(crate::claims::llm_verifier::JudgeOutput {
+            verdict: self.0,
+            rationale: "test judge verdict".to_string(),
+            estimated_tokens: 10,
+        })
+    }
+}
+
+#[test]
+fn synthesize_section_scoped_prose_heal_end_to_end() {
+    let root = setup_polyglot_fixture("sec-prose");
+    let pages_rel = crate::pipeline::openwiki_polyglot::openwiki_pages_rel(&root);
+    let doc_rel = format!("{pages_rel}/interfaces-and-apis.md");
+    let doc_path = root.join(&doc_rel);
+
+    let mut doc_text = fs::read_to_string(&doc_path).unwrap();
+    doc_text.push_str("\n## Custom Architecture Notes\n\nExisting claim paragraph with outdated fact.\n\nFollowing paragraph stays untouched.\n");
+    fs::write(&doc_path, &doc_text).unwrap();
+
+    let lines: Vec<&str> = doc_text.lines().collect();
+    let claim_line = lines
+        .iter()
+        .position(|l| l.contains("Existing claim paragraph"))
+        .unwrap()
+        + 1;
+
+    let sec =
+        extract_enclosing_prose_section(&doc_text, claim_line).expect("extract enclosing section");
+    assert!(
+        sec.prose_text
+            .contains("Existing claim paragraph with outdated fact.")
+    );
+
+    let rewriter = DummyRewriter {
+        replacement: "Updated factual claim paragraph grounded in code evidence.".to_string(),
+    };
+    let cit = "[src/lib.rs:L1-L4]".to_string();
+    let spans = vec![crate::claims::llm_verifier::EvidenceSpan {
+        citation: cit.clone(),
+        text: "pub fn verify_session(token: &str) -> bool".to_string(),
+    }];
+
+    // 1. Success with passing entailment judge
+    let judge_pass = TestJudge(crate::claims::llm_verifier::ClaimVerdictKind::Verified);
+    let candidate = synthesize_section_scoped_prose_heal(
+        &root,
+        &doc_rel,
+        claim_line,
+        &[cit.clone()],
+        &spans,
+        &rewriter,
+        Some(&judge_pass),
+    )
+    .expect("synthesize section scoped prose heal");
+
+    assert!(candidate.gate_report.passed);
+    assert!(
+        candidate
+            .patched_markdown
+            .contains("Updated factual claim paragraph")
+    );
+    assert!(
+        candidate
+            .patched_markdown
+            .contains("Following paragraph stays untouched.")
+    );
+
+    // 2. Failure when entailment judge returns Drifted
+    let judge_fail = TestJudge(crate::claims::llm_verifier::ClaimVerdictKind::Drifted);
+    let err = synthesize_section_scoped_prose_heal(
+        &root,
+        &doc_rel,
+        claim_line,
+        &[cit.clone()],
+        &spans,
+        &rewriter,
+        Some(&judge_fail),
+    );
+    assert!(
+        err.is_err(),
+        "must reject when entailment judge reports drifted"
+    );
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn check_or_heal_git_diff_anchors_reports_drift_or_repairs_inplace() {
+    let root = setup_polyglot_fixture("diff-anchors");
+
+    let pages_rel = crate::pipeline::openwiki_polyglot::openwiki_pages_rel(&root);
+    let api_rel = format!("{pages_rel}/interfaces-and-apis.md");
+    let api_doc_path = root.join(&api_rel);
+    let mut md = fs::read_to_string(&api_doc_path).unwrap();
+    md.push_str("\nReference to [`verify_session`](../../src/lib.rs#L2-L4).\n");
+    fs::write(&api_doc_path, &md).unwrap();
+
+    // Shift verify_session line locations in src/lib.rs
+    fs::write(
+        root.join("src/lib.rs"),
+        "// line 1\n// line 2\n// line 3\n// line 4\n/// Authenticate user session.\npub fn verify_session(token: &str) -> bool {\n    !token.is_empty()\n}\n",
+    )
+    .unwrap();
+
+    let changed = vec!["src/lib.rs".to_string()];
+
+    // 1. auto_heal = false -> returns actionable Err
+    let check_res = check_or_heal_git_diff_anchors(&root, &changed, false);
+    assert!(
+        check_res.is_err(),
+        "expected error when auto_heal is false and anchors shifted"
+    );
+    let err_msg = check_res.unwrap_err();
+    assert!(
+        err_msg.contains("Shifted code line anchor drift detected"),
+        "{err_msg}"
+    );
+    assert!(err_msg.contains(&api_rel), "{err_msg}");
+
+    // 2. auto_heal = true -> repairs anchors in-place with zero LLM calls
+    let heal_res = check_or_heal_git_diff_anchors(&root, &changed, true);
+    assert!(heal_res.is_ok(), "{:?}", heal_res);
+    let healed_pages = heal_res.unwrap();
+    assert_eq!(healed_pages, vec![api_rel.clone()]);
+
+    let healed_content = fs::read_to_string(&api_doc_path).unwrap();
+    assert!(
+        healed_content.contains("../../src/lib.rs#L6-L8"),
+        "anchor should be updated to shifted line range #L6-L8: {healed_content}"
+    );
+
+    // 3. Second check with auto_heal = false now passes cleanly
+    let recheck = check_or_heal_git_diff_anchors(&root, &changed, false);
+    assert!(recheck.is_ok(), "recheck should pass once healed");
+    assert!(recheck.unwrap().is_empty());
+
     let _ = fs::remove_dir_all(&root);
 }

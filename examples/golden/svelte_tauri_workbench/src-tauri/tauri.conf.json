@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "workbench",
+  "identifier": "com.vox.generated",
+  "build": {
+    "frontendDist": "../public"
+  },
+  "bundle": {
+    "icon": []
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "workbench",
+        "width": 1280,
+        "height": 800
+      }
+    ]
+  }
+}

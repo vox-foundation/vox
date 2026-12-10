@@ -1,0 +1,8 @@
+// expect-error: web_ir_validate.layout.overflow_risk
+component Bad() {
+    state n: int = 0
+    view: row(wrap=false, gap="4") {
+        panel(w="520px") { text() { "left pane" } }
+        panel(w="520px") { text() { "right pane overflows 900px" } }
+    }
+}

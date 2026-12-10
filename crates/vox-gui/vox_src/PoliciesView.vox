@@ -1,0 +1,38 @@
+extern component RomanSurfaceHeader(domainTag: str, title: str, subtitle: str, waxSealBadge: str) = "../../components/ui/RomanSurfaceHeader"
+extern component RomanBrassGauge(label: str, valueText: str, ratio: float, tone: str, purpose: str, actionHint: str, active: bool, onClick: fn() to Unit) = "../../components/ui/RomanTooltip"
+
+component PoliciesVuvDeck(domain_tag: str, title: str, subtitle: str, wax_seal: str, attention_label: str, attention_value: str, attention_ratio: float, attention_tone: str, attention_hint: str, attention_active: bool, status_value: str, status_ratio: float, status_tone: str, status_hint: str, blocking_active: bool, cli_command: str, on_toggle_attention: fn() to Unit, on_toggle_blocking: fn() to Unit) {
+    view: column(gap="2") {
+        RomanSurfaceHeader(
+            domainTag=domain_tag,
+            title=title,
+            subtitle=subtitle,
+            waxSealBadge=wax_seal
+        )
+        row(gap="2", wrap=true, align="center") {
+            RomanBrassGauge(
+                label=attention_label,
+                valueText=attention_value,
+                ratio=attention_ratio,
+                tone=attention_tone,
+                purpose="Governance rules currently failing or unverified",
+                actionHint=attention_hint,
+                active=attention_active,
+                onClick=on_toggle_attention
+            )
+            RomanBrassGauge(
+                label="STATUS",
+                valueText=status_value,
+                ratio=status_ratio,
+                tone=status_tone,
+                purpose="Overall governance policy evaluation status and CI-blocking share",
+                actionHint=status_hint,
+                active=blocking_active,
+                onClick=on_toggle_blocking
+            )
+            terminal_well(aria_label="Policy audit CLI command") {
+                text(size="xs") { cli_command }
+            }
+        }
+    }
+}

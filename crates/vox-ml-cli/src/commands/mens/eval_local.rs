@@ -1371,7 +1371,8 @@ mod tests {
         let neither = run_eval_local(None, None, bench.clone(), 8, 0.0, 1, 1, 0, None, false);
         let err = neither.expect_err("neither --model nor --base must be a usage error");
         assert!(
-            err.to_string().contains("either --model or --base"),
+            err.to_string()
+                .contains("either --model, --base, or --endpoint"),
             "{err}"
         );
 

@@ -62,19 +62,171 @@ macro_rules! vc_key {
 
 pub const LLM_CONFIG_KEYS: &[LlmConfigKey] = &[
     // ---- Endpoints (non-secret) -----------------------------------------------------
-    key!("OPENROUTER_BASE_URL", "https://openrouter.ai/api", Url, ModelsAndEndpoints, "OpenRouter base URL", "OpenAI-compatible OpenRouter endpoint"),
-    key!("VOX_OPENAI_BASE_URL", "https://api.openai.com/v1", Url, ModelsAndEndpoints, "OpenAI base URL", "OpenAI-compatible cloud endpoint"),
-    key!("POPULI_URL", "http://localhost:11434", Url, ModelsAndEndpoints, "Local Ollama base URL", "Local Ollama / Populi HTTP endpoint"),
-    key!("OLLAMA_URL", "http://localhost:11434", Url, ModelsAndEndpoints, "Ollama URL", "Local Ollama base URL (fallback)"),
-    key!("OLLAMA_HOST", "", Url, ModelsAndEndpoints, "Ollama host", "Ollama host override"),
-    key!("HF_DEDICATED_CHAT_URL", "", Url, ModelsAndEndpoints, "HF dedicated chat URL", "Pinned Hugging Face Inference Endpoint chat URL"),
-    key!("VOX_HF_ROUTER_CHAT_COMPLETIONS_URL", "https://router.huggingface.co/v1/chat/completions", Url, ModelsAndEndpoints, "HF router chat URL", "HF Inference Providers router chat completions URL"),
-    key!("VOX_GROQ_CHAT_COMPLETIONS_URL", "", Url, ModelsAndEndpoints, "Groq chat URL", "Groq chat completions endpoint"),
-    key!("VOX_CEREBRAS_CHAT_COMPLETIONS_URL", "", Url, ModelsAndEndpoints, "Cerebras chat URL", "Cerebras chat completions endpoint"),
-    key!("VOX_MISTRAL_CHAT_COMPLETIONS_URL", "", Url, ModelsAndEndpoints, "Mistral chat URL", "Mistral chat completions endpoint"),
-    key!("VOX_DEEPSEEK_CHAT_COMPLETIONS_URL", "", Url, ModelsAndEndpoints, "DeepSeek chat URL", "DeepSeek chat completions endpoint"),
-    key!("VOX_SAMBANOVA_CHAT_COMPLETIONS_URL", "", Url, ModelsAndEndpoints, "SambaNova chat URL", "SambaNova chat completions endpoint"),
-    key!("VOX_ANTHROPIC_CHAT_COMPLETIONS_URL", "", Url, ModelsAndEndpoints, "Anthropic chat URL", "Anthropic chat completions endpoint"),
+    key!(
+        "OPENROUTER_BASE_URL",
+        "https://openrouter.ai/api",
+        Url,
+        ModelsAndEndpoints,
+        "OpenRouter base URL",
+        "OpenAI-compatible OpenRouter endpoint"
+    ),
+    key!(
+        "VOX_OPENAI_BASE_URL",
+        "https://api.openai.com/v1",
+        Url,
+        ModelsAndEndpoints,
+        "OpenAI base URL",
+        "OpenAI-compatible cloud endpoint"
+    ),
+    key!(
+        "POPULI_URL",
+        "http://localhost:11434",
+        Url,
+        ModelsAndEndpoints,
+        "Local Ollama base URL",
+        "Local Ollama / Populi HTTP endpoint"
+    ),
+    key!(
+        "OLLAMA_URL",
+        "http://localhost:11434",
+        Url,
+        ModelsAndEndpoints,
+        "Ollama URL",
+        "Local Ollama base URL (fallback)"
+    ),
+    key!(
+        "OLLAMA_HOST",
+        "",
+        Url,
+        ModelsAndEndpoints,
+        "Ollama host",
+        "Ollama host override"
+    ),
+    key!(
+        "HF_DEDICATED_CHAT_URL",
+        "",
+        Url,
+        ModelsAndEndpoints,
+        "HF dedicated chat URL",
+        "Pinned Hugging Face Inference Endpoint chat URL"
+    ),
+    key!(
+        "VOX_HF_ROUTER_CHAT_COMPLETIONS_URL",
+        "https://router.huggingface.co/v1/chat/completions",
+        Url,
+        ModelsAndEndpoints,
+        "HF router chat URL",
+        "HF Inference Providers router chat completions URL"
+    ),
+    key!(
+        "VOX_GROQ_CHAT_COMPLETIONS_URL",
+        "",
+        Url,
+        ModelsAndEndpoints,
+        "Groq chat URL",
+        "Groq chat completions endpoint"
+    ),
+    key!(
+        "VOX_CEREBRAS_CHAT_COMPLETIONS_URL",
+        "",
+        Url,
+        ModelsAndEndpoints,
+        "Cerebras chat URL",
+        "Cerebras chat completions endpoint"
+    ),
+    key!(
+        "VOX_MISTRAL_CHAT_COMPLETIONS_URL",
+        "",
+        Url,
+        ModelsAndEndpoints,
+        "Mistral chat URL",
+        "Mistral chat completions endpoint"
+    ),
+    key!(
+        "VOX_DEEPSEEK_CHAT_COMPLETIONS_URL",
+        "",
+        Url,
+        ModelsAndEndpoints,
+        "DeepSeek chat URL",
+        "DeepSeek chat completions endpoint"
+    ),
+    key!(
+        "VOX_SAMBANOVA_CHAT_COMPLETIONS_URL",
+        "",
+        Url,
+        ModelsAndEndpoints,
+        "SambaNova chat URL",
+        "SambaNova chat completions endpoint"
+    ),
+    key!(
+        "VOX_ANTHROPIC_CHAT_COMPLETIONS_URL",
+        "",
+        Url,
+        ModelsAndEndpoints,
+        "Anthropic chat URL",
+        "Anthropic chat completions endpoint"
+    ),
+    // ---- Local lifecycle & inference privacy (LIFE-01 / D-02) -----------------------
+    key!(
+        "VOX_LOCAL_ENDPOINT",
+        "",
+        Url,
+        ModelsAndEndpoints,
+        "Local MENS serve endpoint",
+        "Explicit loopback or LAN URL for vox mens serve; empty probes :11434 then :11435"
+    ),
+    key!(
+        "VOX_LOCAL_AUTO_LOAD",
+        "true",
+        Bool,
+        ModelsAndEndpoints,
+        "Auto-warm local model on first lease",
+        "Automatically warm best-fit local model on first client lease"
+    ),
+    key!(
+        "VOX_LOCAL_KEEP_ALIVE",
+        "0",
+        String,
+        ModelsAndEndpoints,
+        "Local model keep-alive policy",
+        "0 (unload on last harness lease), duration (5m, 30m), or forever"
+    ),
+    LlmConfigKey {
+        env: "VOX_LOCAL_PREFERRED_BACKEND",
+        default: "auto",
+        kind: Kind::Enum,
+        group: Group::ModelsAndEndpoints,
+        class: ConfigClass::UserPreference,
+        label: "Preferred local inference backend",
+        hint: "Preferred local engine (auto, mens_serve, ollama, omlx)",
+        options: &["auto", "mens_serve", "ollama", "omlx"],
+        secret: false,
+        persistence: Persistence::FlatToml,
+    },
+    LlmConfigKey {
+        env: "VOX_INFERENCE_PRIVACY",
+        default: "any",
+        kind: Kind::Enum,
+        group: Group::ModelsAndEndpoints,
+        class: ConfigClass::UserPreference,
+        label: "Inference privacy boundary",
+        hint: "Permitted inference boundaries: any, mesh_only, or local_only",
+        options: &["any", "mesh_only", "local_only"],
+        secret: false,
+        persistence: Persistence::FlatToml,
+    },
+    LlmConfigKey {
+        env: "VOX_CLOUD_FALLBACK_POLICY",
+        default: "auto",
+        kind: Kind::Enum,
+        group: Group::ModelsAndEndpoints,
+        class: ConfigClass::UserPreference,
+        label: "Cloud fallback policy",
+        hint: "Cloud fallback behavior when local inference is unavailable",
+        options: &["auto", "free_cloud_first", "ask_before_cloud", "never"],
+        secret: false,
+        persistence: Persistence::FlatToml,
+    },
     // ---- Inference profile (enum) ---------------------------------------------------
     LlmConfigKey {
         env: "vox_populi::inference_PROFILE",
@@ -84,36 +236,189 @@ pub const LLM_CONFIG_KEYS: &[LlmConfigKey] = &[
         class: ConfigClass::UserPreference,
         label: "Inference profile",
         hint: "Where chat/completion traffic runs",
-        options: &["desktop_ollama", "cloud_openai_compatible", "mobile_litert", "mobile_coreml", "lan_gateway"],
+        options: &[
+            "desktop_ollama",
+            "cloud_openai_compatible",
+            "mobile_litert",
+            "mobile_coreml",
+            "lan_gateway",
+        ],
         secret: false,
         persistence: Persistence::FlatToml,
     },
     // ---- Model preferences (non-secret) ---------------------------------------------
-    key!("OPENROUTER_CHAT_MODEL", "", String, ModelsAndEndpoints, "OpenRouter chat model", "Preferred OpenRouter chat model id"),
-    key!("OPENROUTER_MODEL", "", String, ModelsAndEndpoints, "OpenRouter model", "Default OpenRouter model id"),
-    key!("HF_CHAT_MODEL", "", String, ModelsAndEndpoints, "HF chat model", "HF router chat model id"),
-    key!("HF_DEDICATED_CHAT_MODEL", "", String, ModelsAndEndpoints, "HF dedicated model", "Model id for dedicated HF endpoint"),
-    key!("OLLAMA_MODEL", "", String, ModelsAndEndpoints, "Ollama model", "Default Ollama model tag"),
-    key!("TOGETHER_FINETUNE_MODEL", "", String, ModelsAndEndpoints, "Together finetune model", "Together finetune model id"),
+    key!(
+        "OPENROUTER_CHAT_MODEL",
+        "",
+        String,
+        ModelsAndEndpoints,
+        "OpenRouter chat model",
+        "Preferred OpenRouter chat model id"
+    ),
+    key!(
+        "OPENROUTER_MODEL",
+        "",
+        String,
+        ModelsAndEndpoints,
+        "OpenRouter model",
+        "Default OpenRouter model id"
+    ),
+    key!(
+        "HF_CHAT_MODEL",
+        "",
+        String,
+        ModelsAndEndpoints,
+        "HF chat model",
+        "HF router chat model id"
+    ),
+    key!(
+        "HF_DEDICATED_CHAT_MODEL",
+        "",
+        String,
+        ModelsAndEndpoints,
+        "HF dedicated model",
+        "Model id for dedicated HF endpoint"
+    ),
+    key!(
+        "OLLAMA_MODEL",
+        "",
+        String,
+        ModelsAndEndpoints,
+        "Ollama model",
+        "Default Ollama model tag"
+    ),
+    key!(
+        "TOGETHER_FINETUNE_MODEL",
+        "",
+        String,
+        ModelsAndEndpoints,
+        "Together finetune model",
+        "Together finetune model id"
+    ),
     // ---- OpenRouter attribution (non-secret) ----------------------------------------
-    key!("OPENROUTER_HTTP_REFERER", "", String, ModelsAndEndpoints, "OpenRouter HTTP-Referer", "Attribution Referer header for OpenRouter"),
-    key!("OPENROUTER_APP_TITLE", "", String, ModelsAndEndpoints, "OpenRouter app title", "X-Title attribution header for OpenRouter"),
-    key!("OPENROUTER_ROUTE_HINT", "", String, ModelsAndEndpoints, "OpenRouter route hint", "Route hint (price/quality/fallback) for OpenRouter auto"),
+    key!(
+        "OPENROUTER_HTTP_REFERER",
+        "",
+        String,
+        ModelsAndEndpoints,
+        "OpenRouter HTTP-Referer",
+        "Attribution Referer header for OpenRouter"
+    ),
+    key!(
+        "OPENROUTER_APP_TITLE",
+        "",
+        String,
+        ModelsAndEndpoints,
+        "OpenRouter app title",
+        "X-Title attribution header for OpenRouter"
+    ),
+    key!(
+        "OPENROUTER_ROUTE_HINT",
+        "",
+        String,
+        ModelsAndEndpoints,
+        "OpenRouter route hint",
+        "Route hint (price/quality/fallback) for OpenRouter auto"
+    ),
     // ---- Tuning (non-secret) --------------------------------------------------------
-    key!("OLLAMA_TUNING_TEMPERATURE", "", Float, Tuning, "Ollama temperature", "Sampling temperature for local Ollama"),
-    key!("OLLAMA_TUNING_TOP_P", "", Float, Tuning, "Ollama top-p", "Nucleus sampling cutoff for local Ollama"),
-    key!("OLLAMA_TUNING_NUM_CTX", "", Int, Tuning, "Ollama context window", "num_ctx tokens for local Ollama"),
-    key!("OPENAI_TUNING_TEMPERATURE", "", Float, Tuning, "OpenAI temperature", "Sampling temperature for OpenAI-compatible cloud"),
-    key!("OPENAI_TUNING_TOP_P", "", Float, Tuning, "OpenAI top-p", "Nucleus sampling cutoff for OpenAI-compatible cloud"),
-    key!("ANTHROPIC_TUNING_TEMPERATURE", "", Float, Tuning, "Anthropic temperature", "Sampling temperature for Anthropic"),
-    key!("ANTHROPIC_TUNING_TOP_P", "", Float, Tuning, "Anthropic top-p", "Nucleus sampling cutoff for Anthropic"),
-    key!("GEMINI_TUNING_TEMPERATURE", "", Float, Tuning, "Gemini temperature", "Sampling temperature for Gemini"),
-    key!("GEMINI_TUNING_TOP_P", "", Float, Tuning, "Gemini top-p", "Nucleus sampling cutoff for Gemini"),
-    key!("TOGETHER_TUNING_TEMPERATURE", "", Float, Tuning, "Together temperature", "Sampling temperature for Together AI"),
-    key!("TOGETHER_TUNING_TOP_P", "", Float, Tuning, "Together top-p", "Nucleus sampling cutoff for Together AI"),
+    key!(
+        "OLLAMA_TUNING_TEMPERATURE",
+        "",
+        Float,
+        Tuning,
+        "Ollama temperature",
+        "Sampling temperature for local Ollama"
+    ),
+    key!(
+        "OLLAMA_TUNING_TOP_P",
+        "",
+        Float,
+        Tuning,
+        "Ollama top-p",
+        "Nucleus sampling cutoff for local Ollama"
+    ),
+    key!(
+        "OLLAMA_TUNING_NUM_CTX",
+        "",
+        Int,
+        Tuning,
+        "Ollama context window",
+        "num_ctx tokens for local Ollama"
+    ),
+    key!(
+        "OPENAI_TUNING_TEMPERATURE",
+        "",
+        Float,
+        Tuning,
+        "OpenAI temperature",
+        "Sampling temperature for OpenAI-compatible cloud"
+    ),
+    key!(
+        "OPENAI_TUNING_TOP_P",
+        "",
+        Float,
+        Tuning,
+        "OpenAI top-p",
+        "Nucleus sampling cutoff for OpenAI-compatible cloud"
+    ),
+    key!(
+        "ANTHROPIC_TUNING_TEMPERATURE",
+        "",
+        Float,
+        Tuning,
+        "Anthropic temperature",
+        "Sampling temperature for Anthropic"
+    ),
+    key!(
+        "ANTHROPIC_TUNING_TOP_P",
+        "",
+        Float,
+        Tuning,
+        "Anthropic top-p",
+        "Nucleus sampling cutoff for Anthropic"
+    ),
+    key!(
+        "GEMINI_TUNING_TEMPERATURE",
+        "",
+        Float,
+        Tuning,
+        "Gemini temperature",
+        "Sampling temperature for Gemini"
+    ),
+    key!(
+        "GEMINI_TUNING_TOP_P",
+        "",
+        Float,
+        Tuning,
+        "Gemini top-p",
+        "Nucleus sampling cutoff for Gemini"
+    ),
+    key!(
+        "TOGETHER_TUNING_TEMPERATURE",
+        "",
+        Float,
+        Tuning,
+        "Together temperature",
+        "Sampling temperature for Together AI"
+    ),
+    key!(
+        "TOGETHER_TUNING_TOP_P",
+        "",
+        Float,
+        Tuning,
+        "Together top-p",
+        "Nucleus sampling cutoff for Together AI"
+    ),
     // ---- Antigravity delegation (non-secret) ----------------------------------------
     // agy manages its own OAuth token; we only record the GCP project id as a hint.
-    key!("VOX_AGY_GCP_PROJECT", "", String, ModelsAndEndpoints, "Antigravity GCP project", "Optional GCP project id that agy authenticates against; agy stores its own OAuth token"),
+    key!(
+        "VOX_AGY_GCP_PROJECT",
+        "",
+        String,
+        ModelsAndEndpoints,
+        "Antigravity GCP project",
+        "Optional GCP project id that agy authenticates against; agy stores its own OAuth token"
+    ),
     // ---- Provider API keys (secret, Clavis) -----------------------------------------
     secret_key!("OPENROUTER_API_KEY", "OpenRouter API key"),
     secret_key!("OPENAI_API_KEY", "OpenAI API key"),
@@ -134,14 +439,62 @@ pub const LLM_CONFIG_KEYS: &[LlmConfigKey] = &[
     // ---- VoxConfig-tier (sectioned ~/.vox/config.toml; default owned by VoxConfig) ---
     // `default` left empty here: the display default for these comes from
     // `VoxConfig::default()` at read time so it can't drift from the struct.
-    vc_key!("model", String, General, "Default model", "Model id used when no per-call override is set"),
-    vc_key!("daily_budget_usd", Float, General, "Daily budget (USD)", "Soft cap on spend per day"),
-    vc_key!("per_session_budget_usd", Float, General, "Per-session budget (USD)", "Soft cap on spend per session"),
-    vc_key!("budget_warn_threshold_pct", Float, General, "Budget warn threshold", "Warn when spend crosses this fraction of a budget cap (0.0-1.0)"),
-    vc_key!("data_dir", Path, Training, "Training data dir", "Directory for MENS training data ([train].data_dir)"),
-    vc_key!("db_url", String, General, "Database URL", "Optional external database URL (blank = local default)"),
-    vc_key!("train_epochs", Int, Training, "Training epochs", "Default epochs for MENS training runs"),
-    vc_key!("train_batch_size", Int, Training, "Training batch size", "Default batch size for MENS training runs"),
+    vc_key!(
+        "model",
+        String,
+        General,
+        "Default model",
+        "Model id used when no per-call override is set"
+    ),
+    vc_key!(
+        "daily_budget_usd",
+        Float,
+        General,
+        "Daily budget (USD)",
+        "Soft cap on spend per day"
+    ),
+    vc_key!(
+        "per_session_budget_usd",
+        Float,
+        General,
+        "Per-session budget (USD)",
+        "Soft cap on spend per session"
+    ),
+    vc_key!(
+        "budget_warn_threshold_pct",
+        Float,
+        General,
+        "Budget warn threshold",
+        "Warn when spend crosses this fraction of a budget cap (0.0-1.0)"
+    ),
+    vc_key!(
+        "data_dir",
+        Path,
+        Training,
+        "Training data dir",
+        "Directory for MENS training data ([train].data_dir)"
+    ),
+    vc_key!(
+        "db_url",
+        String,
+        General,
+        "Database URL",
+        "Optional external database URL (blank = local default)"
+    ),
+    vc_key!(
+        "train_epochs",
+        Int,
+        Training,
+        "Training epochs",
+        "Default epochs for MENS training runs"
+    ),
+    vc_key!(
+        "train_batch_size",
+        Int,
+        Training,
+        "Training batch size",
+        "Default batch size for MENS training runs"
+    ),
 ];
 
 #[cfg(test)]
@@ -151,8 +504,31 @@ mod budget_warn_threshold_registry_tests {
     #[test]
     fn budget_warn_threshold_pct_is_registered() {
         assert!(
-            LLM_CONFIG_KEYS.iter().any(|k| k.env == "budget_warn_threshold_pct"),
+            LLM_CONFIG_KEYS
+                .iter()
+                .any(|k| k.env == "budget_warn_threshold_pct"),
             "budget_warn_threshold_pct must be registered in LLM_CONFIG_KEYS"
         );
+    }
+
+    #[test]
+    fn local_lifecycle_and_privacy_keys_registered() {
+        let expected = &[
+            ("VOX_LOCAL_ENDPOINT", "Url", ""),
+            ("VOX_LOCAL_AUTO_LOAD", "Bool", "true"),
+            ("VOX_LOCAL_KEEP_ALIVE", "String", "0"),
+            ("VOX_LOCAL_PREFERRED_BACKEND", "Enum", "auto"),
+            ("VOX_INFERENCE_PRIVACY", "Enum", "any"),
+            ("VOX_CLOUD_FALLBACK_POLICY", "Enum", "auto"),
+        ];
+        for (env, kind_str, def) in expected {
+            let key = LLM_CONFIG_KEYS
+                .iter()
+                .find(|k| k.env == *env)
+                .unwrap_or_else(|| panic!("missing key {env}"));
+            assert_eq!(key.default, *def);
+            assert_eq!(format!("{:?}", key.kind), *kind_str);
+            assert_eq!(key.persistence, super::Persistence::FlatToml);
+        }
     }
 }

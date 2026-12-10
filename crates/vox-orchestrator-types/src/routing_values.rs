@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 pub enum CostPreference {
     /// Prioritize model performance/quality over cost.
     Performance,
+    /// Balance model intelligence, responsiveness, and cost on the Pareto frontier.
+    Balanced,
     /// Prioritize lower-cost models; zero-cost and free-tier models are first-class choices.
     #[default]
     Economy,
@@ -91,6 +93,10 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&CostPreference::Economy).unwrap(),
             "\"economy\""
+        );
+        assert_eq!(
+            serde_json::to_string(&CostPreference::Balanced).unwrap(),
+            "\"balanced\""
         );
         assert_eq!(
             serde_json::to_string(&CostPreference::Performance).unwrap(),

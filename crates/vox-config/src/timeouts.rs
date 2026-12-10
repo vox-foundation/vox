@@ -62,6 +62,8 @@ pub const HTTP_REQUEST: Duration = D_30S;
 pub const HTTP_REQUEST_LONG: Duration = D_60S;
 /// Bulk / batch HTTP operation ceiling.
 pub const HTTP_REQUEST_BULK: Duration = D_120S;
+/// Default unary LLM completion ceiling (`120s` — prevents mid-JSON truncation on >30s frontier reasoning replies).
+pub const LLM_UNARY_REQUEST: Duration = D_120S;
 /// Browser CDP request deadline (90s — slow headless navigation/screenshot).
 pub const BROWSER_CDP_REQUEST: Duration = Duration::from_secs(90);
 

@@ -36,6 +36,91 @@ pub(crate) fn ts_class_like(node: tree_sitter::Node) -> bool {
     )
 }
 
+pub(crate) fn ts_type_like(node: tree_sitter::Node) -> bool {
+    matches!(
+        node.kind(),
+        "interface_declaration" | "type_alias_declaration"
+    )
+}
+
+/// Extract leading JSDoc / docstring comments immediately preceding `node`.
+pub(crate) fn extract_ts_doc_summary(node: tree_sitter::Node, content: &str) -> Option<String> {
+    // For Python, function_definition and class_definition often have an expression_statement
+    // containing a string literal as the first named child of their body (block).
+    if matches!(node.kind(), "function_definition" | "class_definition") {
+        if let Some(body) = node.child_by_field_name("body") {
+            let mut cursor = body.walk();
+            for child in body.named_children(&mut cursor) {
+                if child.kind() == "expression_statement" {
+                    if let Some(str_node) = child.named_child(0).or_else(|| child.child(0)) {
+                        if str_node.kind() == "string" {
+                            if let Ok(raw) = str_node.utf8_text(content.as_bytes()) {
+                                let trimmed = raw
+                                    .trim_matches(['"', '\'', '`'])
+                                    .lines()
+                                    .map(str::trim)
+                                    .filter(|l| !l.is_empty())
+                                    .collect::<Vec<_>>()
+                                    .join(" ");
+                                if !trimmed.is_empty() {
+                                    return Some(trimmed);
+                                }
+                            }
+                        }
+                    }
+                }
+                break;
+            }
+        }
+    }
+
+    // Climb transparent declaration/export wrappers if `node` itself has no preceding comment.
+    let mut target = node;
+    loop {
+        let mut cur = target.prev_sibling();
+        let mut comments = Vec::new();
+        while let Some(prev) = cur {
+            if prev.kind() == "comment" {
+                if let Ok(text) = prev.utf8_text(content.as_bytes()) {
+                    let cleaned = text
+                        .trim_start_matches("/**")
+                        .trim_end_matches("*/")
+                        .trim_start_matches("//")
+                        .lines()
+                        .map(|l| l.trim().trim_start_matches('*').trim())
+                        .filter(|l| !l.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    if !cleaned.is_empty() {
+                        comments.push(cleaned);
+                    }
+                }
+                cur = prev.prev_sibling();
+            } else {
+                break;
+            }
+        }
+        if !comments.is_empty() {
+            comments.reverse();
+            return Some(comments.join(" "));
+        }
+        if let Some(parent) = target.parent()
+            && matches!(
+                parent.kind(),
+                "lexical_declaration"
+                    | "variable_declaration"
+                    | "export_statement"
+                    | "decorated_definition"
+            )
+        {
+            target = parent;
+        } else {
+            break;
+        }
+    }
+    None
+}
+
 /// Names of `node`'s named enclosing classes / fns, outermost first, and whether the
 /// nearest of them is a class (=> `node` is a method).
 pub(crate) fn ts_scope(node: tree_sitter::Node, content: &str) -> (Vec<String>, bool) {
@@ -165,28 +250,51 @@ pub(crate) fn extract_ts_ast(
     while let Some(node) = stack.pop() {
         let is_fn_def = ts_fn_like(node);
         let is_class = ts_class_like(node);
+        let is_type = ts_type_like(node);
         let is_call = matches!(node.kind(), "call_expression" | "call");
         let is_jsx = matches!(
             node.kind(),
             "jsx_self_closing_element" | "jsx_opening_element"
         );
 
-        if is_fn_def || is_class {
+        if is_fn_def || is_class || is_type {
             if let Some(name_node) = node.child_by_field_name("name") {
                 if let Ok(name) = name_node.utf8_text(content.as_bytes()) {
                     let (scope, in_class) = ts_scope(node, content);
                     let id = ids.alloc(crate::ast::qualify_in(module_id, &scope, name));
                     let kind = if is_class {
                         "struct"
+                    } else if is_type {
+                        if node.kind() == "interface_declaration" {
+                            "trait"
+                        } else {
+                            "type"
+                        }
                     } else if in_class || node.kind() == "method_definition" {
                         "method"
                     } else {
                         "fn"
                     };
+                    let start_line = node.start_position().row + 1;
+                    let end_line = (node.end_position().row + 1).max(start_line);
+                    let sig = node.utf8_text(content.as_bytes()).ok().and_then(|text| {
+                        let first = text.split('{').next().unwrap_or(text).trim();
+                        let cleaned = first.trim_end_matches(';').trim();
+                        if cleaned.is_empty() {
+                            None
+                        } else {
+                            Some(cleaned.to_string())
+                        }
+                    });
+                    let doc_summary = extract_ts_doc_summary(node, content);
                     nodes.push(crate::ast::ExtractedNode {
                         id: id.clone(),
                         label: name.to_string(),
                         kind: kind.to_string(),
+                        start_line: Some(start_line),
+                        end_line: Some(end_line),
+                        signature: sig,
+                        doc_summary,
                     });
                     def_ids.insert(node.id(), id);
                 }

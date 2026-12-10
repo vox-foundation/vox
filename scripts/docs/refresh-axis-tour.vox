@@ -1,0 +1,196 @@
+// ---
+// title: "Refresh Vox Axis Auto-Tour & CV Repair Captures"
+// description: "VoxLang-first orchestrator for headless Playwright 2x tour capture, Sharp 1280w/2560w + animated WebP encoding, and BLAKE3 Merkle manifest stamping (CAPTURE-05)."
+// category: "tooling"
+// status: "current"
+// training_eligible: false
+// ---
+//
+// Usage:
+//   vox run scripts/docs/refresh-axis-tour.vox
+//   vox run scripts/docs/refresh-axis-tour.vox -- --if-needed
+//   vox run scripts/docs/refresh-axis-tour.vox -- --encode-only
+//   vox run scripts/docs/refresh-axis-tour.vox -- --check
+
+// vox:caps fs env process
+
+import fs
+import env
+import process
+
+fn resolve_vox_bin() to str {
+    if fs.exists("target/ci/vox") {
+        return "target/ci/vox"
+    }
+    if fs.exists("target/ci/vox.exe") {
+        return "target/ci/vox.exe"
+    }
+    if fs.exists("target/release/vox") {
+        return "target/release/vox"
+    }
+    if fs.exists("target/release/vox.exe") {
+        return "target/release/vox.exe"
+    }
+    if fs.exists("target/debug/vox") {
+        return "target/debug/vox"
+    }
+    if fs.exists("target/debug/vox.exe") {
+        return "target/debug/vox.exe"
+    }
+    return "vox"
+}
+
+fn run_step(cmd: str, args: list[str], cwd: str, env_pairs: list[str], label: str) to bool {
+    print("==> " + label)
+    let mut res = std.process.run_capture_ex(cmd, args, cwd, env_pairs)
+    if res.is_err() {
+        if cmd is "pnpm" {
+            res = std.process.run_capture_ex("pnpm.cmd", args, cwd, env_pairs)
+        }
+    }
+    if res.is_err() {
+        print("ERROR: " + label + " failed to spawn: " + res.unwrap_err())
+        return false
+    }
+    let out = res.unwrap()
+    if out.stdout.trim().len() > 0 {
+        print(out.stdout.trim())
+    }
+    if out.exit isnt 0 {
+        if out.stderr.trim().len() > 0 {
+            print(out.stderr.trim())
+        }
+        print("ERROR: " + label + " exited with code " + str(out.exit))
+        return false
+    }
+    return true
+}
+
+fn main() {
+    if not fs.exists("Cargo.toml") or not fs.exists("docs-astro/package.json") {
+        print("ERROR: refresh-axis-tour.vox must be run from the Vox repository root.")
+        process.exit(1)
+    }
+    let argv = env.args()
+    let mut check_only = false
+    let mut if_needed = false
+    let mut encode_only = false
+
+    let mut i = 0
+    while i < argv.len() {
+        let arg = argv.get(i).unwrap()
+        if arg is "--check" {
+            check_only = true
+        } else if arg is "--if-needed" {
+            if_needed = true
+        } else if arg is "--encode-only" {
+            encode_only = true
+        }
+        i = i + 1
+    }
+
+    let vox_bin = resolve_vox_bin()
+
+    if check_only {
+        let ok = run_step(
+            vox_bin,
+            ["ci", "gui-tour-parity", "--check"],
+            ".",
+            [],
+            "Verify BLAKE3 GUI tour parity"
+        )
+        if not ok {
+            process.exit(1)
+        }
+        return
+    }
+
+    if if_needed {
+        let probe = std.process.run_capture_ex(
+            vox_bin,
+            ["ci", "gui-tour-parity", "--check"],
+            ".",
+            []
+        )
+        if probe.is_ok() {
+            let probe_out = probe.unwrap()
+            if probe_out.exit is 0 {
+                print("refresh-axis-tour: BLAKE3 manifest and WebP captures are already in parity.")
+                return
+            }
+        }
+        print("refresh-axis-tour: BLAKE3 drift detected; regenerating live captures...")
+    }
+
+    if not encode_only {
+        if not run_step(
+            "pnpm",
+            ["--dir", "crates/vox-gui/ui", "run", "tokens:build"],
+            ".",
+            [],
+            "Build Vox Axis semantic design tokens"
+        ) {
+            process.exit(1)
+        }
+
+        if not run_step(
+            vox_bin,
+            ["ci", "gui-vuv-sync", "--write"],
+            ".",
+            ["VOX_SECRETS_BACKEND=env_only"],
+            "Sync .vox VUV v2 self-hosted Vox Axis views"
+        ) {
+            process.exit(1)
+        }
+
+        if not run_step(
+            "pnpm",
+            [
+                "--dir",
+                "crates/vox-gui/ui",
+                "exec",
+                "playwright",
+                "test",
+                "e2e/review/frontpage-tour-capture.spec.ts",
+                "--project=chromium"
+            ],
+            ".",
+            ["VOX_TOUR_CAPTURE=1", "VOX_TOUR_DSF=2"],
+            "Capture 2880x1800 live GUI tour + Pass-1/Pass-2 CV repair frames"
+        ) {
+            process.exit(1)
+        }
+    }
+
+    if not run_step(
+        "node",
+        ["docs-astro/scripts/encode-axis-tour.mjs"],
+        ".",
+        [],
+        "Encode Sharp 1280w/2560w HD WebPs and animated axis_hero_tour.webp"
+    ) {
+        process.exit(1)
+    }
+
+    if not run_step(
+        vox_bin,
+        ["ci", "gui-tour-parity", "--write-fingerprint"],
+        ".",
+        [],
+        "Stamp canonical BLAKE3 Merkle fingerprint into tour-manifest.v1.json"
+    ) {
+        process.exit(1)
+    }
+
+    if not run_step(
+        vox_bin,
+        ["ci", "gui-tour-parity", "--check"],
+        ".",
+        [],
+        "Verify fail-closed BLAKE3 GUI tour & CV parity"
+    ) {
+        process.exit(1)
+    }
+
+    print("refresh-axis-tour: complete.")
+}

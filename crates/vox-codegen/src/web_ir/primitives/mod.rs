@@ -120,6 +120,15 @@ pub const UNIVERSAL_STYLE_KWARGS: &[&str] = &[
     "opacity",
     "raw_class",
     "safe_area",
+    "collapse_priority",
+    "ellipsis",
+    "motion",
+    "fill_parent",
+    "embedded",
+    "loading_fallback",
+    "todo_reason",
+    "orientation",
+    "cols",
 ];
 
 #[must_use]
@@ -464,6 +473,385 @@ pub fn resolve(tag: &str, attrs: &[(String, String)]) -> Option<PrimitiveEmissio
                 surface_ref: surface_name.clone(),
             })
         }
+        // ── VUV v2 Layout & Shells ────────────────────────────────────────
+        "app_shell" => Some(PrimitiveEmission {
+            html_tag: "div",
+            base_classes: vec![
+                "min-h-screen".to_string(),
+                "w-full".to_string(),
+                "flex".to_string(),
+                "flex-col".to_string(),
+            ],
+            aria_role: None,
+            surface_ref: surface_name.clone(),
+        }),
+        "dock_shell" => Some(PrimitiveEmission {
+            html_tag: "div",
+            base_classes: vec![
+                "grid".to_string(),
+                "min-h-0".to_string(),
+                "flex-1".to_string(),
+                "gap-3".to_string(),
+            ],
+            aria_role: None,
+            surface_ref: surface_name.clone(),
+        }),
+        "split_pane" => {
+            let is_col = get_attr("orientation") == Some("vertical");
+            Some(PrimitiveEmission {
+                html_tag: "div",
+                base_classes: vec![
+                    "flex".to_string(),
+                    if is_col { "flex-col" } else { "flex-row" }.to_string(),
+                    "min-h-0".to_string(),
+                    "min-w-0".to_string(),
+                    "flex-1".to_string(),
+                ],
+                aria_role: None,
+                surface_ref: surface_name.clone(),
+            })
+        }
+        "bento_grid" => {
+            let cols = get_attr("cols").unwrap_or("3");
+            Some(PrimitiveEmission {
+                html_tag: "div",
+                base_classes: vec![
+                    "@container/surface".to_string(),
+                    "grid".to_string(),
+                    "grid-cols-1".to_string(),
+                    format!("md:grid-cols-{cols}"),
+                    "gap-4".to_string(),
+                ],
+                aria_role: None,
+                surface_ref: surface_name.clone(),
+            })
+        }
+        "bento_card" => Some(PrimitiveEmission {
+            html_tag: "div",
+            base_classes: vec![
+                "@container/card".to_string(),
+                "rounded-xl".to_string(),
+                "border".to_string(),
+                "bg-card".to_string(),
+                "p-5".to_string(),
+                "shadow-sm".to_string(),
+            ],
+            aria_role: Some("region"),
+            surface_ref: surface_name.clone(),
+        }),
+        "scroll_area" => Some(PrimitiveEmission {
+            html_tag: "div",
+            base_classes: vec![
+                "overflow-auto".to_string(),
+                "min-h-0".to_string(),
+                "min-w-0".to_string(),
+            ],
+            aria_role: None,
+            surface_ref: surface_name.clone(),
+        }),
+        "surface_header" => Some(PrimitiveEmission {
+            html_tag: "header",
+            base_classes: vec![
+                "flex".to_string(),
+                "items-center".to_string(),
+                "justify-between".to_string(),
+                "border-b".to_string(),
+                "px-4".to_string(),
+                "py-3".to_string(),
+            ],
+            aria_role: None,
+            surface_ref: surface_name.clone(),
+        }),
+        "toolbar" => Some(PrimitiveEmission {
+            html_tag: "div",
+            base_classes: vec![
+                "flex".to_string(),
+                "flex-row".to_string(),
+                "items-center".to_string(),
+                "gap-2".to_string(),
+                "flex-nowrap".to_string(),
+            ],
+            aria_role: Some("toolbar"),
+            surface_ref: surface_name.clone(),
+        }),
+        "status_bar" => Some(PrimitiveEmission {
+            html_tag: "footer",
+            base_classes: vec![
+                "flex".to_string(),
+                "flex-row".to_string(),
+                "items-center".to_string(),
+                "justify-between".to_string(),
+                "border-t".to_string(),
+                "px-3".to_string(),
+                "py-1.5".to_string(),
+                "text-xs".to_string(),
+            ],
+            aria_role: Some("status"),
+            surface_ref: surface_name.clone(),
+        }),
+        // ── VUV v2 Typography & Media ─────────────────────────────────────
+        "icon" => Some(PrimitiveEmission {
+            html_tag: "span",
+            base_classes: vec![
+                "inline-flex".to_string(),
+                "shrink-0".to_string(),
+                "items-center".to_string(),
+                "justify-center".to_string(),
+            ],
+            aria_role: None,
+            surface_ref: surface_name.clone(),
+        }),
+        "badge" => Some(PrimitiveEmission {
+            html_tag: "span",
+            base_classes: vec![
+                "inline-flex".to_string(),
+                "items-center".to_string(),
+                "rounded-full".to_string(),
+                "border".to_string(),
+                "px-2.5".to_string(),
+                "py-0.5".to_string(),
+                "text-xs".to_string(),
+                "font-medium".to_string(),
+            ],
+            aria_role: None,
+            surface_ref: surface_name.clone(),
+        }),
+        "avatar" => Some(PrimitiveEmission {
+            html_tag: "div",
+            base_classes: vec![
+                "inline-flex".to_string(),
+                "h-9".to_string(),
+                "w-9".to_string(),
+                "shrink-0".to_string(),
+                "items-center".to_string(),
+                "justify-center".to_string(),
+                "overflow-hidden".to_string(),
+                "rounded-full".to_string(),
+                "border".to_string(),
+            ],
+            aria_role: None,
+            surface_ref: surface_name.clone(),
+        }),
+        // ── VUV v2 Interactive Controls ───────────────────────────────────
+        "combobox" => Some(PrimitiveEmission {
+            html_tag: "div",
+            base_classes: vec![
+                "relative".to_string(),
+                "flex".to_string(),
+                "items-center".to_string(),
+                "rounded-md".to_string(),
+                "border".to_string(),
+            ],
+            aria_role: Some("combobox"),
+            surface_ref: surface_name.clone(),
+        }),
+        "switch" => Some(PrimitiveEmission {
+            html_tag: "button",
+            base_classes: vec![
+                "inline-flex".to_string(),
+                "h-6".to_string(),
+                "w-11".to_string(),
+                "shrink-0".to_string(),
+                "items-center".to_string(),
+                "rounded-full".to_string(),
+                "border".to_string(),
+                "transition-colors".to_string(),
+            ],
+            aria_role: Some("switch"),
+            surface_ref: surface_name.clone(),
+        }),
+        "slider" => Some(PrimitiveEmission {
+            html_tag: "input",
+            base_classes: vec![
+                "w-full".to_string(),
+                "cursor-pointer".to_string(),
+                "accent-primary".to_string(),
+            ],
+            aria_role: Some("slider"),
+            surface_ref: surface_name.clone(),
+        }),
+        "rotary_knob" => Some(PrimitiveEmission {
+            html_tag: "div",
+            base_classes: vec![
+                "inline-flex".to_string(),
+                "h-11".to_string(),
+                "w-11".to_string(),
+                "items-center".to_string(),
+                "justify-center".to_string(),
+                "rounded-full".to_string(),
+                "border".to_string(),
+            ],
+            aria_role: Some("slider"),
+            surface_ref: surface_name.clone(),
+        }),
+        "tab" => Some(PrimitiveEmission {
+            html_tag: "button",
+            base_classes: vec![
+                "inline-flex".to_string(),
+                "items-center".to_string(),
+                "justify-center".to_string(),
+                "rounded-md".to_string(),
+                "px-3".to_string(),
+                "py-1.5".to_string(),
+                "text-sm".to_string(),
+                "font-medium".to_string(),
+            ],
+            aria_role: Some("tab"),
+            surface_ref: surface_name.clone(),
+        }),
+        // ── VUV v2 Navigation & Overlays ──────────────────────────────────
+        "tabs" => Some(PrimitiveEmission {
+            html_tag: "div",
+            base_classes: vec![
+                "inline-flex".to_string(),
+                "items-center".to_string(),
+                "gap-1".to_string(),
+                "rounded-lg".to_string(),
+                "p-1".to_string(),
+            ],
+            aria_role: Some("tablist"),
+            surface_ref: surface_name.clone(),
+        }),
+        "command_palette" | "dialog" => {
+            let mut classes = vec![
+                "fixed".to_string(),
+                "inset-0".to_string(),
+                "flex".to_string(),
+                "items-center".to_string(),
+                "justify-center".to_string(),
+            ];
+            apply_z_index(get_attr("z").or(Some("modal")), &mut classes);
+            Some(PrimitiveEmission {
+                html_tag: "div",
+                base_classes: classes,
+                aria_role: Some("dialog"),
+                surface_ref: surface_name.clone(),
+            })
+        }
+        "popover" => {
+            let mut classes = vec![
+                "fixed".to_string(),
+                "rounded-lg".to_string(),
+                "border".to_string(),
+            ];
+            apply_overlay_position(get_attr("position"), &mut classes);
+            apply_z_index(get_attr("z").or(Some("popover")), &mut classes);
+            Some(PrimitiveEmission {
+                html_tag: "div",
+                base_classes: classes,
+                aria_role: Some("dialog"),
+                surface_ref: surface_name.clone(),
+            })
+        }
+        "dropdown_menu" => {
+            let mut classes = vec![
+                "fixed".to_string(),
+                "rounded-lg".to_string(),
+                "border".to_string(),
+            ];
+            apply_overlay_position(get_attr("position"), &mut classes);
+            apply_z_index(get_attr("z").or(Some("popover")), &mut classes);
+            Some(PrimitiveEmission {
+                html_tag: "div",
+                base_classes: classes,
+                aria_role: Some("menu"),
+                surface_ref: surface_name.clone(),
+            })
+        }
+        "sheet" => {
+            let mut classes = vec![
+                "fixed".to_string(),
+                "inset-y-0".to_string(),
+                "right-0".to_string(),
+            ];
+            apply_z_index(get_attr("z").or(Some("modal")), &mut classes);
+            Some(PrimitiveEmission {
+                html_tag: "div",
+                base_classes: classes,
+                aria_role: Some("dialog"),
+                surface_ref: surface_name.clone(),
+            })
+        }
+        // ── VUV v2 Data & Studio ──────────────────────────────────────────
+        "data_table" => Some(PrimitiveEmission {
+            html_tag: "div",
+            base_classes: vec![
+                "w-full".to_string(),
+                "overflow-auto".to_string(),
+                "rounded-lg".to_string(),
+                "border".to_string(),
+            ],
+            aria_role: Some("table"),
+            surface_ref: surface_name.clone(),
+        }),
+        "stat_kpi" => Some(PrimitiveEmission {
+            html_tag: "div",
+            base_classes: vec![
+                "flex".to_string(),
+                "flex-col".to_string(),
+                "gap-1".to_string(),
+                "rounded-xl".to_string(),
+                "border".to_string(),
+                "p-4".to_string(),
+            ],
+            aria_role: Some("region"),
+            surface_ref: surface_name.clone(),
+        }),
+        "sparkline" | "area_chart" => {
+            let mut classes = vec!["relative".to_string(), "min-h-16".to_string()];
+            if get_attr("fill_parent") == Some("true") || get_attr("fill_parent").is_none() {
+                classes.push("w-full".to_string());
+                classes.push("h-full".to_string());
+            }
+            Some(PrimitiveEmission {
+                html_tag: "div",
+                base_classes: classes,
+                aria_role: None,
+                surface_ref: surface_name.clone(),
+            })
+        }
+        "terminal_well" => Some(PrimitiveEmission {
+            html_tag: "div",
+            base_classes: vec![
+                "vox-terminal-well".to_string(),
+                "rounded-lg".to_string(),
+                "border".to_string(),
+                "bg-zinc-950".to_string(),
+                "text-zinc-100".to_string(),
+                "font-mono".to_string(),
+                "text-xs".to_string(),
+                "px-3".to_string(),
+                "py-1.5".to_string(),
+            ],
+            aria_role: Some("region"),
+            surface_ref: surface_name.clone(),
+        }),
+        "empty_state" => Some(PrimitiveEmission {
+            html_tag: "div",
+            base_classes: vec![
+                "flex".to_string(),
+                "flex-col".to_string(),
+                "items-center".to_string(),
+                "justify-center".to_string(),
+                "gap-2".to_string(),
+                "rounded-xl".to_string(),
+                "border".to_string(),
+                "p-8".to_string(),
+                "text-center".to_string(),
+            ],
+            aria_role: Some("region"),
+            surface_ref: surface_name.clone(),
+        }),
+        "skeleton" => Some(PrimitiveEmission {
+            html_tag: "div",
+            base_classes: vec![
+                "animate-pulse".to_string(),
+                "rounded-md".to_string(),
+                "bg-muted".to_string(),
+            ],
+            aria_role: None,
+            surface_ref: surface_name.clone(),
+        }),
         _ => None,
     }
     .map(|mut e| {
@@ -861,6 +1249,28 @@ pub fn resolve_universal_kwarg(kwarg: &str, value: &str) -> Option<Vec<String>> 
             .split_whitespace()
             .map(std::string::ToString::to_string)
             .collect(),
+        "motion" => match v {
+            "subtle" => vec![
+                "transition-all".to_string(),
+                "duration-200".to_string(),
+                "motion-reduce:transition-none".to_string(),
+            ],
+            "reduced_safe" => vec![
+                "transition-colors".to_string(),
+                "duration-150".to_string(),
+                "motion-reduce:transition-none".to_string(),
+            ],
+            "none" | "false" => return Some(vec![]),
+            _ => return None,
+        },
+        "ellipsis" => match v {
+            "true" | "" => vec!["truncate".to_string()],
+            "false" => return Some(vec![]),
+            _ => return None,
+        },
+        // Non-CSS / analysis-only universal kwargs consumed by WebIR markers without emitting HTML attrs.
+        "collapse_priority" | "fill_parent" | "embedded" | "loading_fallback" | "todo_reason"
+        | "orientation" | "cols" => vec![],
         // Note: `safe_area` is listed in UNIVERSAL_STYLE_KWARGS (so it's consumed and
         // doesn't leak as a raw HTML attr) but is NOT handled here — it emits inline
         // CSS env() via `safe_area_to_style_props()` in the hir_emit path instead.
@@ -1221,5 +1631,67 @@ mod tests {
             surface_ref: None,
         };
         assert_eq!(e.class_string(), "flex flex-col gap-4");
+    }
+
+    #[test]
+    fn vuv_v2_30_primitives_resolve_and_are_registered() {
+        let new_prims = [
+            ("app_shell", "div"),
+            ("dock_shell", "div"),
+            ("split_pane", "div"),
+            ("bento_grid", "div"),
+            ("bento_card", "div"),
+            ("scroll_area", "div"),
+            ("surface_header", "header"),
+            ("toolbar", "div"),
+            ("status_bar", "footer"),
+            ("icon", "span"),
+            ("badge", "span"),
+            ("avatar", "div"),
+            ("combobox", "div"),
+            ("switch", "button"),
+            ("slider", "input"),
+            ("rotary_knob", "div"),
+            ("tab", "button"),
+            ("tabs", "div"),
+            ("command_palette", "div"),
+            ("popover", "div"),
+            ("dropdown_menu", "div"),
+            ("dialog", "div"),
+            ("sheet", "div"),
+            ("data_table", "div"),
+            ("stat_kpi", "div"),
+            ("sparkline", "div"),
+            ("area_chart", "div"),
+            ("terminal_well", "div"),
+            ("empty_state", "div"),
+            ("skeleton", "div"),
+        ];
+        for (name, expected_tag) in new_prims {
+            assert!(is_primitive(name), "{name} must be in PRIMITIVE_TAGS");
+            let emitted = resolve(name, &[]).unwrap_or_else(|| panic!("{name} must resolve"));
+            assert_eq!(emitted.html_tag, expected_tag, "{name} html_tag");
+        }
+        let bento = resolve("bento_grid", &attrs(&[("motion", "subtle")])).unwrap();
+        assert!(
+            bento.base_classes.iter().any(|c| c.contains("@container")),
+            "{:?}",
+            bento.base_classes
+        );
+        assert!(
+            bento
+                .base_classes
+                .iter()
+                .any(|c| c.contains("motion-reduce:transition-none")),
+            "{:?}",
+            bento.base_classes
+        );
+        let chart = resolve("sparkline", &attrs(&[("fill_parent", "true")])).unwrap();
+        assert!(
+            chart.base_classes.contains(&"w-full".to_string())
+                && chart.base_classes.contains(&"h-full".to_string()),
+            "{:?}",
+            chart.base_classes
+        );
     }
 }

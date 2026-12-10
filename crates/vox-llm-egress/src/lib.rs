@@ -12,16 +12,21 @@ use serde::{Deserialize, Serialize};
 
 mod measured;
 pub mod repetition_guard;
+pub mod thinking_budget;
 pub mod throttle;
 mod wire;
 
 pub use measured::{MeasuredCompletion, stream_measured_once};
 pub use repetition_guard::{RepetitionGuard, RepetitionTripped};
+pub use thinking_budget::{
+    apply_dialect_thinking_budget, is_openai_o_series_model, is_thinking_capable_model,
+};
 pub use throttle::{Permit, acquire_permit, on_rate_limited, on_success, retry_after_from_headers};
 pub use vox_openai::sse::{SseDeltaEvent, ToolCallDelta};
 pub use wire::{
-    ReasoningEffortWire, T3WireOptions, build_request_with_t3_options, chat_once, embed_once,
-    normalize_egress_request_for_t3_options, stream_events_once, stream_once,
+    ReasoningEffortWire, RerankScore, T3WireOptions, build_request_with_t3_options, chat_once,
+    embed_once, normalize_egress_request_for_t3_options, rerank_once, stream_events_once,
+    stream_once,
 };
 
 /// A fully-resolved provider request. No resolution happens in this crate.

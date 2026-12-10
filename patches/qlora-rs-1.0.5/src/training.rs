@@ -17,7 +17,7 @@
 //!              ↑ no gradients           ↑ gradients flow
 //! ```
 
-use candle_core::{D, DType, Device, Tensor};
+use candle_core::{DType, Device, Tensor, D};
 use candle_nn::{AdamW, Optimizer, ParamsAdamW, VarBuilder, VarMap};
 use peft_rs::training::{AdapterTrainingConfig, AdapterTrainingState, LrSchedule};
 use std::collections::HashMap;
@@ -26,8 +26,8 @@ use std::path::Path;
 use crate::error::{QLoraError, Result};
 use crate::qlora::QuantizedLinear;
 
-use candle_core::Var;
 use candle_core::backprop::GradStore;
+use candle_core::Var;
 
 /// Clip the global L2 norm of the gradients for `vars` in place, in `grads`.
 ///

@@ -205,12 +205,14 @@ fn run_serve_inner(config: &ServeConfig) -> Result<()> {
     }
     let (tx, ready) = worker::spawn_inference_worker(config, &model_name, &system_prompt);
     let embedder_model = handlers::resolve_hub_embedder(root.as_deref());
+    let shutdown_notify = Arc::new(tokio::sync::Notify::new());
 
     let state = handlers::AppState {
-        tx,
+        tx: Arc::new(std::sync::Mutex::new(Some(tx))),
         model_name: Arc::from(model_name.as_str()),
         embedder_model: Arc::from(embedder_model.as_str()),
         ready,
+        shutdown_notify: shutdown_notify.clone(),
     };
 
     let app = Router::new()
@@ -222,6 +224,7 @@ fn run_serve_inner(config: &ServeConfig) -> Result<()> {
         .route("/v1/completions", post(handlers::do_generate))
         .route("/v1/chat/completions", post(handlers::do_chat_completions))
         .route("/v1/embeddings", post(handlers::do_embeddings))
+        .route("/v1/admin/shutdown", post(handlers::admin_shutdown))
         .with_state(state);
 
     let addr = format!("{}:{}", config.host, config.port);
@@ -237,9 +240,47 @@ fn run_serve_inner(config: &ServeConfig) -> Result<()> {
             .await
             .map_err(|e| anyhow::anyhow!("Failed to bind {}: {}", addr, e))?;
         eprintln!("  {} Server ready", "✓".green());
-        axum::serve(listener, app)
-            .await
-            .map_err(|e| anyhow::anyhow!("Server error: {}", e))
+
+        let shutdown_signal = async move {
+            let ctrl_c = async {
+                let _ = tokio::signal::ctrl_c().await;
+            };
+
+            #[cfg(unix)]
+            let sigterm = async {
+                use tokio::signal::unix::{SignalKind, signal};
+                if let Ok(mut stream) = signal(SignalKind::terminate()) {
+                    let _ = stream.recv().await;
+                } else {
+                    std::future::pending::<()>().await;
+                }
+            };
+
+            #[cfg(not(unix))]
+            let sigterm = std::future::pending::<()>();
+
+            let admin_notify = shutdown_notify.notified();
+
+            tokio::select! {
+                _ = ctrl_c => {
+                    eprintln!("\nReceived Ctrl-C, shutting down gracefully...");
+                }
+                _ = sigterm => {
+                    eprintln!("\nReceived SIGTERM, shutting down gracefully...");
+                }
+                _ = admin_notify => {
+                    eprintln!("\nReceived admin shutdown request, shutting down gracefully...");
+                }
+            }
+        };
+
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+        )
+        .with_graceful_shutdown(shutdown_signal)
+        .await
+        .map_err(|e| anyhow::anyhow!("Server error: {}", e))
     })
 }
 

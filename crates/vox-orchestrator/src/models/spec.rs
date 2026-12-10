@@ -76,6 +76,12 @@ pub struct ModelCapabilities {
     /// target is never treated as superseded, whatever `models::family::family_key` infers.
     #[serde(default)]
     pub is_alias_target: bool,
+    /// Optional explicit canonical family or alias lineage (e.g. `~google/gemini-pro-latest` or
+    /// `google/gemini-pro`) discovered from upstream catalog metadata (`alias_target` / lineage)
+    /// or contract overrides, allowing newly named codename releases to join their canonical
+    /// family automatically without code edits.
+    #[serde(default)]
+    pub alias_of: Option<String>,
     /// Parameter count in billions, when known (e.g. parsed from Ollama's
     /// `/api/tags` `details.parameter_size` field, "8.2B" -> `8.2`). Used only
     /// as an advisory VRAM-fit signal (see `models::vram`); `None` means no
@@ -194,6 +200,7 @@ pub fn route_backend_for_model(spec: &ModelSpec) -> ModelRouteBackend {
     match spec.provider_type {
         ProviderType::Ollama => ModelRouteBackend::Ollama,
         ProviderType::VoxLocal => ModelRouteBackend::VoxLocal,
+        ProviderType::OmlxLocal => ModelRouteBackend::OmlxLocal,
         ProviderType::PopuliMesh => ModelRouteBackend::PopuliMesh,
         ProviderType::GoogleDirect => ModelRouteBackend::GeminiDirect,
         ProviderType::OpenRouter => ModelRouteBackend::OpenRouter,
@@ -262,6 +269,10 @@ impl ModelSpec {
             },
             ProviderType::VoxLocal => LlmUsageKey {
                 provider: "vox_local".to_string(),
+                model: "*".to_string(),
+            },
+            ProviderType::OmlxLocal => LlmUsageKey {
+                provider: "omlx".to_string(),
                 model: "*".to_string(),
             },
             ProviderType::PopuliMesh => LlmUsageKey {
@@ -463,7 +474,10 @@ impl TurnCostDeltaReceipt {
         if let Some(s) = spec {
             if matches!(
                 s.provider_type,
-                ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::PopuliMesh
+                ProviderType::Ollama
+                    | ProviderType::VoxLocal
+                    | ProviderType::OmlxLocal
+                    | ProviderType::PopuliMesh
             ) {
                 return CostProvenanceTier::LocalZeroCost;
             }

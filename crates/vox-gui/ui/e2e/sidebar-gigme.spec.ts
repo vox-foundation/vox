@@ -168,20 +168,40 @@ test.describe('Gigme-style Sidebar (Phase 598)', () => {
     await expect(aside).toBeVisible();
 
     const themes = ['arcane', 'slate', 'travertine', 'high-contrast'] as const;
+    const expectedPolarity = [true, false, true, false] as const;
     const colors: string[] = [];
-    for (const theme of themes) {
+    for (let i = 0; i < themes.length; i++) {
+      const theme = themes[i]!;
       await page.evaluate(t => {
         document.documentElement.dataset.theme = t;
       }, theme);
-      const bg = await aside.evaluate(el => getComputedStyle(el).backgroundColor);
-      colors.push(bg);
+      const { sidebarBg, mainBg } = await page.evaluate(() => {
+        const asideEl = document.querySelector('aside[aria-label="Sidebar"]') as HTMLElement;
+        const mainEl = document.querySelector('main') as HTMLElement;
+        return {
+          sidebarBg: getComputedStyle(asideEl).backgroundColor,
+          mainBg: getComputedStyle(mainEl).backgroundColor,
+        };
+      });
+      colors.push(sidebarBg);
+
+      const parseRgb = (rgbStr: string) => {
+        const m = rgbStr.match(/\d+/g);
+        if (!m || m.length < 3) return 0;
+        const [r, g, b] = [Number(m[0]), Number(m[1]), Number(m[2])].map((c) => c / 255);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const sidebarLight = parseRgb(sidebarBg) > 0.35;
+      const mainLight = parseRgb(mainBg) > 0.35;
+      expect(sidebarLight).toBe(expectedPolarity[i]);
+      expect(mainLight).toBe(expectedPolarity[i]);
     }
 
     expect(new Set(colors).size).toBe(4);
-    expect(colors[0]).toBe('rgb(28, 36, 49)'); // #1c2431
-    expect(colors[1]).toBe('rgb(11, 17, 32)'); // #0b1120
-    expect(colors[2]).toBe('rgb(33, 28, 22)'); // #211c16
-    expect(colors[3]).toBe('rgb(0, 0, 0)');    // #000000
+    expect(colors[0]).toBe('rgb(245, 239, 226)'); // #F5EFE2 light Carrara
+    expect(colors[1]).toBe('rgb(11, 17, 32)');    // #0b1120 dark slate
+    expect(colors[2]).toBe('rgb(244, 238, 225)'); // #F4EEE1 light travertine
+    expect(colors[3]).toBe('rgb(0, 0, 0)');       // #000000 dark high-contrast
     await ctx.close();
   });
 });

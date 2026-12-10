@@ -104,6 +104,8 @@ cli_groups:
   grammar: { domain: compiler }
   gui: { domain: gui }
   harness: { domain: orchestrator }
+  import-types: { domain: compiler, owner: vox-cli }
+  import-ui: { domain: gui, owner: vox-cli }
   init: { domain: compiler }
   live: { domain: runtime }
   llm: { domain: orchestrator }
@@ -212,6 +214,7 @@ crates:
   vox-audit: ci
   vox-code-audit: ci
   vox-codegen: compiler
+  vox-codegen-svelte: compiler
   vox-codegen-ts: compiler
   vox-compiler: compiler
   vox-container: deploy

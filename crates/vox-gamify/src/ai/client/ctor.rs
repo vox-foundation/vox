@@ -41,39 +41,66 @@ impl FreeAiClient {
 
     /// Auto-discover available providers and build a fallback chain.
     ///
-    /// Order: Ollama (if reachable) → Pollinations → Gemini (if key set) → Deterministic.
+    /// Order: Ollama (if reachable) → Pollinations → Gemini (if key set) → OpenRouter (if key set) → Deterministic.
+    /// When `VOX_INFERENCE_PRIVACY=local_only`, all cloud providers (`Pollinations`, `Gemini`,
+    /// `OpenRouter`) are excluded so only local `Ollama` (if reachable) and `Deterministic` remain.
     pub async fn auto_discover() -> Self {
+        let local_only = std::env::var("VOX_INFERENCE_PRIVACY")
+            .map(|v| v.trim().eq_ignore_ascii_case("local_only"))
+            .unwrap_or(false);
+
+        let ollama_url = ollama_default_url();
+        let ollama_reachable = Self::probe_ollama(&ollama_url).await;
+
+        let (gemini_key, openrouter_key) = if local_only {
+            (String::new(), String::new())
+        } else {
+            (resolve_gemini_key(""), resolve_openrouter_key(""))
+        };
+
+        let providers = Self::discovered_providers_for_mode(
+            ollama_url,
+            ollama_reachable,
+            local_only,
+            gemini_key,
+            openrouter_key,
+        );
+        Self::new(providers)
+    }
+
+    fn discovered_providers_for_mode(
+        ollama_url: String,
+        ollama_reachable: bool,
+        local_only: bool,
+        gemini_key: String,
+        openrouter_key: String,
+    ) -> Vec<FreeAiProvider> {
         let mut providers = Vec::new();
 
-        // 1. Probe Ollama
-        let ollama_url = ollama_default_url();
-        if Self::probe_ollama(&ollama_url).await {
+        // 1. Local Ollama (if reachable)
+        if ollama_reachable {
             providers.push(FreeAiProvider::Ollama {
                 url: ollama_url,
                 model: OLLAMA_DEFAULT_MODEL.to_string(),
             });
         }
 
-        // 2. Pollinations is always available (network permitting)
-        providers.push(FreeAiProvider::Pollinations);
+        if !local_only {
+            // 2. Pollinations is always available (network permitting)
+            providers.push(FreeAiProvider::Pollinations);
 
-        // 3. Gemini if API key is set (Clavis + documented env aliases)
-        {
-            let key = resolve_gemini_key("");
-            if !key.is_empty() {
+            // 3. Gemini if API key is set (Clavis + documented env aliases)
+            if !gemini_key.is_empty() {
                 providers.push(FreeAiProvider::Gemini {
-                    api_key: key,
+                    api_key: gemini_key,
                     model: GEMINI_DEFAULT_MODEL.to_string(),
                 });
             }
-        }
 
-        // 4. OpenRouter free tier if key is set
-        {
-            let key = resolve_openrouter_key("");
-            if !key.is_empty() {
+            // 4. OpenRouter free tier if key is set
+            if !openrouter_key.is_empty() {
                 providers.push(FreeAiProvider::OpenRouter {
-                    api_key: key,
+                    api_key: openrouter_key,
                     models: Vec::new(), // use default free model list
                 });
             }
@@ -82,7 +109,7 @@ impl FreeAiClient {
         // 5. Deterministic always last — never fails
         providers.push(FreeAiProvider::Deterministic);
 
-        Self::new(providers)
+        providers
     }
 
     /// Return the `(provider, model)` for the highest-priority active provider.
@@ -530,6 +557,72 @@ mod tests {
         assert_eq!(
             client.active_provider_info(),
             ("deterministic".to_string(), "none".to_string())
+        );
+    }
+
+    #[test]
+    fn local_only_discovery_excludes_cloud_providers() {
+        let offline_local = FreeAiClient::discovered_providers_for_mode(
+            "http://127.0.0.1:11434".to_string(),
+            false,
+            true,
+            "gem-key".to_string(),
+            "or-key".to_string(),
+        );
+        assert_eq!(offline_local.len(), 1);
+        assert!(matches!(offline_local[0], FreeAiProvider::Deterministic));
+
+        let with_ollama = FreeAiClient::discovered_providers_for_mode(
+            "http://127.0.0.1:11434".to_string(),
+            true,
+            true,
+            "gem-key".to_string(),
+            "or-key".to_string(),
+        );
+        assert_eq!(with_ollama.len(), 2);
+        assert!(matches!(with_ollama[0], FreeAiProvider::Ollama { .. }));
+        assert!(matches!(with_ollama[1], FreeAiProvider::Deterministic));
+        assert!(!with_ollama.iter().any(|p| matches!(
+            p,
+            FreeAiProvider::Pollinations
+                | FreeAiProvider::Gemini { .. }
+                | FreeAiProvider::OpenRouter { .. }
+        )));
+    }
+
+    #[tokio::test]
+    #[allow(unsafe_code, clippy::await_holding_lock)]
+    async fn auto_discover_respects_vox_inference_privacy_local_only() {
+        static PRIVACY_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = PRIVACY_ENV_LOCK.lock().expect("privacy env lock");
+
+        let prev_privacy = std::env::var("VOX_INFERENCE_PRIVACY").ok();
+        unsafe {
+            std::env::set_var("VOX_INFERENCE_PRIVACY", " Local_Only ");
+        }
+
+        let client = FreeAiClient::auto_discover().await;
+
+        unsafe {
+            match prev_privacy {
+                Some(v) => std::env::set_var("VOX_INFERENCE_PRIVACY", v),
+                None => std::env::remove_var("VOX_INFERENCE_PRIVACY"),
+            }
+        }
+
+        assert!(
+            client.providers().iter().all(|p| matches!(
+                p,
+                FreeAiProvider::Ollama { .. } | FreeAiProvider::Deterministic
+            )),
+            "VOX_INFERENCE_PRIVACY=local_only must exclude Pollinations, Gemini, and OpenRouter"
+        );
+        assert!(
+            matches!(
+                client.providers().last(),
+                Some(FreeAiProvider::Deterministic)
+            ),
+            "Deterministic fallback must remain last"
         );
     }
 }

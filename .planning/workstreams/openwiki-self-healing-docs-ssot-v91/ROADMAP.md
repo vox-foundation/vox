@@ -10,11 +10,11 @@
 
 - [x] **Phase 534: Honest Ground-Truth Resolver, Unmasked Reality Audit & Expanded Drift Gate** (`TRUTH-01..04`)
 - [x] **Phase 535: Incremental Multi-Repo KB Auto-Indexing & Unified Daemon `VoxDb`** (`KB-AUTO-01..04`)
-- [x] **Phase 536: Uncapped In-Place Living Code-to-Docs Sync & Unified CLI/MCP/GUI Engine** (`WIKI-UNIFY-01..04`; `-03` partial, carried forward)
-- [ ] **Phase 537: Model-Agnostic LLM Claim NLI Verifier & Section-Scoped Tier-2 Self-Heal** (`LLM-HEAL-01..04`)
-- [ ] **Phase 538: Autonomous CI Drift Refresh, PR Blast-Radius & Self-Heal Verification Loop** (`CI-LOOP-01..04`)
-- [ ] **Phase 539: Vox `docs/src/` (`voxlang.org`) Truth Sweep, Living Docs Enrichment & Superseded Doc Remediation** (`CORPUS-01..04`)
-- [ ] **Phase 540: Polyglot External-Repo E2E Proof, Axis Studio Verification & Full-Stack Closure** (`VERIFY-01..04`)
+- [x] **Phase 536: Uncapped In-Place Living Code-to-Docs Sync & Unified CLI/MCP/GUI Engine** (`WIKI-UNIFY-01..04`)
+- [x] **Phase 537: Model-Agnostic LLM Claim NLI Verifier & Section-Scoped Tier-2 Self-Heal** (`LLM-HEAL-01..04`)
+- [x] **Phase 538: Autonomous CI Drift Refresh, PR Blast-Radius & Self-Heal Verification Loop** (`CI-LOOP-01..04`)
+- [x] **Phase 539: Vox `docs/src/` (`voxlang.org`) Truth Sweep, Living Docs Enrichment & Superseded Doc Remediation** (`CORPUS-01..04`)
+- [x] **Phase 540: Polyglot External-Repo E2E Proof, Axis Studio Verification & Full-Stack Closure** (`VERIFY-01..04`)
 
 ---
 
@@ -61,7 +61,7 @@
   3. Polyglot extraction consumes `vox-graph-reader` AST spans, docstrings, HTTP/MCP/CLI routes, SQL DDL, and `Code <-> Doc <-> Decision` cross-edges across Rust, TS/JS, Python, Go, Vox, and SQL, driving in-place `subsystems/*.generated.md`, `api/*.generated.md`, and deterministic `<!-- vox:auto:start -->` / `<!-- openwiki:auto:start -->` regions inside `docs/src/` (and `<docs_root>/` on external repos).
   4. Tier-1 deterministic healing (`vox ci wiki-sync --heal` / `wiki_heal_tier1`) automatically updates shifted `#Lstart-Lend` anchors, symbol signatures, and auto-fences in-place across `docs/src/` (and `<docs_root>/` on external repos) with `0` LLM calls and zero disturbance to surrounding human prose.
 
-**Plans**: `536-VERIFICATION.md` / `536-SUMMARY.md` written — PARTIAL (`WIKI-UNIFY-03` open; see verification report)
+**Plans**: `536-SUMMARY.md`, `536-VERIFICATION.md` (`status: passed`)
 
 ### Phase 537: Model-Agnostic LLM Claim NLI Verifier & Section-Scoped Tier-2 Self-Heal
 
@@ -76,7 +76,7 @@
   3. `stage_verified_prose_heal_proposal` and `vox audit docs --self-heal-plan` automatically synthesize surgical section- and paragraph-scoped unified diffs for `Drifted` NLI verdicts and reality deficits (not just `kb:summary` rewrites or footer bullets).
   4. Every Tier-2 candidate passes all four deterministic gates (`verify_tier2_candidate_four_gates`: `kb_rewrite_guard` with citation-justified numeric replacement + on-disk `[path:Lstart-Lend]` checks, `vox-doc-pipeline --lint-only`, `vox-diagram` validation, `.vox` doctest check) plus NLI entailment before persisting in `kb_heal_proposals` or applying via `--auto-apply`.
 
-**Plans**: TBD
+**Plans**: `537-CONTEXT.md`, `537-PLAN.md` (completed & verified: `537-VERIFICATION.md`, `537-SUMMARY.md`)
 
 ### Phase 538: Autonomous CI Drift Refresh, PR Blast-Radius & Self-Heal Verification Loop
 
@@ -91,7 +91,7 @@
   3. `vox ci ssot-drift` / pre-push and `vox audit docs --pr-impact` trace `git diff` AST blast radiuses to auto-heal deterministic fences locally and emit actionable impacted-prose alerts before merge.
   4. `kb_staleness` (`review_by` + `usage * days_overdue` prioritization) and `status: "legacy"` (`superseded_by`) demotion run cleanly from CLI, MCP, and `OpenWikiHealStudio`.
 
-**Plans**: TBD
+**Plans**: `538-CONTEXT.md`, `538-PLAN.md` (completed & verified: `538-VERIFICATION.md`, `538-SUMMARY.md`)
 
 ### Phase 539: Vox `docs/src/` (`voxlang.org`) Truth Sweep, Living Docs Enrichment & Superseded Doc Remediation
 
@@ -106,7 +106,7 @@
   3. Superseded ADRs (`001`, `004`, `006`, `007`, `015`, `037`, `048`, and siblings) carry accurate `status: "legacy"` / `"deprecated"` + `superseded_by` metadata, obsolete point-in-time planning docs are archived cleanly into `docs/src/archive/`, and `self-healing-openwiki-and-docs-reality-findings-2026.md` + `docs-system-ssot.md` are synced.
   4. Live `vox kb reindex` succeeds across Vox corpora, and tightened `baseline.v1.json`, `corpus-ratchet.v1.json`, `kb-facet-backlog.v1.yaml`, `ledger.v1.json`, and `docs-freshness/{findings,metrics}.v1.json` yield `0` unsuppressed deficits on all `status: "current"` pages.
 
-**Plans**: TBD
+**Plans**: `539-CONTEXT.md`, `539-PLAN.md` (completed & verified: `539-VERIFICATION.md`, `539-SUMMARY.md`)
 
 ### Phase 540: Polyglot External-Repo E2E Proof, Axis Studio Verification & Full-Stack Closure
 
@@ -121,4 +121,4 @@
   3. `tutorial-verify.vox`, `vox-doc-pipeline --lint-only`, `vox ci doctest-md --strict`, `vox kb eval`, `pnpm --dir docs-astro build`, `node:test`, and Playwright `tests/build-output` all pass green with `0` broken links or `vox-diagram` errors.
   4. `vox audit arch`, `vox audit code`, `vox audit docs --check-drift`, `vox ci ssot-drift`, and `/gsd-code-review --fix` pass cleanly, producing `contracts/reports/v91-self-healing-openwiki-audit-proof.v1.json`.
 
-**Plans**: TBD
+**Plans**: `540-CONTEXT.md`, `540-PLAN.md` (completed & verified: `540-VERIFICATION.md`, `540-SUMMARY.md`)

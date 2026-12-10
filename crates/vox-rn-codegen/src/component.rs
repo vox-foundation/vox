@@ -73,6 +73,22 @@ enum RnNode {
     /// `<ScrollView horizontal>...</ScrollView>` — `row(scroll: "horizontal")`.
     /// A single non-wrapping line that scrolls instead of overflowing.
     ScrollRow { children: Vec<RnNode> },
+    /// `<ScrollView style={styles.<key>}>...</ScrollView>` — `scroll_area`.
+    ScrollCol {
+        style_key: Option<String>,
+        children: Vec<RnNode>,
+    },
+    /// `<SafeAreaView style={styles.<key>}>...</SafeAreaView>` — safe_area=true.
+    SafeArea {
+        style_key: Option<String>,
+        children: Vec<RnNode>,
+    },
+    /// `<Switch style={styles.<key>} value={...} onValueChange={...} />` — VUV `switch`.
+    Switch {
+        style_key: Option<String>,
+        value_ts: Option<String>,
+        on_change_ts: Option<String>,
+    },
     /// `<Modal transparent visible={…} animationType="…">…</Modal>` — the RN
     /// representation of the `modal` / `drawer` tier primitives (B4). `drawer` uses
     /// `slide` animation; `modal` uses `fade`. `visible_ts` comes from the `open`
@@ -513,6 +529,40 @@ fn component_uses_link(rc: &HirReactiveComponent) -> bool {
     rc.view.as_ref().is_some_and(expr_has_link)
 }
 
+fn attr_is_truthy(attrs: &[HirJsxAttr], name: &str) -> bool {
+    match attr_value(attrs, name) {
+        Some(HirExpr::BoolLit(b, _)) => *b,
+        Some(HirExpr::StringLit(s, _)) => s == "true",
+        _ => false,
+    }
+}
+
+fn prop_text_child(
+    attrs: &[HirJsxAttr],
+    keys: &[&str],
+    text_style_key: Option<&str>,
+    state_names: &HashSet<String>,
+    endpoint_params: &HashMap<String, Vec<String>>,
+) -> Option<RnNode> {
+    for &key in keys {
+        if let Some(expr) = attr_value(attrs, key) {
+            let child = match expr {
+                HirExpr::StringLit(s, _) => RnNode::StringLit(s.clone()),
+                other => RnNode::Expr(emit_hir_expr_inline_with_state(
+                    other,
+                    state_names,
+                    endpoint_params,
+                )),
+            };
+            return Some(RnNode::Text {
+                style_key: text_style_key.map(str::to_string),
+                children: vec![child],
+            });
+        }
+    }
+    None
+}
+
 /// Pull a literal integer out of a HirExpr (used for `heading(level=1)`).
 fn extract_int_literal(expr: &HirExpr) -> Option<i64> {
     if let HirExpr::IntLit(n, _) = expr {
@@ -574,10 +624,78 @@ fn jsx_to_rn(
 
     let styled = match el.tag.as_str() {
         // ── VUV abstract container primitives ────────────────────────────────
-        "column" | "stack" | "div" => RnNode::View {
-            style_key: style_key.or(Some("col".to_string())),
+        "column" | "stack" | "div" => {
+            let sk = style_key.or(Some("col".to_string()));
+            if attr_is_truthy(&el.attributes, "safe_area") {
+                RnNode::SafeArea {
+                    style_key: sk,
+                    children,
+                }
+            } else {
+                RnNode::View {
+                    style_key: sk,
+                    children,
+                }
+            }
+        }
+        "app_shell" | "dock_shell" | "split_pane" | "bento_grid" | "bento_card" => {
+            let sk = style_key.or_else(|| Some(el.tag.clone()));
+            if attr_is_truthy(&el.attributes, "safe_area") {
+                RnNode::SafeArea {
+                    style_key: sk,
+                    children,
+                }
+            } else {
+                RnNode::View {
+                    style_key: sk,
+                    children,
+                }
+            }
+        }
+        "scroll_area" => RnNode::ScrollCol {
+            style_key: style_key.or(Some("scroll_area".to_string())),
             children,
         },
+        "surface_header" => {
+            let mut inner = children;
+            if inner.is_empty()
+                && let Some(title) = prop_text_child(
+                    &el.attributes,
+                    &["title", "label"],
+                    Some("h2"),
+                    state_names,
+                    endpoint_params,
+                )
+            {
+                inner.push(title);
+            }
+            RnNode::View {
+                style_key: style_key.or(Some("surface_header".to_string())),
+                children: inner,
+            }
+        }
+        "toolbar" | "status_bar" | "tabs" => RnNode::View {
+            style_key: style_key.or_else(|| Some(el.tag.clone())),
+            children,
+        },
+        "tab" => {
+            let mut inner = children;
+            if inner.is_empty()
+                && let Some(label) = prop_text_child(
+                    &el.attributes,
+                    &["label", "title"],
+                    Some("body"),
+                    state_names,
+                    endpoint_params,
+                )
+            {
+                inner.push(label);
+            }
+            RnNode::View {
+                style_key: style_key.or(Some("tab".to_string())),
+                children: inner,
+            }
+        }
         "row" => {
             // `row(scroll: "horizontal")` (or "x") → a single non-wrapping line
             // in a horizontal ScrollView (the right UX for nav bars). A bare
@@ -587,6 +705,11 @@ fn jsx_to_rn(
                 .unwrap_or_default();
             if scroll == "horizontal" || scroll == "x" {
                 RnNode::ScrollRow { children }
+            } else if attr_is_truthy(&el.attributes, "safe_area") {
+                RnNode::SafeArea {
+                    style_key: style_key.or(Some("row".to_string())),
+                    children,
+                }
             } else {
                 RnNode::View {
                     style_key: style_key.or(Some("row".to_string())),
@@ -599,19 +722,24 @@ fn jsx_to_rn(
             children,
         },
 
-        // ── Overlay-family tier primitives (B4) ──────────────────────────────
+        // ── Overlay-family tier primitives (B4 + VUV v2) ─────────────────────
         // `overlay` is the transparent portal host on web; on RN it's just an
         // in-place container (children render where declared).
         "overlay" => RnNode::View {
             style_key,
             children,
         },
-        // `modal` / `drawer` → react-native <Modal>. `open` drives `visible`.
-        "modal" | "drawer" => {
+        // `modal` / `drawer` / `dialog` / `sheet` / `popover` / `dropdown_menu` / `command_palette` → react-native <Modal>.
+        "modal" | "drawer" | "dialog" | "sheet" | "popover" | "dropdown_menu"
+        | "command_palette" => {
             let visible_ts = attr_value(&el.attributes, "open")
                 .map(|e| emit_hir_expr_inline_with_state(e, state_names, endpoint_params))
                 .unwrap_or_else(|| "true".to_string());
-            let animation = if el.tag == "drawer" { "slide" } else { "fade" };
+            let animation = if el.tag == "drawer" || el.tag == "sheet" {
+                "slide"
+            } else {
+                "fade"
+            };
             RnNode::RnModal {
                 animation,
                 visible_ts,
@@ -621,6 +749,132 @@ fn jsx_to_rn(
         // `toast` → a transient absolutely-positioned banner near the bottom.
         "toast" => RnNode::View {
             style_key: Some("toast".to_string()),
+            children,
+        },
+
+        // ── VUV v2 display & data-viz primitives ─────────────────────────────
+        "icon" => {
+            let mut inner = children;
+            if inner.is_empty()
+                && let Some(expr) = attr_value(&el.attributes, "name")
+            {
+                match expr {
+                    HirExpr::StringLit(s, _) => inner.push(RnNode::StringLit(s.clone())),
+                    other => inner.push(RnNode::Expr(emit_hir_expr_inline_with_state(
+                        other,
+                        state_names,
+                        endpoint_params,
+                    ))),
+                }
+            }
+            RnNode::Text {
+                style_key: style_key.or(Some("icon".to_string())),
+                children: inner,
+            }
+        }
+        "badge" | "avatar" => {
+            let mut inner = children;
+            if inner.is_empty()
+                && let Some(lbl) = prop_text_child(
+                    &el.attributes,
+                    &["label", "name", "text"],
+                    Some("body"),
+                    state_names,
+                    endpoint_params,
+                )
+            {
+                inner.push(lbl);
+            }
+            RnNode::View {
+                style_key: style_key.or_else(|| Some(el.tag.clone())),
+                children: inner,
+            }
+        }
+        "stat_kpi" => {
+            let mut inner = children;
+            if inner.is_empty() {
+                if let Some(lbl) = prop_text_child(
+                    &el.attributes,
+                    &["label", "title"],
+                    Some("body"),
+                    state_names,
+                    endpoint_params,
+                ) {
+                    inner.push(lbl);
+                }
+                if let Some(val) = prop_text_child(
+                    &el.attributes,
+                    &["value"],
+                    Some("h2"),
+                    state_names,
+                    endpoint_params,
+                ) {
+                    inner.push(val);
+                }
+            }
+            RnNode::View {
+                style_key: style_key.or(Some("stat_kpi".to_string())),
+                children: inner,
+            }
+        }
+        "empty_state" => {
+            let mut inner = children;
+            if inner.is_empty()
+                && let Some(title) = prop_text_child(
+                    &el.attributes,
+                    &["title", "label"],
+                    Some("h3"),
+                    state_names,
+                    endpoint_params,
+                )
+            {
+                inner.push(title);
+            }
+            RnNode::View {
+                style_key: style_key.or(Some("empty_state".to_string())),
+                children: inner,
+            }
+        }
+        "data_table" | "terminal_well" | "skeleton" => RnNode::View {
+            style_key: style_key.or_else(|| Some(el.tag.clone())),
+            children,
+        },
+        "sparkline" | "area_chart" => RnNode::View {
+            style_key: style_key.or(Some("chart_panel".to_string())),
+            children,
+        },
+
+        // ── VUV v2 interactive controls ──────────────────────────────────────
+        "switch" => RnNode::Switch {
+            style_key,
+            value_ts: attr_value(&el.attributes, "checked")
+                .or_else(|| attr_value(&el.attributes, "value"))
+                .map(|e| emit_hir_expr_inline_with_state(e, state_names, endpoint_params)),
+            on_change_ts: attr_value(&el.attributes, "on_change")
+                .or_else(|| attr_value(&el.attributes, "onChange"))
+                .map(|h| emit_event_handler_with_state(h, state_names, endpoint_params)),
+        },
+        "combobox" => {
+            let mut inner = children;
+            if inner.is_empty()
+                && let Some(lbl) = prop_text_child(
+                    &el.attributes,
+                    &["value", "placeholder", "label"],
+                    Some("body"),
+                    state_names,
+                    endpoint_params,
+                )
+            {
+                inner.push(lbl);
+            }
+            RnNode::Pressable {
+                style_key: style_key.or(Some("input_surface".to_string())),
+                handler_ts: on_press,
+                children: inner,
+            }
+        }
+        "slider" | "rotary_knob" => RnNode::View {
+            style_key: style_key.or(Some("control_track".to_string())),
             children,
         },
 
@@ -784,6 +1038,29 @@ fn apply_dyn_style_to_node(
             style_key: apply_dyn_style(style_key, extra, dyn_styles),
             handler_ts,
             children,
+        },
+        RnNode::ScrollCol {
+            style_key,
+            children,
+        } => RnNode::ScrollCol {
+            style_key: apply_dyn_style(style_key, extra, dyn_styles),
+            children,
+        },
+        RnNode::SafeArea {
+            style_key,
+            children,
+        } => RnNode::SafeArea {
+            style_key: apply_dyn_style(style_key, extra, dyn_styles),
+            children,
+        },
+        RnNode::Switch {
+            style_key,
+            value_ts,
+            on_change_ts,
+        } => RnNode::Switch {
+            style_key: apply_dyn_style(style_key, extra, dyn_styles),
+            value_ts,
+            on_change_ts,
         },
         other => other,
     }
@@ -952,6 +1229,26 @@ fn collect_used_styles(node: &RnNode, out: &mut std::collections::BTreeSet<Strin
             out.insert("row_scroll_content".to_string());
             for c in children {
                 collect_used_styles(c, out);
+            }
+        }
+        RnNode::ScrollCol {
+            style_key,
+            children,
+        }
+        | RnNode::SafeArea {
+            style_key,
+            children,
+        } => {
+            if let Some(k) = style_key {
+                out.insert(k.clone());
+            }
+            for c in children {
+                collect_used_styles(c, out);
+            }
+        }
+        RnNode::Switch { style_key, .. } => {
+            if let Some(k) = style_key {
+                out.insert(k.clone());
             }
         }
         RnNode::RnModal { children, .. } => {
@@ -1186,6 +1483,53 @@ fn emit_rn_node(node: &RnNode, indent: usize) -> String {
                 "{pad}<ScrollView horizontal showsHorizontalScrollIndicator={{false}} contentContainerStyle={{styles.row_scroll_content}}>\n{inner}{pad}</ScrollView>\n"
             )
         }
+        RnNode::ScrollCol {
+            style_key,
+            children,
+        } => {
+            let style_attr = style_key
+                .as_ref()
+                .map(|k| format!(" style={{styles.{k}}}"))
+                .unwrap_or_default();
+            let mut inner = String::new();
+            for c in children {
+                inner.push_str(&emit_rn_node(c, indent + 1));
+            }
+            format!("{pad}<ScrollView{style_attr}>\n{inner}{pad}</ScrollView>\n")
+        }
+        RnNode::SafeArea {
+            style_key,
+            children,
+        } => {
+            let style_attr = style_key
+                .as_ref()
+                .map(|k| format!(" style={{styles.{k}}}"))
+                .unwrap_or_default();
+            let mut inner = String::new();
+            for c in children {
+                inner.push_str(&emit_rn_node(c, indent + 1));
+            }
+            format!("{pad}<SafeAreaView{style_attr}>\n{inner}{pad}</SafeAreaView>\n")
+        }
+        RnNode::Switch {
+            style_key,
+            value_ts,
+            on_change_ts,
+        } => {
+            let style_attr = style_key
+                .as_ref()
+                .map(|k| format!(" style={{styles.{k}}}"))
+                .unwrap_or_default();
+            let value_attr = value_ts
+                .as_ref()
+                .map(|v| format!(" value={{{v}}}"))
+                .unwrap_or_default();
+            let change_attr = on_change_ts
+                .as_ref()
+                .map(|h| format!(" onValueChange={{{h}}}"))
+                .unwrap_or_default();
+            format!("{pad}<Switch{style_attr}{value_attr}{change_attr} />\n")
+        }
         RnNode::RnModal {
             animation,
             visible_ts,
@@ -1303,6 +1647,29 @@ fn clone_rn_node(n: &RnNode) -> RnNode {
         RnNode::ScrollRow { children } => RnNode::ScrollRow {
             children: children.iter().map(clone_rn_node).collect(),
         },
+        RnNode::ScrollCol {
+            style_key,
+            children,
+        } => RnNode::ScrollCol {
+            style_key: style_key.clone(),
+            children: children.iter().map(clone_rn_node).collect(),
+        },
+        RnNode::SafeArea {
+            style_key,
+            children,
+        } => RnNode::SafeArea {
+            style_key: style_key.clone(),
+            children: children.iter().map(clone_rn_node).collect(),
+        },
+        RnNode::Switch {
+            style_key,
+            value_ts,
+            on_change_ts,
+        } => RnNode::Switch {
+            style_key: style_key.clone(),
+            value_ts: value_ts.clone(),
+            on_change_ts: on_change_ts.clone(),
+        },
         RnNode::RnModal {
             animation,
             visible_ts,
@@ -1400,6 +1767,82 @@ fn semantic_style_table() -> BTreeMap<&'static str, &'static str> {
         (
             "toast",
             "{ position: \"absolute\", left: 16, right: 16, bottom: 32, padding: 12, borderRadius: 8, backgroundColor: \"#18181b\" }",
+        ),
+        ("app_shell", "{ flex: 1, flexDirection: \"column\" }"),
+        ("dock_shell", "{ flex: 1, flexDirection: \"column\" }"),
+        (
+            "split_pane",
+            "{ flex: 1, flexDirection: \"column\", gap: 12 }",
+        ),
+        ("scroll_area", "{ flex: 1 }"),
+        (
+            "bento_grid",
+            "{ flexDirection: \"row\", flexWrap: \"wrap\", gap: 12 }",
+        ),
+        (
+            "bento_card",
+            "{ flex: 1, minWidth: 160, padding: 14, borderRadius: 8, borderWidth: 1, borderColor: \"#27272a\", backgroundColor: \"#18181b\", gap: 8 }",
+        ),
+        (
+            "surface_header",
+            "{ flexDirection: \"row\", alignItems: \"center\", justifyContent: \"space-between\", paddingVertical: 8, paddingHorizontal: 12 }",
+        ),
+        (
+            "toolbar",
+            "{ flexDirection: \"row\", flexWrap: \"wrap\", alignItems: \"center\", gap: 8, paddingVertical: 6 }",
+        ),
+        (
+            "status_bar",
+            "{ flexDirection: \"row\", alignItems: \"center\", justifyContent: \"space-between\", paddingVertical: 6, paddingHorizontal: 12 }",
+        ),
+        (
+            "tabs",
+            "{ flexDirection: \"row\", flexWrap: \"wrap\", gap: 8 }",
+        ),
+        (
+            "tab",
+            "{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 6 }",
+        ),
+        ("icon", "{ fontSize: 16 }"),
+        (
+            "badge",
+            "{ paddingVertical: 2, paddingHorizontal: 8, borderRadius: 6, backgroundColor: \"#27272a\", alignSelf: \"flex-start\" }",
+        ),
+        (
+            "avatar",
+            "{ width: 36, height: 36, borderRadius: 9999, backgroundColor: \"#27272a\", alignItems: \"center\", justifyContent: \"center\" }",
+        ),
+        (
+            "stat_kpi",
+            "{ flexDirection: \"column\", gap: 4, padding: 12, borderRadius: 8, backgroundColor: \"#18181b\" }",
+        ),
+        (
+            "chart_panel",
+            "{ flex: 1, minHeight: 120, borderRadius: 8, padding: 8 }",
+        ),
+        (
+            "data_table",
+            "{ flexDirection: \"column\", borderRadius: 8, borderWidth: 1, borderColor: \"#27272a\", overflow: \"hidden\" }",
+        ),
+        (
+            "terminal_well",
+            "{ padding: 12, borderRadius: 8, backgroundColor: \"#09090b\", borderWidth: 1, borderColor: \"#27272a\" }",
+        ),
+        (
+            "empty_state",
+            "{ alignItems: \"center\", justifyContent: \"center\", padding: 24, gap: 8 }",
+        ),
+        (
+            "skeleton",
+            "{ minHeight: 20, borderRadius: 6, backgroundColor: \"#27272a\" }",
+        ),
+        (
+            "input_surface",
+            "{ minHeight: 44, justifyContent: \"center\", paddingHorizontal: 12, borderRadius: 6, borderWidth: 1, borderColor: \"#3f3f46\" }",
+        ),
+        (
+            "control_track",
+            "{ minHeight: 44, justifyContent: \"center\", paddingHorizontal: 8 }",
         ),
     ])
 }
@@ -1597,6 +2040,46 @@ fn emit_lifecycle_hooks(
     out
 }
 
+fn tree_uses_switch(node: &RnNode) -> bool {
+    match node {
+        RnNode::Switch { .. } => true,
+        RnNode::View { children, .. }
+        | RnNode::Text { children, .. }
+        | RnNode::Pressable { children, .. }
+        | RnNode::CustomComponent { children, .. }
+        | RnNode::ScrollRow { children }
+        | RnNode::ScrollCol { children, .. }
+        | RnNode::SafeArea { children, .. }
+        | RnNode::RnModal { children, .. }
+        | RnNode::Link { children, .. } => children.iter().any(tree_uses_switch),
+        RnNode::Loop { body, .. } => body.iter().any(tree_uses_switch),
+        RnNode::Image { .. }
+        | RnNode::TextInput { .. }
+        | RnNode::StringLit(_)
+        | RnNode::Expr(_) => false,
+    }
+}
+
+fn tree_uses_safe_area(node: &RnNode) -> bool {
+    match node {
+        RnNode::SafeArea { .. } => true,
+        RnNode::View { children, .. }
+        | RnNode::Text { children, .. }
+        | RnNode::Pressable { children, .. }
+        | RnNode::CustomComponent { children, .. }
+        | RnNode::ScrollRow { children }
+        | RnNode::ScrollCol { children, .. }
+        | RnNode::RnModal { children, .. }
+        | RnNode::Link { children, .. } => children.iter().any(tree_uses_safe_area),
+        RnNode::Loop { body, .. } => body.iter().any(tree_uses_safe_area),
+        RnNode::Image { .. }
+        | RnNode::TextInput { .. }
+        | RnNode::Switch { .. }
+        | RnNode::StringLit(_)
+        | RnNode::Expr(_) => false,
+    }
+}
+
 /// Emit a single component file.
 ///
 /// `known_components` is the set of all `component` names in the module and
@@ -1610,6 +2093,7 @@ pub fn emit_rn_component(
     rc: &HirReactiveComponent,
     known_components: &HashSet<String>,
     form_names: &HashSet<String>,
+    extern_comp_modules: &HashMap<String, String>,
     endpoint_params: &HashMap<String, Vec<String>>,
     screen_root_names: &HashSet<String>,
     es_imports: &[HirImport],
@@ -1618,29 +2102,59 @@ pub fn emit_rn_component(
     use vox_codegen::codegen_ts::reactive::collect_component_import_refs;
 
     let endpoint_names: HashSet<String> = endpoint_params.keys().cloned().collect();
+    let state_names: HashSet<String> = rc
+        .members
+        .iter()
+        .filter_map(|m| match m {
+            HirReactiveMember::State(s) => Some(s.name.clone()),
+            _ => None,
+        })
+        .collect();
     let mut out = String::new();
+    let mut imports = String::new();
     let hooks = detect_react_hooks(&rc.members, rc.view.as_ref());
+
+    // Build view tree first so react-native imports (`Switch`, `SafeAreaView`)
+    // are included only when actually referenced (keeps `noUnusedLocals` green).
+    let mut dyn_styles: BTreeMap<String, String> = BTreeMap::new();
+    let rn_root_opt = rc.view.as_ref().map(|view_root| {
+        hir_view_child_to_rn(
+            view_root,
+            &state_names,
+            endpoint_params,
+            diagnostics,
+            &mut dyn_styles,
+        )
+    });
+    let uses_switch = rn_root_opt.as_ref().is_some_and(tree_uses_switch);
+    let uses_safe_area = rn_root_opt.as_ref().is_some_and(tree_uses_safe_area);
 
     // Imports
     if hooks.is_empty() {
-        out.push_str("import React from \"react\";\n");
+        imports.push_str("import React from \"react\";\n");
     } else {
-        out.push_str(&format!(
+        imports.push_str(&format!(
             "import React, {{ {} }} from \"react\";\n",
             hooks.join(", ")
         ));
     }
-    out.push_str("import { View, Text, Pressable, Image, TextInput, ScrollView, Modal, StyleSheet } from \"react-native\";\n");
+    let switch_item = if uses_switch { "Switch, " } else { "" };
+    imports.push_str(&format!(
+        "import {{ View, Text, Pressable, Image, TextInput, ScrollView, Modal, {switch_item}StyleSheet }} from \"react-native\";\n"
+    ));
+    if uses_safe_area {
+        imports.push_str("import { SafeAreaView } from \"react-native-safe-area-context\";\n");
+    }
     // `mobile` namespace import — only when this component's view or members
     // reference the `mobile` identifier (or `Speech.transcribe_microphone`,
     // which lowers to it). Mirrors the web target's auto-import in
     // `crates/vox-codegen/src/codegen_ts/component.rs`.
     if super::mobile_utils::component_uses_mobile(rc) {
-        out.push_str("import { mobile } from \"./mobile-utils\";\n");
+        imports.push_str("import { mobile } from \"./mobile-utils\";\n");
     }
     // expo-router `<Link>` for `link(href=...)` navigation.
     if component_uses_link(rc) {
-        out.push_str("import { Link } from \"expo-router\";\n");
+        imports.push_str("import { Link } from \"expo-router\";\n");
     }
 
     // Phase 5 S7: external React/TS component imports (`import react …`). Shared
@@ -1649,9 +2163,10 @@ pub fn emit_rn_component(
     // require a native rebuild (autolinking) — that diagnostic is gated on the
     // per-library SSOT (separate slice), not emitted here.
     let react_es = vox_codegen::codegen_ts::reactive::emit_react_es_import_lines(es_imports);
-    out.push_str(&react_es);
+    imports.push_str(&react_es);
     // Phase 5 SSOT: mandatory-provider guidance for known RN libs (Paper/Tamagui).
-    out.push_str(&vox_codegen::codegen_ts::reactive::emit_external_lib_support(es_imports, true));
+    imports
+        .push_str(&vox_codegen::codegen_ts::reactive::emit_external_lib_support(es_imports, true));
 
     // Cross-file imports: sibling components (`<NavBar />` → `./NavBar`) and
     // endpoint fns this component calls (`record_event(...)` → `./vox-client`),
@@ -1662,18 +2177,25 @@ pub fn emit_rn_component(
     for comp in &comp_refs {
         // `@form` components live in `forms.tsx`; sibling components in `./Name`.
         if form_names.contains(comp) {
-            out.push_str(&format!("import {{ {comp} }} from \"./forms\";\n"));
+            imports.push_str(&format!("import {{ {comp} }} from \"./forms\";\n"));
+        } else if let Some(spec) = extern_comp_modules.get(comp) {
+            if spec.ends_with(".svelte") {
+                imports.push_str(&format!("import {comp} from \"{spec}\";\n"));
+            } else {
+                imports.push_str(&format!("import {{ {comp} }} from \"{spec}\";\n"));
+            }
         } else {
-            out.push_str(&format!("import {{ {comp} }} from \"./{comp}\";\n"));
+            imports.push_str(&format!("import {{ {comp} }} from \"./{comp}\";\n"));
         }
     }
     if !endpoint_refs.is_empty() {
-        out.push_str(&format!(
+        imports.push_str(&format!(
             "import {{ {} }} from \"./vox-client\";\n",
             endpoint_refs.join(", ")
         ));
     }
-    out.push('\n');
+    imports.push('\n');
+    out.push_str(&imports);
 
     // Props interface
     if !rc.params.is_empty() {
@@ -1708,19 +2230,6 @@ pub fn emit_rn_component(
         ));
     }
 
-    // Collect state names so the shared HIR → TS lowering rewrites `n = expr`
-    // (mutation) to `set_n(expr)` (React setter) inside handler and lifecycle
-    // bodies. Without this the emitted code would mutate the variable directly,
-    // which RN ignores between renders.
-    let state_names: HashSet<String> = rc
-        .members
-        .iter()
-        .filter_map(|m| match m {
-            HirReactiveMember::State(s) => Some(s.name.clone()),
-            _ => None,
-        })
-        .collect();
-
     // Body: state declarations, then lifecycle hooks (effects / on-mount /
     // on-cleanup / derived), then prelude. Lifecycle hooks are what load data
     // — e.g. `on mount: { total = health_event_count() }` becomes a
@@ -1734,9 +2243,9 @@ pub fn emit_rn_component(
     out.push_str(&emit_prelude(&rc.members));
 
     // View
-    let view_root = match &rc.view {
-        Some(v) => v,
-        None => {
+    let (view_root, rn_root) = match (&rc.view, rn_root_opt) {
+        (Some(v), Some(rn)) => (v, rn),
+        _ => {
             diagnostics.push(WebIrDiagnostic {
                 code: "vox/codegen/rn-missing-view".to_string(),
                 message: format!(
@@ -1751,14 +2260,6 @@ pub fn emit_rn_component(
         }
     };
 
-    let mut dyn_styles: BTreeMap<String, String> = BTreeMap::new();
-    let rn_root = hir_view_child_to_rn(
-        view_root,
-        &state_names,
-        endpoint_params,
-        diagnostics,
-        &mut dyn_styles,
-    );
     let mut used_styles = std::collections::BTreeSet::new();
     collect_used_styles(&rn_root, &mut used_styles);
 
@@ -2082,6 +2583,7 @@ component Card() {
             rc,
             &HashSet::new(),
             &HashSet::new(),
+            &HashMap::new(),
             &HashMap::new(),
             &HashSet::new(),
             &[],

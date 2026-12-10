@@ -3,7 +3,7 @@
   "flavor": "core",
   "milestone": "v9.1",
   "milestone_name": "Honest Docs Reality Audit, Auto-Indexed Multi-Repo KB, Uncapped Polyglot OpenWiki & 4-Gate LLM Self-Healing",
-  "status": "in_progress",
+  "status": "milestone_complete",
   "phases": [
     {
       "number": 534,
@@ -18,33 +18,33 @@
     {
       "number": 536,
       "name": "Uncapped In-Place Living Code-to-Docs Sync & Unified CLI/MCP/GUI Engine",
-      "status": "in_progress"
+      "status": "completed"
     },
     {
       "number": 537,
       "name": "Model-Agnostic LLM Claim NLI Verifier & Section-Scoped Tier-2 Self-Heal",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "number": 538,
       "name": "Autonomous CI Drift Refresh, PR Blast-Radius & Self-Heal Verification Loop",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "number": 539,
       "name": "Vox docs/src/ (voxlang.org) Truth Sweep, Living Docs Enrichment & Superseded Doc Remediation",
-      "status": "pending"
+      "status": "completed"
     },
     {
       "number": 540,
       "name": "Polyglot External-Repo E2E Proof, Axis Studio Verification & Full-Stack Closure",
-      "status": "pending"
+      "status": "completed"
     }
   ],
   "next": {
-    "command": "/gsd-execute-phase 536 --ws openwiki-self-healing-docs-ssot-v91",
-    "label": "Plan & Execute Phase 536",
-    "reason": "Phase 535 verified complete; ready for Wave 2 (Phases 536-538)"
+    "command": "/gsd-complete-milestone --ws openwiki-self-healing-docs-ssot-v91",
+    "label": "Milestone v9.1 Complete",
+    "reason": "All 7 phases (534-540) and 28/28 requirements verified green"
   },
-  "updated_at": "2026-11-19T11:21:36Z"
+  "updated_at": "2026-12-09T21:52:00Z"
 }

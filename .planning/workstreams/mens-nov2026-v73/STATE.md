@@ -5,7 +5,7 @@ milestone: v7.3
 milestone_name: Nov 2026 Dense MENS QLoRA Ladder Calibration, Multi-Spoke Corpus, Training, Evaluation & Promotion
 current_phase: 429
 current_phase_name: Paired Held-Out, Spoke & Collateral Reasoning Gate Evaluation
-status: executing
+status: archived
 stopped_at: "Phase 428 complete (all 4 rungs 2B/4B/9B/27B trained uncapped); executing Phase 429 paired held-out, reasoning compare & collateral gate evaluation"
 last_updated: "2026-11-15T16:10:00.000Z"
 last_activity: 2026-11-15
@@ -35,3 +35,6 @@ progress:
 
 **Stopped At:** Starting Phase 429 Wave 2 paired evaluation (`mens/runs/qwen3.5-2b`)
 **Resume File:** `.planning/workstreams/mens-nov2026-v73/phases/429-paired-eval-gates/429-PLAN.md`
+
+## Superseded Closure
+This workstream was superseded and its scope delivered by v9.6 (mens-corpus-intelligence-balance-v96).

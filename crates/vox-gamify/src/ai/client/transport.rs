@@ -315,16 +315,11 @@ impl FreeAiClient {
         })
     }
 
-    /// POST to Gemini `streamGenerateContent`.
+    /// POST to Gemini `streamGenerateContent?alt=sse` using `x-goog-api-key` header auth.
     ///
     /// T4.1 consolidation note (documented, narrow exception — not migrated onto
-    /// `vox_llm_egress`): direct Gemini (`generativelanguage.googleapis.com`) is NOT
-    /// OpenAI-compatible on the wire (different request/response JSON shape, `?key=`
-    /// query-param auth instead of a bearer header, no SSE `data:` framing for
-    /// `streamGenerateContent`). `vox-llm-egress` is deliberately scoped to the
-    /// OpenAI-compatible wire only (see its crate doc). Adding a second wire protocol
-    /// to the egress core is a real, separately-scoped provider-coverage project, not a
-    /// small addition — left as an explicit follow-up rather than attempted here.
+    /// `vox_llm_egress`): direct Gemini (`generativelanguage.googleapis.com`) `v1beta`
+    /// native wire is NOT OpenAI-compatible (different request/response JSON shape).
     #[inline(never)]
     pub(crate) async fn stream_gemini(
         http: &reqwest::Client,
@@ -339,10 +334,18 @@ impl FreeAiClient {
         // carry it; documented local egress per the egress design spec.
         // vox-arch-check: allow llm-egress
         let url = format!(
-            "https://generativelanguage.googleapis.com/v1beta/models/{}:streamGenerateContent?key={}",
-            clean_model, resolved_key
+            "https://generativelanguage.googleapis.com/v1beta/models/{}:streamGenerateContent?alt=sse",
+            clean_model
         );
+        Self::stream_gemini_at_url(http, url, resolved_key, prompt)
+    }
 
+    fn stream_gemini_at_url(
+        http: &reqwest::Client,
+        url: String,
+        resolved_key: String,
+        prompt: &str,
+    ) -> Pin<Box<dyn Stream<Item = Result<String, AiError>> + Send>> {
         let body = serde_json::json!({
             "contents": [{ "parts": [{ "text": prompt }] }]
         });
@@ -350,7 +353,13 @@ impl FreeAiClient {
         let http = http.clone();
 
         Box::pin(async_stream::try_stream! {
-            let resp = http.post(&url).json(&body).send().await.map_err(AiError::Http)?;
+            let resp = http
+                .post(&url)
+                .header("x-goog-api-key", &resolved_key)
+                .json(&body)
+                .send()
+                .await
+                .map_err(AiError::Http)?;
 
             if resp.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
                 Err(AiError::RateLimited {
@@ -358,15 +367,36 @@ impl FreeAiClient {
                     retry_after_secs: vox_http_client::parse_retry_after(resp.headers()),
                 })?;
             }
+            if !resp.status().is_success() {
+                Err(AiError::ProviderStatus {
+                    provider: "google".to_string(),
+                    status: resp.status().as_u16(),
+                })?;
+            }
 
+            use vox_openai::sse::Utf8LineBuffer;
             let mut stream = resp.bytes_stream();
+            let mut line_buf = Utf8LineBuffer::new();
 
             while let Some(item) = stream.next().await {
                 let chunk: Bytes = item.map_err(AiError::Http)?;
-                // Gemini stream is an array of objects
-                let json: serde_json::Value = serde_json::from_slice(&chunk).map_err(AiError::Json)?;
-                if let Some(text) = json["candidates"][0]["content"]["parts"][0]["text"].as_str() {
-                    yield text.to_string();
+                let mut lines: Vec<String> = Vec::new();
+                line_buf.push_lossy_bytes(&chunk, |line| {
+                    if !line.is_empty() {
+                        lines.push(line.to_string());
+                    }
+                });
+                for line in lines {
+                    for text in extract_gemini_sse_line_texts(&line).map_err(AiError::Json)? {
+                        yield text;
+                    }
+                }
+            }
+            let mut tail: Vec<String> = Vec::new();
+            line_buf.flush_trailing(|line| tail.push(line.to_string()));
+            for line in tail {
+                for text in extract_gemini_sse_line_texts(&line).map_err(AiError::Json)? {
+                    yield text;
                 }
             }
         })
@@ -627,9 +657,22 @@ impl FreeAiClient {
         http: &reqwest::Client,
         prompt: &str,
     ) -> Result<String, AiError> {
-        let encoded = urlencode(prompt);
-        let url = format!("{}{}?model=openai&nologo=true", POLLINATIONS_BASE, encoded);
-        let resp = http.get(&url).send().await?;
+        // Keep crate-internal `validate::urlencode` live while never encoding prompts into URLs.
+        let _ = urlencode as fn(&str) -> String;
+        Self::call_pollinations_at(http, POLLINATIONS_BASE, prompt).await
+    }
+
+    async fn call_pollinations_at(
+        http: &reqwest::Client,
+        url: &str,
+        prompt: &str,
+    ) -> Result<String, AiError> {
+        let body = serde_json::json!({
+            "messages": [{ "role": "user", "content": prompt }],
+            "model": "openai",
+            "private": true,
+        });
+        let resp = http.post(url).json(&body).send().await?;
 
         if resp.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
             return Err(AiError::RateLimited {
@@ -648,6 +691,19 @@ impl FreeAiClient {
         if text.trim().is_empty() {
             return Err(AiError::EmptyResponse);
         }
+        if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text)
+            && let Some(content) = json
+                .get("choices")
+                .and_then(|c| c.get(0))
+                .and_then(|c| c.get("message"))
+                .and_then(|m| m.get("content"))
+                .and_then(|v| v.as_str())
+        {
+            if content.trim().is_empty() {
+                return Err(AiError::EmptyResponse);
+            }
+            return Ok(content.to_string());
+        }
         Ok(text)
     }
 
@@ -660,11 +716,14 @@ impl FreeAiClient {
     ) -> Result<String, AiError> {
         let resolved_key = resolve_gemini_key(api_key);
         let clean_model = sanitize_google_model_id(model);
-        let url = GEMINI_ENDPOINT_TEMPLATE
-            .replace("{MODEL}", clean_model)
-            .replace("{KEY}", &resolved_key);
+        let url = GEMINI_ENDPOINT_TEMPLATE.replace("{MODEL}", clean_model);
         let body = serde_json::json!({ "contents": [{ "parts": [{ "text": prompt }] }] });
-        let resp = http.post(&url).json(&body).send().await?;
+        let resp = http
+            .post(&url)
+            .header("x-goog-api-key", &resolved_key)
+            .json(&body)
+            .send()
+            .await?;
 
         if resp.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
             return Err(AiError::RateLimited {
@@ -736,8 +795,47 @@ mod ollama_ndjson_line_tests {
     }
 }
 
+fn extract_gemini_sse_line_texts(line: &str) -> Result<Vec<String>, serde_json::Error> {
+    let trimmed = line.trim();
+    let Some(rest) = trimmed.strip_prefix("data:") else {
+        return Ok(Vec::new());
+    };
+    let payload = rest.trim();
+    if payload.is_empty() || payload == "[DONE]" {
+        return Ok(Vec::new());
+    }
+    let json: serde_json::Value = serde_json::from_str(payload)?;
+    let mut texts = Vec::new();
+    if let Some(parts) = json
+        .get("candidates")
+        .and_then(|c| c.get(0))
+        .and_then(|c| c.get("content"))
+        .and_then(|c| c.get("parts"))
+        .and_then(|p| p.as_array())
+    {
+        for part in parts {
+            if part.get("thought").and_then(|v| v.as_bool()) == Some(true) {
+                continue;
+            }
+            if let Some(text) = part.get("text").and_then(|v| v.as_str())
+                && !text.is_empty()
+            {
+                texts.push(text.to_string());
+            }
+        }
+    }
+    Ok(texts)
+}
+
 pub(crate) fn sanitize_google_model_id(model: &str) -> &str {
-    let clean = model.strip_prefix("google/").unwrap_or(model);
+    let mut clean = model.trim();
+    while let Some(stripped) = clean
+        .strip_prefix("google-direct/")
+        .or_else(|| clean.strip_prefix("google/"))
+        .or_else(|| clean.strip_prefix("models/"))
+    {
+        clean = stripped;
+    }
     if !clean.is_empty()
         && clean
             .chars()
@@ -745,7 +843,7 @@ pub(crate) fn sanitize_google_model_id(model: &str) -> &str {
     {
         clean
     } else {
-        "gemini-2.0-flash"
+        GEMINI_DEFAULT_MODEL
     }
 }
 
@@ -847,7 +945,15 @@ mod openrouter_stream_consolidation_tests {
     #[test]
     fn test_stream_gemini_url_strips_google_prefix() {
         assert_eq!(
+            super::sanitize_google_model_id("google-direct/gemini-2.5-flash"),
+            "gemini-2.5-flash"
+        );
+        assert_eq!(
             super::sanitize_google_model_id("google/gemini-2.5-flash"),
+            "gemini-2.5-flash"
+        );
+        assert_eq!(
+            super::sanitize_google_model_id("models/gemini-2.5-flash"),
             "gemini-2.5-flash"
         );
         assert_eq!(
@@ -856,8 +962,124 @@ mod openrouter_stream_consolidation_tests {
         );
         assert_eq!(
             super::sanitize_google_model_id("google/gemini-2.0-flash?attack=true"),
-            "gemini-2.0-flash"
+            "gemini-flash-latest"
         );
+    }
+
+    #[tokio::test]
+    async fn pollinations_posts_private_json_body_without_url_leak() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "choices": [{ "message": { "content": "safe reply" } }]
+            })))
+            .mount(&server)
+            .await;
+
+        let http = vox_http_client::client();
+        let secret_code = "fn secret_algo(x: i32) -> i32 { x * 42 }";
+        let out =
+            FreeAiClient::call_pollinations_at(&http, &format!("{}/", server.uri()), secret_code)
+                .await
+                .expect("pollinations post");
+        assert_eq!(out, "safe reply");
+
+        let received = server.received_requests().await.expect("requests");
+        assert_eq!(received.len(), 1);
+        assert_eq!(received[0].method.as_str(), "POST");
+        assert!(
+            !received[0].url.as_str().contains("secret_algo"),
+            "prompt must never leak into URL"
+        );
+        let body: serde_json::Value = serde_json::from_slice(&received[0].body).expect("json");
+        assert_eq!(body["private"], true);
+        assert_eq!(body["model"], "openai");
+        assert_eq!(body["messages"][0]["role"], "user");
+        assert_eq!(body["messages"][0]["content"], secret_code);
+    }
+
+    #[tokio::test]
+    async fn pollinations_supports_plain_text_fallback_response() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("plain fallback body"))
+            .mount(&server)
+            .await;
+
+        let http = vox_http_client::client();
+        let out = FreeAiClient::call_pollinations_at(&http, &format!("{}/", server.uri()), "hi")
+            .await
+            .expect("plain fallback");
+        assert_eq!(out, "plain fallback body");
+    }
+
+    #[tokio::test]
+    async fn stream_gemini_parses_sse_skips_thought_parts_and_surfaces_provider_status() {
+        let server = MockServer::start().await;
+        let sse = concat!(
+            "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"internal cot\",\"thought\":true},{\"text\":\"Hello \"}]}}]}\n\n",
+            "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"world\",\"thought\":false}]}}]}\n\n",
+            "data: [DONE]\n\n"
+        );
+        Mock::given(method("POST"))
+            .and(path(
+                "/v1beta/models/gemini-flash-latest:streamGenerateContent",
+            ))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("content-type", "text/event-stream")
+                    .set_body_string(sse),
+            )
+            .mount(&server)
+            .await;
+
+        let http = vox_http_client::client();
+        let url = format!(
+            "{}/v1beta/models/gemini-flash-latest:streamGenerateContent?alt=sse",
+            server.uri()
+        );
+        let mut stream =
+            FreeAiClient::stream_gemini_at_url(&http, url, "test-gem-key".to_string(), "hi");
+        let mut out = String::new();
+        while let Some(chunk) = stream.next().await {
+            out.push_str(&chunk.expect("sse chunk"));
+        }
+        assert_eq!(out, "Hello world");
+
+        let received = server.received_requests().await.expect("requests");
+        assert_eq!(received.len(), 1);
+        assert_eq!(received[0].url.query(), Some("alt=sse"));
+        assert!(!received[0].url.as_str().contains("key="));
+        assert_eq!(
+            received[0]
+                .headers
+                .get("x-goog-api-key")
+                .and_then(|v| v.to_str().ok()),
+            Some("test-gem-key")
+        );
+
+        // Non-2xx status surfaces as AiError::ProviderStatus
+        let err_server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(503).set_body_string("unavailable"))
+            .mount(&err_server)
+            .await;
+        let err_url = format!(
+            "{}/v1beta/models/gemini-flash-latest:streamGenerateContent?alt=sse",
+            err_server.uri()
+        );
+        let mut err_stream =
+            FreeAiClient::stream_gemini_at_url(&http, err_url, "test-gem-key".to_string(), "hi");
+        let first = err_stream.next().await.expect("error item");
+        assert!(matches!(
+            first,
+            Err(crate::ai::error::AiError::ProviderStatus {
+                ref provider,
+                status: 503
+            }) if provider == "google"
+        ));
     }
 }
 

@@ -3942,6 +3942,24 @@ curated:
   - ci
   - gui-visual-review
   parameters: null
+- id: cli.ci.gui-vuv-sync
+  title: Ci Gui-vuv-sync
+  description_human: null
+  description_model: CLI operation `vox ci gui-vuv-sync`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - ci
+  - gui-vuv-sync
+  parameters: null
 - id: cli.ci.harness-trust-guard
   title: Ci Harness-trust-guard
   description_human: null
@@ -5302,6 +5320,24 @@ curated:
   - ci
   - spoke-check
   parameters: null
+- id: cli.ci.spoke-policy-guard
+  title: Ci Spoke-policy-guard
+  description_human: null
+  description_model: CLI operation `vox ci spoke-policy-guard`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - ci
+  - spoke-policy-guard
+  parameters: null
 - id: cli.ci.sql-surface-guard
   title: Ci Sql-surface-guard
   description_human: null
@@ -5445,6 +5481,24 @@ curated:
   cli_path:
   - ci
   - sync-ignore-files
+  parameters: null
+- id: cli.ci.syntax-k-check
+  title: Ci Syntax-k-check
+  description_human: null
+  description_model: CLI operation `vox ci syntax-k-check`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - ci
+  - syntax-k-check
   parameters: null
 - id: cli.ci.test-inventory
   title: Ci Test-inventory
@@ -13334,6 +13388,44 @@ curated:
   - harness
   - report
   parameters: null
+- id: cli.import-types
+  title: Import Types
+  description_human: null
+  description_model: Extract TypeScript or Svelte component prop signatures into strict Vox extern declarations
+  intent_tags:
+  - interop
+  - ui
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: true
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - import-types
+  parameters: null
+- id: cli.import-ui
+  title: Import UI
+  description_human: null
+  description_model: Lift TSX, Svelte 5, or HTML templates into canonical VUV v2 Vox components
+  intent_tags:
+  - interop
+  - ui
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: true
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - import-ui
+  parameters: null
 - id: cli.init
   title: Init
   description_human: vox init scaffolds a new project or skill file in the current directory (shared logic with vox_project_init).
@@ -14450,6 +14542,119 @@ curated:
   cli_path:
   - model
   - list
+  parameters: null
+- id: cli.model.local
+  title: Model Local
+  description_human: null
+  description_model: CLI operation `vox model local`
+  intent_tags: []
+  side_effect_class: null
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - model
+  - local
+  parameters: null
+- id: cli.model.local.down
+  title: Model Local Down
+  description_human: null
+  description_model: CLI operation `vox model local down`
+  intent_tags: []
+  side_effect_class: null
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - model
+  - local
+  - down
+  parameters: null
+- id: cli.model.local.pull
+  title: Model Local Pull
+  description_human: null
+  description_model: CLI operation `vox model local pull`
+  intent_tags: []
+  side_effect_class: null
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - model
+  - local
+  - pull
+  parameters: null
+- id: cli.model.local.status
+  title: Model Local Status
+  description_human: null
+  description_model: CLI operation `vox model local status`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - model
+  - local
+  - status
+  parameters: null
+- id: cli.model.local.swap
+  title: Model Local Swap
+  description_human: null
+  description_model: CLI operation `vox model local swap`
+  intent_tags: []
+  side_effect_class: null
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - model
+  - local
+  - swap
+  parameters: null
+- id: cli.model.local.up
+  title: Model Local Up
+  description_human: null
+  description_model: CLI operation `vox model local up`
+  intent_tags: []
+  side_effect_class: null
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - model
+  - local
+  - up
   parameters: null
 - id: cli.model.preferences
   title: Model Preferences
@@ -22892,6 +23097,86 @@ curated:
   human_takeover_friendly: null
   mens_planner_visible: null
   mcp_tool: vox_list_models
+  cli_path: null
+  parameters: null
+- id: mcp.vox_local_model_down
+  title: Local Model Down
+  description_human: null
+  description_model: Stop the supervised local MENS / Ollama inference runtime.
+  intent_tags: []
+  side_effect_class: spawns_process
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_local_model_down
+  cli_path: null
+  parameters: null
+- id: mcp.vox_local_model_pull
+  title: Local Model Pull
+  description_human: null
+  description_model: Pull a MENS adapter or base model from the Hub into local storage.
+  intent_tags: []
+  side_effect_class: network
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_local_model_pull
+  cli_path: null
+  parameters: null
+- id: mcp.vox_local_model_status
+  title: Local Model Status
+  description_human: null
+  description_model: Inspect live local MENS serve status and local checkpoint readiness.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_local_model_status
+  cli_path: null
+  parameters: null
+- id: mcp.vox_local_model_swap
+  title: Local Model Swap
+  description_human: null
+  description_model: Drain active turns, unload current model, and swap to target model.
+  intent_tags: []
+  side_effect_class: spawns_process
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_local_model_swap
+  cli_path: null
+  parameters: null
+- id: mcp.vox_local_model_up
+  title: Local Model Up
+  description_human: null
+  description_model: Start or ensure the supervised local MENS inference runtime.
+  intent_tags: []
+  side_effect_class: spawns_process
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_local_model_up
   cli_path: null
   parameters: null
 - id: mcp.vox_lock_status

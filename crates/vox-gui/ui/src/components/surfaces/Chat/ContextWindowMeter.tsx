@@ -45,15 +45,15 @@ function getZone(pct: number): Zone {
 }
 
 const ZONE_FILL: Record<Zone, string> = {
-  safe:   'bg-[oklch(0.7_0.15_140)]',
-  warn:   'bg-[oklch(0.75_0.15_60)]',
-  danger: 'bg-[oklch(0.65_0.2_25)]',
+  safe:   'bg-(--color-status-pass)',
+  warn:   'bg-(--color-status-warn)',
+  danger: 'bg-(--color-status-fail)',
 };
 
 const ZONE_TEXT: Record<Zone, string> = {
-  safe:   'text-[oklch(0.7_0.15_140)]',
-  warn:   'text-[oklch(0.75_0.15_60)]',
-  danger: 'text-[oklch(0.65_0.2_25)]',
+  safe:   'text-(--color-status-pass) font-semibold',
+  warn:   'text-(--color-status-warn) font-semibold',
+  danger: 'text-(--color-status-fail) font-semibold',
 };
 
 /** Color-coded token usage progress bar for the ChatExecutionRail. */
@@ -169,7 +169,7 @@ export function ContextWindowMeter({
             <span
               data-testid="context-meter-kv-cache"
               title="Empirical prompt cache / reclaimed token rate"
-              className="rounded border border-border-subtle bg-overlay-subtle px-1 py-0.2 font-mono text-[11px] text-brass"
+              className="rounded border border-border-subtle bg-overlay-subtle px-1 py-0.2 font-mono text-[11px] font-semibold text-accent-default"
             >
               {kvCacheHitPct}% cached
             </span>
@@ -268,8 +268,8 @@ export function ContextWindowMeter({
               onClick={() => handleSliceToggle(s.key)}
               className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 font-mono text-[11px] transition-colors ${
                 isSelected
-                  ? 'border-brass/60 bg-brass/20 text-brass'
-                  : 'border-border-subtle bg-overlay-subtle text-text-muted hover:text-text-secondary'
+                  ? 'border-brass/60 bg-brass/20 font-semibold text-text-primary'
+                  : 'border-border-subtle bg-overlay-subtle text-text-secondary hover:text-text-primary'
               }`}
             >
               <span>{s.shortLabel}</span>
@@ -284,7 +284,7 @@ export function ContextWindowMeter({
           data-testid="context-meter-slice-inspector"
           className="flex items-center justify-between gap-2 rounded-lg border border-brass/35 bg-brass/10 px-2 py-0.5 font-mono text-[11px] text-text-secondary"
         >
-          <span className="truncate text-brass">{activeSpec.fullLabel}</span>
+          <span className="truncate font-semibold text-text-primary">{activeSpec.fullLabel}</span>
           <span className="shrink-0 tabular-nums">
             {activeSpec.tokens.toLocaleString()} tok (
             {totalSliceTokens > 0 ? Math.round((activeSpec.tokens / totalSliceTokens) * 100) : 0}%)
@@ -295,8 +295,8 @@ export function ContextWindowMeter({
       {/* Strategy label / interactive cycle (sibling of role="meter" so axe nested-interactive is 0) */}
       <div className="flex flex-wrap items-center justify-between gap-1">
         {onStrategyChange ? (
-          <div className="flex items-center gap-1 min-w-0">
-            <div className="inline-flex rounded-lg border border-border-subtle bg-overlay-subtle p-0.5" role="group" aria-label="Select compaction strategy">
+          <div className="flex flex-wrap items-center gap-1 min-w-0 max-w-full">
+            <div className="flex flex-wrap rounded-lg border border-border-subtle bg-overlay-subtle p-0.5 max-w-full" role="group" aria-label="Select compaction strategy">
               {strategies.map((s) => (
                 <button
                   key={s}
@@ -306,8 +306,8 @@ export function ContextWindowMeter({
                   onClick={() => onStrategyChange(s)}
                   className={`whitespace-nowrap rounded-md px-1.5 py-0.5 font-mono text-[11px] transition ${
                     strategy === s
-                      ? 'bg-brass/20 text-brass'
-                      : 'text-text-muted hover:text-text-secondary'
+                      ? 'bg-brass/20 font-semibold text-text-primary'
+                      : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
                   {strategyLabels[s] ?? s}
@@ -325,7 +325,7 @@ export function ContextWindowMeter({
               data-testid="context-meter-clear-tools-btn"
               title="Surgically clear stale intermediate tool outputs while keeping user/assistant reasoning and recent tool outputs"
               onClick={onClearToolOutputs}
-              className="whitespace-nowrap rounded-lg border border-brass/30 bg-brass/10 px-1.5 py-0.5 font-mono text-[11px] text-brass transition hover:bg-brass/20"
+              className="whitespace-nowrap rounded-lg border border-brass/40 bg-brass/12 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-text-primary transition hover:bg-brass/20"
             >
               Clear Tools
               {reclaimedToolTokens && reclaimedToolTokens > 0

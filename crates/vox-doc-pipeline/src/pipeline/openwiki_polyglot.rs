@@ -1,7 +1,7 @@
 //! Repo-agnostic 5-layer Polyglot OpenWiki Synthesis and non-destructive OKF auto-fence merger
 //! (`WIKI-01`, `WIKI-02`).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -9,7 +9,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 
 use crate::claims::hasher::hash_normalized_code;
-use crate::pipeline::openwiki::{extract_deep_crate_symbols, parse_layers_toml};
+use crate::pipeline::openwiki::parse_layers_toml;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PolyglotModuleRecord {
@@ -43,6 +43,8 @@ pub struct PolyglotWikiSnapshot {
     pub schemas: Vec<PolyglotSymbolAnchor>,
     pub gui_surfaces: Vec<PolyglotSymbolAnchor>,
     pub workflows: Vec<PolyglotSymbolAnchor>,
+    pub cross_edge_count: usize,
+    pub leiden_communities: HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -546,28 +548,7 @@ pub fn extract_polyglot_wiki_snapshot(repo_root: &Path) -> PolyglotWikiSnapshot 
             "rs" => {
                 stacks.insert("Rust/Cargo".to_string());
                 if !rel.contains("/tests/") {
-                    for sym in extract_deep_crate_symbols(&content, &rel) {
-                        let anchor = PolyglotSymbolAnchor {
-                            layer: if sym.kind == "struct" || sym.kind == "enum" {
-                                3
-                            } else {
-                                2
-                            },
-                            kind: sym.kind.clone(),
-                            stack: "Rust/Cargo".to_string(),
-                            name: sym.name,
-                            signature: sym.signature,
-                            rel_path: rel.clone(),
-                            start_line: sym.start_line,
-                            end_line: sym.end_line,
-                            doc_summary: sym.doc_summary,
-                        };
-                        if anchor.layer == 3 {
-                            schemas.push(anchor);
-                        } else {
-                            interfaces.push(anchor);
-                        }
-                    }
+                    scan_rust_file_with_graph_reader(&content, &rel, &mut interfaces, &mut schemas);
                 }
                 scan_http_routes(
                     &content,
@@ -579,7 +560,7 @@ pub fn extract_polyglot_wiki_snapshot(repo_root: &Path) -> PolyglotWikiSnapshot 
             }
             "ts" | "tsx" | "js" | "jsx" => {
                 stacks.insert("TypeScript/Node".to_string());
-                scan_ts_file(
+                scan_ts_file_with_graph_reader(
                     &content,
                     &rel,
                     ext,
@@ -594,7 +575,7 @@ pub fn extract_polyglot_wiki_snapshot(repo_root: &Path) -> PolyglotWikiSnapshot 
             }
             "py" => {
                 stacks.insert("Python".to_string());
-                scan_py_file(
+                scan_py_file_with_graph_reader(
                     &content,
                     &rel,
                     &re_py_fn,
@@ -606,7 +587,7 @@ pub fn extract_polyglot_wiki_snapshot(repo_root: &Path) -> PolyglotWikiSnapshot 
             }
             "go" => {
                 stacks.insert("Go".to_string());
-                scan_go_file(
+                scan_go_file_with_graph_reader(
                     &content,
                     &rel,
                     &re_go_fn,
@@ -619,12 +600,12 @@ pub fn extract_polyglot_wiki_snapshot(repo_root: &Path) -> PolyglotWikiSnapshot 
             "sql" => {
                 stacks.insert("SQL".to_string());
                 let before = schemas.len();
-                scan_sql_file(&content, &rel, &re_sql, &mut schemas);
+                scan_sql_file_with_graph_reader(&content, &rel, &re_sql, &mut schemas);
                 annotate_sql_references(&content, &rel, &mut schemas[before..]);
             }
             "vox" => {
                 stacks.insert("Vox".to_string());
-                scan_vox_file(
+                scan_vox_file_with_graph_reader(
                     &content,
                     &rel,
                     &re_vox_wf,
@@ -656,6 +637,81 @@ pub fn extract_polyglot_wiki_snapshot(repo_root: &Path) -> PolyglotWikiSnapshot 
         });
     }
 
+    // Materialize Code <-> Doc <-> Decision cross-edges and Leiden communities
+    let mut all_extracted_nodes = Vec::new();
+    for anchor in interfaces
+        .iter()
+        .chain(schemas.iter())
+        .chain(gui_surfaces.iter())
+        .chain(workflows.iter())
+    {
+        all_extracted_nodes.push(vox_graph_reader::ast::ExtractedNode {
+            id: format!("{}::{}", anchor.rel_path, anchor.name),
+            label: anchor.name.clone(),
+            kind: anchor.kind.clone(),
+            start_line: Some(anchor.start_line),
+            end_line: Some(anchor.end_line),
+            signature: Some(anchor.signature.clone()),
+            doc_summary: if anchor.doc_summary.is_empty() {
+                None
+            } else {
+                Some(anchor.doc_summary.clone())
+            },
+        });
+    }
+
+    let mut doc_files = Vec::new();
+    let walker_docs = ignore::WalkBuilder::new(repo_root)
+        .hidden(false)
+        .git_ignore(true)
+        .git_global(false)
+        .git_exclude(false)
+        .parents(false)
+        .follow_links(false)
+        .filter_entry(|e| !is_ignored_dir_name(e.depth(), e.file_type(), e.file_name()))
+        .build();
+    for entry in walker_docs.flatten() {
+        if !entry.file_type().is_some_and(|t| t.is_file()) {
+            continue;
+        }
+        let p = entry.path();
+        if let Some(ext) = p.extension().and_then(|e| e.to_str()) {
+            if ext == "md" || ext == "mdx" {
+                let rel = p
+                    .strip_prefix(repo_root)
+                    .unwrap_or(p)
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                if !rel.starts_with(&pages_rel) && !rel.starts_with("docs/src/archive/") {
+                    if let Ok(c) = vox_bounded_fs::read_utf8_path_capped(p) {
+                        doc_files.push((rel, c));
+                    }
+                }
+            }
+        }
+    }
+
+    let cross_edges =
+        vox_graph_reader::polyglot::materialize_cross_edges(&all_extracted_nodes, &doc_files);
+    let cross_edge_count = cross_edges.len();
+
+    let cluster_nodes: Vec<vox_graph_reader::cluster::ClusterNode> = all_extracted_nodes
+        .iter()
+        .map(|n| vox_graph_reader::cluster::ClusterNode {
+            id: n.id.clone(),
+            label: n.label.clone(),
+        })
+        .collect();
+    let cluster_edges: Vec<vox_graph_reader::cluster::ClusterEdge> = cross_edges
+        .iter()
+        .map(|e| vox_graph_reader::cluster::ClusterEdge {
+            source: e.source.clone(),
+            target: e.target.clone(),
+        })
+        .collect();
+    let leiden_communities =
+        vox_graph_reader::cluster::cluster_nodes(&cluster_nodes, &cluster_edges);
+
     PolyglotWikiSnapshot {
         repo_name,
         detected_stacks: stacks.into_iter().collect(),
@@ -664,6 +720,8 @@ pub fn extract_polyglot_wiki_snapshot(repo_root: &Path) -> PolyglotWikiSnapshot 
         schemas,
         gui_surfaces,
         workflows,
+        cross_edge_count,
+        leiden_communities,
     }
 }
 
@@ -705,6 +763,474 @@ fn scan_http_routes(
                 doc_summary: format!("Route handler `{endpoint}`"),
             });
         }
+    }
+}
+
+fn refine_rust_decl_start_and_sig(
+    lines: &[&str],
+    raw_start: usize,
+    raw_end: usize,
+    fallback_sig: &str,
+) -> (usize, String) {
+    if lines.is_empty() || raw_start == 0 || raw_start > lines.len() {
+        return (raw_start.max(1), fallback_sig.to_string());
+    }
+    let end = raw_end.min(lines.len()).max(raw_start);
+    let mut idx = raw_start - 1;
+    let mut attr_bracket_depth: i32 = 0;
+    let mut in_block_comment = false;
+
+    while idx < end {
+        let trimmed = lines[idx].trim();
+        if in_block_comment {
+            if let Some(pos) = trimmed.find("*/") {
+                in_block_comment = false;
+                let after = trimmed[pos + 2..].trim();
+                if after.is_empty() || after.starts_with("//") {
+                    idx += 1;
+                    continue;
+                }
+            } else {
+                idx += 1;
+                continue;
+            }
+        }
+        if attr_bracket_depth > 0 {
+            for ch in trimmed.chars() {
+                if ch == '[' {
+                    attr_bracket_depth += 1;
+                } else if ch == ']' {
+                    attr_bracket_depth -= 1;
+                }
+            }
+            idx += 1;
+            continue;
+        }
+        if trimmed.is_empty() || trimmed.starts_with("//") {
+            idx += 1;
+            continue;
+        }
+        if trimmed.starts_with("/*") {
+            if !trimmed.contains("*/") {
+                in_block_comment = true;
+            }
+            idx += 1;
+            continue;
+        }
+        if trimmed.starts_with("#[") {
+            let mut depth = 0i32;
+            for ch in trimmed.chars() {
+                if ch == '[' {
+                    depth += 1;
+                } else if ch == ']' {
+                    depth -= 1;
+                }
+            }
+            if depth > 0 {
+                attr_bracket_depth = depth;
+            }
+            idx += 1;
+            continue;
+        }
+        break;
+    }
+
+    let decl_start = if idx < end { idx + 1 } else { raw_start };
+    let mut header_parts = Vec::new();
+    for line in &lines[decl_start - 1..end] {
+        let code_part = line.split("//").next().unwrap_or(line).trim();
+        if code_part.is_empty() {
+            continue;
+        }
+        if let Some(before_brace) = code_part.split_once('{').map(|(b, _)| b.trim()) {
+            if !before_brace.is_empty() {
+                header_parts.push(before_brace);
+            }
+            break;
+        }
+        if let Some(before_semi) = code_part.split_once(';').map(|(b, _)| b.trim()) {
+            if !before_semi.is_empty() {
+                header_parts.push(before_semi);
+            }
+            break;
+        }
+        header_parts.push(code_part);
+    }
+    let joined = header_parts
+        .join(" ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let sig = if joined.is_empty() {
+        fallback_sig.to_string()
+    } else {
+        joined
+    };
+    (decl_start, sig)
+}
+
+fn scan_rust_file_with_graph_reader(
+    content: &str,
+    rel: &str,
+    interfaces: &mut Vec<PolyglotSymbolAnchor>,
+    schemas: &mut Vec<PolyglotSymbolAnchor>,
+) {
+    let g = vox_graph_reader::ast::extract_ast_in_module(Path::new(rel), content, rel);
+    let lines: Vec<&str> = content.lines().collect();
+    let mut extracted_any = false;
+    for node in g.nodes {
+        if node.kind == "endpoint" {
+            continue;
+        }
+        let is_schema = node.kind == "struct" || node.kind == "enum" || node.kind == "type";
+        let layer = if is_schema { 3 } else { 2 };
+        let raw_start = node.start_line.unwrap_or(1);
+        let end = node.end_line.unwrap_or(raw_start);
+        let fallback_sig = node.signature.clone().unwrap_or_else(|| node.label.clone());
+        let (start, sig) = refine_rust_decl_start_and_sig(&lines, raw_start, end, &fallback_sig);
+        let doc = node.doc_summary.clone().unwrap_or_default();
+        let anchor = PolyglotSymbolAnchor {
+            layer,
+            kind: node.kind.clone(),
+            stack: "Rust/Cargo".to_string(),
+            name: node.label.clone(),
+            signature: sig,
+            rel_path: rel.to_string(),
+            start_line: start,
+            end_line: end,
+            doc_summary: doc,
+        };
+        if layer == 3 {
+            schemas.push(anchor);
+        } else {
+            interfaces.push(anchor);
+        }
+        extracted_any = true;
+    }
+
+    if !extracted_any {
+        for sym in crate::pipeline::openwiki::extract_deep_crate_symbols(content, rel) {
+            let anchor = PolyglotSymbolAnchor {
+                layer: if sym.kind == "struct" || sym.kind == "enum" {
+                    3
+                } else {
+                    2
+                },
+                kind: sym.kind.clone(),
+                stack: "Rust/Cargo".to_string(),
+                name: sym.name,
+                signature: sym.signature,
+                rel_path: rel.to_string(),
+                start_line: sym.start_line,
+                end_line: sym.end_line,
+                doc_summary: sym.doc_summary,
+            };
+            if anchor.layer == 3 {
+                schemas.push(anchor);
+            } else {
+                interfaces.push(anchor);
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn scan_ts_file_with_graph_reader(
+    content: &str,
+    rel: &str,
+    ext: &str,
+    re_iface: &Option<Regex>,
+    re_fn: &Option<Regex>,
+    re_comp: &Option<Regex>,
+    re_route: &Option<Regex>,
+    interfaces: &mut Vec<PolyglotSymbolAnchor>,
+    schemas: &mut Vec<PolyglotSymbolAnchor>,
+    gui_surfaces: &mut Vec<PolyglotSymbolAnchor>,
+) {
+    let g = vox_graph_reader::ast::extract_ast_in_module(Path::new(rel), content, rel);
+    let is_ui =
+        ext == "tsx" || ext == "jsx" || rel.contains("/components/") || rel.contains("/pages/");
+    let mut extracted_any = false;
+    for node in g.nodes {
+        if node.kind == "endpoint" {
+            continue;
+        }
+        let start = node.start_line.unwrap_or(1);
+        let end = node.end_line.unwrap_or(start);
+        let sig = node.signature.clone().unwrap_or_else(|| node.label.clone());
+        let doc = node.doc_summary.clone().unwrap_or_default();
+        let (layer, kind) = match node.kind.as_str() {
+            "trait" | "type" => (3u8, "type".to_string()),
+            "struct" => (3u8, "type".to_string()),
+            "fn" | "method" => {
+                let first_upper = node
+                    .label
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_ascii_uppercase());
+                if is_ui && first_upper {
+                    (4u8, "component".to_string())
+                } else {
+                    (2u8, "function".to_string())
+                }
+            }
+            _ => {
+                let first_upper = node
+                    .label
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_ascii_uppercase());
+                if is_ui && first_upper {
+                    (4u8, "component".to_string())
+                } else {
+                    (2u8, node.kind.clone())
+                }
+            }
+        };
+
+        let anchor = PolyglotSymbolAnchor {
+            layer,
+            kind,
+            stack: "TypeScript/Node".to_string(),
+            name: node.label.clone(),
+            signature: sig,
+            rel_path: rel.to_string(),
+            start_line: start,
+            end_line: end,
+            doc_summary: if layer == 4 && doc.is_empty() {
+                "UI surface or React component".to_string()
+            } else {
+                doc
+            },
+        };
+        match layer {
+            3 => schemas.push(anchor),
+            4 => gui_surfaces.push(anchor),
+            _ => interfaces.push(anchor),
+        }
+        extracted_any = true;
+    }
+
+    if !extracted_any {
+        scan_ts_file(
+            content,
+            rel,
+            ext,
+            re_iface,
+            re_fn,
+            re_comp,
+            re_route,
+            interfaces,
+            schemas,
+            gui_surfaces,
+        );
+    } else {
+        scan_http_routes(content, rel, "TypeScript/Node", re_route, interfaces);
+    }
+}
+
+fn scan_py_file_with_graph_reader(
+    content: &str,
+    rel: &str,
+    re_fn: &Option<Regex>,
+    re_cls: &Option<Regex>,
+    re_route: &Option<Regex>,
+    interfaces: &mut Vec<PolyglotSymbolAnchor>,
+    schemas: &mut Vec<PolyglotSymbolAnchor>,
+) {
+    let g = vox_graph_reader::ast::extract_ast_in_module(Path::new(rel), content, rel);
+    let mut extracted_any = false;
+    for node in g.nodes {
+        if node.kind == "endpoint" {
+            continue;
+        }
+        let start = node.start_line.unwrap_or(1);
+        let end = node.end_line.unwrap_or(start);
+        let sig = node.signature.clone().unwrap_or_else(|| node.label.clone());
+        let doc = node.doc_summary.clone().unwrap_or_default();
+        let (layer, kind) = match node.kind.as_str() {
+            "struct" => (3u8, "class".to_string()),
+            "method" => (2u8, "method".to_string()),
+            "fn" => (2u8, "function".to_string()),
+            _ => (2u8, node.kind.clone()),
+        };
+        let anchor = PolyglotSymbolAnchor {
+            layer,
+            kind,
+            stack: "Python".to_string(),
+            name: node.label.clone(),
+            signature: sig,
+            rel_path: rel.to_string(),
+            start_line: start,
+            end_line: end,
+            doc_summary: doc,
+        };
+        if layer == 3 {
+            schemas.push(anchor);
+        } else {
+            interfaces.push(anchor);
+        }
+        extracted_any = true;
+    }
+
+    if !extracted_any {
+        scan_py_file(content, rel, re_fn, re_cls, re_route, interfaces, schemas);
+    } else {
+        scan_http_routes(content, rel, "Python", re_route, interfaces);
+    }
+}
+
+fn scan_go_file_with_graph_reader(
+    content: &str,
+    rel: &str,
+    re_fn: &Option<Regex>,
+    re_struct: &Option<Regex>,
+    re_route: &Option<Regex>,
+    interfaces: &mut Vec<PolyglotSymbolAnchor>,
+    schemas: &mut Vec<PolyglotSymbolAnchor>,
+) {
+    let g = vox_graph_reader::ast::extract_ast_in_module(Path::new(rel), content, rel);
+    let mut extracted_any = false;
+    for node in g.nodes {
+        if node.kind == "endpoint" || node.kind == "go-package" {
+            continue;
+        }
+        let start = node.start_line.unwrap_or(1);
+        let end = node.end_line.unwrap_or(start);
+        let sig = node.signature.clone().unwrap_or_else(|| node.label.clone());
+        let doc = node.doc_summary.clone().unwrap_or_default();
+        let (layer, kind) = match node.kind.as_str() {
+            "struct" | "trait" | "type" => (3u8, node.kind.clone()),
+            "fn" | "method" => (2u8, "func".to_string()),
+            _ => (2u8, node.kind.clone()),
+        };
+        let anchor = PolyglotSymbolAnchor {
+            layer,
+            kind,
+            stack: "Go".to_string(),
+            name: node.label.clone(),
+            signature: sig,
+            rel_path: rel.to_string(),
+            start_line: start,
+            end_line: end,
+            doc_summary: doc,
+        };
+        if layer == 3 {
+            schemas.push(anchor);
+        } else {
+            interfaces.push(anchor);
+        }
+        extracted_any = true;
+    }
+
+    if !extracted_any {
+        scan_go_file(
+            content, rel, re_fn, re_struct, re_route, interfaces, schemas,
+        );
+    } else {
+        scan_http_routes(content, rel, "Go", re_route, interfaces);
+    }
+}
+
+fn scan_sql_file_with_graph_reader(
+    content: &str,
+    rel: &str,
+    re_sql: &Option<Regex>,
+    schemas: &mut Vec<PolyglotSymbolAnchor>,
+) {
+    let g = vox_graph_reader::ast::extract_ast_in_module(Path::new(rel), content, rel);
+    let mut extracted_any = false;
+    for node in g.nodes {
+        if node.kind == "sql-table" {
+            let start = node.start_line.unwrap_or(1);
+            let end = node.end_line.unwrap_or(start);
+            let sig = node
+                .signature
+                .clone()
+                .unwrap_or_else(|| format!("CREATE TABLE {}", node.label));
+            let doc = node
+                .doc_summary
+                .clone()
+                .unwrap_or_else(|| "SQL table DDL schema".to_string());
+            schemas.push(PolyglotSymbolAnchor {
+                layer: 3,
+                kind: "table".to_string(),
+                stack: "SQL".to_string(),
+                name: node.label.clone(),
+                signature: sig,
+                rel_path: rel.to_string(),
+                start_line: start,
+                end_line: end,
+                doc_summary: doc,
+            });
+            extracted_any = true;
+        }
+    }
+
+    if !extracted_any {
+        scan_sql_file(content, rel, re_sql, schemas);
+    }
+}
+
+fn scan_vox_file_with_graph_reader(
+    content: &str,
+    rel: &str,
+    re_vox: &Option<Regex>,
+    interfaces: &mut Vec<PolyglotSymbolAnchor>,
+    schemas: &mut Vec<PolyglotSymbolAnchor>,
+    gui_surfaces: &mut Vec<PolyglotSymbolAnchor>,
+    workflows: &mut Vec<PolyglotSymbolAnchor>,
+) {
+    let g = vox_graph_reader::ast::extract_ast_in_module(Path::new(rel), content, rel);
+    let mut extracted_any = false;
+    for node in g.nodes {
+        if node.kind == "endpoint" {
+            continue;
+        }
+        let start = node.start_line.unwrap_or(1);
+        let end = node.end_line.unwrap_or(start);
+        let sig = node.signature.clone().unwrap_or_else(|| node.label.clone());
+        let doc = node.doc_summary.clone().unwrap_or_default();
+        let (layer, kind) = match node.kind.as_str() {
+            "table" | "type" | "struct" | "enum" => (3u8, node.kind.clone()),
+            "component" | "page" | "form" | "routes" => (4u8, "vox_surface".to_string()),
+            "workflow" | "actor" | "activity" | "state_machine" => (5u8, node.kind.clone()),
+            _ => (2u8, node.kind.clone()),
+        };
+        let anchor = PolyglotSymbolAnchor {
+            layer,
+            kind,
+            stack: "Vox".to_string(),
+            name: node.label.clone(),
+            signature: sig,
+            rel_path: rel.to_string(),
+            start_line: start,
+            end_line: end,
+            doc_summary: if layer == 4 && doc.is_empty() {
+                "Vox reactive UI component or route".to_string()
+            } else {
+                doc
+            },
+        };
+        match layer {
+            3 => schemas.push(anchor),
+            4 => gui_surfaces.push(anchor),
+            5 => workflows.push(anchor),
+            _ => interfaces.push(anchor),
+        }
+        extracted_any = true;
+    }
+
+    if !extracted_any {
+        scan_vox_file(
+            content,
+            rel,
+            re_vox,
+            interfaces,
+            schemas,
+            gui_surfaces,
+            workflows,
+        );
     }
 }
 
@@ -1186,15 +1712,21 @@ pub fn render_polyglot_openwiki_pages_at(
         ],
     )?;
 
+    let cross_edges_part = if snapshot.cross_edge_count > 0 {
+        format!(" · **Cross-Edges:** {}", snapshot.cross_edge_count)
+    } else {
+        String::new()
+    };
     let overview_region = format!(
-        "- **Repository:** `{}`\n- **Detected Stacks:** {}\n- **Modules:** {} · **Interfaces:** {} · **Schemas:** {} · **GUI Surfaces:** {} · **Workflows:** {}",
+        "- **Repository:** `{}`\n- **Detected Stacks:** {}\n- **Modules:** {} · **Interfaces:** {} · **Schemas:** {} · **GUI Surfaces:** {} · **Workflows:** {}{}",
         snapshot.repo_name,
         stacks_text,
         snapshot.modules.len(),
         snapshot.interfaces.len(),
         snapshot.schemas.len(),
         snapshot.gui_surfaces.len(),
-        snapshot.workflows.len()
+        snapshot.workflows.len(),
+        cross_edges_part
     );
     let diagram_region = format!("```vox-diagram\n{hub_diagram}```");
     let layers_index_region = "\
@@ -1565,6 +2097,36 @@ pub fn openwiki_build(
             .map_err(|e| format!("failed to serialize OpenWiki manifest: {e}"))?;
         fs::write(&manifest_path, yaml_or_json)
             .map_err(|e| format!("failed to write {}: {e}", manifest_path.display()))?;
+    }
+
+    // Prune stale orphaned `<stem>/*.md` sub-pages when write is true
+    if write {
+        let managed_stems = [
+            "interfaces-and-apis",
+            "data-models-and-schemas",
+            "gui-surfaces-and-flows",
+            "workflows-and-runbooks",
+        ];
+        let valid_rel_paths: BTreeSet<&str> = pages.iter().map(|p| p.rel_path.as_str()).collect();
+
+        for stem in managed_stems {
+            let stem_dir = wiki_dir.join(stem);
+            if stem_dir.is_dir() {
+                if let Ok(entries) = fs::read_dir(&stem_dir) {
+                    for entry in entries.flatten() {
+                        let path = entry.path();
+                        if path.is_file() && path.extension().and_then(|e| e.to_str()) == Some("md")
+                        {
+                            let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                            let candidate_rel = format!("{stem}/{file_name}");
+                            if !valid_rel_paths.contains(candidate_rel.as_str()) {
+                                let _ = fs::remove_file(&path);
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     Ok(OpenWikiBuildReport {

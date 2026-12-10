@@ -12,7 +12,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::catalog::{AnthropicDirectCatalog, LiteLLMCatalog, ModelCatalog, OpenRouterCatalog};
+use crate::catalog::{
+    AnthropicDirectCatalog, GoogleDirectCatalog, LiteLLMCatalog, ModelCatalog, OpenRouterCatalog,
+};
 use crate::models::spec::PricingSource;
 use crate::orchestrator::Orchestrator;
 
@@ -117,7 +119,29 @@ async fn refresh_once(orch: &Arc<Orchestrator>) {
             }
         };
 
-    if openrouter_models.is_empty() && litellm_entries.is_empty() && anthropic_models.is_empty() {
+    let google_direct_models: Vec<crate::models::ModelSpec> =
+        match GoogleDirectCatalog::new().refresh().await {
+            Ok(mut models) => {
+                for m in &mut models {
+                    if m.pricing_source == PricingSource::Bootstrap {
+                        m.pricing_source = PricingSource::GoogleDirect;
+                    }
+                }
+                tracing::debug!(
+                    target: "vox.orchestrator.catalog_refresh",
+                    count = models.len(),
+                    "google direct catalog fetched"
+                );
+                models
+            }
+            Err(_) => vec![],
+        };
+
+    if openrouter_models.is_empty()
+        && litellm_entries.is_empty()
+        && anthropic_models.is_empty()
+        && google_direct_models.is_empty()
+    {
         tracing::debug!(
             target: "vox.orchestrator.catalog_refresh",
             "all sources empty; skipping registry update"
@@ -130,19 +154,27 @@ async fn refresh_once(orch: &Arc<Orchestrator>) {
     // ── 4. Apply to registry under write lock ─────────────────────────────────
     let total_registered = {
         let mut registry = orch.models.write().unwrap();
-        let count = openrouter_models.len() + anthropic_models.len();
+        let count = openrouter_models.len() + anthropic_models.len() + google_direct_models.len();
         for m in openrouter_models {
             registry.register(m);
         }
         for m in anthropic_models {
-            // Only register if the model isn't already in the registry from OpenRouter.
-            if registry.get(&m.id).is_none() {
+            if !registry.contains_exact_id(&m.id) {
+                registry.register(m);
+            }
+        }
+        for m in google_direct_models {
+            if !registry.contains_exact_id(&m.id) {
                 registry.register(m);
             }
         }
         if !litellm_entries.is_empty() {
             registry.apply_litellm_pricing(&litellm_entries);
         }
+        let ledger = crate::models::tombstone::ModelTombstoneLedgerV1::load_from_cache_path(
+            &crate::models::tombstone::ModelTombstoneLedgerV1::default_cache_path(),
+        );
+        registry.apply_tombstone_ledger(&ledger, unix_now());
         registry.apply_routing_reference();
         count
     };
@@ -238,6 +270,7 @@ pub struct UnifiedCatalogReport {
     pub mens_count: usize,
     pub litellm_count: usize,
     pub anthropic_count: usize,
+    pub google_direct_count: usize,
     pub total_written: usize,
     pub cache_path: std::path::PathBuf,
     pub new_discovery_ids: Vec<String>,
@@ -248,11 +281,17 @@ pub struct UnifiedCatalogReport {
 
 pub use crate::models::health::MODEL_CATALOG_LAST_REFRESH_KEY;
 
+async fn open_default_db_nonblocking() -> Option<vox_db::VoxDb> {
+    // drift-allow(timeout-literal): 250ms non-blocking open when trainer/daemon holds vox.db lock
+    tokio::time::timeout(Duration::from_millis(250), vox_db::VoxDb::open_default())
+        .await
+        .ok()
+        .and_then(Result::ok)
+}
+
 async fn persist_catalog_refresh_timestamp() {
     use std::time::{SystemTime, UNIX_EPOCH};
-    if let Ok(cfg) = vox_db::DbConfig::resolve_canonical()
-        && let Ok(db) = vox_db::VoxDb::connect(cfg).await
-    {
+    if let Some(db) = open_default_db_nonblocking().await {
         let now_secs = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -277,10 +316,8 @@ async fn persist_routing_health(health: &crate::models::health::RoutingHealth) {
             "model routing health violation"
         );
     }
-    if let (Ok(json), Ok(cfg)) = (
-        serde_json::to_string(health),
-        vox_db::DbConfig::resolve_canonical(),
-    ) && let Ok(db) = vox_db::VoxDb::connect(cfg).await
+    if let Ok(json) = serde_json::to_string(health)
+        && let Some(db) = open_default_db_nonblocking().await
     {
         let _ = db
             .set_user_preference("global", crate::models::health::ROUTING_HEALTH_KEY, &json)
@@ -400,17 +437,14 @@ pub async fn run_unified_catalog_refresh(_force: bool) -> anyhow::Result<Unified
         }
     }
 
-    let litellm_count;
-    match LiteLLMCatalog::new().fetch().await {
-        Ok(entries) => {
-            litellm_count = entries.len();
-            registry.apply_litellm_pricing(&entries);
-        }
+    let litellm_entries = match LiteLLMCatalog::new().fetch().await {
+        Ok(entries) => entries,
         Err(e) => {
-            litellm_count = 0;
             eprintln!("warn: LiteLLM fetch failed ({e}); cache costs not updated");
+            std::collections::HashMap::new()
         }
-    }
+    };
+    let litellm_count = litellm_entries.len();
 
     let mut anthropic_count = 0usize;
     if let Ok(mut models) = AnthropicDirectCatalog::new().refresh().await {
@@ -420,11 +454,58 @@ pub async fn run_unified_catalog_refresh(_force: bool) -> anyhow::Result<Unified
             }
         }
         anthropic_count = models.len();
+        let discovered: Vec<DiscoveredModel> = models
+            .iter()
+            .map(|m| DiscoveredModel {
+                id: m.id.clone(),
+                description: None,
+                max_context_tokens: Some(
+                    u32::try_from(m.capabilities.max_context).unwrap_or(u32::MAX),
+                ),
+            })
+            .collect();
+        new_discovery_ids.extend(diff_and_emit_discovery(
+            DiscoverySource::AnthropicDirect,
+            &prior_ids,
+            discovered,
+        ));
         for m in models {
-            if registry.get(&m.id).is_none() {
+            if !registry.contains_exact_id(&m.id) {
                 registry.register(m);
             }
         }
+    }
+
+    let mut google_direct_count = 0usize;
+    if let Ok(mut models) = GoogleDirectCatalog::new().refresh().await {
+        for m in &mut models {
+            if m.pricing_source == PricingSource::Bootstrap {
+                m.pricing_source = PricingSource::GoogleDirect;
+            }
+        }
+        google_direct_count = models.len();
+        let discovered: Vec<DiscoveredModel> = models
+            .iter()
+            .map(|m| DiscoveredModel {
+                id: m.id.clone(),
+                description: None,
+                max_context_tokens: Some(
+                    u32::try_from(m.capabilities.max_context).unwrap_or(u32::MAX),
+                ),
+            })
+            .collect();
+        new_discovery_ids.extend(diff_and_emit_discovery(
+            DiscoverySource::GoogleDirect,
+            &prior_ids,
+            discovered,
+        ));
+        for m in models {
+            registry.register(m);
+        }
+    }
+
+    if !litellm_entries.is_empty() {
+        registry.apply_litellm_pricing(&litellm_entries);
     }
 
     let (ollama_count, huggingface_count, mesh_count, mens_count) =
@@ -453,11 +534,15 @@ pub async fn run_unified_catalog_refresh(_force: bool) -> anyhow::Result<Unified
         ));
     }
 
+    let ledger = crate::models::tombstone::ModelTombstoneLedgerV1::load_from_cache_path(
+        &crate::models::tombstone::ModelTombstoneLedgerV1::default_cache_path(),
+    );
+    registry.apply_tombstone_ledger(&ledger, unix_now());
     registry.apply_routing_reference();
     let mut snapshot = registry.list_models();
     crate::catalog_classifier::classify_models(&mut snapshot).await;
 
-    if let Ok(db) = vox_db::VoxDb::open_default().await {
+    if let Some(db) = open_default_db_nonblocking().await {
         if let Ok(count) =
             crate::models::admission::ModelAdmissionFilter::promote_calibrated_models(
                 &db,
@@ -493,13 +578,13 @@ pub async fn run_unified_catalog_refresh(_force: bool) -> anyhow::Result<Unified
     // freshly-written snapshot + the scoreboard ids; best-effort (empty if no DB).
     let pending_eval_ids = {
         let scoreboard_ids: std::collections::HashSet<String> =
-            match vox_db::VoxDb::open_default().await {
-                Ok(db) => db
+            match open_default_db_nonblocking().await {
+                Some(db) => db
                     .get_model_scoreboard(7)
                     .await
                     .map(|rows| rows.into_iter().map(|r| r.model_id).collect())
                     .unwrap_or_default(),
-                Err(_) => std::collections::HashSet::new(),
+                None => std::collections::HashSet::new(),
             };
         let retired: std::collections::HashSet<String> = vox_config::load_model_pins_config()
             .map(|p| p.retired_ids.into_iter().collect())
@@ -519,6 +604,7 @@ pub async fn run_unified_catalog_refresh(_force: bool) -> anyhow::Result<Unified
         mens_count,
         litellm_count,
         anthropic_count,
+        google_direct_count,
         total_written,
         cache_path: cache_file,
         new_discovery_ids,

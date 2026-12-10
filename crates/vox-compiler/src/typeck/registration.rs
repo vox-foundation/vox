@@ -3,8 +3,11 @@ use crate::rust_interop_support::{
     RustInteropSemanticsState, RustInteropSupportClass, classify_rust_crate,
     is_template_managed_app_dependency, semantics_state_for_rust_crate,
 };
-use crate::typeck::diagnostics::Diagnostic;
-use crate::typeck::env::{AdtDef, AgentHandlerSig, Binding, BindingKind, TypeEnv, VariantDef};
+use crate::typeck::diagnostics::{Diagnostic, codes};
+use crate::typeck::env::{
+    AdtDef, AgentHandlerSig, Binding, BindingKind, ComponentParamSig, ComponentSig, RouteSig,
+    TypeEnv, VariantDef,
+};
 use crate::typeck::ty::Ty;
 use crate::typeck::unify::InferenceContext;
 use std::collections::HashMap;
@@ -252,11 +255,152 @@ pub fn register_hir_module(
     for u in &module.url_decls {
         register_hir_url_decl(env, u);
     }
+    for c in &module.components {
+        diags.extend(register_hir_component(env, c));
+    }
+    for rd in &module.client_routes {
+        for entry in &rd.entries {
+            register_route_entry(env, entry);
+        }
+    }
     // Register actor handler signatures so call sites can look them up.
     // Actors are stored in `module.functions` with `durability = Actor`;
     // their handlers are sibling `HirFn`s with name `ActorName::handler`.
     register_hir_actors(env, module);
     diags
+}
+
+fn hir_type_mentions_any(te: &HirType) -> bool {
+    match te {
+        HirType::Named(n) => n.eq_ignore_ascii_case("any"),
+        HirType::Generic(_, args) => args.iter().any(hir_type_mentions_any),
+        HirType::Function(params, ret) => {
+            params.iter().any(hir_type_mentions_any) || hir_type_mentions_any(ret)
+        }
+        HirType::Tuple(elems) => elems.iter().any(hir_type_mentions_any),
+        HirType::Unit | HirType::Decimal => false,
+    }
+}
+
+fn register_hir_component(
+    env: &mut TypeEnv,
+    c: &crate::hir::HirReactiveComponent,
+) -> Vec<Diagnostic> {
+    let mut diags = Vec::new();
+    let is_extern = c.extern_module.is_some();
+    let mut params = Vec::with_capacity(c.params.len());
+    for p in &c.params {
+        let ty = match &p.type_ann {
+            Some(te) => {
+                if is_extern && hir_type_mentions_any(te) {
+                    diags.push(
+                        Diagnostic::error(
+                            format!(
+                                "extern component '{}' prop '{}' cannot use `any`; declare a concrete Vox type (no implicit any fallback)",
+                                c.name, p.name
+                            ),
+                            p.span,
+                            "",
+                        )
+                        .with_code(codes::TYPES_UNRESOLVED_TYPE),
+                    );
+                }
+                resolve_hir_type(te, env)
+            }
+            None => {
+                if is_extern {
+                    diags.push(
+                        Diagnostic::error(
+                            format!(
+                                "extern component '{}' prop '{}' requires an explicit type annotation (no implicit any fallback)",
+                                c.name, p.name
+                            ),
+                            p.span,
+                            "",
+                        )
+                        .with_code(codes::TYPES_UNRESOLVED_TYPE),
+                    );
+                }
+                Ty::TypeVar(0)
+            }
+        };
+        let optional = matches!(ty, Ty::Option(_)) || p.default.is_some();
+        params.push(ComponentParamSig {
+            name: p.name.clone(),
+            ty,
+            optional,
+        });
+    }
+    env.register_component(c.name.clone(), ComponentSig { is_extern, params });
+    diags
+}
+
+fn resolve_ast_type_for_route(te: &crate::ast::types::TypeExpr, env: &TypeEnv) -> Ty {
+    use crate::ast::types::TypeExpr;
+    match te {
+        TypeExpr::Named { name, .. } => match name.as_str() {
+            "int" => Ty::Int,
+            "float" | "float64" => Ty::Float,
+            "str" => Ty::Str,
+            "bool" => Ty::Bool,
+            "char" => Ty::Char,
+            "Unit" => Ty::Unit,
+            other => env
+                .lookup_type(other)
+                .unwrap_or_else(|| Ty::Named(other.to_string())),
+        },
+        TypeExpr::Generic { name, args, .. } => {
+            let inner: Vec<Ty> = args
+                .iter()
+                .map(|a| resolve_ast_type_for_route(a, env))
+                .collect();
+            match name.as_str() {
+                "list" | "List" => Ty::List(Box::new(inner.into_iter().next().unwrap_or(Ty::Str))),
+                "Option" => Ty::Option(Box::new(inner.into_iter().next().unwrap_or(Ty::Str))),
+                _ => Ty::Named(name.clone()),
+            }
+        }
+        TypeExpr::Tuple { elements, .. } => Ty::Tuple(
+            elements
+                .iter()
+                .map(|e| resolve_ast_type_for_route(e, env))
+                .collect(),
+        ),
+        TypeExpr::Function {
+            params,
+            return_type,
+            ..
+        } => Ty::Fn(
+            params
+                .iter()
+                .map(|p| resolve_ast_type_for_route(p, env))
+                .collect(),
+            Box::new(resolve_ast_type_for_route(return_type, env)),
+        ),
+        _ => Ty::Str,
+    }
+}
+
+fn register_route_entry(env: &mut TypeEnv, entry: &crate::ast::decl::RouteEntry) {
+    let search_params = entry
+        .search_params
+        .iter()
+        .map(|f| {
+            let ty = resolve_ast_type_for_route(&f.type_ann, env);
+            let optional = matches!(ty, Ty::Option(_)) || f.default.is_some();
+            (f.name.clone(), ty, optional)
+        })
+        .collect();
+    env.register_route(RouteSig {
+        path: entry.path.clone(),
+        component_name: entry.component_name.clone(),
+        loader_name: entry.loader_name.clone(),
+        search_params,
+        span: entry.span,
+    });
+    for child in &entry.children {
+        register_route_entry(env, child);
+    }
 }
 
 /// Convert an HIR type to an internal [`Ty`].

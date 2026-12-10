@@ -22,10 +22,11 @@ status: current
 
 **Intended readers:** Platform engineers, crate contributors, and developers integrating with Vox internal and external crates.
 
-**Total Workspace Crates:** 131
+**Total Workspace Crates:** 133
 
 | Crate | Version | Description |
 |---|---|---|
+| [`vox-account`](./vox-account.generated.md) | `0.6.0` | Multi-account registry, VoxAuthProvider trait, Clavis keychain session storage, and per-account DB/prefs isolation. |
 | [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | `0.6.0` | Process-oriented runtime: actors, mailboxes, supervision, scheduling, LLM/Mens activity primitives. |
 | [`vox-arch-check`](./vox-arch-check.generated.md) | `0.6.0` | CI guard: enforces the workspace layered-architecture model. See docs/src/architecture/2026-05-08-workspace-reorg-design.md. |
 | [`vox-ast`](./vox-ast.generated.md) | `0.6.0` | Pure-data Vox AST: declarations, expressions, statements, patterns, type-syntax, scalar mapping, and source spans. serde-only L0 leaf extracted from vox-compiler (re-exported there as `vox_compiler::ast`). |
@@ -44,6 +45,7 @@ status: current
 | [`vox-cli-tests`](./vox-cli-tests.generated.md) | `0.6.0` | End-to-end CLI integration tests for `vox build` and friends — runs the CLI as a subprocess via `assert_cmd`, then asserts emitted TS compiles via `tsc --noEmit` and emitted Rust compiles via `cargo check`. |
 | [`vox-code-audit`](./vox-code-audit.generated.md) | `0.6.0` | AI code quality stub detector — finds stubs, magic values, empty bodies, missing references, and DRY violations |
 | [`vox-codegen`](./vox-codegen.generated.md) | `0.6.0` | Codegen + WebIR + hir_export extracted from vox-compiler. Consumes analysis types from vox-compiler. |
+| [`vox-codegen-svelte`](./vox-codegen-svelte.generated.md) | `0.6.0` | Svelte 5 / TypeScript runes, stores, and SvelteKit static codegen. |
 | [`vox-codegen-ts`](./vox-codegen-ts.generated.md) | `0.6.0` | TypeScript / React codegen extracted from vox-codegen. |
 | [`vox-compiler`](./vox-compiler.generated.md) | `0.6.0` | Unified Vox compiler crate containing lexer, parser, AST, HIR, typechecker, and codegen. |
 | [`vox-config`](./vox-config.generated.md) | `0.6.0` | Centralized configuration and env/default resolution for Vox tooling |

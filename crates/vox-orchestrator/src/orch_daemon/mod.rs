@@ -4,12 +4,16 @@
 //! `127.0.0.1:9745`, optional `tcp://` prefix, or **`stdio`** / **`-`** / **`stdin`** for one line in, one line out on stdio.
 //! **`vox-mcp`** uses the same variable as a **TCP peer address** for `orch.ping` health checks (stdio skipped).
 
+pub mod autonomic_worker;
 mod client;
 mod dei_dispatch;
+pub mod lease_registry;
 
 pub use client::{ORCH_CLIENT_READ_DEADLINE, OrchClientError, OrchDaemonClient};
+pub use lease_registry::{LeaseEntry, LeaseRegistry, SharedLeaseRegistry, Transition};
 
-use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
@@ -20,6 +24,18 @@ use vox_foundation::protocol::{DispatchPayload, DispatchRequest, DispatchRespons
 use crate::Orchestrator;
 use crate::types::TaskId;
 use crate::{CompletionAttestation, FileAffinity, TaskEnqueueHints, TaskPriority};
+
+/// Global daemon lease registry singleton.
+pub fn global_lease_registry() -> &'static SharedLeaseRegistry {
+    static REGISTRY: OnceLock<SharedLeaseRegistry> = OnceLock::new();
+    REGISTRY.get_or_init(|| Arc::new(LeaseRegistry::new()))
+}
+
+static NEXT_CONN_ID: AtomicU64 = AtomicU64::new(1);
+
+fn next_connection_id() -> u64 {
+    NEXT_CONN_ID.fetch_add(1, Ordering::Relaxed)
+}
 
 fn ping_caller_role() -> &'static str {
     match std::env::var("VOX_MCP_CALLER_ROLE")
@@ -421,9 +437,61 @@ pub async fn dispatch_request(
             response_result(&req.id, diag)
         }
         orch_daemon_method::RELOAD_CONFIG => {
-            // Hot-reload orchestrator configuration from Vox.toml
+            // Hot-reload orchestrator configuration from Vox.toml and ~/.vox/config.toml
             orch.reload_config();
+            vox_config::inference::reload_flat_user_llm_config();
             response_result(&req.id, serde_json::json!({ "ok": true }))
+        }
+        "orch.lease.acquire" => {
+            let client_kind = req
+                .params
+                .get("client_kind")
+                .and_then(|x| x.as_str())
+                .unwrap_or("unknown");
+            let pid = req
+                .params
+                .get("pid")
+                .and_then(|x| x.as_u64())
+                .and_then(|p| u32::try_from(p).ok());
+            let conn_id = req.params.get("conn_id").and_then(|x| x.as_u64());
+            let ttl = req
+                .params
+                .get("ttl_secs")
+                .and_then(|x| x.as_u64())
+                .map(std::time::Duration::from_secs);
+            let (lease_id, transition) =
+                global_lease_registry().acquire(client_kind, pid, conn_id, ttl);
+            response_result(
+                &req.id,
+                serde_json::json!({
+                    "lease_id": lease_id,
+                    "first_lease": transition == Some(Transition::FirstLeaseAcquired),
+                }),
+            )
+        }
+        "orch.lease.heartbeat" => {
+            let Some(lease_id) = req.params.get("lease_id").and_then(|x| x.as_str()) else {
+                return response_err(&req.id, "params.lease_id (string) required");
+            };
+            let ok = global_lease_registry().heartbeat(lease_id);
+            response_result(&req.id, serde_json::json!({ "ok": ok }))
+        }
+        "orch.lease.release" => {
+            let Some(lease_id) = req.params.get("lease_id").and_then(|x| x.as_str()) else {
+                return response_err(&req.id, "params.lease_id (string) required");
+            };
+            let (released, transition) = global_lease_registry().release(lease_id);
+            response_result(
+                &req.id,
+                serde_json::json!({
+                    "released": released,
+                    "last_lease_released": transition == Some(Transition::LastLeaseReleased),
+                }),
+            )
+        }
+        "orch.lease.list" => {
+            let list = global_lease_registry().list();
+            response_result(&req.id, serde_json::json!({ "leases": list }))
         }
         orch_daemon_method::UNDO_OPERATION => {
             let Some(op_id_str) = req.params.get("op_id").and_then(|x| x.as_str()) else {
@@ -1810,68 +1878,85 @@ async fn handle_connection(
     extra: Option<Arc<dyn ExtraDispatch>>,
     token: Option<Arc<str>>,
 ) -> anyhow::Result<()> {
+    let conn_id = next_connection_id();
     let (read_half, mut write_half) = socket.split();
     let mut reader = BufReader::new(read_half);
     let mut line = String::new();
-    loop {
-        line.clear();
-        let n = reader.read_line(&mut line).await?;
-        if n == 0 {
-            break;
-        }
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let req = match serde_json::from_str::<DispatchRequest>(trimmed) {
-            Ok(req) => req,
-            Err(e) => {
-                let resp = response_err("0", format!("invalid DispatchRequest JSON: {e}"));
-                write_frame(&mut write_half, &resp).await?;
-                continue;
-            }
-        };
-        // Auth gate (T0.2): every method — including SUBSCRIBE/SUBSCRIBE_EVENTS
-        // and the `extra` dispatch — must pass this check before being handled.
-        // Only enforced when the daemon has a configured token; a wrong or
-        // missing token gets a clear error response and the connection is left
-        // open (matching the invalid-JSON-parse path) so a client can retry
-        // with a corrected token on the same connection. The byte comparison
-        // itself is constant-time (mirroring the HTTP gateway's bearer-token
-        // check) to avoid a timing side channel on the secret; the `is_some()`
-        // branch above is not secret-dependent, so it does not need to be.
-        if let Some(expected) = token.as_deref() {
-            let provided = req.auth_token.as_deref().unwrap_or("");
-            if !constant_time_eq(provided.as_bytes(), expected.as_bytes()) {
-                let resp = response_err(
-                    &req.id,
-                    "unauthorized: missing or invalid daemon auth token",
-                );
-                write_frame(&mut write_half, &resp).await?;
-                continue;
-            }
-        }
-        if req.method == orch_daemon_method::SUBSCRIBE {
-            // Long-lived push stream; returns when the peer disconnects.
-            stream_status_events(&req.id, &orch, &mut write_half).await?;
-            break;
-        }
-        if req.method == orch_daemon_method::SUBSCRIBE_EVENTS {
-            let from_offset = parse_from_offset(&req.params);
-            stream_agent_events_from(&req.id, &orch, &mut write_half, from_offset).await?;
-            break;
-        }
-        if let Some(ex) = extra.as_ref() {
-            if let Some(r) = ex.try_stream(&req, &mut WriteSink(&mut write_half)).await {
-                r?;
+    let res: anyhow::Result<()> = async {
+        loop {
+            line.clear();
+            let n = reader.read_line(&mut line).await?;
+            if n == 0 {
                 break;
             }
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let mut req = match serde_json::from_str::<DispatchRequest>(trimmed) {
+                Ok(req) => req,
+                Err(e) => {
+                    let resp = response_err("0", format!("invalid DispatchRequest JSON: {e}"));
+                    write_frame(&mut write_half, &resp).await?;
+                    continue;
+                }
+            };
+            // Inject conn_id into lease acquire requests if not explicitly specified.
+            if req.method == "orch.lease.acquire" {
+                if let Some(obj) = req.params.as_object_mut() {
+                    if !obj.contains_key("conn_id") {
+                        obj.insert("conn_id".into(), serde_json::json!(conn_id));
+                    }
+                }
+            }
+            // Auth gate (T0.2): every method — including SUBSCRIBE/SUBSCRIBE_EVENTS
+            // and the `extra` dispatch — must pass this check before being handled.
+            // Only enforced when the daemon has a configured token; a wrong or
+            // missing token gets a clear error response and the connection is left
+            // open (matching the invalid-JSON-parse path) so a client can retry
+            // with a corrected token on the same connection. The byte comparison
+            // itself is constant-time (mirroring the HTTP gateway's bearer-token
+            // check) to avoid a timing side channel on the secret; the `is_some()`
+            // branch above is not secret-dependent, so it does not need to be.
+            if let Some(expected) = token.as_deref() {
+                let provided = req.auth_token.as_deref().unwrap_or("");
+                if !constant_time_eq(provided.as_bytes(), expected.as_bytes()) {
+                    let resp = response_err(
+                        &req.id,
+                        "unauthorized: missing or invalid daemon auth token",
+                    );
+                    write_frame(&mut write_half, &resp).await?;
+                    continue;
+                }
+            }
+            if req.method == orch_daemon_method::SUBSCRIBE {
+                // Long-lived push stream; returns when the peer disconnects.
+                stream_status_events(&req.id, &orch, &mut write_half).await?;
+                break;
+            }
+            if req.method == orch_daemon_method::SUBSCRIBE_EVENTS {
+                let from_offset = parse_from_offset(&req.params);
+                stream_agent_events_from(&req.id, &orch, &mut write_half, from_offset).await?;
+                break;
+            }
+            if let Some(ex) = extra.as_ref() {
+                if let Some(r) = ex.try_stream(&req, &mut WriteSink(&mut write_half)).await {
+                    r?;
+                    break;
+                }
+            }
+            let resp =
+                dispatch_one_framed(repository_id.clone(), orch.clone(), extra.clone(), req).await;
+            write_frame(&mut write_half, &resp).await?;
         }
-        let resp =
-            dispatch_one_framed(repository_id.clone(), orch.clone(), extra.clone(), req).await;
-        write_frame(&mut write_half, &resp).await?;
+        Ok(())
     }
-    Ok(())
+    .await;
+
+    // Disconnect cleanup: release all leases bound to this connection
+    global_lease_registry().release_conn_leases(conn_id);
+
+    res
 }
 
 /// Parse the optional `params.from_offset` (T1.3 replay cursor) from a

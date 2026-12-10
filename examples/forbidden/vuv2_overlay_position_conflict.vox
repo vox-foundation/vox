@@ -1,0 +1,8 @@
+// expect-error: web_ir_validate.overlay.position_conflict
+component Bad() {
+    state n: int = 0
+    view: overlay() {
+        toast(z="popover", position="top_right", bg="zinc.900") { text(color="zinc.50") { "a" } }
+        toast(z="toast", position="top_right", bg="zinc.900") { text(color="zinc.50") { "b" } }
+    }
+}

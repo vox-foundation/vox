@@ -359,6 +359,15 @@ impl LowerCtx {
                             provider: provider.clone(),
                             roles: e.func.roles.clone(),
                         });
+                    let cache_policy =
+                        e.cache_policy
+                            .as_ref()
+                            .map(|c| crate::hir::nodes::HirCachePolicy {
+                                ttl: c.ttl.clone(),
+                                tags: c.tags.clone(),
+                                vary: c.vary.clone(),
+                                span: c.span,
+                            });
                     hir.endpoint_fns.push(crate::hir::HirEndpointFn {
                         kind,
                         id: lowered.id,
@@ -379,6 +388,10 @@ impl LowerCtx {
                         pii,
                         layer,
                         auth,
+                        invalidates: e.invalidates.clone(),
+                        optimistic_fn: e.optimistic_fn.clone(),
+                        is_live: e.is_live,
+                        cache_policy,
                         span: lowered.span,
                     });
                 }

@@ -350,21 +350,25 @@ func StartWorker() {
                 id: "src/auth.rs::TokenVerifier::verify".into(),
                 label: "verify".into(),
                 kind: "method".into(),
+                ..Default::default()
             },
             ExtractedNode {
                 id: "src/cache.rs::warm_cache".into(),
                 label: "warm_cache".into(),
                 kind: "fn".into(),
+                ..Default::default()
             },
             ExtractedNode {
                 id: "src/a.rs::dup_sym".into(),
                 label: "dup_sym".into(),
                 kind: "fn".into(),
+                ..Default::default()
             },
             ExtractedNode {
                 id: "src/b.rs::dup_sym".into(),
                 label: "dup_sym".into(),
                 kind: "fn".into(),
+                ..Default::default()
             },
         ];
         let docs = vec![(

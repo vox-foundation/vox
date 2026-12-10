@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use vox_actor_runtime::llm::{LlmConfig, llm_embed};
+use vox_actor_runtime::llm::{LlmConfig, RerankScore, llm_embed, llm_rerank};
 use vox_actor_runtime::{ActivityOptions, ActivityResult};
 use vox_db::VoxDb;
 
@@ -55,6 +55,31 @@ impl EmbeddingService {
             ActivityResult::Ok(Err(e)) => Err(format!("Embedding API error: {}", e)),
             ActivityResult::Failed(e) => Err(format!("Embedding failed: {}", e)),
             ActivityResult::Cancelled => Err("Embedding cancelled".to_string()),
+        }
+    }
+
+    /// Rerank candidate passages against `query` using `/v1/rerank` (with offline local
+    /// fallback when configured with `provider = "omlx"` / `"omlx_local"`) (`OMLX-04`).
+    pub async fn rerank_passages(
+        &self,
+        query: &str,
+        passages: &[String],
+        top_n: Option<usize>,
+    ) -> Result<Vec<RerankScore>, String> {
+        let options = ActivityOptions::default();
+        match llm_rerank(
+            &options,
+            query,
+            passages.to_vec(),
+            top_n,
+            self.config.clone(),
+        )
+        .await
+        {
+            ActivityResult::Ok(Ok(scores)) => Ok(scores),
+            ActivityResult::Ok(Err(e)) => Err(format!("Rerank API error: {}", e)),
+            ActivityResult::Failed(e) => Err(format!("Rerank failed: {}", e)),
+            ActivityResult::Cancelled => Err("Rerank cancelled".to_string()),
         }
     }
 
@@ -177,5 +202,30 @@ mod tests {
         assert!(cosine_similarity_checked(&space_a, &v1, &space_a, &v2).is_ok());
         assert!(cosine_similarity_checked(&space_a, &v1, &space_b, &v2).is_err());
         assert!(cosine_similarity_checked(&space_a, &v1, &space_dim, &v2).is_err());
+    }
+
+    #[tokio::test]
+    async fn omlx_offline_rerank_falls_back_deterministically() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        drop(listener);
+
+        let db = Arc::new(VoxDb::open_memory().await.unwrap());
+        let mut cfg = LlmConfig::direct("omlx", "bge-reranker-v2-m3");
+        cfg.base_url = Some(format!("http://{addr}/v1"));
+        cfg.timeout_ms = Some(500);
+        let svc = EmbeddingService::new(db, cfg);
+
+        let passages = vec![
+            "gardening tips for roses".to_string(),
+            "apple silicon omlx kv prefix cache".to_string(),
+            "sourdough baking schedule".to_string(),
+        ];
+        let ranked = svc
+            .rerank_passages("omlx kv prefix cache", &passages, Some(2))
+            .await
+            .expect("offline fallback rerank succeeds");
+        assert_eq!(ranked.len(), 2);
+        assert_eq!(ranked[0].index, 1);
     }
 }

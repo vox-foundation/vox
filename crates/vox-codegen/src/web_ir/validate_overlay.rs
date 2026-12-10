@@ -22,10 +22,10 @@ pub fn validate_overlay(module: &WebIrModule, out: &mut Vec<WebIrDiagnostic>) {
         else {
             continue;
         };
-        // Only check overlay roots.
+        // Only check overlay roots. (lower.rs writes JSON-quoted `"\"true\""`, unit tests may use `"true"`.)
         if !attrs
             .iter()
-            .any(|(k, v)| k == "data-vox-overlay" && v == "true")
+            .any(|(k, v)| k == "data-vox-overlay" && v.trim_matches('"') == "true")
         {
             continue;
         }
@@ -53,10 +53,10 @@ fn check_overlay_children(
         if let Some(z_val) = attrs
             .iter()
             .find(|(k, _)| k == "data-vox-z")
-            .map(|(_, v)| v.clone())
+            .map(|(_, v)| v.trim_matches('"').to_string())
         {
-            // ADR 034: Warn on loose discipline (numeric z-index).
-            if z_val.chars().all(|c| c.is_ascii_digit()) {
+            // ADR 034: Flag loose discipline (numeric z-index).
+            if !z_val.is_empty() && z_val.chars().all(|c| c.is_ascii_digit()) {
                 out.push(WebIrDiagnostic {
                     code: "web_ir_validate.overlay.loose_z_index".to_string(),
                     message: format!(
@@ -94,7 +94,7 @@ fn check_overlay_children(
         if let Some(pos_val) = attrs
             .iter()
             .find(|(k, _)| k == "data-vox-pos")
-            .map(|(_, v)| v.clone())
+            .map(|(_, v)| v.trim_matches('"').to_string())
         {
             let count = seen_pos.entry(pos_val.clone()).or_insert(0);
             *count += 1;

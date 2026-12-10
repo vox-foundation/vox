@@ -1,7 +1,6 @@
 use super::metadata::HttpCallMetadata;
 use super::types::{
-    GeminiCandidate, GeminiContent, GeminiGenCfg, GeminiGenerateBody, GeminiPart, GeminiPartOut,
-    GeminiResponse, GeminiSys, GeminiTurn,
+    GeminiGenCfg, GeminiGenerateBody, GeminiPartOut, GeminiResponse, GeminiSys, GeminiTurn,
 };
 use crate::llm_bridge::error::HttpInferError;
 use crate::llm_bridge::providers::types::GeminiInlineData;
@@ -10,7 +9,7 @@ pub(crate) async fn http_gemini_with_metadata(
     client: &reqwest::Client,
     model_id: &str,
     api_key: &str,
-    spec: &vox_orchestrator::models::ModelSpec,
+    _spec: &vox_orchestrator::models::ModelSpec,
     system: &str,
     user: vox_openai::ChatMessageContent<'_>,
     max_tokens: u64,
@@ -20,7 +19,7 @@ pub(crate) async fn http_gemini_with_metadata(
 ) -> Result<(String, u32, u32, HttpCallMetadata), HttpInferError> {
     let clean_model = sanitize_gemini_model_id(model_id);
     let url = format!(
-        "https://generativelanguage.googleapis.com/v1beta/models/{clean_model}:generateContent?key={api_key}"
+        "https://generativelanguage.googleapis.com/v1beta/models/{clean_model}:generateContent"
     );
 
     let system_instruction = if system.is_empty() {
@@ -81,6 +80,18 @@ pub(crate) async fn http_gemini_with_metadata(
         }
     }
 
+    let is_thinking_capable = clean_model.contains("-4-")
+        || clean_model.contains("3.8")
+        || clean_model.contains("3.7")
+        || clean_model.contains("-pro")
+        || clean_model.contains("flash-latest")
+        || clean_model.contains("thinking");
+    let effective_max_tokens = if max_tokens < 1024 && is_thinking_capable {
+        max_tokens.saturating_add(1024).min(4096)
+    } else {
+        max_tokens
+    };
+
     let body = GeminiGenerateBody {
         system_instruction,
         contents: vec![GeminiTurn {
@@ -90,13 +101,14 @@ pub(crate) async fn http_gemini_with_metadata(
         generation_config: GeminiGenCfg {
             temperature,
             top_p,
-            max_output_tokens: max_tokens.min(u32::MAX as u64) as u32,
+            max_output_tokens: effective_max_tokens.min(u32::MAX as u64) as u32,
             response_mime_type,
         },
     };
 
     let res = client
         .post(&url)
+        .header("x-goog-api-key", api_key)
         .json(&body)
         .send()
         .await
@@ -128,18 +140,30 @@ pub(crate) async fn http_gemini_with_metadata(
         is_capability_gap: false,
     })?;
 
-    let text = parsed
+    let parts_slice = parsed
         .candidates
-        .unwrap_or_default()
-        .into_iter()
-        .next()
-        .and_then(|c: GeminiCandidate| c.content)
-        .and_then(|c: GeminiContent| c.parts)
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|p: GeminiPart| p.text)
-        .collect::<Vec<_>>()
-        .join("");
+        .as_ref()
+        .and_then(|cands| cands.first())
+        .and_then(|cand| cand.content.as_ref())
+        .and_then(|content| content.parts.as_deref());
+
+    let text = if let Some(parts) = parts_slice {
+        let non_thought: Vec<&str> = parts
+            .iter()
+            .filter(|part| part.thought != Some(true))
+            .filter_map(|part| part.text.as_deref())
+            .collect();
+        if !non_thought.is_empty() {
+            non_thought.join("")
+        } else {
+            parts
+                .first()
+                .and_then(|part| part.text.clone())
+                .unwrap_or_default()
+        }
+    } else {
+        String::new()
+    };
 
     let prompt_t = parsed
         .usage_metadata
@@ -152,16 +176,13 @@ pub(crate) async fn http_gemini_with_metadata(
         .and_then(|u| u.candidates_token_count)
         .unwrap_or(0);
 
-    let estimated_usd = (prompt_t as f64 / 1000.0) * spec.cost_per_1k_input
-        + (out_t as f64 / 1000.0) * spec.cost_per_1k_output;
-
     Ok((
         text,
         prompt_t,
         out_t,
         HttpCallMetadata {
             provider_request_id,
-            provider_reported_cost_usd: Some(estimated_usd),
+            provider_reported_cost_usd: None,
             cache_read_input_tokens: None,
             cache_creation_input_tokens: None,
         },
@@ -169,7 +190,18 @@ pub(crate) async fn http_gemini_with_metadata(
 }
 
 pub(crate) fn sanitize_gemini_model_id(model_id: &str) -> &str {
-    let clean = model_id.strip_prefix("google/").unwrap_or(model_id);
+    let mut clean = model_id;
+    loop {
+        if let Some(stripped) = clean.strip_prefix("google-direct/") {
+            clean = stripped;
+        } else if let Some(stripped) = clean.strip_prefix("google/") {
+            clean = stripped;
+        } else if let Some(stripped) = clean.strip_prefix("models/") {
+            clean = stripped;
+        } else {
+            break;
+        }
+    }
     if !clean.is_empty()
         && clean
             .chars()
@@ -177,7 +209,7 @@ pub(crate) fn sanitize_gemini_model_id(model_id: &str) -> &str {
     {
         clean
     } else {
-        "gemini-2.0-flash"
+        "gemini-flash-latest"
     }
 }
 
@@ -197,7 +229,19 @@ mod tests {
         );
         assert_eq!(
             sanitize_gemini_model_id("google/gemini-2.0-flash?attack=true"),
-            "gemini-2.0-flash"
+            "gemini-flash-latest"
+        );
+        assert_eq!(
+            sanitize_gemini_model_id("google-direct/gemini-3.5-flash-lite"),
+            "gemini-3.5-flash-lite"
+        );
+        assert_eq!(
+            sanitize_gemini_model_id("google/gemini-3.8-flash"),
+            "gemini-3.8-flash"
+        );
+        assert_eq!(
+            sanitize_gemini_model_id("models/gemini-flash-latest"),
+            "gemini-flash-latest"
         );
     }
 }

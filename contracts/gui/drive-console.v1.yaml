@@ -31,3 +31,17 @@ risk:
     approval: review
     grounding_enforce: true
     socrates_enforce: true
+cv_mode:
+  - id: off
+  - id: auto
+  - id: dom
+  - id: vlm
+  - id: deep_audit
+cv_max_passes:
+  min: 0
+  max: 5
+  default_by_clutch:
+    free: 1
+    efficiency: 1
+    balanced: 2
+    genius: 3

@@ -290,6 +290,28 @@ impl BuiltinTypes {
             },
         );
 
+        // invalidate_tag(tag: str) → Unit (`FMWK-05`)
+        env.define(
+            "invalidate_tag".into(),
+            Binding {
+                ty: Ty::Fn(vec![Ty::Str], Box::new(Ty::Unit)),
+                mutable: false,
+                kind: BindingKind::Function,
+                is_deprecated: false,
+            },
+        );
+
+        // navigate(path: str[, search]) → Unit (`FMWK-01`)
+        env.define(
+            "navigate".into(),
+            Binding {
+                ty: Ty::Fn(vec![Ty::Str], Box::new(Ty::Unit)),
+                mutable: false,
+                kind: BindingKind::Function,
+                is_deprecated: false,
+            },
+        );
+
         // chr(code: int) → str
         // Returns the single-character string for a Unicode code point.
         // Complement of s.ord().

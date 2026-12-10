@@ -1,0 +1,8 @@
+// expect-error: web_ir_validate.layout.touch_target_too_small
+import std.mobile
+component Bad() {
+    state active: bool = false
+    view: row(safe_area="top") {
+        switch(w="28px", h="28px", on_change={active = false}) { "Toggle" }
+    }
+}

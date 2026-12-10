@@ -24,22 +24,34 @@ use super::{DomNode, DomNodeId, WebIrDiagnostic, WebIrModule};
 /// that legitimately *parents* surfaces (toast/modal/drawer), so it carries no tier
 /// of its own.
 fn is_surface_tag(tag: &str) -> bool {
-    matches!(tag, "toast" | "drawer" | "modal")
+    matches!(
+        tag,
+        "toast"
+            | "drawer"
+            | "modal"
+            | "dialog"
+            | "sheet"
+            | "command_palette"
+            | "popover"
+            | "dropdown_menu"
+    )
 }
 
 pub fn validate_layer(module: &WebIrModule, out: &mut Vec<WebIrDiagnostic>) {
     for (_, root) in &module.view_roots {
-        walk(module, *root, None, false, out);
+        walk(module, *root, None, false, false, out);
     }
 }
 
-/// Walk the arena threading the nearest surface tier (`parent_surface`) and whether
-/// any surface ancestor exists (`inside_surface`, for A10's escape-hatch scoping).
+/// Walk the arena threading the nearest surface tier (`parent_surface`), whether
+/// any surface ancestor exists (`inside_surface`), and whether an outer
+/// `surface_header` already occupies this view path (`inside_surface_header`).
 fn walk(
     module: &WebIrModule,
     id: DomNodeId,
     parent_surface: Option<LayerTier>,
     inside_surface: bool,
+    inside_surface_header: bool,
     out: &mut Vec<WebIrDiagnostic>,
 ) {
     let Some(node) = module.dom_nodes.get(id.0 as usize) else {
@@ -54,6 +66,22 @@ fn walk(
     else {
         return;
     };
+
+    let is_header = tag == "surface_header"
+        || tag == "SurfaceHeader"
+        || attrs
+            .iter()
+            .any(|(k, v)| k == "data-vox-primitive" && v.trim_matches('"') == "surface_header");
+    let is_embedded = attrs
+        .iter()
+        .any(|(k, v)| k == "data-vox-embedded" && v.trim_matches('"') == "true");
+    if is_header && inside_surface_header && !is_embedded {
+        out.push(diag(
+            "vox/layer/nested-surface-header",
+            "Nested `surface_header` inside an existing `surface_header` (duplicate frieze chrome). Elide the inner header or mark the inner pane `embedded=true`."
+                .to_string(),
+        ));
+    }
 
     // Determine this node's tier: explicit data-vox-layer override, else surface tag.
     let explicit = attrs
@@ -107,8 +135,9 @@ fn walk(
 
     let next_surface = this_surface.or(parent_surface);
     let next_inside = inside_surface || this_surface.is_some();
+    let next_header = inside_surface_header || is_header;
     for child in children {
-        walk(module, *child, next_surface, next_inside, out);
+        walk(module, *child, next_surface, next_inside, next_header, out);
     }
 }
 

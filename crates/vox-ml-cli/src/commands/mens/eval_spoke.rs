@@ -26,6 +26,9 @@ pub enum SpokeEvalSuite {
     Condense,
     VoxNative,
     HarnessCombined,
+    VuvV2Bench,
+    VoxArchRustBench,
+    PolyglotUiInteropBench,
 }
 
 impl SpokeEvalSuite {
@@ -55,9 +58,20 @@ impl SpokeEvalSuite {
             "vox_native" | "vox-native" | "harness_vox_native" | "harness-vox-native" => {
                 Ok(Self::VoxNative)
             }
-            "harness_combined" | "harness-combined" => Ok(Self::HarnessCombined),
+            "harness_combined"
+            | "harness-combined"
+            | "harness_v98_and_cv_repair"
+            | "harness-v98-and-cv-repair" => Ok(Self::HarnessCombined),
+            "vuv_v2_bench" | "vuv-v2-bench" | "vox_lang" | "vox-lang" => Ok(Self::VuvV2Bench),
+            "vox_arch_rust_bench" | "vox-arch-rust-bench" | "vox_arch" | "vox-arch" => {
+                Ok(Self::VoxArchRustBench)
+            }
+            "polyglot_ui_interop_bench"
+            | "polyglot-ui-interop-bench"
+            | "ui_interop"
+            | "ui-interop" => Ok(Self::PolyglotUiInteropBench),
             other => bail!(
-                "unknown eval-spoke suite '{other}' (expected one of: agent_episodes, rust_bench, salvage, skill_dispatch, patch_edit, injection_resist, condense, vox_native, harness_combined, rust, harness, tool-selection, argument-generation)"
+                "unknown eval-spoke suite '{other}' (expected one of: agent_episodes, rust_bench, salvage, skill_dispatch, patch_edit, injection_resist, condense, vox_native, harness_combined, harness_v98_and_cv_repair, vuv_v2_bench, vox_arch_rust_bench, polyglot_ui_interop_bench, rust, harness, tool-selection, argument-generation)"
             ),
         }
     }
@@ -74,6 +88,9 @@ impl SpokeEvalSuite {
             Self::Condense => "condense",
             Self::VoxNative => "vox_native",
             Self::HarnessCombined => "harness_combined",
+            Self::VuvV2Bench => "vuv_v2_bench",
+            Self::VoxArchRustBench => "vox_arch_rust_bench",
+            Self::PolyglotUiInteropBench => "polyglot_ui_interop_bench",
         }
     }
 
@@ -422,6 +439,221 @@ pub fn run_rust_bench_with_infer(
     ))
 }
 
+#[cfg_attr(not(feature = "gpu"), allow(dead_code))]
+fn extract_generic_fenced_code(raw: &str) -> String {
+    let after_think = if let Some(idx) = raw.rfind("</think>") {
+        &raw[idx + "</think>".len()..]
+    } else if raw.contains("<think>") {
+        return String::new();
+    } else {
+        raw
+    };
+    let mut in_fence = false;
+    let mut lines = Vec::new();
+    for line in after_think.lines() {
+        let trimmed = line.trim();
+        if !in_fence {
+            if trimmed.starts_with("```") {
+                in_fence = true;
+                lines.clear();
+            }
+        } else if trimmed.starts_with("```") {
+            return lines.join("\n").trim().to_string();
+        } else {
+            lines.push(line);
+        }
+    }
+    if in_fence && !lines.is_empty() {
+        lines.join("\n").trim().to_string()
+    } else {
+        after_think.trim().to_string()
+    }
+}
+
+/// Evaluate `vuv_v2_bench` against a live inference callback using `verify_vox_admission`.
+#[cfg_attr(not(feature = "gpu"), allow(dead_code))]
+pub fn run_vuv_v2_bench_with_infer(
+    items_path: &Path,
+    subject: &str,
+    max_tokens: usize,
+    seed: u64,
+    no_prefix_cache: bool,
+    limit: Option<usize>,
+    infer: &mut dyn FnMut(&str) -> Result<String>,
+) -> Result<vox_eval::suite_report::SuiteReport> {
+    let raw = vox_bounded_fs::read_utf8_path_capped(items_path)
+        .with_context(|| format!("reading {}", items_path.display()))?;
+    let mut bench_items = Vec::new();
+    for (idx, line) in raw.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let item: vox_corpus::corpus::v11_heldout_suites::VuvV2BenchItem =
+            serde_json::from_str(trimmed).with_context(|| {
+                format!(
+                    "parsing vuv_v2_bench line {} in {}",
+                    idx + 1,
+                    items_path.display()
+                )
+            })?;
+        if item.training_eligible {
+            bail!(
+                "held-out vuv_v2_bench item '{}' has training_eligible=true",
+                item.id
+            );
+        }
+        bench_items.push(item);
+    }
+    if let Some(n) = limit {
+        bench_items.truncate(n);
+    }
+
+    let mut suite_items = Vec::with_capacity(bench_items.len());
+    for item in &bench_items {
+        let prompt = format!(
+            "<|im_start|>system\nYou are an expert Vox (.vox) VUV v2 GUI engineer. Write a clean, compiling `.vox` solution satisfying all VUV v2 layout, accessibility, and totality rules. Output only `.vox` code inside a ```vox fenced block.<|im_end|>\n\
+             <|im_start|>user\n{}<|im_end|>\n\
+             <|im_start|>assistant\n",
+            item.prompt.trim()
+        );
+        let req = build_infer_request(&prompt, max_tokens, seed, no_prefix_cache);
+        let resp = infer(&req)?;
+        let code = extract_generic_fenced_code(&extract_generated_text(&resp));
+        let receipt = vox_corpus::corpus::corpus_readiness::verify_vox_admission(&code);
+        let reason = if receipt.passed {
+            String::new()
+        } else {
+            format!("{}: {}", receipt.stage, receipt.diagnostics.join("; "))
+        };
+        suite_items.push(vox_eval::suite_report::SuiteItem {
+            id: item.id.clone(),
+            group: item.family.clone(),
+            passed: receipt.passed,
+            reason,
+        });
+    }
+
+    let mut inputs = BTreeMap::new();
+    inputs.insert("items".to_string(), items_path.display().to_string());
+    Ok(vox_eval::suite_report::SuiteReport::from_episode_scores(
+        "vuv_v2_bench",
+        subject,
+        suite_items,
+        json!({
+            "max_tokens": max_tokens,
+            "temperature": 0.0,
+            "seed": seed,
+            "prefix_cache": !no_prefix_cache,
+        }),
+        inputs,
+    ))
+}
+
+/// Evaluate `polyglot_ui_interop_bench` against a live inference callback.
+#[cfg_attr(not(feature = "gpu"), allow(dead_code))]
+pub fn run_polyglot_ui_interop_bench_with_infer(
+    items_path: &Path,
+    subject: &str,
+    max_tokens: usize,
+    seed: u64,
+    no_prefix_cache: bool,
+    limit: Option<usize>,
+    infer: &mut dyn FnMut(&str) -> Result<String>,
+) -> Result<vox_eval::suite_report::SuiteReport> {
+    let raw = vox_bounded_fs::read_utf8_path_capped(items_path)
+        .with_context(|| format!("reading {}", items_path.display()))?;
+    let mut bench_items = Vec::new();
+    for (idx, line) in raw.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let item: vox_corpus::corpus::v11_heldout_suites::PolyglotInteropBenchItem =
+            serde_json::from_str(trimmed).with_context(|| {
+                format!(
+                    "parsing polyglot_ui_interop_bench line {} in {}",
+                    idx + 1,
+                    items_path.display()
+                )
+            })?;
+        if item.training_eligible {
+            bail!(
+                "held-out polyglot_ui_interop_bench item '{}' has training_eligible=true",
+                item.id
+            );
+        }
+        bench_items.push(item);
+    }
+    if let Some(n) = limit {
+        bench_items.truncate(n);
+    }
+
+    let mut suite_items = Vec::with_capacity(bench_items.len());
+    for item in &bench_items {
+        let user_body = if item.source_content.trim().is_empty() {
+            item.prompt.trim().to_string()
+        } else {
+            format!(
+                "{}\n\nSource:\n```\n{}\n```",
+                item.prompt.trim(),
+                item.source_content.trim()
+            )
+        };
+        let prompt = format!(
+            "<|im_start|>system\nYou are an expert Svelte 5, Tauri 2, Tailwind v4, ESM `.mjs`, and Vox VUV v2 engineer. Output only the requested code.<|im_end|>\n\
+             <|im_start|>user\n{user_body}<|im_end|>\n\
+             <|im_start|>assistant\n"
+        );
+        let req = build_infer_request(&prompt, max_tokens, seed, no_prefix_cache);
+        let resp = infer(&req)?;
+        let code = extract_generic_fenced_code(&extract_generated_text(&resp));
+        let mut failures = Vec::new();
+        for req_pat in &item.required_patterns {
+            if !code.contains(req_pat) {
+                failures.push(format!("missing required `{req_pat}`"));
+            }
+        }
+        for forb_pat in &item.forbidden_patterns {
+            if code.contains(forb_pat) {
+                failures.push(format!("contains forbidden `{forb_pat}`"));
+            }
+        }
+        if item.family == "ui_to_vox_lift" {
+            let receipt = vox_corpus::corpus::corpus_readiness::verify_vox_admission(&code);
+            if !receipt.passed {
+                failures.push(format!(
+                    "vox_admission({}): {}",
+                    receipt.stage,
+                    receipt.diagnostics.join("; ")
+                ));
+            }
+        }
+        let passed = failures.is_empty();
+        suite_items.push(vox_eval::suite_report::SuiteItem {
+            id: item.id.clone(),
+            group: item.family.clone(),
+            passed,
+            reason: failures.join("; "),
+        });
+    }
+
+    let mut inputs = BTreeMap::new();
+    inputs.insert("items".to_string(), items_path.display().to_string());
+    Ok(vox_eval::suite_report::SuiteReport::from_episode_scores(
+        "polyglot_ui_interop_bench",
+        subject,
+        suite_items,
+        json!({
+            "max_tokens": max_tokens,
+            "temperature": 0.0,
+            "seed": seed,
+            "prefix_cache": !no_prefix_cache,
+        }),
+        inputs,
+    ))
+}
+
 /// Write a `SuiteReport` with an optional additive `timing` object to `out_path`.
 pub fn write_suite_report_with_timing(
     out_path: &Path,
@@ -718,6 +950,50 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
                         let items_path =
                             resolve_dataset_path("mens/data/harness_suites/vox_native.v1.jsonl")?;
                         super::eval_harness_suites::run_vox_native_with_infer(
+                            &items_path,
+                            &subject,
+                            args.max_tokens,
+                            args.seed,
+                            args.no_prefix_cache,
+                            args.limit,
+                            &mut infer,
+                        )
+                    }
+                    SpokeEvalSuite::VuvV2Bench => {
+                        let items_path =
+                            resolve_dataset_path("mens/data/vuv_v2_bench/items.v1.jsonl")?;
+                        run_vuv_v2_bench_with_infer(
+                            &items_path,
+                            &subject,
+                            args.max_tokens,
+                            args.seed,
+                            args.no_prefix_cache,
+                            args.limit,
+                            &mut infer,
+                        )
+                    }
+                    SpokeEvalSuite::VoxArchRustBench => {
+                        let items_path =
+                            resolve_dataset_path("mens/data/vox_arch_rust_bench/items.v1.jsonl")?;
+                        let opts = vox_corpus::corpus::rust_bench::RunOpts::default();
+                        let mut rep = run_rust_bench_with_infer(
+                            &items_path,
+                            &subject,
+                            args.max_tokens,
+                            args.seed,
+                            args.no_prefix_cache,
+                            args.limit,
+                            &opts,
+                            &mut infer,
+                        )?;
+                        rep.suite = "vox_arch_rust_bench".to_string();
+                        Ok(rep)
+                    }
+                    SpokeEvalSuite::PolyglotUiInteropBench => {
+                        let items_path = resolve_dataset_path(
+                            "mens/data/polyglot_ui_interop_bench/items.v1.jsonl",
+                        )?;
+                        run_polyglot_ui_interop_bench_with_infer(
                             &items_path,
                             &subject,
                             args.max_tokens,
@@ -1043,6 +1319,34 @@ mod tests {
         assert_eq!(
             SpokeEvalSuite::parse("salvage").unwrap(),
             SpokeEvalSuite::Salvage
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("vuv_v2_bench").unwrap(),
+            SpokeEvalSuite::VuvV2Bench
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("vox-lang").unwrap(),
+            SpokeEvalSuite::VuvV2Bench
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("vox_arch_rust_bench").unwrap(),
+            SpokeEvalSuite::VoxArchRustBench
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("vox-arch").unwrap(),
+            SpokeEvalSuite::VoxArchRustBench
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("polyglot_ui_interop_bench").unwrap(),
+            SpokeEvalSuite::PolyglotUiInteropBench
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("ui-interop").unwrap(),
+            SpokeEvalSuite::PolyglotUiInteropBench
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("harness_v98_and_cv_repair").unwrap(),
+            SpokeEvalSuite::HarnessCombined
         );
         assert!(SpokeEvalSuite::parse("unknown_spoke").is_err());
     }

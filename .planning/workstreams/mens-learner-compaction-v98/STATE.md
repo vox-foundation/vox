@@ -2,7 +2,7 @@
 gsd_state_version: "1.0"
 milestone: v9.8
 milestone_name: Mens Learner, SOTA Compaction & Spoke Retrain
-status: complete
+status: milestone_complete
 last_updated: "2026-12-03T19:16:30.000Z"
 last_activity: 2026-12-03
 progress:

@@ -36,6 +36,7 @@ Native Tauri GUI for Vox
 
 | Dependency | Kind |
 |---|---|
+| [`vox-account`](./vox-account.generated.md) | Normal |
 | [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | Normal |
 | [`vox-cli`](./vox-cli.generated.md) | Normal |
 | [`vox-cli-core`](./vox-cli-core.generated.md) | Normal |
@@ -60,6 +61,7 @@ Native Tauri GUI for Vox
 | [`vox-search`](./vox-search.generated.md) | Normal |
 | [`vox-secrets`](./vox-secrets.generated.md) | Normal |
 | [`vox-speech`](./vox-speech.generated.md) | Normal |
+| [`vox-telemetry`](./vox-telemetry.generated.md) | Normal |
 | [`vox-terminal-core`](./vox-terminal-core.generated.md) | Normal |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Development |
 | [`vox-build-meta`](./vox-build-meta.generated.md) | Build |
@@ -70,6 +72,8 @@ Native Tauri GUI for Vox
 graph {
     direction: right
     node vox_gui: "vox-gui"
+    node vox_account: "vox-account"
+    vox_gui -> vox_account
     node vox_actor_runtime: "vox-actor-runtime"
     vox_gui -> vox_actor_runtime
     node vox_build_meta: "vox-build-meta"
@@ -92,8 +96,6 @@ graph {
     vox_gui -> vox_git
     node vox_http_client: "vox-http-client"
     vox_gui -> vox_http_client
-    node vox_identity: "vox-identity"
-    vox_gui -> vox_identity
 }
 ```
 

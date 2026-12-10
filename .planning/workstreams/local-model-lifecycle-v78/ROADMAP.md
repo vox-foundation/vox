@@ -6,12 +6,12 @@
 
 ## Phase Checklist
 
-- [ ] **Phase 459: Lifecycle/Fallback Config Contract, Daemon Lease Supervisor & Progressive MENS Readiness** (`LIFE-01..04`, `LADDER-01..03`)
-- [ ] **Phase 460: Unified Multi-Factor Auto Model Scorer, Live Cloud Catalog/Credit Signals & Candidate Score Breakdowns** (`SCORE-01..04`)
-- [ ] **Phase 461: Authenticated Populi Mesh LLM Dispatch (`iroh` QUIC) & 3-Tier Pre-First-Token Failover Cascade** (`MESH-01..04`)
-- [ ] **Phase 462: End-to-End Chat Provenance Persistence, Progressive-Disclosure Bubble & Hover "Why Chosen" Explainer** (`PROV-01..03`)
-- [ ] **Phase 463: Cross-Surface Local/Mesh/Cloud Workbench Controls & CLI/MCP Parity** (`LADDER-04`, `PROV-04`)
-- [ ] **Phase 464: Live Production Model Verification, Dual-Theme Concept-Art Plates & 4-Theme CV Flywheel Convergence** (`CV-01..04`)
+- [x] **Phase 459: Lifecycle/Fallback Config Contract, Daemon Lease Supervisor & Progressive MENS Readiness** (`LIFE-01..04`, `LADDER-01..03`)
+- [x] **Phase 460: Unified Multi-Factor Auto Model Scorer, Live Cloud Catalog/Credit Signals & Candidate Score Breakdowns** (`SCORE-01..04`)
+- [x] **Phase 461: Authenticated Populi Mesh LLM Dispatch (`iroh` QUIC) & 3-Tier Pre-First-Token Failover Cascade** (`MESH-01..04`)
+- [x] **Phase 462: End-to-End Chat Provenance Persistence, Progressive-Disclosure Bubble & Hover "Why Chosen" Explainer** (`PROV-01..03`)
+- [x] **Phase 463: Cross-Surface Local/Mesh/Cloud Workbench Controls & CLI/MCP Parity** (`LADDER-04`, `PROV-04`)
+- [x] **Phase 464: Live Production Model Verification, Dual-Theme Concept-Art Plates & 4-Theme CV Flywheel Convergence** (`CV-01..04`)
 
 ---
 
@@ -28,7 +28,7 @@
   3. Calling `LocalModelSupervisor::hot_swap` drains in-flight requests, unloads/evicts active `vox mens serve` and Ollama VRAM, verifies `read_free_memory()` rebound before loading the target model, and resolves `:11434`/`:11435` port conflicts with zero double-VRAM OOM spikes; `ai/serve/mod.rs` handles directory paths cleanly so `serve_fit_note` and full slugs (`qwen3-0.6b`, `qwen3.5-2b`, `qwen3.8-27b`) are preserved.
   4. `MensCatalog` and `size_select` (`qwen3_5_code` + `qwen3_code` fallback) classify checkpoints into `ServeablePassed`, `TrainedUngated`, `TrainingInProgress`, and `HubPullablePassed` — routing only `ServeablePassed` rungs today (`Qwen3-0.6B/1.7B/4B/8B/14B/32B`) while a live `mens/runs/` watcher promotes `Qwen3.5-2B/4B/9B` and `Qwen3.8-27B` automatically into `ModelRegistry` upon gate + collateral pass.
 
-**Plans**: TBD
+**Plans**: 1 plan (`459-PLAN.md`; `LADDER-01` verified shipped at `HEAD` `ai/serve/mod.rs:111-170`)
 
 ### Phase 460: Unified Multi-Factor Auto Model Scorer, Live Cloud Catalog/Credit Signals & Candidate Score Breakdowns
 
@@ -43,7 +43,7 @@
   3. Cloud candidate scoring incorporates native OpenRouter `input_cache_read` / `input_cache_write` pricing, live Hugging Face Router catalog entries, polled provider credit balances (`ProviderCreditSnapshot` via OpenRouter `/api/v1/auth/key`), `RemainingBudget` hints in `rank_pass`, and `Retry-After`-expiring `429` cooldowns (eliminating sticky 24h UTC lockouts).
   4. `ModelSelectionDecision` carries compact top-N `CandidateDto` (`ScoreParts`) and `ExclusionGroupDto` payloads, and `/api/v2/models/routing-explain` executes the exact same `decide()` pipeline as live Chat turns (`0` task-vs-chat explainer split-brain).
 
-**Plans**: TBD
+**Plans**: 1 plan (`460-PLAN.md`; reconciled with `v11.3` `decide()` funnel)
 
 ### Phase 461: Authenticated Populi Mesh LLM Dispatch (`iroh` QUIC) & 3-Tier Pre-First-Token Failover Cascade
 
@@ -58,7 +58,7 @@
   3. `VOX_INFERENCE_PRIVACY=local_only` restricts execution strictly to loopback `VoxLocal`/`Ollama` (`0` mesh or cloud packets), `mesh_only` permits loopback + trusted `PopuliMesh` peers (`0` cloud packets), and `any` permits all scored tiers.
   4. Pre-first-token (`ttft_ms.is_none()`) failures (`unreachable`, `timeout`, `429`, `5xx`, OOM/peer saturation) automatically fail over across the turn's ranked candidates (`Local <-> Trusted Mesh <-> Free Cloud <-> Paid Cloud`), enforcing `VOX_CLOUD_FALLBACK_POLICY` (`auto`, `free_cloud_first`, interactive `ask_before_cloud` consent prompt before paid/cloud egress, `never`) and recording structured `fallback_hops`.
 
-**Plans**: TBD
+**Plans**: 1 plan (`461-PLAN.md`)
 
 ### Phase 462: End-to-End Chat Provenance Persistence, Progressive-Disclosure Bubble & Hover "Why Chosen" Explainer
 
@@ -72,7 +72,7 @@
   2. `persist_assistant_reply` and `chat_get_messages` persist and hydrate full `ChatTurnProvenanceDto` + `events` in `conversation_messages.payload_json` (falling back cleanly to `selectionReason` + `modelId` on pre-v7.8 rows) so reloading Axis GUI or switching sessions preserves 100% of hover provenance and `TurnTrace` steps.
   3. `MessageBubble` (`ChatTranscript.tsx`) eliminates the fabricated `'1.8s'` latency pill and dead `'tool_start'` counter, persists `Regenerate` updates end-to-end, tucks `Branch here`, `Rewind`, and `Compact Here` into a hover/focus `DropdownMenu` (`⋯`), and renders a compact inline `<TurnProvenancePill>` whose pointer-hover and keyboard-focus `<ProvenanceHoverPopover>` (`data-slot`, `--z-popover`) displays exact endpoint, model, orchestrator rationale, candidate score breakdown, cascade hops, and TTFT/TPOT/token/cost metrics.
 
-**Plans**: TBD
+**Plans**: 1 plan (`462-PLAN.md`)
 
 ### Phase 463: Cross-Surface Local/Mesh/Cloud Workbench Controls & CLI/MCP Parity
 
@@ -86,7 +86,7 @@
   2. `Loquela` previews the live auto-selected target/tier before send and distinguishes `$0.000 (Local)` vs `$0.000 (Mesh)` vs `$0.000 (Free Cloud)` vs metered Cloud; `BottomStatusBar` opens a Radix `Popover` summarizing active local model/VRAM/leases, trusted mesh peers, cloud credits, and fallback policy.
   3. `ChatExecutionRail` renders empirical `postureAudit.classified_spoke` + last-turn vs next-turn route provenance (replacing hardcoded `Qwen3-8B` title heuristics), `ModelsView` pairs the unified `RoutingExplainer` with 1-click warm/unload/swap + `VOX_LOCAL_AUTO_LOAD` / `VOX_LOCAL_KEEP_ALIVE` toggles (showing `ServeablePassed` vs `TrainedUngated` / `TrainingInProgress` ladder badges), and `PopuliMeshBentoView` exposes live peer RTT/VRAM/model probe & pin actions.
 
-**Plans**: TBD
+**Plans**: 1 plan (`463-PLAN.md`; VUV `ModelsView.vox` parity enforced)
 
 ### Phase 464: Live Production Model Verification, Dual-Theme Concept-Art Plates & 4-Theme CV Flywheel Convergence
 
@@ -101,7 +101,7 @@
   3. Multi-pass Playwright + `@ngi/platform-ssot` + VLM CV Flywheel across `900×600`, `1100×720`, `1280×800`, `1440×900`, and `1920×1080` and all 4 themes (`arcane`, `glacier`, `slate`, `high-contrast`) — including open `<ProvenanceHoverPopover>` and `BottomStatusBar` Radix portals — achieves `visualAfterScore >= 0.92`, `axeViolations === 0`, `clippedInteractiveCount === 0`, `overlappingControlPairs === 0`, `digitalColorLeakCount === 0`, and `rawEmojiCount === 0`.
   4. `cargo run -p vox-arch-check`, `vox audit code`, `vox ci operations-verify`, `cargo run -p vox-doc-pipeline -- --lint-only` (with `docs/src/architecture/local-mesh-cloud-lifecycle-and-routing-research-2026.md` promoted to `status: "current"`), and all affected Rust + Vitest suites pass with `0` errors.
 
-**Plans**: TBD
+**Plans**: 1 plan (`464-PLAN.md`)
 
 ---
 
@@ -109,9 +109,9 @@
 
 | Phase | Requirements | Plans Complete | Status | Completed |
 |-------|--------------|----------------|--------|-----------|
-| 459. Lifecycle/Fallback Config Contract, Daemon Lease Supervisor & Progressive MENS Readiness | `LIFE-01..04`, `LADDER-01..03` (7) | 0/TBD | Not started | - |
-| 460. Unified Multi-Factor Auto Model Scorer, Live Cloud Catalog/Credit Signals & Candidate Score Breakdowns | `SCORE-01..04` (4) | 0/TBD | Not started | - |
-| 461. Authenticated Populi Mesh LLM Dispatch (`iroh` QUIC) & 3-Tier Pre-First-Token Failover Cascade | `MESH-01..04` (4) | 0/TBD | Not started | - |
-| 462. End-to-End Chat Provenance Persistence, Progressive-Disclosure Bubble & Hover "Why Chosen" Explainer | `PROV-01..03` (3) | 0/TBD | Not started | - |
-| 463. Cross-Surface Local/Mesh/Cloud Workbench Controls & CLI/MCP Parity | `LADDER-04`, `PROV-04` (2) | 0/TBD | Not started | - |
-| 464. Live Production Model Verification, Dual-Theme Concept-Art Plates & 4-Theme CV Flywheel Convergence | `CV-01..04` (4) | 0/TBD | Not started | - |
+| 459. Lifecycle/Fallback Config Contract, Daemon Lease Supervisor & Progressive MENS Readiness | `LIFE-01..04`, `LADDER-01..03` (7) | 1/1 | Complete | 2026-12-10 |
+| 460. Unified Multi-Factor Auto Model Scorer, Live Cloud Catalog/Credit Signals & Candidate Score Breakdowns | `SCORE-01..04` (4) | 1/1 | Complete | 2026-12-10 |
+| 461. Authenticated Populi Mesh LLM Dispatch (`iroh` QUIC) & 3-Tier Pre-First-Token Failover Cascade | `MESH-01..04` (4) | 1/1 | Complete | 2026-12-10 |
+| 462. End-to-End Chat Provenance Persistence, Progressive-Disclosure Bubble & Hover "Why Chosen" Explainer | `PROV-01..03` (3) | 1/1 | Complete | 2026-12-10 |
+| 463. Cross-Surface Local/Mesh/Cloud Workbench Controls & CLI/MCP Parity | `LADDER-04`, `PROV-04` (2) | 1/1 | Complete | 2026-12-10 |
+| 464. Live Production Model Verification, Dual-Theme Concept-Art Plates & 4-Theme CV Flywheel Convergence | `CV-01..04` (4) | 1/1 | Complete | 2026-12-10 |

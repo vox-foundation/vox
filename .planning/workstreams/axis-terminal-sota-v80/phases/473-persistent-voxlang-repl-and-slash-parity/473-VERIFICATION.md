@@ -1,3 +1,4 @@
+status: passed
 # Phase 473 Verification
 
 - `cargo test -p vox-compiler --lib eval::caps::tests::production_embedders_assign_caps_explicitly`: `1 passed; 0 failed`.

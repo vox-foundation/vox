@@ -39,19 +39,75 @@ pub enum VramFit {
 }
 
 /// Assumed bytes-per-parameter when the model's quantization is unknown.
-/// `0.5` approximates a common Q4-class local-model quantization (4 bits/param
-/// plus rounding/overhead). This is a coarse default, not a measurement — Vox
-/// does not currently track per-model quantization, so real footprints for
-/// Q8/F16 models will be undercounted and heavily-quantized (Q2/Q3) models
-/// will be overcounted. Advisory only; see module docs.
-const BYTES_PER_PARAM_DEFAULT_Q4: f64 = 0.5;
+/// `0.55` approximates a common Q4-class local-model quantization (4 bits/param
+/// plus rounding/overhead).
+pub const BYTES_PER_PARAM_DEFAULT_Q4: f64 = 0.55;
 
-/// Crude KV-cache overhead, expressed as a fraction of estimated weight size,
-/// applied on top of the weights estimate. Real KV-cache size depends on
-/// layer count, head dimensions, and how full the context window actually is
-/// at request time — none of which Vox tracks per-model — so this is a flat,
-/// deliberately conservative fudge factor rather than a derived quantity.
-const KV_CACHE_OVERHEAD_FRACTION: f64 = 0.15;
+/// Infer bytes per parameter from model ID, supported_parameters, or quantization hints.
+/// - `q2/q3`: `0.40`
+/// - `q4/awq/mlx-4bit`: `0.55`
+/// - `q5/q6`: `0.75`
+/// - `q8/8bit`: `1.05`
+/// - `bf16/fp16/merged_bf16`: `2.05`
+/// Default: `0.55`.
+#[must_use]
+pub fn infer_bytes_per_param(m: &ModelSpec) -> f64 {
+    let mut check_str = m.id.to_lowercase();
+    check_str.push(' ');
+    check_str.push_str(&m.canonical_slug.to_lowercase());
+    for p in &m.supported_parameters {
+        check_str.push(' ');
+        check_str.push_str(&p.to_lowercase());
+    }
+
+    // High precision / unquantized: bf16, fp16, merged_bf16
+    if check_str.contains("merged_bf16")
+        || check_str.contains("bf16")
+        || check_str.contains("fp16")
+        || check_str.contains("float16")
+        || check_str.contains("f16")
+    {
+        return 2.05;
+    }
+    // 8-bit quantization: q8, 8bit, q8_0
+    if check_str.contains("q8") || check_str.contains("8bit") || check_str.contains("int8") {
+        return 1.05;
+    }
+    // 5/6-bit quantization: q5, q6
+    if check_str.contains("q5") || check_str.contains("q6") {
+        return 0.75;
+    }
+    // 2/3-bit quantization: q2, q3
+    if check_str.contains("q2") || check_str.contains("q3") {
+        return 0.40;
+    }
+    // 4-bit quantization or explicit awq/mlx-4bit
+    if check_str.contains("q4")
+        || check_str.contains("awq")
+        || check_str.contains("mlx-4bit")
+        || check_str.contains("4bit")
+        || check_str.contains("int4")
+    {
+        return 0.55;
+    }
+
+    BYTES_PER_PARAM_DEFAULT_Q4
+}
+
+/// Context-scaled KV-cache overhead fraction. Base is `0.15` for standard ~8k context,
+/// scaling upwards for large context windows (up to `0.30` at 128k+).
+#[must_use]
+pub fn context_scaled_kv_overhead_fraction(max_tokens: u64) -> f64 {
+    if max_tokens >= 131_072 {
+        0.30
+    } else if max_tokens >= 65_536 {
+        0.25
+    } else if max_tokens >= 32_768 {
+        0.20
+    } else {
+        0.15
+    }
+}
 
 /// Headroom multiplier above the estimated requirement to call a fit
 /// "Comfortable" rather than merely "Tight".
@@ -61,13 +117,13 @@ const MIB: f64 = 1024.0 * 1024.0;
 
 /// Estimate whether `m` fits in `free_vram_mb`.
 ///
-/// Formula: `required_mb = params_b * 1e9 * BYTES_PER_PARAM_DEFAULT_Q4 / MiB * (1 + KV_CACHE_OVERHEAD_FRACTION)`.
+/// Formula: `required_mb = (params_b * 1e9 * bpp) / MiB * (1 + kv_overhead)`.
 /// If `free_vram_mb >= required_mb * COMFORTABLE_HEADROOM`, the fit is `Comfortable`;
 /// else if `free_vram_mb >= required_mb`, the fit is `Tight`; otherwise `Exceeds`.
 ///
 /// Returns [`VramFit::Unknown`] — never a guess — when either input is
 /// missing: no parameter-count data for `m` (`capabilities.param_count_b`),
-/// or no free-VRAM reading (`free_vram_mb` is `None`, e.g. no NVIDIA GPU).
+/// or no free-VRAM reading (`free_vram_mb` is `None`, e.g. no discrete GPU / probe).
 #[must_use]
 pub fn estimate_vram_fit(m: &ModelSpec, free_vram_mb: Option<u64>) -> VramFit {
     let (Some(params_b), Some(free_mb)) = (m.capabilities.param_count_b, free_vram_mb) else {
@@ -77,9 +133,12 @@ pub fn estimate_vram_fit(m: &ModelSpec, free_vram_mb: Option<u64>) -> VramFit {
         return VramFit::Unknown;
     }
 
+    let bpp = infer_bytes_per_param(m);
+    let kv_overhead = context_scaled_kv_overhead_fraction(m.max_tokens);
+
     let params = f64::from(params_b) * 1e9;
-    let weights_mb = (params * BYTES_PER_PARAM_DEFAULT_Q4) / MIB;
-    let required_mb = weights_mb * (1.0 + KV_CACHE_OVERHEAD_FRACTION);
+    let weights_mb = (params * bpp) / MIB;
+    let required_mb = weights_mb * (1.0 + kv_overhead);
     let free_mb = free_mb as f64;
 
     if free_mb >= required_mb * COMFORTABLE_HEADROOM {
@@ -208,6 +267,27 @@ pub fn refresh_free_vram_hint_from_nvml() {
     set_free_vram_mb_hint(free_vram_mb_from_probe());
 }
 
+/// Refreshes the free VRAM hint by querying the registered probe first,
+/// falling back to host accelerator reading (Metal on macOS, nvidia-smi on Linux/Windows)
+/// via `vox_populi::mens::tensor::size_select::read_free_memory()` when available.
+pub fn refresh_free_vram_mb_hint_from_host() {
+    let probe_mb = free_vram_mb_from_probe();
+    if probe_mb.is_some() {
+        set_free_vram_mb_hint(probe_mb);
+        return;
+    }
+
+    #[cfg(feature = "runtime")]
+    {
+        if let Some(free) = vox_populi::mens::tensor::size_select::read_free_memory() {
+            set_free_vram_mb_hint(Some(free.mb));
+            return;
+        }
+    }
+
+    set_free_vram_mb_hint(None);
+}
+
 /// Parses `device_metrics()`'s `{"metrics":[{"index": .., "memory_free_mb": ..}]}`
 /// JSON into `(index, memory_free_mb)` per device (the position stands in for a
 /// missing `index`), or `None` if the report is empty/unparseable.
@@ -284,10 +364,35 @@ mod tests {
 
     #[test]
     fn borderline_case_is_tight_not_exceeds_or_comfortable() {
-        // ~7B params @ Q4: weights ~= 3255 MiB, required (with KV overhead)
-        // ~= 3743 MiB. Comfortable needs >= 1.25x that (~4679 MiB).
+        // ~7B params @ Q4 (0.55 bpp): weights ~= 3671.6 MiB, required (with 1.15 KV overhead)
+        // ~= 4222.4 MiB. Free = 4_500 is >= required (4222.4) but < 1.25x (5278 MiB), so Tight.
         let m = spec_with_params(Some(7.0));
-        assert_eq!(estimate_vram_fit(&m, Some(4_000)), VramFit::Tight);
+        assert_eq!(estimate_vram_fit(&m, Some(4_500)), VramFit::Tight);
+    }
+
+    #[test]
+    fn dtype_bytes_per_param_inference_and_fit() {
+        let mut q2 = spec_with_params(Some(8.0));
+        q2.id = "qwen3-8b-q2_k".into();
+        assert_eq!(infer_bytes_per_param(&q2), 0.40);
+
+        let mut q4 = spec_with_params(Some(8.0));
+        q4.id = "qwen3-8b-awq".into();
+        assert_eq!(infer_bytes_per_param(&q4), 0.55);
+
+        let mut q8 = spec_with_params(Some(8.0));
+        q8.id = "qwen3-8b-q8_0".into();
+        assert_eq!(infer_bytes_per_param(&q8), 1.05);
+
+        let mut bf16 = spec_with_params(Some(8.0));
+        bf16.id = "qwen3-8b-bf16".into();
+        assert_eq!(infer_bytes_per_param(&bf16), 2.05);
+
+        // In 10_000 MB VRAM:
+        // 8B Q2 required ~ 8e9 * 0.40 / 1048576 * 1.15 ~= 3509 MiB -> Comfortable
+        // 8B BF16 required ~ 8e9 * 2.05 / 1048576 * 1.15 ~= 17989 MiB -> Exceeds
+        assert_eq!(estimate_vram_fit(&q2, Some(10_000)), VramFit::Comfortable);
+        assert_eq!(estimate_vram_fit(&bf16, Some(10_000)), VramFit::Exceeds);
     }
 
     #[test]

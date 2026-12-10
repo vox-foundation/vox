@@ -228,6 +228,8 @@ graph {
     vox_db -> vox_telemetry
     node vox_test_harness: "vox-test-harness"
     vox_db -> vox_test_harness
+    node vox_account: "vox-account"
+    vox_account -> vox_db
     node vox_actor_runtime: "vox-actor-runtime"
     vox_actor_runtime -> vox_db
     node vox_cli: "vox-cli"
@@ -250,8 +252,6 @@ graph {
     vox_gui -> vox_db
     node vox_ml_cli: "vox-ml-cli"
     vox_ml_cli -> vox_db
-    node vox_openclaw_runtime: "vox-openclaw-runtime"
-    vox_openclaw_runtime -> vox_db
 }
 ```
 
@@ -259,6 +259,7 @@ graph {
 
 | Consumer Crate | Role |
 |---|---|
+| [`vox-account`](./vox-account.generated.md) | Direct workspace dependent |
 | [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | Direct workspace dependent |
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |
 | [`vox-cli-ci`](./vox-cli-ci.generated.md) | Direct workspace dependent |

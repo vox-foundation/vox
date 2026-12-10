@@ -547,13 +547,13 @@ fn check_include_anchor(path: &Path, line: &str, line_no: usize, errors: &mut Ve
 /// `<!-- ANCHOR: name --> ... <!-- ANCHOR_END: name -->` (README) and
 /// `{/* SYNC-FROM-README: name */} ... {/* SYNC-END: name */}` (index.mdx) markers.
 ///
-/// Only `why_vox` is still a true 1:1 sync target. `how_vox` and `tier_table`
-/// were condensed on the homepage (2026-07-23 redesign, see
-/// docs/superpowers/specs/2026-07-23-docs-homepage-maintainability-design.md)
-/// — their full-detail canonical homes are docs/src/explanation/expl-architecture.md
-/// and docs/src/reference/stability.md respectively, linked from the homepage,
-/// not duplicated on it.
-const SYNCED_BLOCKS: &[&str] = &["why_vox"];
+/// All three legacy clone locks are retired: `how_vox` and `tier_table` were
+/// condensed in the 2026-07-23 redesign
+/// (docs/superpowers/specs/2026-07-23-docs-homepage-maintainability-design.md),
+/// and `why_vox` was retired in Milestone v11.4 (`UNIFY-02`, 2026-12-09) so
+/// `README.md` owns concise GitHub prose while `voxlang.org` demonstrates the
+/// thesis visually via `<VoxPlayground />` and architectural proof cards.
+const SYNCED_BLOCKS: &[&str] = &[];
 
 fn mdx_sync_block(mdx: &str, name: &str) -> Option<String> {
     let start = format!("{{/* SYNC-FROM-README: {name} */}}");

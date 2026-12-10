@@ -3,7 +3,8 @@ import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import { cn } from '../../../lib/cn';
 import { BentoCard, BentoGrid, BentoScrollRegion } from '../../ui/BentoGrid';
 import { Icon } from '../../ui/Icons';
-import { RomanSurfaceHeader, RomanWaxSealBadge } from '../../ui/RomanSurfaceHeader';
+import { RomanWaxSealBadge } from '../../ui/RomanSurfaceHeader';
+import { PoliciesVuvDeck } from '../../../generated/vuv/PoliciesVuvDeck';
 import { useLocalStorage } from '../../../hooks/useLocalStorage';
 import { recordGamifyGuiEvent } from '../../../lib/gamifyGuiEvents';
 import { buildGroupTree, needsAttention, overallWorst, statusForRow } from './policyTree';
@@ -14,7 +15,7 @@ import type { Toast } from '../../../types/tauri';
 const STATUS_DOT: Record<RunStatus, string> = {
   fail: 'bg-red-500',
   warn: 'bg-amber-400',
-  pass: 'bg-emerald-400',
+  pass: 'bg-status-ok',
   not_run: 'bg-text-muted',
 };
 function StatusGlyph({ status }: { status: RunStatus }) {
@@ -36,7 +37,7 @@ function StatusCount({ counts }: { counts: Record<RunStatus, number> }) {
       {(['fail', 'warn', 'pass', 'not_run'] as RunStatus[])
         .filter(s => counts[s] > 0)
         .map(s => (
-          <span key={s} className={`flex items-center gap-0.5 ${s === 'fail' ? 'text-red-400' : s === 'warn' ? 'text-amber-300' : s === 'pass' ? 'text-emerald-300' : 'text-text-muted'}`}>
+          <span key={s} className={`flex items-center gap-0.5 ${s === 'fail' ? 'text-red-400' : s === 'warn' ? 'text-amber-300' : s === 'pass' ? 'text-status-ok' : 'text-text-muted'}`}>
             <StatusGlyph status={s} />
             {counts[s]}
           </span>
@@ -117,7 +118,6 @@ export function PoliciesView({
     [filteredRows, status, selectedBranches],
   );
   const worst = useMemo(() => overallWorst(rows, status, selectedBranches), [rows, status, selectedBranches]);
-  const enabledCount = useMemo(() => rows.filter((r) => r.enabled).length, [rows]);
   const blockingCount = useMemo(() => rows.filter((r) => r.blocking).length, [rows]);
   const passingCount = useMemo(
     () => rows.filter((r) => statusForRow(r.id, status, selectedBranches) === 'pass').length,
@@ -138,65 +138,46 @@ export function PoliciesView({
 
   return (
     <div className="@container/surface flex h-full min-h-0 min-w-0 flex-col gap-3 p-3 @2xl/surface:p-4">
-      <RomanSurfaceHeader
-        domainTag="REVIEW · POLICIES"
+      <PoliciesVuvDeck
+        domain_tag="REVIEW · POLICIES"
         title="Governance Policy Ledger & Architectural Rules"
         subtitle="Audit compliance rules, structural invariants, and automated gate enforcement across branches."
-        waxSealBadge={worst === 'fail' ? 'POLICY VIOLATIONS' : worst === 'warn' ? 'POLICY WARNINGS' : 'POLICY COMPLIANT'}
-        icon={<Icon.gavel className="size-5 text-[#F3E5AB]" />}
-        gauges={[
-          {
-            label: 'POLICIES',
-            valueText: `${rows.length}`,
-            ratio: rows.length > 0 ? enabledCount / rows.length : 0,
-            tone: 'gold',
-            purpose: 'Enabled governance policy rules out of total registered catalog',
-            actionHint: 'Click to show all policy rules in rail',
-            active: ruleFilter === 'all' && rows.length > 0,
-            onClick: () => {
-              setRuleFilter('all');
-              setRailCollapsed(false);
-            },
-          },
-          {
-            label: 'ATTENTION',
-            valueText: `${attention.length}`,
-            ratio: rows.length > 0 ? attention.length / rows.length : 0,
-            tone: attention.length > 0 ? 'crimson' : 'emerald',
-            purpose: 'Policies failing or needing immediate attention',
-            actionHint:
-              ruleFilter === 'attention'
-                ? 'Click to show all policy rules'
-                : 'Click to filter policy tree to rules needing attention',
-            active: ruleFilter === 'attention',
-            onClick: () => {
-              setRailCollapsed(false);
-              setRuleFilter((f) => (f === 'attention' ? 'all' : 'attention'));
-              if (attention[0]) setSelectedId(attention[0].id);
-            },
-          },
-          {
-            label: 'STATUS',
-            valueText: worst.toUpperCase(),
-            ratio:
-              rows.length === 0
-                ? 0
-                : status.length > 0
-                  ? passingCount / rows.length
-                  : blockingCount / rows.length,
-            tone: worst === 'pass' ? 'emerald' : worst === 'warn' ? 'gold' : 'crimson',
-            purpose: 'Overall governance policy evaluation status and CI-blocking share',
-            actionHint:
-              ruleFilter === 'blocking'
-                ? 'Click to show all policy rules'
-                : 'Click to filter policy tree to CI-blocking rules',
-            active: ruleFilter === 'blocking',
-            onClick: () => {
-              setRailCollapsed(false);
-              setRuleFilter((f) => (f === 'blocking' ? 'all' : 'blocking'));
-            },
-          },
-        ]}
+        wax_seal={worst === 'fail' ? 'POLICY VIOLATIONS' : worst === 'warn' ? 'POLICY WARNINGS' : 'POLICY COMPLIANT'}
+        attention_label="ATTENTION"
+        attention_value={`${attention.length}`}
+        attention_ratio={rows.length > 0 ? attention.length / rows.length : 0}
+        attention_tone={attention.length > 0 ? 'crimson' : 'emerald'}
+        attention_hint={
+          ruleFilter === 'attention'
+            ? 'Click to show all policy rules'
+            : 'Click to filter policy tree to rules needing attention'
+        }
+        attention_active={ruleFilter === 'attention'}
+        status_value={worst.toUpperCase()}
+        status_ratio={
+          rows.length === 0
+            ? 0
+            : status.length > 0
+              ? passingCount / rows.length
+              : blockingCount / rows.length
+        }
+        status_tone={worst === 'pass' ? 'emerald' : worst === 'warn' ? 'gold' : 'crimson'}
+        status_hint={
+          ruleFilter === 'blocking'
+            ? 'Click to show all policy rules'
+            : 'Click to filter policy tree to CI-blocking rules'
+        }
+        blocking_active={ruleFilter === 'blocking'}
+        cli_command={`$ vox audit code${selectedId ? ` --rule ${selectedId}` : ''}`}
+        on_toggle_attention={() => {
+          setRailCollapsed(false);
+          setRuleFilter((f) => (f === 'attention' ? 'all' : 'attention'));
+          if (attention[0]) setSelectedId(attention[0].id);
+        }}
+        on_toggle_blocking={() => {
+          setRailCollapsed(false);
+          setRuleFilter((f) => (f === 'blocking' ? 'all' : 'blocking'));
+        }}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 @3xl/surface:flex-row @3xl/surface:gap-4">
       {/* SECONDARY: group rail (collapsible, stacks in <768px / 320px docks) */}
@@ -242,7 +223,7 @@ export function PoliciesView({
               {/* Needs attention — shrinks to an all-clear strip */}
               <div className="rounded-lg border border-border-subtle bg-overlay-subtle p-2">
                 {attention.length === 0 ? (
-                  <div className="flex items-center gap-1.5 font-mono text-[10px] text-emerald-300/80">
+                  <div className="flex items-center gap-1.5 font-mono text-[10px] text-status-ok">
                     <Icon.check aria-hidden="true" className="size-3" /> all clear
                   </div>
                 ) : (
@@ -345,14 +326,14 @@ export function PoliciesView({
                     aria-label="Policy title"
                     value={editTitle}
                     onChange={e => setEditTitle(e.target.value)}
-                    className="rounded-sm border border-border-subtle bg-black/30 px-2 py-1 font-mono text-xs text-text-primary focus:outline-hidden focus:ring-1 focus:ring-brass/40"
+                    className="rounded-lg border border-border-subtle bg-bg-surface px-2 py-1 font-mono text-xs text-text-primary focus:outline-hidden focus:ring-1 focus:ring-brass/40"
                   />
                   <textarea
                     aria-label="Policy description"
                     value={editDesc}
                     onChange={e => setEditDesc(e.target.value)}
                     rows={3}
-                    className="rounded-sm border border-border-subtle bg-black/30 px-2 py-1 font-mono text-xs text-text-secondary focus:outline-hidden focus:ring-1 focus:ring-brass/40 resize-y"
+                    className="rounded-lg border border-border-subtle bg-bg-surface px-2 py-1 font-mono text-xs text-text-secondary focus:outline-hidden focus:ring-1 focus:ring-brass/40 resize-y"
                   />
                   <div className="flex gap-2">
                     <button type="button"
@@ -384,11 +365,11 @@ export function PoliciesView({
 
               <section className="flex flex-col gap-1.5">
                 <div className="font-display text-[9px] uppercase tracking-[0.28em] text-text-muted">Contents (edit target)</div>
-                <div className="rounded-lg border border-border-subtle bg-black/30 p-3 font-mono text-[11px] text-text-secondary">
-                  <div className="text-text-muted">kind: <span className="text-text-secondary">{detail.sourceKind}</span></div>
-                  <div className="text-text-muted">source: <span className="text-text-secondary break-all">{detail.sourceRef}</span></div>
+                <div data-terminal-well="true" data-terminal-mono="true" className="vox-terminal-well rounded-lg border border-border-subtle p-3 font-mono text-[11px] text-zinc-100">
+                  <div className="text-zinc-300">kind: <span className="text-zinc-100">{detail.sourceKind}</span></div>
+                  <div className="text-zinc-300">source: <span className="text-zinc-100 break-all">{detail.sourceRef}</span></div>
                   {detail.sourceDetail && (
-                    <pre className="mt-2 whitespace-pre-wrap break-all text-emerald-200/80">{detail.sourceDetail}</pre>
+                    <pre className="mt-2 whitespace-pre-wrap break-all text-zinc-200">{detail.sourceDetail}</pre>
                   )}
                 </div>
                 {detail.docs && (
@@ -397,7 +378,7 @@ export function PoliciesView({
                     onClick={() => {
                       void invokeCmd('open_locator', { locator: { kind: 'file', value: detail.docs } }).catch(() => {});
                     }}
-                    className="inline-flex w-fit items-center gap-1 rounded border border-brass/30 bg-brass/10 px-2 py-0.5 font-mono text-[10px] text-brass hover:bg-brass/20"
+                    className="inline-flex w-fit items-center gap-1 rounded-lg border border-brass/30 bg-brass/10 px-2 py-0.5 font-mono text-[10px] text-brass hover:bg-brass/20"
                   >
                     <span>{detail.docs}</span>
                     <Icon.externalLink className="size-3 shrink-0" aria-hidden="true" />
@@ -423,28 +404,28 @@ export function PoliciesView({
               </section>
 
               <BentoGrid preset="triad" className="gap-2.5">
-                <div className="min-w-0 rounded-lg border border-[#D4AF37]/30 bg-bg-surface p-2.5">
-                  <div className="font-mono text-[9px] uppercase tracking-wider text-[#D4AF37]">CLI Invocation</div>
-                  <div className="mt-1 font-mono text-[11px] text-[#F3E5AB]">vox audit code</div>
-                  <div className="mt-0.5 truncate font-mono text-[10px] text-[#D6CEBF]">--rule {detail.id}</div>
+                <div className="min-w-0 rounded-lg border border-brass/30 bg-bg-surface p-2.5">
+                  <div className="font-mono text-[9px] uppercase tracking-wider text-brass">CLI Invocation</div>
+                  <div className="mt-1 font-mono text-[11px] text-text-primary">vox audit code</div>
+                  <div className="mt-0.5 truncate font-mono text-[10px] text-text-secondary">--rule {detail.id}</div>
                 </div>
-                <div className="min-w-0 rounded-lg border border-[#D4AF37]/30 bg-bg-surface p-2.5">
-                  <div className="font-mono text-[9px] uppercase tracking-wider text-[#D4AF37]">Severity Tier</div>
-                  <div className="mt-1 font-mono text-[11px] uppercase text-[#F3E5AB]">{detail.severity ?? 'info'}</div>
-                  <div className="mt-0.5 font-mono text-[10px] text-[#D6CEBF]">
+                <div className="min-w-0 rounded-lg border border-brass/30 bg-bg-surface p-2.5">
+                  <div className="font-mono text-[9px] uppercase tracking-wider text-brass">Severity Tier</div>
+                  <div className="mt-1 font-mono text-[11px] uppercase text-text-primary">{detail.severity ?? 'info'}</div>
+                  <div className="mt-0.5 font-mono text-[10px] text-text-secondary">
                     {detail.blocking ? 'Blocks CI merge' : 'Advisory warning'}
                   </div>
                 </div>
-                <div className="min-w-0 rounded-lg border border-[#D4AF37]/30 bg-bg-surface p-2.5">
-                  <div className="font-mono text-[9px] uppercase tracking-wider text-[#D4AF37]">Detector Ref</div>
-                  <div className="mt-1 truncate font-mono text-[11px] text-emerald-300">{detail.sourceRef}</div>
-                  <div className="mt-0.5 font-mono text-[10px] text-[#D6CEBF]">{detail.sourceKind}</div>
+                <div className="min-w-0 rounded-lg border border-brass/30 bg-bg-surface p-2.5">
+                  <div className="font-mono text-[9px] uppercase tracking-wider text-brass">Detector Ref</div>
+                  <div className="mt-1 truncate font-mono text-[11px] text-status-ok">{detail.sourceRef}</div>
+                  <div className="mt-0.5 font-mono text-[10px] text-text-secondary">{detail.sourceKind}</div>
                 </div>
               </BentoGrid>
 
               <section
                 data-testid="policy-enforcement-deck"
-                className="mt-auto grid grid-cols-1 gap-3 border-t border-[#D4AF37]/25 pt-4 @xl/surface:grid-cols-2"
+                className="mt-auto grid grid-cols-1 gap-3 border-t border-brass/25 pt-4 @xl/surface:grid-cols-2"
               >
                 <div className="min-w-0 rounded-lg border border-[#D4AF37]/35 bg-bg-surface p-3">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">

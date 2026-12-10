@@ -11,9 +11,85 @@
 //! "trusted" when its node_id is present in that registry. These commands expose
 //! list / trust / untrust so the GUI "manage" button performs a real mutation.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 use tauri::command;
 use vox_identity::TrustedNodeRegistry;
+
+/// In-file representation of a trusted endpoint in `~/.vox/mesh_trust.json`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct MeshTrustRow {
+    endpoint_id: String,
+    #[serde(default)]
+    label: Option<String>,
+    level: String,
+    #[serde(default)]
+    addrs: Vec<String>,
+}
+
+fn mesh_trust_path() -> PathBuf {
+    vox_config::paths::dot_vox_user_dir().join("mesh_trust.json")
+}
+
+fn sync_mesh_trust_add(node_id: &str, pubkey_hex: &str, label: Option<&str>) {
+    let path = mesh_trust_path();
+    let mut rows: Vec<MeshTrustRow> = match std::fs::read_to_string(&path) {
+        Ok(s) => serde_json::from_str(&s).unwrap_or_default(),
+        Err(_) => Vec::new(),
+    };
+
+    let key = if !pubkey_hex.trim().is_empty() {
+        pubkey_hex.trim()
+    } else {
+        node_id.trim()
+    };
+
+    let effective_label = label.unwrap_or(node_id);
+    if let Some(row) = rows
+        .iter_mut()
+        .find(|r| r.endpoint_id == key || r.label.as_deref() == Some(node_id))
+    {
+        row.label = Some(effective_label.to_string());
+    } else {
+        rows.push(MeshTrustRow {
+            endpoint_id: key.to_string(),
+            label: Some(effective_label.to_string()),
+            level: "sandboxed".to_string(),
+            addrs: Vec::new(),
+        });
+    }
+
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let tmp = path.with_extension("tmp");
+    if let Ok(json) = serde_json::to_string_pretty(&rows) {
+        if std::fs::write(&tmp, json.as_bytes()).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
+    }
+}
+
+fn sync_mesh_trust_remove(node_id: &str) {
+    let path = mesh_trust_path();
+    let mut rows: Vec<MeshTrustRow> = match std::fs::read_to_string(&path) {
+        Ok(s) => serde_json::from_str(&s).unwrap_or_default(),
+        Err(_) => return,
+    };
+
+    let needle = node_id.trim();
+    let initial_len = rows.len();
+    rows.retain(|r| r.endpoint_id != needle && r.label.as_deref() != Some(needle));
+
+    if rows.len() != initial_len {
+        let tmp = path.with_extension("tmp");
+        if let Ok(json) = serde_json::to_string_pretty(&rows) {
+            if std::fs::write(&tmp, json.as_bytes()).is_ok() {
+                let _ = std::fs::rename(&tmp, &path);
+            }
+        }
+    }
+}
 
 /// One locally-trusted peer. Mirrors [`vox_identity::TrustedNode`]; all fields
 /// are public (the trust store holds public keys only, never secrets).
@@ -62,9 +138,11 @@ pub fn trust_mesh_node(
         return Err("node_id must not be empty".to_string());
     }
     TrustedNodeRegistry::new()
-        .add(node_id, pubkey_hex, label)
-        .map(|_| true)
-        .map_err(|e| e.to_string())
+        .add(node_id.clone(), pubkey_hex.clone(), label.clone())
+        .map_err(|e| e.to_string())?;
+
+    sync_mesh_trust_add(&node_id, &pubkey_hex, label.as_deref());
+    Ok(true)
 }
 
 /// Untrust a mesh peer: remove its node_id from the local registry. Returns
@@ -74,9 +152,12 @@ pub fn untrust_mesh_node(node_id: String) -> Result<bool, String> {
     if node_id.trim().is_empty() {
         return Err("node_id must not be empty".to_string());
     }
-    TrustedNodeRegistry::new()
+    let removed = TrustedNodeRegistry::new()
         .remove(&node_id)
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+
+    sync_mesh_trust_remove(&node_id);
+    Ok(removed)
 }
 
 #[cfg(test)]

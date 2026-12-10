@@ -207,19 +207,22 @@
       "emit_site": "vox-telemetry:record_event!(ModelCall,SelectionDecision,ModelDiscovery,ModelClassification,ConfidencePromotion)",
       "fields": [
         { "name": "model_id_hash", "type": "hash", "description": "Salted hash of the raw model identifier (open/growing set — new models are auto-discovered by the model-autonomic system, see docs/src/architecture/model-autonomic-system-2026.md — so this cannot be a bounded enum). Computed in crates/vox-telemetry-otlp/src/project.rs via salted_hash() (install_salt + SHA-256), the same pattern as skill_id_hash." },
-        { "name": "provider", "type": "enum", "allowed": ["openrouter","openai","anthropic","hf_router","huggingface","hf_endpoint","ollama"], "description": "Provider name. Sourced from the match arms in crates/vox-config/src/resolve_egress.rs." },
+        { "name": "provider", "type": "enum", "allowed": ["openrouter","openai","anthropic","google","groq","cerebras","mistral","deepseek","sambanova","hf_router","huggingface","hf_endpoint","ollama","voxlocal","omlx","populi"], "description": "Provider name. Sourced from the match arms in crates/vox-config/src/resolve_egress.rs." },
         { "name": "duration_bucket", "type": "enum", "allowed": ["lt1s","1_to_5s","5_to_30s","30s_to_5m","gt5m"], "description": "Latency bucket" },
+        { "name": "ttft_bucket", "type": "enum", "allowed": ["lt1s","1_to_5s","5_to_30s","30s_to_5m","gt5m"], "description": "Time-to-first-token bucket" },
+        { "name": "tpot_bucket", "type": "enum", "allowed": ["lt1s","1_to_5s","5_to_30s","30s_to_5m","gt5m"], "description": "Time-per-output-token bucket" },
+        { "name": "clutch", "type": "enum", "allowed": ["free","efficiency","balanced","genius"], "description": "Clutch tier" },
         { "name": "prompt_tokens_bucket", "type": "enum", "allowed": ["lt512","512_to_2k","2k_to_8k","8k_to_32k","gt32k"], "description": "Prompt token count bucket" },
         { "name": "completion_tokens_bucket", "type": "enum", "allowed": ["lt512","512_to_2k","2k_to_8k","8k_to_32k","gt32k"], "description": "Completion token count bucket" },
         { "name": "error_class", "type": "enum", "allowed": ["rate_limited","server_error","client_error","transport_error","decode_error","timeout","auth_error","not_found","validation","internal","unknown"], "description": "Error class if the call failed, absent otherwise. Reuses the same bounded set as the errors/error_surface categories (crates/vox-telemetry/src/types.rs ErrorSurfaceEvent doc comment)." },
         { "name": "task", "type": "enum", "allowed": ["codegen","testing","debugging","logic","research","parsing","review","planning","inter_agent","visus"], "description": "Selection decision task tag. Real distinct premium_alias_key values from crates/vox-orchestrator/src/models/routing_table.rs ROUTING_TABLE — several TaskCategory variants (TypeChecking, General, Ars, ToolOrchestration, CodeEffortJudge, Chat) collapse onto 'logic'." },
         { "name": "chosen_model_id_hash", "type": "hash", "description": "Salted hash of the chosen model identifier for SelectionDecision events (same open-identifier rationale and salted_hash() implementation as model_id_hash)." },
         { "name": "reason", "type": "enum", "allowed": ["premium_alias","scored","local_only","env_override"], "description": "Selection reason tag (crates/vox-telemetry/src/types.rs SelectionDecisionEvent doc comment)." },
-        { "name": "source", "type": "enum", "allowed": ["openrouter","litellm","anthropic_direct","populi_mesh"], "description": "Discovery source (crates/vox-telemetry/src/types.rs DiscoveryEvent doc comment)." },
+        { "name": "source", "type": "enum", "allowed": ["openrouter","litellm","anthropic_direct","populi_mesh","google_direct","ollama","huggingface","omlx","mens_local"], "description": "Discovery source (crates/vox-telemetry/src/types.rs DiscoveryEvent doc comment)." },
         { "name": "tier", "type": "enum", "allowed": ["unknown","local","free","fast","light","pro","elite"], "description": "Classification tier. ModelTier variants from contracts/orchestration/model-routing.v1.yaml `tiers`, lowercased (crates/vox-orchestrator/src/models/autonomic.rs)." },
         { "name": "from_confidence", "type": "enum", "allowed": ["provisional","shadowed","confirmed","deprecated"], "description": "Pre-promotion confidence tier (crates/vox-telemetry/src/types.rs ConfidencePromotionEvent doc comment)." },
         { "name": "to_confidence", "type": "enum", "allowed": ["provisional","shadowed","confirmed","deprecated"], "description": "Post-promotion confidence tier (same set as from_confidence)." },
-        { "name": "evidence", "type": "enum", "allowed": ["scoreboard_threshold","council_approval","shadow_eval","failure_threshold"], "description": "Promotion evidence tag (crates/vox-telemetry/src/types.rs ConfidencePromotionEvent doc comment)." }
+        { "name": "evidence", "type": "enum", "allowed": ["scoreboard_threshold","council_approval","shadow_eval","failure_threshold","benchmark_verdict"], "description": "Promotion evidence tag (crates/vox-telemetry/src/types.rs ConfidencePromotionEvent doc comment)." }
       ]
     },
     {
@@ -239,6 +242,7 @@
         { "name": "success", "type": "bool", "description": "Whether the repair/run succeeded" },
         { "name": "attempts_used", "type": "int", "description": "Number of repair attempts used" },
         { "name": "thing", "type": "enum", "allowed": ["retirement","humaneval","corpus-feedback","all","code","arch","effort","effort-route"], "description": "Audit subject tag — the `vox audit <thing>` gate name (crates/vox-telemetry/src/types.rs AuditRunEvent doc comment + the `vox audit` umbrella subcommands)." },
+        { "name": "clutch", "type": "enum", "allowed": ["free","efficiency","balanced","genius"], "description": "Clutch tier" },
         { "name": "passed", "type": "bool", "description": "Whether the check passed" }
       ]
     },

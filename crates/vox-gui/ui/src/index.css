@@ -122,6 +122,13 @@
   color utility to any element that depends on these defaults.
 */
 @layer base {
+  :root {
+    --vox-surface-arcane-fg: var(--color-text-primary);
+    --vox-surface-arcane-bg: var(--color-bg-surface);
+    --vox-surface-slate-fg: var(--color-text-primary);
+    --vox-surface-slate-bg: var(--color-bg-surface);
+  }
+
   *,
   ::after,
   ::before,

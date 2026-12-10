@@ -18,7 +18,8 @@ pub use vox_orchestrator_types::RoutingProfile;
 /// Resolution order:
 ///   1. The `VoxRoutingProfile` secret, if set and parseable, wins.
 ///   2. Otherwise map `CostPreference`: `Economy` → [`Free`](RoutingProfile::Free)
-///      (free-by-default), `Performance` → [`Performance`](RoutingProfile::Performance).
+///      (free-by-default), `Balanced` → [`Mixed`](RoutingProfile::Mixed),
+///      `Performance` → [`Performance`](RoutingProfile::Performance).
 #[must_use]
 pub fn config_to_routing_profile(cfg: &crate::config::OrchestratorConfig) -> RoutingProfile {
     if let Some(raw) = vox_secrets::resolve_secret(vox_secrets::SecretId::VoxRoutingProfile)
@@ -31,6 +32,7 @@ pub fn config_to_routing_profile(cfg: &crate::config::OrchestratorConfig) -> Rou
     }
     match cfg.cost_preference {
         crate::config::CostPreference::Economy => RoutingProfile::Free,
+        crate::config::CostPreference::Balanced => RoutingProfile::Mixed,
         crate::config::CostPreference::Performance => RoutingProfile::Performance,
     }
 }
@@ -116,6 +118,8 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(config_to_routing_profile(&cfg), RoutingProfile::Free);
+        cfg.cost_preference = crate::config::CostPreference::Balanced;
+        assert_eq!(config_to_routing_profile(&cfg), RoutingProfile::Mixed);
         cfg.cost_preference = crate::config::CostPreference::Performance;
         assert_eq!(config_to_routing_profile(&cfg), RoutingProfile::Performance);
 

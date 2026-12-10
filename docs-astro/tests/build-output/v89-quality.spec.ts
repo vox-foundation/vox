@@ -35,7 +35,10 @@ test.describe('Phase 530 — .mdx Routes, Anchors, Images, Single-H1 & Zero Back
       const baseRouteRaw = '/' + rel.replace(/(?:^|\/)index\.html$/, (s) => (s.startsWith('/') ? '/' : ''));
       const baseRoute = baseRouteRaw === '/' ? '/' : baseRouteRaw.endsWith('/') ? baseRouteRaw : `${baseRouteRaw}/`;
 
-      for (const m of html.matchAll(/\bhref=["']([^"']+)["']/g)) {
+      const htmlWithoutCode = html
+        .replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/gi, ' ')
+        .replace(/<code\b[^>]*>[\s\S]*?<\/code>/gi, ' ');
+      for (const m of htmlWithoutCode.matchAll(/\bhref=["']([^"']+)["']/g)) {
         const href = m[1];
         if (/^(https?:|mailto:|javascript:|tel:|\/\/)/.test(href)) continue;
 
@@ -111,6 +114,8 @@ test.describe('Phase 530 — .mdx Routes, Anchors, Images, Single-H1 & Zero Back
       const cardBlocks = [
         ...html.matchAll(/<div class="vox-showcase-body"[\s\S]*?<\/div>\s*<\/div>/g),
         ...html.matchAll(/<div class="vox-media-caption"[\s\S]*?<\/div>/g),
+        ...html.matchAll(/<article class="vox-codex-tablet[\s\S]*?<\/article>/g),
+        ...html.matchAll(/<p class="carousel-desc[\s\S]*?<\/p>/g),
         ...html.matchAll(/<article class="card[\s\S]*?<\/article>/g),
       ];
       for (const block of cardBlocks) {

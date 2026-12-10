@@ -1,15 +1,72 @@
-component Counter(label: str) {
-    state count: int = 0
-    view: column(gap=2, pad=4) {
-        heading(level=3) { label }
-        text(size="lg", weight="bold") { count }
-        button(variant="outline", on_click={count = count + 1}) { "Add one" }
+@uses(fs)
+fn _storage_ready() to bool {
+    return true
+}
+
+query list_tasks(filter: str) to list[str] {
+    let _ready = _storage_ready()
+    return ["Audit VUV v2 contrast", "Verify Tauri Channel stream"]
+}
+
+mutation(invalidates: [list_tasks]) create_task(title: str) to Result[str] {
+    return Ok(title)
+}
+
+@live
+query watch_events(channel_name: str) to Stream[str] {
+    return ["stream:connected"]
+}
+
+component LoadingPane() {
+    view: column() {
+        badge() { "Loading" }
+        text() { "Loading workbench..." }
     }
 }
 
-component Page() {
-    view: row(gap=4) {
-        Counter(label="First")
-        Counter(label="Second")
+component ErrorPane() {
+    view: card() {
+        heading() { "Workbench Error" }
+        text() { "Unable to load tasks" }
     }
+}
+
+component WorkbenchView(data: list[str]) {
+    state draft_title: str = ""
+    state status_label: str = "Ready"
+    state event_count: int = 0
+    derived has_draft = draft_title isnt ""
+    view: column() {
+        surface_header() {
+            heading() { "Svelte 5 + Tauri 2 Workbench" }
+            row() {
+                badge() { status_label }
+                text() { "Typed IPC + Channel<T>" }
+            }
+        }
+        panel() {
+            row() {
+                input(placeholder="New workbench task", bind=draft_title)
+                button(on_click=@cancellable fn() {
+                    create_task(draft_title)
+                    status_label = "Created"
+                    event_count = event_count + 1
+                    draft_title = ""
+                }) { "Create Task" }
+            }
+        }
+        card() {
+            heading() { "Active Tasks" }
+            for task in data key=task {
+                row() {
+                    text() { task }
+                    badge() { "Queued" }
+                }
+            }
+        }
+    }
+}
+
+routes {
+    "/" to WorkbenchView with (loader: list_tasks, search: { filter: str = "" }, pending: LoadingPane, error: ErrorPane)
 }

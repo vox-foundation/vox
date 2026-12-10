@@ -321,6 +321,36 @@
       "a11y": {
         "requires_accessible_name": true
       }
-    }
+    },
+    { "name": "app_shell", "tag": "div", "props": ["surface"], "variants": {}, "a11y": {} },
+    { "name": "dock_shell", "tag": "div", "props": ["surface"], "variants": {}, "a11y": {} },
+    { "name": "split_pane", "tag": "div", "props": ["orientation"], "variants": {}, "a11y": {} },
+    { "name": "bento_grid", "tag": "div", "props": ["cols", "motion"], "variants": {}, "a11y": {} },
+    { "name": "bento_card", "tag": "div", "props": ["surface", "motion"], "variants": {}, "a11y": { "role": "region" } },
+    { "name": "scroll_area", "tag": "div", "props": ["scroll"], "variants": {}, "a11y": {} },
+    { "name": "surface_header", "tag": "header", "props": ["embedded"], "variants": {}, "a11y": {} },
+    { "name": "toolbar", "tag": "div", "props": ["collapse_priority"], "variants": {}, "a11y": { "role": "toolbar" } },
+    { "name": "status_bar", "tag": "footer", "props": ["collapse_priority"], "variants": {}, "a11y": { "role": "status" } },
+    { "name": "icon", "tag": "span", "props": ["name", "size", "stroke"], "variants": {}, "a11y": {} },
+    { "name": "badge", "tag": "span", "props": ["variant", "size"], "variants": {}, "a11y": {} },
+    { "name": "avatar", "tag": "div", "props": ["size"], "variants": {}, "a11y": {} },
+    { "name": "combobox", "tag": "div", "props": ["bind"], "variants": {}, "a11y": { "role": "combobox", "requires_accessible_name": true } },
+    { "name": "switch", "tag": "button", "props": ["bind", "disabled"], "variants": {}, "a11y": { "role": "switch", "requires_accessible_name": true } },
+    { "name": "slider", "tag": "input", "props": ["bind", "disabled"], "variants": {}, "a11y": { "role": "slider", "requires_accessible_name": true } },
+    { "name": "rotary_knob", "tag": "div", "props": ["bind", "disabled"], "variants": {}, "a11y": { "role": "slider", "requires_accessible_name": true } },
+    { "name": "tab", "tag": "button", "props": ["disabled"], "variants": {}, "a11y": { "role": "tab" } },
+    { "name": "tabs", "tag": "div", "props": [], "variants": {}, "a11y": { "role": "tablist" } },
+    { "name": "command_palette", "tag": "div", "props": ["open", "z"], "variants": {}, "a11y": { "role": "dialog" } },
+    { "name": "popover", "tag": "div", "props": ["position", "z"], "variants": {}, "a11y": { "role": "dialog" } },
+    { "name": "dropdown_menu", "tag": "div", "props": ["position", "z"], "variants": {}, "a11y": { "role": "menu" } },
+    { "name": "dialog", "tag": "div", "props": ["open", "z"], "variants": {}, "a11y": { "role": "dialog" } },
+    { "name": "sheet", "tag": "div", "props": ["open", "position", "z"], "variants": {}, "a11y": { "role": "dialog" } },
+    { "name": "data_table", "tag": "div", "props": ["surface"], "variants": {}, "a11y": { "role": "table" } },
+    { "name": "stat_kpi", "tag": "div", "props": ["surface"], "variants": {}, "a11y": { "role": "region" } },
+    { "name": "sparkline", "tag": "div", "props": ["fill_parent"], "variants": {}, "a11y": {} },
+    { "name": "area_chart", "tag": "div", "props": ["fill_parent"], "variants": {}, "a11y": {} },
+    { "name": "terminal_well", "tag": "div", "props": [], "variants": {}, "a11y": { "role": "region" } },
+    { "name": "empty_state", "tag": "div", "props": [], "variants": {}, "a11y": { "role": "region" } },
+    { "name": "skeleton", "tag": "div", "props": ["loading_fallback"], "variants": {}, "a11y": {} }
   ]
 }

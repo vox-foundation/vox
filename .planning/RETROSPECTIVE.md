@@ -1,5 +1,82 @@
 # Project Retrospective
 
+## Milestone: v7.8 (`local-model-lifecycle-v78`) — Lease-Managed Local Model Supervision, Progressive MENS Readiness, Multi-Factor Auto Model Scoring, Populi QUIC Mesh Inference & Progressive-Disclosure Chat Provenance
+
+**Shipped:** 2026-12-10 | **Phases:** `6` (`Phases 459–464`) | **Requirements:** `24/24` (`100%`)  
+**Workstream:** `.planning/workstreams/local-model-lifecycle-v78/`
+
+### What Was Built
+- Shared `LocalModelSupervisor` across `ServerState` and `vox-orchestrator-d`, progressive `MensCatalog::inspect_readiness`, unified `decide()` + `routing_explain` (`8/8`), `vox_local_model_*` MCP (`2/2`) + `vox model local` CLI (`2/2`) across `1455` operations catalog rows, persisted Chat `provenance`/`events` (`5/5`), and Axis GUI controls (`BottomStatusBarRoutingPopover`, `Loquela`, `ChatExecutionRail`, `MensServePanel`, `Populi` — `140/140` Vitest + `19/19` 5-guard pass), backed by `v78-live-routing-and-lifecycle-proof.v1.json`.
+
+---
+
+## Milestone: v9.1 (`openwiki-self-healing-docs-ssot-v91`) — Honest Docs Reality Audit, Auto-Indexed Multi-Repo KB, Uncapped Polyglot OpenWiki & 4-Gate LLM Self-Healing
+
+**Shipped:** 2026-12-09 | **Phases:** `7` (`Phases 534–540`) | **Requirements:** `28/28` (`100%`)  
+**Workstream:** `.planning/workstreams/openwiki-self-healing-docs-ssot-v91/`
+
+### What Was Built
+- Honest resolver without deleted-crate masks, partitioned multi-repo KB shards, uncapped polyglot OpenWiki AST extraction, `golden-drift-eval-set.v2.json` (`89` real pairs: `97.9%` precision, `0.9%` FPR), 4-gate Tier-2 NLI prose heal + Axis Studio integration, `426/426` passing tests, and `v91-self-healing-openwiki-audit-proof.v1.json`.
+
+---
+
+## Milestone: v9.9 (`mens-all-spokes-all-sizes-v99`) — All Spokes, All Sizes, Rejection-Sampled CoT Distillation & Hub Parity
+
+**Closed:** 2026-12-10 | **Phases:** `7` (`Phases 584–590`)  
+**Workstream:** `.planning/workstreams/mens-all-spokes-all-sizes-v99/`
+
+### What Was Built
+- `bank_v99` (`504` leak-free Rust 2024 tasks), frozen `0.8B`–`27B` Metal baselines, on-policy CoT distillation, and sequential Metal Stage 1–3 spoke runs (`v115-rust-4b-smart-v1` `28/80`, `v115-rust-4b-rpo-v1` `25/80`, `v11-vox-lang-4b` `0/64`, `v11-vox-lang-4b-v2` paused step `301`, `v11-vox-arch-9b` `34/64` & `39/80` `rust_bench`, `v11-ui-interop-9b` `26/64`), keeping all `p >= 0.05` runs unpromoted (`promoted: false`) in `contracts/reports/mens-v11-spoke-summary.json`.
+
+---
+
+## Milestone: v11.5 (`mens-smart-tuning-pipeline-v115`) — Reference-Anchored Full-Vocab KL & RPO, Corrective Diff Spans & Leak-Free Compiler-Feedback RFT
+
+**Shipped:** 2026-12-09 | **Phases:** `4` (`Phases 646–649`) | **Requirements:** `15/15` (`100%`)
+**Workstream:** `.planning/workstreams/mens-smart-tuning-pipeline-v115/`
+
+### What Was Built
+- **Zero-Extra-VRAM Reference Pass, Full-Vocab Forward KL & RPO (`Phase 646`, `REF-01..04`):** Added RAII thread-local `qlora_rs::with_lora_disabled` across all three `QuantizedLinear` entrypoints, chunked (`CE_ROW_CHUNK_SIZE = 256`) full-vocabulary forward KL $D_{\text{KL}}(\pi_{\text{ref}} \| \pi_\theta)$ (`--kl-beta`), Reference-Anchored Preference Optimization (`--dpo-beta` + `--orpo-lambda` + `kl_beta` on `chosen`) evaluating reference logits prior to retaining checkpoint segments, and field-tagged `finetune_contract_digest` + `fingerprint_file_with_objective` resume guards.
+- **`SyntaxSpan` Alignment Fixes & Corrective Diff-Span Token Weighting (`Phase 647`, `SPAN-01..04`):** Fixed `#[serde(default)]` on `SyntaxSpan.kind`, causal target shift `tw.get(i + 1)`, verified `<|im_end|>` suffix rebasing `rebase_syntax_spans_to_chatml_assistant`, unweighted `supervised_tokens` / `supervised_mask_sum_preview`, and per-document packing weight normalization (`forward_packed_masked_ce`), plus firewalled per-line LCS `build-rust-spoke-mix --diff-focus-weight`.
+- **Leak-Free AST-Hardened Compiler Self-Repair & Stratified Anchor Cap (`Phase 648`, `RFT-01..04`):** Shipped `verify_standalone_rust_2024_compile_only` (`scan_forbidden` + `syn::File` `scan_ast_forbidden`, `0o700` random `SandboxDir`, file-backed stdio, `--error-format=short --color=never`), char/semicolon-safe `#[test]`/`#[cfg(test)]` stripping, post-loop `distill-rust-rft --compiler-repair` (`direct_code`), and deterministic `BTreeMap` round-robin `build-rust-spoke-mix --max-anchor-ratio --seed`.
+- **Parity Gates, 5-Axis Code Review & Architecture SSOT (`Phase 649`, `GATE-01..03`):** Closed `5/5` Critical + `7/7` Warning findings (`649-REVIEW-FIX.md`), verified 100% pass across all Mens crates + `sameness_gate` + `vox-arch-check` (`0` errors) + `vox-doc-pipeline`, synced release `mens-candle-metal`, and published `docs/src/architecture/mens-smart-tuning-pipeline-ssot-2026.md`.
+
+### What Worked
+- **Cross-Model Doubt-Driven Spec Critique + Post-Implementation Adversarial Review:** Running Gemini + OpenAI Codex `gpt-6-luna` on the spec caught 4 latent `HEAD` `SyntaxSpan`/checkpoint/leakage bugs before writing implementation code, and running a 5-axis adversarial `code-reviewer` pass afterward caught the mathematical breakdown of single-token gathered `k3` (upgrading it to exact chunked full-vocab forward KL) and `#[cfg_attr(..., path = ...)]` / pipe-deadlock sandbox edges in `rustc` verification.
+
+---
+
+## Milestone: v11.3 (`orchestrator-self-improvement-v113` + `v11.1` `orchestrator-gemini-telemetry-e2e-v111`) — Unified Orchestrator Selection Funnel, Live Gemini/Helios Closed-Loop Telemetry & Autonomic Self-Improvement
+
+**Shipped:** 2026-12-09 | **Phases:** `12` (`Phases 628–639`) | **Requirements:** `48/48` (`100%`) | **PR:** #776 (`5980cb82625d20f3aac06ae55f9ad4c312fe113f`) | **vox-ops:** `983e936`
+**Workstreams:** `.planning/workstreams/orchestrator-gemini-telemetry-e2e-v111/` & `.planning/workstreams/orchestrator-self-improvement-v113/`
+
+### What Was Built
+- **Multi-Mode Gemini Discovery & Pinned Helios Telemetry (`Phases 628–634`):** Shipped `SSL_CERT_FILE`/`CURL_CA_BUNDLE` root-CA loading, `<2s` non-blocking `vox model explain`, `GoogleDirectCatalog` (`x-goog-api-key`, pagination, Gemini 3.5/3.8/4.x), `CostPreference::Balanced` & `RiskPosture` decoupling, domain-separated `vox-crypto` BLAKE3 public-slug hashing, poison-pill spool quarantine, Coolify Helios `vox-ops-server` Postgres migration, and Ed25519-pinned `OperatorFleet` bundle hydration.
+- **Unified `decide()` Funnel, Universal Telemetry & Runtime Failover (`Phases 635–637`):** Fixed `.vox/` script-detection hijack and `120s` unary LLM timeouts (verified on live `88.77s` architecture review), unified `:11435` `VoxLocal` atomic health caching and `vox-gamify` header auth + `local_only` privacy gating, collapsed `select()`/`FreeTierRouter`/legacy resolvers onto `decide()` with bounded Thompson exploration and `SocratesEscalationVerdict`, added universal `vox_actor_runtime::llm` `ModelCall` telemetry across unary/retry/stream paths, isolated `[bench:*]`/`[canary:*]` rows from production scoreboards, and added 1-hop 404 failover honoring `replacement_hint`.
+- **Autonomic Daemon Worker, Thinking Budgets & Capability Override Ledger (`Phases 638–639`):** Built hard-link atomic `AutonomicLeaseLock` + periodic spool drain, Helios bundle sync, and `$0.02/day` micro-shadow canary planning; added deterministic cross-catalog peer pricing enrichment, dialect-specific thinking-token headroom, provider-scoped 24h HTTP 400 capability learning, dry-run GUI routing diagnostics, and remediated all 26 `/gsd-code-review --fix` & security audit findings (`850/850` unit tests).
+
+### What Worked
+- **Doubt-Driven Architecture Blueprint Before Multi-Lane Execution:** Auditing all five routing paths and five telemetry feedback loops upfront (`orchestrator-triggers-endpoints-and-improvement-research-2026.md`) exposed hidden coupling (`serde_json::to_value` `f32` precision drift, cross-provider capability poisoning, `create_new` lock file TOCTOU, and `gui_ops` telemetry pollution) that targeted tests and parallel review lanes closed cleanly before shipping.
+
+---
+
+## Milestone: v11.0 (`vuv-svelte-tauri-flywheel-v110`) — VUV v2 Compile-Time UI Engine, Svelte 5 + Tauri 2 Codegen, `oMLX`, Clutch CV Flywheel & VoxAxis `.vox` Self-Hosting
+
+**Shipped:** 2026-12-08 | **Phases:** 10 (`Phases 599–608`) | **Requirements:** 48/48 (`100%`)
+**Workstream:** `.planning/workstreams/vuv-svelte-tauri-flywheel-v110/`
+
+### What Was Built
+- **Phases 599–601 (`VUV2-01..06`, `DESIGN-01..05`, `FMWK-01..05`):** Converted 35 historical VoxAxis UI defect classes into blocking WebIR static passes, expanded to 30 closed-signature primitives, shipped structural `vox import-ui` / `vox import-types` lifters, and added typed `search:`, `loader`, `@cache` purity, and `@live` stream contracts.
+- **Phases 602–605 (`SVELTE-01..05`, `TAURI2-01..05`, `TOK-01..04`, `OMLX-01..04`, `CVCHAT-01..06`):** Added `Target::SvelteTs` (pure Svelte 5 runes + `.svelte.ts` stores), typed Tauri 2 `Channel<T>` IPC + `@uses` ACL generation (`svelte_tauri_workbench`), `<= 250`-token `$0` Stage-1 CV repair digests (`cv_digest.rs`), Apple Silicon `oMLX` serving + Candle-to-MLX LoRA export (`mlx_export.rs`), and `<ChatCvFlywheelReceipt>` Before/After `clip-path` wipe loupes.
+- **Phases 606–608 + Post-Milestone Review & Visual Overhaul (`SPOKE-01..04`, `AXIS-01..04`):** Enforced `spoke-scope-policy.v1.yaml` + 16-suite `HeldoutFirewall` (`0` leaks), self-hosted 7 live VoxAxis surfaces in `.vox` (`vox ci gui-vuv-sync --check`, `48/48` Playwright CV captures passing at `0.9566` mean score), remediated all `22` Critical + `26` Warning findings (`608-REVIEW-FIX.md`), wired `<VoxCvBeforeAfterLoupe />` + `tour-manifest.v1.json` on `voxlang.org`, and rebuilt all README/frontpage schematics (`@2x` Playwright HTML -> WebP) and `6.5s–7.5s` 5-stop guided tours (`voxlang_site_tour.webp` `4.05 MB -> 271.8 KiB`, `-93.4%`).
+
+### What Worked
+- **Deterministic `@2x` HTML/Playwright Schematics + Real Captures Over AI Diffusion:** Rendering architectural schematics and 5-stop guided tours via headless Chromium + `cwebp`/`img2webp` eliminated 100% of diffusion text garbling while cutting tour payload up to `93.4%` and respecting `frontpage-perf-and-cv-flywheel.spec.ts` aspect-drift and `< 200 KB` eager budgets.
+- **Disjoint Parallel Fixer Lanes + Sequential Cargo Verification:** Partitioning `/gsd-code-review --fix` into 4 zero-overlap file lanes prevented edit collisions, while running `cargo test -p <crate>` sequentially avoided `target/.cargo-lock` timeouts.
+
+---
+
 ## Milestone: v8.9 (`adversarial-docs-graphics-crosslink-overhaul-v89`) — Adversarial `voxlang.org` Overhaul, Bespoke Infographics & Pre-Merge Review Closure
 
 **Shipped:** 2026-11-18 | **Phases:** 7 (`Phases 526–532`) | **Requirements:** 28/28 (`100%`)

@@ -107,11 +107,16 @@ impl ModelPromptRegistry {
     /// data immediately after the lock is released.
     pub async fn populate_from_db(&self, db: &VoxDb) -> Result<(), StoreError> {
         let rows = db.query_model_prompt_profiles().await?;
-        let mut map = self.profiles.lock().unwrap_or_else(|e| e.into_inner());
+        let mut new_map: HashMap<String, Vec<ModelPromptProfile>> = HashMap::new();
         for row in rows {
             let p = ModelPromptProfile::from_row(row);
-            map.entry(p.prompt_profile_key.clone()).or_default().push(p);
+            new_map
+                .entry(p.prompt_profile_key.clone())
+                .or_default()
+                .push(p);
         }
+        let mut map = self.profiles.lock().unwrap_or_else(|e| e.into_inner());
+        *map = new_map;
         Ok(())
     }
 
@@ -129,6 +134,39 @@ impl ModelPromptRegistry {
     /// "Fire-and-forget" in the sense that errors are returned to the caller
     /// but this fn never panics.
     pub async fn publish(&self, db: &VoxDb, profile: ModelPromptProfile) -> Result<(), StoreError> {
+        let prior_confirmed: Vec<ModelPromptProfile> =
+            if profile.confidence == ModelConfidence::Confirmed {
+                let map = self.profiles.lock().unwrap_or_else(|e| e.into_inner());
+                map.get(&profile.prompt_profile_key)
+                    .map(|vec| {
+                        vec.iter()
+                            .filter(|p| {
+                                p.variant_id != profile.variant_id
+                                    && p.confidence == ModelConfidence::Confirmed
+                            })
+                            .cloned()
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+
+        for mut demoted in prior_confirmed {
+            demoted.confidence = ModelConfidence::Deprecated;
+            db.upsert_model_prompt_profile(
+                &demoted.prompt_profile_key,
+                &demoted.variant_id,
+                &demoted.preamble_text,
+                demoted.confidence.as_str(),
+                demoted.quality_delta,
+                demoted.applications,
+                demoted.created_at_ms,
+                demoted.approved_by.as_deref(),
+            )
+            .await?;
+        }
+
         db.upsert_model_prompt_profile(
             &profile.prompt_profile_key,
             &profile.variant_id,
@@ -157,6 +195,41 @@ impl ModelPromptRegistry {
             vec.push(profile);
         }
         Ok(())
+    }
+
+    /// Update the active or highest-priority shadowed variant for `key` with an observed
+    /// turn outcome (`quality_signal` in `[-1.0, 1.0]`, e.g. `+0.10` on clean recovery,
+    /// `-0.10` on repair/retry failure) via an online EWMA (`SELF-04`).
+    ///
+    /// Returns the updated [`ModelPromptProfile`] when a variant matched `key`.
+    pub fn record_outcome(&self, key: &str, quality_signal: f64) -> Option<ModelPromptProfile> {
+        if !quality_signal.is_finite() {
+            return None;
+        }
+        let clamped = quality_signal.clamp(-1.0, 1.0);
+        let mut map = self.profiles.lock().unwrap_or_else(|e| e.into_inner());
+        let variants = map.get_mut(key)?;
+        let target = if let Some(idx) = variants
+            .iter()
+            .position(|p| p.confidence == ModelConfidence::Confirmed)
+        {
+            &mut variants[idx]
+        } else if let Some(idx) = variants
+            .iter()
+            .position(|p| p.confidence == ModelConfidence::Shadowed)
+        {
+            &mut variants[idx]
+        } else {
+            variants
+                .iter_mut()
+                .find(|p| p.confidence == ModelConfidence::Provisional)?
+        };
+        let prev_apps = target.applications.max(0);
+        target.applications = prev_apps.saturating_add(1);
+        let alpha = (1.0 / (target.applications as f64)).max(0.10);
+        target.quality_delta =
+            ((1.0 - alpha) * target.quality_delta + alpha * clamped).clamp(-1.0, 1.0);
+        Some(target.clone())
     }
 }
 
@@ -538,5 +611,43 @@ mod tests {
         let map = registry.profiles.lock().unwrap();
         let v1 = map["gpt4"].iter().find(|p| p.variant_id == "v1").unwrap();
         assert_eq!(v1.confidence, ModelConfidence::Deprecated);
+    }
+
+    #[tokio::test]
+    async fn populate_from_db_is_idempotent_and_publish_persists_demotion_to_db() {
+        let db = VoxDb::connect(DbConfig::Memory).await.unwrap();
+        let reg = ModelPromptRegistry::new();
+
+        let mut v1 = make_profile(ModelConfidence::Confirmed, 25, 0.12);
+        v1.variant_id = "v1".into();
+        reg.publish(&db, v1).await.unwrap();
+
+        let mut v2 = make_profile(ModelConfidence::Confirmed, 30, 0.20);
+        v2.variant_id = "v2".into();
+        reg.publish(&db, v2).await.unwrap();
+
+        // Repeated populate_from_db calls must replace map (never duplicate variants)
+        // and v1 must be persisted as Deprecated in VoxDb.
+        let fresh = ModelPromptRegistry::new();
+        fresh.populate_from_db(&db).await.unwrap();
+        fresh.populate_from_db(&db).await.unwrap();
+
+        let map = fresh.profiles.lock().unwrap();
+        let variants = &map["test-model"];
+        assert_eq!(
+            variants.len(),
+            2,
+            "populate_from_db must not duplicate rows"
+        );
+        let db_v1 = variants.iter().find(|p| p.variant_id == "v1").unwrap();
+        let db_v2 = variants.iter().find(|p| p.variant_id == "v2").unwrap();
+        assert_eq!(db_v1.confidence, ModelConfidence::Deprecated);
+        assert_eq!(db_v2.confidence, ModelConfidence::Confirmed);
+        drop(map);
+
+        // Non-finite quality_signal is rejected without mutating state.
+        assert!(fresh.record_outcome("test-model", f64::NAN).is_none());
+        assert!(fresh.record_outcome("test-model", f64::INFINITY).is_none());
+        assert_eq!(fresh.active_profile("test-model").unwrap().applications, 30);
     }
 }

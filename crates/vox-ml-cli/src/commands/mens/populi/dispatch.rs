@@ -210,6 +210,8 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
             token_normalized_grad_accum,
             sequence_packing,
             orpo_lambda,
+            kl_beta,
+            dpo_beta,
         } => {
             if no_hf_sync {
                 #[allow(unsafe_code)]
@@ -304,6 +306,8 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                     token_normalized_grad_accum,
                     sequence_packing,
                     orpo_lambda,
+                    kl_beta,
+                    dpo_beta,
                     ..Default::default()
                 },
             )

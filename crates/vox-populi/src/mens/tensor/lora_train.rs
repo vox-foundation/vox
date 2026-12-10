@@ -30,6 +30,7 @@ pub fn run_mens_training(
     device_kind: DeviceKind,
     system_prompt: &str,
 ) -> anyhow::Result<crate::mens::tensor::backend::TrainingSummary> {
+    config.validate_smart_tuning()?;
     let contract = FineTuneContract::from_training_config(config, backend);
     let planner = ExecutionPlanner {
         force_kernel: Some(backend),

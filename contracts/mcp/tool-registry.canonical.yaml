@@ -1680,6 +1680,46 @@ tools:
   side_effect_class: read_only
   requires:
   - model_registry
+- name: vox_local_model_down
+  description: Stop the supervised local MENS / Ollama inference runtime.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: spawns_process
+  requires:
+  - model_registry
+- name: vox_local_model_pull
+  description: Pull a MENS adapter or base model from the Hub into local storage.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: public
+  side_effect_class: network
+  requires:
+  - model_registry
+- name: vox_local_model_status
+  description: Inspect live local MENS serve status and local checkpoint readiness.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: public
+  side_effect_class: read_only
+  requires:
+  - model_registry
+- name: vox_local_model_swap
+  description: Drain active turns, unload current model, and swap to target model.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: spawns_process
+  requires:
+  - model_registry
+- name: vox_local_model_up
+  description: Start or ensure the supervised local MENS inference runtime.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: spawns_process
+  requires:
+  - model_registry
 - name: vox_lock_status
   description: Returns a list of all current file locks.
   product_lane: ai

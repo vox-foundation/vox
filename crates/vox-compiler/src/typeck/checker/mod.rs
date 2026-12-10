@@ -109,10 +109,47 @@ impl<'a> Checker<'a> {
         for f in &mut module.functions {
             self.check_function(f);
         }
+        let query_names: std::collections::HashSet<String> = module
+            .endpoint_fns
+            .iter()
+            .filter(|e| e.kind == crate::hir::HirEndpointKind::Query)
+            .map(|e| e.name.clone())
+            .collect();
         for sf in &mut module.endpoint_fns {
             self.check_endpoint_fn(sf);
-            if sf.kind == crate::hir::HirEndpointKind::Query {
+            if sf.kind == crate::hir::HirEndpointKind::Query || sf.cache_policy.is_some() {
                 self.enforce_query_read_only(sf);
+            }
+            for target_q in &sf.invalidates {
+                if !query_names.contains(target_q) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            format!(
+                                "Mutation `{}` invalidates unknown query `{}` (declare `query {}(...)`)",
+                                sf.name, target_q, target_q
+                            ),
+                            sf.span,
+                            self.source,
+                        )
+                        .with_code(crate::typeck::diagnostics::codes::TYPES_UNDEFINED_VARIABLE),
+                    );
+                }
+            }
+            if sf.is_live && sf.kind == crate::hir::HirEndpointKind::Mutation {
+                self.diags.push(
+                    Diagnostic::error(
+                        format!(
+                            "`@live` streaming is not permitted on mutation `{}`; use `query` instead",
+                            sf.name
+                        ),
+                        sf.span,
+                        self.source,
+                    )
+                    .with_code(crate::typeck::diagnostics::codes::TYPES_TYPE_MISMATCH),
+                );
+            }
+            if sf.cache_policy.is_some() {
+                self.enforce_cache_purity(sf);
             }
         }
         for t in &mut module.tests {
@@ -128,6 +165,7 @@ impl<'a> Checker<'a> {
         for c in &module.components {
             self.check_reactive_component(c);
         }
+        self.check_route_loader_flows();
 
         for a in &module.agents {
             self.check_agent(a);
@@ -269,7 +307,15 @@ impl<'a> Checker<'a> {
         for stmt in &sf.body {
             last_ty = self.check_stmt(stmt);
         }
-        let _ = self.uf.unify(&last_ty, &ret_ty);
+        let stream_unwrapped = match (self.uf.resolve(&ret_ty), self.uf.resolve(&last_ty)) {
+            (Ty::Stream(inner), Ty::List(_)) => Some(Ty::List(inner)),
+            _ => None,
+        };
+        if let Some(list_ty) = stream_unwrapped {
+            let _ = self.uf.unify(&last_ty, &list_ty);
+        } else {
+            let _ = self.uf.unify(&last_ty, &ret_ty);
+        }
 
         if was_inferred {
             let resolved = self.uf.resolve(&ret_ty);
@@ -369,6 +415,160 @@ impl<'a> Checker<'a> {
     /// unified back into the forward-declared binding when annotated;
     /// effects/lifecycle bodies and the view go through `check_expr`;
     /// `Stmt` prelude members go through `check_stmt`.
+    fn enforce_cache_purity(&mut self, sf: &HirEndpointFn) {
+        let Some(cache) = &sf.cache_policy else {
+            return;
+        };
+        let has_auth_vary = cache
+            .vary
+            .iter()
+            .any(|v| matches!(v.as_str(), "user" | "auth" | "session"));
+        if sf.auth.is_some() && !has_auth_vary {
+            self.diags.push(
+                Diagnostic::error(
+                    format!(
+                        "`@cache` endpoint `{}` requires `@auth`, which leaks user-scoped data across cache keys unless `vary: [\"user\"]` (or `\"auth\"`) is declared",
+                        sf.name
+                    ),
+                    cache.span,
+                    self.source,
+                )
+                .with_code("vox/cache/impure-unvaried-context"),
+            );
+        }
+        for ctx_ident in ["headers", "cookies", "session", "auth"] {
+            if Self::stmts_reference_ident(&sf.body, ctx_ident)
+                && !cache.vary.iter().any(|v| v == ctx_ident)
+            {
+                self.diags.push(
+                    Diagnostic::error(
+                        format!(
+                            "`@cache` endpoint `{}` reads `{}` without listing it in `vary: [..]`",
+                            sf.name, ctx_ident
+                        ),
+                        cache.span,
+                        self.source,
+                    )
+                    .with_code("vox/cache/impure-unvaried-context"),
+                );
+            }
+        }
+    }
+
+    fn stmts_reference_ident(stmts: &[HirStmt], needle: &str) -> bool {
+        stmts.iter().any(|s| match s {
+            HirStmt::Let { value, .. } | HirStmt::Expr { expr: value, .. } => {
+                Self::expr_references_ident(value, needle)
+            }
+            HirStmt::Assign { target, value, .. } => {
+                Self::expr_references_ident(target, needle)
+                    || Self::expr_references_ident(value, needle)
+            }
+            HirStmt::Return { value, .. } => value
+                .as_ref()
+                .is_some_and(|v| Self::expr_references_ident(v, needle)),
+            HirStmt::While {
+                condition, body, ..
+            } => {
+                Self::expr_references_ident(condition, needle)
+                    || Self::stmts_reference_ident(body, needle)
+            }
+            HirStmt::Loop { body, .. } => Self::stmts_reference_ident(body, needle),
+            HirStmt::Break { .. } | HirStmt::Continue { .. } => false,
+        })
+    }
+
+    fn expr_references_ident(expr: &HirExpr, needle: &str) -> bool {
+        match expr {
+            HirExpr::Ident(n, _) => n == needle,
+            HirExpr::Call(c, args, _, _) | HirExpr::MethodCall(c, _, args, _, _) => {
+                Self::expr_references_ident(c, needle)
+                    || args
+                        .iter()
+                        .any(|a| Self::expr_references_ident(&a.value, needle))
+            }
+            HirExpr::FieldAccess(o, _, _) | HirExpr::Unary(_, o, _) | HirExpr::Spawn(o, _) => {
+                Self::expr_references_ident(o, needle)
+            }
+            HirExpr::Index(o, i, _) | HirExpr::Binary(_, o, i, _) | HirExpr::With(o, i, _) => {
+                Self::expr_references_ident(o, needle) || Self::expr_references_ident(i, needle)
+            }
+            HirExpr::ObjectLit(fields, _) => fields
+                .iter()
+                .any(|(_, v)| Self::expr_references_ident(v, needle)),
+            HirExpr::ListLit(xs, _) | HirExpr::TupleLit(xs, _) | HirExpr::JsxFragment(xs, _) => {
+                xs.iter().any(|x| Self::expr_references_ident(x, needle))
+            }
+            HirExpr::Block(stmts, _) => Self::stmts_reference_ident(stmts, needle),
+            HirExpr::If(c, t, e, _) => {
+                Self::expr_references_ident(c, needle)
+                    || Self::stmts_reference_ident(t, needle)
+                    || e.as_ref()
+                        .is_some_and(|b| Self::stmts_reference_ident(b, needle))
+            }
+            HirExpr::Match(s, arms, _) => {
+                Self::expr_references_ident(s, needle)
+                    || arms
+                        .iter()
+                        .any(|a| Self::expr_references_ident(&a.body, needle))
+            }
+            HirExpr::Lambda(_, _, b, _, _) | HirExpr::For(_, _, _, b, _, _) => {
+                Self::expr_references_ident(b, needle)
+            }
+            _ => false,
+        }
+    }
+
+    fn check_route_loader_flows(&mut self) {
+        let routes = self.env.routes().to_vec();
+        for route in routes {
+            let Some(loader_name) = &route.loader_name else {
+                continue;
+            };
+            let Some(loader_ty) = self.env.lookup(loader_name).map(|b| b.ty.clone()) else {
+                continue;
+            };
+            let ret_ty = match self.uf.resolve(&loader_ty) {
+                Ty::Fn(_, r) => *r,
+                _ => continue,
+            };
+            let unwrapped_loader_ty = match self.uf.resolve(&ret_ty) {
+                Ty::Result(ok, _) => *ok,
+                other => other,
+            };
+            let Some(comp_sig) = self.env.lookup_component(&route.component_name).cloned() else {
+                continue;
+            };
+            let target_prop = comp_sig
+                .params
+                .iter()
+                .find(|p| p.name == "data")
+                .or_else(|| {
+                    if comp_sig.params.len() == 1 {
+                        comp_sig.params.first()
+                    } else {
+                        None
+                    }
+                });
+            let Some(prop) = target_prop else {
+                continue;
+            };
+            if let Err(msg) = self.uf.unify(&unwrapped_loader_ty, &prop.ty) {
+                self.diags.push(
+                    Diagnostic::error(
+                        format!(
+                            "Route `{}` loader `{}` return type does not match `{}` component `{}` prop: {msg}",
+                            route.path, loader_name, route.component_name, prop.name
+                        ),
+                        route.span,
+                        self.source,
+                    )
+                    .with_code(crate::typeck::diagnostics::codes::TYPES_TYPE_MISMATCH),
+                );
+            }
+        }
+    }
+
     fn check_reactive_component(&mut self, c: &crate::hir::HirReactiveComponent) {
         if c.name.is_empty() {
             self.diags.push(Diagnostic::error(
@@ -376,6 +576,10 @@ impl<'a> Checker<'a> {
                 c.span,
                 self.source,
             ));
+        }
+        // External `.svelte` / `.tsx` components have no Vox body or view to check.
+        if c.extern_module.is_some() {
+            return;
         }
 
         self.env.push_scope();
@@ -722,7 +926,12 @@ impl<'a> Checker<'a> {
                     .as_ref()
                     .map_or(Ty::Unit, |v| self.check_expr(v, expected_ret.as_ref()));
                 if let Some(expected) = self.env.current_return_type() {
-                    if let Err(msg) = self.uf.unify(&val_ty, expected) {
+                    let expected_target =
+                        match (self.uf.resolve(expected), self.uf.resolve(&val_ty)) {
+                            (Ty::Stream(inner), Ty::List(_)) => Ty::List(inner),
+                            _ => expected.clone(),
+                        };
+                    if let Err(msg) = self.uf.unify(&val_ty, &expected_target) {
                         self.diags.push(
                             Diagnostic::error(
                                 format!("Return type mismatch: {msg}"),

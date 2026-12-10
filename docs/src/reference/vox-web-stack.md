@@ -1,6 +1,6 @@
 ---
 title: "Vox full-stack web UI — single source of truth"
-description: "Official documentation for Vox full-stack web UI — single source of truth for the Vox language. Detailed technical reference, architectur"
+description: "Canonical reference for Vox full-stack UI compilation: VUV v2 30-primitive WebIR validation, React 19 + TanStack and Svelte 5 + Tauri 2 targets, extern component bridges, and vox-vuv-hybrid self-hosting."
 category: "Language Reference"
 training_eligible: true
 
@@ -21,11 +21,12 @@ schema_type: "TechArticle"
 
 | Layer | Role |
 | ----- | ---- |
-| `vox-compiler` / `codegen_ts` | `component`, `routes {`, tables, activities → `.tsx` / `.ts` |
-| `vox-compiler` / `codegen_rust` | `http`, server fns, actors → Axum + `rust_embed` of `public/` |
-| Vite + React 19 | Main app under `dist/app` (scaffolded by `vox run` / `vox bundle`) |
-| `@tanstack/react-router` | Client routing for `routes {` (see [ADR 010](../adr/010-tanstack-web-spine.md)) |
-| **v0.dev** | `V0_API_KEY`; TSX normalized to **named** `export function Name` for `routes {` imports |
+| `vox-compiler` / `vox-codegen` (`web_ir`) | VUV v2 30-primitive lowering + compile-time WCAG 4-theme contrast, box-layout overflow, touch-target, totality, and typography gates |
+| `vox-codegen-ts` (`Target::TypeScript`) | `component`, `routes {`, `extern component`, tables → React 19 `.tsx` / `.ts` + `commands.ts` / `vox-api.ts` |
+| `vox-codegen-svelte` (`Target::SvelteTs`) | Svelte 5/6 runes (`$props`, `$state`, `$derived`, `$effect`, `{#snippet}`), `.svelte.ts` stores, and SvelteKit `adapter-static` scaffolds |
+| `vox-codegen` / `vox-tauri-codegen` | Axum HTTP handlers + Turnkey Tauri 2 typed `#[tauri::command]`, `Channel<T>` `@live` streams, and least-privilege `capabilities/default.json` |
+| `vox-rn-codegen` | Mobile React Native + Expo lowering (`safe_area`, `@back_button`, `@deep_link`, `@push`) sharing VUV v2 validation |
+| `vox import-ui` / `vox import-types` | Structural TSX/Svelte 5/HTML → `.vox` VUV v2 lifter and zero-`any` `.d.ts`/`.tsx`/`.svelte` `extern component` type importer |
 
 ## Canonical Frontend
 
@@ -42,11 +43,13 @@ Frontend lifecycle ownership (canonical vs experimental vs fixture-only) is trac
 - **Unified Grammar**: Vocabulary is synchronized via **`tree-sitter-vox/GRAMMAR_SSOT.md`**.
 - **Retired**: Legacy `frontend/` (Next.js), `packages/vox-ui/`, the Axum `vox-dashboard`, and VS Code as primary surface have all been removed/deprecated.
 
-## UI authoring track: `vox-gui` is hand-authored React, not `state_machine`-compiled
+## UI authoring track: `vox-gui` uses `vox-vuv-hybrid` in-place `.vox` self-hosting
 
-`crates/vox-gui/ui/src` is a fully hand-authored React/TSX surface — zero `.vox` source files exist there (verified 2026-09-22). This differs from the retired dashboard's model, which compiled `state_machine`-primitive `.vox` sources into generated TSX. `vox-gui` does not use that pipeline: it is `authoring_track: react-hand-authored` per the boundary rule recorded in [`contracts/frontend/surface-ownership.v1.yaml`](../../../contracts/frontend/surface-ownership.v1.yaml) and [`external-frontend-interop-plan-2026.md`](../architecture/external-frontend-interop-plan-2026.md#cross-cutting-concerns).
+`crates/vox-gui` runs on **`authoring_track: vox-vuv-hybrid`** as declared in [`contracts/frontend/surface-ownership.v1.yaml`](../../../contracts/frontend/surface-ownership.v1.yaml) (see [`vox-axis-self-hosting-dogfood-roadmap-2026.md`](../architecture/vox-axis-self-hosting-dogfood-roadmap-2026.md)):
 
-The Vox `state_machine` compiler primitive itself remains the SSoT for reactive state in **Vox-generated** applications (compiler surfaces: `crates/vox-compiler/src/hir/nodes/state_machine.rs`, `crates/vox-compiler/src/typeck/state_machine_check.rs`, `crates/vox-codegen-ts/src/state_machine_emit.rs`) — that decision is unaffected and still governs `component`/`state_machine`-authored Vox apps generally. It does not describe `vox-gui`'s own UI, which is a hand-authored operator tool, not a Vox-compiled application. The `scripts/check_dashboard_ssot.vox` CI gate this section previously referenced no longer exists (it enforced the retired dashboard's compiler-output-only rule).
+- Canonical `.vox` VUV v2 studio headers, brass telemetry gauges, and terminal wells live under `crates/vox-gui/vox_src/*.vox` (`PoliciesView.vox`, `ApprovalsView.vox`, `ModelsView.vox`, `SkillsPluginsView.vox`, `CommandCatalogForm.vox`, `HarnessHealthView.vox`, `GsdStudioView.vox`), bridging existing React chrome (`RomanSurfaceHeader`, `RomanBrassGauge`, `CommandWorkspaceNav`) through zero-`any` typed `extern component` declarations.
+- `vox ci gui-vuv-sync --check` (`crates/vox-codegen/src/gui_vuv_sync.rs`) compiles every `.vox` surface with zero warnings, runs VUV v2 WebIR validation, verifies byte-for-byte parity against `crates/vox-gui/ui/src/generated/vuv/*VuvDeck.tsx`, and confirms live JSX consumption inside the host views.
+- Imperative WebGL2/Canvas2D engines (`xterm.js`, `worldRenderer.ts`, `riverCanvasRenderer.ts`) remain TypeScript modules composed via typed `extern component` boundaries.
 
 ## Not part of Vox
 

@@ -850,7 +850,7 @@ pub fn expand_shell_vars(input: &str, vars: &HashMap<&str, &str>) -> String {
     }
     out
 }"#,
-        r#"#[cfg(test)] mod tests { use super::*; #[test] fn t() { let m = HashMap::from([("USER", "vox")]); assert_eq!(expand_shell_vars("/home/$USER/${MISSING}ok", &m), "/home/vox/ok"); } }"#
+        r#"#[cfg(test)] mod tests { use super::*; #[test] fn t() { let m = HashMap::from([("USER", "vox")]); assert_eq!(expand_shell_vars("users/$USER/${MISSING}ok", &m), "users/vox/ok"); } }"#
     ),
     task!(
         "rv99_163_parse_http_status_line",

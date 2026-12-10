@@ -5,7 +5,7 @@ import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import { BentoCard, BentoGrid, BentoScrollRegion, MasterDetailWorkbench } from '../../ui/BentoGrid';
 import { EmptyState } from '../../ui/EmptyState';
 import { Icon } from '../../ui/Icons';
-import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
+import { HarnessHealthVuvDeck } from '../../../generated/vuv/HarnessHealthVuvDeck';
 
 type GateMode = 'eval' | 'audits' | 'learner';
 
@@ -52,14 +52,19 @@ export function HarnessHealthView() {
     };
   }, []);
 
-  const { data: runs, isLoading } = useVoxQuery(
+  const runsQuery = useVoxQuery(
     ['harnessEvalHistory'],
     () => voxTransport.harnessEvalHistory(50),
   );
-  const { data: regressions } = useVoxQuery(
+  const regressionsQuery = useVoxQuery(
     ['harnessEvalRegressions'],
     () => voxTransport.harnessEvalRegressions(),
   );
+  const runs = runsQuery.data;
+  const isLoading = runsQuery.isLoading;
+  const regressions = regressionsQuery.data;
+  const queryError = runsQuery.error || regressionsQuery.error;
+  const regCount = regressions?.length ?? 0;
 
   const runGateCommand = async (
     bucket: 'audits' | 'learner',
@@ -263,9 +268,13 @@ export function HarnessHealthView() {
         <p className="mt-1.5 font-sans text-xs leading-relaxed text-text-secondary">
           Automatically flags pass-rate drops, flipped task IDs, and suspect git commit ranges across consecutive runs.
         </p>
-        <div className="mt-2.5 inline-flex items-center gap-1 font-sans text-[11px] text-status-ok">
+        <div
+          className={`mt-2.5 inline-flex items-center gap-1 font-sans text-[11px] ${
+            regCount > 0 ? 'text-status-error' : 'text-status-ok'
+          }`}
+        >
           <Icon.check className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>0 active regressions in baseline</span>
+          <span>{`${regCount} active ${regCount === 1 ? 'regression' : 'regressions'} in baseline`}</span>
         </div>
       </BentoCard>
 
@@ -290,58 +299,50 @@ export function HarnessHealthView() {
     </BentoGrid>
   );
 
+  const queryErrorBanner = queryError ? (
+    <div
+      role="alert"
+      data-testid="harness-query-error"
+      className="rounded-lg border border-status-error/40 bg-bg-elevated p-2.5 font-sans text-xs text-status-error"
+    >
+      Failed to load harness evaluation telemetry: {sanitizeErrorForToast(queryError)}
+    </div>
+  ) : null;
+
   if (!runs || runs.length === 0) {
-    const regCount = regressions?.length ?? 0;
     return (
-      <section aria-label="Harness Health and Static Audit Gatehouse" className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4 p-4">
-        <RomanSurfaceHeader
-          domainTag="WORKSPACE · QUALITY & AUDITS"
-          title="Quality Checks, Audits & Learning"
-          subtitle="Run automated evaluations, static code audits, CI checks, and session learning."
-          waxSealBadge="EVAL GATE"
-          icon={<Icon.bolt className="size-4 text-[#F3E5AB]" />}
-          actions={gateModeTabs}
-          gauges={[
-            {
-              label: 'Runs',
-              valueText: '0',
-              ratio: 0,
-              tone: 'gold',
-              purpose: 'Recorded evaluation runs',
-              actionHint: 'Click to highlight CLI quick-start instructions',
-              active: emptyFocusCard === 'cli',
-              onClick: () => setEmptyFocusCard((prev) => (prev === 'cli' ? null : 'cli')),
-            },
-            {
-              label: 'Regressions',
-              valueText: `${regCount}`,
-              ratio: regCount > 0 ? 1 : 0,
-              tone: regCount > 0 ? 'crimson' : 'emerald',
-              purpose: 'Active commit-range regression flags',
-              actionHint: 'Click to highlight Regression Oracles overview',
-              active: emptyFocusCard === 'regressions',
-              onClick: () =>
-                setEmptyFocusCard((prev) => (prev === 'regressions' ? null : 'regressions')),
-            },
-            {
-              label: 'Suites',
-              valueText: '0/5',
-              ratio: 0,
-              tone: 'gold',
-              purpose: 'Evaluated benchmark suite categories',
-              actionHint: 'Click to highlight Benchmark specification',
-              active: emptyFocusCard === 'benchmark',
-              onClick: () =>
-                setEmptyFocusCard((prev) => (prev === 'benchmark' ? null : 'benchmark')),
-            },
-          ]}
-        />
+      <section aria-label="Harness Health and Static Audit Gatehouse" className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2.5 p-3">
+        <BentoCard span="full" className="vox-recessed-tablet flex flex-col gap-2 rounded-[12px] p-2.5">
+          <HarnessHealthVuvDeck
+            domain_tag="WORKSPACE · QUALITY & AUDITS"
+            title="Quality Checks, Audits & Learning"
+            subtitle="Run automated evaluations, static code audits, CI checks, and session learning."
+            wax_seal={regCount > 0 ? 'REGRESSIONS' : 'EVAL GATE'}
+            runs_value="0"
+            runs_ratio={0}
+            runs_active={emptyFocusCard === 'cli'}
+            reg_value={`${regCount}`}
+            reg_ratio={regCount > 0 ? 1 : 0}
+            reg_tone={regCount > 0 ? 'crimson' : 'emerald'}
+            reg_active={emptyFocusCard === 'regressions'}
+            cli_command="$ vox harness eval --live"
+            on_toggle_runs={() => setEmptyFocusCard((prev) => (prev === 'cli' ? null : 'cli'))}
+            on_toggle_regressions={() =>
+              setEmptyFocusCard((prev) => (prev === 'regressions' ? null : 'regressions'))
+            }
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-display text-[11px] tracking-wider text-text-muted uppercase">Evaluation Mode</span>
+            {gateModeTabs}
+          </div>
+        </BentoCard>
+        {queryErrorBanner}
         {gateMode === 'audits' ? (
           auditsPanel
         ) : gateMode === 'learner' ? (
           learnerPanel
         ) : (
-          <>
+          <BentoCard span="full" className="vox-recessed-console-frame gap-3 rounded-[14px] p-3">
             <EmptyState
               icon={<Icon.bolt className="size-8" />}
               title="No harness eval runs yet"
@@ -349,7 +350,7 @@ export function HarnessHealthView() {
               description="Run vox harness eval --live locally, or wait for the nightly scheduled workflow, to see chat harness quality and model-selection trends here."
             />
             {emptyDeck}
-          </>
+          </BentoCard>
         )}
       </section>
     );
@@ -361,7 +362,6 @@ export function HarnessHealthView() {
   const observedCategories = Array.from(
     new Set(runs.flatMap((r) => r.category_breakdown.map((c) => c.category))),
   );
-  const spokeDenom = Math.max(5, observedCategories.length);
   const q = searchQuery.trim().toLowerCase();
   const displayedRuns = runs.filter((r) => {
     if (runFilter === 'passing' && r.fail_count > 0) return false;
@@ -449,9 +449,16 @@ export function HarnessHealthView() {
                 <tr
                   key={r.run_id}
                   data-testid={`harness-run-row-${r.run_id}`}
-                  aria-selected={isSelected}
+                  data-selected={isSelected ? 'true' : 'false'}
+                  tabIndex={0}
                   onClick={() => setSelectedRunId(r.run_id)}
-                  className={`cursor-pointer border-t border-border-subtle transition-colors ${
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedRunId(r.run_id);
+                    }
+                  }}
+                  className={`cursor-pointer border-t border-border-subtle transition-colors focus:outline-hidden focus-visible:bg-overlay-hover ${
                     isSelected ? 'bg-overlay-hover' : 'hover:bg-overlay-subtle'
                   }`}
                 >
@@ -578,68 +585,48 @@ export function HarnessHealthView() {
 
   return (
     <section
-      className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3.5 p-4"
+      className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2.5 p-3"
       aria-label="Harness Health and Static Audit Gatehouse"
     >
-      <RomanSurfaceHeader
-        domainTag="WORKSPACE · QUALITY & AUDITS"
-        title="Quality Checks, Audits & Learning"
-        subtitle="Run automated evaluations, static code audits, CI checks, and session learning."
-        waxSealBadge={totalFail === 0 ? 'ALL PASSING' : 'REGRESSIONS'}
-        icon={<Icon.bolt className="size-4 text-[#F3E5AB]" />}
-        actions={gateModeTabs}
-        gauges={[
-          {
-            label: 'Runs',
-            valueText: `${runs.length}`,
-            ratio: totalAssertions > 0 ? totalPass / totalAssertions : 0,
-            tone: 'gold',
-            purpose: 'Assertion pass rate across evaluation runs',
-            actionHint:
-              runFilter === 'passing'
-                ? 'Click to show all evaluation runs'
-                : 'Click to filter table to 100% passing runs',
-            active: runFilter === 'passing',
-            onClick: () => setRunFilter((f) => (f === 'passing' ? 'all' : 'passing')),
-          },
-          {
-            label: 'Failures',
-            valueText: `${totalFail}`,
-            ratio: totalAssertions > 0 ? totalFail / totalAssertions : 0,
-            tone: totalFail === 0 ? 'emerald' : 'crimson',
-            purpose: 'Failed benchmark assertions and flagged commit regressions',
-            actionHint:
-              runFilter === 'failing'
-                ? 'Click to show all evaluation runs'
-                : 'Click to filter table to runs with failures',
-            active: runFilter === 'failing',
-            onClick: () => setRunFilter((f) => (f === 'failing' ? 'all' : 'failing')),
-          },
-          {
-            label: 'Suites',
-            valueText: `${observedCategories.length}/${spokeDenom}`,
-            ratio: spokeDenom > 0 ? observedCategories.length / spokeDenom : 0,
-            tone: 'gold',
-            purpose: 'Evaluation suite categories observed in run history',
-            actionHint: categoryFilter
-              ? `Filtering suite: ${categoryFilter} (click to cycle)`
-              : 'Click to cycle suite category filter',
-            active: categoryFilter !== null,
-            onClick: () => {
-              if (observedCategories.length === 0) return;
-              const idx = categoryFilter ? observedCategories.indexOf(categoryFilter) : -1;
-              setCategoryFilter(
-                idx + 1 < observedCategories.length ? observedCategories[idx + 1]! : null,
-              );
-            },
-          },
-        ]}
-      />
+      <BentoCard span="full" className="vox-recessed-tablet flex flex-col gap-2 rounded-[12px] p-2.5">
+        <HarnessHealthVuvDeck
+          domain_tag="WORKSPACE · QUALITY & AUDITS"
+          title="Quality Checks, Audits & Learning"
+          subtitle="Run automated evaluations, static code audits, CI checks, and session learning."
+          wax_seal={
+            regCount > 0
+              ? 'REGRESSIONS'
+              : totalFail === 0
+                ? 'ALL PASSING'
+                : 'CHECK RUNS'
+          }
+          runs_value={`${runs.length}`}
+          runs_ratio={totalAssertions > 0 ? totalPass / totalAssertions : 0}
+          runs_active={runFilter === 'passing'}
+          reg_value={`${regCount}`}
+          reg_ratio={regCount > 0 ? Math.min(1, regCount / Math.max(1, runs.length)) : 0}
+          reg_tone={regCount === 0 ? 'emerald' : 'crimson'}
+          reg_active={runFilter === 'failing'}
+          cli_command={
+            categoryFilter
+              ? `$ vox harness eval --spoke ${categoryFilter}`
+              : '$ vox harness eval --live'
+          }
+          on_toggle_runs={() => setRunFilter((f) => (f === 'passing' ? 'all' : 'passing'))}
+          on_toggle_regressions={() => setRunFilter((f) => (f === 'failing' ? 'all' : 'failing'))}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-display text-[11px] tracking-wider text-text-muted uppercase">Evaluation Mode</span>
+          {gateModeTabs}
+        </div>
+      </BentoCard>
+
+      {queryErrorBanner}
 
       {regressions && regressions.length > 0 && gateMode === 'eval' && (
         <div className="space-y-2" role="alert">
           {regressions.map((r) => (
-            <div key={`${r.kind}-${r.previous_run_id}-${r.current_run_id}`} className="rounded-lg border border-status-error/40 bg-bg-elevated p-3 text-xs">
+            <div key={`${r.kind}-${r.previous_run_id}-${r.current_run_id}`} data-slot="bento-card" className="rounded-lg border border-status-error/40 bg-bg-elevated p-2.5 text-xs">
               <p className="font-medium text-status-error">Regression detected ({r.kind === 'CategoryFlip' ? 'Suite Pass-Rate Flip' : r.kind}): {r.detail}</p>
               <p className="mt-1 font-sans text-[11px] text-text-muted">{r.previous_git_sha}..{r.current_git_sha}</p>
               {r.flipped_task_ids.length > 0 && (
@@ -664,7 +651,7 @@ export function HarnessHealthView() {
           storageKey="vox.layout.harness-health.v4"
           detailTitle="Run Assertion Inspector"
           detailDescription="Selected evaluation run spoke assertions, pass/fail breakdown, and regression correlation."
-          hasActiveDetail={selectedRunId !== null}
+          hasActiveDetail={activeRun !== null}
           defaultMasterPct={58}
           master={masterPane}
           detail={detailPane}

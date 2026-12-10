@@ -1,7 +1,6 @@
 use clap::Parser;
 use comfy_table::Table;
 use owo_colors::OwoColorize;
-use vox_db::{DbConfig, VoxDb};
 use vox_orchestrator::models::{
     MIN_CALLS_FOR_CONFIDENT_RANK, ModelScore, ParetoPoint, is_observed, pareto_frontier,
     pareto_point_for,
@@ -175,10 +174,24 @@ pub(super) fn pareto_legend() -> &'static str {
 }
 
 pub async fn run(args: ScoreboardArgs) -> anyhow::Result<()> {
-    let db_config = DbConfig::resolve_canonical().map_err(anyhow::Error::msg)?;
-    let db = VoxDb::connect(db_config).await?;
+    let db =
+        vox_db::connect_workspace_journey_optional(vox_db::DbConnectSurface::CliWorkspace, true)
+            .await;
 
-    let rows = db.get_model_scoreboard(args.window).await?;
+    let rows = if let Some(ref db) = db {
+        db.get_model_scoreboard(args.window).await?
+    } else {
+        let path = format!("/models/scoreboard?days={}", args.window);
+        match crate::daemon_db_proxy::api_v2_get(&path).await {
+            Ok(val) => super::explain::parse_daemon_scoreboard_json(&val, args.window),
+            Err(e) => {
+                eprintln!(
+                    "note: vox.db unreachable and daemon {path} unavailable ({e}); showing empty scoreboard"
+                );
+                Vec::new()
+            }
+        }
+    };
 
     if let Some(budget) = args.budget {
         // Rejected here as well as inside `budget_recommendation`: the inner guard returns `None`,

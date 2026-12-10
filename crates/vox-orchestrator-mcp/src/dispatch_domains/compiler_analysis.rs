@@ -77,6 +77,11 @@ pub fn handles(name: &str) -> bool {
         #[cfg(feature = "oratio-rerank")]
         "vox_speech_to_code" => true,
         "vox_list_models" => true,
+        "vox_local_model_status" => true,
+        "vox_local_model_up" => true,
+        "vox_local_model_down" => true,
+        "vox_local_model_swap" => true,
+        "vox_local_model_pull" => true,
         "vox_suggest_model" => true,
         "vox_set_model" => true,
         "vox_set_active_model" => true,
@@ -284,6 +289,23 @@ pub async fn dispatch(
         "vox_list_models" => {
             Ok(crate::models::list_models(state, serde_json::from_value(args)?).await)
         }
+        "vox_local_model_status" => Ok(crate::local_model_tools::local_model_status(state).await),
+        "vox_local_model_up" => Ok(crate::local_model_tools::local_model_up(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_local_model_down" => Ok(crate::local_model_tools::local_model_down(state).await),
+        "vox_local_model_swap" => Ok(crate::local_model_tools::local_model_swap(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
+        "vox_local_model_pull" => Ok(crate::local_model_tools::local_model_pull(
+            state,
+            serde_json::from_value(args)?,
+        )
+        .await),
         "vox_suggest_model" => {
             Ok(crate::models::suggest_model(state, serde_json::from_value(args)?).await)
         }

@@ -52,7 +52,7 @@ Keep lexer-derived lists aligned with `vox_compiler::lexer::token::Token`.
 | `WEB_REACTIVE_KEYWORDS` | Web / reactive / operator keywords, HTTP verbs, and the soft (contextual) data-layer keywords (`table`/`index`/`query`/`mutation`/`server`/`tool`/`resource`) — the latter have no logos `#[token]`; they remain `Token::Ident` and are recognized positionally at declaration-head position only. |
 | `LEXER_KEYWORDS` | Keywords that have dedicated single-word lexer tokens (speech / strict introspection). The concatenation of [`CONTROL_FLOW_KEYWORDS`], [`DECLARATION_KEYWORDS`], and [`WEB_REACTIVE_KEYWORDS`] — guarded by the `categories_partition_lexer_keywords` test (`#[cfg(test)]`-only, not linkable from this doc comment). |
 | `LEXER_DECORATORS` | `@decorator` spellings from the lexer (stable order). |
-| `LEXER_AT_DECORATORS` | Every `@` decorator with a dedicated lexer `Token::At*` variant (56 — mirrors `vox_compiler::feature_matrix::DecoratorFeature::ALL`). |
+| `LEXER_AT_DECORATORS` | Every `@` decorator with a dedicated lexer `Token::At*` variant (58 — mirrors `vox_compiler::feature_matrix::DecoratorFeature::ALL`). |
 | `LEXER_DEPRECATED_KEYWORDS` | Keywords that are deprecated and will be removed in a future version. LSP and introspection tools should avoid suggesting these. |
 | `LEXER_DEPRECATED_DECORATORS` | Decorators that are retired and produce hard compiler errors. LSP and introspection tools should avoid suggesting these. |
 | `SURFACE_BUILTIN_NAMES` | Builtin names for LSP / MCP “surface” introspection (aligned with common runtime helpers). |

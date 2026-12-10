@@ -26,6 +26,10 @@ pub mod feedback_tools;
 /// T1.4: restore visibility for open approvals/feedback from the durable
 /// op-log on `ServerState` boot (MCP stdio + `vox-orchestrator-d`).
 pub mod hitl_rehydrate;
+/// MCP tools for local MENS / Ollama lifecycle (`vox_local_model_*`).
+pub mod local_model_tools;
+/// Local model lifecycle supervisor (staged serve, hot-swap, Ollama eviction, lease hooks).
+pub mod local_supervisor;
 pub mod params;
 pub mod pending_approvals;
 pub mod profiles;
@@ -162,8 +166,7 @@ pub mod training_tools;
 pub mod trust_tools;
 /// Snapshot / oplog / workspace orchestrator VCS tools.
 pub mod vcs_tools;
-/// GUI visual AI adversarial review (advisory; never gates CI).
-#[cfg(feature = "gui-visual-review")]
+/// GUI visual AI adversarial review (advisory; also backs `cv_flywheel` Stage 2 cache).
 pub mod visus_review;
 /// GUI Visual Intelligence tools.
 #[cfg(feature = "gui-visual-review")]

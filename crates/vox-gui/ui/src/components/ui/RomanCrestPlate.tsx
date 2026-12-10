@@ -33,6 +33,11 @@ export function RomanCrestPlate({
   alt = '',
 }: RomanCrestPlateProps) {
   const [isDarkSlate, setIsDarkSlate] = useState<boolean>(readDarkSlateMode);
+  const [imgFailed, setImgFailed] = useState<boolean>(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [isDarkSlate, variant]);
 
   useEffect(() => {
     if (typeof document === 'undefined' || !document.documentElement || typeof MutationObserver === 'undefined') {
@@ -72,15 +77,23 @@ export function RomanCrestPlate({
         className,
       )}
     >
-      <img
-        src={src}
-        alt={alt}
-        width={dim.px}
-        height={dim.px}
-        loading="lazy"
-        decoding="async"
-        className="h-full w-full object-cover select-none pointer-events-none"
-      />
+      {!imgFailed ? (
+        <img
+          src={src}
+          alt={alt}
+          width={dim.px}
+          height={dim.px}
+          loading="lazy"
+          decoding="async"
+          onError={() => setImgFailed(true)}
+          className="h-full w-full object-cover select-none pointer-events-none"
+        />
+      ) : (
+        <span
+          aria-hidden="true"
+          className="size-3.5 rounded-full border border-accent-default/70 bg-bg-surface"
+        />
+      )}
     </span>
   );
 }

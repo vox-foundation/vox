@@ -30,8 +30,9 @@ pub fn emit_frontend(
 ) -> Result<CodegenOutput, String> {
     match target {
         Target::TypeScript => generate_with_options(hir, options),
+        Target::SvelteTs => crate::codegen_svelte::generate_with_options(hir, options),
         Target::RustTauri | Target::RustAxum | Target::Interpreter => Err(format!(
-            "{} is not a frontend emission target (only Target::TypeScript emits the web frontend)",
+            "{} is not a frontend emission target (only Target::TypeScript and Target::SvelteTs emit the web frontend)",
             target.id()
         )),
     }

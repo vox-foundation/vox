@@ -18,9 +18,46 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{QLoraError, Result};
 use crate::quantization::{
-    ComputeDType, QuantizationConfig, QuantizedTensor, dequantize_nf4_with_dtype,
-    quantize_nf4_with_config,
+    dequantize_nf4_with_dtype, quantize_nf4_with_config, ComputeDType, QuantizationConfig,
+    QuantizedTensor,
 };
+
+std::thread_local! {
+    static LORA_BYPASS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+struct LoraBypassGuard {
+    prev: bool,
+}
+
+impl Drop for LoraBypassGuard {
+    fn drop(&mut self) {
+        LORA_BYPASS.with(|flag| flag.set(self.prev));
+    }
+}
+
+/// Returns `true` when the current thread is inside a [`with_lora_disabled`] scope.
+#[must_use]
+pub fn is_lora_disabled() -> bool {
+    LORA_BYPASS.with(std::cell::Cell::get)
+}
+
+/// Temporarily bypass all trainable `LoRA` adapter deltas on the current thread so
+/// [`QuantizedLinear`] evaluates the exact frozen NF4 base projection (`pi_ref`) without
+/// duplicating base weights in memory.
+///
+/// # Synchronous-Thread & `LoftQ` Invariants
+/// - Bypass state is `thread_local!`: `f` MUST run synchronously on the calling thread
+///   (do not return an unawaited `Future` or dispatch `QuantizedLinear` forwards across
+///   spawned worker/Rayon threads inside `f`).
+/// - Assumes unadapted NF4 base weights (`loftq_iterations == 0`); if `LoftQ` residual
+///   initialization modified base NF4 blocks, bypassing `LoRA` evaluates $Q \neq W_{\text{base}}$.
+/// - Previous state is restored via [`Drop`] even on nested scopes or panic/unwind.
+pub fn with_lora_disabled<R, F: FnOnce() -> R>(f: F) -> R {
+    let prev = LORA_BYPASS.with(|flag| flag.replace(true));
+    let _guard = LoraBypassGuard { prev };
+    f()
+}
 
 /// Apply a `candle_nn::Linear`-style (no-bias) projection `x @ w^T` where `w` has
 /// shape `[out, in]`, mirroring how peft_rs's LoRA A/B (built via `linear_no_bias`)
@@ -763,14 +800,14 @@ impl QuantizedLinear {
         // peft_rs applies no dropout in forward (the `dropout` config field is unused),
         // so there is nothing further to replicate. Scaling = alpha/r (or alpha/sqrt(r)
         // for rsLoRA) is taken verbatim from the layer.
-        let output = if self.lora_zero {
+        let output = if self.lora_zero || is_lora_disabled() {
             base_output
         } else {
             let (lora_a, lora_b) = self.lora.weights();
             let act_dtype = base_output.dtype();
             let a = lora_a.to_dtype(act_dtype)?; // [r, in_features]
             let b = lora_b.to_dtype(act_dtype)?; // [out_features, r]
-            // x @ A^T -> [..., r]; (x @ A^T) @ B^T -> [..., out_features]
+                                                 // x @ A^T -> [..., r]; (x @ A^T) @ B^T -> [..., out_features]
             let lora_out = linear_no_bias_t(input, &a)?;
             let lora_out = linear_no_bias_t(&lora_out, &b)?;
             let lora_out = (lora_out * self.lora.scaling())?;
@@ -894,7 +931,7 @@ impl QuantizedLinear {
                 }
             };
 
-        let output = if self.lora_zero {
+        let output = if self.lora_zero || is_lora_disabled() {
             base_output
         } else {
             let (lora_a, lora_b) = self.lora.weights();
@@ -984,7 +1021,7 @@ impl QuantizedLinear {
             } else {
                 base_2d
             };
-            let output = if self.lora_zero {
+            let output = if self.lora_zero || is_lora_disabled() {
                 base_output
             } else {
                 let (lora_a, lora_b) = self.lora.weights();
@@ -1454,5 +1491,115 @@ mod tests {
             pad_diff < 1e-6,
             "padded GEMM with LoRA must be width-invariant, pad_diff={pad_diff}"
         );
+    }
+
+    #[test]
+    fn test_with_lora_disabled_bypasses_all_entrypoints_and_unwinds_on_panic() {
+        let mut config = QLoraConfig::preset_all_bf16(4, 4);
+        config.quantization.compute_dtype = ComputeDType::F32;
+        let device = Device::Cpu;
+        let (out_f, in_f, rank) = (32usize, 32usize, 4usize);
+
+        let w_data: Vec<f32> = (0..(out_f * in_f))
+            .map(|i| (((i * 29 + 5) % 100) as f32 - 50.0) * 0.01)
+            .collect();
+        let w = Tensor::from_vec(w_data, (out_f, in_f), &device).unwrap();
+        let a_data: Vec<f32> = (0..(rank * in_f))
+            .map(|i| (((i * 11 + 3) % 37) as f32 - 18.0) * 0.05)
+            .collect();
+        let b_data: Vec<f32> = (0..(out_f * rank))
+            .map(|i| (((i * 17 + 9) % 23) as f32 - 11.0) * 0.05)
+            .collect();
+        let a = Tensor::from_vec(a_data, (rank, in_f), &device).unwrap();
+        let b = Tensor::from_vec(b_data, (out_f, rank), &device).unwrap();
+
+        let base_only = QuantizedLinear::from_weight_frozen(&w, None, &config, &device).unwrap();
+        let adapted =
+            QuantizedLinear::from_weight_with_lora(&w, None, &a, &b, 2.0, &config, &device)
+                .unwrap();
+
+        let x = Tensor::ones(&[3, in_f], DType::F32, &device).unwrap();
+        assert!(!crate::is_lora_disabled());
+
+        // Adapted output must diverge noticeably from base when LoRA is enabled.
+        let y_base_fwd = base_only.forward(&x).unwrap();
+        let y_adapt_fwd = adapted.forward(&x).unwrap();
+        let active_diff = (&y_adapt_fwd - &y_base_fwd)
+            .unwrap()
+            .abs()
+            .unwrap()
+            .flatten_all()
+            .unwrap()
+            .max(0)
+            .unwrap()
+            .to_scalar::<f32>()
+            .unwrap();
+        assert!(
+            active_diff > 1e-2,
+            "expected non-trivial LoRA delta, got {active_diff}"
+        );
+
+        // Under with_lora_disabled, all three entrypoints must match frozen base bit-for-bit.
+        crate::with_lora_disabled(|| {
+            assert!(crate::is_lora_disabled());
+            let ref_fwd = adapted.forward(&x).unwrap();
+            let ref_pad = adapted.forward_padded_gemm(&x, 8).unwrap();
+            let ref_head = adapted.forward_f32_head(&x).unwrap();
+
+            let base_pad = base_only.forward_padded_gemm(&x, 8).unwrap();
+            let base_head = base_only.forward_f32_head(&x).unwrap();
+
+            for (label, got, want) in [
+                ("forward", ref_fwd, y_base_fwd.clone()),
+                ("forward_padded_gemm", ref_pad, base_pad),
+                ("forward_f32_head", ref_head, base_head),
+            ] {
+                let err = (&got - &want)
+                    .unwrap()
+                    .abs()
+                    .unwrap()
+                    .flatten_all()
+                    .unwrap()
+                    .max(0)
+                    .unwrap()
+                    .to_scalar::<f32>()
+                    .unwrap();
+                assert!(
+                    err == 0.0,
+                    "{label} under with_lora_disabled diverged by {err}"
+                );
+            }
+
+            // Nested guard preserves outer bypass state after inner exits.
+            crate::with_lora_disabled(|| {
+                assert!(crate::is_lora_disabled());
+            });
+            assert!(crate::is_lora_disabled());
+        });
+        assert!(!crate::is_lora_disabled());
+
+        // Unwinding across with_lora_disabled must restore LORA_BYPASS = false.
+        let panic_res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            crate::with_lora_disabled(|| {
+                assert!(crate::is_lora_disabled());
+                panic!("simulated failure inside reference forward");
+            });
+        }));
+        assert!(panic_res.is_err());
+        assert!(!crate::is_lora_disabled());
+
+        // Adapted output resumes immediately after unwind.
+        let y_resumed = adapted.forward(&x).unwrap();
+        let resume_err = (&y_resumed - &y_adapt_fwd)
+            .unwrap()
+            .abs()
+            .unwrap()
+            .flatten_all()
+            .unwrap()
+            .max(0)
+            .unwrap()
+            .to_scalar::<f32>()
+            .unwrap();
+        assert_eq!(resume_err, 0.0);
     }
 }

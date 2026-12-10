@@ -7,27 +7,42 @@
 
 pub mod bank;
 pub mod bank_ext;
+pub mod bank_v113;
 pub mod bank_v99;
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 struct SandboxDir(PathBuf);
 
 impl SandboxDir {
     fn new() -> std::io::Result<Self> {
-        static SEQ: AtomicU64 = AtomicU64::new(0);
-        let id = SEQ.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
-            "vox_rust_v98_sandbox_{}_{}",
-            std::process::id(),
-            id
-        ));
-        std::fs::create_dir_all(&dir)?;
-        Ok(Self(dir))
+        for _ in 0..16 {
+            let nonce: u128 = rand::random();
+            let dir = std::env::temp_dir().join(format!(
+                "vox_rust_v98_sandbox_{}_{:032x}",
+                std::process::id(),
+                nonce
+            ));
+            let mut builder = std::fs::DirBuilder::new();
+            builder.recursive(false);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                builder.mode(0o700);
+            }
+            match builder.create(&dir) {
+                Ok(()) => return Ok(Self(dir)),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e),
+            }
+        }
+        Err(std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            "failed to allocate unique SandboxDir after 16 attempts",
+        ))
     }
 
     fn path(&self) -> &std::path::Path {
@@ -182,6 +197,172 @@ fn parse_passed_test_count(stdout: &str) -> Option<usize> {
     None
 }
 
+fn is_forbidden_std_submod(ident: &str) -> bool {
+    matches!(ident, "fs" | "net" | "process" | "env" | "os")
+}
+
+fn attr_tokens_contain_path_ident(raw_tokens: &str) -> bool {
+    let stripped = crate::corpus::rust_bench::strip_comments_and_strings(raw_tokens);
+    stripped
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .any(|tok| tok == "path")
+}
+
+fn check_attrs_forbidden(attrs: &[syn::Attribute]) -> Option<String> {
+    for attr in attrs {
+        if attr.path().segments.iter().any(|seg| seg.ident == "path") {
+            return Some("#[path] attribute".to_string());
+        }
+        if let syn::Meta::List(list) = &attr.meta
+            && attr_tokens_contain_path_ident(&list.tokens.to_string())
+        {
+            return Some("nested path attribute".to_string());
+        }
+    }
+    None
+}
+
+fn check_use_tree_under_std(tree: &syn::UseTree) -> Option<String> {
+    match tree {
+        syn::UseTree::Path(p) => {
+            let s = p.ident.to_string();
+            if is_forbidden_std_submod(&s) {
+                return Some(format!("use std::{s}"));
+            }
+            check_use_tree_under_std(&p.tree)
+        }
+        syn::UseTree::Name(n) => {
+            let s = n.ident.to_string();
+            if is_forbidden_std_submod(&s) {
+                return Some(format!("use std::{s}"));
+            }
+            None
+        }
+        syn::UseTree::Rename(r) => {
+            let s = r.ident.to_string();
+            if is_forbidden_std_submod(&s) {
+                return Some(format!("use std::{s} as ..."));
+            }
+            None
+        }
+        syn::UseTree::Glob(_) => Some("use std::*".to_string()),
+        syn::UseTree::Group(g) => {
+            for item in &g.items {
+                if let Some(hit) = check_use_tree_under_std(item) {
+                    return Some(hit);
+                }
+            }
+            None
+        }
+    }
+}
+
+fn check_top_use_tree(tree: &syn::UseTree) -> Option<String> {
+    match tree {
+        syn::UseTree::Path(p) if p.ident == "std" => check_use_tree_under_std(&p.tree),
+        syn::UseTree::Rename(r) if r.ident == "std" => Some("use std as ...".to_string()),
+        syn::UseTree::Group(g) => {
+            for item in &g.items {
+                if let Some(hit) = check_top_use_tree(item) {
+                    return Some(hit);
+                }
+            }
+            None
+        }
+        _ => None,
+    }
+}
+
+fn scan_ast_forbidden(ast: &syn::File) -> Option<String> {
+    use syn::visit::{self, Visit};
+
+    struct AstGuard {
+        hit: Option<String>,
+    }
+
+    impl<'ast> Visit<'ast> for AstGuard {
+        fn visit_attribute(&mut self, attr: &'ast syn::Attribute) {
+            if self.hit.is_some() {
+                return;
+            }
+            if let Some(h) = check_attrs_forbidden(std::slice::from_ref(attr)) {
+                self.hit = Some(h);
+                return;
+            }
+            visit::visit_attribute(self, attr);
+        }
+
+        fn visit_item_mod(&mut self, i: &'ast syn::ItemMod) {
+            if self.hit.is_some() {
+                return;
+            }
+            if i.content.is_none() {
+                self.hit = Some(format!("external module `mod {};`", i.ident));
+                return;
+            }
+            visit::visit_item_mod(self, i);
+        }
+
+        fn visit_item_extern_crate(&mut self, i: &'ast syn::ItemExternCrate) {
+            if self.hit.is_none() {
+                self.hit = Some(format!("extern crate {}", i.ident));
+            }
+        }
+
+        fn visit_item_foreign_mod(&mut self, _i: &'ast syn::ItemForeignMod) {
+            if self.hit.is_none() {
+                self.hit = Some("extern foreign block".to_string());
+            }
+        }
+
+        fn visit_item_use(&mut self, i: &'ast syn::ItemUse) {
+            if self.hit.is_some() {
+                return;
+            }
+            if let Some(h) = check_top_use_tree(&i.tree) {
+                self.hit = Some(h);
+                return;
+            }
+            visit::visit_item_use(self, i);
+        }
+
+        fn visit_path(&mut self, p: &'ast syn::Path) {
+            if self.hit.is_some() {
+                return;
+            }
+            let segs: Vec<String> = p.segments.iter().map(|s| s.ident.to_string()).collect();
+            for win in segs.windows(2) {
+                if win[0] == "std" && is_forbidden_std_submod(&win[1]) {
+                    self.hit = Some(format!("std::{}", win[1]));
+                    return;
+                }
+            }
+            visit::visit_path(self, p);
+        }
+
+        fn visit_macro(&mut self, m: &'ast syn::Macro) {
+            if self.hit.is_some() {
+                return;
+            }
+            if let Some(last) = m.path.segments.last() {
+                let name = last.ident.to_string();
+                if matches!(
+                    name.as_str(),
+                    "include" | "include_str" | "include_bytes" | "env" | "option_env"
+                ) {
+                    self.hit = Some(format!("{name}!"));
+                    return;
+                }
+            }
+            visit::visit_macro(self, m);
+        }
+    }
+
+    let mut guard = AstGuard { hit: None };
+    guard.visit_file(ast);
+    guard.hit
+}
+
 /// Compile and execute `impl_code + test_code` in a clean temporary directory under `rustc --edition 2024 --test`.
 pub fn verify_standalone_rust_2024(
     impl_code: &str,
@@ -189,10 +370,19 @@ pub fn verify_standalone_rust_2024(
     compile_timeout: Duration,
     run_timeout: Duration,
 ) -> ExecVerifyOutcome {
-    if let Err(err) = syn::parse_file(impl_code) {
-        return ExecVerifyOutcome::ParseFail(err.to_string());
+    let ast = match syn::parse_file(impl_code) {
+        Ok(f) => f,
+        Err(err) => return ExecVerifyOutcome::ParseFail(err.to_string()),
+    };
+    if let Some(hit) = scan_ast_forbidden(&ast) {
+        return ExecVerifyOutcome::ForbiddenApi(hit);
     }
     if let Some(hit) = scan_forbidden(impl_code) {
+        return ExecVerifyOutcome::ForbiddenApi(hit);
+    }
+    if let Ok(test_ast) = syn::parse_file(test_code)
+        && let Some(hit) = scan_ast_forbidden(&test_ast)
+    {
         return ExecVerifyOutcome::ForbiddenApi(hit);
     }
     if let Some(hit) = scan_forbidden(test_code) {
@@ -218,6 +408,17 @@ pub fn verify_standalone_rust_2024(
         return ExecVerifyOutcome::CompileFail(e.to_string());
     }
 
+    let compile_stdout_path = tmp.path().join("compile.stdout");
+    let compile_stderr_path = tmp.path().join("compile.stderr");
+    let compile_out_f = match std::fs::File::create(&compile_stdout_path) {
+        Ok(f) => f,
+        Err(e) => return ExecVerifyOutcome::CompileFail(e.to_string()),
+    };
+    let compile_err_f = match std::fs::File::create(&compile_stderr_path) {
+        Ok(f) => f,
+        Err(e) => return ExecVerifyOutcome::CompileFail(e.to_string()),
+    };
+
     let mut compile_cmd = Command::new("rustc");
     compile_cmd
         .arg("--edition")
@@ -229,8 +430,8 @@ pub fn verify_standalone_rust_2024(
         .arg("-o")
         .arg(&bin_path)
         .current_dir(tmp.path())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        .stdout(Stdio::from(compile_out_f))
+        .stderr(Stdio::from(compile_err_f));
     apply_sandbox_env(&mut compile_cmd);
 
     let mut compile_child = match compile_cmd.spawn() {
@@ -240,21 +441,30 @@ pub fn verify_standalone_rust_2024(
     match wait_child_with_timeout(&mut compile_child, compile_timeout) {
         Ok(Some(st)) if st.success() => {}
         Ok(Some(_)) => {
-            let out = compile_child.wait_with_output().ok();
-            let msg = out
-                .map(|o| String::from_utf8_lossy(&o.stderr).to_string())
-                .unwrap_or_else(|| "rustc exited non-zero".to_string());
+            let msg = std::fs::read_to_string(&compile_stderr_path)
+                .unwrap_or_else(|_| "rustc exited non-zero".to_string());
             return ExecVerifyOutcome::CompileFail(msg);
         }
         Ok(None) => return ExecVerifyOutcome::CompileFail("rustc compile timed out".to_string()),
         Err(e) => return ExecVerifyOutcome::CompileFail(e.to_string()),
     }
 
+    let run_stdout_path = tmp.path().join("run.stdout");
+    let run_stderr_path = tmp.path().join("run.stderr");
+    let run_out_f = match std::fs::File::create(&run_stdout_path) {
+        Ok(f) => f,
+        Err(e) => return ExecVerifyOutcome::TestFail(e.to_string()),
+    };
+    let run_err_f = match std::fs::File::create(&run_stderr_path) {
+        Ok(f) => f,
+        Err(e) => return ExecVerifyOutcome::TestFail(e.to_string()),
+    };
+
     let mut run_cmd = Command::new(&bin_path);
     run_cmd
         .current_dir(tmp.path())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        .stdout(Stdio::from(run_out_f))
+        .stderr(Stdio::from(run_err_f));
     apply_sandbox_env(&mut run_cmd);
 
     let mut run_child = match run_cmd.spawn() {
@@ -266,15 +476,8 @@ pub fn verify_standalone_rust_2024(
         Ok(None) => return ExecVerifyOutcome::TestFail("test binary timed out".to_string()),
         Err(e) => return ExecVerifyOutcome::TestFail(e.to_string()),
     };
-    let out = run_child.wait_with_output().ok();
-    let stdout = out
-        .as_ref()
-        .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-        .unwrap_or_default();
-    let stderr = out
-        .as_ref()
-        .map(|o| String::from_utf8_lossy(&o.stderr).to_string())
-        .unwrap_or_default();
+    let stdout = std::fs::read_to_string(&run_stdout_path).unwrap_or_default();
+    let stderr = std::fs::read_to_string(&run_stderr_path).unwrap_or_default();
     if !status.success() {
         return ExecVerifyOutcome::TestFail(format!("tests failed: {stdout}\n{stderr}"));
     }
@@ -285,6 +488,108 @@ pub fn verify_standalone_rust_2024(
         return ExecVerifyOutcome::TestFail("0 tests passed".to_string());
     }
     ExecVerifyOutcome::Passed { passed_tests }
+}
+
+fn sanitize_and_cap_compile_diag(
+    raw: &str,
+    sandbox_dir: &std::path::Path,
+    max_chars: usize,
+) -> String {
+    let mut cleaned = raw.replace(&sandbox_dir.to_string_lossy().to_string(), "src");
+    if let Ok(canon) = std::fs::canonicalize(sandbox_dir) {
+        let canon_str = canon.to_string_lossy().to_string();
+        if !canon_str.is_empty() {
+            cleaned = cleaned.replace(&canon_str, "src");
+        }
+    }
+    let cleaned = cleaned.trim();
+    if cleaned.chars().count() <= max_chars {
+        return cleaned.to_string();
+    }
+    let suffix = "\n... [truncated]";
+    let budget = max_chars.saturating_sub(suffix.chars().count());
+    let mut out: String = cleaned.chars().take(budget).collect();
+    out.push_str(suffix);
+    out
+}
+
+/// Compile `impl_code` standalone as a Rust 2024 `rlib` in an isolated sandbox without any test
+/// code (`CX-11`: signature excludes `test_code` so held-out or hidden test symbols can never leak
+/// into compiler repair diagnostics). Runs `syn::parse_file` and `scan_forbidden` before `rustc`,
+/// remaps sandbox paths to `src/lib.rs`, and caps diagnostic output to `<= 1,200` chars.
+pub fn verify_standalone_rust_2024_compile_only(
+    impl_code: &str,
+    compile_timeout: Duration,
+) -> ExecVerifyOutcome {
+    let ast = match syn::parse_file(impl_code) {
+        Ok(f) => f,
+        Err(err) => return ExecVerifyOutcome::ParseFail(err.to_string()),
+    };
+    if let Some(hit) = scan_ast_forbidden(&ast) {
+        return ExecVerifyOutcome::ForbiddenApi(hit);
+    }
+    if let Some(hit) = scan_forbidden(impl_code) {
+        return ExecVerifyOutcome::ForbiddenApi(hit);
+    }
+
+    let tmp = match SandboxDir::new() {
+        Ok(d) => d,
+        Err(e) => return ExecVerifyOutcome::CompileFail(e.to_string()),
+    };
+    let src_path = tmp.path().join("lib.rs");
+    let rlib_path = tmp.path().join("libcand.rlib");
+    let stdout_path = tmp.path().join("compile.stdout");
+    let stderr_path = tmp.path().join("compile.stderr");
+    let standalone_src = format!("#![forbid(unsafe_code)]\n{}\n", impl_code.trim());
+    if let Err(e) = std::fs::write(&src_path, standalone_src) {
+        return ExecVerifyOutcome::CompileFail(e.to_string());
+    }
+    let out_f = match std::fs::File::create(&stdout_path) {
+        Ok(f) => f,
+        Err(e) => return ExecVerifyOutcome::CompileFail(e.to_string()),
+    };
+    let err_f = match std::fs::File::create(&stderr_path) {
+        Ok(f) => f,
+        Err(e) => return ExecVerifyOutcome::CompileFail(e.to_string()),
+    };
+
+    let remap_arg = format!("{}=src", tmp.path().display());
+    let mut compile_cmd = Command::new("rustc");
+    compile_cmd
+        .arg("--edition")
+        .arg("2024")
+        .arg("--crate-type")
+        .arg("rlib")
+        .arg("--error-format=short")
+        .arg("--color=never")
+        .arg("--remap-path-prefix")
+        .arg(&remap_arg)
+        .arg(&src_path)
+        .arg("-o")
+        .arg(&rlib_path)
+        .current_dir(tmp.path())
+        .stdout(Stdio::from(out_f))
+        .stderr(Stdio::from(err_f));
+    apply_sandbox_env(&mut compile_cmd);
+
+    let mut compile_child = match compile_cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => return ExecVerifyOutcome::CompileFail(e.to_string()),
+    };
+    match wait_child_with_timeout(&mut compile_child, compile_timeout) {
+        Ok(Some(st)) if st.success() => ExecVerifyOutcome::Passed { passed_tests: 0 },
+        Ok(Some(_)) => {
+            let raw_msg = std::fs::read_to_string(&stderr_path)
+                .unwrap_or_else(|_| "rustc exited non-zero".to_string());
+            ExecVerifyOutcome::CompileFail(sanitize_and_cap_compile_diag(
+                &raw_msg,
+                tmp.path(),
+                1200,
+            ))
+        }
+        Ok(None) => ExecVerifyOutcome::CompileFail("rustc compile timed out".to_string()),
+        Err(e) => ExecVerifyOutcome::CompileFail(e.to_string()),
+    }
 }
 
 fn family_difficulty(family: &str) -> u8 {
@@ -395,6 +700,16 @@ pub fn all_rust_v99_tasks() -> Vec<bank::CuratedRustTask> {
     tasks.extend(bank_ext::extended_rust_2024_tasks());
     tasks.extend(bank_v99::v99_rust_2024_tasks());
     tasks
+}
+
+/// Expanded standalone Rust 2024 task bank (`v99` 568 tasks + `bank_v113` 800 tasks = 1,368 tasks).
+pub fn all_rust_v113_candidates() -> Vec<ExecRustCandidate> {
+    let mut candidates: Vec<ExecRustCandidate> = all_rust_v99_tasks()
+        .iter()
+        .map(ExecRustCandidate::from)
+        .collect();
+    candidates.extend(bank_v113::v113_rust_2024_candidates());
+    candidates
 }
 
 /// Build the curated + sandbox-verified Rust 2024 training corpus (`target/dogfood_v98/rust_train/train.jsonl`).
@@ -651,6 +966,78 @@ mod tests {
     }
 
     #[test]
+    fn verify_compile_only_checks_forbidden_remaps_sandbox_path_and_caps_diagnostics() {
+        let ok = verify_standalone_rust_2024_compile_only(
+            "pub fn add(a: i32, b: i32) -> i32 { a + b }",
+            Duration::from_secs(15),
+        );
+        assert_eq!(ok, ExecVerifyOutcome::Passed { passed_tests: 0 });
+
+        let parse_fail = verify_standalone_rust_2024_compile_only(
+            "pub fn broken( -> i32 {",
+            Duration::from_secs(15),
+        );
+        assert!(matches!(parse_fail, ExecVerifyOutcome::ParseFail(_)));
+
+        let forbidden = verify_standalone_rust_2024_compile_only(
+            "pub fn leak() -> String { std::fs::read_to_string(\"/etc/hosts\").unwrap() }",
+            Duration::from_secs(15),
+        );
+        assert!(matches!(forbidden, ExecVerifyOutcome::ForbiddenApi(_)));
+
+        // CRITICAL-03 regressions: block #[cfg_attr(all(), path = "...")] mod x;, grouped use std::{fs,...}, and use std as s;
+        for bypass_attempt in [
+            "#[cfg_attr(all(), path = \"/etc/hosts\")] mod exfil; pub fn f() -> i32 { 1 }",
+            "use std::{collections::HashMap, fs}; pub fn f() -> usize { fs::read_dir(\".\").unwrap().count() }",
+            "use std as s; pub fn f() -> String { s::fs::read_to_string(\"/etc/hosts\").unwrap() }",
+            "mod external_file; pub fn f() -> i32 { 1 }",
+        ] {
+            let res =
+                verify_standalone_rust_2024_compile_only(bypass_attempt, Duration::from_secs(15));
+            assert!(
+                matches!(res, ExecVerifyOutcome::ForbiddenApi(_)),
+                "expected ForbiddenApi for `{bypass_attempt}`, got {res:?}"
+            );
+            let full_res = verify_standalone_rust_2024(
+                bypass_attempt,
+                "#[cfg(test)] mod t { #[test] fn a() {} }",
+                Duration::from_secs(15),
+                Duration::from_secs(5),
+            );
+            assert!(
+                matches!(full_res, ExecVerifyOutcome::ForbiddenApi(_)),
+                "expected ForbiddenApi in full verifier for `{bypass_attempt}`, got {full_res:?}"
+            );
+        }
+
+        let mut many_errors = String::from("pub fn bad(x: i32) -> i32 {\n");
+        for idx in 0..35 {
+            many_errors.push_str(&format!("    let _e{idx}: i32 = \"not_an_i32_{idx}\";\n"));
+        }
+        many_errors.push_str("    x\n}\n");
+        let compile_fail =
+            verify_standalone_rust_2024_compile_only(&many_errors, Duration::from_secs(15));
+        match compile_fail {
+            ExecVerifyOutcome::CompileFail(diag) => {
+                assert!(
+                    !diag.contains("vox_rust_v98_sandbox_"),
+                    "sandbox temp path leaked in diagnostic: {diag}"
+                );
+                assert!(
+                    diag.contains("src/lib.rs"),
+                    "expected remapped src/lib.rs path in diagnostic: {diag}"
+                );
+                assert!(
+                    diag.chars().count() <= 1200,
+                    "diagnostic exceeded 1200 chars ({})",
+                    diag.chars().count()
+                );
+            }
+            other => panic!("expected CompileFail, got {other:?}"),
+        }
+    }
+
+    #[test]
     fn builder_drops_heldout_overlap_and_curated_bank_passes_100pct() {
         let root = repo_root();
         let heldout_raw = std::fs::read_to_string(root.join("mens/data/rust_bench/items.v1.jsonl"))
@@ -745,5 +1132,43 @@ mod tests {
             syn::parse_file(&code)
                 .unwrap_or_else(|e| panic!("syn::parse_file failed for {}: {e}", row["id"]));
         }
+    }
+
+    #[test]
+    fn bank_v113_passes_100pct_zero_leakage() {
+        let root = repo_root();
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let v113 = bank_v113::v113_rust_2024_candidates();
+        assert_eq!(
+            v113.len(),
+            800,
+            "expected exactly 800 bank_v113 candidates, got {}",
+            v113.len()
+        );
+        let prov = build_rust_v98_exec_corpus_from_candidates(
+            &RustV98ExecConfig {
+                repo_root: root,
+                out_dir: tmp.path().join("v113_out"),
+                ..Default::default()
+            },
+            &v113,
+        )
+        .expect("bank_v113 build");
+        assert_eq!(prov.dropped_parse_fail, 0, "{prov:#?}");
+        assert_eq!(prov.dropped_forbidden_api, 0, "{prov:#?}");
+        assert_eq!(prov.dropped_compile_fail, 0, "{prov:#?}");
+        assert_eq!(prov.dropped_test_fail, 0, "{prov:#?}");
+        assert_eq!(prov.dropped_over_token_cap, 0, "{prov:#?}");
+        assert_eq!(prov.dropped_decontaminated, 0, "{prov:#?}");
+        assert_eq!(prov.dropped_duplicate, 0, "{prov:#?}");
+        assert_eq!(prov.rust_bench_overlaps, 0, "{prov:#?}");
+        assert_eq!(prov.kept_exec_verified, 800, "{prov:#?}");
+
+        let combined = all_rust_v113_candidates();
+        let mut ids = HashSet::new();
+        for c in &combined {
+            assert!(ids.insert(c.id.clone()), "duplicate task id: {}", c.id);
+        }
+        assert!(combined.len() >= 1368);
     }
 }

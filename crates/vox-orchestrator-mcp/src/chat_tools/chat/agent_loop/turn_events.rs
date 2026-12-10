@@ -32,18 +32,36 @@ pub(crate) fn model_spec_to_llm_config(spec: &ModelSpec) -> Option<LlmConfig> {
     match spec.provider_type {
         ProviderType::OpenRouter => Some(LlmConfig::openrouter(spec.id.clone())),
         ProviderType::GoogleDirect | ProviderType::Anthropic => {
-            let model = if spec.id.contains('/') {
-                spec.id.clone()
-            } else if !spec.canonical_slug.is_empty() && spec.canonical_slug.contains('/') {
-                spec.canonical_slug.clone()
-            } else {
-                match spec.provider_type {
-                    ProviderType::GoogleDirect => format!("google/{}", spec.id),
-                    ProviderType::Anthropic => format!("anthropic/{}", spec.id),
-                    _ => spec.id.clone(),
+            let wire = vox_orchestrator::models::key_guard::inference_wire_for(&spec.provider_type)
+                .unwrap_or(vox_orchestrator::models::key_guard::InferenceWire::OpenRouterFallback);
+            let mut cfg = match wire {
+                vox_orchestrator::models::key_guard::InferenceWire::Native => {
+                    let provider = match spec.provider_type {
+                        ProviderType::GoogleDirect => "gemini",
+                        ProviderType::Anthropic => "anthropic",
+                        _ => unreachable!(),
+                    };
+                    LlmConfig::direct(provider, spec.id.clone())
+                }
+                vox_orchestrator::models::key_guard::InferenceWire::OpenRouterFallback => {
+                    let model = if spec.id.contains('/') {
+                        spec.id.clone()
+                    } else if !spec.canonical_slug.is_empty() && spec.canonical_slug.contains('/') {
+                        spec.canonical_slug.clone()
+                    } else {
+                        match spec.provider_type {
+                            ProviderType::GoogleDirect => format!("google/{}", spec.id),
+                            ProviderType::Anthropic => format!("anthropic/{}", spec.id),
+                            _ => spec.id.clone(),
+                        }
+                    };
+                    LlmConfig::openrouter(model)
                 }
             };
-            Some(LlmConfig::openrouter(model))
+            cfg.max_tokens = Some(crate::llm_bridge::clamp_http_max_output_tokens(
+                spec.max_tokens,
+            ));
+            Some(cfg)
         }
         ProviderType::Ollama => {
             // An empty/unset OLLAMA_URL must not disable tool-calling: the
@@ -62,6 +80,38 @@ pub(crate) fn model_spec_to_llm_config(spec: &ModelSpec) -> Option<LlmConfig> {
                 cost_per_1k: None,
                 base_url: Some(base_url),
                 api_key: None,
+                temperature: None,
+                top_p: None,
+                max_tokens: Some(crate::llm_bridge::clamp_http_max_output_tokens(
+                    spec.max_tokens,
+                )),
+                reasoning_max_tokens: None,
+                response_format: None,
+                tools: None,
+                tool_choice: None,
+                timeout_ms: Some(vox_config::timeouts::D_180S.as_millis() as u64),
+                telemetry_session_id: None,
+                telemetry_user_id: None,
+                telemetry_task_category: None,
+                telemetry_strength_tag: None,
+                telemetry_trace_id: None,
+                telemetry_attempt_number: None,
+                telemetry_skip_interaction: true,
+                seed: None,
+            })
+        }
+        ProviderType::OmlxLocal => {
+            let base_url = vox_config::omlx_chat_completions_url();
+            let api_key = vox_secrets::resolve_secret(vox_secrets::SecretId::VoxOmlxApiKey)
+                .expose()
+                .filter(|s| !s.trim().is_empty())
+                .map(str::to_string);
+            Some(LlmConfig {
+                provider: "omlx".to_string(),
+                model: spec.id.clone(),
+                cost_per_1k: None,
+                base_url: Some(base_url),
+                api_key,
                 temperature: None,
                 top_p: None,
                 max_tokens: Some(crate::llm_bridge::clamp_http_max_output_tokens(

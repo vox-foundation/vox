@@ -1,0 +1,48 @@
+extern component RomanSurfaceHeader(domainTag: str, title: str, subtitle: str, waxSealBadge: str) = "../../components/ui/RomanSurfaceHeader"
+extern component RomanBrassGauge(label: str, valueText: str, ratio: float, tone: str, purpose: str, actionHint: str, active: bool, onClick: fn() to Unit) = "../../components/ui/RomanTooltip"
+
+component GsdStudioVuvDeck(domain_tag: str, title: str, subtitle: str, wax_seal: str, milestone_value: str, phases_value: str, phases_ratio: float, open_value: str, open_ratio: float, pending_active: bool, completed_active: bool, cli_command: str, on_filter_all: fn() to Unit, on_filter_completed: fn() to Unit, on_filter_pending: fn() to Unit) {
+    view: column(gap="2") {
+        RomanSurfaceHeader(
+            domainTag=domain_tag,
+            title=title,
+            subtitle=subtitle,
+            waxSealBadge=wax_seal
+        )
+        row(gap="2", wrap=true, align="center") {
+            RomanBrassGauge(
+                label="Milestone",
+                valueText=milestone_value,
+                ratio=1.0,
+                tone="gold",
+                purpose="Active GSD planning milestone",
+                actionHint="Show all phases in milestone",
+                active=not pending_active and not completed_active,
+                onClick=on_filter_all
+            )
+            RomanBrassGauge(
+                label="Completed",
+                valueText=phases_value,
+                ratio=phases_ratio,
+                tone="emerald",
+                purpose="Completed vs total milestone phases",
+                actionHint="Toggle filter to completed phases",
+                active=completed_active,
+                onClick=on_filter_completed
+            )
+            RomanBrassGauge(
+                label="Open",
+                valueText=open_value,
+                ratio=open_ratio,
+                tone="gold",
+                purpose="Filter to planned, executing, or verifying phases",
+                actionHint="Toggle filter to pending phases",
+                active=pending_active,
+                onClick=on_filter_pending
+            )
+            terminal_well(aria_label="GSD studio CLI command") {
+                text(size="xs") { cli_command }
+            }
+        }
+    }
+}

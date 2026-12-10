@@ -99,6 +99,10 @@ pub struct TypeEnv {
     actors: HashMap<String, Vec<ActorHandlerSig>>,
     /// Agent names → handler signatures
     agents: HashMap<String, Vec<AgentHandlerSig>>,
+    /// Component signatures (`component` + `extern component`) for JSX prop checking.
+    components: HashMap<String, ComponentSig>,
+    /// Client route signatures (`path`, `component_name`, `loader_name`, `search_params`, `span`).
+    routes: Vec<RouteSig>,
     /// Stack of expected return types for currently checked functions
     return_types: Vec<Ty>,
     /// Reasons for `@deprecated("reason")` names, keyed by name. Populated only
@@ -122,6 +126,31 @@ pub struct AgentHandlerSig {
     pub return_type: Ty,
 }
 
+/// Typed prop parameter for a `component` or `extern component`.
+#[derive(Debug, Clone)]
+pub struct ComponentParamSig {
+    pub name: String,
+    pub ty: Ty,
+    pub optional: bool,
+}
+
+/// Registered signature for a `component` or `extern component`.
+#[derive(Debug, Clone)]
+pub struct ComponentSig {
+    pub is_extern: bool,
+    pub params: Vec<ComponentParamSig>,
+}
+
+/// Registered route entry signature (`FMWK-01`, `FMWK-02`).
+#[derive(Debug, Clone)]
+pub struct RouteSig {
+    pub path: String,
+    pub component_name: String,
+    pub loader_name: Option<String>,
+    pub search_params: Vec<(String, Ty, bool)>,
+    pub span: crate::ast::span::Span,
+}
+
 impl TypeEnv {
     /// Create a new type environment with a single global scope.
     pub fn new() -> Self {
@@ -130,6 +159,8 @@ impl TypeEnv {
             types: HashMap::new(),
             actors: HashMap::new(),
             agents: HashMap::new(),
+            components: HashMap::new(),
+            routes: Vec::new(),
             return_types: Vec::new(),
             deprecation_reasons: HashMap::new(),
         }
@@ -299,6 +330,26 @@ impl TypeEnv {
     /// Look up an agent's handler signatures.
     pub fn lookup_agent(&self, name: &str) -> Option<&Vec<AgentHandlerSig>> {
         self.agents.get(name)
+    }
+
+    /// Register a `component` or `extern component` signature for prop checking.
+    pub fn register_component(&mut self, name: String, sig: ComponentSig) {
+        self.components.insert(name, sig);
+    }
+
+    /// Look up a `component` or `extern component` signature by tag name.
+    pub fn lookup_component(&self, name: &str) -> Option<&ComponentSig> {
+        self.components.get(name)
+    }
+
+    /// Register a client route signature (`FMWK-01`, `FMWK-02`).
+    pub fn register_route(&mut self, sig: RouteSig) {
+        self.routes.push(sig);
+    }
+
+    /// All registered client route signatures.
+    pub fn routes(&self) -> &[RouteSig] {
+        &self.routes
     }
 
     pub fn lookup_adt_variant(

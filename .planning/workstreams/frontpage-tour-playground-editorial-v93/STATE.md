@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 milestone: v9.3
 milestone_name: "Frontpage Tour, Unified Playground & Editorial Rewrite"
 current_phase: 541
-status: planning
+status: archived
 last_updated: "2026-11-19T13:50:00.000Z"
 workstream: frontpage-tour-playground-editorial-v93
 ---
@@ -33,3 +33,6 @@ Findings from recon:
 - Tour (`VoxGuiTourCarousel.astro`): 9 slides, all 1280×800 WebP; only research, memory, doc-reader, theme have dark variants.
 - `index.mdx` sections: Start, playground, Axis tour, Why Vox, Interpreter vs Native, Benchmark & Core Subsystems (CardGrid of 6), Ecosystem, Tradeoffs.
 - VUV = Vox UI vocabulary (`docs/src/architecture/vuv-naming-policy-2026.md`); not demoed on the frontpage.
+
+## Superseded Closure
+This workstream was superseded and its scope delivered by v11.4 (voxlang-roman-unification-autotour-v114).

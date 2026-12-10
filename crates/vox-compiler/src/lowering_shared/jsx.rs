@@ -27,6 +27,7 @@ pub fn map_hir_type_to_ts(ty: &HirType) -> String {
             "int" | "float" => "number".to_string(),
             "str" | "dec" => "string".to_string(),
             "bool" => "boolean".to_string(),
+            "Unit" | "unit" => "void".to_string(),
             other => other.to_string(),
         },
         HirType::Generic(name, args) => {
@@ -106,6 +107,10 @@ pub fn map_jsx_attr_name(name: &str) -> &str {
         "aria_errormessage" => "aria-errormessage",
         "aria_posinset" => "aria-posinset",
         "aria_setsize" => "aria-setsize",
+        "attr_type" => "type",
+        "data_terminal_well" => "data-terminal-well",
+        "data_terminal_mono" => "data-terminal-mono",
+        "data_testid" => "data-testid",
         // SVG snake_case → camelCase aliases (mirrors class/on:click pattern)
         "view_box" => "viewBox",
         "stroke_width" => "strokeWidth",

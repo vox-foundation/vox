@@ -88,6 +88,10 @@ struct OpenRouterModelData {
 struct OpenRouterPricing {
     prompt: String,
     completion: String,
+    #[serde(default)]
+    input_cache_read: Option<String>,
+    #[serde(default)]
+    input_cache_write: Option<String>,
 }
 
 #[derive(serde::Deserialize, Default)]
@@ -285,6 +289,23 @@ pub(crate) fn specs_from_openrouter_json_at(
             .filter(|n| *n > 0)
             .unwrap_or(m.context_length);
 
+        let cache_read_cost_per_1k = m
+            .pricing
+            .input_cache_read
+            .as_deref()
+            .and_then(|s| s.parse::<f64>().ok())
+            .map(|v| (v * 1000.0).max(0.0))
+            .unwrap_or(0.0);
+        let cache_creation_cost_per_1k = m
+            .pricing
+            .input_cache_write
+            .as_deref()
+            .and_then(|s| s.parse::<f64>().ok())
+            .map(|v| (v * 1000.0).max(0.0))
+            .unwrap_or(0.0);
+        let supports_prompt_caching =
+            cache_read_cost_per_1k > 0.0 || cache_creation_cost_per_1k > 0.0;
+
         models.push(ModelSpec {
             id: m.id.clone(),
             canonical_slug: m.canonical_slug.clone().unwrap_or_else(|| m.id.clone()),
@@ -299,9 +320,9 @@ pub(crate) fn specs_from_openrouter_json_at(
             capabilities,
             supported_parameters: m.supported_parameters,
             observed_cost_per_1k: None,
-            cache_creation_cost_per_1k: 0.0,
-            cache_read_cost_per_1k: 0.0,
-            supports_prompt_caching: false, // LiteLLM oracle fills this in
+            cache_creation_cost_per_1k,
+            cache_read_cost_per_1k,
+            supports_prompt_caching,
             pricing_source: crate::models::spec::PricingSource::OpenRouter,
         });
     }
@@ -500,6 +521,11 @@ mod tests {
         std::fs::write(final_dir.join("tokenizer.json"), b"{}").unwrap();
         std::fs::write(final_dir.join("candle_qlora_adapter.safetensors"), b"stub").unwrap();
         std::fs::write(final_dir.join("adapter_manifest.json"), b"{}").unwrap();
+        std::fs::write(
+            run_refresh.join("gate_receipt.json"),
+            r#"{"overall_passed": true}"#,
+        )
+        .unwrap();
 
         let catalog = MensCatalog::new(&mens_root);
         let models = catalog.refresh().await.expect("refresh succeeds");
@@ -813,10 +839,10 @@ pub async fn sync_installed_ollama(
     count
 }
 
-/// A catalog for Hugging Face Inference Providers.
+/// A catalog for Hugging Face Inference Providers (`https://router.huggingface.co/v1/models`).
 pub struct HuggingFaceCatalog {
-    #[allow(dead_code)]
     client: reqwest::Client,
+    models_url_override: Option<String>,
 }
 
 impl Default for HuggingFaceCatalog {
@@ -832,36 +858,53 @@ impl HuggingFaceCatalog {
                 .timeout(vox_config::timeouts::D_10S)
                 .build()
                 .unwrap_or_else(|_| vox_http_client::client()),
+            models_url_override: None,
         }
     }
-}
 
-#[async_trait::async_trait]
-impl ModelCatalog for HuggingFaceCatalog {
-    async fn refresh(&self) -> Result<Vec<ModelSpec>, anyhow::Error> {
-        // This is a placeholder for the actual HF Inference Providers discovery.
-        // For now, we return a few high-quality known defaults if no dedicated discovery endpoint is used.
-        let known_models = vec![
+    #[must_use]
+    pub fn with_models_url(mut self, models_url: impl Into<String>) -> Self {
+        self.models_url_override = Some(models_url.into());
+        self
+    }
+
+    fn resolve_models_url(&self) -> String {
+        if let Some(ref custom) = self.models_url_override {
+            return custom.clone();
+        }
+        let chat_url = vox_config::hf_router_chat_completions_url();
+        let trimmed = chat_url.trim().trim_end_matches('/');
+        if let Some(prefix) = trimmed.strip_suffix("/chat/completions") {
+            format!("{prefix}/models")
+        } else if trimmed.ends_with("/v1") {
+            format!("{trimmed}/models")
+        } else {
+            "https://router.huggingface.co/v1/models".to_string()
+        }
+    }
+
+    fn fallback_curated_specs() -> Vec<ModelSpec> {
+        let known_models = [
             "Qwen/Qwen3-32B-Instruct",
             "deepseek-ai/DeepSeek-R1",
             "meta-llama/Llama-3.3-70B-Instruct",
         ];
-
-        let mut specs = Vec::new();
-        for m in known_models {
-            specs.push(ModelSpec {
+        known_models
+            .into_iter()
+            .map(|m| ModelSpec {
                 id: m.to_string(),
-                canonical_slug: format!("hf/{}", m),
+                canonical_slug: format!("hf/{m}"),
                 provider: "hf_router".to_string(),
                 provider_type: ProviderType::HuggingFaceRouter,
                 max_tokens: 32768,
-                cost_per_1k: 0.0, // Often free/included in token
+                cost_per_1k: 0.0,
                 cost_per_1k_input: 0.0,
                 cost_per_1k_output: 0.0,
                 is_free: true,
                 strengths: vec![StrengthTag::Generalist, StrengthTag::Codegen],
                 capabilities: ModelCapabilities {
                     tier: crate::models::ModelTier::Pro,
+                    max_context: 32768,
                     ..Default::default()
                 },
                 supported_parameters: vec![],
@@ -870,9 +913,101 @@ impl ModelCatalog for HuggingFaceCatalog {
                 cache_read_cost_per_1k: 0.0,
                 supports_prompt_caching: false,
                 pricing_source: crate::models::spec::PricingSource::Bootstrap,
-            });
+            })
+            .collect()
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct HfRouterModelRow {
+    id: String,
+    #[serde(default)]
+    context_length: Option<u64>,
+    #[serde(default)]
+    max_model_len: Option<u64>,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default)]
+    supported_parameters: Vec<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum HfRouterModelsPayload {
+    Object { data: Vec<HfRouterModelRow> },
+    List(Vec<HfRouterModelRow>),
+}
+
+pub(crate) fn specs_from_hf_router_json(json: &str) -> anyhow::Result<Vec<ModelSpec>> {
+    let parsed: HfRouterModelsPayload = serde_json::from_str(json)?;
+    let rows = match parsed {
+        HfRouterModelsPayload::Object { data } => data,
+        HfRouterModelsPayload::List(list) => list,
+    };
+    let mut specs = Vec::new();
+    for row in rows {
+        let id = row.id.trim();
+        if id.is_empty() {
+            continue;
         }
-        Ok(specs)
+        let max_ctx = row
+            .context_length
+            .or(row.max_model_len)
+            .filter(|&n| n > 0)
+            .unwrap_or(32_768);
+        let mut strengths =
+            infer_strengths(id, row.description.as_deref(), &row.supported_parameters);
+        if !strengths.contains(&StrengthTag::Generalist) {
+            strengths.push(StrengthTag::Generalist);
+        }
+        specs.push(ModelSpec {
+            id: id.to_string(),
+            canonical_slug: format!("hf/{id}"),
+            provider: "hf_router".to_string(),
+            provider_type: ProviderType::HuggingFaceRouter,
+            max_tokens: max_ctx,
+            cost_per_1k: 0.0,
+            cost_per_1k_input: 0.0,
+            cost_per_1k_output: 0.0,
+            is_free: true,
+            strengths,
+            capabilities: ModelCapabilities {
+                tier: crate::models::ModelTier::Pro,
+                max_context: max_ctx,
+                ..Default::default()
+            },
+            supported_parameters: row.supported_parameters,
+            observed_cost_per_1k: None,
+            cache_creation_cost_per_1k: 0.0,
+            cache_read_cost_per_1k: 0.0,
+            supports_prompt_caching: false,
+            pricing_source: crate::models::spec::PricingSource::Bootstrap,
+        });
+    }
+    Ok(specs)
+}
+
+#[async_trait::async_trait]
+impl ModelCatalog for HuggingFaceCatalog {
+    async fn refresh(&self) -> Result<Vec<ModelSpec>, anyhow::Error> {
+        let url = self.resolve_models_url();
+        let mut req = self.client.get(&url);
+        if let Some(tok) = vox_secrets::resolve_secret(vox_secrets::SecretId::HuggingFaceToken)
+            .expose()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            req = req.bearer_auth(tok);
+        }
+        if let Ok(resp) = req.send().await
+            && resp.status().is_success()
+            && let Ok(text) = resp.text().await
+            && let Ok(specs) = specs_from_hf_router_json(&text)
+            && !specs.is_empty()
+        {
+            return Ok(specs);
+        }
+        Ok(Self::fallback_curated_specs())
     }
 }
 
@@ -996,6 +1131,173 @@ fn mens_run_dir_is_listable(path: &std::path::Path) -> std::io::Result<bool> {
     }
 
     Ok(false)
+}
+
+/// Lifecycle readiness classification of a local or Hub-indexed MENS checkpoint (`LADDER-02`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MensCheckpointReadiness {
+    /// Serveable adapter/tokenizer/manifest present AND passing gate receipt (with non-failing collateral report).
+    ServeablePassed,
+    /// Serveable adapter/tokenizer/manifest present, awaiting passing gate evaluation.
+    TrainedUngated,
+    /// Training directory exists with manifest, intermediate checkpoint, or active train log, not yet finalized.
+    TrainingInProgress,
+    /// Listed as gate-passed in `ladder_index.json` / Hub ladder (`SIZES` + `LEGACY_SIZES`), not yet present locally.
+    HubPullablePassed,
+}
+
+/// Readiness inspection entry for one MENS run directory or Hub-pullable ladder size (`LADDER-02`).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct MensRunStatusEntry {
+    pub model_id: String,
+    pub run_name: String,
+    pub run_dir: Option<std::path::PathBuf>,
+    pub readiness: MensCheckpointReadiness,
+    pub param_count_b: Option<f32>,
+    pub max_context: u64,
+    pub intelligence_index: Option<f32>,
+    pub hub_repo_id: Option<String>,
+}
+
+/// Active Qwen3.5 / Qwen3.8 ladder sizes + legacy Qwen3 3.0 sizes recognized for Hub pull status (`LADDER-02`, `LADDER-03`).
+const KNOWN_LADDER_SIZES: &[&str] = &[
+    "0.8B", "2B", "4B", "9B", "27B", "0.6B", "1.7B", "8B", "14B", "32B",
+];
+
+fn mens_run_gate_status(dir: &std::path::Path) -> (bool, bool) {
+    let mut receipt_passed = false;
+    let mut receipt_explicitly_failed = false;
+    for candidate in [
+        dir.join("gate_receipt.json"),
+        dir.join("final").join("gate_receipt.json"),
+    ] {
+        if let Ok(raw) = std::fs::read_to_string(&candidate)
+            && let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw)
+        {
+            if let Some(b) = v
+                .get("overall_passed")
+                .or_else(|| v.get("overall_pass"))
+                .and_then(|x| x.as_bool())
+            {
+                if b {
+                    receipt_passed = true;
+                } else {
+                    receipt_explicitly_failed = true;
+                }
+            } else if let Some(s) = v.get("status").and_then(|x| x.as_str()) {
+                if s.eq_ignore_ascii_case("pass") || s.eq_ignore_ascii_case("passed") {
+                    receipt_passed = true;
+                } else if s.eq_ignore_ascii_case("fail") || s.eq_ignore_ascii_case("failed") {
+                    receipt_explicitly_failed = true;
+                }
+            }
+        }
+    }
+
+    let mut spoke_passed = false;
+    for candidate in [
+        dir.join("spoke_gates.json"),
+        dir.join("final").join("spoke_gates.json"),
+    ] {
+        if let Ok(raw) = std::fs::read_to_string(&candidate)
+            && let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw)
+            && spoke_gates_overall_pass(&v)
+        {
+            spoke_passed = true;
+        }
+    }
+
+    let gate_ok = receipt_passed || (!receipt_explicitly_failed && spoke_passed);
+    (gate_ok, receipt_explicitly_failed)
+}
+
+fn mens_run_collateral_not_failed(dir: &std::path::Path) -> bool {
+    for candidate in [
+        dir.join("collateral_damage_report.json"),
+        dir.join("final").join("collateral_damage_report.json"),
+    ] {
+        if !candidate.is_file() {
+            continue;
+        }
+        let Ok(raw) = std::fs::read_to_string(&candidate) else {
+            return false;
+        };
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) else {
+            return false;
+        };
+        if let Some(status) = v.get("status").and_then(|s| s.as_str())
+            && (status.eq_ignore_ascii_case("fail") || status.eq_ignore_ascii_case("failed"))
+        {
+            return false;
+        }
+        if v.get("passed").and_then(|b| b.as_bool()) == Some(false)
+            || v.get("overall_passed").and_then(|b| b.as_bool()) == Some(false)
+        {
+            return false;
+        }
+        if let Some(reports) = v.get("reports").and_then(|r| r.as_array())
+            && reports
+                .iter()
+                .any(|row| row.get("exceeds_threshold").and_then(|b| b.as_bool()) == Some(true))
+        {
+            return false;
+        }
+    }
+    true
+}
+
+fn mens_run_has_in_progress_markers(path: &std::path::Path) -> std::io::Result<bool> {
+    for marker in [
+        "training_manifest.json",
+        "train_log.jsonl",
+        "telemetry.jsonl",
+        "train-record.json",
+    ] {
+        if path.join(marker).is_file() {
+            return Ok(true);
+        }
+    }
+    for entry in std::fs::read_dir(path)?.flatten() {
+        let file_name = entry.file_name();
+        let Some(name) = file_name.to_str() else {
+            continue;
+        };
+        if name.starts_with("checkpoint-") || name.starts_with("checkpoint_epoch_") {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn classify_mens_run_dir(
+    path: &std::path::Path,
+) -> std::io::Result<Option<MensCheckpointReadiness>> {
+    if mens_run_dir_is_listable(path)? {
+        let (gate_ok, _) = mens_run_gate_status(path);
+        if gate_ok && mens_run_collateral_not_failed(path) {
+            return Ok(Some(MensCheckpointReadiness::ServeablePassed));
+        }
+        return Ok(Some(MensCheckpointReadiness::TrainedUngated));
+    }
+    if mens_run_has_in_progress_markers(path)? {
+        return Ok(Some(MensCheckpointReadiness::TrainingInProgress));
+    }
+    Ok(None)
+}
+
+fn canonical_ladder_size_label(raw: &str) -> Option<&'static str> {
+    let Some(b) = parse_mens_param_count_b_str(raw) else {
+        return None;
+    };
+    for &known in KNOWN_LADDER_SIZES {
+        if let Some(kb) = parse_mens_param_count_b_str(known)
+            && (kb - b).abs() < 0.05
+        {
+            return Some(known);
+        }
+    }
+    None
 }
 
 /// A catalog for local MENS checkpoints.
@@ -1212,84 +1514,382 @@ impl MensCatalog {
 
         if discovered == 0 { 32768 } else { discovered }
     }
-}
-
-#[async_trait::async_trait]
-impl ModelCatalog for MensCatalog {
-    async fn refresh(&self) -> Result<Vec<ModelSpec>, anyhow::Error> {
-        let mut specs = Vec::new();
-        let runs_dir = self.root.join("mens").join("runs");
-        if !runs_dir.is_dir() {
-            return Ok(specs);
+    /// Infers parameter count in billions (e.g. `27.0`, `4.0`, `0.8`) from `adapter_card.json`,
+    /// `adapter_manifest.json`, or the MENS run directory name.
+    pub fn read_param_count_b_from_dir(run_name: &str, dir: &std::path::Path) -> Option<f32> {
+        let card_candidates = [
+            dir.join("adapter_card.json"),
+            dir.join("final").join("adapter_card.json"),
+        ];
+        for card_path in &card_candidates {
+            if let Ok(raw) = std::fs::read_to_string(card_path)
+                && let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw)
+            {
+                if let Some(n) = val.get("param_count_b").and_then(|v| v.as_f64())
+                    && (0.1..=1000.0).contains(&n)
+                {
+                    return Some(n as f32);
+                }
+                for key in ["base_hf_id", "base_model", "base_rung"] {
+                    if let Some(s) = val.get(key).and_then(|v| v.as_str())
+                        && let Some(b) = parse_mens_param_count_b_str(s)
+                    {
+                        return Some(b);
+                    }
+                }
+            }
         }
 
-        let entries = std::fs::read_dir(&runs_dir)?;
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir() {
+        if let Some(b) = parse_mens_param_count_b_str(run_name) {
+            return Some(b);
+        }
+
+        let manifest_candidates = [
+            dir.join("adapter_manifest.json"),
+            dir.join("final").join("adapter_manifest.json"),
+        ];
+        for manifest_path in &manifest_candidates {
+            if let Ok(raw) = std::fs::read_to_string(manifest_path)
+                && let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw)
+            {
+                if let Some(s) = val.get("base_model").and_then(|v| v.as_str())
+                    && let Some(b) = parse_mens_param_count_b_str(s)
+                {
+                    return Some(b);
+                }
+                if let Some(s) = val
+                    .get("provenance")
+                    .and_then(|p| p.get("upstream_model_id"))
+                    .and_then(|v| v.as_str())
+                    && let Some(b) = parse_mens_param_count_b_str(s)
+                {
+                    return Some(b);
+                }
+            }
+        }
+
+        None
+    }
+
+    fn read_intelligence_index_from_dir(dir: &std::path::Path) -> Option<f32> {
+        let scorecard_pass1 = std::fs::read_to_string(dir.join("mens_spoke_scorecard.json"))
+            .ok()
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+            .and_then(|v| v.get("overall_pass_at_1").and_then(|p| p.as_f64()));
+        if let Some(p) = scorecard_pass1 {
+            return Some((p.clamp(0.0, 1.0) * 100.0) as f32);
+        }
+
+        let (gates_passed, _) = mens_run_gate_status(dir);
+        if !gates_passed || !mens_run_collateral_not_failed(dir) {
+            return None;
+        }
+
+        let passk_candidates = [
+            dir.join("benchmark_passatk.json"),
+            dir.join("evidence").join("benchmark_passatk.json"),
+            dir.join("final").join("benchmark_passatk.json"),
+        ];
+        for passk_path in &passk_candidates {
+            if let Ok(raw) = std::fs::read_to_string(passk_path)
+                && let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw)
+                && let Some(p) = v
+                    .get("pass_at_1")
+                    .or_else(|| v.get("pass_rate_at_1"))
+                    .or_else(|| v.get("overall_pass_at_1"))
+                    .and_then(|x| x.as_f64())
+            {
+                return Some((p.clamp(0.0, 1.0) * 100.0) as f32);
+            }
+        }
+
+        None
+    }
+
+    /// Inspect all local `mens/runs/*` directories and any Hub `ladder_index.json` manifest,
+    /// classifying each run into [`MensCheckpointReadiness`] (`LADDER-02`).
+    pub fn inspect_readiness(&self) -> Result<Vec<MensRunStatusEntry>, anyhow::Error> {
+        let mut out = Vec::new();
+        let mut present_names = std::collections::HashSet::new();
+        let mut present_sizes = std::collections::HashSet::new();
+
+        let runs_dir = self.root.join("mens").join("runs");
+        if runs_dir.is_dir() {
+            let mut dir_paths: Vec<std::path::PathBuf> = std::fs::read_dir(&runs_dir)?
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_dir())
+                .collect();
+            dir_paths.sort();
+
+            for path in dir_paths {
                 let name = path
                     .file_name()
                     .and_then(|n| n.to_str())
                     .unwrap_or("unknown")
                     .to_string();
-
-                if name.starts_with('.') {
+                if name.starts_with('.') || name == "hub_cards" {
                     continue;
                 }
+                let Some(readiness) = classify_mens_run_dir(&path)? else {
+                    continue;
+                };
+                let max_context = Self::read_context_length_from_dir(&path) as u64;
+                let param_count_b = Self::read_param_count_b_from_dir(&name, &path);
+                let intelligence_index = if readiness == MensCheckpointReadiness::ServeablePassed {
+                    Self::read_intelligence_index_from_dir(&path)
+                } else {
+                    None
+                };
+                present_names.insert(name.to_ascii_lowercase());
+                if let Some(sz) = canonical_ladder_size_label(&name) {
+                    present_sizes.insert(sz.to_string());
+                } else if let Some(b) = param_count_b
+                    && let Some(sz) = canonical_ladder_size_label(&format!("{b}B"))
+                {
+                    present_sizes.insert(sz.to_string());
+                }
+                out.push(MensRunStatusEntry {
+                    model_id: format!("mens/{name}"),
+                    run_name: name,
+                    run_dir: Some(path),
+                    readiness,
+                    param_count_b,
+                    max_context,
+                    intelligence_index,
+                    hub_repo_id: None,
+                });
+            }
+        }
 
-                if mens_run_dir_is_listable(&path)? {
-                    let ctx_len = Self::read_context_length_from_dir(&path) as u64;
-                    let scorecard_pass1 =
-                        std::fs::read_to_string(path.join("mens_spoke_scorecard.json"))
-                            .ok()
-                            .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
-                            .and_then(|v| v.get("overall_pass_at_1").and_then(|p| p.as_f64()));
-                    let intelligence_index =
-                        scorecard_pass1.map(|p| (p.clamp(0.0, 1.0) * 100.0) as f32);
-                    specs.push(ModelSpec {
-                        id: format!("mens/{}", name),
-                        canonical_slug: format!("mens/{}", name),
-                        provider: "voxlocal".to_string(),
-                        provider_type: ProviderType::VoxLocal,
-                        max_tokens: ctx_len,
-                        cost_per_1k: 0.0,
-                        cost_per_1k_input: 0.0,
-                        cost_per_1k_output: 0.0,
-                        is_free: true,
-                        strengths: vec![
-                            StrengthTag::Generalist,
-                            StrengthTag::Codegen,
-                            StrengthTag::UiCodegen,
-                            StrengthTag::Parsing,
-                            StrengthTag::Debugging,
-                            StrengthTag::Review,
-                            StrengthTag::Security,
-                            StrengthTag::Logic,
-                            StrengthTag::InterAgent,
-                            StrengthTag::Planning,
-                        ],
-                        capabilities: ModelCapabilities {
-                            tier: crate::models::ModelTier::Local,
-                            supports_json: true,
-                            supports_jsonl: true,
-                            supports_tool_use: true,
-                            supports_native_tools: true,
-                            supports_reasoning: true,
-                            writes_vox: true,
-                            max_context: ctx_len,
-                            latency_p50_ms: Some(140),
-                            intelligence_index,
-                            ..Default::default()
-                        },
-                        supported_parameters: vec![],
-                        observed_cost_per_1k: None,
-                        cache_creation_cost_per_1k: 0.0,
-                        cache_read_cost_per_1k: 0.0,
-                        supports_prompt_caching: false,
-                        pricing_source: crate::models::spec::PricingSource::Bootstrap,
+        let index_candidates = [
+            self.root
+                .join("mens")
+                .join("runs")
+                .join("hub_cards")
+                .join("vox-mens-index")
+                .join("ladder_index.json"),
+            self.root
+                .join("mens")
+                .join("runs")
+                .join("ladder_index.json"),
+            self.root.join("ladder_index.json"),
+        ];
+        for index_path in &index_candidates {
+            if !index_path.is_file() {
+                continue;
+            }
+            if let Ok(raw) = std::fs::read_to_string(index_path)
+                && let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw)
+                && let Some(sizes) = val.get("sizes").and_then(|s| s.as_array())
+            {
+                let namespace = val
+                    .get("namespace")
+                    .and_then(|n| n.as_str())
+                    .unwrap_or("vox-foundation");
+                for row in sizes {
+                    let Some(size_raw) = row.get("size").and_then(|s| s.as_str()) else {
+                        continue;
+                    };
+                    let Some(canon_size) = KNOWN_LADDER_SIZES
+                        .iter()
+                        .copied()
+                        .find(|s| s.eq_ignore_ascii_case(size_raw.trim()))
+                    else {
+                        continue;
+                    };
+                    let row_passed =
+                        row.get("gate_status")
+                            .and_then(|g| g.as_str())
+                            .is_some_and(|g| {
+                                g.eq_ignore_ascii_case("passed") || g.eq_ignore_ascii_case("pass")
+                            })
+                            || row.get("passed").and_then(|b| b.as_bool()) == Some(true)
+                            || row.get("overall_passed").and_then(|b| b.as_bool()) == Some(true);
+                    if !row_passed {
+                        continue;
+                    }
+                    let local_run_name = row
+                        .get("local_dir")
+                        .and_then(|d| d.as_str())
+                        .and_then(|d| d.rsplit(['/', '\\']).next())
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_string)
+                        .unwrap_or_else(|| {
+                            let fam = match canon_size {
+                                "27B" => "qwen3.8",
+                                "0.8B" | "2B" | "4B" | "9B" => "qwen3.5",
+                                _ => "qwen3",
+                            };
+                            format!("{fam}-{}", canon_size.to_ascii_lowercase())
+                        });
+                    if present_names.contains(&local_run_name.to_ascii_lowercase())
+                        || present_sizes.contains(canon_size)
+                    {
+                        continue;
+                    }
+                    let repo_id = row
+                        .get("repo_id")
+                        .and_then(|r| r.as_str())
+                        .map(str::to_string)
+                        .unwrap_or_else(|| {
+                            format!(
+                                "{namespace}/vox-mens-{}",
+                                local_run_name.to_ascii_lowercase()
+                            )
+                        });
+                    present_names.insert(local_run_name.to_ascii_lowercase());
+                    present_sizes.insert(canon_size.to_string());
+                    out.push(MensRunStatusEntry {
+                        model_id: format!("mens/{local_run_name}"),
+                        run_name: local_run_name,
+                        run_dir: None,
+                        readiness: MensCheckpointReadiness::HubPullablePassed,
+                        param_count_b: parse_mens_param_count_b_str(canon_size),
+                        max_context: 32_768,
+                        intelligence_index: None,
+                        hub_repo_id: Some(repo_id),
                     });
                 }
             }
+            break;
+        }
+
+        Ok(out)
+    }
+}
+
+fn parse_mens_param_count_b_str(raw: &str) -> Option<f32> {
+    // Strip trailing `@<sha>` revision pins so hex commits cannot match `<digit>b`.
+    let head = raw.split('@').next().unwrap_or(raw);
+    for seg in head.split(|c: char| !c.is_ascii_alphanumeric() && c != '.') {
+        if seg.len() < 2 {
+            continue;
+        }
+        let lower = seg.to_ascii_lowercase();
+        let Some(num_part) = lower.strip_suffix('b') else {
+            continue;
+        };
+        if num_part.is_empty() || !num_part.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+            continue;
+        }
+        let parsed = match num_part {
+            "27" => Some(27.0_f32),
+            "14" => Some(14.0_f32),
+            "9" => Some(9.0_f32),
+            "8" => Some(8.0_f32),
+            "7" => Some(7.0_f32),
+            "4" => Some(4.0_f32),
+            "3" => Some(3.0_f32),
+            "2" => Some(2.0_f32),
+            "1.5" => Some(1.5_f32),
+            "0.8" | "08" => Some(0.8_f32),
+            "0.5" | "05" => Some(0.5_f32),
+            other => other
+                .parse::<f32>()
+                .ok()
+                .filter(|v| (0.1..=1000.0).contains(v)),
+        };
+        if parsed.is_some() {
+            return parsed;
+        }
+    }
+    None
+}
+
+fn spoke_gates_overall_pass(v: &serde_json::Value) -> bool {
+    if let Some(pass) = v
+        .get("overall_pass")
+        .or_else(|| v.get("overall_passed"))
+        .and_then(|b| b.as_bool())
+    {
+        return pass;
+    }
+    if let Some(rows) = v.get("rows").and_then(|r| r.as_array()) {
+        let mut any_applying = false;
+        for row in rows {
+            let applies = row.get("applies").and_then(|a| a.as_bool()).unwrap_or(true);
+            if !applies {
+                continue;
+            }
+            any_applying = true;
+            let passed = row
+                .get("state")
+                .and_then(|s| s.as_str())
+                .is_some_and(|s| s.eq_ignore_ascii_case("passed"));
+            if !passed {
+                return false;
+            }
+        }
+        return any_applying;
+    }
+    false
+}
+
+#[async_trait::async_trait]
+impl ModelCatalog for MensCatalog {
+    async fn refresh(&self) -> Result<Vec<ModelSpec>, anyhow::Error> {
+        let statuses = self.inspect_readiness()?;
+        let mut specs = Vec::new();
+        for status in statuses {
+            if status.readiness != MensCheckpointReadiness::ServeablePassed {
+                continue;
+            }
+            let quality_prior = status.intelligence_index.map(|idx| {
+                let score = (idx / 100.0).clamp(0.0, 1.0);
+                crate::models::spec::QualityPrior {
+                    value: f64::from(score),
+                    source: crate::models::spec::QualitySource::Measured {
+                        score,
+                        cases: 25,
+                        prior: score,
+                    },
+                }
+            });
+            specs.push(ModelSpec {
+                id: status.model_id.clone(),
+                canonical_slug: status.model_id,
+                provider: "voxlocal".to_string(),
+                provider_type: ProviderType::VoxLocal,
+                max_tokens: status.max_context,
+                cost_per_1k: 0.0,
+                cost_per_1k_input: 0.0,
+                cost_per_1k_output: 0.0,
+                is_free: true,
+                strengths: vec![
+                    StrengthTag::Generalist,
+                    StrengthTag::Codegen,
+                    StrengthTag::UiCodegen,
+                    StrengthTag::Parsing,
+                    StrengthTag::Debugging,
+                    StrengthTag::Review,
+                    StrengthTag::Security,
+                    StrengthTag::Logic,
+                    StrengthTag::InterAgent,
+                    StrengthTag::Planning,
+                ],
+                capabilities: ModelCapabilities {
+                    tier: crate::models::ModelTier::Local,
+                    supports_json: true,
+                    supports_jsonl: true,
+                    supports_tool_use: true,
+                    supports_native_tools: true,
+                    supports_reasoning: true,
+                    writes_vox: true,
+                    max_context: status.max_context,
+                    latency_p50_ms: Some(140),
+                    intelligence_index: status.intelligence_index,
+                    quality_prior,
+                    param_count_b: status.param_count_b,
+                    ..Default::default()
+                },
+                supported_parameters: vec![],
+                observed_cost_per_1k: None,
+                cache_creation_cost_per_1k: 0.0,
+                cache_read_cost_per_1k: 0.0,
+                supports_prompt_caching: false,
+                pricing_source: crate::models::spec::PricingSource::Bootstrap,
+            });
         }
         Ok(specs)
     }
@@ -1430,79 +2030,282 @@ impl GoogleDirectCatalog {
     }
 }
 
+const GOOGLE_MODELS_BASE_URL: &str =
+    "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200";
+const GOOGLE_MODELS_MAX_PAGES: usize = 10;
+
+fn deserialize_vec_or_null<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
+where
+    T: serde::Deserialize<'de>,
+    D: serde::Deserializer<'de>,
+{
+    use serde::Deserialize;
+    Ok(Option::<Vec<T>>::deserialize(deserializer)?.unwrap_or_default())
+}
+
+#[derive(serde::Deserialize, Default)]
+struct GoogleModelsResponse {
+    #[serde(default, deserialize_with = "deserialize_vec_or_null")]
+    models: Vec<GoogleModelData>,
+    #[serde(default, rename = "nextPageToken")]
+    next_page_token: Option<String>,
+}
+
+#[derive(serde::Deserialize, Default)]
+struct GoogleModelData {
+    #[serde(default)]
+    name: String,
+    #[serde(default, rename = "displayName")]
+    display_name: Option<String>,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default, rename = "inputTokenLimit")]
+    input_token_limit: Option<u64>,
+    #[serde(default, rename = "outputTokenLimit")]
+    output_token_limit: Option<u64>,
+    #[serde(
+        default,
+        rename = "supportedGenerationMethods",
+        deserialize_with = "deserialize_vec_or_null"
+    )]
+    supported_methods: Vec<String>,
+    #[serde(default)]
+    thinking: Option<bool>,
+}
+
+/// Parses one JSON page from Google's `/v1beta/models` list endpoint into [`ModelSpec`] entries
+/// plus an optional non-empty `nextPageToken`.
+pub(crate) fn parse_google_models_page(
+    json: &str,
+) -> anyhow::Result<(Vec<ModelSpec>, Option<String>)> {
+    let resp: GoogleModelsResponse = serde_json::from_str(json)?;
+    let next_page_token = resp.next_page_token.filter(|tok| !tok.is_empty());
+    let mut specs = Vec::new();
+
+    for m in resp.models {
+        let bare_id = m.name.trim_start_matches("models/").trim();
+        if bare_id.is_empty() {
+            continue;
+        }
+
+        let has_generate = m.supported_methods.iter().any(|s| s == "generateContent");
+        let has_embed = m.supported_methods.iter().any(|s| s == "embedContent");
+        if !has_generate && !has_embed {
+            continue;
+        }
+
+        let id = format!("google-direct/{bare_id}");
+        let canonical_slug = format!("google/{bare_id}");
+
+        if has_embed && !has_generate {
+            specs.push(ModelSpec {
+                id,
+                canonical_slug,
+                provider: "google".to_string(),
+                provider_type: ProviderType::GoogleDirect,
+                max_tokens: m.output_token_limit.unwrap_or(0),
+                cost_per_1k: 0.00002,
+                cost_per_1k_input: 0.00002,
+                cost_per_1k_output: 0.0,
+                is_free: false,
+                strengths: vec![],
+                capabilities: ModelCapabilities {
+                    supports_json: false,
+                    supports_tool_use: false,
+                    supports_native_tools: false,
+                    max_context: m.input_token_limit.unwrap_or(2_048),
+                    ..Default::default()
+                },
+                supported_parameters: vec!["embedding".to_string()],
+                observed_cost_per_1k: None,
+                cache_creation_cost_per_1k: 0.0,
+                cache_read_cost_per_1k: 0.0,
+                supports_prompt_caching: false,
+                pricing_source: crate::models::spec::PricingSource::GoogleDirect,
+            });
+            continue;
+        }
+
+        let lower_id = bare_id.to_ascii_lowercase();
+        let is_specialty_media = [
+            "tts",
+            "image",
+            "imagen",
+            "veo",
+            "lyria",
+            "audio",
+            "robotics",
+            "aqa",
+            "banana",
+            "transcribe",
+            "computer-use",
+        ]
+        .iter()
+        .any(|kw| lower_id.contains(kw));
+
+        let (tier, cost_per_1k_input, cost_per_1k_output, cost_per_1k, intelligence_index) =
+            if is_specialty_media {
+                (
+                    crate::models::ModelTier::Light,
+                    0.00050,
+                    0.00300,
+                    0.00175,
+                    None,
+                )
+            } else if lower_id.contains("flash-lite") || lower_id.contains("gemma") {
+                (
+                    crate::models::ModelTier::Fast,
+                    0.00010,
+                    0.00040,
+                    0.00025,
+                    Some(48.0_f32),
+                )
+            } else if lower_id.contains("pro")
+                || lower_id.contains("ultra")
+                || lower_id.contains("-4-")
+                || lower_id.contains("deep-research")
+            {
+                (
+                    crate::models::ModelTier::Elite,
+                    0.00200,
+                    0.01200,
+                    0.00700,
+                    Some(74.0_f32),
+                )
+            } else {
+                (
+                    crate::models::ModelTier::Pro,
+                    0.00050,
+                    0.00300,
+                    0.00175,
+                    Some(62.0_f32),
+                )
+            };
+
+        let is_alias_target = lower_id.ends_with("-latest");
+        let supports_json = !is_specialty_media;
+        let supports_tool_use =
+            supports_json && !lower_id.contains("gemma") && !lower_id.contains("deep-research");
+        let supports_native_tools = supports_tool_use;
+        let supports_vision = supports_json && !lower_id.contains("text-only");
+        let supports_reasoning = supports_json
+            && (m.thinking.unwrap_or(false)
+                || lower_id.contains("pro")
+                || lower_id.contains("-4-")
+                || lower_id.contains("thinking"));
+        let max_context = m.input_token_limit.unwrap_or(131_072);
+        let released_at = if is_alias_target || is_specialty_media {
+            None
+        } else {
+            let vt = crate::models::family::version_tuple(bare_id);
+            if vt.len() >= 2 && (1..=12).contains(&vt[0]) && (2020..=2100).contains(&vt[1]) {
+                Some(1_700_000_000_u64 + u64::from(vt[1]) * 100 + u64::from(vt[0]))
+            } else {
+                vt.first().copied().filter(|&maj| maj <= 20).map(|maj| {
+                    let min = vt.get(1).copied().filter(|&m| m < 100).unwrap_or(0);
+                    1_700_000_000_u64 + u64::from(maj) * 10_000_000 + u64::from(min) * 100_000
+                })
+            }
+        };
+
+        let mut supported_parameters = Vec::new();
+        if supports_tool_use {
+            supported_parameters.push("tools".to_string());
+            supported_parameters.push("tool_choice".to_string());
+        }
+        if supports_json {
+            supported_parameters.push("response_format".to_string());
+        }
+        if supports_reasoning {
+            supported_parameters.push("thinking".to_string());
+        }
+
+        let desc = m.description.as_deref().or(m.display_name.as_deref());
+        let strengths = if is_specialty_media {
+            Vec::new()
+        } else {
+            infer_strengths(bare_id, desc, &supported_parameters)
+        };
+
+        specs.push(ModelSpec {
+            id,
+            canonical_slug,
+            provider: "google".to_string(),
+            provider_type: ProviderType::GoogleDirect,
+            max_tokens: m.output_token_limit.unwrap_or(8_192),
+            cost_per_1k,
+            cost_per_1k_input,
+            cost_per_1k_output,
+            is_free: false,
+            strengths,
+            capabilities: ModelCapabilities {
+                tier,
+                is_alias_target,
+                released_at,
+                supports_json,
+                supports_tool_use,
+                supports_native_tools,
+                supports_vision,
+                supports_reasoning,
+                max_context,
+                intelligence_index,
+                ..Default::default()
+            },
+            supported_parameters,
+            observed_cost_per_1k: None,
+            cache_creation_cost_per_1k: 0.0,
+            cache_read_cost_per_1k: 0.0,
+            supports_prompt_caching: false,
+            pricing_source: crate::models::spec::PricingSource::GoogleDirect,
+        });
+    }
+
+    Ok((specs, next_page_token))
+}
+
 #[async_trait::async_trait]
 impl ModelCatalog for GoogleDirectCatalog {
     async fn refresh(&self) -> Result<Vec<ModelSpec>, anyhow::Error> {
         let api_key = vox_secrets::resolve_secret(vox_secrets::SecretId::GeminiApiKey)
             .expose()
-            .map(|s| s.to_string());
+            .map(|s| s.to_string())
+            .filter(|s| !s.trim().is_empty());
         let Some(key) = api_key else {
             return Ok(vec![]); // Skip if no key
         };
 
-        let url = format!(
-            "https://generativelanguage.googleapis.com/v1beta/models?key={}",
-            key
-        );
-        let res = self.client.get(&url).send().await?;
-
-        if !res.status().is_success() {
-            return Err(anyhow::anyhow!(
-                "Google catalog refresh failed: {}",
-                res.status()
-            ));
-        }
-
-        #[derive(serde::Deserialize)]
-        struct GoogleModelsResponse {
-            models: Vec<GoogleModelData>,
-        }
-        #[derive(serde::Deserialize)]
-        struct GoogleModelData {
-            name: String,
-            description: String,
-            #[serde(rename = "inputTokenLimit")]
-            input_token_limit: u64,
-            #[serde(rename = "outputTokenLimit")]
-            output_token_limit: u64,
-            #[serde(rename = "supportedGenerationMethods")]
-            supported_methods: Vec<String>,
-        }
-
-        let resp: GoogleModelsResponse = res.json().await?;
         let mut specs = Vec::new();
-        for m in resp.models {
-            if !m.supported_methods.iter().any(|s| s == "generateContent") {
-                continue;
+        let mut page_token: Option<String> = None;
+
+        for _ in 0..GOOGLE_MODELS_MAX_PAGES {
+            let url = match page_token.as_deref() {
+                Some(tok) if !tok.is_empty() => format!("{GOOGLE_MODELS_BASE_URL}&pageToken={tok}"),
+                _ => GOOGLE_MODELS_BASE_URL.to_string(),
+            };
+            let res = self
+                .client
+                .get(&url)
+                .header("x-goog-api-key", &key)
+                .send()
+                .await?;
+
+            if !res.status().is_success() {
+                return Err(anyhow::anyhow!(
+                    "Google catalog refresh failed: {}",
+                    res.status()
+                ));
             }
 
-            let id = m.name.trim_start_matches("models/").to_string();
+            let body = res.text().await?;
+            let (page_specs, next_token) = parse_google_models_page(&body)?;
+            specs.extend(page_specs);
 
-            // Pricing logic for Google is complex (free tiers vs paid), so we default to 0.0
-            // and let the observed cost accounting (FIX-75) calibrate it.
-            specs.push(ModelSpec {
-                id: id.clone(),
-                canonical_slug: format!("google/{}", id),
-                provider: "google".to_string(),
-                provider_type: ProviderType::GoogleDirect,
-                max_tokens: m.output_token_limit,
-                cost_per_1k: 0.0,
-                cost_per_1k_input: 0.0,
-                cost_per_1k_output: 0.0,
-                is_free: true,
-                strengths: infer_strengths(&id, Some(&m.description), &[]),
-                capabilities: ModelCapabilities {
-                    max_context: m.input_token_limit,
-                    ..Default::default()
-                },
-                supported_parameters: vec![],
-                observed_cost_per_1k: None,
-                cache_creation_cost_per_1k: 0.0,
-                cache_read_cost_per_1k: 0.0,
-                supports_prompt_caching: false,
-                pricing_source: crate::models::spec::PricingSource::Bootstrap,
-            });
+            match next_token {
+                Some(tok) if !tok.is_empty() => page_token = Some(tok),
+                _ => break,
+            }
         }
+
         Ok(specs)
     }
 }
@@ -1653,7 +2456,7 @@ mod mens_catalog_tests {
     }
 
     #[tokio::test]
-    async fn mens_catalog_lists_checkpoint_subdir_with_artifacts() {
+    async fn mens_catalog_lists_checkpoint_subdir_with_artifacts_only_after_gate_pass() {
         let temp = tempfile::tempdir().expect("tempdir");
         let run = run_dir(temp.path(), "legacy-checkpoint-run");
         let ckpt = run.join("checkpoint-1000");
@@ -1662,18 +2465,38 @@ mod mens_catalog_tests {
         touch(&ckpt.join("candle_qlora_adapter.safetensors"));
         touch(&ckpt.join("adapter_manifest.json"));
 
+        // Before gate_receipt.json lands: TrainedUngated, excluded from live refresh().
+        let ungated_ids = listed_ids(temp.path()).await;
+        assert!(
+            ungated_ids.is_empty(),
+            "ungated checkpoint must not enter live routing"
+        );
+        let inspected = MensCatalog::new(temp.path())
+            .inspect_readiness()
+            .expect("inspect");
+        assert_eq!(inspected.len(), 1);
+        assert_eq!(
+            inspected[0].readiness,
+            MensCheckpointReadiness::TrainedUngated
+        );
+
+        // Once passing gate_receipt.json lands: promoted to ServeablePassed!
+        fs::write(run.join("gate_receipt.json"), r#"{"overall_passed": true}"#)
+            .expect("gate receipt");
         let ids = listed_ids(temp.path()).await;
         assert_eq!(ids, vec!["mens/legacy-checkpoint-run".to_string()]);
     }
 
     #[tokio::test]
-    async fn mens_catalog_lists_flat_qlora_pack() {
+    async fn mens_catalog_lists_flat_qlora_pack_when_gate_passed() {
         let temp = tempfile::tempdir().expect("tempdir");
         let run = run_dir(temp.path(), "qwen35-08b-metal-e2e");
         touch(&run.join("tokenizer.json"));
         touch(&run.join("candle_qlora_adapter.safetensors"));
         touch(&run.join("adapter_manifest.json"));
         touch(&run.join("checkpoint_epoch_1.safetensors"));
+        fs::write(run.join("gate_receipt.json"), r#"{"overall_passed": true}"#)
+            .expect("gate receipt");
 
         let ids = listed_ids(temp.path()).await;
         assert_eq!(ids, vec!["mens/qwen35-08b-metal-e2e".to_string()]);
@@ -1734,5 +2557,304 @@ mod mens_catalog_tests {
         assert!(flag("acme/widget-4.8"));
         assert!(!flag("acme/widget-5.5"));
         assert_eq!(specs.len(), 2, "the alias entry itself is still skipped");
+    }
+
+    #[test]
+    fn parse_google_models_page_handles_sparse_entries_tiers_and_embeddings() {
+        let payload = r#"{
+          "models": [
+            {
+              "name": "models/genie-4"
+            },
+            {
+              "name": "models/lyria-realtime-exp",
+              "displayName": "Lyria Realtime",
+              "supportedGenerationMethods": ["bidiGenerateMusic"]
+            },
+            {
+              "name": "models/gemini-2.5-flash-lite",
+              "displayName": "Flash Lite",
+              "inputTokenLimit": 1048576,
+              "outputTokenLimit": 65536,
+              "supportedGenerationMethods": ["generateContent", "countTokens"]
+            },
+            {
+              "name": "models/gemini-2.5-flash-latest",
+              "description": "Fast multimodal model",
+              "supportedGenerationMethods": ["generateContent"]
+            },
+            {
+              "name": "models/gemini-2.5-pro",
+              "inputTokenLimit": 2097152,
+              "outputTokenLimit": 65536,
+              "supportedGenerationMethods": ["generateContent"],
+              "thinking": true
+            },
+            {
+              "name": "models/gemini-4-preview",
+              "supportedGenerationMethods": ["generateContent"]
+            },
+            {
+              "name": "models/gemma-3-27b-it",
+              "supportedGenerationMethods": ["generateContent"]
+            },
+            {
+              "name": "models/gemini-2.5-flash-preview-tts",
+              "supportedGenerationMethods": ["generateContent"]
+            },
+            {
+              "name": "models/gemini-embedding-001",
+              "inputTokenLimit": 2048,
+              "supportedGenerationMethods": ["embedContent"]
+            }
+          ],
+          "nextPageToken": "tok-page-2"
+        }"#;
+
+        let (specs, next_tok) = parse_google_models_page(payload).expect("parse google page");
+        assert_eq!(next_tok.as_deref(), Some("tok-page-2"));
+        // genie-4 (missing methods) and lyria-realtime-exp (bidiGenerateMusic only) are filtered out.
+        assert_eq!(specs.len(), 7);
+
+        let by_id = |id: &str| specs.iter().find(|s| s.id == id).expect(id);
+
+        let lite = by_id("google-direct/gemini-2.5-flash-lite");
+        assert_eq!(lite.canonical_slug, "google/gemini-2.5-flash-lite");
+        assert_eq!(lite.provider, "google");
+        assert_eq!(lite.provider_type, ProviderType::GoogleDirect);
+        assert_eq!(
+            lite.pricing_source,
+            crate::models::spec::PricingSource::GoogleDirect
+        );
+        assert!(!lite.is_free);
+        assert_eq!(lite.capabilities.tier, crate::models::ModelTier::Fast);
+        assert!((lite.cost_per_1k_input - 0.00010).abs() < 1e-9);
+        assert!((lite.cost_per_1k_output - 0.00040).abs() < 1e-9);
+        assert!((lite.cost_per_1k - 0.00025).abs() < 1e-9);
+        assert_eq!(lite.capabilities.intelligence_index, Some(48.0));
+        assert_eq!(lite.capabilities.max_context, 1_048_576);
+        assert!(lite.capabilities.supports_tool_use);
+        assert!(lite.capabilities.supports_json);
+        assert!(!lite.capabilities.is_alias_target);
+
+        let flash = by_id("google-direct/gemini-2.5-flash-latest");
+        assert_eq!(flash.capabilities.tier, crate::models::ModelTier::Pro);
+        assert!((flash.cost_per_1k_input - 0.00050).abs() < 1e-9);
+        assert!((flash.cost_per_1k_output - 0.00300).abs() < 1e-9);
+        assert!((flash.cost_per_1k - 0.00175).abs() < 1e-9);
+        assert_eq!(flash.capabilities.intelligence_index, Some(62.0));
+        assert_eq!(flash.capabilities.max_context, 131_072);
+        assert!(flash.capabilities.is_alias_target);
+        assert!(flash.capabilities.supports_vision);
+        assert!(!flash.capabilities.supports_reasoning);
+
+        let pro = by_id("google-direct/gemini-2.5-pro");
+        assert_eq!(pro.capabilities.tier, crate::models::ModelTier::Elite);
+        assert!((pro.cost_per_1k_input - 0.00200).abs() < 1e-9);
+        assert!((pro.cost_per_1k_output - 0.01200).abs() < 1e-9);
+        assert!((pro.cost_per_1k - 0.00700).abs() < 1e-9);
+        assert_eq!(pro.capabilities.intelligence_index, Some(74.0));
+        assert!(pro.capabilities.supports_reasoning);
+
+        let gen4 = by_id("google-direct/gemini-4-preview");
+        assert_eq!(gen4.capabilities.tier, crate::models::ModelTier::Elite);
+        assert_eq!(gen4.capabilities.intelligence_index, Some(74.0));
+        assert!(gen4.capabilities.supports_reasoning);
+
+        let gemma = by_id("google-direct/gemma-3-27b-it");
+        assert_eq!(gemma.capabilities.tier, crate::models::ModelTier::Fast);
+        assert!(gemma.capabilities.supports_json);
+        assert!(!gemma.capabilities.supports_tool_use);
+        assert!(!gemma.capabilities.supports_native_tools);
+
+        let tts = by_id("google-direct/gemini-2.5-flash-preview-tts");
+        assert!(!tts.capabilities.supports_json);
+        assert!(!tts.capabilities.supports_tool_use);
+        assert!(!tts.capabilities.supports_vision);
+        assert!(tts.strengths.is_empty());
+        assert_eq!(tts.capabilities.intelligence_index, None);
+        assert_eq!(tts.capabilities.released_at, None);
+        assert!(
+            gen4.capabilities.released_at.unwrap() > pro.capabilities.released_at.unwrap(),
+            "newer major generation must receive higher structural released_at"
+        );
+        assert_eq!(flash.capabilities.released_at, None);
+
+        let embed = by_id("google-direct/gemini-embedding-001");
+        assert!(!embed.is_free);
+        assert!((embed.cost_per_1k_input - 0.00002).abs() < 1e-9);
+        assert!((embed.cost_per_1k_output - 0.0).abs() < 1e-9);
+        assert!((embed.cost_per_1k - 0.00002).abs() < 1e-9);
+        assert_eq!(embed.supported_parameters, vec!["embedding".to_string()]);
+        assert!(embed.strengths.is_empty());
+        assert!(!embed.capabilities.supports_tool_use);
+        assert!(!embed.capabilities.supports_native_tools);
+        assert!(!embed.capabilities.supports_json);
+    }
+
+    #[tokio::test]
+    async fn mens_catalog_calibrates_param_count_b_and_gate_intelligence_index() {
+        let temp = tempfile::tempdir().expect("tempdir");
+
+        // 0.8b with failing spoke_gates -> TrainedUngated in inspect_readiness, excluded from refresh()
+        let run_08 = run_dir(temp.path(), "qwen35-0.8b-qlora");
+        touch(&run_08.join("tokenizer.json"));
+        touch(&run_08.join("candle_qlora_adapter.safetensors"));
+        touch(&run_08.join("adapter_manifest.json"));
+        touch(&run_08.join("checkpoint_epoch_1.safetensors"));
+        fs::write(
+            run_08.join("spoke_gates.json"),
+            r#"{"overall_pass": false}"#,
+        )
+        .unwrap();
+        fs::write(
+            run_08.join("benchmark_passatk.json"),
+            r#"{"pass_at_1": 0.42}"#,
+        )
+        .unwrap();
+
+        // 4b from adapter_card.json with passing spoke_gates.json + benchmark_passatk.json -> ServeablePassed
+        let run_4 = run_dir(temp.path(), "spoke-rust-run");
+        touch(&run_4.join("tokenizer.json"));
+        touch(&run_4.join("candle_qlora_adapter.safetensors"));
+        touch(&run_4.join("adapter_manifest.json"));
+        touch(&run_4.join("checkpoint_epoch_1.safetensors"));
+        fs::write(
+            run_4.join("adapter_card.json"),
+            r#"{"base_hf_id":"Qwen/Qwen3.5-4B@40c069824f4251a91eefaf281ebe4c544efd3e18"}"#,
+        )
+        .unwrap();
+        fs::write(run_4.join("spoke_gates.json"), r#"{"overall_pass": true}"#).unwrap();
+        fs::write(
+            run_4.join("benchmark_passatk.json"),
+            r#"{"pass_at_1": 0.64}"#,
+        )
+        .unwrap();
+
+        // 27b in-progress training run (training_manifest.json + train_log.jsonl, no final adapter yet)
+        let run_27_wip = run_dir(temp.path(), "qwen3.8-27b");
+        fs::write(
+            run_27_wip.join("training_manifest.json"),
+            r#"{"base_model":"Qwen/Qwen3.8-27B"}"#,
+        )
+        .unwrap();
+        touch(&run_27_wip.join("train_log.jsonl"));
+
+        // Hub ladder_index.json advertising passed 9B (not yet local) + failed 2B
+        let index_dir = temp
+            .path()
+            .join("mens")
+            .join("runs")
+            .join("hub_cards")
+            .join("vox-mens-index");
+        fs::create_dir_all(&index_dir).unwrap();
+        fs::write(
+            index_dir.join("ladder_index.json"),
+            r#"{
+              "schema": "vox_mens_hf_ladder_index_v1",
+              "namespace": "vox-foundation",
+              "sizes": [
+                {"size": "9B", "repo_id": "vox-foundation/vox-mens-qwen3.5-9b", "local_dir": "mens/runs/qwen3.5-9b", "gate_status": "passed"},
+                {"size": "2B", "repo_id": "vox-foundation/vox-mens-qwen3.5-2b", "local_dir": "mens/runs/qwen3.5-2b", "gate_status": "not evaluated"}
+              ]
+            }"#,
+        )
+        .unwrap();
+
+        let catalog = MensCatalog::new(temp.path());
+        let statuses = catalog.inspect_readiness().expect("inspect_readiness");
+        let status_of = |id: &str| statuses.iter().find(|s| s.model_id == id).expect(id);
+
+        assert_eq!(
+            status_of("mens/qwen35-0.8b-qlora").readiness,
+            MensCheckpointReadiness::TrainedUngated
+        );
+        assert_eq!(status_of("mens/qwen35-0.8b-qlora").param_count_b, Some(0.8));
+
+        assert_eq!(
+            status_of("mens/spoke-rust-run").readiness,
+            MensCheckpointReadiness::ServeablePassed
+        );
+        assert_eq!(status_of("mens/spoke-rust-run").param_count_b, Some(4.0));
+        assert_eq!(
+            status_of("mens/spoke-rust-run").intelligence_index,
+            Some(64.0)
+        );
+
+        assert_eq!(
+            status_of("mens/qwen3.8-27b").readiness,
+            MensCheckpointReadiness::TrainingInProgress
+        );
+        assert_eq!(status_of("mens/qwen3.8-27b").param_count_b, Some(27.0));
+
+        assert_eq!(
+            status_of("mens/qwen3.5-9b").readiness,
+            MensCheckpointReadiness::HubPullablePassed
+        );
+        assert_eq!(
+            status_of("mens/qwen3.5-9b").hub_repo_id.as_deref(),
+            Some("vox-foundation/vox-mens-qwen3.5-9b")
+        );
+        assert!(
+            !statuses.iter().any(|s| s.model_id == "mens/qwen3.5-2b"),
+            "unpassed Hub rung must not report HubPullablePassed"
+        );
+
+        // Live refresh() emits ONLY ServeablePassed with QualitySource::Measured
+        let specs = catalog.refresh().await.expect("refresh");
+        assert_eq!(specs.len(), 1);
+        assert_eq!(specs[0].id, "mens/spoke-rust-run");
+        assert_eq!(specs[0].capabilities.param_count_b, Some(4.0));
+        assert_eq!(specs[0].capabilities.intelligence_index, Some(64.0));
+        assert!(matches!(
+            specs[0]
+                .capabilities
+                .quality_prior
+                .as_ref()
+                .map(|p| &p.source),
+            Some(crate::models::spec::QualitySource::Measured { .. })
+        ));
+    }
+
+    #[test]
+    fn openrouter_catalog_parses_native_cache_read_and_write_pricing() {
+        let payload = r#"{"data":[
+          {
+            "id": "anthropic/claude-sonnet-4.6",
+            "pricing": {
+              "prompt": "0.000003",
+              "completion": "0.000015",
+              "input_cache_read": "0.0000003",
+              "input_cache_write": "0.00000375"
+            },
+            "context_length": 200000
+          }
+        ]}"#;
+        let specs = specs_from_openrouter_json_at(payload, "2026-12-09").expect("parse");
+        assert_eq!(specs.len(), 1);
+        let s = &specs[0];
+        assert!(s.supports_prompt_caching);
+        assert!((s.cache_read_cost_per_1k - 0.0003).abs() < 1e-9);
+        assert!((s.cache_creation_cost_per_1k - 0.00375).abs() < 1e-9);
+    }
+
+    #[tokio::test]
+    async fn hf_router_catalog_parses_v1_models_and_falls_back_offline() {
+        let sample = r#"{"data":[
+          {"id":"Qwen/Qwen3.5-27B-Instruct","context_length":65536},
+          {"id":"deepseek-ai/DeepSeek-V3.2","max_model_len":131072}
+        ]}"#;
+        let parsed = specs_from_hf_router_json(sample).expect("parse hf router");
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].id, "Qwen/Qwen3.5-27B-Instruct");
+        assert_eq!(parsed[0].provider_type, ProviderType::HuggingFaceRouter);
+        assert_eq!(parsed[0].max_tokens, 65536);
+
+        let offline = HuggingFaceCatalog::new()
+            .with_models_url("http://127.0.0.1:9/v1/models")
+            .refresh()
+            .await
+            .expect("offline fallback must succeed");
+        assert_eq!(offline.len(), 3);
     }
 }

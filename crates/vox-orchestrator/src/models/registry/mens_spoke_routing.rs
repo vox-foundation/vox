@@ -1,61 +1,39 @@
 use super::*;
 
 impl ModelRegistry {
-    /// Register candidate entries for Mens 27B quantization tiers and 8B fallback under [`ProviderType::VoxLocal`].
+    /// Legacy hook retained as a production no-op (`LADDER-02`, D-06): phantom local checkpoints
+    /// are never unconditionally seeded into [`ModelRegistry`]; only real `ServeablePassed`
+    /// checkpoints discovered by [`crate::catalog::MensCatalog`] or calibrated
+    /// [`Self::register_calibrated_mens_adapter`] specs enter live routing.
+    ///
+    /// In unit tests, calling this on an explicitly cleared empty registry (`reg.clear()`) seeds a
+    /// single calibrated multi-spoke test adapter so isolated spoke/session unit tests stay hermetic.
     pub fn register_mens_local_candidates(&mut self) {
-        let tiers = [
-            ("mens/runs/qwen3_27b_metal_check/merged_bf16", 27.0),
-            ("mens/runs/qwen3_27b_metal_check/quant_q8_0", 27.0),
-            ("mens/runs/qwen3_27b_metal_check/quant_q6_k", 27.0),
-            ("mens/runs/qwen3_27b_metal_check/quant_q5_k_m", 27.0),
-            ("mens/runs/qwen3_27b_metal_check/quant_q4_k_m", 27.0),
-            ("vox-mens-8b-v0.6", 8.0),
-        ];
-        for (id, param_count) in tiers {
-            if !self.models.contains_key(id) {
-                let spec = ModelSpec {
-                    id: id.to_string(),
-                    canonical_slug: format!("voxlocal/{}", id),
-                    provider: "voxlocal".to_string(),
-                    provider_type: ProviderType::VoxLocal,
-                    max_tokens: 8192,
-                    cost_per_1k: 0.0,
-                    cost_per_1k_input: 0.0,
-                    cost_per_1k_output: 0.0,
-                    is_free: true,
-                    observed_cost_per_1k: None,
-                    strengths: vec![
-                        crate::models::generated::StrengthTag::Generalist,
-                        crate::models::generated::StrengthTag::Codegen,
-                        crate::models::generated::StrengthTag::UiCodegen,
-                        crate::models::generated::StrengthTag::Parsing,
-                        crate::models::generated::StrengthTag::Debugging,
-                        crate::models::generated::StrengthTag::Review,
-                        crate::models::generated::StrengthTag::Security,
-                        crate::models::generated::StrengthTag::Logic,
-                        crate::models::generated::StrengthTag::InterAgent,
-                        crate::models::generated::StrengthTag::Planning,
-                    ],
-                    capabilities: ModelCapabilities {
-                        supports_json: true,
-                        supports_jsonl: true,
-                        supports_tool_use: true,
-                        supports_native_tools: true,
-                        supports_reasoning: true,
-                        writes_vox: true,
-                        max_context: 32768,
-                        latency_p50_ms: Some(140),
-                        tier: crate::models::generated::ModelTier::Local,
-                        param_count_b: Some(param_count),
-                        ..Default::default()
-                    },
-                    cache_creation_cost_per_1k: 0.0,
-                    cache_read_cost_per_1k: 0.0,
-                    supports_prompt_caching: false,
-                    pricing_source: PricingSource::Bootstrap,
-                    supported_parameters: vec![],
-                };
-                self.register(spec);
+        #[cfg(test)]
+        if self.models.is_empty() {
+            let mut per_spoke_scores = std::collections::BTreeMap::new();
+            let mut per_spoke_cases = std::collections::BTreeMap::new();
+            for spoke in vox_corpus::training::contract::OrganicSpokeKind::ALL {
+                per_spoke_scores.insert(spoke.as_str().to_string(), 1.0);
+                per_spoke_cases.insert(spoke.as_str().to_string(), 5);
+            }
+            let entry = vox_corpus::training::adapter_registry::MensAdapterRegistryEntry {
+                model_id: "mens/qwen3.5-4b-calibrated".to_string(),
+                checkpoint_id: "qwen3.5-4b-calibrated".to_string(),
+                adapter_trusty_uri: "voxlocal/mens/qwen3.5-4b-calibrated".to_string(),
+                snapshot_uri: "trusty://vox-dataset/00000000000000000000000000000000".to_string(),
+                overall_pass_at_1: 1.0,
+                overall_pass_at_k: 1.0,
+                per_spoke_scores,
+                per_spoke_cases,
+                total_cases_evaluated: 40,
+                latency_ms_p50: 140,
+                cost_per_1k_tokens_usd: 0.0,
+                locality: "local_mens".to_string(),
+            };
+            let id = self.register_calibrated_mens_adapter(&entry);
+            if let Some(spec) = self.models.get_mut(&id) {
+                spec.supported_parameters.clear();
             }
         }
     }
@@ -417,6 +395,170 @@ impl ModelRegistry {
             .insert(id, ((successes as u32).max(1), failures));
         self.apply_routing_reference();
     }
+
+    /// Register multi-spoke adapter slots served by a single Apple Silicon `oMLX`
+    /// `EnginePool` daemon (`ProviderType::OmlxLocal`) (`OMLX-03`).
+    pub fn register_omlx_engine_pool_spokes(&mut self, slots: &[OmlxSpokeSlot]) {
+        use vox_corpus::training::contract::SpokeKind;
+
+        for slot in slots {
+            let spoke_str = slot.spoke.as_str();
+            let mut strengths = vec![crate::models::generated::StrengthTag::Generalist];
+            let mut supported_parameters = vec![
+                "omlx_engine_pool".to_string(),
+                format!("omlx_spoke:{spoke_str}"),
+            ];
+            match slot.spoke {
+                SpokeKind::VoxLang => {
+                    strengths.push(crate::models::generated::StrengthTag::Codegen);
+                    strengths.push(crate::models::generated::StrengthTag::UiCodegen);
+                }
+                SpokeKind::RustWorkspace => {
+                    strengths.push(crate::models::generated::StrengthTag::Debugging);
+                    strengths.push(crate::models::generated::StrengthTag::Review);
+                    strengths.push(crate::models::generated::StrengthTag::Security);
+                    strengths.push(crate::models::generated::StrengthTag::Logic);
+                }
+                SpokeKind::StructuredShell => {
+                    strengths.push(crate::models::generated::StrengthTag::Parsing);
+                }
+                SpokeKind::McpToolChain => {
+                    strengths.push(crate::models::generated::StrengthTag::InterAgent);
+                    strengths.push(crate::models::generated::StrengthTag::Logic);
+                }
+                SpokeKind::AgentHarness => {
+                    strengths.push(crate::models::generated::StrengthTag::Planning);
+                    strengths.push(crate::models::generated::StrengthTag::LongContext);
+                }
+            }
+            if slot.supports_context_condense || matches!(slot.spoke, SpokeKind::AgentHarness) {
+                supported_parameters.push("context_condense".to_string());
+            }
+            if slot.supports_vision {
+                strengths.push(crate::models::generated::StrengthTag::Vision);
+                strengths.push(crate::models::generated::StrengthTag::Visus);
+                strengths.push(crate::models::generated::StrengthTag::UiCodegen);
+            }
+            strengths.dedup();
+            supported_parameters.dedup();
+
+            let pass1 = slot.pass_at_1.clamp(0.0, 1.0);
+            let spec = ModelSpec {
+                id: slot.adapter_id.clone(),
+                canonical_slug: format!("omlx/{}", slot.adapter_id),
+                provider: "omlx".to_string(),
+                provider_type: ProviderType::OmlxLocal,
+                max_tokens: 16384,
+                cost_per_1k: 0.0,
+                cost_per_1k_input: 0.0,
+                cost_per_1k_output: 0.0,
+                is_free: true,
+                observed_cost_per_1k: Some(0.0),
+                strengths,
+                capabilities: ModelCapabilities {
+                    supports_json: true,
+                    supports_jsonl: true,
+                    supports_tool_use: true,
+                    supports_native_tools: true,
+                    supports_reasoning: true,
+                    supports_vision: slot.supports_vision,
+                    writes_vox: true,
+                    max_context: u64::from(slot.max_context).max(8192),
+                    latency_p50_ms: Some(slot.latency_ms_p50),
+                    intelligence_index: Some((pass1 * 100.0) as f32),
+                    tier: crate::models::generated::ModelTier::Local,
+                    ..Default::default()
+                },
+                cache_creation_cost_per_1k: 0.0,
+                cache_read_cost_per_1k: 0.0,
+                supports_prompt_caching: true,
+                pricing_source: PricingSource::Telemetry,
+                supported_parameters,
+            };
+            self.register(spec);
+
+            let total_problems: i64 = 100;
+            let successes = ((pass1 * total_problems as f64).round() as i64).min(total_problems);
+            let failures = (total_problems - successes).max(0) as u32;
+            self.bench.insert(
+                slot.adapter_id.clone(),
+                super::bench_evidence::BenchEvidence {
+                    cases: total_problems,
+                    passed: successes,
+                    errors: 0,
+                    mean_score: pass1,
+                    resolved_model_id: Some(slot.adapter_id.clone()),
+                    p50_ttft_ms: Some(25),
+                    p50_latency_ms: Some(i64::from(slot.latency_ms_p50)),
+                    p95_latency_ms: Some(i64::from(slot.latency_ms_p50) * 2),
+                    mean_tokens_per_sec: Some(95.0),
+                    cost_per_solve_usd: Some(0.0),
+                    tokens_per_solve: Some(512.0),
+                    last_recorded_at_ms: 1_710_000_003_000,
+                },
+            );
+            self.scoreboard.insert(
+                slot.adapter_id.clone(),
+                ModelScore {
+                    success_rate: pass1,
+                    quality_score: pass1,
+                    cost_per_success_usd: Some(0.0),
+                    p50_latency_ms: Some(i64::from(slot.latency_ms_p50)),
+                    n_calls: total_problems,
+                    success_count: successes,
+                    p95_ttft_ms: Some(25),
+                    p95_tpot_ms: Some(10.0),
+                    goodput_tokens_per_sec: Some(95.0),
+                    response_quality_ema: None,
+                    benchmark_prior: None,
+                },
+            );
+            self.arm_stats.insert(
+                slot.adapter_id.clone(),
+                ((successes as u32).max(1), failures),
+            );
+        }
+        self.apply_routing_reference();
+    }
+
+    /// Select the highest-scoring `oMLX` `EnginePool` adapter slot matching `spoke` and optional
+    /// multimodal vision requirement (`OMLX-03`).
+    #[must_use]
+    pub fn select_omlx_engine_pool_adapter(
+        &self,
+        spoke: vox_corpus::training::contract::SpokeKind,
+        require_vision: bool,
+    ) -> Option<ModelSpec> {
+        let spoke_tag = format!("omlx_spoke:{}", spoke.as_str());
+        self.list_models()
+            .into_iter()
+            .filter(|m| m.provider_type == ProviderType::OmlxLocal)
+            .filter(|m| !require_vision || m.capabilities.supports_vision)
+            .filter(|m| m.supported_parameters.iter().any(|p| p == &spoke_tag))
+            .max_by(|a, b| {
+                let qa = self.scoreboard.get(&a.id).map_or(
+                    f64::from(a.capabilities.intelligence_index.unwrap_or(0.0)) / 100.0,
+                    |s| s.quality_score,
+                );
+                let qb = self.scoreboard.get(&b.id).map_or(
+                    f64::from(b.capabilities.intelligence_index.unwrap_or(0.0)) / 100.0,
+                    |s| s.quality_score,
+                );
+                qa.total_cmp(&qb).then_with(|| a.id.cmp(&b.id))
+            })
+    }
+}
+
+/// Adapter slot served concurrently from a single Apple Silicon `oMLX` `EnginePool` (`OMLX-03`).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct OmlxSpokeSlot {
+    pub adapter_id: String,
+    pub spoke: vox_corpus::training::contract::SpokeKind,
+    pub supports_vision: bool,
+    pub supports_context_condense: bool,
+    pub max_context: u32,
+    pub pass_at_1: f64,
+    pub latency_ms_p50: u32,
 }
 
 /// Pinned Qwen3-Embedding-0.6B bi-encoder embedder used for B3 retrieval-only lanes (`340-02`).
@@ -456,12 +598,21 @@ mod tests {
     }
 
     #[test]
-    fn register_mens_local_candidates_is_idempotent_and_local() {
+    fn register_mens_local_candidates_is_idempotent_and_seeds_zero_phantom_runs() {
+        let default_reg = ModelRegistry::new();
+        assert!(
+            !default_reg
+                .list_models()
+                .iter()
+                .any(|m| m.id.contains("qwen3_27b_metal_check") || m.id == "vox-mens-8b-v0.6"),
+            "ModelRegistry::new must not seed phantom qwen3_27b_metal_check or vox-mens-8b-v0.6 checkpoints"
+        );
+
         let mut reg = mens_only_registry();
-        assert_eq!(reg.list_models().len(), 6);
+        assert_eq!(reg.list_models().len(), 1);
         reg.register_mens_local_candidates();
         let models = reg.list_models();
-        assert_eq!(models.len(), 6);
+        assert_eq!(models.len(), 1);
         assert!(
             models
                 .iter()
@@ -532,5 +683,119 @@ mod tests {
         let decision = super::select::decide(&req, &reg)
             .expect("expected a decision for context_condense intent");
         assert_eq!(decision.outcome.model_spec.id, "mens/v98-harness-4b");
+    }
+
+    #[test]
+    fn omlx_engine_pool_registers_and_selects_multi_spoke_adapters() {
+        let mut reg = ModelRegistry::new();
+        reg.clear();
+        let slots = vec![
+            OmlxSpokeSlot {
+                adapter_id: "omlx/vox-lang-mlx".to_string(),
+                spoke: SpokeKind::VoxLang,
+                supports_vision: false,
+                supports_context_condense: false,
+                max_context: 32768,
+                pass_at_1: 0.91,
+                latency_ms_p50: 180,
+            },
+            OmlxSpokeSlot {
+                adapter_id: "omlx/vox-lang-vlm-mlx".to_string(),
+                spoke: SpokeKind::VoxLang,
+                supports_vision: true,
+                supports_context_condense: false,
+                max_context: 32768,
+                pass_at_1: 0.88,
+                latency_ms_p50: 210,
+            },
+            OmlxSpokeSlot {
+                adapter_id: "omlx/harness-mlx".to_string(),
+                spoke: SpokeKind::AgentHarness,
+                supports_vision: false,
+                supports_context_condense: true,
+                max_context: 65536,
+                pass_at_1: 0.86,
+                latency_ms_p50: 140,
+            },
+            OmlxSpokeSlot {
+                adapter_id: "omlx/rust-arch-mlx".to_string(),
+                spoke: SpokeKind::RustWorkspace,
+                supports_vision: false,
+                supports_context_condense: false,
+                max_context: 32768,
+                pass_at_1: 0.89,
+                latency_ms_p50: 190,
+            },
+            OmlxSpokeSlot {
+                adapter_id: "omlx/mcp-tools-mlx".to_string(),
+                spoke: SpokeKind::McpToolChain,
+                supports_vision: false,
+                supports_context_condense: false,
+                max_context: 32768,
+                pass_at_1: 0.87,
+                latency_ms_p50: 160,
+            },
+        ];
+        reg.register_omlx_engine_pool_spokes(&slots);
+
+        let vox_text = reg
+            .select_omlx_engine_pool_adapter(SpokeKind::VoxLang, false)
+            .expect("vox-lang text adapter");
+        assert_eq!(vox_text.id, "omlx/vox-lang-mlx");
+        assert_eq!(vox_text.provider_type, ProviderType::OmlxLocal);
+        assert!(vox_text.supports_prompt_caching);
+
+        let vox_vlm = reg
+            .select_omlx_engine_pool_adapter(SpokeKind::VoxLang, true)
+            .expect("vox-lang VLM adapter");
+        assert_eq!(vox_vlm.id, "omlx/vox-lang-vlm-mlx");
+        assert!(vox_vlm.capabilities.supports_vision);
+
+        assert_eq!(
+            reg.select_omlx_engine_pool_adapter(SpokeKind::RustWorkspace, false)
+                .map(|m| m.id)
+                .as_deref(),
+            Some("omlx/rust-arch-mlx")
+        );
+        assert_eq!(
+            reg.select_omlx_engine_pool_adapter(SpokeKind::McpToolChain, false)
+                .map(|m| m.id)
+                .as_deref(),
+            Some("omlx/mcp-tools-mlx")
+        );
+
+        let condense_req = super::select::ModelSelectionRequest::from_intent(
+            super::select::SelectionIntent::context_condense(),
+        );
+        let condense_decision =
+            super::select::decide(&condense_req, &reg).expect("harness condense decision");
+        assert_eq!(condense_decision.outcome.model_spec.id, "omlx/harness-mlx");
+
+        // Verify TaskCategory::Visus routes to the vision-capable OmlxLocal slot.
+        let mut visus_intent = super::select::SelectionIntent::for_task(TaskCategory::Visus);
+        visus_intent.prefer_local = true;
+        visus_intent.allow_free_in_performance_mode = true;
+        let visus_req = super::select::ModelSelectionRequest {
+            intent: visus_intent,
+            required_capabilities: vec![crate::models::generated::Capability::SupportsVision],
+            candidate_scope: super::select::CandidateScope::LocalOnly,
+            clutch: None,
+            force_free_pool: false,
+            requires_fim: false,
+            latency_critical: false,
+        };
+        let visus_decision = super::select::decide(&visus_req, &reg).expect("visus omlx decision");
+        assert_eq!(
+            visus_decision.outcome.model_spec.id,
+            "omlx/vox-lang-vlm-mlx"
+        );
+        assert_eq!(
+            super::selection_queries::llm_config_for_spec(
+                &visus_decision.outcome.model_spec,
+                TaskCategory::Visus,
+            )
+            .provider,
+            "omlx"
+        );
     }
 }

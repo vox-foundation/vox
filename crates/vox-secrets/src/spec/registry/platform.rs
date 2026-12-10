@@ -659,6 +659,17 @@ pub const SPECS_PLATFORM: &[SecretSpec] = &[
         scope_description: "",
     },
     SecretSpec {
+        id: SecretId::VoxTelemetryBundleSignerAllowlist,
+        canonical_env: "VOX_TELEMETRY_BUNDLE_SIGNER_ALLOWLIST",
+        aliases: &[],
+        deprecated_aliases: &[],
+        backend_key: None,
+        auth_registry: None,
+        policy: SecretPolicy::optional_skip(),
+        remediation: "CSV of hex Ed25519 public keys trusted to sign self-hosted OperatorFleet bundles.",
+        scope_description: "",
+    },
+    SecretSpec {
         id: SecretId::VoxSearchQdrantApiKey,
         canonical_env: "VOX_SEARCH_QDRANT_API_KEY",
         aliases: &[],

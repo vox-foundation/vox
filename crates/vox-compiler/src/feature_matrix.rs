@@ -49,14 +49,15 @@ pub struct UnsupportedCell {
     pub message: String,
 }
 
-/// A row of the matrix: the support state for one feature across all four targets,
-/// in [`Target::ALL`] order (`Interpreter`, `RustAxum`, `RustTauri`, `TypeScript`).
+/// A row of the matrix: the support state for one feature across all five targets,
+/// in [`Target::ALL`] order (`Interpreter`, `RustAxum`, `RustTauri`, `TypeScript`, `SvelteTs`).
 #[derive(Debug, Clone, Copy)]
 struct Row {
     interpreter: Support,
     rust_axum: Support,
     rust_tauri: Support,
     typescript: Support,
+    svelte_ts: Support,
 }
 
 impl Row {
@@ -66,6 +67,7 @@ impl Row {
             Target::RustAxum => self.rust_axum,
             Target::RustTauri => self.rust_tauri,
             Target::TypeScript => self.typescript,
+            Target::SvelteTs => self.svelte_ts,
         }
     }
 }
@@ -77,6 +79,7 @@ const fn all_targets() -> Row {
         rust_axum: Support::Implemented,
         rust_tauri: Support::Implemented,
         typescript: Support::Implemented,
+        svelte_ts: Support::Implemented,
     }
 }
 
@@ -87,6 +90,7 @@ const fn unverified() -> Row {
         rust_axum: Support::Unverified,
         rust_tauri: Support::Unverified,
         typescript: Support::Unverified,
+        svelte_ts: Support::Unverified,
     }
 }
 
@@ -115,16 +119,19 @@ const fn is_ladder_proven_decorator(d: DecoratorFeature) -> bool {
             | JsonAs
             | Tokens
             | Layer
+            | Live
+            | Cache
     )
 }
 
-/// Implemented only by the TypeScript frontend emitter; unsupported elsewhere.
+/// Implemented only by frontend emitters (TypeScript & SvelteTs); unsupported elsewhere.
 const fn frontend_only(code: &'static str) -> Row {
     Row {
         interpreter: Support::Unsupported(code),
         rust_axum: Support::Unsupported(code),
         rust_tauri: Support::Unsupported(code),
         typescript: Support::Implemented,
+        svelte_ts: Support::Implemented,
     }
 }
 
@@ -135,6 +142,7 @@ const fn backend_only(code: &'static str) -> Row {
         rust_axum: Support::Implemented,
         rust_tauri: Support::Implemented,
         typescript: Support::Unsupported(code),
+        svelte_ts: Support::Unsupported(code),
     }
 }
 
@@ -145,6 +153,7 @@ const fn none_yet(code: &'static str) -> Row {
         rust_axum: Support::Unsupported(code),
         rust_tauri: Support::Unsupported(code),
         typescript: Support::Unsupported(code),
+        svelte_ts: Support::Unsupported(code),
     }
 }
 
@@ -154,7 +163,7 @@ const fn none_yet(code: &'static str) -> Row {
 // AST `Decl` enum in `vox-ast`. The parity test (Task 8) proves this mirror stays
 // in sync with those sources.
 
-/// A decorator feature — one per `At*` token. 56 variants.
+/// A decorator feature — one per `At*` token. 58 variants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DecoratorFeature {
     Component,
@@ -213,6 +222,8 @@ pub enum DecoratorFeature {
     Inference,
     TrainingStep,
     DistributedTrain,
+    Live,
+    Cache,
 }
 
 /// An expression/statement-expression feature — one per `HirExpr` variant. 28 variants.
@@ -382,11 +393,13 @@ impl DecoratorFeature {
             Inference => "@inference",
             TrainingStep => "@training_step",
             DistributedTrain => "@distributed_train",
+            Live => "@live",
+            Cache => "@cache",
         }
     }
 
     /// Every decorator feature.
-    pub const ALL: [DecoratorFeature; 56] = {
+    pub const ALL: [DecoratorFeature; 58] = {
         use DecoratorFeature::*;
         [
             Component,
@@ -445,6 +458,8 @@ impl DecoratorFeature {
             Inference,
             TrainingStep,
             DistributedTrain,
+            Live,
+            Cache,
         ]
     };
 }
@@ -579,6 +594,7 @@ fn decorator_row(d: DecoratorFeature) -> Row {
             rust_axum: Support::Implemented,
             rust_tauri: Support::Implemented,
             typescript: Support::Unsupported(codes::DECORATOR_SCHEDULED_TARGET_UNSUPPORTED),
+            svelte_ts: Support::Unsupported(codes::DECORATOR_SCHEDULED_TARGET_UNSUPPORTED),
         },
 
         // `@webhook`: `webhook: None` is hardcoded on every Rust route struct in
@@ -591,6 +607,7 @@ fn decorator_row(d: DecoratorFeature) -> Row {
             rust_axum: Support::Unsupported(codes::DECORATOR_WEBHOOK_RUNTIME_UNIMPLEMENTED),
             rust_tauri: Support::Unsupported(codes::DECORATOR_WEBHOOK_RUNTIME_UNIMPLEMENTED),
             typescript: Support::Unverified,
+            svelte_ts: Support::Unverified,
         },
 
         d if is_ladder_proven_decorator(d) => all_targets(),
@@ -746,9 +763,9 @@ mod tests {
 
     #[test]
     fn feature_all_has_expected_count() {
-        // 56 decorators + 28 exprs + 8 stmts + 41 decls.
-        assert_eq!(Feature::all().len(), 133);
-        assert_eq!(DecoratorFeature::ALL.len(), 56);
+        // 58 decorators + 28 exprs + 8 stmts + 41 decls.
+        assert_eq!(Feature::all().len(), 135);
+        assert_eq!(DecoratorFeature::ALL.len(), 58);
         assert_eq!(ExprFeature::ALL.len(), 28);
         assert_eq!(StmtFeature::ALL.len(), 8);
         assert_eq!(DeclFeature::ALL.len(), 41);
@@ -919,11 +936,11 @@ mod tests {
     #[test]
     fn decorator_parity_sweep_promotes_form_and_ratelimit_and_has_zero_silent_noops() {
         let summary = decorator_parity_summary();
-        assert_eq!(summary.total_decorators, 56);
+        assert_eq!(summary.total_decorators, DecoratorFeature::ALL.len());
         assert_eq!(summary.silent_noop_cells, 0);
         assert_eq!(
             summary.implemented_cells + summary.unverified_cells + summary.unsupported_cells,
-            56 * 4
+            DecoratorFeature::ALL.len() * Target::ALL.len()
         );
         assert_eq!(
             support(

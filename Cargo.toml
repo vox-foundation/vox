@@ -82,6 +82,7 @@ vox-bounded-fs            = { path = "crates/vox-bounded-fs", version = "0.6.0" 
 vox-compiler              = { path = "crates/vox-compiler" }
 vox-codegen         = { path = "crates/vox-codegen", default-features = false }
 vox-codegen-ts      = { path = "crates/vox-codegen-ts" }
+vox-codegen-svelte  = { path = "crates/vox-codegen-svelte" }
 vox-rn-codegen      = { path = "crates/vox-rn-codegen" }
 vox-config                = { path = "crates/vox-config" }
 vox-config-derive         = { path = "crates/vox-config-derive" }

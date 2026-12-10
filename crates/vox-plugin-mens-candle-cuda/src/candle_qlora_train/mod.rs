@@ -312,6 +312,7 @@ pub fn run_candle_qlora_train(
     device_kind: DeviceKind,
     system_prompt: &str,
 ) -> Result<crate::training_summary::TrainingSummary> {
+    config.validate_smart_tuning()?;
     let out_buf = output_dir.map(PathBuf::from).unwrap_or_else(|| {
         PathBuf::from("mens/runs").join(config.run_id.as_deref().unwrap_or("v1"))
     });
@@ -430,7 +431,8 @@ pub fn run_candle_qlora_train(
     // Stamped once, here, so every checkpoint written below (and the resume-time
     // guard) can tell whether a later run is resuming against the same data.
     let mut config = config.clone();
-    config.data_fingerprint = crate::checkpoint_state::fingerprint_file(&train_path);
+    config.data_fingerprint =
+        crate::checkpoint_state::fingerprint_file_with_objective(&train_path, &config);
     let config = &config;
     let mut computed_contamination = None;
     if let Some(filter) = config.context_filter.as_ref() {

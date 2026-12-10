@@ -18,6 +18,17 @@ fn env_or_default(id: vox_secrets::SecretId, default_value: &str) -> String {
         .unwrap_or_else(|| default_value.to_string())
 }
 
+/// OpenAI-compatible `/v1/chat/completions` URL for `VoxLocal` (`vox mens serve`),
+/// defaulting to conflict-free `:11435` when cold so ambient `Ollama` on `:11434` is never hit.
+#[allow(dead_code)]
+#[must_use]
+pub(crate) fn vox_local_chat_completions_url() -> String {
+    format!(
+        "{}/v1/chat/completions",
+        vox_config::inference::resolve_vox_local_base_url().trim_end_matches('/')
+    )
+}
+
 pub(crate) fn endpoint_for(model: &ModelSpec) -> Result<String, HttpInferError> {
     match &model.provider_type {
         ProviderType::OpenRouter => Ok(vox_config::openrouter_chat_completions_url()),
@@ -78,6 +89,7 @@ pub(crate) fn endpoint_for(model: &ModelSpec) -> Result<String, HttpInferError> 
             let url = crate::llm_bridge::providers::vox_local_generate_base_url();
             Ok(format!("{}/generate", url.trim_end_matches('/')))
         }
+        ProviderType::OmlxLocal => Ok(vox_config::omlx_chat_completions_url()),
         ProviderType::GoogleDirect | ProviderType::Ollama | ProviderType::PopuliMesh => {
             Err(HttpInferError {
                 status: 0,
@@ -152,5 +164,19 @@ mod tests {
         };
         let url = endpoint_for(&model).expect("vox local endpoint");
         assert_eq!(url, "http://127.0.0.1:11434/generate");
+    }
+
+    #[test]
+    #[serial_test::serial(vox_local_endpoint_env)]
+    #[allow(unsafe_code)]
+    fn vox_local_chat_completions_defaults_to_conflict_free_11435() {
+        unsafe {
+            std::env::remove_var("VOX_LOCAL_ENDPOINT");
+        }
+        vox_config::inference::clear_vox_local_health_snapshot();
+        assert_eq!(
+            vox_local_chat_completions_url(),
+            "http://127.0.0.1:11435/v1/chat/completions"
+        );
     }
 }

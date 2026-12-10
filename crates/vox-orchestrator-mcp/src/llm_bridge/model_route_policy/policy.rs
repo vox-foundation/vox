@@ -44,7 +44,10 @@ pub(super) fn mcp_local_model_allowed(m: &ModelSpec) -> bool {
     // profile. Gating it on `inference_profile_allows_local_ollama_http` made
     // sticky `mens/<run>` pins fall through to OpenRouter under
     // `cloud_openai_compatible`.
-    if matches!(m.provider_type, ProviderType::VoxLocal) {
+    if matches!(
+        m.provider_type,
+        ProviderType::VoxLocal | ProviderType::OmlxLocal
+    ) {
         return true;
     }
     let is_ollama_shaped = matches!(

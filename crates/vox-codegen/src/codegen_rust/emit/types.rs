@@ -101,7 +101,7 @@ pub(crate) fn emit_type(ty: &HirType) -> String {
             match n.as_str() {
                 // Id[Task] → i64 (SQLite rowid)
                 "Id" => "i64".into(),
-                "List" | "list" => format!(
+                "List" | "list" | "Stream" => format!(
                     "Vec<{}>",
                     args_str.first().unwrap_or(&"serde_json::Value".to_string())
                 ),

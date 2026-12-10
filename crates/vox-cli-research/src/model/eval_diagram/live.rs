@@ -276,7 +276,10 @@ fn preconditions(cfg: &LiveConfig) -> Result<BTreeMap<String, String>> {
 fn is_local(p: &ProviderType) -> bool {
     matches!(
         p,
-        ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::PopuliMesh
+        ProviderType::Ollama
+            | ProviderType::VoxLocal
+            | ProviderType::OmlxLocal
+            | ProviderType::PopuliMesh
     )
 }
 
