@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "has_compile_times": true,
-  "crates_without_compile_times": 0,
+  "crates_without_compile_times": 1,
   "crates": [
     {
       "crate": "vox-account",
@@ -31,7 +31,7 @@
     {
       "crate": "vox-ast",
       "compile_s": 8.5,
-      "dependents": 53,
+      "dependents": 54,
       "blast_s": 592.0,
       "fan_in": 4,
       "touches_90d": 5,
@@ -49,7 +49,7 @@
     {
       "crate": "vox-bounded-fs",
       "compile_s": 0.2,
-      "dependents": 74,
+      "dependents": 75,
       "blast_s": 612.0,
       "fan_in": 26,
       "touches_90d": 2,
@@ -166,11 +166,18 @@
     {
       "crate": "vox-codegen",
       "compile_s": 10.9,
-      "dependents": 12,
+      "dependents": 13,
       "blast_s": 248.0,
-      "fan_in": 9,
+      "fan_in": 10,
       "touches_90d": 397,
       "churn_compile_pain_score": 4327.3
+    },
+    {
+      "crate": "vox-codegen-svelte",
+      "compile_s": 0.0,
+      "dependents": 0,
+      "blast_s": 0.0,
+      "fan_in": 0
     },
     {
       "crate": "vox-codegen-ts",
@@ -184,16 +191,16 @@
     {
       "crate": "vox-compiler",
       "compile_s": 25.4,
-      "dependents": 32,
+      "dependents": 33,
       "blast_s": 457.0,
-      "fan_in": 22,
+      "fan_in": 23,
       "touches_90d": 279,
       "churn_compile_pain_score": 7086.6
     },
     {
       "crate": "vox-config",
       "compile_s": 3.2,
-      "dependents": 66,
+      "dependents": 67,
       "blast_s": 599.0,
       "fan_in": 44,
       "touches_90d": 59,
@@ -202,7 +209,7 @@
     {
       "crate": "vox-config-derive",
       "compile_s": 1.6,
-      "dependents": 67,
+      "dependents": 68,
       "blast_s": 600.0,
       "fan_in": 1,
       "touches_90d": 1,
@@ -229,7 +236,7 @@
     {
       "crate": "vox-container-types",
       "compile_s": 0.8,
-      "dependents": 40,
+      "dependents": 41,
       "blast_s": 485.0,
       "fan_in": 3,
       "touches_90d": 1,
@@ -247,7 +254,7 @@
     {
       "crate": "vox-crypto",
       "compile_s": 0.3,
-      "dependents": 74,
+      "dependents": 75,
       "blast_s": 611.0,
       "fan_in": 19,
       "touches_90d": 5,
@@ -256,7 +263,7 @@
     {
       "crate": "vox-db",
       "compile_s": 43.5,
-      "dependents": 45,
+      "dependents": 46,
       "blast_s": 555.0,
       "fan_in": 29,
       "touches_90d": 259,
@@ -265,7 +272,7 @@
     {
       "crate": "vox-db-types",
       "compile_s": 8.7,
-      "dependents": 46,
+      "dependents": 47,
       "blast_s": 563.0,
       "fan_in": 3,
       "touches_90d": 16,
@@ -274,7 +281,7 @@
     {
       "crate": "vox-deploy-codegen",
       "compile_s": 0.7,
-      "dependents": 14,
+      "dependents": 15,
       "blast_s": 252.0,
       "fan_in": 5,
       "touches_90d": 1,
@@ -337,7 +344,7 @@
     {
       "crate": "vox-eval",
       "compile_s": 0.4,
-      "dependents": 34,
+      "dependents": 35,
       "blast_s": 458.0,
       "fan_in": 9,
       "touches_90d": 51,
@@ -355,7 +362,7 @@
     {
       "crate": "vox-foundation",
       "compile_s": 0.7,
-      "dependents": 44,
+      "dependents": 45,
       "blast_s": 519.0,
       "fan_in": 15,
       "touches_90d": 11,
@@ -373,7 +380,7 @@
     {
       "crate": "vox-git",
       "compile_s": 1.1,
-      "dependents": 67,
+      "dependents": 68,
       "blast_s": 600.0,
       "fan_in": 9,
       "touches_90d": 2,
@@ -382,7 +389,7 @@
     {
       "crate": "vox-grammar-export",
       "compile_s": 0.8,
-      "dependents": 34,
+      "dependents": 35,
       "blast_s": 459.0,
       "fan_in": 6,
       "touches_90d": 9,
@@ -418,7 +425,7 @@
     {
       "crate": "vox-http-client",
       "compile_s": 0.7,
-      "dependents": 71,
+      "dependents": 72,
       "blast_s": 609.0,
       "fan_in": 25,
       "touches_90d": 1,
@@ -454,7 +461,7 @@
     {
       "crate": "vox-jsonschema-util",
       "compile_s": 0.4,
-      "dependents": 36,
+      "dependents": 37,
       "blast_s": 478.0,
       "fan_in": 10,
       "touches_90d": 1,
@@ -481,7 +488,7 @@
     {
       "crate": "vox-language-surface",
       "compile_s": 0.1,
-      "dependents": 35,
+      "dependents": 36,
       "blast_s": 459.0,
       "fan_in": 2,
       "touches_90d": 2,
@@ -490,7 +497,7 @@
     {
       "crate": "vox-llm-config",
       "compile_s": 0.2,
-      "dependents": 67,
+      "dependents": 68,
       "blast_s": 599.0,
       "fan_in": 1,
       "touches_90d": 1,
@@ -499,7 +506,7 @@
     {
       "crate": "vox-llm-egress",
       "compile_s": 0.9,
-      "dependents": 67,
+      "dependents": 68,
       "blast_s": 599.0,
       "fan_in": 4,
       "touches_90d": 22,
@@ -544,7 +551,7 @@
     {
       "crate": "vox-mesh-types",
       "compile_s": 1.6,
-      "dependents": 78,
+      "dependents": 79,
       "blast_s": 615.0,
       "fan_in": 11,
       "touches_90d": 3,
@@ -571,7 +578,7 @@
     {
       "crate": "vox-openai",
       "compile_s": 0.5,
-      "dependents": 68,
+      "dependents": 69,
       "blast_s": 600.0,
       "fan_in": 4,
       "touches_90d": 2,
@@ -652,7 +659,7 @@
     {
       "crate": "vox-orchestrator-types",
       "compile_s": 3.6,
-      "dependents": 46,
+      "dependents": 47,
       "blast_s": 558.0,
       "fan_in": 8,
       "touches_90d": 5,
@@ -814,7 +821,7 @@
     {
       "crate": "vox-plugin-types",
       "compile_s": 0.9,
-      "dependents": 57,
+      "dependents": 58,
       "blast_s": 562.0,
       "fan_in": 8,
       "touches_90d": 2,
@@ -868,7 +875,7 @@
     {
       "crate": "vox-python-bridge",
       "compile_s": 0.0,
-      "dependents": 33,
+      "dependents": 34,
       "blast_s": 457.0,
       "fan_in": 1,
       "touches_90d": 14,
@@ -967,7 +974,7 @@
     {
       "crate": "vox-scaling-policy",
       "compile_s": 0.7,
-      "dependents": 75,
+      "dependents": 76,
       "blast_s": 613.0,
       "fan_in": 6,
       "touches_90d": 2,
@@ -1003,7 +1010,7 @@
     {
       "crate": "vox-secrets",
       "compile_s": 1.8,
-      "dependents": 70,
+      "dependents": 71,
       "blast_s": 609.0,
       "fan_in": 37,
       "touches_90d": 47,
@@ -1012,7 +1019,7 @@
     {
       "crate": "vox-shell-stdlib-types",
       "compile_s": 0.3,
-      "dependents": 43,
+      "dependents": 44,
       "blast_s": 518.0,
       "fan_in": 2,
       "touches_90d": 1,
@@ -1066,7 +1073,7 @@
     {
       "crate": "vox-sql",
       "compile_s": 9.8,
-      "dependents": 13,
+      "dependents": 14,
       "blast_s": 258.0,
       "fan_in": 3,
       "touches_90d": 14,
@@ -1075,7 +1082,7 @@
     {
       "crate": "vox-tauri-codegen",
       "compile_s": 0.8,
-      "dependents": 13,
+      "dependents": 14,
       "blast_s": 249.0,
       "fan_in": 2,
       "touches_90d": 3,
@@ -1093,7 +1100,7 @@
     {
       "crate": "vox-telemetry",
       "compile_s": 2.3,
-      "dependents": 70,
+      "dependents": 71,
       "blast_s": 610.0,
       "fan_in": 17,
       "touches_90d": 15,
@@ -1138,7 +1145,7 @@
     {
       "crate": "vox-test-harness",
       "compile_s": 0.0,
-      "dependents": 52,
+      "dependents": 53,
       "blast_s": 584.0,
       "fan_in": 5,
       "touches_90d": 2,
@@ -1192,9 +1199,9 @@
     {
       "crate": "workspace-hack",
       "compile_s": 0.6,
-      "dependents": 100,
+      "dependents": 101,
       "blast_s": 626.0,
-      "fan_in": 95,
+      "fan_in": 96,
       "touches_90d": 8,
       "churn_compile_pain_score": 4.8
     }
