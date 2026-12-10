@@ -3154,6 +3154,30 @@
       "feature_gate": null
     },
     {
+      "path": "model local",
+      "feature_gate": null
+    },
+    {
+      "path": "model local down",
+      "feature_gate": null
+    },
+    {
+      "path": "model local pull",
+      "feature_gate": null
+    },
+    {
+      "path": "model local status",
+      "feature_gate": null
+    },
+    {
+      "path": "model local swap",
+      "feature_gate": null
+    },
+    {
+      "path": "model local up",
+      "feature_gate": null
+    },
+    {
       "path": "model preferences",
       "feature_gate": null
     },
@@ -5203,6 +5227,11 @@
     "live",
     "llm",
     "llm.prompt",
+    "local.model.down",
+    "local.model.pull",
+    "local.model.status",
+    "local.model.swap",
+    "local.model.up",
     "lock",
     "lock.status",
     "login",
@@ -5265,6 +5294,12 @@
     "model.eval-corpus",
     "model.explain",
     "model.list",
+    "model.local",
+    "model.local.down",
+    "model.local.pull",
+    "model.local.status",
+    "model.local.swap",
+    "model.local.up",
     "model.preferences",
     "model.preferences.reset",
     "model.preferences.set",

@@ -21,7 +21,7 @@ category: "Language Reference"
 
 Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/cli/command-registry.yaml) (itself projected from [`contracts/operations/catalog.v1.yaml`](../../../contracts/operations/catalog.v1.yaml)).
 
-**schema_version:** `1` · **vox-cli operations:** 1063
+**schema_version:** `1` · **vox-cli operations:** 1069
 
 | Path | Status | Feature gate | Latin ns | Product lane | Catalog group |
 |------|--------|--------------|----------|--------------|----------------|
@@ -814,6 +814,12 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox model eval-corpus` | active | — | — | ai | — |
 | `vox model explain` | active | — | — | ai | — |
 | `vox model list` | active | — | — | ai | — |
+| `vox model local` | active | — | — | ai | — |
+| `vox model local down` | active | — | — | ai | — |
+| `vox model local pull` | active | — | — | ai | — |
+| `vox model local status` | active | — | — | ai | — |
+| `vox model local swap` | active | — | — | ai | — |
+| `vox model local up` | active | — | — | ai | — |
 | `vox model preferences` | active | — | — | ai | — |
 | `vox model preferences reset` | active | — | — | ai | — |
 | `vox model preferences set` | active | — | — | ai | — |

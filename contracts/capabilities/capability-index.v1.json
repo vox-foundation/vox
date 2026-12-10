@@ -10437,6 +10437,54 @@
       }
     },
     {
+      "id": "cli.ci.gui-vuv-sync",
+      "kind": "cli",
+      "title": "Ci Gui-vuv-sync",
+      "summary": "CLI operation `vox ci gui-vuv-sync`",
+      "op_id": "ci.gui-vuv-sync",
+      "status": "active",
+      "domain": "ci",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "ci",
+          "gui-vuv-sync"
+        ],
+        "invocation": "vox ci gui-vuv-sync",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli-ci",
+        "layer": 5,
+        "rule": "crate_name_match"
+      },
+      "source_path": "crates/vox-cli-ci/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
       "id": "cli.ci.harness-trust-guard",
       "kind": "cli",
       "title": "Ci Harness-trust-guard",
@@ -14044,6 +14092,54 @@
       }
     },
     {
+      "id": "cli.ci.spoke-policy-guard",
+      "kind": "cli",
+      "title": "Ci Spoke-policy-guard",
+      "summary": "CLI operation `vox ci spoke-policy-guard`",
+      "op_id": "ci.spoke-policy-guard",
+      "status": "active",
+      "domain": "ci",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "ci",
+          "spoke-policy-guard"
+        ],
+        "invocation": "vox ci spoke-policy-guard",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli-ci",
+        "layer": 5,
+        "rule": "crate_name_match"
+      },
+      "source_path": "crates/vox-cli-ci/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
       "id": "cli.ci.sql-surface-guard",
       "kind": "cli",
       "title": "Ci Sql-surface-guard",
@@ -14425,6 +14521,54 @@
         "basis": "graph-key",
         "ambiguous": false,
         "reason": null
+      }
+    },
+    {
+      "id": "cli.ci.syntax-k-check",
+      "kind": "cli",
+      "title": "Ci Syntax-k-check",
+      "summary": "CLI operation `vox ci syntax-k-check`",
+      "op_id": "ci.syntax-k-check",
+      "status": "active",
+      "domain": "ci",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "ci",
+          "syntax-k-check"
+        ],
+        "invocation": "vox ci syntax-k-check",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli-ci",
+        "layer": 5,
+        "rule": "crate_name_match"
+      },
+      "source_path": "crates/vox-cli-ci/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
       }
     },
     {
@@ -35048,6 +35192,100 @@
       }
     },
     {
+      "id": "cli.import-types",
+      "kind": "cli",
+      "title": "Import Types",
+      "summary": "Extract TypeScript or Svelte component prop signatures into strict Vox extern declarations",
+      "op_id": "import-types",
+      "status": "active",
+      "domain": "compiler",
+      "product_lane": "app",
+      "side_effect_class": "writes_files",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "import-types"
+        ],
+        "invocation": "vox import-types",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/src/commands/import_ui.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "top-level commands are cli-group nodes; the graph has no per-command coverage"
+      }
+    },
+    {
+      "id": "cli.import-ui",
+      "kind": "cli",
+      "title": "Import UI",
+      "summary": "Lift TSX, Svelte 5, or HTML templates into canonical VUV v2 Vox components",
+      "op_id": "import-ui",
+      "status": "active",
+      "domain": "gui",
+      "product_lane": "app",
+      "side_effect_class": "writes_files",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "import-ui"
+        ],
+        "invocation": "vox import-ui",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/src/commands/import_ui.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "top-level commands are cli-group nodes; the graph has no per-command coverage"
+      }
+    },
+    {
       "id": "cli.init",
       "kind": "cli",
       "title": "Init",
@@ -37585,7 +37823,7 @@
       "coverage": {
         "kind": "cli_only",
         "basis": "graph-key",
-        "ambiguous": false,
+        "ambiguous": true,
         "reason": null
       }
     },
@@ -38068,6 +38306,309 @@
         "basis": "graph-key",
         "ambiguous": false,
         "reason": null
+      }
+    },
+    {
+      "id": "cli.model.local",
+      "kind": "cli",
+      "title": "Model Local",
+      "summary": "CLI operation `vox model local`",
+      "op_id": "model.local",
+      "status": "active",
+      "domain": "ml",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "model",
+          "local"
+        ],
+        "invocation": "vox model local",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "models",
+        "nav_label": "Models",
+        "representation_tier": "live_backend",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/src/commands/model/mod.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.model.local.down",
+      "kind": "cli",
+      "title": "Model Local Down",
+      "summary": "Stop the supervised local MENS / Ollama inference runtime (`vox model local down`).",
+      "op_id": "model.local.down",
+      "status": "active",
+      "domain": "ml",
+      "product_lane": "ai",
+      "side_effect_class": "spawns_process",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "model",
+          "local",
+          "down"
+        ],
+        "invocation": "vox model local down",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "models",
+        "nav_label": "Models",
+        "representation_tier": "live_backend",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/src/commands/model/mod.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "mcp.vox_local_model_down"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.model.local.pull",
+      "kind": "cli",
+      "title": "Model Local Pull",
+      "summary": "Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`).",
+      "op_id": "model.local.pull",
+      "status": "active",
+      "domain": "ml",
+      "product_lane": "ai",
+      "side_effect_class": "network",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "model",
+          "local",
+          "pull"
+        ],
+        "invocation": "vox model local pull",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "models",
+        "nav_label": "Models",
+        "representation_tier": "live_backend",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/src/commands/model/mod.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "mcp.vox_local_model_pull"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": "cli_only",
+        "basis": "graph-key",
+        "ambiguous": true,
+        "reason": null
+      }
+    },
+    {
+      "id": "cli.model.local.status",
+      "kind": "cli",
+      "title": "Model Local Status",
+      "summary": "Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`).",
+      "op_id": "model.local.status",
+      "status": "active",
+      "domain": "ml",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "model",
+          "local",
+          "status"
+        ],
+        "invocation": "vox model local status",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "models",
+        "nav_label": "Models",
+        "representation_tier": "live_backend",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/src/commands/model/mod.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "mcp.vox_local_model_status"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.model.local.swap",
+      "kind": "cli",
+      "title": "Model Local Swap",
+      "summary": "Drain active turns, unload current model, and swap to target model (`vox model local swap`).",
+      "op_id": "model.local.swap",
+      "status": "active",
+      "domain": "ml",
+      "product_lane": "ai",
+      "side_effect_class": "spawns_process",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "model",
+          "local",
+          "swap"
+        ],
+        "invocation": "vox model local swap",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "models",
+        "nav_label": "Models",
+        "representation_tier": "live_backend",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/src/commands/model/mod.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "mcp.vox_local_model_swap"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.model.local.up",
+      "kind": "cli",
+      "title": "Model Local Up",
+      "summary": "Start or ensure the supervised local MENS inference runtime (`vox model local up`).",
+      "op_id": "model.local.up",
+      "status": "active",
+      "domain": "ml",
+      "product_lane": "ai",
+      "side_effect_class": "spawns_process",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "model",
+          "local",
+          "up"
+        ],
+        "invocation": "vox model local up",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "models",
+        "nav_label": "Models",
+        "representation_tier": "live_backend",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "cli_module"
+      },
+      "source_path": "crates/vox-cli/src/commands/model/mod.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "mcp.vox_local_model_up"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
       }
     },
     {
@@ -60233,6 +60774,231 @@
       }
     },
     {
+      "id": "mcp.vox_local_model_down",
+      "kind": "mcp_tool",
+      "title": "Model Local Down",
+      "summary": "Stop the supervised local MENS / Ollama inference runtime (`vox model local down`).",
+      "op_id": "model.local.down",
+      "status": null,
+      "domain": "ml",
+      "product_lane": "ai",
+      "side_effect_class": "spawns_process",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_local_model_down"
+      },
+      "gui": {
+        "view_key": "models",
+        "nav_label": "Models",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "cli.model.local.down"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_local_model_pull",
+      "kind": "mcp_tool",
+      "title": "Model Local Pull",
+      "summary": "Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`).",
+      "op_id": "model.local.pull",
+      "status": null,
+      "domain": "ml",
+      "product_lane": "ai",
+      "side_effect_class": "network",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_local_model_pull"
+      },
+      "gui": {
+        "view_key": "models",
+        "nav_label": "Models",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "cli.model.local.pull"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_local_model_status",
+      "kind": "mcp_tool",
+      "title": "Model Local Status",
+      "summary": "Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`).",
+      "op_id": "model.local.status",
+      "status": null,
+      "domain": "ml",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_local_model_status"
+      },
+      "gui": {
+        "view_key": "models",
+        "nav_label": "Models",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "cli.model.local.status"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_local_model_swap",
+      "kind": "mcp_tool",
+      "title": "Model Local Swap",
+      "summary": "Drain active turns, unload current model, and swap to target model (`vox model local swap`).",
+      "op_id": "model.local.swap",
+      "status": null,
+      "domain": "ml",
+      "product_lane": "ai",
+      "side_effect_class": "spawns_process",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_local_model_swap"
+      },
+      "gui": {
+        "view_key": "models",
+        "nav_label": "Models",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "cli.model.local.swap"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_local_model_up",
+      "kind": "mcp_tool",
+      "title": "Model Local Up",
+      "summary": "Start or ensure the supervised local MENS inference runtime (`vox model local up`).",
+      "op_id": "model.local.up",
+      "status": null,
+      "domain": "ml",
+      "product_lane": "ai",
+      "side_effect_class": "spawns_process",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_local_model_up"
+      },
+      "gui": {
+        "view_key": "models",
+        "nav_label": "Models",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [
+        "cli.model.local.up"
+      ],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
       "id": "mcp.vox_lock_status",
       "kind": "mcp_tool",
       "title": "Lock Status",
@@ -69763,6 +70529,12 @@
         "cli.model.eval-corpus",
         "cli.model.explain",
         "cli.model.list",
+        "cli.model.local",
+        "cli.model.local.down",
+        "cli.model.local.pull",
+        "cli.model.local.status",
+        "cli.model.local.swap",
+        "cli.model.local.up",
         "cli.model.preferences",
         "cli.model.preferences.reset",
         "cli.model.preferences.set",
@@ -69775,6 +70547,11 @@
         "cli.model.scoreboard",
         "cli.model.shadow",
         "cli.model.show",
+        "mcp.vox_local_model_down",
+        "mcp.vox_local_model_pull",
+        "mcp.vox_local_model_status",
+        "mcp.vox_local_model_swap",
+        "mcp.vox_local_model_up",
         "mcp.vox_models_preference_set"
       ],
       "coverage": {
@@ -71253,6 +72030,37 @@
         "rule": "self"
       },
       "source_path": "crates/vox-codegen/",
+      "docs": [
+        {
+          "path": "docs/src/architecture/where-things-live.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": null
+    },
+    {
+      "id": "crate.vox-codegen-svelte",
+      "kind": "crate",
+      "title": "vox-codegen-svelte",
+      "summary": "Svelte 5 / TypeScript runes, stores, and SvelteKit static codegen.",
+      "op_id": null,
+      "status": null,
+      "domain": "compiler",
+      "product_lane": null,
+      "side_effect_class": null,
+      "tier": null,
+      "cli": null,
+      "mcp": null,
+      "gui": null,
+      "owner": {
+        "crate": "vox-codegen-svelte",
+        "layer": 3,
+        "rule": "self"
+      },
+      "source_path": "crates/vox-codegen-svelte/",
       "docs": [
         {
           "path": "docs/src/architecture/where-things-live.md",

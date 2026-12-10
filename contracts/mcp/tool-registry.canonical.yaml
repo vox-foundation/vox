@@ -1681,7 +1681,7 @@ tools:
   requires:
   - model_registry
 - name: vox_local_model_down
-  description: Stop the supervised local MENS / Ollama inference runtime.
+  description: Stop the supervised local MENS / Ollama inference runtime (`vox model local down`).
   product_lane: ai
   http_read_role_eligible: false
   exposure: operator
@@ -1689,7 +1689,7 @@ tools:
   requires:
   - model_registry
 - name: vox_local_model_pull
-  description: Pull a MENS adapter or base model from the Hub into local storage.
+  description: Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`).
   product_lane: ai
   http_read_role_eligible: false
   exposure: public
@@ -1697,7 +1697,7 @@ tools:
   requires:
   - model_registry
 - name: vox_local_model_status
-  description: Inspect live local MENS serve status and local checkpoint readiness.
+  description: Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`).
   product_lane: ai
   http_read_role_eligible: false
   exposure: public
@@ -1705,7 +1705,7 @@ tools:
   requires:
   - model_registry
 - name: vox_local_model_swap
-  description: Drain active turns, unload current model, and swap to target model.
+  description: Drain active turns, unload current model, and swap to target model (`vox model local swap`).
   product_lane: ai
   http_read_role_eligible: false
   exposure: operator
@@ -1713,7 +1713,7 @@ tools:
   requires:
   - model_registry
 - name: vox_local_model_up
-  description: Start or ensure the supervised local MENS inference runtime.
+  description: Start or ensure the supervised local MENS inference runtime (`vox model local up`).
   product_lane: ai
   http_read_role_eligible: false
   exposure: operator

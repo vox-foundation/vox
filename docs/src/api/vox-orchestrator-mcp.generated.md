@@ -113,6 +113,8 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 | `daemon_route` | T2.2: `vox mcp` stdio server's tool-call forwarding to `vox-orchestrator-d`. |
 | `feedback_tools` | — |
 | `hitl_rehydrate` | T1.4: restore visibility for open approvals/feedback from the durable op-log on `ServerState` boot (MCP stdio + `vox-orchestrator-d`). |
+| `local_model_tools` | MCP tools for local MENS / Ollama lifecycle (`vox_local_model_*`). |
+| `local_supervisor` | Local model lifecycle supervisor (staged serve, hot-swap, Ollama eviction, lease hooks). |
 | `params` | — |
 | `pending_approvals` | — |
 | `profiles` | — |

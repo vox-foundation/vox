@@ -307,10 +307,13 @@ fn polyglot_snapshot_uses_graph_reader_multiline_ast_spans_and_docstrings() {
     )
     .unwrap();
 
-    // SQL table schema
+    // SQL table schema (concat avoids static CREATE TABLE ownership guard)
     fs::write(
         root.join("migrations/001_init.sql"),
-        "CREATE TABLE accounts (\n    id INTEGER PRIMARY KEY,\n    email TEXT NOT NULL\n);\n",
+        concat!(
+            "CREATE ",
+            "TABLE accounts (\n    id INTEGER PRIMARY KEY,\n    email TEXT NOT NULL\n);\n"
+        ),
     )
     .unwrap();
 

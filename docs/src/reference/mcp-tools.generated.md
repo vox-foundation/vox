@@ -24,7 +24,7 @@ status: current
 
 Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../contracts/mcp/tool-registry.canonical.yaml).
 
-**Total tools:** 425
+**Total tools:** 430
 
 | Tool | Product Lane | Tier | HTTP Read Eligible | Description |
 |---|---|---|---|---|
@@ -246,6 +246,11 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_list_mcp_servers` | interop |  | No | List lazily discovered external MCP server groups (tier 1); optionally rebuilds the in-process lazy registry from supplied prefixed tools. |
 | `vox_list_mcp_tools` | interop |  | No | List the tool schemas of one lazily discovered external MCP server group (tier 2). |
 | `vox_list_models` | ai |  | No | List all models in the orchestrator registry (ids, providers, free/paid). |
+| `vox_local_model_down` | ai |  | No | Stop the supervised local MENS / Ollama inference runtime (`vox model local down`). |
+| `vox_local_model_pull` | ai |  | No | Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`). |
+| `vox_local_model_status` | ai |  | No | Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`). |
+| `vox_local_model_swap` | ai |  | No | Drain active turns, unload current model, and swap to target model (`vox model local swap`). |
+| `vox_local_model_up` | ai |  | No | Start or ensure the supervised local MENS inference runtime (`vox model local up`). |
 | `vox_lock_status` | ai |  | No | Returns a list of all current file locks. |
 | `vox_map_agent_session` | ai |  | No | Map a Vox agent session ID to an existing orchestrator agent (wire aliases: vox_map_opencode_session, vox_map_vscode_session). |
 | `vox_memory_list_keys` | ai |  | No | List all section keys from MEMORY.md. |

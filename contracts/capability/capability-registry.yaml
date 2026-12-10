@@ -14548,7 +14548,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox model local`
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: read_only
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -14563,10 +14563,10 @@ curated:
   parameters: null
 - id: cli.model.local.down
   title: Model Local Down
-  description_human: null
-  description_model: CLI operation `vox model local down`
+  description_human: Stop the supervised local MENS / Ollama inference runtime (`vox model local down`).
+  description_model: null
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: spawns_process
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -14582,10 +14582,10 @@ curated:
   parameters: null
 - id: cli.model.local.pull
   title: Model Local Pull
-  description_human: null
-  description_model: CLI operation `vox model local pull`
+  description_human: Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`).
+  description_model: null
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: network
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -14601,8 +14601,8 @@ curated:
   parameters: null
 - id: cli.model.local.status
   title: Model Local Status
-  description_human: null
-  description_model: CLI operation `vox model local status`
+  description_human: Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`).
+  description_model: null
   intent_tags: []
   side_effect_class: read_only
   scope_kind: null
@@ -14620,10 +14620,10 @@ curated:
   parameters: null
 - id: cli.model.local.swap
   title: Model Local Swap
-  description_human: null
-  description_model: CLI operation `vox model local swap`
+  description_human: Drain active turns, unload current model, and swap to target model (`vox model local swap`).
+  description_model: null
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: spawns_process
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -14639,10 +14639,10 @@ curated:
   parameters: null
 - id: cli.model.local.up
   title: Model Local Up
-  description_human: null
-  description_model: CLI operation `vox model local up`
+  description_human: Start or ensure the supervised local MENS inference runtime (`vox model local up`).
+  description_model: null
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: spawns_process
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -23100,9 +23100,9 @@ curated:
   cli_path: null
   parameters: null
 - id: mcp.vox_local_model_down
-  title: Local Model Down
+  title: Model Local Down
   description_human: null
-  description_model: Stop the supervised local MENS / Ollama inference runtime.
+  description_model: Stop the supervised local MENS / Ollama inference runtime (`vox model local down`).
   intent_tags: []
   side_effect_class: spawns_process
   scope_kind: null
@@ -23116,9 +23116,9 @@ curated:
   cli_path: null
   parameters: null
 - id: mcp.vox_local_model_pull
-  title: Local Model Pull
+  title: Model Local Pull
   description_human: null
-  description_model: Pull a MENS adapter or base model from the Hub into local storage.
+  description_model: Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`).
   intent_tags: []
   side_effect_class: network
   scope_kind: null
@@ -23132,9 +23132,9 @@ curated:
   cli_path: null
   parameters: null
 - id: mcp.vox_local_model_status
-  title: Local Model Status
+  title: Model Local Status
   description_human: null
-  description_model: Inspect live local MENS serve status and local checkpoint readiness.
+  description_model: Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`).
   intent_tags: []
   side_effect_class: read_only
   scope_kind: null
@@ -23148,9 +23148,9 @@ curated:
   cli_path: null
   parameters: null
 - id: mcp.vox_local_model_swap
-  title: Local Model Swap
+  title: Model Local Swap
   description_human: null
-  description_model: Drain active turns, unload current model, and swap to target model.
+  description_model: Drain active turns, unload current model, and swap to target model (`vox model local swap`).
   intent_tags: []
   side_effect_class: spawns_process
   scope_kind: null
@@ -23164,9 +23164,9 @@ curated:
   cli_path: null
   parameters: null
 - id: mcp.vox_local_model_up
-  title: Local Model Up
+  title: Model Local Up
   description_human: null
-  description_model: Start or ensure the supervised local MENS inference runtime.
+  description_model: Start or ensure the supervised local MENS inference runtime (`vox model local up`).
   intent_tags: []
   side_effect_class: spawns_process
   scope_kind: null

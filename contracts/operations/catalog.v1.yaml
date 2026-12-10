@@ -24686,116 +24686,6 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
-- id: local.model.down
-  title: Local Model Down
-  description: Stop the supervised local MENS / Ollama inference runtime.
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: spawns_process
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_local_model_down
-    http_read_role_eligible: false
-    exposure: operator
-    requires:
-    - model_registry
-  cli: null
-- id: local.model.pull
-  title: Local Model Pull
-  description: Pull a MENS adapter or base model from the Hub into local storage.
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: network
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_local_model_pull
-    http_read_role_eligible: false
-    exposure: public
-    requires:
-    - model_registry
-  cli: null
-- id: local.model.status
-  title: Local Model Status
-  description: Inspect live local MENS serve status and local checkpoint readiness.
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_local_model_status
-    http_read_role_eligible: false
-    exposure: public
-    requires:
-    - model_registry
-  cli: null
-- id: local.model.swap
-  title: Local Model Swap
-  description: Drain active turns, unload current model, and swap to target model.
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: spawns_process
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_local_model_swap
-    http_read_role_eligible: false
-    exposure: operator
-    requires:
-    - model_registry
-  cli: null
-- id: local.model.up
-  title: Local Model Up
-  description: Start or ensure the supervised local MENS inference runtime.
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: spawns_process
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_local_model_up
-    http_read_role_eligible: false
-    exposure: operator
-    requires:
-    - model_registry
-  cli: null
 - id: lock
   title: Lock
   description: CLI operation `vox lock`
@@ -26421,7 +26311,7 @@ operations:
   description_human: null
   product_lane: ai
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: read_only
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -26444,11 +26334,11 @@ operations:
     reachability_required: null
 - id: model.local.down
   title: Model Local Down
-  description: CLI operation `vox model local down`
+  description: Stop the supervised local MENS / Ollama inference runtime (`vox model local down`).
   description_human: null
   product_lane: ai
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: spawns_process
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -26457,7 +26347,12 @@ operations:
   mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
-  mcp: null
+  mcp:
+    name: vox_local_model_down
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - model_registry
   cli:
     path:
     - model
@@ -26472,11 +26367,11 @@ operations:
     reachability_required: null
 - id: model.local.pull
   title: Model Local Pull
-  description: CLI operation `vox model local pull`
+  description: Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`).
   description_human: null
   product_lane: ai
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: network
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -26485,7 +26380,12 @@ operations:
   mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
-  mcp: null
+  mcp:
+    name: vox_local_model_pull
+    http_read_role_eligible: false
+    exposure: public
+    requires:
+    - model_registry
   cli:
     path:
     - model
@@ -26500,7 +26400,7 @@ operations:
     reachability_required: null
 - id: model.local.status
   title: Model Local Status
-  description: CLI operation `vox model local status`
+  description: Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`).
   description_human: null
   product_lane: ai
   intent_tags: []
@@ -26513,7 +26413,12 @@ operations:
   mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
-  mcp: null
+  mcp:
+    name: vox_local_model_status
+    http_read_role_eligible: false
+    exposure: public
+    requires:
+    - model_registry
   cli:
     path:
     - model
@@ -26528,11 +26433,11 @@ operations:
     reachability_required: null
 - id: model.local.swap
   title: Model Local Swap
-  description: CLI operation `vox model local swap`
+  description: Drain active turns, unload current model, and swap to target model (`vox model local swap`).
   description_human: null
   product_lane: ai
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: spawns_process
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -26541,7 +26446,12 @@ operations:
   mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
-  mcp: null
+  mcp:
+    name: vox_local_model_swap
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - model_registry
   cli:
     path:
     - model
@@ -26556,11 +26466,11 @@ operations:
     reachability_required: null
 - id: model.local.up
   title: Model Local Up
-  description: CLI operation `vox model local up`
+  description: Start or ensure the supervised local MENS inference runtime (`vox model local up`).
   description_human: null
   product_lane: ai
   intent_tags: []
-  side_effect_class: null
+  side_effect_class: spawns_process
   scope_kind: null
   reversible: null
   requires_repo: null
@@ -26569,7 +26479,12 @@ operations:
   mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
-  mcp: null
+  mcp:
+    name: vox_local_model_up
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - model_registry
   cli:
     path:
     - model

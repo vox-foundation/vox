@@ -2096,6 +2096,51 @@
       "curated": true
     },
     {
+      "capability_id": "mcp.vox_local_model_down",
+      "mcp_tool": "vox_local_model_down",
+      "implicit": false,
+      "title": "Model Local Down",
+      "description_model": "Stop the supervised local MENS / Ollama inference runtime (`vox model local down`).",
+      "side_effect_class": "spawns_process",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_local_model_pull",
+      "mcp_tool": "vox_local_model_pull",
+      "implicit": false,
+      "title": "Model Local Pull",
+      "description_model": "Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`).",
+      "side_effect_class": "network",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_local_model_status",
+      "mcp_tool": "vox_local_model_status",
+      "implicit": false,
+      "title": "Model Local Status",
+      "description_model": "Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`).",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_local_model_swap",
+      "mcp_tool": "vox_local_model_swap",
+      "implicit": false,
+      "title": "Model Local Swap",
+      "description_model": "Drain active turns, unload current model, and swap to target model (`vox model local swap`).",
+      "side_effect_class": "spawns_process",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_local_model_up",
+      "mcp_tool": "vox_local_model_up",
+      "implicit": false,
+      "title": "Model Local Up",
+      "description_model": "Start or ensure the supervised local MENS inference runtime (`vox model local up`).",
+      "side_effect_class": "spawns_process",
+      "curated": true
+    },
+    {
       "capability_id": "mcp.vox_lock_status",
       "mcp_tool": "vox_lock_status",
       "implicit": false,
@@ -13548,6 +13593,83 @@
       "title": "Model List",
       "description_model": "CLI operation `vox model list`",
       "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.model.local",
+      "cli_path": [
+        "model",
+        "local"
+      ],
+      "implicit": false,
+      "title": "Model Local",
+      "description_model": "CLI operation `vox model local`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.model.local.down",
+      "cli_path": [
+        "model",
+        "local",
+        "down"
+      ],
+      "implicit": false,
+      "title": "Model Local Down",
+      "description_model": "Stop the supervised local MENS / Ollama inference runtime (`vox model local down`).",
+      "side_effect_class": "spawns_process",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.model.local.pull",
+      "cli_path": [
+        "model",
+        "local",
+        "pull"
+      ],
+      "implicit": false,
+      "title": "Model Local Pull",
+      "description_model": "Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`).",
+      "side_effect_class": "network",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.model.local.status",
+      "cli_path": [
+        "model",
+        "local",
+        "status"
+      ],
+      "implicit": false,
+      "title": "Model Local Status",
+      "description_model": "Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`).",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.model.local.swap",
+      "cli_path": [
+        "model",
+        "local",
+        "swap"
+      ],
+      "implicit": false,
+      "title": "Model Local Swap",
+      "description_model": "Drain active turns, unload current model, and swap to target model (`vox model local swap`).",
+      "side_effect_class": "spawns_process",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.model.local.up",
+      "cli_path": [
+        "model",
+        "local",
+        "up"
+      ],
+      "implicit": false,
+      "title": "Model Local Up",
+      "description_model": "Start or ensure the supervised local MENS inference runtime (`vox model local up`).",
+      "side_effect_class": "spawns_process",
       "curated": true
     },
     {

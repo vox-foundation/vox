@@ -40,6 +40,7 @@
 // commands::model::discover
 // commands::model::explain
 // commands::model::list
+// commands::model::local
 // commands::model::preferences
 // commands::model::pricing
 // commands::model::rollup
