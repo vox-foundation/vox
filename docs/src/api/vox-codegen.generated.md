@@ -63,12 +63,17 @@ analysis-stage iteration.
 | `canonical_ladder` | — |
 | `codegen_rust` | — |
 | `codegen_shared` | — |
+| `codegen_svelte` | — |
 | `codegen_ts` | — |
+| `cv_digest` | — |
 | `emission_profile` | — |
 | `frontend_backend` | — |
+| `gui_vuv_sync` | — |
 | `hir_export` | — |
 | `projection_bundle` | — |
 | `syntax_k` | — |
+| `type_importer` | — |
+| `ui_lifter` | — |
 | `web_ir` | — |
 | `web_migration_env` | — |
 | `assets` | — |
@@ -101,6 +106,8 @@ graph {
     vox_cli_research -> vox_codegen
     node vox_cli_tests: "vox-cli-tests"
     vox_cli_tests -> vox_codegen
+    node vox_codegen_svelte: "vox-codegen-svelte"
+    vox_codegen_svelte -> vox_codegen
     node vox_codegen_ts: "vox-codegen-ts"
     vox_codegen_ts -> vox_codegen
     node vox_integration_tests: "vox-integration-tests"
@@ -123,6 +130,7 @@ graph {
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |
 | [`vox-cli-research`](./vox-cli-research.generated.md) | Direct workspace dependent |
 | [`vox-cli-tests`](./vox-cli-tests.generated.md) | Direct workspace dependent |
+| [`vox-codegen-svelte`](./vox-codegen-svelte.generated.md) | Direct workspace dependent |
 | [`vox-codegen-ts`](./vox-codegen-ts.generated.md) | Direct workspace dependent |
 | [`vox-integration-tests`](./vox-integration-tests.generated.md) | Direct workspace dependent |
 | [`vox-langtool`](./vox-langtool.generated.md) | Direct workspace dependent |
@@ -146,6 +154,12 @@ graph {
 | `fn` | `canonical_ladder::all_proves_tags` | `pub fn all_proves_tags(&self) -> BTreeSet<String>` | [`crates/vox-codegen/src/canonical_ladder.rs#L48-L53`](../../../crates/vox-codegen/src/canonical_ladder.rs#L48-L53) | Union of all `proves` tags across fixtures. |
 | `fn` | `canonical_ladder::fixture_vox_path` | `pub fn fixture_vox_path(&self, repo_root: &Path, id: &str) -> Option<PathBuf>` | [`crates/vox-codegen/src/canonical_ladder.rs#L57-L59`](../../../crates/vox-codegen/src/canonical_ladder.rs#L57-L59) | Absolute path to a golden `.vox` file under `repo_root`. |
 | `enum` | `codegen_rust::RustAppShell` | `pub enum RustAppShell` | [`crates/vox-codegen/src/codegen_rust/mod.rs#L21-L25`](../../../crates/vox-codegen/src/codegen_rust/mod.rs#L21-L25) | Selects the generated Rust **application shell** for full-stack app bundles.  - [`RustAppShell::AxumLocalServer`] — localhost Axum + embedded assets (`native-binary`, default `vox build`). - [`RustAppShell::TauriApp`] — Tauri 2 packaging path (`vox compile --target desktop\|mobile-*`). |
+| `struct` | `cv_digest::CvStage1Finding` | `pub struct CvStage1Finding` | [`crates/vox-codegen/src/cv_digest.rs#L11-L16`](../../../crates/vox-codegen/src/cv_digest.rs#L11-L16) | One deterministic accessibility, contrast, occlusion, or overflow finding from Stage 1. |
+| `struct` | `cv_digest::CvStage1FailureInput` | `pub struct CvStage1FailureInput` | [`crates/vox-codegen/src/cv_digest.rs#L20-L28`](../../../crates/vox-codegen/src/cv_digest.rs#L20-L28) | Complete Stage 1 deterministic DOM + Axe + RGBA audit failure input (`TOK-04`). |
+| `struct` | `cv_digest::CvStage1RepairDigest` | `pub struct CvStage1RepairDigest` | [`crates/vox-codegen/src/cv_digest.rs#L32-L40`](../../../crates/vox-codegen/src/cv_digest.rs#L32-L40) | Bounded JSON digest emitted to the coding agent when Stage 1 fails. |
+| `struct` | `cv_digest::CompactFinding` | `pub struct CompactFinding` | [`crates/vox-codegen/src/cv_digest.rs#L43-L47`](../../../crates/vox-codegen/src/cv_digest.rs#L43-L47) | — |
+| `fn` | `cv_digest::count_compact_tokens` | `pub fn count_compact_tokens(text: &str) -> usize` | [`crates/vox-codegen/src/cv_digest.rs#L54-L74`](../../../crates/vox-codegen/src/cv_digest.rs#L54-L74) | Estimate conservative upper-bound BPE token count: - splits runs on `-`, `_`, whitespace, and punctuation - counts each ASCII alphanumeric run of length `L` as `L.div_ceil(4)` tokens - counts each non-ASCII character and each ASCII punctuation character as 1 token |
+| `fn` | `cv_digest::serialize_stage1_repair_digest_json` | `pub fn serialize_stage1_repair_digest_json(input: &CvStage1FailureInput) -> String` | [`crates/vox-codegen/src/cv_digest.rs#L90-L141`](../../../crates/vox-codegen/src/cv_digest.rs#L90-L141) | Serialize a Stage 1 audit failure into deterministic JSON guaranteed to fit within `250` tokens (`TOK-04`). |
 | `enum` | `emission_profile::ProfileSeverity` | `pub enum ProfileSeverity` | [`crates/vox-codegen/src/emission_profile.rs#L22-L25`](../../../crates/vox-codegen/src/emission_profile.rs#L22-L25) | Severity for profile-level diagnostics (mirrors WebIR advisory vs hard split). |
 | `struct` | `emission_profile::ProfileDiagnostic` | `pub struct ProfileDiagnostic` | [`crates/vox-codegen/src/emission_profile.rs#L29-L33`](../../../crates/vox-codegen/src/emission_profile.rs#L29-L33) | Unified diagnostic emitted by [`EmissionProfile`]. |
 | `struct` | `emission_profile::EmissionProfile` | `pub struct EmissionProfile` | [`crates/vox-codegen/src/emission_profile.rs#L37-L39`](../../../crates/vox-codegen/src/emission_profile.rs#L37-L39) | Per-target validation rules for a lowered [`ProjectionBundle`]. |
@@ -156,6 +170,10 @@ graph {
 | `fn` | `emission_profile::web_ir_as_diagnostics` | `pub fn web_ir_as_diagnostics(` | [`crates/vox-codegen/src/emission_profile.rs#L82`](../../../crates/vox-codegen/src/emission_profile.rs#L82) | Return web-IR diagnostics converted into the unified [`Diagnostic`] envelope so that `vox check --for-llm` callers see web-IR failures alongside typeck errors.  Only the TypeScript / RustTauri targets produce WebIR; other targets return an empty vec. |
 | `fn` | `emission_profile::hard_profile_errors` | `pub fn hard_profile_errors(diags: &[ProfileDiagnostic]) -> Vec<ProfileDiagnostic>` | [`crates/vox-codegen/src/emission_profile.rs#L165-L171`](../../../crates/vox-codegen/src/emission_profile.rs#L165-L171) | Returns hard (non-advisory) profile diagnostics only. |
 | `fn` | `frontend_backend::emit_frontend` | `pub fn emit_frontend(` | [`crates/vox-codegen/src/frontend_backend.rs#L26`](../../../crates/vox-codegen/src/frontend_backend.rs#L26) | Emit the frontend for `target` from a lowered `hir`.  # Errors Returns `Err` if `target` is not a frontend emission target, or if the underlying emitter fails. |
+| `struct` | `gui_vuv_sync::VuvHybridSurfaceSpec` | `pub struct VuvHybridSurfaceSpec` | [`crates/vox-codegen/src/gui_vuv_sync.rs#L36-L42`](../../../crates/vox-codegen/src/gui_vuv_sync.rs#L36-L42) | One self-hosted VoxAxis surface entry in `contracts/frontend/surface-ownership.v1.yaml`. |
+| `fn` | `gui_vuv_sync::compile_vox_vuv_component_strict` | `pub fn compile_vox_vuv_component_strict(` | [`crates/vox-codegen/src/gui_vuv_sync.rs#L45`](../../../crates/vox-codegen/src/gui_vuv_sync.rs#L45) | Strict zero-warning `.vox` VUV v2 compiler + WebIR validator + TSX generator (`AXIS-01`, `AXIS-02`). |
+| `fn` | `gui_vuv_sync::compile_vox_vuv_component_strict_with_registry` | `pub fn compile_vox_vuv_component_strict_with_registry(` | [`crates/vox-codegen/src/gui_vuv_sync.rs#L54`](../../../crates/vox-codegen/src/gui_vuv_sync.rs#L54) | Strict zero-warning `.vox` VUV v2 compiler + WebIR validator (with optional project `TokenRegistry`) + TSX generator. |
+| `fn` | `gui_vuv_sync::run_gui_vuv_sync` | `pub fn run_gui_vuv_sync(repo_root: &Path, write: bool) -> anyhow::Result<usize>` | [`crates/vox-codegen/src/gui_vuv_sync.rs#L324-L435`](../../../crates/vox-codegen/src/gui_vuv_sync.rs#L324-L435) | Synchronize (`write = true`) or verify byte-for-byte parity (`write = false`) of every `vox-vuv-hybrid` surface declared in `contracts/frontend/surface-ownership.v1.yaml`. |
 | `struct` | `hir_export::VoxIrModule` | `pub struct VoxIrModule` | [`crates/vox-codegen/src/hir_export/mod.rs#L12-L16`](../../../crates/vox-codegen/src/hir_export/mod.rs#L12-L16) | The General Vox IR module structure, representing a machine-verifiable and platform-agnostic view of a Vox program. |
 | `struct` | `hir_export::VoxIrMetadata` | `pub struct VoxIrMetadata` | [`crates/vox-codegen/src/hir_export/mod.rs#L19-L23`](../../../crates/vox-codegen/src/hir_export/mod.rs#L19-L23) | — |
 | `struct` | `hir_export::VoxIrContent` | `pub struct VoxIrContent` | [`crates/vox-codegen/src/hir_export/mod.rs#L27-L43`](../../../crates/vox-codegen/src/hir_export/mod.rs#L27-L43) | The internal structure containing the lowered program logic. |
@@ -169,14 +187,4 @@ graph {
 | `struct` | `syntax_k::SyntaxKEvent` | `pub struct SyntaxKEvent` | [`crates/vox-codegen/src/syntax_k.rs#L54-L70`](../../../crates/vox-codegen/src/syntax_k.rs#L54-L70) | Versioned `syntax_k_event` payload shape for `research_metrics.metadata_json`. |
 | `struct` | `syntax_k::SyntaxKInput` | `pub struct SyntaxKInput<'a>` | [`crates/vox-codegen/src/syntax_k.rs#L74-L82`](../../../crates/vox-codegen/src/syntax_k.rs#L74-L82) | Input for one syntax-K observation. |
 | `fn` | `syntax_k::sha3_hex` | `pub fn sha3_hex(bytes: &[u8]) -> String` | [`crates/vox-codegen/src/syntax_k.rs#L85-L89`](../../../crates/vox-codegen/src/syntax_k.rs#L85-L89) | Canonical SHA3-256 lowercase hex digest of arbitrary bytes. |
-| `fn` | `syntax_k::canonical_web_ir_bytes` | `pub fn canonical_web_ir_bytes(module: &WebIrModule) -> Result<Vec<u8>, serde_json::Error>` | [`crates/vox-codegen/src/syntax_k.rs#L99-L103`](../../../crates/vox-codegen/src/syntax_k.rs#L99-L103) | Deterministic JSON bytes for WebIR (sorted keys at every object depth). |
-| `fn` | `syntax_k::canonical_emitted_files_bytes` | `pub fn canonical_emitted_files_bytes(files: &[(String, String)]) -> Vec<u8>` | [`crates/vox-codegen/src/syntax_k.rs#L106-L117`](../../../crates/vox-codegen/src/syntax_k.rs#L106-L117) | Deterministic canonical bytes for emitted file outputs. |
-| `struct` | `syntax_k::RepresentabilityPayload` | `pub struct RepresentabilityPayload` | [`crates/vox-codegen/src/syntax_k.rs#L209-L215`](../../../crates/vox-codegen/src/syntax_k.rs#L209-L215) | Pipeline stages for [`enrich_syntax_k_support_metrics`] (`first_failing_stage`). |
-| `fn` | `syntax_k::count_python_tier_calls` | `pub fn count_python_tier_calls(hir: &vox_compiler::hir::HirModule) -> (usize, usize)` | [`crates/vox-codegen/src/syntax_k.rs#L220-L245`](../../../crates/vox-codegen/src/syntax_k.rs#L220-L245) | Count Tier 1 (`std.{array,frame,plot,tensor}`) and Tier 2 (`import py <alias> from ...`) Python calls present in lowered HIR bodies. |
-| `fn` | `syntax_k::enrich_syntax_k_support_metrics` | `pub fn enrich_syntax_k_support_metrics(` | [`crates/vox-codegen/src/syntax_k.rs#L370`](../../../crates/vox-codegen/src/syntax_k.rs#L370) | Attach `representability`, optional `llm_surface`, and optional `runtime_projection` to Syntax-K `support_metrics`. |
-| `fn` | `syntax_k::measure_syntax_k_event` | `pub fn measure_syntax_k_event(input: SyntaxKInput<'_>) -> std::io::Result<SyntaxKEvent>` | [`crates/vox-codegen/src/syntax_k.rs#L428-L472`](../../../crates/vox-codegen/src/syntax_k.rs#L428-L472) | Measure practical syntax-K event payload for one canonical output object. |
-| `enum` | `web_ir::WebIrVersion` | `pub enum WebIrVersion` | [`crates/vox-codegen/src/web_ir/mod.rs#L49-L53`](../../../crates/vox-codegen/src/web_ir/mod.rs#L49-L53) | Increment when the schema gains breaking layout changes. ADR 012 CP-002. |
-| `enum` | `web_ir::ZTier` | `pub enum ZTier` | [`crates/vox-codegen/src/web_ir/mod.rs#L60-L68`](../../../crates/vox-codegen/src/web_ir/mod.rs#L60-L68) | Normative Z-tiers for the seven-tier ladder (ADR 034 / VUV Layered Layout Discipline).  **Rule 2:** within-tier ordering is deliberately unspecified. |
-| `fn` | `web_ir::from_str` | `pub fn from_str(s: &str) -> Option<Self>` | [`crates/vox-codegen/src/web_ir/mod.rs#L73-L84`](../../../crates/vox-codegen/src/web_ir/mod.rs#L73-L84) | — |
-| `fn` | `web_ir::to_str` | `pub fn to_str(self) -> &'static str` | [`crates/vox-codegen/src/web_ir/mod.rs#L86-L96`](../../../crates/vox-codegen/src/web_ir/mod.rs#L86-L96) | — |
 

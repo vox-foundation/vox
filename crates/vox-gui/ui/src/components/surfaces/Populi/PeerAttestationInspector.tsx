@@ -76,7 +76,7 @@ export function PeerAttestationInspector({
               ['Last Seen', formatPeerLastSeen(inspectedNode.last_seen_unix_ms)],
             ].map(([k, v]) => (
               <div key={k} className="rounded-md border border-border-subtle bg-bg-surface p-2">
-                <div className="font-display text-[9px] tracking-wider text-brass uppercase">{k}</div>
+                <div className="font-display text-[11px] tracking-wider text-brass uppercase">{k}</div>
                 <div className="mt-0.5 font-mono text-[11px] font-semibold text-text-primary break-words">
                   {v}
                 </div>
@@ -84,7 +84,7 @@ export function PeerAttestationInspector({
             ))}
           </div>
           <div className="rounded-md border border-border-subtle bg-bg-surface p-2">
-            <div className="font-display text-[9px] tracking-wider text-brass uppercase">
+            <div className="font-display text-[11px] tracking-wider text-brass uppercase">
               GPU Summary
             </div>
             <div className="mt-0.5 font-mono text-[11px] text-text-primary">
@@ -92,7 +92,7 @@ export function PeerAttestationInspector({
             </div>
           </div>
           <div className="rounded-md border border-border-subtle bg-bg-surface p-2">
-            <div className="font-display text-[9px] tracking-wider text-brass uppercase">
+            <div className="font-display text-[11px] tracking-wider text-brass uppercase">
               Advertised Models
             </div>
             <div className="mt-1 flex flex-wrap gap-1.5">
@@ -100,13 +100,13 @@ export function PeerAttestationInspector({
                 inspectedNode.advertised_models.map((m, idx) => (
                   <span
                     key={`${m}-${idx}`}
-                    className="rounded border border-border-subtle bg-bg-elevated px-2 py-0.5 font-mono text-[10.5px] text-text-secondary"
+                    className="rounded-md border border-border-subtle bg-bg-elevated px-2 py-0.5 font-mono text-[11px] text-text-secondary"
                   >
                     {m}
                   </span>
                 ))
               ) : (
-                <span className="font-mono text-[10.5px] text-text-muted">none advertised</span>
+                <span className="font-mono text-[11px] text-text-muted">none advertised</span>
               )}
             </div>
           </div>
@@ -121,16 +121,16 @@ export function PeerAttestationInspector({
         data-testid="populi-snapshot-summary"
         className="rounded-lg border border-border-subtle bg-bg-surface p-2.5"
       >
-        <div className="mb-1.5 font-display text-[10px] font-bold tracking-wider text-text-primary uppercase">
+        <div className="mb-1.5 font-display text-[11px] font-bold tracking-wider text-text-primary uppercase">
           Structured Snapshot Summary
         </div>
         <div className="flex flex-wrap gap-1.5">
           {[...statusFacts, ...registryFacts].map((f, idx) => (
             <span
               key={`${f.label}-${idx}`}
-              className="inline-flex items-center gap-1 rounded border border-border-subtle bg-bg-elevated px-2 py-0.5 font-mono text-[10px] text-text-secondary"
+              className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-bg-elevated px-2 py-0.5 font-mono text-[11px] text-text-secondary"
             >
-              <strong className="font-display text-[8.5px] tracking-wider text-brass uppercase">
+              <strong className="font-display text-[11px] tracking-wider text-brass uppercase">
                 {f.label}:
               </strong>
               <span>{f.value}</span>

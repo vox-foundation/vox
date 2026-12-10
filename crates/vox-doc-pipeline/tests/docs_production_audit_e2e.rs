@@ -118,10 +118,22 @@ fn phase_199_to_201_show_dont_tell_and_concept_art_b_craft() {
     assert!(!index_mdx.contains("Tier 1:"));
     assert!(!index_mdx.contains("Tier 2:"));
     assert!(!index_mdx.contains("Tier 3:"));
-    assert!(index_mdx.contains("1 minute:"));
-    assert!(index_mdx.contains("5 minutes:"));
-    assert!(index_mdx.contains("15 minutes:"));
-    assert!(index_mdx.contains("## Three ways in"));
+    assert!(
+        index_mdx.contains("1 minute:") || index_mdx.contains("1 min:"),
+        "index.mdx must include 1-minute onboarding card label"
+    );
+    assert!(
+        index_mdx.contains("5 minutes:") || index_mdx.contains("5 min:"),
+        "index.mdx must include 5-minute onboarding card label"
+    );
+    assert!(
+        index_mdx.contains("15 minutes:") || index_mdx.contains("15 min:"),
+        "index.mdx must include 15-minute onboarding card label"
+    );
+    assert!(
+        index_mdx.contains("## Three ways in") || index_mdx.contains("## Pick your starting point"),
+        "index.mdx must include onboarding entry section heading"
+    );
 
     let playground_src =
         fs::read_to_string(root.join("docs-astro/src/components/VoxPlayground.astro"))

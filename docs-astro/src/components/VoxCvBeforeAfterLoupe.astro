@@ -3,7 +3,15 @@ import cvData from '../data/cv-before-after.v1.json';
 import tourManifest from '../data/tour-manifest.v1.json';
 
 const digestPretty = JSON.stringify(cvData.stage1_digest, null, 2);
-const guiHashShort = tourManifest.gui_source_sha256.slice(0, 12);
+const manifestRecord = tourManifest as Record<string, unknown>;
+const guiHashShort = String(
+  manifestRecord.gui_source_blake3 ?? manifestRecord.gui_source_sha256 ?? '',
+).slice(0, 12);
+const vuvCount = Array.isArray(tourManifest.vuv_self_hosted_surfaces)
+  ? tourManifest.vuv_self_hosted_surfaces.length
+  : 7;
+const afterAlt = `Harness Health .vox VUV v2 surface on Pass ${cvData.after.pass} after Stage-1 CV repair: converged ${cvData.after.score.toFixed(3)} rubric score with ${cvData.after.whitespace_waste.toFixed(3)} whitespace waste, ${cvData.after.clipped_controls} clipped controls, and ${cvData.after.axe_violations} AA contrast violations`;
+const beforeAlt = `Harness Health .vox VUV v2 surface on Pass ${cvData.before.pass} before Stage-1 CV repair: ${cvData.before.score.toFixed(3)} rubric score with ${cvData.before.clipped_controls} clipped controls, ${cvData.before.axe_violations} AA contrast violation, and ${cvData.before.whitespace_waste.toFixed(3)} whitespace waste`;
 const clientConfig = {
   lightBefore1280: cvData.before.light_1280,
   lightBefore2560: cvData.before.light_2560,
@@ -24,8 +32,8 @@ const clientConfig = {
   >
     <header class="loupe-header">
       <div class="loupe-title-wrap">
-        <span class="loupe-kicker">In-Chat Visual Self-Repair · Stage 1 ($0 DOM + Axe + RGBA)</span>
-        <h3 class="loupe-title">Pass 1 vs. Pass 2 — Drag to inspect what the flywheel fixed</h3>
+        <span class="loupe-kicker">VISVS · In-Chat Visual Self-Repair · Stage 1 ($0 DOM + Axe + RGBA)</span>
+        <h3 class="loupe-title">Pass 1 vs. Pass 2: Scrub the live VUV v2 repair frame</h3>
       </div>
 
       <div class="loupe-controls" role="group" aria-label="Before and after split presets">
@@ -42,7 +50,7 @@ const clientConfig = {
         src={cvData.after.light_1280}
         srcset={`${cvData.after.light_1280} 1280w, ${cvData.after.light_2560} 2560w`}
         sizes="(min-width: 1100px) 900px, 100vw"
-        alt="Harness Health .vox VUV v2 surface on Pass 2 after Stage-1 CV repair: BentoCard-framed deck with 0.184 whitespace ratio, 0 clipped labels, and 0 Axe violations"
+        alt={afterAlt}
         width="1280"
         height="800"
         loading="lazy"
@@ -54,14 +62,19 @@ const clientConfig = {
         src={cvData.before.light_1280}
         srcset={`${cvData.before.light_1280} 1280w, ${cvData.before.light_2560} 2560w`}
         sizes="(min-width: 1100px) 900px, 100vw"
-        alt="Harness Health .vox VUV v2 surface on Pass 1 before Stage-1 CV repair: unframed deck leaving 0.438 whitespace waste ratio"
+        alt={beforeAlt}
         width="1280"
         height="800"
         loading="lazy"
         decoding="async"
       />
-      <div class="loupe-divider" aria-hidden="true">
-        <span class="loupe-knob">⇆</span>
+      <div class="loupe-divider" data-loupe-divider aria-hidden="true">
+        <span class="loupe-knob">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5.5 4.5L2 8l3.5 3.5" />
+            <path d="M10.5 4.5L14 8l-3.5 3.5" />
+          </svg>
+        </span>
       </div>
       <input
         type="range"
@@ -96,7 +109,7 @@ const clientConfig = {
       <div class="loupe-metric-card">
         <span class="loupe-metric-label">Live GUI Source Pin</span>
         <strong class="loupe-metric-val">
-          <code>{guiHashShort}</code> ({tourManifest.vuv_self_hosted_surfaces.length} <code>.vox</code> VUV views)
+          <code class="loupe-inline-code">{guiHashShort}</code> ({vuvCount} <code class="loupe-inline-code">.vox</code> VUV views)
         </strong>
       </div>
     </div>
@@ -112,20 +125,26 @@ const clientConfig = {
 
 <style>
   .vox-cv-loupe {
-    border: 1px solid rgba(71, 85, 105, 0.48);
+    border: 1.5px solid rgba(197, 155, 39, 0.5);
     border-radius: 0.75rem;
     overflow: hidden;
     margin: 1.15rem 0;
-    background: #0b0f19;
-    color: #f8fafc;
-    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.42);
+    background-color: #15191c;
+    background-image: linear-gradient(180deg, #171c21 0%, #101418 100%);
+    color: #f5efe2;
+    box-shadow:
+      0 12px 30px rgba(0, 0, 0, 0.48),
+      inset 0 1px 0 rgba(212, 175, 55, 0.2);
   }
 
   :root[data-theme='light'] .vox-cv-loupe {
-    background: #ffffff;
-    color: #0f172a;
-    border-color: #cbd5e1;
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    background-color: #fcf9f2;
+    background-image: linear-gradient(180deg, #fcf9f2 0%, #f4ecdc 100%);
+    color: #1c140c;
+    border-color: #c59b27;
+    box-shadow:
+      0 6px 18px rgba(28, 20, 12, 0.12),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.92);
   }
 
   .loupe-header {
@@ -134,55 +153,63 @@ const clientConfig = {
     justify-content: space-between;
     gap: 0.75rem;
     flex-wrap: wrap;
-    padding: 0.75rem 0.95rem;
-    background: linear-gradient(180deg, #111726 0%, #0c111d 100%);
-    border-bottom: 1px solid rgba(71, 85, 105, 0.38);
+    padding: 0.7rem 0.95rem;
+    background-color: #1a2026;
+    background-image: linear-gradient(180deg, #1e242b 0%, #14181d 100%);
+    border-bottom: 1.5px solid rgba(184, 142, 40, 0.55);
   }
 
   :root[data-theme='light'] .loupe-header {
-    background: #f8fafc;
-    border-bottom-color: #cbd5e1;
+    background-color: #efe6d5;
+    background-image: linear-gradient(180deg, #f3ece0 0%, #e2d5be 100%);
+    border-bottom: 2px solid #b88e28;
   }
 
   .loupe-kicker {
     display: block;
-    font-size: 0.72rem;
+    font-family: var(--font-display);
+    font-size: 0.7rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: #7dd3fc;
+    letter-spacing: 0.08em;
+    color: #e2be5b;
   }
 
   :root[data-theme='light'] .loupe-kicker {
-    color: #0369a1;
+    color: #5c4014;
   }
 
   .loupe-title {
     margin: 0.15rem 0 0;
-    font-size: 1rem;
+    font-family: var(--font-display);
+    font-size: 0.98rem;
     font-weight: 700;
-    color: #f8fafc;
+    letter-spacing: 0.02em;
+    color: #f5efe2;
   }
 
   :root[data-theme='light'] .loupe-title {
-    color: #0f172a;
+    color: #1c140c;
   }
 
   .loupe-controls {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.32rem;
   }
 
   .loupe-preset-btn {
     height: 28px;
-    padding: 0 0.6rem;
-    font-size: 0.73rem;
+    padding: 0 0.62rem;
+    font-family: var(--font-sans);
+    font-size: 0.72rem;
     font-weight: 600;
-    border-radius: 0.38rem;
-    border: 1px solid rgba(71, 85, 105, 0.55);
-    background: #0f172a;
-    color: #e2e8f0;
+    line-height: 1;
+    box-sizing: border-box;
+    border-radius: 0.36rem;
+    border: 1px solid rgba(197, 155, 39, 0.42);
+    background-color: #15191c;
+    color: #ebe2cf;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -190,31 +217,46 @@ const clientConfig = {
     white-space: nowrap;
   }
 
+  .loupe-preset-btn:hover {
+    border-color: #d4af37;
+    color: #f8ecc2;
+  }
+
   .loupe-preset-btn.active {
-    background: #0369a1;
-    border-color: #38bdf8;
-    color: #ffffff;
+    background-color: #2f2717;
+    background-image: linear-gradient(180deg, #3b3321 0%, #241e12 100%);
+    border: 1.5px solid #d4af37;
+    color: #fef3c7;
   }
 
   :root[data-theme='light'] .loupe-preset-btn {
-    background: #ffffff;
-    border-color: #94a3b8;
-    color: #0f172a;
+    background-color: #fcf9f2;
+    border-color: #b88e28;
+    color: #1c140c;
+  }
+
+  :root[data-theme='light'] .loupe-preset-btn:hover {
+    border-color: #8c6214;
   }
 
   :root[data-theme='light'] .loupe-preset-btn.active {
-    background: #0369a1;
-    border-color: #0369a1;
-    color: #ffffff;
+    background-color: #dfc068;
+    background-image: linear-gradient(180deg, #f8ecc2 0%, #e5c773 48%, #be942a 100%);
+    border: 1.5px solid #8c6214;
+    color: #1c140c;
   }
 
   .loupe-stage {
     position: relative;
     width: 100%;
     aspect-ratio: 16 / 10;
-    background: #0d1117;
+    background-color: #0c0e10;
     overflow: hidden;
     user-select: none;
+  }
+
+  :root[data-theme='light'] .loupe-stage {
+    background-color: #efe6d5;
   }
 
   .loupe-img {
@@ -236,8 +278,8 @@ const clientConfig = {
     bottom: 0;
     left: var(--wipe-pct, 52%);
     width: 2px;
-    background: #fbbf24;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.65);
+    background-color: #d4af37;
+    box-shadow: 0 0 10px rgba(12, 14, 16, 0.72);
     transform: translateX(-1px);
     pointer-events: none;
   }
@@ -247,18 +289,19 @@ const clientConfig = {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     border-radius: 999px;
-    background: #0f172a;
-    color: #fde68a;
-    border: 2px solid #fbbf24;
+    background-color: #dfc068;
+    background-image: radial-gradient(circle at 35% 30%, #faf0cd 0%, #dfc068 55%, #b38922 100%);
+    color: #1c140c;
+    border: 2px solid #8c6214;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.85rem;
-    font-weight: 800;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+    box-shadow:
+      0 4px 12px rgba(0, 0, 0, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.8);
   }
 
   .loupe-slider {
@@ -271,18 +314,25 @@ const clientConfig = {
     cursor: ew-resize;
   }
 
+  .loupe-slider:focus-visible + .loupe-divider .loupe-knob,
+  .loupe-stage:has(.loupe-slider:focus-visible) .loupe-knob {
+    outline: 2px solid #f8ecc2;
+    outline-offset: 2px;
+  }
+
   .loupe-metrics {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.55rem;
-    padding: 0.75rem 0.95rem;
-    border-top: 1px solid rgba(71, 85, 105, 0.38);
-    background: #0e1422;
+    padding: 0.7rem 0.95rem;
+    border-top: 1px solid rgba(197, 155, 39, 0.36);
+    background-color: #121619;
+    font-variant-numeric: tabular-nums;
   }
 
   :root[data-theme='light'] .loupe-metrics {
-    background: #f8fafc;
-    border-top-color: #cbd5e1;
+    background-color: #f5efe2;
+    border-top-color: rgba(184, 134, 11, 0.38);
   }
 
   @media (max-width: 780px) {
@@ -294,67 +344,88 @@ const clientConfig = {
   .loupe-metric-card {
     padding: 0.45rem 0.6rem;
     border-radius: 0.45rem;
-    border: 1px solid rgba(71, 85, 105, 0.38);
-    background: #131b2e;
+    border: 1px solid rgba(197, 155, 39, 0.34);
+    background-color: #171c21;
   }
 
   :root[data-theme='light'] .loupe-metric-card {
-    background: #ffffff;
-    border-color: #cbd5e1;
+    background-color: #fcf9f2;
+    border-color: rgba(184, 134, 11, 0.42);
   }
 
   .loupe-metric-label {
     display: block;
-    font-size: 0.69rem;
-    color: #cbd5e1;
-    margin-bottom: 0.15rem;
+    font-family: var(--font-display);
+    font-size: 0.67rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #d8cbb0;
+    margin-bottom: 0.16rem;
   }
 
   :root[data-theme='light'] .loupe-metric-label {
-    color: #475569;
+    color: #553d22;
   }
 
   .loupe-metric-val {
     font-size: 0.8rem;
-    color: #f8fafc;
+    color: #f5efe2;
   }
 
   :root[data-theme='light'] .loupe-metric-val {
-    color: #0f172a;
+    color: #1c140c;
+  }
+
+  .loupe-inline-code {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    padding: 0.05rem 0.25rem;
+    border-radius: 4px;
+    background-color: #0a0c0d;
+    color: #f8ecc2;
+    border: 1px solid rgba(197, 155, 39, 0.32);
+  }
+
+  :root[data-theme='light'] .loupe-inline-code {
+    background-color: #efe4c8;
+    color: #5c4014;
+    border-color: rgba(140, 98, 20, 0.35);
   }
 
   .loupe-digest {
-    border-top: 1px solid rgba(71, 85, 105, 0.38);
+    border-top: 1px solid rgba(197, 155, 39, 0.36);
     padding: 0.55rem 0.95rem;
-    background: #0b0f19;
+    background-color: #15191c;
   }
 
   :root[data-theme='light'] .loupe-digest {
-    background: #ffffff;
-    border-top-color: #cbd5e1;
+    background-color: #fcf9f2;
+    border-top-color: rgba(184, 134, 11, 0.38);
   }
 
   .loupe-digest-summary {
     cursor: pointer;
     font-size: 0.78rem;
     font-weight: 600;
-    color: #7dd3fc;
+    color: #e2be5b;
   }
 
   :root[data-theme='light'] .loupe-digest-summary {
-    color: #0369a1;
+    color: #7d5f20;
   }
 
   .loupe-digest-pre {
     margin: 0.55rem 0 0.2rem;
     padding: 0.65rem 0.8rem;
     border-radius: 0.45rem;
-    background: #090d16;
-    color: #e2e8f0;
+    background-color: #0a0c0d;
+    color: #f3e5ab;
+    font-family: var(--font-mono);
     font-size: 0.74rem;
     line-height: 1.45;
     overflow-x: auto;
-    border: 1px solid rgba(71, 85, 105, 0.45);
+    border: 1px solid rgba(184, 142, 40, 0.45);
   }
 </style>
 
@@ -369,6 +440,7 @@ const clientConfig = {
       if (!stage || !slider || !beforeImg || !afterImg) return;
 
       const setPct = (pct: number) => {
+        if (!Number.isFinite(pct)) return;
         const clamped = Math.max(0, Math.min(100, pct));
         stage.style.setProperty('--wipe-pct', `${clamped}%`);
         slider.value = String(clamped);
@@ -378,6 +450,7 @@ const clientConfig = {
       };
 
       slider.addEventListener('input', () => setPct(Number(slider.value)));
+      slider.addEventListener('change', () => setPct(Number(slider.value)));
       for (const btn of buttons) {
         btn.addEventListener('click', () => setPct(Number(btn.dataset.loupeSet ?? '52')));
       }
@@ -389,7 +462,10 @@ const clientConfig = {
         return;
       }
 
-      const siteIsLight = () => document.documentElement.getAttribute('data-theme') === 'light';
+      const siteIsLight = () => {
+        const t = document.documentElement.getAttribute('data-theme');
+        return t === 'light' || (t !== 'dark' && !window.matchMedia('(prefers-color-scheme: dark)').matches);
+      };
 
       const syncTheme = () => {
         const isLight = siteIsLight();

@@ -367,7 +367,10 @@ fn select_free(intent: &SelectionIntent, registry: &ModelRegistry) -> Option<Sel
         if want_local {
             matches!(
                 m.provider_type,
-                ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::PopuliMesh
+                ProviderType::Ollama
+                    | ProviderType::VoxLocal
+                    | ProviderType::OmlxLocal
+                    | ProviderType::PopuliMesh
             )
         } else {
             true

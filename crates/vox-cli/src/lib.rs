@@ -752,6 +752,36 @@ pub enum Cli {
         #[arg(long)]
         local: bool,
     },
+    /// Lift a TSX / Svelte 5 / HTML component into canonical VUV v2 `.vox` with compile-time validation.
+    #[command(name = "import-ui")]
+    ImportUi {
+        /// Path to source `.tsx`, `.svelte`, or `.html` file.
+        path: std::path::PathBuf,
+        /// Optional output `.vox` file path (defaults to stdout).
+        #[arg(long, short = 'o')]
+        out: Option<std::path::PathBuf>,
+        /// Override inferred PascalCase component name.
+        #[arg(long)]
+        component_name: Option<String>,
+        /// Exit non-zero if parse, typeck, or VUV v2 validation emits blocking diagnostics.
+        #[arg(long)]
+        check: bool,
+    },
+    /// Extract TypeScript / `.d.ts` / Svelte 5 props and signatures into typed `.vox` `extern` bindings and `.vox.types.json`.
+    #[command(name = "import-types")]
+    ImportTypes {
+        /// Path to `.d.ts`, `.tsx`, `.ts`, `.mjs`, or `.svelte` file.
+        path: std::path::PathBuf,
+        /// Optional output `.vox` file path (defaults to stdout).
+        #[arg(long, short = 'o')]
+        out: Option<std::path::PathBuf>,
+        /// Optional output `.vox.types.json` metadata path.
+        #[arg(long)]
+        json_out: Option<std::path::PathBuf>,
+        /// Override JS/Svelte import specifier recorded on generated `extern` declarations.
+        #[arg(long)]
+        module_spec: Option<String>,
+    },
 }
 
 /// A sink that emits each event as a compact JSON line to stderr.

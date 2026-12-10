@@ -24,6 +24,11 @@ sources:
     weight: 1.0
     optional: false
 
+  # Phase 607 VUV v2 full-stack SFT + examples/forbidden error-to-fix DPO corpus.
+  - path: mens/data/mix_sources/v11_vox_lang_vuv2.jsonl
+    weight: 2.0
+    optional: false
+
   # Verified MIT/Apache teacher RFT & gap-fill completions.
   - path: mens/data/mix_sources/mit_teacher_rft_v94.jsonl
     weight: 1.0

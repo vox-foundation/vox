@@ -131,7 +131,9 @@ impl ModelScorer {
             | ProviderType::DeepSeek
             | ProviderType::SambaNova => score += w.direct_free_bonus,
             ProviderType::GoogleDirect => score += w.google_direct_penalty,
-            ProviderType::Ollama | ProviderType::VoxLocal => score += w.ollama_penalty,
+            ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::OmlxLocal => {
+                score += w.ollama_penalty
+            }
             ProviderType::PopuliMesh => score += w.openrouter_bonus,
             ProviderType::Anthropic | ProviderType::HuggingFaceRouter | ProviderType::Custom(_) => {
                 score += w.openrouter_bonus;

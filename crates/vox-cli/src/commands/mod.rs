@@ -100,6 +100,8 @@ pub use extras::ars;
 pub mod fmt;
 /// Graphify corpus registry and freshness (`vox graphify`).
 pub mod graphify;
+/// Structural UI & TypeScript signature importers (`vox import-ui`, `vox import-types`).
+pub mod import_ui;
 /// `vox info` — package metadata from registry / local Arca store (`vox-package`).
 pub mod info;
 /// `vox init` — scaffold `Vox.toml` / `src/main.vox` / skill markdown.

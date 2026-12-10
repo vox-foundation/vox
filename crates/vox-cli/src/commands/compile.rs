@@ -35,7 +35,7 @@ fn compile_kind_to_target(kind: CompileKind) -> Target {
 fn target_to_rust_app_shell(target: Target) -> RustAppShell {
     match target {
         Target::RustTauri => RustAppShell::TauriApp,
-        Target::RustAxum | Target::Interpreter | Target::TypeScript => {
+        Target::RustAxum | Target::Interpreter | Target::TypeScript | Target::SvelteTs => {
             RustAppShell::AxumLocalServer
         }
     }

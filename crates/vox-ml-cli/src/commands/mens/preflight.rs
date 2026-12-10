@@ -140,6 +140,114 @@ pub fn pre_flight_check(spike_path: &Path) -> Result<PreFlightResult> {
     })
 }
 
+/// Pure host-parameterized helper for [`targets_apple_metal_gpu`] so unit tests are deterministic
+/// on every OS.
+#[must_use]
+pub fn targets_apple_metal_gpu_for_host(device: &str, host_is_macos: bool) -> bool {
+    let normalized = device.trim().to_ascii_lowercase();
+    match normalized.as_str() {
+        "metal" | "mps" => true,
+        "best" | "auto" | "default" | "" => host_is_macos,
+        _ => false,
+    }
+}
+
+/// Returns `true` when the CLI device selector targets Apple Silicon Metal
+/// (`"metal"` / `"mps"` unconditionally, or `"best"` / `"auto"` / `"default"` / `""` on macOS).
+#[must_use]
+pub fn targets_apple_metal_gpu(device: &str) -> bool {
+    targets_apple_metal_gpu_for_host(device, cfg!(target_os = "macos"))
+}
+
+/// Probe the configured `oMLX` endpoint (`VOX_OMLX_BASE_URL` or `127.0.0.1:8000/v1`) and fail
+/// closed if any model is currently loaded on Apple Silicon Metal — or if a reachable server
+/// times out, rejects auth (`401`/`403`), errors (`429`/`5xx`), or emits malformed JSON — before
+/// starting a Candle GPU training or eval job (`OMLX-03`).
+///
+/// Only connection-refused/unreachable (`err.is_connect()`) or HTTP `404` (non-oMLX endpoint with
+/// no `/v1/models` route) is treated as offline `Ok(())`.
+pub async fn preflight_omlx_metal_residency(base_url_override: Option<&str>) -> Result<()> {
+    let base = base_url_override
+        .map(vox_config::normalize_omlx_v1_base)
+        .unwrap_or_else(vox_config::omlx_base_url);
+    let url = format!("{}/models", base.trim_end_matches('/'));
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_millis(800))
+        .build()?;
+    let mut req = client.get(&url);
+    let resolved_key = if cfg!(test) {
+        vox_secrets::resolve_env_only(vox_secrets::SecretId::VoxOmlxApiKey)
+    } else {
+        vox_secrets::resolve_secret(vox_secrets::SecretId::VoxOmlxApiKey)
+    };
+    if let Some(key) = resolved_key
+        .expose()
+        .map(str::trim)
+        .filter(|k| !k.is_empty())
+    {
+        req = req.bearer_auth(key);
+    }
+    let resp = match req.send().await {
+        Ok(r) => r,
+        Err(err) if err.is_timeout() => {
+            anyhow::bail!(
+                "oMLX residency probe at {url} timed out ({err}); failing closed because a busy oMLX server may be actively holding Apple Silicon Metal unified memory"
+            );
+        }
+        Err(err) if err.is_connect() => {
+            return Ok(());
+        }
+        Err(err) => {
+            anyhow::bail!(
+                "oMLX residency probe at {url} failed ({err}); failing closed before Metal GPU allocation"
+            );
+        }
+    };
+    let status = resp.status();
+    if status.as_u16() == 404 {
+        return Ok(());
+    }
+    if !status.is_success() {
+        anyhow::bail!(
+            "oMLX residency probe at {url} returned HTTP {status}; failing closed because active Metal residency could not be verified (check VOX_OMLX_API_KEY or stop oMLX)"
+        );
+    }
+    let body = resp.json::<serde_json::Value>().await.with_context(|| {
+        format!("oMLX residency probe at {url} returned malformed JSON; failing closed")
+    })?;
+    let Some(models) = body
+        .get("data")
+        .or_else(|| body.get("models"))
+        .and_then(serde_json::Value::as_array)
+    else {
+        anyhow::bail!(
+            "oMLX residency probe at {url} returned JSON without a `data` or `models` array; failing closed"
+        );
+    };
+    if !models.is_empty() {
+        let ids: Vec<&str> = models
+            .iter()
+            .filter_map(|m| {
+                m.get("id")
+                    .or_else(|| m.get("name"))
+                    .and_then(serde_json::Value::as_str)
+            })
+            .collect();
+        let label = if ids.is_empty() {
+            "<unnamed>".to_string()
+        } else {
+            ids.join(", ")
+        };
+        anyhow::bail!(
+            "oMLX server at {base} reports {} active model(s) ({label}); stop or unload oMLX before starting Candle Metal GPU training/eval so two Metal processes do not contend for unified memory",
+            models.len()
+        );
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -238,5 +346,135 @@ mod tests {
         let path = dir.path().join("bad.json");
         std::fs::write(&path, "not json at all").unwrap();
         assert!(load_spike_report(&path).is_err());
+    }
+
+    async fn spawn_one_shot_models_server(json_body: &'static str) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind mock omlx");
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            if let Ok((mut stream, _)) = listener.accept().await {
+                let mut buf = [0u8; 1024];
+                let _ = stream.read(&mut buf).await;
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    json_body.len(),
+                    json_body
+                );
+                let _ = stream.write_all(resp.as_bytes()).await;
+            }
+        });
+        format!("http://{addr}/v1")
+    }
+
+    #[tokio::test]
+    async fn omlx_preflight_blocks_when_models_resident() {
+        let base =
+            spawn_one_shot_models_server(r#"{"object":"list","data":[{"id":"qwen3-8b-mlx"}]}"#)
+                .await;
+        let err = preflight_omlx_metal_residency(Some(&base))
+            .await
+            .expect_err("resident oMLX model must block Metal training");
+        let msg = err.to_string();
+        assert!(msg.contains("oMLX"), "got: {msg}");
+        assert!(msg.contains("qwen3-8b-mlx"), "got: {msg}");
+    }
+
+    #[tokio::test]
+    async fn omlx_preflight_allows_when_models_empty() {
+        let base = spawn_one_shot_models_server(r#"{"object":"list","data":[]}"#).await;
+        preflight_omlx_metal_residency(Some(&base))
+            .await
+            .expect("empty oMLX model list should allow Metal training");
+    }
+
+    #[tokio::test]
+    async fn omlx_preflight_allows_when_server_offline() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        drop(listener);
+        let base = format!("http://{addr}/v1");
+        preflight_omlx_metal_residency(Some(&base))
+            .await
+            .expect("offline oMLX server should allow Metal training");
+    }
+
+    async fn spawn_one_shot_status_server(status_line: &'static str, body: &'static str) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind mock omlx");
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            if let Ok((mut stream, _)) = listener.accept().await {
+                let mut buf = [0u8; 1024];
+                let _ = stream.read(&mut buf).await;
+                let resp = format!(
+                    "HTTP/1.1 {status_line}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(resp.as_bytes()).await;
+            }
+        });
+        format!("http://{addr}/v1")
+    }
+
+    #[test]
+    fn targets_apple_metal_gpu_matches_all_metal_and_default_selectors() {
+        for explicit in ["metal", "METAL", " mps ", "MPS"] {
+            assert!(targets_apple_metal_gpu_for_host(explicit, true));
+            assert!(targets_apple_metal_gpu_for_host(explicit, false));
+        }
+        for auto_sel in ["best", "auto", "default", "", "  BEST  "] {
+            assert!(targets_apple_metal_gpu_for_host(auto_sel, true));
+            assert!(!targets_apple_metal_gpu_for_host(auto_sel, false));
+        }
+        for non_metal in ["cpu", "cuda", "cuda:0"] {
+            assert!(!targets_apple_metal_gpu_for_host(non_metal, true));
+            assert!(!targets_apple_metal_gpu_for_host(non_metal, false));
+        }
+    }
+
+    #[tokio::test]
+    async fn omlx_preflight_allows_404_but_fails_closed_on_auth_5xx_malformed_and_timeout() {
+        let not_found = spawn_one_shot_status_server("404 Not Found", "{}").await;
+        preflight_omlx_metal_residency(Some(&not_found))
+            .await
+            .expect("404 means no /v1/models oMLX route is served");
+
+        for (status_line, body) in [
+            ("401 Unauthorized", r#"{"error":"auth required"}"#),
+            ("403 Forbidden", r#"{"error":"forbidden"}"#),
+            ("429 Too Many Requests", r#"{"error":"busy"}"#),
+            ("500 Internal Server Error", r#"{"error":"boom"}"#),
+            ("503 Service Unavailable", r#"{"error":"loading"}"#),
+            ("200 OK", "not-valid-json"),
+            ("200 OK", r#"{"unexpected":"shape"}"#),
+        ] {
+            let url = spawn_one_shot_status_server(status_line, body).await;
+            assert!(
+                preflight_omlx_metal_residency(Some(&url)).await.is_err(),
+                "must fail closed on ({status_line}, {body})"
+            );
+        }
+
+        // Hung TCP server (> 800ms timeout) -> must fail closed (`err.is_timeout()`).
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            if let Ok((mut stream, _)) = listener.accept().await {
+                use tokio::io::AsyncReadExt;
+                let mut buf = [0u8; 512];
+                let _ = stream.read(&mut buf).await;
+                tokio::time::sleep(std::time::Duration::from_millis(1_500)).await;
+            }
+        });
+        let hung_base = format!("http://{addr}/v1");
+        let err = preflight_omlx_metal_residency(Some(&hung_base))
+            .await
+            .expect_err("hung oMLX server must fail closed");
+        assert!(err.to_string().contains("timed out"), "got: {err}");
     }
 }

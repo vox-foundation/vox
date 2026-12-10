@@ -45,6 +45,15 @@ describe('familyKey (mirror of the Rust models::family::family_key)', () => {
     expect(familyKey('deepseek/deepseek-flash')).toBe('deepseek/deepseek-flash');
     expect(familyKey('anthropic/claude-sonnet')).toBe('anthropic/claude-sonnet');
   });
+
+  it('normalizes vendor codename continuities and direct-provider prefixes', () => {
+    expect(familyKey('google/gemini-carbon')).toBe('google/gemini-pro');
+    expect(familyKey('models/gemini-carbon')).toBe('google/gemini-pro');
+    expect(familyKey('google-direct/gemini-carbon')).toBe('google/gemini-pro');
+    expect(familyKey('google/gemini-neon')).toBe('google/gemini-flash');
+    expect(familyKey('openai/gpt-pro')).toBe('openai/gpt-astra');
+    expect(familyKey('~google/gemini-pro-latest')).toBe('google/gemini-pro');
+  });
 });
 
 describe('familyKey over the bootstrap catalog (contract seam)', () => {

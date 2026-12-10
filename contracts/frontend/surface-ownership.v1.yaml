@@ -6,10 +6,47 @@ surfaces:
     path: crates/vox-gui
     status: canonical
     role: Primary user-facing native operator GUI surface for Vox.
-    authoring_track: react-hand-authored
+    authoring_track: vox-vuv-hybrid
+    vuv_hybrid_surfaces:
+      - id: policies
+        component_name: PoliciesVuvDeck
+        vox_source: crates/vox-gui/vox_src/PoliciesView.vox
+        generated_tsx: crates/vox-gui/ui/src/generated/vuv/PoliciesVuvDeck.tsx
+        host_tsx: crates/vox-gui/ui/src/components/surfaces/Policies/PoliciesView.tsx
+      - id: approvals
+        component_name: ApprovalsVuvDeck
+        vox_source: crates/vox-gui/vox_src/ApprovalsView.vox
+        generated_tsx: crates/vox-gui/ui/src/generated/vuv/ApprovalsVuvDeck.tsx
+        host_tsx: crates/vox-gui/ui/src/components/surfaces/Approvals/ApprovalsView.tsx
+      - id: models
+        component_name: ModelsVuvDeck
+        vox_source: crates/vox-gui/vox_src/ModelsView.vox
+        generated_tsx: crates/vox-gui/ui/src/generated/vuv/ModelsVuvDeck.tsx
+        host_tsx: crates/vox-gui/ui/src/components/surfaces/Models/ModelsView.tsx
+      - id: skills
+        component_name: SkillsPluginsVuvDeck
+        vox_source: crates/vox-gui/vox_src/SkillsPluginsView.vox
+        generated_tsx: crates/vox-gui/ui/src/generated/vuv/SkillsPluginsVuvDeck.tsx
+        host_tsx: crates/vox-gui/ui/src/components/surfaces/SkillsPlugins/SkillsPluginsView.tsx
+      - id: catalog
+        component_name: CommandCatalogVuvDeck
+        vox_source: crates/vox-gui/vox_src/CommandCatalogForm.vox
+        generated_tsx: crates/vox-gui/ui/src/generated/vuv/CommandCatalogVuvDeck.tsx
+        host_tsx: crates/vox-gui/ui/src/components/CommandCatalogForm.tsx
+      - id: harness-health
+        component_name: HarnessHealthVuvDeck
+        vox_source: crates/vox-gui/vox_src/HarnessHealthView.vox
+        generated_tsx: crates/vox-gui/ui/src/generated/vuv/HarnessHealthVuvDeck.tsx
+        host_tsx: crates/vox-gui/ui/src/components/surfaces/HarnessHealth/HarnessHealthView.tsx
+      - id: gsd
+        component_name: GsdStudioVuvDeck
+        vox_source: crates/vox-gui/vox_src/GsdStudioView.vox
+        generated_tsx: crates/vox-gui/ui/src/generated/vuv/GsdStudioVuvDeck.tsx
+        host_tsx: crates/vox-gui/ui/src/components/surfaces/Gsd/GsdStudioView.tsx
     source_of_truth:
       - crates/vox-gui/src/main.rs
       - crates/vox-gui/ui/src/App.tsx
+      - crates/vox-gui/vox_src
       - docs/src/architecture/vox-gui-capability-audit-2026.md
     ownership:
       team: platform-gui
@@ -20,7 +57,7 @@ surfaces:
       - Browser surface (preview iframe + agent CDP live view) lives in ui/src/components/surfaces/Browser/; backend in src/commands/browser.rs.
       - "GUI-02 audit (2026-09-22): all crates/vox-gui/src Rust command-catalog consumers (catalog.rs, action_manifest.rs, discovery.rs) call vox_cli::command_catalog::build_catalog() live; the only crates/vox-gui/ui/src consumer routes through the get_command_catalog Tauri invoke (transport.ts); zero hardcoded command definitions exist in ui/src. No orphaned or duplicated command surface found."
       - "GUI-02 exemption: crates/vox-gui/src/commands/coderabbit.rs's sidecar_path_tests validates against contracts/operations/catalog.v1.yaml, not build_catalog(), because coderabbit is not a default vox-cli feature and vox-gui links vox-cli with default features only — the compiled clap catalog would never contain those paths. Test-only assertion about a sidecar subprocess, not a UI-side command declaration; does not violate ADR-045 rule 1."
-      - "authoring_track invariant (2026-09-22): zero .vox source files exist under crates/vox-gui/ui/src; any .vox-derived component appearing there would cross the react-hand-authored boundary. crates/vox-gui/.vox is a directory, not a source file — checks must be scoped to ui/src."
+      - "authoring_track invariant (v11.0 AXIS-01): canonical .vox VUV v2 sources live under crates/vox-gui/vox_src/*.vox and project deterministically into crates/vox-gui/ui/src/generated/vuv/*.tsx, enforced byte-for-byte by `vox ci gui-vuv-sync --check`."
 
   - id: vox-dashboard
     path: crates/vox-gui

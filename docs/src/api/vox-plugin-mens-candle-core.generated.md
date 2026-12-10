@@ -101,6 +101,7 @@ code moved verbatim.
 | `inference_device` | — |
 | `manifest` | — |
 | `merge` | — |
+| `mlx_export` | — |
 | `model_card` | — |
 | `operator_messages` | — |
 | `qk_norm` | — |

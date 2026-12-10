@@ -489,6 +489,23 @@ policies:
   default_enabled: true
   protected: false
   origin: builtin
+- id: audit-check/gui-vuv-sync
+  domain: audit-check
+  title: gui-vuv-sync
+  group: Audit checks / arch
+  description: vox ci gui-vuv-sync --check (enforce VoxAxis .vox VUV v2 <-> TSX deterministic parity)
+  severity: error
+  blocking: true
+  runs_on:
+  - pre-push
+  - ci
+  source:
+    kind: command
+    ref: contracts/ci/check-targets.v1.yaml#gui-vuv-sync
+    detail: cargo run -q -p vox-cli -- ci gui-vuv-sync --check
+  default_enabled: true
+  protected: false
+  origin: builtin
 - id: audit-check/line-endings
   domain: audit-check
   title: line-endings
@@ -634,6 +651,23 @@ policies:
     kind: command
     ref: contracts/ci/check-targets.v1.yaml#spoke-check
     detail: cargo run -q -p vox-cli -- ci spoke-check
+  default_enabled: true
+  protected: false
+  origin: builtin
+- id: audit-check/spoke-policy-guard
+  domain: audit-check
+  title: spoke-policy-guard
+  group: Audit checks / arch
+  description: vox ci spoke-policy-guard (enforce contracts/mens/spoke-scope-policy.v1.yaml boundaries)
+  severity: error
+  blocking: true
+  runs_on:
+  - pre-push
+  - ci
+  source:
+    kind: command
+    ref: contracts/ci/check-targets.v1.yaml#spoke-policy-guard
+    detail: cargo run -q -p vox-cli -- ci spoke-policy-guard
   default_enabled: true
   protected: false
   origin: builtin
@@ -2080,6 +2114,22 @@ policies:
   default_enabled: true
   protected: false
   origin: builtin
+- id: ci-gate/ci.gui-vuv-sync
+  domain: ci-gate
+  title: Ci Gui-vuv-sync
+  group: CI Gates / gui
+  description: CLI operation `vox ci gui-vuv-sync`
+  severity: error
+  blocking: true
+  runs_on:
+  - ci
+  source:
+    kind: command
+    ref: contracts/operations/catalog.v1.yaml#ci.gui-vuv-sync
+    detail: vox ci gui-vuv-sync
+  default_enabled: true
+  protected: false
+  origin: builtin
 - id: ci-gate/ci.harness-trust-guard
   domain: ci-gate
   title: Ci Harness-trust-guard
@@ -3277,6 +3327,22 @@ policies:
     kind: command
     ref: contracts/operations/catalog.v1.yaml#ci.spoke-check
     detail: vox ci spoke-check
+  default_enabled: true
+  protected: false
+  origin: builtin
+- id: ci-gate/ci.spoke-policy-guard
+  domain: ci-gate
+  title: Ci Spoke-policy-guard
+  group: CI Gates / spoke
+  description: CLI operation `vox ci spoke-policy-guard`
+  severity: error
+  blocking: true
+  runs_on:
+  - ci
+  source:
+    kind: command
+    ref: contracts/operations/catalog.v1.yaml#ci.spoke-policy-guard
+    detail: vox ci spoke-policy-guard
   default_enabled: true
   protected: false
   origin: builtin

@@ -89,6 +89,10 @@ pub mod size_select;
 // on `domain_profiles` above. Consumed by `vox ci spoke-check`.
 #[cfg(feature = "mens")]
 pub mod spoke_validate;
+// `mens`: pure YAML contract guard enforcing `contracts/mens/spoke-scope-policy.v1.yaml`.
+// Consumed by `vox ci spoke-policy-guard`.
+#[cfg(feature = "mens")]
+pub mod spoke_policy_guard;
 #[cfg(any(feature = "mens-train", feature = "mens-cloud"))]
 pub mod train_backend;
 #[cfg(feature = "mens-train")]

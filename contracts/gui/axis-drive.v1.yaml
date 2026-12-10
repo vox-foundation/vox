@@ -24,6 +24,8 @@ set_keys:
   dry_run: { type: bool }
   allow_duplicate: { type: bool }
   mode: { type: enum, values: [plan, act, verify] }
+  cv_mode: { type: enum, values: [off, auto, dom, vlm, deep_audit] }
+  cv_max_passes: { type: integer, min: 0, max: 5 }
   context_files: { type: string_list }
   refresh_catalog: { type: bool, action: true }
 errors:

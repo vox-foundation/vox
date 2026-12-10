@@ -1,0 +1,7 @@
+// expect-error: vox/vuv/unbounded-skeleton
+component Bad() {
+    state n: int = 0
+    view: panel() {
+        skeleton(h="24px")
+    }
+}

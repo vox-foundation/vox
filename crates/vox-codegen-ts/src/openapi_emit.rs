@@ -456,6 +456,10 @@ mod tests {
                 }],
                 response: WireType::Array(Box::new(WireType::Ref("User".into()))),
                 is_pure: true,
+                invalidates: vec![],
+                optimistic_fn: None,
+                is_live: false,
+                cache_policy: None,
             }],
         };
         let v = parse(&emit_from_contract(&ir, "demo", "0.1.0", false));
@@ -487,6 +491,10 @@ mod tests {
                 params: vec![],
                 response: WireType::String,
                 is_pure: true,
+                invalidates: vec![],
+                optimistic_fn: None,
+                is_live: false,
+                cache_policy: None,
             }],
         };
         let v = parse(&emit_from_contract(&ir, "demo", "0.1.0", false));
@@ -515,6 +523,10 @@ mod tests {
                 params: vec![],
                 response: WireType::String,
                 is_pure: true,
+                invalidates: vec![],
+                optimistic_fn: None,
+                is_live: false,
+                cache_policy: None,
             }],
         };
         let v = parse(&emit_from_contract(&ir, "demo", "0.1.0", false));
@@ -552,6 +564,10 @@ mod tests {
                 }],
                 response: WireType::Ref("User".into()),
                 is_pure: false,
+                invalidates: vec![],
+                optimistic_fn: None,
+                is_live: false,
+                cache_policy: None,
             }],
         };
         let v = parse(&emit_from_contract(&ir, "demo", "0.1.0", false));

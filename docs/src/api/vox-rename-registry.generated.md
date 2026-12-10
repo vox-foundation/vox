@@ -62,8 +62,8 @@ graph {
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
-| `fn` | `primitive_tags::is_primitive` | `pub fn is_primitive(tag: &str) -> bool` | [`crates/vox-rename-registry/src/primitive_tags.rs#L29-L31`](../../../crates/vox-rename-registry/src/primitive_tags.rs#L29-L31) | — |
-| `fn` | `primitive_tags::all_primitives` | `pub fn all_primitives() -> &'static [&'static str]` | [`crates/vox-rename-registry/src/primitive_tags.rs#L34-L36`](../../../crates/vox-rename-registry/src/primitive_tags.rs#L34-L36) | — |
+| `fn` | `primitive_tags::is_primitive` | `pub fn is_primitive(tag: &str) -> bool` | [`crates/vox-rename-registry/src/primitive_tags.rs#L62-L64`](../../../crates/vox-rename-registry/src/primitive_tags.rs#L62-L64) | — |
+| `fn` | `primitive_tags::all_primitives` | `pub fn all_primitives() -> &'static [&'static str]` | [`crates/vox-rename-registry/src/primitive_tags.rs#L67-L69`](../../../crates/vox-rename-registry/src/primitive_tags.rs#L67-L69) | — |
 | `enum` | `renames::RenameKind` | `pub enum RenameKind` | [`crates/vox-rename-registry/src/renames.rs#L15-L21`](../../../crates/vox-rename-registry/src/renames.rs#L15-L21) | — |
 | `struct` | `renames::RenameEntry` | `pub struct RenameEntry` | [`crates/vox-rename-registry/src/renames.rs#L24-L31`](../../../crates/vox-rename-registry/src/renames.rs#L24-L31) | — |
 | `struct` | `renames::RenameRegistry` | `pub struct RenameRegistry` | [`crates/vox-rename-registry/src/renames.rs#L41-L43`](../../../crates/vox-rename-registry/src/renames.rs#L41-L43) | — |

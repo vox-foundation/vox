@@ -41,7 +41,6 @@ import {
 import { PopoverAnchor, PopoverContent, PopoverRoot, PopoverTrigger } from '../../ui/Popover';
 import { RadioGroup, RadioGroupItem } from '../../ui/RadioGroup';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '../../ui/Resizable';
-import { RomanRotaryKnob } from '../../ui/RomanRotaryKnob';
 import { ScrollArea, ScrollBar } from '../../ui/ScrollArea';
 import {
   Select,
@@ -261,19 +260,23 @@ export function WorkbenchPrimitivesPilotCard() {
               </label>
             </div>
 
-            <div className="flex items-center justify-around rounded-lg border border-border-subtle bg-bg-elevated p-2.5">
-              <RomanRotaryKnob
-                ariaLabel="Chronometer gain"
-                label="Gain"
-                value={gain}
-                defaultValue={64}
-                min={0}
-                max={100}
-                step={1}
-                detents={snapGrid ? [0, 25, 50, 64, 75, 100] : undefined}
-                formatValue={(v) => `${v}%`}
-                onValueChange={setGain}
-              />
+            <div className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-bg-elevated p-2.5">
+              <div className="w-full space-y-1">
+                <div className="flex items-center justify-between font-display text-[10px] tracking-wider text-text-muted uppercase">
+                  <span>Gain</span>
+                  <span className="font-mono text-text-primary tabular-nums">{gain}%</span>
+                </div>
+                <Slider
+                  ariaLabel="Chronometer gain"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={[gain]}
+                  onValueChange={([v]) => {
+                    if (v !== undefined) setGain(v);
+                  }}
+                />
+              </div>
               <div className="w-28 space-y-1.5">
                 <div className="font-display text-[10px] tracking-wider text-text-muted uppercase">
                   Scrim Blur ({blurScale}%)

@@ -80,7 +80,7 @@
       {
         "id": "compiler",
         "label": "Compiler",
-        "cli": 30,
+        "cli": 31,
         "mcp": 11,
         "surfaces": 0
       },
@@ -115,14 +115,14 @@
       {
         "id": "secrets",
         "label": "Secrets",
-        "cli": 23,
+        "cli": 20,
         "mcp": 0,
         "surfaces": 1
       },
       {
         "id": "gui",
         "label": "GUI",
-        "cli": 15,
+        "cli": 16,
         "mcp": 9,
         "surfaces": 13
       },
@@ -136,7 +136,7 @@
       {
         "id": "ci",
         "label": "CI & governance",
-        "cli": 236,
+        "cli": 239,
         "mcp": 0,
         "surfaces": 1
       },
@@ -192,7 +192,7 @@
       {
         "id": "platform",
         "label": "Platform (other)",
-        "cli": 59,
+        "cli": 54,
         "mcp": 128,
         "surfaces": 3
       }

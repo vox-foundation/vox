@@ -29,6 +29,7 @@ describe('discoverAllGuiSurfacesAndPanels (CV-AUTO-DISCOVER-01)', () => {
     for (const entry of manifest.surfaces) {
       expect(entry.parentDomain.length).toBeGreaterThan(0);
       expect(entry.childTab.length).toBeGreaterThan(0);
+      expect(entry.isDockableInChat).toBe(true);
     }
   });
 });

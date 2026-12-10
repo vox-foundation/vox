@@ -20,10 +20,10 @@ import { VerificationFunnelFooter } from './VerificationFunnelFooter';
 import { LudusSandbox } from '../../gamify/LudusSandbox';
 import { EmbeddedSurfaceProvider } from '../../dashboard/EmbeddedSurfaceContext';
 import type { HarnessTierId } from './riverTypes';
-import { RomanTooltip, RomanMedallion } from '../../ui/RomanTooltip';
+import { RomanTooltip } from '../../ui/RomanTooltip';
+import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
 import { VoxSelect } from '../../ui/Select';
 import { Icon } from '../../ui/Icons';
-import { DiegeticFxStage } from '../../fx/DiegeticFxStage';
 
 type RiverTimeWindow = '15m' | '1h' | '24h' | 'session';
 
@@ -100,6 +100,8 @@ export function HarnessRiverPanel({
   }));
   const [aqueductReceipt, setAqueductReceipt] = useState<string | null>(null);
   const [aqueductYieldXp, setAqueductYieldXp] = useState<number>(250);
+  const plateImgRef = useRef<HTMLImageElement | null>(null);
+  const [plateLoaded, setPlateLoaded] = useState<boolean>(false);
 
   useEffect(() => subscribeControlState(setBusControl), []);
   useEffect(() => subscribeModelOverride(setBusModelOverride), []);
@@ -221,6 +223,47 @@ export function HarnessRiverPanel({
     ],
   );
 
+  const [isDarkTheme, setIsDarkTheme] = useState<boolean>(() => {
+    if (typeof document === 'undefined') return false;
+    const t = document.documentElement.getAttribute('data-theme');
+    return t === 'void' || t === 'slate' || t === 'high-contrast';
+  });
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const sync = () => {
+      const t = document.documentElement.getAttribute('data-theme');
+      setIsDarkTheme(t === 'void' || t === 'slate' || t === 'high-contrast');
+    };
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => obs.disconnect();
+  }, []);
+
+  const aqueductPlateUrl = `/assets/romanesque/v104-aqueduct-castellum-${isDarkTheme ? 'slate' : 'carrara'}.webp`;
+
+  useEffect(() => {
+    if (typeof Image === 'undefined') return;
+    let cancelled = false;
+    const img = new Image();
+    img.src = aqueductPlateUrl;
+    img.onload = () => {
+      if (cancelled) return;
+      plateImgRef.current = img;
+      setPlateLoaded(true);
+    };
+    if (img.complete && img.naturalWidth > 0) {
+      plateImgRef.current = img;
+      setPlateLoaded(true);
+    } else if (!plateImgRef.current) {
+      setPlateLoaded(false);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [aqueductPlateUrl]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -281,24 +324,50 @@ export function HarnessRiverPanel({
       if (typeof ctx!.setTransform === 'function') {
         ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
+      const tStart = performance.now();
       const phaseSec = (nowMs - startMs) / 1000;
-      renderRiverFrame(ctx!, cssW, cssH, snapshot, phaseSec);
+      renderRiverFrame(ctx!, cssW, cssH, snapshot, phaseSec, {
+        plateImg: plateImgRef.current,
+        isDarkTheme,
+        sluiceGates,
+        suppressCanvasBanner: true,
+      });
+      (globalThis as { __VOX_HARNESS_LAST_RENDER_MS__?: number }).__VOX_HARNESS_LAST_RENDER_MS__ =
+        Number((performance.now() - tStart).toFixed(2));
 
       if (!prefersReducedMotion) {
         animId = requestAnimationFrame(draw);
       }
     };
 
-    renderRiverFrame(ctx, cachedW, cachedH, snapshot, 0);
+    const onScrub = () => {
+      const dpr = typeof window !== 'undefined' ? Math.min(2, Math.max(1, window.devicePixelRatio || 1)) : 1;
+      ctx!.setTransform?.(dpr, 0, 0, dpr, 0, 0);
+      renderRiverFrame(ctx!, cachedW, cachedH, snapshot, 0, {
+        plateImg: plateImgRef.current,
+        isDarkTheme,
+        sluiceGates,
+        suppressCanvasBanner: true,
+      });
+    };
+    window.addEventListener('vox-loop-scrub', onScrub);
+
+    renderRiverFrame(ctx, cachedW, cachedH, snapshot, 0, {
+      plateImg: plateImgRef.current,
+      isDarkTheme,
+      sluiceGates,
+      suppressCanvasBanner: true,
+    });
     if (!prefersReducedMotion) {
       animId = requestAnimationFrame(draw);
     }
 
     return () => {
       if (animId) cancelAnimationFrame(animId);
+      window.removeEventListener('vox-loop-scrub', onScrub);
       if (ro) ro.disconnect();
     };
-  }, [snapshot]);
+  }, [snapshot, isDarkTheme, sluiceGates, plateLoaded]);
 
   const canNavigateTier = Boolean(onOpenRouting || onFocusComposer);
   const handleSelectTier = (_tierId: HarnessTierId) => {
@@ -406,43 +475,22 @@ export function HarnessRiverPanel({
       className="flex flex-col gap-1.5 text-text-primary"
       aria-label="Axis Autonomous Harness River"
     >
-      {/* Plate 2 Theme-Aware Romanesque Frieze Header */}
-      <div
-        data-roman-frieze="true"
-        data-roman-frieze-relief="true"
-        data-frieze-domain="fabrica"
-        className="vox-roman-frieze-banner vox-animate-marble-sheen relative overflow-hidden rounded-xl border-2 border-[#C59B27] px-3.5 py-1.5"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <RomanMedallion active size="sm">
-              <Icon.aqueductArch className="size-3.5 text-[#FFF8E7]" />
-            </RomanMedallion>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="inline-block size-2 rounded-full bg-brass animate-pulse" />
-                <h3 className="font-display text-xs font-bold uppercase tracking-widest text-text-primary">
-                  EXECUTION PIPELINE CASCADE · LIVE TASK STREAM
-                </h3>
-              </div>
-              <p className="font-serif text-[11px] font-medium text-text-secondary">
-                Wired to Loquela composer · 3-Tier Cascade
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {/* Quick-Jump Actions */}
+      <RomanSurfaceHeader
+        domainTag="FABRICA"
+        title="Execution Pipeline Cascade"
+        headingLevel={2}
+        actions={
+          <div className="flex flex-wrap items-center gap-1">
             {[
               {
                 key: 'tasks',
-                label: 'Operations Hub',
+                label: 'Operations',
                 purpose: 'Jump to the tasks operations queue to monitor active turns, hopper jobs, and agents.',
                 hint: 'Open Tasks Queue',
               },
               {
                 key: 'mens',
-                label: 'MENS Studio',
+                label: 'MENS',
                 purpose: 'Jump to MENS Studio to inspect five-spoke datasets, adapter checkpoints, and benchmark rankings.',
                 hint: 'Open MENS Studio',
               },
@@ -460,7 +508,7 @@ export function HarnessRiverPanel({
               },
               {
                 key: 'harness-health',
-                label: 'Harness Health',
+                label: 'Health',
                 purpose: 'Jump to Harness Health to inspect live evaluation runs and regression flags.',
                 hint: 'Open Harness Health',
               },
@@ -475,25 +523,24 @@ export function HarnessRiverPanel({
                   type="button"
                   data-testid={`harness-jump-${item.key}`}
                   onClick={() => handleJump(item.key)}
-                  className="flex items-center gap-1 rounded-lg border border-[#D4AF37]/40 bg-bg-elevated px-2 py-1 font-mono text-[11px] font-semibold text-text-primary hover:border-[#D4AF37] transition"
+                  className="inline-flex h-6 items-center gap-1 rounded-md border border-border-subtle bg-bg-elevated px-2 font-display text-[11px] font-semibold text-text-primary hover:border-accent-default transition"
                 >
                   <span>{item.label}</span>
-                  <Icon.externalLink className="size-3 shrink-0" aria-hidden="true" />
+                  <Icon.externalLink className="size-2.5 shrink-0" aria-hidden="true" />
                 </button>
               </RomanTooltip>
             ))}
 
-            {/* Harness Mode Switchers */}
             {gamifyEnabled && (
               <div
                 role="group"
                 aria-label="Harness visualization mode"
-                className="flex items-center rounded-lg border border-border-subtle bg-bg-surface p-0.5"
+                className="flex items-center rounded-md border border-border-subtle bg-bg-surface p-0.5"
               >
                 {(
                   [
                     { id: 'river', label: 'River', compactLabel: 'River' },
-                    { id: 'urbs', label: 'Urbs Civilization', compactLabel: 'Urbs' },
+                    { id: 'urbs', label: 'Urbs', compactLabel: 'Urbs' },
                     { id: 'split', label: 'Split', compactLabel: 'Split' },
                   ] as const
                 ).map((m) => (
@@ -508,14 +555,13 @@ export function HarnessRiverPanel({
                       data-testid={`harness-mode-${m.id}`}
                       aria-pressed={viewMode === m.id}
                       onClick={() => setViewMode(m.id)}
-                      className={`rounded-lg px-2 py-0.5 font-mono text-[11px] font-semibold transition ${
+                      className={`rounded-md px-2 py-0.5 font-display text-[11px] font-semibold transition ${
                         viewMode === m.id
-                          ? 'border border-[#D4AF37] bg-bg-elevated text-text-primary'
+                          ? 'border border-accent-default bg-bg-elevated text-text-primary'
                           : 'text-text-secondary hover:text-text-primary'
                       }`}
                     >
-                      <span className="hidden sm:inline">{m.label}</span>
-                      <span className="sm:hidden">{m.compactLabel}</span>
+                      <span>{m.label}</span>
                     </button>
                   </RomanTooltip>
                 ))}
@@ -531,9 +577,9 @@ export function HarnessRiverPanel({
                 <button
                   type="button"
                   onClick={onOpenRouting}
-                  className="rounded-lg border border-border-subtle bg-bg-elevated px-2 py-1 font-mono text-[11px] font-semibold text-brass hover:border-[#D4AF37] transition"
+                  className="rounded-md border border-border-subtle bg-bg-elevated px-2 py-0.5 font-display text-[11px] font-semibold text-brass hover:border-accent-default transition"
                 >
-                  Routing &amp; Tiers
+                  Routing
                 </button>
               </RomanTooltip>
             )}
@@ -547,15 +593,15 @@ export function HarnessRiverPanel({
                 <button
                   type="button"
                   onClick={onFocusComposer}
-                  className="rounded-lg border border-border-subtle bg-bg-elevated px-2 py-1 font-mono text-[11px] text-text-secondary hover:border-[#D4AF37] transition"
+                  className="rounded-md border border-border-subtle bg-bg-elevated px-2 py-0.5 font-display text-[11px] text-text-secondary hover:border-accent-default transition"
                 >
-                  Focus composer
+                  Composer
                 </button>
               </RomanTooltip>
             )}
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* Zone A: Top Telemetry Waveform & 3-Tier Model Assignment Strip */}
       <WaveformTierStrip
@@ -567,14 +613,10 @@ export function HarnessRiverPanel({
       {/* Zone B: Center Alluvial Particle Bundle / Urbs Civilization with Uncropped 3-Tier Aqueduct Panorama */}
       <div className={viewMode === 'split' ? 'grid grid-cols-1 gap-2 lg:grid-cols-2' : 'block'}>
         {viewMode !== 'urbs' && (
-          <div className="relative overflow-hidden rounded-xl border-2 border-[#C59B27]/75 bg-bg-surface shadow-[0_10px_28px_rgba(28,20,12,0.28)]">
-            {/* Phase 384 Uncropped 3-Tier Romanesque Aqueduct & Castellum Divisorium Sluice Cascade Panorama */}
+          <div className="relative overflow-hidden rounded-xl border border-border-strong bg-bg-surface shadow-lg">
+            {/* Aurora Hills / Polychrome Castellum Divisorium Sluice Cascade Panorama */}
             <div
-              className="absolute inset-0 pointer-events-none opacity-98 bg-center bg-[length:100%_100%]"
-              style={{ backgroundImage: `url('/assets/romanesque/aqueduct-sluice-cascade-bg.jpg')` }}
-            />
-            <div
-              className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-brass/50 bg-overlay-solid/95 px-3 py-1 font-display text-[11px] uppercase tracking-wider text-text-primary"
+              className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-overlay-solid/95 px-3 py-1 font-display text-[11px] uppercase tracking-wider text-text-primary"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="vox-roman-accent font-bold">AQUAE CAPUT · 8-SPOKE ARCHES</span>
@@ -623,13 +665,19 @@ export function HarnessRiverPanel({
                 </RomanTooltip>
               </div>
             </div>
-            <div className={condensed ? 'relative z-10 h-[170px] w-full' : 'relative z-10 h-[210px] xl:h-[250px] w-full'}>
-              <DiegeticFxStage
-                preset="river-cascade"
-                activeBoost={interceptorArmed ? 1.3 : 0.75}
-                intensity={1.15}
-                testId="harness-river-fx-stage"
-              />
+            <div
+              data-diegetic-scene="true"
+              className={condensed ? 'relative z-10 h-[170px] w-full overflow-hidden' : 'relative z-10 h-[220px] xl:h-[260px] w-full overflow-hidden'}
+              style={
+                plateLoaded
+                  ? undefined
+                  : {
+                      backgroundImage: `url('${aqueductPlateUrl}')`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center',
+                    }
+              }
+            >
               <canvas
                 ref={canvasRef}
                 data-testid="harness-river-canvas"
@@ -638,10 +686,10 @@ export function HarnessRiverPanel({
               />
             </div>
 
-            {/* Phase 365: Interactive Aqueduct Sluice Gates & Developer Orchestrator Command Desk (Concept Art Plate 2) */}
             <div
               data-testid="aqueduct-developer-control-bar"
-              className="vox-marble-tablet relative z-10 flex flex-wrap items-center justify-between gap-1.5 border-t-2 border-brass/70 bg-overlay-solid px-3 py-1 text-text-primary"
+              data-diegetic-plinth-ledger="true"
+              className="relative z-10 flex flex-wrap items-center justify-between gap-1.5 border-t border-border-subtle bg-bg-surface/96 px-3 py-1 text-text-primary"
             >
               {/* 4 Interactive Brass Sluice Gates (Clausurae I–IV) */}
               <div data-testid="aqueduct-sluice-gates" className="flex flex-wrap items-center gap-1">

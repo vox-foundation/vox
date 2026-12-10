@@ -91,8 +91,10 @@ impl LayerTier {
     pub fn default_for_primitive(name: &str) -> Self {
         match name {
             // PascalCase semantic primitives (future GA-19 surface).
-            "Tooltip" | "Menu" | "ComboboxList" | "PopoverContent" => LayerTier::Popover,
-            "Dialog" | "AlertDialog" | "ConfirmDialog" | "Modal" => LayerTier::Modal,
+            "Tooltip" | "Menu" | "ComboboxList" | "PopoverContent" | "Popover" | "DropdownMenu"
+            | "popover" | "dropdown_menu" => LayerTier::Popover,
+            "Dialog" | "AlertDialog" | "ConfirmDialog" | "Modal" | "Sheet" | "CommandPalette"
+            | "dialog" | "sheet" | "command_palette" => LayerTier::Modal,
             "Toast" | "Snackbar" | "Banner" => LayerTier::Toast,
             "AppShell" | "NavRail" | "StatusBar" | "TabStrip" => LayerTier::Chrome,
             "Wallpaper" | "Backdrop" => LayerTier::Background,

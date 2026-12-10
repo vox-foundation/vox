@@ -60,11 +60,19 @@ pub struct AppHttpRouteContract {
     pub return_type: Option<String>,
 }
 
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppServerFnContract {
     pub name: String,
     pub route_path: String,
     pub signature: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_live: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_policy: Option<crate::contract_ir::ContractCachePolicy>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -73,6 +81,10 @@ pub struct AppMutationContract {
     pub route_path: String,
     pub signature: String,
     pub wraps_db_transaction: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub invalidates: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub optimistic_fn: Option<String>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppServerConfigContract {
@@ -128,6 +140,8 @@ pub fn project_app_contract(module: &HirModule) -> AppContractModule {
                     name: ep.name.clone(),
                     route_path: ep.path.clone(),
                     signature,
+                    is_live: ep.is_live,
+                    cache_policy: ep.cache_policy.clone(),
                 });
             }
             ContractEndpointKind::Query => {
@@ -135,6 +149,8 @@ pub fn project_app_contract(module: &HirModule) -> AppContractModule {
                     name: ep.name.clone(),
                     route_path: ep.path.clone(),
                     signature,
+                    is_live: ep.is_live,
+                    cache_policy: ep.cache_policy.clone(),
                 });
             }
             ContractEndpointKind::Mutation => {
@@ -143,6 +159,8 @@ pub fn project_app_contract(module: &HirModule) -> AppContractModule {
                     route_path: ep.path.clone(),
                     signature,
                     wraps_db_transaction,
+                    invalidates: ep.invalidates.clone(),
+                    optimistic_fn: ep.optimistic_fn.clone(),
                 });
             }
         }

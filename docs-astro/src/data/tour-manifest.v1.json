@@ -1,8 +1,9 @@
 {
   "schema_version": 1,
-  "generated_by": "crates/vox-gui/ui/e2e/review/frontpage-tour-capture.spec.ts",
-  "gui_source_sha256": "b340ec9d5ba96ca77da9346ac1ec9b794b8b872ce230cfaac98d14cab4a9b517",
-  "gui_source_file_count": 908,
+  "generated_by": "docs-astro/scripts/encode-axis-tour.mjs",
+  "captured_at": "2026-12-09T12:18:53.759Z",
+  "gui_source_blake3": "c43ad6cef942e98c18e13f7e102b29a1f80de1970c69a36661d1e9306ab1c5db",
+  "gui_source_file_count": 1004,
   "surface_registry_total": 33,
   "vuv_self_hosted_surfaces": [
     "gsd",
@@ -13,11 +14,12 @@
     "harness-health",
     "models"
   ],
+  "vuv_self_hosted_count": 7,
   "cv_summary": {
-    "capture_count": 48,
-    "passing_capture_count": 48,
-    "mean_vlm_overall_score": 0.968,
-    "min_vlm_overall_score": 0.9481,
+    "capture_count": 32,
+    "passing_capture_count": 32,
+    "mean_vlm_overall_score": 0.93,
+    "min_vlm_overall_score": 0.8986,
     "total_axe_violations": 0,
     "total_outer_overflow_px": 0
   },
@@ -25,12 +27,576 @@
     "urbs-civilization",
     "urbs-imperium-inspector",
     "chat-multidock",
-    "gsd",
     "harness",
     "research",
     "memory",
     "doc-reader",
     "publications",
-    "theme"
-  ]
+    "mens",
+    "gsd"
+  ],
+  "extra_slides": [
+    "theme",
+    "models",
+    "harness-health",
+    "vox-search",
+    "discovery",
+    "scientia"
+  ],
+  "assets": {
+    "docs/src/assets/axis/axis_hero_tour.webp": {
+      "blake3": "82c9250f6bc590965ff5e910d978a19997962d9c948c8d773a0d02adc9c84563",
+      "bytes": 360292,
+      "width": 1280,
+      "height": 800,
+      "frames": 5,
+      "delay_ms": 6800
+    },
+    "docs/src/assets/axis/chat-multidock.webp": {
+      "blake3": "5d5d0f59ba17d3150df486e6f0143bc02c3c83cddee26d4e5514a54401ef2c2a",
+      "bytes": 108118,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/discovery-arcane.webp": {
+      "blake3": "b68cd0147f433ab0d11589fad672219fc3b70e7872651b0f34e0cbe515306d82",
+      "bytes": 61500,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/doc-reader-arcane.webp": {
+      "blake3": "c04073f0a3caea5b2dd7dccafcd4d7ed77a7e407732c09790fb95b9e81eeea47",
+      "bytes": 77448,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/doc-reader-slate.webp": {
+      "blake3": "fce3aa120aa057090070e8f653306ec04a77749dee8f28235cd021cccb2978d5",
+      "bytes": 69450,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/harness.webp": {
+      "blake3": "7ffd6856da7d2a3b39844d20f35bf21d486ef922bb8c6f91f24adc0469f80871",
+      "bytes": 106330,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/chat-multidock-dark-1280.webp": {
+      "blake3": "b717bcb519fd71ee3c18e217acd7a746d1fd4fa7cdde35e2ca653fa185db3c23",
+      "bytes": 93294,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/chat-multidock-dark-2560.webp": {
+      "blake3": "3eeccb67ae43db8067f02609bae542a4d87b3d91e70496d3038be7e7f0d7acb0",
+      "bytes": 236604,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/chat-multidock-light-1280.webp": {
+      "blake3": "5d5d0f59ba17d3150df486e6f0143bc02c3c83cddee26d4e5514a54401ef2c2a",
+      "bytes": 108118,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/chat-multidock-light-2560.webp": {
+      "blake3": "1b489c3a20d79aaf61c0c528f666d62b3d42a59026340009ee17b4bc7fe68dec",
+      "bytes": 280238,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/cv-flywheel-after-dark-1280.webp": {
+      "blake3": "eb8fdcc01fbf0438ba82e8637f10ca555df2735e6e74d3f560e82b68880f2fa9",
+      "bytes": 58686,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/cv-flywheel-after-dark-2560.webp": {
+      "blake3": "472fec17bf6b1a3b81ee1da5c3b89673bb1547d498354796a1ccc411c023b302",
+      "bytes": 149422,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/cv-flywheel-after-light-1280.webp": {
+      "blake3": "e2bb6def2b54b0b64e64ecd1cec1df21f04a271ba3c813d167ce5a863b5c5f3f",
+      "bytes": 58672,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/cv-flywheel-after-light-2560.webp": {
+      "blake3": "58847e78fb843baad8df618a60fde7f1d1061cdd9bc01fda59611f16f41c6993",
+      "bytes": 158940,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/cv-flywheel-before-dark-1280.webp": {
+      "blake3": "a7e08c86c8e2ed7f9a81ccbbc16aaa7204260722a5b7b80ca11893f19e42fe73",
+      "bytes": 34424,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/cv-flywheel-before-dark-2560.webp": {
+      "blake3": "9b068028fa76eef052330daecf9b7c81675fd6310f4d059fc4389ac6ef3711a3",
+      "bytes": 88854,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/cv-flywheel-before-light-1280.webp": {
+      "blake3": "b90ce4d90d76c1678e1f161dc57f81c359904dbbe7cba9e4d351beb5ea14fc0e",
+      "bytes": 39000,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/cv-flywheel-before-light-2560.webp": {
+      "blake3": "8a014f906f1c81457f27440e889a6e55738b4de827b6b15105601ec902a685d2",
+      "bytes": 106408,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/discovery-dark-1280.webp": {
+      "blake3": "db52d70c41aa5ad24b74a0e54f04b1d5df7c2e6dc9a9324793cd61cff6d73c43",
+      "bytes": 56372,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/discovery-dark-2560.webp": {
+      "blake3": "483d5ccaab628cb0a0e947c5f651294b8f8927e10a32ee97b136572c4aed5d7b",
+      "bytes": 145798,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/discovery-light-1280.webp": {
+      "blake3": "b68cd0147f433ab0d11589fad672219fc3b70e7872651b0f34e0cbe515306d82",
+      "bytes": 61500,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/discovery-light-2560.webp": {
+      "blake3": "c5de9906da7e6ee1a5019c29fbe63ce6853720246589f6044adfa18aa8344839",
+      "bytes": 165112,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/doc-reader-dark-1280.webp": {
+      "blake3": "fce3aa120aa057090070e8f653306ec04a77749dee8f28235cd021cccb2978d5",
+      "bytes": 69450,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/doc-reader-dark-2560.webp": {
+      "blake3": "fe2d6c704f3813b6b0a726b710e0f4b3d899f6f8b70f44f92b72a15e6ef21e98",
+      "bytes": 173472,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/doc-reader-light-1280.webp": {
+      "blake3": "c04073f0a3caea5b2dd7dccafcd4d7ed77a7e407732c09790fb95b9e81eeea47",
+      "bytes": 77448,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/doc-reader-light-2560.webp": {
+      "blake3": "5c4e441587e93d6710185a04433a7a869d0bcf57b8122ca2ade8af73b714c0dd",
+      "bytes": 200410,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/gsd-dark-1280.webp": {
+      "blake3": "e42f25b3179f287ed32fd2d394ede7d6f0fb6921b3b4cd35c124d97627235331",
+      "bytes": 64104,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/gsd-dark-2560.webp": {
+      "blake3": "400ad5c5c340fedb697d4e2958ed1f47398ee78b40f3ec7c31423192b1940504",
+      "bytes": 162576,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/gsd-light-1280.webp": {
+      "blake3": "567eede714ca954eefd07247aaeb6d4f94f27e9afd22407e96e7d89268082571",
+      "bytes": 67554,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/gsd-light-2560.webp": {
+      "blake3": "783b7852f25bb82b3b3ddd39fd3cc1e1011d08025b4b31c2769f4ea194df68c9",
+      "bytes": 179900,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/harness-dark-1280.webp": {
+      "blake3": "564ce40984b824cf2f68f70ca7214b7078d15e14a3ea9c2b939404e37beee89e",
+      "bytes": 91208,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/harness-dark-2560.webp": {
+      "blake3": "078df6074ad9b632919c416a4fb689d1b68e48214278e3aef194ebc2d44b664b",
+      "bytes": 232212,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/harness-health-dark-1280.webp": {
+      "blake3": "eb8fdcc01fbf0438ba82e8637f10ca555df2735e6e74d3f560e82b68880f2fa9",
+      "bytes": 58686,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/harness-health-dark-2560.webp": {
+      "blake3": "472fec17bf6b1a3b81ee1da5c3b89673bb1547d498354796a1ccc411c023b302",
+      "bytes": 149422,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/harness-health-light-1280.webp": {
+      "blake3": "e2bb6def2b54b0b64e64ecd1cec1df21f04a271ba3c813d167ce5a863b5c5f3f",
+      "bytes": 58672,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/harness-health-light-2560.webp": {
+      "blake3": "58847e78fb843baad8df618a60fde7f1d1061cdd9bc01fda59611f16f41c6993",
+      "bytes": 158940,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/harness-light-1280.webp": {
+      "blake3": "7ffd6856da7d2a3b39844d20f35bf21d486ef922bb8c6f91f24adc0469f80871",
+      "bytes": 106330,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/harness-light-2560.webp": {
+      "blake3": "d2a9e559defdf6ac6a35444bf1d764a74fda042d7b1318f9c8a31048649ef6ca",
+      "bytes": 275900,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/memory-dark-1280.webp": {
+      "blake3": "e6918fcf81d94c4b2e4041bdad13d99508da957026220bf3c13db717c608ea23",
+      "bytes": 66764,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/memory-dark-2560.webp": {
+      "blake3": "e711a20950c1a87945efb6ee51c95301f2f0166d8f352c5b0eeb364e53b73c62",
+      "bytes": 168002,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/memory-light-1280.webp": {
+      "blake3": "8f345d713eabe781dfd32b3e8853f006de2cdacffbeeac6c5ee6c0b88a155fe9",
+      "bytes": 72626,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/memory-light-2560.webp": {
+      "blake3": "044f063d2e3ea267d0c581c9a9c770e989ea9444da6f8a3a888a10817dcce42e",
+      "bytes": 191978,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/mens-dark-1280.webp": {
+      "blake3": "2bcd5ed065349f1646c16a35ead77591b1ac5c09ae4006f5702654100978c9ca",
+      "bytes": 111638,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/mens-dark-2560.webp": {
+      "blake3": "57ba1cd7457338d0e9bc01036fc8dc7544d7f5531b33652cc2567aff088ecfe6",
+      "bytes": 290516,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/mens-light-1280.webp": {
+      "blake3": "30b88dc79ed2f07898fb0e516586abf40b0a53520edfeb2ab0e795ee19090e1d",
+      "bytes": 120046,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/mens-light-2560.webp": {
+      "blake3": "f42e5694d23289120d78ce1a8b25c710c38fd6f50a5ee2189706d466a2943aab",
+      "bytes": 319388,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/models-dark-1280.webp": {
+      "blake3": "6191f3ed9efdf78eac94332b46f190648adfbd67acb36255d1ed8cee050db14c",
+      "bytes": 64842,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/models-dark-2560.webp": {
+      "blake3": "140164529f87983b9b7e655920fff7326554ecc7ae76f7e4bf70dba2ec5ff089",
+      "bytes": 164872,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/models-light-1280.webp": {
+      "blake3": "13f63362297c9ac5a793f78a5fb7a856a1bc4c8856e66bbda869d1be42731cf5",
+      "bytes": 70044,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/models-light-2560.webp": {
+      "blake3": "29e5d05012e7d04b8d65aac881515bb8d0485ff436fd00c5f4a9aa9168243d3f",
+      "bytes": 186752,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/publications-dark-1280.webp": {
+      "blake3": "4b13772bf785155914c0464e4c7f74fd10e71941f693d8af7e8fedef5215763c",
+      "bytes": 55348,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/publications-dark-2560.webp": {
+      "blake3": "5ba2f4cb4bb90620090b7955a9d1a0e7826400db56a1a1489dedca5d636acf76",
+      "bytes": 143570,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/publications-light-1280.webp": {
+      "blake3": "5569b95a4ba1f76806733c443d81d4ff5be94892d7bf264362e1c5568997baeb",
+      "bytes": 63042,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/publications-light-2560.webp": {
+      "blake3": "64f34097518a60e02cfc4d42e68c0ce634c31f9bb13d8903581662292f532aae",
+      "bytes": 169262,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/research-dark-1280.webp": {
+      "blake3": "10c3939e11c7bb7ed350ba4b881ecfd6f303ae5629fb27d5ee2e9ac88bca009c",
+      "bytes": 80754,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/research-dark-2560.webp": {
+      "blake3": "3eca769da385743165e413ad7749c0ff99ca0b0b821a3cf6c1f41e1db7d16ee5",
+      "bytes": 203828,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/research-light-1280.webp": {
+      "blake3": "3487c404a53ad95536fcdc18b3b358a016e6b880d3bac057ac2722880521697c",
+      "bytes": 84186,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/research-light-2560.webp": {
+      "blake3": "80d87d24fd159682c0907df5dc948898470313f4614456c71666026d534411f6",
+      "bytes": 217424,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/scientia-dark-1280.webp": {
+      "blake3": "685e3b5bbbe64292fbd50743d566d3364db3e30c95433a5b367414efea82ca8b",
+      "bytes": 55498,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/scientia-dark-2560.webp": {
+      "blake3": "07932f4ff8052b0e7c167e34096819596f103d141a3302f88f56f9c642565462",
+      "bytes": 137496,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/scientia-light-1280.webp": {
+      "blake3": "6d2c9062b0494ec72610fb366da78d0f099ac371c2622ae7eb9529fa0dfa6879",
+      "bytes": 59992,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/scientia-light-2560.webp": {
+      "blake3": "c7f3379c353cb394094e8db15bc178b2273e71f44ba31c16ac9a1cb47b9f1953",
+      "bytes": 158552,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/theme-dark-1280.webp": {
+      "blake3": "34f791aa94e62abaf78362b8a69edca4ef0999c3501822999c12dadb6b2090a4",
+      "bytes": 77384,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/theme-dark-2560.webp": {
+      "blake3": "dacc77f3becf7281da6d3f3fee17d90264ced46b1f38731774c94ade40c2dea4",
+      "bytes": 196246,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/theme-light-1280.webp": {
+      "blake3": "f2c9ba37f75709f536f84644c9232cf2966a9b797df2c5070dea22f2ebdd75d6",
+      "bytes": 82248,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/theme-light-2560.webp": {
+      "blake3": "cdcf0b5221b99be11569019a9b533792f977866a31558a5e962432bb1d02148e",
+      "bytes": 216520,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/urbs-civilization-dark-1280.webp": {
+      "blake3": "1c8ed2ac331180ace28bc4b568e0f28d7a5b946926ed707f5997f7b4c2c97394",
+      "bytes": 77632,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/urbs-civilization-dark-2560.webp": {
+      "blake3": "707039a12cd964b634dded4f23d7c0489b8a478fea944e45253f2bceef1d6c38",
+      "bytes": 183434,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/urbs-civilization-light-1280.webp": {
+      "blake3": "f5b9265f76e96f88c1080dda1cd5f738373aeb35e526d107b6d94d615f6dd057",
+      "bytes": 102868,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/urbs-civilization-light-2560.webp": {
+      "blake3": "83b7e04d08be9a3e1f6e0ea5ec2cca479b0c0c8345126214abbd5bb491d83ae5",
+      "bytes": 246296,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/urbs-imperium-inspector-dark-1280.webp": {
+      "blake3": "265c2973528e89f9b311e411dad7e3f17663fd8718e2ac328815c4acecb7e582",
+      "bytes": 85172,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/urbs-imperium-inspector-dark-2560.webp": {
+      "blake3": "860022b1535f34a1e6928f1f12d88d22d30aa555d15ed97af600be11a815146e",
+      "bytes": 204602,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/urbs-imperium-inspector-light-1280.webp": {
+      "blake3": "b10acb4e3bbfc020e75aff3b83fd175c77dfceeda5963e5852facae63622b981",
+      "bytes": 106644,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/urbs-imperium-inspector-light-2560.webp": {
+      "blake3": "a67847b1e6c4bb0cd2f6202d141651030ce97b0b5aafcc5d3628e7fbf2420f3e",
+      "bytes": 257968,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/vox-search-dark-1280.webp": {
+      "blake3": "f558d99782c3f57b09abac492d87288fb150df5fc811fccda9f99de3ce815332",
+      "bytes": 50264,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/vox-search-dark-2560.webp": {
+      "blake3": "117b444422e4f0351e753ddc7771c2dc7c579e21970f6646a0941e9e7de5e8d0",
+      "bytes": 126956,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/hd/vox-search-light-1280.webp": {
+      "blake3": "e8400c58bbea0779d187bbbafbed194f614d5d1e5f711d193ba1c1d8d9f2731e",
+      "bytes": 56378,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/hd/vox-search-light-2560.webp": {
+      "blake3": "70626e941fc115777517b8eb0b9570b7a307c668aaad1fce5395b107b45e44d1",
+      "bytes": 145332,
+      "width": 2560,
+      "height": 1600
+    },
+    "docs/src/assets/axis/memory-arcane.webp": {
+      "blake3": "8f345d713eabe781dfd32b3e8853f006de2cdacffbeeac6c5ee6c0b88a155fe9",
+      "bytes": 72626,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/memory-slate.webp": {
+      "blake3": "e6918fcf81d94c4b2e4041bdad13d99508da957026220bf3c13db717c608ea23",
+      "bytes": 66764,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/mens.webp": {
+      "blake3": "30b88dc79ed2f07898fb0e516586abf40b0a53520edfeb2ab0e795ee19090e1d",
+      "bytes": 120046,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/publications-arcane.webp": {
+      "blake3": "5569b95a4ba1f76806733c443d81d4ff5be94892d7bf264362e1c5568997baeb",
+      "bytes": 63042,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/research-arcane.webp": {
+      "blake3": "3487c404a53ad95536fcdc18b3b358a016e6b880d3bac057ac2722880521697c",
+      "bytes": 84186,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/research-slate.webp": {
+      "blake3": "10c3939e11c7bb7ed350ba4b881ecfd6f303ae5629fb27d5ee2e9ac88bca009c",
+      "bytes": 80754,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/scientia-arcane.webp": {
+      "blake3": "6d2c9062b0494ec72610fb366da78d0f099ac371c2622ae7eb9529fa0dfa6879",
+      "bytes": 59992,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/theme-arcane.webp": {
+      "blake3": "f2c9ba37f75709f536f84644c9232cf2966a9b797df2c5070dea22f2ebdd75d6",
+      "bytes": 82248,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/theme-glacier.webp": {
+      "blake3": "7dbf331e7ed12375c7e8238b8acbfbad3a06476bbc4a4c67189a2b2a50d3a408",
+      "bytes": 78920,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/theme-high-contrast.webp": {
+      "blake3": "e107b4ed5a73e33b5fd9c48ba29eced9f075505ec28e3620dee372d756baab42",
+      "bytes": 83672,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/theme-slate.webp": {
+      "blake3": "34f791aa94e62abaf78362b8a69edca4ef0999c3501822999c12dadb6b2090a4",
+      "bytes": 77384,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/urbs-civilization.webp": {
+      "blake3": "f5b9265f76e96f88c1080dda1cd5f738373aeb35e526d107b6d94d615f6dd057",
+      "bytes": 102868,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/urbs-imperium-inspector.webp": {
+      "blake3": "b10acb4e3bbfc020e75aff3b83fd175c77dfceeda5963e5852facae63622b981",
+      "bytes": 106644,
+      "width": 1280,
+      "height": 800
+    },
+    "docs/src/assets/axis/vox-search-arcane.webp": {
+      "blake3": "e8400c58bbea0779d187bbbafbed194f614d5d1e5f711d193ba1c1d8d9f2731e",
+      "bytes": 56378,
+      "width": 1280,
+      "height": 800
+    }
+  }
 }

@@ -1,0 +1,23 @@
+[package]
+name = "vox-codegen-svelte"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Svelte 5 / TypeScript runes, stores, and SvelteKit static codegen."
+publish = false
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+workspace-hack = { version = "0.6", path = "../workspace-hack" }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+vox-compiler = { workspace = true }
+vox-codegen = { workspace = true }
+
+[lints]
+workspace = true

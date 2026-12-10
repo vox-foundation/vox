@@ -28,8 +28,8 @@ pub const REL_HELDOUT_SUITES: [(&str, &str); 6] = [
     ("math500_think", "mens/data/math500_think/reasoning.jsonl"),
 ];
 
-/// Additional spoke held-out benchmark suites (`v9.7` + `v9.8` Rust & Agentic Harness spokes).
-pub const REL_SPOKE_HELDOUT_SUITES: [(&str, &str); 6] = [
+/// Additional spoke held-out benchmark suites (`v9.7` + `v9.8` + `v9.9` + `v11.0` Rust, VUV v2, Agentic Harness & Interop spokes).
+pub const REL_SPOKE_HELDOUT_SUITES: [(&str, &str); 10] = [
     ("rust_bench", "mens/data/rust_bench/items.v1.jsonl"),
     (
         "agent_episodes",
@@ -50,6 +50,19 @@ pub const REL_SPOKE_HELDOUT_SUITES: [(&str, &str); 6] = [
     (
         "harness_condense",
         "mens/data/harness_suites/condense_followup.v1.jsonl",
+    ),
+    (
+        "harness_vox_native",
+        "mens/data/harness_suites/vox_native.v1.jsonl",
+    ),
+    ("vuv_v2_bench", "mens/data/vuv_v2_bench/items.v1.jsonl"),
+    (
+        "vox_arch_rust_bench",
+        "mens/data/vox_arch_rust_bench/items.v1.jsonl",
+    ),
+    (
+        "polyglot_ui_interop_bench",
+        "mens/data/polyglot_ui_interop_bench/items.v1.jsonl",
     ),
 ];
 
@@ -207,11 +220,15 @@ impl HeldoutFirewall {
             let path = repo_root.join(rel);
             let count = match suite {
                 "rust_bench" => fw.add_rust_bench_jsonl(suite, &path)?,
+                "vuv_v2_bench" | "vox_arch_rust_bench" | "polyglot_ui_interop_bench" => {
+                    fw.add_v11_bench_jsonl(suite, &path)?
+                }
                 "agent_episodes" => fw.add_agent_episodes_jsonl(suite, &path)?,
                 "harness_skill_dispatch"
                 | "harness_patch_edit"
                 | "harness_injection_resist"
-                | "harness_condense" => fw.add_harness_suite_jsonl(suite, &path)?,
+                | "harness_condense"
+                | "harness_vox_native" => fw.add_harness_suite_jsonl(suite, &path)?,
                 _ => fw.add_reasoning_jsonl(suite, &path)?,
             };
             if count == 0 {
@@ -284,6 +301,21 @@ impl HeldoutFirewall {
             }
             if let Some(ra) = v.get("reference_followup_answer").and_then(Value::as_str) {
                 self.push_target(suite, &id, "answer", ra, 6);
+            }
+            if let Some(sc) = v.get("source_content").and_then(Value::as_str) {
+                self.push_target(suite, &id, "description", sc, 6);
+            }
+            if let Some(msgs) = v.get("messages").and_then(Value::as_array) {
+                for msg in msgs {
+                    if msg.get("role").and_then(Value::as_str) != Some("system")
+                        && let Some(content) = msg.get("content").and_then(Value::as_str)
+                    {
+                        self.push_target(suite, &id, "question", content, 6);
+                    }
+                }
+            }
+            if let Some(rr) = v.get("reference_response").and_then(Value::as_str) {
+                self.push_target(suite, &id, "answer", rr, 5);
             }
         }
         Ok(count)
@@ -374,6 +406,57 @@ impl HeldoutFirewall {
             if let Some(reference) = v.get("reference").and_then(Value::as_str) {
                 self.push_target(suite, &id, "answer", reference, 4);
             }
+            if let Some(hidden) = v.get("hidden_tests").and_then(Value::as_str) {
+                self.push_target(suite, &id, "answer", hidden, 5);
+            }
+        }
+        Ok(count)
+    }
+
+    /// Index a `v11.0` frozen benchmark suite (`vuv_v2_bench`, `vox_arch_rust_bench`, `polyglot_ui_interop_bench`),
+    /// enforcing explicit `training_eligible: false` and `>= 60` rows (`SPOKE-02`).
+    pub fn add_v11_bench_jsonl(&mut self, suite: &str, path: &Path) -> anyhow::Result<usize> {
+        let raw = vox_bounded_fs::read_utf8_path_capped(path)
+            .with_context(|| format!("read v11 bench slice {}", path.display()))?;
+        let mut count = 0usize;
+        for (lineno, line) in raw.lines().enumerate() {
+            let t = line.trim();
+            if t.is_empty() {
+                continue;
+            }
+            let v: Value = serde_json::from_str(t)
+                .with_context(|| format!("{}:{}: invalid JSON", path.display(), lineno + 1))?;
+            let id = v
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or("unknown")
+                .to_string();
+            if v.get("training_eligible").and_then(Value::as_bool) != Some(false) {
+                bail!(
+                    "{}:{} item '{id}' must explicitly set training_eligible: false",
+                    path.display(),
+                    lineno + 1
+                );
+            }
+            count += 1;
+            if let Some(prompt) = v.get("prompt").and_then(Value::as_str) {
+                self.push_target(suite, &id, "description", prompt, 6);
+            }
+            if let Some(src) = v.get("source_content").and_then(Value::as_str) {
+                self.push_target(suite, &id, "question_code", src, 5);
+            }
+            if let Some(reference) = v.get("reference").and_then(Value::as_str) {
+                self.push_target(suite, &id, "answer", reference, 4);
+            }
+            if let Some(hidden) = v.get("hidden_tests").and_then(Value::as_str) {
+                self.push_target(suite, &id, "answer", hidden, 5);
+            }
+        }
+        if count < 60 {
+            bail!(
+                "v11 bench suite `{suite}` at {} requires >= 60 items, got {count}",
+                path.display()
+            );
         }
         Ok(count)
     }
@@ -763,17 +846,21 @@ mod tests {
             .expect("workspace root");
         let fw = HeldoutFirewall::load_all_spoke_suites(repo_root)
             .expect("load all spoke held-out suites");
-        assert_eq!(fw.suite_item_counts.len(), 12);
+        assert_eq!(fw.suite_item_counts.len(), 16);
         assert!(
             fw.suite_item_counts["rust_bench"] >= 80,
             "expected >= 80 rust_bench items, got {}",
             fw.suite_item_counts["rust_bench"]
         );
+        assert!(fw.suite_item_counts["vuv_v2_bench"] >= 60);
+        assert!(fw.suite_item_counts["vox_arch_rust_bench"] >= 60);
+        assert!(fw.suite_item_counts["polyglot_ui_interop_bench"] >= 60);
         assert_eq!(fw.suite_item_counts["agent_episodes"], 72);
         assert_eq!(fw.suite_item_counts["harness_skill_dispatch"], 24);
         assert_eq!(fw.suite_item_counts["harness_patch_edit"], 24);
         assert_eq!(fw.suite_item_counts["harness_injection_resist"], 24);
         assert_eq!(fw.suite_item_counts["harness_condense"], 20);
+        assert_eq!(fw.suite_item_counts["harness_vox_native"], 36);
 
         let th = DecontaminateThresholds::default();
 
@@ -821,6 +908,26 @@ mod tests {
                 "leak_cf",
                 "Which architecture and epoch cap did we choose for skill dispatch, and what was rejected?",
                 "harness_condense",
+            ),
+            (
+                "leak_vn",
+                "Find which crate, layer, CLI command, and MCP tool own Vox's database schema diff capability.",
+                "harness_vox_native",
+            ),
+            (
+                "leak_vuv2",
+                "Author a `.vox` VUV v2 `WorkspaceShellView` component using `app_shell` on surface `arcane` with heading `Runtime Telemetry`, scroll region describing 'Active node diagnostics ready', and interactive button 'Refresh Node'.",
+                "vuv_v2_bench",
+            ),
+            (
+                "leak_arch",
+                "Implement `blake3_hex_tag(domain: &str, payload: &[u8]) -> String` using canonical `vox_crypto::digest` naming style without importing banned crypto crates.",
+                "vox_arch_rust_bench",
+            ),
+            (
+                "leak_poly",
+                "Migrate Svelte 4 `export let count = 0` + `$: doubled = count * 2` to Svelte 5 `$props()` and `$derived`.",
+                "polyglot_ui_interop_bench",
             ),
         ] {
             let payload = serde_json::json!({

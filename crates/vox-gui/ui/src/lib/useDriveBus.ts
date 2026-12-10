@@ -31,6 +31,8 @@ export interface DriveSetters {
   setClutch?: (clutch: string) => void;
   setRisk?: (risk: string) => void;
   setMode?: (mode: string) => void;
+  setCvMode?: (cvMode: string) => void;
+  setCvMaxPasses?: (cvMaxPasses: number | null) => void;
   setDryRun?: (dryRun: boolean) => void;
   setExecution?: (execution: DriveExecution) => void;
   setContextFiles?: (files: string[]) => void;
@@ -45,6 +47,8 @@ export interface DriveSubmitPayload {
   risk?: string | null;
   dry_run?: boolean | null;
   mode?: string | null;
+  cv_mode?: string | null;
+  cv_max_passes?: number | null;
   files?: string[];
   priority?: string | null;
   active_skill?: string | null;
@@ -197,6 +201,8 @@ export async function handleDriveRequest(args: HandleDriveRequestArgs): Promise<
       risk: state.knobs.risk ?? null,
       dry_run: state.knobs.dry_run ?? null,
       mode: state.knobs.mode ?? null,
+      cv_mode: state.knobs.cv_mode ?? null,
+      cv_max_passes: state.knobs.cv_max_passes ?? null,
       files: state.knobs.context_files,
       priority: state.knobs.priority ?? null,
       active_skill: state.knobs.active_skill ?? null,
@@ -271,6 +277,8 @@ function applySetters(state: DriveState, setters?: DriveSetters): void {
   if (state.knobs.clutch !== undefined) setters.setClutch?.(state.knobs.clutch);
   if (state.knobs.risk !== undefined) setters.setRisk?.(state.knobs.risk);
   if (state.knobs.mode !== undefined) setters.setMode?.(state.knobs.mode);
+  if (state.knobs.cv_mode !== undefined) setters.setCvMode?.(state.knobs.cv_mode);
+  if (state.knobs.cv_max_passes !== undefined) setters.setCvMaxPasses?.(state.knobs.cv_max_passes);
   if (state.knobs.dry_run !== undefined) setters.setDryRun?.(state.knobs.dry_run);
   if (state.knobs.execution !== undefined) setters.setExecution?.(state.knobs.execution);
   if (state.knobs.context_files.length > 0) setters.setContextFiles?.(state.knobs.context_files);

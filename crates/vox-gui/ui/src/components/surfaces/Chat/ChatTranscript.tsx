@@ -112,15 +112,15 @@ export function MessageBubble({
   const displayContent = editedText ?? message.text ?? '';
 
   const tone = isSystem
-    ? 'self-center border-(--color-status-warn)/20 bg-(--color-status-warn)/6 text-(--color-status-warn)/90 text-center max-w-full'
+    ? 'self-center border-(--color-status-warn)/30 bg-(--color-status-warn)/10 text-text-primary text-center max-w-full'
     : isUser
       ? 'self-end border-brass/30 bg-brass/8 text-text-primary'
-      : 'self-start border-border-subtle bg-overlay-subtle text-text-secondary';
+      : 'self-start border-border-subtle bg-overlay-subtle text-text-primary';
 
   return (
     <div
       id={`msg-${message.id}`}
-      className={`group relative max-w-[92%] sm:max-w-[85%] rounded-2xl border px-3.5 py-2.5 text-[12.5px] leading-relaxed whitespace-pre-wrap wrap-break-word transition-colors ${tone}`}
+      className={`group relative max-w-[94%] rounded-xl border px-3.5 py-2.5 text-[12.5px] leading-relaxed whitespace-pre-wrap wrap-break-word transition-colors ${tone}`}
     >
       {!isSystem && isUser && (
         <div className="sr-only mb-0.5 font-mono text-[11px] uppercase tracking-[0.08em] text-text-muted">
@@ -128,20 +128,20 @@ export function MessageBubble({
         </div>
       )}
       {!isSystem && !isUser && (
-        <div className="mb-1 flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-text-muted">
+        <div className="mb-1 flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-text-secondary">
           <span className="inline-flex items-center gap-1.5">
             Assistant
             {editedText != null && (
               <span
                 data-testid={`chat-turn-edited-badge-${message.id}`}
-                className="rounded border border-brass/35 bg-brass/10 px-1 py-0.2 font-mono text-[11px] normal-case text-brass"
+                className="rounded-md border border-border-strong bg-bg-elevated px-1.5 py-0.5 font-mono text-[11px] normal-case text-text-primary"
               >
                 [Edited]
               </span>
             )}
           </span>
           {(message.latencyMs != null || (message.events?.length ?? 0) > 0) && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-brass/30 bg-brass/10 px-2 py-0.5 font-mono text-[11px] normal-case tracking-normal text-brass">
+            <span className="inline-flex items-center gap-1 rounded-full border border-border-strong bg-bg-elevated px-2 py-0.5 font-mono text-[11px] normal-case tracking-normal text-text-primary">
               <span>
                 Thought for {message.latencyMs ? `${(message.latencyMs / 1000).toFixed(1)}s` : '1.8s'}
                 {(message.events?.filter((e) => e.kind === 'tool_receipt').length ?? 0) > 0
@@ -180,7 +180,7 @@ export function MessageBubble({
                 setEditing(false);
                 onEditInPlace?.(message, draftText);
               }}
-              className="rounded-lg border border-brass/50 bg-brass/20 px-2.5 py-1 font-mono text-[11px] text-brass transition hover:bg-brass/30"
+              className="rounded-lg border border-brass/50 bg-brass/20 px-2.5 py-1 font-mono text-[11px] font-medium text-text-primary transition hover:bg-brass/30"
             >
               Save edit
             </button>
@@ -188,7 +188,7 @@ export function MessageBubble({
         </div>
       ) : displayContent.startsWith('LLM error:') ? (
         <div className="my-1 rounded-xl border border-brass/45 bg-bg-base/80 px-3 py-2 text-[11px] text-text-primary">
-          <div className="mb-1 flex items-center justify-between gap-2 font-display text-[11px] font-bold uppercase tracking-[0.13em] text-brass">
+          <div className="mb-1 flex items-center justify-between gap-2 font-display text-[11px] font-bold uppercase tracking-[0.13em] text-text-primary">
             <span className="inline-flex items-center gap-1">
               <Icon.bolt className="size-3.5 text-brass" aria-hidden="true" />
               <span>Local Inference Endpoint Offline</span>
@@ -197,7 +197,7 @@ export function MessageBubble({
               <button
                 type="button"
                 onClick={() => onRegenerateTurn(message)}
-                className="inline-flex items-center gap-1 rounded-lg border border-brass/55 bg-brass/15 px-2.5 py-1 font-mono text-[11px] text-brass hover:bg-brass/25"
+                className="inline-flex items-center gap-1 rounded-lg border border-brass/55 bg-brass/15 px-2.5 py-1 font-mono text-[11px] font-medium text-text-primary hover:bg-brass/25"
               >
                 <Icon.refresh className="size-3 shrink-0" aria-hidden="true" />
                 <span>Retry on Auto Router</span>
@@ -715,7 +715,7 @@ export function ChatTranscript({
             {branchBanner && (
               <span
                 data-testid="chat-session-branch-badge"
-                className="inline-flex items-center gap-1 rounded-lg border border-brass/35 bg-brass/10 px-2 py-0.5 font-mono text-[11px] text-brass"
+                className="inline-flex items-center gap-1 rounded-lg border border-brass/35 bg-brass/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-accent-default"
               >
                 <Icon.branch className="size-3 shrink-0" aria-hidden="true" />
                 <span>{branchBanner}</span>
@@ -858,7 +858,7 @@ export function ChatTranscript({
             className="mt-3 flex flex-col gap-2.5 rounded-2xl border border-brass/25 bg-bg-elevated/70 p-3 backdrop-blur-xs"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 font-display text-[11px] uppercase tracking-[0.13em] text-brass">
+              <span className="inline-flex items-center gap-2 font-display text-[11px] font-semibold uppercase tracking-[0.13em] text-accent-default">
                 <Icon.spark className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>Ask the Sanctuary Orchestrator</span>
               </span>
@@ -879,7 +879,7 @@ export function ChatTranscript({
                 const scroller = el?.parentElement ?? el;
                 if (scroller) scroller.scrollTop = scroller.scrollHeight;
               }}
-              className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-brass/50 bg-bg-elevated/95 px-3 py-1 font-mono text-[11px] text-brass shadow-lg transition hover:bg-brass/15"
+              className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-brass/50 bg-bg-elevated/95 px-3 py-1 font-mono text-[11px] font-semibold text-text-primary shadow-lg transition hover:bg-brass/15"
             >
               <Icon.arrowDown className="size-3 shrink-0" aria-hidden="true" />
               <span>Latest</span>

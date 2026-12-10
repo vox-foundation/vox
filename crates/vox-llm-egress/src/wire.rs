@@ -1446,12 +1446,258 @@ pub async fn embed_once(req: &EgressRequest, text: &str) -> Result<Vec<f32>, Egr
     Ok(vector)
 }
 
+/// Document relevance score returned by `/v1/rerank` (`OMLX-04`).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct RerankScore {
+    pub index: usize,
+    pub relevance_score: f64,
+}
+
+#[derive(Serialize)]
+struct RerankRequest<'a> {
+    model: &'a str,
+    query: &'a str,
+    documents: &'a [String],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    top_n: Option<usize>,
+}
+
+/// Cross-encoder rerank POST against `/v1/rerank` (`oMLX`, Jina, Cohere-compatible) (`OMLX-04`).
+pub async fn rerank_once(
+    req: &EgressRequest,
+    query: &str,
+    documents: &[String],
+    top_n: Option<usize>,
+) -> Result<Vec<RerankScore>, EgressError> {
+    if documents.is_empty() {
+        return Ok(Vec::new());
+    }
+    let client = http_client_for_request(req);
+    let _permit = throttle::acquire_permit(&req.throttle_key, req.max_concurrent).await;
+
+    let body = RerankRequest {
+        model: &req.model,
+        query,
+        documents,
+        top_n,
+    };
+    let mut http = apply_auth_headers(client.post(&req.base_url).json(&body), req);
+    if let Some(ms) = req.timeout_ms {
+        http = http.timeout(std::time::Duration::from_millis(ms));
+    }
+    let res = http
+        .send()
+        .await
+        .map_err(|e| EgressError::Http(e.to_string()))?;
+    let status = res.status();
+    if status.as_u16() == 429 {
+        let retry_after = throttle::retry_after_from_headers(res.headers());
+        throttle::on_rate_limited(&req.throttle_key, retry_after);
+        return Err(EgressError::RateLimited { retry_after });
+    }
+    if !status.is_success() {
+        let body = res.text().await.unwrap_or_default();
+        return Err(EgressError::Status {
+            code: status.as_u16(),
+            body,
+        });
+    }
+    throttle::on_success(&req.throttle_key);
+    let json: serde_json::Value = res
+        .json()
+        .await
+        .map_err(|e| EgressError::Decode(e.to_string()))?;
+    let rows = json
+        .get("results")
+        .or_else(|| json.get("data"))
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| EgressError::Decode("rerank response missing results array".to_string()))?;
+    let doc_count = documents.len();
+    let mut seen = vec![false; doc_count];
+    let mut scores: Vec<RerankScore> = Vec::with_capacity(rows.len().min(doc_count));
+    for row in rows {
+        let Some(raw_idx) = row.get("index").and_then(|v| v.as_u64()) else {
+            continue;
+        };
+        let Ok(index) = usize::try_from(raw_idx) else {
+            continue;
+        };
+        if index >= doc_count || seen[index] {
+            continue;
+        }
+        let Some(relevance_score) = row
+            .get("relevance_score")
+            .or_else(|| row.get("score"))
+            .and_then(|v| v.as_f64())
+            .filter(|s| s.is_finite())
+        else {
+            continue;
+        };
+        seen[index] = true;
+        scores.push(RerankScore {
+            index,
+            relevance_score,
+        });
+    }
+    scores.sort_by(|a, b| {
+        b.relevance_score
+            .total_cmp(&a.relevance_score)
+            .then_with(|| a.index.cmp(&b.index))
+    });
+    if let Some(n) = top_n {
+        scores.truncate(n);
+    }
+    Ok(scores)
+}
+
 #[cfg(test)]
-mod loopback_and_proxy_wire_tests {
+mod omlx_wire_tests {
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     use super::*;
+    use crate::LlmImageUrl;
+
+    #[tokio::test]
+    async fn rerank_once_posts_documents_and_sorts_scores() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/rerank"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "model": "bge-reranker-v2-m3",
+                "results": [
+                    { "index": 0, "relevance_score": 0.12 },
+                    { "index": 1, "relevance_score": 0.94 },
+                    { "index": 2, "relevance_score": 0.65 }
+                ]
+            })))
+            .mount(&server)
+            .await;
+
+        let req = EgressRequest {
+            base_url: format!("{}/v1/rerank", server.uri()),
+            api_key: String::new(),
+            model: "bge-reranker-v2-m3".to_string(),
+            headers: vec![],
+            throttle_key: "omlx".to_string(),
+            max_concurrent: 2,
+            timeout_ms: Some(2_000),
+        };
+        let docs = vec![
+            "unrelated notes".to_string(),
+            "exact answer for vox omlx".to_string(),
+            "partial context".to_string(),
+        ];
+        let ranked = rerank_once(&req, "vox omlx", &docs, Some(2))
+            .await
+            .expect("rerank_once ok");
+        assert_eq!(ranked.len(), 2);
+        assert_eq!(ranked[0].index, 1);
+        assert!((ranked[0].relevance_score - 0.94).abs() < 1e-9);
+        assert_eq!(ranked[1].index, 2);
+    }
+
+    #[tokio::test]
+    async fn chat_once_multimodal_image_url_reaches_omlx_wire() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/chat/completions"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "model": "qwen3-vl-omlx",
+                "choices": [{
+                    "index": 0,
+                    "finish_reason": "stop",
+                    "message": { "role": "assistant", "content": "{\"status\":\"pass\"}" }
+                }],
+                "usage": { "prompt_tokens": 120, "completion_tokens": 12 }
+            })))
+            .mount(&server)
+            .await;
+
+        let req = EgressRequest {
+            base_url: format!("{}/v1/chat/completions", server.uri()),
+            api_key: String::new(),
+            model: "qwen3-vl-omlx".to_string(),
+            headers: vec![],
+            throttle_key: "omlx".to_string(),
+            max_concurrent: 2,
+            timeout_ms: Some(2_000),
+        };
+        let messages = vec![ChatMessage {
+            role: "user".to_string(),
+            content: "Inspect screenshot for overlap.".to_string(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+            content_parts: Some(vec![LlmContentPart::ImageUrl {
+                image_url: LlmImageUrl {
+                    url: "data:image/png;base64,iVBORw0KGgo=".to_string(),
+                },
+            }]),
+        }];
+        let res = chat_once(&req, &messages, &ChatParams::default())
+            .await
+            .expect("multimodal chat_once ok");
+        assert_eq!(res.content, "{\"status\":\"pass\"}");
+
+        let received = server.received_requests().await.expect("requests");
+        assert_eq!(received.len(), 1);
+        let body: serde_json::Value = serde_json::from_slice(&received[0].body).expect("json");
+        let content_arr = body["messages"][0]["content"]
+            .as_array()
+            .expect("multimodal content array");
+        assert_eq!(content_arr[0]["type"], "text");
+        assert_eq!(content_arr[1]["type"], "image_url");
+        assert_eq!(
+            content_arr[1]["image_url"]["url"],
+            "data:image/png;base64,iVBORw0KGgo="
+        );
+    }
+
+    #[tokio::test]
+    async fn rerank_once_filters_oob_indices_and_deduplicates_first_seen() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/rerank"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "results": [
+                    { "index": 99, "relevance_score": 0.99 },
+                    { "index": 1, "relevance_score": 0.42 },
+                    { "index": 1, "relevance_score": 0.98 },
+                    { "index": 0, "relevance_score": 0.75 },
+                    { "index": 2, "relevance_score": 0.80 }
+                ]
+            })))
+            .mount(&server)
+            .await;
+
+        let req = EgressRequest {
+            base_url: format!("{}/v1/rerank", server.uri()),
+            api_key: String::new(),
+            model: "bge-reranker".to_string(),
+            headers: vec![],
+            throttle_key: "omlx".to_string(),
+            max_concurrent: 2,
+            timeout_ms: Some(2_000),
+        };
+        let docs = vec!["doc0".to_string(), "doc1".to_string()];
+        let ranked = rerank_once(&req, "q", &docs, None)
+            .await
+            .expect("rerank_once ok");
+        assert_eq!(
+            ranked,
+            vec![
+                RerankScore {
+                    index: 0,
+                    relevance_score: 0.75
+                },
+                RerankScore {
+                    index: 1,
+                    relevance_score: 0.42
+                },
+            ]
+        );
+    }
 
     #[test]
     fn loopback_host_detector_matches_only_true_loopback_hosts() {
@@ -1487,10 +1733,10 @@ mod loopback_and_proxy_wire_tests {
 
         let req = EgressRequest {
             base_url: format!("{}/v1/chat/completions", origin.uri()),
-            api_key: "local-secret".to_string(),
+            api_key: "omlx-local-secret".to_string(),
             model: "qwen3".to_string(),
             headers: vec![],
-            throttle_key: "voxlocal".to_string(),
+            throttle_key: "omlx".to_string(),
             max_concurrent: 2,
             timeout_ms: Some(2_000),
         };
@@ -1612,7 +1858,7 @@ mod loopback_and_proxy_wire_tests {
             api_key: String::new(),
             model: "m".into(),
             headers: vec![],
-            throttle_key: "voxlocal".into(),
+            throttle_key: "omlx".into(),
             max_concurrent: 2,
             timeout_ms: Some(1_000),
         };

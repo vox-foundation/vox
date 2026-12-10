@@ -267,16 +267,8 @@ export function RomanMedallion({
     size === 'sm' ? 'size-7' : size === 'lg' ? 'size-12' : 'size-8';
   return (
     <span
-      data-roman-medallion="true"
-      style={{
-        backgroundImage: active
-          ? 'radial-gradient(circle at 35% 30%, rgba(255,250,230,0.94) 0%, rgba(235,210,135,0.9) 62%, rgba(184,142,40,0.95) 100%)'
-          : 'radial-gradient(circle at 35% 30%, rgba(250,246,238,0.95) 0%, rgba(236,226,207,0.92) 70%, rgba(212,188,142,0.95) 100%)',
-      }}
-      className={`relative inline-flex ${dims} shrink-0 items-center justify-center rounded-full border-2 transition-all duration-300 ${
-        active
-          ? 'vox-animate-brass-glint border-[#9A7014] text-text-primary shadow-[0_3px_10px_rgba(120,83,18,0.28),0_0_12px_rgba(212,175,55,0.45),inset_0_1px_2px_rgba(255,255,255,0.9)]'
-          : 'border-[#B88E28] text-text-primary shadow-[0_2px_5px_rgba(120,83,18,0.18),inset_0_1px_2px_rgba(255,255,255,0.85)] group-hover:border-[#8C6825] group-hover:scale-105'
+      className={`relative inline-flex ${dims} shrink-0 items-center justify-center rounded-md border border-border-subtle bg-bg-elevated text-text-primary transition-colors ${
+        active ? 'border-accent-default bg-accent-default/10' : 'group-hover:border-border-strong'
       } ${className}`}
     >
       {children}
@@ -284,45 +276,16 @@ export function RomanMedallion({
   );
 }
 
-/**
- * 3D Cast-Bronze / Obsidian Imperium Signet Coin (`<RomanCoinSignet>`)
- * positioned between semicircular brass chronometer dials in the architectural frieze header.
- */
-export function RomanCoinSignet({
-  className = '',
-}: {
+export function RomanCoinSignet(_props: {
   label?: string;
   className?: string;
 }) {
-  return (
-    <span
-      data-roman-medallion="true"
-      aria-hidden="true"
-      className={`relative inline-flex size-12 sm:size-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#B88E28] bg-bg-elevated p-0.5 shadow-[0_4px_12px_rgba(120,83,18,0.34),inset_0_1px_2px_rgba(255,250,225,0.75)] ${className}`}
-    >
-      <img
-        src="/assets/romanesque/bronze-medallion-emblem.jpg"
-        alt=""
-        aria-hidden="true"
-        className="vox-coin-portrait-carrara size-full rounded-full object-cover"
-      />
-      <img
-        src="/assets/romanesque/v74-medallion-imperium-slate.jpg"
-        alt=""
-        aria-hidden="true"
-        className="vox-coin-portrait-slate size-full rounded-full object-cover"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-inset ring-[#F3E5AB]/55"
-      />
-    </span>
-  );
+  return null;
 }
 
 /**
- * Plate 2 Physical Analog Semicircular Brass-Bezel Chronometer Dial (`<RomanBrassGauge>`)
- * with Roman-numeral tick scale, metallic brass progress arc, and pivoted needle.
+ * Compact inline telemetry KPI chip (`<RomanBrassGauge>`) preserving interactive click/pressed state
+ * without semicircular SVG dial clutter.
  */
 export function RomanBrassGauge({
   label,
@@ -337,105 +300,43 @@ export function RomanBrassGauge({
   label: string;
   valueText: string;
   ratio: number;
-  tone?: 'gold' | 'emerald' | 'crimson';
+  tone?: 'gold' | 'emerald' | 'crimson' | (string & {});
   purpose?: string;
   actionHint?: string;
   active?: boolean;
   onClick?: () => void;
 }) {
-  const clamped = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
-  const angleDeg = -84 + clamped * 168;
-  const arcColor =
+  const _clamped = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
+  void _clamped;
+  const dotColor =
     tone === 'emerald'
       ? 'var(--color-status-pass)'
       : tone === 'crimson'
         ? 'var(--color-status-fail)'
         : 'var(--color-accent-default)';
-  const needleColor =
-    tone === 'emerald'
-      ? 'var(--color-status-pass)'
-      : tone === 'crimson'
-        ? 'var(--color-status-fail)'
-        : 'var(--color-text-primary)';
 
   const body = (
     <button
       type="button"
-      data-roman-gauge="true"
       aria-pressed={onClick && active !== undefined ? active : undefined}
       onClick={onClick}
-      className={`vox-chronometer-gauge vox-animate-dial-breathe group relative flex items-center gap-2 rounded-lg border-2 px-2.5 py-1.5 text-text-primary transition-[border-color,transform] duration-200 ${
+      className={`inline-flex h-6 items-center gap-1.5 rounded-md border px-2 font-display text-[11px] leading-none text-text-primary transition-colors ${
         active
-          ? 'border-(--color-accent-default) ring-1 ring-(--color-accent-default)/55'
-          : 'border-border-strong'
-      } ${
-        onClick ? 'cursor-pointer hover:border-(--color-accent-default) hover:-translate-y-0.5' : 'cursor-default'
-      }`}
+          ? 'border-accent-default bg-accent-default/12'
+          : 'border-border-subtle bg-bg-elevated/85 hover:border-border-strong'
+      } ${onClick ? 'cursor-pointer' : 'cursor-default'}`}
     >
-      <svg viewBox="0 0 76 42" className="w-16 h-9 shrink-0 overflow-visible" aria-hidden="true">
-        {/* Outer cast-brass bevel arch & recessed chronometer dial face */}
-        <path
-          d="M 5 37 A 33 33 0 0 1 71 37 Z"
-          fill="var(--color-bg-elevated)"
-          stroke="var(--color-border-strong)"
-          strokeWidth="2.4"
-        />
-        <path
-          d="M 9 36 A 29 29 0 0 1 67 36"
-          fill="none"
-          stroke="#C59B27"
-          strokeOpacity="0.45"
-          strokeWidth="1"
-        />
-        {/* Recessed track */}
-        <path
-          d="M 12 36 A 26 26 0 0 1 64 36"
-          fill="none"
-          stroke="var(--color-border-subtle)"
-          strokeWidth="4.6"
-          strokeLinecap="round"
-        />
-        {/* Active telemetry arc */}
-        <path
-          d="M 12 36 A 26 26 0 0 1 64 36"
-          fill="none"
-          stroke={arcColor}
-          strokeWidth="4.6"
-          strokeLinecap="round"
-          strokeDasharray="81.7"
-          strokeDashoffset={81.7 * (1 - clamped)}
-          className="transition-[stroke-dashoffset] duration-700 ease-out"
-        />
-        {/* Engraved Roman chronometer tick marks */}
-        {[-78, -60, -42, -24, -6, 12, 30, 48, 66, 78].map((deg, idx) => (
-          <g key={deg} transform={`translate(38, 36) rotate(${deg})`}>
-            <line
-              x1="0"
-              y1={idx % 3 === 0 ? -24 : -26}
-              x2="0"
-              y2="-30"
-              stroke="var(--color-text-muted)"
-              strokeWidth={idx % 3 === 0 ? 1.35 : 0.85}
-            />
-          </g>
-        ))}
-        {/* Tapered sweeping brass needle */}
-        <g
-          transform={`translate(38, 36) rotate(${angleDeg})`}
-          className="transition-transform duration-700 ease-out"
-        >
-          <polygon points="-1.6,0 0,-25 1.6,0" fill={needleColor} />
-          <circle cx="0" cy="0" r="3.8" fill="#C59B27" stroke="var(--color-text-primary)" strokeWidth="1.1" />
-        </g>
-      </svg>
-      <div className="flex flex-col text-left leading-tight">
-        <span className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-text-muted whitespace-nowrap">
-          {label}
-        </span>
-        <span className="font-display text-xs font-bold text-text-primary whitespace-nowrap">
-          {valueText}
-        </span>
-      </div>
+      <span
+        className="size-1.5 rounded-full shrink-0"
+        style={{ backgroundColor: dotColor }}
+        aria-hidden="true"
+      />
+      <span className="uppercase tracking-wider text-text-muted whitespace-nowrap">
+        {label}
+      </span>
+      <strong className="font-semibold text-text-primary tabular-nums whitespace-nowrap">
+        {valueText}
+      </strong>
     </button>
   );
 

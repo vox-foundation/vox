@@ -120,7 +120,7 @@ export function ModelLeaderboard({ board }: { board: Board }) {
           What each mode dispatches per task category right now. Green chips are ranked on graded bench results.
         </div>
       </div>
-      <div className="overflow-x-auto rounded-lg border border-[#C59B27]/25 bg-bg-elevated/60">
+      <div tabIndex={0} role="region" aria-label="Model routing table by mode" className="overflow-x-auto rounded-lg border border-border-subtle bg-bg-elevated/60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">
         <table aria-label="Routing by mode" className="w-full text-[10px]">
           <thead>
             <tr className="text-text-muted uppercase tracking-widest border-b border-[#C59B27]/25 bg-bg-elevated/80">
@@ -150,7 +150,7 @@ export function ModelLeaderboard({ board }: { board: Board }) {
             <button
               type="button"
               onClick={() => setBenchFilter('all')}
-              className={`rounded-full border px-2.5 py-0.5 font-display text-[9px] uppercase tracking-wider transition-all ${
+              className={`rounded-full border px-2.5 py-0.5 font-display text-[11px] uppercase tracking-wider transition-all ${
                 benchFilter === 'all'
                   ? 'border-[#D4AF37] bg-[#D4AF37]/20 text-text-primary shadow-sm font-semibold'
                   : 'border-[#D4AF37]/30 bg-bg-elevated text-text-secondary hover:text-text-primary'
@@ -161,7 +161,7 @@ export function ModelLeaderboard({ board }: { board: Board }) {
             <button
               type="button"
               onClick={() => setBenchFilter('free')}
-              className={`rounded-full border px-2.5 py-0.5 font-display text-[9px] uppercase tracking-wider transition-all ${
+              className={`rounded-full border px-2.5 py-0.5 font-display text-[11px] uppercase tracking-wider transition-all ${
                 benchFilter === 'free'
                   ? 'border-[#D4AF37] bg-[#D4AF37]/20 text-text-primary shadow-sm font-semibold'
                   : 'border-[#D4AF37]/30 bg-bg-elevated text-text-secondary hover:text-text-primary'
@@ -176,7 +176,7 @@ export function ModelLeaderboard({ board }: { board: Board }) {
             No graded runs yet. Measure models with <code className="font-mono text-brass">vox model bench --max-usd 1</code>.
           </div>
         ) : (
-          <div className="mt-2 overflow-x-auto rounded-lg border border-[#D4AF37]/25 bg-bg-elevated/60"><BenchTable rows={displayBench} /></div>
+          <div tabIndex={0} role="region" aria-label="Graded model benchmarks table" className="mt-2 overflow-x-auto rounded-lg border border-border-subtle bg-bg-elevated/60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"><BenchTable rows={displayBench} /></div>
         )}
       </div>
     </Glass>

@@ -33,7 +33,9 @@ pub use posture_and_routing::{
     SelectionDto, SelectionSource, effective_model_pref, resolution_for_tier,
 };
 use preamble_and_retrieval::prepare_turn_context_and_retrieval;
-use try_agent_turn::{execute_cognitive_profile_fallback, try_run_agent_turn};
+#[allow(unused_imports)]
+use try_agent_turn::try_run_agent_turn;
+use try_agent_turn::{execute_cognitive_profile_fallback, try_run_agent_turn_with_cv};
 /// Handle a user chat message. Resolves @mentions, injects context from the editor,
 /// calls the best available LLM, persists to session history, and returns the updated history.
 ///
@@ -423,8 +425,21 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                     "fast" => Some("fast"),
                     _ => None,
                 });
+                let cv_policy = super::cv_flywheel::resolve_cv_flywheel_policy(
+                    profile_clutch
+                        .and_then(vox_orchestrator::mode::ClutchProfile::from_label)
+                        .unwrap_or_default(),
+                    params.mode.as_deref(),
+                    params
+                        .risk
+                        .as_deref()
+                        .and_then(vox_orchestrator::mode::RiskPosture::from_label)
+                        .unwrap_or_default(),
+                    params.cv_mode.as_deref(),
+                    params.cv_max_passes,
+                );
                 let agent_loop_attempt = if !params.json_mode {
-                    try_run_agent_turn(
+                    try_run_agent_turn_with_cv(
                         state,
                         &system_prompt,
                         prior_conversation.clone(),
@@ -440,6 +455,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                         profile_clutch,
                         params.risk.as_deref(),
                         web_evidence_or_local,
+                        Some(cv_policy),
                     )
                     .await
                 } else {
@@ -499,115 +515,64 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
             // `super::agent_loop::model_spec_to_llm_config`). Otherwise fall back to
             // the existing `call_llm` -> `mcp_infer_completion` pipeline unchanged,
             // which still handles every other provider plus vision/budget/fallback.
-            None => match try_run_agent_turn(
-                state,
-                &system_prompt,
-                prior_conversation.clone(),
-                &turn_user_prompt,
-                // Task 8f: capability requirements come from the user's own
-                // message (`expanded_prompt`), not the assembled `user_prompt`
-                // above (which carries `[CONVERSATION HISTORY]`/`[OPEN FILES]`/
-                // retrieved and web-research context).
-                &expanded_prompt,
-                session_id.as_str(),
-                params.skill.clone(),
-                params.attachment_manifest.is_some(),
-                params.temperature,
-                params.top_p,
-                params.model_override.as_deref(),
-                params.tier.as_deref(),
-                params.clutch.as_deref(),
-                params.risk.as_deref(),
-                // Quick research already ran web retrieval and injected numbered
-                // sources into `user_prompt` — the model doesn't need its own
-                // built-in web search capability for this turn (D-fix: see
-                // `McpChatModelResolution::web_evidence_supplied`). Also allow
-                // `tier: "local"` turns when web search yields zero offline hits.
-                web_evidence_or_local,
-            )
-            .await
-            {
-                Some(Ok(r)) => {
-                    chat_pin = r.pinned;
-                    turn_prompt_tokens = r.prompt_tokens;
-                    turn_completion_tokens = r.completion_tokens;
-                    turn_cache_read_tokens = r.cache_read_tokens;
-                    turn_cost_usd = r.cost_usd;
-                    turn_ttft_ms = r.ttft_ms;
-                    turn_tpot_ms = r.tpot_ms;
-                    turn_classified_spoke = r.classified_spoke;
-                    turn_tool_ledger = r.turn_tool_ledger;
-                    (r.text, r.model_used, r.tokens, r.selection_reason, r.events)
-                }
-                Some(Err(e)) => {
-                    if e.contains("429") || e.to_ascii_lowercase().contains("rate limit") {
-                        state.thread_run_queue.lock().set_limit_recovery(
-                            session_id.clone(),
-                            vox_orchestrator::thread_run_queue::LimitRecoveryState {
-                                provider_id: sticky_model_key
-                                    .clone()
-                                    .unwrap_or_else(|| "auto".to_string()),
-                                message: e.clone(),
-                                retry_at_ms: (now_ts() + 60) * 1000,
-                            },
-                        );
-                    }
-                    emit_turn_hop(
-                        Some(session_id.as_str()),
-                        false,
-                        crate::chat_hop::turn_outcome_for_dispatch_err(&e),
-                    );
-                    return ToolResult::<String>::err_with_remediation(
-                        format!("LLM error: {e}"),
-                        REM_LLM_COMPLETION,
-                    )
-                    .to_json();
-                }
-                // Bug 2 fix: `try_run_agent_turn` already resolved (or tried to
-                // resolve) this turn's model using `params.model_override` /
-                // `params.tier`. Falling through to plain `call_llm` here used to
-                // silently discard both and re-resolve from only the
-                // process-global override with `allow_cheapest_fallback: true`
-                // unconditionally and no free-tier enforcement -- a different
-                // model could be picked with no error surfaced, and a `tier:
-                // "local"` request could silently escape free-tier enforcement.
-                // `call_llm_with_pref` threads the same per-request pref/tier
-                // through so this fallback resolves consistently with the path
-                // that just failed, instead of picking an unrelated model.
-                None => match call_llm_with_pref(
+            None => {
+                let cv_policy = super::cv_flywheel::resolve_cv_flywheel_policy(
+                    params
+                        .clutch
+                        .as_deref()
+                        .and_then(vox_orchestrator::mode::ClutchProfile::from_label)
+                        .unwrap_or_default(),
+                    params.mode.as_deref(),
+                    params
+                        .risk
+                        .as_deref()
+                        .and_then(vox_orchestrator::mode::RiskPosture::from_label)
+                        .unwrap_or_default(),
+                    params.cv_mode.as_deref(),
+                    params.cv_max_passes,
+                );
+                match try_run_agent_turn_with_cv(
                     state,
                     &system_prompt,
-                    &user_prompt,
-                    Some(session_id.as_str()),
+                    prior_conversation.clone(),
+                    &turn_user_prompt,
+                    // Task 8f: capability requirements come from the user's own
+                    // message (`expanded_prompt`), not the assembled `user_prompt`
+                    // above (which carries `[CONVERSATION HISTORY]`/`[OPEN FILES]`/
+                    // retrieved and web-research context).
+                    &expanded_prompt,
+                    session_id.as_str(),
+                    params.skill.clone(),
+                    params.attachment_manifest.is_some(),
                     params.temperature,
                     params.top_p,
-                    params.attachment_manifest.clone(),
                     params.model_override.as_deref(),
                     params.tier.as_deref(),
-                    // Task 8f: this is the attachment/non-agent-loop fallback
-                    // (`try_run_agent_turn` returned `None`) — it must infer
-                    // capability requirements from the user's own message too,
-                    // not from `user_prompt` (the assembled prompt with
-                    // history/open-files/retrieved/web context).
-                    Some(&expanded_prompt),
+                    params.clutch.as_deref(),
+                    params.risk.as_deref(),
+                    // Quick research already ran web retrieval and injected numbered
+                    // sources into `user_prompt` — the model doesn't need its own
+                    // built-in web search capability for this turn (D-fix: see
+                    // `McpChatModelResolution::web_evidence_supplied`). Also allow
+                    // `tier: "local"` turns when web search yields zero offline hits.
+                    web_evidence_or_local,
+                    Some(cv_policy),
                 )
                 .await
                 {
-                    // `call_llm_with_pref` resolves via the rationale-carrying resolver
-                    // internally but doesn't return the rationale through its
-                    // `(String, String, u64)` return type — out of scope for this task
-                    // (see `try_run_agent_turn`'s doc comment). Record a truthful reason
-                    // for the missing detail rather than a silent `None`.
-                    Ok(r) => (
-                        r.0,
-                        r.1,
-                        r.2,
-                        Some(
-                            "Fallback: attachment present, or provider shape unmapped".to_string(),
-                        ),
-                        vec![],
-                    ),
-                    Err(e) => {
+                    Some(Ok(r)) => {
+                        chat_pin = r.pinned;
+                        turn_prompt_tokens = r.prompt_tokens;
+                        turn_completion_tokens = r.completion_tokens;
+                        turn_cache_read_tokens = r.cache_read_tokens;
+                        turn_cost_usd = r.cost_usd;
+                        turn_ttft_ms = r.ttft_ms;
+                        turn_tpot_ms = r.tpot_ms;
+                        turn_classified_spoke = r.classified_spoke;
+                        turn_tool_ledger = r.turn_tool_ledger;
+                        (r.text, r.model_used, r.tokens, r.selection_reason, r.events)
+                    }
+                    Some(Err(e)) => {
                         if e.contains("429") || e.to_ascii_lowercase().contains("rate limit") {
                             state.thread_run_queue.lock().set_limit_recovery(
                                 session_id.clone(),
@@ -631,8 +596,78 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
                         )
                         .to_json();
                     }
-                },
-            },
+                    // Bug 2 fix: `try_run_agent_turn` already resolved (or tried to
+                    // resolve) this turn's model using `params.model_override` /
+                    // `params.tier`. Falling through to plain `call_llm` here used to
+                    // silently discard both and re-resolve from only the
+                    // process-global override with `allow_cheapest_fallback: true`
+                    // unconditionally and no free-tier enforcement -- a different
+                    // model could be picked with no error surfaced, and a `tier:
+                    // "local"` request could silently escape free-tier enforcement.
+                    // `call_llm_with_pref` threads the same per-request pref/tier
+                    // through so this fallback resolves consistently with the path
+                    // that just failed, instead of picking an unrelated model.
+                    None => match call_llm_with_pref(
+                        state,
+                        &system_prompt,
+                        &user_prompt,
+                        Some(session_id.as_str()),
+                        params.temperature,
+                        params.top_p,
+                        params.attachment_manifest.clone(),
+                        params.model_override.as_deref(),
+                        params.tier.as_deref(),
+                        // Task 8f: this is the attachment/non-agent-loop fallback
+                        // (`try_run_agent_turn` returned `None`) — it must infer
+                        // capability requirements from the user's own message too,
+                        // not from `user_prompt` (the assembled prompt with
+                        // history/open-files/retrieved/web context).
+                        Some(&expanded_prompt),
+                    )
+                    .await
+                    {
+                        // `call_llm_with_pref` resolves via the rationale-carrying resolver
+                        // internally but doesn't return the rationale through its
+                        // `(String, String, u64)` return type — out of scope for this task
+                        // (see `try_run_agent_turn`'s doc comment). Record a truthful reason
+                        // for the missing detail rather than a silent `None`.
+                        Ok(r) => (
+                            r.0,
+                            r.1,
+                            r.2,
+                            Some(
+                                "Fallback: attachment present, or provider shape unmapped"
+                                    .to_string(),
+                            ),
+                            vec![],
+                        ),
+                        Err(e) => {
+                            if e.contains("429") || e.to_ascii_lowercase().contains("rate limit") {
+                                state.thread_run_queue.lock().set_limit_recovery(
+                                    session_id.clone(),
+                                    vox_orchestrator::thread_run_queue::LimitRecoveryState {
+                                        provider_id: sticky_model_key
+                                            .clone()
+                                            .unwrap_or_else(|| "auto".to_string()),
+                                        message: e.clone(),
+                                        retry_at_ms: (now_ts() + 60) * 1000,
+                                    },
+                                );
+                            }
+                            emit_turn_hop(
+                                Some(session_id.as_str()),
+                                false,
+                                crate::chat_hop::turn_outcome_for_dispatch_err(&e),
+                            );
+                            return ToolResult::<String>::err_with_remediation(
+                                format!("LLM error: {e}"),
+                                REM_LLM_COMPLETION,
+                            )
+                            .to_json();
+                        }
+                    },
+                }
+            }
         }
     };
 
@@ -681,7 +716,7 @@ pub async fn chat_message(state: &ServerState, mut params: ChatMessageParams) ->
         journey_id,
         thread_id_for_envelope,
         user_prompt,
-        response_text.clone(),
+        response_text.to_string(),
         model_used,
         tokens,
         selection_reason,
@@ -751,6 +786,8 @@ fn merge_persisted_posture_into_params(
     merge_posture_opt!(oversight_level);
     merge_posture_opt!(kb_scope);
     merge_posture_opt!(grounding_check_enabled);
+    merge_posture_opt!(cv_mode);
+    merge_posture_opt!(cv_max_passes);
     posture_updated
 }
 
@@ -910,14 +947,8 @@ mod continuum_posture_tests {
     }
 
     #[tokio::test]
-    #[allow(
-        unsafe_code,
-        reason = "test serializes env/global state via CHAT_MESSAGE_ENV_LOCK"
-    )]
-    #[allow(
-        clippy::await_holding_lock,
-        reason = "CHAT_MESSAGE_ENV_LOCK intentionally serializes async env tests"
-    )]
+    #[allow(unsafe_code)]
+    #[allow(clippy::await_holding_lock)]
     async fn implicit_deep_research_failure_falls_back_to_llm_instead_of_bricking() {
         use wiremock::matchers::method;
         use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -1021,14 +1052,8 @@ mod continuum_posture_tests {
     }
 
     #[tokio::test]
-    #[allow(
-        unsafe_code,
-        reason = "test serializes env/global state via CHAT_MESSAGE_ENV_LOCK"
-    )]
-    #[allow(
-        clippy::await_holding_lock,
-        reason = "CHAT_MESSAGE_ENV_LOCK intentionally serializes async env tests"
-    )]
+    #[allow(unsafe_code)]
+    #[allow(clippy::await_holding_lock)]
     async fn implicit_quick_research_zero_hits_answers_via_llm_without_deep_escalation() {
         use wiremock::matchers::method;
         use wiremock::{Mock, MockServer, ResponseTemplate};

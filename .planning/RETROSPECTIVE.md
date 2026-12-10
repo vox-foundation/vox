@@ -2,7 +2,7 @@
 
 ## Milestone: v11.3 (`orchestrator-self-improvement-v113` + `v11.1` `orchestrator-gemini-telemetry-e2e-v111`) — Unified Orchestrator Selection Funnel, Live Gemini/Helios Closed-Loop Telemetry & Autonomic Self-Improvement
 
-**Shipped:** 2026-12-09 | **Phases:** `12` (`Phases 628–639`) | **Requirements:** `48/48` (`100%`)
+**Shipped:** 2026-12-09 | **Phases:** `12` (`Phases 628–639`) | **Requirements:** `48/48` (`100%`) | **PR:** #776 (`5980cb82625d20f3aac06ae55f9ad4c312fe113f`) | **vox-ops:** `983e936`
 **Workstreams:** `.planning/workstreams/orchestrator-gemini-telemetry-e2e-v111/` & `.planning/workstreams/orchestrator-self-improvement-v113/`
 
 ### What Was Built
@@ -15,51 +15,19 @@
 
 ---
 
-## Milestone: v10.1 (`axis-accounts-sidebar-v101`) — Axis Accounts, Gigme-Style Sidebar & Account-Linked Telemetry
+## Milestone: v11.0 (`vuv-svelte-tauri-flywheel-v110`) — VUV v2 Compile-Time UI Engine, Svelte 5 + Tauri 2 Codegen, `oMLX`, Clutch CV Flywheel & VoxAxis `.vox` Self-Hosting
 
-**Shipped:** 2026-12-07 | **Phases:** `7` (`Phases 598–604`) | **Requirements:** `31/31` (`100%`) | **PR:** #771 (`0d2ecd4bb2673a61fe56332921498a7307facc3a`) | **vox-ops:** `2ebd993076cefd4e7e9a13431625bb5f33a26000`
-**Workstream:** `.planning/workstreams/axis-accounts-sidebar-v101/`
-
-### What Was Built
-- **Gigme-Style Drag-Snap Sidebar (`Phase 598`):** Replaced close/hide buttons and restore pill with a persistent `56px` icon rail <-> `220px` full sidebar snapping at `138px`, keyboard/ARIA `separator`, `Mod+B`, 4-theme `--color-nav-*` token parity, and `shell-persistence.v1.yaml` migration.
-- **Multi-Account Core & Direct OAuth (`Phases 599–601`):** Shipped `vox-account` and `vox-oauth-pkce` with local offline profile adoption of `<data_dir>/vox.db`, per-account `<data_dir>/accounts/<id>/` isolation, OS Keychain tokens via Clavis, daemon restart on switch, Google/GitHub loopback PKCE + GitHub `--no-browser` device flow, single-flight refresh locking, and revocation.
-- **Auth Relay, Account Telemetry & Encrypted Sync (`Phases 602–604`):** Built `EmailRelayProvider` backed by private `~/dev/vox-ops` (`vox-ops-auth-relay`, `vox-ops-telemetry-ingest`, SQL stores), unified `gui.telemetry` <-> `ConsentState` with rotatable `tsub_<32hex>` IDs and spool purge, shipped ChaCha20-Poly1305 AAD-bound sync, and remediated all `/gsd-code-review --fix` findings (`604-REVIEW-FIX.md`, `v10.1-REVIEW-FIX.md`).
-
-### What Worked
-- **Vox-Owned Contracts Before Cross-Repo Wiring:** Defining JSON schemas under `contracts/accounts/` kept `vox` strictly independent of `~/dev/vox-ops` (`standalone-sovereignty OK`, `cross-repo-parity OK`) while enabling real end-to-end relay & ingest tests.
-- **Fail-Closed Crypto, Spool Purge & Bounded I/O Reviews:** Post-milestone 5-axis and GSD code reviews caught missing AAD/owner scoping, unbounded header line reads, and SSOT claim drift before shipping on `main` (`PR #771`, `17/17` PR checks + `merge_group` green).
-
----
-
-## Milestone: v10.4 (`axis-chat-sanctuary-v104`) — Concept-Art Chat Sanctuary, 33-Page Dual-Theme CV Audit & Local MENS Harness
-
-**Shipped:** 2026-12-07 | **Phases:** `4` (`Phases 612–615`) | **Requirements:** `16/16` (`100%`) | **PR:** #764 (`542ea62d68f0eac0c34f158894906097f1ca8c7f`)
-**Workstream:** `.planning/workstreams/axis-chat-sanctuary-v104/`
+**Shipped:** 2026-12-08 | **Phases:** 10 (`Phases 599–608`) | **Requirements:** 48/48 (`100%`)
+**Workstream:** `.planning/workstreams/vuv-svelte-tauri-flywheel-v110/`
 
 ### What Was Built
-- **Concept-Art Chat Sanctuary (`Phase 612`):** Staged Carrara & Basalt Chat Sanctuary plates (`v103-concept-chat-sanctuary-{carrara,slate}.jpg`, `v103-chat-crest-{carrara,slate}.jpg`), `.vox-chat-sanctuary-stage`, decluttered icon-only layout controls, hover/focus-revealed bubble action icons, champagne bronze Dockview active styling, and animated `ChatExampleQuestionCards` (`6/6` captures clean, `0.9088–0.9324`).
-- **All-33-Pages Dual-Theme CV Audit (`Phase 613`):** Audited all `33` Axis surfaces across `forum`, `foundry-scriptorium`, and `library-observatory` shards (`66/66` captures clean, `0` hard defects), fixing `ApprovalsInspectorPane` badge contrast, responsive header/footer wrapping, and hardcoded hex leaks.
-- **Research Zero-Hits Fallback & Auto-Bootstrapped Local MENS (`Phase 614`):** Fixed implicit `QuickWeb` 0-hit auto-escalation to `DeepMultiWave`, added strict HF snapshot & `weight_map` shard validation, offloaded local MENS/HF discovery via `spawn_blocking`, auto-started `:11435` across Sync/Background/Plan, aligned `/v1/models` unpinned routing, and hardened unary `VoxLocal` HTTP retries.
-- **Live Metal E2E & Adversarial Review Closure (`Phase 615`):** Verified live `Axis -> vox-orchestrator-d -> qwen3.5-0.8b` Arcane example-card & Void `"ANT"` turns, fixed `6` Critical + `7` Warning findings (`615-REVIEW-FIX.md`), and fixed `tauriMock` legacy prompt matching so all `521` CI Playwright specs and shards passed.
+- **Phases 599–601 (`VUV2-01..06`, `DESIGN-01..05`, `FMWK-01..05`):** Converted 35 historical VoxAxis UI defect classes into blocking WebIR static passes, expanded to 30 closed-signature primitives, shipped structural `vox import-ui` / `vox import-types` lifters, and added typed `search:`, `loader`, `@cache` purity, and `@live` stream contracts.
+- **Phases 602–605 (`SVELTE-01..05`, `TAURI2-01..05`, `TOK-01..04`, `OMLX-01..04`, `CVCHAT-01..06`):** Added `Target::SvelteTs` (pure Svelte 5 runes + `.svelte.ts` stores), typed Tauri 2 `Channel<T>` IPC + `@uses` ACL generation (`svelte_tauri_workbench`), `<= 250`-token `$0` Stage-1 CV repair digests (`cv_digest.rs`), Apple Silicon `oMLX` serving + Candle-to-MLX LoRA export (`mlx_export.rs`), and `<ChatCvFlywheelReceipt>` Before/After `clip-path` wipe loupes.
+- **Phases 606–608 + Post-Milestone Review & Visual Overhaul (`SPOKE-01..04`, `AXIS-01..04`):** Enforced `spoke-scope-policy.v1.yaml` + 16-suite `HeldoutFirewall` (`0` leaks), self-hosted 7 live VoxAxis surfaces in `.vox` (`vox ci gui-vuv-sync --check`, `48/48` Playwright CV captures passing at `0.9566` mean score), remediated all `22` Critical + `26` Warning findings (`608-REVIEW-FIX.md`), wired `<VoxCvBeforeAfterLoupe />` + `tour-manifest.v1.json` on `voxlang.org`, and rebuilt all README/frontpage schematics (`@2x` Playwright HTML -> WebP) and `6.5s–7.5s` 5-stop guided tours (`voxlang_site_tour.webp` `4.05 MB -> 271.8 KiB`, `-93.4%`).
 
 ### What Worked
-- **Explicit State Flags Over Inferred Heuristics (`web_evidence_injected` & `is_running()`):** Replacing inferred source-list emptiness and blind 60s wait loops with explicit injection booleans and early-exit polling eliminated subtle stale fallback leaks and UI stalls.
-- **Isolated E2E Config & Mock Parity Checks:** Testing Playwright against an ephemeral Vite port (`1429`) avoided workspace collisions while immediately isolating the `typeck/checker.rs` vs `ChatExampleQuestionCards` prompt mismatch in `tauriMock.ts`.
-
----
-
-## Milestone: v10.0 (`axis-cli-ergonomics-v100`) — Axis CLI Ergonomics, 5-Domain Surface Reorganization & Concept-Art CV Flywheel
-
-**Shipped:** 2026-12-06 | **Phases:** `8` (`Phases 591–598`) | **Requirements:** `32/32` (`100%`) | **PR:** #762 (`9a1c710654d2f8d2c973fb391e12d308130c7105`)
-**Workstream:** `.planning/workstreams/axis-cli-ergonomics-v100/`
-
-### What Was Built
-- **Research Baseline & Concept-Art Pipeline (`Phases 591–592`):** Published `docs/src/architecture/axis-cli-ergonomics-and-surface-consolidation-research-2026.md` (`vox-doc-pipeline --lint-only` exit `0`), captured dual-theme `CV_STAGE=before` baselines, and staged `4` Romanesque & Slate plates (`command-studio`, `fabrica-gatehouse`) into `crates/vox-gui/ui/public/assets/romanesque/`.
-- **Navigation, Command Studio, Explorer & Fabrica Gatehouse (`Phases 593–595`):** Wired `harness-health` under `Workspace`, added the unified `CommandWorkspaceNav` switcher (`Command Studio | Skills & Plugins | Capability Matrix`), compressed `Catalog.tsx`, upgraded `CommandCatalogForm.tsx` with categorized Quick Task Recipes, `Hide alias mirrors`, `<Collapsible>` flags, `Copy CLI`/`Open Console`, bounded `ExplorerRail` scrolling (`rawBacktickCount: 0`, `smallFont: 54 -> 0`), built the `.vox` script tier runner and `lock`/`sync`/`py check`/`deploy` cards in `RepositoryView.tsx`, and added `Static Audits & CI Gates` + `Session Learner` tabs in `HarnessHealthView.tsx`.
-- **Materiality Convergence & 5-Domain Reorganization (`Phases 596–598`):** Hardened `e2e/review/audits.ts` & `vlmVisionFlywheel.ts` with adversarial DOM detectors (`ff`, `fs`, `hard`, `clash`, `noBg`, `well`, `jargon`), partitioned all `33` `SURFACE_REGISTRY` surfaces into `5` architectural domains (`scriptorium`, `foundry`, `library`, `observatory`, `forum`), staged `18` additional `v101`/`v102` Carrara & Slate plates (`12` pixel-verified text-free domain backdrops & friezes), eliminated `#38bdf8` slider/tab clashes and jargon leaks (`jargon = 0`), expanded CLI Quick Task Recipes from `6` to `12`, and passed `24/24` Vitest (`250/250` tests) + `7/7` post-polish (`62/62` tests) + `16/16` dual-theme Playwright `v102` Pass 2 captures (`vlmOverallScore >= 0.9424`, `0` defects).
-
-### What Worked
-- **Adversarial DOM/CV Detectors + Text-Free Asset Inspection:** Stripping legacy CV floor padding and adding direct DOM detectors for font drift, `<5px` unbeveled edges, `#38bdf8` vs brass clashes, missing backdrops, and jargon leaks forced every regression into the open before merge and converged cleanly in two passes.
+- **Deterministic `@2x` HTML/Playwright Schematics + Real Captures Over AI Diffusion:** Rendering architectural schematics and 5-stop guided tours via headless Chromium + `cwebp`/`img2webp` eliminated 100% of diffusion text garbling while cutting tour payload up to `93.4%` and respecting `frontpage-perf-and-cv-flywheel.spec.ts` aspect-drift and `< 200 KB` eager budgets.
+- **Disjoint Parallel Fixer Lanes + Sequential Cargo Verification:** Partitioning `/gsd-code-review --fix` into 4 zero-overlap file lanes prevented edit collisions, while running `cargo test -p <crate>` sequentially avoided `target/.cargo-lock` timeouts.
 
 ---
 

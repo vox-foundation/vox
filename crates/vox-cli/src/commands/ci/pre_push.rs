@@ -589,6 +589,11 @@ fn build_steps(root: &Path, opts: &PrePushOpts) -> Result<Vec<OwnedStep>> {
             scope: None,
             run: Box::new(step_spoke_check),
         });
+        v.push(OwnedStep {
+            label: "vox ci spoke-policy-guard".into(),
+            scope: None,
+            run: Box::new(step_spoke_policy_guard),
+        });
     } else {
         v.push(OwnedStep {
             label: "vox ci spoke-check (scoped — skip: no mens/contracts/populi touched)".into(),
@@ -597,6 +602,49 @@ fn build_steps(root: &Path, opts: &PrePushOpts) -> Result<Vec<OwnedStep>> {
                 println!("    (no mens, contracts, or vox-populi touched — skipping spoke-check)");
                 Ok(())
             }),
+        });
+    }
+    let gui_vuv_relevant = changed_files.iter().any(|f| {
+        f.starts_with("crates/vox-gui/")
+            || f.starts_with("contracts/frontend/")
+            || f.starts_with("crates/vox-codegen/")
+    });
+    if is_heavy || gui_vuv_relevant {
+        v.push(OwnedStep {
+            label: "vox ci gui-vuv-sync --check".into(),
+            scope: None,
+            run: Box::new(step_gui_vuv_sync),
+        });
+    }
+
+    let gui_tour_relevant = changed_files.iter().any(|f| {
+        f.starts_with("crates/vox-gui/")
+            || f.starts_with("contracts/gui/")
+            || f == "contracts/frontend/surface-ownership.v1.yaml"
+            || f.starts_with("docs/src/assets/axis/")
+            || f == "docs-astro/src/data/tour-manifest.v1.json"
+            || f == "docs-astro/src/data/cv-before-after.v1.json"
+            || f == "docs-astro/src/data/carousels.ts"
+    });
+    if is_heavy || gui_tour_relevant {
+        v.push(OwnedStep {
+            label: "vox ci gui-tour-parity --check".into(),
+            scope: None,
+            run: Box::new(step_gui_tour_parity),
+        });
+    }
+
+    let model_routing_relevant = changed_files.iter().any(|f| {
+        f.starts_with("contracts/orchestration/")
+            || f.starts_with("crates/vox-config/")
+            || f.starts_with("crates/vox-orchestrator/src/models/")
+            || f == "crates/vox-cli-ci/src/model_routing_check.rs"
+    });
+    if is_heavy || model_routing_relevant {
+        v.push(OwnedStep {
+            label: "vox ci model-routing-check".into(),
+            scope: None,
+            run: Box::new(step_model_routing_check),
         });
     }
 
@@ -1520,6 +1568,24 @@ fn step_ssot_drift(root: &Path) -> Result<()> {
 
 fn step_spoke_check(root: &Path) -> Result<()> {
     super::run_body::run_body_helpers::run_spoke_check(root)
+}
+
+fn step_spoke_policy_guard(root: &Path) -> Result<()> {
+    super::run_body::run_body_helpers::run_spoke_policy_guard(root)
+}
+
+fn step_gui_vuv_sync(root: &Path) -> Result<()> {
+    let count = vox_codegen::gui_vuv_sync::run_gui_vuv_sync(root, false)?;
+    println!("    gui-vuv-sync OK ({count} surfaces)");
+    Ok(())
+}
+
+fn step_gui_tour_parity(root: &Path) -> Result<()> {
+    vox_cli_ci::gui_tour_parity::check_in(root)
+}
+
+fn step_model_routing_check(root: &Path) -> Result<()> {
+    vox_cli_ci::model_routing_check::run(root)
 }
 
 fn step_workflow_concurrency_guard(root: &Path) -> Result<()> {

@@ -173,19 +173,14 @@ export function AppShell({
         />
 
         {/* data-view: stable hook for e2e to assert which surface is mounted (the workbench tab bar that used to expose this was removed in #460). */}
-        <main
-          className="flex-1 flex flex-col min-w-0 relative"
-          data-testid="active-surface"
-          data-view={activeView}
-          data-surface-domain={surfaceDomainForView(activeView)}
-        >
+        <main className="flex-1 flex flex-col min-w-0 relative" data-testid="active-surface" data-view={activeView} data-surface-domain={surfaceDomainForView(activeView)}>
           {/* The page's one h1 (axe page-has-heading-one): surfaces carry section headings only, so a surface docked inside another cannot add a second. */}
           <h1 className="sr-only">{surfaceLabel}</h1>
-          <div className="px-4 pt-2.5 pb-0">
+          <div className="px-3 pt-1 pb-0 shrink-0">
             <BreadcrumbBar viewKey={activeView} onNavigate={onNavigate} gamifyEnabled={gamifyEnabled} />
           </div>
 
-          <div className={`flex-1 min-h-0 flex flex-row items-stretch overflow-hidden px-3 py-2 max-[639px]:px-1.5 gap-2 ${mainPaddingBottom}`}>
+          <div className={`flex-1 min-h-0 flex flex-row items-stretch overflow-hidden px-3 py-1.5 max-[639px]:px-1.5 gap-2 ${mainPaddingBottom}`}>
             <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
               <SurfaceErrorBoundary key={surfaceKey} surface={surfaceLabel}>
                 <SurfaceScrollHost>{children}</SurfaceScrollHost>

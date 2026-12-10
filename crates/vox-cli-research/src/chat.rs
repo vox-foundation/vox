@@ -650,7 +650,7 @@ async fn route_sota_mode(
         let free_slug = vox_config::OPENROUTER_FREE_FALLBACK_MODELS
             .first()
             .copied()
-            .unwrap_or("qwen/qwen3-coder:free");
+            .unwrap_or(vox_config::OPENROUTER_FREE);
         let mut or_free = LlmConfig::openrouter(free_slug);
         or_free.cost_per_1k = Some(0.0);
         cascade.push((
@@ -775,7 +775,7 @@ pub(crate) fn resolve_chat_config_with_auto_pick(
         || model.starts_with("mens/")
         || model.starts_with("voxlocal")
         || model.starts_with("populi_local")
-        || model == "qwen/qwen-3-8b"
+        || (model.starts_with("qwen/") && model.ends_with("-8b") && !model.contains(':'))
     {
         let effective_model = if model == "auto-local" {
             let selection = if let Some(picked) = auto_pick {

@@ -207,4 +207,23 @@ describe('buildChatTurn', () => {
     expect(t.domain_mode).toBe('codegen');
     expect(t.site_scope).toBe('docs.rs');
   });
+
+  it('forwards cv_mode and clamps cv_max_passes to 0..=5', () => {
+    expect(CHAT_TURN_KEYS).toContain('cv_mode');
+    expect(CHAT_TURN_KEYS).toContain('cv_max_passes');
+    const out = buildChatTurn(
+      {
+        description: 'improve dashboard spacing',
+        cv_mode: 'deep_audit',
+        cv_max_passes: 9,
+      },
+      { sessionId: 's-cv' },
+    );
+    expect(out.cv_mode).toBe('deep_audit');
+    expect(out.cv_max_passes).toBe(5);
+
+    const defaulted = buildChatTurn({ description: 'plain' }, { sessionId: 's-cv' });
+    expect(defaulted.cv_mode).toBeNull();
+    expect(defaulted.cv_max_passes).toBeNull();
+  });
 });

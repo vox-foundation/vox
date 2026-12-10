@@ -190,7 +190,10 @@ fn decide_respects_candidate_scope_cloud_only() {
     if let Some(decision) = decide(&req, &registry) {
         assert!(!matches!(
             decision.outcome.model_spec.provider_type,
-            ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::PopuliMesh
+            ProviderType::Ollama
+                | ProviderType::VoxLocal
+                | ProviderType::OmlxLocal
+                | ProviderType::PopuliMesh
         ));
     }
 }
@@ -527,6 +530,7 @@ mod semcov_wave14_tests {
                     d.outcome.model_spec.provider_type,
                     crate::models::ProviderType::Ollama
                         | crate::models::ProviderType::VoxLocal
+                        | crate::models::ProviderType::OmlxLocal
                         | crate::models::ProviderType::PopuliMesh
                 ),
                 "scope=LocalOnly must never return a cloud model"
@@ -1933,5 +1937,299 @@ mod phase636_single_funnel_tests {
             }
         }
         vox_config::snapshot::bump(&["VOX_MODEL_FORCE"]);
+    }
+
+    #[test]
+    #[file_serial]
+    fn retired_models_are_deprecated_across_provider_prefixes_and_registry_get_migrates() {
+        let mut reg = ModelRegistry::new();
+        // Register explicit live targets across GoogleDirect and OpenRouter so migration finds them.
+        reg.register(fim_or_latency_spec(
+            "models/gemini-4-carbon",
+            "google",
+            ProviderType::GoogleDirect,
+            ModelTier::Pro,
+            0.002,
+            false,
+            Some(68.0),
+        ));
+        reg.register(fim_or_latency_spec(
+            "google/gemini-4-carbon",
+            "openrouter",
+            ProviderType::OpenRouter,
+            ModelTier::Pro,
+            0.002,
+            false,
+            Some(68.0),
+        ));
+
+        for retired_slug in [
+            "google/gemini-4-argon",
+            "models/gemini-4-argon",
+            "gemini-4-argon",
+            "google/gemini-2.5-pro",
+            "models/gemini-2.5-pro",
+            "anthropic/claude-3-7-sonnet",
+            "openai/gpt-4-turbo",
+        ] {
+            let retired_spec = fim_or_latency_spec(
+                retired_slug,
+                "test",
+                ProviderType::OpenRouter,
+                ModelTier::Pro,
+                0.002,
+                false,
+                Some(70.0),
+            );
+            assert_eq!(
+                super::super::confidence_state_for_model(&retired_spec, &reg),
+                crate::models::autonomic::ModelConfidence::Deprecated,
+                "retired slug '{retired_slug}' must classify as ModelConfidence::Deprecated"
+            );
+        }
+
+        // `registry.get(...)` on a retired Google-direct ID transparently resolves to the active migrated spec!
+        let migrated_direct = reg
+            .get("models/gemini-4-argon")
+            .expect("retired direct ID migrates to active Gemini 4 Carbon spec");
+        assert_eq!(migrated_direct.id, "models/gemini-4-carbon");
+        assert_eq!(migrated_direct.provider_type, ProviderType::GoogleDirect);
+
+        let migrated_or = reg
+            .get("google/gemini-4-argon")
+            .expect("retired OpenRouter ID migrates to active live alias / Carbon spec");
+        assert!(
+            !vox_config::is_retired_model_id(&migrated_or.id),
+            "migrated spec must never be retired, got {}",
+            migrated_or.id
+        );
+
+        // `VOX_MODEL_FORCE` set to a retired model ID upgrades via `forced_model()` instead of hitting 404.
+        struct KeysGuard;
+        impl Drop for KeysGuard {
+            fn drop(&mut self) {
+                crate::models::key_guard::set_test_key_availability(None);
+            }
+        }
+        crate::models::key_guard::set_test_key_availability(Some(vec![
+            ProviderType::GoogleDirect,
+            ProviderType::OpenRouter,
+        ]));
+        let _guard = KeysGuard;
+
+        let prior_force = std::env::var("VOX_MODEL_FORCE").ok();
+        unsafe { std::env::set_var("VOX_MODEL_FORCE", "models/gemini-4-argon") };
+        vox_config::snapshot::bump(&["VOX_MODEL_FORCE"]);
+        let forced = select_with_telemetry(
+            &SelectionIntent::for_task(TaskCategory::CodeGen),
+            &reg,
+            false,
+        )
+        .expect("forced retired ID transparently upgrades to live replacement");
+        assert_eq!(forced.model_id, "models/gemini-4-carbon");
+
+        unsafe {
+            match prior_force {
+                Some(v) => std::env::set_var("VOX_MODEL_FORCE", v),
+                None => std::env::remove_var("VOX_MODEL_FORCE"),
+            }
+        }
+        vox_config::snapshot::bump(&["VOX_MODEL_FORCE"]);
+    }
+
+    #[test]
+    #[file_serial]
+    fn decide_promotes_latest_endpoint_when_metrics_exist_and_picks_fastest_healthy_provider() {
+        use crate::models::ModelScore;
+        use std::collections::HashMap;
+
+        struct KeysGuard;
+        impl Drop for KeysGuard {
+            fn drop(&mut self) {
+                crate::models::key_guard::set_test_key_availability(None);
+            }
+        }
+        crate::models::key_guard::set_test_key_availability(Some(vec![
+            ProviderType::GoogleDirect,
+            ProviderType::OpenRouter,
+        ]));
+        let _guard = KeysGuard;
+
+        let mut reg = ModelRegistry::default();
+        let mut old_pro = fim_or_latency_spec(
+            "google/gemini-3.1-pro",
+            "openrouter",
+            ProviderType::OpenRouter,
+            ModelTier::Pro,
+            0.002,
+            false,
+            Some(63.0),
+        );
+        old_pro.capabilities.released_at = Some(1_760_000_000);
+        reg.register(old_pro);
+
+        let mut or_carbon = fim_or_latency_spec(
+            "google/gemini-4-carbon",
+            "openrouter",
+            ProviderType::OpenRouter,
+            ModelTier::Pro,
+            0.002,
+            false,
+            Some(68.0),
+        );
+        or_carbon.capabilities.released_at = Some(1_790_000_000);
+        reg.register(or_carbon);
+
+        // Undated live-discovered GoogleDirect endpoint for the exact same latest generation
+        let direct_carbon = fim_or_latency_spec(
+            "models/gemini-4-carbon",
+            "google",
+            ProviderType::GoogleDirect,
+            ModelTier::Pro,
+            0.002,
+            false,
+            Some(68.0),
+        );
+        reg.register(direct_carbon);
+
+        let mut scores = HashMap::new();
+        scores.insert(
+            "google/gemini-3.1-pro".to_string(),
+            ModelScore {
+                success_rate: 0.97,
+                quality_score: 0.93,
+                p50_latency_ms: Some(680),
+                n_calls: 25,
+                success_count: 24,
+                ..Default::default()
+            },
+        );
+        scores.insert(
+            "google/gemini-4-carbon".to_string(),
+            ModelScore {
+                success_rate: 0.94,
+                quality_score: 0.94,
+                p50_latency_ms: Some(1850),
+                n_calls: 15,
+                success_count: 14,
+                ..Default::default()
+            },
+        );
+        scores.insert(
+            "models/gemini-4-carbon".to_string(),
+            ModelScore {
+                success_rate: 0.99,
+                quality_score: 0.97,
+                p50_latency_ms: Some(310),
+                n_calls: 15,
+                success_count: 15,
+                ..Default::default()
+            },
+        );
+        reg.inject_scoreboard(scores);
+
+        // 1. Balanced / Research intent routes to the faster, higher-reliability latest endpoint (`models/gemini-4-carbon`).
+        let mut req = ModelSelectionRequest::from_intent(SelectionIntent::research());
+        req.candidate_scope = CandidateScope::CloudOnly;
+        let dec = decide(&req, &reg).expect("latest measured endpoint selected");
+        assert_eq!(
+            dec.selected_model, "models/gemini-4-carbon",
+            "decide() must route to the fastest/most-reliable latest measured endpoint across providers"
+        );
+        assert_eq!(
+            dec.outcome.model_spec.provider_type,
+            ProviderType::GoogleDirect
+        );
+
+        // 2. Even when ONLY `GoogleDirect` key is configured (no `OPENROUTER_API_KEY`),
+        // Genius-clutch `~google/gemini-pro-latest` resolves across providers to `models/gemini-4-carbon`!
+        crate::models::key_guard::set_test_key_availability(Some(vec![ProviderType::GoogleDirect]));
+        let mut direct_only_req = ModelSelectionRequest::from_intent(SelectionIntent::research());
+        direct_only_req.candidate_scope = CandidateScope::CloudOnly;
+        direct_only_req.clutch = Some(vox_orchestrator_types::ClutchProfile::Genius);
+        let direct_dec = decide(&direct_only_req, &reg)
+            .expect("GoogleDirect latest endpoint chosen without OpenRouter");
+        assert_eq!(direct_dec.selected_model, "models/gemini-4-carbon");
+    }
+
+    #[test]
+    #[file_serial]
+    fn decide_rejects_empirically_regressed_newer_endpoint_in_favor_of_proven_previous_release() {
+        use crate::models::ModelScore;
+        use std::collections::HashMap;
+
+        struct KeysGuard;
+        impl Drop for KeysGuard {
+            fn drop(&mut self) {
+                crate::models::key_guard::set_test_key_availability(None);
+            }
+        }
+        crate::models::key_guard::set_test_key_availability(Some(vec![ProviderType::OpenRouter]));
+        let _guard = KeysGuard;
+
+        let mut reg = ModelRegistry::default();
+        let mut proven_prev = fim_or_latency_spec(
+            "google/gemini-3.1-pro",
+            "openrouter",
+            ProviderType::OpenRouter,
+            ModelTier::Pro,
+            0.002,
+            false,
+            Some(63.0),
+        );
+        proven_prev.capabilities.released_at = Some(1_760_000_000);
+        reg.register(proven_prev);
+
+        let mut regressed_latest = fim_or_latency_spec(
+            "google/gemini-4-carbon",
+            "openrouter",
+            ProviderType::OpenRouter,
+            ModelTier::Pro,
+            0.002,
+            false,
+            Some(70.0),
+        );
+        regressed_latest.capabilities.released_at = Some(1_790_000_000);
+        reg.register(regressed_latest);
+
+        let mut scores = HashMap::new();
+        scores.insert(
+            "google/gemini-3.1-pro".to_string(),
+            ModelScore {
+                success_rate: 0.98,
+                quality_score: 0.96,
+                p50_latency_ms: Some(540),
+                n_calls: 20,
+                success_count: 19,
+                ..Default::default()
+            },
+        );
+        scores.insert(
+            "google/gemini-4-carbon".to_string(),
+            ModelScore {
+                success_rate: 0.20,
+                quality_score: 0.25,
+                p50_latency_ms: Some(1200),
+                n_calls: 10,
+                success_count: 2,
+                ..Default::default()
+            },
+        );
+        reg.inject_scoreboard(scores);
+
+        // Both Balanced and Genius clutches must refuse supersession onto the 20%-success-rate release!
+        let mut balanced_req =
+            ModelSelectionRequest::from_intent(SelectionIntent::for_task(TaskCategory::Research));
+        balanced_req.candidate_scope = CandidateScope::CloudOnly;
+        balanced_req.clutch = Some(vox_orchestrator_types::ClutchProfile::Balanced);
+        let balanced_dec = decide(&balanced_req, &reg).expect("proven previous release selected");
+        assert_eq!(balanced_dec.selected_model, "google/gemini-3.1-pro");
+
+        let mut genius_req = ModelSelectionRequest::from_intent(SelectionIntent::research());
+        genius_req.candidate_scope = CandidateScope::CloudOnly;
+        genius_req.clutch = Some(vox_orchestrator_types::ClutchProfile::Genius);
+        let genius_dec =
+            decide(&genius_req, &reg).expect("genius clutch also skips regressed latest");
+        assert_eq!(genius_dec.selected_model, "google/gemini-3.1-pro");
     }
 }

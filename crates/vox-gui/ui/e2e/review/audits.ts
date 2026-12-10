@@ -99,6 +99,13 @@ export interface DomQualityReport {
   jargonLeakCount: number;
   surfaceBackdropAsset: string;
   surfaceDomain: string;
+  hoveringTextBoxCount: number;
+  genericFrescoOrDialCount: number;
+  headerChromeHeightPx: number;
+  aboveFoldContentRatio: number;
+  whitespaceWasteRatio: number;
+  crampedTextSpreadCount: number;
+  hasOneClickChatDock: boolean;
 }
 
 /**
@@ -588,6 +595,154 @@ export function auditDomQualityInPage(surfId: string): DomQualityReport {
   const friezeBannerAsset = assetUrl ? assetUrl.split('/').pop() || '' : '';
   const hasRecessedTerminalWell = Boolean(document.querySelector('main [data-terminal-well="true"]'));
 
+  // Aurora Hills / Polychrome Rome Critical Audits (v10.4):
+  // 1. Hovering HTML text boxes overlapping scene canvases or diegetic stages
+  let hoveringTextBoxCount = 0;
+  const sceneRects = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      'main [data-diegetic-scene="true"], main canvas',
+    ),
+  )
+    .filter((el) => {
+      const st = window.getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return st.display !== 'none' && st.visibility !== 'hidden' && r.width > 180 && r.height > 120;
+    })
+    .map((el) => el.getBoundingClientRect());
+  if (sceneRects.length > 0) {
+    const candidateCallouts = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        'main [data-monument-callout], main [data-hovering-callout="true"], main [data-testid^="monument-callout"], main [data-testid^="urbs-callout"], main [data-testid^="legio-callout"], main [data-urbs-landmark-state], main [data-diegetic-scene="true"] button, main [data-diegetic-scene="true"] [role="button"], main [data-diegetic-scene="true"] div, main canvas ~ div, main canvas ~ button',
+      ),
+    );
+    const seenBoxes = new Set<HTMLElement>();
+    for (const el of candidateCallouts) {
+      if (seenBoxes.has(el)) continue;
+      if (
+        el.closest(
+          '[data-diegetic-plinth-ledger="true"], [data-diegetic-corner-control="true"], .dv-tabs-and-actions-container, [role="dialog"], .sr-only',
+        )
+      ) {
+        continue;
+      }
+      // Avoid double-counting container wrappers if a child button/div is already positioned
+      if (el.querySelector('button, [role="button"]') && el.tagName === 'DIV' && !el.hasAttribute('data-monument-callout')) {
+        const directText = Array.from(el.childNodes)
+          .filter((n) => n.nodeType === Node.TEXT_NODE)
+          .map((n) => (n.nodeValue || '').trim())
+          .join('');
+        if (!directText) continue;
+      }
+      const st = window.getComputedStyle(el);
+      if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 24 || r.height < 14 || r.width > 520 || r.height > 120) continue;
+      const txt = (el.textContent || '').trim();
+      if (txt.length === 0) continue;
+      // Only count floating HTML boxes positioned inside the interior of a scene frame
+      if (st.position !== 'absolute' && st.position !== 'fixed') continue;
+      const overlapsInterior = sceneRects.some((sr) => {
+        const insetTop = sr.top + 38;
+        const insetBottom = sr.bottom - 42;
+        return (
+          r.right > sr.left + 8 &&
+          r.left < sr.right - 8 &&
+          r.bottom > insetTop &&
+          r.top < insetBottom
+        );
+      });
+      if (overlapsInterior) {
+        seenBoxes.add(el);
+        hoveringTextBoxCount++;
+      }
+    }
+  }
+
+  // 2. Generic frescos, fluted SVG columns, medallions, wax seals, and speedometer/rotary dials
+  const genericFrescoOrDialCount = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      'main [data-roman-frieze="true"], main [data-roman-pillar="true"], main [data-roman-gauge="true"], main [data-slot="roman-rotary-knob"], main [data-roman-medallion="true"], main [data-roman-wax-seal="true"]',
+    ),
+  ).filter((el) => {
+    const st = window.getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return st.display !== 'none' && st.visibility !== 'hidden' && r.width > 4 && r.height > 4;
+  }).length;
+
+  // 3. Header chrome height & above-fold content ratio
+  const mainTop = mainRect ? mainRect.top : 0;
+  const breadcrumbEl = document.querySelector<HTMLElement>('main nav[aria-label="Breadcrumb"]');
+  const breadcrumbBottom = breadcrumbEl ? breadcrumbEl.getBoundingClientRect().bottom : mainTop;
+  const friezeBottom =
+    friezeEl && window.getComputedStyle(friezeEl).display !== 'none'
+      ? friezeEl.getBoundingClientRect().bottom
+      : breadcrumbBottom;
+  const chatHeaderEl = document.querySelector<HTMLElement>('[data-testid="chat-top-header-bar"]');
+  const chatHeaderBottom = chatHeaderEl ? chatHeaderEl.getBoundingClientRect().bottom : mainTop;
+  const chromeBottom = Math.max(breadcrumbBottom, friezeBottom, chatHeaderBottom);
+  const headerChromeHeightPx = Math.max(0, Math.round(chromeBottom - mainTop));
+  const footerHeight = statusBarRoot ? statusBarRoot.getBoundingClientRect().height : 28;
+  const aboveFoldContentRatio = Number(
+    Math.max(0, Math.min(1, (window.innerHeight - chromeBottom - footerHeight) / Math.max(1, window.innerHeight))).toFixed(3),
+  );
+
+  // 4. Whitespace waste ratio across the visible scroll host grid (12x8)
+  let whitespaceWasteRatio = 0;
+  const hostEl = scrollHost ?? mainEl;
+  if (hostEl) {
+    const hr = hostEl.getBoundingClientRect();
+    const visibleTop = Math.max(hr.top, chromeBottom);
+    const visibleBottom = Math.min(hr.bottom, window.innerHeight - footerHeight);
+    const visH = visibleBottom - visibleTop;
+    if (hr.width > 120 && visH > 80) {
+      const contentBoxes: DOMRect[] = [];
+      for (const el of Array.from(
+        hostEl.querySelectorAll<HTMLElement>(
+          'button, input, textarea, select, table, tr, pre, code, canvas, svg, img, [data-slot="card"], [data-slot="bento-card"], [data-slot="master-detail-workbench"], [data-terminal-well="true"], [data-slot="concilium-now-playing"], [data-slot="concilium-swimlanes"], [data-slot="concilium-seq-board"], [data-slot="concilium-agent-lens"], [data-slot="populi-compute-node"], [data-slot="populi-lock-matrix"], [data-slot="populi-dispatch-workbench"], [data-diegetic-scene="true"], [data-testid="chat-dock-transcript"], [data-testid="chat-dock-execution-rail"], [data-testid="chat-composer-dock"]',
+        ),
+      )) {
+        const st = window.getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width >= 12 && r.height >= 12 && r.bottom > visibleTop && r.top < visibleBottom) {
+          contentBoxes.push(r);
+        }
+      }
+      const cols = 12;
+      const rows = 8;
+      let emptyCells = 0;
+      for (let gx = 0; gx < cols; gx++) {
+        const px = hr.left + ((gx + 0.5) / cols) * hr.width;
+        for (let gy = 0; gy < rows; gy++) {
+          const py = visibleTop + ((gy + 0.5) / rows) * visH;
+          const hit = contentBoxes.some(
+            (b) => px >= b.left && px <= b.right && py >= b.top && py <= b.bottom,
+          );
+          if (!hit) emptyCells++;
+        }
+      }
+      whitespaceWasteRatio = Number((emptyCells / (cols * rows)).toFixed(3));
+    }
+  }
+
+  // 5. Cramped text spread in Chat transcript or article columns
+  let crampedTextSpreadCount = 0;
+  const transcriptHost = document.querySelector<HTMLElement>('[data-testid="chat-dock-transcript"]');
+  if (transcriptHost) {
+    const tr = transcriptHost.getBoundingClientRect();
+    if (tr.width >= 680) {
+      for (const msg of Array.from(transcriptHost.querySelectorAll<HTMLElement>('[id^="msg-"]'))) {
+        const mr = msg.getBoundingClientRect();
+        if (mr.height > 80 && mr.width > 40 && mr.width < tr.width * 0.52) {
+          crampedTextSpreadCount++;
+        }
+      }
+    }
+  }
+
+  const hasOneClickChatDock =
+    surfId === 'chat' || Boolean(document.querySelector('[data-testid="topbar-dock-in-chat"]'));
+
   return {
     outerOverflowPx, scrollHostOverflowPx, clippedInteractiveCount, overlappingControlPairs,
     unstyledNativeSelectCount, lightThemeContrastLeakCount, controlHeightSpreadPx, rawEmojiCount,
@@ -599,5 +754,7 @@ export function auditDomQualityInPage(surfId: string): DomQualityReport {
     distinctFontFamilyCount, distinctFontSizeCount, hardUnbeveledEdgeCount,
     skyBlueBrassClashCount, missingSurfaceBackdrop, friezeBannerAsset, hasRecessedTerminalWell,
     jargonLeakCount, surfaceBackdropAsset, surfaceDomain,
+    hoveringTextBoxCount, genericFrescoOrDialCount, headerChromeHeightPx,
+    aboveFoldContentRatio, whitespaceWasteRatio, crampedTextSpreadCount, hasOneClickChatDock,
   };
 }

@@ -203,10 +203,11 @@ pub fn summarize(outcomes: &[CaseOutcome]) -> Vec<ModelSummary> {
         .collect()
 }
 
-const PROVIDER_PREFIXES: [(&str, fn() -> ProviderType); 10] = [
+const PROVIDER_PREFIXES: [(&str, fn() -> ProviderType); 11] = [
     ("openrouter", || ProviderType::OpenRouter),
     ("ollama", || ProviderType::Ollama),
     ("voxlocal", || ProviderType::VoxLocal),
+    ("omlx", || ProviderType::OmlxLocal),
     ("groq", || ProviderType::Groq),
     ("cerebras", || ProviderType::Cerebras),
     ("mistral", || ProviderType::Mistral),
@@ -261,7 +262,10 @@ pub fn resolve_target(registry: &ModelRegistry, raw: &str) -> (ModelSpec, bool) 
     {
         return (spec.clone(), false);
     }
-    let local = matches!(provider_type, ProviderType::Ollama | ProviderType::VoxLocal);
+    let local = matches!(
+        provider_type,
+        ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::OmlxLocal
+    );
     let provider = PROVIDER_PREFIXES
         .iter()
         .find(|(_, pt)| pt() == provider_type)

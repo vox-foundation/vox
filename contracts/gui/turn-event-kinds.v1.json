@@ -105,6 +105,50 @@
           }
         ]
       }
+    },
+    {
+      "kind": "cv_flywheel_pass",
+      "required": ["surface_id", "pass", "max_passes", "stage", "status", "visual_score", "converged"],
+      "example": {
+        "kind": "cv_flywheel_pass",
+        "surface_id": "workbench",
+        "pass": 1,
+        "max_passes": 2,
+        "stage": "stage2_vlm",
+        "status": "pass",
+        "visual_score": 0.94,
+        "visual_delta": 0.12,
+        "estimated_psnr_db": 31.4,
+        "converged": true,
+        "model": "acme/widget-5.5"
+      }
+    },
+    {
+      "kind": "cv_flywheel_verdict",
+      "required": [
+        "surface_id",
+        "passes_run",
+        "max_passes",
+        "visual_before_score",
+        "visual_after_score",
+        "visual_delta",
+        "estimated_psnr_db",
+        "converged",
+        "promote_baseline_eligible"
+      ],
+      "example": {
+        "kind": "cv_flywheel_verdict",
+        "surface_id": "workbench",
+        "passes_run": 2,
+        "max_passes": 2,
+        "visual_before_score": 0.78,
+        "visual_after_score": 0.96,
+        "visual_delta": 0.18,
+        "estimated_psnr_db": 33.2,
+        "converged": true,
+        "promote_baseline_eligible": true,
+        "model": "acme/widget-5.5"
+      }
     }
   ],
   "golden_turn": {

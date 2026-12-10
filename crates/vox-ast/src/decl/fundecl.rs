@@ -223,6 +223,17 @@ pub struct FnDecl {
     pub span: Span,
 }
 
+/// `@cache(ttl: "...", tags: [...], vary: [...])` policy attached to a query/server endpoint.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct CachePolicySpec {
+    pub ttl: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub vary: Vec<String>,
+    pub span: Span,
+}
+
 /// A scoped style block within a component.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct StyleBlock {
@@ -278,11 +289,32 @@ pub enum EndpointKind {
     Server,
 }
 
-/// Unified endpoint declaration (wraps a function with @endpoint semantics).
+/// Parsed endpoint modifier tuple returned alongside `FnDecl` by decorator/keyword fn parsers.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EndpointModifiers {
+    pub invalidates: Vec<String>,
+    pub optimistic_fn: Option<String>,
+    pub is_live: bool,
+    pub cache_policy: Option<CachePolicySpec>,
+}
+
+/// Unified endpoint declaration (wraps a function with `@query`/`@mutation`/`@server` semantics).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EndpointDecl {
     pub kind: EndpointKind,
     pub func: FnDecl,
+    /// Query endpoint names invalidated when this mutation succeeds (`FMWK-03`).
+    #[serde(default)]
+    pub invalidates: Vec<String>,
+    /// Optional optimistic reducer function name on a mutation (`FMWK-03`).
+    #[serde(default)]
+    pub optimistic_fn: Option<String>,
+    /// Live streaming endpoint marker (`@live` / `live: true`, `FMWK-04`).
+    #[serde(default)]
+    pub is_live: bool,
+    /// Cache TTL/tags/vary policy (`@cache(...)`, `FMWK-05`).
+    #[serde(default)]
+    pub cache_policy: Option<CachePolicySpec>,
 }
 
 /// Skill declaration: a modular AI capability.

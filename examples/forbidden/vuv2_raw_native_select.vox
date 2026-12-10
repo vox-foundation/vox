@@ -1,0 +1,9 @@
+// expect-error: web_ir_validate.style.raw_native_select
+component Bad() {
+    state choice: str = "a"
+    view: column() {
+        select(aria_label="Pick one", bind=choice) {
+            option(value="a") { "A" }
+        }
+    }
+}

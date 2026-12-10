@@ -182,7 +182,7 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 | `training_tools` | Training-intent submission via orchestrator (Mens CLI remains canonical executor). |
 | `trust_tools` | Trust rollup inspection tools (`trust_rollups` over VoxDb). |
 | `vcs_tools` | Snapshot / oplog / workspace orchestrator VCS tools. |
-| `visus_review` | GUI visual AI adversarial review (advisory; never gates CI). |
+| `visus_review` | GUI visual AI adversarial review (advisory; also backs `cv_flywheel` Stage 2 cache). |
 | `visus_tools` | GUI Visual Intelligence tools. |
 | `a2a_tools` | — |
 | `affinity_tools` | — |

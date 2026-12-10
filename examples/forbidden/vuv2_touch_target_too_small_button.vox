@@ -1,0 +1,5 @@
+// expect-error: web_ir_validate.layout.touch_target_too_small
+component Bad() {
+    state n: int = 0
+    view: button(w="24px", h="24px", on_click={n = n + 1}) { "Tiny" }
+}

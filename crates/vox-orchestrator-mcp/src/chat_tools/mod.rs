@@ -73,9 +73,12 @@ fn telemetry_model_bucket(key: &str) -> &'static str {
         "gemini_flash_2"
     } else if key.contains("gemini") {
         "gemini_pro_2"
-    } else if key.contains("gpt-4o-mini") || key.contains("gpt4o_mini") {
+    } else if (key.contains("gpt") && key.contains("mini")) || key.contains("gpt4o_mini") {
         "gpt4o_mini"
-    } else if key.contains("gpt-4o") || key.contains("gpt4o") {
+    } else if (key.contains("gpt")
+        && (key.contains("4o") || key.contains("astra") || key.contains("sol")))
+        || key.contains("gpt4o")
+    {
         "gpt4o"
     } else if key.contains("deepseek") {
         "deepseek_v3"
@@ -486,6 +489,8 @@ mod routing_tests {
             oversight_level: None,
             kb_scope: None,
             grounding_check_enabled: None,
+            cv_mode: None,
+            cv_max_passes: None,
         };
         let rich = ChatMessageParams {
             prompt: "Hi".into(),
@@ -524,6 +529,8 @@ mod routing_tests {
             oversight_level: None,
             kb_scope: None,
             grounding_check_enabled: None,
+            cv_mode: None,
+            cv_max_passes: None,
         };
         let a = chat_grounding_score(&empty, 0);
         let b = chat_grounding_score(&rich, 3);

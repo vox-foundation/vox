@@ -57,20 +57,19 @@ pub fn emit_component_view_tsx_with_stats(
 }
 
 /// Shadow attrs mirrored onto the DOM arena solely for the validators (A3 palette /
-/// A4 contrast / A10 occlusion-escape). They carry no runtime meaning and must be
-/// stripped before emit. The runtime-meaningful `data-vox-*` attrs (`surface`,
-/// `layer`, `overlay`, `z`, `pos`) are deliberately NOT listed here.
+/// A4 contrast / A10 occlusion-escape / VUV v2 layout-totality-typography). They carry no
+/// runtime meaning and must be stripped before emit. The runtime-meaningful `data-vox-*` attrs
+/// (`surface`, `layer`, `overlay`, `z`, `pos`) are deliberately preserved.
 fn is_analysis_only_attr(name: &str) -> bool {
-    matches!(
-        name,
-        "data-vox-color"
-            | "data-vox-bg"
-            | "data-vox-border-color"
-            | "data-vox-pos-raw"
-            | "data-vox-z-raw"
-            | "data-vox-raw-class"
-            | "data-vox-unknown-kwarg"
-    )
+    name.starts_with("data-vox-")
+        && !matches!(
+            name,
+            "data-vox-surface"
+                | "data-vox-layer"
+                | "data-vox-overlay"
+                | "data-vox-z"
+                | "data-vox-pos"
+        )
 }
 
 fn emit_node(

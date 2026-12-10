@@ -87,7 +87,7 @@ export const HudPanels: React.FC<HudPanelsProps> = ({
     return (
       <div
         data-testid="urbs-hud-embedded"
-        className="vox-marble-tablet flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar rounded-lg border border-[#C59B27]/85 bg-linear-to-r from-[#FAF6EE]/96 via-[#F3ECE0]/96 to-[#EAE0CC]/96 px-2 py-0.5 text-[9px] text-[#1C140C] pointer-events-auto select-none shadow-[0_4px_12px_rgba(28,20,12,0.22),inset_0_1px_0_rgba(255,255,255,0.92)]"
+        className="flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar rounded-lg border border-border-subtle bg-bg-surface/94 px-2 py-0.5 text-[10px] text-text-primary pointer-events-auto select-none shadow-sm"
       >
         <RomanTooltip
           title="Session Budget Spend"
@@ -97,11 +97,11 @@ export const HudPanels: React.FC<HudPanelsProps> = ({
           <button
             type="button"
             onClick={() => onNavigate?.('mercatus')}
-            className="flex shrink-0 items-center gap-1 border-r border-[#C59B27]/45 pr-1.5 hover:text-[#78520E] transition"
+            className="flex shrink-0 items-center gap-1 border-r border-border-subtle pr-1.5 hover:text-brass transition"
           >
-            <Icon.denariusCoin className="size-2.5 text-[#8C6825]" aria-hidden="true" />
-            <span className="text-[#4A3718] font-display text-[8px] font-bold uppercase tracking-wider">Budget</span>
-            <span data-testid="hud-value" className="text-[#1B6B3A] font-bold font-mono text-[9.5px]">
+            <Icon.denariusCoin className="size-2.5 text-brass" aria-hidden="true" />
+            <span className="text-text-muted font-display text-[11px] font-semibold uppercase tracking-wider">Budget</span>
+            <span data-testid="hud-value" className="text-status-pass font-bold font-display text-[11px] tabular-nums">
               {spendText}
             </span>
           </button>
@@ -115,11 +115,11 @@ export const HudPanels: React.FC<HudPanelsProps> = ({
           <button
             type="button"
             onClick={() => onNavigate?.('tasks')}
-            className="flex shrink-0 items-center gap-1 border-r border-[#C59B27]/45 pr-1.5 hover:text-[#78520E] transition"
+            className="flex shrink-0 items-center gap-1 border-r border-border-subtle pr-1.5 hover:text-brass transition"
           >
-            <Icon.brazierTorch className="size-2.5 text-[#92400E]" aria-hidden="true" />
-            <span className="text-[#4A3718] font-display text-[8px] font-bold uppercase tracking-wider">Energy</span>
-            <span data-testid="hud-energy" className="text-[#1C140C] font-bold font-mono text-[9.5px]">
+            <Icon.brazierTorch className="size-2.5 text-brass" aria-hidden="true" />
+            <span className="text-text-muted font-display text-[11px] font-semibold uppercase tracking-wider">Energy</span>
+            <span data-testid="hud-energy" className="text-text-primary font-bold font-display text-[11px] tabular-nums">
               {energy}/{maxEnergy}
             </span>
           </button>
@@ -137,10 +137,10 @@ export const HudPanels: React.FC<HudPanelsProps> = ({
                 type="button"
                 title={s === 0 ? 'Pause simulation' : `${s}x speed`}
                 onClick={() => onSetSpeed(s)}
-                className={`px-1 py-0.5 rounded-md font-mono text-[8.5px] transition-colors ${
+                className={`px-1.5 py-0.5 rounded-md font-display text-[11px] transition-colors ${
                   currentSpeed === s
-                    ? 'border border-[#9A7014] bg-linear-to-b from-[#F3E5AB] to-[#DFC878] text-[#1C140C] font-bold'
-                    : 'border border-[#C59B27]/55 bg-[#FAF6EE] text-[#3B2A18] hover:border-[#8C6825] hover:bg-[#EFE6D5]'
+                    ? 'border border-accent-default bg-accent-default/15 text-text-primary font-bold'
+                    : 'border border-border-subtle bg-bg-elevated text-text-secondary hover:border-border-strong'
                 }`}
               >
                 {s}x
@@ -155,15 +155,9 @@ export const HudPanels: React.FC<HudPanelsProps> = ({
   return (
     <div
       data-testid="urbs-stone-telemetry-console"
-      style={{
-        backgroundImage:
-          'linear-gradient(180deg, rgba(250,246,238,0.96) 0%, rgba(238,228,210,0.96) 100%), url(/assets/romanesque/carrara-acanthus-header-band.jpg)',
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }}
-      className="vox-marble-tablet flex flex-nowrap items-center gap-1.5 rounded-xl border-2 border-[#C59B27] px-2 py-0.5 text-xs text-[#1C140C] pointer-events-auto select-none whitespace-nowrap shadow-[0_8px_22px_rgba(28,20,12,0.28),inset_0_1px_0_rgba(255,255,255,0.92)]"
+      className="flex flex-nowrap items-center gap-2 rounded-lg border border-border-subtle bg-bg-surface/94 px-2.5 py-1 text-xs text-text-primary pointer-events-auto select-none whitespace-nowrap shadow-sm"
     >
-      {/* Gauge 1: Budget Spend */}
+      {/* Budget Spend */}
       <div className="relative">
         <RomanTooltip
           title="Session Budget Spend"
@@ -186,18 +180,7 @@ export const HudPanels: React.FC<HudPanelsProps> = ({
         </span>
       </div>
 
-      {/* Column divider I: subtle carved stone pillar with Roman numeral I */}
-      <div
-        data-testid="stone-column-divider-1"
-        className="flex flex-col items-center justify-center px-1.5 py-0.5 border-x border-[#C59B27]/55 bg-gradient-to-b from-[#FAF6EE] to-[#E8DEC8] rounded-xs select-none"
-        aria-hidden="true"
-      >
-        <Icon.trendUp className="size-2.5 text-[#78520E]" aria-hidden="true" />
-        <span className="font-display text-[9px] font-bold text-[#1C140C] tracking-widest">I</span>
-        <Icon.trendDown className="size-2.5 text-[#78520E]" aria-hidden="true" />
-      </div>
-
-      {/* Gauge 2: Energy Capacity */}
+      {/* Energy Capacity */}
       <div className="relative">
         <RomanTooltip
           title="Agent Capacity & Energy"
@@ -221,23 +204,12 @@ export const HudPanels: React.FC<HudPanelsProps> = ({
         </span>
       </div>
 
-      {/* Column divider III: subtle carved stone pillar with Roman numeral III */}
-      <div
-        data-testid="stone-column-divider-3"
-        className="flex flex-col items-center justify-center px-1.5 py-0.5 border-x border-[#C59B27]/55 bg-gradient-to-b from-[#FAF6EE] to-[#E8DEC8] rounded-xs select-none"
-        aria-hidden="true"
-      >
-        <Icon.trendUp className="size-2.5 text-[#78520E]" aria-hidden="true" />
-        <span className="font-display text-[9px] font-bold text-[#1C140C] tracking-widest">III</span>
-        <Icon.trendDown className="size-2.5 text-[#78520E]" aria-hidden="true" />
-      </div>
-
-      {/* Gauge 3: Speed dial with compact 0x, 1x, 3x buttons */}
-      <div className="flex items-center gap-2">
+      {/* Clock Speed */}
+      <div className="flex items-center gap-1.5">
         <RomanTooltip
           title="Simulation Clock Speed"
           purpose="Simulation clock speed for architectural animations, citizen movement, and hydraulic particle flows."
-          actionHint="Click dial to cycle speed (0x, 1x, 3x) or use buttons beside dial"
+          actionHint="Click chip to cycle speed (0x, 1x, 3x) or use buttons beside it"
         >
           <div>
             <RomanBrassGauge
@@ -250,34 +222,28 @@ export const HudPanels: React.FC<HudPanelsProps> = ({
             />
           </div>
         </RomanTooltip>
-        <div className="flex flex-col gap-0.5">
-          <span className="inline-flex items-center gap-0.5 font-display text-[7.5px] font-bold uppercase tracking-wider text-[#4A3718]">
-            <span>Clock</span>
-            <Icon.arrowRight className="size-2.5 text-[#78520E]" aria-hidden="true" />
-          </span>
-          <div className="flex items-center gap-1">
-            {[0, 1, 3].map((s) => (
-              <RomanTooltip
-                key={s}
+        <div className="flex items-center gap-0.5">
+          {[0, 1, 3].map((s) => (
+            <RomanTooltip
+              key={s}
+              title={s === 0 ? 'Pause simulation' : `${s}x speed`}
+              purpose={s === 0 ? 'Pause map animations and hydraulic flow.' : `Run live architectural map animations at ${s}x speed.`}
+              actionHint={`Click to set speed to ${s}x`}
+            >
+              <button
+                type="button"
                 title={s === 0 ? 'Pause simulation' : `${s}x speed`}
-                purpose={s === 0 ? 'Pause map animations and hydraulic flow.' : `Run live architectural map animations at ${s}x speed.`}
-                actionHint={`Click to set speed to ${s}x`}
+                onClick={() => onSetSpeed(s)}
+                className={`px-1.5 py-0.5 rounded-md font-display text-[11px] transition-colors ${
+                  currentSpeed === s
+                    ? 'border border-accent-default bg-accent-default/15 text-text-primary font-bold'
+                    : 'border border-border-subtle bg-bg-elevated text-text-secondary hover:border-border-strong'
+                }`}
               >
-                <button
-                  type="button"
-                  title={s === 0 ? 'Pause simulation' : `${s}x speed`}
-                  onClick={() => onSetSpeed(s)}
-                  className={`px-1.5 py-0.5 rounded-md font-mono text-[9.5px] transition-colors ${
-                    currentSpeed === s
-                      ? 'border border-[#9A7014] bg-linear-to-b from-[#F3E5AB] to-[#DFC878] text-[#1C140C] font-bold shadow-[0_0_8px_rgba(212,175,55,0.35)]'
-                      : 'border border-[#C59B27]/55 bg-[#FAF6EE] text-[#3B2A18] hover:border-[#8C6825] hover:bg-[#EFE6D5]'
-                  }`}
-                >
-                  {s}x
-                </button>
-              </RomanTooltip>
-            ))}
-          </div>
+                {s}x
+              </button>
+            </RomanTooltip>
+          ))}
         </div>
       </div>
     </div>

@@ -1849,7 +1849,25 @@ pub(crate) struct ViewCallHir {
 }
 
 const HIR_PRIMITIVE_CONSUMED_PROPS: &[&str] = &[
-    "size", "weight", "align", "wrap", "scroll", "bleed", "variant", "level", "surface", "z",
+    "size",
+    "weight",
+    "align",
+    "wrap",
+    "scroll",
+    "bleed",
+    "variant",
+    "level",
+    "surface",
+    "z",
+    "orientation",
+    "cols",
+    "fill_parent",
+    "motion",
+    "collapse_priority",
+    "ellipsis",
+    "embedded",
+    "loading_fallback",
+    "todo_reason",
 ];
 
 pub(crate) fn transform_hir_view_kwargs(

@@ -647,8 +647,82 @@ fn decide_inner(
             .premium_alias_for(alias_key)
             .map(str::to_string)
             .and_then(|raw| {
+                if vox_config::is_retired_model_id(&raw) {
+                    return None;
+                }
+                if let Some(stripped) = raw.strip_prefix('~') {
+                    let family = super::family::family_key(stripped);
+                    let healthy_family_ranked: Vec<&super::ranking::RankedModel> = scored
+                        .ranked
+                        .iter()
+                        .filter(|r| {
+                            !r.spec.id.starts_with('~')
+                                && super::family::family_key_for_spec(&r.spec) == family
+                                && super::family::endpoint_health_for_spec(&r.spec, registry)
+                                    != super::family::EndpointHealth::Regressed
+                        })
+                        .collect();
+                    if !healthy_family_ranked.is_empty() {
+                        let any_proven = healthy_family_ranked.iter().any(|r| {
+                            super::family::endpoint_health_for_spec(&r.spec, registry)
+                                == super::family::EndpointHealth::ProvenHealthy
+                        });
+                        let pool: Vec<&super::ranking::RankedModel> = if any_proven {
+                            healthy_family_ranked
+                                .into_iter()
+                                .filter(|r| {
+                                    super::family::endpoint_health_for_spec(&r.spec, registry)
+                                        == super::family::EndpointHealth::ProvenHealthy
+                                })
+                                .collect()
+                        } else {
+                            healthy_family_ranked
+                        };
+                        let max_ver = pool
+                            .iter()
+                            .map(|r| super::family::version_tuple_for_spec(&r.spec))
+                            .max()
+                            .unwrap_or_default();
+                        let best_in_family = pool
+                            .into_iter()
+                            .filter(|r| {
+                                max_ver.is_empty()
+                                    || super::family::version_tuple_for_spec(&r.spec) == max_ver
+                            })
+                            .max_by(|a, b| registry.rank_order(a, b))?;
+                        return Some((raw, best_in_family.spec.id.clone()));
+                    }
+
+                    let healthy_family_cands: Vec<&ModelSpec> = candidates
+                        .iter()
+                        .filter(|c| {
+                            !c.id.starts_with('~')
+                                && super::family::family_key_for_spec(c) == family
+                                && super::family::endpoint_health_for_spec(c, registry)
+                                    != super::family::EndpointHealth::Regressed
+                        })
+                        .collect();
+                    if let Some(target) = healthy_family_cands.into_iter().max_by_key(|c| {
+                        let proven = u8::from(
+                            super::family::endpoint_health_for_spec(c, registry)
+                                == super::family::EndpointHealth::ProvenHealthy,
+                        );
+                        (
+                            proven,
+                            super::family::version_tuple_for_spec(c),
+                            c.capabilities.released_at.unwrap_or(0),
+                            c.id.clone(),
+                        )
+                    }) && !registry.is_superseded_in_registry(target)
+                    {
+                        return Some((raw, target.id.clone()));
+                    }
+                }
+
                 let alias_spec = registry.get(&raw)?;
                 if !registry.operational_status(&alias_spec.id).is_routable()
+                    || super::family::endpoint_health_for_spec(&alias_spec, registry)
+                        == super::family::EndpointHealth::Regressed
                     || !scope_allows(alias_spec.provider_type.clone(), request.candidate_scope)
                     || (is_free_clutch && !is_strictly_zero_cost(&alias_spec))
                     || !request
@@ -670,22 +744,7 @@ fn decide_inner(
                     }
                     return Some((raw, alias_spec.id));
                 }
-                let stripped = raw.strip_prefix('~')?;
-                let family = super::family::family_key(stripped);
-                let target = candidates
-                    .iter()
-                    .filter(|c| super::family::family_key(&c.id) == family)
-                    .max_by_key(|c| {
-                        (
-                            c.capabilities.released_at.unwrap_or(0),
-                            super::family::version_tuple(&c.id),
-                            c.id.clone(),
-                        )
-                    })?;
-                if registry.is_superseded_in_registry(target) {
-                    return None;
-                }
-                Some((raw, target.id.clone()))
+                None
             });
         if !scored.ranked.is_empty() {
             let has_empirical_evidence = scored.ranked.iter().any(|r| {
@@ -771,9 +830,18 @@ fn decide_inner(
             effective_axes,
         }
     } else {
-        // Fallback when strength tags excluded every candidate in `scored`: pick best remaining candidate.
+        // Fallback when strength tags excluded every candidate in `scored`: pick best remaining candidate,
+        // preferring non-regressed endpoints and deterministic lexicographical ID tie-breaking.
         let _axes = crate::models::scoring::AxesOverrideGuard::set(effective_axes);
         let model = candidates.iter().cloned().max_by(|a, b| {
+            let ha = u8::from(
+                super::family::endpoint_health_for_spec(a, registry)
+                    != super::family::EndpointHealth::Regressed,
+            );
+            let hb = u8::from(
+                super::family::endpoint_health_for_spec(b, registry)
+                    != super::family::EndpointHealth::Regressed,
+            );
             let sa = super::scoring::auto_score_model(
                 a,
                 intent.complexity,
@@ -792,7 +860,9 @@ fn decide_inner(
                 None,
                 registry.scoreboard_snapshot().get(&b.id),
             );
-            sa.total_cmp(&sb).then_with(|| b.id.cmp(&a.id))
+            ha.cmp(&hb)
+                .then_with(|| sa.total_cmp(&sb))
+                .then_with(|| b.id.cmp(&a.id))
         })?;
         SelectionOutcome {
             model_id: model.id.clone(),
@@ -847,7 +917,10 @@ fn decide_inner(
 fn is_local_provider(provider_type: &ProviderType) -> bool {
     matches!(
         provider_type,
-        ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::PopuliMesh
+        ProviderType::Ollama
+            | ProviderType::VoxLocal
+            | ProviderType::OmlxLocal
+            | ProviderType::PopuliMesh
     )
 }
 
@@ -1017,9 +1090,17 @@ fn select_local_first_in_set(
         .filter(|m| registry.operational_status(&m.id).is_routable())
         .filter(|m| supports_intent_constraints(m, intent))
         .max_by(|a, b| {
-            score_for_intent(a, intent)
-                .partial_cmp(&score_for_intent(b, intent))
-                .unwrap_or(std::cmp::Ordering::Equal)
+            let ha = u8::from(
+                super::family::endpoint_health_for_spec(a, registry)
+                    != super::family::EndpointHealth::Regressed,
+            );
+            let hb = u8::from(
+                super::family::endpoint_health_for_spec(b, registry)
+                    != super::family::EndpointHealth::Regressed,
+            );
+            ha.cmp(&hb)
+                .then_with(|| score_for_intent(a, intent).total_cmp(&score_for_intent(b, intent)))
+                .then_with(|| b.id.cmp(&a.id))
         })?;
     Some(SelectionOutcome {
         model_id: model.id.clone(),
@@ -1044,8 +1125,9 @@ fn confidence_state_for_model(
     if registry.operational_status(&m.id) == super::spec::ModelOperationalStatus::Outage {
         return super::autonomic::ModelConfidence::Deprecated;
     }
-    let pins = vox_config::load_model_pins_config().unwrap_or_default();
-    if pins.retired_ids.iter().any(|id| id == &m.id) {
+    if vox_config::is_retired_model_id(&m.id)
+        || (!m.canonical_slug.is_empty() && vox_config::is_retired_model_id(&m.canonical_slug))
+    {
         return super::autonomic::ModelConfidence::Deprecated;
     }
     super::discovery_pipeline::resolve_eligibility_from_evidence(
@@ -1545,7 +1627,11 @@ fn score_for_intent(m: &ModelSpec, intent: &SelectionIntent) -> f64 {
     if let Some(ref prior) = m.capabilities.quality_prior {
         s += prior.value * 0.4;
     }
-    if m.provider_type == ProviderType::VoxLocal && m.capabilities.writes_vox {
+    if matches!(
+        m.provider_type,
+        ProviderType::VoxLocal | ProviderType::OmlxLocal
+    ) && m.capabilities.writes_vox
+    {
         s += 0.1;
     }
     if intent.caller_hint == Some("context_condense") {

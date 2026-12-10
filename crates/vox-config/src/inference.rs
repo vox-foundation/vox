@@ -245,28 +245,31 @@ pub fn direct_chat_completions_url(provider: &str) -> Option<String> {
 /// API expects. Groq/Cerebras/SambaNova ids legitimately contain `/`, so they pass through.
 #[must_use]
 pub fn native_model_id(provider: &str, catalog_id: &str) -> String {
+    let migrated = crate::model_routing::warn_and_migrate_retired_model_for_provider(
+        Some(provider),
+        catalog_id,
+        "native_model_id",
+    );
+    let cid = migrated.as_str();
     match provider {
-        "gemini" => ["google-direct/", "google/", "models/"]
-            .iter()
-            .find_map(|&p| catalog_id.strip_prefix(p))
-            .unwrap_or(catalog_id)
-            .to_string(),
+        "gemini" => crate::model_routing::to_google_direct_bare(cid),
         // OpenRouter spells Anthropic versions with dots (`claude-opus-4.7`); the
         // Anthropic API uses dashes (`claude-opus-4-7`).
-        "anthropic" => catalog_id
-            .strip_prefix("anthropic/")
-            .unwrap_or(catalog_id)
-            .replace('.', "-"),
-        "deepseek" => catalog_id
-            .strip_prefix("deepseek/")
-            .unwrap_or(catalog_id)
+        "anthropic" => crate::model_routing::to_anthropic_direct_bare(cid),
+        "openai" => crate::model_routing::to_openai_direct_bare(cid),
+        "deepseek" => cid
+            .strip_prefix("deepseek-direct/")
+            .or_else(|| cid.strip_prefix("~deepseek/"))
+            .or_else(|| cid.strip_prefix("deepseek/"))
+            .unwrap_or(cid)
             .to_string(),
-        "mistral" => catalog_id
-            .strip_prefix("mistralai/")
-            .or_else(|| catalog_id.strip_prefix("mistral/"))
-            .unwrap_or(catalog_id)
+        "mistral" => cid
+            .strip_prefix("mistral-direct/")
+            .or_else(|| cid.strip_prefix("mistralai/"))
+            .or_else(|| cid.strip_prefix("mistral/"))
+            .unwrap_or(cid)
             .to_string(),
-        _ => catalog_id.to_string(),
+        _ => cid.to_string(),
     }
 }
 
@@ -476,6 +479,90 @@ pub fn local_ollama_populi_base_url() -> String {
         }
         LOCAL_OLLAMA_POPULI_BASE_URL_DEFAULT.to_string()
     })
+}
+
+/// Default local Apple Silicon `oMLX` base URL (`127.0.0.1:8000/v1`).
+pub const OMLX_BASE_URL_DEFAULT: &str = "http://127.0.0.1:8000/v1";
+
+/// Normalize an `oMLX` base URL to its `/v1` API prefix (no trailing slash).
+///
+/// Requires an explicit `http://` or `https://` scheme with a non-empty authority (falling back to
+/// [`OMLX_BASE_URL_DEFAULT`] otherwise), and strips known endpoint subpaths
+/// (`/v1/chat/completions`, `/v1/messages`, `/v1/embeddings`, `/v1/rerank`, `/v1/models`, as well
+/// as bare `/chat/completions`, `/messages`, `/embeddings`, `/rerank`, `/models`) before
+/// normalizing to `/v1`.
+#[must_use]
+pub fn normalize_omlx_v1_base(raw: &str) -> String {
+    let trimmed = raw.trim().trim_end_matches('/');
+    let lower = trimmed.to_ascii_lowercase();
+    if trimmed.is_empty() || !(lower.starts_with("http://") || lower.starts_with("https://")) {
+        return OMLX_BASE_URL_DEFAULT.to_string();
+    }
+    let Some(scheme_sep) = trimmed.find("://") else {
+        return OMLX_BASE_URL_DEFAULT.to_string();
+    };
+    let authority_start = scheme_sep + 3;
+    let after_scheme = &trimmed[authority_start..];
+    if after_scheme.is_empty() || after_scheme.starts_with('/') {
+        return OMLX_BASE_URL_DEFAULT.to_string();
+    }
+
+    let mut base = trimmed;
+    for suffix in [
+        "/v1/chat/completions",
+        "/v1/messages",
+        "/v1/embeddings",
+        "/v1/rerank",
+        "/v1/models",
+        "/chat/completions",
+        "/messages",
+        "/embeddings",
+        "/rerank",
+        "/models",
+    ] {
+        if base.len() > authority_start + suffix.len()
+            && base[base.len() - suffix.len()..].eq_ignore_ascii_case(suffix)
+        {
+            base = base[..base.len() - suffix.len()].trim_end_matches('/');
+            break;
+        }
+    }
+
+    if base.len() > authority_start + 3 && base[base.len() - 3..].eq_ignore_ascii_case("/v1") {
+        format!("{}/v1", &base[..base.len() - 3])
+    } else {
+        format!("{base}/v1")
+    }
+}
+
+/// Resolved `oMLX` `/v1` base URL via Clavis `VOX_OMLX_BASE_URL` (default `http://127.0.0.1:8000/v1`).
+#[must_use]
+pub fn omlx_base_url() -> String {
+    let raw = resolve_clavis(vox_secrets::SecretId::VoxOmlxBaseUrl)
+        .expose()
+        .unwrap_or("")
+        .to_string();
+    normalize_omlx_v1_base(&raw)
+}
+
+#[must_use]
+pub fn omlx_chat_completions_url() -> String {
+    format!("{}/chat/completions", omlx_base_url())
+}
+
+#[must_use]
+pub fn omlx_anthropic_messages_url() -> String {
+    format!("{}/messages", omlx_base_url())
+}
+
+#[must_use]
+pub fn omlx_embeddings_url() -> String {
+    format!("{}/embeddings", omlx_base_url())
+}
+
+#[must_use]
+pub fn omlx_rerank_url() -> String {
+    format!("{}/rerank", omlx_base_url())
 }
 
 /// Hugging Face Hub / Inference token for router and Hub APIs.
@@ -746,11 +833,13 @@ pub fn forced_model() -> Option<String> {
     forced_model_from(&crate::env_parse::resolve_config_str("VOX_MODEL_FORCE", ""))
 }
 
-/// Pure half of [`forced_model`]: trims, and treats blank or `auto` as unset.
+/// Pure half of [`forced_model`]: trims, treats blank or `auto` as unset,
+/// and upgrades retired/404 model pins to their active dialect-preserving replacement.
 #[must_use]
 pub fn forced_model_from(raw: &str) -> Option<String> {
     let v = raw.trim();
-    (!v.is_empty() && !v.eq_ignore_ascii_case("auto")).then(|| v.to_string())
+    (!v.is_empty() && !v.eq_ignore_ascii_case("auto"))
+        .then(|| crate::model_routing::warn_and_migrate_retired_model(v, "VOX_MODEL_FORCE"))
 }
 
 /// A role a model can be pinned for independently (Task 13). Each role reads
@@ -1312,6 +1401,40 @@ mod tests {
                 None => std::env::remove_var("VOX_LOCAL_ENDPOINT"),
             }
         }
+    }
+
+    #[test]
+    fn normalize_omlx_v1_base_requires_http_scheme_and_strips_endpoint_subpaths() {
+        assert_eq!(normalize_omlx_v1_base(""), OMLX_BASE_URL_DEFAULT);
+        assert_eq!(
+            normalize_omlx_v1_base("127.0.0.1:8000"),
+            OMLX_BASE_URL_DEFAULT
+        );
+        assert_eq!(
+            normalize_omlx_v1_base("ftp://127.0.0.1:8000/v1"),
+            OMLX_BASE_URL_DEFAULT
+        );
+        assert_eq!(normalize_omlx_v1_base("http:///v1"), OMLX_BASE_URL_DEFAULT);
+        assert_eq!(
+            normalize_omlx_v1_base("http://127.0.0.1:8000/v1/chat/completions"),
+            "http://127.0.0.1:8000/v1"
+        );
+        assert_eq!(
+            normalize_omlx_v1_base("http://127.0.0.1:8000/v1/messages/"),
+            "http://127.0.0.1:8000/v1"
+        );
+        assert_eq!(
+            normalize_omlx_v1_base("http://127.0.0.1:8000/v1/embeddings"),
+            "http://127.0.0.1:8000/v1"
+        );
+        assert_eq!(
+            normalize_omlx_v1_base("http://127.0.0.1:8000/v1/rerank"),
+            "http://127.0.0.1:8000/v1"
+        );
+        assert_eq!(
+            normalize_omlx_v1_base("https://omlx.internal:9443/v1/models"),
+            "https://omlx.internal:9443/v1"
+        );
     }
 
     #[test]

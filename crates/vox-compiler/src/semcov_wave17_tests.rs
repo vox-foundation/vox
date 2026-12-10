@@ -434,6 +434,10 @@ fn coordinator() uses net, db to str { db_read() }
             rate_limit: None,
             pii: None,
             layer: None,
+            invalidates: vec![],
+            optimistic_fn: None,
+            is_live: false,
+            cache_policy: None,
             span: Span::new(0, 0),
         };
         let diags = check_endpoint_fn_effects(&[f]);
@@ -470,6 +474,10 @@ fn coordinator() uses net, db to str { db_read() }
             rate_limit: None,
             pii: None,
             layer: None,
+            invalidates: vec![],
+            optimistic_fn: None,
+            is_live: false,
+            cache_policy: None,
             span: Span::new(0, 0),
         };
         let diags = check_endpoint_fn_effects(&[f]);

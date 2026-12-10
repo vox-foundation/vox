@@ -35,8 +35,11 @@ pub mod validate;
 pub mod validate_a11y;
 pub mod validate_keys;
 pub mod validate_layer;
+pub mod validate_layout;
 pub mod validate_overlay;
 pub mod validate_palette;
+pub mod validate_totality;
+pub mod validate_typography;
 
 use serde::{Deserialize, Serialize};
 
@@ -536,14 +539,9 @@ impl WebIrDiagnostic {
     /// Derive severity from the code: advisory-only codes are `Warning`,
     /// everything else is `Error`.
     pub fn severity(&self) -> WebIrDiagnosticSeverity {
-        // Codes explicitly designated as warnings (advisory violations).
-        if matches!(
-            self.code.as_str(),
-            "web_ir_validate.a11y.anchor_missing_href"
-                | "web_ir_validate.a11y.input_missing_label"
-                | "web_ir_validate.a11y.low_contrast"
-                | "vox/codegen/missing-ts-ai-lowering"
-        ) {
+        if crate::web_ir::validate::is_advisory_diagnostic(self)
+            || self.code == "vox/codegen/missing-ts-ai-lowering"
+        {
             WebIrDiagnosticSeverity::Warning
         } else {
             WebIrDiagnosticSeverity::Error
@@ -615,5 +613,27 @@ mod smoke_tests {
             })
         );
         assert_eq!(table.get(SourceSpanId(99)), None);
+    }
+
+    #[test]
+    fn diagnostic_severity_agrees_with_validate_is_advisory() {
+        for code in crate::web_ir::validate::WEB_IR_VALIDATE_REGISTERED_CODES {
+            let d = WebIrDiagnostic {
+                code: (*code).to_string(),
+                message: String::new(),
+                span: None,
+                category: None,
+            };
+            let expected = if crate::web_ir::validate::is_advisory_diagnostic(&d) {
+                WebIrDiagnosticSeverity::Warning
+            } else {
+                WebIrDiagnosticSeverity::Error
+            };
+            assert_eq!(
+                d.severity(),
+                expected,
+                "severity() drifted from is_advisory_diagnostic for {code}"
+            );
+        }
     }
 }

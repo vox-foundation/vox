@@ -1641,9 +1641,7 @@ export function installTauriMock(viewKey: string): void {
         case 'chat_turn': {
           const background = args?.input?.execution !== 'sync';
           const promptText = String(args?.input?.content ?? args?.input?.prompt ?? '');
-          const isLegacySummaryPrompt =
-            promptText.trim() === 'Summarize the repository layout' ||
-            promptText.includes('typeck/checker.rs');
+          const isLegacySummaryPrompt = promptText.trim() === 'Summarize the repository layout';
           const replyContent = isLegacySummaryPrompt
             ? 'Mock quick-chat reply.'
             : promptText.toLowerCase().includes('mens')

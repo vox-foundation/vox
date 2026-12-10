@@ -48,6 +48,12 @@ pub(crate) fn bearer_for(model: &ModelSpec) -> Result<String, HttpInferError> {
         ProviderType::HuggingFaceRouter => {
             required_secret(vox_secrets::SecretId::HuggingFaceToken, "HuggingFace")
         }
+        ProviderType::OmlxLocal => Ok(vox_secrets::resolve_secret(
+            vox_secrets::SecretId::VoxOmlxApiKey,
+        )
+        .expose()
+        .unwrap_or_default()
+        .to_string()),
         ProviderType::GoogleDirect
         | ProviderType::Ollama
         | ProviderType::PopuliMesh

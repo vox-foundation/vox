@@ -101,7 +101,7 @@ export function Catalog({ catalog: entries = [], prefill }: CatalogProps) {
             defaultMasterPct={36}
             minMasterPct={28}
             minDetailPct={38}
-            className="min-h-[540px]"
+            className="flex-1 min-h-[calc(100dvh-7.5rem)]"
             master={master}
             detail={detail}
           />

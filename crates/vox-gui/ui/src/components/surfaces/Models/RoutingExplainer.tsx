@@ -59,7 +59,7 @@ export function RoutingExplainer({ explanation, health, loading = false }: Props
           </p>
         )}
       </header>
-      <div className="overflow-x-auto rounded-lg border border-[#C59B27]/25 bg-bg-elevated/60">
+      <div tabIndex={0} role="region" aria-label="Candidate routing score breakdown" className="overflow-x-auto rounded-lg border border-border-subtle bg-bg-elevated/60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">
         <table className="w-full min-w-[30rem] table-fixed text-xs tabular-nums">
           <caption className="sr-only">Candidates ranked by routing score</caption>
           <thead>

@@ -1,0 +1,11 @@
+# Mix configuration for experimental_gated `ui-interop` spoke (Arm B vs Arm A bake-off, SPOKE-04).
+# Enforced by `vox ci spoke-policy-guard`: ships to `vox-foundation/*` / oMLX EnginePool ONLY if Arm B beats Arm A at McNemar p < 0.05.
+output: mens/data/train_mixed_ui_interop.jsonl
+include_lanes:
+  - vox_ui_interop
+dedup: true
+seed: 110
+sources:
+  - path: mens/data/mix_sources/v11_ui_interop_arm_b.jsonl
+    weight: 1.0
+    optional: false

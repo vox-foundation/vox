@@ -274,13 +274,11 @@ where
 
 /// Ordered, dispatchable OpenRouter model ids for a research call.
 ///
-/// Concrete `:free` slugs from [`vox_config::OPENROUTER_FREE_FALLBACK_MODELS`] are
-/// ALWAYS appended as a zero-cost fallback floor so research degrades to free instead
-/// of failing. The virtual `openrouter/free` route is intentionally NOT used here: it
-/// is a registry-only id that the OpenRouter API rejects when dispatched raw, so real
-/// `:free` model ids are used instead. `prefer_free` moves the free slugs ahead of the
-/// caller-configured model; a configured model that is already a free slug is not
-/// duplicated.
+/// Concrete `:free` slugs (plus the self-healing `openrouter/free` tail) from
+/// [`vox_config::OPENROUTER_FREE_FALLBACK_MODELS`] are ALWAYS appended as a zero-cost
+/// fallback floor so research degrades to free instead of failing. `prefer_free` moves
+/// the free floor ahead of the caller-configured model; a configured model that is
+/// already in the free floor is not duplicated.
 #[must_use]
 fn research_openrouter_model_ids(configured: &str, prefer_free: bool) -> Vec<String> {
     let free: Vec<String> = vox_config::OPENROUTER_FREE_FALLBACK_MODELS
@@ -567,12 +565,18 @@ mod tests {
     #[test]
     fn research_models_append_free_floor_by_default() {
         let v = research_openrouter_model_ids("anthropic/claude-sonnet-4.6", false);
-        // configured model first, then the concrete dispatchable :free floor.
+        // configured model first, then the dispatchable :free floor + openrouter/free tail.
         assert_eq!(v[0], "anthropic/claude-sonnet-4.6");
         assert_eq!(v[1..].to_vec(), expected_free());
-        // every floor entry is a real, dispatchable :free slug (not the virtual route).
-        assert!(v[1..].iter().all(|m| m.ends_with(":free")));
-        assert!(!v.iter().any(|m| m == vox_config::OPENROUTER_FREE));
+        assert!(
+            v[1..]
+                .iter()
+                .all(|m| m.ends_with(":free") || m == vox_config::OPENROUTER_FREE)
+        );
+        assert_eq!(
+            v.last().map(String::as_str),
+            Some(vox_config::OPENROUTER_FREE)
+        );
     }
 
     #[test]
@@ -581,7 +585,11 @@ mod tests {
         let n = expected_free().len();
         assert_eq!(v[..n].to_vec(), expected_free());
         assert_eq!(v.last().unwrap(), "anthropic/claude-sonnet-4.6");
-        assert!(v[..n].iter().all(|m| m.ends_with(":free")));
+        assert!(
+            v[..n]
+                .iter()
+                .all(|m| m.ends_with(":free") || m == vox_config::OPENROUTER_FREE)
+        );
     }
 
     #[test]

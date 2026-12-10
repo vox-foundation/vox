@@ -1,31 +1,29 @@
 <!--
   Maintaining this README & Cross-Repository Separation of Concerns (README-SYNC-MAP):
   - Single Source of Ownership across the 4 `vox-foundation` repositories:
-    1. `vox-foundation/vox/README.md` (this file): Language grammar, type system, compiler/interpreter lanes,
-       agent orchestrator & MCP runtime, curated KB index, MENS pure-Rust QLoRA lane, empirical benchmarks,
-       and the canonical 60-row suite status matrix.
+    1. `vox-foundation/vox/README.md` (this file): Language grammar, effect/capability algebra, VUV v2 compile-time UI engine,
+       compiler/interpreter lanes (React 19 + Axum & Svelte 5 + Tauri 2), durable workflows & signed MCP harness,
+       3-layer HippoRAG KB & 7-stage Scientia pipeline, pure-Rust Candle QLoRA + Apple Silicon oMLX lane,
+       sandboxed Polars/Arrow stdlib, 5-shell OSC 633 PTY, Clavis/vox-crypto boundaries, and the 60-row status matrix.
     2. `vox-foundation/vox-axis/README.md` (`crates/vox-gui/README.md`): Desktop Tauri 2 operator console,
-       all 33 catalog-generated GUI surfaces, `VRBS ROMA` 3D/2.5D codebase simulator, `AQVAEDUCTUS` cascade,
-       and the 4-profile WCAG theme contract.
-    3. `vox-foundation/voxlang.org/README.md` (`docs-astro/README.md`): Public Astro 7 + Starlight documentation
-       engine, `vox-doc-pipeline` compiler-verified `.vox` doctests, Diátaxis + W3C SKOS taxonomy, and the
-       Coolify `eval.voxlang.org` deterministic browser sandbox.
-    4. `vox-ops/README.md`: Private OTLP/ClickHouse telemetry ingest (`vox-ops-telemetry-ingest`) and
-       sky-computing spot GPU fleet adapters (`vox-plugin-cloud`).
-  - Artwork & Voice Invariant: Each repository maintains its own bespoke hero banner, its own animated `.webp`
-    tour, and its own domain-specific engineering narrative. Never duplicate animations across repositories.
-  - Status tables: when you verify a row, update its State, its "Checked" date, and its note.
-    States are strictly: Working / Prototype / Research / Not started. Nothing goes above Working.
-  - Log: append-only, newest first. One line per milestone or finding; link the doc or commit.
-  - Avoid undated volatile counts in satellite READMEs; link to the canonical contract or generator.
-  - The why_vox block is lint-synced with docs/src/index.mdx; edit both together.
+       all 33 catalog-generated GUI surfaces (7 self-hosted in `.vox`), `VRBS ROMA` 3D/2.5D simulator,
+       `AQVAEDUCTUS` cascade, Clutch CV Flywheel, and 4 enforced WCAG theme profiles.
+    3. `vox-foundation/voxlang.org/README.md` (`docs-astro/README.md`): Public Astro 7.4 + Starlight 0.42 site,
+       `vox-doc-pipeline` compiler-verified `.vox` doctests, W3C SKOS taxonomy, `<VoxPlayground />` (`SINGLE-DEMO-01`),
+       BLAKE3-verified VoxAxis auto-tour & live CV Before/After loupe, `<VoxInsideCodex />`, and `eval.voxlang.org`.
+    4. `vox-ops/README.md`: Private OTLP/ClickHouse telemetry ingest and spot GPU fleet adapters (`vox-plugin-cloud`).
+  - Artwork & Voice Invariant: Each repository maintains its own bespoke hero banner and slow 5-stop (`6.5s–7.5s`)
+    guided `.webp` tour. Never duplicate animations across repositories, and use raster `.webp`/`.png` graphics only.
+  - Status tables: strictly `Working` / `Prototype` / `Research` / `Not started`. Nothing goes above `Working`.
+  - Under `SINGLE-DEMO-01` (v11.4), `docs/src/index.mdx` demonstrates multi-target projection interactively in `<VoxPlayground />`
+    while `README.md` demonstrates execution and projection once in `## Code & Execution Lanes`.
 -->
 <div align="center">
-  <img src="docs/src/assets/vox_hero_banner.webp" alt="Vox — Single-file full-stack programming language, capability-sandboxed interpreter, and AI-native verification suite" width="100%" />
+  <img src="docs/src/assets/vox_hero_banner.webp" alt="Vox: Statically typed full-stack and agent language, VUV v2 compile-time UI engine, capability-sandboxed interpreter, and Vox Axis Tauri 2 workbench" width="100%" />
 
   <p>
-    <strong>An experimental programming language, compiler and agent toolchain for web applications</strong><br />
-    <em>Vox describes a database table, a server query, a UI component, a durable workflow and an agent tool in one <code>.vox</code> file, and the compiler checks them together. Around the language sit a searchable knowledge base, documentation that is checked against the code, a research and publishing pipeline, and <strong>Vox Axis</strong>, a desktop app.</em>
+    <strong>A statically typed language, compile-time UI guarantee engine, and cryptographically audited agent toolchain</strong><br />
+    <em>134 Rust crates across layers <code>L0–L5</code> + 8 runtime skill packages uniting algebraic totality, 35-check VUV v2 UI validation, signed 424-tool MCP orchestration, a 3-layer HippoRAG knowledge base, pure-Rust Candle QLoRA + Apple Silicon <code>oMLX</code> serving, and <strong>Vox Axis</strong>.</em>
   </p>
 
   <p>
@@ -34,11 +32,11 @@
 
   <p>
     <a href="https://voxlang.org"><strong>voxlang.org</strong></a> &nbsp;·&nbsp;
-    <a href="https://voxlang.org/tutorials/tut-getting-started/">Getting Started</a> &nbsp;·&nbsp;
+    <a href="https://voxlang.org/tutorials/tut-getting-started/">Quickstart</a> &nbsp;·&nbsp;
+    <a href="https://voxlang.org/tutorials/tut-ui-integration/">UI &amp; Svelte/Tauri</a> &nbsp;·&nbsp;
     <a href="https://voxlang.org/tutorials/tut-deep-research-and-scientia/">Research &amp; Scientia</a> &nbsp;·&nbsp;
     <a href="https://voxlang.org/tutorials/tut-knowledgebase-and-openwiki/">KB &amp; OpenWiki</a> &nbsp;·&nbsp;
-    <a href="https://voxlang.org/reference/ref-syntax/">Syntax Reference</a> &nbsp;·&nbsp;
-    <a href="https://voxlang.org/reference/stability/">Stability Matrix</a> &nbsp;·&nbsp;
+    <a href="https://voxlang.org/reference/ref-syntax/">Syntax</a> &nbsp;·&nbsp;
     <a href="https://github.com/vox-foundation/vox-axis"><strong>Vox Axis GUI</strong></a> &nbsp;·&nbsp;
     <a href="https://voxlang.org/llms.txt"><code>/llms.txt</code></a>
   </p>
@@ -51,13 +49,10 @@
 </div>
 
 > [!WARNING]
-> **Last reviewed: 2026-11-19 (`v9.0` / `0.6.0` workspace, commit `c2edb14ae`).** Vox is an active pre-1.0 research project, not production software.
-> - **Working & CI-gated on `main`:** recursive-descent parser & type checker (`vox check`), capability-sandboxed interpreter (`vox run --interp --caps`), SQLite/Turso data layer (`vox-db`, schema baseline `99`), 3-layer Federated Knowledge Base (`vox kb`, Tantivy 0.22 BM25 + 4-leg RRF + HippoRAG Personalized PageRank), polyglot symbol graph (`vox graph`), EBNF/JSON-Schema grammar export (`vox grammar`), VoxDiagram (`vox diagram`), model router (`vox model`), Clavis secret resolver (`vox secrets`), compiler-verified `954`-page public docs site (`voxlang.org`), and `33` `crates.io` dry-run verified foundation crates (`vox ci publish-dry-run`) *(3-shard Linux CI baseline `16,491 / 16,491` passing tests on `b2ce949b4`; live CLI, contract, and docs gates re-verified `2026-11-18` on `8ad718f70` / `2026-11-19` on `c2edb14ae`)*.
-> - **Prototypes:** full-stack Rust/React codegen (`vox build`), durable workflow replay (`VoxDbTracker`), sandboxed Python/Polars interop (`vox py`, `std.frame`), `424`-tool MCP & causal swarm harness (`vox mcp`, **Vox Concilium & Populi**), polyglot self-healing OpenWiki (`vox ci wiki-sync --polyglot --heal`), Tauri 2 desktop workbench ([**Vox Axis**](https://github.com/vox-foundation/vox-axis) with `33` `SURFACE_REGISTRY` views, stateful 5-shell Roman Scriptorium PTY, and Non-Modal Multi-Format Doc Dock), 4-tier Deep Research & 7-stage `arXiv.org` Scientia pipeline (`vox research`, `vox scientia`), and pure-Rust QLoRA training (`vox mens`, with gate-passed Qwen3.5 / Qwen3.8 `0.8B`/`2B`/`4B`/`9B`/`27B` standalone models, datasets, and Playground on [Hugging Face](https://huggingface.co/vox-foundation/vox-mens-index)).
-> - **Install from source:** There is no stable release tag yet; build from `main` with Cargo ([Trying It](#trying-it)).
+> **Active Research & Engineering Monorepo (Pre-1.0, reviewed 2026-12-09)** — No `1.0` compatibility promise exists yet; retired syntax becomes an immediate parse error rather than going through deprecation warnings, and no prebuilt binary release is published yet ([install from source](#trying-it)). `vox check`, VUV v2 (`7` self-hosted `.vox` Axis decks), `vox run --caps`, `VoxDb v100`, `Clavis`, `vox-crypto`, `vox kb`, and `vox graph` are `Working`; multi-target `vox build`, **Vox Axis**, `vox mcp`, Scientia, `MENS` / `oMLX`, `--caps py:allow`, and the 5-shell PTY remain `Prototype` (see the [60-row status matrix](#status)).
 
 <div align="center">
-  <img src="docs/src/assets/nathaniel_hawthorne_bust.webp" alt="Bust of Nathaniel Hawthorne" width="160" />
+  <img src="docs/src/assets/nathaniel_hawthorne_bust.webp" alt="Bust of Nathaniel Hawthorne" width="144" />
 </div>
 <p align="center">
   <em>"Is it a fact — or have I dreamt it — that, by means of electricity, the world of matter has become a great nerve, vibrating thousands of miles in a breathless point of time? Rather, the round globe is a vast head, a brain, instinct with intelligence!"</em><br />
@@ -66,314 +61,239 @@
 
 ---
 
-## Where to look first
+## Guided Tour (33.5s Paced Overview · 6.5s–7.5s per Stop)
 
-This README is for people working on the repository: status, how to build, layout, contributing. The interactive material lives on the website: a [playground](https://voxlang.org/#try-it) showing what the compiler produces, a [tour of Vox Axis](https://voxlang.org/#vox-axis-workbench), and a [tour of the core subsystems](https://voxlang.org/#vox-core-subsystems). Each tour slide says what a part is for, why it works that way, and what it means for AI-written code and for people.
+Prefer stepping through live compiler outputs and desktop captures interactively? [voxlang.org](https://voxlang.org) mounts the 6-target compiler inspector, the `BLAKE3`-verified **Vox Axis** workbench tour, the live **Pass-1 / Pass-2 CV wipe loupe**, and the 6-tablet **Roman Codex**.
 
 <div align="center">
-  <img src="docs/src/assets/vox_language_suite_tour.webp" alt="Animated overview of the Vox language and verification suite: one .vox declaration and its generated targets, the two execution modes, durable workflows with signed tool receipts, the benchmark against TypeScript, and the layered crate architecture" width="94%" />
+  <img src="docs/src/assets/vox_language_suite_tour.webp" alt="Five-stop guided tour of the Vox suite (6.5s per stop): (1) Syntax-K and VUV v2 35-check UI guard, (2) React 19 + Axum and Svelte 5 + Tauri 2 targets, (3) Clutch 3-stage CV visual self-repair, (4) 3-layer HippoRAG KB and 7-stage Scientia, and (5) multi-turn compiler repair benchmark plus pure-Rust MENS and oMLX" width="94%" />
   <p>
-    <em>Overview animation: the language, the two execution modes (<code>vox run</code> and <code>vox build</code>), durable workflows with signed tool receipts (<code>ADR-029</code>), the TypeScript benchmark (<a href="#the-central-claim">the central claim</a>), and the layered crate graph (<code>L0</code>–<code>L5</code>).</em>
+    <em>Five paced stops (<code>6.5s–7.5s</code> each): <code>Syntax-K</code> &amp; VUV v2 compile-time checks → React/Axum &amp; Svelte 5/Tauri 2 codegen → <code>$0</code> Stage-1 CV visual self-repair → HippoRAG KB &amp; 7-stage Scientia → paired McNemar benchmark &amp; pure-Rust MENS / <code>oMLX</code>.</em>
   </p>
 </div>
 
----
-
-## Contents
-
-1. [Why Vox](#why-vox)
-2. [A First Look at `.vox` Code & Dual Execution Lanes](#a-first-look-at-vox-code--dual-execution-lanes)
-3. [Architecture & Separation of Concerns Across Repositories](#architecture--separation-of-concerns-across-repositories)
-   - [Federated Knowledge Base, Self-Healing OpenWiki & Scientia Flywheel](#federated-knowledge-base-self-healing-openwiki--scientia-flywheel)
-   - [Multi-Repository Separation of Concerns (`vox-foundation`)](#multi-repository-separation-of-concerns-vox-foundation)
-4. [Tradeoffs: Engineering Costs & Operational Constraints](#tradeoffs-engineering-costs--operational-constraints)
-5. [How It's Built & Project Stewardship](#how-its-built--project-stewardship)
-6. [Status (All 60 Subsystems Verified `2026-11-18`)](#status)
-7. [Log](#log)
-8. [Trying It](#trying-it)
-9. [The CLI](#the-cli)
-10. [Contributing, Sponsors & License](#contributing)
-11. [Intellectual Lineage, Prior Art & References](#intellectual-lineage-prior-art--references)
+**Jump to:** [Why Vox](#why-vox) · [Code & Execution Lanes](#code--execution-lanes) · [Suite Architecture & 4-Repo Split](#suite-architecture--4-repo-split) · [Tradeoffs](#tradeoffs) · [60-Row Status Matrix](#status) · [Log](#log) · [Trying It](#trying-it) · [Prior Art](#intellectual-lineage-prior-art--references)
 
 ---
 
-<!-- ANCHOR: why_vox -->
 ## Why Vox
 
-A typical web app restates one domain model in four places:
+Autonomous coding workflows break down along four systemic seams when language semantics, agent execution, retrieval memory, and local fine-tuning live in disconnected stacks:
 
-1. A **database schema** (SQL or an ORM migration).
-2. A **backend** (Rust, Go, Python, or Node) that validates and serves it.
-3. A **wire contract**, usually JSON.
-4. A **frontend** (TypeScript/React) that reads that JSON.
+- **Effect, identity, and UI invariants vanish across process boundaries.** Conventional web and desktop toolchains erase authority constraints, nullable fields, primary-key domain types, and layout accessibility checks before code runs. Vox unifies algebraic totality (`Option[T]`, `Result[T]`, `?`, table-scoped phantom `Id[T]`), static capability algebra (`@pure` and `@uses(...)` projecting directly to receiver-imposed `--caps` grants and least-privilege Tauri 2 `capabilities/default.json` ACLs), a **`-63.7%` `Syntax-K` token surface**, and **35 blocking `VUV v2` WebIR UI guarantees** across 30 typed primitives.
+- **Parallel agent swarms race on files and fabricate tool outcomes.** Unsupervised agent loops collide on shared paths, re-execute external side effects after crashes, or claim tests passed without running them. Vox pairs ordinal-journaled durable workflows (`VoxDbTracker`, `ADR-019` / `ADR-021`) with monotonic `#seq` + W3C `traceparent` **Concilium** causal stamps, mandatory-TTL SQLite hopper resource leases (`ADR-025`), and **`BLAKE3/HMAC` cryptographic tool receipts** (`ADR-029`, audited via `vox_verify_task_claims`) across `424` runtime MCP tools (`1,444` catalog operations).
+- **Flat vector RAG poisons prompts and lets documentation drift.** Mixing raw web scrapes into system prompts enables indirect prompt injection while code refactors silently invalidate line anchors. Vox partitions retrieval into 3 federated shards (`Vox Canon`, `~/.vox/library/`, and `Repo-Local` with zero-footprint `--read-only` mounts) across **4 fail-closed trust tiers** (`Untrusted < Advisory < Trusted < SystemVerified`, `compile_fail`-tested with no `Default`), fuses Tantivy 0.22 BM25 + vectors + 7-language `vox graph` edges + **HippoRAG Personalized PageRank & Leiden communities**, heals `openwiki:auto` fences from AST diffs, and gates scholarly claims through **Socrates 3-tier NLI** into 7-stage `arXiv.org` `.tar.gz` bundles.
+- **Local model adaptation leaks benchmarks or wastes GPU cycles on deterministic emitters.** Vox trains **Qwen3.5 / Qwen3.8 (`0.8B–27B`)** in pure-Rust Candle QLoRA (zero Python training dependency) behind a machine-enforced 13-spoke scope policy (`spoke-scope-policy.v1.yaml` permits `spoke:vox-lang`, `harness`, `spoke:vox-arch`, and `oratio` while blocking 8 deterministic CSS/SQL/OpenAPI emitters), deduplicates corpora with **64-permutation Tabulation MinHash + `16×4` banded LSH**, packs epochs with bit-accurate **`W-BFD`** block-diagonal masks, enforces `0` leaks across **16 held-out benchmark suites** (`HeldoutFirewall`), and exports byte-deterministic Apple Silicon **`oMLX`** adapters (`1.56×` prefix-KV p50 speedup).
 
-Names and types can drift at each boundary. People and coding agents both spend time keeping the copies aligned.
-
-<div align="center">
-  <img src="docs/src/assets/schema-fragmentation.webp" alt="One field written four times: SQL completed_at, Rust Option DateTime, JSON completedAt null, and TypeScript isDone, beside one Vox table that emits done: bool to every layer" width="760" height="424" loading="lazy" decoding="async" />
-  <p>
-    <strong>One field, written four times</strong><br />
-    <em>completed_at, completedAt, and isDone are the same fact. Each boundary renames it or changes its type. A Vox table states it once, and every layer keeps that name and type.</em>
-  </p>
-</div>
-
-These are the choices that follow from that, and what each one buys.
-
-**One declaration, projected.** A second schema, written by hand, drifts, and an agent copying it drifts the same way. A `table` is the source. SQL, the server types, the JSON shape, and the TypeScript client are generated from it. `vox build` emits SQLite/Turso, Rust (Axum), and React/TypeScript, because one stack is what the tests can actually cover. Django, Vue, and other frameworks are outside that path.
-
-**Missing values and failures are typed.** Generated code skips a failure it cannot see. `Option[T]` is `Some(x)` or `None`. `Result[T]` is `Ok(x)` or `Error(msg)`. Code that ignores either case does not type-check. `?` returns the error to the caller.
-
-**Ids are typed.** A task id and a user id are different facts. A boundary takes `Id[Task]` rather than a bare string, so the two cannot be swapped.
-
-**Keywords open scopes. Decorators modify them.** `table`, `query`, `mutation`, `server`, `component`, `workflow`, `activity`, `tool`, and `resource` each open a scope. `@auth`, `@pure`, `@durable`, and `@uses` change how a declaration runs. One spelling means people and agents copy the same form. A new behavior is a decorator, so the keyword list stays stable.
-
-**The same file runs now, or compiles.** Scripts, repo automation, and the browser playground should start without a Rust build. A shipped app should be ordinary Rust and TypeScript. `vox run` interprets the file. `--caps` is the list of effects the host grants (filesystem, network, and the rest). `vox build` emits the database, the server, and the client from that same file. The two executors are still being matched, and a generated server build needs a Vox source checkout (`VOX_REPO_ROOT`).
-
-**A tool is a function in the same file.** An agent tool kept in a side schema drifts like a hand-written JSON contract. `tool` is a typed function plus a short description. The program and an MCP client call that declaration, and a failure comes back as `Result`.
-<!-- ANCHOR_END: why_vox -->
-
-> Measured comparison with TypeScript under multi-turn compiler feedback: see [The central claim](#the-central-claim)[^11].
+> **Empirical check:** Across $N = 100$ seeded multi-turn compiler-feedback tasks ([methodology & caveats](docs/src/architecture/vox-vs-ts-empirical-benchmark-2026.md), author-run on one task suite), models achieved **82.0% Pass@1 in Vox vs. 68.0% in TypeScript** (Pass@3 **94.0% vs. 81.0%**, exact paired McNemar $p = 0.0043$), repairing **66.7%** of Turn-0 failures in one turn (vs. **40.6%** in TS) and cutting tokens-to-green by **`-28.4%`**[^11].
 
 ---
 
-## A First Look at `.vox` Code & Dual Execution Lanes
+## Code & Execution Lanes
 
-Here is a complete, runnable `.vox` program declaring a relational table, a read query, an MCP-callable agent tool, a reactive UI component, and a script entrypoint in one file:
+A runnable `.vox` module combining a phantom-keyed `VoxDb` table, a read query, a signed MCP agent tool, a VUV v2 component with wired state binding, and a checked entrypoint:
 
 ```vox
-// 1. Relational schema: Vox automatically synthesizes a phantom-typed primary key (`Id[Task]`).
 table Task {
     title: str
     done:  bool
 }
 
-// 2. Read-only database query: compiled to a typed SQL read + HTTP GET route.
-query get_tasks() to int {
+query open_tasks() to int {
     return len(db.Task.all())
 }
 
-// 3. Agent & application tool: callable directly in Vox or exposed over Model Context Protocol (MCP).
-//    `Result[str]` makes failure explicit in the type signature; `?` propagates errors cleanly.
-tool "Mark a task complete" complete(id: Id[Task]) to Result[str] {
+tool "Complete and remove a task" complete(id: Id[Task]) to Result[str] {
     db.Task.delete(id)?
     return Ok("done")
 }
 
-// 4. Reactive UI component: projected to typed React 19 / TSX by `vox build`.
-component TaskBoard() {
-    view: column(raw_class="task-card") {
+component TaskBoard(count: int) {
+    state filter_text: str = ""
+    view: card(pad=4, gap=2, radius="lg") {
         heading(level=3) { "Active Tasks" }
-        text() { "Synchronized across SQLite/Turso, Rust/Axum, React/TSX, and MCP" }
+        input(placeholder="Filter tasks", bind=filter_text)
+        text() { "Queued count: " + str(count) }
     }
 }
 
-// 5. Script entrypoint: executed immediately in memory by `vox run`.
-fn main() to Result[str] {
-    let id = db.Task.insert({ title: "Learn Vox", done: false })?
-    print("Tasks queued: " + str(get_tasks()))
+fn run_tasks() to Result[str] {
+    let id = db.Task.insert({ title: "Verify VUV v2 deck", done: false })?
+    print("Queued: " + str(open_tasks()))
     let status = complete(id)?
-    print("Tasks remaining: " + str(get_tasks()))
+    print("Remaining: " + str(open_tasks()))
     return Ok(status)
+}
+
+fn main() {
+    let _ = run_tasks()
 }
 ```
 
-### Two Execution Lanes for One Language
-
 <div align="center">
-  <img src="docs/src/assets/vox_two_lanes_architecture.webp" alt="Vox Dual Execution Lanes: Capability-Sandboxed Interpreter (vox run --caps) vs Full-Stack Native Compiler (vox build)" width="90%" />
-  <p>
-    <strong>Instant Sandboxed Interpretation (<code>vox run</code>) vs. Full-Stack Native Emission (<code>vox build</code>)</strong><br />
-    <em>The same type-checked AST lowers either to the in-memory capability-gated evaluator or to standalone SQL DDL, Rust/Axum server code, React/TSX components, and MCP tool schemas.</em>
-  </p>
+  <img src="docs/src/assets/vox_two_lanes_architecture.webp" alt="One checked Vox compiler pipeline feeding Lane 1 (vox run --interp --caps instant sandbox) and Lane 2 (vox build native React 19 + Axum or Svelte 5 + Tauri 2)" width="92%" />
 </div>
 
-| Execution Lane | Command | Runtime & Security Boundary | Primary Use Cases |
+| Lane | CLI Entrypoint | Security & Runtime Model | Primary Use |
 |:---|:---|:---|:---|
-| **1. Interpreter & Sandbox Lane** | `vox run file.vox`<br/>`vox run --interp --caps deterministic file.vox` | Evaluates the type-checked AST directly in memory with an embedded SQLite `VoxDb` instance and explicit object-capability grants (`--caps`)[^3]. Zero Cargo/rustc invocation. | Fast local iteration, repository automation (`scripts/*.vox`), CI gates, and the public `/v1/eval` browser sandbox. |
-| **2. Full-Stack Compile Lane** | `vox build file.vox -o dist`<br/>`vox compile file.vox` | Emits SQLite/Turso DDL, a typed **Rust (Axum)** HTTP server (`src/target/generated/`), a **React 19 / TypeScript** client (`dist/`), and optional **Tauri 2** desktop bundles[^1]. | Shipped full-stack web applications, native desktop apps, and compiled integration test suites (`vox test`). |
+| **1. Capability Sandbox** | `vox run --interp --caps deterministic file.vox` | In-memory AST evaluator + embedded `VoxDb v100` + explicit `PURE` vs. `GATED` `CapabilitySet` grants (`canonicalize`d `fs:ro`/`fs:rw` roots) + counting allocator (`--max-memory`)[^3]. Zero Cargo startup. | Repo automation (`scripts/*.vox`), inner-loop verification, and stateless `eval.voxlang.org/v1/eval`. |
+| **2. Native Projection** | `vox build file.vox -o dist`<br/>`vox build --target=svelte-ts --backend=rust-tauri` | Lowers `ProjectionBundle` to SQLite/Turso DDL, **Rust/Axum** or **Tauri 2 `Channel<T>` + `@uses` capability ACLs**, **React 19 TSX** or **Svelte 5 Runes** (`$state`/`$derived`/`$props`), typed TS client, and signed MCP schemas[^1][^15]. | Deployed web apps, native desktop workbenches, and brownfield UI lifts (`vox import-ui`, `vox import-types`). |
 
 ---
 
-## Architecture & Separation of Concerns Across Repositories
+## Suite Architecture & 4-Repo Split
 
-Vox started as a single-file compiler, but empirically testing whether a language improves LLM code generation required building the surrounding **agent orchestrator**, **trust-tiered knowledge base**, **operator console**, and **QLoRA evaluation harness**.
+The `crates/` tree comprises **142 directories**: **134 Rust Cargo crates** organized in an acyclic **6-layer DAG (`L0`–`L5`)** policed by `vox-arch-check` ([`layers.toml`](docs/src/architecture/layers.toml), `0` circular dependencies; `33` foundation crates dry-run verified for `crates.io`) plus **8 runtime `vox-plugin-skill-*` packages**:
 
-Inside `vox-foundation/vox`, crates are organized into a strict **6-layer directed acyclic graph (`L0`–`L5`)** enforced on every commit by `vox-arch-check` ([`docs/src/architecture/layers.toml`](docs/src/architecture/layers.toml), **0 circular dependencies**):
-
-| Architectural Area | Engineering Scope in `vox-foundation/vox` | Primary CLI Entrypoints & Leaf/Core Crates |
+| Architectural Pillar | Core Mechanisms & Guarantees | Primary Commands & Key Crates |
 |:---|:---|:---|
-| **1. Language, Compiler & Python Interop (`L0`–`L1`)** | Lexer, recursive-descent parser (57 EBNF productions), Hindley-Milner + effect/capability type checker[^1][^2], capability-sandboxed interpreter[^3], layout-safe formatter, LSP server, `@ai(structured_output = T)` JSON-Schema emission, uniform `--json` `BuildLaneEnvelope`, durable workflow replay journals[^4], and `uv`-locked Python/Polars interop (`std.array`, `std.frame`, `std.plot`, `std.tensor`, `import py`). | `vox check`, `vox run`, `vox build`, `vox emit`, `vox fmt`, `vox lsp`, `vox diagram`, `vox grammar`, `vox py` (`vox-ast`, `vox-compiler`, `vox-codegen`, `vox-workflow-runtime`, `vox-python-bridge`) |
-| **2. Agent Harness, MCP & Terminal (`L2`–`L4`)** | Multi-agent actor orchestrator (`vox-orchestrator-d`)[^5] with W3C `traceparent` + `#seq` **Vox Concilium & Populi** causal stamps, **424-tool** MCP server (`vox mcp`)[^6] with spoke-ranked offering (`DEFAULT_RANKED_MAX_TOOLS = 20`), single-pass SSE `delta.tool_calls` + rolling prompt-cache breakpoints, `BLAKE3`/`HMAC-SHA256` tool receipts (`ADR-029`), hopper locks (`ADR-025`), model routing[^7], and non-blocking `tokio::sync::Notify` 5-shell (`zsh`, `bash`, `fish`, `pwsh`, `nu`) PTY + persistent `VoxReplState` (`vox term`). | `vox mcp`, `vox serve`, `vox chat`, `vox model`, `vox skill`, `vox plan`, `vox term` (`vox-orchestrator`, `vox-mcp-dispatch`, `vox-orchestrator-mcp`, `vox-skills`, `vox-terminal-core`) |
-| **3. Federated KB, OpenWiki & Scientia (`L1`–`L3`)** | 3-layer Federated KB (`Repo-Local docs/wiki/`, `Global Library ~/.vox/library/`, `Vox Baseline`) combining Tantivy 0.22 BM25 with 4-leg RRF + **HippoRAG Personalized PageRank + Leiden communities** (`vox kb`, `vox-search`)[^8][^13], polyglot Code ↔ Doc ↔ Decision cross-edges (`vox-graph-reader`), 5-layer OKF OpenWiki with Tier-1 AST / Tier-2 prose self-healing (`vox ci wiki-sync --polyglot --heal`), 4 retrieval trust tiers, and the 4-tier Deep Research (`Off \| Auto \| Fast \| Deep`) → 7-stage `arXiv.org` Scientia lifecycle[^9][^14]. | `vox kb`, `vox repo`, `vox research`, `vox scientia`, `vox graph`, `vox ci wiki-sync` (`vox-db`, `vox-search-core`, `vox-search`, `vox-graph-reader`, `vox-scientia-core`, `vox-scientia`, `vox-kb-facets`) |
-| **4. Native ML Lane — MENS (`L3`–`L4`)** | Pure-Rust (Candle) QLoRA fine-tuning[^10] across Qwen3.5 / Qwen3.8 (`0.8B`–`27B`) on Metal, CUDA, and CPU with 256-row chunked `lm_head` + CE; systemless `<think>` traces; token-normalized `forward_packed` + `--use-rslora`; execution-verified `heldout_bench_v2` (`166` tasks); and 3×128 paired McNemar (`α = 0.05`) reasoning regression gates (`vox mens eval-gate`)[^11]. | `vox mens train`, `vox mens serve`, `vox mens hub sync`, `vox populi` (`vox-populi`, `vox-ml-cli`, `vox-tensor`) |
-| **5. Governance, Crypto, Secrets & Build Broker (`L0`–`L4`)** | Application cryptography facade (`vox-crypto`: ChaCha20-Poly1305, BLAKE3, Ed25519), unified secret resolver (`Clavis` / `vox secrets`), target-first build coalescing (`vox-cargo-shim`, `vox-build-queue`), static source-policy detectors (`vox audit code`), and architectural layer/retirement ratchets. | `vox doctor`, `vox ci`, `vox audit`, `vox secrets`, `vox shell check` (`vox-crypto`, `vox-secrets`, `vox-arch-check`, `vox-code-audit`, `vox-cli-core`, `vox-build-queue`) |
-
-### Federated Knowledge Base, Self-Healing OpenWiki & Scientia Flywheel
+| **A. Language, Capability Algebra, VUV v2 & Grammar (`L0`–`L1`)** | 57-rule parser, HM + `@pure`/`@uses` capability typechecker[^1][^2] → Tauri 2 `capabilities/default.json` ACLs, `--caps` sandbox + counting allocator[^3], `Option`/`Result`/phantom `Id[T]`, **`-63.7%` `Syntax-K`** compression (`TOK-01`), **35-check WebIR VUV v2** across 30 UI primitives (`7` dogfooded Vox Axis `.vox` decks), brownfield TSX/Svelte lifters, 57-rule ISO EBNF / JSON-Schema / `XGrammar-2` export (mitigating GBNF recursion limits such as `CVE-2026-2069`), and **`202` `VoxDiagram` SVGs** (`#![forbid(unsafe_code)]`). | `vox check`, `vox run`, `vox build`, `vox import-ui`, `vox import-types`, `vox grammar`, `vox diagram` (`vox-ast`, `vox-compiler`, `vox-codegen`, `vox-codegen-svelte`, `vox-tauri-codegen`, `vox-grammar-export`, `vox-diagram`) |
+| **B. Durable Workflows, Concilium Swarms & Signed Harness (`L0`–`L4`)** | `VoxDbTracker` ordinal activity replay (`workflow_activity_log`, `ADR-019` / `ADR-021`)[^4], stateful actors (`vox-actor-runtime`), `CausalSwarmStamp` (`#seq` + W3C `traceparent` + `0 tok/s` parked wakeups) & Iroh QUIC Populi mesh (`ADR-047`), SQLite hopper TTL resource leases (`ADR-025`)[^5], **`BLAKE3/HMAC` tool receipts** (`ADR-029`, `vox_verify_task_claims`), **`1,444` catalog ops / `424` MCP tools**[^6] (`DEFAULT_RANKED_MAX_TOOLS = 20` per turn), **3-breakpoint ephemeral KV prompt caching**, and 3-stage Clutch CV self-repair (`<= 250`-token Stage-1 DOM/Axe digests). | `vox mcp`, `vox serve`, `vox chat`, `vox harness eval`, `vox explain`, `vox plan` (`vox-workflow-runtime`, `vox-orchestrator`, `vox-orchestrator-mcp`, `vox-orchestrator-queue`, `vox-llm-egress`, `vox-mesh-transport`) |
+| **C. 3-Layer HippoRAG KB, 7-Language `vox graph` & OpenWiki (`L0`–`L3`)** | 3 federated shards (`docs/src/`, `~/.vox/library/`, `docs/wiki/` + zero-footprint `--read-only` mounts) under `VoxDb v100`, 4-leg RRF fusing Tantivy 0.22 BM25 + vectors + cross-edges + **HippoRAG Personalized PageRank & Leiden clustering**[^8][^13], **4 fail-closed trust tiers** (`Untrusted`..`SystemVerified`), polyglot **7-language `vox graph`** (`404` federated nodes, `8` cross-repo edges across Rust, `.vox`, TS/JS, Python, Go, SQL, Markdown), and 2-tier AST self-healing 5-layer OpenWiki (`openwiki:auto` fences). | `vox repo init --read-only`, `vox kb`, `vox graph`, `vox ci wiki-sync --polyglot --heal`, `vox audit docs --check-drift` (`vox-db`, `vox-search`, `vox-graph-reader`, `vox-kb-facets`, `vox-doc-pipeline`) |
+| **D. Socrates Epistemic Continuum → 7-Stage `arXiv` Scientia (`L2`–`L3`)** | 4 statistical archetypes + Live KB Prior-Art Preflight, `Off \| Auto \| Fast \| Deep` lanes across `General`/`CodeGen`/`Scholarly`/`Shopping` with Corrective RAG & `+1 Wave` steering, **Socrates 3-tier NLI** (`Supported`, `Contradicted`, `Abstained`) + Anti-Ouroboros synthetic-citation taint gate (`ADR-005`), and **7-stage `arXiv.org` Scientia** lifecycle with `SHA3-256` content-bound dual-reviewer `ApprovalToken`s, Nanopublication Trusty URIs, and zero-stub LaTeX `.tar.gz` bundles (`ADR-011`)[^9][^14]. | `vox research probe`, `vox research run`, `vox scientia publication-prepare`, `vox scientia publication-preflight`, `vox scientia publication-arxiv-bundle` (`vox-scientia`, `vox-publisher`, `vox-research-shim`) |
+| **E. Pure-Rust Candle QLoRA, `HeldoutFirewall` & `oMLX` (`L2`–`L4`)** | Pure-Rust Candle QLoRA (`0.8B–27B` Qwen3.5/3.8 on Metal/CUDA/CPU, `--use-rslora`)[^10], 13-spoke `spoke-scope-policy.v1.yaml` firewall (4 active spokes permitted, 8 deterministic emitters blocked), **64-perm Tabulation MinHash + `16×4` LSH** AST dedup, **`W-BFD` packed forward** (`W_BFD_WINDOW_SIZE = 64`), **16-suite `HeldoutFirewall`** (`XXH3-128`, `0` leaks), paired McNemar (`α = 0.05`) + `3×32` reasoning collateral gates (`<= 5%` drop)[^11], and Apple Silicon **`oMLX`** LoRA exporter + hybrid Gated-DeltaNet prefix-KV serving (**`1.56×` p50 speedup**, `-35.89%`, `100%` (`12/12`) greedy parity). | `vox ci spoke-policy-guard`, `vox mens train`, `vox mens eval-gate`, `vox mens merge-qlora`, `vox mens serve`, `vox model eval-compare` (`vox-populi`, `vox-ml-cli`, `vox-plugin-mens-candle-core`, `vox-corpus`, `vox-eval`) |
+| **F. Polars/Arrow Stdlib, 5-Shell `OSC 633` PTY, `Clavis` & `vox-crypto` (`L0`–`L4`)** | Lazy `uv`-locked Polars/Arrow/PyTorch worker (`std.frame`, `std.array`, `std.plot`, `std.tensor`, `256 MB` fetch cap, generation-tagged `HandleRef`, `@uses(python, fs)` + `--caps py:allow`), Roman Scriptorium **5-shell `OSC 633` WebGL2 PTY** (`zsh`, `bash`, `fish`, `pwsh`, `nu` with **`0.0061 ms` p50 input-to-frame latency**, `100.0%` (`1,000/1,000`) block segmentation, **`!nu` structured JSON pipelines**, persistent `VoxReplSession`), multi-account **`Clavis`** vault (RFC 8252 + PKCE OAuth, `secret-env-guard`), and `#![forbid(unsafe_code)]` **`vox-crypto`** (`ChaCha20-Poly1305`, `BLAKE3`, `SHA3-256`, `Ed25519`, `X25519`). | `vox py`, `vox term`, `vox secrets doctor`, `vox ci secret-env-guard`, `vox audit code`, `vox audit arch` (`vox-python-bridge`, `vox-terminal-core`, `vox-term`, `vox-secrets`, `vox-account`, `vox-crypto`, `vox-code-audit`) |
 
 <div align="center">
-  <img src="docs/src/assets/axis/federated-kb-openwiki-arch.webp" alt="3-Layer Federated Knowledge Base, HippoRAG Personalized PageRank + Leiden Retrieval, and 5-Layer Self-Healing OpenWiki Architecture" width="90%" />
+  <img src="docs/src/assets/axis/federated-kb-openwiki-arch.webp" alt="3-Layer Federated Knowledge Base, HippoRAG Personalized PageRank + Leiden Retrieval, and 5-Layer Self-Healing OpenWiki" width="48%" />
+  <img src="docs/src/assets/axis/scientia-research-arxiv-flywheel.webp" alt="Vox Research Continuum, Socrates 3-Tier NLI Gate, and 7-Stage Scientia arXiv Bundle Pipeline" width="48%" />
   <p>
-    <strong>3-Layer Federated KB &amp; Self-Healing OpenWiki Pipeline (<code>vox kb</code>, <code>vox repo</code>, <code>vox ci wiki-sync</code>)</strong><br />
-    <em>Unified partition across Repo-Local <code>docs/wiki/</code>, Global Library <code>~/.vox/library/</code>, and Vox Baseline canon — indexed via 4-leg RRF + HippoRAG PPR + Leiden communities and maintained inside protected <code>openwiki:auto</code> fences.</em>
+    <em>Left: 3-Layer HippoRAG KB &amp; AST self-healing OpenWiki (<a href="docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx">tutorial</a>). Right: Live KB Preflight → Socrates NLI → 7-stage <code>arXiv.org</code> bundle (<a href="docs/src/tutorials/tut-deep-research-and-scientia.mdx">tutorial</a>).</em>
   </p>
 </div>
 
-- **Multi-Repo KB & Zero-Footprint Mounts:** `vox repo init` / `vox repo status` / `vox repo catalog` and `vox kb` index Repo-Local `docs/wiki/`, user-shared `~/.vox/library/`, and the Vox Baseline (plus `--read-only` external mounts under `~/.vox/repos/<id>/`), while `vox ci wiki-sync --polyglot --heal` refreshes `<!-- openwiki:auto:start -->` deterministic regions via Tier-1 AST blast-radius updates and Tier-2 verified LLM prose healing without disturbing human prose ([Knowledgebase & OpenWiki Tutorial](docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx), [External Repositories Reference](docs/src/reference/external-repositories.md)).
+### Four-Repository Federation (`vox-foundation`)
 
-<div align="center">
-  <img src="docs/src/assets/axis/scientia-research-arxiv-flywheel.webp" alt="Vox Research Continuum, Live KB Prior-Art Preflight, Socrates 3-Tier NLI, and 7-Stage Scientia arXiv.org Manuscript Bundle Flywheel" width="90%" />
-  <p>
-    <strong>Active Research Continuum &amp; 7-Stage <code>arXiv.org</code> Publication Flywheel (<code>vox research</code> → <code>vox scientia</code>)</strong><br />
-    <em>From statistical archetypes and Live KB Prior-Art Preflight through <code>+1 Wave Refinement</code> steering, dual routing (scoped <code>Index Now</code> vs. Socrates quarantine), and digest-bound 7-stage LaTeX + <code>references.bib</code> <code>.tar.gz</code> bundles.</em>
-  </p>
-</div>
-
-- **Research & Scientia End-to-End:** `vox research` runs across the `Off | Auto | Fast | Deep` continuum with statistical archetypes, Live KB Prior-Art Preflight, and `+1 Wave Refinement` mid-flight steering, routing curated findings either directly via scoped `Index Now` or through the Socrates 3-tier NLI & Novelty × Utility gate (`ApprovalToken`) into the 7-stage `arXiv.org` manuscript and `.tar.gz` bundle pipeline (`vox scientia publication-preflight --with-worthiness`, `vox scientia publication-arxiv-bundle`, [Deep Research & Scientia Tutorial](docs/src/tutorials/tut-deep-research-and-scientia.mdx), [Scientia Handbook](docs/src/reference/scientia-ssot-handbook.md)).
-
-### Multi-Repository Separation of Concerns (`vox-foundation`)
-
-To keep incremental Rust compile times fast (`-28%` to `-89%` via leaf facade splits), isolate heavy frontend/documentation toolchains, and enforce a hard air-gap around private telemetry while keeping `vox` **100% standalone offline**, the ecosystem is federated across four repositories with strict **Single-Source Documentation Ownership (`README-SYNC-MAP`)**:
-
-| Repository | Visibility & License | Canonical Scope (What Lives Here) | What Does *Not* Live Here (Anti-Duplication Rule) |
+| Repository | Visibility | Owns | Explicitly Excludes |
 |:---|:---|:---|:---|
-| [**`vox-foundation/vox`**](https://github.com/vox-foundation/vox)<br/>*(This Repository)* | Public (`Apache-2.0`) | Core `.vox` language, compiler, interpreter, CLI, **424-tool** MCP server (`1,430` catalog rows), `VoxDb` (`v99`), MENS QLoRA engine, **33** `crates.io`-publishable crates, [`docs/src/`](docs/src/) Markdown corpus, and the **60-row suite status matrix**. | Does not inline the 33 GUI screenshot tables (owned by `vox-axis`) or private ClickHouse/GPU billing adapters (owned by `vox-ops`). |
-| [**`vox-foundation/vox-axis`**](https://github.com/vox-foundation/vox-axis)<br/>*(Mirrors [`crates/vox-gui/`](crates/vox-gui/README.md))* | Public (`Apache-2.0`) | **Vox Axis** Tauri 2 desktop workbench: all **33 `SURFACE_REGISTRY` views**, the **`VRBS ROMA` 3D/2.5D Codebase Simulator**[^12] + `DiegeticFxStage`, `AQVAEDUCTUS` cascade, `5 -> 2` **Vox Concilium & Populi** observatory, **Non-Modal Multi-Format Doc Dock** (`Read \| Split \| Edit`), 4-profile WCAG theme contract, and Local IPC / Remote TOFU TLS transport. | Does not duplicate `.vox` language tutorials, EBNF grammar rules, or compiler status rows; links back to `vox-foundation/vox`. |
-| [**`vox-foundation/voxlang.org`**](https://github.com/vox-foundation/voxlang.org)<br/>*(Mirrors [`docs-astro/`](docs-astro/README.md))* | Public (`Apache-2.0`) | Public **Astro 7.4.5 + Starlight 0.42.9** site ([voxlang.org](https://voxlang.org): **933** static pages, **202** `vox-diagram` SVGs, Pagefind + `/llms.txt`), `vox-doc-pipeline` compiler-verified `.vox` doctests & SKOS facets, `tutorial-verify.vox`, `/voxup` bootstrap scripts, and the Coolify **`eval.voxlang.org` `/v1/eval`** deterministic sandbox. | Does not duplicate hand-maintained CLI/MCP tables (`*.generated.md` are emitted from `vox`) or GUI surface catalogs. |
-| **`vox-foundation/vox-ops`**<br/>*(Private Sibling Repo)* | Private (`Proprietary`) | Optional remote OTLP/ClickHouse telemetry receiver (`vox-ops-telemetry-ingest`, `telemetry.voxlang.org`), `Ed25519`-signed leaderboard snapshots, and commercial spot GPU adapters (`vox-plugin-cloud`: RunPod, Vast.ai, Together AI). | Zero compile or runtime edges into `vox-foundation/vox` (enforced by `vox ci standalone-sovereignty`); synced solely via **56** `BLAKE3`-hashed schemas (`vox ci cross-repo-parity`). |
+| [**`vox-foundation/vox`**](https://github.com/vox-foundation/vox) *(here)* | Public (`Apache-2.0`) | Compiler, VUV v2, `--caps` interpreter, `1,444`-op CLI, `424`-tool MCP, `VoxDb` (`v100`), HippoRAG KB, MENS + `oMLX`, `33` `crates.io` crates, [`docs/src/`](docs/src/), and the 60-row status matrix. | 33-screen GUI visual reference (owned by `vox-axis`) and private billing/telemetry receivers (`vox-ops`). |
+| [**`vox-foundation/vox-axis`**](https://github.com/vox-foundation/vox-axis) ([`crates/vox-gui/`](crates/vox-gui/README.md)) | Public (`Apache-2.0`) | Tauri 2 desktop workbench: **33 `SURFACE_REGISTRY` views** (**`7` self-hosted in `.vox`**), `VRBS ROMA` simulator[^12], `AQVAEDUCTUS`, Non-Modal Doc Dock, Clutch CV receipts, and Local IPC / TOFU TLS. | Language grammar tables and compiler status rows. |
+| [**`vox-foundation/voxlang.org`**](https://github.com/vox-foundation/voxlang.org) ([`docs-astro/`](docs-astro/README.md)) | Public (`Apache-2.0`) | Astro 7.4 + Starlight 0.42 site, `vox-doc-pipeline` doctests & SKOS facets, `<VoxPlayground />`, **`BLAKE3`-verified VoxAxis auto-tour & live CV Before/After loupe**, `<VoxInsideCodex />`, and Coolify `eval.voxlang.org`. | Hand-copied CLI/MCP tables (`*.generated.md` emit from Rust source). |
+| **`vox-foundation/vox-ops`** *(private)* | Private | Optional OTLP/ClickHouse ingest (`telemetry.voxlang.org`), `Ed25519` leaderboard signing, and spot GPU brokers (`vox-plugin-cloud`). | Zero compile/runtime edges into `vox` (`vox ci standalone-sovereignty`); synced via `56` `BLAKE3` schemas. |
 
 ---
 
-## Tradeoffs: Engineering Costs & Operational Constraints
+## Tradeoffs
 
-The benefits of each language and harness decision are stated in [Why Vox](#why-vox) above. Below are the engineering costs and constraints those decisions impose:
-
-| Design Choice | Engineering Cost & Operational Constraint |
+| Bet | Engineering Cost & Operational Constraint |
 |:---|:---|
-| **Single-file full-stack projection** (`table`, `query`, `mutation`, `component`, `tool` in one `.vox` module) | **Target stack lock-in.** `vox build` targets SQLite/Turso, Rust/Axum, and React 19 / TypeScript exclusively. Teams requiring Django, Spring, or Vue cannot use the full-stack codegen lane. |
-| **No `null` + mandatory `Option[T]` & `Result[T]`** | **Upfront ceremony.** Every fallible database read, HTTP call, or MCP tool invocation must be explicitly unwrapped, pattern-matched, or propagated with `?` before `vox check` succeeds. |
-| **Dual execution lanes** (`vox run --interp` vs. `vox build`) | **Dual-backend parity & source-checkout dependency.** Semantics between the AST interpreter and emitted Rust must be conformance-tested continuously, and compiling emitted Rust servers outside the workspace still requires `VOX_REPO_ROOT`. |
-| **4-tier retrieval trust & cryptographic tool receipts** | **Promotion latency & explicit quarantine.** External web scrapes land in `kb_findings` as `Untrusted` (separate from direct operator-scoped `Index Now` into `docs/wiki/` or `~/.vox/library/`) and cannot enter system prompts, MENS corpora, or `arXiv.org` publication bundles until they clear the 3-tier Socrates NLI & `ApprovalToken` gate. |
-| **Federated multi-repo + 6-layer DAG (`L0`–`L5`)** | **Uneven maturity across peripheral surfaces.** While the core parser, interpreter, `VoxDb`, KB, and CI ratchets are `Working`, peripheral surfaces (mobile targets, hosted `.vox` package registry, multi-node QUIC mesh) remain `Prototype` or `Research`. |
-| **Pre-1.0 research velocity** | **Immediate retirement of legacy syntax.** Superseded decorators (`@table`, `@endpoint`, `@island`) become immediate hard parse errors (`vox audit retirement`) rather than carrying multi-year deprecation shims. |
+| **Two verified codegen stacks** (React 19 + Axum & Svelte 5 + Tauri 2 over SQLite/Turso) | **Framework boundary.** Teams requiring Django, Spring, Go, or Vue cannot swap the generated target stack; brownfield UI components integrate via `extern component` (`vox import-types`) or `vox import-ui`. |
+| **Mandatory `Option[T]`, `Result[T]`, `Id[T]` & 35 VUV v2 checks** | **Upfront ceremony.** Every fallible DB/tool call and interactive UI handler must be wired and type-checked before `vox check` or `vox build` emits a byte. |
+| **Dual execution lanes** (`vox run --interp` vs. `vox build`) | **Conformance & checkout requirement.** Interpreter vs. compiled Rust parity requires continuous conformance tests, and compiling emitted Rust servers outside this repo still needs `VOX_REPO_ROOT`. |
+| **4-tier RAG quarantine & digest-bound `ApprovalToken`s** | **Deliberate promotion friction.** External scrapes stay `Untrusted` in `kb_findings` until they pass Socrates NLI review or explicit operator-scoped `Index Now`. |
+| **Pre-1.0 velocity + machine-enforced spoke guard** | **Zero legacy shims.** Retired decorators (`@table`, `@endpoint`, `@island`) fail parsing immediately (`vox audit retirement`), and `spoke-scope-policy` hard-blocks fine-tuning on 8 deterministic compiler/lint spokes. |
 
 ---
 
-## How It's Built & Project Stewardship
+## Stewardship
 
-I'm the sole human maintainer, and I build Vox alongside AI coding agents (Claude Code, Cursor, Antigravity). That is a core part of the research thesis: roughly nine in ten commits are authored or co-authored by coding agents operating under mechanical architectural ratchets (`vox-arch-check`, `vox-code-audit`, `vox-doc-pipeline`, `vox ci ssot-drift`, and `vox ci cross-repo-parity`). When an adversarial audit finds that a surface is overstated, drifted, or incomplete, the critique is committed directly under [`docs/src/architecture/`](docs/src/architecture/) and tracked to closure.
-
-Vox is stewarded by the **Vox Foundation** (in formation). All code and documentation in `vox`, `vox-axis`, and `voxlang.org` are open source under the [Apache 2.0 License](LICENSE). Community funding is managed transparently on [Open Collective](https://opencollective.com/vox-foundation).
+Built by sole human maintainer **Bertrand Reyna-Brainerd** working alongside coding agents (Claude Code, Cursor, Antigravity) under mechanical architectural ratchets (`vox-arch-check`, `vox-code-audit`, `vox-doc-pipeline`, `gui-vuv-sync`, `ssot-drift`, `cross-repo-parity`). Roughly nine in ten commits are agent-coauthored; adversarial audits are committed directly to [`docs/src/architecture/`](docs/src/architecture/) and tracked to closure. Open source under [Apache-2.0](LICENSE) and stewarded by the **Vox Foundation** (in formation; public ledger on [Open Collective](https://opencollective.com/vox-foundation)).
 
 ---
 
 ## Status
 
-Every surface is graded into one of four honest states:
+Four strict grades: **Working** (does its job reliably on `main` under automated tests; not production-hardened), **Prototype** (real implementation on primary paths with rough edges or `VOX_REPO_ROOT` constraints), **Research** (exploratory / incomplete end-to-end), and **Not started** (planned or stub).
 
-- **Working.** Does its basic job reliably when tried and is covered by automated tests on `main`. Not production-hardened; no long-term stability promise yet.
-- **Prototype.** Real implementation exists and works on primary paths, but expect rough edges, source-checkout requirements, or incomplete edge cases.
-- **Research.** Exploratory or mid-redesign; not working end-to-end as intended yet.
-- **Not started.** Planned only, or an unimplemented stub.
-
-**Verification pass (`2026-11-18`, commit `8ad718f70`, Milestone `v8.9`):** Updated and re-verified rows across the six subsystem tables (`60` rows total) were checked live on `main` via CLI execution (`vox check examples/golden/hello.vox`, `vox run --interp --caps deterministic examples/golden/hello.vox`, `vox grammar --format ebnf`, `vox explain check`, `vox kb status`, `vox repo status`, `vox repo catalog list`, `vox secrets doctor`, `vox shell check --payload "cargo test -p vox-cli"`, `vox doctor`, `vox audit retirement`, `vox audit arch`, `vox ci command-compliance`, `vox ci cross-repo-parity`, `vox ci standalone-sovereignty`, `vox ci federated-symbol-graph`), documentation pipeline gates (`vox-doc-pipeline --lint-only`, `scripts/docs/tutorial-verify.vox` `7/7`, `pnpm --dir docs-astro build` `933` pages, `node --test` `1,084/1,084`, Playwright `43 passed, 1 skipped` incl. `v89-quality.spec.ts`), and contract inspection (`mcp-tools.generated.md` `424` tools, `baseline-version-policy.yaml` v`99`, `surfaceRegistry.generated.ts` `33` views). Full-workspace 3-shard Linux CI tests retain the **`2026-11-10`** (`b2ce949b4`, `v6.8`) baseline (**`16,491 / 16,491` passing**: Shard 1 `5,469`, Shard 2 `5,316`, Shard 3 `5,706`). Historical bug-level notes live in the [suite status audit](docs/src/architecture/suite-status-audit-2026-09-21.md).
+Verification pass: **2026-12-09** across **134 Rust crates** (`L0`–`L5`) and **8 runtime skill packages** (`vox ci ssot-drift`, `vox ci gui-tour-parity --check`, `vox-arch-check`, `vox audit code`, and `contracts/reports/terminal-bench.v1.json` green; 3-shard Linux CI retains `16,491 / 16,491` passing workspace tests at `b2ce949b4`).
 
 ### 1. Language & compiler
 
-| Component | State | Checked | Notes (`2026-11-18` Verification & Contracts) |
+| Component | State | Checked | Notes (`2026-12-09` Verification & Contracts) |
 |:---|:---|:---|:---|
-| Parser & type checker (`vox check`) | Working | 2026-11-18 | Verified live on `examples/golden/hello.vox` (`Check passed with 0 warning(s)`). Bare keywords (`table`, `query`, `mutation`, `server`, `component`, `workflow`, `activity`, `actor`, `tool`, `resource`) open scopes; `@decorators` (`@pure`, `@auth`, `@durable`, `@uses`, `@ai`) modify declarations; `@ai(structured_output = T)` emits strict `json_schema` response formats (`v7.1`). |
-| Interpreter & sandbox (`vox run`, `--interp`, `--caps`) | Working | 2026-11-18 | Verified live via `vox run --interp --caps deterministic examples/golden/hello.vox` (exit `0`). Evaluates scripts and declaration-only modules (`table`/`query`/`tool` without `fn main()`), enforces capability grants (`crates/vox-compiler/src/eval/caps.rs`), equates `Option::None == null`, and powers `scripts/*.vox` and `eval.voxlang.org`. |
-| Full-stack codegen (`vox build`) | Prototype | 2026-11-18 | Emits React 19 / TSX (`dist/`), typed Rust/Axum handlers (`src/target/generated/`), SQLite/Turso DDL, and single-line `--json` `BuildLaneEnvelope` diagnostics (`v7.1`). Compiling generated Rust servers outside the workspace still requires a local Vox checkout via `VOX_REPO_ROOT` ([design](docs/src/architecture/generated-project-runtime-deps.md)). |
-| OpenAPI & client emit (`vox emit`) | Prototype | 2026-11-10 | Verified `vox emit client` (emits `vox-client.ts`, types, schemas, `openapi.json`) and `vox emit openapi` (standalone OpenAPI 3.1 JSON spec). Standalone component-only emit without server routes remains partial. |
-| Formatter (`vox fmt`) | Prototype | 2026-11-10 | Verified live (`vox fmt --check`). Enforces the `layout_only` token-equivalence guard: refuses to overwrite any `.vox` file when formatting would alter non-whitespace tokens or drop unsupported comment trivia (`hello.vox` safely left unchanged on round-trip mismatch). |
-| Tests (`vox test`, `@test`) | Prototype | 2026-11-10 | Lowers `@test` functions through Rust codegen + Cargo test execution; shares `vox build`'s `VOX_REPO_ROOT` source-checkout requirement and emits `--json` `BuildLaneEnvelope`. |
-| REPL (`vox repl`) | Prototype | 2026-11-18 | `ReplSession` (`crates/vox-cli-research/src/repl.rs`) persists top-level declarations (`fn`, `type`, `actor`) across lines via `decl_buffer`, while bare top-level `let` bindings remain per-line in `vox repl` (multi-type `VoxReplState` persists across `.vox` blocks inside `vox term` sessions). |
+| Parser, type checker & VUV v2 (`vox check`) | Working | 2026-12-09 | 57-rule parser, HM + `@pure`/`@uses` capability typechecker, `@ai(structured_output = T)` JSON-Schema emission, **`-63.7%` `Syntax-K` token surface**, and **35-check WebIR VUV v2 UI validator** across 30 primitives (4-theme WCAG palette, layer/z-index, `900×600`/`375×812` intrinsic layout, `>=44pt` touch targets, handler/IPC totality, `>=11px` typography). |
+| Interpreter & sandbox (`vox run`, `--interp`, `--caps`) | Working | 2026-12-09 | Evaluates scripts and modules in memory under explicit `PURE` vs. `GATED` `CapabilitySet` grants (`canonicalize`d `fs:ro`/`fs:rw` roots, `--caps deterministic`) + counting allocator (`--max-memory`); powers `scripts/*.vox` and `eval.voxlang.org/v1/eval`. |
+| Full-stack & Svelte/Tauri codegen (`vox build`) | Prototype | 2026-12-09 | Dual frontend/backend projection via `ProjectionBundle`: emits **React 19 / TSX + Rust/Axum** or **Svelte 5 runes (`.svelte` / `.svelte.ts`, zero Svelte 4 syntax) + Tauri 2 typed `Channel<T>` IPC & `@uses`-derived `capabilities/default.json` ACLs** (`--target=svelte-ts --backend=rust-tauri`), plus SQLite/Turso DDL. External Rust server builds still require `VOX_REPO_ROOT`. |
+| OpenAPI, client & brownfield UI import (`vox emit`, `import-ui`, `import-types`) | Prototype | 2026-12-09 | `vox emit client` emits `vox-client.ts` & OpenAPI 3.1; **`vox import-types`** extracts `.d.ts`/`.tsx`/`.svelte` into zero-`any` `extern component`/`extern fn`; **`vox import-ui`** lifts TSX/Svelte 5/HTML into VUV-checked `.vox` (`--check` fails clean without writing broken output). |
+| Formatter (`vox fmt`) | Prototype | 2026-11-10 | Enforces the `layout_only` token-equivalence guard so formatting never drops tokens or unsupported comment trivia. |
+| Tests (`vox test`, `@test`) | Prototype | 2026-11-10 | Lowers `@test` functions through Rust codegen + Cargo test execution (`BuildLaneEnvelope` `--json`); shares `VOX_REPO_ROOT` requirement. |
+| REPL (`vox repl`) | Prototype | 2026-11-18 | `ReplSession` persists top-level declarations across lines (`VoxReplSession` persists `fn`, `type`, `import`, `@decorator`, and `let` bindings across `.vox` blocks inside `vox term`). |
 | Dev loop (`vox dev`) | Working | 2026-11-10 | Watches `.vox` sources and triggers incremental rebuilds via `vox-compilerd`. |
-| Durable workflows (`workflow` / `activity`) | Prototype | 2026-11-10 | `VoxDbTracker` in `vox-workflow-runtime` persists deterministic activity call ordinals, `workflow.version` patches (`workflow_patch_log`), signals (`workflow_signal_log`), and timers (`workflow_run_log`); codegen emits `__vox_run_workflow` ([ADR-019](docs/src/adr/019-durable-workflow-journal-contract-v1.md), [ADR-021](docs/src/adr/021-generated-workflow-durability-parity.md), [ADR-041](docs/src/adr/041-durable-functions-completion-2026.md)). |
-| Desktop packaging (`vox compile`) | Prototype | 2026-11-10 | Scaffolds and compiles Tauri 2 desktop bundles from `.vox` modules (including `table` declarations, `#633`). |
-| Mobile (`--target mobile`, React Native) | Research | 2026-11-10 | `vox compile --target mobile` emits an Expo / React Native scaffold (`Mobile EAS Build` workflow is manual/opt-in); on-device runtime parity is not yet complete. |
-| LSP (`vox lsp`) | Prototype | 2026-11-10 | `vox-lsp` provides diagnostics, hover, completion, document symbols, semantic tokens, and code actions ([capabilities SSOT](docs/src/architecture/vox-lsp-capabilities-ssot-2026.md)); cross-module go-to-definition remains partial (`vox doctor` flags when `vox-lsp` is not separately built). |
-| Scaffolding (`vox init`, `vox new`) | Working | 2026-11-10 | Scaffolds new `.vox` projects and preset templates (`vox new web`, `vox init --harness`) with `Vox.toml`, `.voxignore`, and starter `src/main.vox`. |
+| Durable workflows (`workflow` / `activity`) | Prototype | 2026-11-18 | `VoxDbTracker` journals activity call ordinals (`workflow_activity_log`), `workflow.version` patches, signals, and wake timers under `VOX_WORKFLOW_RUN_ID` ([ADR-019](docs/src/adr/019-durable-workflow-journal-contract-v1.md), [ADR-021](docs/src/adr/021-generated-workflow-durability-parity.md)). |
+| Desktop packaging (`vox compile`) | Prototype | 2026-12-08 | Scaffolds and compiles Tauri 2 desktop bundles (React 19 or Svelte 5 + capability-derived `capabilities/default.json` ACLs) verified by `svelte_tauri_workbench_e2e_test`. |
+| Mobile (`--target mobile`, React Native) | Research | 2026-12-07 | `vox-rn-codegen` runs VUV v2 `validate_web_ir` (`375×812` safe-area & `>=44pt` touch rules); on-device Expo runtime parity remains incomplete. |
+| LSP (`vox lsp`) | Prototype | 2026-11-10 | Diagnostics, hover, completion, document symbols, semantic tokens, and code actions ([SSOT](docs/src/architecture/vox-lsp-capabilities-ssot-2026.md)); cross-module go-to-definition partial. |
+| Scaffolding (`vox init`, `vox new`) | Working | 2026-11-10 | Scaffolds starter `.vox` projects (`Vox.toml`, `.voxignore`, `src/main.vox`). |
 | Packages (`vox add` / `remove` / `lock` / `sync`) | Prototype | 2026-11-10 | Manages local `Vox.toml` dependencies and lockfiles (`vox-pm`). |
-| Package registry (`vox pm`) | Not started | 2026-11-10 | CLI client (`search`, `publish`, `vendor`) exists, but no public Vox package registry is hosted yet. (Rust foundation crates publish to `crates.io` instead — 33 crates verified via `vox ci publish-dry-run`). |
-| Diagrams (`vox diagram`) | Working | 2026-11-18 | Verified across `docs-astro build` (**202** `vox-diagram` SVGs rendered cleanly without errors); supports `check`, `fmt`, `render`, and Mermaid import/export (`#681`). |
-| Grammar export (`vox grammar`) | Working | 2026-11-18 | Verified live (`vox grammar --format ebnf`): auto-generates **57 EBNF production rules** directly from `parser/descent/`, plus Lark and JSON Schema formats. |
-| Deploy & share (`vox deploy`, `vox share`) | Prototype | 2026-11-10 | `vox deploy` targets OCI, Docker Compose, Kubernetes, or SSH from `Vox.toml` `[deploy]`; `vox share` is modularized in `crates/vox-cli-share`. |
-| Python interop & data stdlib (`vox py`, `std.frame`) | Prototype | 2026-11-18 | Ships `uv`-locked sandboxed `vox-python-bridge`, `@uses` capability gates, Tier-2 `import py` + `vox py {bind, doctor, sync}`, and Polars/Arrow `std.array` / `std.frame` / `std.plot` / `std.tensor` modules (`v5.7`, `cli-command-surface.generated.md`). |
+| Package registry (`vox pm`) | Not started | 2026-11-10 | Client subcommands exist; no public `.vox` registry hosted yet (`33` Rust crates dry-run verified for `crates.io`). |
+| Diagrams (`vox diagram`) | Working | 2026-12-09 | `#![forbid(unsafe_code)]` engine compiling **`202` `vox-diagram` SVGs** across `docs-astro`; supports `check`, `fmt`, `render`, machine `fixes[]`, and fail-closed Mermaid import/export. |
+| Grammar export (`vox grammar`) | Working | 2026-12-09 | Auto-generates **57 authoritative ISO EBNF rules**, Lark, JSON-Schema (`draft-2020-12`), and **`XGrammar-2`** constrained-decoding grammars (mitigating GBNF recursion limits such as `CVE-2026-2069`). |
+| Deploy & share (`vox deploy`, `vox share`) | Prototype | 2026-11-10 | Targets OCI, Docker Compose, Kubernetes, or SSH from `Vox.toml` `[deploy]`. |
+| Python interop & data stdlib (`vox py`, `std.frame`) | Prototype | 2026-12-09 | `uv`-locked argv-spawned `vox-python-bridge` (`256 MB` fetch cap, `300 s` bound, generation-tagged `HandleRef`), `@uses(python, fs)` + `--caps py:allow` gates, `import py`, and lazy Polars/Arrow/PyTorch `std.{array,frame,plot,tensor}`. |
 
 ### 2. Agent harness & orchestration
 
-| Component | State | Checked | Notes (`2026-11-18` Verification & Contracts) |
+| Component | State | Checked | Notes (`2026-12-09` Verification & Contracts) |
 |:---|:---|:---|:---|
-| Orchestrator daemon (`vox-orchestrator-d`) | Prototype | 2026-11-18 | Supervises agent lifecycles with L0 `CausalSwarmStamp` (`traceparent`), durable `#seq` `BulletinBoard`, zero-token `concilium_watchdog`, `flock`-aware `daemon_db_proxy`, SQLite hopper resource locks ([ADR-025](docs/src/adr/025-multi-agent-lock-coherence.md)), and `term.*` PTY sessions (`v7.5–v7.6`). |
-| MCP server & HTTP gateway (`vox mcp`, `vox serve`) | Prototype | 2026-11-18 | Verified contract (`command-compliance OK`, `operations-verify OK`): **424 canonical MCP tools** (`contracts/mcp/tool-registry.canonical.yaml`, [`mcp-tools.generated.md`](docs/src/reference/mcp-tools.generated.md)) and **1,430 catalog operations** (`1,050` CLI paths). Emits `BLAKE3`/`HMAC` receipts ([ADR-029](docs/src/adr/029-formal-intent.md)). |
-| Model registry & routing (`vox model`) | Working | 2026-11-18 | Routes via `vox_actor_runtime::llm` using live OpenRouter `~family-latest` aliases, cache-read & `p95` TTFT/TPOT scoring, calibrated lane `<think>` prefixes (`v5.6`), and **9-spoke** intent classification (including Spoke 9 `AgenticTerminal`, `v8.0`). |
-| Chat (`vox chat`) | Prototype | 2026-11-18 | Single-pass SSE `delta.tool_calls` streaming, rolling 3-breakpoint prompt-cache hints, `SessionWorkingMemory`, `Off \| Auto \| Fast \| Deep` research continuum, `DEFAULT_RANKED_MAX_TOOLS = 20`, and `Alt+1..4` Loquela posture + Keybind HUD (`v2.4–v3.2`, `v7.6`). |
-| Capability discovery (`vox explain`, `vox features`) | Working | 2026-11-18 | Verified live: `vox explain check` and `vox features` resolve CLI/MCP/GUI equivalents across domains from `contracts/capability/capability-registry.yaml`. |
-| Harness eval (`vox harness eval`) | Working | 2026-11-10 | Evaluates agent harness trajectories and tool-selection accuracy against offline golden tasks. |
-| Skills (`vox skill`) | Prototype | 2026-11-10 | Discovers and indexes [agentskills.io](https://agentskills.io/specification) `SKILL.md` directories (`crates/vox-skills/skills/superpowers/` and `crates/vox-plugin-catalog/catalog.toml`); validated by `vox ci agentskills-compliance` and `plugin-skill-parity`. |
-| Plugins & bundles (`vox plugin`, `vox bundle`) | Prototype | 2026-11-10 | Manages loadable capability bundles and MENS hardware backend plugins (`mens-candle-metal`, `mens-candle-cuda`, `mens-candle-cpu`); verified by `distribution-parity` CI gate. |
-| Policy & exec-policy (`vox policy`, `vox shell check`) | Working | 2026-11-18 | Verified live (`vox shell check --payload "cargo test -p vox-cli"` → `shell check: OK (exec policy)`) against `contracts/terminal/exec-policy.v1.yaml` and `contracts/policy/policy-registry.v1.yaml`. |
-| Planning / rollback (`vox plan`, `vox rollback`) | Prototype | 2026-11-10 | Generates structured execution plans and coordinates state rollback over `vox-orchestrator-d`. |
-| Identity & auth (`vox auth`, `vox login`) | Prototype | 2026-11-10 | Manages local Clavis vault credentials (`vox login` / `vox logout`); multi-tenant cloud auth remains unexercised. |
+| Orchestrator daemon (`vox-orchestrator-d`) | Prototype | 2026-12-08 | L0 `CausalSwarmStamp` (`#seq` + W3C `traceparent` + `0 tok/s` `parked_since_seq` wakeups), `BulletinBoard`, `concilium_watchdog`, `daemon_db_proxy`, SQLite hopper TTL resource leases ([ADR-025](docs/src/adr/025-multi-agent-lock-coherence.md)), and `term.*` PTY host. |
+| MCP server & HTTP gateway (`vox mcp`, `vox serve`) | Prototype | 2026-12-09 | Verified `operations-verify OK`: **424 canonical runtime MCP tools** and **1,444 catalog operations** emitting `BLAKE3/HMAC` execution receipts (`ToolReceiptLedger`, `vox_verify_task_claims`, [ADR-029](docs/src/adr/029-formal-intent.md)). |
+| Model registry & routing (`vox model`) | Working | 2026-12-09 | Vendor-neutral `vox_actor_runtime::llm` facade (policed by `llm_provider_call`) over OpenRouter `~family-latest`, local `oMLX (:8000/v1)`, and MENS servers with `TaskCategory::Visus` routing and cache/TTFT scoring[^7]. |
+| Chat & Clutch CV Flywheel (`vox chat`) | Prototype | 2026-12-09 | Single-pass SSE streaming, **3 rolling ephemeral KV prompt-cache breakpoints** (`vox-llm-egress`), spoke-ranked `DEFAULT_RANKED_MAX_TOOLS = 20` (`~50%` schema token cut), and **Clutch-Aware 3-Stage CV Flywheel** (`<= 250`-token `$0` Stage-1 DOM/Axe digests + `BLAKE3`-cached Stage-2 `Visus` VLM). |
+| Capability discovery (`vox explain`, `vox features`) | Working | 2026-11-18 | Resolves CLI/MCP/GUI equivalents from `contracts/capability/capability-registry.yaml`. |
+| Harness eval (`vox harness eval`) | Working | 2026-11-10 | Evaluates harness trajectories and tool-selection accuracy on offline golden tasks. |
+| Skills (`vox skill`) | Prototype | 2026-11-18 | Discovers [agentskills.io](https://agentskills.io/specification) `SKILL.md` roots + `8` `vox-plugin-skill-*` runtime packages via `vox-search`; gated by `agentskills-compliance`. |
+| Plugins & bundles (`vox plugin`, `vox bundle`) | Prototype | 2026-11-10 | Loadable capability bundles and MENS backend plugins (`mens-candle-{metal,cuda,cpu}`). |
+| Policy & exec-policy (`vox policy`, `vox shell check`) | Working | 2026-12-09 | Enforces `exec-policy.v1.yaml`, `policy-registry.v1.yaml`, and **`contracts/mens/spoke-scope-policy.v1.yaml`** (`spoke:vox-lang`, `harness`, `spoke:vox-arch`, `oratio` permitted; `8` deterministic codegen spokes forbidden). |
+| Planning / rollback (`vox plan`, `vox rollback`) | Prototype | 2026-11-10 | Structured execution plans and state rollback over `vox-orchestrator-d`. |
+| Identity & auth (`vox auth`, `vox login`) | Prototype | 2026-12-06 | Multi-account isolation (`vox-account`, `LocalOfflineProvider`, RFC 8252 loopback + RFC 7636 PKCE OAuth, `ClavisSessionStore`, AEAD-sealed `SyncOutboxEnvelope`); multi-tenant cloud auth unexercised. |
 
 ### 3. Knowledge base, search & research tools
 
-| Component | State | Checked | Notes (`2026-11-18` Verification & Contracts) |
+| Component | State | Checked | Notes (`2026-12-09` Verification & Contracts) |
 |:---|:---|:---|:---|
-| Curated KB Library (`vox kb`, `vox_kb_*`) | Working | 2026-11-18 | Verified live (`vox kb status`: Tantivy 0.22 lexical + 4-leg RRF + **HippoRAG Personalized PageRank + Leiden communities**[^8][^13]). Partitions 3 layers (`Repo-Local docs/wiki/`, `Global Library ~/.vox/library/`, `Vox Baseline`) under dynamic `KbCorpusManifest` and `VoxDb` baseline `99`. |
-| Retrieval trust tiers & findings inbox | Working | 2026-11-18 | Enforces 4 DB trust tiers (`SystemVerified` → `Untrusted`) on `search_documents.trust_tier`, cleanly separating direct operator-scoped `Index Now` from `Save to KB` quarantine in `kb_findings` (`v8.3–v8.5`). |
-| Deep & quick research (`vox research`) | Prototype | 2026-11-18 | 4-tier continuum (`Off \| Auto \| Fast \| Deep`) across `OpenAlex`, `arXiv`, `Wikipedia`, `SearXNG`, and `Tavily` with statistical archetypes, Live KB Prior-Art Preflight, `+1 Wave Refinement` steering, anti-Ouroboros taint, and `[N]` citation audits (`v7.6`, `v8.4–v8.6`, [tutorial](docs/src/tutorials/tut-deep-research-and-scientia.mdx)). |
-| SCIENTIA & publication (`vox scientia`) | Prototype | 2026-11-18 | 7-stage `arXiv.org` lifecycle (`draft -> doi_reserved -> orcid_attributed -> approved -> submitted -> published` + `failed`), `PublicationTier`, SPDX/ORCID/DOI attribution, 4-layer `ApprovalToken` gate, and zero-stub `main.tex` + `references.bib` `.tar.gz` bundles (`v8.2`, [handbook](docs/src/reference/scientia-ssot-handbook.md))[^9][^14]. |
-| Socrates evidence gate | Prototype | 2026-11-18 | Calibrated 3-tier NLI claim verification + Novelty × Utility scoring and interactive Confidence Gate stepper across Axis `research`, `scientia`, and `publications` surfaces (`v7.6`, `v8.4`). |
-| Code & symbol graph (`vox graph`) | Working | 2026-11-18 | Verified live (`vox ci federated-symbol-graph`: **404 nodes, 8 cross-repo edges** across `4/4` repos); `vox-graph-reader` extracts polyglot Code ↔ Doc ↔ Decision edges across Rust, TS/JS, Python, Go, `.vox`, SQL, and Markdown (`v7.9`). |
-| Multi-repo catalog (`vox repo`, `vox catalog`) | Working | 2026-11-18 | Verified live (`vox repo status`, `vox repo catalog list`): resolves `vox`, `vox-ops`, `vox-axis`, and `voxlang.org` from `.vox/repositories.yaml`, plus brownfield Two-Tier Hybrid or `--read-only` mounts ([reference](docs/src/reference/external-repositories.md)). |
-| Polyglot Self-Healing OpenWiki (`vox ci wiki-sync`) | Prototype | 2026-11-18 | Generates 5-layer OKF polyglot system wikis with `vox-diagram` topologies inside protected `<!-- openwiki:auto:start -->` fences; performs Tier-1 AST blast-radius auto-updates and Tier-2 verified LLM prose repair (`v7.9`, [tutorial](docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx)). |
+| Curated KB Library (`vox kb`, `vox_kb_*`) | Working | 2026-12-09 | 4-leg RRF fusing Tantivy 0.22 BM25 + dense vectors + Code↔Doc↔ADR edges + **HippoRAG Personalized PageRank & Leiden communities**[^8][^13] across 3 isolated shards under `VoxDb` baseline **`100`** (`vox kb eval` BEIR golden ratchet). |
+| Retrieval trust tiers & findings inbox | Working | 2026-12-08 | 4 fail-closed DB trust tiers (`Untrusted < Advisory < Trusted < SystemVerified`, `compile_fail`-tested no `Default`) with taint propagation barring `Untrusted` scrapes from system-prompt injection. |
+| Deep & quick research (`vox research`) | Prototype | 2026-11-18 | 4 statistical archetypes + Live KB Preflight + `Off \| Auto \| Fast \| Deep` lanes across `OpenAlex`, `arXiv`, `Wikipedia`, `SearXNG`, `Tavily` with Corrective RAG and `+1 Wave` steering. |
+| SCIENTIA & publication (`vox scientia`) | Prototype | 2026-11-18 | 7-stage `arXiv.org` lifecycle (`draft` → `published`), SPDX/ORCID/DOI validation, `SHA3-256` content-bound dual-reviewer `ApprovalToken`, Nanopublication Trusty URIs, and zero-stub LaTeX `.tar.gz` bundles[^9][^14]. |
+| Socrates evidence gate | Prototype | 2026-11-18 | 3-tier NLI claim verification (`Supported`, `Contradicted`, `Abstained`) + Anti-Ouroboros synthetic-citation taint tracking + Novelty × Utility worthiness stepper (`ADR-005`). |
+| Code & symbol graph (`vox graph`) | Working | 2026-12-08 | Polyglot 7-language AST graph (`404` federated nodes, `8` cross-repo contract edges across Rust, `.vox`, TS/JS, Python, Go, SQL, Markdown) stamped with `HonestyLevel` weights + `crate-map` & `history forgotten`. |
+| Multi-repo catalog (`vox repo`, `vox catalog`) | Working | 2026-11-18 | Resolves `vox`, `vox-axis`, `voxlang.org`, `vox-ops`, and zero-footprint `--read-only` brownfield mounts (`~/.vox/repos/<id>/`). |
+| Polyglot Self-Healing OpenWiki (`vox ci wiki-sync`) | Prototype | 2026-11-18 | 5-layer wikis inside `openwiki:auto` fences with Tier-1 (`0` LLM token) AST blast-radius updates (`--polyglot --heal`) and Tier-2 4-gate verified prose proposals (`kb_heal_proposals`). |
 
 ### 4. Interfaces
 
-| Component | State | Checked | Notes (`2026-11-18` Verification & Contracts) |
+| Component | State | Checked | Notes (`2026-12-09` Verification & Contracts) |
 |:---|:---|:---|:---|
-| Operator GUI (`vox-gui`, **Vox Axis** / Tauri 2) | Prototype | 2026-11-18 | Dedicated repo at [**`vox-foundation/vox-axis`**](https://github.com/vox-foundation/vox-axis) ([`crates/vox-gui/README.md`](crates/vox-gui/README.md)). Catalog defines **33 non-null `SURFACE_REGISTRY` views** (`surfaceRegistry.generated.ts`) built on `radix-ui` + Tailwind v4 `data-slot`, `VRBS ROMA`[^12] + `DiegeticFxStage`, `5 -> 2` **Vox Concilium & Populi** observatory, **Non-Modal Multi-Format Doc Dock** (`Read \| Split \| Edit`, `vox://open-doc`), and 4 WCAG themes (`v7.4–v8.7`). |
-| Terminal sessions (`vox term`, `vox-terminal-core`) | Prototype | 2026-11-18 | Async `tokio::sync::Notify` 5-shell (`zsh`, `bash`, `fish`, `pwsh`, `nu`) PTY, `120 Hz` coalescing, WebGL2 `@xterm`, `OSC 8`/`OSC 52`/Kitty `CSI u`, stateful `!nu` pipelines, persistent `VoxReplState`, `.vox`/MD Runbooks, and wax-seal Co-Pilot approvals (`v7.5`, `v8.0`, [audit](docs/src/architecture/terminal-surfaces-audit-and-benchmarks-research-2026.md)). |
-| Public docs site ([voxlang.org](https://voxlang.org)) | Working | 2026-11-18 | Dedicated repo at [**`vox-foundation/voxlang.org`**](https://github.com/vox-foundation/voxlang.org) ([`docs-astro/README.md`](docs-astro/README.md)). Verified build: **933 static pages** (`951` Pagefind HTML files), **202** `vox-diagram` SVGs, `7/7` `tutorial-verify.vox` tutorials, `1,084/1,084` `node:test` checks, `43` Playwright checks (`v89-quality.spec.ts`, `1` pre-existing conditional skip in `dates.spec.ts`), and `/llms.txt` (`v8.8–v8.9`). |
-| Browser eval sandbox (`eval.voxlang.org`) | Working | 2026-11-10 | Executes untrusted browser snippets via `vox run --interp --caps deterministic` behind `/v1/eval`, deployed on Coolify (`vox ci coolify-eval sync-compose --compose vox-eval.compose.yml`). |
-| VS Code extension (`vox-vscode`) | Prototype | 2026-11-10 | Located in [`apps/editor/vox-vscode/`](apps/editor/vox-vscode/README.md) (README audited in `Phase 401`); connects to `vox lsp`. Not yet published to the VS Code Marketplace. |
-| Installer & updater (`voxup`, `vox upgrade`) | Prototype | 2026-11-10 | `/voxup` and `/voxup.ps1` bootstrap scripts are served and Playwright-tested on `voxlang.org` with Clavis forge token resolution. No stable release tag yet; build from source. |
-| Speech-to-code (`vox speech` / `vox oratio`) | Research | 2026-11-10 | Delegates to `vox-ml-cli` (`vox-speech` / `vox-tauri-stt` / `OratioStudioView`) for ASR filler normalization and spoken-operator lowering. |
-| Visual review (`vox visus`) | Research | 2026-11-10 | Feature-gated behind `--features dei` for multimodal UI screenshot inspection. |
+| Operator GUI (`vox-gui`, **Vox Axis** / Tauri 2) | Prototype | 2026-12-09 | [**`vox-foundation/vox-axis`**](https://github.com/vox-foundation/vox-axis) ([`crates/vox-gui/README.md`](crates/vox-gui/README.md)): **33 `SURFACE_REGISTRY` views**, **`7` self-hosted in `.vox`** (`vox ci gui-vuv-sync --check`), `<ChatCvFlywheelReceipt>` Before/After wipe loupe, Living Polychrome Rome `VRBS ROMA`[^12], Non-Modal Doc Dock, and 4 WCAG themes (`0` Axe violations). |
+| Terminal sessions (`vox term`, `vox-terminal-core`) | Prototype | 2026-12-08 | Roman Scriptorium 5-shell (`zsh`, `bash`, `fish`, `pwsh`, `nu`) `OSC 633` WebGL2 PTY (**`0.0061 ms` p50 / `0.0339 ms` p99 input-to-frame**, `4.45 MB/s` scroll, `100.0%` (`1,000/1,000`) segmentation, `271 KB` RSS at `1,000` blocks), **`!nu` structured JSON pipelines**, persistent `VoxReplSession`, and wax-seal Co-Pilot approvals. |
+| Public docs site ([voxlang.org](https://voxlang.org)) | Working | 2026-12-09 | [**`vox-foundation/voxlang.org`**](https://github.com/vox-foundation/voxlang.org) ([`docs-astro/README.md`](docs-astro/README.md)): Astro 7.4 + Starlight 0.42, Classical Roman Polychrome theme + self-hosted `Cinzel`/`EB Garamond`, `BLAKE3` auto-tour (`tour-manifest.v1.json`), live `<VoxCvBeforeAfterLoupe />`, `<VoxInsideCodex />`, `202` `VoxDiagram` SVGs, and `/llms.txt`. |
+| Browser eval sandbox (`eval.voxlang.org`) | Working | 2026-11-10 | Stateless Coolify `/v1/eval` container running `vox run --interp --caps deterministic`. |
+| VS Code extension (`vox-vscode`) | Prototype | 2026-11-10 | [`apps/editor/vox-vscode/`](apps/editor/vox-vscode/README.md); connects to `vox lsp` (unpublished to Marketplace). |
+| Installer & updater (`voxup`, `vox upgrade`) | Prototype | 2026-11-10 | `/voxup` and `/voxup.ps1` served and smoke-tested on `voxlang.org`; build from source pre-1.0. |
+| Speech-to-code (`vox speech` / `vox oratio`) | Research | 2026-11-10 | ASR filler normalization and spoken-operator lowering (`OratioStudioView`). |
+| Visual review (`vox visus`) | Prototype | 2026-12-09 | Stage-1 deterministic DOM/Axe/RGBA digest (`cv_digest.rs`) + `BLAKE3`-cached Stage-2 `TaskCategory::Visus` routing (`oMLX` local VLM or cloud escalation). |
 
 ### 5. ML lane (MENS)
 
-| Component | State | Checked | Notes (`2026-11-18` Verification & Contracts) |
+| Component | State | Checked | Notes (`2026-12-09` Verification & Contracts) |
 |:---|:---|:---|:---|
-| Fine-tuning (`vox mens train`) | Prototype | 2026-11-18 | Verified presets (`qwen3_6g`, `qwen3_12g`) across `mens-candle-metal`, `mens-candle-cuda`, and `mens-candle-cpu`; adds token-normalized gradient accumulation, block-diagonal causal-masked `forward_packed`, `--lora-exclude-lm-head`, and `--use-rslora` (`v6.9`). |
-| Serving (`vox mens serve`) | Prototype | 2026-11-10 | Registered in `vox-ml-cli`; serves local non-streaming `/v1/completions` and `/generate` endpoints. |
-| Corpus & statistical eval (`eval-corpus`, `vox model eval-compare`) | Working | 2026-11-18 | Combines 128-row `BLAKE3`-pinned `eval-gates-ladder.yaml` (`gsm8k_think`, `math500_think`, `vox_think`) with paired McNemar + Holm evaluation[^11], compiler-verified multi-spoke extraction, `.mdx` ingest parity (`v5.6`), and the 64-case 8-spoke suite + Spoke 9 `AgenticTerminal` (`v8.0`). |
-| Quantization / GGUF export | Prototype | 2026-11-10 | `merge-qlora --gguf-out` exports merged adapters via `vox-quantize` / `llama.cpp` tooling. |
-| Mesh control plane (`vox populi`) | Prototype | 2026-11-10 | Verified live: `vox populi` delegates to `vox-ml-cli` when compiled with `--features populi` (default `vox-ml-cli` build without `--features populi` omits the subcommand). Multi-node Iroh QUIC mesh transport remains experimental ([ADR-047](docs/src/adr/047-iroh-transport.md)). |
-| Grammar-constrained decoding | Not started | 2026-11-10 | `vox-constrained-gen` exists as a standalone crate (`crates.io` dry-run verified), but is not yet wired into `vox mens serve` or `vox scientia` publication emission. |
-| Published models & datasets (Hugging Face) | Prototype | 2026-11-30 | Gate-passed standalone Safetensors + PEFT models, datasets, and Space verified: [Vox Mens 0.8B](https://huggingface.co/vox-foundation/vox-mens-qwen3.5-0.8b), [2B](https://huggingface.co/vox-foundation/vox-mens-qwen3.5-2b), [4B](https://huggingface.co/vox-foundation/vox-mens-qwen3.5-4b), [9B](https://huggingface.co/vox-foundation/vox-mens-qwen3.5-9b), [27B](https://huggingface.co/vox-foundation/vox-mens-qwen3.8-27b), [ladder index](https://huggingface.co/vox-foundation/vox-mens-index), [eval benchmark dataset](https://huggingface.co/datasets/vox-foundation/vox-mens-eval-vox-lang-bench), [verified training dataset](https://huggingface.co/datasets/vox-foundation/vox-mens-data-vox-lang), and [Playground Space](https://huggingface.co/spaces/vox-foundation/vox-mens-playground). `vox mens hub download` requires `--features mens-hf-hub`. |
+| Fine-tuning (`vox mens train`) | Prototype | 2026-12-09 | Pure-Rust Candle QLoRA across `mens-candle-{metal,cuda,cpu}` (`qwen35_0_8b`..`qwen38_27b`) with bit-accurate **`W-BFD` packed forward** (`W_BFD_WINDOW_SIZE = 64`), `--use-rslora`, 256-row chunked `lm_head` CE, `preflight_omlx_metal_residency`, and 13-spoke `spoke-scope-policy` guard (8 deterministic emitters blocked). |
+| Serving & Apple Silicon `oMLX` (`vox mens serve`, `mlx_export`) | Prototype | 2026-12-09 | `export_candle_qlora_to_mlx` transposes Candle QLoRA factors into byte-deterministic `mlx-lm` / `oMLX` `adapters.safetensors`; hybrid Gated-DeltaNet + full-attention prefix-KV caching delivers **`1.56×` p50 speedup (`-35.89%`, `1,822 ms -> 1,168 ms`)**, **`-53.7%` load time**, and **`100%` greedy parity (`12/12`)**; `vox mens serve` enforces passing `3×32` `collateral_damage_report.json` (`<= 5%` drop). |
+| Corpus, AST dedup & statistical eval (`eval-gate`, `eval-compare`) | Working | 2026-12-09 | **64-perm Tabulation MinHash + `16×4` banded LSH** AST dedup (`Jaccard >= 0.72` + FPS caps), **16 held-out benchmark suites** behind `HeldoutFirewall` (`XXH3-128`, `0` training leaks), and exact two-sided paired McNemar (`α = 0.05`) + Holm-Bonferroni promotion gates (`2B` Arm A `p = 0.00317`)[^11]. |
+| Quantization / GGUF export | Prototype | 2026-11-10 | `vox mens merge-qlora --gguf-out` exports merged adapters via `vox-quantize` / `llama.cpp` tooling. |
+| Mesh control plane (`vox populi`) | Prototype | 2026-11-10 | Hardware-aware node registry (`--features populi`); multi-node Iroh QUIC transport with EndpointId allowlists remains experimental ([ADR-047](docs/src/adr/047-iroh-transport.md)). |
+| Grammar-constrained decoding | Not started | 2026-11-10 | `vox-constrained-gen` crate + `XGrammar-2` exporter exist (`crates.io` dry-run verified) but are not yet wired into live `vox mens serve`. |
+| Published models & datasets (Hugging Face) | Prototype | 2026-11-30 | [0.8B](https://huggingface.co/vox-foundation/vox-mens-qwen3.5-0.8b) · [2B](https://huggingface.co/vox-foundation/vox-mens-qwen3.5-2b) · [4B](https://huggingface.co/vox-foundation/vox-mens-qwen3.5-4b) · [9B](https://huggingface.co/vox-foundation/vox-mens-qwen3.5-9b) · [27B](https://huggingface.co/vox-foundation/vox-mens-qwen3.8-27b) · [ladder index](https://huggingface.co/vox-foundation/vox-mens-index) · [eval bench](https://huggingface.co/datasets/vox-foundation/vox-mens-eval-vox-lang-bench) · [training data](https://huggingface.co/datasets/vox-foundation/vox-mens-data-vox-lang) · [Playground](https://huggingface.co/spaces/vox-foundation/vox-mens-playground). |
 
 ### 6. Dev infrastructure
 
-| Component | State | Checked | Notes (`2026-11-18` Verification & Contracts) |
+| Component | State | Checked | Notes (`2026-12-09` Verification & Contracts) |
 |:---|:---|:---|:---|
-| CI gate runner (`vox ci`) | Working | 2026-11-18 | Verified live on `8ad718f70`: `command-compliance OK` (**1,072** ops, **1,430** catalog rows), `cross-repo-parity OK` (**56/56** shared contracts across `4/4` repos), `standalone-sovereignty OK`, `federated-symbol-graph OK`; target-first `vox-cargo-shim` / `vox-build-queue` flight coalescing (`v7.5`) and `33/33` `crates.io` `publish-dry-run`. |
-| Architecture checker (`vox-arch-check`) | Working | 2026-11-18 | Verified live (`vox audit arch` exits `0`): enforces [`docs/src/architecture/layers.toml`](docs/src/architecture/layers.toml) with **0 circular dependencies** across `L0`–`L5` and `0` forbidden-pattern violations. |
-| Drift checker & docs pipeline (`vox-doc-pipeline`) | Working | 2026-11-18 | Verified live (`./target/debug/vox-doc-pipeline --lint-only` → `no hard errors.` across **933** pages): enforces YAML frontmatter, W3C SKOS `topic`/`domain` facets, shrink-only facet backlog (`662 -> 649` remaining docs), `.mdx` ingest parity, executable `.vox` doctests, and `why_vox` byte-parity with `docs/src/index.mdx`. |
-| Source-policy & effort audits (`vox audit`) | Working | 2026-11-18 | Verified live (`vox audit retirement` exits `0`); enforces `vox-crypto` boundaries, `vox_actor_runtime::llm` vendor-hostname bans, portable-path checks, and GUI theme-contract rules (`vox/ui/theme-contract-drift`). |
-| Secrets (`Clavis`, `vox secrets`) | Working | 2026-11-18 | Verified live (`vox secrets doctor`, `secrets-parity OK`, `secret-env-guard OK`): resolves credentials via `vox_secrets::resolve_secret` and surfaces unmanaged `.env` migration hints. |
-| Local database (`VoxDb`, `vox-db`) | Working | 2026-11-18 | Schema baseline **`99`** (`vox_db::schema::BASELINE_VERSION` and [`contracts/db/baseline-version-policy.yaml`](contracts/db/baseline-version-policy.yaml)): adds `gsd_*` persistence tables, `trial_*` tables, `kb_findings`, `search_documents.trust_tier`, `workflow_patch_log`, and `hopper_inbox.resource_id`. |
-| Environment & build diagnostics (`vox doctor`) | Working | 2026-11-18 | Verified live (`vox doctor`): validates Rust `1.98.1`, Node/pnpm, `.voxignore` sync, `secrets-parity`, `secret-env-guard`, build-broker precedence (`vox-build-queue`), Binary SSOT freshness, Graphify caches, and `vox doctor --diag <id>`. |
+| CI gate runner (`vox ci`) | Working | 2026-12-09 | `operations-verify OK` (`1,444` rows), `gui-vuv-sync --check OK` (`7` `.vox` surfaces), `spoke-policy-guard OK`, `readme-assets OK`, `secret-env-guard OK`, `cross-repo-parity OK` (`56/56` contracts), `standalone-sovereignty OK`, `vox-build-queue` coalescing, and `33/33` `publish-dry-run`. |
+| Architecture checker (`vox-arch-check`) | Working | 2026-12-09 | Enforces [`layers.toml`](docs/src/architecture/layers.toml) (`0` circular dependencies across `134` Cargo crates in `L0`–`L5` + `8` skill packages). |
+| Drift checker & docs pipeline (`vox-doc-pipeline`) | Working | 2026-12-09 | Verified `--lint-only` (`0` hard errors): YAML frontmatter, W3C SKOS `topic`/`domain` facets, shrink-only facet backlog, executable `.vox` doctests, and `SINGLE-DEMO-01` frontpage deduplication. |
+| Source-policy & effort audits (`vox audit`) | Working | 2026-12-09 | Enforces `#![forbid(unsafe_code)]` `vox-crypto` boundaries (`vox/crypto/banned-crate-import`), lockfile-ledgered TLS providers (`ring` + `aws-lc-rs`, zero `cmake`/`nasm`/`perl`/`Go`/`libclang`), `llm_provider_call` vendor-URL ban, retirement parity, and `vox/ui/theme-contract-drift`. |
+| Secrets (`Clavis`, `vox secrets`) | Working | 2026-12-09 | `secret-env-guard OK` & `secrets-parity OK`; `36` crate consumers resolve credentials exclusively via `vox_secrets::resolve_secret` with `vox-redact` needle scrubbing. |
+| Local database (`VoxDb`, `vox-db`) | Working | 2026-12-09 | Schema baseline **`100`** ([`baseline-version-policy.yaml`](contracts/db/baseline-version-policy.yaml)): covers `gsd_*`, `trial_*`, `kb_findings`, `kb_heal_proposals`, `search_documents.trust_tier`, `workflow_activity_log`, and `hopper_inbox.resource_id`. |
+| Environment & build diagnostics (`vox doctor`) | Working | 2026-11-18 | Validates Rust `1.98.1`, Node/pnpm, `.voxignore` sync, Clavis parity, build-broker shim, and Graphify caches. |
 
 ### The central claim
 
 | Component | State | Checked | Notes |
 |:---|:---|:---|:---|
-| Evidence that Vox improves LLM code generation | Working | 2026-11-10 | Benchmark harness & 128-row BLAKE3-pinned `vox_think` slice verified on `2026-11-10`; latest empirical run (`2026-10-14`, [Empirical Benchmark: Vox vs. TypeScript under Multi-Turn Compiler Feedback](docs/src/architecture/vox-vs-ts-empirical-benchmark-2026.md), $N=100$, McNemar $p = 0.0031$) achieved **Pass@1 82.0%** vs. TypeScript **68.0%**, and **Pass@3 94.0%** vs. **81.0%**[^11]. |
+| Evidence that Vox improves LLM code generation | Working | 2026-11-10 | Author-run seeded multi-turn compiler-feedback benchmark on one task suite ([methodology & tasks](docs/src/architecture/vox-vs-ts-empirical-benchmark-2026.md), $N=100$, exact paired McNemar $p = 0.0043$): **Pass@1 82.0%** vs. TypeScript **68.0%**, **Pass@3 94.0%** vs. **81.0%**, and **`-28.4%`** tokens-to-green (`1,420` vs. `1,984`)[^11]. |
 
-Longer-horizon targets: [v1.0 release criteria](docs/src/architecture/v1-release-criteria.md) · [Stability Matrix](docs/src/reference/stability.md) · [Flywheel & Multi-Repo SSOT](docs/src/architecture/monorepo-to-multirepo-flywheel-ssot-2026.md).
+Longer-horizon targets: [v1.0 release criteria](docs/src/architecture/v1-release-criteria.md) · [Stability Matrix](docs/src/reference/stability.md) · [Multi-Repo Flywheel SSOT](docs/src/architecture/monorepo-to-multirepo-flywheel-ssot-2026.md).
 
 ---
 
@@ -381,151 +301,81 @@ Longer-horizon targets: [v1.0 release criteria](docs/src/architecture/v1-release
 
 Newest first.
 
-- **2026-11-19** (`v9.0`): Refreshed all 16 `voxlang.org` / Vox Axis `16:10` captures (`axeViolations: 0`) and rebuilt animated `.webp` tours (`vox_language_suite_tour.webp` `-91.9%`, `axis_hero_tour.webp` `-62.3%`, static `vox_hero_banner.webp` `-89.3%`), promoted the interactive 9-surface `<VoxGuiTourCarousel />` above `#why-vox`, eliminated Starlight sibling button/card alignment drift (`<= 2px` delta), cut `10 Mbps` WAN initial load latency (`5,824.3 ms -> 318.8 ms`, `LCP 2,436 ms -> 320 ms`, `CLS = 0`) and full-scroll image footprint (`9.08 MiB -> 839.5 KiB`), and verified schema/CLI examples via `/gsd-code-review --fix` ([Frontpage Perf & CV Flywheel SSOT](docs/src/architecture/voxlang-frontpage-perf-and-gui-tour-cv-ssot-2026.md)).
-- **2026-11-18** (`v8.8–v8.9`): Shipped interactive `.mdx` flagship tutorials ([Deep Research & Scientia](docs/src/tutorials/tut-deep-research-and-scientia.mdx), [Knowledgebase & OpenWiki](docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx)), 3 Carrara/Slate/Brass `.webp` architectural infographics, `v89-quality.spec.ts` Playwright HTML/link/anchor/backtick gate, SKOS facet backlog tightening (`665 -> 649` docs, `0` lint errors), and re-verified all **60 rows** of the Status matrix on `8ad718f70` (`933` static pages, `424` MCP tools, `VoxDb` baseline `99`, `56/56` cross-repo contracts).
-- **2026-11-18** (`v8.1–v8.7`): Closed the unified Research ↔ Federated KB ↔ Scientia `arXiv.org` lifecycle (`7` stages, `PublicationTier`, SPDX/ORCID/DOI, zero-stub `.tar.gz` bundles), statistical researcher archetypes + Live KB Prior-Art Preflight + `+1 Wave Refinement`, click-tax & Romanesque/Slate UX convergence, and the workspace-wide **Non-Modal Multi-Format Doc Dock** (`Read | Split | Edit` via `vox://open-doc`).
-- **2026-11-17** (`v7.9–v8.0`): Shipped Universal Multi-Repo Onboarding (`vox repo`, Two-Tier Hybrid + `--read-only`), polyglot Graphify Code ↔ Doc ↔ Decision cross-edges with **HippoRAG Personalized PageRank + Leiden** retrieval (`vox-search`), **5-layer Polyglot Self-Healing OpenWiki** (`vox ci wiki-sync --polyglot --heal`), non-blocking `tokio::sync::Notify` 5-shell PTY + stateful `!nu` Nushell + persistent `VoxReplState` + Spoke 9 (`AgenticTerminal`) ([KB/OpenWiki research](docs/src/architecture/universal-kb-graphify-openwiki-multirepo-research-2026.md), [terminal audit](docs/src/architecture/terminal-surfaces-audit-and-benchmarks-research-2026.md)).
-- **2026-11-16** (`v7.4–v7.6`): Shipped the `Off | Auto | Fast | Deep` research continuum + Socrates 3-tier NLI & Novelty × Utility discovery + `5 -> 2` **Vox Concilium & Populi** W3C `traceparent`/`#seq` swarm observatory, the **Roman Scriptorium** WebGL2 `@xterm` terminal + `vox-build-queue` flight coalescing ([research](docs/src/architecture/warp-roman-terminal-v75-research-2026.md)), and `radix-ui`/Tailwind v4 zero-emoji Bento/Studio Axis overhaul (`DiegeticFxStage`).
-- **2026-11-13** (`v5.6–v5.7`, `v6.9`): Shipped calibrated lane `<think>` prefixes + `.mdx` KB ingest parity (`v5.6`), the `uv`-locked `vox-python-bridge` (`vox py`, `std.array`, `std.frame`, `std.plot`, `std.tensor`) + `<1.5 ms` tolerant CLI recovery (`v5.7`), and `vox-repository::core` decoupling + `forward_packed` / `--use-rslora` MENS QLoRA upgrades (`v6.9`).
-
-- **2026-11-10**: Re-verified all **48 rows** of the Status tables on `main` (`b2ce949b4`, tag `v6.8`, `16,491 / 16,491` tests passing across 3 CI shards); generated bespoke `v6.6` Sunlit Imperial Roman Carrara White & Gold artwork and animated `.webp` tours for each of the 4 repositories (`vox`, `vox-axis`, `voxlang.org`, `vox-ops`) so zero animations or hero banners are duplicated across repos; eliminated all machine-local `/Users/...` paths from satellite READMEs/scripts; and updated GitHub repository descriptions, homepages, and topics across `vox-foundation`.
-- **2026-11-10**: Completed Milestones `v6.7` & `v6.8` (`Phases 387–401`, [Flywheel & Multi-Repo SSOT](docs/src/architecture/monorepo-to-multirepo-flywheel-ssot-2026.md)): federated the workspace across `vox-foundation/vox`, `vox-foundation/vox-axis`, `vox-foundation/voxlang.org`, and private `vox-ops`; extracted `vox-cli-core` and other leaf crates (some of these were later folded back into their parents; cutting warm incremental leaf check/test times by 28%–89% at the time); expanded `crates.io` dry-run verified crates from 2 to 33 (`vox ci publish-dry-run`); adversarially audited all 46 repository and sub-crate `README.md` files with `README-SYNC-MAP` domain ownership and footnoted prior-art attribution; and updated **Vox Axis** ([`crates/vox-gui/README.md`](crates/vox-gui/README.md)) with 50 `v6.6` Roman White & Gold Playwright captures and the **`VRBS ROMA` 3D/2.5D Simulator**.
-- **2026-11-02**: Why Vox states the reason and the benefit for each language choice (one declaration, `Option`/`Result`, `Id[T]`, keywords versus decorators, `vox run` versus `vox build`, and `tool` as a function). The same text is synced to the `voxlang.org` homepage.
-- **2026-11-02**: Verified published Qwen3 adapters on Hugging Face ([0.6B](https://huggingface.co/vox-foundation/vox-mens-qwen3-0.6b), [1.7B](https://huggingface.co/vox-foundation/vox-mens-qwen3-1.7b), [4B](https://huggingface.co/vox-foundation/vox-mens-qwen3-4b), [index](https://huggingface.co/vox-foundation/vox-mens-index)), `VoxDb` schema baseline `97`, relevance-ranked chat tool offering (`#686`), and dual-chevron docs sidebars (`#687`).
-- **2026-10-31**: Re-verified tutorials and docs CI on the mounted roadmap (`#683`). Model defaults moved from pinned versions to live `~family-latest` aliases (`#682`).
-- **2026-10-30**: VoxDiagram, a typed diagram DSL, replaced Mermaid as the authoring surface. Mermaid stays an import/export target (`#681`).
-- **2026-10-19**: Closed the v1.7 social/leaderboard split, the v1.9 five-spoke MENS evaluation, and the v2.0 eight-spoke benchmark (phases 89–111), plus the v1.8 operator-GUI surface pass.
-- **2026-10-16**: Closed the v1.5 unified stream and the v1.6 MENS flywheel (phases 01–88).
-- **2026-10-14**: Replaced the abstract spaghetti diagram with a 4-layer schema-fragmentation schematic, added `schema_version: 1` across `contracts/profiles/*.v1.yaml` (`CR-A2` 100%), made the `vox-doc-pipeline` drift baseline resilient to line-number shifts, and cleared the `stdlib-coverage` false positive in `tutorial-test-runner.vox`.
-- **2026-10-13**: Fixed the browser playground `/v1/eval` sandbox (`vox run --interp` now registers `tool`/`resource`/`@example` declarations, handles declaration-only modules without `fn main()`, and passes `--caps deterministic`), and updated Coolify deployment triggers in `.github/workflows/deploy-hetzner.yml` and `vox ci coolify-eval`.
-- **2026-10-13**: Completed `v1.5` Wave 0 unified branch convergence (`Phase 05`) at `VoxDb` schema baseline `96` and regenerated all CLI, MCP, and capability contracts.
-- **2026-10-12**: Merged `feat/true-workflow-durability` (host-bridge workflow execution, run-stable per-function activity call ordinals, SQL-persisted `workflow.version` patches, `workflow_signal_log` signal parking, `workflow_run_log` timer parking, and generated `VoxDbTracker` / `__vox_run_workflow`) and `wip/fmt-safety-2026-10-12` (comment preservation and `layout_only` token-equivalence guard in `vox fmt`).
-- **2026-10-11**: Landed `Phase 12` code-generation benchmark & provenance plumbing (`12-01`..`12-08`): seeded sampling (`seed`, `top_p`) through `vox_actor_runtime::llm` and Candle samplers, unbiased `pass@k` in `eval-local`, schema-2 completeness-gated eval reports, QLoRA adapter lineage cards, `vox model eval-compare` (McNemar, Holm, paired bootstrap), and multi-turn compiler-feedback repair in `eval-corpus`.
-- **2026-10-10**: Landed **Remote Axis** and capability profiles (`vox serve --bind/--tls-cert/--tls-key/--behind-tunnel`, `/v1/profile`, `GatewayClient` with TOFU TLS certificate pinning, keyring token storage, and daemon-backed GUI surfaces) plus daemon-hosted terminal sessions (`vox-terminal-core`, `SessionHost`, `term.*` RPCs with ring-buffer replay, `#641`).
-- **2026-10-09**: Completed **KB Phases 1–4** (`#645`) and **Discoverability Phases 06.1–06.3**: Tantivy 0.22 `Library` index (`vox kb`, `vox_kb_search`/`get`/`cite`), four-tier retrieval trust enforcement (`SystemVerified`..`Untrusted`) and `kb_findings` quarantine inbox, SKOS taxonomy (`contracts/documentation/kb-taxonomy.v1.yaml`), generated capability index (`vox explain`, `vox features`), and the GUI `⌘K` Omnibar.
-- **2026-10-06**: Unblocked `voxlang.org` Cloudflare deployments and completed **Docs Freshness v1.3** (`Phases 20–24`, `#635`, `#640`).
-- **2026-10-02**: Completed **Phase 5** (`MESH-01`, `TRUST-01`): cryptographic `vox-crypto` HMAC receipts around every MCP tool dispatch (`vox_verify_task_claims`, [ADR-029](docs/src/adr/029-formal-intent.md)) and SQLite hopper resource locks (`hopper_inbox.resource_id`, [ADR-025](docs/src/adr/025-multi-agent-lock-coherence.md)).
-- **2026-09-27**: Landed end-to-end multi-source chat and deep research (`OpenAlex`, `arXiv`, `Wikipedia`, `SearXNG`, `Tavily`) and Qwen3 untied `lm_head.weight` + `mens-candle-cpu` plugin fixes in MENS.
-- **2026-09-22**: Fixed generated Axum handler parameter typing, DB-writing mutations (`db.T.insert(...)?`), starter app-lane routing in `vox run`, `vox doctor` exit codes, external `VOX_REPO_ROOT` resolution in generated `Cargo.toml`, and `Option::None == null` equality in the interpreter.
-- **2026-09-21**: Audited the whole suite against the code ([findings and bug handoff](docs/src/architecture/suite-status-audit-2026-09-21.md)) and rewrote this README around dated 4-state tables.
-- **2026-09-08**: [ADR-048](docs/src/adr/048-interpreter-is-the-execution-and-sandbox-tier.md) makes the interpreter the execution and sandbox tier, retiring the WASM, container, and microVM isolation modes.
-- **2026-08-09**: Core-syntax convergence (`#469`).
-- **2026-06-30**: Retired `@`-decorator spellings became hard parse errors; data-layer declarations are now bare keywords.
-- **2026-05-26**: `v0.6.0` ([CHANGELOG](CHANGELOG.md)): `@endpoint` retired, telemetry unified, single-machine multi-agent orchestration.
-- **2026-05-12**: The Tauri operator GUI replaced the old Axum dashboard.
-- **2026-05-08**: Plugin system redesign: slim core, runtime-loadable plugins, skill marketplace.
-- **2026-02-17**: Git history begins, with an import of the initial compiler (lexer, parser, type checker, LSP, and Rust/TypeScript codegen).
-
----
-
-## Trying It
-
-Because Vox is pre-1.0, there is no stable release tag yet. Build `vox` from source with Cargo. Draft nightly GitHub releases are not the supported install.
-
-### Prerequisites
-
-1. **Rust `1.98.1`** (automatically selected by `rustup` via [`rust-toolchain.toml`](rust-toolchain.toml)) and your platform's standard C compiler (`xcode-select --install` on macOS, `build-essential` on Ubuntu/Debian, or Visual Studio C++ Build Tools on Windows).
-2. **Node.js and `pnpm`** *(optional for `.vox` scripts and the interpreter lane; required only when bundling generated React frontends or building the `vox-gui` desktop app)*.
-
-### 1. Build and Install the `vox` CLI
-
-```bash
-git clone https://github.com/vox-foundation/vox.git
-cd vox
-cargo install --locked --path crates/vox-cli
-vox doctor
-```
-
-### 2. Run a `.vox` Program Immediately (Interpreter Lane)
-
-The built-in interpreter requires no frontend bundler or secondary Rust compilation step:
-
-```bash
-vox check examples/golden/hello.vox
-vox run --interp --caps deterministic examples/golden/hello.vox
-```
-
-### 3. Scaffold and Build a Full-Stack Application (Codegen Lane)
-
-To generate a complete TypeScript/React frontend and Rust/Axum backend from a single `.vox` module:
-
-```bash
-vox init my-app
-cd my-app
-vox check src/main.vox
-vox build src/main.vox -o dist
-```
-
-- The generated **TypeScript and React 19 components** are written to `dist/`.
-- The generated **Rust (Axum) HTTP server and SQLite/Turso schema** are written to `src/target/generated/`.
-
-### 4. Index a Knowledge Base, Preview Self-Healing OpenWiki & Run Deep Research
-
-Query the 3-layer Federated KB, inspect multi-repo status, preview deterministic polyglot OpenWiki diffs, and dispatch a research or publication-preflight check:
-
-```bash
-vox kb status
-vox repo status
-vox ci wiki-sync --polyglot --diff
-vox research run "HippoRAG vs BM25 retrieval"
-vox scientia publication-preflight --publication-id <PUBLICATION_ID> --with-worthiness
-```
-
-> **Things to keep in mind (`2026-11-18`):**
-> - Running `vox run src/main.vox` on a module containing `component` or `server` declarations selects the **app lane**, which bundles the React frontend and requires `pnpm` in your `PATH`. Use `vox run --interp` to force pure interpreter evaluation.
-> - When compiling a generated Rust server outside the Vox repository, keep your local `vox` source clone on disk (or set `VOX_REPO_ROOT` to point to it) so Cargo can resolve Vox's runtime crates.
-> - In this workspace, `vox ci wiki-sync --polyglot --diff` previews deterministic `<!-- openwiki:auto:start -->` updates without modifying files; pass `--heal` to stage Tier-1/Tier-2 repair proposals.
-
-More details: [Installing Vox](docs/src/reference/installation.md) · [Getting Started Tutorial](docs/src/tutorials/tut-getting-started.md) · [Deep Research & Scientia](docs/src/tutorials/tut-deep-research-and-scientia.mdx) · [Knowledgebase & OpenWiki](docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx) · [First Full-Stack App](docs/src/tutorials/tut-first-app.md).
+- **2026-12-09** (`v11.4`): Unified `voxlang.org` and the 3 public repository entrypoints under Vox Axis's **Classical Roman Polychrome** palette (`Imperial Carrara` & `Obsidian Basalt` + self-hosted `Cinzel` & `EB Garamond`), wired the **`BLAKE3`-verified live-GUI auto-tour + seeded `#view=harness-health` Pass-1/Pass-2 CV capture pipeline**, replaced `<VoxSubsystemsCarousel />` with the 6-pillar **`<VoxInsideCodex />` Roman Bento + Scriptorium Proof Well**, retired the duplicate `why_vox` frontpage clone under **`SINGLE-DEMO-01`**, and synchronized deep 6-pillar documentation across all `134` Cargo crates and `8` skill packages.
+- **2026-12-08** (`v11.0–v11.3`): Shipped the **35-check VUV v2 compile-time UI guarantee engine** ([SSOT](docs/src/architecture/vuv-v2-compile-time-gui-guarantees-ssot-2026.md)), **Svelte 5 runes + Tauri 2 typed `Channel<T>` IPC & `@uses` ACL codegen** (`vox-codegen-svelte`, `vox-tauri-codegen`), structural `.tsx`/`.svelte` → `.vox` lifters (`vox import-ui`, `vox import-types`), **Apple Silicon `oMLX` serving & Candle-to-MLX LoRA export** + 13-spoke `spoke-scope-policy.v1.yaml` (8 deterministic spokes blocked) + 16-suite `HeldoutFirewall`, the **Clutch-Aware 3-Stage In-Chat CV Flywheel** ([SSOT](docs/src/architecture/chat-auto-cv-flywheel-routing-ssot-2026.md)), and **in-place `.vox` self-hosting across 7 VoxAxis surfaces** (`vox ci gui-vuv-sync`).
+- **2026-11-19** (`v9.0`): Refreshed `16:10` captures (`axeViolations: 0`), promoted `<VoxGuiTourCarousel />` above the fold, cut `10 Mbps` WAN initial load (`5,824 ms -> 319 ms`, `CLS = 0`), and verified sibling button/card alignment (`<= 2px`).
+- **2026-11-18** (`v8.1–v8.9`): Shipped interactive `.mdx` tutorials ([Deep Research & Scientia](docs/src/tutorials/tut-deep-research-and-scientia.mdx), [KB & OpenWiki](docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx)), closed the 7-stage `arXiv.org` Scientia `.tar.gz` pipeline + Live KB Preflight + `+1 Wave` steering, and added the workspace-wide **Non-Modal Multi-Format Doc Dock** (`vox://open-doc`).
+- **2026-11-17** (`v7.9–v8.0`): Shipped Universal Multi-Repo Onboarding (`vox repo`), polyglot 7-language Graphify + **HippoRAG PageRank + Leiden** (`vox-search`), **5-layer Self-Healing OpenWiki** (`vox ci wiki-sync --polyglot --heal`), and 5-shell `OSC 633` PTY (`0.0061 ms` p50) + `!nu` structured pipelines.
+- **2026-11-16** (`v7.4–v7.6`): Shipped the `Off | Auto | Fast | Deep` research continuum + Socrates 3-tier NLI, `5 -> 2` **Concilium & Populi** causal swarm observatory, **Roman Scriptorium** WebGL2 `@xterm`, and `vox-build-queue` flight coalescing.
+- **2026-11-13** (`v5.6–v6.9`): Shipped calibrated `<think>` prefixes, `uv`-locked `vox-python-bridge` (`vox py`, `std.frame`), and `W-BFD` `forward_packed` / `--use-rslora` MENS QLoRA upgrades.
+- **2026-11-10** (`v6.7–v6.8`): Federated across `vox`, `vox-axis`, `voxlang.org`, and air-gapped `vox-ops`; verified `16,491 / 16,491` tests across 3 Linux CI shards (`b2ce949b4`) and `33` `crates.io` publishable crates.
+- **2026-10-30 – 2026-11-02**: Replaced Mermaid authoring with typed `VoxDiagram` (`#681`) and moved model defaults to live `~family-latest` aliases (`#682`).
+- **2026-10-09 – 2026-10-14**: Landed `Phase 12` seeded `pass@k` & McNemar `eval-compare`, durable `VoxDbTracker` workflow replay, TOFU SPKI-pinned Remote Axis + `SessionHost` PTY (`#641`), Tantivy 0.22 `vox kb` + 4-tier quarantine (`#645`), and `/v1/eval` deterministic Coolify sandbox.
+- **2026-09-08 – 2026-10-02**: Signed `BLAKE3/HMAC` MCP tool receipts ([ADR-029](docs/src/adr/029-formal-intent.md)), SQLite hopper resource locks ([ADR-025](docs/src/adr/025-multi-agent-lock-coherence.md)), 4-state status audit ([2026-09-21](docs/src/architecture/suite-status-audit-2026-09-21.md)), and interpreter-as-sandbox convergence ([ADR-048](docs/src/adr/048-interpreter-is-the-execution-and-sandbox-tier.md)).
+- **2026-02-17 – 2026-08-09**: Initial compiler import (`2026-02-17`), plugin host (`2026-05-08`), Tauri 2 GUI cutover (`2026-05-12`), `v0.6.0` orchestration (`2026-05-26`), bare-keyword grammar convergence (`2026-06-30`, `#469`).
 
 ---
 
 ## The CLI
 
-Vox exposes a unified CLI covering compilation, agent orchestration, knowledge-base indexing, deep research, OpenWiki maintenance, model routing, Python/Polars interop, diagram authoring, stateful terminals, and CI guardrails.
-
-- **First-time discovery:** Run `vox commands --recommended` to list core everyday commands, or `vox features` and `vox explain <term>` to search the capability index across CLI commands, MCP tools, skills, and crates.
-- **Full reference:** Every `vox`, `vox ci`, `vox kb`, `vox repo`, `vox research`, `vox scientia`, `vox model`, `vox diagram`, `vox py`, `vox term`, `vox populi`, and `vox mens` subcommand is generated directly from the Rust clap surface into [`docs/src/reference/cli.md`](docs/src/reference/cli.md) and [`docs/src/reference/cli-command-surface.generated.md`](docs/src/reference/cli-command-surface.generated.md) (`1,050` `vox-cli` operations), alongside [`docs/src/reference/mcp-tools.generated.md`](docs/src/reference/mcp-tools.generated.md) (`424` canonical MCP tools).
+Vox exposes a unified CLI across `1,444` cataloged operations covering compilation, VUV v2 UI validation, brownfield TSX/Svelte lifting, signed MCP orchestration, 3-layer HippoRAG KB indexing, Socrates deep research, 7-stage `arXiv` bundling, AST self-healing OpenWiki maintenance, pure-Rust Candle QLoRA + `oMLX` routing, Polars/Arrow interop, `VoxDiagram` rendering, 5-shell `OSC 633` terminals, and CI guardrails. Run `vox commands --recommended`, `vox --help`, or `vox explain <capability>` to inspect any command ([CLI Surface (`1,444` ops)](docs/src/reference/cli.md) · [MCP Tools (`424` tools)](docs/src/reference/mcp-tools.generated.md)).
 
 ---
 
-## Contributing
+## Trying It
 
-Curiosity, bug reports, sceptical benchmarks, and experiments are welcome. Expect internals to move quickly.
+Requires **Rust `1.98.1`** (pinned in [`rust-toolchain.toml`](rust-toolchain.toml)) + platform C compiler (zero `cmake`, `nasm`, `perl`, `Go`, or `libclang` dependencies); **Node.js + `pnpm`** are optional for `vox run --interp` and used only when bundling generated React/Svelte UIs or `vox-gui`.
 
-- **Start here:** [Contributor Hub](docs/src/contributors/contributor-hub.md)
-- **Where code lives:** [Concept-to-Crate Lookup Table](docs/src/architecture/where-things-live.md) and [Architectural Layers (`layers.toml`)](docs/src/architecture/layers.toml)
-- **CI & quality gates:** [TOESTUB Contributor Guide](docs/src/contributors/toestub-contributor-guide.md)
-- **Agent & contributor policy:** [`AGENTS.md`](AGENTS.md)
+```bash
+# 1. Install CLI from source & check toolchain health
+git clone https://github.com/vox-foundation/vox.git
+cd vox
+cargo install --locked --path crates/vox-cli
+vox doctor
 
-## Sponsors
+# 2. Instant capability-sandboxed interpreter (zero Cargo/bundler step)
+vox check examples/golden/hello.vox
+vox run --interp --caps deterministic examples/golden/hello.vox
 
-Apache-2.0 project. Maintainer: Bertrand Reyna-Brainerd. GitHub org: Vox Foundation (legal entity still in formation). Sponsorship pays for `eval.voxlang.org`, CI, and `vox model eval-compare` runs.
+# 3. Emit React 19 + Axum web stack OR Svelte 5 runes + Tauri 2 desktop stack
+vox init my-app && cd my-app
+vox build src/main.vox -o dist
+vox build src/main.vox --target=svelte-ts --backend=rust-tauri -o dist-desktop
 
-- [Open Collective](https://opencollective.com/vox-foundation) · [GitHub Sponsors](https://github.com/sponsors/brbrainerd) · [Grant notes](docs/src/contributors/sustainability-and-funding-ssot-2026.md)
-- Suggested amounts, if you want a default: $500/mo, $50/mo, or $5/mo. The ledger is public.
+# 4. Lift brownfield TSX/Svelte into VUV-checked .vox, or query HippoRAG KB & Research
+vox import-ui path/to/Card.svelte --check
+vox kb status
+vox research run "HippoRAG vs BM25 retrieval"
+```
 
-## License & Contact
+> **Notes:** `vox run file.vox` on a file with `component`/`server` enters the app bundler lane (needs `pnpm`); pass `--interp` for pure AST evaluation. Compiling generated Rust servers outside a Vox checkout requires setting `VOX_REPO_ROOT` to your local clone.
 
-Licensed under [Apache 2.0](LICENSE). Questions and bug reports: [GitHub Issues](https://github.com/vox-foundation/vox/issues). Support the Vox Foundation: [Open Collective](https://opencollective.com/vox-foundation).
+Guides: [Installation](docs/src/reference/installation.md) · [Getting Started](docs/src/tutorials/tut-getting-started.md) · [UI & Svelte/Tauri Integration](docs/src/tutorials/tut-ui-integration.md) · [Authoring VUV v2 Views](docs/src/how-to/how-to-author-views.md) · [Vox Axis Workbench](docs/src/how-to/how-to-axis-workbench.md) · [Train MENS on Metal & oMLX](docs/src/how-to/how-to-train-mens-macos-metal.md) · [CLI Surface (`1,444` ops)](docs/src/reference/cli.md) · [MCP Tools (`424` tools)](docs/src/reference/mcp-tools.generated.md).
+
+---
+
+## Contributing, Sponsors & License
+
+- **Contribute:** [Contributor Hub](docs/src/contributors/contributor-hub.md) · [Where Things Live](docs/src/architecture/where-things-live.md) · [Architectural Layers (`layers.toml`)](docs/src/architecture/layers.toml) · [`AGENTS.md`](AGENTS.md)
+- **Sponsor (public ledger, Apache-2.0):** Funds `eval.voxlang.org`, CI, and `eval-compare` benchmark runs ([Open Collective](https://opencollective.com/vox-foundation) · [GitHub Sponsors](https://github.com/sponsors/brbrainerd) · [Ko-fi](https://ko-fi.com/voxlang) · [Sustainability SSOT](docs/src/contributors/sustainability-and-funding-ssot-2026.md), Centurion Sponsor tier open).
+- **License:** [Apache 2.0](LICENSE) · Issues: [GitHub Issues](https://github.com/vox-foundation/vox/issues).
 
 ---
 
 ## Intellectual Lineage, Prior Art & References
 
-Vox synthesizes established ideas from programming language theory, distributed systems, information retrieval, and agentic software engineering. We explicitly credit the systems, papers, and authors whose work informs each layer of the stack:
-
-[^1]: **Unified Reactive Schema & Typed `Id[T]` Projection (`table`, `query`, `mutation`, `server`):** Co-locating the relational schema, transactional server queries/mutations, and phantom-typed primary keys (`Id[Task]`) draws directly from [**Convex**](https://docs.convex.dev/) (James Cowling, Sujay Jayakar, & Jamie Turner, 2021–2026), **Blitz.js** / **TanStack Start** zero-API RPC projections, and Ezra Cooper, Sam Lindley, Philip Wadler, & Jeremy Yallop, *"Links: Web Programming Without Tiers"*, *FMCO* 2006.
-[^2]: **Algebraic Error Handling & Effect Modifiers (`Option[T]`, `Result[T]`, `@pure`, `@uses`):** Replacing `null` and unchecked exceptions with sum types and `?` propagation follows **Rust** (`std::option::Option`, `std::result::Result`), **OCaml** / **Haskell** (`Maybe` / `Either`), and algebraic effect row polymorphism from **Koka** (Daan Leijen, *"Koka: Programming with Row Polymorphic Effect Types"*, *MSFP* 2014).
-[^3]: **Capability-Sandboxed Interpreter (`vox run --interp --caps`):** Denying ambient authority in scripts and the `/v1/eval` browser sandbox unless granted via `--caps` follows Jack B. Dennis & Earl C. Van Horn, *"Programming Semantics for Multiprogrammed Computations"*, *CACM* 9(3), 1966, Mark S. Miller's object-capability security model (*Robust Composition*, PhD dissertation, Johns Hopkins, 2006), and the [Bytecode Alliance WASI capability model](https://wasi.dev/).
-[^4]: **Durable Execution & Deterministic Replay (`workflow`, `activity`, `VoxDbTracker`):** Persisting per-function call ordinals, version patches (`workflow.version`), signals, and timers to a replay journal builds on [**Temporal**](https://temporal.io/) / **Uber Cadence** (Maxim Fateev & Samar Abbas) and Sebastian Burckhardt et al., *"Durable Functions: Semantics for Stateful Serverless"*, *OOPSLA* 2021.
-[^5]: **Actor Supervision & Hopper Lock Coherence (`actor`, `vox-orchestrator`, `ADR-025`):** Message-passing actor isolation and supervision draw from Carl Hewitt, Peter Bishop, & Richard Steiger (*IJCAI* 1973) and Joe Armstrong's **Erlang/OTP** supervision trees (*Making Reliable Distributed Systems in the Presence of Software Errors*, 2003).
-[^6]: **Model Context Protocol & Portable Agent Skills (`tool`, `resource`, `vox mcp`, `vox skill`):** Compiler-emitted tool/resource schemas target Anthropic's [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) specification; portable `SKILL.md` directories follow the open [agentskills.io specification](https://agentskills.io/specification) and Jesse Vincent's [*Superpowers*](https://github.com/obra/superpowers) agentic workflow library (`crates/vox-skills/skills/superpowers/`).
-[^7]: **Multi-Provider LLM Routing & Static Hygiene (`vox model`, `vox-code-audit`):** Self-maintaining OpenRouter/local model routing and static V8/CSS/SQL transfer-budget detectors adapt patterns from Theo Browne's [`pingdotgg/t3code`](https://github.com/pingdotgg/t3code) and Vibhek Soni's [`vibheksoni/t3router`](https://github.com/vibheksoni/t3router) (see [`t3-vox-toestub-rules-and-enforcement-research-2026.md`](docs/src/architecture/t3-vox-toestub-rules-and-enforcement-research-2026.md)).
-[^8]: **Hybrid Lexical + Semantic Retrieval (`vox-search`, `vox kb`):** Combining BM25 inverted indexes (**Tantivy**, Paul Masurel / Quickwit) with dense embeddings via **Reciprocal Rank Fusion (RRF)** follows Gordon V. Cormack, Charles L. A. Clarke, & Stefan Buettcher, *"Reciprocal Rank Fusion Outperforms Condorcet and Individual Rank Learning Methods"*, *ACM SIGIR* 2009.
-[^9]: **Controlled Taxonomies, Nanopublications & Diátaxis (`vox-kb-facets`, `vox-doc-pipeline`):** Documentation structure follows Daniele Procida's [*Diátaxis*](https://diataxis.fr/) framework; controlled `topic`/`domain` facets follow W3C **SKOS** (Miles & Bechhofer, 2009); and machine-verifiable assertion/provenance blocks draw from Paul Groth, Andrew Gibson, & Jan Velterop, *"The Anatomy of a Nanopublication"*, 2010.
-[^10]: **Pure-Rust QLoRA Fine-Tuning (`vox mens`, `vox-populi`):** Low-rank quantized adapter training in pure Rust builds on Tim Dettmers, Artidoro Pagnoni, Ari Holtzman, & Luke Zettlemoyer, *"QLoRA: Efficient Finetuning of Quantized LLMs"*, *NeurIPS* 2023, Hugging Face [**Candle**](https://github.com/huggingface/candle) (Laurent Mazare), and the **Qwen3.5 / Qwen3.8** base model family (Alibaba Cloud Qwen Team).
-[^11]: **Unbiased `pass@k` & Paired Non-Parametric Evaluation (`vox model eval-compare`):** Unbiased `pass@k` estimation follows Mark Chen et al., *"Evaluating Large Language Models Trained on Code"* (*Codex*, 2021); paired binary significance testing uses Quinn McNemar (*Psychometrika* 12(2), 1947) with Sture Holm's step-down multiple-testing correction (*Scand. J. Stat.* 6(2), 1979).
-[^12]: **3D Software City Metaphor & Imperial Roman Civic Architecture (`VRBS ROMA`, `AQVAEDUCTUS`, **Vox Axis**):** Representing live software modules, crates, and agent workstreams as an interactive 3D/2.5D city draws from Richard Wettel & Michele Lanza, *"Visualizing Software Systems as Cities"* (*CodeCity*, *VISSOFT* 2007), combined with the Severan Marble Plan (*Forma Urbis Romae*, c. 203–211 CE), Vitruvius's *De Architectura* (*firmitas, utilitas, venustas*), and Impressions Games' *Caesar III* (1998) civic walker/inspector loop.
-[^13]: **Associative Knowledge Graphs, Personalized PageRank & Leiden Communities (`vox-graph-reader`, `vox-search`):** Associative multi-hop retrieval over Code ↔ Doc ↔ Decision edges combines Bernie (Bernal) Jiménez Gutiérrez, Yiheng Shu, Yu Gu, Michihiro Yasunaga, & Yu Su, *"HippoRAG: Neurobiologically Inspired Long-Term Memory for Large Language Models"*, *NeurIPS* 2024, with hierarchical community clustering from Vincent A. Traag, Ludo Waltman, & Nees Jan van Eck, *"From Louvain to Leiden: Guaranteeing Well-Connected Communities"*, *Scientific Reports* 9, 2019.
-[^14]: **Open Scholarly Preprints & Bibliometric Discovery (`vox research`, `vox scientia`):** Automated preflight, LaTeX + `references.bib` archival `.tar.gz` bundling, and open scholarly metadata resolution build on Paul Ginsparg's [**arXiv.org**](https://arxiv.org/) open-access e-print archive (1991–present) and Jason Priem, Heather Piwowar, & Richard Orr, *"OpenAlex: A fully-open index of scholarly works, authors, venues, institutions, and concepts"*, 2022.
+[^1]: **Unified Reactive Schema & Typed `Id[T]` Projection (`table`, `query`, `mutation`, `server`):** Draws from [**Convex**](https://docs.convex.dev/) (James Cowling, Sujay Jayakar, & Jamie Turner, 2021–2026), **TanStack Start** / **Blitz.js** typed RPC projections, and Ezra Cooper, Sam Lindley, Philip Wadler, & Jeremy Yallop, *"Links: Web Programming Without Tiers"*, *FMCO* 2006.
+[^2]: **Algebraic Error Handling & Effect Modifiers (`Option[T]`, `Result[T]`, `@pure`, `@uses`):** Follows **Rust** (`Option`/`Result`), **OCaml**/**Haskell**, and algebraic effect rows from **Koka** (Daan Leijen, *MSFP* 2014).
+[^3]: **Capability-Sandboxed Interpreter (`vox run --interp --caps`):** Follows Jack B. Dennis & Earl C. Van Horn (*CACM* 1966), Mark S. Miller's object-capability model (*Robust Composition*, Johns Hopkins, 2006), and [WASI capabilities](https://wasi.dev/).
+[^4]: **Durable Execution & Deterministic Replay (`workflow`, `activity`, `VoxDbTracker`):** Builds on [**Temporal**](https://temporal.io/) / **Cadence** (Maxim Fateev & Samar Abbas) and Sebastian Burckhardt et al., *"Durable Functions: Semantics for Stateful Serverless"*, *OOPSLA* 2021.
+[^5]: **Actor Supervision & Hopper Lock Coherence (`actor`, `vox-orchestrator`, `ADR-025`):** Draws from Carl Hewitt, Peter Bishop, & Richard Steiger (*IJCAI* 1973) and Joe Armstrong's **Erlang/OTP** (*2003*).
+[^6]: **Model Context Protocol & Portable Agent Skills (`tool`, `vox mcp`, `vox skill`):** Targets Anthropic's [MCP specification](https://modelcontextprotocol.io/), [agentskills.io](https://agentskills.io/specification), and Jesse Vincent's [*Superpowers*](https://github.com/obra/superpowers).
+[^7]: **Multi-Provider LLM Routing & Static Hygiene (`vox model`, `vox-code-audit`):** Adapts patterns from Theo Browne's [`pingdotgg/t3code`](https://github.com/pingdotgg/t3code) and Vibhek Soni's [`vibheksoni/t3router`](https://github.com/vibheksoni/t3router).
+[^8]: **Hybrid Lexical + Semantic Retrieval (`vox-search`, `vox kb`):** Combines **Tantivy** BM25 (Paul Masurel / Quickwit) with **Reciprocal Rank Fusion** (Gordon V. Cormack, Charles L. A. Clarke, & Stefan Buettcher, *ACM SIGIR* 2009).
+[^9]: **Controlled Taxonomies, Nanopublications & Diátaxis (`vox-kb-facets`, `vox-doc-pipeline`):** Follows Daniele Procida's [*Diátaxis*](https://diataxis.fr/), W3C **SKOS** (Miles & Bechhofer, 2009), and Paul Groth, Andrew Gibson, & Jan Velterop (*Nanopublications*, 2010).
+[^10]: **Pure-Rust QLoRA & Apple Silicon MLX LoRA (`vox mens`, `mlx_export`):** Builds on Tim Dettmers et al. (*QLoRA*, *NeurIPS* 2023), Hugging Face [**Candle**](https://github.com/huggingface/candle) (Laurent Mazare), Apple Research [**MLX**](https://github.com/ml-explore/mlx) (Awni Hannun et al.), and Alibaba Cloud's **Qwen3.5 / Qwen3.8** family.
+[^11]: **Unbiased `pass@k` & Paired Non-Parametric Evaluation (`eval-compare`, `eval-gate`):** Follows Mark Chen et al. (*Codex*, 2021), Quinn McNemar (*Psychometrika* 1947), and Sture Holm (*Scand. J. Stat.* 1979).
+[^12]: **3D Software City & Vitruvian Cartography (`VRBS ROMA`, `AQVAEDUCTUS`, **Vox Axis**):** Credits Richard Wettel & Michele Lanza (*CodeCity*, *VISSOFT* 2007), the Severan *Forma Urbis Romae* (c. 203–211 CE), Vitruvius's *De Architectura*, and Impressions Games' *Caesar III* (1998).
+[^13]: **Associative Knowledge Graphs (`vox-graph-reader`, `vox-search`):** Combines Bernal Jiménez Gutiérrez et al., *"HippoRAG"* (*NeurIPS* 2024), with Vincent A. Traag, Ludo Waltman, & Nees Jan van Eck, *"From Louvain to Leiden"* (*Sci. Rep.* 2019).
+[^14]: **Open Scholarly Preprints (`vox research`, `vox scientia`):** Builds on Paul Ginsparg's [**arXiv.org**](https://arxiv.org/) and Jason Priem, Heather Piwowar, & Richard Orr's **OpenAlex** (2022).
+[^15]: **Fine-Grained Compiled Reactivity & Capability-Scoped Desktop IPC (`vox-codegen-svelte`, `vox-tauri-codegen`):** Targets Rich Harris & the Svelte team's **Svelte 5 Runes** (`$state`, `$derived`, `$props`) and the **Tauri 2** capability ACL & typed `Channel<T>` architecture (Daniel Thompson-Yvetot, Lucas Nogueira, & FabianLars).

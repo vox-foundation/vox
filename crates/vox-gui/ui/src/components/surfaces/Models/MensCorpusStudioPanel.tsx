@@ -599,7 +599,7 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brass/30 pb-2.5 mb-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-brass/60 bg-brass/15 text-brass shadow-inner">
-            <Database className="size-4" />
+            <Database className="size-4 shrink-0" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -639,7 +639,7 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
         <div className="flex flex-wrap items-center gap-2.5">
           <div
             data-testid="mens-corpus-spoke-selector"
-            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-brass/35 bg-bg-elevated p-1 font-mono text-[11px]"
+            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-brass/35 bg-bg-elevated p-1 font-display text-[11px]"
           >
             {SPOKE_CONFIG_PRESETS.map((preset) => {
               const isActive = activeConfigPath === preset.configPath;
@@ -703,7 +703,7 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
           <div className="space-y-2">
             <div className="flex items-center justify-between border-b border-brass/25 pb-1.5">
               <div className="flex items-center gap-1.5">
-                <Layers className="size-3.5 text-brass" />
+                <Layers className="size-3.5 shrink-0 text-brass" />
                 <span className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-text-primary">
                   I · Mix Sources &amp; Auto-DAG
                 </span>
@@ -719,7 +719,7 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
             </div>
 
             {/* Source Cards List */}
-            <div className="space-y-1.5 max-h-[380px] overflow-y-auto pr-0.5">
+            <div tabIndex={0} role="region" aria-label="Corpus dataset sources" className="space-y-1.5 max-h-[380px] overflow-y-auto pr-0.5 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">
               {snapshot.sources.map((src) => {
                 const isSelected = src.path === selectedSourcePath;
                 return (
@@ -818,9 +818,9 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
               data-testid="mens-verify-rebuild-mix-btn"
               disabled={isRebuilding}
               onClick={handleRebuildMixNow}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-brass/75 bg-linear-to-r from-brass/30 via-brass/22 to-brass/30 px-3 py-1.5 font-display text-[10px] font-bold uppercase tracking-[0.12em] text-[#F3E5AB] shadow-sm transition hover:bg-brass/40 disabled:opacity-50"
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-brass/75 bg-brass/20 px-3 py-1.5 font-display text-[11px] font-bold uppercase tracking-[0.1em] text-text-primary shadow-sm transition hover:bg-brass/30 disabled:opacity-50"
             >
-              <RefreshCw className={`size-3.5 ${isRebuilding ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`size-3.5 shrink-0 ${isRebuilding ? 'animate-spin' : ''}`} />
               <span>{isRebuilding ? 'Rebuilding Mix...' : 'Verify & Rebuild Mix'}</span>
             </button>
           </div>
@@ -838,24 +838,24 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brass/25 pb-1.5">
               <div className="flex items-center gap-1.5 min-w-0">
                 <FileCode2 className="size-3.5 text-brass shrink-0" />
-                <span className="font-display text-[10px] font-bold uppercase tracking-[0.12em] text-[#F3E5AB]">
+                <span className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-[#F3E5AB]">
                   II · Live JSONL Record Inspector &amp; AST Editor
                 </span>
-                <span className="truncate rounded border border-brass/35 bg-brass/12 px-1.5 py-0.5 font-mono text-[9px] text-brass">
+                <span className="truncate rounded-md border border-brass/35 bg-brass/12 px-1.5 py-0.5 font-mono text-[11px] text-brass">
                   {selectedSourcePath}
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="font-mono text-[9px] text-text-muted">
+                <span className="font-mono text-[11px] text-text-muted">
                   {totalMatching.toLocaleString()} matching
                 </span>
                 <button
                   type="button"
                   data-testid="mens-jsonl-new-row-btn"
                   onClick={handlePrepareNewRow}
-                  className="inline-flex items-center gap-1 rounded-lg border border-brass/50 bg-brass/15 px-2 py-0.5 font-mono text-[9px] font-semibold text-[#F3E5AB] transition hover:bg-brass/30"
+                  className="inline-flex items-center gap-1 rounded-md border border-brass/50 bg-brass/15 px-2 py-0.5 font-display text-[11px] font-semibold text-text-primary transition hover:bg-brass/30"
                 >
-                  <Plus className="size-2.5" />
+                  <Plus className="size-2.5 shrink-0" />
                   <span>New Row</span>
                 </button>
               </div>
@@ -872,19 +872,19 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search prompt, Vox code, or <think> trace..."
-                  className="w-full rounded-lg border border-border-subtle bg-black/55 pl-7 pr-2.5 py-1 font-mono text-[10px] text-text-primary placeholder:text-text-muted focus:border-brass focus:outline-hidden"
+                  className="w-full rounded-lg border border-border-subtle bg-black/55 pl-7 pr-2.5 py-1 font-mono text-[11px] text-text-primary placeholder:text-text-muted focus:border-brass focus:outline-hidden"
                 />
               </div>
 
-              <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border-subtle bg-black/45 p-0.5 font-mono text-[8.5px]">
-                <Filter className="size-2.5 text-brass ml-1" />
+              <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border-subtle bg-black/45 p-0.5 font-display text-[11px]">
+                <Filter className="size-2.5 shrink-0 text-brass ml-1" />
                 {FAMILY_FILTERS.map((f) => (
                   <button
                     key={f.id}
                     type="button"
                     data-testid={`mens-family-filter-${f.id}`}
                     onClick={() => setFamilyFilter(f.id)}
-                    className={`rounded px-1.5 py-0.5 transition ${
+                    className={`rounded-md px-1.5 py-0.5 transition ${
                       familyFilter === f.id
                         ? 'bg-brass/25 text-[#F3E5AB] font-semibold'
                         : 'text-text-muted hover:text-text-primary'
@@ -897,26 +897,26 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
             </div>
 
             {/* Tabular JSONL Record List */}
-            <div className="max-h-[168px] overflow-y-auto rounded-xl border border-border-subtle/80 bg-black/55 divide-y divide-border-subtle/40">
+            <div tabIndex={0} role="region" aria-label="JSONL corpus records" className="max-h-[168px] overflow-y-auto rounded-xl border border-border-subtle/80 bg-black/55 divide-y divide-border-subtle/40 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">
               {records.map((rec) => {
                 const isSelected = rec.line_number === selectedLineNumber;
                 return (
-                  <button
-                    key={rec.line_number}
-                    type="button"
-                    data-testid={`mens-jsonl-row-${rec.line_number}`}
-                    onClick={() => handleSelectRecord(rec)}
-                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left font-mono text-[9.5px] transition ${
-                      isSelected
-                        ? 'bg-brass/22 text-[#F3E5AB]'
-                        : 'hover:bg-overlay-subtle/60 text-text-secondary'
-                    }`}
-                  >
+                    <button
+                      key={rec.line_number}
+                      type="button"
+                      data-testid={`mens-jsonl-row-${rec.line_number}`}
+                      onClick={() => handleSelectRecord(rec)}
+                      className={`w-full min-w-0 overflow-hidden flex flex-wrap items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left font-display text-[11px] transition ${
+                        isSelected
+                          ? 'bg-brass/22 text-text-primary font-semibold'
+                          : 'hover:bg-overlay-subtle/60 text-text-secondary'
+                      }`}
+                    >
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="shrink-0 rounded bg-black/60 px-1.5 py-0.5 text-[8.5px] text-brass">
+                      <span className="shrink-0 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] text-brass">
                         #{rec.line_number}
                       </span>
-                      <span className="shrink-0 rounded border border-brass/35 bg-brass/10 px-1.5 py-0.5 text-[8.5px] text-[#F3E5AB]">
+                      <span className="shrink-0 rounded-md border border-brass/35 bg-brass/10 px-1.5 py-0.5 text-[11px] text-[#F3E5AB]">
                         {rec.task_family}
                       </span>
                       <span className="truncate text-text-primary">{rec.prompt}</span>
@@ -983,7 +983,7 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
                       : 'border-(--color-status-warn)/50 bg-(--color-status-warn)/15 text-(--color-status-warn)'
                   }`}
                 >
-                  <CheckCircle2 className="size-3" />
+                  <CheckCircle2 className="size-3 shrink-0" />
                   {lastAstValid
                     ? 'vox_compiler::parser · 0 syntax errors · AST VALID'
                     : lastAstDiag ?? 'AST warning'}
@@ -1050,8 +1050,8 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
                     />
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className="font-mono text-[11px] text-text-muted">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 min-w-0">
+                    <span className="min-w-0 truncate font-mono text-[11px] text-text-muted">
                       Active source: {activeSourceObj?.label ?? 'vox_reasoning_traces.jsonl'}
                     </span>
                     <button
@@ -1059,9 +1059,9 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
                       data-testid="mens-save-row-sync-btn"
                       disabled={isSavingRow}
                       onClick={handleSaveRowAndSync}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-brass/80 bg-brass/28 px-3 py-1 font-display text-[11px] font-bold uppercase tracking-wider text-text-primary shadow-xs transition hover:bg-brass/40 disabled:opacity-50"
+                      className="max-w-full shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-brass/80 bg-brass/28 px-3 py-1 font-display text-[11px] font-bold uppercase tracking-wider text-text-primary shadow-xs transition hover:bg-brass/40 disabled:opacity-50"
                     >
-                      <Save className="size-3" />
+                      <Save className="size-3 shrink-0" />
                       <span>
                         {isSavingRow
                           ? 'Saving & Syncing...'
@@ -1087,7 +1087,7 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
           <div className="space-y-2">
             <div className="flex items-center justify-between border-b border-brass/25 pb-1.5">
               <div className="flex items-center gap-1.5">
-                <ShieldCheck className="size-3.5 text-brass" />
+                <ShieldCheck className="size-3.5 shrink-0 text-brass" />
                 <span className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-text-primary">
                   III · Ladder Checkpoints &amp; Gate
                 </span>
@@ -1211,7 +1211,7 @@ export function MensCorpusStudioPanel({ pushToast }: MensCorpusStudioPanelProps)
                 onClick={() => void loadSnapshot(activeConfigPath)}
                 className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-brass/55 bg-overlay-subtle px-3 py-1.5 font-display text-[11px] font-semibold uppercase tracking-wider text-brass transition hover:border-brass hover:bg-brass/18"
               >
-                <Sparkles className="size-3" />
+                <Sparkles className="size-3 shrink-0" />
                 <span>Refresh Cached Checkpoints (&lt;3s)</span>
               </button>
             </Tooltip>

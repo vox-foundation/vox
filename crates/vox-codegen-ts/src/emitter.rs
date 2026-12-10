@@ -108,7 +108,8 @@ pub fn generate(hir: &HirModule) -> Result<CodegenOutput, String> {
 /// Check that every `HirExpr::For` inside a reactive component's view has a `key` expression.
 ///
 /// Returns `Err("validate.list_key.required: …")` on the first violation found.
-fn check_for_missing_keys(hir: &HirModule) -> Result<(), String> {
+/// Validate: every for-loop in a component view must have a key clause (validate.list_key.required).
+pub fn check_for_missing_keys(hir: &HirModule) -> Result<(), String> {
     for rc in &hir.components {
         if let Some(view) = &rc.view {
             if expr_has_keyless_for(view) {
@@ -160,7 +161,7 @@ fn expr_has_keyless_for(e: &vox_compiler::hir::HirExpr) -> bool {
 }
 
 /// Check that every route with a `loader` also has a `pending` and an `error` component.
-fn check_route_completeness(hir: &HirModule) -> Result<(), String> {
+pub fn check_route_completeness(hir: &HirModule) -> Result<(), String> {
     for routes_decl in &hir.client_routes {
         check_route_entries_completeness(&routes_decl.entries)?;
     }
@@ -234,6 +235,9 @@ pub fn generate_with_options(
 
     if !hir.components.is_empty() {
         for rc in &hir.components {
+            if rc.extern_module.is_some() {
+                continue;
+            }
             let (filename, content) =
                 generate_reactive_component(hir, rc, web_projection, &mut reactive_stats);
             // In Library mode the component file must be emitted under
@@ -344,13 +348,16 @@ pub fn generate_with_options(
         .iter()
         .filter_map(|e| e.params.first().map(|p| (e.name.clone(), p.name.clone())))
         .collect();
-    if let Some(mobile_content) = super::mobile_emit::emit_mobile_setup_for_target(
+    let has_mobile = if let Some(mobile_content) = super::mobile_emit::emit_mobile_setup_for_target(
         &bundle.shell,
         options.target.as_deref(),
         &endpoint_param0,
     ) {
         files.push(("mobile.ts".into(), mobile_content));
-    }
+        true
+    } else {
+        false
+    };
 
     // Phase D: emit `<Name>Provider.tsx` per `.vox.ui` reactive module
     // (per ADR-032). Skipped when the module has none.
@@ -405,10 +412,17 @@ pub fn generate_with_options(
         files.push(("schemas.ts".to_string(), zod_schemas));
     }
 
-    // Typed fetch client for `@query` (GET + JSON query values) / `@mutation` / `@server` (POST JSON).
+    // Typed fetch client + typed Tauri 2 IPC commands.rs/commands.ts
     let has_api_fns = !hir.endpoint_fns.is_empty();
     if has_api_fns {
         files.push((VOX_CLIENT_FILENAME.to_string(), emit_vox_client(hir)));
+        let tauri_cmds = super::tauri_commands_emit::emit_tauri_commands_ts(hir);
+        if !tauri_cmds.is_empty() {
+            files.push((
+                super::tauri_commands_emit::TAURI_COMMANDS_FILENAME.to_string(),
+                tauri_cmds,
+            ));
+        }
     }
 
     // Channel runtime: emitted when any component subscribes to a stream.
@@ -485,6 +499,20 @@ pub fn generate_with_options(
     if let Some(manifest) = route_manifest {
         files.push((manifest_filename.to_string(), manifest));
     }
+
+    files.push((
+        super::tauri_commands_emit::VOX_API_BARREL_FILENAME.to_string(),
+        super::tauri_commands_emit::emit_vox_api_barrel(
+            has_types,
+            has_schemas,
+            has_api_fns,
+            has_route_manifest,
+        ),
+    ));
+    files.push((
+        super::tauri_commands_emit::VOX_RUNTIME_BARREL_FILENAME.to_string(),
+        super::tauri_commands_emit::emit_vox_runtime_barrel(needs_channels, has_mobile),
+    ));
 
     // Stage 1 (web-bootstrap migration): emit `vox-app.tsx` — the runnable web
     // app root. When routes are declared it renders the dependency-free history
@@ -631,7 +659,7 @@ pub fn generate_with_options(
 ///
 /// When a [`vox_compiler::tokens::TokenRegistry`] is supplied, token reference resolution and
 /// WCAG contrast validation run as part of the style stage (TASK-4.4).
-fn maybe_web_ir_validate(
+pub fn maybe_web_ir_validate(
     web: &super::web_ir::WebIrModule,
     registry: Option<&vox_compiler::tokens::TokenRegistry>,
 ) -> Result<(), String> {
@@ -761,6 +789,7 @@ mod semcov_wave2_tests {
             view,
             styles: vec![],
             layer: None,
+            extern_module: None,
             span: span(),
         }
     }
@@ -843,6 +872,7 @@ mod semcov_wave2_tests {
             loader_name: Some("dashboardLoader".to_string()),
             pending_component_name: None, // missing → error
             error_component_name: Some("ErrorPage".to_string()),
+            search_params: vec![],
             span: span(),
         };
         let routes_decl = RoutesDecl {
@@ -874,6 +904,7 @@ mod semcov_wave2_tests {
             loader_name: Some("profileLoader".to_string()),
             pending_component_name: Some("LoadingSpinner".to_string()),
             error_component_name: None, // missing → error
+            search_params: vec![],
             span: span(),
         };
         let routes_decl = RoutesDecl {
@@ -901,6 +932,7 @@ mod semcov_wave2_tests {
             loader_name: None, // no loader → pending/error not required
             pending_component_name: None,
             error_component_name: None,
+            search_params: vec![],
             span: span(),
         };
         let routes_decl = RoutesDecl {
@@ -922,5 +954,44 @@ mod semcov_wave2_tests {
                 "unexpected route error: {msg}"
             );
         }
+    }
+
+    #[test]
+    fn extern_component_emits_imports_without_stub_files() {
+        let src = r#"
+extern component ChartCard(title: str, series: list[float]) = "./ChartCard.svelte"
+extern component Widget(label: str) = "./Widget.tsx"
+
+component Host() {
+    view: column() {
+        ChartCard(title="Revenue", series=[1.0, 2.0])
+        Widget(label="Ok")
+    }
+}
+"#;
+        let module =
+            vox_compiler::parser::parse(vox_compiler::lexer::cursor::lex(src)).expect("parse");
+        let hir = vox_compiler::hir::lower_module(&module);
+        let out = generate_with_options(&hir, default_opts()).expect("codegen");
+        assert!(
+            !out.files
+                .iter()
+                .any(|(n, _)| n.ends_with("ChartCard.tsx") || n.ends_with("Widget.tsx")),
+            "extern components must not emit stub .tsx files"
+        );
+        let host = out
+            .files
+            .iter()
+            .find(|(n, _)| n == "Host.tsx" || n == "components/Host.tsx")
+            .map(|(_, c)| c.as_str())
+            .expect("Host.tsx");
+        assert!(
+            host.contains("import ChartCard from \"./ChartCard.svelte\";"),
+            "must emit default import for .svelte extern component; got:\n{host}"
+        );
+        assert!(
+            host.contains("import { Widget } from \"./Widget.tsx\";"),
+            "must emit named import for .tsx extern component; got:\n{host}"
+        );
     }
 }

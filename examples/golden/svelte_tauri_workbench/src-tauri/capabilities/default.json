@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2/capability.json",
+  "identifier": "default",
+  "description": "Default permissions projected from Vox @uses / runtime-capabilities.v1.yaml",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "fs:allow-read",
+    "fs:allow-write"
+  ]
+}

@@ -162,8 +162,7 @@ pub mod training_tools;
 pub mod trust_tools;
 /// Snapshot / oplog / workspace orchestrator VCS tools.
 pub mod vcs_tools;
-/// GUI visual AI adversarial review (advisory; never gates CI).
-#[cfg(feature = "gui-visual-review")]
+/// GUI visual AI adversarial review (advisory; also backs `cv_flywheel` Stage 2 cache).
 pub mod visus_review;
 /// GUI Visual Intelligence tools.
 #[cfg(feature = "gui-visual-review")]

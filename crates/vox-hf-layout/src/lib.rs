@@ -276,14 +276,25 @@ impl HfTransformerLayout {
             json_usize(cfg_source, "num_hidden_layers"),
             json_usize(cfg_source, "vocab_size"),
         ) {
+            let n_kv = json_usize(cfg_source, "num_key_value_heads").unwrap_or(nh);
+            if h == 0 || nh == 0 || n_kv == 0 || nl == 0 || vs == 0 {
+                anyhow::bail!(
+                    "config.json dimensions must all be non-zero (got hidden_size={h}, num_attention_heads={nh}, num_key_value_heads={n_kv}, num_hidden_layers={nl}, vocab_size={vs})"
+                );
+            }
             let dims = ConfigDims {
                 n_embd: h,
                 n_head: nh,
                 n_layer: nl,
                 vocab_size: vs,
             };
-            let n_kv = json_usize(cfg_source, "num_key_value_heads").unwrap_or(nh);
             let mut layer_types = json_string_vec(cfg_source, "layer_types").unwrap_or_default();
+            if !layer_types.is_empty() && layer_types.len() != nl {
+                anyhow::bail!(
+                    "config.json layer_types length ({}) does not match num_hidden_layers ({nl})",
+                    layer_types.len()
+                );
+            }
             if layer_types.is_empty() {
                 layer_types = vec!["full_attention".to_string(); nl];
             }
@@ -337,6 +348,11 @@ impl HfTransformerLayout {
             json_usize(v, "n_layer"),
             json_usize(v, "vocab_size"),
         ) {
+            if n_embd == 0 || n_head == 0 || n_layer == 0 || vs == 0 {
+                anyhow::bail!(
+                    "config.json GPT-2 dimensions must all be non-zero (got n_embd={n_embd}, n_head={n_head}, n_layer={n_layer}, vocab_size={vs})"
+                );
+            }
             let dims = ConfigDims {
                 n_embd,
                 n_head,
@@ -651,21 +667,36 @@ pub fn detect_hf_architecture(config_path: &Path) -> anyhow::Result<HfArchitectu
 
 fn gpt2_config_from_path(config_path: &Path) -> anyhow::Result<Gpt2Cfg> {
     let raw = read_utf8_path_capped(config_path)?;
-    Ok(serde_json::from_str(&raw)?)
+    let v: Value = serde_json::from_str(&raw)?;
+    validate_supported_hf_config(&v)?;
+    let parsed: Gpt2Cfg = serde_json::from_value(v)?;
+    if parsed.n_embd == 0 || parsed.n_head == 0 || parsed.n_layer == 0 || parsed.vocab_size == 0 {
+        anyhow::bail!("GPT-2 config dimensions must all be non-zero");
+    }
+    Ok(parsed)
 }
 
 fn stacked_causal_config_from_path(config_path: &Path) -> anyhow::Result<StackedCausalCfg> {
     let raw = read_utf8_path_capped(config_path)?;
-    if let Ok(parsed) = serde_json::from_str::<StackedCausalCfg>(&raw) {
-        return Ok(parsed);
-    }
     let v: Value = serde_json::from_str(&raw)?;
-    if let Some(text) = v.get("text_config") {
-        return Ok(serde_json::from_value(text.clone())?);
+    validate_supported_hf_config(&v)?;
+    let parsed: StackedCausalCfg = if let Ok(root_cfg) = serde_json::from_value(v.clone()) {
+        root_cfg
+    } else if let Some(text) = v.get("text_config") {
+        serde_json::from_value(text.clone())?
+    } else {
+        anyhow::bail!(
+            "stacked-causal config requires hidden_size/num_attention_heads/num_hidden_layers/vocab_size"
+        )
+    };
+    if parsed.hidden_size == 0
+        || parsed.num_attention_heads == 0
+        || parsed.num_hidden_layers == 0
+        || parsed.vocab_size == 0
+    {
+        anyhow::bail!("stacked-causal config dimensions must all be non-zero");
     }
-    anyhow::bail!(
-        "stacked-causal config requires hidden_size/num_attention_heads/num_hidden_layers/vocab_size"
-    )
+    Ok(parsed)
 }
 
 /// Load [`ConfigDims`] from a Hugging Face `config.json` for `arch`.
@@ -701,6 +732,67 @@ impl From<StackedCausalCfg> for ConfigDims {
             vocab_size: c.vocab_size,
         }
     }
+}
+
+/// MLX LoRA hyperparameters embedded inside `adapter_config.json` (`OMLX-02`).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct MlxLoraParameters {
+    pub rank: usize,
+    pub scale: f64,
+    pub dropout: f64,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub keys: Vec<String>,
+}
+
+/// Top-level `adapter_config.json` payload emitted for `mlx-lm` / `oMLX` LoRA serving (`OMLX-02`).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct MlxLoraAdapterConfig {
+    pub fine_tune_type: String,
+    pub num_layers: usize,
+    pub lora_parameters: MlxLoraParameters,
+}
+
+impl MlxLoraAdapterConfig {
+    /// Construct a standard LoRA `adapter_config.json` payload.
+    #[must_use]
+    pub fn lora(num_layers: usize, rank: usize, scale: f64, dropout: f64) -> Self {
+        Self {
+            fine_tune_type: "lora".to_string(),
+            num_layers,
+            lora_parameters: MlxLoraParameters {
+                rank,
+                scale,
+                dropout,
+                keys: Vec::new(),
+            },
+        }
+    }
+}
+
+/// Map a Candle/Hugging Face base weight key (e.g.
+/// `"model.layers.0.self_attn.q_proj.weight"` or
+/// `"model.language_model.layers.0.self_attn.q_proj.weight"`) into its paired
+/// MLX `adapters.safetensors` keys `(lora_a, lora_b)`.
+///
+/// Vision tower and multi-token prediction weights are excluded cleanly.
+#[must_use]
+pub fn candle_weight_key_to_mlx_lora_pair(weight_key: &str) -> Option<(String, String)> {
+    let trimmed = weight_key.trim();
+    if trimmed.is_empty() || is_vision_or_mtp_key(trimmed) {
+        return None;
+    }
+    let module_prefix = trimmed
+        .strip_suffix(".lora_a.weight")
+        .or_else(|| trimmed.strip_suffix(".lora_b.weight"))
+        .or_else(|| trimmed.strip_suffix(".weight"))
+        .unwrap_or(trimmed);
+    if module_prefix.is_empty() || is_vision_or_mtp_key(module_prefix) {
+        return None;
+    }
+    Some((
+        format!("{module_prefix}.lora_a"),
+        format!("{module_prefix}.lora_b"),
+    ))
 }
 
 #[cfg(test)]
@@ -1054,7 +1146,7 @@ mod tests {
                 "hidden_size":5120,
                 "num_attention_heads":24,
                 "num_key_value_heads":4,
-                "num_hidden_layers":64,
+                "num_hidden_layers":4,
                 "vocab_size":248320,
                 "intermediate_size":17408,
                 "max_position_embeddings":262144,
@@ -1065,7 +1157,7 @@ mod tests {
             .expect("qwen3_5 conditional with text_config");
         assert_eq!(layout.architecture, HfArchitecture::Qwen35);
         assert_eq!(layout.namespace_prefix, "model.language_model.layers");
-        assert_eq!(layout.num_hidden_layers, 64);
+        assert_eq!(layout.num_hidden_layers, 4);
         assert_eq!(layout.hidden_size, 5120);
     }
 
@@ -1087,6 +1179,40 @@ mod tests {
         assert_eq!(layout.namespace_prefix, "model.layers");
         assert_eq!(layout.num_hidden_layers, 36);
         assert_eq!(layout.layer_types[0], "full_attention");
+    }
+
+    #[test]
+    fn mlx_lora_key_mapper_preserves_layers_and_skips_vision_mtp() {
+        assert_eq!(
+            super::candle_weight_key_to_mlx_lora_pair("model.layers.0.self_attn.q_proj.weight"),
+            Some((
+                "model.layers.0.self_attn.q_proj.lora_a".to_string(),
+                "model.layers.0.self_attn.q_proj.lora_b".to_string(),
+            ))
+        );
+        assert_eq!(
+            super::candle_weight_key_to_mlx_lora_pair(
+                "model.language_model.layers.12.mlp.down_proj.weight"
+            ),
+            Some((
+                "model.language_model.layers.12.mlp.down_proj.lora_a".to_string(),
+                "model.language_model.layers.12.mlp.down_proj.lora_b".to_string(),
+            ))
+        );
+        assert_eq!(
+            super::candle_weight_key_to_mlx_lora_pair("model.visual.blocks.0.attn.qkv.weight"),
+            None
+        );
+        assert_eq!(
+            super::candle_weight_key_to_mlx_lora_pair("mtp.layers.0.proj.weight"),
+            None
+        );
+
+        let cfg = super::MlxLoraAdapterConfig::lora(36, 16, 2.0, 0.0);
+        assert_eq!(cfg.fine_tune_type, "lora");
+        assert_eq!(cfg.num_layers, 36);
+        assert_eq!(cfg.lora_parameters.rank, 16);
+        assert!((cfg.lora_parameters.scale - 2.0).abs() < 1e-12);
     }
 }
 
@@ -1399,5 +1525,45 @@ mod semcov_wave5_tests {
                 "error for {model_type} must name model_type, got: {err}"
             );
         }
+    }
+
+    #[test]
+    fn rejects_zero_dimensions_mismatched_layer_types_and_moe_in_config_dims_for_architecture() {
+        for bad in [
+            r#"{"model_type":"qwen3","hidden_size":0,"num_attention_heads":16,"num_hidden_layers":4,"vocab_size":100}"#,
+            r#"{"model_type":"qwen3","hidden_size":64,"num_attention_heads":0,"num_hidden_layers":4,"vocab_size":100}"#,
+            r#"{"model_type":"qwen3","hidden_size":64,"num_attention_heads":16,"num_key_value_heads":0,"num_hidden_layers":4,"vocab_size":100}"#,
+            r#"{"model_type":"qwen3","hidden_size":64,"num_attention_heads":16,"num_hidden_layers":0,"vocab_size":100}"#,
+            r#"{"model_type":"qwen3","hidden_size":64,"num_attention_heads":16,"num_hidden_layers":4,"vocab_size":0}"#,
+            r#"{"model_type":"gpt2","n_embd":0,"n_head":4,"n_layer":2,"vocab_size":100}"#,
+            r#"{"model_type":"qwen3_5","text_config":{"hidden_size":64,"num_attention_heads":4,"num_hidden_layers":4,"vocab_size":100,"layer_types":["full_attention","linear_attention"]}}"#,
+        ] {
+            assert!(
+                HfTransformerLayout::from_config_json_str(bad).is_err(),
+                "must reject invalid config: {bad}"
+            );
+        }
+
+        let moe_cfg = std::env::temp_dir().join(format!(
+            "vox_hf_layout_dims_moe_{}.json",
+            std::process::id()
+        ));
+        std::fs::write(
+            &moe_cfg,
+            r#"{"model_type":"qwen3_moe","hidden_size":2048,"num_attention_heads":16,"num_hidden_layers":24,"vocab_size":151936,"num_experts":64}"#,
+        )
+        .unwrap();
+        assert!(config_dims_for_architecture(&moe_cfg, HfArchitecture::Qwen35).is_err());
+        let _ = std::fs::remove_file(&moe_cfg);
+
+        let mut mlx_cfg = MlxLoraAdapterConfig::lora(28, 8, 2.0, 0.0);
+        let json_empty = serde_json::to_value(&mlx_cfg).unwrap();
+        assert!(json_empty["lora_parameters"].get("keys").is_none());
+        mlx_cfg.lora_parameters.keys = vec!["lm_head".into(), "self_attn.q_proj".into()];
+        let json_keys = serde_json::to_value(&mlx_cfg).unwrap();
+        assert_eq!(
+            json_keys["lora_parameters"]["keys"],
+            serde_json::json!(["lm_head", "self_attn.q_proj"])
+        );
     }
 }

@@ -1,0 +1,8 @@
+// expect-error: web_ir_validate.layout.overflow_risk
+component Bad() {
+    state n: int = 0
+    view: row(wrap=false, safe_area="all", gap="4") {
+        panel(w="220px") { text() { "mobile left" } }
+        panel(w="220px") { text() { "mobile right overflows 375px" } }
+    }
+}

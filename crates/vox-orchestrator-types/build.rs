@@ -65,6 +65,7 @@ fn main() {
             "Ollama" => "crate::ChatRouteBackend::Ollama",
             "PopuliMesh" => "crate::ChatRouteBackend::PopuliMesh",
             "VoxLocal" => "crate::ChatRouteBackend::VoxLocal",
+            "OmlxLocal" => "crate::ChatRouteBackend::OmlxLocal",
             _ => "crate::ChatRouteBackend::CascadeFallback",
         };
         if prov.is_tuple.unwrap_or(false) {

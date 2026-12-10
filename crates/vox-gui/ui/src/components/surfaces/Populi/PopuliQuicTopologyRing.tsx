@@ -44,7 +44,7 @@ export function PopuliQuicTopologyRing({
         testId="populi-fx-sunlit-colonnade"
       />
       <div className="relative z-10 mb-1.5 flex flex-wrap items-center justify-between gap-2">
-        <span className="rounded border border-border-strong bg-bg-surface/90 px-2.5 py-0.5 font-display text-[9.5px] font-bold tracking-[0.14em] text-text-primary uppercase">
+        <span className="rounded-md border border-border-strong bg-bg-surface/90 px-2.5 py-0.5 font-display text-[11px] font-bold tracking-[0.14em] text-text-primary uppercase">
           QUIC + TLS 1.3 OVERLAY RING - SOURCE {sourceLabel}
         </span>
         <RomanWaxSealBadge label={`GOSSIP ${gossipCadenceMs}MS`} tone="emerald" />

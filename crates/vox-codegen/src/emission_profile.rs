@@ -58,7 +58,7 @@ impl EmissionProfile {
         registry: Option<&TokenRegistry>,
     ) -> Vec<ProfileDiagnostic> {
         match self.target {
-            Target::TypeScript | Target::RustTauri => {
+            Target::TypeScript | Target::SvelteTs | Target::RustTauri => {
                 validate_web_for_bundle(&bundle.web, registry)
             }
             Target::RustAxum | Target::Interpreter => validate_runtime_for_bundle(bundle),
@@ -85,7 +85,7 @@ impl EmissionProfile {
         registry: Option<&TokenRegistry>,
     ) -> Vec<Diagnostic> {
         match self.target {
-            Target::TypeScript | Target::RustTauri => {
+            Target::TypeScript | Target::SvelteTs | Target::RustTauri => {
                 let raw = match registry {
                     Some(reg) => validate_web_ir_with_registry(&bundle.web, Some(reg)),
                     None => validate_web_ir(&bundle.web),
@@ -190,6 +190,7 @@ mod tests {
             view: Some(HirExpr::StringLit("hi".to_string(), Span::new(0, 0))),
             styles: vec![],
             layer: None,
+            extern_module: None,
             span: Span::new(0, 0),
         });
         hir

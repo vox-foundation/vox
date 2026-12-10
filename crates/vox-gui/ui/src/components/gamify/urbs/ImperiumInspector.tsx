@@ -13,7 +13,7 @@ import { parsePendingApprovals, type McpInvokeResult } from '../../../lib/mcpToo
 import { useLudusStore } from '../store';
 import { Icon } from '../../ui/Icons';
 import { RomanCrestPlate } from '../../ui/RomanCrestPlate';
-import { RomanRotaryKnob } from '../../ui/RomanRotaryKnob';
+import { Slider } from '../../ui/Slider';
 import type { CollisionZone } from './collisionRadar';
 import type { District, TownDependencyEdge, TownLayout } from './types';
 import { computeBlastRadius, deriveCivicTitle } from './topology';
@@ -42,6 +42,7 @@ interface ImperiumInspectorProps {
   onSelect: (sel: ImperiumSelection | null) => void;
   onJumpToTile: (tx: number, ty: number) => void;
   onRefreshHarness: () => void;
+  variant?: 'dock' | 'closeup';
 }
 
 const TIER_NAMES = ['Tier 0 · Casula Workshop', 'Tier 1 · Domus Villa', 'Tier 2 · Arched Insula', 'Tier 3 · Corinthian Basilica'] as const;
@@ -61,6 +62,7 @@ export const ImperiumInspector: React.FC<ImperiumInspectorProps> = ({
   onSelect,
   onJumpToTile,
   onRefreshHarness,
+  variant = 'dock',
 }) => {
   const [taskPrompt, setTaskPrompt] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -501,18 +503,18 @@ export const ImperiumInspector: React.FC<ImperiumInspectorProps> = ({
             </span>
             <span>Frontier Cloud</span>
           </div>
-          <div className="flex justify-center">
-            <RomanRotaryKnob
+          <div className="flex items-center gap-2 pt-0.5">
+            <Slider
               ariaLabel="District Model Routing Tier"
-              label="Exploration"
               min={0}
               max={100}
               step={5}
-              size="sm"
-              value={modelSlider}
-              formatValue={(v) => `${v}%`}
-              onValueChange={(v) => setModelSlider(v)}
-              onValueCommit={(val) => {
+              value={[modelSlider]}
+              onValueChange={([v]) => {
+                if (v !== undefined) setModelSlider(v);
+              }}
+              onValueCommit={([val]) => {
+                if (val === undefined) return;
                 const prev = committedSliderRef.current;
                 setModelSlider(val);
                 void applyRoutingPosture(val > 70 ? 'quality' : val < 35 ? 'cost' : 'balanced');
@@ -1032,12 +1034,16 @@ export const ImperiumInspector: React.FC<ImperiumInspectorProps> = ({
   return (
     <div
       data-testid="urbs-imperium-inspector"
-      className="vox-marble-tablet pointer-events-auto absolute bottom-[82px] left-2.5 z-20 max-h-[calc(100%-136px)] w-[304px] overflow-y-auto custom-scrollbar rounded-xl border-2 border-[#C59B27]/85 bg-[#FAF6EE]/96 p-2.5 text-[#1C140C] shadow-2xl backdrop-blur-md"
+      className={
+        variant === 'closeup'
+          ? 'relative w-full max-h-full overflow-y-auto custom-scrollbar rounded-xl bg-bg-surface/95 p-3 text-text-primary'
+          : 'vox-marble-tablet pointer-events-auto absolute bottom-[82px] left-2.5 z-20 max-h-[calc(100%-136px)] w-[304px] overflow-y-auto custom-scrollbar rounded-xl border-2 border-[#C59B27]/85 bg-[#FAF6EE]/96 p-2.5 text-[#1C140C] shadow-2xl backdrop-blur-md'
+      }
     >
-      <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-[#C59B27]/40 pb-1.5">
+      <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-border-subtle pb-1.5">
         <div className="flex min-w-0 items-center gap-2">
           <RomanCrestPlate variant="imperium" size="sm" />
-          <span className="truncate font-display text-[9.5px] font-bold uppercase tracking-widest text-[#8C6214]">
+          <span className="truncate font-display text-[11px] font-bold uppercase tracking-widest text-brass">
             IMPERIVM PREFECTURE DOCK
           </span>
         </div>
@@ -1045,7 +1051,7 @@ export const ImperiumInspector: React.FC<ImperiumInspectorProps> = ({
           type="button"
           aria-label="Close Imperium Inspector"
           onClick={() => onSelect(null)}
-          className="inline-flex items-center justify-center rounded p-1 text-[#5C4428] hover:bg-[#EFE6D5] hover:text-[#1C140C]"
+          className="inline-flex items-center justify-center rounded-md p-1 text-text-secondary hover:bg-bg-elevated hover:text-text-primary"
         >
           <Icon.close className="size-3.5 shrink-0" aria-hidden="true" />
         </button>

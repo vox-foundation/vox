@@ -1,0 +1,40 @@
+[package]
+name = "workbench"
+version = "0.1.0"
+edition = "2024"
+default-run = "workbench"
+
+[lib]
+name = "workbench"
+path = "src/lib.rs"
+
+[[bin]]
+name = "workbench"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+vox-http-client = { git = "https://github.com/vox-foundation/vox.git", rev = "b715b41584d4a0a95075b782462af738285798b7" }
+tracing = "0.1"
+tracing-subscriber = "0.3"
+turso = { version = "0.6", default-features = false, features = ["sync"] }
+vox-db = { git = "https://github.com/vox-foundation/vox.git", rev = "b715b41584d4a0a95075b782462af738285798b7", features = ["host-integration"] }
+vox-actor-runtime = { git = "https://github.com/vox-foundation/vox.git", rev = "b715b41584d4a0a95075b782462af738285798b7" }
+tauri-plugin-fs = "2"
+# P9 (2026-05-24): durable boot prelude — see vox-codegen emit/main_boot.rs.
+# Tauri main.rs now emits the prelude (inside .setup) when @scheduled fns are present.
+vox-compiler = { git = "https://github.com/vox-foundation/vox.git", rev = "b715b41584d4a0a95075b782462af738285798b7" }
+vox-workflow-runtime = { git = "https://github.com/vox-foundation/vox.git", rev = "b715b41584d4a0a95075b782462af738285798b7", default-features = false, features = ["sql"] }
+anyhow = "1"
+vox-telemetry = { git = "https://github.com/vox-foundation/vox.git", rev = "b715b41584d4a0a95075b782462af738285798b7" }
+
+
+[dev-dependencies]
+proptest = "1"

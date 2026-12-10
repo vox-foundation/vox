@@ -1,0 +1,8 @@
+// expect-error: web_ir_validate.overlay.duplicate_z
+component Bad() {
+    state n: int = 0
+    view: overlay() {
+        modal(z="modal", bg="white") { text(color="zinc.900") { "first" } }
+        modal(z="modal", bg="white") { text(color="zinc.900") { "second" } }
+    }
+}

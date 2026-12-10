@@ -380,7 +380,10 @@ export function MasterDetailWorkbench({
           groupRef={groupRef}
           orientation="horizontal"
           onLayoutChanged={handleLayoutChanged}
-          className="vox-recessed-console-frame min-h-[320px] flex-1 gap-0 rounded-[14px]"
+          className={cn(
+            'vox-recessed-console-frame flex-1 gap-0 rounded-[14px]',
+            embedded ? 'min-h-[320px]' : 'min-h-[calc(100dvh-7.5rem)]',
+          )}
         >
           <ResizablePanel
             id="master"

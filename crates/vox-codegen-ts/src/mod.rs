@@ -70,6 +70,8 @@ pub mod schema;
 pub mod state_machine_emit;
 /// TanStack Query helper emission (`vox-tanstack-query.tsx`).
 pub mod tanstack_query_emit;
+/// Typed Tauri 2 `commands.ts` & consolidated `vox-api.ts`/`vox-runtime.ts` barrels (`TAURI2-03`, `TOK-02`).
+pub mod tauri_commands_emit;
 /// DTCG tokens exporter.
 pub mod token_export;
 /// Design token CSS + TypeScript emit from vox.tokens.json.

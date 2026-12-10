@@ -1,0 +1,48 @@
+extern component RomanSurfaceHeader(domainTag: str, title: str, subtitle: str, waxSealBadge: str) = "../../components/ui/RomanSurfaceHeader"
+extern component RomanBrassGauge(label: str, valueText: str, ratio: float, tone: str, purpose: str, actionHint: str, active: bool, onClick: fn() to Unit) = "../../components/ui/RomanTooltip"
+
+component ModelsVuvDeck(domain_tag: str, title: str, subtitle: str, wax_seal: str, hosted_value: str, hosted_ratio: float, hosted_hint: str, hosted_active: bool, local_value: str, local_ratio: float, local_tone: str, local_hint: str, local_active: bool, free_value: str, free_ratio: float, free_tone: str, free_active: bool, cli_command: str, on_toggle_hosted: fn() to Unit, on_toggle_local: fn() to Unit, on_toggle_free: fn() to Unit) {
+    view: column(gap="2") {
+        RomanSurfaceHeader(
+            domainTag=domain_tag,
+            title=title,
+            subtitle=subtitle,
+            waxSealBadge=wax_seal
+        )
+        row(gap="2", wrap=true, align="center") {
+            RomanBrassGauge(
+                label="Hosted",
+                valueText=hosted_value,
+                ratio=hosted_ratio,
+                tone="gold",
+                purpose="Hosted frontier models in catalog",
+                actionHint=hosted_hint,
+                active=hosted_active,
+                onClick=on_toggle_hosted
+            )
+            RomanBrassGauge(
+                label="Local MENS",
+                valueText=local_value,
+                ratio=local_ratio,
+                tone=local_tone,
+                purpose="Local Ollama, Mesh, and MENS models",
+                actionHint=local_hint,
+                active=local_active,
+                onClick=on_toggle_local
+            )
+            RomanBrassGauge(
+                label="Free Tier",
+                valueText=free_value,
+                ratio=free_ratio,
+                tone=free_tone,
+                purpose="Zero-cost catalog models eligible for free routing",
+                actionHint="Toggle free-only model filter",
+                active=free_active,
+                onClick=on_toggle_free
+            )
+            terminal_well(aria_label="Active model dispatch CLI command") {
+                text(size="xs") { cli_command }
+            }
+        }
+    }
+}

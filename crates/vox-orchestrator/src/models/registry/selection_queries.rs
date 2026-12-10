@@ -9,6 +9,7 @@ impl ModelRegistry {
                 super::ProviderType::Ollama
                     | super::ProviderType::PopuliMesh
                     | super::ProviderType::VoxLocal
+                    | super::ProviderType::OmlxLocal
             )
         {
             spec.capabilities.tier = super::tiering::derive_tier_with(
@@ -88,7 +89,10 @@ impl ModelRegistry {
         for spec in self.models.values_mut() {
             let local = matches!(
                 spec.provider_type,
-                ProviderType::Ollama | ProviderType::PopuliMesh | ProviderType::VoxLocal
+                ProviderType::Ollama
+                    | ProviderType::PopuliMesh
+                    | ProviderType::VoxLocal
+                    | ProviderType::OmlxLocal
             );
             let inherited = if local || spec.capabilities.intelligence_index.is_some() {
                 None
@@ -414,8 +418,33 @@ impl ModelRegistry {
     }
 
     /// Get a specific model definition by ID.
+    ///
+    /// When `model_id` is a retired/404 model identifier (under any provider prefix, such as
+    /// `models/gemini-4-argon`, `google/gemini-2.5-pro`, `anthropic/claude-3-7-sonnet`), this
+    /// transparently upgrades via [`vox_config::migrate_retired_model_id`] to the active
+    /// registered successor or live alias whenever available.
     pub fn get(&self, model_id: &str) -> Option<ModelSpec> {
         let key = model_id.trim();
+        if vox_config::is_retired_model_id(key) {
+            for target in [
+                vox_config::migrate_retired_model_id(key),
+                vox_config::migrate_retired_model_id_for_provider(Some("openrouter"), key),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                if target != key
+                    && !vox_config::is_retired_model_id(&target)
+                    && let Some(migrated_spec) = self.get_direct_or_alias(&target)
+                {
+                    return Some(migrated_spec);
+                }
+            }
+        }
+        self.get_direct_or_alias(key)
+    }
+
+    fn get_direct_or_alias(&self, key: &str) -> Option<ModelSpec> {
         if let Some(m) = self.models.get(key) {
             return Some(m.clone());
         }
@@ -462,7 +491,7 @@ impl ModelRegistry {
         // If key points to a sub-checkpoint or subpath (e.g. "mens/foo/checkpoint-500"),
         // check if parent run "mens/foo" exists in registry and synthesize sub-checkpoint spec
         if let Some((parent, _sub)) = norm_key.rsplit_once('/') {
-            if let Some(parent_spec) = self.get(parent) {
+            if let Some(parent_spec) = self.get_direct_or_alias(parent) {
                 let mut sub_spec = parent_spec;
                 sub_spec.id = norm_key.clone();
                 sub_spec.canonical_slug = norm_key;
@@ -767,6 +796,8 @@ pub fn llm_config_for_spec(
         ProviderType::HuggingFaceRouter => LlmConfig::huggingface_router(spec.id.clone()),
         // `vox mens serve` exposes an OpenAI-compatible `/v1/chat/completions`.
         ProviderType::VoxLocal => LlmConfig::direct("voxlocal", spec.id.clone()),
+        // Apple Silicon `oMLX` exposes `/v1/chat/completions` and Anthropic `/v1/messages`.
+        ProviderType::OmlxLocal => LlmConfig::direct("omlx", spec.id.clone()),
         ProviderType::Custom(base) => {
             let mut cfg = LlmConfig::direct("custom", spec.id.clone());
             let trimmed = base.trim().trim_end_matches('/');

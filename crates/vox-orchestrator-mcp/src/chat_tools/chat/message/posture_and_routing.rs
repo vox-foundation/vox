@@ -328,6 +328,10 @@ pub(crate) struct PersistedSessionChatPosture {
     pub grounding_check_enabled: Option<bool>,
     #[serde(default)]
     pub compaction_strategy: Option<String>,
+    #[serde(default)]
+    pub cv_mode: Option<String>,
+    #[serde(default)]
+    pub cv_max_passes: Option<u8>,
 }
 
 pub(crate) async fn load_persisted_session_chat_posture(

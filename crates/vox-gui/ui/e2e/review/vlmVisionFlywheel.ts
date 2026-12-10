@@ -49,72 +49,16 @@ export function conceptArtPlateForSurface(surfaceId: string, activeTheme?: strin
     activeTheme === 'void' || activeTheme === 'slate' || activeTheme === 'high-contrast' || id.includes('slate');
   const variant = isSlate ? 'slate' : 'carrara';
 
-  if (id.includes('oratio') || id.includes('populi') || id.includes('mesh') || id.includes('mens')) {
-    return `${CONCEPT_ART_DIR}/v74-concept-studio-telemetry-${variant}.jpg`;
+  if (id.includes('closeup') || id.includes('inspector')) {
+    return `${CONCEPT_ART_DIR}/v104-closeup-architrave-tablet-${variant}.webp`;
   }
-  if (id.includes('kb-codex')) {
-    return `${CONCEPT_ART_DIR}/v81-concept-kb-codex-${variant}.jpg`;
+  if (id.includes('gamify') || id.includes('urbs') || id.includes('ludus')) {
+    return `${CONCEPT_ART_DIR}/v104-urbs-polychrome-roma-${variant}.webp`;
   }
-  if (
-    id.includes('research') || id.includes('scientia') || id.includes('publications') || id === 'activity'
-  ) {
-    return `${CONCEPT_ART_DIR}/v81-concept-scientia-research-${variant}.jpg`;
+  if (id.includes('harness') || id.includes('river')) {
+    return `${CONCEPT_ART_DIR}/v104-aqueduct-castellum-${variant}.webp`;
   }
-  if (
-    id.includes('doc-reader') || id.includes('openwiki') || id.includes('kb-studio') ||
-    id.includes('memory')
-  ) {
-    return `${CONCEPT_ART_DIR}/v79-concept-openwiki-studio-${variant}.jpg`;
-  }
-  if (id === 'catalog' || id === 'explorer' || id === 'skills') {
-    return `${CONCEPT_ART_DIR}/v100-concept-command-studio-${variant}.jpg`;
-  }
-  if (id === 'harness-health') {
-    return `${CONCEPT_ART_DIR}/v100-concept-fabrica-gatehouse-${variant}.jpg`;
-  }
-  if (
-    id.includes('vox-graph') || id.includes('vox-search') || id.includes('code-atlas') ||
-    id.includes('repository') || id.includes('multirepo')
-  ) {
-    return `${CONCEPT_ART_DIR}/v79-concept-multirepo-atlas-${variant}.jpg`;
-  }
-  if (id === 'chat' || id.startsWith('chat-')) {
-    return `${CONCEPT_ART_DIR}/v103-concept-chat-sanctuary-${variant}.jpg`;
-  }
-  if (id === 'browser' || id.startsWith('browser-')) {
-    return `${CONCEPT_ART_DIR}/v102-backdrop-foundry-${variant}.jpg`;
-  }
-  if (id === 'runs' || id.startsWith('runs-')) {
-    return `${CONCEPT_ART_DIR}/v74-concept-bento-workbench-${variant}.jpg`;
-  }
-  if (
-    id.includes('console') || id.includes('terminal') || id.includes('chat') ||
-    id.includes('mercatus') || id.includes('approvals') ||
-    id.includes('gsd') ||
-    id.includes('policies') || id.includes('models') ||
-    id.includes('coderabbit') || id.includes('settings') ||
-    id.includes('sub-agents')
-  ) {
-    return `${CONCEPT_ART_DIR}/v74-concept-bento-workbench-${variant}.jpg`;
-  }
-  if (
-    id.includes('overview') || id.includes('aegis') || id.includes('dashboard') ||
-    id.includes('work') || id.includes('gamify') || id.includes('urbs') || id.includes('ludus')
-  ) {
-    return `${CONCEPT_ART_DIR}/v66-concept-diegetic-urbs-simulator.jpg`;
-  }
-  if (
-    id.includes('pipeline') || id.includes('trace') || id.includes('topology') ||
-    id.includes('flow') || id.includes('dag') || id.includes('explorer') ||
-    id.includes('tasks') || id.includes('runs') || id.includes('needs-you') ||
-    id.includes('harness') || id.includes('river')
-  ) {
-    return `${CONCEPT_ART_DIR}/v66-concept-diegetic-aqueduct-cascade.jpg`;
-  }
-  if (id.includes('sql') || id.includes('table') || id.includes('log')) {
-    return `${CONCEPT_ART_DIR}/travertine-parchment-tablet.jpg`;
-  }
-  return `${CONCEPT_ART_DIR}/white-marble-frieze-banner.jpg`;
+  return `${CONCEPT_ART_DIR}/v104-polychrome-sanctuary-${variant}.webp`;
 }
 
 export function inferPlateMimeType(filePath: string): string {
@@ -419,24 +363,23 @@ export async function evaluateVlmSurfaceCritique(
           ? `Calibrated ${activeTheme} materiality (${(visionSignals.ivoryMarbleLuminanceRatio * 100).toFixed(1)}% marble chrome, ${(visionSignals.warmRomanesquePaletteRatio * 100).toFixed(1)}% warm palette${hasTerminalWell ? ', Dual-Surface recessed terminal well' : ''}).`
           : `Surface exhibits cold digital leaks (${(visionSignals.coldDigitalSlateCyanRatio * 100).toFixed(1)}% cold pixels, ${dom.digitalColorLeakCount ?? 0} leaks).`;
 
-  // Q2: Classical Header / Workspace Header Structure (Slate/High-Contrast hide classical marble pillars/frieze by design)
-  const dupFriezePenalty = (visionSignals.friezeHeaderCount ?? 1) > 1 ? 0.22 : 0;
-  const pillarBonus = Math.min(0.08, (visionSignals.flutedPillarCount ?? 0) * 0.025);
-  const animBonus = Math.min(0.06, (visionSignals.activeAnimationCount ?? 0) * 0.015);
-  const ornamentBonus = Math.min(0.1, visionSignals.romanOrnamentCount * 0.03);
-  const baseQ2 =
-    isSlateTheme
-      ? 0.92 + (visionSignals.hasVisibleMarbleFrieze ? 0.03 : 0) + Math.min(0.04, pillarBonus + ornamentBonus)
-      : 0.66 + (visionSignals.hasVisibleMarbleFrieze ? 0.16 : -0.14) + pillarBonus + animBonus + ornamentBonus;
-  const q2Score = Number(Math.max(0.3, Math.min(0.99, baseQ2 - dupFriezePenalty)).toFixed(4));
+  // Q2: Clean Single-Row Top Bar & Zero Generic Frescos/Dials
+  const frescoDialCount = dom.genericFrescoOrDialCount ?? 0;
+  const hoveringBoxes = dom.hoveringTextBoxCount ?? 0;
+  const headerChromePx = dom.headerChromeHeightPx ?? 40;
+  const frescoDialPenalty = Math.min(0.42, frescoDialCount * 0.06);
+  const hoveringBoxPenalty = Math.min(0.4, hoveringBoxes * 0.1);
+  const headerHeightPenalty = headerChromePx > 56 ? Math.min(0.24, (headerChromePx - 44) * 0.0018) : 0;
+  const baseQ2 = isSlateTheme ? 0.96 : 0.95;
+  const q2Score = Number(
+    Math.max(0.25, Math.min(0.99, baseQ2 - frescoDialPenalty - hoveringBoxPenalty - headerHeightPenalty)).toFixed(4),
+  );
   const q2Answer =
-    (visionSignals.friezeHeaderCount ?? 1) > 1
-      ? `Detected ${visionSignals.friezeHeaderCount} duplicate <RomanSurfaceHeader> banners stacked on the same surface.`
-      : isSlateTheme
-        ? `Clean geometric ${activeTheme} header chrome rendered with ${visionSignals.romanOrnamentCount} semantic status accents (${dom.friezeBannerAsset || 'default'}).`
-        : visionSignals.hasVisibleMarbleFrieze
-          ? `Scriptorium header chrome (${dom.friezeBannerAsset || 'default'}) paired with ${visionSignals.flutedPillarCount} classical tablets/pillars and ${visionSignals.romanOrnamentCount} ornaments.`
-          : `Missing Plate 2 white Carrara marble bas-relief frieze header (<RomanSurfaceHeader>).`;
+    frescoDialCount > 0 || hoveringBoxes > 0
+      ? `Detected ${frescoDialCount} generic fresco/pillar/dial elements and ${hoveringBoxes} hovering scene text boxes (top chrome ${headerChromePx}px).`
+      : headerChromePx > 56
+        ? `Header chrome consumes ${headerChromePx}px above primary content (target <=44px).`
+        : `Clean ${headerChromePx}px architectural top bar with 0 generic frescos/dials and 0 hovering scene text boxes.`;
 
   // Q3: Graphics, Terminal Well & Surface Richness
   const skelPenalty = (dom.skeletonCount ?? 0) * 0.12;
@@ -451,7 +394,7 @@ export async function evaluateVlmSurfaceCritique(
         ? `Captured ${dom.skeletonCount} unhydrated loading skeleton bars.`
         : `Crisp vector semiotics, atmospheric stone depth, and calibrated controls rendered with zero skeletons.`;
 
-  // Q4: Layout Density, Type-Scale Cohesion & Soft Beveled Controls
+  // Q4: Layout Density, Text-Spread Cohesion, Minimal Whitespace Waste & Soft Beveled Controls
   const backtickPenalty = (dom.rawBacktickCount ?? 0) * 0.08;
   const overlapPenalty = dom.overlappingControlPairs * 0.12;
   const dupPenalty = (dom.duplicateControlGroupCount ?? 0) * 0.08;
@@ -460,17 +403,22 @@ export async function evaluateVlmSurfaceCritique(
   const hardEdgePenalty = hardEdges > 0 ? Math.min(0.15, hardEdges * 0.025) : 0;
   const fontCoveragePenalty = Math.max(0, (0.9 - (visionSignals.romanFontCoverageRatio ?? 1)) * 0.35);
   const jargonPenalty = jargonLeaks > 0 ? Math.min(0.2, jargonLeaks * 0.06) : 0;
+  const wasteRatio = dom.whitespaceWasteRatio ?? 0;
+  const whitespacePenalty = wasteRatio > 0.25 ? Math.min(0.22, (wasteRatio - 0.22) * 0.6) : 0;
+  const crampedPenalty = Math.min(0.18, (dom.crampedTextSpreadCount ?? 0) * 0.06);
   const q4Score = Number(
-    Math.max(0.25, Math.min(0.99, 0.96 - backtickPenalty - overlapPenalty - dupPenalty - fontCoveragePenalty - fontFamilyPenalty - fontSizePenalty - hardEdgePenalty - jargonPenalty)).toFixed(4),
+    Math.max(0.25, Math.min(0.99, 0.96 - backtickPenalty - overlapPenalty - dupPenalty - fontCoveragePenalty - fontFamilyPenalty - fontSizePenalty - hardEdgePenalty - jargonPenalty - whitespacePenalty - crampedPenalty)).toFixed(4),
   );
   const q4Answer =
     jargonLeaks > 0
       ? `Found ${jargonLeaks} opaque technical jargon or Latin label leaks on ${surfaceId}.`
       : (dom.rawBacktickCount ?? 0) > 0
       ? `Found ${dom.rawBacktickCount} raw markdown backticks in button/heading labels.`
-      : fontFamilies > 2 || fontSizes > 5 || hardEdges > 0
-        ? `Typography/shape drift detected: ${fontFamilies} font families, ${fontSizes} font sizes, ${hardEdges} hard <5px edges.`
-        : `Cohesive 2-family type scale (${fontSizes} distinct sizes), zero hard unbeveled edges, and ${((visionSignals.romanFontCoverageRatio ?? 1) * 100).toFixed(1)}% theme font coverage.`;
+      : wasteRatio > 0.25 || (dom.crampedTextSpreadCount ?? 0) > 0
+        ? `Real-estate waste detected: ${(wasteRatio * 100).toFixed(1)}% dead whitespace, ${dom.crampedTextSpreadCount ?? 0} cramped text blocks.`
+        : fontFamilies > 2 || fontSizes > 5 || hardEdges > 0
+          ? `Typography/shape drift detected: ${fontFamilies} font families, ${fontSizes} font sizes, ${hardEdges} hard <5px edges.`
+          : `Cohesive 2-family type scale (${fontSizes} distinct sizes), ${(wasteRatio * 100).toFixed(1)}% empty space, and ${((visionSignals.romanFontCoverageRatio ?? 1) * 100).toFixed(1)}% theme font coverage.`;
 
   // Q5: Holistic Convergence (accounts for calibrated Dual-Surface terminal wells and High-Contrast AAA black/white)
   const cleanTerminalWell = hasTerminalWell && (dom.terminalContrastViolationCount ?? 0) === 0;
@@ -523,8 +471,20 @@ export async function evaluateVlmSurfaceCritique(
   if (hardEdges > 0) {
     actionableDirectives.push(`Replace ${hardEdges} hard unbeveled (<5px radius) controls/cards on ${surfaceId} with soft beveled stone/brass tablets.`);
   }
-  if (!visionSignals.hasVisibleMarbleFrieze && !isSlateTheme && !hasTerminalWell) {
-    actionableDirectives.push(`Add <RomanSurfaceHeader> with carved marble bas-relief frieze banner to ${surfaceId}.`);
+  if (frescoDialCount > 0) {
+    actionableDirectives.push(`Purge ${frescoDialCount} generic fresco banners, fluted SVG pillars, and speedometer/rotary dials on ${surfaceId}.`);
+  }
+  if (hoveringBoxes > 0) {
+    actionableDirectives.push(`Eliminate ${hoveringBoxes} hovering HTML text boxes over diegetic scene canvases on ${surfaceId}.`);
+  }
+  if (headerChromePx > 56) {
+    actionableDirectives.push(`Compress top header chrome on ${surfaceId} from ${headerChromePx}px to <=44px.`);
+  }
+  if (wasteRatio > 0.25) {
+    actionableDirectives.push(`Eliminate ${(wasteRatio * 100).toFixed(1)}% dead whitespace waste on ${surfaceId}.`);
+  }
+  if ((dom.crampedTextSpreadCount ?? 0) > 0) {
+    actionableDirectives.push(`Widen ${dom.crampedTextSpreadCount} cramped text/transcript containers on ${surfaceId}.`);
   }
   if ((!isSlateTheme && visionSignals.coldDigitalSlateCyanRatio > 0.12) || (dom.digitalColorLeakCount ?? 0) > 0) {
     actionableDirectives.push(`Purge cold digital slate/cyan leaks on ${surfaceId}.`);

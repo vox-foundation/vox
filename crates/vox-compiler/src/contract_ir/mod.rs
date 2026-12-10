@@ -112,6 +112,14 @@ pub enum WireType {
     Unknown,
 }
 
+/// Projected `@cache(...)` metadata carried through Contract IR (`FMWK-05`).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ContractCachePolicy {
+    pub ttl: Option<String>,
+    pub tags: Vec<String>,
+    pub vary: Vec<String>,
+}
+
 /// A request-response endpoint at the wire boundary.
 #[derive(Debug, Clone)]
 pub struct ContractEndpoint {
@@ -126,6 +134,14 @@ pub struct ContractEndpoint {
     /// Whether the source declared `@pure` — a hint for caching, not a
     /// load-bearing wire-format property.
     pub is_pure: bool,
+    /// Query endpoints invalidated when this mutation succeeds (`FMWK-03`).
+    pub invalidates: Vec<String>,
+    /// Optional optimistic updater helper name (`FMWK-03`).
+    pub optimistic_fn: Option<String>,
+    /// `@live` streaming flag (`FMWK-04`).
+    pub is_live: bool,
+    /// `@cache(ttl:, tags:, vary:)` metadata (`FMWK-05`).
+    pub cache_policy: Option<ContractCachePolicy>,
 }
 
 /// Mirrors [`HirEndpointKind`] without exposing it as a public name.

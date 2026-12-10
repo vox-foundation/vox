@@ -13,7 +13,8 @@ import { useRoutingExplanation } from '../../../hooks/useRoutingExplanation';
 import { modeLabel } from '../../../lib/turnEvents';
 import { priceLabel } from '../../../lib/routingLabels';
 import { BentoGrid, BentoScrollRegion } from '../../ui/BentoGrid';
-import { RomanSurfaceHeader, RomanWaxSealBadge } from '../../ui/RomanSurfaceHeader';
+import { RomanWaxSealBadge } from '../../ui/RomanSurfaceHeader';
+import { ModelsVuvDeck } from '../../../generated/vuv/ModelsVuvDeck';
 import { Icon } from '../../ui/Icons';
 import { VoxSelect } from '../../ui/Select';
 
@@ -70,8 +71,6 @@ export function ModelsView({ pushToast, gamifyEnabled = false }: ModelsViewProps
   const [providerStatuses, setProviderStatuses] = useState<ProviderStatus[]>([]);
   const [freeOnly, setFreeOnly] = useState(false);
   const [tierFilter, setTierFilter] = useState<'all' | 'hosted' | 'local'>('all');
-
-  const ModelIcon = (Icon as unknown as Record<string, React.FC<React.SVGProps<SVGSVGElement>>>).models ?? Icon.cpu;
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -130,70 +129,48 @@ export function ModelsView({ pushToast, gamifyEnabled = false }: ModelsViewProps
 
   return (
     <div className="@container/surface flex min-w-0 flex-col gap-4">
-      <RomanSurfaceHeader
-        domainTag="COMPUTE · MODELS"
+      <ModelsVuvDeck
+        domain_tag="COMPUTE · MODELS"
         title="Models & Routing"
         subtitle="Compare frontier and local models, inspect routing rules, and check provider health."
-        waxSealBadge="ROUTER LIVE"
-        icon={<ModelIcon className="size-5 text-[#F3E5AB]" />}
-        gauges={[
-          {
-            label: 'Hosted',
-            valueText: `${hosted.length}/${models.length}`,
-            ratio: models.length > 0 ? Math.max(0, Math.min(1, allHostedCount / models.length)) : 0,
-            tone: 'gold',
-            purpose: 'Hosted frontier models in catalog',
-            actionHint: tierFilter === 'hosted' ? 'Show all model tiers' : 'Filter to hosted frontier models',
-            active: tierFilter === 'hosted',
-            onClick: () => setTierFilter(prev => (prev === 'hosted' ? 'all' : 'hosted')),
-          },
-          {
-            label: 'Local MENS',
-            valueText: `${local.length} Local`,
-            ratio: models.length > 0 ? Math.max(0, Math.min(1, allLocalCount / models.length)) : 0,
-            tone: local.length > 0 ? 'emerald' : 'gold',
-            purpose: 'Local Ollama, Mesh, and MENS models',
-            actionHint: tierFilter === 'local' ? 'Show all model tiers' : 'Filter to local / Mesh / MENS models',
-            active: tierFilter === 'local',
-            onClick: () => setTierFilter(prev => (prev === 'local' ? 'all' : 'local')),
-          },
-          {
-            label: 'Free Tier',
-            valueText: `${freeModelCount} Free`,
-            ratio: models.length > 0 ? Math.max(0, Math.min(1, freeModelCount / models.length)) : 0,
-            tone: freeOnly ? 'emerald' : 'gold',
-            purpose: 'Zero-cost catalog models eligible for free routing',
-            actionHint: 'Toggle free-only model filter',
-            active: freeOnly,
-            onClick: () => setFreeOnly(prev => !prev),
-          },
-        ]}
+        wax_seal="ROUTER LIVE"
+        hosted_value={`${hosted.length}/${models.length}`}
+        hosted_ratio={models.length > 0 ? Math.max(0, Math.min(1, allHostedCount / models.length)) : 0}
+        hosted_hint={tierFilter === 'hosted' ? 'Show all model tiers' : 'Filter to hosted frontier models'}
+        hosted_active={tierFilter === 'hosted'}
+        local_value={`${local.length} Local`}
+        local_ratio={models.length > 0 ? Math.max(0, Math.min(1, allLocalCount / models.length)) : 0}
+        local_tone={local.length > 0 ? 'emerald' : 'gold'}
+        local_hint={tierFilter === 'local' ? 'Show all model tiers' : 'Filter to local / Mesh / MENS models'}
+        local_active={tierFilter === 'local'}
+        free_value={`${freeModelCount} Free`}
+        free_ratio={models.length > 0 ? Math.max(0, Math.min(1, freeModelCount / models.length)) : 0}
+        free_tone={freeOnly ? 'emerald' : 'gold'}
+        free_active={freeOnly}
+        cli_command={`$ vox models set ${activeModel ?? 'auto-route'}`}
+        on_toggle_hosted={() => setTierFilter(prev => (prev === 'hosted' ? 'all' : 'hosted'))}
+        on_toggle_local={() => setTierFilter(prev => (prev === 'local' ? 'all' : 'local'))}
+        on_toggle_free={() => setFreeOnly(prev => !prev)}
       />
       <Glass
-        style={{
-          backgroundImage:
-            'linear-gradient(180deg, rgba(250,246,237,0.96) 0%, rgba(238,229,211,0.95) 100%), url(/assets/romanesque/travertine-parchment-tablet.jpg)',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-        }}
-        className="p-4 border-2 border-[#C59B27] text-[#1C140C] shadow-[0_6px_18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.9)]"
+        className="p-3 border border-border-subtle bg-bg-surface/92 text-text-primary shadow-sm"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="font-display text-sm font-bold tracking-widest text-[#1C140C] uppercase">Model Registry</div>
-            <div className="text-xs font-medium text-[#4A3718] mt-1">
+            <div className="font-display text-sm font-bold tracking-widest text-text-primary uppercase">Model Registry</div>
+            <div className="text-xs font-medium text-text-secondary mt-0.5">
               {summary ? routingSummaryLine(summary) : 'Loading routing summary…'}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-[11px] font-semibold text-[#2B2013]">
+            <label className="flex items-center gap-2 text-[11px] font-semibold text-text-primary">
               <input
                 type="checkbox"
                 role="checkbox"
                 aria-label="Free only"
                 checked={freeOnly}
                 onChange={e => setFreeOnly(e.target.checked)}
-                className="accent-[#8C6825]"
+                className="accent-brass"
               />
               Free only
             </label>

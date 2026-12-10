@@ -430,18 +430,6 @@
       "feature_gate": null
     },
     {
-      "path": "auth logout",
-      "feature_gate": null
-    },
-    {
-      "path": "auth status",
-      "feature_gate": null
-    },
-    {
-      "path": "auth switch",
-      "feature_gate": null
-    },
-    {
       "path": "auth trust",
       "feature_gate": null
     },
@@ -870,6 +858,10 @@
       "feature_gate": null
     },
     {
+      "path": "ci gui-vuv-sync",
+      "feature_gate": null
+    },
+    {
       "path": "ci harness-trust-guard",
       "feature_gate": null
     },
@@ -1170,6 +1162,10 @@
       "feature_gate": null
     },
     {
+      "path": "ci spoke-policy-guard",
+      "feature_gate": null
+    },
+    {
       "path": "ci sql-surface-guard",
       "feature_gate": null
     },
@@ -1199,6 +1195,10 @@
     },
     {
       "path": "ci sync-ignore-files",
+      "feature_gate": null
+    },
+    {
+      "path": "ci syntax-k-check",
       "feature_gate": null
     },
     {
@@ -2898,6 +2898,14 @@
       "feature_gate": null
     },
     {
+      "path": "import-types",
+      "feature_gate": null
+    },
+    {
+      "path": "import-ui",
+      "feature_gate": null
+    },
+    {
       "path": "init",
       "feature_gate": null
     },
@@ -4138,26 +4146,6 @@
       "feature_gate": null
     },
     {
-      "path": "telemetry account",
-      "feature_gate": null
-    },
-    {
-      "path": "telemetry account opt-in",
-      "feature_gate": null
-    },
-    {
-      "path": "telemetry account opt-out",
-      "feature_gate": null
-    },
-    {
-      "path": "telemetry account rotate-id",
-      "feature_gate": null
-    },
-    {
-      "path": "telemetry account status",
-      "feature_gate": null
-    },
-    {
       "path": "telemetry consent",
       "feature_gate": null
     },
@@ -4401,9 +4389,6 @@
     "auth.connect",
     "auth.init",
     "auth.login",
-    "auth.logout",
-    "auth.status",
-    "auth.switch",
     "auth.trust",
     "auth.trust-list",
     "auth.unlock",
@@ -4577,6 +4562,7 @@
     "ci.gui-surface-registry",
     "ci.gui-version-sync",
     "ci.gui-visual-review",
+    "ci.gui-vuv-sync",
     "ci.harness-trust-guard",
     "ci.hit-every-surface",
     "ci.ignored-test-age",
@@ -4652,6 +4638,7 @@
     "ci.source-token-budget",
     "ci.speech-runtime-suite",
     "ci.spoke-check",
+    "ci.spoke-policy-guard",
     "ci.sql-surface-guard",
     "ci.ssot-audit",
     "ci.ssot-drift",
@@ -4660,6 +4647,7 @@
     "ci.string-id-lint",
     "ci.suppression-review-gate",
     "ci.sync-ignore-files",
+    "ci.syntax-k-check",
     "ci.test-inventory",
     "ci.test-runtime-report",
     "ci.tier-budget-check",
@@ -5182,6 +5170,8 @@
     "hopper.mark.done",
     "hopper.reprioritize",
     "hopper.submit",
+    "import-types",
+    "import-ui",
     "init",
     "inline.edit",
     "journey.canonical.steps",
@@ -5656,11 +5646,6 @@
     "sync",
     "task.status",
     "telemetry",
-    "telemetry.account",
-    "telemetry.account.opt-in",
-    "telemetry.account.opt-out",
-    "telemetry.account.rotate-id",
-    "telemetry.account.status",
     "telemetry.consent",
     "telemetry.consent.deny",
     "telemetry.consent.grant",

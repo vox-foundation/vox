@@ -1,0 +1,5 @@
+// expect-error: vox/vuv/raw-backtick-label
+component Bad() {
+    state n: int = 0
+    view: heading(level=2) { "Run `cargo test` now" }
+}

@@ -76,7 +76,7 @@ export function FileAffinityLockMatrix({ locks, headSeq }: FileAffinityLockMatri
         <div className="overflow-x-auto">
           <table className="w-full text-left font-mono text-[11px]">
             <thead>
-              <tr className="border-b border-border-subtle text-[10px] tracking-wider text-text-muted uppercase">
+              <tr className="border-b border-border-subtle text-[11px] tracking-wider text-text-muted uppercase">
                 <th scope="col" className="px-2 py-1.5 font-display">
                   Prefix
                 </th>
@@ -117,7 +117,7 @@ export function FileAffinityLockMatrix({ locks, headSeq }: FileAffinityLockMatri
                     </td>
                     <td className="px-2 py-2">
                       <span
-                        className={`rounded border px-1.5 py-0.5 text-[10px] uppercase ${
+                        className={`rounded-md border px-1.5 py-0.5 text-[11px] uppercase ${
                           cell.exclusive
                             ? 'border-brass/45 bg-brass/15 text-text-primary'
                             : 'border-[var(--color-status-pass)]/40 bg-[var(--color-status-pass)]/10 text-[var(--color-status-pass)]'
@@ -129,7 +129,7 @@ export function FileAffinityLockMatrix({ locks, headSeq }: FileAffinityLockMatri
                     <td className="px-2 py-2 text-[var(--color-status-pass)]">@{cell.holder_agent}</td>
                     <td className="px-2 py-2 text-text-secondary">{tierShortLabel(cell.compute_tier)}</td>
                     <td className="px-2 py-2">
-                      <span className="rounded border border-border-subtle bg-bg-elevated px-1.5 py-0.5 text-[10px] text-text-secondary uppercase">
+                      <span className="rounded-md border border-border-subtle bg-bg-elevated px-1.5 py-0.5 text-[11px] text-text-secondary uppercase">
                         {cell.workspace_mode}
                       </span>
                     </td>
@@ -138,7 +138,7 @@ export function FileAffinityLockMatrix({ locks, headSeq }: FileAffinityLockMatri
                       {isContended ? (
                         <span
                           data-testid={`lock-contention-shield-${cell.prefix}`}
-                          className="inline-flex items-center gap-1 rounded border border-[var(--color-status-fail)]/55 bg-[var(--color-status-fail)]/12 px-2 py-0.5 text-[10px] text-[var(--color-status-fail)]"
+                          className="inline-flex items-center gap-1 rounded-md border border-[var(--color-status-fail)]/55 bg-[var(--color-status-fail)]/12 px-2 py-0.5 text-[11px] text-[var(--color-status-fail)]"
                         >
                           <Icon.shield className="size-3 shrink-0" aria-hidden="true" />
                           <span>
@@ -149,7 +149,7 @@ export function FileAffinityLockMatrix({ locks, headSeq }: FileAffinityLockMatri
                           </span>
                         </span>
                       ) : (
-                        <span className="text-[10px] text-[var(--color-status-pass)]">clear</span>
+                        <span className="text-[11px] text-[var(--color-status-pass)]">clear</span>
                       )}
                     </td>
                   </tr>

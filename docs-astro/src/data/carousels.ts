@@ -1,25 +1,24 @@
-// Slide data for the two frontpage carousels. Keep claims checkable: each `cli` is a real command,
-// each `code` block is real tool output (see `codeNote`), and counts come from generated catalogs.
+// Slide data for the Vox Axis live GUI tour carousel.
+// Each slide pairs a 2880x1800 Playwright capture (1280w/2560w Light & Dark) with one concise
+// architectural caption (<= 190 chars), its SURFACE_REGISTRY key, and a real CLI counterpart.
 
 export interface CarouselSlide {
   id: string;
   tab: string;
   badge: string;
   title: string;
-  /** What it is. */
-  what: string;
-  /** Why it is built this way. */
-  why: string;
-  /** What it gives an AI agent that writes or runs code. */
-  ai: string;
-  /** What it gives the person using it. */
-  users: string;
+  /** Single architectural sentence (<= 190 chars) stating mechanism and concrete guarantee. */
+  caption: string;
+  /** Real SURFACE_REGISTRY viewKey in crates/vox-gui. */
+  surfaceKey: string;
+  /** True when the surface compiles directly from crates/vox-gui/vox_src/*.vox via VUV v2. */
+  vuvSelfHosted?: boolean;
   cli: string;
   linkHref: string;
   linkLabel: string;
   /** Axis capture base name under /assets/axis/hd/ (light and dark, 1280 and 2560 wide). */
   image?: { base: string; alt: string };
-  /** Real terminal or generated output shown instead of a capture. */
+  /** Optional captured terminal output when no raster frame is supplied. */
   code?: { text: string; note: string };
 }
 
@@ -27,378 +26,165 @@ export const guiTour: CarouselSlide[] = [
   {
     id: 'topology',
     tab: '1. Topology',
-    badge: 'VRBS ROMA map',
-    title: 'Walk the codebase as a layered city',
-    what: 'Crates appear as districts arranged by dependency layer (L0–L5), with active git churn rendered as heat and autonomous patrols.',
-    why: 'A flat file tree hides fan-in keystones and cross-layer coupling once a workspace passes a few dozen crates.',
-    ai: 'Agents query the exact same `vox graph` topology, so human spatial review and agent context agree.',
-    users: 'Spot which architectural tier an edit touches before opening a single source file.',
+    badge: 'VRBS ROMA',
+    title: 'Walk workspace crates as a six-tier dependency city',
+    caption:
+      'Arranges all workspace crates across Kahn dependency tiers `L0` to `L5` (`vox graph`) with live git-churn heat so humans and agents inspect coupling before editing.',
+    surfaceKey: 'gamify',
     cli: 'vox graph crate-map',
     linkHref: '/how-to/how-to-axis-workbench/#2-exploring-vrbs-roma--the-aqvaeductus-verification-cascade',
     linkLabel: 'Workbench guide',
     image: {
       base: 'urbs-civilization',
-      alt: 'Vox Axis topology view: crates drawn as districts grouped by dependency layer, with a radar of layer health',
+      alt: 'Vox Axis VRBS ROMA topology view rendering workspace crates as six architectural dependency layers with layer-health telemetry',
     },
   },
   {
     id: 'blast-radius',
     tab: '2. Blast radius',
-    badge: 'Impact inspector',
-    title: 'Test only what your edit can reach',
-    what: 'Clicking any district opens its upstream providers, downstream dependents, per-file line diffs, and 1-click affected-crate test triggers.',
-    why: 'Re-running an entire workspace after a leaf edit wastes minutes and hides which boundary actually broke.',
-    ai: 'Coding agents pull the same impact slice instead of guessing test targets or running workspace-wide builds.',
-    users: 'Fast targeted verification with a visible dependency path for every test that runs.',
+    badge: 'Imperium',
+    title: 'Inspect upstream providers and run affected-crate tests',
+    caption:
+      'Selecting any crate opens its upstream providers, downstream dependents, line diffs, and targeted `cargo nextest -p` slices so leaf edits skip full-workspace rebuilds.',
+    surfaceKey: 'gamify',
     cli: 'vox graph crate-map',
     linkHref: '/how-to/how-to-axis-workbench/#2-exploring-vrbs-roma--the-aqvaeductus-verification-cascade',
     linkLabel: 'Blast-radius guide',
     image: {
       base: 'urbs-imperium-inspector',
-      alt: 'Impact inspector showing upstream and downstream dependents of a selected crate',
+      alt: 'Imperium blast-radius inspector displaying upstream providers, downstream dependents, and impacted test targets for a selected crate',
     },
   },
   {
     id: 'chat',
     tab: '3. Chat & CV',
-    badge: 'Loquela + receipts',
-    title: 'Tile parallel agents, verify every tool claim',
-    what: 'Tile chat alongside code, a swarm braid, or the city map. UI edits trigger the 3-stage CV flywheel and signed tool receipts.',
-    why: 'A single scrolling transcript buries parallel work and lets an agent claim it ran checks that never executed.',
-    ai: 'HMAC-signed receipts (`ADR-029`) prove which commands ran, while Stage-1 DOM/Axe digests repair layout bugs at $0 vision cost.',
-    users: 'Supervise several turns on one screen with posture controls (`Free | Efficiency | Balanced | Genius`) on a single bar.',
+    badge: 'Loquela + Visus',
+    title: 'Tile parallel agents and verify every tool execution claim',
+    caption:
+      'Pairs single-row posture detents (`Free | Efficient | Balanced | Genius`) with `BLAKE3` tool receipts (`ADR-029`) and inline Stage-1 `$0` DOM/Axe visual repair receipts.',
+    surfaceKey: 'chat',
     cli: 'vox chat',
     linkHref: '/how-to/how-to-axis-workbench/#3-real-time-loquela-posture-controls--keybinds',
     linkLabel: 'Chat controls',
     image: {
       base: 'chat-multidock',
-      alt: 'Vox Axis chat in a multi-agent layout with a composer and session inspector',
+      alt: 'Vox Axis multi-dock chat console showing posture controls, verified tool receipts, and a session inspector',
     },
   },
   {
     id: 'harness',
     tab: '4. Harness',
-    badge: 'Aqueduct sluices',
-    title: 'Local model first, four hard gates before merge',
-    what: 'Tasks route across fast local MENS/oMLX, balanced hybrid, and frontier tiers, then clear parse, typecheck, stub audit, and tests.',
-    why: 'Routine edits do not need frontier pricing, and frontier models still hallucinate imports or leave stubbed branches.',
-    ai: 'Every candidate patch receives localized pass/fail diagnostics from identical deterministic gates.',
-    users: 'Lower token spend on routine turns and an immediate visual indicator when a gate stops bad output.',
-    cli: 'vox mcp',
+    badge: 'Aqvaeductus',
+    title: 'Route local models first through four verification sluices',
+    caption:
+      'Dispatches turns across local `MENS`/`oMLX`, hybrid, and cloud tiers, requiring every candidate patch to clear AST parse, typecheck/VUV, stub audit, and targeted tests.',
+    surfaceKey: 'harness',
+    cli: 'vox mcp --profile developer',
     linkHref: '/how-to/how-to-ai-agents/',
-    linkLabel: 'Agent guide',
+    linkLabel: 'Agent harness',
     image: {
       base: 'harness',
-      alt: 'Harness view showing tiered routing and the four verification stages across parallel agents',
+      alt: 'Aqvaeductus verification cascade routing parallel agent turns through four deterministic sluice gates',
     },
   },
   {
     id: 'research',
     tab: '5. Research',
     badge: 'Socrates NLI',
-    title: 'Check local canon before searching the open web',
-    what: 'Preflights your mounted knowledge shards first, decomposes sub-questions, verifies per-claim NLI support, and offers `+1 Wave` steering.',
-    why: 'Jumping straight to web search re-discovers facts already documented in the repo and mixes untrusted scrapes with project truth.',
-    ai: 'Claims carry explicit `Supported` / `Abstained` verdicts and source URLs rather than ungrounded prose.',
-    users: 'Audit which claims hold up and steer an extra retrieval wave without restarting the session.',
+    title: 'Preflight local canon before querying scholarly and web sources',
+    caption:
+      'Checks mounted KB shards prior to querying `OpenAlex`, `arXiv`, and `SearXNG`, scoring atomic claims with 3-tier Socrates NLI verdicts and mid-flight `+1 Wave` steering.',
+    surfaceKey: 'research',
     cli: 'vox research run "..." --lane deep',
     linkHref: '/tutorials/tut-deep-research-and-scientia/',
     linkLabel: 'Research tutorial',
     image: {
       base: 'research',
-      alt: 'Research view with a synthesis report, claim verdicts and a list of past sessions',
+      alt: 'Research studio displaying synthesis claims, Socrates NLI support badges, and retrieval wave controls',
     },
   },
   {
     id: 'memory',
     tab: '6. Memory',
     badge: 'HippoRAG KB',
-    title: 'Three isolated shards, one hybrid search bar',
-    what: 'Queries Repo-Local `docs/wiki/`, personal `~/.vox/library/`, and Vox canon together using Tantivy BM25, vectors, and HippoRAG PageRank.',
-    why: 'Pure vector search misses exact identifier names, while unpartitioned indexes leak notes across unrelated repositories.',
-    ai: 'Reciprocal Rank Fusion + graph walks surface multi-hop code-to-ADR links with explicit trust-tier tags.',
-    users: 'Every hit displays its shard provenance and opens straight into the non-modal document dock.',
+    title: 'Query three isolated shards through four-leg hybrid recall',
+    caption:
+      'Fuses Tantivy BM25, dense vectors, AST cross-edges, and HippoRAG Personalized PageRank across `Vox Canon`, `~/.vox/library/`, and repo wikis with 4-tier prompt quarantine.',
+    surfaceKey: 'memory',
     cli: 'vox kb status',
     linkHref: '/tutorials/tut-knowledgebase-and-openwiki/',
-    linkLabel: 'Knowledge base tutorial',
+    linkLabel: 'Knowledge base',
     image: {
       base: 'memory',
-      alt: 'Memory view with a recall query, provenance labels on results and a list of mounted shards',
+      alt: 'Memory surface querying three isolated knowledge shards with trust-tier and provenance badges on each recall hit',
     },
   },
   {
     id: 'doc-studio',
-    tab: '7. Doc dock',
-    badge: 'Read · Split · Edit',
-    title: 'Edit docs beside the live surface they describe',
-    what: 'A non-modal right dock renders and edits Markdown, MDX, AsciiDoc, YAML, TOML, JSON, CSV, and source code without dimming the app.',
-    why: 'Documentation rots fastest when updating a note requires context-switching out of the active tool view.',
-    ai: 'Edits land directly in the files checked by `vox-doc-pipeline` and `vox ci wiki-sync --polyglot --heal`.',
-    users: 'Keep `Memory`, `Research`, or `GSD` interactive on the left while revising prose or schemas on the right.',
+    tab: '7. Doc Studio',
+    badge: 'Non-modal dock',
+    title: 'Revise docs beside the live workbench surface they describe',
+    caption:
+      'Opens a non-modal `Read | Split | Edit` right dock for `.md`, `.mdx`, `.yaml`, `.toml`, and `.vox` files checked by `vox-doc-pipeline` and healed inside `openwiki:auto` fences.',
+    surfaceKey: 'memory',
     cli: 'vox ci wiki-sync --polyglot --heal',
     linkHref: '/tutorials/tut-knowledgebase-and-openwiki/#step-by-step-guide',
-    linkLabel: 'Doc studio',
+    linkLabel: 'OpenWiki guide',
     image: {
       base: 'doc-reader',
-      alt: 'Document panel open beside the Memory view with read, split and edit controls',
+      alt: 'Non-modal Doc Studio drawer docked beside the Memory surface with Read, Split, and Edit controls',
     },
   },
   {
     id: 'publications',
-    tab: '8. Scientia',
+    tab: '8. Publish',
     badge: '7-stage arXiv',
-    title: 'Turn verified findings into digest-bound preprints',
-    what: 'Tracks manuscripts from draft through DOI/ORCID metadata and human `ApprovalToken` sign-off to a checked LaTeX + BibTeX `.tar.gz`.',
-    why: 'Preprint submission is public and permanent; post-approval text edits must invalidate prior sign-off automatically.',
-    ai: 'Agents assemble citations and run preflight checks, while human approval stays cryptographically bound to the content hash.',
-    users: 'See every missing bibliography or readiness gate before exporting an `arXiv.org`-ready archive.',
+    title: 'Advance verified findings into hash-bound preprint archives',
+    caption:
+      'Tracks manuscripts across 7 readiness stages with ORCID/DOI validation and `SHA3-256`-bound human `ApprovalToken`s before emitting `arXiv.org` LaTeX + BibTeX `.tar.gz` bundles.',
+    surfaceKey: 'publications',
     cli: 'vox scientia publication-preflight --publication-id <id>',
     linkHref: '/how-to/how-to-scientia-publication/',
-    linkLabel: 'Publication guide',
+    linkLabel: 'Scientia guide',
     image: {
       base: 'publications',
-      alt: 'Publications view showing a seven-stage pipeline with arXiv readiness per paper',
-    },
-  },
-  {
-    id: 'themes',
-    tab: '9. Themes',
-    badge: '4 WCAG profiles',
-    title: 'Four themes policed at compile and lint time',
-    what: 'Ships `Carrara White & Gold`, `Minimalist Slate`, `Travertine Daylight`, and `High Contrast`, backed by 22 semantic CSS tokens.',
-    why: 'Bolting dark mode onto hardcoded hex values leaves low-contrast blind spots across secondary dialogs.',
-    ai: '`vox/ui/theme-contract-drift` rejects raw hex literals and unapproved font stacks as hard static errors.',
-    users: 'Switch between sunlit serif reading and low-glare dark slate without losing >= 4.5:1 legibility.',
-    cli: 'vox audit code',
-    linkHref: '/how-to/how-to-axis-workbench/#4-switching-between-the-4-enforced-wcag-theme-profiles',
-    linkLabel: 'Theme profiles',
-    image: {
-      base: 'theme',
-      alt: 'Settings view showing the theme selector',
-    },
-  },
-  {
-    id: 'self-hosted-vuv',
-    tab: '10. .vox UI',
-    badge: 'VUV v2 dogfood',
-    title: 'Seven Vox Axis views compiled from .vox itself',
-    what: '`GSD Studio`, `Harness Health`, `Approvals`, `Policies`, `Catalog`, `Skills`, and `Models` compile from `crates/vox-gui/vox_src/*.vox`.',
-    why: 'A language claiming compile-time UI guarantees should eat its own cooking inside its flagship desktop workbench.',
-    ai: 'VUV v2 checks 35 static rules (totality, typed IPC, contrast tokens, >=11px type, >=44px touch targets) before emitting TSX.',
-    users: '`vox ci gui-vuv-sync --check` guarantees byte-identical parity between `.vox` source and the live desktop app.',
-    cli: 'vox ci gui-vuv-sync --check',
-    linkHref: '/how-to/how-to-author-views/',
-    linkLabel: 'VUV v2 guarantees',
-    image: {
-      base: 'gsd',
-      alt: 'GSD Roadmap and Phase Studio surface compiled from GsdStudioView.vox via VUV v2',
-    },
-  },
-];
-
-export const subsystems: CarouselSlide[] = [
-  {
-    id: 'compiler',
-    tab: '1. Syntax-K & VUV',
-    badge: 'vox check · 35 UI rules',
-    title: '63.7% fewer tokens, 35 UI bugs caught at check time',
-    what: 'Vox pairs algebraic sum types (`Option[T]`, `Result[T]`, phantom `Id[T]`) with WebIR VUV v2 static checks over layout, tokens, and handlers.',
-    why: 'Every boilerplate file boundary and untyped prop gives a coding model another place to hallucinate or ship a dead button.',
-    ai: 'In our 100-task multi-turn repair benchmark, models passed 82.0% in Vox vs. 68.0% in TypeScript (`McNemar p = 0.0031`).',
-    users: 'Hollow `onClick` controls, swapped entity IDs, and raw hex colors fail `vox check` with a line number.',
-    cli: 'vox check src/main.vox',
-    linkHref: '/how-to/how-to-author-views/',
-    linkLabel: 'VUV v2 specification',
-    code: {
-      text: '$ vox check Mock.vox\nerror[vox/vuv/hollow-handler]: Interactive event handler has an empty body — wire a real state update, machine event, or @endpoint mutation.\nError: Check failed with 1 error(s) and 0 warning(s)',
-      note: 'Real `validate_totality.rs` diagnostic blocking unwired "paper UI" controls before codegen runs.',
-    },
-  },
-  {
-    id: 'dual-stacks',
-    tab: '2. Web & Desktop',
-    badge: 'React/Axum · Svelte/Tauri',
-    title: 'Interpret under --caps, or emit React/Axum or Svelte/Tauri',
-    what: '`vox run --interp --caps` runs in memory with zero Cargo startup. `vox build` targets React 19 + Axum or Svelte 5 Runes + Tauri 2.',
-    why: 'Automation scripts need instant sandboxed startup; shipped web and desktop apps need ordinary, auditable Rust and TypeScript.',
-    ai: 'Svelte emission enforces pure Svelte 5 runes (`$state`, `$derived`, `$props`), typed `Channel<T>` streams, and `@uses` Tauri ACLs.',
-    users: 'Pick web HTTP/SSE or native Tauri 2 desktop IPC from one compiler pipeline without hand-wiring glue.',
-    cli: 'vox build --target=svelte-ts --backend=rust-tauri',
-    linkHref: '/reference/vox-web-stack/',
-    linkLabel: 'Web & desktop stack',
-    code: {
-      text: '$ vox run --interp --caps deterministic app.vox\nOpen tasks: 0\n\n$ vox build app.vox --target=svelte-ts --backend=rust-tauri -o dist\nBuild complete (svelte-ts): 16 frontend file(s), 4 Tauri/Rust file(s)',
-      note: 'Real `vox run` and `vox build` stdout; both React 19 and Svelte 5 lower through `ProjectionBundle`.',
-    },
-  },
-  {
-    id: 'cv-flywheel',
-    tab: '3. CV Flywheel',
-    badge: 'TOK-04 · Visus',
-    title: 'Three-stage visual self-repair inside the chat loop',
-    what: 'UI turns run Stage 0 (`vox check`), Stage 1 ($0 headless DOM + Axe + RGBA audit), and Stage 2 (BLAKE3-cached local oMLX or cloud VLM).',
-    why: 'Sending raw 1440x900 screenshots to a frontier vision model on every CSS typo burns tokens and adds seconds of latency.',
-    ai: 'Stage 1 compresses overflow, contrast, occlusion, and touch-target failures into a `<= 250`-token JSON repair digest.',
-    users: 'Inspect Pass-1 vs. Pass-2 repairs via an inline wipe loupe, trigger `+1 CV Pass`, or `Promote Baseline` from chat.',
-    cli: 'vox chat',
-    linkHref: '/how-to/how-to-axis-workbench/',
-    linkLabel: 'CV flywheel routing',
-    code: {
-      text: '{"schema_version":1,"stage":1,"viewport":"1440x900","theme":"arcane","counts":[0,0,1,2],\n "top_findings":[{"c":"vox/cv/toolbar-row-wrap","s":"[data-slot=\\"loquela-composer-bar\\"]",\n   "m":"composerToolbarRowCount=2 (>1); @KB:AUTO wrapped onto orphan row"}]}',
-      note: 'Real 94-token Stage-1 repair digest (`cv_digest.rs`) — stays strictly <= 250 tokens even on 40+ findings.',
-    },
-  },
-  {
-    id: 'workflows',
-    tab: '4. Workflows',
-    badge: 'workflow · activity',
-    title: 'Crash-resilient steps journaled to SQLite',
-    what: 'A `workflow` orchestrates `activity` calls whose ordinals, version patches, timers, and signals persist in `VoxDbTracker`.',
-    why: 'External side effects — billing a card, provisioning a VM, dispatching a job — must not fire twice after a process restart.',
-    ai: 'Agents write plain sequential step logic while the compiler synthesizes deterministic replay journals (`ADR-019`).',
-    users: 'Resume interrupted long-running pipelines under the same `VOX_WORKFLOW_RUN_ID` without duplicate side effects.',
-    cli: 'vox run workflow.vox',
-    linkHref: '/tutorials/tut-workflow-durability/',
-    linkLabel: 'Workflow tutorial',
-    code: {
-      text: 'let mut __vox_tracker = ::vox_workflow_runtime::VoxDbTracker::new(__vox_db, __vox_run_id);\n// Replays completed activity ordinals from workflow_run_log; parks cleanly on pending signal/timer',
-      note: 'Generated Rust replay harness from `vox-workflow-runtime` (prototype).',
-    },
-  },
-  {
-    id: 'mcp',
-    tab: '5. Signed MCP',
-    badge: 'tool · ADR-029',
-    title: 'Typed agent tools with cryptographic dispatch receipts',
-    what: 'A `tool` declaration compiles into both an in-language function and an MCP JSON-Schema endpoint wrapped in `BLAKE3/HMAC` receipts.',
-    why: 'Separate hand-written tool schemas go stale, and unverified agent transcripts cannot prove a tool actually ran.',
-    ai: 'Spoke-ranked tool offering (`DEFAULT_RANKED_MAX_TOOLS = 20`) keeps prompt overhead low across Vox\'s 424-tool MCP catalog.',
-    users: 'Call `vox_verify_task_claims` to audit exact argument and output hashes for every tool call in a session.',
-    cli: 'vox mcp',
-    linkHref: '/how-to/how-to-ai-agents/',
-    linkLabel: 'Agent guide',
-    code: {
-      text: '{ "tool": "complete_task", "blake3_args": "7f83b165...", "hmac_sha256": "a4e92c01...",\n  "inputSchema": { "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] } }',
-      note: 'Generated MCP schema paired with an `ADR-029` signed execution receipt.',
-    },
-  },
-  {
-    id: 'knowledge',
-    tab: '6. Knowledge base',
-    badge: 'vox kb · VoxDb v100',
-    title: 'BM25 + Dense + HippoRAG PageRank with trust quarantine',
-    what: 'Fuses Tantivy lexical search, embeddings, and Personalized PageRank + Leiden communities across four DB trust tiers.',
-    why: 'Unfiltered web scrapes poison agent prompts; separating `Untrusted` findings from `SystemVerified` canon blocks indirect injection.',
-    ai: 'Multi-hop graph walks connect symbols to ADRs and docs while barring quarantined scrapes from system prompts.',
-    users: 'Mount external repositories `--read-only` under `~/.vox/repos/` without polluting their working trees.',
-    cli: 'vox kb status',
-    linkHref: '/tutorials/tut-knowledgebase-and-openwiki/',
-    linkLabel: 'Knowledge base tutorial',
-    image: {
-      base: 'vox-search',
-      alt: 'Search Index Health view with index shards, graph topology counts and hybrid retrieval status',
-    },
-  },
-  {
-    id: 'docs',
-    tab: '7. OpenWiki',
-    badge: 'vox ci wiki-sync',
-    title: 'Docs checked against the AST and healed inside fences',
-    what: 'Extracts every symbol, crate, CLI flag, and fenced `.vox` snippet in `docs/src/`, failing CI when new reality drift appears.',
-    why: 'Documentation rots one renamed struct or flag at a time unless a shrinking ratchet checks references on every push.',
-    ai: '`wiki-sync --polyglot --heal` updates deterministic `openwiki:auto` regions via AST blast-radius diffs without touching human prose.',
-    users: 'Tutorials and architecture pages stay aligned with live Rust, TypeScript, and `.vox` symbols.',
-    cli: 'vox audit docs --check-drift',
-    linkHref: '/architecture/openwiki-self-healing-docs-ssot-2026/',
-    linkLabel: 'OpenWiki architecture',
-    code: {
-      text: '$ vox-doc-pipeline --lint-only\nvox-doc-pipeline lint complete — no hard errors.',
-      note: 'Real `vox-doc-pipeline --lint-only` output; runs in pre-push hooks and CI before Astro builds `voxlang.org`.',
-    },
-  },
-  {
-    id: 'research',
-    tab: '8. Scientia',
-    badge: 'vox research · scientia',
-    title: 'Claim-level NLI audits to arXiv submission bundles',
-    what: 'Combines multi-source scholarly search (`OpenAlex`, `arXiv`, `Wikipedia`, `SearXNG`, `Tavily`) with a 7-stage manuscript pipeline.',
-    why: 'Fluent research summaries often smuggle unsupported claims; scoring each claim separately exposes weak links early.',
-    ai: 'Anti-Ouroboros taint tracking prevents models from citing their own unverified synthetic outputs as prior art.',
-    users: 'Inspect verifiable vs. abstained claim counts and generate zero-stub `main.tex` + `references.bib` archives.',
-    cli: 'vox scientia publication-arxiv-bundle --publication-id <id>',
-    linkHref: '/tutorials/tut-deep-research-and-scientia/',
-    linkLabel: 'Scientia tutorial',
-    image: {
-      base: 'scientia',
-      alt: 'Findings dashboard with candidate queue, verifiable and abstained claim counts, and stall diagnostics',
-    },
-  },
-  {
-    id: 'graph',
-    tab: '9. Code graph',
-    badge: 'vox graph',
-    title: 'Polyglot symbol and dependency graph across 4 repos',
-    what: 'Extracts AST symbol, call, and Code-to-Doc edges across Rust, `.vox`, TypeScript, Python, Go, SQL, and Markdown.',
-    why: 'Text search finds substrings; a typed dependency graph answers blast radius, cycle freedom (`L0–L5`), and forgotten files.',
-    ai: 'Powers targeted test selection, HippoRAG associative hops, and architectural layer enforcement (`vox audit arch`).',
-    users: 'Explore crate build-time bottlenecks, first-parent git history timelines, and cross-repo contract edges.',
-    cli: 'vox graph --help',
-    linkHref: '/reference/cli/',
-    linkLabel: 'CLI reference',
-    code: {
-      text: 'Commands:\n  status       Report graphify corpus freshness (read-only)\n  query        Lexical search over a corpus graph\n  rebuild      Rebuild the base AST code graph and cluster it\n  crate-map    Build the crate build-time x dependency map\n  history      First-parent repo history: log, focus, forgotten, search, timeline, brief',
-      note: 'Real `vox graph --help`, trimmed to five subcommands.',
-    },
-  },
-  {
-    id: 'secrets',
-    tab: '10. Clavis & Crypto',
-    badge: 'vox secrets · vox-crypto',
-    title: 'Single credential vault and audited crypto boundary',
-    what: 'All secrets resolve through `Clavis` (`vox-secrets`); all application hashing, AEAD, and signing route through `vox-crypto`.',
-    why: 'Scattered `std::env::var` reads leak tokens into logs, and ad-hoc crypto imports breed subtle nonce or provider bugs.',
-    ai: '`vox audit code` blocks raw secret env reads and banned crypto imports, letting agents check key readiness without reading values.',
-    users: 'Run `vox secrets doctor` to verify keyring/vault readiness and detect unmanaged `.env` keys in one command.',
-    cli: 'vox secrets doctor',
-    linkHref: '/reference/secrets-ssot/',
-    linkLabel: 'Secrets reference',
-    code: {
-      text: 'Commands:\n  doctor   Audit workflow secret readiness and unmanaged env hints\n  status   Show redacted resolution status per SecretId\n  set      Store a managed secret in the Clavis vault from stdin\n  get      Inspect source provenance without printing secret plaintext',
-      note: 'Real `vox secrets` command surface enforced by `vox ci secret-env-guard`.',
-    },
-  },
-  {
-    id: 'models',
-    tab: '11. Model router',
-    badge: 'vox model · spoke guard',
-    title: 'Vendor-neutral LLM facade and 8-spoke training firewall',
-    what: 'Every LLM call routes through `vox_actor_runtime::llm`; `spoke-scope-policy.v1.yaml` governs which tasks train vs. stay deterministic.',
-    why: 'Hardcoding vendor URLs turns model upgrades into repo-wide refactors, and fine-tuning on deterministic tasks wastes GPU hours.',
-    ai: 'Local MENS/oMLX adapters compete on latency, cost, and task-class quality score beside cloud `~family-latest` models.',
-    users: 'Adopt a newly released frontier or local model via configuration, with hard `--max-usd` caps on live benchmarks.',
-    cli: 'vox model --help',
-    linkHref: '/architecture/agentos-ssot-2026/',
-    linkLabel: 'AgentOS reference',
-    code: {
-      text: 'Commands:\n  discover      Refresh the model catalog across local oMLX/MENS and cloud providers\n  scoreboard    Show latency, cache-hit thrift, and pass-rate rankings\n  explain       Trace exact routing selection for a task + clutch posture\n  eval-compare  Paired McNemar + Holm statistical comparison across checkpoints',
-      note: 'Enforced by `vox-code-audit` detector `llm_provider_call` (zero direct vendor URLs).',
+      alt: 'Scientia 7-stage publication pipeline displaying DOI, ORCID, approval digest status, and arXiv bundle readiness',
     },
   },
   {
     id: 'mens',
-    tab: '12. MENS & oMLX',
-    badge: 'vox mens · 0.8B–27B',
-    title: 'Pure-Rust QLoRA training and Apple Silicon oMLX serving',
-    what: 'Fine-tunes Qwen3.5 / Qwen3.8 (`0.8B`–`27B`) in pure Rust (Candle) on Metal, CUDA, or CPU; exports GGUF and MLX LoRA adapters.',
-    why: 'Small local models fine-tuned on compiler-verified `.vox`, Svelte 5, Tauri 2, and Rust spokes run offline at zero per-token cost.',
-    ai: 'Held-out execution firewall + 3x128 paired McNemar (`alpha = 0.05`) regression gates block any adapter that degrades reasoning.',
-    users: 'Train on a MacBook or Linux GPU, export byte-deterministic `adapters.safetensors` to `oMLX (:8000)` or `--gguf-out`, and chat locally.',
-    cli: 'vox mens --help',
+    tab: '9. MENS & oMLX',
+    badge: 'Pure-Rust QLoRA',
+    title: 'Fine-tune local Qwen adapters in Candle and serve via oMLX',
+    caption:
+      'Supervises pure-Rust Candle `--use-rslora` training (`0.8B` to `27B`), blocking 8 deterministic spokes, with a 16-suite held-out firewall and Apple Silicon `oMLX` export.',
+    surfaceKey: 'mens',
+    cli: 'vox mens train --preset qwen35_4b --backend qlora',
     linkHref: '/how-to/how-to-train-mens-macos-metal/',
-    linkLabel: 'Metal & oMLX guide',
-    code: {
-      text: 'vox mens train --preset qwen35_4b --backend qlora\nvox mens serve --model runs/qwen35_4b --port 8080\nvox mens merge-qlora --base-shard model.safetensors --adapter adapter.safetensors \\\n  --meta populi_adapter_manifest_v3.json --output merged.safetensors --gguf-out vox-4b.gguf --llama-cpp /opt/llama.cpp',
-      note: 'Real `vox-ml-cli` commands (`export_candle_qlora_to_mlx` in `vox-plugin-mens-candle-core` exports MLX LoRA adapters for `oMLX`).',
+    linkLabel: 'Metal & oMLX',
+    image: {
+      base: 'mens',
+      alt: 'MENS foundry training and local oMLX model serving surface in Vox Axis',
+    },
+  },
+  {
+    id: 'self-hosted-vuv',
+    tab: '10. GSD (.vox)',
+    badge: 'VUV v2 self-hosted',
+    title: 'Seven Vox Axis workbench decks compiled from .vox source',
+    caption:
+      'Compiles `GsdStudioView.vox` and six sibling decks from `crates/vox-gui/vox_src/*.vox` under 35 static VUV v2 layout, contrast, and typed-IPC rules (`vox ci gui-vuv-sync`).',
+    surfaceKey: 'gsd',
+    vuvSelfHosted: true,
+    cli: 'vox ci gui-vuv-sync --check',
+    linkHref: '/architecture/vuv-v2-compile-time-gui-guarantees-ssot-2026/',
+    linkLabel: 'VUV v2 rules',
+    image: {
+      base: 'gsd',
+      alt: 'GSD Phase and Roadmap Studio surface compiled directly from GsdStudioView.vox via VUV v2',
     },
   },
 ];
+
+/** Retained empty stub so unused VoxSubsystemsCarousel.astro type-checks cleanly on disk. */
+export const subsystems: CarouselSlide[] = [];

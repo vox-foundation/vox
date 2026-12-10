@@ -189,7 +189,7 @@ async function measureFrontpageRun(
   // Trigger full scroll to measure full-page footprint + scroll CLS + inspect every image
   phaseScrolled = true;
   await page.evaluate(async () => {
-    const imgs = Array.from(document.querySelectorAll('main img')) as HTMLImageElement[];
+    const imgs = Array.from(document.querySelectorAll('main img:not([hidden])')) as HTMLImageElement[];
     for (const img of imgs) {
       img.scrollIntoView({ behavior: 'instant', block: 'center' });
       if (!img.complete) {
@@ -215,7 +215,7 @@ async function measureFrontpageRun(
 
   const afterScroll = await page.evaluate(() => {
     const perfBag = (window as unknown as { __voxPerf?: { cls: number } }).__voxPerf;
-    const imgs = Array.from(document.querySelectorAll('main img')) as HTMLImageElement[];
+    const imgs = Array.from(document.querySelectorAll('main img:not([hidden])')) as HTMLImageElement[];
     const audits: ImgAudit[] = imgs.map((img) => {
       const rect = img.getBoundingClientRect();
       const cs = window.getComputedStyle(img);
@@ -314,7 +314,7 @@ test.describe('Phase 533 — voxlang.org Frontpage Load-Time Benchmark & CV Flyw
           () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
         );
         const brokenCount = await page.evaluate(async () => {
-          const imgs = Array.from(document.querySelectorAll('main img')) as HTMLImageElement[];
+          const imgs = Array.from(document.querySelectorAll('main img:not([hidden])')) as HTMLImageElement[];
           for (const img of imgs) {
             img.scrollIntoView({ behavior: 'instant', block: 'center' });
             if (!img.complete) {
@@ -381,9 +381,11 @@ test.describe('Phase 533 — voxlang.org Frontpage Load-Time Benchmark & CV Flyw
     }
 
     if (STAGE === 'after') {
-      expect(summary.wanMedian.eagerImageBytes, 'Eager image payload budget').toBeLessThan(200_000);
+      expect(summary.wanMedian.lcpMs, '10 Mbps WAN LCP budget <= 350ms').toBeLessThanOrEqual(350);
+      expect(summary.wanMedian.eagerImageBytes, 'Above-fold eager image payload <= 120 KiB').toBeLessThanOrEqual(122_880);
       expect(summary.wanMedian.eagerTotalBytes, 'Total initial transfer budget').toBeLessThan(500_000);
-      expect(summary.wanMedian.clsAfterScroll, 'Cumulative Layout Shift budget').toBeLessThanOrEqual(0.015);
+      expect(summary.wanMedian.clsScore, 'Initial Cumulative Layout Shift budget').toBe(0);
+      expect(summary.wanMedian.clsAfterScroll, 'Cumulative Layout Shift after full scroll').toBeLessThanOrEqual(0.005);
       expect(summary.wanMedian.preloadCount, 'Hero banner preload hint count').toBeGreaterThanOrEqual(1);
 
       const imgs = summary.images;

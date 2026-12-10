@@ -31,6 +31,8 @@ pub struct TokenRegistry {
     /// Named surface pairs (name → fg/bg token keys). Populated from `surface.*` entries
     /// with `$surface_pair: true` in `vox.tokens.json`.
     pub surface_pairs: HashMap<String, SurfacePairEntry>,
+    /// Multi-theme color maps (`theme_name` → (`css-var-key` → hex string)) from `"themes"`.
+    pub theme_profiles: std::collections::BTreeMap<String, HashMap<String, String>>,
 }
 
 impl TokenRegistry {
@@ -44,6 +46,8 @@ impl TokenRegistry {
                 }
                 if key == "surface" {
                     walk_surface_pairs(val, &mut registry);
+                } else if key == "themes" {
+                    walk_theme_profiles(val, &mut registry);
                 } else {
                     walk_json(val, &[key.as_str()], &mut registry);
                 }
@@ -171,6 +175,42 @@ fn walk_surface_pairs(surface_obj: &serde_json::Value, registry: &mut TokenRegis
                 bg_key: bg_path.replace('.', "-"),
             },
         );
+    }
+}
+
+fn walk_theme_profiles(themes_obj: &serde_json::Value, registry: &mut TokenRegistry) {
+    let Some(obj) = themes_obj.as_object() else {
+        return;
+    };
+    fn collect_flat(v: &serde_json::Value, prefix: &[&str], out: &mut HashMap<String, String>) {
+        match v {
+            serde_json::Value::String(s) => {
+                out.insert(prefix.join("-"), s.clone());
+            }
+            serde_json::Value::Object(map) => {
+                if let Some(val) = map.get("value").and_then(|s| s.as_str()) {
+                    out.insert(prefix.join("-"), val.to_string());
+                } else {
+                    for (k, sub) in map {
+                        if k.starts_with('$') {
+                            continue;
+                        }
+                        let mut next = prefix.to_vec();
+                        next.push(k.as_str());
+                        collect_flat(sub, &next, out);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    for (theme_name, val) in obj {
+        if theme_name.starts_with('$') {
+            continue;
+        }
+        let mut flat = HashMap::new();
+        collect_flat(val, &[], &mut flat);
+        registry.theme_profiles.insert(theme_name.clone(), flat);
     }
 }
 

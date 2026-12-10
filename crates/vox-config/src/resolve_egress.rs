@@ -114,6 +114,7 @@ fn direct_provider_secret(provider: &str) -> Option<vox_secrets::SecretId> {
         "sambanova" => SecretId::SambaNovaApiKey,
         "gemini" => SecretId::GeminiApiKey,
         "custom" => SecretId::CustomOpenaiApiKey,
+        "omlx" | "omlx_local" => SecretId::VoxOmlxApiKey,
         _ => return None,
     })
 }
@@ -248,6 +249,7 @@ pub fn resolve_egress(input: &EgressResolveInput) -> Result<EgressRequest, Strin
                 let base = crate::inference::resolve_vox_local_base_url();
                 format!("{}/v1/chat/completions", base.trim_end_matches('/'))
             }
+            "omlx" | "omlx_local" => crate::inference::omlx_chat_completions_url(),
             other => {
                 return Err(format!(
                     "unknown LLM provider '{other}' requires an explicit base_url_override"
@@ -255,11 +257,16 @@ pub fn resolve_egress(input: &EgressResolveInput) -> Result<EgressRequest, Strin
             }
         },
     };
+    let effective_model = crate::model_routing::warn_and_migrate_retired_model_for_provider(
+        Some(&input.provider),
+        &input.model,
+        "resolve_egress",
+    );
     Ok(EgressRequest {
         base_url,
         api_key,
-        model: crate::inference::native_model_id(&input.provider, &input.model),
-        headers: extra_headers(&input.provider, &input.model),
+        model: crate::inference::native_model_id(&input.provider, &effective_model),
+        headers: extra_headers(&input.provider, &effective_model),
         throttle_key: input.provider.clone(),
         max_concurrent: resolve_max_concurrent(&input.provider).max(1),
         timeout_ms: Some(resolve_timeout_ms(input.timeout_ms)),
@@ -391,6 +398,30 @@ mod tests {
         }
         assert!(!chat_requires_nonempty_api_key("ollama"));
         assert!(!chat_requires_nonempty_api_key("voxlocal"));
+        assert!(!chat_requires_nonempty_api_key("omlx"));
+        assert!(!chat_requires_nonempty_api_key("omlx_local"));
+    }
+
+    #[test]
+    fn omlx_resolves_default_loopback_and_anthropic_wire() {
+        let req = resolve_egress(&EgressResolveInput {
+            provider: "omlx".into(),
+            model: "qwen3.5-4b".into(),
+            base_url_override: None,
+            timeout_ms: None,
+            api_key_override: None,
+        })
+        .expect("omlx resolves without required API key");
+        assert_eq!(req.base_url, "http://127.0.0.1:8000/v1/chat/completions");
+        assert_eq!(req.throttle_key, "omlx");
+        assert_eq!(
+            crate::inference::normalize_omlx_v1_base("http://127.0.0.1:9000"),
+            "http://127.0.0.1:9000/v1"
+        );
+        assert_eq!(
+            crate::inference::omlx_anthropic_messages_url(),
+            "http://127.0.0.1:8000/v1/messages"
+        );
     }
 
     #[test]

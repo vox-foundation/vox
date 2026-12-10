@@ -403,6 +403,10 @@ mod tests {
             pii: None,
             layer: None,
             auth: None,
+            invalidates: vec![],
+            optimistic_fn: None,
+            is_live: false,
+            cache_policy: None,
             span: sp,
         });
         module.endpoint_fns.push(HirEndpointFn {
@@ -424,6 +428,10 @@ mod tests {
             pii: None,
             layer: None,
             auth: None,
+            invalidates: vec![],
+            optimistic_fn: None,
+            is_live: false,
+            cache_policy: None,
             span: sp,
         });
 
@@ -460,6 +468,10 @@ mod tests {
             pii: None,
             layer: None,
             auth: None,
+            invalidates: vec![],
+            optimistic_fn: None,
+            is_live: false,
+            cache_policy: None,
             span: sp,
         });
 

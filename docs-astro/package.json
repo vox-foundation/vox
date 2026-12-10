@@ -4,6 +4,7 @@
   "version": "0.0.1",
   "scripts": {
     "diagrams": "node scripts/render-diagrams.mjs",
+    "encode:axis-tour": "node scripts/encode-axis-tour.mjs",
     "predev": "node scripts/render-diagrams.mjs --dev && node scripts/setup-content.mjs",
     "dev": "astro dev",
     "prebuild": "node scripts/render-diagrams.mjs && node scripts/setup-content.mjs",

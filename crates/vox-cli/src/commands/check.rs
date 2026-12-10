@@ -88,28 +88,44 @@ pub async fn run(args: &CheckArgs) -> Result<()> {
 
     if args.for_llm {
         let source = vox_bounded_fs::read_utf8_path_capped(file)?;
-        let llm_json = crate::pipeline::format_check_for_llm_json(&source, file);
-        println!("{}", llm_json);
-        let envelope: serde_json::Value =
-            serde_json::from_str(&llm_json).unwrap_or_else(|_| serde_json::json!({}));
-        let error_count = envelope
-            .get("error_count")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(0);
+        if args.output_format == "json" || crate::pipeline::global_json_enabled() {
+            let llm_json = crate::pipeline::format_check_for_llm_json(&source, file);
+            println!("{}", llm_json);
+            let envelope: serde_json::Value =
+                serde_json::from_str(&llm_json).unwrap_or_else(|_| serde_json::json!({}));
+            let error_count = envelope
+                .get("error_count")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0);
+            if error_count > 0 {
+                anyhow::bail!("Check failed (--for-llm): {error_count} error-level diagnostic(s)");
+            }
+            let warning_count = envelope
+                .get("warning_count")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0);
+            if args.strict && warning_count > 0 {
+                anyhow::bail!(
+                    "Check failed (--for-llm --strict): {warning_count} warning-level diagnostic(s) \
+                     (warnings are errors in strict mode)"
+                );
+            }
+            println!("Check passed (--for-llm) with {warning_count} warning(s)");
+            return Ok(());
+        }
+
+        let (compact, error_count, warning_count) =
+            crate::pipeline::format_check_for_llm_compact(&source, file);
+        println!("{compact}");
         if error_count > 0 {
             anyhow::bail!("Check failed (--for-llm): {error_count} error-level diagnostic(s)");
         }
-        let warning_count = envelope
-            .get("warning_count")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(0);
         if args.strict && warning_count > 0 {
             anyhow::bail!(
                 "Check failed (--for-llm --strict): {warning_count} warning-level diagnostic(s) \
                  (warnings are errors in strict mode)"
             );
         }
-        println!("Check passed (--for-llm) with {warning_count} warning(s)");
         return Ok(());
     }
 

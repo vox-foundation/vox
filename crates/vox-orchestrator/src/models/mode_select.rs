@@ -222,6 +222,7 @@ pub fn provider_budget_key(p: &crate::models::ProviderType) -> &'static str {
         ProviderType::HuggingFaceRouter => "huggingface",
         ProviderType::Custom(_) => "custom",
         ProviderType::VoxLocal => "vox_local",
+        ProviderType::OmlxLocal => "omlx",
     }
 }
 

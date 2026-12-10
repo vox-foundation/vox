@@ -471,6 +471,489 @@ pub fn measure_syntax_k_event(input: SyntaxKInput<'_>) -> std::io::Result<Syntax
     })
 }
 
+/// Per-fixture token efficiency measurement for Milestone v11 (`TOK-01`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyntaxKV11FixtureResult {
+    pub fixture_id: String,
+    pub vox_source_tokens: usize,
+    pub react_tauri_source_tokens: usize,
+    pub source_savings_pct: f64,
+    pub svelte_emitted_tokens: usize,
+    pub react_emitted_tokens: usize,
+    pub emitted_savings_pct: f64,
+}
+
+/// Aggregate v11 Syntax-K report across canonical fixtures (`TOK-01`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyntaxKV11Report {
+    pub schema_version: u32,
+    pub fixtures: Vec<SyntaxKV11FixtureResult>,
+    pub aggregate_source_savings_pct: f64,
+    pub aggregate_emitted_savings_pct: f64,
+}
+
+struct V11FixtureSpec {
+    id: &'static str,
+    vox_src: &'static str,
+    react_tauri_src: &'static str,
+}
+
+fn v11_canonical_fixtures() -> &'static [V11FixtureSpec] {
+    &[
+        V11FixtureSpec {
+            id: "counter_form",
+            vox_src: r#"
+component CounterForm(initial: int = 0) {
+    state count: int = initial
+    state note: str = ""
+    derived summary = count * 2
+    view: column() {
+        heading() { "Counter" }
+        input(placeholder="Note", bind=note)
+        button(on_click=fn() { count = count + 1 }) { "Increment" }
+        badge() { "Ready" }
+    }
+}
+"#,
+            react_tauri_src: r#"
+import React, { useState, useMemo } from "react";
+import { invoke } from "@tauri-apps/api/core";
+
+export interface CounterFormProps {
+  initial?: number;
+}
+
+export function CounterForm({ initial = 0 }: CounterFormProps) {
+  const [count, setCount] = useState<number>(initial);
+  const [note, setNote] = useState<string>("");
+  const summary = useMemo(() => count * 2, [count]);
+
+  return (
+    <div className="flex flex-col gap-3 p-4 rounded-lg border border-slate-200 bg-white">
+      <h2 className="text-lg font-semibold text-slate-900">Counter</h2>
+      <input
+        className="px-3 py-2 border border-slate-300 rounded-md text-sm text-slate-900"
+        placeholder="Note"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+      />
+      <button
+        type="button"
+        className="px-4 py-2 rounded-md bg-slate-900 text-white font-medium min-h-11"
+        onClick={() => setCount((prev) => prev + 1)}
+      >
+        Increment
+      </button>
+      <span className="inline-flex items-center px-2 py-1 rounded text-xs bg-slate-100 text-slate-800">
+        Ready
+      </span>
+    </div>
+  );
+}
+"#,
+        },
+        V11FixtureSpec {
+            id: "search_crud_table",
+            vox_src: r#"
+query list_items(q: str, page: int) to list[str] {
+    return []
+}
+
+mutation(invalidates: [list_items]) add_item(title: str) to Result[str] {
+    return Ok(title)
+}
+
+component Spinner() {
+    view: spinner()
+}
+
+component ErrView() {
+    view: text() { "Error" }
+}
+
+component ItemsView(data: list[str]) {
+    state title: str = ""
+    view: column() {
+        input(placeholder="New item", bind=title)
+        button(on_click=fn() { add_item(title) }) { "Add" }
+        for item in data key=item {
+            text() { item }
+        }
+    }
+}
+
+routes {
+    "/items" to ItemsView with (loader: list_items, search: { q: str = "", page: int = 1 }, pending: Spinner, error: ErrView)
+}
+"#,
+            react_tauri_src: r#"
+import React, { useState, useEffect, useCallback } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+
+export interface ItemsSearch {
+  q: string;
+  page: number;
+}
+
+export function validateItemsSearch(raw: Record<string, unknown>): ItemsSearch {
+  return {
+    q: typeof raw.q === "string" ? raw.q : "",
+    page: typeof raw.page === "number" ? raw.page : Number(raw.page ?? 1),
+  };
+}
+
+export async function listItems(params: ItemsSearch): Promise<string[]> {
+  return invoke<string[]>("list_items", { request: params });
+}
+
+export async function addItem(title: string): Promise<string> {
+  return invoke<string>("add_item", { request: { title } });
+}
+
+export function ItemsView({ initialSearch }: { initialSearch: ItemsSearch }) {
+  const [title, setTitle] = useState<string>("");
+  const queryClient = useQueryClient();
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["list_items", initialSearch.q, initialSearch.page],
+    queryFn: () => listItems(initialSearch),
+  });
+  const createMutation = useMutation({
+    mutationFn: (nextTitle: string) => addItem(nextTitle),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["list_items"] }),
+  });
+
+  if (isLoading) return <div role="status" aria-label="Loading" />;
+  if (error) return <p className="text-red-600">Error</p>;
+
+  return (
+    <div className="flex flex-col gap-3 p-4">
+      <input
+        className="px-3 py-2 border rounded"
+        placeholder="New item"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+      />
+      <button
+        type="button"
+        className="px-4 py-2 rounded bg-slate-900 text-white"
+        onClick={() => createMutation.mutate(title)}
+      >
+        Add
+      </button>
+      {(data ?? []).map((item) => (
+        <p key={item}>{item}</p>
+      ))}
+    </div>
+  );
+}
+"#,
+        },
+        V11FixtureSpec {
+            id: "live_stream_feed",
+            vox_src: r#"
+@live
+query watch_logs(room: str) to Stream[str] {
+    return ["boot"]
+}
+
+component LogStream(room: str = "main") {
+    state filter: str = ""
+    view: column() {
+        heading() { "Live Logs" }
+        input(placeholder="Filter", bind=filter)
+        badge() { "Streaming" }
+    }
+}
+"#,
+            react_tauri_src: r#"
+import React, { useState, useEffect } from "react";
+import { invoke, Channel } from "@tauri-apps/api/core";
+
+export interface WatchLogsRequest {
+  room: string;
+}
+
+export function LogStream({ room = "main" }: { room?: string }) {
+  const [filter, setFilter] = useState<string>("");
+  const [lines, setLines] = useState<string[]>([]);
+
+  useEffect(() => {
+    const channel = new Channel<string>();
+    channel.onmessage = (line) => {
+      setLines((prev) => [...prev, line]);
+    };
+    invoke<string[]>("watch_logs", { request: { room }, onEvent: channel }).catch(console.error);
+    return () => {
+      channel.onmessage = () => {};
+    };
+  }, [room]);
+
+  return (
+    <section className="flex flex-col gap-3 p-4 rounded-lg border">
+      <h2 className="text-lg font-medium">Live Logs</h2>
+      <input
+        className="px-3 py-2 border rounded"
+        placeholder="Filter"
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+      />
+      <span className="px-2 py-1 text-xs rounded bg-emerald-100 text-emerald-900">Streaming</span>
+    </section>
+  );
+}
+"#,
+        },
+        V11FixtureSpec {
+            id: "modal_drawer_workbench",
+            vox_src: r#"
+component Workbench(title: str = "Inspector") {
+    state open: bool = false
+    state query_text: str = ""
+    view: column() {
+        row() {
+            heading() { title }
+            button(on_click=fn() { open = true }) { "Inspect" }
+        }
+        panel() {
+            input(placeholder="Query", bind=query_text)
+        }
+        if open {
+            card() {
+                text() { "Inspector Open" }
+            }
+        }
+    }
+}
+"#,
+            react_tauri_src: r#"
+import React, { useState } from "react";
+
+export interface WorkbenchProps {
+  title?: string;
+}
+
+export function Workbench({ title = "Inspector" }: WorkbenchProps) {
+  const [open, setOpen] = useState<boolean>(false);
+  const [queryText, setQueryText] = useState<string>("");
+
+  return (
+    <div className="flex flex-col gap-4 p-4">
+      <div className="flex flex-row items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        <button
+          type="button"
+          className="px-3 py-2 rounded bg-slate-900 text-white"
+          onClick={() => setOpen(true)}
+        >
+          Inspect
+        </button>
+      </div>
+      <div className="p-3 rounded border border-slate-200">
+        <input
+          className="w-full px-3 py-2 border rounded"
+          placeholder="Query"
+          value={queryText}
+          onChange={(e) => setQueryText(e.target.value)}
+        />
+      </div>
+      {open ? (
+        <section className="p-4 rounded-lg border border-slate-300 bg-slate-50">
+          <p className="text-sm text-slate-900">Inspector Open</p>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+"#,
+        },
+        V11FixtureSpec {
+            id: "cached_settings_tabs",
+            vox_src: r#"
+@cache(ttl: "60s", tags: ["settings"], vary: ["user"])
+@auth("jwt")
+query get_settings() to list[str] {
+    return []
+}
+
+mutation(invalidates: [get_settings]) save_setting(key: str, val: str) to Result[str] {
+    invalidate_tag("settings")
+    return Ok(val)
+}
+
+component SettingsTabs() {
+    state active_key: str = "theme"
+    state active_val: str = "dark"
+    view: column() {
+        heading() { "Settings" }
+        input(placeholder="Key", bind=active_key)
+        input(placeholder="Value", bind=active_val)
+        button(on_click=fn() { save_setting(active_key, active_val) }) { "Save" }
+    }
+}
+"#,
+            react_tauri_src: r#"
+import React, { useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+
+export async function getSettings(): Promise<string[]> {
+  return invoke<string[]>("get_settings");
+}
+
+export async function saveSetting(args: { key: string; val: string }): Promise<string> {
+  return invoke<string>("save_setting", { request: args });
+}
+
+export function SettingsTabs() {
+  const [activeKey, setActiveKey] = useState<string>("theme");
+  const [activeVal, setActiveVal] = useState<string>("dark");
+  const queryClient = useQueryClient();
+
+  useQuery({
+    queryKey: ["get_settings", "settings"],
+    queryFn: getSettings,
+    staleTime: 60_000,
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: (payload: { key: string; val: string }) => saveSetting(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["get_settings"] });
+      queryClient.invalidateQueries({ queryKey: ["settings"] });
+    },
+  });
+
+  return (
+    <div className="flex flex-col gap-3 p-4">
+      <h2 className="text-lg font-semibold">Settings</h2>
+      <input
+        className="px-3 py-2 border rounded"
+        placeholder="Key"
+        value={activeKey}
+        onChange={(e) => setActiveKey(e.target.value)}
+      />
+      <input
+        className="px-3 py-2 border rounded"
+        placeholder="Value"
+        value={activeVal}
+        onChange={(e) => setActiveVal(e.target.value)}
+      />
+      <button
+        type="button"
+        className="px-4 py-2 rounded bg-slate-900 text-white"
+        onClick={() => saveMutation.mutate({ key: activeKey, val: activeVal })}
+      >
+        Save
+      </button>
+    </div>
+  );
+}
+"#,
+        },
+    ]
+}
+
+fn count_emitted_ui_tokens(out: &crate::codegen_ts::CodegenOutput, ext: &str) -> usize {
+    out.files
+        .iter()
+        .filter(|(p, _)| p.ends_with(ext) || p.ends_with(".svelte.ts") || p.ends_with(".ts"))
+        .filter(|(p, _)| {
+            !p.ends_with("vite.config.ts")
+                && !p.ends_with("+layout.ts")
+                && !p.ends_with("+page.ts")
+                && !p.ends_with("vox-api.ts")
+                && !p.ends_with("vox-runtime.ts")
+        })
+        .map(|(_, body)| crate::cv_digest::count_compact_tokens(body))
+        .sum()
+}
+
+/// Evaluate Milestone v11 Syntax-K token efficiency across 5 canonical full-stack UI fixtures (`TOK-01`).
+pub fn evaluate_v11_token_savings() -> Result<SyntaxKV11Report, String> {
+    let mut results = Vec::new();
+    let mut tot_vox_src = 0usize;
+    let mut tot_react_src = 0usize;
+    let mut tot_svelte_emit = 0usize;
+    let mut tot_react_emit = 0usize;
+
+    for spec in v11_canonical_fixtures() {
+        let ast = vox_compiler::parser::parse(vox_compiler::lexer::lex(spec.vox_src))
+            .map_err(|e| format!("parse {}: {e:?}", spec.id))?;
+        let hir = vox_compiler::hir::lower_module(&ast);
+
+        let react_out = crate::codegen_ts::generate(&hir)
+            .map_err(|e| format!("react codegen {}: {e}", spec.id))?;
+        let svelte_out = crate::codegen_svelte::generate_with_options(
+            &hir,
+            crate::codegen_ts::CodegenOptions {
+                no_emit_entry: true,
+                ..Default::default()
+            },
+        )
+        .map_err(|e| format!("svelte codegen {}: {e}", spec.id))?;
+
+        let vox_src_tok = crate::cv_digest::count_compact_tokens(spec.vox_src);
+        let react_src_tok = crate::cv_digest::count_compact_tokens(spec.react_tauri_src);
+        let src_pct = if react_src_tok > 0 {
+            ((react_src_tok as f64 - vox_src_tok as f64) / react_src_tok as f64) * 100.0
+        } else {
+            0.0
+        };
+
+        let react_emit_tok = count_emitted_ui_tokens(&react_out, ".tsx");
+        let svelte_emit_tok = count_emitted_ui_tokens(&svelte_out, ".svelte");
+        let emit_pct = if react_emit_tok > 0 {
+            ((react_emit_tok as f64 - svelte_emit_tok as f64) / react_emit_tok as f64) * 100.0
+        } else {
+            0.0
+        };
+
+        tot_vox_src += vox_src_tok;
+        tot_react_src += react_src_tok;
+        tot_svelte_emit += svelte_emit_tok;
+        tot_react_emit += react_emit_tok;
+
+        results.push(SyntaxKV11FixtureResult {
+            fixture_id: spec.id.to_string(),
+            vox_source_tokens: vox_src_tok,
+            react_tauri_source_tokens: react_src_tok,
+            source_savings_pct: (src_pct * 100.0).round() / 100.0,
+            svelte_emitted_tokens: svelte_emit_tok,
+            react_emitted_tokens: react_emit_tok,
+            emitted_savings_pct: (emit_pct * 100.0).round() / 100.0,
+        });
+    }
+
+    let agg_src = if tot_react_src > 0 {
+        ((tot_react_src as f64 - tot_vox_src as f64) / tot_react_src as f64) * 100.0
+    } else {
+        0.0
+    };
+    let agg_emit = if tot_react_emit > 0 {
+        ((tot_react_emit as f64 - tot_svelte_emit as f64) / tot_react_emit as f64) * 100.0
+    } else {
+        0.0
+    };
+
+    Ok(SyntaxKV11Report {
+        schema_version: 1,
+        fixtures: results,
+        aggregate_source_savings_pct: (agg_src * 100.0).round() / 100.0,
+        aggregate_emitted_savings_pct: (agg_emit * 100.0).round() / 100.0,
+    })
+}
+
+pub fn write_v11_baseline_json(path: &std::path::Path) -> Result<SyntaxKV11Report, String> {
+    let report = evaluate_v11_token_savings()?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let json = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
+    std::fs::write(path, format!("{json}\n")).map_err(|e| e.to_string())?;
+    Ok(report)
+}
+
 #[cfg(test)]
 mod semcov_wave14_tests {
     use super::*;
@@ -605,5 +1088,37 @@ fn run_both(xs: list[float]) {
         let module = vox_compiler::parser::parse(vox_compiler::lexer::lex(src)).expect("parse");
         let hir = vox_compiler::hir::lower_module(&module);
         assert_eq!(count_python_tier_calls(&hir), (2, 1));
+    }
+
+    #[test]
+    fn tok_01_v11_benchmark_achieves_source_and_emitted_savings() {
+        let report = evaluate_v11_token_savings().expect("evaluate_v11_token_savings");
+        assert_eq!(report.fixtures.len(), 5);
+        for f in &report.fixtures {
+            eprintln!(
+                "TOK-01 fixture={} vox_src={} react_src={} src_savings={:.2}% svelte_emit={} react_emit={} emit_savings={:.2}%",
+                f.fixture_id,
+                f.vox_source_tokens,
+                f.react_tauri_source_tokens,
+                f.source_savings_pct,
+                f.svelte_emitted_tokens,
+                f.react_emitted_tokens,
+                f.emitted_savings_pct
+            );
+        }
+        eprintln!(
+            "TOK-01 aggregate_source_savings_pct={:.2}% aggregate_emitted_savings_pct={:.2}%",
+            report.aggregate_source_savings_pct, report.aggregate_emitted_savings_pct
+        );
+        assert!(
+            report.aggregate_source_savings_pct >= 45.0,
+            "expected >=45% aggregate source token savings, got {:.2}%",
+            report.aggregate_source_savings_pct
+        );
+        assert!(
+            report.aggregate_emitted_savings_pct >= 55.0,
+            "expected >=55% aggregate emitted UI token savings, got {:.2}%",
+            report.aggregate_emitted_savings_pct
+        );
     }
 }

@@ -264,9 +264,11 @@ pub const LEXER_DECORATORS: &[&str] = &[
     "@place",
     "@loading",
     "@ai",
+    "@live",
+    "@cache",
 ];
 
-/// Every `@` decorator with a dedicated lexer `Token::At*` variant (56 — mirrors
+/// Every `@` decorator with a dedicated lexer `Token::At*` variant (58 — mirrors
 /// `vox_compiler::feature_matrix::DecoratorFeature::ALL`).
 pub const LEXER_AT_DECORATORS: &[&str] = &[
     "@component",
@@ -325,6 +327,8 @@ pub const LEXER_AT_DECORATORS: &[&str] = &[
     "@inference",
     "@training_step",
     "@distributed_train",
+    "@live",
+    "@cache",
 ];
 
 /// Keywords that are deprecated and will be removed in a future version.

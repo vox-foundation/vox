@@ -33,9 +33,13 @@ impl ResolvedFrom {
 #[must_use]
 pub fn resolved_from(spec: &ModelSpec) -> ResolvedFrom {
     match (&spec.provider_type, &spec.pricing_source) {
-        (ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::PopuliMesh, _) => {
-            ResolvedFrom::Local
-        }
+        (
+            ProviderType::Ollama
+            | ProviderType::VoxLocal
+            | ProviderType::OmlxLocal
+            | ProviderType::PopuliMesh,
+            _,
+        ) => ResolvedFrom::Local,
         (_, PricingSource::Bootstrap) => ResolvedFrom::Bootstrap,
         _ => ResolvedFrom::Catalog,
     }

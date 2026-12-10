@@ -214,24 +214,14 @@ impl ModelRegistry {
                 None => candidates.push(m),
             }
         }
-        let newest = super::family::newest_per_family(
+        let leaders = super::family::FamilyLeaderSet::from_specs(
             candidates.iter().chain(untagged_successors.iter()).copied(),
+            self,
         );
         let mut ranked: Vec<RankedModel> = Vec::new();
         for m in &candidates {
-            if super::family::is_superseded(m, &newest) {
-                let key = super::family::family_key(&m.id);
-                let by = candidates
-                    .iter()
-                    .chain(untagged_successors.iter())
-                    .find(|c| {
-                        super::family::family_key(&c.id) == key
-                            && c.capabilities
-                                .released_at
-                                .map(|at| (at, super::family::version_tuple(&c.id)))
-                                == newest.get(&key).cloned()
-                    })
-                    .map_or_else(String::new, |c| c.id.clone());
+            let health = super::family::endpoint_health_for_spec(m, self);
+            if let Some(by) = leaders.superseded_by(m, health) {
                 excluded.push((m.id.clone(), Exclusion::Superseded { by }));
             } else {
                 let mut parts = auto_score_parts(
@@ -243,6 +233,12 @@ impl ModelRegistry {
                     None,
                     scoreboard.get(&m.id),
                 );
+                let latest_delta =
+                    super::family::latest_endpoint_metrics_bonus(m, health, &leaders);
+                if latest_delta != 0.0 {
+                    parts.telemetry += latest_delta;
+                    parts.total += latest_delta;
+                }
                 let bandit_flag =
                     crate::orchestration_feature_flags::orchestration_feature_flags_cached()
                         .contextual_bandit_enabled();
@@ -318,6 +314,10 @@ impl ModelRegistry {
                     .released_at
                     .unwrap_or(0)
                     .cmp(&b.spec.capabilities.released_at.unwrap_or(0))
+            })
+            .then_with(|| {
+                super::family::version_tuple_for_spec(&a.spec)
+                    .cmp(&super::family::version_tuple_for_spec(&b.spec))
             })
             .then_with(|| b.spec.id.cmp(&a.spec.id))
     }

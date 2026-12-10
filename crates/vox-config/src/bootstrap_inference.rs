@@ -9,14 +9,13 @@
 /// OpenRouter dynamic auto-selection route.
 pub const OPENROUTER_AUTO: &str = "openrouter/auto";
 
-/// OpenRouter free-tier preference route (VIRTUAL registry id — NOT dispatchable to
-/// the OpenRouter API directly; resolve to concrete `:free` slugs before egress).
+/// OpenRouter free-tier router id (directly dispatchable to the OpenRouter API as a
+/// self-healing zero-cost router, and placed at the tail of `free_floor`).
 #[allow(dead_code)]
 pub const OPENROUTER_FREE: &str = "openrouter/free";
 
-/// guaranteeing $0), ordered most-capable-first — contract role `free_floor`.
-/// Unlike the virtual [`OPENROUTER_FREE`] route, these are real model ids the
-/// OpenRouter API accepts directly.
+/// Ordered zero-cost OpenRouter fallback floor — contract role `free_floor`.
+/// Concrete `:free` slugs first, followed by the self-healing `openrouter/free` tail.
 pub const OPENROUTER_FREE_FALLBACK_MODELS: &[&str] = crate::model_defaults::FREE_FLOOR;
 
 /// Research / planner / claim stages when no registry candidate exists — contract

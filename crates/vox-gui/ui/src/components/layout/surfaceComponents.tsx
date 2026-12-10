@@ -26,6 +26,7 @@ import { surfaceDecorators } from '../surfaces/decoratorRegistry';
 import { VoxGraphStatusPanel } from '../surfaces/VoxGraph/VoxGraphStatusPanel';
 import { Mercatus } from '../surfaces/Mercatus';
 import { ChatSurface } from '../surfaces/Chat/ChatSurface';
+import { EmbeddedSurfaceProvider } from '../dashboard/EmbeddedSurfaceContext';
 import type {
   ChatExecutionTask,
 } from '../surfaces/Chat/ChatExecutionRail';
@@ -235,6 +236,11 @@ export function childRenderer(props: SurfaceProps, viewKey: string): React.React
           onDiscardPlan={props.onDiscardPlan}
           activeSkillId={props.chatActiveSkillId}
           onExcludeSkill={props.onExcludeSkill}
+          renderDockableSurface={(dockViewKey) => (
+            <EmbeddedSurfaceProvider value={true}>
+              {childRenderer(props, dockViewKey)}
+            </EmbeddedSurfaceProvider>
+          )}
         />
       );
     default:

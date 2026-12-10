@@ -39,9 +39,9 @@ use run_body_helpers::{
     run_k_complexity_budget, run_manifest, run_mens_gate, run_operator_env_guard,
     run_query_all_guard, run_repo_guards, run_script_hygiene, run_secret_env_guard,
     run_secrets_contracts, run_secrets_cutover_audit, run_secrets_cutover_gates,
-    run_secrets_parity, run_source_token_budget, run_spoke_check, run_sql_surface_guard,
-    run_ssot_audit, run_ssot_drift, run_toestub_scoped_roots, run_toestub_self_apply,
-    run_turso_import_guard,
+    run_secrets_parity, run_source_token_budget, run_spoke_check, run_spoke_policy_guard,
+    run_sql_surface_guard, run_ssot_audit, run_ssot_drift, run_syntax_k_v11_check,
+    run_toestub_scoped_roots, run_toestub_self_apply, run_turso_import_guard,
 };
 
 use vox_cli_ci::retired_symbol_check;
@@ -641,11 +641,21 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
         CiCmd::NodePnpmSsotGuard => vox_cli_ci::node_pnpm_ssot_guard::run(&root),
         CiCmd::CacheKeyLint => vox_cli_ci::cache_key_lint::run(&root),
         CiCmd::GuiVisualReview { no_ai } => vox_cli_ci::gui_visual_review::run(&root, no_ai),
+        CiCmd::GuiVuvSync { check, write } => {
+            let count = vox_codegen::gui_vuv_sync::run_gui_vuv_sync(&root, write && !check)?;
+            println!("gui-vuv-sync OK ({count} surfaces)");
+            Ok(())
+        }
+        CiCmd::GuiTourParity {
+            check,
+            write_fingerprint,
+        } => vox_cli_ci::gui_tour_parity::run(&root, check, write_fingerprint),
         CiCmd::LineEndings { all, base, autofix } => {
             vox_cli_ci::line_endings::run(&root, all, base, autofix)
         }
         CiCmd::BomCheck => vox_cli_ci::line_endings::check_bom(&root),
         CiCmd::SpokeCheck => run_spoke_check(&root),
+        CiCmd::SpokePolicyGuard => run_spoke_policy_guard(&root),
         CiCmd::FreeBinary { target, apply } => vox_cli_ci::free_binary::run(&root, target, apply),
         CiCmd::ParseStatus { write } => parse_status::run(&root, write),
         CiCmd::MeshGate {
@@ -700,6 +710,7 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
         }
         CiCmd::GrammarDrift { emit } => run_grammar_drift(&root, emit),
         CiCmd::GrammarSsotParity => grammar_ssot_parity::run().await,
+        CiCmd::SyntaxKCheck { update } => run_syntax_k_v11_check(&root, update),
         CiCmd::PipelineParity => super::pipeline_parity::run(&root).await,
         CiCmd::KComplexityBudget {
             tolerance_percent,

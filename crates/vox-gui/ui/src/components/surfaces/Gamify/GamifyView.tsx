@@ -10,7 +10,8 @@ import { LeaderboardArenaPanel, type VerifiedLeaderboardEntry } from './Leaderbo
 import { GAMIFY_POLL_MS } from '../../../config/constants';
 import type { Toast } from '../../../types/tauri';
 import { useIsEmbeddedSurface } from '../../dashboard/EmbeddedSurfaceContext';
-import { RomanTooltip, RomanMedallion } from '../../ui/RomanTooltip';
+import { RomanTooltip } from '../../ui/RomanTooltip';
+import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
 import { Icon } from '../../ui/Icons';
 
 export type ViewId = string;
@@ -451,36 +452,16 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
 
   return (
     <section data-testid="gamify-view" className="space-y-1.5 text-text-primary">
-      {/* Observatory Domain Bas-Relief Frieze Header */}
-      <div
-        data-roman-frieze="true"
-        data-roman-frieze-relief="true"
-        data-frieze-domain="compute"
-        className="vox-roman-frieze-banner vox-animate-marble-sheen relative overflow-hidden rounded-xl border-2 border-[#C59B27] px-3 py-1.5 shadow-[0_6px_18px_rgba(28,20,12,0.18),inset_0_2px_0_rgba(255,255,255,0.92)]"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <RomanMedallion active size="sm">
-              <Icon.romanColumn className="size-3.5 text-[#FFF8E7]" />
-            </RomanMedallion>
-            <h2 className="font-display text-sm font-bold tracking-widest text-(--color-text-primary) uppercase">
-              {useLabel('gamification')}
-            </h2>
-            <span className="text-text-secondary font-bold" aria-hidden="true">·</span>
-            <span className="font-display text-xs font-bold tracking-wider text-text-primary uppercase">
-              Workspace Civilization &amp; Engineering Simulator
-            </span>
-            <span className="hidden rounded-full border border-[#785312] bg-linear-to-b from-[#F2D67B] via-[#D4AF37] to-[#9A741C] px-2.5 py-0.5 font-display text-[11px] font-bold text-[#1A1205] sm:inline-block shadow-sm">
-              7 Crate Districts · 48 Modules
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Single Clean Architrave Header Segmented Tabs (matching Concept Art Option A) */}
+      <RomanSurfaceHeader
+        domainTag="OBSERVATORY"
+        title={useLabel('gamification')}
+        headingLevel={2}
+        actions={
+          <div className="flex flex-wrap items-center gap-1.5">
             <div
               role="group"
               aria-label="Civilization sub-surfaces"
-              className="flex flex-wrap items-center rounded-lg border border-border-subtle bg-bg-elevated p-0.5"
+              className="flex flex-wrap items-center rounded-md border border-border-subtle bg-bg-elevated p-0.5"
             >
               <RomanTooltip
                 title="Workspace Map"
@@ -495,9 +476,9 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
                     setSubtab('urbs');
                     setSimMode('urbs');
                   }}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-serif text-[11px] font-semibold tracking-wide transition ${
+                  className={`flex items-center gap-1 rounded-md px-2 py-0.5 font-display text-[11px] font-semibold tracking-wide transition ${
                     subtab === 'urbs' && simMode === 'urbs'
-                      ? 'border border-(--color-accent-default) bg-bg-surface text-text-primary shadow-sm'
+                      ? 'border border-(--color-accent-default) bg-bg-surface text-text-primary shadow-2xs'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
@@ -519,14 +500,14 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
                     setSubtab('urbs');
                     setSimMode('river');
                   }}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-serif text-[11px] font-semibold tracking-wide transition ${
+                  className={`flex items-center gap-1 rounded-md px-2 py-0.5 font-display text-[11px] font-semibold tracking-wide transition ${
                     subtab === 'urbs' && simMode === 'river'
-                      ? 'border border-(--color-accent-default) bg-bg-surface text-text-primary shadow-sm'
+                      ? 'border border-(--color-accent-default) bg-bg-surface text-text-primary shadow-2xs'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
                   <Icon.aqueductArch className="size-3 shrink-0" />
-                  <span>Live River · Pipeline</span>
+                  <span>Live River</span>
                 </button>
               </RomanTooltip>
 
@@ -540,9 +521,9 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
                   data-testid="ludus-subtab-collegium"
                   aria-pressed={subtab === 'collegium'}
                   onClick={() => setSubtab('collegium')}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-serif text-[11px] font-semibold tracking-wide transition ${
+                  className={`flex items-center gap-1 rounded-md px-2 py-0.5 font-display text-[11px] font-semibold tracking-wide transition ${
                     subtab === 'collegium'
-                      ? 'border border-(--color-accent-default) bg-bg-surface text-text-primary shadow-sm'
+                      ? 'border border-(--color-accent-default) bg-bg-surface text-text-primary shadow-2xs'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
@@ -561,9 +542,9 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
                   data-testid="ludus-subtab-arena"
                   aria-pressed={subtab === 'arena'}
                   onClick={() => setSubtab('arena')}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-serif text-[11px] font-semibold tracking-wide transition ${
+                  className={`flex items-center gap-1 rounded-md px-2 py-0.5 font-display text-[11px] font-semibold tracking-wide transition ${
                     subtab === 'arena'
-                      ? 'border border-(--color-accent-default) bg-bg-surface text-text-primary shadow-sm'
+                      ? 'border border-(--color-accent-default) bg-bg-surface text-text-primary shadow-2xs'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
@@ -582,20 +563,20 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
                 type="button"
                 onClick={refresh}
                 disabled={loading}
-                className="rounded-md border border-border-subtle bg-bg-elevated px-2.5 py-1 font-mono text-[11px] text-text-secondary hover:border-border-strong hover:text-text-primary transition"
+                className="rounded-md border border-border-subtle bg-bg-elevated px-2.5 py-0.5 font-display text-[11px] font-semibold text-text-secondary hover:border-border-strong hover:text-text-primary transition"
               >
                 {loading ? 'Loading…' : 'Refresh'}
               </button>
             </RomanTooltip>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* Primary Simulator Sandbox Container */}
       {showUrbs && (
-        <div className="overflow-hidden rounded-2xl border-2 border-border-strong bg-bg-surface shadow-2xl">
+        <div className="overflow-hidden rounded-xl border border-border-strong bg-bg-surface shadow-lg">
           {simMode === 'urbs' ? (
-            <div className="h-[calc(100vh-208px)] min-h-[465px] max-h-[860px] w-full">
+            <div className="h-[calc(100vh-116px)] min-h-[440px] max-h-[920px] w-full">
               <LudusSandbox energy={profile?.energy ?? 0} maxEnergy={profile?.max_energy ?? 0} onNavigate={onNavigate} />
             </div>
           ) : (
@@ -606,10 +587,10 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
         </div>
       )}
 
-      {/* When on Workspace Map (subtab === 'urbs'), render Collegium sections inside a progressive-disclosure accordion */}
+      {/* When on Workspace Map (subtab === 'urbs'), render Collegium sections inside a progressive-disclosure strip */}
       {subtab === 'urbs' && (
         <div
-          className="vox-marble-tablet relative overflow-hidden rounded-xl border border-border-strong bg-bg-surface px-3 py-1 shadow-[0_4px_12px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.25)]"
+          className="relative overflow-hidden rounded-lg border border-border-subtle bg-bg-surface px-3 py-1 shadow-2xs"
         >
           <div className="flex items-center justify-between font-serif text-[11px] font-bold tracking-wide text-text-primary">
             <span className="inline-flex items-center gap-1.5">
@@ -620,7 +601,7 @@ export function GamifyView({ pushToast, onNavigate }: GamifyViewProps) {
             <button
               type="button"
               onClick={() => setSubtab('collegium')}
-              className="inline-flex items-center gap-1 rounded-md border border-border-strong bg-bg-elevated px-2.5 py-0.5 font-mono text-[11px] font-semibold text-text-primary hover:border-(--color-accent-default) transition-colors"
+              className="inline-flex items-center gap-1 rounded-md border border-border-strong bg-bg-elevated px-2.5 py-0.5 font-display text-[11px] font-semibold text-text-primary hover:border-(--color-accent-default) transition-colors"
             >
               <span>Open Arena &amp; Quests</span>
               <Icon.externalLink className="size-3 shrink-0" aria-hidden="true" />

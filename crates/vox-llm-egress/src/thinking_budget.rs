@@ -60,6 +60,9 @@ pub fn is_thinking_capable_model(model: &str, body: &serde_json::Value) -> bool 
     let lower = model.trim().to_ascii_lowercase();
     const THINKING_MARKERS: &[&str] = &[
         "-4-",
+        "-4.",
+        "carbon",
+        "neon",
         "3.8",
         "3.7",
         "3.5-flash",
@@ -194,10 +197,15 @@ mod tests {
     fn gemini_thinking_models_boost_short_max_tokens_and_preserve_large_caps() {
         for model in [
             "gemini-4-carbon",
+            "models/gemini-4-carbon",
+            "google-direct/gemini-4-carbon",
+            "gemini-4-neon",
+            "models/gemini-4-neon",
             "gemini-flash-latest",
             "gemini-pro-latest",
             "gemini-3.8-flash",
             "gemini-3.5-flash",
+            // Legacy 2.5 regression coverage for backward-compat dialect normalization
             "gemini-2.5-flash",
             "models/gemini-2.5-flash-thinking",
         ] {
@@ -277,7 +285,7 @@ mod tests {
     #[test]
     fn anthropic_thinking_budget_enforces_headroom_above_budget_tokens() {
         let mut under_budget = json!({
-            "model": "claude-3-7-sonnet-20250219",
+            "model": "claude-sonnet-5-5",
             "max_tokens": 1024,
             "thinking": {
                 "type": "enabled",
@@ -287,7 +295,7 @@ mod tests {
         apply_dialect_thinking_budget(
             ANTHROPIC_URL,
             "anthropic",
-            "claude-3-7-sonnet-20250219",
+            "claude-sonnet-5-5",
             &mut under_budget,
         );
         assert_eq!(under_budget["max_tokens"], json!(2560));
@@ -358,8 +366,14 @@ mod tests {
 
     #[test]
     fn openrouter_and_proxy_routes_enforce_reasoning_max_tokens_and_effort_headroom() {
-        // OpenRouter-routed Gemini 2.5/3.5 flash boosts short max_tokens (< 1024)
-        for model in ["google/gemini-2.5-flash", "google/gemini-3.5-flash"] {
+        // OpenRouter-routed Gemini 4 Carbon/Neon, 3.8/3.5 Flash, and legacy 2.5 boost short max_tokens (< 1024)
+        for model in [
+            "google/gemini-4-carbon",
+            "google/gemini-4-neon",
+            "google/gemini-3.8-flash",
+            "google/gemini-3.5-flash",
+            "google/gemini-2.5-flash",
+        ] {
             let mut body = json!({
                 "model": model,
                 "max_tokens": 128
@@ -374,13 +388,13 @@ mod tests {
 
         // Custom proxy URL with throttle_key == "google" also boosts Gemini thinking slugs
         let mut proxy_gemini = json!({
-            "model": "gemini-2.5-flash",
+            "model": "gemini-3.8-flash",
             "max_tokens": 100
         });
         apply_dialect_thinking_budget(
             CUSTOM_PROXY_URL,
             "google",
-            "gemini-2.5-flash",
+            "gemini-3.8-flash",
             &mut proxy_gemini,
         );
         assert_eq!(proxy_gemini["max_tokens"], json!(1124));
@@ -400,13 +414,13 @@ mod tests {
         assert_eq!(under_reasoning["max_tokens"], json!(2512));
 
         let mut missing_top_max = json!({
-            "model": "google/gemini-2.5-flash",
+            "model": "google/gemini-4-carbon",
             "reasoning": { "max_tokens": 1500 }
         });
         apply_dialect_thinking_budget(
             CUSTOM_PROXY_URL,
             "openrouter",
-            "google/gemini-2.5-flash",
+            "google/gemini-4-carbon",
             &mut missing_top_max,
         );
         assert_eq!(missing_top_max["max_tokens"], json!(2012));

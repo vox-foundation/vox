@@ -547,10 +547,7 @@ function RotaryArcDial({
   cliFlag?: string;
   onClick: () => void;
 }) {
-  const radius = 20;
-  const circumference = 2 * Math.PI * radius;
-  const arcSpan = circumference * 0.75;
-  const dashOffset = arcSpan * (1 - Math.max(0.1, Math.min(1, fraction)));
+  const fillPct = Math.round(Math.max(10, Math.min(100, fraction * 100)));
 
   return (
     <Tooltip content={`Click to cycle ${label} (${cliFlag ?? subLabel})`}>
@@ -558,44 +555,23 @@ function RotaryArcDial({
         type="button"
         onClick={onClick}
         title={`Click to step ${label} (${subLabel})`}
-        className="group flex flex-col items-center rounded-lg border border-border-subtle bg-overlay-subtle/50 px-1 py-1 transition-colors duration-200 hover:border-brass/60 hover:bg-bg-elevated active:scale-95"
+        className="group min-w-0 flex flex-col items-stretch gap-1 rounded-lg border border-border-subtle bg-overlay-subtle/50 px-2 py-1.5 text-left transition-colors duration-200 hover:border-brass/60 hover:bg-bg-elevated active:scale-95"
       >
-        <div className="relative flex items-center justify-center">
-          <svg width="48" height="48" viewBox="0 0 52 52" aria-hidden="true">
-            <circle
-              cx="26"
-              cy="26"
-              r={radius}
-              fill="none"
-              stroke="rgba(255,255,255,0.1)"
-              strokeWidth="4"
-              strokeDasharray={`${arcSpan} ${circumference}`}
-              strokeDashoffset="0"
-              strokeLinecap="round"
-              transform="rotate(135 26 26)"
-            />
-            <circle
-              cx="26"
-              cy="26"
-              r={radius}
-              fill="none"
-              stroke={accentColor}
-              strokeWidth="4"
-              strokeDasharray={`${arcSpan} ${circumference}`}
-              strokeDashoffset={dashOffset}
-              strokeLinecap="round"
-              transform="rotate(135 26 26)"
-              className="transition-[stroke-dashoffset] duration-300 ease-out"
-            />
-          </svg>
-          <span className="absolute font-mono text-[11px] font-semibold text-text-primary transition-colors group-hover:text-brass">
+        <div className="flex items-baseline justify-between gap-1 min-w-0">
+          <span className="font-sans text-[11px] font-medium text-text-secondary truncate">
+            {label}
+          </span>
+          <span className="font-mono text-[11px] font-bold text-text-primary shrink-0">
             {displayValue}
           </span>
         </div>
-        <span className="font-sans text-[11px] font-medium text-text-secondary leading-tight">
-          {label}
-        </span>
-        <span className="font-mono text-[11px] text-text-muted leading-tight">{subLabel}</span>
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-overlay-subtle border border-border-subtle/70">
+          <div
+            className="h-full rounded-full transition-[width] duration-300"
+            style={{ width: `${fillPct}%`, backgroundColor: accentColor }}
+          />
+        </div>
+        <span className="font-mono text-[10px] text-text-muted leading-tight truncate">{cliFlag ?? subLabel}</span>
       </button>
     </Tooltip>
   );
@@ -677,7 +653,7 @@ function MensRunReportsPanel({
             setRunDir('workspace');
             void loadReports('workspace');
           }}
-          className="rounded-md border border-brass/40 bg-brass/12 px-2.5 py-0.5 font-mono text-[11px] text-brass hover:bg-brass/20"
+          className="rounded-md border border-brass/40 bg-brass/12 px-2.5 py-0.5 font-display text-[11px] font-semibold text-brass hover:bg-brass/20"
         >
           Load Five-Domain Benchmark
         </button>
@@ -1605,46 +1581,20 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
 
   return (
     <div data-testid="mens-crucible-studio" className="@container/surface flex min-w-0 flex-col gap-1.5">
-      {/* =====================================================================
-          1. CLUSTERED COMMAND HEADER:
-             [CRUCIBLE MEDALLION + TITLE + SERIF MOTTO] | [HUB TRIO CLUSTER] | [BATCH LIFECYCLE CLUSTER]
-         ===================================================================== */}
       <div
-        data-roman-frieze="true"
-        data-roman-frieze-relief="true"
-        data-frieze-domain="compute"
-        className="vox-roman-frieze-banner vox-animate-marble-sheen relative flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brass/45 px-3 py-1.5 shadow-sm"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-bg-surface/92 px-3 py-1.5 shadow-2xs"
       >
-        <span className="vox-tick vox-tick-tl" />
-        <span className="vox-tick vox-tick-tr" />
-        <span className="pointer-events-none absolute top-0 left-0 h-2.5 w-2.5 rounded-tl-xl border-t-2 border-l-2 border-brass/80" />
-        <span className="pointer-events-none absolute top-0 right-0 h-2.5 w-2.5 rounded-tr-xl border-t-2 border-r-2 border-brass/80" />
-
-        {/* Left Cluster: Generated Medallion + Cinzel Title + EB Garamond Motto + Segmented Hub Trio */}
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <div className="relative flex items-center gap-1.5 pr-1.5 border-r border-border-subtle/70 shrink-0">
-            <img
-              src="/assets/mens-crucible-medallion.jpg"
-              alt="MENS Crucible Medallion"
-              className="size-5 rounded-full border border-brass/60 object-cover shadow-xs"
-            />
-            <div className="flex items-baseline gap-1">
-              <span className="hidden @4xl/surface:inline font-display text-[11px] tracking-[0.14em] uppercase text-text-muted">
-                COMPUTE ›
-              </span>
-              <h1 className="font-display text-xs font-semibold tracking-[0.12em] uppercase text-text-primary">
-                MENS CRUCIBLE
-              </h1>
-              <span className="hidden @6xl/surface:inline font-serif italic text-[11px] text-brass/85">
-                Cursus Honorum
-              </span>
-            </div>
+          <div className="flex items-center gap-1.5 pr-1.5 border-r border-border-subtle/70 shrink-0">
+            <Icon.spark className="size-3.5 text-brass shrink-0" aria-hidden="true" />
+            <h1 className="font-display text-xs font-semibold tracking-[0.12em] uppercase text-text-primary">
+              MENS Studio
+            </h1>
           </div>
 
-          {/* Clustered Hub I / II / III Selector Pill Group */}
           <div
             data-testid="mens-hub-selector-cluster"
-            className="inline-flex flex-wrap items-center rounded-lg border border-border-subtle bg-bg-elevated p-0.5 gap-0.5 font-mono text-[11px]"
+            className="inline-flex flex-wrap items-center rounded-md border border-border-subtle bg-bg-elevated p-0.5 gap-0.5 font-display text-[11px]"
           >
             <Tooltip content="Cycle Hub I Retrieval Embedder (Qwen3-Embedding-0.6B vs BGE-M3)">
               <button
@@ -1679,7 +1629,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                 }}
                 className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-text-secondary transition hover:bg-overlay-subtle hover:text-brass"
               >
-                <Cpu className="size-2.5 text-brass" />
+                <Cpu className="size-2.5 shrink-0 text-brass" />
                 <span>II: Qwen3-{selectedRung}</span>
               </button>
             </Tooltip>
@@ -1696,7 +1646,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                 }}
                 className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-text-secondary transition hover:bg-overlay-subtle hover:text-text-primary"
               >
-                <HardDrive className="size-2.5 text-brass" />
+                <HardDrive className="size-2.5 shrink-0 text-brass" />
                 <span>
                   {computeTarget === 'local'
                     ? 'III: 4080S·16G'
@@ -1729,7 +1679,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                 onClick={handleUpdateAllFromMaster}
                 className="inline-flex items-center gap-1 rounded-md border border-brass/35 bg-brass/12 px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider text-brass transition hover:bg-brass/25"
               >
-                <RefreshCw className="size-2.5" />
+                <RefreshCw className="size-2.5 shrink-0" />
                 <span>Update Master</span>
               </button>
             </Tooltip>
@@ -1741,7 +1691,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                 onClick={handleStartAfkSeries}
                 className="inline-flex items-center gap-1 rounded-md border border-brass/60 bg-brass/22 px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary transition hover:bg-brass/35"
               >
-                <Moon className="size-2.5 text-brass" />
+                <Moon className="size-2.5 shrink-0 text-brass" />
                 <span>Train Missing (AFK)</span>
               </button>
             </Tooltip>
@@ -1752,9 +1702,9 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                 data-testid="mens-pause-resume-afk-btn"
                 aria-label={afkSeriesActive ? 'Pause AFK Series' : 'Resume AFK Series'}
                 onClick={handleTogglePauseAfk}
-                className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 font-mono text-[11px] text-text-secondary transition hover:border-brass/45 hover:text-brass"
+                className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-overlay-subtle px-1.5 py-0.5 font-display text-[11px] font-medium text-text-secondary transition hover:border-brass/45 hover:text-brass"
               >
-                {afkSeriesActive ? <Pause className="size-2.5 text-brass" /> : <Play className="size-2.5 text-(--color-status-pass)" />}
+                {afkSeriesActive ? <Pause className="size-2.5 shrink-0 text-brass" /> : <Play className="size-2.5 shrink-0 text-(--color-status-pass)" />}
                 <span>{afkSeriesActive ? 'Pause' : 'Resume'}</span>
               </button>
             </Tooltip>
@@ -1769,7 +1719,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                 ? 'Show Hugging Face Hub Contribution & Auto-Sync Bar'
                 : 'Hide Hugging Face Hub Contribution & Warning Bar'
             }
-            className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-overlay-subtle px-1.5 py-1 font-mono text-[11px] text-text-muted transition hover:border-brass/40 hover:text-text-secondary"
+            className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-overlay-subtle px-1.5 py-1 font-display text-[11px] text-text-muted transition hover:border-brass/40 hover:text-text-secondary"
           >
             {hideHubContrib ? (
               <>
@@ -1891,7 +1841,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                   className="inline-flex items-center gap-0.5 rounded-md border border-brass/40 bg-brass/15 px-1.5 py-0.5 text-[11px] text-brass underline decoration-dotted hover:bg-brass/25"
                 >
                   <span>Settings → Keys &amp; Secrets</span>
-                  <ExternalLink className="size-2.5" />
+                  <ExternalLink className="size-2.5 shrink-0" />
                 </button>
               </div>
             ) : (
@@ -1929,7 +1879,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
               onClick={handleUploadImprovedTrain}
               className="inline-flex items-center gap-0.5 rounded-md border border-brass/40 bg-brass/15 px-1.5 py-0.5 text-[11px] text-brass hover:bg-brass/25"
             >
-              <Upload className="size-2.5" />
+              <Upload className="size-2.5 shrink-0" />
               <span>Upload Train</span>
             </button>
           </div>
@@ -1989,18 +1939,18 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                         cause: 'backend-ok',
                       });
                     }}
-                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[11px] text-text-secondary transition hover:bg-overlay-subtle hover:text-brass"
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-display text-[11px] text-text-secondary transition hover:bg-overlay-subtle hover:text-brass"
                   >
-                    <Sparkles className="size-2.5 text-brass" />
+                    <Sparkles className="size-2.5 shrink-0 text-brass" />
                     <span>Kiln Tree ({activeSpoke.id})</span>
                   </button>
                   <button
                     type="button"
                     data-testid="mens-add-spoke-btn"
                     onClick={() => setShowAddSpokeModal(!showAddSpokeModal)}
-                    className="inline-flex items-center gap-0.5 rounded-md bg-brass/18 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-brass transition hover:bg-brass/28"
+                    className="inline-flex items-center gap-0.5 rounded-md bg-brass/18 px-1.5 py-0.5 font-display text-[11px] font-semibold text-brass transition hover:bg-brass/28"
                   >
-                    <Plus className="size-2.5" />
+                    <Plus className="size-2.5 shrink-0" />
                     <span>Define Spoke</span>
                   </button>
                 </div>
@@ -2119,7 +2069,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                     type="button"
                     data-testid="mens-confirm-add-spoke-btn"
                     onClick={handleAddCustomSpoke}
-                    className="rounded-md border border-brass/50 bg-brass/20 px-2.5 py-0.5 font-mono text-[11px] text-brass hover:bg-brass/30"
+                    className="rounded-md border border-brass/50 bg-brass/20 px-2.5 py-0.5 font-display text-[11px] font-medium text-brass hover:bg-brass/30"
                   >
                     + Add Spoke to Matrix
                   </button>
@@ -2250,17 +2200,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
         </Glass>
 
         {/* RIGHT 4 COLS: INSPECTOR — HARDWARE PRESETS, ROTARY DIALS, VRAM BUDGET, STAIRCASE & CELL QUICK-ACTIONS */}
-        <Glass size="sm" className="relative min-w-0 @3xl/surface:col-span-5 @5xl/surface:col-span-4 p-2.5 flex flex-col justify-between gap-1.5 border-brass/40 overflow-hidden">
-          <img
-            src="/assets/mens-crucible-medallion.jpg"
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none select-none absolute -right-10 -bottom-10 size-44 opacity-[0.05] rounded-full object-cover"
-          />
-          <span className="pointer-events-none absolute top-0 left-0 h-3 w-3 rounded-tl-xl border-t-2 border-l-2 border-brass/80" />
-          <span className="pointer-events-none absolute top-0 right-0 h-3 w-3 rounded-tr-xl border-t-2 border-r-2 border-brass/80" />
-          <span className="pointer-events-none absolute bottom-0 left-0 h-3 w-3 rounded-bl-xl border-b-2 border-l-2 border-brass/80" />
-          <span className="pointer-events-none absolute bottom-0 right-0 h-3 w-3 rounded-br-xl border-b-2 border-r-2 border-brass/80" />
+        <Glass size="sm" className="relative min-w-0 @3xl/surface:col-span-5 @5xl/surface:col-span-4 p-2.5 flex flex-col justify-between gap-1.5 border-border-subtle overflow-hidden">
 
           <div className="relative z-10">
             <div className="flex flex-wrap items-center justify-between gap-1 border-b border-border-subtle pb-1">
@@ -2276,7 +2216,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
               {/* Hardware Profile Quick-Preset Cluster */}
               <div
                 data-testid="mens-hw-preset-cluster"
-                className="inline-flex items-center rounded-md border border-border-subtle bg-black/40 p-0.5 font-mono text-[11px] shrink-0"
+                className="inline-flex items-center rounded-md border border-border-subtle bg-black/40 p-0.5 font-display text-[11px] shrink-0"
               >
                 {(
                   [
@@ -2466,7 +2406,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
             {/* Selected Cell Convenience Quick-Action Bar (Train / Eval Gate / Serve :8089 / Rollback) */}
             <div
               data-testid="mens-cell-quick-actions"
-              className="mt-1.5 pt-1.5 border-t border-border-subtle grid grid-cols-2 gap-1 @sm/surface:grid-cols-4 font-mono text-[11px]"
+              className="mt-1.5 pt-1.5 border-t border-border-subtle grid grid-cols-2 gap-1 @sm/surface:grid-cols-4 font-display text-[11px]"
             >
               <Tooltip content={`Train Qwen3-${selectedRung} × ${activeSpoke.id} immediately`}>
                 <button
@@ -2475,7 +2415,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                   onClick={handleTrainSelectedCellNow}
                   className="inline-flex items-center justify-center gap-0.5 rounded-md border border-brass/50 bg-brass/18 px-1 py-1 text-brass font-semibold transition hover:bg-brass/28"
                 >
-                  <Zap className="size-2.5" />
+                  <Zap className="size-2.5 shrink-0" />
                   <span>Train Cell</span>
                 </button>
               </Tooltip>
@@ -2487,7 +2427,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                   onClick={handleEvalSelectedCellGate}
                   className="inline-flex items-center justify-center gap-0.5 rounded-md border border-(--color-status-pass)/45 bg-(--color-status-pass)/14 px-1 py-1 text-(--color-status-pass) font-semibold transition hover:bg-(--color-status-pass)/24"
                 >
-                  <FlaskConical className="size-2.5" />
+                  <FlaskConical className="size-2.5 shrink-0" />
                   <span>Eval Gate</span>
                 </button>
               </Tooltip>
@@ -2497,9 +2437,9 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                   type="button"
                   data-testid="mens-cell-hot-swap-serve-btn"
                   onClick={handleHotSwapServeCell}
-                  className="inline-flex items-center justify-center gap-0.5 rounded-md border border-border-subtle bg-overlay-subtle px-1 py-1 text-text-primary transition hover:border-brass/45 hover:text-brass"
+                  className="min-w-0 inline-flex items-center justify-center gap-0.5 rounded-md border border-border-subtle bg-overlay-subtle px-1 py-1 text-text-primary transition hover:border-brass/45 hover:text-text-primary"
                 >
-                  <Rocket className="size-2.5 text-brass" />
+                  <Rocket className="size-2.5 shrink-0 text-brass" />
                   <span>Serve</span>
                 </button>
               </Tooltip>
@@ -2511,7 +2451,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                   onClick={handleRollbackSelectedCell}
                   className="inline-flex items-center justify-center gap-0.5 rounded-md border border-border-subtle bg-overlay-subtle px-1 py-1 text-text-secondary transition hover:border-brass/45 hover:text-text-primary"
                 >
-                  <RotateCcw className="size-2.5" />
+                  <RotateCcw className="size-2.5 shrink-0" />
                   <span>Rollback</span>
                 </button>
               </Tooltip>
@@ -2581,7 +2521,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
 
           {/* Clustered Trace Channel Toggles (with live telemetry values inside) & Time Window Selector */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <div className="inline-flex flex-wrap items-center rounded-lg border border-border-subtle bg-black/40 p-0.5 gap-0.5 font-mono text-[11px]">
+            <div className="inline-flex flex-wrap items-center rounded-lg border border-border-subtle bg-black/40 p-0.5 gap-0.5 font-display text-[11px]">
               {[
                 {
                   key: 'gpu',
@@ -2635,7 +2575,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
               })}
             </div>
 
-            <div className="inline-flex flex-wrap rounded-lg border border-border-subtle bg-black/40 p-0.5 font-mono text-[11px]">
+            <div className="inline-flex flex-wrap rounded-lg border border-border-subtle bg-black/40 p-0.5 font-display text-[11px]">
               {(['60s', '5m', '15m', 'Full Run'] as const).map((w) => (
                 <button
                   key={w}
@@ -2859,7 +2799,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
          ===================================================================== */}
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <div className="inline-flex flex-wrap rounded-lg border border-border-subtle bg-overlay-subtle p-0.5 font-mono text-[11px]">
+          <div className="inline-flex flex-wrap rounded-lg border border-border-subtle bg-overlay-subtle p-0.5 font-display text-[11px]">
             <button
               type="button"
               onClick={() => setLowerDrawerTab('scorecards')}

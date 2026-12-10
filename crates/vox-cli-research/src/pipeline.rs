@@ -415,6 +415,75 @@ pub fn format_check_for_llm_json(source: &str, file: &Path) -> String {
     serde_json::to_string_pretty(&env).unwrap_or_default()
 }
 
+fn line_col_to_byte(source: &str, target_line: usize, target_col: usize) -> usize {
+    let tl = target_line.max(1);
+    let tc = target_col.max(1);
+    let mut line = 1usize;
+    let mut col = 1usize;
+    for (idx, ch) in source.char_indices() {
+        if line > tl || (line == tl && col >= tc) {
+            return idx;
+        }
+        if ch == '\n' {
+            line += 1;
+            col = 1;
+        } else {
+            col += 1;
+        }
+    }
+    source.len()
+}
+
+/// Compact single-line `--for-llm` diagnostics carrying error code, byte span,
+/// message, and machine replacement (`TOK-03`: `<= 80%` tokens vs full dumps).
+#[must_use]
+pub fn format_check_for_llm_compact(source: &str, file: &Path) -> (String, usize, usize) {
+    let file_path = file.to_string_lossy();
+    let diagnostics = vox_compiler::pipeline::check_file(source, &file_path);
+    let mut error_count = 0usize;
+    let mut warning_count = 0usize;
+    let mut lines = Vec::new();
+
+    for d in &diagnostics {
+        let sev = match d.severity {
+            TypeckSeverity::Error => {
+                error_count += 1;
+                "error"
+            }
+            TypeckSeverity::Warning => {
+                warning_count += 1;
+                "warn"
+            }
+        };
+        let code = if d.error_code.is_empty() {
+            "vox/check"
+        } else {
+            d.error_code.as_str()
+        };
+        let msg = d.message.replace(['\r', '\n'], " ");
+        let replace = d
+            .suggested_fixes
+            .first()
+            .map(|f| f.replacement.replace(['\r', '\n'], "\\n"))
+            .or_else(|| {
+                d.correction_hints
+                    .first()
+                    .map(|s| s.replace(['\r', '\n'], " "))
+            })
+            .unwrap_or_else(|| "-".to_string());
+        let start_byte = line_col_to_byte(source, d.span.start_line, d.span.start_col);
+        let end_byte = line_col_to_byte(source, d.span.end_line, d.span.end_col).max(start_byte);
+        lines.push(format!(
+            "[{code}] {file_path}:{start_byte}..{end_byte} {sev} {msg} | replace={replace}"
+        ));
+    }
+
+    lines.push(format!(
+        "# summary errors={error_count} warnings={warning_count}"
+    ));
+    (lines.join("\n"), error_count, warning_count)
+}
+
 /// True when the user passed the root `--json` flag —
 /// `apply_global_opts` / `run_vox_cli_from_parsed` set
 /// `VOX_CLI_GLOBAL_JSON=1` before command dispatch.

@@ -9,9 +9,12 @@ on:
       - 'crates/vox-doc-pipeline/**'
       - 'crates/vox-diagram/**'
       - 'crates/vox-gui/ui/src/**'
+      - 'crates/vox-gui/ui/public/assets/romanesque/**'
+      - 'crates/vox-gui/ui/tokens/**'
       - 'crates/vox-gui/vox_src/**'
       - 'crates/vox-gui/ui/e2e/review/frontpage-tour-capture.spec.ts'
       - 'contracts/gui/**'
+      - 'contracts/frontend/surface-ownership.v1.yaml'
       - 'examples/**'
       - '.github/workflows/docs-deploy.yml'
       # 20-09: repo Markdown mounted at /repo/<route>/ (contracts/documentation/site-mounted-repo-docs.v1.json)
@@ -42,6 +45,10 @@ on:
     inputs:
       simulate_failure:
         description: "Fail build-docs deliberately to test escalation"
+        type: boolean
+        default: false
+      refresh_axis_tour:
+        description: "Regenerate VoxAxis auto-tour captures on workflow_dispatch if BLAKE3 parity drifted"
         type: boolean
         default: false
 
@@ -92,48 +99,30 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Build Docs Pipeline
-        run: cargo build -p vox-doc-pipeline --profile ci
+      - name: Build Docs Pipeline & CLI
+        run: cargo build -p vox-doc-pipeline -p vox-cli --profile ci
 
       - name: Run Docs Pipeline (extract + validate SUMMARY)
-        run: cargo run -p vox-doc-pipeline
+        run: ./target/ci/vox-doc-pipeline
         env:
           SOURCE_DATE_EPOCH: ${{ github.event.head_commit.timestamp }}
 
       - name: Pre-render VoxDiagram fences
-        run: cargo run -p vox-doc-pipeline -- --render-diagrams
-
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 11
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          package-manager-cache: false
+        run: ./target/ci/vox-doc-pipeline --render-diagrams
 
       - name: Install docs-astro deps
         working-directory: docs-astro
         run: pnpm install --frozen-lockfile
 
-      - name: Verify VoxAxis Auto-Tour & CV Before/After Manifest Parity
+      - name: Optional workflow_dispatch VoxAxis Auto-Tour Refresh
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_axis_tour == true }}
         run: |
-          node -e '
-            const fs = require("node:fs");
-            const m = JSON.parse(fs.readFileSync("docs-astro/src/data/tour-manifest.v1.json", "utf8"));
-            const c = JSON.parse(fs.readFileSync("docs-astro/src/data/cv-before-after.v1.json", "utf8"));
-            if (!m.gui_source_sha256 || m.surface_registry_total < 33) throw new Error("Invalid tour-manifest.v1.json");
-            if (c.stage1_digest_tokens > 250) throw new Error("CV Stage-1 digest exceeds 250-token budget");
-            for (const slug of [...m.tour_slides, "cv-flywheel-before", "cv-flywheel-after"]) {
-              for (const theme of ["light", "dark"]) {
-                for (const w of [1280, 2560]) {
-                  const p = `docs/src/assets/axis/hd/${slug}-${theme}-${w}.webp`;
-                  if (!fs.existsSync(p)) throw new Error(`Missing auto-tour capture: ${p}`);
-                }
-              }
-            }
-            console.log(`Auto-tour manifest OK: sha256=${m.gui_source_sha256.slice(0, 12)}, slides=${m.tour_slides.length}`);
-          '
+          pnpm --dir crates/vox-gui/ui install --frozen-lockfile
+          pnpm --dir crates/vox-gui/ui exec playwright install chromium --with-deps
+          ./target/ci/vox run scripts/docs/refresh-axis-tour.vox -- --if-needed
+
+      - name: Verify Fail-Closed VoxAxis Auto-Tour & CV Before/After Manifest Parity
+        run: ./target/ci/vox ci gui-tour-parity --check
 
       - name: Build Starlight
         working-directory: docs-astro
@@ -251,12 +240,12 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install Playwright Chromium
         working-directory: docs-astro
-        run: npx playwright install chromium --with-deps
+        run: pnpm exec playwright install chromium --with-deps
       - name: Wait for CF Pages propagation
         run: sleep 30
       - name: Run smoke test
         working-directory: docs-astro
-        run: npx playwright test tests/smoke.spec.ts
+        run: pnpm exec playwright test tests/smoke.spec.ts
         env:
           BASE_URL: https://voxlang.org
 
