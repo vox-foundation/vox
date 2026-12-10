@@ -2039,7 +2039,7 @@ export function Loquela({
                       setCvMaxPasses(null);
                       syncSessionPosture({ cv_max_passes: null });
                     }}
-                    className="rounded px-1 text-[10px] font-mono text-text-muted hover:text-brass"
+                    className="rounded px-1 text-[11px] font-mono text-text-muted hover:text-brass"
                   >
                     Auto
                   </button>

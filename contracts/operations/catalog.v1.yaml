@@ -3697,6 +3697,87 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
+- id: auth.logout
+  title: Auth Logout
+  description: CLI operation `vox auth logout`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - auth
+    - logout
+    status: active
+    latin_ns: ars
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: auth.status
+  title: Auth Status
+  description: CLI operation `vox auth status`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - auth
+    - status
+    status: active
+    latin_ns: ars
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: auth.switch
+  title: Auth Switch
+  description: CLI operation `vox auth switch`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - auth
+    - switch
+    status: active
+    latin_ns: ars
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: auth.trust
   title: Auth Trust
   description: CLI operation `vox auth trust`
@@ -7635,6 +7716,33 @@ operations:
     path:
     - ci
     - gui-surface-registry
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: ci.gui-tour-parity
+  title: Ci Gui-tour-parity
+  description: CLI operation `vox ci gui-tour-parity`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - gui-tour-parity
     status: active
     latin_ns: ci
     handler_rust: null
@@ -35750,6 +35858,145 @@ operations:
     feature_gate: null
     catalog_group: null
     ref_cli_required: true
+    reachability_required: null
+- id: telemetry.account
+  title: Telemetry Account
+  description: CLI operation `vox telemetry account`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - telemetry
+    - account
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: telemetry.account.opt-in
+  title: Telemetry Account Opt-in
+  description: CLI operation `vox telemetry account opt-in`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - telemetry
+    - account
+    - opt-in
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: telemetry.account.opt-out
+  title: Telemetry Account Opt-out
+  description: CLI operation `vox telemetry account opt-out`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - telemetry
+    - account
+    - opt-out
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: telemetry.account.rotate-id
+  title: Telemetry Account Rotate-id
+  description: CLI operation `vox telemetry account rotate-id`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - telemetry
+    - account
+    - rotate-id
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: telemetry.account.status
+  title: Telemetry Account Status
+  description: CLI operation `vox telemetry account status`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - telemetry
+    - account
+    - status
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
     reachability_required: null
 - id: telemetry.consent
   title: Telemetry Consent

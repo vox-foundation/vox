@@ -5353,6 +5353,42 @@
       "curated": true
     },
     {
+      "capability_id": "cli.auth.logout",
+      "cli_path": [
+        "auth",
+        "logout"
+      ],
+      "implicit": false,
+      "title": "Auth Logout",
+      "description_model": "CLI operation `vox auth logout`",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.auth.status",
+      "cli_path": [
+        "auth",
+        "status"
+      ],
+      "implicit": false,
+      "title": "Auth Status",
+      "description_model": "CLI operation `vox auth status`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.auth.switch",
+      "cli_path": [
+        "auth",
+        "switch"
+      ],
+      "implicit": false,
+      "title": "Auth Switch",
+      "description_model": "CLI operation `vox auth switch`",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
       "capability_id": "cli.auth.trust",
       "cli_path": [
         "auth",
@@ -6597,6 +6633,18 @@
       "implicit": false,
       "title": "Ci Gui-surface-registry",
       "description_model": "CLI operation `vox ci gui-surface-registry`",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.ci.gui-tour-parity",
+      "cli_path": [
+        "ci",
+        "gui-tour-parity"
+      ],
+      "implicit": false,
+      "title": "Ci Gui-tour-parity",
+      "description_model": "CLI operation `vox ci gui-tour-parity`",
       "side_effect_class": "writes_files",
       "curated": true
     },
@@ -16418,6 +16466,70 @@
       "implicit": false,
       "title": "Telemetry",
       "description_model": "CLI operation `vox telemetry`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.telemetry.account",
+      "cli_path": [
+        "telemetry",
+        "account"
+      ],
+      "implicit": false,
+      "title": "Telemetry Account",
+      "description_model": "CLI operation `vox telemetry account`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.telemetry.account.opt-in",
+      "cli_path": [
+        "telemetry",
+        "account",
+        "opt-in"
+      ],
+      "implicit": false,
+      "title": "Telemetry Account Opt-in",
+      "description_model": "CLI operation `vox telemetry account opt-in`",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.telemetry.account.opt-out",
+      "cli_path": [
+        "telemetry",
+        "account",
+        "opt-out"
+      ],
+      "implicit": false,
+      "title": "Telemetry Account Opt-out",
+      "description_model": "CLI operation `vox telemetry account opt-out`",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.telemetry.account.rotate-id",
+      "cli_path": [
+        "telemetry",
+        "account",
+        "rotate-id"
+      ],
+      "implicit": false,
+      "title": "Telemetry Account Rotate-id",
+      "description_model": "CLI operation `vox telemetry account rotate-id`",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.telemetry.account.status",
+      "cli_path": [
+        "telemetry",
+        "account",
+        "status"
+      ],
+      "implicit": false,
+      "title": "Telemetry Account Status",
+      "description_model": "CLI operation `vox telemetry account status`",
+      "side_effect_class": "read_only",
       "curated": true
     },
     {

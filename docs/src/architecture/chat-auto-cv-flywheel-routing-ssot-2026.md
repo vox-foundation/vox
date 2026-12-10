@@ -121,7 +121,7 @@ Only executes when Stage 0 and Stage 1 are clean (zero deterministic DOM/Axe/RGB
 
 - **Turn Event Contract (`contracts/gui/turn-event-kinds.v1.json`):** Add `cv_flywheel_pass` and `cv_flywheel_verdict` events carrying `pass_number`, `max_passes`, `stage_reached` (`vuv | dom | vlm`), `model_id`, `cache_hit`, `visual_before_score`, `visual_after_score`, `psnr_db`, `defects_repaired`, and artifact-relative `before_png`/`after_png` paths.
 - **Chat Surface Component (`<ChatCvFlywheelReceipt>`):** Renders inside `ChatTurnEventRow.tsx` and `ChatExecutionRail.tsx` as a compact collapsible Roman tablet showing pass progression (`Pass 1 -> 2`), a Before/After interactive wipe slider for visual inspection, and two direct operator actions: `+1 CV Pass` (runs one escalated `genius` pass on demand) and `Promote Baseline` (commits verified After frame + DOM metrics).
-- **MENS `TRACE-04` Integration:** Whenever Stage 1 or Stage 2 detects a visual defect in Pass 1 that the agent resolves in Pass 2 (proven by `visualDelta > 0` and Stage 1 defect count dropping to `0`), the turn emits a `vox.trace_event.v1` `label` event pairing `(Pass 1 flawed code, Stage 1/2 repair directive) -> (Pass 2 verified code)` for `vox-lang` / `harness` DPO curation (admitted only under `v9.8` `HeldoutFirewall` + oracle verification).
+- **MENS `TRACE-04` Integration:** Whenever Stage 1 or Stage 2 detects a visual defect in Pass 1 that the agent resolves in Pass 2 (proven by `visualDelta > 0` and Stage 1 defect count dropping to `0`), the turn emits a `vox.trace_event.v1` `label` event pairing `(Pass 1 flawed code, Stage 1/2 repair directive) -> (Pass 2 verified code)` for `vox_lang` / `harness` DPO curation (admitted only under `v9.8` `HeldoutFirewall` + oracle verification).
 
 ---
 

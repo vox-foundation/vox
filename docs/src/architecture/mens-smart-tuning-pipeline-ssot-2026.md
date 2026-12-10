@@ -59,7 +59,7 @@ $$
 
 ### 2.3 Reference-Anchored Preference Optimization (`--dpo-beta`)
 
-Unanchored ORPO (`log(p_w / (1 - p_w)) - log(p_l / (1 - p_l))`) penalizes tokens shared between `chosen` and `rejected` because `rejected` is an on-policy sample from the model's own high-probability syntax prior. When `--dpo-beta > 0.0` alongside `--orpo-lambda > 0.0`, `crates/vox-plugin-mens-candle-core/src/candle_qlora_train/training_loop/orpo.rs` replaces the reference-free odds ratio with Reference-Anchored RPO (`SFT + KL + DPO`):
+Unanchored ORPO (`log(p_w / (1 - p_w)) - log(p_l / (1 - p_l))`) penalizes tokens shared between `chosen` and `rejected` because `rejected` is an on-policy sample from the model's own high-probability syntax prior. When `--dpo-beta > 0.0` alongside `--orpo-lambda > 0.0`, the planned `v11.5` ORPO trainer (`training_loop::orpo`) replaces the reference-free odds ratio with Reference-Anchored RPO (`SFT + KL + DPO`):
 
 $$
 \mathcal{L}_{\text{RPO}} = \mathcal{L}_{\text{SFT+KL}}(y_w) - \lambda_{\text{ORPO}} \log \sigma\!\left(\beta_{\text{DPO}} \left[\left(\log \pi_\theta(y_w) - \log \pi_{\text{ref}}(y_w)\right) - \left(\log \pi_\theta(y_l) - \log \pi_{\text{ref}}(y_l)\right)\right]\right)
@@ -82,7 +82,7 @@ Key invariants enforced in `orpo.rs`:
 
 ### 3.2 Post-`</think>` Line-LCS Diff Spans (`--diff-focus-weight`)
 
-In `crates/vox-ml-cli/src/commands/corpus/rust_spoke_mix.rs` (`vox-ml-cli mens corpus build-rust-spoke-mix`), passing `--diff-focus-weight <W>` (`W >= 1.0`) computes `syntax_spans` for any RFT row carrying both `response` (`chosen`) and `rejected`:
+In the planned `v11.5` `vox-ml-cli` corpus builder (`vox-ml-cli mens corpus build-rust-spoke-mix`), passing `--diff-focus-weight <W>` (`W >= 1.0`) computes `syntax_spans` for any RFT row carrying both `response` (`chosen`) and `rejected`:
 
 1. Any leading `<think>...</think>` reasoning block in `chosen` and `rejected` is excluded from diff boosting (`weight = 1.0`), preserving natural chain-of-thought entropy without false-matching `<think>` string literals inside code.
 2. Within the post-`</think>` assistant payload, markdown fence delimiters (` ``` `), blank lines, and pure-deletion positions (`CX-10`) remain at `1.0`.
@@ -100,7 +100,7 @@ To turn near-miss stochastic samples that fail `rustc` compilation into on-polic
 
 ### 4.2 Post-Loop One-Turn `--compiler-repair` in `distill-rust-rft`
 
-In `crates/vox-ml-cli/src/commands/corpus/distill_rust_rft.rs`, `--compiler-repair` (automatically disabled when `--anchors-only` is active):
+In the planned `v11.5` `distill-rust-rft` CLI subcommand, `--compiler-repair` (automatically disabled when `--anchors-only` is active):
 
 1. Runs all `attempts` single-turn samples first; if all `attempts` fail and at least one failed parsing or `rustc` compilation (with `user_prompt` + `signature` clean under `HeldoutFirewall`), triggers one post-loop repair turn without consuming a stochastic 1-turn slot.
 2. Strips `#[cfg(test)]` modules and semicolon items (`#[cfg(test)]\nuse super::*;`), bare top-level `#[test]` functions (including multi-attribute stacks and char/raw-string brace literals), and `///` doctests via `strip_cfg_test_and_doctests`.

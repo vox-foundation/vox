@@ -134,7 +134,7 @@ falling back to CUDA.
 
 ## Apple Silicon `oMLX` Serving, 1-GPU Mutual Exclusion & Spoke Governance (`v11.0`)
 
-On Apple Silicon, Vox supports **`ProviderType::OmlxLocal`** (`http://127.0.0.1:8000/v1`, configured via Clavis `VOX_OMLX_BASE_URL` and `VOX_OMLX_API_KEY`) for prefix-KV-cached multi-LoRA serving (`vox-lang`, `harness`, `vox-arch`, `oratio`), local `TaskCategory::Visus` VLM checks, and `/v1/embeddings` + `/v1/rerank`:
+On Apple Silicon, Vox supports **`ProviderType::OmlxLocal`** (`http://127.0.0.1:8000/v1`, configured via Clavis `VOX_OMLX_BASE_URL` and `VOX_OMLX_API_KEY`) for prefix-KV-cached multi-LoRA serving (the `vox_lang` language, `harness`, `vox_arch` workspace Rust, and `oratio` spokes), local `TaskCategory::Visus` VLM checks, and `/v1/embeddings` + `/v1/rerank`:
 
 1. **Spoke Boundary Enforcement (`vox ci spoke-policy-guard`):** Before building corpora or launching training, verify [`contracts/mens/spoke-scope-policy.v1.yaml`](../../../contracts/mens/spoke-scope-policy.v1.yaml). Dedicated `css`, `tailwind`, `sql`, `openapi`, `dockerfile`, `tauri-json`, `mermaid`, and `visus-vlm` spokes are strictly forbidden because deterministic compiler/validator passes own them at zero token cost:
    ```bash

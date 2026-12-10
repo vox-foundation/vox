@@ -41,7 +41,7 @@ This architecture document specifies Milestone `v10.5` (`Phases 620–627`) for 
    - Street crowds (`viaTemplum`, `gradusAcropolis`, `forumNymphaeum`, `plateaBibliotheca`, `viaAmphitheatrum`, `ripaPortus`) are depth-sorted (`y` painter's order) inside an `evenodd` clip path subtracting foreground roofs and stone piers (`URBS_FOREGROUND_OCCLUSION_POLYGONS`).
 3. **Functional Monument Emitters (`computeUrbsTelemetryProfile`):**
    - **Acropolis (`vox-compiler`):** Treadwheel crane hoist & altar braziers scale with compile/diagnostic load.
-   - **Foundry (`vox-mens`):** Kiln fire glow, sparks, and rising smoke plumes scale with MENS GPU/training load.
+   - **Foundry (`vox-ml-cli`):** Kiln fire glow, sparks, and rising smoke plumes scale with MENS GPU/training load.
    - **Forum & Celsus Library (`vox-orchestrator`, `vox-scientia`):** Crimson dispatch couriers and warm portico reading lamps scale with agent & knowledge load.
    - **Colosseum & Portus Harbor (`castrum`, `portus`):** Velarium pennants, arcade torches, quay wakes, and dockworkers scale with CI runners & task queue length.
    - **Sky Flocks:** Closed Lissajous/elliptical crow flocks orbit cleanly over the Roman horizon (`v ∈ [0.035, 0.130]`).

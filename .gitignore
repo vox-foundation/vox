@@ -203,6 +203,11 @@ docs/book/
 !mens/data/agent_episodes/*.v1.jsonl
 !mens/data/rust_bench/*.v1.jsonl
 !mens/data/harness_suites/*.v1.jsonl
+!mens/data/vuv_v2_bench/*.v1.jsonl
+!mens/data/polyglot_ui_interop_bench/*.v1.jsonl
+!mens/data/vox_arch_rust_bench/*.v1.jsonl
+!mens/data/mix_sources/v11_*.jsonl
+!examples/golden/svelte_tauri_workbench/src-tauri/icons/icon.png
 # Exception: the diagram-authoring eval set and its recorded runs are tracked contracts (EVAL-01).
 !contracts/eval/diagram-authoring/**/*.jsonl
 

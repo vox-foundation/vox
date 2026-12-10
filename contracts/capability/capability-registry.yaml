@@ -2015,6 +2015,60 @@ curated:
   - auth
   - login
   parameters: null
+- id: cli.auth.logout
+  title: Auth Logout
+  description_human: null
+  description_model: CLI operation `vox auth logout`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - auth
+  - logout
+  parameters: null
+- id: cli.auth.status
+  title: Auth Status
+  description_human: null
+  description_model: CLI operation `vox auth status`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - auth
+  - status
+  parameters: null
+- id: cli.auth.switch
+  title: Auth Switch
+  description_human: null
+  description_model: CLI operation `vox auth switch`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - auth
+  - switch
+  parameters: null
 - id: cli.auth.trust
   title: Auth Trust
   description_human: null
@@ -3905,6 +3959,24 @@ curated:
   cli_path:
   - ci
   - gui-surface-registry
+  parameters: null
+- id: cli.ci.gui-tour-parity
+  title: Ci Gui-tour-parity
+  description_human: null
+  description_model: CLI operation `vox ci gui-tour-parity`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - ci
+  - gui-tour-parity
   parameters: null
 - id: cli.ci.gui-version-sync
   title: Ci Gui-version-sync
@@ -19022,6 +19094,100 @@ curated:
   mcp_tool: null
   cli_path:
   - telemetry
+  parameters: null
+- id: cli.telemetry.account
+  title: Telemetry Account
+  description_human: null
+  description_model: CLI operation `vox telemetry account`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - telemetry
+  - account
+  parameters: null
+- id: cli.telemetry.account.opt-in
+  title: Telemetry Account Opt-in
+  description_human: null
+  description_model: CLI operation `vox telemetry account opt-in`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - telemetry
+  - account
+  - opt-in
+  parameters: null
+- id: cli.telemetry.account.opt-out
+  title: Telemetry Account Opt-out
+  description_human: null
+  description_model: CLI operation `vox telemetry account opt-out`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - telemetry
+  - account
+  - opt-out
+  parameters: null
+- id: cli.telemetry.account.rotate-id
+  title: Telemetry Account Rotate-id
+  description_human: null
+  description_model: CLI operation `vox telemetry account rotate-id`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - telemetry
+  - account
+  - rotate-id
+  parameters: null
+- id: cli.telemetry.account.status
+  title: Telemetry Account Status
+  description_human: null
+  description_model: CLI operation `vox telemetry account status`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - telemetry
+  - account
+  - status
   parameters: null
 - id: cli.telemetry.consent
   title: Telemetry Consent

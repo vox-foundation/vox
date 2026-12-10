@@ -2,7 +2,7 @@
   "schema_version": 1,
   "generated_by": "docs-astro/scripts/encode-axis-tour.mjs",
   "captured_at": "2026-12-09T12:18:53.759Z",
-  "gui_source_blake3": "c43ad6cef942e98c18e13f7e102b29a1f80de1970c69a36661d1e9306ab1c5db",
+  "gui_source_blake3": "e5e74fd05357457186425a97da06f4de3062575d047ae749afd6ab10a7b49f79",
   "gui_source_file_count": 1004,
   "surface_registry_total": 33,
   "vuv_self_hosted_surfaces": [

@@ -2082,6 +2082,22 @@ policies:
   default_enabled: true
   protected: false
   origin: builtin
+- id: ci-gate/ci.gui-tour-parity
+  domain: ci-gate
+  title: Ci Gui-tour-parity
+  group: CI Gates / gui
+  description: CLI operation `vox ci gui-tour-parity`
+  severity: error
+  blocking: true
+  runs_on:
+  - ci
+  source:
+    kind: command
+    ref: contracts/operations/catalog.v1.yaml#ci.gui-tour-parity
+    detail: vox ci gui-tour-parity
+  default_enabled: true
+  protected: false
+  origin: builtin
 - id: ci-gate/ci.gui-version-sync
   domain: ci-gate
   title: Ci Gui-version-sync
@@ -3471,6 +3487,22 @@ policies:
     kind: command
     ref: contracts/operations/catalog.v1.yaml#ci.sync-ignore-files
     detail: vox ci sync-ignore-files
+  default_enabled: true
+  protected: false
+  origin: builtin
+- id: ci-gate/ci.syntax-k-check
+  domain: ci-gate
+  title: Ci Syntax-k-check
+  group: CI Gates / syntax
+  description: CLI operation `vox ci syntax-k-check`
+  severity: error
+  blocking: true
+  runs_on:
+  - ci
+  source:
+    kind: command
+    ref: contracts/operations/catalog.v1.yaml#ci.syntax-k-check
+    detail: vox ci syntax-k-check
   default_enabled: true
   protected: false
   origin: builtin

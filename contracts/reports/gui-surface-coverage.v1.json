@@ -430,6 +430,18 @@
       "feature_gate": null
     },
     {
+      "path": "auth logout",
+      "feature_gate": null
+    },
+    {
+      "path": "auth status",
+      "feature_gate": null
+    },
+    {
+      "path": "auth switch",
+      "feature_gate": null
+    },
+    {
       "path": "auth trust",
       "feature_gate": null
     },
@@ -847,6 +859,10 @@
     },
     {
       "path": "ci gui-surface-registry",
+      "feature_gate": null
+    },
+    {
+      "path": "ci gui-tour-parity",
       "feature_gate": null
     },
     {
@@ -4146,6 +4162,26 @@
       "feature_gate": null
     },
     {
+      "path": "telemetry account",
+      "feature_gate": null
+    },
+    {
+      "path": "telemetry account opt-in",
+      "feature_gate": null
+    },
+    {
+      "path": "telemetry account opt-out",
+      "feature_gate": null
+    },
+    {
+      "path": "telemetry account rotate-id",
+      "feature_gate": null
+    },
+    {
+      "path": "telemetry account status",
+      "feature_gate": null
+    },
+    {
       "path": "telemetry consent",
       "feature_gate": null
     },
@@ -4389,6 +4425,9 @@
     "auth.connect",
     "auth.init",
     "auth.login",
+    "auth.logout",
+    "auth.status",
+    "auth.switch",
     "auth.trust",
     "auth.trust-list",
     "auth.unlock",
@@ -4560,6 +4599,7 @@
     "ci.gui-smoke",
     "ci.gui-surface-coverage",
     "ci.gui-surface-registry",
+    "ci.gui-tour-parity",
     "ci.gui-version-sync",
     "ci.gui-visual-review",
     "ci.gui-vuv-sync",
@@ -5646,6 +5686,11 @@
     "sync",
     "task.status",
     "telemetry",
+    "telemetry.account",
+    "telemetry.account.opt-in",
+    "telemetry.account.opt-out",
+    "telemetry.account.rotate-id",
+    "telemetry.account.status",
     "telemetry.consent",
     "telemetry.consent.deny",
     "telemetry.consent.grant",

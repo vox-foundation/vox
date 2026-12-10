@@ -174,7 +174,7 @@ Run `vox build` to emit either React 19 + Axum or Svelte 5 runes + Tauri 2 deskt
 vox build app.vox -o dist/web
 
 # Svelte 5 runes + Tauri 2 native desktop build:
-vox build app.vox --target=svelte-ts --backend=rust-tauri -o dist/desktop
+vox build app.vox --target svelte-ts --backend rust-tauri -o dist/desktop
 ```
 
 For `@uses(...)` Tauri 2 capability ACL projection, `@live` `Stream[T]` `Channel<T>` bindings, and the 30-primitive VUV v2 reference, see [How to author Vox views](../how-to/how-to-author-views.md#capability-scoped-desktop-ipc--svelte-5-runes-projection-v114) and [`examples/golden/svelte_tauri_workbench/workbench.vox`](../../../examples/golden/svelte_tauri_workbench/workbench.vox).
