@@ -229,7 +229,7 @@ Receipt: add `verdict` (`pass|fail|inconclusive`), keep `overall_passed = (verdi
 ### Pattern 2: one resolver
 `domain-profiles.yaml[spoke].eval_gate` + base pin (`adapter_card.base_hf_id|base_model`, cross-checked with `training_manifest.base_model` if both present; disagreement is an error). Applicable spokes = card `spokes` claims. Delete `TRAINED_SPOKE_POLICIES`, `spoke_has_eval_artifacts`, `detect_run_size_slug`, `resolve_spoke_policy_rel`, the L250-255 prefix override, five `eval-gates-harness-v99-*.yaml`, and `eval-gates-harness-v98.yaml` (referenced only by code being changed and two history docs/reports). The `eval-gates-rust-v99-*.yaml` files are referenced by no code once the resolver is gone; delete them too (GATE-01 "per-size YAMLs").
 
-Scope: only `harness` moves to the relative rule (select by a `rule: relative_v2` key). `rust` and `vox-lang` keep their legacy policies: `rust_bench` has n=80, which the pre-registered rules cannot certify. State this in the plan.
+Scope: only `harness` moves to the relative rule (select by a `rule: relative_v2` key). `rust` and `vox-lang` keep their legacy policies: `rust_bench` has n=80, which the pre-registered rules cannot certify. State this in the plan. **Superseded for rust** by CONTEXT "Decision after plan check": rust also uses `relative_v2` against its frozen base (it can FAIL, reads INCONCLUSIVE instead of PASS at n=80, and never falls back to the absolute floor); only `vox-lang` keeps a legacy policy.
 
 ### Pattern 3: tracked baselines and bound inputs
 - `contracts/mens/frozen-baselines/<size>/suite_report.<suite>.json` (7 per size, about 320 KB total; no `ckpt.jsonl`, those hold raw model output).
@@ -354,11 +354,11 @@ Threats: edited or hand-written receipt (tampering): recompute states from bound
 | A3 | [ASSUMED] PRs merge by squash/queue, so git commit times are unreliable | Pitfall 3 design is merely extra safe |
 | A4 | [ASSUMED] `gate_policy` compiles under `mens` once the hub_repo call is removed (not compiled this session) | Small feature fix in plan 04 |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **B1 power discordance** (user): recommend fixed 0.30. Blocks plan 03; plan 01 can take it as a parameter.
-2. **B4 27B serving**: recommend warn-only for a root receipt produced by a retired spoke policy.
-3. **Track adapter reports** for reproducibility: recommend yes (D-2 covers base reports only).
+1. **B1 power discordance** (user): RESOLVED. The user fixed design_discordance at 0.30 (CONTEXT "Decision after plan check"). The same decision makes rust relative too: rust is gated against its frozen base with the same rules, so at n=80 it can FAIL but never PASS; this supersedes the Pattern 2 line that kept rust on its legacy policy.
+2. **B4 27B serving**: RESOLVED. Warn-only, narrowed: a failed root receipt is downgraded only when its policy is on an explicit list of retired harness policy paths and every failing blocking row is a `suite.*` row (plan 04 `retired_root_receipt`).
+3. **Track adapter reports** for reproducibility: RESOLVED. Yes; the five adapters' per-item reports are tracked under `contracts/reports/mens/v99-regate/` (plan 02).
 
 ## Sources
 
