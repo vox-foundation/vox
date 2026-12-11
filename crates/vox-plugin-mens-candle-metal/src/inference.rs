@@ -987,6 +987,17 @@ impl InferenceEngine {
     ///   - Or batch stream control objects: `{"batch": [...]}`, `{"batch_next": true}`,
     ///     `{"batch_cancel": true}`, or `{"prefix_cache_clear": true}`.
     pub fn generate_from_json(&mut self, prompt_json: &str) -> Result<String> {
+        self.generate_from_json_streaming(prompt_json, &mut |_| true)
+    }
+
+    /// [`Self::generate_from_json`], handing each decoded piece to `on_token` as it is
+    /// sampled. `on_token` returning `false` stops decoding with stop reason `cancelled`.
+    /// Batch control objects ignore `on_token`.
+    pub fn generate_from_json_streaming(
+        &mut self,
+        prompt_json: &str,
+        on_token: &mut dyn FnMut(&str) -> bool,
+    ) -> Result<String> {
         if let Ok(serde_json::Value::Object(map)) =
             serde_json::from_str::<serde_json::Value>(prompt_json)
         {
@@ -1058,6 +1069,7 @@ impl InferenceEngine {
             req.top_p,
             req.seed,
             req.prefix_cache.unwrap_or(true),
+            on_token,
         )?;
 
         let out = serde_json::json!({
@@ -1107,6 +1119,7 @@ impl InferenceEngine {
             top_p,
             seed,
             true,
+            &mut |_| true,
         )
     }
 
@@ -1120,6 +1133,7 @@ impl InferenceEngine {
         top_p: Option<f64>,
         seed: Option<u64>,
         allow_prefix_cache: bool,
+        on_token: &mut dyn FnMut(&str) -> bool,
     ) -> Result<GenerateOutput> {
         let t_total = std::time::Instant::now();
         let prompt_tokens = self
@@ -1262,12 +1276,18 @@ impl InferenceEngine {
         if self.eos_token_ids.contains(&next_token) {
             stop_reason = "eos";
         } else {
+            let mut keep_going = true;
             if let Ok(char_str) = self.tokenizer.decode(&[next_token], false) {
                 generated.push_str(&char_str);
+                keep_going = on_token(&char_str);
             }
             completion_tokens += 1;
+            if !keep_going {
+                stop_reason = "cancelled";
+            }
+            let decode_limit = if keep_going { max_tokens } else { 1 };
 
-            for _ in 1..max_tokens {
+            for _ in 1..decode_limit {
                 let logits =
                     crate::model::with_inference_fast_path(|| -> candle_core::Result<Tensor> {
                         let input = Tensor::new(&[next_token], &self.device)?.unsqueeze(0)?;
@@ -1297,10 +1317,16 @@ impl InferenceEngine {
                     break;
                 }
 
+                let mut keep_going = true;
                 if let Ok(char_str) = self.tokenizer.decode(&[next_token], false) {
                     generated.push_str(&char_str);
+                    keep_going = on_token(&char_str);
                 }
                 completion_tokens += 1;
+                if !keep_going {
+                    stop_reason = "cancelled";
+                    break;
+                }
             }
         }
 

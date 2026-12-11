@@ -651,6 +651,16 @@ impl InferenceEngine {
     ///   - `"lane"`: optional serving lane — `codegen` (default), `hub` or `agent`;
     ///     see `resolve_lane`.
     pub fn generate_from_json(&mut self, prompt_json: &str) -> Result<String> {
+        self.generate_from_json_streaming(prompt_json, &mut |_| true)
+    }
+
+    /// [`Self::generate_from_json`], handing each decoded piece to `on_token` as it is
+    /// sampled. `on_token` returning `false` stops decoding with stop reason `cancelled`.
+    pub fn generate_from_json_streaming(
+        &mut self,
+        prompt_json: &str,
+        on_token: &mut dyn FnMut(&str) -> bool,
+    ) -> Result<String> {
         #[derive(serde::Deserialize)]
         struct PromptRequest {
             prompt: String,
@@ -705,6 +715,7 @@ impl InferenceEngine {
             req.top_p,
             req.seed,
             req.prefix_cache.unwrap_or(true),
+            on_token,
         )?;
 
         let out = serde_json::json!({
@@ -754,6 +765,7 @@ impl InferenceEngine {
             top_p,
             seed,
             true,
+            &mut |_| true,
         )
     }
 
@@ -767,6 +779,7 @@ impl InferenceEngine {
         top_p: Option<f64>,
         seed: Option<u64>,
         allow_prefix_cache: bool,
+        on_token: &mut dyn FnMut(&str) -> bool,
     ) -> Result<GenerationOutput> {
         let total_start = std::time::Instant::now();
         let prompt_tokens = self
@@ -920,12 +933,18 @@ impl InferenceEngine {
             stop_reason = "eos";
         } else {
             completion_tokens += 1;
+            let mut keep_going = true;
             if let Ok(char_str) = self.tokenizer.decode(&[next_token], false) {
                 generated.push_str(&char_str);
+                keep_going = on_token(&char_str);
             }
+            if !keep_going {
+                stop_reason = "cancelled";
+            }
+            let decode_limit = if keep_going { max_tokens } else { 1 };
 
             let decode_start = std::time::Instant::now();
-            for _ in 1..max_tokens {
+            for _ in 1..decode_limit {
                 let input = Tensor::new(&[next_token], &self.device)?.unsqueeze(0)?;
                 let logits = match &self.model {
                     InferenceModel::Qwen35(model) => {
@@ -949,8 +968,14 @@ impl InferenceEngine {
                 }
 
                 completion_tokens += 1;
+                let mut keep_going = true;
                 if let Ok(char_str) = self.tokenizer.decode(&[next_token], false) {
                     generated.push_str(&char_str);
+                    keep_going = on_token(&char_str);
+                }
+                if !keep_going {
+                    stop_reason = "cancelled";
+                    break;
                 }
             }
             decode_elapsed = decode_start.elapsed();

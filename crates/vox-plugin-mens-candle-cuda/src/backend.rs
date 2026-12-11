@@ -1,8 +1,10 @@
 //! CandleCudaPlugin — implements VoxPlugin + MlBackend.
 
-use abi_stable::{erased_types::TD_Opaque, std_types::*};
+use abi_stable::{RMut, erased_types::TD_Opaque, std_types::*};
 use vox_plugin_api::abi::VoxPlugin;
-use vox_plugin_api::extensions::ml_backend::{MlBackend, MlBackend_TO, MlModelHandle};
+use vox_plugin_api::extensions::ml_backend::{
+    MlBackend, MlBackend_TO, MlModelHandle, TokenSink_TO,
+};
 
 /// Convert an `anyhow::Error` to an `RBoxError`.
 /// `anyhow::Error` does not implement `std::error::Error`, so we wrap it via
@@ -120,6 +122,29 @@ impl MlBackend for CandleCudaPlugin {
             }
         };
         match engine.generate_from_json(prompt_json.as_str()) {
+            Ok(s) => RResult::ROk(RString::from(s)),
+            Err(e) => RResult::RErr(anyhow_to_rbox(e)),
+        }
+    }
+
+    fn run_inference_streaming(
+        &self,
+        model: &MlModelHandle,
+        prompt_json: RStr<'_>,
+        mut sink: TokenSink_TO<'_, RMut<'_, ()>>,
+    ) -> RResult<RString, RBoxError> {
+        // Same handle contract as `run_inference`.
+        #[allow(unsafe_code)]
+        let candle_model = unsafe { &*(model.opaque as *const crate::model::CandleModel) };
+        let mut engine = match candle_model.engine.lock() {
+            Ok(g) => g,
+            Err(e) => {
+                return RResult::RErr(anyhow_to_rbox(anyhow::anyhow!("engine lock poisoned: {e}")));
+            }
+        };
+        match engine.generate_from_json_streaming(prompt_json.as_str(), &mut |piece| {
+            sink.on_token(RStr::from(piece))
+        }) {
             Ok(s) => RResult::ROk(RString::from(s)),
             Err(e) => RResult::RErr(anyhow_to_rbox(e)),
         }

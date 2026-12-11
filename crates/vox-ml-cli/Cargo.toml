@@ -41,7 +41,7 @@ hw-probe-live-test = []
 # Data-free k-quant PTQ engine (vox-quantize -> candle/gemm subtree). Off by
 # default to keep the mens-base build lean; `gpu` implies it (see above).
 quantize = ["dep:vox-quantize"]
-execution-api = ["dep:axum"]
+execution-api = ["dep:axum", "dep:futures-util"]
 database = ["vox-corpus/database"]
 mens = []
 ars = []
@@ -101,6 +101,7 @@ base64 = { workspace = true }
 hex = { workspace = true }
 vox-constrained-gen = { workspace = true }
 axum = { workspace = true, optional = true }
+futures-util = { workspace = true, optional = true }
 chrono = { workspace = true }
 comfy-table = { workspace = true }
 workspace-hack = { version = "0.6", path = "../workspace-hack" }

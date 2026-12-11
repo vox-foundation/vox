@@ -14,6 +14,8 @@
 //! - `GET  /health`           — Liveness probe
 //! - `GET  /ready`            — Readiness probe
 //! - `GET  /v1/models`        — List loaded model
+//! - `GET  /metrics`          — Prometheus text: requests, in-flight, latency,
+//!   time to first token, prompt/completion tokens, prefill/decode time, stop reasons
 //! - `POST /v1/generate`      — Legacy single-prompt generation
 //! - `POST /v1/completions`   — OpenAI-compatible completions endpoint
 //! - `POST /v1/chat/completions` — OpenAI-chat-shaped adapter (Task B2, MENS
@@ -21,6 +23,8 @@
 //!   `do_generate` pipeline as the routes above and re-wraps the result into
 //!   `choices[].message`, including `tool_calls` when the model's reply is a
 //!   schema-valid, offered-tool-naming JSON object.
+//! - `"stream": true` on the generation and chat routes answers with OpenAI-style
+//!   SSE chunks ending in `data: [DONE]` (see `stream.rs`).
 //! - `POST /v1/embeddings` — OpenAI-compatible embeddings endpoint (`HARN-04`):
 //!   defaults to `hub.embedder` from `mens/config/domain-profiles.yaml`
 //!   (`Qwen/Qwen3-Embedding-0.6B@97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3`).
@@ -28,8 +32,12 @@
 mod config;
 #[cfg(feature = "execution-api")]
 mod handlers;
+#[cfg(feature = "execution-api")]
+mod metrics;
 mod prompt;
 mod schema;
+#[cfg(feature = "execution-api")]
+mod stream;
 mod worker;
 
 pub use config::ServeConfig;
@@ -213,16 +221,18 @@ fn run_serve_inner(config: &ServeConfig) -> Result<()> {
         embedder_model: Arc::from(embedder_model.as_str()),
         ready,
         shutdown_notify: shutdown_notify.clone(),
+        metrics: Default::default(),
     };
 
     let app = Router::new()
         .route("/health", get(handlers::health))
         .route("/ready", get(handlers::ready))
         .route("/v1/models", get(handlers::list_models))
-        .route("/v1/generate", post(handlers::do_generate))
-        .route("/generate", post(handlers::do_generate))
-        .route("/v1/completions", post(handlers::do_generate))
-        .route("/v1/chat/completions", post(handlers::do_chat_completions))
+        .route("/metrics", get(handlers::metrics))
+        .route("/v1/generate", post(stream::generate_route))
+        .route("/generate", post(stream::generate_route))
+        .route("/v1/completions", post(stream::generate_route))
+        .route("/v1/chat/completions", post(stream::chat_route))
         .route("/v1/embeddings", post(handlers::do_embeddings))
         .route("/v1/admin/shutdown", post(handlers::admin_shutdown))
         .with_state(state);
@@ -300,7 +310,7 @@ fn run_serve_inner(config: &ServeConfig) -> Result<()> {
         config.host, config.port
     );
     eprintln!(
-        "  Endpoints: GET /health, GET /ready, GET /v1/models, POST /v1/completions, \
+        "  Endpoints: GET /health, GET /ready, GET /v1/models, GET /metrics, POST /v1/completions, \
          POST /v1/chat/completions, POST /v1/embeddings"
     );
     Ok(())

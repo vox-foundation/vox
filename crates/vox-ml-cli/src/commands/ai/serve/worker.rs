@@ -32,7 +32,58 @@ pub struct InferenceRequest {
     /// Carried by value (it is `Copy`) so every repair retry of one request
     /// sends the same lane. The plugin picks the assistant-turn prefix from it.
     pub lane: vox_eval::qwen_reasoning::Lane,
-    pub reply: tokio::sync::oneshot::Sender<Result<String, String>>,
+    pub reply: tokio::sync::oneshot::Sender<Result<Generation, String>>,
+    /// When set, each decoded piece is sent here as it is sampled. A closed
+    /// receiver (client went away) stops generation early.
+    pub tokens: Option<tokio::sync::mpsc::UnboundedSender<String>>,
+}
+
+/// One finished generation: the text plus the backend's timing/usage JSON
+/// (`prompt_tokens`, `completion_tokens`, `prefill_ms`, `decode_ms`, `stop_reason`, ...).
+#[cfg(feature = "execution-api")]
+#[derive(Debug, Clone, Default)]
+pub struct Generation {
+    pub text: String,
+    pub stats: serde_json::Value,
+}
+
+#[cfg(feature = "execution-api")]
+impl Generation {
+    /// A generation with no backend stats (test fakes).
+    #[cfg(test)]
+    pub fn from_text(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            stats: serde_json::Value::Null,
+        }
+    }
+
+    /// Parse a backend result JSON (`{"generated_text": ..., <stats>}`).
+    pub fn parse(resp: &str) -> Result<Self, String> {
+        let stats: serde_json::Value = serde_json::from_str(resp).map_err(|e| e.to_string())?;
+        let text = stats
+            .get("generated_text")
+            .and_then(|t| t.as_str())
+            .unwrap_or_default()
+            .to_string();
+        Ok(Self { text, stats })
+    }
+
+    pub fn stat_u64(&self, key: &str) -> Option<u64> {
+        self.stats.get(key).and_then(|v| v.as_u64())
+    }
+
+    pub fn stop_reason(&self) -> Option<&str> {
+        self.stats.get("stop_reason").and_then(|v| v.as_str())
+    }
+
+    /// OpenAI `finish_reason` for this generation.
+    pub fn finish_reason(&self) -> &'static str {
+        match self.stop_reason() {
+            Some("max_tokens") => "length",
+            _ => "stop",
+        }
+    }
 }
 
 /// Spawn the inference worker thread and return the channel sender.
@@ -103,21 +154,22 @@ pub fn spawn_inference_worker(
         tracing::info!("Inference worker ready — model: {model_path}");
         while let Ok(req) = rx.recv() {
             let prompt_json = inference_payload(&system_prompt, &req);
-            let result = backend
-                .run_inference(&handle, prompt_json.as_str().into())
-                .into_result()
-                .map_err(|e| e.to_string())
-                .and_then(|resp| {
-                    serde_json::from_str::<serde_json::Value>(resp.as_str())
-                        .map_err(|e| e.to_string())
-                        .map(|v| {
-                            v.get("generated_text")
-                                .and_then(|t| t.as_str())
-                                .unwrap_or_default()
-                                .to_string()
-                        })
-                });
-            let _ = req.reply.send(result);
+            let raw = match req.tokens.as_ref() {
+                Some(tokens) => vox_plugin_host::ml_stream::run_inference_streaming(
+                    &backend,
+                    &handle,
+                    &prompt_json,
+                    &mut |piece| tokens.send(piece.to_string()).is_ok(),
+                ),
+                None => backend
+                    .run_inference(&handle, prompt_json.as_str().into())
+                    .into_result()
+                    .map(|s| s.into_string())
+                    .map_err(|e| e.to_string()),
+            };
+            let _ = req
+                .reply
+                .send(raw.and_then(|resp| Generation::parse(&resp)));
         }
 
         drop(handle);
@@ -172,6 +224,7 @@ mod tests {
             system_prompt: None,
             lane: Lane::Codegen,
             reply: tx,
+            tokens: None,
         };
         let v: serde_json::Value =
             serde_json::from_str(&inference_payload("YOU ARE VOX", &req)).unwrap();
@@ -200,6 +253,7 @@ mod tests {
             system_prompt: None,
             lane: Lane::Codegen,
             reply: tx,
+            tokens: None,
         };
         let v: serde_json::Value = serde_json::from_str(&inference_payload("S", &req)).unwrap();
         assert_eq!(v["seed"], 9);
@@ -227,6 +281,7 @@ mod tests {
             system_prompt: Some("CALLER OVERRIDE".into()),
             lane: Lane::Codegen,
             reply: tx,
+            tokens: None,
         };
         let v: serde_json::Value =
             serde_json::from_str(&inference_payload("STARTUP DEFAULT", &req)).unwrap();
@@ -258,6 +313,7 @@ mod tests {
             system_prompt: None,
             lane: Lane::Codegen,
             reply: tx,
+            tokens: None,
         };
         let v: serde_json::Value =
             serde_json::from_str(&inference_payload("STARTUP DEFAULT", &req)).unwrap();
@@ -281,6 +337,7 @@ mod tests {
             system_prompt: Some(String::new()),
             lane: Lane::Codegen,
             reply: tx,
+            tokens: None,
         };
         let v: serde_json::Value =
             serde_json::from_str(&inference_payload("STARTUP DEFAULT", &req)).unwrap();
@@ -301,6 +358,7 @@ mod tests {
             system_prompt: None,
             lane: Lane::Hub,
             reply: tx,
+            tokens: None,
         };
         let v: serde_json::Value = serde_json::from_str(&inference_payload("S", &req)).unwrap();
         assert_eq!(v["lane"], "hub");

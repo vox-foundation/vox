@@ -11,6 +11,7 @@ pub mod errors;
 pub mod external_skills;
 pub mod host_impl;
 pub mod loader;
+pub mod ml_stream;
 pub mod registry;
 pub mod skill_author;
 pub mod skill_bundle;
