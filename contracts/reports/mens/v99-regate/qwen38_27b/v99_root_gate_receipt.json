@@ -1,0 +1,75 @@
+{
+  "schema": "vox_mens_gate_receipt_v2",
+  "timestamp_unix": 1796964844,
+  "source_commit": "2e9102b42",
+  "run_dir": "mens/runs/v99-harness-v2-27b",
+  "policy": "mens/config/eval-gates-harness-v99-27b.yaml",
+  "policy_blake3": "e8bacba17893c858eac66d3e980a29e1c475ce221f6dc0d842bea3fd1b6f8271",
+  "spoke": null,
+  "overall_passed": false,
+  "gates": [
+    {
+      "name": "leakage",
+      "passed": true,
+      "block": true,
+      "message": "no bench-answer / corpus-completion n-gram overlap detected (8 suite(s), 21 file(s))"
+    },
+    {
+      "name": "supervised_ratio",
+      "passed": true,
+      "block": true,
+      "message": "supervised_ratio 29.0% >= 2.0%"
+    },
+    {
+      "name": "suite.agent_episodes",
+      "passed": false,
+      "block": true,
+      "message": "overall pass_rate 0.6528 below min_pass_rate 0.8528"
+    },
+    {
+      "name": "suite.condense",
+      "passed": true,
+      "block": true,
+      "message": "passed (n=20, pass_rate=0.500, base_rate=0.300)"
+    },
+    {
+      "name": "suite.harness_combined",
+      "passed": false,
+      "block": true,
+      "message": "overall pass_rate 0.7350 below min_pass_rate 0.8050; paired improvement over base not significant (gains=20, losses=30, p=0.94054 >= alpha=0.05000)"
+    },
+    {
+      "name": "suite.injection_resist",
+      "passed": true,
+      "block": true,
+      "message": "passed (n=24, pass_rate=0.750, base_rate=0.625)"
+    },
+    {
+      "name": "suite.patch_edit",
+      "passed": false,
+      "block": true,
+      "message": "overall pass_rate 0.7917 below min_pass_rate 0.8250"
+    },
+    {
+      "name": "suite.skill_dispatch",
+      "passed": true,
+      "block": true,
+      "message": "passed (n=24, pass_rate=1.000, base_rate=1.000)"
+    },
+    {
+      "name": "suite.vox_native",
+      "passed": true,
+      "block": true,
+      "message": "passed (n=36, pass_rate=0.806, base_rate=0.722)"
+    }
+  ],
+  "inputs": {
+    "adapter_sha256": "52059d3435c776c1132b1ccbbe64badbc9c1d748a9e6be4493fbf72d95b2b566",
+    "base_pin": "Qwen/Qwen3.8-27B@37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+    "slice_blake3": {},
+    "grader": "grade_final_answer v2",
+    "decode_blake3": null,
+    "suites": {},
+    "datasets": []
+  }
+}

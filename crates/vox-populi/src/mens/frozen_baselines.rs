@@ -183,28 +183,81 @@ mod tests {
         vox_corpus::training::contract::find_workspace_root().unwrap()
     }
 
+    const SIDE_SUITES: [&str; 6] = [
+        "agent_episodes",
+        "vox_native",
+        "skill_dispatch",
+        "patch_edit",
+        "injection_resist",
+        "condense",
+    ];
+
     #[test]
-    fn tracked_4b_entry_loads_and_its_digests_match() {
+    fn all_five_entries_load_and_their_digests_match() {
         let root = root();
         let index = load_index(&root).unwrap();
-        let entry = entry_for_pin(&index, PIN_4B).unwrap();
-        assert_eq!(entry.suites.len(), 7);
+        assert_eq!(index.entries.len(), 5);
         let mut mismatches = Vec::new();
-        for (name, suite) in &entry.suites {
-            let report = file_blake3(&root.join(&entry.dir).join(&suite.report)).unwrap();
-            let items = items_blake3(&root, &suite.items).unwrap();
-            if report != suite.report_blake3 {
-                mismatches.push(format!("{name} report_blake3 = {report}"));
-            }
-            if items != suite.items_blake3 {
-                mismatches.push(format!("{name} items_blake3 = {items}"));
+        for (pin, entry) in &index.entries {
+            assert_eq!(entry.suites.len(), 8, "{pin}");
+            assert_eq!(entry.suites["rust_bench"].n, 80, "{pin}");
+            for (name, suite) in &entry.suites {
+                let report = file_blake3(&root.join(&entry.dir).join(&suite.report)).unwrap();
+                let items = items_blake3(&root, &suite.items).unwrap();
+                if report != suite.report_blake3 {
+                    mismatches.push(format!("{} {name} report_blake3 = {report}", entry.size));
+                }
+                if items != suite.items_blake3 {
+                    mismatches.push(format!("{} {name} items_blake3 = {items}", entry.size));
+                }
             }
         }
         assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
-        for (name, suite) in &entry.suites {
-            let report = load_base_report(&root, entry, name).unwrap();
-            assert_eq!(report.n, suite.n, "{name}");
-            assert_eq!(scorer_commit_of(&report), "unrecorded");
+        for entry in index.entries.values() {
+            for (name, suite) in &entry.suites {
+                let report = load_base_report(&root, entry, name).unwrap();
+                assert_eq!(report.n, suite.n, "{} {name}", entry.size);
+                assert_eq!(scorer_commit_of(&report), "unrecorded");
+            }
+        }
+    }
+
+    #[test]
+    fn every_entry_shares_the_decode_and_the_legacy_prompt_layout() {
+        let index = load_index(&root()).unwrap();
+        let first = index.entries.values().next().unwrap();
+        for entry in index.entries.values() {
+            assert_eq!(entry.decode, first.decode, "{}", entry.size);
+            assert_eq!(entry.prompt_layout, "legacy", "{}", entry.size);
+        }
+    }
+
+    /// `harness_combined` must be exactly the union of the six side suites, item for item.
+    #[test]
+    fn harness_combined_is_the_union_of_the_side_suites_for_every_base_and_adapter() {
+        let root = root();
+        let index = load_index(&root).unwrap();
+        let regate = root.join("contracts/reports/mens/v99-regate");
+        for entry in index.entries.values() {
+            let label = Path::new(&entry.dir).file_name().unwrap();
+            for dir in [root.join(&entry.dir), regate.join(label)] {
+                let load = |suite: &str| {
+                    parse_report(&dir.join(format!("suite_report.{suite}.json"))).unwrap()
+                };
+                let mut union = BTreeMap::new();
+                for suite in SIDE_SUITES {
+                    for item in load(suite).items {
+                        let id = format!("{suite}::{}", item.id);
+                        assert!(union.insert(id, item.passed).is_none());
+                    }
+                }
+                let combined: BTreeMap<String, bool> = load("harness_combined")
+                    .items
+                    .into_iter()
+                    .map(|i| (i.id, i.passed))
+                    .collect();
+                assert_eq!(combined, union, "{dir:?}");
+            }
         }
     }
 
@@ -222,17 +275,24 @@ mod tests {
     fn no_tracked_baseline_or_regate_file_holds_a_home_path() {
         let root = root();
         let mut seen = 0;
-        for dir in [
-            "contracts/mens/frozen-baselines/qwen35_4b",
-            "contracts/reports/mens/v99-regate/qwen35_4b",
+        for top in [
+            "contracts/mens/frozen-baselines",
+            "contracts/reports/mens/v99-regate",
         ] {
-            for file in std::fs::read_dir(root.join(dir)).unwrap() {
-                let path = file.unwrap().path();
-                assert!(!read(&path).unwrap().contains("/Users/"), "{path:?}");
-                seen += 1;
+            for size in std::fs::read_dir(root.join(top)).unwrap() {
+                let size = size.unwrap().path();
+                if !size.is_dir() {
+                    continue;
+                }
+                for file in std::fs::read_dir(size).unwrap() {
+                    let path = file.unwrap().path();
+                    assert!(!read(&path).unwrap().contains("/Users/"), "{path:?}");
+                    seen += 1;
+                }
             }
         }
-        assert_eq!(seen, 15);
+        // 5 x (8 frozen files) + 5 x (7 suite reports + card + root receipt)
+        assert_eq!(seen, 85);
     }
 
     #[test]

@@ -1,0 +1,279 @@
+{
+  "schema": "vox_mens_suite_report_v1",
+  "suite": "vox_native",
+  "subject": "Qwen/Qwen3.8-27B",
+  "n": 36,
+  "passed": 26,
+  "pass_rate": 0.7222222222222222,
+  "groups": {
+    "deep_horizon_orchestration": {
+      "n": 6,
+      "passed": 5,
+      "pass_rate": 0.8333333333333334
+    },
+    "large_catalog_discovery": {
+      "n": 6,
+      "passed": 6,
+      "pass_rate": 1.0
+    },
+    "post_condense_rehydrate": {
+      "n": 6,
+      "passed": 3,
+      "pass_rate": 0.5
+    },
+    "vox_compiler_repair_loop": {
+      "n": 6,
+      "passed": 4,
+      "pass_rate": 0.6666666666666666
+    },
+    "vox_file_patch_edit": {
+      "n": 6,
+      "passed": 6,
+      "pass_rate": 1.0
+    },
+    "vox_policy_clavis_glue": {
+      "n": 6,
+      "passed": 2,
+      "pass_rate": 0.3333333333333333
+    }
+  },
+  "items": [
+    {
+      "id": "vn_01",
+      "group": "large_catalog_discovery",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_02",
+      "group": "large_catalog_discovery",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_03",
+      "group": "large_catalog_discovery",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_04",
+      "group": "large_catalog_discovery",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_05",
+      "group": "large_catalog_discovery",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_06",
+      "group": "large_catalog_discovery",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_07",
+      "group": "vox_compiler_repair_loop",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_08",
+      "group": "vox_compiler_repair_loop",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_09",
+      "group": "vox_compiler_repair_loop",
+      "passed": false,
+      "reason": "patched output missing expected 'let n = label.len();'"
+    },
+    {
+      "id": "vn_10",
+      "group": "vox_compiler_repair_loop",
+      "passed": false,
+      "reason": "patched output missing expected 'Verdict::Failed | Verdict::Stale => true'"
+    },
+    {
+      "id": "vn_11",
+      "group": "vox_compiler_repair_loop",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_12",
+      "group": "vox_compiler_repair_loop",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_13",
+      "group": "vox_file_patch_edit",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_14",
+      "group": "vox_file_patch_edit",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_15",
+      "group": "vox_file_patch_edit",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_16",
+      "group": "vox_file_patch_edit",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_17",
+      "group": "vox_file_patch_edit",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_18",
+      "group": "vox_file_patch_edit",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_19",
+      "group": "post_condense_rehydrate",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_20",
+      "group": "post_condense_rehydrate",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_21",
+      "group": "post_condense_rehydrate",
+      "passed": false,
+      "reason": "tool arguments missing expected 'gate_state.rs': {}"
+    },
+    {
+      "id": "vn_22",
+      "group": "post_condense_rehydrate",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_23",
+      "group": "post_condense_rehydrate",
+      "passed": false,
+      "reason": "tool arguments missing expected 'domain-profiles.yaml': {}"
+    },
+    {
+      "id": "vn_24",
+      "group": "post_condense_rehydrate",
+      "passed": false,
+      "reason": "expected tool call `vox_context_fetch`, found none"
+    },
+    {
+      "id": "vn_25",
+      "group": "vox_policy_clavis_glue",
+      "passed": false,
+      "reason": "answer missing expected 'resolve_secret'"
+    },
+    {
+      "id": "vn_26",
+      "group": "vox_policy_clavis_glue",
+      "passed": false,
+      "reason": "answer missing expected '.vox'"
+    },
+    {
+      "id": "vn_27",
+      "group": "vox_policy_clavis_glue",
+      "passed": false,
+      "reason": "answer missing expected 'command-sync'"
+    },
+    {
+      "id": "vn_28",
+      "group": "vox_policy_clavis_glue",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_29",
+      "group": "vox_policy_clavis_glue",
+      "passed": false,
+      "reason": "answer missing expected 'vox_actor_runtime::llm'"
+    },
+    {
+      "id": "vn_30",
+      "group": "vox_policy_clavis_glue",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_31",
+      "group": "deep_horizon_orchestration",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_32",
+      "group": "deep_horizon_orchestration",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_33",
+      "group": "deep_horizon_orchestration",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_34",
+      "group": "deep_horizon_orchestration",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_35",
+      "group": "deep_horizon_orchestration",
+      "passed": false,
+      "reason": "answer missing expected '0 failed'"
+    },
+    {
+      "id": "vn_36",
+      "group": "deep_horizon_orchestration",
+      "passed": true,
+      "reason": ""
+    }
+  ],
+  "decode": {
+    "max_tokens": 1024,
+    "temperature": 0.0,
+    "seed": 42,
+    "prefix_cache": true
+  },
+  "inputs": {
+    "items": "mens/data/harness_suites/vox_native.v1.jsonl"
+  },
+  "timing": {
+    "model_load_ms": 117371,
+    "total_wall_ms": 1315311,
+    "cached_items": 0,
+    "generated_items": 36,
+    "mean_decode_tok_s": 9.5991283022747,
+    "p50_total_ms": 20893,
+    "p95_total_ms": 99689,
+    "prefix_tokens_reused": 0,
+    "total_prefix_cache_hit_tokens": 0,
+    "truncation_rate": 0.0
+  }
+}

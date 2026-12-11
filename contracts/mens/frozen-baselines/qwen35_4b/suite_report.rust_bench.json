@@ -1,0 +1,518 @@
+{
+  "schema": "vox_mens_suite_report_v1",
+  "suite": "rust_bench",
+  "subject": "Qwen/Qwen3.5-4B",
+  "n": 80,
+  "passed": 32,
+  "pass_rate": 0.4,
+  "groups": {
+    "rust_bench": {
+      "n": 80,
+      "passed": 32,
+      "pass_rate": 0.4
+    }
+  },
+  "items": [
+    {
+      "id": "rust_01_clamp_range",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_02_count_vowels",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_03_is_palindrome_str",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 4 tests"
+    },
+    {
+      "id": "rust_04_cumulative_sums",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_05_fibonacci_nth",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_06_word_frequency",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 3 tests"
+    },
+    {
+      "id": "rust_07_gcd_pair",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_08_run_length_encode",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_09_dedup_preserve_order",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 3 tests"
+    },
+    {
+      "id": "rust_10_chunk_slice",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_11_balanced_brackets",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0425]: cannot find value `pair` in this scope"
+    },
+    {
+      "id": "rust_12_matrix_transpose",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_13_windowed_moving_avg",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_14_zip_longest_sum",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_15_partition_even_odd_stable",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_16_parse_kv_pairs",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 2 tests"
+    },
+    {
+      "id": "rust_17_checked_dot_product",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0308]: mismatched types"
+    },
+    {
+      "id": "rust_18_parse_port_range",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_19_trimmed_mean",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0277]: the trait bound `f64: Ord` is not satisfied"
+    },
+    {
+      "id": "rust_20_group_by_key",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_21_top_k_by_score",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0277]: a value of type `Vec<T>` cannot be built from an iterator over elements of type `&T`"
+    },
+    {
+      "id": "rust_22_dedup_by_key_first",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_23_invert_multimap",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 2 tests"
+    },
+    {
+      "id": "rust_24_merge_histograms",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0308]: mismatched types"
+    },
+    {
+      "id": "rust_25_most_frequent_word",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0382]: use of moved value"
+    },
+    {
+      "id": "rust_26_document_workflow_fsm",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 2 tests"
+    },
+    {
+      "id": "rust_27_connection_backoff_fsm",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_28_tokenize_expr",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_29_split_quoted_args",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 2 tests"
+    },
+    {
+      "id": "rust_30_render_template",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 2 tests"
+    },
+    {
+      "id": "rust_31_parse_http_headers",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_32_fixed_ring_buffer",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error: this file contains an unclosed delimiter"
+    },
+    {
+      "id": "rust_33_drain_by_priority",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_34_bfs_shortest_path",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 1 test"
+    },
+    {
+      "id": "rust_35_lex_topological_sort",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error: this file contains an unclosed delimiter"
+    },
+    {
+      "id": "rust_36_reachable_within_steps",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error: cannot explicitly dereference within an implicitly-borrowing pattern"
+    },
+    {
+      "id": "rust_37_merge_closed_intervals",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0282]: type annotations needed for `Vec<_>`"
+    },
+    {
+      "id": "rust_38_intersect_interval_lists",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_39_pack_header_u32",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_40_encode_uleb128",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0308]: mismatched types"
+    },
+    {
+      "id": "rust_41_parse_csv_line",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error: this file contains an unclosed delimiter"
+    },
+    {
+      "id": "rust_42_parse_semver",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0369]: no implementation for `char | char`"
+    },
+    {
+      "id": "rust_43_to_roman_numeral",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_44_kebab_slugify",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_45_parse_ini_sections",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_46_glob_match_wildcard",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0434]: can't capture dynamic environment in a fn item"
+    },
+    {
+      "id": "rust_47_longest_common_prefix",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 1 test"
+    },
+    {
+      "id": "rust_48_parse_query_string",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0506]: cannot assign to `current_segment` because it is borrowed"
+    },
+    {
+      "id": "rust_49_spiral_matrix",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 1 test"
+    },
+    {
+      "id": "rust_50_flood_fill_component",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0308]: mismatched types"
+    },
+    {
+      "id": "rust_51_lru_cache_steps",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0308]: mismatched types"
+    },
+    {
+      "id": "rust_52_sparse_dot_product",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_53_rle_decode_bounded",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_54_sliding_window_max",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_55_k_way_merge_sorted",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 1 test"
+    },
+    {
+      "id": "rust_56_equal_range_bounds",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 1 test"
+    },
+    {
+      "id": "rust_57_partition_results",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_58_rank_frequency_top_k",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0599]: the method `entry` exists for struct `HashMap<T, usize>`, but its trait bounds were not satisfied"
+    },
+    {
+      "id": "rust_59_range_coverage_queries",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0599]: no method named `ok_or_else` found for enum `Result<T, E>` in the current scope"
+    },
+    {
+      "id": "rust_60_decode_length_frames",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_61_format_radix",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0308]: mismatched types"
+    },
+    {
+      "id": "rust_62_trie_prefix_counts",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error: `match` arm body without braces"
+    },
+    {
+      "id": "rust_63_coalesce_runs_by_key",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 1 test"
+    },
+    {
+      "id": "rust_64_parse_compact_duration",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0689]: can't call method `checked_mul` on ambiguous numeric type `{integer}`"
+    },
+    {
+      "id": "rust_65_dijkstra_distance",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 1 test"
+    },
+    {
+      "id": "rust_66_connected_components",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_67_is_bipartite",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0600]: cannot apply unary operator `-` to type `Option<i8>`"
+    },
+    {
+      "id": "rust_68_dag_longest_path",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0308]: mismatched types"
+    },
+    {
+      "id": "rust_69_interval_scheduling_max",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_70_levenshtein_distance",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_71_min_coin_change",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0308]: mismatched types"
+    },
+    {
+      "id": "rust_72_eval_rpn_checked",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0308]: mismatched types"
+    },
+    {
+      "id": "rust_73_base64_encode_std",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error: this arithmetic operation will overflow"
+    },
+    {
+      "id": "rust_74_zigzag_varint_roundtrip",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error: `<<` is interpreted as a start of generic arguments for `u64`, not a shift"
+    },
+    {
+      "id": "rust_75_crc16_ccitt",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0308]: mismatched types"
+    },
+    {
+      "id": "rust_76_ipv4_cidr_contains",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 1 test"
+    },
+    {
+      "id": "rust_77_bitset_range_popcount",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error[E0308]: mismatched types"
+    },
+    {
+      "id": "rust_78_token_bucket_sim",
+      "group": "rust_bench",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "rust_79_expand_cron_field",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "tests_failed: running 1 test"
+    },
+    {
+      "id": "rust_80_dedup_heading_anchors",
+      "group": "rust_bench",
+      "passed": false,
+      "reason": "compile_failed: error: this file contains an unclosed delimiter"
+    }
+  ],
+  "decode": {
+    "max_tokens": 1024,
+    "temperature": 0.0,
+    "seed": 42,
+    "prefix_cache": true
+  },
+  "inputs": {
+    "items": "mens/data/rust_bench/items.v1.jsonl"
+  },
+  "timing": {
+    "model_load_ms": 10346,
+    "total_wall_ms": 661642,
+    "cached_items": 0,
+    "generated_items": 80,
+    "mean_decode_tok_s": 39.20536795622856,
+    "p50_total_ms": 5610,
+    "p95_total_ms": 15819,
+    "prefix_tokens_reused": 64,
+    "total_prefix_cache_hit_tokens": 64,
+    "truncation_rate": 0.0375
+  }
+}

@@ -787,6 +787,14 @@ contracts:
     enforced_by:
       - vox ci contracts-index
 
+  - id: mens-frozen-baselines-v1
+    path: contracts/mens/frozen-baselines.v1.json
+    owner: mens
+    kind: json
+    description: Tracked frozen base-model suite reports per base pin for the relative spoke gate (D-2).
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens frozen_baselines
+
   - id: eval-syntax-k-event-schema
     path: contracts/eval/syntax-k-event.schema.json
     owner: mens
