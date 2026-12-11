@@ -1,7 +1,7 @@
 ---
 gsd_state_version: "1.0"
 milestone: v11.6
-milestone_name: First Public Release — Vox v0.6.0 Distribution
+milestone_name: First Public Release — Vox v0.7.0 Distribution
 status: planning
 last_updated: "2026-12-11T08:24:20.745Z"
 last_activity: 2026-12-11
