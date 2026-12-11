@@ -28,29 +28,6 @@
     "_note": "2026-Q2 refresh: replaces aging `llama3:latest` as the canonical Local-tier default. <30ms code-suggestion latency in VS Code. Sized to fit 16-32GB GPU/Apple-silicon. See docs/src/architecture/model-selection-2026-q2.md \u00a73.4."
   },
   {
-    "id": "qwen/qwen3-coder:free",
-    "canonical_slug": "qwen/qwen3-free",
-    "provider": "openrouter",
-    "provider_type": "open_router",
-    "max_tokens": 32000,
-    "cost_per_1k": 0.0,
-    "cost_per_1k_input": 0.0,
-    "cost_per_1k_output": 0.0,
-    "is_free": true,
-    "strengths": [
-      "codegen",
-      "parsing"
-    ],
-    "capabilities": {
-      "tier": "free",
-      "supports_json": false,
-      "supports_vision": false,
-      "supports_native_tools": false,
-      "max_context": 32000
-    },
-    "supported_parameters": []
-  },
-  {
     "id": "meta-llama/llama-4-scout:free",
     "canonical_slug": "llama/llama-4-free",
     "provider": "openrouter",
