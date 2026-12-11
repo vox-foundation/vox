@@ -90,7 +90,60 @@
 | Install telemetry | Telemetry-trust policy |
 
 ## Traceability
-(Filled by roadmap.)
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| NIGHTLY-01 | Phase 650 | Pending |
+| TAG-01 | Phase 651 | Pending |
+| TAG-02 | Phase 651 | Pending |
+| TAG-03 | Phase 651 | Pending |
+| TAG-04 | Phase 651 | Pending |
+| VER-01 | Phase 652 | Pending |
+| VER-02 | Phase 652 | Pending |
+| VER-03 | Phase 652 | Pending |
+| VER-04 | Phase 652 | Pending |
+| VER-05 | Phase 652 | Pending |
+| BUILD-01 | Phase 653 | Pending |
+| BUILD-02 | Phase 653 | Pending |
+| BUILD-03 | Phase 653 | Pending |
+| BUILD-04 | Phase 653 | Pending |
+| INST-01 | Phase 654 | Pending |
+| INST-02 | Phase 654 | Pending |
+| INST-03 | Phase 654 | Pending |
+| INST-04 | Phase 654 | Pending |
+| INST-05 | Phase 654 | Pending |
+| CARGO-01 | Phase 654 | Pending |
+| PIPE-01 | Phase 655 | Pending |
+| PIPE-02 | Phase 655 | Pending |
+| PIPE-03 | Phase 655 | Pending |
+| BUILD-05 | Phase 655 | Pending |
+| CARGO-02 | Phase 655 | Pending |
+| CHAN-01 | Phase 656 | Pending |
+| CHAN-02 | Phase 656 | Pending |
+| CHAN-04 | Phase 656 | Pending |
+| SITE-01 | Phase 657 | Pending |
+| SITE-02 | Phase 657 | Pending |
+| SITE-03 | Phase 657 | Pending |
+| SITE-04 | Phase 657 | Pending |
+| NIGHT-01 | Phase 658 | Pending |
+| NIGHT-02 | Phase 658 | Pending |
+| NIGHT-03 | Phase 658 | Pending |
+| SIGN-01 | Phase 659 | Pending |
+| SIGN-02 | Phase 659 | Pending |
+| SIGN-03 | Phase 659 | Pending |
+| GPU-01 | Phase 660 | Pending |
+| PIPE-04 | Phase 661 | Pending |
+| CARGO-03 | Phase 661 | Pending |
+| CHAN-03 | Phase 661 | Pending |
+| VER-06 | Phase 661 | Pending |
+
+**Coverage:** 43/43 v1 requirements mapped to exactly one phase (650-661); 0 orphans, 0 duplicates.
+
+Notes:
+- INST-02 and INST-05 are implemented and proven on a staged release directory of real CI-built artifacts in Phase 654, then re-proven against the published release by the PIPE-02 matrix in Phase 655.
+- CARGO-01 is proven at a pinned git rev in Phase 654 and re-run with `--tag v0.7.0-rc.1` in Phase 655; CARGO-02 needs a published release and closes in Phase 655.
+- CARGO-03, CHAN-03, PIPE-04, and VER-06 require the stable `v0.7.0` tag and close in Phase 661; crates.io and winget are rehearsed on rc.1 in Phase 656.
 
 ---
 *Requirements defined: 2026-12-11*
+*Traceability filled by roadmap: 2026-12-11*
