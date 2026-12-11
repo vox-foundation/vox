@@ -1,7 +1,7 @@
 {
   "schema": "vox_mens_gate_receipt_v2",
-  "timestamp_unix": 1797022873,
-  "source_commit": "be39c21b0",
+  "timestamp_unix": 1797026242,
+  "source_commit": "eb42475c4",
   "run_dir": "mens/runs/v99-harness-v2-0_8b",
   "policy": "mens/config/eval-gates-harness.v2.yaml",
   "policy_blake3": "0c4202e03cf4543f5c4bada11fbd1287dc756f01249be421d2c9cba12d070658",

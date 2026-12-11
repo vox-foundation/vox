@@ -49,6 +49,16 @@ fn read_json(path: str) to Json {
     return parsed.unwrap()
 }
 
+// A receipt that names a home directory of any common layout must not be tracked.
+fn leaks_home(text: str) to bool {
+    for marker in ["/" + "Users" + "/", "/home/", ":\\\\"] {
+        if text.contains(marker) {
+            return true
+        }
+    }
+    return false
+}
+
 fn quote_list(xs: list[str]) to str {
     let mut parts = []
     for x in xs {
@@ -95,14 +105,21 @@ fn main() {
         for suite in suites {
             let name = "suite_report." + suite + ".json"
             // the tracked copy is the source report with the source repo prefix made relative
-            let normalized = run("sed", ["s#" + repo_prefix + "##g", src + "/" + name])
+            // (a literal replace: the prefix holds regex metacharacters such as ".")
+            let source_text = std.fs.read(src + "/" + name)
+            if source_text.is_err() {
+                die("cannot read " + src + "/" + name, 2)
+            }
+            let normalized = source_text.unwrap().replace(repo_prefix, "").trim()
             if normalized isnt std.fs.read(tracked + "/" + name).unwrap().trim() {
                 die(tracked + "/" + name + " differs from the source run beyond path prefixes", 2)
             }
             run("cp", [tracked + "/" + name, dst + "/" + name])
             run("touch", ["-r", src + "/" + name, dst + "/" + name])
         }
-        let mut prov = ["training_manifest.json", "train-record.json", "gate_receipt.json", "gate_receipt.harness.json"]
+        // The source's own harness receipt (judged by a retired policy) is never staged: a gate
+        // that refuses must leave no receipt, not a stale one that reads as its result.
+        let mut prov = ["training_manifest.json", "train-record.json", "gate_receipt.json"]
         for suite in ckpt_suites {
             prov = prov.push("suite_report." + suite + ".ckpt.jsonl")
         }
@@ -110,6 +127,8 @@ fn main() {
             run("cp", ["-p", src + "/" + name, dst + "/" + name])
         }
         run("ln", ["-sf", src + "/candle_qlora_adapter.safetensors", dst + "/candle_qlora_adapter.safetensors"])
+        // a receipt left in staging by an earlier batch would pass for this batch's result
+        run("rm", ["-f", dst + "/gate_receipt.harness.json"])
     }
 
     // (3) gate, ladder order
@@ -141,6 +160,12 @@ fn main() {
             die("no receipt written for " + label + " (exit " + code + ")", 3)
         }
         let receipt = read_json(receipt_path)
+        // staging held no receipt before the gate, so this one is the gate's own; a gate that
+        // ran must have written a verdict
+        let verdict = jstr(receipt, "verdict")
+        if ["pass", "fail", "inconclusive"].contains(verdict) is false {
+            die("receipt for " + label + " has no verdict (exit " + code + ")", 3)
+        }
         let card = read_json(dst + "/adapter_card.json")
         let pc = jstr(receipt, "policy_commit")
         if policy_commits.contains(pc) is false {
@@ -180,7 +205,7 @@ fn main() {
         let from = "mens/runs/v99-harness-v2-" + slug + "/gate_receipt.harness.json"
         let dest = tracked_root + "/" + label + "/gate_receipt.harness.json"
         let text = std.fs.read(from).unwrap()
-        if text.contains("/Users/") {
+        if leaks_home(text) {
             die(from + " contains an absolute home path; refusing to track it", 2)
         }
         std.fs.write(dest, text)
@@ -197,7 +222,7 @@ fn main() {
     batch = batch + ", \"policy_commit\": " + std.json.quote(policy_commits.get(0).unwrap())
     batch = batch + ", \"hf_sync\": false, \"outputs_commit\": \"unrecorded\", \"runs\": [" + run_rows.join(", ")
     batch = batch + "], \"gate_status\": " + rows_text + "}"
-    if batch.contains("/Users/") {
+    if leaks_home(batch) {
         die("batch record contains an absolute home path", 2)
     }
     let parsed = json.parse(batch)
