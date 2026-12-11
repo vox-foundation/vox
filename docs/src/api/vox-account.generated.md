@@ -20,7 +20,7 @@ status: current
 
 # `vox-account`
 
-**Crate:** `vox-account` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-account` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Multi-account registry, VoxAuthProvider trait, Clavis keychain session storage, and per-account DB/prefs isolation.
 

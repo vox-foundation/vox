@@ -20,7 +20,7 @@ status: current
 
 # `vox-deploy-codegen`
 
-**Crate:** `vox-deploy-codegen` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-deploy-codegen` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Deployment artifact codegen: Dockerfile, Compose, K8s, Fly, Coolify, systemd. Pure text generation.
 

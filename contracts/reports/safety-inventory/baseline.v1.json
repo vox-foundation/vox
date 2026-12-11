@@ -3,7 +3,7 @@
   "rust": {
     "unsafe_brace_block_opens": 786,
     "lines_unsafe_with_env_mutation": 255,
-    "ignored_test_functions_total": 104,
+    "ignored_test_functions_total": 105,
     "ignored_test_governance_violation_count": 0,
     "ignored_tests_top_files": [
       {
@@ -99,11 +99,11 @@
         "count": 1
       },
       {
-        "path": "crates/vox-cli/tests/it/eval_diagram_live.rs",
+        "path": "crates/vox-cli-tests/tests/mobile_cross_compile.rs",
         "count": 1
       },
       {
-        "path": "crates/vox-code-audit/src/stdlib_parity.rs",
+        "path": "crates/vox-cli/tests/it/eval_diagram_live.rs",
         "count": 1
       }
     ],

@@ -20,7 +20,7 @@ status: current
 
 # `vox-openai`
 
-**Crate:** `vox-openai` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-openai` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 OpenAI-compatible chat completions JSON types (wire and SSE streaming).
 

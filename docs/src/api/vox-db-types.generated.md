@@ -20,7 +20,7 @@ status: current
 
 # `vox-db-types`
 
-**Crate:** `vox-db-types` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-db-types` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Pure-data L0 leaf for vox-db: row types, IDs, schema descriptors.
 

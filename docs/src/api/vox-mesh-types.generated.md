@@ -20,7 +20,7 @@ status: current
 
 # `vox-mesh-types`
 
-**Crate:** `vox-mesh-types` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-mesh-types` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Shared types for the Vox federated GPU mesh: worker registration, dispatch, and capability negotiation.
 

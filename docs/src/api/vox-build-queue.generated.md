@@ -20,7 +20,7 @@ status: current
 
 # `vox-build-queue`
 
-**Crate:** `vox-build-queue` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-build-queue` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Fair FIFO build queue, cargo resolution, and build metrics for the vox build broker
 

@@ -20,7 +20,7 @@ status: current
 
 # `vox-sql`
 
-**Crate:** `vox-sql` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-sql` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Engine-agnostic SQL app-plane backends (libSQL, Postgres, MySQL) for Vox.
 

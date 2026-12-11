@@ -20,7 +20,7 @@ status: current
 
 # `vox-openclaw-runtime`
 
-**Crate:** `vox-openclaw-runtime` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-openclaw-runtime` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 OpenClaw client + ARS runtime adapter, executor, context bundles, hooks. Extracted from vox-skills::ars_shim.
 

@@ -20,7 +20,7 @@ status: current
 
 # `vox-arch-check`
 
-**Crate:** `vox-arch-check` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-arch-check` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 CI guard: enforces the workspace layered-architecture model. See docs/src/architecture/2026-05-08-workspace-reorg-design.md.
 

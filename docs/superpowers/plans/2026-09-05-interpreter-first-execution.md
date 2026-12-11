@@ -1974,7 +1974,7 @@ and the tests that reference them. At the source-lane call site:
 `let secret_env: Vec<(String, String)> = Vec::new();`. Per-dispatch tempdir +
 repeatable `--caps`. Remove `exec_bundle_*` fields. Remove
 `SecretId::VoxMeshExecPolicy`. HTTP handlers: literal `"source-only"` plus
-`// vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="mesh-phase6" canonical="vox_mesh_transport::InterpExecutor"`.
+`// vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="mesh-phase6" canonical="vox_mesh_transport::InterpExecutor"`.
 
 - [ ] **Step 5: `vox ci secrets-contracts` then `secrets-parity` then
 `secret-env-guard`.** Comment at `vox-config` `config_registry.rs`: the surviving

@@ -20,7 +20,7 @@ status: current
 
 # `vox-orchestrator-mcp`
 
-**Crate:** `vox-orchestrator-mcp` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-orchestrator-mcp` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 MCP (Model Context Protocol) tool layer for vox-orchestrator. Extracted in 2026-05-08 reorg Phase 4.
 

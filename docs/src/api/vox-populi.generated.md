@@ -20,7 +20,7 @@ status: current
 
 # `vox-populi`
 
-**Crate:** `vox-populi` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-populi` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Vox Populi: multi-node worker registry, HTTP control plane, and Mens native ML (Burn / Candle QLoRA).
 

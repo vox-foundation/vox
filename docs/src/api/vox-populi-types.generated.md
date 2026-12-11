@@ -20,7 +20,7 @@ status: current
 
 # `vox-populi-types`
 
-**Crate:** `vox-populi-types` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-populi-types` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Pure-data types for the Populi mesh: NodeRecord, PopuliRegistryFile, and helpers. L2 — no async runtime, no database.
 

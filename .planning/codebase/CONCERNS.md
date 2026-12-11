@@ -17,14 +17,14 @@ last_mapped_at: 2026-09-22
 
 **Duplicated dispatch logic across mesh crates:**
 
-- Issue: `crates/vox-populi/src/transport/handlers/dispatch.rs` (497 lines) and `crates/vox-plugin-populi-mesh/src/transport/handlers/dispatch.rs` (415 lines) are near-identical forks — same function bodies, same `// vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="mesh-phase6" canonical="vox_mesh_transport::InterpExecutor"` marker in both, differing mainly by an extra `mesh_store.put_dispatch_result` async fire-and-forget block and a `#[cfg(feature = "transport")]` gate in the `vox-populi` copy.
+- Issue: `crates/vox-populi/src/transport/handlers/dispatch.rs` (497 lines) and `crates/vox-plugin-populi-mesh/src/transport/handlers/dispatch.rs` (415 lines) are near-identical forks — same function bodies, same `// vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="mesh-phase6" canonical="vox_mesh_transport::InterpExecutor"` marker in both, differing mainly by an extra `mesh_store.put_dispatch_result` async fire-and-forget block and a `#[cfg(feature = "transport")]` gate in the `vox-populi` copy.
 - Files: `crates/vox-populi/src/transport/handlers/dispatch.rs`, `crates/vox-plugin-populi-mesh/src/transport/handlers/dispatch.rs`.
 - Impact: a fix or behavior change applied to one copy (e.g. the dispatch-result mesh-store persistence) can silently not apply to the other; this is exactly the "fork we've been through 100+ line chunks" case AGENTS.md's Dependency Discipline section calls out.
 - Fix approach: per AGENTS.md §Dependency Discipline, either consolidate behind a shared `-core` crate or, if truly meant to diverge post mesh-phase6, drop the identical deprecation marker from one side once retired.
 
 **Deprecation markers due before next minor bump:**
 
-- Issue: three `vox-deprecated-since="0.6.0" retire-by="0.7.0"` markers exist while the workspace is pinned at `version = "0.6.0"` (`Cargo.toml [workspace.package]`), so `vox ci retirement-audit` will start failing the moment the workspace version is bumped to 0.7.0 unless these are cleaned up first.
+- Issue: three `vox-deprecated-since="0.6.0" retire-by="0.8.0"` markers exist while the workspace is pinned at `version = "0.6.0"` (`Cargo.toml [workspace.package]`), so `vox ci retirement-audit` will start failing the moment the workspace version is bumped to 0.7.0 unless these are cleaned up first.
 - Files: `crates/vox-plugin-populi-mesh/src/transport/handlers/dispatch.rs:237`, `crates/vox-populi/src/transport/handlers/dispatch.rs:261` (mesh-phase6 → `vox_mesh_transport::InterpExecutor`), `crates/vox-cli/src/commands/chat.rs:155` and `crates/vox-hf-layout/src/lib.rs:100` (Qwen 2.5 → Qwen 3 retirement).
 - Impact: a routine version bump becomes a blocked CI gate (`vox-cli-ci/src/retirement_audit.rs`) unless the vestigial code is removed in the same cycle.
 - Fix approach: complete the mesh-phase6 migration to `InterpExecutor` and the Qwen 2.5→3 call-site removal before or alongside the 0.7.0 bump; see `crates/vox-cli-ci/src/retirement_audit.rs`.

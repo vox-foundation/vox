@@ -3,7 +3,11 @@ name: Release Binaries
 on:
   push:
     tags:
-      - "v*"
+      # Release tags only (vX.Y.Z, vX.Y.Z-rc.N). GSD milestone tags (vX.Y) and
+      # nightly-* must never fire release workflows. Keep in sync with
+      # release-installers.yml, release-gui.yml, version-tag-guard.yml.
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
 
 permissions:
   contents: read
@@ -13,12 +17,22 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  # Tag must match Cargo's version and sit on main, or nothing builds.
+  guard:
+    uses: ./.github/workflows/version-tag-guard.yml
+
   build:
-    name: Build ${{ matrix.target }}
+    name: Build ${{ matrix.package }} ${{ matrix.target }}
+    needs: guard
     runs-on: ${{ fromJson(matrix.runs_on) }}
+    # Linux builds inside ubuntu:22.04 so the binaries need glibc <= 2.35 and
+    # run on 22.04/24.04/Debian 12; ubuntu-latest (26.04, glibc 2.43) output
+    # would not. Empty for macOS/Windows = run on the host.
+    container: ${{ matrix.container }}
     timeout-minutes: 180  # clamped to slow-lane cap (workflow_policy_guard); was 240
-    # This job performs five serial fat-LTO links (vox-cli with
-    # heavy-retrieval, vox-ml-cli, vox-langtool, vox-lsp, voxup) on 4-core/14-16GB hosted runners.
+    # One job per (target, package): one fat-LTO link each. All five links
+    # serially in one job took 2h55m on aarch64-apple-darwin and blew the
+    # 180-min cap on x86_64-apple-darwin.
     # CARGO_BUILD_JOBS caps the dep-compile phase's parallelism to protect
     # peak RSS during the link, matching the dist-verify lane's budget for a
     # single such link (see below).
@@ -27,9 +41,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        package: [vox, mens, langtool, lsp, voxup]
+        target:
+          - x86_64-unknown-linux-gnu
+          - x86_64-pc-windows-msvc
+          - x86_64-apple-darwin
+          - aarch64-apple-darwin
         include:
           - target: x86_64-unknown-linux-gnu
             runs_on: '["ubuntu-latest"]'
+            container: ubuntu:22.04
           - target: x86_64-pc-windows-msvc
             runs_on: '["windows-latest"]'
           - target: x86_64-apple-darwin
@@ -37,12 +58,28 @@ jobs:
           - target: aarch64-apple-darwin
             runs_on: '["macos-latest"]'
     steps:
+      - name: Bootstrap ubuntu:22.04 container
+        if: matrix.container != ''
+        run: |
+          apt-get update -y
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git curl ca-certificates build-essential pkg-config cmake zip zstd lld \
+            libdbus-1-dev libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libssl-dev
+
       - uses: actions/checkout@v7
         # fetch-depth: 0 — vox-build-meta derives the build number from
         # `git rev-list --count HEAD`; checkout defaults to depth 1, which
         # made every shipped binary report `+build.1`.
         with:
           fetch-depth: 0
+
+      - name: Trust the workspace for git (container)
+        # Container runs as root over a checkout owned by the runner uid;
+        # without this vox-build-meta's git calls hit "dubious ownership" and
+        # Linux binaries silently report +build.dev (unknown).
+        if: matrix.container != ''
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Install Rust toolchain
         # Pinned, not @stable: shipped artifacts must be built by the same compiler
@@ -51,29 +88,24 @@ jobs:
         uses: ./.github/actions/setup-rust
         with:
           targets: ${{ matrix.target }}
+          # Never restore main's host-built (26.04, glibc 2.43) target/ into
+          # the 22.04 container: stale C objects reference newer glibc.
+          cache-key-suffix: ${{ matrix.container != '' && 'jammy' || '' }}
 
-      - name: Install system deps (libdbus/GTK)
-        # vox-cli pulls in glib-sys transitively; the self-hosted fleet image
-        # this Linux leg used to run on had these preinstalled, ubuntu-latest
-        # doesn't. Same package list as release-installers.yml's
-        # build-linux-deb job, which hit and fixed the identical gap for the
-        # same crate. Linux-only: Windows/macOS legs of this matrix don't
-        # need it and `apt-get` doesn't exist there.
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
-        run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
-
-      - name: Build and package release artifacts (core + plugins)
-        # `--package all` produces: vox, vox-ml-cli, vox-langtool, vox-lsp. voxup is built separately below.
-        # Each ships as its own archive so users opt into the heavy ML/scientia plugins,
-        # the lean language toolchain (minimal tier), or the standalone LSP binary
-        # `vox lsp` and editor integrations spawn from PATH.
-        run: cargo run --locked -p vox-cli ci release-build --target ${{ matrix.target }} --version ${{ github.ref_name }} --out-dir dist --package all
+      - name: Build and package release artifact
+        # vox / mens (vox-ml-cli) / langtool / lsp each ship as their own
+        # archive so users opt into the heavy ML plugins, the lean language
+        # toolchain (minimal tier), or the standalone LSP binary. voxup is
+        # built separately below.
+        if: matrix.package != 'voxup'
+        run: cargo run --locked -p vox-cli ci release-build --target ${{ matrix.target }} --version ${{ github.ref_name }} --out-dir dist --package ${{ matrix.package }}
 
       - name: Build voxup
+        if: matrix.package == 'voxup'
         run: cargo build --profile dist --locked -p voxup --target ${{ matrix.target }}
 
       - name: Package voxup (Unix)
-        if: runner.os != 'Windows'
+        if: matrix.package == 'voxup' && runner.os != 'Windows'
         shell: bash
         run: |
           set -euo pipefail
@@ -83,7 +115,7 @@ jobs:
           echo "Packaged: voxup-${{ github.ref_name }}-${{ matrix.target }}.tar.gz"
 
       - name: Package voxup (Windows)
-        if: runner.os == 'Windows'
+        if: matrix.package == 'voxup' && runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
@@ -193,10 +225,28 @@ jobs:
             & ".\_smoke_voxup\voxup.exe" --help | Out-Null
           }
 
+      - name: Require glibc <= 2.35 (Linux)
+        # Binaries built against a newer glibc fail to start on 22.04 with
+        # "GLIBC_2.xx not found". The container guarantees this; the gate
+        # catches anyone moving the job back onto the host image.
+        if: matrix.container != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          for f in *.tar.gz; do
+            mkdir -p _glibc && tar -xzf "$f" -C _glibc
+          done
+          max="$(objdump -T _glibc/* 2>/dev/null | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
+          echo "highest glibc symbol: ${max}"
+          rm -rf _glibc
+          [ "$(printf '%s\nGLIBC_2.35\n' "$max" | sort -V | tail -1)" = "GLIBC_2.35" ] \
+            || { echo "::error::binary needs ${max} > GLIBC_2.35"; exit 1; }
+
       - name: Upload packaged binary
         uses: actions/upload-artifact@v7
         with:
-          name: release-${{ matrix.target }}
+          name: release-${{ matrix.target }}-${{ matrix.package }}
           path: |
             dist/vox-${{ github.ref_name }}-${{ matrix.target }}.*
             dist/vox-ml-cli-${{ github.ref_name }}-${{ matrix.target }}.*
@@ -301,14 +351,21 @@ jobs:
       # for Linux hosts with no NVIDIA driver.
       matrix:
         include:
+          # Both build inside 22.04 images (glibc <= 2.35). The CUDA leg uses
+          # NVIDIA's devel image for nvcc + toolkit headers: the old
+          # Jimver/cuda-toolkit apt install of cuda-12-4 failed (exit 100) once
+          # ubuntu-latest became 26.04, which NVIDIA's repo does not serve.
           - id: mens-candle-cuda
             cargo-features: "--features cuda"
             manifest: Plugin.toml
             artifact: release-gpu-cuda
+            container: nvidia/cuda:12.6.3-devel-ubuntu22.04
           - id: mens-candle-cpu
             cargo-features: ""
             manifest: Plugin.cpu.toml
             artifact: release-gpu-cpu
+            container: ubuntu:22.04
+    container: ${{ matrix.container }}
     env:
       CARGO_BUILD_JOBS: "2"
       # candle-kernels/bindgen_cuda derives the target compute capability from
@@ -317,16 +374,22 @@ jobs:
       # installs cleanly. 80 = Ampere (A100/A10), a reasonable default target.
       CUDA_COMPUTE_CAP: "80"
     steps:
+      - name: Bootstrap container
+        run: |
+          apt-get update -y
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git curl ca-certificates build-essential pkg-config cmake zip zstd lld \
+            libssl-dev libdbus-1-dev
+
       - uses: actions/checkout@v7
+
+      - name: Trust the workspace for git (container)
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
-      - name: Install CUDA toolkit
-        if: matrix.id == 'mens-candle-cuda'
-        uses: Jimver/cuda-toolkit@v0.2.36
         with:
-          cuda: "12.4.0"
-          method: "network"
+          cache-key-suffix: ${{ matrix.id }}-jammy
 
       - name: Build the cdylib
         run: cargo build -p vox-plugin-mens-candle-cuda --profile dist ${{ matrix.cargo-features }}
@@ -365,6 +428,7 @@ jobs:
           - triple: linux-x86_64
             rust_target: x86_64-unknown-linux-gnu
             runs_on: '["ubuntu-latest"]'
+            container: ubuntu:22.04  # glibc <= 2.35, same as the core build
             lib: libvox_plugin_speech.so
           - triple: macos-aarch64
             rust_target: aarch64-apple-darwin
@@ -374,15 +438,29 @@ jobs:
             rust_target: x86_64-pc-windows-msvc
             runs_on: '["windows-latest"]'
             lib: vox_plugin_speech.dll
+    container: ${{ matrix.container }}
     env:
       CARGO_BUILD_JOBS: "2"
     steps:
+      - name: Bootstrap ubuntu:22.04 container
+        if: matrix.container != ''
+        run: |
+          apt-get update -y
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git curl ca-certificates build-essential pkg-config cmake zip zstd lld \
+            libssl-dev libdbus-1-dev
+
       - uses: actions/checkout@v7
+
+      - name: Trust the workspace for git (container)
+        if: matrix.container != ''
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
         with:
           targets: ${{ matrix.rust_target }}
+          cache-key-suffix: ${{ matrix.container != '' && 'jammy' || '' }}
 
       - name: Build the oratio cdylib
         run: cargo build -p vox-plugin-speech --profile dist --locked --target ${{ matrix.rust_target }}
