@@ -247,7 +247,7 @@ fn run_benchmark_class(repo_root: &Path, class: &str) -> Result<()> {
                 "-p",
                 PKG_VOX_ORCHESTRATOR,
                 "--test",
-                "agent_harness_contract",
+                "it",
                 FILTER_AGENT_HARNESS_CONTRACT,
             ],
         ),
@@ -259,7 +259,7 @@ fn run_benchmark_class(repo_root: &Path, class: &str) -> Result<()> {
                     "-p",
                     PKG_VOX_ORCHESTRATOR,
                     "--test",
-                    "context_envelope_contract",
+                    "it",
                     FILTER_CONTEXT_ENVELOPE_ORCH,
                 ],
             )?;
@@ -270,7 +270,7 @@ fn run_benchmark_class(repo_root: &Path, class: &str) -> Result<()> {
                     "-p",
                     PKG_VOX_ORCHESTRATOR,
                     "--test",
-                    "context_lifecycle_telemetry_fixtures",
+                    "static_contracts",
                     FILTER_CONTEXT_LIFECYCLE_TELEMETRY_FIXTURES,
                 ],
             )?;
@@ -281,7 +281,7 @@ fn run_benchmark_class(repo_root: &Path, class: &str) -> Result<()> {
                     "-p",
                     PKG_VOX_MCP,
                     "--test",
-                    "retrieval_evidence_context_envelope_contract",
+                    "it",
                     FILTER_CONTEXT_ENVELOPE_MCP,
                 ],
             )
