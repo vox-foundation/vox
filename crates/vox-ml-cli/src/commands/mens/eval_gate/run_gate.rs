@@ -9,30 +9,6 @@ use super::check_run::check_run;
 const DEFAULT_LADDER_POLICY_REL: &str = "mens/config/eval-gates-ladder.yaml";
 const DEFAULT_VOX_LANG_POLICY_REL: &str = "mens/config/eval-gates.yaml";
 
-/// All trained spokes evaluated by multi-spoke `eval-gate` (`SPOKE-04`), paired with their
-/// canonical policy path relative to the workspace root.
-pub(crate) const TRAINED_SPOKE_POLICIES: &[(&str, &str)] = &[
-    ("vox-lang", "mens/config/eval-gates.yaml"),
-    ("rust", "mens/config/eval-gates-rust.yaml"),
-    ("harness", "mens/config/eval-gates-harness-v98.yaml"),
-    ("tool-selection", "mens/config/eval-gates-agents.yaml"),
-    ("argument-generation", "mens/config/eval-gates-agents.yaml"),
-];
-
-fn spoke_has_eval_artifacts(run_dir: &std::path::Path, spoke: &str) -> bool {
-    match spoke {
-        "vox-lang" => {
-            run_dir.join("eval_local_report.json").is_file()
-                && run_dir.join("benchmark_passatk.json").is_file()
-        }
-        "rust" => run_dir.join("suite_report.rust_bench.json").is_file(),
-        "harness" | "tool-selection" | "argument-generation" => {
-            run_dir.join("suite_report.agent_episodes.json").is_file()
-        }
-        _ => false,
-    }
-}
-
 fn resolve_default_policy_path(workspace_root: Option<&std::path::Path>) -> PathBuf {
     let cwd_ladder = PathBuf::from(DEFAULT_LADDER_POLICY_REL);
     if cwd_ladder.is_file() {
@@ -192,7 +168,16 @@ pub fn run_eval_gate(run_dir: PathBuf, policy_path: Option<PathBuf>) -> Result<i
             .map(|d| d.as_secs())
             .unwrap_or(0)
     };
-    let receipt = serde_json::json!({
+    // Bind the policy's suite reports, their item files and scorer commit (empty for a suite-less policy).
+    let bound_suites = workspace_root.as_deref().and_then(|root_dir| {
+        vox_populi::mens::frozen_baselines::legacy_bound_inputs(
+            &run_dir,
+            root_dir,
+            &vox_populi::mens::gate_policy::policy_suite_files(&policy_val),
+        )
+        .ok()
+    });
+    let mut receipt = serde_json::json!({
         "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
         "timestamp_unix": timestamp,
         // The commit this binary was built from; only meaningful from a clean tree.
@@ -218,6 +203,14 @@ pub fn run_eval_gate(run_dir: PathBuf, policy_path: Option<PathBuf>) -> Result<i
             "datasets": []
         }
     });
+    for (k, v) in bound_suites
+        .as_ref()
+        .and_then(|b| b.as_object())
+        .into_iter()
+        .flatten()
+    {
+        receipt["inputs"][k] = v.clone();
+    }
     if let Ok(json) = serde_json::to_string_pretty(&receipt) {
         if let Err(e) = std::fs::write(&receipt_path, &json) {
             eprintln!("  ⚠ Could not write gate_receipt.json: {e}");
@@ -234,63 +227,16 @@ pub fn run_eval_gate(run_dir: PathBuf, policy_path: Option<PathBuf>) -> Result<i
             Err(_) => Vec::new(),
         };
 
-    if let Some(ref root_dir) = workspace_root {
-        for &(spoke, spoke_policy_rel) in TRAINED_SPOKE_POLICIES {
-            let is_claimed = claimed_spokes.iter().any(|s| s == spoke);
-            let has_artifacts = spoke_has_eval_artifacts(&run_dir, spoke);
-            if !is_claimed && !has_artifacts {
-                continue;
-            }
-            let mut resolved_rel = spoke_policy_rel.to_string();
-            let expected_v99_prefix = format!("mens/config/eval-gates-{spoke}-v99-");
-            if policy_label.starts_with(&expected_v99_prefix)
-                && root_dir.join(&policy_label).is_file()
-            {
-                resolved_rel = policy_label.clone();
-            }
-            let spoke_policy = root_dir.join(&resolved_rel);
-            if spoke_policy.is_file()
-                && let (Ok(spoke_results), Ok(spoke_policy_val)) = (
-                    check_run(&run_dir, &spoke_policy),
-                    super::policy::load_policy_value(&spoke_policy),
-                )
-            {
-                let spoke_passed = !spoke_results.iter().any(|r| !r.passed && r.block);
-                let spoke_hash_input = vox_eval::gate_state::policy_hash_input(&spoke_policy_val);
-                let spoke_policy_blake3 =
-                    vox_crypto::hex_encode(&vox_crypto::secure_hash(&spoke_hash_input));
-                let spoke_receipt = serde_json::json!({
-                    "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
-                    "timestamp_unix": timestamp,
-                    "source_commit": env!("VOX_GIT_HASH"),
-                    "run_dir": run_dir.display().to_string(),
-                    "policy": resolved_rel,
-                    "policy_blake3": spoke_policy_blake3,
-                    "spoke": spoke,
-                    "overall_passed": spoke_passed,
-                    "gates": spoke_results.iter().map(|r| serde_json::json!({
-                        "name": r.name,
-                        "passed": r.passed,
-                        "block": r.block,
-                        "message": r.message,
-                    })).collect::<Vec<_>>(),
-                    "inputs": {
-                        "adapter_sha256": adapter_sha256,
-                        "base_pin": base_pin,
-                        "slice_blake3": slice_blake3,
-                        "grader": grader,
-                        "decode_blake3": decode_blake3,
-                        "suites": {},
-                        "datasets": []
-                    }
-                });
-                if let Ok(json) = serde_json::to_string_pretty(&spoke_receipt) {
-                    let _ =
-                        std::fs::write(run_dir.join(format!("gate_receipt.{spoke}.json")), &json);
-                }
-            }
-        }
-    }
+    // Every claimed spoke goes through the one fail-closed resolver (domain-profiles + base pin).
+    let spoke_exit = workspace_root.as_deref().map_or(0, |root_dir| {
+        super::check_relative::gate_claimed_spokes(
+            &run_dir,
+            root_dir,
+            &claimed_spokes,
+            None,
+            super::check_relative::production_leakage,
+        )
+    });
 
     #[cfg(any(feature = "gpu", feature = "mens-hf-hub"))]
     {
@@ -378,7 +324,11 @@ pub fn run_eval_gate(run_dir: PathBuf, policy_path: Option<PathBuf>) -> Result<i
         }
     }
 
-    Ok(if overall_passed { 0 } else { 1 })
+    Ok(if overall_passed && spoke_exit == 0 {
+        0
+    } else {
+        1
+    })
 }
 
 #[cfg(test)]
@@ -539,11 +489,11 @@ mod tests {
     }
 
     #[test]
-    fn multi_spoke_eval_gate_writes_per_spoke_receipts_and_blocks_missing_suite_reports() {
+    fn a_claimed_spoke_without_a_base_pin_gets_no_receipt_and_blocks() {
         let dir = tempfile::tempdir().unwrap();
         let policy_path = dir.path().join("policy.yaml");
         std::fs::write(&policy_path, "{}\n").unwrap();
-        // Claim `rust` and `harness` in adapter_card.json without providing suite_report.*.json.
+        // No base pin in the card: no spoke can be judged, whatever the run directory is called.
         std::fs::write(
             dir.path().join("adapter_card.json"),
             serde_json::json!({
@@ -553,18 +503,51 @@ mod tests {
         )
         .unwrap();
 
-        let _ = run_eval_gate(dir.path().to_path_buf(), Some(policy_path)).unwrap();
+        let code = run_eval_gate(dir.path().to_path_buf(), Some(policy_path)).unwrap();
 
+        assert_eq!(code, 1);
         for spoke in ["rust", "harness", "tool-selection", "argument-generation"] {
             let path = dir.path().join(format!("gate_receipt.{spoke}.json"));
-            assert!(path.is_file(), "expected {} to exist", path.display());
-            let raw = std::fs::read_to_string(&path).unwrap();
-            let val: serde_json::Value = serde_json::from_str(&raw).unwrap();
-            assert_eq!(val["spoke"], spoke);
-            assert_eq!(
-                val["overall_passed"], false,
-                "spoke {spoke} must fail closed when required suite_report is missing"
-            );
+            assert!(!path.exists(), "{} must not be written", path.display());
         }
+    }
+
+    #[test]
+    fn the_root_receipt_binds_the_policys_suite_reports_and_items() {
+        let dir = tempfile::tempdir().unwrap();
+        let policy_path = dir.path().join("policy.yaml");
+        std::fs::write(
+            &policy_path,
+            "suites:\n  vox_lang_bench:\n    report_file: suite_report.vox_lang_bench.json\n    block: false\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("suite_report.vox_lang_bench.json"),
+            serde_json::json!({"schema": "vox_mens_suite_report_v1", "suite": "vox_lang_bench",
+                "subject": "x", "n": 0, "passed": 0, "pass_rate": 0.0,
+                "inputs": {"items": "mens/data/rust_bench/items.v1.jsonl", "scorer_commit": "abc"}})
+            .to_string(),
+        )
+        .unwrap();
+
+        let _ = run_eval_gate(dir.path().to_path_buf(), Some(policy_path)).unwrap();
+
+        let raw = std::fs::read_to_string(dir.path().join("gate_receipt.json")).unwrap();
+        let receipt: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        let bound = &receipt["inputs"]["suites"]["vox_lang_bench"];
+        assert_eq!(bound["report_blake3"].as_str().unwrap().len(), 64);
+        assert_eq!(bound["items_blake3"].as_str().unwrap().len(), 64);
+        assert_eq!(receipt["inputs"]["scorer_commit"]["vox_lang_bench"], "abc");
+    }
+
+    #[test]
+    fn a_suite_less_policy_binds_an_empty_suite_map() {
+        let dir = tempfile::tempdir().unwrap();
+        let policy_path = dir.path().join("policy.yaml");
+        std::fs::write(&policy_path, "{}\n").unwrap();
+        let _ = run_eval_gate(dir.path().to_path_buf(), Some(policy_path)).unwrap();
+        let raw = std::fs::read_to_string(dir.path().join("gate_receipt.json")).unwrap();
+        let receipt: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(receipt["inputs"]["suites"], serde_json::json!({}));
     }
 }

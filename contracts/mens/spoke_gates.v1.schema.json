@@ -27,7 +27,7 @@
           "receipt_file": { "type": ["string", "null"] },
           "state": {
             "type": "string",
-            "enum": ["passed", "failed", "needs_re_gate", "not_run"]
+            "enum": ["passed", "failed", "inconclusive", "needs_re_gate", "not_run"]
           },
           "reason": { "type": "string" },
           "applies": { "type": "boolean" }
@@ -42,7 +42,7 @@
         "properties": {
           "state": {
             "type": "string",
-            "enum": ["passed", "failed", "needs_re_gate", "not_run"]
+            "enum": ["passed", "failed", "inconclusive", "needs_re_gate", "not_run"]
           },
           "policy_blake3": { "type": "string" },
           "receipt_file": { "type": ["string", "null"] },

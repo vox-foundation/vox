@@ -15,6 +15,7 @@ mod legacy;
 pub mod planning_eval;
 pub mod policy;
 pub mod policy_lint;
+mod relative_support;
 mod run_gate;
 #[cfg(test)]
 mod tests;

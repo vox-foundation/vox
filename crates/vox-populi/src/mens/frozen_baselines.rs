@@ -116,16 +116,9 @@ pub fn items_blake3(root: &Path, items: &[String]) -> Result<String, String> {
     Ok(blake3_hex(all.as_bytes()))
 }
 
-/// The base pin recorded in a run directory's `adapter_card.json`.
+/// The base pin of a run directory: the one rule shared with the gate resolver.
 pub fn base_pin_of(run_dir: &Path) -> Result<String, String> {
-    let card: Value = serde_json::from_str(&read(&run_dir.join("adapter_card.json"))?)
-        .map_err(|e| format!("invalid adapter_card.json: {e}"))?;
-    card.get("base_hf_id")
-        .or_else(|| card.get("base_model"))
-        .and_then(Value::as_str)
-        .filter(|pin| !pin.trim().is_empty())
-        .map(ToString::to_string)
-        .ok_or_else(|| "adapter_card.json names no base pin (base_hf_id or base_model)".to_string())
+    crate::mens::gate_policy::run_base_pin(run_dir)
 }
 
 /// The commit that scored a report, when the report records one.
@@ -370,6 +363,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("adapter_card.json"), "{}").unwrap();
         let err = base_pin_of(dir.path()).unwrap_err();
-        assert!(err.contains("names no base pin"), "{err}");
+        assert!(err.contains("missing base pin"), "{err}");
     }
 }
