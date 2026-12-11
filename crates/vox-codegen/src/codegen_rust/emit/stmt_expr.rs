@@ -1517,6 +1517,12 @@ where
             "({}).{name}()",
             emit(&args[0].value, OwnershipMode::Owned)
         )),
+        // `chr(code)` — complement of `s.ord()`; same fallback as the interpreter
+        // (`eval/builtins.rs`): an invalid code point becomes U+FFFD.
+        ("chr", 1) => Some(format!(
+            "char::from_u32(({}) as u32).unwrap_or(char::REPLACEMENT_CHARACTER).to_string()",
+            emit(&args[0].value, OwnershipMode::Owned)
+        )),
         _ => None,
     }
 }

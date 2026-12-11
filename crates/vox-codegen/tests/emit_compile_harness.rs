@@ -619,3 +619,18 @@ fn traced_fn_span_emitted() {
         "generated Cargo.toml must include vox-telemetry dep;\ngot:\n{cargo_toml}"
     );
 }
+
+/// `chr(int)` is a free builtin; native codegen once emitted a bare `chr`
+/// (E0425) for `examples/golden/string_char_idioms.vox`.
+#[test]
+fn chr_builtin_compiles() {
+    assert_compiles(
+        r#"
+fn main() {
+    let code: int = "a".ord()
+    let s: str = chr(code + 1)
+    print(s)
+}
+"#,
+    );
+}
