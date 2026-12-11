@@ -13,19 +13,14 @@
 # self-hosted fleet. Make it a required check on tag events to enforce.
 name: version-tag-guard
 
+# Called as the first job of release-binaries / release-gui /
+# release-installers, so a failing guard actually stops the build (a separate
+# push-triggered workflow only went red beside a release that still drafted).
 on:
-  push:
-    tags:
-      # Release tags only — see release-binaries.yml.
-      - "v[0-9]+.[0-9]+.[0-9]+"
-      - "v[0-9]+.[0-9]+.[0-9]+-*"
+  workflow_call:
 
 permissions:
   contents: read
-
-concurrency:
-  group: version-tag-guard-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   assert-version-matches-tag:

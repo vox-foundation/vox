@@ -17,8 +17,13 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  # Tag must match Cargo's version and sit on main, or nothing builds.
+  guard:
+    uses: ./.github/workflows/version-tag-guard.yml
+
   build:
     name: Build ${{ matrix.package }} ${{ matrix.target }}
+    needs: guard
     runs-on: ${{ fromJson(matrix.runs_on) }}
     # Linux builds inside ubuntu:22.04 so the binaries need glibc <= 2.35 and
     # run on 22.04/24.04/Debian 12; ubuntu-latest (26.04, glibc 2.43) output
@@ -58,7 +63,7 @@ jobs:
         run: |
           apt-get update -y
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            git curl ca-certificates build-essential pkg-config cmake zip zstd \
+            git curl ca-certificates build-essential pkg-config cmake zip zstd lld \
             libdbus-1-dev libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
             libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libssl-dev
 
@@ -69,6 +74,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Trust the workspace for git (container)
+        # Container runs as root over a checkout owned by the runner uid;
+        # without this vox-build-meta's git calls hit "dubious ownership" and
+        # Linux binaries silently report +build.dev (unknown).
+        if: matrix.container != ''
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - name: Install Rust toolchain
         # Pinned, not @stable: shipped artifacts must be built by the same compiler
         # CI gates use (rust-toolchain.toml). @stable also imports each new
@@ -76,6 +88,9 @@ jobs:
         uses: ./.github/actions/setup-rust
         with:
           targets: ${{ matrix.target }}
+          # Never restore main's host-built (26.04, glibc 2.43) target/ into
+          # the 22.04 container: stale C objects reference newer glibc.
+          cache-key-suffix: ${{ matrix.container != '' && 'jammy' || '' }}
 
       - name: Build and package release artifact
         # vox / mens (vox-ml-cli) / langtool / lsp each ship as their own
@@ -363,12 +378,18 @@ jobs:
         run: |
           apt-get update -y
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            git curl ca-certificates build-essential pkg-config cmake zip zstd libssl-dev
+            git curl ca-certificates build-essential pkg-config cmake zip zstd lld \
+            libssl-dev libdbus-1-dev
 
       - uses: actions/checkout@v7
 
+      - name: Trust the workspace for git (container)
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
+        with:
+          cache-key-suffix: ${{ matrix.id }}-jammy
 
       - name: Build the cdylib
         run: cargo build -p vox-plugin-mens-candle-cuda --profile dist ${{ matrix.cargo-features }}
@@ -426,15 +447,20 @@ jobs:
         run: |
           apt-get update -y
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            git curl ca-certificates build-essential pkg-config cmake zip zstd \
-            libssl-dev libasound2-dev
+            git curl ca-certificates build-essential pkg-config cmake zip zstd lld \
+            libssl-dev libdbus-1-dev
 
       - uses: actions/checkout@v7
+
+      - name: Trust the workspace for git (container)
+        if: matrix.container != ''
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
         with:
           targets: ${{ matrix.rust_target }}
+          cache-key-suffix: ${{ matrix.container != '' && 'jammy' || '' }}
 
       - name: Build the oratio cdylib
         run: cargo build -p vox-plugin-speech --profile dist --locked --target ${{ matrix.rust_target }}
