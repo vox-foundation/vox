@@ -377,3 +377,7 @@ mod tests {
         assert_eq!(reason, "all gates passed");
     }
 }
+
+#[cfg(test)]
+#[path = "gate_state_bound_tests.rs"]
+mod bound_tests;
