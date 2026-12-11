@@ -64,6 +64,13 @@ fn rewrite_src_tauri_manifest_for_offline_check(raw: &str, repo: &Path) -> Strin
                 }
             }
             lines.push(updated);
+        } else if trimmed.starts_with("proptest = ") {
+            // `--offline` can only use crates the workspace already fetched, and the workspace
+            // turns proptest's default features (fork -> rusty-fork) off.
+            lines.push(
+                r#"proptest = { version = "1", default-features = false, features = ["std"] }"#
+                    .to_string(),
+            );
         } else {
             lines.push(line.to_string());
         }
