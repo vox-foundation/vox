@@ -1,0 +1,88 @@
+name: Verify plugin packaging (throwaway)
+on:
+  push:
+    branches:
+      - verify/plugin-package
+concurrency:
+  group: verify-plugin-package
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: always
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+jobs:
+  gpu-plugin-cuda:
+    name: Build ${{ matrix.id }} plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 180 # clamped to slow-lane cap (workflow_policy_guard); was 240
+    strategy:
+      fail-fast: false
+      # One crate, two plugins: the `cuda` build links libcuda at load time,
+      # so the same crate built without it ships separately as mens-candle-cpu
+      # for Linux hosts with no NVIDIA driver.
+      matrix:
+        include:
+          # Both build inside 22.04 images (glibc <= 2.35). The CUDA leg uses
+          # NVIDIA's devel image for nvcc + toolkit headers: the old
+          # Jimver/cuda-toolkit apt install of cuda-12-4 failed (exit 100) once
+          # ubuntu-latest became 26.04, which NVIDIA's repo does not serve.
+          - id: mens-candle-cuda
+            cargo-features: "--features cuda"
+            manifest: Plugin.toml
+            artifact: release-gpu-cuda
+            container: nvidia/cuda:12.6.3-devel-ubuntu22.04
+          - id: mens-candle-cpu
+            cargo-features: ""
+            manifest: Plugin.cpu.toml
+            artifact: release-gpu-cpu
+            container: ubuntu:22.04
+    container: ${{ matrix.container }}
+    env:
+      CARGO_BUILD_JOBS: "2"
+      # candle-kernels/bindgen_cuda derives the target compute capability from
+      # this env var or from nvidia-smi. A hosted runner has no GPU and no
+      # nvidia-smi, so without this the build fails even when the toolkit
+      # installs cleanly. 80 = Ampere (A100/A10), a reasonable default target.
+      CUDA_COMPUTE_CAP: "80"
+    steps:
+      - name: Bootstrap container
+        run: |
+          apt-get update -y
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git curl ca-certificates build-essential pkg-config cmake zip zstd lld \
+            libssl-dev libdbus-1-dev
+      - uses: actions/checkout@v7
+      - name: Trust the workspace for git (container)
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install Rust toolchain
+        uses: ./.github/actions/setup-rust
+        with:
+          cache-key-suffix: ${{ matrix.id }}-jammy
+      - name: Build the cdylib
+        run: cargo build -p vox-plugin-mens-candle-cuda --profile dist ${{ matrix.cargo-features }}
+      - name: Package the plugin zip
+        # Container jobs default to `sh`, which rejects `set -o pipefail`.
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(cargo pkgid -p vox-plugin-mens-candle-cuda | sed -E 's/.*[#@]//')"
+          staging="$(mktemp -d)"
+          cp "crates/vox-plugin-mens-candle-cuda/${{ matrix.manifest }}" "$staging/Plugin.toml"
+          cp target/dist/libvox_plugin_mens_candle_cuda.so "$staging/"
+          mkdir -p dist
+          zip -j "dist/${{ matrix.id }}-v${version}-linux-x86_64.zip" "$staging"/*
+          echo "Packaged: ${{ matrix.id }}-v${version}-linux-x86_64.zip"
+      - name: Upload plugin artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.id }}-v*.zip
+          if-no-files-found: error
+      - name: Zip holds the manifest and the library
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip -sf dist/*.zip
+          zip -sf dist/*.zip | grep -q Plugin.toml
+          zip -sf dist/*.zip | grep -q libvox_plugin_mens_candle_cuda.so
