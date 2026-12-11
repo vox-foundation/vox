@@ -234,3 +234,5 @@ http://127\.0\.0\.1(:[0-9]+)?/?.*
 .*bleepingcomputer\.com/.*
 https://web\.dev/rendering-performance/?
 
+# www.snowflake.com returned 403 to the CI link checker on 2026-12-11; proposed by Docs Drift Refresh, verify before merging
+.*www\.snowflake\.com/.*
