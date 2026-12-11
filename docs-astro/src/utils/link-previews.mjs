@@ -5,7 +5,10 @@ export function summaryText(md, max = 220) {
   const text = md
     .replace(/<[^>]+>/g, '')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/[*_`]+/g, '')
+    .replace(/`([^`]*)`/g, '$1')
+    // Paired emphasis only, so snake_case identifiers keep their underscores.
+    .replace(/(\*\*|\*|__)(?=\S)([\s\S]*?\S)\1/g, '$2')
+    .replace(/(^|\W)_(?=\S)([\s\S]*?\S)_(?=\W|$)/g, '$1$2')
     .replace(/\s+/g, ' ')
     .trim();
   if (text.length <= max) return text;

@@ -19,6 +19,13 @@ test('without a description, the kb:summary block is used, stripped of markdown 
   assert.equal(previewIndex([doc('a', {}, body)])['/a/'].d, 'Uses bold, code and a link.');
 });
 
+test('snake_case identifiers keep their underscores; emphasis markers still go', () => {
+  assert.equal(
+    summaryText('uses `vox_skill_list`, state_machine, swc_ecma_* and __strong__ _em_ text'),
+    'uses vox_skill_list, state_machine, swc_ecma_* and strong em text',
+  );
+});
+
 test('long text is cut at a word boundary with an ellipsis', () => {
   const out = summaryText('word '.repeat(100), 40);
   assert.ok(out.length <= 41, out);

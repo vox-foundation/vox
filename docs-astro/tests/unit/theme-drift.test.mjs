@@ -1,7 +1,8 @@
 // Theme-drift ratchet for voxlang.org (rules: docs/src/architecture/voxlang-reader-theme-ssot-2026.md).
-// Colours, font sizes and font families belong in the token blocks at the top of
-// src/styles/reader-layout.css; everything else must use var(--…). Each count below may only go
-// down: when you remove literals, lower the number in BASELINE in the same commit. Never raise it.
+// Colours, font sizes and font families belong in the two token blocks at the top of
+// src/styles/reader-layout.css; everything else must use var(--…). Each count must EQUAL its
+// baseline: adding a literal fails, and removing one also fails until BASELINE is lowered in the
+// same commit, so freed headroom can never be spent silently. Never raise a baseline.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -10,36 +11,40 @@ import { fileURLToPath } from 'node:url';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '../../src');
 const TOKEN_FILE = 'styles/reader-layout.css';
+const SCANNED_DIRS = ['styles', 'components', 'pages'];
 
 const BASELINE = {
   colorLiterals: 843,
-  fontSizeLiterals: 104,
-  fontFamilyLiterals: 10,
+  fontSizeLiterals: 105,
+  fontFamilyLiterals: 11,
   important: 57,
 };
 
+const NAMED_COLOURS = 'white|black|red|green|blue|gray|grey|orange|yellow|purple|pink|brown|silver|gold|navy|teal|maroon|olive|lime|aqua|fuchsia';
+export const COLOUR =
+  /(?<![&\w])#[0-9a-fA-F]{3,8}\b(?![\w-])|\b(?:rgba?|hsla?|oklch)\(\s*[\d.]|\b(?:hwb|lab|lch|oklab|color)\(/g;
 const RULES = {
-  colorLiterals: /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(\s*[\d.]/g,
-  fontSizeLiterals: /font-size:\s*[\d.]+(?:px|rem|em|pt)\b/g,
-  fontFamilyLiterals: /font-family:\s*(?!var\(|inherit)['"A-Za-z]/g,
-  important: /!important/g,
+  colorLiterals: new RegExp(`${COLOUR.source}|:\\s*(?:${NAMED_COLOURS})\\b`, 'g'),
+  fontSizeLiterals: /\bfont(?:-size)?:\s*[^;{}]*?\d[\d.]*(?:px|rem|em|pt|vw|vh|%|ch)\b/g,
+  fontFamilyLiterals:
+    /\bfont-family:\s*(?!var\(|inherit)['"A-Za-z]|\bfont:[^;{}]*(?:['"][A-Za-z]|\b(?:serif|sans-serif|monospace|system-ui)\b)/g,
+  important: /!\s*important/g,
 };
 
-/** Strips the two token blocks (`:root {…}` and `:root[data-theme='light'] {…}`) and @font-face. */
+const DARK = /^:root\s*\{[\s\S]*?^\}/m;
+const LIGHT = /^:root\[data-theme='light'\]\s*\{[\s\S]*?^\}/m;
+
+/** Strips the FIRST dark and FIRST light token block (the two the parity test reads) and @font-face. */
 function stripTokens(css) {
-  return css
-    .replace(/^:root(?:\[data-theme='light'\])?\s*\{[\s\S]*?^\}/gm, '')
-    .replace(/^@font-face\s*\{[\s\S]*?^\}/gm, '');
+  return css.replace(DARK, '').replace(LIGHT, '').replace(/^@font-face\s*\{[\s\S]*?^\}/gm, '');
 }
 
 function files() {
-  const out = [];
-  for (const dir of ['styles', 'components']) {
-    for (const f of readdirSync(join(SRC, dir))) {
-      if (/\.(css|astro)$/.test(f)) out.push(`${dir}/${f}`);
-    }
-  }
-  return out;
+  return SCANNED_DIRS.flatMap((dir) =>
+    readdirSync(join(SRC, dir), { recursive: true })
+      .filter((f) => /\.(css|astro)$/.test(f))
+      .map((f) => `${dir}/${f}`),
+  );
 }
 
 export function measure() {
@@ -52,27 +57,27 @@ export function measure() {
   return totals;
 }
 
-test('theme literals never grow past the ratchet baseline', () => {
+test('theme literal counts equal the ratchet baseline', () => {
   const now = measure();
-  for (const [k, max] of Object.entries(BASELINE)) {
+  for (const [k, base] of Object.entries(BASELINE)) {
     assert.ok(
-      now[k] <= max,
-      `${k}: ${now[k]} > baseline ${max}. Use a token (var(--sl-*), var(--vox-*), var(--font-*), var(--sl-text-*)) ` +
-        `instead of a literal; add a new token to the :root blocks in ${TOKEN_FILE} only if no existing one fits.`,
+      now[k] <= base,
+      `${k}: ${now[k]} > baseline ${base}. Use a token (var(--sl-*), var(--vox-*), var(--font-*), var(--sl-text-*)) ` +
+        `instead of a literal; add a new token to the two token blocks in ${TOKEN_FILE} only if no existing one fits.`,
     );
+    assert.ok(now[k] >= base, `${k}: ${now[k]} < baseline ${base}. Nice cleanup: lower BASELINE.${k} to ${now[k]}.`);
   }
 });
 
 test('token blocks define every colour for both themes', () => {
   const css = readFileSync(join(SRC, TOKEN_FILE), 'utf8');
-  const block = (sel) => css.match(new RegExp(`^${sel}\\s*\\{([\\s\\S]*?)^\\}`, 'm'))?.[1] ?? '';
-  const colourTokens = (b) =>
+  const colourTokens = (block) =>
     new Set(
-      [...b.matchAll(/(--[\w-]+):\s*([^;]+);/g)]
-        .filter(([, , v]) => /#[0-9a-fA-F]{3,8}\b|rgba?\(|gradient\(/.test(v))
+      [...(block ?? '').matchAll(/(--[\w-]+):\s*([^;]+);/g)]
+        .filter(([, , v]) => new RegExp(`${COLOUR.source}|gradient\\(`).test(v))
         .map((m) => m[1]),
     );
-  const light = colourTokens(block(":root\\[data-theme='light'\\]"));
-  const darkOnly = [...colourTokens(block(':root'))].filter((n) => !light.has(n));
+  const light = colourTokens(css.match(LIGHT)?.[0]);
+  const darkOnly = [...colourTokens(css.match(DARK)?.[0])].filter((n) => !light.has(n));
   assert.deepEqual(darkOnly, [], `colour tokens missing a light-theme value: ${darkOnly.join(', ')}`);
 });
