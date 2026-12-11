@@ -49,28 +49,17 @@ mod tests {
         std::fs::write(&adapter, b"adapter-bytes").unwrap();
 
         let root = vox_corpus::training::contract::find_workspace_root().unwrap();
+        // The gate needs the run's base pin before it can say anything about a spoke.
+        crate::mens::gate_policy::tests::set_card(
+            dir.path(),
+            serde_json::json!({"base_hf_id": crate::mens::gate_policy::tests::PIN_4B}),
+        );
         // Before any gate_receipt.vox-lang.json exists, resolving vox-lang must refuse.
         let err = resolve_spoke_adapter(dir.path(), "vox-lang", Some(&root)).unwrap_err();
         assert!(err.to_string().contains("not_run"), "{err}");
 
-        // Write passing receipt for vox-lang matching policy_blake3.
-        let hash =
-            crate::mens::gate_policy::policy_blake3(Some(&root), "mens/config/eval-gates.yaml")
-                .unwrap();
-        std::fs::write(
-            dir.path().join("gate_receipt.vox-lang.json"),
-            serde_json::to_string_pretty(&serde_json::json!({
-                "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
-                "policy_blake3": hash,
-                "overall_passed": true,
-                "gates": [
-                    {"name": "leakage", "passed": true, "block": true, "message": "ok"},
-                    {"name": "anti_stub", "passed": true, "block": true, "message": "ok"}
-                ]
-            }))
-            .unwrap(),
-        )
-        .unwrap();
+        // A passing receipt bound to the current inputs.
+        crate::mens::gate_policy::tests::write_bound_receipt(dir.path(), &root, "vox-lang");
 
         let resolved = resolve_spoke_adapter(dir.path(), "vox-lang", Some(&root)).unwrap();
         assert_eq!(resolved, adapter);

@@ -120,6 +120,39 @@ pub(crate) fn write_relative_receipt(
     .unwrap();
 }
 
+/// Copy the tracked 4B adapter reports into `run` (never the card, which a test owns).
+pub(crate) fn copy_tracked_reports(run: &Path, root: &Path) {
+    for f in std::fs::read_dir(root.join(ADAPTER_4B)).unwrap() {
+        let name = f.unwrap().file_name().to_string_lossy().to_string();
+        if name.starts_with("suite_report.") {
+            std::fs::copy(root.join(ADAPTER_4B).join(&name), run.join(&name)).unwrap();
+        }
+    }
+}
+
+/// A passing receipt for `spoke` whose bound inputs are whatever the gate would bind right now,
+/// whether the spoke's policy is relative or legacy.
+pub(crate) fn write_bound_receipt(run: &Path, root: &Path, spoke: &str) {
+    let resolved = resolve_spoke_gate(run, root, spoke).unwrap().unwrap();
+    let mut inputs = current_bound_inputs(&resolved, run, root).unwrap();
+    inputs["adapter_sha256"] = read_adapter_sha256(run).unwrap_or_default().into();
+    let receipt = json!({
+        "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
+        "policy_blake3": policy_blake3(Some(root), &resolved.policy_rel).unwrap(),
+        "overall_passed": true,
+        "gates": [
+            {"name": "leakage", "passed": true, "block": true, "message": "ok"},
+            {"name": "anti_stub", "passed": true, "block": true, "message": "ok"}
+        ],
+        "inputs": inputs,
+    });
+    std::fs::write(
+        run.join(format!("gate_receipt.{spoke}.json")),
+        serde_json::to_string_pretty(&receipt).unwrap(),
+    )
+    .unwrap();
+}
+
 fn row<'a>(rows: &'a [SpokeGateRow], spoke: &str) -> &'a SpokeGateRow {
     rows.iter().find(|r| r.spoke == spoke).unwrap()
 }
