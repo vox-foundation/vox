@@ -1,0 +1,122 @@
+---
+// Hover/keyboard-focus previews for internal doc links (rules: architecture/voxlang-reader-theme-ssot-2026).
+// Data: /previews.json from src/pages/previews.json.ts, fetched once on first use.
+---
+
+<script>
+  type Preview = { t: string; d: string; s?: string };
+  const DELAY_MS = 300;
+  let index: Promise<Record<string, Preview>> | null = null;
+  let card: HTMLDivElement | null = null;
+  let timer: number | undefined;
+  let current: HTMLAnchorElement | null = null;
+
+  const load = () =>
+    (index ??= fetch('/previews.json')
+      .then((r) => (r.ok ? r.json() : {}))
+      .catch(() => ({})));
+
+  /** The preview key for an in-content link to another page on this site, else null. */
+  function keyFor(a: HTMLAnchorElement): string | null {
+    if (!a.closest('.sl-markdown-content') || a.closest('.vox-link-preview')) return null;
+    const url = new URL(a.href, location.href);
+    if (url.origin !== location.origin || url.pathname === location.pathname) return null;
+    return url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`;
+  }
+
+  function hide() {
+    clearTimeout(timer);
+    current?.removeAttribute('aria-describedby');
+    current = null;
+    card?.setAttribute('hidden', '');
+  }
+
+  async function show(a: HTMLAnchorElement, key: string) {
+    const p = (await load())[key];
+    if (!p || current !== a) return;
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'vox-link-preview';
+      card.className = 'vox-link-preview';
+      card.setAttribute('role', 'tooltip');
+      document.body.append(card);
+    }
+    // textContent only: preview text is data, never markup.
+    card.replaceChildren();
+    const title = card.appendChild(document.createElement('strong'));
+    title.textContent = p.t;
+    if (p.s) {
+      const badge = card.appendChild(document.createElement('span'));
+      badge.className = 'vox-link-preview-status';
+      badge.textContent = p.s;
+    }
+    card.appendChild(document.createElement('p')).textContent = p.d;
+    card.removeAttribute('hidden');
+
+    const r = a.getBoundingClientRect();
+    const below = r.bottom + 8 + card.offsetHeight < innerHeight;
+    card.style.top = `${below ? r.bottom + 8 : r.top - 8 - card.offsetHeight}px`;
+    card.style.left = `${Math.max(8, Math.min(r.left, innerWidth - card.offsetWidth - 8))}px`;
+    a.setAttribute('aria-describedby', card.id);
+  }
+
+  function arm(a: HTMLAnchorElement) {
+    const key = keyFor(a);
+    if (!key || a === current) return;
+    hide();
+    current = a;
+    timer = window.setTimeout(() => show(a, key), DELAY_MS);
+  }
+
+  const canHover = matchMedia('(hover: hover)').matches;
+  document.addEventListener('pointerover', (e) => {
+    const a = (e.target as Element).closest?.('a[href]');
+    if (canHover && e.pointerType === 'mouse' && a instanceof HTMLAnchorElement) arm(a);
+  });
+  document.addEventListener('pointerout', (e) => {
+    if (current && !current.contains(e.relatedTarget as Node)) hide();
+  });
+  document.addEventListener('focusin', (e) => {
+    const a = e.target;
+    if (a instanceof HTMLAnchorElement && a.matches(':focus-visible')) arm(a);
+  });
+  document.addEventListener('focusout', hide);
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && hide());
+  addEventListener('scroll', hide, { passive: true });
+</script>
+
+<style is:global>
+  .vox-link-preview {
+    position: fixed;
+    z-index: var(--sl-z-index-menu);
+    max-width: min(24rem, calc(100vw - 1rem));
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.5rem;
+    background: var(--vox-surface-elevated);
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+    line-height: 1.5;
+    box-shadow: var(--sl-shadow-md);
+    pointer-events: none;
+  }
+  .vox-link-preview[hidden] {
+    display: none;
+  }
+  .vox-link-preview strong {
+    color: var(--sl-color-white);
+    font-family: var(--font-serif);
+  }
+  .vox-link-preview p {
+    margin: 0.35rem 0 0;
+  }
+  .vox-link-preview-status {
+    margin-inline-start: 0.5rem;
+    padding: 0 0.4rem;
+    border: 1px solid var(--vox-border-brass);
+    border-radius: 999px;
+    color: var(--sl-color-accent);
+    font-size: var(--sl-text-xs);
+    text-transform: uppercase;
+  }
+</style>

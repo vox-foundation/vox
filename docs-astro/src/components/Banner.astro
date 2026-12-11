@@ -1,6 +1,7 @@
 ---
 import Default from '@astrojs/starlight/components/Banner.astro';
 import { getFreshnessForPath } from '../utils/docs-freshness.mjs';
+import LinkPreviews from './LinkPreviews.astro';
 
 const route = Astro.locals.starlightRoute;
 const entry = route?.entry;
@@ -11,6 +12,9 @@ const freshness = !isSplash ? getFreshnessForPath(sourcePath, entry?.filePath) :
 
 <!-- Render standard Starlight status banner if present (research, roadmap, deprecated, legacy) -->
 <Default {...Astro.props} />
+
+<!-- Banner is the one per-page override; it also mounts the site-wide link previews. -->
+<LinkPreviews />
 
 <!-- Render Trust Signal Banner only when actionable (drifting / broken / historical) to prevent Verified/Unverified banner spam -->
 {freshness && (freshness.state === 'drifting' || freshness.state === 'broken' || freshness.state === 'historical') && (
