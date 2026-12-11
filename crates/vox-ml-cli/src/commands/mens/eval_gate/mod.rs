@@ -14,6 +14,7 @@ pub mod leakage;
 mod legacy;
 pub mod planning_eval;
 pub mod policy;
+pub mod policy_lint;
 mod run_gate;
 #[cfg(test)]
 mod tests;
