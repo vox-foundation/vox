@@ -164,9 +164,8 @@ fn vox_journal_cross_compiles_to_aarch64_android() {
 /// build + lipo instructions live in
 /// `docs/src/architecture/vox-runtime-rn-mobile-cross-compile.md` (§iOS).
 #[test]
-#[ignore = "owner:mobile sunset:2026-12-31 iOS cross-compile requires a macOS host (none available yet) — see \
-            docs/src/architecture/vox-runtime-rn-mobile-cross-compile.md; remove \
-            #[ignore] once a macOS runner exists"]
+// Kept on one line: the ignored-test governance scanner only reads single-line attributes.
+#[ignore = "owner:mobile sunset:never iOS cross-compile needs a macOS CI runner (none planned); see docs/src/architecture/vox-runtime-rn-mobile-cross-compile.md"]
 fn vox_runtime_rn_cross_compiles_to_aarch64_ios() {
     if !cfg!(target_os = "macos") {
         eprintln!(
