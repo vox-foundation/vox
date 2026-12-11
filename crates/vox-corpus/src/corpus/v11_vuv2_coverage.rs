@@ -815,8 +815,8 @@ mod tests {
             if key.is_empty() || key == "on_click" {
                 continue;
             }
-            let end = if after.starts_with('"') {
-                after[1..].find('"').map(|j| j + 2)
+            let end = if let Some(rest) = after.strip_prefix('"') {
+                rest.find('"').map(|j| j + 2)
             } else {
                 after.find([',', ')', ' '])
             };
@@ -840,12 +840,10 @@ mod tests {
             if word && start.is_none() && !in_str {
                 start = Some(i);
             }
-            if !word {
-                if let Some(s) = start.take() {
-                    let is_key = c == b'=' && bytes.get(i + 1) != Some(&b'=');
-                    if handler == 0 && !is_key {
-                        out.insert(&view[s..i]);
-                    }
+            if !word && let Some(s) = start.take() {
+                let is_key = c == b'=' && bytes.get(i + 1) != Some(&b'=');
+                if handler == 0 && !is_key {
+                    out.insert(&view[s..i]);
                 }
             }
             match c {
