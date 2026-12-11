@@ -90,7 +90,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "hits real OS keychain (run explicitly in Phase 599 spike verification)"]
+    #[ignore = "hits real OS keychain (run explicitly in Phase 599 spike verification); owner: accounts sunset: never"]
     fn keyring_native_roundtrip_spike() {
         let store = KeyringTokenStore::new("dev.vox.accounts.spike");
         store

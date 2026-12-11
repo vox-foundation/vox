@@ -1248,7 +1248,7 @@ async fn run_distillation_async(root: &Path) -> Result<serde_json::Value> {
 }
 
 #[test]
-#[ignore]
+#[ignore = "paid live LLM teacher run that rewrites a committed report; run explicitly; owner: mens sunset: never"]
 fn distill_v94_mit_teacher_rows() {
     let root = repo_root();
     let rt = tokio::runtime::Builder::new_current_thread()
