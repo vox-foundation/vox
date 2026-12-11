@@ -201,7 +201,7 @@ impl HfTransformerLayout {
         };
         let model_l = model_type.to_lowercase();
 
-        // vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="Retired in favor of Qwen 3 (Qwen/Qwen3-8B)" canonical="Qwen/Qwen3-8B"
+        // vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="Retired in favor of Qwen 3 (Qwen/Qwen3-8B)" canonical="Qwen/Qwen3-8B"
         if (model_l.contains("qwen2") || model_l.contains("qwen2.5")) && !model_l.contains("qwen3")
         {
             tracing::warn!(

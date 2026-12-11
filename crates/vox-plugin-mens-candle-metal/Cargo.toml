@@ -38,7 +38,7 @@ ctrlc = { workspace = true }
 owo-colors = { workspace = true }
 rand = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "sync"] }
-workspace-hack = { version = "0.6", path = "../workspace-hack" }
+workspace-hack = { version = "0.7", path = "../workspace-hack" }
 
 # Metal on every macOS build, not only when `--features metal` is passed:
 # a plain `cargo build` on a Mac used to produce a CPU-only plugin that

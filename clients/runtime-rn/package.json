@@ -1,6 +1,6 @@
 {
   "name": "@vox/runtime-rn",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Vox runtime for React Native + Expo targets. Expo-SDK backed implementation of @vox/runtime-types. Used by every emitted Vox app that runs on a phone (Android / iOS) via Expo Router.",
   "type": "module",
   "main": "./dist/index.js",
@@ -41,7 +41,7 @@
     }
   },
   "dependencies": {
-    "@vox/runtime-types": "0.6.0"
+    "@vox/runtime-types": "0.7.0"
   },
   "license": "Apache-2.0"
 }

@@ -75,7 +75,7 @@ Applied to `.vox` files and enforced by `vox stub-check` and runtime checks ([La
 
 ## Retired Surfaces (Reference)
 
-Do not reintroduce retired crates, syntax, tools, or environment variables. The authoritative machine-enforced registry lives in [Retired symbols SSOT](../../../contracts/documentation/retired-symbols.v1.yaml), with a concise session-critical summary in [`AGENTS.md`](../../../AGENTS.md#retired-surfaces) and enforcement via `vox ci retired-symbol-check`. When marking vestigial migration shims that must remain temporarily, annotate them with `// vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="..." canonical="..."` (`vox ci retirement-audit`).
+Do not reintroduce retired crates, syntax, tools, or environment variables. The authoritative machine-enforced registry lives in [Retired symbols SSOT](../../../contracts/documentation/retired-symbols.v1.yaml), with a concise session-critical summary in [`AGENTS.md`](../../../AGENTS.md#retired-surfaces) and enforcement via `vox ci retired-symbol-check`. When marking vestigial migration shims that must remain temporarily, annotate them with `// vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="..." canonical="..."` (`vox ci retirement-audit`).
 
 ## Build broker and multi-repository federation
 
