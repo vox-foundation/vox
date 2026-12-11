@@ -227,10 +227,31 @@ fn gated_state(
         Ok(bound) => gate_state_bound(receipt, &current, Some(&bound)),
         Err(e) if receipt.is_some() => (
             GateState::NeedsReGate,
-            format!("cannot recompute the gate's inputs: {e}"),
+            format!(
+                "cannot recompute the gate's inputs: {}",
+                redact_paths(&e, root, dir)
+            ),
         ),
-        Err(e) => (GateState::NotRun, e),
+        Err(e) => (GateState::NotRun, redact_paths(&e, root, dir)),
     }
+}
+
+/// `msg` with paths under the workspace root made root-relative and an absolute run directory
+/// named `<run dir>`, so a gate reason never carries a home directory into `spoke_gates.json`,
+/// a published bundle, the serve warning or the GUI.
+fn redact_paths(msg: &str, root: &Path, run_dir: &Path) -> String {
+    let sep = std::path::MAIN_SEPARATOR;
+    let root = root.to_string_lossy();
+    let mut out = msg
+        .replace(&format!("{root}{sep}"), "")
+        .replace(root.as_ref(), ".");
+    if run_dir.is_absolute() {
+        let run = run_dir.to_string_lossy();
+        out = out
+            .replace(&format!("{run}{sep}"), "<run dir>/")
+            .replace(run.as_ref(), "<run dir>");
+    }
+    out
 }
 
 /// Resolve per-spoke gate rows for a run directory.

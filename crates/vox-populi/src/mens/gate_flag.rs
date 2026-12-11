@@ -78,7 +78,7 @@ pub fn gate_flag(run_dir: &Path, workspace_root: Option<&Path>) -> GateFlag {
             .ok()
             .and_then(|raw| serde_json::from_str::<Value>(&raw).ok());
         let Some(card) = card else {
-            return GateFlag::unknown(format!("{} is unreadable", card_path.display()));
+            return GateFlag::unknown("adapter_card.json is unreadable");
         };
         card.get("spokes")
             .and_then(Value::as_array)

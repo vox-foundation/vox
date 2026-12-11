@@ -113,8 +113,15 @@ pub(super) fn gate_row(result: &SuiteResult, verdict: &RelativeVerdict) -> Value
 }
 
 /// A path under `root` as `root`-relative text, so a tracked receipt holds no home directory.
+/// An absolute path outside `root` is reduced to its file name; a relative one is kept.
 pub(super) fn rel_to(root: &Path, p: &Path) -> String {
-    p.strip_prefix(root).unwrap_or(p).display().to_string()
+    match p.strip_prefix(root) {
+        Ok(rel) => rel.display().to_string(),
+        Err(_) if p.is_absolute() => p
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
+        Err(_) => p.display().to_string(),
+    }
 }
 
 /// `adapter_sha256` of the weights file against the card. Err when both exist and disagree.

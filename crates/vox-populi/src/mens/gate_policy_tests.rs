@@ -620,3 +620,36 @@ fn a_receipt_from_another_verdict_algorithm_version_is_stale() {
         );
     }
 }
+
+#[test]
+fn no_gate_reason_holds_an_absolute_path() {
+    let ws = temp_workspace(false);
+    let not_absolute = |reason: &str, run: &Path| {
+        for dir in [ws.path(), run] {
+            let dir = dir.to_str().unwrap();
+            assert!(!reason.contains(dir), "{reason} names {dir}");
+        }
+    };
+
+    // No receipt and no pin: the reason names the card, not where it lives.
+    let bare = tempfile::tempdir().unwrap();
+    set_card(bare.path(), json!({"spokes": ["harness"]}));
+    let rows = spoke_gate_rows(bare.path(), Some(ws.path()));
+    let reason = &row(&rows, "harness").reason;
+    assert!(reason.contains("missing base pin"), "{reason}");
+    not_absolute(reason, bare.path());
+
+    // A receipt whose bound inputs can no longer be read.
+    let run = tracked_run(&root());
+    write_relative_receipt(run.path(), ws.path(), "harness", HARNESS_V2, "pass");
+    std::fs::remove_file(run.path().join("suite_report.condense.json")).unwrap();
+    let rows = spoke_gate_rows(run.path(), Some(ws.path()));
+    let harness = row(&rows, "harness");
+    assert_eq!(harness.state, GateState::NeedsReGate);
+    assert!(
+        harness.reason.contains("suite_report.condense.json"),
+        "{}",
+        harness.reason
+    );
+    not_absolute(&harness.reason, run.path());
+}

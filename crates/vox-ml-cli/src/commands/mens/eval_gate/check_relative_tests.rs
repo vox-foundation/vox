@@ -848,3 +848,15 @@ fn cli_parses_spoke_gate_and_gate_status() {
     );
     assert!(sub.get_flag("json"));
 }
+
+#[test]
+fn a_run_outside_the_workspace_leaves_no_absolute_path_in_the_receipt() {
+    let ws = workspace(&["qwen35_4b"], false);
+    let elsewhere = tempfile::tempdir().unwrap();
+    let run = stage_run(elsewhere.path(), "run", "qwen35_4b");
+    assert_eq!(gate(ws.path(), &run, "harness"), SpokeOutcome::Gated(0));
+    let text = receipt(&run, "harness").to_string();
+    let outside = elsewhere.path().to_str().unwrap();
+    assert!(!text.contains(outside), "{text}");
+    assert!(!text.contains(ws.path().to_str().unwrap()), "{text}");
+}
