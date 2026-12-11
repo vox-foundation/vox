@@ -4,17 +4,17 @@ milestone: v11.7
 milestone_name: "Axis Harness: Honest Spoke Gates, Local-First Prediction & Any-Environment Spokes"
 current_phase: 662
 current_phase_name: Honest Relative Gate & v99 Harness Re-Gate
-status: executing
-stopped_at: Completed 662-07-PLAN.md
-last_updated: "2026-12-11T20:07:23.543Z"
+status: verifying
+stopped_at: Completed 662-08-PLAN.md
+last_updated: "2026-12-11T20:22:02.551Z"
 last_activity: 2026-12-11
 last_activity_desc: "662-03 done: full verdict precedence, null control and policy linter"
-state_head: 8ed4782b828e46a10d5da92935d6c44912392453
+state_head: 560525aecbc33fff716ea57d5d1580d33a49e713
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 8
-  completed_plans: 7
+  completed_plans: 8
 ---
 
 # Project State
@@ -30,8 +30,8 @@ Workstream: `axis-harness-spokes-autocomplete-v117` (`.planning/workstreams/axis
 ## Current Position
 
 Phase: 662 of 662-669 (Honest Relative Gate & v99 Harness Re-Gate)
-Plan: 7 of 8 in current phase
-Status: Ready to execute
+Plan: 8 of 8 in current phase
+Status: Phase complete — ready for verification
 Last activity: 2026-12-11 — 662-03 done: full verdict precedence, null control and policy linter
 
 Progress: [░░░░░░░░░░] 0%
@@ -58,6 +58,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 662 P05 | 150min | 3 tasks | 23 files |
 | Phase 662 P06 | 140min | 2 tasks | 7 files |
 | Phase 662 P07 | 75min | 2 tasks | 7 files |
+| Phase 662 P08 | 70min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -81,6 +82,7 @@ Recent decisions affecting current work:
 - [Phase 662]: 662-05: spoke with no eval_gate is not gated; leakage only softens PASS; rust can never read passed (80 items), so rust staging fixtures use the harness spoke
 - [Phase 662]: 662-06: condense registration reads the gate from the run directory and refuses anything but passed; gate-status markdown shows every cell with the recomputed state; bound-receipt fixtures are shared via vox-orchestrator test-support (no new crate edge)
 - [Phase 662]: 662-07: Axis badge is one text badge from MensRunReportsDto.gate_flag; malformed data reads unknown; MensTrainingView.tsx grew by two lines; vox-gui gets fixtures through vox-orchestrator test-support, no new crate edge
+- [Phase 662]: 662-08: v99 harness re-gate batch: 0.8B/2B/4B/9B pass, 27B fails on a Holm-significant agent_episodes regression; exit codes 0,0,0,0,1 as predicted; reproduces from tracked data
 
 ### Pending Todos
 
@@ -106,6 +108,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-11T20:07:23.498Z
-Stopped at: Completed 662-07-PLAN.md
+Last session: 2026-12-11T20:22:02.440Z
+Stopped at: Completed 662-08-PLAN.md
 Resume file: None

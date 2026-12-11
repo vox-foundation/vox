@@ -16,7 +16,7 @@
 - [x] **GATE-05**: Frozen base baselines are tracked in `contracts/mens/frozen-baselines/` (decision D-2), and every receipt hash-binds policy, suites, adapter, base, decode settings and scorer commit; any mismatch marks the receipt `needs_re_gate`.
 - [x] **GATE-06**: `vox mens gate-status [--write]` reports every spoke cell's verdict and staleness without a GPU, and serve, the plugin catalog and the Axis GUI flag adapters whose receipt is stale or failing.
 - [x] **GATE-07**: A base-vs-base null control returns no difference, proving the gate does not fire on identical models.
-- [ ] **GATE-08**: The five v99 harness adapters (0.8B, 2B, 4B, 9B, 27B) are re-gated in one recorded batch under the new gate with HF sync off, and a postmortem generated from those receipts states each size's result.
+- [x] **GATE-08**: The five v99 harness adapters (0.8B, 2B, 4B, 9B, 27B) are re-gated in one recorded batch under the new gate with HF sync off, and a postmortem generated from those receipts states each size's result.
 
 ### Attempt ledger & scorecard
 
@@ -111,7 +111,7 @@
 | GATE-05 | Phase 662 | Complete |
 | GATE-06 | Phase 662 | Complete |
 | GATE-07 | Phase 662 | Complete |
-| GATE-08 | Phase 662 | Pending |
+| GATE-08 | Phase 662 | Complete |
 | LEDG-01 | Phase 663 | Pending |
 | LEDG-02 | Phase 663 | Pending |
 | LEDG-03 | Phase 663 | Pending |
