@@ -167,16 +167,16 @@ vox-config-derive         = { layer = 0, staleness_exempt = true }   # `#[derive
 # ── L1 — primitives & utilities ───────────────────────────────────────────────
 vox-bounded-fs        = { layer = 1, max_dependents = 25, staleness_exempt = true }
 vox-language-surface  = { layer = 1 }   # SSOT for keyword/decorator/builtin surface strings; zero logic deps, shared by vox-compiler (L3) and vox-grammar-export (L1) to avoid a cycle
-vox-redact            = { layer = 1 }   # conservative PII/secret redaction (regex + serde_json only); consumed by vox-terminal-core (L3) and vox-orchestrator-mcp (L3)
+vox-redact            = { layer = 1 }   # conservative PII/secret redaction (regex + serde_json only); consumed by vox-terminal-core (L3), vox-orchestrator-mcp (L3) and vox-corpus
 vox-hf-layout         = { layer = 1, max_loc = 6_000 }               # HF config.json layout (MENS / Candle plugins)
 vox-crypto            = { layer = 1, staleness_exempt = true }
-vox-secrets           = { layer = 1, max_dependents = 35 }  # 35 direct consumers (all call resolve_secret), reconciled 2026-11-13 to match contracts/ci/fan-in-snapshot.v1.json. A-9 split (vox-secrets-types) deferred: all consumers use resolution fns, so split would not reduce this fan-in.
+vox-secrets           = { layer = 1, max_dependents = 36 }  # 36 direct consumers (all call resolve_secret), raised 2026-12-11 for vox-account (owner-approved; was 35, reconciled 2026-11-13) to match contracts/ci/fan-in-snapshot.v1.json. A-9 split (vox-secrets-types) deferred: all consumers use resolution fns, so split would not reduce this fan-in.
 
 vox-jsonschema-util   = { layer = 1 }
 vox-foundation        = { layer = 1, staleness_exempt = true, max_dependents = 18 }   # umbrella: vox-primitives + vox-protocol + vox-tracing-init
 
 vox-identity          = { layer = 1 }
-vox-http-client  = { layer = 1, staleness_exempt = true, max_dependents = 25 }   # reconciled 2026-09-27 (live crate_edges-style count); includes the vox-audit -> vox-http-client edge for OpenRouterPanelClient's bearer header
+vox-http-client  = { layer = 1, staleness_exempt = true, max_dependents = 26 }   # raised 2026-12-11 for vox-account (owner-approved); reconciled 2026-09-27 (live crate_edges-style count); includes the vox-audit -> vox-http-client edge for OpenRouterPanelClient's bearer header
 vox-rule-pack         = { layer = 1 }                            # SSOT loader for detector patterns; zero heavy deps
 vox-openai       = { layer = 1, staleness_exempt = true }
 
@@ -193,7 +193,7 @@ vox-telemetry-otlp    = { layer = 3, max_loc = 3_000 }           # L3 feature-ga
 vox-runtime           = { layer = 2, max_dependents = 20 }       # umbrella runtime: RuntimeProfile + lifecycle traits + VoxConfig; deps vox-config
 
 # ── L2 — domain libraries ─────────────────────────────────────────────────────
-vox-config              = { layer = 2, max_dependents = 40 }   # reconciled 2026-09-27 to the live crate_edges-style count
+vox-config              = { layer = 2, max_dependents = 41 }   # raised 2026-12-11 for vox-account (owner-approved); reconciled 2026-09-27 to the live crate_edges-style count
 vox-cli-contracts       = { layer = 2 }   # trait seam between vox-cli (L5, provides impls) and vox-cli-ci (L5, consumes); deps only vox-config (L2), sync/no-tokio by design
 vox-llm-egress          = { layer = 2, max_dependents = 10 }   # sanctioned LLM provider wire; pure egress (deps = vox-http-client + reqwest), no config/secret resolution
 
@@ -257,7 +257,7 @@ vox-vcs                 = { layer = 3, max_loc = 20_000, orphan_exempt = true }
 vox-openclaw-runtime    = { layer = 3 }
 vox-workflow-runtime    = { layer = 3 }
 vox-runtime-rn          = { layer = 3, orphan_exempt = true }     # uniffi mobile bridge (RN/Expo); deps vox-runtime+vox-journal; consumed out-of-tree by clients/runtime-rn (PR #97)
-vox-oauth-pkce          = { layer = 3, max_loc = 2_000, orphan_exempt = true }   # RFC 8252 loopback-server OAuth + RFC 7636 PKCE flow for in-app free-tier key provisioning; deps axum/reqwest/vox-http-client; no in-tree consumer yet -- wired in by the CLI/Tauri login commands in later tasks of the same plan (docs/superpowers/plans/2026-08-01-free-tier-onboarding.md)
+vox-oauth-pkce          = { layer = 3, max_loc = 2_000, orphan_exempt = true }   # RFC 8252 loopback-server OAuth + RFC 7636 PKCE flow for in-app free-tier key provisioning; deps axum/reqwest/vox-http-client; consumed by vox-account (login flow) per the plan (docs/superpowers/plans/2026-08-01-free-tier-onboarding.md)
 vox-account             = { layer = 3, max_loc = 4_000 }   # Account registry, VoxAuthProvider trait, LocalOfflineProvider, Clavis keychain sessions, per-account prefs/DB isolation; consumed by vox-gui & vox-cli
 vox-code-audit          = { layer = 3, max_loc = 25_000 }
 vox-drift-check              = { layer = 3, kind = "binary", max_loc = 8_000 }
