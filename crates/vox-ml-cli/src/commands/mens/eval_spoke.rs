@@ -571,16 +571,19 @@ pub fn run_vuv_v2_bench_with_infer(
         bench_items.truncate(n);
     }
 
+    // The bare question plus the training system prompt: the engine adds the same chat
+    // wrapping training used for the loaded model.
+    let system = vox_corpus::training::generate_training_system_prompt();
     let mut suite_items = Vec::with_capacity(bench_items.len());
     for item in &bench_items {
-        let prompt = format!(
-            "<|im_start|>system\nYou are an expert Vox (.vox) VUV v2 GUI engineer. Write a clean, compiling `.vox` solution satisfying all VUV v2 layout, accessibility, and totality rules. Output only `.vox` code inside a ```vox fenced block.<|im_end|>\n\
-             <|im_start|>user\n{}<|im_end|>\n\
-             <|im_start|>assistant\n",
-            item.prompt.trim()
-        );
-        let req = build_infer_request(&prompt, max_tokens, seed, no_prefix_cache);
-        let resp = infer(&req)?;
+        let mut req: Value = serde_json::from_str(&build_infer_request(
+            item.prompt.trim(),
+            max_tokens,
+            seed,
+            no_prefix_cache,
+        ))?;
+        req["system"] = json!(system);
+        let resp = infer(&req.to_string())?;
         let code = extract_generic_fenced_code(&extract_generated_text(&resp));
         let receipt = vox_corpus::corpus::corpus_readiness::verify_vox_admission(&code);
         let missing = vuv_missing_requirements(&item.prompt, &item.reference, &code);
@@ -603,6 +606,7 @@ pub fn run_vuv_v2_bench_with_infer(
     inputs.insert("items".to_string(), items_path.display().to_string());
     // Reports scored before this rule are compile-only and not comparable.
     inputs.insert("scorer".to_string(), "compile+named-terms".to_string());
+    inputs.insert("prompt".to_string(), "training-chatml".to_string());
     Ok(vox_eval::suite_report::SuiteReport::from_episode_scores(
         "vuv_v2_bench",
         subject,
@@ -1271,6 +1275,25 @@ mod tests {
 
     fn repo_root() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    #[test]
+    fn vuv_bench_leaves_chat_wrapping_to_the_engine() {
+        let path = repo_root().join("mens/data/vuv_v2_bench/items.v1.jsonl");
+        let mut seen = Vec::new();
+        run_vuv_v2_bench_with_infer(&path, "x", 8, 42, false, Some(1), &mut |req| {
+            seen.push(serde_json::from_str::<Value>(req)?);
+            Ok(String::new())
+        })
+        .unwrap();
+        // A hand-built ChatML prompt is passed through as is, so it lacked the empty
+        // think block the adapters were trained to answer after.
+        let prompt = seen[0]["prompt"].as_str().unwrap();
+        assert!(prompt.starts_with("Author a"), "{prompt}");
+        assert_eq!(
+            seen[0]["system"],
+            vox_corpus::training::generate_training_system_prompt()
+        );
     }
 
     #[test]
