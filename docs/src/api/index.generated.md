@@ -33,7 +33,7 @@ status: current
 | [`vox-audit`](./vox-audit.generated.md) | `0.7.0` | Umbrella CR-L gate runner. Hosts the `vox audit <thing>` subcommand registry and implements the canonical JSON report shape defined in contracts/ci/vox-audit-contract.v1.yaml. |
 | [`vox-bounded-fs`](./vox-bounded-fs.generated.md) | `0.7.0` | Sandboxed, bounded filesystem operations from the Vox project. |
 | [`vox-build-meta`](./vox-build-meta.generated.md) | `0.7.0` | Build-time helper that emits VOX_BUILD_NUMBER and VOX_GIT_HASH. Add to [build-dependencies] and call vox_build_meta::emit() from build.rs. |
-| [`vox-build-queue`](./vox-build-queue.generated.md) | `0.6.0` | Fair FIFO build queue, cargo resolution, and build metrics for the vox build broker |
+| [`vox-build-queue`](./vox-build-queue.generated.md) | `0.7.0` | Fair FIFO build queue, cargo resolution, and build metrics for the vox build broker |
 | [`vox-capability-registry`](./vox-capability-registry.generated.md) | `0.7.0` | Transport-independent capability registry (YAML SSOT) + Mens chat tool descriptors |
 | [`vox-cli`](./vox-cli.generated.md) | `0.7.0` | Vox command-line interface: compile, run, bundle, and workspace diagnostics. |
 | [`vox-cli-ci`](./vox-cli-ci.generated.md) | `0.7.0` | CI guard checks extracted from vox-cli (line-endings, workflow-concurrency-guard, …). |
