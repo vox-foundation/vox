@@ -675,3 +675,40 @@ fn a_relative_receipt_cannot_be_bound_without_the_cards_adapter_sha256() {
         harness.reason
     );
 }
+
+#[test]
+fn a_ladder_whose_bound_inputs_cannot_be_read_needs_re_gate() {
+    // A ladder policy that lists a suite report, and a run whose copy of it is unreadable.
+    let ws = tempfile::tempdir().unwrap();
+    let mut ladder = std::fs::read_to_string(root().join(LADDER_REL)).unwrap();
+    ladder.push_str("\nsuites:\n  vox_lang:\n    report_file: suite_report.vox_lang.json\n");
+    let ladder_path = ws.path().join(LADDER_REL);
+    std::fs::create_dir_all(ladder_path.parent().unwrap()).unwrap();
+    std::fs::write(ladder_path, ladder).unwrap();
+
+    let run = tempfile::tempdir().unwrap();
+    std::fs::write(run.path().join("suite_report.vox_lang.json"), "{not json").unwrap();
+    std::fs::write(
+        run.path().join("gate_receipt.json"),
+        json!({
+            "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
+            "policy_blake3": policy_blake3(Some(ws.path()), LADDER_REL).unwrap(),
+            "overall_passed": true,
+            "gates": [
+                {"name": "throughput", "passed": true, "block": true, "message": "150 tok/s"},
+                {"name": "pass_at_k", "passed": true, "block": true, "message": "0.60 >= 0.50"}
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    let rows = spoke_gate_rows(run.path(), Some(ws.path()));
+    let ladder = row(&rows, "ladder");
+    assert_eq!(ladder.state, GateState::NeedsReGate, "{}", ladder.reason);
+    assert!(
+        ladder.reason.contains("cannot recompute"),
+        "{}",
+        ladder.reason
+    );
+}

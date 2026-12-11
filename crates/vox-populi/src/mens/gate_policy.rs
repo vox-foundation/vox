@@ -183,11 +183,47 @@ fn relative_suites(policy: &Value) -> Vec<String> {
 }
 
 /// What the ladder receipt binds: its policy's listed suite reports and their item files
-/// (an empty object for the suite-less ladder policy, which binds nothing).
-pub fn ladder_bound_inputs(run_dir: &Path, workspace_root: Option<&Path>) -> Option<Value> {
-    let root = workspace_root?;
-    let policy = load_policy_json(root, LADDER_REL).ok()?;
-    frozen_baselines::legacy_bound_inputs(run_dir, root, &policy_suite_files(&policy)).ok()
+/// (an empty object for the suite-less ladder policy, which binds nothing). `Ok(None)` when
+/// there is no workspace root; `Err` when the inputs exist but cannot be read, which a caller
+/// must treat as stale, never as "nothing to bind".
+pub fn ladder_bound_inputs(
+    run_dir: &Path,
+    workspace_root: Option<&Path>,
+) -> Result<Option<Value>, String> {
+    let Some(root) = workspace_root else {
+        return Ok(None);
+    };
+    // Same source as `policy_blake3`: the workspace file, else the embedded copy.
+    let text = std::fs::read_to_string(root.join(LADDER_REL))
+        .unwrap_or_else(|_| EMBEDDED_LADDER.to_string());
+    let policy: Value =
+        serde_yaml::from_str(&text).map_err(|e| format!("invalid yaml in {LADDER_REL}: {e}"))?;
+    frozen_baselines::legacy_bound_inputs(run_dir, root, &policy_suite_files(&policy)).map(Some)
+}
+
+/// State of the ladder receipt against `current` and the ladder's bound inputs. A bound-input
+/// error is `needs_re_gate` with a receipt and `not_run` without, never a skipped check.
+pub fn ladder_gate_state(
+    receipt: Option<&Value>,
+    current: &CurrentGate,
+    bound: Result<Option<Value>, String>,
+    run_dir: &Path,
+    workspace_root: Option<&Path>,
+) -> (GateState, String) {
+    match bound {
+        Ok(bound) => gate_state_bound(receipt, current, bound.as_ref()),
+        Err(e) => {
+            let e = workspace_root.map_or(e.clone(), |root| redact_paths(&e, root, run_dir));
+            if receipt.is_some() {
+                (
+                    GateState::NeedsReGate,
+                    format!("cannot recompute the ladder's inputs: {e}"),
+                )
+            } else {
+                (GateState::NotRun, e)
+            }
+        }
+    }
 }
 
 /// Bound inputs a receipt for `resolved` must carry, recomputed from the files as they are now.
@@ -289,10 +325,12 @@ pub fn spoke_gate_rows(run_dir: &Path, workspace_root: Option<&Path>) -> Vec<Spo
         adapter_sha256: read_adapter_sha256(run_dir),
     };
     let ladder_bound = ladder_bound_inputs(run_dir, workspace_root);
-    let (ladder_state, ladder_reason) = gate_state_bound(
+    let (ladder_state, ladder_reason) = ladder_gate_state(
         ladder_receipt_val.as_ref(),
         &ladder_current,
-        ladder_bound.as_ref(),
+        ladder_bound,
+        run_dir,
+        workspace_root,
     );
     rows.push(SpokeGateRow {
         spoke: "ladder".to_string(),
