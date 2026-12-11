@@ -1165,7 +1165,7 @@ pub struct MensRunStatusEntry {
 
 #[cfg(feature = "runtime")]
 pub use vox_populi::mens::gate_flag::{
-    GateFlag, gate_flag, retired_root_receipt, warning_for, workspace_root,
+    GateFlag, gate_flag, retired_root_receipt, root_failure_waived, warning_for, workspace_root,
 };
 
 fn local_gate_warning(path: &std::path::Path, root: Option<&std::path::Path>) -> Option<String> {
@@ -1193,9 +1193,10 @@ fn mens_run_gate_status(dir: &std::path::Path) -> (bool, bool) {
         if let Ok(raw) = std::fs::read_to_string(&candidate)
             && let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw)
         {
-            // A failed root receipt of a retired harness policy is a warning, not a refusal.
+            // A failed root receipt of a retired harness policy is a warning, not a refusal,
+            // but only when the run's own spoke gate passed.
             #[cfg(feature = "runtime")]
-            if retired_root_receipt(&v) {
+            if root_failure_waived(dir, workspace_root().as_deref(), &v) {
                 continue;
             }
             if let Some(b) = v
@@ -1293,12 +1294,29 @@ fn mens_run_has_in_progress_markers(path: &std::path::Path) -> std::io::Result<b
     Ok(false)
 }
 
+/// False when the run claims gated spokes and the shared gate reader does not say `passed` for
+/// them. A legacy root receipt alone must not make such a run serveable (a spoke FAIL,
+/// INCONCLUSIVE, needs-re-gate or unknown stays `TrainedUngated`). A run claiming no spoke is
+/// judged by its ladder receipt as before, so this does not apply to it.
+fn mens_run_spokes_not_failed(path: &std::path::Path) -> bool {
+    #[cfg(feature = "runtime")]
+    {
+        let flag = gate_flag(path, workspace_root().as_deref());
+        return flag.spoke.as_deref().is_none_or(|s| s == "ladder") || flag.state == "passed";
+    }
+    #[cfg(not(feature = "runtime"))]
+    {
+        let _ = path;
+        true
+    }
+}
+
 fn classify_mens_run_dir(
     path: &std::path::Path,
 ) -> std::io::Result<Option<MensCheckpointReadiness>> {
     if mens_run_dir_is_listable(path)? {
         let (gate_ok, _) = mens_run_gate_status(path);
-        if gate_ok && mens_run_collateral_not_failed(path) {
+        if gate_ok && mens_run_spokes_not_failed(path) && mens_run_collateral_not_failed(path) {
             return Ok(Some(MensCheckpointReadiness::ServeablePassed));
         }
         return Ok(Some(MensCheckpointReadiness::TrainedUngated));

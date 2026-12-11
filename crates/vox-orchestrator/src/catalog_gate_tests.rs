@@ -66,10 +66,13 @@ fn only_a_retired_harness_root_receipt_stops_counting_as_failed() {
         &std::fs::read_to_string(tracked.join("v99_root_gate_receipt.json")).unwrap(),
     )
     .unwrap();
-    let dir = tempfile::tempdir().unwrap();
+    // The waiver also needs the run's own spoke verdict to be a pass.
+    let ws = workspace();
+    let dir = stage_run(ws.path(), "retired-root");
+    write_receipt(&dir, ws.path(), "pass");
     let explicitly_failed = |r: &Value| {
-        std::fs::write(dir.path().join("gate_receipt.json"), r.to_string()).unwrap();
-        mens_run_gate_status(dir.path()).1
+        std::fs::write(dir.join("gate_receipt.json"), r.to_string()).unwrap();
+        mens_run_gate_status(&dir).1
     };
     assert!(!explicitly_failed(&receipt));
     for policy in [
@@ -96,5 +99,52 @@ fn a_v98_shaped_harness_run_is_listed_with_a_re_gate_warning() {
         entries(ws.path())
             .iter()
             .any(|e| e.run_name == "v98-harness-4b")
+    );
+}
+
+#[test]
+fn a_failed_spoke_verdict_is_not_waived_by_a_retired_root_receipt() {
+    let tracked = real_root().join("contracts/reports/mens/v99-regate/qwen38_27b");
+    let retired: Value = serde_json::from_str(
+        &std::fs::read_to_string(tracked.join("v99_root_gate_receipt.json")).unwrap(),
+    )
+    .unwrap();
+    let ws = workspace();
+    let run = stage_run(ws.path(), "failed-27b");
+    write_receipt(&run, ws.path(), "fail");
+    std::fs::write(run.join("gate_receipt.json"), retired.to_string()).unwrap();
+
+    let (gate_ok, explicitly_failed) = mens_run_gate_status(&run);
+    assert!(!gate_ok);
+    assert!(
+        explicitly_failed,
+        "the spoke FAIL must keep the root failure"
+    );
+    assert_eq!(
+        classify_mens_run_dir(&run).unwrap(),
+        Some(MensCheckpointReadiness::TrainedUngated)
+    );
+}
+
+#[test]
+fn a_passing_root_receipt_does_not_make_a_run_with_a_failed_spoke_serveable() {
+    let ws = workspace();
+    let run = stage_run(ws.path(), "claims-harness");
+    write_receipt(&run, ws.path(), "fail");
+    std::fs::write(run.join("gate_receipt.json"), r#"{"overall_passed": true}"#).unwrap();
+    assert!(
+        mens_run_gate_status(&run).0,
+        "the legacy root receipt alone reads ok"
+    );
+    assert_eq!(
+        classify_mens_run_dir(&run).unwrap(),
+        Some(MensCheckpointReadiness::TrainedUngated),
+        "the claimed harness spoke failed, so the run is not serveable"
+    );
+
+    write_receipt(&run, ws.path(), "pass");
+    assert_eq!(
+        classify_mens_run_dir(&run).unwrap(),
+        Some(MensCheckpointReadiness::ServeablePassed)
     );
 }

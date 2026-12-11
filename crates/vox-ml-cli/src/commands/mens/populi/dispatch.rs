@@ -1078,7 +1078,13 @@ fn assert_serve_preconditions(run_dir: &std::path::Path) -> Result<()> {
         )
     })?)?;
     let root_passed = receipt.get("overall_passed") == Some(&serde_json::Value::Bool(true));
-    if !root_passed && vox_populi::mens::gate_flag::retired_root_receipt(&receipt) {
+    if !root_passed
+        && vox_populi::mens::gate_flag::root_failure_waived(
+            run_dir,
+            vox_populi::mens::gate_flag::workspace_root().as_deref(),
+            &receipt,
+        )
+    {
         eprintln!(
             "warning: the root gate receipt failed under a retired harness policy; serving anyway"
         );

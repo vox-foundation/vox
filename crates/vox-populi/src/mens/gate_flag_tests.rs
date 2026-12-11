@@ -314,3 +314,30 @@ fn publication_refuses_a_run_whose_harness_receipt_is_inconclusive() {
         "{err}"
     );
 }
+
+#[test]
+fn a_retired_root_failure_is_waived_only_for_a_run_whose_spoke_passed() {
+    let receipt = tracked_receipt("qwen38_27b");
+    assert!(retired_root_receipt(&receipt));
+
+    let passed = harness_run("pass");
+    assert!(root_failure_waived(passed.path(), Some(&root()), &receipt));
+
+    // The same retired receipt next to a failed, inconclusive or missing spoke verdict is a
+    // refusal: the waiver exists for the old absolute floors, not for the relative gate's FAIL.
+    for verdict in ["fail", "inconclusive"] {
+        let run = harness_run(verdict);
+        assert!(
+            !root_failure_waived(run.path(), Some(&root()), &receipt),
+            "{verdict}"
+        );
+    }
+    let ungated = tracked_run(&root());
+    assert!(!root_failure_waived(
+        ungated.path(),
+        Some(&root()),
+        &receipt
+    ));
+    // No workspace root, no waiver.
+    assert!(!root_failure_waived(passed.path(), None, &receipt));
+}

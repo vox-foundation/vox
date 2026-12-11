@@ -259,9 +259,14 @@ fn root_receipt_blocks(path: &Path) -> bool {
     let receipt = std::fs::read_to_string(path)
         .ok()
         .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+    let run_dir = path.parent().unwrap_or(path);
     receipt.is_some_and(|r| {
         r.get("overall_passed").and_then(|v| v.as_bool()) == Some(false)
-            && !vox_orchestrator::catalog::retired_root_receipt(&r)
+            && !vox_orchestrator::catalog::root_failure_waived(
+                run_dir,
+                vox_orchestrator::catalog::workspace_root().as_deref(),
+                &r,
+            )
     })
 }
 

@@ -151,6 +151,14 @@ pub fn retired_root_receipt(receipt: &Value) -> bool {
     !failing.is_empty() && failing.iter().all(|n| n.starts_with("suite."))
 }
 
+/// True when a failed retired-policy root receipt may be shown as a warning instead of blocking:
+/// the receipt qualifies (`retired_root_receipt`) AND the run's own gate reads `passed`. The old
+/// absolute floors are not evidence against a run the relative gate passed, but they are not a
+/// reason to serve one it failed, left inconclusive or never judged.
+pub fn root_failure_waived(run_dir: &Path, workspace_root: Option<&Path>, receipt: &Value) -> bool {
+    retired_root_receipt(receipt) && gate_flag(run_dir, workspace_root).state == "passed"
+}
+
 /// The real workspace whose policies and frozen baselines judge every run: the Cargo workspace
 /// around the current directory, else the one this crate was built in. It is never derived
 /// from a run directory, which is untrusted input: a run dir that ships its own policy,
