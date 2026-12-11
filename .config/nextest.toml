@@ -19,16 +19,17 @@ slow-timeout = { period = "180s", terminate-after = 3 }
 
 # The dead proxy keeps the suite hermetic, except for tests whose whole job is a real
 # fetch: the nested-cargo group (generated crates resolve deps from crates.io) and the
-# py `*_run` and ai_fixture_bundle tests (`uv lock` / `cargo check` fetches). Under the proxy those fail as
+# py `*_run`, ai_fixture_bundle and vox-plugin-host load tests (`uv lock` / `cargo` fetches), and
+# runtime_packages (`npx tsc` fetches typescript). Under the proxy those fail as
 # "Could not connect ... over proxy 127.0.0.1". ci-gate excludes the nested-cargo group.
 [[profile.ci.scripts]]
 platform = { host = "cfg(unix)" }
-filter = 'not (binary_id(=vox-codegen::emit_compile_harness) | (binary_id(=vox-workflow-runtime::adr021_parity) & test(/^generated_binary_/)) | (binary_id(=vox-codegen::emission_ladder_test) & (test(/_compiles_as_rust_script$/) | test(=ladder_contract_drives_each_fixture_target))) | binary_id(=vox-cli-tests::build_e2e) | binary_id(=vox-config::trybuild) | binary_id(=vox-cli-tests::workflow_runtime_no_db) | (binary_id(=vox-codegen::it) & test(/^ai_fixture_bundle_compiles::/)) | (binary_id(=vox-compiler::it) & test(/^py_[a-z_]+_run::/)))'
+filter = 'not (binary_id(=vox-codegen::emit_compile_harness) | (binary_id(=vox-workflow-runtime::adr021_parity) & test(/^generated_binary_/)) | (binary_id(=vox-codegen::emission_ladder_test) & (test(/_compiles_as_rust_script$/) | test(=ladder_contract_drives_each_fixture_target))) | binary_id(=vox-cli-tests::build_e2e) | binary_id(=vox-config::trybuild) | binary_id(=vox-cli-tests::workflow_runtime_no_db) | binary_id(=vox-cli-tests::runtime_packages) | binary_id(=vox-plugin-host::abi_mismatch) | binary_id(=vox-plugin-host::load_noop_code) | (binary_id(=vox-codegen::it) & test(/^ai_fixture_bundle_compiles::/)) | (binary_id(=vox-compiler::it) & test(/^py_[a-z_]+_run::/)))'
 setup = "dead_proxy_unix"
 
 [[profile.ci.scripts]]
 platform = { host = "cfg(windows)" }
-filter = 'not (binary_id(=vox-codegen::emit_compile_harness) | (binary_id(=vox-workflow-runtime::adr021_parity) & test(/^generated_binary_/)) | (binary_id(=vox-codegen::emission_ladder_test) & (test(/_compiles_as_rust_script$/) | test(=ladder_contract_drives_each_fixture_target))) | binary_id(=vox-cli-tests::build_e2e) | binary_id(=vox-config::trybuild) | binary_id(=vox-cli-tests::workflow_runtime_no_db) | (binary_id(=vox-codegen::it) & test(/^ai_fixture_bundle_compiles::/)) | (binary_id(=vox-compiler::it) & test(/^py_[a-z_]+_run::/)))'
+filter = 'not (binary_id(=vox-codegen::emit_compile_harness) | (binary_id(=vox-workflow-runtime::adr021_parity) & test(/^generated_binary_/)) | (binary_id(=vox-codegen::emission_ladder_test) & (test(/_compiles_as_rust_script$/) | test(=ladder_contract_drives_each_fixture_target))) | binary_id(=vox-cli-tests::build_e2e) | binary_id(=vox-config::trybuild) | binary_id(=vox-cli-tests::workflow_runtime_no_db) | binary_id(=vox-cli-tests::runtime_packages) | binary_id(=vox-plugin-host::abi_mismatch) | binary_id(=vox-plugin-host::load_noop_code) | (binary_id(=vox-codegen::it) & test(/^ai_fixture_bundle_compiles::/)) | (binary_id(=vox-compiler::it) & test(/^py_[a-z_]+_run::/)))'
 setup = "dead_proxy_win"
 
 # ── Slow-test partition ──────────────────────────────────────────────────────
