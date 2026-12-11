@@ -3,7 +3,11 @@ name: Release Binaries
 on:
   push:
     tags:
-      - "v*"
+      # Release tags only (vX.Y.Z, vX.Y.Z-rc.N). GSD milestone tags (vX.Y) and
+      # nightly-* must never fire release workflows. Keep in sync with
+      # release-installers.yml, release-gui.yml, version-tag-guard.yml.
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
 
 permissions:
   contents: read

@@ -1,7 +1,7 @@
 # Asserts that the workspace version in Cargo.toml matches the pushed git tag.
 #
-# Why: releases are driven by pushing a `v*` tag (release-binaries.yml,
-# release-gui.yml, release-installers.yml all trigger on `tags: "v*"` and stamp
+# Why: releases are driven by pushing a `vX.Y.Z[-pre]` tag (release-binaries.yml,
+# release-gui.yml, release-installers.yml all trigger on that pattern and stamp
 # the binary version from `github.ref_name`). The Cargo.toml
 # `[workspace.package] version` is bumped by hand, so it can drift from the tag —
 # e.g. tagging `v0.7.0` while Cargo.toml still says `0.6.0`. That ships a binary
@@ -16,7 +16,9 @@ name: version-tag-guard
 on:
   push:
     tags:
-      - "v*"
+      # Release tags only — see release-binaries.yml.
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
 
 permissions:
   contents: read
@@ -31,6 +33,18 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Require the tagged commit to be on main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
+            echo "::error::Tag '${GITHUB_REF_NAME}' points at ${GITHUB_SHA}, which is not on main. Release only from main."
+            exit 1
+          fi
 
       - name: Compare Cargo.toml workspace version to git tag
         shell: bash
@@ -48,11 +62,11 @@ jobs:
           tag_version="${tag_core%%-*}"
           tag_version="${tag_version%%+*}"   # bare 0.6.0+build.9 (no prerelease)
 
-          # 2-component GSD milestone tags (e.g. v6.8, v7.5) track planning
-          # milestones rather than 3-component Cargo semver releases (vX.Y.Z).
-          if [[ "${tag_version}" =~ ^[0-9]+\.[0-9]+$ ]]; then
-            echo "OK: '${tag}' is a 2-component GSD milestone tag; Cargo.toml semver check applies to 3-component vX.Y.Z release tags."
-            exit 0
+          # The trigger globs only admit vX.Y.Z[-pre]; this is the strict
+          # backstop (GSD milestone tags vX.Y never reach here any more).
+          if ! [[ "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'${tag}' is not a release tag (expected vX.Y.Z or vX.Y.Z-<prerelease>)."
+            exit 1
           fi
 
           # Extract the FIRST `version = "..."` under the [workspace.package]

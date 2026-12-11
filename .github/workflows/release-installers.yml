@@ -17,7 +17,9 @@ name: Release Installers
 on:
   push:
     tags:
-      - 'v*'
+      # Release tags only — see release-binaries.yml.
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
   workflow_dispatch:
     inputs:
       run_e2e_downloads:
