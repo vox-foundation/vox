@@ -67,15 +67,18 @@
 
 ### Router spoke
 
-- [ ] **ROUTE-01**: The router suite is labelled from adjudicated items plus randomized exploration logs that record propensities.
+- [ ] **ROUTE-01**: Axis logs routing decisions under flag-gated randomized exploration, recording each decision's propensity, starting before the router is trained (decision D-4).
 - [ ] **ROUTE-02**: A label-logit classifier on the 0.8B base fills `SelectionIntent` fields and never picks a model id.
 - [ ] **ROUTE-03**: On a time- and pool-split held-out set the router beats `classify_task_category`, `classify_tier`, `score_conversational_turn_across_spokes`, Best-Single and Random on end-to-end quality at equal or lower cost, with regret against Oracle reported.
 - [ ] **ROUTE-04**: Router wiring sits behind a flag and never routes oversight decisions.
+- [ ] **ROUTE-05**: The router suite is labelled from adjudicated items plus the ROUTE-01 exploration logs, and router training runs through the attempt ledger.
 
 ## Decisions (user, 2026-12-11)
 
 - **D-1 (LEDG-03):** Re-gates of existing adapters and capped/incomplete runs do not consume any of a cell's 3 attempts. Only completed training runs do. A re-gate changes no weights, and a capped run never finished.
 - **D-2 (GATE-05):** Frozen base baselines are tracked in git under `contracts/mens/frozen-baselines/` (~1.5 MB), reviewed in PRs and usable offline, not in an HF dataset.
+- **D-3 (scope):** Harness cells are diagnosed (LEDG-05) but not required to be retrained to PASS this milestone; any harness retrain still goes through the ledger.
+- **D-4 (ROUTE-01):** Router exploration logging starts early, in Phase 666, so data has accumulated by Phase 669.
 
 ## Future Requirements
 
@@ -99,7 +102,58 @@
 
 ## Traceability
 
-Filled by the roadmap.
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| GATE-01 | Phase 662 | Pending |
+| GATE-02 | Phase 662 | Pending |
+| GATE-03 | Phase 662 | Pending |
+| GATE-04 | Phase 662 | Pending |
+| GATE-05 | Phase 662 | Pending |
+| GATE-06 | Phase 662 | Pending |
+| GATE-07 | Phase 662 | Pending |
+| GATE-08 | Phase 662 | Pending |
+| LEDG-01 | Phase 663 | Pending |
+| LEDG-02 | Phase 663 | Pending |
+| LEDG-03 | Phase 663 | Pending |
+| LEDG-04 | Phase 663 | Pending |
+| LEDG-05 | Phase 663 | Pending |
+| LEDG-06 | Phase 663 | Pending |
+| PRED-01 | Phase 664 | Pending |
+| PRED-02 | Phase 664 | Pending |
+| PRED-03 | Phase 664 | Pending |
+| PRED-04 | Phase 664 | Pending |
+| PRED-05 | Phase 664 | Pending |
+| PRED-06 | Phase 664 | Pending |
+| UI-01 | Phase 665 | Pending |
+| UI-02 | Phase 665 | Pending |
+| UI-03 | Phase 665 | Pending |
+| UI-04 | Phase 665 | Pending |
+| UI-05 | Phase 665 | Pending |
+| UI-06 | Phase 665 | Pending |
+| PSPK-01 | Phase 666 | Pending |
+| PSPK-02 | Phase 666 | Pending |
+| PSPK-03 | Phase 666 | Pending |
+| SHELL-01 | Phase 667 | Pending |
+| SHELL-02 | Phase 667 | Pending |
+| SHELL-03 | Phase 667 | Pending |
+| SHELL-04 | Phase 667 | Pending |
+| POLY-01 | Phase 668 | Pending |
+| POLY-02 | Phase 668 | Pending |
+| POLY-03 | Phase 668 | Pending |
+| POLY-04 | Phase 668 | Pending |
+| ROUTE-01 | Phase 666 | Pending |
+| ROUTE-02 | Phase 669 | Pending |
+| ROUTE-03 | Phase 669 | Pending |
+| ROUTE-04 | Phase 669 | Pending |
+| ROUTE-05 | Phase 669 | Pending |
+
+**Coverage:** 42/42 v1 requirements mapped to exactly one phase (662-669); 0 orphans, 0 duplicates.
+
+Notes:
+- PSPK-02, SHELL-04, POLY-04 and ROUTE-02..05 depend on a gate PASS. A cell abandoned under the give-up rule (3 diagnosed attempts or a capacity-limit diagnosis) closes its requirement as "Abandoned (receipts attached)", not "Complete".
+- The ROUTE requirements do not state "trains through the ledger"; Phase 669 applies it through LEDG-01/02 and the milestone give-up rule.
+- PRED-06 (Phase 664) and PSPK-01 (Phase 666) should share one sealed prediction set family.
 
 ---
 *Requirements defined: 2026-12-11*
+*Traceability filled by roadmap: 2026-12-11*

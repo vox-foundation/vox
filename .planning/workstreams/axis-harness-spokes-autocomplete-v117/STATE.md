@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v11.7
 milestone_name: "Axis Harness: Honest Spoke Gates, Local-First Prediction & Any-Environment Spokes"
 status: planning
-last_updated: "2026-12-11T10:14:54.379Z"
+last_updated: "2026-12-11T11:00:00.000Z"
 last_activity: 2026-12-11
 progress:
-  total_phases: 0
+  total_phases: 8
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -15,19 +15,76 @@ progress:
 
 # Project State
 
+## Project Reference
+
+See: .planning/PROJECT.md (updated 2026-12-11)
+Workstream: `axis-harness-spokes-autocomplete-v117` (`.planning/workstreams/axis-harness-spokes-autocomplete-v117/`)
+
+**Core value:** Every MENS spoke verdict is honest and reproducible (relative to its own base, hash-bound, never tuned after the fact), Axis predicts the user's next message locally, and the harness gains the spokes it needs to work in any development environment, with three diagnosed attempts per spoke cell before giving up.
+**Current focus:** Phase 662 (Honest Relative Gate & v99 Harness Re-Gate), starting with Spike S3. Phase 664 (prediction engine) may run in parallel with Phase 663 once 662 is underway.
+
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-12-11 — Milestone v11.7 started
+Phase: 662 of 662-669 (Honest Relative Gate & v99 Harness Re-Gate)
+Plan: 0 of TBD in current phase
+Status: Ready to plan
+Last activity: 2026-12-11 — Roadmap created (8 phases, 42/42 requirements mapped)
 
-## Progress
+Progress: [░░░░░░░░░░] 0%
 
-**Phases Complete:** 0
-**Current Plan:** N/A
+## Performance Metrics
+
+**Velocity:**
+- Total plans completed: 0
+- Average duration: -
+- Total execution time: 0.0 hours
+
+**By Phase:**
+
+| Phase | Plans | Total | Avg/Plan |
+|-------|-------|-------|----------|
+| - | - | - | - |
+
+*Updated after each plan completion*
+
+## Accumulated Context
+
+### Decisions
+
+Decisions are logged in PROJECT.md Key Decisions table.
+Recent decisions affecting current work:
+
+- [User D-1]: Re-gates of existing adapters and capped/incomplete runs do not consume any of a cell's 3 attempts; only completed training runs do (LEDG-03).
+- [User D-2]: Frozen base baselines are tracked in git under `contracts/mens/frozen-baselines/` (~1.5 MB), not an HF dataset (GATE-05).
+- [User]: Build order fixed: gate honesty (no training) -> attempt ledger + scorecard -> prediction engine (parallel with the ledger) -> prediction UI -> Predict -> Shell & environment -> Polyglot -> Router last.
+- [User]: Give-up rule: 3 diagnosed attempts per spoke cell (spoke × size); abandon after 3 or a capacity-limit diagnosis; every attempt keeps a receipt.
+- [Roadmap]: Token streaming in `vox mens serve` and `/metrics` TTFT shipped in commit 273e15da6; prediction phases consume them, Spike S2 is resolved.
+- [Roadmap]: An abandoned spoke cell closes its requirement as "Abandoned (receipts attached)", never as complete.
+- [Research]: Intent is `SelectionIntent::chat_predict()`; `ide_autocomplete()` stays reserved for deferred editor FIM. No new crates; do not grow `select.rs`, `check_run.rs`, `eval_spoke.rs`, `Loquela.tsx`, `MensTrainingView.tsx`.
+
+### Pending Todos
+
+None yet.
+
+### Blockers/Concerns
+
+- Spikes to run first in their phases: S3 (Phase 662, re-gate v99 item files, `--no-hf-sync`), S1 (Phase 664, TTFT on Metal/CUDA/CPU), S4 (Phase 665, Loquela ghost mount point).
+- Plan-time unknown (Phase 662): whether serve/`vox-orchestrator` can read `vox-populi::spoke_gate_rows` without a new crate edge (`exceptions` entries are user-authorized only).
+- Installed `vox-ml-cli` binary is from a different commit than the checkout; gate runs must use a fresh binary built through the build broker.
+- Predict training data source, volume and licensing are unverified (Phase 666).
+- Router exploration logging starts in Phase 666 (D-4).
+- Hosted macOS/Windows cells for the shell spoke: cost and feasibility under the 30/180-minute caps (Phase 667).
+
+## Deferred Items
+
+Items acknowledged and deferred at milestone close, most recent first:
+
+| Category | Item | Status | Deferred At | Milestone |
+|----------|------|--------|-------------|-----------|
+| *(none)* | | | | |
 
 ## Session Continuity
 
-**Stopped At:** N/A
-**Resume File:** None
+Last session: 2026-12-11
+Stopped at: ROADMAP.md and STATE.md written; REQUIREMENTS.md traceability filled; awaiting orchestrator review
+Resume file: None
