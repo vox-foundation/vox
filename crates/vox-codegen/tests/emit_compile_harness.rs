@@ -103,6 +103,11 @@ static PACKAGE_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// `cargo build` it. `Ok(())` iff it compiled; otherwise the captured cargo
 /// stderr.
 fn compile_vox_script(src: &str) -> Result<(), String> {
+    cargo_vox_script(src, "build")
+}
+
+/// `cargo <subcmd>` the generated crate; `"run"` also executes `main`.
+fn cargo_vox_script(src: &str, subcmd: &str) -> Result<(), String> {
     let module = parse_script(lex(src)).map_err(|e| format!("parse failed: {e:?}"))?;
     let mut hir = lower_module(&module);
     // Run typecheck so `inferred_types` is populated — required for list/str method
@@ -143,7 +148,7 @@ fn compile_vox_script(src: &str) -> Result<(), String> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
     let out = Command::new(cargo)
         .current_dir(dir.path())
-        .args(["build", "--config", "build.rustc-wrapper=\"\""])
+        .args([subcmd, "--config", "build.rustc-wrapper=\"\""])
         .env("CARGO_TARGET_DIR", &target_dir)
         .env_remove("RUSTC_WRAPPER")
         .output()
@@ -633,4 +638,37 @@ fn main() {
 }
 "#,
     );
+}
+
+/// A list mutator in tail position (no-else `if` branch, match arm) must write
+/// back to its receiver like the statement form does; the native tier used to
+/// discard the updated copy (golden differential: `list_accumulator_idioms`,
+/// `string_char_idioms`).
+#[test]
+fn tail_position_push_writes_back() {
+    let src = r#"
+fn main() {
+    let items: list[int] = [1, 2]
+    let mut out: list[int] = []
+    let mut idx: int = 1
+    while idx >= 0 {
+        match items[idx] {
+            Some(v) => out.push(v)
+            None => continue
+        }
+        idx = idx - 1
+    }
+    let mut kept: list[str] = []
+    for tag in ["a", "b"] {
+        if tag != "x" {
+            kept.push(tag)
+        }
+    }
+    assert(out is [2, 1])
+    assert(kept is ["a", "b"])
+}
+"#;
+    if let Err(e) = cargo_vox_script(src, "run") {
+        panic!("generated program failed:\n{e}");
+    }
 }

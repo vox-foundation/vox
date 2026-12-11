@@ -33,6 +33,28 @@ const VALUE_SEMANTIC_LIST_MUTATORS: &[&str] = &[
     "sorted",
 ];
 
+/// Receiver identifier of a value-semantic list mutator call (`xs.push(y)`),
+/// i.e. a call whose result the interpreter writes back to `xs`.
+pub(super) fn mutator_writeback_ident(expr: &HirExpr) -> Option<&str> {
+    if let HirExpr::MethodCall(obj, method_name, ..) = expr
+        && let HirExpr::Ident(name, _) = obj.as_ref()
+        && VALUE_SEMANTIC_LIST_MUTATORS.contains(&method_name.as_str())
+    {
+        return Some(name.as_str());
+    }
+    None
+}
+
+/// Tail-position form of the statement write-back below: a mutator that ends
+/// an `if` branch, block or match arm (`Some(v) => out.push(v)`) must still
+/// update its receiver, while keeping the updated list as the tail value.
+pub(super) fn wrap_tail_mutator_writeback(expr: &HirExpr, emitted: String) -> String {
+    match mutator_writeback_ident(expr) {
+        Some(name) => format!("{{ let __wb = {emitted}; {name} = __wb.clone(); __wb }}"),
+        None => emitted,
+    }
+}
+
 pub(super) fn emit_stmt(
     stmt: &HirStmt,
     indent: usize,
@@ -152,10 +174,7 @@ pub(super) fn emit_stmt(
             // expression-returning blocks: emit `name = <call>;` instead of a
             // bare `<call>;`, so the block's result is bound back to `name`
             // exactly like an explicit `xs = xs.push(y)`.
-            if let HirExpr::MethodCall(obj, method_name, ..) = expr
-                && let HirExpr::Ident(name, _) = obj.as_ref()
-                && VALUE_SEMANTIC_LIST_MUTATORS.contains(&method_name.as_str())
-            {
+            if let Some(name) = mutator_writeback_ident(expr) {
                 return format!(
                     "{pad}{name} = {};\n",
                     emit_expr_with(
