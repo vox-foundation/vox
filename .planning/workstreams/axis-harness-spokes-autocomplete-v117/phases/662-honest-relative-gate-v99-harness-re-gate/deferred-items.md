@@ -4,3 +4,10 @@
   it). The leakage gate fails closed because `mens/data/vuv_v2_bench/items.v1.jsonl` is absent here;
   it exists on `origin/main` (added by #779), and the branch is 19 commits behind. Bringing
   `origin/main` into the branch should fix it; re-run the test afterwards.
+
+- **Four more tests share the `receipt_v2` cause** (found in 662-03, 2026-12-11): the held-out
+  firewall cannot read `mens/data/vuv_v2_bench/items.v1.jsonl`, absent from this branch.
+  `eval_gate::tests::check_run_always_includes_a_leakage_gate`,
+  `check_run_catches_planted_vox_think_and_gsm8k_leaks_and_passes_dogfood_v6`,
+  `check_run_fails_closed_on_planted_v2_leak_inside_300_token_think_via_training_manifest` and
+  `run_eval_gate_writes_gate_receipt_json_on_pass`. Re-run them after `origin/main` is merged in.

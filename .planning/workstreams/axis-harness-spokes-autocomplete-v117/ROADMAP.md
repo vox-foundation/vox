@@ -49,7 +49,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 Plans:
 - [x] 662-01-PLAN.md — Tracer: pre-register the v2 harness and rust policies, freeze the 4B base, re-gate 4B via `eval-gate --spoke harness`, tri-state receipt, minimal `gate-status` (wave 1)
 - [x] 662-02-PLAN.md — Tri-state `GateState::Inconclusive` and bound-input staleness (`gate_state_bound`), hub-card state (wave 1)
-- [ ] 662-03-PLAN.md — Full verdict precedence (McNemar + power, guard NI, Holm), oracle and null-control tests, policy linter (wave 2)
+- [x] 662-03-PLAN.md — Full verdict precedence (McNemar + power, guard NI, Holm), oracle and null-control tests, policy linter (wave 2)
 - [ ] 662-04-PLAN.md — Freeze remaining four sizes and the rust base for all five, fail-closed resolver (no heuristics), shared gate flag reader under `mens` (wave 2)
 - [ ] 662-05-PLAN.md — One resolver in eval-gate, delete per-size YAMLs/table/probe, hash-bound honest receipts, schemas, 27B FAIL (wave 3)
 - [ ] 662-06-PLAN.md — Full `gate-status`, serve warning, MensCatalog `gate_warning`, gated condense registration (wave 3)

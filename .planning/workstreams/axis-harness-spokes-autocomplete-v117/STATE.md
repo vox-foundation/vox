@@ -9,7 +9,7 @@ progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 8
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -26,16 +26,16 @@ Workstream: `axis-harness-spokes-autocomplete-v117` (`.planning/workstreams/axis
 ## Current Position
 
 Phase: 662 of 662-669 (Honest Relative Gate & v99 Harness Re-Gate)
-Plan: 2 of 8 in current phase
+Plan: 3 of 8 in current phase
 Status: Executing
-Last activity: 2026-12-11 — 662-02 done: tri-state gate state and bound-input staleness
+Last activity: 2026-12-11 — 662-03 done: full verdict precedence, null control and policy linter
 
 Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 2
+- Total plans completed: 3
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -60,7 +60,9 @@ Recent decisions affecting current work:
 - [User]: Give-up rule: 3 diagnosed attempts per spoke cell (spoke × size); abandon after 3 or a capacity-limit diagnosis; every attempt keeps a receipt.
 - [Roadmap]: Token streaming in `vox mens serve` and `/metrics` TTFT shipped in commit 273e15da6; prediction phases consume them, Spike S2 is resolved.
 - [Roadmap]: An abandoned spoke cell closes its requirement as "Abandoned (receipts attached)", never as complete.
-- [662-01]: Relative verdicts are written only to `gate_receipt.<spoke>.json`; until 662-03 `judge` gates on the primary suite alone, so a `--spoke` PASS on a new run is not yet trustworthy.
+- [662-01]: Relative verdicts are written only to `gate_receipt.<spoke>.json`. 662-03 completed `judge` (full precedence), so a `--spoke` PASS now applies the side-suite, guard, tag and aggregate rules.
+- [662-03]: A suite whose prompt layout, decode or scorer differs is left unpaired (INCONCLUSIVE, never FAIL); an unpaired side suite counts as p = 1 in the Holm family.
+- [662-03]: `lint_receipt` needs `policy_commit` and `policy_commit_unix` (plan 05 must write them); nothing calls `gate_state_bound` or `lint_policy_value` in production yet (plans 04 and 05).
 - [Research]: Intent is `SelectionIntent::chat_predict()`; `ide_autocomplete()` stays reserved for deferred editor FIM. No new crates; do not grow `select.rs`, `check_run.rs`, `eval_spoke.rs`, `Loquela.tsx`, `MensTrainingView.tsx`.
 
 ### Pending Todos
@@ -87,5 +89,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-11
-Stopped at: Completed 662-02-PLAN.md
+Stopped at: Completed 662-03-PLAN.md
 Resume file: None
