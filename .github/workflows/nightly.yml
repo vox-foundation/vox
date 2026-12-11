@@ -1726,6 +1726,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: ./.github/actions/install-linux-system-deps
+
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
 
@@ -1852,6 +1854,7 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/install-linux-system-deps
       - uses: ./.github/actions/setup-rust
       - name: Download review bundles
         uses: actions/download-artifact@v8
