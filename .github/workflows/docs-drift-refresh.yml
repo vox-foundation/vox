@@ -39,10 +39,10 @@ jobs:
         run: cargo build -p vox-cli --locked
 
       - name: Refresh docs freshness ledger
-        run: ./target/debug/vox audit docs-reality --update-ledger
+        run: ./target/debug/vox audit docs docs-reality --update-ledger
 
       - name: Refresh docs reality findings
-        run: ./target/debug/vox audit docs-reality
+        run: ./target/debug/vox audit docs docs-reality
 
       - name: Run external link checker (non-blocking)
         uses: lycheeverse/lychee-action@v2
