@@ -173,6 +173,69 @@ pub fn bound_inputs(
     }))
 }
 
+/// What a legacy (non-relative) receipt binds, per `(suite, report file)` the policy lists:
+/// the report's digest, the digest of the item files named in its `inputs`, and the scorer
+/// commit the report records (`unrecorded` when it records none). An empty list binds nothing
+/// and returns `{}`, so receipts of suite-less policies are unaffected.
+///
+/// A report that is absent binds as `report_blake3: "absent"`. An `inputs` value is an item file
+/// when it contains a path separator; one that does not exist contributes its path instead of
+/// its bytes, so creating it later changes the digest.
+pub fn legacy_bound_inputs(
+    run_dir: &Path,
+    root: &Path,
+    suites: &[(String, String)],
+) -> Result<Value, String> {
+    if suites.is_empty() {
+        return Ok(json!({}));
+    }
+    let mut bound = serde_json::Map::new();
+    let mut scorer_commit = serde_json::Map::new();
+    for (suite, file) in suites {
+        let path = run_dir.join(file);
+        if !path.is_file() {
+            bound.insert(suite.clone(), json!({ "report_blake3": "absent" }));
+            scorer_commit.insert(suite.clone(), json!("unrecorded"));
+            continue;
+        }
+        let text = read(&path)?;
+        let report: Value =
+            serde_json::from_str(&text).map_err(|e| format!("invalid {}: {e}", path.display()))?;
+        let inputs: BTreeMap<&str, &str> = report
+            .get("inputs")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .filter_map(|(k, v)| Some((k.as_str(), v.as_str()?)))
+            .collect();
+        let mut material = String::new();
+        for (key, value) in &inputs {
+            if *key == "scorer_commit" || !(value.contains('/') || value.contains('\\')) {
+                continue;
+            }
+            let rel = Path::new(value)
+                .strip_prefix(root)
+                .unwrap_or(Path::new(value));
+            material.push_str(key);
+            material.push('\0');
+            material.push_str(&read(&root.join(rel)).unwrap_or_else(|_| rel.display().to_string()));
+            material.push('\0');
+        }
+        bound.insert(
+            suite.clone(),
+            json!({
+                "report_blake3": blake3_hex(text.as_bytes()),
+                "items_blake3": blake3_hex(material.as_bytes()),
+            }),
+        );
+        scorer_commit.insert(
+            suite.clone(),
+            json!(inputs.get("scorer_commit").copied().unwrap_or("unrecorded")),
+        );
+    }
+    Ok(json!({ "suites": bound, "scorer_commit": scorer_commit }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

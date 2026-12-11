@@ -1,6 +1,14 @@
-//! Mens gate policy loader and test fixtures.
+//! Mens gate policy loader, the fail-closed spoke-gate resolver, and per-spoke gate rows.
 
 use std::path::Path;
+
+use serde_json::Value;
+use vox_eval::gate_state::{CurrentGate, GateState, SpokeGateRow, gate_state_bound};
+use vox_eval::relative_gate::RELATIVE_RULE;
+
+use crate::mens::frozen_baselines;
+
+const LADDER_REL: &str = "mens/config/eval-gates-ladder.yaml";
 
 const EMBEDDED_LADDER: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -10,7 +18,7 @@ const EMBEDDED_LADDER: &str = include_str!(concat!(
 /// Current collateral requirement from `mens/config/eval-gates-ladder.yaml` or embedded fallback.
 pub fn ladder_requirement(workspace_root: Option<&Path>) -> vox_eval::CollateralRequirement {
     let text = workspace_root
-        .and_then(|r| std::fs::read_to_string(r.join("mens/config/eval-gates-ladder.yaml")).ok())
+        .and_then(|r| std::fs::read_to_string(r.join(LADDER_REL)).ok())
         .unwrap_or_else(|| EMBEDDED_LADDER.to_string());
     let yaml: serde_yaml::Value = serde_yaml::from_str(&text).expect("valid yaml for ladder gates");
     let policy = serde_json::to_value(yaml).expect("valid json conversion for ladder gates");
@@ -20,7 +28,7 @@ pub fn ladder_requirement(workspace_root: Option<&Path>) -> vox_eval::Collateral
 
 /// Compute canonical BLAKE3 hash for a policy file relative to workspace root (or embedded ladder).
 pub fn policy_blake3(workspace_root: Option<&Path>, rel: &str) -> Result<String, String> {
-    let text = if rel == "mens/config/eval-gates-ladder.yaml" {
+    let text = if rel == LADDER_REL {
         workspace_root
             .and_then(|r| std::fs::read_to_string(r.join(rel)).ok())
             .unwrap_or_else(|| EMBEDDED_LADDER.to_string())
@@ -40,103 +48,188 @@ pub fn policy_blake3(workspace_root: Option<&Path>, rel: &str) -> Result<String,
     ))
 }
 
-fn read_adapter_sha256(dir: &Path) -> Option<String> {
-    let path = dir.join("adapter_card.json");
-    if !path.is_file() {
-        return None;
-    }
-    std::fs::read_to_string(&path)
+fn read_json(path: &Path) -> Option<Value> {
+    std::fs::read_to_string(path)
         .ok()
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
-        .and_then(|v| {
-            v.get("adapter_sha256")
-                .and_then(|s| s.as_str())
-                .map(ToString::to_string)
-        })
+        .and_then(|raw| serde_json::from_str(&raw).ok())
 }
 
-fn detect_run_size_slug(run_dir: &Path) -> Option<&'static str> {
-    if let Ok(raw) = std::fs::read_to_string(run_dir.join("training_manifest.json"))
-        && let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw)
-        && let Some(base) = val.get("base_model").and_then(|v| v.as_str())
-        && let Some(slug) = crate::mens::hub_repo::size_policy_slug(base)
-    {
-        return Some(slug);
-    }
-    if let Ok(raw) = std::fs::read_to_string(run_dir.join("adapter_card.json"))
-        && let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw)
-        && let Some(base) = val
-            .get("base_hf_id")
-            .or_else(|| val.get("base_model"))
-            .and_then(|v| v.as_str())
-        && let Some(slug) = crate::mens::hub_repo::size_policy_slug(base)
-    {
-        return Some(slug);
-    }
-    let norm = run_dir.to_string_lossy().replace('\\', "/");
-    for seg in norm.split('/') {
-        if let Some(slug) = crate::mens::hub_repo::size_policy_slug(seg) {
-            return Some(slug);
-        }
-        for (needle, slug) in [
-            ("0_8b", "0_8b"),
-            ("-2b", "2b"),
-            ("-4b", "4b"),
-            ("-9b", "9b"),
-            ("-27b", "27b"),
-        ] {
-            if seg.ends_with(needle) || seg.contains(&format!("{needle}-")) {
-                return Some(slug);
-            }
-        }
-    }
-    None
+fn read_adapter_sha256(dir: &Path) -> Option<String> {
+    read_json(&dir.join("adapter_card.json"))?
+        .get("adapter_sha256")
+        .and_then(Value::as_str)
+        .map(ToString::to_string)
 }
 
-/// Resolve the size-calibrated v9.9 spoke policy path relative to `workspace_root` when present
-/// and applicable for `run_dir`, otherwise returning `default_rel`.
-#[must_use]
-pub fn resolve_spoke_policy_rel(
+fn non_empty_str(v: &Value, key: &str) -> Option<String> {
+    v.get(key)
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string)
+}
+
+/// The base pin a run was trained on: `adapter_card.json` `base_hf_id` (else `base_model`),
+/// else `training_manifest.json` `base_model`. When both files name one they must agree.
+/// There is no other source: the run directory's name is never read.
+pub fn run_base_pin(run_dir: &Path) -> Result<String, String> {
+    let card_path = run_dir.join("adapter_card.json");
+    let from_card = read_json(&card_path)
+        .and_then(|c| non_empty_str(&c, "base_hf_id").or_else(|| non_empty_str(&c, "base_model")));
+    let from_manifest = read_json(&run_dir.join("training_manifest.json"))
+        .and_then(|m| non_empty_str(&m, "base_model"));
+    match (from_card, from_manifest) {
+        (Some(card), Some(manifest)) if card != manifest => Err(format!(
+            "base pin disagrees: {} names {card}, training_manifest.json names {manifest}",
+            card_path.display()
+        )),
+        (Some(pin), _) | (None, Some(pin)) => Ok(pin),
+        (None, None) => Err(format!(
+            "missing base pin: {} has no base_hf_id or base_model and training_manifest.json has no base_model",
+            card_path.display()
+        )),
+    }
+}
+
+/// How one claimed spoke is gated.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedSpokeGate {
+    pub spoke: String,
+    /// Policy path relative to the workspace root, from the spoke's `eval_gate` only.
+    pub policy_rel: String,
+    pub base_pin: String,
+    /// `rule: relative_v2`: judged against the tracked frozen base for `base_pin`.
+    pub relative: bool,
+}
+
+fn eval_gate_of(workspace_root: &Path, spoke: &str) -> Result<Option<String>, String> {
+    let path = workspace_root.join("mens/config/domain-profiles.yaml");
+    let raw = std::fs::read_to_string(&path)
+        .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let file: Value =
+        serde_yaml::from_str(&raw).map_err(|e| format!("invalid {}: {e}", path.display()))?;
+    Ok(file
+        .pointer(&format!("/profiles/{spoke}/eval_gate"))
+        .and_then(Value::as_str)
+        .map(ToString::to_string))
+}
+
+fn load_policy_json(workspace_root: &Path, rel: &str) -> Result<Value, String> {
+    let path = workspace_root.join(rel);
+    let raw = std::fs::read_to_string(&path)
+        .map_err(|e| format!("cannot read policy file {rel}: {e}"))?;
+    serde_yaml::from_str(&raw).map_err(|e| format!("invalid yaml in {rel}: {e}"))
+}
+
+/// Resolve the gate for `spoke` from `domain-profiles.yaml` and the run's base pin only.
+///
+/// `Ok(None)` means the spoke has no `eval_gate`: it is not gated, which is neither an error nor
+/// a warning. Every gated spoke needs a pin, and a relative policy needs that pin in the frozen
+/// index; otherwise this fails closed with a message naming what is missing.
+pub fn resolve_spoke_gate(
     run_dir: &Path,
     workspace_root: &Path,
     spoke: &str,
-    default_rel: &str,
-) -> String {
-    let Some(slug) = detect_run_size_slug(run_dir) else {
-        return default_rel.to_string();
+) -> Result<Option<ResolvedSpokeGate>, String> {
+    let Some(policy_rel) = eval_gate_of(workspace_root, spoke)? else {
+        return Ok(None);
     };
-    let candidate = format!("mens/config/eval-gates-{spoke}-v99-{slug}.yaml");
-    if !workspace_root.join(&candidate).is_file() {
-        return default_rel.to_string();
+    let base_pin = run_base_pin(run_dir)?;
+    let policy = load_policy_json(workspace_root, &policy_rel)?;
+    let relative = policy.get("rule").and_then(Value::as_str) == Some(RELATIVE_RULE);
+    if relative {
+        let index = frozen_baselines::load_index(workspace_root)?;
+        frozen_baselines::entry_for_pin(&index, &base_pin)?;
     }
-    let receipt_matches_v99 =
-        std::fs::read_to_string(run_dir.join(format!("gate_receipt.{spoke}.json")))
-            .ok()
-            .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
-            .and_then(|v| {
-                v.get("policy")
-                    .and_then(|p| p.as_str())
-                    .map(ToString::to_string)
-            })
-            .is_some_and(|p| p == candidate);
-    let norm = run_dir.to_string_lossy().replace('\\', "/");
-    let is_spoke_dir = norm.ends_with(&format!("/spokes/{spoke}"))
-        || norm
-            .rsplit('/')
-            .next()
-            .is_some_and(|base| base.starts_with("v99-"));
-    let has_v99_harness_eval =
-        spoke == "harness" && run_dir.join("suite_report.vox_native.json").is_file();
-    let has_v99_rust_eval = spoke == "rust"
-        && std::fs::read_to_string(run_dir.join("suite_report.rust_bench.json"))
-            .ok()
-            .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
-            .and_then(|v| v.get("n").and_then(|n| n.as_u64()))
-            .is_some_and(|n| n >= 80);
-    if receipt_matches_v99 || is_spoke_dir || has_v99_harness_eval || has_v99_rust_eval {
-        candidate
+    Ok(Some(ResolvedSpokeGate {
+        spoke: spoke.to_string(),
+        policy_rel,
+        base_pin,
+        relative,
+    }))
+}
+
+/// `(suite, report file)` for every entry of a legacy policy's `suites` map.
+pub fn policy_suite_files(policy: &Value) -> Vec<(String, String)> {
+    let Some(suites) = policy.get("suites").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    suites
+        .iter()
+        .map(|(name, gate)| {
+            let file = gate
+                .get("report_file")
+                .and_then(Value::as_str)
+                .map_or_else(|| format!("suite_report.{name}.json"), ToString::to_string);
+            (name.clone(), file)
+        })
+        .collect()
+}
+
+/// The suites a relative policy judges: its primary suite, then `combined_of`.
+fn relative_suites(policy: &Value) -> Vec<String> {
+    let primary = policy.pointer("/primary/suite").and_then(Value::as_str);
+    let combined = policy
+        .get("combined_of")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str);
+    primary
+        .into_iter()
+        .chain(combined)
+        .map(ToString::to_string)
+        .collect()
+}
+
+/// What the ladder receipt binds: its policy's listed suite reports and their item files
+/// (an empty object for the suite-less ladder policy, which binds nothing).
+pub fn ladder_bound_inputs(run_dir: &Path, workspace_root: Option<&Path>) -> Option<Value> {
+    let root = workspace_root?;
+    let policy = load_policy_json(root, LADDER_REL).ok()?;
+    frozen_baselines::legacy_bound_inputs(run_dir, root, &policy_suite_files(&policy)).ok()
+}
+
+/// Bound inputs a receipt for `resolved` must carry, recomputed from the files as they are now.
+fn current_bound_inputs(
+    resolved: &ResolvedSpokeGate,
+    dir: &Path,
+    root: &Path,
+) -> Result<Value, String> {
+    let policy = load_policy_json(root, &resolved.policy_rel)?;
+    if resolved.relative {
+        let index = frozen_baselines::load_index(root)?;
+        let entry = frozen_baselines::entry_for_pin(&index, &resolved.base_pin)?;
+        frozen_baselines::bound_inputs(dir, root, entry, &relative_suites(&policy))
     } else {
-        default_rel.to_string()
+        frozen_baselines::legacy_bound_inputs(dir, root, &policy_suite_files(&policy))
+    }
+}
+
+/// State of one gated spoke. When the gate cannot be resolved or its inputs cannot be bound the
+/// row is `not_run` without a receipt and `needs_re_gate` with one, never `passed`.
+fn gated_state(
+    name: &str,
+    dir: &Path,
+    root: &Path,
+    receipt: Option<&Value>,
+    policy_blake3: &str,
+) -> (GateState, String) {
+    let current = CurrentGate {
+        policy_blake3: policy_blake3.to_string(),
+        adapter_sha256: read_adapter_sha256(dir),
+    };
+    let bound = resolve_spoke_gate(dir, root, name).and_then(|resolved| match resolved {
+        Some(r) => current_bound_inputs(&r, dir, root),
+        None => Ok(serde_json::json!({})),
+    });
+    match bound {
+        Ok(bound) => gate_state_bound(receipt, &current, Some(&bound)),
+        Err(e) if receipt.is_some() => (
+            GateState::NeedsReGate,
+            format!("cannot recompute the gate's inputs: {e}"),
+        ),
+        Err(e) => (GateState::NotRun, e),
     }
 }
 
@@ -146,43 +239,33 @@ pub fn resolve_spoke_policy_rel(
 /// If `workspace_root` is present, also inspects domain profiles in `mens/config/domain-profiles.yaml`
 /// that specify an `eval_gate`, sorted by profile name, each evaluated against `gate_receipt.<profile>.json`
 /// (or sibling `spokes/<profile>/gate_receipt.<profile>.json` for matrix visibility without changing `applies`).
-pub fn spoke_gate_rows(
-    run_dir: &Path,
-    workspace_root: Option<&Path>,
-) -> Vec<vox_eval::gate_state::SpokeGateRow> {
+///
+/// Every receipt is checked against the hashes of its inputs as they are now, so editing a
+/// bound report, baseline or item file turns it into `needs_re_gate`.
+pub fn spoke_gate_rows(run_dir: &Path, workspace_root: Option<&Path>) -> Vec<SpokeGateRow> {
     let mut rows = Vec::new();
 
-    let adapter_sha256 = read_adapter_sha256(run_dir);
-
     // 1. Ladder row
-    let ladder_hash = policy_blake3(workspace_root, "mens/config/eval-gates-ladder.yaml")
-        .unwrap_or_else(|_| "".to_string());
+    let ladder_hash = policy_blake3(workspace_root, LADDER_REL).unwrap_or_default();
     let ladder_receipt_file = "gate_receipt.json";
-    let ladder_receipt_path = run_dir.join(ladder_receipt_file);
-    let ladder_receipt_val: Option<serde_json::Value> = if ladder_receipt_path.is_file() {
-        std::fs::read_to_string(&ladder_receipt_path)
-            .ok()
-            .and_then(|raw| serde_json::from_str(&raw).ok())
-    } else {
-        None
-    };
-
-    let ladder_current = vox_eval::gate_state::CurrentGate {
+    let ladder_receipt_val = read_json(&run_dir.join(ladder_receipt_file));
+    let ladder_current = CurrentGate {
         policy_blake3: ladder_hash.clone(),
-        adapter_sha256: adapter_sha256.clone(),
+        adapter_sha256: read_adapter_sha256(run_dir),
     };
-    let (ladder_state, ladder_reason) =
-        vox_eval::gate_state::gate_state(ladder_receipt_val.as_ref(), &ladder_current);
-
-    rows.push(vox_eval::gate_state::SpokeGateRow {
+    let ladder_bound = ladder_bound_inputs(run_dir, workspace_root);
+    let (ladder_state, ladder_reason) = gate_state_bound(
+        ladder_receipt_val.as_ref(),
+        &ladder_current,
+        ladder_bound.as_ref(),
+    );
+    rows.push(SpokeGateRow {
         spoke: "ladder".to_string(),
-        policy_file: "mens/config/eval-gates-ladder.yaml".to_string(),
+        policy_file: LADDER_REL.to_string(),
         policy_blake3: ladder_hash,
-        receipt_file: if ladder_receipt_val.is_some() {
-            Some(ladder_receipt_file.to_string())
-        } else {
-            None
-        },
+        receipt_file: ladder_receipt_val
+            .is_some()
+            .then(|| ladder_receipt_file.to_string()),
         state: ladder_state,
         reason: ladder_reason,
         applies: true,
@@ -195,78 +278,40 @@ pub fn spoke_gate_rows(
     // 2. Domain profiles with an eval_gate
     let profiles_path = root.join("mens/config/domain-profiles.yaml");
     if let Ok(raw) = std::fs::read_to_string(&profiles_path)
-        && let Ok(file_val) = serde_yaml::from_str::<serde_json::Value>(&raw)
-        && let Some(profiles_map) = file_val.get("profiles").and_then(|p| p.as_object())
+        && let Ok(file_val) = serde_yaml::from_str::<Value>(&raw)
+        && let Some(profiles_map) = file_val.get("profiles").and_then(Value::as_object)
     {
         let mut sorted_profiles: Vec<_> = profiles_map.iter().collect();
         sorted_profiles.sort_by_key(|(k, _)| (*k).clone());
 
         for (name, prof) in sorted_profiles {
-            if let Some(eval_gate_rel) = prof.get("eval_gate").and_then(|v| v.as_str()) {
-                let direct_receipt_file = format!("gate_receipt.{name}.json");
-                let direct_receipt_path = run_dir.join(&direct_receipt_file);
-                let sub_dir = run_dir.join("spokes").join(name);
-                let sub_receipt_path = sub_dir.join(&direct_receipt_file);
-                let (is_sub_spoke, effective_dir, receipt_file, receipt_path) =
-                    if direct_receipt_path.is_file() {
-                        (
-                            false,
-                            run_dir,
-                            direct_receipt_file.clone(),
-                            direct_receipt_path,
-                        )
-                    } else if sub_receipt_path.is_file() {
-                        (
-                            true,
-                            sub_dir.as_path(),
-                            format!("spokes/{name}/{direct_receipt_file}"),
-                            sub_receipt_path,
-                        )
-                    } else {
-                        (
-                            false,
-                            run_dir,
-                            direct_receipt_file.clone(),
-                            direct_receipt_path,
-                        )
-                    };
+            let Some(eval_gate_rel) = prof.get("eval_gate").and_then(Value::as_str) else {
+                continue;
+            };
+            let receipt_name = format!("gate_receipt.{name}.json");
+            let sub_dir = run_dir.join("spokes").join(name);
+            // A receipt beside the run wins; otherwise one under spokes/<name> is shown for
+            // the matrix without making the spoke apply to the root run.
+            let is_sub_spoke =
+                !run_dir.join(&receipt_name).is_file() && sub_dir.join(&receipt_name).is_file();
+            let (dir, receipt_file) = if is_sub_spoke {
+                (sub_dir.as_path(), format!("spokes/{name}/{receipt_name}"))
+            } else {
+                (run_dir, receipt_name.clone())
+            };
+            let receipt_val = read_json(&dir.join(&receipt_name));
+            let prof_hash = policy_blake3(Some(root), eval_gate_rel).unwrap_or_default();
+            let (state, reason) = gated_state(name, dir, root, receipt_val.as_ref(), &prof_hash);
 
-                let prof_hash =
-                    policy_blake3(Some(root), eval_gate_rel).unwrap_or_else(|_| "".to_string());
-                let receipt_val: Option<serde_json::Value> = if receipt_path.is_file() {
-                    std::fs::read_to_string(&receipt_path)
-                        .ok()
-                        .and_then(|r| serde_json::from_str(&r).ok())
-                } else {
-                    None
-                };
-
-                let effective_sha = if is_sub_spoke {
-                    read_adapter_sha256(effective_dir)
-                } else {
-                    adapter_sha256.clone()
-                };
-                let current = vox_eval::gate_state::CurrentGate {
-                    policy_blake3: prof_hash.clone(),
-                    adapter_sha256: effective_sha,
-                };
-                let (state, reason) =
-                    vox_eval::gate_state::gate_state(receipt_val.as_ref(), &current);
-
-                rows.push(vox_eval::gate_state::SpokeGateRow {
-                    spoke: name.clone(),
-                    policy_file: eval_gate_rel.to_string(),
-                    policy_blake3: prof_hash,
-                    receipt_file: if receipt_val.is_some() {
-                        Some(receipt_file)
-                    } else {
-                        None
-                    },
-                    state,
-                    reason,
-                    applies: !is_sub_spoke && receipt_val.is_some(),
-                });
-            }
+            rows.push(SpokeGateRow {
+                spoke: name.clone(),
+                policy_file: eval_gate_rel.to_string(),
+                policy_blake3: prof_hash,
+                applies: !is_sub_spoke && receipt_val.is_some(),
+                receipt_file: receipt_val.is_some().then_some(receipt_file),
+                state,
+                reason,
+            });
         }
     }
 
@@ -277,10 +322,7 @@ pub fn spoke_gate_rows(
 ///
 /// The `ladder` row always applies. Any profile row whose `spoke` appears in `spokes` (or that
 /// already has a receipt on disk) is marked `applies = true`; non-applying rows keep `applies = false`.
-pub fn applying_rows(
-    rows: &[vox_eval::gate_state::SpokeGateRow],
-    spokes: &[String],
-) -> Vec<vox_eval::gate_state::SpokeGateRow> {
+pub fn applying_rows(rows: &[SpokeGateRow], spokes: &[String]) -> Vec<SpokeGateRow> {
     rows.iter()
         .cloned()
         .map(|mut r| {
@@ -333,141 +375,5 @@ pub fn passing_collateral_report(req: &vox_eval::CollateralRequirement) -> serde
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn spoke_gate_rows_ladder_passed_spokes_not_run() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = vox_corpus::training::contract::find_workspace_root().unwrap();
-        let ladder_hash = policy_blake3(Some(&root), "mens/config/eval-gates-ladder.yaml").unwrap();
-
-        std::fs::write(
-            temp.path().join("gate_receipt.json"),
-            serde_json::to_string_pretty(&serde_json::json!({
-                "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
-                "policy_blake3": ladder_hash,
-                "overall_passed": true,
-                "gates": [
-                    {"name": "throughput", "passed": true, "block": true, "message": "150 tok/s"},
-                    {"name": "pass_at_k", "passed": true, "block": true, "message": "0.60 >= 0.50"}
-                ]
-            }))
-            .unwrap(),
-        )
-        .unwrap();
-
-        let rows = spoke_gate_rows(temp.path(), Some(&root));
-        assert!(!rows.is_empty());
-        let ladder = &rows[0];
-        assert_eq!(ladder.spoke, "ladder");
-        assert_eq!(ladder.state, vox_eval::gate_state::GateState::Passed);
-        assert!(ladder.applies);
-
-        for row in &rows[1..] {
-            assert_eq!(row.state, vox_eval::gate_state::GateState::NotRun);
-            assert_eq!(row.reason, "no receipt");
-            assert!(!row.applies);
-        }
-    }
-
-    #[test]
-    fn d04_collateral_is_not_spoke_evidence() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = vox_corpus::training::contract::find_workspace_root().unwrap();
-        let req = ladder_requirement(Some(&root));
-        let rep = passing_collateral_report(&req);
-        std::fs::write(
-            temp.path().join("collateral_damage_report.json"),
-            serde_json::to_string_pretty(&rep).unwrap(),
-        )
-        .unwrap();
-
-        let ladder_hash = policy_blake3(Some(&root), "mens/config/eval-gates-ladder.yaml").unwrap();
-        std::fs::write(
-            temp.path().join("gate_receipt.json"),
-            serde_json::to_string_pretty(&serde_json::json!({
-                "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
-                "policy_blake3": ladder_hash,
-                "overall_passed": true,
-                "gates": [
-                    {"name": "throughput", "passed": true, "block": true, "message": "150 tok/s"},
-                    {"name": "pass_at_k", "passed": true, "block": true, "message": "0.60 >= 0.50"}
-                ]
-            }))
-            .unwrap(),
-        )
-        .unwrap();
-
-        let rows = spoke_gate_rows(temp.path(), Some(&root));
-        for row in &rows[1..] {
-            assert_eq!(
-                row.state,
-                vox_eval::gate_state::GateState::NotRun,
-                "spoke {} must be not_run despite passing collateral report",
-                row.spoke
-            );
-        }
-    }
-
-    #[test]
-    fn resolve_spoke_policy_rel_selects_size_calibrated_v99_when_staged() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = vox_corpus::training::contract::find_workspace_root().unwrap();
-        let sub = temp.path().join("spokes").join("harness");
-        std::fs::create_dir_all(&sub).unwrap();
-        std::fs::write(
-            sub.join("training_manifest.json"),
-            r#"{"base_model":"Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"}"#,
-        )
-        .unwrap();
-        let resolved = resolve_spoke_policy_rel(
-            &sub,
-            &root,
-            "harness",
-            "mens/config/eval-gates-harness-v98.yaml",
-        );
-        assert_eq!(resolved, "mens/config/eval-gates-harness-v99-4b.yaml");
-    }
-
-    #[test]
-    fn sub_spoke_receipt_surfaces_state_without_marking_root_applying() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = vox_corpus::training::contract::find_workspace_root().unwrap();
-        let sub = temp.path().join("spokes").join("harness");
-        std::fs::create_dir_all(&sub).unwrap();
-        std::fs::write(
-            sub.join("training_manifest.json"),
-            r#"{"base_model":"Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"}"#,
-        )
-        .unwrap();
-        let v2_hash = policy_blake3(Some(&root), "mens/config/eval-gates-harness.v2.yaml").unwrap();
-        std::fs::write(
-            sub.join("gate_receipt.harness.json"),
-            serde_json::to_string_pretty(&serde_json::json!({
-                "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
-                "policy": "mens/config/eval-gates-harness.v2.yaml",
-                "policy_blake3": v2_hash,
-                "overall_passed": true,
-                "gates": [
-                    {"name": "supervised_ratio", "passed": true, "block": true, "message": "25.0% >= 2.0%"},
-                    {"name": "harness_combined", "passed": true, "block": true, "message": "140/200 passed"}
-                ]
-            }))
-            .unwrap(),
-        )
-        .unwrap();
-
-        let rows = spoke_gate_rows(temp.path(), Some(&root));
-        let harness = rows.iter().find(|r| r.spoke == "harness").unwrap();
-        assert_eq!(harness.state, vox_eval::gate_state::GateState::Passed);
-        assert_eq!(
-            harness.policy_file,
-            "mens/config/eval-gates-harness.v2.yaml"
-        );
-        assert!(!harness.applies);
-        let applied = applying_rows(&rows, &[]);
-        let harness_applied = applied.iter().find(|r| r.spoke == "harness").unwrap();
-        assert!(!harness_applied.applies);
-    }
-}
+#[path = "gate_policy_tests.rs"]
+pub(crate) mod tests;

@@ -241,12 +241,7 @@ pub fn run_eval_gate(run_dir: PathBuf, policy_path: Option<PathBuf>) -> Result<i
             if !is_claimed && !has_artifacts {
                 continue;
             }
-            let mut resolved_rel = vox_populi::mens::gate_policy::resolve_spoke_policy_rel(
-                &run_dir,
-                root_dir,
-                spoke,
-                spoke_policy_rel,
-            );
+            let mut resolved_rel = spoke_policy_rel.to_string();
             let expected_v99_prefix = format!("mens/config/eval-gates-{spoke}-v99-");
             if policy_label.starts_with(&expected_v99_prefix)
                 && root_dir.join(&policy_label).is_file()

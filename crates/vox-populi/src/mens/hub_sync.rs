@@ -287,7 +287,9 @@ pub fn verify_publish_gates_with(
         None
     };
 
-    let (state, reason) = vox_eval::gate_state::gate_state(receipt_val.as_ref(), &current);
+    let bound = crate::mens::gate_policy::ladder_bound_inputs(run_dir, root.as_deref());
+    let (state, reason) =
+        vox_eval::gate_state::gate_state_bound(receipt_val.as_ref(), &current, bound.as_ref());
     if state != vox_eval::gate_state::GateState::Passed {
         missing_or_failed.push(format!("gate_receipt.json ({state}: {reason})"));
     }
