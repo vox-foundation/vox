@@ -20,7 +20,7 @@ status: current
 
 # `vox-scientia`
 
-**Crate:** `vox-scientia` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-scientia` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 SCIENTIA research-pipeline cluster umbrella: producers, replay, manuscript (IMRaD/LaTeX), critic gate, class routing, findings site, dashboard, plus claim-extractor / inspect-bridge / nanopub / ro-crate / ingest sub-modules.
 

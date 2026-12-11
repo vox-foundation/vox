@@ -153,7 +153,7 @@ vox-eval = { workspace = true, optional = true }
 # so Cargo.lock keeps its single askama entry.
 askama = { workspace = true, optional = true }
 vox-publisher = { workspace = true, optional = true }
-workspace-hack = { version = "0.6", path = "../workspace-hack" }
+workspace-hack = { version = "0.7", path = "../workspace-hack" }
 hex = { workspace = true }
 sha3 = { workspace = true, optional = true }
 uuid.workspace = true

@@ -20,7 +20,7 @@ status: current
 
 # `vox-actor-runtime`
 
-**Crate:** `vox-actor-runtime` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-actor-runtime` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Process-oriented runtime: actors, mailboxes, supervision, scheduling, LLM/Mens activity primitives.
 

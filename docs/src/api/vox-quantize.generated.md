@@ -20,7 +20,7 @@ status: current
 
 # `vox-quantize`
 
-**Crate:** `vox-quantize` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-quantize` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Data-free k-quant PTQ engine: SafeTensors -> Candle GGML quantized SafeTensors (GPU-first, CPU fallback).
 

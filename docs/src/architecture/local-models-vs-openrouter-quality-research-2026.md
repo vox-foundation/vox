@@ -81,7 +81,7 @@ All historical occurrences of Qwen 2.5 have been signposted in accordance with r
 - **Compiler Layout (`crates/vox-hf-layout/src/lib.rs`)**: Updated architectural classification and diagnostic warnings to direct developers to Qwen 3 and Qwen 3.5.
 - **Memory Planning (`crates/vox-populi/src/mens/tensor/memory_budget.rs`)**: Marked `QWEN25CODER_LADDER`, `is_qwen25coder`, `plan_qwen25coder`, and `plan_qwen25coder_with_options` with:
   ```rust
-  // vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="Retired in favor of Qwen 3 (Qwen/Qwen3-8B)" canonical="plan_qwen3_with_options"
+  // vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="Retired in favor of Qwen 3 (Qwen/Qwen3-8B)" canonical="plan_qwen3_with_options"
   #[deprecated(since = "0.6.0", note = "Retired in favor of Qwen 3 (Qwen/Qwen3-8B)")]
   ```
 - **CLI Commands (`crates/vox-cli/src/commands/chat.rs`)**: Wired `qwen3` as an automated local Ollama/Populi target while marking legacy `qwen2.5-coder` strings as deprecated.

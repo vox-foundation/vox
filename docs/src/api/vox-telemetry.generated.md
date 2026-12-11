@@ -20,7 +20,7 @@ status: current
 
 # `vox-telemetry`
 
-**Crate:** `vox-telemetry` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-telemetry` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 L1 telemetry facade: canonical metric-type constants, TelemetryRecorder trait, and record_event! macro. Zero domain dependencies.
 

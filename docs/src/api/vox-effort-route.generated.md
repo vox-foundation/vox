@@ -20,7 +20,7 @@ status: current
 
 # `vox-effort-route`
 
-**Crate:** `vox-effort-route` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-effort-route` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Routes effort-audit findings to verified, drafted enforcement artifacts
 

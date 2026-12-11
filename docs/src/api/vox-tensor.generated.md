@@ -20,7 +20,7 @@ status: current
 
 # `vox-tensor`
 
-**Crate:** `vox-tensor` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-tensor` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Pure-CPU JSONL data loaders / training-pair types (Burn extracted 2026-05-08).
 

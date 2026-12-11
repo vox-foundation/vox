@@ -20,7 +20,7 @@ status: current
 
 # `vox-terminal-core`
 
-**Crate:** `vox-terminal-core` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-terminal-core` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 UI-agnostic terminal+agent engine shared by vox-term (ratatui TUI) and the Axis GUI Console.
 

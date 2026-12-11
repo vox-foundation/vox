@@ -20,7 +20,7 @@ status: current
 
 # `vox-config`
 
-**Crate:** `vox-config` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-config` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Centralized configuration and env/default resolution for Vox tooling
 

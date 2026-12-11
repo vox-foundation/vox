@@ -20,7 +20,7 @@ status: current
 
 # `vox-graph-reader`
 
-**Crate:** `vox-graph-reader` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-graph-reader` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Read-only BFS traversal, path-finding, and cross-manifest comparison for Vox Graph graph.json exports
 

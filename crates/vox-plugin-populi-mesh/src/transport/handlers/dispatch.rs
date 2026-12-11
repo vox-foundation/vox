@@ -239,7 +239,7 @@ pub(crate) async fn execute_on_worker(
         ));
     }
 
-    // vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="mesh-phase6" canonical="vox_mesh_transport::InterpExecutor"
+    // vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="mesh-phase6" canonical="vox_mesh_transport::InterpExecutor"
     let policy = "source-only";
     if req.is_bundle {
         return Err(ResponseErr(

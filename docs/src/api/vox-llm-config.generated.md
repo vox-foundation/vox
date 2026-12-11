@@ -20,7 +20,7 @@ status: current
 
 # `vox-llm-config`
 
-**Crate:** `vox-llm-config` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-llm-config` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 SSOT for LLM/AI setting keys: the declarative LlmConfigKey registry (env name + display metadata + secret classification). vox-secrets, vox-config, and vox-gui are views over it. Pure-data, zero workspace deps (layer 0).
 

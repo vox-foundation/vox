@@ -20,7 +20,7 @@ status: current
 
 # `vox-integration-tests`
 
-**Crate:** `vox-integration-tests` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-integration-tests` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Cross-crate integration test harness (test-only L5).
 

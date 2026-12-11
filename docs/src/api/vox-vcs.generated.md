@@ -20,7 +20,7 @@ status: current
 
 # `vox-vcs`
 
-**Crate:** `vox-vcs` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-vcs` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 VCS backend abstraction for Vox — VcsBackend trait, in-memory CasFallback, and (later) the jj-lib engine. The single home for all jj_lib:: calls.
 

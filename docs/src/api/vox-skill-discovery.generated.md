@@ -20,7 +20,7 @@ status: current
 
 # `vox-skill-discovery`
 
-**Crate:** `vox-skill-discovery` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-skill-discovery` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Local on-demand discovery + dedup engine: repeated .vox blocks, installed-skill dedup, MCP SSOT drift. Advisory only.
 

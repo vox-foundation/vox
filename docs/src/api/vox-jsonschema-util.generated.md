@@ -20,7 +20,7 @@ status: current
 
 # `vox-jsonschema-util`
 
-**Crate:** `vox-jsonschema-util` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-jsonschema-util` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Shared JSON Schema compile + validate helpers for CLI, contracts, and tooling.
 

@@ -20,7 +20,7 @@ status: current
 
 # `vox-runtime`
 
-**Crate:** `vox-runtime` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-runtime` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Umbrella runtime crate for Vox — declares the RuntimeProfile (Desktop vs Mobile) + lifecycle traits + VoxConfig that downstream runtime crates (vox-workflow-runtime, vox-actor-runtime) and the uniffi-bindgen-react-native bridge consume. Foundation for `@vox/runtime-rn` on device.
 

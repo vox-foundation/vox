@@ -20,7 +20,7 @@ status: current
 
 # `vox-bounded-fs`
 
-**Crate:** `vox-bounded-fs` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-bounded-fs` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Sandboxed, bounded filesystem operations from the Vox project.
 

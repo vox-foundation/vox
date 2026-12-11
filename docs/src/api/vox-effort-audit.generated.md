@@ -20,7 +20,7 @@ status: current
 
 # `vox-effort-audit`
 
-**Crate:** `vox-effort-audit` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-effort-audit` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 AI-judged audit of git commit history, ranking commits by estimated agent token spend
 

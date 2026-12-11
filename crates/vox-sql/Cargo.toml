@@ -31,7 +31,7 @@ turso = { workspace = true, optional = true }
 sqlx = { workspace = true, features = ["runtime-tokio"], optional = true }
 serde = { workspace = true, features = ["derive"] }
 tokio = { workspace = true, features = ["sync"], optional = true }
-workspace-hack = { version = "0.6", path = "../workspace-hack" }
+workspace-hack = { version = "0.7", path = "../workspace-hack" }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
