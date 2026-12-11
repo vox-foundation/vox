@@ -1,0 +1,68 @@
+name: Release Crates
+
+# Publishes voxup and the plugin SDK crates (plus their first-party closure) to
+# crates.io. Plain release tags only (vX.Y.Z): prereleases (vX.Y.Z-rc.N) never
+# publish, because a crates.io publish is irreversible (yank only).
+#
+# Owner gate: the `publish` job runs in the `crates-io` GitHub environment. The
+# owner configures required reviewers on that environment and stores the
+# CARGO_REGISTRY_TOKEN secret there, so nothing publishes until they approve.
+#
+# Order is dependency order (leaf first); keep in sync with the closure computed
+# by `cargo metadata` for voxup + vox-plugin-sdk. Re-running is safe: versions
+# already on crates.io are skipped.
+on:
+  push:
+    tags:
+      # Non-prerelease release tags only. Keep in sync with release-binaries.yml.
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-crates-${{ github.ref }}
+  # Never cancel a publish midway: a half-published set is hard to recover.
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  # Tag must match Cargo's version and sit on main, or nothing publishes.
+  guard:
+    uses: ./.github/workflows/version-tag-guard.yml
+
+  publish:
+    needs: guard
+    # Defense in depth: the trigger glob already excludes hyphenated tags.
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: crates-io
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust
+        uses: ./.github/actions/setup-rust
+      - name: Publish in dependency order
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${CARGO_REGISTRY_TOKEN}" ]; then
+            echo "::error::CARGO_REGISTRY_TOKEN is not set in the crates-io environment."
+            exit 1
+          fi
+          version="${GITHUB_REF_NAME#v}"
+          for crate in \
+            vox-mesh-types vox-scaling-policy vox-bounded-fs vox-crypto vox-secrets voxup \
+            vox-plugin-types vox-plugin-api vox-plugin-sdk; do
+            if curl -fsS -A "vox-release-crates" "https://crates.io/api/v1/crates/${crate}/${version}" >/dev/null 2>&1; then
+              echo "::notice::${crate} ${version} already on crates.io, skipping"
+              continue
+            fi
+            echo "Publishing ${crate} ${version}"
+            cargo publish --locked -p "${crate}"
+          done
