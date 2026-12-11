@@ -2579,7 +2579,7 @@
     {
       "from": "vox-account",
       "to": "vox-crypto",
-      "reason": "vox-account (L3, added in #779) is the account registry: config, Clavis secrets, keychain crypto, HTTP and the PKCE login flow",
+      "reason": "vox-account encrypts its sync outbox with vox-crypto (AEAD) per the cryptography SSOT",
       "date": "2026-12-11",
       "authorized_by": "user (explicit chat approval, 2026-12-11)"
     },
@@ -2635,14 +2635,14 @@
     {
       "from": "vox-doc-pipeline",
       "to": "vox-graph-reader",
-      "reason": "doc pipeline reads the Vox Graph graph.json via the read-only vox-graph-reader (L1)",
+      "reason": "doc pipeline resolves symbols via vox-graph-reader (L1) AST and SQL extractors (resolver.rs, openwiki_polyglot.rs)",
       "date": "2026-12-11",
       "authorized_by": "user (explicit chat approval, 2026-12-11)"
     },
     {
       "from": "vox-oauth-pkce",
       "to": "vox-crypto",
-      "reason": "PKCE verifier/challenge generation goes through vox-crypto per the cryptography SSOT",
+      "reason": "PKCE code-challenge hashing (SHA-256 of the verifier) goes through vox-crypto per the cryptography SSOT",
       "date": "2026-12-11",
       "authorized_by": "user (explicit chat approval, 2026-12-11)"
     },
