@@ -20,7 +20,7 @@ status: current
 
 # `vox-term`
 
-**Crate:** `vox-term` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-term` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Headless-capable ratatui TUI front-end for vox-terminal-core.
 

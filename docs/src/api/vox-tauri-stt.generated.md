@@ -20,7 +20,7 @@ status: current
 
 # `vox-tauri-stt`
 
-**Crate:** `vox-tauri-stt` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-tauri-stt` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Speech-to-text bridge types + guest JS for desktop Tauri 2 apps (register the plugin in your app's src-tauri). Tauri is desktop-only; mobile uses the React Native target.
 

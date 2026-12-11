@@ -953,6 +953,8 @@ impl OrchestratorConfig {
             toestub_gate: false,
             behavioral_gate_on_complete: false,
             completion_markdown_link_audit_enabled: false,
+            // Random exploration (5% by default) made routing assertions flaky.
+            routing_exploration_epsilon: 0.0,
             ..Default::default()
         }
     }

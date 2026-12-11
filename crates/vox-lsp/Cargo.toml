@@ -22,7 +22,7 @@ vox-compiler = { workspace = true }
 vox-gamify = { workspace = true, optional = true }
 vox-secrets.workspace = true
 anyhow = { workspace = true }
-workspace-hack = { version = "0.6", path = "../workspace-hack" }
+workspace-hack = { version = "0.7", path = "../workspace-hack" }
 
 [dev-dependencies]
 insta = { workspace = true }

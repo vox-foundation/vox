@@ -20,7 +20,7 @@ status: current
 
 # `vox-cli-contracts`
 
-**Crate:** `vox-cli-contracts` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-cli-contracts` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Trait seam between vox-cli (provides impls) and vox-cli-ci (consumes them), plus shared check-manifest types. Sync, no tokio — keep the floor low.
 

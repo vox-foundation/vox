@@ -20,7 +20,7 @@ status: current
 
 # `vox-language-surface`
 
-**Crate:** `vox-language-surface` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-language-surface` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Single source of truth for Vox keyword/decorator/builtin surface strings. Has no logic dependencies (only the workspace-hack unifier), so vox-compiler and vox-grammar-export can share one SSOT without a cyclic dependency.
 

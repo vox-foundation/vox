@@ -17,7 +17,9 @@ name: Release Installers
 on:
   push:
     tags:
-      - 'v*'
+      # Release tags only — see release-binaries.yml.
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
   workflow_dispatch:
     inputs:
       run_e2e_downloads:
@@ -32,6 +34,11 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  # Tag must match Cargo's version and sit on main before anything attaches.
+  guard:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/version-tag-guard.yml
+
   test-voxup-installer:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -308,7 +315,7 @@ jobs:
     name: Attach installers to GitHub release
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [build-windows-msi, build-linux-deb, publish-macos-brew]
+    needs: [guard, build-windows-msi, build-linux-deb, publish-macos-brew]
     permissions:
       contents: write
     steps:

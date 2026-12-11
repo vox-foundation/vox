@@ -20,7 +20,7 @@ status: current
 
 # `vox-forge`
 
-**Crate:** `vox-forge` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-forge` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Platform-agnostic Git forge API for Vox — GitHub, Gitea, Forgejo (GitLab deprecated)
 

@@ -20,7 +20,7 @@ status: current
 
 # `vox-hf-layout`
 
-**Crate:** `vox-hf-layout` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-hf-layout` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Shared Hugging Face config.json parsing for transformer layout (MENS / Candle plugins).
 

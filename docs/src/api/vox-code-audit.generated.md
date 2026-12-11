@@ -20,7 +20,7 @@ status: current
 
 # `vox-code-audit`
 
-**Crate:** `vox-code-audit` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-code-audit` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 AI code quality stub detector — finds stubs, magic values, empty bodies, missing references, and DRY violations
 

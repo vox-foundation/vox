@@ -817,7 +817,7 @@ pub(crate) fn resolve_chat_config_with_auto_pick(
         })
     } else if model.starts_with("ollama")
         || (model.contains("qwen3") && !model.contains('/'))
-        // vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="Retired in favor of Qwen 3 (Qwen/Qwen3-8B)" canonical="qwen3"
+        // vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="Retired in favor of Qwen 3 (Qwen/Qwen3-8B)" canonical="qwen3"
         || (model.contains("qwen2.5-coder") && !model.contains('/'))
         || model.starts_with("local")
     {

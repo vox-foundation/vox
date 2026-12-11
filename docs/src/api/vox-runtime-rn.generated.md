@@ -20,7 +20,7 @@ status: current
 
 # `vox-runtime-rn`
 
-**Crate:** `vox-runtime-rn` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-runtime-rn` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 uniffi-bridged Rust runtime for Vox mobile targets (React Native + Expo). Cross-compiles to aarch64-apple-ios / aarch64-linux-android / etc.; uniffi-bindgen-react-native generates the TypeScript TurboModule bindings that clients/runtime-rn/ consumes. Bridges the typed vox-runtime foundation types to JS.
 

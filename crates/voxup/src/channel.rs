@@ -35,14 +35,14 @@ impl ReleaseInfo {
     }
 }
 
-/// Returns the expected archive name for the given release tag on this platform.
+/// Archive name for one tier binary (`vox`, `vox-lsp`, `vox-langtool`,
+/// `vox-ml-cli`): release-binaries.yml ships each in its own archive.
 ///
-/// `tag` is the raw GitHub tag string, e.g. `"v0.7.0"`. Asset names in GitHub
-/// Releases retain the `v` prefix exactly as the tag was pushed — so must we.
-pub fn asset_name(tag: &str) -> String {
+/// `tag` is the raw GitHub tag, e.g. `"v0.7.0"`; release asset names keep the `v`.
+pub fn binary_asset_name(binary: &str, tag: &str) -> String {
     let target = env!("TARGET");
     let ext = if cfg!(windows) { "zip" } else { "tar.gz" };
-    format!("vox-{tag}-{target}.{ext}")
+    format!("{binary}-{tag}-{target}.{ext}")
 }
 
 pub fn make_client() -> Result<Client> {
@@ -141,14 +141,14 @@ mod tests {
 
     #[test]
     fn asset_name_contains_version_and_target() {
-        let name = asset_name("v0.7.0");
+        let name = binary_asset_name("vox", "v0.7.0");
         assert!(name.starts_with("vox-v0.7.0-"), "got: {name}");
         assert!(name.contains(env!("TARGET")), "got: {name}");
     }
 
     #[test]
     fn asset_name_has_correct_extension() {
-        let name = asset_name("v1.2.3");
+        let name = binary_asset_name("vox", "v1.2.3");
         if cfg!(windows) {
             assert!(name.ends_with(".zip"), "got: {name}");
         } else {
@@ -182,14 +182,26 @@ mod tests {
     }
 
     #[test]
+    fn binary_asset_name_matches_per_package_release_archives() {
+        // release-binaries.yml ships one archive per binary:
+        // vox-, vox-lsp-, vox-langtool-, vox-ml-cli-<tag>-<target>.<ext>
+        let target = env!("TARGET");
+        let ext = if cfg!(windows) { "zip" } else { "tar.gz" };
+        assert_eq!(
+            binary_asset_name("vox-lsp", "v0.7.0-rc.1"),
+            format!("vox-lsp-v0.7.0-rc.1-{target}.{ext}")
+        );
+    }
+
+    #[test]
     fn asset_name_includes_v_prefix_to_match_ci_artifact_filename() {
         // CI calls: artifact_filename("vox", "v0.7.0", target) → "vox-v0.7.0-{target}.{ext}"
         // voxup must look for: "vox-v0.7.0-{target}.{ext}" — WITH the 'v'
         // The CI-side contract is locked in vox-cli/release_build.rs::artifact_filename_contract_is_stable
-        let name = asset_name("v0.7.0");
+        let name = binary_asset_name("vox", "v0.7.0");
         assert!(
             name.starts_with("vox-v0.7.0-"),
-            "asset_name must keep the 'v' prefix to match CI artifact names, got: {name}"
+            "archive name must keep the 'v' prefix to match CI artifact names, got: {name}"
         );
     }
 
