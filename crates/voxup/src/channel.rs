@@ -40,9 +40,15 @@ impl ReleaseInfo {
 /// `tag` is the raw GitHub tag string, e.g. `"v0.7.0"`. Asset names in GitHub
 /// Releases retain the `v` prefix exactly as the tag was pushed — so must we.
 pub fn asset_name(tag: &str) -> String {
+    binary_asset_name("vox", tag)
+}
+
+/// Archive name for one tier binary (`vox`, `vox-lsp`, `vox-langtool`,
+/// `vox-ml-cli`): release-binaries.yml ships each in its own archive.
+pub fn binary_asset_name(binary: &str, tag: &str) -> String {
     let target = env!("TARGET");
     let ext = if cfg!(windows) { "zip" } else { "tar.gz" };
-    format!("vox-{tag}-{target}.{ext}")
+    format!("{binary}-{tag}-{target}.{ext}")
 }
 
 pub fn make_client() -> Result<Client> {
@@ -179,6 +185,19 @@ mod tests {
             "checksums.txt"
         );
         assert!(info.find_asset("nonexistent.zip").is_none());
+    }
+
+    #[test]
+    fn binary_asset_name_matches_per_package_release_archives() {
+        // release-binaries.yml ships one archive per binary:
+        // vox-, vox-lsp-, vox-langtool-, vox-ml-cli-<tag>-<target>.<ext>
+        let target = env!("TARGET");
+        let ext = if cfg!(windows) { "zip" } else { "tar.gz" };
+        assert_eq!(
+            binary_asset_name("vox-lsp", "v0.7.0-rc.1"),
+            format!("vox-lsp-v0.7.0-rc.1-{target}.{ext}")
+        );
+        assert_eq!(binary_asset_name("vox", "v0.7.0"), asset_name("v0.7.0"));
     }
 
     #[test]
