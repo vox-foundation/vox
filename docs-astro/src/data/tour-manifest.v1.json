@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "generated_by": "docs-astro/scripts/encode-axis-tour.mjs",
-  "captured_at": "2026-12-10T23:15:56.350Z",
+  "captured_at": "2026-12-10T23:59:51.627Z",
   "surface_registry_total": 33,
   "vuv_self_hosted_surfaces": [
     "gsd",
@@ -41,7 +41,7 @@
     "discovery",
     "scientia"
   ],
-  "gui_source_blake3": "7d1c45721b27ede12401bada0156fe9011e112aabe2ac23b50f791e3020f42ad",
+  "gui_source_blake3": "9ee2e70738cbdba15ae4ed780a450ada4bed6fa7de8f41dafc80ea8bd2e9f8f1",
   "gui_source_file_count": 1004,
   "assets": {
     "docs/src/assets/axis/axis_hero_tour.webp": {
