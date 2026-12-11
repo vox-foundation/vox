@@ -122,6 +122,13 @@
   color utility to any element that depends on these defaults.
 */
 @layer base {
+  :root {
+    --vox-surface-arcane-fg: var(--color-text-primary);
+    --vox-surface-arcane-bg: var(--color-bg-surface);
+    --vox-surface-slate-fg: var(--color-text-primary);
+    --vox-surface-slate-bg: var(--color-bg-surface);
+  }
+
   *,
   ::after,
   ::before,
@@ -757,8 +764,8 @@
 html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) main {
   background-color: var(--color-bg-base);
   background-image:
-    radial-gradient(circle at 50% 38%, rgba(251, 247, 239, 0.54) 0%, rgba(244, 236, 220, 0.44) 60%, rgba(232, 220, 198, 0.36) 100%),
-    url('/assets/romanesque/v101-backdrop-atrium-carrara.jpg');
+    radial-gradient(circle at 50% 40%, rgba(251, 247, 239, 0.72) 0%, rgba(244, 236, 220, 0.64) 62%, rgba(232, 220, 198, 0.54) 100%),
+    url('/assets/romanesque/v104-polychrome-sanctuary-carrara.webp');
   background-repeat: no-repeat, no-repeat;
   background-position: center top, center top;
   background-size: 100% 100%, cover;
@@ -767,20 +774,20 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
 
 html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) main[data-surface-domain="foundry"] {
   background-image:
-    radial-gradient(circle at 50% 38%, rgba(251, 247, 239, 0.52) 0%, rgba(244, 236, 220, 0.42) 60%, rgba(232, 220, 198, 0.34) 100%),
-    url('/assets/romanesque/v102-backdrop-foundry-carrara.jpg');
+    radial-gradient(circle at 50% 40%, rgba(251, 247, 239, 0.72) 0%, rgba(244, 236, 220, 0.64) 62%, rgba(232, 220, 198, 0.54) 100%),
+    url('/assets/romanesque/v104-polychrome-sanctuary-carrara.webp');
 }
 
 html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) main[data-surface-domain="library"] {
   background-image:
-    radial-gradient(circle at 50% 38%, rgba(251, 247, 239, 0.52) 0%, rgba(244, 236, 220, 0.42) 60%, rgba(232, 220, 198, 0.34) 100%),
-    url('/assets/romanesque/v102-backdrop-library-carrara.jpg');
+    radial-gradient(circle at 50% 40%, rgba(251, 247, 239, 0.72) 0%, rgba(244, 236, 220, 0.64) 62%, rgba(232, 220, 198, 0.54) 100%),
+    url('/assets/romanesque/v104-polychrome-sanctuary-carrara.webp');
 }
 
 html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) main[data-surface-domain="observatory"] {
   background-image:
-    radial-gradient(circle at 50% 38%, rgba(251, 247, 239, 0.52) 0%, rgba(244, 236, 220, 0.42) 60%, rgba(232, 220, 198, 0.34) 100%),
-    url('/assets/romanesque/v102-backdrop-observatory-carrara.jpg');
+    radial-gradient(circle at 50% 40%, rgba(251, 247, 239, 0.72) 0%, rgba(244, 236, 220, 0.64) 62%, rgba(232, 220, 198, 0.54) 100%),
+    url('/assets/romanesque/v104-polychrome-sanctuary-carrara.webp');
 }
 
 html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) :is(main, [role="dialog"]) table:not(.xterm):not(.xterm *):not([data-terminal-well="true"]):not([data-terminal-well="true"] *) {
@@ -1083,8 +1090,8 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
 :is(html[data-theme="void"], html[data-theme="slate"]) main {
   background-color: var(--color-bg-base) !important;
   background-image:
-    radial-gradient(circle at 50% 38%, rgba(15, 19, 24, 0.40) 0%, rgba(12, 15, 20, 0.50) 65%, rgba(9, 12, 16, 0.62) 100%),
-    url('/assets/romanesque/v101-backdrop-atrium-slate.jpg') !important;
+    radial-gradient(circle at 50% 40%, rgba(15, 19, 24, 0.70) 0%, rgba(12, 15, 20, 0.76) 65%, rgba(9, 12, 16, 0.82) 100%),
+    url('/assets/romanesque/v104-polychrome-sanctuary-slate.webp') !important;
   background-repeat: no-repeat, no-repeat !important;
   background-position: center top, center top !important;
   background-size: 100% 100%, cover !important;
@@ -1093,20 +1100,20 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
 
 :is(html[data-theme="void"], html[data-theme="slate"]) main[data-surface-domain="foundry"] {
   background-image:
-    radial-gradient(circle at 50% 38%, rgba(15, 19, 24, 0.40) 0%, rgba(12, 15, 20, 0.50) 65%, rgba(9, 12, 16, 0.62) 100%),
-    url('/assets/romanesque/v102-backdrop-foundry-slate.jpg') !important;
+    radial-gradient(circle at 50% 40%, rgba(15, 19, 24, 0.70) 0%, rgba(12, 15, 20, 0.76) 65%, rgba(9, 12, 16, 0.82) 100%),
+    url('/assets/romanesque/v104-polychrome-sanctuary-slate.webp') !important;
 }
 
 :is(html[data-theme="void"], html[data-theme="slate"]) main[data-surface-domain="library"] {
   background-image:
-    radial-gradient(circle at 50% 38%, rgba(15, 19, 24, 0.40) 0%, rgba(12, 15, 20, 0.50) 65%, rgba(9, 12, 16, 0.62) 100%),
-    url('/assets/romanesque/v102-backdrop-library-slate.jpg') !important;
+    radial-gradient(circle at 50% 40%, rgba(15, 19, 24, 0.70) 0%, rgba(12, 15, 20, 0.76) 65%, rgba(9, 12, 16, 0.82) 100%),
+    url('/assets/romanesque/v104-polychrome-sanctuary-slate.webp') !important;
 }
 
 :is(html[data-theme="void"], html[data-theme="slate"]) main[data-surface-domain="observatory"] {
   background-image:
-    radial-gradient(circle at 50% 38%, rgba(15, 19, 24, 0.40) 0%, rgba(12, 15, 20, 0.50) 65%, rgba(9, 12, 16, 0.62) 100%),
-    url('/assets/romanesque/v102-backdrop-observatory-slate.jpg') !important;
+    radial-gradient(circle at 50% 40%, rgba(15, 19, 24, 0.70) 0%, rgba(12, 15, 20, 0.76) 65%, rgba(9, 12, 16, 0.82) 100%),
+    url('/assets/romanesque/v104-polychrome-sanctuary-slate.webp') !important;
 }
 
 html[data-theme="high-contrast"] main {

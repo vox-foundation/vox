@@ -55,11 +55,12 @@ fn wrap_some(x: str) to Option[str] {
 }
 
 component CallFormsDemo() {
+    state enabled: bool = false
     let _ = my_func()                    // bare lowercase, no args — regular function call
     view: column() {
         SelfClosingCard()                // capitalized — always a view-call
         panel(w=2, h=2, bg="zinc.600")   // recognized primitive — always a view-call
-        input(attr_type="checkbox")      // lowercase + named-only args — view-call
+        input(attr_type="checkbox", bind=enabled) // lowercase + named-only args — view-call
     }
 }
 ```
@@ -112,7 +113,7 @@ Style kwargs can take `if`/`else` expressions. The compiler lowers them to runti
 ```vox
 component Bubble(role: str) {
     view: panel(
-        bg=if role is "user" { "blue.600/20" } else { "white/5" },
+        bg=if role is "user" { "amber.700/20" } else { "zinc.800" },
         radius_br=if role is "user" { "sm" } else { "2xl" }
     ) {
         text() { role }
@@ -124,7 +125,7 @@ Lowers to (effectively):
 
 ```text
 <div className={[
-    (role === "user" ? "bg-blue-600/20" : "bg-white/5"),
+    (role === "user" ? "bg-amber-700/20" : "bg-zinc-800"),
     (role === "user" ? "rounded-br-sm" : "rounded-br-2xl"),
     /* primitive base classes */
 ].filter(Boolean).join(" ")}>
@@ -141,9 +142,10 @@ Event kwargs use snake_case. The compiler renames to React-style camelCase at em
 ```vox
 component CounterEvents() {
     state count: int = 0
+    state draft: str = ""
     view: column(gap=2) {
         button(on_click={count = count + 1}) { "Increment" }
-        input(attr_type="text")
+        input(attr_type="text", bind=draft)
     }
 }
 ```
@@ -155,9 +157,10 @@ Supported events: `on_click`, `on_change`, `on_input`, `on_submit`, `on_keydown`
 HTML attributes whose names collide with Vox keywords (`type`, `for`, …) use the `attr_` prefix:
 
 ```vox
-component KeywordAttrs(done: bool) {
+component KeywordAttrs() {
+    state done: bool = false
     view: row(gap=2) {
-        input(attr_type="checkbox", checked=done)
+        input(attr_type="checkbox", bind=done)
         label(attr_for="email") { "Email" }
     }
 }
@@ -258,7 +261,7 @@ component ActiveTabButton() {
     state active_tab: str = "speak"
     view: button(
         raw_class="tab-btn",
-        bg=if active_tab is "speak" { "blue.600" } else { "transparent" },
+        bg=if active_tab is "speak" { "amber.700" } else { "transparent" },
         on_click={active_tab = "speak"}
     ) { "LOQUELA" }
 }
@@ -274,11 +277,109 @@ component SurfacePanel(mine: bool, content: str) {
 }
 ```
 
-The `surface` kwarg pulls a registered foreground/background pair from the token registry; the validator then checks WCAG contrast at compile time.
+The `surface` kwarg pulls a registered foreground/background pair from the token registry; the VUV v2 validator checks WCAG contrast across all 4 theme profiles (`arcane`, `glacier`, `slate`, `high-contrast`) at compile time.
+
+## VUV v2 30-Primitive Vocabulary & Compile-Time Guarantees (`v11.0`)
+
+In addition to core layout primitives (`column`, `row`, `wrap`, `panel`, `card`, `button`, `text`, `heading`, `list`, `list_item`), VUV v2 provides semantic studio, chrome, overlay, and data-viz primitives enforced identically across React 19 (`Target::TypeScript`), Svelte 5 (`Target::SvelteTs`), and React Native (`vox-rn-codegen`):
+
+- **Workspace & Chrome:** `app_shell`, `dock_shell`, `surface_header`, `bento_grid`, `bento_card`, `toolbar`, `scroll_col`, `terminal_well`, `empty_state`, `skeleton`
+- **Controls & Overlays:** `switch`, `select`, `tabs`, `tab`, `dropdown_menu`, `tooltip`, `modal`, `drawer`, `toast`, `overlay`, `badge`, `icon`
+- **Telemetry & Data-Viz:** `stat_kpi`, `rotary_knob`, `sparkline`, `area_chart` (requires `fill_parent=true` responsive sizing)
+
+Every `.vox` UI module runs five blocking compile-time WebIR passes before emitting `.tsx` or `.svelte`:
+1. **4-Theme Palette Matrix & Digital Hue Gate (`validate_palette`):** Blocks raw digital Tailwind hues (`sky.*`, `violet.*`), low-contrast combinations across `arcane`/`glacier`/`slate`/`high-contrast`, and ANSI colors outside `terminal_well`.
+2. **Layer & Portal Discipline (`validate_layer`, `validate_overlay`):** Rejects duplicate overlay `z` tiers, position conflicts, and nested `surface_header` inside embedded panes.
+3. **Intrinsic Box Layout & Touch Targets (`validate_layout`):** Rejects non-wrapping rows overflowing `900×600` desktop or `375×812` mobile (`safe_area="true"`), toolbars lacking `collapse_priority`, and `< 44px` interactive touch targets.
+4. **Control Totality & Typed IPC (`validate_totality`):** Rejects paper `button`/`input`/`switch` elements without handlers/bindings, hollow `{}` handlers, untyped `invoke("...")` strings, and unbounded `skeleton` placeholders.
+5. **Typography & Semiotics (`validate_typography`):** Rejects pictographic emojis (use `icon(name="...")`), raw backtick/`[TODO]` labels, `> 2` font families, sub-`11px` text, and `< 5px` unbeveled interactive corners.
+
+## Capability-Scoped Desktop IPC & Svelte 5 Runes Projection (`v11.4`)
+
+A single VUV v2 `.vox` module compiles to either **React 19 + Axum** (`vox build app.vox -o dist/web`) or **Svelte 5 runes + Tauri 2 native desktop IPC** (`vox build app.vox --target=svelte-ts --backend=rust-tauri -o dist/desktop`). Static `@uses(...)` declarations on server/storage helpers project directly into least-privilege Tauri 2 `capabilities/default.json` ACLs (`vox-tauri-codegen`), while `state`, `derived`, `@live` `Stream[T]` queries, and `mutation(invalidates: [...])` lower to Svelte 5 `$state`, `$derived`, `$props`, and typed Tauri `Channel<T>` bindings (`vox-codegen-svelte`):
+
+```vox
+@uses(fs)
+fn storage_ready() to bool {
+    return true
+}
+
+query list_tasks(filter: str) to list[str] {
+    let _ready = storage_ready()
+    return ["Audit VUV v2 contrast", "Verify Tauri Channel stream"]
+}
+
+mutation(invalidates: [list_tasks]) create_task(title: str) to Result[str] {
+    if title is "" {
+        return Error("Task title required")
+    }
+    return Ok(title)
+}
+
+@live
+query watch_events(channel_name: str) to Stream[str] {
+    return ["stream:connected"]
+}
+
+component WorkbenchDeck(items: list[str]) {
+    state draft_title: str = ""
+    derived has_draft = draft_title isnt ""
+    view: column(gap=3) {
+        surface_header() {
+            heading(level=2) { "Svelte 5 + Tauri 2 Workbench" }
+        }
+        card(pad=4, gap=2, radius="lg") {
+            row(gap=2, items="center") {
+                input(placeholder="New workbench task", bind=draft_title)
+                button(on_click=@cancellable fn() {
+                    let _ = create_task(draft_title)
+                    draft_title = ""
+                }) { "Create Task" }
+            }
+            for item in items key=item {
+                row(gap=2) {
+                    text() { item }
+                    badge() { if has_draft { "Drafting" } else { "Queued" } }
+                }
+            }
+        }
+    }
+}
+```
+
+## Typed `extern component` Bridges & `vox import-ui`
+
+Use `extern component` (single-line parameter signature, zero `any`) to bridge existing React or Svelte 5 components with full prop type-checking:
+
+```vox
+extern component RomanSurfaceHeader(domainTag: str, title: str, subtitle: str, waxSealBadge: str) = "../../components/ui/RomanSurfaceHeader"
+
+component PolicyDeckHeader(domain_tag: str, title: str, subtitle: str, wax_seal: str, cli_command: str) {
+    view: column(gap="2") {
+        RomanSurfaceHeader(domainTag=domain_tag, title=title, subtitle=subtitle, waxSealBadge=wax_seal)
+        terminal_well(aria_label="Policy audit CLI command") {
+            text(size="xs") { cli_command }
+        }
+    }
+}
+```
+
+To lift external `.tsx`, `.svelte`, or `.html` files into VUV v2 `.vox` (`--check` fails clean on VUV v2 errors without writing broken files), or extract strict `extern component` declarations from `.d.ts`/`.tsx`/`.svelte` files:
+
+```bash
+vox import-ui path/to/Widget.tsx --out path/to/Widget.vox --check
+vox import-types path/to/RomanSurfaceHeader.tsx --out path/to/header.vox
+vox build app.vox --target=svelte-ts --backend=rust-tauri -o dist/workbench
+```
 
 ## Where to read more
 
+- [Tutorial: Building UI with VUV view-calls](../tutorials/tut-ui-integration.md)
+- [Using the Vox Axis Desktop Workbench & Loquela Controls](how-to-axis-workbench.md)
+- [Train MENS on macOS Metal & Apple Silicon oMLX](how-to-train-mens-macos-metal.md)
+- [VUV v2 Compile-Time GUI Guarantees SSOT](../architecture/vuv-v2-compile-time-gui-guarantees-ssot-2026.md)
+- [In-Chat Auto CV Flywheel Routing SSOT](../architecture/chat-auto-cv-flywheel-routing-ssot-2026.md)
+- [Dynamic GUI Auto-Tour & BLAKE3 CV Pipeline](../architecture/voxlang-dynamic-gui-autotour-cv-pipeline-2026.md)
+- [Svelte 5 + Tauri 2 Full-Stack Codegen Research](../architecture/svelte5-tauri2-fullstack-codegen-research-2026.md)
 - [GUI Authoring Syntax 2026 (design rationale)](../architecture/gui-authoring-syntax-2026.md)
-- [Phase 6 primitive set + Web IR primitives](../architecture/gui-native-roadmap-status-2026.md)
 - [Token registry and contrast validation](../reference/token-system.md)
-- [Web IR ADR (`crate::web_ir`)](../../../crates/vox-codegen/src/web_ir/mod.rs)

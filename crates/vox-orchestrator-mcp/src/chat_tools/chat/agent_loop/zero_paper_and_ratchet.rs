@@ -519,4 +519,131 @@ mod tests {
         assert!(!clean_report.test_ratchet.test_tampering_detected);
         assert!(!clean_report.should_block_write);
     }
+
+    #[test]
+    fn v11_axis_03_self_hosted_surfaces_and_workbench_pass_zero_paper_audit() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .expect("workspace root");
+
+        let pairs: [(&str, &str, &str); 7] = [
+            (
+                "crates/vox-gui/vox_src/PoliciesView.vox",
+                "crates/vox-gui/ui/src/generated/vuv/PoliciesVuvDeck.tsx",
+                "crates/vox-gui/ui/src/components/surfaces/Policies/PoliciesView.tsx",
+            ),
+            (
+                "crates/vox-gui/vox_src/ApprovalsView.vox",
+                "crates/vox-gui/ui/src/generated/vuv/ApprovalsVuvDeck.tsx",
+                "crates/vox-gui/ui/src/components/surfaces/Approvals/ApprovalsView.tsx",
+            ),
+            (
+                "crates/vox-gui/vox_src/ModelsView.vox",
+                "crates/vox-gui/ui/src/generated/vuv/ModelsVuvDeck.tsx",
+                "crates/vox-gui/ui/src/components/surfaces/Models/ModelsView.tsx",
+            ),
+            (
+                "crates/vox-gui/vox_src/SkillsPluginsView.vox",
+                "crates/vox-gui/ui/src/generated/vuv/SkillsPluginsVuvDeck.tsx",
+                "crates/vox-gui/ui/src/components/surfaces/SkillsPlugins/SkillsPluginsView.tsx",
+            ),
+            (
+                "crates/vox-gui/vox_src/CommandCatalogForm.vox",
+                "crates/vox-gui/ui/src/generated/vuv/CommandCatalogVuvDeck.tsx",
+                "crates/vox-gui/ui/src/components/CommandCatalogForm.tsx",
+            ),
+            (
+                "crates/vox-gui/vox_src/HarnessHealthView.vox",
+                "crates/vox-gui/ui/src/generated/vuv/HarnessHealthVuvDeck.tsx",
+                "crates/vox-gui/ui/src/components/surfaces/HarnessHealth/HarnessHealthView.tsx",
+            ),
+            (
+                "crates/vox-gui/vox_src/GsdStudioView.vox",
+                "crates/vox-gui/ui/src/generated/vuv/GsdStudioVuvDeck.tsx",
+                "crates/vox-gui/ui/src/components/surfaces/Gsd/GsdStudioView.tsx",
+            ),
+        ];
+
+        for (vox_rel, gen_rel, host_rel) in pairs {
+            let vox_src = std::fs::read_to_string(root.join(vox_rel)).expect("read vox");
+            let gen_src = std::fs::read_to_string(root.join(gen_rel)).expect("read gen tsx");
+            let host_src = std::fs::read_to_string(root.join(host_rel)).expect("read host tsx");
+
+            for (path, content, sibling) in [
+                (vox_rel, vox_src.as_str(), Some(gen_src.as_str())),
+                (gen_rel, gen_src.as_str(), Some(host_src.as_str())),
+                (host_rel, host_src.as_str(), Some(gen_src.as_str())),
+            ] {
+                let report = audit_zero_paper_and_laziness(path, content, None, sibling);
+                assert!(
+                    report.hollow_functions.is_empty(),
+                    "{path} hollow functions: {:?}",
+                    report.hollow_functions
+                );
+                assert!(
+                    report.stub_markers.is_empty(),
+                    "{path} stub markers: {:?}",
+                    report.stub_markers
+                );
+                assert!(
+                    report.special_cased_branches.is_empty(),
+                    "{path} special-cased branches: {:?}",
+                    report.special_cased_branches
+                );
+                assert!(
+                    !report.should_block_write,
+                    "{path} blocked write: {:?}",
+                    report.formatted_advisory
+                );
+            }
+        }
+
+        let wb_vox = std::fs::read_to_string(
+            root.join("examples/golden/svelte_tauri_workbench/workbench.vox"),
+        )
+        .expect("read workbench.vox");
+        let wb_api = std::fs::read_to_string(
+            root.join("examples/golden/svelte_tauri_workbench/src/lib/vox-api.ts"),
+        )
+        .expect("read vox-api.ts");
+        let wb_cmds = std::fs::read_to_string(
+            root.join("examples/golden/svelte_tauri_workbench/src/lib/commands.ts"),
+        )
+        .expect("read commands.ts");
+        for (path, content, sibling) in [
+            (
+                "examples/golden/svelte_tauri_workbench/workbench.vox",
+                wb_vox.as_str(),
+                None,
+            ),
+            (
+                "examples/golden/svelte_tauri_workbench/src/lib/vox-api.ts",
+                wb_api.as_str(),
+                Some(wb_cmds.as_str()),
+            ),
+            (
+                "examples/golden/svelte_tauri_workbench/src/lib/commands.ts",
+                wb_cmds.as_str(),
+                Some(wb_api.as_str()),
+            ),
+        ] {
+            let report = audit_zero_paper_and_laziness(path, content, None, sibling);
+            assert!(
+                report.hollow_functions.is_empty(),
+                "{path}: {:?}",
+                report.hollow_functions
+            );
+            assert!(
+                report.stub_markers.is_empty(),
+                "{path}: {:?}",
+                report.stub_markers
+            );
+            assert!(
+                !report.should_block_write,
+                "{path}: {:?}",
+                report.formatted_advisory
+            );
+        }
+    }
 }

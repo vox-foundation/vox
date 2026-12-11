@@ -12,6 +12,7 @@ expression: out
 //
 import * as endpoints from './vox-client';
 import { voxRuntime } from '@vox/runtime';
+import { useEffect } from 'react';
 
 let __backHandlerUnsubscribe: (() => void) | undefined;
 export function installBackButtonHandler() {
@@ -26,8 +27,6 @@ export function uninstallBackButtonHandler() {
   __backHandlerUnsubscribe?.();
   __backHandlerUnsubscribe = undefined;
 }
-
-import { useEffect } from 'react';
 
 export function useDeepLinkRouting(navigate: (opts: { to: string }) => void) {
   useEffect(() => {

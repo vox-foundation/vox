@@ -22,8 +22,47 @@ use super::*;
 /// `params.temperature`/`params.top_p` straight from the request, applied to the
 /// mapped `LlmConfig` exactly as the `call_llm` fallback applies them via
 /// `temperature_override`/`top_p_override`.
-#[allow(clippy::too_many_arguments)]
+#[allow(dead_code, clippy::too_many_arguments)]
 pub(super) async fn try_run_agent_turn(
+    state: &ServerState,
+    system_prompt: &str,
+    prior_conversation: Vec<vox_actor_runtime::llm::LlmChatMessage>,
+    user_prompt: &str,
+    capability_prompt: &str,
+    session_id: &str,
+    active_skill_id: Option<String>,
+    has_attachment: bool,
+    temperature: Option<f32>,
+    top_p: Option<f32>,
+    request_model_override: Option<&str>,
+    tier: Option<&str>,
+    clutch: Option<&str>,
+    risk: Option<&str>,
+    web_evidence_supplied: bool,
+) -> Option<Result<AgentTurnResult, String>> {
+    try_run_agent_turn_with_cv(
+        state,
+        system_prompt,
+        prior_conversation,
+        user_prompt,
+        capability_prompt,
+        session_id,
+        active_skill_id,
+        has_attachment,
+        temperature,
+        top_p,
+        request_model_override,
+        tier,
+        clutch,
+        risk,
+        web_evidence_supplied,
+        None,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn try_run_agent_turn_with_cv(
     state: &ServerState,
     system_prompt: &str,
     prior_conversation: Vec<vox_actor_runtime::llm::LlmChatMessage>,
@@ -45,6 +84,7 @@ pub(super) async fn try_run_agent_turn(
     clutch: Option<&str>,
     risk: Option<&str>,
     web_evidence_supplied: bool,
+    cv_policy: Option<super::super::cv_flywheel::CvFlywheelPolicy>,
 ) -> Option<Result<AgentTurnResult, String>> {
     if has_attachment {
         return None;
@@ -286,7 +326,7 @@ pub(super) async fn try_run_agent_turn(
     // specifically) can call back into `chat_message` -> `try_run_agent_turn` ->
     // `run_agent_turn` — a real mutual-recursion cycle the compiler must be able
     // to size, hence the heap indirection here rather than a plain `.await`.
-    match Box::pin(super::super::agent_loop::run_agent_turn(
+    match Box::pin(super::super::agent_loop::run_agent_turn_with_cv(
         state,
         Some(session_id),
         prior_conversation,
@@ -304,6 +344,7 @@ pub(super) async fn try_run_agent_turn(
         // quick-chat bubble instead of only updating once the full reply is
         // back. Disable SSE streaming on unary `VoxLocal` (`vox mens serve`).
         stream_tokens,
+        cv_policy,
     ))
     .await
     {

@@ -493,6 +493,7 @@ module.exports = grammar({
     // @back_button @deep_link @push @tokens @cors @rate_limit @uses
     // @pii @embed @webhook @public @auth @offline_capable @collaborative
     // @layer @remote @inference @training_step @distributed_train @traced
+    // @cache @live
     decorator: $ => /@[a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)*/,
     string: $ => choice(
       // standard double/single-quoted string

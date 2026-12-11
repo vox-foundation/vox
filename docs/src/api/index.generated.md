@@ -22,7 +22,7 @@ status: current
 
 **Intended readers:** Platform engineers, crate contributors, and developers integrating with Vox internal and external crates.
 
-**Total Workspace Crates:** 132
+**Total Workspace Crates:** 133
 
 | Crate | Version | Description |
 |---|---|---|
@@ -45,6 +45,7 @@ status: current
 | [`vox-cli-tests`](./vox-cli-tests.generated.md) | `0.6.0` | End-to-end CLI integration tests for `vox build` and friends — runs the CLI as a subprocess via `assert_cmd`, then asserts emitted TS compiles via `tsc --noEmit` and emitted Rust compiles via `cargo check`. |
 | [`vox-code-audit`](./vox-code-audit.generated.md) | `0.6.0` | AI code quality stub detector — finds stubs, magic values, empty bodies, missing references, and DRY violations |
 | [`vox-codegen`](./vox-codegen.generated.md) | `0.6.0` | Codegen + WebIR + hir_export extracted from vox-compiler. Consumes analysis types from vox-compiler. |
+| [`vox-codegen-svelte`](./vox-codegen-svelte.generated.md) | `0.6.0` | Svelte 5 / TypeScript runes, stores, and SvelteKit static codegen. |
 | [`vox-codegen-ts`](./vox-codegen-ts.generated.md) | `0.6.0` | TypeScript / React codegen extracted from vox-codegen. |
 | [`vox-compiler`](./vox-compiler.generated.md) | `0.6.0` | Unified Vox compiler crate containing lexer, parser, AST, HIR, typechecker, and codegen. |
 | [`vox-config`](./vox-config.generated.md) | `0.6.0` | Centralized configuration and env/default resolution for Vox tooling |

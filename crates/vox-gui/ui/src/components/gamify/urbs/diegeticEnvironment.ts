@@ -1,27 +1,40 @@
-// crates/vox-gui/ui/src/components/gamify/urbs/diegeticEnvironment.ts
 /**
- * Phase 384 (`URBS-DIEGETIC-ENV-01..04`):
- * Diegetic Environmental Animation Layer for the Roman Metropolis Simulator (`LudusSandbox`).
+ * Living Polychrome Rome Environmental Animation Layer (`LudusSandbox` — Phases 623–625).
  *
- * Replaces pasted-over straight rooftop vector lines with:
- *   1. Safe-Frame Panorama Fitting (`computeSafePanoramaRect`) so top/bottom monuments (Acropolis,
- *      Pantheon, Colosseum, Portus Harbor) are never decapitated by `object-cover`.
- *   2. Diegetic Animated Watercourses (`drawDiegeticWatercourses`) flowing *inside* the painted
- *      stone Aqueduct (`Aqua Marcia`), Central Nymphaeum Waterfall Cascade, Grand Forum Canal
- *      (`Euripus`), and Portus Harbor Basin with sunlit caustics, foam crests, and plunge mist.
- *   3. Living Roman Citizen Crowds, Legionary Processions & Harbor Galleys (`drawDiegeticCrowdsAndGalleys`)
- *      walking along the actual cobblestone streets, bridges, and harbor quays.
+ * Architectural guarantees:
+ * 1. Seamless Loop Closure (`LOOP-01..03`): Every motion uses integer-harmonic periodic phase
+ *    over `LIVING_ROME_LOOP_PERIOD_MS = 8000` -> exact `frame[0] === frame[8000]`.
+ * 2. Perspective-Clipped Hydraulics (`WATER-MASK-01..02`): Water sparkles, wavelets, fountain jets,
+ *    and harbor wakes clip strictly inside `URBS_WATER_CHANNEL_POLYGONS` via `ctx.clip()`.
+ * 3. Telemetry-Proportional Crowds & Functional Monuments (`CROWD-SCALE-01..02`, `MONUMENT-FN-01..06`):
+ *    District crowds, sky crows, compiler crane/braziers, MENS kiln fire & smoke, library lamps,
+ *    Colosseum pennants, and harbor wakes scale monotonically with live measured district load.
  */
 
-import { samplePolylineAt } from './hydraulicNetwork';
 import {
   depthScaleFromUvV,
   renderDiegeticTorchAndBrazierPools,
   renderHypocaustForgeSteam,
   renderPerspectiveIntegratedProcession,
   renderPhotorealWaterCausticsAndMist,
-  renderSunlitGodRays,
+  type FxProcessionRouteSpec,
 } from '../../fx/PhotorealisticCanvasFx';
+import {
+  harmonicCos,
+  harmonicSin,
+  periodicProgress,
+  resolvePeriodicPhase,
+  resolveTelemetryOverride,
+} from '../../fx/periodicLoopClock';
+import {
+  URBS_MONUMENT_EMITTERS,
+  URBS_SKY_FLOCKS,
+  URBS_STREET_SPLINES,
+  URBS_WATER_CHANNEL_POLYGONS,
+  applyForegroundOcclusionClip,
+  traceUvPolygon,
+  type UrbsTelemetryProfile,
+} from './urbsSceneRig.v1';
 
 export interface PanoramaRect {
   drawX: number;
@@ -30,11 +43,23 @@ export interface PanoramaRect {
   drawH: number;
 }
 
-/**
- * Computes an aspect-preserving safe-frame rectangle for the 16:9 Roman Metropolis panorama
- * so that wide or docked containers never slice off the top Acropolis pediment or bottom Portus Harbor.
- * Allows at most 4% vertical trim before letterbox-blending with warm Carrara sky/harbor gradients.
- */
+export interface UrbsTelemetryInput {
+  activeTaskCount: number;
+  errorCount?: number;
+  warningCount?: number;
+  compilerTaskCount?: number;
+  mensTaskCount?: number;
+  scientiaTaskCount?: number;
+  queueLen?: number;
+  busyRunners?: number;
+  tokPerSec?: number;
+  isDarkPlate?: boolean;
+}
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
 export function computeSafePanoramaRect(
   cw: number,
   ch: number,
@@ -47,8 +72,6 @@ export function computeSafePanoramaRect(
   const canvasAspect = safeCw / safeCh;
 
   if (canvasAspect > imgAspect) {
-    // Ultra-wide panoramic strips (e.g. Dashboard embedded 4.5:1 map): cover 100% width with
-    // horizon focal framing (0.44) so zero empty sideband letterboxing appears on left/right.
     if (canvasAspect > 2.15) {
       const drawW = safeCw;
       const drawH = safeCw / imgAspect;
@@ -56,7 +79,6 @@ export function computeSafePanoramaRect(
       const drawY = (safeCh - drawH) * 0.44;
       return { drawX, drawY, drawW, drawH };
     }
-    // Standard wide desktop viewports (16:10..2:1): preserve vertical monument & harbor bounds.
     const coverH = safeCw / imgAspect;
     const maxAllowedH = safeCh * 1.24;
     const drawH = Math.min(coverH, maxAllowedH);
@@ -66,9 +88,6 @@ export function computeSafePanoramaRect(
     return { drawX, drawY, drawW, drawH };
   }
 
-  // Container is taller/narrower than 16:9 (e.g., docked Chat inspector panel):
-  // Fill 100% of vertical height (drawH = safeCh, drawY = 0) and center on the Citadel Acropolis
-  // so there is never an empty sky band at the top or bottom of a narrow dock panel.
   const drawH = safeCh;
   const drawW = safeCh * imgAspect;
   const drawX = (safeCw - drawW) * 0.5;
@@ -76,145 +95,78 @@ export function computeSafePanoramaRect(
   return { drawX, drawY, drawW, drawH };
 }
 
-export interface DiegeticWaterChannel {
-  id: string;
-  /** Normalized `[u, v]` coordinates (`0..1`) relative to the painted panorama rectangle. */
-  uvPoints: [number, number][];
-  widthPx: number;
-  flowSpeed: number;
-  hasCascadeDrop?: boolean;
+export function computeUrbsTelemetryProfile(input: UrbsTelemetryInput): UrbsTelemetryProfile {
+  const override = resolveTelemetryOverride();
+  const isDarkPlate = Boolean(input.isDarkPlate);
+  if (override === 'idle') {
+    return {
+      compilerLoad: 0.08,
+      orchestratorLoad: 0.10,
+      scientiaLoad: 0.08,
+      mensLoad: 0.12,
+      castrumLoad: 0.08,
+      portusLoad: 0.10,
+      aqueductFlow: 0.12,
+      isDarkPlate,
+    };
+  }
+  if (override === 'highLoad') {
+    return {
+      compilerLoad: 0.95,
+      orchestratorLoad: 0.96,
+      scientiaLoad: 0.90,
+      mensLoad: 0.98,
+      castrumLoad: 0.92,
+      portusLoad: 0.94,
+      aqueductFlow: 1.0,
+      isDarkPlate,
+    };
+  }
+
+  const active = Math.max(0, input.activeTaskCount);
+  const errs = Math.max(0, input.errorCount ?? 0);
+  const warns = Math.max(0, input.warningCount ?? 0);
+  const queueLen = Math.max(0, input.queueLen ?? 0);
+  const busyRunners = Math.max(0, input.busyRunners ?? 0);
+  const tokPerSec = Math.max(0, input.tokPerSec ?? active * 42);
+
+  return {
+    compilerLoad: clamp01(0.18 + ((input.compilerTaskCount ?? active * 0.5) + errs * 0.35 + warns * 0.15) * 0.18),
+    orchestratorLoad: clamp01(0.22 + active * 0.18),
+    scientiaLoad: clamp01(0.18 + (input.scientiaTaskCount ?? active * 0.4) * 0.2),
+    mensLoad: clamp01(0.22 + (input.mensTaskCount ?? active * 0.4) * 0.22 + (tokPerSec > 0 ? Math.min(0.4, tokPerSec / 300) : 0)),
+    castrumLoad: clamp01(0.16 + busyRunners * 0.22 + errs * 0.15),
+    portusLoad: clamp01(0.20 + queueLen * 0.12 + active * 0.1),
+    aqueductFlow: clamp01(0.24 + active * 0.14 + tokPerSec / 260),
+    isDarkPlate,
+  };
 }
 
-export const DIEGETIC_WATER_CHANNELS: DiegeticWaterChannel[] = [
-  {
-    id: 'aqua-marcia-aqueduct',
-    uvPoints: [
-      [0.185, 0.205],
-      [0.102, 0.242],
-      [0.095, 0.268],
-      [0.185, 0.322],
-      [0.305, 0.380],
-      [0.398, 0.422],
-    ],
-    widthPx: 4.8,
-    flowSpeed: 0.28,
-    hasCascadeDrop: true,
-  },
-  {
-    id: 'acropolis-nymphaeum-cascade',
-    uvPoints: [
-      [0.435, 0.485],
-      [0.452, 0.535],
-      [0.465, 0.575],
-    ],
-    widthPx: 8.5,
-    flowSpeed: 0.36,
-    hasCascadeDrop: true,
-  },
-  {
-    id: 'euripus-grand-canal',
-    uvPoints: [
-      [0.752, 0.395],
-      [0.695, 0.452],
-      [0.642, 0.515],
-      [0.585, 0.595],
-      [0.548, 0.685],
-    ],
-    widthPx: 9.2,
-    flowSpeed: 0.3,
-    hasCascadeDrop: false,
-  },
-  {
-    id: 'pons-harbor-waterfall',
-    uvPoints: [
-      [0.552, 0.775],
-      [0.552, 0.848],
-    ],
-    widthPx: 14.0,
-    flowSpeed: 0.42,
-    hasCascadeDrop: true,
-  },
-];
-
-export interface DiegeticStreetRoute {
-  id: string;
-  uvPoints: [number, number][];
-  crowdCount: number;
-  caste: 'senator' | 'legionary' | 'scholar' | 'artisan';
-}
-
-export const DIEGETIC_STREET_ROUTES: DiegeticStreetRoute[] = [
-  {
-    id: 'via-sacra-lower-forum',
-    uvPoints: [
-      [0.06, 0.88],
-      [0.18, 0.78],
-      [0.27, 0.69],
-    ],
-    crowdCount: 5,
-    caste: 'senator',
-  },
-  {
-    id: 'forum-canal-promenade',
-    uvPoints: [
-      [0.49, 0.68],
-      [0.53, 0.57],
-      [0.63, 0.47],
-      [0.71, 0.37],
-    ],
-    crowdCount: 5,
-    caste: 'scholar',
-  },
-  {
-    id: 'via-triumphalis-colosseum',
-    uvPoints: [
-      [0.72, 0.34],
-      [0.80, 0.37],
-      [0.90, 0.36],
-    ],
-    crowdCount: 6,
-    caste: 'legionary',
-  },
-  {
-    id: 'via-portuensis-quay',
-    uvPoints: [
-      [0.25, 0.82],
-      [0.39, 0.85],
-      [0.46, 0.76],
-    ],
-    crowdCount: 4,
-    caste: 'artisan',
-  },
-];
-
-function toPanoramaPx(rect: PanoramaRect, uv: [number, number]): [number, number] {
+function toPanoramaPx(rect: PanoramaRect, uv: readonly [number, number]): [number, number] {
   return [rect.drawX + uv[0] * rect.drawW, rect.drawY + uv[1] * rect.drawH];
 }
 
-function traceSmoothSpline(ctx: CanvasRenderingContext2D, pts: [number, number][]): void {
-  if (pts.length === 0) return;
-  ctx.beginPath();
-  ctx.moveTo(pts[0]![0], pts[0]![1]);
-  if (pts.length === 2 || typeof ctx.quadraticCurveTo !== 'function') {
-    for (let i = 1; i < pts.length; i++) {
-      ctx.lineTo(pts[i]![0], pts[i]![1]);
-    }
-    return;
+function resolveTelemetry(
+  activeTaskCount: number,
+  errorCount: number,
+  provided?: UrbsTelemetryProfile,
+): UrbsTelemetryProfile {
+  if (provided) {
+    const ov = resolveTelemetryOverride();
+    if (!ov) return provided;
+    return computeUrbsTelemetryProfile({
+      activeTaskCount,
+      errorCount,
+      isDarkPlate: provided.isDarkPlate,
+    });
   }
-  for (let i = 1; i < pts.length - 1; i++) {
-    const curr = pts[i]!;
-    const next = pts[i + 1]!;
-    const midX = (curr[0] + next[0]) * 0.5;
-    const midY = (curr[1] + next[1]) * 0.5;
-    ctx.quadraticCurveTo(curr[0], curr[1], midX, midY);
-  }
-  const last = pts[pts.length - 1]!;
-  ctx.lineTo(last[0], last[1]);
+  return computeUrbsTelemetryProfile({ activeTaskCount, errorCount });
 }
 
 /**
- * Renders diegetic animated water inside the Aqueduct arches, Nymphaeum waterfall cascade,
- * Forum canal, and Portus Harbor basin.
+ * Renders strictly perspective-clipped aqueduct, fountain, and harbor water hydraulics plus
+ * monument-specific functional emitters (compiler crane/braziers, MENS kiln smoke & fire,
+ * Celsus library lamps, Colosseum pennants, Pantheon oculus shaft).
  */
 export function drawDiegeticWatercourses(
   ctx: CanvasRenderingContext2D,
@@ -222,239 +174,291 @@ export function drawDiegeticWatercourses(
   timeMs: number,
   activeTaskCount = 0,
   errorCount = 0,
+  telemetryArg?: UrbsTelemetryProfile,
 ): void {
+  const profile = resolveTelemetry(activeTaskCount, errorCount, telemetryArg);
+  const { phase01 } = resolvePeriodicPhase(timeMs);
+  const scaleFactor = Math.max(0.65, Math.min(1.3, rect.drawW / 1200));
+  const bounds = { x: rect.drawX, y: rect.drawY, width: rect.drawW, height: rect.drawH };
+
   ctx.save();
-  const phaseSec = timeMs * 0.001;
-  const speedBoost = 1 + Math.min(0.8, activeTaskCount * 0.2);
-  const scaleFactor = Math.max(0.65, Math.min(1.35, rect.drawW / 1200));
 
-  for (let cIdx = 0; cIdx < DIEGETIC_WATER_CHANNELS.length; cIdx++) {
-    const ch = DIEGETIC_WATER_CHANNELS[cIdx]!;
-    const pts = ch.uvPoints.map((uv) => toPanoramaPx(rect, uv));
-    const w = ch.widthPx * scaleFactor;
+  // 1. Perspective-Clipped Hydraulic Channels (`aqueductTrough`, `fountainBasin`, `portusHarborWater`)
+  for (const poly of URBS_WATER_CHANNEL_POLYGONS) {
+    ctx.save();
+    ctx.beginPath();
+    traceUvPolygon(ctx, bounds, poly.polygonUv);
+    ctx.clip?.();
 
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    if (poly.kind === 'aqueduct') {
+      const cycles = profile.aqueductFlow >= 0.6 ? 3 : profile.aqueductFlow >= 0.35 ? 2 : 1;
+      renderPhotorealWaterCausticsAndMist(
+        ctx,
+        bounds,
+        [
+          {
+            uvPoints: poly.flowAxisUv,
+            widthPx: 14,
+            flowSpeed: cycles / 3,
+            tint: errorCount > 0 ? 'gold' : 'turquoise',
+          },
+        ],
+        [],
+        timeMs,
+        0.48 + profile.aqueductFlow * 0.92,
+      );
 
-    // 1. Animated sunlit water ripples & white foam wavelets flowing inside the painted channel (no continuous vector line!)
-    const rippleCount = 9;
-    for (let r = 0; r < rippleCount; r++) {
-      const t = ((phaseSec * ch.flowSpeed * speedBoost + r / rippleCount + cIdx * 0.13) % 1 + 1) % 1;
-      const s0 = samplePolylineAt(pts, Math.max(0, t - 0.018));
-      const s1 = samplePolylineAt(pts, Math.min(1, t + 0.018));
-      const perpX = -Math.sin(s0.angle) * (w * 0.16) * Math.sin(phaseSec * 3.5 + r);
-      const perpY = Math.cos(s0.angle) * (w * 0.16) * Math.sin(phaseSec * 3.5 + r);
-
-      ctx.strokeStyle =
-        errorCount > 0 && cIdx === 3
-          ? 'rgba(251, 191, 36, 0.55)'
-          : r % 2 === 0
-            ? 'rgba(254, 249, 195, 0.58)' // sunlit gold caustic shimmer
-            : 'rgba(224, 242, 254, 0.62)'; // white water crest
-      ctx.lineWidth = Math.max(1.1, w * 0.18);
-      ctx.beginPath();
-      ctx.moveTo(s0.x + perpX, s0.y + perpY);
-      if (typeof ctx.quadraticCurveTo === 'function') {
-        ctx.quadraticCurveTo(
-          (s0.x + s1.x) * 0.5 + perpX * 0.5,
-          (s0.y + s1.y) * 0.5 + perpY * 0.5,
-          s1.x - perpX * 0.4,
-          s1.y - perpY * 0.4,
-        );
-      } else {
-        ctx.lineTo(s1.x - perpX * 0.4, s1.y - perpY * 0.4);
-      }
-      ctx.stroke();
-
-      // Sparkling water droplet
-      ctx.fillStyle = r % 3 === 0 ? 'rgba(254, 240, 138, 0.72)' : 'rgba(224, 247, 250, 0.75)';
-      ctx.beginPath();
-      ctx.arc(s0.x + perpX * 0.5, s0.y + perpY * 0.5, 1.3 * scaleFactor, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 4. Waterfall cascade mist & plunge-pool foam rings at Nymphaeum & Harbor outfall
-    if (ch.hasCascadeDrop && pts.length >= 2) {
-      const dropPt = pts[pts.length - 1]!;
-      const pulse = (phaseSec * 1.4 + cIdx * 0.4) % 1;
-      const rOuter = (8 + pulse * 14) * scaleFactor;
-      const alpha = (1 - pulse) * 0.48;
-      ctx.strokeStyle = `rgba(224, 242, 254, ${alpha.toFixed(3)})`;
-      ctx.lineWidth = 1.4 * scaleFactor;
-      ctx.beginPath();
-      ctx.ellipse(dropPt[0], dropPt[1], rOuter, rOuter * 0.48, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      if (typeof ctx.createRadialGradient === 'function') {
-        const mistGrad = ctx.createRadialGradient(
-          dropPt[0],
-          dropPt[1],
-          1,
-          dropPt[0],
-          dropPt[1],
-          16 * scaleFactor,
-        );
-        mistGrad.addColorStop(0, 'rgba(240, 249, 255, 0.42)');
-        mistGrad.addColorStop(0.6, 'rgba(125, 211, 252, 0.16)');
-        mistGrad.addColorStop(1, 'rgba(125, 211, 252, 0)');
-        ctx.fillStyle = mistGrad;
+      // Crisp specular surface droplets strictly inside the aqueduct channel
+      const dropCount = Math.round(6 + profile.aqueductFlow * 12);
+      for (let k = 0; k < dropCount; k++) {
+        const p = periodicProgress(phase01, cycles, k / dropCount);
+        const start = poly.flowAxisUv[0]!;
+        const end = poly.flowAxisUv[poly.flowAxisUv.length - 1]!;
+        const u = start[0] + (end[0] - start[0]) * p;
+        const v = start[1] + (end[1] - start[1]) * p;
+        const spread = harmonicSin(phase01, 3, k * 1.3) * 0.004;
+        const [wx, wy] = toPanoramaPx(rect, [u + spread, v]);
+        const dScale = depthScaleFromUvV(v) * scaleFactor;
+        ctx.fillStyle = `rgba(240, 253, 255, ${(0.35 + profile.aqueductFlow * 0.55).toFixed(3)})`;
         ctx.beginPath();
-        ctx.ellipse(dropPt[0], dropPt[1], 16 * scaleFactor, 9 * scaleFactor, 0, 0, Math.PI * 2);
+        ctx.arc(wx, wy, Math.max(0.9, 1.5 * dScale), 0, Math.PI * 2);
         ctx.fill();
       }
+    } else if (poly.kind === 'fountain') {
+      const fUv = poly.flowAxisUv[0]!;
+      const [fx, fy] = toPanoramaPx(rect, [0.436, 0.835]);
+      // Central fountain upward jet arcs + basin impact rings
+      const jetBoost = 0.45 + profile.aqueductFlow * 0.85;
+      renderPhotorealWaterCausticsAndMist(
+        ctx,
+        bounds,
+        [],
+        [{ uv: [0.436, 0.835], radiusPx: 22, plumeHeightPx: 18 * jetBoost }],
+        timeMs,
+        0.55 + profile.aqueductFlow * 0.75,
+      );
+      for (let arc = -1; arc <= 1; arc += 2) {
+        const shimmer = 0.45 + 0.35 * harmonicSin(phase01, 4, arc);
+        ctx.strokeStyle = `rgba(230, 252, 255, ${(shimmer * jetBoost * 0.75).toFixed(3)})`;
+        ctx.lineWidth = 1.2 * scaleFactor;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy - 4 * scaleFactor);
+        ctx.quadraticCurveTo(
+          fx + arc * 7 * scaleFactor,
+          fy - (11 + 6 * jetBoost) * scaleFactor,
+          fx + arc * 13 * scaleFactor,
+          fy + 1.5 * scaleFactor,
+        );
+        ctx.stroke();
+      }
+      void fUv;
+    } else if (poly.kind === 'harbor') {
+      // Gentle clipped harbor wavelets and ship-hull wakes along Portus shoreline
+      const waveCount = Math.round(6 + profile.portusLoad * 12);
+      for (let w = 0; w < waveCount; w++) {
+        const row = w % 3;
+        const p = periodicProgress(phase01, 1, w / waveCount);
+        const hu = 0.72 + ((w * 0.173) % 0.24);
+        const hv = 0.62 + row * 0.11 + ((w * 0.097) % 0.14);
+        const [hx, hy] = toPanoramaPx(rect, [hu, hv]);
+        const dScale = depthScaleFromUvV(hv) * scaleFactor;
+        const dx = harmonicSin(phase01, 2, w * 1.1) * 5.5 * dScale;
+        const alpha = (0.18 + 0.26 * Math.sin(p * Math.PI)) * (0.4 + profile.portusLoad * 0.8);
+        ctx.strokeStyle = profile.isDarkPlate
+          ? `rgba(186, 230, 253, ${clamp01(alpha * 0.78).toFixed(3)})`
+          : `rgba(255, 252, 232, ${clamp01(alpha).toFixed(3)})`;
+        ctx.lineWidth = 1.15 * dScale;
+        ctx.beginPath();
+        ctx.moveTo(hx + dx - 7 * dScale, hy);
+        ctx.quadraticCurveTo(hx + dx, hy - 1.8 * dScale, hx + dx + 7 * dScale, hy);
+        ctx.stroke();
+      }
     }
+
+    ctx.restore();
   }
 
-  // 5. Portus Harbor Basin Shimmering Waves (strictly inside open Mediterranean harbor water v >= 0.89)
-  const harborWaves: [number, number][] = [
-    [0.22, 0.93],
-    [0.36, 0.95],
-    [0.54, 0.92],
-    [0.64, 0.94],
-    [0.76, 0.93],
-    [0.86, 0.95],
-  ];
-  for (let wIdx = 0; wIdx < harborWaves.length; wIdx++) {
-    const [hx, hy] = toPanoramaPx(rect, harborWaves[wIdx]!);
-    const driftX = Math.sin(phaseSec * 1.6 + wIdx * 1.1) * 6 * scaleFactor;
-    const waveAlpha = 0.28 + 0.22 * Math.sin(phaseSec * 2.1 + wIdx * 0.9);
-    ctx.strokeStyle = `rgba(254, 249, 195, ${waveAlpha.toFixed(3)})`;
-    ctx.lineWidth = 1.3 * scaleFactor;
-    ctx.beginPath();
-    ctx.moveTo(hx + driftX - 10 * scaleFactor, hy);
-    ctx.quadraticCurveTo(hx + driftX, hy - 2.5 * scaleFactor, hx + driftX + 10 * scaleFactor, hy);
-    ctx.stroke();
-  }
-
-  const bounds = { x: rect.drawX, y: rect.drawY, width: rect.drawW, height: rect.drawH };
-  renderSunlitGodRays(ctx, bounds, timeMs, 0.88);
-  renderPhotorealWaterCausticsAndMist(
-    ctx,
-    bounds,
-    DIEGETIC_WATER_CHANNELS.map((ch, idx) => ({
-      uvPoints: ch.uvPoints,
-      widthPx: ch.widthPx * 0.82,
-      flowSpeed: ch.flowSpeed * speedBoost,
-      tint: errorCount > 0 && idx === 3 ? 'gold' : idx === 1 || idx === 3 ? 'turquoise' : 'turquoise',
-    })),
-    [
-      { uv: [0.458, 0.562], radiusPx: 20, plumeHeightPx: 26 },
-      { uv: [0.552, 0.855], radiusPx: 26, plumeHeightPx: 34 },
-    ],
-    timeMs,
-    0.95,
-  );
-  // Seamless rising steam plumes anchored 1:1 on the twin MENS Foundry chimneys in the painted artwork
-  renderHypocaustForgeSteam(
-    ctx,
-    bounds,
-    [
-      [0.835, 0.545],
-      [0.885, 0.560],
-    ],
-    timeMs,
-    1 + Math.min(0.35, activeTaskCount * 0.1),
-  );
+  // 2. Monument-Specific Functional Mechanisms (`MONUMENT-FN-01..06`)
+  // 2a. MENS Harbor Kiln Fire & Volumetric Smoke Plume (anchored at painted kiln fire pit)
   renderDiegeticTorchAndBrazierPools(
     ctx,
     bounds,
-    [
-      [0.292, 0.205],
-      [0.575, 0.268],
-      [0.842, 0.338],
-      [0.135, 0.722],
-      [0.928, 0.692],
-    ],
+    [URBS_MONUMENT_EMITTERS.mensKilnFireUv],
     timeMs,
-    1 + Math.min(0.45, activeTaskCount * 0.12),
+    0.55 + profile.mensLoad * 1.1,
   );
+  renderHypocaustForgeSteam(
+    ctx,
+    bounds,
+    [URBS_MONUMENT_EMITTERS.mensKilnSmokeBaseUv],
+    timeMs,
+    0.42 + profile.mensLoad * 1.05,
+    Math.round(4 + profile.mensLoad * 10),
+    0.75 + profile.mensLoad * 0.95,
+  );
+
+  // 2b. Acropolis Compiler: twin temple altar braziers + oscillating treadwheel crane boom
+  renderDiegeticTorchAndBrazierPools(
+    ctx,
+    bounds,
+    URBS_MONUMENT_EMITTERS.compilerBraziersUv,
+    timeMs,
+    0.45 + profile.compilerLoad * 1.0,
+  );
+  if (profile.compilerLoad > 0.12) {
+    const [crX, crY] = toPanoramaPx(rect, URBS_MONUMENT_EMITTERS.compilerCraneUv);
+    const hoist = harmonicSin(phase01, 2, 0.4) * 5.5 * scaleFactor * profile.compilerLoad;
+    ctx.strokeStyle = `rgba(229, 184, 92, ${(0.45 + profile.compilerLoad * 0.45).toFixed(3)})`;
+    ctx.lineWidth = 1.1 * scaleFactor;
+    ctx.beginPath();
+    ctx.moveTo(crX, crY - 11 * scaleFactor);
+    ctx.lineTo(crX, crY + hoist);
+    ctx.stroke();
+    ctx.fillStyle = `rgba(248, 241, 224, ${(0.55 + profile.compilerLoad * 0.4).toFixed(3)})`;
+    ctx.fillRect?.(crX - 2.4 * scaleFactor, crY + hoist, 4.8 * scaleFactor, 3.6 * scaleFactor);
+  }
+
+  // 2c. Celsus Library (`scientia`) & Pantheon Oculus (`orchestrator`) warm oil lamps
+  renderDiegeticTorchAndBrazierPools(
+    ctx,
+    bounds,
+    URBS_MONUMENT_EMITTERS.libraryLampsUv,
+    timeMs,
+    (profile.isDarkPlate ? 0.65 : 0.32) + profile.scientiaLoad * 0.85,
+  );
+
+  // 2d. Colosseum (`castrum`) & Portus Ship Masts (`portus`): periodic fluttering pennants
+  const allPennants = [
+    ...URBS_MONUMENT_EMITTERS.colosseumPennantsUv.map((uv, i) => ({
+      uv,
+      color: i % 2 === 0 ? 'rgba(182, 46, 38, 0.88)' : 'rgba(218, 174, 58, 0.88)',
+      intensity: 0.4 + profile.castrumLoad * 0.6,
+    })),
+    ...URBS_MONUMENT_EMITTERS.portusMastPennantsUv.map((uv) => ({
+      uv,
+      color: 'rgba(182, 46, 38, 0.86)',
+      intensity: 0.45 + profile.portusLoad * 0.55,
+    })),
+  ];
+  for (let p = 0; p < allPennants.length; p++) {
+    const pen = allPennants[p]!;
+    const [px, py] = toPanoramaPx(rect, pen.uv);
+    const dScale = depthScaleFromUvV(pen.uv[1]) * scaleFactor;
+    const wave = harmonicSin(phase01, 4, p * 1.3) * (1.4 + pen.intensity * 1.4) * dScale;
+    ctx.fillStyle = pen.color;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.quadraticCurveTo(px + 4.5 * dScale, py + wave * 0.6, px + 8.5 * dScale, py + 1.2 * dScale + wave);
+    ctx.lineTo(px, py + 2.6 * dScale);
+    ctx.closePath?.();
+    ctx.fill();
+  }
 
   ctx.restore();
 }
 
 /**
- * Renders perspective-integrated Roman legionary, senatorial, and scholarly processions along
- * cobblestone streets & bridges (`PhotorealisticCanvasFx`), plus gently bobbing merchant galleys.
+ * Renders closed-loop wheeling sky crows (`frame[0] === frame[8000]`) and depth-sorted,
+ * foreground-occlusion-clipped Roman street crowds proportional to district telemetry.
  */
 export function drawDiegeticCrowdsAndGalleys(
   ctx: CanvasRenderingContext2D,
   rect: PanoramaRect,
   timeMs: number,
   activeTaskCount = 0,
+  telemetryArg?: UrbsTelemetryProfile,
 ): void {
-  ctx.save();
-  const phaseSec = timeMs * 0.001;
-  const scaleFactor = Math.max(0.65, Math.min(1.25, rect.drawW / 1200));
-  const walkSpeedMult = 1 + Math.min(0.75, activeTaskCount * 0.2);
+  const profile = resolveTelemetry(activeTaskCount, 0, telemetryArg);
+  const { phase01, tau } = resolvePeriodicPhase(timeMs);
+  const scaleFactor = Math.max(0.65, Math.min(1.28, rect.drawW / 1200));
   const bounds = { x: rect.drawX, y: rect.drawY, width: rect.drawW, height: rect.drawH };
 
-  // 1. Perspective-integrated Roman processions with oblique contact shadows & aerial haze
+  ctx.save();
+
+  // 1. Closed-Loop Wheeling Sky Crows (`URBS_SKY_FLOCKS`, exact pos(0) === pos(T))
+  for (let fIdx = 0; fIdx < URBS_SKY_FLOCKS.length; fIdx++) {
+    const flock = URBS_SKY_FLOCKS[fIdx]!;
+    for (let b = 0; b < flock.birdCount; b++) {
+      const birdOffsetRad = (b / Math.max(1, flock.birdCount)) * Math.PI * 2 + fIdx * 1.1;
+      const theta = tau * flock.cyclesPerPeriod + birdOffsetRad;
+      const uRel = flock.rxUv * Math.cos(theta);
+      const vRel = flock.ryUv * Math.sin(theta) + 0.004 * Math.sin(2 * theta);
+      const rotU = uRel * Math.cos(flock.tiltRad) - vRel * Math.sin(flock.tiltRad);
+      const rotV = uRel * Math.sin(flock.tiltRad) + vRel * Math.cos(flock.tiltRad);
+      const u = flock.centerUv[0] + rotU + (b - flock.birdCount * 0.5) * 0.009;
+      const v = flock.centerUv[1] + rotV + ((b % 2) - 0.5) * 0.005;
+      const [bx, by] = toPanoramaPx(rect, [u, v]);
+
+      // Tangent heading & integer wingbeat harmonic
+      const flap = harmonicSin(phase01, 10, b * 1.4 + fIdx) * 2.4 * scaleFactor;
+      const span = (3.4 + (b % 2) * 0.9) * scaleFactor;
+
+      ctx.strokeStyle = profile.isDarkPlate
+        ? 'rgba(12, 16, 26, 0.90)'
+        : 'rgba(34, 26, 20, 0.84)';
+      ctx.lineWidth = Math.max(1.0, 1.3 * scaleFactor);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(bx - span, by - flap);
+      ctx.quadraticCurveTo(bx - span * 0.45, by - Math.abs(flap) * 0.55 - 1.2 * scaleFactor, bx, by);
+      ctx.quadraticCurveTo(bx + span * 0.45, by - Math.abs(flap) * 0.55 - 1.2 * scaleFactor, bx + span, by - flap);
+      ctx.stroke();
+    }
+  }
+
+  // 2. Occlusion-Clipped Street & Plaza Crowds Scaled by District Telemetry
+  ctx.save();
+  applyForegroundOcclusionClip(ctx, bounds);
+
+  const loadForDistrict = (d: (typeof URBS_STREET_SPLINES)[number]['district']): number => {
+    switch (d) {
+      case 'compiler':
+        return profile.compilerLoad;
+      case 'orchestrator':
+        return profile.orchestratorLoad;
+      case 'scientia':
+        return profile.scientiaLoad;
+      case 'mens':
+        return profile.mensLoad;
+      case 'castrum':
+        return profile.castrumLoad;
+      case 'portus':
+        return profile.portusLoad;
+    }
+  };
+
+  const routes: FxProcessionRouteSpec[] = URBS_STREET_SPLINES.map((sp) => {
+    const load = loadForDistrict(sp.district);
+    const count = Math.round(
+      sp.minWorkersIdle + load * (sp.maxWorkersBusy - sp.minWorkersIdle),
+    );
+    return {
+      uvPoints: sp.uvPoints,
+      count,
+      caste: sp.caste,
+      cyclesPerPeriod: load >= 0.65 ? 2 : 1,
+    };
+  });
+
+  const avgLoad =
+    (profile.compilerLoad +
+      profile.orchestratorLoad +
+      profile.scientiaLoad +
+      profile.castrumLoad +
+      profile.portusLoad) /
+    5;
   renderPerspectiveIntegratedProcession(
     ctx,
     bounds,
-    DIEGETIC_STREET_ROUTES.map((r) => ({
-      uvPoints: r.uvPoints,
-      count: r.crowdCount,
-      caste: r.caste,
-      speed: 0.052,
-    })),
+    routes,
     timeMs,
-    walkSpeedMult,
+    0.9 + avgLoad * 0.75,
+    profile.isDarkPlate,
   );
 
-  // 2. Portus Harbor Bobbing Roman Merchant Galleys inside open harbor water (v >= 0.92)
-  const galleys: { uv: [number, number]; dir: number }[] = [
-    { uv: [0.23, 0.935], dir: 1 },
-    { uv: [0.60, 0.935], dir: -1 },
-  ];
-  for (let gIdx = 0; gIdx < galleys.length; gIdx++) {
-    const g = galleys[gIdx]!;
-    const [baseX, baseY] = toPanoramaPx(rect, g.uv);
-    const dScale = scaleFactor * depthScaleFromUvV(g.uv[1]) * 0.92;
-    const glideX = baseX + Math.sin(phaseSec * 0.45 + gIdx * 2.1) * 14 * dScale * g.dir;
-    const bobY = baseY + Math.sin(phaseSec * 1.8 + gIdx) * 1.6 * dScale;
+  // subtle cosine sway reference on aqueduct trees in background parks (periodic)
+  void harmonicCos(phase01, 1);
 
-    // Soft water hull shadow + sunlit ripple wake
-    ctx.fillStyle = 'rgba(18, 52, 68, 0.34)';
-    ctx.beginPath();
-    ctx.ellipse(glideX + 1.5 * dScale, bobY + 2.2 * dScale, 11 * dScale, 3.2 * dScale, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = 'rgba(240, 252, 255, 0.52)';
-    ctx.lineWidth = 1.0 * dScale;
-    ctx.beginPath();
-    ctx.ellipse(glideX, bobY + 2 * dScale, 13 * dScale, 3.8 * dScale, 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Sun-warmed cedar merchant galley hull
-    ctx.fillStyle = '#6B4423';
-    ctx.strokeStyle = '#C89D54';
-    ctx.lineWidth = 0.85 * dScale;
-    ctx.beginPath();
-    ctx.moveTo(glideX - 8.5 * dScale, bobY);
-    ctx.quadraticCurveTo(glideX, bobY + 3.8 * dScale, glideX + 8.5 * dScale, bobY);
-    ctx.lineTo(glideX + 5.8 * dScale, bobY - 2.4 * dScale);
-    ctx.lineTo(glideX - 5.8 * dScale, bobY - 2.4 * dScale);
-    ctx.closePath?.();
-    ctx.fill();
-    ctx.stroke();
-
-    // Sunlit linen Roman square sail
-    ctx.fillStyle = '#F6EFE0';
-    ctx.strokeStyle = '#B88928';
-    ctx.beginPath();
-    ctx.moveTo(glideX - 4.2 * dScale, bobY - 2.8 * dScale);
-    ctx.quadraticCurveTo(
-      glideX + 1.4 * dScale * g.dir,
-      bobY - 7.2 * dScale,
-      glideX + 4.2 * dScale,
-      bobY - 2.8 * dScale,
-    );
-    ctx.lineTo(glideX, bobY - 11 * dScale);
-    ctx.closePath?.();
-    ctx.fill();
-    ctx.stroke();
-  }
-
+  ctx.restore();
   ctx.restore();
 }

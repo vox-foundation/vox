@@ -172,7 +172,7 @@ export function HybridComputeNodeCard({
               data-slot="button"
               aria-pressed={isInspected}
               onClick={() => onInspectNode?.(node.node_id)}
-              className="mt-0.5 text-left font-mono text-xs font-bold text-text-primary hover:underline"
+              className="mt-0.5 rounded-md text-left font-display text-xs font-bold text-text-primary hover:underline"
             >
               {cardTitle}
             </button>
@@ -262,7 +262,7 @@ export function HybridComputeNodeCard({
               {node.advertised_models.map((model, idx) => (
                 <span
                   key={`${model}-${idx}`}
-                  className="rounded border border-brass/30 bg-brass/10 px-1.5 py-0.5 text-[10px] text-text-primary"
+                  className="rounded-md border border-brass/30 bg-brass/10 px-1.5 py-0.5 text-[11px] text-text-primary"
                 >
                   {model}
                 </span>
@@ -304,13 +304,13 @@ export function HybridComputeNodeCard({
                     )}`}
                   >
                     <span className="font-bold">@{worker.roster_name}</span>
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                       <span>{throughputLabel}</span>
-                      <span className="rounded border border-current/25 bg-overlay-subtle px-1.5 py-0.5 uppercase">
+                      <span className="rounded-md border border-current/25 bg-overlay-subtle px-1.5 py-0.5 uppercase">
                         {worker.workspace_mode}
                       </span>
                       {worker.file_lock_prefix && (
-                        <span className="rounded border border-brass/35 bg-bg-surface px-1.5 py-0.5 text-text-primary">
+                        <span className="rounded-md border border-brass/35 bg-bg-surface px-1.5 py-0.5 text-text-primary">
                           {worker.file_lock_prefix}
                         </span>
                       )}
@@ -334,7 +334,7 @@ export function HybridComputeNodeCard({
           data-testid={`migrate-worker-btn-${node.node_id}`}
           disabled={!canMigrate}
           onClick={() => onMigrateWorkerHere(node)}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-brass/45 bg-brass/15 px-2.5 py-1 font-display text-[10px] font-bold tracking-wider text-text-primary uppercase transition-colors hover:border-brass hover:bg-brass/25 disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-brass/45 bg-brass/15 px-2.5 py-1 font-display text-[11px] font-bold tracking-wider text-text-primary uppercase transition-colors hover:border-brass hover:bg-brass/25 disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Icon.arrowLeftRight className="size-3" aria-hidden="true" />
           <span>

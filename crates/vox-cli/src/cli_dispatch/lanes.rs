@@ -233,19 +233,38 @@ async fn run_fabrica_cmd_inner(cmd: latin_cmd::FabricaCmd) -> anyhow::Result<()>
     use latin_cmd::FabricaCmd;
     match cmd {
         FabricaCmd::Build(a) => {
-            commands::build::run(
-                &a.file,
-                &a.out_dir,
-                a.mobile_target.clone(),
-                a.build_target.map(Into::into),
-                a.scaffold,
-                a.emit_ir,
-                a.mode,
-                vox_codegen::codegen_rust::RustAppShell::default(),
-                a.app_name.clone(),
-                a.app_id.clone(),
-            )
-            .await?;
+            if a.build_target == Some(cli_args::BuildTargetArg::SvelteTs) {
+                commands::build::run_svelte_ts(
+                    &a.file,
+                    &a.out_dir,
+                    a.backend.as_deref(),
+                    a.scaffold,
+                    a.emit_ir,
+                    a.mode,
+                    a.app_name.clone(),
+                    a.app_id.clone(),
+                )
+                .await?;
+            } else {
+                let rust_app_shell = if a.backend.as_deref() == Some("rust-tauri") {
+                    vox_codegen::codegen_rust::RustAppShell::TauriApp
+                } else {
+                    vox_codegen::codegen_rust::RustAppShell::default()
+                };
+                commands::build::run(
+                    &a.file,
+                    &a.out_dir,
+                    a.mobile_target.clone(),
+                    a.build_target.map(Into::into),
+                    a.scaffold,
+                    a.emit_ir,
+                    a.mode,
+                    rust_app_shell,
+                    a.app_name.clone(),
+                    a.app_id.clone(),
+                )
+                .await?;
+            }
         }
         FabricaCmd::Check(a) => {
             commands::check::run(&a).await?;

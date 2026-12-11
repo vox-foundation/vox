@@ -39,14 +39,14 @@ export function NowPlayingStrip({
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded border border-brass/45 bg-brass/15 px-1.5 py-0.5 font-display text-[9px] font-bold tracking-[0.14em] uppercase text-text-primary">
+              <span className="rounded-md border border-brass/45 bg-brass/15 px-1.5 py-0.5 font-display text-[11px] font-bold tracking-[0.14em] uppercase text-text-primary">
                 VOX CONCILIUM
               </span>
               <h2 className="truncate font-display text-xs sm:text-sm font-bold tracking-[0.08em] text-text-primary">
                 Agent topology &amp; W3C Causal Observatory
               </h2>
             </div>
-            <p className="truncate font-mono text-[10px] text-text-muted">
+            <p className="truncate font-mono text-[11px] text-text-muted">
               Perfetto traceparent swimlanes · #seq board · 0 tok/s parked hibernation
             </p>
           </div>
@@ -128,7 +128,7 @@ export function NowPlayingStrip({
             data-slot="button"
             aria-pressed={focusMode === 'swimlanes'}
             onClick={() => onFocusModeChange('swimlanes')}
-            className={`rounded border px-2 py-0.5 font-display text-[9px] font-bold uppercase tracking-wider transition-colors ${
+            className={`rounded-md border px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider transition-colors ${
               focusMode === 'swimlanes'
                 ? 'border-brass bg-brass/20 text-text-primary'
                 : 'border-border-subtle bg-bg-surface text-text-muted hover:text-text-primary'
@@ -142,7 +142,7 @@ export function NowPlayingStrip({
             data-slot="button"
             aria-pressed={focusMode === 'board'}
             onClick={() => onFocusModeChange('board')}
-            className={`rounded border px-2 py-0.5 font-display text-[9px] font-bold uppercase tracking-wider transition-colors ${
+            className={`rounded-md border px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider transition-colors ${
               focusMode === 'board'
                 ? 'border-brass bg-brass/20 text-text-primary'
                 : 'border-border-subtle bg-bg-surface text-text-muted hover:text-text-primary'
@@ -157,7 +157,7 @@ export function NowPlayingStrip({
             aria-pressed={isLive}
             aria-label={isLive ? 'Pause live event stream' : 'Resume live event stream'}
             onClick={onToggleLive}
-            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-display text-[9px] font-bold uppercase tracking-wider transition-colors ${
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider transition-colors ${
               isLive
                 ? 'border-[var(--color-status-pass)]/50 bg-[var(--color-status-pass)]/15 text-text-primary hover:border-[var(--color-status-pass)]'
                 : 'border-border-subtle bg-bg-surface text-text-secondary hover:border-border-strong'
@@ -171,7 +171,7 @@ export function NowPlayingStrip({
             data-slot="button"
             onClick={onRefresh}
             aria-label="Refresh Concilium snapshot"
-            className="inline-flex items-center gap-1 rounded border border-border-strong bg-bg-surface px-2 py-0.5 font-display text-[9px] font-bold uppercase tracking-wider text-text-primary hover:border-brass"
+            className="inline-flex items-center gap-1 rounded-md border border-border-strong bg-bg-surface px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider text-text-primary hover:border-brass"
           >
             <Icon.refresh className="size-3" aria-hidden="true" />
             <span>Sync</span>

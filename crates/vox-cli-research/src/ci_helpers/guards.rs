@@ -60,6 +60,25 @@ pub fn run_spoke_check(root: &Path) -> Result<()> {
     Ok(())
 }
 
+pub fn run_spoke_policy_guard(root: &Path) -> Result<()> {
+    use vox_populi::mens::tensor::spoke_policy_guard;
+
+    println!("Running spoke-policy-guard...");
+    let violations = spoke_policy_guard::validate_workspace_spoke_policy(root)?;
+    if !violations.is_empty() {
+        for v in &violations {
+            eprintln!("  [ERROR] Spoke policy violation: {}", v.0);
+        }
+        anyhow::bail!(
+            "spoke-policy-guard failed with {} error(s)",
+            violations.len()
+        );
+    }
+
+    println!("spoke-policy-guard OK");
+    Ok(())
+}
+
 /// Fail when Rust sources outside the Arca SQL home (`vox-db`) use Codex's
 /// raw SQL entrypoints on `connection()`: the `query` / `execute` methods (see nomenclature doc).
 ///
@@ -549,7 +568,6 @@ pub fn run_operator_env_guard(root: &Path, all: bool) -> Result<()> {
         "PATH",
         "HOME",
         "USER",
-        "USERNAME",
         "TEMP",
         "TMP",
         "TMPDIR",

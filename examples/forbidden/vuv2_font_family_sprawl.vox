@@ -1,0 +1,9 @@
+// expect-error: web_ir_validate.style.font_budget_exceeded
+component Bad() {
+    state n: int = 0
+    view: column() {
+        text(font_family="display") { "One" }
+        text(font_family="sans") { "Two" }
+        text(font_family="serif") { "Three overflows 2-family budget" }
+    }
+}

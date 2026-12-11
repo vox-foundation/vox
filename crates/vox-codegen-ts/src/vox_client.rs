@@ -188,17 +188,94 @@ async function $post<T>(path: string, schema?: { parse: (x: any) => T }, body?: 
   return schema ? schema.parse(data) : (data as T);
 }
 
+type __VoxTauriInternals = {
+  invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+  transformCallback?: (cb: (payload: unknown) => void, once?: boolean) => number;
+  unregisterCallback?: (id: number) => void;
+};
+
+type __VoxTauriWindow = {
+  __TAURI_INTERNALS__?: __VoxTauriInternals;
+  __TAURI_INVOKE__?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+};
+
 function isTauri(): boolean {
-  return typeof window !== "undefined" && typeof (window as any).__TAURI_INVOKE__ !== "undefined";
+  if (typeof window === "undefined") return false;
+  const w = window as unknown as __VoxTauriWindow;
+  return (
+    typeof w.__TAURI_INTERNALS__?.invoke === "function" ||
+    typeof w.__TAURI_INVOKE__ === "function"
+  );
 }
 
-async function $tauri<T>(cmd: string, args: Record<string, unknown>, schema?: { parse: (x: any) => T }): Promise<T> {
+function __voxTauriNoopChannel(internals?: __VoxTauriInternals): unknown {
+  const id =
+    typeof internals?.transformCallback === "function"
+      ? internals.transformCallback((raw: unknown) => {
+          if (raw && typeof raw === "object" && "end" in raw) {
+            internals.unregisterCallback?.(id);
+          }
+        }, false)
+      : 0;
+  const token = `__CHANNEL__:${id}`;
+  return {
+    id,
+    __TAURI_TO_IPC_KEY__: () => token,
+    toJSON: () => token,
+  };
+}
+
+async function $tauri<T>(
+  cmd: string,
+  args: Record<string, unknown>,
+  schema?: { parse: (x: any) => T },
+  isLive?: boolean,
+): Promise<T> {
+  const w = window as unknown as __VoxTauriWindow;
+  const internals = w.__TAURI_INTERNALS__;
+  const invokeFn =
+    typeof internals?.invoke === "function"
+      ? internals.invoke.bind(internals)
+      : w.__TAURI_INVOKE__;
+  if (typeof invokeFn !== "function") {
+    throw new VoxApiError(500, cmd, "Tauri invoke runtime unavailable", undefined);
+  }
   try {
-    // @ts-ignore
-    const data = await (window as any).__TAURI_INVOKE__(cmd, { request: args });
+    const payloadObj: Record<string, unknown> = {};
+    if (Object.keys(args).length > 0) {
+      payloadObj.request = args;
+    }
+    if (isLive) {
+      payloadObj.onEvent = __voxTauriNoopChannel(internals);
+    }
+    const payload = Object.keys(payloadObj).length > 0 ? payloadObj : undefined;
+    const data = await invokeFn(cmd, payload);
     return schema ? schema.parse(data) : (data as T);
-  } catch (e: any) {
-    throw new VoxApiError(500, cmd, e.toString(), undefined);
+  } catch (e: unknown) {
+    if (e && typeof e === "object" && "code" in e && "message" in e) {
+      const errObj = e as { code: unknown; message: unknown; retryable?: unknown };
+      const wireErr: VoxWireError = {
+        ok: false,
+        code: String(errObj.code),
+        message: String(errObj.message),
+        ...(typeof errObj.retryable === "boolean"
+          ? { details: { retryable: errObj.retryable } }
+          : {}),
+      };
+      const raw = JSON.stringify({
+        code: wireErr.code,
+        message: wireErr.message,
+        ...(typeof errObj.retryable === "boolean" ? { retryable: errObj.retryable } : {}),
+      });
+      throw new VoxApiError(500, cmd, raw, wireErr);
+    }
+    const msg =
+      e instanceof Error
+        ? e.message
+        : typeof e === "string"
+          ? e
+          : (JSON.stringify(e) ?? String(e));
+    throw new VoxApiError(500, cmd, msg, parseVoxWireError(msg));
   }
 }
 
@@ -275,12 +352,51 @@ async function $tauri<T>(cmd: string, args: Record<string, unknown>, schema?: { 
         return out;
     }
 
+    let has_reactive_bus = ir
+        .endpoints
+        .iter()
+        .any(|ep| !ep.invalidates.is_empty() || ep.is_live || ep.cache_policy.is_some());
+    if has_reactive_bus {
+        out.push_str(emit_reactive_query_bus());
+    }
+
     for ep in &ir.endpoints {
         let is_query = ep.kind == ContractEndpointKind::Query;
         out.push_str(&emit_one_endpoint(ep, is_query));
     }
 
     out
+}
+
+fn emit_reactive_query_bus() -> &'static str {
+    r#"const __voxQueryListeners = new Map<string, Set<() => void>>();
+
+export function onQueryInvalidated(queryName: string, cb: () => void): () => void {
+  let set = __voxQueryListeners.get(queryName);
+  if (!set) {
+    set = new Set();
+    __voxQueryListeners.set(queryName, set);
+  }
+  set.add(cb);
+  return () => {
+    set?.delete(cb);
+  };
+}
+
+export function invalidateQueries(names: readonly string[]): void {
+  for (const name of names) {
+    const listeners = __voxQueryListeners.get(name);
+    if (listeners) {
+      for (const cb of listeners) cb();
+    }
+  }
+}
+
+export function invalidateTag(tag: string): void {
+  invalidateQueries([`tag:${tag}`]);
+}
+
+"#
 }
 
 fn emit_one_endpoint(ep: &contract_ir::ContractEndpoint, is_query: bool) -> String {
@@ -299,46 +415,104 @@ fn emit_one_endpoint(ep: &contract_ir::ContractEndpoint, is_query: bool) -> Stri
         wt => wire_type_to_zod(wt),
     };
 
-    if ep.params.is_empty() {
-        if is_query {
-            return format!(
-                "/** @query `{name}` → `{path}` (GET) */\nexport async function {name}(init?: RequestInit): Promise<{return_ts}> {{\n  if (isTauri()) return $tauri<{return_ts}>(\"{name}\", {{}}, {return_schema});\n  return $get<{return_ts}>(\"{path}\", {return_schema}, undefined, init);\n}}\n\n"
-            );
-        }
-        return format!(
-            "/** Server fn `{name}` → `{path}` (POST) */\nexport async function {name}(init?: RequestInit): Promise<{return_ts}> {{\n  if (isTauri()) return $tauri<{return_ts}>(\"{name}\", {{}}, {return_schema});\n  return $post<{return_ts}>(\"{path}\", {return_schema}, {{}}, init);\n}}\n\n"
-        );
-    }
-
-    let fields: Vec<String> = ep
-        .params
-        .iter()
-        .map(|f| {
-            let ts_ty = wire_type_to_ts(&f.ty);
-            if f.optional {
-                format!("{}?: {}", f.name, ts_ty)
-            } else {
-                format!("{}: {}", f.name, ts_ty)
-            }
-        })
-        .collect();
-    let arg_type = fields.join(", ");
-    let body_obj = ep
-        .params
-        .iter()
-        .map(|f| format!("{}: args.{}", f.name, f.name))
-        .collect::<Vec<_>>()
-        .join(", ");
-
-    if is_query {
-        format!(
-            "/** @query `{name}` → `{path}` (GET) */\nexport async function {name}(args: {{ {arg_type} }}, init?: RequestInit): Promise<{return_ts}> {{\n  if (isTauri()) return $tauri<{return_ts}>(\"{name}\", {{ {body_obj} }}, {return_schema});\n  return $get<{return_ts}>(\"{path}\", {return_schema}, {{ {body_obj} }}, init);\n}}\n\n"
-        )
+    let has_invalidates = !is_query && !ep.invalidates.is_empty();
+    let inv_json = if has_invalidates {
+        serde_json::to_string(&ep.invalidates).unwrap_or_else(|_| "[]".to_string())
     } else {
-        format!(
-            "/** Server fn `{name}` → `{path}` (POST) */\nexport async function {name}(args: {{ {arg_type} }}, init?: RequestInit): Promise<{return_ts}> {{\n  if (isTauri()) return $tauri<{return_ts}>(\"{name}\", {{ {body_obj} }}, {return_schema});\n  return $post<{return_ts}>(\"{path}\", {return_schema}, {{ {body_obj} }}, init);\n}}\n\n"
-        )
+        String::new()
+    };
+
+    let tauri_live_arg = if ep.is_live { ", true" } else { "" };
+
+    let mut code = if ep.params.is_empty() {
+        if is_query {
+            format!(
+                "/** @query `{name}` → `{path}` (GET) */\nexport async function {name}(init?: RequestInit): Promise<{return_ts}> {{\n  if (isTauri()) return $tauri<{return_ts}>(\"{name}\", {{}}, {return_schema}{tauri_live_arg});\n  return $get<{return_ts}>(\"{path}\", {return_schema}, undefined, init);\n}}\n\n"
+            )
+        } else if has_invalidates {
+            format!(
+                "/** Mutation `{name}` → `{path}` (POST, invalidates `{inv_json}`) */\nexport async function {name}(init?: RequestInit, options?: {{ optimistic?: () => (() => void) | void }}): Promise<{return_ts}> {{\n  const rollback = options?.optimistic?.();\n  try {{\n    const res = isTauri() ? await $tauri<{return_ts}>(\"{name}\", {{}}, {return_schema}{tauri_live_arg}) : await $post<{return_ts}>(\"{path}\", {return_schema}, {{}}, init);\n    invalidateQueries({inv_json});\n    return res;\n  }} catch (err) {{\n    rollback?.();\n    throw err;\n  }}\n}}\n\n"
+            )
+        } else {
+            format!(
+                "/** Server fn `{name}` → `{path}` (POST) */\nexport async function {name}(init?: RequestInit): Promise<{return_ts}> {{\n  if (isTauri()) return $tauri<{return_ts}>(\"{name}\", {{}}, {return_schema}{tauri_live_arg});\n  return $post<{return_ts}>(\"{path}\", {return_schema}, {{}}, init);\n}}\n\n"
+            )
+        }
+    } else {
+        let fields: Vec<String> = ep
+            .params
+            .iter()
+            .map(|f| {
+                let ts_ty = wire_type_to_ts(&f.ty);
+                if f.optional {
+                    format!("{}?: {}", f.name, ts_ty)
+                } else {
+                    format!("{}: {}", f.name, ts_ty)
+                }
+            })
+            .collect();
+        let arg_type = fields.join(", ");
+        let body_obj = ep
+            .params
+            .iter()
+            .map(|f| format!("{}: args.{}", f.name, f.name))
+            .collect::<Vec<_>>()
+            .join(", ");
+
+        if is_query {
+            format!(
+                "/** @query `{name}` → `{path}` (GET) */\nexport async function {name}(args: {{ {arg_type} }}, init?: RequestInit): Promise<{return_ts}> {{\n  if (isTauri()) return $tauri<{return_ts}>(\"{name}\", {{ {body_obj} }}, {return_schema}{tauri_live_arg});\n  return $get<{return_ts}>(\"{path}\", {return_schema}, {{ {body_obj} }}, init);\n}}\n\n"
+            )
+        } else if has_invalidates {
+            format!(
+                "/** Mutation `{name}` → `{path}` (POST, invalidates `{inv_json}`) */\nexport async function {name}(args: {{ {arg_type} }}, init?: RequestInit, options?: {{ optimistic?: () => (() => void) | void }}): Promise<{return_ts}> {{\n  const rollback = options?.optimistic?.();\n  try {{\n    const res = isTauri() ? await $tauri<{return_ts}>(\"{name}\", {{ {body_obj} }}, {return_schema}{tauri_live_arg}) : await $post<{return_ts}>(\"{path}\", {return_schema}, {{ {body_obj} }}, init);\n    invalidateQueries({inv_json});\n    return res;\n  }} catch (err) {{\n    rollback?.();\n    throw err;\n  }}\n}}\n\n"
+            )
+        } else {
+            format!(
+                "/** Server fn `{name}` → `{path}` (POST) */\nexport async function {name}(args: {{ {arg_type} }}, init?: RequestInit): Promise<{return_ts}> {{\n  if (isTauri()) return $tauri<{return_ts}>(\"{name}\", {{ {body_obj} }}, {return_schema}{tauri_live_arg});\n  return $post<{return_ts}>(\"{path}\", {return_schema}, {{ {body_obj} }}, init);\n}}\n\n"
+            )
+        }
+    };
+
+    if is_query && ep.is_live {
+        let args_sig = if ep.params.is_empty() {
+            String::new()
+        } else {
+            let fields: Vec<String> = ep
+                .params
+                .iter()
+                .map(|f| {
+                    let ts_ty = wire_type_to_ts(&f.ty);
+                    if f.optional {
+                        format!("{}?: {}", f.name, ts_ty)
+                    } else {
+                        format!("{}: {}", f.name, ts_ty)
+                    }
+                })
+                .collect();
+            format!("args: {{ {} }}, ", fields.join(", "))
+        };
+        let url_setup = if ep.params.is_empty() {
+            format!(
+                "  const base = voxApiBase();\n  const url = base ? `${{base}}{path}/stream` : \"{path}/stream\";\n  const es = new EventSource(url);"
+            )
+        } else {
+            let query_obj = ep
+                .params
+                .iter()
+                .map(|f| format!("{}: args.{}", f.name, f.name))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!(
+                "  const base = voxApiBase();\n  const url = base ? `${{base}}{path}/stream` : \"{path}/stream\";\n  const qs = voxQueryString({{ {query_obj} }});\n  const es = new EventSource(`${{url}}${{qs}}`);"
+            )
+        };
+        code.push_str(&format!(
+            "/** @live subscription for `{name}` backed by Server-Sent Events (zero polling). */\nexport function subscribe_{name}({args_sig}onEvent: (data: {return_ts}) => void, onError?: (err: Event) => void): () => void {{\n{url_setup}\n  es.onmessage = (ev) => {{\n    let parsed: {return_ts};\n    try {{\n      parsed = JSON.parse(ev.data) as {return_ts};\n    }} catch {{\n      return;\n    }}\n    onEvent(parsed);\n  }};\n  if (onError) es.onerror = onError;\n  return () => es.close();\n}}\n\n"
+        ));
     }
+
+    code
 }
 
 // ── On-device local execution (RN target) ──────────────────────────────────
@@ -994,7 +1168,14 @@ fn emit_unsupported_endpoint(ep: &contract_ir::ContractEndpoint) -> String {
         let fields = ep
             .params
             .iter()
-            .map(|f| format!("{}: {}", f.name, wire_type_to_ts(&f.ty)))
+            .map(|f| {
+                let ts_ty = wire_type_to_ts(&f.ty);
+                if f.optional {
+                    format!("{}?: {}", f.name, ts_ty)
+                } else {
+                    format!("{}: {}", f.name, ts_ty)
+                }
+            })
             .collect::<Vec<_>>()
             .join(", ");
         format!("_args: {{ {fields} }}")
@@ -1004,4 +1185,71 @@ fn emit_unsupported_endpoint(ep: &contract_ir::ContractEndpoint) -> String {
          export async function {name}({sig_args}): Promise<{return_ts}> {{\n  \
          throw new VoxRuntimeError(\"UnsupportedOnPlatform\", \"{name}: no on-device execution path; needs a server or a mappable body\");\n}}\n\n"
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vox_compiler::hir::lower_module;
+    use vox_compiler::lexer::cursor::lex;
+    use vox_compiler::parser::parse;
+
+    #[test]
+    fn vox_client_uses_tauri2_internals_preserves_command_error_and_scopes_sse_parse_try() {
+        let src = r#"
+query list_tasks(filter: Option[str]) to list[str] {
+    return []
+}
+
+@live
+query watch_events(channel_name: str) to Stream[str] {
+    return []
+}
+"#;
+        let hir = lower_module(&parse(lex(src)).expect("parse"));
+        let ts = emit_vox_client(&hir);
+
+        assert!(
+            ts.contains("__TAURI_INTERNALS__?.invoke"),
+            "isTauri must check Tauri v2 __TAURI_INTERNALS__.invoke; got:\n{ts}"
+        );
+        assert!(
+            ts.contains("__voxTauriNoopChannel"),
+            "$tauri must attach noop Channel token for @live one-shot calls; got:\n{ts}"
+        );
+        assert!(
+            ts.contains(
+                "$tauri<readonly string[]>(\"watch_events\", { channel_name: args.channel_name }, z.array(z.string()), true)"
+            ),
+            "@live one-shot endpoint must pass isLive=true to $tauri; got:\n{ts}"
+        );
+        assert!(
+            ts.contains("details: { retryable: errObj.retryable }"),
+            "$tauri catch must preserve structured VoxCommandError fields; got:\n{ts}"
+        );
+        assert!(
+            ts.contains("const base = voxApiBase();\n  const url = base ? `${base}/api/query/watch_events/stream` : \"/api/query/watch_events/stream\";\n  const qs = voxQueryString({ channel_name: args.channel_name });\n  const es = new EventSource(`${url}${qs}`);"),
+            "subscribe_watch_events must prepend voxApiBase() and use voxQueryString; got:\n{ts}"
+        );
+        assert!(
+            ts.contains("try {\n      parsed = JSON.parse(ev.data) as readonly string[];\n    } catch {\n      return;\n    }\n    onEvent(parsed);"),
+            "subscribe_watch_events must narrow try/catch strictly around JSON.parse; got:\n{ts}"
+        );
+    }
+
+    #[test]
+    fn emit_unsupported_endpoint_preserves_optional_question_mark() {
+        let src = r#"
+query search(q: str, cursor: Option[str]) to list[str] {
+    return []
+}
+"#;
+        let hir = lower_module(&parse(lex(src)).expect("parse"));
+        let ir = contract_ir::project(&hir);
+        let out = emit_unsupported_endpoint(&ir.endpoints[0]);
+        assert!(
+            out.contains("_args: { q: string, cursor?: string }"),
+            "optional parameter must carry `?`; got:\n{out}"
+        );
+    }
 }

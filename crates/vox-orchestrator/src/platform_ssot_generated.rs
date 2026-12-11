@@ -150,7 +150,7 @@ pub const CANONICAL_MODELS: &[CanonicalModelDescriptor] = &[
         p50_latency_ms: 340,
     },
     CanonicalModelDescriptor {
-        id: "google/gemini-2.5-pro",
+        id: "google/gemini-4-carbon",
         wire_model: "~google/gemini-pro-latest",
         gateway: "openrouter",
         vendor: "google",
@@ -165,13 +165,13 @@ pub const CANONICAL_MODELS: &[CanonicalModelDescriptor] = &[
         p50_latency_ms: 740,
     },
     CanonicalModelDescriptor {
-        id: "google/gemini-2.5-flash",
+        id: "google/gemini-3.8-flash",
         wire_model: "~google/gemini-flash-latest",
         gateway: "openrouter",
         vendor: "google",
         modality: "multimodal",
         cost_tier: "economy",
-        supports_reasoning: false,
+        supports_reasoning: true,
         supports_vision: true,
         send_temperature: true,
         context_window: 1048576,
@@ -196,7 +196,7 @@ pub const CANONICAL_MODELS: &[CanonicalModelDescriptor] = &[
     },
     CanonicalModelDescriptor {
         id: "qwen/qwen-3-coder",
-        wire_model: "~deepseek/deepseek-v4-flash-latest",
+        wire_model: "~deepseek/deepseek-flash-latest",
         gateway: "openrouter",
         vendor: "deepseek",
         modality: "text",
@@ -270,8 +270,8 @@ pub const CANONICAL_MODELS: &[CanonicalModelDescriptor] = &[
         p50_latency_ms: 3100,
     },
     CanonicalModelDescriptor {
-        id: "google/gemini-nano-banana-2.1",
-        wire_model: "google/gemini-nano-banana-2.1",
+        id: "google/gemini-nano-banana-3",
+        wire_model: "google/gemini-nano-banana-3",
         gateway: "openrouter",
         vendor: "google",
         modality: "image",
@@ -500,7 +500,7 @@ pub const LIVE_FREE_MODELS: &[&str] = &[
     "openrouter/free",
     "google/gemma-4-31b-it:free",
     "google/gemma-4-26b-a4b-it:free",
-    "nvidia/nemotron-3.5-super-vl:free",
+    "baidu/ernie-5.5-flash-preview:free",
     "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
     "nvidia/nemotron-3-ultra-550b-a55b:free",
     "nvidia/nemotron-3.5-lightning:free",
@@ -589,6 +589,9 @@ pub const LEGACY_MODEL_ALIASES: &[(&str, &str)] = &[
         "~google/gemini-pro-latest",
     ),
     ("google/gemini-2.5-pro", "~google/gemini-pro-latest"),
+    ("google/gemini-4-argon", "~google/gemini-pro-latest"),
+    ("models/gemini-4-argon", "~google/gemini-pro-latest"),
+    ("gemini-4-argon", "~google/gemini-pro-latest"),
     (
         "google/gemini-2.5-pro-preview-05-06",
         "~google/gemini-pro-latest",
@@ -611,11 +614,20 @@ pub const LEGACY_MODEL_ALIASES: &[(&str, &str)] = &[
         "~google/gemini-flash-latest",
     ),
     (
+        "google/gemini-2.5-flash-image",
+        "google/gemini-3.1-flash-image",
+    ),
+    (
         "google/gemini-2.5-flash-image-preview",
         "google/gemini-3.1-flash-image",
     ),
+    (
+        "google/gemini-nano-banana-2.1",
+        "google/gemini-nano-banana-3",
+    ),
     ("google/imagen-4", "google/gemini-3-pro-image"),
     ("openai/gpt-image-1", "openai/gpt-5.4-image-2"),
+    ("openai/gpt-5-image-mini", "openai/gpt-5.4-image-2"),
     ("deepseek/deepseek-r1-0528", "~deepseek/deepseek-pro-latest"),
     ("deepseek/deepseek-r1", "~deepseek/deepseek-pro-latest"),
     (
@@ -628,16 +640,16 @@ pub const LEGACY_MODEL_ALIASES: &[(&str, &str)] = &[
     ),
     (
         "qwen/qwen-2.5-coder-32b-instruct",
-        "~deepseek/deepseek-v4-flash-latest",
+        "~deepseek/deepseek-flash-latest",
     ),
-    ("qwen/qwen-3-coder", "~deepseek/deepseek-v4-flash-latest"),
+    ("qwen/qwen-3-coder", "~deepseek/deepseek-flash-latest"),
     (
         "qwen/qwen-3-coder-latest",
-        "~deepseek/deepseek-v4-flash-latest",
+        "~deepseek/deepseek-flash-latest",
     ),
     (
         "~qwen/qwen-3-coder-latest",
-        "~deepseek/deepseek-v4-flash-latest",
+        "~deepseek/deepseek-flash-latest",
     ),
     (
         "black-forest-labs/flux-1.1-pro",
@@ -653,7 +665,7 @@ pub const LEGACY_MODEL_ALIASES: &[(&str, &str)] = &[
 pub const VISUAL_SURFACE_ROUTES: &[VisualSurfaceRouteDescriptor] = &[
     VisualSurfaceRouteDescriptor {
         surface: "character_reference_sheet",
-        primary_wire_model: "google/gemini-nano-banana-2.1",
+        primary_wire_model: "google/gemini-nano-banana-3",
         primary_gateway: "openrouter",
         fallback_wire_model: "google/gemini-3-pro-image",
         default_aspect_ratio: "1:1",

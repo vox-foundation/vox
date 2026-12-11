@@ -30,6 +30,7 @@ pub const CANDIDATE_PROVIDERS: &[ProviderType] = &[
     ProviderType::Ollama,
     ProviderType::PopuliMesh,
     ProviderType::VoxLocal,
+    ProviderType::OmlxLocal,
 ];
 
 /// Per-provider credential presence for the full candidate list — the
@@ -55,7 +56,10 @@ pub fn provider_secret_is_available(ptype: &ProviderType) -> bool {
         ProviderType::Anthropic => SecretId::AnthropicApiKey,
         ProviderType::HuggingFaceRouter => SecretId::HuggingFaceToken,
         ProviderType::Custom(_) => SecretId::CustomOpenaiApiKey,
-        ProviderType::Ollama | ProviderType::PopuliMesh | ProviderType::VoxLocal => {
+        ProviderType::Ollama
+        | ProviderType::PopuliMesh
+        | ProviderType::VoxLocal
+        | ProviderType::OmlxLocal => {
             // Local endpoints don't strictly require a resolved secret in the same way,
             // or use environment variables instead.
             return true;
@@ -106,7 +110,10 @@ pub fn openrouter_can_serve(ptype: &ProviderType) -> bool {
 fn native_key_available(ptype: &ProviderType) -> bool {
     if matches!(
         ptype,
-        ProviderType::Ollama | ProviderType::PopuliMesh | ProviderType::VoxLocal
+        ProviderType::Ollama
+            | ProviderType::PopuliMesh
+            | ProviderType::VoxLocal
+            | ProviderType::OmlxLocal
     ) {
         return true;
     }

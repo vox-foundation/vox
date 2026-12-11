@@ -881,6 +881,14 @@ pub const WEB_IR_VALIDATE_REGISTERED_CODES: &[&str] = &[
     "web_ir_validate.style.literal_dimension_value",
     "web_ir_validate.style.unknown_token",
     "web_ir_validate.style.raw_color_value",
+    "web_ir_validate.style.unknown_color",
+    "web_ir_validate.style.unknown_kwarg",
+    "web_ir_validate.style.theme_matrix_contrast",
+    "web_ir_validate.style.digital_hue_leak",
+    "web_ir_validate.style.raw_native_select",
+    "web_ir_validate.style.font_budget_exceeded",
+    "web_ir_validate.style.sub_floor_font",
+    "web_ir_validate.style.unbeveled_control",
     "web_ir_validate.scheduled.empty_name",
     "web_ir_validate.scheduled.empty_interval",
     "web_ir_validate.interop.empty_component",
@@ -894,6 +902,24 @@ pub const WEB_IR_VALIDATE_REGISTERED_CODES: &[&str] = &[
     "web_ir_validate.a11y.img_missing_alt",
     "web_ir_validate.overlay.duplicate_z",
     "web_ir_validate.overlay.position_conflict",
+    "web_ir_validate.overlay.loose_z_index",
+    "web_ir_validate.overlay.invalid_z_tier",
+    "web_ir_validate.layout.overflow_risk",
+    "web_ir_validate.layout.toolbar_wrap_risk",
+    "web_ir_validate.layout.touch_target_too_small",
+    "vox/layer/nested-surface-header",
+    "vox/layer/leaf-surface",
+    "vox/layer/absolute-in-partition",
+    "vox/layer/raw-z-index",
+    "vox/layer/raw-class-occlusion",
+    "vox/vuv/paper-control",
+    "vox/vuv/hollow-handler",
+    "vox/vuv/untyped-ipc",
+    "vox/vuv/unbounded-skeleton",
+    "vox/vuv/fixed-chart-size",
+    "vox/vuv/banned-glyph",
+    "vox/vuv/raw-backtick-label",
+    "vox/vuv/bracketed-label",
     "web_ir_validate.a11y.input_missing_label",
     "web_ir_validate.a11y.button_missing_name",
     "web_ir_validate.a11y.anchor_missing_name",
@@ -933,8 +959,6 @@ pub fn is_advisory_diagnostic(d: &WebIrDiagnostic) -> bool {
     matches!(
         d.code.as_str(),
         "web_ir_validate.style.raw_css_escape"
-            | "web_ir_validate.overlay.duplicate_z"
-            | "web_ir_validate.overlay.position_conflict"
             | "web_ir_validate.route.unreachable"
             | "web_ir_validate.a11y.input_missing_label"
             | "web_ir_validate.a11y.button_missing_name"
@@ -973,6 +997,9 @@ fn validate_web_ir_full(
     super::validate_overlay::validate_overlay(module, &mut out);
     super::validate_palette::validate_palette(module, registry, &mut out);
     super::validate_layer::validate_layer(module, &mut out);
+    super::validate_layout::validate_layout(module, &mut out);
+    super::validate_totality::validate_totality(module, &mut out);
+    super::validate_typography::validate_typography(module, &mut out);
 
     (out, metrics)
 }

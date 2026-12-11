@@ -59,7 +59,7 @@ export function SharedSequenceBoard({
       data-slot="concilium-seq-board"
       data-testid="concilium-seq-board"
       aria-label="Channel-filtered #seq sequence board"
-      className="flex min-h-0 min-w-0 flex-col gap-2.5 rounded-xl border border-border-strong bg-bg-surface p-3 text-text-primary shadow-inner"
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 rounded-xl border border-border-strong bg-bg-surface p-3 text-text-primary shadow-inner"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2">
         <div className="flex items-center gap-2">
@@ -67,7 +67,7 @@ export function SharedSequenceBoard({
           <span className="font-display text-xs font-bold uppercase tracking-[0.12em] text-text-primary">
             Shared #seq Sequence Board
           </span>
-          <span className="rounded border border-border-subtle bg-bg-elevated px-1.5 py-0.5 font-mono text-[9px] text-text-secondary">
+          <span className="rounded-md border border-border-subtle bg-bg-elevated px-1.5 py-0.5 font-mono text-[11px] text-text-secondary">
             {filteredEntries.length} posts
           </span>
         </div>
@@ -89,7 +89,7 @@ export function SharedSequenceBoard({
                 data-testid={`concilium-channel-${ch.slice(1)}`}
                 aria-pressed={active}
                 onClick={() => onSelectChannel(ch)}
-                className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors ${
+                className={`rounded-md border px-2 py-0.5 font-display text-[11px] font-semibold transition-colors ${
                   active
                     ? 'border-brass bg-brass/20 text-text-primary'
                     : 'border-border-subtle bg-bg-elevated text-text-muted hover:border-border-strong hover:text-text-primary'
@@ -107,7 +107,7 @@ export function SharedSequenceBoard({
         tabIndex={0}
         aria-label="Shared #seq sequence board entries"
         data-testid="concilium-seq-entries"
-        className="max-h-60 min-h-[120px] space-y-2 overflow-y-auto pr-1 font-mono text-[11px] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+        className="max-h-96 min-h-[140px] flex-1 space-y-2 overflow-y-auto pr-1 font-mono text-[11px] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
       >
         {filteredEntries.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border-subtle bg-overlay-subtle p-4 text-center text-xs text-text-muted">
@@ -212,7 +212,7 @@ export function SharedSequenceBoard({
           data-slot="button"
           data-testid="concilium-board-steer-submit"
           disabled={!steerInput.trim()}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-brass/60 bg-brass/20 px-3 py-1.5 font-display text-[10px] font-bold uppercase tracking-wider text-text-primary hover:bg-brass/30 disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-brass/60 bg-brass/20 px-3 py-1.5 font-display text-[11px] font-bold uppercase tracking-wider text-text-primary hover:bg-brass/30 disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Icon.send className="size-3" aria-hidden="true" />
           <span>Post @steer</span>

@@ -525,7 +525,9 @@ fn local_availability(
         ProviderType::Ollama | ProviderType::PopuliMesh => {
             (true, Some(ollama_reachable), ollama_models.to_vec())
         }
-        ProviderType::VoxLocal => (true, vox_local_reachable, vox_local_models.to_vec()),
+        ProviderType::VoxLocal | ProviderType::OmlxLocal => {
+            (true, vox_local_reachable, vox_local_models.to_vec())
+        }
         _ => (false, None, Vec::new()),
     }
 }

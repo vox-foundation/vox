@@ -32,6 +32,26 @@
       "path": "mens/data/harness_suites/condense_followup.v1.jsonl",
       "items": 20,
       "digest": "xxh3_128:b631d6999a6327ca553b6f0fa535940b"
+    },
+    "harness_vox_native": {
+      "path": "mens/data/harness_suites/vox_native.v1.jsonl",
+      "items": 36,
+      "digest": "xxh3_128:8cf4ebeb6179563c00076aeb420f5813"
+    },
+    "vuv_v2_bench": {
+      "path": "mens/data/vuv_v2_bench/items.v1.jsonl",
+      "items": 64,
+      "digest": "xxh3_128:6afed71fdbb904ed9d460a44a8b8bee9"
+    },
+    "vox_arch_rust_bench": {
+      "path": "mens/data/vox_arch_rust_bench/items.v1.jsonl",
+      "items": 64,
+      "digest": "xxh3_128:f35048865cfab76cf8e4471caf15fbe4"
+    },
+    "polyglot_ui_interop_bench": {
+      "path": "mens/data/polyglot_ui_interop_bench/items.v1.jsonl",
+      "items": 64,
+      "digest": "xxh3_128:4208df3b3cd104f4864c292311659cf4"
     }
   }
 }

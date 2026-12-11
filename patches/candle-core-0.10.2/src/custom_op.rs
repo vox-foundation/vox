@@ -691,6 +691,7 @@ impl Tensor {
     }
 }
 
+#[cfg_attr(not(feature = "metal"), allow(dead_code))]
 struct Nf4GemvOp {
     out_features: usize,
     in_features: usize,
@@ -778,6 +779,7 @@ impl CustomOp3 for Nf4GemvOp {
     }
 }
 
+#[cfg_attr(not(feature = "metal"), allow(dead_code))]
 struct Nf4DequantOp {
     out_features: usize,
     in_features: usize,

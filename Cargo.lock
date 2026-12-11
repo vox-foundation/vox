@@ -16993,6 +16993,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "vox-codegen-svelte"
+version = "0.6.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "vox-codegen",
+ "vox-compiler",
+ "workspace-hack",
+]
+
+[[package]]
 name = "vox-codegen-ts"
 version = "0.6.0"
 dependencies = [

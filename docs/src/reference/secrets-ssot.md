@@ -37,6 +37,7 @@ Use **`vox_config::env_parse`** for numeric defaults and operator tuning (e.g. H
 | `OPENROUTER_API_KEY` / `GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | LLM inference | Minimal cloud LLM | `vox-orchestrator-mcp`, `vox-actor-runtime`, `vox-cli doctor/status` |
 | `HF_TOKEN` | LLM retrieval / HF router | Optional | `vox-config`, HF routes |
 | `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `SAMBANOVA_API_KEY`, `CUSTOM_OPENAI_API_KEY` | Alternative LLM providers | Optional power-user | provider-specific runtime/mcp paths |
+| `VOX_OMLX_BASE_URL`, `VOX_OMLX_API_KEY` | Local Apple Silicon `oMLX` server (`127.0.0.1:8000/v1`) | Optional device-local | `vox-config::resolve_egress`, `vox-orchestrator`, `vox-ml-cli` Metal residency preflight |
 | `VOX_RUNPOD_API_KEY`, `VOX_VAST_API_KEY` | Cloud GPU infra | Optional cloud GPU | `vox-populi` cloud providers |
 | `TOGETHER_API_KEY` | Remote fine-tune API | Optional cloud training | `vox-cli train --provider together` |
 | `GITHUB_TOKEN` | Publishing/review automation | Workflow-specific required | `vox-cli review/publish`; `voxup channel::make_client` (release/install auth, via `SecretId::ForgeToken`) |

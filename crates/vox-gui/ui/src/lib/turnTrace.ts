@@ -42,6 +42,9 @@ export function isInterrupt(e: TurnEventDto): boolean {
 
 function statusOf(e: TurnEventDto): TraceItemStatus {
   if (e.kind === 'tool_receipt') return e.verified === true ? 'ok' : 'failed';
+  if (e.kind === 'cv_flywheel_pass' || e.kind === 'cv_flywheel_verdict') {
+    return e.converged === true ? 'ok' : 'failed';
+  }
   if (OK_KINDS.has(e.kind)) return 'ok';
   return 'info';
 }

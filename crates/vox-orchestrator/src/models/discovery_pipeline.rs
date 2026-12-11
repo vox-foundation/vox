@@ -117,7 +117,12 @@ pub fn pending_eval_candidates(
 ) -> Vec<String> {
     models
         .iter()
-        .filter(|m| !retired.contains(&m.id))
+        .filter(|m| {
+            !retired.contains(&m.id)
+                && !vox_config::is_retired_model_id(&m.id)
+                && (m.canonical_slug.is_empty()
+                    || !vox_config::is_retired_model_id(&m.canonical_slug))
+        })
         .filter(|m| !models_with_scoreboard.contains(&m.id))
         .filter(|m| base_confidence_from_pricing(m) != ModelConfidence::Confirmed)
         .map(|m| m.id.clone())

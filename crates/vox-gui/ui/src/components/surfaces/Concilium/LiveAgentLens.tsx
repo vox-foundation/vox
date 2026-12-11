@@ -43,7 +43,7 @@ export function LiveAgentLens({
         data-slot="concilium-agent-lens"
         data-testid="concilium-agent-lens"
         aria-label="Live Agent Lens inspector"
-        className="flex flex-col gap-3 rounded-xl border border-border-strong bg-bg-surface p-3.5 text-text-secondary"
+        className="flex flex-1 flex-col gap-3 rounded-xl border border-border-strong bg-bg-surface p-3.5 text-text-secondary"
       >
         <p className="font-mono text-xs text-text-muted">
           Select a worker swimlane to inspect live W3C traceparent spans and pilot controls.
@@ -72,18 +72,18 @@ export function LiveAgentLens({
       data-slot="concilium-agent-lens"
       data-testid="concilium-agent-lens"
       aria-label="Live Agent Lens inspector"
-      className="flex flex-col gap-3 rounded-xl border border-border-strong bg-bg-surface p-3.5 text-text-primary shadow-sm"
+      className="flex flex-1 flex-col gap-3 rounded-xl border border-border-strong bg-bg-surface p-3.5 text-text-primary shadow-sm"
     >
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border-subtle pb-2.5">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="rounded border border-brass/45 bg-brass/15 px-1.5 py-0.5 font-display text-[9px] font-bold uppercase tracking-widest text-text-primary">
+            <span className="rounded-md border border-brass/45 bg-brass/15 px-1.5 py-0.5 font-display text-[11px] font-bold uppercase tracking-widest text-text-primary">
               LIVE AGENT LENS
             </span>
             <h3 className="truncate font-mono text-sm font-bold text-text-primary">
               {lane.roster_name}
             </h3>
-            <span className="font-mono text-[10px] text-text-muted">({lane.agent_id})</span>
+            <span className="font-mono text-[11px] text-text-muted">({lane.agent_id})</span>
           </div>
           <p className="mt-1 font-mono text-[11px] text-text-secondary">{lane.current_action}</p>
         </div>
@@ -209,7 +209,7 @@ export function LiveAgentLens({
                 agent_id: lane.agent_id,
               })
             }
-            className="inline-flex min-w-0 flex-1 basis-[130px] items-center justify-center gap-1.5 rounded-md border border-border-strong bg-bg-surface px-2.5 py-1.5 text-center font-display text-[10px] font-bold uppercase tracking-wider leading-tight text-text-primary hover:border-brass whitespace-normal"
+            className="inline-flex min-w-0 flex-1 basis-[130px] items-center justify-center gap-1.5 rounded-md border border-border-strong bg-bg-surface px-2.5 py-1.5 text-center font-display text-[11px] font-bold uppercase tracking-wider leading-tight text-text-primary hover:border-brass whitespace-normal"
           >
             <Icon.pause className="size-3 shrink-0 text-text-secondary" aria-hidden="true" />
             <span>Park (0 tok/s)</span>
@@ -228,7 +228,7 @@ export function LiveAgentLens({
                 workspace_mode: 'share',
               })
             }
-            className="inline-flex min-w-0 flex-1 basis-[170px] items-center justify-center gap-1.5 rounded-md border border-[var(--color-status-pass)]/50 bg-[var(--color-status-pass)]/15 px-2.5 py-1.5 text-center font-display text-[10px] font-bold uppercase tracking-wider leading-tight text-text-primary hover:border-[var(--color-status-pass)] whitespace-normal"
+            className="inline-flex min-w-0 flex-1 basis-[170px] items-center justify-center gap-1.5 rounded-md border border-[var(--color-status-pass)]/50 bg-[var(--color-status-pass)]/15 px-2.5 py-1.5 text-center font-display text-[11px] font-bold uppercase tracking-wider leading-tight text-text-primary hover:border-[var(--color-status-pass)] whitespace-normal"
           >
             <Icon.branch className="size-3 shrink-0 text-[var(--color-status-pass)]" aria-hidden="true" />
             <span>Fork Warm Context (jj share)</span>
@@ -248,7 +248,7 @@ export function LiveAgentLens({
                   target_tier: nextTier as ComputeTier,
                 })
               }
-              className="w-full border-border-strong bg-bg-surface font-mono text-[10px] text-text-primary"
+              className="w-full border-border-strong bg-bg-surface font-display text-[11px] text-text-primary"
             />
           </div>
         </div>
@@ -276,7 +276,7 @@ export function LiveAgentLens({
             data-slot="button"
             data-testid="pilot-steer-agent"
             onClick={handleSteerClick}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-brass/60 bg-brass/20 px-2.5 py-1 font-display text-[10px] font-bold uppercase tracking-wider text-text-primary hover:bg-brass/30"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-brass/60 bg-brass/20 px-2.5 py-1 font-display text-[11px] font-bold uppercase tracking-wider text-text-primary hover:bg-brass/30"
           >
             <Icon.send className="size-3" aria-hidden="true" />
             <span>Steer @agent</span>

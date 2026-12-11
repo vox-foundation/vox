@@ -12,6 +12,7 @@ scripts/coverage-graph/os_compat.py
 scripts/coverage-graph/ratchet_check.py
 scripts/crate-build-audit.vox
 scripts/docs/
+scripts/docs/refresh-axis-tour.vox
 scripts/docs/tutorial-test-runner.vox
 scripts/fmt.vox
 scripts/generate-bench-scaffold.vox

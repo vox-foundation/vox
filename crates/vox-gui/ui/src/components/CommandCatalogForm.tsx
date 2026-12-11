@@ -9,6 +9,7 @@ import { RomanMedallion } from './ui/RomanTooltip';
 import { Icon } from './ui/Icons';
 import { VoxSelect } from './ui/Select';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/Collapsible';
+import { CommandCatalogVuvDeck } from '../generated/vuv/CommandCatalogVuvDeck';
 
 export interface ExecuteOutput {
     exit_code: number;
@@ -210,6 +211,13 @@ export function CommandCatalogForm({
     }, [nonce]);
 
     useEffect(() => {
+        if (selectedPath === null && visibleCommands.length > 0 && (!initialPath || nonce === undefined)) {
+            handleCommandSelect(visibleCommands[0].path);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- auto-select first command when unset so detail pane and CLI preview are active immediately
+    }, [selectedPath, visibleCommands.length]);
+
+    useEffect(() => {
         const pending = pendingScrollPathRef.current;
         if (!pending) return;
         const el = document.querySelector(`[data-catalog-path="${CSS.escape(pending)}"]`);
@@ -349,6 +357,20 @@ export function CommandCatalogForm({
 
     const masterPane = (
         <div onClick={focusControlOnClick} className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 text-text-primary">
+            <CommandCatalogVuvDeck
+                show_header={!renderWorkbench}
+                visible_value={`${visibleCommands.length}/${commandList.length}`}
+                visible_ratio={commandList.length > 0 ? visibleCommands.length / commandList.length : 0}
+                catalog_active={domainFilter === 'all' && filterQuery.trim().length === 0}
+                aliases_value={`${aliasMirrorCount} Mirrors`}
+                aliases_active={!hideAliasMirrors}
+                cli_preview={`$ ${currentCommand ? buildCliPreview(currentCommand, argValues, argsInput) : 'vox features --domain all'}`}
+                on_clear_filter={() => {
+                    setDomainFilter('all');
+                    setFilterQuery('');
+                }}
+                on_toggle_aliases={() => setHideAliasMirrors((h) => !h)}
+            />
             <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                     <RomanMedallion active size="sm">
@@ -662,6 +684,19 @@ export function CommandCatalogForm({
                 </div>
             ) : (
                 <div className="space-y-4">
+                    <div
+                        data-testid="catalog-cli-preview"
+                        data-terminal-well="true"
+                        data-terminal-mono="true"
+                        className="vox-terminal-well rounded-lg px-4 py-3 text-xs"
+                    >
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-text-primary">$ vox --help</span>
+                            <span className="font-display text-[11px] uppercase tracking-wider text-text-secondary">
+                                Guided Command Preview
+                            </span>
+                        </div>
+                    </div>
                     <div className="vox-recessed-tablet flex items-center justify-center rounded-xl border border-dashed border-border-strong p-5 font-display text-sm uppercase tracking-widest text-text-secondary">
                         Select a command or choose a workflow recipe above.
                     </div>

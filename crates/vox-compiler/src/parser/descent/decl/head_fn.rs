@@ -16,38 +16,39 @@ impl Parser {
     /// endpoint kind was found (to wrap as `Decl::Endpoint` instead of
     /// `Decl::Function`) must use [`Parser::parse_fn_decl_detect_kind`] instead.
     pub(crate) fn parse_fn_decl(&mut self, is_pub: bool) -> Result<FnDecl, ()> {
-        self.parse_fn_decl_inner(is_pub, false).map(|(f, _)| f)
+        self.parse_fn_decl_inner(is_pub, false).map(|(f, _, _)| f)
     }
 
-    /// Like [`Parser::parse_fn_decl`], but also reports an `EndpointKind` if a bare
-    /// `query`/`mutation`/`server` keyword turned up composed with a leading
-    /// decorator list (e.g. `@auth(scheme: bearer)\nquery list_todos() { … }`) --
-    /// AGENTS.md's Grammar Unification section documents decorators composing
-    /// with bare-keyword declarations; this is what makes that composition
-    /// actually parse for `query`/`mutation`/`server` specifically. Used at the
-    /// generic "any decl starting with `fn` or a decorator" dispatch sites in
-    /// `descent/mod.rs`, which need to choose between `Decl::Function` and
-    /// `Decl::Endpoint` based on what was found.
     pub(crate) fn parse_fn_decl_detect_kind(
         &mut self,
         is_pub: bool,
-    ) -> Result<(FnDecl, Option<crate::ast::decl::EndpointKind>), ()> {
+    ) -> Result<
+        (
+            FnDecl,
+            Option<crate::ast::decl::EndpointKind>,
+            crate::ast::decl::EndpointModifiers,
+        ),
+        (),
+    > {
         self.parse_fn_decl_inner(is_pub, false)
     }
 
-    /// Parse a function declaration reached via a kind keyword (`query`/`mutation`/
-    /// `server`/`tool`) that has already subsumed the `fn` keyword. The `fn` token is
-    /// optional here — see `parse_fn_decl_inner`. Do NOT use for plain functions: a
-    /// missing `fn` must stay an error for those (it gates malformed `@pure foo()`).
     pub(crate) fn parse_fn_decl_headless(&mut self, is_pub: bool) -> Result<FnDecl, ()> {
-        self.parse_fn_decl_inner(is_pub, true).map(|(f, _)| f)
+        self.parse_fn_decl_inner(is_pub, true).map(|(f, _, _)| f)
     }
 
     fn parse_fn_decl_inner(
         &mut self,
         is_pub: bool,
         fn_optional: bool,
-    ) -> Result<(FnDecl, Option<crate::ast::decl::EndpointKind>), ()> {
+    ) -> Result<
+        (
+            FnDecl,
+            Option<crate::ast::decl::EndpointKind>,
+            crate::ast::decl::EndpointModifiers,
+        ),
+        (),
+    > {
         let start = self.span();
         let mut is_pub = is_pub;
         let mut fn_optional = fn_optional;
@@ -107,6 +108,7 @@ impl Parser {
         let mut rate_limit: Option<crate::ast::decl::http_decorators::AstRateLimitSpec> = None;
         let mut pii: Option<crate::ast::decl::http_decorators::AstPiiSpec> = None;
         let mut layer: Option<crate::ast::decl::layer_decorator::AstLayerSpec> = None;
+        let mut endpoint_mods = crate::ast::decl::EndpointModifiers::default();
 
         loop {
             self.skip_newlines();
@@ -1112,6 +1114,72 @@ impl Parser {
                 // Only fires once; a second occurrence falls through to `_ =>
                 // break` and is reported as a normal "expected fn" error same
                 // as any other malformed head.
+                Token::AtLive => {
+                    self.advance();
+                    endpoint_mods.is_live = true;
+                }
+                Token::AtCache => {
+                    let c_start = self.span();
+                    self.advance();
+                    let mut ttl = "60s".to_string();
+                    let mut tags = Vec::new();
+                    let mut vary = Vec::new();
+                    if self.eat(&Token::LParen) {
+                        loop {
+                            self.skip_newlines();
+                            if matches!(self.peek(), Token::RParen | Token::Eof) {
+                                break;
+                            }
+                            let key = self.parse_ident_name()?;
+                            self.expect(&Token::Colon)?;
+                            match key.as_str() {
+                                "ttl" => {
+                                    if let Token::StringLit(s) | Token::SingleStringLit(s) =
+                                        self.peek().clone()
+                                    {
+                                        self.advance();
+                                        ttl = s;
+                                    }
+                                }
+                                "tags" | "vary" => {
+                                    self.expect(&Token::LBracket)?;
+                                    let target = if key == "tags" { &mut tags } else { &mut vary };
+                                    loop {
+                                        self.skip_newlines();
+                                        if self.eat(&Token::RBracket) {
+                                            break;
+                                        }
+                                        if let Token::StringLit(s) | Token::SingleStringLit(s) =
+                                            self.peek().clone()
+                                        {
+                                            self.advance();
+                                            target.push(s);
+                                        } else {
+                                            target.push(self.parse_ident_name()?);
+                                        }
+                                        if !self.eat(&Token::Comma) {
+                                            let _ = self.expect(&Token::RBracket);
+                                            break;
+                                        }
+                                    }
+                                }
+                                _ => {
+                                    let _ = self.parse_expr();
+                                }
+                            }
+                            if !self.eat(&Token::Comma) {
+                                break;
+                            }
+                        }
+                        let _ = self.expect(&Token::RParen);
+                    }
+                    endpoint_mods.cache_policy = Some(crate::ast::decl::CachePolicySpec {
+                        ttl,
+                        tags,
+                        vary,
+                        span: c_start.merge(self.span()),
+                    });
+                }
                 Token::Ident(ref name) if detected_kind.is_none() => {
                     let kind = match name.as_str() {
                         "query" => Some(crate::ast::decl::EndpointKind::Query),
@@ -1122,6 +1190,7 @@ impl Parser {
                     match kind {
                         Some(k) => {
                             self.advance();
+                            self.parse_optional_endpoint_options(&mut endpoint_mods)?;
                             detected_kind = Some(k);
                             fn_optional = true;
                         }
@@ -1249,7 +1318,7 @@ impl Parser {
             is_collaborative,
             span: start.merge(self.span()),
         };
-        Ok((decl, detected_kind))
+        Ok((decl, detected_kind, endpoint_mods))
     }
 }
 

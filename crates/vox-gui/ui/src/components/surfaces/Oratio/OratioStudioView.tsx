@@ -4,9 +4,8 @@ import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import type { Toast } from '../../../types/tauri';
 import type { TranscribeResult } from '../Loquela/oratioVoiceInput';
 import { BentoCard, BentoGrid, BentoScrollRegion } from '../../ui/BentoGrid';
-import { RomanRotaryKnob } from '../../ui/RomanRotaryKnob';
 import { RomanSurfaceHeader, RomanWaxSealBadge } from '../../ui/RomanSurfaceHeader';
-import { RomanMedallion } from '../../ui/RomanTooltip';
+import { Slider } from '../../ui/Slider';
 import { Icon } from '../../ui/Icons';
 import { DiegeticFxStage } from '../../fx/DiegeticFxStage';
 
@@ -336,7 +335,9 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
         <BentoCard as="section" span="hero-main" data-testid="oratio-controls-card" className={studioFocus === 'vad' || studioFocus === 'probes' ? 'ring-2 ring-brass/65' : undefined}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2.5">
             <div className="flex items-center gap-2">
-              <RomanMedallion active size="sm"><Icon.mic className="size-3.5 text-text-primary" aria-hidden="true" /></RomanMedallion>
+              <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-border-subtle bg-bg-elevated text-brass">
+                <Icon.mic className="size-3.5" aria-hidden="true" />
+              </span>
               <div>
                 <h2 className="font-display text-xs font-bold tracking-wider text-text-primary uppercase">Push-to-Talk &amp; Acoustic Calibration</h2>
                 <p className="text-[11px] text-text-muted">16 kHz PCM16 capture routed via deterministic Oratio STT refinement</p>
@@ -356,15 +357,30 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
             </div>
           )}
 
-          <div className="mb-3.5 grid grid-cols-1 gap-3 @xl/surface:grid-cols-2">
+          <div className="mb-3 grid grid-cols-1 gap-2.5 @xl/surface:grid-cols-2">
             {knobSpecs.map((k) => (
-              <div key={k.ariaLabel} className="flex items-center justify-between gap-3 rounded-lg border border-border-subtle bg-bg-elevated/60 p-3">
-                <div className="min-w-0">
-                  <div className="font-display text-[11px] font-bold tracking-wider text-text-primary uppercase">{k.title}</div>
-                  <p className="mt-0.5 text-[11px] text-text-muted">{k.desc}</p>
+              <div key={k.ariaLabel} className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-bg-elevated/60 p-3">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <div className="font-display text-[11px] font-bold tracking-wider text-text-primary uppercase truncate">{k.title}</div>
+                  <span className="font-mono text-[11px] font-semibold text-brass tabular-nums shrink-0">
+                    {k.formatValue ? k.formatValue(k.value) : String(k.value)}
+                  </span>
                 </div>
-                <RomanRotaryKnob ariaLabel={k.ariaLabel} label={k.label} min={k.min} max={k.max} step={k.step}
-                  value={k.value} formatValue={k.formatValue} onValueChange={k.onChange} onValueCommit={k.onCommit} />
+                <Slider
+                  ariaLabel={k.ariaLabel}
+                  formatValue={k.formatValue}
+                  min={k.min}
+                  max={k.max}
+                  step={k.step}
+                  value={[k.value]}
+                  onValueChange={([v]) => {
+                    if (v !== undefined) k.onChange(v);
+                  }}
+                  onValueCommit={([v]) => {
+                    if (v !== undefined) k.onCommit(v);
+                  }}
+                />
+                <p className="text-[11px] text-text-muted">{k.desc}</p>
               </div>
             ))}
           </div>
@@ -415,7 +431,9 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
           <BentoScrollRegion ariaLabel="Oratio transcript history" className="max-h-80 flex-1 pr-1">
             {history.length === 0 ? (
               <div data-testid="oratio-empty-ledger" className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border-subtle bg-bg-elevated/35 px-4 py-8 text-center">
-                <RomanMedallion size="sm"><Icon.mic className="size-3.5 text-text-primary" aria-hidden="true" /></RomanMedallion>
+                <span className="inline-flex size-8 items-center justify-center rounded-md border border-border-subtle bg-bg-surface text-brass">
+                  <Icon.mic className="size-3.5" aria-hidden="true" />
+                </span>
                 <div className="font-display text-xs font-bold tracking-wider text-text-primary uppercase">No Utterances Recorded</div>
                 <p className="max-w-xs text-[11px] leading-relaxed text-text-muted">Trigger Push-to-Talk to sample microphone audio and log refined Vox commands here.</p>
               </div>

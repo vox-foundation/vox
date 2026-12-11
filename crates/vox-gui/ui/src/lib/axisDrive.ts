@@ -27,6 +27,8 @@ export const ALLOWED_SET_KEYS = [
   'dry_run',
   'allow_duplicate',
   'mode',
+  'cv_mode',
+  'cv_max_passes',
   'context_files',
   'refresh_catalog',
 ] as const;
@@ -50,6 +52,8 @@ export interface DriveSet {
   dry_run?: boolean;
   allow_duplicate?: boolean;
   mode?: string;
+  cv_mode?: string;
+  cv_max_passes?: number;
   context_files?: string[];
   refresh_catalog?: boolean;
 }
@@ -70,6 +74,8 @@ export interface DriveKnobs {
   dry_run?: boolean;
   allow_duplicate?: boolean;
   mode?: string;
+  cv_mode?: string;
+  cv_max_passes?: number;
   context_files: string[];
 }
 
@@ -166,6 +172,19 @@ export function applySet(state: DriveState, set: DriveSet): DriveState {
   if (set.dry_run !== undefined) next.knobs.dry_run = set.dry_run;
   if (set.allow_duplicate !== undefined) next.knobs.allow_duplicate = set.allow_duplicate;
   if (set.mode !== undefined) next.knobs.mode = set.mode;
+  if (set.cv_mode !== undefined) {
+    if (!['off', 'auto', 'dom', 'vlm', 'deep_audit'].includes(set.cv_mode)) {
+      throw new Error(`invalid_cv_mode:${set.cv_mode}`);
+    }
+    next.knobs.cv_mode = set.cv_mode;
+  }
+  if (set.cv_max_passes !== undefined) {
+    const raw = Number(set.cv_max_passes);
+    if (!Number.isFinite(raw)) {
+      throw new Error('invalid_cv_max_passes');
+    }
+    next.knobs.cv_max_passes = Math.max(0, Math.min(5, Math.round(raw)));
+  }
   if (set.context_files !== undefined) next.knobs.context_files = set.context_files;
   return next;
 }

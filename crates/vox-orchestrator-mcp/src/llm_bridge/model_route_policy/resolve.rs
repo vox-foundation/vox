@@ -630,7 +630,12 @@ fn resolve_mcp_chat_model_sync_inner(
             .into_iter()
             .filter(|m| !res.enforce_free_tier_only || m.is_free)
             .filter(|m| caps_ok(m))
-            .filter(|m| m.provider_type == ProviderType::VoxLocal)
+            .filter(|m| {
+                matches!(
+                    m.provider_type,
+                    ProviderType::VoxLocal | ProviderType::OmlxLocal
+                )
+            })
             .filter(mcp_local_model_allowed)
             .filter(|m| routing_allows(m))
             .max_by(|a, b| a.max_tokens.cmp(&b.max_tokens))
@@ -740,6 +745,7 @@ pub fn mcp_provider_telemetry_labels(provider: &ProviderType) -> (&'static str, 
         ProviderType::Ollama => ChatRouteBackend::Ollama,
         ProviderType::PopuliMesh => ChatRouteBackend::PopuliMesh,
         ProviderType::VoxLocal => ChatRouteBackend::VoxLocal,
+        ProviderType::OmlxLocal => ChatRouteBackend::OmlxLocal,
         ProviderType::Groq
         | ProviderType::Cerebras
         | ProviderType::Mistral

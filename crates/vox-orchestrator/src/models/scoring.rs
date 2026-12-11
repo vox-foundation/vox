@@ -63,6 +63,15 @@ const ZERO_COST_BASE_BONUS: f64 = 0.1;
 /// quantizations).
 const VRAM_EXCEEDS_PENALTY: f64 = -0.05;
 
+#[inline]
+fn clamp_unit_finite(val: f64) -> f64 {
+    if val.is_finite() {
+        val.clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
 /// Blend telemetry scoreboard signals using contract `quality_weights`.
 #[must_use]
 pub fn scoreboard_feedback_boost(
@@ -76,37 +85,39 @@ pub fn scoreboard_feedback_boost(
     if s.n_calls <= 0 {
         return 0.0;
     }
-    let success = s.success_rate.clamp(0.0, 1.0);
+    let success = clamp_unit_finite(s.success_rate);
     // `ModelScore::quality_score` defaults to 1.0 (or 0.0) on ungraded calls, but Arena
     // Bradley-Terry preference updates and Empirical Bayes spoke priors write graded values
     // in `(0.0, 1.0)` (clamped to `[0.05, 0.95]`). Blend graded `s.quality_score` with any
     // measured benchmark prior (`ROUTE-LEARN-03`).
     let measured = match m.capabilities.quality_prior.as_ref().map(|p| &p.source) {
         Some(super::spec::QualitySource::Measured { score, .. }) => {
-            Some(f64::from(*score).clamp(0.0, 1.0))
+            Some(clamp_unit_finite(f64::from(*score)))
         }
         _ => None,
     };
     let ext_bench = s
         .benchmark_prior
         .as_ref()
-        .map(|p| p.composite_routing_prior());
+        .map(|p| clamp_unit_finite(p.composite_routing_prior()));
     let bench_combined = match (measured, ext_bench) {
-        (Some(m_score), Some(e_score)) => Some((0.5 * m_score + 0.5 * e_score).clamp(0.0, 1.0)),
+        (Some(m_score), Some(e_score)) => Some(clamp_unit_finite(0.5 * m_score + 0.5 * e_score)),
         (Some(m_score), None) => Some(m_score),
         (None, Some(e_score)) => Some(e_score),
         (None, None) => None,
     };
-    let graded_arena = (s.quality_score > 0.0 && (s.quality_score - 1.0).abs() > 1e-6)
-        .then(|| s.quality_score.clamp(0.0, 1.0));
+    let graded_arena = (s.quality_score.is_finite()
+        && s.quality_score > 0.0
+        && (s.quality_score - 1.0).abs() > 1e-6)
+        .then(|| clamp_unit_finite(s.quality_score));
     let base_quality = match (bench_combined, graded_arena) {
-        (Some(b_score), Some(a_score)) => (0.6 * b_score + 0.4 * a_score).clamp(0.0, 1.0),
+        (Some(b_score), Some(a_score)) => clamp_unit_finite(0.6 * b_score + 0.4 * a_score),
         (Some(b_score), None) => b_score,
         (None, Some(a_score)) => a_score,
         (None, None) => 0.5,
     };
-    let quality = if let Some(rq_ema) = s.response_quality_ema {
-        (0.75 * base_quality + 0.25 * rq_ema.clamp(0.0, 1.0)).clamp(0.0, 1.0)
+    let quality = if let Some(rq_ema) = s.response_quality_ema.filter(|v| v.is_finite()) {
+        clamp_unit_finite(0.75 * base_quality + 0.25 * clamp_unit_finite(rq_ema))
     } else {
         base_quality
     };
@@ -114,7 +125,9 @@ pub fn scoreboard_feedback_boost(
     let excellent = cfg.latency_bands.excellent_ms;
     let poor = cfg.latency_bands.poor_ms;
     let band_score = |ms: f64| -> f64 {
-        if ms <= excellent {
+        if !ms.is_finite() {
+            0.5
+        } else if ms <= excellent {
             1.0
         } else if ms >= poor {
             0.0
@@ -132,21 +145,24 @@ pub fn scoreboard_feedback_boost(
         .map(|ms| band_score(ms as f64));
     let goodput_factor = s
         .goodput_tokens_per_sec
-        .filter(|&gps| gps > 0.0)
-        .map(|gps| (gps / 80.0).clamp(0.0, 1.0))
+        .filter(|&gps| gps.is_finite() && gps > 0.0)
+        .map(|gps| clamp_unit_finite(gps / 80.0))
         .or_else(|| {
             s.p95_tpot_ms
-                .filter(|&tpot| tpot > 0.0)
-                .map(|tpot| ((1000.0 / tpot) / 80.0).clamp(0.0, 1.0))
+                .filter(|&tpot| tpot.is_finite() && tpot > 0.0)
+                .map(|tpot| clamp_unit_finite((1000.0 / tpot) / 80.0))
         });
     let lat = match (ttft_factor, goodput_factor) {
-        (Some(tf), Some(gf)) => (base_lat * 0.4 + tf * 0.3 + gf * 0.3).clamp(0.0, 1.0),
-        (Some(tf), None) => (base_lat * 0.6 + tf * 0.4).clamp(0.0, 1.0),
-        (None, Some(gf)) => (base_lat * 0.6 + gf * 0.4).clamp(0.0, 1.0),
+        (Some(tf), Some(gf)) => clamp_unit_finite(base_lat * 0.4 + tf * 0.3 + gf * 0.3),
+        (Some(tf), None) => clamp_unit_finite(base_lat * 0.6 + tf * 0.4),
+        (None, Some(gf)) => clamp_unit_finite(base_lat * 0.6 + gf * 0.4),
         (None, None) => base_lat,
     };
-    let cost_inv = if let Some(cps) = s.cost_per_success_usd {
-        (1.0 / (1.0 + cps * 100.0)).clamp(0.0, 1.0)
+    let cost_inv = if let Some(cps) = s
+        .cost_per_success_usd
+        .filter(|v| v.is_finite() && *v >= 0.0)
+    {
+        clamp_unit_finite(1.0 / (1.0 + cps * 100.0))
     } else {
         efficiency_score(m)
     };
@@ -158,13 +174,18 @@ pub fn scoreboard_feedback_boost(
     if w_sum <= 0.0 {
         return 0.0;
     }
-    (weights.socrates_factuality * quality
+    let raw_boost = (weights.socrates_factuality * quality
         + weights.contradiction_inverse * (1.0 - (1.0 - success).min(1.0))
         + weights.success_rate * success
         + weights.p50_latency_inverse * lat
         + weights.cost_inverse * cost_inv)
         / w_sum
-        * 0.15
+        * 0.15;
+    if s.n_calls >= 3 && success < 0.50 {
+        raw_boost - (0.30 * (1.0 - success))
+    } else {
+        raw_boost
+    }
 }
 
 /// Returns `true` when DeepSeek's off-peak pricing discount is active.
@@ -327,6 +348,7 @@ pub(super) fn latency_score(m: &ModelSpec) -> f64 {
 
     match m.provider_type {
         ProviderType::Ollama => 0.95,
+        ProviderType::OmlxLocal => 0.94,
         ProviderType::VoxLocal | ProviderType::PopuliMesh => 0.92,
         ProviderType::Groq => 0.95,
         ProviderType::Cerebras => 0.95,
@@ -356,8 +378,9 @@ pub(super) fn throughput_score(m: &ModelSpec) -> f64 {
         .capabilities
         .rate_limit_rpm
         .map(|r| r as f64)
+        .filter(|r| r.is_finite() && *r >= 0.0)
         .unwrap_or(THROUGHPUT_FALLBACK_RPM);
-    (rpm / THROUGHPUT_REFERENCE_RPM).clamp(0.0, 1.0)
+    clamp_unit_finite(rpm / THROUGHPUT_REFERENCE_RPM)
 }
 
 /// Health score derived from uptime_score when available.  Degrades gracefully to 0.85 (a
@@ -367,6 +390,8 @@ pub(super) fn health_score(m: &ModelSpec) -> f64 {
     m.capabilities
         .uptime_score
         .map(|u| u as f64)
+        .filter(|u| u.is_finite())
+        .map(clamp_unit_finite)
         .unwrap_or(0.85)
 }
 
@@ -639,7 +664,9 @@ pub fn auto_score_parts(
         && complexity < COMPLEXITY_HIGH_CUTOFF
         && matches!(
             m.provider_type,
-            crate::models::ProviderType::Ollama | crate::models::ProviderType::VoxLocal
+            crate::models::ProviderType::Ollama
+                | crate::models::ProviderType::VoxLocal
+                | crate::models::ProviderType::OmlxLocal
         )
     {
         if skip_unbenchmarked_balanced_local_bonus {

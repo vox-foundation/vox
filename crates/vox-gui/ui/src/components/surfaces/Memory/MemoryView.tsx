@@ -10,7 +10,7 @@ import { Icon } from '../../ui/Icons';
 import { VoxSelect } from '../../ui/Select';
 import { Sparkline } from '../../ui/Sparkline';
 import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
-import { RomanRotaryKnob } from '../../ui/RomanRotaryKnob';
+import { Slider } from '../../ui/Slider';
 import { renderHighlights, UnifiedHit, SearchResponse } from '../Search/searchHelpers';
 import { attachItemsFromHits, AttachItem } from '../../../lib/loquelaContext';
 import { MEMORY_RECALL_DEBOUNCE_MS } from '../../../config/constants';
@@ -835,25 +835,28 @@ export function MemoryView({ pushToast, onAttachContext }: MemoryViewProps) {
                   })}
                 </div>
 
-                {/* Physical Knurled Brass TOP-K Knob */}
                 <div
-                  className="vox-recessed-subwell rounded-xl p-3 space-y-2"
+                  className="rounded-lg border border-border-subtle bg-bg-elevated/65 p-3 space-y-2"
                   title="Top-K controls how many highest-ranking vector + lexical chunks merge into retrieval context; 8–15 balances precision vs token budget"
                 >
-                  <div className="flex items-center justify-around gap-3">
-                    <RomanRotaryKnob
-                      ariaLabel="Top-K retrieval depth"
-                      label="Top-K Depth"
-                      value={topK}
-                      min={1}
-                      max={50}
-                      step={1}
-                      detents={[5, 8, 15, 25, 50]}
-                      size="lg"
-                      formatValue={(v) => `${v} hits`}
-                      onValueChange={(v) => setTopK(v)}
-                    />
-                    <div className="flex flex-col items-end text-right gap-1">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-1 flex-col gap-1.5 min-w-0">
+                      <div className="flex items-center justify-between font-mono text-[11px] text-text-muted">
+                        <span className="uppercase tracking-wider font-semibold">Top-K Depth</span>
+                        <span className="font-semibold text-text-primary tabular-nums">{topK} hits</span>
+                      </div>
+                      <Slider
+                        ariaLabel="Top-K retrieval depth"
+                        min={1}
+                        max={50}
+                        step={1}
+                        value={[topK]}
+                        onValueChange={([v]) => {
+                          if (v !== undefined) setTopK(v);
+                        }}
+                      />
+                    </div>
+                    <div className="flex flex-col items-end text-right gap-0.5 shrink-0 border-l border-border-subtle pl-3">
                       <span className="font-display text-[11px] font-bold uppercase tracking-wider text-text-muted">
                         Vector Dim
                       </span>

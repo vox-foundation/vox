@@ -946,6 +946,10 @@ fn caller() to str { fetch() }",
             pii: None,
             layer: None,
             auth: None,
+            invalidates: vec![],
+            optimistic_fn: None,
+            is_live: false,
+            cache_policy: None,
             span: dummy_span(),
         }
     }

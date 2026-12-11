@@ -49,6 +49,7 @@ pub mod hf_layout;
 pub mod inference_device;
 pub mod manifest;
 pub mod merge;
+pub mod mlx_export;
 pub mod model_card;
 pub mod operator_messages;
 pub mod qk_norm;

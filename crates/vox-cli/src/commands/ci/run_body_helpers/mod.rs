@@ -26,12 +26,14 @@ pub(crate) use grammar::{run_grammar_drift, run_grammar_export_check};
 pub(crate) use guards::{
     TURSO_BUILTIN_CRATES, run_operator_env_guard, run_query_all_guard, run_repo_guards,
     run_secret_env_guard, run_secrets_cutover_audit, run_secrets_cutover_gates, run_secrets_parity,
-    run_spoke_check, run_sql_surface_guard, run_turso_import_guard,
+    run_spoke_check, run_spoke_policy_guard, run_sql_surface_guard, run_turso_import_guard,
 };
 pub(crate) use matrix::{
     MensGateOpts, check_no_vox_dei, check_workflow_scripts, run_feature_matrix, run_mens_gate,
     run_script_hygiene, run_toestub_scoped_roots, run_toestub_self_apply,
 };
 pub(crate) use orchestration_audit::run_ssot_audit;
-pub(crate) use syntax_k::{run_k_complexity_budget, run_source_token_budget};
+pub(crate) use syntax_k::{
+    run_k_complexity_budget, run_source_token_budget, run_syntax_k_v11_check,
+};
 pub(crate) use timings::run_build_timings;

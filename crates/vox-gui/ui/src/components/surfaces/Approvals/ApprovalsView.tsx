@@ -6,7 +6,8 @@ import { DataTable } from '../../ui/DataTable';
 import { Button } from '../../ui/Button';
 import { Segment } from '../../ui/Segment';
 import { Icon } from '../../ui/Icons';
-import { RomanSurfaceHeader, RomanWaxSealBadge } from '../../ui/RomanSurfaceHeader';
+import { RomanWaxSealBadge } from '../../ui/RomanSurfaceHeader';
+import { ApprovalsVuvDeck } from '../../../generated/vuv/ApprovalsVuvDeck';
 import { APPROVALS_POLL_MS } from '../../../config/constants';
 import { useIsEmbeddedSurface } from '../../dashboard/EmbeddedSurfaceContext';
 import { useLabel } from '../../../hooks/useLanguage';
@@ -296,7 +297,7 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
             density="compact"
             emptyState={
               <EmptyState
-                icon={<Icon.check className="size-8 text-emerald-300" />}
+                icon={<Icon.check className="size-8 text-status-ok" />}
                 title="No pending approvals"
                 description="Dangerous tool invocations will park here for a human to review."
               />
@@ -309,67 +310,62 @@ export function ApprovalsView({ pushToast, gamifyEnabled = false }: ApprovalsVie
 
   return (
     <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col gap-4 p-4">
-      <RomanSurfaceHeader
-        domainTag="REVIEW · APPROVALS"
+      <ApprovalsVuvDeck
+        domain_tag="REVIEW · APPROVALS"
         title="Pre-Execution Approval Ledger & Security Gate"
         subtitle="Inspect parked tool executions, permission policies, and capability gates."
-        waxSealBadge={approvals.length > 0 ? 'GATE PENDING' : 'GATE SECURED'}
-        icon={<Icon.shield className="size-5 text-[#F3E5AB]" />}
-        gauges={[
-          {
-            label: 'PENDING',
-            valueText: `${approvals.length}`,
-            ratio:
-              approvals.length === 0
-                ? 0
-                : queueFilter === 'shell'
-                  ? shellApprovalsCount / approvals.length
-                  : displayedApprovals.length / approvals.length,
-            tone: approvals.length > 0 ? 'crimson' : 'emerald',
-            purpose: 'Parked actions requiring explicit human approval',
-            actionHint:
-              queueFilter === 'shell'
-                ? 'Click to show all parked approvals'
-                : 'Click to filter queue to shell/exec approvals',
-            active: queueFilter === 'shell',
-            onClick: () => {
-              setQueueFilter((prev) => (prev === 'shell' ? 'all' : 'shell'));
-              queueRegionRef.current?.scrollIntoView?.({ block: 'nearest' });
-            },
-          },
-          {
-            label: 'MODE',
-            valueText: permissionMode.toUpperCase().slice(0, 6),
-            ratio: loading ? 0 : (modeIndex + 1) / PERMISSION_MODE_OPTIONS.length,
-            tone: 'gold',
-            purpose: 'Active permission gate security posture',
-            actionHint: 'Click to cycle active permission gate mode',
-            active: permissionMode !== 'ask',
-            onClick: () => {
-              const next =
-                PERMISSION_MODE_OPTIONS[(modeIndex + 1) % PERMISSION_MODE_OPTIONS.length]!;
-              setMode(next.id);
-            },
-          },
-        ]}
-        actions={
-          <div className="flex max-w-full flex-wrap items-center gap-2">
-            <span className="sr-only">{useLabel('appr-pending')}</span>
-            <div role="group" aria-label="Permission mode" className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] uppercase tracking-[0.15em] text-brass">Mode</span>
-              <Segment
-                value={permissionMode}
-                onChange={(id) => setMode(id as PermissionMode)}
-                options={PERMISSION_MODE_OPTIONS}
-                size="xs"
-              />
-            </div>
-            <Button variant="ghost" size="xs" onClick={refresh} aria-label="Refresh approvals">
-              <Icon.refresh className="size-4 text-[#D6CEBF]" />
-            </Button>
-          </div>
+        wax_seal={approvals.length > 0 ? 'GATE PENDING' : 'GATE SECURED'}
+        parked_value={`${approvals.length}`}
+        parked_ratio={
+          approvals.length === 0
+            ? 0
+            : queueFilter === 'shell'
+              ? shellApprovalsCount / approvals.length
+              : displayedApprovals.length / approvals.length
         }
+        parked_tone={approvals.length > 0 ? 'crimson' : 'emerald'}
+        shell_value={`${shellApprovalsCount} Shell`}
+        shell_ratio={approvals.length > 0 ? shellApprovalsCount / approvals.length : 0}
+        shell_tone={shellApprovalsCount > 0 ? 'gold' : 'emerald'}
+        shell_hint={
+          queueFilter === 'shell'
+            ? 'Click to show all parked approvals'
+            : 'Click to filter queue to shell/exec approvals'
+        }
+        shell_active={queueFilter === 'shell'}
+        mode_value={permissionMode.toUpperCase().slice(0, 6)}
+        mode_ratio={loading ? 0 : (modeIndex + 1) / PERMISSION_MODE_OPTIONS.length}
+        mode_active={permissionMode !== 'ask'}
+        cli_command={`$ vox approvals list --mode ${permissionMode}`}
+        on_show_all={() => {
+          setQueueFilter('all');
+          queueRegionRef.current?.scrollIntoView?.({ block: 'nearest' });
+        }}
+        on_toggle_shell={() => {
+          setQueueFilter((prev) => (prev === 'shell' ? 'all' : 'shell'));
+          queueRegionRef.current?.scrollIntoView?.({ block: 'nearest' });
+        }}
+        on_cycle_mode={() => {
+          const next =
+            PERMISSION_MODE_OPTIONS[(modeIndex + 1) % PERMISSION_MODE_OPTIONS.length]!;
+          setMode(next.id);
+        }}
       />
+      <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
+        <span className="sr-only">{useLabel('appr-pending')}</span>
+        <div role="group" aria-label="Permission mode" className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] uppercase tracking-[0.15em] text-brass">Mode</span>
+          <Segment
+            value={permissionMode}
+            onChange={(id) => setMode(id as PermissionMode)}
+            options={PERMISSION_MODE_OPTIONS}
+            size="xs"
+          />
+        </div>
+        <Button variant="ghost" size="xs" onClick={refresh} aria-label="Refresh approvals">
+          <Icon.refresh className="size-4 text-text-secondary" />
+        </Button>
+      </div>
 
       <MasterDetailWorkbench
         storageKey="vox.layout.approvals.v4"

@@ -71,14 +71,18 @@ fn tauri_commands_wrap_endpoint_lib_fns() {
     let main = &rust.files["src-tauri/src/main.rs"];
     let lib = &rust.files["src-tauri/src/lib.rs"];
     assert!(
-        main.contains("async fn twice(request: serde_json::Value) -> Result<i64, String>"),
+        main.contains("pub struct TwiceRequest"),
+        "expected typed TwiceRequest struct in main.rs:\n{main}"
+    );
+    assert!(
+        main.contains("async fn twice(request: TwiceRequest) -> Result<i64, VoxCommandError>"),
         "{main}"
     );
     assert!(
-        main.contains("let n: i64 = serde_json::from_value(request[\"n\"].clone())"),
-        "{main}"
+        !main.contains("request: serde_json::Value"),
+        "untyped serde_json::Value request parameter must not be emitted:\n{main}"
     );
-    assert!(main.contains("Ok(demo_app::twice(n))"), "{main}");
+    assert!(main.contains("Ok(demo_app::twice(request.n))"), "{main}");
     assert!(
         !main.contains("_double"),
         "helper calls stay in lib.rs:\n{main}"
@@ -87,4 +91,24 @@ fn tauri_commands_wrap_endpoint_lib_fns() {
         lib.contains("pub fn twice(") && lib.contains("pub fn four("),
         "{lib}"
     );
+}
+
+#[test]
+fn tauri_live_query_emits_typed_ipc_channel_and_command_error() {
+    let src = r#"
+@live
+query watch_logs(room: str) to Stream[str] {
+    return ["ready"]
+}
+"#;
+    let hir = lower_module(&parse(lex(src)).expect("parse"));
+    let rust = generate(&hir, "demo_app", RustAppShell::TauriApp).expect("rust generate");
+    let main = &rust.files["src-tauri/src/main.rs"];
+    assert!(main.contains("pub struct VoxCommandError"), "{main}");
+    assert!(main.contains("pub struct WatchLogsRequest"), "{main}");
+    assert!(
+        main.contains("async fn watch_logs(request: WatchLogsRequest, on_event: tauri::ipc::Channel<String>) -> Result<Vec<String>, VoxCommandError>"),
+        "{main}"
+    );
+    assert!(main.contains("on_event.send("), "{main}");
 }

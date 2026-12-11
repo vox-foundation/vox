@@ -1,0 +1,482 @@
+//! Deterministic `.vox` VUV v2 -> React TSX generation & drift check for VoxAxis (`AXIS-01`).
+
+use std::collections::BTreeSet;
+use std::path::{Component, Path};
+
+use anyhow::{Context, bail};
+use serde::Deserialize;
+
+use crate::codegen_ts::{CodegenOptions, generate_with_options};
+use crate::projection_bundle::project_and_validate;
+use crate::web_ir::validate::validate_web_ir_with_registry;
+use vox_compiler::hir::lower_module;
+use vox_compiler::lexer::cursor::lex;
+use vox_compiler::parser::parse;
+use vox_compiler::target::Target;
+use vox_compiler::tokens::TokenRegistry;
+use vox_compiler::typeck::typecheck_module;
+
+#[derive(Debug, Deserialize)]
+struct SurfaceOwnershipContract {
+    #[serde(default)]
+    surfaces: Vec<SurfaceEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SurfaceEntry {
+    id: String,
+    #[serde(default)]
+    authoring_track: Option<String>,
+    #[serde(default)]
+    vuv_hybrid_surfaces: Vec<VuvHybridSurfaceSpec>,
+}
+
+/// One self-hosted VoxAxis surface entry in `contracts/frontend/surface-ownership.v1.yaml`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct VuvHybridSurfaceSpec {
+    pub id: String,
+    pub component_name: String,
+    pub vox_source: String,
+    pub generated_tsx: String,
+    pub host_tsx: String,
+}
+
+/// Strict zero-warning `.vox` VUV v2 compiler + WebIR validator + TSX generator (`AXIS-01`, `AXIS-02`).
+pub fn compile_vox_vuv_component_strict(
+    vox_rel_path: &str,
+    src: &str,
+    component_name: &str,
+) -> anyhow::Result<String> {
+    compile_vox_vuv_component_strict_with_registry(vox_rel_path, src, component_name, None)
+}
+
+/// Strict zero-warning `.vox` VUV v2 compiler + WebIR validator (with optional project `TokenRegistry`) + TSX generator.
+pub fn compile_vox_vuv_component_strict_with_registry(
+    vox_rel_path: &str,
+    src: &str,
+    component_name: &str,
+    registry: Option<&TokenRegistry>,
+) -> anyhow::Result<String> {
+    let tokens = lex(src);
+    let module = parse(tokens).map_err(|errs| {
+        anyhow::anyhow!(
+            "parse error in {vox_rel_path}: {}",
+            errs.into_iter()
+                .map(|e| format!("{e:?}"))
+                .collect::<Vec<_>>()
+                .join(" | ")
+        )
+    })?;
+
+    let typeck_diags = typecheck_module(&module, src);
+    if !typeck_diags.is_empty() {
+        let formatted = typeck_diags
+            .iter()
+            .map(|d| {
+                format!(
+                    "[{:?}] {}: {}",
+                    d.severity,
+                    d.code.as_deref().unwrap_or("typeck"),
+                    d.message
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(" | ");
+        bail!("typecheck diagnostics in {vox_rel_path}: {formatted}");
+    }
+
+    let hir = lower_module(&module);
+    let bundle = project_and_validate(&hir, Target::TypeScript).map_err(|diags| {
+        anyhow::anyhow!(
+            "emission profile validation failed in {vox_rel_path}: {}",
+            diags
+                .into_iter()
+                .map(|d| format!("{}: {}", d.code, d.message))
+                .collect::<Vec<_>>()
+                .join(" | ")
+        )
+    })?;
+
+    let web_diags: Vec<String> = validate_web_ir_with_registry(&bundle.web, registry)
+        .into_iter()
+        .filter(|d| d.code != "web_ir_validate.route.unreachable")
+        .map(|d| format!("{}: {}", d.code, d.message))
+        .collect();
+    if !web_diags.is_empty() {
+        bail!(
+            "WebIR validation diagnostics in {vox_rel_path}: {}",
+            web_diags.join(" | ")
+        );
+    }
+
+    let out = generate_with_options(
+        &hir,
+        CodegenOptions {
+            no_emit_entry: true,
+            ..CodegenOptions::default()
+        },
+    )
+    .map_err(|e| anyhow::anyhow!("TS codegen failed in {vox_rel_path}: {e}"))?;
+
+    if !out.reactive_stats.reactive_view_emit_failures.is_empty() {
+        let errs = out
+            .reactive_stats
+            .reactive_view_emit_failures
+            .iter()
+            .map(|d| format!("{}: {}", d.code, d.message))
+            .collect::<Vec<_>>()
+            .join(" | ");
+        bail!("reactive view emit failure in {vox_rel_path}: {errs}");
+    }
+
+    let out_diags: Vec<String> = out
+        .diagnostics
+        .iter()
+        .filter(|d| d.code != "web_ir_validate.route.unreachable")
+        .map(|d| format!("{}: {}", d.code, d.message))
+        .collect();
+    if !out_diags.is_empty() {
+        bail!(
+            "codegen diagnostics in {vox_rel_path}: {}",
+            out_diags.join(" | ")
+        );
+    }
+
+    let target_file = format!("{component_name}.tsx");
+    let (_, tsx) = out
+        .files
+        .into_iter()
+        .find(|(name, _)| name == &target_file)
+        .ok_or_else(|| {
+            anyhow::anyhow!("{vox_rel_path} did not emit expected component `{target_file}`")
+        })?;
+
+    let norm_rel = vox_rel_path.replace('\\', "/");
+    Ok(format!(
+        "// @generated by vox ci gui-vuv-sync from {norm_rel} — DO NOT EDIT.\n{tsx}"
+    ))
+}
+
+fn validate_repo_rel_path(field: &str, rel: &str, surface_id: &str) -> anyhow::Result<()> {
+    if rel.trim().is_empty() {
+        bail!("surface `{surface_id}` `{field}` path must not be empty");
+    }
+    let has_win_drive = rel.as_bytes().get(1) == Some(&b':')
+        && rel.as_bytes().first().is_some_and(u8::is_ascii_alphabetic);
+    let path = Path::new(rel);
+    if path.is_absolute()
+        || rel.starts_with('/')
+        || rel.starts_with('\\')
+        || has_win_drive
+        || path.components().any(|c| {
+            matches!(
+                c,
+                Component::ParentDir | Component::RootDir | Component::Prefix(_)
+            )
+        })
+    {
+        bail!(
+            "surface `{surface_id}` `{field}` path `{rel}` must be repo-relative without `..` or absolute roots"
+        );
+    }
+    Ok(())
+}
+
+fn strip_tsx_comments(src: &str) -> String {
+    let mut out = String::with_capacity(src.len());
+    let mut chars = src.char_indices().peekable();
+    let mut quote: Option<char> = None;
+    while let Some((_, ch)) = chars.next() {
+        if let Some(q) = quote {
+            out.push(ch);
+            if ch == '\\' {
+                if let Some((_, next_ch)) = chars.next() {
+                    out.push(next_ch);
+                }
+            } else if ch == q {
+                quote = None;
+            }
+            continue;
+        }
+        if matches!(ch, '"' | '\'' | '`') {
+            quote = Some(ch);
+            out.push(ch);
+            continue;
+        }
+        if ch == '/' {
+            if chars.peek().is_some_and(|(_, next_ch)| *next_ch == '/') {
+                let _ = chars.next();
+                for (_, c) in chars.by_ref() {
+                    if c == '\n' {
+                        out.push('\n');
+                        break;
+                    }
+                }
+                continue;
+            }
+            if chars.peek().is_some_and(|(_, next_ch)| *next_ch == '*') {
+                let _ = chars.next();
+                while let Some((_, c)) = chars.next() {
+                    if c == '\n' {
+                        out.push('\n');
+                    } else if c == '*' && chars.peek().is_some_and(|(_, next_ch)| *next_ch == '/') {
+                        let _ = chars.next();
+                        break;
+                    }
+                }
+                continue;
+            }
+        }
+        out.push(ch);
+    }
+    out
+}
+
+fn contains_ident_token(haystack: &str, ident: &str) -> bool {
+    let is_ident_char = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'$';
+    let mut search_from = 0;
+    while let Some(rel) = haystack[search_from..].find(ident) {
+        let abs = search_from + rel;
+        let end = abs + ident.len();
+        let prev_ok = abs == 0 || !is_ident_char(haystack.as_bytes()[abs - 1]);
+        let next_ok = end == haystack.len() || !is_ident_char(haystack.as_bytes()[end]);
+        if prev_ok && next_ok {
+            return true;
+        }
+        search_from = end;
+    }
+    false
+}
+
+fn host_has_real_import(clean_src: &str, component_name: &str) -> bool {
+    let mut search_from = 0;
+    while let Some(rel) = clean_src[search_from..].find("import") {
+        let abs = search_from + rel;
+        let after_idx = abs + "import".len();
+        search_from = after_idx;
+        let prev_ok = abs == 0
+            || (!clean_src.as_bytes()[abs - 1].is_ascii_alphanumeric()
+                && clean_src.as_bytes()[abs - 1] != b'_');
+        let next_ok = clean_src[after_idx..]
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_whitespace() || c == '{');
+        if !prev_ok || !next_ok {
+            continue;
+        }
+        let rest = clean_src[after_idx..].trim_start();
+        if rest.starts_with("type ") || rest.starts_with("type{") {
+            continue;
+        }
+        let stmt_end = rest.find([';', '\n']).unwrap_or(rest.len());
+        // Support multi-line `import { ... } from '...'`
+        let close_stmt = if rest[..stmt_end].contains("from") {
+            stmt_end
+        } else {
+            rest.find(';').unwrap_or(stmt_end)
+        };
+        let stmt = &rest[..close_stmt];
+        if let Some(from_idx) = stmt.find("from")
+            && contains_ident_token(&stmt[..from_idx], component_name)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn host_has_jsx_element(clean_src: &str, component_name: &str) -> bool {
+    let tag_prefix = format!("<{component_name}");
+    let mut search_from = 0;
+    while let Some(rel) = clean_src[search_from..].find(&tag_prefix) {
+        let after = search_from + rel + tag_prefix.len();
+        if clean_src[after..]
+            .chars()
+            .next()
+            .is_some_and(|ch| matches!(ch, ' ' | '\n' | '\r' | '\t' | '/' | '>'))
+        {
+            return true;
+        }
+        search_from = after;
+    }
+    false
+}
+
+fn verify_host_tsx_wiring(repo_root: &Path, spec: &VuvHybridSurfaceSpec) -> anyhow::Result<()> {
+    let host_abs = repo_root.join(&spec.host_tsx);
+    let host_src = std::fs::read_to_string(&host_abs)
+        .with_context(|| format!("read host TSX {} for `{}`", spec.host_tsx, spec.id))?;
+    let clean_host = strip_tsx_comments(&host_src);
+    let has_import = host_has_real_import(&clean_host, &spec.component_name);
+    let has_jsx = host_has_jsx_element(&clean_host, &spec.component_name);
+    if !has_import || !has_jsx {
+        bail!(
+            "host TSX `{}` does not wire generated component `{}` (import={has_import}, jsx={has_jsx})",
+            spec.host_tsx,
+            spec.component_name
+        );
+    }
+    Ok(())
+}
+
+/// Synchronize (`write = true`) or verify byte-for-byte parity (`write = false`) of every
+/// `vox-vuv-hybrid` surface declared in `contracts/frontend/surface-ownership.v1.yaml`.
+pub fn run_gui_vuv_sync(repo_root: &Path, write: bool) -> anyhow::Result<usize> {
+    let contract_path = repo_root.join("contracts/frontend/surface-ownership.v1.yaml");
+    let raw_contract = std::fs::read_to_string(&contract_path)
+        .with_context(|| format!("read {}", contract_path.display()))?;
+    let contract: SurfaceOwnershipContract = serde_yaml::from_str(&raw_contract)
+        .with_context(|| format!("parse {}", contract_path.display()))?;
+
+    let vox_gui = contract
+        .surfaces
+        .iter()
+        .find(|s| s.id == "vox-gui")
+        .ok_or_else(|| anyhow::anyhow!("surface-ownership.v1.yaml missing `vox-gui` entry"))?;
+
+    if vox_gui.authoring_track.as_deref() != Some("vox-vuv-hybrid") {
+        bail!(
+            "vox-gui `authoring_track` must be `vox-vuv-hybrid`, found {:?}",
+            vox_gui.authoring_track
+        );
+    }
+
+    if vox_gui.vuv_hybrid_surfaces.len() < 7 {
+        bail!(
+            "expected at least 7 vuv_hybrid_surfaces in surface-ownership.v1.yaml, found {}",
+            vox_gui.vuv_hybrid_surfaces.len()
+        );
+    }
+
+    for spec in &vox_gui.vuv_hybrid_surfaces {
+        validate_repo_rel_path("vox_source", &spec.vox_source, &spec.id)?;
+        validate_repo_rel_path("generated_tsx", &spec.generated_tsx, &spec.id)?;
+        validate_repo_rel_path("host_tsx", &spec.host_tsx, &spec.id)?;
+    }
+
+    let tokens_path = repo_root.join("vox.tokens.json");
+    let registry = if tokens_path.is_file() {
+        let raw_tokens = std::fs::read_to_string(&tokens_path)
+            .with_context(|| format!("read {}", tokens_path.display()))?;
+        Some(
+            TokenRegistry::load_from_str(&raw_tokens)
+                .with_context(|| format!("parse {}", tokens_path.display()))?,
+        )
+    } else {
+        None
+    };
+
+    let vox_dir = repo_root.join("crates/vox-gui/vox_src");
+    let mapped_sources: BTreeSet<String> = vox_gui
+        .vuv_hybrid_surfaces
+        .iter()
+        .map(|s| s.vox_source.replace('\\', "/"))
+        .collect();
+    if vox_dir.is_dir() {
+        for entry in std::fs::read_dir(&vox_dir)? {
+            let entry = entry?;
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) == Some("vox") {
+                let rel = path
+                    .strip_prefix(repo_root)
+                    .unwrap_or(&path)
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                if !mapped_sources.contains(&rel) {
+                    bail!(
+                        "unmapped .vox source `{rel}` in crates/vox-gui/vox_src — register it in contracts/frontend/surface-ownership.v1.yaml"
+                    );
+                }
+            }
+        }
+    }
+
+    let mut count = 0usize;
+    for spec in &vox_gui.vuv_hybrid_surfaces {
+        let vox_abs = repo_root.join(&spec.vox_source);
+        let src = std::fs::read_to_string(&vox_abs)
+            .with_context(|| format!("read {} ({})", spec.vox_source, spec.id))?;
+        let rendered = compile_vox_vuv_component_strict_with_registry(
+            &spec.vox_source,
+            &src,
+            &spec.component_name,
+            registry.as_ref(),
+        )?;
+        let out_abs = repo_root.join(&spec.generated_tsx);
+        if write {
+            if let Some(parent) = out_abs.parent() {
+                std::fs::create_dir_all(parent)
+                    .with_context(|| format!("mkdir {}", parent.display()))?;
+            }
+            std::fs::write(&out_abs, &rendered)
+                .with_context(|| format!("write {}", out_abs.display()))?;
+        } else {
+            let on_disk = std::fs::read_to_string(&out_abs).with_context(|| {
+                format!(
+                    "missing generated TSX {} for `{}` — run `vox ci gui-vuv-sync --write`",
+                    spec.generated_tsx, spec.id
+                )
+            })?;
+            if on_disk != rendered {
+                bail!(
+                    "gui-vuv-sync drift detected in `{}` ({}): on-disk `{}` differs from `{}` — run `vox ci gui-vuv-sync --write`",
+                    spec.id,
+                    spec.component_name,
+                    spec.generated_tsx,
+                    spec.vox_source
+                );
+            }
+        }
+        verify_host_tsx_wiring(repo_root, spec)?;
+        count += 1;
+    }
+
+    Ok(count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gui_vuv_sync_compiles_all_vox_surfaces_in_repo() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .expect("repo root")
+            .to_path_buf();
+        let verified = run_gui_vuv_sync(&repo_root, false).expect("run_gui_vuv_sync check");
+        assert!(verified >= 7, "expected >= 7 surfaces, got {verified}");
+    }
+
+    #[test]
+    fn rejects_parent_dir_and_absolute_paths_in_surface_contract() {
+        assert!(validate_repo_rel_path("vox_source", "../secret.vox", "s1").is_err());
+        assert!(validate_repo_rel_path("generated_tsx", "/tmp/Out.tsx", "s1").is_err());
+        assert!(validate_repo_rel_path("host_tsx", "C:\\Out.tsx", "s1").is_err());
+        assert!(
+            validate_repo_rel_path(
+                "vox_source",
+                "crates/vox-gui/vox_src/PoliciesView.vox",
+                "s1"
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn host_wiring_requires_value_import_and_exact_jsx_tag_boundary() {
+        let fake_comment = "// import { FooDeck } from './FooDeck';\n/* <FooDeck /> */\n";
+        let clean = strip_tsx_comments(fake_comment);
+        assert!(!host_has_real_import(&clean, "FooDeck"));
+        assert!(!host_has_jsx_element(&clean, "FooDeck"));
+
+        let prefix_collision = "import { FooDeckExtra } from './FooDeckExtra';\nexport const V = () => <FooDeckExtra />;\n";
+        assert!(!host_has_real_import(prefix_collision, "FooDeck"));
+        assert!(!host_has_jsx_element(prefix_collision, "FooDeck"));
+
+        let valid = "import {\n  FooDeck,\n} from '../generated/vuv/FooDeck';\nexport const V = () => <FooDeck\n  title=\"ok\"\n/>;\n";
+        assert!(host_has_real_import(valid, "FooDeck"));
+        assert!(host_has_jsx_element(valid, "FooDeck"));
+    }
+}

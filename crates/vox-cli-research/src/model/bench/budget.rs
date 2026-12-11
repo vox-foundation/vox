@@ -35,7 +35,10 @@ impl Price {
 pub fn price_for(spec: &ModelSpec) -> Price {
     let local = matches!(
         spec.provider_type,
-        ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::Custom(_)
+        ProviderType::Ollama
+            | ProviderType::VoxLocal
+            | ProviderType::OmlxLocal
+            | ProviderType::Custom(_)
     );
     if local || spec.is_free || spec.id.ends_with(":free") {
         return Price::FREE;

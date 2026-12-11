@@ -551,6 +551,10 @@ pub enum SecretId {
     VoxMinicheckEndpoint,
     /// Optional model ID override (`VOX_MINICHECK_MODEL`) for calibrated hybrid MiniCheck verification.
     VoxMinicheckModel,
+    /// Base URL override (`VOX_OMLX_BASE_URL`) for local Apple Silicon `oMLX` inference server.
+    VoxOmlxBaseUrl,
+    /// Optional API key (`VOX_OMLX_API_KEY`) for local Apple Silicon `oMLX` inference server.
+    VoxOmlxApiKey,
 }
 
 pub const ALL_CHAT_OPTIONALS: &[SecretId] = &[
@@ -593,6 +597,8 @@ pub const ALL_CHAT_OPTIONALS: &[SecretId] = &[
     SecretId::VoxCapabilityCodeGenModel,
     SecretId::VoxRoutingHardPinModel,
     SecretId::VoxHfRouterChatCompletionsUrl,
+    SecretId::VoxOmlxBaseUrl,
+    SecretId::VoxOmlxApiKey,
 ];
 
 pub const CHAT_CLOUD_PRIMARY: &[SecretId] = &[SecretId::OpenRouterApiKey];
@@ -842,6 +848,20 @@ mod tests {
             assert_eq!(spec.id as u32, id as u32);
             assert_eq!(spec.canonical_env, expected_env);
             assert_eq!(spec.policy, crate::policy::SecretPolicy::optional_skip());
+        }
+    }
+
+    #[test]
+    fn omlx_ids_resolve_to_device_local_optional_specs() {
+        for (id, expected_env) in [
+            (SecretId::VoxOmlxBaseUrl, "VOX_OMLX_BASE_URL"),
+            (SecretId::VoxOmlxApiKey, "VOX_OMLX_API_KEY"),
+        ] {
+            let spec = id.spec();
+            assert_eq!(spec.id as u32, id as u32);
+            assert_eq!(spec.canonical_env, expected_env);
+            assert_eq!(spec.policy, crate::policy::SecretPolicy::optional_skip());
+            assert!(id.metadata().device_local_only);
         }
     }
 }

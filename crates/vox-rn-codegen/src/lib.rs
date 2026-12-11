@@ -54,6 +54,8 @@ pub struct RnCodegenOutput {
 pub fn generate_rn(hir: &HirModule, options: &CodegenOptions) -> Result<RnCodegenOutput, String> {
     let mut files: Vec<(String, String)> = Vec::new();
     let mut diagnostics: Vec<vox_codegen::web_ir::WebIrDiagnostic> = Vec::new();
+    let web_ir = vox_codegen::web_ir::lower::lower_hir_to_web_ir(hir);
+    diagnostics.extend(vox_codegen::web_ir::validate::validate_web_ir(&web_ir));
 
     // Components — one file each. Precompute the reference universes once so
     // each component can emit imports for the sibling components and endpoint
@@ -81,12 +83,25 @@ pub fn generate_rn(hir: &HirModule, options: &CodegenOptions) -> Result<RnCodege
             )
         })
         .collect();
+    let extern_comp_modules: std::collections::HashMap<String, String> = hir
+        .components
+        .iter()
+        .filter_map(|c| {
+            c.extern_module
+                .as_ref()
+                .map(|spec| (c.name.clone(), spec.clone()))
+        })
+        .collect();
     let screen_root_names = vox_codegen::codegen_ts::screen_root_component_names(hir);
     for rc in &hir.components {
+        if rc.extern_module.is_some() {
+            continue;
+        }
         let (filename, content) = component::emit_rn_component(
             rc,
             &known_components,
             &form_names,
+            &extern_comp_modules,
             &endpoint_params,
             &screen_root_names,
             &hir.imports,
@@ -214,7 +229,7 @@ pub fn generate_rn(hir: &HirModule, options: &CodegenOptions) -> Result<RnCodege
     // @routes — emit Expo Router file-system route tree. When routes are
     // declared, expo-router (not App.tsx) is the app entry; the scaffold
     // adjusts its `main` field accordingly.
-    let route_files = routes::emit_expo_router_files(&hir.client_routes);
+    let route_files = routes::emit_expo_router_files(hir);
     let has_routes = !route_files.is_empty();
     for (filename, content) in route_files {
         files.push((filename, content));
@@ -222,7 +237,7 @@ pub fn generate_rn(hir: &HirModule, options: &CodegenOptions) -> Result<RnCodege
 
     // Expo project scaffolding — emitted only when components exist (no point in
     // an Expo app shell otherwise) and not overwritten on subsequent builds.
-    if !hir.components.is_empty() {
+    if hir.components.iter().any(|c| c.extern_module.is_none()) {
         for (filename, content) in scaffold::emit_expo_scaffold(
             hir,
             has_routes,

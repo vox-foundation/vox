@@ -1,8 +1,8 @@
 {
-  "catalog_operations": 1447,
+  "catalog_operations": 1453,
   "paired_operations": 44,
   "mcp_only_operations": 381,
-  "cli_only_operations": 1022,
+  "cli_only_operations": 1028,
   "mcp_tool_count": 425,
-  "cli_path_count": 1066
+  "cli_path_count": 1072
 }

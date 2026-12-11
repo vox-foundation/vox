@@ -628,22 +628,14 @@ export function Dashboard({
       </div>
 
       {/* Workspace Architecture & Simulation Map (Plate 2 Romanesque Edition - immediately below KPI strip) */}
-      <div className="mx-5 mb-2.5 rounded-xl border-2 border-[#C59B27] bg-bg-surface shadow-[0_10px_28px_rgba(0,0,0,0.25)] overflow-hidden">
+      <div className="mx-4 mb-2 rounded-xl border border-border-subtle bg-bg-surface shadow-md overflow-hidden">
         <div
-          data-roman-frieze="true"
-          data-roman-frieze-relief="true"
-          data-frieze-domain="imperium"
-          className="vox-roman-frieze-banner vox-animate-marble-sheen flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-xs border-b-2 border-[#C59B27]"
+          className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-xs border-b border-border-subtle bg-bg-elevated/70"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <RomanMedallion active size="sm">
-              <Icon.romanColumn className="size-3.5 text-[#FFF8E7]" aria-hidden="true" />
-            </RomanMedallion>
-            <span className="font-display text-[11px] font-bold text-text-primary uppercase tracking-[0.14em] truncate">
+            <Icon.romanColumn className="size-3.5 text-brass shrink-0" aria-hidden="true" />
+            <span className="font-display text-[11px] font-bold text-text-primary uppercase tracking-[0.12em] truncate">
               Workspace Architecture Map
-            </span>
-            <span className="hidden sm:inline-block rounded border border-[#785312] bg-linear-to-b from-[#F2D67B] via-[#D4AF37] to-[#9A741C] px-2 py-0.5 font-display text-[9px] font-bold text-[#1A1205]">
-              Click any building or subsystem to navigate
             </span>
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -656,7 +648,7 @@ export function Dashboard({
               <button
                 type="button"
                 onClick={() => onNavigate?.('vox-harness-river')}
-                className="vox-brass-plaque-btn inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-display text-[11px] uppercase tracking-wider transition"
+                className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-bg-surface px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary hover:border-accent-default transition"
               >
                 <Icon.aqueductArch className="size-3" aria-hidden="true" />
                 <span>Pipeline Cascade</span>
@@ -671,7 +663,7 @@ export function Dashboard({
               <button
                 type="button"
                 onClick={() => onNavigate?.('vox-Ludus-view')}
-                className="vox-brass-plaque-btn inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-wider transition"
+                className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-bg-surface px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary hover:border-accent-default transition"
               >
                 <Icon.astrolabeRadar className="size-3" aria-hidden="true" />
                 <span>Full-Screen Map</span>
@@ -686,7 +678,7 @@ export function Dashboard({
               <button
                 type="button"
                 onClick={() => setSandboxCollapsed(!sandboxCollapsed)}
-                className="vox-brass-plaque-btn rounded-md px-2.5 py-1 font-display text-[11px] uppercase tracking-wider transition"
+                className="rounded-md border border-border-subtle bg-bg-surface px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-wider text-text-primary hover:border-accent-default transition"
               >
                 {sandboxCollapsed ? 'Expand' : 'Collapse'}
               </button>

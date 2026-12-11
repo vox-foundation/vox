@@ -304,6 +304,9 @@ pub async fn run_train(
             );
         }
     }
+    if !opts.plan_only && crate::commands::mens::preflight::targets_apple_metal_gpu(&device) {
+        crate::commands::mens::preflight::preflight_omlx_metal_residency(None).await?;
+    }
     let process_priority = if background {
         "low".to_string()
     } else {

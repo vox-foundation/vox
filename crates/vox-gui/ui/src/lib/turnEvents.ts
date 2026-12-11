@@ -12,6 +12,8 @@ export const TURN_EVENT_KINDS: readonly string[] = [
   'receipt_claims',
   'routing_decision',
   'research_trace',
+  'cv_flywheel_pass',
+  'cv_flywheel_verdict',
 ];
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
@@ -57,6 +59,30 @@ const VALIDATORS = new Map<string, (e: TurnEventDto) => boolean>([
       isCount(e.source_count) &&
       Array.isArray(e.stages) &&
       Array.isArray(e.sources),
+  ],
+  [
+    'cv_flywheel_pass',
+    (e) =>
+      isText(e.surface_id) &&
+      isCount(e.pass) &&
+      isCount(e.max_passes) &&
+      isText(e.stage) &&
+      isText(e.status) &&
+      isCount(e.visual_score) &&
+      isFlag(e.converged),
+  ],
+  [
+    'cv_flywheel_verdict',
+    (e) =>
+      isText(e.surface_id) &&
+      isCount(e.passes_run) &&
+      isCount(e.max_passes) &&
+      isCount(e.visual_before_score) &&
+      isCount(e.visual_after_score) &&
+      isCount(e.visual_delta) &&
+      isCount(e.estimated_psnr_db) &&
+      isFlag(e.converged) &&
+      isFlag(e.promote_baseline_eligible),
   ],
 ]);
 

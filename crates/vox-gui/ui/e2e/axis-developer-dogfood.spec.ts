@@ -90,8 +90,8 @@ test.describe('Vox Axis Interactive Developer Dogfooding (Playwright E2E)', () =
     await expect(page.getByTestId('axis-harness-river')).toBeVisible();
     await expect(page.getByTestId('harness-river-canvas')).toBeVisible();
 
-    // 2. Click "Routing & Tiers" inside HarnessRiverPanel to inspect the Routing drawer, then close it
-    await harnessDock.getByRole('button', { name: /Routing & Tiers/i }).click();
+    // 2. Click "Routing" inside HarnessRiverPanel to inspect the Routing drawer, then close it
+    await harnessDock.getByRole('button', { name: 'Routing', exact: true }).click();
     const routingDialog = page.getByRole('dialog', { name: 'Routing' });
     await expect(routingDialog).toBeVisible();
     await routingDialog.getByRole('button', { name: 'Close routing panel' }).click();
@@ -139,7 +139,7 @@ test.describe('Vox Axis Interactive Developer Dogfooding (Playwright E2E)', () =
     await submitComposer(page, voxPrompt);
 
     await expect(page.getByText(voxPrompt)).toBeVisible();
-    await expect(page.getByText('Mock quick-chat reply.')).toBeVisible();
+    await expect(page.getByText(/keeps lexer, parser, HIR lowering/)).toBeVisible();
 
     const syncTurns = await getCalls(page, (c) => c.cmd === 'chat_turn');
     expect(syncTurns.length).toBe(1);

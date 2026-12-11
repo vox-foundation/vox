@@ -18,6 +18,9 @@ sources:
   - path: target/dogfood_v97/rust/train_v97.jsonl
     weight: 4.0
     optional: false   # strict: curated v9.7 Rust spoke authoring + reasoning replay corpus
+  - path: mens/data/mix_sources/v11_vox_arch_rust.jsonl
+    weight: 2.0
+    optional: false   # strict: Phase 607 Vox workspace + Tauri 2 + Metal idioms
   - path: target/dogfood/rust_pairs.validated.jsonl
     weight: 2.0
     optional: true

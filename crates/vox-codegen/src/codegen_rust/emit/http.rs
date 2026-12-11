@@ -1172,6 +1172,10 @@ server live_room() to Channel[str, str] {
             pii: None,
             layer: None,
             auth: None,
+            invalidates: vec![],
+            optimistic_fn: None,
+            is_live: false,
+            cache_policy: None,
             span: Span::new(0, 0),
         };
         let guard = super::emit_webhook_guard_prelude(&sf, "sf_");

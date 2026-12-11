@@ -17,7 +17,10 @@ use vox_actor_runtime::route_capability_policy::{
 pub fn is_local_http_provider(provider_type: &ProviderType) -> bool {
     matches!(
         provider_type,
-        ProviderType::Ollama | ProviderType::PopuliMesh | ProviderType::VoxLocal
+        ProviderType::Ollama
+            | ProviderType::PopuliMesh
+            | ProviderType::VoxLocal
+            | ProviderType::OmlxLocal
     )
 }
 

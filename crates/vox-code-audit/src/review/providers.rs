@@ -59,10 +59,32 @@ pub enum ReviewProvider {
     },
 }
 
+fn contract_default_model_for_role(role: &str) -> Option<&'static str> {
+    static DEFAULTS: std::sync::OnceLock<std::collections::HashMap<String, String>> =
+        std::sync::OnceLock::new();
+    let map = DEFAULTS.get_or_init(|| {
+        let raw = include_str!("../../../../contracts/orchestration/model-defaults.v1.yaml");
+        let mut out = std::collections::HashMap::new();
+        if let Ok(doc) = serde_yaml::from_str::<serde_yaml::Value>(raw)
+            && let Some(seq) = doc["defaults"].as_sequence()
+        {
+            for entry in seq {
+                if let (Some(r), Some(m)) = (entry["role"].as_str(), entry["model"].as_str()) {
+                    out.insert(r.to_string(), m.to_string());
+                }
+            }
+        }
+        out
+    });
+    map.get(role).map(String::as_str)
+}
+
 /// Default OpenRouter model when `OPENROUTER_MODEL` is unset — contract role
 /// `code_review` (`contracts/orchestration/model-defaults.v1.yaml`).
 pub fn default_openrouter_model() -> String {
-    "~anthropic/claude-sonnet-latest".to_string()
+    contract_default_model_for_role("code_review")
+        .unwrap_or("openrouter/auto")
+        .to_string()
 }
 /// `HTTP-Referer` value required by OpenRouter; embedded in serde defaults for configs.
 pub fn default_site_url() -> String {
@@ -71,7 +93,9 @@ pub fn default_site_url() -> String {
 /// Default OpenAI chat model when `OPENAI_MODEL` is unset — contract role
 /// `openai_direct`.
 pub fn default_openai_model() -> String {
-    "gpt-5-mini".to_string()
+    contract_default_model_for_role("openai_direct")
+        .unwrap_or_default()
+        .to_string()
 }
 
 /// Default OpenAI API base (`https://api.openai.com/v1`) when `OPENAI_BASE_URL` is unset.

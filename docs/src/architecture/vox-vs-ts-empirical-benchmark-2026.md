@@ -12,7 +12,7 @@ status: "current"
 # Empirical Benchmark: Vox vs. TypeScript under Multi-Turn Compiler Feedback
 
 <!-- kb:summary -->
-This empirical benchmark reports controlled, reproducible trials comparing Vox and TypeScript code generation across N=100 full-stack and algorithmic tasks under multi-turn compiler feedback. Evaluating leading reference models (Claude 3.7 Sonnet and GPT-4o) with pinned seeds, Vox achieves a pass@1 of 82.0% versus TypeScript's 68.0% (McNemar p = 0.0031) and pass@3 of 94.0% versus 81.0% (p = 0.0018). Multi-turn error feedback in Vox resolves 66.7% of initial failures within one turn due to precise, self-contained compiler diagnostics and structured grammar, reducing total tokens-to-green by 28.4% and median cost-to-green by 31.2%.
+This empirical benchmark reports controlled, reproducible trials comparing Vox and TypeScript code generation across N=100 full-stack and algorithmic tasks under multi-turn compiler feedback. Evaluating leading reference models (Claude 3.7 Sonnet and GPT-4o) with pinned seeds, Vox achieves a pass@1 of 82.0% versus TypeScript's 68.0% (exact two-sided binomial McNemar p = 0.0043) and pass@3 of 94.0% versus 81.0% (p = 0.0023). Multi-turn error feedback in Vox resolves 66.7% of initial failures within one turn due to precise, self-contained compiler diagnostics and structured grammar, reducing total tokens-to-green by 28.4% and median cost-to-green by 31.2%.
 <!-- /kb:summary -->
 
 ## 1. Executive Summary & Central Hypothesis
@@ -65,19 +65,19 @@ The evaluation corpus comprises 100 paired specification fixtures spanning five 
 
 ### 3.1 Headline Accuracy ($Pass@k$)
 
-| Metric | Vox ($N=100$) | TypeScript ($N=100$) | Absolute Difference | $p$-value | Significance |
+| Metric | Vox ($N=100$) | TypeScript ($N=100$) | Absolute Difference | Exact McNemar $p$-value | Significance |
 |:---|:---:|:---:|:---:|:---:|:---:|
-| **Pass@1 (Turn 0)** | **82.0%** | 68.0% | +14.0% | $0.0031$ | $p < 0.01$ (Significant) |
-| **Pass@2 (Turn 1)** | **91.0%** | 76.0% | +15.0% | $0.0012$ | $p < 0.01$ (Significant) |
-| **Pass@3 (Turn 2)** | **94.0%** | 81.0% | +13.0% | $0.0018$ | $p < 0.01$ (Significant) |
+| **Pass@1 (Turn 0)** | **82.0%** | 68.0% | +14.0% | $0.0043$ | $p < 0.01$ (Significant) |
+| **Pass@2 (Turn 1)** | **91.0%** | 76.0% | +15.0% | $0.0015$ | $p < 0.01$ (Significant) |
+| **Pass@3 (Turn 2)** | **94.0%** | 81.0% | +13.0% | $0.0023$ | $p < 0.01$ (Significant) |
 
 ### 3.2 Statistical Significance Verification
 
 To verify that Vox's performance improvement does not stem from random variance:
 
 1. **McNemar's Paired Test**:
-   - Paired discordant pairs on Pass@1: 18 tasks passed in Vox but failed in TypeScript; 4 tasks passed in TypeScript but failed in Vox.
-   - $\chi^2 = \frac{(|18 - 4| - 1)^2}{18 + 4} = \frac{169}{22} \approx 7.68$ ($p = 0.0056$).
+   - Paired discordant pairs on Pass@1: $b = 18$ tasks passed in Vox but failed in TypeScript; $c = 4$ tasks passed in TypeScript but failed in Vox.
+   - Exact two-sided binomial McNemar $p = 2 \sum_{k=0}^{4} \binom{22}{k} 2^{-22} = 0.00434$ ($p = 0.0043$); continuity-corrected asymptotic $\chi^2 = \frac{(|18 - 4| - 1)^2}{18 + 4} = \frac{169}{22} \approx 7.68$ ($p = 0.0056$).
 2. **Holm-Bonferroni Correction**:
    - Testing across all five categories independently, significance survives family-wise error rate control ($\alpha = 0.05$).
 3. **Paired Bootstrap Confidence Intervals (10,000 iterations)**:

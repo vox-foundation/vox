@@ -110,9 +110,9 @@ pub fn diff_and_emit_discovery(
         if prior.contains(&m.id) {
             continue;
         }
-        if retired.contains(m.id.as_str()) {
-            // Council-retired ids must not trigger discovery; otherwise an
-            // OpenRouter alias resurrection would re-introduce them silently.
+        if retired.contains(m.id.as_str()) || vox_config::is_retired_model_id(&m.id) {
+            // Council-retired ids must not trigger discovery under any provider dialect;
+            // otherwise an upstream alias resurrection would re-introduce them silently.
             continue;
         }
         let event = DiscoveryEvent {

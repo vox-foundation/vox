@@ -45,7 +45,7 @@ pub fn emit_expo_scaffold(
 
     out.push((
         "app.json".to_string(),
-        emit_app_json(app_name, &slug, bundle_id, has_routes),
+        emit_app_json(app_name, &slug, bundle_id, has_routes, hir),
     ));
     out.push(("babel.config.js".to_string(), BABEL_CONFIG.to_string()));
     out.push(("metro.config.js".to_string(), METRO_CONFIG.to_string()));
@@ -58,8 +58,8 @@ pub fn emit_expo_scaffold(
 
     // Only emit the flat App.tsx when there are no routes — Expo Router
     // owns the boot path otherwise via app/_layout.tsx + app/index.tsx.
-    if !has_routes && let Some(first) = hir.components.first() {
-        out.push(("App.tsx".to_string(), emit_app_tsx(&first.name)));
+    if !has_routes && let Some(first) = hir.components.iter().find(|c| c.extern_module.is_none()) {
+        out.push(("App.tsx".to_string(), emit_app_tsx(&first.name, hir)));
     }
 
     out
@@ -85,18 +85,33 @@ fn slugify(name: &str) -> String {
     out
 }
 
-fn emit_app_json(name: &str, slug: &str, bundle_id: &str, has_routes: bool) -> String {
+fn emit_app_json(
+    name: &str,
+    slug: &str,
+    bundle_id: &str,
+    has_routes: bool,
+    hir: &HirModule,
+) -> String {
     // Use r## boundary so the embedded `#ffffff` color literal doesn't terminate the raw string.
     let plugins = if has_routes {
         "[\"expo-router\"]"
     } else {
         "[]"
     };
-    let scheme_field = if has_routes {
+    let explicit_scheme = hir.deep_link.as_ref().map(|d| d.scheme.as_str());
+    let scheme_field = if let Some(scheme) = explicit_scheme {
+        format!(",\n    \"scheme\": \"{scheme}\"")
+    } else if has_routes {
         format!(",\n    \"scheme\": \"{slug}\"")
     } else {
         String::new()
     };
+    let associated_domains = hir
+        .deep_link
+        .as_ref()
+        .and_then(|d| d.universal_link.as_deref())
+        .map(|domain| format!(",\n      \"associatedDomains\": [\"applinks:{domain}\"]"))
+        .unwrap_or_default();
     format!(
         r##"{{
   "expo": {{
@@ -112,7 +127,7 @@ fn emit_app_json(name: &str, slug: &str, bundle_id: &str, has_routes: bool) -> S
     }},
     "ios": {{
       "supportsTablet": true,
-      "bundleIdentifier": "{bundle_id}"
+      "bundleIdentifier": "{bundle_id}"{associated_domains}
     }},
     "android": {{
       "package": "{bundle_id}"
@@ -310,18 +325,55 @@ mod runtime_pin_tests {
     }
 }
 
-fn emit_app_tsx(first_component: &str) -> String {
+fn emit_app_tsx(first_component: &str, hir: &HirModule) -> String {
+    let has_back = hir.back_button.is_some();
+    let has_push = hir.push.is_some();
+    let react_import = if has_back || has_push {
+        "import React, { useEffect } from \"react\";"
+    } else {
+        "import React from \"react\";"
+    };
+    let mut mobile_imports = Vec::new();
+    if has_back {
+        mobile_imports.push("installBackButtonHandler");
+        mobile_imports.push("uninstallBackButtonHandler");
+    }
+    if has_push {
+        mobile_imports.push("installPushNotifications");
+    }
+    let mobile_import_line = if mobile_imports.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "import {{ {} }} from \"./mobile\";\n",
+            mobile_imports.join(", ")
+        )
+    };
+    let mut hooks = String::new();
+    if has_back || has_push {
+        hooks.push_str("  useEffect(() => {\n");
+        if has_back {
+            hooks.push_str("    installBackButtonHandler();\n");
+        }
+        if has_push {
+            hooks.push_str("    void installPushNotifications();\n");
+        }
+        if has_back {
+            hooks.push_str("    return () => { uninstallBackButtonHandler(); };\n");
+        }
+        hooks.push_str("  }, []);\n");
+    }
     format!(
         r#"// Auto-emitted root component. The first declared `component` in your Vox source
 // is wired as the entry view. To customize routing or layout, edit this file and
 // declare additional components.
-import React from "react";
+{react_import}
 import {{ SafeAreaProvider }} from "react-native-safe-area-context";
 import {{ StatusBar }} from "expo-status-bar";
-import {{ {first_component} }} from "./{first_component}";
+{mobile_import_line}import {{ {first_component} }} from "./{first_component}";
 
 export default function App(): React.ReactElement {{
-  return (
+{hooks}  return (
     <SafeAreaProvider>
       <StatusBar style="auto" />
       <{first_component} />

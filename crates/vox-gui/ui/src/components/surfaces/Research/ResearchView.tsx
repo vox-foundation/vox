@@ -32,7 +32,7 @@ import { CodeGenVerificationCard, type CodeGenVerificationPayload } from './Code
 import { BeforeAfterAuditInspector } from '../Scientia/BeforeAfterAuditInspector';
 import { promoteCandidate } from '../../../api/scientia';
 import { RomanSurfaceHeader } from '../../ui/RomanSurfaceHeader';
-import { RomanRotaryKnob } from '../../ui/RomanRotaryKnob';
+import { Slider } from '../../ui/Slider';
 import { BentoCard, BentoScrollRegion } from '../../ui/BentoGrid';
 import { Icon } from '../../ui/Icons';
 import { VoxSelect } from '../../ui/Select';
@@ -1983,8 +1983,6 @@ export function ResearchView({
                           <button
                             type="button"
                             data-slot="button"
-                            data-roman-plaque="true"
-                            data-roman-wax-seal="true"
                             onClick={() => setDetailWorkspaceTab('dag')}
                             className="vox-enameled-emerald-btn inline-flex h-9 items-center gap-2 rounded-md px-4 text-xs"
                           >
@@ -1994,8 +1992,6 @@ export function ResearchView({
                           <button
                             type="button"
                             data-slot="button"
-                            data-roman-plaque="true"
-                            data-roman-wax-seal="true"
                             onClick={() => setDetailWorkspaceTab('dag')}
                             className="vox-enameled-crimson-btn inline-flex h-9 items-center gap-2 rounded-md px-4 text-xs"
                           >
@@ -2071,32 +2067,37 @@ export function ResearchView({
                   </div>
                 )}
 
-                {/* Physical 3D Knurled Brass Rotary Instrument Bay (`WAVE DEPTH` + `CONFIDENCE GATE`) — directly under DAG */}
-                <div className="vox-recessed-subwell flex flex-wrap items-center justify-around gap-4 rounded-xl p-3">
-                  <RomanRotaryKnob
-                    ariaLabel="Wave depth"
-                    label="Wave Depth"
-                    value={waves}
-                    min={1}
-                    max={5}
-                    step={1}
-                    detents={[1, 2, 3, 4, 5]}
-                    size="md"
-                    formatValue={(v) => `${v} Waves`}
-                    onValueChange={(v) => setWaves(v as 1 | 2 | 3 | 4 | 5)}
-                  />
-                  <div className="flex flex-col items-center gap-1">
-                    <RomanRotaryKnob
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-border-subtle bg-bg-elevated/60 p-2.5">
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between font-mono text-[11px] text-text-muted">
+                      <span className="uppercase tracking-wider">Wave Depth</span>
+                      <span className="font-semibold text-text-primary tabular-nums">{waves} Waves</span>
+                    </div>
+                    <Slider
+                      ariaLabel="Wave depth"
+                      min={1}
+                      max={5}
+                      step={1}
+                      value={[waves]}
+                      onValueChange={([v]) => {
+                        if (v !== undefined) setWaves(v as 1 | 2 | 3 | 4 | 5);
+                      }}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between font-mono text-[11px] text-text-muted">
+                      <span className="uppercase tracking-wider">Confidence Gate</span>
+                      <span className="font-semibold text-text-primary tabular-nums">{minConfidenceGate}% min</span>
+                    </div>
+                    <Slider
                       ariaLabel="Minimum confidence gate"
-                      label="Confidence Gate"
-                      value={minConfidenceGate}
                       min={50}
                       max={95}
                       step={5}
-                      detents={[60, 70, 75, 85, 95]}
-                      size="md"
-                      formatValue={(v) => `${v}% min`}
-                      onValueChange={(v) => setMinConfidenceGate(v)}
+                      value={[minConfidenceGate]}
+                      onValueChange={([v]) => {
+                        if (v !== undefined) setMinConfidenceGate(v);
+                      }}
                     />
                     <span
                       data-testid="confidence-gate-status"

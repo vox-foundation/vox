@@ -23,7 +23,7 @@ This document defines the canonical vocabulary for the Vox programming language.
 `true`, `false`
 
 ## Decorators
-`@deprecated`, `@tool`, `@resource`, `@pure`, `@traced`, `@require`, `@scheduled`, `@ensure`, `@invariant`, `@forall`, `@fuzz`, `@test`, `@example`, `@server`, `@query`, `@mutation`, `@table`, `@index`, `@placeholder`, `@place`, `@loading`, `@ai`
+`@deprecated`, `@tool`, `@resource`, `@pure`, `@traced`, `@require`, `@scheduled`, `@ensure`, `@invariant`, `@forall`, `@fuzz`, `@test`, `@example`, `@server`, `@query`, `@mutation`, `@table`, `@index`, `@placeholder`, `@place`, `@loading`, `@ai`, `@live`, `@cache`
 
 ## Operators
 `->`, `|>`, `==`, `!=`, `<=`, `>=`, `<`, `>`, `=`, `+=`, `-=`, `*=`, `/=`, `+`, `-`, `*`, `/`, `%`

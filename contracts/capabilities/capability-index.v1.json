@@ -10485,6 +10485,54 @@
       }
     },
     {
+      "id": "cli.ci.gui-tour-parity",
+      "kind": "cli",
+      "title": "Ci Gui-tour-parity",
+      "summary": "CLI operation `vox ci gui-tour-parity`",
+      "op_id": "ci.gui-tour-parity",
+      "status": "active",
+      "domain": "ci",
+      "product_lane": "platform",
+      "side_effect_class": "writes_files",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "ci",
+          "gui-tour-parity"
+        ],
+        "invocation": "vox ci gui-tour-parity",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli-ci",
+        "layer": 5,
+        "rule": "crate_name_match"
+      },
+      "source_path": "crates/vox-cli-ci/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
       "id": "cli.ci.gui-version-sync",
       "kind": "cli",
       "title": "Ci Gui-version-sync",
@@ -10578,6 +10626,54 @@
         "basis": "graph-key",
         "ambiguous": false,
         "reason": null
+      }
+    },
+    {
+      "id": "cli.ci.gui-vuv-sync",
+      "kind": "cli",
+      "title": "Ci Gui-vuv-sync",
+      "summary": "CLI operation `vox ci gui-vuv-sync`",
+      "op_id": "ci.gui-vuv-sync",
+      "status": "active",
+      "domain": "ci",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "ci",
+          "gui-vuv-sync"
+        ],
+        "invocation": "vox ci gui-vuv-sync",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli-ci",
+        "layer": 5,
+        "rule": "crate_name_match"
+      },
+      "source_path": "crates/vox-cli-ci/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
       }
     },
     {
@@ -14188,6 +14284,54 @@
       }
     },
     {
+      "id": "cli.ci.spoke-policy-guard",
+      "kind": "cli",
+      "title": "Ci Spoke-policy-guard",
+      "summary": "CLI operation `vox ci spoke-policy-guard`",
+      "op_id": "ci.spoke-policy-guard",
+      "status": "active",
+      "domain": "ci",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "ci",
+          "spoke-policy-guard"
+        ],
+        "invocation": "vox ci spoke-policy-guard",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli-ci",
+        "layer": 5,
+        "rule": "crate_name_match"
+      },
+      "source_path": "crates/vox-cli-ci/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
       "id": "cli.ci.sql-surface-guard",
       "kind": "cli",
       "title": "Ci Sql-surface-guard",
@@ -14569,6 +14713,54 @@
         "basis": "graph-key",
         "ambiguous": false,
         "reason": null
+      }
+    },
+    {
+      "id": "cli.ci.syntax-k-check",
+      "kind": "cli",
+      "title": "Ci Syntax-k-check",
+      "summary": "CLI operation `vox ci syntax-k-check`",
+      "op_id": "ci.syntax-k-check",
+      "status": "active",
+      "domain": "ci",
+      "product_lane": "platform",
+      "side_effect_class": "read_only",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "ci",
+          "syntax-k-check"
+        ],
+        "invocation": "vox ci syntax-k-check",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli-ci",
+        "layer": 5,
+        "rule": "crate_name_match"
+      },
+      "source_path": "crates/vox-cli-ci/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
       }
     },
     {
@@ -35192,6 +35384,100 @@
       }
     },
     {
+      "id": "cli.import-types",
+      "kind": "cli",
+      "title": "Import Types",
+      "summary": "Extract TypeScript or Svelte component prop signatures into strict Vox extern declarations",
+      "op_id": "import-types",
+      "status": "active",
+      "domain": "compiler",
+      "product_lane": "app",
+      "side_effect_class": "writes_files",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "import-types"
+        ],
+        "invocation": "vox import-types",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/src/commands/import_ui.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "top-level commands are cli-group nodes; the graph has no per-command coverage"
+      }
+    },
+    {
+      "id": "cli.import-ui",
+      "kind": "cli",
+      "title": "Import UI",
+      "summary": "Lift TSX, Svelte 5, or HTML templates into canonical VUV v2 Vox components",
+      "op_id": "import-ui",
+      "status": "active",
+      "domain": "gui",
+      "product_lane": "app",
+      "side_effect_class": "writes_files",
+      "tier": "advanced",
+      "cli": {
+        "path": [
+          "import-ui"
+        ],
+        "invocation": "vox import-ui",
+        "feature_gate": null
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": null,
+        "nav_label": null,
+        "representation_tier": "generic_form",
+        "catalog_form": true
+      },
+      "owner": {
+        "crate": "vox-cli",
+        "layer": 5,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-cli/src/commands/import_ui.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "top-level commands are cli-group nodes; the graph has no per-command coverage"
+      }
+    },
+    {
       "id": "cli.init",
       "kind": "cli",
       "title": "Init",
@@ -50211,7 +50497,7 @@
       "status": "active",
       "domain": "platform",
       "product_lane": "platform",
-      "side_effect_class": "writes_files",
+      "side_effect_class": "read_only",
       "tier": "advanced",
       "cli": {
         "path": [
@@ -71641,6 +71927,37 @@
         "rule": "self"
       },
       "source_path": "crates/vox-codegen/",
+      "docs": [
+        {
+          "path": "docs/src/architecture/where-things-live.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": null
+    },
+    {
+      "id": "crate.vox-codegen-svelte",
+      "kind": "crate",
+      "title": "vox-codegen-svelte",
+      "summary": "Svelte 5 / TypeScript runes, stores, and SvelteKit static codegen.",
+      "op_id": null,
+      "status": null,
+      "domain": "compiler",
+      "product_lane": null,
+      "side_effect_class": null,
+      "tier": null,
+      "cli": null,
+      "mcp": null,
+      "gui": null,
+      "owner": {
+        "crate": "vox-codegen-svelte",
+        "layer": 3,
+        "rule": "self"
+      },
+      "source_path": "crates/vox-codegen-svelte/",
       "docs": [
         {
           "path": "docs/src/architecture/where-things-live.md",

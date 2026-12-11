@@ -5,7 +5,7 @@ import { invokeCmd } from '../../../transport';
 import type { Toast } from '../../../types/tauri';
 import type { MeshNode } from '../Mesh/MeshView';
 import { Icon } from '../../ui/Icons';
-import { RomanRotaryKnob } from '../../ui/RomanRotaryKnob';
+import { Slider } from '../../ui/Slider';
 import { VoxSelect } from '../../ui/Select';
 import type { ProbeKey, ProbeState } from './PeerAttestationInspector';
 
@@ -170,18 +170,25 @@ export function PopuliDispatchWorkbench({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <RomanRotaryKnob
-            ariaLabel="Populi gossip heartbeat cadence"
-            label="Gossip"
-            size="sm"
-            min={100}
-            max={2000}
-            step={50}
-            value={gossipCadenceMs}
-            formatValue={(v) => `${v}ms`}
-            onValueChange={onCadenceChange}
-            onValueCommit={onCadenceCommit}
-          />
+          <div className="flex min-w-[164px] flex-col gap-1 rounded-lg border border-border-subtle bg-bg-elevated/65 px-2.5 py-1.5">
+            <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-text-muted">
+              <span>Gossip</span>
+              <span className="font-semibold text-text-primary tabular-nums">{gossipCadenceMs}ms</span>
+            </div>
+            <Slider
+              ariaLabel="Populi gossip heartbeat cadence"
+              min={100}
+              max={2000}
+              step={50}
+              value={[gossipCadenceMs]}
+              onValueChange={([v]) => {
+                if (v !== undefined) onCadenceChange(v);
+              }}
+              onValueCommit={([v]) => {
+                if (v !== undefined) onCadenceCommit(v);
+              }}
+            />
+          </div>
           <button
             type="button"
             data-slot="button"

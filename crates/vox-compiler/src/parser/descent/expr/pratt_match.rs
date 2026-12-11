@@ -543,8 +543,13 @@ impl Parser {
         let mut args = Vec::new();
         self.skip_newlines();
         while !matches!(self.peek(), Token::RParen | Token::Eof) {
-            // Check for named arg: name=value
-            if let Token::Ident(name) = self.peek().clone() {
+            // Check for named arg: name=value (including keyword `to=value` for `<link>` routes)
+            let opt_kwarg_name = match self.peek().clone() {
+                Token::Ident(name) => Some(name),
+                Token::To => Some("to".to_string()),
+                _ => None,
+            };
+            if let Some(name) = opt_kwarg_name {
                 let saved = self.pos;
                 self.advance();
                 if self.eat(&Token::Eq) {

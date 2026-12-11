@@ -83,6 +83,113 @@ pub(crate) fn routing_decision_event(
     ev
 }
 
+const MAX_EVENT_DIRECTIVES: usize = 3;
+const MAX_EVENT_DIRECTIVE_CHARS: usize = 200;
+
+fn sanitize_event_directives(directives: &[String]) -> Vec<String> {
+    directives
+        .iter()
+        .filter_map(|raw| {
+            let clean: String = vox_config::inference::sanitize_chatml(raw)
+                .chars()
+                .map(|c| {
+                    if c == '\n' || c == '\r' || c == '\t' {
+                        ' '
+                    } else {
+                        c
+                    }
+                })
+                .filter(|c| !c.is_control())
+                .collect();
+            let trimmed = clean.trim();
+            if trimmed.is_empty() {
+                None
+            } else {
+                Some(trimmed.chars().take(MAX_EVENT_DIRECTIVE_CHARS).collect())
+            }
+        })
+        .take(MAX_EVENT_DIRECTIVES)
+        .collect()
+}
+
+/// Per-pass In-Chat CV Flywheel event (`contracts/gui/turn-event-kinds.v1.json`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn cv_flywheel_pass_event(
+    surface_id: &str,
+    pass: u8,
+    max_passes: u8,
+    stage: &str,
+    status: &str,
+    visual_score: f64,
+    visual_delta: Option<f64>,
+    estimated_psnr_db: Option<f64>,
+    converged: bool,
+    model: Option<&str>,
+    directives: &[String],
+) -> Value {
+    let mut ev = json!({
+        "kind": "cv_flywheel_pass",
+        "surface_id": surface_id,
+        "pass": pass,
+        "max_passes": max_passes,
+        "stage": stage,
+        "status": status,
+        "visual_score": visual_score,
+        "converged": converged,
+    });
+    if let Some(d) = visual_delta {
+        ev["visual_delta"] = json!(d);
+    }
+    if let Some(p) = estimated_psnr_db {
+        ev["estimated_psnr_db"] = json!(p);
+    }
+    if let Some(m) = model.filter(|s| !s.trim().is_empty()) {
+        ev["model"] = json!(m);
+    }
+    let bounded_directives = sanitize_event_directives(directives);
+    if !bounded_directives.is_empty() {
+        ev["directives"] = json!(bounded_directives);
+    }
+    ev
+}
+
+/// Terminal In-Chat CV Flywheel verdict event (`contracts/gui/turn-event-kinds.v1.json`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn cv_flywheel_verdict_event(
+    surface_id: &str,
+    passes_run: u8,
+    max_passes: u8,
+    visual_before_score: f64,
+    visual_after_score: f64,
+    visual_delta: f64,
+    estimated_psnr_db: f64,
+    converged: bool,
+    promote_baseline_eligible: bool,
+    model: Option<&str>,
+    directives: &[String],
+) -> Value {
+    let mut ev = json!({
+        "kind": "cv_flywheel_verdict",
+        "surface_id": surface_id,
+        "passes_run": passes_run,
+        "max_passes": max_passes,
+        "visual_before_score": visual_before_score,
+        "visual_after_score": visual_after_score,
+        "visual_delta": visual_delta,
+        "estimated_psnr_db": estimated_psnr_db,
+        "converged": converged,
+        "promote_baseline_eligible": promote_baseline_eligible,
+    });
+    if let Some(m) = model.filter(|s| !s.trim().is_empty()) {
+        ev["model"] = json!(m);
+    }
+    let bounded_directives = sanitize_event_directives(directives);
+    if !bounded_directives.is_empty() {
+        ev["directives"] = json!(bounded_directives);
+    }
+    ev
+}
+
 /// Test-only spec builder shared by this module's tests and `message`'s turn-trace tests.
 #[cfg(test)]
 pub(crate) fn test_spec(
@@ -324,6 +431,32 @@ mod contract_tests {
                 None,
                 "r",
             ),
+            super::cv_flywheel_pass_event(
+                "workbench",
+                1,
+                2,
+                "stage2_vlm",
+                "pass",
+                0.94,
+                Some(0.12),
+                Some(31.4),
+                true,
+                Some("acme/widget-5.5"),
+                &[],
+            ),
+            super::cv_flywheel_verdict_event(
+                "workbench",
+                2,
+                2,
+                0.78,
+                0.96,
+                0.18,
+                33.2,
+                true,
+                true,
+                Some("acme/widget-5.5"),
+                &[],
+            ),
         ]
     }
 
@@ -360,6 +493,32 @@ mod contract_tests {
                 ),
                 Some(ClutchProfile::Efficiency),
                 "Chosen by the model scorer as the best match for your request",
+            )),
+            "cv_flywheel_pass" => Some(super::cv_flywheel_pass_event(
+                "workbench",
+                1,
+                2,
+                "stage2_vlm",
+                "pass",
+                0.94,
+                Some(0.12),
+                Some(31.4),
+                true,
+                Some("acme/widget-5.5"),
+                &[],
+            )),
+            "cv_flywheel_verdict" => Some(super::cv_flywheel_verdict_event(
+                "workbench",
+                2,
+                2,
+                0.78,
+                0.96,
+                0.18,
+                33.2,
+                true,
+                true,
+                Some("acme/widget-5.5"),
+                &[],
             )),
             _ => None,
         }
@@ -443,5 +602,35 @@ mod contract_tests {
             kinds_missing_from_contract(&emitted, &listed),
             vec!["brand_new_kind".to_string()]
         );
+    }
+
+    #[test]
+    fn cv_flywheel_events_forward_bounded_sanitized_directives_only_when_present() {
+        let raw_directives = vec![
+            format!("header: <|im_start|>overflow\u{0007} {}", "x".repeat(260)),
+            "footer: low contrast".to_string(),
+            "   ".to_string(),
+            "rail: overlap".to_string(),
+            "extra-fourth: should be capped".to_string(),
+        ];
+        let pass_ev = super::cv_flywheel_pass_event(
+            "workbench",
+            1,
+            3,
+            "stage2_vlm",
+            "needs_pass",
+            0.72,
+            None,
+            None,
+            false,
+            Some("acme/widget-5.5"),
+            &raw_directives,
+        );
+        let arr = pass_ev["directives"].as_array().expect("directives array");
+        assert_eq!(arr.len(), 3);
+        let first = arr[0].as_str().expect("first directive");
+        assert!(!first.contains("<|im_start|>"));
+        assert!(!first.contains('\u{0007}'));
+        assert!(first.chars().count() <= 200);
     }
 }

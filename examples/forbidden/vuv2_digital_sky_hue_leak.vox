@@ -1,0 +1,7 @@
+// expect-error: web_ir_validate.style.digital_hue_leak
+component Bad() {
+    state n: int = 0
+    view: panel(surface="arcane", bg="zinc.900", border_color="amber.600") {
+        text(color="sky.400") { "sky blue clashes with brass" }
+    }
+}

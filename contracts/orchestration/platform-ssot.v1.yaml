@@ -23,7 +23,7 @@ harness:
   stay_home_utility: 0.62
 visual_surface_routes:
   - surface: "character_reference_sheet"
-    primary_wire_model: "google/gemini-nano-banana-2.1"
+    primary_wire_model: "google/gemini-nano-banana-3"
     primary_gateway: "openrouter"
     fallback_wire_model: "google/gemini-3-pro-image"
     default_aspect_ratio: "1:1"
@@ -149,7 +149,7 @@ models:
     input_usd_per_1k: 0.00025
     output_usd_per_1k: 0.001
     p50_latency_ms: 340
-  - id: "google/gemini-2.5-pro"
+  - id: "google/gemini-4-carbon"
     wire_model: "~google/gemini-pro-latest"
     gateway: "openrouter"
     vendor: "google"
@@ -160,13 +160,13 @@ models:
     input_usd_per_1k: 0.00125
     output_usd_per_1k: 0.005
     p50_latency_ms: 740
-  - id: "google/gemini-2.5-flash"
+  - id: "google/gemini-3.8-flash"
     wire_model: "~google/gemini-flash-latest"
     gateway: "openrouter"
     vendor: "google"
     modality: "multimodal"
     cost_tier: "economy"
-    supports_reasoning: false
+    supports_reasoning: true
     send_temperature: true
     input_usd_per_1k: 0.00015
     output_usd_per_1k: 0.0006
@@ -183,7 +183,7 @@ models:
     output_usd_per_1k: 0.00219
     p50_latency_ms: 1120
   - id: "qwen/qwen-3-coder"
-    wire_model: "~deepseek/deepseek-v4-flash-latest"
+    wire_model: "~deepseek/deepseek-flash-latest"
     gateway: "openrouter"
     vendor: "deepseek"
     modality: "text"
@@ -237,8 +237,8 @@ models:
     input_usd_per_1k: 0.00125
     output_usd_per_1k: 0.005
     p50_latency_ms: 3100
-  - id: "google/gemini-nano-banana-2.1"
-    wire_model: "google/gemini-nano-banana-2.1"
+  - id: "google/gemini-nano-banana-3"
+    wire_model: "google/gemini-nano-banana-3"
     gateway: "openrouter"
     vendor: "google"
     modality: "image"

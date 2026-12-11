@@ -862,11 +862,19 @@
       "feature_gate": null
     },
     {
+      "path": "ci gui-tour-parity",
+      "feature_gate": null
+    },
+    {
       "path": "ci gui-version-sync",
       "feature_gate": null
     },
     {
       "path": "ci gui-visual-review",
+      "feature_gate": null
+    },
+    {
+      "path": "ci gui-vuv-sync",
       "feature_gate": null
     },
     {
@@ -1170,6 +1178,10 @@
       "feature_gate": null
     },
     {
+      "path": "ci spoke-policy-guard",
+      "feature_gate": null
+    },
+    {
       "path": "ci sql-surface-guard",
       "feature_gate": null
     },
@@ -1199,6 +1211,10 @@
     },
     {
       "path": "ci sync-ignore-files",
+      "feature_gate": null
+    },
+    {
+      "path": "ci syntax-k-check",
       "feature_gate": null
     },
     {
@@ -2898,6 +2914,14 @@
       "feature_gate": null
     },
     {
+      "path": "import-types",
+      "feature_gate": null
+    },
+    {
+      "path": "import-ui",
+      "feature_gate": null
+    },
+    {
       "path": "init",
       "feature_gate": null
     },
@@ -4575,8 +4599,10 @@
     "ci.gui-smoke",
     "ci.gui-surface-coverage",
     "ci.gui-surface-registry",
+    "ci.gui-tour-parity",
     "ci.gui-version-sync",
     "ci.gui-visual-review",
+    "ci.gui-vuv-sync",
     "ci.harness-trust-guard",
     "ci.hit-every-surface",
     "ci.ignored-test-age",
@@ -4652,6 +4678,7 @@
     "ci.source-token-budget",
     "ci.speech-runtime-suite",
     "ci.spoke-check",
+    "ci.spoke-policy-guard",
     "ci.sql-surface-guard",
     "ci.ssot-audit",
     "ci.ssot-drift",
@@ -4660,6 +4687,7 @@
     "ci.string-id-lint",
     "ci.suppression-review-gate",
     "ci.sync-ignore-files",
+    "ci.syntax-k-check",
     "ci.test-inventory",
     "ci.test-runtime-report",
     "ci.tier-budget-check",
@@ -5182,6 +5210,8 @@
     "hopper.mark.done",
     "hopper.reprioritize",
     "hopper.submit",
+    "import-types",
+    "import-ui",
     "init",
     "inline.edit",
     "journey.canonical.steps",

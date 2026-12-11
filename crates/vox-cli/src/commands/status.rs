@@ -5,9 +5,17 @@ use colored::Colorize;
 use serde_json::json;
 
 const PROVIDER_LIMITS: &[(&str, &str, u32)] = &[
-    ("google", "gemini-2.0-flash-lite", 1000),
-    ("google", "gemini-2.5-flash-preview", 250),
-    ("google", "gemini-2.5-pro", 100),
+    (
+        "google",
+        vox_config::model_defaults::GEMINI_DIRECT_LITE,
+        1000,
+    ),
+    (
+        "google",
+        vox_config::model_defaults::GEMINI_DIRECT_FLASH,
+        250,
+    ),
+    ("google", vox_config::model_defaults::GEMINI_DIRECT_PRO, 100),
     ("openrouter", ":free models", 50),
     ("ollama", "local models", u32::MAX),
 ];
@@ -68,15 +76,22 @@ pub async fn run(json_output: bool) -> Result<()> {
 
         let cost = if let Some(ref db) = db {
             let tracker = vox_orchestrator::usage::UsageTracker::new_ref(db);
-            tracker.cost_summary_today().await.map(|c| c.total_cost_usd).unwrap_or(0.0)
+            tracker
+                .cost_summary_today()
+                .await
+                .map(|c| c.total_cost_usd)
+                .unwrap_or(0.0)
         } else {
             0.0
         };
 
-        println!("{}", serde_json::to_string_pretty(&json!({
-            "providers": providers,
-            "cost_today_usd": cost,
-        }))?);
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({
+                "providers": providers,
+                "cost_today_usd": cost,
+            }))?
+        );
         return Ok(());
     }
 
@@ -114,7 +129,11 @@ pub async fn run(json_output: bool) -> Result<()> {
         } else {
             format!("{}", limit.saturating_sub(calls_used))
         };
-        let limit_str = if *limit == u32::MAX { "∞".to_string() } else { format!("{}", limit) };
+        let limit_str = if *limit == u32::MAX {
+            "∞".to_string()
+        } else {
+            format!("{}", limit)
+        };
 
         let status = if !configured {
             "\x1b[2mnot configured\x1b[0m"
@@ -132,7 +151,11 @@ pub async fn run(json_output: bool) -> Result<()> {
 
     if let Some(ref db) = db {
         let tracker = vox_orchestrator::usage::UsageTracker::new_ref(db);
-        grand_cost = tracker.cost_summary_today().await.map(|c| c.total_cost_usd).unwrap_or(0.0);
+        grand_cost = tracker
+            .cost_summary_today()
+            .await
+            .map(|c| c.total_cost_usd)
+            .unwrap_or(0.0);
 
         println!();
         println!("  {} (Last 7 Days)  ", "Cost by Category".bold());
@@ -152,13 +175,13 @@ pub async fn run(json_output: bool) -> Result<()> {
     }
 
     println!();
-    println!("  Total today: {} calls · ${:.4} spent", grand_total, grand_cost);
+    println!(
+        "  Total today: {} calls · ${:.4} spent",
+        grand_total, grand_cost
+    );
     println!();
     println!("  Workspace journey (CLI/MCP/daemon policy)");
-    println!(
-        "    repo root: {}",
-        repo.root.display()
-    );
+    println!("    repo root: {}", repo.root.display());
     println!(
         "    {}",
         serde_json::to_string(&workspace_journey).unwrap_or_default()

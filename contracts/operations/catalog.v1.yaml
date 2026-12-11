@@ -7723,6 +7723,33 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
+- id: ci.gui-tour-parity
+  title: Ci Gui-tour-parity
+  description: CLI operation `vox ci gui-tour-parity`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - gui-tour-parity
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: ci.gui-version-sync
   title: Ci Gui-version-sync
   description: CLI operation `vox ci gui-version-sync`
@@ -7770,6 +7797,33 @@ operations:
     path:
     - ci
     - gui-visual-review
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: ci.gui-vuv-sync
+  title: Ci Gui-vuv-sync
+  description: CLI operation `vox ci gui-vuv-sync`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - gui-vuv-sync
     status: active
     latin_ns: ci
     handler_rust: null
@@ -9731,6 +9785,33 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
+- id: ci.spoke-policy-guard
+  title: Ci Spoke-policy-guard
+  description: CLI operation `vox ci spoke-policy-guard`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - spoke-policy-guard
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: ci.sql-surface-guard
   title: Ci Sql-surface-guard
   description: CLI operation `vox ci sql-surface-guard`
@@ -9913,6 +9994,33 @@ operations:
     path:
     - ci
     - sync-ignore-files
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: ci.syntax-k-check
+  title: Ci Syntax-k-check
+  description: CLI operation `vox ci syntax-k-check`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - syntax-k-check
     status: active
     latin_ns: ci
     handler_rust: null
@@ -23910,6 +24018,62 @@ operations:
     requires:
     - db
   cli: null
+- id: import-types
+  title: Import Types
+  description: Extract TypeScript or Svelte component prop signatures into strict Vox extern declarations
+  description_human: null
+  product_lane: app
+  intent_tags:
+  - interop
+  - ui
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: true
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - import-types
+    status: active
+    latin_ns: null
+    handler_rust: commands::import_ui::run_import_types
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
+- id: import-ui
+  title: Import UI
+  description: Lift TSX, Svelte 5, or HTML templates into canonical VUV v2 Vox components
+  description_human: null
+  product_lane: app
+  intent_tags:
+  - interop
+  - ui
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: true
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - import-ui
+    status: active
+    latin_ns: null
+    handler_rust: commands::import_ui::run_import_ui
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
 - id: init
   title: Init
   description: CLI operation `vox init`
@@ -35701,7 +35865,7 @@ operations:
   description_human: null
   product_lane: platform
   intent_tags: []
-  side_effect_class: writes_files
+  side_effect_class: read_only
   scope_kind: null
   reversible: null
   requires_repo: null

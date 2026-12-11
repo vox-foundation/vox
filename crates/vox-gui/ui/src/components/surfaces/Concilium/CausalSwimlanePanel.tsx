@@ -85,7 +85,7 @@ export function CausalSwimlanePanel({
       data-slot="concilium-swimlanes"
       data-testid="concilium-swimlanes"
       aria-label="W3C traceparent causal swimlanes"
-      className="flex min-h-0 min-w-0 flex-col gap-2.5 rounded-xl border border-border-strong bg-bg-surface p-3 text-text-primary shadow-inner"
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 rounded-xl border border-border-strong bg-bg-surface p-3 text-text-primary shadow-inner"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2">
         <div className="min-w-0">
@@ -93,13 +93,13 @@ export function CausalSwimlanePanel({
             <span className="font-display text-xs font-bold uppercase tracking-[0.12em] text-text-primary">
               Perfetto W3C Traceparent Causal Swimlanes
             </span>
-            <span className="rounded border border-brass/35 bg-brass/10 px-1.5 py-0.5 font-mono text-[9px] text-text-primary">
+            <span className="rounded-md border border-brass/35 bg-brass/10 px-1.5 py-0.5 font-mono text-[11px] text-text-primary">
               window {safeWindowMs}ms
             </span>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 font-mono text-[10px] text-text-secondary">
+        <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-text-secondary">
           <span className="inline-flex items-center gap-1">
             <span className="size-2 rounded-full bg-brass" aria-hidden="true" />
             <span>Planning</span>

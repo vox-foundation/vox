@@ -42,6 +42,41 @@ pub const PRIMITIVE_TAGS: &[&str] = &[
     "toast",
     "drawer",
     "modal",
+    // VUV v2 Layout & Shells
+    "app_shell",
+    "dock_shell",
+    "split_pane",
+    "bento_grid",
+    "bento_card",
+    "scroll_area",
+    "surface_header",
+    "toolbar",
+    "status_bar",
+    // VUV v2 Typography & Media
+    "icon",
+    "badge",
+    "avatar",
+    // VUV v2 Interactive Controls
+    "combobox",
+    "switch",
+    "slider",
+    "rotary_knob",
+    "tab",
+    // VUV v2 Navigation & Overlays
+    "tabs",
+    "command_palette",
+    "popover",
+    "dropdown_menu",
+    "dialog",
+    "sheet",
+    // VUV v2 Data & Studio
+    "data_table",
+    "stat_kpi",
+    "sparkline",
+    "area_chart",
+    "terminal_well",
+    "empty_state",
+    "skeleton",
 ];
 
 /// Returns `true` if `tag` names a known Vox primitive.

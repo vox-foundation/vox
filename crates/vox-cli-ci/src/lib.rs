@@ -87,6 +87,7 @@ pub mod gui_command_backends;
 pub mod gui_coverage_exemptions;
 pub mod gui_honesty;
 pub mod gui_surface_coverage;
+pub mod gui_tour_parity;
 pub mod gui_version_sync;
 pub mod gui_visual_review;
 pub mod harness_trust_guard;

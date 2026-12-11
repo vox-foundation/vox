@@ -46,10 +46,12 @@ fn stream_route_for_model_backend<'a>(
         ModelRouteBackend::CascadeFallback | ModelRouteBackend::PopuliMesh => {
             vox_gamify::StreamRoute::Cascade
         }
-        ModelRouteBackend::VoxLocal => vox_gamify::StreamRoute::Registry {
-            backend: vox_gamify::LudusStreamBackend::VoxLocal,
-            model,
-        },
+        ModelRouteBackend::VoxLocal | ModelRouteBackend::OmlxLocal => {
+            vox_gamify::StreamRoute::Registry {
+                backend: vox_gamify::LudusStreamBackend::VoxLocal,
+                model,
+            }
+        }
     }
 }
 

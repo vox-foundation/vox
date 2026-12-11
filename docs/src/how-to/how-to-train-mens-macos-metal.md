@@ -131,3 +131,13 @@ server on port 11435, and checks that `/v1/models` lists the
 `qwen35-08b-metal-e2e` stem. If Task 6's host-aware training dispatch has not
 landed yet, the train step reports that dependency rather than silently
 falling back to CUDA.
+
+## Apple Silicon `oMLX` Serving, 1-GPU Mutual Exclusion & Spoke Governance (`v11.0`)
+
+On Apple Silicon, Vox supports **`ProviderType::OmlxLocal`** (`http://127.0.0.1:8000/v1`, configured via Clavis `VOX_OMLX_BASE_URL` and `VOX_OMLX_API_KEY`) for prefix-KV-cached multi-LoRA serving (the `vox_lang` language, `harness`, `vox_arch` workspace Rust, and `oratio` spokes), local `TaskCategory::Visus` VLM checks, and `/v1/embeddings` + `/v1/rerank`:
+
+1. **Spoke Boundary Enforcement (`vox ci spoke-policy-guard`):** Before building corpora or launching training, verify [`contracts/mens/spoke-scope-policy.v1.yaml`](../../../contracts/mens/spoke-scope-policy.v1.yaml). Dedicated `css`, `tailwind`, `sql`, `openapi`, `dockerfile`, `tauri-json`, `mermaid`, and `visus-vlm` spokes are strictly forbidden because deterministic compiler/validator passes own them at zero token cost:
+   ```bash
+   VOX_SECRETS_BACKEND=env_only cargo run -p vox-cli -- ci spoke-policy-guard
+   ```
+2. **1-GPU Metal Residency Preflight:** Unified Apple Silicon memory must run **at most one** heavy Metal GPU workload at a time. `vox-ml-cli` automatically runs `preflight_omlx_metal_residency` (`GET {VOX_OMLX_BASE_URL}/models` with `.no_proxy()`) before starting Candle Metal QLoRA training and fails closed if `oMLX` currently holds active Metal models or times out under GPU load. Unload or stop `oMLX` before starting `vox mens train`, then reload exported MLX adapters (`adapter_config.json` + `adapters.safetensors` via `export_candle_qlora_to_mlx`) into `oMLX` `EnginePool` for serving.

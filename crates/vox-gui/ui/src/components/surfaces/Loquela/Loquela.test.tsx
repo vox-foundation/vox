@@ -675,6 +675,8 @@ describe('Loquela', () => {
           execution_mode: 'task',
           oversight_level: 'cautious',
           kb_scope: 'code',
+          cv_mode: 'auto',
+          cv_max_passes: null,
         }),
       }),
     );

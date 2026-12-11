@@ -72,8 +72,10 @@ async function auditRowAlignments(page: Page, routeLabel: string): Promise<strin
     checkHorizontalButtonGroup('playground-secondary-tabs', '.secondary-tabs-bar');
     checkHorizontalButtonGroup('carousel-tabs', '.carousel-tabs');
     checkHorizontalButtonGroup('carousel-controls', '.carousel-controls');
+    checkHorizontalButtonGroup('loupe-controls', '.loupe-controls');
 
     checkCardGridRows('progressive-tiers', '.vox-progressive-tiers');
+    checkCardGridRows('inside-codex-grid', '.vox-codex-grid');
     checkCardGridRows('showcase-grid', '.vox-showcase-grid');
     checkCardGridRows('starlight-card-grid', '.sl-markdown-content .card-grid');
 
@@ -93,40 +95,56 @@ test.describe('Phase 533.1 — voxlang.org Carousel, Row Alignments & Dual-Theme
         document.documentElement.dataset.theme = t;
       }, theme);
 
-      // 1. Verify Hero, Onboarding Tiers, Playground, and Early Interactive GUI Carousel
+      // 1. Verify Hero, Onboarding Tiers, Playground, Central Vox Axis Tour, CV Loupe & Inside Codex (Why Vox retired)
       const hero = page.getByTestId('vox-suite-portal-hero');
       const tiers = page.getByTestId('progressive-onboarding-tiers');
       const playground = page.getByTestId('vox-compiler-playground');
       const carousel = page.getByTestId('axis-tour-carousel');
-      const whyVox = page.locator('#why-vox');
+      const loupe = page.getByTestId('cv-flywheel-before-after-loupe');
+      const codex = page.getByTestId('vox-inside-codex');
 
       await expect(hero).toBeVisible();
       await expect(tiers).toBeVisible();
       await expect(playground).toBeVisible();
       await expect(carousel).toBeVisible();
-      await expect(whyVox).toBeVisible();
+      await expect(loupe).toBeVisible();
+      await expect(codex).toBeVisible();
+      await expect(page.locator('#why-vox')).toHaveCount(0);
+      await expect(page.getByTestId('vox-core-subsystems-carousel')).toHaveCount(0);
 
-      // GUI Carousel must appear earlier than #why-vox
+      // Verify strict Roman narrative vertical flow: Hero -> Tiers -> Playground -> Central Axis Tour -> CV Loupe -> Inside Codex
+      const heroBox = await hero.boundingBox();
+      const tiersBox = await tiers.boundingBox();
+      const playgroundBox = await playground.boundingBox();
       const carouselBox = await carousel.boundingBox();
-      const whyBox = await whyVox.boundingBox();
-      expect(carouselBox, 'Carousel bounding box missing').not.toBeNull();
-      expect(whyBox, '#why-vox bounding box missing').not.toBeNull();
-      expect(carouselBox!.y).toBeLessThan(whyBox!.y);
+      const loupeBox = await loupe.boundingBox();
+      const codexBox = await codex.boundingBox();
+      expect(heroBox).not.toBeNull();
+      expect(tiersBox).not.toBeNull();
+      expect(playgroundBox).not.toBeNull();
+      expect(carouselBox).not.toBeNull();
+      expect(loupeBox).not.toBeNull();
+      expect(codexBox).not.toBeNull();
+      expect(heroBox!.y).toBeLessThan(tiersBox!.y);
+      expect(tiersBox!.y).toBeLessThan(playgroundBox!.y);
+      expect(playgroundBox!.y).toBeLessThan(carouselBox!.y);
+      expect(carouselBox!.y).toBeLessThan(loupeBox!.y);
+      expect(loupeBox!.y).toBeLessThan(codexBox!.y);
 
       // 2. Test Interactive Carousel Navigation (Next, Tab Jump, Theme Toggle, Prev).
       // The carousel follows the site theme, so the expected capture variant is `theme`.
       const other = theme === 'dark' ? 'light' : 'dark';
       const counter = carousel.locator('[data-carousel-counter]');
       const carouselImg = carousel.locator('[data-carousel-img]');
-      await expect(counter).toHaveText('1 / 9');
+      await expect(counter).toHaveText('1 / 10');
       await expect(carouselImg).toHaveAttribute('src', new RegExp(`urbs-civilization-${theme}-1280\\.webp$`));
 
       await carousel.locator('[data-carousel-next]').click();
-      await expect(counter).toHaveText('2 / 9');
+      await expect(counter).toHaveText('2 / 10');
       await expect(carouselImg).toHaveAttribute('src', new RegExp(`urbs-imperium-inspector-${theme}-1280\\.webp$`));
 
       await carousel.locator('[data-slide-idx="4"]').click();
-      await expect(counter).toHaveText('5 / 9');
+      await expect(counter).toHaveText('5 / 10');
       await expect(carouselImg).toHaveAttribute('src', new RegExp(`research-${theme}-1280\\.webp$`));
 
       await carousel.locator('[data-carousel-theme-toggle]').click();
@@ -138,52 +156,86 @@ test.describe('Phase 533.1 — voxlang.org Carousel, Row Alignments & Dual-Theme
       await expect(carouselImg).toHaveAttribute('src', new RegExp(`research-${theme}-1280\\.webp$`));
 
       await carousel.locator('[data-carousel-prev]').click();
-      await expect(counter).toHaveText('4 / 9');
+      await expect(counter).toHaveText('4 / 10');
       await expect(carouselImg).toHaveAttribute('src', new RegExp(`harness-${theme}-1280\\.webp$`));
 
-      await carousel.locator('[data-slide-idx="0"]').click();
-      await expect(counter).toHaveText('1 / 9');
+      await carousel.locator('[data-slide-idx="9"]').click();
+      await expect(counter).toHaveText('10 / 10');
+      await expect(carouselImg).toHaveAttribute('src', new RegExp(`gsd-${theme}-1280\\.webp$`));
 
-      // 2b. Every slide states what / why / AI benefit / user benefit.
-      for (let i = 0; i < 9; i++) {
+      await carousel.locator('[data-slide-idx="0"]').click();
+      await expect(counter).toHaveText('1 / 10');
+
+      // 2b. Collapsed Central Tour (TOUR-03, TOUR-04): zero 4-row <dl>, ONE <= 190-char caption + 1-row pill bar, zero raw backticks.
+      await expect(carousel.locator('dl')).toHaveCount(0);
+      for (let i = 0; i < 10; i++) {
         await carousel.locator(`[data-slide-idx="${i}"]`).click();
-        for (const sel of ['what', 'why', 'ai', 'users']) {
-          const txt = await carousel.locator(`[data-carousel-${sel}]`).innerText();
-          expect(txt.trim().length, `slide ${i + 1} is missing "${sel}" text`).toBeGreaterThan(20);
+        const caption = (await carousel.locator('[data-carousel-caption]').innerText()).trim();
+        expect(caption.length, `slide ${i + 1} caption too short`).toBeGreaterThanOrEqual(30);
+        expect(caption.length, `slide ${i + 1} caption exceeds 190 chars (${caption.length})`).toBeLessThanOrEqual(190);
+        expect(caption.includes('`'), `slide ${i + 1} caption leaked raw backtick: ${caption}`).toBe(false);
+
+        const surfacePill = (await carousel.locator('[data-carousel-surface]').innerText()).trim();
+        const cliPill = (await carousel.locator('[data-carousel-cli]').innerText()).trim();
+        const provPill = (await carousel.locator('[data-carousel-provenance]').innerText()).trim();
+        expect(surfacePill.length, `slide ${i + 1} missing surface pill`).toBeGreaterThan(4);
+        expect(cliPill.startsWith('$ '), `slide ${i + 1} CLI pill missing "$ " prefix: ${cliPill}`).toBe(true);
+        expect(provPill, `slide ${i + 1} missing BLAKE3 provenance`).toContain('BLAKE3');
+        if (i === 9) {
+          expect(surfacePill, 'slide 10 (gsd) must highlight VUV v2 self-hosting').toContain('VUV v2');
         }
       }
       await carousel.locator('[data-slide-idx="0"]').click();
 
-      // 2c. Core-subsystems carousel: 12 slides, each with a capture or a code block, no clipped code.
-      const subs = page.getByTestId('vox-core-subsystems-carousel');
-      await subs.scrollIntoViewIfNeeded();
-      await expect(subs.locator('[data-carousel-counter]')).toHaveText('1 / 12');
-      for (let i = 0; i < 12; i++) {
-        await subs.locator(`[data-slide-idx="${i}"]`).click();
-        const imgVisible = await subs.locator('[data-carousel-img]').isVisible();
-        const codeVisible = await subs.locator('[data-carousel-codewrap]').isVisible();
-        expect(imgVisible || codeVisible, `subsystem slide ${i + 1} shows neither capture nor code`).toBe(true);
-        if (codeVisible) {
-          const clipped = await subs
-            .locator('[data-carousel-code]')
-            .evaluate((el: HTMLElement) => el.scrollWidth > el.clientWidth + 2);
-          expect(clipped, `subsystem slide ${i + 1} code is clipped horizontally`).toBe(false);
-        }
+      // 2c. Separately styled <VoxInsideCodex /> (CODEX-01..05): 6 Roman Domain Tablets + interactive Scriptorium Proof Well.
+      await codex.scrollIntoViewIfNeeded();
+      await expect(codex.locator('.vox-codex-tablet')).toHaveCount(6);
+      for (let i = 0; i < 6; i++) {
+        const trigger = codex.locator(`[data-codex-select="${i}"]`);
+        await trigger.click();
+        await expect(trigger).toHaveAttribute('aria-pressed', 'true');
+        const proofTitle = (await codex.locator('[data-codex-proof-title]').innerText()).trim();
+        const proofCli = (await codex.locator('[data-codex-proof-cli]').innerText()).trim();
+        const proofNote = (await codex.locator('[data-codex-proof-note]').innerText()).trim();
+        const proofCrates = (await codex.locator('[data-codex-proof-crates]').innerText()).trim();
+        expect(proofTitle.length, `codex tablet ${i + 1} missing proof title`).toBeGreaterThan(5);
+        expect(proofCli.length, `codex tablet ${i + 1} missing proof CLI`).toBeGreaterThan(3);
+        expect(proofNote.includes('`'), `codex tablet ${i + 1} proof note leaked raw backtick`).toBe(false);
+        expect(proofCrates.length, `codex tablet ${i + 1} missing crate citations`).toBeGreaterThan(5);
       }
-      await subs.locator('[data-slide-idx="0"]').click();
+      await codex.locator('[data-codex-select="0"]').click();
 
-      // 2d. Playground: a single output tablist with six tabs and four examples.
+      // 2d. Playground: single output tablist with 6 targets and 4 presets (SINGLE-DEMO-01).
       await expect(playground.locator('.target-tabs-bar')).toHaveCount(1);
       await expect(playground.locator('.target-tab')).toHaveCount(6);
       await expect(playground.locator('.playground-tab')).toHaveCount(4);
       await expect(playground.locator('.secondary-tabs-bar')).toHaveCount(0);
 
-      // 2e. The "Why Vox" diagram follows the page theme, not the OS preference.
-      const diagram = page.locator('#why-vox ~ div picture img, main picture img').first();
-      await diagram.scrollIntoViewIfNeeded();
-      await expect
-        .poll(() => diagram.evaluate((el: HTMLImageElement) => el.currentSrc))
-        .toMatch(new RegExp(`schema-fragmentation-${theme}\\.svg$`));
+      // 2e. Authentic Live-GUI Pass-1 vs Pass-2 CV Flywheel Before/After wipe loupe (non-squished clip-path wipe).
+      await loupe.scrollIntoViewIfNeeded();
+      await expect(loupe).toBeVisible();
+      const beforeImg = loupe.locator('[data-loupe-before]');
+      const afterImg = loupe.locator('[data-loupe-after]');
+      await expect(beforeImg).toHaveAttribute(
+        'src',
+        new RegExp(`cv-flywheel-before-${theme}-1280\\.webp$`),
+      );
+      await expect(afterImg).toHaveAttribute(
+        'src',
+        new RegExp(`cv-flywheel-after-${theme}-1280\\.webp$`),
+      );
+      for (const pct of ['100', '0', '52'] as const) {
+        await loupe.locator(`[data-loupe-set="${pct}"]`).click();
+        await expect(loupe.locator('[data-loupe-slider]')).toHaveValue(pct);
+        const widths = await loupe.evaluate((root) => {
+          const b = root.querySelector('[data-loupe-before]')?.getBoundingClientRect();
+          const a = root.querySelector('[data-loupe-after]')?.getBoundingClientRect();
+          return { bw: b?.width ?? 0, aw: a?.width ?? 0, bh: b?.height ?? 0, ah: a?.height ?? 0 };
+        });
+        expect(widths.bw, `loupe before width at ${pct}%`).toBeGreaterThan(300);
+        expect(Math.abs(widths.bw - widths.aw), `loupe image squished at ${pct}%`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(widths.bh - widths.ah), `loupe height drift at ${pct}%`).toBeLessThanOrEqual(0.5);
+      }
 
       // 3. Scroll through all images to trigger lazy loading and verify 100% decode
       const brokenImages = await page.evaluate(async () => {
@@ -221,7 +273,7 @@ test.describe('Phase 533.1 — voxlang.org Carousel, Row Alignments & Dual-Theme
             cur = cur.parentElement;
           }
           const rootTheme = document.documentElement.dataset.theme;
-          return rootTheme === 'light' ? [248, 250, 252] : [11, 15, 23];
+          return rootTheme === 'light' ? [250, 246, 238] : [12, 14, 16];
         }
         function relLum([r, g, b]: [number, number, number]): number {
           const chan = (c: number) => {
@@ -258,7 +310,15 @@ test.describe('Phase 533.1 — voxlang.org Carousel, Row Alignments & Dual-Theme
           '.carousel-badge',
           '.carousel-title',
           '.carousel-desc',
+          '[data-carousel-surface]',
+          '[data-carousel-cli]',
+          '[data-carousel-provenance]',
           '.carousel-link',
+          '.vox-codex-tablet h3',
+          '.vox-codex-tablet p',
+          '[data-codex-select]',
+          '[data-codex-proof-title]',
+          '[data-codex-proof-note]',
           '.vox-media-caption',
           '.vox-details-summary',
         ];
@@ -292,6 +352,8 @@ test.describe('Phase 533.1 — voxlang.org Carousel, Row Alignments & Dual-Theme
             '.carousel-tab',
             '.carousel-theme-btn',
             '.carousel-nav-btn',
+            '.vox-codex-tablet button',
+            '.vox-codex-tablet a',
           ];
           const hits: string[] = [];
           for (const sel of selectors) {
@@ -301,6 +363,18 @@ test.describe('Phase 533.1 — voxlang.org Carousel, Row Alignments & Dual-Theme
               if (el.scrollWidth > el.clientWidth + 2) {
                 hits.push(
                   `${ctx} [${sel}] "${(el.textContent || '').trim()}" scrollWidth=${el.scrollWidth} > clientWidth=${el.clientWidth}`,
+                );
+              }
+            }
+          }
+          for (const tablet of Array.from(document.querySelectorAll('.vox-codex-tablet'))) {
+            const tRect = tablet.getBoundingClientRect();
+            for (const child of Array.from(tablet.querySelectorAll('button, a, .vox-codex-crate'))) {
+              const cRect = child.getBoundingClientRect();
+              if (cRect.width === 0 || cRect.height === 0) continue;
+              if (cRect.right > tRect.right - 3 || cRect.left < tRect.left + 3) {
+                hits.push(
+                  `${ctx} [codex-tablet-bounds] "${(child.textContent || '').trim()}" overflows tablet (${cRect.right.toFixed(1)} vs ${tRect.right.toFixed(1)})`,
                 );
               }
             }
@@ -348,25 +422,56 @@ test.describe('Phase 533.1 — voxlang.org Carousel, Row Alignments & Dual-Theme
       await assertNoClippedControls(`${theme} 1440x900`);
       await assertHeroAndTiersSingleRow(`${theme} 1440x900`);
 
-      // Anti-redundancy gate: prevent "one .vox file" slogan repetition across /
-      const sloganRepeatCount = await page.evaluate(() => {
-        const text = document.querySelector('main')?.innerText ?? '';
-        const matches = text.match(/one\s+\.vox\s+(?:file|module)|single-file\s+full-stack|in\s+one\s+\.vox/gi);
-        return matches ? matches.length : 0;
-      });
-      expect(
-        sloganRepeatCount,
-        `Too many repetitions of single-file slogan on / (${sloganRepeatCount})`,
-      ).toBeLessThanOrEqual(2);
+      // Anti-redundancy & SINGLE-DEMO-01 gate: zero raw backticks outside <code>/<pre>, zero repeated 4-file drift trope
+      const domAudit = await page.evaluate(() => {
+        const main = document.querySelector('main');
+        if (!main) return { rawBackticks: [] as string[], driftTropeOutsidePlayground: 0, sloganCount: 0 };
+        const rawBackticks: string[] = [];
+        const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+        let node: Node | null;
+        while ((node = walker.nextNode())) {
+          const parent = node.parentElement;
+          if (!parent) continue;
+          if (parent.closest('code, pre, script, style, svg')) continue;
+          const val = node.nodeValue ?? '';
+          if (val.includes('`')) {
+            rawBackticks.push(val.trim().slice(0, 80));
+          }
+        }
 
-      // Editorial gate (docs/src/contributors/frontpage-editorial-style-2026.md): no promotional wording.
+        const fullText = main.innerText ?? '';
+        const sloganMatches = fullText.match(/one\s+\.vox\s+(?:file|module)|single-file\s+full-stack|in\s+one\s+\.vox/gi);
+
+        const clone = main.cloneNode(true) as HTMLElement;
+        clone.querySelector('[data-testid="vox-compiler-playground"]')?.remove();
+        const nonPlaygroundText = clone.innerText ?? '';
+        const driftMatches = nonPlaygroundText.match(
+          /four\s+things\s+at\s+once|(?:4|four)\s+drifting\s+(?:files|copies|schemas)|schema\s+fragmentation/gi,
+        );
+        return {
+          rawBackticks,
+          driftTropeOutsidePlayground: driftMatches ? driftMatches.length : 0,
+          sloganCount: sloganMatches ? sloganMatches.length : 0,
+        };
+      });
+      expect(domAudit.rawBackticks, `Unrendered backticks in <main> DOM (${theme})`).toEqual([]);
+      expect(
+        domAudit.driftTropeOutsidePlayground,
+        'SINGLE-DEMO-01 violation: 4-file drift / "four things at once" repeated outside <VoxPlayground />',
+      ).toBe(0);
+      expect(
+        domAudit.sloganCount,
+        `Too many repetitions of single-file slogan on / (${domAudit.sloganCount})`,
+      ).toBeLessThanOrEqual(1);
+
+      // Editorial gate (COPY-GATE-v114): zero AI-slop or promotional wording.
       const bannedHits = await page.evaluate(() => {
         const text = document.querySelector('main')?.innerText ?? '';
         const banned =
-          /\b(revolutionary|seamless(?:ly)?|blazing(?:ly)?|cutting-edge|game-changing|supercharge[sd]?|unlock(?:s|ed)?|effortless(?:ly)?|next-generation|world-class|best-in-class|magical|turnkey|zero drift)\b|\b10x\b/gi;
+          /\b(delve[sd]?|tapestry|leverage[sd]?|synerg(?:y|ies)|holistic(?:ally)?|paradigm\s+shift|empower(?:s|ed|ing)?|revolutionary|seamless(?:ly)?|blazing(?:ly)?|cutting-edge|game-changing|supercharge[sd]?|unlock(?:s|ed)?|effortless(?:ly)?|next-generation|world-class|best-in-class|magical|turnkey|zero drift)\b|\b10x\b/gi;
         return Array.from(new Set(text.match(banned) ?? []));
       });
-      expect(bannedHits, `Promotional wording on / : ${bannedHits.join(', ')}`).toEqual([]);
+      expect(bannedHits, `Promotional / AI-slop wording on / : ${bannedHits.join(', ')}`).toEqual([]);
 
       const outDir = join(process.cwd(), 'test-results/review-bundle');
       mkdirSync(outDir, { recursive: true });
@@ -374,6 +479,10 @@ test.describe('Phase 533.1 — voxlang.org Carousel, Row Alignments & Dual-Theme
       await page.screenshot({
         path: join(outDir, `suite-portal-hero-${theme}.png`),
         fullPage: false,
+      });
+      await page.screenshot({
+        path: join(outDir, `suite-portal-fullpage-${theme}.png`),
+        fullPage: true,
       });
 
       await playground.scrollIntoViewIfNeeded();
@@ -385,6 +494,12 @@ test.describe('Phase 533.1 — voxlang.org Carousel, Row Alignments & Dual-Theme
       await carousel.scrollIntoViewIfNeeded();
       await page.screenshot({
         path: join(outDir, `suite-portal-carousel-${theme}.png`),
+        fullPage: false,
+      });
+
+      await codex.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: join(outDir, `suite-portal-codex-${theme}.png`),
         fullPage: false,
       });
 

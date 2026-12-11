@@ -80,7 +80,7 @@
       {
         "id": "compiler",
         "label": "Compiler",
-        "cli": 30,
+        "cli": 31,
         "mcp": 11,
         "surfaces": 0
       },
@@ -122,7 +122,7 @@
       {
         "id": "gui",
         "label": "GUI",
-        "cli": 15,
+        "cli": 16,
         "mcp": 9,
         "surfaces": 13
       },
@@ -136,7 +136,7 @@
       {
         "id": "ci",
         "label": "CI & governance",
-        "cli": 236,
+        "cli": 240,
         "mcp": 0,
         "surfaces": 1
       },

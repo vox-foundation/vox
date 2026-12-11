@@ -26,6 +26,9 @@ pub fn resolve_openrouter_model(preferred: Option<String>) -> String {
         AutoModelStrategy::ProviderAuto => crate::OPENROUTER_AUTO.to_string(),
         AutoModelStrategy::PreferredModel => preferred
             .filter(|s| !s.trim().is_empty())
+            .map(|s| {
+                crate::model_routing::warn_and_migrate_retired_model(&s, "OPENROUTER_CHAT_MODEL")
+            })
             .unwrap_or_else(|| {
                 tracing::warn!(
                     "PreferredModel strategy active but no model specified. Falling back to {}.",
@@ -150,11 +153,19 @@ pub fn gemini_route_targets_from_env() -> GeminiRouteTargets {
     GeminiRouteTargets {
         openrouter_model: vox_secrets::resolve_secret(vox_secrets::SecretId::OpenRouterGeminiModel)
             .expose()
-            .map(std::string::ToString::to_string)
+            .map(|s| {
+                crate::model_routing::warn_and_migrate_retired_model(s, "OPENROUTER_GEMINI_MODEL")
+            })
             .unwrap_or_else(|| crate::model_defaults::GEMINI_OPENROUTER.to_string()),
         google_direct_model: vox_secrets::resolve_secret(vox_secrets::SecretId::GeminiDirectModel)
             .expose()
-            .map(std::string::ToString::to_string)
+            .map(|s| {
+                crate::model_routing::warn_and_migrate_retired_model_for_provider(
+                    Some("gemini"),
+                    s,
+                    "GEMINI_DIRECT_MODEL",
+                )
+            })
             .unwrap_or_else(|| crate::model_defaults::GEMINI_DIRECT.to_string()),
     }
 }
@@ -287,16 +298,25 @@ mod tests {
         let prev_direct = std::env::var("GEMINI_DIRECT_MODEL").ok();
         unsafe {
             std::env::set_var("VOX_GEMINI_ROUTE_POLICY", "google_direct_only");
-            std::env::set_var("OPENROUTER_GEMINI_MODEL", "google/gemini-2.5-pro");
-            std::env::set_var("GEMINI_DIRECT_MODEL", "gemini-2.5-pro");
+            std::env::set_var("OPENROUTER_GEMINI_MODEL", "google/gemini-4-carbon");
+            std::env::set_var("GEMINI_DIRECT_MODEL", "gemini-4-carbon");
         }
         assert_eq!(
             GeminiRoutePolicy::from_env(),
             GeminiRoutePolicy::GoogleDirectOnly
         );
         let t = gemini_route_targets_from_env();
-        assert_eq!(t.openrouter_model, "google/gemini-2.5-pro");
-        assert_eq!(t.google_direct_model, "gemini-2.5-pro");
+        assert_eq!(t.openrouter_model, "google/gemini-4-carbon");
+        assert_eq!(t.google_direct_model, "gemini-4-carbon");
+
+        // Retired slugs transparently migrate to their active dialect targets.
+        unsafe {
+            std::env::set_var("OPENROUTER_GEMINI_MODEL", "google/gemini-2.5-pro");
+            std::env::set_var("GEMINI_DIRECT_MODEL", "gemini-4-argon");
+        }
+        let migrated = gemini_route_targets_from_env();
+        assert_eq!(migrated.openrouter_model, "~google/gemini-pro-latest");
+        assert_eq!(migrated.google_direct_model, "gemini-4-carbon");
         unsafe {
             if let Some(v) = prev_policy {
                 std::env::set_var("VOX_GEMINI_ROUTE_POLICY", v);

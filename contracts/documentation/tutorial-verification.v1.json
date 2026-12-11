@@ -1,7 +1,7 @@
 {
   "x-vox-version": 1,
   "generated_by": "scripts/docs/tutorial-verify.vox",
-  "verified_at_commit": "0263bb92c8cc174d4f3ea0cab71f1f95872d8b9c",
+  "verified_at_commit": "365208a70455d39abfedf22feb1e303bca6540c1",
   "tutorials": [
     {
       "path": "docs/src/tutorials/tut-actor-basics.md",
@@ -49,7 +49,7 @@
     },
     {
       "path": "docs/src/tutorials/tut-ui-integration.md",
-      "blob_sha": "e8e9bdd0d2529baeb1f87cbdab9e68310f7d4686",
+      "blob_sha": "4d65d176127d57d48fb5a60df6e1582704d649e9",
       "checks": {
         "commands_in_registry": "pass",
         "snippets_compile": "pass",

@@ -1816,3 +1816,20 @@ contracts:
     description: Knowledge-base golden set (BEIR queries, qrels, corpus snapshot) and its canary rules.
     enforced_by:
       - vox kb eval --gate
+
+  - id: mens-spoke-scope-policy-v1
+    path: contracts/mens/spoke-scope-policy.v1.yaml
+    owner: mens
+    kind: yaml
+    description: Machine-enforced MENS spoke training boundary (canonical_active, experimental_gated, forbidden) and Apple Silicon oMLX serving rules.
+    enforced_by:
+      - vox ci contracts-index
+      - vox ci spoke-policy-guard
+
+  - id: mens-spoke-scope-policy-schema
+    path: contracts/mens/spoke-scope-policy.v1.schema.json
+    owner: mens
+    kind: json-schema
+    description: JSON Schema for contracts/mens/spoke-scope-policy.v1.yaml.
+    enforced_by:
+      - vox ci contracts-index

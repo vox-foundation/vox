@@ -112,6 +112,13 @@ export interface GuiDomAuditMetrics {
   jargonLeakCount?: number;
   surfaceBackdropAsset?: string;
   surfaceDomain?: string;
+  hoveringTextBoxCount?: number;
+  genericFrescoOrDialCount?: number;
+  headerChromeHeightPx?: number;
+  aboveFoldContentRatio?: number;
+  whitespaceWasteRatio?: number;
+  crampedTextSpreadCount?: number;
+  hasOneClickChatDock?: boolean;
 }
 
 export function makeRubricFromScalar(score: number): VisionRubricScores {
@@ -331,13 +338,23 @@ export function evaluateGuiSurfaceRubric(
     ).toFixed(4),
   );
 
-  // 2. promptAdherence: dock panel completeness, unified knobs, landmark liveness, terminal invariants
+  // 2. promptAdherence: dock panel completeness, zero hovering callouts, landmark liveness, terminal invariants
   const missingDockPenalty = dom.missingDockPanelIds.length * 0.12;
   const unlitLandmarkPenalty = dom.unlitLandmarkCount * 0.055;
+  const hoveringBoxPenalty = Math.min(0.35, (dom.hoveringTextBoxCount ?? 0) * 0.08);
+  const frescoDialPenalty = Math.min(0.32, (dom.genericFrescoOrDialCount ?? 0) * 0.04);
   const promptAdherence = Number(
     Math.max(
       0.2,
-      Math.min(0.99, 0.96 - missingDockPenalty - unlitLandmarkPenalty - terminalPenalty),
+      Math.min(
+        0.99,
+        0.96 -
+          missingDockPenalty -
+          unlitLandmarkPenalty -
+          terminalPenalty -
+          hoveringBoxPenalty -
+          frescoDialPenalty,
+      ),
     ).toFixed(4),
   );
 
@@ -349,14 +366,23 @@ export function evaluateGuiSurfaceRubric(
     Math.max(0.2, Math.min(0.98, 0.96 - emojiPenalty - overlapPenalty - heightSpreadPenalty)).toFixed(4),
   );
 
-  // 4. compositionQuality: balanced viewport coverage, zero unstyled native selects, clean toolbar rhythm
+  // 4. compositionQuality: balanced viewport coverage, minimal top chrome, low dead whitespace, fluid text spread
   const selectPenalty = dom.unstyledNativeSelectCount * 0.09;
   const composerRowPenalty = Math.max(0, ((dom.composerToolbarRowCount ?? 1) - 1) * 0.06);
   const duplicateGroupPenalty = (dom.duplicateControlGroupCount ?? 0) * 0.05;
   const chartFillPenalty =
     dom.chartPanelFillRatio !== undefined ? Math.max(0, (0.85 - dom.chartPanelFillRatio) * 0.28) : 0;
+  const headerBloatPenalty =
+    dom.headerChromeHeightPx !== undefined && dom.headerChromeHeightPx > 56
+      ? Math.min(0.24, (dom.headerChromeHeightPx - 52) * 0.0014)
+      : 0;
+  const whitespacePenalty =
+    dom.whitespaceWasteRatio !== undefined && dom.whitespaceWasteRatio > 0.25
+      ? Math.min(0.22, (dom.whitespaceWasteRatio - 0.25) * 0.5)
+      : 0;
+  const crampedTextPenalty = Math.min(0.18, (dom.crampedTextSpreadCount ?? 0) * 0.05);
   const coverageBonus =
-    dom.viewportCoverageRatio >= 0.45 && dom.viewportCoverageRatio <= 0.92 ? 0.04 : -0.08;
+    dom.viewportCoverageRatio >= 0.45 && dom.viewportCoverageRatio <= 0.96 ? 0.04 : -0.08;
   const compositionQuality = Number(
     Math.max(
       0.2,
@@ -368,7 +394,10 @@ export function evaluateGuiSurfaceRubric(
           overflowPenalty -
           composerRowPenalty -
           duplicateGroupPenalty -
-          chartFillPenalty,
+          chartFillPenalty -
+          headerBloatPenalty -
+          whitespacePenalty -
+          crampedTextPenalty,
       ),
     ).toFixed(4),
   );

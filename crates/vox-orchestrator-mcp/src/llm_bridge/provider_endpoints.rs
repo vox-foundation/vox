@@ -89,6 +89,7 @@ pub(crate) fn endpoint_for(model: &ModelSpec) -> Result<String, HttpInferError> 
             let url = crate::llm_bridge::providers::vox_local_generate_base_url();
             Ok(format!("{}/generate", url.trim_end_matches('/')))
         }
+        ProviderType::OmlxLocal => Ok(vox_config::omlx_chat_completions_url()),
         ProviderType::GoogleDirect | ProviderType::Ollama | ProviderType::PopuliMesh => {
             Err(HttpInferError {
                 status: 0,

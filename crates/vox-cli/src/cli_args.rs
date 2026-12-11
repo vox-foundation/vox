@@ -10,7 +10,8 @@ pub use vox_cli_core::cli_args::{BuildMode, BundleMode, CompileKind, UpgradeLane
 ///
 /// `fullstack` is the default build mode. Use `--target=server` for Rust-only (no `dist/` TS),
 /// or `--target=client` for Library-shaped TS (`vox-client.ts`, `openapi.json`, …; no `target/generated/`),
-/// or `--target=mobile` for React Native + Expo TS that runs through `@vox/runtime-rn`.
+/// or `--target=mobile` for React Native + Expo TS that runs through `@vox/runtime-rn`,
+/// or `--target=svelte-ts` for Svelte 5 + TypeScript (`vox-codegen-svelte`).
 #[derive(Clone, Copy, Debug, ValueEnum, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum BuildTargetArg {
@@ -25,6 +26,10 @@ pub enum BuildTargetArg {
     /// The device-side Rust runtime ships via the uniffi-bridged `@vox/runtime-rn`
     /// package, not via this codegen path.
     Mobile,
+    /// Emit Svelte 5 / TypeScript (`Target::SvelteTs`, optionally paired with `--backend=rust-tauri`).
+    #[value(name = "svelte-ts")]
+    #[serde(rename = "svelte-ts")]
+    SvelteTs,
 }
 
 impl From<BuildTargetArg> for vox_config::BuildTarget {
@@ -32,7 +37,7 @@ impl From<BuildTargetArg> for vox_config::BuildTarget {
         match arg {
             BuildTargetArg::Fullstack => vox_config::BuildTarget::Fullstack,
             BuildTargetArg::Server => vox_config::BuildTarget::Server,
-            BuildTargetArg::Client => vox_config::BuildTarget::Client,
+            BuildTargetArg::Client | BuildTargetArg::SvelteTs => vox_config::BuildTarget::Client,
             BuildTargetArg::Mobile => vox_config::BuildTarget::Mobile,
         }
     }
@@ -50,10 +55,13 @@ pub struct BuildArgs {
     /// Output directory for generated TypeScript
     #[arg(short, long, default_value = "dist")]
     pub out_dir: PathBuf,
-    /// Build target: `fullstack` (default), `server` (backend-only), or `client` (TS SDK).
-    /// Overrides `[build] target` in `Vox.toml`.
+    /// Build target: `fullstack` (default), `server` (backend-only), `client` (TS SDK),
+    /// `mobile` (RN/Expo), or `svelte-ts` (Svelte 5). Overrides `[build] target` in `Vox.toml`.
     #[arg(long = "target", value_enum)]
     pub build_target: Option<BuildTargetArg>,
+    /// Backend shell when compiling full-stack / Svelte targets (`axum` or `rust-tauri`).
+    #[arg(long = "backend")]
+    pub backend: Option<String>,
     /// Native mobile build target (e.g., ios, android, native). Distinct from `--target`.
     #[arg(long = "mobile-target")]
     pub mobile_target: Option<String>,

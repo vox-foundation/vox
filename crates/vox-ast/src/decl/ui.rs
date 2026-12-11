@@ -53,6 +53,15 @@ impl RoutesDecl {
     }
 }
 
+/// Typed URL search query parameter declared on a route (`FMWK-01`).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct RouteSearchField {
+    pub name: String,
+    pub type_ann: crate::types::TypeExpr,
+    pub default: Option<crate::expr::Expr>,
+    pub span: Span,
+}
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RouteEntry {
     pub path: String,
@@ -69,6 +78,9 @@ pub struct RouteEntry {
     /// Error component for this route (shown on loader failure).
     #[serde(default)]
     pub error_component_name: Option<String>,
+    /// Typed URL search parameters (`search: { q: str = "", page: int = 1 }`, `FMWK-01`).
+    #[serde(default)]
+    pub search_params: Vec<RouteSearchField>,
     pub span: Span,
 }
 
@@ -198,6 +210,9 @@ pub struct ReactiveComponentDecl {
     /// Optional `@layer(tier:)` decorator declaring this component's Z-tier (GA-26).
     #[serde(default)]
     pub layer: Option<crate::decl::layer_decorator::AstLayerSpec>,
+    /// Optional external Svelte/React/TSX module specifier (`extern component Name(...) = "./File.svelte"`).
+    #[serde(default)]
+    pub extern_module: Option<String>,
     /// Source span.
     pub span: Span,
 }

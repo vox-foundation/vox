@@ -87,6 +87,12 @@ pub struct ChatTurnInput {
     pub site_scope: Option<String>,
     #[serde(default)]
     pub waves: Option<usize>,
+    /// Chat In-Place CV Flywheel mode override (`off|auto|dom|vlm|deep_audit`).
+    #[serde(default)]
+    pub cv_mode: Option<String>,
+    /// Chat In-Place CV Flywheel pass budget override (`0..=5`).
+    #[serde(default)]
+    pub cv_max_passes: Option<u8>,
     /// End-to-end ChatHop / telemetry correlation (UUID). GUI mints once per send.
     #[serde(default)]
     pub trace_id: Option<String>,
@@ -245,6 +251,7 @@ pub fn sync_tool_args(input: &ChatTurnInput) -> serde_json::Value {
         ("research_mode", non_blank(&input.research_mode)),
         ("domain_mode", non_blank(&input.domain_mode)),
         ("site_scope", non_blank(&input.site_scope)),
+        ("cv_mode", non_blank(&input.cv_mode)),
         ("trace_id", non_blank(&input.trace_id)),
         ("turn_id", non_blank(&input.turn_id)),
     ] {
@@ -254,6 +261,9 @@ pub fn sync_tool_args(input: &ChatTurnInput) -> serde_json::Value {
     }
     if let Some(v) = input.waves {
         obj.insert("waves".into(), serde_json::json!(v));
+    }
+    if let Some(v) = input.cv_max_passes {
+        obj.insert("cv_max_passes".into(), serde_json::json!(v.min(5)));
     }
     args
 }
@@ -291,6 +301,9 @@ pub fn background_input(input: &ChatTurnInput) -> SubmitTaskInput {
         turn_id: input.turn_id.clone(),
         oversight_level: input.oversight_level.clone(),
         kb_scope: input.kb_scope.clone(),
+        skill_exclusions: input.skill_exclusions.clone(),
+        cv_mode: input.cv_mode.clone(),
+        cv_max_passes: input.cv_max_passes.map(|v| v.min(5)),
     }
 }
 
@@ -341,9 +354,31 @@ fn should_probe_for_auto_mens_serve(
 
 async fn ollama_tags_reachable(base: &str) -> bool {
     let url = format!("{}/api/tags", base.trim_end_matches('/'));
-    vox_http_client::client()
-        .get(url)
+    let Ok(client) = vox_http_client::client_builder()
+        .no_proxy()
         .timeout(std::time::Duration::from_millis(400))
+        .build()
+    else {
+        return false;
+    };
+    client
+        .get(url)
+        .send()
+        .await
+        .is_ok_and(|r| r.status().is_success())
+}
+
+async fn omlx_models_reachable(base: &str) -> bool {
+    let url = format!("{}/models", base.trim_end_matches('/'));
+    let Ok(client) = vox_http_client::client_builder()
+        .no_proxy()
+        .timeout(std::time::Duration::from_millis(350))
+        .build()
+    else {
+        return false;
+    };
+    client
+        .get(url)
         .send()
         .await
         .is_ok_and(|r| r.status().is_success())
@@ -358,6 +393,9 @@ async fn maybe_auto_bootstrap_local_mens(
         mens_serve.is_running(),
         crate::commands::mens_serve::skip_auto_mens_serve_env(),
     ) {
+        return;
+    }
+    if omlx_models_reachable(&vox_config::omlx_base_url()).await {
         return;
     }
     let candidates = vox_config::inference::vox_local_endpoint_probe_candidates();
@@ -375,10 +413,7 @@ async fn maybe_auto_bootstrap_local_mens(
             return;
         }
     }
-    let repo_root = std::env::var_os("VOX_REPO_ROOT")
-        .map(std::path::PathBuf::from)
-        .filter(|p| p.is_dir())
-        .unwrap_or_else(vox_repository::resolve_repo_root_for_ci);
+    let repo_root = vox_repository::resolve_repo_root_for_ci();
     match mens_serve.ensure_started_best_local(&repo_root).await {
         Ok(Some(port)) => {
             tracing::info!(
@@ -596,6 +631,9 @@ mod tests {
         "chat_session_id",
         "trace_id",
         "turn_id",
+        "skill_exclusions",
+        "cv_mode",
+        "cv_max_passes",
     ];
 
     fn keys_of<T: serde::Serialize>(v: &T) -> BTreeSet<String> {
@@ -846,6 +884,21 @@ mod tests {
     }
 
     #[test]
+    fn test_sync_tool_args_forwards_cv_mode_and_clamps_cv_max_passes() {
+        let input: ChatTurnInput = serde_json::from_value(serde_json::json!({
+            "session_id": "s-chat-cv",
+            "content": "Polish the dashboard layout",
+            "cv_mode": "deep_audit",
+            "cv_max_passes": 9
+        }))
+        .expect("deserialize");
+
+        let args = sync_tool_args(&input);
+        assert_eq!(args["cv_mode"], "deep_audit");
+        assert_eq!(args["cv_max_passes"], 5);
+    }
+
+    #[test]
     fn plan_tool_args_includes_model_override_when_present() {
         let input: ChatTurnInput = serde_json::from_value(serde_json::json!({
             "session_id": "s-plan-1",
@@ -991,6 +1044,8 @@ mod tests {
                             waves: Some(3),
                             trace_id: Some(format!("trace-{tested}")),
                             turn_id: Some(format!("turn-{tested}")),
+                            cv_mode: Some("auto".into()),
+                            cv_max_passes: Some(2),
                         };
 
                         let sync_args = sync_tool_args(&input);
@@ -1005,6 +1060,8 @@ mod tests {
                         assert_eq!(sync_args["grounding_check_enabled"], grounding);
                         assert_eq!(sync_args["research_mode"], "deep");
                         assert_eq!(sync_args["waves"], 3);
+                        assert_eq!(sync_args["cv_mode"], "auto");
+                        assert_eq!(sync_args["cv_max_passes"], 2);
 
                         let bg = background_input(&input);
                         assert_eq!(bg.tier.as_deref(), Some(tier));
@@ -1016,6 +1073,9 @@ mod tests {
                         assert_eq!(bg.priority.as_deref(), Some(priority));
                         assert_eq!(bg.dry_run, Some(dry_run));
                         assert_eq!(bg.grounding_check_enabled, Some(grounding));
+                        assert_eq!(bg.skill_exclusions, vec!["legacy-skill".to_string()]);
+                        assert_eq!(bg.cv_mode.as_deref(), Some("auto"));
+                        assert_eq!(bg.cv_max_passes, Some(2));
 
                         let plan_args = plan_tool_args(&input);
                         assert_eq!(plan_args["goal"], format!("prompt-{tested}"));
@@ -1058,5 +1118,34 @@ mod tests {
             false,
             false
         ));
+    }
+
+    #[tokio::test]
+    async fn omlx_models_probe_detects_active_local_omlx_server_without_proxy() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind loopback");
+        let addr = listener.local_addr().expect("local addr");
+        let server_task = tokio::spawn(async move {
+            if let Ok((mut stream, _)) = listener.accept().await {
+                let mut buf = [0u8; 512];
+                let _ = stream.read(&mut buf).await;
+                let body = r#"{"object":"list","data":[{"id":"qwen3-8b"}]}"#;
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = stream.write_all(resp.as_bytes()).await;
+            }
+        });
+
+        let base = format!("http://{addr}/v1");
+        assert!(omlx_models_reachable(&base).await);
+        server_task.await.expect("mock omlx server");
+
+        // Closed port returns false promptly without panicking.
+        assert!(!omlx_models_reachable("http://127.0.0.1:1/v1").await);
     }
 }

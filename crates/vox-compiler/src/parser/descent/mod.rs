@@ -442,6 +442,8 @@ impl Parser {
                     | Token::AtOfflineCapable
                     | Token::AtCollaborative
                     | Token::AtLayer
+                    | Token::AtLive
+                    | Token::AtCache
                     | Token::AtPublic
             ) || matches!(self.peek(), Token::Ident(n) if n == "routes" || n == "url" || n == "state_machine")
                 // Soft (contextual) keywords must be decl-position in SCRIPT mode too,
@@ -649,6 +651,8 @@ impl Parser {
                 | Token::AtOfflineCapable
                 | Token::AtCollaborative
                 | Token::AtLayer
+                | Token::AtLive
+                | Token::AtCache
                 | Token::Let
                 | Token::Agent
                 | Token::Env
@@ -901,13 +905,20 @@ impl Parser {
                     | Token::AtWebhook
                     | Token::AtOfflineCapable
                     | Token::AtCollaborative
-                    | Token::AtLayer => {
-                        let (mut f, kind) = self.parse_fn_decl_detect_kind(false)?;
+                    | Token::AtLayer
+                    | Token::AtLive
+                    | Token::AtCache => {
+                        let (mut f, kind, mods) = self.parse_fn_decl_detect_kind(false)?;
                         f.is_async = true;
                         Ok(match kind {
-                            Some(kind) => {
-                                Decl::Endpoint(crate::ast::decl::EndpointDecl { kind, func: f })
-                            }
+                            Some(kind) => Decl::Endpoint(crate::ast::decl::EndpointDecl {
+                                kind,
+                                func: f,
+                                invalidates: mods.invalidates,
+                                optimistic_fn: mods.optimistic_fn,
+                                is_live: mods.is_live,
+                                cache_policy: mods.cache_policy,
+                            }),
                             None => Decl::Function(f),
                         })
                     }
@@ -952,10 +963,19 @@ impl Parser {
             | Token::AtWebhook
             | Token::AtOfflineCapable
             | Token::AtCollaborative
-            | Token::AtLayer => {
-                let (f, kind) = self.parse_fn_decl_detect_kind(false)?;
+            | Token::AtLayer
+            | Token::AtLive
+            | Token::AtCache => {
+                let (f, kind, mods) = self.parse_fn_decl_detect_kind(false)?;
                 Ok(match kind {
-                    Some(kind) => Decl::Endpoint(crate::ast::decl::EndpointDecl { kind, func: f }),
+                    Some(kind) => Decl::Endpoint(crate::ast::decl::EndpointDecl {
+                        kind,
+                        func: f,
+                        invalidates: mods.invalidates,
+                        optimistic_fn: mods.optimistic_fn,
+                        is_live: mods.is_live,
+                        cache_policy: mods.cache_policy,
+                    }),
                     None => Decl::Function(f),
                 })
             }
@@ -988,12 +1008,19 @@ impl Parser {
                     | Token::AtWebhook
                     | Token::AtOfflineCapable
                     | Token::AtCollaborative
-                    | Token::AtLayer => {
-                        let (f, kind) = self.parse_fn_decl_detect_kind(true)?;
+                    | Token::AtLayer
+                    | Token::AtLive
+                    | Token::AtCache => {
+                        let (f, kind, mods) = self.parse_fn_decl_detect_kind(true)?;
                         Ok(match kind {
-                            Some(kind) => {
-                                Decl::Endpoint(crate::ast::decl::EndpointDecl { kind, func: f })
-                            }
+                            Some(kind) => Decl::Endpoint(crate::ast::decl::EndpointDecl {
+                                kind,
+                                func: f,
+                                invalidates: mods.invalidates,
+                                optimistic_fn: mods.optimistic_fn,
+                                is_live: mods.is_live,
+                                cache_policy: mods.cache_policy,
+                            }),
                             None => Decl::Function(f),
                         })
                     }

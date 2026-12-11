@@ -13,7 +13,6 @@ import {
 export type DiegeticFxPreset =
   | 'aqueduct-dag'
   | 'voice-harmonics'
-  | 'river-cascade'
   | 'sunlit-colonnade';
 
 export interface DiegeticFxStageProps {
@@ -62,38 +61,8 @@ const AQUEDUCT_DAG_WALKERS: readonly FxProcessionRouteSpec[] = [
     ],
     count: 5,
     caste: 'legionary',
-    speed: 0.048,
+    cyclesPerPeriod: 1,
   },
-];
-
-const RIVER_CASCADE_CHANNELS: readonly FxWaterChannelSpec[] = [
-  {
-    uvPoints: [
-      [0.03, 0.54],
-      [0.36, 0.53],
-      [0.72, 0.52],
-      [0.97, 0.52],
-    ],
-    widthPx: 14,
-    flowSpeed: 0.55,
-    tint: 'turquoise',
-  },
-  {
-    uvPoints: [
-      [0.08, 0.72],
-      [0.48, 0.71],
-      [0.92, 0.70],
-    ],
-    widthPx: 12,
-    flowSpeed: 0.44,
-    tint: 'gold',
-  },
-];
-
-const RIVER_CASCADE_POOLS: readonly FxMistPoolSpec[] = [
-  { uv: [0.26, 0.63], radiusPx: 28, plumeHeightPx: 36 },
-  { uv: [0.58, 0.65], radiusPx: 32, plumeHeightPx: 42 },
-  { uv: [0.84, 0.64], radiusPx: 26, plumeHeightPx: 34 },
 ];
 
 export function DiegeticFxStage({
@@ -149,7 +118,7 @@ export function DiegeticFxStage({
       const bounds = { x: 0, y: 0, width, height };
 
       if (preset === 'aqueduct-dag') {
-        renderSunlitGodRays(ctx, bounds, nowMs, 0.95 * intensity);
+        renderSunlitGodRays(ctx, bounds, nowMs, 0.8 * intensity);
         renderPhotorealWaterCausticsAndMist(
           ctx,
           bounds,
@@ -176,53 +145,8 @@ export function DiegeticFxStage({
           nowMs,
           activeBoost,
         );
-      } else if (preset === 'river-cascade') {
-        renderSunlitGodRays(ctx, bounds, nowMs, 0.9 * intensity);
-        renderPhotorealWaterCausticsAndMist(
-          ctx,
-          bounds,
-          RIVER_CASCADE_CHANNELS,
-          RIVER_CASCADE_POOLS,
-          nowMs,
-          intensity,
-        );
-        renderDiegeticTorchAndBrazierPools(
-          ctx,
-          bounds,
-          [
-            [0.16, 0.42],
-            [0.5, 0.4],
-            [0.84, 0.42],
-          ],
-          nowMs,
-          activeBoost,
-        );
       } else if (preset === 'voice-harmonics') {
-        renderSunlitGodRays(ctx, bounds, nowMs, 0.75 * intensity);
-        const t = nowMs * 0.001;
-        for (let band = 0; band < 3; band++) {
-          const amp = (10 + band * 6) * Math.min(1.4, activeBoost);
-          const baseY = height * (0.42 + band * 0.14);
-          ctx.beginPath();
-          for (let x = 0; x <= width; x += 8) {
-            const u = x / Math.max(1, width);
-            const env = Math.sin(u * Math.PI);
-            const y =
-              baseY +
-              Math.sin(u * 10 + t * (2.6 + band * 0.7) + band) * amp * env +
-              Math.cos(u * 21 - t * 1.8) * (amp * 0.35) * env;
-            if (x === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          }
-          ctx.strokeStyle =
-            band === 0
-              ? 'rgba(197, 155, 39, 0.52)'
-              : band === 1
-                ? 'rgba(27, 107, 58, 0.38)'
-                : 'rgba(180, 120, 40, 0.34)';
-          ctx.lineWidth = band === 0 ? 2.2 : 1.5;
-          ctx.stroke();
-        }
+        renderSunlitGodRays(ctx, bounds, nowMs, 0.7 * intensity);
         renderAtmosphericTelemetryPulse(
           ctx,
           bounds,
@@ -242,13 +166,18 @@ export function DiegeticFxStage({
           '#D4AF37',
         );
       } else {
-        renderSunlitGodRays(ctx, bounds, nowMs, 0.85 * intensity);
+        renderSunlitGodRays(ctx, bounds, nowMs, 0.75 * intensity);
       }
 
       if (!reducedMotion) {
         rafId = requestAnimationFrame(drawFrame);
       }
     };
+
+    const onLoopScrub = () => drawFrame(performance.now());
+    if (typeof window !== 'undefined') {
+      window.addEventListener('vox-loop-scrub', onLoopScrub);
+    }
 
     if (reducedMotion) {
       drawFrame(1200);
@@ -258,6 +187,9 @@ export function DiegeticFxStage({
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('vox-loop-scrub', onLoopScrub);
+      }
       ro?.disconnect();
     };
   }, [preset, activeBoost, intensity]);

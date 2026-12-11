@@ -1,0 +1,7 @@
+// expect-error: web_ir_validate.style.theme_matrix_contrast
+component Bad() {
+    state n: int = 0
+    view: panel(surface="card") {
+        text(color="amber.200") { "passes dark slate, fails light arcane/glacier" }
+    }
+}

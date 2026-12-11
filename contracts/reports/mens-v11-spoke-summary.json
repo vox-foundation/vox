@@ -1,0 +1,61 @@
+{
+  "schema_version": "mens_v11_spoke_summary.v1",
+  "generated_at": "2026-12-07T12:00:00Z",
+  "p_value_threshold": 0.05,
+  "verdicts": [
+    {
+      "spoke": "vox-lang",
+      "suite": "vuv_v2_bench",
+      "baseline_arm": "qwen35_4b_base",
+      "candidate_arm": "vox_lang_v11_qlora",
+      "contingency": {
+        "both_pass": 0,
+        "baseline_only_pass": 0,
+        "candidate_only_pass": 0,
+        "both_fail": 0
+      },
+      "baseline_accuracy": 0.0,
+      "candidate_accuracy": 0.0,
+      "exact_two_sided_p_value": 1.0,
+      "collateral_delta": 0.0,
+      "promoted": false,
+      "rejection_reason": "Deferred multi-hour Apple Silicon Metal QLoRA GPU run to overnight /goal session per operator A4 decision; CPU corpora (52/40/40 rows), 16-suite HeldoutFirewall zero-leak, WebIR oracle, MLX exporter, and oMLX residency preflight verified green."
+    },
+    {
+      "spoke": "vox-arch",
+      "suite": "vox_arch_rust_bench",
+      "baseline_arm": "qwen35_9b_base",
+      "candidate_arm": "vox_arch_v11_qlora",
+      "contingency": {
+        "both_pass": 0,
+        "baseline_only_pass": 0,
+        "candidate_only_pass": 0,
+        "both_fail": 0
+      },
+      "baseline_accuracy": 0.0,
+      "candidate_accuracy": 0.0,
+      "exact_two_sided_p_value": 1.0,
+      "collateral_delta": 0.0,
+      "promoted": false,
+      "rejection_reason": "Deferred multi-hour Apple Silicon Metal QLoRA GPU run to overnight /goal session per operator A4 decision; CPU corpora (52/40/40 rows), 16-suite HeldoutFirewall zero-leak, WebIR oracle, MLX exporter, and oMLX residency preflight verified green."
+    },
+    {
+      "spoke": "ui-interop",
+      "suite": "polyglot_ui_interop_bench",
+      "baseline_arm": "arm_a_compiler_base",
+      "candidate_arm": "arm_b_ui_interop_qlora",
+      "contingency": {
+        "both_pass": 0,
+        "baseline_only_pass": 0,
+        "candidate_only_pass": 0,
+        "both_fail": 0
+      },
+      "baseline_accuracy": 0.0,
+      "candidate_accuracy": 0.0,
+      "exact_two_sided_p_value": 1.0,
+      "collateral_delta": 0.0,
+      "promoted": false,
+      "rejection_reason": "Deferred multi-hour Apple Silicon Metal QLoRA GPU run to overnight /goal session per operator A4 decision; CPU corpora (52/40/40 rows), 16-suite HeldoutFirewall zero-leak, WebIR oracle, MLX exporter, and oMLX residency preflight verified green."
+    }
+  ]
+}

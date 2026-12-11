@@ -22,16 +22,19 @@ pub enum Target {
     RustTauri,
     /// `vox_codegen::codegen_ts` — the TypeScript/React frontend emitter.
     TypeScript,
+    /// `vox_codegen::codegen_svelte` — the Svelte 5 / TypeScript frontend emitter.
+    SvelteTs,
 }
 
 impl Target {
     /// Every variant, in a stable order. Keep in sync with the enum — the
     /// `all_contains_every_variant` test guards the count.
-    pub const ALL: [Target; 4] = [
+    pub const ALL: [Target; 5] = [
         Target::Interpreter,
         Target::RustAxum,
         Target::RustTauri,
         Target::TypeScript,
+        Target::SvelteTs,
     ];
 
     /// The canonical short identifier for this target.
@@ -48,6 +51,7 @@ impl Target {
             Target::RustAxum => "rust-axum",
             Target::RustTauri => "rust-tauri",
             Target::TypeScript => "typescript",
+            Target::SvelteTs => "svelte-ts",
         }
     }
 
@@ -73,7 +77,7 @@ mod tests {
     #[test]
     fn all_contains_every_variant() {
         // Guards against adding a variant but forgetting to extend ALL.
-        assert_eq!(Target::ALL.len(), 4);
+        assert_eq!(Target::ALL.len(), 5);
     }
 
     #[test]

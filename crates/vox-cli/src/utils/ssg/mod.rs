@@ -154,6 +154,7 @@ mod tests {
                         loader_name: None,
                         pending_component_name: None,
                         error_component_name: None,
+                        search_params: vec![],
                         span: dummy_span,
                     },
                     RouteEntry {
@@ -165,6 +166,7 @@ mod tests {
                         loader_name: None,
                         pending_component_name: None,
                         error_component_name: None,
+                        search_params: vec![],
                         span: dummy_span,
                     },
                 ],

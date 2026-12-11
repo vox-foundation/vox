@@ -410,6 +410,153 @@ fn fold_primitive_web_ir_element(
     (view.html_tag, attrs)
 }
 
+fn canonical_vuv_primitive(tag: &str) -> Option<&'static str> {
+    match tag {
+        "stack" => Some("stack"),
+        "column" => Some("column"),
+        "row" => Some("row"),
+        "wrap" => Some("wrap"),
+        "text" => Some("text"),
+        "heading" => Some("heading"),
+        "link" => Some("link"),
+        "image" => Some("image"),
+        "button" => Some("button"),
+        "panel" => Some("panel"),
+        "card" => Some("card"),
+        "list" => Some("list"),
+        "list_item" | "list-item" => Some("list_item"),
+        "route_outlet" | "route-outlet" => Some("route_outlet"),
+        "input" => Some("input"),
+        "textarea" => Some("textarea"),
+        "select" => Some("select"),
+        "overlay" => Some("overlay"),
+        "toast" => Some("toast"),
+        "drawer" => Some("drawer"),
+        "modal" => Some("modal"),
+        "surface_header" | "SurfaceHeader" => Some("surface_header"),
+        "toolbar" | "Toolbar" => Some("toolbar"),
+        "status_bar" | "StatusBar" => Some("status_bar"),
+        "dock_shell" | "DockShell" => Some("dock_shell"),
+        "app_shell" | "AppShell" => Some("app_shell"),
+        "split_pane" | "SplitPane" => Some("split_pane"),
+        "bento_grid" | "BentoGrid" => Some("bento_grid"),
+        "bento_card" | "BentoCard" => Some("bento_card"),
+        "scroll_area" | "ScrollArea" => Some("scroll_area"),
+        "icon" | "Icon" => Some("icon"),
+        "badge" | "Badge" => Some("badge"),
+        "avatar" | "Avatar" => Some("avatar"),
+        "combobox" | "Combobox" => Some("combobox"),
+        "switch" | "Switch" => Some("switch"),
+        "slider" | "Slider" => Some("slider"),
+        "rotary_knob" | "RotaryKnob" => Some("rotary_knob"),
+        "tab" | "Tab" => Some("tab"),
+        "tabs" | "Tabs" => Some("tabs"),
+        "command_palette" | "CommandPalette" => Some("command_palette"),
+        "popover" | "Popover" => Some("popover"),
+        "dropdown_menu" | "DropdownMenu" => Some("dropdown_menu"),
+        "dialog" | "Dialog" => Some("dialog"),
+        "sheet" | "Sheet" => Some("sheet"),
+        "data_table" | "DataTable" => Some("data_table"),
+        "stat_kpi" | "StatKpi" => Some("stat_kpi"),
+        "sparkline" | "Sparkline" => Some("sparkline"),
+        "area_chart" | "AreaChart" => Some("area_chart"),
+        "terminal_well" | "TerminalWell" => Some("terminal_well"),
+        "empty_state" | "EmptyState" => Some("empty_state"),
+        "skeleton" | "Skeleton" => Some("skeleton"),
+        _ => None,
+    }
+}
+
+fn hir_expr_is_hollow(expr: &HirExpr) -> bool {
+    match unwrap_inline_hir_block_expr(expr) {
+        HirExpr::Block(stmts, _) => stmts.is_empty(),
+        HirExpr::ObjectLit(entries, _) => entries.is_empty(),
+        HirExpr::TupleLit(items, _) => items.is_empty(),
+        HirExpr::Lambda(_, _, body, _, _) => hir_expr_is_hollow(body),
+        _ => false,
+    }
+}
+
+fn hir_expr_starts_with_api_path(expr: &HirExpr) -> bool {
+    match unwrap_inline_hir_block_expr(expr) {
+        HirExpr::StringLit(s, _) => s.starts_with("/api/"),
+        HirExpr::Binary(_, lhs, _, _) => hir_expr_starts_with_api_path(lhs),
+        _ => false,
+    }
+}
+
+pub(crate) fn hir_stmt_has_untyped_ipc(stmt: &HirStmt) -> bool {
+    match stmt {
+        HirStmt::Expr { expr: e, .. }
+        | HirStmt::Let { value: e, .. }
+        | HirStmt::Return { value: Some(e), .. } => hir_expr_has_untyped_ipc(e),
+        HirStmt::Assign { target, value, .. } => {
+            hir_expr_has_untyped_ipc(target) || hir_expr_has_untyped_ipc(value)
+        }
+        HirStmt::While {
+            condition, body, ..
+        } => hir_expr_has_untyped_ipc(condition) || body.iter().any(hir_stmt_has_untyped_ipc),
+        HirStmt::Loop { body, .. } => body.iter().any(hir_stmt_has_untyped_ipc),
+        _ => false,
+    }
+}
+
+fn hir_expr_has_untyped_ipc(expr: &HirExpr) -> bool {
+    match expr {
+        HirExpr::Call(callee, args, _, _) => {
+            let is_raw_invoke = matches!(callee.as_ref(), HirExpr::Ident(n, _) if n == "invoke");
+            let is_raw_api_fetch = matches!(callee.as_ref(), HirExpr::Ident(n, _) if n == "fetch")
+                && args
+                    .first()
+                    .is_some_and(|a| hir_expr_starts_with_api_path(&a.value));
+            is_raw_invoke
+                || is_raw_api_fetch
+                || hir_expr_has_untyped_ipc(callee)
+                || args.iter().any(|a| hir_expr_has_untyped_ipc(&a.value))
+        }
+        HirExpr::FieldAccess(obj, field, _) => {
+            field == "__TAURI__" || field == "__TAURI_INTERNALS__" || hir_expr_has_untyped_ipc(obj)
+        }
+        HirExpr::MethodCall(obj, _, args, _, _) => {
+            hir_expr_has_untyped_ipc(obj) || args.iter().any(|a| hir_expr_has_untyped_ipc(&a.value))
+        }
+        HirExpr::Lambda(_, _, body, _, _) => hir_expr_has_untyped_ipc(body),
+        HirExpr::Block(stmts, _) => stmts.iter().any(hir_stmt_has_untyped_ipc),
+        HirExpr::If(c, then_s, else_s, _) => {
+            hir_expr_has_untyped_ipc(c)
+                || then_s.iter().any(hir_stmt_has_untyped_ipc)
+                || else_s
+                    .as_ref()
+                    .is_some_and(|es| es.iter().any(hir_stmt_has_untyped_ipc))
+        }
+        HirExpr::Binary(_, l, r, _) => hir_expr_has_untyped_ipc(l) || hir_expr_has_untyped_ipc(r),
+        HirExpr::Unary(_, inner, _) => hir_expr_has_untyped_ipc(inner),
+        HirExpr::ListLit(items, _) | HirExpr::TupleLit(items, _) => {
+            items.iter().any(hir_expr_has_untyped_ipc)
+        }
+        HirExpr::ObjectLit(entries, _) => entries.iter().any(|(_, e)| hir_expr_has_untyped_ipc(e)),
+        _ => false,
+    }
+}
+
+fn is_event_handler_attr(name: &str) -> bool {
+    name.starts_with("on_")
+        || name.starts_with("on:")
+        || matches!(
+            name,
+            "onClick"
+                | "onChange"
+                | "onInput"
+                | "onSubmit"
+                | "onCheckedChange"
+                | "onValueChange"
+                | "onKeyDown"
+                | "onKeyUp"
+                | "onFocus"
+                | "onBlur"
+        )
+}
+
 fn inject_primitive_dom_markers(
     original_tag: &str,
     hir_attrs: &[HirJsxAttr],
@@ -429,6 +576,72 @@ fn inject_primitive_dom_markers(
             Some((a.name.clone(), v))
         })
         .collect();
+
+    if let Some(canon) = canonical_vuv_primitive(original_tag) {
+        attrs.push(("data-vox-primitive".to_string(), format!("\"{canon}\"")));
+    }
+
+    // Mirror VUV v2 analysis kwargs + AST binding/IPC flags unconditionally so validators
+    // cover both current lowercase primitives and PascalCase/extended VUV v2 primitives.
+    for (k, v) in &static_pairs {
+        let shadow_key = match k.as_str() {
+            "wrap" => Some("data-vox-wrap"),
+            "scroll" => Some("data-vox-scroll"),
+            "shrink" => Some("data-vox-shrink"),
+            "ellipsis" => Some("data-vox-ellipsis"),
+            "w" => Some("data-vox-w"),
+            "h" => Some("data-vox-h"),
+            "min_w" => Some("data-vox-min-w"),
+            "pad" => Some("data-vox-pad"),
+            "pad_x" => Some("data-vox-pad-x"),
+            "gap" => Some("data-vox-gap"),
+            "font_family" => Some("data-vox-font-family"),
+            "size" => Some("data-vox-size"),
+            "radius" => Some("data-vox-radius"),
+            "collapse_priority" => Some("data-vox-collapse-priority"),
+            "embedded" => Some("data-vox-embedded"),
+            "disabled" => Some("data-vox-disabled"),
+            "todo_reason" => Some("data-vox-todo-reason"),
+            "loading_fallback" => Some("data-vox-loading-fallback"),
+            "fill_parent" => Some("data-vox-fill-parent"),
+            "safe_area" => Some("data-vox-safe-area"),
+            "surface" => Some("data-vox-surface"),
+            "color" => Some("data-vox-color"),
+            "bg" => Some("data-vox-bg"),
+            "border_color" => Some("data-vox-border-color"),
+            "raw_class" => Some("data-vox-raw-class"),
+            _ => None,
+        };
+        if let Some(mk) = shadow_key {
+            attrs.push((mk.to_string(), format!("\"{}\"", v.trim_matches('"'))));
+        }
+    }
+
+    let canon_prim = canonical_vuv_primitive(original_tag);
+    let is_value_control = matches!(
+        canon_prim.unwrap_or(original_tag),
+        "input" | "textarea" | "select" | "combobox" | "switch" | "slider" | "rotary_knob"
+    );
+    let has_binding = hir_attrs.iter().any(|a| {
+        a.name == "bind"
+            || is_event_handler_attr(&a.name)
+            || (!is_value_control && matches!(a.name.as_str(), "href" | "to"))
+    });
+    if has_binding {
+        attrs.push(("data-vox-has-binding".to_string(), "\"true\"".to_string()));
+    }
+    if hir_attrs
+        .iter()
+        .any(|a| is_event_handler_attr(&a.name) && hir_expr_is_hollow(&a.value))
+    {
+        attrs.push((
+            "data-vox-hollow-handler".to_string(),
+            "\"true\"".to_string(),
+        ));
+    }
+    if hir_attrs.iter().any(|a| hir_expr_has_untyped_ipc(&a.value)) {
+        attrs.push(("data-vox-untyped-ipc".to_string(), "\"true\"".to_string()));
+    }
 
     let Some(emission) = super::primitives::resolve(original_tag, &static_pairs) else {
         return attrs;
@@ -475,6 +688,10 @@ fn inject_primitive_dom_markers(
     }
 
     match original_tag {
+        "terminal_well" | "TerminalWell" => {
+            attrs.push(("data-terminal-well".to_string(), "\"true\"".to_string()));
+            attrs.push(("data-terminal-mono".to_string(), "\"true\"".to_string()));
+        }
         "overlay" => {
             attrs.push(("data-vox-overlay".to_string(), "\"true\"".to_string()));
         }
@@ -508,21 +725,6 @@ fn inject_primitive_dom_markers(
         _ => {}
     }
 
-    // Mirror color-bearing kwargs into data-vox-* attrs (JSON-quoted, same convention
-    // as data-vox-surface) so the palette + pairwise-contrast validators can see the
-    // author's color choices — which otherwise vanish into Tailwind className strings.
-    for (k, v) in &static_pairs {
-        let mirror = match k.as_str() {
-            "color" => Some("data-vox-color"),
-            "bg" => Some("data-vox-bg"),
-            "border_color" => Some("data-vox-border-color"),
-            _ => None,
-        };
-        if let Some(mk) = mirror {
-            attrs.push((mk.to_string(), format!("\"{}\"", v.trim_matches('"'))));
-        }
-    }
-
     // Mirror occlusion-bearing kwargs so the layer validator (A10) can flag
     // position:absolute / raw z / occlusion-smuggling raw_class used outside a
     // surface parent. These do NOT replace the existing class output — they are
@@ -536,9 +738,6 @@ fn inject_primitive_dom_markers(
             }
             "z" if crate::web_ir::ZTier::from_str(val).is_none() => {
                 attrs.push(("data-vox-z-raw".to_string(), format!("\"{val}\"")));
-            }
-            "raw_class" => {
-                attrs.push(("data-vox-raw-class".to_string(), format!("\"{val}\"")));
             }
             _ => {}
         }
@@ -578,6 +777,30 @@ fn lower_jsx_attr_pair(
     vec![(name, val)]
 }
 
+fn search_field_type_to_ts(te: &vox_compiler::ast::types::TypeExpr) -> &'static str {
+    match te {
+        vox_compiler::ast::types::TypeExpr::Named { name, .. } => match name.as_str() {
+            "int" | "float" | "float64" => "number",
+            "bool" => "boolean",
+            _ => "string",
+        },
+        vox_compiler::ast::types::TypeExpr::Decimal { .. } => "number",
+        _ => "string",
+    }
+}
+
+fn search_default_to_ts(e: &vox_compiler::ast::expr::Expr) -> Option<String> {
+    match e {
+        vox_compiler::ast::expr::Expr::IntLit { value, .. } => Some(value.to_string()),
+        vox_compiler::ast::expr::Expr::FloatLit { value, .. } => Some(value.to_string()),
+        vox_compiler::ast::expr::Expr::BoolLit { value, .. } => Some(value.to_string()),
+        vox_compiler::ast::expr::Expr::StringLit { value, .. } => {
+            Some(serde_json::to_string(value).unwrap_or_else(|_| "\"\"".to_string()))
+        }
+        _ => None,
+    }
+}
+
 fn lower_route_contract_entry(
     e: &vox_compiler::ast::decl::RouteEntry,
     parent_id: &str,
@@ -597,6 +820,30 @@ fn lower_route_contract_entry(
     }
     if let Some(err) = &e.error_component_name {
         meta["error"] = json!(err.clone());
+    }
+    if !e.search_params.is_empty() {
+        let search_meta: Vec<serde_json::Value> = e
+            .search_params
+            .iter()
+            .map(|f| {
+                let ts_type = search_field_type_to_ts(&f.type_ann);
+                let default_expr = f
+                    .default
+                    .as_ref()
+                    .and_then(search_default_to_ts)
+                    .unwrap_or_else(|| match ts_type {
+                        "number" => "0".to_string(),
+                        "boolean" => "false".to_string(),
+                        _ => "\"\"".to_string(),
+                    });
+                json!({
+                    "name": f.name,
+                    "tsType": ts_type,
+                    "defaultExpr": default_expr,
+                })
+            })
+            .collect();
+        meta["searchParams"] = serde_json::Value::Array(search_meta);
     }
     let children: Vec<RouteContract> = e
         .children
@@ -892,6 +1139,27 @@ pub fn lower_hir_to_web_ir_with_summary(hir: &HirModule) -> (WebIrModule, WebIrL
     // Stage B + D — Path C reactive components
     summary.components = hir.components.len();
     for rc in &hir.components {
+        if let Some(import_source) = &rc.extern_module {
+            let props = rc
+                .params
+                .iter()
+                .map(|p| {
+                    let ty = p
+                        .type_ann
+                        .as_ref()
+                        .map(map_hir_type_to_ts)
+                        .unwrap_or_else(|| "never".to_string());
+                    (p.name.clone(), ty)
+                })
+                .collect();
+            m.interop_nodes.push(super::InteropNode::ReactComponentRef {
+                component: rc.name.clone(),
+                import_source: import_source.clone(),
+                props,
+                span: None,
+            });
+            continue;
+        }
         let state_names = reactive_component_name_set_for_web_ir(rc);
 
         let mem_ctx = EmitCtx::new(&state_names);

@@ -76,6 +76,16 @@
       "rationale": "anchors not resolvable to evidence: [\"voxlang.org\"]; see reality audit",
       "estimated_tokens": 0
     },
+    "364ec7b5321d7d710fea0a5697634a116769074aeb134acd7c402814221c1524::0ec9041262588d5601bd9bfccb01297b9c04ede71b82e4f2df07127f0cbbf194": {
+      "doc_path": "docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md",
+      "line": 90,
+      "verdict": "uncertain",
+      "evidence_citations": [
+        "[contracts/reports/docs-freshness/llm-verify-cache.v1.json:L1-L25]"
+      ],
+      "rationale": "anchors resolve to real files/crates; semantic entailment not evaluated (no NLI judge)",
+      "estimated_tokens": 0
+    },
     "364ec7b5321d7d710fea0a5697634a116769074aeb134acd7c402814221c1524::5ad35489fc0a25b8d5aae1f0575bed1a423a71fded0e19a1ceaf2d8a96c47324": {
       "doc_path": "docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md",
       "line": 90,
@@ -376,6 +386,20 @@
       "rationale": "anchors resolve to real files/crates; semantic entailment not evaluated (no NLI judge)",
       "estimated_tokens": 0
     },
+    "b137f20bc006218ea69dfdaf2d08bad7ac863d3d399dc79bae21a9b2a87f292e::dd6ba310beba7262c01406be70b1fc95754f049c8d1cd1333e22084321bf92e6": {
+      "doc_path": "docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md",
+      "line": 78,
+      "verdict": "uncertain",
+      "evidence_citations": [
+        "[contracts/cli/command-registry.yaml:L1-L25]",
+        "[crates/vox-cli/Cargo.toml:L1-L25]",
+        "[crates/vox-doc-pipeline/src/claims/resolver.rs:L1-L25]",
+        "[crates/vox-graph-reader/Cargo.toml:L1-L25]",
+        "[crates/vox-plugin-catalog/catalog.toml:L1-L25]"
+      ],
+      "rationale": "anchors resolve to real files/crates; semantic entailment not evaluated (no NLI judge)",
+      "estimated_tokens": 0
+    },
     "b6936891f74b122471222aa4e69546336bd130b8bb96adfc81b375158095065b::903765f2d71b9d8dde4310f7862b5b77edd61f724a38fb10b7ccd19397364cc7": {
       "doc_path": "docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md",
       "line": 77,
@@ -455,6 +479,17 @@
       "rationale": "Verified prose claim anchored to [\"contracts/reports/docs-freshness/ledger.v1.json\", \"docs-astro/public/_redirects\"]",
       "estimated_tokens": 80
     },
+    "cb740f50fe878f859abe37cdf9a2f14b27f958ab6ebb7cebd14c093e71146130::c6f3323e897d79bbd5ef60434a169cdc3bdd9355b32498200c89d26ff18d5bd8": {
+      "doc_path": "docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md",
+      "line": 81,
+      "verdict": "uncertain",
+      "evidence_citations": [
+        "[contracts/reports/docs-freshness/ledger.v1.json:L1-L25]",
+        "[docs-astro/public/_redirects:L1-L25]"
+      ],
+      "rationale": "anchors resolve to real files/crates; semantic entailment not evaluated (no NLI judge)",
+      "estimated_tokens": 0
+    },
     "cb740f50fe878f859abe37cdf9a2f14b27f958ab6ebb7cebd14c093e71146130::e9c6c0ed18a220937b77bd5ec745ea3a460d41ac67dccfe9e29c1714f6b9b929": {
       "doc_path": "docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md",
       "line": 75,
@@ -480,6 +515,19 @@
       "estimated_tokens": 0
     },
     "d0b81a0bb0bd510029709ba513878b07c989741adbc075f19ae2cc6cc257c3ed::da9f19a00d5fa1be40c29121ccbcb6aab36526ca6f958770977bd584410132e1": {
+      "doc_path": "docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md",
+      "line": 80,
+      "verdict": "uncertain",
+      "evidence_citations": [
+        "[AGENTS.md:L1-L25]",
+        "[README.md:L1-L25]",
+        "[contracts/reports/docs-freshness/baseline.v1.json:L1-L5]",
+        "[contracts/reports/docs-freshness/corpus-ratchet.v1.json:L1-L25]"
+      ],
+      "rationale": "anchors resolve to real files/crates; semantic entailment not evaluated (no NLI judge)",
+      "estimated_tokens": 0
+    },
+    "d0b81a0bb0bd510029709ba513878b07c989741adbc075f19ae2cc6cc257c3ed::e3e69ae48bb8b4cb371df9da355a5752521e83fd9c8d0b9615800f23d47b39c0": {
       "doc_path": "docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md",
       "line": 80,
       "verdict": "uncertain",
@@ -651,6 +699,17 @@
       "rationale": "anchors resolve to real files/crates; semantic entailment not evaluated (no NLI judge)",
       "estimated_tokens": 0
     },
+    "f177c81e8bf60ae2652be1b5f2b07b99687ddf905c60fae1d4ed514ff4c17638::685a136970eb3f29ad852f29df38717541c6575c3009694150024cc40e48e962": {
+      "doc_path": "docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md",
+      "line": 66,
+      "verdict": "uncertain",
+      "evidence_citations": [
+        "[crates/vox-doc-pipeline/src/pipeline/openwiki.rs:L1-L25]",
+        "[docs/src/architecture/layers.toml:L1-L25]"
+      ],
+      "rationale": "anchors resolve to real files/crates; semantic entailment not evaluated (no NLI judge)",
+      "estimated_tokens": 0
+    },
     "f177c81e8bf60ae2652be1b5f2b07b99687ddf905c60fae1d4ed514ff4c17638::8a9d33a7f2f60ea4f2cb64137eb250920c8ae75e67f8ffb3b0990ffe54748e8d": {
       "doc_path": "docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md",
       "line": 66,
@@ -683,7 +742,7 @@
       "estimated_tokens": 80
     }
   },
-  "cache_hits": 249,
-  "cache_misses": 67,
+  "cache_hits": 267,
+  "cache_misses": 72,
   "tokens_spent": 2240
 }

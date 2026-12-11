@@ -221,7 +221,7 @@ export function ConciliumView({
       data-slot="concilium-view"
       data-testid="concilium-view"
       data-focus-mode={focusMode}
-      className="@container/surface flex h-full min-h-0 min-w-0 flex-col gap-3 bg-bg-base p-3 text-text-primary"
+      className="@container/surface flex h-full min-h-[calc(100dvh-6.5rem)] min-w-0 flex-1 flex-col gap-3 bg-bg-base p-3 text-text-primary"
     >
       <RomanSurfaceHeader
         domainTag={initialFocus === 'board' ? 'AGENTS · SUB-AGENTS' : 'AGENTS · FLOW'}

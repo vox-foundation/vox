@@ -3960,6 +3960,24 @@ curated:
   - ci
   - gui-surface-registry
   parameters: null
+- id: cli.ci.gui-tour-parity
+  title: Ci Gui-tour-parity
+  description_human: null
+  description_model: CLI operation `vox ci gui-tour-parity`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - ci
+  - gui-tour-parity
+  parameters: null
 - id: cli.ci.gui-version-sync
   title: Ci Gui-version-sync
   description_human: null
@@ -3995,6 +4013,24 @@ curated:
   cli_path:
   - ci
   - gui-visual-review
+  parameters: null
+- id: cli.ci.gui-vuv-sync
+  title: Ci Gui-vuv-sync
+  description_human: null
+  description_model: CLI operation `vox ci gui-vuv-sync`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - ci
+  - gui-vuv-sync
   parameters: null
 - id: cli.ci.harness-trust-guard
   title: Ci Harness-trust-guard
@@ -5356,6 +5392,24 @@ curated:
   - ci
   - spoke-check
   parameters: null
+- id: cli.ci.spoke-policy-guard
+  title: Ci Spoke-policy-guard
+  description_human: null
+  description_model: CLI operation `vox ci spoke-policy-guard`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - ci
+  - spoke-policy-guard
+  parameters: null
 - id: cli.ci.sql-surface-guard
   title: Ci Sql-surface-guard
   description_human: null
@@ -5499,6 +5553,24 @@ curated:
   cli_path:
   - ci
   - sync-ignore-files
+  parameters: null
+- id: cli.ci.syntax-k-check
+  title: Ci Syntax-k-check
+  description_human: null
+  description_model: CLI operation `vox ci syntax-k-check`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - ci
+  - syntax-k-check
   parameters: null
 - id: cli.ci.test-inventory
   title: Ci Test-inventory
@@ -13388,6 +13460,44 @@ curated:
   - harness
   - report
   parameters: null
+- id: cli.import-types
+  title: Import Types
+  description_human: null
+  description_model: Extract TypeScript or Svelte component prop signatures into strict Vox extern declarations
+  intent_tags:
+  - interop
+  - ui
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: true
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - import-types
+  parameters: null
+- id: cli.import-ui
+  title: Import UI
+  description_human: null
+  description_model: Lift TSX, Svelte 5, or HTML templates into canonical VUV v2 Vox components
+  intent_tags:
+  - interop
+  - ui
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: true
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - import-ui
+  parameters: null
 - id: cli.init
   title: Init
   description_human: vox init scaffolds a new project or skill file in the current directory (shared logic with vox_project_init).
@@ -18990,7 +19100,7 @@ curated:
   description_human: null
   description_model: CLI operation `vox telemetry account`
   intent_tags: []
-  side_effect_class: writes_files
+  side_effect_class: read_only
   scope_kind: null
   reversible: null
   requires_repo: null

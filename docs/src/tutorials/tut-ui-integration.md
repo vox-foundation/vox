@@ -16,8 +16,6 @@ schema_type: "HowTo"
 Introduces reactive frontend authoring in Vox using the view-call (VUV) syntax inside `component` declarations. Demonstrates typed style keyword arguments, component composition, `.map(...)` iteration and conditionals inside trailing child blocks, `routes` wiring, binding UI events directly to `mutation` handlers with `Id[T]` row identity fields, and `raw_class` escape hatches.
 <!-- /kb:summary -->
 
-Learn how to build modern, reactive user interfaces with Vox. This tutorial covers the `component` declaration, the VUV view-call authoring syntax (function calls + trailing-block children + typed style kwargs), and binding UI state to backend logic.
-
 > [!NOTE]
 > Angle-bracket JSX (`<row>...</row>`) was retired in 2026-Q2. All views use the VUV view-call form. See [`how-to-author-views.md`](../how-to/how-to-author-views.md) for the full reference.
 
@@ -85,7 +83,7 @@ component MaybeBanner(show: bool) {
 
 ## 4. Binding to backend logic
 
-The true power of Vox is technical unification. UI event handlers can call bare `mutation` or `server` functions directly. Use snake_case event kwargs (`on_click`, `on_change`, `on_submit`); the compiler renames to React's camelCase at emit.
+UI event handlers call `mutation` or `server` functions directly without hand-written fetch wrappers. Use snake_case event kwargs (`on_click`, `on_change`, `on_submit`); the compiler renames them to the target framework's event syntax at emit.
 
 ```vox
 table Task {
@@ -101,21 +99,21 @@ mutation complete_task(task_id: Id[Task]) to Result[str] {
 
 component TaskRow(t: Task) {
     view: row(items="center", gap=2) {
-        button(
+        input(
             attr_type="checkbox",
             checked=t.done,
-            on_change={fn() complete_task(t.task_id)}
+            on_change={fn(_v) complete_task(t.task_id)}
         )
         text() { t.title }
     }
 }
 ```
 
-`table` always adds its own surrogate `_id` primary key, but it isn't exposed as a Vox-source
-field access (`t._id` doesn't typecheck) — so a component that needs to reference a row's
-identity, like the delete-button handler here, declares its own `Id[Task]` field. It just can't
-be literally named `id`: that collides with the auto-added `_id` and triggers a compiler
-warning (`crates/vox-compiler/src/typeck/ast_decl_lints.rs`).
+`table` always adds its own surrogate `_id` primary key, which is not exposed as a Vox-source
+field access (`t._id` does not typecheck). Any component referencing a row's
+identity, such as the delete handler above, declares an explicit `Id[Task]` field not literally
+named `id` (which would collide with the auto-added `_id` and trigger a compiler
+warning in `crates/vox-compiler/src/typeck/ast_decl_lints.rs`).
 
 The `attr_` prefix on `attr_type` strips at parse time so the emitted HTML attribute is `type="checkbox"` — needed because `type` is a Vox keyword.
 
@@ -134,7 +132,7 @@ routes {
 }
 ```
 
-## 6. Typed style kwargs (the big one)
+## 6. Typed style kwargs
 
 You will not write Tailwind class strings in `.vox` source. Style is a series of named arguments. Common ones:
 
@@ -158,8 +156,8 @@ fn submit() {
 
 component SubmitButton(is_primary: bool) {
     view: button(
-        bg=if is_primary { "blue.600" } else { "white/5" },
-        color=if is_primary { "white" } else { "zinc.400" },
+        bg=if is_primary { "amber.700" } else { "zinc.800" },
+        color=if is_primary { "white" } else { "zinc.300" },
         on_click={submit()}
     ) { "Send" }
 }
@@ -167,11 +165,28 @@ component SubmitButton(is_primary: bool) {
 
 For escapes, use `raw_class="…"` to drop in Tailwind utilities verbatim. Use sparingly — `raw_class` content is invisible to the compiler.
 
+## 7. Building for web or desktop
+
+Run `vox build` to emit either React 19 + Axum or Svelte 5 runes + Tauri 2 desktop IPC (running all 35 VUV v2 WebIR checks first):
+
+```bash
+# Default React 19 + Axum full-stack build:
+vox build app.vox -o dist/web
+
+# Svelte 5 runes + Tauri 2 native desktop build:
+vox build app.vox --target svelte-ts --backend rust-tauri -o dist/desktop
+```
+
+For `@uses(...)` Tauri 2 capability ACL projection, `@live` `Stream[T]` `Channel<T>` bindings, and the 30-primitive VUV v2 reference, see [How to author Vox views](../how-to/how-to-author-views.md#capability-scoped-desktop-ipc--svelte-5-runes-projection-v114) and [`examples/golden/svelte_tauri_workbench/workbench.vox`](../../../examples/golden/svelte_tauri_workbench/workbench.vox).
+
 ---
 
 **Next Steps**:
-- [How to author Vox views (full reference)](../how-to/how-to-author-views.md)
-- [GUI Authoring Syntax 2026 (design rationale)](../architecture/gui-authoring-syntax-2026.md)
-- [First App](tut-first-app.md) — Apply these UI patterns to a collaborative task list.
-- [Vox Axis Desktop Workbench & Non-Modal Doc Studio](../how-to/how-to-axis-workbench.md) — See how Vox renders its own 32-surface Tauri 2 workbench and multi-format Doc Studio.
-- [Managing Knowledgebases & OpenWiki](tut-knowledgebase-and-openwiki.mdx) — Document UI routes and surface components automatically across Layer 4 OpenWiki hubs.
+- [How to author Vox views (full VUV v2 reference & `vox import-ui`)](../how-to/how-to-author-views.md)
+- [Using the Vox Axis Desktop Workbench, `oMLX` & Live CV Self-Repair](../how-to/how-to-axis-workbench.md)
+- [Train MENS on macOS Metal & Apple Silicon `oMLX`](../how-to/how-to-train-mens-macos-metal.md)
+- [VUV v2 Compile-Time GUI Guarantees SSOT](../architecture/vuv-v2-compile-time-gui-guarantees-ssot-2026.md)
+- [In-Chat Auto CV Flywheel Routing SSOT](../architecture/chat-auto-cv-flywheel-routing-ssot-2026.md)
+- [Dynamic GUI Auto-Tour & `BLAKE3` CV Pipeline](../architecture/voxlang-dynamic-gui-autotour-cv-pipeline-2026.md)
+- [First App](tut-first-app.md): Apply these UI patterns to a collaborative task list.
+- [Managing Knowledgebases & Self-Healing OpenWiki](tut-knowledgebase-and-openwiki.mdx): Keep UI surface documentation synchronized inside `openwiki:auto` fences.

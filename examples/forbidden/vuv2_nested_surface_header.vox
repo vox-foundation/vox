@@ -1,0 +1,9 @@
+// expect-error: vox/layer/nested-surface-header
+component Bad() {
+    state n: int = 0
+    view: column() {
+        surface_header() {
+            surface_header() { text() { "duplicate frieze" } }
+        }
+    }
+}

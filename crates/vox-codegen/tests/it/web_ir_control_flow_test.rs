@@ -31,6 +31,7 @@ fn component_with_view(name: &str, view: HirExpr) -> HirModule {
         view: Some(view),
         styles: vec![],
         layer: None,
+        extern_module: None,
         span: s(),
     });
     m
@@ -108,6 +109,7 @@ fn component_with_members(name: &str, members: Vec<HirReactiveMember>) -> HirMod
         view: None,
         styles: vec![],
         layer: None,
+        extern_module: None,
         span: s(),
     });
     m

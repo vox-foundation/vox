@@ -254,6 +254,11 @@
       "vox-tauri-codegen",
       "workspace-hack"
     ],
+    "vox-codegen-svelte": [
+      "vox-codegen",
+      "vox-compiler",
+      "workspace-hack"
+    ],
     "vox-codegen-ts": [
       "vox-codegen",
       "vox-compiler",

@@ -100,6 +100,38 @@ pub(crate) fn model_spec_to_llm_config(spec: &ModelSpec) -> Option<LlmConfig> {
                 seed: None,
             })
         }
+        ProviderType::OmlxLocal => {
+            let base_url = vox_config::omlx_chat_completions_url();
+            let api_key = vox_secrets::resolve_secret(vox_secrets::SecretId::VoxOmlxApiKey)
+                .expose()
+                .filter(|s| !s.trim().is_empty())
+                .map(str::to_string);
+            Some(LlmConfig {
+                provider: "omlx".to_string(),
+                model: spec.id.clone(),
+                cost_per_1k: None,
+                base_url: Some(base_url),
+                api_key,
+                temperature: None,
+                top_p: None,
+                max_tokens: Some(crate::llm_bridge::clamp_http_max_output_tokens(
+                    spec.max_tokens,
+                )),
+                reasoning_max_tokens: None,
+                response_format: None,
+                tools: None,
+                tool_choice: None,
+                timeout_ms: Some(vox_config::timeouts::D_180S.as_millis() as u64),
+                telemetry_session_id: None,
+                telemetry_user_id: None,
+                telemetry_task_category: None,
+                telemetry_strength_tag: None,
+                telemetry_trace_id: None,
+                telemetry_attempt_number: None,
+                telemetry_skip_interaction: true,
+                seed: None,
+            })
+        }
         ProviderType::VoxLocal => {
             let base = crate::llm_bridge::providers::vox_local_generate_base_url();
             let base_url = format!("{}/v1/chat/completions", base.trim_end_matches('/'));

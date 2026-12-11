@@ -10,6 +10,7 @@ pub struct SyntaxSpan {
     pub start: usize,
     pub end: usize,
     pub weight: f32,
+    #[serde(default)]
     pub kind: String,
 }
 
@@ -30,6 +31,9 @@ pub struct ChatmlTurn {
 pub struct TrainingPair {
     pub prompt: Option<String>,
     pub response: Option<String>,
+    /// Optional rejected completion for preference optimization (e.g. ORPO).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rejected: Option<String>,
     /// Optional multi-turn messages. If present, typically preferred over single-turn prompt/response.
     pub messages: Option<Vec<ChatmlTurn>>,
     /// Optional quality rating (1-5). Absent means unrated.
@@ -63,6 +67,7 @@ struct TrainingPairRaw {
     pub input: Option<String>,
     pub response: Option<String>,
     pub output: Option<String>,
+    pub rejected: Option<String>,
     #[serde(alias = "turns")]
     pub messages: Option<Vec<ChatmlTurn>>,
     pub rating: Option<u8>,
@@ -94,6 +99,7 @@ impl<'de> Deserialize<'de> for TrainingPair {
                 }
             }),
             response: raw.response.or(raw.output),
+            rejected: raw.rejected,
             messages: raw.messages,
             rating: raw.rating,
             category: raw.category,
@@ -116,6 +122,10 @@ impl TrainingPair {
 
     pub fn effective_response(&self) -> Option<&String> {
         self.response.as_ref()
+    }
+
+    pub fn effective_rejected(&self) -> Option<&String> {
+        self.rejected.as_ref().filter(|s| !s.trim().is_empty())
     }
 }
 
@@ -990,5 +1000,17 @@ mod semcov_wave4_tests {
             "at least one real supervised token expected"
         );
         assert_eq!(input_ids.len(), labels.len());
+    }
+
+    #[test]
+    fn training_pair_deserializes_syntax_span_without_kind() {
+        let raw = r#"{"prompt":"fix sq","response":"pub fn sq(x: i32) -> i32 { x * x }","syntax_spans":[{"start":7,"end":9,"weight":2.5}]}"#;
+        let pair: TrainingPair = serde_json::from_str(raw).expect("SyntaxSpan.kind must default");
+        let spans = pair.syntax_spans.expect("spans present");
+        assert_eq!(spans.len(), 1);
+        assert_eq!(spans[0].start, 7);
+        assert_eq!(spans[0].end, 9);
+        assert!((spans[0].weight - 2.5).abs() < 1e-5);
+        assert_eq!(spans[0].kind, "");
     }
 }

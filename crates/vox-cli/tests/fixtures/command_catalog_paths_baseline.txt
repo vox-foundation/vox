@@ -130,8 +130,10 @@ ci/gui-honesty
 ci/gui-smoke
 ci/gui-surface-coverage
 ci/gui-surface-registry
+ci/gui-tour-parity
 ci/gui-version-sync
 ci/gui-visual-review
+ci/gui-vuv-sync
 ci/harness-trust-guard
 ci/hit-every-surface
 ci/ignored-test-age
@@ -207,6 +209,7 @@ ci/secrets-parity
 ci/source-token-budget
 ci/speech-runtime-suite
 ci/spoke-check
+ci/spoke-policy-guard
 ci/sql-surface-guard
 ci/ssot-audit
 ci/ssot-drift
@@ -215,6 +218,7 @@ ci/status
 ci/string-id-lint
 ci/suppression-review-gate
 ci/sync-ignore-files
+ci/syntax-k-check
 ci/test-inventory
 ci/test-runtime-report
 ci/tier-budget-check
@@ -416,6 +420,8 @@ harness/eval/compaction
 harness/history
 harness/publish
 harness/report
+import-types
+import-ui
 init
 kb
 kb/eval

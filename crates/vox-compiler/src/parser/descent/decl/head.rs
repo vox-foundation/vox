@@ -278,11 +278,129 @@ impl Parser {
     /// Soft-keyword endpoint head: `query`/`mutation`/`server` already subsumed
     /// `fn`. Produces the SAME `Decl::Endpoint` node the `@query`/`@mutation`/
     /// `@server` decorators did (byte-identical-HIR invariant).
+    /// Parse optional endpoint modifier parens after `query` / `mutation` / `server`:
+    /// e.g. `mutation(invalidates: [list_posts], optimistic: apply_post)` or
+    /// `query(live: true, cache: "30s", tags: ["posts"], vary: ["user"])`.
+    pub(crate) fn parse_optional_endpoint_options(
+        &mut self,
+        mods: &mut crate::ast::decl::EndpointModifiers,
+    ) -> Result<(), ()> {
+        if !self.eat(&Token::LParen) {
+            return Ok(());
+        }
+        let mut cache_ttl: Option<String> = None;
+        let mut cache_tags: Vec<String> = Vec::new();
+        let mut cache_vary: Vec<String> = Vec::new();
+        let opt_start = self.span();
+        loop {
+            self.skip_newlines();
+            if matches!(self.peek(), Token::RParen | Token::Eof) {
+                break;
+            }
+            let key = self.parse_ident_name()?;
+            self.expect(&Token::Colon)?;
+            match key.as_str() {
+                "invalidates" => {
+                    self.expect(&Token::LBracket)?;
+                    loop {
+                        self.skip_newlines();
+                        if self.eat(&Token::RBracket) {
+                            break;
+                        }
+                        match self.peek().clone() {
+                            Token::StringLit(s) | Token::SingleStringLit(s) => {
+                                self.advance();
+                                mods.invalidates.push(s);
+                            }
+                            _ => mods.invalidates.push(self.parse_ident_name()?),
+                        }
+                        if !self.eat(&Token::Comma) {
+                            let _ = self.expect(&Token::RBracket);
+                            break;
+                        }
+                    }
+                }
+                "optimistic" | "optimistic_fn" => {
+                    mods.optimistic_fn = Some(self.parse_ident_name()?);
+                }
+                "live" => match self.peek() {
+                    Token::True => {
+                        self.advance();
+                        mods.is_live = true;
+                    }
+                    Token::False => {
+                        self.advance();
+                        mods.is_live = false;
+                    }
+                    _ => {
+                        mods.is_live = true;
+                    }
+                },
+                "cache" | "ttl" => {
+                    if let Token::StringLit(s) | Token::SingleStringLit(s) = self.peek().clone() {
+                        self.advance();
+                        cache_ttl = Some(s);
+                    }
+                }
+                "tags" | "vary" => {
+                    self.expect(&Token::LBracket)?;
+                    let target = if key == "tags" {
+                        &mut cache_tags
+                    } else {
+                        &mut cache_vary
+                    };
+                    loop {
+                        self.skip_newlines();
+                        if self.eat(&Token::RBracket) {
+                            break;
+                        }
+                        if let Token::StringLit(s) | Token::SingleStringLit(s) = self.peek().clone()
+                        {
+                            self.advance();
+                            target.push(s);
+                        } else {
+                            target.push(self.parse_ident_name()?);
+                        }
+                        if !self.eat(&Token::Comma) {
+                            let _ = self.expect(&Token::RBracket);
+                            break;
+                        }
+                    }
+                }
+                _ => {
+                    let _ = self.parse_expr();
+                }
+            }
+            if !self.eat(&Token::Comma) {
+                break;
+            }
+        }
+        self.expect(&Token::RParen)?;
+        if let Some(ttl) = cache_ttl {
+            mods.cache_policy = Some(crate::ast::decl::CachePolicySpec {
+                ttl,
+                tags: cache_tags,
+                vary: cache_vary,
+                span: opt_start.merge(self.span()),
+            });
+        }
+        Ok(())
+    }
+
     pub(crate) fn parse_endpoint_kw(&mut self, kind: EndpointKind) -> Result<Decl, ()> {
         self.advance(); // eat the soft keyword (query/mutation/server)
+        let mut mods = crate::ast::decl::EndpointModifiers::default();
+        self.parse_optional_endpoint_options(&mut mods)?;
         self.skip_newlines();
         let f = self.parse_fn_decl_headless(false)?;
-        Ok(Decl::Endpoint(EndpointDecl { kind, func: f }))
+        Ok(Decl::Endpoint(EndpointDecl {
+            kind,
+            func: f,
+            invalidates: mods.invalidates,
+            optimistic_fn: mods.optimistic_fn,
+            is_live: mods.is_live,
+            cache_policy: mods.cache_policy,
+        }))
     }
 
     pub(crate) fn parse_query_kw(&mut self) -> Result<Decl, ()> {
@@ -307,6 +425,10 @@ impl Parser {
         Ok(Decl::Endpoint(EndpointDecl {
             kind: EndpointKind::Query,
             func: f,
+            invalidates: vec![],
+            optimistic_fn: None,
+            is_live: false,
+            cache_policy: None,
         }))
     }
 
@@ -318,6 +440,10 @@ impl Parser {
         Ok(Decl::Endpoint(EndpointDecl {
             kind: EndpointKind::Mutation,
             func: f,
+            invalidates: vec![],
+            optimistic_fn: None,
+            is_live: false,
+            cache_policy: None,
         }))
     }
 
@@ -329,6 +455,10 @@ impl Parser {
         Ok(Decl::Endpoint(EndpointDecl {
             kind: EndpointKind::Server,
             func: f,
+            invalidates: vec![],
+            optimistic_fn: None,
+            is_live: false,
+            cache_policy: None,
         }))
     }
 
@@ -347,6 +477,41 @@ impl Parser {
         use crate::parser::error::{ParseError, ParseErrorClass};
         let start = self.span();
         self.advance(); // eat `extern`
+        if self.eat(&Token::Component) {
+            let name = self.parse_ident_name()?;
+            self.expect(&Token::LParen)?;
+            let params = self.parse_params()?;
+            self.expect(&Token::RParen)?;
+            self.expect(&Token::Eq)?;
+            let module = match self.peek().clone() {
+                Token::StringLit(s) | Token::SingleStringLit(s) => {
+                    self.advance();
+                    s
+                }
+                other => {
+                    self.errors.push(ParseError::classified(
+                        self.span(),
+                        "Expected string literal module path after `=` in extern component",
+                        vec!["\"./Component.svelte\"".into()],
+                        Some(other.to_string()),
+                        ParseErrorClass::Declaration,
+                    ));
+                    return Err(());
+                }
+            };
+            return Ok(crate::ast::decl::Decl::ReactiveComponent(
+                crate::ast::decl::ReactiveComponentDecl {
+                    name,
+                    params,
+                    members: vec![],
+                    view: None,
+                    styles: vec![],
+                    layer: None,
+                    extern_module: Some(module),
+                    span: start.merge(self.span()),
+                },
+            ));
+        }
         self.expect(&Token::Fn)?;
         let name = self.parse_ident_name()?;
         self.expect(&Token::LParen)?;

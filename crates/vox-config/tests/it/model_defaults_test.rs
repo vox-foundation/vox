@@ -98,10 +98,12 @@ fn premium_aliases_and_classifier_come_from_the_contract() {
     );
 }
 
-/// Files whose job is to LIST models (catalogs, retirement lists) rather than
+/// Files whose job is to LIST models (catalogs, retirement & migration maps) rather than
 /// pick one — they legitimately name vendor ids.
-/// (`model-pins.v1.yaml` `retired_ids` is handled by exempting exactly those ids.)
-const LISTING_FILES: &[&str] = &["contracts/orchestration/model-catalog.bootstrap.v1.json"];
+const LISTING_FILES: &[&str] = &[
+    "contracts/orchestration/model-catalog.bootstrap.v1.json",
+    "contracts/orchestration/model-pins.v1.yaml",
+];
 
 /// Files that name an id as an example or fixture, never as a default.
 const EXAMPLE_FILES: &[&str] = &[
@@ -111,20 +113,9 @@ const EXAMPLE_FILES: &[&str] = &[
     "scripts/axis-drive-openrouter-failure-honesty.vox",
 ];
 
-/// Task 14 is split into 14a/14b/14c. These files are scheduled for 14b/14c;
-/// each must still contain an offender (so the list only shrinks) and the list
-/// must be empty when Task 14 is done.
-const PENDING_14B_14C: &[&str] = &[
-    // 14b
-    "crates/vox-orchestrator-mcp/src/chat_tools/mod.rs",
-    // 14c
-    "crates/vox-cli-research/src/chat.rs",
-    "crates/vox-cli/src/commands/status.rs",
-    "crates/vox-code-audit/src/review/providers.rs",
-    "crates/vox-corpus/src/synthetic_gen/bodies/_tool_pairs_body.rs",
-    "crates/vox-scientia/src/evidence_assist.rs",
-    "crates/vox-secrets/src/spec/registry/llm.rs",
-];
+/// Task 14 is split into 14a/14b/14c. All scheduled 14b/14c files are now migrated
+/// to `contracts/orchestration/model-defaults.v1.yaml`.
+const PENDING_14B_14C: &[&str] = &[];
 
 fn scanned_files() -> Vec<PathBuf> {
     let root = repo_root();
@@ -149,7 +140,7 @@ fn scanned_files() -> Vec<PathBuf> {
     walk("crates", &mut out, &|p| {
         let n = p.file_name().unwrap().to_string_lossy();
         p.extension().is_some_and(|x| x == "rs")
-            && p.to_string_lossy().contains("/src/")
+            && p.components().any(|c| c.as_os_str() == "src")
             && n != "tests.rs"
             && !n.ends_with("_tests.rs")
             && !n.ends_with("_test.rs")
@@ -214,13 +205,10 @@ fn no_hardcoded_vendor_model_ids_outside_the_defaults_contract() {
     // note: a stale hardcoded id silently replaces the operator's intent.
     let id = regex::Regex::new(
         // A chat-LLM family after a vendor prefix (not URL paths like `openai/v1`
-        // or non-chat assets like `openai/whisper-*`), or an unprefixed id.
-        r#"(~?\b(google|anthropic|openai|deepseek|meta-llama|qwen|mistralai|microsoft|x-ai)/(gemini|gemma|claude|gpt|o[134]|deepseek|llama|qwen|mistral|mixtral|phi|grok)[a-z0-9.\-:]*)|["'`](gemini-[0-9]|gpt-[0-9]|claude-([0-9]|[a-z]+-[0-9])|o[134]-mini)"#,
+        // or non-chat assets like `openai/whisper-*`), or an unprefixed / `provider:`-prefixed id.
+        r#"(~?\b(google|anthropic|openai|deepseek|meta-llama|qwen|mistralai|microsoft|x-ai)/(gemini|gemma|claude|gpt|o[134]|deepseek|llama|qwen|mistral|mixtral|phi|grok)[a-z0-9.\-:]*)|["'`](?:[a-z0-9_-]+:)?(gemini-[0-9]|gpt-[0-9]|claude-([0-9]|[a-z]+-[0-9])|o[134]-mini)"#,
     )
     .unwrap();
-    let retired = vox_config::load_model_pins_config()
-        .expect("pins parse")
-        .retired_ids;
     let root = repo_root().canonicalize().unwrap();
     let mut offenders: Vec<String> = Vec::new();
     let mut files_with_offenders = std::collections::BTreeSet::new();
@@ -250,13 +238,7 @@ fn no_hardcoded_vendor_model_ids_outside_the_defaults_contract() {
             continue;
         }
         for (n, line) in scannable_lines(&path, &text) {
-            // Retired ids may be named (that is how they are retired).
-            let hit = id.find_iter(&line).find(|m| {
-                !retired
-                    .iter()
-                    .any(|r| m.as_str().trim_matches(['"', '\'', '`']) == r)
-            });
-            if let Some(m) = hit {
+            if let Some(m) = id.find_iter(&line).next() {
                 files_with_offenders.insert(rel.clone());
                 if !PENDING_14B_14C.contains(&rel.as_str()) {
                     offenders.push(format!("{rel}:{n}: {}", m.as_str()));

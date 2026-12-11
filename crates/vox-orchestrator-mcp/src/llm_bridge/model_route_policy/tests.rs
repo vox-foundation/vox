@@ -893,6 +893,7 @@ fn orchestrator_route_backend_matches_runtime_chat_backend_for_four_lanes() {
             ModelRouteBackend::PopuliMesh => ChatRouteBackend::PopuliMesh,
             ModelRouteBackend::CascadeFallback => ChatRouteBackend::CascadeFallback,
             ModelRouteBackend::VoxLocal => ChatRouteBackend::VoxLocal,
+            ModelRouteBackend::OmlxLocal => ChatRouteBackend::OmlxLocal,
         }
     }
 
@@ -1168,6 +1169,7 @@ fn mcp_request_to_canonical_decision_to_route_output_parity() {
         ModelRouteBackend::PopuliMesh => ChatRouteBackend::PopuliMesh,
         ModelRouteBackend::CascadeFallback => ChatRouteBackend::CascadeFallback,
         ModelRouteBackend::VoxLocal => ChatRouteBackend::VoxLocal,
+        ModelRouteBackend::OmlxLocal => ChatRouteBackend::OmlxLocal,
     });
     assert_eq!(
         mcp_provider_telemetry_labels(&sticky_reroute_model.provider_type),

@@ -1,0 +1,824 @@
+---
+import { codexPillars } from '../data/inside-codex';
+
+const first = codexPillars[0];
+
+const renderInlineCode = (raw: string): string =>
+  String(raw ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/`([^`]+)`/g, '<code class="codex-inline-code">$1</code>');
+---
+
+<vox-inside-codex data-pillars={JSON.stringify(codexPillars)}>
+  <section
+    id="vox-inside-codex"
+    class="vox-inside-codex not-content"
+    data-testid="vox-inside-codex"
+    aria-label="Vox six-pillar architectural domain codex"
+  >
+    <div class="vox-codex-grid" data-codex-grid>
+      {codexPillars.map((p, idx) => (
+        <article
+          class={`vox-codex-tablet vox-codex-tablet--${p.accent} ${idx === 0 ? 'is-active' : ''}`}
+          data-codex-tablet={p.id}
+          data-codex-idx={idx}
+          data-domain={p.classicalDomain}
+        >
+          <div class="vox-codex-tablet-top">
+            <header class="vox-codex-architrave">
+              <div class="vox-codex-heading-group">
+                <span class="vox-codex-medallion" aria-hidden="true">{p.numeral}</span>
+                <div class="vox-codex-titles">
+                  <span class="vox-codex-classical">{p.classicalDomain}</span>
+                  <h3 class="vox-codex-title">{p.title}</h3>
+                </div>
+              </div>
+              <span
+                class={`vox-codex-maturity ${p.maturity === 'Working' ? 'is-working' : 'is-prototype'}`}
+              >
+                {p.maturity}
+              </span>
+            </header>
+
+            <p class="vox-codex-thesis" set:html={renderInlineCode(p.thesis)} />
+
+            <ul class="vox-codex-bullets">
+              {p.bullets.map((b) => (
+                <li set:html={renderInlineCode(b)} />
+              ))}
+            </ul>
+          </div>
+
+          <div class="vox-codex-tablet-bottom">
+            <div class="vox-codex-crates" aria-label={`${p.title} crate lineage`}>
+              {p.crates.map((crateName) => (
+                <code class="vox-codex-crate">{crateName}</code>
+              ))}
+            </div>
+
+            <div class="vox-codex-actions">
+              <button
+                type="button"
+                class="vox-codex-inspect-btn"
+                data-codex-select={idx}
+                aria-pressed={idx === 0 ? 'true' : 'false'}
+                aria-controls="vox-codex-proof-well"
+              >
+                {idx === 0 ? 'Proof Active' : 'Inspect Proof'}
+              </button>
+              <a class="vox-codex-doc-link" href={p.docHref}>{p.docLabel} →</a>
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+
+    <div
+      id="vox-codex-proof-well"
+      class="vox-codex-scriptorium"
+      data-codex-proof-well
+      role="region"
+      aria-live="polite"
+      aria-label="Selected architectural pillar CLI and .vox proof"
+    >
+      <header class="vox-scriptorium-header">
+        <div class="vox-scriptorium-title-group">
+          <span class="vox-scriptorium-kicker" data-codex-proof-kicker>
+            SCRIPTORIVM PROOF · {first.numeral} · {first.classicalDomain}
+          </span>
+          <strong class="vox-scriptorium-heading" data-codex-proof-title>{first.title}</strong>
+        </div>
+
+        <div class="vox-scriptorium-controls">
+          <code class="vox-scriptorium-cli" data-codex-proof-cli>$ {first.cli}</code>
+          <button type="button" class="vox-scriptorium-copy" data-codex-copy aria-label="Copy CLI command">
+            Copy CLI
+          </button>
+          <a class="vox-scriptorium-cta" data-codex-proof-link href={first.docHref}>
+            {first.docLabel} →
+          </a>
+        </div>
+      </header>
+
+      <pre class="vox-scriptorium-pre" data-codex-proof-code tabindex="0"><code>{first.proofCode}</code></pre>
+
+      <footer class="vox-scriptorium-footer">
+        <p class="vox-scriptorium-note" data-codex-proof-note set:html={renderInlineCode(first.proofNote)} />
+        <div class="vox-scriptorium-crates" data-codex-proof-crates>
+          {first.crates.map((c) => (
+            <code class="vox-scriptorium-crate">{c}</code>
+          ))}
+        </div>
+      </footer>
+    </div>
+  </section>
+</vox-inside-codex>
+
+<style>
+  .vox-inside-codex {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin: 1.15rem 0 1.6rem;
+  }
+
+  .vox-codex-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0.95rem;
+  }
+
+  @media (min-width: 640px) {
+    .vox-codex-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .vox-codex-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .vox-codex-tablet {
+    position: relative;
+    height: 100%;
+    min-width: 0;
+    margin: 0 !important;
+    padding: 1rem 1.05rem 0.95rem;
+    box-sizing: border-box;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.78rem;
+    background-color: #15191c;
+    background-image: linear-gradient(180deg, #171c21 0%, #101418 100%);
+    border: 1.5px solid rgba(197, 155, 39, 0.46);
+    border-top-width: 3px;
+    box-shadow:
+      0 10px 26px rgba(0, 0, 0, 0.48),
+      inset 0 1px 0 rgba(212, 175, 55, 0.18),
+      inset 0 -1.5px 0 rgba(0, 0, 0, 0.68);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  /* 11px L-shaped Roman architectonic brass corner ticks */
+  .vox-codex-tablet::before,
+  .vox-codex-tablet::after {
+    content: '';
+    position: absolute;
+    top: 9px;
+    width: 11px;
+    height: 11px;
+    pointer-events: none;
+  }
+
+  .vox-codex-tablet::before {
+    left: 9px;
+    border-top: 1px solid #c59b27;
+    border-left: 1px solid #c59b27;
+  }
+
+  .vox-codex-tablet::after {
+    right: 9px;
+    border-top: 1px solid #c59b27;
+    border-right: 1px solid #c59b27;
+  }
+
+  .vox-codex-tablet.is-active {
+    border-color: #d4af37;
+    box-shadow:
+      0 12px 30px rgba(0, 0, 0, 0.56),
+      0 0 0 1px rgba(212, 175, 55, 0.42),
+      inset 0 1px 0 rgba(248, 236, 194, 0.25);
+  }
+
+  /* Polychrome Top Architrave Accents (Pillars I–VI) */
+  .vox-codex-tablet--brass {
+    border-top-color: #d4af37;
+  }
+  .vox-codex-tablet--terracotta {
+    border-top-color: #d98b6a;
+  }
+  .vox-codex-tablet--malachite {
+    border-top-color: #228b4e;
+  }
+  .vox-codex-tablet--oxblood {
+    border-top-color: #e05a54;
+  }
+  .vox-codex-tablet--verdigris {
+    border-top-color: #79c8ba;
+  }
+  .vox-codex-tablet--corinthian {
+    border-top-color: #e0c478;
+  }
+
+  :root[data-theme='light'] .vox-codex-tablet {
+    background-color: #fcf9f2;
+    background-image: linear-gradient(180deg, #fcf9f2 0%, #f4ecdc 100%);
+    border-color: #c59b27;
+    box-shadow:
+      0 6px 18px rgba(28, 20, 12, 0.12),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
+      inset 0 -1px 0 rgba(158, 123, 47, 0.32);
+  }
+
+  :root[data-theme='light'] .vox-codex-tablet.is-active {
+    border-color: #8c6214;
+    box-shadow:
+      0 8px 22px rgba(28, 20, 12, 0.16),
+      0 0 0 1.5px #8c6214,
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+  }
+
+  :root[data-theme='light'] .vox-codex-tablet--brass {
+    border-top-color: #8c6214;
+  }
+  :root[data-theme='light'] .vox-codex-tablet--terracotta {
+    border-top-color: #8f4b0a;
+  }
+  :root[data-theme='light'] .vox-codex-tablet--malachite {
+    border-top-color: #1b6b3a;
+  }
+  :root[data-theme='light'] .vox-codex-tablet--oxblood {
+    border-top-color: #9e2b25;
+  }
+  :root[data-theme='light'] .vox-codex-tablet--verdigris {
+    border-top-color: #1e6b5e;
+  }
+  :root[data-theme='light'] .vox-codex-tablet--corinthian {
+    border-top-color: #6e5219;
+  }
+
+  .vox-codex-tablet-top {
+    display: flex;
+    flex-direction: column;
+    gap: 0.52rem;
+    min-width: 0;
+  }
+
+  .vox-codex-architrave {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .vox-codex-heading-group {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    min-width: 0;
+  }
+
+  .vox-codex-medallion {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    margin-top: 0.08rem;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    background-color: #241e12;
+    background-image: radial-gradient(circle at 35% 30%, #3a301c 0%, #1d170d 100%);
+    border: 1.5px solid #d4af37;
+    color: #f8ecc2;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+
+  :root[data-theme='light'] .vox-codex-medallion {
+    background-color: #efe4c6;
+    background-image: radial-gradient(circle at 35% 30%, #faf3df 0%, #e2cf9e 100%);
+    border-color: #8c6214;
+    color: #1c140c;
+  }
+
+  .vox-codex-titles {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+  }
+
+  .vox-codex-classical {
+    font-family: var(--font-display);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #e2be5b;
+  }
+
+  :root[data-theme='light'] .vox-codex-classical {
+    color: #7d5f20;
+  }
+
+  .vox-codex-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 0.94rem;
+    font-weight: 700;
+    line-height: 1.26;
+    letter-spacing: 0.015em;
+    color: #f5efe2;
+  }
+
+  :root[data-theme='light'] .vox-codex-title {
+    color: #1c140c;
+  }
+
+  .vox-codex-maturity {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 0.48rem;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    box-sizing: border-box;
+  }
+
+  .vox-codex-maturity.is-working {
+    background-color: #13261c;
+    border: 1px solid #228b4e;
+    color: #d1fae5;
+  }
+
+  .vox-codex-maturity.is-prototype {
+    background-color: #241e12;
+    border: 1px solid #c59b27;
+    color: #f8ecc2;
+  }
+
+  :root[data-theme='light'] .vox-codex-maturity.is-working {
+    background-color: #dcefe3;
+    border-color: #1b6b3a;
+    color: #14532d;
+  }
+
+  :root[data-theme='light'] .vox-codex-maturity.is-prototype {
+    background-color: #efe4c8;
+    border-color: #8c6214;
+    color: #5c4014;
+  }
+
+  .vox-codex-thesis {
+    margin: 0;
+    font-size: 0.81rem;
+    line-height: 1.46;
+    color: #ebe2cf;
+  }
+
+  :root[data-theme='light'] .vox-codex-thesis {
+    color: #2a1f13;
+  }
+
+  .vox-codex-bullets {
+    margin: 0;
+    padding-left: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.77rem;
+    line-height: 1.44;
+    color: #d8cbb0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :root[data-theme='light'] .vox-codex-bullets {
+    color: #3e2f1d;
+  }
+
+  .vox-inside-codex :global(.codex-inline-code) {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    padding: 0.04rem 0.24rem;
+    border-radius: 4px;
+    background-color: #0a0c0d;
+    color: #f8ecc2;
+    border: 1px solid rgba(197, 155, 39, 0.3);
+  }
+
+  :root[data-theme='light'] .vox-codex-tablet :global(.codex-inline-code) {
+    background-color: #efe4c8;
+    color: #5c4014;
+    border-color: rgba(140, 98, 20, 0.34);
+  }
+
+  .vox-codex-tablet-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid rgba(197, 155, 39, 0.22);
+  }
+
+  :root[data-theme='light'] .vox-codex-tablet-bottom {
+    border-top-color: rgba(184, 134, 11, 0.28);
+  }
+
+  .vox-codex-crates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.26rem;
+  }
+
+  .vox-codex-crate {
+    font-family: var(--font-mono);
+    font-size: 0.63rem;
+    padding: 0.1rem 0.3rem;
+    border-radius: 4px;
+    background-color: #0f1317;
+    border: 1px solid rgba(197, 155, 39, 0.28);
+    color: #d8cbb0;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-sizing: border-box;
+  }
+
+  :root[data-theme='light'] .vox-codex-crate {
+    background-color: #efe6d5;
+    border-color: rgba(140, 98, 20, 0.36);
+    color: #3e2f1d;
+  }
+
+  .vox-codex-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.38rem 0.45rem;
+    min-width: 0;
+  }
+
+  .vox-codex-inspect-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    margin: 0;
+    padding: 0 0.52rem;
+    border-radius: 0.38rem;
+    border: 1.5px solid rgba(197, 155, 39, 0.52);
+    background-color: #1c2126;
+    color: #f5efe2;
+    font-family: var(--font-display);
+    font-size: 0.67rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1;
+    white-space: nowrap;
+    box-sizing: border-box;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .vox-codex-inspect-btn:hover {
+    border-color: #d4af37;
+    color: #fef3c7;
+  }
+
+  .vox-codex-inspect-btn[aria-pressed='true'] {
+    background-color: #dfc068;
+    background-image: linear-gradient(180deg, #f8ecc2 0%, #e5c773 48%, #be942a 100%);
+    border-color: #8c6214;
+    color: #1c140c;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  }
+
+  :root[data-theme='light'] .vox-codex-inspect-btn {
+    background-color: #f5efe2;
+    border-color: #8c6214;
+    color: #1c140c;
+  }
+
+  :root[data-theme='light'] .vox-codex-inspect-btn[aria-pressed='true'] {
+    background-color: #dfc068;
+    background-image: linear-gradient(180deg, #f8ecc2 0%, #e5c773 48%, #be942a 100%);
+    border-color: #8c6214;
+    color: #1c140c;
+  }
+
+  .vox-codex-doc-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    max-width: 100%;
+    font-size: 0.71rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #e2be5b;
+    text-decoration: none;
+    white-space: nowrap;
+    box-sizing: border-box;
+  }
+
+  .vox-codex-doc-link:hover {
+    text-decoration: underline;
+  }
+
+  :root[data-theme='light'] .vox-codex-doc-link {
+    color: #7d5f20;
+  }
+
+  /* Shared col-span-full Obsidian Basalt Scriptorium Proof Well */
+  .vox-codex-scriptorium {
+    border-radius: 12px;
+    overflow: hidden;
+    background-color: #0c0e10;
+    background-image: linear-gradient(180deg, #13171b 0%, #0a0c0d 100%);
+    border: 1.5px solid #b88e28;
+    box-shadow:
+      0 14px 34px rgba(0, 0, 0, 0.52),
+      inset 0 1px 0 rgba(212, 175, 55, 0.24);
+  }
+
+  :root[data-theme='light'] .vox-codex-scriptorium {
+    border-color: #8c6214;
+    box-shadow:
+      0 10px 26px rgba(28, 20, 12, 0.18),
+      inset 0 1px 0 rgba(212, 175, 55, 0.24);
+  }
+
+  .vox-scriptorium-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.7rem 0.95rem;
+    background-color: #171c21;
+    background-image: linear-gradient(180deg, #1e242b 0%, #13171c 100%);
+    border-bottom: 1.5px solid rgba(184, 142, 40, 0.55);
+  }
+
+  .vox-scriptorium-title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    min-width: 0;
+  }
+
+  .vox-scriptorium-kicker {
+    font-family: var(--font-display);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: #e2be5b;
+  }
+
+  .vox-scriptorium-heading {
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #f5efe2;
+  }
+
+  .vox-scriptorium-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+
+  .vox-scriptorium-cli {
+    display: inline-flex;
+    align-items: center;
+    height: 30px;
+    padding: 0 0.65rem;
+    border-radius: 0.38rem;
+    background-color: #0a0c0d;
+    border: 1px solid rgba(197, 155, 39, 0.44);
+    color: #f3e5ab;
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    box-sizing: border-box;
+  }
+
+  .vox-scriptorium-copy {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    margin: 0;
+    padding: 0 0.62rem;
+    border-radius: 0.38rem;
+    border: 1px solid rgba(197, 155, 39, 0.48);
+    background-color: #15191c;
+    color: #ebe2cf;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    box-sizing: border-box;
+    cursor: pointer;
+  }
+
+  .vox-scriptorium-copy:hover {
+    border-color: #d4af37;
+    color: #f8ecc2;
+  }
+
+  .vox-scriptorium-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    padding: 0 0.8rem;
+    border-radius: 0.38rem;
+    background-color: #dfc068;
+    background-image: linear-gradient(180deg, #f8ecc2 0%, #e5c773 48%, #be942a 100%);
+    border: 1.5px solid #8c6214;
+    color: #1c140c !important;
+    font-family: var(--font-display);
+    font-size: 0.73rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-decoration: none;
+    white-space: nowrap;
+    box-sizing: border-box;
+  }
+
+  .vox-scriptorium-pre {
+    margin: 0;
+    padding: 0.9rem 1.05rem;
+    background-color: #0a0c0d;
+    color: #f3e5ab;
+    font-family: var(--font-mono);
+    font-size: 0.77rem;
+    line-height: 1.55;
+    overflow-x: auto;
+    white-space: pre;
+    border-bottom: 1px solid rgba(197, 155, 39, 0.28);
+  }
+
+  .vox-scriptorium-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.6rem 0.95rem;
+    background-color: #12161a;
+  }
+
+  .vox-scriptorium-note {
+    margin: 0;
+    font-size: 0.76rem;
+    line-height: 1.46;
+    color: #d8cbb0;
+  }
+
+  .vox-scriptorium-crates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.28rem;
+  }
+
+  .vox-scriptorium-crate {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    padding: 0.1rem 0.38rem;
+    border-radius: 4px;
+    background-color: #1a2026;
+    border: 1px solid rgba(197, 155, 39, 0.34);
+    color: #f8ecc2;
+  }
+
+  .vox-codex-inspect-btn:focus-visible,
+  .vox-scriptorium-copy:focus-visible,
+  .vox-scriptorium-pre:focus-visible {
+    outline: 2px solid #e2be5b;
+    outline-offset: 2px;
+  }
+</style>
+
+<script>
+  function renderInlineCode(raw: string): string {
+    return String(raw ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/`([^`]+)`/g, '<code class="codex-inline-code">$1</code>');
+  }
+
+  class VoxInsideCodexElement extends HTMLElement {
+    connectedCallback() {
+      let pillars: Array<Record<string, any>> = [];
+      try {
+        pillars = JSON.parse(this.dataset.pillars ?? '[]');
+      } catch {
+        return;
+      }
+      if (!Array.isArray(pillars) || pillars.length === 0) return;
+
+      const tablets = Array.from(this.querySelectorAll<HTMLElement>('[data-codex-tablet]'));
+      const buttons = Array.from(this.querySelectorAll<HTMLButtonElement>('[data-codex-select]'));
+      const kickerEl = this.querySelector<HTMLElement>('[data-codex-proof-kicker]');
+      const titleEl = this.querySelector<HTMLElement>('[data-codex-proof-title]');
+      const cliEl = this.querySelector<HTMLElement>('[data-codex-proof-cli]');
+      const linkEl = this.querySelector<HTMLAnchorElement>('[data-codex-proof-link]');
+      const codeEl = this.querySelector<HTMLElement>('[data-codex-proof-code] code');
+      const noteEl = this.querySelector<HTMLElement>('[data-codex-proof-note]');
+      const cratesEl = this.querySelector<HTMLElement>('[data-codex-proof-crates]');
+      const copyBtn = this.querySelector<HTMLButtonElement>('[data-codex-copy]');
+
+      let activeIdx = 0;
+
+      const selectPillar = (nextIdx: number, focusBtn: boolean) => {
+        activeIdx = ((nextIdx % pillars.length) + pillars.length) % pillars.length;
+        const p = pillars[activeIdx];
+
+        tablets.forEach((tab, i) => {
+          tab.classList.toggle('is-active', i === activeIdx);
+        });
+        buttons.forEach((btn, i) => {
+          const isMatch = i === activeIdx;
+          btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+          btn.textContent = isMatch ? 'Proof Active' : 'Inspect Proof';
+          if (isMatch && focusBtn) btn.focus();
+        });
+
+        if (kickerEl) kickerEl.textContent = `SCRIPTORIVM PROOF · ${p.numeral} · ${p.classicalDomain}`;
+        if (titleEl) titleEl.textContent = p.title;
+        if (cliEl) cliEl.textContent = `$ ${p.cli}`;
+        if (linkEl) {
+          linkEl.href = p.docHref;
+          linkEl.textContent = `${p.docLabel} →`;
+        }
+        if (codeEl) codeEl.textContent = p.proofCode;
+        if (noteEl) noteEl.innerHTML = renderInlineCode(p.proofNote);
+        if (cratesEl && Array.isArray(p.crates)) {
+          cratesEl.textContent = '';
+          for (const crateName of p.crates) {
+            const chip = document.createElement('code');
+            chip.className = 'vox-scriptorium-crate';
+            chip.textContent = String(crateName);
+            cratesEl.appendChild(chip);
+          }
+        }
+      };
+
+      buttons.forEach((btn, idx) => {
+        btn.addEventListener('click', () => selectPillar(idx, false));
+        btn.addEventListener('keydown', (ev) => {
+          if (ev.key === 'ArrowRight') {
+            ev.preventDefault();
+            selectPillar(idx + 1, true);
+          } else if (ev.key === 'ArrowLeft') {
+            ev.preventDefault();
+            selectPillar(idx - 1, true);
+          } else if (ev.key === 'Home') {
+            ev.preventDefault();
+            selectPillar(0, true);
+          } else if (ev.key === 'End') {
+            ev.preventDefault();
+            selectPillar(pillars.length - 1, true);
+          }
+        });
+      });
+
+      if (copyBtn) {
+        copyBtn.addEventListener('click', async () => {
+          const p = pillars[activeIdx];
+          if (!p?.cli) return;
+          try {
+            await navigator.clipboard.writeText(String(p.cli));
+            copyBtn.textContent = 'Copied';
+            setTimeout(() => {
+              copyBtn.textContent = 'Copy CLI';
+            }, 1400);
+          } catch {
+            // Clipboard unavailable in restricted contexts
+          }
+        });
+      }
+    }
+  }
+
+  if (!customElements.get('vox-inside-codex')) {
+    customElements.define('vox-inside-codex', VoxInsideCodexElement);
+  }
+</script>

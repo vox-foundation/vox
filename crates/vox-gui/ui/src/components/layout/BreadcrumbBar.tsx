@@ -52,7 +52,7 @@ export function BreadcrumbBar({ viewKey, onNavigate, gamifyEnabled }: Props) {
   const renderSegment = (seg: BreadcrumbSegment, index: number) => {
     const isLast = index === segments.length - 1;
     const content = (
-      <span className={isLast ? 'text-[#1C140C] font-bold' : 'text-[#5C441E] font-semibold'}>{seg.label}</span>
+      <span className={isLast ? 'text-text-primary font-semibold' : 'text-text-muted font-medium'}>{seg.label}</span>
     );
     if (!isLast && onNavigate) {
       return (
@@ -73,7 +73,7 @@ export function BreadcrumbBar({ viewKey, onNavigate, gamifyEnabled }: Props) {
               );
               onNavigate(seg.key);
             }}
-            className="rounded-sm px-1.5 py-0.5 font-display text-[11px] uppercase tracking-[0.14em] hover:text-[#1C140C] transition"
+            className="rounded-md px-1.5 py-0.5 font-display text-[11px] uppercase tracking-[0.12em] text-text-muted hover:text-text-primary transition whitespace-nowrap"
             aria-label={`Navigate to ${seg.label}`}
           >
             {content}
@@ -95,24 +95,17 @@ export function BreadcrumbBar({ viewKey, onNavigate, gamifyEnabled }: Props) {
   return (
     <nav
       aria-label="Breadcrumb"
-      data-roman-breadcrumb="true"
-      style={{
-        backgroundImage:
-          'linear-gradient(90deg, rgba(250,246,238,0.95) 0%, rgba(242,233,218,0.92) 50%, rgba(250,246,238,0.95) 100%), url(/assets/romanesque/carrara-seamless-stone.jpg)',
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }}
-      className="vox-marble-tablet flex flex-wrap items-center justify-between gap-2 rounded-lg border-2 border-[#C59B27] px-3 py-1.5 shadow-[0_4px_14px_rgba(28,20,12,0.2),inset_0_1px_0_rgba(255,255,255,0.92)]"
+      className="flex h-10 min-h-10 flex-nowrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-bg-surface/92 px-2.5 shadow-xs backdrop-blur-sm"
     >
-      <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center gap-1.5 min-w-0 shrink-0">
         {segments.map((seg, i) => (
           <React.Fragment key={`${i}:${seg.key}`}>
-            {i > 0 && <span className="text-[#8C6825] font-bold text-[11px]" aria-hidden="true">›</span>}
+            {i > 0 && <span className="text-text-muted font-semibold text-[11px]" aria-hidden="true">›</span>}
             {renderSegment(seg, i)}
           </React.Fragment>
         ))}
         {!availability.available && availability.reason && (
-          <span data-testid="breadcrumb-unavailable" className="font-display text-[11px] uppercase tracking-[0.14em] text-[#991B1B] font-semibold">
+          <span data-testid="breadcrumb-unavailable" className="font-display text-[11px] uppercase tracking-wider text-status-fail font-semibold whitespace-nowrap">
             · {UNAVAILABLE_REASON_LABEL[availability.reason]}
           </span>
         )}
@@ -123,7 +116,7 @@ export function BreadcrumbBar({ viewKey, onNavigate, gamifyEnabled }: Props) {
           role="tablist"
           data-testid="breadcrumb-child-tabs"
           aria-label={`${labelForNavKey(parent)} subsections`}
-          className="flex items-center gap-1 border-l border-[#9E7B2F]/50 pl-3 overflow-x-auto no-scrollbar max-w-full"
+          className="hidden xl:flex items-center gap-1 border-l border-border-subtle pl-2.5 overflow-x-auto no-scrollbar min-w-0"
         >
           {siblingChildren.map(subKey => {
             const isCurrent = child === subKey;
@@ -151,10 +144,10 @@ export function BreadcrumbBar({ viewKey, onNavigate, gamifyEnabled }: Props) {
                       onNavigate(subKey);
                     }
                   }}
-                  className={`rounded-md px-2.5 py-1 font-display text-[11px] uppercase tracking-wider transition whitespace-nowrap ${
+                  className={`rounded-md border px-2 py-0.5 font-display text-[11px] uppercase tracking-wider transition whitespace-nowrap ${
                     isCurrent
-                      ? 'border-1.5 border-[#9A7014] bg-linear-to-b from-[#F3E5AB] via-[#DFC878] to-[#C9A642] text-[#1C140C] font-bold shadow-[0_2px_6px_rgba(28,20,12,0.22),inset_0_1px_0_rgba(255,255,255,0.88)]'
-                      : 'border border-[#9E7B2F]/55 bg-[#FAF6EE]/95 text-[#2B1E10] font-semibold hover:border-[#8C6825] hover:bg-[#EFE6D5] hover:text-[#1C140C]'
+                      ? 'border-accent-default/70 bg-accent-default/15 text-text-primary font-semibold'
+                      : 'border-border-subtle bg-bg-elevated/75 text-text-secondary font-medium hover:border-border-strong hover:text-text-primary'
                   }`}
                 >
                   {subLabel}
@@ -164,6 +157,29 @@ export function BreadcrumbBar({ viewKey, onNavigate, gamifyEnabled }: Props) {
           })}
         </div>
       )}
+
+      <div className="ml-auto flex items-center gap-1.5 min-w-0 shrink-0">
+        <div id="surface-topbar-kpis-slot" className="hidden lg:flex items-center gap-1 min-w-0" />
+        <div id="surface-topbar-actions-slot" className="flex items-center gap-1 shrink-0" />
+        <button
+          type="button"
+          data-testid="topbar-dock-in-chat"
+          onClick={() => {
+            window.sessionStorage.setItem('vox.pending_chat_dock', viewKey);
+            window.dispatchEvent(new CustomEvent('vox:dock-surface-in-chat', { detail: { viewKey } }));
+            onNavigate?.('chat');
+          }}
+          title="Dock this surface inside Chat Workspace"
+          aria-label="Dock in Chat"
+          className="inline-flex h-7 items-center gap-1 rounded-md border border-border-subtle bg-bg-elevated/85 px-2 font-display text-[11px] font-semibold uppercase tracking-wider text-text-secondary transition hover:border-accent-default hover:text-text-primary shrink-0 cursor-pointer"
+        >
+          <svg viewBox="0 0 16 16" className="size-3 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+            <rect x="2" y="2.5" width="12" height="11" rx="1.5" />
+            <path d="M9.5 2.5v11" />
+          </svg>
+          <span className="hidden sm:inline">Dock</span>
+        </button>
+      </div>
     </nav>
   );
 }

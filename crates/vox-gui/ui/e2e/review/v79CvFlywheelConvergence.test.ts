@@ -173,10 +173,10 @@ describe('Phase 470 (CV-02 / CV-03) — Dual-Theme Concept-Art Plates & 5x4 Befo
 
   it('registers dual-theme v79 Concept-Art plates on disk for OpenWiki Studio and Multi-Repo Atlas', () => {
     const expectedPlates = [
-      { surface: 'doc-reader', theme: 'arcane', plate: 'public/assets/romanesque/v79-concept-openwiki-studio-carrara.jpg' },
-      { surface: 'memory', theme: 'slate', plate: 'public/assets/romanesque/v79-concept-openwiki-studio-slate.jpg' },
-      { surface: 'vox-graph', theme: 'glacier', plate: 'public/assets/romanesque/v79-concept-multirepo-atlas-carrara.jpg' },
-      { surface: 'repository', theme: 'high-contrast', plate: 'public/assets/romanesque/v79-concept-multirepo-atlas-slate.jpg' },
+      { surface: 'doc-reader', theme: 'arcane', plate: 'public/assets/romanesque/v104-polychrome-sanctuary-carrara.webp' },
+      { surface: 'memory', theme: 'slate', plate: 'public/assets/romanesque/v104-polychrome-sanctuary-slate.webp' },
+      { surface: 'vox-graph', theme: 'arcane', plate: 'public/assets/romanesque/v104-polychrome-sanctuary-carrara.webp' },
+      { surface: 'repository', theme: 'high-contrast', plate: 'public/assets/romanesque/v104-polychrome-sanctuary-slate.webp' },
     ] as const;
 
     for (const row of expectedPlates) {
@@ -269,6 +269,8 @@ describe('Phase 470 (CV-02 / CV-03) — Dual-Theme Concept-Art Plates & 5x4 Befo
           axeViolations: 0,
           lightThemeContrastLeakCount: 0,
           digitalColorLeakCount: 0,
+          // jsdom returns 0x0 child bounding boxes (Playwright measures live layout coverage).
+          whitespaceWasteRatio: 0.1,
         };
         const beforeDom: GuiDomAuditMetrics = {
           ...afterDom,

@@ -3,6 +3,19 @@ import { modeLabel } from './turnEvents';
 import { SHELL_PREFERENCE_KEYS } from './shellPersistence';
 export type ClutchId = 'free' | 'efficiency' | 'balanced' | 'genius';
 export type RiskId = 'high' | 'moderate' | 'low';
+export type CvModeId = 'off' | 'auto' | 'dom' | 'vlm' | 'deep_audit';
+
+export const CV_MODES: readonly CvModeId[] = ['off', 'auto', 'dom', 'vlm', 'deep_audit'];
+
+export const CV_MODE_OPTIONS: ReadonlyArray<{ id: CvModeId; label: string; hint: string }> = [
+  { id: 'auto', label: 'CV Auto', hint: 'Mode-governed Stage 0 -> Stage 1 DOM -> Stage 2 VLM' },
+  { id: 'off', label: 'CV Off', hint: 'Disable automatic post-write visual verification' },
+  { id: 'dom', label: 'CV DOM', hint: 'Deterministic Stage 0 VUV + Stage 1 DOM/RGBA only ($0)' },
+  { id: 'vlm', label: 'CV VLM', hint: 'Force Stage 2 VLM visual audit (respects Free tier)' },
+  { id: 'deep_audit', label: 'CV Deep', hint: '4-viewport + dual-theme + animation delta + tab sweep' },
+];
+
+export const CV_MAX_PASSES_MAX = 5;
 
 /** Canonical mode name for a clutch id — one source: `MODE_NAMES` in `lib/turnEvents.ts` (the turn trace uses it too). */
 const modeName = (id: ClutchId): string => modeLabel(id);

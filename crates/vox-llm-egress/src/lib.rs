@@ -24,8 +24,9 @@ pub use thinking_budget::{
 pub use throttle::{Permit, acquire_permit, on_rate_limited, on_success, retry_after_from_headers};
 pub use vox_openai::sse::{SseDeltaEvent, ToolCallDelta};
 pub use wire::{
-    ReasoningEffortWire, T3WireOptions, build_request_with_t3_options, chat_once, embed_once,
-    normalize_egress_request_for_t3_options, stream_events_once, stream_once,
+    ReasoningEffortWire, RerankScore, T3WireOptions, build_request_with_t3_options, chat_once,
+    embed_once, normalize_egress_request_for_t3_options, rerank_once, stream_events_once,
+    stream_once,
 };
 
 /// A fully-resolved provider request. No resolution happens in this crate.
