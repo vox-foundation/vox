@@ -24,11 +24,12 @@ status: current
 
 Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/config/registry.v1.yaml).
 
-**Total knobs:** 151
+**Total knobs:** 160
 
 | Key | Environment Variable | Owner Crate | Status | Default | Description |
 |---|---|---|---|---|---|
 | `allow_main_push` | `VOX_ALLOW_MAIN_PUSH` | `vox-cli` | active | — | Emergency override that lets the pre-push hook allow a direct push to main. |
+| `bench_write` | `VOX_BENCH_WRITE` | `vox-terminal-core` | active | — | When set, the vox-terminal-core benchmark test overwrites contracts/reports/terminal-bench.v1.json even if it already exists. |
 | `broker_home` | `VOX_BROKER_HOME` | `vox-cli` | active | — | Install root of the cargo build-broker shim (checked by vox doctor); defaults under the user home. |
 | `broker_max_concurrent` | `VOX_BROKER_MAX_CONCURRENT` | `vox-build-queue` | active | — | Optional machine-wide upper bound on simultaneous broker-admitted cargo builds; unset derives from the machine. |
 | `browser_allowed_hosts` | `VOX_BROWSER_ALLOWED_HOSTS` | `vox-plugin-browser` | active | — | Optional comma-separated browser navigation host allowlist (exact hosts or *.example.com wildcards). |
@@ -41,24 +42,31 @@ Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/co
 | `cost_daily_budget_usd` | `VOX_COST_DAILY_BUDGET_USD` | `vox-scaling-policy` | declared | `25.0` | Daily LLM cost budget in USD. No live consumer yet — wired when vox-scaling-policy gains a consumer. |
 | `cost_monthly_budget_usd` | `VOX_COST_MONTHLY_BUDGET_USD` | `vox-scaling-policy` | declared | `500.0` | Monthly LLM cost budget in USD. No live consumer yet. |
 | `db_path` | `VOX_DB_PATH` | `vox-db` | active | — | Local database file path override for the Vox store. |
+| `disable_auto_kb_reindex` | `VOX_DISABLE_AUTO_KB_REINDEX` | `vox-orchestrator-d` | active | — | When set, vox-orchestrator-d skips the background knowledge-base reindex of the repository at startup. |
 | `embedding_search_candidate_mult` | `VOX_EMBEDDING_SEARCH_CANDIDATE_MULT` | `vox-db` | active | `10` | Multiplier on the result limit for brute-force embedding recall candidates (boosted when FTS5 is absent). |
+| `extract_workspace_learnings` | `VOX_EXTRACT_WORKSPACE_LEARNINGS` | `vox-corpus` | active | — | Opt-in for the vox-corpus test that extracts GSD learnings from the whole workspace and writes the corpus (any value enables it). |
 | `gamify_economy_path` | `VOX_GAMIFY_ECONOMY_PATH` | `vox-gamify` | active | — | Override path for the gamify economy contract YAML (falls back to compiled-in default). |
+| `git_sha` | `VOX_GIT_SHA` | `vox-orchestrator-mcp` | active | — | Harness git SHA stamped into training traces; read at build time, then at runtime, before falling back to git. |
+| `gui_bin` | `VOX_GUI_BIN` | `vox-cli-research` | active | — | Path to the Vox GUI binary `vox gui` launches, overriding the dev-build, installed and sibling-binary lookup. |
 | `gui_drive` | `VOX_GUI_DRIVE` | `vox-gui` | active | `false` | Marks the dedicated Axis Drive process (never attach to the user's window). |
 | `gui_drive_profile` | `VOX_GUI_DRIVE_PROFILE` | `vox-gui` | active | `default` | Isolates ~/.vox/gui-drive/<profile>/store.db for a debug Axis session. |
 | `gui_drive_session_path` | `VOX_GUI_DRIVE_SESSION_PATH` | `vox-gui` | active | — | Path the drive child writes for gui-drive.json. |
 | `gui_drive_show` | `VOX_GUI_DRIVE_SHOW` | `vox-gui` | active | `false` | Reveal the dedicated debug Axis (hidden + no Dock icon by default). |
 | `gui_drive_store_root` | `VOX_GUI_DRIVE_STORE_ROOT` | `vox-gui` | active | — | Journey-store root so drive chat_turn cannot write the user transcript. |
 | `gui_drive_token_path` | `VOX_GUI_DRIVE_TOKEN_PATH` | `vox-gui` | active | — | Path to the 0600 bearer file. Never put the token value in the environment. |
+| `gui_skip_auto_mens_serve` | `VOX_GUI_SKIP_AUTO_MENS_SERVE` | `vox-gui` | active | `0` | When set to a non-empty value other than "0", the GUI does not auto-start a local MENS inference server. |
 | `gui_skip_sidecar_autobuild` | `VOX_GUI_SKIP_SIDECAR_AUTOBUILD` | `vox-gui` | active | — | vox-gui build.rs does not auto-build missing sidecar binaries when set; it reports them as missing instead. |
 | `llm_request_timeout_ms` | — | `vox-actor-runtime` | active | `30000` | Per-request timeout for unary LLM HTTP calls (chat/embed). Set via LlmConfig.timeout_ms. |
 | `local_endpoint` | `VOX_LOCAL_ENDPOINT` | `vox-config` | active | — | Base URL of the VoxLocal (vox mens serve) inference server; unset probes 127.0.0.1:11434 then :11435. |
 | `mcp_workspace_tools` | `VOX_MCP_WORKSPACE_TOOLS` | `vox-orchestrator-mcp` | active | `0` | Advertise workspace-federated @tool functions in MCP tools/list (dev profile only). Replaces the deprecated VOX_MCP_TIERS opt-in. |
+| `mens_adapter_digest` | `VOX_MENS_ADAPTER_DIGEST` | `vox-orchestrator-mcp` | active | — | Digest of the MENS adapter serving chat, recorded in training-trace provenance; unset or blank omits it. |
 | `mens_allow_spend` | `VOX_MENS_ALLOW_SPEND` | `vox-ml-cli` | active | — | MENS pipeline is allowed to make paid LLM calls (apply mode) when set to "1"; otherwise it only estimates spend. |
 | `mens_base_only_dir` | `VOX_MENS_BASE_ONLY_DIR` | `vox-plugin-mens-candle-metal` | declared | — | Test-only. Base-model directory (no adapter) for the ignored live-Metal base-only inference test. |
 | `mens_default_model` | `VOX_MENS_DEFAULT_MODEL` | `vox-populi` | active | `Qwen/Qwen2.5-Coder-7B-Instruct` | Default base model id for MENS training/inference. |
 | `mens_demo_run_dir` | `VOX_MENS_DEMO_RUN_DIR` | `vox-plugin-mens-candle-metal` | declared | — | Test-only. MENS run directory for the ignored live-Metal inference gates. |
 | `mens_device` | `VOX_MENS_DEVICE` | `vox-cli` | active | `cuda` | Override training device for full-pipeline.vox (e.g. metal for a Mac run). |
 | `mens_force_train` | `VOX_MENS_FORCE_TRAIN` | `vox-ml-cli` | active | `0` | MENS GPU training proceeds even when the VRAM sizing check says the run will not fit ("1"/"true"). |
+| `mens_no_prefix_cache` | `VOX_MENS_NO_PREFIX_CACHE` | `vox-plugin-mens-candle-metal` | active | `0` | Set to "1" to disable the MENS candle (Metal/CUDA) inference KV prefix cache, forcing a full prompt prefill per request. |
 | `mens_no_weight_cache` | `VOX_MENS_NO_WEIGHT_CACHE` | `vox-plugin-mens-candle-metal` | active | — | Candle/Metal QLoRA training does not cache dequantized base weights when set (lower memory, slower steps). |
 | `mens_preset` | `VOX_MENS_PRESET` | `vox-cli` | active | `qwen_4080_16g` | Override training preset for full-pipeline.vox. |
 | `mesh_mailbox_test_admission_pause_ms` | `MAILBOX_TEST_ADMISSION_PAUSE_MS` | `vox-mesh-transport` | declared | — | Test-only (cfg(test)). Pause inside mailbox admission to widen the race window in capacity tests. |
@@ -178,4 +186,5 @@ Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/co
 | `search_wikipedia_url` | `VOX_SEARCH_WIKIPEDIA_URL` | `vox-search` | active | — | Override base URL for the Wikipedia research lane API. |
 | `secrets_vault_keyring_service` | `VOX_SECRETS_VAULT_KEYRING_SERVICE` | `vox-secrets` | active | `vox-secrets-vault` | OS keychain service name holding the vault master key; tests override it to avoid the real entry. |
 | `speech_test_force_backend_fail` | `VOX_TEST_FORCE_BACKEND_FAIL` | `vox-speech` | declared | — | Test-only (cfg(test)). Forces ASR backend creation to fail to exercise the fallback path. |
+| `training_capture` | `VOX_TRAINING_CAPTURE` | `vox-orchestrator-mcp` | active | `0` | Enable local training-trace capture of MCP chat turns (1/true/yes); OR'd with the training_trace_capture_enabled config flag. |
 | `wasm_skill_fuel` | `VOX_WASM_SKILL_FUEL` | `vox-plugin-runtime-wasm` | active | `1000000000` | Fuel budget (instruction count) for WASM skill execution. |
