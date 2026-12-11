@@ -6,6 +6,7 @@ use std::path::Path;
 use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Value, json};
 use vox_eval::gate_state::{RECEIPT_SCHEMA, canonical_json, spoke_gates_json};
+use vox_eval::paired_ni::NiVerdict;
 use vox_eval::relative_gate::{
     self, PairTags, RELATIVE_RULE, RelativePolicy, RelativeVerdict, SuiteObservation, SuiteResult,
     SuiteRole, Verdict,
@@ -77,7 +78,7 @@ fn observe(
     })
 }
 
-fn gate_row(result: &SuiteResult, verdict: &RelativeVerdict, holm_alpha: f64) -> Value {
+fn gate_row(result: &SuiteResult, verdict: &RelativeVerdict) -> Value {
     let role = match result.role {
         SuiteRole::Primary => "primary",
         SuiteRole::Guard => "guard",
@@ -91,18 +92,24 @@ fn gate_row(result: &SuiteResult, verdict: &RelativeVerdict, holm_alpha: f64) ->
         ),
         _ => "items could not be paired".to_string(),
     };
+    // A side suite's row follows what `judge` decided about it, not a second rule.
     let passed = if block {
         verdict.verdict == Verdict::Pass
     } else {
-        result
-            .counts
-            .zip(result.p_value)
-            .is_some_and(|(c, p)| !(p < holm_alpha && c.losses > c.gains))
+        result.counts.is_some()
+            && !result.holm_regression
+            && matches!(result.ni, None | Some(NiVerdict::NonInferior))
     };
     let message = if block {
         format!("{role}: {numbers}; verdict {}", verdict.verdict.as_str())
     } else {
-        format!("{role}: {numbers} (reported only)")
+        let note = match (result.holm_regression, result.ni) {
+            (true, _) => "; Holm-significant regression",
+            (_, Some(NiVerdict::Inferior)) => "; inferior beyond the margin",
+            (_, Some(NiVerdict::Inconclusive)) => "; non-inferiority not shown",
+            _ => "",
+        };
+        format!("{role}: {numbers}{note}")
     };
     json!({ "name": result.suite, "passed": passed, "block": block, "message": message })
 }
@@ -183,7 +190,7 @@ pub fn run_spoke_gate(run_dir: &Path, spoke: &str) -> Result<i32> {
         "gates": verdict
             .suites
             .iter()
-            .map(|s| gate_row(s, &verdict, policy.diagnostics.holm_alpha))
+            .map(|s| gate_row(s, &verdict))
             .collect::<Vec<_>>(),
         "inputs": inputs,
     });
