@@ -43,6 +43,10 @@ Replace the per-size absolute-floor spoke gates with one gate that judges each a
 - The harness spoke has no side suite with n >= 100: all six are Holm-screened diagnostics.
 - "Plugin catalog" means `MensCatalog` (the plugin catalog lists no adapters); the v98 4B candidate warning belongs there.
 
+### Decision after plan check (user, 2026-12-11)
+- Rust is gated like harness: relative to its frozen base (same verdict rules and design_discordance). With 80 primary items it cannot reach 80% power, so it can FAIL but reads INCONCLUSIVE rather than PASS until the suite is enlarged. A v113-shaped run (30/80 vs base 32/80) must never read passed.
+- Only the retired harness policy paths may downgrade an old failed root receipt from block to warn, and only for failing `suite.*` rows; rust, unknown policies and leakage failures stay blocking.
+
 ### Claude's Discretion
 Policy file schema, linter wiring, `gate-status` output format, where the gate math lives inside the existing crates.
 
