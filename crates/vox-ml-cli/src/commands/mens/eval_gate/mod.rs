@@ -19,6 +19,9 @@ mod relative_support;
 mod run_gate;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[path = "v99_regate_tests.rs"]
+mod v99_regate_tests;
 
 pub use baseline::{
     BaselineEntry, BaselineReport, beat_base, capture_baseline, load_baseline, save_baseline,
