@@ -22,7 +22,7 @@ const DOMAINS: [(&str, &str, &str, &str, &str); 20] = [
         "tray",
         "Water",
     ),
-    ("cycles", "Cycle", "Bike Rentals", "bicycle", "Check Out"),
+    ("cycles", "Cycle", "Bike Rentals", "bicycle", "Check out"),
     ("vet", "Vet", "Clinic Visits", "patient", "Admit"),
     ("ferry", "Ferry", "Harbor Crossings", "sailing", "Board"),
     ("recipes", "Recipe", "Family Recipe Box", "recipe", "Pin"),
@@ -54,7 +54,7 @@ const DOMAINS: [(&str, &str, &str, &str, &str); 20] = [
 ];
 
 /// `(slug, state declarations, markup, what the prompt asks for)`.
-/// `%T` title, `%N` item noun, `%V` action verb.
+/// `%T` title, `%N` item noun, `%M` its plural, `%a` the noun with its article, `%V` action\n/// verb, `%v` the verb in lower case.
 const BLOCKS: [(&str, &str, &str, &str); 32] = [
     (
         "surface_header",
@@ -65,8 +65,8 @@ const BLOCKS: [(&str, &str, &str, &str); 32] = [
     (
         "toolbar",
         "state toolbar_runs: int = 0",
-        "toolbar() {\n    button(radius=\"md\", on_click={fn() { toolbar_runs = toolbar_runs + 1 }}) { \"%V\" }\n}",
-        "a `toolbar` with a '%V' button",
+        "toolbar() {\n    button(on_click={fn() { toolbar_runs = toolbar_runs + 1 }}) { \"%V\" }\n    text() { str(toolbar_runs) }\n}",
+        "a `toolbar` whose '%V' button counts its presses",
     ),
     (
         "status_bar",
@@ -77,20 +77,20 @@ const BLOCKS: [(&str, &str, &str, &str); 32] = [
     (
         "icon",
         "state starred: bool = false",
-        "button(radius=\"md\", min_h=\"44px\", on_click={fn() { starred = not starred }}) {\n    icon(name=\"star\") {}\n    text() { \"Favorite this %N\" }\n}",
-        "a 44px favorite button with an `icon`",
+        "button(radius=\"md\", min_h=\"44px\", aria_pressed=starred, on_click={fn() { starred = not starred }}) {\n    icon(name=\"star\") {}\n    text() { \"Favorite this %N\" }\n}",
+        "a 44px favorite button that shows a star `icon` and sets `aria_pressed`",
     ),
     (
         "badge",
         "",
         "row(wrap=true, gap=\"2\") {\n    badge() { \"New %N\" }\n    badge() { \"Popular\" }\n}",
-        "wrapping `badge` labels",
+        "two `badge` labels in a wrapping gap-2 `row`",
     ),
     (
         "avatar",
         "",
         "row(gap=\"2\") {\n    avatar() { \"AK\" }\n    text() { \"Keeper of each %N\" }\n}",
-        "an `avatar` beside the person responsible",
+        "an `avatar` beside the person responsible in a gap-2 `row`",
     ),
     (
         "combobox",
@@ -101,26 +101,26 @@ const BLOCKS: [(&str, &str, &str, &str); 32] = [
     (
         "switch",
         "state alerts_on: bool = false",
-        "switch(aria_label=\"Alerts for new %N\", on_click={fn() { alerts_on = not alerts_on }}) {\n    text() { \"Alerts\" }\n}",
-        "a `switch` that toggles alerts",
+        "row(gap=\"2\") {\n    switch(aria_label=\"Alerts for new %M\", aria_checked=alerts_on, on_click={fn() { alerts_on = not alerts_on }}) {}\n    if alerts_on {\n        text() { \"Alerts on\" }\n    } else {\n        text() { \"Alerts off\" }\n    }\n}",
+        "a gap-2 `row` holding a `switch` labelled 'Alerts for new %M' that sets `aria_checked` and toggles alerts, then a line saying whether they are on",
     ),
     (
         "slider",
         "state level: int = 40",
-        "slider(aria_label=\"%N target\", bind=level)",
-        "a `slider` bound to a target level",
+        "slider(aria_label=\"Target for each %N\", bind=level)",
+        "a `slider` labelled 'Target for each %N' bound to a target level",
     ),
     (
         "rotary_knob",
         "state dial: int = 3",
-        "rotary_knob(aria_label=\"%N dial\", bind=dial) {\n    text() { \"Dial\" }\n}",
-        "a `rotary_knob` for fine adjustment",
+        "rotary_knob(aria_label=\"Dial for each %N\", bind=dial) {\n    text() { \"Dial\" }\n}",
+        "a `rotary_knob` labelled 'Dial for each %N' bound to a dial setting",
     ),
     (
         "tabs",
         "state active_tab: str = \"today\"",
-        "tabs() {\n    tab(on_click={fn() { active_tab = \"today\" }}) { \"Today\" }\n    tab(on_click={fn() { active_tab = \"later\" }}) { \"Later\" }\n}",
-        "`tabs` with a Today and a Later `tab`",
+        "tabs() {\n    tab(aria_selected={active_tab == \"today\"}, on_click={fn() { active_tab = \"today\" }}) { \"Today\" }\n    tab(aria_selected={active_tab == \"later\"}, on_click={fn() { active_tab = \"later\" }}) { \"Later\" }\n}",
+        "`tabs` offering a Today and a Later `tab`",
     ),
     (
         "command_palette",
@@ -132,18 +132,18 @@ const BLOCKS: [(&str, &str, &str, &str); 32] = [
         "popover",
         "state hint_open: bool = false",
         "column() {\n    button(radius=\"md\", on_click={fn() { hint_open = not hint_open }}) { \"About this %N\" }\n    if hint_open {\n        popover(z=\"popover\") {\n            text() { \"Each %N is checked daily\" }\n        }\n    }\n}",
-        "a `popover` with a short explanation",
+        "a `popover` holding a short explanation",
     ),
     (
         "dropdown_menu",
         "state menu_open: bool = false\nstate sort_by: str = \"name\"",
-        "column() {\n    button(radius=\"md\", on_click={fn() { menu_open = not menu_open }}) { \"Sort\" }\n    if menu_open {\n        dropdown_menu(z=\"popover\") {\n            button(on_click={fn() { sort_by = \"date\" }}) { \"By date\" }\n        }\n    }\n}",
-        "a `dropdown_menu` for sorting",
+        "column() {\n    button(radius=\"md\", on_click={fn() { menu_open = not menu_open }}) { \"Sort\" }\n    if sort_by == \"date\" {\n        text(size=\"xs\") { \"Sorted by date\" }\n    } else {\n        text(size=\"xs\") { \"Sorted by name\" }\n    }\n    if menu_open {\n        dropdown_menu(z=\"popover\") {\n            button(on_click={fn() { sort_by = \"date\" }}) { \"By date\" }\n        }\n    }\n}",
+        "a `dropdown_menu` for sorting that names the current sort order",
     ),
     (
         "dialog",
         "state confirm_open: bool = false",
-        "column() {\n    button(radius=\"md\", on_click={fn() { confirm_open = true }}) { \"Remove %N\" }\n    if confirm_open {\n        dialog(z=\"modal\") {\n            text() { \"Remove this %N for good?\" }\n            button(radius=\"md\", on_click={fn() { confirm_open = false }}) { \"Keep it\" }\n        }\n    }\n}",
+        "column() {\n    button(radius=\"md\", on_click={fn() { confirm_open = true }}) { \"Remove the %N\" }\n    if confirm_open {\n        dialog(z=\"modal\") {\n            text() { \"Remove this %N for good?\" }\n            button(radius=\"md\", on_click={fn() { confirm_open = false }}) { \"Keep it\" }\n        }\n    }\n}",
         "a confirmation `dialog` before removing",
     ),
     (
@@ -155,44 +155,44 @@ const BLOCKS: [(&str, &str, &str, &str); 32] = [
     (
         "data_table",
         "",
-        "data_table(aria_label=\"All %N entries\") {\n    row(gap=\"4\") {\n        text() { \"Name\" }\n        text() { \"Due\" }\n    }\n}",
-        "a labelled `data_table` with Name and Due columns",
+        "data_table(aria_label=\"All %M\") {\n    row(gap=\"4\") {\n        text() { \"Name\" }\n        text() { \"Due\" }\n    }\n}",
+        "a `data_table` labelled 'All %M' whose gap-4 header `row` names Name and Due columns",
     ),
     (
         "stat_kpi",
         "",
-        "stat_kpi() {\n    text(size=\"xs\") { \"Open %N count\" }\n    heading(level=3) { \"12\" }\n}",
-        "a `stat_kpi` showing the open count",
+        "stat_kpi() {\n    text() { \"Open %N count\" }\n    heading(level=3) { \"12\" }\n}",
+        "a `stat_kpi` showing the open count as a level-3 heading",
     ),
     (
         "sparkline",
         "",
-        "sparkline(fill_parent=true) {\n    text(size=\"xs\") { \"%N activity this week\" }\n}",
-        "a full-width `sparkline`",
+        "sparkline(fill_parent=true) {\n    text() { \"Weekly %N activity\" }\n}",
+        "a `sparkline` that fills its parent",
     ),
     (
         "area_chart",
         "",
-        "area_chart(fill_parent=true) {\n    text(size=\"xs\") { \"%N totals by month\" }\n}",
-        "a full-width `area_chart`",
+        "area_chart(fill_parent=true) {\n    text() { \"Monthly %N totals\" }\n}",
+        "an `area_chart` that fills its parent",
     ),
     (
         "terminal_well",
         "",
-        "terminal_well(pad=\"3\") {\n    text(size=\"xs\") { \"sync %N: ok\" }\n}",
-        "a `terminal_well` with the last sync line",
+        "terminal_well() {\n    text() { \"Last %N sync: ok\" }\n}",
+        "a `terminal_well` showing the last sync line",
     ),
     (
         "empty_state",
         "state added: int = 0",
-        "empty_state() {\n    text() { \"No %N yet\" }\n    button(radius=\"md\", on_click={fn() { added = added + 1 }}) { \"Add the first one\" }\n}",
-        "an `empty_state` with an add button",
+        "if added > 0 {\n    text() { \"Added so far\" }\n    text() { str(added) }\n    button(on_click={fn() { added = added + 1 }}) { \"Add another\" }\n} else {\n    empty_state() {\n        text() { \"No %M yet\" }\n        button(on_click={fn() { added = added + 1 }}) { \"Add the first one\" }\n    }\n}",
+        "an `empty_state` whose add button gives way to a running count",
     ),
     (
         "skeleton",
         "",
         "skeleton(w=\"full\", h=\"48px\", loading_fallback=true) {\n    text() { \"Loading %N list\" }\n}",
-        "a loading `skeleton`",
+        "a 48px-tall, full-width loading `skeleton` marked as the loading fallback",
     ),
     (
         "bento_grid",
@@ -204,19 +204,19 @@ const BLOCKS: [(&str, &str, &str, &str); 32] = [
         "input",
         "state draft: str = \"\"",
         "input(placeholder=\"Name the %N\", bind=draft)",
-        "a text `input` bound to a draft",
+        "a text `input` (placeholder 'Name the %N') bound to a draft",
     ),
     (
         "textarea",
         "state notes: str = \"\"",
-        "textarea(aria_label=\"%N notes\", bind=notes)",
-        "a notes `textarea`",
+        "textarea(aria_label=\"Notes on this %N\", bind=notes)",
+        "a notes `textarea` labelled 'Notes on this %N' bound to the notes",
     ),
     (
         "button_state",
         "state done_count: int = 0",
-        "column(gap=\"2\") {\n    text() { str(done_count) }\n    button(radius=\"md\", on_click={fn() { done_count = done_count + 1 }}) { \"%V %N\" }\n}",
-        "a counter with a '%V %N' button",
+        "column(gap=\"2\") {\n    text() { str(done_count) }\n    button(radius=\"md\", on_click={fn() { done_count = done_count + 1 }}) { \"%V %a\" }\n}",
+        "a counter driven by the '%V %a' button",
     ),
     (
         "conditional",
@@ -227,7 +227,7 @@ const BLOCKS: [(&str, &str, &str, &str); 32] = [
     (
         "modal",
         "state help_open: bool = false",
-        "column() {\n    button(radius=\"md\", on_click={fn() { help_open = true }}) { \"Help\" }\n    if help_open {\n        modal(z=\"modal\") {\n            text() { \"How to %V a %N\" }\n            button(radius=\"md\", on_click={fn() { help_open = false }}) { \"Close\" }\n        }\n    }\n}",
+        "column() {\n    button(radius=\"md\", on_click={fn() { help_open = true }}) { \"Help\" }\n    if help_open {\n        modal(z=\"modal\") {\n            text() { \"How to %v %a\" }\n            button(radius=\"md\", on_click={fn() { help_open = false }}) { \"Close\" }\n        }\n    }\n}",
         "a help `modal`",
     ),
     (
@@ -239,7 +239,7 @@ const BLOCKS: [(&str, &str, &str, &str); 32] = [
     (
         "toast",
         "state saved: bool = false",
-        "column() {\n    button(radius=\"md\", on_click={fn() { saved = true }}) { \"Save\" }\n    if saved {\n        toast(z=\"toast\") {\n            text() { \"%N saved\" }\n        }\n    }\n}",
+        "column() {\n    button(radius=\"md\", on_click={fn() { saved = true }}) { \"Save\" }\n    if saved {\n        toast(z=\"toast\") {\n            text() { \"Saved the %N\" }\n        }\n    }\n}",
         "a save button that raises a `toast`",
     ),
     (
@@ -250,26 +250,49 @@ const BLOCKS: [(&str, &str, &str, &str); 32] = [
     ),
 ];
 
-/// `(primitive, opening call)` for the outer layout.
+/// `(primitive with its article, opening call)` for the outer layout.
 const SHELLS: [(&str, &str); 7] = [
-    ("column", "column(gap=\"4\", pad=\"4\")"),
-    ("card", "card(surface=\"slate\", pad=\"4\")"),
-    ("panel", "panel(surface=\"arcane\", pad=\"4\")"),
+    ("a `column`", "column(gap=\"4\", pad=\"4\")"),
+    ("a `card`", "card(surface=\"slate\", pad=\"4\")"),
+    ("a `panel`", "panel(surface=\"arcane\", pad=\"4\")"),
     (
-        "app_shell",
+        "an `app_shell`",
         "app_shell(surface=\"slate\", safe_area=\"all\")",
     ),
-    ("dock_shell", "dock_shell(surface=\"arcane\")"),
-    ("split_pane", "split_pane(gap=\"3\")"),
-    ("scroll_area", "scroll_area(pad=\"4\")"),
+    ("a `dock_shell`", "dock_shell(surface=\"arcane\")"),
+    ("a `split_pane`", "split_pane(gap=\"3\")"),
+    ("a `scroll_area`", "scroll_area(pad=\"4\")"),
 ];
 
 const PHRASINGS: [&str; 4] = [
-    "Write a `.vox` component `%C` for %T with %A, laid out in a `%S`.",
-    "Build the `%C` screen (%T) in Vox: a `%S` containing %A.",
-    "In Vox VUV v2, author `%C`. Use a `%S` and include %A. The page is about %T.",
-    "I need a Vox component named `%C` for %T. It should have %A inside a `%S`.",
+    "Write a `.vox` component `%C` for %T with %A, laid out in %S.",
+    "Build the `%C` screen (%T) in Vox: %S containing %A.",
+    "In Vox VUV v2, author `%C`. Use %S and include %A. The page is about %T.",
+    "I need a Vox component named `%C` for %T. It should have %A inside %S.",
 ];
+
+type Domain = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+);
+
+/// Fills the `BLOCKS` placeholders for one domain.
+fn fill(text: &str, (_, _, title, noun, verb): &Domain) -> String {
+    let article = if noun.starts_with(['a', 'e', 'i', 'o', 'u']) {
+        "an"
+    } else {
+        "a"
+    };
+    text.replace("%T", title)
+        .replace("%M", &plural(noun))
+        .replace("%a", &format!("{article} {noun}"))
+        .replace("%N", noun)
+        .replace("%V", verb)
+        .replace("%v", &verb.to_lowercase())
+}
 
 fn indent(text: &str, by: usize) -> String {
     let pad = " ".repeat(by);
@@ -277,6 +300,14 @@ fn indent(text: &str, by: usize) -> String {
         .map(|l| format!("{pad}{l}"))
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+fn plural(noun: &str) -> String {
+    match noun {
+        "loaf" => "loaves".to_string(),
+        "batch" => "batches".to_string(),
+        _ => format!("{noun}s"),
+    }
 }
 
 fn camel(slug: &str) -> String {
@@ -290,18 +321,15 @@ fn layout_rows() -> Vec<CoverageRow> {
     let mut out = Vec::new();
     for (i, block) in BLOCKS.iter().enumerate() {
         for k in 0..12 {
-            let (slug, stem, title, noun, verb) = DOMAINS[(i * 7 + k) % DOMAINS.len()];
+            let domain = &DOMAINS[(i * 7 + k) % DOMAINS.len()];
+            let (slug, stem, title, _, _) = *domain;
             let (shell, open) = SHELLS[(i + k) % SHELLS.len()];
             let mut parts = vec![block];
             let other = (i + 1 + k * 3) % BLOCKS.len();
             if k % 2 == 1 && other != i {
                 parts.push(&BLOCKS[other]);
             }
-            let fill = |s: &str| {
-                s.replace("%T", title)
-                    .replace("%N", noun)
-                    .replace("%V", verb)
-            };
+            let fill = |s: &str| fill(s, domain);
             let name = format!("{stem}{}View", camel(block.0));
             let params = if parts.iter().any(|p| p.0 == "list_loop") {
                 "items: list[str]"
@@ -322,7 +350,7 @@ fn layout_rows() -> Vec<CoverageRow> {
                 .iter()
                 .map(|p| fill(p.3))
                 .collect::<Vec<_>>()
-                .join(" and ");
+                .join(" as well as ");
             out.push(CoverageRow {
                 id: format!("v11_cov_{}_{slug}", block.0),
                 prompt: PHRASINGS[k % PHRASINGS.len()]
@@ -333,6 +361,214 @@ fn layout_rows() -> Vec<CoverageRow> {
                 response: format!(
                     "component {name}({params}) {{\n{states}    view: {open} {{\n{body}\n    }}\n}}"
                 ),
+            });
+        }
+    }
+    out
+}
+
+/// The `BLOCKS` slugs used as bento tiles: dashboard primitives and inline controls. Overlays
+/// (`dialog`, `sheet`, `toast`, ...), `list_loop` (it needs an `items` parameter), `bento_grid`
+/// itself and page chrome (`surface_header`, `status_bar`) are left out, as are a few inline
+/// blocks (`icon`, `combobox`, `tabs`, `button_state`, `conditional`).
+const TILE_BLOCKS: [&str; 15] = [
+    "stat_kpi",
+    "sparkline",
+    "area_chart",
+    "toolbar",
+    "badge",
+    "avatar",
+    "switch",
+    "slider",
+    "rotary_knob",
+    "terminal_well",
+    "empty_state",
+    "data_table",
+    "input",
+    "textarea",
+    "skeleton",
+];
+
+/// `(opening call, how the prompt asks for it)`; the first entry is a bare grid.
+const BENTO_WRAPPERS: [(&str, &str); 4] = [
+    ("", ""),
+    (
+        "column(gap=\"4\", pad=\"4\")",
+        "a `column` (gap 4, padding 4)",
+    ),
+    ("scroll_area(pad=\"4\")", "a `scroll_area` (padding 4)"),
+    (
+        "app_shell(surface=\"slate\", safe_area=\"all\")",
+        "an `app_shell` on the `slate` surface, inset for all safe areas",
+    ),
+];
+
+const BENTO_SCREENS: [&str; 4] = ["Overview", "Dashboard", "Home", "Insights"];
+
+/// `(cols, top-level cards)`: every grid fills its rows.
+const BENTO_GRIDS: [(usize, usize); 5] = [(3, 3), (2, 4), (4, 4), (3, 6), (2, 6)];
+
+const BENTO_PHRASINGS: [&str; 4] = [
+    "Write a Vox component `%C` for %T: %G that gives one `bento_card` each to %A.%X",
+    "Build `%C` in Vox VUV v2 for %T. Use %G and give each of these its own `bento_card`: %A.%X",
+    "Lay out %T as a bento in Vox: component `%C`, %G holding one `bento_card` each for %A.%X",
+    "I need a Vox bento view named `%C` for %T. It is %G with one `bento_card` for each of these: %A.%X",
+];
+
+/// Seeded Fisher-Yates shuffle (splitmix-style mixing).
+fn shuffle<T>(items: &mut [T], seed: &mut u64) {
+    for i in (1..items.len()).rev() {
+        *seed = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = *seed;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z ^= z >> 31;
+        items.swap(i, (z % (i as u64 + 1)) as usize);
+    }
+}
+
+/// `n` distinct tile slugs for row `r`: the least-used tiles so far (`used` counts per
+/// `TILE_BLOCKS` index), ties and order broken by a seeded shuffle.
+fn pick_tiles(r: usize, n: usize, used: &mut [usize; TILE_BLOCKS.len()]) -> Vec<&'static str> {
+    let mut seed = r as u64 + 1;
+    let mut order: Vec<usize> = (0..TILE_BLOCKS.len()).collect();
+    shuffle(&mut order, &mut seed);
+    order.sort_by_key(|&i| used[i]);
+    order.truncate(n);
+    shuffle(&mut order, &mut seed);
+    order
+        .into_iter()
+        .map(|i| {
+            used[i] += 1;
+            TILE_BLOCKS[i]
+        })
+        .collect()
+}
+
+fn block(slug: &str) -> &'static (&'static str, &'static str, &'static str, &'static str) {
+    BLOCKS
+        .iter()
+        .find(|b| b.0 == slug)
+        .expect("tile slug is a BLOCKS slug")
+}
+
+fn and_list(items: &[String]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+/// `a; b; and c`: the tile asks carry their own commas and `and`s.
+fn semi_list(items: &[String]) -> String {
+    match items {
+        [rest @ .., last] if !rest.is_empty() => format!("{}; and {last}", rest.join("; ")),
+        _ => and_list(items),
+    }
+}
+
+/// Bento screens: four per domain, rotating tiles, grid and card props, wrapper and nesting.
+fn bento_rows() -> Vec<CoverageRow> {
+    let mut out = Vec::new();
+    let mut used = [0; TILE_BLOCKS.len()];
+    for (d, domain) in DOMAINS.iter().enumerate() {
+        let (slug, stem, title, _, _) = *domain;
+        for (s, screen) in BENTO_SCREENS.iter().enumerate() {
+            let r = d * BENTO_SCREENS.len() + s;
+            let fill = |t: &str| fill(t, domain);
+            let (cols, top) = BENTO_GRIDS[(r / 2) % BENTO_GRIDS.len()];
+            let nested = r % 5 < 2;
+            // A nested card holds two tiles, so it adds one tile beyond the top-level cards.
+            let n = top + usize::from(nested);
+            let tiles: Vec<_> = pick_tiles(r, n, &mut used).into_iter().map(block).collect();
+            let gap = ["2", "3", "4", "6"][r % 4];
+            let motion = ["", "subtle", "reduced_safe"][(r / 2) % 3];
+            let surface = ["", "card", "card.elevated", "elevated"][(r / 4 + r) % 4];
+            let pad = ["3", "4", "5"][(d + s) % 3];
+            let radius = ["md", "lg", "xl"][(d + 2 * s) % 3];
+            let mut card = format!("pad=\"{pad}\", radius=\"{radius}\"");
+            if !surface.is_empty() {
+                card = format!("surface=\"{surface}\", {card}");
+            }
+            let (wrap, wrap_ask) = BENTO_WRAPPERS[(r / 5) % BENTO_WRAPPERS.len()];
+            let header = !wrap.is_empty() && r.is_multiple_of(2);
+
+            let tile = |t: &(&str, &str, &str, &str)| {
+                format!("bento_card({card}) {{\n{}\n}}", indent(&fill(t.2), 4))
+            };
+            let split = if nested { n - 2 } else { n };
+            let mut cards: Vec<_> = tiles[..split].iter().map(|t| tile(t)).collect();
+            if nested {
+                let inner = tiles[split..]
+                    .iter()
+                    .map(|t| indent(&tile(t), 4))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                cards.push(format!(
+                    "bento_card({card}) {{\n    bento_grid(cols=2, gap=\"2\") {{\n{}\n    }}\n}}",
+                    indent(&inner, 4)
+                ));
+            }
+            let motion_attr = if motion.is_empty() {
+                String::new()
+            } else {
+                format!(", motion=\"{motion}\"")
+            };
+            let mut grid = format!(
+                "bento_grid(cols={cols}, gap=\"{gap}\"{motion_attr}) {{\n{}\n}}",
+                indent(&cards.join("\n"), 4)
+            );
+            if header {
+                grid = format!("{}\n{grid}", fill(block("surface_header").2));
+            }
+            let view = if wrap.is_empty() {
+                indent(&grid, 4).trim_start().to_string()
+            } else {
+                format!("{wrap} {{\n{}\n    }}", indent(&grid, 8))
+            };
+
+            let grid_ask = if motion.is_empty() {
+                format!("a {cols}-column `bento_grid` (gap {gap})")
+            } else {
+                format!("a {cols}-column `bento_grid` (gap {gap}, `{motion}` motion)")
+            };
+            let mut extra = String::new();
+            if nested {
+                extra.push_str(
+                    " Put the last two tiles in a nested two-column `bento_grid` (gap 2) inside one more `bento_card`.",
+                );
+            }
+            let mut props = vec![format!("padding {pad}"), format!("radius `{radius}`")];
+            if !surface.is_empty() {
+                props.push(format!("the `{surface}` surface"));
+            }
+            extra.push_str(&format!(" Every card has {}.", and_list(&props)));
+            if !wrap.is_empty() {
+                extra.push_str(&format!(" Wrap everything in {wrap_ask}"));
+                if header {
+                    extra.push_str(&format!(
+                        ", with {} above the grid",
+                        fill(block("surface_header").3)
+                    ));
+                }
+                extra.push('.');
+            }
+            let asks: Vec<_> = tiles.iter().map(|t| fill(t.3)).collect();
+            let states: String = tiles
+                .iter()
+                .flat_map(|t| t.1.lines())
+                .map(|l| format!("    {l}\n"))
+                .collect();
+            let name = format!("{stem}{screen}Tiles");
+            out.push(CoverageRow {
+                id: format!("v11_cov_bento_layout_{}_{slug}", screen.to_lowercase()),
+                prompt: BENTO_PHRASINGS[r % BENTO_PHRASINGS.len()]
+                    .replace("%C", &name)
+                    .replace("%T", title)
+                    .replace("%G", &grid_ask)
+                    .replace("%A", &semi_list(&asks))
+                    .replace("%X", &extra),
+                response: format!("component {name}() {{\n{states}    view: {view}\n}}"),
             });
         }
     }
@@ -356,18 +592,18 @@ fn route_rows() -> impl Iterator<Item = CoverageRow> {
 fn repair_rows() -> impl Iterator<Item = CoverageRow> {
     DOMAINS.iter().flat_map(|(slug, stem, title, noun, verb)| {
         let fixed = format!(
-            "component {stem}ActionCard() {{\n    state times: int = 0\n    view: card(pad=\"4\") {{\n        heading(level=3) {{ \"{title}\" }}\n        button(radius=\"md\", on_click={{fn() {{ times = times + 1 }}}}) {{\n            icon(name=\"check\") {{}}\n            text() {{ \"{verb} {noun}\" }}\n        }}\n    }}\n}}"
+            "component {stem}ActionCard() {{\n    state times: int = 0\n    view: card(pad=\"4\") {{\n        heading(level=3) {{ \"{title}\" }}\n        button(radius=\"md\", on_click={{fn() {{ times = times + 1 }}}}) {{\n            icon(name=\"check\") {{}}\n            text() {{ \"{verb} {noun}\" }}\n        }}\n        text(size=\"xs\") {{ str(times) }}\n    }}\n}}"
         );
         let dead = format!(
             "component {stem}ActionCard() {{\n    view: card(pad=\"4\") {{\n        heading(level=3) {{ \"{title}\" }}\n        button(radius=\"md\") {{ \"{verb} {noun}\" }}\n    }}\n}}"
         );
         let emoji = format!(
-            "component {stem}ActionCard() {{\n    state times: int = 0\n    view: card(pad=\"4\") {{\n        heading(level=3) {{ \"{title}\" }}\n        button(radius=\"md\", on_click={{fn() {{ times = times + 1 }}}}) {{ \"✅ {verb} {noun}\" }}\n    }}\n}}"
+            "component {stem}ActionCard() {{\n    state times: int = 0\n    view: card(pad=\"4\") {{\n        heading(level=3) {{ \"{title}\" }}\n        button(radius=\"md\", on_click={{fn() {{ times = times + 1 }}}}) {{ \"✅ {verb} {noun}\" }}\n        text(size=\"xs\") {{ str(times) }}\n    }}\n}}"
         );
         [
             CoverageRow {
                 id: format!("v11_cov_dead_button_{slug}"),
-                prompt: format!("The '{verb} {noun}' button below does nothing. Fix it so each press is counted, with a check icon.\n\n```vox\n{dead}\n```"),
+                prompt: format!("The '{verb} {noun}' button below does nothing. Fix it so each press is counted and the count shows below it, and give it a check icon.\n\n```vox\n{dead}\n```"),
                 response: fixed.clone(),
             },
             CoverageRow {
@@ -383,6 +619,7 @@ fn repair_rows() -> impl Iterator<Item = CoverageRow> {
 pub(crate) fn rows() -> Vec<CoverageRow> {
     layout_rows()
         .into_iter()
+        .chain(bento_rows())
         .chain(route_rows())
         .chain(repair_rows())
         .collect()
@@ -436,6 +673,316 @@ mod tests {
             let n = rows.iter().filter(|r| r.response.contains(&call)).count();
             assert!(n >= 10, "{p} appears in only {n} rows");
         }
+    }
+
+    #[test]
+    fn bento_layouts_are_many_and_varied() {
+        let rows = rows();
+        let bento: Vec<_> = rows
+            .iter()
+            .filter(|r| r.id.starts_with("v11_cov_bento_layout_"))
+            .collect();
+        assert!(
+            (60..=90).contains(&bento.len()),
+            "{} bento layout rows",
+            bento.len()
+        );
+        let mut cols = BTreeSet::new();
+        let mut skeletons = std::collections::BTreeMap::<String, usize>::new();
+        let mut tile_sets = std::collections::BTreeMap::<Vec<&str>, usize>::new();
+        let mut successors = std::collections::BTreeMap::<&str, BTreeSet<&str>>::new();
+        for r in &bento {
+            let (head, grid) = r
+                .response
+                .split_once("bento_grid(cols=")
+                .unwrap_or_else(|| panic!("{} has no bento_grid(cols=", r.id));
+            let digits: String = grid.chars().take_while(char::is_ascii_digit).collect();
+            let n_cols = digits.parse::<usize>().expect("numeric cols");
+            cols.insert(n_cols);
+            // Direct children only: lines one indent level below the outer grid's line.
+            let line = head.rsplit('\n').next().unwrap_or(head);
+            let grid_indent = line.len() - line.trim_start().len();
+            let child = format!("\n{}bento_card(", " ".repeat(grid_indent + 4));
+            let cards = grid.matches(&child).count();
+            assert!(
+                cards >= 3 && cards.is_multiple_of(n_cols),
+                "{} has {cards} top-level bento_card tiles in {n_cols} columns",
+                r.id
+            );
+            assert!(
+                !r.response.contains("Bento()"),
+                "{} reuses the bench's Bento suffix",
+                r.id
+            );
+            // Tiles asked for and tiles rendered match in both directions.
+            let mut order: Vec<(usize, &str)> = Vec::new();
+            for t in TILE_BLOCKS {
+                let asked = r.prompt.contains(&format!("`{t}`"));
+                let at = r.response.find(&format!(" {t}("));
+                assert_eq!(asked, at.is_some(), "{} tile `{t}` prompt/response", r.id);
+                if let Some(at) = at {
+                    order.push((at, t));
+                }
+            }
+            order.sort();
+            let seq: Vec<&str> = order.iter().map(|x| x.1).collect();
+            for w in seq.windows(2) {
+                successors.entry(w[0]).or_default().insert(w[1]);
+            }
+            let mut set = seq.clone();
+            set.sort();
+            *tile_sets.entry(set).or_default() += 1;
+            // Every card sets exactly the props the prompt's card sentence asks for.
+            let asked = r
+                .prompt
+                .split_once(" Every card has ")
+                .map(|x| {
+                    x.1.split_once(". ")
+                        .map_or(x.1.trim_end_matches('.'), |y| y.0)
+                })
+                .unwrap_or_else(|| panic!("{} asks for no card props", r.id));
+            let mut want = BTreeSet::new();
+            for part in asked.split(", ").flat_map(|p| p.split(" and ")) {
+                let tick = |p: &str| p.split('`').nth(1).expect("ticked value").to_string();
+                want.insert(match part {
+                    p if p.starts_with("padding ") => ("pad", p["padding ".len()..].to_string()),
+                    p if p.starts_with("radius ") => ("radius", tick(p)),
+                    p if p.ends_with(" surface") => ("surface", tick(p)),
+                    p => panic!("{}: unknown card prop '{p}'", r.id),
+                });
+            }
+            let mut n_cards = 0;
+            for card in r.response.split("bento_card(").skip(1) {
+                n_cards += 1;
+                let got: BTreeSet<_> = attrs(card.split_once(')').expect("card attrs").0)
+                    .into_iter()
+                    .map(|(k, v)| (k, v.trim_matches('"').to_string()))
+                    .collect();
+                assert_eq!(got, want, "{} card props", r.id);
+            }
+            assert!(n_cards >= cards, "{} has {n_cards} cards", r.id);
+            for sentence in r.prompt.split(". ") {
+                assert!(
+                    sentence.matches(" with ").count() <= 1,
+                    "{}: '{sentence}'",
+                    r.id
+                );
+            }
+            // Every wrapper in the response must be one the prompt asked for.
+            for w in ["app_shell", "surface_header", "scroll_area", "column"] {
+                if r.response.contains(&format!("{w}(")) {
+                    assert!(r.prompt.contains(&format!("`{w}`")), "{} adds `{w}`", r.id);
+                }
+            }
+            *skeletons.entry(skeleton(&r.response)).or_default() += 1;
+        }
+        assert!(cols.len() >= 3, "bento column counts {cols:?}");
+        assert!(
+            tile_sets.len() >= 40,
+            "{} distinct tile sets",
+            tile_sets.len()
+        );
+        let reused = tile_sets.values().max().copied().unwrap_or(0);
+        assert!(reused <= 3, "one tile set is used {reused} times");
+        for (t, next) in &successors {
+            assert!(next.len() >= 3, "`{t}` is only followed by {next:?}");
+        }
+        assert!(
+            skeletons.len() >= 12,
+            "only {} distinct bento skeletons",
+            skeletons.len()
+        );
+        let most = skeletons.values().max().copied().unwrap_or(0);
+        assert!(
+            most * 100 <= bento.len() * 15,
+            "one skeleton covers {most} of {} bento rows",
+            bento.len()
+        );
+    }
+
+    /// `key=value` attributes of a call's argument text, in order (`on_click` skipped).
+    fn attrs(args: &str) -> Vec<(&str, &str)> {
+        let mut out = Vec::new();
+        for (i, _) in args.match_indices('=') {
+            let (before, after) = (&args[..i], &args[i + 1..]);
+            if after.starts_with('=') || before.ends_with(['=', '!', '<', '>']) {
+                continue;
+            }
+            let key_at = before
+                .rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .map_or(0, |j| j + 1);
+            let key = &before[key_at..];
+            if key.is_empty() || key == "on_click" {
+                continue;
+            }
+            let end = if after.starts_with('"') {
+                after[1..].find('"').map(|j| j + 2)
+            } else {
+                after.find([',', ')', ' '])
+            };
+            out.push((key, &after[..end.unwrap_or(after.len())]));
+        }
+        out
+    }
+
+    /// Identifiers the view reads: string literals, handler bodies and attribute keys removed.
+    fn read_idents(view: &str) -> BTreeSet<&str> {
+        let mut out = BTreeSet::new();
+        let mut in_str = false;
+        let mut handler = 0usize;
+        let mut start = None;
+        let bytes = view.as_bytes();
+        for (i, &c) in bytes.iter().enumerate() {
+            if view[i..].starts_with("on_click={") {
+                handler = 1;
+            }
+            let word = c.is_ascii_alphanumeric() || c == b'_';
+            if word && start.is_none() && !in_str {
+                start = Some(i);
+            }
+            if !word {
+                if let Some(s) = start.take() {
+                    let is_key = c == b'=' && bytes.get(i + 1) != Some(&b'=');
+                    if handler == 0 && !is_key {
+                        out.insert(&view[s..i]);
+                    }
+                }
+            }
+            match c {
+                b'"' => in_str = !in_str,
+                b'{' if handler > 0 && !in_str => handler += 1,
+                b'}' if handler > 1 && !in_str => {
+                    handler -= 1;
+                    if handler == 1 {
+                        handler = 0;
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn read_idents_skips_handlers_keys_and_strings() {
+        let view = "heading(level=3) { \"level\" } button(on_click={fn() { hit = hit + 1 }}) { str(n) } if a == \"x\" {}";
+        let got: Vec<_> = read_idents(view).into_iter().collect();
+        assert_eq!(got, ["3", "a", "button", "heading", "if", "n", "str"]);
+        assert_eq!(
+            attrs("pad=\"3\", radius=\"md\", bind=x"),
+            [("pad", "\"3\""), ("radius", "\"md\""), ("bind", "x")]
+        );
+    }
+
+    #[test]
+    fn views_read_their_state_and_label_in_sentence_case() {
+        for r in rows() {
+            let (decls, view) = r.response.split_once("view:").unwrap_or(("", ""));
+            let reads = read_idents(view);
+            for decl in decls
+                .lines()
+                .filter_map(|l| l.trim().strip_prefix("state "))
+            {
+                let name = decl.split_once(':').expect("typed state").0;
+                assert!(reads.contains(name), "{}: state {name} is never read", r.id);
+            }
+            for label in r
+                .response
+                .split("{ \"")
+                .skip(1)
+                .chain(r.response.split("aria_label=\"").skip(1))
+            {
+                let first = label.chars().next().unwrap_or('X');
+                assert!(
+                    !first.is_ascii_lowercase(),
+                    "{}: label '{}'",
+                    r.id,
+                    &label[..20.min(label.len())]
+                );
+            }
+        }
+        // The switch reports its state and keeps its text out of the 24x44 pill.
+        let switch = block("switch").2;
+        assert!(switch.contains("aria_checked=alerts_on"), "{switch}");
+        assert!(switch.contains("}}) {}\n"), "{switch}");
+        // The empty state's count keeps growing after the first add.
+        let added = block("empty_state")
+            .2
+            .split_once("} else {")
+            .expect("two branches")
+            .0;
+        assert!(added.contains("added = added + 1"), "{added}");
+    }
+
+    #[test]
+    fn tile_attributes_are_all_asked_for() {
+        for t in TILE_BLOCKS {
+            let b = block(t);
+            for domain in &DOMAINS {
+                let (markup, ask) = (fill(b.2, domain), fill(b.3, domain));
+                for (k, v) in attrs(&markup) {
+                    let s = v.trim_matches('"');
+                    let phrase = match k {
+                        "aria_label" | "placeholder" => format!("'{s}'"),
+                        "gap" => format!("gap-{s}"),
+                        "level" => format!("level-{s}"),
+                        "h" => format!("{s}-tall"),
+                        "w" if s == "full" => "full-width".to_string(),
+                        "wrap" => "wrapping".to_string(),
+                        "fill_parent" => "fills its parent".to_string(),
+                        "loading_fallback" => "loading fallback".to_string(),
+                        "bind" => "bound to".to_string(),
+                        "aria_checked" => "`aria_checked`".to_string(),
+                        _ => panic!("{t}: no prompt phrase for `{k}={v}`"),
+                    };
+                    assert!(ask.contains(&phrase), "{t}: `{k}={v}` not asked in '{ask}'");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn bento_tile_usage_is_balanced() {
+        let rows = rows();
+        let mut used = std::collections::BTreeMap::<&str, usize>::new();
+        for r in rows
+            .iter()
+            .filter(|r| r.id.starts_with("v11_cov_bento_layout_"))
+        {
+            for t in TILE_BLOCKS {
+                if r.response.contains(&format!(" {t}(")) {
+                    *used.entry(t).or_default() += 1;
+                }
+            }
+        }
+        assert_eq!(used.len(), TILE_BLOCKS.len(), "{used:?}");
+        let max = used.values().max().copied().unwrap_or(0);
+        let min = used.values().min().copied().unwrap_or(0);
+        assert!(max * 10 <= min * 11, "tile usage {min}..{max}: {used:?}");
+    }
+
+    /// The view with string literals, digits and the component name removed.
+    fn skeleton(response: &str) -> String {
+        let body = response.split_once('(').map_or(response, |x| x.1);
+        let mut out = String::new();
+        let mut in_str = false;
+        for c in body.chars() {
+            match c {
+                '"' => in_str = !in_str,
+                _ if in_str || c.is_ascii_digit() || c.is_whitespace() => {}
+                _ => out.push(c),
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn skeleton_ignores_names_strings_and_numbers() {
+        let a = "component A() {\n    view: bento_grid(cols=2, gap=\"3\") { text() { \"x\" } }\n}";
+        let b =
+            "component Bb() {\n    view: bento_grid(cols=12, gap=\"4\") { text() { \"yy\" } }\n}";
+        assert_eq!(skeleton(a), skeleton(b));
+        assert_ne!(skeleton(a), skeleton(&a.replace("text()", "badge()")));
     }
 
     #[test]
