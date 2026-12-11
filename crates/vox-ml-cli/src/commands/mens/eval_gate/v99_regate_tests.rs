@@ -432,3 +432,19 @@ fn a_flipped_agent_episodes_answer_breaks_reproduction_and_stales_the_receipt() 
     assert_eq!(stale.state, "needs_re_gate", "{}", stale.reason);
     assert!(stale.reason.contains("agent_episodes"), "{}", stale.reason);
 }
+
+const POSTMORTEM: &str = "docs/src/architecture/mens-v99-harness-regate-findings-2026.md";
+
+/// The table between the markers is `gate-status --markdown` over the tracked receipts; a hand
+/// edit, or a receipt that moved, fails here.
+#[test]
+fn v99_regate_postmortem_table_matches_receipts() {
+    let doc = std::fs::read_to_string(root().join(POSTMORTEM)).unwrap();
+    let begin = "<!-- gate-status:begin -->";
+    let end = "<!-- gate-status:end -->";
+    let (_, rest) = doc.split_once(begin).expect("begin marker");
+    let (table, _) = rest.split_once(end).expect("end marker");
+    let expected = super::gate_status::render_markdown(&harness_rows());
+    assert_eq!(table.trim(), expected.trim());
+    assert!(!doc.contains("/Users/"));
+}
