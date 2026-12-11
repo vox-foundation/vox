@@ -105,7 +105,7 @@ tempfile = { workspace = true }
 vox-http-client = { workspace = true }
 vox-plugin-host = { workspace = true }
 vox-skills = { workspace = true }
-workspace-hack = { version = "0.6", path = "../workspace-hack" }
+workspace-hack = { version = "0.7", path = "../workspace-hack" }
 
 [dev-dependencies]
 wiremock = { workspace = true }

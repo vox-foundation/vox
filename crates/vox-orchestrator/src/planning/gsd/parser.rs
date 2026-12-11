@@ -368,3 +368,73 @@ pub fn infer_document_kind(rel_path: &str) -> GsdDocumentKind {
         GsdDocumentKind::Codebase
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roadmap_two_phases_numbers_and_state() {
+        let md = "# Roadmap: M1 Demo\n\n- [x] **Phase 1: Foundations**\n- [ ] **Phase 2: Wiring** - later\n\n---\n- [ ] **Phase 9: Ignored**\n";
+        let p = parse_roadmap_phases(md, "M1", 7);
+        assert_eq!(p.len(), 2);
+        assert_eq!((p[0].phase_number, p[0].title.as_str()), (1, "Foundations"));
+        assert_eq!(p[0].status, GsdPhaseStatus::Completed);
+        assert_eq!((p[1].phase_number, p[1].title.as_str()), (2, "Wiring"));
+        assert_eq!(p[1].status, GsdPhaseStatus::Pending);
+        assert_eq!(p[1].updated_at_ms, 7);
+    }
+
+    #[test]
+    fn requirements_extract_ids_phase_and_satisfied() {
+        let md = "### Phase 1\n- [x] **REQ-01**: First thing\n### Phase 3\n- [ ] **REQ-02**: Second thing\n";
+        let r = parse_requirements(md, "M1", 0);
+        assert_eq!(r.len(), 2);
+        assert_eq!(
+            (r[0].req_id.as_str(), r[0].phase_number, r[0].satisfied),
+            ("REQ-01", 1, true)
+        );
+        assert_eq!(r[0].description, "First thing");
+        assert_eq!(
+            (r[1].req_id.as_str(), r[1].phase_number, r[1].satisfied),
+            ("REQ-02", 3, false)
+        );
+    }
+
+    #[test]
+    fn plan_waves_round_trip_through_render() {
+        let md = "## Wave 1\n- [ ] `a1` Do A | files: x.rs, y.rs | verify: `cargo check`\n## Wave 2\n- [ ] `b1` Do B | files: z.rs | verify: `cargo test`\n";
+        let waves = parse_phase_plan_waves(md);
+        assert_eq!(waves.len(), 2);
+        assert_eq!(waves[0].tasks[0].task_id, "a1");
+        assert_eq!(waves[0].tasks[0].title, "Do A");
+        assert_eq!(waves[0].tasks[0].verification_cmd, "cargo check");
+        assert_eq!(waves[0].tasks[0].files, vec!["x.rs", "y.rs"]);
+        assert_eq!(waves[1].tasks[0].verification_cmd, "cargo test");
+        let rendered = render_phase_plan_md(4, "Demo", &waves);
+        assert!(rendered.starts_with("# Phase 4: Demo"));
+        assert_eq!(parse_phase_plan_waves(&rendered), waves);
+    }
+
+    #[test]
+    fn document_kind_from_file_names() {
+        use GsdDocumentKind as K;
+        for (name, kind) in [
+            ("PROJECT.md", K::Project),
+            ("ROADMAP.md", K::Roadmap),
+            ("REQUIREMENTS.md", K::Requirements),
+            ("STATE.md", K::State),
+            ("state.json", K::State),
+            ("phases/01/SPEC.md", K::Spec),
+            ("phases/01/CONTEXT.md", K::Context),
+            ("phases/01/01-PLAN.md", K::Plan),
+            ("phases/01/01-SUMMARY.md", K::Summary),
+            ("phases/01/VERIFICATION.md", K::Verification),
+            ("phases/01/REVIEW.md", K::Review),
+            ("phases/01/DEBUG.md", K::Debug),
+            ("codebase/STACK.md", K::Codebase),
+        ] {
+            assert_eq!(infer_document_kind(name), kind, "{name}");
+        }
+    }
+}

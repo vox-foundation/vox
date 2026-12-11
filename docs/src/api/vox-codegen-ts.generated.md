@@ -20,7 +20,7 @@ status: current
 
 # `vox-codegen-ts`
 
-**Crate:** `vox-codegen-ts` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-codegen-ts` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 TypeScript / React codegen extracted from vox-codegen.
 

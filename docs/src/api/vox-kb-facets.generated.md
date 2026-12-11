@@ -20,7 +20,7 @@ status: current
 
 # `vox-kb-facets`
 
-**Crate:** `vox-kb-facets` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-kb-facets` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 L0 KB facet contract: facet types, eligibility rule, summary block, provenance validators, taxonomy and backlog (KB Phase 4).
 

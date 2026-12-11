@@ -20,7 +20,7 @@ status: current
 
 # `vox-plugin-publication`
 
-**Crate:** `vox-plugin-publication` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-plugin-publication` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Publication plugin: RSS/Atom ingest with dedup, Reddit/YouTube publish, scholarly job feeds.
 

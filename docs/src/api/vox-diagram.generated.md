@@ -20,7 +20,7 @@ status: current
 
 # `vox-diagram`
 
-**Crate:** `vox-diagram` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-diagram` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Pure VoxDiagram core: graph DSL lexer, error-recovering parser, resolved IR, diagnostics with machine-applicable fixes, canonical formatter, markdown fence scanner, dagre graph layout and a deterministic SVG renderer.
 
