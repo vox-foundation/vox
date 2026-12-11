@@ -20,7 +20,7 @@ status: current
 
 # `vox-build-meta`
 
-**Crate:** `vox-build-meta` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-build-meta` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Build-time helper that emits VOX_BUILD_NUMBER and VOX_GIT_HASH. Add to [build-dependencies] and call vox_build_meta::emit() from build.rs.
 

@@ -20,7 +20,7 @@ status: current
 
 # `vox-orchestrator-models`
 
-**Crate:** `vox-orchestrator-models` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-orchestrator-models` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Model selection, calibration, usage accounting, and provider catalogs for vox-orchestrator.
 

@@ -20,7 +20,7 @@ status: current
 
 # `vox-cli-research`
 
-**Crate:** `vox-cli-research` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-cli-research` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Research commands (run/eval/infra/mesh-intake) extracted from vox-cli.
 

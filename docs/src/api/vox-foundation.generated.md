@@ -20,7 +20,7 @@ status: current
 
 # `vox-foundation`
 
-**Crate:** `vox-foundation` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-foundation` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Utility umbrella: primitives (ids/backoff/agentos-mutation), protocol (daemon wire types), and tracing-init (tracing_subscriber presets). Consolidates vox-primitives, vox-protocol, and vox-tracing-init.
 

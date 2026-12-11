@@ -20,7 +20,7 @@ status: current
 
 # `vox-ml-cli`
 
-**Crate:** `vox-ml-cli` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-ml-cli` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Vox ML, AI, and Telemetry command-line interface.
 

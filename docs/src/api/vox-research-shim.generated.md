@@ -20,7 +20,7 @@ status: current
 
 # `vox-research-shim`
 
-**Crate:** `vox-research-shim` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-research-shim` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 DEI research pipeline and model-selection sub-systems (extracted from vox-orchestrator as an A-12 wedge crate).
 
