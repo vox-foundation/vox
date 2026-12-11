@@ -27,11 +27,14 @@ pub mod hub_repo;
 #[cfg(feature = "mens-hf-hub")]
 pub mod hub_sync;
 
-#[cfg(feature = "mens-hf-hub")]
+#[cfg(feature = "mens")]
 pub mod gate_policy;
 
-#[cfg(feature = "mens-hf-hub")]
+#[cfg(feature = "mens")]
 pub mod frozen_baselines;
+
+#[cfg(feature = "mens")]
+pub mod gate_flag;
 
 #[cfg(feature = "mens-hf-hub")]
 pub mod hub_card;

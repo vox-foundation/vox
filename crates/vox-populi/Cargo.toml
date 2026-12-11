@@ -53,6 +53,7 @@ mens = [
     "dep:vox-package",
     "dep:vox-orchestrator-queue",
     "dep:sha3",
+    "dep:vox-eval",
 ]
 mens-candle-qlora = [
     "mens",
