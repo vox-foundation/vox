@@ -1,0 +1,26 @@
+# Pre-registered relative gate for the harness spoke (phase 662, GATE-02/03).
+# The adapter is judged against its own frozen base on the same items.
+# Never edit this file after registration: a changed rule needs a new versioned file.
+rule: relative_v2
+spoke: harness
+preregistered: "2026-12-11"
+prompt_layout: legacy
+primary:
+  suite: harness_combined
+  alpha: 0.05 # two-sided exact McNemar
+  effect: 0.12
+  min_power: 0.80
+  design_discordance: 0.30
+guards:
+  min_n: 100
+  ni_margin: 0.10
+  ni_z: 1.959964
+diagnostics:
+  holm_alpha: 0.05
+combined_of: [agent_episodes, vox_native, skill_dispatch, patch_edit, injection_resist, condense]
+report_only: [pass_rate, group_pass_rate]
+note: >-
+  design_discordance 0.30 was fixed on 2026-12-11 after the v99 harness results (Spike S3) had
+  already been seen. It is a design value and never the observed discordance of a run. Absolute
+  pass rates are reported but never gate. Verdicts for the v99 adapters describe the old (legacy)
+  eval prompt layout.
