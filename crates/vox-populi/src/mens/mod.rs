@@ -31,6 +31,9 @@ pub mod hub_sync;
 pub mod gate_policy;
 
 #[cfg(feature = "mens-hf-hub")]
+pub mod frozen_baselines;
+
+#[cfg(feature = "mens-hf-hub")]
 pub mod hub_card;
 
 #[cfg(feature = "mens-hf-hub")]

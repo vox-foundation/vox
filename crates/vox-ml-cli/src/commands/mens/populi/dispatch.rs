@@ -698,6 +698,7 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                 policy,
                 five_spokes,
                 no_hf_sync,
+                spoke,
             } => {
                 if no_hf_sync {
                     #[allow(unsafe_code)]
@@ -740,6 +741,9 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                         1
                     };
                     std::process::exit(code);
+                }
+                if let Some(spoke) = spoke {
+                    std::process::exit(eval_gate::run_spoke_gate(&run_dir, &spoke)?);
                 }
                 let code = eval_gate::run_eval_gate(run_dir, policy)?;
                 std::process::exit(code);
@@ -934,6 +938,10 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                     epochs,
                 )
                 .await
+            }
+
+            super::mens_tail_subcommands::PopuliMensTail::GateStatus(args) => {
+                std::process::exit(eval_gate::gate_status::run(args)?);
             }
         },
     }

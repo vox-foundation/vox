@@ -25,6 +25,9 @@ pub enum PopuliMensTail {
         /// Disable automatic Hugging Face Hub adapter publish when all blocking gates pass (`VOX_MENS_HF_SYNC=0` equivalent).
         #[arg(long, default_value_t = false)]
         no_hf_sync: bool,
+        /// Gate only this spoke against its frozen base; never touches the root gate_receipt.json.
+        #[arg(long, conflicts_with_all = ["policy", "five_spokes"])]
+        spoke: Option<String>,
     },
 
     /// Evaluate a domain spoke (`agent_episodes`, `rust_bench`, `salvage`, `skill_dispatch`, `patch_edit`, `injection_resist`, `condense`) with
@@ -229,4 +232,8 @@ pub enum PopuliMensTail {
         #[arg(long, default_value = "mens-candle-metal")]
         plugin: String,
     },
+
+    /// Show each adapter run's per-spoke gate state from its receipts (no GPU).
+    #[command(name = "gate-status")]
+    GateStatus(crate::commands::mens::eval_gate::gate_status::GateStatusArgs),
 }

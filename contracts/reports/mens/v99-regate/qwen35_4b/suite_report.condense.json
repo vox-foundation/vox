@@ -1,0 +1,173 @@
+{
+  "schema": "vox_mens_suite_report_v1",
+  "suite": "condense",
+  "subject": "mens/runs/v99-harness-v2-4b",
+  "n": 20,
+  "passed": 6,
+  "pass_rate": 0.3,
+  "groups": {
+    "decision_recall": {
+      "n": 5,
+      "passed": 0,
+      "pass_rate": 0.0
+    },
+    "file_and_error_recall": {
+      "n": 5,
+      "passed": 2,
+      "pass_rate": 0.4
+    },
+    "multi_turn_state": {
+      "n": 5,
+      "passed": 1,
+      "pass_rate": 0.2
+    },
+    "todo_continuation": {
+      "n": 5,
+      "passed": 3,
+      "pass_rate": 0.6
+    }
+  },
+  "items": [
+    {
+      "id": "cf_01",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'mono harness'"
+    },
+    {
+      "id": "cf_02",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'exclude vendor completions'"
+    },
+    {
+      "id": "cf_03",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'vox-redact-v2'"
+    },
+    {
+      "id": "cf_04",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact '1 Metal GPU job'"
+    },
+    {
+      "id": "cf_05",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'Qwen/Qwen3-Embedding-0.6B'"
+    },
+    {
+      "id": "cf_06",
+      "group": "file_and_error_recall",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_07",
+      "group": "file_and_error_recall",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_08",
+      "group": "file_and_error_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'arguments'"
+    },
+    {
+      "id": "cf_09",
+      "group": "file_and_error_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'emit_turn_end_event'"
+    },
+    {
+      "id": "cf_10",
+      "group": "file_and_error_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'bearer'"
+    },
+    {
+      "id": "cf_11",
+      "group": "todo_continuation",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'mens-v98-harness-baselines.json'"
+    },
+    {
+      "id": "cf_12",
+      "group": "todo_continuation",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'command_catalog_paths_baseline.txt'"
+    },
+    {
+      "id": "cf_13",
+      "group": "todo_continuation",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_14",
+      "group": "todo_continuation",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_15",
+      "group": "todo_continuation",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_16",
+      "group": "multi_turn_state",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'seed 42'"
+    },
+    {
+      "id": "cf_17",
+      "group": "multi_turn_state",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'probe_recall=100.00%'"
+    },
+    {
+      "id": "cf_18",
+      "group": "multi_turn_state",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'run_agent_turn_synchronously_intervenes_on_verification_failure_escalates_and_harvests_auto_dpo'"
+    },
+    {
+      "id": "cf_19",
+      "group": "multi_turn_state",
+      "passed": false,
+      "reason": "follow-up answer missing required fact '30 days'"
+    },
+    {
+      "id": "cf_20",
+      "group": "multi_turn_state",
+      "passed": true,
+      "reason": ""
+    }
+  ],
+  "decode": {
+    "max_tokens": 1024,
+    "temperature": 0.0,
+    "seed": 42,
+    "prefix_cache": true
+  },
+  "inputs": {
+    "items": "mens/data/harness_suites/condense_followup.v1.jsonl"
+  },
+  "timing": {
+    "model_load_ms": 18282,
+    "total_wall_ms": 237918,
+    "cached_items": 0,
+    "generated_items": 40,
+    "mean_decode_tok_s": 29.580977149182694,
+    "p50_total_ms": 4978,
+    "p95_total_ms": 9523,
+    "prefix_tokens_reused": 0,
+    "total_prefix_cache_hit_tokens": 0,
+    "truncation_rate": 0.0
+  }
+}

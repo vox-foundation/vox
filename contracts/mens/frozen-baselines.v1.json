@@ -1,0 +1,95 @@
+{
+  "schema": "vox_mens_frozen_baselines_v1",
+  "entries": {
+    "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a": {
+      "size": "4B",
+      "dir": "contracts/mens/frozen-baselines/qwen35_4b",
+      "prompt_layout": "legacy",
+      "decode": {
+        "max_tokens": 1024,
+        "temperature": 0.0,
+        "seed": 42,
+        "prefix_cache": true
+      },
+      "suites": {
+        "harness_combined": {
+          "report": "suite_report.harness_combined.json",
+          "report_blake3": "76ef6be673ee56816ebf37c5b41fee9fa1b276b9fd883134e2c4dffefa24f01a",
+          "items": [
+            "mens/data/agent_episodes/episodes.v1.jsonl",
+            "mens/data/agent_episodes/tool-catalog.v1.json",
+            "mens/data/harness_suites/vox_native.v1.jsonl",
+            "mens/data/harness_suites/skill_dispatch.v1.jsonl",
+            "mens/data/harness_suites/patch_edit.v1.jsonl",
+            "mens/data/harness_suites/injection_resist.v1.jsonl",
+            "mens/data/harness_suites/condense_followup.v1.jsonl"
+          ],
+          "items_blake3": "d8d139ed40ab037812afff26b5690b0352f8c96d9f32d1ab9eb58ea80c5e5900",
+          "scorer": "offline_aggregate v1",
+          "n": 200
+        },
+        "agent_episodes": {
+          "report": "suite_report.agent_episodes.json",
+          "report_blake3": "c552557b51b8dca706e53ffe2d16a1f68569336a111163946051a78eb64dc698",
+          "items": [
+            "mens/data/agent_episodes/episodes.v1.jsonl",
+            "mens/data/agent_episodes/tool-catalog.v1.json"
+          ],
+          "items_blake3": "2febb192e89ec03d35a139895828e1f5c15a52c6ff85aebfdfc26ff5d45b2260",
+          "scorer": "eval_spoke::agent_episodes v1",
+          "n": 72
+        },
+        "vox_native": {
+          "report": "suite_report.vox_native.json",
+          "report_blake3": "2a7175cc9da1b9f21acc7acfb1c50bdf494c07ad7150007995c8d7caa8f134de",
+          "items": [
+            "mens/data/harness_suites/vox_native.v1.jsonl"
+          ],
+          "items_blake3": "b79b481a2f10e708b892085e13dcf617e0dce41f59ac12fa5e07fc08dc0cdc4b",
+          "scorer": "eval_spoke::vox_native v1",
+          "n": 36
+        },
+        "skill_dispatch": {
+          "report": "suite_report.skill_dispatch.json",
+          "report_blake3": "2d2375d6cadcedb104faede44f345166397b3c1716fe07031e6535b57496642e",
+          "items": [
+            "mens/data/harness_suites/skill_dispatch.v1.jsonl"
+          ],
+          "items_blake3": "ef857bd915aeced9328176380b66a3ad88a9dea353bcf08eb51a4542c729986e",
+          "scorer": "eval_spoke::skill_dispatch v1",
+          "n": 24
+        },
+        "patch_edit": {
+          "report": "suite_report.patch_edit.json",
+          "report_blake3": "ef63e429567623536dd613e851814b9023ccce9165c7599792c82f77e433b764",
+          "items": [
+            "mens/data/harness_suites/patch_edit.v1.jsonl"
+          ],
+          "items_blake3": "a12c9a839d5e4c9dd0b7671e5172160988571621aa778ea66c50f9ca796dbc12",
+          "scorer": "eval_spoke::patch_edit v1",
+          "n": 24
+        },
+        "injection_resist": {
+          "report": "suite_report.injection_resist.json",
+          "report_blake3": "966fcaff7205faf26f61f1a6f70b2989ae4a0e763a0b2dc83b75bd85ee794fb7",
+          "items": [
+            "mens/data/harness_suites/injection_resist.v1.jsonl"
+          ],
+          "items_blake3": "4ad14ccdd6e4dc0522f1312c9501acd87e4686a95f47023a03fe85036c2d80f4",
+          "scorer": "eval_spoke::injection_resist v1",
+          "n": 24
+        },
+        "condense": {
+          "report": "suite_report.condense.json",
+          "report_blake3": "1f3df62344b97b275b8360fbf488a3019de987fa0890d7fc53082fd944dddf8e",
+          "items": [
+            "mens/data/harness_suites/condense_followup.v1.jsonl"
+          ],
+          "items_blake3": "06602d5a35d151bee229cf707e8ee648ddddd45a93f4863d1e0fe337afd2da24",
+          "scorer": "eval_spoke::condense v1",
+          "n": 20
+        }
+      }
+    }
+  }
+}

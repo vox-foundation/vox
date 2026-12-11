@@ -231,10 +231,8 @@ pub fn spoke_gate_rows(
                         )
                     };
 
-                let resolved_rel =
-                    resolve_spoke_policy_rel(effective_dir, root, name, eval_gate_rel);
                 let prof_hash =
-                    policy_blake3(Some(root), &resolved_rel).unwrap_or_else(|_| "".to_string());
+                    policy_blake3(Some(root), eval_gate_rel).unwrap_or_else(|_| "".to_string());
                 let receipt_val: Option<serde_json::Value> = if receipt_path.is_file() {
                     std::fs::read_to_string(&receipt_path)
                         .ok()
@@ -257,7 +255,7 @@ pub fn spoke_gate_rows(
 
                 rows.push(vox_eval::gate_state::SpokeGateRow {
                     spoke: name.clone(),
-                    policy_file: resolved_rel,
+                    policy_file: eval_gate_rel.to_string(),
                     policy_blake3: prof_hash,
                     receipt_file: if receipt_val.is_some() {
                         Some(receipt_file)
@@ -443,14 +441,13 @@ mod tests {
             r#"{"base_model":"Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"}"#,
         )
         .unwrap();
-        let v99_hash =
-            policy_blake3(Some(&root), "mens/config/eval-gates-harness-v99-4b.yaml").unwrap();
+        let v2_hash = policy_blake3(Some(&root), "mens/config/eval-gates-harness.v2.yaml").unwrap();
         std::fs::write(
             sub.join("gate_receipt.harness.json"),
             serde_json::to_string_pretty(&serde_json::json!({
                 "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
-                "policy": "mens/config/eval-gates-harness-v99-4b.yaml",
-                "policy_blake3": v99_hash,
+                "policy": "mens/config/eval-gates-harness.v2.yaml",
+                "policy_blake3": v2_hash,
                 "overall_passed": true,
                 "gates": [
                     {"name": "supervised_ratio", "passed": true, "block": true, "message": "25.0% >= 2.0%"},
@@ -466,7 +463,7 @@ mod tests {
         assert_eq!(harness.state, vox_eval::gate_state::GateState::Passed);
         assert_eq!(
             harness.policy_file,
-            "mens/config/eval-gates-harness-v99-4b.yaml"
+            "mens/config/eval-gates-harness.v2.yaml"
         );
         assert!(!harness.applies);
         let applied = applying_rows(&rows, &[]);

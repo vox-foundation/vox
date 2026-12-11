@@ -1,0 +1,36 @@
+{
+  "base_hf_id": "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "base_revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "base_rung": "qwen35_4b",
+  "quantization": "qlora",
+  "lora_rank": 16,
+  "lora_alpha": 16.0,
+  "seed": 42,
+  "corpus_hash": "e938858ab1b62305",
+  "preset_version": "qwen35_4b",
+  "metrics": null,
+  "cost_usd": 0.0,
+  "provider": "local",
+  "git_sha": "07a7005b0",
+  "created": "2026-12-05T00:12:28.521078+00:00",
+  "adapter_sha256": "1769d21beec62c1c78082a58503203210b9055122900628fb958e74bd30adabd",
+  "train_data_sha256": "461cf6c2e66e562a7afe8c93a6ae8a60962c48760d6fa834130eb9578a810f06",
+  "training_manifest_digest": "500f06966c7335c2cea0082a81781e7d18bb419c604e33bb480b701330dc1e85",
+  "training_syntax_fingerprint": "fa51880e9bc0828c4d3c8f0d64f10f0f82bf0d13cc7a25e4e9e8a222d0ef737f",
+  "syntax_fingerprint_kind": "ebnf-sha256",
+  "train_lanes": [],
+  "spokes": [
+    "harness"
+  ],
+  "backend": "candle-metal",
+  "spoke": "harness",
+  "data_slice_histogram": {
+    "agent_episodes_core": 403,
+    "condense": 180,
+    "injection_resist": 144,
+    "patch_edit": 160,
+    "skill_dispatch": 94,
+    "vox_native": 360
+  },
+  "provenance_attribution_required": false
+}
