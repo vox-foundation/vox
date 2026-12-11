@@ -1,7 +1,7 @@
 {
   "schema": "vox_mens_gate_receipt_v2",
-  "timestamp_unix": 1797019910,
-  "source_commit": "1fefbabc8",
+  "timestamp_unix": 1797022108,
+  "source_commit": "7f9e7daef",
   "run_dir": "mens/runs/v99-harness-v2-4b",
   "policy": "mens/config/eval-gates-harness.v2.yaml",
   "policy_blake3": "0c4202e03cf4543f5c4bada11fbd1287dc756f01249be421d2c9cba12d070658",
@@ -9,10 +9,11 @@
   "policy_commit_unix": 1797007560,
   "spoke": "harness",
   "verdict": "pass",
-  "verdict_reason": "harness_combined: 31 gains and 13 losses over 200 items, two-sided p = 0.0096; significantly better than the base; adapter scorer unrecorded, not compared: harness_combined",
+  "verdict_reason": "harness_combined: 31 gains and 13 losses over 200 items, two-sided p = 0.0096; significantly better than the base; adapter scorer unrecorded, not compared: harness_combined; training leakage not verified: no training file of this run could be located, so the held-out overlap check did not cover its training data",
   "overall_passed": true,
   "prompt_layout": "legacy",
   "training_data_scanned": 0,
+  "leakage_verified": false,
   "provenance": {
     "outputs_commit": "unrecorded",
     "prior_receipt_source_commit": "07a7005b0",
@@ -52,7 +53,8 @@
     "verdict": "pass",
     "reasons": [
       "harness_combined: 31 gains and 13 losses over 200 items, two-sided p = 0.0096; significantly better than the base",
-      "adapter scorer unrecorded, not compared: harness_combined"
+      "adapter scorer unrecorded, not compared: harness_combined",
+      "training leakage not verified: no training file of this run could be located, so the held-out overlap check did not cover its training data"
     ],
     "design_power": 0.8609595471797798,
     "observed_power": 0.9530930952061039,
@@ -216,9 +218,9 @@
     },
     {
       "name": "leakage",
-      "passed": true,
-      "block": true,
-      "message": "no bench-answer / corpus-completion n-gram overlap detected (8 suite(s), 0 file(s))"
+      "passed": false,
+      "block": false,
+      "message": "not verified: no bench-answer / corpus-completion n-gram overlap detected (8 suite(s), 0 file(s)) (training files located: 0)"
     }
   ],
   "inputs": {

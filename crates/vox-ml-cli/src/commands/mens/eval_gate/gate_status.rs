@@ -44,6 +44,8 @@ pub struct GateStatusRow {
     pub state: String,
     /// The receipt's own verdict (`pass`/`fail`/`inconclusive`), when it has one.
     pub verdict: Option<String>,
+    /// `Some(false)` when the receipt could not check its training data for held-out leakage.
+    pub leakage_verified: Option<bool>,
     pub reason: String,
     /// The receipt's `relative` block.
     pub relative: Option<Value>,
@@ -130,6 +132,9 @@ pub fn collect_rows(runs_dir: &Path, root: &Path) -> Vec<GateStatusRow> {
                 verdict: receipt
                     .as_ref()
                     .and_then(|v| v.get("verdict")?.as_str().map(ToString::to_string)),
+                leakage_verified: receipt
+                    .as_ref()
+                    .and_then(|v| v.get("leakage_verified")?.as_bool()),
                 reason: r.reason,
                 relative: receipt.and_then(|v| v.get("relative").cloned()),
                 regate_command,
@@ -144,6 +149,7 @@ pub fn collect_rows(runs_dir: &Path, root: &Path) -> Vec<GateStatusRow> {
                 run_dir: None,
                 state: "not_run".to_string(),
                 verdict: None,
+                leakage_verified: None,
                 reason: "no run claims this spoke".to_string(),
                 relative: None,
                 regate_command: None,
@@ -232,7 +238,11 @@ pub fn render_markdown(rows: &[GateStatusRow]) -> String {
             "| {} | {} | {} | {} | {power} | {} | {} | {} |\n",
             r.spoke,
             r.size.as_deref().unwrap_or("n/a"),
-            r.state,
+            if r.leakage_verified == Some(false) {
+                format!("{} (training leakage not verified)", r.state)
+            } else {
+                r.state.clone()
+            },
             lines(&suites[..suites.len().min(1)], paired),
             lines(suites.get(1..).unwrap_or(&[]), paired),
             lines(&suites, |s| pass_cell(s, false)),
@@ -300,7 +310,11 @@ fn output(args: &GateStatusArgs, root: &Path) -> Result<String> {
             "{:<14} {:<6} {:<14} {}\n{:<36} {}\n",
             r.spoke,
             r.size.as_deref().unwrap_or("-"),
-            r.state,
+            if r.leakage_verified == Some(false) {
+                format!("{} (training leakage not verified)", r.state)
+            } else {
+                r.state.clone()
+            },
             r.run_dir.as_deref().unwrap_or("(no run)"),
             "",
             r.reason

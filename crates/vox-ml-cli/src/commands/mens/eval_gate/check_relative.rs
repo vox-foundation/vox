@@ -21,6 +21,7 @@ use vox_populi::mens::tensor::domain_profiles::DomainProfilesFile;
 
 use super::check_run::{
     GateResult, check_leakage_precondition_for_run, resolve_run_corpus_targets,
+    run_declared_training_targets,
 };
 use super::policy_lint::{base_rates_from_index, lint_policy_value};
 use super::relative_support::{
@@ -92,11 +93,25 @@ pub(crate) fn policy_commit_from_git(root: &Path, rel: &str) -> Result<PolicyCom
 
 /// Fold the side findings into a verdict. Leakage only ever softens a PASS; changed item files
 /// make any verdict inconclusive, since the comparison no longer holds.
+/// Marker text in a receipt's reason when the training data could not be scanned.
+const LEAKAGE_UNVERIFIED: &str = "training leakage not verified";
+
+/// Whether the leakage check covered what the run trained on: the run's manifests name at least
+/// one training file or directory that exists, and the scan applied and found nothing. A check
+/// that scanned nothing is "not verified", never "clean".
+fn leakage_verified(training_targets: usize, leakage: &[GateResult]) -> bool {
+    training_targets > 0
+        && leakage
+            .iter()
+            .all(|r| r.passed && !r.message.contains("not applicable"))
+}
+
 fn apply_findings(
     verdict: &mut RelativeVerdict,
     missing: &[String],
     items_changed: &[String],
     leakage: &[GateResult],
+    leakage_verified: bool,
 ) {
     missing.iter().for_each(|m| verdict.reasons.push(m.clone()));
     if !items_changed.is_empty() {
@@ -113,6 +128,12 @@ fn apply_findings(
         if verdict.verdict == Verdict::Pass {
             verdict.verdict = Verdict::Inconclusive;
         }
+    }
+    // The verdict stands, but it must never read as if contamination had been ruled out.
+    if !leakage_verified {
+        verdict.reasons.push(format!(
+            "{LEAKAGE_UNVERIFIED}: no training file of this run could be located, so the held-out overlap check did not cover its training data"
+        ));
     }
 }
 
@@ -162,7 +183,15 @@ fn relative_receipt(
     let mut verdict = relative_gate::judge(&policy, &observations);
     let mut leakage_rows = Vec::new();
     leakage(run_dir, &mut leakage_rows);
-    apply_findings(&mut verdict, &missing, &items_changed, &leakage_rows);
+    let targets = run_declared_training_targets(run_dir, root);
+    let leakage_ok = leakage_verified(targets, &leakage_rows);
+    apply_findings(
+        &mut verdict,
+        &missing,
+        &items_changed,
+        &leakage_rows,
+        leakage_ok,
+    );
 
     let card = read_json(&run_dir.join("adapter_card.json")).unwrap_or(Value::Null);
     let mut inputs =
@@ -210,9 +239,18 @@ fn relative_receipt(
         .iter()
         .map(|s| gate_row(s, &verdict))
         .collect();
-    gates.extend(leakage_rows.iter().map(
-        |r| json!({ "name": r.name, "passed": r.passed, "block": r.block, "message": r.message }),
-    ));
+    gates.extend(leakage_rows.iter().map(|r| {
+        if leakage_ok || !r.passed {
+            json!({ "name": r.name, "passed": r.passed, "block": r.block, "message": r.message })
+        } else {
+            // A clean scan that covered no training data is not a pass.
+            let message = format!(
+                "not verified: {} (training files located: {targets})",
+                r.message
+            );
+            json!({ "name": r.name, "passed": false, "block": false, "message": message })
+        }
+    }));
     let timestamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
@@ -233,6 +271,7 @@ fn relative_receipt(
         "overall_passed": verdict.verdict == Verdict::Pass,
         "prompt_layout": entry.prompt_layout,
         "training_data_scanned": resolve_run_corpus_targets(Some(run_dir), Some(root)).1.len(),
+        "leakage_verified": leakage_ok,
         "provenance": {
             "outputs_commit": "unrecorded",
             "prior_receipt_source_commit": prior_commit,

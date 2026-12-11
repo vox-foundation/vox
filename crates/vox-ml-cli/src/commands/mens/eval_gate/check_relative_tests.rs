@@ -562,6 +562,51 @@ fn training_data_scanned_counts_the_training_files_actually_read() {
 }
 
 #[test]
+fn a_pass_that_scanned_no_training_file_is_labelled_leakage_not_verified() {
+    let ws = workspace(&["qwen35_4b"], false);
+    let run = stage_run(&ws.path().join("runs"), "run", "qwen35_4b");
+    // The injected check reports "no overlap", but the run's manifest names no resolvable data.
+    assert_eq!(gate(ws.path(), &run, "harness"), SpokeOutcome::Gated(0));
+    let r = receipt(&run, "harness");
+    assert_eq!(r["verdict"], "pass", "the verdict itself is kept");
+    assert_eq!(r["training_data_scanned"], 0);
+    assert_eq!(r["leakage_verified"], false);
+    let why = r["verdict_reason"].as_str().unwrap();
+    assert!(why.contains("training leakage not verified"), "{why}");
+    let row = r["gates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|g| g["name"] == "leakage")
+        .unwrap();
+    assert_eq!(row["passed"], false, "{row}");
+    assert!(row["message"].as_str().unwrap().contains("not verified"));
+
+    let rows = gate_status::collect_rows(&ws.path().join("runs"), ws.path());
+    let harness = rows.iter().find(|r| r.spoke == "harness").unwrap();
+    assert_eq!(harness.state, "passed");
+    assert_eq!(harness.leakage_verified, Some(false));
+    assert!(harness.reason.contains("training leakage not verified"));
+
+    // With a resolvable training file the scan counts and nothing is flagged.
+    std::fs::write(ws.path().join("mens/data/train.jsonl"), "{}\n").unwrap();
+    std::fs::write(
+        run.join("training_manifest.json"),
+        json!({"train_file": "mens/data/train.jsonl"}).to_string(),
+    )
+    .unwrap();
+    gate(ws.path(), &run, "harness");
+    let r = receipt(&run, "harness");
+    assert_eq!(r["leakage_verified"], true);
+    assert!(
+        !r["verdict_reason"]
+            .as_str()
+            .unwrap()
+            .contains("not verified")
+    );
+}
+
+#[test]
 fn a_leakage_failure_turns_pass_into_inconclusive_and_never_softens_fail() {
     let ws = workspace(&["qwen35_4b", "qwen38_27b"], false);
     let parent = ws.path().join("runs");
