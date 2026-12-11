@@ -240,7 +240,12 @@ SURFACE_STATES['approvals'] = [
 SURFACE_STATES['dashboard'] = [
   DEFAULT,
   { name: 'omnibar-open', setup: async (p) => { await p.keyboard.press('Control+k'); } },
-  { name: 'sidebar-collapsed', setup: async (p) => { await p.getByRole('button', { name: 'Collapse sidebar' }).click(); } },
+  // Below 960px the sidebar is already the icon rail (no collapse button), so compact is skipped.
+  {
+    name: 'sidebar-collapsed',
+    viewports: ['wide', 'laptop'],
+    setup: async (p) => { await p.getByRole('button', { name: 'Collapse navigation sidebar' }).click(); },
+  },
   { name: 'achievements-open', setup: async (p) => { await p.getByRole('button', { name: 'Open achievements' }).click(); } },
   {
     name: 'hud-hidden',
