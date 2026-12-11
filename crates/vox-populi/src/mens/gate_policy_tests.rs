@@ -587,3 +587,36 @@ fn a_legacy_receipt_goes_stale_when_its_report_or_item_file_changes() {
         assert!(r.reason.contains(key), "{}", r.reason);
     }
 }
+
+#[test]
+fn a_receipt_from_another_verdict_algorithm_version_is_stale() {
+    let ws = temp_workspace(false);
+    let run = tracked_run(&root());
+    write_relative_receipt(run.path(), ws.path(), "harness", HARNESS_V2, "pass");
+    let state = || spoke_gate_rows(run.path(), Some(ws.path()));
+    assert_eq!(row(&state(), "harness").state, GateState::Passed);
+
+    // A receipt judged by an older (or unversioned) rule must be re-judged, not trusted.
+    let path = run.path().join("gate_receipt.harness.json");
+    let original: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    for edit in [json!("relative_v2.0-older"), Value::Null] {
+        let mut receipt = original.clone();
+        if edit.is_null() {
+            receipt["inputs"]
+                .as_object_mut()
+                .unwrap()
+                .remove("relative_gate_version");
+        } else {
+            receipt["inputs"]["relative_gate_version"] = edit;
+        }
+        std::fs::write(&path, receipt.to_string()).unwrap();
+        let rows = state();
+        let harness = row(&rows, "harness");
+        assert_eq!(harness.state, GateState::NeedsReGate, "{}", harness.reason);
+        assert!(
+            harness.reason.contains("relative_gate_version"),
+            "{}",
+            harness.reason
+        );
+    }
+}

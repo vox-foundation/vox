@@ -17,6 +17,11 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Value of a policy's `rule` key that selects this gate.
 pub const RELATIVE_RULE: &str = "relative_v2";
 
+/// Version of the verdict algorithm (`judge` and its helpers). A receipt binds it, so a fix to
+/// the rule makes every receipt the old rule wrote read `needs_re_gate`. Bump it with any change
+/// that can alter a verdict.
+pub const RELATIVE_GATE_VERSION: &str = "relative_v2.1";
+
 /// Scorer tag of a report that does not record which scorer produced it.
 const UNRECORDED: &str = "unrecorded";
 

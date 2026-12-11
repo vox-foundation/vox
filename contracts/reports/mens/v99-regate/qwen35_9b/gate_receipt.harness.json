@@ -1,7 +1,7 @@
 {
   "schema": "vox_mens_gate_receipt_v2",
-  "timestamp_unix": 1797022109,
-  "source_commit": "7f9e7daef",
+  "timestamp_unix": 1797022876,
+  "source_commit": "be39c21b0",
   "run_dir": "mens/runs/v99-harness-v2-9b",
   "policy": "mens/config/eval-gates-harness.v2.yaml",
   "policy_blake3": "0c4202e03cf4543f5c4bada11fbd1287dc756f01249be421d2c9cba12d070658",
@@ -225,6 +225,7 @@
   ],
   "inputs": {
     "base_pin": "Qwen/Qwen3.5-9B@c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+    "relative_gate_version": "relative_v2.1",
     "decode_blake3": "ff559ca34192224ffdb3b9706a36e1a6eea523dc339c9a71fe9fa73e3e675981",
     "scorer": {
       "harness_combined": "offline_aggregate v1",

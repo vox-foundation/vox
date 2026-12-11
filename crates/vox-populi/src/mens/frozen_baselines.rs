@@ -159,6 +159,7 @@ pub fn bound_inputs(
     let decode = vox_eval::gate_state::canonical_json(&entry.decode);
     Ok(json!({
         "base_pin": base_pin_of(run_dir)?,
+        "relative_gate_version": vox_eval::relative_gate::RELATIVE_GATE_VERSION,
         "decode_blake3": blake3_hex(decode.as_bytes()),
         "scorer": scorer,
         "scorer_commit": scorer_commit,
