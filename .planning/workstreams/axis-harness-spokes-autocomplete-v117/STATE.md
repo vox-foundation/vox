@@ -2,14 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v11.7
 milestone_name: "Axis Harness: Honest Spoke Gates, Local-First Prediction & Any-Environment Spokes"
-status: planning
+status: executing
 last_updated: "2026-12-11T11:00:00.000Z"
 last_activity: 2026-12-11
 progress:
   total_phases: 8
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 8
+  completed_plans: 1
   percent: 0
 ---
 
@@ -26,16 +26,16 @@ Workstream: `axis-harness-spokes-autocomplete-v117` (`.planning/workstreams/axis
 ## Current Position
 
 Phase: 662 of 662-669 (Honest Relative Gate & v99 Harness Re-Gate)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-12-11 — Roadmap created (8 phases, 42/42 requirements mapped)
+Plan: 1 of 8 in current phase
+Status: Executing
+Last activity: 2026-12-11 — 662-01 done: v99 4B harness re-gated PASS (31/13, p=0.0096, design power 0.861)
 
 Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0
+- Total plans completed: 1
 - Average duration: -
 - Total execution time: 0.0 hours
 
@@ -60,6 +60,7 @@ Recent decisions affecting current work:
 - [User]: Give-up rule: 3 diagnosed attempts per spoke cell (spoke × size); abandon after 3 or a capacity-limit diagnosis; every attempt keeps a receipt.
 - [Roadmap]: Token streaming in `vox mens serve` and `/metrics` TTFT shipped in commit 273e15da6; prediction phases consume them, Spike S2 is resolved.
 - [Roadmap]: An abandoned spoke cell closes its requirement as "Abandoned (receipts attached)", never as complete.
+- [662-01]: Relative verdicts are written only to `gate_receipt.<spoke>.json`; until 662-03 `judge` gates on the primary suite alone, so a `--spoke` PASS on a new run is not yet trustworthy.
 - [Research]: Intent is `SelectionIntent::chat_predict()`; `ide_autocomplete()` stays reserved for deferred editor FIM. No new crates; do not grow `select.rs`, `check_run.rs`, `eval_spoke.rs`, `Loquela.tsx`, `MensTrainingView.tsx`.
 
 ### Pending Todos
@@ -86,5 +87,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-11
-Stopped at: ROADMAP.md and STATE.md written; REQUIREMENTS.md traceability filled; awaiting orchestrator review
+Stopped at: Completed 662-01-PLAN.md
 Resume file: None
