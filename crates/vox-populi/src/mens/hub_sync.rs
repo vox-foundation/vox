@@ -355,11 +355,8 @@ pub fn verify_non_root_spoke_publish_gates(
             return Ok(GateStatus::Passed);
         }
         Some(r) => {
-            if r.state == vox_eval::gate_state::GateState::NotRun
-                && let Ok(status) = verify_publish_gates(run_dir, false)
-            {
-                return Ok(status);
-            }
+            // No fallback to the root ladder on `not_run`: a missing pin, baseline or policy is
+            // exactly what the spoke's own gate refuses, and the ladder says nothing about it.
             let label = r
                 .receipt_file
                 .unwrap_or_else(|| format!("gate_receipt.{spoke}.json"));
@@ -3256,6 +3253,7 @@ mod tests {
             run.path().join("adapter_card.json"),
             serde_json::to_string_pretty(&serde_json::json!({
                 "base_model": pin,
+                "adapter_sha256": "aa",
                 "provenance_attribution_required": false
             }))
             .unwrap(),
@@ -3359,6 +3357,28 @@ mod tests {
     }
 
     #[test]
+    fn a_spoke_with_no_receipt_does_not_borrow_the_root_ladder_receipt() {
+        let run = tempfile::tempdir().unwrap();
+        let pin = crate::mens::gate_policy::tests::PIN_4B;
+        // A passing root ladder receipt, and a card that does not claim the harness spoke, so
+        // the ladder-only check has nothing to object to.
+        write_minimal_run_dir(run.path(), pin, true);
+        std::fs::write(
+            run.path().join("adapter_card.json"),
+            serde_json::json!({"base_model": pin}).to_string(),
+        )
+        .unwrap();
+        assert!(!run.path().join("gate_receipt.harness.json").exists());
+
+        let err = verify_non_root_spoke_publish_gates(run.path(), "harness", false)
+            .expect_err("a spoke with no receipt of its own must not publish on the ladder's");
+        assert!(
+            err.to_string().contains("gate_receipt.harness.json"),
+            "{err}"
+        );
+    }
+
+    #[test]
     fn spoke_release_tag_and_merged_distribution_policy() {
         assert_eq!(spoke_release_tag("rust", 1), "spoke-rust-v1");
         assert_eq!(
@@ -3457,7 +3477,7 @@ mod tests {
         let m_true = stage_publish_bundle_spoke(
             run_true.path(),
             stage_true.path(),
-            false,
+            true, // NOTICE.md is under test, not the spoke gate
             "ns",
             Some("rust"),
         )
@@ -3495,7 +3515,7 @@ mod tests {
         let m_false = stage_publish_bundle_spoke(
             run_false.path(),
             stage_false.path(),
-            false,
+            true, // NOTICE.md is under test, not the spoke gate
             "ns",
             Some("rust"),
         )
