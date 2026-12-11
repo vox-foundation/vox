@@ -1,0 +1,157 @@
+---
+// Hover/keyboard-focus previews for internal doc links (rules: architecture/voxlang-reader-theme-ssot-2026).
+// Data: /previews.json from src/pages/previews.json.ts, fetched once on first use.
+// ponytail: assumes the site is served at '/' (no Astro `base`); prefix the fetch and keys if that changes.
+---
+
+<script>
+  type Preview = { t: string; d: string; s?: string };
+  const DELAY_MS = 300;
+  const GRACE_MS = 150; // time to move the pointer from the link onto the card (WCAG 1.4.13 hoverable)
+  let index: Promise<Record<string, Preview>> | null = null;
+  let card: HTMLDivElement | null = null;
+  let showTimer: number | undefined;
+  let hideTimer: number | undefined;
+  let current: HTMLAnchorElement | null = null;
+  let via: 'pointer' | 'focus' = 'pointer';
+
+  function load(): Promise<Record<string, Preview>> {
+    index ??= fetch('/previews.json')
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json();
+      })
+      .catch(() => {
+        index = null; // retry on the next hover instead of caching the failure
+        return {};
+      });
+    return index;
+  }
+
+  const withSlash = (p: string) => (p.endsWith('/') ? p : `${p}/`);
+
+  /** The preview key for an in-content link to another page on this site, else null. */
+  function keyFor(a: HTMLAnchorElement): string | null {
+    if (!a.closest('.sl-markdown-content')) return null;
+    const url = new URL(a.href, location.href);
+    const key = withSlash(url.pathname);
+    if (url.origin !== location.origin || key === withSlash(location.pathname)) return null;
+    return key;
+  }
+
+  function hide() {
+    clearTimeout(showTimer);
+    clearTimeout(hideTimer);
+    current?.removeAttribute('aria-describedby');
+    current = null;
+    card?.setAttribute('hidden', '');
+  }
+
+  async function show(a: HTMLAnchorElement, key: string) {
+    const p = (await load())[key];
+    if (!p || current !== a) return;
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'vox-link-preview';
+      card.className = 'vox-link-preview';
+      card.setAttribute('role', 'tooltip');
+      document.body.append(card);
+    }
+    // textContent only: preview text is data, never markup.
+    card.replaceChildren();
+    const title = card.appendChild(document.createElement('strong'));
+    title.textContent = p.t;
+    if (p.s) {
+      const badge = card.appendChild(document.createElement('span'));
+      badge.className = 'vox-link-preview-status';
+      badge.textContent = p.s;
+    }
+    card.appendChild(document.createElement('p')).textContent = p.d;
+
+    // Measure at a neutral position: a leftover `left` would shrink the card and skew its height.
+    card.style.left = '0px';
+    card.style.top = '0px';
+    card.removeAttribute('hidden');
+    const r = a.getClientRects()[0] ?? a.getBoundingClientRect(); // first line of a wrapped link
+    const h = card.offsetHeight;
+    const w = card.offsetWidth;
+    const below = r.bottom + 8 + h <= innerHeight;
+    card.style.top = `${Math.max(8, below ? r.bottom + 8 : r.top - 8 - h)}px`;
+    card.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+    a.setAttribute('aria-describedby', card.id);
+  }
+
+  function arm(a: HTMLAnchorElement, how: 'pointer' | 'focus') {
+    const key = keyFor(a);
+    if (!key) return;
+    if (a === current) {
+      clearTimeout(hideTimer);
+      return;
+    }
+    hide();
+    current = a;
+    via = how;
+    showTimer = window.setTimeout(() => show(a, key), DELAY_MS);
+  }
+
+  const canHover = matchMedia('(hover: hover)').matches;
+  document.addEventListener('pointerover', (e) => {
+    if (!canHover || e.pointerType !== 'mouse') return;
+    if (card?.contains(e.target as Node)) {
+      clearTimeout(hideTimer); // pointer moved onto the card: keep it
+      return;
+    }
+    const a = (e.target as Element).closest?.('a[href]');
+    if (a instanceof HTMLAnchorElement) arm(a, 'pointer');
+  });
+  document.addEventListener('pointerout', (e) => {
+    if (!current || via !== 'pointer') return; // a keyboard-opened card ignores the mouse
+    const to = e.relatedTarget as Node | null;
+    if (to && (current.contains(to) || card?.contains(to))) return;
+    clearTimeout(hideTimer);
+    hideTimer = window.setTimeout(hide, GRACE_MS);
+  });
+  document.addEventListener('focusin', (e) => {
+    const a = e.target;
+    if (a instanceof HTMLAnchorElement && a.matches(':focus-visible')) arm(a, 'focus');
+  });
+  document.addEventListener('focusout', () => via === 'focus' && hide());
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && hide());
+  // Only a card already on screen closes on scroll; focusing an off-screen link scrolls it into view.
+  addEventListener('scroll', () => card && !card.hidden && hide(), { passive: true });
+</script>
+
+<style is:global>
+  .vox-link-preview {
+    position: fixed;
+    z-index: calc(var(--sl-z-index-navbar) + 1);
+    width: min(24rem, calc(100vw - 1rem));
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.5rem;
+    background: var(--vox-surface-elevated);
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+    line-height: 1.5;
+    box-shadow: var(--sl-shadow-md);
+  }
+  .vox-link-preview[hidden] {
+    display: none;
+  }
+  .vox-link-preview strong {
+    color: var(--sl-color-white);
+    font-family: var(--font-serif);
+  }
+  .vox-link-preview p {
+    margin: 0.35rem 0 0;
+  }
+  .vox-link-preview-status {
+    margin-inline-start: 0.5rem;
+    padding: 0 0.4rem;
+    border: 1px solid var(--vox-border-brass);
+    border-radius: 999px;
+    color: var(--sl-color-accent);
+    font-size: var(--sl-text-xs);
+    text-transform: uppercase;
+  }
+</style>

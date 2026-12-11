@@ -104,10 +104,13 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Build Docs Pipeline & CLI
-        # Debug profile on purpose: `pnpm build`'s prebuild does `cargo run -p vox-doc-pipeline`,
-        # which reuses these artifacts, and an optimized vox-cli overran the 30-min cap.
-        run: cargo build -p vox-doc-pipeline -p vox-cli
+      # Only the doc pipeline: building vox-cli too took ~26 min and ran the job
+      # into its 30-min cap. gui-tour-parity is already gated pre-merge by
+      # `vox ci pre-push --ci` (ci.yml), so every main commit has passed it.
+      # Debug profile on purpose: it matches the restored `workspace` cache and
+      # what `pnpm build`'s `cargo run -p vox-doc-pipeline` reuses.
+      - name: Build Docs Pipeline
+        run: cargo build -p vox-doc-pipeline
 
       - name: Run Docs Pipeline (extract + validate SUMMARY)
         run: ./target/debug/vox-doc-pipeline
@@ -126,10 +129,8 @@ jobs:
         run: |
           pnpm --dir crates/vox-gui/ui install --frozen-lockfile
           pnpm --dir crates/vox-gui/ui exec playwright install chromium --with-deps
+          cargo build -p vox-cli
           ./target/debug/vox run scripts/docs/refresh-axis-tour.vox -- --if-needed
-
-      - name: Verify Fail-Closed VoxAxis Auto-Tour & CV Before/After Manifest Parity
-        run: ./target/debug/vox ci gui-tour-parity --check
 
       - name: Build Starlight
         working-directory: docs-astro
