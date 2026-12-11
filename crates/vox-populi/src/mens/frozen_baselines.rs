@@ -348,8 +348,8 @@ mod tests {
                 }
             }
         }
-        // 5 x (8 frozen files) + 5 x (7 suite reports + card + root receipt)
-        assert_eq!(seen, 85);
+        // 5 x (8 frozen files) + 5 x (7 suite reports + card + root receipt + gate_receipt.harness.json)
+        assert_eq!(seen, 90);
     }
 
     #[test]
