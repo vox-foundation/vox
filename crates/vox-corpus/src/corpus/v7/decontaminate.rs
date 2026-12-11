@@ -29,7 +29,7 @@ pub const REL_HELDOUT_SUITES: [(&str, &str); 6] = [
 ];
 
 /// Additional spoke held-out benchmark suites (`v9.7` + `v9.8` + `v9.9` + `v11.0` Rust, VUV v2, Agentic Harness & Interop spokes).
-pub const REL_SPOKE_HELDOUT_SUITES: [(&str, &str); 10] = [
+pub const REL_SPOKE_HELDOUT_SUITES: [(&str, &str); 11] = [
     ("rust_bench", "mens/data/rust_bench/items.v1.jsonl"),
     (
         "agent_episodes",
@@ -56,6 +56,8 @@ pub const REL_SPOKE_HELDOUT_SUITES: [(&str, &str); 10] = [
         "mens/data/harness_suites/vox_native.v1.jsonl",
     ),
     ("vuv_v2_bench", "mens/data/vuv_v2_bench/items.v1.jsonl"),
+    // VUV generalization set (24 items, `vox mens eval-spoke --vuv-items`).
+    ("vuv_v2_heldout", "mens/data/vuv_v2_heldout/items.v1.jsonl"),
     (
         "vox_arch_rust_bench",
         "mens/data/vox_arch_rust_bench/items.v1.jsonl",
@@ -220,9 +222,10 @@ impl HeldoutFirewall {
             let path = repo_root.join(rel);
             let count = match suite {
                 "rust_bench" => fw.add_rust_bench_jsonl(suite, &path)?,
-                "vuv_v2_bench" | "vox_arch_rust_bench" | "polyglot_ui_interop_bench" => {
-                    fw.add_v11_bench_jsonl(suite, &path)?
-                }
+                "vuv_v2_bench"
+                | "vuv_v2_heldout"
+                | "vox_arch_rust_bench"
+                | "polyglot_ui_interop_bench" => fw.add_v11_bench_jsonl(suite, &path)?,
                 "agent_episodes" => fw.add_agent_episodes_jsonl(suite, &path)?,
                 "harness_skill_dispatch"
                 | "harness_patch_edit"
@@ -413,8 +416,9 @@ impl HeldoutFirewall {
         Ok(count)
     }
 
-    /// Index a `v11.0` frozen benchmark suite (`vuv_v2_bench`, `vox_arch_rust_bench`, `polyglot_ui_interop_bench`),
-    /// enforcing explicit `training_eligible: false` and `>= 60` rows (`SPOKE-02`).
+    /// Index a `v11.0` frozen benchmark suite (`vuv_v2_bench`, `vox_arch_rust_bench`, `polyglot_ui_interop_bench`)
+    /// or the `vuv_v2_heldout` generalization set, enforcing explicit `training_eligible: false`
+    /// and `>= 60` rows for the benches (`SPOKE-02`).
     pub fn add_v11_bench_jsonl(&mut self, suite: &str, path: &Path) -> anyhow::Result<usize> {
         let raw = vox_bounded_fs::read_utf8_path_capped(path)
             .with_context(|| format!("read v11 bench slice {}", path.display()))?;
@@ -452,7 +456,8 @@ impl HeldoutFirewall {
                 self.push_target(suite, &id, "answer", hidden, 5);
             }
         }
-        if count < 60 {
+        // `vuv_v2_heldout` is a 24-item generalization set, not a `>= 60` frozen bench.
+        if count < 60 && suite != "vuv_v2_heldout" {
             bail!(
                 "v11 bench suite `{suite}` at {} requires >= 60 items, got {count}",
                 path.display()
@@ -846,13 +851,14 @@ mod tests {
             .expect("workspace root");
         let fw = HeldoutFirewall::load_all_spoke_suites(repo_root)
             .expect("load all spoke held-out suites");
-        assert_eq!(fw.suite_item_counts.len(), 16);
+        assert_eq!(fw.suite_item_counts.len(), 17);
         assert!(
             fw.suite_item_counts["rust_bench"] >= 80,
             "expected >= 80 rust_bench items, got {}",
             fw.suite_item_counts["rust_bench"]
         );
         assert!(fw.suite_item_counts["vuv_v2_bench"] >= 60);
+        assert_eq!(fw.suite_item_counts["vuv_v2_heldout"], 24);
         assert!(fw.suite_item_counts["vox_arch_rust_bench"] >= 60);
         assert!(fw.suite_item_counts["polyglot_ui_interop_bench"] >= 60);
         assert_eq!(fw.suite_item_counts["agent_episodes"], 72);
@@ -918,6 +924,11 @@ mod tests {
                 "leak_vuv2",
                 "Author a `.vox` VUV v2 `WorkspaceShellView` component using `app_shell` on surface `arcane` with heading `Runtime Telemetry`, scroll region describing 'Active node diagnostics ready', and interactive button 'Refresh Node'.",
                 "vuv_v2_bench",
+            ),
+            (
+                "leak_vuv2_heldout",
+                "Repair a `link(to=\"/archive\")` that targets no declared route by pointing it at the declared `/history` route.",
+                "vuv_v2_heldout",
             ),
             (
                 "leak_arch",

@@ -757,6 +757,7 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                 seed,
                 endpoint,
                 endpoint_model,
+                vuv_items,
             } => crate::commands::mens::eval_spoke::run_eval_spoke_cli(
                 crate::commands::mens::eval_spoke::EvalSpokeArgs {
                     spoke,
@@ -770,6 +771,7 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                     seed,
                     endpoint,
                     endpoint_model,
+                    vuv_items,
                 },
             ),
 

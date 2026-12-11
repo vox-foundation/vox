@@ -64,6 +64,11 @@ pub enum PopuliMensTail {
         /// Model ID to send when `--endpoint` is set.
         #[arg(long)]
         endpoint_model: Option<String>,
+        /// `vuv_v2_bench` items file to score instead of `mens/data/vuv_v2_bench/items.v1.jsonl`
+        /// (e.g. the held-out `mens/data/vuv_v2_heldout/items.v1.jsonl`). Without `--out`, the
+        /// report is `suite_report.vuv_v2_bench.<dir>.<stem>.json`, never the bench's own.
+        #[arg(long)]
+        vuv_items: Option<PathBuf>,
     },
 
     /// Capture a base-model BFCL baseline so the beat-base eval gate has a real

@@ -193,7 +193,7 @@ pub(crate) struct ParsedCandidate {
     pub approx_tokens: usize,
 }
 
-/// Format the user prompt identically to `eval_spoke::format_rust_bench_chatml` and `rust_v98_exec`.
+/// Format the user prompt identically to `eval_spoke::format_rust_bench_user` and `rust_v98_exec`.
 #[must_use]
 pub(crate) fn format_task_user_prompt(prompt: &str, signature: &str) -> String {
     format!(

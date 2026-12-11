@@ -219,7 +219,36 @@ pub fn build_openai_chat_request(
         .unwrap_or(0.0);
     let seed = req_val.get("seed").and_then(Value::as_u64);
 
-    let parsed = parse_chatml_prompt(prompt);
+    // A full ChatML prompt (the harness suites' `format_episode_chatml`) is split back
+    // into messages, and the server re-applies its own chat template, so earlier turns'
+    // think blocks may not render exactly as training fused them. Accepted: endpoint
+    // runs of harness suites are approximate; the local engine runs them verbatim.
+    let mut parsed = parse_chatml_prompt(prompt);
+    // The local engine wraps a bare prompt for its lane (`assemble_prompt_with_switch`):
+    // codegen, the default, answers after an empty think block, so do not think here.
+    if !prompt.starts_with("<|im_start|>")
+        && req_val
+            .get("lane")
+            .and_then(Value::as_str)
+            .is_none_or(|l| l == "codegen")
+    {
+        parsed.disable_thinking = true;
+    }
+    // A bare prompt carries its system turn in `system`, as the local engine reads it.
+    if let Some(system) = req_val
+        .get("system")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        && parsed.messages.first().is_none_or(|m| m.role != "system")
+    {
+        parsed.messages.insert(
+            0,
+            OpenAiChatMessage {
+                role: "system".to_string(),
+                content: system.to_string(),
+            },
+        );
+    }
     let mut body = json!({
         "model": endpoint_model,
         "messages": parsed.messages,
@@ -341,6 +370,21 @@ mod tests {
         assert_eq!(parsed.messages[0].role, "system");
         assert_eq!(parsed.messages[1].content, "Hi");
         assert!(parsed.disable_thinking);
+    }
+
+    #[test]
+    fn build_request_keeps_the_request_system_prompt() {
+        let req = json!({ "prompt": "Write it.", "system": "Be terse." }).to_string();
+        let body = build_openai_chat_request(&req, "m", None).unwrap();
+        assert_eq!(body["messages"][0]["role"], "system");
+        assert_eq!(body["messages"][0]["content"], "Be terse.");
+        assert_eq!(body["messages"][1]["content"], "Write it.");
+        // The local engine answers a bare prompt on the codegen lane after an empty
+        // think block, so the endpoint must not think either.
+        assert_eq!(body["chat_template_kwargs"]["enable_thinking"], false);
+        let agent = json!({ "prompt": "Write it.", "lane": "agent" }).to_string();
+        let body = build_openai_chat_request(&agent, "m", None).unwrap();
+        assert!(body.get("chat_template_kwargs").is_none(), "{body}");
     }
 
     #[test]

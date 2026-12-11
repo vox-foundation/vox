@@ -1,5 +1,5 @@
 //! Phase 607 (`SPOKE-03`, `SPOKE-04`): Compiler/oracle-verified `v11.0` spoke corpora builders,
-//! `16`-suite `HeldoutFirewall` zero-leak validator, and exact McNemar paired `p < 0.05` gate evaluator.
+//! `17`-suite `HeldoutFirewall` zero-leak validator, and exact McNemar paired `p < 0.05` gate evaluator.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -1179,15 +1179,15 @@ fn atomic_write_utf8(path: &Path, content: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Build, oracle-verify, and `16`-suite decontaminate all 3 `v11.0` training corpora in memory
+/// Build, oracle-verify, and `17`-suite decontaminate all 3 `v11.0` training corpora in memory
 /// without modifying tracked repository files.
 pub fn build_and_verify_v11_spoke_corpora_readonly(
     repo_root: &Path,
 ) -> anyhow::Result<Vec<(String, String, Vec<V11SpokeCorpusRow>)>> {
     let fw = HeldoutFirewall::load_all_spoke_suites(repo_root)?;
-    if fw.suite_item_counts.len() != 16 {
+    if fw.suite_item_counts.len() != 17 {
         bail!(
-            "expected all 16 frozen HeldoutFirewall suites before building v11 corpora, got {}",
+            "expected all 17 HeldoutFirewall suites before building v11 corpora, got {}",
             fw.suite_item_counts.len()
         );
     }
@@ -1220,7 +1220,7 @@ pub fn build_and_verify_v11_spoke_corpora_readonly(
     ])
 }
 
-/// Build, oracle-verify, `16`-suite decontaminate, and atomically materialize all 3 `v11.0`
+/// Build, oracle-verify, `17`-suite decontaminate, and atomically materialize all 3 `v11.0`
 /// training corpora under `mens/data/mix_sources/`.
 pub fn write_and_verify_v11_spoke_corpora(
     repo_root: &Path,
@@ -1251,12 +1251,12 @@ mod tests {
     }
 
     #[test]
-    fn v11_spoke_corpora_pass_oracles_and_zero_leak_across_all_16_suites_readonly() {
+    fn v11_spoke_corpora_pass_oracles_and_zero_leak_across_all_17_suites_readonly() {
         let root = repo_root();
         HeldoutFirewall::verify_frozen_digests(&root)
             .expect("frozen heldout digests must match heldout-digests.v1.json");
         let built = build_and_verify_v11_spoke_corpora_readonly(&root)
-            .expect("v11 corpora must pass all oracles and 16-suite firewall");
+            .expect("v11 corpora must pass all oracles and 17-suite firewall");
         assert_eq!(built.len(), 3);
         for (spoke, rel, rows) in &built {
             assert!(
