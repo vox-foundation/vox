@@ -129,6 +129,8 @@ jobs:
         run: |
           pnpm --dir crates/vox-gui/ui install --frozen-lockfile
           pnpm --dir crates/vox-gui/ui exec playwright install chromium --with-deps
+          # Dev profile: the LTO `ci` profile build alone (~26 min) would not fit the
+          # job's 30-min cap. The script falls back to target/debug/vox.
           cargo build -p vox-cli
           ./target/debug/vox run scripts/docs/refresh-axis-tour.vox -- --if-needed
 

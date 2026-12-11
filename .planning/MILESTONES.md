@@ -212,6 +212,24 @@
 
 ---
 
+## v7.0 Native GSD Suite Integration — Skills, Orchestrator, Stored Documents, Axis GUI & MENS Pipeline (Closed: 2026-12-11)
+
+**Phases completed:** 6 phases (`Phases 407–412`), 12/13 requirements validated, 1 partial. Closed through a requirement-by-requirement code audit on `origin/main`, because no per-phase plan or summary artifacts were kept. The remaining test gaps were closed in PR #784.
+**Archive:** [`v7.0-ROADMAP.md`](milestones/v7.0-ROADMAP.md) | [`v7.0-REQUIREMENTS.md`](milestones/v7.0-REQUIREMENTS.md)
+**Closeout type:** override (no phase VERIFICATION artifacts)
+
+**Key accomplishments:**
+
+- **GSD skill suite replaces procedural superpowers (`Phase 407`):** Bundled 30 MIT-licensed `gsd-*` skills with `SOURCES.toml`/`NOTICE` provenance and `sync-gsd-skills.vox`. Of the obra skills, only `brainstorming` is kept.
+- **Stored GSD documents and native orchestrator engine (`Phases 408–409`):** L0 `vox-orchestrator-types::gsd`, the `gsd_*` `VoxDb` tables with CAS-backed bodies, and the `planning::gsd` parser/lifecycle/wave scheduler behind `GSD_FRAMEWORK_PROMPT`.
+- **CLI, MCP, GUI and MENS surfaces (`Phases 410–412`):** `vox gsd` / `vox plan`, 11 typed `vox_gsd_*` MCP tools, `GsdStudioView` with `/gsd*` slash routing, and `extract_gsd` corpus extraction with `spoke_roundtrip` cases.
+
+### Known Gaps
+
+- `GSD-MENS-02` (partial): `mens/config/mix-agents.yaml` drops GSD rows on a fresh clone; the harness mix falls back to a live `extract_gsd` run.
+
+---
+
 ## v7.1 Public Release Readiness, Zero-Red Gate Convergence & Codebase Hygiene (Shipped: 2026-11-13)
 
 **Phases completed:** 6 phases (`Phases 413–418`), 6 plans, 24/24 requirements verified (`100%`)
