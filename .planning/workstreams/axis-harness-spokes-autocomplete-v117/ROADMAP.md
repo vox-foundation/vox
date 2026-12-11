@@ -44,7 +44,17 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. The policy linter rejects fixtures with a 0.0 floor, a floor below base, `max_mcnemar_p >= 1`, and a policy committed after a receipt it judges. It passes on the committed v2 policy.
   4. Frozen base baselines live in `contracts/mens/frozen-baselines/` (D-2). Changing any one hash-bound input (policy, suites, adapter, base, decode settings, scorer commit) turns the receipt into `needs_re_gate`. `vox mens gate-status` lists every spoke cell's verdict and staleness on a machine with no GPU. `vox mens serve`, the plugin catalog and Axis each flag an adapter whose receipt is stale or failing.
   5. The five v99 harness adapters (0.8B, 2B, 4B, 9B, 27B) have receipts from one recorded batch run with HF sync off. A postmortem generated from those receipts gives each size's verdict with gains/losses and exact p-values recomputed from the item files (cross-check: 4B 31/13 gives p = 0.0096; 27B `harness_combined` 20/30 is not significant; the 27B `agent_episodes` drop is reported separately).
-**Plans**: TBD
+**Plans:** 8 plans
+
+Plans:
+- [ ] 662-01-PLAN.md — Tracer: pre-register the v2 harness policy, freeze the 4B base, re-gate 4B via `eval-gate --spoke harness`, tri-state receipt, minimal `gate-status` (wave 1)
+- [ ] 662-02-PLAN.md — Tri-state `GateState::Inconclusive` and bound-input staleness (`gate_state_bound`), hub-card state (wave 1)
+- [ ] 662-03-PLAN.md — Full verdict precedence (McNemar + power, guard NI, Holm), oracle and null-control tests, policy linter (wave 2)
+- [ ] 662-04-PLAN.md — Freeze remaining four sizes, fail-closed resolver (no heuristics), shared gate flag reader under `mens` (wave 2)
+- [ ] 662-05-PLAN.md — One resolver in eval-gate, delete per-size YAMLs/table/probe, hash-bound honest receipts, schemas, 27B FAIL (wave 3)
+- [ ] 662-06-PLAN.md — Full `gate-status`, serve warning, MensCatalog `gate_warning`, gated condense registration (wave 3)
+- [ ] 662-07-PLAN.md — Axis `GateBadge` with Playwright stepper over four states (wave 4)
+- [ ] 662-08-PLAN.md — Recorded five-size re-gate batch, reproduction tests, receipt-generated postmortem (wave 4)
 **Research**:
 - Run Spike S3 first: put the v99 item files through the new gate, no retraining, `--no-hf-sync`. It is the milestone's headline answer and becomes the GATE-08 evidence.
 - Cross-check exact power and NI results against an independent oracle.
