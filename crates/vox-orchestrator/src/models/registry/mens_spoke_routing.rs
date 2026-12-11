@@ -1,5 +1,19 @@
 use super::*;
 
+/// Why `run_dir`'s gate does not allow registration, or `None` when it passed.
+fn gate_refusal(run_dir: &std::path::Path, root: Option<&std::path::Path>) -> Option<String> {
+    #[cfg(feature = "runtime")]
+    return {
+        let flag = crate::catalog::gate_flag(run_dir, root);
+        (flag.state != "passed").then(|| format!("gate is {} ({})", flag.state, flag.reason))
+    };
+    #[cfg(not(feature = "runtime"))]
+    return {
+        let _ = (run_dir, root);
+        Some("gate reader not built in".to_string())
+    };
+}
+
 impl ModelRegistry {
     /// Legacy hook retained as a production no-op (`LADDER-02`, D-06): phantom local checkpoints
     /// are never unconditionally seeded into [`ModelRegistry`]; only real `ServeablePassed`
@@ -307,14 +321,40 @@ impl ModelRegistry {
         Self::score_conversational_turn_across_spokes(prompt, None).0
     }
 
-    /// Register a gate-passing MENS `harness` adapter as a `context_condense` candidate in
-    /// `models::select` (`HARN-09`).
+    /// Register a MENS `harness` adapter as a `context_condense` candidate in `models::select`
+    /// (`HARN-09`). The gate is read from `run_dir` here, never taken from the caller: anything but
+    /// a `passed` gate is refused and the registry is left untouched.
     pub fn register_harness_condense_candidate(
         &mut self,
         model_id: &str,
+        run_dir: &std::path::Path,
         condense_pass_rate: f64,
         latency_p50_ms: u32,
-    ) {
+    ) -> Result<(), String> {
+        #[cfg(feature = "runtime")]
+        let root = crate::catalog::workspace_root_for(run_dir);
+        #[cfg(not(feature = "runtime"))]
+        let root: Option<std::path::PathBuf> = None;
+        self.register_harness_condense_candidate_in(
+            model_id,
+            run_dir,
+            root.as_deref(),
+            condense_pass_rate,
+            latency_p50_ms,
+        )
+    }
+
+    pub(crate) fn register_harness_condense_candidate_in(
+        &mut self,
+        model_id: &str,
+        run_dir: &std::path::Path,
+        root: Option<&std::path::Path>,
+        condense_pass_rate: f64,
+        latency_p50_ms: u32,
+    ) -> Result<(), String> {
+        if let Some(why) = gate_refusal(run_dir, root) {
+            return Err(format!("refusing to register {model_id}: {why}"));
+        }
         let score = condense_pass_rate.clamp(0.0, 1.0);
         let id = model_id.to_string();
         let spec = ModelSpec {
@@ -394,6 +434,7 @@ impl ModelRegistry {
         self.arm_stats
             .insert(id, ((successes as u32).max(1), failures));
         self.apply_routing_reference();
+        Ok(())
     }
 
     /// Register multi-spoke adapter slots served by a single Apple Silicon `oMLX`
@@ -673,16 +714,63 @@ mod tests {
         assert_eq!(research_expert_reward_hook("rust"), None);
     }
 
+    use crate::catalog::gate_test_support::{
+        populate_workspace, stage_run, write_receipt, write_v98_receipt,
+    };
+
+    fn workspace() -> tempfile::TempDir {
+        let ws = tempfile::tempdir().unwrap();
+        populate_workspace(ws.path());
+        ws
+    }
+
     #[test]
     fn harness_condense_candidate_selected_for_context_condense_intent() {
+        let ws = workspace();
+        let run = stage_run(ws.path(), "v98-harness-4b");
+        write_receipt(&run, ws.path(), "pass");
         let mut reg = mens_only_registry();
-        reg.register_harness_condense_candidate("mens/v98-harness-4b", 0.701, 4384);
+        reg.register_harness_condense_candidate_in(
+            "mens/v98-harness-4b",
+            &run,
+            Some(ws.path()),
+            0.701,
+            4384,
+        )
+        .expect("a passed gate registers");
         let req = super::select::ModelSelectionRequest::from_intent(
             super::select::SelectionIntent::context_condense(),
         );
         let decision = super::select::decide(&req, &reg)
             .expect("expected a decision for context_condense intent");
         assert_eq!(decision.outcome.model_spec.id, "mens/v98-harness-4b");
+    }
+
+    #[test]
+    fn a_condense_candidate_needs_a_passed_gate_read_from_its_run_directory() {
+        let ws = workspace();
+        let failing = stage_run(ws.path(), "failing");
+        write_receipt(&failing, ws.path(), "fail");
+        let v98 = stage_run(ws.path(), "v98");
+        write_v98_receipt(&v98);
+        let unjudged = stage_run(ws.path(), "unjudged");
+        let inconclusive = stage_run(ws.path(), "inconclusive");
+        write_receipt(&inconclusive, ws.path(), "inconclusive");
+
+        let mut reg = mens_only_registry();
+        let before = reg.list_models().len();
+        for (run, state) in [
+            (&failing, "failed"),
+            (&v98, "needs_re_gate"),
+            (&unjudged, "unknown"),
+            (&inconclusive, "inconclusive"),
+        ] {
+            let err = reg
+                .register_harness_condense_candidate_in("mens/x", run, Some(ws.path()), 0.9, 100)
+                .unwrap_err();
+            assert!(err.contains(state), "{state}: {err}");
+        }
+        assert_eq!(reg.list_models().len(), before, "registry untouched");
     }
 
     #[test]
