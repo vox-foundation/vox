@@ -16,12 +16,12 @@
 
 # Roadmap: v7.0 — Deep GSD Suite Integration, Base Skills Supersession (`brainstorming` Retained), `VoxDb` Schema v98, Native Orchestrator Engine, Vox Axis GUI (`GsdStudioView`) & MENS Training Awareness (`Phases 407–412`)
 
-- [ ] **Phase 407: Base Skills Supersession & SSOT Documentation** (`GSD-SKILL-01..03`) — Retire 13 procedural `obra/superpowers` skills, retain `brainstorming`, ship 30 MIT-licensed `gsd-*` skills (`assets/skills/`, `crates/vox-skills/skills/gsd/`, `catalog.toml`, `SOURCES.toml`, `NOTICE`, `scripts/sync-gsd-skills.vox`), update `superpowers-ssot.md`, `gsd-integration-ssot-2026.md`, and `where-things-live.md`.
-- [ ] **Phase 408: GSD Domain Models & `VoxDb` Schema v98** (`GSD-DOC-01..02`) — Add `vox-orchestrator-types::gsd`, `gsd_milestones`/`gsd_phases`/`gsd_requirements`/`gsd_documents` DDL (`BASELINE_VERSION = 98`), policy digest sync, and CAS-backed `ops_gsd` CRUD.
-- [ ] **Phase 409: Native Orchestrator GSD Engine & Prompt Switch** (`GSD-ORCH-01..02`) — Build `vox-orchestrator::planning::gsd` parser/lifecycle/wave-to-`PlanNode` scheduler and replace `SUPERPOWERS_PROMPT` / `superpowers:*` with `GSD_FRAMEWORK_PROMPT` / `gsd-*`.
-- [ ] **Phase 410: CLI `vox gsd` & MCP `vox_gsd_*` Parity** (`GSD-MCP-01..02`) — Alias `vox plan` to `gsd`, expose workflow subcommands, register `vox_gsd_*` MCP tools in `catalog.v1.yaml`, and add `gsd_tools_e2e`.
-- [ ] **Phase 411: Vox Axis GUI (`GsdStudioView`), `/gsd-*` Routing & Playwright E2E** (`GSD-GUI-01..02`) — Promote `plan` to `gsd` (`live_backend`), add daemon-class Tauri IPC + `GsdStudioView`/`GsdDocumentsPane`, wire `/gsd` and `/gsd-*`, and add Vitest + Playwright `e2e/gsd-suite.spec.ts`.
-- [ ] **Phase 412: MENS Corpus Extraction & Training Pipeline** (`GSD-MENS-01..02`) — Add `extract_gsd` corpus extractor, `mix_prepare` / `tool_workflow_corpus` / `spoke_roundtrip` hooks, `vox corpus extract-gsd`, and `mens/config/` training mix updates.
+- [x] **Phase 407: Base Skills Supersession & SSOT Documentation** (`GSD-SKILL-01..03`) — Retire 13 procedural `obra/superpowers` skills, retain `brainstorming`, ship 30 MIT-licensed `gsd-*` skills (`assets/skills/`, `crates/vox-skills/skills/gsd/`, `catalog.toml`, `SOURCES.toml`, `NOTICE`, `scripts/sync-gsd-skills.vox`), update `superpowers-ssot.md`, `gsd-integration-ssot-2026.md`, and `where-things-live.md`.
+- [x] **Phase 408: GSD Domain Models & `VoxDb` Schema v98** (`GSD-DOC-01..02`) — Add `vox-orchestrator-types::gsd`, `gsd_milestones`/`gsd_phases`/`gsd_requirements`/`gsd_documents` DDL (`BASELINE_VERSION = 98`), policy digest sync, and CAS-backed `ops_gsd` CRUD.
+- [x] **Phase 409: Native Orchestrator GSD Engine & Prompt Switch** (`GSD-ORCH-01..02`) — Build `vox-orchestrator::planning::gsd` parser/lifecycle/wave-to-`PlanNode` scheduler and replace `SUPERPOWERS_PROMPT` / `superpowers:*` with `GSD_FRAMEWORK_PROMPT` / `gsd-*`.
+- [x] **Phase 410: CLI `vox gsd` & MCP `vox_gsd_*` Parity** (`GSD-MCP-01..02`) — Alias `vox plan` to `gsd`, expose workflow subcommands, register `vox_gsd_*` MCP tools in `catalog.v1.yaml`, and add `gsd_tools_e2e`.
+- [x] **Phase 411: Vox Axis GUI (`GsdStudioView`), `/gsd-*` Routing & Playwright E2E** (`GSD-GUI-01..02`) — Promote `plan` to `gsd` (`live_backend`), add daemon-class Tauri IPC + `GsdStudioView`/`GsdDocumentsPane`, wire `/gsd` and `/gsd-*`, and add Vitest + Playwright `e2e/gsd-suite.spec.ts`.
+- [x] **Phase 412: MENS Corpus Extraction & Training Pipeline** (`GSD-MENS-01..02`) — Add `extract_gsd` corpus extractor, `mix_prepare` / `tool_workflow_corpus` / `spoke_roundtrip` hooks, `vox corpus extract-gsd`, and `mens/config/` training mix updates.
 
 ---
 

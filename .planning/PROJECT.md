@@ -167,7 +167,9 @@ See Completed Milestone `v8.2` below.
 - **Phase 423 (`AXIS-SURFACES-01..04`):** Unify `<RomanSurfaceHeader>` & brass gauges on `TasksView`, `RunsView`, `NeedsYouSurface`, and `GsdStudioView`; strip raw emojis (`⚔`, `🌊`, `🔍`, `🏆`, `📌`, `🏛`, `🔬`, `😊`), `[Bracketed]` button labels, raw backticks (`Explorer`), duplicate headers (`BrowserView`, `Catalog`), dark header contrast (`Console`), and table/inspector collisions (`RepositoryView`, `ModelsView`, `MensTrainingView`).
 - **Phase 424 (`AXIS-CV-FLYWHEEL-01..04`):** Upgrade `audits.ts`, `cvFlywheel.ts`, and `cv-flywheel.spec.ts` with `chartPanelFillRatio`, `animationMotionDeltaPct`, `bracketedLabelCount`, `statusBarClippedSegmentCount`, `sidebarTruncatedLabelCount`, `900×600`/`1100×720`, and all-14-docks coverage; execute multi-pass `CV_STAGE=before` → `Pass 1` → `Pass 2+` convergence (`0` defects, `100%` green `tsc` + Vitest + `themeContract`).
 
-## Active Milestone: v7.0 — Native GSD Suite Integration (Skills, Orchestrator, Stored Documents, Axis GUI & MENS Pipeline) (`Phases 407–412`)
+## Completed Milestone: v7.0 — Native GSD Suite Integration (Skills, Orchestrator, Stored Documents, Axis GUI & MENS Pipeline) (`Phases 407–412`, `12/13` requirements, closed 2026-12-11)
+
+**Closed 2026-12-11** after a code-verified audit. Archive: [`milestones/v7.0-ROADMAP.md`](milestones/v7.0-ROADMAP.md). The parser test gap was closed in PR #784. Known gap: `GSD-MENS-02` (`mix-agents.yaml` GSD rows on a fresh clone).
 
 **Goal:** Supersede the legacy `superpowers` procedural skills (explicitly retaining `brainstorming`) with full, native Get Shit Done (GSD) suite automation across Vox base skills (`assets/skills/gsd-*`, `crates/vox-skills/skills/gsd`), `VoxDb` CAS-backed stored documents (`gsd_milestones`, `gsd_phases`, `gsd_requirements`, `gsd_documents`), `vox-orchestrator::planning::gsd` wave DAG scheduling & `GSD_FRAMEWORK_PROMPT`, `vox gsd` / `vox_gsd_*` CLI & MCP automation, Vox Axis GUI (`GsdStudioView` + `/gsd-new-milestone` slash routing), and MENS training pipeline awareness (`extract_gsd`, `spoke_roundtrip`, `system_prompt.txt`, mix configs).
 
@@ -179,7 +181,13 @@ See Completed Milestone `v8.2` below.
 - **Phase 411 (`GSD-GUI-01..02`):** Ship `view_key: gsd` (`GsdStudioView`, `commands/gsd.rs`, `/gsd` & `/gsd-new-milestone` slash routing) verified end-to-end with Vitest guards & Playwright E2E (`gsd-suite.spec.ts`).
 - **Phase 412 (`GSD-MENS-01..02`):** Ship `vox-corpus::corpus::extract_gsd`, `vox corpus extract-gsd`, `spoke_roundtrip` GSD cases, `system_prompt.txt`, and updated MENS mix configs.
 
-## Active Milestone: v7.1 — Public Release Readiness, Zero-Red Gate Convergence & Codebase Hygiene (`Phases 413–418`)
+## Completed Milestone: v7.1 — Public Release Readiness, Zero-Red Gate Convergence & Codebase Hygiene (`Phases 413–418`, `24/24` requirements, shipped 2026-11-13)
+
+**Shipped 2026-11-13** (see `MILESTONES.md`); this heading was left as "Active" until 2026-12-11. Two of its claims had regressed by then:
+- `ignored-test-age --mode enforce` showed 3 violations, fixed in PR #784.
+- `crate-edges` and `fan-in-budget` were red from #779's new edges; the owner approved them in PR #785.
+
+Still open, and outside this milestone: the nightly-only workflow failures tracked in issues #583, #585, #731, #732, #737, #747 and #750, plus the open Dependabot PRs.
 
 **Goal:** Restore 100% green local/pre-push CI gate verification (`vox ci pre-push`, `vox-arch-check`, `vox ci crate-edges`, `vox ci ssot-drift`, `vox ci secret-env-guard`, `vox ci cross-repo-parity`), purge stray root/salvage/CWD clutter, reconcile 4-repo federation reality across `.vox/repositories.yaml` and disk, burn down `toestub` (`911` errors → `0` non-god-object errors) and `vox-drift-check` (`35` → `0` warnings), close both open `WINDOWS.md` test deviations + classify all `129` `#[ignore]` tests, and refresh `RELEASE_NOTES.md`, `CHANGELOG.md`, and `CONTRIBUTING.md` for public inspection.
 
