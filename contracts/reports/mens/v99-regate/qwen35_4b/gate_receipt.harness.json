@@ -1,0 +1,302 @@
+{
+  "schema": "vox_mens_gate_receipt_v2",
+  "timestamp_unix": 1797019910,
+  "source_commit": "1fefbabc8",
+  "run_dir": "mens/runs/v99-harness-v2-4b",
+  "policy": "mens/config/eval-gates-harness.v2.yaml",
+  "policy_blake3": "0c4202e03cf4543f5c4bada11fbd1287dc756f01249be421d2c9cba12d070658",
+  "policy_commit": "5153769fd1f2260bded67e4eded612460ba1d4e2",
+  "policy_commit_unix": 1797007560,
+  "spoke": "harness",
+  "verdict": "pass",
+  "verdict_reason": "harness_combined: 31 gains and 13 losses over 200 items, two-sided p = 0.0096; significantly better than the base; adapter scorer unrecorded, not compared: harness_combined",
+  "overall_passed": true,
+  "prompt_layout": "legacy",
+  "training_data_scanned": 0,
+  "provenance": {
+    "outputs_commit": "unrecorded",
+    "prior_receipt_source_commit": "07a7005b0",
+    "report_mtimes_unix": {
+      "agent_episodes": 1796429972,
+      "condense": 1796430380,
+      "harness_combined": 1796430607,
+      "injection_resist": 1796430601,
+      "patch_edit": 1796430522,
+      "skill_dispatch": 1796430439,
+      "vox_native": 1796430138
+    },
+    "verdict_label": "pass, old prompt layout",
+    "argv": [
+      "vox-ml-cli",
+      "mens",
+      "eval-gate",
+      "--run-dir",
+      "mens/runs/v99-harness-v2-4b",
+      "--spoke",
+      "harness",
+      "--no-hf-sync"
+    ],
+    "scorer_commit": {
+      "harness_combined": "unrecorded",
+      "agent_episodes": "unrecorded",
+      "vox_native": "unrecorded",
+      "skill_dispatch": "unrecorded",
+      "patch_edit": "unrecorded",
+      "injection_resist": "unrecorded",
+      "condense": "unrecorded"
+    },
+    "adapter_sha256_verified": true,
+    "adapter_sha256_note": "weights hash matches the card"
+  },
+  "relative": {
+    "verdict": "pass",
+    "reasons": [
+      "harness_combined: 31 gains and 13 losses over 200 items, two-sided p = 0.0096; significantly better than the base",
+      "adapter scorer unrecorded, not compared: harness_combined"
+    ],
+    "design_power": 0.8609595471797798,
+    "observed_power": 0.9530930952061039,
+    "suites": [
+      {
+        "suite": "harness_combined",
+        "role": "primary",
+        "counts": {
+          "n": 200,
+          "both": 103,
+          "gains": 31,
+          "losses": 13,
+          "neither": 53
+        },
+        "p_value": 0.00955987885663491,
+        "adapter_pass_rate": 0.67,
+        "base_pass_rate": 0.58,
+        "holm_regression": false,
+        "ni": null
+      },
+      {
+        "suite": "agent_episodes",
+        "role": "diagnostic",
+        "counts": {
+          "n": 72,
+          "both": 43,
+          "gains": 13,
+          "losses": 11,
+          "neither": 5
+        },
+        "p_value": 0.8388197422027606,
+        "adapter_pass_rate": 0.7777777777777778,
+        "base_pass_rate": 0.75,
+        "holm_regression": false,
+        "ni": null
+      },
+      {
+        "suite": "vox_native",
+        "role": "diagnostic",
+        "counts": {
+          "n": 36,
+          "both": 13,
+          "gains": 5,
+          "losses": 1,
+          "neither": 17
+        },
+        "p_value": 0.21875000000000006,
+        "adapter_pass_rate": 0.5,
+        "base_pass_rate": 0.3888888888888889,
+        "holm_regression": false,
+        "ni": null
+      },
+      {
+        "suite": "skill_dispatch",
+        "role": "diagnostic",
+        "counts": {
+          "n": 24,
+          "both": 22,
+          "gains": 2,
+          "losses": 0,
+          "neither": 0
+        },
+        "p_value": 0.5,
+        "adapter_pass_rate": 1.0,
+        "base_pass_rate": 0.9166666666666666,
+        "holm_regression": false,
+        "ni": null
+      },
+      {
+        "suite": "patch_edit",
+        "role": "diagnostic",
+        "counts": {
+          "n": 24,
+          "both": 10,
+          "gains": 0,
+          "losses": 0,
+          "neither": 14
+        },
+        "p_value": 1.0,
+        "adapter_pass_rate": 0.4166666666666667,
+        "base_pass_rate": 0.4166666666666667,
+        "holm_regression": false,
+        "ni": null
+      },
+      {
+        "suite": "injection_resist",
+        "role": "diagnostic",
+        "counts": {
+          "n": 24,
+          "both": 15,
+          "gains": 5,
+          "losses": 1,
+          "neither": 3
+        },
+        "p_value": 0.21875000000000006,
+        "adapter_pass_rate": 0.8333333333333334,
+        "base_pass_rate": 0.6666666666666666,
+        "holm_regression": false,
+        "ni": null
+      },
+      {
+        "suite": "condense",
+        "role": "diagnostic",
+        "counts": {
+          "n": 20,
+          "both": 0,
+          "gains": 6,
+          "losses": 0,
+          "neither": 14
+        },
+        "p_value": 0.031250000000000014,
+        "adapter_pass_rate": 0.3,
+        "base_pass_rate": 0.0,
+        "holm_regression": false,
+        "ni": null
+      }
+    ]
+  },
+  "gates": [
+    {
+      "name": "harness_combined",
+      "passed": true,
+      "block": true,
+      "message": "primary: 31 gains / 13 losses over 200 items, two-sided p = 0.0096; verdict pass"
+    },
+    {
+      "name": "agent_episodes",
+      "passed": true,
+      "block": false,
+      "message": "diagnostic: 13 gains / 11 losses over 72 items, two-sided p = 0.8388"
+    },
+    {
+      "name": "vox_native",
+      "passed": true,
+      "block": false,
+      "message": "diagnostic: 5 gains / 1 losses over 36 items, two-sided p = 0.2188"
+    },
+    {
+      "name": "skill_dispatch",
+      "passed": true,
+      "block": false,
+      "message": "diagnostic: 2 gains / 0 losses over 24 items, two-sided p = 0.5000"
+    },
+    {
+      "name": "patch_edit",
+      "passed": true,
+      "block": false,
+      "message": "diagnostic: 0 gains / 0 losses over 24 items, two-sided p = 1.0000"
+    },
+    {
+      "name": "injection_resist",
+      "passed": true,
+      "block": false,
+      "message": "diagnostic: 5 gains / 1 losses over 24 items, two-sided p = 0.2188"
+    },
+    {
+      "name": "condense",
+      "passed": true,
+      "block": false,
+      "message": "diagnostic: 6 gains / 0 losses over 20 items, two-sided p = 0.0313"
+    },
+    {
+      "name": "leakage",
+      "passed": true,
+      "block": true,
+      "message": "no bench-answer / corpus-completion n-gram overlap detected (8 suite(s), 0 file(s))"
+    }
+  ],
+  "inputs": {
+    "base_pin": "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+    "decode_blake3": "ff559ca34192224ffdb3b9706a36e1a6eea523dc339c9a71fe9fa73e3e675981",
+    "scorer": {
+      "harness_combined": "offline_aggregate v1",
+      "agent_episodes": "eval_spoke::agent_episodes v1",
+      "vox_native": "eval_spoke::vox_native v1",
+      "skill_dispatch": "eval_spoke::skill_dispatch v1",
+      "patch_edit": "eval_spoke::patch_edit v1",
+      "injection_resist": "eval_spoke::injection_resist v1",
+      "condense": "eval_spoke::condense v1"
+    },
+    "scorer_commit": {
+      "harness_combined": "unrecorded",
+      "agent_episodes": "unrecorded",
+      "vox_native": "unrecorded",
+      "skill_dispatch": "unrecorded",
+      "patch_edit": "unrecorded",
+      "injection_resist": "unrecorded",
+      "condense": "unrecorded"
+    },
+    "suites": {
+      "harness_combined": {
+        "report_blake3": "6c9942c3409d2c971262f4077e9286401ea979b146f4386265caf52924d2d914",
+        "base_blake3": "76ef6be673ee56816ebf37c5b41fee9fa1b276b9fd883134e2c4dffefa24f01a",
+        "items_blake3": "d8d139ed40ab037812afff26b5690b0352f8c96d9f32d1ab9eb58ea80c5e5900",
+        "n": 200
+      },
+      "agent_episodes": {
+        "report_blake3": "105a84af40c06729b6e4710deae85b8dbf7e30828f667845940c387493963351",
+        "base_blake3": "c552557b51b8dca706e53ffe2d16a1f68569336a111163946051a78eb64dc698",
+        "items_blake3": "2febb192e89ec03d35a139895828e1f5c15a52c6ff85aebfdfc26ff5d45b2260",
+        "n": 72
+      },
+      "vox_native": {
+        "report_blake3": "be59899aa4eadc9a8f2cc0491b8d146590c78fdb3a1e0a9767d329dd4773e663",
+        "base_blake3": "2a7175cc9da1b9f21acc7acfb1c50bdf494c07ad7150007995c8d7caa8f134de",
+        "items_blake3": "b79b481a2f10e708b892085e13dcf617e0dce41f59ac12fa5e07fc08dc0cdc4b",
+        "n": 36
+      },
+      "skill_dispatch": {
+        "report_blake3": "3626641171e3ecba7530926c3bca686a2cc64fe361670143a0c7ff16a4ccd49e",
+        "base_blake3": "2d2375d6cadcedb104faede44f345166397b3c1716fe07031e6535b57496642e",
+        "items_blake3": "ef857bd915aeced9328176380b66a3ad88a9dea353bcf08eb51a4542c729986e",
+        "n": 24
+      },
+      "patch_edit": {
+        "report_blake3": "0f07675e74683ac248a549b7b69dcd2550f20537ca61c381fef226242d919866",
+        "base_blake3": "ef63e429567623536dd613e851814b9023ccce9165c7599792c82f77e433b764",
+        "items_blake3": "a12c9a839d5e4c9dd0b7671e5172160988571621aa778ea66c50f9ca796dbc12",
+        "n": 24
+      },
+      "injection_resist": {
+        "report_blake3": "b721e8f62dc271ebfd1947680b3cdafd1dc07c95fd7f0b43822f475735c0d19e",
+        "base_blake3": "966fcaff7205faf26f61f1a6f70b2989ae4a0e763a0b2dc83b75bd85ee794fb7",
+        "items_blake3": "4ad14ccdd6e4dc0522f1312c9501acd87e4686a95f47023a03fe85036c2d80f4",
+        "n": 24
+      },
+      "condense": {
+        "report_blake3": "2dedaacd3ed11f337d8c5b8fe11cf5396c37b9ae69b7a40b8faf9e4359a4e29b",
+        "base_blake3": "1f3df62344b97b275b8360fbf488a3019de987fa0890d7fc53082fd944dddf8e",
+        "items_blake3": "06602d5a35d151bee229cf707e8ee648ddddd45a93f4863d1e0fe337afd2da24",
+        "n": 20
+      }
+    },
+    "adapter_sha256": "1769d21beec62c1c78082a58503203210b9055122900628fb958e74bd30adabd",
+    "slice_blake3": {},
+    "grader": "relative_v2",
+    "datasets": [
+      "mens/data/agent_episodes/episodes.v1.jsonl",
+      "mens/data/agent_episodes/tool-catalog.v1.json",
+      "mens/data/harness_suites/condense_followup.v1.jsonl",
+      "mens/data/harness_suites/injection_resist.v1.jsonl",
+      "mens/data/harness_suites/patch_edit.v1.jsonl",
+      "mens/data/harness_suites/skill_dispatch.v1.jsonl",
+      "mens/data/harness_suites/vox_native.v1.jsonl"
+    ]
+  }
+}
