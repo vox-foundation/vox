@@ -20,6 +20,7 @@ import {
 import { CommandCardsView, SurfaceCard } from '../CommandCardsView';
 import { MensCorpusStudioPanel } from './MensCorpusStudioPanel';
 import { MensServePanel } from './MensServePanel';
+import { GateBadge } from './GateBadge';
 import { BentoScrollRegion } from '../../ui/BentoGrid';
 import { Glass } from '../../ui/Glass';
 import { Icon } from '../../ui/Icons';
@@ -663,6 +664,7 @@ function MensRunReportsPanel({
           ariaLabel="MENS run reports and spoke scorecards"
           className="max-h-80 space-y-1.5 pr-1 font-mono text-[11px]"
         >
+          <GateBadge reports={reports} />
           {reports.gate_receipt ? (
             (() => {
               const tone = gateTone(reports.gate_receipt);

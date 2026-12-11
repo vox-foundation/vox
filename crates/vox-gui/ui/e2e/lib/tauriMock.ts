@@ -2114,6 +2114,7 @@ export function installTauriMock(viewKey: string): void {
                 { name: 'organic_compilation_pass_rate', passed: true, message: '1.00 >= 1.00' },
               ],
             },
+            gate_flag: { state: 'passed', spoke: 'harness', reason: '' },
             collateral_damage: {
               status: 'pass',
               failed_on: null,
