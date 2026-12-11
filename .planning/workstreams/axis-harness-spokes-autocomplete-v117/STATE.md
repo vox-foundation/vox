@@ -2,15 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v11.7
 milestone_name: "Axis Harness: Honest Spoke Gates, Local-First Prediction & Any-Environment Spokes"
+current_phase: 662
+current_phase_name: Honest Relative Gate & v99 Harness Re-Gate
 status: executing
-last_updated: "2026-12-11T11:00:00.000Z"
+stopped_at: Completed 662-04-PLAN.md
+last_updated: "2026-12-11T18:41:37.744Z"
 last_activity: 2026-12-11
+last_activity_desc: "662-03 done: full verdict precedence, null control and policy linter"
+state_head: babc15226f6613fa267d60117720ff95ef216ea1
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 8
-  completed_plans: 3
-  percent: 0
+  completed_plans: 4
 ---
 
 # Project State
@@ -26,8 +30,8 @@ Workstream: `axis-harness-spokes-autocomplete-v117` (`.planning/workstreams/axis
 ## Current Position
 
 Phase: 662 of 662-669 (Honest Relative Gate & v99 Harness Re-Gate)
-Plan: 3 of 8 in current phase
-Status: Executing
+Plan: 4 of 8 in current phase
+Status: Ready to execute
 Last activity: 2026-12-11 — 662-03 done: full verdict precedence, null control and policy linter
 
 Progress: [░░░░░░░░░░] 0%
@@ -46,6 +50,11 @@ Progress: [░░░░░░░░░░] 0%
 | - | - | - | - |
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 662 P04 | 70min | 3 tasks | 45 files |
 
 ## Accumulated Context
 
@@ -64,6 +73,8 @@ Recent decisions affecting current work:
 - [662-03]: A suite whose prompt layout, decode or scorer differs is left unpaired (INCONCLUSIVE, never FAIL); an unpaired side suite counts as p = 1 in the Holm family.
 - [662-03]: `lint_receipt` needs `policy_commit` and `policy_commit_unix` (plan 05 must write them); nothing calls `gate_state_bound` or `lint_policy_value` in production yet (plans 04 and 05).
 - [Research]: Intent is `SelectionIntent::chat_predict()`; `ide_autocomplete()` stays reserved for deferred editor FIM. No new crates; do not grow `select.rs`, `check_run.rs`, `eval_spoke.rs`, `Loquela.tsx`, `MensTrainingView.tsx`.
+- [Phase 662]: 662-04: base pin from card cross-checked with training_manifest; spoke with no eval_gate is not gated; empty legacy bound is {}
+- [Phase 662]: 662-04: gate_policy, frozen_baselines, gate_flag moved under the mens feature (mens gains dep:vox-eval); no new crate edge
 
 ### Pending Todos
 
@@ -88,6 +99,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-11
-Stopped at: Completed 662-03-PLAN.md
+Last session: 2026-12-11T18:41:37.700Z
+Stopped at: Completed 662-04-PLAN.md
 Resume file: None

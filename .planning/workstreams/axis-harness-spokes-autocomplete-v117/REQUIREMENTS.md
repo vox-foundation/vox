@@ -9,12 +9,12 @@
 
 ### Gate honesty (no training)
 
-- [ ] **GATE-01**: Each spoke's gate policy resolves from `mens/config/domain-profiles.yaml` plus the adapter's recorded base pin only; a missing base pin fails closed, and the per-size YAMLs, `TRAINED_SPOKE_POLICIES` and path heuristics are gone.
+- [x] **GATE-01**: Each spoke's gate policy resolves from `mens/config/domain-profiles.yaml` plus the adapter's recorded base pin only; a missing base pin fails closed, and the per-size YAMLs, `TRAINED_SPOKE_POLICIES` and path heuristics are gone.
 - [ ] **GATE-02**: The gate judges the adapter against its frozen base on the same items: paired exact McNemar on the primary suite, non-inferiority (`paired_ni`, margin in the policy) on guard suites, and Holm-corrected regression screens on small diagnostic suites.
 - [ ] **GATE-03**: The verdict is PASS, FAIL or INCONCLUSIVE, printed with the exact power to detect the pre-registered effect; low power yields INCONCLUSIVE, never PASS.
 - [ ] **GATE-04**: A policy linter rejects floors of 0.0, floors below base, disabled tests (`max_mcnemar_p >= 1`), and any policy committed after a receipt it judges.
-- [ ] **GATE-05**: Frozen base baselines are tracked in `contracts/mens/frozen-baselines/` (decision D-2), and every receipt hash-binds policy, suites, adapter, base, decode settings and scorer commit; any mismatch marks the receipt `needs_re_gate`.
-- [ ] **GATE-06**: `vox mens gate-status [--write]` reports every spoke cell's verdict and staleness without a GPU, and serve, the plugin catalog and the Axis GUI flag adapters whose receipt is stale or failing.
+- [x] **GATE-05**: Frozen base baselines are tracked in `contracts/mens/frozen-baselines/` (decision D-2), and every receipt hash-binds policy, suites, adapter, base, decode settings and scorer commit; any mismatch marks the receipt `needs_re_gate`.
+- [x] **GATE-06**: `vox mens gate-status [--write]` reports every spoke cell's verdict and staleness without a GPU, and serve, the plugin catalog and the Axis GUI flag adapters whose receipt is stale or failing.
 - [ ] **GATE-07**: A base-vs-base null control returns no difference, proving the gate does not fire on identical models.
 - [ ] **GATE-08**: The five v99 harness adapters (0.8B, 2B, 4B, 9B, 27B) are re-gated in one recorded batch under the new gate with HF sync off, and a postmortem generated from those receipts states each size's result.
 
@@ -104,12 +104,12 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| GATE-01 | Phase 662 | Pending |
+| GATE-01 | Phase 662 | Complete |
 | GATE-02 | Phase 662 | Pending |
 | GATE-03 | Phase 662 | Pending |
 | GATE-04 | Phase 662 | Pending |
-| GATE-05 | Phase 662 | Pending |
-| GATE-06 | Phase 662 | Pending |
+| GATE-05 | Phase 662 | Complete |
+| GATE-06 | Phase 662 | Complete |
 | GATE-07 | Phase 662 | Pending |
 | GATE-08 | Phase 662 | Pending |
 | LEDG-01 | Phase 663 | Pending |
