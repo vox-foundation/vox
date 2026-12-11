@@ -267,19 +267,36 @@ fn the_retired_list_holds_exactly_the_six_harness_policies() {
 // ---- workspace root --------------------------------------------------------------------------
 
 #[test]
-fn workspace_root_is_the_ancestor_holding_the_domain_profiles() {
-    let ws = tempfile::tempdir().unwrap();
-    std::fs::create_dir_all(ws.path().join("mens/config")).unwrap();
-    std::fs::write(
-        ws.path().join("mens/config/domain-profiles.yaml"),
-        "profiles: {}",
+fn the_workspace_root_is_the_real_workspace_never_a_run_dir_or_its_ancestor() {
+    assert_eq!(workspace_root(), Some(root()));
+}
+
+#[test]
+fn a_run_dir_carrying_its_own_policy_baselines_and_receipt_does_not_read_passed() {
+    // The run dir is a whole self-consistent workspace: its own domain-profiles, a doctored
+    // policy, baselines, adapter reports and a passing receipt bound to all of them.
+    let planted = crate::mens::gate_policy::tests::temp_workspace(false);
+    let run = planted.path();
+    let real = root();
+    crate::mens::gate_policy::tests::copy_tracked_reports(run, &real);
+    std::fs::copy(
+        real.join(ADAPTER_4B).join("adapter_card.json"),
+        run.join("adapter_card.json"),
     )
     .unwrap();
-    let run = ws.path().join("mens/runs/x");
-    assert_eq!(workspace_root_for(&run), Some(ws.path().to_path_buf()));
+    let policy = run.join(HARNESS_V2);
+    let text = std::fs::read_to_string(&policy)
+        .unwrap()
+        .replace("min_power: 0.80", "min_power: 0.01");
+    std::fs::write(&policy, text).unwrap();
+    write_relative_receipt(run, run, "harness", HARNESS_V2, "pass");
 
-    let bare = tempfile::tempdir().unwrap();
-    assert_eq!(workspace_root_for(&bare.path().join("run")), None);
+    // Judged against the planted tree the receipt is internally consistent.
+    assert_eq!(gate_flag(run, Some(run)).state, "passed");
+    // The anchor never comes from the run dir, so the real policy refuses it.
+    let anchored = workspace_root();
+    assert_eq!(anchored, Some(real));
+    assert_ne!(gate_flag(run, anchored.as_deref()).state, "passed");
 }
 
 // ---- publication -----------------------------------------------------------------------------

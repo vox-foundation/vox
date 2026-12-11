@@ -1165,7 +1165,7 @@ pub struct MensRunStatusEntry {
 
 #[cfg(feature = "runtime")]
 pub use vox_populi::mens::gate_flag::{
-    GateFlag, gate_flag, retired_root_receipt, warning_for, workspace_root_for,
+    GateFlag, gate_flag, retired_root_receipt, warning_for, workspace_root,
 };
 
 fn local_gate_warning(path: &std::path::Path, root: Option<&std::path::Path>) -> Option<String> {
@@ -1673,7 +1673,7 @@ impl MensCatalog {
                     present_sizes.insert(sz.to_string());
                 }
                 #[cfg(feature = "runtime")]
-                let root = workspace_root_for(&path);
+                let root = workspace_root();
                 #[cfg(not(feature = "runtime"))]
                 let root: Option<std::path::PathBuf> = None;
                 let gate_warning = local_gate_warning(&path, root.as_deref());

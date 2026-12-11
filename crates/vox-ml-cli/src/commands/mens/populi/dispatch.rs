@@ -386,7 +386,7 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
             // Warn (never block) about a failing, inconclusive, stale or unknown spoke gate.
             if let Some(w) = vox_populi::mens::gate_flag::warning_for(
                 &model,
-                vox_populi::mens::gate_flag::workspace_root_for(&model).as_deref(),
+                vox_populi::mens::gate_flag::workspace_root().as_deref(),
             ) {
                 eprintln!("{w}");
             }

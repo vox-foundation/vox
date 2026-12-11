@@ -332,7 +332,7 @@ impl ModelRegistry {
         latency_p50_ms: u32,
     ) -> Result<(), String> {
         #[cfg(feature = "runtime")]
-        let root = crate::catalog::workspace_root_for(run_dir);
+        let root = crate::catalog::workspace_root();
         #[cfg(not(feature = "runtime"))]
         let root: Option<std::path::PathBuf> = None;
         self.register_harness_condense_candidate_in(

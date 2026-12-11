@@ -151,13 +151,20 @@ pub fn retired_root_receipt(receipt: &Value) -> bool {
     !failing.is_empty() && failing.iter().all(|n| n.starts_with("suite."))
 }
 
-/// The workspace root above a run directory: the first ancestor holding
-/// `mens/config/domain-profiles.yaml`.
-pub fn workspace_root_for(run_dir: &Path) -> Option<PathBuf> {
-    let abs = std::path::absolute(run_dir).ok()?;
-    abs.ancestors()
-        .find(|dir| dir.join("mens/config/domain-profiles.yaml").is_file())
-        .map(Path::to_path_buf)
+/// The real workspace whose policies and frozen baselines judge every run: the Cargo workspace
+/// around the current directory, else the one this crate was built in. It is never derived
+/// from a run directory, which is untrusted input: a run dir that ships its own policy,
+/// baselines and receipt would otherwise vouch for itself.
+pub fn workspace_root() -> Option<PathBuf> {
+    let is_workspace = |dir: &Path| dir.join("mens/config/domain-profiles.yaml").is_file();
+    vox_corpus::training::contract::find_workspace_root()
+        .filter(|dir| is_workspace(dir))
+        .or_else(|| {
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .ancestors()
+                .find(|dir| is_workspace(dir))
+                .map(Path::to_path_buf)
+        })
 }
 
 #[cfg(test)]
