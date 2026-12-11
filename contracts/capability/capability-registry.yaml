@@ -13926,6 +13926,24 @@ curated:
   - mens
   - fix
   parameters: null
+- id: cli.mens.gate-status
+  title: Mens Gate-status
+  description_human: null
+  description_model: 'CLI operation `vox mens gate-status`: per spoke cell verdict and staleness from gate receipts, no GPU'
+  intent_tags: []
+  side_effect_class: null
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - mens
+  - gate-status
+  parameters: null
 - id: cli.mens.generate
   title: Mens Generate
   description_human: null
