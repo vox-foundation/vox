@@ -18,10 +18,18 @@ describe('GateBadge', () => {
     expect(screen.getByText(text)).toBeTruthy();
   });
 
-  it('renders nothing for a pass, a null flag or no flag', () => {
-    for (const reports of [flag('passed'), { gate_flag: null }, {}, null, undefined]) {
+  it('renders nothing for a pass, a null flag (workspace) or no reports', () => {
+    for (const reports of [flag('passed'), { gate_flag: null }, null, undefined]) {
       const { container, unmount } = render(<GateBadge reports={reports} />);
       expect(container.innerHTML).toBe('');
+      unmount();
+    }
+  });
+
+  it('treats loaded reports with no gate_flag key as unknown, never a pass', () => {
+    for (const reports of [{}, { eval_local: null }]) {
+      const { unmount } = render(<GateBadge reports={reports} />);
+      expect(screen.getByText('Gate: unknown')).toBeTruthy();
       unmount();
     }
   });

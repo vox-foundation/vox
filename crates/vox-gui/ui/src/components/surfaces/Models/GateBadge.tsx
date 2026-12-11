@@ -36,7 +36,11 @@ export function parseGateFlag(value: unknown): GateFlagDto | 'malformed' | null 
 /** One text badge for a failing, inconclusive, stale or unknown adapter gate; nothing for a pass. */
 export function GateBadge({ reports }: { reports: object | null | undefined }) {
   const describedBy = useId();
-  const parsed = parseGateFlag((reports as { gate_flag?: unknown } | null | undefined)?.gate_flag);
+  const loaded = reports as { gate_flag?: unknown } | null | undefined;
+  // The backend always sends the key (null in workspace mode), so loaded reports without it
+  // come from an older build or a dropped field: unknown, never a silent pass.
+  const parsed =
+    loaded == null ? null : loaded.gate_flag === undefined ? 'malformed' : parseGateFlag(loaded.gate_flag);
   if (parsed === null) return null;
   const flag: GateFlagDto =
     parsed === 'malformed'

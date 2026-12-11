@@ -77,6 +77,11 @@ test.describe('MENS gate badge', () => {
     await expect(page.getByTestId('gate-flag-badge')).toHaveText('Gate: unknown');
   });
 
+  test('reports with no gate_flag key show unknown, never nothing', async ({ page }) => {
+    await openReports(page, undefined);
+    await expect(page.getByTestId('gate-flag-badge')).toHaveText('Gate: unknown');
+  });
+
   test('a passing gate shows no badge', async ({ page }) => {
     await openReports(page, { state: 'passed', spoke: 'harness', reason: '' });
     await expect(page.getByTestId('gate-receipt-status').or(page.getByText('No gate_receipt.json'))).toBeVisible();
