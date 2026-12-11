@@ -5,16 +5,16 @@ milestone_name: "Axis Harness: Honest Spoke Gates, Local-First Prediction & Any-
 current_phase: 662
 current_phase_name: Honest Relative Gate & v99 Harness Re-Gate
 status: executing
-stopped_at: Completed 662-05-PLAN.md
-last_updated: "2026-12-11T19:02:50.426Z"
+stopped_at: Completed 662-06-PLAN.md
+last_updated: "2026-12-11T19:46:37.866Z"
 last_activity: 2026-12-11
 last_activity_desc: "662-03 done: full verdict precedence, null control and policy linter"
-state_head: 36b54596a737619da52ea1db96fb7d9d38264694
+state_head: 0d3fb18a6a9f6f80f542a01119209cf3e24685f6
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 8
-  completed_plans: 5
+  completed_plans: 6
 ---
 
 # Project State
@@ -30,7 +30,7 @@ Workstream: `axis-harness-spokes-autocomplete-v117` (`.planning/workstreams/axis
 ## Current Position
 
 Phase: 662 of 662-669 (Honest Relative Gate & v99 Harness Re-Gate)
-Plan: 5 of 8 in current phase
+Plan: 6 of 8 in current phase
 Status: Ready to execute
 Last activity: 2026-12-11 — 662-03 done: full verdict precedence, null control and policy linter
 
@@ -56,6 +56,7 @@ Progress: [░░░░░░░░░░] 0%
 |------|----------|-------|-------|
 | Phase 662 P04 | 70min | 3 tasks | 45 files |
 | Phase 662 P05 | 150min | 3 tasks | 23 files |
+| Phase 662 P06 | 140min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -77,6 +78,7 @@ Recent decisions affecting current work:
 - [Phase 662]: 662-04: base pin from card cross-checked with training_manifest; spoke with no eval_gate is not gated; empty legacy bound is {}
 - [Phase 662]: 662-04: gate_policy, frozen_baselines, gate_flag moved under the mens feature (mens gains dep:vox-eval); no new crate edge
 - [Phase 662]: 662-05: spoke with no eval_gate is not gated; leakage only softens PASS; rust can never read passed (80 items), so rust staging fixtures use the harness spoke
+- [Phase 662]: 662-06: condense registration reads the gate from the run directory and refuses anything but passed; gate-status markdown shows every cell with the recomputed state; bound-receipt fixtures are shared via vox-orchestrator test-support (no new crate edge)
 
 ### Pending Todos
 
@@ -102,6 +104,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-11T19:02:50.338Z
-Stopped at: Completed 662-05-PLAN.md
+Last session: 2026-12-11T19:46:37.831Z
+Stopped at: Completed 662-06-PLAN.md
 Resume file: None

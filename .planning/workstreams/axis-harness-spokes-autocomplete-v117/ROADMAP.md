@@ -46,7 +46,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. Frozen base baselines live in `contracts/mens/frozen-baselines/` (D-2). Changing any one hash-bound input (policy, suites, adapter, base, decode settings, scorer commit) turns the receipt into `needs_re_gate`. `vox mens gate-status` lists every spoke cell's verdict and staleness on a machine with no GPU. `vox mens serve`, the plugin catalog and Axis each flag an adapter whose receipt is stale or failing.
   5. The five v99 harness adapters (0.8B, 2B, 4B, 9B, 27B) have receipts from one recorded batch run with HF sync off. A postmortem generated from those receipts gives each size's verdict with gains/losses and exact p-values recomputed from the item files (cross-check: 4B 31/13 gives p = 0.0096; 27B `harness_combined` 20/30 is not significant; the 27B `agent_episodes` drop is reported separately).
 
-**Plans:** 5/8 plans executed
+**Plans:** 6/8 plans executed
 
 Plans:
 - [x] 662-01-PLAN.md — Tracer: pre-register the v2 harness and rust policies, freeze the 4B base, re-gate 4B via `eval-gate --spoke harness`, tri-state receipt, minimal `gate-status` (wave 1)
@@ -54,7 +54,7 @@ Plans:
 - [x] 662-03-PLAN.md — Full verdict precedence (McNemar + power, guard NI, Holm), oracle and null-control tests, policy linter (wave 2)
 - [x] 662-04-PLAN.md — Freeze remaining four sizes and the rust base for all five, fail-closed resolver (no heuristics), shared gate flag reader under `mens` (wave 2)
 - [x] 662-05-PLAN.md — One resolver in eval-gate, delete per-size YAMLs/table/probe, hash-bound honest receipts, schemas, 27B FAIL (wave 3)
-- [ ] 662-06-PLAN.md — Full `gate-status`, serve warning, MensCatalog `gate_warning`, gated condense registration (wave 3)
+- [x] 662-06-PLAN.md — Full `gate-status`, serve warning, MensCatalog `gate_warning`, gated condense registration (wave 3)
 - [ ] 662-07-PLAN.md — Axis `GateBadge` with Playwright stepper over four states (wave 4)
 - [ ] 662-08-PLAN.md — Recorded five-size re-gate batch, reproduction tests, receipt-generated postmortem (wave 4)
 
@@ -205,7 +205,7 @@ Phases execute in numeric order: 662 -> 663 -> 664 -> ... -> 669. Permitted over
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 662. Honest Relative Gate & v99 Harness Re-Gate | 5/8 | In Progress | - |
+| 662. Honest Relative Gate & v99 Harness Re-Gate | 6/8 | In Progress | - |
 | 663. Attempt Ledger, Training Preflight & Spoke Scorecard | 0/TBD | Not started | - |
 | 664. Local-First Prediction Engine | 0/TBD | Not started | - |
 | 665. Prediction in the Chat Composer | 0/TBD | Not started | - |
