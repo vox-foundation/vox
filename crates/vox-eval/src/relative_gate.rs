@@ -264,6 +264,9 @@ fn evaluate(
 
 /// Why the primary is not exactly the `<suite>::<id>` union of the side suites, if it is not.
 fn stale_aggregate(policy: &RelativePolicy, observations: &[SuiteObservation]) -> Option<String> {
+    if policy.combined_of.is_empty() {
+        return None; // no side suites, so there is no aggregate to be stale
+    }
     let find = |name: &str| observations.iter().find(|o| o.suite == name);
     let primary = find(&policy.primary.suite)?;
     let (mut adapter, mut base) = (Vec::new(), Vec::new());

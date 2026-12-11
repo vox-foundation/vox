@@ -396,3 +396,11 @@ fn rust_at_eighty_items_can_fail_but_never_passes() {
 
     assert_eq!(rust((30, 2, 20, 28)).verdict, Verdict::Fail);
 }
+
+#[test]
+fn a_rust_shaped_run_with_enough_power_passes_without_a_stale_aggregate_reason() {
+    // `combined_of` is empty: there is no aggregate to be stale. 60 gains / 10 losses over 200.
+    let v = rust((70, 60, 10, 60));
+    assert_eq!(v.verdict, Verdict::Pass, "{}", reasons(&v));
+    assert!(!reasons(&v).contains("stale aggregate"), "{}", reasons(&v));
+}
