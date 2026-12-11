@@ -470,7 +470,69 @@ fn extract_generic_fenced_code(raw: &str) -> String {
     }
 }
 
-/// Evaluate `vuv_v2_bench` against a live inference callback using `verify_vox_admission`.
+/// What a `vuv_v2_bench` question names that `code` lacks: its backticked and
+/// single-quoted terms, plus `view:` in a component. Only terms the reference itself
+/// contains are required, so a name the question asks to remove is never demanded.
+// ponytail: text containment, not an AST check; prose-only asks go unchecked.
+#[cfg_attr(not(feature = "gpu"), allow(dead_code))]
+fn vuv_missing_requirements(prompt: &str, reference: &str, code: &str) -> Vec<String> {
+    fn is_word(c: char) -> bool {
+        c.is_alphanumeric() || c == '_'
+    }
+    fn has_term(text: &str, term: &str) -> bool {
+        text.match_indices(term).any(|(i, _)| {
+            let before = text[..i].chars().next_back();
+            let after = text[i + term.len()..].chars().next();
+            !(term.starts_with(is_word) && before.is_some_and(is_word))
+                && !(term.ends_with(is_word) && after.is_some_and(is_word))
+        })
+    }
+    /// `code` minus `//` comments, so echoing the question back satisfies nothing.
+    fn without_comments(code: &str) -> String {
+        code.lines()
+            .map(|line| {
+                let cut = line
+                    .match_indices("//")
+                    // An odd number of quotes before it means it is inside a string.
+                    .find(|(i, _)| line[..*i].matches('"').count() % 2 == 0)
+                    .map_or(line.len(), |(i, _)| i);
+                &line[..cut]
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+    let code = without_comments(code);
+    let code = code.as_str();
+    let backticked = prompt.split('`').skip(1).step_by(2).map(|span| {
+        let span = span.trim_matches(['<', '>']);
+        // `query list_x(..)` -> `list_x`, `popover(z="..")` -> `popover`.
+        match span.split_once('(') {
+            Some((head, _)) => head.split_whitespace().next_back().unwrap_or(head),
+            None => span,
+        }
+    });
+    // An odd piece between single quotes is a quoted value, unless it is prose
+    // between two apostrophes, which the reference will not contain.
+    let quoted = prompt.split('\'').skip(1).step_by(2);
+
+    // A component without `view:` compiles but shows nothing.
+    let view = has_term(code, "component").then_some("view:");
+
+    let mut missing: Vec<String> = Vec::new();
+    for term in backticked.chain(quoted).chain(view) {
+        if !term.is_empty()
+            && has_term(reference, term)
+            && !has_term(code, term)
+            && !missing.iter().any(|m| m == term)
+        {
+            missing.push(term.to_string());
+        }
+    }
+    missing
+}
+
+/// Evaluate `vuv_v2_bench`: the answer must pass `verify_vox_admission` and
+/// contain what its question names.
 #[cfg_attr(not(feature = "gpu"), allow(dead_code))]
 pub fn run_vuv_v2_bench_with_infer(
     items_path: &Path,
@@ -521,21 +583,26 @@ pub fn run_vuv_v2_bench_with_infer(
         let resp = infer(&req)?;
         let code = extract_generic_fenced_code(&extract_generated_text(&resp));
         let receipt = vox_corpus::corpus::corpus_readiness::verify_vox_admission(&code);
-        let reason = if receipt.passed {
-            String::new()
-        } else {
+        let missing = vuv_missing_requirements(&item.prompt, &item.reference, &code);
+        let reason = if !receipt.passed {
             format!("{}: {}", receipt.stage, receipt.diagnostics.join("; "))
+        } else if !missing.is_empty() {
+            format!("missing: {}", missing.join(", "))
+        } else {
+            String::new()
         };
         suite_items.push(vox_eval::suite_report::SuiteItem {
             id: item.id.clone(),
             group: item.family.clone(),
-            passed: receipt.passed,
+            passed: reason.is_empty(),
             reason,
         });
     }
 
     let mut inputs = BTreeMap::new();
     inputs.insert("items".to_string(), items_path.display().to_string());
+    // Reports scored before this rule are compile-only and not comparable.
+    inputs.insert("scorer".to_string(), "compile+named-terms".to_string());
     Ok(vox_eval::suite_report::SuiteReport::from_episode_scores(
         "vuv_v2_bench",
         subject,
@@ -1204,6 +1271,57 @@ mod tests {
 
     fn repo_root() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    #[test]
+    fn vuv_requirements_reject_answers_that_skip_what_was_asked() {
+        let prompt = "Author a `BillingDockView` component using `dock_shell` on surface \
+                      `slate` with heading `Invoice Ledger` and button 'Sync Invoices'.";
+        let reference = "component BillingDockView() {\n    view: dock_shell(surface=\"slate\") \
+                         {\n        heading() { \"Invoice Ledger\" }\n        \
+                         button() { \"Sync Invoices\" }\n    }\n}";
+        assert!(vuv_missing_requirements(prompt, reference, reference).is_empty());
+        // Compiles, but is not what was asked (seen passing the compile-only scorer).
+        let bare = "component BillingDockView() {\n    button() { \"Sync Invoices\" }\n}";
+        assert_eq!(
+            vuv_missing_requirements(prompt, reference, bare),
+            ["dock_shell", "slate", "Invoice Ledger", "view:"]
+        );
+        // A question that asks only for a query needs no view.
+        assert!(
+            vuv_missing_requirements(
+                "Author a query.",
+                "query q() {}\ncomponent C() { view: row() }",
+                "query q() {}"
+            )
+            .is_empty()
+        );
+        // Neither does one that is only echoed in a comment.
+        assert_eq!(
+            vuv_missing_requirements(
+                "Add a `combobox`.",
+                "combobox()",
+                "// use a combobox\nfn f() {} // combobox"
+            ),
+            ["combobox"]
+        );
+        // A name inside a longer word does not count.
+        assert_eq!(
+            vuv_missing_requirements("Use a `row`.", "row()", "arrow()"),
+            ["row"]
+        );
+    }
+
+    #[test]
+    fn vuv_bench_references_satisfy_their_own_requirements() {
+        let path = repo_root().join("mens/data/vuv_v2_bench/items.v1.jsonl");
+        let raw = std::fs::read_to_string(path).unwrap();
+        for line in raw.lines().filter(|l| !l.trim().is_empty()) {
+            let item: vox_corpus::corpus::v11_heldout_suites::VuvV2BenchItem =
+                serde_json::from_str(line).unwrap();
+            let missing = vuv_missing_requirements(&item.prompt, &item.reference, &item.reference);
+            assert!(missing.is_empty(), "{}: {missing:?}", item.id);
+        }
     }
 
     #[test]
