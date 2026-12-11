@@ -85,7 +85,12 @@ jobs:
 
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
-
+        with:
+          cache: "false"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: workspace
+          save-if: false
 
       - name: Install system deps (libdbus/GTK)
         run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
@@ -100,15 +105,17 @@ jobs:
           package-manager-cache: false
 
       - name: Build Docs Pipeline & CLI
-        run: cargo build -p vox-doc-pipeline -p vox-cli --profile ci
+        # Debug profile on purpose: `pnpm build`'s prebuild does `cargo run -p vox-doc-pipeline`,
+        # which reuses these artifacts, and an optimized vox-cli overran the 30-min cap.
+        run: cargo build -p vox-doc-pipeline -p vox-cli
 
       - name: Run Docs Pipeline (extract + validate SUMMARY)
-        run: ./target/ci/vox-doc-pipeline
+        run: ./target/debug/vox-doc-pipeline
         env:
           SOURCE_DATE_EPOCH: ${{ github.event.head_commit.timestamp }}
 
       - name: Pre-render VoxDiagram fences
-        run: ./target/ci/vox-doc-pipeline --render-diagrams
+        run: ./target/debug/vox-doc-pipeline --render-diagrams
 
       - name: Install docs-astro deps
         working-directory: docs-astro
@@ -119,10 +126,10 @@ jobs:
         run: |
           pnpm --dir crates/vox-gui/ui install --frozen-lockfile
           pnpm --dir crates/vox-gui/ui exec playwright install chromium --with-deps
-          ./target/ci/vox run scripts/docs/refresh-axis-tour.vox -- --if-needed
+          ./target/debug/vox run scripts/docs/refresh-axis-tour.vox -- --if-needed
 
       - name: Verify Fail-Closed VoxAxis Auto-Tour & CV Before/After Manifest Parity
-        run: ./target/ci/vox ci gui-tour-parity --check
+        run: ./target/debug/vox ci gui-tour-parity --check
 
       - name: Build Starlight
         working-directory: docs-astro
