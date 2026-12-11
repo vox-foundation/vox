@@ -1,0 +1,228 @@
+name: Verify Windows GUI build (throwaway)
+on:
+  push:
+    branches:
+      - verify/gui-windows
+concurrency:
+  group: verify-gui-windows
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: always
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+jobs:
+  build:
+    name: Build Tauri GUI
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180 # clamped to slow-lane cap (workflow_policy_guard); was 240
+    env:
+      # Job-level, NOT step-level: a step's `if:` is evaluated before that
+      # step's own env: block exists, so a step-scoped var reads empty in
+      # its own condition and the step is silently skipped forever. The
+      # `secrets` context is not available in `if:` at all, which is why
+      # this env hop exists -- it just has to happen one scope up.
+      AZURE_CODE_SIGNING_ACCOUNT: ${{ secrets.AZURE_CODE_SIGNING_ACCOUNT }}
+    # No job-level permissions override: this job only builds and signs, and
+    # inherits the workflow's top-level `contents: read`. It must never hold
+    # a write-scoped token for a ~240-minute job that runs `pnpm install`
+    # and the full Rust dependency graph. The `publish` job below (short,
+    # download-and-attach only) is the sole holder of `contents: write`.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v7
+        # fetch-depth: 0 — vox-build-meta derives the build number from
+        # `git rev-list --count HEAD`; checkout defaults to depth 1, which
+        # made every shipped binary report `+build.1`.
+        with:
+          fetch-depth: 0
+      - name: Install Rust toolchain
+        # setup-rust reads the version from
+        # contracts/toolchain/workspace-toolchain.v1.yaml and accepts no
+        # `toolchain:` input, so this step cannot install a floating channel.
+        # That matters here: a floating install exports RUSTUP_TOOLCHAIN, which
+        # OVERRIDES rust-toolchain.toml, and the shipped GUI would then be built
+        # by whatever stable is current rather than the channel every CI gate
+        # ran against. See AGENTS.md's Perennial Bug Patterns.
+        uses: ./.github/actions/setup-rust
+        with:
+          # universal-apple-darwin is a Tauri meta-target, not a real rustup
+          # triple. The x86_64-apple-darwin cross target is added separately
+          # below via `rustup target add` (not here) because this repo pins
+          # its toolchain via rust-toolchain.toml (the pinned channel) — `rustup
+          # target add`, run with no channel argument, always targets whatever
+          # toolchain cargo will actually use (the pinned one), avoiding a
+          # mismatch between this action's `@stable` alias and that pin.
+          targets: ${{ matrix.target == 'universal-apple-darwin' && 'aarch64-apple-darwin' || matrix.target }}
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Pinned to 11 to match the other eighteen workflows using
+      # pnpm/action-setup, and to match crates/vox-gui/ui/pnpm-workspace.yaml,
+      # which carries pnpm-11-only settings (`allowBuilds`, and the `overrides`
+      # block that pnpm 11 reads from this file instead of package.json#pnpm).
+      # This step used to be `npm install -g pnpm`, which resolves to whatever
+      # is latest and left the workflow's pnpm major unpinned -- it was the sole
+      # workflow not pinning, and the reason it had never succeeded.
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - name: Install Linux Dependencies
+        if: runner.os == 'Linux'
+        # libasound2-dev: vox-gui's cpal mic-capture (desktop speech-to-text) pulls
+        # alsa-sys, whose build script needs the ALSA dev headers (see the same
+        # note in gui-cross-build.yml — this workflow was missing it).
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libasound2-dev
+      - name: Typecheck frontend (tsc --noEmit)
+        working-directory: ./crates/vox-gui/ui
+        run: |
+          pnpm install
+          pnpm typecheck
+      - name: Build frontend
+        working-directory: ./crates/vox-gui/ui
+        run: pnpm build
+      # tauri-action does not build the externalBin sidecars (vox, vox-ml-cli, ...;
+      # tauri.conf.json is the list), so they must be staged at their
+      # triple-suffixed paths first or crates/vox-gui/build.rs panics. For
+      # universal-apple-darwin the action builds both arches and stages the
+      # per-arch names (each arch compiles with TARGET=<real triple>) plus the
+      # lipo'd universal name the bundling pass reads. It also `rustup target add`s
+      # x86_64-apple-darwin itself: setup-rust's `targets:` input left its
+      # core/std missing at build time.
+      - name: Stage Tauri external sidecars
+        uses: ./.github/actions/stage-tauri-sidecars
+        with:
+          target: ${{ matrix.target }}
+      # Build-only: `tagName`/`releaseName`/`releaseId` are deliberately
+      # omitted. Per tauri-action's docs, omitting all three makes it build
+      # the app without creating or uploading to a GitHub release — this job
+      # has no `contents: write` token to do that with. The `publish` job
+      # below uploads the bundle (via actions/upload-artifact here) to the
+      # release instead.
+      - name: Build Tauri Application
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The workspace-default lld-link cannot link vox-gui on Windows (see
+          # .cargo/config.toml); same override as the `cargo gui-build` alias.
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: link.exe
+          # Apple Developer secrets (for macOS Gatekeeper bypass)
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          projectPath: ./crates/vox-gui
+          args: ${{ matrix.target == 'universal-apple-darwin' && '--target universal-apple-darwin' || '' }}
+      - name: Note unsigned MSI (no signing cert configured)
+        if: runner.os == 'Windows' && env.AZURE_CODE_SIGNING_ACCOUNT == ''
+        run: echo "::warning::AZURE_CODE_SIGNING_ACCOUNT is not set -- the MSI in this release is UNSIGNED."
+      # Note: Windows Azure Trusted Signing integration
+      - name: Sign Windows Installer
+        if: runner.os == 'Windows' && env.AZURE_CODE_SIGNING_ACCOUNT != ''
+        uses: azure/trusted-signing-action@v2
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: 'https://cus.codesigning.azure.net/'
+          # v2.0.0 renamed `code-signing-account-name` → `signing-account-name`.
+          signing-account-name: ${{ env.AZURE_CODE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE }}
+          # crates/vox-gui/src-tauri does NOT exist — tauri.conf.json lives
+          # directly at crates/vox-gui/, and the build output goes to the
+          # workspace-level target/ (the workspace-root CARGO_TARGET_DIR set in
+          # .cargo/config.toml). The old path could never contain an MSI, so
+          # this step silently signed nothing and Windows installers shipped
+          # unsigned.
+          files-folder: ./target/release/bundle/msi
+          files-folder-filter: msi
+      # Workspace CARGO_TARGET_DIR is repo-root `target/` (see .cargo/config.toml).
+      # There is no crates/vox-gui/src-tauri/ tree — tauri.conf.json lives in crates/vox-gui/.
+      # Native builds land in target/release/bundle; cross/universal builds use
+      # target/<triple>/release/bundle. Glob both so the artifact is never empty.
+      - name: Upload GUI bundle artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: gui-bundle-${{ matrix.target }}
+          path: |
+            target/release/bundle/**
+            target/${{ matrix.target }}/release/bundle/**
+          if-no-files-found: error
+          retention-days: 7
+      # Portable Axis payload for `voxup install` (axis-<tag>-<target>.tar.gz / .zip).
+      # Layout: bin/vox-gui[+ .exe] so install_desktop_payload can place it next to vox.
+      - name: Package axis portable archive (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist-axis/bin
+          BIN=""
+          for cand in \
+            "target/release/vox-gui" \
+            "target/${{ matrix.target }}/release/vox-gui" \
+            "target/release/bundle/macos/Vox.app/Contents/MacOS/"* \
+            "target/${{ matrix.target }}/release/bundle/macos/Vox.app/Contents/MacOS/"*
+          do
+            if [ -f "$cand" ]; then BIN="$cand"; break; fi
+          done
+          if [ -z "$BIN" ]; then
+            echo "FAIL: no vox-gui binary found to package for axis archive"
+            find target -name 'vox-gui' -o -name 'Vox' 2>/dev/null | head -50 || true
+            exit 1
+          fi
+          cp "$BIN" dist-axis/bin/vox-gui
+          chmod +x dist-axis/bin/vox-gui
+          # Prefer shipping the .app when present (macOS Spotlight / Launchpad).
+          APP=""
+          for cand in \
+            "target/release/bundle/macos/Vox.app" \
+            "target/${{ matrix.target }}/release/bundle/macos/Vox.app"
+          do
+            if [ -d "$cand" ]; then APP="$cand"; break; fi
+          done
+          if [ -n "$APP" ]; then
+            cp -R "$APP" dist-axis/Vox.app
+          fi
+          ARCHIVE="axis-${{ github.ref_name }}-${{ matrix.target }}.tar.gz"
+          tar -C dist-axis -czf "$ARCHIVE" .
+          shasum -a 256 "$ARCHIVE" | awk '{print $1"  "$2}' > "axis-checksums-${{ matrix.target }}.txt"
+          cat "axis-checksums-${{ matrix.target }}.txt"
+          ls -la axis-*.tar.gz
+      - name: Package axis portable archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-axis\bin | Out-Null
+          $bin = @(
+            "target\release\vox-gui.exe",
+            "target\${{ matrix.target }}\release\vox-gui.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $bin) { throw "no vox-gui.exe found for axis archive" }
+          Copy-Item $bin dist-axis\bin\vox-gui.exe
+          $archive = "axis-${{ github.ref_name }}-${{ matrix.target }}.zip"
+          Compress-Archive -Path dist-axis\* -DestinationPath $archive -Force
+          $hash = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLower()
+          "$hash  $archive" | Set-Content -Encoding ascii "axis-checksums-${{ matrix.target }}.txt"
+          Get-Content "axis-checksums-${{ matrix.target }}.txt"
+      - name: Upload axis portable archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: axis-portable-${{ matrix.target }}
+          path: |
+            axis-*.tar.gz
+            axis-*.zip
+            axis-checksums-*.txt
+          if-no-files-found: error
+          retention-days: 7
