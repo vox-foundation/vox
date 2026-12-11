@@ -653,3 +653,25 @@ fn no_gate_reason_holds_an_absolute_path() {
     );
     not_absolute(&harness.reason, run.path());
 }
+
+#[test]
+fn a_relative_receipt_cannot_be_bound_without_the_cards_adapter_sha256() {
+    let ws = temp_workspace(false);
+    let run = tracked_run(&root());
+    let card_path = run.path().join("adapter_card.json");
+    let mut card: Value =
+        serde_json::from_str(&std::fs::read_to_string(&card_path).unwrap()).unwrap();
+    card.as_object_mut().unwrap().remove("adapter_sha256");
+    set_card(run.path(), card);
+    // The receipt was written with `adapter_sha256: null`, so it matches any card that omits it.
+    write_relative_receipt(run.path(), ws.path(), "harness", HARNESS_V2, "pass");
+
+    let rows = spoke_gate_rows(run.path(), Some(ws.path()));
+    let harness = row(&rows, "harness");
+    assert_eq!(harness.state, GateState::NeedsReGate, "{}", harness.reason);
+    assert!(
+        harness.reason.contains("adapter_sha256"),
+        "{}",
+        harness.reason
+    );
+}

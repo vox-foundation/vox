@@ -405,6 +405,12 @@ pub(crate) fn gate_spoke_with(
         Ok(c) => c,
         Err(e) => return refuse(e),
     };
+    if resolved.relative && card.get("adapter_sha256").and_then(Value::as_str).is_none() {
+        return refuse(
+            "adapter_card.json has no adapter_sha256, so a receipt could not be bound to these weights"
+                .to_string(),
+        );
+    }
 
     let made = if resolved.relative {
         relative_receipt(

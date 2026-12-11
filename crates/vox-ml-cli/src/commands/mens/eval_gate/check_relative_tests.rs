@@ -294,7 +294,7 @@ fn missing_suite_reports_are_inconclusive_for_harness_and_rust_alike() {
     std::fs::create_dir_all(&run).unwrap();
     std::fs::write(
         run.join("adapter_card.json"),
-        json!({"base_hf_id": PIN_4B, "spokes": ["rust", "harness"]}).to_string(),
+        json!({"base_hf_id": PIN_4B, "spokes": ["rust", "harness"], "adapter_sha256": "ab".repeat(32)}).to_string(),
     )
     .unwrap();
     assert_eq!(claim_both(ws.path(), &run), 1);
@@ -859,4 +859,15 @@ fn a_run_outside_the_workspace_leaves_no_absolute_path_in_the_receipt() {
     let outside = elsewhere.path().to_str().unwrap();
     assert!(!text.contains(outside), "{text}");
     assert!(!text.contains(ws.path().to_str().unwrap()), "{text}");
+}
+
+#[test]
+fn a_card_without_adapter_sha256_is_refused_and_leaves_no_receipt() {
+    let ws = workspace(&["qwen35_4b"], false);
+    let run = stage_run(&ws.path().join("runs"), "run", "qwen35_4b");
+    set_card(&run, |c| {
+        c.as_object_mut().unwrap().remove("adapter_sha256");
+    });
+    assert_eq!(gate(ws.path(), &run, "harness"), SpokeOutcome::Refused);
+    assert!(!run.join("gate_receipt.harness.json").exists());
 }

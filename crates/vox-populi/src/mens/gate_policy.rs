@@ -219,7 +219,21 @@ fn gated_state(
         policy_blake3: policy_blake3.to_string(),
         adapter_sha256: read_adapter_sha256(dir),
     };
-    let bound = resolve_spoke_gate(dir, root, name).and_then(|resolved| match resolved {
+    let resolved = resolve_spoke_gate(dir, root, name);
+    // Without the card's hash a relative receipt binds `null`, which matches any adapter whose
+    // card also omits it: the receipt is tied to no weights.
+    if receipt.is_some()
+        && current.adapter_sha256.is_none()
+        && matches!(&resolved, Ok(Some(r)) if r.relative)
+    {
+        return (
+            GateState::NeedsReGate,
+            format!(
+                "adapter_card.json has no adapter_sha256, so the receipt is bound to no weights (re-run `vox mens eval-gate --spoke {name}`)"
+            ),
+        );
+    }
+    let bound = resolved.and_then(|resolved| match resolved {
         Some(r) => current_bound_inputs(&r, dir, root),
         None => Ok(serde_json::json!({})),
     });
