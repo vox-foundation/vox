@@ -33,6 +33,16 @@ Replace the per-size absolute-floor spoke gates with one gate that judges each a
 - Re-gate from the saved per-item answers (no GPU, no re-inference). Receipts record that outputs came from the earlier scorer commit.
 - One recorded batch, HF sync off (`--no-hf-sync`).
 
+### Decisions after research (user, 2026-12-11)
+- Power rule: fixed `design_discordance: 0.30` in the policy (power 0.861 for +0.12 at n=200), not each run's observed rate. The policy must state that the v99 results were already seen when this value was chosen.
+- Prompt layout: re-gate from saved answers; receipts and postmortem label the verdicts "old prompt layout", and the gate refuses to pair runs across layouts. Re-running under the new layout is a Phase 663 diagnosis step, after the other session's change lands.
+
+### Research corrections (see 662-RESEARCH.md)
+- Write the new gate result to `gate_receipt.harness.json` only: a failing root `gate_receipt.json` makes serve/catalog/GUI refuse the run, which contradicts "keep using, but warn".
+- No scorer commit exists in the v99 outputs: record it as unrecorded, never invent one.
+- The harness spoke has no side suite with n >= 100: all six are Holm-screened diagnostics.
+- "Plugin catalog" means `MensCatalog` (the plugin catalog lists no adapters); the v98 4B candidate warning belongs there.
+
 ### Claude's Discretion
 Policy file schema, linter wiring, `gate-status` output format, where the gate math lives inside the existing crates.
 
