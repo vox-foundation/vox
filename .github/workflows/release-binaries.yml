@@ -395,6 +395,8 @@ jobs:
         run: cargo build -p vox-plugin-mens-candle-cuda --profile dist ${{ matrix.cargo-features }}
 
       - name: Package the plugin zip
+        # Container jobs default to `sh`, which rejects `set -o pipefail`.
+        shell: bash
         run: |
           set -euo pipefail
           version="$(cargo pkgid -p vox-plugin-mens-candle-cuda | sed -E 's/.*[#@]//')"
