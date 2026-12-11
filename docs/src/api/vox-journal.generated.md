@@ -20,7 +20,7 @@ status: current
 
 # `vox-journal`
 
-**Crate:** `vox-journal` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-journal` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Generic append-only JSON Lines file journal for Vox. Crash-safe via per-record sync_data; replays on open. Used as the durable substrate by vox-workflow-runtime, vox-actor-runtime, and the mobile-shipped vox-runtime-rn (via uniffi).
 

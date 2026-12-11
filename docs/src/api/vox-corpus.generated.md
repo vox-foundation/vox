@@ -20,7 +20,7 @@ status: current
 
 # `vox-corpus`
 
-**Crate:** `vox-corpus` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-corpus` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Training data contracts, preflight, corpus SSOT, and Mens dataset metadata
 

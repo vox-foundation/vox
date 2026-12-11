@@ -20,7 +20,7 @@ status: current
 
 # `vox-oauth-pkce`
 
-**Crate:** `vox-oauth-pkce` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-oauth-pkce` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 RFC 8252 loopback-server OAuth PKCE flow, used for in-app free-tier key provisioning.
 

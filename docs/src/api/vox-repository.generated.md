@@ -20,7 +20,7 @@ status: current
 
 # `vox-repository`
 
-**Crate:** `vox-repository` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-repository` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Repository discovery, stable identity, layout probes, and agent scope helpers for external and internal Vox workspaces
 

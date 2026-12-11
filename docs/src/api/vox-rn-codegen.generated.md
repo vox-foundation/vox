@@ -20,7 +20,7 @@ status: current
 
 # `vox-rn-codegen`
 
-**Crate:** `vox-rn-codegen` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-rn-codegen` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 React Native + Expo TypeScript codegen extracted from vox-codegen.
 

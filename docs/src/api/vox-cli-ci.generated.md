@@ -20,7 +20,7 @@ status: current
 
 # `vox-cli-ci`
 
-**Crate:** `vox-cli-ci` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-cli-ci` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 CI guard checks extracted from vox-cli (line-endings, workflow-concurrency-guard, …).
 

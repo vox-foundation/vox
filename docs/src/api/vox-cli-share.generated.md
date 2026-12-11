@@ -20,7 +20,7 @@ status: current
 
 # `vox-cli-share`
 
-**Crate:** `vox-cli-share` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-cli-share` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Public-URL tunneling for `vox share` (LAN / Cloudflare / localhost.run / Tailscale), extracted from vox-cli.
 

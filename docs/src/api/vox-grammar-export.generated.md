@@ -20,7 +20,7 @@ status: current
 
 # `vox-grammar-export`
 
-**Crate:** `vox-grammar-export` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-grammar-export` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Exports the Vox grammar artifact for downstream tooling.
 

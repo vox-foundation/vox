@@ -20,7 +20,7 @@ status: current
 
 # `vox-mesh-transport`
 
-**Crate:** `vox-mesh-transport` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-mesh-transport` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 iroh QUIC mesh transport: persisted mesh identity, EndpointId trust allowlist, and the job wire protocol.
 

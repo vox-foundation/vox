@@ -20,7 +20,7 @@ status: current
 
 # `vox-plugin-host`
 
-**Crate:** `vox-plugin-host` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-plugin-host` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Vox host-side plugin discovery, loading, and registry.
 

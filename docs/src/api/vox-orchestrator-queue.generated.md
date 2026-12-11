@@ -20,7 +20,7 @@ status: current
 
 # `vox-orchestrator-queue`
 
-**Crate:** `vox-orchestrator-queue` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-orchestrator-queue` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Locks, oplog, and affinity tracking for vox-orchestrator. Extracted in 2026-05-08 reorg Phase 5.
 

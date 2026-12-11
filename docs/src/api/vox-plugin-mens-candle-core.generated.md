@@ -20,7 +20,7 @@ status: current
 
 # `vox-plugin-mens-candle-core`
 
-**Crate:** `vox-plugin-mens-candle-core` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-plugin-mens-candle-core` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Shared Candle QLoRA training/inference code for the Metal and CUDA mens plugins (device-agnostic; no cdylib entry point of its own).
 

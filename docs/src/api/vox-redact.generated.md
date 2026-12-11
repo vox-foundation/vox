@@ -20,7 +20,7 @@ status: current
 
 # `vox-redact`
 
-**Crate:** `vox-redact` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-redact` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Regex-based redaction of secrets and PII from log lines and JSON values.
 
