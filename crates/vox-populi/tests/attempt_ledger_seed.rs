@@ -25,8 +25,12 @@ const CELLS: [(&str, &str, &str); 5] = [
     ("27B", "qwen38_27b", "fail"),
 ];
 
+/// The workspace root. `VOX_SEED_TEST_ROOT` points the test at a scratch copy so a mutation
+/// proof never touches the tracked files.
 fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    std::env::var_os("VOX_SEED_TEST_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
 }
 
 fn cell(size: &str) -> CellLedger {
