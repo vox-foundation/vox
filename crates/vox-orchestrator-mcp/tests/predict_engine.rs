@@ -11,12 +11,14 @@ use vox_orchestrator_mcp::predict::PredictKind;
 use vox_orchestrator_mcp::predict::candidate::{local_registry, registry_for};
 use vox_orchestrator_mcp::predict::engine::{
     EngineDeps, GateRefusal, OwnedTurn, PredictOutcome, PredictRequest, PredictSource, Refusal,
-    TierRefusal, production_gate, production_tier, run,
+    TierRefusal, production_gate, run,
 };
 use vox_orchestrator_mcp::predict::memo::Memo;
 use vox_orchestrator_mcp::predict::model_check::ModelCheckCache;
 use vox_orchestrator_mcp::predict::route::{EndpointSource, PredictPrivacyCfg};
 use vox_orchestrator_mcp::predict::supersede::SupersedeRegistry;
+use vox_orchestrator_mcp::predict::tier_runtime::TierRuntime;
+use vox_populi::mens::predict_tier_policy::HostKey;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -160,6 +162,10 @@ fn live_tier(_: PredictKind) -> Result<&'static str, TierRefusal> {
     Ok("local-live")
 }
 
+fn off_tier(_: PredictKind) -> Result<&'static str, TierRefusal> {
+    Err(TierRefusal::Off)
+}
+
 struct Harness {
     registry: ModelRegistry,
     memo: Memo,
@@ -226,13 +232,24 @@ async fn a_clean_request_with_open_hooks_reaches_the_mock_exactly_once() {
 }
 
 #[tokio::test]
-async fn the_production_hooks_refuse_before_any_request() {
+async fn the_production_gate_and_an_unmeasured_tier_refuse_before_any_request() {
     let server = sse_server(&["never"]).await;
     let privacy = cfg(&server.uri(), false);
     let h = Harness::new();
+    // The production tier reads per-host state; the test runtime reads an empty temp directory.
+    let state = tempfile::tempdir().unwrap();
+    let host = HostKey {
+        os: "test".into(),
+        arch: "test".into(),
+        chip: "test".into(),
+        base_pin: "test".into(),
+        endpoint: server.uri(),
+    };
+    let runtime = TierRuntime::new(state.path(), host);
+    let unmeasured = move |k: PredictKind| runtime.check(k, 1_800_000_000_000);
 
     // Both hooks closed: the gate speaks first.
-    let deps = h.deps(&privacy, &production_gate, &production_tier);
+    let deps = h.deps(&privacy, &production_gate, &unmeasured);
     let out = run(
         &request(PredictKind::NextPrompt, None, clean_history()),
         &deps,
@@ -240,14 +257,14 @@ async fn the_production_hooks_refuse_before_any_request() {
     .await;
     assert_eq!(out, PredictOutcome::Refused(Refusal::GateNoOfflineResult));
 
-    // Gate open, tier closed.
-    let deps = h.deps(&privacy, &permissive_gate, &production_tier);
+    // Gate open, no measurement for this host: unmeasured, not off and never live.
+    let deps = h.deps(&privacy, &permissive_gate, &unmeasured);
     let out = run(
         &request(PredictKind::NextPrompt, None, clean_history()),
         &deps,
     )
     .await;
-    assert_eq!(out, PredictOutcome::Refused(Refusal::TierOff));
+    assert_eq!(out, PredictOutcome::Refused(Refusal::TierUnmeasured));
 
     assert_eq!(completion_requests(&server).await, 0, "a hook failed open");
 
@@ -880,7 +897,7 @@ async fn a_refused_request_does_not_cancel_a_good_one_in_flight() {
                 "tier",
                 run(
                     &with_id(request(PredictKind::NextPrompt, None, clean_history()), 3),
-                    &h.deps(&privacy, &permissive_gate, &production_tier),
+                    &h.deps(&privacy, &permissive_gate, &off_tier),
                 )
                 .await,
                 Refusal::TierOff,

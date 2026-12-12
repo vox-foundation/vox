@@ -13,13 +13,13 @@ use vox_orchestrator::models::ModelRegistry;
 use super::PredictKind;
 use super::candidate::registry_for;
 use super::engine::{
-    EngineDeps, OwnedTurn, PredictOutcome, PredictRequest, default_deadline, production_gate,
-    production_tier, run,
+    EngineDeps, OwnedTurn, PredictOutcome, PredictRequest, default_deadline, production_gate, run,
 };
 use super::memo::Memo;
 use super::model_check::ModelCheckCache;
 use super::route::PredictPrivacyCfg;
 use super::supersede::SupersedeRegistry;
+use super::tier_runtime::{TierRuntime, unix_ms};
 use crate::chat_tools::chat::hydrate::context_history_or_hydrate;
 use crate::params::ToolResult;
 use crate::server_state::ServerState;
@@ -158,11 +158,12 @@ pub async fn predict_complete(state: &ServerState, args: Value) -> String {
         history: owned_history(&entries),
     };
     let clock = monotonic_ms;
+    let tier = |kind| TierRuntime::global().check(kind, unix_ms());
     let deps = EngineDeps {
         privacy: &privacy,
         registry: &registry,
         gate: &production_gate,
-        tier: &production_tier,
+        tier: &tier,
         memo: &MEMO,
         supersede: &SUPERSEDE,
         model_cache: &MODEL_CACHE,

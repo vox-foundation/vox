@@ -143,6 +143,7 @@ fn good_tiers(r: &Receipt, digest: &str) -> Tiers {
         turn_end_p95_ttft_ms: d.turn_end_budget_feasible_ms,
         sharing_verdict: d.sharing,
         dedicated_default_endpoint: "http://127.0.0.1:11436".to_string(),
+        policy: crate::mens::predict_tier_policy::embedded().1,
     }
 }
 

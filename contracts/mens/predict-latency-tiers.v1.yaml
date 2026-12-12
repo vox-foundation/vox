@@ -12,3 +12,12 @@ live_p95_ttft_ms: 280
 turn_end_p95_ttft_ms: 1388
 sharing_verdict: dedicated
 dedicated_default_endpoint: http://127.0.0.1:11436
+# Runtime policy of the per-host tier decision (plan 664-06). Any change here invalidates every
+# stored per-host measurement, because the stored file records a hash of the budgets and these values.
+policy:
+  min_samples: 20
+  benchmark_samples: 20
+  benchmark_warmup: 2
+  measurement_ttl_hours: 168
+  demote_after_consecutive_over_budget: 3
+  benchmark_retry_backoff_secs: 300

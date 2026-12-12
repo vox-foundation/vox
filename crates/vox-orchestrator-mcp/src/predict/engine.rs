@@ -1,9 +1,10 @@
 //! The prediction engine: one fixed order, every refusal before any network call.
 //!
 //! gate hook -> tier hook -> kind input check -> context -> dispatch -> wrap. The two hooks are
-//! fail closed in production (`production_gate`, `production_tier`): plans 06 and 07 supply the
-//! measured tier and the offline result that open them. The whole request, after the hooks, runs
-//! under one deadline; plan 03's per-attempt deadline cannot add up to more than that.
+//! fail closed in production (`production_gate`, and the measured-tier `TierRuntime`): plan 07
+//! supplies the offline result that opens the gate, plan 06 the per-host tier. The whole request,
+//! after the hooks, runs under one deadline; plan 03's per-attempt deadline cannot add up to more
+//! than that.
 
 use std::time::{Duration, Instant};
 
@@ -11,12 +12,14 @@ use vox_orchestrator::models::ModelRegistry;
 use vox_populi::mens::predict_base::{PREDICT_BASE_PIN, served_model_name_of};
 
 use super::PredictKind;
-use super::context::{ContextRefusal, PredictContext, TurnRef, build_context, scrub_draft};
-use super::dispatch::{DispatchError, DispatchRequest, Source, dispatch};
+use super::context::{PredictContext, TurnRef, build_context, scrub_draft};
+use super::dispatch::{DispatchRequest, Source, dispatch};
 use super::filter::{filter_chips, filter_ghost, filter_next_prompt};
 use super::memo::{Memo, MemoKey};
 use super::model_check::{ModelCheck, ModelCheckCache, verify};
-use super::route::{PredictPrivacyCfg, RouteRefusal, is_loopback_base_url};
+use super::refusal::refusal_for;
+pub use super::refusal::{GateRefusal, Refusal, TierRefusal};
+use super::route::{PredictPrivacyCfg, is_loopback_base_url};
 use super::supersede::{Stale, SupersedeRegistry};
 
 /// A stored turn, owned (the tool reads the history out of the orchestrator context).
@@ -34,122 +37,6 @@ pub struct PredictRequest {
     pub draft: Option<String>,
     pub request_id: Option<u64>,
     pub history: Vec<OwnedTurn>,
-}
-
-/// Why the offline-result gate for a kind is closed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GateRefusal {
-    NoOfflineResult,
-    Stale,
-    Unreadable,
-}
-
-/// Why no latency tier is available for a kind.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TierRefusal {
-    Off,
-}
-
-/// Closed set of reasons a request was refused. Every one means no text left the process.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Refusal {
-    GateNoOfflineResult,
-    GateStale,
-    GateUnreadable,
-    TierOff,
-    PrivacyNoTurn,
-    PrivacySecret,
-    PrivacyEmpty,
-    PrivacyTooManyRedactions,
-    RouteNotLoopback,
-    RouteNoCandidate,
-    RouteMissingPredictTag,
-    ModelUnverified,
-    ModelMismatch,
-    DraftRequired,
-    LocalFailed,
-    Timeout,
-    CloudDenied,
-}
-
-impl Refusal {
-    pub const ALL: [Self; 17] = [
-        Self::GateNoOfflineResult,
-        Self::GateStale,
-        Self::GateUnreadable,
-        Self::TierOff,
-        Self::PrivacyNoTurn,
-        Self::PrivacySecret,
-        Self::PrivacyEmpty,
-        Self::PrivacyTooManyRedactions,
-        Self::RouteNotLoopback,
-        Self::RouteNoCandidate,
-        Self::RouteMissingPredictTag,
-        Self::ModelUnverified,
-        Self::ModelMismatch,
-        Self::DraftRequired,
-        Self::LocalFailed,
-        Self::Timeout,
-        Self::CloudDenied,
-    ];
-
-    #[must_use]
-    pub fn slug(self) -> &'static str {
-        match self {
-            Self::GateNoOfflineResult => "gate_no_offline_result",
-            Self::GateStale => "gate_stale",
-            Self::GateUnreadable => "gate_unreadable",
-            Self::TierOff => "tier_off",
-            Self::PrivacyNoTurn => "privacy_no_turn",
-            Self::PrivacySecret => "privacy_secret",
-            Self::PrivacyEmpty => "privacy_empty",
-            Self::PrivacyTooManyRedactions => "privacy_too_many_redactions",
-            Self::RouteNotLoopback => "route_not_loopback",
-            Self::RouteNoCandidate => "route_no_candidate",
-            Self::RouteMissingPredictTag => "route_missing_predict_tag",
-            Self::ModelUnverified => "model_unverified",
-            Self::ModelMismatch => "model_mismatch",
-            Self::DraftRequired => "draft_required",
-            Self::LocalFailed => "local_failed",
-            Self::Timeout => "timeout",
-            Self::CloudDenied => "cloud_denied",
-        }
-    }
-}
-
-impl From<GateRefusal> for Refusal {
-    fn from(g: GateRefusal) -> Self {
-        match g {
-            GateRefusal::NoOfflineResult => Self::GateNoOfflineResult,
-            GateRefusal::Stale => Self::GateStale,
-            GateRefusal::Unreadable => Self::GateUnreadable,
-        }
-    }
-}
-
-impl From<ContextRefusal> for Refusal {
-    fn from(c: ContextRefusal) -> Self {
-        match c {
-            ContextRefusal::NoTurn => Self::PrivacyNoTurn,
-            ContextRefusal::SecretRemains => Self::PrivacySecret,
-            ContextRefusal::TooManyRedactions => Self::PrivacyTooManyRedactions,
-            ContextRefusal::EmptyAfterScrub => Self::PrivacyEmpty,
-        }
-    }
-}
-
-/// The user-facing reason for a dispatch failure. A denied cloud fallback reports the local
-/// failure that led to it, never the denial (plan 03 note).
-fn refusal_for(err: DispatchError) -> Refusal {
-    match err {
-        DispatchError::Route(RouteRefusal::NotLoopback) => Refusal::RouteNotLoopback,
-        DispatchError::Route(RouteRefusal::MissingPredictTag) => Refusal::RouteMissingPredictTag,
-        DispatchError::Route(_) => Refusal::RouteNoCandidate,
-        DispatchError::Local(_) | DispatchError::Cloud(_) => Refusal::LocalFailed,
-        DispatchError::LocalSkipped => Refusal::ModelUnverified,
-        DispatchError::Timeout => Refusal::Timeout,
-        DispatchError::CloudDenied { local, .. } => refusal_for(*local),
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -200,11 +87,6 @@ pub type TierFn = dyn Fn(PredictKind) -> Result<&'static str, TierRefusal> + Sen
 /// Production gate: closed. Plan 07 replaces it with the per-kind offline-result check.
 pub fn production_gate(_kind: PredictKind) -> Result<(), GateRefusal> {
     Err(GateRefusal::NoOfflineResult)
-}
-
-/// Production tier: off. Plan 06 replaces it with the measured-latency tier.
-pub fn production_tier(_kind: PredictKind) -> Result<&'static str, TierRefusal> {
-    Err(TierRefusal::Off)
 }
 
 /// Whole-request budget per kind: a ghost continuation is worthless late.
@@ -351,7 +233,7 @@ pub async fn run(req: &PredictRequest, deps: &EngineDeps<'_>) -> PredictOutcome 
     }
     let tier = match (deps.tier)(req.kind) {
         Ok(t) => t,
-        Err(TierRefusal::Off) => return PredictOutcome::Refused(Refusal::TierOff),
+        Err(t) => return PredictOutcome::Refused(t.into()),
     };
     let draft = match req.kind {
         PredictKind::LiveGhost => {
@@ -396,20 +278,20 @@ mod tests {
             assert!(s.chars().all(|c| c.is_ascii_lowercase() || c == '_'), "{s}");
             assert!(seen.insert(s), "duplicate slug {s}");
         }
-        assert_eq!(seen.len(), 17);
+        assert_eq!(seen.len(), 18);
     }
 
     #[test]
-    fn the_production_hooks_refuse_every_kind() {
+    fn the_production_gate_refuses_every_kind() {
         for k in PredictKind::ALL {
             assert_eq!(production_gate(k), Err(GateRefusal::NoOfflineResult));
-            assert_eq!(production_tier(k), Err(TierRefusal::Off));
         }
     }
 
     #[test]
     fn a_denied_cloud_fallback_reports_the_local_failure() {
-        use super::super::route::CloudDenied;
+        use super::super::dispatch::DispatchError;
+        use super::super::route::{CloudDenied, RouteRefusal};
         let e = DispatchError::CloudDenied {
             local: Box::new(DispatchError::Timeout),
             why: CloudDenied::FlagOff,

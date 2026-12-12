@@ -40,6 +40,9 @@ pub mod predict_base;
 pub mod predict_tier;
 
 #[cfg(feature = "mens")]
+pub mod predict_tier_policy;
+
+#[cfg(feature = "mens")]
 pub mod gate_flag;
 
 #[cfg(feature = "mens")]

@@ -7,6 +7,8 @@
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
+use super::predict_tier_policy::Policy;
+
 /// The S1 receipt, relative to the workspace root.
 pub const S1_RECEIPT_REL: &str = "contracts/reports/mens-predict-ttft-s1.v1.json";
 /// The tier budgets plan 06 reads, relative to the workspace root.
@@ -324,6 +326,7 @@ pub fn check_s1_receipt(r: &Receipt) -> Result<(), String> {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Tiers {
     pub schema: String,
     pub derived_from_receipt: String,
@@ -337,6 +340,8 @@ pub struct Tiers {
     pub turn_end_p95_ttft_ms: Option<u64>,
     pub sharing_verdict: Sharing,
     pub dedicated_default_endpoint: String,
+    /// Runtime policy of the per-host tier decision (plan 664-06).
+    pub policy: Policy,
 }
 
 /// A tracked loopback `http` URL; a small copy of the bench's boundary check because this
@@ -441,6 +446,7 @@ pub fn check_tiers(t: &Tiers, r: &Receipt, receipt_blake3: &str) -> Result<(), S
             t.sharing_verdict, d.sharing
         ));
     }
+    t.policy.check()?;
     if !is_loopback_http(&t.dedicated_default_endpoint) {
         return Err(format!(
             "dedicated_default_endpoint {} is not a loopback http URL",
