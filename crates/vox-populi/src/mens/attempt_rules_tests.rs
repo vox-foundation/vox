@@ -432,6 +432,27 @@ fn incomplete_run_cannot_count() {
     );
 }
 
+/// WR-09: `append` is public API; a trained entry with no preflight at all is not a finished run.
+#[test]
+fn trained_attempt_without_a_preflight_cannot_count() {
+    let mut e = trained("pass");
+    e.preflight = None;
+    assert_eq!(
+        check(&cell(vec![]), e.clone()),
+        Err(Refusal::IncompleteRunCannotCount)
+    );
+    // Log-only kinds never needed one.
+    e.kind = Kind::Capped;
+    assert_eq!(check(&cell(vec![]), e), Ok(()));
+    let ws = workspace();
+    let mut bare = trained("pass");
+    bare.preflight = None;
+    assert!(matches!(
+        append(ws.path(), "harness", "2B", bare),
+        Err(AppendError::Refused(Refusal::IncompleteRunCannotCount))
+    ));
+}
+
 #[test]
 fn diagnosis_update_target_must_exist() {
     let update = |target: Option<u32>| {

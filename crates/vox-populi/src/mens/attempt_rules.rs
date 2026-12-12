@@ -261,7 +261,8 @@ fn check_trained(cell: &CellLedger, entry: &Entry) -> Result<(), Refusal> {
     if counted >= MAX_COUNTED_ATTEMPTS {
         return Err(Refusal::CapReached { counted });
     }
-    if entry.preflight.as_ref().is_some_and(|p| !p.complete) {
+    // A counted attempt needs a preflight that says the run finished; none is not "complete".
+    if !entry.preflight.as_ref().is_some_and(|p| p.complete) {
         return Err(Refusal::IncompleteRunCannotCount);
     }
     let receipt = entry.receipt.as_ref().ok_or(Refusal::ReceiptRequired)?;
