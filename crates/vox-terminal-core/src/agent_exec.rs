@@ -344,10 +344,11 @@ impl LocalHost {
         *lock(&entry.last_output_at) = started;
         let block_id = lock(&entry.session).begin_pty_submission(clean_cmd.clone(), origin);
         let wire_line = format_agent_command_for_shell(&shell_name, osc633_capable, &clean_cmd);
+        let eol = crate::host::pty_line_ending(&shell_name);
         let write_res = {
             let mut pty_guard = lock(&entry.pty);
             match pty_guard.as_mut() {
-                Some(pty) => pty.write(format!("{wire_line}\n").as_bytes()),
+                Some(pty) => pty.write(format!("{wire_line}{eol}").as_bytes()),
                 None => Err(anyhow!("terminal session {} is closed", req.session_id)),
             }
         };
@@ -483,7 +484,8 @@ impl LocalHost {
         lock(&entry.session).resume_awaiting_block(block_id)?;
         *lock(&entry.last_output_at) = Instant::now();
         let payload = if append_newline {
-            format!("{text}\n")
+            let eol = crate::host::pty_line_ending(&entry.shell_name);
+            format!("{text}{eol}")
         } else {
             text.to_string()
         };
