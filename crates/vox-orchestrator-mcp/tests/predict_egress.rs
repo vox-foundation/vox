@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 use vox_orchestrator::models::{ModelRegistry, PredictLocalCandidate};
+use vox_orchestrator_mcp::predict::context::{TurnRef, build_context};
 use vox_orchestrator_mcp::predict::dispatch::{DispatchRequest, Source, dispatch};
 use vox_orchestrator_mcp::predict::route::PredictPrivacyCfg;
 use vox_orchestrator_mcp::predict::{PredictContext, PredictKind};
@@ -139,4 +140,86 @@ async fn local_prediction_reaches_a_loopback_server_with_three_messages() {
         reqs[0].headers.get("authorization").is_none(),
         "a loopback route carries no credential"
     );
+}
+
+// ── Task 2: the context builder is the only text that may leave the process ──────────────────
+
+#[derive(serde::Deserialize)]
+struct Canary {
+    turn: String,
+    safe: String,
+    forbidden: Vec<String>,
+}
+
+fn canary() -> Canary {
+    serde_json::from_str(include_str!("fixtures/predict_canary.json")).expect("fixture parses")
+}
+
+async fn send_context(kind: PredictKind, context: &PredictContext) -> String {
+    let server = sse_server(&["ok"]).await;
+    let registry = candidate_registry();
+    let privacy = local_cfg(&server.uri());
+    dispatch(&DispatchRequest {
+        kind,
+        context,
+        draft: None,
+        registry: &registry,
+        privacy: &privacy,
+        deadline: Duration::from_secs(5),
+    })
+    .await
+    .expect("local prediction succeeds");
+    let bodies = recorded_bodies(&server).await;
+    assert_eq!(bodies.len(), 1);
+    bodies[0].to_string()
+}
+
+#[tokio::test]
+async fn the_canary_turn_never_reaches_the_wire() {
+    let c = canary();
+    let history = [
+        TurnRef {
+            id: "u1",
+            role: "user",
+            content: "raw user prompt RAW-USER-TEXT with @term:3 and sk-canaryUSER00000000",
+        },
+        TurnRef {
+            id: "a1",
+            role: "assistant",
+            content: &c.turn,
+        },
+    ];
+    let context = build_context(&history).expect("canary turn scrubs");
+    let wire = send_context(PredictKind::NextPrompt, &context).await;
+
+    for f in &c.forbidden {
+        assert!(!wire.contains(f.as_str()), "{f} reached the wire: {wire}");
+    }
+    assert!(
+        !wire.contains("RAW-USER-TEXT"),
+        "stored user text left the process"
+    );
+    assert!(
+        wire.contains(&c.safe),
+        "the safe sentence is what is sent: {wire}"
+    );
+
+    // Positive control: the same fixture sent unscrubbed IS visible to this capture, so the
+    // absence above cannot come from a recorder that sees nothing.
+    let raw = PredictContext {
+        last_turn: c.turn.clone(),
+        turn_id: "a1".into(),
+        redactions: 0,
+    };
+    let raw_wire = send_context(PredictKind::NextPrompt, &raw).await;
+    for f in [
+        "CANARY-ENVELOPE-OUTPUT",
+        "CANARY-HUNTER2",
+        "CANARY-BASH-FENCE-BODY",
+    ] {
+        assert!(
+            raw_wire.contains(f),
+            "control: {f} should be visible unscrubbed"
+        );
+    }
 }

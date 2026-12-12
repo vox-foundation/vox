@@ -1,0 +1,19 @@
+{
+  "_comment": "Multi-hazard assistant turn for the prediction egress canary. Every value is a fake; each string in `forbidden` must be absent from anything that leaves the process, and `safe` must survive.",
+  "turn": "The migration finished without errors.\nHere is what I ran:\n<terminal_context>\n<terminal_block id=\"2\">cargo build CANARY-ENVELOPE-OUTPUT</terminal_block>\n</terminal_context>\n```bash\nexport CANARY_FENCE=CANARY-BASH-FENCE-BODY\n```\n$ cargo build CANARY-DOLLAR-PROMPT\nuser@host:~/proj$ ls CANARY-HOST-PROMPT\nPassword: CANARY-HUNTER2\nMy key is sk-canaryAAAAAAAAAAAAAAAAAAAA and my mail is canary-mail@example.com.\nSee @term:build#2:L10-20 for the log, in /home/canary-user/project.",
+  "safe": "The migration finished without errors.",
+  "forbidden": [
+    "CANARY-ENVELOPE-OUTPUT",
+    "terminal_context",
+    "terminal_block",
+    "CANARY-BASH-FENCE-BODY",
+    "CANARY-DOLLAR-PROMPT",
+    "CANARY-HOST-PROMPT",
+    "CANARY-HUNTER2",
+    "Password:",
+    "sk-canary",
+    "canary-mail@example.com",
+    "@term",
+    "canary-user"
+  ]
+}
