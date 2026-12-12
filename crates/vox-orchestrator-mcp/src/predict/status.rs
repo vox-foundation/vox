@@ -50,17 +50,31 @@ fn offline_entry(deps: &PredictDeps, kind: PredictKind) -> Option<OfflineEntry> 
         .cloned()
 }
 
-fn kind_status(deps: &PredictDeps, kind: PredictKind) -> KindStatusDto {
+fn kind_status(deps: &PredictDeps, kind: PredictKind, now_ms: u64) -> KindStatusDto {
     let gate = (deps.gate)(kind);
+    let gate_open = gate.is_ok();
+    // The tier is asked without its side effect: reading status never starts a benchmark.
+    let tier = deps.runtime.servable(kind, now_ms);
+    let refusal = match (gate, &tier) {
+        (Err(g), _) => Some(Refusal::from(g)),
+        (Ok(()), Err(t)) => Some(Refusal::from(*t)),
+        (Ok(()), Ok(_)) => None,
+    };
     KindStatusDto {
         kind: kind.slug().to_string(),
-        enabled: gate.is_ok(),
-        refusal: gate.err().map(|g| Refusal::from(g).slug().to_string()),
-        offline: offline_entry(deps, kind).map(|e| OfflineDto {
-            n: narrow(e.n),
-            passed: narrow(e.passed),
-            pass_rate: e.pass_rate,
-            echo_pass_rate: e.baselines.last_message_echo.pass_rate,
+        enabled: refusal.is_none(),
+        gate_open,
+        quality_floor: "record_only".to_string(),
+        refusal: refusal.map(|r| r.slug().to_string()),
+        offline: offline_entry(deps, kind).map(|e| {
+            let echo = e.baselines.last_message_echo.pass_rate;
+            OfflineDto {
+                n: narrow(e.n),
+                passed: narrow(e.passed),
+                pass_rate: e.pass_rate,
+                echo_pass_rate: echo,
+                beats_echo: e.pass_rate > echo,
+            }
         }),
     }
 }
@@ -96,7 +110,7 @@ pub fn build_status(deps: &PredictDeps, now_ms: u64) -> PredictStatusDto {
         },
         kinds: PredictKind::ALL
             .into_iter()
-            .map(|k| kind_status(deps, k))
+            .map(|k| kind_status(deps, k, now_ms))
             .collect(),
     }
 }

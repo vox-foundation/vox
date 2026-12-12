@@ -2068,10 +2068,15 @@ export interface PredictStatusDto {
   model: { served_model: string; verified_by: 'served_model_id'; revision_verified: boolean };
   kinds: Array<{
     kind: PredictKind;
+    /** Gate open AND this host's tier serves the kind. Says nothing about quality: read `offline` and `beats_echo`. */
     enabled: boolean;
+    /** The offline gate alone, before the tier. */
+    gate_open: boolean;
+    /** Always 'record_only': no minimum pass rate gates `enabled`. */
+    quality_floor: 'record_only';
     refusal: string | null;
     /** Recorded offline result. `pass_rate` is a record, not a quality guarantee (see the SSOT page). */
-    offline: { n: number; passed: number; pass_rate: number; echo_pass_rate: number } | null;
+    offline: { n: number; passed: number; pass_rate: number; echo_pass_rate: number; beats_echo: boolean } | null;
   }>;
 }
 

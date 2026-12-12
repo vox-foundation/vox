@@ -661,12 +661,21 @@ async fn status_reports_tier_measurement_budgets_verdict_source_and_each_kind() 
         .map(|k| k["enabled"].as_bool().unwrap())
         .collect();
     assert_eq!(on, [true, false, true], "{v}");
+    let gate: Vec<_> = kinds
+        .iter()
+        .map(|k| k["gate_open"].as_bool().unwrap())
+        .collect();
+    assert_eq!(
+        gate,
+        [true, false, true],
+        "a closed gate is reported as closed: {v}"
+    );
     assert_eq!(kinds[1]["refusal"], "gate_no_offline_result");
     assert!(kinds[1]["offline"].is_null());
     assert!(kinds[0]["refusal"].is_null());
     assert_eq!(
         kinds[0]["offline"],
-        json!({"n": 30, "passed": 12, "pass_rate": 0.4, "echo_pass_rate": 0.1})
+        json!({"n": 30, "passed": 12, "pass_rate": 0.4, "echo_pass_rate": 0.1, "beats_echo": true})
     );
     no_text_keys(&v);
 }
@@ -872,4 +881,107 @@ fn neither_new_tool_parks_for_approval() {
         );
         assert!(!plan.gated, "{tool} must not park for approval");
     }
+}
+
+// ---- status: enabled accounts for the tier and carries the quality qualifier (IN-03) -----------
+
+/// A runtime over `dir` holding a measurement taken now.
+fn measured_runtime(dir: &Path, live_p95: u32, turn_end_p95: u32) -> TierRuntime {
+    let (th, policy) = embedded();
+    let m = Measurement {
+        n: 20,
+        live_p95,
+        turn_end_p95,
+        live_p50: live_p95 / 2,
+        turn_end_p50: turn_end_p95 / 2,
+    };
+    write(dir, &TierFile::new(&host(), &th, &policy, m, unix_ms())).unwrap();
+    TierRuntime::new(dir, host(), None)
+}
+
+#[tokio::test]
+async fn status_does_not_call_a_kind_enabled_that_the_tier_refuses() {
+    let server = model_server("qwen3.5-0.8b", "x").await;
+    let (dir, events) = (TempDir::new().unwrap(), Events::default());
+    // Slow enough for `local-turn-end`: the ghost is refused by the tier though its gate is open.
+    let d = deps(
+        &server,
+        measured_runtime(dir.path(), 900, 1000),
+        &PredictKind::ALL,
+        &events,
+    );
+    let v = data(&predict_status_with(&json!({}), &d));
+    assert_eq!(v["tier"], "local-turn-end", "{v}");
+    let kinds = v["kinds"].as_array().unwrap();
+    let on: Vec<_> = kinds
+        .iter()
+        .map(|k| k["enabled"].as_bool().unwrap())
+        .collect();
+    assert_eq!(on, [true, false, true], "{v}");
+    let gate_open: Vec<_> = kinds
+        .iter()
+        .map(|k| k["gate_open"].as_bool().unwrap())
+        .collect();
+    assert_eq!(
+        gate_open,
+        [true, true, true],
+        "the gate is reported on its own: {v}"
+    );
+    assert_eq!(kinds[1]["refusal"], "tier_off");
+    assert!(kinds[0]["refusal"].is_null());
+}
+
+#[tokio::test]
+async fn status_of_an_unmeasured_host_with_open_gates_names_the_tier_and_starts_no_benchmark() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let starts = Arc::new(AtomicUsize::new(0));
+    let counter = starts.clone();
+    let bench: BenchFn = Arc::new(move || {
+        counter.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async { Err("test_over") })
+    });
+    let server = model_server("qwen3.5-0.8b", "x").await;
+    let (dir, events) = (TempDir::new().unwrap(), Events::default());
+    let d = deps(
+        &server,
+        runtime(dir.path(), false, Some(bench)),
+        &PredictKind::ALL,
+        &events,
+    );
+    let v = data(&predict_status_with(&json!({}), &d));
+    for k in v["kinds"].as_array().unwrap() {
+        assert_eq!(k["enabled"], false, "{v}");
+        assert_eq!(k["gate_open"], true, "{v}");
+        assert_eq!(k["refusal"], "tier_unmeasured", "{v}");
+    }
+    assert_eq!(v["benchmark"], "idle");
+    assert_eq!(
+        starts.load(Ordering::SeqCst),
+        0,
+        "reading status started a benchmark"
+    );
+}
+
+#[tokio::test]
+async fn every_kind_carries_the_record_only_floor_and_whether_it_beats_the_echo() {
+    let server = model_server("qwen3.5-0.8b", "x").await;
+    let (dir, events) = (TempDir::new().unwrap(), Events::default());
+    let d = deps(
+        &server,
+        runtime(dir.path(), true, None),
+        &[PredictKind::NextPrompt],
+        &events,
+    );
+    let v = data(&predict_status_with(&json!({}), &d));
+    for k in v["kinds"].as_array().unwrap() {
+        assert_eq!(k["quality_floor"], "record_only", "{v}");
+    }
+    let o = &v["kinds"][0]["offline"];
+    assert_eq!(o["n"], 30);
+    assert_eq!(o["pass_rate"], 0.4);
+    assert_eq!(
+        o["beats_echo"], true,
+        "0.4 against an echo baseline of 0.1: {v}"
+    );
+    assert!(v["kinds"][1]["offline"].is_null());
 }

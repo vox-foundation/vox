@@ -266,16 +266,19 @@ impl TierRuntime {
     /// `local-turn-end`. No valid measurement is `Unmeasured` (and starts a benchmark), a measured
     /// slow host is `Off`.
     pub fn check(&self, kind: PredictKind, now_ms: u64) -> Result<&'static str, TierRefusal> {
-        let tier = match self.tier(now_ms) {
-            Ok((tier, _, _)) => tier,
-            Err(_) => {
-                self.maybe_start_benchmark(now_ms);
-                return Err(TierRefusal::Unmeasured);
-            }
-        };
-        if lock(&self.state).demoted {
+        let served = self.servable(kind, now_ms);
+        if served == Err(TierRefusal::Unmeasured) || lock(&self.state).demoted {
             self.maybe_start_benchmark(now_ms);
         }
+        served
+    }
+
+    /// The answer of [`Self::check`] without its side effect: nothing is benchmarked. The status
+    /// surface asks this, so reading status never starts a measurement.
+    pub fn servable(&self, kind: PredictKind, now_ms: u64) -> Result<&'static str, TierRefusal> {
+        let Ok((tier, _, _)) = self.tier(now_ms) else {
+            return Err(TierRefusal::Unmeasured);
+        };
         match (kind, tier) {
             (_, Tier::LocalLive) => Ok(Tier::LocalLive.slug()),
             (PredictKind::LiveGhost, _) | (_, Tier::Off) => Err(TierRefusal::Off),

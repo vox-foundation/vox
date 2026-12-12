@@ -405,3 +405,31 @@ async fn the_benchmark_measures_the_endpoint_it_is_keyed_on_and_runtimes_for_it_
         Err(TierRefusal::Unmeasured)
     );
 }
+
+// ---- IN-03: asking whether a kind is servable never starts a benchmark -------------------------
+
+#[tokio::test]
+async fn servable_answers_like_check_but_never_starts_a_benchmark() {
+    let (f, starts) = bench(Ok(m(100, 900)), None);
+    let (rt, _d) = runtime(None, Some(f));
+    for k in PredictKind::ALL {
+        assert_eq!(rt.servable(k, NOW), Err(TierRefusal::Unmeasured), "{k:?}");
+    }
+    assert_eq!(starts.load(Ordering::SeqCst), 0, "servable started one");
+    assert_eq!(
+        rt.check(PredictKind::NextPrompt, NOW),
+        Err(TierRefusal::Unmeasured)
+    );
+    settle(&rt).await;
+    assert_eq!(starts.load(Ordering::SeqCst), 1, "control: check does");
+
+    let (slow, _d2) = runtime(Some(m(900, 1000)), None);
+    assert_eq!(
+        slow.servable(PredictKind::LiveGhost, NOW + 1),
+        Err(TierRefusal::Off)
+    );
+    assert_eq!(
+        slow.servable(PredictKind::NextPrompt, NOW + 1),
+        Ok("local-turn-end")
+    );
+}

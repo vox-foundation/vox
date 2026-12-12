@@ -58,14 +58,23 @@ pub struct OfflineDto {
     pub passed: u32,
     pub pass_rate: f64,
     pub echo_pass_rate: f64,
+    /// `pass_rate` is above `echo_pass_rate`. `false` means the model does no better than
+    /// repeating the last message, whatever `enabled` says.
+    pub beats_echo: bool,
 }
 
-/// One kind's state: whether it may be shown and, if not, why.
+/// One kind's state: whether it is served now and, if not, why. `enabled` means the offline gate
+/// is open AND this host's tier serves the kind; it says nothing about quality: the offline floor
+/// is record-only, so read it with `offline` (the recorded rate, `n` and `beats_echo`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct KindStatusDto {
     pub kind: String,
     pub enabled: bool,
-    /// The gate refusal slug (only when not enabled).
+    /// The offline gate alone, before the tier is considered.
+    pub gate_open: bool,
+    /// Always `record_only`: no minimum pass rate gates `enabled` (decision D-664-3).
+    pub quality_floor: String,
+    /// Why it is not served: the gate refusal slug, else the tier refusal slug (only when not enabled).
     pub refusal: Option<String>,
     /// The recorded offline result, when one exists.
     pub offline: Option<OfflineDto>,

@@ -91,6 +91,11 @@ describe('prediction command mocks (Phase 664)', () => {
       expect(status.cloud_fallback).toBe(false);
       expect(status.model).toEqual({ served_model: 'qwen3.5-0.8b', verified_by: 'served_model_id', revision_verified: false });
       expect(status.kinds.map((k: { kind: string }) => k.kind)).toEqual(['next_prompt', 'live_ghost', 'reply_chips']);
+      for (const k of status.kinds) {
+        expect(k.quality_floor).toBe('record_only');
+        expect(typeof k.gate_open).toBe('boolean');
+        expect(typeof k.offline.beats_echo).toBe('boolean');
+      }
       expect(JSON.stringify(status)).not.toMatch(/https?:\/\//);
       expect(await call('predict_feedback', { kind: 'next_prompt', outcome: 'accepted' })).toBeNull();
     });
