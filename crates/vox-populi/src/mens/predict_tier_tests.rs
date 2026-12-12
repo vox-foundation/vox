@@ -1,4 +1,6 @@
 use super::*;
+use crate::mens::frozen_baselines::{file_blake3, load_index};
+use std::path::{Path, PathBuf};
 
 #[test]
 fn summarize_is_nearest_rank_on_one_to_twenty() {
@@ -371,4 +373,173 @@ fn the_turn_end_budget_must_exceed_the_live_budget() {
     t.turn_end_p95_ttft_ms = Some(150);
     let e = check_tiers(&t, &r, "digest").unwrap_err();
     assert!(e.contains("not above"), "{e}");
+}
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn committed_receipt() -> Receipt {
+    let text = std::fs::read_to_string(root().join(S1_RECEIPT_REL)).expect("committed S1 receipt");
+    serde_json::from_str(&text).expect("receipt parses")
+}
+
+fn committed_tiers_text() -> String {
+    std::fs::read_to_string(root().join(TIERS_REL)).expect("committed tiers file")
+}
+
+fn committed_tiers() -> Tiers {
+    serde_yaml::from_str(&committed_tiers_text()).expect("tiers parse")
+}
+
+fn committed_digest() -> String {
+    file_blake3(&root().join(S1_RECEIPT_REL)).unwrap()
+}
+
+/// The committed file written to a temp dir and read back, so a check runs on a real copy.
+fn receipt_copy(dir: &Path, edit: impl FnOnce(&mut Receipt)) -> (Receipt, String) {
+    let mut r = committed_receipt();
+    edit(&mut r);
+    let path = dir.join("receipt.json");
+    std::fs::write(&path, serde_json::to_string_pretty(&r).unwrap()).unwrap();
+    let back = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    (back, file_blake3(&path).unwrap())
+}
+
+fn tiers_copy(dir: &Path, edit: impl FnOnce(&mut Tiers)) -> Tiers {
+    let mut t = committed_tiers();
+    edit(&mut t);
+    let path = dir.join("tiers.yaml");
+    std::fs::write(&path, serde_yaml::to_string(&t).unwrap()).unwrap();
+    serde_yaml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap()
+}
+
+#[test]
+fn the_committed_receipt_conforms() {
+    check_s1_receipt(&committed_receipt()).unwrap();
+}
+
+#[test]
+fn the_committed_receipt_is_on_a_frozen_base_pin() {
+    let r = committed_receipt();
+    let index = load_index(&root()).unwrap();
+    assert!(
+        index.entries.contains_key(&r.base_pin),
+        "{} has no frozen baseline",
+        r.base_pin
+    );
+}
+
+#[test]
+fn the_committed_tiers_conform_to_the_committed_receipt() {
+    check_tiers(
+        &committed_tiers(),
+        &committed_receipt(),
+        &committed_digest(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn the_embedded_tiers_are_the_committed_file() {
+    assert_eq!(embedded_tiers(), &committed_tiers());
+}
+
+#[test]
+fn the_tracked_files_hold_no_home_directory_path() {
+    let receipt = std::fs::read_to_string(root().join(S1_RECEIPT_REL)).unwrap();
+    for text in [receipt, committed_tiers_text()] {
+        assert!(!text.contains("/Users/") && !text.contains("C:\\Users"));
+    }
+}
+
+#[test]
+fn an_edited_recorded_decision_in_a_receipt_copy_fails_the_receipt_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let flipped = match committed_receipt().decisions.unwrap().sharing {
+        Sharing::Dedicated => Sharing::Shared,
+        Sharing::Shared => Sharing::Dedicated,
+    };
+    let (copy, _) = receipt_copy(dir.path(), |r| {
+        r.decisions.as_mut().unwrap().sharing = flipped
+    });
+    let e = check_s1_receipt(&copy).unwrap_err();
+    assert!(e.contains("recomputed"), "{e}");
+}
+
+#[test]
+fn an_edited_cell_number_in_a_receipt_copy_fails_both_checkers() {
+    let tiers = committed_tiers();
+    let dedicated = committed_receipt()
+        .cell(CELL_DEDICATED_LOAD)
+        .unwrap()
+        .client_ttft_ms
+        .unwrap()
+        .p95;
+    // Push the shared-under-load p95 to the other side of the sharing rule.
+    let to = match tiers.sharing_verdict {
+        Sharing::Dedicated => 0,
+        Sharing::Shared => dedicated * 10 + 10,
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let (copy, digest) = receipt_copy(dir.path(), |r| {
+        let p = cell_mut(r, CELL_SHARED_LOAD)
+            .client_ttft_ms
+            .as_mut()
+            .unwrap();
+        p.min = p.min.min(to);
+        p.p95 = to;
+        p.p50 = p.p50.min(to);
+        p.max = p.max.max(to);
+    });
+    assert!(
+        check_s1_receipt(&copy).is_err(),
+        "edited receipt still conforms"
+    );
+    assert!(
+        check_tiers(&tiers, &copy, &digest).is_err(),
+        "tiers accept an edited receipt"
+    );
+}
+
+#[test]
+fn a_lowered_budget_in_a_tiers_copy_fails_the_headroom_rule() {
+    let r = committed_receipt();
+    let dir = tempfile::tempdir().unwrap();
+    let t = tiers_copy(dir.path(), |t| {
+        // One millisecond under the bound the reference p95 sets.
+        t.turn_end_p95_ttft_ms = Some((t.reference_turn_end_p95_ms * 5).div_ceil(4) - 1);
+    });
+    let e = check_tiers(&t, &r, &committed_digest()).unwrap_err();
+    assert!(
+        e.contains("headroom") || e.contains("no budget") || e.contains("not above"),
+        "{e}"
+    );
+}
+
+#[test]
+fn a_changed_sharing_verdict_in_a_tiers_copy_fails() {
+    let r = committed_receipt();
+    let flipped = match committed_tiers().sharing_verdict {
+        Sharing::Dedicated => Sharing::Shared,
+        Sharing::Shared => Sharing::Dedicated,
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let t = tiers_copy(dir.path(), |t| t.sharing_verdict = flipped);
+    let e = check_tiers(&t, &r, &committed_digest()).unwrap_err();
+    assert!(e.contains("sharing_verdict"), "{e}");
+}
+
+#[test]
+fn a_remote_default_endpoint_in_a_tiers_copy_fails() {
+    let r = committed_receipt();
+    let dir = tempfile::tempdir().unwrap();
+    let t = tiers_copy(dir.path(), |t| {
+        t.dedicated_default_endpoint = "http://203.0.113.9:11436".to_string();
+    });
+    assert!(
+        check_tiers(&t, &r, &committed_digest())
+            .unwrap_err()
+            .contains("loopback")
+    );
 }

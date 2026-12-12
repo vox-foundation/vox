@@ -795,6 +795,14 @@ contracts:
     enforced_by:
       - cargo nextest run -p vox-populi --features mens frozen_baselines
 
+  - id: mens-predict-latency-tiers-v1
+    path: contracts/mens/predict-latency-tiers.v1.yaml
+    owner: mens
+    kind: yaml
+    description: Local prediction TTFT budgets, sharing verdict and dedicated endpoint derived from the S1 receipt; every value is recomputed from the receipt by a test.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_tier
+
   - id: mens-attempt-ledger-schema-v1
     path: contracts/mens/attempt-ledger.v1.schema.json
     owner: mens

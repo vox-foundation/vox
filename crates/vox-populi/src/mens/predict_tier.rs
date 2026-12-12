@@ -5,6 +5,7 @@
 //! checkers in this module recompute them, so a hand-edited number or verdict fails.
 
 use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
 
 /// The S1 receipt, relative to the workspace root.
 pub const S1_RECEIPT_REL: &str = "contracts/reports/mens-predict-ttft-s1.v1.json";
@@ -400,7 +401,9 @@ pub fn check_tiers(t: &Tiers, r: &Receipt, receipt_blake3: &str) -> Result<(), S
         ));
     }
     if t.receipt_blake3 != receipt_blake3 {
-        return Err("receipt_blake3 differs from the receipt file's digest".into());
+        return Err(format!(
+            "receipt_blake3 differs from the receipt file's digest {receipt_blake3}"
+        ));
     }
     if t.reference_hardware_id != r.hardware.id {
         return Err("reference_hardware_id differs from the receipt's hardware id".into());
@@ -461,6 +464,19 @@ pub fn default_endpoint(t: &Tiers) -> DefaultEndpoint {
         Sharing::Shared => DefaultEndpoint::Chat,
         Sharing::Dedicated => DefaultEndpoint::Dedicated(t.dedicated_default_endpoint.clone()),
     }
+}
+
+/// The tracked tier budgets, compiled in.
+pub fn embedded_tiers() -> &'static Tiers {
+    static TIERS: OnceLock<Tiers> = OnceLock::new();
+    TIERS.get_or_init(|| {
+        serde_yaml::from_str(include_str!(
+            "../../../../contracts/mens/predict-latency-tiers.v1.yaml"
+        ))
+        .expect(
+            "contracts/mens/predict-latency-tiers.v1.yaml is validated by the predict_tier tests",
+        )
+    })
 }
 
 #[cfg(test)]
