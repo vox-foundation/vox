@@ -258,6 +258,16 @@ pub(super) struct TrainingLoopStats {
     pub skip_short_seq: u64,
     pub skip_curriculum: u64,
     pub skip_token_id_oob: u64,
+    /// Rows longer than `seq_len` (answer tail clipped). Counts cover the current
+    /// process only (a resume restarts them) and a row is counted once per epoch it
+    /// is visited; training rows only, never the validation pass.
+    pub truncated_rows: u64,
+    /// Rows whose prompt middle was trimmed to fit `seq_len`. Same scope as
+    /// `truncated_rows`.
+    pub prompt_trimmed_rows: u64,
+    /// Rows that reached the encoded stage: the denominator for the two counts above.
+    /// Same scope as `truncated_rows`.
+    pub rows_encoded: u64,
 }
 
 /// Calculate cosine learning rate with linear warmup.

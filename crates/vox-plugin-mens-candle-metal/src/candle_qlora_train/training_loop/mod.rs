@@ -320,6 +320,9 @@ pub fn run_training_loop(
     let mut skip_no_supervised_positions: u64 = 0;
     let mut skip_short_seq: u64 = 0;
     let mut skip_curriculum: u64 = 0;
+    let mut truncated_rows: u64 = 0;
+    let mut prompt_trimmed_rows: u64 = 0;
+    let mut rows_encoded: u64 = 0;
     let mut skip_token_id_oob: u64 = 0;
     let mut token_oob_warned = false;
     let mut trajectory_weighted_pairs: u64 = 0;
@@ -483,6 +486,11 @@ pub fn run_training_loop(
                 };
 
                 total_tokens += enc.raw_token_len;
+                let trunc =
+                    encoding::truncation_flags(enc.raw_token_len, enc.trunc_offset, config.seq_len);
+                rows_encoded += 1;
+                truncated_rows += u64::from(trunc.truncated);
+                prompt_trimmed_rows += u64::from(trunc.prompt_trimmed);
 
                 if !encoding::token_ids_in_model_vocab(&enc.ids, bundle.vocab)
                     || enc
@@ -1218,6 +1226,9 @@ pub fn run_training_loop(
             skip_short_seq,
             skip_curriculum,
             skip_token_id_oob,
+            truncated_rows,
+            prompt_trimmed_rows,
+            rows_encoded,
         },
         run_start_inst,
         peak_metal_bytes,
