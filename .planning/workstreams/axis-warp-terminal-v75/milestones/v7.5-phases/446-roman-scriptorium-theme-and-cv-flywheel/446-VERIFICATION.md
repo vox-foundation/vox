@@ -82,7 +82,7 @@ covered_digest: "v1:sha256:51510c684f4ef537cc108e9bade689c1dfb42eaf9c1db6809a60f
 
 # Phase 446: Roman Scriptorium Theme & CV Flywheel Verification Report
 
-**Phase Goal:** Enforce `--font-terminal-mono` CSS containment and Dual-Surface Roman Scriptorium tokens across all 4 theme profiles (`arcane`, `slate`, `travertine`, `high-contrast`), add deterministic terminal CV metrics, and converge across multi-pass Playwright + `@ngi/platform-ssot` + VLM audits at `900x600`..`1920x1080`.
+**Phase Goal:** Enforce `--font-terminal-mono` CSS containment and Dual-Surface Roman Scriptorium tokens across all 4 theme profiles (`arcane`, `slate`, `travertine`, `high-contrast`), add deterministic terminal CV metrics, and converge across multi-pass Playwright + `platform-ssot` + VLM audits at `900x600`..`1920x1080`.
 **Verified:** 2026-11-16T03:58:30Z
 **Status:** passed
 

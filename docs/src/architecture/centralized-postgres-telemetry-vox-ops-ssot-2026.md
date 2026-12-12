@@ -46,7 +46,7 @@ A full workspace audit across `crates/vox-telemetry`, `crates/vox-telemetry-otlp
 
 ## 3. Fenced PostgreSQL Architecture on `helios-postgres`
 
-Following the proven house standard across `ramada` (ADR-0008, `ramada-facts-grants.md` D-36) and `ngi.video` (`deploy/helios/ngi-video-db-setup`), `vox-ops` shares the existing `helios-postgres` container (`q40ck888ggkkcsosgcwgc0oo`, `pgvector/pgvector:pg17`, ~7 MB marginal disk, ~0 extra RAM) with strict **three-role privilege fencing**:
+Following the proven house standard across `ramada` (ADR-0008, `ramada-facts-grants.md` D-36) and the private platform repo (`deploy/helios/platform-video-db-setup`), `vox-ops` shares the existing `helios-postgres` container (`q40ck888ggkkcsosgcwgc0oo`, `pgvector/pgvector:pg17`, ~7 MB marginal disk, ~0 extra RAM) with strict **three-role privilege fencing**:
 
 ```vox-diagram
 graph {

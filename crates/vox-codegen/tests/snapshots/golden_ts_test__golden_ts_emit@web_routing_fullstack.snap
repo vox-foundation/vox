@@ -158,7 +158,7 @@ export function subscribeVoxEventStream<T>(
 }
 
 /**
- * Client-side OPFS chunked media cache helper (`CLOUD-01`, `ngi.video` / `cineflow` parity).
+ * Client-side OPFS chunked media cache helper (`CLOUD-01`, `cineflow` parity).
  * Fetches via HTTP `Range` when uncached and stores in Origin Private File System.
  */
 export async function readOrCacheOpfsBlob(

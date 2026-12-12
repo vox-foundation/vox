@@ -113,7 +113,7 @@ Phases needing targeted platform verification during phase planning:
 - **Phase 442:** Verify AST tokenization edge cases (`$()`, backticks, `pwsh -EncodedCommand`, `find -exec`) against `contracts/terminal/exec-policy.v1.yaml`.
 
 Phases with well-established internal Vox patterns:
-- **Phase 443 & Phase 446:** Follow established `v6.6` `themeContract.ts` and `v7.2` `@ngi/platform-ssot` `cv-flywheel.spec.ts` harnesses.
+- **Phase 443 & Phase 446:** Follow established `v6.6` `themeContract.ts` and `v7.2` `platform-ssot` `cv-flywheel.spec.ts` harnesses.
 
 ## Confidence Assessment
 

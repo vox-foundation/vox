@@ -18,8 +18,8 @@ missing_artifacts:
 
 ## Decisions
 
-### Executed the full-app @ngi/platform-ssot Computer Vision (CV) Flywheel a...
-Executed the full-app `@ngi/platform-ssot` Computer Vision (CV) Flywheel across all 32 registered surfaces in `SURFACE_REGISTRY` and the 4 core workbench captures (`chat-default`, `loquela-knobs`, `chat-dock-multi`, `urbs-civilization`).
+### Executed the full-app platform-ssot Computer Vision (CV) Flywheel a...
+Executed the full-app `platform-ssot` Computer Vision (CV) Flywheel across all 32 registered surfaces in `SURFACE_REGISTRY` and the 4 core workbench captures (`chat-default`, `loquela-knobs`, `chat-dock-multi`, `urbs-civilization`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 215-01-SUMMARY.md
