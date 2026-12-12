@@ -304,6 +304,7 @@ async fn main() {
             commands::mens_serve::mens_serve_stop,
             commands::mens_run_reports::mens_run_reports,
             commands::mens_run_reports::mens_ladder_status,
+            commands::mens_cell_scorecard::mens_cell_scorecard,
             commands::mens_run_reports::mens_save_custom_spoke,
             commands::mens_run_reports::mens_save_crucible_config,
             commands::mens_run_reports::mens_live_telemetry,

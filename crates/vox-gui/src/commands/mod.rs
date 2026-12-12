@@ -36,6 +36,7 @@ pub mod llm_spend;
 pub mod locator;
 pub mod mcp;
 pub mod memory;
+pub mod mens_cell_scorecard;
 pub mod mens_run_reports;
 pub mod mens_serve;
 pub mod mercatus;

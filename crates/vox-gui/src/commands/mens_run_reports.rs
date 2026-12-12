@@ -592,7 +592,7 @@ pub async fn mens_run_reports(run_dir: String) -> Result<MensRunReportsDto, Stri
     Ok(read_run_reports(Path::new(&run_dir)))
 }
 
-fn workspace_root_dir() -> Option<PathBuf> {
+pub(super) fn workspace_root_dir() -> Option<PathBuf> {
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     manifest_dir
         .parent()

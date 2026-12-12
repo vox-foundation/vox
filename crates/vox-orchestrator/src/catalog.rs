@@ -1164,6 +1164,10 @@ pub struct MensRunStatusEntry {
 }
 
 #[cfg(feature = "runtime")]
+pub use vox_populi::mens::cell_scorecard::{
+    Attempts, CellRow, CellScorecard, DiagnosisView, cell_scorecard, cell_scorecard_with,
+};
+#[cfg(feature = "runtime")]
 pub use vox_populi::mens::gate_flag::{
     GateFlag, gate_flag, retired_root_receipt, root_failure_waived, warning_for, workspace_root,
 };
