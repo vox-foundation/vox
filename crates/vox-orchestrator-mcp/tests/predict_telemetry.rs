@@ -9,7 +9,7 @@ use vox_orchestrator_mcp::predict::PredictKind;
 use vox_orchestrator_mcp::predict::candidate::local_registry;
 use vox_orchestrator_mcp::predict::engine::{
     EngineDeps, GateRefusal, OwnedTurn, PredictOutcome, PredictRequest, TierRefusal, no_observe,
-    production_gate, run,
+    run,
 };
 use vox_orchestrator_mcp::predict::memo::Memo;
 use vox_orchestrator_mcp::predict::model_check::ModelCheckCache;
@@ -68,6 +68,11 @@ async fn model(pieces: &[&str], delay: Duration) -> MockServer {
         .mount(&server)
         .await;
     server
+}
+
+/// A gate with no recorded result (what the production gate was before 664-08 recorded one).
+fn closed_gate(_: PredictKind) -> Result<(), GateRefusal> {
+    Err(GateRefusal::NoOfflineResult)
 }
 
 fn open_gate(_: PredictKind) -> Result<(), GateRefusal> {
@@ -252,7 +257,7 @@ async fn every_refusal_is_one_refused_event_with_its_own_slug() {
     ];
     for (name, req, open, tier_ok, want) in cases {
         let gate: &vox_orchestrator_mcp::predict::engine::GateFn =
-            if open { &open_gate } else { &production_gate };
+            if open { &open_gate } else { &closed_gate };
         let tier: &vox_orchestrator_mcp::predict::engine::TierFn =
             if tier_ok { &live_tier } else { &off_tier };
         let (out, events) = rig.go(&server, &req, gate, tier, |_| long()).await;

@@ -11,7 +11,7 @@ use vox_orchestrator_mcp::predict::engine::{
     EngineDeps, GateFn, OwnedTurn, PredictOutcome, PredictRequest, Refusal, TierRefusal,
     no_observe, no_sink, run,
 };
-use vox_orchestrator_mcp::predict::gate::{self, gate_with};
+use vox_orchestrator_mcp::predict::gate::gate_with;
 use vox_orchestrator_mcp::predict::memo::Memo;
 use vox_orchestrator_mcp::predict::model_check::ModelCheckCache;
 use vox_orchestrator_mcp::predict::route::{EndpointSource, PredictPrivacyCfg};
@@ -239,27 +239,8 @@ async fn a_missing_unparseable_or_inconsistent_file_refuses_every_kind() {
     assert_eq!(completions(&server).await, 0);
 }
 
-// ---- the production gate over the file this build embeds -----------------------------------
-
-#[tokio::test]
-async fn the_production_gate_refuses_every_kind_over_the_committed_file_with_zero_requests() {
-    let server = model_server().await;
-    for k in PredictKind::ALL {
-        assert_eq!(
-            serve(&server, &gate::production, k).await,
-            PredictOutcome::Refused(Refusal::GateNoOfflineResult),
-            "{k:?}"
-        );
-    }
-    assert_eq!(completions(&server).await, 0, "a closed gate sends nothing");
-    assert_eq!(
-        vox_populi::mens::predict_offline::parse_offline(
-            vox_populi::mens::predict_offline::embedded().offline_text
-        ),
-        Ok(OfflineFile::empty()),
-        "the committed file records no result, and no number is invented"
-    );
-}
+// ---- a result bound to the digests this build embeds ---------------------------------------
+// (the production gate over the committed file is covered by `predict_recorded.rs`)
 
 /// The MCP crate cannot call the recording command (no crate edge to the CLI), so the valid
 /// result is built by hand from the digests this build embeds; the CLI crate's tests prove the

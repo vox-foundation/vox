@@ -119,15 +119,19 @@ const SERVED: &str = "qwen3.5-0.8b";
 
 fn temp_root() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
-    let mut files = vec![
-        "contracts/mens/predict-prompts.v1.json".to_string(),
-        "contracts/mens/predict-offline.v1.json".to_string(),
-    ];
+    let mut files = vec!["contracts/mens/predict-prompts.v1.json".to_string()];
     for k in Kind::ALL {
         for t in [SetTier::Dev, SetTier::Gate] {
             files.push(set_rel(k, t));
         }
     }
+    // Every test starts from an empty result file, whatever the tracked one records.
+    std::fs::create_dir_all(dir.path().join("contracts/mens")).unwrap();
+    std::fs::write(
+        dir.path().join(OFFLINE_REL),
+        serde_json::to_string(&OfflineFile::empty()).unwrap(),
+    )
+    .unwrap();
     for rel in files {
         let to = dir.path().join(&rel);
         std::fs::create_dir_all(to.parent().unwrap()).unwrap();
@@ -216,7 +220,11 @@ fn record_with_the_dev_set_is_refused_before_any_request() {
         let e = evaluate(&a, root.path()).await.unwrap_err().to_string();
         assert!(e.contains("gate set only"), "{e}");
         assert_eq!(fake.completions.load(Relaxed), 0);
-        assert_eq!(offline_text(root.path()), offline_text(&workspace()));
+        assert_eq!(
+            offline_text(root.path()),
+            serde_json::to_string(&OfflineFile::empty()).unwrap(),
+            "a refused run leaves the starting file untouched"
+        );
     });
 }
 
@@ -533,10 +541,6 @@ fn an_entry_for_another_pin_or_an_unsafe_path_fails_conformance() {
     let root = temp_root();
     let mut file = OfflineFile::empty();
     let e = {
-        let mut f = OfflineFile::empty();
-        let t = std::fs::read_to_string(workspace().join(OFFLINE_REL)).unwrap();
-        assert_eq!(parse_offline(&t).unwrap(), f.clone());
-        f.entries.clear();
         OfflineEntry {
             report: "../outside.json".into(),
             report_blake3: String::new(),
@@ -589,10 +593,9 @@ fn an_entry_for_another_pin_or_an_unsafe_path_fails_conformance() {
 }
 
 #[test]
-fn the_committed_offline_file_is_empty_and_conformance_passes_over_it_vacuously() {
+fn the_committed_offline_file_parses_and_conformance_passes_over_the_tracked_files() {
     let text = offline_text(&workspace());
-    let file = parse_offline(&text).unwrap();
-    assert!(file.entries.is_empty(), "this plan records no result");
+    parse_offline(&text).unwrap();
     assert_eq!(conformance(&workspace()), Ok(()));
 }
 

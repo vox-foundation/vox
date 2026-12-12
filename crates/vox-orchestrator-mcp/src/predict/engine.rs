@@ -313,9 +313,18 @@ mod tests {
     }
 
     #[test]
-    fn the_production_gate_refuses_every_kind() {
+    fn the_production_gate_opens_exactly_the_kinds_the_committed_file_records() {
+        let text = vox_populi::mens::predict_offline::embedded().offline_text;
+        let file = vox_populi::mens::predict_offline::parse_offline(text).expect("tracked file");
         for k in PredictKind::ALL {
-            assert_eq!(production_gate(k), Err(GateRefusal::NoOfflineResult));
+            let recorded = file
+                .entries
+                .get(PREDICT_BASE_PIN)
+                .is_some_and(|kinds| kinds.contains_key(k.slug()));
+            assert_eq!(production_gate(k).is_ok(), recorded, "{k:?}");
+            if !recorded {
+                assert_eq!(production_gate(k), Err(GateRefusal::NoOfflineResult));
+            }
         }
     }
 

@@ -280,15 +280,23 @@ fn the_embedded_inputs_describe_three_gate_sets_of_thirty_items() {
 }
 
 #[test]
-fn the_tracked_result_file_records_nothing_so_every_kind_is_refused_as_no_result() {
+fn the_tracked_result_file_enables_exactly_the_kinds_it_records_and_refuses_the_rest() {
     let e = embedded();
-    assert_eq!(parse_offline(e.offline_text), Ok(OfflineFile::empty()));
+    let file = parse_offline(e.offline_text).expect("the tracked file parses");
     for k in Kind::ALL {
-        assert_eq!(
-            kind_enabled_from_text(Some(e.offline_text), k, PREDICT_BASE_PIN, &e.inputs),
-            Err(GateRefusal::NoBasePin),
-            "{k:?}"
-        );
+        let recorded = file
+            .entries
+            .get(PREDICT_BASE_PIN)
+            .is_some_and(|kinds| kinds.contains_key(k.slug()));
+        let got = kind_enabled_from_text(Some(e.offline_text), k, PREDICT_BASE_PIN, &e.inputs);
+        if recorded {
+            assert!(got.is_ok(), "{k:?} is recorded and must be fresh: {got:?}");
+        } else {
+            assert!(
+                matches!(got, Err(GateRefusal::NoBasePin | GateRefusal::NoKindEntry)),
+                "{k:?}: {got:?}"
+            );
+        }
     }
 }
 

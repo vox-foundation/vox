@@ -11,7 +11,7 @@ use vox_orchestrator_mcp::predict::PredictKind;
 use vox_orchestrator_mcp::predict::candidate::{local_registry, registry_for};
 use vox_orchestrator_mcp::predict::engine::{
     EngineDeps, GateRefusal, OwnedTurn, PredictOutcome, PredictRequest, PredictSource, Refusal,
-    TierRefusal, no_observe, no_sink, production_gate, run,
+    TierRefusal, no_observe, no_sink, run,
 };
 use vox_orchestrator_mcp::predict::memo::Memo;
 use vox_orchestrator_mcp::predict::model_check::ModelCheckCache;
@@ -154,6 +154,11 @@ fn clean_history() -> Vec<OwnedTurn> {
     vec![turn("u1", "user", "hi"), turn("a1", "assistant", SAFE_TURN)]
 }
 
+/// A gate with no recorded result (what the production gate was before 664-08 recorded one).
+fn closed_gate(_: PredictKind) -> Result<(), GateRefusal> {
+    Err(GateRefusal::NoOfflineResult)
+}
+
 fn permissive_gate(_: PredictKind) -> Result<(), GateRefusal> {
     Ok(())
 }
@@ -234,7 +239,7 @@ async fn a_clean_request_with_open_hooks_reaches_the_mock_exactly_once() {
 }
 
 #[tokio::test]
-async fn the_production_gate_and_an_unmeasured_tier_refuse_before_any_request() {
+async fn a_closed_gate_and_an_unmeasured_tier_refuse_before_any_request() {
     let server = sse_server(&["never"]).await;
     let privacy = cfg(&server.uri(), false);
     let h = Harness::new();
@@ -251,7 +256,7 @@ async fn the_production_gate_and_an_unmeasured_tier_refuse_before_any_request() 
     let unmeasured = move |k: PredictKind| runtime.check(k, 1_800_000_000_000);
 
     // Both hooks closed: the gate speaks first.
-    let deps = h.deps(&privacy, &production_gate, &unmeasured);
+    let deps = h.deps(&privacy, &closed_gate, &unmeasured);
     let out = run(
         &request(PredictKind::NextPrompt, None, clean_history()),
         &deps,
@@ -890,7 +895,7 @@ async fn a_refused_request_does_not_cancel_a_good_one_in_flight() {
                 "gate",
                 run(
                     &with_id(request(PredictKind::NextPrompt, None, clean_history()), 2),
-                    &h.deps(&privacy, &production_gate, &live_tier),
+                    &h.deps(&privacy, &closed_gate, &live_tier),
                 )
                 .await,
                 Refusal::GateNoOfflineResult,
