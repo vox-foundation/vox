@@ -173,6 +173,28 @@ pub fn try_encode_training_step(
     }))
 }
 
+/// How `fit_to_seq_len` treated one encoded row. Over-length rows are truncated, never
+/// skipped, so this is the only place the clipping becomes countable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TruncationFlags {
+    /// The row had more tokens than `seq_len` (the answer tail was clipped).
+    pub truncated: bool,
+    /// The prompt middle was trimmed to make the answer fit (`trunc_offset > 0`).
+    pub prompt_trimmed: bool,
+}
+
+/// Classify an encoded row. A row exactly at `seq_len` is not truncated.
+pub fn truncation_flags(
+    raw_token_len: usize,
+    trunc_offset: usize,
+    seq_len: usize,
+) -> TruncationFlags {
+    TruncationFlags {
+        truncated: raw_token_len > seq_len,
+        prompt_trimmed: trunc_offset > 0,
+    }
+}
+
 pub fn token_ids_in_model_vocab(ids: &[u32], vocab: usize) -> bool {
     if vocab == 0 {
         return false;
@@ -188,6 +210,18 @@ mod tests {
     fn chatml_word_tokenizer() -> Tokenizer {
         let tok_json = br#"{"version":"1.0","truncation":null,"padding":null,"added_tokens":[],"normalizer":null,"pre_tokenizer":{"type":"Whitespace"},"post_processor":null,"decoder":null,"model":{"type":"WordLevel","vocab":{"<|im_start|>system":0,"<|im_start|>user":1,"<|im_start|>assistant":2,"<|im_end|>":3,"<think>":4,"</think>":5,"/no_think":6,"sys":7,"fix":8,"pub":9,"fn":10,"sq":11,"x":12,"<unk>":13},"unk_token":"<unk>"}}"#;
         Tokenizer::from_bytes(tok_json).expect("valid chatml test tokenizer")
+    }
+
+    #[test]
+    fn truncation_flags_classifies_rows() {
+        let f = |raw, off, seq| {
+            let t = truncation_flags(raw, off, seq);
+            (t.truncated, t.prompt_trimmed)
+        };
+        assert_eq!(f(100, 0, 128), (false, false));
+        assert_eq!(f(128, 0, 128), (false, false));
+        assert_eq!(f(200, 0, 128), (true, false));
+        assert_eq!(f(200, 30, 128), (true, true));
     }
 
     #[test]
