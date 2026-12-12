@@ -100,6 +100,8 @@ retired_ids:
   - "recraft/recraft-v4.1-flash-v2:free"
   - "minimax/minimax-m2.5:free"
   - "nvidia/nemotron-3.5-super-vl:free"
+  # OpenRouter 404 (2026-12-11): "unavailable for free"; paid slug is qwen/qwen3-coder.
+  - "qwen/qwen3-coder:free"
   - "sourceful/riverflow-v2-max-preview"
   - "qwen/qwen-2.5-72b-instruct"
   - "qwen/qwen-2.5-coder-32b-instruct"
@@ -152,6 +154,7 @@ retired_migrations:
   "recraft/recraft-v4.1-flash-v2:free": "recraft/recraft-v4.1-flash-v2"
   "minimax/minimax-m2.5:free": "openrouter/free"
   "nvidia/nemotron-3.5-super-vl:free": "openrouter/free"
+  "qwen/qwen3-coder:free": "openrouter/free"
   "sourceful/riverflow-v2-max-preview": "black-forest-labs/flux-2-pro"
   "qwen/qwen-2.5-72b-instruct": "~deepseek/deepseek-flash-latest"
   "qwen/qwen-2.5-coder-32b-instruct": "~deepseek/deepseek-flash-latest"

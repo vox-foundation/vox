@@ -85,7 +85,6 @@ defaults:
   - role: free_floor
     models:
       - "google/gemma-4-31b-it:free"
-      - "qwen/qwen3-coder:free"
       - "openai/gpt-oss-120b:free"
       - "deepseek/deepseek-r1-0528:free"
       - "google/gemma-4-26b-a4b-it:free"
