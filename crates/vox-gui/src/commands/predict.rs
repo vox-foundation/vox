@@ -13,13 +13,12 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 
+use crate::remote::backend::BackendState;
+use crate::remote::calls::{BackendCalls, tool_data};
 use serde_json::{Value, json};
 use tauri::State;
 use tokio::sync::watch;
 pub use vox_orchestrator_mcp::gui_ops::dto::predict::{PredictCompleteDto, PredictStatusDto};
-
-use crate::remote::backend::BackendState;
-use crate::remote::calls::{BackendCalls, tool_data};
 
 const COMPLETE_TOOL: &str = "vox_predict_complete";
 const STATUS_TOOL: &str = "vox_predict_status";
@@ -30,6 +29,10 @@ type Key = (String, String);
 
 /// Latest request id per (session, kind). Ids come from one counter, so they strictly increase
 /// per key (and never repeat after a key's entry is removed).
+///
+/// The daemon keeps the highest id per key while a request runs, and a restarted GUI must not
+/// issue ids below one the previous process sent (it would be answered `superseded`), so the
+/// process counter starts from the wall clock, `1024` ids per millisecond.
 #[derive(Default)]
 pub(crate) struct Tracker {
     next: AtomicU64,
@@ -46,6 +49,22 @@ struct Ticket<'a> {
 }
 
 impl Tracker {
+    /// A tracker whose first id is above every id a tracker seeded earlier than `unix_ms` could
+    /// have issued, as long as that one sent fewer than 1024 requests per elapsed millisecond.
+    fn seeded_at(unix_ms: u64) -> Self {
+        Self {
+            next: AtomicU64::new(unix_ms.saturating_mul(1024)),
+            ..Self::default()
+        }
+    }
+
+    fn for_this_process() -> Self {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
+        Self::seeded_at(now)
+    }
+
     fn register(&self, key: Key) -> Ticket<'_> {
         let mut map = self.latest.lock().unwrap_or_else(|e| e.into_inner());
         let seq = self.next.fetch_add(1, Ordering::SeqCst) + 1;
@@ -92,7 +111,7 @@ impl Drop for Ticket<'_> {
     }
 }
 
-static TRACKER: LazyLock<Tracker> = LazyLock::new(Tracker::default);
+static TRACKER: LazyLock<Tracker> = LazyLock::new(Tracker::for_this_process);
 
 fn superseded(kind: &str) -> PredictCompleteDto {
     PredictCompleteDto {
@@ -204,6 +223,9 @@ pub async fn predict_feedback(
 ) -> Result<(), String> {
     feedback_impl(&backend.current().await, kind, outcome).await
 }
+
+#[cfg(test)]
+mod restart_tests;
 
 #[cfg(test)]
 mod tests {

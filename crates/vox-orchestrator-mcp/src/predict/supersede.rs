@@ -57,16 +57,42 @@ impl SupersedeToken {
 
 type Key = (String, PredictKind);
 
+/// Milliseconds on a monotonic clock; the registry only compares differences.
+type Clock = fn() -> u64;
+
+/// How many keys keep the id of their last finished request. Past it the oldest mark is
+/// forgotten; a key with a live entry is never in this table, so a live entry is never dropped.
+const MAX_FINISHED: usize = 1024;
+/// How long a finished id keeps refusing older ones. A late arrival is seconds old; the bound
+/// keeps a client that restarted its counter below a stale mark from being refused for long.
+const FINISHED_TTL_MS: u64 = 60_000;
+
+fn monotonic_ms() -> u64 {
+    static START: std::sync::LazyLock<std::time::Instant> =
+        std::sync::LazyLock::new(std::time::Instant::now);
+    u64::try_from(START.elapsed().as_millis()).unwrap_or(u64::MAX)
+}
+
 #[derive(Debug, Default)]
 struct Table {
     entries: HashMap<Key, SupersedeToken>,
     order: VecDeque<Key>,
+    /// Highest id that finished per key, and when. Holds only keys with no live entry.
+    finished: HashMap<Key, (u64, u64)>,
+    finished_order: VecDeque<Key>,
 }
 
 /// Process-wide record of the newest request per session and kind.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct SupersedeRegistry {
     table: Mutex<Table>,
+    clock: Clock,
+}
+
+impl Default for SupersedeRegistry {
+    fn default() -> Self {
+        Self::with_clock(monotonic_ms)
+    }
 }
 
 /// Removes the registration when dropped, whatever way the work ended.
@@ -89,12 +115,23 @@ impl SupersedeRegistry {
         Self::default()
     }
 
+    /// A registry over an explicit clock (tests move time by hand).
+    #[must_use]
+    pub fn with_clock(clock: Clock) -> Self {
+        Self {
+            table: Mutex::default(),
+            clock,
+        }
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, Table> {
         self.table.lock().unwrap_or_else(|p| p.into_inner())
     }
 
     /// Register a request. A higher id (or `None`, which is `latest + 1`) cancels the previous
-    /// one for the same session and kind; an id that is not higher returns [`Stale`].
+    /// one for the same session and kind; an id that is not higher returns [`Stale`]. "Latest"
+    /// includes the id of a request that already finished (for a while), so an older request
+    /// arriving after the newer one completed is refused too.
     pub fn register(
         &self,
         session: &str,
@@ -103,10 +140,23 @@ impl SupersedeRegistry {
     ) -> Result<SupersedeToken, Stale> {
         let mut t = self.lock();
         let key = (session.to_string(), kind);
-        let latest = t.entries.get(&key).map_or(0, SupersedeToken::id);
+        let now = (self.clock)();
+        let finished = match t.finished.get(&key) {
+            Some(&(id, at)) if now.saturating_sub(at) < FINISHED_TTL_MS => id,
+            _ => 0,
+        };
+        let latest = t
+            .entries
+            .get(&key)
+            .map_or(0, SupersedeToken::id)
+            .max(finished);
         let id = id.unwrap_or(latest.saturating_add(1));
         if id <= latest {
             return Err(Stale);
+        }
+        // The live entry now carries the mark; the finished record only serves keys without one.
+        if t.finished.remove(&key).is_some() {
+            t.finished_order.retain(|k| *k != key);
         }
         let token = SupersedeToken {
             id,
@@ -133,7 +183,22 @@ impl SupersedeRegistry {
         if t.entries.get(&key).is_some_and(|t| t.id == id) {
             t.entries.remove(&key);
             t.order.retain(|k| *k != key);
+            let now = (self.clock)();
+            t.finished.insert(key.clone(), (id, now));
+            t.finished_order.push_back(key);
+            while t.finished.len() > MAX_FINISHED {
+                let Some(oldest) = t.finished_order.pop_front() else {
+                    break;
+                };
+                t.finished.remove(&oldest);
+            }
         }
+    }
+
+    /// How many keys currently remember a finished id.
+    #[must_use]
+    pub fn finished_len(&self) -> usize {
+        self.lock().finished.len()
     }
 
     #[must_use]
@@ -174,6 +239,7 @@ impl SupersedeRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::AtomicU64;
     use std::time::Duration;
 
     const K: PredictKind = PredictKind::NextPrompt;
@@ -329,5 +395,79 @@ mod tests {
         t.abort();
         let _ = t.await;
         assert!(r.is_empty(), "the caller dropped the future");
+    }
+
+    #[test]
+    fn a_stale_arrival_after_the_newer_request_finished_is_refused() {
+        let r = SupersedeRegistry::new();
+        let _five = r.register("s", K, Some(5)).unwrap();
+        r.finish("s", K, 5);
+        assert!(r.is_empty(), "the live table still empties on finish");
+        assert_eq!(r.register("s", K, Some(3)).unwrap_err(), Stale, "older id");
+        assert_eq!(r.register("s", K, Some(5)).unwrap_err(), Stale, "same id");
+        assert_eq!(
+            r.register("t", K, Some(3)).map(|t| t.id()),
+            Ok(3),
+            "other key"
+        );
+        let next = r.register("s", K, None).unwrap();
+        assert_eq!(next.id(), 6, "None continues above the finished id");
+    }
+
+    #[test]
+    fn finished_marks_are_bounded_and_never_displace_a_live_entry() {
+        let r = SupersedeRegistry::new();
+        let live = r.register("live", K, Some(9)).unwrap();
+        for i in 0..(MAX_FINISHED + 500) {
+            let s = format!("s{i}");
+            r.register(&s, K, Some(1)).unwrap();
+            r.finish(&s, K, 1);
+        }
+        assert_eq!(r.finished_len(), MAX_FINISHED, "the marks are bounded");
+        assert_eq!(r.len(), 1, "only the live entry remains in the live table");
+        // The live entry survived the eviction: it still refuses an older id and is not cancelled.
+        assert_eq!(r.register("live", K, Some(8)).unwrap_err(), Stale);
+        assert!(!live.is_cancelled());
+        // The oldest marks went first: the newest is still refused, the oldest forgotten.
+        let newest = format!("s{}", MAX_FINISHED + 499);
+        assert_eq!(r.register(&newest, K, Some(1)).unwrap_err(), Stale);
+        assert!(r.register("s0", K, Some(1)).is_ok());
+    }
+
+    #[test]
+    fn a_finished_mark_expires_so_a_restarted_client_is_not_refused_for_long() {
+        static NOW: AtomicU64 = AtomicU64::new(0);
+        fn clock() -> u64 {
+            NOW.load(std::sync::atomic::Ordering::SeqCst)
+        }
+        let r = SupersedeRegistry::with_clock(clock);
+        let _a = r.register("s", K, Some(500)).unwrap();
+        r.finish("s", K, 500);
+        NOW.store(FINISHED_TTL_MS - 1, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(
+            r.register("s", K, Some(1)).unwrap_err(),
+            Stale,
+            "inside the TTL"
+        );
+        NOW.store(FINISHED_TTL_MS, std::sync::atomic::Ordering::SeqCst);
+        assert!(r.register("s", K, Some(1)).is_ok(), "after the TTL");
+    }
+
+    #[tokio::test]
+    async fn guarded_refuses_a_late_older_id_without_polling_it_after_a_newer_one_finished() {
+        let r = SupersedeRegistry::new();
+        assert_eq!(
+            r.guarded("s", K, Some(5), async { "newer" }).await,
+            Ok("newer")
+        );
+        let polled = Arc::new(AtomicBool::new(false));
+        let p = polled.clone();
+        let late = r
+            .guarded("s", K, Some(3), async move {
+                p.store(true, Ordering::SeqCst);
+            })
+            .await;
+        assert_eq!(late, Err(Stale));
+        assert!(!polled.load(Ordering::SeqCst), "a stale arrival was polled");
     }
 }
