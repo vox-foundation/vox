@@ -2,11 +2,20 @@
 title: "crates.io release runbook"
 description: "Owner runbook for publishing voxup and the plugin SDK crates to crates.io: token scope, the crates-io environment gate, first-publish order, and yanking."
 category: "CI & Quality"
+status: "current"
+topic: "installer"
+domain: "platform"
+authorship: "llm-assisted"
+authorship_model: "claude-sonnet-5-5"
 training_eligible: false
 schema_type: "TechArticle"
 ---
 
 # crates.io release runbook
+
+<!-- kb:summary -->
+The release-crates workflow publishes nine crates (voxup and the plugin SDK closure) to crates.io on a plain version tag, in dependency order, only after the binary release succeeded. This runbook covers the owner steps: creating a scoped crates.io token, the protected crates-io environment with required reviewers, the gate variable that attests protection, the first-publish order, what dry-runs cannot verify, and how to yank. The workflow has not yet run end to end.
+<!-- /kb:summary -->
 
 `.github/workflows/release-crates.yml` publishes nine crates on a plain `vX.Y.Z` tag
 (never `-rc`/`-test` tags): `vox-mesh-types vox-scaling-policy vox-bounded-fs vox-crypto
