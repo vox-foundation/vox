@@ -17,15 +17,29 @@ const MAX_DRAFT_CHARS: usize = 1000;
 /// A turn that needed more masking than this is too sensitive to send in any form.
 const MAX_REDACTIONS: usize = 8;
 
-/// Fence info strings whose block is shell or terminal content.
-const SHELL_FENCES: [&str; 7] = [
-    "bash",
+/// Fence languages whose block is shell or terminal content. Matched case-insensitively against
+/// the leading tag of the info string (see [`is_shell_info`]).
+const SHELL_FENCES: [&str; 20] = [
     "sh",
+    "bash",
     "zsh",
+    "fish",
+    "ksh",
+    "csh",
+    "tcsh",
+    "dash",
+    "shell",
+    "shellsession",
+    "sh-session",
     "console",
     "terminal",
+    "pwsh",
     "powershell",
+    "ps1",
     "cmd",
+    "bat",
+    "batch",
+    "zsh-session",
 ];
 
 /// The only conversation text a prediction request is built from.
@@ -109,35 +123,62 @@ fn fence_info(line: &str) -> Option<&str> {
     Some(rest.trim_start_matches(['`', '~']).trim())
 }
 
-/// Drop shell-tagged fenced blocks (to the closing fence, or the end when unterminated) and
-/// whole lines that are shell prompts or credential prompts.
+/// Whether a fence info string names a shell. The tag is the leading run of letters, digits,
+/// `-` and `_`, so attributes glued to it (`bash{1}`, `bash:run.sh`, `bash,ignore`) and trailing
+/// ones (`sh title="x"`, `zsh key=val`) do not hide it, and a pandoc-style `{.bash}` is read as
+/// `bash`. A tag with a shell word as its leading letters (`sh-session`) matches too; a longer
+/// word such as `shader` or `bashful` does not.
+fn is_shell_info(info: &str) -> bool {
+    let info = info.trim_start_matches(['{', '.', ' ']);
+    let tag: String = info
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        .collect();
+    let letters: String = tag.chars().take_while(char::is_ascii_alphabetic).collect();
+    SHELL_FENCES
+        .iter()
+        .any(|s| tag.eq_ignore_ascii_case(s) || letters.eq_ignore_ascii_case(s))
+}
+
+/// An unlabeled fence is read as a terminal transcript when any of its lines starts with a `$`
+/// or `>` prompt. Conservative on purpose: a false positive only costs one block of context.
+fn looks_like_prompt(line: &str) -> bool {
+    let t = line.trim_start();
+    t == "$" || t == ">" || t.starts_with("$ ") || t.starts_with("> ")
+}
+
+/// Drop shell-tagged fenced blocks and unlabeled fences that read as a terminal transcript (to
+/// the closing fence, or the end when unterminated) and whole lines that are shell prompts or
+/// credential prompts.
 fn drop_shell_and_credential_lines(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let keep_line = |l: &str| !(SHELL_PROMPT_RE.is_match(l) || CREDENTIAL_LINE_RE.is_match(l));
     let mut out: Vec<&str> = Vec::new();
-    let mut in_shell = false;
-    let mut in_other = false;
-    for line in text.lines() {
-        if let Some(info) = fence_info(line) {
-            if in_shell {
-                in_shell = false;
-            } else if in_other {
-                in_other = false;
-                out.push(line);
-            } else if info
-                .split_whitespace()
-                .next()
-                .is_some_and(|w| SHELL_FENCES.iter().any(|s| w.eq_ignore_ascii_case(s)))
-            {
-                in_shell = true;
-            } else {
-                in_other = true;
+    let mut i = 0;
+    while i < lines.len() {
+        let line = lines[i];
+        let Some(info) = fence_info(line) else {
+            if keep_line(line) {
                 out.push(line);
             }
+            i += 1;
             continue;
-        }
-        if in_shell || SHELL_PROMPT_RE.is_match(line) || CREDENTIAL_LINE_RE.is_match(line) {
+        };
+        let close = lines[i + 1..]
+            .iter()
+            .position(|l| fence_info(l).is_some())
+            .map(|p| i + 1 + p);
+        let body = &lines[i + 1..close.unwrap_or(lines.len())];
+        let next = close.map_or(lines.len(), |c| c + 1);
+        i = next;
+        if is_shell_info(info) || (info.is_empty() && body.iter().any(|l| looks_like_prompt(l))) {
             continue;
         }
         out.push(line);
+        out.extend(body.iter().copied().filter(|l| keep_line(l)));
+        if let Some(c) = close {
+            out.push(lines[c]);
+        }
     }
     out.join("\n")
 }
@@ -305,6 +346,71 @@ mod tests {
         assert!(rust.contains("fn kept() {}"));
         let unterminated = scrubbed("Intro.\n```bash\nSHELL-BODY\nand more SHELL-BODY");
         assert_eq!(unterminated, "Intro.");
+    }
+
+    #[test]
+    fn shell_tags_with_attributes_or_less_common_names_are_shell_too() {
+        for tag in [
+            "shell",
+            "pwsh",
+            "fish",
+            "shellsession",
+            "bat",
+            "ksh",
+            "ps1",
+            "sh-session",
+            "Shell",
+            "PWSH",
+            "bash{1}",
+            "bash{1,3}",
+            "bash:install.sh",
+            "bash,ignore",
+            "sh title=\"x\"",
+            "zsh key=val",
+            "{.bash}",
+            "console linenos",
+            "bash-5",
+            "powershell_ise",
+            "```bash",
+        ] {
+            let t = format!("Intro.\n```{tag}\nSHELL-BODY --flag\n```\nOutro.");
+            let s = scrubbed(&t);
+            assert!(!s.contains("SHELL-BODY"), "{tag}: {s}");
+            assert!(s.contains("Intro.") && s.contains("Outro."), "{tag}");
+        }
+        for tag in [
+            "rust", "python", "json", "text", "shader", "bashful", "yaml {1}",
+        ] {
+            let t = format!("Intro.\n```{tag}\nKEPT-BODY\n```\nOutro.");
+            assert!(scrubbed(&t).contains("KEPT-BODY"), "{tag}");
+        }
+    }
+
+    #[test]
+    fn an_unlabeled_fence_that_looks_like_a_prompt_goes_whole() {
+        for body in [
+            "$ npm install\nadded 3 packages",
+            "> cargo build\n   Compiling x",
+            "  $ ls -la\ntotal 8",
+            "output first\n$ then a prompt",
+            "$\nbare prompt",
+        ] {
+            let t = format!("Intro.\n```\n{body}\n```\nOutro.");
+            let s = scrubbed(&t);
+            assert!(
+                !s.contains("added 3") && !s.contains("Compiling") && !s.contains("total 8"),
+                "{body}: {s}"
+            );
+            assert!(
+                !s.contains("output first") && !s.contains("bare prompt"),
+                "{body}: {s}"
+            );
+            assert!(s.contains("Intro.") && s.contains("Outro."));
+        }
+        let plain = scrubbed("Intro.\n```\nlet total = 1 > 0;\nKEPT-PLAIN\n```\nOutro.");
+        assert!(plain.contains("KEPT-PLAIN"), "{plain}");
+        let tilde = scrubbed("Intro.\n~~~\n$ ls\nTILDE-OUT\n~~~\nOutro.");
+        assert!(!tilde.contains("TILDE-OUT"), "{tilde}");
     }
 
     #[test]
