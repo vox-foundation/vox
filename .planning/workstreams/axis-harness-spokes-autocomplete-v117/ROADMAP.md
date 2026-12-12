@@ -108,7 +108,7 @@ Plans:
   4. A newer prediction request cancels the in-flight one on both the client and the backend (serve `/metrics` records the cancelled stop). A repeated request within the same turn is answered from the per-turn memo and prefix cache. Prediction telemetry records only counts and latencies (shown, accepted, dismissed), never text.
   5. An offline run on a frozen prediction set reports per-kind quality for the local base model. A kind with no recorded offline result cannot be enabled in the UI.
 
-**Plans**: 8/9 plans executed
+**Plans**: 9/9 plans executed
 - [x] 664-01-PLAN.md — Spike S1: `vox mens predict-bench`, serve prefix-cache hit-token counter, Metal cache-slot override, real Metal run of the 0.8B base, committed TTFT receipt, tier budgets, recorded sharing verdict and dedicated default endpoint, explicit stop rules (wave 1)
 - [x] 664-02-PLAN.md — `SelectionIntent::chat_predict()` with a generic `required_param`, the predict-tagged local candidate, fail-closed selector tests (wave 2)
 - [x] 664-03-PLAN.md — Privacy core: egress test first, `VOX_PREDICT_CLOUD_FALLBACK`, typed `CloudGrant`, loopback-only route with a candidate-only local attempt, endpoint resolution from the recorded sharing verdict, last-turn context scrubber, message builder, single dispatch site (wave 3)
@@ -117,7 +117,7 @@ Plans:
 - [x] 664-06-PLAN.md — Measured latency tier from a per-host self-benchmark, demotion, and counts-only telemetry enforced at persistence (wave 6)
 - [x] 664-07-PLAN.md — Shared prompt and filter core with caps digest and logic version, frozen synthetic sets with honest provenance, `vox mens predict-eval`, hash-bound offline result format, closed production gate (wave 7)
 - [x] 664-08-PLAN.md — Real Metal run recording per-kind offline results with echo baseline, shared DTOs and end-to-end prediction through MCP with capture sweep, status and feedback MCP tools (wave 8)
-- [ ] 664-09-PLAN.md — Tauri commands with client newest-wins, manifest rows, IPC wrappers, reference page, live Mac smoke with real-serve supersede step, gate sweep (wave 9)
+- [x] 664-09-PLAN.md — Tauri commands with client newest-wins, manifest rows, IPC wrappers, reference page, live Mac smoke with real-serve supersede step, gate sweep (wave 9)
 
 **Research**:
 - **Spike S1 (run first).** Measure TTFT (prefill plus one decode step) and p95 for 0.8B Qwen3.5 on Metal, CUDA and CPU with 200-800 token chat tails. Compare prefix-cache hit vs miss, a shared vs a dedicated engine, and 2 vs more cache slots (the prefix cache has 2 slots, so chat and prediction may thrash it). Commit the receipt under `mens/runs/` with the hardware id. S1 sets the tier thresholds and decides whether oMLX is needed.
@@ -225,7 +225,7 @@ Phases execute in numeric order: 662 -> 663 -> 664 -> ... -> 669. Permitted over
 |-------|----------------|--------|-----------|
 | 662. Honest Relative Gate & v99 Harness Re-Gate | 8/8 | Complete | 2026-12-11 |
 | 663. Attempt Ledger, Training Preflight & Spoke Scorecard | 0/TBD | Not started | - |
-| 664. Local-First Prediction Engine | 8/9 | In Progress | - |
+| 664. Local-First Prediction Engine | 9/9 | In Progress | - |
 | 665. Prediction in the Chat Composer | 0/TBD | Not started | - |
 | 666. Predict Spoke | 0/TBD | Not started | - |
 | 667. Shell & Environment Spoke | 0/TBD | Not started | - |

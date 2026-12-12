@@ -66,3 +66,14 @@ Out-of-scope discoveries; not fixed by the plan that found them.
 - `predict_engine::the_whole_request_runs_under_one_deadline` flaked once more under load (retry passed); pre-existing, noted in 664-06.
 - The plan-06 `emit_feedback` caller now exists (`vox_predict_feedback`); nothing in the GUI calls the tool yet (plan 09).
 - `vox_predict_status` does not yet expose the live p95 beyond the stored measurement, and `run_benchmark` has no completion event: the caller polls `benchmark` (idle/running/backoff).
+
+## From 664-09
+
+- The real-serve supersede step did not show a supersede-driven `stop_cancelled` (delta 0; the older request ended `eos`, both requests reached the server). Serve does count a client disconnect during a long generation (observed separately: `cancelled` 0 to 1), so the engine's one-line generations simply finish first. If the cancel is meant to save compute for `next_prompt`, a Phase 665 decision is needed on whether the engine should set a smaller `max_tokens` or whether the saving is not worth chasing.
+- `live_ghost` whole-request latency on the live run was 747 to 914 ms against a 1000 ms engine deadline while the measured TTFT p95 was 61 to 77 ms; the tier budget is TTFT-based, the deadline is whole-request. Phase 665 should see this before enabling live ghost by default.
+- `vox ci operations-verify`, `command-sync`, `config-registry-parity`, `gui-catalog-parity` and `contracts-index` were not run locally (no `vox` binary with `ci` at this commit); left to hosted `ssot-drift` and autoregen. The generated registries mirrored by hand in plans 04 and 08 are unverified by those gates.
+- `contracts/index.yaml` has a row for the `predict.event` schema only; the S1 receipt and the per-kind offline report files are not indexed (the gate does not require it).
+- `crates/vox-gui/src/commands/predict.rs` is 481 non-blank lines with its tests (Warning at 400, Error at 500). Splitting the tests out needs a manifest row for the extra file under `commands/`, or a directory module.
+- The Tauri commands were not exercised in a live Tauri window or against a real daemon, and not in remote-daemon mode.
+- The record-only floor, LLM-authored gate sets and Metal-only measurement (see 664-08) still stand; the UI must show rates with `n` and not as quality.
+- Fresh-worktree build of `vox-gui` was done with copied stub sidecars and a stub `dist/index.html` (ignored files); a real `vox run scripts/gui-build.vox` was not run.
