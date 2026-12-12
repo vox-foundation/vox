@@ -67,6 +67,8 @@ fn scan_env_uses(root: &Path) -> BTreeSet<String> {
             || rel.contains("config_registry.rs")
             || rel.contains("operator_registry.rs")
             || rel.contains("/tests/")
+            // Example programs as data: VOX_* names in them are fixture strings, not reads.
+            || rel.ends_with("rust_v98_exec/bank.rs")
         {
             return;
         }

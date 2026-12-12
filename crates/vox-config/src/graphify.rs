@@ -446,30 +446,6 @@ fn sanitize_graphify_segment(raw: &str) -> String {
     }
 }
 
-/// Pure repository- and corpus-scoped graphify cache resolver (`<base>/<repo_id>/<corpus_id>`).
-#[must_use]
-pub fn resolve_scoped_graphify_cache_dir(
-    repo_root: &Path,
-    repository_id: &str,
-    corpus_id: &str,
-    disable_raw: Option<&str>,
-    cache_dir_raw: Option<&str>,
-) -> GraphifyCacheDir {
-    if graphify_disable_active(disable_raw) {
-        return GraphifyCacheDir::Disabled;
-    }
-    let base = match cache_dir_raw {
-        Some(v) if !v.trim().is_empty() => PathBuf::from(v),
-        _ => repo_root
-            .join(super::paths::REPO_CACHE_DIR)
-            .join(super::paths::REPO_GRAPHIFY_CACHE_SUBDIR),
-    };
-    GraphifyCacheDir::Enabled(
-        base.join(sanitize_graphify_segment(repository_id))
-            .join(sanitize_graphify_segment(corpus_id)),
-    )
-}
-
 /// Standard 3-corpus Graphify registry entries provisioned for every onboarded repository.
 #[must_use]
 pub fn default_repo_graphify_corpora(repository_id: &str, _has_gui: bool) -> Vec<GraphifyCorpus> {
