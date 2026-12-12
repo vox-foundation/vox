@@ -176,6 +176,22 @@ pub const LLM_CONFIG_KEYS: &[LlmConfigKey] = &[
         "Explicit loopback or LAN URL for vox mens serve; empty probes :11434 then :11435"
     ),
     key!(
+        "VOX_PREDICT_CLOUD_FALLBACK",
+        "false",
+        Bool,
+        ModelsAndEndpoints,
+        "Prediction cloud fallback",
+        "Lets a prediction request fall back to a cloud model when the local model is unavailable. Off by default and separate from chat cloud consent. Sends only the scrubbed last assistant message and never applies to live ghost text"
+    ),
+    key!(
+        "VOX_PREDICT_LOCAL_ENDPOINT",
+        "",
+        Url,
+        ModelsAndEndpoints,
+        "Prediction local endpoint",
+        "Loopback URL of the local serve process used for predictions; empty uses the default recorded by the S1 measurement: a dedicated loopback engine unless S1 recorded that sharing the chat engine stays within budget"
+    ),
+    key!(
         "VOX_LOCAL_AUTO_LOAD",
         "true",
         Bool,
@@ -520,6 +536,8 @@ mod budget_warn_threshold_registry_tests {
             ("VOX_LOCAL_PREFERRED_BACKEND", "Enum", "auto"),
             ("VOX_INFERENCE_PRIVACY", "Enum", "any"),
             ("VOX_CLOUD_FALLBACK_POLICY", "Enum", "auto"),
+            ("VOX_PREDICT_CLOUD_FALLBACK", "Bool", "false"),
+            ("VOX_PREDICT_LOCAL_ENDPOINT", "Url", ""),
         ];
         for (env, kind_str, def) in expected {
             let key = LLM_CONFIG_KEYS

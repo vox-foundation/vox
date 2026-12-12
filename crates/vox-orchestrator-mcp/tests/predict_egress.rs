@@ -8,7 +8,10 @@
 use std::time::Duration;
 
 use serde_json::Value;
-use vox_orchestrator::models::{ModelRegistry, PredictLocalCandidate};
+use vox_orchestrator::models::{
+    CandidateScope, ModelOperationalStatus, ModelRegistry, ModelSelectionRequest,
+    PredictLocalCandidate, SelectionIntent, decide,
+};
 use vox_orchestrator_mcp::predict::context::{TurnRef, build_context};
 use vox_orchestrator_mcp::predict::dispatch::{DispatchRequest, Source, dispatch};
 use vox_orchestrator_mcp::predict::route::PredictPrivacyCfg;
@@ -89,6 +92,7 @@ fn local_cfg(endpoint: &str) -> PredictPrivacyCfg {
         cloud_fallback: false,
         privacy_any: true,
         local_endpoint: Some(endpoint.to_string()),
+        endpoint_source: EndpointSource::Configured,
     }
 }
 
@@ -222,4 +226,549 @@ async fn the_canary_turn_never_reaches_the_wire() {
             "control: {f} should be visible unscrubbed"
         );
     }
+}
+
+// ── Task 3: the cloud gate ───────────────────────────────────────────────────────────────────
+
+use serial_test::serial;
+use vox_orchestrator::models::{ModelSpec, PricingSource, ProviderType};
+use vox_orchestrator_mcp::predict::dispatch::DispatchError;
+use vox_orchestrator_mcp::predict::route::{CloudDenied, EndpointSource, RouteRefusal};
+use vox_populi::mens::predict_tier::{DefaultEndpoint, Sharing, embedded_tiers};
+
+/// Sets env vars, bumps the config snapshot, and restores the prior values on drop.
+struct EnvGuard(Vec<(&'static str, Option<String>)>);
+
+impl EnvGuard {
+    fn set(vars: &[(&'static str, &str)]) -> Self {
+        let prior = vars
+            .iter()
+            .map(|(k, _)| (*k, std::env::var(k).ok()))
+            .collect();
+        for (k, v) in vars {
+            // SAFETY: every test that mutates env is #[serial].
+            unsafe { std::env::set_var(k, v) };
+        }
+        vox_config::snapshot::bump(&vars.iter().map(|(k, _)| *k).collect::<Vec<_>>());
+        Self(prior)
+    }
+}
+
+impl Drop for EnvGuard {
+    fn drop(&mut self) {
+        for (k, v) in &self.0 {
+            // SAFETY: as in `set`.
+            unsafe {
+                match v {
+                    Some(v) => std::env::set_var(k, v),
+                    None => std::env::remove_var(k),
+                }
+            }
+        }
+        vox_config::snapshot::bump(&self.0.iter().map(|(k, _)| *k).collect::<Vec<_>>());
+    }
+}
+
+/// An OpenRouter key looks present to the selector on this thread; restored on drop.
+struct CloudKey;
+impl CloudKey {
+    fn present() -> Self {
+        vox_orchestrator::models::key_guard::set_test_key_availability(Some(vec![
+            ProviderType::OpenRouter,
+        ]));
+        Self
+    }
+}
+impl Drop for CloudKey {
+    fn drop(&mut self) {
+        vox_orchestrator::models::key_guard::set_test_key_availability(None);
+    }
+}
+
+fn cloud_spec() -> ModelSpec {
+    ModelSpec {
+        id: "test/cloud-mini".into(),
+        canonical_slug: "test/cloud-mini".into(),
+        provider: "openrouter".into(),
+        provider_type: ProviderType::OpenRouter,
+        max_tokens: 4096,
+        cost_per_1k: 0.001,
+        cost_per_1k_input: 0.001,
+        cost_per_1k_output: 0.001,
+        is_free: false,
+        observed_cost_per_1k: None,
+        strengths: vec![vox_orchestrator::models::generated::StrengthTag::Generalist],
+        capabilities: Default::default(),
+        cache_creation_cost_per_1k: 0.0,
+        cache_read_cost_per_1k: 0.0,
+        supports_prompt_caching: false,
+        pricing_source: PricingSource::UserConfig,
+        supported_parameters: vec![],
+    }
+}
+
+/// A stronger local model WITHOUT the predict tag; it must never be chosen for a prediction.
+fn stronger_untagged_local() -> ModelSpec {
+    let mut m = cloud_spec();
+    m.id = "strong-local".into();
+    m.canonical_slug = "strong-local".into();
+    m.provider = "voxlocal".into();
+    m.provider_type = ProviderType::VoxLocal;
+    m.is_free = true;
+    m.cost_per_1k = 0.0;
+    m.cost_per_1k_input = 0.0;
+    m.cost_per_1k_output = 0.0;
+    m.supports_prompt_caching = true;
+    m.capabilities.max_context = 200_000;
+    m
+}
+
+/// A port nothing listens on: connections are refused.
+fn dead_endpoint() -> String {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    drop(l);
+    format!("http://127.0.0.1:{port}")
+}
+
+fn cloud_cfg(local_endpoint: &str, cloud_fallback: bool) -> PredictPrivacyCfg {
+    PredictPrivacyCfg {
+        cloud_fallback,
+        privacy_any: true,
+        local_endpoint: Some(local_endpoint.to_string()),
+        endpoint_source: EndpointSource::Configured,
+    }
+}
+
+/// The cloud wire for a test: the OpenRouter route points at `cloud`, the legacy chat policy is
+/// `auto` (it must not matter), and a dummy key exists.
+fn cloud_env(cloud: &MockServer) -> (EnvGuard, CloudKey) {
+    (
+        EnvGuard::set(&[
+            ("OPENROUTER_API_KEY", "canary-openrouter-key-0000"),
+            ("OPENROUTER_BASE_URL", &cloud.uri()),
+            ("VOX_CLOUD_FALLBACK_POLICY", "auto"),
+        ]),
+        CloudKey::present(),
+    )
+}
+
+fn registry_with_cloud() -> ModelRegistry {
+    let mut reg = candidate_registry();
+    reg.register(cloud_spec());
+    reg
+}
+
+async fn run(
+    kind: PredictKind,
+    context: &PredictContext,
+    registry: &ModelRegistry,
+    privacy: &PredictPrivacyCfg,
+) -> Result<vox_orchestrator_mcp::predict::dispatch::Dispatched, DispatchError> {
+    dispatch(&DispatchRequest {
+        kind,
+        context,
+        draft: if kind == PredictKind::LiveGhost {
+            Some("let me ")
+        } else {
+            None
+        },
+        registry,
+        privacy,
+        deadline: Duration::from_secs(5),
+    })
+    .await
+}
+
+async fn count(server: &MockServer) -> usize {
+    server.received_requests().await.unwrap().len()
+}
+
+#[tokio::test]
+#[serial]
+async fn flag_off_sends_nothing_to_the_cloud_for_every_kind() {
+    let cloud = sse_server(&["cloud"]).await;
+    let (_env, _key) = cloud_env(&cloud);
+    let registry = registry_with_cloud();
+    let privacy = cloud_cfg(&dead_endpoint(), false);
+    for kind in PredictKind::ALL {
+        let err = run(kind, &ctx(SAFE_SENTENCE), &registry, &privacy)
+            .await
+            .expect_err("local is down and cloud is off");
+        let expected = if kind == PredictKind::LiveGhost {
+            CloudDenied::KindNotAllowed
+        } else {
+            CloudDenied::FlagOff
+        };
+        assert!(
+            matches!(&err, DispatchError::CloudDenied { why, .. } if *why == expected),
+            "{kind:?}: {err:?}"
+        );
+    }
+    assert_eq!(count(&cloud).await, 0, "no cloud request with the flag off");
+}
+
+#[tokio::test]
+#[serial]
+async fn positive_control_the_same_setup_with_the_flag_on_reaches_the_cloud_once() {
+    let cloud = sse_server(&["cloud reply"]).await;
+    let (_env, _key) = cloud_env(&cloud);
+    let registry = registry_with_cloud();
+    let privacy = cloud_cfg(&dead_endpoint(), true);
+    let out = run(
+        PredictKind::NextPrompt,
+        &ctx(SAFE_SENTENCE),
+        &registry,
+        &privacy,
+    )
+    .await
+    .expect("cloud answers");
+    assert_eq!(out.source, Source::Cloud);
+    assert_eq!(out.text, "cloud reply");
+    assert_eq!(out.model_id, "test/cloud-mini");
+    assert_eq!(count(&cloud).await, 1);
+}
+
+#[tokio::test]
+#[serial]
+async fn with_the_flag_on_next_prompt_and_reply_chips_reach_the_cloud_with_a_clean_body() {
+    let c = canary();
+    let history = [TurnRef {
+        id: "a1",
+        role: "assistant",
+        content: &c.turn,
+    }];
+    let context = build_context(&history).unwrap();
+    for kind in [PredictKind::NextPrompt, PredictKind::ReplyChips] {
+        let cloud = sse_server(&["ok"]).await;
+        let (_env, _key) = cloud_env(&cloud);
+        let registry = registry_with_cloud();
+        let privacy = cloud_cfg(&dead_endpoint(), true);
+        let out = run(kind, &context, &registry, &privacy)
+            .await
+            .expect("cloud");
+        assert_eq!(out.source, Source::Cloud, "{kind:?}");
+        let bodies = recorded_bodies(&cloud).await;
+        assert_eq!(bodies.len(), 1, "{kind:?}: exactly one cloud request");
+        let wire = bodies[0].to_string();
+        for f in &c.forbidden {
+            assert!(
+                !wire.contains(f.as_str()),
+                "{kind:?}: {f} reached the cloud"
+            );
+        }
+        assert!(wire.contains(&c.safe));
+        let msgs = bodies[0]["messages"].as_array().unwrap();
+        assert_eq!(msgs.len(), 3, "only the three prediction messages");
+    }
+}
+
+#[tokio::test]
+#[serial]
+async fn live_ghost_never_goes_to_the_cloud_even_with_the_flag_on() {
+    let cloud = sse_server(&["cloud"]).await;
+    let (_env, _key) = cloud_env(&cloud);
+    let registry = registry_with_cloud();
+    let privacy = cloud_cfg(&dead_endpoint(), true);
+    let err = run(
+        PredictKind::LiveGhost,
+        &ctx(SAFE_SENTENCE),
+        &registry,
+        &privacy,
+    )
+    .await
+    .expect_err("ghost text is local only");
+    assert!(
+        matches!(
+            err,
+            DispatchError::CloudDenied {
+                why: CloudDenied::KindNotAllowed,
+                ..
+            }
+        ),
+        "{err:?}"
+    );
+    assert_eq!(count(&cloud).await, 0);
+}
+
+#[tokio::test]
+#[serial]
+async fn a_privacy_boundary_other_than_any_blocks_the_cloud_for_every_kind() {
+    let cloud = sse_server(&["cloud"]).await;
+    let (_env, _key) = cloud_env(&cloud);
+    let registry = registry_with_cloud();
+    for mode in ["local_only", "mesh_only"] {
+        vox_orchestrator::route_policy::set_test_privacy_override(Some(mode));
+        let privacy = PredictPrivacyCfg {
+            privacy_any: false,
+            ..cloud_cfg(&dead_endpoint(), true)
+        };
+        // The config the engine would really build under this boundary.
+        assert!(!PredictPrivacyCfg::from_env().privacy_any, "{mode}");
+        for kind in PredictKind::ALL {
+            let err = run(kind, &ctx(SAFE_SENTENCE), &registry, &privacy)
+                .await
+                .expect_err("cloud is not allowed");
+            assert!(
+                matches!(err, DispatchError::CloudDenied { .. }),
+                "{mode} {kind:?}: {err:?}"
+            );
+        }
+    }
+    vox_orchestrator::route_policy::set_test_privacy_override(None);
+    assert_eq!(count(&cloud).await, 0);
+}
+
+#[tokio::test]
+#[serial]
+async fn with_a_healthy_local_model_the_cloud_is_never_asked() {
+    let cloud = sse_server(&["cloud"]).await;
+    let local = sse_server(&["local"]).await;
+    let (_env, _key) = cloud_env(&cloud);
+    let registry = registry_with_cloud();
+    let privacy = cloud_cfg(&local.uri(), true);
+    let out = run(
+        PredictKind::NextPrompt,
+        &ctx(SAFE_SENTENCE),
+        &registry,
+        &privacy,
+    )
+    .await
+    .unwrap();
+    assert_eq!(out.source, Source::Local);
+    assert_eq!(count(&local).await, 1);
+    assert_eq!(count(&cloud).await, 0);
+}
+
+#[tokio::test]
+#[serial]
+async fn a_stronger_local_model_never_turns_into_a_cloud_request() {
+    let cloud = sse_server(&["cloud"]).await;
+    let third = sse_server(&["third"]).await;
+    let (_env, _key) = cloud_env(&cloud);
+    // The chat engine (what an untagged local model would be sent to) is the third server.
+    let _chat = EnvGuard::set(&[("VOX_LOCAL_ENDPOINT", &third.uri())]);
+    let mut registry = registry_with_cloud();
+    registry.register(stronger_untagged_local());
+    // A degraded candidate ranks as `Regressed`, and the selector puts a healthy local model
+    // ahead of a regressed one whatever the predict bonus.
+    registry.set_operational_status("predict/qwen3.5-0.8b", ModelOperationalStatus::Degraded);
+    // Premise: the selector alone, restricted to local models, really would choose the untagged
+    // model. If this stops holding, the assertions below prove nothing.
+    let mut local_only = ModelSelectionRequest::from_intent(SelectionIntent::chat_predict());
+    local_only.candidate_scope = CandidateScope::LocalOnly;
+    let unreduced = decide(&local_only, &registry).expect("a local model");
+    assert_eq!(unreduced.outcome.model_id, "strong-local");
+
+    // Healthy candidate endpoint: one request to it, none to the chat engine or the cloud.
+    let candidate = sse_server(&["candidate"]).await;
+    let privacy = cloud_cfg(&candidate.uri(), true);
+    let out = run(
+        PredictKind::NextPrompt,
+        &ctx(SAFE_SENTENCE),
+        &registry,
+        &privacy,
+    )
+    .await
+    .unwrap();
+    assert_eq!(out.source, Source::Local);
+    assert_eq!(out.model_id, "predict/qwen3.5-0.8b");
+    assert_eq!(count(&candidate).await, 1);
+    assert_eq!(
+        count(&third).await,
+        0,
+        "the stronger untagged model was used"
+    );
+    assert_eq!(count(&cloud).await, 0);
+
+    // Genuinely down candidate: exactly one cloud request (a grant exists), none to the chat engine.
+    let privacy = cloud_cfg(&dead_endpoint(), true);
+    let out = run(
+        PredictKind::NextPrompt,
+        &ctx(SAFE_SENTENCE),
+        &registry,
+        &privacy,
+    )
+    .await
+    .unwrap();
+    assert_eq!(out.source, Source::Cloud);
+    assert_eq!(count(&cloud).await, 1);
+    assert_eq!(count(&third).await, 0);
+
+    // The same outage with the flag off sends nothing anywhere.
+    let privacy = cloud_cfg(&dead_endpoint(), false);
+    run(
+        PredictKind::NextPrompt,
+        &ctx(SAFE_SENTENCE),
+        &registry,
+        &privacy,
+    )
+    .await
+    .expect_err("flag off");
+    assert_eq!(count(&cloud).await, 1, "still the one request from before");
+    assert_eq!(count(&third).await, 0);
+}
+
+#[tokio::test]
+#[serial]
+async fn a_lan_endpoint_is_refused_as_local_and_only_the_cloud_may_send() {
+    let cloud = sse_server(&["cloud"]).await;
+    let (_env, _key) = cloud_env(&cloud);
+    let registry = registry_with_cloud();
+    let lan = "http://192.168.1.50:11434";
+
+    let off = cloud_cfg(lan, false);
+    let err = run(
+        PredictKind::NextPrompt,
+        &ctx(SAFE_SENTENCE),
+        &registry,
+        &off,
+    )
+    .await
+    .expect_err("refused");
+    assert!(
+        matches!(
+            err,
+            DispatchError::CloudDenied { ref local, why: CloudDenied::FlagOff }
+                if **local == DispatchError::Route(RouteRefusal::NotLoopback)
+        ),
+        "{err:?}"
+    );
+    assert_eq!(count(&cloud).await, 0);
+
+    let on = cloud_cfg(lan, true);
+    let out = run(PredictKind::NextPrompt, &ctx(SAFE_SENTENCE), &registry, &on)
+        .await
+        .unwrap();
+    assert_eq!(out.source, Source::Cloud);
+    assert_eq!(count(&cloud).await, 1);
+}
+
+#[test]
+#[serial]
+fn the_flag_is_read_only_from_its_own_key() {
+    let _a = EnvGuard::set(&[
+        ("VOX_PREDICT_CLOUD_FALLBACK", ""),
+        ("VOX_PREDICT_LOCAL_ENDPOINT", ""),
+        ("VOX_CLOUD_FALLBACK_POLICY", "always"),
+    ]);
+    assert!(
+        !PredictPrivacyCfg::from_env().cloud_fallback,
+        "legacy policy must not enable it"
+    );
+    drop(_a);
+    let _b = EnvGuard::set(&[("VOX_PREDICT_CLOUD_FALLBACK", "true")]);
+    assert!(PredictPrivacyCfg::from_env().cloud_fallback);
+    drop(_b);
+    let _c = EnvGuard::set(&[("VOX_PREDICT_CLOUD_FALLBACK", "false")]);
+    assert!(!PredictPrivacyCfg::from_env().cloud_fallback);
+}
+
+#[test]
+#[serial]
+fn an_unset_endpoint_resolves_through_the_recorded_s1_verdict() {
+    let _e = EnvGuard::set(&[("VOX_PREDICT_LOCAL_ENDPOINT", "")]);
+    let cfg = PredictPrivacyCfg::from_env();
+    let tiers = embedded_tiers();
+    match tiers.sharing_verdict {
+        Sharing::Dedicated => {
+            assert_eq!(cfg.endpoint_source, EndpointSource::DedicatedDefault);
+            assert_eq!(
+                cfg.local_endpoint.as_deref(),
+                Some(tiers.dedicated_default_endpoint.as_str())
+            );
+        }
+        Sharing::Shared => assert_eq!(cfg.endpoint_source, EndpointSource::SharedChat),
+    }
+    let _set = EnvGuard::set(&[("VOX_PREDICT_LOCAL_ENDPOINT", " http://127.0.0.1:9 ")]);
+    let cfg = PredictPrivacyCfg::from_env();
+    assert_eq!(cfg.endpoint_source, EndpointSource::Configured);
+    assert_eq!(cfg.local_endpoint.as_deref(), Some("http://127.0.0.1:9"));
+    assert!(!cfg.resolved_endpoint().is_empty());
+}
+
+#[tokio::test]
+#[serial]
+async fn a_dedicated_default_keeps_predictions_off_the_chat_engine() {
+    let dedicated = sse_server(&["dedicated"]).await;
+    let chat = sse_server(&["chat"]).await;
+    let _chat_env = EnvGuard::set(&[("VOX_LOCAL_ENDPOINT", &chat.uri())]);
+    let registry = candidate_registry();
+
+    let privacy = PredictPrivacyCfg::from_parts(
+        None,
+        DefaultEndpoint::Dedicated(dedicated.uri()),
+        false,
+        true,
+    );
+    assert_eq!(privacy.endpoint_source, EndpointSource::DedicatedDefault);
+    let out = run(
+        PredictKind::NextPrompt,
+        &ctx(SAFE_SENTENCE),
+        &registry,
+        &privacy,
+    )
+    .await
+    .unwrap();
+    assert_eq!(out.text, "dedicated");
+    assert_eq!(count(&dedicated).await, 1);
+    assert_eq!(
+        count(&chat).await,
+        0,
+        "an empty key must not mean the chat engine"
+    );
+
+    // Positive control: under a `shared` verdict the same setup does go to the chat engine.
+    let shared = PredictPrivacyCfg::from_parts(None, DefaultEndpoint::Chat, false, true);
+    assert_eq!(shared.endpoint_source, EndpointSource::SharedChat);
+    let out = run(
+        PredictKind::NextPrompt,
+        &ctx(SAFE_SENTENCE),
+        &registry,
+        &shared,
+    )
+    .await
+    .unwrap();
+    assert_eq!(out.text, "chat");
+    assert_eq!(count(&chat).await, 1);
+    assert_eq!(count(&dedicated).await, 1);
+}
+
+#[tokio::test]
+#[serial]
+async fn with_only_a_cloud_model_registered_the_flag_alone_decides_whether_it_is_reached() {
+    let cloud = sse_server(&["cloud"]).await;
+    let (_env, _key) = cloud_env(&cloud);
+    let mut registry = ModelRegistry::default();
+    registry.register(cloud_spec());
+
+    // No predict candidate exists, so the local route is refused; with the flag off the cloud
+    // model must not be picked up as a stand-in for it.
+    let off = cloud_cfg(&dead_endpoint(), false);
+    for kind in PredictKind::ALL {
+        let err = run(kind, &ctx(SAFE_SENTENCE), &registry, &off)
+            .await
+            .expect_err("flag off");
+        assert!(
+            matches!(
+                &err,
+                DispatchError::CloudDenied { local, .. }
+                    if **local == DispatchError::Route(RouteRefusal::MissingPredictTag)
+            ),
+            "{kind:?}: {err:?}"
+        );
+    }
+    assert_eq!(
+        count(&cloud).await,
+        0,
+        "the cloud model served as a local route"
+    );
+
+    // Positive control: the same registry with the flag on does reach it.
+    let on = cloud_cfg(&dead_endpoint(), true);
+    let out = run(PredictKind::NextPrompt, &ctx(SAFE_SENTENCE), &registry, &on)
+        .await
+        .expect("cloud answers");
+    assert_eq!(out.source, Source::Cloud);
+    assert_eq!(count(&cloud).await, 1);
 }

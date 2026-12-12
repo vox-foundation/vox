@@ -9,42 +9,109 @@ use vox_orchestrator::models::select::decide_with_telemetry;
 use vox_orchestrator::models::{
     CandidateScope, ModelRegistry, ModelSelectionRequest, SelectionIntent,
 };
-use vox_orchestrator::route_policy::{InferencePrivacyMode, is_loopback_local_provider};
+use vox_orchestrator::route_policy::{
+    InferencePrivacyMode, is_local_http_provider, is_loopback_local_provider,
+};
+use vox_populi::mens::predict_tier::{DefaultEndpoint, default_endpoint, embedded_tiers};
 
 use super::{PredictKind, max_output_tokens};
 use crate::chat_tools::chat::agent_loop::model_spec_to_llm_config;
 
 const PREDICT_TAG: &str = "predict";
 
+/// Where the local endpoint came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EndpointSource {
+    /// The user set `VOX_PREDICT_LOCAL_ENDPOINT`.
+    Configured,
+    /// Nothing was set and S1 recorded `dedicated`: the tracked loopback default.
+    DedicatedDefault,
+    /// Nothing was set and S1 recorded `shared`: the chat engine.
+    SharedChat,
+}
+
+impl EndpointSource {
+    #[must_use]
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Configured => "configured",
+            Self::DedicatedDefault => "dedicated_default",
+            Self::SharedChat => "shared_chat",
+        }
+    }
+}
+
+/// An explicit non-blank override wins; otherwise the recorded S1 verdict decides. `None` as the
+/// endpoint means "the chat engine the candidate spec already carries", and is only ever the
+/// answer under a `shared` verdict, never for a plain empty key (D-664-1).
+#[must_use]
+pub fn resolve_endpoint(
+    configured: Option<&str>,
+    default: DefaultEndpoint,
+) -> (Option<String>, EndpointSource) {
+    match configured.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(c) => (Some(c.to_string()), EndpointSource::Configured),
+        None => match default {
+            DefaultEndpoint::Dedicated(url) => (Some(url), EndpointSource::DedicatedDefault),
+            DefaultEndpoint::Chat => (None, EndpointSource::SharedChat),
+        },
+    }
+}
+
 /// What decides where predictions go. Built only by [`PredictPrivacyCfg::from_env`] in
 /// production; never from a tool argument.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PredictPrivacyCfg {
-    /// `VOX_PREDICT_CLOUD_FALLBACK`; default false.
+    /// The prediction cloud-fallback key; default false.
     pub cloud_fallback: bool,
-    /// `VOX_INFERENCE_PRIVACY` is `any`.
+    /// The inference privacy boundary is `any`.
     pub privacy_any: bool,
-    /// Loopback base URL of the local serve process, without the `/v1/chat/completions` tail.
+    /// Loopback base URL of the local serve process, without the `/v1/chat/completions` tail;
+    /// `None` only under [`EndpointSource::SharedChat`].
     pub local_endpoint: Option<String>,
+    pub endpoint_source: EndpointSource,
 }
 
 impl PredictPrivacyCfg {
+    /// Pure constructor: the endpoint comes from [`resolve_endpoint`].
+    #[must_use]
+    pub fn from_parts(
+        configured_endpoint: Option<&str>,
+        default: DefaultEndpoint,
+        cloud_fallback: bool,
+        privacy_any: bool,
+    ) -> Self {
+        let (local_endpoint, endpoint_source) = resolve_endpoint(configured_endpoint, default);
+        Self {
+            cloud_fallback,
+            privacy_any,
+            local_endpoint,
+            endpoint_source,
+        }
+    }
+
     /// The one place the cloud flag is read. The legacy chat cloud-fallback policy is not
     /// consulted: prediction consent is separate from chat consent (D-664-5).
     #[must_use]
     pub fn from_env() -> Self {
         let endpoint = vox_config::env_parse::resolve_config_str("VOX_PREDICT_LOCAL_ENDPOINT", "");
-        Self {
-            cloud_fallback: vox_config::env_parse::resolve_config_bool(
-                "VOX_PREDICT_CLOUD_FALLBACK",
-                false,
-            ),
-            privacy_any: matches!(
+        Self::from_parts(
+            Some(&endpoint),
+            default_endpoint(embedded_tiers()),
+            vox_config::env_parse::resolve_config_bool("VOX_PREDICT_CLOUD_FALLBACK", false),
+            matches!(
                 vox_orchestrator::route_policy::inference_privacy_mode(),
                 InferencePrivacyMode::Any
             ),
-            local_endpoint: Some(endpoint.trim().to_string()).filter(|e| !e.is_empty()),
-        }
+        )
+    }
+
+    /// The base URL predictions go to; never empty. Under `shared` it is the chat engine's.
+    #[must_use]
+    pub fn resolved_endpoint(&self) -> String {
+        self.local_endpoint
+            .clone()
+            .unwrap_or_else(crate::llm_bridge::providers::vox_local_generate_base_url)
     }
 }
 
@@ -59,32 +126,78 @@ pub enum RouteRefusal {
     NoCandidate,
     /// The selected model has no request mapping.
     NoConfig,
+    /// The cloud selector returned a model that is not a cloud model.
+    NotCloud,
+}
+
+/// Why a cloud grant was not issued.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CloudDenied {
+    /// `live_ghost` is never sent to the cloud.
+    KindNotAllowed,
+    /// The inference privacy boundary is not `any`.
+    PrivacyNotAny,
+    /// The prediction cloud-fallback key is off.
+    FlagOff,
+}
+
+/// Proof that a cloud request is allowed. No public constructor, no `Clone`: the only way to
+/// hold one is [`evaluate_cloud_grant`], and a cloud route consumes it.
+#[derive(Debug)]
+pub struct CloudGrant {
+    _sealed: (),
+}
+
+/// The only producer of a [`CloudGrant`]. Its inputs are the kind and the configuration built
+/// by `from_env`; nothing from tool input reaches it.
+pub fn evaluate_cloud_grant(
+    kind: PredictKind,
+    cfg: &PredictPrivacyCfg,
+) -> Result<CloudGrant, CloudDenied> {
+    if kind == PredictKind::LiveGhost {
+        return Err(CloudDenied::KindNotAllowed);
+    }
+    if !cfg.privacy_any {
+        return Err(CloudDenied::PrivacyNotAny);
+    }
+    if !cfg.cloud_fallback {
+        return Err(CloudDenied::FlagOff);
+    }
+    Ok(CloudGrant { _sealed: () })
 }
 
 /// A resolved route and the model behind it.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub enum PredictRoute {
-    Local { config: LlmConfig, model_id: String },
+    Local {
+        config: LlmConfig,
+        model_id: String,
+    },
+    Cloud {
+        config: LlmConfig,
+        model_id: String,
+        grant: CloudGrant,
+    },
 }
 
 impl PredictRoute {
     #[must_use]
     pub fn config(&self) -> &LlmConfig {
         match self {
-            Self::Local { config, .. } => config,
+            Self::Local { config, .. } | Self::Cloud { config, .. } => config,
         }
     }
 
     fn config_mut(&mut self) -> &mut LlmConfig {
         match self {
-            Self::Local { config, .. } => config,
+            Self::Local { config, .. } | Self::Cloud { config, .. } => config,
         }
     }
 
     #[must_use]
     pub fn model_id(&self) -> &str {
         match self {
-            Self::Local { model_id, .. } => model_id,
+            Self::Local { model_id, .. } | Self::Cloud { model_id, .. } => model_id,
         }
     }
 
@@ -124,6 +237,41 @@ fn tagged(spec: &vox_orchestrator::models::ModelSpec) -> bool {
         .any(|p| p.eq_ignore_ascii_case(PREDICT_TAG))
 }
 
+/// The local attempt's selection request. `LocalOnly` is unconditional: there is no
+/// configuration in which the local attempt can select a cloud model (D-664-7).
+fn local_request() -> ModelSelectionRequest {
+    let mut req = ModelSelectionRequest::from_intent(SelectionIntent::chat_predict());
+    req.candidate_scope = CandidateScope::LocalOnly;
+    req
+}
+
+/// The cloud attempt's selection request; only reachable through a [`CloudGrant`].
+fn cloud_request() -> ModelSelectionRequest {
+    let mut req = ModelSelectionRequest::from_intent(SelectionIntent::chat_predict());
+    req.candidate_scope = CandidateScope::CloudOnly;
+    req
+}
+
+/// Resolve the cloud route. Taking the grant by value is the whole gate: there is no other way
+/// to reach this function, and the route keeps the grant it consumed.
+pub fn select_cloud_route(
+    registry: &ModelRegistry,
+    grant: CloudGrant,
+) -> Result<PredictRoute, RouteRefusal> {
+    let decision = decide_with_telemetry(&cloud_request(), registry, false)
+        .ok_or(RouteRefusal::NoCandidate)?;
+    let spec = decision.outcome.model_spec;
+    if is_local_http_provider(&spec.provider_type) {
+        return Err(RouteRefusal::NotCloud);
+    }
+    let config = model_spec_to_llm_config(&spec).ok_or(RouteRefusal::NoConfig)?;
+    Ok(PredictRoute::Cloud {
+        config,
+        model_id: spec.id,
+        grant,
+    })
+}
+
 /// Resolve the local route. The registry is first reduced to predict-tagged loopback models
 /// (a hard filter: the selector's predict bonus is soft, so a stronger untagged local model
 /// could otherwise win, be refused here, and push the request toward the cloud route), the
@@ -155,9 +303,8 @@ pub fn select_local_route(
         });
     }
 
-    let mut req = ModelSelectionRequest::from_intent(SelectionIntent::chat_predict());
-    req.candidate_scope = CandidateScope::LocalOnly;
-    let decision = decide_with_telemetry(&req, &reduced, false).ok_or(RouteRefusal::NoCandidate)?;
+    let decision = decide_with_telemetry(&local_request(), &reduced, false)
+        .ok_or(RouteRefusal::NoCandidate)?;
     let spec = decision.outcome.model_spec;
     // Defence in depth: the reduction already guarantees both.
     if !tagged(&spec) {
@@ -217,6 +364,89 @@ mod tests {
             cloud_fallback: false,
             privacy_any: true,
             local_endpoint: endpoint.map(str::to_string),
+            endpoint_source: EndpointSource::Configured,
+        }
+    }
+
+    #[test]
+    fn the_local_attempt_is_local_only_and_the_cloud_attempt_cloud_only() {
+        let l = local_request();
+        assert_eq!(l.candidate_scope, CandidateScope::LocalOnly);
+        assert_eq!(l.intent.required_param, Some("predict"));
+        assert_eq!(cloud_request().candidate_scope, CandidateScope::CloudOnly);
+    }
+
+    #[test]
+    fn a_grant_needs_a_non_ghost_kind_privacy_any_and_the_flag_in_that_order() {
+        let on = PredictPrivacyCfg {
+            cloud_fallback: true,
+            ..cfg(None)
+        };
+        for kind in [PredictKind::NextPrompt, PredictKind::ReplyChips] {
+            assert!(evaluate_cloud_grant(kind, &on).is_ok(), "{kind:?}");
+        }
+        assert_eq!(
+            evaluate_cloud_grant(PredictKind::LiveGhost, &on).unwrap_err(),
+            CloudDenied::KindNotAllowed
+        );
+        assert_eq!(
+            evaluate_cloud_grant(
+                PredictKind::NextPrompt,
+                &PredictPrivacyCfg {
+                    privacy_any: false,
+                    ..on.clone()
+                }
+            )
+            .unwrap_err(),
+            CloudDenied::PrivacyNotAny
+        );
+        assert_eq!(
+            evaluate_cloud_grant(PredictKind::NextPrompt, &cfg(None)).unwrap_err(),
+            CloudDenied::FlagOff
+        );
+        // The ghost rule outranks the others: it is never a flag or privacy matter.
+        assert_eq!(
+            evaluate_cloud_grant(PredictKind::LiveGhost, &cfg(None)).unwrap_err(),
+            CloudDenied::KindNotAllowed
+        );
+    }
+
+    #[test]
+    fn a_cloud_request_finds_nothing_when_only_local_models_exist() {
+        let on = PredictPrivacyCfg {
+            cloud_fallback: true,
+            ..cfg(None)
+        };
+        let grant = evaluate_cloud_grant(PredictKind::NextPrompt, &on).unwrap();
+        // Only a local model is registered: a cloud-only request finds nothing.
+        assert_eq!(
+            select_cloud_route(&candidate_registry(), grant).unwrap_err(),
+            RouteRefusal::NoCandidate
+        );
+    }
+
+    #[test]
+    fn resolve_endpoint_prefers_the_override_then_the_recorded_verdict() {
+        let ded = || DefaultEndpoint::Dedicated("http://127.0.0.1:11436".to_string());
+        assert_eq!(
+            resolve_endpoint(Some(" http://127.0.0.1:5 "), ded()),
+            (
+                Some("http://127.0.0.1:5".to_string()),
+                EndpointSource::Configured
+            )
+        );
+        for blank in [None, Some(""), Some("  ")] {
+            assert_eq!(
+                resolve_endpoint(blank, ded()),
+                (
+                    Some("http://127.0.0.1:11436".to_string()),
+                    EndpointSource::DedicatedDefault
+                )
+            );
+            assert_eq!(
+                resolve_endpoint(blank, DefaultEndpoint::Chat),
+                (None, EndpointSource::SharedChat)
+            );
         }
     }
 
@@ -340,6 +570,13 @@ mod tests {
         strong.supports_prompt_caching = true;
         strong.capabilities.max_context = 200_000;
         reg.register(strong);
+        // A degraded candidate ranks as `Regressed`, and the selector puts any healthy local
+        // model ahead of a regressed one whatever the predict bonus.
+        reg.set_operational_status("predict/qwen3.5-0.8b", ModelOperationalStatus::Degraded);
+        // Premise: through the selector alone, the untagged model really does win.
+        let unreduced = decide_with_telemetry(&local_request(), &reg, false).unwrap();
+        assert_eq!(unreduced.outcome.model_id, "strong-local");
+        // The route resolution never lets that reach the caller.
         let route = select_local_route(&reg, &cfg(Some("http://127.0.0.1:9"))).unwrap();
         assert_eq!(route.model_id(), "predict/qwen3.5-0.8b");
     }
