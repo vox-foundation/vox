@@ -63,6 +63,9 @@ pub mod browser_tools;
 pub mod caller_role;
 /// `vox_capability_explain` / `vox_capability_features`: answers from the embedded capability index.
 pub mod capability_tools;
+pub mod capture_exempt;
+#[cfg(test)]
+mod capture_exempt_canary;
 pub mod chat_hop;
 /// Shared LLM model resolution for chat tools.
 pub mod chat_model_resolve;
