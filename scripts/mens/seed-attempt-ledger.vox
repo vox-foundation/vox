@@ -1,0 +1,282 @@
+// vox:caps fs process env
+// scripts/mens/seed-attempt-ledger.vox
+//
+// Phase 663 plan 05 (LEDG-05): seed the harness attempt ledger with the five v99 runs, once,
+// exactly as they happened. One `vox mens attempt record` call per run, in ladder order (the
+// 27B record reads the smaller cells' manifests as siblings for the LoRA scale comparison).
+//
+// Usage (repo root):
+//   VOX_V99_RUNS_SRC=<absolute path of the original v99 runs dir> \
+//     target/debug/vox run scripts/mens/seed-attempt-ledger.vox
+// Optional: VOX_ML_CLI (default target/debug/vox-ml-cli).
+//
+// The source runs are read-only. The record command only reads a run directory unless it is
+// given an option that writes into the source run, and this script passes no such option. The
+// receipts used are the tracked ones under contracts/reports/mens/v99-regate/. The ledger is
+// append-only, so the script refuses to run when any of the five ledger files already exists:
+// seeding twice would count a re-run as a new entry. The kind of each entry is derived by the
+// command from the run's own files; the script never states one.
+//
+// Every number in the observation text is read from the run files here, never typed. Exit 0 =
+// five cells seeded, 2 = bad setup or a record that did not hold.
+
+fn die(msg: str, code: int) {
+    print("seed-attempt-ledger: " + msg)
+    process.exit(code)
+}
+
+fn jstr(j: Json, k: str) to str {
+    return j.get(k).and_then(fn(x: Json) to Option[str] { x.as_str() }).unwrap_or("")
+}
+
+fn jint(j: Json, k: str) to int {
+    return j.get(k).and_then(fn(x: Json) to Option[int] { x.as_int() }).unwrap_or(-1)
+}
+
+fn jfloat(j: Json, k: str) to float {
+    return j.get(k).and_then(fn(x: Json) to Option[float] { x.as_float() }).unwrap_or(-1.0)
+}
+
+fn read_json(path: str) to Json {
+    let text = std.fs.read(path)
+    if text.is_err() {
+        die("cannot read " + path, 2)
+    }
+    let parsed = json.parse(text.unwrap())
+    if parsed.is_err() {
+        die("not JSON: " + path, 2)
+    }
+    return parsed.unwrap()
+}
+
+// A ledger file that names a home directory of any common layout must not be tracked. Every
+// marker is built by concatenation so none appears as a literal in this file.
+fn leaks_home(text: str) to bool {
+    for marker in ["/" + "Users" + "/", "/" + "home" + "/", ":" + "\\" + "\\"] {
+        if text.contains(marker) {
+            return true
+        }
+    }
+    return false
+}
+
+fn run_cli(bin: str, args: list[str]) to str {
+    let proc = process.run(bin, args)
+    if proc is null {
+        die("could not spawn " + bin + " (build it: cargo build -p vox-ml-cli)", 2)
+    }
+    let res = proc.unwrap()
+    if res.code isnt 0 {
+        die("mens " + args.get(1).unwrap() + " " + args.get(2).unwrap() + " exited " + str(res.code) + ": " + res.stdout + res.stderr, 2)
+    }
+    return res.stdout.trim()
+}
+
+// The latest train_start event of a run's telemetry (its planned optimizer steps).
+fn planned_optimizer_steps(dir: str) to int {
+    let text = std.fs.read(dir + "/telemetry.jsonl")
+    if text.is_err() {
+        die("cannot read " + dir + "/telemetry.jsonl", 2)
+    }
+    let mut planned = -1
+    for line in text.unwrap().split("\n") {
+        if line.trim() isnt "" {
+            let parsed = json.parse(line)
+            if parsed.is_ok() {
+                let ev = parsed.unwrap()
+                if jstr(ev, "event") is "train_start" {
+                    planned = jint(ev.get("payload").unwrap(), "planned_optimizer_steps_total")
+                }
+            }
+        }
+    }
+    return planned
+}
+
+// Run ids of telemetry runs that completed without hitting the runtime cap.
+fn uncapped_completed_runs(dir: str) to list[str] {
+    let text = std.fs.read(dir + "/telemetry.jsonl")
+    if text.is_err() {
+        die("cannot read " + dir + "/telemetry.jsonl", 2)
+    }
+    let mut ids = []
+    for line in text.unwrap().split("\n") {
+        if line.trim() isnt "" {
+            let parsed = json.parse(line)
+            if parsed.is_ok() {
+                let ev = parsed.unwrap()
+                if jstr(ev, "event") is "train_complete" {
+                    let p = ev.get("payload").unwrap()
+                    let capped = p.get("capped").and_then(fn(x: Json) to Option[bool] { x.as_bool() }).unwrap_or(true)
+                    if capped is false {
+                        ids = ids.push(jstr(p, "run_id"))
+                    }
+                }
+            }
+        }
+    }
+    return ids
+}
+
+fn main() {
+    let src_opt = std.env.get("VOX_V99_RUNS_SRC")
+    if src_opt.is_none() {
+        die("set VOX_V99_RUNS_SRC to the original v99 runs dir (read-only)", 2)
+    }
+    let src_root = src_opt.unwrap()
+    if src_root.starts_with("/") is false {
+        die("VOX_V99_RUNS_SRC must be an absolute path", 2)
+    }
+    if std.fs.is_dir(src_root) is false {
+        die("VOX_V99_RUNS_SRC is not a directory", 2)
+    }
+    let bin = std.env.get("VOX_ML_CLI").unwrap_or("target/debug/vox-ml-cli")
+    if std.fs.is_file(bin) is false {
+        die(bin + " does not exist (build it: cargo build -p vox-ml-cli)", 2)
+    }
+
+    // slug : tracked label : size, in ladder order
+    let cells = ["0_8b:qwen35_0_8b:0.8B", "2b:qwen35_2b:2B", "4b:qwen35_4b:4B", "9b:qwen35_9b:9B", "27b:qwen38_27b:27B"]
+    let ledger_dir = "contracts/mens/attempt-ledger/harness"
+    let tracked_root = "contracts/reports/mens/v99-regate"
+
+    // Append-only ledger: seed once.
+    let mut existing = []
+    for entry in cells {
+        let size = entry.split(":").get(2).unwrap()
+        let path = ledger_dir + "/" + size + ".v1.json"
+        if std.fs.exists(path) {
+            existing = existing.push(path)
+        }
+    }
+    if existing.len() > 0 {
+        die("refusing to seed: ledger file(s) already exist (the ledger is append-only): " + existing.join(", "), 2)
+    }
+
+    // Facts for the observation text, read from the run files and the tracked cards.
+    let mut seq_by_slug = {}
+    let mut skip_by_slug = {}
+    let mut hash_by_slug = {}
+    for entry in cells {
+        let f = entry.split(":")
+        let slug = f.get(0).unwrap()
+        let label = f.get(1).unwrap()
+        let dir = src_root + "/v99-harness-v2-" + slug
+        if std.fs.is_dir(dir) is false {
+            die("missing source run " + dir, 2)
+        }
+        seq_by_slug[slug] = jint(read_json(dir + "/train-record.json"), "seq_len")
+        skip_by_slug[slug] = jint(read_json(dir + "/training_skip_stats.json"), "skip_curriculum")
+        hash_by_slug[slug] = jstr(read_json(tracked_root + "/" + label + "/adapter_card.json"), "train_data_sha256")
+    }
+
+    // The 4B text says the length difference is confounded by the training data: refuse to
+    // write it if the files say otherwise.
+    if hash_by_slug["4b"] is hash_by_slug["2b"] {
+        die("4B and 2B share a training data hash: the confound text would be false", 2)
+    }
+    if seq_by_slug["4b"] is seq_by_slug["2b"] {
+        die("4B and 2B share a sequence length: the confound text would be false", 2)
+    }
+    // skip_curriculum text: equal exactly within the groups that share a data hash.
+    for a in cells {
+        for b in cells {
+            let sa = a.split(":").get(0).unwrap()
+            let sb = b.split(":").get(0).unwrap()
+            let same_hash = hash_by_slug[sa] is hash_by_slug[sb]
+            let same_skip = skip_by_slug[sa] is skip_by_slug[sb]
+            if same_hash isnt same_skip {
+                die("skip_curriculum does not follow the training data hash for " + sa + " and " + sb, 2)
+            }
+            let same_seq = seq_by_slug[sa] is seq_by_slug[sb]
+            if same_hash isnt same_seq {
+                die("the data-hash groups do not coincide with the sequence-length groups for " + sa + " and " + sb + ": the skip_curriculum text would be false", 2)
+            }
+        }
+    }
+
+    for entry in cells {
+        let f = entry.split(":")
+        let slug = f.get(0).unwrap()
+        let label = f.get(1).unwrap()
+        let size = f.get(2).unwrap()
+        let dir = src_root + "/v99-harness-v2-" + slug
+        let receipt = tracked_root + "/" + label + "/gate_receipt.harness.json"
+        let mut args = ["mens", "attempt", "record", "--run-dir", dir, "--spoke", "harness", "--size", size, "--receipt", receipt]
+
+        if size is "4B" {
+            let earlier = uncapped_completed_runs(dir)
+            if earlier.len() isnt 1 {
+                die("expected exactly one uncapped completed run in the 4B telemetry, found " + str(earlier.len()), 2)
+            }
+            let g = str(seq_by_slug["4b"])
+            let long = str(seq_by_slug["2b"])
+            args = args.push("--observe")
+            args = args.push("seq_len:confounded:this run used " + g + " while 0.8B and 2B used " + long + ". The training data hash differs between those groups, and the 4B manifest was overwritten by a second run, so the sequence-length effect cannot be isolated.")
+            args = args.push("--observe")
+            args = args.push("skip_curriculum:verified:skip_curriculum is " + str(skip_by_slug["0_8b"]) + " for 0.8B and 2B and " + str(skip_by_slug["4b"]) + " for 4B, 9B and 27B. It is equal exactly within the groups that share a training data hash. Those groups coincide with the sequence-length groups, so these five runs cannot separate the two. There are no truncation counters in the old stats format.")
+            args = args.push("--observe")
+            args = args.push("attempt_count:unverified:an earlier completed run exists in the 4B telemetry (run id " + earlier.get(0).unwrap() + "), its artifacts were overwritten and are unrecoverable. It is NOT counted, because kind is derived from files that no longer exist; the 4B count may be under-reported. An owner may add an amended entry if they have the artifacts.")
+        }
+
+        if size is "27B" {
+            let tr = read_json(dir + "/train-record.json")
+            let tm = read_json(dir + "/training_manifest.json")
+            let steps = jint(tr, "optimizer_steps")
+            let planned = planned_optimizer_steps(dir)
+            let cap = jint(tr, "max_runtime_secs")
+            let alpha = jfloat(tm, "alpha")
+            let rank = jint(tm, "rank")
+            let seq = jint(tr, "seq_len")
+            let accum = jint(tm, "grad_accum")
+            let accum_other = jint(read_json(src_root + "/v99-harness-v2-9b/training_manifest.json"), "grad_accum")
+            let alpha_other = jfloat(read_json(src_root + "/v99-harness-v2-9b/training_manifest.json"), "alpha")
+            let seq_9b = seq_by_slug["9b"]
+            let seq_4b = seq_by_slug["4b"]
+            if steps < 0 or planned < 0 or cap < 0 or rank < 0 or seq < 0 {
+                die("27B run files are missing a value the diagnosis text quotes", 2)
+            }
+            let argv = std.json.render(tm.get("launch_argv").unwrap()).unwrap()
+            if argv.contains("--use-rslora") is false {
+                die("27B launch argv does not name --use-rslora: the diagnosis text would be false", 2)
+            }
+            let verdict = jstr(read_json(receipt), "verdict")
+            if verdict isnt "fail" {
+                die("27B receipt verdict is " + verdict + ", not fail: the diagnosis text would be false", 2)
+            }
+            for other in ["qwen35_4b", "qwen35_9b"] {
+                let v = jstr(read_json(tracked_root + "/" + other + "/gate_receipt.harness.json"), "verdict")
+                if v isnt "pass" {
+                    die(other + " receipt verdict is " + v + ", not pass: the seq_len text would be false", 2)
+                }
+            }
+            args = args.push("--diagnosis")
+            args = args.push("hyperparameters")
+            for field in ["steps", "max_runtime_secs", "lora_alpha", "use_rslora", "seq_len"] {
+                args = args.push("--cause-field")
+                args = args.push(field)
+            }
+            args = args.push("--evidence")
+            args = args.push("The receipt is a fail on a capped run that executed " + str(steps) + " of " + str(planned) + " planned optimizer steps before the " + str(cap) + " second runtime cap. Its effective LoRA scale is higher than the other sizes (alpha " + str(alpha) + " with rsLoRA against alpha " + str(alpha_other) + " without, rank " + str(rank) + "). The causes are a candidate list, not a finding: none was isolated.")
+            args = args.push("--observe")
+            args = args.push("steps:verified:the run executed " + str(steps) + " of " + str(planned) + " planned optimizer steps and was stopped by the " + str(cap) + " second runtime cap. It used gradient accumulation " + str(accum) + " against " + str(accum_other) + " at the other sizes, so one optimizer step covers more micro-steps.")
+            args = args.push("--observe")
+            args = args.push("lora_alpha:verified:raw alpha " + str(alpha) + " is lower than the " + str(alpha_other) + " of the other sizes, but rsLoRA is on only here, so the effective scale is higher (see the stored preflight scale block; the formula is not confirmed in the trainer).")
+            args = args.push("--observe")
+            args = args.push("seq_len:unverified:27B used " + str(seq) + "; 4B and 9B used " + str(seq_4b) + " and " + str(seq_9b) + " and their receipts are a pass, so length alone is unlikely to explain the fail, but it was not isolated.")
+        }
+
+        print(run_cli(bin, args))
+
+        let written = ledger_dir + "/" + size + ".v1.json"
+        let text = std.fs.read(written)
+        if text.is_err() {
+            die("record printed success but " + written + " was not written", 2)
+        }
+        if leaks_home(text.unwrap()) {
+            die(written + " contains an absolute home path; refusing to keep it", 2)
+        }
+    }
+
+    print(run_cli(bin, ["mens", "attempt", "status", "--spoke", "harness"]))
+}
