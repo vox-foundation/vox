@@ -5,16 +5,16 @@ milestone_name: "Axis Harness: Honest Spoke Gates, Local-First Prediction & Any-
 current_phase: 662
 current_phase_name: Honest Relative Gate & v99 Harness Re-Gate
 status: verifying
-stopped_at: Completed 663-05-PLAN.md
-last_updated: "2026-12-12T02:24:19.831Z"
+stopped_at: Completed 664-01-PLAN.md
+last_updated: "2026-12-12T05:50:53.911Z"
 last_activity: 2026-12-11
 last_activity_desc: "662-03 done: full verdict precedence, null control and policy linter"
-state_head: 7d95ae7be32be388d0454e20b07cef637edd292b
+state_head: acf139e320ecaed090d5a7b93396ce3027439604
 progress:
   total_phases: 8
   completed_phases: 1
-  total_plans: 15
-  completed_plans: 13
+  total_plans: 24
+  completed_plans: 16
 ---
 
 # Project State
@@ -59,6 +59,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 662 P06 | 140min | 2 tasks | 7 files |
 | Phase 662 P07 | 75min | 2 tasks | 7 files |
 | Phase 662 P08 | 70min | 3 tasks | 10 files |
+| Phase 664 P01 | 10h | 3 tasks | 19 files |
 
 ## Accumulated Context
 
@@ -83,6 +84,7 @@ Recent decisions affecting current work:
 - [Phase 662]: 662-06: condense registration reads the gate from the run directory and refuses anything but passed; gate-status markdown shows every cell with the recomputed state; bound-receipt fixtures are shared via vox-orchestrator test-support (no new crate edge)
 - [Phase 662]: 662-07: Axis badge is one text badge from MensRunReportsDto.gate_flag; malformed data reads unknown; MensTrainingView.tsx grew by two lines; vox-gui gets fixtures through vox-orchestrator test-support, no new crate edge
 - [Phase 662]: 662-08: v99 harness re-gate batch: 0.8B/2B/4B/9B pass, 27B fails on a Holm-significant agent_episodes regression; exit codes 0,0,0,0,1 as predicted; reproduces from tracked data
+- [Phase 664]: S1 on Apple M5 Max: dedicated engine, 2 prefix-cache slots, live p95 budget 280 ms, turn-end 1388 ms (run 2 committed; run 1 had one invalid cell)
 
 ### Pending Todos
 
@@ -108,6 +110,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-12T02:24:19.788Z
-Stopped at: Completed 663-05-PLAN.md
+Last session: 2026-12-12T05:50:53.719Z
+Stopped at: Completed 664-01-PLAN.md
 Resume file: None
