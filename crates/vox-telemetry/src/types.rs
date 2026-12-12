@@ -252,6 +252,7 @@ pub fn validate_research_metric_row(
         )));
     }
     crate::research_trial::validate_research_trial_row(session_id, metric_type, metadata_json)?;
+    crate::predict_events::validate_predict_event_row(session_id, metric_type, metadata_json)?;
     if let Some(m) = metadata_json
         && metric_type == METRIC_TYPE_MODEL_ROUTE_EVENT
         && (!m.contains("\"trace_id\"") || !m.contains("\"route_policy_profile\""))

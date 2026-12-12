@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vox.dev/contracts/telemetry/predict-event.v1.schema.json",
+  "title": "Prediction engine telemetry metadata (counts and latencies only)",
+  "description": "Allowlisted metadata_json keys of the predict.event metric type. Mirrors vox_telemetry::predict_events; every string key is a closed vocabulary, the session value is the constant `predict`, and no key can hold text.",
+  "x-vox-version": 1,
+  "x-vox-session": "predict",
+  "$defs": {
+    "predict.event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "source", "tier", "outcome"],
+      "properties": {
+        "kind": { "enum": ["next_prompt", "live_ghost", "reply_chips"] },
+        "source": { "enum": ["local", "cloud", "memo", "none"] },
+        "tier": { "enum": ["local-live", "local-turn-end", "off", "none"] },
+        "outcome": { "enum": ["shown", "accepted", "dismissed", "cancelled", "refused", "empty", "error", "benchmarked"] },
+        "reason": {
+          "enum": [
+            "gate_no_offline_result",
+            "gate_stale",
+            "gate_unreadable",
+            "tier_off",
+            "tier_unmeasured",
+            "privacy_no_turn",
+            "privacy_secret",
+            "privacy_empty",
+            "privacy_too_many_redactions",
+            "route_not_loopback",
+            "route_no_candidate",
+            "route_missing_predict_tag",
+            "model_unverified",
+            "model_mismatch",
+            "draft_required",
+            "local_failed",
+            "timeout",
+            "cloud_denied"
+          ]
+        },
+        "ttft_ms": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

@@ -8,7 +8,8 @@ use vox_orchestrator::models::ModelRegistry;
 use vox_orchestrator_mcp::predict::PredictKind;
 use vox_orchestrator_mcp::predict::candidate::local_registry;
 use vox_orchestrator_mcp::predict::engine::{
-    EngineDeps, GateRefusal, OwnedTurn, PredictOutcome, PredictRequest, Refusal, no_observe, run,
+    EngineDeps, GateRefusal, OwnedTurn, PredictOutcome, PredictRequest, Refusal, no_observe,
+    no_sink, run,
 };
 use vox_orchestrator_mcp::predict::memo::Memo;
 use vox_orchestrator_mcp::predict::model_check::ModelCheckCache;
@@ -141,6 +142,7 @@ async fn serve_with(
         clock: &clock,
         deadline: |_| Duration::from_secs(30), // wiring under test, not timing
         observe,
+        sink: &no_sink,
     };
     let req = PredictRequest {
         session_id: "s".into(),

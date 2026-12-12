@@ -22,7 +22,9 @@
 
 pub mod aggregator;
 pub mod config;
+mod json_entries;
 pub mod no_op;
+pub mod predict_events;
 pub mod recorder;
 pub mod research_trial;
 pub mod semcov_wave27_tests;

@@ -19,6 +19,7 @@ use super::memo::Memo;
 use super::model_check::ModelCheckCache;
 use super::route::PredictPrivacyCfg;
 use super::supersede::SupersedeRegistry;
+use super::telemetry;
 use super::tier_runtime::{TierRuntime, unix_ms};
 use crate::chat_tools::chat::hydrate::context_history_or_hydrate;
 use crate::params::ToolResult;
@@ -171,6 +172,7 @@ pub async fn predict_complete(state: &ServerState, args: Value) -> String {
         clock: &clock,
         deadline: default_deadline,
         observe: &observe,
+        sink: &telemetry::emit,
     };
     let outcome = run(&req, &deps).await;
     ToolResult::ok(outcome_json(req.kind, &outcome)).to_json()

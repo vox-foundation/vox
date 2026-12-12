@@ -782,7 +782,7 @@ mod engine_cloud {
     use super::*;
     use vox_orchestrator_mcp::predict::engine::{
         EngineDeps, GateRefusal, OwnedTurn, PredictOutcome, PredictRequest, PredictSource, Refusal,
-        TierRefusal, no_observe, run as engine_run,
+        TierRefusal, no_observe, no_sink, run as engine_run,
     };
     use vox_orchestrator_mcp::predict::memo::Memo;
     use vox_orchestrator_mcp::predict::model_check::ModelCheckCache;
@@ -826,6 +826,7 @@ mod engine_cloud {
             clock: &clock,
             deadline: |_| Duration::from_secs(30), // wiring under test, not timing: cold starts are slow
             observe: &no_observe,
+            sink: &no_sink,
         };
         let req = PredictRequest {
             session_id: "s".into(),

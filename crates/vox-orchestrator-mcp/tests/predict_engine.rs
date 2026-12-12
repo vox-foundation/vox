@@ -11,7 +11,7 @@ use vox_orchestrator_mcp::predict::PredictKind;
 use vox_orchestrator_mcp::predict::candidate::{local_registry, registry_for};
 use vox_orchestrator_mcp::predict::engine::{
     EngineDeps, GateRefusal, OwnedTurn, PredictOutcome, PredictRequest, PredictSource, Refusal,
-    TierRefusal, no_observe, production_gate, run,
+    TierRefusal, no_observe, no_sink, production_gate, run,
 };
 use vox_orchestrator_mcp::predict::memo::Memo;
 use vox_orchestrator_mcp::predict::model_check::ModelCheckCache;
@@ -205,6 +205,7 @@ impl Harness {
             clock: &*self.clock,
             deadline: |_| Duration::from_secs(10), // not timing under test; cold starts are slow
             observe: &no_observe,
+            sink: &no_sink,
         }
     }
 }

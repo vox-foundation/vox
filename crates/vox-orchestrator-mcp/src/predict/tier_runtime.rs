@@ -20,6 +20,7 @@ use vox_populi::mens::predict_tier_policy::{
 use super::PredictKind;
 pub use super::refusal::TierRefusal;
 use super::route::{EndpointSource, PredictPrivacyCfg};
+use super::telemetry;
 
 /// Wall-clock milliseconds since the Unix epoch (the clock the stored measurement uses).
 #[must_use]
@@ -237,9 +238,16 @@ impl TierRuntime {
         let me = self.clone();
         runtime.spawn(async move {
             let outcome = run.await;
-            let written = outcome.map(|m| {
+            let written = outcome.map(|m| -> Result<(), &'static str> {
                 let file = TierFile::new(&me.host, &me.thresholds, &me.policy, m, now_ms);
-                write(&dir, &file).map_err(|_| "write_failed")
+                write(&dir, &file).map_err(|_| "write_failed")?;
+                let tier = tier_from_measurement(&m, &me.thresholds, &me.policy);
+                telemetry::emit(telemetry::benchmark_event(
+                    tier.slug(),
+                    m.live_p95,
+                    m.turn_end_p95,
+                ));
+                Ok(())
             });
             let mut st = lock(&me.state);
             st.in_flight = false;

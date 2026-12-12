@@ -17,6 +17,7 @@ pub mod model_check;
 pub mod refusal;
 pub mod route;
 pub mod supersede;
+pub mod telemetry;
 pub mod tier_runtime;
 pub mod tool;
 

@@ -21,6 +21,8 @@ use super::refusal::refusal_for;
 pub use super::refusal::{GateRefusal, Refusal, TierRefusal};
 use super::route::{PredictPrivacyCfg, is_loopback_base_url};
 use super::supersede::{Stale, SupersedeRegistry};
+use super::telemetry::outcome_event;
+use vox_telemetry::predict_events::PredictEvent;
 
 /// A stored turn, owned (the tool reads the history out of the orchestrator context).
 #[derive(Debug, Clone)]
@@ -89,6 +91,12 @@ pub type ObserveFn = dyn Fn(PredictKind, Option<u32>) + Send + Sync;
 /// An observer that ignores everything, for callers that are not about demotion.
 pub fn no_observe(_kind: PredictKind, _first_chunk_ms: Option<u32>) {}
 
+/// Told the one closed-vocabulary event of every finished `run` (PRED-05).
+pub type SinkFn = dyn Fn(PredictEvent) + Send + Sync;
+
+/// A sink that drops every event, for callers that are not about telemetry.
+pub fn no_sink(_event: PredictEvent) {}
+
 /// Production gate: closed. Plan 07 replaces it with the per-kind offline-result check.
 pub fn production_gate(_kind: PredictKind) -> Result<(), GateRefusal> {
     Err(GateRefusal::NoOfflineResult)
@@ -124,6 +132,7 @@ pub struct EngineDeps<'a> {
     pub clock: &'a (dyn Fn() -> u64 + Send + Sync),
     pub deadline: fn(PredictKind) -> Duration,
     pub observe: &'a ObserveFn,
+    pub sink: &'a SinkFn,
 }
 
 fn turn_refs(history: &[OwnedTurn]) -> Vec<TurnRef<'_>> {
@@ -237,7 +246,7 @@ async fn run_inner(
 }
 
 /// Run one prediction request.
-pub async fn run(req: &PredictRequest, deps: &EngineDeps<'_>) -> PredictOutcome {
+async fn run_unreported(req: &PredictRequest, deps: &EngineDeps<'_>) -> PredictOutcome {
     let started = Instant::now();
     if let Err(g) = (deps.gate)(req.kind) {
         return PredictOutcome::Refused(g.into());
@@ -275,6 +284,16 @@ pub async fn run(req: &PredictRequest, deps: &EngineDeps<'_>) -> PredictOutcome 
         Ok(out) => out.unwrap_or(PredictOutcome::Refused(Refusal::Timeout)),
         Err(Stale) => PredictOutcome::Superseded,
     }
+}
+
+/// Run one request and report exactly one event for it, whichever way it ended. This is the
+/// only place the engine reports to telemetry.
+pub async fn run(req: &PredictRequest, deps: &EngineDeps<'_>) -> PredictOutcome {
+    let started = Instant::now();
+    let out = run_unreported(req, deps).await;
+    let ms = u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX);
+    (deps.sink)(outcome_event(req.kind, &out, ms));
+    out
 }
 
 #[cfg(test)]
