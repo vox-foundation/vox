@@ -1,0 +1,299 @@
+//! Append-only, hash-chained training-attempt ledger, one tracked file per (spoke, size) cell.
+//!
+//! Stored at `contracts/mens/attempt-ledger/<spoke>/<size>.v1.json` and validated by
+//! `contracts/mens/attempt-ledger.v1.schema.json`. The refusal rules live in
+//! [`crate::mens::attempt_rules`]; this module owns the types, the path allow-list, the hash
+//! chain and the file round trip.
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::mens::frozen_baselines;
+
+pub const LEDGER_SCHEMA: &str = "vox_mens_attempt_ledger_v1";
+pub const LEDGER_DIR_REL: &str = "contracts/mens/attempt-ledger";
+pub const SCHEMA_REL: &str = "contracts/mens/attempt-ledger.v1.schema.json";
+pub const MAX_COUNTED_ATTEMPTS: usize = 3;
+/// `prev_blake3` of the first entry.
+pub const GENESIS: &str = "genesis";
+/// Manifest fields a diagnosis may blame. `seed` is absent on purpose: a new seed alone is
+/// not a change of cause (D-663-5).
+pub const COMPARABLE_FIELDS: &[&str] = &[
+    "lora_rank",
+    "lora_alpha",
+    "use_rslora",
+    "lr",
+    "epochs",
+    "seq_len",
+    "grad_accum",
+    "steps",
+    "max_runtime_secs",
+    "curriculum",
+    "corpus_hash",
+    "train_data_sha256",
+    "base_revision",
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    Trained,
+    Regate,
+    Capped,
+    Incomplete,
+    DiagnosisUpdate,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiagnosisClass {
+    GateBookkeeping,
+    Data,
+    Hyperparameters,
+    CapacityLimit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EvidenceStatus {
+    Verified,
+    Confounded,
+    Unverified,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Evidence {
+    pub field: String,
+    pub status: EvidenceStatus,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Diagnosis {
+    pub class: DiagnosisClass,
+    pub cause_fields: Vec<String>,
+    pub summary: String,
+    pub evidence: Vec<Evidence>,
+}
+
+/// Whitelisted training-manifest fields. `None` means "not verified", never "zero".
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManifestSnapshot {
+    pub lora_rank: Option<u32>,
+    pub lora_alpha: Option<f64>,
+    pub use_rslora: Option<bool>,
+    pub lr: Option<f64>,
+    pub epochs: Option<u32>,
+    pub seq_len: Option<u32>,
+    pub grad_accum: Option<u32>,
+    pub steps: Option<u64>,
+    pub max_runtime_secs: Option<u64>,
+    pub curriculum: Option<bool>,
+    pub corpus_hash: Option<String>,
+    pub train_data_sha256: Option<String>,
+    pub base_revision: Option<String>,
+    pub seed: Option<u64>,
+}
+
+impl ManifestSnapshot {
+    /// The value of a comparable field, or `None` when unset or not comparable.
+    pub fn field(&self, name: &str) -> Option<Value> {
+        if !COMPARABLE_FIELDS.contains(&name) {
+            return None;
+        }
+        serde_json::to_value(self)
+            .ok()?
+            .get(name)
+            .filter(|v| !v.is_null())
+            .cloned()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReceiptRef {
+    /// Workspace-relative path of the gate receipt.
+    pub file: String,
+    pub blake3: String,
+    /// `pass`, `fail` or `inconclusive`.
+    pub verdict: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PreflightSnapshot {
+    pub capped: bool,
+    pub run_status: String,
+    pub complete: bool,
+    pub clean: bool,
+    pub flags: Vec<String>,
+    pub details: Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Entry {
+    pub seq: u32,
+    pub prev_blake3: String,
+    pub kind: Kind,
+    pub run_id: Option<String>,
+    pub adapter_sha256: Option<String>,
+    pub receipt: Option<ReceiptRef>,
+    pub manifest: Option<ManifestSnapshot>,
+    pub preflight: Option<PreflightSnapshot>,
+    pub diagnosis: Option<Diagnosis>,
+    pub observations: Vec<Evidence>,
+    pub target_seq: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CellLedger {
+    pub schema: String,
+    pub spoke: String,
+    pub size: String,
+    pub entries: Vec<Entry>,
+}
+
+#[derive(Debug)]
+pub enum AppendError {
+    Failed(String),
+}
+
+impl std::fmt::Display for AppendError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Failed(e) => f.write_str(e),
+        }
+    }
+}
+
+fn safe_component(what: &str, value: &str) -> Result<(), String> {
+    let ok = !value.is_empty()
+        && !value.contains("..")
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+    if ok {
+        Ok(())
+    } else {
+        Err(format!(
+            "{what} {value:?} is not a valid ledger path component"
+        ))
+    }
+}
+
+/// The ledger file of a cell. Only gated spokes and frozen-baseline sizes yield a path.
+pub fn ledger_path(root: &Path, spoke: &str, size: &str) -> Result<PathBuf, String> {
+    safe_component("spoke", spoke)?;
+    safe_component("size", size)?;
+    let profiles = crate::mens::tensor::domain_profiles::DomainProfilesFile::load(Some(root))
+        .map_err(|e| format!("{e:#}"))?;
+    if profiles
+        .profiles
+        .get(spoke)
+        .is_none_or(|p| p.eval_gate.is_none())
+    {
+        return Err(format!(
+            "spoke {spoke:?} is not a profile with an eval_gate"
+        ));
+    }
+    let index = frozen_baselines::load_index(root)?;
+    if !index.entries.values().any(|e| e.size == size) {
+        return Err(format!("size {size:?} is not a frozen-baseline size"));
+    }
+    Ok(root
+        .join(LEDGER_DIR_REL)
+        .join(spoke)
+        .join(format!("{size}.v1.json")))
+}
+
+/// Hash of one entry as stored (field order is fixed by the struct).
+pub fn entry_blake3(entry: &Entry) -> String {
+    frozen_baselines::blake3_hex(&serde_json::to_vec(entry).expect("entry serializes"))
+}
+
+/// Check seq runs 1..n and every `prev_blake3` matches. Names the first bad `seq`.
+///
+/// The newest entry is only protected once a later append chains to it; PR review of the
+/// tracked file is the other control (D-663-1).
+pub fn verify_chain(cell: &CellLedger) -> Result<(), String> {
+    let mut prev = GENESIS.to_string();
+    for (i, e) in cell.entries.iter().enumerate() {
+        let want = i as u32 + 1;
+        if e.seq != want {
+            return Err(format!("ledger entry {want}: found seq {}", e.seq));
+        }
+        if e.prev_blake3 != prev {
+            return Err(format!(
+                "ledger chain broken at seq {}: an earlier entry was edited or removed",
+                e.seq
+            ));
+        }
+        prev = entry_blake3(e);
+    }
+    Ok(())
+}
+
+/// Load and verify a cell ledger; a missing file is an empty ledger.
+pub fn load_cell(root: &Path, spoke: &str, size: &str) -> Result<CellLedger, String> {
+    let path = ledger_path(root, spoke, size)?;
+    if !path.exists() {
+        return Ok(CellLedger {
+            schema: LEDGER_SCHEMA.into(),
+            spoke: spoke.into(),
+            size: size.into(),
+            entries: Vec::new(),
+        });
+    }
+    let text = vox_bounded_fs::read_utf8_path_capped(&path)
+        .map_err(|e| format!("cannot read {}: {e:#}", path.display()))?;
+    let cell: CellLedger = serde_json::from_str(&text)
+        .map_err(|e| format!("invalid ledger {}: {e}", path.display()))?;
+    if cell.schema != LEDGER_SCHEMA || cell.spoke != spoke || cell.size != size {
+        return Err(format!(
+            "{} is not the {LEDGER_SCHEMA} ledger of {spoke}/{size}",
+            path.display()
+        ));
+    }
+    verify_chain(&cell)?;
+    Ok(cell)
+}
+
+/// Add one entry. `seq` and `prev_blake3` are assigned here; an unreadable or tampered
+/// file is an error and is never overwritten.
+pub fn append(
+    root: &Path,
+    spoke: &str,
+    size: &str,
+    mut entry: Entry,
+) -> Result<Entry, AppendError> {
+    let fail = AppendError::Failed;
+    let path = ledger_path(root, spoke, size).map_err(fail)?;
+    let mut cell = load_cell(root, spoke, size).map_err(AppendError::Failed)?;
+    entry.seq = cell.entries.len() as u32 + 1;
+    entry.prev_blake3 = cell
+        .entries
+        .last()
+        .map_or_else(|| GENESIS.to_string(), entry_blake3);
+    cell.entries.push(entry.clone());
+    let mut text =
+        serde_json::to_string_pretty(&cell).map_err(|e| AppendError::Failed(e.to_string()))?;
+    text.push('\n');
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)
+            .map_err(|e| AppendError::Failed(format!("{}: {e}", dir.display())))?;
+    }
+    std::fs::write(&path, text)
+        .map_err(|e| AppendError::Failed(format!("{}: {e}", path.display())))?;
+    Ok(entry)
+}
+
+#[cfg(test)]
+#[path = "attempt_ledger_tests.rs"]
+pub(crate) mod tests;

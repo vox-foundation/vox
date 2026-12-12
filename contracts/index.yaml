@@ -795,6 +795,14 @@ contracts:
     enforced_by:
       - cargo nextest run -p vox-populi --features mens frozen_baselines
 
+  - id: mens-attempt-ledger-schema-v1
+    path: contracts/mens/attempt-ledger.v1.schema.json
+    owner: mens
+    kind: json-schema
+    description: Schema for the append-only, hash-chained training-attempt ledger of one spoke x size cell (cap of 3, one diagnosis class per attempt).
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens attempt_ledger
+
   - id: eval-syntax-k-event-schema
     path: contracts/eval/syntax-k-event.schema.json
     owner: mens

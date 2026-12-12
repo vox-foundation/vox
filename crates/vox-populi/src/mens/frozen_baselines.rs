@@ -48,7 +48,7 @@ fn read(path: &Path) -> Result<String, String> {
         .map_err(|e| format!("cannot read {}: {e:#}", path.display()))
 }
 
-fn blake3_hex(bytes: &[u8]) -> String {
+pub(crate) fn blake3_hex(bytes: &[u8]) -> String {
     vox_crypto::facades::hex_encode(&vox_crypto::facades::secure_hash(bytes))
 }
 
