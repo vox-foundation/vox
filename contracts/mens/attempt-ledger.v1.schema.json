@@ -14,6 +14,14 @@
   },
   "$defs": {
     "nullable_string": { "type": ["string", "null"] },
+    "nullable_safe_id": {
+      "type": ["string", "null"],
+      "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+    },
+    "nullable_hex_digest": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-fA-F]{16,64}$"
+    },
     "evidence": {
       "type": "object",
       "additionalProperties": false,
@@ -54,9 +62,9 @@
         "steps": { "type": ["integer", "null"], "minimum": 0 },
         "max_runtime_secs": { "type": ["integer", "null"], "minimum": 0 },
         "curriculum": { "type": ["boolean", "null"] },
-        "corpus_hash": { "$ref": "#/$defs/nullable_string" },
-        "train_data_sha256": { "$ref": "#/$defs/nullable_string" },
-        "base_revision": { "$ref": "#/$defs/nullable_string" },
+        "corpus_hash": { "$ref": "#/$defs/nullable_hex_digest" },
+        "train_data_sha256": { "$ref": "#/$defs/nullable_hex_digest" },
+        "base_revision": { "$ref": "#/$defs/nullable_safe_id" },
         "seed": { "type": ["integer", "null"], "minimum": 0 }
       }
     },
@@ -94,8 +102,8 @@
         "seq": { "type": "integer", "minimum": 1 },
         "prev_blake3": { "type": "string", "minLength": 1 },
         "kind": { "enum": ["trained", "regate", "capped", "incomplete", "diagnosis_update"] },
-        "run_id": { "$ref": "#/$defs/nullable_string" },
-        "adapter_sha256": { "$ref": "#/$defs/nullable_string" },
+        "run_id": { "$ref": "#/$defs/nullable_safe_id" },
+        "adapter_sha256": { "$ref": "#/$defs/nullable_hex_digest" },
         "receipt": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/receipt" }] },
         "manifest": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/manifest" }] },
         "preflight": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/preflight" }] },

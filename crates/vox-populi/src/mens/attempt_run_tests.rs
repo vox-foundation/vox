@@ -25,7 +25,7 @@ impl Run {
         run.put(
             "adapter_card.json",
             &json!({"base_hf_id": pin, "adapter_sha256": HASH, "lora_rank": 16, "lora_alpha": 8.0,
-                    "corpus_hash": "c1", "train_data_sha256": "t1", "base_revision": "rev1",
+                    "corpus_hash": "c1c1c1c1c1c1c1c1", "train_data_sha256": "d2d2d2d2d2d2d2d2", "base_revision": "rev1",
                     "seed": 42, "spokes": ["harness"]}),
         );
         run
@@ -168,6 +168,54 @@ fn a_contradiction_without_a_cap_signal_derives_incomplete() {
 
 /// WR-05: an unparsable optional file is an inconsistency, whichever file it is, and never
 /// hides a capped signal read from another one.
+/// WR-06: run files are untrusted; strings that are not plain identifiers or digests are neither
+/// stored nor allowed to count.
+#[test]
+fn hostile_strings_in_run_files_are_dropped_and_reported() {
+    let run = trained_run();
+    let evil = "/Users/someone/runs/x";
+    run.put(
+        "adapter_card.json",
+        &json!({"base_hf_id": PIN_27B, "adapter_sha256": evil, "lora_rank": 16, "lora_alpha": 8.0,
+                "corpus_hash": "../../c", "train_data_sha256": "x y", "base_revision": evil,
+                "spokes": ["harness"]}),
+    );
+    run.put(
+        "run_summary.json",
+        &json!({"run_id": "a b/../c", "capped": false, "optimizer_step_count": 44}),
+    );
+    run.put(
+        "training_skip_stats.json",
+        &json!({"schema": evil, "rows_encoded": 10, "truncated_rows": 0, "prompt_trimmed_rows": 0}),
+    );
+    let f = run.facts();
+    assert!(!f.consistent);
+    assert_eq!(f.run_id, None);
+    assert_eq!(f.adapter_sha256, None);
+    assert_eq!(f.stats.schema, None);
+    let m = &f.manifest;
+    assert!(m.corpus_hash.is_none() && m.train_data_sha256.is_none() && m.base_revision.is_none());
+    for name in [
+        "run_id",
+        "adapter_sha256",
+        "corpus_hash",
+        "train_data_sha256",
+        "base_revision",
+        "schema",
+    ] {
+        assert!(
+            f.inconsistencies.iter().any(|i| i.contains(name)),
+            "{name}: {:?}",
+            f.inconsistencies
+        );
+    }
+    let mut all = Vec::new();
+    walk_strings(&serde_json::to_value(&f.manifest).unwrap(), &mut all);
+    assert!(all.iter().all(|s| !s.contains("/Users/")), "{all:?}");
+    // No adapter binding means the run cannot count.
+    assert_eq!(derive_kind(&f, &ledger(vec![])).0, Kind::Incomplete);
+}
+
 #[test]
 fn an_unparsable_manifest_or_stats_file_is_an_inconsistency() {
     for (file, run) in [
@@ -471,8 +519,8 @@ fn manifest_snapshot_whitelists_fields_and_has_no_paths() {
         steps: Some(44),
         max_runtime_secs: Some(16200),
         curriculum: None,
-        corpus_hash: Some("c1".into()),
-        train_data_sha256: Some("t1".into()),
+        corpus_hash: Some("c1c1c1c1c1c1c1c1".into()),
+        train_data_sha256: Some("d2d2d2d2d2d2d2d2".into()),
         base_revision: Some("rev1".into()),
         seed: Some(42),
     };

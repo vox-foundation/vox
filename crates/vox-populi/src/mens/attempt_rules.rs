@@ -189,7 +189,92 @@ fn check_receipt_path(file: &str) -> Result<(), Refusal> {
     Ok(())
 }
 
+/// `[A-Za-z0-9_.-]{1,64}`: a run id, schema name or revision that is safe to store and show.
+pub fn is_safe_id(s: &str) -> bool {
+    (1..=64).contains(&s.len())
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+}
+
+/// `[0-9a-fA-F]{16,64}`: a content digest.
+pub fn is_hex_digest(s: &str) -> bool {
+    (16..=64).contains(&s.len()) && s.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// A home-directory, temp, volume or drive-letter path in free text. Tracked ledger files carry
+/// no machine paths.
+pub fn has_machine_path(s: &str) -> bool {
+    const PREFIXES: [&str; 8] = [
+        "/Users/",
+        "/home/",
+        "/private/",
+        "/var/folders/",
+        "/Volumes/",
+        "/root/",
+        "~/",
+        "~\\",
+    ];
+    let b = s.as_bytes();
+    let drive = (1..b.len().saturating_sub(1)).any(|i| {
+        b[i] == b':'
+            && matches!(b[i + 1], b'/' | b'\\')
+            && b[i - 1].is_ascii_alphabetic()
+            && (i == 1 || !b[i - 2].is_ascii_alphanumeric())
+    });
+    drive || PREFIXES.iter().any(|p| s.contains(p))
+}
+
+fn first_machine_path(v: &serde_json::Value) -> Option<String> {
+    match v {
+        serde_json::Value::String(s) => has_machine_path(s).then(|| s.clone()),
+        serde_json::Value::Array(a) => a.iter().find_map(first_machine_path),
+        serde_json::Value::Object(m) => m.values().find_map(first_machine_path),
+        _ => None,
+    }
+}
+
+/// Run-file-derived strings are stored in a tracked file: charset and length are checked, and no
+/// string anywhere in the entry may carry a machine path.
+fn check_stored_strings(entry: &Entry) -> Result<(), Refusal> {
+    let bad = |what: &str, why: &str| Err(Refusal::EntryInvalid(format!("{what} {why}")));
+    if let Some(id) = &entry.run_id {
+        if !is_safe_id(id) {
+            return bad("run_id", "must be 1-64 characters of A-Z a-z 0-9 _ . -");
+        }
+    }
+    if let Some(h) = &entry.adapter_sha256 {
+        if !is_hex_digest(h) {
+            return bad("adapter_sha256", "must be a 16-64 digit hex digest");
+        }
+    }
+    if let Some(m) = &entry.manifest {
+        for (name, v) in [
+            ("corpus_hash", &m.corpus_hash),
+            ("train_data_sha256", &m.train_data_sha256),
+        ] {
+            if v.as_deref().is_some_and(|h| !is_hex_digest(h)) {
+                return bad(name, "must be a 16-64 digit hex digest");
+            }
+        }
+        if m.base_revision.as_deref().is_some_and(|r| !is_safe_id(r)) {
+            return bad(
+                "base_revision",
+                "must be 1-64 characters of A-Z a-z 0-9 _ . -",
+            );
+        }
+    }
+    let as_json = serde_json::to_value(entry).unwrap_or(serde_json::Value::Null);
+    if first_machine_path(&as_json).is_some() {
+        return bad(
+            "the entry",
+            "contains a machine path; tracked ledger files carry none",
+        );
+    }
+    Ok(())
+}
+
 fn check_shape(entry: &Entry) -> Result<(), Refusal> {
+    check_stored_strings(entry)?;
     if let Some(r) = &entry.receipt {
         check_receipt_path(&r.file)?;
     }

@@ -7,6 +7,7 @@ use std::path::{Component, Path};
 use serde_json::Value;
 
 use crate::mens::attempt_ledger::{CellLedger, Kind, ManifestSnapshot, ReceiptRef};
+use crate::mens::attempt_rules::{is_hex_digest, is_safe_id};
 use crate::mens::{frozen_baselines, gate_policy};
 
 /// The training-skip counters; every one is `None` when the run did not record it.
@@ -349,7 +350,7 @@ pub fn read_run_facts(run_dir: &Path, root: &Path) -> Result<RunFacts, String> {
             .and_then(|s| u64_of(s, "optimizer_step_count"))
     });
 
-    let snap = ManifestSnapshot {
+    let mut snap = ManifestSnapshot {
         lora_rank: u32_of(&card, "lora_rank").or_else(|| u32_of(&manifest, "rank")),
         lora_alpha: card
             .get("lora_alpha")
@@ -387,6 +388,30 @@ pub fn read_run_facts(run_dir: &Path, root: &Path) -> Result<RunFacts, String> {
         }
     }
 
+    // Strings that end up in a tracked ledger file: anything that is not a plain identifier or
+    // digest is dropped and reported, never stored (run files are untrusted input).
+    let mut stats = read_stats(stats_doc, summary.as_ref());
+    let mut keep = |name: &str, v: &mut Option<String>, ok: fn(&str) -> bool| {
+        if v.as_deref().is_some_and(|s| !ok(s)) {
+            bad.push(format!(
+                "{name} is not a plain identifier or digest, so it is not recorded"
+            ));
+            *v = None;
+        }
+    };
+    let mut run_id = run_id;
+    let mut adapter_sha256 = str_of(&card, "adapter_sha256");
+    keep("run_id", &mut run_id, is_safe_id);
+    keep("adapter_sha256", &mut adapter_sha256, is_hex_digest);
+    keep("corpus_hash", &mut snap.corpus_hash, is_hex_digest);
+    keep(
+        "train_data_sha256",
+        &mut snap.train_data_sha256,
+        is_hex_digest,
+    );
+    keep("base_revision", &mut snap.base_revision, is_safe_id);
+    keep("training_skip_stats schema", &mut stats.schema, is_safe_id);
+
     let spokes_claimed = [&card, rec]
         .iter()
         .find_map(|v| v.get("spokes").and_then(Value::as_array))
@@ -401,7 +426,7 @@ pub fn read_run_facts(run_dir: &Path, root: &Path) -> Result<RunFacts, String> {
         capped: record_capped || summary_capped == Some(true) || tele_capped == Some(true),
         consistent: bad.is_empty(),
         inconsistencies: bad,
-        adapter_sha256: str_of(&card, "adapter_sha256"),
+        adapter_sha256,
         spokes_claimed,
         base_pin,
         size,
@@ -409,7 +434,7 @@ pub fn read_run_facts(run_dir: &Path, root: &Path) -> Result<RunFacts, String> {
         epoch_events: tele.as_ref().map(|t| t.epoch_events),
         optimizer_steps,
         planned_optimizer_steps: tele.as_ref().and_then(|t| t.planned_optimizer_steps),
-        stats: read_stats(stats_doc, summary.as_ref()),
+        stats,
         manifest: snap,
         status,
     })

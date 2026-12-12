@@ -485,6 +485,70 @@ fn diagnosis_update_target_must_exist() {
     ));
 }
 
+/// WR-06: strings read from run files land in a tracked file, so charset, length and machine
+/// paths are checked at the sink.
+#[test]
+fn stored_strings_are_validated_and_machine_paths_are_refused() {
+    let try_with = |f: &dyn Fn(&mut Entry)| {
+        let mut e = trained("pass");
+        f(&mut e);
+        check(&cell(vec![]), e)
+    };
+    let invalid = |r: Result<(), Refusal>| matches!(r, Err(Refusal::EntryInvalid(_)));
+    let hex = "ab12".repeat(8);
+    assert_eq!(try_with(&|e| e.adapter_sha256 = Some(hex.clone())), Ok(()));
+    for id in ["", "a b", "../x", "x/y", &"x".repeat(65), "run\n1"] {
+        assert!(invalid(try_with(&|e| e.run_id = Some(id.into()))), "{id:?}");
+    }
+    for h in ["", "zz", "abc", &"a".repeat(65), "../../etc/passwd"] {
+        assert!(
+            invalid(try_with(&|e| e.adapter_sha256 = Some(h.into()))),
+            "adapter {h:?}"
+        );
+        let set = |e: &mut Entry, which: u8| {
+            let m = e.manifest.as_mut().unwrap();
+            let v = Some(h.to_string());
+            if which == 0 {
+                m.corpus_hash = v;
+            } else {
+                m.train_data_sha256 = v;
+            }
+        };
+        assert!(invalid(try_with(&|e| set(e, 0))), "corpus {h:?}");
+        assert!(invalid(try_with(&|e| set(e, 1))), "train data {h:?}");
+    }
+    assert!(invalid(try_with(&|e| {
+        e.manifest.as_mut().unwrap().base_revision = Some("a b".into())
+    })));
+    assert_eq!(
+        try_with(&|e| e.manifest.as_mut().unwrap().base_revision = Some("main-2".into())),
+        Ok(())
+    );
+    for path in [
+        "/Users/a/b",
+        "/home/a",
+        "/private/var/x",
+        "/var/folders/ab/c",
+        "/Volumes/disk/x",
+        "/root/x",
+        "~/runs",
+        "C:\\runs\\x",
+    ] {
+        let leaf = json!({"truncation": {"reason": format!("schema at {path}")}});
+        assert!(
+            invalid(try_with(
+                &|e| e.preflight.as_mut().unwrap().details = leaf.clone()
+            )),
+            "{path}"
+        );
+    }
+    assert_eq!(
+        try_with(&|e| e.preflight.as_mut().unwrap().details =
+            json!({"note": "https://example.org/a runs/x"})),
+        Ok(())
+    );
+}
+
 #[test]
 fn receipt_path_and_observations_are_checked() {
     for file in [

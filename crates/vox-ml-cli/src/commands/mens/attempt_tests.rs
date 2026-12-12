@@ -55,7 +55,7 @@ impl Ws {
         self.put(
             &p("adapter_card.json"),
             &json!({"base_hf_id": pin, "adapter_sha256": hash, "lora_rank": 16, "lora_alpha": 8.0,
-                    "corpus_hash": "c1", "train_data_sha256": "t1", "base_revision": "rev1",
+                    "corpus_hash": "c1c1c1c1c1c1c1c1", "train_data_sha256": "d2d2d2d2d2d2d2d2", "base_revision": "rev1",
                     "spokes": ["harness"]}),
         );
         self.put(
@@ -108,6 +108,14 @@ impl Ws {
                 verdict: "pass".into(),
             });
             e.manifest = Some(Default::default());
+            e.preflight = Some(ledger::PreflightSnapshot {
+                capped: false,
+                run_status: "trained".into(),
+                complete: true,
+                clean: true,
+                flags: vec![],
+                details: json!({}),
+            });
             ledger::append(self.root(), "harness", "2B", e).unwrap();
         }
     }

@@ -118,19 +118,10 @@ fn snake<T: Serialize>(v: &T) -> String {
         .unwrap_or_default()
 }
 
-/// A home-directory prefix or a drive-letter path in free text (tracked files carry no machine paths).
+/// A home-directory prefix or a drive-letter path in free text (tracked files carry no machine
+/// paths). One definition, shared with the ledger rules that re-check every stored string.
 fn has_machine_path(s: &str) -> bool {
-    let home = ["Users", "home"]
-        .iter()
-        .any(|seg| s.contains(&format!("/{seg}/")));
-    let b = s.as_bytes();
-    let drive = (1..b.len().saturating_sub(1)).any(|i| {
-        b[i] == b':'
-            && matches!(b[i + 1], b'/' | b'\\')
-            && b[i - 1].is_ascii_alphabetic()
-            && (i == 1 || !b[i - 2].is_ascii_alphanumeric())
-    });
-    home || drive
+    vox_populi::mens::attempt_rules::has_machine_path(s)
 }
 
 fn check_free_text(flag: &str, text: &str) -> Result<()> {
