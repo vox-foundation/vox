@@ -1371,6 +1371,9 @@ pub struct SelectionIntent {
     pub allow_free_in_performance_mode: bool,
     /// Optional context fill ratio (`0.0..=1.0`) for cache-aware efficiency scoring.
     pub context_fill_ratio: Option<f32>,
+    /// A `supported_parameters` registry key that earns a score bonus (soft, never a filter).
+    /// Callers needing a hard requirement check the selected spec themselves.
+    pub required_param: Option<&'static str>,
 }
 
 impl SelectionIntent {
@@ -1388,6 +1391,7 @@ impl SelectionIntent {
             cacheable_workload: false,
             allow_free_in_performance_mode: false,
             context_fill_ratio: None,
+            required_param: None,
         }
     }
 
@@ -1720,6 +1724,7 @@ fn score_for_intent(m: &ModelSpec, intent: &SelectionIntent) -> f64 {
             s += 0.2;
         }
     }
+    s += super::select_predict::required_param_bonus(m, intent);
     // Tie-breaker: larger context.
     s += (m.capabilities.max_context as f64).log10().max(0.0) / 100.0;
     s
@@ -1735,3 +1740,7 @@ pub fn select_with_default_registry(intent: &SelectionIntent) -> Option<Selectio
 #[allow(unsafe_code)]
 #[path = "select_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "select_predict_tests.rs"]
+mod predict_tests;

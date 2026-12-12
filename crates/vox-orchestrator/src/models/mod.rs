@@ -29,6 +29,7 @@ pub mod routing_table;
 pub mod routing_task;
 pub mod scoring;
 pub mod select;
+mod select_predict;
 pub mod spec;
 #[cfg(test)]
 mod tests;
