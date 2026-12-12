@@ -270,21 +270,59 @@ fn check_trained(cell: &CellLedger, entry: &Entry) -> Result<(), Refusal> {
             verdict: receipt.verdict.clone(),
         });
     }
-    let Some(active) = active_diagnosis(cell) else {
-        return Ok(());
-    };
-    if active.class == DiagnosisClass::GateBookkeeping {
+    let standing = standing_diagnoses(cell);
+    if standing
+        .iter()
+        .any(|(_, d)| d.class == DiagnosisClass::GateBookkeeping)
+    {
         return Err(Refusal::GateBookkeepingPending);
     }
-    let anchor = cell.entries.iter().find(|e| e.seq == active.anchor_seq);
-    let prev = anchor.and_then(|a| a.manifest.clone()).unwrap_or_default();
+    // The new attempt is compared with the latest counted attempt: a diagnosis_update may add a
+    // diagnosis but can never move the baseline back to an older run. With no counted attempt
+    // yet, each diagnosis is compared with the entry it blames (a capped run, for instance).
+    let latest_counted = cell.entries.iter().rev().find(|e| e.kind == Kind::Trained);
     let new = entry.manifest.clone().unwrap_or_default();
-    if changed_fields(&prev, &new, &active.cause_fields).is_empty() {
-        return Err(Refusal::CauseUnchanged {
-            blamed: active.cause_fields,
-        });
+    for (target, d) in standing {
+        let baseline = latest_counted
+            .or_else(|| cell.entries.iter().find(|e| e.seq == target))
+            .and_then(|e| e.manifest.clone())
+            .unwrap_or_default();
+        if changed_fields(&baseline, &new, &d.cause_fields).is_empty() {
+            return Err(Refusal::CauseUnchanged {
+                blamed: d.cause_fields.clone(),
+            });
+        }
     }
     Ok(())
+}
+
+/// The diagnoses a new counted attempt must answer, each with the seq of the attempt it blames.
+/// A counted attempt answers every diagnosis recorded before it, so only diagnoses recorded at
+/// or after the latest counted attempt stand (all of them while none is counted). Per blamed
+/// attempt only the latest diagnosis stands; a `diagnosis_update` replaces the diagnosis of its
+/// target but cannot lower the baseline the new attempt is compared with.
+fn standing_diagnoses(cell: &CellLedger) -> Vec<(u32, &Diagnosis)> {
+    let floor = cell
+        .entries
+        .iter()
+        .rev()
+        .find(|e| e.kind == Kind::Trained)
+        .map_or(0, |e| e.seq);
+    let mut standing: Vec<(u32, &Diagnosis)> = Vec::new();
+    for e in cell.entries.iter().filter(|e| e.seq >= floor) {
+        let Some(d) = &e.diagnosis else { continue };
+        let target = if e.kind == Kind::DiagnosisUpdate {
+            match e.target_seq {
+                Some(t) => t,
+                None => continue,
+            }
+        } else {
+            e.seq
+        };
+        standing.retain(|(t, _)| *t != target);
+        standing.push((target, d));
+    }
+    standing
 }
 
 /// Decide whether `entry` (with `seq` already set to its would-be position) may join `cell`.

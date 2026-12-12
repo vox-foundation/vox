@@ -194,6 +194,127 @@ fn unchanged_blamed_field_is_refused() {
     ));
 }
 
+fn snap(alpha: f64, lr: f64, steps: u64) -> Option<ManifestSnapshot> {
+    Some(ManifestSnapshot {
+        lora_alpha: Some(alpha),
+        lr: Some(lr),
+        steps: Some(steps),
+        seed: Some(1),
+        ..Default::default()
+    })
+}
+
+fn blaming(mut e: Entry, class: DiagnosisClass, fields: &[&str]) -> Entry {
+    e.diagnosis = Some(diag(class, fields, "x"));
+    e
+}
+
+fn update_of(target: u32, fields: &[&str]) -> Entry {
+    let mut u = entry(Kind::DiagnosisUpdate);
+    u.target_seq = Some(target);
+    u.diagnosis = Some(diag(DiagnosisClass::Hyperparameters, fields, "x"));
+    u
+}
+
+fn attempt_with(alpha: f64, lr: f64, steps: u64) -> Entry {
+    let mut e = trained("pass");
+    e.manifest = snap(alpha, lr, steps);
+    e
+}
+
+/// CR-02: a diagnosis_update on an older attempt must not move the baseline back to that
+/// attempt, or repeating the latest attempt's value would count as a change.
+#[test]
+fn an_update_on_an_older_attempt_cannot_relax_the_cause_change_rule() {
+    let mut first = blaming(trained("fail"), DiagnosisClass::Hyperparameters, &["lr"]);
+    first.manifest = snap(16.0, 1e-4, 10);
+    let mut second = blaming(trained("fail"), DiagnosisClass::Hyperparameters, &["lr"]);
+    second.manifest = snap(16.0, 5e-5, 10);
+    let c = cell(vec![first, second, update_of(1, &["lr"])]);
+    // lr 5e-5 equals the latest counted attempt (seq 2); only attempt 1 had 1e-4.
+    assert_eq!(
+        check(&c, attempt_with(16.0, 5e-5, 10)),
+        Err(Refusal::CauseUnchanged {
+            blamed: vec!["lr".into()]
+        })
+    );
+    // A new seed does not help either, and a real change does.
+    let mut reseeded = attempt_with(16.0, 5e-5, 10);
+    reseeded.manifest.as_mut().unwrap().seed = Some(99);
+    assert!(matches!(
+        check(&c, reseeded),
+        Err(Refusal::CauseUnchanged { .. })
+    ));
+    assert_eq!(check(&c, attempt_with(16.0, 2e-5, 10)), Ok(()));
+}
+
+/// The attempt that failed last blamed something else, so only the baseline protects `lr`.
+#[test]
+fn a_retargeted_update_is_still_measured_against_the_latest_attempt() {
+    let mut first = blaming(trained("fail"), DiagnosisClass::Hyperparameters, &["lr"]);
+    first.manifest = snap(16.0, 1e-4, 10);
+    let mut second = blaming(
+        trained("fail"),
+        DiagnosisClass::Hyperparameters,
+        &["lora_alpha"],
+    );
+    second.manifest = snap(32.0, 5e-5, 10);
+    let c = cell(vec![first, second, update_of(1, &["lr"])]);
+    // lr repeats attempt 2; attempt 1 (the update's target) had a different lr.
+    assert_eq!(
+        check(&c, attempt_with(64.0, 5e-5, 10)),
+        Err(Refusal::CauseUnchanged {
+            blamed: vec!["lr".into()]
+        })
+    );
+    assert_eq!(check(&c, attempt_with(64.0, 2e-5, 10)), Ok(()));
+}
+
+/// Every standing diagnosis needs its own change, measured against the latest counted attempt.
+#[test]
+fn every_standing_diagnosis_needs_a_change() {
+    let mut first = blaming(
+        trained("fail"),
+        DiagnosisClass::Hyperparameters,
+        &["lora_alpha"],
+    );
+    first.manifest = snap(16.0, 1e-4, 10);
+    let mut capped = blaming(entry(Kind::Capped), DiagnosisClass::Data, &["steps"]);
+    capped.manifest = snap(16.0, 1e-4, 10);
+    let c = cell(vec![first, capped]);
+    let refused = |alpha, steps| check(&c, attempt_with(alpha, 1e-4, steps));
+    assert_eq!(
+        refused(32.0, 10),
+        Err(Refusal::CauseUnchanged {
+            blamed: vec!["steps".into()]
+        })
+    );
+    assert_eq!(
+        refused(16.0, 20),
+        Err(Refusal::CauseUnchanged {
+            blamed: vec!["lora_alpha".into()]
+        })
+    );
+    assert_eq!(refused(32.0, 20), Ok(()));
+}
+
+/// With no counted attempt yet, a diagnosis on a capped run is compared with that run.
+#[test]
+fn a_diagnosis_on_a_capped_run_is_compared_with_that_run() {
+    let mut capped = blaming(
+        entry(Kind::Capped),
+        DiagnosisClass::Hyperparameters,
+        &["steps"],
+    );
+    capped.manifest = snap(16.0, 1e-4, 44);
+    let c = cell(vec![capped]);
+    assert!(matches!(
+        check(&c, attempt_with(16.0, 1e-4, 44)),
+        Err(Refusal::CauseUnchanged { .. })
+    ));
+    assert_eq!(check(&c, attempt_with(16.0, 1e-4, 88)), Ok(()));
+}
+
 #[test]
 fn seed_only_change_is_refused() {
     let c = cell(vec![failed_blaming_alpha()]);
