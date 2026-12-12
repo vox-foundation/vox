@@ -111,7 +111,7 @@ Plans:
 **Plans**: 2/9 plans executed
 - [x] 664-01-PLAN.md — Spike S1: `vox mens predict-bench`, serve prefix-cache hit-token counter, Metal cache-slot override, real Metal run of the 0.8B base, committed TTFT receipt, tier budgets, recorded sharing verdict and dedicated default endpoint, explicit stop rules (wave 1)
 - [x] 664-02-PLAN.md — `SelectionIntent::chat_predict()` with a generic `required_param`, the predict-tagged local candidate, fail-closed selector tests (wave 2)
-- [ ] 664-03-PLAN.md — Privacy core: egress test first, `VOX_PREDICT_CLOUD_FALLBACK`, typed `CloudGrant`, loopback-only route with a candidate-only local attempt, endpoint resolution from the recorded sharing verdict, last-turn context scrubber, message builder, single dispatch site (wave 3)
+- [x] 664-03-PLAN.md — Privacy core: egress test first, `VOX_PREDICT_CLOUD_FALLBACK`, typed `CloudGrant`, loopback-only route with a candidate-only local attempt, endpoint resolution from the recorded sharing verdict, last-turn context scrubber, message builder, single dispatch site (wave 3)
 - [ ] 664-04-PLAN.md — Capture exemption for the prediction tools with a table-sweep canary (before registration), engine and `vox_predict_complete` MCP tool with fail-closed gate and tier hooks, per-turn memo, output filters, served-model identity check (wave 4)
 - [ ] 664-05-PLAN.md — Cancellation chain: serve prefill-disconnect and queued-skip hardening, backend newest-wins supersede registry with engine `select!` (wave 5)
 - [ ] 664-06-PLAN.md — Measured latency tier from a per-host self-benchmark, demotion, and counts-only telemetry enforced at persistence (wave 6)
@@ -225,7 +225,7 @@ Phases execute in numeric order: 662 -> 663 -> 664 -> ... -> 669. Permitted over
 |-------|----------------|--------|-----------|
 | 662. Honest Relative Gate & v99 Harness Re-Gate | 8/8 | Complete | 2026-12-11 |
 | 663. Attempt Ledger, Training Preflight & Spoke Scorecard | 0/TBD | Not started | - |
-| 664. Local-First Prediction Engine | 2/9 | In Progress | - |
+| 664. Local-First Prediction Engine | 3/9 | In Progress | - |
 | 665. Prediction in the Chat Composer | 0/TBD | Not started | - |
 | 666. Predict Spoke | 0/TBD | Not started | - |
 | 667. Shell & Environment Spoke | 0/TBD | Not started | - |
