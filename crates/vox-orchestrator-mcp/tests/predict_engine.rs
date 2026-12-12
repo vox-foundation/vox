@@ -1088,3 +1088,94 @@ async fn superseding_drops_the_model_stream_so_the_connection_closes() {
     let (out, ()) = tokio::join!(a, canceller);
     assert_eq!(out, PredictOutcome::Superseded);
 }
+
+// ---- WR-03: a timed-out local live ghost counts toward demotion -------------------------------
+
+type Seen = std::sync::Mutex<Vec<(PredictKind, Option<u32>)>>;
+
+/// One record per test: the observer hook is `'static`, so it writes to a static.
+static SEEN_OUTER: Seen = std::sync::Mutex::new(Vec::new());
+static SEEN_INNER: Seen = std::sync::Mutex::new(Vec::new());
+
+fn observe_outer(k: PredictKind, ms: Option<u32>) {
+    SEEN_OUTER.lock().unwrap().push((k, ms));
+}
+
+fn observe_inner(k: PredictKind, ms: Option<u32>) {
+    SEEN_INNER.lock().unwrap().push((k, ms));
+}
+
+fn ghost_request() -> PredictRequest {
+    request(PredictKind::LiveGhost, Some("let me "), clean_history())
+}
+
+#[tokio::test]
+async fn a_live_ghost_that_runs_out_of_its_budget_is_reported_over_budget() {
+    let server = slow_server(&["late"], Duration::from_millis(4000)).await;
+    let seen = &SEEN_OUTER;
+    let privacy = cfg(&server.uri(), false);
+    let h = Harness::new();
+    let mut deps = h.deps(&privacy, &permissive_gate, &live_tier);
+    deps.deadline = |_| Duration::from_millis(300);
+    deps.observe = &observe_outer;
+
+    let out = run(&ghost_request(), &deps).await;
+    assert!(
+        matches!(out, PredictOutcome::Refused(Refusal::Timeout)),
+        "{out:?}"
+    );
+    let first = seen.lock().unwrap().clone();
+    assert_eq!(first.len(), 1, "one timeout, one observation: {first:?}");
+    assert_eq!(first[0].0, PredictKind::LiveGhost);
+    assert!(
+        first[0].1.is_some_and(|ms| ms >= 1_000_000),
+        "a timeout must read as far over any live budget: {first:?}"
+    );
+
+    // Only the live ghost is judged on speed: the same timeout for another kind says nothing.
+    let out = run(
+        &request(PredictKind::NextPrompt, None, clean_history()),
+        &deps,
+    )
+    .await;
+    assert!(matches!(out, PredictOutcome::Refused(Refusal::Timeout)));
+    assert_eq!(
+        seen.lock().unwrap().len(),
+        1,
+        "a next_prompt timeout counted"
+    );
+}
+
+/// The first call (the engine's whole-request budget) is long, the second (the dispatch's own
+/// per-attempt budget) short, so the local attempt's own deadline fires first.
+fn long_then_short(_: PredictKind) -> Duration {
+    static CALLS: AtomicU64 = AtomicU64::new(0);
+    if CALLS.fetch_add(1, Ordering::SeqCst) == 0 {
+        Duration::from_secs(20)
+    } else {
+        Duration::from_millis(300)
+    }
+}
+
+#[tokio::test]
+async fn a_live_ghost_that_hits_its_own_attempt_deadline_is_reported_over_budget_too() {
+    let server = slow_server(&["late"], Duration::from_millis(4000)).await;
+    let privacy = cfg(&server.uri(), false);
+    let h = Harness::new();
+    let mut deps = h.deps(&privacy, &permissive_gate, &live_tier);
+    deps.deadline = long_then_short;
+    deps.observe = &observe_inner;
+    let seen = &SEEN_INNER;
+
+    let out = run(&ghost_request(), &deps).await;
+    assert!(
+        matches!(out, PredictOutcome::Refused(Refusal::Timeout)),
+        "{out:?}"
+    );
+    let seen = seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 1, "{seen:?}");
+    assert!(
+        seen[0].1.is_some_and(|ms| ms >= 1_000_000),
+        "a timeout must read as far over any live budget: {seen:?}"
+    );
+}

@@ -85,8 +85,19 @@ pub enum PredictOutcome {
 
 pub type GateFn = dyn Fn(PredictKind) -> Result<(), GateRefusal> + Send + Sync;
 pub type TierFn = dyn Fn(PredictKind) -> Result<&'static str, TierRefusal> + Send + Sync;
-/// Told the time to first chunk of every fresh local `live_ghost` answer (the demotion input).
+/// Told the time to first chunk of every fresh local `live_ghost` answer (the demotion input),
+/// and [`TIMEOUT_OBSERVATION_MS`] for one that ran out of its deadline.
 pub type ObserveFn = dyn Fn(PredictKind, Option<u32>) + Send + Sync;
+
+/// What a `live_ghost` that exceeded its deadline reports: a time over every budget. A host slow
+/// enough to time out is the one demotion exists for; it must count, not be skipped (WR-03).
+pub const TIMEOUT_OBSERVATION_MS: u32 = u32::MAX;
+
+fn note_ghost_timeout(kind: PredictKind, deps: &EngineDeps<'_>) {
+    if kind == PredictKind::LiveGhost {
+        (deps.observe)(kind, Some(TIMEOUT_OBSERVATION_MS));
+    }
+}
 
 /// An observer that ignores everything, for callers that are not about demotion.
 pub fn no_observe(_kind: PredictKind, _first_chunk_ms: Option<u32>) {}
@@ -217,7 +228,13 @@ async fn run_inner(
     })
     .await;
     match dispatched {
-        Err(e) => PredictOutcome::Refused(refusal_for(e)),
+        Err(e) => {
+            let refusal = refusal_for(e);
+            if refusal == Refusal::Timeout {
+                note_ghost_timeout(req.kind, deps);
+            }
+            PredictOutcome::Refused(refusal)
+        }
         Ok(out) => {
             // Only a fresh local answer says anything about this host's speed: a memo hit
             // returned above, and a cloud answer has no local first chunk.
@@ -282,7 +299,10 @@ async fn run_unreported(req: &PredictRequest, deps: &EngineDeps<'_>) -> PredictO
         .guarded(&req.session_id, req.kind, req.request_id, work)
         .await
     {
-        Ok(out) => out.unwrap_or(PredictOutcome::Refused(Refusal::Timeout)),
+        Ok(out) => out.unwrap_or_else(|_| {
+            note_ghost_timeout(req.kind, deps);
+            PredictOutcome::Refused(Refusal::Timeout)
+        }),
         Err(Stale) => PredictOutcome::Superseded,
     }
 }

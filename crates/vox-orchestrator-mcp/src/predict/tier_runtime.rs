@@ -195,7 +195,9 @@ impl TierRuntime {
 
     /// A fresh local `live_ghost` answer took `ttft_ms` to its first chunk. `policy` many
     /// consecutive ones over the live budget demote the host until a new measurement succeeds. A
-    /// missing value is ignored: it neither counts nor resets.
+    /// missing value is ignored: it neither counts nor resets. A request that ran out of its
+    /// deadline is reported as `TIMEOUT_OBSERVATION_MS` (over every budget), so the slowest hosts
+    /// are demoted too.
     pub fn observe(&self, kind: PredictKind, ttft_ms: Option<u32>, now_ms: u64) {
         let (PredictKind::LiveGhost, Some(ttft), Some(budget)) =
             (kind, ttft_ms, self.thresholds.live_p95_ttft_ms)
