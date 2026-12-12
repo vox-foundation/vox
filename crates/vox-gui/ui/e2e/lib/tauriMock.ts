@@ -2159,6 +2159,30 @@ export function installTauriMock(viewKey: string): void {
               ],
             },
           };
+        case 'mens_cell_scorecard': {
+          // Safe default: nothing is trained. Specs override this per state.
+          const spokes = ['harness', 'rust', 'vox-lang'];
+          const sizes = ['0.8B', '2B', '4B', '9B', '27B'];
+          return {
+            schema: 'vox_mens_cell_scorecard_v1',
+            spokes,
+            sizes,
+            rows: sizes.flatMap((size) =>
+              spokes.map((spoke) => ({
+                spoke,
+                size,
+                verdict: 'not_trained',
+                reason: null,
+                attempts: { counted: 0, cap: 3, logged: 0 },
+                ended: false,
+                exhausted: false,
+                diagnosis: null,
+                latest_kind: null,
+                gate_flag: null,
+              })),
+            ),
+          };
+        }
         case 'mens_ladder_status':
           return {
             rungs: [
