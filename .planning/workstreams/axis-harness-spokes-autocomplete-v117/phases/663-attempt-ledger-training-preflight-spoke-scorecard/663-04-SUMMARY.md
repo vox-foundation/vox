@@ -64,7 +64,7 @@ Behaviour notes:
 
 - `record` flow: `read_run_facts`, require a derived size (a card with no pin prints `resolve_pin_size`'s `missing base pin: ...` message), cross-check `--size`, `load_cell` (allow-list), spoke must be claimed by the card when it claims any, `derive_kind`, receipt (explicit path that fails is an error; a missing default path means no receipt; the receipt is hash-bound by `read_receipt_ref`), `post_run_preflight` against `sibling_scales`, then `append` (or `check_new_attempt` for `--dry-run`). `Refusal` and `AppendError` are printed through `Display`.
 - `--write-preflight` merges only after a successful non-dry-run append; a merge failure keeps `accepted: true` and says the entry was recorded but `training-preflight.json` was not updated.
-- `--evidence` and every `--observe` item are rejected when they contain a home-directory prefix or a drive-letter path (the check is built without a literal `/Users/` string, so no tracked file carries one).
+- `--evidence` and every `--observe` item are rejected when they contain a home-directory prefix or a drive-letter path (the check builds its home-directory patterns at run time, so no tracked file carries a machine path).
 - `status` crosses every spoke with an `eval_gate` (or `--spoke`) with every frozen size, smallest first (`0.8B, 2B, 4B, 9B, 27B`); a cell with no file prints `0/3  no ledger`; the `3` comes from `MAX_COUNTED_ATTEMPTS`.
 
 ## Verification
