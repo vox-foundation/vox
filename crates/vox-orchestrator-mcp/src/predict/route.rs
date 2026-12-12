@@ -12,10 +12,17 @@ use vox_orchestrator::models::{
 use vox_orchestrator::route_policy::{
     InferencePrivacyMode, is_local_http_provider, is_loopback_local_provider,
 };
+use vox_populi::mens::predict_base::{PREDICT_BASE_PIN, served_model_name_of};
 use vox_populi::mens::predict_tier::{DefaultEndpoint, default_endpoint, embedded_tiers};
 
 use super::{PredictKind, max_output_tokens};
 use crate::chat_tools::chat::agent_loop::model_spec_to_llm_config;
+
+/// The name the endpoint must list and the name every local request carries: the pinned base's
+/// served name. One function for both, so what is verified is what is asked (WR-04).
+pub fn served_name() -> String {
+    served_model_name_of(PREDICT_BASE_PIN).expect("BUG: PREDICT_BASE_PIN is not Org/Repo@rev")
+}
 
 const PREDICT_TAG: &str = "predict";
 
@@ -326,6 +333,9 @@ pub fn select_local_route(
     }
 
     let mut config = model_spec_to_llm_config(&spec).ok_or(RouteRefusal::NoConfig)?;
+    // The served-model check confirmed this name on the endpoint, so this is the name asked for;
+    // the registry id (`predict/...`) is a routing label, not something the server lists.
+    config.model = served_name();
     if let Some(endpoint) = cfg.local_endpoint.as_deref() {
         config.base_url = Some(format!(
             "{}/v1/chat/completions",
@@ -522,6 +532,8 @@ mod tests {
             Some("http://127.0.0.1:9/v1/chat/completions")
         );
         assert_eq!(route.config().provider, "voxlocal");
+        // The name on the wire is the one the served-model check confirmed, not the registry id.
+        assert_eq!(route.config().model, served_name());
     }
 
     #[test]

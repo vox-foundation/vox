@@ -14,10 +14,11 @@ use vox_populi::mens::predict_offline::{self, OfflineEntry};
 use super::PredictKind;
 use super::deps::PredictDeps;
 use super::engine::Refusal;
+use super::route::served_name;
 use super::telemetry::FeedbackOutcome;
 use super::tier_runtime::{TierStatus, unix_ms};
 use crate::gui_ops::dto::predict::{
-    BudgetsDto, KindStatusDto, MeasurementDto, OfflineDto, PredictStatusDto,
+    BudgetsDto, KindStatusDto, MeasurementDto, ModelBindingDto, OfflineDto, PredictStatusDto,
 };
 use crate::params::ToolResult;
 
@@ -88,6 +89,11 @@ pub fn build_status(deps: &PredictDeps, now_ms: u64) -> PredictStatusDto {
         cloud_fallback: deps.privacy.cloud_fallback,
         sharing_verdict: s.sharing_verdict.to_string(),
         endpoint_source: s.endpoint_source.to_string(),
+        model: ModelBindingDto {
+            served_model: served_name(),
+            verified_by: "served_model_id".to_string(),
+            revision_verified: false,
+        },
         kinds: PredictKind::ALL
             .into_iter()
             .map(|k| kind_status(deps, k))

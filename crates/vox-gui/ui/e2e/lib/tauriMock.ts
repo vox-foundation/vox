@@ -1854,6 +1854,7 @@ export function installTauriMock(viewKey: string): void {
             cloud_fallback: false,
             sharing_verdict: 'dedicated',
             endpoint_source: 'dedicated_default',
+            model: { served_model: 'qwen3.5-0.8b', verified_by: 'served_model_id', revision_verified: false },
             kinds: [
               { kind: 'next_prompt', enabled: true, refusal: null, offline: { n: 30, passed: 3, pass_rate: 0.1, echo_pass_rate: 0.033 } },
               { kind: 'live_ghost', enabled: true, refusal: null, offline: { n: 30, passed: 2, pass_rate: 0.067, echo_pass_rate: 0 } },

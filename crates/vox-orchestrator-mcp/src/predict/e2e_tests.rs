@@ -245,7 +245,7 @@ async fn assert_one_local_request(server: &MockServer, cap: u64) {
     let bodies = completion_bodies(server).await;
     assert_eq!(bodies.len(), 1, "exactly one model request per call");
     let b = &bodies[0];
-    assert_eq!(b["model"], "predict/qwen3.5-0.8b", "{b}");
+    assert_eq!(b["model"], "qwen3.5-0.8b", "{b}");
     assert_eq!(b["temperature"], json!(0.0), "{b}");
     assert_eq!(b["max_tokens"], json!(cap), "{b}");
     let wire = b.to_string() + &server.uri();
@@ -644,6 +644,11 @@ async fn status_reports_tier_measurement_budgets_verdict_source_and_each_kind() 
     assert_eq!(v["cloud_fallback"], false);
     assert_eq!(v["sharing_verdict"], "dedicated");
     assert_eq!(v["endpoint_source"], "configured");
+    assert_eq!(
+        v["model"],
+        json!({"served_model": "qwen3.5-0.8b", "verified_by": "served_model_id", "revision_verified": false}),
+        "the result is bound to the served model id, and the status says the revision is not checked"
+    );
     assert!(
         !v.to_string().contains("127.0.0.1"),
         "the endpoint is a source slug, never a URL: {v}"

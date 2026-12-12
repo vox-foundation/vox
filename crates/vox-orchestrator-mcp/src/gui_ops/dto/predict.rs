@@ -71,6 +71,18 @@ pub struct KindStatusDto {
     pub offline: Option<OfflineDto>,
 }
 
+/// What the recorded results are bound to. The endpoint's model list exposes only a model id, no
+/// revision or digest, so the binding is to that id and the pinned revision is not checked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModelBindingDto {
+    /// The model name the endpoint must list and every request carries.
+    pub served_model: String,
+    /// How it is checked: always `served_model_id` today.
+    pub verified_by: String,
+    /// `false`: the endpoint reports no revision or digest, so the pin is not verified.
+    pub revision_verified: bool,
+}
+
 /// The answer of `vox_predict_status`: no prediction text, no draft, no endpoint URL.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PredictStatusDto {
@@ -88,6 +100,8 @@ pub struct PredictStatusDto {
     pub sharing_verdict: String,
     /// `configured`, `dedicated_default` or `shared_chat`; never the URL itself.
     pub endpoint_source: String,
+    /// The model the measurement and the offline results are bound to, and how far that is checked.
+    pub model: ModelBindingDto,
     /// Exactly three entries, in `Kind::ALL` order.
     pub kinds: Vec<KindStatusDto>,
 }

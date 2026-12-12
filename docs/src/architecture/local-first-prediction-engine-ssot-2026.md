@@ -159,3 +159,4 @@ contracts/gui/command-backends.v1.yaml              the `predict` module row
 - Only Apple M5 Max on Metal was measured. The offline gate binds to the base pin and set digests, not to the chip, so a result recorded on one machine enables the kinds on another; the per-host tier measurement is what separates hosts.
 - CUDA and CPU are unmeasured.
 - The composer UI is Phase 665 and the editor fill-in-the-middle path is out of scope.
+- The served model is checked by id only. `vox mens serve` lists `id`, `object` and `owned_by` at `/v1/models` and exposes no revision or digest, so a different build served under the pinned name is not detected. The status answer carries `model.served_model` and `model.revision_verified: false` to say so, and every local request carries the same name the check confirmed.

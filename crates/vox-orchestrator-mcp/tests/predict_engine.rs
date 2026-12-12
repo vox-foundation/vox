@@ -1179,3 +1179,32 @@ async fn a_live_ghost_that_hits_its_own_attempt_deadline_is_reported_over_budget
         "a timeout must read as far over any live budget: {seen:?}"
     );
 }
+
+// ---- WR-04: the model that was verified is the model that is asked -----------------------------
+
+#[tokio::test]
+async fn the_completion_asks_for_the_model_the_listing_confirmed() {
+    let server = sse_server(&["Sounds good."]).await;
+    let privacy = cfg(&server.uri(), false);
+    let h = Harness::new();
+    let deps = h.deps(&privacy, &permissive_gate, &live_tier);
+    let out = run(
+        &request(PredictKind::NextPrompt, None, clean_history()),
+        &deps,
+    )
+    .await;
+    assert!(matches!(out, PredictOutcome::Ok(_)), "{out:?}");
+    let bodies: Vec<serde_json::Value> = server
+        .received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .filter(|r| r.url.path() == "/v1/chat/completions")
+        .map(|r| serde_json::from_slice(&r.body).unwrap())
+        .collect();
+    assert_eq!(bodies.len(), 1);
+    assert_eq!(
+        bodies[0]["model"], "qwen3.5-0.8b",
+        "the body must name the served model the check verified, not the registry id"
+    );
+}

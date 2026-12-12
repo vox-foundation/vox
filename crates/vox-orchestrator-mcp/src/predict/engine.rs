@@ -9,7 +9,6 @@
 use std::time::{Duration, Instant};
 
 use vox_orchestrator::models::ModelRegistry;
-use vox_populi::mens::predict_base::{PREDICT_BASE_PIN, served_model_name_of};
 
 use super::PredictKind;
 use super::context::{PredictContext, TurnRef, build_context, scrub_draft};
@@ -19,7 +18,7 @@ use super::memo::{Memo, MemoKey};
 use super::model_check::{ModelCheck, ModelCheckCache, verify};
 use super::refusal::refusal_for;
 pub use super::refusal::{GateRefusal, Refusal, TierRefusal};
-use super::route::{PredictPrivacyCfg, is_loopback_base_url};
+use super::route::{PredictPrivacyCfg, is_loopback_base_url, served_name};
 use super::supersede::{Stale, SupersedeRegistry};
 use super::telemetry::outcome_event;
 use vox_telemetry::predict_events::PredictEvent;
@@ -125,11 +124,6 @@ pub fn default_deadline(kind: PredictKind) -> Duration {
 
 /// Upper bound for the served-model check; the whole-request budget still bounds it too.
 const VERIFY_BUDGET: Duration = Duration::from_millis(500);
-
-/// The name the endpoint must list: the pinned base's served name.
-fn served_name() -> String {
-    served_model_name_of(PREDICT_BASE_PIN).expect("BUG: PREDICT_BASE_PIN is not Org/Repo@rev")
-}
 
 /// Everything the engine depends on, so tests inject their own and production passes statics.
 pub struct EngineDeps<'a> {
@@ -320,6 +314,7 @@ pub async fn run(req: &PredictRequest, deps: &EngineDeps<'_>) -> PredictOutcome 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use vox_populi::mens::predict_base::PREDICT_BASE_PIN;
 
     #[test]
     fn refusal_slugs_are_unique_snake_case_and_complete() {

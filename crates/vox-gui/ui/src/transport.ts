@@ -2064,6 +2064,8 @@ export interface PredictStatusDto {
   cloud_fallback: boolean;
   sharing_verdict: 'shared' | 'dedicated';
   endpoint_source: 'configured' | 'dedicated_default' | 'shared_chat';
+  /** What the recorded results are bound to: the model id the endpoint lists. It reports no revision or digest, so `revision_verified` is false. */
+  model: { served_model: string; verified_by: 'served_model_id'; revision_verified: boolean };
   kinds: Array<{
     kind: PredictKind;
     enabled: boolean;
