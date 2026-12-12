@@ -1184,3 +1184,91 @@ knobs:
     status: active
     default_value: "dev"
     since: "2026-10-08"
+  - name: extract_workspace_learnings
+    env_var: VOX_EXTRACT_WORKSPACE_LEARNINGS
+    description: Opt-in for the vox-corpus test that extracts GSD learnings from the whole workspace and writes the corpus (any value enables it).
+    owner_crate: vox-corpus
+    status: active
+    since: "2026-12-11"
+  - name: mens_no_prefix_cache
+    env_var: VOX_MENS_NO_PREFIX_CACHE
+    description: Set to "1" to disable the MENS candle (Metal/CUDA) inference KV prefix cache, forcing a full prompt prefill per request.
+    owner_crate: vox-plugin-mens-candle-metal
+    status: active
+    default_value: "0"
+    since: "2026-12-11"
+  - name: mens_adapter_digest
+    env_var: VOX_MENS_ADAPTER_DIGEST
+    description: Digest of the MENS adapter serving chat, recorded in training-trace provenance; unset or blank omits it.
+    owner_crate: vox-orchestrator-mcp
+    status: active
+    since: "2026-12-11"
+  - name: training_capture
+    env_var: VOX_TRAINING_CAPTURE
+    description: Enable local training-trace capture of MCP chat turns (1/true/yes); OR'd with the training_trace_capture_enabled config flag.
+    owner_crate: vox-orchestrator-mcp
+    status: active
+    default_value: "0"
+    since: "2026-12-11"
+  - name: git_sha
+    env_var: VOX_GIT_SHA
+    description: Harness git SHA stamped into training traces; read at build time, then at runtime, before falling back to git.
+    owner_crate: vox-orchestrator-mcp
+    status: active
+    since: "2026-12-11"
+  - name: disable_auto_kb_reindex
+    env_var: VOX_DISABLE_AUTO_KB_REINDEX
+    description: When set, vox-orchestrator-d skips the background knowledge-base reindex of the repository at startup.
+    owner_crate: vox-orchestrator-d
+    status: active
+    since: "2026-12-11"
+  - name: bench_write
+    env_var: VOX_BENCH_WRITE
+    description: When set, the vox-terminal-core benchmark test overwrites contracts/reports/terminal-bench.v1.json even if it already exists.
+    owner_crate: vox-terminal-core
+    status: active
+    since: "2026-12-11"
+  - name: gui_skip_auto_mens_serve
+    env_var: VOX_GUI_SKIP_AUTO_MENS_SERVE
+    description: When set to a non-empty value other than "0", the GUI does not auto-start a local MENS inference server.
+    owner_crate: vox-gui
+    status: active
+    default_value: "0"
+    since: "2026-12-11"
+  - name: gui_bin
+    env_var: VOX_GUI_BIN
+    description: Path to the Vox GUI binary `vox gui` launches, overriding the dev-build, installed and sibling-binary lookup.
+    owner_crate: vox-cli-research
+    status: active
+    since: "2026-12-11"
+  - name: broker_adaptive_jobs
+    env_var: VOX_BROKER_ADAPTIVE_JOBS
+    description: Set to 0/false/no/off to stop the cargo build-broker shim scaling CARGO_BUILD_JOBS down under high load.
+    owner_crate: vox-cargo-shim
+    status: active
+    default_value: "1"
+    since: "2026-12-12"
+  - name: mens_hf_stage_dir
+    env_var: VOX_MENS_HF_STAGE_DIR
+    description: Parent directory for MENS Hugging Face Hub upload staging; unset uses .hf-stage beside the run directory.
+    owner_crate: vox-populi
+    status: active
+    since: "2026-12-12"
+  - name: voxup_shortcut_lnk_path
+    env_var: VOX_LNK_PATH
+    description: Internal, not an operator setting. voxup passes the Start Menu shortcut path to its PowerShell child process.
+    owner_crate: voxup
+    status: active
+    since: "2026-12-12"
+  - name: voxup_shortcut_gui_path
+    env_var: VOX_GUI_PATH
+    description: Internal, not an operator setting (see VOX_GUI_BIN). voxup passes the shortcut's target binary to its PowerShell child process.
+    owner_crate: voxup
+    status: active
+    since: "2026-12-12"
+  - name: voxup_shortcut_work_dir
+    env_var: VOX_WORK_DIR
+    description: Internal, not an operator setting. voxup passes the shortcut's working directory to its PowerShell child process.
+    owner_crate: voxup
+    status: active
+    since: "2026-12-12"

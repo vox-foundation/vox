@@ -105,6 +105,23 @@ fn is_repo_tree_guard(rel: &str, non_ci_reachable: &BTreeSet<String>) -> bool {
     !non_ci_reachable.contains(module)
 }
 
+/// Repo-tree tooling outside the guard crate. Like the guards, these files
+/// validate, sync or cite the checked-out tree from an explicit repo root, so
+/// embedding their contracts would use the build-time copy; Check A exempts them too.
+const REPO_TREE_TOOLING_FILES: &[&str] = &[
+    // `vox ci spoke-policy-guard`
+    "crates/vox-populi/src/mens/tensor/spoke_policy_guard.rs",
+    // `vox ci gui-vuv-sync`
+    "crates/vox-codegen/src/gui_vuv_sync.rs",
+    // OpenWiki doc heal: cites line numbers of the live contract file.
+    "crates/vox-doc-pipeline/src/pipeline/openwiki_heal.rs",
+];
+
+fn is_repo_tree_tooling(rel: &str) -> bool {
+    let norm = rel.replace('\\', "/");
+    REPO_TREE_TOOLING_FILES.iter().any(|f| norm.ends_with(f))
+}
+
 /// Integration-test sources (`crates/<c>/tests/**`). Like the `tests.rs` /
 /// `*_tests.rs` files `collect_rs_files` already skips, they never ship in a
 /// deployed binary and their env reads are harness knobs, not operator config.
@@ -287,7 +304,7 @@ pub fn run(update_baseline: bool) -> anyhow::Result<()> {
         if rel.contains("config_hygiene.rs") {
             continue;
         }
-        if !is_repo_tree_guard(rel, &non_ci_reachable) {
+        if !is_repo_tree_guard(rel, &non_ci_reachable) && !is_repo_tree_tooling(rel) {
             violations.extend(check_no_cwd_relative_contract_paths(src, rel));
         }
         violations.extend(check_protected_modules_have_no_env_reads(src, rel));
@@ -646,6 +663,12 @@ pub const THIRD_PARTY_ALLOWLIST: &[&str] = &[
     // Hugging Face hub cache location (huggingface_hub convention).
     "HF_HOME",
     "HF_HUB_CACHE",
+    // OS login name (Unix / Windows).
+    "USER",
+    "USERNAME",
+    // OpenSSL / curl CA bundle conventions.
+    "SSL_CERT_FILE",
+    "CURL_CA_BUNDLE",
 ];
 
 /// Check D: scan source for env reads (any ALL_CAPS name) that are NOT in the
@@ -945,5 +968,20 @@ mod tests {
         let v = check_unwired_config(&defined, &refs);
         assert_eq!(v.len(), 1);
         assert!(v[0].message.contains("resolve_orphan"));
+    }
+
+    #[test]
+    fn repo_tree_tooling_files_exist() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for f in REPO_TREE_TOOLING_FILES {
+            assert!(
+                root.join(f).is_file(),
+                "stale REPO_TREE_TOOLING_FILES entry: {f}"
+            );
+            assert!(is_repo_tree_tooling(&f.replace('/', "\\")));
+        }
+        assert!(!is_repo_tree_tooling(
+            "crates/vox-gui/src/commands/docs_index.rs"
+        ));
     }
 }
