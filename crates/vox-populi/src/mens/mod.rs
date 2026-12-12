@@ -48,6 +48,9 @@ pub mod attempt_run;
 #[cfg(feature = "mens")]
 pub mod attempt_preflight;
 
+#[cfg(feature = "mens")]
+pub mod cell_scorecard;
+
 #[cfg(feature = "mens-hf-hub")]
 pub mod hub_card;
 
