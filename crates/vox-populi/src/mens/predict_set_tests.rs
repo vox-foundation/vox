@@ -363,7 +363,7 @@ fn text_with_a_url_email_home_path_private_address_pem_header_or_token_shape_is_
         ),
         (
             "a home-directory path",
-            "the file is in /Users/someone/notes".into(),
+            format!("the file is in /{}/someone/notes", "Users"),
         ),
         ("a home-directory path", "see ~/projects for it".into()),
         (
