@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: invokeMock }));
@@ -8,7 +10,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: invokeMock }));
 import { CellScorecard, parseCellScorecard } from './CellScorecard';
 
 const SPOKES = ['harness', 'rust', 'vox-lang'];
-const SIZES = ['0.8B', '2B', '27B'];
+const SIZES = ['0.8B', '2B', '4B', '9B', '27B'];
 
 const notTrained = (spoke: string, size: string) => ({
   spoke,
@@ -20,6 +22,7 @@ const notTrained = (spoke: string, size: string) => ({
   exhausted: false,
   diagnosis: null,
   latest_kind: null,
+  provisional: null,
   gate_flag: null,
 });
 
@@ -90,6 +93,84 @@ describe('CellScorecard', () => {
     expect(c.getByText('Gate: pass')).toBeTruthy();
     expect(c.getByText('1/3')).toBeTruthy();
     expect(cell('harness', '2B').textContent).not.toContain('logged');
+  });
+
+  it('a_pass_from_a_capped_or_incomplete_run_is_never_a_plain_green_pass', async () => {
+    const passed = (provisional: string | null, latest_kind: string) => ({
+      verdict: 'passed',
+      attempts: { counted: 0, cap: 3, logged: 1 },
+      latest_kind,
+      provisional,
+      gate_flag: { state: 'passed', spoke: 'harness', reason: '' },
+    });
+    await show(
+      payload({
+        'harness-0.8B': passed('capped', 'capped'),
+        'harness-2B': passed('incomplete', 'incomplete'),
+        'harness-27B': passed('ended', 'trained'),
+        'rust-0.8B': passed('something-new', 'regate'),
+      }),
+    );
+    const want: Array<[string, string, string]> = [
+      ['harness', '0.8B', 'pass (capped run, not counted)'],
+      ['harness', '2B', 'pass (incomplete run, not counted)'],
+      ['harness', '27B', 'pass (cell ended by a capacity limit)'],
+      ['rust', '0.8B', 'pass (unverified run, not counted)'],
+    ];
+    for (const [spoke, size, text] of want) {
+      const c = within(cell(spoke, size));
+      const q = c.getByTestId('cell-scorecard-provisional');
+      expect(q.textContent).toBe(text);
+      expect(q.className).toContain('status-warn');
+      expect(q.className).not.toContain('status-pass');
+      expect(c.queryByText('Gate: pass')).toBeNull();
+    }
+  });
+
+  it('a_provisional_marker_on_a_non_pass_never_hides_the_gate_state', async () => {
+    await show(
+      payload({
+        'harness-27B': {
+          verdict: 'failed',
+          provisional: 'capped',
+          gate_flag: { state: 'failed', spoke: 'harness', reason: 'x' },
+        },
+        'harness-2B': { verdict: 'passed', provisional: 7, gate_flag: { state: 'passed', spoke: 'harness', reason: '' } },
+      }),
+    );
+    expect(within(cell('harness', '27B')).getByText('Gate: FAIL')).toBeTruthy();
+    expect(within(cell('harness', '27B')).queryByTestId('cell-scorecard-provisional')).toBeNull();
+    // An unreadable qualifier fails closed.
+    expect(within(cell('harness', '2B')).getByText('Gate: unknown')).toBeTruthy();
+  });
+
+  it('the_real_seeded_harness_ledgers_show_only_the_counted_2b_pass_as_green', async () => {
+    // Rows built from the tracked ledgers: the entry kind and the receipt verdict come from the
+    // files; a pass whose run was not a counted trained attempt carries the capped qualifier the
+    // backend derives (asserted against the real workspace in the Rust scorecard tests).
+    const dir = resolve(process.cwd(), '../../../contracts/mens/attempt-ledger/harness') + '/';
+    const over: Record<string, Record<string, unknown>> = {};
+    for (const size of ['0.8B', '2B', '4B', '9B', '27B']) {
+      const ledger = JSON.parse(readFileSync(`${dir}${size}.v1.json`, 'utf8'));
+      const e = ledger.entries[ledger.entries.length - 1];
+      const state = e.receipt.verdict === 'pass' ? 'passed' : 'failed';
+      over[`harness-${size}`] = {
+        verdict: state,
+        attempts: { counted: e.kind === 'trained' ? 1 : 0, cap: 3, logged: e.kind === 'trained' ? 0 : 1 },
+        latest_kind: e.kind,
+        provisional: state === 'passed' && e.kind !== 'trained' ? e.kind : null,
+        gate_flag: { state, spoke: 'harness', reason: '' },
+      };
+    }
+    await show(payload(over));
+    for (const size of ['0.8B', '4B', '9B']) {
+      const c = within(cell('harness', size));
+      expect(c.queryByText('Gate: pass')).toBeNull();
+      expect(c.getByTestId('cell-scorecard-provisional').textContent).toBe('pass (capped run, not counted)');
+    }
+    expect(within(cell('harness', '2B')).getByText('Gate: pass')).toBeTruthy();
+    expect(within(cell('harness', '27B')).getByText('Gate: FAIL')).toBeTruthy();
+    expect(within(cell('harness', '27B')).queryByText('Gate: pass')).toBeNull();
   });
 
   it('logged_runs_are_shown_as_not_counted', async () => {

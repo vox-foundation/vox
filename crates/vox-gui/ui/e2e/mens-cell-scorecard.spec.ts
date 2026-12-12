@@ -38,6 +38,7 @@ function payload(over: Record<string, Row> = {}): Record<string, unknown> {
         exhausted: false,
         diagnosis: null,
         latest_kind: null,
+        provisional: null,
         gate_flag: null,
         ...(over[`${spoke}-${size}`] ?? {}),
       })),
@@ -151,6 +152,41 @@ test.describe('MENS cell scorecard', () => {
     await expect(c).toContainText('latest run: capped (not counted)');
     await expect(c).not.toContainText('Gate: pass');
     await shot(page, 'capped-not-counted');
+  });
+
+  test('capped-pass: a gate pass on a capped run is amber and says not counted, never plain green', async ({
+    page,
+  }) => {
+    await open(page, {
+      mens_cell_scorecard: payload({
+        'harness-0.8B': {
+          verdict: 'passed',
+          attempts: { counted: 0, cap: 3, logged: 1 },
+          latest_kind: 'capped',
+          provisional: 'capped',
+          gate_flag: flag('passed', ''),
+        },
+        'harness-2B': {
+          verdict: 'passed',
+          attempts: { counted: 1, cap: 3, logged: 0 },
+          latest_kind: 'trained',
+          gate_flag: flag('passed', ''),
+        },
+        'harness-27B': {
+          verdict: 'failed',
+          attempts: { counted: 0, cap: 3, logged: 1 },
+          latest_kind: 'capped',
+          gate_flag: flag('failed', 'verdict failed: agent_episodes dropped'),
+        },
+      }),
+    });
+    const capped = cell(page, 'harness', '0.8B');
+    await expect(capped.getByTestId('cell-scorecard-provisional')).toHaveText('pass (capped run, not counted)');
+    await expect(capped).not.toContainText('Gate: pass');
+    await expect(capped).toContainText('0/3 · 1 logged (not counted)');
+    await expect(cell(page, 'harness', '2B')).toContainText('Gate: pass');
+    await expect(cell(page, 'harness', '27B').getByTestId('gate-flag-badge')).toHaveText('Gate: FAIL');
+    await shot(page, 'capped-pass');
   });
 
   test('needs-re-gate: a stale receipt shows Gate: needs re-gate', async ({ page }) => {

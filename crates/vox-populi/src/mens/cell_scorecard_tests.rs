@@ -46,6 +46,17 @@ fn stage(ws: &tempfile::TempDir, name: &str, receipt_verdict: &str, stored: &str
 fn with_receipt(kind: Kind, receipt: Option<ReceiptRef>) -> Entry {
     let mut e = entry(kind);
     e.receipt = receipt;
+    // A counted attempt only exists with a finished run's preflight.
+    if kind == Kind::Trained {
+        e.preflight = Some(PreflightSnapshot {
+            capped: false,
+            run_status: "trained".into(),
+            complete: true,
+            clean: true,
+            flags: vec![],
+            details: serde_json::json!({}),
+        });
+    }
     e
 }
 
@@ -79,7 +90,16 @@ fn the_real_harness_cells_follow_the_receipts() {
     for size in ["0.8B", "2B", "4B", "9B"] {
         assert_eq!(row(&sc, "harness", size).verdict, "passed", "{size}");
     }
+    // The gate state is the recomputed one, but a pass from a capped run is provisional: only the
+    // counted 2B run is a plain pass.
+    for size in ["0.8B", "4B", "9B"] {
+        let r = row(&sc, "harness", size);
+        assert_eq!(r.provisional.as_deref(), Some("capped"), "{size}");
+        assert_eq!(r.latest_kind.as_deref(), Some("capped"), "{size}");
+    }
+    assert_eq!(row(&sc, "harness", "2B").provisional, None);
     let r27 = row(&sc, "harness", "27B");
+    assert_eq!(r27.provisional, None, "a fail is never qualified");
     assert_eq!(r27.verdict, "failed");
     assert_eq!(r27.gate_flag.as_ref().unwrap().state, "failed");
     let d = r27.diagnosis.as_ref().unwrap();
@@ -310,10 +330,57 @@ fn ended_and_exhausted_are_reported() {
     let ex = row(&sc, "harness", "2B");
     assert!(ex.exhausted && !ex.ended);
     assert_eq!(ex.verdict, "passed");
+    assert_eq!(ex.provisional, None, "a pass on the last attempt is a pass");
     let en = row(&sc, "harness", "4B");
     assert!(en.ended && !en.exhausted);
     assert_eq!(en.verdict, "passed");
+    assert_eq!(en.provisional.as_deref(), Some("ended"));
     assert_eq!(en.diagnosis.as_ref().unwrap().class, "capacity_limit");
+}
+
+#[test]
+fn a_pass_is_plain_only_when_a_counted_run_produced_the_adapter() {
+    let ws = workspace();
+    let sha = |n: u8| Some(format!("{n:064x}"));
+    let entries = |size: &str, es: Vec<Entry>| {
+        for e in es {
+            append(ws.path(), "harness", size, e).unwrap();
+        }
+    };
+    let rec = |name: &str| stage(&ws, name, "pass", "pass");
+    let mk = |kind, name: &str, hash| {
+        let mut e = with_receipt(kind, Some(rec(name)));
+        e.adapter_sha256 = hash;
+        e
+    };
+    entries("0.8B", vec![mk(Kind::Capped, "c1", sha(1))]);
+    entries("2B", vec![mk(Kind::Incomplete, "i1", sha(2))]);
+    // A re-gate inherits the run that first recorded the adapter.
+    entries(
+        "4B",
+        vec![
+            mk(Kind::Capped, "c2", sha(3)),
+            mk(Kind::Regate, "c2b", sha(3)),
+        ],
+    );
+    entries(
+        "9B",
+        vec![
+            mk(Kind::Trained, "t1", sha(4)),
+            mk(Kind::Regate, "t1b", sha(4)),
+        ],
+    );
+    entries("27B", vec![mk(Kind::Regate, "r1", None)]);
+    let sc = card(&ws);
+    let p = |size: &str| row(&sc, "harness", size).provisional.clone();
+    assert_eq!(p("0.8B").as_deref(), Some("capped"));
+    assert_eq!(p("2B").as_deref(), Some("incomplete"));
+    assert_eq!(p("4B").as_deref(), Some("capped"));
+    assert_eq!(p("9B"), None);
+    assert_eq!(p("27B").as_deref(), Some("regate"));
+    for size in ["0.8B", "2B", "4B", "9B", "27B"] {
+        assert_eq!(row(&sc, "harness", size).verdict, "passed", "{size}");
+    }
 }
 
 #[test]
@@ -354,13 +421,20 @@ fn the_json_shape_is_the_contract() {
             "exhausted",
             "gate_flag",
             "latest_kind",
+            "provisional",
             "reason",
             "size",
             "spoke",
             "verdict"
         ]
     );
-    for k in ["reason", "diagnosis", "latest_kind", "gate_flag"] {
+    for k in [
+        "reason",
+        "diagnosis",
+        "latest_kind",
+        "gate_flag",
+        "provisional",
+    ] {
         assert!(row[k].is_null(), "{k}");
     }
     assert_eq!(row["attempts"]["cap"], MAX_COUNTED_ATTEMPTS);

@@ -7,13 +7,17 @@
 //! recorded reads `unknown`. A cell with no ledger entry is `not_trained`; entries with no receipt
 //! are `no_receipt`. Neither is ever a pass. A broken ledger breaks only its own cell (`unknown`,
 //! with the reason); every cell yields exactly one row.
+//!
+//! A `passed` verdict can still be provisional: if the gated adapter came from a capped,
+//! incomplete or re-gate entry, or the cell is ended by a capacity limit, the row carries
+//! `provisional` and the UI must not show a plain pass.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Component, Path};
 
 use serde::Serialize;
 
-use crate::mens::attempt_ledger::{CellLedger, load_cell};
+use crate::mens::attempt_ledger::{CellLedger, Kind, load_cell};
 use crate::mens::attempt_rules::cell_summary;
 use crate::mens::frozen_baselines::{file_blake3, load_index};
 use crate::mens::gate_flag::{GateFlag, gate_flag};
@@ -40,6 +44,7 @@ pub struct CellRow {
     pub spoke: String,
     pub size: String,
     /// `not_trained`, `no_receipt`, `passed`, `failed`, `inconclusive`, `needs_re_gate`, `unknown`.
+    /// The recomputed gate state; see `provisional` for a pass that is not a plain pass.
     pub verdict: String,
     /// Why the verdict is `unknown` or `no_receipt`; gate verdicts carry theirs in `gate_flag`.
     pub reason: Option<String>,
@@ -48,6 +53,11 @@ pub struct CellRow {
     pub exhausted: bool,
     pub diagnosis: Option<DiagnosisView>,
     pub latest_kind: Option<String>,
+    /// Set only when `verdict` is `passed` but the pass does not come from a complete counted
+    /// run: `capped`, `incomplete`, `regate`, `unverified` (the run that produced the gated
+    /// adapter was not a counted attempt) or `ended` (a capacity limit closed the cell). A
+    /// provisional pass must never render as a plain pass.
+    pub provisional: Option<String>,
     pub gate_flag: Option<GateFlag>,
 }
 
@@ -123,7 +133,35 @@ fn unknown(spoke: &str, size: &str, reason: String) -> CellRow {
         exhausted: false,
         diagnosis: None,
         latest_kind: None,
+        provisional: None,
         gate_flag: None,
+    }
+}
+
+/// Why a `passed` verdict is not a plain pass, or `None` when it is one. The pass belongs to the
+/// newest receipt-bearing entry; that entry (or, for a re-gate, the entry that first recorded
+/// the same adapter) must be a counted `trained` attempt with a complete preflight. A cell
+/// ended by a capacity limit is never a plain pass either. `exhausted` does not qualify a pass:
+/// a pass on the last allowed attempt is still a pass.
+fn provisional_of(cell: &CellLedger) -> Option<&'static str> {
+    let latest = cell.entries.iter().rev().find(|e| e.receipt.is_some())?;
+    let origin = latest
+        .adapter_sha256
+        .as_ref()
+        .and_then(|h| {
+            cell.entries
+                .iter()
+                .find(|e| e.adapter_sha256.as_ref() == Some(h))
+        })
+        .unwrap_or(latest);
+    let complete = origin.preflight.as_ref().is_some_and(|p| p.complete);
+    match origin.kind {
+        Kind::Trained if complete && !cell_summary(cell).ended => None,
+        Kind::Trained if complete => Some("ended"),
+        Kind::Trained | Kind::Incomplete => Some("incomplete"),
+        Kind::Capped => Some("capped"),
+        Kind::Regate => Some("regate"),
+        Kind::DiagnosisUpdate => Some("unverified"),
     }
 }
 
@@ -149,6 +187,11 @@ fn build_row(ledger_root: &Path, gate_root: &Path, spoke: &str, size: &str) -> C
         verdict_of(&cell, ledger_root, gate_root)
     };
     let s = cell_summary(&cell);
+    let provisional = if verdict == "passed" {
+        provisional_of(&cell).map(String::from)
+    } else {
+        None
+    };
     CellRow {
         spoke: spoke.into(),
         size: size.into(),
@@ -167,6 +210,7 @@ fn build_row(ledger_root: &Path, gate_root: &Path, spoke: &str, size: &str) -> C
             summary: d.summary,
         }),
         latest_kind: s.latest_kind.as_ref().map(snake),
+        provisional,
         gate_flag: flag,
     }
 }

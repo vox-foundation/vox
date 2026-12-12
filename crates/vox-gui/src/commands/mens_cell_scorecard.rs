@@ -50,6 +50,23 @@ mod tests {
             verdicts("harness"),
             ["passed", "passed", "passed", "passed", "failed"]
         );
+        // The gate state alone is not the story: the seeded 0.8B, 4B and 9B passes come from capped
+        // runs and must reach the UI as provisional, with only the counted 2B run a plain pass.
+        let provisional = |size: &str| -> serde_json::Value {
+            v["rows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["spoke"] == "harness" && r["size"] == size)
+                .unwrap()["provisional"]
+                .clone()
+        };
+        for size in ["0.8B", "4B", "9B"] {
+            assert_eq!(provisional(size), "capped", "{size}");
+        }
+        for size in ["2B", "27B"] {
+            assert!(provisional(size).is_null(), "{size}");
+        }
         for spoke in ["rust", "vox-lang"] {
             assert_eq!(verdicts(spoke), ["not_trained"; 5], "{spoke}");
         }

@@ -2178,6 +2178,7 @@ export function installTauriMock(viewKey: string): void {
                 exhausted: false,
                 diagnosis: null,
                 latest_kind: null,
+                provisional: null,
                 gate_flag: null,
               })),
             ),

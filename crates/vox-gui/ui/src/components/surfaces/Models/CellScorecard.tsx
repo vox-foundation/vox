@@ -47,6 +47,8 @@ interface CellRowView {
   exhausted: boolean;
   diagnosis: Diagnosis | null;
   latest_kind: string | null;
+  /** Why a `passed` verdict is not a plain pass (capped, incomplete, regate, ended, unverified); null otherwise. */
+  provisional: string | null;
   gate_flag: GateFlagValue;
 }
 
@@ -62,7 +64,8 @@ const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isF
 
 function parseRow(value: unknown): CellRowView | 'malformed' {
   if (!isObj(value)) return 'malformed';
-  const { spoke, size, verdict, reason, attempts, ended, exhausted, diagnosis, latest_kind, gate_flag } = value;
+  const { spoke, size, verdict, reason, attempts, ended, exhausted, diagnosis, latest_kind, provisional, gate_flag } =
+    value;
   if (typeof spoke !== 'string' || typeof size !== 'string') return 'malformed';
   let att: Attempts | null = null;
   if (attempts !== null && attempts !== undefined) {
@@ -93,6 +96,9 @@ function parseRow(value: unknown): CellRowView | 'malformed' {
   } else if (flag === 'malformed') {
     v = 'unknown';
     why = 'gate data is missing or unreadable';
+  } else if (provisional !== null && provisional !== undefined && typeof provisional !== 'string') {
+    v = 'unknown';
+    why = 'run qualifier is unreadable';
   } else {
     v = verdict as Verdict;
   }
@@ -106,7 +112,9 @@ function parseRow(value: unknown): CellRowView | 'malformed' {
     exhausted: exhausted === true,
     diagnosis: diag,
     latest_kind: typeof latest_kind === 'string' ? latest_kind : null,
-    gate_flag: flag === 'malformed' ? null : flag,
+    provisional: typeof provisional === 'string' && provisional !== '' ? provisional : null,
+    // A downgraded row drops its flag so the cell shows the unknown fallback, not a stale green state.
+    gate_flag: flag === 'malformed' || v !== verdict ? null : flag,
   };
 }
 
@@ -125,6 +133,15 @@ export function parseCellScorecard(value: unknown): CellScorecardView | 'malform
 
 const NOT_COUNTED_KINDS = ['capped', 'regate', 'incomplete'];
 
+/** What a provisional pass says; an unrecognised qualifier still reads as not counted, never as a plain pass. */
+const PROVISIONAL_TEXT: Record<string, string> = {
+  capped: 'pass (capped run, not counted)',
+  incomplete: 'pass (incomplete run, not counted)',
+  regate: 'pass (re-gate only, not counted)',
+  ended: 'pass (cell ended by a capacity limit)',
+};
+const provisionalText = (p: string) => PROVISIONAL_TEXT[p] ?? 'pass (unverified run, not counted)';
+
 function Cell({ row }: { row: CellRowView }) {
   if (row.verdict === 'not_trained') {
     return <span className="text-text-muted">not trained</span>;
@@ -137,7 +154,18 @@ function Cell({ row }: { row: CellRowView }) {
   };
   return (
     <div className="flex flex-col items-start gap-0.5">
-      {row.verdict === 'passed' && <span className="font-semibold text-(--color-status-pass)">Gate: pass</span>}
+      {row.verdict === 'passed' && !row.provisional && (
+        <span className="font-semibold text-(--color-status-pass)">Gate: pass</span>
+      )}
+      {row.verdict === 'passed' && row.provisional && (
+        <span
+          data-testid="cell-scorecard-provisional"
+          title="The gate reads pass, but the adapter did not come from a complete counted run."
+          className="font-semibold text-(--color-status-warn)"
+        >
+          {provisionalText(row.provisional)}
+        </span>
+      )}
       {row.verdict === 'no_receipt' && <span title={row.reason ?? undefined}>no receipt</span>}
       {(row.verdict === 'failed' ||
         row.verdict === 'inconclusive' ||
