@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "failures": [
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/axis_dual_mode_architecture.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/axis_hero_tour.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/cv-flywheel-after-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/cv-flywheel-before-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/discovery-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/doc-reader-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/memory-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/research-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/theme-dark-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/theme-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/urbs-civilization-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/hd/urbs-imperium-inspector-light-1280.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-axis-workbench.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/non-modal-doc-studio-formats.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/reference/gui-navigation.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/publications-arcane.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-scientia-publication.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/axis/scientia-arcane.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/how-to/how-to-scientia-publication.md"]
+    },
+    {
+      "url": "file:///home/runner/work/vox/vox/assets/voxlang-frontpage-loadtime-before-after.webp",
+      "status": "File not found. Check if file exists and path is correct",
+      "sources": ["docs/src/architecture/voxlang-frontpage-perf-and-gui-tour-cv-ssot-2026.md"]
+    },
+    {
+      "url": "https://formulae.brew.sh/api/cask/cursor.json",
+      "status": "Rejected status code: 404 Not Found (404)",
+      "sources": ["docs/src/architecture/windows-macos-application-handoff-findings-2026-09.md"]
+    },
+    {
+      "url": "https://github.com/predibase/lorax",
+      "status": "Rejected status code: 404 Not Found (404)",
+      "sources": ["docs/src/architecture/voxmens-hub-and-spoke-ssot-research-2026-06-18.md"]
+    },
+    {
+      "url": "https://tokenmix.ai/blog/groq-free-tier-limits-2026",
+      "status": "Rejected status code: 404 Not Found (404)",
+      "sources": ["docs/src/architecture/deep-research-model-agnostic-multi-provider-and-skills-publication-2026-08-01.md"]
+    },
+    {
+      "url": "https://tokenmix.ai/blog/shadcn-mcp-frontend-component-integration-guide-2026",
+      "status": "Rejected status code: 404 Not Found (404)",
+      "sources": ["docs/src/architecture/ai-ui-generators-and-vox-as-target-research-2026-06-18.md"]
+    }
+  ]
+}

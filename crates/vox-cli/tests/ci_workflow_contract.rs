@@ -930,7 +930,7 @@ fn docs_drift_refresh_opens_draft_pr_only() {
         "docs-drift-refresh.yml must NEVER auto-merge or call `gh pr merge`"
     );
     assert!(
-        yml.contains("docs-reality --update-ledger"),
+        yml.contains("audit docs --update-ledger"),
         "docs-drift-refresh.yml must refresh docs freshness ledger"
     );
     assert!(
