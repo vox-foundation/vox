@@ -207,6 +207,11 @@ fn tauri2_05_workbench_rust_offline_check_and_least_privilege_capabilities() {
         .arg("build.rustc-wrapper=\"\"")
         .current_dir(temp.path())
         .env("CARGO_TARGET_DIR", &target_dir)
+        // Nightly runs this under `cargo llvm-cov`, whose wrapper/flags would instrument every
+        // Tauri build script and proc macro (>540s instead of ~270s on a hosted runner).
+        .env_remove("RUSTC_WRAPPER")
+        .env_remove("RUSTFLAGS")
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
         .output()
         .expect("run cargo check --offline");
     assert!(

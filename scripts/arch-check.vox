@@ -26,6 +26,9 @@ fn main() {
     if res.code is 0 {
         print("vox-arch-check: clean")
     } else {
+        // process.run captures output: without this a CI failure names no rule.
+        print(res.stdout)
+        print(res.stderr)
         log.error("vox-arch-check: FAILED (exit " + str(res.code) + ")")
         process.exit(res.code)
     }

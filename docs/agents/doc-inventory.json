@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "generated_at": "2026-12-11T09:15:14.086Z",
+  "generated_at": "2026-12-12T07:51:33.952Z",
   "description": "Per-file comment/doc counts for LLM batch targeting. Rust: lines_triple_slash=///, lines_inner_doc=//!, lines_plain_comment=// excluding doc. Markdown: lines_total=all lines; lines_other_doc_signal=# heading count. hotspot_tier: 1=plan-listed path, 2=high-density heuristic, 0=other. symbol_hints (schema v3): plan-hotspot Rust only; /// or //! linked to next item; containing_symbol, doc_preview, comment_type, quality_tag (mechanical|operational|section_divider|user_help|narrative|ssot_sensitive).",
   "first_read_for_agents": [
     "AGENTS.md",
@@ -21727,10 +21727,10 @@
     {
       "path": "crates/voxup/src/install.rs",
       "kind": "rust",
-      "lines_total": 686,
+      "lines_total": 689,
       "lines_triple_slash": 39,
       "lines_inner_doc": 0,
-      "lines_plain_comment": 33,
+      "lines_plain_comment": 35,
       "lines_other_doc_signal": 0,
       "hotspot_tier": 0,
       "notes": "rustdoc + inline //"
@@ -23795,10 +23795,10 @@
     {
       "path": "crates/vox-corpus/src/humaneval_runner/verify.rs",
       "kind": "rust",
-      "lines_total": 357,
+      "lines_total": 359,
       "lines_triple_slash": 21,
       "lines_inner_doc": 11,
-      "lines_plain_comment": 12,
+      "lines_plain_comment": 14,
       "lines_other_doc_signal": 0,
       "hotspot_tier": 0,
       "notes": "rustdoc + inline //"
@@ -26358,10 +26358,10 @@
     {
       "path": "crates/vox-cli-tests/tests/mobile_cross_compile.rs",
       "kind": "rust",
-      "lines_total": 206,
+      "lines_total": 205,
       "lines_triple_slash": 22,
       "lines_inner_doc": 4,
-      "lines_plain_comment": 5,
+      "lines_plain_comment": 6,
       "lines_other_doc_signal": 0,
       "hotspot_tier": 0,
       "notes": "rustdoc + inline //"
@@ -32670,6 +32670,17 @@
       "notes": "rustdoc + inline //"
     },
     {
+      "path": "crates/voxup/src/channel.rs",
+      "kind": "rust",
+      "lines_total": 212,
+      "lines_triple_slash": 15,
+      "lines_inner_doc": 1,
+      "lines_plain_comment": 13,
+      "lines_other_doc_signal": 0,
+      "hotspot_tier": 0,
+      "notes": "rustdoc + inline //"
+    },
+    {
       "path": "crates/vox-scientia/src/producers/adr_emergence.rs",
       "kind": "rust",
       "lines_total": 209,
@@ -32709,17 +32720,6 @@
       "lines_triple_slash": 11,
       "lines_inner_doc": 5,
       "lines_plain_comment": 0,
-      "lines_other_doc_signal": 0,
-      "hotspot_tier": 0,
-      "notes": "rustdoc + inline //"
-    },
-    {
-      "path": "crates/voxup/src/channel.rs",
-      "kind": "rust",
-      "lines_total": 200,
-      "lines_triple_slash": 15,
-      "lines_inner_doc": 1,
-      "lines_plain_comment": 11,
       "lines_other_doc_signal": 0,
       "hotspot_tier": 0,
       "notes": "rustdoc + inline //"
@@ -41547,6 +41547,17 @@
       "notes": "rustdoc + inline //"
     },
     {
+      "path": "crates/vox-orchestrator/src/planning/gsd/parser.rs",
+      "kind": "rust",
+      "lines_total": 440,
+      "lines_triple_slash": 7,
+      "lines_inner_doc": 1,
+      "lines_plain_comment": 0,
+      "lines_other_doc_signal": 0,
+      "hotspot_tier": 0,
+      "notes": "rustdoc + inline //"
+    },
+    {
       "path": "crates/vox-corpus/src/corpus/learner/policy.rs",
       "kind": "rust",
       "lines_total": 433,
@@ -41629,17 +41640,6 @@
       "lines_total": 371,
       "lines_triple_slash": 5,
       "lines_inner_doc": 3,
-      "lines_plain_comment": 0,
-      "lines_other_doc_signal": 0,
-      "hotspot_tier": 0,
-      "notes": "rustdoc + inline //"
-    },
-    {
-      "path": "crates/vox-orchestrator/src/planning/gsd/parser.rs",
-      "kind": "rust",
-      "lines_total": 370,
-      "lines_triple_slash": 7,
-      "lines_inner_doc": 1,
       "lines_plain_comment": 0,
       "lines_other_doc_signal": 0,
       "hotspot_tier": 0,
@@ -49755,10 +49755,10 @@
     {
       "path": "crates/vox-codegen/tests/svelte_tauri_workbench_e2e_test.rs",
       "kind": "rust",
-      "lines_total": 566,
+      "lines_total": 571,
       "lines_triple_slash": 0,
       "lines_inner_doc": 4,
-      "lines_plain_comment": 7,
+      "lines_plain_comment": 9,
       "lines_other_doc_signal": 0,
       "hotspot_tier": 0,
       "notes": "rustdoc + inline //"
@@ -58258,10 +58258,10 @@
     {
       "path": "crates/vox-orchestrator/src/config/impl_env.rs",
       "kind": "rust",
-      "lines_total": 959,
+      "lines_total": 961,
       "lines_triple_slash": 1,
       "lines_inner_doc": 0,
-      "lines_plain_comment": 3,
+      "lines_plain_comment": 4,
       "lines_other_doc_signal": 0,
       "hotspot_tier": 0,
       "notes": "rustdoc + inline //"
@@ -64592,6 +64592,17 @@
       "notes": "approx // and block comments"
     },
     {
+      "path": ".github/workflows/release-binaries.yml",
+      "kind": "yaml",
+      "lines_total": 606,
+      "lines_triple_slash": 0,
+      "lines_inner_doc": 0,
+      "lines_plain_comment": 137,
+      "lines_other_doc_signal": 0,
+      "hotspot_tier": 0,
+      "notes": "comments + structure"
+    },
+    {
       "path": "crates/vox-gui/ui/e2e/real-backend/realBackendServer.ts",
       "kind": "typescript",
       "lines_total": 580,
@@ -64722,17 +64733,6 @@
       "lines_other_doc_signal": 0,
       "hotspot_tier": 0,
       "notes": "approx // and block comments"
-    },
-    {
-      "path": ".github/workflows/release-binaries.yml",
-      "kind": "yaml",
-      "lines_total": 511,
-      "lines_triple_slash": 0,
-      "lines_inner_doc": 0,
-      "lines_plain_comment": 117,
-      "lines_other_doc_signal": 0,
-      "hotspot_tier": 0,
-      "notes": "comments + structure"
     },
     {
       "path": "crates/vox-repository/src/repo_catalog/query.rs",
@@ -65450,6 +65450,17 @@
       "notes": "approx // and block comments"
     },
     {
+      "path": ".github/workflows/docs-deploy.yml",
+      "kind": "yaml",
+      "lines_total": 364,
+      "lines_triple_slash": 0,
+      "lines_inner_doc": 0,
+      "lines_plain_comment": 30,
+      "lines_other_doc_signal": 0,
+      "hotspot_tier": 0,
+      "notes": "comments + structure"
+    },
+    {
       "path": "crates/vox-gui/ui/src/transport/t3Wave3Shared.ts",
       "kind": "typescript",
       "lines_total": 364,
@@ -65467,17 +65478,6 @@
       "lines_triple_slash": 0,
       "lines_inner_doc": 0,
       "lines_plain_comment": 64,
-      "lines_other_doc_signal": 0,
-      "hotspot_tier": 0,
-      "notes": "comments + structure"
-    },
-    {
-      "path": ".github/workflows/docs-deploy.yml",
-      "kind": "yaml",
-      "lines_total": 362,
-      "lines_triple_slash": 0,
-      "lines_inner_doc": 0,
-      "lines_plain_comment": 28,
       "lines_other_doc_signal": 0,
       "hotspot_tier": 0,
       "notes": "comments + structure"
@@ -65516,6 +65516,17 @@
       "notes": "rustdoc + inline //"
     },
     {
+      "path": ".github/workflows/release-installers.yml",
+      "kind": "yaml",
+      "lines_total": 350,
+      "lines_triple_slash": 0,
+      "lines_inner_doc": 0,
+      "lines_plain_comment": 91,
+      "lines_other_doc_signal": 0,
+      "hotspot_tier": 0,
+      "notes": "comments + structure"
+    },
+    {
       "path": "crates/vox-search/tests/it/mens_research_subagent_test.rs",
       "kind": "rust",
       "lines_total": 349,
@@ -65547,17 +65558,6 @@
       "lines_other_doc_signal": 0,
       "hotspot_tier": 0,
       "notes": "rustdoc + inline //"
-    },
-    {
-      "path": ".github/workflows/release-installers.yml",
-      "kind": "yaml",
-      "lines_total": 343,
-      "lines_triple_slash": 0,
-      "lines_inner_doc": 0,
-      "lines_plain_comment": 89,
-      "lines_other_doc_signal": 0,
-      "hotspot_tier": 0,
-      "notes": "comments + structure"
     },
     {
       "path": "crates/vox-gui/src/commands/action_manifest.rs",
@@ -65602,6 +65602,17 @@
       "lines_other_doc_signal": 0,
       "hotspot_tier": 0,
       "notes": "approx // and block comments"
+    },
+    {
+      "path": ".github/workflows/release-gui.yml",
+      "kind": "yaml",
+      "lines_total": 333,
+      "lines_triple_slash": 0,
+      "lines_inner_doc": 0,
+      "lines_plain_comment": 82,
+      "lines_other_doc_signal": 0,
+      "hotspot_tier": 0,
+      "notes": "comments + structure"
     },
     {
       "path": "crates/vox-gui/ui/src/components/surfaces/Harness/riverCanvasRenderer.ts",
@@ -65701,17 +65712,6 @@
       "lines_other_doc_signal": 0,
       "hotspot_tier": 0,
       "notes": "rustdoc + inline //"
-    },
-    {
-      "path": ".github/workflows/release-gui.yml",
-      "kind": "yaml",
-      "lines_total": 316,
-      "lines_triple_slash": 0,
-      "lines_inner_doc": 0,
-      "lines_plain_comment": 71,
-      "lines_other_doc_signal": 0,
-      "hotspot_tier": 0,
-      "notes": "comments + structure"
     },
     {
       "path": "crates/vox-repository/tests/federation_tests.rs",
@@ -67199,6 +67199,17 @@
       "notes": "prose doc; lines_other_doc_signal=heading count"
     },
     {
+      "path": ".github/workflows/gui-macos.yml",
+      "kind": "yaml",
+      "lines_total": 183,
+      "lines_triple_slash": 0,
+      "lines_inner_doc": 0,
+      "lines_plain_comment": 26,
+      "lines_other_doc_signal": 0,
+      "hotspot_tier": 0,
+      "notes": "comments + structure"
+    },
+    {
       "path": "crates/vox-research-shim/src/research/domain/polyglot_sandbox.rs",
       "kind": "rust",
       "lines_total": 183,
@@ -68011,6 +68022,17 @@
       "lines_other_doc_signal": 7,
       "hotspot_tier": 0,
       "notes": "prose doc; lines_other_doc_signal=heading count"
+    },
+    {
+      "path": ".github/workflows/release-crates.yml",
+      "kind": "yaml",
+      "lines_total": 150,
+      "lines_triple_slash": 0,
+      "lines_inner_doc": 0,
+      "lines_plain_comment": 23,
+      "lines_other_doc_signal": 0,
+      "hotspot_tier": 0,
+      "notes": "comments + structure"
     },
     {
       "path": "crates/vox-codegen/tests/framework_upgrades_codegen_test.rs",
@@ -69520,6 +69542,17 @@
       "notes": "prose doc; lines_other_doc_signal=heading count"
     },
     {
+      "path": ".github/workflows/release-winget.yml",
+      "kind": "yaml",
+      "lines_total": 111,
+      "lines_triple_slash": 0,
+      "lines_inner_doc": 0,
+      "lines_plain_comment": 19,
+      "lines_other_doc_signal": 0,
+      "hotspot_tier": 0,
+      "notes": "comments + structure"
+    },
+    {
       "path": "crates/vox-gui/ui/src/debugger/sentries/sentryHonesty.test.ts",
       "kind": "typescript",
       "lines_total": 111,
@@ -70235,6 +70268,17 @@
       "notes": "prose doc; lines_other_doc_signal=heading count"
     },
     {
+      "path": ".github/workflows/version-tag-guard.yml",
+      "kind": "yaml",
+      "lines_total": 96,
+      "lines_triple_slash": 0,
+      "lines_inner_doc": 0,
+      "lines_plain_comment": 27,
+      "lines_other_doc_signal": 0,
+      "hotspot_tier": 0,
+      "notes": "comments + structure"
+    },
+    {
       "path": "crates/vox-gui/ui/e2e/real-backend/realBackendBridge.ts",
       "kind": "typescript",
       "lines_total": 96,
@@ -70948,17 +70992,6 @@
       "lines_other_doc_signal": 6,
       "hotspot_tier": 0,
       "notes": "prose doc; lines_other_doc_signal=heading count"
-    },
-    {
-      "path": ".github/workflows/version-tag-guard.yml",
-      "kind": "yaml",
-      "lines_total": 87,
-      "lines_triple_slash": 0,
-      "lines_inner_doc": 0,
-      "lines_plain_comment": 24,
-      "lines_other_doc_signal": 0,
-      "hotspot_tier": 0,
-      "notes": "comments + structure"
     },
     {
       "path": "crates/vox-config/src/policy/overrides.rs",
@@ -72068,6 +72101,17 @@
       "lines_inner_doc": 0,
       "lines_plain_comment": 0,
       "lines_other_doc_signal": 1,
+      "hotspot_tier": 0,
+      "notes": "prose doc; lines_other_doc_signal=heading count"
+    },
+    {
+      "path": "docs/src/ci/crates-io-release-runbook.md",
+      "kind": "markdown",
+      "lines_total": 76,
+      "lines_triple_slash": 0,
+      "lines_inner_doc": 0,
+      "lines_plain_comment": 0,
+      "lines_other_doc_signal": 6,
       "hotspot_tier": 0,
       "notes": "prose doc; lines_other_doc_signal=heading count"
     },
@@ -80256,6 +80300,17 @@
       "notes": "prose doc; lines_other_doc_signal=heading count"
     },
     {
+      "path": "docs/src/ci/concurrency-exceptions.md",
+      "kind": "markdown",
+      "lines_total": 30,
+      "lines_triple_slash": 0,
+      "lines_inner_doc": 0,
+      "lines_plain_comment": 0,
+      "lines_other_doc_signal": 1,
+      "hotspot_tier": 0,
+      "notes": "prose doc; lines_other_doc_signal=heading count"
+    },
+    {
       "path": "docs/src/reference/docker-image-baselines.md",
       "kind": "markdown",
       "lines_total": 30,
@@ -80461,17 +80516,6 @@
       "lines_inner_doc": 0,
       "lines_plain_comment": 0,
       "lines_other_doc_signal": 4,
-      "hotspot_tier": 0,
-      "notes": "prose doc; lines_other_doc_signal=heading count"
-    },
-    {
-      "path": "docs/src/ci/concurrency-exceptions.md",
-      "kind": "markdown",
-      "lines_total": 29,
-      "lines_triple_slash": 0,
-      "lines_inner_doc": 0,
-      "lines_plain_comment": 0,
-      "lines_other_doc_signal": 1,
       "hotspot_tier": 0,
       "notes": "prose doc; lines_other_doc_signal=heading count"
     },
