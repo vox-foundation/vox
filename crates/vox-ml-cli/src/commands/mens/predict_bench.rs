@@ -366,29 +366,13 @@ pub async fn measure_cell(spec: &CellSpec) -> Result<CellResult, String> {
     result
 }
 
+/// Measure the S1 matrix against two loopback engines and write the receipt (`--out`).
 pub async fn run(args: PredictBenchArgs) -> anyhow::Result<()> {
-    check_loopback(&args.engine).map_err(anyhow::Error::msg)?;
-    if let Some(more) = &args.engine_more_slots {
-        check_loopback(more).map_err(anyhow::Error::msg)?;
-    }
-    let spec = CellSpec {
-        model: args.model.clone(),
-        samples: args.samples,
-        warmup: args.warmup,
-        ..CellSpec::new(&args.engine, 400, CacheMode::Hit)
-    };
-    let cell = measure_cell(&spec).await.map_err(anyhow::Error::msg)?;
-    std::fs::write(&args.out, serde_json::to_string_pretty(&cell)? + "\n")?;
-    println!(
-        "{}: n={} valid={} p50={:?} p95={:?}",
-        cell.id,
-        cell.n,
-        cell.valid,
-        cell.client_ttft_ms.map(|p| p.p50),
-        cell.client_ttft_ms.map(|p| p.p95)
-    );
-    Ok(())
+    matrix::run_matrix(args).await
 }
+
+#[path = "predict_bench_matrix.rs"]
+mod matrix;
 
 #[cfg(all(test, feature = "execution-api"))]
 #[path = "predict_bench_tests.rs"]

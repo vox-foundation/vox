@@ -5,6 +5,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use clap::Parser;
 use futures_util::stream;
+use std::collections::HashSet;
 use std::convert::Infallible;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
@@ -13,7 +14,7 @@ use std::time::Duration;
 /// How the fake serve decides to count prefix-cache hit tokens.
 #[derive(Clone, Copy)]
 enum HitModel {
-    /// 64 hit tokens when the system message starts like the previous request's (real reuse).
+    /// 64 hit tokens when the system message starts like an earlier request's (real reuse).
     PrefixReuse,
     /// The counter never rises.
     Never,
@@ -24,7 +25,8 @@ enum HitModel {
 struct Fake {
     hits: AtomicU64,
     requests: AtomicU64,
-    last_system: Mutex<String>,
+    /// First 64 characters of every system message seen: what the real cache would hold.
+    seen: Mutex<HashSet<String>>,
     model: HitModel,
     delay_ms: u64,
 }
@@ -39,8 +41,8 @@ async fn chat(
         .unwrap_or("")
         .to_string();
     {
-        let mut last = f.last_system.lock().unwrap();
-        let reused = !last.is_empty() && last.chars().take(64).eq(system.chars().take(64));
+        let key: String = system.chars().take(64).collect();
+        let reused = !f.seen.lock().unwrap().insert(key);
         let rise = match f.model {
             HitModel::PrefixReuse => reused,
             HitModel::Never => false,
@@ -49,7 +51,6 @@ async fn chat(
         if rise {
             f.hits.fetch_add(64, Relaxed);
         }
-        *last = system;
     }
     f.requests.fetch_add(1, Relaxed);
     let chunk =
@@ -90,7 +91,7 @@ async fn spawn_fake(model: HitModel, delay_ms: u64) -> (String, Arc<Fake>) {
     let fake = Arc::new(Fake {
         hits: AtomicU64::new(0),
         requests: AtomicU64::new(0),
-        last_system: Mutex::new(String::new()),
+        seen: Mutex::new(HashSet::new()),
         model,
         delay_ms,
     });
@@ -270,4 +271,219 @@ fn clap_parses_and_a_remote_engine_is_refused_before_any_request() {
         .unwrap();
     let e = rt.block_on(run(bad.a)).unwrap_err().to_string();
     assert!(e.contains("http://10.0.0.1:1"), "{e}");
+}
+
+fn parsed_args(extra: &[&str]) -> PredictBenchArgs {
+    let mut argv = vec!["x"];
+    argv.extend_from_slice(extra);
+    W::try_parse_from(argv).unwrap().a
+}
+
+#[test]
+fn the_matrix_is_the_ten_planned_cells_on_the_right_engines() {
+    use vox_populi::mens::predict_tier::*;
+    let a = parsed_args(&[
+        "--engine",
+        "http://127.0.0.1:1/",
+        "--out",
+        "o.json",
+        "--samples",
+        "7",
+        "--warmup",
+        "2",
+    ]);
+    let specs = matrix::matrix_specs(&a, "http://127.0.0.1:2");
+    let mut ids: Vec<&str> = specs.iter().map(|s| s.id.as_str()).collect();
+    ids.sort_unstable();
+    let mut want = CELL_IDS.to_vec();
+    want.sort_unstable();
+    assert_eq!(ids, want);
+    let by = |id: &str| specs.iter().find(|s| s.id == id).unwrap();
+    let live = by("idle_hit_400");
+    assert_eq!(
+        (live.engine_url.as_str(), live.tail_tokens, live.cache),
+        ("http://127.0.0.1:1", 400, CacheMode::Hit)
+    );
+    assert_eq!(
+        (live.samples, live.warmup, live.load_url.clone()),
+        (7, 2, None)
+    );
+    let turn = by("idle_miss_800");
+    assert_eq!((turn.tail_tokens, turn.cache), (800, CacheMode::Miss));
+    assert_eq!(
+        by(CELL_SHARED_LOAD).load_url.as_deref(),
+        Some("http://127.0.0.1:1")
+    );
+    assert_eq!(by(CELL_DEDICATED_LOAD).engine_url, "http://127.0.0.1:1");
+    assert_eq!(
+        by(CELL_DEDICATED_LOAD).load_url.as_deref(),
+        Some("http://127.0.0.1:2")
+    );
+    assert_eq!(
+        (
+            by(CELL_SLOTS_2).engine_url.as_str(),
+            by(CELL_SLOTS_2).interleave
+        ),
+        ("http://127.0.0.1:1", 4)
+    );
+    assert_eq!(
+        (
+            by(CELL_SLOTS_8).engine_url.as_str(),
+            by(CELL_SLOTS_8).interleave
+        ),
+        ("http://127.0.0.1:2", 4)
+    );
+    let mut bases: Vec<usize> = specs.iter().map(|s| s.conv_base).collect();
+    bases.sort_unstable();
+    bases.dedup();
+    assert_eq!(bases.len(), 10, "every cell needs its own conversations");
+}
+
+#[test]
+fn hardware_id_is_a_lowercase_slug() {
+    assert_eq!(
+        matrix::hardware_id("Apple M5 Max", "macos", "aarch64", "metal"),
+        "apple-m5-max-macos-aarch64-metal"
+    );
+}
+
+#[test]
+fn snapshot_path_keeps_only_its_last_three_parts_and_yields_the_pin() {
+    let p = std::path::Path::new("hf/hub/models--Qwen--Qwen3.5-0.8B/snapshots/abc123");
+    let rel = matrix::model_snapshot_rel(p).unwrap();
+    assert_eq!(rel, "models--Qwen--Qwen3.5-0.8B/snapshots/abc123");
+    assert!(matrix::model_snapshot_rel(std::path::Path::new("a/b")).is_err());
+    assert!(matrix::model_snapshot_rel(std::path::Path::new("x/y/z")).is_err());
+}
+
+fn plain_cell(id: &str, valid: bool) -> vox_populi::mens::predict_tier::CellResult {
+    vox_populi::mens::predict_tier::CellResult {
+        id: id.to_string(),
+        cache: "hit".to_string(),
+        tail_tokens: 400,
+        interleave: 1,
+        n: 40,
+        valid,
+        invalid_reason: None,
+        client_ttft_ms: vox_populi::mens::predict_tier::summarize(&[10, 20, 30]),
+        server_ttft_mean_ms: None,
+        hit_tokens_delta: 1,
+        hit_request_fraction: 1.0,
+        mean_prompt_tokens: 1.0,
+    }
+}
+
+#[test]
+fn a_receipt_carries_decisions_only_when_every_cell_is_valid() {
+    use vox_populi::mens::predict_tier::{CELL_IDS, Hardware};
+    let a = parsed_args(&["--engine", "http://127.0.0.1:1", "--out", "o.json"]);
+    let hw = || Hardware {
+        id: "h".into(),
+        os: "o".into(),
+        arch: "a".into(),
+        chip: "c".into(),
+        backend: "metal".into(),
+    };
+    let cells = |bad: Option<&str>| -> Vec<_> {
+        CELL_IDS
+            .iter()
+            .map(|id| plain_cell(id, Some(*id) != bad))
+            .collect()
+    };
+    let ok = matrix::build_receipt(&a, "s".into(), "p".into(), hw(), cells(None));
+    assert!(ok.decisions.is_some());
+    assert_eq!(ok.unmeasured, ["cuda", "cpu"]);
+    let bad = matrix::build_receipt(
+        &a,
+        "s".into(),
+        "p".into(),
+        hw(),
+        cells(Some("idle_hit_200")),
+    );
+    assert!(bad.decisions.is_none());
+}
+
+#[tokio::test]
+async fn the_matrix_needs_its_second_engine_and_a_model_path() {
+    let no_more = parsed_args(&["--engine", "http://127.0.0.1:1", "--out", "o.json"]);
+    assert!(
+        run(no_more)
+            .await
+            .unwrap_err()
+            .to_string()
+            .contains("--engine-more-slots")
+    );
+    let no_path = parsed_args(&[
+        "--engine",
+        "http://127.0.0.1:1",
+        "--engine-more-slots",
+        "http://127.0.0.1:2",
+        "--out",
+        "o.json",
+    ]);
+    assert!(
+        run(no_path)
+            .await
+            .unwrap_err()
+            .to_string()
+            .contains("--model-path")
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_matrix_against_two_fakes_writes_a_conformant_receipt() {
+    use vox_populi::mens::predict_tier::{Receipt, check_s1_receipt};
+    let (a, _fa) = spawn_fake(HitModel::PrefixReuse, 1).await;
+    let (b, _fb) = spawn_fake(HitModel::PrefixReuse, 1).await;
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("receipt.json");
+    let args = parsed_args(&[
+        "--engine",
+        &a,
+        "--engine-more-slots",
+        &b,
+        "--model-path",
+        "hf/hub/models--Qwen--Qwen3.5-0.8B/snapshots/abc123",
+        "--samples",
+        "40",
+        "--warmup",
+        "1",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    run(args).await.unwrap();
+    let text = std::fs::read_to_string(&out).unwrap();
+    let r: Receipt = serde_json::from_str(&text).unwrap();
+    check_s1_receipt(&r).unwrap();
+    assert_eq!(r.base_pin, "Qwen/Qwen3.5-0.8B@abc123");
+    assert_eq!(r.cells.len(), 10);
+    assert!(!text.contains("/Users/"), "no home path in a receipt");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_matrix_with_an_invalid_cell_fails_and_writes_no_decisions() {
+    use vox_populi::mens::predict_tier::Receipt;
+    let (a, _fa) = spawn_fake(HitModel::Never, 1).await;
+    let (b, _fb) = spawn_fake(HitModel::Never, 1).await;
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("receipt.json");
+    let args = parsed_args(&[
+        "--engine",
+        &a,
+        "--engine-more-slots",
+        &b,
+        "--model-path",
+        "hf/hub/models--Qwen--Qwen3.5-0.8B/snapshots/abc123",
+        "--samples",
+        "5",
+        "--warmup",
+        "1",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    let e = run(args).await.unwrap_err().to_string();
+    assert!(e.contains("invalid"), "{e}");
+    let r: Receipt = serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
+    assert!(r.decisions.is_none());
+    assert!(r.cells.iter().any(|c| !c.valid));
 }
