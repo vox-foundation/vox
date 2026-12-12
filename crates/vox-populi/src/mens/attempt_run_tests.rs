@@ -173,11 +173,15 @@ fn the_last_train_complete_matching_the_summary_run_id_decides() {
     first.telemetry(&two_runs);
     assert!(!first.facts().capped && first.facts().consistent);
 
-    // A train_complete naming no known run is ignored, not a disagreement.
+    // A train_complete naming another run is ignored when the run's own one is there.
     let stray = Run::new(PIN_27B);
     stray.record("trained");
     stray.summary("a", false);
-    stray.telemetry(&[start("a", 10), complete("other", true)]);
+    stray.telemetry(&[
+        start("a", 10),
+        complete("a", false),
+        complete("other", true),
+    ]);
     assert!(!stray.facts().capped && stray.facts().consistent);
 }
 
@@ -224,7 +228,118 @@ fn unreadable_or_oversized_telemetry_is_unavailable_not_agreement() {
     let f = run.facts();
     assert_eq!(f.epoch_events, None);
     assert_eq!(f.planned_optimizer_steps, None);
-    assert!(f.consistent && f.capped, "record and summary still decide");
+    assert!(!f.consistent, "missing evidence is not agreement");
+    assert_eq!(derive_kind(&f, &ledger(vec![])).0, Kind::Incomplete);
+}
+
+#[test]
+fn telemetry_that_cannot_vouch_for_the_run_forces_incomplete() {
+    let garbage = trained_run();
+    std::fs::write(
+        garbage.0.path().join("telemetry.jsonl"),
+        "{\"event\":\"train_start\"}\nnot json\n",
+    )
+    .unwrap();
+    let no_run_id = Run::new(PIN_27B);
+    no_run_id.record("trained");
+    no_run_id.telemetry(&[start("r1", 9), complete("r1", false)]);
+    let no_match = Run::new(PIN_27B);
+    no_match.record("trained");
+    no_match.summary("r1", false);
+    no_match.telemetry(&[start("other", 9), complete("other", false)]);
+    for run in [garbage, no_run_id, no_match] {
+        let f = run.facts();
+        assert!(!f.consistent, "{:?}", f.inconsistencies);
+        assert!(f.inconsistencies.iter().any(|i| i.contains("telemetry")));
+        assert_eq!(derive_kind(&f, &ledger(vec![])).0, Kind::Incomplete);
+    }
+}
+
+#[test]
+fn a_summary_alone_never_makes_a_trained_run() {
+    let ledger = ledger(vec![]);
+    // No train record and a bare `capped: false` summary: missing, so incomplete.
+    let bare = Run::new(PIN_27B);
+    bare.summary("r1", false);
+    assert_eq!(bare.facts().status, "missing");
+    assert_eq!(derive_kind(&bare.facts(), &ledger).0, Kind::Incomplete);
+    // A summary that says capped is not enough for a capped kind either.
+    let capped = Run::new(PIN_27B);
+    capped.summary("r1", true);
+    assert_eq!(derive_kind(&capped.facts(), &ledger).0, Kind::Incomplete);
+    // Capped false plus the matching telemetry saying the run completed is a positive marker.
+    let marked = Run::new(PIN_27B);
+    marked.summary("r1", false);
+    marked.telemetry(&[start("r1", 9), complete("r1", false)]);
+    let f = marked.facts();
+    assert_eq!(f.status, "trained");
+    assert_eq!(derive_kind(&f, &ledger).0, Kind::Trained);
+}
+
+#[test]
+fn an_unparseable_train_record_forces_incomplete() {
+    let run = trained_run();
+    std::fs::write(run.0.path().join("train-record.json"), "{not json").unwrap();
+    let f = run.facts();
+    assert!(
+        f.inconsistencies
+            .iter()
+            .any(|i| i.contains("train-record.json"))
+    );
+    assert_eq!(derive_kind(&f, &ledger(vec![])).0, Kind::Incomplete);
+}
+
+#[test]
+fn only_the_exact_strings_trained_and_capped_can_count() {
+    for odd in [
+        " trained", "finished", "TRAINED", "complete", "capped ", "", "paused",
+    ] {
+        let run = Run::new(PIN_27B);
+        run.put(
+            "train-record.json",
+            &json!({"status": odd, "optimizer_steps": 44}),
+        );
+        run.summary("r1", false);
+        run.telemetry(&[start("r1", 9), complete("r1", false)]);
+        let f = run.facts();
+        let (kind, why) = derive_kind(&f, &ledger(vec![]));
+        assert_eq!(kind, Kind::Incomplete, "status {odd:?}: {why}");
+    }
+    // The reason quotes the raw status.
+    let facts = RunFacts {
+        status: "finished".into(),
+        consistent: true,
+        adapter_sha256: Some(HASH.into()),
+        ..Default::default()
+    };
+    let (kind, why) = derive_kind(&facts, &ledger(vec![]));
+    assert_eq!(kind, Kind::Incomplete);
+    assert!(why.contains("\"finished\""), "{why}");
+}
+
+#[test]
+fn a_value_flag_never_swallows_the_next_flag() {
+    let a = |s: &str| s.split_whitespace().map(String::from).collect::<Vec<_>>();
+    let (got, problems) = parse_launch_argv_checked(&a("t --lr --use-rslora --max-runtime-secs"));
+    assert_eq!(got.lr, None);
+    assert_eq!(
+        got.use_rslora,
+        Some(true),
+        "the next flag is still read as a flag"
+    );
+    assert_eq!(got.max_runtime_secs, None);
+    assert_eq!(problems.len(), 2, "{problems:?}");
+    let (_, bad_value) = parse_launch_argv_checked(&a("t --lr fast"));
+    assert_eq!(bad_value.len(), 1);
+    // And the problems reach the run: a manifest like that makes the run inconsistent.
+    let run = trained_run();
+    run.put(
+        "training_manifest.json",
+        &json!({"run_id": "r1", "launch_argv": ["t", "--lr", "--use-rslora"]}),
+    );
+    let f = run.facts();
+    assert!(!f.consistent && f.manifest.lr.is_none());
+    assert_eq!(derive_kind(&f, &ledger(vec![])).0, Kind::Incomplete);
 }
 
 #[test]
@@ -245,7 +360,16 @@ fn launch_argv_gives_lr_rslora_cap_and_curriculum_only_when_present() {
     let off = parse_launch_argv(&a("train --alpha 16 --no-curriculum --lr=3e-5"));
     assert_eq!(
         (off.use_rslora, off.curriculum, off.lr),
-        (Some(false), Some(false), Some(3e-5))
+        (None, Some(false), Some(3e-5)),
+        "rsLoRA is not inferred from the flag's absence"
+    );
+    assert_eq!(
+        parse_launch_argv(&a("t --use-rslora=false")).use_rslora,
+        Some(false)
+    );
+    assert_eq!(
+        parse_launch_argv(&a("t --no-use-rslora")).use_rslora,
+        Some(false)
     );
     assert_eq!(parse_launch_argv(&a("train --alpha 16")).curriculum, None);
     assert_eq!(parse_launch_argv(&[]), ArgvFacts::default());
@@ -375,7 +499,26 @@ fn receipt_for_another_adapter_is_refused() {
             .unwrap_err()
             .contains("outside")
     );
-    // `..` never survives into the stored path.
+    // `..` is resolved before the containment check and never reaches the stored path.
     let dotted = root.join("contracts/../").join(RECEIPT_27B);
-    assert!(read_receipt_ref(&dotted, &root, HASH, "harness").is_err());
+    let got = read_receipt_ref(&dotted, &root, HASH, "harness").unwrap();
+    assert_eq!(got.file, RECEIPT_27B);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlink_inside_the_workspace_cannot_smuggle_an_outside_receipt() {
+    let ws = tempfile::tempdir().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let real = elsewhere.path().join("r.json");
+    std::fs::write(
+        &real,
+        json!({"spoke": "harness", "verdict": "pass", "inputs": {"adapter_sha256": HASH}})
+            .to_string(),
+    )
+    .unwrap();
+    let link = ws.path().join("link.json");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let err = read_receipt_ref(&link, ws.path(), HASH, "harness").unwrap_err();
+    assert!(err.contains("outside"), "{err}");
 }

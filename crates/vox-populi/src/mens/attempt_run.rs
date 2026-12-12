@@ -81,35 +81,65 @@ fn split_flag(arg: &str) -> (&str, Option<&str>) {
 }
 
 /// Read lr, rsLoRA, runtime cap and curriculum from a training command line (flag then value,
-/// or `--flag=value`). An empty argv says nothing; a non-empty one without `--use-rslora`
-/// means rsLoRA was off. Curriculum comes from the profile when no flag is given, so absence
-/// stays `None`.
+/// or `--flag=value`). Every fact is `None` unless the argv says it explicitly: absence of
+/// `--use-rslora` does not mean rsLoRA was off, and curriculum comes from the profile when no
+/// flag is given.
 pub fn parse_launch_argv(argv: &[String]) -> ArgvFacts {
+    parse_launch_argv_checked(argv).0
+}
+
+/// [`parse_launch_argv`] plus one sentence per malformed flag. A value flag never consumes a
+/// following `--token` as its value; it stays `None` and is reported.
+pub fn parse_launch_argv_checked(argv: &[String]) -> (ArgvFacts, Vec<String>) {
     let mut out = ArgvFacts::default();
-    if argv.is_empty() {
-        return out;
-    }
-    out.use_rslora = Some(false);
+    let mut problems = Vec::new();
     let mut i = 0;
     while i < argv.len() {
         let (flag, inline) = split_flag(&argv[i]);
-        let mut value = || {
-            inline.map(String::from).or_else(|| {
-                i += 1;
-                argv.get(i).cloned()
-            })
+        let is_value_flag = matches!(flag, "--lr" | "--max-runtime-secs");
+        let value = if !is_value_flag && !matches!(flag, "--use-rslora") {
+            None
+        } else if let Some(v) = inline {
+            Some(v)
+        } else if is_value_flag {
+            match argv.get(i + 1).map(String::as_str) {
+                Some(next) if !next.starts_with("--") => {
+                    i += 1;
+                    Some(next)
+                }
+                _ => {
+                    problems.push(format!("launch_argv flag {flag} has no value"));
+                    None
+                }
+            }
+        } else {
+            None
         };
-        match flag {
-            "--use-rslora" => out.use_rslora = Some(true),
-            "--curriculum" => out.curriculum = Some(true),
-            "--no-curriculum" => out.curriculum = Some(false),
-            "--lr" => out.lr = value().and_then(|v| v.parse().ok()),
-            "--max-runtime-secs" => out.max_runtime_secs = value().and_then(|v| v.parse().ok()),
+        let bad = |problems: &mut Vec<String>| {
+            problems.push(format!("launch_argv flag {flag} has an unreadable value"))
+        };
+        match (flag, value) {
+            ("--use-rslora", None) => out.use_rslora = Some(true),
+            ("--use-rslora", Some(v)) => match v.parse() {
+                Ok(b) => out.use_rslora = Some(b),
+                Err(_) => bad(&mut problems),
+            },
+            ("--no-use-rslora", _) => out.use_rslora = Some(false),
+            ("--curriculum", _) => out.curriculum = Some(true),
+            ("--no-curriculum", _) => out.curriculum = Some(false),
+            ("--lr", Some(v)) => match v.parse() {
+                Ok(x) => out.lr = Some(x),
+                Err(_) => bad(&mut problems),
+            },
+            ("--max-runtime-secs", Some(v)) => match v.parse() {
+                Ok(x) => out.max_runtime_secs = Some(x),
+                Err(_) => bad(&mut problems),
+            },
             _ => {}
         }
         i += 1;
     }
-    out
+    (out, problems)
 }
 
 /// The base pin and frozen-baseline size of a run, from its card/manifest pin only (never the
@@ -123,27 +153,31 @@ pub fn resolve_pin_size(run_dir: &Path, root: &Path) -> Result<(String, String),
 
 struct Telemetry {
     capped: Option<bool>,
+    /// Number of `train_complete` events of any run.
+    completes: usize,
     epoch_events: u32,
     planned_optimizer_steps: Option<u64>,
 }
 
 /// Events of the run `run_id`: the last matching `train_complete`, and the `epoch_complete`
-/// events between the matching `train_start` and the next one. `None` when the file cannot
-/// be read, which is "unavailable", not agreement.
-fn read_telemetry(path: &Path, run_id: &str) -> Option<Telemetry> {
-    let text = vox_bounded_fs::read_utf8_path_capped_opt(path)?;
+/// events between the matching `train_start` and the next one. With no run id nothing matches.
+/// An unreadable file or a line that is not JSON is an error: it is missing evidence, not
+/// agreement.
+fn read_telemetry(path: &Path, run_id: Option<&str>) -> Result<Telemetry, String> {
+    let text = vox_bounded_fs::read_utf8_path_capped(path)
+        .map_err(|e| format!("telemetry.jsonl cannot be read ({e:#})"))?;
     let mut t = Telemetry {
         capped: None,
+        completes: 0,
         epoch_events: 0,
         planned_optimizer_steps: None,
     };
     let mut in_run = false;
-    for line in text.lines() {
-        let Ok(ev) = serde_json::from_str::<Value>(line) else {
-            continue;
-        };
+    for line in text.lines().filter(|l| !l.trim().is_empty()) {
+        let ev = serde_json::from_str::<Value>(line)
+            .map_err(|_| "telemetry.jsonl has a line that is not valid JSON".to_string())?;
         let payload = ev.get("payload").unwrap_or(&Value::Null);
-        let mine = str_of(payload, "run_id").as_deref() == Some(run_id);
+        let mine = run_id.is_some() && str_of(payload, "run_id").as_deref() == run_id;
         match ev.get("event").and_then(Value::as_str) {
             Some("train_start") => {
                 in_run = mine;
@@ -153,13 +187,29 @@ fn read_telemetry(path: &Path, run_id: &str) -> Option<Telemetry> {
                 }
             }
             Some("epoch_complete") if in_run => t.epoch_events += 1,
-            Some("train_complete") if mine => {
-                t.capped = payload.get("capped").and_then(Value::as_bool)
+            Some("train_complete") => {
+                t.completes += 1;
+                if mine {
+                    t.capped = payload.get("capped").and_then(Value::as_bool);
+                }
             }
             _ => {}
         }
     }
-    Some(t)
+    Ok(t)
+}
+
+/// Parse an optional file; a file that exists but is not JSON is recorded as an inconsistency.
+fn read_optional(path: &Path, bad: &mut Vec<String>) -> Option<Value> {
+    let v = read_json(path);
+    if v.is_none() && path.exists() {
+        bad.push(format!(
+            "{} exists but cannot be parsed",
+            path.file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+        ));
+    }
+    v
 }
 
 fn read_stats(dir: &Path, summary: Option<&Value>) -> StatsFacts {
@@ -186,17 +236,61 @@ pub fn read_run_facts(run_dir: &Path, root: &Path) -> Result<RunFacts, String> {
     let card = read_json(&card_path)
         .filter(Value::is_object)
         .ok_or_else(|| format!("cannot read the adapter card {}", card_path.display()))?;
-    let record = read_json(&run_dir.join("train-record.json"));
-    let summary = read_json(&run_dir.join("run_summary.json"));
-    let manifest = read_json(&run_dir.join("training_manifest.json")).unwrap_or(Value::Null);
     let mut bad: Vec<String> = Vec::new();
-
+    let record = read_optional(&run_dir.join("train-record.json"), &mut bad);
+    let summary = read_optional(&run_dir.join("run_summary.json"), &mut bad);
+    let manifest = read_json(&run_dir.join("training_manifest.json")).unwrap_or(Value::Null);
     let summary_capped = summary.as_ref().and_then(|s| s.get("capped")?.as_bool());
+
+    let run_id = summary
+        .as_ref()
+        .and_then(|s| str_of(s, "run_id"))
+        .or_else(|| str_of(&manifest, "run_id"));
+    let tele_path = run_dir.join("telemetry.jsonl");
+    let tele = if tele_path.exists() {
+        match read_telemetry(&tele_path, run_id.as_deref()) {
+            Ok(t) => Some(t),
+            Err(e) => {
+                bad.push(e);
+                None
+            }
+        }
+    } else {
+        None
+    };
+    if let Some(t) = &tele {
+        match &run_id {
+            None => bad.push(
+                "telemetry.jsonl exists but no run id could be read from run_summary.json or the manifest"
+                    .into(),
+            ),
+            Some(id) if t.completes > 0 && t.capped.is_none() => bad.push(format!(
+                "telemetry.jsonl has train_complete events but none for run {id} that says whether it was capped"
+            )),
+            Some(_) => {}
+        }
+    }
+    let tele_capped = tele.as_ref().and_then(|t| t.capped);
+    if let (Some(tc), Some(sc)) = (tele_capped, summary_capped) {
+        if tc != sc {
+            bad.push(format!(
+                "telemetry train_complete says capped is {tc} but run_summary.json says {sc}"
+            ));
+        }
+    }
+
+    // Without a train record the status is `missing` unless the summary says capped is false
+    // AND the matching telemetry train_complete independently says the run finished.
     let status = match (&record, &summary) {
-        (Some(r), _) => str_of(r, "status").unwrap_or_else(|| "missing".into()),
-        (None, Some(_)) if summary_capped == Some(true) => "capped".into(),
-        (None, Some(_)) => "trained".into(),
-        (None, None) => "missing".into(),
+        // Exact string, not trimmed: " trained" is not "trained".
+        (Some(r), _) => r
+            .get("status")
+            .and_then(Value::as_str)
+            .map_or_else(|| "missing".into(), String::from),
+        (None, Some(_)) if summary_capped == Some(false) && tele_capped == Some(false) => {
+            "trained".into()
+        }
+        _ => "missing".into(),
     };
     let record_capped = status == "capped";
     if record.is_some() && matches!(status.as_str(), "trained" | "capped") {
@@ -206,22 +300,6 @@ pub fn read_run_facts(run_dir: &Path, root: &Path) -> Result<RunFacts, String> {
                     "train-record.json says {status} but run_summary.json says capped is {sc}"
                 ));
             }
-        }
-    }
-
-    let run_id = summary
-        .as_ref()
-        .and_then(|s| str_of(s, "run_id"))
-        .or_else(|| str_of(&manifest, "run_id"));
-    let tele = run_id
-        .as_deref()
-        .and_then(|id| read_telemetry(&run_dir.join("telemetry.jsonl"), id));
-    let tele_capped = tele.as_ref().and_then(|t| t.capped);
-    if let (Some(tc), Some(sc)) = (tele_capped, summary_capped) {
-        if tc != sc {
-            bad.push(format!(
-                "telemetry train_complete says capped is {tc} but run_summary.json says {sc}"
-            ));
         }
     }
 
@@ -236,7 +314,8 @@ pub fn read_run_facts(run_dir: &Path, root: &Path) -> Result<RunFacts, String> {
                 .collect()
         })
         .unwrap_or_default();
-    let argv = parse_launch_argv(&argv);
+    let (argv, argv_problems) = parse_launch_argv_checked(&argv);
+    bad.extend(argv_problems);
     let rec = record.as_ref().unwrap_or(&Value::Null);
     let optimizer_steps = u64_of(rec, "optimizer_steps").or_else(|| {
         summary
@@ -314,9 +393,10 @@ pub fn read_run_facts(run_dir: &Path, root: &Path) -> Result<RunFacts, String> {
 /// assert a kind.
 pub fn derive_kind(facts: &RunFacts, ledger: &CellLedger) -> (Kind, String) {
     let incomplete = |why: String| (Kind::Incomplete, why);
-    if matches!(facts.status.as_str(), "missing" | "not_trained") {
+    // Allowlist: only these two exact strings can ever reach Trained or Capped.
+    if !matches!(facts.status.as_str(), "trained" | "capped") {
         return incomplete(format!(
-            "the run's train record says {}, so it is logged and does not count",
+            "the run's status is {:?}, not trained or capped, so it is logged and does not count",
             facts.status
         ));
     }
@@ -367,11 +447,29 @@ pub fn read_receipt_ref(
     spoke: &str,
 ) -> Result<ReceiptRef, String> {
     let shown = receipt.display();
-    let doc: Value = serde_json::from_str(
-        &vox_bounded_fs::read_utf8_path_capped(receipt)
-            .map_err(|e| format!("cannot read receipt {shown}: {e:#}"))?,
-    )
-    .map_err(|e| format!("receipt {shown} is not valid JSON: {e}"))?;
+    // Canonicalize first and read that exact path once: the stored name, the digest and the
+    // checked fields all come from one resolved file and one in-memory buffer.
+    let canon = receipt
+        .canonicalize()
+        .map_err(|e| format!("cannot resolve receipt {shown}: {e}"))?;
+    let canon_root = root
+        .canonicalize()
+        .map_err(|e| format!("cannot resolve workspace root {}: {e}", root.display()))?;
+    let rel = canon.strip_prefix(&canon_root).map_err(|_| {
+        format!("receipt {shown} is outside the workspace; the ledger holds only workspace-relative paths")
+    })?;
+    let mut parts = Vec::new();
+    for c in rel.components() {
+        match c {
+            Component::Normal(p) => parts.push(p.to_str().ok_or("receipt path is not UTF-8")?),
+            _ => return Err(format!("receipt {shown} has a non-plain path component")),
+        }
+    }
+    let text = vox_bounded_fs::read_utf8_path_capped(&canon)
+        .map_err(|e| format!("cannot read receipt {shown}: {e:#}"))?;
+    let blake3 = frozen_baselines::blake3_hex(text.as_bytes());
+    let doc: Value = serde_json::from_str(&text)
+        .map_err(|e| format!("receipt {shown} is not valid JSON: {e}"))?;
     let got_spoke = str_of(&doc, "spoke").unwrap_or_default();
     if got_spoke != spoke {
         return Err(format!(
@@ -393,20 +491,9 @@ pub fn read_receipt_ref(
             "receipt {shown} has verdict {verdict:?}, not pass, fail or inconclusive"
         ));
     }
-    let abs = std::path::absolute(receipt).map_err(|e| format!("{shown}: {e}"))?;
-    let rel = abs
-        .strip_prefix(std::path::absolute(root).map_err(|e| e.to_string())?)
-        .map_err(|_| format!("receipt {shown} is outside the workspace; the ledger holds only workspace-relative paths"))?;
-    let mut parts = Vec::new();
-    for c in rel.components() {
-        match c {
-            Component::Normal(p) => parts.push(p.to_str().ok_or("receipt path is not UTF-8")?),
-            _ => return Err(format!("receipt {shown} has a non-plain path component")),
-        }
-    }
     Ok(ReceiptRef {
         file: parts.join("/"),
-        blake3: frozen_baselines::file_blake3(receipt)?,
+        blake3,
         verdict,
     })
 }
