@@ -302,7 +302,7 @@ jobs:
           while IFS= read -r -d '' f; do
             cp "$f" "dist-release/$(basename "$f")"
           done < <(
-            find release-artifacts -type f ! -path '*.app/*' ! -name 'axis-checksums-*.txt' \( \
+            find release-artifacts -type f ! -path '*.app/*' \( -name 'axis-*' -o -name 'Vox*' \) ! -name 'axis-checksums-*.txt' \( \
               -name '*.tar.gz' -o \
               -name '*.zip' -o \
               -name '*.dmg' -o \
