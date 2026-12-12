@@ -79,7 +79,15 @@ Plans:
   4. The harness cells are seeded from the Phase 662 re-gate receipts. The 27B cell carries a diagnosis covering steps, alpha and seq_len; the 4B cell records the seq 1536 vs 1024 comparison. Any retrain this prompts is a ledger attempt that changes only the diagnosed cause, and the cell is abandoned after 3 diagnosed attempts or a capacity-limit diagnosis.
   5. The Axis `mens` view shows a spoke × size scorecard derived from the ledger and receipts (verdict, attempts n/3, diagnosis), with no "TRAINED + GATED" cells left from the hard-coded ladder. A Playwright stepper spec with screenshots covers it.
 
-**Plans**: TBD
+**Plans**: 7 plans
+- [ ] 663-01-PLAN.md — Tracer: pure attempt ledger in `vox_populi::mens` (types, schema, path allow-list, hash chain) plus the cap, capacity-limit and cause-change refusals, each mutation-proven (wave 1)
+- [ ] 663-02-PLAN.md — Truncated and prompt-trimmed row counters in both Candle plugins; skip-stats schema bump; `run_summary.json` carries the counts (wave 2)
+- [ ] 663-03-PLAN.md — Run-directory reader with derived entry kind, hash-bound receipt reference, post-run preflight (capped marks incomplete, truncation unknown never 0, effective LoRA scale against siblings), `post_run` in `training-preflight.json` (wave 3)
+- [ ] 663-04-PLAN.md — `vox mens attempt record|status` CLI (no kind flag, `--amend`, `--dry-run`) and the five registry and doc files (wave 4)
+- [ ] 663-05-PLAN.md — `.vox` seeding script and the five seeded harness ledgers from the v99 runs (2B counted 1/3; others capped, logged; 27B diagnosed; 4B confound recorded) (wave 5)
+- [ ] 663-06-PLAN.md — `cell_scorecard` library and Tauri `mens_cell_scorecard` reusing the shared gate reader (wave 6)
+- [ ] 663-07-PLAN.md — Axis `CellScorecard`, removal of the invented ladder data and fabricated state writes, Playwright stepper with screenshots (wave 7)
+
 **Research**:
 - Diagnosis-class rules: what evidence assigns each class.
 - Instrumentation for the 27B and 4B diagnoses: the `skip_curriculum` jump from 0 to about 239 at seq 1024 is unexplained, and `training_skip_stats.json` has no truncation counter yet.
