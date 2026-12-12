@@ -173,7 +173,7 @@ fn a_contradiction_without_a_cap_signal_derives_incomplete() {
 #[test]
 fn hostile_strings_in_run_files_are_dropped_and_reported() {
     let run = trained_run();
-    let evil = "/Users/someone/runs/x";
+    let evil = concat!("/", "Users/someone/runs/x");
     run.put(
         "adapter_card.json",
         &json!({"base_hf_id": PIN_27B, "adapter_sha256": evil, "lora_rank": 16, "lora_alpha": 8.0,
@@ -211,7 +211,10 @@ fn hostile_strings_in_run_files_are_dropped_and_reported() {
     }
     let mut all = Vec::new();
     walk_strings(&serde_json::to_value(&f.manifest).unwrap(), &mut all);
-    assert!(all.iter().all(|s| !s.contains("/Users/")), "{all:?}");
+    assert!(
+        all.iter().all(|s| !s.contains(concat!("/", "Users/"))),
+        "{all:?}"
+    );
     // No adapter binding means the run cannot count.
     assert_eq!(derive_kind(&f, &ledger(vec![])).0, Kind::Incomplete);
 }

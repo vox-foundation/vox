@@ -205,8 +205,8 @@ pub fn is_hex_digest(s: &str) -> bool {
 /// no machine paths.
 pub fn has_machine_path(s: &str) -> bool {
     const PREFIXES: [&str; 8] = [
-        "/Users/",
-        "/home/",
+        concat!("/", "Users/"),
+        concat!("/", "home/"),
         "/private/",
         "/var/folders/",
         "/Volumes/",

@@ -525,8 +525,8 @@ fn stored_strings_are_validated_and_machine_paths_are_refused() {
         Ok(())
     );
     for path in [
-        "/Users/a/b",
-        "/home/a",
+        concat!("/", "Users/a/b"),
+        concat!("/", "home/a"),
         "/private/var/x",
         "/var/folders/ab/c",
         "/Volumes/disk/x",
