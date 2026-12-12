@@ -62,3 +62,15 @@ CLI flag spelling, JSON field ordering, scorecard column layout (follow `MensTra
 - Enlarging `rust_bench` and re-gating rust adapters (carry-over; rust cells seed as `not trained under ledger`).
 - Re-running v99 adapters under the training-format prompt layout (separate eval task).
 </deferred>
+
+## Addendum after research (2026-12-11, auto-resolved; supersedes D-663-7/8 where they conflict)
+
+Research found the v99 run dirs in `/Users/brbrainerd/dev/vox/mens/runs/v99-harness-v2-*` (read-only source). Four of five seeded runs (0.8B, 4B, 9B, 27B) have `status: capped`. Only 2B is `trained`.
+
+- **D-663-12 (supersedes D-663-8).** Apply D-1 mechanically. Seed 2B as one counted `trained` attempt (1/3). Seed 0.8B, 4B, 9B, 27B as `capped` entries (0/3, logged, with their gate verdicts attached). So the 27B FAIL is recorded as a verdict on an under-trained capped run (44 optimizer steps, epoch 1 of 2), diagnosis `gate_bookkeeping`/`data` is NOT assumed; the diagnosis lists steps, alpha (rsLoRA effective scale 2.0 vs 1.0), and seq_len as candidate causes for the next attempt.
+- **D-663-13.** `diagnosis` may be null on PASS attempts. A late diagnosis is an appended `diagnosis_update` entry referencing the attempt id (append-only).
+- **D-663-14.** After a `capacity_limit` diagnosis, refuse new counted attempts only; log-only entries (regate, capped, incomplete) are still allowed.
+- **D-663-15.** Scorecard grid is the three `eval_gate` spokes by the five frozen sizes, not the legacy Qwen3 ladder. Delete all five fabricated state writes in `MensTrainingView.tsx` plus the render fallback, not only `INITIAL_LADDER`.
+- **D-663-16.** Ledger `kind` is derived from `train-record.json` / `run_summary.json` / `adapter_sha256`, never a CLI flag. Manifest snapshots (including `lr`, `use_rslora`, `curriculum`, `max_runtime_secs` parsed from `launch_argv`) are copied into the tracked ledger as a whitelist of fields; no `/Users/` paths. The manifest writer is not changed for these keys.
+- **D-663-17.** Preflight capped/truncation detection is a post-run step: optional `post_run` object in the preflight record. Truncation on old v1 stats is reported `unknown`, never `0`. Write `truncated_rows`/`prompt_trimmed_rows` into `run_summary.json` in both plugins; bump the skip-stats schema string. Raw alpha is never compared directly; compare effective scale (rsLoRA-aware) and mark the formula `unverified` where unread.
+- **D-663-18.** The 4B seq 1536 vs 1024 comparison is recorded as `confounded` (different data hash, overwritten manifest). The seeding script is a `.vox` script. Adding the CLI command updates the five registry/doc files per commit `81845855b`.
