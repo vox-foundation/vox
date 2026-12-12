@@ -236,4 +236,8 @@ pub enum PopuliMensTail {
     /// Show each adapter run's per-spoke gate state from its receipts (no GPU).
     #[command(name = "gate-status")]
     GateStatus(crate::commands::mens::eval_gate::gate_status::GateStatusArgs),
+
+    /// Record a finished training run in the per-cell attempt ledger, or print each cell's n/3 status.
+    #[command(name = "attempt")]
+    Attempt(crate::commands::mens::attempt::AttemptArgs),
 }

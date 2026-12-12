@@ -17,6 +17,7 @@
 //! Oratio speech-to-text lives at **`vox oratio`** (top-level), not under `mens`.
 //! ```
 
+pub(crate) mod attempt;
 #[cfg(feature = "gpu")]
 pub(crate) mod baseline_from_compare;
 /// Latency and throughput benchmarking for completions.

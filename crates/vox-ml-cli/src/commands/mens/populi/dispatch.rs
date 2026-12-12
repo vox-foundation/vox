@@ -12,6 +12,7 @@ use super::{
     TrainingDeploymentTargetCli,
 };
 
+use crate::commands::mens::attempt;
 use crate::commands::mens::bench_completion;
 use crate::commands::mens::eval_gate;
 use crate::commands::mens::pipeline;
@@ -950,6 +951,10 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
 
             super::mens_tail_subcommands::PopuliMensTail::GateStatus(args) => {
                 std::process::exit(eval_gate::gate_status::run(args)?);
+            }
+
+            super::mens_tail_subcommands::PopuliMensTail::Attempt(args) => {
+                std::process::exit(attempt::run(args)?);
             }
         },
     }
