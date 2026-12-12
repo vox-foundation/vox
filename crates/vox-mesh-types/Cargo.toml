@@ -8,6 +8,8 @@ repository.workspace = true
 rust-version.workspace = true
 description = "Shared types for the Vox federated GPU mesh: worker registration, dispatch, and capability negotiation."
 readme = "README.md"
+keywords = ["vox", "mesh", "gpu"]
+categories = ["development-tools"]
 
 [dependencies]
 serde = { workspace = true, features = ["derive"] }
