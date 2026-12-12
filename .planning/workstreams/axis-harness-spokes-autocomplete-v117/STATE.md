@@ -5,16 +5,16 @@ milestone_name: "Axis Harness: Honest Spoke Gates, Local-First Prediction & Any-
 current_phase: 662
 current_phase_name: Honest Relative Gate & v99 Harness Re-Gate
 status: verifying
-stopped_at: Completed 664-03-PLAN.md
-last_updated: "2026-12-12T06:58:00.000Z"
+stopped_at: Completed 664-04-PLAN.md
+last_updated: "2026-12-12T07:43:27.000Z"
 last_activity: 2026-12-11
 last_activity_desc: "662-03 done: full verdict precedence, null control and policy linter"
-state_head: 0ecbb6032ebd7590a3cb6b19d4ec11d0835cbafe
+state_head: c9c3caf4126c2a6e4fbfb05e8685f7d843e9b761
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 24
-  completed_plans: 18
+  completed_plans: 19
 ---
 
 # Project State
@@ -62,6 +62,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 664 P01 | 10h | 3 tasks | 19 files |
 | Phase 664 P02 | about 3 h | 3 tasks | 9 files |
 | Phase 664 P03 | about 70 min | 3 tasks | 9 files |
+| Phase 664 P04 | about 4 h | 3 tasks | 24 files |
 
 ## Accumulated Context
 
@@ -89,6 +90,7 @@ Recent decisions affecting current work:
 - [Phase 664]: S1 on Apple M5 Max: dedicated engine, 2 prefix-cache slots, live p95 budget 280 ms, turn-end 1388 ms (run 2 committed; run 1 had one invalid cell)
 - [Phase 664]: required_param is a soft score bonus, never a filter; the engine re-checks the predict tag on the selected spec
 - [Phase 664]: 664-03: cloud is unrepresentable without a CloudGrant (flag off, privacy not any or live_ghost deny it); the local attempt is reduced to predict-tagged loopback models; an empty endpoint key resolves through the S1 verdict (dedicated default)
+- [Phase 664]: 664-04: prediction tools are exempt from every generic capture path (canary sweep with a positive control); the engine verifies the served model on loopback before any request, a mismatch never falls through to cloud; the production gate and tier hooks stay closed until plans 06 and 07
 
 ### Pending Todos
 
@@ -114,6 +116,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-12T06:58:00.000Z
-Stopped at: Completed 664-03-PLAN.md
+Last session: 2026-12-12T07:43:27.000Z
+Stopped at: Completed 664-04-PLAN.md
 Resume file: None
