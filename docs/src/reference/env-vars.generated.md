@@ -24,7 +24,7 @@ status: current
 
 Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/config/env-vars.v1.yaml).
 
-**Total variables:** 867
+**Total variables:** 872
 
 | Variable | Owner Crate | Type | Required | Introduced | Description |
 |---|---|---|---|---|---|
@@ -100,6 +100,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_BENCHMARK_MODEL` | `vox-ml-cli` | string | No | 0.3.0 | TODO |
 | `VOX_BENCHMARK_TELEMETRY` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_BENCH_WRITE` | `vox-terminal-core` | bool | No | 0.6.0 | When set, the vox-terminal-core benchmark test overwrites contracts/reports/terminal-bench.v1.json even if it already exists. |
+| `VOX_BROKER_ADAPTIVE_JOBS` | `vox-cargo-shim` | bool | No | 0.7.0 | Set to 0/false/no/off to stop the cargo build-broker shim scaling CARGO_BUILD_JOBS down under high load. |
 | `VOX_BROWSER_ALLOWED_HOSTS` | `vox-plugin-browser` | string | No | 0.6.0 | Optional comma-separated browser navigation host allowlist; entries may be exact hosts or wildcard subdomains such as *.example.com. |
 | `VOX_BROWSER_LLM_CONTEXT_CHARS` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_BROWSER_NO_SANDBOX` | `vox-browser` | string | No | 0.3.0 | TODO |
@@ -242,6 +243,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_GUI_DRIVE_SHOW` | `vox-gui` | bool | No | 0.6.0 | Reveal the dedicated debug Axis window (hidden + no Dock icon by default). |
 | `VOX_GUI_DRIVE_STORE_ROOT` | `vox-gui` | string | No | 0.6.0 | Journey-store root for Axis Drive so chat_turn cannot write the user transcript. |
 | `VOX_GUI_DRIVE_TOKEN_PATH` | `vox-gui` | string | No | 0.6.0 | Path to the 0600 bearer token file. Do not put the token value in the environment. |
+| `VOX_GUI_PATH` | `voxup` | path | No | 0.7.0 | Internal, not an operator setting (see VOX_GUI_BIN). voxup passes the shortcut's target binary to its PowerShell child process. |
 | `VOX_GUI_PLAYWRIGHT` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_GUI_PNPM_BUILD` | `vox-cli` | string | No | 0.5.0 | Internal env var to signal pnpm build in CI. |
 | `VOX_GUI_SKIP_AUTO_MENS_SERVE` | `vox-gui` | bool | No | 0.6.0 | When set to a non-empty value other than 0, the GUI does not auto-start a local MENS inference server. |
@@ -264,6 +266,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_LEXER_MODE` | `vox-cli` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |
 | `VOX_LINE_ENDINGS_BASE` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_LINE_ENDINGS_HEAD` | `vox-secrets` | string | No | 0.3.0 | TODO |
+| `VOX_LNK_PATH` | `voxup` | path | No | 0.7.0 | Internal, not an operator setting. voxup passes the Start Menu shortcut path to its PowerShell child process. |
 | `VOX_LOCAL_ENDPOINT` | `vox-orchestrator` | string | No | 0.5.0 | Base URL for the VoxLocal (MENS) inference server (`vox mens serve`). When unset, Axis/GUI probe http://127.0.0.1:11434 then :11435 and use the first endpoint whose /health reports service=vox-ml-cli (Ollama on :11434 is ignored). Set explicitly to pin a non-default port. |
 | `VOX_LOCAL_PREFERRED_TASKS` | `vox-orchestrator` | string | No | 0.5.0 | Internal constant listing task categories preferring VoxLocal routing. Not read from the process environment. |
 | `VOX_LOCAL_PROBE_CACHE_TTL_SECS` | `vox-orchestrator` | int | No | 0.5.0 | TTL in seconds for caching VoxLocal probe results. Internal constant; not read from the process environment. |
@@ -324,6 +327,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_MENS_GATE_INNER` | `vox-cli` | string | No | 0.3.0 | TODO |
 | `VOX_MENS_GC_SEGMENTS` | `vox-plugin-mens-candle-cuda` | int | No | 0.6.0 | MENS QLoRA: gradient-checkpoint segment count when activation checkpointing is enabled. |
 | `VOX_MENS_GRADIENT_CHECKPOINTING` | `vox-ml-cli` | bool | No | 0.6.0 | MENS training: enable activation gradient checkpointing to reduce VRAM (default off for small models). |
+| `VOX_MENS_HF_STAGE_DIR` | `vox-populi` | path | No | 0.7.0 | Parent directory for MENS Hugging Face Hub upload staging; unset uses .hf-stage beside the run directory. |
 | `VOX_MENS_LANE_G_OUTPUT_DIR` | `vox-cli` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |
 | `VOX_MENS_NO_PREFIX_CACHE` | `vox-plugin-mens-candle-metal` | bool | No | 0.6.0 | Set to 1 to disable the MENS candle (Metal/CUDA) inference KV prefix cache, forcing a full prompt prefill per request. |
 | `VOX_MENS_PRESET` | `vox-cli` | string | No | 0.6.0 | MENS pipeline training preset override for mens CLI workflows. |
@@ -880,6 +884,7 @@ Machine-derived from [`contracts/config/env-vars.v1.yaml`](../../../contracts/co
 | `VOX_WORKSPACE_JOURNEY_FALLBACK_CANONICAL` | `vox-cli` | string | No | 0.3.0 | TODO |
 | `VOX_WORKSPACE_JOURNEY_STORE` | `vox-cli` | string | No | 0.3.0 | TODO |
 | `VOX_WORKSPACE_ROOT` | `vox-secrets` | string | No | 0.3.0 | TODO |
+| `VOX_WORK_DIR` | `voxup` | path | No | 0.7.0 | Internal, not an operator setting. voxup passes the shortcut's working directory to its PowerShell child process. |
 | `VOX_YOUTUBE_COMPLIANCE_AUDIT_VERIFIED` | `vox-cli` | string | No | 0.5.0 | Referenced from workspace sources; locate callsites with rg. |
 | `VOX_ZENODO_ACCESS_TOKEN` | `vox-secrets` | string | No | 0.3.0 | TODO |
 | `VOX_ZENODO_API_BASE` | `vox-secrets` | string | No | 0.3.0 | TODO |

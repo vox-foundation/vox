@@ -24,12 +24,13 @@ status: current
 
 Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/config/registry.v1.yaml).
 
-**Total knobs:** 160
+**Total knobs:** 165
 
 | Key | Environment Variable | Owner Crate | Status | Default | Description |
 |---|---|---|---|---|---|
 | `allow_main_push` | `VOX_ALLOW_MAIN_PUSH` | `vox-cli` | active | — | Emergency override that lets the pre-push hook allow a direct push to main. |
 | `bench_write` | `VOX_BENCH_WRITE` | `vox-terminal-core` | active | — | When set, the vox-terminal-core benchmark test overwrites contracts/reports/terminal-bench.v1.json even if it already exists. |
+| `broker_adaptive_jobs` | `VOX_BROKER_ADAPTIVE_JOBS` | `vox-cargo-shim` | active | `1` | Set to 0/false/no/off to stop the cargo build-broker shim scaling CARGO_BUILD_JOBS down under high load. |
 | `broker_home` | `VOX_BROKER_HOME` | `vox-cli` | active | — | Install root of the cargo build-broker shim (checked by vox doctor); defaults under the user home. |
 | `broker_max_concurrent` | `VOX_BROKER_MAX_CONCURRENT` | `vox-build-queue` | active | — | Optional machine-wide upper bound on simultaneous broker-admitted cargo builds; unset derives from the machine. |
 | `browser_allowed_hosts` | `VOX_BROWSER_ALLOWED_HOSTS` | `vox-plugin-browser` | active | — | Optional comma-separated browser navigation host allowlist (exact hosts or *.example.com wildcards). |
@@ -66,6 +67,7 @@ Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/co
 | `mens_demo_run_dir` | `VOX_MENS_DEMO_RUN_DIR` | `vox-plugin-mens-candle-metal` | declared | — | Test-only. MENS run directory for the ignored live-Metal inference gates. |
 | `mens_device` | `VOX_MENS_DEVICE` | `vox-cli` | active | `cuda` | Override training device for full-pipeline.vox (e.g. metal for a Mac run). |
 | `mens_force_train` | `VOX_MENS_FORCE_TRAIN` | `vox-ml-cli` | active | `0` | MENS GPU training proceeds even when the VRAM sizing check says the run will not fit ("1"/"true"). |
+| `mens_hf_stage_dir` | `VOX_MENS_HF_STAGE_DIR` | `vox-populi` | active | — | Parent directory for MENS Hugging Face Hub upload staging; unset uses .hf-stage beside the run directory. |
 | `mens_no_prefix_cache` | `VOX_MENS_NO_PREFIX_CACHE` | `vox-plugin-mens-candle-metal` | active | `0` | Set to "1" to disable the MENS candle (Metal/CUDA) inference KV prefix cache, forcing a full prompt prefill per request. |
 | `mens_no_weight_cache` | `VOX_MENS_NO_WEIGHT_CACHE` | `vox-plugin-mens-candle-metal` | active | — | Candle/Metal QLoRA training does not cache dequantized base weights when set (lower memory, slower steps). |
 | `mens_preset` | `VOX_MENS_PRESET` | `vox-cli` | active | `qwen_4080_16g` | Override training preset for full-pipeline.vox. |
@@ -187,4 +189,7 @@ Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/co
 | `secrets_vault_keyring_service` | `VOX_SECRETS_VAULT_KEYRING_SERVICE` | `vox-secrets` | active | `vox-secrets-vault` | OS keychain service name holding the vault master key; tests override it to avoid the real entry. |
 | `speech_test_force_backend_fail` | `VOX_TEST_FORCE_BACKEND_FAIL` | `vox-speech` | declared | — | Test-only (cfg(test)). Forces ASR backend creation to fail to exercise the fallback path. |
 | `training_capture` | `VOX_TRAINING_CAPTURE` | `vox-orchestrator-mcp` | active | `0` | Enable local training-trace capture of MCP chat turns (1/true/yes); OR'd with the training_trace_capture_enabled config flag. |
+| `voxup_shortcut_gui_path` | `VOX_GUI_PATH` | `voxup` | active | — | Internal, not an operator setting (see VOX_GUI_BIN). voxup passes the shortcut's target binary to its PowerShell child process. |
+| `voxup_shortcut_lnk_path` | `VOX_LNK_PATH` | `voxup` | active | — | Internal, not an operator setting. voxup passes the Start Menu shortcut path to its PowerShell child process. |
+| `voxup_shortcut_work_dir` | `VOX_WORK_DIR` | `voxup` | active | — | Internal, not an operator setting. voxup passes the shortcut's working directory to its PowerShell child process. |
 | `wasm_skill_fuel` | `VOX_WASM_SKILL_FUEL` | `vox-plugin-runtime-wasm` | active | `1000000000` | Fuel budget (instruction count) for WASM skill execution. |
