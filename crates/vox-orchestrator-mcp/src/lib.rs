@@ -123,6 +123,8 @@ pub mod persistence_tools;
 pub mod populi_tools;
 /// Automatic post-mutation `.vox` verification feedback (verification-driven agent loop).
 pub mod post_verification;
+/// Local-first prediction engine core: cloud gate, context scrubbing, the one outbound call.
+pub mod predict;
 /// `vox init` parity scaffold (`vox_project_init`).
 pub mod project_init_tools;
 /// Socrates questioning / clarification answer persistence (`VoxDb`).
