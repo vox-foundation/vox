@@ -520,14 +520,29 @@ jobs:
           VOX_DIST_BIN: ${{ github.workspace }}/target/dist/vox
         run: cargo test -p vox-cli --test dist_binary_e2e --locked -- --nocapture
 
+  # macOS desktop app: reuses this run's vox / mens archives as its sidecars
+  # (see gui-macos.yml for why it cannot compile them itself).
+  gui-macos:
+    name: macOS desktop app
+    needs: build
+    # A called workflow cannot hold more permissions than its caller grants; the
+    # cross-run artifact download in gui-macos.yml needs actions: read.
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/gui-macos.yml
+    secrets: inherit
+
   publish:
     name: Publish GitHub release
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # gpu-plugin-* and oratio-plugin are continue-on-error, so listing them here only makes
     # publish WAIT (so checksums.txt is generated after their zips exist) --
-    # it does not make publish depend on their success.
-    needs: [build, dist-verify, gpu-plugin-metal, gpu-plugin-cuda, oratio-plugin]
+    # it does not make publish depend on their success. gui-macos is listed the
+    # same way: the desktop app is optional, voxup falls back to a CLI-only install.
+    needs: [build, dist-verify, gpu-plugin-metal, gpu-plugin-cuda, oratio-plugin, gui-macos]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.dist-verify.result == 'success' }}
     permissions:
       contents: write
     steps:

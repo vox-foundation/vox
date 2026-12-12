@@ -40,7 +40,7 @@ Sponsor **only the education program**, not Vox Foundation as a whole.
 | Money out | Development, infrastructure | Course hosting, model credits, prizes, optional teen co-author stipends |
 | Vox / Axis role | The project itself | One optional tool among several |
 
-Vox development keeps being funded outside HCB (GitHub Sponsors, direct grants), as the companion report recommends. That keeps the Model A asset lock and the IRC § 4958 related-party concerns away from Vox IP and from NextGen Interactive LLC.
+Vox development keeps being funded outside HCB (GitHub Sponsors, direct grants), as the companion report recommends. That keeps the Model A asset lock and the IRC § 4958 related-party concerns away from Vox IP and from the founder's LLC.
 
 ## 3. Mission fit (tailwinds)
 

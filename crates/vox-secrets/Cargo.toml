@@ -8,6 +8,8 @@ repository.workspace = true
 rust-version.workspace = true
 description = "Clavis: central secret resolution and OS-keyring vault, from the Vox project."
 readme = "README.md"
+keywords = ["vox", "secrets", "keyring"]
+categories = ["authentication", "development-tools"]
 
 [features]
 default = []

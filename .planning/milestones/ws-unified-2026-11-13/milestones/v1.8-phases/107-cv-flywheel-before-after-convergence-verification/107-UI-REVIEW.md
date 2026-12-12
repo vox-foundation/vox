@@ -6,7 +6,7 @@ screenshots_captured: true
 status: verified
 ---
 
-# Phase 104–107 — 6-Pillar UI Review, Full 32-Surface CV Flywheel Pass 2 & Critical Pending Upgrades Report (`@ngi/platform-ssot`)
+# Phase 104–107 — 6-Pillar UI Review, Full 32-Surface CV Flywheel Pass 2 & Critical Pending Upgrades Report (`platform-ssot`)
 
 **Audited:** 2026-10-19
 **Baseline:** Milestone `v1.9` (`Phases 104–107`) + Dynamic `SURFACE_REGISTRY` (`32` live surfaces)
@@ -29,7 +29,7 @@ status: verified
 
 ---
 
-## 2. Dynamic 32-Surface `@ngi/platform-ssot` CV Flywheel Progression (`Baseline → Pass 1 → Pass 2`)
+## 2. Dynamic 32-Surface `platform-ssot` CV Flywheel Progression (`Baseline → Pass 1 → Pass 2`)
 
 Every registered surface in `SURFACE_REGISTRY` (`32/32`) now scores **`>= 0.9101`** (`weightedRubricScore` range `0.9101–0.9254`), with **30/32 surfaces achieving `edgeSharpness: 99.0`**, **`0` axe serious/critical violations**, **`0px` outer/scroll overflow**, **`0` unstyled native selects**, and **`0` overlapping CTAs**.
 

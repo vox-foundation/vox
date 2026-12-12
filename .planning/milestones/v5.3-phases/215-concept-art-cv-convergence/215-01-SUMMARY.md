@@ -1,7 +1,7 @@
 # Phase 215-01 Summary: Concept-Art v4.0 CV Convergence & Full Regression Verification
 
 ## Accomplishments
-- Executed the full-app `@ngi/platform-ssot` Computer Vision (CV) Flywheel across all 32 registered surfaces in `SURFACE_REGISTRY` and the 4 core workbench captures (`chat-default`, `loquela-knobs`, `chat-dock-multi`, `urbs-civilization`).
+- Executed the full-app `platform-ssot` Computer Vision (CV) Flywheel across all 32 registered surfaces in `SURFACE_REGISTRY` and the 4 core workbench captures (`chat-default`, `loquela-knobs`, `chat-dock-multi`, `urbs-civilization`).
 - Verified all Concept-Art v4.0 layout and pixel convergence gates:
   - `chat-default`: `visualAfterScore = 0.9164` (`+0.0662` vs `0.8502` baseline), `composerToolbarRowCount = 1`, `composerToolbarHeightPx = 28px` (`<= 52px`), `clippedInteractiveCount = 0`, `duplicateControlGroupCount = 0`.
   - `loquela-knobs`: `visualAfterScore = 0.9178` (`+0.0898` vs `0.8280` baseline), `composerToolbarRowCount = 1`, `composerToolbarHeightPx = 28px`, `clippedInteractiveCount = 0`, `duplicateControlGroupCount = 0`.

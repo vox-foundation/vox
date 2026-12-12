@@ -8,8 +8,8 @@ import {
   runUniversalCvFlywheelPass,
 } from './cvFlywheel';
 
-describe('cvFlywheel (@ngi/platform-ssot adapter)', () => {
-  it('exposes the pinned @ngi/platform-ssot version and SHA-256', () => {
+describe('cvFlywheel (platform-ssot adapter)', () => {
+  it('exposes the pinned platform-ssot version and SHA-256', () => {
     expect(PLATFORM_SSOT_VERSION).toBe('2026.10.19-v3.5');
     expect(PLATFORM_SSOT_SHA256).toHaveLength(64);
   });

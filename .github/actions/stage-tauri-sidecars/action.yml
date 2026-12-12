@@ -27,6 +27,14 @@ inputs:
       the files exist).
     required: false
     default: "false"
+  prebuilt-dir:
+    description: >-
+      Directory holding already-built sidecars as `<dir>/<triple>/<bin>`. When
+      set, nothing is compiled: those binaries are staged (and lipo'd for
+      universal-apple-darwin). Used by the macOS desktop job, because a fat-LTO
+      `vox` build alone takes ~2h20m-2h55m on a hosted Mac.
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -36,6 +44,7 @@ runs:
       env:
         SIDECAR_TARGET: ${{ inputs.target }}
         SIDECAR_PLACEHOLDER: ${{ inputs.placeholder }}
+        SIDECAR_PREBUILT: ${{ inputs.prebuilt-dir }}
       run: |
         set -euo pipefail
         gui=crates/vox-gui
@@ -56,7 +65,12 @@ runs:
           stage_triples=("$SIDECAR_TARGET")
         fi
 
-        if [[ "$SIDECAR_PLACEHOLDER" != true ]]; then
+        # Where a built sidecar for triple $1 lives.
+        src_dir() {
+          if [[ -n "$SIDECAR_PREBUILT" ]]; then echo "$SIDECAR_PREBUILT/$1"; else echo "target/$1/$profile"; fi
+        }
+
+        if [[ "$SIDECAR_PLACEHOLDER" != true && -z "$SIDECAR_PREBUILT" ]]; then
           # Map each sidecar binary to the workspace package that owns that bin
           # target, so no bin->package table is maintained here.
           meta=$(cargo metadata --no-deps --format-version 1)
@@ -87,9 +101,10 @@ runs:
               chmod +x "$dest"
             elif [[ "$t" == universal-apple-darwin ]]; then
               lipo -create -output "$dest" \
-                "target/aarch64-apple-darwin/$profile/$bin" "target/x86_64-apple-darwin/$profile/$bin"
+                "$(src_dir aarch64-apple-darwin)/$bin" "$(src_dir x86_64-apple-darwin)/$bin"
             else
-              cp "target/$t/$profile/$bin$ext" "$dest"
+              [[ -f "$(src_dir "$t")/$bin$ext" ]] || { echo "::error::missing sidecar $(src_dir "$t")/$bin$ext"; exit 1; }
+              cp "$(src_dir "$t")/$bin$ext" "$dest"
             fi
             echo "staged $dest"
           done

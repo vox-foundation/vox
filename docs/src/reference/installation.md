@@ -172,7 +172,7 @@ installed `vox-lsp` binary.
 | `voxup` one-liner (`https://voxlang.org/voxup`, `/voxup.ps1`) | **Implemented in-repo.** Needs a **published** (non-draft) GitHub Release that includes both the CLI archive and `axis-<tag>-<target>` desktop archive. |
 | GitHub Release archives | **Draft-only today.** CI builds CLI + GUI/axis portable archives; promotion to a public release is manual. |
 | Homebrew | **Not published yet.** Tap `vox-foundation/homebrew-vox` is filled by `.github/workflows/release-homebrew.yml` on a stable release (needs `HOMEBREW_TAP_TOKEN`); install with the fully-qualified `brew install vox-foundation/vox/vox` (a bare `vox` is a music-player cask). No Axis cask. See `Formula/README.md`. |
-| WinGet | **Not published.** Manifest template: `packaging/winget/VoxFoundation.Vox.yaml`. Requires a published MSI + submission to winget-pkgs. |
+| WinGet | **Not published.** Manifests are rendered from the published MSI by `.github/workflows/release-winget.yml` (templates in `packaging/winget/templates/`); the first submission to winget-pkgs is manual, see `packaging/winget/README.md`. |
 | APT | **Not published.** Needs a signed repo; operator notes in `packaging/apt/README.md`. A local `.deb` can be built in CI but is not an `apt-get install vox` source by itself. |
 
 Do not tell users that `brew install vox`, `winget install VoxFoundation.Vox`, or

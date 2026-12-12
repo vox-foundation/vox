@@ -21,7 +21,7 @@
 
 ---
 
-## 2. Playwright + `@ngi/platform-ssot` CV Flywheel Metrics (`Before -> After`)
+## 2. Playwright + `platform-ssot` CV Flywheel Metrics (`Before -> After`)
 
 Source ledgers:
 - Before: `crates/vox-gui/ui/artifacts/cv-flywheel/kb-research/ledger-before.json`
