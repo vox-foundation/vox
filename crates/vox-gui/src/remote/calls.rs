@@ -39,6 +39,8 @@ pub fn deadline_for_tool(tool: &str) -> std::time::Duration {
     match tool {
         "vox_chat_message" => vox_orchestrator_mcp::dispatch_timeout::CHAT_MESSAGE_CLIENT_DEADLINE,
         "vox_consensus_run" => std::time::Duration::from_secs(120),
+        // A prediction is only useful while it is fresh: the engine's own budget is shorter.
+        "vox_predict_complete" => std::time::Duration::from_secs(8),
         _ => vox_orchestrator::orch_daemon::ORCH_CLIENT_READ_DEADLINE,
     }
 }
@@ -322,6 +324,27 @@ mod tests {
         assert_eq!(
             deadline_for_tool("vox_consensus_run"),
             std::time::Duration::from_secs(120)
+        );
+    }
+
+    #[test]
+    fn predict_complete_gets_a_short_deadline_and_is_never_auto_retried() {
+        let d = deadline_for_tool("vox_predict_complete");
+        assert_eq!(d, std::time::Duration::from_secs(8));
+        assert!(d < vox_orchestrator::orch_daemon::ORCH_CLIENT_READ_DEADLINE);
+        assert!(!is_idempotent_retryable_tool("vox_predict_complete"));
+        // The other arms are unchanged.
+        assert_eq!(
+            deadline_for_tool("vox_chat_message"),
+            vox_orchestrator_mcp::dispatch_timeout::CHAT_MESSAGE_CLIENT_DEADLINE
+        );
+        assert_eq!(
+            deadline_for_tool("vox_consensus_run"),
+            std::time::Duration::from_secs(120)
+        );
+        assert_eq!(
+            deadline_for_tool("vox_predict_status"),
+            vox_orchestrator::orch_daemon::ORCH_CLIENT_READ_DEADLINE
         );
     }
 

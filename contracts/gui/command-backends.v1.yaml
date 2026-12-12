@@ -46,6 +46,7 @@ commands:
 - { module: locator, class: host, surfaces: [memory], notes: "open_locator spawns the editor / browser on the Axis host" }
 - { module: mcp, class: daemon, surfaces: [approvals, chat, dashboard, mesh, needs-you, settings, skills, tasks, vox-search] }
 - { module: memory, class: daemon, surfaces: [memory], notes: "GET /api/v2/knowledge/{corpus-counts,recall} + vox_memory_reindex; shard tiles and recent recalls stay client-side" }
+- { module: mens_cell_scorecard, class: host, surfaces: [mens], notes: "spoke x size scorecard read from the tracked attempt ledger and gate receipts (Phase 663)" }
 - { module: mens_run_reports, class: host, surfaces: [mens] }
 - { module: mens_serve, class: host, surfaces: [mens] }
 - { module: mercatus, class: host, surfaces: [mercatus] }
@@ -60,6 +61,7 @@ commands:
 - { module: orchestrator, class: host, surfaces: [console, dashboard, flow, needs-you, settings], notes: "split: streams/status = orch RPC (alerts via vox_gamify_notifications_list); config writes Vox.toml" }
 - { module: plan_panel, class: daemon, surfaces: [chat], notes: "GET /api/v2/plan/* + vox_plan_node_upsert / vox_plan_nodes_approve" }
 - { module: policy, class: host, surfaces: [policies] }
+- { module: predict, class: daemon, surfaces: [chat], notes: "vox_predict_complete / vox_predict_status / vox_predict_feedback; client newest-wins per session and kind" }
 - { module: preferences, class: shell, surfaces: [memory, settings], notes: "Axis-local gui.* preferences: remote = client-side axis-preferences.json (D1); local = loopback-only internal ops on the local daemon, errors surfaced (no client-side fallback)" }
 - { module: process_util, class: host, surfaces: [] }
 - { module: pty, class: host, surfaces: [console] }
