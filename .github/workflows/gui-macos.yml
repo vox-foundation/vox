@@ -106,11 +106,11 @@ jobs:
           target: ${{ matrix.target }}
           prebuilt-dir: sidecar-bins
 
-      # Signing is opt-in: the repo's APPLE_CERTIFICATE secret currently exists
-      # but is not a valid .p12, and handing it to tauri makes the bundle step
-      # die at `security import` AFTER the whole app compiled (seen in the
-      # first proof run, both arches). Only sign when the cert actually opens;
-      # otherwise build unsigned and say so. The secret values are never echoed.
+      # Signing is opt-in. The repo has no APPLE_* secrets today, and tauri dies
+      # at `security import` AFTER the whole app compiled when it is handed an
+      # empty/invalid certificate (seen in the first proof run, both arches).
+      # Only sign when the cert actually opens; otherwise build unsigned and say
+      # so. The secret values are never echoed.
       - name: Check Apple signing certificate
         id: sign
         shell: bash
@@ -129,16 +129,30 @@ jobs:
           echo "ok=$ok" >> "$GITHUB_OUTPUT"
           [[ "$ok" == true ]] || echo "::warning::No usable Apple signing certificate -- the macOS app in this release is UNSIGNED."
 
-      - name: Build Tauri Application
+      # Two steps, not one with conditional env: tauri treats an APPLE_CERTIFICATE
+      # that is merely DEFINED (even as an empty string, which is what an unset
+      # secret expands to) as "sign this" and dies at `security import`. So the
+      # unsigned build must not define the variables at all.
+      - name: Build Tauri Application (unsigned)
+        if: steps.sign.outputs.ok != 'true'
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          APPLE_CERTIFICATE: ${{ steps.sign.outputs.ok == 'true' && secrets.APPLE_CERTIFICATE || '' }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ steps.sign.outputs.ok == 'true' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
-          APPLE_SIGNING_IDENTITY: ${{ steps.sign.outputs.ok == 'true' && secrets.APPLE_SIGNING_IDENTITY || '' }}
-          APPLE_ID: ${{ steps.sign.outputs.ok == 'true' && secrets.APPLE_ID || '' }}
-          APPLE_PASSWORD: ${{ steps.sign.outputs.ok == 'true' && secrets.APPLE_PASSWORD || '' }}
-          APPLE_TEAM_ID: ${{ steps.sign.outputs.ok == 'true' && secrets.APPLE_TEAM_ID || '' }}
+        with:
+          projectPath: ./crates/vox-gui
+          args: --target ${{ matrix.target }}
+
+      - name: Build Tauri Application (signed)
+        if: steps.sign.outputs.ok == 'true'
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           projectPath: ./crates/vox-gui
           args: --target ${{ matrix.target }}
