@@ -360,9 +360,27 @@ fn launch_argv_gives_lr_rslora_cap_and_curriculum_only_when_present() {
     let off = parse_launch_argv(&a("train --alpha 16 --no-curriculum --lr=3e-5"));
     assert_eq!(
         (off.use_rslora, off.curriculum, off.lr),
-        (None, Some(false), Some(3e-5)),
-        "rsLoRA is not inferred from the flag's absence"
+        (Some(false), Some(false), Some(3e-5)),
+        "a trainer argv that never names --use-rslora ran without it"
     );
+    assert_eq!(
+        parse_launch_argv(&a("t --lr 1e-5")).use_rslora,
+        Some(false),
+        "a trainer flag alone marks the argv as the trainer CLI"
+    );
+    for opaque in ["", "vox status", "make --jobs 4"] {
+        assert_eq!(
+            parse_launch_argv(&a(opaque)).use_rslora,
+            None,
+            "{opaque:?} is not recognisably a trainer command"
+        );
+    }
+    let (bad, problems) = parse_launch_argv_checked(&a("train --use-rslora=maybe"));
+    assert_eq!(
+        bad.use_rslora, None,
+        "a named but unreadable flag is not read as off"
+    );
+    assert_eq!(problems.len(), 1);
     assert_eq!(
         parse_launch_argv(&a("t --use-rslora=false")).use_rslora,
         Some(false)

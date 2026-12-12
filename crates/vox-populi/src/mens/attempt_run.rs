@@ -80,10 +80,29 @@ fn split_flag(arg: &str) -> (&str, Option<&str>) {
     }
 }
 
+/// Flags only the real trainer CLI takes; with the `train` subcommand they mark an argv as a
+/// trainer command line.
+const TRAINER_FLAGS: [&str; 7] = [
+    "--lr",
+    "--alpha",
+    "--rank",
+    "--data-dir",
+    "--max-runtime-secs",
+    "--curriculum",
+    "--no-curriculum",
+];
+
+fn looks_like_trainer(argv: &[String]) -> bool {
+    argv.iter()
+        .any(|a| a == "train" || TRAINER_FLAGS.contains(&split_flag(a).0))
+}
+
 /// Read lr, rsLoRA, runtime cap and curriculum from a training command line (flag then value,
-/// or `--flag=value`). Every fact is `None` unless the argv says it explicitly: absence of
-/// `--use-rslora` does not mean rsLoRA was off, and curriculum comes from the profile when no
-/// flag is given.
+/// or `--flag=value`). Every fact is `None` unless the argv says it explicitly, with one
+/// exception: `--use-rslora` is a bare bool in the real trainer CLI, so when the argv is
+/// recognisably a trainer command (the `train` subcommand or a trainer flag) and never names
+/// the flag, rsLoRA was off (`Some(false)`). An empty or unrecognisable argv stays `None`.
+/// Curriculum comes from the profile when no flag is given.
 pub fn parse_launch_argv(argv: &[String]) -> ArgvFacts {
     parse_launch_argv_checked(argv).0
 }
@@ -94,8 +113,10 @@ pub fn parse_launch_argv_checked(argv: &[String]) -> (ArgvFacts, Vec<String>) {
     let mut out = ArgvFacts::default();
     let mut problems = Vec::new();
     let mut i = 0;
+    let mut rslora_named = false;
     while i < argv.len() {
         let (flag, inline) = split_flag(&argv[i]);
+        rslora_named |= matches!(flag, "--use-rslora" | "--no-use-rslora");
         let is_value_flag = matches!(flag, "--lr" | "--max-runtime-secs");
         let value = if !is_value_flag && !matches!(flag, "--use-rslora") {
             None
@@ -138,6 +159,9 @@ pub fn parse_launch_argv_checked(argv: &[String]) -> (ArgvFacts, Vec<String>) {
             _ => {}
         }
         i += 1;
+    }
+    if !rslora_named && looks_like_trainer(argv) {
+        out.use_rslora = Some(false);
     }
     (out, problems)
 }

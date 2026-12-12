@@ -94,6 +94,8 @@ Marker `MUTATION-MARKER` on the mutated line, count 0 before, 1 after the edit, 
 
 **5. [Rule 1 - Bug] launch_argv parsing.** A value flag (`--lr`, `--max-runtime-secs`) never consumes a following `--token`; the fact stays `None` and a sentence goes into `inconsistencies` (also for a missing or unparseable value). `use_rslora` is `Some(true)` for `--use-rslora`, `Some(v)` for `--use-rslora=<bool>`, `Some(false)` for `--no-use-rslora`, otherwise `None` (it used to default to `Some(false)` for any non-empty argv). New `parse_launch_argv_checked` returns the problems; `parse_launch_argv` keeps its signature. Commit `f64471f4d`.
 
+**8. [Owner request, applied in plan 04] rsLoRA absence is `Some(false)` for a trainer argv.** `parse_launch_argv_checked` now reads a `launch_argv` that contains the `train` subcommand or a trainer flag (`--lr`, `--alpha`, `--rank`, `--data-dir`, `--max-runtime-secs`, `--curriculum`, `--no-curriculum`) and never names `--use-rslora` or `--no-use-rslora` as `use_rslora = Some(false)`, so v99 siblings read as not-rsLoRA; an empty or unrecognisable argv, and a flag that is named but unreadable (`--use-rslora=maybe`), stay `None`. This supersedes the first owner decision below. Mutation-proven (the default dropped) by `launch_argv_gives_lr_rslora_cap_and_curriculum_only_when_present`.
+
 ### Plan-text conflicts
 
 **6. [Rule 3 - Blocking] "a card with no pin is an error" vs "leave base_pin and size None".** The plan text contradicts itself. `read_run_facts` leaves both `None` (as the interface says) and the new `resolve_pin_size(run_dir, root)` returns the named error (`missing base pin: ...`) for plan 04 to print.
@@ -102,7 +104,7 @@ Marker `MUTATION-MARKER` on the mutated line, count 0 before, 1 after the edit, 
 
 ## Owner decisions
 
-- **rsLoRA absence is now "unknown", not "off".** The real CLI flag is a bare bool, so absence in practice means off. Under finding 5 a sibling run trained without `--use-rslora` has no effective scale, so it is left out of the sibling median and a cell with only such siblings reports `scale_unverified` (which does not block `clean`). If the owner wants absence-means-off for argvs that clearly come from the real trainer CLI, that is a one-line change in `parse_launch_argv_checked`; it was not made without being asked.
+- **(Superseded by deviation 8: absence in a trainer argv now means off.) rsLoRA absence is now "unknown", not "off".** The real CLI flag is a bare bool, so absence in practice means off. Under finding 5 a sibling run trained without `--use-rslora` has no effective scale, so it is left out of the sibling median and a cell with only such siblings reports `scale_unverified` (which does not block `clean`). If the owner wants absence-means-off for argvs that clearly come from the real trainer CLI, that is a one-line change in `parse_launch_argv_checked`; it was not made without being asked.
 - **Telemetry strictness.** One malformed telemetry line (for example a final line cut by a killed process) now forces `Incomplete`. Conservative; relax only if real runs show it.
 
 ## Known Stubs
