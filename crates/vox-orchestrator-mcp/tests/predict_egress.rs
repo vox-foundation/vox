@@ -120,6 +120,7 @@ async fn local_prediction_reaches_a_loopback_server_with_three_messages() {
         registry: &registry,
         privacy: &privacy,
         deadline: Duration::from_secs(5),
+        skip_local: false,
     })
     .await
     .expect("local prediction succeeds");
@@ -170,6 +171,7 @@ async fn send_context(kind: PredictKind, context: &PredictContext) -> String {
         registry: &registry,
         privacy: &privacy,
         deadline: Duration::from_secs(5),
+        skip_local: false,
     })
     .await
     .expect("local prediction succeeds");
@@ -376,6 +378,7 @@ async fn run(
         registry,
         privacy,
         deadline: Duration::from_secs(5),
+        skip_local: false,
     })
     .await
 }
@@ -771,4 +774,168 @@ async fn with_only_a_cloud_model_registered_the_flag_alone_decides_whether_it_is
         .expect("cloud answers");
     assert_eq!(out.source, Source::Cloud);
     assert_eq!(count(&cloud).await, 1);
+}
+
+// ---- 664-04 Task 3: the served-model check, with a cloud route available -----------------------
+
+mod engine_cloud {
+    use super::*;
+    use vox_orchestrator_mcp::predict::engine::{
+        EngineDeps, GateRefusal, OwnedTurn, PredictOutcome, PredictRequest, PredictSource, Refusal,
+        TierRefusal, run as engine_run,
+    };
+    use vox_orchestrator_mcp::predict::memo::Memo;
+    use vox_orchestrator_mcp::predict::model_check::ModelCheckCache;
+    use vox_orchestrator_mcp::predict::supersede::SupersedeRegistry;
+
+    fn open_gate(_: PredictKind) -> Result<(), GateRefusal> {
+        Ok(())
+    }
+    fn live_tier(_: PredictKind) -> Result<&'static str, TierRefusal> {
+        Ok("local-live")
+    }
+    fn clock() -> u64 {
+        0
+    }
+
+    /// A local server that streams a reply and answers the models listing as given.
+    async fn local(status: u16, models_body: &str) -> MockServer {
+        let server = sse_server(&["local reply"]).await;
+        Mock::given(method("GET"))
+            .and(path("/v1/models"))
+            .respond_with(ResponseTemplate::new(status).set_body_string(models_body))
+            .mount(&server)
+            .await;
+        server
+    }
+
+    async fn engine(privacy: &PredictPrivacyCfg, registry: &ModelRegistry) -> PredictOutcome {
+        let (memo, supersede, cache) = (
+            Memo::new(),
+            SupersedeRegistry::new(),
+            ModelCheckCache::new(),
+        );
+        let deps = EngineDeps {
+            privacy,
+            registry,
+            gate: &open_gate,
+            tier: &live_tier,
+            memo: &memo,
+            supersede: &supersede,
+            model_cache: &cache,
+            clock: &clock,
+            deadline: |_| Duration::from_secs(30), // wiring under test, not timing: cold starts are slow
+        };
+        let req = PredictRequest {
+            session_id: "s".into(),
+            kind: PredictKind::NextPrompt,
+            draft: None,
+            request_id: None,
+            history: vec![OwnedTurn {
+                id: "a1".into(),
+                role: "assistant".into(),
+                content: SAFE_SENTENCE.into(),
+            }],
+        };
+        engine_run(&req, &deps).await
+    }
+
+    const PINNED_LISTING: &str = r#"{"data":[{"id":"qwen3.5-0.8b"}]}"#;
+
+    #[tokio::test]
+    #[serial]
+    async fn a_mismatch_never_falls_through_to_the_cloud() {
+        let cloud = sse_server(&["cloud reply"]).await;
+        let (_env, _key) = cloud_env(&cloud);
+        let wrong = local(200, r#"{"data":[{"id":"some-other-model"}]}"#).await;
+        let privacy = cloud_cfg(&wrong.uri(), true);
+
+        let out = engine(&privacy, &registry_with_cloud()).await;
+
+        assert_eq!(out, PredictOutcome::Refused(Refusal::ModelMismatch));
+        assert_eq!(
+            count(&cloud).await,
+            0,
+            "a mismatch fell through to the cloud"
+        );
+        let local_completions = wrong
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .filter(|r| r.url.path() == "/v1/chat/completions")
+            .count();
+        assert_eq!(local_completions, 0);
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn positive_control_an_unverified_local_endpoint_skips_to_the_granted_cloud_only() {
+        let cloud = sse_server(&["cloud reply"]).await;
+        let (_env, _key) = cloud_env(&cloud);
+        let unreadable = local(500, "boom").await;
+        let privacy = cloud_cfg(&unreadable.uri(), true);
+
+        let out = engine(&privacy, &registry_with_cloud()).await;
+
+        let PredictOutcome::Ok(p) = out else {
+            panic!("{out:?}")
+        };
+        assert_eq!(p.source, PredictSource::Cloud);
+        assert_eq!(
+            count(&cloud).await,
+            1,
+            "the one grant-checked cloud request"
+        );
+        let local_completions = unreadable
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .filter(|r| r.url.path() == "/v1/chat/completions")
+            .count();
+        assert_eq!(
+            local_completions, 0,
+            "the unverified local endpoint was used"
+        );
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn an_unverified_endpoint_with_no_grant_sends_nothing_anywhere() {
+        let cloud = sse_server(&["cloud reply"]).await;
+        let (_env, _key) = cloud_env(&cloud);
+        let unreadable = local(500, "boom").await;
+        let privacy = cloud_cfg(&unreadable.uri(), false);
+
+        let out = engine(&privacy, &registry_with_cloud()).await;
+
+        assert_eq!(out, PredictOutcome::Refused(Refusal::ModelUnverified));
+        assert_eq!(count(&cloud).await, 0);
+        let local_completions = unreadable
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .filter(|r| r.url.path() == "/v1/chat/completions")
+            .count();
+        assert_eq!(local_completions, 0);
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn control_a_confirmed_local_endpoint_answers_and_the_cloud_is_untouched() {
+        let cloud = sse_server(&["cloud reply"]).await;
+        let (_env, _key) = cloud_env(&cloud);
+        let good = local(200, PINNED_LISTING).await;
+        let privacy = cloud_cfg(&good.uri(), true);
+
+        let out = engine(&privacy, &registry_with_cloud()).await;
+
+        let PredictOutcome::Ok(p) = out else {
+            panic!("{out:?}")
+        };
+        assert_eq!(p.source, PredictSource::Local);
+        assert_eq!(count(&cloud).await, 0);
+    }
 }

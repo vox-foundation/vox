@@ -9,6 +9,7 @@ pub mod candidate;
 pub mod context;
 pub mod dispatch;
 pub mod engine;
+pub mod filter;
 pub mod memo;
 pub mod messages;
 pub mod model_check;

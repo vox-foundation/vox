@@ -22,6 +22,9 @@ pub struct DispatchRequest<'a> {
     pub privacy: &'a PredictPrivacyCfg,
     /// Per attempt: the local attempt and, when allowed, the cloud attempt each get this long.
     pub deadline: Duration,
+    /// The local endpoint is not confirmed to serve the pinned model: skip the local attempt and
+    /// go straight to the grant-checked cloud attempt.
+    pub skip_local: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,6 +46,8 @@ pub enum DispatchError {
     Route(RouteRefusal),
     /// The local attempt failed.
     Local(String),
+    /// The local attempt was skipped (`skip_local`); nothing was sent to it.
+    LocalSkipped,
     /// The attempt exceeded its deadline.
     Timeout,
     /// The local attempt failed and no grant exists for the cloud; `local` is why it failed.
@@ -60,21 +65,74 @@ enum SendFailure {
     Timeout,
 }
 
+/// Collects streamed pieces and decides when a single-line kind has its line. A newline inside a
+/// still-open reasoning block, or before any visible character, is not the end of the answer.
+#[derive(Debug)]
+pub struct LineCollector {
+    buf: String,
+    single_line: bool,
+}
+
+impl LineCollector {
+    #[must_use]
+    pub fn new(single_line: bool) -> Self {
+        Self {
+            buf: String::new(),
+            single_line,
+        }
+    }
+
+    /// Append `piece`; true when nothing more is needed (single-line kinds only).
+    pub fn push(&mut self, piece: &str) -> bool {
+        self.buf.push_str(piece);
+        if !self.single_line {
+            return false;
+        }
+        let from = match self.buf.rfind("</think>") {
+            Some(i) => i + "</think>".len(),
+            None if self.buf.contains("<think>") => return false,
+            None => 0,
+        };
+        let tail = &self.buf[from..];
+        let lead = tail.len() - tail.trim_start().len();
+        match tail[lead..].find(['\n', '\r']) {
+            Some(nl) => {
+                self.buf.truncate(from + lead + nl);
+                true
+            }
+            None => false,
+        }
+    }
+
+    #[must_use]
+    pub fn finish(self) -> String {
+        self.buf
+    }
+}
+
+/// `live_ghost` and `next_prompt` are one line; `reply_chips` keeps every line.
+fn single_line(kind: PredictKind) -> bool {
+    !matches!(kind, PredictKind::ReplyChips)
+}
+
 /// The only function in this module that touches the network.
 async fn send(
     config: LlmConfig,
     messages: Vec<LlmChatMessage>,
     deadline: Duration,
+    single_line: bool,
 ) -> Result<String, SendFailure> {
     let run = async {
         let mut stream = vox_actor_runtime::llm::llm_stream(messages, config)
             .await
             .map_err(SendFailure::Failed)?;
-        let mut out = String::new();
+        let mut lines = LineCollector::new(single_line);
         while let Some(piece) = stream.next().await {
-            out.push_str(&piece.map_err(SendFailure::Failed)?);
+            if lines.push(&piece.map_err(SendFailure::Failed)?) {
+                break; // dropping the stream closes the connection: the cancel signal
+            }
         }
-        Ok::<String, SendFailure>(out)
+        Ok::<String, SendFailure>(lines.finish())
     };
     tokio::time::timeout(deadline, run)
         .await
@@ -86,20 +144,31 @@ async fn send(
 pub async fn dispatch(req: &DispatchRequest<'_>) -> Result<Dispatched, DispatchError> {
     let messages = build_messages(req.kind, req.context, req.draft);
 
-    let local_failure = match select_local_route(req.registry, req.privacy) {
-        Err(refusal) => DispatchError::Route(refusal),
-        Ok(route) => {
-            let route = route.tuned(req.kind, req.deadline);
-            match send(route.config().clone(), messages.clone(), req.deadline).await {
-                Ok(text) => {
-                    return Ok(Dispatched {
-                        text,
-                        source: Source::Local,
-                        model_id: route.model_id().to_string(),
-                    });
+    let local_failure = if req.skip_local {
+        DispatchError::LocalSkipped
+    } else {
+        match select_local_route(req.registry, req.privacy) {
+            Err(refusal) => DispatchError::Route(refusal),
+            Ok(route) => {
+                let route = route.tuned(req.kind, req.deadline);
+                match send(
+                    route.config().clone(),
+                    messages.clone(),
+                    req.deadline,
+                    single_line(req.kind),
+                )
+                .await
+                {
+                    Ok(text) => {
+                        return Ok(Dispatched {
+                            text,
+                            source: Source::Local,
+                            model_id: route.model_id().to_string(),
+                        });
+                    }
+                    Err(SendFailure::Timeout) => DispatchError::Timeout,
+                    Err(SendFailure::Failed(e)) => DispatchError::Local(e),
                 }
-                Err(SendFailure::Timeout) => DispatchError::Timeout,
-                Err(SendFailure::Failed(e)) => DispatchError::Local(e),
             }
         }
     };
@@ -112,7 +181,14 @@ pub async fn dispatch(req: &DispatchRequest<'_>) -> Result<Dispatched, DispatchE
     let route = select_cloud_route(req.registry, grant)
         .map_err(DispatchError::Route)?
         .tuned(req.kind, req.deadline);
-    match send(route.config().clone(), messages, req.deadline).await {
+    match send(
+        route.config().clone(),
+        messages,
+        req.deadline,
+        single_line(req.kind),
+    )
+    .await
+    {
         Ok(text) => Ok(Dispatched {
             text,
             source: Source::Cloud,
@@ -120,5 +196,48 @@ pub async fn dispatch(req: &DispatchRequest<'_>) -> Result<Dispatched, DispatchE
         }),
         Err(SendFailure::Timeout) => Err(DispatchError::Timeout),
         Err(SendFailure::Failed(e)) => Err(DispatchError::Cloud(e)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn feed(single: bool, pieces: &[&str]) -> (String, Vec<bool>) {
+        let mut c = LineCollector::new(single);
+        let stops: Vec<bool> = pieces.iter().map(|p| c.push(p)).collect();
+        (c.finish(), stops)
+    }
+
+    #[test]
+    fn a_single_line_kind_stops_at_the_first_newline_and_drops_the_rest() {
+        let (text, stops) = feed(true, &["abc", "def\nxyz"]);
+        assert_eq!(text, "abcdef");
+        assert_eq!(stops, vec![false, true]);
+        assert_eq!(feed(true, &["a\r\nb"]).0, "a");
+    }
+
+    #[test]
+    fn reply_chips_keep_every_line() {
+        let (text, stops) = feed(false, &["a\nb", "\nc"]);
+        assert_eq!(text, "a\nb\nc");
+        assert_eq!(stops, vec![false, false]);
+    }
+
+    #[test]
+    fn a_newline_before_any_visible_text_or_inside_a_reasoning_block_is_not_the_end() {
+        let (text, stops) = feed(true, &["\n\nhello", " there\nmore"]);
+        assert_eq!(text, "\n\nhello there");
+        assert_eq!(stops, vec![false, true]);
+        let (text, stops) = feed(true, &["<think>\nhm\n", "</think>\n\nanswer\nrest"]);
+        assert_eq!(text, "<think>\nhm\n</think>\n\nanswer");
+        assert_eq!(stops, vec![false, true]);
+    }
+
+    #[test]
+    fn only_reply_chips_are_multi_line() {
+        assert!(single_line(PredictKind::LiveGhost));
+        assert!(single_line(PredictKind::NextPrompt));
+        assert!(!single_line(PredictKind::ReplyChips));
     }
 }

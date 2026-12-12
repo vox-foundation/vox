@@ -8,13 +8,15 @@
 use std::time::{Duration, Instant};
 
 use vox_orchestrator::models::ModelRegistry;
+use vox_populi::mens::predict_base::{PREDICT_BASE_PIN, served_model_name_of};
 
 use super::PredictKind;
 use super::context::{ContextRefusal, TurnRef, build_context, scrub_draft};
 use super::dispatch::{DispatchError, DispatchRequest, Source, dispatch};
-use super::memo::Memo;
-use super::model_check::ModelCheckCache;
-use super::route::{PredictPrivacyCfg, RouteRefusal};
+use super::filter::{filter_chips, filter_ghost, filter_next_prompt};
+use super::memo::{Memo, MemoKey};
+use super::model_check::{ModelCheck, ModelCheckCache, verify};
+use super::route::{PredictPrivacyCfg, RouteRefusal, is_loopback_base_url};
 use super::supersede::SupersedeRegistry;
 
 /// A stored turn, owned (the tool reads the history out of the orchestrator context).
@@ -144,6 +146,7 @@ fn refusal_for(err: DispatchError) -> Refusal {
         DispatchError::Route(RouteRefusal::MissingPredictTag) => Refusal::RouteMissingPredictTag,
         DispatchError::Route(_) => Refusal::RouteNoCandidate,
         DispatchError::Local(_) | DispatchError::Cloud(_) => Refusal::LocalFailed,
+        DispatchError::LocalSkipped => Refusal::ModelUnverified,
         DispatchError::Timeout => Refusal::Timeout,
         DispatchError::CloudDenied { local, .. } => refusal_for(*local),
     }
@@ -213,6 +216,14 @@ pub fn default_deadline(kind: PredictKind) -> Duration {
     }
 }
 
+/// Upper bound for the served-model check; the whole-request budget still bounds it too.
+const VERIFY_BUDGET: Duration = Duration::from_millis(500);
+
+/// The name the endpoint must list: the pinned base's served name.
+fn served_name() -> String {
+    served_model_name_of(PREDICT_BASE_PIN).expect("BUG: PREDICT_BASE_PIN is not Org/Repo@rev")
+}
+
 /// Everything the engine depends on, so tests inject their own and production passes statics.
 pub struct EngineDeps<'a> {
     pub privacy: &'a PredictPrivacyCfg,
@@ -238,20 +249,22 @@ fn turn_refs(history: &[OwnedTurn]) -> Vec<TurnRef<'_>> {
         .collect()
 }
 
-/// Wrap the model's raw text. Plan 04 task 3 replaces this with the per-kind filters.
-fn wrap(kind: PredictKind, raw: &str) -> (Option<String>, Vec<String>) {
+/// Run the kind's output filter over the model's raw text. Nothing unfiltered leaves the engine.
+fn finish(
+    kind: PredictKind,
+    raw: &str,
+    draft: Option<&str>,
+    last_turn: &str,
+) -> (Option<String>, Vec<String>) {
     match kind {
-        PredictKind::ReplyChips => (
-            None,
-            raw.lines()
-                .map(str::trim)
-                .filter(|l| !l.is_empty())
-                .take(3)
-                .map(str::to_string)
-                .collect(),
-        ),
-        _ => (Some(raw.trim().to_string()), Vec::new()),
+        PredictKind::LiveGhost => (filter_ghost(draft.unwrap_or_default(), raw), Vec::new()),
+        PredictKind::NextPrompt => (filter_next_prompt(last_turn, raw), Vec::new()),
+        PredictKind::ReplyChips => (None, filter_chips(raw)),
     }
+}
+
+fn elapsed_ms(started: Instant) -> u32 {
+    u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX)
 }
 
 async fn run_inner(
@@ -266,6 +279,38 @@ async fn run_inner(
         Err(e) => return PredictOutcome::Refused(e.into()),
     };
     let budget = (deps.deadline)(req.kind);
+    let key = MemoKey {
+        session: req.session_id.clone(),
+        kind: req.kind,
+        turn_id: context.turn_id.clone(),
+        draft: draft.clone().unwrap_or_default(),
+    };
+    let now = (deps.clock)();
+    if let Some(mut hit) = deps.memo.get(&key, now) {
+        hit.source = PredictSource::Memo;
+        hit.latency_ms = elapsed_ms(started);
+        return PredictOutcome::Ok(hit);
+    }
+    // The tier and the offline result describe the pinned base: confirm that is what answers.
+    // A mismatch never falls through to the cloud; an unreadable endpoint only skips the local try.
+    let endpoint = deps.privacy.resolved_endpoint();
+    let skip_local = if is_loopback_base_url(&endpoint) {
+        match verify(
+            &endpoint,
+            &served_name(),
+            now,
+            deps.model_cache,
+            VERIFY_BUDGET.min(budget),
+        )
+        .await
+        {
+            ModelCheck::Confirmed => false,
+            ModelCheck::Unverified => true,
+            ModelCheck::Mismatch => return PredictOutcome::Refused(Refusal::ModelMismatch),
+        }
+    } else {
+        false
+    };
     let dispatched = dispatch(&DispatchRequest {
         kind: req.kind,
         context: &context,
@@ -273,18 +318,19 @@ async fn run_inner(
         registry: deps.registry,
         privacy: deps.privacy,
         deadline: budget,
+        skip_local,
     })
     .await;
     match dispatched {
         Err(e) => PredictOutcome::Refused(refusal_for(e)),
         Ok(out) => {
-            let (text, chips) = wrap(req.kind, &out.text);
-            if text.as_deref().is_none_or(str::is_empty) && chips.is_empty() {
+            let (text, chips) = finish(req.kind, &out.text, draft.as_deref(), &context.last_turn);
+            if text.is_none() && chips.is_empty() {
                 return PredictOutcome::Empty;
             }
-            PredictOutcome::Ok(Prediction {
+            let prediction = Prediction {
                 kind: req.kind,
-                text: text.filter(|t| !t.is_empty()),
+                text,
                 chips,
                 source: match out.source {
                     Source::Local => PredictSource::Local,
@@ -292,8 +338,10 @@ async fn run_inner(
                 },
                 tier,
                 model_id: out.model_id,
-                latency_ms: u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX),
-            })
+                latency_ms: elapsed_ms(started),
+            };
+            deps.memo.put(&key, prediction.clone(), now);
+            PredictOutcome::Ok(prediction)
         }
     }
 }
@@ -365,13 +413,20 @@ mod tests {
     }
 
     #[test]
-    fn chips_keep_at_most_three_nonblank_lines_and_text_is_trimmed() {
-        let (t, c) = wrap(PredictKind::ReplyChips, "a\n\n b \nc\nd");
+    fn every_kind_runs_its_own_filter() {
+        let (t, c) = finish(PredictKind::ReplyChips, "a\n\n b \nc\nd", None, "turn");
         assert!(t.is_none());
         assert_eq!(c, vec!["a", "b", "c"]);
-        let (t, c) = wrap(PredictKind::NextPrompt, "  hi there \n");
+        let (t, c) = finish(PredictKind::NextPrompt, "  hi there \n", None, "turn");
         assert_eq!(t.as_deref(), Some("hi there"));
         assert!(c.is_empty());
+        let (t, _) = finish(
+            PredictKind::LiveGhost,
+            "let me think",
+            Some("let me "),
+            "turn",
+        );
+        assert_eq!(t.as_deref(), Some("think"));
     }
 
     #[test]
