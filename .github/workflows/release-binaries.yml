@@ -525,6 +525,11 @@ jobs:
   gui-macos:
     name: macOS desktop app
     needs: build
+    # A called workflow cannot hold more permissions than its caller grants; the
+    # cross-run artifact download in gui-macos.yml needs actions: read.
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/gui-macos.yml
     secrets: inherit
 
