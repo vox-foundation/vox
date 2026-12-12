@@ -1,0 +1,148 @@
+{
+  "schema": "vox_mens_attempt_ledger_v1",
+  "spoke": "harness",
+  "size": "27B",
+  "entries": [
+    {
+      "seq": 1,
+      "prev_blake3": "genesis",
+      "kind": "capped",
+      "run_id": "20261205T033215Z",
+      "adapter_sha256": "52059d3435c776c1132b1ccbbe64badbc9c1d748a9e6be4493fbf72d95b2b566",
+      "receipt": {
+        "file": "contracts/reports/mens/v99-regate/qwen38_27b/gate_receipt.harness.json",
+        "blake3": "960f96c339adb8f183134fd32a4d9bdb6491f7c4a318c9b67bb923d35a806446",
+        "verdict": "fail"
+      },
+      "manifest": {
+        "lora_rank": 16,
+        "lora_alpha": 8.0,
+        "use_rslora": true,
+        "lr": 0.000012,
+        "epochs": 2,
+        "seq_len": 1024,
+        "grad_accum": 8,
+        "steps": 44,
+        "max_runtime_secs": 16200,
+        "curriculum": null,
+        "corpus_hash": "e938858ab1b62305",
+        "train_data_sha256": "461cf6c2e66e562a7afe8c93a6ae8a60962c48760d6fa834130eb9578a810f06",
+        "base_revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+        "seed": 42
+      },
+      "preflight": {
+        "capped": true,
+        "run_status": "capped",
+        "complete": false,
+        "clean": false,
+        "flags": [
+          "incomplete_capped",
+          "scale_direction_disagrees",
+          "scale_effective_higher",
+          "scale_raw_alpha_lower",
+          "truncation_unknown"
+        ],
+        "details": {
+          "truncation": {
+            "state": "unknown",
+            "reason": "vox_mens_training_skip_stats_v1 has no usable truncation counters (written before they existed, or no rows were encoded)"
+          },
+          "skips": {
+            "skip_short_seq": 0,
+            "skip_curriculum": 239,
+            "skip_no_supervised_positions": 0,
+            "skip_token_id_oob": 0
+          },
+          "progress": {
+            "optimizer_steps": 44,
+            "planned_optimizer_steps": 319,
+            "epoch_complete_events": 1,
+            "epochs_configured": 2,
+            "note": "an epoch event can mark a partial epoch on a capped run"
+          },
+          "scale": {
+            "lora_rank": 16,
+            "lora_alpha": 8.0,
+            "use_rslora": true,
+            "effective_scale": 2.0,
+            "formula_status": "unverified_in_trainer",
+            "siblings": [
+              {
+                "size": "0.8B",
+                "lora_alpha": 16.0,
+                "use_rslora": false,
+                "effective_scale": 1.0
+              },
+              {
+                "size": "2B",
+                "lora_alpha": 16.0,
+                "use_rslora": false,
+                "effective_scale": 1.0
+              },
+              {
+                "size": "4B",
+                "lora_alpha": 16.0,
+                "use_rslora": false,
+                "effective_scale": 1.0
+              },
+              {
+                "size": "9B",
+                "lora_alpha": 16.0,
+                "use_rslora": false,
+                "effective_scale": 1.0
+              }
+            ],
+            "sibling_median_effective": 1.0,
+            "sibling_median_alpha": 16.0
+          }
+        }
+      },
+      "diagnosis": {
+        "class": "hyperparameters",
+        "cause_fields": [
+          "steps",
+          "max_runtime_secs",
+          "lora_alpha",
+          "use_rslora",
+          "seq_len"
+        ],
+        "summary": "The receipt is a fail on a capped run that executed 44 of 319 planned optimizer steps before the 16200 second runtime cap. Its effective LoRA scale is higher than the other sizes (alpha 8 with rsLoRA against alpha 16 without, rank 16). The causes are a candidate list, not a finding: none was isolated.",
+        "evidence": [
+          {
+            "field": "steps",
+            "status": "verified",
+            "text": "the run executed 44 of 319 planned optimizer steps and was stopped by the 16200 second runtime cap. It used gradient accumulation 8 against 4 at the other sizes, so one optimizer step covers more micro-steps."
+          },
+          {
+            "field": "lora_alpha",
+            "status": "verified",
+            "text": "raw alpha 8 is lower than the 16 of the other sizes, but rsLoRA is on only here, so the effective scale is higher (see the stored preflight scale block; the formula is not confirmed in the trainer)."
+          },
+          {
+            "field": "seq_len",
+            "status": "unverified",
+            "text": "27B, 4B and 9B all used 1024, and the 4B and 9B receipts are a pass, so length alone is unlikely to explain the fail, but it was not isolated."
+          }
+        ]
+      },
+      "observations": [
+        {
+          "field": "steps",
+          "status": "verified",
+          "text": "the run executed 44 of 319 planned optimizer steps and was stopped by the 16200 second runtime cap. It used gradient accumulation 8 against 4 at the other sizes, so one optimizer step covers more micro-steps."
+        },
+        {
+          "field": "lora_alpha",
+          "status": "verified",
+          "text": "raw alpha 8 is lower than the 16 of the other sizes, but rsLoRA is on only here, so the effective scale is higher (see the stored preflight scale block; the formula is not confirmed in the trainer)."
+        },
+        {
+          "field": "seq_len",
+          "status": "unverified",
+          "text": "27B, 4B and 9B all used 1024, and the 4B and 9B receipts are a pass, so length alone is unlikely to explain the fail, but it was not isolated."
+        }
+      ],
+      "target_seq": null
+    }
+  ]
+}

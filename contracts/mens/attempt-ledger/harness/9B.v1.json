@@ -1,0 +1,96 @@
+{
+  "schema": "vox_mens_attempt_ledger_v1",
+  "spoke": "harness",
+  "size": "9B",
+  "entries": [
+    {
+      "seq": 1,
+      "prev_blake3": "genesis",
+      "kind": "capped",
+      "run_id": "20261205T003026Z",
+      "adapter_sha256": "ab2cce08f7184a6b85a6badeb8a9b42d05d3d5ee999acba2707e596abb3b596a",
+      "receipt": {
+        "file": "contracts/reports/mens/v99-regate/qwen35_9b/gate_receipt.harness.json",
+        "blake3": "537ba58d3570b11654e39129167e7fbe8755d1baae97fa941cc04366311ad6fa",
+        "verdict": "pass"
+      },
+      "manifest": {
+        "lora_rank": 16,
+        "lora_alpha": 16.0,
+        "use_rslora": false,
+        "lr": 0.000015,
+        "epochs": 2,
+        "seq_len": 1024,
+        "grad_accum": 4,
+        "steps": 138,
+        "max_runtime_secs": 8400,
+        "curriculum": null,
+        "corpus_hash": "e938858ab1b62305",
+        "train_data_sha256": "461cf6c2e66e562a7afe8c93a6ae8a60962c48760d6fa834130eb9578a810f06",
+        "base_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+        "seed": 42
+      },
+      "preflight": {
+        "capped": true,
+        "run_status": "capped",
+        "complete": false,
+        "clean": false,
+        "flags": [
+          "incomplete_capped",
+          "truncation_unknown"
+        ],
+        "details": {
+          "truncation": {
+            "state": "unknown",
+            "reason": "vox_mens_training_skip_stats_v1 has no usable truncation counters (written before they existed, or no rows were encoded)"
+          },
+          "skips": {
+            "skip_short_seq": 0,
+            "skip_curriculum": 239,
+            "skip_no_supervised_positions": 0,
+            "skip_token_id_oob": 0
+          },
+          "progress": {
+            "optimizer_steps": 138,
+            "planned_optimizer_steps": 637,
+            "epoch_complete_events": 1,
+            "epochs_configured": 2,
+            "note": "an epoch event can mark a partial epoch on a capped run"
+          },
+          "scale": {
+            "lora_rank": 16,
+            "lora_alpha": 16.0,
+            "use_rslora": false,
+            "effective_scale": 1.0,
+            "formula_status": "unverified_in_trainer",
+            "siblings": [
+              {
+                "size": "0.8B",
+                "lora_alpha": 16.0,
+                "use_rslora": false,
+                "effective_scale": 1.0
+              },
+              {
+                "size": "2B",
+                "lora_alpha": 16.0,
+                "use_rslora": false,
+                "effective_scale": 1.0
+              },
+              {
+                "size": "4B",
+                "lora_alpha": 16.0,
+                "use_rslora": false,
+                "effective_scale": 1.0
+              }
+            ],
+            "sibling_median_effective": 1.0,
+            "sibling_median_alpha": 16.0
+          }
+        }
+      },
+      "diagnosis": null,
+      "observations": [],
+      "target_seq": null
+    }
+  ]
+}
