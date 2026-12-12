@@ -115,3 +115,5 @@ cargo build --profile dist -p vox-cli
 
 The output lands in `target/dist/vox-cli[.exe]`. Use `cargo build --release`
 for fast local dev builds (thin LTO, no symbol stripping).
+
+On Windows, install a released build through Scoop instead: see [Installing Vox with Scoop](how-to-install-with-scoop.md).

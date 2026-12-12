@@ -1,5 +1,5 @@
 /**
- * Shared-Package Computer Vision (CV) Flywheel Audit (`@ngi/platform-ssot`)
+ * Shared-Package Computer Vision (CV) Flywheel Audit (`platform-ssot`)
  *
  * Evaluates `vox-gui` Chat, Loquela Knobs, DockWorkspaceShell, and Urbs Civilization surfaces
  * using real RGBA pixel metrics (`computeRgbaFrameCvMetrics`: Sobel edge sharpness, RMS/P95-P10
@@ -216,9 +216,9 @@ function computeWeightedScore(r: VisionRubricScores): number {
   );
 }
 
-test.describe('Shared-Package CV Flywheel (@ngi/platform-ssot) — Chat, Docking & Urbs Civilization', () => {
+test.describe('Shared-Package CV Flywheel (platform-ssot) — Chat, Docking & Urbs Civilization', () => {
   test.skip(!RUN_CV_FLYWHEEL, 'set VOX_CV_FLYWHEEL=1 to run the 32-surface CV flywheel suite in CI');
-  test('captures and evaluates all 4 Chat/Dock/Urbs surfaces through @ngi/platform-ssot CV Flywheel', async ({
+  test('captures and evaluates all 4 Chat/Dock/Urbs surfaces through platform-ssot CV Flywheel', async ({
     page,
   }) => {
     test.setTimeout(300_000);
@@ -486,7 +486,7 @@ test.describe('Shared-Package CV Flywheel (@ngi/platform-ssot) — Chat, Docking
     }
   });
 
-  test('dynamically audits all 32 SURFACE_REGISTRY surfaces with unified in-page inspection & @ngi/platform-ssot CV Flywheel', async ({
+  test('dynamically audits all 32 SURFACE_REGISTRY surfaces with unified in-page inspection & platform-ssot CV Flywheel', async ({
     page,
   }) => {
     test.setTimeout(720_000);

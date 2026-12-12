@@ -6,7 +6,7 @@ screenshots_captured: true
 status: verified
 ---
 
-# Phase 98–101 — 6-Pillar UI Review & Dynamic 32-Surface CV Flywheel Audit (`@ngi/platform-ssot`)
+# Phase 98–101 — 6-Pillar UI Review & Dynamic 32-Surface CV Flywheel Audit (`platform-ssot`)
 
 **Audited:** 2026-10-19
 **Baseline:** Milestone `v1.8` (`Phases 98–101`) + Dynamic `SURFACE_REGISTRY` (`32` live surfaces)
@@ -23,7 +23,7 @@ status: verified
 | 3. Color | 2/4 | **4/4** | **BLOCKER fixed:** `CodeRabbitView.tsx` leaked hardcoded light-theme pastel pills (`#EEEDFE`, `#E1F5EE`, `#FCEBEB`, `#f1efe8`) into the dark Obsidian theme. **Serious WCAG AA contrast defects fixed:** `Console/BlockStreamView.tsx:88,161` (`text-zinc-500` -> `text-zinc-400`), `SubAgents/SubAgentTree.tsx:41` (`opacity: 0.6` -> `text-text-secondary`), and `Harness/WaveformTierStrip.tsx:24` (`role="img"` for `aria-label`). |
 | 4. Typography | 3/4 | **4/4** | Standardized `11px`/`12px` tabular monospace badges and `10px` uppercase Roman section headers (`VRBS ROMA`, `AETAS`, `SENATVS POPVLVSQVE`) across `Chat`, `Harness`, `Gamify`, `Runs`, and `SubAgents`. Fixed `RiskPopover` inherited `whitespace-nowrap` truncation. |
 | 5. Spacing | 2/4 | **4/4** | **WARNING fixed:** `PublicationsView.tsx:66` used `flex gap-3 overflow-x-auto` with `w-44 shrink-0`, causing `140px` horizontal overflow and clipping the 7th `FAILED` stage column at `1440px` (`-> xl:grid-cols-7 min-w-0`). Fixed `RunsView.tsx:188` grid row stretching (`-> content-start`) and unified `28px` (`h-7`) toolbar control heights across `Loquela` composer pills (`0px` height spread). |
-| 6. Experience Design | 3/4 | **4/4** | Unstyled native browser `<select>` dropdowns in `Chat`, `ModelsView.tsx`, and `SettingsView.tsx` broke VS Code dark chrome consistency. Added custom `Loquela` popover selectors, explicit dark select pills in `ModelsView.tsx`/`SettingsView.tsx`, and a global `@layer base` `select:not([data-unified-knob="true"])` rule in `src/index.css`. Unfroze embedded `LudusSandbox` landmark liveness (`AQVAE` & `COLOSSEVM` `6/6` lit) and unified `@ngi/platform-ssot` CV Flywheel + `auditDomQualityInPage` into CI/CD (`pnpm review:cv-flywheel`). |
+| 6. Experience Design | 3/4 | **4/4** | Unstyled native browser `<select>` dropdowns in `Chat`, `ModelsView.tsx`, and `SettingsView.tsx` broke VS Code dark chrome consistency. Added custom `Loquela` popover selectors, explicit dark select pills in `ModelsView.tsx`/`SettingsView.tsx`, and a global `@layer base` `select:not([data-unified-knob="true"])` rule in `src/index.css`. Unfroze embedded `LudusSandbox` landmark liveness (`AQVAE` & `COLOSSEVM` `6/6` lit) and unified `platform-ssot` CV Flywheel + `auditDomQualityInPage` into CI/CD (`pnpm review:cv-flywheel`). |
 
 **Overall Score:** `15/24` (Before) → **`24/24` (After Remediation)**
 
@@ -90,7 +90,7 @@ status: verified
 
 ---
 
-## Dynamic 32-Surface `@ngi/platform-ssot` CV Flywheel Scorecard (`1440×900` Chromium)
+## Dynamic 32-Surface `platform-ssot` CV Flywheel Scorecard (`1440×900` Chromium)
 
 | # | Surface (`viewKey`) | Before Score | After Score | Delta | Edge Sharpness | Contrast | Noise Floor | Overflow (Outer/Host) | Unstyled `<select>` | Contrast Leaks | CTA Overlap | Broken Icons | Axe Serious/Crit |
 |---|---------------------|--------------|-------------|-------|----------------|----------|-------------|-----------------------|---------------------|----------------|-------------|--------------|------------------|

@@ -82,7 +82,7 @@ graph {
 
 ## 4. Measured Milestone `v4.0` CV Flywheel Convergence (`Phase 215`)
 
-All 32 dynamically discovered surfaces in `SURFACE_REGISTRY` and the 4 core workbench captures converged through `@ngi/platform-ssot` (`crates/vox-gui/ui/e2e/review/cv-flywheel.spec.ts`):
+All 32 dynamically discovered surfaces in `SURFACE_REGISTRY` and the 4 core workbench captures converged through `platform-ssot` (`crates/vox-gui/ui/e2e/review/cv-flywheel.spec.ts`):
 
 | Surface / Capture | `visualBeforeScore` | `visualAfterScore` | Delta | `composerToolbarRowCount` | `composerToolbarHeightPx` | `clippedInteractiveCount` | `duplicateControlGroupCount` |
 |---|---:|---:|---:|---:|---:|---:|---:|

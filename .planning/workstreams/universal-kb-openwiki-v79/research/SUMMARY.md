@@ -19,7 +19,7 @@ Stay 100% inside the pinned Vox Rust + TypeScript workspace (`0` new `Cargo.lock
 
 - **L0 / L2 Core & Graph (`vox-kb-facets`, `vox-db-types`, `vox-repository`, `vox-project-scaffold`, `vox-graph-reader`, `vox-diagram`, `vox-config`):** Polyglot project detection, `--harness` onboarding, dynamic `KbCorpusManifest` and per-repo Graphify manifest resolution, Go/SQL/endpoint/Markdown AST/symbol extraction, Code ↔ Doc ↔ Decision edge linking, and deterministic Personalized PageRank (PPR) traversal.
 - **L3 Retrieval, Wiki & Daemon (`vox-db`, `vox-search`, `vox-doc-pipeline`, `vox-orchestrator-mcp`, `vox-actor-runtime`):** `(repository_id, corpus_tier)` partitioned `VoxDb` + Tantivy shards, `kb_heal_proposals` table, PPR + Leiden community summary legs in `execute_search_plan`, polyglot 5-layer OpenWiki generator, Tier-1 in-place auto-heal + Tier-2 `kb_rewrite_guard` / doc-lint / doctest-gated LLM diff synthesis, and MCP tools registered in `contracts/operations/catalog.v1.yaml`.
-- **L5 Surfaces (`vox-cli`, `vox-orchestrator-d`, `vox-gui`):** `vox repo {init, add, remove, switch, list, sync}`, `vox wiki {init, build, status, diff, heal}`, daemon session `active_repository_id` + single-writer reindexer, `voxTransport` Tauri bridge, and Radix `data-slot` Style Dictionary 4-theme UI converged via `@ngi/platform-ssot` + Playwright + VLM CV Flywheel.
+- **L5 Surfaces (`vox-cli`, `vox-orchestrator-d`, `vox-gui`):** `vox repo {init, add, remove, switch, list, sync}`, `vox wiki {init, build, status, diff, heal}`, daemon session `active_repository_id` + single-writer reindexer, `voxTransport` Tauri bridge, and Radix `data-slot` Style Dictionary 4-theme UI converged via `platform-ssot` + Playwright + VLM CV Flywheel.
 
 ### Expected Features
 

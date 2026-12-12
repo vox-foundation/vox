@@ -1,7 +1,7 @@
 # Roadmap: Milestone v8.1 (`scientia-kb-roman-ux-v81`) — Research & Knowledge Base Romanesque/Slate UX Overhaul, Progressive Disclosure, Click-Tax Reduction & Concept-Art CV Flywheel
 
 **Workstream:** `.planning/workstreams/scientia-kb-roman-ux-v81/`
-**Scope:** Systematically audit and overhaul all Vox Research (`research`, `scientia`, `publications`, `activity`/Discovery) and Knowledge Base (`memory`, `vox-search`/VoxGraph, `DocReader`) GUI surfaces across `Phases 477–482` (`24` requirements) to eliminate generic/Gemini-like purple-indigo-cyan-black-alpha palette leaks, unreadable micro-fonts, unframed button height spread, flat vertical card sprawl, and high click tax. Enforces the dual-mode Romanesque (`arcane`) & Slate (`void`) design contract, hierarchical progressive disclosure, zero raw emojis/dingbats, freshly generated Concept Art `v2` plates (`image-generator`), and Playwright `@ngi/platform-ssot` CV Flywheel + `/gsd-ui-review` Before/After convergence.
+**Scope:** Systematically audit and overhaul all Vox Research (`research`, `scientia`, `publications`, `activity`/Discovery) and Knowledge Base (`memory`, `vox-search`/VoxGraph, `DocReader`) GUI surfaces across `Phases 477–482` (`24` requirements) to eliminate generic/Gemini-like purple-indigo-cyan-black-alpha palette leaks, unreadable micro-fonts, unframed button height spread, flat vertical card sprawl, and high click tax. Enforces the dual-mode Romanesque (`arcane`) & Slate (`void`) design contract, hierarchical progressive disclosure, zero raw emojis/dingbats, freshly generated Concept Art `v2` plates (`image-generator`), and Playwright `platform-ssot` CV Flywheel + `/gsd-ui-review` Before/After convergence.
 
 ## Phase Checklist
 

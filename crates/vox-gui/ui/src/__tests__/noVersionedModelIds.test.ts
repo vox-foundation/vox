@@ -17,7 +17,7 @@ const RECORDED_TRACE_TESTS = new Set([
   'src/lib/platformSsot.generated.ts',
   'e2e/research-trace-panel.spec.ts',
   'e2e/models-leaderboard.spec.ts',
-  // Vendored, DO-NOT-EDIT snapshot synced from ngi.video (`sync-platform-ssot.mjs`). The GUI imports only its
+  // Vendored, DO-NOT-EDIT snapshot synced from the private platform repo (`sync-platform-ssot.mjs`). The GUI imports only its
   // CV functions and version constants (`lib/cvFlywheel.ts`), never its model list; strip pinned ids upstream.
   'src/lib/platformSsot.generated.ts',
 ]);
