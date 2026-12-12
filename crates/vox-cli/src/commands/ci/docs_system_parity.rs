@@ -146,7 +146,7 @@ pub const GATE_PROBES: &[Probe] = &[
     Probe {
         gate_id: "docs-drift-refresh",
         source_rel: ".github/workflows/docs-drift-refresh.yml",
-        needle: "audit docs --update-ledger",
+        needle: "docs-reality --update-ledger",
     },
     Probe {
         gate_id: "docs-system-parity",
