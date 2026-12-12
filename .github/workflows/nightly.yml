@@ -321,10 +321,14 @@ jobs:
         timeout-minutes: 90
         if: ${{ !cancelled() }}
 
+      # Same `!cancelled()` as the guards around them: without it an earlier guard's
+      # failure skipped these, and the next two steps then failed on a missing pnpm.
       - uses: pnpm/action-setup@v6
+        if: ${{ !cancelled() }}
         with:
           version: 11
       - uses: actions/setup-node@v7
+        if: ${{ !cancelled() }}
         with:
           node-version: 24
           package-manager-cache: false

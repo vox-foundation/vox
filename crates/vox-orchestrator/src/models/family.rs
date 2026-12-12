@@ -351,7 +351,7 @@ struct LeaderEntry {
     version: Vec<u32>,
 }
 
-/// Health-aware per-family leader index used by [`ModelRegistry::rank_pass`] and
+/// Health-aware per-family leader index used by `ModelRegistry::rank_pass` and
 /// [`ModelRegistry::is_superseded_in_registry`].
 ///
 /// Guarantees:

@@ -17,12 +17,19 @@ retries = 0
 # llvm-cov / self-hosted runners: full `generate()` on large fixtures can exceed 240s wall time.
 slow-timeout = { period = "180s", terminate-after = 3 }
 
+# The dead proxy keeps the suite hermetic, except for tests whose whole job is a real
+# fetch: the nested-cargo group (generated crates resolve deps from crates.io) and the
+# py `*_run`, ai_fixture_bundle and vox-plugin-host load tests (`uv lock` / `cargo` fetches), and
+# runtime_packages (`npx tsc` fetches typescript). Under the proxy those fail as
+# "Could not connect ... over proxy 127.0.0.1". ci-gate excludes the nested-cargo group.
 [[profile.ci.scripts]]
 platform = { host = "cfg(unix)" }
+filter = 'not (binary_id(=vox-codegen::emit_compile_harness) | (binary_id(=vox-workflow-runtime::adr021_parity) & test(/^generated_binary_/)) | (binary_id(=vox-codegen::emission_ladder_test) & (test(/_compiles_as_rust_script$/) | test(=ladder_contract_drives_each_fixture_target))) | binary_id(=vox-cli-tests::build_e2e) | binary_id(=vox-config::trybuild) | binary_id(=vox-cli-tests::workflow_runtime_no_db) | binary_id(=vox-cli-tests::runtime_packages) | binary_id(=vox-plugin-host::abi_mismatch) | binary_id(=vox-plugin-host::load_noop_code) | (binary_id(=vox-codegen::it) & test(/^ai_fixture_bundle_compiles::/)) | (binary_id(=vox-compiler::it) & test(/^py_[a-z_]+_run::/)))'
 setup = "dead_proxy_unix"
 
 [[profile.ci.scripts]]
 platform = { host = "cfg(windows)" }
+filter = 'not (binary_id(=vox-codegen::emit_compile_harness) | (binary_id(=vox-workflow-runtime::adr021_parity) & test(/^generated_binary_/)) | (binary_id(=vox-codegen::emission_ladder_test) & (test(/_compiles_as_rust_script$/) | test(=ladder_contract_drives_each_fixture_target))) | binary_id(=vox-cli-tests::build_e2e) | binary_id(=vox-config::trybuild) | binary_id(=vox-cli-tests::workflow_runtime_no_db) | binary_id(=vox-cli-tests::runtime_packages) | binary_id(=vox-plugin-host::abi_mismatch) | binary_id(=vox-plugin-host::load_noop_code) | (binary_id(=vox-codegen::it) & test(/^ai_fixture_bundle_compiles::/)) | (binary_id(=vox-compiler::it) & test(/^py_[a-z_]+_run::/)))'
 setup = "dead_proxy_win"
 
 # ── Slow-test partition ──────────────────────────────────────────────────────
@@ -56,6 +63,13 @@ filter = 'binary_id(=vox-codegen::emit_compile_harness) | (binary_id(=vox-workfl
 test-group = 'nested-cargo'
 # One cold generated-crate compile outlives the profile's 60s x 3; this lets one finish.
 slow-timeout = { period = "300s", terminate-after = 4 }
+
+# Also a cold nested compile (a whole Tauri app), so nightly queues it with the group: run
+# alongside build_e2e on a 4-core runner, each starved the other past 540s. It stays in the PR
+# gate, where nothing else in its shard compiles, so it is not part of the filter above.
+[[profile.ci.overrides]]
+filter = 'binary_id(=vox-codegen::svelte_tauri_workbench_e2e_test) & test(=tauri2_05_workbench_rust_offline_check_and_least_privilege_capabilities)'
+test-group = 'nested-cargo'
 
 # The required PR gate (ci.yml `tests` shards) runs this profile: `ci` plus a
 # quarantine of tests that fail on `main` for reasons unrelated to the PR under

@@ -428,7 +428,7 @@ impl ModelRegistry {
         registry
     }
 
-    /// Apply unexpired 24h capability overrides from [`ModelCapabilityOverrideLedgerV1`] (`INTEL-02`).
+    /// Apply unexpired 24h capability overrides from [`ModelCapabilityOverrideLedgerV1`](crate::models::capability_override::ModelCapabilityOverrideLedgerV1) (`INTEL-02`).
     pub fn apply_capability_override_ledger(
         &mut self,
         ledger: &super::super::capability_override::ModelCapabilityOverrideLedgerV1,
