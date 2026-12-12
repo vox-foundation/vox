@@ -1,4 +1,4 @@
-/** Shared-Package Computer Vision (CV) Flywheel for `vox-gui` (`@ngi/platform-ssot`). */
+/** Shared-Package Computer Vision (CV) Flywheel for `vox-gui` (`platform-ssot`). */
 
 import {
   PLATFORM_SSOT_SHA256,
@@ -432,7 +432,7 @@ export function evaluateGuiSurfaceRubric(
   return { technicalQuality, promptAdherence, anatomicalAccuracy, compositionQuality, styleConsistency };
 }
 
-/** Universal, zero-dependency Before/After Computer Vision Flywheel runner (`@ngi/platform-ssot`). */
+/** Universal, zero-dependency Before/After Computer Vision Flywheel runner (`platform-ssot`). */
 export function runUniversalCvFlywheelPass(
   input: UniversalCvFlywheelInput,
 ): UniversalCvFlywheelVerdict {

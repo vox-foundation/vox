@@ -1,7 +1,7 @@
 ---
 gsd_state_version: "1.0"
 milestone: v7.2
-current_phase_name: Multi-Pass @ngi/platform-ssot CV Flywheel Convergence & Before/After Visual Proof (AXIS-CV-FLYWHEEL-01..04)
+current_phase_name: Multi-Pass platform-ssot CV Flywheel Convergence & Before/After Visual Proof (AXIS-CV-FLYWHEEL-01..04)
 status: completed
 stopped_at: "Completed Milestone v7.2 (Phases 419–424, 24/24 requirements); converged 8/8 Playwright CV Flywheel suites on Pass 3 (33/33 surfaces, 14/14 Chat docks, 900x600..1920x1080)."
 last_updated: "2026-11-13T20:48:00.000Z"
@@ -21,14 +21,14 @@ current_phase: 424
 
 ## Current Position
 
-Phase: 424 — Multi-Pass `@ngi/platform-ssot` CV Flywheel Convergence & Before/After Visual Proof (`v7.2`, Phase `6/6`)
+Phase: 424 — Multi-Pass `platform-ssot` CV Flywheel Convergence & Before/After Visual Proof (`v7.2`, Phase `6/6`)
 Plan: Plan `424-01` complete (`AXIS-FX-01..04`..`AXIS-CV-FLYWHEEL-01..04` all verified)
 Status: Milestone `v7.2` complete (`6/6` Phases, `24/24` Requirements verified; `8/8` Playwright CV Flywheel suites green on Pass 3)
 Last activity: 2026-11-13 — Completed Milestone `v7.2` (`Phases 419–424`) with Pass-0 → Pass-1 (`5/8`) → Pass-2 (`7/8`) → Pass-3 (`8/8`) CV Flywheel convergence
 
 ## Milestone History (Recent)
 
-- ✅ **v7.2 (`Phases 419–424`, `6/6` — complete 2026-11-13):** Vox Axis 33-Surface Computer-Vision Audit, Modular Photorealistic Diegetic FX Engine (`PhotorealisticCanvasFx` + `DiegeticFxStage`, `0.97%–3.76%` live frame motion delta), Panel-Filling Telemetry Charts (`Dashboard` `20.4% → 96.3%`, `Harness` `46.2% → 99.3%`, `NeedsYou` `100%`, `CodeRabbit` `99.8%`), Small-Resolution (`900×600`..`1920×1080`) Shell/Chat/14-Dock Overhaul (`composerToolbarRowCount = 1`, `statusBarClippedSegmentCount = 0`, `sidebarTruncatedLabelCount = 0`), and 4-Pass `@ngi/platform-ssot` CV Flywheel Convergence (`33`-surface mean `0.9308`, mean VLM `0.9461`, `24/24` requirements) ([SSOT](../../../docs/src/architecture/axis-v72-visual-audit-and-fx-ssot-2026.md))
+- ✅ **v7.2 (`Phases 419–424`, `6/6` — complete 2026-11-13):** Vox Axis 33-Surface Computer-Vision Audit, Modular Photorealistic Diegetic FX Engine (`PhotorealisticCanvasFx` + `DiegeticFxStage`, `0.97%–3.76%` live frame motion delta), Panel-Filling Telemetry Charts (`Dashboard` `20.4% → 96.3%`, `Harness` `46.2% → 99.3%`, `NeedsYou` `100%`, `CodeRabbit` `99.8%`), Small-Resolution (`900×600`..`1920×1080`) Shell/Chat/14-Dock Overhaul (`composerToolbarRowCount = 1`, `statusBarClippedSegmentCount = 0`, `sidebarTruncatedLabelCount = 0`), and 4-Pass `platform-ssot` CV Flywheel Convergence (`33`-surface mean `0.9308`, mean VLM `0.9461`, `24/24` requirements) ([SSOT](../../../docs/src/architecture/axis-v72-visual-audit-and-fx-ssot-2026.md))
 
 - ✅ **v7.1 (`Phases 413–418`, `6/6` — complete 2026-11-13):** Public Release Readiness, Zero-Red Gate Convergence (`vox ci pre-push`, `vox-arch-check`, `fan-in-budget`, `secret-env-guard`, `crate-edges`, `ssot-drift`, `cross-repo-parity`), Root/Salvage Hygiene & `vox-ml-cli` CWD Fix, Hybrid 4-Repo Federation Truth Reconciliation, `toestub` (`0` non-`god_object` errors) & `vox-drift-check` (`0` warnings) Signal Restoration, Open `WINDOWS.md` Closure (`0` open) + `ignored-test-age` Enforcement (`0` violations), and `0.6.0` Release Governance Refresh (`24/24` requirements) ([Audit](v7.1-MILESTONE-AUDIT.md), [Scorecard](../contracts/reports/v71-public-readiness-scorecard.v1.json))
 

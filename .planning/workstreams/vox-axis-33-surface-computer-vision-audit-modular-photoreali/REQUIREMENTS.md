@@ -1,7 +1,7 @@
 # Requirements: Vox Milestone v7.2 (`Phases 419–424`) — Vox Axis 33-Surface Computer-Vision Audit, Modular Photorealistic Diegetic FX Engine, Panel-Filling Telemetry Charts & Small-Resolution Chat/14-Dock Overhaul
 
 **Defined:** 2026-11-13
-**Core Value (`v7.2`):** Every Vox Axis GUI route (`33/33` `SURFACE_REGISTRY` surfaces) and Chat Dock panel (`14/14` `DockWorkspaceShell` panels) renders cleanly across `900×600`..`1920×1080` with edge-to-edge panel-filling telemetry charts (`chartPanelFillRatio >= 0.84`), perspective-integrated Roman visual elements and unmistakable photorealistic canvas FX (`animationMotionDeltaPct >= 0.15`), single-row composer toolbars, zero cutoffs/overflow/emojis/backticks/brackets, and multi-pass `@ngi/platform-ssot` CV Flywheel verification (`docs/src/architecture/axis-v72-visual-audit-and-fx-ssot-2026.md`).
+**Core Value (`v7.2`):** Every Vox Axis GUI route (`33/33` `SURFACE_REGISTRY` surfaces) and Chat Dock panel (`14/14` `DockWorkspaceShell` panels) renders cleanly across `900×600`..`1920×1080` with edge-to-edge panel-filling telemetry charts (`chartPanelFillRatio >= 0.84`), perspective-integrated Roman visual elements and unmistakable photorealistic canvas FX (`animationMotionDeltaPct >= 0.15`), single-row composer toolbars, zero cutoffs/overflow/emojis/backticks/brackets, and multi-pass `platform-ssot` CV Flywheel verification (`docs/src/architecture/axis-v72-visual-audit-and-fx-ssot-2026.md`).
 
 ## v7.2 Requirements (`Phases 419–424`, `24` Requirements)
 
@@ -423,7 +423,7 @@
 - [x] **ROMA-V64-URBS-MONUMENTS-01..04** (Phase 374): Remove procedural 2D polygon building drawing from `worldRenderer.ts`; wire `LudusSandbox.tsx` to `urbs-white-gold-citadel-bg.jpg`, generated monument portraits (`monument-*.jpg`), live file/folder badges, and animated SVG golden aqueduct streams.
 - [x] **ROMA-V64-WHITE-GOLD-01..04** (Phase 375): Convert `Backdrop.tsx`, `Glass.tsx`, and `index.css` across all 32 surfaces to the Sunlit White/Cream Carrara Marble & Burnished Gold aesthetic with subtle Vitruvian architectural watermark (`carrara-page-watermark-bg.jpg`) and bottom Roman frieze (`roman-architectural-frieze-footer.jpg`).
 - [x] **ROMA-V64-TYPO-01..04** (Phase 376): Remap `--font-mono`, `--font-family-mono`, `.font-mono`, `pre`, `code`, and all SVG/Canvas font declarations to `'Palatino', 'Palatino Linotype', 'Book Antiqua', 'EB Garamond', Georgia, serif` (`tabular-nums`) and `'Cinzel', 'Palatino', Georgia, serif`.
-- [x] **ROMA-V64-VERIFY-01..04** (Phase 377): Verify all 32 `SURFACE_REGISTRY` surfaces across `1280×800`, `1440×900`, and `1920×1080` via Playwright + `@ngi/platform-ssot` CV Flywheel (`0` `axeViolations`, `0` `clippedInteractiveCount`, `0` `overlappingControlPairs`, `0` `digitalColorLeakCount`), built-in Gemini vision inspection, and zero-warning production bundle build.
+- [x] **ROMA-V64-VERIFY-01..04** (Phase 377): Verify all 32 `SURFACE_REGISTRY` surfaces across `1280×800`, `1440×900`, and `1920×1080` via Playwright + `platform-ssot` CV Flywheel (`0` `axeViolations`, `0` `clippedInteractiveCount`, `0` `overlappingControlPairs`, `0` `digitalColorLeakCount`), built-in Gemini vision inspection, and zero-warning production bundle build.
 
 | Requirement | Phase | Status |
 |---|---|---|
@@ -947,7 +947,7 @@
 ### 6. Phase 300: Comprehensive Unit Tests, Semiotic Critique Audit & Playwright CV Flywheel Score Maximization (`URBS-CV-MAX`)
 
 - [x] **URBS-CV-MAX-01**: Expand `pbrMaterials.test.ts`, `lightingAndFx.test.ts`, `hydraulicNetwork.test.ts`, and `worldRenderer.test.ts` to test rounded elbow fillets (`strokeRoundedPolyline`), sub-building ground conduit routing, and low-Laplacian PBR material synthesis (`computeRgbaFrameCvMetrics` `noiseFloor <= 6.5`).
-- [x] **URBS-CV-MAX-02**: Tune macro lighting contrast and flat-region Laplacian smoothness so `urbs-civilization` achieves **positive `noiseReductionPct`** (`noiseFloor < 5.1`) and **`visualAfterScore >= 0.942`** in the `@ngi/platform-ssot` CV Flywheel.
+- [x] **URBS-CV-MAX-02**: Tune macro lighting contrast and flat-region Laplacian smoothness so `urbs-civilization` achieves **positive `noiseReductionPct`** (`noiseFloor < 5.1`) and **`visualAfterScore >= 0.942`** in the `platform-ssot` CV Flywheel.
 - [x] **URBS-CV-MAX-03**: Verify all 32 registered GUI surfaces in `e2e/review/cv-flywheel.spec.ts` pass with `0` horizontal overflow, `0` overlapping controls, `0` unlit landmarks, and `0` serious/critical axe-core violations.
 - [x] **URBS-CV-MAX-04**: Capture the verified `v5.3` production screenshot and update the visual semiotics & architecture blueprint carousel.
 
@@ -993,7 +993,7 @@
 - [x] **URBS-SEMIOTICS-CV-01**: Replace the ungrounded screen-space straight dependency lines and giant translucent yellow arrow in `drawScreenSpaceOverlays` (`worldRenderer.ts`) with diegetic **Roman Hydraulic Sluice-Gate (`Cataracta`) & Isometric Conduit Routing** so all connection lines follow isometric street/viaduct/plumbing geometry and maintain 100% visual/action semiotic consistency.
 - [x] **URBS-SEMIOTICS-CV-02**: Add a Hydraulic/Plumbing flow legend pill or indicator in `drawScreenSpaceOverlays` / `LudusSandbox.tsx` showing the 4 shape+color conduit channels (`❯ AQUA MCP/Supply`, `◆ IGNIS Agent WIP`, `▲ CLOACA Error Fault`, `◉ VICTORIA Verified CI`) for instant developer scannability.
 - [x] **URBS-SEMIOTICS-CV-03**: Create `crates/vox-gui/ui/src/components/gamify/urbs/__tests__/hydraulicNetwork.test.ts` and expand `pbrMaterials.test.ts` and `lightingAndFx.test.ts` to verify seamless periodic sea synthesis, ground-plane illumination, `Aquaeductus`/`Fistulae`/`Cloaca Maxima` network routing, and all 4 shape+color animated activity conduits.
-- [x] **URBS-SEMIOTICS-CV-04**: Run end-to-end verification across TypeScript (`tsc --noEmit`), Vitest (`vitest run src/components/gamify`), and the Playwright `@ngi/platform-ssot` CV Flywheel (`urbs-civilization` & `chat-dock-multi`), verifying `visualAfterScore >= 0.94` and `0` regressions.
+- [x] **URBS-SEMIOTICS-CV-04**: Run end-to-end verification across TypeScript (`tsc --noEmit`), Vitest (`vitest run src/components/gamify`), and the Playwright `platform-ssot` CV Flywheel (`urbs-civilization` & `chat-dock-multi`), verifying `visualAfterScore >= 0.94` and `0` regressions.
 
 ## v5.1 Requirements (24/24 Complete Across Phases 283–288)
 

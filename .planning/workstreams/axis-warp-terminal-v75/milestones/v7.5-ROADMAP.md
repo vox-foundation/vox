@@ -1,7 +1,7 @@
 # Roadmap: Milestone v7.5 (`axis-warp-terminal-v75`) — Roman Scriptorium Warp-Class Agentic Terminal, Stateful PTY Engine, Bidirectional Chat Harness & CV Flywheel Convergence
 
 **Workstream:** `.planning/workstreams/axis-warp-terminal-v75/`
-**Scope:** Upgrade `vox-terminal-core` (`L3`), `vox-orchestrator` (`L3`), `vox-orchestrator-mcp` (`L3`), `vox-term` (`L4`), `vox-orchestrator-d` (`L5`), and `vox-gui` (`L5`: `Console`, `Chat`, `DockWorkspaceShell`, 4-profile Roman Scriptorium theme contract, and `@ngi/platform-ssot` CV Flywheel) to a zero-spam, stateful Warp-class (`95%` capability parity) agentic terminal (`Phases 441–446`, `24/24` requirements). Zero new external Rust crates in `Cargo.lock`, zero new workspace Cargo edges in `contracts/ci/crate-edges.allow.v1.json`, and 100% model-agnostic LLM routing via `vox_actor_runtime::llm`.
+**Scope:** Upgrade `vox-terminal-core` (`L3`), `vox-orchestrator` (`L3`), `vox-orchestrator-mcp` (`L3`), `vox-term` (`L4`), `vox-orchestrator-d` (`L5`), and `vox-gui` (`L5`: `Console`, `Chat`, `DockWorkspaceShell`, 4-profile Roman Scriptorium theme contract, and `platform-ssot` CV Flywheel) to a zero-spam, stateful Warp-class (`95%` capability parity) agentic terminal (`Phases 441–446`, `24/24` requirements). Zero new external Rust crates in `Cargo.lock`, zero new workspace Cargo edges in `contracts/ci/crate-edges.allow.v1.json`, and 100% model-agnostic LLM routing via `vox_actor_runtime::llm`.
 
 ## Phase Checklist
 
@@ -128,7 +128,7 @@ Plans:
 ### Phase 446: Dual-Surface Roman Scriptorium Theme Hardening & Multi-Pass 4-Theme CV Flywheel Convergence
 
 **Directory**: `.planning/workstreams/axis-warp-terminal-v75/phases/446-roman-scriptorium-theme-and-cv-flywheel/`
-**Goal**: Enforce `--font-terminal-mono` CSS containment and Dual-Surface Roman Scriptorium tokens across all 4 theme profiles (`arcane`, `slate`, `travertine`, `high-contrast`), add deterministic terminal CV metrics, and converge across multi-pass Playwright + `@ngi/platform-ssot` + VLM audits at `900×600`..`1920×1080`.
+**Goal**: Enforce `--font-terminal-mono` CSS containment and Dual-Surface Roman Scriptorium tokens across all 4 theme profiles (`arcane`, `slate`, `travertine`, `high-contrast`), add deterministic terminal CV metrics, and converge across multi-pass Playwright + `platform-ssot` + VLM audits at `900×600`..`1920×1080`.
 **Depends on**: Phase 445
 **Requirements**: TERM-ROMA-CV-01, TERM-ROMA-CV-02, TERM-ROMA-CV-03, TERM-ROMA-CV-04
 **Success Criteria** (what must be TRUE):
