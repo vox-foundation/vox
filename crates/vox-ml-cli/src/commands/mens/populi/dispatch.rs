@@ -956,6 +956,10 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
             super::mens_tail_subcommands::PopuliMensTail::Attempt(args) => {
                 std::process::exit(attempt::run(args)?);
             }
+
+            super::mens_tail_subcommands::PopuliMensTail::PredictBench(args) => {
+                crate::commands::mens::predict_bench::run(args).await
+            }
         },
     }
 }

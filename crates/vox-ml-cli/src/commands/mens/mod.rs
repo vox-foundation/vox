@@ -47,6 +47,8 @@ mod pipeline;
 /// on a stale/missing/ABI-mismatched plugin before CUDA training).
 #[cfg(feature = "gpu")]
 pub mod plugin_heal;
+/// Time to first token against a loopback serve endpoint (spike S1).
+pub mod predict_bench;
 #[cfg(feature = "gpu")]
 pub(crate) mod reasoning_compare;
 #[cfg(all(test, not(feature = "gpu"), feature = "mens-base"))]

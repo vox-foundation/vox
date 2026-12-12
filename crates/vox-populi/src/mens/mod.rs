@@ -34,6 +34,9 @@ pub mod gate_policy;
 pub mod frozen_baselines;
 
 #[cfg(feature = "mens")]
+pub mod predict_tier;
+
+#[cfg(feature = "mens")]
 pub mod gate_flag;
 
 #[cfg(feature = "mens")]

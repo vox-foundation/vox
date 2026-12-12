@@ -240,4 +240,8 @@ pub enum PopuliMensTail {
     /// Record a finished training run in the per-cell attempt ledger, or print each cell's n/3 status.
     #[command(name = "attempt")]
     Attempt(crate::commands::mens::attempt::AttemptArgs),
+
+    /// Measure time to first token against a loopback `vox mens serve` endpoint and write a receipt.
+    #[command(name = "predict-bench")]
+    PredictBench(crate::commands::mens::predict_bench::PredictBenchArgs),
 }
