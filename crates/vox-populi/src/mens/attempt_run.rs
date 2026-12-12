@@ -236,8 +236,8 @@ fn read_optional(path: &Path, bad: &mut Vec<String>) -> Option<Value> {
     v
 }
 
-fn read_stats(dir: &Path, summary: Option<&Value>) -> StatsFacts {
-    let s = read_json(&dir.join("training_skip_stats.json")).unwrap_or(Value::Null);
+fn read_stats(stats: Option<Value>, summary: Option<&Value>) -> StatsFacts {
+    let s = stats.unwrap_or(Value::Null);
     // run_summary.json carries the truncation counters too; skip stats win when both exist.
     let pick = |key: &str| u64_of(&s, key).or_else(|| summary.and_then(|v| u64_of(v, key)));
     StatsFacts {
@@ -263,7 +263,9 @@ pub fn read_run_facts(run_dir: &Path, root: &Path) -> Result<RunFacts, String> {
     let mut bad: Vec<String> = Vec::new();
     let record = read_optional(&run_dir.join("train-record.json"), &mut bad);
     let summary = read_optional(&run_dir.join("run_summary.json"), &mut bad);
-    let manifest = read_json(&run_dir.join("training_manifest.json")).unwrap_or(Value::Null);
+    let manifest =
+        read_optional(&run_dir.join("training_manifest.json"), &mut bad).unwrap_or(Value::Null);
+    let stats_doc = read_optional(&run_dir.join("training_skip_stats.json"), &mut bad);
     let summary_capped = summary.as_ref().and_then(|s| s.get("capped")?.as_bool());
 
     let run_id = summary
@@ -407,7 +409,7 @@ pub fn read_run_facts(run_dir: &Path, root: &Path) -> Result<RunFacts, String> {
         epoch_events: tele.as_ref().map(|t| t.epoch_events),
         optimizer_steps,
         planned_optimizer_steps: tele.as_ref().and_then(|t| t.planned_optimizer_steps),
-        stats: read_stats(run_dir, summary.as_ref()),
+        stats: read_stats(stats_doc, summary.as_ref()),
         manifest: snap,
         status,
     })
@@ -417,6 +419,42 @@ pub fn read_run_facts(run_dir: &Path, root: &Path) -> Result<RunFacts, String> {
 /// assert a kind.
 pub fn derive_kind(facts: &RunFacts, ledger: &CellLedger) -> (Kind, String) {
     let incomplete = |why: String| (Kind::Incomplete, why);
+    let known_adapter = |hash: &String| {
+        ledger
+            .entries
+            .iter()
+            .any(|e| e.adapter_sha256.as_ref() == Some(hash))
+    };
+    // A capped signal from any source decides the cap question: a damaged, missing or
+    // contradicting sibling file can turn a run into one that does not count, but it can never
+    // hide the cap. Capped and incomplete both log without counting.
+    if facts.capped {
+        if facts.adapter_sha256.as_ref().is_some_and(known_adapter) {
+            return (
+                Kind::Regate,
+                "this adapter is already in the ledger, so this is a re-gate: logged, not counted"
+                    .into(),
+            );
+        }
+        let steps = match (facts.optimizer_steps, facts.planned_optimizer_steps) {
+            (Some(d), Some(p)) => format!(" after {d} of {p} planned optimizer steps"),
+            _ => String::new(),
+        };
+        let flaws = if facts.consistent {
+            String::new()
+        } else {
+            format!(
+                "; its files also disagree ({}), which does not hide the cap",
+                facts.inconsistencies.join("; ")
+            )
+        };
+        return (
+            Kind::Capped,
+            format!(
+                "the run was capped by its runtime limit{steps}{flaws}, so it is logged and does not count"
+            ),
+        );
+    }
     // Allowlist: only these two exact strings can ever reach Trained or Capped.
     if !matches!(facts.status.as_str(), "trained" | "capped") {
         return incomplete(format!(
@@ -433,27 +471,11 @@ pub fn derive_kind(facts: &RunFacts, ledger: &CellLedger) -> (Kind, String) {
     let Some(hash) = &facts.adapter_sha256 else {
         return incomplete("the adapter card has no adapter_sha256, so the run is bound to no weights and does not count".into());
     };
-    if ledger
-        .entries
-        .iter()
-        .any(|e| e.adapter_sha256.as_ref() == Some(hash))
-    {
+    if known_adapter(hash) {
         return (
             Kind::Regate,
             "this adapter is already in the ledger, so this is a re-gate: logged, not counted"
                 .into(),
-        );
-    }
-    if facts.capped {
-        let steps = match (facts.optimizer_steps, facts.planned_optimizer_steps) {
-            (Some(d), Some(p)) => format!(" after {d} of {p} planned optimizer steps"),
-            _ => String::new(),
-        };
-        return (
-            Kind::Capped,
-            format!(
-                "the run was capped by its runtime limit{steps}, so it is logged and does not count"
-            ),
         );
     }
     (

@@ -128,8 +128,10 @@ fn a_not_trained_or_missing_record_derives_incomplete() {
     }
 }
 
+/// WR-05: when run files contradict each other and any one of them says capped, the cap wins
+/// (still not counted); a contradiction with no cap signal stays incomplete.
 #[test]
-fn mismatched_run_files_derive_incomplete() {
+fn mismatched_run_files_that_say_capped_derive_capped_not_trained() {
     let record_trained_summary_capped = Run::new(PIN_27B);
     record_trained_summary_capped.record("trained");
     record_trained_summary_capped.summary("r1", true);
@@ -147,8 +149,49 @@ fn mismatched_run_files_derive_incomplete() {
     ] {
         let facts = run.facts();
         assert!(!facts.consistent && !facts.inconsistencies.is_empty());
-        let (kind, _) = derive_kind(&facts, &ledger(vec![]));
-        assert_eq!(kind, Kind::Incomplete);
+        let (kind, why) = derive_kind(&facts, &ledger(vec![]));
+        assert_eq!(kind, Kind::Capped, "{why}");
+    }
+}
+
+#[test]
+fn a_contradiction_without_a_cap_signal_derives_incomplete() {
+    let run = trained_run();
+    run.put(
+        "training_manifest.json",
+        &json!({"run_id": "r1", "rank": 8, "alpha": 8.0}),
+    );
+    let f = run.facts();
+    assert!(!f.capped && !f.consistent);
+    assert_eq!(derive_kind(&f, &ledger(vec![])).0, Kind::Incomplete);
+}
+
+/// WR-05: an unparsable optional file is an inconsistency, whichever file it is, and never
+/// hides a capped signal read from another one.
+#[test]
+fn an_unparsable_manifest_or_stats_file_is_an_inconsistency() {
+    for (file, run) in [
+        ("training_manifest.json", trained_run()),
+        ("training_skip_stats.json", trained_run()),
+        ("run_summary.json", trained_run()),
+    ] {
+        assert!(run.facts().consistent, "{file}: control run is consistent");
+        std::fs::write(run.0.path().join(file), "{not json").unwrap();
+        let f = run.facts();
+        assert!(!f.consistent, "{file}");
+        assert!(f.inconsistencies.iter().any(|i| i.contains(file)), "{file}");
+        assert_eq!(
+            derive_kind(&f, &ledger(vec![])).0,
+            Kind::Incomplete,
+            "{file}"
+        );
+    }
+    for file in ["training_manifest.json", "training_skip_stats.json"] {
+        let run = capped_run();
+        std::fs::write(run.0.path().join(file), "{not json").unwrap();
+        let f = run.facts();
+        assert!(!f.consistent && f.capped, "{file}");
+        assert_eq!(derive_kind(&f, &ledger(vec![])).0, Kind::Capped, "{file}");
     }
 }
 
@@ -229,7 +272,10 @@ fn unreadable_or_oversized_telemetry_is_unavailable_not_agreement() {
     assert_eq!(f.epoch_events, None);
     assert_eq!(f.planned_optimizer_steps, None);
     assert!(!f.consistent, "missing evidence is not agreement");
-    assert_eq!(derive_kind(&f, &ledger(vec![])).0, Kind::Incomplete);
+    // The cap is still read from the record and the summary: damaged telemetry cannot hide it.
+    let (kind, why) = derive_kind(&f, &ledger(vec![]));
+    assert_eq!(kind, Kind::Capped, "{why}");
+    assert!(why.contains("does not hide the cap"), "{why}");
 }
 
 #[test]
@@ -263,10 +309,10 @@ fn a_summary_alone_never_makes_a_trained_run() {
     bare.summary("r1", false);
     assert_eq!(bare.facts().status, "missing");
     assert_eq!(derive_kind(&bare.facts(), &ledger).0, Kind::Incomplete);
-    // A summary that says capped is not enough for a capped kind either.
+    // A summary that says capped is logged as capped (never counted, never trained).
     let capped = Run::new(PIN_27B);
     capped.summary("r1", true);
-    assert_eq!(derive_kind(&capped.facts(), &ledger).0, Kind::Incomplete);
+    assert_eq!(derive_kind(&capped.facts(), &ledger).0, Kind::Capped);
     // Capped false plus the matching telemetry saying the run completed is a positive marker.
     let marked = Run::new(PIN_27B);
     marked.summary("r1", false);
