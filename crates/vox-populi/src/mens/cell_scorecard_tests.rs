@@ -43,8 +43,18 @@ fn stage(ws: &tempfile::TempDir, name: &str, receipt_verdict: &str, stored: &str
     }
 }
 
+/// The adapter every staged receipt directory names (they all copy the real 4B card).
+fn card_hash() -> String {
+    let text = std::fs::read_to_string(real().join(ADAPTER_4B).join("adapter_card.json")).unwrap();
+    let card: serde_json::Value = serde_json::from_str(&text).unwrap();
+    card["adapter_sha256"].as_str().unwrap().to_string()
+}
+
 fn with_receipt(kind: Kind, receipt: Option<ReceiptRef>) -> Entry {
     let mut e = entry(kind);
+    if receipt.is_some() {
+        e.adapter_sha256 = Some(card_hash());
+    }
     e.receipt = receipt;
     // A counted attempt only exists with a finished run's preflight.
     if kind == Kind::Trained {
@@ -341,36 +351,19 @@ fn ended_and_exhausted_are_reported() {
 #[test]
 fn a_pass_is_plain_only_when_a_counted_run_produced_the_adapter() {
     let ws = workspace();
-    let sha = |n: u8| Some(format!("{n:064x}"));
     let entries = |size: &str, es: Vec<Entry>| {
         for e in es {
             append(ws.path(), "harness", size, e).unwrap();
         }
     };
     let rec = |name: &str| stage(&ws, name, "pass", "pass");
-    let mk = |kind, name: &str, hash| {
-        let mut e = with_receipt(kind, Some(rec(name)));
-        e.adapter_sha256 = hash;
-        e
-    };
-    entries("0.8B", vec![mk(Kind::Capped, "c1", sha(1))]);
-    entries("2B", vec![mk(Kind::Incomplete, "i1", sha(2))]);
+    let mk = |kind, name: &str| with_receipt(kind, Some(rec(name)));
+    entries("0.8B", vec![mk(Kind::Capped, "c1")]);
+    entries("2B", vec![mk(Kind::Incomplete, "i1")]);
     // A re-gate inherits the run that first recorded the adapter.
-    entries(
-        "4B",
-        vec![
-            mk(Kind::Capped, "c2", sha(3)),
-            mk(Kind::Regate, "c2b", sha(3)),
-        ],
-    );
-    entries(
-        "9B",
-        vec![
-            mk(Kind::Trained, "t1", sha(4)),
-            mk(Kind::Regate, "t1b", sha(4)),
-        ],
-    );
-    entries("27B", vec![mk(Kind::Regate, "r1", None)]);
+    entries("4B", vec![mk(Kind::Capped, "c2"), mk(Kind::Regate, "c2b")]);
+    entries("9B", vec![mk(Kind::Trained, "t1"), mk(Kind::Regate, "t1b")]);
+    entries("27B", vec![mk(Kind::Regate, "r1")]);
     let sc = card(&ws);
     let p = |size: &str| row(&sc, "harness", size).provisional.clone();
     assert_eq!(p("0.8B").as_deref(), Some("capped"));
@@ -381,6 +374,58 @@ fn a_pass_is_plain_only_when_a_counted_run_produced_the_adapter() {
     for size in ["0.8B", "2B", "4B", "9B", "27B"] {
         assert_eq!(row(&sc, "harness", size).verdict, "passed", "{size}");
     }
+}
+
+/// WR-07: a receipt only speaks for the cell whose spoke judged it and whose adapter it names.
+#[test]
+fn a_receipt_of_another_spoke_or_adapter_is_unknown() {
+    let ws = workspace();
+    // A harness-judged receipt filed under the rust cell.
+    let rec = stage(&ws, "a", "pass", "pass");
+    append(
+        ws.path(),
+        "rust",
+        "2B",
+        with_receipt(Kind::Capped, Some(rec)),
+    )
+    .unwrap();
+    // The right spoke, but the entry recorded a different adapter.
+    let rec = stage(&ws, "b", "pass", "pass");
+    let mut other = with_receipt(Kind::Capped, Some(rec));
+    other.adapter_sha256 = Some("0".repeat(64));
+    append(ws.path(), "harness", "4B", other).unwrap();
+    // The right spoke, but the entry recorded no adapter at all.
+    let rec = stage(&ws, "c", "pass", "pass");
+    let mut none = with_receipt(Kind::Capped, Some(rec));
+    none.adapter_sha256 = None;
+    append(ws.path(), "harness", "9B", none).unwrap();
+    // Control: a matching receipt still reads its gate state.
+    let rec = stage(&ws, "d", "pass", "pass");
+    append(
+        ws.path(),
+        "harness",
+        "27B",
+        with_receipt(Kind::Capped, Some(rec)),
+    )
+    .unwrap();
+
+    let sc = card(&ws);
+    let wrong_spoke = row(&sc, "rust", "2B");
+    assert_eq!(wrong_spoke.verdict, "unknown");
+    assert!(
+        wrong_spoke
+            .reason
+            .as_deref()
+            .unwrap()
+            .contains("not for rust")
+    );
+    for size in ["4B", "9B"] {
+        let r = row(&sc, "harness", size);
+        assert_eq!(r.verdict, "unknown", "{size}");
+        assert!(r.reason.as_deref().unwrap().contains("adapter"), "{size}");
+        assert!(r.gate_flag.is_none() && r.provisional.is_none(), "{size}");
+    }
+    assert_eq!(row(&sc, "harness", "27B").verdict, "passed");
 }
 
 #[test]

@@ -184,7 +184,7 @@ fn build_row(ledger_root: &Path, gate_root: &Path, spoke: &str, size: &str) -> C
     let (verdict, reason, flag) = if cell.entries.is_empty() {
         ("not_trained".to_string(), None, None)
     } else {
-        verdict_of(&cell, ledger_root, gate_root)
+        verdict_of(&cell, spoke, ledger_root, gate_root)
     };
     let s = cell_summary(&cell);
     let provisional = if verdict == "passed" {
@@ -221,9 +221,23 @@ fn unknown_verdict(reason: &str) -> Verdict {
     ("unknown".into(), Some(reason.into()), None)
 }
 
+/// The `adapter_sha256` of the adapter card next to a receipt, if it has a readable one.
+fn card_adapter_sha256(dir: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(dir.join("adapter_card.json")).ok()?;
+    let card: serde_json::Value = serde_json::from_str(&text).ok()?;
+    card.get("adapter_sha256")?.as_str().map(str::to_string)
+}
+
 /// The verdict of a cell that has entries. The receipt's stored verdict is deliberately unread.
-fn verdict_of(cell: &CellLedger, ledger_root: &Path, gate_root: &Path) -> Verdict {
-    let Some(receipt) = cell_summary(cell).latest_receipt else {
+/// The receipt must belong to this cell: the gate that judged it must be this spoke's, and the
+/// adapter card next to it must name the adapter the ledger entry recorded.
+fn verdict_of(cell: &CellLedger, spoke: &str, ledger_root: &Path, gate_root: &Path) -> Verdict {
+    let Some((latest, receipt)) = cell
+        .entries
+        .iter()
+        .rev()
+        .find_map(|e| e.receipt.as_ref().map(|r| (e, r)))
+    else {
         return (
             "no_receipt".into(),
             Some("the ledger has entries but none names a gate receipt".into()),
@@ -249,6 +263,20 @@ fn verdict_of(cell: &CellLedger, ledger_root: &Path, gate_root: &Path) -> Verdic
         return unknown_verdict("the receipt has no directory");
     };
     let flag = gate_flag(dir, Some(gate_root));
+    if flag.spoke.as_deref() != Some(spoke) {
+        return unknown_verdict(&format!(
+            "the receipt was judged for {}, not for {spoke}",
+            flag.spoke.as_deref().unwrap_or("no spoke")
+        ));
+    }
+    match (latest.adapter_sha256.as_deref(), card_adapter_sha256(dir)) {
+        (Some(want), Some(got)) if want == got => {}
+        _ => {
+            return unknown_verdict(
+                "the adapter card next to the receipt does not name the adapter the ledger recorded",
+            );
+        }
+    }
     (flag.state.clone(), None, Some(flag))
 }
 
