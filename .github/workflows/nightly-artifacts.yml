@@ -82,6 +82,11 @@ jobs:
     timeout-minutes: 180  # clamped to slow-lane cap (workflow_policy_guard); was 240
     env:
       CARGO_PROFILE_DEV_DEBUG: "0"
+      # Fat LTO + 1 codegen unit took 2h19m (arm64) to 2h53m (x86_64) on hosted Macs, so
+      # nightlies kept hitting the 180 min cap. Nightlies are test builds, not ship
+      # artifacts: thin LTO + parallel codegen. Release builds keep the full profile.dist.
+      CARGO_PROFILE_DIST_LTO: thin
+      CARGO_PROFILE_DIST_CODEGEN_UNITS: "16"
     strategy:
       fail-fast: false
       matrix:
