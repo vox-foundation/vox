@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "generated_by": "docs-astro/scripts/encode-axis-tour.mjs",
-  "captured_at": "2026-12-10T23:59:51.627Z",
+  "captured_at": "2026-12-12T08:20:02.719Z",
   "surface_registry_total": 33,
   "vuv_self_hosted_surfaces": [
     "gsd",
@@ -41,7 +41,7 @@
     "discovery",
     "scientia"
   ],
-  "gui_source_blake3": "9ee2e70738cbdba15ae4ed780a450ada4bed6fa7de8f41dafc80ea8bd2e9f8f1",
+  "gui_source_blake3": "87111e986fbbc7927b9d40aff5d0c43d037fb3554760e66a0e4088881d01a13d",
   "gui_source_file_count": 1004,
   "assets": {
     "docs/src/assets/axis/axis_hero_tour.webp": {
@@ -479,16 +479,16 @@
       "blake3": "860022b1535f34a1e6928f1f12d88d22d30aa555d15ed97af600be11a815146e"
     },
     "docs/src/assets/axis/hd/urbs-imperium-inspector-light-1280.webp": {
-      "bytes": 106378,
+      "bytes": 106644,
       "width": 1280,
       "height": 800,
-      "blake3": "f9d6bacd5bb71eae2b379c36edf11f337123906a17c1d54b1a16cd01ea20701a"
+      "blake3": "b10acb4e3bbfc020e75aff3b83fd175c77dfceeda5963e5852facae63622b981"
     },
     "docs/src/assets/axis/hd/urbs-imperium-inspector-light-2560.webp": {
-      "bytes": 257850,
+      "bytes": 257968,
       "width": 2560,
       "height": 1600,
-      "blake3": "4d2137c706c31899800bf2cb36d688aa18a039cbc1c401245c2bbc58597a0256"
+      "blake3": "a67847b1e6c4bb0cd2f6202d141651030ce97b0b5aafcc5d3628e7fbf2420f3e"
     },
     "docs/src/assets/axis/hd/vox-search-dark-1280.webp": {
       "bytes": 50264,
@@ -587,10 +587,10 @@
       "blake3": "f5b9265f76e96f88c1080dda1cd5f738373aeb35e526d107b6d94d615f6dd057"
     },
     "docs/src/assets/axis/urbs-imperium-inspector.webp": {
-      "bytes": 106378,
+      "bytes": 106644,
       "width": 1280,
       "height": 800,
-      "blake3": "f9d6bacd5bb71eae2b379c36edf11f337123906a17c1d54b1a16cd01ea20701a"
+      "blake3": "b10acb4e3bbfc020e75aff3b83fd175c77dfceeda5963e5852facae63622b981"
     },
     "docs/src/assets/axis/vox-search-arcane.webp": {
       "bytes": 56378,
