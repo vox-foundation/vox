@@ -162,12 +162,14 @@ pub struct CellLedger {
 
 #[derive(Debug)]
 pub enum AppendError {
+    Refused(crate::mens::attempt_rules::Refusal),
     Failed(String),
 }
 
 impl std::fmt::Display for AppendError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Refused(r) => write!(f, "refused: {r}"),
             Self::Failed(e) => f.write_str(e),
         }
     }
@@ -281,6 +283,7 @@ pub fn append(
         .entries
         .last()
         .map_or_else(|| GENESIS.to_string(), entry_blake3);
+    crate::mens::attempt_rules::check_new_attempt(&cell, &entry).map_err(AppendError::Refused)?;
     cell.entries.push(entry.clone());
     let mut text =
         serde_json::to_string_pretty(&cell).map_err(|e| AppendError::Failed(e.to_string()))?;

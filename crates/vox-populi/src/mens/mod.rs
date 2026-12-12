@@ -39,6 +39,9 @@ pub mod gate_flag;
 #[cfg(feature = "mens")]
 pub mod attempt_ledger;
 
+#[cfg(feature = "mens")]
+pub mod attempt_rules;
+
 #[cfg(feature = "mens-hf-hub")]
 pub mod hub_card;
 
