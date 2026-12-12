@@ -269,6 +269,11 @@ pub fn load_cell(root: &Path, spoke: &str, size: &str) -> Result<CellLedger, Str
 
 /// Add one entry. `seq` and `prev_blake3` are assigned here; an unreadable or tampered
 /// file is an error and is never overwritten.
+///
+/// The whole load, check and write runs under an exclusive lock on `<cell>.v1.json.lock` (an
+/// untracked sidecar file), so two concurrent records cannot both read the same tail and lose
+/// one entry. The new file is written to a temp file and renamed into place, so a crash or a
+/// full disk leaves the old ledger intact.
 pub fn append(
     root: &Path,
     spoke: &str,
@@ -277,6 +282,20 @@ pub fn append(
 ) -> Result<Entry, AppendError> {
     let fail = AppendError::Failed;
     let path = ledger_path(root, spoke, size).map_err(fail)?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)
+            .map_err(|e| AppendError::Failed(format!("{}: {e}", dir.display())))?;
+    }
+    let lock_path = path.with_extension("json.lock");
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&lock_path)
+        .map_err(|e| AppendError::Failed(format!("{}: {e}", lock_path.display())))?;
+    lock.lock()
+        .map_err(|e| AppendError::Failed(format!("{}: {e}", lock_path.display())))?;
+    // The lock is released when `lock` drops, after the rename below.
     let mut cell = load_cell(root, spoke, size).map_err(AppendError::Failed)?;
     entry.seq = cell.entries.len() as u32 + 1;
     entry.prev_blake3 = cell
@@ -288,12 +307,19 @@ pub fn append(
     let mut text =
         serde_json::to_string_pretty(&cell).map_err(|e| AppendError::Failed(e.to_string()))?;
     text.push('\n');
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)
-            .map_err(|e| AppendError::Failed(format!("{}: {e}", dir.display())))?;
-    }
-    std::fs::write(&path, text)
-        .map_err(|e| AppendError::Failed(format!("{}: {e}", path.display())))?;
+    let tmp = path.with_extension("json.tmp");
+    let write = |tmp: &Path| -> std::io::Result<()> {
+        use std::io::Write;
+        let mut f = std::fs::File::create(tmp)?;
+        f.write_all(text.as_bytes())?;
+        f.sync_all()?;
+        std::fs::rename(tmp, &path)
+    };
+    write(&tmp).map_err(|e| {
+        // Best effort: a failed write must not leave a half-written temp file behind.
+        let _ = std::fs::remove_file(&tmp);
+        AppendError::Failed(format!("{}: {e}", path.display()))
+    })?;
     Ok(entry)
 }
 

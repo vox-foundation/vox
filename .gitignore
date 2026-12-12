@@ -322,3 +322,6 @@ voxup-deps.txt
 
 # graphify pre-run backup: regenerable local artifact, same class as graphify-out/*
 graphify-out.pre-graphify-backup/
+
+# Advisory lock sidecars of the attempt ledger (never tracked).
+contracts/mens/attempt-ledger/**/*.lock

@@ -74,6 +74,33 @@ fn one_attempt_round_trips_and_chains() {
     );
 }
 
+/// WR-01: concurrent records must all land, in a valid chain, with no temp file left over.
+#[test]
+fn concurrent_appends_are_all_kept_and_leave_a_valid_chain() {
+    let ws = workspace();
+    let n = 16;
+    let barrier = std::sync::Barrier::new(n);
+    std::thread::scope(|s| {
+        for _ in 0..n {
+            s.spawn(|| {
+                barrier.wait();
+                append(ws.path(), "harness", "2B", entry(Kind::Capped)).expect("append succeeds");
+            });
+        }
+    });
+    let cell = load_cell(ws.path(), "harness", "2B").unwrap();
+    assert_eq!(cell.entries.len(), n, "no recorded attempt may be lost");
+    let seqs: Vec<u32> = cell.entries.iter().map(|e| e.seq).collect();
+    assert_eq!(seqs, (1..=n as u32).collect::<Vec<_>>());
+    let dir = path_of(&ws).parent().unwrap().to_path_buf();
+    let leftovers: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|f| f.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".tmp"))
+        .collect();
+    assert!(leftovers.is_empty(), "{leftovers:?}");
+}
+
 fn full_cell() -> CellLedger {
     let mut diag = entry(Kind::Trained);
     diag.diagnosis = Some(Diagnosis {
