@@ -8,6 +8,7 @@
 pub mod benchmark;
 pub mod candidate;
 pub mod context;
+pub mod deps;
 pub mod dispatch;
 pub mod engine;
 pub mod filter;
@@ -17,10 +18,14 @@ pub mod messages;
 pub mod model_check;
 pub mod refusal;
 pub mod route;
+pub mod status;
 pub mod supersede;
 pub mod telemetry;
 pub mod tier_runtime;
 pub mod tool;
+
+#[cfg(test)]
+mod e2e_tests;
 
 use serde::{Deserialize, Serialize};
 use vox_populi::mens::predict_core::Kind;

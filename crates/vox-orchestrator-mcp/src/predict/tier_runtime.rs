@@ -44,6 +44,12 @@ pub struct TierStatus {
     /// Why the stored measurement was not trusted, when it was not.
     pub invalid: Option<&'static str>,
     pub measured_at_unix_ms: Option<u64>,
+    /// The valid stored measurement (counts and milliseconds only), when there is one.
+    pub measurement: Option<Measurement>,
+    /// The tracked budgets this host is judged against; `None` is the file's `null`.
+    pub budgets: Thresholds,
+    /// `idle`, `running` or `backoff`: the state of the one background self-benchmark.
+    pub benchmark: &'static str,
     /// S1's recorded verdict: `shared` or `dedicated` (D-664-1).
     pub sharing_verdict: &'static str,
     /// Where the measured endpoint came from: `configured`, `dedicated_default`, `shared_chat`.
@@ -155,7 +161,7 @@ impl TierRuntime {
     }
 
     /// The tier this host's stored measurement earns (after any demotion), or why it earns none.
-    fn tier(&self, now_ms: u64) -> Result<(Tier, u64), Invalid> {
+    fn tier(&self, now_ms: u64) -> Result<(Tier, Measurement, u64), Invalid> {
         let dir = self.dir.as_deref().ok_or(Invalid::Missing)?;
         let file = read_valid(dir, &self.host, &self.thresholds, now_ms, &self.policy)?;
         let tier = tier_from_measurement(&file.measurement, &self.thresholds, &self.policy);
@@ -163,7 +169,7 @@ impl TierRuntime {
             Tier::LocalLive if lock(&self.state).demoted => Tier::LocalTurnEnd,
             t => t,
         };
-        Ok((tier, file.measured_at_unix_ms))
+        Ok((tier, file.measurement, file.measured_at_unix_ms))
     }
 
     /// `live_ghost` is served only at `local-live`; the other two at `local-live` or
@@ -171,7 +177,7 @@ impl TierRuntime {
     /// slow host is `Off`.
     pub fn check(&self, kind: PredictKind, now_ms: u64) -> Result<&'static str, TierRefusal> {
         let tier = match self.tier(now_ms) {
-            Ok((tier, _)) => tier,
+            Ok((tier, _, _)) => tier,
             Err(_) => {
                 self.maybe_start_benchmark(now_ms);
                 return Err(TierRefusal::Unmeasured);
@@ -211,6 +217,12 @@ impl TierRuntime {
         if demoted_now {
             self.maybe_start_benchmark(now_ms);
         }
+    }
+
+    /// Ask for the one background benchmark (the status tool's `run_benchmark`). Same guards as
+    /// the automatic trigger: nothing starts while one runs or inside the backoff.
+    pub fn request_benchmark(&self, now_ms: u64) {
+        self.maybe_start_benchmark(now_ms);
     }
 
     /// Start the one background benchmark unless one is running or the last attempt is inside the
@@ -264,16 +276,30 @@ impl TierRuntime {
 
     #[must_use]
     pub fn status(&self, now_ms: u64) -> TierStatus {
-        let (tier, invalid, at) = match self.tier(now_ms) {
-            Ok((t, at)) => (t, None, Some(at)),
-            Err(i) => (Tier::Off, Some(invalid_slug(i)), None),
+        let (tier, invalid, at, measurement) = match self.tier(now_ms) {
+            Ok((t, m, at)) => (t, None, Some(at), Some(m)),
+            Err(i) => (Tier::Off, Some(invalid_slug(i)), None, None),
         };
         let st = lock(&self.state);
+        let backoff = u64::from(self.policy.benchmark_retry_backoff_secs) * 1000;
+        let benchmark = if st.in_flight {
+            "running"
+        } else if st
+            .last_attempt_ms
+            .is_some_and(|t| now_ms < t.saturating_add(backoff))
+        {
+            "backoff"
+        } else {
+            "idle"
+        };
         TierStatus {
             tier: tier.slug(),
             measured: invalid.is_none(),
             invalid,
             measured_at_unix_ms: at,
+            measurement,
+            budgets: self.thresholds,
+            benchmark,
             sharing_verdict: match embedded_tiers().sharing_verdict {
                 Sharing::Shared => "shared",
                 Sharing::Dedicated => "dedicated",

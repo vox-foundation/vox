@@ -24224,6 +24224,38 @@ curated:
   mcp_tool: vox_predict_complete
   cli_path: null
   parameters: null
+- id: mcp.vox_predict_feedback
+  title: Chat Predict Feedback
+  description_human: null
+  description_model: Record that the user accepted or dismissed a shown prediction of a given kind as a count-only telemetry row. It takes only the kind and the outcome, stores no text, and its arguments and results are never stored by any capture path.
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_predict_feedback
+  cli_path: null
+  parameters: null
+- id: mcp.vox_predict_status
+  title: Chat Predict Status
+  description_human: null
+  description_model: Report the local prediction engine's tier, the measurement behind it, the endpoint source, the recorded sharing verdict and, for each kind, whether it is enabled and why not. With run_benchmark it starts the one background latency benchmark and returns at once. It returns no prediction text and no endpoint address, and its arguments and results are never stored.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_predict_status
+  cli_path: null
+  parameters: null
 - id: mcp.vox_preference_get
   title: Preference Get
   description_human: null

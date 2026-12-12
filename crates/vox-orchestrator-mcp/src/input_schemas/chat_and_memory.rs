@@ -182,6 +182,12 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
         "vox_predict_complete" => parse_obj(
             r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1,"maxLength":2048},"kind":{"type":"string","enum":["next_prompt","live_ghost","reply_chips"]},"draft":{"type":"string","maxLength":2000,"description":"The text typed so far; only with kind live_ghost."},"request_id":{"type":"integer","minimum":1}},"required":["session_id","kind"],"additionalProperties":false}"#,
         ),
+        "vox_predict_status" => parse_obj(
+            r#"{"type":"object","properties":{"run_benchmark":{"type":"boolean","description":"Start the one background latency benchmark if none is running or backing off; the call never waits for it."}},"additionalProperties":false}"#,
+        ),
+        "vox_predict_feedback" => parse_obj(
+            r#"{"type":"object","properties":{"kind":{"type":"string","enum":["next_prompt","live_ghost","reply_chips"]},"outcome":{"type":"string","enum":["accepted","dismissed"]}},"required":["kind","outcome"],"additionalProperties":false}"#,
+        ),
         "vox_replan" => parse_obj(
             r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1,"maxLength":2048},"delta_hint":{"type":"string","minLength":1,"maxLength":65536},"write_to_disk":{"type":"boolean"},"mode":{"type":"string","maxLength":64}},"required":["session_id","delta_hint"],"additionalProperties":false}"#,
         ),

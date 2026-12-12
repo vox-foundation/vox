@@ -2165,6 +2165,20 @@ tools:
   exposure: public
   side_effect_class: read_only
   requires: []
+- name: vox_predict_feedback
+  description: Record that the user accepted or dismissed a shown prediction of a given kind as a count-only telemetry row. It takes only the kind and the outcome, stores no text, and its arguments and results are never stored by any capture path.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: operator
+  side_effect_class: writes_files
+  requires: []
+- name: vox_predict_status
+  description: Report the local prediction engine's tier, the measurement behind it, the endpoint source, the recorded sharing verdict and, for each kind, whether it is enabled and why not. With run_benchmark it starts the one background latency benchmark and returns at once. It returns no prediction text and no endpoint address, and its arguments and results are never stored.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: public
+  side_effect_class: read_only
+  requires: []
 - name: vox_preference_get
   description: Get a user preference value by key from VoxDb.
   product_lane: data

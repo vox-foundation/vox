@@ -243,6 +243,8 @@ vox_poll_events
 vox_populi_local_status
 vox_pr_review_guide
 vox_predict_complete
+vox_predict_feedback
+vox_predict_status
 vox_preference_get
 vox_preference_list
 vox_preference_set

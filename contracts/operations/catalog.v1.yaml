@@ -37379,6 +37379,48 @@ operations:
     exposure: public
     requires: []
   cli: null
+- id: chat.predict.feedback
+  title: Chat Predict Feedback
+  description: "Record that the user accepted or dismissed a shown prediction of a given kind as a count-only telemetry row. It takes only the kind and the outcome, stores no text, and its arguments and results are never stored by any capture path."
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_predict_feedback
+    http_read_role_eligible: false
+    exposure: operator
+    requires: []
+  cli: null
+- id: chat.predict.status
+  title: Chat Predict Status
+  description: "Report the local prediction engine's tier, the measurement behind it, the endpoint source, the recorded sharing verdict and, for each kind, whether it is enabled and why not. With run_benchmark it starts the one background latency benchmark and returns at once. It returns no prediction text and no endpoint address, and its arguments and results are never stored."
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_predict_status
+    http_read_role_eligible: false
+    exposure: public
+    requires: []
+  cli: null
 - id: chat.queue.steer
   title: Chat Queue Steer
   description: "Enqueue a prompt on a thread's run queue and optionally promote it to a mid-turn steer injected into the active agent turn."

@@ -7,21 +7,16 @@
 use std::sync::LazyLock;
 
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 use vox_orchestrator::models::ModelRegistry;
 
 use super::PredictKind;
 use super::candidate::registry_for;
-use super::engine::{
-    EngineDeps, OwnedTurn, PredictOutcome, PredictRequest, default_deadline, production_gate, run,
-};
-use super::memo::Memo;
-use super::model_check::ModelCheckCache;
-use super::route::PredictPrivacyCfg;
-use super::supersede::SupersedeRegistry;
-use super::telemetry;
-use super::tier_runtime::{TierRuntime, unix_ms};
+use super::deps::{self, PredictDeps};
+use super::engine::{EngineDeps, OwnedTurn, PredictOutcome, PredictRequest, run};
+use super::tier_runtime::unix_ms;
 use crate::chat_tools::chat::hydrate::context_history_or_hydrate;
+use crate::gui_ops::dto::predict::PredictCompleteDto;
 use crate::params::ToolResult;
 use crate::server_state::ServerState;
 use crate::session_identity::normalize_chat_session_id;
@@ -83,33 +78,39 @@ pub fn parse_args(args: &Value) -> Result<ToolArgs, String> {
 /// The JSON data of a finished request.
 #[must_use]
 pub fn outcome_json(kind: PredictKind, outcome: &PredictOutcome) -> Value {
-    match outcome {
-        PredictOutcome::Ok(p) => {
-            let mut v = json!({
-                "status": "ok",
-                "kind": kind.slug(),
-                "source": p.source.slug(),
-                "tier": p.tier,
-                "latency_ms": p.latency_ms,
-            });
-            if kind == PredictKind::ReplyChips {
-                v["chips"] = json!(p.chips);
-            } else {
-                v["text"] = json!(p.text.clone().unwrap_or_default());
-            }
-            v
-        }
-        PredictOutcome::Refused(r) => {
-            json!({"status": "refused", "kind": kind.slug(), "reason": r.slug()})
-        }
-        PredictOutcome::Superseded => json!({"status": "superseded", "kind": kind.slug()}),
-        PredictOutcome::Empty => json!({"status": "empty", "kind": kind.slug()}),
-    }
+    serde_json::to_value(outcome_dto(kind, outcome)).unwrap_or(Value::Null)
 }
 
-static MEMO: LazyLock<Memo> = LazyLock::new(Memo::new);
-static SUPERSEDE: LazyLock<SupersedeRegistry> = LazyLock::new(SupersedeRegistry::new);
-static MODEL_CACHE: LazyLock<ModelCheckCache> = LazyLock::new(ModelCheckCache::new);
+/// The shared wire shape of a finished request.
+#[must_use]
+pub fn outcome_dto(kind: PredictKind, outcome: &PredictOutcome) -> PredictCompleteDto {
+    let bare = |status: &str| PredictCompleteDto {
+        status: status.to_string(),
+        kind: kind.slug().to_string(),
+        source: None,
+        tier: None,
+        latency_ms: None,
+        text: None,
+        chips: None,
+        reason: None,
+    };
+    match outcome {
+        PredictOutcome::Ok(p) => PredictCompleteDto {
+            source: Some(p.source.slug().to_string()),
+            tier: Some(p.tier.to_string()),
+            latency_ms: Some(p.latency_ms),
+            text: (kind != PredictKind::ReplyChips).then(|| p.text.clone().unwrap_or_default()),
+            chips: (kind == PredictKind::ReplyChips).then(|| p.chips.clone()),
+            ..bare("ok")
+        },
+        PredictOutcome::Refused(r) => PredictCompleteDto {
+            reason: Some(r.slug().to_string()),
+            ..bare("refused")
+        },
+        PredictOutcome::Superseded => bare("superseded"),
+        PredictOutcome::Empty => bare("empty"),
+    }
+}
 
 fn monotonic_ms() -> u64 {
     static START: LazyLock<std::time::Instant> = LazyLock::new(std::time::Instant::now);
@@ -129,6 +130,22 @@ fn owned_history(entries: &[crate::chat_tools::params::ChatTranscriptEntry]) -> 
 
 /// Handler for `vox_predict_complete`.
 pub async fn predict_complete(state: &ServerState, args: Value) -> String {
+    predict_complete_with(state, args, &deps::current()).await
+}
+
+/// Handler for `vox_predict_status`.
+pub fn predict_status(args: Value) -> String {
+    super::status::predict_status_with(&args, &deps::current())
+}
+
+/// Handler for `vox_predict_feedback`.
+pub fn predict_feedback(args: Value) -> String {
+    super::status::predict_feedback_with(&args, &deps::current())
+}
+
+/// The body of `vox_predict_complete` over explicit dependencies: the registered tool runs it
+/// with the production ones, the tests with loopback ones.
+pub async fn predict_complete_with(state: &ServerState, args: Value, d: &PredictDeps) -> String {
     let parsed = match parse_args(&args) {
         Ok(p) => p,
         Err(e) => return ToolResult::<()>::err(e).to_json(),
@@ -137,7 +154,7 @@ pub async fn predict_complete(state: &ServerState, args: Value) -> String {
     let history_key = format!("chat_history:{session_id}");
     let entries = context_history_or_hydrate(state, &history_key, &session_id).await;
 
-    let privacy = PredictPrivacyCfg::from_env();
+    let privacy = &d.privacy;
     // The server registry is only read when the user turned cloud fallback on.
     let server_registry = if privacy.cloud_fallback {
         state
@@ -149,7 +166,7 @@ pub async fn predict_complete(state: &ServerState, args: Value) -> String {
     } else {
         ModelRegistry::default()
     };
-    let registry = registry_for(&privacy, &server_registry);
+    let registry = registry_for(privacy, &server_registry);
 
     let req = PredictRequest {
         session_id,
@@ -159,22 +176,24 @@ pub async fn predict_complete(state: &ServerState, args: Value) -> String {
         history: owned_history(&entries),
     };
     let clock = monotonic_ms;
-    let tier = |kind| TierRuntime::global().check(kind, unix_ms());
-    let observe = |kind, ttft| TierRuntime::global().observe(kind, ttft, unix_ms());
-    let deps = EngineDeps {
-        privacy: &privacy,
+    // The engine's hooks are `'static`: each owns a clone of the (cheaply shared) runtime.
+    let (rt_tier, rt_observe) = (d.runtime.clone(), d.runtime.clone());
+    let tier = move |kind| rt_tier.check(kind, unix_ms());
+    let observe = move |kind, ttft| rt_observe.observe(kind, ttft, unix_ms());
+    let engine = EngineDeps {
+        privacy,
         registry: &registry,
-        gate: &production_gate,
+        gate: &*d.gate,
         tier: &tier,
-        memo: &MEMO,
-        supersede: &SUPERSEDE,
-        model_cache: &MODEL_CACHE,
+        memo: &d.memo,
+        supersede: &d.supersede,
+        model_cache: &d.model_cache,
         clock: &clock,
-        deadline: default_deadline,
+        deadline: d.deadline,
         observe: &observe,
-        sink: &telemetry::emit,
+        sink: &*d.sink,
     };
-    let outcome = run(&req, &deps).await;
+    let outcome = run(&req, &engine).await;
     ToolResult::ok(outcome_json(req.kind, &outcome)).to_json()
 }
 
@@ -182,6 +201,7 @@ pub async fn predict_complete(state: &ServerState, args: Value) -> String {
 mod tests {
     use super::*;
     use crate::predict::engine::{PredictSource, Prediction, Refusal};
+    use serde_json::json;
 
     fn ok(v: Value) -> ToolArgs {
         parse_args(&v).expect("valid args")
@@ -272,6 +292,47 @@ mod tests {
         assert!(v.get("text").is_none());
     }
 
+    /// Recorded against the hand-built JSON this envelope had before it moved onto
+    /// `PredictCompleteDto`: the bytes, including key order, must not change.
+    #[test]
+    fn the_envelope_bytes_are_those_of_the_original_handler() {
+        let golden: [(PredictKind, PredictOutcome, &str); 6] = [
+            (
+                PredictKind::NextPrompt,
+                PredictOutcome::Ok(prediction(PredictKind::NextPrompt, Some("go on"), &[])),
+                r#"{"status":"ok","kind":"next_prompt","source":"local","tier":"local-turn-end","latency_ms":42,"text":"go on"}"#,
+            ),
+            (
+                PredictKind::NextPrompt,
+                PredictOutcome::Ok(prediction(PredictKind::NextPrompt, None, &[])),
+                r#"{"status":"ok","kind":"next_prompt","source":"local","tier":"local-turn-end","latency_ms":42,"text":""}"#,
+            ),
+            (
+                PredictKind::ReplyChips,
+                PredictOutcome::Ok(prediction(PredictKind::ReplyChips, None, &["yes", "no"])),
+                r#"{"status":"ok","kind":"reply_chips","source":"local","tier":"local-turn-end","latency_ms":42,"chips":["yes","no"]}"#,
+            ),
+            (
+                PredictKind::LiveGhost,
+                PredictOutcome::Refused(Refusal::TierOff),
+                r#"{"status":"refused","kind":"live_ghost","reason":"tier_off"}"#,
+            ),
+            (
+                PredictKind::LiveGhost,
+                PredictOutcome::Superseded,
+                r#"{"status":"superseded","kind":"live_ghost"}"#,
+            ),
+            (
+                PredictKind::LiveGhost,
+                PredictOutcome::Empty,
+                r#"{"status":"empty","kind":"live_ghost"}"#,
+            ),
+        ];
+        for (kind, outcome, want) in golden {
+            assert_eq!(outcome_json(kind, &outcome).to_string(), want);
+        }
+    }
+
     #[test]
     fn refusals_superseded_and_empty_have_their_own_statuses() {
         let r = outcome_json(
@@ -316,36 +377,5 @@ mod tests {
             crate::permission_modes::PermissionMode::Ask,
         );
         assert!(!plan.gated, "a read-only tool must not park for approval");
-    }
-
-    #[tokio::test]
-    async fn the_registered_tool_refuses_while_the_hooks_are_closed() {
-        let state = ServerState::new_test().await;
-        let out = crate::dispatch::handle_tool_call(
-            &state,
-            "vox_predict_complete",
-            json!({"session_id": "tool-sess", "kind": "next_prompt"}),
-        )
-        .await
-        .expect("tool returns an envelope");
-        let v: Value = serde_json::from_str(&out).expect("json");
-        assert_eq!(v["success"], true, "{out}");
-        assert_eq!(v["data"]["status"], "refused");
-        assert_eq!(v["data"]["reason"], "gate_no_offline_result");
-        let bad = crate::dispatch::handle_tool_call(
-            &state,
-            "vox_predict_complete",
-            json!({"session_id": "tool-sess", "kind": "next_prompt", "cloud_fallback": true}),
-        )
-        .await
-        .expect("envelope");
-        let v: Value = serde_json::from_str(&bad).expect("json");
-        assert_eq!(v["success"], false);
-        assert!(
-            v["error"]
-                .as_str()
-                .unwrap_or_default()
-                .contains("cloud_fallback")
-        );
     }
 }

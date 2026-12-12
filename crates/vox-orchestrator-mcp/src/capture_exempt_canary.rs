@@ -94,7 +94,7 @@ pub async fn sweep(state: &ServerState, needles: &[&str]) -> Vec<String> {
 
 #[cfg(test)]
 #[allow(unsafe_code, reason = "test-only set_var, serialized via #[serial]")]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::capture_exempt::CAPTURE_EXEMPT_TOOLS;
     use serde_json::json;
@@ -102,16 +102,16 @@ mod tests {
     use std::sync::Arc;
 
     const EXEMPT_CANARY: &str = "ZQXCANARYEXEMPT7731";
-    const CONTROL_CANARY: &str = "ZQXCANARYCONTROL4410";
+    pub(crate) const CONTROL_CANARY: &str = "ZQXCANARYCONTROL4410";
 
     /// Points `VOX_DOGFOOD_TRACE_PATH` at a temp dir; restores it on drop.
-    struct TraceDirGuard {
+    pub(crate) struct TraceDirGuard {
         prev: Option<String>,
         _dir: tempfile::TempDir,
     }
 
     impl TraceDirGuard {
-        fn set() -> Self {
+        pub(crate) fn set() -> Self {
             let dir = tempfile::tempdir().expect("tempdir");
             let prev = std::env::var("VOX_DOGFOOD_TRACE_PATH").ok();
             unsafe { std::env::set_var("VOX_DOGFOOD_TRACE_PATH", dir.path()) };
@@ -132,7 +132,7 @@ mod tests {
         }
     }
 
-    async fn capturing_state() -> ServerState {
+    pub(crate) async fn capturing_state() -> ServerState {
         let db = Arc::new(
             vox_db::VoxDb::connect(vox_db::DbConfig::Memory)
                 .await
@@ -145,7 +145,7 @@ mod tests {
     }
 
     /// Wait until the fire-and-forget capture row for `tool` is visible (bounded), then settle.
-    async fn wait_for_operation(state: &ServerState, tool: &str) {
+    pub(crate) async fn wait_for_operation(state: &ServerState, tool: &str) {
         for _ in 0..40 {
             if operation_rows_for(state, tool).await > 0 {
                 break;
@@ -155,7 +155,7 @@ mod tests {
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     }
 
-    async fn operation_rows_for(state: &ServerState, tool: &str) -> usize {
+    pub(crate) async fn operation_rows_for(state: &ServerState, tool: &str) -> usize {
         let db = state.db.as_ref().expect("db");
         db.list_recent_operations(500)
             .await
