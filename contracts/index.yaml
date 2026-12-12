@@ -350,6 +350,14 @@ contracts:
     enforced_by:
       - vox ci contracts-index
 
+  - id: telemetry-predict-event-v1-schema
+    path: contracts/telemetry/predict-event.v1.schema.json
+    owner: mens
+    kind: json-schema
+    description: Closed-vocabulary, counts-and-latencies-only row of the local prediction engine (predict.event); mirrors vox_telemetry::predict_events.
+    enforced_by:
+      - cargo nextest run -p vox-telemetry predict_events
+
   - id: telemetry-scientia-novelty-decision-calibration-v1-schema
     path: contracts/telemetry/scientia-novelty-decision-calibration.v1.schema.json
     owner: scientia

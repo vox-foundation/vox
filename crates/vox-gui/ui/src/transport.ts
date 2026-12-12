@@ -2034,6 +2034,63 @@ export function hopperReprioritize(itemId: string, priority: number): Promise<Ho
   return safeInvoke<HopperTaskDto>('hopper_reprioritize', { itemId, priority });
 }
 
+/** The three prediction kinds of the local-first prediction engine (Phase 664). */
+export type PredictKind = 'next_prompt' | 'live_ghost' | 'reply_chips';
+/** Count-only feedback outcomes; no prediction text ever crosses `predictFeedback`. */
+export type PredictOutcome = 'accepted' | 'dismissed';
+
+/** Mirrors Rust `PredictCompleteDto`. `superseded` means a newer request for the same session and kind replaced this one. */
+export interface PredictCompleteDto {
+  status: 'ok' | 'refused' | 'superseded' | 'empty';
+  kind: PredictKind;
+  source?: 'local' | 'cloud' | 'memo';
+  tier?: 'local-live' | 'local-turn-end';
+  latency_ms?: number;
+  /** `next_prompt` and `live_ghost`: the single line. */
+  text?: string;
+  /** `reply_chips`: one to three short replies. */
+  chips?: string[];
+  /** Refusal slug, only with `refused`. */
+  reason?: string;
+}
+
+/** Mirrors Rust `PredictStatusDto`: slugs, counts, rates and milliseconds only; no text and no endpoint URL. */
+export interface PredictStatusDto {
+  tier: 'local-live' | 'local-turn-end' | 'off';
+  tier_reason: string;
+  measurement: { live_p95_ms: number; turn_end_p95_ms: number; n: number; measured_at_unix_ms: number } | null;
+  budgets: { live_p95_ttft_ms: number | null; turn_end_p95_ttft_ms: number | null };
+  benchmark: 'idle' | 'running' | 'backoff';
+  cloud_fallback: boolean;
+  sharing_verdict: 'shared' | 'dedicated';
+  endpoint_source: 'configured' | 'dedicated_default' | 'shared_chat';
+  kinds: Array<{
+    kind: PredictKind;
+    enabled: boolean;
+    refusal: string | null;
+    /** Recorded offline result. `pass_rate` is a record, not a quality guarantee (see the SSOT page). */
+    offline: { n: number; passed: number; pass_rate: number; echo_pass_rate: number } | null;
+  }>;
+}
+
+/**
+ * Ask for one prediction. A newer call for the same session and kind makes this one resolve
+ * `superseded` (client newest-wins); there is deliberately no cloud argument.
+ */
+export function predictComplete(sessionId: string, kind: PredictKind, draft?: string): Promise<PredictCompleteDto> {
+  return safeInvoke<PredictCompleteDto>('predict_complete', { sessionId, kind, draft });
+}
+
+/** Measured tier, per-kind enablement, recorded offline rates, sharing verdict and endpoint source. */
+export function predictStatus(runBenchmark = false): Promise<PredictStatusDto> {
+  return safeInvoke<PredictStatusDto>('predict_status', { runBenchmark });
+}
+
+/** Count one accepted or dismissed prediction. */
+export function predictFeedback(kind: PredictKind, outcome: PredictOutcome): Promise<void> {
+  return safeInvoke<void>('predict_feedback', { kind, outcome });
+}
+
 /** Edit an orchestrator task's description. */
 export function editOrchestratorTask(taskId: number | string, description: string): Promise<unknown> {
   return safeInvoke('edit_orchestrator_task', { taskId, description });
