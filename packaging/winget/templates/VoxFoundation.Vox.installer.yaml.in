@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
+#
+# Source: crates/vox-cli/wix/main.wxs, built by .github/workflows/release-installers.yml
+# (`cargo wix`, asset vox-cli-<version>-x86_64.msi). perMachine scope; adds
+# <install>\bin to the system PATH.
+# ProductCode is intentionally omitted: it is regenerated per build (Id='*') and
+# is not extracted here. `wingetcreate new` fills it for the first submission.
+
+PackageIdentifier: VoxFoundation.Vox
+PackageVersion: @VERSION@
+InstallerType: wix
+Scope: machine
+MinimumOSVersion: 10.0.17763.0
+InstallModes:
+- interactive
+- silent
+- silentWithProgress
+UpgradeBehavior: install
+Commands:
+- vox
+FileExtensions:
+- vox
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/vox-foundation/vox/releases/download/@TAG@/vox-cli-@VERSION@-x86_64.msi
+  InstallerSha256: @SHA256@
+  InstallerSwitches:
+    InstallLocation: APPLICATIONFOLDER="<INSTALLPATH>"
+  AppsAndFeaturesEntries:
+  - UpgradeCode: '{81F3E1E5-8B6D-484F-B19F-8CA168016428}'
+ManifestType: installer
+ManifestVersion: 1.12.0
