@@ -55,3 +55,14 @@ Out-of-scope discoveries; not fixed by the plan that found them.
 - The embedded gate sets and prompts are `include_str!`ed, so changing a set or the prompts file requires a rebuild before `predict-eval` or the gate accepts it (intended: a stale binary cannot record a result for newer files).
 - Production-gate tests that used a literal permissive hook are unchanged; no plan 03 to 06 test needed edits because the committed file is empty and the production refusal kinds (`gate_no_offline_result`) are the same as before.
 - The recording path lives in the CLI crate and the engine in the MCP crate, which have no edge between them, so the MCP engine tests build their valid result file by hand from the embedded inputs rather than through `predict-eval --record`; the CLI tests prove the recording path against a fake server and feed the result to `kind_enabled` over the embedded inputs.
+
+## From 664-08
+
+- The recorded rates are low for two kinds on the Qwen3.5-0.8B base (next_prompt 3/30, live_ghost 2/30; reply_chips 13/30) and the gate still opens all three (record-only floor, D-664-3). A minimum-rate or echo-margin floor, a few-shot prompt, or a stronger local model is an owner decision (see the 664-08 SUMMARY); none was tried beyond the two allowed dev-set wording rounds.
+- The 120 gate items are LLM-authored with no independent human review; a human reviewer and a validator change (new set version) are needed before the rates are quotable as quality.
+- CUDA and CPU have no recorded result; the gate binds by base pin and digests, not by chip, so a recorded Metal result also enables the kinds on other hardware (the tier measurement, not the offline result, is what separates hosts).
+- `predict_eval` still records `hardware` as `<os>-<arch>` only; the chip string is only in the 664-01 receipt.
+- The generated registries for `vox_predict_status` and `vox_predict_feedback` (`catalog.v1.yaml`, `tool-registry.canonical.yaml`, `capability-registry.yaml`, the inventory counts) were hand-mirrored; `ssot-autoregen` owns regenerating the generated docs.
+- `predict_engine::the_whole_request_runs_under_one_deadline` flaked once more under load (retry passed); pre-existing, noted in 664-06.
+- The plan-06 `emit_feedback` caller now exists (`vox_predict_feedback`); nothing in the GUI calls the tool yet (plan 09).
+- `vox_predict_status` does not yet expose the live p95 beyond the stored measurement, and `run_benchmark` has no completion event: the caller polls `benchmark` (idle/running/backoff).
