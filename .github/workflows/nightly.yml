@@ -1678,6 +1678,7 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/install-linux-system-deps
 
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
@@ -1928,6 +1929,7 @@ jobs:
           - vox-openclaw-runtime
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/install-linux-system-deps
       - uses: ./.github/actions/setup-rust
         # No per-leg cache-key-suffix: it gave each crate its own cache entry,
         # so ~30 legs wrote ~30 near-identical caches against the shared 10 GB
