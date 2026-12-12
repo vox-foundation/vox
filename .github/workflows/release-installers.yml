@@ -193,7 +193,7 @@ jobs:
         # This job previously ended here with a stub step that only echoed a
         # message -- nothing was ever uploaded anywhere (not to a release,
         # not even as a workflow artifact). This makes the built tarball a
-        # real, downloadable asset. It does NOT dispatch to a Homebrew tap
+        # real, downloadable asset. Homebrew is published by release-homebrew.yml, not here. It does NOT dispatch to a Homebrew tap
         # repo (vox-foundation/homebrew-vox) -- that integration was never
         # implemented and is out of scope here; tracked as a known gap.
         uses: actions/upload-artifact@v7

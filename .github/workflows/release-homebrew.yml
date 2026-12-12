@@ -1,0 +1,126 @@
+name: Release Homebrew
+
+# Publishes the vox / vox-full / vox-minimal formulae to the vox-foundation/homebrew-vox
+# tap for a STABLE, published (non-draft, non-prerelease) vX.Y.Z release. Both the
+# `release` trigger and workflow_dispatch go through the same guard below.
+#
+# Flow: unit-test the renderer -> render formulae from the release's checksums.txt ->
+# install each one from a throwaway local tap on a macOS runner (against the real public
+# assets) -> only then push to the tap. The tap token is only used by the final job.
+#
+# Required secret: HOMEBREW_TAP_TOKEN, a fine-grained PAT with access to ONLY
+# vox-foundation/homebrew-vox and permission Contents: read and write (nothing else).
+# The workflow fails loudly at the first step when it is missing.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Stable release tag to (re)publish to the tap, e.g. v0.7.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-homebrew-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: true
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  render-and-verify:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Require tap token
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          [ -n "$HOMEBREW_TAP_TOKEN" ] || { echo "::error::secret HOMEBREW_TAP_TOKEN is not set (fine-grained PAT, repo vox-foundation/homebrew-vox only, Contents: read and write)"; exit 1; }
+      - name: Require a stable, published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$TAG' is not a stable vX.Y.Z tag; the tap only serves stable releases"
+            exit 1
+          fi
+          state="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease --jq '"\(.isDraft) \(.isPrerelease)"')"
+          if [ "$state" != "false false" ]; then
+            echo "::error::release $TAG is draft/prerelease (isDraft isPrerelease = $state); refusing to publish to the tap"
+            exit 1
+          fi
+      - name: Unit-test the renderer
+        run: ruby packaging/homebrew/render_test.rb
+      - name: Fetch checksums.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern checksums.txt
+      - name: Render formulae
+        run: ruby packaging/homebrew/render.rb "$TAG" checksums.txt formulae
+      - name: Install every formula from a local tap (real release assets)
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          brew tap-new --no-git local/vox
+          cp formulae/*.rb "$(brew --repository local/vox)/Formula/"
+          brew style local/vox
+          brew audit --strict --new local/vox/vox local/vox/vox-full local/vox/vox-minimal
+          for f in vox-minimal vox vox-full; do
+            brew install "local/vox/$f"
+            brew test "local/vox/$f"
+            brew uninstall "$f"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: formulae
+          path: formulae/*.rb
+          if-no-files-found: error
+
+  publish:
+    needs: render-and-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: formulae
+          path: formulae
+      - name: Check tap token
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          [ -n "$HOMEBREW_TAP_TOKEN" ] || { echo "::error::secret HOMEBREW_TAP_TOKEN is not set"; exit 1; }
+      - uses: actions/checkout@v7
+        with:
+          repository: vox-foundation/homebrew-vox
+          ref: main
+          path: tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      - name: Update the tap
+        working-directory: tap
+        run: |
+          cp ../formulae/*.rb Formula/
+          cp ../packaging/homebrew/README.tap.md README.md
+          # voxlang was the pre-0.7 name; keep `brew install voxlang` working.
+          git rm -q --ignore-unmatch Formula/voxlang.rb
+          echo '{"voxlang": "vox"}' > formula_renames.json
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Tap already up to date for $TAG"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "vox $TAG" -m "Generated from the $TAG release checksums by packaging/homebrew/render.rb in vox-foundation/vox."
+          git push origin HEAD:main
