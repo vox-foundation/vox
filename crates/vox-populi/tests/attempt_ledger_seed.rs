@@ -266,9 +266,11 @@ fn only_the_harness_spoke_has_ledger_files() {
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     assert_eq!(spokes, BTreeSet::from(["harness".to_string()]));
+    // Untracked `.lock` sidecars appear once anything has appended to a cell.
     let files: BTreeSet<String> = fs::read_dir(dir.join("harness"))
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| !n.ends_with(".lock"))
         .collect();
     let want: BTreeSet<String> = CELLS
         .iter()

@@ -74,6 +74,78 @@ fn one_attempt_round_trips_and_chains() {
     );
 }
 
+/// WR-03: the entry hash must not depend on the key order of `preflight.details`, which follows
+/// the file (and `serde_json`'s `preserve_order` feature) rather than the entry's content.
+#[test]
+fn entry_hash_ignores_the_key_order_of_details() {
+    let with = |details: &str| {
+        let mut e = entry(Kind::Capped);
+        e.preflight = Some(PreflightSnapshot {
+            capped: true,
+            run_status: "capped".into(),
+            complete: false,
+            clean: false,
+            flags: vec![],
+            details: serde_json::from_str(details).unwrap(),
+        });
+        e
+    };
+    let a = with(
+        r#"{"truncation":{"state":"unknown","reason":"r"},"skips":null,"scale":{"b":2,"a":[{"y":1,"x":0}]}}"#,
+    );
+    let b = with(
+        r#"{"scale":{"a":[{"x":0,"y":1}],"b":2},"skips":null,"truncation":{"reason":"r","state":"unknown"}}"#,
+    );
+    assert_eq!(entry_blake3(&a), entry_blake3(&b));
+    let mut changed = b.clone();
+    changed.run_id = Some("run-2".into());
+    assert_ne!(
+        entry_blake3(&a),
+        entry_blake3(&changed),
+        "content still counts"
+    );
+}
+
+/// WR-03: the five tracked harness ledgers load and verify, and their first (seeded) entries keep
+/// these canonical digests. The files store `details` in insertion order, so the digest is the
+/// key-sorted one a build without `preserve_order` computes; no tracked file records any of them
+/// yet (every `prev_blake3` is `genesis`), and a future append chains onto exactly these values.
+#[test]
+fn the_seeded_ledgers_verify_and_keep_their_canonical_digests() {
+    let pinned = [
+        (
+            "0.8B",
+            "e2cae3e9af8b0cb94e7dbc9d22ac788b969ba75bb0a588ae0ffbf020632f4645",
+        ),
+        (
+            "2B",
+            "e6ce7c23dc70d7976f4607f581e7008372c576eda7baad7cbc6bfa874984f0f3",
+        ),
+        (
+            "4B",
+            "4d9824b854c4efd7861cb1c5c82f197fe70b8d5a39c53754333a9261f89a5e1e",
+        ),
+        (
+            "9B",
+            "f3c04c8bbc81d0e7584f73dbc920713eb5362477863bf63f092f9bfe4fbc7275",
+        ),
+        (
+            "27B",
+            "e4e388f0622804a41618fb95639d01cd5115217a00a2902acecbebd15a2de55d",
+        ),
+    ];
+    let got: Vec<(&str, String)> = pinned
+        .iter()
+        .map(|(size, _)| {
+            let cell = load_cell(&real_root(), "harness", size).unwrap();
+            verify_chain(&cell).unwrap();
+            (*size, entry_blake3(&cell.entries[0]))
+        })
+        .collect();
+    let want: Vec<(&str, String)> = pinned.iter().map(|(s, d)| (*s, d.to_string())).collect();
+    assert_eq!(got, want);
+}
+
 /// WR-01: concurrent records must all land, in a valid chain, with no temp file left over.
 #[test]
 fn concurrent_appends_are_all_kept_and_leave_a_valid_chain() {

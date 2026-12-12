@@ -215,9 +215,34 @@ pub fn ledger_path(root: &Path, spoke: &str, size: &str) -> Result<PathBuf, Stri
         .join(format!("{size}.v1.json")))
 }
 
-/// Hash of one entry as stored (field order is fixed by the struct).
+/// Rebuild a JSON value with every object's keys in sorted order. `serde_json` keeps insertion
+/// order when any crate in the build enables `preserve_order` (the workspace-hack does for some
+/// builds) and sorts otherwise, so free-form values must be sorted before they are hashed.
+fn sorted_keys(v: &Value) -> Value {
+    match v {
+        Value::Object(m) => {
+            let mut keys: Vec<&String> = m.keys().collect();
+            keys.sort();
+            let mut out = serde_json::Map::new();
+            for k in keys {
+                out.insert(k.clone(), sorted_keys(&m[k]));
+            }
+            Value::Object(out)
+        }
+        Value::Array(a) => Value::Array(a.iter().map(sorted_keys).collect()),
+        other => other.clone(),
+    }
+}
+
+/// Hash of one entry. Struct fields serialize in declaration order, and the only free-form
+/// value (`preflight.details`) is key-sorted first, so the hash does not depend on which
+/// `serde_json` features the building binary was linked with.
 pub fn entry_blake3(entry: &Entry) -> String {
-    frozen_baselines::blake3_hex(&serde_json::to_vec(entry).expect("entry serializes"))
+    let mut canonical = entry.clone();
+    if let Some(p) = canonical.preflight.as_mut() {
+        p.details = sorted_keys(&p.details);
+    }
+    frozen_baselines::blake3_hex(&serde_json::to_vec(&canonical).expect("entry serializes"))
 }
 
 /// Check seq runs 1..n and every `prev_blake3` matches. Names the first bad `seq`.
