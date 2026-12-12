@@ -21,16 +21,10 @@ on:
         description: "Release tag used in archive names (default: github.ref_name)."
         type: string
         default: ""
-  workflow_dispatch:
-    inputs:
-      run-id:
-        description: "Run whose release-<triple>-vox / -mens artifacts hold the sidecars."
-        type: string
-        required: true
-      tag:
-        description: "Tag the sidecar archives were built for, e.g. v0.7.0-rc.2."
-        type: string
-        required: true
+  # No workflow_dispatch on purpose: a free-form run-id would let anyone with
+  # write access feed arbitrary sidecars into a (potentially signed) app.
+  # Only in-repo callers (release-binaries.yml, which defaults to its own run)
+  # may pass run-id.
 
 permissions:
   contents: read
@@ -96,7 +90,12 @@ jobs:
           for bin in vox vox-ml-cli; do
             archive="sidecar-archives/${bin}-${TAG}-${{ matrix.target }}.tar.gz"
             [[ -f "$archive" ]] || { echo "::error::missing $archive"; exit 1; }
-            tar -xzf "$archive" -C "$dest" "$bin"
+            # The archive must hold exactly one member, the binary by its bare
+            # name (no paths, no `..`), and it must extract as a regular file.
+            members="$(tar -tzf "$archive")"
+            [[ "$members" == "$bin" || "$members" == "./$bin" ]] || { echo "::error::unexpected members in $archive"; tar -tzf "$archive"; exit 1; }
+            tar --no-same-owner -xzf "$archive" -C "$dest" "$bin"
+            [[ -f "$dest/$bin" && ! -L "$dest/$bin" ]] || { echo "::error::$bin is not a regular file"; exit 1; }
             chmod +x "$dest/$bin"
           done
           ls -la "$dest"
@@ -107,16 +106,39 @@ jobs:
           target: ${{ matrix.target }}
           prebuilt-dir: sidecar-bins
 
+      # Signing is opt-in: the repo's APPLE_CERTIFICATE secret currently exists
+      # but is not a valid .p12, and handing it to tauri makes the bundle step
+      # die at `security import` AFTER the whole app compiled (seen in the
+      # first proof run, both arches). Only sign when the cert actually opens;
+      # otherwise build unsigned and say so. The secret values are never echoed.
+      - name: Check Apple signing certificate
+        id: sign
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          ok=false
+          if [[ -n "$APPLE_CERTIFICATE" ]]; then
+            if printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12" 2>/dev/null \
+              && openssl pkcs12 -in "$RUNNER_TEMP/cert.p12" -passin env:APPLE_CERTIFICATE_PASSWORD -noout >/dev/null 2>&1; then
+              ok=true
+            fi
+            rm -f "$RUNNER_TEMP/cert.p12"
+          fi
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+          [[ "$ok" == true ]] || echo "::warning::No usable Apple signing certificate -- the macOS app in this release is UNSIGNED."
+
       - name: Build Tauri Application
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_CERTIFICATE: ${{ steps.sign.outputs.ok == 'true' && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ steps.sign.outputs.ok == 'true' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_SIGNING_IDENTITY: ${{ steps.sign.outputs.ok == 'true' && secrets.APPLE_SIGNING_IDENTITY || '' }}
+          APPLE_ID: ${{ steps.sign.outputs.ok == 'true' && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ steps.sign.outputs.ok == 'true' && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ steps.sign.outputs.ok == 'true' && secrets.APPLE_TEAM_ID || '' }}
         with:
           projectPath: ./crates/vox-gui
           args: --target ${{ matrix.target }}
