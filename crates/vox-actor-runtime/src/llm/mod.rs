@@ -146,11 +146,11 @@ pub use stream::{
 pub use types::{
     LlmChatMessage, LlmConfig, LlmResponse, LlmToolDef, ModelMetric, ModelRegistryEntry,
 };
-pub use vox_llm_egress::MeasuredCompletion;
 pub use vox_llm_egress::{
     EgressToolCall, LlmContentPart, LlmImageUrl, RepetitionGuard, RepetitionTripped, RerankScore,
     SseDeltaEvent, ToolCallDelta,
 };
+pub use vox_llm_egress::{MeasuredCompletion, is_loopback_http_url};
 pub use vox_telemetry::{
     FixtureModelIntentResolvedEvent, OrchSubagentDispatchEvent, SubagentDispatchTelemetryPayload,
 };

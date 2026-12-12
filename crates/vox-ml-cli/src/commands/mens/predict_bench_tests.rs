@@ -211,10 +211,84 @@ fn everything_else_is_refused_and_named() {
         "http://127.0.0.1@evil.com",
         "https://127.0.0.1:1",
         "127.0.0.1:8080",
+        "http://127.1:11436",
+        "http://0x7f.0.0.1:11436",
+        "http://2130706433:11436",
+        "http://[0:0:0:0:0:0:0:1]:11436",
+        "http://127.0.0.1:11436\\@x",
     ] {
         let e = check_loopback(bad).unwrap_err();
         assert!(e.contains(bad), "{e}");
     }
+}
+
+#[tokio::test]
+async fn the_measurement_client_never_follows_a_redirect() {
+    let hits = Arc::new(AtomicU64::new(0));
+    let counter = hits.clone();
+    let sink = Router::new().fallback(move || {
+        counter.fetch_add(1, Relaxed);
+        async { "reached" }
+    });
+    let sink_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let sink_url = format!("http://{}", sink_listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(sink_listener, sink).await.unwrap() });
+    let target = format!("{sink_url}/stolen");
+    let origin_app = Router::new().fallback(move || {
+        let t = target.clone();
+        async move { (axum::http::StatusCode::FOUND, [("location", t)]) }
+    });
+    let origin_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", origin_listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(origin_listener, origin_app).await.unwrap() });
+    let resp = loopback_client(None)
+        .get(format!("{origin}/metrics"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status().as_u16(), 302, "the redirect was not followed");
+    assert_eq!(hits.load(Relaxed), 0, "the redirect target was contacted");
+}
+
+/// Starts a loopback server that answers `body` and counts its requests.
+async fn counting_server(body: &'static str) -> (String, Arc<AtomicU64>) {
+    let hits = Arc::new(AtomicU64::new(0));
+    let counter = hits.clone();
+    let app = Router::new().fallback(move || {
+        counter.fetch_add(1, Relaxed);
+        async move { body }
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (url, hits)
+}
+
+#[tokio::test]
+async fn the_measurement_client_ignores_a_proxy_in_the_environment() {
+    let (proxy, proxy_hits) = counting_server("proxied").await;
+    let (engine, engine_hits) = counting_server("engine").await;
+    // SAFETY: this test is the only one that sets the proxy variables, and a client built after
+    // the call reads them; nextest runs each test in its own process.
+    unsafe {
+        std::env::set_var("HTTP_PROXY", &proxy);
+        std::env::set_var("http_proxy", &proxy);
+    }
+    let body = loopback_client(None)
+        .get(format!("{engine}/metrics"))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert_eq!(body, "engine");
+    assert_eq!(
+        proxy_hits.load(Relaxed),
+        0,
+        "the request went via the proxy"
+    );
+    assert_eq!(engine_hits.load(Relaxed), 1);
 }
 
 #[test]

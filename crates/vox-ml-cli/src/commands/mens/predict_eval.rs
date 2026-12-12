@@ -29,7 +29,7 @@ use vox_populi::mens::predict_score::{SCORER_ID, echo_passed, score_item};
 use vox_populi::mens::predict_set::{SetFile, SetTier, parse_set, validate_set};
 use vox_populi::mens::predict_tier::base_pin_from_snapshot;
 
-use super::predict_bench::check_loopback;
+use super::predict_bench::{check_loopback, loopback_client};
 
 const REQUEST_TIMEOUT_MS: u64 = 60_000;
 const PROMPTS_REL: &str = "contracts/mens/predict-prompts.v1.json";
@@ -121,9 +121,7 @@ fn preflight(args: &PredictEvalArgs, root: &Path) -> Result<(String, String, Set
 /// The endpoint must list the model the pin names.
 async fn verify_served(endpoint: &str, served: &str) -> Result<()> {
     let url = format!("{}/v1/models", endpoint.trim_end_matches('/'));
-    let http = reqwest::Client::builder()
-        .timeout(Duration::from_secs(10))
-        .build()?;
+    let http = loopback_client(Some(Duration::from_secs(10)));
     let body: serde_json::Value = http
         .get(&url)
         .send()

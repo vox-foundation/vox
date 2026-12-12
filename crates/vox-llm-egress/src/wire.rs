@@ -236,7 +236,13 @@ fn supports_anthropic_cache_breakpoints(req: &EgressRequest) -> bool {
         || url_host_matches_domain(&req.base_url, "anthropic.com")
 }
 
-fn is_loopback_http_url(url: &str) -> bool {
+/// True when this layer treats `url` as a loopback `http` endpoint, i.e. sends it through the
+/// no-proxy, no-redirect client. Callers that must not send text anywhere else (the prediction
+/// engine) test with this same function so their notion of "loopback" cannot drift from the
+/// client that is actually chosen. Only the canonical spellings `127.0.0.1`, `localhost` and
+/// `[::1]` match; `127.1`, `0x7f.0.0.1`, a decimal address or an expanded IPv6 form do not.
+#[must_use]
+pub fn is_loopback_http_url(url: &str) -> bool {
     let trimmed = url.trim();
     if !trimmed.to_ascii_lowercase().starts_with("http://") {
         return false;
@@ -1708,6 +1714,16 @@ mod omlx_wire_tests {
         assert!(is_loopback_http_url("http://[::1]:8000/v1/rerank"));
         assert!(!is_loopback_http_url("http://localhost.evil.example/v1"));
         assert!(!is_loopback_http_url("http://127.0.0.1.evil.example/v1"));
+        // Only the canonical spellings take the no-proxy client; normalised forms do not.
+        for other in [
+            "http://127.1:11436",
+            "http://0x7f.0.0.1:11436",
+            "http://2130706433:11436",
+            "http://[0:0:0:0:0:0:0:1]:11436",
+            "http://127.0.0.1:11436\\@x",
+        ] {
+            assert!(!is_loopback_http_url(other), "{other}");
+        }
         assert!(!is_loopback_http_url(
             "https://openrouter.ai/api/v1/chat/completions"
         ));

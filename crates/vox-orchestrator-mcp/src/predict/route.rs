@@ -214,15 +214,26 @@ impl PredictRoute {
     }
 }
 
-/// True only for an `http` URL whose parsed host is `127.0.0.1`, `localhost` or `::1`.
+/// True only for an `http` URL that BOTH the egress layer's own test and a real URL parse agree
+/// is `127.0.0.1`, `localhost` or `[::1]` (WR-01).
+///
+/// The egress layer decides which client carries a request (no-proxy and no-redirect only for
+/// its loopback test), so the egress predicate must hold: a spelling it does not recognise
+/// (`127.1`, `0x7f.0.0.1`, a decimal address, an expanded IPv6 literal) would be sent through
+/// the proxy-aware, redirect-following client. The `Url` parse must hold too, because the
+/// egress test is a text split and reads `http://evil.com\@127.0.0.1` as host `127.0.0.1` where
+/// a URL parser (and so the connection) reads `evil.com`. Userinfo is refused outright.
 #[must_use]
 pub fn is_loopback_base_url(url: &str) -> bool {
+    if !vox_actor_runtime::llm::is_loopback_http_url(url) {
+        return false;
+    }
     let Ok(u) = Url::parse(url.trim()) else {
         return false;
     };
-    // `host_str` is the parsed, normalised host (`127.1` becomes `127.0.0.1`, an IPv6 literal
-    // keeps its brackets), compared whole: a lookalike such as `127.0.0.1.evil.com` differs.
     u.scheme() == "http"
+        && u.username().is_empty()
+        && u.password().is_none()
         && u.host_str().is_some_and(|h| {
             matches!(
                 h.to_ascii_lowercase().as_str(),
@@ -484,6 +495,18 @@ mod tests {
             "",
             "127.0.0.1:11434/x",
             "localhost",
+            // Spellings the `url` crate normalises to loopback but the egress layer does not
+            // recognise: it would send them through the proxy-aware, redirect-following client.
+            "http://127.1:11436",
+            "http://0x7f.0.0.1:11436",
+            "http://2130706433:11436",
+            "http://[0:0:0:0:0:0:0:1]:11436",
+            "http://127.0.0.1:11436\\@x",
+            "http://evil.com\\@127.0.0.1:11436",
+            "http://user:pw@127.0.0.1:11436",
+            "http://user@127.0.0.1:11436",
+            "http://:pw@127.0.0.1:11436",
+            "http://127.0.0.1.:11436",
         ] {
             assert!(!is_loopback_base_url(bad), "{bad:?} is not loopback");
         }
@@ -520,6 +543,11 @@ mod tests {
             "http://192.168.1.50:11434",
             "https://127.0.0.1:1",
             "http://localhost.evil.com",
+            "http://127.1:11436",
+            "http://0x7f.0.0.1:11436",
+            "http://2130706433:11436",
+            "http://[0:0:0:0:0:0:0:1]:11436",
+            "http://127.0.0.1:11436\\@x",
         ] {
             assert_eq!(
                 select_local_route(&candidate_registry(), &cfg(Some(lan))).unwrap_err(),

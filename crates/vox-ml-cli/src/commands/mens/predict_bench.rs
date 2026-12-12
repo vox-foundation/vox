@@ -113,8 +113,10 @@ pub struct PredictBenchArgs {
     pub out: PathBuf,
 }
 
-/// Accept only `http` to `127.0.0.1`, `localhost` or `::1`. The host is parsed, never matched as
-/// a substring, so `127.0.0.1.evil.com` and `127.0.0.1@evil.com` are refused.
+/// Accept only `http` to `127.0.0.1`, `localhost` or `[::1]`, in exactly the spellings the egress
+/// layer sends through its no-proxy, no-redirect client (WR-01). The host is parsed, never
+/// matched as a substring, so `127.0.0.1.evil.com`, `127.0.0.1@evil.com` and the normalised
+/// forms `127.1` or `0x7f.0.0.1` are refused.
 pub fn check_loopback(url: &str) -> Result<(), String> {
     use reqwest::Url;
     let refuse = |why: &str| Err(format!("refusing endpoint {url}: {why}"));
@@ -124,10 +126,28 @@ pub fn check_loopback(url: &str) -> Result<(), String> {
     if parsed.scheme() != "http" {
         return refuse("only plain http to a loopback host is allowed");
     }
-    match parsed.host_str() {
-        Some("127.0.0.1" | "localhost" | "[::1]") => Ok(()),
-        _ => refuse("host is not loopback"),
+    let canonical = matches!(parsed.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"))
+        && parsed.username().is_empty()
+        && parsed.password().is_none();
+    if canonical && vox_actor_runtime::llm::is_loopback_http_url(url) {
+        Ok(())
+    } else {
+        refuse("host is not loopback (only 127.0.0.1, localhost and [::1], spelled so)")
     }
+}
+
+/// The HTTP client for loopback engines: no proxy and no redirects, the stance the egress layer
+/// takes for its own loopback client. A default `reqwest::Client` honours `HTTP_PROXY` and
+/// follows a redirect to another host.
+pub fn loopback_client(timeout: Option<Duration>) -> reqwest::Client {
+    let mut b = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none());
+    if let Some(t) = timeout {
+        b = b.timeout(t);
+    }
+    // No fallback to a default client: that one would honour a proxy and follow redirects.
+    b.build().expect("BUG: loopback client builds")
 }
 
 /// A deterministic synthetic thread tail of about `target_tokens` tokens.
@@ -349,7 +369,7 @@ pub async fn measure_cell(spec: &CellSpec) -> Result<CellResult, String> {
     if let Some(load) = &spec.load_url {
         check_loopback(load)?;
     }
-    let http = reqwest::Client::new();
+    let http = loopback_client(None);
     let load = spec
         .load_url
         .as_ref()
