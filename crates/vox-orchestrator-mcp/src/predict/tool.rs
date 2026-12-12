@@ -12,6 +12,7 @@ use vox_orchestrator::models::ModelRegistry;
 
 use super::PredictKind;
 use super::candidate::registry_for;
+use super::context::tail_draft;
 use super::deps::{self, PredictDeps};
 use super::engine::{EngineDeps, OwnedTurn, PredictOutcome, PredictRequest, run};
 use super::tier_runtime::unix_ms;
@@ -21,8 +22,9 @@ use crate::params::ToolResult;
 use crate::server_state::ServerState;
 use crate::session_identity::normalize_chat_session_id;
 
-/// Longest draft the tool accepts (the engine tail-caps it further).
-pub const MAX_DRAFT_CHARS: usize = 2000;
+/// Longest draft the tool accepts. Anything longer is refused as absurd; anything up to it is
+/// tail-capped to what the engine reads (`context::tail_draft`) rather than rejected.
+pub const MAX_DRAFT_CHARS: usize = 65536;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -70,7 +72,7 @@ pub fn parse_args(args: &Value) -> Result<ToolArgs, String> {
     Ok(ToolArgs {
         session_id: raw.session_id,
         kind,
-        draft: raw.draft,
+        draft: raw.draft.map(|d| tail_draft(&d).to_string()),
         request_id: raw.request_id,
     })
 }
@@ -243,9 +245,18 @@ mod tests {
         assert!(
             err(json!({"session_id": "s", "kind": "reply_chips", "draft": "x"})).contains("draft")
         );
-        let long = "x".repeat(MAX_DRAFT_CHARS + 1);
+        // A long draft is not an error: the tail is what the engine reads, so the tool keeps the
+        // last 1000 characters (WR-07). Only an absurd one is refused.
+        let long = format!("{}TAIL-MARK", "é".repeat(5000));
+        let kept = ok(json!({"session_id": "s", "kind": "live_ghost", "draft": long}))
+            .draft
+            .expect("draft kept");
+        assert_eq!(kept.chars().count(), 1000);
+        assert!(kept.ends_with("TAIL-MARK"), "{kept}");
+        let absurd = "x".repeat(MAX_DRAFT_CHARS + 1);
         assert!(
-            err(json!({"session_id": "s", "kind": "live_ghost", "draft": long})).contains("draft")
+            err(json!({"session_id": "s", "kind": "live_ghost", "draft": absurd}))
+                .contains("draft")
         );
         let at_limit = "x".repeat(MAX_DRAFT_CHARS);
         ok(json!({"session_id": "s", "kind": "live_ghost", "draft": at_limit}));

@@ -33,3 +33,25 @@ fn the_process_tracker_is_seeded_from_the_wall_clock() {
         "the first id {first} is not seeded from the clock"
     );
 }
+
+#[tokio::test]
+async fn a_long_draft_is_sent_as_its_last_1000_characters() {
+    use crate::remote::calls::fake::FakeBackend;
+    let b = FakeBackend::new().on_tool(
+        COMPLETE_TOOL,
+        Ok(json!({ "success": true, "data": { "status": "empty", "kind": "live_ghost" } })),
+    );
+    let draft = format!("{}TAIL-MARK", "é".repeat(5000));
+    complete_impl(
+        &b,
+        &Tracker::default(),
+        "s".into(),
+        "live_ghost".into(),
+        Some(draft),
+    )
+    .await
+    .unwrap();
+    let sent = b.calls()[0].1["draft"].as_str().unwrap().to_string();
+    assert_eq!(sent.chars().count(), 1000);
+    assert!(sent.ends_with("TAIL-MARK"));
+}

@@ -32,7 +32,7 @@ All values are from `crates/vox-populi/src/mens/predict_core.rs` (`Kind`), the o
 | `live_ghost` | 24 | 120 | 1 | one line, continues the typed draft |
 | `reply_chips` | 48 | 80 per chip | 3 | up to three short replies, one per line |
 
-`live_ghost` needs a draft (at most 2000 characters at the tool boundary); `next_prompt` and `reply_chips` reject one. The engine reads only the last assistant turn (tail 1500 characters) and the draft (tail 1000 characters).
+`live_ghost` needs a draft (longer drafts are cut to their last 1000 characters at the tool boundary and again before the scrub; one over 65536 characters is refused); `next_prompt` and `reply_chips` reject one. The engine reads only the last assistant turn (tail 1500 characters) and the draft (tail 1000 characters).
 
 ## Latency tiers
 

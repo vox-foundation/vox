@@ -222,10 +222,19 @@ pub fn scrub_turn(text: &str) -> Result<(String, usize), ContextRefusal> {
     Ok((kept.to_string(), redactions))
 }
 
-/// Scrub the user's draft for `live_ghost` (local only): masked, tail-capped, refused when a
-/// secret shape survives.
+/// The last [`MAX_DRAFT_CHARS`] characters of a draft: all the engine ever reads of it.
+#[must_use]
+pub fn tail_draft(text: &str) -> &str {
+    tail_chars(text, MAX_DRAFT_CHARS)
+}
+
+/// Scrub the user's draft for `live_ghost` (local only): tail-capped first, so a draft of any
+/// size costs one tail of scrubbing, then masked and capped again (masking can lengthen text),
+/// refused when a secret shape survives.
+// ponytail: a secret straddling the cut leaves only its suffix in the tail, which is not a
+// shape the redactor knows; acceptable because a live ghost never leaves the machine.
 pub fn scrub_draft(text: &str) -> Result<String, ContextRefusal> {
-    let (masked, _) = redact(text)?;
+    let (masked, _) = redact(tail_draft(text))?;
     Ok(tail_chars(&masked, MAX_DRAFT_CHARS).to_string())
 }
 
@@ -530,6 +539,21 @@ mod tests {
             scrub_draft("see https://deploy:s3cretpw@git.example.net/r").unwrap_err(),
             ContextRefusal::SecretRemains
         );
+    }
+
+    #[test]
+    fn the_draft_is_capped_before_the_scrub_so_only_the_tail_is_scrubbed() {
+        // The credential URL sits in the part that is cut away: it never reaches the scrubber, so
+        // it can neither be refused for nor cost work (a draft is attacker-sized input).
+        let long = format!(
+            "see https://deploy:s3cretpw@git.example.net/r {}END",
+            "d".repeat(1500)
+        );
+        let d = scrub_draft(&long).expect("the cut part is not scrubbed");
+        assert_eq!(d.chars().count(), 1000);
+        assert!(d.ends_with("END"));
+        assert_eq!(tail_draft(&long).chars().count(), 1000);
+        assert_eq!(tail_draft("short"), "short");
     }
 
     #[test]

@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use tauri::State;
 use tokio::sync::watch;
 pub use vox_orchestrator_mcp::gui_ops::dto::predict::{PredictCompleteDto, PredictStatusDto};
+use vox_orchestrator_mcp::predict::context::tail_draft;
 
 const COMPLETE_TOOL: &str = "vox_predict_complete";
 const STATUS_TOOL: &str = "vox_predict_status";
@@ -144,7 +145,7 @@ pub(crate) async fn complete_impl<B: BackendCalls>(
     if kind == "live_ghost"
         && let Some(d) = draft.filter(|d| !d.trim().is_empty())
     {
-        args["draft"] = Value::String(d);
+        args["draft"] = Value::String(tail_draft(&d).to_string());
     }
     let call = async {
         let envelope = b.call_tool(COMPLETE_TOOL, args).await?;
@@ -482,6 +483,7 @@ mod tests {
             "budgets": { "live_p95_ttft_ms": null, "turn_end_p95_ttft_ms": null },
             "benchmark": "idle", "cloud_fallback": false,
             "sharing_verdict": "dedicated", "endpoint_source": "dedicated_default",
+            "model": { "served_model": "qwen3.5-0.8b", "verified_by": "served_model_id", "revision_verified": false },
             "kinds": []
         });
         let b =
