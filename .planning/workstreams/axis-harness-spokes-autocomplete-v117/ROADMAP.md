@@ -24,7 +24,7 @@ Non-negotiables carried into every phase:
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 662: Honest Relative Gate & v99 Harness Re-Gate** - One fail-closed, hash-bound, tri-state gate against the adapter's own base; re-gate the five v99 harness adapters and explain each result from receipts (no training)
-- [ ] **Phase 663: Attempt Ledger, Training Preflight & Spoke Scorecard** - Record, diagnose and cap training attempts at 3 per spoke cell; show the real spoke × size state in Axis
+- [x] **Phase 663: Attempt Ledger, Training Preflight & Spoke Scorecard** - Record, diagnose and cap training attempts at 3 per spoke cell; show the real spoke × size state in Axis
 - [ ] **Phase 664: Local-First Prediction Engine** - `vox_predict_complete` through `chat_predict()` and the LLM facade, measured latency tier, default-off cloud fallback, cancellation, counts-only telemetry, offline quality first
 - [ ] **Phase 665: Prediction in the Chat Composer** - Shared ghost primitives, next-prompt suggestion, reply chips and local-only live ghost in the Axis composer, never auto-sent
 - [ ] **Phase 666: Predict Spoke** - One 0.8B adapter for all three prediction kinds, passing the relative and latency gates or abandoned under the give-up rule
@@ -80,13 +80,13 @@ Plans:
   5. The Axis `mens` view shows a spoke × size scorecard derived from the ledger and receipts (verdict, attempts n/3, diagnosis), with no "TRAINED + GATED" cells left from the hard-coded ladder. A Playwright stepper spec with screenshots covers it.
 
 **Plans**: 7 plans
-- [ ] 663-01-PLAN.md — Tracer: pure attempt ledger in `vox_populi::mens` (types, schema, path allow-list, hash chain) plus the cap, capacity-limit and cause-change refusals, each mutation-proven (wave 1)
-- [ ] 663-02-PLAN.md — Truncated and prompt-trimmed row counters in both Candle plugins; skip-stats schema bump; `run_summary.json` carries the counts (wave 2)
-- [ ] 663-03-PLAN.md — Run-directory reader with derived entry kind, hash-bound receipt reference, post-run preflight (capped marks incomplete, truncation unknown never 0, effective LoRA scale against siblings), `post_run` in `training-preflight.json` (wave 3)
-- [ ] 663-04-PLAN.md — `vox mens attempt record|status` CLI (no kind flag, `--amend`, `--dry-run`) and the five registry and doc files (wave 4)
-- [ ] 663-05-PLAN.md — `.vox` seeding script and the five seeded harness ledgers from the v99 runs (2B counted 1/3; others capped, logged; 27B diagnosed; 4B confound recorded) (wave 5)
-- [ ] 663-06-PLAN.md — `cell_scorecard` library and Tauri `mens_cell_scorecard` reusing the shared gate reader (wave 6)
-- [ ] 663-07-PLAN.md — Axis `CellScorecard`, removal of the invented ladder data and fabricated state writes, Playwright stepper with screenshots (wave 7)
+- [x] 663-01-PLAN.md — Tracer: pure attempt ledger in `vox_populi::mens` (types, schema, path allow-list, hash chain) plus the cap, capacity-limit and cause-change refusals, each mutation-proven (wave 1)
+- [x] 663-02-PLAN.md — Truncated and prompt-trimmed row counters in both Candle plugins; skip-stats schema bump; `run_summary.json` carries the counts (wave 2)
+- [x] 663-03-PLAN.md — Run-directory reader with derived entry kind, hash-bound receipt reference, post-run preflight (capped marks incomplete, truncation unknown never 0, effective LoRA scale against siblings), `post_run` in `training-preflight.json` (wave 3)
+- [x] 663-04-PLAN.md — `vox mens attempt record|status` CLI (no kind flag, `--amend`, `--dry-run`) and the five registry and doc files (wave 4)
+- [x] 663-05-PLAN.md — `.vox` seeding script and the five seeded harness ledgers from the v99 runs (2B counted 1/3; others capped, logged; 27B diagnosed; 4B confound recorded) (wave 5)
+- [x] 663-06-PLAN.md — `cell_scorecard` library and Tauri `mens_cell_scorecard` reusing the shared gate reader (wave 6)
+- [x] 663-07-PLAN.md — Axis `CellScorecard`, removal of the invented ladder data and fabricated state writes, Playwright stepper with screenshots (wave 7)
 
 **Research**:
 - Diagnosis-class rules: what evidence assigns each class.

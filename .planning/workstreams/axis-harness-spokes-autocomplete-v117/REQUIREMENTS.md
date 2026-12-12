@@ -20,12 +20,12 @@
 
 ### Attempt ledger & scorecard
 
-- [ ] **LEDG-01**: `vox mens attempt record|status` records each training attempt per spoke cell (spoke × size) with its receipt and a diagnosis class: gate/bookkeeping, data, hyperparameters or capacity limit.
-- [ ] **LEDG-02**: The ledger refuses a fourth attempt on a cell and any attempt after a capacity-limit diagnosis, and requires each new attempt's manifest to change the diagnosed cause.
-- [ ] **LEDG-03**: A re-gate of an existing adapter, and a capped or incomplete run, are logged but do not consume an attempt (decision D-1).
-- [ ] **LEDG-04**: Training preflight marks capped runs incomplete and reports over-length/truncation counts and LoRA scale against sibling sizes before an attempt counts.
+- [x] **LEDG-01**: `vox mens attempt record|status` records each training attempt per spoke cell (spoke × size) with its receipt and a diagnosis class: gate/bookkeeping, data, hyperparameters or capacity limit.
+- [x] **LEDG-02**: The ledger refuses a fourth attempt on a cell and any attempt after a capacity-limit diagnosis, and requires each new attempt's manifest to change the diagnosed cause.
+- [x] **LEDG-03**: A re-gate of an existing adapter, and a capped or incomplete run, are logged but do not consume an attempt (decision D-1).
+- [x] **LEDG-04**: Training preflight marks capped runs incomplete and reports over-length/truncation counts and LoRA scale against sibling sizes before an attempt counts.
 - [x] **LEDG-05**: The harness cells are seeded from the GATE-08 re-gate, including a 27B diagnosis (steps, alpha, seq_len) and a 4B seq 1536 vs 1024 comparison.
-- [ ] **LEDG-06**: The Axis `mens` view shows a scorecard derived from the ledger and receipts in place of the hard-coded "TRAINED + GATED" ladder, covered by a Playwright stepper spec.
+- [x] **LEDG-06**: The Axis `mens` view shows a scorecard derived from the ledger and receipts in place of the hard-coded "TRAINED + GATED" ladder, covered by a Playwright stepper spec.
 
 ### Prediction engine
 
@@ -112,12 +112,12 @@
 | GATE-06 | Phase 662 | Complete |
 | GATE-07 | Phase 662 | Complete |
 | GATE-08 | Phase 662 | Complete |
-| LEDG-01 | Phase 663 | Pending |
-| LEDG-02 | Phase 663 | Pending |
-| LEDG-03 | Phase 663 | Pending |
-| LEDG-04 | Phase 663 | Pending |
+| LEDG-01 | Phase 663 | Complete |
+| LEDG-02 | Phase 663 | Complete |
+| LEDG-03 | Phase 663 | Complete |
+| LEDG-04 | Phase 663 | Complete |
 | LEDG-05 | Phase 663 | Complete |
-| LEDG-06 | Phase 663 | Pending |
+| LEDG-06 | Phase 663 | Complete |
 | PRED-01 | Phase 664 | Pending |
 | PRED-02 | Phase 664 | Pending |
 | PRED-03 | Phase 664 | Pending |
