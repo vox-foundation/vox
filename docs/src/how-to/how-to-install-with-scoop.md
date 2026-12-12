@@ -25,8 +25,8 @@ scoop install vox
 | Manifest | Tier | Installs |
 |---|---|---|
 | `vox` | default | `vox`, `vox-lsp` |
-| `vox-minimal` | minimal | `vox-langtool` |
-| `vox-full` | full | `vox`, `vox-lsp`, `vox-ml-cli`, `voxup` |
+| vox-minimal | minimal | `vox-langtool` |
+| vox-full | full | `vox`, `vox-lsp`, `vox-ml-cli`, `voxup` |
 
 Windows x64 only; the desktop app ships separately (see [Installing Vox](../reference/installation.md)).
 
