@@ -331,4 +331,68 @@ mod tests {
             rows.iter().map(|r| &r.event_type).collect::<Vec<_>>()
         );
     }
+
+    /// Same sweep, now through the REGISTERED tool: a canary draft and a canary assistant turn in
+    /// the session history go in; no table or trace file may gain either, and no operation row
+    /// may exist for the tool, while the control tool's canary is still seen.
+    #[tokio::test]
+    #[serial]
+    async fn the_registered_prediction_tool_leaves_no_canary_and_no_operation_row() {
+        const HISTORY_CANARY: &str = "ZQXCANARYHISTORY9052";
+        let _trace = TraceDirGuard::set();
+        let state = capturing_state().await;
+        let sid = "canary-pred-sess";
+        {
+            let entry = crate::chat_tools::params::ChatTranscriptEntry {
+                id: "a-1".into(),
+                role: "assistant".into(),
+                content: format!("The plan is ready. {HISTORY_CANARY}"),
+                timestamp: 1,
+                context_files: vec![],
+                model_used: None,
+                tokens: None,
+                thought_signature: None,
+                edited_at: None,
+            };
+            let json = serde_json::to_string(&vec![entry]).expect("history json");
+            let ctx = state.orchestrator.context_handle();
+            let ctx = ctx.write().expect("context write lock");
+            ctx.set(
+                vox_orchestrator::AgentId(0),
+                &format!("chat_history:{sid}"),
+                &json,
+                0,
+            );
+        }
+        // Whatever the seeding itself wrote (if anything) is the baseline for the history canary.
+        let baseline = sweep(&state, &[HISTORY_CANARY]).await;
+
+        let args = json!({"session_id": sid, "kind": "live_ghost",
+            "draft": format!("draft {EXEMPT_CANARY}")});
+        let out = crate::dispatch::handle_tool_call(&state, "vox_predict_complete", args)
+            .await
+            .expect("the registered tool answers");
+        assert!(
+            out.contains("refused"),
+            "production hooks are closed, so the result is a refusal: {out}"
+        );
+        let control_args = json!({"session_id": "canary-sess", "note": CONTROL_CANARY});
+        let _ =
+            crate::dispatch::handle_tool_call(&state, "vox_chat_stream_cancel", control_args).await;
+        wait_for_operation(&state, "vox_chat_stream_cancel").await;
+
+        let control = sweep(&state, &[CONTROL_CANARY]).await;
+        assert!(
+            control.iter().any(|h| h == "table:agent_operations"),
+            "the sweep is blind: {control:?}"
+        );
+        let leaks = sweep(&state, &[EXEMPT_CANARY]).await;
+        assert!(leaks.is_empty(), "draft canary leaked into {leaks:?}");
+        assert_eq!(
+            sweep(&state, &[HISTORY_CANARY]).await,
+            baseline,
+            "the tool wrote the history canary somewhere new"
+        );
+        assert_eq!(operation_rows_for(&state, "vox_predict_complete").await, 0);
+    }
 }

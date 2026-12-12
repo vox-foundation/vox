@@ -5,10 +5,16 @@
 //! [`route::CloudGrant`]); [`context`] builds the only text that may be sent; [`messages`]
 //! assembles the three prompt messages; [`dispatch`] holds the single outbound call site.
 
+pub mod candidate;
 pub mod context;
 pub mod dispatch;
+pub mod engine;
+pub mod memo;
 pub mod messages;
+pub mod model_check;
 pub mod route;
+pub mod supersede;
+pub mod tool;
 
 use serde::{Deserialize, Serialize};
 

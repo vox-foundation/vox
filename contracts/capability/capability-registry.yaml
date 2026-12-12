@@ -24190,6 +24190,22 @@ curated:
   mcp_tool: vox_pr_review_guide
   cli_path: null
   parameters: null
+- id: mcp.vox_predict_complete
+  title: Chat Predict Complete
+  description_human: null
+  description_model: Return one local-first prediction of a given kind (next prompt, live ghost text or reply chips) for a chat session. Its arguments and results are never stored, and it never sends text to a cloud model unless the user turned prediction cloud fallback on.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_predict_complete
+  cli_path: null
+  parameters: null
 - id: mcp.vox_preference_get
   title: Preference Get
   description_human: null

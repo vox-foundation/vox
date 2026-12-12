@@ -184,6 +184,11 @@ vox_list_context
 vox_list_mcp_servers
 vox_list_mcp_tools
 vox_list_models
+vox_local_model_down
+vox_local_model_pull
+vox_local_model_status
+vox_local_model_swap
+vox_local_model_up
 vox_lock_status
 vox_map_agent_session
 vox_memory_list_keys
@@ -237,6 +242,7 @@ vox_plugin_remove
 vox_poll_events
 vox_populi_local_status
 vox_pr_review_guide
+vox_predict_complete
 vox_preference_get
 vox_preference_list
 vox_preference_set

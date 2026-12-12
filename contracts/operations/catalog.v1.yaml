@@ -37331,6 +37331,27 @@ operations:
     requires:
     - db
   cli: null
+- id: chat.predict.complete
+  title: Chat Predict Complete
+  description: "Return one local-first prediction of a given kind (next prompt, live ghost text or reply chips) for a chat session. Its arguments and results are never stored, and it never sends text to a cloud model unless the user turned prediction cloud fallback on."
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_predict_complete
+    http_read_role_eligible: false
+    exposure: public
+    requires: []
+  cli: null
 - id: chat.queue.steer
   title: Chat Queue Steer
   description: "Enqueue a prompt on a thread's run queue and optionally promote it to a mid-turn steer injected into the active agent turn."

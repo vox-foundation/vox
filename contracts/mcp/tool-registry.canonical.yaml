@@ -2158,6 +2158,13 @@ tools:
   exposure: public
   side_effect_class: writes_files
   requires: []
+- name: vox_predict_complete
+  description: Return one local-first prediction of a given kind (next prompt, live ghost text or reply chips) for a chat session. Its arguments and results are never stored, and it never sends text to a cloud model unless the user turned prediction cloud fallback on.
+  product_lane: ai
+  http_read_role_eligible: false
+  exposure: public
+  side_effect_class: read_only
+  requires: []
 - name: vox_preference_get
   description: Get a user preference value by key from VoxDb.
   product_lane: data
