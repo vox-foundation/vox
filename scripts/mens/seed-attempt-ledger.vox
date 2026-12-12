@@ -154,9 +154,9 @@ fn main() {
     }
 
     // Facts for the observation text, read from the run files and the tracked cards.
-    let mut seq_by_slug = {}
-    let mut skip_by_slug = {}
-    let mut hash_by_slug = {}
+    let mut seq_by_slug: Map[str, int] = {}
+    let mut skip_by_slug: Map[str, int] = {}
+    let mut hash_by_slug: Map[str, str] = {}
     for entry in cells {
         let f = entry.split(":")
         let slug = f.get(0).unwrap()
@@ -209,12 +209,12 @@ fn main() {
             if earlier.len() isnt 1 {
                 die("expected exactly one uncapped completed run in the 4B telemetry, found " + str(earlier.len()), 2)
             }
-            let g = str(seq_by_slug["4b"])
-            let long = str(seq_by_slug["2b"])
+            let g = str(seq_by_slug["4b"].unwrap())
+            let long = str(seq_by_slug["2b"].unwrap())
             args = args.push("--observe")
             args = args.push("seq_len:confounded:this run used " + g + " while 0.8B and 2B used " + long + ". The training data hash differs between those groups, and the 4B manifest was overwritten by a second run, so the sequence-length effect cannot be isolated.")
             args = args.push("--observe")
-            args = args.push("skip_curriculum:verified:skip_curriculum is " + str(skip_by_slug["0_8b"]) + " for 0.8B and 2B and " + str(skip_by_slug["4b"]) + " for 4B, 9B and 27B. It is equal exactly within the groups that share a training data hash. Those groups coincide with the sequence-length groups, so these five runs cannot separate the two. There are no truncation counters in the old stats format.")
+            args = args.push("skip_curriculum:verified:skip_curriculum is " + str(skip_by_slug["0_8b"].unwrap()) + " for 0.8B and 2B and " + str(skip_by_slug["4b"].unwrap()) + " for 4B, 9B and 27B. It is equal exactly within the groups that share a training data hash. Those groups coincide with the sequence-length groups, so these five runs cannot separate the two. There are no truncation counters in the old stats format.")
             args = args.push("--observe")
             args = args.push("attempt_count:unverified:an earlier completed run exists in the 4B telemetry (run id " + earlier.get(0).unwrap() + "), its artifacts were overwritten and are unrecoverable. It is NOT counted, because kind is derived from files that no longer exist; the 4B count may be under-reported. An owner may add an amended entry if they have the artifacts.")
         }
@@ -231,10 +231,23 @@ fn main() {
             let accum = jint(tm, "grad_accum")
             let accum_other = jint(read_json(src_root + "/v99-harness-v2-9b/training_manifest.json"), "grad_accum")
             let alpha_other = jfloat(read_json(src_root + "/v99-harness-v2-9b/training_manifest.json"), "alpha")
-            let seq_9b = seq_by_slug["9b"]
-            let seq_4b = seq_by_slug["4b"]
+            let seq_9b = seq_by_slug["9b"].unwrap()
+            let seq_4b = seq_by_slug["4b"].unwrap()
             if steps < 0 or planned < 0 or cap < 0 or rank < 0 or seq < 0 {
                 die("27B run files are missing a value the diagnosis text quotes", 2)
+            }
+            if seq_4b isnt seq or seq_9b isnt seq {
+                die("27B, 4B and 9B do not share a sequence length: the seq_len text would be false", 2)
+            }
+            // "the other sizes" in the text: all four must agree on alpha, accumulation and rank
+            for other in ["0_8b", "2b", "4b", "9b"] {
+                let om = read_json(src_root + "/v99-harness-v2-" + other + "/training_manifest.json")
+                if jfloat(om, "alpha") isnt alpha_other or jint(om, "grad_accum") isnt accum_other or jint(om, "rank") isnt rank {
+                    die("the other sizes disagree with 9B on alpha, gradient accumulation or rank: the 27B text would be false", 2)
+                }
+                if std.json.render(om.get("launch_argv").unwrap()).unwrap().contains("--use-rslora") {
+                    die("a smaller size also used rsLoRA: the 27B text would be false", 2)
+                }
             }
             let argv = std.json.render(tm.get("launch_argv").unwrap()).unwrap()
             if argv.contains("--use-rslora") is false {
@@ -263,7 +276,7 @@ fn main() {
             args = args.push("--observe")
             args = args.push("lora_alpha:verified:raw alpha " + str(alpha) + " is lower than the " + str(alpha_other) + " of the other sizes, but rsLoRA is on only here, so the effective scale is higher (see the stored preflight scale block; the formula is not confirmed in the trainer).")
             args = args.push("--observe")
-            args = args.push("seq_len:unverified:27B used " + str(seq) + "; 4B and 9B used " + str(seq_4b) + " and " + str(seq_9b) + " and their receipts are a pass, so length alone is unlikely to explain the fail, but it was not isolated.")
+            args = args.push("seq_len:unverified:27B, 4B and 9B all used " + str(seq) + ", and the 4B and 9B receipts are a pass, so length alone is unlikely to explain the fail, but it was not isolated.")
         }
 
         print(run_cli(bin, args))
