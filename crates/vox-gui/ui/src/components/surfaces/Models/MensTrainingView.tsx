@@ -21,6 +21,7 @@ import { CommandCardsView, SurfaceCard } from '../CommandCardsView';
 import { MensCorpusStudioPanel } from './MensCorpusStudioPanel';
 import { MensServePanel } from './MensServePanel';
 import { GateBadge } from './GateBadge';
+import { CellScorecard } from './CellScorecard';
 import { BentoScrollRegion } from '../../ui/BentoGrid';
 import { Glass } from '../../ui/Glass';
 import { Icon } from '../../ui/Icons';
@@ -2078,6 +2079,10 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                 </div>
               </div>
             )}
+
+            <BentoScrollRegion ariaLabel="Spoke × size scorecard region" className="mt-1">
+              <CellScorecard />
+            </BentoScrollRegion>
 
             {/* Focusable Matrix Table Scroll Region */}
             <BentoScrollRegion ariaLabel="MENS ladder and spoke gate matrix" className="mt-1">
