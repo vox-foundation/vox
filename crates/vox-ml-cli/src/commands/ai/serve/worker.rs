@@ -69,6 +69,14 @@ impl Generation {
         Ok(Self { text, stats })
     }
 
+    /// A request skipped before it ran.
+    pub fn cancelled() -> Self {
+        Self {
+            text: String::new(),
+            stats: serde_json::json!({ "stop_reason": "cancelled" }),
+        }
+    }
+
     pub fn stat_u64(&self, key: &str) -> Option<u64> {
         self.stats.get(key).and_then(|v| v.as_u64())
     }
@@ -84,6 +92,23 @@ impl Generation {
             _ => "stop",
         }
     }
+}
+
+/// True when a streaming request's client has gone: its token receiver is dropped.
+#[cfg(feature = "execution-api")]
+pub(crate) fn skip_closed(tokens: &Option<tokio::sync::mpsc::UnboundedSender<String>>) -> bool {
+    tokens.as_ref().is_some_and(|t| t.is_closed())
+}
+
+/// Hand a dequeued request back to run, or answer it `cancelled` (not an error,
+/// so it is counted under `stop_cancelled`) when nobody waits for it any more.
+#[cfg(feature = "execution-api")]
+pub(crate) fn skip_if_closed(req: InferenceRequest) -> Option<InferenceRequest> {
+    if !skip_closed(&req.tokens) {
+        return Some(req);
+    }
+    let _ = req.reply.send(Ok(Generation::cancelled()));
+    None
 }
 
 /// Spawn the inference worker thread and return the channel sender.
@@ -153,6 +178,9 @@ pub fn spawn_inference_worker(
 
         tracing::info!("Inference worker ready — model: {model_path}");
         while let Ok(req) = rx.recv() {
+            let Some(req) = skip_if_closed(req) else {
+                continue;
+            };
             let prompt_json = inference_payload(&system_prompt, &req);
             let raw = match req.tokens.as_ref() {
                 Some(tokens) => vox_plugin_host::ml_stream::run_inference_streaming(
@@ -207,7 +235,8 @@ pub(crate) fn inference_payload(default_system_prompt: &str, req: &InferenceRequ
 
 #[cfg(all(test, feature = "execution-api"))]
 mod tests {
-    use super::{InferenceRequest, inference_payload};
+    use super::{Generation, InferenceRequest, inference_payload, skip_closed, skip_if_closed};
+    use crate::commands::ai::serve::metrics::ServeMetrics;
     use vox_eval::qwen_reasoning::Lane;
 
     #[test]
@@ -365,5 +394,88 @@ mod tests {
         req.lane = Lane::Codegen;
         let v: serde_json::Value = serde_json::from_str(&inference_payload("S", &req)).unwrap();
         assert_eq!(v["lane"], "codegen");
+    }
+
+    fn request_with(
+        tokens: Option<tokio::sync::mpsc::UnboundedSender<String>>,
+    ) -> (
+        InferenceRequest,
+        tokio::sync::oneshot::Receiver<Result<Generation, String>>,
+    ) {
+        let (reply, rx) = tokio::sync::oneshot::channel();
+        let req = InferenceRequest {
+            prompt: "hi".into(),
+            max_tokens: 8,
+            temperature: 0.0,
+            seed: None,
+            top_p: None,
+            top_k: 40,
+            output_mode: None,
+            system_prompt: None,
+            lane: Lane::Codegen,
+            reply,
+            tokens,
+        };
+        (req, rx)
+    }
+
+    #[test]
+    fn skip_closed_is_true_only_for_a_sender_whose_receiver_is_gone() {
+        assert!(
+            !skip_closed(&None),
+            "a non-streaming request is never skipped"
+        );
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+        assert!(
+            !skip_closed(&Some(tx.clone())),
+            "a live receiver is waited for"
+        );
+        drop(rx);
+        assert!(
+            skip_closed(&Some(tx)),
+            "a dropped receiver means nobody waits"
+        );
+    }
+
+    #[test]
+    fn a_cancelled_generation_is_counted_under_stop_cancelled() {
+        let g = Generation::cancelled();
+        assert_eq!(g.stop_reason(), Some("cancelled"));
+        let m = ServeMetrics::default();
+        m.record_generation(&g);
+        assert!(
+            m.render("m").contains("reason=\"cancelled\"} 1"),
+            "{}",
+            m.render("m")
+        );
+    }
+
+    #[test]
+    fn a_queued_request_nobody_waits_for_is_answered_cancelled_and_not_run() {
+        let (tok_tx, tok_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+        let (req, mut reply) = request_with(Some(tok_tx));
+        drop(tok_rx);
+        assert!(
+            skip_if_closed(req).is_none(),
+            "a closed request must not run"
+        );
+        let g = reply
+            .try_recv()
+            .expect("a reply")
+            .expect("cancelled, not an error");
+        assert_eq!(g.stop_reason(), Some("cancelled"));
+    }
+
+    #[test]
+    fn a_queued_request_with_a_live_client_is_handed_back_untouched() {
+        let (tok_tx, _tok_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+        let (req, mut reply) = request_with(Some(tok_tx));
+        assert!(skip_if_closed(req).is_some());
+        assert!(
+            reply.try_recv().is_err(),
+            "no reply is sent for a request that runs"
+        );
+        let (req, _reply) = request_with(None);
+        assert!(skip_if_closed(req).is_some());
     }
 }
