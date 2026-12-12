@@ -99,6 +99,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      # keyring's secret-service backend links libdbus-1 on Linux (no-op elsewhere).
+      - uses: ./.github/actions/install-linux-system-deps
+
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
         with:
@@ -321,6 +324,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      # keyring's secret-service backend links libdbus-1 on Linux (no-op elsewhere).
+      - uses: ./.github/actions/install-linux-system-deps
 
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
