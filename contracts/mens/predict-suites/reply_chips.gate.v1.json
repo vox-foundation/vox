@@ -1,0 +1,49 @@
+{
+  "schema": "vox_predict_set_v1",
+  "kind": "reply_chips",
+  "tier": "gate",
+  "set_id": "reply_chips-gate-v1",
+  "provenance": {
+    "authorship": "llm-generated",
+    "authorship_model": "claude-sonnet-5-5",
+    "created": "2026-12-12",
+    "verification_steps": [
+      "Mechanical lint by validate_set (schema, spread, hygiene, provenance fields) and the scrub cross-check (every context equals what the engine's scrub_turn returns and contains no secret shape).",
+      "The author's own second pass of every item against a checklist: no private data, the reference is a plausible human reply, the item is not answerable by echoing the context, no near-duplicate of another item in the same file."
+    ],
+    "independent_human_review": false,
+    "human_attested_by": null
+  },
+  "items": [
+    {"id": "rc-g-01", "group": "confirmation_request", "context": "I can delete the old log files to free up space. They are all older than ninety days. This cannot be undone.", "references": ["Yes, go ahead", "Keep them for now", "Archive them first instead"]},
+    {"id": "rc-g-02", "group": "confirmation_request", "context": "I am about to overwrite the existing config with the new defaults. A backup copy will be saved beside it. Shall I continue?", "references": ["Yes, go ahead", "No, stop there", "Show me the changes first"]},
+    {"id": "rc-g-03", "group": "confirmation_request", "context": "The report is ready to send to the whole team. It includes the draft figures from this morning. Do you want me to send it?", "references": ["Yes, go ahead", "Hold on, not yet", "Only my manager should get it"]},
+    {"id": "rc-g-04", "group": "confirmation_request", "context": "I found two files with the same name in different folders. I can merge them into one folder and keep the newer version of each. Is that fine?", "references": ["Yes, merge them", "No, leave both as they are", "Let me look first"]},
+    {"id": "rc-g-05", "group": "confirmation_request", "context": "The update restarts the server and takes about five minutes. Users will be disconnected during that time. Ready when you are.", "references": ["Start it tonight instead", "Yes, you can begin", "Wait until the meeting ends"]},
+    {"id": "rc-g-06", "group": "confirmation_request", "context": "I am going to archive the completed tickets from last quarter. Anyone can still search for them afterward. Okay to proceed?", "references": ["Yes, that is fine", "Wait, ask the team first", "No, leave them open"]},
+    {"id": "rc-g-07", "group": "clarifying_question", "context": "How many people will be using the dashboard? That decides how much capacity I set aside. Rough numbers are fine.", "references": ["Just me", "Roughly a dozen", "Not sure yet"]},
+    {"id": "rc-g-08", "group": "clarifying_question", "context": "What should the new project be called? I will use the name for the folder and the first commit message. A short name works best.", "references": ["Let's call it Harbor", "Use something neutral for now", "I haven't decided yet"]},
+    {"id": "rc-g-09", "group": "clarifying_question", "context": "Do you prefer short answers or detailed ones? I can adjust my style for the rest of the conversation. You can change it later.", "references": ["Keep it brief", "Thorough, with some examples", "Depends on the topic"]},
+    {"id": "rc-g-10", "group": "clarifying_question", "context": "Where should I save the generated report? The default is the downloads folder, but I can use any folder you name. I will not overwrite anything.", "references": ["Put it on the desktop", "In the shared drive", "Wherever you usually keep them"]},
+    {"id": "rc-g-11", "group": "clarifying_question", "context": "Who is the main audience for this guide? The wording and the level of detail would differ. I do not want to guess.", "references": ["New hires mostly", "Our customers", "Mixed, a bit of both"]},
+    {"id": "rc-g-12", "group": "clarifying_question", "context": "When do you need this finished? If it is by tomorrow I will skip the optional parts. Otherwise I can add the extra charts.", "references": ["By Friday afternoon", "Early next week is fine", "As soon as possible"]},
+    {"id": "rc-g-13", "group": "options_offered", "context": "I can give you the summary as bullet points, as a short paragraph, or as a table. Bullet points are the easiest to scan. A table works best for numbers.", "references": ["The table, please", "Just a paragraph", "Bullets work for me"]},
+    {"id": "rc-g-14", "group": "options_offered", "context": "There are two ways to deploy this change. We can release it to everyone at once, or roll it out to ten percent of users first. The staged route is safer but slower.", "references": ["Roll it out gradually", "Everyone at once is fine", "Let's ask the team"]},
+    {"id": "rc-g-15", "group": "options_offered", "context": "For the background I can use a solid color, a soft gradient, or a photo of a mountain range. The photo is the most eye-catching. The solid color loads fastest.", "references": ["The soft gradient looks nice", "Use the photo", "Keep it plain"]},
+    {"id": "rc-g-16", "group": "options_offered", "context": "We could meet on Tuesday morning, Wednesday afternoon, or Friday at noon. Tuesday works best for the other attendees. I have no preference myself.", "references": ["Wednesday suits me", "Friday is too late", "Whichever is easiest for you"]},
+    {"id": "rc-g-17", "group": "options_offered", "context": "I can translate the document into Spanish, French or German. Spanish is the quickest because I have a glossary for it. The others may need a second pass.", "references": ["Spanish, thank you", "French please", "German, take your time"]},
+    {"id": "rc-g-18", "group": "options_offered", "context": "Would you like me to keep going with the next section, or stop here so you can review what I have so far? Either is fine with me.", "references": ["Please continue", "Let me check first", "Stop here for today"]},
+    {"id": "rc-g-19", "group": "task_done", "context": "I fixed the typo in the title and regenerated the page. The change is live on the preview site. Nothing else was affected.", "references": ["Thanks, that works", "Looks great to me", "Please do the footer too"]},
+    {"id": "rc-g-20", "group": "task_done", "context": "The backup finished successfully and took twelve minutes. All forty folders were copied. The log is saved next to the archive.", "references": ["Perfect, thank you", "Nice, run it weekly", "Can you email me a copy?"]},
+    {"id": "rc-g-21", "group": "task_done", "context": "I have updated the spreadsheet with this month's numbers. The totals now match the invoice. I highlighted the one row that changed.", "references": ["Great, send it over", "Thanks, I will review it", "Good, can I forward it?"]},
+    {"id": "rc-g-22", "group": "task_done", "context": "Your appointment has been moved to Thursday at ten. A confirmation email is on its way. You do not need to do anything else.", "references": ["Thank you very much", "That works for me", "Can you add a reminder?"]},
+    {"id": "rc-g-23", "group": "task_done", "context": "The script ran without errors and produced forty rows of output. I checked the first and last rows by hand. They look correct.", "references": ["Excellent, thanks", "Save the output please", "Now run it on the full data"]},
+    {"id": "rc-g-24", "group": "task_done", "context": "I set a timer for twenty minutes. I will let you know when it goes off. Good luck with the baking.", "references": ["Thanks, I will need it", "Make it a bit longer", "Cancel that, please"]},
+    {"id": "rc-g-25", "group": "error_report", "context": "The upload failed because the connection dropped halfway. Nothing was saved on the server. I can try again whenever you like.", "references": ["Yes, give it another go", "Show me the error details", "Skip it for now"]},
+    {"id": "rc-g-26", "group": "error_report", "context": "I could not open the file because it is protected by a password. I do not have the password. The file itself looks intact.", "references": ["Hold on, I will look it up", "Use the backup copy", "Never mind, forget it"]},
+    {"id": "rc-g-27", "group": "error_report", "context": "The tests failed in two places. One is a timing issue that seems unrelated to my change. The other is a real bug in the new code.", "references": ["Start with the second one", "Run that flaky one again", "Show me both failures"]},
+    {"id": "rc-g-28", "group": "error_report", "context": "I was unable to connect to the database. The server did not respond within thirty seconds. It may be down or blocked by a firewall.", "references": ["Check whether it is running", "Ask the admin about it", "Try the standby machine"]},
+    {"id": "rc-g-29", "group": "error_report", "context": "The image could not be generated because the description was too long. The limit is five hundred characters. Yours was almost double that.", "references": ["Shorten it and retry", "Give me the short version", "Cut the second paragraph"]},
+    {"id": "rc-g-30", "group": "error_report", "context": "Your payment was declined by the bank. No money was taken from your account. The card may have expired.", "references": ["Try my other one then", "Let me check with them", "Cancel the order"]}
+  ]
+}

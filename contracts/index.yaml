@@ -811,6 +811,60 @@ contracts:
     enforced_by:
       - cargo nextest run -p vox-populi --features mens predict_core
 
+  - id: mens-predict-suite-next-prompt-dev-v1
+    path: contracts/mens/predict-suites/next_prompt.dev.v1.json
+    owner: mens
+    kind: json
+    description: The dev set (10 items) for next_prompt, authored synthetic text with llm-generated provenance and no independent human review; the only set used for iteration.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_set
+      - cargo nextest run -p vox-orchestrator-mcp --test predict_sets
+
+  - id: mens-predict-suite-next-prompt-gate-v1
+    path: contracts/mens/predict-suites/next_prompt.gate.v1.json
+    owner: mens
+    kind: json
+    description: The frozen gate set (30 items) for next_prompt, authored synthetic text with llm-generated provenance and no independent human review; scored once per recorded result and never tuned against.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_set
+      - cargo nextest run -p vox-orchestrator-mcp --test predict_sets
+
+  - id: mens-predict-suite-live-ghost-dev-v1
+    path: contracts/mens/predict-suites/live_ghost.dev.v1.json
+    owner: mens
+    kind: json
+    description: The dev set (10 items) for live_ghost, authored synthetic text with llm-generated provenance and no independent human review; the only set used for iteration.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_set
+      - cargo nextest run -p vox-orchestrator-mcp --test predict_sets
+
+  - id: mens-predict-suite-live-ghost-gate-v1
+    path: contracts/mens/predict-suites/live_ghost.gate.v1.json
+    owner: mens
+    kind: json
+    description: The frozen gate set (30 items) for live_ghost, authored synthetic text with llm-generated provenance and no independent human review; scored once per recorded result and never tuned against.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_set
+      - cargo nextest run -p vox-orchestrator-mcp --test predict_sets
+
+  - id: mens-predict-suite-reply-chips-dev-v1
+    path: contracts/mens/predict-suites/reply_chips.dev.v1.json
+    owner: mens
+    kind: json
+    description: The dev set (10 items) for reply_chips, authored synthetic text with llm-generated provenance and no independent human review; the only set used for iteration.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_set
+      - cargo nextest run -p vox-orchestrator-mcp --test predict_sets
+
+  - id: mens-predict-suite-reply-chips-gate-v1
+    path: contracts/mens/predict-suites/reply_chips.gate.v1.json
+    owner: mens
+    kind: json
+    description: The frozen gate set (30 items) for reply_chips, authored synthetic text with llm-generated provenance and no independent human review; scored once per recorded result and never tuned against.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_set
+      - cargo nextest run -p vox-orchestrator-mcp --test predict_sets
+
   - id: mens-attempt-ledger-schema-v1
     path: contracts/mens/attempt-ledger.v1.schema.json
     owner: mens
