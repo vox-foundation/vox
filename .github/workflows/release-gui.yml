@@ -45,8 +45,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
-            target: universal-apple-darwin
+          # macOS is built by gui-macos.yml (called from release-binaries.yml):
+          # it reuses the already-built vox / vox-ml-cli binaries, because
+          # compiling them here for two arches could not fit the 180-minute cap.
           - os: windows-latest
             target: x86_64-pc-windows-msvc
           - os: ubuntu-latest
