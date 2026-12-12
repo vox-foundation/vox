@@ -60,7 +60,7 @@ fn accepts_relative_help_doc_under_root() {
 #[test]
 fn resolves_workspace_paths_without_double_docs_src_prefix() {
     let repo = Path::new("/repo");
-    let lib = Path::new("/home/user/.vox/library");
+    let lib = Path::new("/data/.vox/library");
 
     let src_doc =
         resolve_workspace_doc_path(repo, Some(lib), "docs/src/reference/cli.md").expect("src");
@@ -90,13 +90,13 @@ fn resolves_workspace_paths_without_double_docs_src_prefix() {
 
     let lib_doc =
         resolve_workspace_doc_path(repo, Some(lib), "~/.vox/library/notes.md").expect("lib");
-    assert_eq!(lib_doc, PathBuf::from("/home/user/.vox/library/notes.md"));
+    assert_eq!(lib_doc, PathBuf::from("/data/.vox/library/notes.md"));
 }
 
 #[test]
 fn rejects_env_secrets_and_traversal_in_workspace_doc_resolver() {
     let repo = Path::new("/repo");
-    let lib = Path::new("/home/user/.vox/library");
+    let lib = Path::new("/data/.vox/library");
 
     assert!(resolve_workspace_doc_path(repo, Some(lib), ".env").is_err());
     assert!(resolve_workspace_doc_path(repo, Some(lib), ".env.local").is_err());

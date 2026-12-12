@@ -482,7 +482,7 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
             // SAFETY: single-threaded CLI entry before inference backend runs.
             #[allow(unsafe_code)]
             unsafe {
-                std::env::set_var("VOX_MENS_PREFIX_CACHE", "0");
+                std::env::set_var("VOX_MENS_NO_PREFIX_CACHE", "1");
             }
         }
         let (model_dir, subject) = resolve_model_dir_and_subject(&args)?;

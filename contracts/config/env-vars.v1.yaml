@@ -5220,3 +5220,34 @@ variables:
     required: false
     introduced_in: "0.6.0"
     description: "Path to the Vox GUI binary that vox gui launches, overriding the dev-build, installed and sibling-binary lookup."
+  - name: "VOX_BROKER_ADAPTIVE_JOBS"
+    owner_crate: "vox-cargo-shim"
+    kind: "bool"
+    required: false
+    introduced_in: "0.7.0"
+    default: "1"
+    description: "Set to 0/false/no/off to stop the cargo build-broker shim scaling CARGO_BUILD_JOBS down under high load."
+  - name: "VOX_MENS_HF_STAGE_DIR"
+    owner_crate: "vox-populi"
+    kind: "path"
+    required: false
+    introduced_in: "0.7.0"
+    description: "Parent directory for MENS Hugging Face Hub upload staging; unset uses .hf-stage beside the run directory."
+  - name: "VOX_LNK_PATH"
+    owner_crate: "voxup"
+    kind: "path"
+    required: false
+    introduced_in: "0.7.0"
+    description: "Internal, not an operator setting. voxup passes the Start Menu shortcut path to its PowerShell child process."
+  - name: "VOX_GUI_PATH"
+    owner_crate: "voxup"
+    kind: "path"
+    required: false
+    introduced_in: "0.7.0"
+    description: "Internal, not an operator setting (see VOX_GUI_BIN). voxup passes the shortcut's target binary to its PowerShell child process."
+  - name: "VOX_WORK_DIR"
+    owner_crate: "voxup"
+    kind: "path"
+    required: false
+    introduced_in: "0.7.0"
+    description: "Internal, not an operator setting. voxup passes the shortcut's working directory to its PowerShell child process."
