@@ -11,13 +11,13 @@ use vox_orchestrator::models::ModelRegistry;
 use vox_populi::mens::predict_base::{PREDICT_BASE_PIN, served_model_name_of};
 
 use super::PredictKind;
-use super::context::{ContextRefusal, TurnRef, build_context, scrub_draft};
+use super::context::{ContextRefusal, PredictContext, TurnRef, build_context, scrub_draft};
 use super::dispatch::{DispatchError, DispatchRequest, Source, dispatch};
 use super::filter::{filter_chips, filter_ghost, filter_next_prompt};
 use super::memo::{Memo, MemoKey};
 use super::model_check::{ModelCheck, ModelCheckCache, verify};
 use super::route::{PredictPrivacyCfg, RouteRefusal, is_loopback_base_url};
-use super::supersede::SupersedeRegistry;
+use super::supersede::{Stale, SupersedeRegistry};
 
 /// A stored turn, owned (the tool reads the history out of the orchestrator context).
 #[derive(Debug, Clone)]
@@ -188,7 +188,7 @@ pub struct Prediction {
 pub enum PredictOutcome {
     Ok(Prediction),
     Refused(Refusal),
-    /// A newer request replaced this one (plan 05).
+    /// A newer request for the same session and kind replaced this one.
     Superseded,
     /// The model answered but nothing usable survived.
     Empty,
@@ -272,12 +272,9 @@ async fn run_inner(
     deps: &EngineDeps<'_>,
     tier: &'static str,
     draft: Option<String>,
+    context: PredictContext,
     started: Instant,
 ) -> PredictOutcome {
-    let context = match build_context(&turn_refs(&req.history)) {
-        Ok(c) => c,
-        Err(e) => return PredictOutcome::Refused(e.into()),
-    };
     let budget = (deps.deadline)(req.kind);
     let key = MemoKey {
         session: req.session_id.clone(),
@@ -369,10 +366,22 @@ pub async fn run(req: &PredictRequest, deps: &EngineDeps<'_>) -> PredictOutcome 
         }
         _ => None,
     };
+    // Built before registering: a refused request must not cancel a good one in flight.
+    let context = match build_context(&turn_refs(&req.history)) {
+        Ok(c) => c,
+        Err(e) => return PredictOutcome::Refused(e.into()),
+    };
     let budget = (deps.deadline)(req.kind);
-    tokio::time::timeout(budget, run_inner(req, deps, tier, draft, started))
+    let work = tokio::time::timeout(budget, run_inner(req, deps, tier, draft, context, started));
+    // Replaced mid-flight, the model call is dropped here, which closes its connection.
+    match deps
+        .supersede
+        .guarded(&req.session_id, req.kind, req.request_id, work)
         .await
-        .unwrap_or(PredictOutcome::Refused(Refusal::Timeout))
+    {
+        Ok(out) => out.unwrap_or(PredictOutcome::Refused(Refusal::Timeout)),
+        Err(Stale) => PredictOutcome::Superseded,
+    }
 }
 
 #[cfg(test)]

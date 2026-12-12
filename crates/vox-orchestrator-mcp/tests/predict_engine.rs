@@ -733,3 +733,334 @@ async fn the_listing_is_cached_for_the_positive_ttl_then_asked_again() {
         "asked again after the TTL"
     );
 }
+
+// ---- 664-05: newest request wins ----------------------------------------------------------
+
+/// A loopback server that serves the pinned model and answers a completion only after `delay`.
+async fn slow_server(pieces: &[&str], delay: Duration) -> MockServer {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("content-type", "text/event-stream")
+                .set_body_string(sse(pieces))
+                .set_delay(delay),
+        )
+        .mount(&server)
+        .await;
+    mount_models(&server, 200, &listing(&[SERVED])).await;
+    server
+}
+
+fn with_id(mut req: PredictRequest, id: u64) -> PredictRequest {
+    req.request_id = Some(id);
+    req
+}
+
+async fn wait_until(what: &str, mut cond: impl FnMut() -> bool) {
+    for _ in 0..500 {
+        if cond() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("timed out waiting for {what}");
+}
+
+#[tokio::test]
+async fn a_newer_request_for_the_same_session_and_kind_supersedes_the_older_one_at_once() {
+    let server = slow_server(&["Sounds good."], Duration::from_millis(600)).await;
+    let privacy = cfg(&server.uri(), false);
+    let h = Harness::new();
+    let older = with_id(request(PredictKind::NextPrompt, None, clean_history()), 1);
+    let newer = with_id(request(PredictKind::NextPrompt, None, clean_history()), 2);
+
+    // Measured from the moment the newer request starts: a cold first poll of the older one can
+    // block the (single-threaded) test runtime for seconds under load, which says nothing about
+    // whether the older call waited for the model.
+    let newer_started = std::cell::Cell::new(None);
+    let a = async {
+        let out = go(&h, &privacy, &older).await;
+        (out, std::time::Instant::now())
+    };
+    let b = async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        newer_started.set(Some(std::time::Instant::now()));
+        go(&h, &privacy, &newer).await
+    };
+    let ((a_out, a_done), b_out) = tokio::join!(a, b);
+    let a_took = a_done.saturating_duration_since(newer_started.get().expect("newer started"));
+
+    assert_eq!(a_out, PredictOutcome::Superseded);
+    assert!(
+        a_took < Duration::from_millis(400),
+        "the older call waited for the model: {a_took:?} after the newer request started"
+    );
+    assert!(matches!(b_out, PredictOutcome::Ok(_)), "{b_out:?}");
+    assert!(h.supersede.is_empty(), "a registry entry leaked");
+}
+
+#[tokio::test]
+async fn an_older_request_arriving_late_is_refused_without_a_model_call() {
+    let server = slow_server(&["Sounds good."], Duration::from_millis(800)).await;
+    let privacy = cfg(&server.uri(), false);
+    let h = Harness::new();
+    let newer = with_id(request(PredictKind::NextPrompt, None, clean_history()), 2);
+    let older = with_id(request(PredictKind::NextPrompt, None, clean_history()), 1);
+
+    let b = go(&h, &privacy, &newer);
+    let a = async {
+        // The newer request is in flight (its model call has been sent) when the older arrives.
+        for _ in 0..300 {
+            if completion_requests(&server).await == 1 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(completion_requests(&server).await, 1, "newer never sent");
+        let out = go(&h, &privacy, &older).await;
+        (out, completion_requests(&server).await)
+    };
+    let (b_out, (a_out, sent_after_a)) = tokio::join!(b, a);
+
+    assert_eq!(a_out, PredictOutcome::Superseded);
+    assert_eq!(sent_after_a, 1, "the stale request reached the model");
+    assert!(matches!(b_out, PredictOutcome::Ok(_)), "{b_out:?}");
+}
+
+#[tokio::test]
+async fn different_kinds_and_different_sessions_never_cancel_each_other() {
+    let server = slow_server(&["fine"], Duration::from_millis(300)).await;
+    let privacy = cfg(&server.uri(), false);
+    let h = Harness::new();
+    let base = with_id(request(PredictKind::NextPrompt, None, clean_history()), 1);
+    let other_kind = with_id(request(PredictKind::ReplyChips, None, clean_history()), 2);
+    let mut other_session = with_id(base.clone(), 2);
+    other_session.session_id = "sess-2".into();
+
+    let (a, b, c) = tokio::join!(
+        go(&h, &privacy, &base),
+        async {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            go(&h, &privacy, &other_kind).await
+        },
+        async {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            go(&h, &privacy, &other_session).await
+        },
+    );
+    for (name, out) in [("same", a), ("other kind", b), ("other session", c)] {
+        assert!(matches!(out, PredictOutcome::Ok(_)), "{name}: {out:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_refused_request_does_not_cancel_a_good_one_in_flight() {
+    let server = slow_server(&["fine"], Duration::from_millis(600)).await;
+    let privacy = cfg(&server.uri(), false);
+    let h = Harness::new();
+    let good = with_id(request(PredictKind::NextPrompt, None, clean_history()), 1);
+
+    let a = go(&h, &privacy, &good);
+    let refusals = async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let no_turn = vec![turn("u1", "user", "hi")];
+        let cases = [
+            (
+                "gate",
+                run(
+                    &with_id(request(PredictKind::NextPrompt, None, clean_history()), 2),
+                    &h.deps(&privacy, &production_gate, &live_tier),
+                )
+                .await,
+                Refusal::GateNoOfflineResult,
+            ),
+            (
+                "tier",
+                run(
+                    &with_id(request(PredictKind::NextPrompt, None, clean_history()), 3),
+                    &h.deps(&privacy, &permissive_gate, &production_tier),
+                )
+                .await,
+                Refusal::TierOff,
+            ),
+            (
+                "input",
+                go(
+                    &h,
+                    &privacy,
+                    &with_id(request(PredictKind::NextPrompt, None, no_turn), 4),
+                )
+                .await,
+                Refusal::PrivacyNoTurn,
+            ),
+        ];
+        for (name, out, want) in cases {
+            assert_eq!(out, PredictOutcome::Refused(want), "{name}");
+        }
+    };
+    let (a_out, ()) = tokio::join!(a, refusals);
+    assert!(
+        matches!(a_out, PredictOutcome::Ok(_)),
+        "a refused request cancelled the good one: {a_out:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_superseded_call_never_populates_the_memo_and_no_exit_leaks_an_entry() {
+    let server = slow_server(&["go on"], Duration::from_millis(400)).await;
+    let privacy = cfg(&server.uri(), false);
+    let h = Harness::new();
+    let ghost = |draft: &str, id| {
+        with_id(
+            request(PredictKind::LiveGhost, Some(draft), clean_history()),
+            id,
+        )
+    };
+    let (first, second) = (ghost("let me ", 1), ghost("let me think ", 2));
+    let (a_out, b_out) = tokio::join!(go(&h, &privacy, &first), async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        go(&h, &privacy, &second).await
+    });
+    assert_eq!(a_out, PredictOutcome::Superseded);
+    assert!(matches!(b_out, PredictOutcome::Ok(_)), "{b_out:?}");
+    assert!(h.supersede.is_empty(), "supersede exit leaked an entry");
+
+    // The superseded request's key was never stored: asking again reaches the model.
+    let before = completion_requests(&server).await;
+    let again = go(&h, &privacy, &ghost("let me ", 3)).await;
+    assert!(matches!(again, PredictOutcome::Ok(_)), "{again:?}");
+    assert_eq!(
+        completion_requests(&server).await,
+        before + 1,
+        "the superseded call had populated the memo"
+    );
+    assert!(h.supersede.is_empty(), "success exit leaked an entry");
+
+    // Timeout exit.
+    let mut deps = h.deps(&privacy, &permissive_gate, &live_tier);
+    deps.deadline = |_| Duration::from_millis(50);
+    let out = run(&ghost("let me again ", 4), &deps).await;
+    assert_eq!(out, PredictOutcome::Refused(Refusal::Timeout));
+    assert!(h.supersede.is_empty(), "timeout exit leaked an entry");
+
+    // Refusal exit (after registration there is nothing left to refuse; a pre-registration
+    // refusal never registers).
+    let out = go(
+        &h,
+        &privacy,
+        &with_id(request(PredictKind::NextPrompt, None, vec![]), 5),
+    )
+    .await;
+    assert!(matches!(out, PredictOutcome::Refused(_)), "{out:?}");
+    assert!(h.supersede.is_empty(), "refusal exit leaked an entry");
+}
+
+struct Drip {
+    uri: String,
+    started: Arc<std::sync::atomic::AtomicBool>,
+    closed: Arc<std::sync::atomic::AtomicBool>,
+}
+
+/// A model server that serves the pinned model and then streams one piece every 20 ms until the
+/// client closes the connection, recording both facts.
+async fn drip_server() -> Drip {
+    use std::sync::atomic::AtomicBool;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let uri = format!("http://{}", listener.local_addr().unwrap());
+    let started = Arc::new(AtomicBool::new(false));
+    let closed = Arc::new(AtomicBool::new(false));
+    let (s, c) = (started.clone(), closed.clone());
+    tokio::spawn(async move {
+        while let Ok((mut sock, _)) = listener.accept().await {
+            let (s, c) = (s.clone(), c.clone());
+            tokio::spawn(async move {
+                let mut head = Vec::new();
+                let mut buf = vec![0u8; 16 * 1024];
+                while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match sock.read(&mut buf).await {
+                        Ok(0) | Err(_) => return,
+                        Ok(n) => head.extend_from_slice(&buf[..n]),
+                    }
+                }
+                if head.starts_with(b"GET /v1/models") {
+                    let body = listing(&[SERVED]);
+                    let _ = sock
+                        .write_all(
+                            format!(
+                                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\
+                                 content-length: {}\r\nconnection: close\r\n\r\n{body}",
+                                body.len()
+                            )
+                            .as_bytes(),
+                        )
+                        .await;
+                    return;
+                }
+                let (mut rd, mut wr) = sock.split();
+                let _ = wr
+                    .write_all(
+                        b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\n\
+                          connection: close\r\n\r\n",
+                    )
+                    .await;
+                s.store(true, Ordering::SeqCst);
+                let mut tick = tokio::time::interval(Duration::from_millis(20));
+                loop {
+                    tokio::select! {
+                        _ = tick.tick() => {
+                            let piece = serde_json::json!({"choices": [{"delta": {"content": "x "}}]});
+                            if wr.write_all(format!("data: {piece}\n\n").as_bytes()).await.is_err() {
+                                break;
+                            }
+                        }
+                        n = rd.read(&mut buf) => {
+                            if matches!(n, Ok(0) | Err(_)) {
+                                break;
+                            }
+                        }
+                    }
+                }
+                c.store(true, Ordering::SeqCst);
+            });
+        }
+    });
+    Drip {
+        uri,
+        started,
+        closed,
+    }
+}
+
+#[tokio::test]
+async fn superseding_drops_the_model_stream_so_the_connection_closes() {
+    let d = drip_server().await;
+    let privacy = cfg(&d.uri, false);
+    let h = Harness::new();
+    let older = with_id(request(PredictKind::NextPrompt, None, clean_history()), 1);
+
+    let a = go(&h, &privacy, &older);
+    let canceller = async {
+        wait_until("the model stream to start", || {
+            d.started.load(Ordering::SeqCst)
+        })
+        .await;
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(
+            !d.closed.load(Ordering::SeqCst),
+            "control: the stream must still be open before the supersede"
+        );
+        let _newer = h
+            .supersede
+            .register("sess-1", PredictKind::NextPrompt, Some(2))
+            .expect("newer registration");
+        wait_until("the connection to close", || {
+            d.closed.load(Ordering::SeqCst)
+        })
+        .await;
+    };
+    let (out, ()) = tokio::join!(a, canceller);
+    assert_eq!(out, PredictOutcome::Superseded);
+}
