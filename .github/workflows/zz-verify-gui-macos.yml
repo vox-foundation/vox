@@ -1,0 +1,17 @@
+name: zz verify gui-macos (throwaway)
+on:
+  push:
+    branches: [verify/gui-macos]
+concurrency:
+  group: zz-verify-gui-macos
+  cancel-in-progress: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  gui-macos:
+    uses: ./.github/workflows/gui-macos.yml
+    with:
+      run-id: "48861783524"
+      tag: v0.7.0-rc.2
+    secrets: inherit
