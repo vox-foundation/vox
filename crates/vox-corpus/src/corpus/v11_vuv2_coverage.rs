@@ -588,6 +588,224 @@ fn route_rows() -> impl Iterator<Item = CoverageRow> {
     })
 }
 
+/// Route search schemas: `(name, type, default, value used by links and buttons)` per field.
+const SEARCHES: [&[(&str, &str, &str, &str)]; 6] = [
+    &[
+        ("term", "str", "\"\"", "\"new\""),
+        ("shelf", "int", "1", "3"),
+    ],
+    &[
+        ("status", "str", "\"open\"", "\"closed\""),
+        ("max_rows", "int", "20", "60"),
+    ],
+    &[("archived", "bool", "false", "true")],
+    &[("owner", "str", "\"anyone\"", "\"me\"")],
+    &[
+        ("region", "str", "\"north\"", "\"south\""),
+        ("newest", "bool", "true", "false"),
+    ],
+    &[("min_count", "int", "0", "5")],
+];
+
+/// Ways to list `data`, as `(markup, what the prompt asks for)`.
+const LISTINGS: [(&str, &str); 3] = [
+    (
+        "for name in data key=name {\n    text() { name }\n}",
+        "a `text` per item",
+    ),
+    (
+        "list() {\n    for name in data key=name {\n        list_item() { text() { name } }\n    }\n}",
+        "a `list`",
+    ),
+    (
+        "row(wrap=true, gap=\"2\") {\n    for name in data key=name {\n        badge() { name }\n    }\n}",
+        "wrapping `badge` chips",
+    ),
+];
+
+const FRAMEWORK_KINDS: [&str; 7] = [
+    "link",
+    "navigate",
+    "cache",
+    "auth",
+    "mutate",
+    "cache_mutate",
+    "live",
+];
+
+const FRAMEWORK_PHRASINGS: [&str; 3] = [
+    "Write a `.vox` file for %T: %A.",
+    "In Vox VUV v2, build %T with %A.",
+    "%T needs %A. Write the Vox source.",
+];
+
+/// Framework features (typed search routes, caching, auth, mutations, live queries), each in 12
+/// domains. The `recipes` domain is skipped because `/recipes` is a held-out eval route.
+fn framework_rows() -> Vec<CoverageRow> {
+    let domains: Vec<_> = DOMAINS.iter().filter(|d| d.0 != "recipes").collect();
+    let mut out = Vec::new();
+    for (f, kind) in FRAMEWORK_KINDS.iter().enumerate() {
+        for k in 0..12 {
+            let domain = domains[(f * 5 + k) % domains.len()];
+            let (slug, stem, title, noun, _) = *domain;
+            let many = plural(noun);
+            let search = SEARCHES[(f + k) % SEARCHES.len()];
+            let (listing, listing_ask) = LISTINGS[(f + k) % LISTINGS.len()];
+            let join = |each: &dyn Fn(&(&str, &str, &str, &str)) -> String| {
+                search.iter().map(each).collect::<Vec<_>>().join(", ")
+            };
+            let params = join(&|s| format!("{}: {}", s.0, s.1));
+            let schema = join(&|s| format!("{}: {} = {}", s.0, s.1, s.2));
+            let values = join(&|s| format!("{}: {}", s.0, s.3));
+            let ttl = ["20s", "75s", "3m", "10m"][k % 4];
+            // Links and buttons need a declared route; the other kinds have one half the time.
+            let searched = matches!(*kind, "link" | "navigate");
+            let routed = searched || (*kind != "live" && k % 2 == 0);
+            let fallbacks = *kind == "link" || (routed && k % 4 == 0);
+
+            let screen = format!("{stem}{}", camel(kind));
+            let query = format!("{}_{slug}", ["list", "fetch", "load"][k % 3]);
+            let change = format!("add_{noun}");
+            let args = if searched { params.as_str() } else { "" };
+            let cache = format!("@cache(ttl: \"{ttl}\", tags: [\"{slug}\"]");
+            let sample =
+                format!("query {query}({args}) to list[str] {{\n    return [\"First {noun}\"]\n}}");
+            let mutation = |extra: &str| {
+                format!(
+                    "\n\nmutation(invalidates: [{query}]) {change}(label: str) to Result[str] {{\n{extra}    return Ok(label)\n}}"
+                )
+            };
+            let form = format!(
+                "input(placeholder=\"New {noun}\", bind=draft)\nbutton(radius=\"md\", on_click={{fn() {{ {change}(draft) }}}}) {{ \"Add {noun}\" }}\n"
+            );
+            let form_ask = format!(
+                "a `mutation(invalidates: [{query}]) {change}(label: str) to Result[str]`, and a `{screen}` view with an input and an 'Add {noun}' button that calls the mutation above {listing_ask}"
+            );
+
+            // `(data layer, state, markup before the listing, markup after it, ask)`.
+            let (data, state, before, after, mut ask) = match *kind {
+                "link" => (
+                    sample,
+                    "",
+                    String::new(),
+                    format!("\nlink(to=\"/{slug}\", search={{ {values} }}) {{ \"More {many}\" }}"),
+                    format!(
+                        "a `query {query}({params}) to list[str]`, and a `{screen}` view showing {listing_ask} and a typed `link(search=...)` labelled 'More {many}' to `{{ {values} }}`"
+                    ),
+                ),
+                "navigate" => (
+                    sample,
+                    "",
+                    format!(
+                        "button(radius=\"md\", on_click={{fn() {{ navigate(\"/{slug}\", {{ {values} }}) }}}}) {{ \"Change filter\" }}\n"
+                    ),
+                    String::new(),
+                    format!(
+                        "a `query {query}({params}) to list[str]`, and a `{screen}` view showing {listing_ask} under a 'Change filter' button that calls `navigate` with `{{ {values} }}`"
+                    ),
+                ),
+                "cache" => (
+                    format!("{cache})\n{sample}"),
+                    "",
+                    String::new(),
+                    String::new(),
+                    format!(
+                        "a public `@cache(ttl: \"{ttl}\", tags: [\"{slug}\"])` query `{query}`, and a `{screen}` view showing {listing_ask}"
+                    ),
+                ),
+                "auth" => (
+                    format!("{cache}, vary: [\"user\"])\n@auth(\"jwt\")\n{sample}"),
+                    "",
+                    String::new(),
+                    String::new(),
+                    format!(
+                        "a signed-in user's `{query}` query with `@auth(\"jwt\")` and `@cache(ttl: \"{ttl}\", tags: [\"{slug}\"], vary: [\"user\"])` so no user sees another's data, and a `{screen}` view showing {listing_ask}"
+                    ),
+                ),
+                "mutate" => (
+                    format!("{sample}{}", mutation("")),
+                    "    state draft: str = \"\"\n",
+                    form,
+                    String::new(),
+                    format!("a `query {query}`, {form_ask}"),
+                ),
+                "cache_mutate" => (
+                    format!(
+                        "{cache})\n{sample}{}",
+                        mutation(&format!("    invalidate_tag(\"{slug}\")\n"))
+                    ),
+                    "    state draft: str = \"\"\n",
+                    form,
+                    String::new(),
+                    format!(
+                        "a `@cache(ttl: \"{ttl}\", tags: [\"{slug}\"])` query `{query}`, {form_ask}. The mutation also invalidates the `{slug}` tag"
+                    ),
+                ),
+                "live" => {
+                    out.push(CoverageRow {
+                        id: format!("v11_cov_fw_live_{slug}"),
+                        prompt: FRAMEWORK_PHRASINGS[k % FRAMEWORK_PHRASINGS.len()]
+                            .replace("%T", title)
+                            .replace(
+                                "%A",
+                                &format!(
+                                    "a `@live` query `watch_{slug}({}: {}) to Stream[str]` and a `{screen}` view with a pause button that shows whether updates are paused",
+                                    search[0].0, search[0].1
+                                ),
+                            ),
+                        response: format!(
+                            "@live\nquery watch_{slug}({}: {}) to Stream[str] {{\n    return [\"{noun}:updated\"]\n}}\n\ncomponent {screen}() {{\n    state paused: bool = false\n    view: {} {{\n        heading(level=3) {{ \"{title}\" }}\n        button(radius=\"md\", on_click={{fn() {{ paused = not paused }}}}) {{ \"Pause updates\" }}\n        if paused {{\n            badge() {{ \"Paused\" }}\n        }} else {{\n            badge() {{ \"Live\" }}\n        }}\n    }}\n}}",
+                            search[0].0,
+                            search[0].1,
+                            ["column(gap=\"3\")", "card(pad=\"4\")", "terminal_well(pad=\"4\")"][k % 3]
+                        ),
+                    });
+                    continue;
+                }
+                other => unreachable!("framework kind {other}"),
+            };
+
+            let mut response = data;
+            if fallbacks {
+                let failed = ["empty_state()", "card(pad=\"4\")"][k / 2 % 2];
+                response.push_str(&format!(
+                    "\n\ncomponent {stem}Waiting() {{\n    view: skeleton(w=\"full\", h=\"{}px\", loading_fallback=true) {{ text() {{ \"Fetching {many}\" }} }}\n}}\n\ncomponent {stem}Offline() {{\n    view: {failed} {{ text() {{ \"Could not load {many}\" }} }}\n}}",
+                    40 + 8 * (k % 4)
+                ));
+            }
+            response.push_str(&format!(
+                "\n\ncomponent {screen}(data: list[str]) {{\n{state}    view: column(gap=\"3\", pad=\"4\") {{\n        heading(level=2) {{ \"{title}\" }}\n{}\n    }}\n}}",
+                indent(&format!("{before}{listing}{after}"), 8)
+            ));
+            if routed {
+                let mut with = format!("loader: {query}");
+                ask.push_str(&format!(". Route it at `/{slug}`"));
+                if searched {
+                    with.push_str(&format!(", search: {{ {schema} }}"));
+                    ask.push_str(&format!(" with search `{{ {schema} }}`"));
+                }
+                if fallbacks {
+                    with.push_str(&format!(", pending: {stem}Waiting, error: {stem}Offline"));
+                    ask.push_str(&format!(
+                        ", a pending skeleton `{stem}Waiting` and an error view `{stem}Offline`"
+                    ));
+                }
+                response.push_str(&format!(
+                    "\n\nroutes {{\n    \"/{slug}\" to {screen} with ({with})\n}}"
+                ));
+            }
+            out.push(CoverageRow {
+                id: format!("v11_cov_fw_{kind}_{slug}"),
+                prompt: FRAMEWORK_PHRASINGS[k % FRAMEWORK_PHRASINGS.len()]
+                    .replace("%T", title)
+                    .replace("%A", &ask),
+                response,
+            });
+        }
+    }
+    out
+}
+
 /// Repairs for the two UI mistakes the `forbidden` fixtures reject most often.
 fn repair_rows() -> impl Iterator<Item = CoverageRow> {
     DOMAINS.iter().flat_map(|(slug, stem, title, noun, verb)| {
@@ -621,6 +839,7 @@ pub(crate) fn rows() -> Vec<CoverageRow> {
         .into_iter()
         .chain(bento_rows())
         .chain(route_rows())
+        .chain(framework_rows())
         .chain(repair_rows())
         .collect()
 }
@@ -672,6 +891,67 @@ mod tests {
             let call = format!(" {p}(");
             let n = rows.iter().filter(|r| r.response.contains(&call)).count();
             assert!(n >= 10, "{p} appears in only {n} rows");
+        }
+    }
+
+    #[test]
+    fn framework_features_appear_in_many_rows() {
+        let rows = rows();
+        let fw: Vec<_> = rows
+            .iter()
+            .filter(|r| r.id.starts_with("v11_cov_fw_"))
+            .collect();
+        for feature in [
+            "@cache(ttl: ",
+            "vary: [\"user\"]",
+            "@auth(\"jwt\")",
+            "@live\n",
+            "mutation(invalidates: [",
+            "invalidate_tag(",
+            "link(to=\"/",
+            "navigate(\"/",
+            "pending: ",
+            "error: ",
+        ] {
+            let n = fw.iter().filter(|r| r.response.contains(feature)).count();
+            assert!(n >= 10, "`{feature}` appears in only {n} framework rows");
+        }
+        let searches: BTreeSet<_> = fw
+            .iter()
+            .filter_map(|r| r.response.split_once("search: {")?.1.split_once('}'))
+            .map(|x| x.0)
+            .collect();
+        assert!(searches.len() >= 5, "search schemas {searches:?}");
+        for r in &fw {
+            // `/recipes` is a route in the held-out eval set.
+            assert!(!r.response.contains("recipes"), "{} uses recipes", r.id);
+            // A cached query behind auth must vary by user.
+            assert_eq!(
+                r.response.contains("@auth("),
+                r.response.contains("vary: ["),
+                "{}",
+                r.id
+            );
+            // The features the answer uses are the features the prompt asks for.
+            for (feature, ask) in [
+                ("@cache(", "`@cache("),
+                ("@auth(", "`@auth("),
+                ("@live", "`@live`"),
+                ("mutation(", "`mutation(invalidates: "),
+                ("link(to=", "`link"),
+                ("navigate(", "`navigate`"),
+                ("search: {", "search `{"),
+                ("pending: ", "pending"),
+                ("error: ", "error"),
+                ("routes {", "Route it at `/"),
+            ] {
+                assert_eq!(
+                    r.response.contains(feature),
+                    r.prompt.contains(ask),
+                    "{}: `{feature}` prompt/response",
+                    r.id
+                );
+            }
         }
     }
 
