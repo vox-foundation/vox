@@ -1,0 +1,150 @@
+name: Release Crates
+
+# Publishes voxup and the plugin SDK crates (plus their first-party closure) to
+# crates.io. Plain release tags only (vX.Y.Z): prereleases (vX.Y.Z-rc.N) never
+# publish, because a crates.io publish is irreversible (yank only).
+#
+# Fail-closed gates, in order (runbook: docs/src/ci/crates-io-release-runbook.md):
+#   1. guard          tag == Cargo.toml version and the tag commit is on main.
+#   2. verify-order   the hand-listed publish order is a valid topological order
+#                     of the voxup + vox-plugin-sdk first-party closure (drift fails).
+#   3. await-binaries release-binaries.yml succeeded for this exact commit, so
+#                     crates.io never carries a version that has no binaries.
+#   4. publish        runs in the `crates-io` environment (required reviewers) AND
+#                     refuses unless the owner attested the environment is
+#                     protected (repo/env variable CRATES_IO_GATE_CONFIRMED=true).
+#                     GitHub silently auto-creates a missing environment with NO
+#                     protection, so the environment alone is not a gate.
+on:
+  push:
+    tags:
+      # Non-prerelease release tags only. Keep in sync with release-binaries.yml.
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-crates-${{ github.ref }}
+  # Never cancel a publish midway: a half-published set is hard to recover.
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # Leaf first. verify-order fails when this drifts from the cargo metadata closure.
+  PUBLISH_ORDER: >-
+    vox-mesh-types vox-scaling-policy vox-bounded-fs vox-crypto vox-secrets voxup
+    vox-plugin-types vox-plugin-api vox-plugin-sdk
+
+jobs:
+  guard:
+    uses: ./.github/workflows/version-tag-guard.yml
+
+  verify-order:
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust
+        uses: ./.github/actions/setup-rust
+      - name: Publish order matches the dependency closure
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo metadata --no-deps --format-version 1 --locked | jq -e --arg order "${PUBLISH_ORDER}" '
+            ($order | split(" ") | map(select(. != ""))) as $o
+            | (.packages | map({key: .name, value: [.dependencies[] | select(.path != null and .kind != "dev") | .name]}) | from_entries) as $deps
+            | def closure($n): [$n] + ($deps[$n] // [] | map(closure(.)) | add // []);
+              ((closure("voxup") + closure("vox-plugin-sdk")) | unique) as $need
+            | ($need - $o) as $missing | ($o - $need) as $extra
+            | [$o | to_entries[] | . as $e | ($deps[$e.value] // [])[] | select(. as $d | ($o | index($d)) as $i | $i == null or $i >= $e.key)] as $bad
+            | if ($missing + $extra + $bad | length) == 0 then "order ok: \($o | join(" "))"
+              else error("order drift: missing=\($missing) extra=\($extra) dep-not-earlier=\($bad)") end'
+
+  await-binaries:
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Require a successful binary release for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Poll up to ~25 min; if binaries take longer, re-run this workflow afterwards
+          # (safe: already-published versions are skipped).
+          for _ in $(seq 1 50); do
+            states="$(gh run list --workflow release-binaries.yml --commit "${GITHUB_SHA}" \
+              --event push --json status,conclusion,headBranch \
+              --jq "[.[] | select(.headBranch == \"${GITHUB_REF_NAME}\") | (.conclusion // .status)] | join(\" \")")"
+            case " ${states} " in
+              *" success "*) echo "release-binaries succeeded for ${GITHUB_SHA}"; exit 0 ;;
+            esac
+            echo "release-binaries state for ${GITHUB_REF_NAME}: '${states:-none}', waiting"
+            sleep 30
+          done
+          echo "::error::No successful release-binaries run for ${GITHUB_REF_NAME} (${GITHUB_SHA}); not publishing crates without binaries."
+          exit 1
+
+  publish:
+    needs: [guard, verify-order, await-binaries]
+    # Defense in depth: the trigger glob already excludes hyphenated tags.
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: crates-io
+    steps:
+      - uses: actions/checkout@v7
+      - name: Require the owner's environment-protection attestation
+        env:
+          GATE: ${{ vars.CRATES_IO_GATE_CONFIRMED }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GATE}" != "true" ]; then
+            echo "::error::Variable CRATES_IO_GATE_CONFIRMED is not 'true'. Create the 'crates-io' environment with required reviewers first (docs/src/ci/crates-io-release-runbook.md)."
+            exit 1
+          fi
+          # Best effort: GITHUB_TOKEN usually cannot read environment settings (403/404).
+          # If it can, a missing required-reviewers rule is a hard failure.
+          if rules="$(gh api "repos/${GH_REPO}/environments/crates-io" --jq '[.protection_rules[]?.type] | join(" ")' 2>/dev/null)"; then
+            case " ${rules} " in
+              *" required_reviewers "*) echo "environment crates-io has required reviewers" ;;
+              *) echo "::error::Environment crates-io has no required_reviewers rule (rules: '${rules}')."; exit 1 ;;
+            esac
+          else
+            echo "::warning::Could not read environment protection via API; relying on CRATES_IO_GATE_CONFIRMED attestation."
+          fi
+      - name: Install Rust
+        uses: ./.github/actions/setup-rust
+      - name: Publish in dependency order
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${CARGO_REGISTRY_TOKEN}" ]; then
+            echo "::error::CARGO_REGISTRY_TOKEN is not set in the crates-io environment."
+            exit 1
+          fi
+          version="${GITHUB_REF_NAME#v}"
+          for crate in ${PUBLISH_ORDER}; do
+            code="$(curl -sS -o /dev/null -w '%{http_code}' -A "vox-release-crates" \
+              "https://crates.io/api/v1/crates/${crate}/${version}")" || code="curl-failed"
+            case "${code}" in
+              200) echo "::notice::${crate} ${version} already on crates.io, skipping"; continue ;;
+              404) ;;
+              *) echo "::error::crates.io lookup for ${crate} ${version} returned '${code}'; refusing to guess."; exit 1 ;;
+            esac
+            echo "Publishing ${crate} ${version}"
+            cargo publish --locked -p "${crate}"
+          done

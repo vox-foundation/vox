@@ -4,8 +4,11 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+rust-version.workspace = true
 description = "Pure-types surface for the vox plugin system: manifests, skill types, state-backend trait. No abi_stable, no async runtime."
 readme = "README.md"
+keywords = ["vox", "plugin", "sdk"]
+categories = ["development-tools"]
 
 [dependencies]
 serde = { workspace = true, features = ["derive"] }

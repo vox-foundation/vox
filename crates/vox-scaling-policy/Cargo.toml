@@ -2,6 +2,8 @@
 name = "vox-scaling-policy"
 description = "Bounded-resource scaling policy types from the Vox project."
 readme = "README.md"
+keywords = ["vox", "scaling", "policy"]
+categories = ["development-tools"]
 version.workspace = true
 edition.workspace = true
 license.workspace = true
