@@ -25,11 +25,12 @@ use serde_yaml::Value;
 
 pub const FAST_CAP_MINS: u64 = 30;
 pub const SLOW_CAP_MINS: u64 = 180;
-/// Owner-authorised (2026-12-12) higher cap for the tag-triggered release build only:
+/// Owner-authorised (2026-12-12) cap for the tag-triggered release build only, set to
+/// the hosted-runner maximum (360) so no vox release build is ever cut off by it:
 /// hosted-Mac links ran 2h19m to 3h+ and rc.4's Apple Silicon build was cancelled at
 /// 180. Any other slow workflow stays at [`SLOW_CAP_MINS`]; adding to this list needs
 /// the owner's say-so. A fast (PR/branch-push) workflow can never use it.
-pub const RELEASE_CAP_MINS: u64 = 240;
+pub const RELEASE_CAP_MINS: u64 = 360;
 pub const RELEASE_CAP_WORKFLOWS: &[&str] = &["release-binaries.yml"];
 pub const REPORT_WORKFLOW: &str = "nightly-report.yml";
 /// Disabled at the repo level (`gh workflow disable`) — need a GPU runner
