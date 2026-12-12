@@ -23,3 +23,11 @@ Out-of-scope discoveries; not fixed by the plan that found them.
 - The wire-level single-line test cannot prove the stream stop (the mock delivers one SSE piece and the filter also cuts at the first line); the `LineCollector` unit tests carry that proof. A slow-drip mock that observes the connection closing would prove cancellation end to end (plan 05, with serve-side cancel).
 - Task 1 mutation proofs 2-5 and Task 2's four proofs ran as batches with attribution by assertion text, not one run each.
 - Pre-existing and unchanged: `tests/autonomous_chat_research_test.rs` does not compile (missing `cv_max_passes`/`cv_mode`).
+
+## From 664-05
+
+- The plan's serve verify command (`cargo nextest run -p vox-ml-cli serve`) is vacuous: `pub mod serve` is behind the `gpu` feature, so the default build runs none of the serve tests. Use `--features gpu` (82 serve tests). Later plans quoting the verify line should add it.
+- Pre-existing failures seen while verifying (code untouched by this plan): `vox-ml-cli` `commands::mens::populi::dispatch::serve_preconditions_tests::only_a_retired_harness_root_receipt_downgrades_to_a_warning` and `commands::corpus::distill_rust_rft::tests::retry_failed_preserves_kept_resamples_only_failed_and_attaches_round1_rejected` (both fail with `--features gpu serve`; the second matches the filter only through "preserves"); `vox-orchestrator-mcp` `chat_tools::chat::cv_flywheel::tests::stage2_vlm_cache_and_multi_pass_converge_and_harvest_auto_dpo` and `llm_bridge::local_health::tests::privacy_allows_any_passes_all_local_only_excludes_cloud_hard` in the broad `--lib` run.
+- Late older request after the newer one finished (explicit lower id, entry already removed) is accepted by the registry; plan 09's client half must keep ids monotonic and ignore stale replies.
+- A slow-drip mock now observes the connection close on supersede (`superseding_drops_the_model_stream_so_the_connection_closes`); the single-line stop still rests on the `LineCollector` unit tests (plan 04 note).
+- A cold first `go()` in the engine tests takes about a second of synchronous work on this machine (the memo/supersede wire test takes 4 to 16 s under load); worth profiling if the prediction path's first-call latency matters (plan 06 measures tiers).
