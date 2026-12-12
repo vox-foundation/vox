@@ -33,6 +33,7 @@ pub mod tool_selection_synth;
 pub mod trace_ingest;
 pub mod v11_heldout_suites;
 pub mod v11_spoke_corpora;
+mod v11_vuv2_coverage;
 pub mod v7;
 pub mod vox_reasoning_synth;
 

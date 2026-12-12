@@ -96,23 +96,22 @@ It intentionally excludes runtime-only telemetry counters and post-hoc eval outc
 | **`vox-populi`** `TrainingBackend` | Trait in `tensor/backend.rs`; Candle implementation in `tensor/backend_candle_qlora.rs` + `tensor/candle_qlora_train` modules. |
 | **`vox-populi`** `run_mens_training` | Dispatch in `tensor/lora_train.rs` with contract/planner/preflight gates. |
 | **`vox-populi`** `LoraTrainingConfig` | `tensor/training_config.rs` (`MensTokenizerMode`, provenance/trajectory knobs). |
-| **`vox train`** | Legacy: **`--provider local`** **spawns** **`vox mens train`** with **`--data-mode strict`** (stale fingerprint → blocking refresh, then train) and a default 4080-class QLoRA recipe (see `crates/vox-cli/src/commands/ai/train.rs`). **`--native`** uses the old Burn scratch trainer when built with **`mens-dei`**. Together remote unchanged. |
+| **`vox train`** | Rewritten to **`vox mens train`** (`crates/vox-cli/src/argv_normalize.rs`). |
 | **`vox mens train-uv`** | **Retired** — bails; use **`vox mens train --backend qlora`**. |
-| **`vox-schola train`** | When `vox` is discoverable (`VOX_EXE`, sibling of `vox-schola`, or `PATH`), **`train` forwards to `vox mens train`** with the same QLoRA flags (set **`VOX_SCHOLA_FORWARD=never`** to run the standalone schola trainer; **`VOX_SCHOLA_FORWARD=always`** requires `vox`). |
 
 ## Training data mode (`--data-mode`)
 
-- **`strict`**: if the corpus fingerprint is stale, **`train_arm` runs the same refresh** as `auto-refresh` (synthetic regen, `vox mens pipeline` with train skipped, mix copy) **before** training; **any refresh step failure aborts**. Use for CI, release gates, and reproducible local runs.
+- **`strict`**: if the corpus fingerprint is stale, **`train_arm` runs the same refresh** as `auto-refresh` (synthetic regen, then `vox mens pipeline` with train skipped) **before** training; **any refresh step failure aborts**. Use for CI, release gates, and reproducible local runs.
 - **`auto-refresh`** (default): when stale, run that refresh path but **log warnings** for non-fatal failures and may still proceed to training (still respects `VOX_TRAIN_SKIP_CORPUS_MIX`).
 
 **Preset id SSOT** (parity-tested vs Rust `KNOWN_PRESETS`): [`contracts/mens/training-presets.v1.yaml`](../../../contracts/mens/training-presets.v1.yaml).
 
 ## Data prep orchestration (SSOT)
 
-- **Mix + train input**: `vox_corpus::training::mix_prepare` — refresh `mens/config/mix.yaml`, optional sync of `data_dir/train.jsonl` into the mix **primary** source path (workspace-relative), resolve mixed output relative to **workspace root** (not mutable CWD). Used by `vox mens train` (`schola/train/gpu.rs`), `vox-schola train` (or forwarded `vox mens train`), and the **Mix** stage of `vox mens pipeline`.
-- **Pipeline / stale-regen**: after a stale fingerprint is detected (both modes, unless `VOX_TRAIN_SKIP_CORPUS_MIX` / skip env applies), `train_arm` runs pipeline + `copy_mix_output_to_train_jsonl` and may set `VOX_TRAIN_SKIP_CORPUS_MIX=1`. **`strict`** requires the refresh path to succeed; **`auto-refresh`** tolerates some failures with stderr warnings.
-- **Hugging Face base weights**: `vox_populi::mens::hub::download_model_blocking` — shared blocking download used by CLI GPU train and `vox-schola train` (same behavior as the previous per-call-site `Runtime::block_on` threads).
-- **Normative CLI for operators**: **`vox mens train`**; **`vox-schola`** defaults to forwarding into `vox` when present (see table above).
+- **Mix + train input**: `vox_corpus::training::mix_prepare` — refresh `mens/config/mix.yaml`, optional sync of `data_dir/train.jsonl` into the mix **primary** source path (workspace-relative), resolve mixed output relative to **workspace root** (not mutable CWD). Used by `vox mens train` (`schola/train/gpu.rs`) and the **Mix** stage of `vox mens pipeline`.
+- **Pipeline / stale-regen**: after a stale fingerprint is detected on the canonical data dir (both modes, unless `VOX_TRAIN_SKIP_CORPUS_MIX` / `--fast-corpus` applies), `train_arm` regenerates synthetic pairs and runs the pipeline. An explicit `--data-dir` is left as is. **`strict`** requires the refresh path to succeed; **`auto-refresh`** tolerates some failures with stderr warnings.
+- **Hugging Face base weights**: `vox_populi::mens::hub::download_model_blocking` — shared blocking download used by CLI GPU train.
+- **Normative CLI for operators**: **`vox mens train`**.
 
 ## Documentation corpus lane
 
@@ -120,15 +119,15 @@ Documentation extraction exists, but keep the current boundaries explicit:
 
 - `vox mens pipeline` extracts `docs/src` into `mens/data/mix_sources/docs.jsonl`.
 - `crates/vox-corpus/src/corpus/extract_docs.rs` can emit both code-oriented rows and prose Q&A rows.
-- The default production mix in `mens/config/mix.yaml` remains `vox_codegen`-only.
-- That means VoxMens is still primarily a code-oriented training path today, not a general architecture-question answering system.
+- The default production mix in `mens/config/mix.yaml` takes documentation Q&A only through `v7_docs_idiom_qa.jsonl`, capped at 80 lines.
+- That keeps VoxMens primarily a code-oriented training path, not a general architecture-question answering system.
 - Documentation metadata and traceability are being carried forward so later opt-in docs-QA or retrieval paths can cite exact source pages and headings without changing the default production lane.
 
 **Research (corpus lab, vision, Qwen family):** [Vox corpus lab (research 2026)](../archive/research-2026-q1/vox-corpus-lab-research-2026.md), [Mens vision and multimodal inputs (research 2026)](../archive/research-2026-q1/mens-vision-multimodal-research-2026.md), [Mens Qwen family migration (research 2026)](../archive/research-2026-q1/mens-qwen-family-migration-research-2026.md).
 
 ## Who / when
 
-- **Implementers**: `vox-populi` (`mens::tensor`, `mens::hub`), `vox-cli` (`commands/schola/train/*`, `commands/mens/populi/*`, `commands/mens/pipeline.rs`), `vox-ml-cli` (`src/train.rs`), corpus preflight + mix (`vox-corpus::training`, `vox-corpus::training::mix_prepare`).
+- **Implementers**: `vox-populi` (`mens::tensor`, `mens::hub`), `vox-ml-cli` (`commands/schola/train/*`, `commands/mens/populi/*`, `commands/mens/pipeline.rs`), corpus preflight + mix (`vox-corpus::training`, `vox-corpus::training::mix_prepare`).
 - **When to touch**: training knobs, telemetry keys, CLI flags, qlora-rs / Candle versions, merge/export behavior, or corpus/mix/train-input resolution.
 
 ## Where (files)
@@ -140,20 +139,19 @@ Documentation extraction exists, but keep the current boundaries explicit:
 - `crates/vox-populi/src/mens/tensor/hf_keymap.rs` — shared HF weight key maps
 - `crates/vox-populi/src/mens/tensor/training_text.rs` — prompt / ChatML text policy
 - `crates/vox-populi/src/mens/tensor/telemetry_schema.rs` — stable telemetry keys
-- `crates/vox-populi/src/mens/tensor/adapter_schema_v3.rs` — adapter manifest v3 + merge bridge
+- `crates/vox-plugin-mens-candle-core/src/adapter_schema_v3.rs` — adapter manifest v3 + merge bridge
 - `crates/vox-populi/src/mens/tensor/training_config.rs` — `LoraTrainingConfig`
 - `crates/vox-populi/src/mens/tensor/backend.rs` — `TrainingBackend` trait
 - `crates/vox-populi/src/mens/tensor/backend_candle_qlora.rs` — Candle qlora-rs entry
 - `crates/vox-populi/src/mens/tensor/candle_qlora_train/*` — trainer graph, loop, checkpoints
 - `crates/vox-populi/src/mens/tensor/train_log.rs` — `[mens-train]` stderr + fallback notes
-- `crates/vox-populi/src/mens/tensor/qlora_preflight.rs` — HF safetensors + tokenizer checks
+- `crates/vox-plugin-mens-candle-core/src/qlora_preflight.rs` — HF safetensors + tokenizer checks
 - `crates/vox-populi/src/mens/tensor/operator_messages.rs` — shared operator error strings
 - `crates/vox-populi/src/mens/tensor/lora_train.rs` — `run_mens_training`
-- `crates/vox-cli/src/commands/mens/mod.rs` — `--backend` CLI mapping
-- `crates/vox-cli/src/commands/schola/train.rs` — `run_train` → `run_mens_training`
-- `crates/vox-schola/src/train.rs` — standalone `vox-schola train` QLoRA path
-- `crates/vox-cli/src/commands/mens/mod.rs` — `train-uv` **retired** (inline bail; use `vox mens train --backend qlora`)
-- `crates/vox-corpus/src/training/mix_prepare.rs` — Mens mix + primary-source sync + copy helpers (workspace-root SSOT)
+- `crates/vox-ml-cli/src/commands/mens/populi/train_arm.rs` — `vox mens train` arguments, data-mode refresh
+- `crates/vox-ml-cli/src/commands/schola/train/gpu.rs` — calls `run_mens_training`
+- `crates/vox-ml-cli/src/commands/mens/populi/dispatch.rs` — `train-uv` **retired** (inline bail; use `vox mens train --backend qlora`)
+- `crates/vox-corpus/src/training/mix_prepare.rs` — Mens mix path resolution and train-input recovery (workspace-root SSOT)
 - `crates/vox-populi/src/mens/hub.rs` — `download_model_blocking` (HF snapshot for training)
 - `AGENTS.md` § 2.2.3, `docs/src/reference/cli.md` (Mens), `docs/src/expl-ml-pipeline.md` (train matrix)
 - Plans: `.cursor/plans/native_qlora_ssot_dea968e4.plan.md`, `.cursor/plans/qlora_ssot_grounded_plan_cc5501f2.plan.md`

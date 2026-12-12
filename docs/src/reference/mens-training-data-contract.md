@@ -63,8 +63,8 @@ Promotion guidance:
 - `crates/vox-corpus/src/corpus/extract_docs.rs` can emit:
   - `lane: "vox_codegen"` rows from fenced ` ```vox ` blocks,
   - `lane: "vox_docs_qa"` rows from section-level prose extraction.
-- `crates/vox-cli/src/commands/mens/pipeline.rs` writes documentation extraction output to `mens/data/mix_sources/docs.jsonl`.
-- The default `mens/config/mix.yaml` currently includes only `vox_codegen`, so prose documentation Q&A is not part of the default mixed training corpus.
+- `crates/vox-ml-cli/src/commands/mens/pipeline.rs` writes documentation extraction output to `mens/data/mix_sources/docs.jsonl`.
+- The default `mens/config/mix.yaml` includes the `vox_codegen`, `vox_tooling`, `vox_docs_qa` and `vox_lang_tier_b` lanes. Documentation Q&A reaches it through `v7_docs_idiom_qa.jsonl`, capped at 80 lines.
 - `mens/config/training_contract.yaml` currently affects the resolved `train_path`; its `context_filter` comment is advisory unless another training path explicitly wires that value into runtime config.
 
 ## Documentation metadata
