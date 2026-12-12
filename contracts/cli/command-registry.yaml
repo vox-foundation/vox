@@ -9311,6 +9311,32 @@ operations:
 - surface: vox-cli
   path:
   - mens
+  - attempt
+  - record
+  status: active
+  latin_ns: mens
+  product_lane: ai
+  feature_gate: mens-base
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - mens
+  - attempt
+  - status
+  status: active
+  latin_ns: mens
+  product_lane: ai
+  feature_gate: mens-base
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - mens
   - bench-completion
   status: active
   latin_ns: mens

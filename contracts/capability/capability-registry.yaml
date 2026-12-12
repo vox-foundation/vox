@@ -13800,6 +13800,44 @@ curated:
   cli_path:
   - mens
   parameters: null
+- id: cli.mens.attempt.record
+  title: Mens Attempt Record
+  description_human: null
+  description_model: 'CLI operation `vox mens attempt record`: derive an attempt entry from a finished run directory and append it to the cell ledger, refusing a fourth counted attempt, a counted attempt after a capacity-limit diagnosis, and a counted attempt that leaves the diagnosed cause unchanged'
+  intent_tags: []
+  side_effect_class: null
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - mens
+  - attempt
+  - record
+  parameters: null
+- id: cli.mens.attempt.status
+  title: Mens Attempt Status
+  description_human: null
+  description_model: 'CLI operation `vox mens attempt status`: print counted attempts n/3, logged entries and the active diagnosis per cell, no GPU'
+  intent_tags: []
+  side_effect_class: null
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - mens
+  - attempt
+  - status
+  parameters: null
 - id: cli.mens.bench-completion
   title: Mens Bench-completion
   description_human: null
