@@ -7,6 +7,8 @@ repository.workspace = true
 authors.workspace = true
 rust-version.workspace = true
 readme = "README.md"
+keywords = ["vox", "installer", "toolchain"]
+categories = ["development-tools", "command-line-utilities"]
 description = "The Vox toolchain multiplexer and hermetic installer"
 
 # `cargo binstall voxup` downloads the prebuilt archive that release-binaries.yml

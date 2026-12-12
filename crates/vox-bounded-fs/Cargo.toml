@@ -2,6 +2,8 @@
 name = "vox-bounded-fs"
 description = "Sandboxed, bounded filesystem operations from the Vox project."
 readme = "README.md"
+keywords = ["vox", "filesystem", "sandbox"]
+categories = ["filesystem"]
 version.workspace = true
 edition.workspace = true
 license.workspace = true
