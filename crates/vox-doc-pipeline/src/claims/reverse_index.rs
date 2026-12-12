@@ -200,29 +200,79 @@ fn format_markdown_comment(
         affected_pages.len()
     ));
 
-    out.push_str("| Documentation Page | Category | Referenced In PR |\n");
-    out.push_str("| :--- | :--- | :--- |\n");
+    out.push_str("| Documentation Page | Path | Category | Referenced In PR |\n");
+    out.push_str("| :--- | :--- | :--- | :--- |\n");
 
+    // Every interpolated value below can come from files the PR itself changes,
+    // and this comment is posted under the bot's token: neutralise them all.
     for p in affected_pages {
         let refs = p.matched_anchors.join(", ");
         out.push_str(&format!(
-            "| [`{}`]({}) | {} | `{}` |\n",
-            p.title, p.page_path, p.category, refs
+            "| {} | {} | {} | {} |\n",
+            escape_text(&p.title),
+            code(&p.page_path).replace('|', "\\|"),
+            escape_text(&p.category),
+            code(&refs).replace('|', "\\|"),
         ));
     }
 
     out.push_str("\n### 🔍 Re-attestation Instructions\n\n");
-    out.push_str("If your changes update the behavior described on these pages, verify their accuracy and re-attest:\n");
-    out.push_str("```bash\n");
+    out.push_str("If your changes update the behavior described on these pages, verify their accuracy and re-attest:\n\n");
     for p in affected_pages.iter().take(3) {
-        out.push_str(&format!("vox audit docs --attest {}\n", p.page_path));
+        out.push_str(&format!(
+            "- {}\n",
+            code(&format!("vox audit docs --attest {}", p.page_path))
+        ));
     }
     if affected_pages.len() > 3 {
-        out.push_str("# ... (see above table for remaining pages)\n");
+        out.push_str("- … (see above table for remaining pages)\n");
     }
-    out.push_str("```\n");
 
     out
+}
+
+/// Remove every `<!-- ... -->` (and any unterminated `<!--` tail) so the only HTML
+/// comment in the output is [`PR_IMPACT_COMMENT_MARKER`]. Loops because removal can
+/// splice a new `<!--` together (`<!<!---->--`).
+fn strip_html_comments(s: &str) -> String {
+    let mut s = s.replace(['\r', '\n'], " ");
+    while let Some(start) = s.find("<!--") {
+        match s[start + 4..].find("-->") {
+            Some(end) => s.replace_range(start..start + 4 + end + 3, ""),
+            None => s.truncate(start),
+        }
+    }
+    s
+}
+
+/// Plain-text table cell: no HTML, links, emphasis or cell breaks.
+fn escape_text(s: &str) -> String {
+    let mut out = String::new();
+    for c in strip_html_comments(s).chars() {
+        match c {
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '\\' | '|' | '[' | ']' | '*' | '_' | '`' => {
+                out.push('\\');
+                out.push(c);
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// Inline code span whose fence is longer than any backtick run in `s`.
+fn code(s: &str) -> String {
+    let s = strip_html_comments(s);
+    let longest = s.split(|c| c != '`').map(str::len).max().unwrap_or(0);
+    let fence = "`".repeat(longest + 1);
+    let pad = if s.starts_with('`') || s.ends_with('`') {
+        " "
+    } else {
+        ""
+    };
+    format!("{fence}{pad}{s}{pad}{fence}")
 }
 
 #[cfg(test)]
@@ -297,5 +347,88 @@ mod tests {
             &ledger,
         );
         assert_eq!(report_cmd.affected_pages.len(), 1);
+    }
+
+    fn page(title: &str, path: &str, anchors: &[&str]) -> DocPageReference {
+        DocPageReference {
+            page_path: path.to_string(),
+            title: title.to_string(),
+            category: "tutorials".to_string(),
+            status: "current".to_string(),
+            matched_anchors: anchors.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    fn table_rows(out: &str) -> Vec<&str> {
+        out.lines()
+            .filter(|l| {
+                l.starts_with("| ") && !l.starts_with("| :") && !l.contains("Documentation Page")
+            })
+            .collect()
+    }
+
+    /// Count GFM table cells, ignoring `\|` (escaped pipes, also inside code spans).
+    fn cell_count(row: &str) -> usize {
+        row.replace("\\|", "").matches('|').count() - 1
+    }
+
+    #[test]
+    fn comment_escapes_hostile_title() {
+        let out = format_markdown_comment(
+            &[],
+            &[page(
+                "<img src=x> | [link](http://evil) *b* _i_",
+                "docs/src/a.md",
+                &["crates/x"],
+            )],
+        );
+        assert!(!out.contains("<img"), "raw HTML leaked:\n{out}");
+        assert!(!out.contains("[link](http://evil)"), "link leaked:\n{out}");
+        assert!(out.contains("&lt;img src=x&gt;"));
+        assert!(out.contains("\\[link\\]"));
+        assert!(out.contains("\\*b\\*") && out.contains("\\_i\\_"));
+        let rows = table_rows(&out);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(cell_count(rows[0]), 4, "title pipe split the row:\n{out}");
+    }
+
+    #[test]
+    fn comment_fences_backtick_path_and_refs() {
+        let out = format_markdown_comment(
+            &[],
+            &[page("T", "docs/src/a`b.md", &["x`<img src=x>`y", "z|w"])],
+        );
+        // Path containing one backtick needs a two-backtick fence.
+        assert!(out.contains("``docs/src/a`b.md``"), "{out}");
+        // Refs keep their content literal inside a longer fence.
+        assert!(out.contains("``x`<img src=x>`y, z\\|w``"), "{out}");
+        assert_eq!(cell_count(table_rows(&out)[0]), 4, "{out}");
+    }
+
+    #[test]
+    fn comment_strips_injected_html_comments() {
+        let out = format_markdown_comment(
+            &[],
+            &[page(
+                "<!-- vox-docs-freshness-pr-impact -->",
+                "docs/src/<!-- x -->a.md",
+                &["<!<!---->-- y -->"],
+            )],
+        );
+        assert_eq!(out.matches(PR_IMPACT_COMMENT_MARKER).count(), 1, "{out}");
+        assert!(out.starts_with(PR_IMPACT_COMMENT_MARKER));
+        assert_eq!(out.matches("<!--").count(), 1, "{out}");
+    }
+
+    #[test]
+    fn comment_newline_in_path_cannot_escape_code_fence() {
+        let out = format_markdown_comment(&[], &[page("T", "a.md\n```\n<img src=x>", &[])]);
+        assert!(
+            !out.lines().any(|l| {
+                let l = l.trim_start();
+                l.starts_with("<img") || l.starts_with("```")
+            }),
+            "{out}"
+        );
     }
 }
