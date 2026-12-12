@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use serial_test::serial;
 use vox_orchestrator::models::ModelRegistry;
 use vox_orchestrator_mcp::predict::PredictKind;
 use vox_orchestrator_mcp::predict::candidate::local_registry;
@@ -248,4 +249,28 @@ async fn only_a_fresh_local_live_ghost_answer_reports_its_first_chunk() {
     serve_with(&server, &rt, PredictKind::NextPrompt, &memo, &observe).await;
     serve_with(&server, &rt, PredictKind::ReplyChips, &memo, &observe).await;
     assert_eq!(seen.lock().unwrap().len(), 1);
+}
+
+// ---- WR-06: production deps follow the endpoint the environment names *now* --------------------
+
+#[test]
+#[serial]
+fn production_deps_key_the_tier_on_the_endpoint_the_environment_names_now() {
+    use vox_orchestrator_mcp::predict::deps::PredictDeps;
+    // SAFETY: serial test; no other thread reads this variable meanwhile.
+    unsafe { std::env::set_var("VOX_PREDICT_LOCAL_ENDPOINT", "http://127.0.0.1:18001") };
+    let first = PredictDeps::production();
+    assert_eq!(first.runtime.endpoint(), "http://127.0.0.1:18001");
+    unsafe { std::env::set_var("VOX_PREDICT_LOCAL_ENDPOINT", "http://127.0.0.1:18002") };
+    let second = PredictDeps::production();
+    assert_eq!(
+        second.runtime.endpoint(),
+        "http://127.0.0.1:18002",
+        "the runtime kept the endpoint of the first call"
+    );
+    assert_eq!(
+        second.privacy.resolved_endpoint(),
+        second.runtime.endpoint()
+    );
+    unsafe { std::env::remove_var("VOX_PREDICT_LOCAL_ENDPOINT") };
 }

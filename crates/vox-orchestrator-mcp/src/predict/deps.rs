@@ -47,9 +47,12 @@ impl PredictDeps {
     /// The real hooks: the embedded offline gate, the process-wide tier runtime, the recorder.
     #[must_use]
     pub fn production() -> Self {
+        // One read of the environment: the tier is keyed on the endpoint these predictions go to.
+        let privacy = PredictPrivacyCfg::from_env();
+        let runtime = TierRuntime::global().for_privacy(&privacy);
         Self {
-            privacy: PredictPrivacyCfg::from_env(),
-            runtime: TierRuntime::global().clone(),
+            privacy,
+            runtime,
             gate: Box::new(production_gate),
             sink: Box::new(telemetry::emit),
             feedback: Box::new(telemetry::emit_feedback),

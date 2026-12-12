@@ -325,3 +325,83 @@ async fn a_benchmark_closure_that_panics_before_returning_a_future_does_not_stic
         "the flag stayed set after the closure panicked"
     );
 }
+
+// ---- WR-06: the measurement belongs to the endpoint that was measured --------------------------
+
+const ENDPOINT_B: &str = "http://127.0.0.1:19999";
+
+fn privacy_for(endpoint: &str) -> PredictPrivacyCfg {
+    PredictPrivacyCfg {
+        cloud_fallback: false,
+        privacy_any: true,
+        local_endpoint: Some(endpoint.to_string()),
+        endpoint_source: EndpointSource::Configured,
+    }
+}
+
+#[test]
+fn a_measurement_of_one_endpoint_is_not_a_measurement_of_another() {
+    // `runtime` stores a fast measurement for the host key's endpoint (A).
+    let (rt, _d) = runtime(Some(m(100, 900)), None);
+    let a = privacy_for(&host().endpoint);
+    let b = PredictPrivacyCfg {
+        endpoint_source: EndpointSource::DedicatedDefault,
+        ..privacy_for(ENDPOINT_B)
+    };
+    assert_eq!(
+        rt.for_privacy(&a).check(PredictKind::NextPrompt, NOW + 1),
+        Ok("local-live"),
+        "control: the measured endpoint is served"
+    );
+    assert_eq!(
+        rt.for_privacy(&b).check(PredictKind::NextPrompt, NOW + 1),
+        Err(TierRefusal::Unmeasured),
+        "another endpoint inherited a measurement it never earned"
+    );
+    assert_eq!(rt.for_privacy(&b).endpoint(), ENDPOINT_B);
+    assert_eq!(
+        rt.for_privacy(&b).status(NOW).endpoint_source,
+        "dedicated_default"
+    );
+}
+
+#[tokio::test]
+async fn the_benchmark_measures_the_endpoint_it_is_keyed_on_and_runtimes_for_it_share_one_run() {
+    let seen = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let log = seen.clone();
+    let factory: BenchFactory = Arc::new(move |cfg: PredictPrivacyCfg| {
+        let (log, endpoint) = (log.clone(), cfg.resolved_endpoint());
+        Arc::new(move || {
+            log.lock().unwrap().push(endpoint.clone());
+            Box::pin(async { Ok(m(100, 900)) }) as BenchFuture
+        }) as BenchFn
+    });
+    let (rt, _d) = runtime(None, None);
+    let rt = rt.with_bench_factory(factory);
+    let b = privacy_for(ENDPOINT_B);
+    // Two per-call runtimes for the same endpoint (production builds one per call).
+    assert_eq!(
+        rt.for_privacy(&b).check(PredictKind::NextPrompt, NOW),
+        Err(TierRefusal::Unmeasured)
+    );
+    assert_eq!(
+        rt.for_privacy(&b).check(PredictKind::NextPrompt, NOW),
+        Err(TierRefusal::Unmeasured)
+    );
+    settle(&rt.for_privacy(&b)).await;
+    assert_eq!(
+        *seen.lock().unwrap(),
+        [ENDPOINT_B],
+        "one benchmark, of the endpoint asked about"
+    );
+    // The result is stored under B: B is served, the original endpoint is still unmeasured.
+    assert_eq!(
+        rt.for_privacy(&b).check(PredictKind::NextPrompt, NOW + 1),
+        Ok("local-live")
+    );
+    assert_eq!(
+        rt.for_privacy(&privacy_for(&host().endpoint))
+            .check(PredictKind::NextPrompt, NOW + 1),
+        Err(TierRefusal::Unmeasured)
+    );
+}

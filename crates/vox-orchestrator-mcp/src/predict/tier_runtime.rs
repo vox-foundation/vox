@@ -5,6 +5,7 @@
 //! valid measurement is `Unmeasured` for every kind, and the first such request starts exactly one
 //! background self-benchmark (backed off after a failure). Nothing here reads a claim about speed.
 
+use std::collections::HashMap;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -34,6 +35,11 @@ pub fn unix_ms() -> u64 {
 pub type BenchFuture = Pin<Box<dyn Future<Output = Result<Measurement, &'static str>> + Send>>;
 /// The injected benchmark. Production runs `benchmark::run_self_benchmark`.
 pub type BenchFn = Arc<dyn Fn() -> BenchFuture + Send + Sync>;
+/// Builds the benchmark for one privacy configuration, so it measures that configuration's endpoint.
+pub type BenchFactory = Arc<dyn Fn(PredictPrivacyCfg) -> BenchFn + Send + Sync>;
+
+/// How many other endpoints keep their own benchmark state before the table is cleared.
+const MAX_OTHER_ENDPOINTS: usize = 16;
 
 /// What the status surface reports about the tier (plan 08 builds its DTO from this).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -95,7 +101,11 @@ pub struct TierRuntime {
     source: EndpointSource,
     /// `None`: this runtime never benchmarks (tests that are not about the trigger).
     bench: Option<BenchFn>,
+    /// Builds `bench` for another configuration (`for_privacy`); `None` keeps `bench` as is.
+    bench_factory: Option<BenchFactory>,
     state: Arc<Mutex<State>>,
+    /// Benchmark state of the endpoints `for_privacy` was asked about besides this runtime's own.
+    other_endpoints: Arc<Mutex<HashMap<String, Arc<Mutex<State>>>>>,
 }
 
 fn lock(m: &Mutex<State>) -> MutexGuard<'_, State> {
@@ -139,7 +149,9 @@ impl TierRuntime {
             policy,
             source: EndpointSource::Configured,
             bench,
+            bench_factory: None,
             state: Arc::default(),
+            other_endpoints: Arc::default(),
         }
     }
 
@@ -149,9 +161,10 @@ impl TierRuntime {
         self
     }
 
-    /// The process-wide runtime, keyed on this machine, the pinned base and the endpoint the
-    /// privacy configuration resolved when it was first built (restart to change it). This is the
-    /// only production place that resolves the user data directory; no test calls it.
+    /// The process-wide base runtime: this machine, the pinned base and the user data directory.
+    /// Its endpoint is whatever the environment said when it was first built, so callers take
+    /// [`Self::for_privacy`] of it with the configuration they are about to use. This is the only
+    /// production place that resolves the user data directory; no test calls it.
     pub fn global() -> &'static Self {
         static GLOBAL: OnceLock<TierRuntime> = OnceLock::new();
         GLOBAL.get_or_init(|| {
@@ -159,18 +172,19 @@ impl TierRuntime {
             let host = detect_host(PREDICT_BASE_PIN, &cfg.resolved_endpoint());
             let dir = vox_config::paths::data_dir().map(|d| d.join("predict"));
             let (thresholds, policy) = embedded();
-            let source = cfg.endpoint_source;
-            // The benchmark measures the same endpoint the host key names.
-            let bench: BenchFn = Arc::new(move || {
-                let cfg = cfg.clone();
-                Box::pin(async move {
-                    super::benchmark::run_self_benchmark(
-                        &cfg,
-                        &super::candidate::local_registry(),
-                        &embedded().1,
-                    )
-                    .await
-                    .map_err(|e| e.slug())
+            // The benchmark measures the endpoint of the configuration it is built for.
+            let factory: BenchFactory = Arc::new(|cfg: PredictPrivacyCfg| {
+                Arc::new(move || {
+                    let cfg = cfg.clone();
+                    Box::pin(async move {
+                        super::benchmark::run_self_benchmark(
+                            &cfg,
+                            &super::candidate::local_registry(),
+                            &embedded().1,
+                        )
+                        .await
+                        .map_err(|e| e.slug())
+                    }) as BenchFuture
                 })
             });
             Self {
@@ -178,11 +192,62 @@ impl TierRuntime {
                 host,
                 thresholds,
                 policy,
-                source,
-                bench: Some(bench),
+                source: cfg.endpoint_source,
+                bench: Some(factory(cfg)),
+                bench_factory: Some(factory),
                 state: Arc::default(),
+                other_endpoints: Arc::default(),
             }
         })
+    }
+
+    /// Benchmarks are built per configuration by `factory` (see [`Self::for_privacy`]).
+    #[must_use]
+    pub fn with_bench_factory(mut self, factory: BenchFactory) -> Self {
+        self.bench_factory = Some(factory);
+        self
+    }
+
+    /// The endpoint this runtime's measurement is keyed on.
+    #[must_use]
+    pub fn endpoint(&self) -> &str {
+        &self.host.endpoint
+    }
+
+    /// This runtime re-keyed on the endpoint `cfg` resolves to now (WR-06): the stored measurement
+    /// is read for that endpoint, so one taken against another endpoint is not trusted, and a
+    /// benchmark measures that endpoint. Runtimes for one endpoint share one benchmark state
+    /// (the in-flight flag, the backoff, the demotion); a different endpoint gets its own.
+    // ponytail: take this of the base runtime, not of a result; the table of other endpoints is
+    // cleared when it passes MAX_OTHER_ENDPOINTS, which only loses a dedupe, never a measurement.
+    #[must_use]
+    pub fn for_privacy(&self, cfg: &PredictPrivacyCfg) -> Self {
+        let endpoint = cfg.resolved_endpoint();
+        let state = if endpoint == self.host.endpoint {
+            self.state.clone()
+        } else {
+            let mut others = self
+                .other_endpoints
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if others.len() >= MAX_OTHER_ENDPOINTS && !others.contains_key(&endpoint) {
+                others.clear();
+            }
+            others.entry(endpoint.clone()).or_default().clone()
+        };
+        let mut host = self.host.clone();
+        host.endpoint = endpoint;
+        let bench = match &self.bench_factory {
+            Some(factory) => Some(factory(cfg.clone())),
+            None => self.bench.clone(),
+        };
+        Self {
+            host,
+            source: cfg.endpoint_source,
+            bench,
+            state,
+            ..self.clone()
+        }
     }
 
     /// The tier this host's stored measurement earns (after any demotion), or why it earns none.
