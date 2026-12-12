@@ -64,6 +64,13 @@ test-group = 'nested-cargo'
 # One cold generated-crate compile outlives the profile's 60s x 3; this lets one finish.
 slow-timeout = { period = "300s", terminate-after = 4 }
 
+# Also a cold nested compile (a whole Tauri app), so nightly queues it with the group: run
+# alongside build_e2e on a 4-core runner, each starved the other past 540s. It stays in the PR
+# gate, where nothing else in its shard compiles, so it is not part of the filter above.
+[[profile.ci.overrides]]
+filter = 'binary_id(=vox-codegen::svelte_tauri_workbench_e2e_test) & test(=tauri2_05_workbench_rust_offline_check_and_least_privilege_capabilities)'
+test-group = 'nested-cargo'
+
 # The required PR gate (ci.yml `tests` shards) runs this profile: `ci` plus a
 # quarantine of tests that fail on `main` for reasons unrelated to the PR under
 # test. Tracked in https://github.com/vox-foundation/vox/issues/569 -- fix the
