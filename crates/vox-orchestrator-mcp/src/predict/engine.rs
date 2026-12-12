@@ -83,6 +83,11 @@ pub enum PredictOutcome {
 
 pub type GateFn = dyn Fn(PredictKind) -> Result<(), GateRefusal> + Send + Sync;
 pub type TierFn = dyn Fn(PredictKind) -> Result<&'static str, TierRefusal> + Send + Sync;
+/// Told the time to first chunk of every fresh local `live_ghost` answer (the demotion input).
+pub type ObserveFn = dyn Fn(PredictKind, Option<u32>) + Send + Sync;
+
+/// An observer that ignores everything, for callers that are not about demotion.
+pub fn no_observe(_kind: PredictKind, _first_chunk_ms: Option<u32>) {}
 
 /// Production gate: closed. Plan 07 replaces it with the per-kind offline-result check.
 pub fn production_gate(_kind: PredictKind) -> Result<(), GateRefusal> {
@@ -118,6 +123,7 @@ pub struct EngineDeps<'a> {
     /// Milliseconds on a monotonic clock; memo and model-check expiry read it.
     pub clock: &'a (dyn Fn() -> u64 + Send + Sync),
     pub deadline: fn(PredictKind) -> Duration,
+    pub observe: &'a ObserveFn,
 }
 
 fn turn_refs(history: &[OwnedTurn]) -> Vec<TurnRef<'_>> {
@@ -203,6 +209,11 @@ async fn run_inner(
     match dispatched {
         Err(e) => PredictOutcome::Refused(refusal_for(e)),
         Ok(out) => {
+            // Only a fresh local answer says anything about this host's speed: a memo hit
+            // returned above, and a cloud answer has no local first chunk.
+            if out.source == Source::Local && req.kind == PredictKind::LiveGhost {
+                (deps.observe)(req.kind, out.first_chunk_ms);
+            }
             let (text, chips) = finish(req.kind, &out.text, draft.as_deref(), &context.last_turn);
             if text.is_none() && chips.is_empty() {
                 return PredictOutcome::Empty;

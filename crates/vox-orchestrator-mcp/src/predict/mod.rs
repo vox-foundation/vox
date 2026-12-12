@@ -5,6 +5,7 @@
 //! [`route::CloudGrant`]); [`context`] builds the only text that may be sent; [`messages`]
 //! assembles the three prompt messages; [`dispatch`] holds the single outbound call site.
 
+pub mod benchmark;
 pub mod candidate;
 pub mod context;
 pub mod dispatch;

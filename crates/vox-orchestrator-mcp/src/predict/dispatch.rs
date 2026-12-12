@@ -1,6 +1,6 @@
 //! The single outbound call site of the prediction engine.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
 use vox_actor_runtime::llm::{LlmChatMessage, LlmConfig};
@@ -38,6 +38,9 @@ pub struct Dispatched {
     pub text: String,
     pub source: Source,
     pub model_id: String,
+    /// Milliseconds from sending the request to the first non-empty content delta of a local
+    /// answer; `None` when no content arrived (and always for a cloud answer).
+    pub first_chunk_ms: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,24 +118,36 @@ fn single_line(kind: PredictKind) -> bool {
     !matches!(kind, PredictKind::ReplyChips)
 }
 
-/// The only function in this module that touches the network.
+/// Record the time of the first non-empty piece, once.
+fn note_first_chunk(first: &mut Option<u32>, piece: &str, started: Instant) {
+    if first.is_none() && !piece.is_empty() {
+        *first = Some(u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX));
+    }
+}
+
+/// The only function in this module that touches the network. The text and the time to the
+/// first content chunk.
 async fn send(
     config: LlmConfig,
     messages: Vec<LlmChatMessage>,
     deadline: Duration,
     single_line: bool,
-) -> Result<String, SendFailure> {
+) -> Result<(String, Option<u32>), SendFailure> {
     let run = async {
+        let started = Instant::now();
         let mut stream = vox_actor_runtime::llm::llm_stream(messages, config)
             .await
             .map_err(SendFailure::Failed)?;
         let mut lines = LineCollector::new(single_line);
+        let mut first = None;
         while let Some(piece) = stream.next().await {
-            if lines.push(&piece.map_err(SendFailure::Failed)?) {
+            let piece = piece.map_err(SendFailure::Failed)?;
+            note_first_chunk(&mut first, &piece, started);
+            if lines.push(&piece) {
                 break; // dropping the stream closes the connection: the cancel signal
             }
         }
-        Ok::<String, SendFailure>(lines.finish())
+        Ok::<_, SendFailure>((lines.finish(), first))
     };
     tokio::time::timeout(deadline, run)
         .await
@@ -159,11 +174,12 @@ pub async fn dispatch(req: &DispatchRequest<'_>) -> Result<Dispatched, DispatchE
                 )
                 .await
                 {
-                    Ok(text) => {
+                    Ok((text, first_chunk_ms)) => {
                         return Ok(Dispatched {
                             text,
                             source: Source::Local,
                             model_id: route.model_id().to_string(),
+                            first_chunk_ms,
                         });
                     }
                     Err(SendFailure::Timeout) => DispatchError::Timeout,
@@ -189,10 +205,11 @@ pub async fn dispatch(req: &DispatchRequest<'_>) -> Result<Dispatched, DispatchE
     )
     .await
     {
-        Ok(text) => Ok(Dispatched {
+        Ok((text, _)) => Ok(Dispatched {
             text,
             source: Source::Cloud,
             model_id: route.model_id().to_string(),
+            first_chunk_ms: None,
         }),
         Err(SendFailure::Timeout) => Err(DispatchError::Timeout),
         Err(SendFailure::Failed(e)) => Err(DispatchError::Cloud(e)),
@@ -232,6 +249,19 @@ mod tests {
         let (text, stops) = feed(true, &["<think>\nhm\n", "</think>\n\nanswer\nrest"]);
         assert_eq!(text, "<think>\nhm\n</think>\n\nanswer");
         assert_eq!(stops, vec![false, true]);
+    }
+
+    #[test]
+    fn the_first_chunk_is_the_first_non_empty_piece_and_is_set_once() {
+        let started = Instant::now() - Duration::from_millis(300);
+        let mut first = None;
+        note_first_chunk(&mut first, "", started);
+        assert_eq!(first, None, "an empty first delta is not a chunk");
+        note_first_chunk(&mut first, "hi", started);
+        let at = first.expect("content sets it");
+        assert!((300..2000).contains(&at), "{at}");
+        note_first_chunk(&mut first, "more", started - Duration::from_secs(5));
+        assert_eq!(first, Some(at), "a later piece must not move it");
     }
 
     #[test]

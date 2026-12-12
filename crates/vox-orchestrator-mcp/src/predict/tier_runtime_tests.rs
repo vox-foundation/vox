@@ -30,7 +30,7 @@ fn runtime(measurement: Option<Measurement>) -> (TierRuntime, tempfile::TempDir)
         let (th, policy) = embedded();
         write(dir.path(), &TierFile::new(&host(), &th, &policy, m, NOW)).unwrap();
     }
-    (TierRuntime::new(dir.path(), host()), dir)
+    (TierRuntime::new(dir.path(), host(), None), dir)
 }
 
 const ALL: [PredictKind; 3] = PredictKind::ALL;
@@ -81,7 +81,7 @@ fn a_file_for_another_endpoint_chip_or_expired_is_unmeasured() {
     let (rt, d) = runtime(Some(m(100, 900)));
     let mut other = host();
     other.endpoint = "http://127.0.0.1:9".into();
-    let moved = TierRuntime::new(d.path(), other);
+    let moved = TierRuntime::new(d.path(), other, None);
     assert_eq!(
         moved.check(PredictKind::LiveGhost, NOW + 1),
         Err(TierRefusal::Unmeasured)

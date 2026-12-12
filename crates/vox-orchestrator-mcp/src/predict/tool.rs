@@ -159,6 +159,7 @@ pub async fn predict_complete(state: &ServerState, args: Value) -> String {
     };
     let clock = monotonic_ms;
     let tier = |kind| TierRuntime::global().check(kind, unix_ms());
+    let observe = |kind, ttft| TierRuntime::global().observe(kind, ttft, unix_ms());
     let deps = EngineDeps {
         privacy: &privacy,
         registry: &registry,
@@ -169,6 +170,7 @@ pub async fn predict_complete(state: &ServerState, args: Value) -> String {
         model_cache: &MODEL_CACHE,
         clock: &clock,
         deadline: default_deadline,
+        observe: &observe,
     };
     let outcome = run(&req, &deps).await;
     ToolResult::ok(outcome_json(req.kind, &outcome)).to_json()

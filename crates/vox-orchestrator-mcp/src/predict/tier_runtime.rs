@@ -2,16 +2,19 @@
 //!
 //! `check` reads the per-host file on every call, so a file edited or deleted while the process
 //! runs takes effect, and expiry is judged against the `now_ms` the caller passes. A host with no
-//! valid measurement is `Unmeasured` for every kind; nothing here reads a claim about speed.
+//! valid measurement is `Unmeasured` for every kind, and the first such request starts exactly one
+//! background self-benchmark (backed off after a failure). Nothing here reads a claim about speed.
 
+use std::future::Future;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use vox_populi::mens::predict_base::PREDICT_BASE_PIN;
 use vox_populi::mens::predict_tier::{Sharing, embedded_tiers};
 use vox_populi::mens::predict_tier_policy::{
-    HostKey, Invalid, Policy, Thresholds, Tier, detect_host, embedded, read_valid,
-    tier_from_measurement,
+    HostKey, Invalid, Measurement, Policy, Thresholds, Tier, TierFile, detect_host, embedded,
+    read_valid, tier_from_measurement, write,
 };
 
 use super::PredictKind;
@@ -26,6 +29,11 @@ pub fn unix_ms() -> u64 {
         .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
 }
 
+/// One self-benchmark run: a measurement, or the slug of why it failed.
+pub type BenchFuture = Pin<Box<dyn Future<Output = Result<Measurement, &'static str>> + Send>>;
+/// The injected benchmark. Production runs `benchmark::run_self_benchmark`.
+pub type BenchFn = Arc<dyn Fn() -> BenchFuture + Send + Sync>;
+
 /// What the status surface reports about the tier (plan 08 builds its DTO from this).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TierStatus {
@@ -39,6 +47,11 @@ pub struct TierStatus {
     pub sharing_verdict: &'static str,
     /// Where the measured endpoint came from: `configured`, `dedicated_default`, `shared_chat`.
     pub endpoint_source: &'static str,
+    /// Live use ran over the live budget too often; `live_ghost` waits for a new measurement.
+    pub demoted: bool,
+    pub benchmark_in_flight: bool,
+    /// Slug of the last failed benchmark, cleared by a success.
+    pub last_benchmark_error: Option<&'static str>,
 }
 
 fn invalid_slug(i: Invalid) -> &'static str {
@@ -53,7 +66,17 @@ fn invalid_slug(i: Invalid) -> &'static str {
     }
 }
 
-/// Cheap to clone; clones share nothing mutable yet, and the engine's tier hook must own one
+#[derive(Default)]
+struct State {
+    in_flight: bool,
+    last_attempt_ms: Option<u64>,
+    last_error: Option<&'static str>,
+    demoted: bool,
+    /// Consecutive live requests over the live budget.
+    over_budget: u32,
+}
+
+/// Cheap to clone; clones share the benchmark state. The engine's tier hook must own one
 /// (`'static`).
 #[derive(Clone)]
 pub struct TierRuntime {
@@ -63,12 +86,19 @@ pub struct TierRuntime {
     thresholds: Thresholds,
     policy: Policy,
     source: EndpointSource,
+    /// `None`: this runtime never benchmarks (tests that are not about the trigger).
+    bench: Option<BenchFn>,
+    state: Arc<Mutex<State>>,
+}
+
+fn lock(m: &Mutex<State>) -> MutexGuard<'_, State> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl TierRuntime {
     /// A runtime over an explicit state directory. Tests pass a temporary one.
     #[must_use]
-    pub fn new(dir: &Path, host: HostKey) -> Self {
+    pub fn new(dir: &Path, host: HostKey, bench: Option<BenchFn>) -> Self {
         let (thresholds, policy) = embedded();
         Self {
             dir: Some(dir.to_path_buf()),
@@ -76,6 +106,8 @@ impl TierRuntime {
             thresholds,
             policy,
             source: EndpointSource::Configured,
+            bench,
+            state: Arc::default(),
         }
     }
 
@@ -95,33 +127,131 @@ impl TierRuntime {
             let host = detect_host(PREDICT_BASE_PIN, &cfg.resolved_endpoint());
             let dir = vox_config::paths::data_dir().map(|d| d.join("predict"));
             let (thresholds, policy) = embedded();
+            let source = cfg.endpoint_source;
+            // The benchmark measures the same endpoint the host key names.
+            let bench: BenchFn = Arc::new(move || {
+                let cfg = cfg.clone();
+                Box::pin(async move {
+                    super::benchmark::run_self_benchmark(
+                        &cfg,
+                        &super::candidate::local_registry(),
+                        &embedded().1,
+                    )
+                    .await
+                    .map_err(|e| e.slug())
+                })
+            });
             Self {
                 dir,
                 host,
                 thresholds,
                 policy,
-                source: cfg.endpoint_source,
+                source,
+                bench: Some(bench),
+                state: Arc::default(),
             }
         })
     }
 
-    /// The tier this host's stored measurement earns, or why it earns none.
+    /// The tier this host's stored measurement earns (after any demotion), or why it earns none.
     fn tier(&self, now_ms: u64) -> Result<(Tier, u64), Invalid> {
         let dir = self.dir.as_deref().ok_or(Invalid::Missing)?;
         let file = read_valid(dir, &self.host, &self.thresholds, now_ms, &self.policy)?;
         let tier = tier_from_measurement(&file.measurement, &self.thresholds, &self.policy);
+        let tier = match tier {
+            Tier::LocalLive if lock(&self.state).demoted => Tier::LocalTurnEnd,
+            t => t,
+        };
         Ok((tier, file.measured_at_unix_ms))
     }
 
     /// `live_ghost` is served only at `local-live`; the other two at `local-live` or
-    /// `local-turn-end`. No valid measurement is `Unmeasured`, a measured slow host is `Off`.
+    /// `local-turn-end`. No valid measurement is `Unmeasured` (and starts a benchmark), a measured
+    /// slow host is `Off`.
     pub fn check(&self, kind: PredictKind, now_ms: u64) -> Result<&'static str, TierRefusal> {
-        let (tier, _) = self.tier(now_ms).map_err(|_| TierRefusal::Unmeasured)?;
+        let tier = match self.tier(now_ms) {
+            Ok((tier, _)) => tier,
+            Err(_) => {
+                self.maybe_start_benchmark(now_ms);
+                return Err(TierRefusal::Unmeasured);
+            }
+        };
+        if lock(&self.state).demoted {
+            self.maybe_start_benchmark(now_ms);
+        }
         match (kind, tier) {
             (_, Tier::LocalLive) => Ok(Tier::LocalLive.slug()),
             (PredictKind::LiveGhost, _) | (_, Tier::Off) => Err(TierRefusal::Off),
             (_, Tier::LocalTurnEnd) => Ok(Tier::LocalTurnEnd.slug()),
         }
+    }
+
+    /// A fresh local `live_ghost` answer took `ttft_ms` to its first chunk. `policy` many
+    /// consecutive ones over the live budget demote the host until a new measurement succeeds. A
+    /// missing value is ignored: it neither counts nor resets.
+    pub fn observe(&self, kind: PredictKind, ttft_ms: Option<u32>, now_ms: u64) {
+        let (PredictKind::LiveGhost, Some(ttft), Some(budget)) =
+            (kind, ttft_ms, self.thresholds.live_p95_ttft_ms)
+        else {
+            return;
+        };
+        let demoted_now = {
+            let mut st = lock(&self.state);
+            if ttft > budget {
+                st.over_budget += 1;
+                if st.over_budget >= self.policy.demote_after_consecutive_over_budget {
+                    st.demoted = true;
+                }
+            } else {
+                st.over_budget = 0;
+            }
+            st.demoted
+        };
+        if demoted_now {
+            self.maybe_start_benchmark(now_ms);
+        }
+    }
+
+    /// Start the one background benchmark unless one is running or the last attempt is inside the
+    /// backoff. Needs a running tokio runtime and a benchmark; otherwise it does nothing.
+    fn maybe_start_benchmark(&self, now_ms: u64) {
+        let (Some(bench), Some(dir)) = (self.bench.as_ref(), self.dir.clone()) else {
+            return;
+        };
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        {
+            let mut st = lock(&self.state);
+            let backoff = u64::from(self.policy.benchmark_retry_backoff_secs) * 1000;
+            let inside_backoff = st
+                .last_attempt_ms
+                .is_some_and(|t| now_ms < t.saturating_add(backoff));
+            if st.in_flight || inside_backoff {
+                return;
+            }
+            st.in_flight = true;
+            st.last_attempt_ms = Some(now_ms);
+        }
+        let run = bench();
+        let me = self.clone();
+        runtime.spawn(async move {
+            let outcome = run.await;
+            let written = outcome.map(|m| {
+                let file = TierFile::new(&me.host, &me.thresholds, &me.policy, m, now_ms);
+                write(&dir, &file).map_err(|_| "write_failed")
+            });
+            let mut st = lock(&me.state);
+            st.in_flight = false;
+            match written {
+                Ok(Ok(())) => {
+                    st.demoted = false;
+                    st.over_budget = 0;
+                    st.last_error = None;
+                }
+                Ok(Err(slug)) | Err(slug) => st.last_error = Some(slug),
+            }
+        });
     }
 
     #[must_use]
@@ -130,6 +260,7 @@ impl TierRuntime {
             Ok((t, at)) => (t, None, Some(at)),
             Err(i) => (Tier::Off, Some(invalid_slug(i)), None),
         };
+        let st = lock(&self.state);
         TierStatus {
             tier: tier.slug(),
             measured: invalid.is_none(),
@@ -140,6 +271,9 @@ impl TierRuntime {
                 Sharing::Dedicated => "dedicated",
             },
             endpoint_source: self.source.slug(),
+            demoted: st.demoted,
+            benchmark_in_flight: st.in_flight,
+            last_benchmark_error: st.last_error,
         }
     }
 }
@@ -147,3 +281,7 @@ impl TierRuntime {
 #[cfg(test)]
 #[path = "tier_runtime_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tier_trigger_tests.rs"]
+mod trigger_tests;

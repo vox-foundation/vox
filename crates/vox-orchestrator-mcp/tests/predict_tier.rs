@@ -8,7 +8,7 @@ use vox_orchestrator::models::ModelRegistry;
 use vox_orchestrator_mcp::predict::PredictKind;
 use vox_orchestrator_mcp::predict::candidate::local_registry;
 use vox_orchestrator_mcp::predict::engine::{
-    EngineDeps, GateRefusal, OwnedTurn, PredictOutcome, PredictRequest, Refusal, run,
+    EngineDeps, GateRefusal, OwnedTurn, PredictOutcome, PredictRequest, Refusal, no_observe, run,
 };
 use vox_orchestrator_mcp::predict::memo::Memo;
 use vox_orchestrator_mcp::predict::model_check::ModelCheckCache;
@@ -101,7 +101,7 @@ fn runtime(server: &MockServer, m: Option<Measurement>) -> (TierRuntime, tempfil
         let (th, policy) = embedded();
         write(dir.path(), &TierFile::new(&key, &th, &policy, m, NOW)).unwrap();
     }
-    (TierRuntime::new(dir.path(), key), dir)
+    (TierRuntime::new(dir.path(), key, None), dir)
 }
 
 fn open_gate(_: PredictKind) -> Result<(), GateRefusal> {
@@ -109,6 +109,16 @@ fn open_gate(_: PredictKind) -> Result<(), GateRefusal> {
 }
 
 async fn serve(server: &MockServer, rt: &TierRuntime, kind: PredictKind) -> PredictOutcome {
+    serve_with(server, rt, kind, &Memo::new(), &no_observe).await
+}
+
+async fn serve_with(
+    server: &MockServer,
+    rt: &TierRuntime,
+    kind: PredictKind,
+    memo: &Memo,
+    observe: &vox_orchestrator_mcp::predict::engine::ObserveFn,
+) -> PredictOutcome {
     let privacy = PredictPrivacyCfg {
         cloud_fallback: false,
         privacy_any: true,
@@ -116,11 +126,7 @@ async fn serve(server: &MockServer, rt: &TierRuntime, kind: PredictKind) -> Pred
         endpoint_source: EndpointSource::Configured,
     };
     let registry: ModelRegistry = local_registry();
-    let (memo, supersede, cache) = (
-        Memo::new(),
-        SupersedeRegistry::new(),
-        ModelCheckCache::new(),
-    );
+    let (supersede, cache) = (SupersedeRegistry::new(), ModelCheckCache::new());
     let clock = || 0_u64;
     let owned = rt.clone();
     let tier = move |k: PredictKind| owned.check(k, NOW + 1);
@@ -129,11 +135,12 @@ async fn serve(server: &MockServer, rt: &TierRuntime, kind: PredictKind) -> Pred
         registry: &registry,
         gate: &open_gate,
         tier: &tier,
-        memo: &memo,
+        memo,
         supersede: &supersede,
         model_cache: &cache,
         clock: &clock,
         deadline: |_| Duration::from_secs(30), // wiring under test, not timing
+        observe,
     };
     let req = PredictRequest {
         session_id: "s".into(),
@@ -204,4 +211,39 @@ async fn no_measurement_sends_nothing_and_is_tier_unmeasured() {
         );
     }
     assert_eq!(completions(&server).await, 0);
+}
+
+// ---- the demotion input ---------------------------------------------------------------------
+
+#[tokio::test]
+async fn only_a_fresh_local_live_ghost_answer_reports_its_first_chunk() {
+    let server = model_server().await;
+    let (rt, _d) = runtime(&server, Some(measurement(100, 900)));
+    let memo = Memo::new();
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = seen.clone();
+    let observe = move |k: PredictKind, ms: Option<u32>| sink.lock().unwrap().push((k, ms));
+
+    serve_with(&server, &rt, PredictKind::LiveGhost, &memo, &observe).await;
+    {
+        let got = seen.lock().unwrap();
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!(got[0].0, PredictKind::LiveGhost);
+        assert!(got[0].1.is_some(), "a local answer has a first chunk");
+    }
+
+    // The same request again is a memo hit: nothing new is reported, nothing is sent.
+    let sent = completions(&server).await;
+    serve_with(&server, &rt, PredictKind::LiveGhost, &memo, &observe).await;
+    assert_eq!(
+        completions(&server).await,
+        sent,
+        "the second request was not a memo hit"
+    );
+    assert_eq!(seen.lock().unwrap().len(), 1, "a memo hit was reported");
+
+    // The other kinds never feed the live demotion.
+    serve_with(&server, &rt, PredictKind::NextPrompt, &memo, &observe).await;
+    serve_with(&server, &rt, PredictKind::ReplyChips, &memo, &observe).await;
+    assert_eq!(seen.lock().unwrap().len(), 1);
 }

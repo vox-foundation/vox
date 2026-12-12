@@ -11,7 +11,7 @@ use vox_orchestrator_mcp::predict::PredictKind;
 use vox_orchestrator_mcp::predict::candidate::{local_registry, registry_for};
 use vox_orchestrator_mcp::predict::engine::{
     EngineDeps, GateRefusal, OwnedTurn, PredictOutcome, PredictRequest, PredictSource, Refusal,
-    TierRefusal, production_gate, run,
+    TierRefusal, no_observe, production_gate, run,
 };
 use vox_orchestrator_mcp::predict::memo::Memo;
 use vox_orchestrator_mcp::predict::model_check::ModelCheckCache;
@@ -204,6 +204,7 @@ impl Harness {
             model_cache: &self.cache,
             clock: &*self.clock,
             deadline: |_| Duration::from_secs(10), // not timing under test; cold starts are slow
+            observe: &no_observe,
         }
     }
 }
@@ -245,7 +246,7 @@ async fn the_production_gate_and_an_unmeasured_tier_refuse_before_any_request() 
         base_pin: "test".into(),
         endpoint: server.uri(),
     };
-    let runtime = TierRuntime::new(state.path(), host);
+    let runtime = TierRuntime::new(state.path(), host, None);
     let unmeasured = move |k: PredictKind| runtime.check(k, 1_800_000_000_000);
 
     // Both hooks closed: the gate speaks first.
