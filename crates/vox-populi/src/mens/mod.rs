@@ -37,6 +37,18 @@ pub mod frozen_baselines;
 pub mod predict_base;
 
 #[cfg(feature = "mens")]
+pub mod predict_core;
+
+#[cfg(feature = "mens")]
+pub mod predict_offline;
+
+#[cfg(feature = "mens")]
+pub mod predict_score;
+
+#[cfg(feature = "mens")]
+pub mod predict_set;
+
+#[cfg(feature = "mens")]
 pub mod predict_tier;
 
 #[cfg(feature = "mens")]

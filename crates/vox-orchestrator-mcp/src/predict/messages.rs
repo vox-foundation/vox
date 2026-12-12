@@ -1,18 +1,10 @@
-//! Prompt assembly. Everything before the last message is identical for a given context across
-//! kinds and drafts, so the local server's prefix cache is reused (PRED-04).
+//! Prompt assembly. The text and the layout are `vox_populi::mens::predict_core::build_messages`
+//! (shared with the offline evaluation); everything before the last message is identical for a
+//! given context across kinds and drafts, so the local server's prefix cache is reused (PRED-04).
 
 use vox_actor_runtime::llm::LlmChatMessage;
 
 use super::{PredictContext, PredictKind};
-
-const SYSTEM: &str = "You help a person write the next message in a chat with an AI assistant. \
-You are shown the assistant's last message. Reply with the requested text only: no quotes, \
-no labels, no commentary.";
-
-const NEXT_PROMPT: &str = "Write the single most likely next message the person would send. \
-One sentence.";
-const REPLY_CHIPS: &str = "Write one short reply the person could send, at most eight words.";
-const LIVE_GHOST: &str = "The person has started typing this draft:";
 
 fn msg(role: &str, content: String) -> LlmChatMessage {
     LlmChatMessage {
@@ -30,22 +22,10 @@ pub fn build_messages(
     context: &PredictContext,
     draft: Option<&str>,
 ) -> Vec<LlmChatMessage> {
-    let instruction = match kind {
-        PredictKind::NextPrompt => NEXT_PROMPT.to_string(),
-        PredictKind::ReplyChips => REPLY_CHIPS.to_string(),
-        PredictKind::LiveGhost => format!(
-            "{LIVE_GHOST}\n{}\nContinue the draft with the next few words only.",
-            draft.unwrap_or_default()
-        ),
-    };
-    vec![
-        msg("system", SYSTEM.to_string()),
-        msg(
-            "user",
-            format!("The assistant's last message:\n{}", context.last_turn),
-        ),
-        msg("user", instruction),
-    ]
+    vox_populi::mens::predict_core::build_messages(kind.core(), &context.last_turn, draft)
+        .into_iter()
+        .map(|m| msg(m.role, m.content))
+        .collect()
 }
 
 #[cfg(test)]

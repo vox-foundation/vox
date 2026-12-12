@@ -803,6 +803,14 @@ contracts:
     enforced_by:
       - cargo nextest run -p vox-populi --features mens predict_tier
 
+  - id: mens-predict-prompts-v1
+    path: contracts/mens/predict-prompts.v1.json
+    owner: mens
+    kind: json
+    description: The one copy of the prediction prompt text (system, context prefix, one instruction per kind), shared by the engine and the offline evaluation and bound into every recorded offline result by digest.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_core
+
   - id: mens-attempt-ledger-schema-v1
     path: contracts/mens/attempt-ledger.v1.schema.json
     owner: mens

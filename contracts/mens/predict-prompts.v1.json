@@ -1,0 +1,10 @@
+{
+  "schema": "vox_predict_prompts_v1",
+  "system": "You help a person write the next message in a chat with an AI assistant. You are shown the assistant's last message. Reply with the requested text only: no quotes, no labels, no commentary.",
+  "context_prefix": "The assistant's last message:\n",
+  "instructions": {
+    "next_prompt": "Write the single most likely next message the person would send. One sentence.",
+    "live_ghost": "The person has started typing this draft:\n{draft}\nContinue the draft with the next few words only.",
+    "reply_chips": "Write one short reply the person could send, at most eight words."
+  }
+}
