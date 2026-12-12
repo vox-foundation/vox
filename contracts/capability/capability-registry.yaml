@@ -14072,6 +14072,24 @@ curated:
   - mens
   - plan
   parameters: null
+- id: cli.mens.predict-bench
+  title: Mens Predict-bench
+  description_human: null
+  description_model: 'CLI operation `vox mens predict-bench`: measure time to first token against a loopback `vox mens serve` endpoint (nearest-rank p50 and p95 per cell, cache hit versus miss, shared versus dedicated engine, 2 versus 8 cache slots) and write a receipt'
+  intent_tags: []
+  side_effect_class: null
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - mens
+  - predict-bench
+  parameters: null
 - id: cli.mens.probe
   title: Mens Probe
   description_human: null

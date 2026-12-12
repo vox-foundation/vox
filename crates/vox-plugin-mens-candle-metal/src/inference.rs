@@ -31,15 +31,25 @@ struct PrefixCacheEntry {
     snapshot: FrozenPrefixSnapshot,
 }
 
-/// 2-slot LRU cache of frozen prefix KV + DeltaNet snapshots.
+/// LRU cache of frozen prefix KV + DeltaNet snapshots (2 slots unless `VOX_MENS_PREFIX_CACHE_SLOTS`).
 pub(crate) struct HybridPrefixCache {
     slots: Vec<PrefixCacheEntry>,
     max_slots: usize,
 }
 
+/// Prefix-cache slot count from `VOX_MENS_PREFIX_CACHE_SLOTS`: 2 unless the value is a positive
+/// integer, clamped to 16.
+pub(crate) fn prefix_cache_slots_from(raw: Option<&str>) -> usize {
+    raw.and_then(|s| s.trim().parse::<usize>().ok())
+        .filter(|n| *n > 0)
+        .map_or(2, |n| n.min(16))
+}
+
 impl Default for HybridPrefixCache {
     fn default() -> Self {
-        Self::new(2)
+        Self::new(prefix_cache_slots_from(
+            std::env::var("VOX_MENS_PREFIX_CACHE_SLOTS").ok().as_deref(),
+        ))
     }
 }
 
@@ -2750,6 +2760,23 @@ mod tests {
             .generate("a", 3, 0.0, 1, None, Some(42))
             .expect("hybrid linear-attention model must generate >1 tokens without error");
         assert!(!out.is_empty());
+    }
+
+    #[test]
+    fn prefix_cache_slots_default_parse_and_clamp() {
+        use super::{HybridPrefixCache, prefix_cache_slots_from};
+        assert_eq!(prefix_cache_slots_from(None), 2);
+        for fallback in ["", "abc", "0", "-3", " "] {
+            assert_eq!(prefix_cache_slots_from(Some(fallback)), 2, "{fallback:?}");
+        }
+        assert_eq!(prefix_cache_slots_from(Some("8")), 8);
+        assert_eq!(prefix_cache_slots_from(Some(" 8 ")), 8);
+        assert_eq!(prefix_cache_slots_from(Some("1")), 1);
+        assert_eq!(prefix_cache_slots_from(Some("16")), 16);
+        assert_eq!(prefix_cache_slots_from(Some("99")), 16);
+        if std::env::var_os("VOX_MENS_PREFIX_CACHE_SLOTS").is_none() {
+            assert_eq!(HybridPrefixCache::default().max_slots, 2);
+        }
     }
 
     #[test]
