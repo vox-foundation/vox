@@ -24,7 +24,7 @@
 - [ ] **LEDG-02**: The ledger refuses a fourth attempt on a cell and any attempt after a capacity-limit diagnosis, and requires each new attempt's manifest to change the diagnosed cause.
 - [ ] **LEDG-03**: A re-gate of an existing adapter, and a capped or incomplete run, are logged but do not consume an attempt (decision D-1).
 - [ ] **LEDG-04**: Training preflight marks capped runs incomplete and reports over-length/truncation counts and LoRA scale against sibling sizes before an attempt counts.
-- [ ] **LEDG-05**: The harness cells are seeded from the GATE-08 re-gate, including a 27B diagnosis (steps, alpha, seq_len) and a 4B seq 1536 vs 1024 comparison.
+- [x] **LEDG-05**: The harness cells are seeded from the GATE-08 re-gate, including a 27B diagnosis (steps, alpha, seq_len) and a 4B seq 1536 vs 1024 comparison.
 - [ ] **LEDG-06**: The Axis `mens` view shows a scorecard derived from the ledger and receipts in place of the hard-coded "TRAINED + GATED" ladder, covered by a Playwright stepper spec.
 
 ### Prediction engine
@@ -116,7 +116,7 @@
 | LEDG-02 | Phase 663 | Pending |
 | LEDG-03 | Phase 663 | Pending |
 | LEDG-04 | Phase 663 | Pending |
-| LEDG-05 | Phase 663 | Pending |
+| LEDG-05 | Phase 663 | Complete |
 | LEDG-06 | Phase 663 | Pending |
 | PRED-01 | Phase 664 | Pending |
 | PRED-02 | Phase 664 | Pending |
