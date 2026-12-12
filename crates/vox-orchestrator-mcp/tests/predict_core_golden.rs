@@ -1,6 +1,8 @@
 //! Move-safety goldens (664-07): the prompt text and the three output filters are recorded here
 //! byte for byte, against the code as it was before it moved into `vox_populi::mens::predict_core`.
 //! They pass before and after the move, which is the proof that delegating changed no behavior.
+//! The wording constants were updated once, in 664-08, when the prompts were frozen after two
+//! dev-set rounds; the layout (three messages, the draft only in the last) is unchanged.
 
 use vox_orchestrator_mcp::predict::PredictKind;
 use vox_orchestrator_mcp::predict::context::PredictContext;
@@ -8,7 +10,8 @@ use vox_orchestrator_mcp::predict::filter::{filter_chips, filter_ghost, filter_n
 use vox_orchestrator_mcp::predict::messages::build_messages;
 
 const SYSTEM: &str = "You help a person write the next message in a chat with an AI assistant. \
-You are shown the assistant's last message. Reply with the requested text only: no quotes, \
+You are shown the assistant's last message. The person is the user, never the assistant: \
+write only what the person would type. Reply with the requested text only: no quotes, \
 no labels, no commentary.";
 
 fn ctx(text: &str) -> PredictContext {
@@ -38,26 +41,30 @@ fn golden_messages_for_every_kind() {
     };
     assert_eq!(
         wire(PredictKind::NextPrompt, None),
-        expect("Write the single most likely next message the person would send. One sentence.")
+        expect(
+            "Write the single most likely next message the person would send back to the assistant. Ask for the one concrete next thing, using words from the assistant's message. One sentence."
+        )
     );
     assert_eq!(
         wire(PredictKind::ReplyChips, Some("ignored")),
-        expect("Write one short reply the person could send, at most eight words.")
+        expect(
+            "Write three different short replies the person could send, one per line, at most eight words each."
+        )
     );
     assert_eq!(
         wire(PredictKind::LiveGhost, Some("let me ")),
         expect(
-            "The person has started typing this draft:\nlet me \nContinue the draft with the next few words only."
+            "The person is typing a message and has written this so far:\nlet me \nWrite the words that come next. Begin with the very next word; never begin with words that are already written."
         )
     );
     assert_eq!(
         wire(PredictKind::LiveGhost, None)[2].1,
-        "The person has started typing this draft:\n\nContinue the draft with the next few words only."
+        "The person is typing a message and has written this so far:\n\nWrite the words that come next. Begin with the very next word; never begin with words that are already written."
     );
     // A draft containing the template marker is inserted verbatim, once.
     assert_eq!(
         wire(PredictKind::LiveGhost, Some("{draft} x"))[2].1,
-        "The person has started typing this draft:\n{draft} x\nContinue the draft with the next few words only."
+        "The person is typing a message and has written this so far:\n{draft} x\nWrite the words that come next. Begin with the very next word; never begin with words that are already written."
     );
 }
 
