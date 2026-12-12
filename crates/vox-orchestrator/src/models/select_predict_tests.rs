@@ -5,7 +5,7 @@ use serial_test::file_serial;
 
 use super::*;
 use crate::models::select_predict::required_param_bonus;
-use crate::models::spec::PricingSource;
+use crate::models::spec::{ModelOperationalStatus, PricingSource};
 
 fn local_spec(id: &str, provider_type: ProviderType) -> ModelSpec {
     ModelSpec {
@@ -144,4 +144,145 @@ fn without_the_predict_tag_the_stronger_local_wins() {
     );
     let picked = decide(&req, &registry).expect("a local model is chosen");
     assert_eq!(picked.outcome.model_id, "strong-local");
+}
+
+// ── Task 3: the selector fails closed for local-only prediction requests ───────────────────
+
+fn cloud(id: &str) -> ModelSpec {
+    let mut m = local_spec(id, ProviderType::OpenRouter);
+    m.is_free = false;
+    m.cost_per_1k = 0.001;
+    m.cost_per_1k_input = 0.001;
+    m.cost_per_1k_output = 0.001;
+    m
+}
+
+/// Makes an OpenRouter key look present on this thread (so cloud models are not rejected for a
+/// missing key, which would make every negative test below pass vacuously); restored on drop.
+struct CloudKey;
+impl CloudKey {
+    fn present() -> Self {
+        crate::models::key_guard::set_test_key_availability(Some(vec![ProviderType::OpenRouter]));
+        Self
+    }
+}
+impl Drop for CloudKey {
+    fn drop(&mut self) {
+        crate::models::key_guard::set_test_key_availability(None);
+    }
+}
+
+/// Sets `VOX_MODEL_FORCE` and restores the prior value on drop.
+struct Force(Option<String>);
+#[allow(unsafe_code)]
+impl Force {
+    fn to(id: &str) -> Self {
+        let prior = std::env::var("VOX_MODEL_FORCE").ok();
+        // SAFETY: callers are #[file_serial]; the prior value is restored in Drop.
+        unsafe { std::env::set_var("VOX_MODEL_FORCE", id) };
+        vox_config::snapshot::bump(&["VOX_MODEL_FORCE"]);
+        Self(prior)
+    }
+}
+#[allow(unsafe_code)]
+impl Drop for Force {
+    fn drop(&mut self) {
+        // SAFETY: as in `to`.
+        unsafe {
+            match self.0.take() {
+                Some(v) => std::env::set_var("VOX_MODEL_FORCE", v),
+                None => std::env::remove_var("VOX_MODEL_FORCE"),
+            }
+        }
+        vox_config::snapshot::bump(&["VOX_MODEL_FORCE"]);
+    }
+}
+
+fn scoped(scope: CandidateScope) -> ModelSelectionRequest {
+    let mut req = ModelSelectionRequest::from_intent(SelectionIntent::chat_predict());
+    req.candidate_scope = scope;
+    req
+}
+
+#[test]
+#[file_serial]
+fn a_cloud_only_registry_yields_nothing_for_a_local_only_request() {
+    let _key = CloudKey::present();
+    let mut registry = ModelRegistry::default();
+    registry.register(cloud("vendor/cloud-a"));
+    // Positive control: the same registry serves an unrestricted request, so the None below is
+    // the scope's doing and not an empty or key-gated registry.
+    let open =
+        decide(&scoped(CandidateScope::AllProviders), &registry).expect("cloud is selectable");
+    assert_eq!(open.selected_model, "vendor/cloud-a");
+    assert!(decide(&scoped(CandidateScope::LocalOnly), &registry).is_none());
+}
+
+#[test]
+#[file_serial]
+fn a_forced_cloud_id_does_not_escape_a_local_only_request() {
+    let _key = CloudKey::present();
+    let mut registry = ModelRegistry::default();
+    registry.register(cloud("vendor/cloud-a"));
+    registry.register(tagged("predict-local", "predict"));
+    let _force = Force::to("vendor/cloud-a");
+    // Positive control: with no scope restriction the force is honored, so it is live.
+    let open = decide(&scoped(CandidateScope::AllProviders), &registry).expect("forced pick");
+    assert_eq!(open.selected_model, "vendor/cloud-a");
+    // Local-only with a local model present: the forced cloud id must not win.
+    let local = decide(&scoped(CandidateScope::LocalOnly), &registry).expect("a local model");
+    assert_eq!(local.selected_model, "predict-local");
+    // Local-only with only the cloud model: nothing, not the forced cloud id.
+    let mut cloud_only = ModelRegistry::default();
+    cloud_only.register(cloud("vendor/cloud-a"));
+    assert!(decide(&scoped(CandidateScope::LocalOnly), &cloud_only).is_none());
+}
+
+#[test]
+#[file_serial]
+fn local_only_returns_the_local_model_and_cloud_only_the_cloud_one() {
+    let _key = CloudKey::present();
+    let mut registry = ModelRegistry::default();
+    registry.register(tagged("predict-local", "predict"));
+    registry.register(cloud("vendor/cloud-a"));
+    let local = decide(&scoped(CandidateScope::LocalOnly), &registry).unwrap();
+    assert_eq!(local.selected_model, "predict-local");
+    let remote = decide(&scoped(CandidateScope::CloudOnly), &registry).unwrap();
+    assert_eq!(remote.selected_model, "vendor/cloud-a");
+}
+
+#[test]
+#[file_serial]
+fn a_quarantined_predict_candidate_is_skipped() {
+    let mut registry = ModelRegistry::default();
+    registry.register(tagged("predict-local", "predict"));
+    registry.register(local_spec("other-local", ProviderType::VoxLocal));
+    // Control: routable, the tagged model wins.
+    let ok = decide(&scoped(CandidateScope::LocalOnly), &registry).unwrap();
+    assert_eq!(ok.selected_model, "predict-local");
+    registry.set_operational_status("predict-local", ModelOperationalStatus::Outage);
+    let skipped = decide(&scoped(CandidateScope::LocalOnly), &registry).unwrap();
+    assert_eq!(skipped.selected_model, "other-local");
+}
+
+#[test]
+#[file_serial]
+fn a_selected_model_carries_the_predict_tag_whenever_one_is_registered() {
+    let _key = CloudKey::present();
+    let mut registry = ModelRegistry::default();
+    registry.register(strong("strong-local"));
+    registry.register(tagged("predict-local", "predict"));
+    registry.register(cloud("vendor/cloud-a"));
+    for scope in [CandidateScope::LocalOnly, CandidateScope::AllProviders] {
+        let d = decide(&scoped(scope), &registry).unwrap();
+        assert!(
+            d.outcome
+                .model_spec
+                .supported_parameters
+                .iter()
+                .any(|p| p == "predict"),
+            "{scope:?} picked {}",
+            d.selected_model
+        );
+    }
 }
