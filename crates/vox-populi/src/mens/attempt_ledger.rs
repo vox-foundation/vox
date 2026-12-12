@@ -289,6 +289,8 @@ pub fn load_cell(root: &Path, spoke: &str, size: &str) -> Result<CellLedger, Str
         ));
     }
     verify_chain(&cell)?;
+    crate::mens::attempt_rules::verify_counted_invariants(&cell)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(cell)
 }
 

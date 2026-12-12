@@ -41,14 +41,100 @@ pub(crate) fn entry(kind: Kind) -> Entry {
     }
 }
 
-fn trained_pass() -> Entry {
+fn complete_preflight() -> PreflightSnapshot {
+    PreflightSnapshot {
+        capped: false,
+        run_status: "trained".into(),
+        complete: true,
+        clean: true,
+        flags: vec![],
+        details: json!({}),
+    }
+}
+
+pub(crate) fn trained_pass() -> Entry {
     let mut e = entry(Kind::Trained);
     e.receipt = Some(ReceiptRef {
         file: "contracts/reports/mens/receipt.json".into(),
         blake3: "ab".into(),
         verdict: "pass".into(),
     });
+    e.preflight = Some(complete_preflight());
     e
+}
+
+/// Write a ledger file directly with a valid chain, bypassing the append rules.
+pub(crate) fn write_chained(ws: &tempfile::TempDir, entries: Vec<Entry>) {
+    let mut prev = GENESIS.to_string();
+    let mut out = Vec::new();
+    for (i, mut e) in entries.into_iter().enumerate() {
+        e.seq = i as u32 + 1;
+        e.prev_blake3 = prev;
+        prev = entry_blake3(&e);
+        out.push(e);
+    }
+    let cell = CellLedger {
+        schema: LEDGER_SCHEMA.into(),
+        spoke: "harness".into(),
+        size: "2B".into(),
+        entries: out,
+    };
+    let p = path_of(ws);
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(p, serde_json::to_string_pretty(&cell).unwrap()).unwrap();
+}
+
+/// WR-08: a hand-edited ledger with a valid chain but broken counted-attempt rules is unreadable.
+#[test]
+fn a_chained_ledger_that_breaks_the_counted_attempt_rules_does_not_load() {
+    let ws = workspace();
+    let load = |ws: &tempfile::TempDir| load_cell(ws.path(), "harness", "2B");
+    write_chained(&ws, vec![trained_pass(), trained_pass(), trained_pass()]);
+    assert_eq!(load(&ws).unwrap().entries.len(), 3, "three counted is fine");
+
+    write_chained(&ws, (0..4).map(|_| trained_pass()).collect());
+    let err = load(&ws).unwrap_err();
+    assert!(err.contains("entry 4") && err.contains("cap of 3"), "{err}");
+
+    let mut ends = trained_pass();
+    ends.diagnosis = Some(Diagnosis {
+        class: DiagnosisClass::CapacityLimit,
+        cause_fields: vec![],
+        summary: "too small".into(),
+        evidence: vec![],
+    });
+    write_chained(&ws, vec![ends.clone(), entry(Kind::Capped), trained_pass()]);
+    let err = load(&ws).unwrap_err();
+    assert!(
+        err.contains("entry 3") && err.contains("capacity-limit"),
+        "{err}"
+    );
+    write_chained(&ws, vec![ends, entry(Kind::Capped), entry(Kind::Regate)]);
+    assert!(
+        load(&ws).is_ok(),
+        "log entries after a capacity limit are fine"
+    );
+
+    let mut no_pre = trained_pass();
+    no_pre.preflight = None;
+    write_chained(&ws, vec![no_pre]);
+    assert!(load(&ws).unwrap_err().contains("complete preflight"));
+    let mut open = trained_pass();
+    open.preflight.as_mut().unwrap().complete = false;
+    write_chained(&ws, vec![open]);
+    assert!(load(&ws).unwrap_err().contains("complete preflight"));
+    let mut no_receipt = trained_pass();
+    no_receipt.receipt = None;
+    write_chained(&ws, vec![entry(Kind::Capped), no_receipt]);
+    let err = load(&ws).unwrap_err();
+    assert!(
+        err.contains("entry 2") && err.contains("without a receipt"),
+        "{err}"
+    );
+    // append refuses to extend an unreadable ledger and leaves it as it is.
+    let before = std::fs::read(path_of(&ws)).unwrap();
+    assert!(append(ws.path(), "harness", "2B", entry(Kind::Capped)).is_err());
+    assert_eq!(std::fs::read(path_of(&ws)).unwrap(), before);
 }
 
 fn path_of(ws: &tempfile::TempDir) -> PathBuf {

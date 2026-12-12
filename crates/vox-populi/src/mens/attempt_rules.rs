@@ -325,6 +325,45 @@ fn standing_diagnoses(cell: &CellLedger) -> Vec<(u32, &Diagnosis)> {
     standing
 }
 
+/// Replay the counted-attempt invariants over a stored ledger, for load time: the ledger is
+/// unkeyed, so a hand-edited file can carry a valid chain and still hold a fourth counted
+/// attempt, a counted attempt after a capacity limit, or a counted attempt with no complete
+/// preflight or no receipt. The error names the first offending `seq`.
+pub fn verify_counted_invariants(cell: &CellLedger) -> Result<(), String> {
+    let mut counted = 0usize;
+    let mut ended = false;
+    for e in &cell.entries {
+        let bad = |why: String| format!("ledger entry {} breaks the attempt rules: {why}", e.seq);
+        if ended && e.diagnosis.is_some() {
+            return Err(bad("a diagnosis follows a capacity-limit diagnosis".into()));
+        }
+        if e.kind == Kind::Trained {
+            if ended {
+                return Err(bad(
+                    "a counted attempt follows a capacity-limit diagnosis".into()
+                ));
+            }
+            if counted >= MAX_COUNTED_ATTEMPTS {
+                return Err(bad(format!(
+                    "a counted attempt beyond the cap of {MAX_COUNTED_ATTEMPTS}"
+                )));
+            }
+            if !e.preflight.as_ref().is_some_and(|p| p.complete) {
+                return Err(bad("a counted attempt without a complete preflight".into()));
+            }
+            if e.receipt.is_none() {
+                return Err(bad("a counted attempt without a receipt".into()));
+            }
+            counted += 1;
+        }
+        ended |= e
+            .diagnosis
+            .as_ref()
+            .is_some_and(|d| d.class == DiagnosisClass::CapacityLimit);
+    }
+    Ok(())
+}
+
 /// Decide whether `entry` (with `seq` already set to its would-be position) may join `cell`.
 pub fn check_new_attempt(cell: &CellLedger, entry: &Entry) -> Result<(), Refusal> {
     check_shape(entry)?;

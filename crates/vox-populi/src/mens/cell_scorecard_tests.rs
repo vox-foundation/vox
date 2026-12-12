@@ -305,6 +305,27 @@ fn a_broken_ledger_only_breaks_its_own_cell() {
     }
 }
 
+/// WR-08: a chained ledger that breaks the counted-attempt rules reads unknown, not exhausted-green.
+#[test]
+fn a_ledger_with_a_fourth_counted_attempt_is_unknown() {
+    let ws = workspace();
+    crate::mens::attempt_ledger::tests::write_chained(
+        &ws,
+        (0..4)
+            .map(|i| {
+                let mut e = crate::mens::attempt_ledger::tests::trained_pass();
+                e.adapter_sha256 = Some(format!("{i:064x}"));
+                e
+            })
+            .collect(),
+    );
+    let sc = card(&ws);
+    let r = row(&sc, "harness", "2B");
+    assert_eq!(r.verdict, "unknown");
+    assert!(r.reason.as_deref().unwrap().contains("cap of 3"));
+    assert!(r.attempts.is_none() && r.gate_flag.is_none());
+}
+
 #[test]
 fn ended_and_exhausted_are_reported() {
     let ws = workspace();
