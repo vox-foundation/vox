@@ -20,7 +20,7 @@ status: current
 
 # `vox-plugin-sdk`
 
-**Crate:** `vox-plugin-sdk` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-plugin-sdk` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Authoring SDK for Vox code plugins: re-exports the stable plugin ABI + the `declare_plugin!` glue macro so plugins drop ~25 lines of identical dylib-export boilerplate. ABI-neutral (byte-identical exports).
 

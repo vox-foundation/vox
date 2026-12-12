@@ -20,7 +20,7 @@ status: current
 
 # `vox-cli-tests`
 
-**Crate:** `vox-cli-tests` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-cli-tests` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 End-to-end CLI integration tests for `vox build` and friends — runs the CLI as a subprocess via `assert_cmd`, then asserts emitted TS compiles via `tsc --noEmit` and emitted Rust compiles via `cargo check`.
 

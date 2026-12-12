@@ -207,6 +207,10 @@ fn tauri2_05_workbench_rust_offline_check_and_least_privilege_capabilities() {
         .arg("build.rustc-wrapper=\"\"")
         .current_dir(temp.path())
         .env("CARGO_TARGET_DIR", &target_dir)
+        // Under `cargo llvm-cov`, do not instrument the nested build: its coverage is not collected.
+        .env_remove("RUSTC_WRAPPER")
+        .env_remove("RUSTFLAGS")
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
         .output()
         .expect("run cargo check --offline");
     assert!(

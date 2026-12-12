@@ -8,7 +8,7 @@ use turso::params;
 
 use crate::store::types::{StoreError, TrainingPair};
 
-/// Write descriptor for [`VoxDb::append_trace_event`].
+/// Write descriptor for [`VoxDb::append_trace_event`](crate::VoxDb::append_trace_event).
 #[derive(Debug, Clone)]
 pub struct TraceEventWrite<'a> {
     pub session_id: &'a str,

@@ -20,7 +20,7 @@ status: current
 
 # `vox-orchestrator-d`
 
-**Crate:** `vox-orchestrator-d` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-orchestrator-d` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Vox orchestrator daemon binary. Extracted from vox-orchestrator in 2026-05-08 reorg Phase 4.
 

@@ -20,7 +20,7 @@ status: current
 
 # `vox-plugin-api`
 
-**Crate:** `vox-plugin-api` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-plugin-api` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Shared API surface for Vox plugins: ABI version, traits, manifest types, error types.
 

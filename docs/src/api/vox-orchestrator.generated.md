@@ -20,7 +20,7 @@ status: current
 
 # `vox-orchestrator`
 
-**Crate:** `vox-orchestrator` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-orchestrator` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Multi-agent file-affinity task router. Queue/lock/oplog in vox-orchestrator-queue; MCP protocol tools in vox-orchestrator-mcp.
 

@@ -20,7 +20,7 @@ status: current
 
 # `vox-git`
 
-**Crate:** `vox-git` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-git` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Pure-Rust Git bridge for Vox — bidirectional sync using gix (no C, no libgit2)
 

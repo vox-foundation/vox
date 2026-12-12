@@ -20,7 +20,7 @@ status: current
 
 # `vox-rule-pack`
 
-**Crate:** `vox-rule-pack` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-rule-pack` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Declarative rule pack loader for code-audit detectors and Scientia heuristics. Zero heavy dependencies.
 

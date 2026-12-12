@@ -20,7 +20,7 @@ status: current
 
 # `vox-plugin-test-harness`
 
-**Crate:** `vox-plugin-test-harness` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-plugin-test-harness` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Shared test utilities for Vox plugin authors: manifest fixture builders and temp plugin directory helpers.
 

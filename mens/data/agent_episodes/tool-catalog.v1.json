@@ -126,7 +126,7 @@
         "properties": {
           "active_skill": {
             "default": null,
-            "description": "Optional procedural skill to guide the agent (e.g. `superpowers:tdd`).",
+            "description": "Optional procedural skill to guide the agent (e.g. `gsd-plan-phase`).",
             "maxLength": 256,
             "type": [
               "string",

@@ -20,7 +20,7 @@ status: current
 
 # `vox-container`
 
-**Crate:** `vox-container` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-container` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 OCI container runtime abstraction for Vox — supports Docker and Podman
 

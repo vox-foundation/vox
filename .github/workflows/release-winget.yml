@@ -1,0 +1,111 @@
+# Winget channel for stable (non-prerelease) releases.
+#
+# `render` always runs: it downloads the PUBLISHED release MSI, computes the real
+# SHA256, renders packaging/winget/templates/*.in into a manifest set, schema-
+# validates it (winget manifest schema 1.12.0) and uploads it as an artifact.
+# It fails closed on a draft/prerelease, a missing MSI, or any zero/malformed hash.
+#
+# `submit` only runs when VoxFoundation.Vox already exists in microsoft/winget-pkgs
+# (winget-releaser updates an EXISTING package). The first version is a manual
+# submission - see packaging/winget/README.md. When the package is absent, render
+# stops with an actionable summary instead of calling the action.
+#
+# `released` fires when a draft is published as a normal release and never for
+# prereleases (hyphenated tags such as v0.7.0-rc.2). Needs secret WINGET_PAT
+# (classic PAT, scope public_repo, owned by an account that has a fork of
+# microsoft/winget-pkgs; fork-user below).
+name: Release WinGet
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      release-tag:
+        description: Published release tag to submit (e.g. v0.7.0)
+        required: true
+
+concurrency:
+  group: release-winget-${{ github.event.release.tag_name || inputs.release-tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.release-tag }}
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      package-exists: ${{ steps.exists.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Render and validate manifests from the published MSI
+        run: |
+          set -euo pipefail
+          case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::tag '$TAG' is not a stable vX.Y.Z tag"; exit 1;; esac
+          case "$TAG" in *-*) echo "::error::'$TAG' is a prerelease tag; winget only takes stable releases"; exit 1;; esac
+          VERSION="${TAG#v}"
+          state=$(gh release view "$TAG" --json isDraft,isPrerelease --jq '"\(.isDraft) \(.isPrerelease)"')
+          [ "$state" = "false false" ] || { echo "::error::release $TAG is not public/stable (isDraft isPrerelease = $state)"; exit 1; }
+          msi="vox-cli-${VERSION}-x86_64.msi"
+          mkdir -p dl out
+          gh release download "$TAG" --pattern "$msi" --dir dl
+          sha=$(sha256sum "dl/$msi" | cut -d' ' -f1 | tr a-f A-F)
+          case "$sha" in 0000000000000000000000000000000000000000000000000000000000000000) echo "::error::zero SHA256"; exit 1;; esac
+          [[ $sha =~ ^[0-9A-F]{64}$ ]] || { echo "::error::malformed SHA256 '$sha'"; exit 1; }
+          for f in packaging/winget/templates/*.in; do
+            b=$(basename "$f" .in)
+            sed -e "s|@VERSION@|$VERSION|g" -e "s|@TAG@|$TAG|g" -e "s|@SHA256@|$sha|g" "$f" > "out/$b"
+          done
+          if grep -n '@[A-Z0-9]*@' out/*.yaml; then echo "::error::unrendered placeholder"; exit 1; fi
+          # The rendered URL must be the asset we just hashed.
+          grep -q "releases/download/$TAG/$msi\$" out/VoxFoundation.Vox.installer.yaml \
+            || { echo "::error::InstallerUrl does not point at $msi"; exit 1; }
+          for k in installer defaultLocale version; do
+            curl -fsSL -o "$k.schema.json" "https://aka.ms/winget-manifest.$k.1.12.0.schema.json"
+          done
+          uvx --from 'check-jsonschema==0.33.3' check-jsonschema --schemafile installer.schema.json out/VoxFoundation.Vox.installer.yaml
+          uvx --from 'check-jsonschema==0.33.3' check-jsonschema --schemafile defaultLocale.schema.json out/VoxFoundation.Vox.locale.en-US.yaml
+          uvx --from 'check-jsonschema==0.33.3' check-jsonschema --schemafile version.schema.json out/VoxFoundation.Vox.yaml
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: winget-manifests-${{ env.TAG }}
+          path: out/
+
+      - name: Is VoxFoundation.Vox already in microsoft/winget-pkgs?
+        id: exists
+        env:
+          GH_REPO: microsoft/winget-pkgs
+        run: |
+          if gh api repos/microsoft/winget-pkgs/contents/manifests/v/VoxFoundation/Vox >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            msg="VoxFoundation.Vox is not in microsoft/winget-pkgs yet, so automated submission is skipped. Submit $TAG by hand: see packaging/winget/README.md. Validated manifests are in artifact winget-manifests-$TAG."
+            echo "::warning::$msg"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  submit:
+    needs: render
+    if: needs.render.outputs.package-exists == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      # v2 tag == b7370d4d152efdce803a26cc6ca9eee58cb2ad54 (verified via the GitHub API 2026-12-11).
+      - uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54
+        with:
+          identifier: VoxFoundation.Vox
+          # The MSI only; the release also carries zips, debs, GUI bundles.
+          installers-regex: '^vox-cli-.*-x86_64\.msi$'
+          release-tag: ${{ env.TAG }}
+          fork-user: vox-foundation
+          token: ${{ secrets.WINGET_PAT }}

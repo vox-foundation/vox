@@ -20,7 +20,7 @@ status: current
 
 # `vox-cli-core`
 
-**Crate:** `vox-cli-core` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-cli-core` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Shared internals for the vox CLI binary (argv parsing helpers, exit-code policy).
 

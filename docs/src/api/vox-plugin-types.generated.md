@@ -20,7 +20,7 @@ status: current
 
 # `vox-plugin-types`
 
-**Crate:** `vox-plugin-types` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-plugin-types` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Pure-types surface for the vox plugin system: manifests, skill types, state-backend trait. No abi_stable, no async runtime.
 
