@@ -12,6 +12,20 @@
     "notes": {
       "type": "array",
       "items": { "type": "string" }
+    },
+    "post_run": {
+      "type": "object",
+      "description": "Optional post-run snapshot added after training (attempt ledger): capped/incomplete detection, truncation counts or `unknown`, and LoRA scale against sibling sizes. Same shape as the ledger's preflight snapshot.",
+      "additionalProperties": false,
+      "properties": {
+        "capped": { "type": "boolean" },
+        "run_status": { "type": "string" },
+        "complete": { "type": "boolean" },
+        "clean": { "type": "boolean" },
+        "flags": { "type": "array", "items": { "type": "string" } },
+        "details": { "type": "object", "additionalProperties": true }
+      },
+      "required": ["capped", "run_status", "complete", "clean", "flags"]
     }
   },
   "required": ["schema_version", "contract_digest", "execution_kernel"]

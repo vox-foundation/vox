@@ -45,6 +45,9 @@ pub mod attempt_rules;
 #[cfg(feature = "mens")]
 pub mod attempt_run;
 
+#[cfg(feature = "mens")]
+pub mod attempt_preflight;
+
 #[cfg(feature = "mens-hf-hub")]
 pub mod hub_card;
 
