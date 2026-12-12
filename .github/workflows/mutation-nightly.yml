@@ -32,6 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # keyring's secret-service backend links libdbus-1.
+      - uses: ./.github/actions/install-linux-system-deps
+
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
 
@@ -94,7 +97,7 @@ jobs:
           cargo mutants -p vox-compiler --no-times --jobs "$JOBS" \
             --exclude-re "py_array_stats_run|py_frame_report_run|array_materialize_tests" \
             --shard "${SHARD_INDEX}/${SHARD_TOTAL}" \
-            -- -E 'not (binary(emission_ladder_test) | binary(py_array_stats_run) | binary(py_frame_report_run))' \
+            -- -E 'not (binary(=it) & test(/^py_[a-z_]+_run::/))' \
             > "$LOG" 2>&1 &
           MUTANTS_PID=$!
 

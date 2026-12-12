@@ -253,7 +253,10 @@ where
                     "    {} => {{\n",
                     super::stmt_expr::emit_pattern(&arm.pattern, is_route, is_actor, mutation_tx)
                 ));
-                s.push_str(&emit(&arm.body, OwnershipMode::Owned));
+                s.push_str(&super::stmt_expr::wrap_tail_mutator_writeback(
+                    &arm.body,
+                    emit(&arm.body, OwnershipMode::Owned),
+                ));
                 s.push_str("\n    }\n");
             }
             s.push('}');
@@ -308,15 +311,18 @@ fn emit_if_branch_body(
                 };
                 out.push_str(&format!(
                     "{pad}{tail_open}{}{tail_close}\n",
-                    super::stmt_expr::emit_expr_with(
+                    super::stmt_expr::wrap_tail_mutator_writeback(
                         expr,
-                        is_route,
-                        is_actor,
-                        mutation_tx,
-                        inferred_types,
-                        usage,
-                        super::ownership::OwnershipMode::Owned,
-                        None,
+                        super::stmt_expr::emit_expr_with(
+                            expr,
+                            is_route,
+                            is_actor,
+                            mutation_tx,
+                            inferred_types,
+                            usage,
+                            super::ownership::OwnershipMode::Owned,
+                            None,
+                        )
                     )
                 ));
                 return out;
@@ -355,15 +361,18 @@ fn emit_block_tail(
                 // end with `;` or the block type becomes `()`.
                 s.push_str(&format!(
                     "    {}\n",
-                    super::stmt_expr::emit_expr_with(
+                    super::stmt_expr::wrap_tail_mutator_writeback(
                         expr,
-                        is_route,
-                        is_actor,
-                        mutation_tx,
-                        inferred_types,
-                        usage,
-                        super::ownership::OwnershipMode::Owned,
-                        None,
+                        super::stmt_expr::emit_expr_with(
+                            expr,
+                            is_route,
+                            is_actor,
+                            mutation_tx,
+                            inferred_types,
+                            usage,
+                            super::ownership::OwnershipMode::Owned,
+                            None,
+                        )
                     )
                 ));
                 s.push('}');

@@ -321,10 +321,14 @@ jobs:
         timeout-minutes: 90
         if: ${{ !cancelled() }}
 
+      # Same `!cancelled()` as the guards around them: without it an earlier guard's
+      # failure skipped these, and the next two steps then failed on a missing pnpm.
       - uses: pnpm/action-setup@v6
+        if: ${{ !cancelled() }}
         with:
           version: 11
       - uses: actions/setup-node@v7
+        if: ${{ !cancelled() }}
         with:
           node-version: 24
           package-manager-cache: false
@@ -1678,6 +1682,7 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/install-linux-system-deps
 
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
@@ -1725,6 +1730,8 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/install-linux-system-deps
 
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
@@ -1852,6 +1859,7 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/install-linux-system-deps
       - uses: ./.github/actions/setup-rust
       - name: Download review bundles
         uses: actions/download-artifact@v8
@@ -1925,6 +1933,7 @@ jobs:
           - vox-openclaw-runtime
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/install-linux-system-deps
       - uses: ./.github/actions/setup-rust
         # No per-leg cache-key-suffix: it gave each crate its own cache entry,
         # so ~30 legs wrote ~30 near-identical caches against the shared 10 GB

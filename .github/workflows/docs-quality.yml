@@ -157,7 +157,7 @@ jobs:
             COMMENT_ID=$(gh api repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments \
               --jq '.[] | select(.body | contains("<!-- vox-docs-freshness-pr-impact -->")) | .id' 2>/dev/null | head -n 1 || true)
             if [ -n "$COMMENT_ID" ]; then
-              gh api --method PATCH repos/${{ github.repository }}/issues/comments/$COMMENT_ID -f body=@target/pr-impact.md 2>/dev/null || true
+              gh api --method PATCH repos/${{ github.repository }}/issues/comments/$COMMENT_ID -F body=@target/pr-impact.md 2>/dev/null || true
             else
               gh pr comment ${{ github.event.pull_request.number }} -F target/pr-impact.md 2>/dev/null || true
             fi

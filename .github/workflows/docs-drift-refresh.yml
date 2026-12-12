@@ -39,18 +39,22 @@ jobs:
         run: cargo build -p vox-cli --locked
 
       - name: Refresh docs freshness ledger
-        run: ./target/debug/vox audit docs-reality --update-ledger
+        run: ./target/debug/vox audit docs --update-ledger
 
       - name: Refresh docs reality findings
-        run: ./target/debug/vox audit docs-reality
+        run: ./target/debug/vox audit docs --write-findings
 
       - name: Run external link checker (non-blocking)
         uses: lycheeverse/lychee-action@v2
         with:
           lycheeVersion: v0.24.2
           fail: false
+          # `format` must be the action input, not only `--format` in args: with the
+          # default `markdown` the action appends a markdown link to the output file
+          # (breaking lychee-triage's JSON parse) and copies it into the job summary.
+          format: json
           output: lychee.json
-          args: --root-dir . --no-progress --max-retries 5 --retry-wait-time 5 --accept "200..=299,429" --timeout 40 --exclude-path docs/src/archive --exclude-path '\.claude/' --exclude-path 'assets/skills/' --exclude-path 'node_modules/' --exclude 'https://pricepertoken\.com/.*' --format json 'docs/src/**/*.md' README.md
+          args: --root-dir . --no-progress --max-retries 5 --retry-wait-time 5 --accept "200..=299,429" --timeout 40 --exclude-path docs/src/archive --exclude-path '\.claude/' --exclude-path 'assets/skills/' --exclude-path 'node_modules/' --exclude 'https://pricepertoken\.com/.*' 'docs/src/**/*.md' README.md
 
       - name: Triage lychee link failures
         shell: bash

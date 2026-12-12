@@ -85,7 +85,12 @@ jobs:
 
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
-
+        with:
+          cache: "false"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: workspace
+          save-if: false
 
       - name: Install system deps (libdbus/GTK)
         run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
@@ -102,16 +107,18 @@ jobs:
       # Only the doc pipeline: building vox-cli too took ~26 min and ran the job
       # into its 30-min cap. gui-tour-parity is already gated pre-merge by
       # `vox ci pre-push --ci` (ci.yml), so every main commit has passed it.
+      # Debug profile on purpose: it matches the restored `workspace` cache and
+      # what `pnpm build`'s `cargo run -p vox-doc-pipeline` reuses.
       - name: Build Docs Pipeline
-        run: cargo build -p vox-doc-pipeline --profile ci
+        run: cargo build -p vox-doc-pipeline
 
       - name: Run Docs Pipeline (extract + validate SUMMARY)
-        run: ./target/ci/vox-doc-pipeline
+        run: ./target/debug/vox-doc-pipeline
         env:
           SOURCE_DATE_EPOCH: ${{ github.event.head_commit.timestamp }}
 
       - name: Pre-render VoxDiagram fences
-        run: ./target/ci/vox-doc-pipeline --render-diagrams
+        run: ./target/debug/vox-doc-pipeline --render-diagrams
 
       - name: Install docs-astro deps
         working-directory: docs-astro
