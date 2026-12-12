@@ -1,0 +1,106 @@
+name: Release - Scoop bucket
+
+# Renders the Scoop manifests from the real assets of a PUBLISHED, stable
+# release and pushes them to vox-foundation/scoop-vox. Drafts and pre-releases
+# are a clear no-op: nothing is guessed.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Published stable tag to publish to the bucket (vX.Y.Z)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-scoop
+  cancel-in-progress: false
+
+jobs:
+  scoop:
+    name: Update Scoop bucket
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      BUCKET: vox-foundation/scoop-vox
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Gate on published stable release
+        id: gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::notice::Skipping: '$TAG' is not a stable vX.Y.Z tag (pre-release/milestone/nightly)."
+            echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if ! state="$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft,isPrerelease --jq '"\(.isDraft) \(.isPrerelease)"' 2>&1)"; then
+            echo "::notice::Skipping: no release for $TAG ($state)."
+            echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$state" != "false false" ]; then
+            echo "::notice::Skipping: $TAG is not a published stable release (isDraft isPrerelease = $state). Publish it, then re-run this workflow."
+            echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
+      - name: Require bucket repo and token
+        if: steps.gate.outputs.publish == 'true'
+        shell: bash
+        env:
+          BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BUCKET_TOKEN" ]; then
+            echo "::error::Secret SCOOP_BUCKET_TOKEN is not set. Owner step: create $BUCKET and a token with contents:write on it (see docs/src/how-to/how-to-install-with-scoop.md)."
+            exit 1
+          fi
+          if ! GH_TOKEN="$BUCKET_TOKEN" gh api "repos/$BUCKET" --jq .full_name >/dev/null 2>&1; then
+            echo "::error::Bucket repository $BUCKET does not exist or SCOOP_BUCKET_TOKEN cannot see it. Owner step: create it (seed from packaging/scoop/README.bucket.md)."
+            exit 1
+          fi
+
+      - name: Download release assets
+        if: steps.gate.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir assets
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D assets \
+            -p checksums.txt -p '*-x86_64-pc-windows-msvc.zip'
+
+      - name: Render manifests (fails on placeholder or mismatched hashes)
+        if: steps.gate.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ruby packaging/scoop/render_test.rb
+          mkdir rendered
+          ruby packaging/scoop/render.rb --tag "$TAG" --checksums assets/checksums.txt \
+            --assets-dir assets --out rendered
+
+      - name: Push to bucket
+        if: steps.gate.outputs.publish == 'true'
+        shell: bash
+        env:
+          BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+        run: |
+          set -euo pipefail
+          git clone "https://x-access-token:${BUCKET_TOKEN}@github.com/${BUCKET}.git" bucket-repo
+          mkdir -p bucket-repo/bucket
+          cp rendered/*.json bucket-repo/bucket/
+          cd bucket-repo
+          git config user.name "vox-release-bot"
+          git config user.email "release-bot@users.noreply.github.com"
+          git add bucket
+          if git diff --cached --quiet; then
+            echo "Bucket already at $TAG."; exit 0
+          fi
+          git commit -m "vox $TAG"
+          git push origin HEAD
