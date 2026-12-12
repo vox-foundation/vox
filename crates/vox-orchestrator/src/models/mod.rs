@@ -62,8 +62,8 @@ pub use registry::{
     B3_RETRIEVAL_EMBEDDER_PIN, ConversationalRoutingDecision, ConversationalSessionReport,
     ConversationalTurnMode, ConversationalTurnReceipt, MIN_CALLS_FOR_CONFIDENT_RANK, ModelRegistry,
     ModelScore, MultiSpokeHarnessStepReceipt, MultiSpokeHarnessWorkflowReport,
-    SotaHarnessScorecardV1, research_expert_reward_hook, route_retrieval_lane_to_embedder,
-    wilson_score_interval,
+    PredictLocalCandidate, SotaHarnessScorecardV1, research_expert_reward_hook,
+    route_retrieval_lane_to_embedder, wilson_score_interval,
 };
 pub use routing_task::RoutingTask;
 pub use scoring::install_base_routing_priority;
