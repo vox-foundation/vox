@@ -244,4 +244,8 @@ pub enum PopuliMensTail {
     /// Measure time to first token against a loopback `vox mens serve` endpoint and write a receipt.
     #[command(name = "predict-bench")]
     PredictBench(crate::commands::mens::predict_bench::PredictBenchArgs),
+
+    /// Run a frozen prediction set against a loopback `vox mens serve` endpoint, score it with the pre-registered rule and optionally record the offline result the engine gate reads.
+    #[command(name = "predict-eval")]
+    PredictEval(crate::commands::mens::predict_eval::PredictEvalArgs),
 }

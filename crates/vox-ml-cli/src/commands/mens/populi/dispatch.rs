@@ -960,6 +960,10 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
             super::mens_tail_subcommands::PopuliMensTail::PredictBench(args) => {
                 crate::commands::mens::predict_bench::run(args).await
             }
+
+            super::mens_tail_subcommands::PopuliMensTail::PredictEval(args) => {
+                crate::commands::mens::predict_eval::run(args).await
+            }
         },
     }
 }

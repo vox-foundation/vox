@@ -48,6 +48,21 @@ pub fn gate_with(
     }
 }
 
+/// The production gate: the result file this build embeds, over the inputs it embeds. The
+/// committed file records nothing until a real measurement is recorded, so every kind is refused
+/// (`NoOfflineResult`); a kind opens only when a fresh, self-consistent result is committed.
+pub fn production(kind: PredictKind) -> Result<(), GateRefusal> {
+    let e = offline::embedded();
+    offline::kind_enabled_from_text(
+        Some(e.offline_text),
+        kind.core(),
+        PREDICT_BASE_PIN,
+        &e.inputs,
+    )
+    .map(|_| ())
+    .map_err(engine_refusal)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

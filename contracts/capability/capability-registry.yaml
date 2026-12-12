@@ -14090,6 +14090,24 @@ curated:
   - mens
   - predict-bench
   parameters: null
+- id: cli.mens.predict-eval
+  title: Mens Predict-eval
+  description_human: null
+  description_model: 'CLI operation `vox mens predict-eval`: run a frozen prediction set against a loopback `vox mens serve` endpoint, score it with the pre-registered content-token F1 rule and optionally record the hash-bound offline result the prediction engine gate reads'
+  intent_tags: []
+  side_effect_class: null
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - mens
+  - predict-eval
+  parameters: null
 - id: cli.mens.probe
   title: Mens Probe
   description_human: null

@@ -865,6 +865,15 @@ contracts:
       - cargo nextest run -p vox-populi --features mens predict_set
       - cargo nextest run -p vox-orchestrator-mcp --test predict_sets
 
+  - id: mens-predict-offline-v1
+    path: contracts/mens/predict-offline.v1.json
+    owner: mens
+    kind: json
+    description: The recorded offline prediction results (per base pin and kind) the engine gate reads. Empty until `vox mens predict-eval --record` records a real measurement; the gate refuses every kind while it is empty or stale.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_offline
+      - cargo nextest run -p vox-ml-cli --features gpu predict_eval
+
   - id: mens-attempt-ledger-schema-v1
     path: contracts/mens/attempt-ledger.v1.schema.json
     owner: mens

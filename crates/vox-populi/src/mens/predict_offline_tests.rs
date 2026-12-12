@@ -263,3 +263,77 @@ fn the_gate_is_total_over_truncated_and_pseudo_random_input() {
         assert!(r.is_err(), "garbage must never enable a kind: {s:?}");
     }
 }
+
+// ---- what this build embeds and the tracked file ----------------------------------------------
+
+#[test]
+fn the_embedded_inputs_describe_three_gate_sets_of_thirty_items() {
+    let e = embedded();
+    assert_eq!(e.inputs.set_n, [30, 30, 30]);
+    assert_eq!(e.inputs.logic_version, LOGIC_VERSION);
+    for (i, k) in Kind::ALL.iter().enumerate() {
+        assert_eq!(
+            e.inputs.set_blake3[i],
+            blake3_hex(set_text(*k, SetTier::Gate).as_bytes())
+        );
+    }
+}
+
+#[test]
+fn the_tracked_result_file_records_nothing_so_every_kind_is_refused_as_no_result() {
+    let e = embedded();
+    assert_eq!(parse_offline(e.offline_text), Ok(OfflineFile::empty()));
+    for k in Kind::ALL {
+        assert_eq!(
+            kind_enabled_from_text(Some(e.offline_text), k, PREDICT_BASE_PIN, &e.inputs),
+            Err(GateRefusal::NoBasePin),
+            "{k:?}"
+        );
+    }
+}
+
+#[test]
+fn an_entry_bound_to_the_embedded_inputs_enables_its_kind_and_a_one_byte_set_change_refuses_it() {
+    let e = embedded();
+    let mut file = OfflineFile::empty();
+    let entry = |k: Kind, i: usize| OfflineEntry {
+        report: "r.json".into(),
+        report_blake3: hex('r'),
+        items: format!("contracts/mens/predict-suites/{}.gate.v1.json", k.slug()),
+        items_blake3: e.inputs.set_blake3[i].clone(),
+        prompt_blake3: e.inputs.prompts_blake3.clone(),
+        caps_blake3: e.inputs.caps_blake3.clone(),
+        logic_version: e.inputs.logic_version,
+        scorer: SCORER_ID.into(),
+        n: 30,
+        passed: 15,
+        pass_rate: 0.5,
+        baselines: Baselines {
+            last_message_echo: Baseline {
+                n: 30,
+                passed: 3,
+                pass_rate: 0.1,
+            },
+        },
+        recorded_at: "2026-12-12T00:00:00Z".into(),
+        hardware: "test".into(),
+        build: "test".into(),
+    };
+    upsert_entry(
+        &mut file,
+        PREDICT_BASE_PIN,
+        Kind::NextPrompt,
+        entry(Kind::NextPrompt, 0),
+    );
+    assert!(kind_enabled(Some(&file), Kind::NextPrompt, PREDICT_BASE_PIN, &e.inputs).is_ok());
+    assert_eq!(
+        kind_enabled(Some(&file), Kind::LiveGhost, PREDICT_BASE_PIN, &e.inputs),
+        Err(GateRefusal::NoKindEntry)
+    );
+    let mut changed = e.inputs.clone();
+    changed.set_blake3[0] = blake3_hex(b"another set");
+    assert_eq!(
+        kind_enabled(Some(&file), Kind::NextPrompt, PREDICT_BASE_PIN, &changed),
+        Err(GateRefusal::StaleSet)
+    );
+}

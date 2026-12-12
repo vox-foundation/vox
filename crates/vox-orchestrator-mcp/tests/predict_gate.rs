@@ -11,7 +11,7 @@ use vox_orchestrator_mcp::predict::engine::{
     EngineDeps, GateFn, OwnedTurn, PredictOutcome, PredictRequest, Refusal, TierRefusal,
     no_observe, no_sink, run,
 };
-use vox_orchestrator_mcp::predict::gate::gate_with;
+use vox_orchestrator_mcp::predict::gate::{self, gate_with};
 use vox_orchestrator_mcp::predict::memo::Memo;
 use vox_orchestrator_mcp::predict::model_check::ModelCheckCache;
 use vox_orchestrator_mcp::predict::route::{EndpointSource, PredictPrivacyCfg};
@@ -236,5 +236,61 @@ async fn a_missing_unparseable_or_inconsistent_file_refuses_every_kind() {
             "{text:?}"
         );
     }
+    assert_eq!(completions(&server).await, 0);
+}
+
+// ---- the production gate over the file this build embeds -----------------------------------
+
+#[tokio::test]
+async fn the_production_gate_refuses_every_kind_over_the_committed_file_with_zero_requests() {
+    let server = model_server().await;
+    for k in PredictKind::ALL {
+        assert_eq!(
+            serve(&server, &gate::production, k).await,
+            PredictOutcome::Refused(Refusal::GateNoOfflineResult),
+            "{k:?}"
+        );
+    }
+    assert_eq!(completions(&server).await, 0, "a closed gate sends nothing");
+    assert_eq!(
+        vox_populi::mens::predict_offline::parse_offline(
+            vox_populi::mens::predict_offline::embedded().offline_text
+        ),
+        Ok(OfflineFile::empty()),
+        "the committed file records no result, and no number is invented"
+    );
+}
+
+/// The MCP crate cannot call the recording command (no crate edge to the CLI), so the valid
+/// result is built by hand from the digests this build embeds; the CLI crate's tests prove the
+/// recording path produces exactly such an entry.
+#[tokio::test]
+async fn a_result_bound_to_the_embedded_inputs_opens_its_kind_only() {
+    let server = model_server().await;
+    let embedded = vox_populi::mens::predict_offline::embedded();
+    let mut e = entry(Kind::ReplyChips);
+    e.items_blake3 = embedded.inputs.set_blake3[Kind::ReplyChips.index()].clone();
+    let mut f = OfflineFile::empty();
+    f.entries
+        .entry(PREDICT_BASE_PIN.into())
+        .or_default()
+        .insert(Kind::ReplyChips.slug().into(), e);
+    let text = serde_json::to_string(&f).unwrap();
+    let gate = gate_with(Some(&text), embedded.inputs.clone());
+    assert_eq!(gate(PredictKind::ReplyChips), Ok(()));
+    for k in [PredictKind::NextPrompt, PredictKind::LiveGhost] {
+        assert_eq!(
+            gate(k),
+            Err(vox_orchestrator_mcp::predict::engine::GateRefusal::NoOfflineResult)
+        );
+    }
+    // The same entry over a stale set digest refuses before any request.
+    let mut stale = embedded.inputs.clone();
+    stale.set_blake3[Kind::ReplyChips.index()] = hex('z');
+    let gate = gate_with(Some(&text), stale);
+    assert_eq!(
+        serve(&server, &gate, PredictKind::ReplyChips).await,
+        PredictOutcome::Refused(Refusal::GateStale)
+    );
     assert_eq!(completions(&server).await, 0);
 }

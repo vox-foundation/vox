@@ -97,9 +97,10 @@ pub type SinkFn = dyn Fn(PredictEvent) + Send + Sync;
 /// A sink that drops every event, for callers that are not about telemetry.
 pub fn no_sink(_event: PredictEvent) {}
 
-/// Production gate: closed. Plan 07 replaces it with the per-kind offline-result check.
-pub fn production_gate(_kind: PredictKind) -> Result<(), GateRefusal> {
-    Err(GateRefusal::NoOfflineResult)
+/// Production gate: the per-kind offline-result check over the result file this build embeds
+/// (`gate::production`). Closed for every kind until a real result is recorded and committed.
+pub fn production_gate(kind: PredictKind) -> Result<(), GateRefusal> {
+    super::gate::production(kind)
 }
 
 /// Whole-request budget per kind: a ghost continuation is worthless late.
