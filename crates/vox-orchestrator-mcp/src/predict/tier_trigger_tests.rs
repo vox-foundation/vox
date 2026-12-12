@@ -286,3 +286,42 @@ async fn a_failed_benchmark_leaves_the_demotion_and_retries_only_after_the_backo
     assert_eq!(starts.load(Ordering::SeqCst), 2);
     settle(&rt).await;
 }
+
+// ---- IN-04: a benchmark that panics must not leave the in-flight flag set ----------------------
+
+#[tokio::test]
+async fn a_panicking_benchmark_does_not_leave_the_in_flight_flag_stuck() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counter = calls.clone();
+    let f: BenchFn = Arc::new(move || {
+        if counter.fetch_add(1, Ordering::SeqCst) == 0 {
+            Box::pin(async { panic!("the benchmark blew up") })
+        } else {
+            Box::pin(async { Ok(m(100, 900)) })
+        }
+    });
+    let (rt, _d) = runtime(None, Some(f));
+    let _ = rt.check(PredictKind::NextPrompt, NOW);
+    settle(&rt).await;
+    let st = rt.status(NOW);
+    assert!(!st.benchmark_in_flight, "the flag stayed set after a panic");
+    assert_eq!(st.last_benchmark_error, Some("panicked"));
+    // Not stuck: once the backoff has passed the next check starts a new benchmark.
+    let _ = rt.check(PredictKind::NextPrompt, NOW + BACKOFF_MS + 1);
+    settle(&rt).await;
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn a_benchmark_closure_that_panics_before_returning_a_future_does_not_stick_either() {
+    let f: BenchFn = Arc::new(|| panic!("the closure itself blew up"));
+    let (rt, _d) = runtime(None, Some(f));
+    let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _ = rt.check(PredictKind::NextPrompt, NOW);
+    }));
+    assert!(caught.is_err(), "control: the panic reaches the caller");
+    assert!(
+        !rt.status(NOW).benchmark_in_flight,
+        "the flag stayed set after the closure panicked"
+    );
+}

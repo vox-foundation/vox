@@ -102,6 +102,31 @@ fn lock(m: &Mutex<State>) -> MutexGuard<'_, State> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Held for the life of one benchmark. Dropped before `finish`, it means the benchmark closure or
+/// future panicked (or the runtime shut down mid-run): the in-flight flag is cleared and the
+/// failure recorded, so a panic cannot stop every later benchmark (IN-04).
+struct InFlight {
+    state: Arc<Mutex<State>>,
+    finished: bool,
+}
+
+impl InFlight {
+    /// Mark the benchmark settled; the caller already holds the state lock and updates it.
+    fn finish(&mut self) {
+        self.finished = true;
+    }
+}
+
+impl Drop for InFlight {
+    fn drop(&mut self) {
+        if !self.finished {
+            let mut st = lock(&self.state);
+            st.in_flight = false;
+            st.last_error = Some("panicked");
+        }
+    }
+}
+
 impl TierRuntime {
     /// A runtime over an explicit state directory. Tests pass a temporary one.
     #[must_use]
@@ -248,6 +273,10 @@ impl TierRuntime {
             st.in_flight = true;
             st.last_attempt_ms = Some(now_ms);
         }
+        let mut guard = InFlight {
+            state: self.state.clone(),
+            finished: false,
+        };
         let run = bench();
         let me = self.clone();
         runtime.spawn(async move {
@@ -264,6 +293,7 @@ impl TierRuntime {
                 Ok(())
             });
             let mut st = lock(&me.state);
+            guard.finish();
             st.in_flight = false;
             match written {
                 Ok(Ok(())) => {
