@@ -108,14 +108,16 @@ Plans:
   4. A newer prediction request cancels the in-flight one on both the client and the backend (serve `/metrics` records the cancelled stop). A repeated request within the same turn is answered from the per-turn memo and prefix cache. Prediction telemetry records only counts and latencies (shown, accepted, dismissed), never text.
   5. An offline run on a frozen prediction set reports per-kind quality for the local base model. A kind with no recorded offline result cannot be enabled in the UI.
 
-**Plans**: 7 plans
-- [ ] 664-01-PLAN.md — Spike S1: `vox mens predict-bench`, serve prefix-cache hit-token counter, Metal cache-slot override, real Metal run of the 0.8B base, committed TTFT receipt and tier budgets (wave 1)
+**Plans**: 9 plans
+- [ ] 664-01-PLAN.md — Spike S1: `vox mens predict-bench`, serve prefix-cache hit-token counter, Metal cache-slot override, real Metal run of the 0.8B base, committed TTFT receipt, tier budgets, recorded sharing verdict and dedicated default endpoint, explicit stop rules (wave 1)
 - [ ] 664-02-PLAN.md — `SelectionIntent::chat_predict()` with a generic `required_param`, the predict-tagged local candidate, fail-closed selector tests (wave 2)
-- [ ] 664-03-PLAN.md — Privacy core: egress test first, `VOX_PREDICT_CLOUD_FALLBACK`, typed `CloudGrant`, loopback-only route, last-turn context scrubber, message builder, single dispatch site (wave 3)
-- [ ] 664-04-PLAN.md — Engine, per-turn memo, newest-wins registry, `vox_predict_complete` MCP tool with fail-closed gate and tier hooks, serve cancel hardening (wave 4)
-- [ ] 664-05-PLAN.md — Measured latency tier from a per-host self-benchmark, demotion, and counts-only telemetry enforced at persistence (wave 5)
-- [ ] 664-06-PLAN.md — Shared prompt and filter core, frozen synthetic sets, `vox mens predict-eval`, recorded per-kind offline results with echo baseline, production gate (wave 6)
-- [ ] 664-07-PLAN.md — Status and feedback MCP tools, Tauri commands with client newest-wins, manifest rows, reference page, live Mac run, gate sweep (wave 7)
+- [ ] 664-03-PLAN.md — Privacy core: egress test first, `VOX_PREDICT_CLOUD_FALLBACK`, typed `CloudGrant`, loopback-only route with a candidate-only local attempt, endpoint resolution from the recorded sharing verdict, last-turn context scrubber, message builder, single dispatch site (wave 3)
+- [ ] 664-04-PLAN.md — Capture exemption for the prediction tools with a table-sweep canary (before registration), engine and `vox_predict_complete` MCP tool with fail-closed gate and tier hooks, per-turn memo, output filters, served-model identity check (wave 4)
+- [ ] 664-05-PLAN.md — Cancellation chain: serve prefill-disconnect and queued-skip hardening, backend newest-wins supersede registry with engine `select!` (wave 5)
+- [ ] 664-06-PLAN.md — Measured latency tier from a per-host self-benchmark, demotion, and counts-only telemetry enforced at persistence (wave 6)
+- [ ] 664-07-PLAN.md — Shared prompt and filter core with caps digest and logic version, frozen synthetic sets with honest provenance, `vox mens predict-eval`, hash-bound offline result format, closed production gate (wave 7)
+- [ ] 664-08-PLAN.md — Real Metal run recording per-kind offline results with echo baseline, shared DTOs and end-to-end prediction through MCP with capture sweep, status and feedback MCP tools (wave 8)
+- [ ] 664-09-PLAN.md — Tauri commands with client newest-wins, manifest rows, IPC wrappers, reference page, live Mac smoke with real-serve supersede step, gate sweep (wave 9)
 
 **Research**:
 - **Spike S1 (run first).** Measure TTFT (prefill plus one decode step) and p95 for 0.8B Qwen3.5 on Metal, CUDA and CPU with 200-800 token chat tails. Compare prefix-cache hit vs miss, a shared vs a dedicated engine, and 2 vs more cache slots (the prefix cache has 2 slots, so chat and prediction may thrash it). Commit the receipt under `mens/runs/` with the hardware id. S1 sets the tier thresholds and decides whether oMLX is needed.
