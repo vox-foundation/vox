@@ -2819,8 +2819,8 @@ mod tests {
             .nth(2)
             .expect("workspace root");
         let fw = HeldoutFirewall::load_all_spoke_suites(repo_root)
-            .expect("load all 16 spoke heldout suites");
-        assert_eq!(fw.suite_item_counts.len(), 16);
+            .expect("load all 17 spoke heldout suites");
+        assert_eq!(fw.suite_item_counts.len(), 17);
         let salvage_fw = SalvageFirewall::load(repo_root).expect("load salvage firewall");
         let th = DecontaminateThresholds::default();
 
@@ -2978,8 +2978,8 @@ mod tests {
             .nth(2)
             .expect("workspace root");
         let fw = HeldoutFirewall::load_all_spoke_suites(repo_root)
-            .expect("load all 16 spoke heldout suites");
-        assert_eq!(fw.suite_item_counts.len(), 16);
+            .expect("load all 17 spoke heldout suites");
+        assert_eq!(fw.suite_item_counts.len(), 17);
         let salvage_fw = SalvageFirewall::load(repo_root).expect("load salvage firewall");
         let th = DecontaminateThresholds::default();
 

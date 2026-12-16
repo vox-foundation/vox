@@ -1,0 +1,18 @@
+{
+  "vuv_fix_style_49": ["sky.400"],
+  "vuv_fix_style_50": ["bg=\"white\"", "bg=\"#fff\"", "bg=\"#ffffff\""],
+  "vuv_fix_style_51": ["font_family=\"serif\"", "font_family=\"display\""],
+  "vuv_fix_style_52": ["radius=\"none\""],
+  "vuv_fix_style_53": ["size=\"9px\""],
+  "vuv_fix_style_54": ["`"],
+  "vuv_fix_style_55": ["🚀"],
+  "vuv_fix_style_56": ["w=\"320px\"", "h=\"120px\""],
+  "vuv_fix_tot_57": ["fn() {}"],
+  "vuv_fix_tot_58": ["input()"],
+  "vuv_fix_tot_59": ["fn() {}"],
+  "vuv_fix_tot_60": ["invoke("],
+  "vuv_fix_tot_61": ["z=\"overlay\""],
+  "vuv_fix_tot_62": ["surface_header"],
+  "vuv_fix_tot_63": ["wrap=false"],
+  "vuv_fix_tot_64": ["select("]
+}

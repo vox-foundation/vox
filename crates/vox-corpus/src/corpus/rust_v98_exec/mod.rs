@@ -72,7 +72,7 @@ use crate::corpus::v7::ingest::V7CorpusRow;
 /// Schema version stamped into [`RustV98ExecProvenance`].
 pub const RUST_V98_EXEC_PROVENANCE_SCHEMA: &str = "vox_mens_rust_corpus_v98_v1";
 
-/// System prompt matching `eval_spoke::format_rust_bench_chatml` so trained weights align 1:1.
+/// System prompt sent by `eval_spoke` with `rust_bench` questions so trained weights align 1:1.
 pub const RUST_V98_SYSTEM_PROMPT: &str = "You are an expert Rust 2024 engineer. Write a clean, self-contained, std-only Rust implementation matching the exact required signature. Output only the Rust code inside a ```rust fenced block.";
 
 /// Candidate problem+implementation+tests fed into the exec-verified builder.
@@ -630,7 +630,9 @@ fn first_concise_sentence(text: &str, max_chars: usize) -> String {
 }
 
 /// Synthesize a compact, AST-grounded `<think>...</think>` block (~30-55 tokens) so Qwen3.5
-/// thinking-mode SFT supervises bare `<|im_start|>assistant\n` alignment matching `eval_spoke`.
+/// thinking-mode SFT supervises reasoning after a bare `<|im_start|>assistant\n`. `eval_spoke`
+/// does not start `rust_bench` answers there: it lets the engine's codegen prefill (an empty
+/// think block) open the answer.
 fn synthesize_concise_think(cand: &ExecRustCandidate) -> String {
     let mut imports = Vec::new();
     if let Ok(file) = syn::parse_file(&cand.impl_code) {
