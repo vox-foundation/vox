@@ -2178,7 +2178,9 @@ export interface ChatTurnInput {
   domain_mode?: string | null;
   site_scope?: string | null;
   waves?: number | null;
-  cv_mode?: string | null;
+  /** Chat In-Place CV Flywheel mode override (`off|auto|dom|vlm|deep_audit`). */
+  cv_mode?: 'off' | 'auto' | 'dom' | 'vlm' | 'deep_audit' | string | null;
+  /** Chat In-Place CV Flywheel pass budget (`0..=5`). */
   cv_max_passes?: number | null;
   /** End-to-end ChatHop correlation (UUID minted once per send). */
   trace_id?: string | null;

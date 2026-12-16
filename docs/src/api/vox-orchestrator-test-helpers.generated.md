@@ -20,7 +20,7 @@ status: current
 
 # `vox-orchestrator-test-helpers`
 
-**Crate:** `vox-orchestrator-test-helpers` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-orchestrator-test-helpers` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Test fixtures and mocks for vox-orchestrator. Not for production code.
 

@@ -20,7 +20,7 @@ status: current
 
 # `vox-cli-review`
 
-**Crate:** `vox-cli-review` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-cli-review` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 GitHub CodeRabbit batch-PR review (`vox review coderabbit`), extracted from vox-cli.
 

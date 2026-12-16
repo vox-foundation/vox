@@ -2568,6 +2568,90 @@
       "reason": "TermDispatch serves the term.* daemon methods (daemon-hosted terminal sessions, design: docs/src/architecture/terminal-session-host-design-2026.md task H4) over vox-terminal-core::LocalHost; L5 -> L3, downward. Lives in the daemon crate so vox-terminal-core needs no vox-foundation edge.",
       "date": "2026-10-09",
       "authorized_by": "user (explicit chat approval, 2026-10-08: \"then start approved edge\")"
+    },
+    {
+      "from": "vox-account",
+      "to": "vox-config",
+      "reason": "vox-account (L3, added in #779) is the account registry: config, Clavis secrets, keychain crypto, HTTP and the PKCE login flow",
+      "date": "2026-12-11",
+      "authorized_by": "user (explicit chat approval, 2026-12-11)"
+    },
+    {
+      "from": "vox-account",
+      "to": "vox-crypto",
+      "reason": "vox-account encrypts its sync outbox with vox-crypto (AEAD) per the cryptography SSOT",
+      "date": "2026-12-11",
+      "authorized_by": "user (explicit chat approval, 2026-12-11)"
+    },
+    {
+      "from": "vox-account",
+      "to": "vox-http-client",
+      "reason": "vox-account (L3, added in #779) is the account registry: config, Clavis secrets, keychain crypto, HTTP and the PKCE login flow",
+      "date": "2026-12-11",
+      "authorized_by": "user (explicit chat approval, 2026-12-11)"
+    },
+    {
+      "from": "vox-account",
+      "to": "vox-oauth-pkce",
+      "reason": "vox-account (L3, added in #779) is the account registry: config, Clavis secrets, keychain crypto, HTTP and the PKCE login flow",
+      "date": "2026-12-11",
+      "authorized_by": "user (explicit chat approval, 2026-12-11)"
+    },
+    {
+      "from": "vox-account",
+      "to": "vox-secrets",
+      "reason": "vox-account (L3, added in #779) is the account registry: config, Clavis secrets, keychain crypto, HTTP and the PKCE login flow",
+      "date": "2026-12-11",
+      "authorized_by": "user (explicit chat approval, 2026-12-11)"
+    },
+    {
+      "from": "vox-cli",
+      "to": "vox-account",
+      "reason": "vox CLI account/login commands consume the vox-account registry (#779)",
+      "date": "2026-12-11",
+      "authorized_by": "user (explicit chat approval, 2026-12-11)"
+    },
+    {
+      "from": "vox-gui",
+      "to": "vox-account",
+      "reason": "vox-gui (L5) account surfaces and telemetry consent consume these crates directly (#779)",
+      "date": "2026-12-11",
+      "authorized_by": "user (explicit chat approval, 2026-12-11)"
+    },
+    {
+      "from": "vox-gui",
+      "to": "vox-telemetry",
+      "reason": "vox-gui (L5) account surfaces and telemetry consent consume these crates directly (#779)",
+      "date": "2026-12-11",
+      "authorized_by": "user (explicit chat approval, 2026-12-11)"
+    },
+    {
+      "from": "vox-corpus",
+      "to": "vox-redact",
+      "reason": "corpus extraction redacts PII/secrets via vox-redact (L1) before rows enter the training mix",
+      "date": "2026-12-11",
+      "authorized_by": "user (explicit chat approval, 2026-12-11)"
+    },
+    {
+      "from": "vox-doc-pipeline",
+      "to": "vox-graph-reader",
+      "reason": "doc pipeline resolves symbols via vox-graph-reader (L1) AST and SQL extractors (resolver.rs, openwiki_polyglot.rs)",
+      "date": "2026-12-11",
+      "authorized_by": "user (explicit chat approval, 2026-12-11)"
+    },
+    {
+      "from": "vox-oauth-pkce",
+      "to": "vox-crypto",
+      "reason": "PKCE code-challenge hashing (SHA-256 of the verifier) goes through vox-crypto per the cryptography SSOT",
+      "date": "2026-12-11",
+      "authorized_by": "user (explicit chat approval, 2026-12-11)"
+    },
+    {
+      "from": "vox-orchestrator-mcp",
+      "to": "vox-doc-pipeline",
+      "reason": "MCP docs tools reuse vox-doc-pipeline (same layer, L3) instead of duplicating it",
+      "date": "2026-12-11",
+      "authorized_by": "user (explicit chat approval, 2026-12-11)"
     }
   ]
 }

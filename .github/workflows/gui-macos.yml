@@ -1,0 +1,183 @@
+name: GUI macOS (prebuilt sidecars)
+
+# Builds the macOS desktop app WITHOUT recompiling the `vox` / `vox-ml-cli`
+# sidecars. A fat-LTO `vox` build takes 2h20m (arm64) to 2h55m (x86_64) on a
+# hosted Mac, so compiling both sidecars for two arches inside the desktop job
+# could never fit the 180-minute cap (rc.2: cancelled at 3h, app never started).
+# Instead this job reuses the exact release binaries the `build` matrix of
+# release-binaries.yml already produced, so the sidecars inside the app are the
+# same bytes users download elsewhere. Per-arch (not universal): each job
+# compiles only the app itself; voxup and the Homebrew cask both want the
+# per-arch `axis-<tag>-<triple>.tar.gz` names.
+
+on:
+  workflow_call:
+    inputs:
+      run-id:
+        description: "Run whose release-<triple>-vox / -mens artifacts hold the sidecars (default: this run)."
+        type: string
+        default: ""
+      tag:
+        description: "Release tag used in archive names (default: github.ref_name)."
+        type: string
+        default: ""
+  # No workflow_dispatch on purpose: a free-form run-id would let anyone with
+  # write access feed arbitrary sidecars into a (potentially signed) app.
+  # Only in-repo callers (release-binaries.yml, which defaults to its own run)
+  # may pass run-id.
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  gui-macos:
+    name: Build Tauri GUI (${{ matrix.target }})
+    runs-on: macos-latest
+    timeout-minutes: 180  # slow-lane cap (workflow_policy_guard)
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    env:
+      RUN_ID: ${{ inputs.run-id != '' && inputs.run-id || github.run_id }}
+      TAG: ${{ inputs.tag != '' && inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust toolchain
+        uses: ./.github/actions/setup-rust
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+
+      - name: Typecheck and build frontend
+        working-directory: ./crates/vox-gui/ui
+        run: |
+          pnpm install
+          pnpm typecheck
+          pnpm build
+
+      - name: Download prebuilt sidecar archives
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-${{ matrix.target }}-{vox,mens}
+          merge-multiple: true
+          path: sidecar-archives
+          run-id: ${{ env.RUN_ID }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+
+      - name: Unpack sidecars
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -la sidecar-archives
+          dest="sidecar-bins/${{ matrix.target }}"
+          mkdir -p "$dest"
+          for bin in vox vox-ml-cli; do
+            archive="sidecar-archives/${bin}-${TAG}-${{ matrix.target }}.tar.gz"
+            [[ -f "$archive" ]] || { echo "::error::missing $archive"; exit 1; }
+            # The archive must hold exactly one member, the binary by its bare
+            # name (no paths, no `..`), and it must extract as a regular file.
+            members="$(tar -tzf "$archive")"
+            [[ "$members" == "$bin" || "$members" == "./$bin" ]] || { echo "::error::unexpected members in $archive"; tar -tzf "$archive"; exit 1; }
+            tar --no-same-owner -xzf "$archive" -C "$dest" "$bin"
+            [[ -f "$dest/$bin" && ! -L "$dest/$bin" ]] || { echo "::error::$bin is not a regular file"; exit 1; }
+            chmod +x "$dest/$bin"
+          done
+          ls -la "$dest"
+
+      - name: Stage Tauri external sidecars
+        uses: ./.github/actions/stage-tauri-sidecars
+        with:
+          target: ${{ matrix.target }}
+          prebuilt-dir: sidecar-bins
+
+      # Signing is opt-in. The repo has no APPLE_* secrets today, and tauri dies
+      # at `security import` AFTER the whole app compiled when it is handed an
+      # empty/invalid certificate (seen in the first proof run, both arches).
+      # Only sign when the cert actually opens; otherwise build unsigned and say
+      # so. The secret values are never echoed.
+      - name: Check Apple signing certificate
+        id: sign
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          ok=false
+          if [[ -n "$APPLE_CERTIFICATE" ]]; then
+            if printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12" 2>/dev/null \
+              && openssl pkcs12 -in "$RUNNER_TEMP/cert.p12" -passin env:APPLE_CERTIFICATE_PASSWORD -noout >/dev/null 2>&1; then
+              ok=true
+            fi
+            rm -f "$RUNNER_TEMP/cert.p12"
+          fi
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+          [[ "$ok" == true ]] || echo "::warning::No usable Apple signing certificate -- the macOS app in this release is UNSIGNED."
+
+      # Two steps, not one with conditional env: tauri treats an APPLE_CERTIFICATE
+      # that is merely DEFINED (even as an empty string, which is what an unset
+      # secret expands to) as "sign this" and dies at `security import`. So the
+      # unsigned build must not define the variables at all.
+      - name: Build Tauri Application (unsigned)
+        if: steps.sign.outputs.ok != 'true'
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: ./crates/vox-gui
+          args: --target ${{ matrix.target }}
+
+      - name: Build Tauri Application (signed)
+        if: steps.sign.outputs.ok == 'true'
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          projectPath: ./crates/vox-gui
+          args: --target ${{ matrix.target }}
+
+      - name: Package axis portable archive and dmg
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="target/${{ matrix.target }}/release/bundle"
+          app="$bundle/macos/Vox.app"
+          [[ -d "$app" ]] || { echo "::error::no Vox.app at $app"; find target -maxdepth 6 -name '*.app' | head; exit 1; }
+          mkdir -p dist-axis/bin out
+          bin=$(find "$app/Contents/MacOS" -type f -perm -u+x ! -name vox ! -name vox-ml-cli | head -1)
+          [[ -n "$bin" ]] || { echo "::error::no vox-gui executable in $app"; ls -la "$app/Contents/MacOS"; exit 1; }
+          cp "$bin" dist-axis/bin/vox-gui
+          cp -R "$app" dist-axis/Vox.app
+          tar -C dist-axis -czf "out/axis-${TAG}-${{ matrix.target }}.tar.gz" .
+          find "$bundle/dmg" -name '*.dmg' -exec cp {} out/ \; 2>/dev/null || true
+          ls -la out
+
+      - name: Upload macOS desktop assets
+        uses: actions/upload-artifact@v7
+        with:
+          # `release-*` so release-binaries' publish job attaches them to the
+          # release and folds them into checksums.txt (which voxup consults first).
+          name: release-gui-${{ matrix.target }}
+          path: out/*
+          if-no-files-found: error

@@ -368,6 +368,7 @@ export function OratioStudioView({ pushToast }: OratioStudioViewProps) {
                 </div>
                 <Slider
                   ariaLabel={k.ariaLabel}
+                  formatValue={k.formatValue}
                   min={k.min}
                   max={k.max}
                   step={k.step}

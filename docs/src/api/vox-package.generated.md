@@ -20,7 +20,7 @@ status: current
 
 # `vox-package`
 
-**Crate:** `vox-package` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-package` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Vox package manager: Vox.toml manifests, vox.lock, content-addressed artifact cache, registry client, dependency resolver.
 

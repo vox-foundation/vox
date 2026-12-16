@@ -20,7 +20,7 @@ status: current
 
 # `vox-identity`
 
-**Crate:** `vox-identity` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-identity` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Identity primitives: signing keys, trust ledger entries.
 

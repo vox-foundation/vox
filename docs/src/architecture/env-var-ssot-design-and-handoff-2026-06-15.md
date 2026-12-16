@@ -313,7 +313,7 @@ Sonnet 4.6.
   **allowlist** for unannotatable third-party/OS names seeded from the bucket-2 trace
   (HOME, PATH, RUST_LOG, CARGO_*, XDG_*, GITHUB_*) so they register as `bucket: third-party`
   rather than failing forever.
-- **Test:** `crates/vox-cli/tests/config_hygiene_nonvox.rs` — a bare `env::var("DB_PASSWORD")`
+- **Test:** `crates/vox-cli/tests/it/config_hygiene_nonvox.rs` — a bare `env::var("DB_PASSWORD")`
   in a fixture is detected and (if unregistered) fails; `env_flag("VOX_FOO")` via the
   telemetry wrapper is detected.
 - **Commit:** `feat(config-hygiene): detect all env reads (non-VOX, var_os, wrappers)`
@@ -324,7 +324,7 @@ Sonnet 4.6.
   auto-bucket/auto-secret heuristics; prunes orphan rows whose env_var is unread),
   `crates/vox-cli/src/commands/ci/cmd_enums.rs:147` (add the flag),
   `crates/vox-cli/src/commands/ci/run_body.rs:70-73` (thread it through).
-- **Test:** `crates/vox-cli/tests/config_hygiene_write.rs` — running `--write` against a
+- **Test:** `crates/vox-cli/tests/it/config_hygiene_write.rs` — running `--write` against a
   fixture tree appends a well-formed `status: declared` row with `secret: true` for
   `NEW_API_KEY` and `bucket: third-party`; a second run is idempotent; an orphan row is
   removed.

@@ -20,7 +20,7 @@ status: current
 
 # `vox-research-events`
 
-**Crate:** `vox-research-events` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-research-events` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Typed SCIENTIA research event types, PreregistrationV1, and ResearchEventEmitter trait (L1 — pure data, no async runtime).
 

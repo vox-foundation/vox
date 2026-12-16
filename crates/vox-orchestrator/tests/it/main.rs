@@ -1,0 +1,45 @@
+#![allow(unsafe_code)]
+//! Merged integration tests: one binary instead of one per file.
+#![allow(missing_docs)]
+mod a2a_integration_test;
+mod affinity_group_tests;
+mod agent_harness_contract;
+mod agent_session_test;
+mod agentos_mcp_policy_wiring;
+mod bootstrap_build_parity;
+mod bundle_fetch;
+mod checkpoint_compaction;
+mod config_snapshot;
+mod context_envelope_contract;
+mod continuation_test;
+mod economy_test;
+mod event_bus_new_variants_test;
+mod events_test;
+mod handoff_test;
+mod isolation_shared_branch_test;
+mod kudos_reconciliation;
+mod lease_gate;
+mod no_dark_loggable_variants_test;
+mod orchestrator_daemon_tcp;
+mod p12_policy_program_wiring;
+mod populi_coordination;
+mod rehydrate_on_restart;
+mod repo_scale_simulation_test;
+mod research_gate;
+mod resource_lock_lifecycle;
+mod routing_tests;
+mod scope_test;
+mod secret_injection;
+mod skill_compiler_via_plugin;
+mod spot_check;
+mod stress_test;
+mod task_lifecycle_durable_oplog;
+mod telemetry_task_cancelled;
+mod tier_b_never_durable_guard;
+mod timer_test;
+mod tool_receipt_registry_gate;
+mod traceparent_roundtrip;
+mod two_daemon_lock_contention;
+mod validator_strictness_test;
+mod vcs_test;
+mod workflow_drain;

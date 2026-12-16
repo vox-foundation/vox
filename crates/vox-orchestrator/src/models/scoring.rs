@@ -166,14 +166,6 @@ pub fn scoreboard_feedback_boost(
     } else {
         efficiency_score(m)
     };
-    // Incorporate tool-call refusal and repair penalty from SnitchBench safety observations
-    // or low success on tool-calling evaluations into feedback boost.
-    let refusal_penalty = s
-        .benchmark_prior
-        .as_ref()
-        .and_then(|p| p.snitch_bench_safety_penalty)
-        .map(|p| clamp_unit_finite(p) * 0.10)
-        .unwrap_or(0.0);
     let w_sum = weights.socrates_factuality
         + weights.contradiction_inverse
         + weights.success_rate
@@ -182,14 +174,13 @@ pub fn scoreboard_feedback_boost(
     if w_sum <= 0.0 {
         return 0.0;
     }
-    let raw_boost = ((weights.socrates_factuality * quality
+    let raw_boost = (weights.socrates_factuality * quality
         + weights.contradiction_inverse * (1.0 - (1.0 - success).min(1.0))
         + weights.success_rate * success
         + weights.p50_latency_inverse * lat
         + weights.cost_inverse * cost_inv)
         / w_sum
-        * 0.15)
-        - refusal_penalty;
+        * 0.15;
     if s.n_calls >= 3 && success < 0.50 {
         raw_boost - (0.30 * (1.0 - success))
     } else {

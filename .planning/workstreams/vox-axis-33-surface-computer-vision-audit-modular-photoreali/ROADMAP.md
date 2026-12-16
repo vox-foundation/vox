@@ -10,18 +10,18 @@
 - [x] **Phase 421: Global Shell, Sidebar & Status Bar Small-Resolution Hardening** (`AXIS-SHELL-SMALLRES-01..04`) — Auto-collapse `Sidebar` to `64px` icon rail below `960px` (`AppShell.tsx`), fix `Sidebar.tsx` header/session truncation & hidden-sidebar tooltip occlusion (`sidebarTruncatedLabelCount = 0`), elevate `BottomStatusBar.tsx` stacking (`z-50`), and add priority-responsive segment compaction (`statusBarClippedSegmentCount = 0` across `900×600`..`1920×1080`).
 - [x] **Phase 422: Chat Surface, `Loquela` Single-Row Composer & All 14 Docks Responsive Overhaul** (`AXIS-CHAT-DOCKS-01..04`) — Make `ChatSurface.tsx` transcript min-width adaptive (`280px`..`440px`) + add Romanesque frieze/medallion/gauge header (`chat` VLM `0.8625 → 0.9535`), tabify companion docks below `1100px` & `< 680px` height, enforce `@container` single-row `Loquela.tsx` toolbar + unobstructed inline posture drawer (`composerToolbarRowCount = 1`), compact `ChatTranscript.tsx` controls, and make `WaveformTierStrip.tsx` container-responsive across all 14 docks.
 - [x] **Phase 423: 33-Surface Romanesque Polish, Emoji/Bracket Purge & Theme Parity** (`AXIS-SURFACES-01..04`) — Unify `<RomanSurfaceHeader>` & gauges on `TasksView`, `RunsView`, `NeedsYouSurface`, and `GsdStudioView`; purge raw emojis (`0`), `[Bracketed]` button labels (`0`), raw backticks (`0`), duplicate headers, and `Pill.tsx` contrast defects across all 33 surfaces and 4 theme profiles (`arcane`, `void`/`slate`, `glacier`, `high-contrast`).
-- [x] **Phase 424: Multi-Pass `@ngi/platform-ssot` CV Flywheel Convergence & Before/After Visual Proof** (`AXIS-CV-FLYWHEEL-01..04`) — Upgrade `audits.ts`, `cvFlywheel.ts`, and `cv-flywheel.spec.ts` (`chartPanelFillRatio`, `animationMotionDeltaPct`, `900×600`..`1920×1080`, all 33 surfaces + 14 docks) and converge across `Pass 0` (baseline) → `Pass 1` (`5/8`) → `Pass 2` (`7/8`) → `Pass 3` (`8/8` Playwright suites green, `33`-surface mean `0.9308`, mean VLM `0.9461`, `0` defects).
+- [x] **Phase 424: Multi-Pass `platform-ssot` CV Flywheel Convergence & Before/After Visual Proof** (`AXIS-CV-FLYWHEEL-01..04`) — Upgrade `audits.ts`, `cvFlywheel.ts`, and `cv-flywheel.spec.ts` (`chartPanelFillRatio`, `animationMotionDeltaPct`, `900×600`..`1920×1080`, all 33 surfaces + 14 docks) and converge across `Pass 0` (baseline) → `Pass 1` (`5/8`) → `Pass 2` (`7/8`) → `Pass 3` (`8/8` Playwright suites green, `33`-surface mean `0.9308`, mean VLM `0.9461`, `0` defects).
 
 ---
 
 # Roadmap: v7.0 — Deep GSD Suite Integration, Base Skills Supersession (`brainstorming` Retained), `VoxDb` Schema v98, Native Orchestrator Engine, Vox Axis GUI (`GsdStudioView`) & MENS Training Awareness (`Phases 407–412`)
 
-- [ ] **Phase 407: Base Skills Supersession & SSOT Documentation** (`GSD-SKILL-01..03`) — Retire 13 procedural `obra/superpowers` skills, retain `brainstorming`, ship 30 MIT-licensed `gsd-*` skills (`assets/skills/`, `crates/vox-skills/skills/gsd/`, `catalog.toml`, `SOURCES.toml`, `NOTICE`, `scripts/sync-gsd-skills.vox`), update `superpowers-ssot.md`, `gsd-integration-ssot-2026.md`, and `where-things-live.md`.
-- [ ] **Phase 408: GSD Domain Models & `VoxDb` Schema v98** (`GSD-DOC-01..02`) — Add `vox-orchestrator-types::gsd`, `gsd_milestones`/`gsd_phases`/`gsd_requirements`/`gsd_documents` DDL (`BASELINE_VERSION = 98`), policy digest sync, and CAS-backed `ops_gsd` CRUD.
-- [ ] **Phase 409: Native Orchestrator GSD Engine & Prompt Switch** (`GSD-ORCH-01..02`) — Build `vox-orchestrator::planning::gsd` parser/lifecycle/wave-to-`PlanNode` scheduler and replace `SUPERPOWERS_PROMPT` / `superpowers:*` with `GSD_FRAMEWORK_PROMPT` / `gsd-*`.
-- [ ] **Phase 410: CLI `vox gsd` & MCP `vox_gsd_*` Parity** (`GSD-MCP-01..02`) — Alias `vox plan` to `gsd`, expose workflow subcommands, register `vox_gsd_*` MCP tools in `catalog.v1.yaml`, and add `gsd_tools_e2e`.
-- [ ] **Phase 411: Vox Axis GUI (`GsdStudioView`), `/gsd-*` Routing & Playwright E2E** (`GSD-GUI-01..02`) — Promote `plan` to `gsd` (`live_backend`), add daemon-class Tauri IPC + `GsdStudioView`/`GsdDocumentsPane`, wire `/gsd` and `/gsd-*`, and add Vitest + Playwright `e2e/gsd-suite.spec.ts`.
-- [ ] **Phase 412: MENS Corpus Extraction & Training Pipeline** (`GSD-MENS-01..02`) — Add `extract_gsd` corpus extractor, `mix_prepare` / `tool_workflow_corpus` / `spoke_roundtrip` hooks, `vox corpus extract-gsd`, and `mens/config/` training mix updates.
+- [x] **Phase 407: Base Skills Supersession & SSOT Documentation** (`GSD-SKILL-01..03`) — Retire 13 procedural `obra/superpowers` skills, retain `brainstorming`, ship 30 MIT-licensed `gsd-*` skills (`assets/skills/`, `crates/vox-skills/skills/gsd/`, `catalog.toml`, `SOURCES.toml`, `NOTICE`, `scripts/sync-gsd-skills.vox`), update `superpowers-ssot.md`, `gsd-integration-ssot-2026.md`, and `where-things-live.md`.
+- [x] **Phase 408: GSD Domain Models & `VoxDb` Schema v98** (`GSD-DOC-01..02`) — Add `vox-orchestrator-types::gsd`, `gsd_milestones`/`gsd_phases`/`gsd_requirements`/`gsd_documents` DDL (`BASELINE_VERSION = 98`), policy digest sync, and CAS-backed `ops_gsd` CRUD.
+- [x] **Phase 409: Native Orchestrator GSD Engine & Prompt Switch** (`GSD-ORCH-01..02`) — Build `vox-orchestrator::planning::gsd` parser/lifecycle/wave-to-`PlanNode` scheduler and replace `SUPERPOWERS_PROMPT` / `superpowers:*` with `GSD_FRAMEWORK_PROMPT` / `gsd-*`.
+- [x] **Phase 410: CLI `vox gsd` & MCP `vox_gsd_*` Parity** (`GSD-MCP-01..02`) — Alias `vox plan` to `gsd`, expose workflow subcommands, register `vox_gsd_*` MCP tools in `catalog.v1.yaml`, and add `gsd_tools_e2e`.
+- [x] **Phase 411: Vox Axis GUI (`GsdStudioView`), `/gsd-*` Routing & Playwright E2E** (`GSD-GUI-01..02`) — Promote `plan` to `gsd` (`live_backend`), add daemon-class Tauri IPC + `GsdStudioView`/`GsdDocumentsPane`, wire `/gsd` and `/gsd-*`, and add Vitest + Playwright `e2e/gsd-suite.spec.ts`.
+- [x] **Phase 412: MENS Corpus Extraction & Training Pipeline** (`GSD-MENS-01..02`) — Add `extract_gsd` corpus extractor, `mix_prepare` / `tool_workflow_corpus` / `spoke_roundtrip` hooks, `vox corpus extract-gsd`, and `mens/config/` training mix updates.
 
 ---
 
@@ -465,7 +465,7 @@
 ### Phase 377: Multi-Resolution (`1280×800`, `1440×900`, `1920×1080`) Built-In Gemini Vision + Playwright CV Flywheel Verification (`ROMA-V64-VERIFY-01..04`) `[COMPLETE]`
 
 **Directory:** `.planning/phases/377-v64-white-gold-carrara-marble-unification/`
-**Goal:** Verify all 32 `SURFACE_REGISTRY` surfaces and 3 viewport resolutions (`1280×800`, `1440×900`, `1920×1080`) via Playwright + `@ngi/platform-ssot` CV Flywheel (`0` `axeViolations`, `0` `clippedInteractiveCount`, `0` `overlappingControlPairs`, `0` `digitalColorLeakCount`), inspect screenshots with built-in Gemini vision, eliminate all Vite/CSS/bundler warnings, and present inline Before/After carousels.
+**Goal:** Verify all 32 `SURFACE_REGISTRY` surfaces and 3 viewport resolutions (`1280×800`, `1440×900`, `1920×1080`) via Playwright + `platform-ssot` CV Flywheel (`0` `axeViolations`, `0` `clippedInteractiveCount`, `0` `overlappingControlPairs`, `0` `digitalColorLeakCount`), inspect screenshots with built-in Gemini vision, eliminate all Vite/CSS/bundler warnings, and present inline Before/After carousels.
 
 ---
 
@@ -1604,7 +1604,7 @@ Plans:
 
 ### Phase 294: Diegetic Hydraulic Sluice-Gate Callouts, Semiotic Consistency Audit, Unit Test Suite & Playwright CV Flywheel Convergence (`URBS-SEMIOTICS-CV-01..04`)
 
-**Goal:** Replace ungrounded screen-space straight dependency lines and the floating yellow arrow with diegetic Roman Hydraulic Sluice-Gate (`Cataracta`) callouts and isometric conduit routing, add a shape+color hydraulic flow legend, write comprehensive unit tests (`hydraulicNetwork.test.ts`, `pbrMaterials.test.ts`, `lightingAndFx.test.ts`), and verify convergence via the Playwright `@ngi/platform-ssot` CV Flywheel.
+**Goal:** Replace ungrounded screen-space straight dependency lines and the floating yellow arrow with diegetic Roman Hydraulic Sluice-Gate (`Cataracta`) callouts and isometric conduit routing, add a shape+color hydraulic flow legend, write comprehensive unit tests (`hydraulicNetwork.test.ts`, `pbrMaterials.test.ts`, `lightingAndFx.test.ts`), and verify convergence via the Playwright `platform-ssot` CV Flywheel.
 **Requirements:** `URBS-SEMIOTICS-CV-01`, `URBS-SEMIOTICS-CV-02`, `URBS-SEMIOTICS-CV-03`, `URBS-SEMIOTICS-CV-04`
 **Plans:**
 

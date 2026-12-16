@@ -7,7 +7,19 @@ repository.workspace = true
 authors.workspace = true
 rust-version.workspace = true
 readme = "README.md"
+keywords = ["vox", "installer", "toolchain"]
+categories = ["development-tools", "command-line-utilities"]
 description = "The Vox toolchain multiplexer and hermetic installer"
+
+# `cargo binstall voxup` downloads the prebuilt archive that release-binaries.yml
+# attaches to the vX.Y.Z GitHub release instead of compiling.
+[package.metadata.binstall]
+pkg-url = "https://github.com/vox-foundation/vox/releases/download/v{ version }/{ name }-v{ version }-{ target }{ archive-suffix }"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
 
 [lib]
 name = "voxup"

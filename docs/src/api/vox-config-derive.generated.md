@@ -20,7 +20,7 @@ status: current
 
 # `vox-config-derive`
 
-**Crate:** `vox-config-derive` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-config-derive` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 No description provided.
 

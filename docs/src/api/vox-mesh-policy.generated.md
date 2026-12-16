@@ -20,7 +20,7 @@ status: current
 
 # `vox-mesh-policy`
 
-**Crate:** `vox-mesh-policy` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-mesh-policy` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Parses and pretty-prints donations.vox mesh policy files; defines WorkerDonationPolicy.
 

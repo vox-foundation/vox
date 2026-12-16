@@ -26,4 +26,5 @@ assumption `cancel-in-progress` encodes — is simply false there.
 - `release-binaries.yml` — tag-push only; a release build must never be cancelled by a later tag.
 - `release-gui.yml` — tag-push only; same as above.
 - `release-installers.yml` — tag-push only; same as above.
+- `release-crates.yml` — tag-push only; never cancel a crates.io publish midway (irreversible, half-published set).  Runbook: [crates-io-release-runbook.md](crates-io-release-runbook.md).
 - `scorecard.yml` — pushes to `main` only; a supply-chain scorecard run should complete, and `main` pushes are not the churn the rule targets.

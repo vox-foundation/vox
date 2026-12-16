@@ -20,7 +20,7 @@ status: current
 
 # `vox-ast`
 
-**Crate:** `vox-ast` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-ast` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Pure-data Vox AST: declarations, expressions, statements, patterns, type-syntax, scalar mapping, and source spans. serde-only L0 leaf extracted from vox-compiler (re-exported there as `vox_compiler::ast`).
 

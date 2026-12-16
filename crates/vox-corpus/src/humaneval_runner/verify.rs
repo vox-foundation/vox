@@ -200,7 +200,9 @@ fn exec(
     timeout: Duration,
 ) -> Result<Exec> {
     let mut cmd = Command::new(vox_bin);
-    cmd.args(args);
+    // Keep tracing WARNs (e.g. vox_db schema notices) out of the captured output:
+    // `detail` is its first line and must be the compiler diagnostic.
+    cmd.args(args).env("RUST_LOG", "error");
     exec_cmd(cmd, workdir, tag, timeout).with_context(|| {
         format!(
             "spawning {} — build it first: cargo build -p vox-cli --release (add `-j 2` if \

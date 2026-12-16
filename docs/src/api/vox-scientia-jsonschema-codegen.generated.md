@@ -20,7 +20,7 @@ status: current
 
 # `vox-scientia-jsonschema-codegen`
 
-**Crate:** `vox-scientia-jsonschema-codegen` · **Version:** `0.6.0` · **Target:** Binary (`main.rs`)
+**Crate:** `vox-scientia-jsonschema-codegen` · **Version:** `0.7.0` · **Target:** Binary (`main.rs`)
 
 Offline generator: contracts/scientia *.schema.json → vox-research-events Rust types.
 

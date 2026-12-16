@@ -55,7 +55,7 @@ vox-config = { workspace = true }
 vox-jsonschema-util.workspace = true
 unicode-segmentation = { workspace = true }
 vox-db = { workspace = true, optional = true }
-workspace-hack = { version = "0.6", path = "../workspace-hack" }
+workspace-hack = { version = "0.7", path = "../workspace-hack" }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

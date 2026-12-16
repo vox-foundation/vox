@@ -1,6 +1,6 @@
 /**
  * Milestone v10.0 (`axis-cli-ergonomics-v100`) — Dual-Theme (`arcane` + `void`)
- * Playwright + `@ngi/platform-ssot` CV Flywheel Suite for CLI Ergonomics & Surface Consolidation.
+ * Playwright + `platform-ssot` CV Flywheel Suite for CLI Ergonomics & Surface Consolidation.
  *
  * Run BEFORE baseline:
  *   VOX_CV_FLYWHEEL=1 CV_STAGE=before /opt/homebrew/bin/timeout 300s pnpm --dir crates/vox-gui/ui exec playwright test e2e/review/v100-axis-cli-ergonomics-flywheel.spec.ts --project=chromium

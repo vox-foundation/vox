@@ -522,7 +522,7 @@ pub(crate) fn retain_advertised_tools(tools: &mut Vec<rmcp::model::Tool>, includ
     });
 }
 
-// vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="capability-profiles" canonical="VOX_MCP_WORKSPACE_TOOLS"
+// vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="capability-profiles" canonical="VOX_MCP_WORKSPACE_TOOLS"
 fn warn_if_deprecated_tiers_env_set() {
     static WARNED: std::sync::Once = std::sync::Once::new();
     if std::env::var_os("VOX_MCP_TIERS").is_some() {

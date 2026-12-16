@@ -20,7 +20,7 @@ status: current
 
 # `vox-telemetry-otlp`
 
-**Crate:** `vox-telemetry-otlp` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-telemetry-otlp` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Feature-gated OTLP exporter for vox-telemetry: redacts at egress and ships events as OTLP LogRecords. Compiles to a no-op shim unless the `remote` feature is on.
 

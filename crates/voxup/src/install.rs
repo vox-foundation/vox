@@ -95,39 +95,42 @@ pub async fn run_install(profile: &str, tag: Option<&str>, opts: InstallOpts) ->
     let ck_text = String::from_utf8(ck_bytes).context("checksums.txt is not valid UTF-8")?;
     let checksums = crate::download::parse_checksums(&ck_text);
 
-    // Resolve the platform archive
-    let archive_name = crate::channel::asset_name(&release.tag);
-    let ar_asset = release.find_asset(&archive_name).with_context(|| {
-        format!(
-            "Expected asset '{archive_name}' not in release {}. Available: {}",
-            release.tag,
-            release
-                .assets
-                .iter()
-                .map(|a| a.name.as_str())
-                .collect::<Vec<_>>()
-                .join(", ")
-        )
-    })?;
-    let expected_hash = checksums
-        .get(&archive_name)
-        .with_context(|| format!("No checksum for '{archive_name}' in checksums.txt"))?;
-
-    info!("Downloading {} ({} bytes)…", archive_name, ar_asset.size);
-    let ar_bytes = crate::download::fetch_bytes(&client, &ar_asset.browser_download_url).await?;
-
-    info!("Verifying SHA-256…");
-    crate::download::verify_sha256(&ar_bytes, expected_hash)
-        .with_context(|| format!("Integrity check failed for {archive_name}"))?;
-    info!("Checksum OK");
-
     // Extract to versioned dir. A mid-extraction failure must not leave a
     // partially-populated version dir behind for the next run, so extract into
     // a sibling staging dir and rename on success.
     let tc_dir = cache_dir.join(format!("vox-{}", release.version));
     let staging = staging_dir_for(&cache_dir, &release.version);
     let _ = fs::remove_dir_all(&staging);
-    crate::download::extract(&ar_bytes, &staging, &archive_name)?;
+
+    // Each tier binary ships in its own archive (`<binary>-<tag>-<target>`);
+    // fetch, verify and extract every one the tier names into the same staging
+    // dir. voxup is the running binary and is placed from current_exe.
+    for binary in binaries.iter().filter(|b| b.as_str() != "voxup") {
+        let archive_name = crate::channel::binary_asset_name(binary, &release.tag);
+        let ar_asset = release.find_asset(&archive_name).with_context(|| {
+            format!(
+                "Expected asset '{archive_name}' not in release {}. Available: {}",
+                release.tag,
+                release
+                    .assets
+                    .iter()
+                    .map(|a| a.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        })?;
+        let expected_hash = checksums
+            .get(&archive_name)
+            .with_context(|| format!("No checksum for '{archive_name}' in checksums.txt"))?;
+
+        info!("Downloading {} ({} bytes)…", archive_name, ar_asset.size);
+        let ar_bytes =
+            crate::download::fetch_bytes(&client, &ar_asset.browser_download_url).await?;
+        crate::download::verify_sha256(&ar_bytes, expected_hash)
+            .with_context(|| format!("Integrity check failed for {archive_name}"))?;
+        info!("Checksum OK: {archive_name}");
+        crate::download::extract(&ar_bytes, &staging, &archive_name)?;
+    }
     // Move the existing version aside rather than deleting it outright: if the
     // promote below fails after a delete, the user is left with NO install at
     // all. Retire the old copy only once the new one is in place.

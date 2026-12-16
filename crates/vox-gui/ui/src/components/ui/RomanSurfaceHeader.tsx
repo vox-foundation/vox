@@ -59,7 +59,7 @@ export function RomanFlutedPillar(_props: {
 export function RomanSurfaceHeader({
   domainTag: _domainTag,
   title,
-  subtitle: _subtitle,
+  subtitle,
   waxSealBadge,
   icon: _icon,
   gauges,
@@ -69,7 +69,6 @@ export function RomanSurfaceHeader({
   className = '',
 }: RomanSurfaceHeaderProps) {
   void _domainTag;
-  void _subtitle;
   void _icon;
   const HeadingTag = headingLevel === 2 ? 'h2' : 'h1';
   const embedded = useIsEmbeddedSurface();
@@ -117,6 +116,7 @@ export function RomanSurfaceHeader({
   const badgeNode = waxSealBadge ? (
     <RomanWaxSealBadge label={waxSealBadge} tone={isErrorSeal ? 'crimson' : 'emerald'} />
   ) : null;
+  const subtitleNode = subtitle ? <p className="sr-only">{subtitle}</p> : null;
 
   if (!embedded && (slots.actions || slots.kpis)) {
     return (
@@ -124,6 +124,7 @@ export function RomanSurfaceHeader({
         <HeadingTag id={headingId} className="sr-only">
           {title}
         </HeadingTag>
+        {subtitleNode}
         {slots.kpis && passiveGauges.length > 0
           ? createPortal(<>{passiveGauges.map(renderGaugeChip)}</>, slots.kpis)
           : null}
@@ -144,9 +145,12 @@ export function RomanSurfaceHeader({
   const hasContent = Boolean((gauges && gauges.length > 0) || badgeNode || actions);
   if (!hasContent) {
     return (
-      <HeadingTag id={headingId} className="sr-only">
-        {title}
-      </HeadingTag>
+      <>
+        <HeadingTag id={headingId} className="sr-only">
+          {title}
+        </HeadingTag>
+        {subtitleNode}
+      </>
     );
   }
 
@@ -161,6 +165,7 @@ export function RomanSurfaceHeader({
         >
           {title}
         </HeadingTag>
+        {subtitleNode}
         {badgeNode}
       </div>
       <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">

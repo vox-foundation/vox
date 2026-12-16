@@ -32,7 +32,7 @@ uuid = { workspace = true }
 async-trait.workspace = true
 base64.workspace = true
 serde_json.workspace = true
-workspace-hack = { version = "0.6", path = "../workspace-hack" }
+workspace-hack = { version = "0.7", path = "../workspace-hack" }
 
 [lib]
 path = "src/lib.rs"

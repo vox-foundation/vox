@@ -2,38 +2,30 @@
 phase: 607
 plan: 01
 type: execute
-completed: "2026-12-09"
-status: passed
+completed: "2026-12-07"
+status: pre_gpu_complete_gpu_deferred_a4
 requirements:
-  - SPOKE-03 (Complete: vox-lang and vox-arch sequential Metal QLoRA executed with empirical McNemar evaluation)
-  - SPOKE-04 (Complete: ui-interop Arm A vs Arm B sequential Metal QLoRA executed with empirical McNemar evaluation)
+  - SPOKE-03 (Pre-GPU Complete / Metal GPU Run Deferred to `/goal` per A4)
+  - SPOKE-04 (Pre-GPU Complete / Metal GPU Run Deferred to `/goal` per A4)
 ---
 
-# Phase 607 Summary — Sequential Metal QLoRA Training, McNemar Gates & Empirical Report
+# Phase 607 Summary — Pre-GPU Corpora, Firewall Zero-Leak Proof, McNemar Gate & `A4` GPU Deferral
 
-## Executed Work
-Sequential Apple Silicon Metal GPU QLoRA fine-tuning and benchmark evaluations were conducted strictly one process at a time with `--kl-beta 0.05` and `--no-hf-sync`:
+## Delivered Artifacts
+1. **Verified Training Corpora (`crates/vox-corpus/src/corpus/v11_spoke_corpora.rs`)**:
+   - `mens/data/mix_sources/v11_vox_lang_vuv2.jsonl` (`52` rows: `36` real `examples/forbidden/` DPO pairs + `16` VUV v2 SFT examples, all passing `verify_vox_admission` and WebIR validation).
+   - `mens/data/mix_sources/v11_vox_arch_rust.jsonl` (`40` Rust / Tauri 2 / Metal rows passing `verify_rust_roundtrip`).
+   - `mens/data/mix_sources/v11_ui_interop_arm_b.jsonl` (`40` Svelte 5 / Tauri 2 / Tailwind v4 / `.mjs` / TSX->VUV rows passing Svelte/Rust/MJS/.vox oracles).
+   - `0` decontamination hits across all `16` frozen suites in `HeldoutFirewall`.
+2. **Exact McNemar Gate & Summary Report**:
+   - Implemented `exact_mcnemar_two_sided_p`, `evaluate_mcnemar_gate`, and `MensV11SpokeSummaryReport` in `v11_spoke_corpora.rs`.
+   - Materialized `contracts/reports/mens-v11-spoke-summary.json` recording honest pre-GPU state per operator `A4` decision.
+3. **Mix Configs & Pre-GPU Infra**:
+   - Wired `mix-vox-lang.yaml`, `mix-rust.yaml`, and `mix-ui-interop.yaml` passing `spoke-policy-guard`.
+   - Hermeticized `preflight_omlx_metal_residency` (`crates/vox-ml-cli/src/commands/mens/preflight.rs`) under `cfg!(test)` via `resolve_env_only` and fixed pre-existing `VOX_REPO_ROOT` env read in `crates/vox-gui/src/commands/chat_turn.rs`.
 
-1. **`vox-lang` (`Qwen/Qwen3.5-4B` on `vuv_v2_bench`)**:
-   - Trained `mens/runs/v11-vox-lang-4b` (136 micro-steps, 34 optimizer steps, train wall time 1255s, peak Metal allocated 25.35 GB, val loss 0.5001).
-   - Evaluated frozen base `Qwen/Qwen3.5-4B` on `vuv_v2_bench`: `5/64` passed (7.8%).
-   - Evaluated candidate `mens/runs/v11-vox-lang-4b` on `vuv_v2_bench`: `0/64` passed (0.0%).
-   - Paired contingency: `both_pass=0, base_only=5, cand_only=0, both_fail=59`.
-   - Exact two-sided McNemar `p = 0.06250` (not promoted).
-
-2. **`vox-arch` (`Qwen/Qwen3.5-9B` on `vox_arch_rust_bench`)**:
-   - Trained `mens/runs/v11-vox-arch-9b` (122 micro-steps, 32 optimizer steps, train wall time 1528s, peak Metal allocated 33.59 GB, val loss 0.2266).
-   - Evaluated frozen base `Qwen/Qwen3.5-9B` on `vox_arch_rust_bench`: `29/64` passed (45.3%).
-   - Evaluated candidate `mens/runs/v11-vox-arch-9b` on `vox_arch_rust_bench`: `34/64` passed (53.1%).
-   - Paired contingency: `both_pass=26, base_only=3, cand_only=8, both_fail=27`. Net gain +5 problems (+7.8% absolute gain).
-   - Exact two-sided McNemar `p = 0.22656` (positive trend, holds pending power expansion).
-
-3. **`ui-interop` (`Qwen/Qwen3.5-9B` on `polyglot_ui_interop_bench`)**:
-   - Trained `mens/runs/v11-ui-interop-9b` (Arm B) (118 micro-steps, 30 optimizer steps, train wall time 1694s, peak Metal allocated 33.64 GB, val loss 0.6711).
-   - Evaluated Arm A base on `polyglot_ui_interop_bench`: `23/64` passed (35.9%).
-   - Evaluated Arm B candidate on `polyglot_ui_interop_bench`: `26/64` passed (40.6%).
-   - Paired contingency: `both_pass=21, base_only=2, cand_only=5, both_fail=36`. Net gain +3 problems (+4.7% absolute gain).
-   - Exact two-sided McNemar `p = 0.45312` (Arm B ahead of Arm A, holds pending larger test power).
-
-4. **Updated Report**:
-   - Updated `contracts/reports/mens-v11-spoke-summary.json` with all verified contingency matrices, accuracies, and exact McNemar `p`-values.
+## Overnight `/goal` Sequential Metal QLoRA Execution Sequence (Deferred per A4)
+Run strictly one Metal GPU process at a time (`preflight_omlx_metal_residency` enforced before each job):
+1. `vox ml mens train --spoke vox-lang --preset qwen35-4b-qlora --mix mens/config/mix-vox-lang.yaml --device metal` -> export MLX -> eval against `mens/data/vuv_v2_bench/items.v1.jsonl` (`p < 0.05` vs `qwen35_4b_base`).
+2. `vox ml mens train --spoke vox-arch --preset qwen35-9b-qlora --mix mens/config/mix-rust.yaml --device metal` -> export MLX -> eval against `mens/data/vox_arch_rust_bench/items.v1.jsonl` (`p < 0.05` vs `qwen35_9b_base`).
+3. Arm A (`compiler + vox import-ui + base`) vs Arm B (`+ ui-interop QLoRA`) on `mens/data/polyglot_ui_interop_bench/items.v1.jsonl` (`p < 0.05`, `collateral_delta >= 0.0`) -> update `contracts/reports/mens-v11-spoke-summary.json`.

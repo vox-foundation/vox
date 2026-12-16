@@ -20,7 +20,7 @@ status: current
 
 # `vox-plugin-populi-mesh`
 
-**Crate:** `vox-plugin-populi-mesh` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-plugin-populi-mesh` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Populi mesh transport plugin (composite: code + skill).
 

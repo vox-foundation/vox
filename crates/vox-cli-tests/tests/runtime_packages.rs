@@ -28,13 +28,13 @@ fn workspace_root() -> &'static PathBuf {
     })
 }
 
-/// Locate `npx`. Returns `None` if not on PATH (tests then skip gracefully).
+/// Locate executable on PATH (`tsc` first, or `npx` fallback).
 ///
 /// On Windows prefer the `.cmd` shim first — a bare-name file with no
 /// extension is usually a shell script and raises "os error 193" when
 /// spawned directly as a Win32 process. This mirrors the priority used by
 /// the harness's own `which_executable`.
-fn find_npx() -> Option<PathBuf> {
+fn find_bin(name: &str) -> Option<PathBuf> {
     let exts: &[&str] = if cfg!(windows) {
         &[".cmd", ".exe", ".bat", ""]
     } else {
@@ -43,7 +43,7 @@ fn find_npx() -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     for dir in std::env::split_paths(&path) {
         for ext in exts {
-            let candidate = dir.join(format!("npx{ext}"));
+            let candidate = dir.join(format!("{name}{ext}"));
             if candidate.is_file() {
                 return Some(candidate);
             }
@@ -62,24 +62,31 @@ fn run_package_contract(package_dir: &str, tsconfig: &str) {
         "package dir missing: {}",
         pkg_path.display()
     );
-    let Some(npx) = find_npx() else {
-        eprintln!("warning: `npx` not on PATH; skipping {package_dir} contract gate");
+    let output = if let Some(tsc) = find_bin("tsc") {
+        Command::new(&tsc)
+            .args(["-p", tsconfig, "--noEmit"])
+            .current_dir(&pkg_path)
+            .output()
+            .unwrap_or_else(|e| panic!("spawn tsc for {package_dir}: {e}"))
+    } else if let Some(npx) = find_bin("npx") {
+        Command::new(&npx)
+            .args([
+                "--yes",
+                "-p",
+                "typescript@5",
+                "--",
+                "tsc",
+                "-p",
+                tsconfig,
+                "--noEmit",
+            ])
+            .current_dir(&pkg_path)
+            .output()
+            .unwrap_or_else(|e| panic!("spawn npx tsc for {package_dir}: {e}"))
+    } else {
+        eprintln!("warning: neither `tsc` nor `npx` on PATH; skipping {package_dir} contract gate");
         return;
     };
-    let output = Command::new(&npx)
-        .args([
-            "--yes",
-            "-p",
-            "typescript@5",
-            "--",
-            "tsc",
-            "-p",
-            tsconfig,
-            "--noEmit",
-        ])
-        .current_dir(&pkg_path)
-        .output()
-        .unwrap_or_else(|e| panic!("spawn tsc for {package_dir}: {e}"));
     assert!(
         output.status.success(),
         "tsc failed for {package_dir}\n--- stdout ---\n{}\n--- stderr ---\n{}",

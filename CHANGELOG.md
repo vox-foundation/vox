@@ -12,7 +12,14 @@ All notable changes to the Vox project are documented here.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-11
+
+First public release line. Release candidates ship as `v0.7.0-rc.N`
+prereleases; installers are unsigned until code-signing lands.
+
 ### Added
+
+- **Installable releases.** `voxup install [minimal|default|full]`, `install.sh` / `install.ps1`, and `cargo install --git https://github.com/vox-foundation/vox voxup` install a published GitHub release. Linux binaries are built on Ubuntu 22.04 (glibc 2.35) and run on 22.04, 24.04 and Debian 12.
 
 - **Public release readiness & zero-red gate convergence (`v7.1`).** Added portable-path static detectors (`vox/fs/hardcoded-abs-dir` in `vox-code-audit` and `drift/hardcoded-abs-dir` in `vox-drift-check`), reconciled `layers.toml`, `fan-in-snapshot.v1.json`, and `crate-edges.allow.v1.json`, burned down all non-`god_object` `toestub` errors and all `vox-drift-check` warnings across 117 workspace crates to `0`, enforced `vox ci ignored-test-age --mode enforce` (`0` violations across `101` governed tests), and re-wired `vox_actor_runtime::feedback` (`FeedbackCollector`) under `--features database`.
 - **Standalone `crates.io` Wave 2 & 3 (`33` crates).** Expanded `crates/_public.toml` and `contracts/distribution/profiles.v1.yaml` to 33 standalone packages across 5 topological tiers (`vox-crypto`, `vox-secrets`, `vox-arch-check`, `vox-plugin-*`, `voxup`, `vox-code-audit`, `vox-drift-check`, `vox-ast`, `vox-foundation`, `vox-telemetry`, `vox-openai`, `vox-llm-egress`, and supporting leaf crates).

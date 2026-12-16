@@ -35,7 +35,7 @@ regex = { workspace = true }
 # network I/O in interp, not just codegen). Inherits the workspace rustls-tls
 # stack; `blocking` is run on a worker thread (interp executes inside tokio).
 reqwest = { workspace = true, features = ["blocking"] }
-workspace-hack = { version = "0.6", path = "../workspace-hack" }
+workspace-hack = { version = "0.7", path = "../workspace-hack" }
 vox-foundation.workspace = true
 vox-python-bridge.workspace = true
 tokio = { workspace = true }

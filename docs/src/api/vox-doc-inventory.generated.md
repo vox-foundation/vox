@@ -20,7 +20,7 @@ status: current
 
 # `vox-doc-inventory`
 
-**Crate:** `vox-doc-inventory` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-doc-inventory` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Generate and verify docs/agents/doc-inventory.json (schema v3) without Python.
 

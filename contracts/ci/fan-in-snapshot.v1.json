@@ -5,16 +5,16 @@
     "vox-ast":                      4,
     "vox-bounded-fs":               24,
     "vox-compiler":                 20,
-    "vox-config":                   40,
+    "vox-config":                   41,
     "vox-db":                       27,
     "vox-foundation":               15,
-    "vox-http-client":              25,
+    "vox-http-client":              26,
     "vox-llm-egress":               4,
     "vox-orchestrator":             12,
     "vox-orchestrator-test-helpers":0,
     "vox-repository":               13,
     "vox-runtime":                  3,
-    "vox-secrets":                  35,
+    "vox-secrets":                  36,
     "vox-sql":                      3
   }
 }

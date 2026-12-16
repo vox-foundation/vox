@@ -20,7 +20,7 @@ status: current
 
 # `vox-orchestrator-types`
 
-**Crate:** `vox-orchestrator-types` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-orchestrator-types` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Pure-data L0 leaf for vox-orchestrator: agent/task IDs, file affinity, switch actions, provider catalogs.
 

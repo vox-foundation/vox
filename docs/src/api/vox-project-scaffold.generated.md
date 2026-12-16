@@ -20,7 +20,7 @@ status: current
 
 # `vox-project-scaffold`
 
-**Crate:** `vox-project-scaffold` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-project-scaffold` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Shared Vox.toml + src/main.vox + skill scaffolding for vox init and MCP
 

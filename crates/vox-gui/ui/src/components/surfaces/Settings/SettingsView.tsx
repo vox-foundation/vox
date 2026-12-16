@@ -676,7 +676,7 @@ export function KeysSecretsSection({ pushToast, gamifyEnabled }: { pushToast: (t
         )}
       </div>
       <p className="mt-0.5 text-[11px] text-text-muted">
-        Managed API keys and tokens (Vox Secrets / Clavis). Values are write-only — once saved they are never shown again, only a redacted preview.
+        Managed API keys and tokens (Vox Secrets Vault). Values are write-only — once saved they are never shown again, only a redacted preview.
       </p>
 
       {/* Actions: migrate auth.json + import .env */}

@@ -20,7 +20,7 @@ status: current
 
 # `vox-wasm-engine`
 
-**Crate:** `vox-wasm-engine` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-wasm-engine` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Single-source-of-truth Wasmtime engine + WASI execution for Vox programs and skill plugins.
 

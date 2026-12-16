@@ -20,7 +20,7 @@ status: current
 
 # `vox-tauri-codegen`
 
-**Crate:** `vox-tauri-codegen` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-tauri-codegen` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Emit minimal Tauri 2 shell files beside generated Vox Rust + Vite apps.
 

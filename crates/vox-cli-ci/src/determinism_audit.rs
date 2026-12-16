@@ -1,4 +1,5 @@
 use anyhow::{Result, anyhow};
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -6,7 +7,11 @@ use std::process::Command;
 use crate::cargo_bin;
 
 fn resolve_or_build_vox_bin(root: &Path) -> Result<PathBuf> {
-    if let Some(p) = std::env::var_os("VOX_BIN") {
+    resolve_or_build_vox_bin_with_env(root, std::env::var_os("VOX_BIN").as_deref())
+}
+
+fn resolve_or_build_vox_bin_with_env(root: &Path, vox_bin_env: Option<&OsStr>) -> Result<PathBuf> {
+    if let Some(p) = vox_bin_env {
         let pb = PathBuf::from(p);
         if pb.is_file() {
             return Ok(pb);
@@ -148,7 +153,7 @@ mod tests {
         let exe_name = if cfg!(windows) { "vox.exe" } else { "vox" };
         let fake_bin = debug_dir.join(exe_name);
         fs::write(&fake_bin, b"#!/bin/sh\n").unwrap();
-        let resolved = resolve_or_build_vox_bin(tmp.path()).unwrap();
+        let resolved = resolve_or_build_vox_bin_with_env(tmp.path(), None).unwrap();
         assert_eq!(resolved, fake_bin);
     }
 }

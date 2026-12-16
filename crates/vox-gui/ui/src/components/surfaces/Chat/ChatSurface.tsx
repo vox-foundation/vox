@@ -1656,7 +1656,7 @@ export function ChatSurface({
           aria-label="Workspace panels"
           className={`absolute right-0 ${tabBarTrailingSlot ? 'bottom-full mb-2' : 'top-full mt-1'} z-[99999] w-64 rounded-lg border border-border-subtle bg-bg-base p-1.5 shadow-2xl`}
         >
-                <div className="px-2 py-1 font-display text-[11px] uppercase tracking-[0.08em] text-text-muted">
+                <div className="px-2 py-1 font-display text-[11px] uppercase tracking-[0.13em] text-text-muted">
                   Docked Panels
                 </div>
                 <input
@@ -1798,12 +1798,12 @@ export function ChatSurface({
         >
           <div className="flex min-w-0 flex-1 items-center gap-2 font-mono text-xs">
             <Icon.message className="size-3.5 shrink-0 text-text-primary" aria-hidden="true" />
-            <span className="shrink-0 font-display font-semibold uppercase tracking-[0.12em] text-text-primary">Chat</span>
+            <span className="shrink-0 font-display font-semibold uppercase tracking-[0.13em] text-text-primary">Chat</span>
             <span className="shrink-0 text-text-secondary">/</span>
             <span className="min-w-0 max-w-[140px] truncate font-medium text-text-primary xl:max-w-[260px]">
               {activeId || 'Active Session'}
             </span>
-            <span className="max-lg:hidden inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-status-pass/45 bg-status-pass/12 px-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-text-primary">
+            <span className="max-lg:hidden inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-status-pass/45 bg-status-pass/12 px-2 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-text-primary">
               <span className="size-1.5 rounded-full bg-status-pass" aria-hidden="true" />
               <span>LIVE</span>
             </span>

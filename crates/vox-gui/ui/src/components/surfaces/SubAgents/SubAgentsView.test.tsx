@@ -8,7 +8,10 @@ vi.mock('./subAgentClient', () => ({
   listenActivity: (...a: unknown[]) => listenActivityMock(...a),
 }));
 import { SubAgentsView } from './SubAgentsView';
+import { SubAgentActivityStream } from './SubAgentActivityStream';
+import { toFlow } from './SubAgentGraph';
 import { useSubAgentStore } from './subAgentStore';
+import type { SubAgentNode } from './types';
 
 describe('SubAgentsView (Mode 1 Concilium Consolidation)', () => {
   beforeEach(() => {
@@ -63,5 +66,26 @@ describe('SubAgentsView (Mode 1 Concilium Consolidation)', () => {
     unmount();
     resolveListen(unlisten);
     await waitFor(() => expect(unlisten).toHaveBeenCalledTimes(1));
+  });
+
+  it('SubAgentActivityStream renders selected window events and retrieval pulls', () => {
+    const s = useSubAgentStore.getState();
+    s.pushEvent('w2', { id: 1, timestamp_ms: 1, kind: { type: 'task_started' } });
+    s.pushEvent('w2', { id: 2, timestamp_ms: 2, kind: { type: 'context_pull', hash: 'abc', from_window: 'w1' } });
+    render(<SubAgentActivityStream windowId="w2" />);
+    expect(screen.getByText('task_started')).toBeInTheDocument();
+    expect(screen.getByText(/pulled abc from w1/i)).toBeInTheDocument();
+  });
+
+  it('SubAgentGraph.toFlow produces a node per window and an edge per parent link', () => {
+    const tree: SubAgentNode[] = [{
+      windowId: 'w1', parentWindowId: null, title: 'root', skill: null,
+      model: { id: 'm', maxTokens: 1, toolCapable: true }, status: 'running', usedTokens: 0, depth: 0,
+      children: [{ windowId: 'w2', parentWindowId: 'w1', title: 'child', skill: null,
+        model: { id: 'm', maxTokens: 1, toolCapable: true }, status: 'idle', usedTokens: 0, depth: 1, children: [] }],
+    }];
+    const { nodes, edges } = toFlow(tree);
+    expect(nodes.map((n) => n.id).sort()).toEqual(['w1', 'w2']);
+    expect(edges).toEqual([{ id: 'w1-w2', source: 'w1', target: 'w2' }]);
   });
 });

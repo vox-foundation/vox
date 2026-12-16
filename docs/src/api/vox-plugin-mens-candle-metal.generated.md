@@ -20,7 +20,7 @@ status: current
 
 # `vox-plugin-mens-candle-metal`
 
-**Crate:** `vox-plugin-mens-candle-metal` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-plugin-mens-candle-metal` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 ML training backend plugin: Candle + Metal. Implements MlBackend.
 

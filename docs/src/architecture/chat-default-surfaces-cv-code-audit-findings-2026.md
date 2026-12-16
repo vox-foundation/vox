@@ -226,7 +226,7 @@ Before dissecting weaknesses, three engineering strengths in the current impleme
 
 ## 6. Milestone `v1.9` Remediation & Verified `BEFORE -> AFTER` CV Flywheel Results
 
-All P0, P1, and P2 remediation items (`Phases 104–107`, `CHAT-P0-01..04`, `CHAT-P1-01..03`, `CHAT-P2-01..04`, `CV-VERIFY-01..03`) were implemented and verified via Vitest (`166/166` passing across `ChatTranscript.test.tsx`, `ChatExecutionRail.test.tsx`, `ChatSurface.test.tsx`, `DriveConsole.test.tsx`, and `Loquela.test.tsx`) and the `@ngi/platform-ssot` Playwright CV Flywheel (`e2e/review/cv-flywheel.spec.ts`):
+All P0, P1, and P2 remediation items (`Phases 104–107`, `CHAT-P0-01..04`, `CHAT-P1-01..03`, `CHAT-P2-01..04`, `CV-VERIFY-01..03`) were implemented and verified via Vitest (`166/166` passing across `ChatTranscript.test.tsx`, `ChatExecutionRail.test.tsx`, `ChatSurface.test.tsx`, `DriveConsole.test.tsx`, and `Loquela.test.tsx`) and the `platform-ssot` Playwright CV Flywheel (`e2e/review/cv-flywheel.spec.ts`):
 
 | Surface ID | Contrast (Pre-v1.9 -> Post-v1.9) | Contrast Delta vs. Baseline | `vlmRubric.technicalQuality` | `weightedRubricScore` (`visualAfterScore`) | `outerOverflowPx` / `clipped` / `axe` | Converged |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -245,7 +245,7 @@ All P0, P1, and P2 remediation items (`Phases 104–107`, `CHAT-P0-01..04`, `CHA
 
 ## 7. Full 32-Surface CV Flywheel Pass 2 & Pending Upgrades Backlog (`v2.0` Candidates)
 
-Following the Chat Default convergence in `v1.9`, we extended the `@ngi/platform-ssot` CV Flywheel sweep (`e2e/review/cv-flywheel.spec.ts`) across all **32 registered `SURFACE_REGISTRY` surfaces**, remediating the 14 lowest-contrast secondary views (`harness-health`, `sub-agents`, `populi`, `oratio`, `mens`, `mercatus`, `approvals`, `needs-you`, `skills`, `catalog`, `publications`, `coderabbit`, `policies`, and `activity`) and resolving a live WCAG 2.2 AA `color-contrast` violation in `ActivitySurface.tsx`.
+Following the Chat Default convergence in `v1.9`, we extended the `platform-ssot` CV Flywheel sweep (`e2e/review/cv-flywheel.spec.ts`) across all **32 registered `SURFACE_REGISTRY` surfaces**, remediating the 14 lowest-contrast secondary views (`harness-health`, `sub-agents`, `populi`, `oratio`, `mens`, `mercatus`, `approvals`, `needs-you`, `skills`, `catalog`, `publications`, `coderabbit`, `policies`, and `activity`) and resolving a live WCAG 2.2 AA `color-contrast` violation in `ActivitySurface.tsx`.
 
 ### Top All-Surface CV Flywheel Gains (Pass 2)
 

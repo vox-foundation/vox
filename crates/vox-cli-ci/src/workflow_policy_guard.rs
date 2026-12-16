@@ -25,6 +25,13 @@ use serde_yaml::Value;
 
 pub const FAST_CAP_MINS: u64 = 30;
 pub const SLOW_CAP_MINS: u64 = 180;
+/// Owner-authorised (2026-12-12) cap for the tag-triggered release build only, set to
+/// the hosted-runner maximum (360) so no vox release build is ever cut off by it:
+/// hosted-Mac links ran 2h19m to 3h+ and rc.4's Apple Silicon build was cancelled at
+/// 180. Any other slow workflow stays at [`SLOW_CAP_MINS`]; adding to this list needs
+/// the owner's say-so. A fast (PR/branch-push) workflow can never use it.
+pub const RELEASE_CAP_MINS: u64 = 360;
+pub const RELEASE_CAP_WORKFLOWS: &[&str] = &["release-binaries.yml"];
 pub const REPORT_WORKFLOW: &str = "nightly-report.yml";
 /// Disabled at the repo level (`gh workflow disable`) — need a GPU runner
 /// that doesn't exist yet. `runs-on` here is dead until one is registered.
@@ -116,6 +123,8 @@ fn is_self_hosted(job: &Value) -> bool {
 pub fn check_doc(file: &str, doc: &Value) -> Vec<String> {
     let cap = if is_fast(doc) {
         FAST_CAP_MINS
+    } else if RELEASE_CAP_WORKFLOWS.contains(&file) {
+        RELEASE_CAP_MINS
     } else {
         SLOW_CAP_MINS
     };
@@ -286,6 +295,26 @@ mod tests {
             check_doc("w", &job("{ schedule: [ { cron: '0 6 * * *' } ] }", 181)).len(),
             1
         );
+    }
+
+    #[test]
+    fn release_binaries_alone_gets_the_release_cap() {
+        let tag = "{ push: { tags: ['v*'] } }";
+        let wf = |mins| {
+            doc(&format!(
+                "on: {tag}\njobs:\n  a:\n    timeout-minutes: {mins}\n    steps: []"
+            ))
+        };
+        assert!(check_doc("release-binaries.yml", &wf(RELEASE_CAP_MINS)).is_empty());
+        assert_eq!(
+            check_doc("release-binaries.yml", &wf(RELEASE_CAP_MINS + 1)).len(),
+            1
+        );
+        // Every other slow workflow keeps the 180 cap.
+        assert_eq!(check_doc("release-gui.yml", &wf(181)).len(), 1);
+        // A fast workflow of the same name is still capped at 30.
+        let fast = doc("on: pull_request\njobs:\n  a:\n    timeout-minutes: 31\n    steps: []");
+        assert_eq!(check_doc("release-binaries.yml", &fast).len(), 1);
     }
 
     #[test]

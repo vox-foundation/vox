@@ -1,4 +1,4 @@
-# Phase 115 Plan 01 Summary: Universal 32-Surface `@ngi/platform-ssot` CV Flywheel Convergence & Milestone `v2.1` Closure (`CV-GOLDEN-01..04`)
+# Phase 115 Plan 01 Summary: Universal 32-Surface `platform-ssot` CV Flywheel Convergence & Milestone `v2.1` Closure (`CV-GOLDEN-01..04`)
 
 **Completed:** 2026-10-20
 **Status:** Complete (`CV-GOLDEN-01..04` verified)

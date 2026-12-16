@@ -6,7 +6,7 @@ status: "current"
 training_eligible: true
 training_rationale: "Defines Antigravity-specific rules and shell environment expectations."
 ---
-# Antigravity Overlay (Windows + PowerShell)
+# Antigravity Overlay (Cross-OS Shell & Skills)
 
 This file is Antigravity-specific. It narrows behavior for this repo without replacing `AGENTS.md`.
 
@@ -18,14 +18,12 @@ This file is Antigravity-specific. It narrows behavior for this repo without rep
 
 ## VoxLang-First Glue
 
-Automation is **`.vox` only** (tiers: `--interp`, default interpreter for script-shaped files, `--mode script` native opt-in); never new `.ps1` / `.sh` / `.py` glue. Bootstrap launchers stay thin. **Normative detail:** [`AGENTS.md §VoxLang-First Glue Code`](AGENTS.md).
+Automation is **`.vox` only** (tiers: `--interp`, default interpreter for script-shaped files, `--mode script` native opt-in); never new `.ps1` / `.sh` / `.py` glue. Bootstrap launchers stay thin. **Normative detail:** [`AGENTS.md`](AGENTS.md#voxlang-glue-grammar--code-intelligence).
 
 ## Shell Environment
 
-- Workspace environment is Windows; **PowerShell is canonical** for the two retained launcher files and for interactive terminal work.
-- Repo-wide doctrine (see [`AGENTS.md`](AGENTS.md)): on **any** OS, prefer **`pwsh`** for terminal/agent shell work when installed, so behavior aligns with `vox shell check` and `contracts/terminal/exec-policy.v1.yaml`.
-- Prefer PowerShell-native commands for filesystem and process tasks **only when** not calling into project automation (which should be `.vox`).
-- Use project tools directly (`vox`, `cargo`, `pnpm`, `rg`, `git`) instead of shell wrappers.
+- On Windows, PowerShell (`pwsh`) is canonical for the retained launcher and interactive terminal work; on macOS/Linux, use the host native shell (`zsh`/`bash`) or `pwsh` when testing Windows-parity scripts, matching `vox shell check` and `contracts/terminal/exec-policy.v1.yaml`.
+- Use project tools directly (`vox`, `cargo`, `pnpm`, `rg`, `git`) instead of nested shell wrappers.
 
 ## Command Shape Rules (Important)
 
@@ -36,7 +34,7 @@ Automation is **`.vox` only** (tiers: `--interp`, default interpreter for script
 
 Reason: command approval/allowlist matching in current IDE ecosystems is often brittle on compound commands, especially in PowerShell contexts.
 
-Research synthesis (Cursor, Gemini, Codex, PowerShell, bypass classes, future Vox contract): [`docs/src/archive/research-2026-q1/terminal-exec-policy-research-findings-2026.md`](docs/src/archive/research-2026-q1/terminal-exec-policy-research-findings-2026.md) (archived).
+Live terminal execution policy: [`docs/src/architecture/terminal-exec-policy-ssot.md`](docs/src/architecture/terminal-exec-policy-ssot.md).
 
 ## Tooling Preferences
 
@@ -68,7 +66,6 @@ When executing a written implementation plan from `docs/superpowers/plans/`, fir
 
 ## Cursor IDE overlay
 
-For Cursor-specific rules, see [`.cursor/rules/`](.cursor/rules/).
-The `build-environment.mdc` and `retired-surfaces.mdc` rules supplement the PowerShell discipline above.
+For Cursor-specific rules, see [`.cursor/rules/`](.cursor/rules/) (including `build-environment.mdc` and `ci-runner-convention.mdc`).
 
 See [agent-instruction-architecture.md](docs/src/contributors/agent-instruction-architecture.md) for the instruction layering model.

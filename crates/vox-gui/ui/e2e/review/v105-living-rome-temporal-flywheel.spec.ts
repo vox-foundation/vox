@@ -196,7 +196,7 @@ test.describe('Milestone v10.5 — Living Polychrome Rome Temporal & Counterfact
   test('sidebar/main theme polarity, loop closure, masked hydraulics, and load-scaling converge cleanly', async ({
     browser,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000); // ~40s on a laptop; hosted runners (software canvas) exceeded 120s
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     await addMockInitScript(page, installTauriMock, 'gamify');

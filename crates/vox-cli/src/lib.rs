@@ -450,7 +450,7 @@ pub enum Cli {
         cmd: commands::visus::VisusCmd,
     },
     /// Launch the native Vox Axis (Axis) GUI — the Vox GUI under its product brand.
-    /// Alias: `vox axis`. Use --command <view> to open directly to a surface (e.g. 'catalog', 'flow').
+    /// Alias: `vox axis`. Use `--command <view>` to open directly to a surface (e.g. 'catalog', 'flow').
     #[cfg(feature = "gui")]
     #[command(visible_alias = "axis")]
     Gui {

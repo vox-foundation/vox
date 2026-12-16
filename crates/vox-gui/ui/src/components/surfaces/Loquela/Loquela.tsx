@@ -1697,7 +1697,7 @@ export function Loquela({
           {estCost != null && (
             <div className="@max-[820px]:hidden ml-auto flex shrink-0 items-center gap-2">
               <span className="font-mono text-[11px] text-text-muted tabular-nums" data-testid="loquela-cost-estimate">
-                ~{tokens} tok · {estCost === 0 ? 'local · $0' : `~$${estCost.toFixed(3)}`}
+                ~{tokens} tok · {estCost === 0 ? '$0.000 (Local · 0% markup)' : `~$${estCost.toFixed(3)} (0% markup)`}
               </span>
             </div>
           )}
@@ -2039,7 +2039,7 @@ export function Loquela({
                       setCvMaxPasses(null);
                       syncSessionPosture({ cv_max_passes: null });
                     }}
-                    className="rounded px-1 text-[10px] font-mono text-text-muted hover:text-brass"
+                    className="rounded px-1 text-[11px] font-mono text-text-muted hover:text-brass"
                   >
                     Auto
                   </button>

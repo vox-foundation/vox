@@ -112,8 +112,10 @@ jobs:
           target: ${{ matrix.target }}
           placeholder: "true"
 
+      # gui-test, not `cargo test -p vox-gui`: the workspace-default lld-link cannot
+      # link vox-gui on Windows (undefined _wassert/qsort_s; .cargo/config.toml).
       - name: Tauri prerequisites (icon bit depth, sidecar paths)
-        run: cargo test -p vox-gui --test gui_tauri_prereqs
+        run: cargo gui-test --test gui_tauri_prereqs
 
       # The `gui-*` aliases link vox-gui with link.exe on Windows: lld-link cannot
       # reconcile ucrt.lib and libucrt.lib for it (.cargo/config.toml). They only
@@ -174,7 +176,7 @@ jobs:
           placeholder: "true"
 
       - name: Tauri prerequisite tests
-        run: cargo test -p vox-gui --test gui_tauri_prereqs
+        run: cargo gui-test --test gui_tauri_prereqs
 
       # `cargo gui-build` links with link.exe: lld-link cannot reconcile ucrt.lib and
       # libucrt.lib for vox-gui (.cargo/config.toml, [target.x86_64-pc-windows-msvc]).

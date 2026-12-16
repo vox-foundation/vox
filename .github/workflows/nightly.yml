@@ -321,10 +321,14 @@ jobs:
         timeout-minutes: 90
         if: ${{ !cancelled() }}
 
+      # Same `!cancelled()` as the guards around them: without it an earlier guard's
+      # failure skipped these, and the next two steps then failed on a missing pnpm.
       - uses: pnpm/action-setup@v6
+        if: ${{ !cancelled() }}
         with:
           version: 11
       - uses: actions/setup-node@v7
+        if: ${{ !cancelled() }}
         with:
           node-version: 24
           package-manager-cache: false
@@ -765,7 +769,7 @@ jobs:
         # Forbids `_ => String::new()` / `_ => "".to_string()` in HIR emitters.
         # Each unsupported (Feature, Target) cell must use unsupported_diagnostic()
         # to derive a code+message from the parity matrix. See §3.3 of the SSOT.
-        run: cargo nextest run -p vox-compiler --test parity_grep_gate
+        run: cargo nextest run -p vox-compiler --test static_contracts
         timeout-minutes: 90
         if: ${{ !cancelled() }}
 
@@ -1678,6 +1682,7 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/install-linux-system-deps
 
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
@@ -1725,6 +1730,8 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/install-linux-system-deps
 
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
@@ -1852,6 +1859,7 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/install-linux-system-deps
       - uses: ./.github/actions/setup-rust
       - name: Download review bundles
         uses: actions/download-artifact@v8
@@ -1859,12 +1867,28 @@ jobs:
           pattern: gui-review-bundle-*
           path: crates/vox-gui/ui/review-bundle/latest
           merge-multiple: true
+      # The review cache (screenshot sha256 + model + prompt version per
+      # capture) must survive between nightlies, or every run re-reviews its
+      # whole --max-reviews cap even when the GUI has not changed (~$0.65/day,
+      # 2026-11). Unchanged captures are then served from cache at $0.
+      - name: Restore review cache
+        uses: actions/cache/restore@v5
+        with:
+          path: contracts/reports/gui-visual-review/bundle-cache.v1.json
+          key: gui-visual-review-cache-${{ github.run_id }}
+          restore-keys: gui-visual-review-cache-
       - name: Review-bundle AI defect analysis
         timeout-minutes: 20
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: cargo run -p vox-orchestrator-mcp --features gui-visual-review --bin gui-visual-review -- --bundle crates/vox-gui/ui/review-bundle/latest --ai --max-reviews 60 --browsers chromium,firefox
         if: ${{ !cancelled() }}
+      - name: Save review cache
+        if: ${{ always() && hashFiles('contracts/reports/gui-visual-review/bundle-cache.v1.json') != '' }}
+        uses: actions/cache/save@v5
+        with:
+          path: contracts/reports/gui-visual-review/bundle-cache.v1.json
+          key: gui-visual-review-cache-${{ github.run_id }}
       - name: Upload visual-review report + screens (always)
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
@@ -1909,6 +1933,7 @@ jobs:
           - vox-openclaw-runtime
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/install-linux-system-deps
       - uses: ./.github/actions/setup-rust
         # No per-leg cache-key-suffix: it gave each crate its own cache entry,
         # so ~30 legs wrote ~30 near-identical caches against the shared 10 GB

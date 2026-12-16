@@ -209,7 +209,7 @@ Runs all 8 `TERMINAL_CV_STATES` across 5 viewports (`900x600`, `1100x720`, `1280
 ---
 
 ### Enforces hard zero tolerances (outerOverflowPx === 0, clippedInteractive...
-Enforces hard zero tolerances (`outerOverflowPx === 0`, `clippedInteractiveCount === 0`, `overlappingControlPairs === 0`, `unstyledNativeSelectCount === 0`, `axeViolations === 0`, `terminalStartupSpamCount === 0`, `xtermHelperLeakCount === 0`, `terminalFontProportionalLeakCount === 0`, `terminalContrastViolationCount === 0`) alongside `verdict.visualAfterScore >= 0.92` (`@ngi/platform-ssot` `2026.10.19-v3.5`) and `vlmCritique.vlmOverallScore >= 0.90`.
+Enforces hard zero tolerances (`outerOverflowPx === 0`, `clippedInteractiveCount === 0`, `overlappingControlPairs === 0`, `unstyledNativeSelectCount === 0`, `axeViolations === 0`, `terminalStartupSpamCount === 0`, `xtermHelperLeakCount === 0`, `terminalFontProportionalLeakCount === 0`, `terminalContrastViolationCount === 0`) alongside `verdict.visualAfterScore >= 0.92` (`platform-ssot` `2026.10.19-v3.5`) and `vlmCritique.vlmOverallScore >= 0.90`.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 446-04-SUMMARY.md

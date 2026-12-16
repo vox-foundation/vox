@@ -16,12 +16,12 @@ Milestone `v11.4` eliminates all three-way split-brain across `origin/main`, the
 
 ## Phases (`640–645`)
 
-- [x] **Phase 640: Clean `v11.0`/`v10.5`/`v11.3` Mainline Convergence & Rust Doc-Gate Alignment** (`UNIFY-01..02`)
-- [x] **Phase 641: BLAKE3 Live-GUI Auto-Tour Harness, Authentic Pass-1/Pass-2 CV Capture & `docs-deploy.yml` Automation** (`CAPTURE-01..05`)
-- [x] **Phase 642: Classical Roman Polychrome Theme Unification, Self-Hosted Typography & Bespoke Roman Graphic Suite** (`ROMAN-01..05`)
-- [x] **Phase 643: Collapsed Central Vox Axis Tour & Separately Styled `<VoxInsideCodex />` Frontpage Overhaul** (`TOUR-01..05`, `CODEX-01..04`)
-- [x] **Phase 644: Cross-Repo READMEs, Flagship Tutorials & How-To Guide Deep Synchronization** (`UNIFY-03..05`, `CODEX-05`)
-- [x] **Phase 645: Multi-Agent Adversarial Editorial + CV/VLM Audit Loop, WAN Perf Gate & Live `voxlang.org` Verification** (`AUDIT-01..05`)
+- [ ] **Phase 640: Clean `v11.0`/`v10.5`/`v11.3` Mainline Convergence & Rust Doc-Gate Alignment** (`UNIFY-01..02`)
+- [ ] **Phase 641: BLAKE3 Live-GUI Auto-Tour Harness, Authentic Pass-1/Pass-2 CV Capture & `docs-deploy.yml` Automation** (`CAPTURE-01..05`)
+- [ ] **Phase 642: Classical Roman Polychrome Theme Unification, Self-Hosted Typography & Bespoke Roman Graphic Suite** (`ROMAN-01..05`)
+- [ ] **Phase 643: Collapsed Central Vox Axis Tour & Separately Styled `<VoxInsideCodex />` Frontpage Overhaul** (`TOUR-01..05`, `CODEX-01..04`)
+- [ ] **Phase 644: Cross-Repo READMEs, Flagship Tutorials & How-To Guide Deep Synchronization** (`UNIFY-03..05`, `CODEX-05`)
+- [ ] **Phase 645: Multi-Agent Adversarial Editorial + CV/VLM Audit Loop, WAN Perf Gate & Live `voxlang.org` Verification** (`AUDIT-01..05`)
 
 ---
 

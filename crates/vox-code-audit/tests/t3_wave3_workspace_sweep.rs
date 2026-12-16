@@ -79,7 +79,7 @@ const TARGET_FILES: &[&str] = &[
     "crates/vox-code-audit/src/detectors/test_clock_and_skip.rs",
     "crates/vox-code-audit/src/detectors/mcp_access_and_error_safety.rs",
     "crates/vox-code-audit/src/detectors/ui_perf_hazards.rs",
-    "crates/vox-orchestrator-mcp/tests/transfer_budget.rs",
+    "crates/vox-orchestrator-mcp/tests/it/transfer_budget.rs",
     // Phases 255–258 (Wave 3 Live Wiring)
     "crates/vox-orchestrator-mcp/src/t3_wave3_tools.rs",
     "crates/vox-gui/ui/src/transport/t3Wave3Rpc.ts",

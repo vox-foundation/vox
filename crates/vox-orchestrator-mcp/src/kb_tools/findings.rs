@@ -316,7 +316,7 @@ const LEGACY_PAGE: i64 = 500;
 /// Count the legacy VoxKB tables, then copy every non-empty `kb_entries` row into the inbox as
 /// a pending `Untrusted` finding (idempotent per legacy id). Reads legacy tables only: nothing
 /// is deleted or rewritten (D-03, RET-03). A database without the tables reports zeros.
-// vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="kb-voxkb-retirement" canonical="kb_findings"
+// vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="kb-voxkb-retirement" canonical="kb_findings"
 pub async fn migrate_legacy_kb_entries(
     db: &VoxDb,
     repo_root: &Path,

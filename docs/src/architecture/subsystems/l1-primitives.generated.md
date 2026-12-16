@@ -72,7 +72,7 @@ graph {
 | [`vox-grammar-export`](../../api/vox-grammar-export.generated.md) | `library` | — | — |
 | [`vox-graph-reader`](../../api/vox-graph-reader.generated.md) | `library` | — | — |
 | [`vox-hf-layout`](../../api/vox-hf-layout.generated.md) | `library` | — | 6000 |
-| [`vox-http-client`](../../api/vox-http-client.generated.md) | `library` | 25 | — |
+| [`vox-http-client`](../../api/vox-http-client.generated.md) | `library` | 26 | — |
 | [`vox-identity`](../../api/vox-identity.generated.md) | `library` | — | — |
 | [`vox-jsonschema-util`](../../api/vox-jsonschema-util.generated.md) | `library` | — | — |
 | [`vox-language-surface`](../../api/vox-language-surface.generated.md) | `library` | — | — |
@@ -86,5 +86,5 @@ graph {
 | [`vox-research-events`](../../api/vox-research-events.generated.md) | `library` | — | — |
 | [`vox-rule-pack`](../../api/vox-rule-pack.generated.md) | `library` | — | — |
 | [`vox-scaling-policy`](../../api/vox-scaling-policy.generated.md) | `library` | — | — |
-| [`vox-secrets`](../../api/vox-secrets.generated.md) | `library` | 35 | — |
+| [`vox-secrets`](../../api/vox-secrets.generated.md) | `library` | 36 | — |
 | [`vox-telemetry`](../../api/vox-telemetry.generated.md) | `library` | — | — |

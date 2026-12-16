@@ -20,7 +20,7 @@ status: current
 
 # `vox-plugin-browser`
 
-**Crate:** `vox-plugin-browser` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-plugin-browser` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Browser automation plugin (chromiumoxide CDP).
 

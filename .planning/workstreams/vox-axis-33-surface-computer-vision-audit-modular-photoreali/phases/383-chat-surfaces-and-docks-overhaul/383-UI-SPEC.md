@@ -10,7 +10,7 @@ created: 2026-11-08
 
 ## 1. Executive Summary & Problem Statement
 
-Computer Vision (`@ngi/platform-ssot`) and multi-resolution DOM inspection (`1280×800`, `1440×900`, `1920×1080`) of the Chat surface and its 14 Dockview panels revealed 6 structural layout and control defects:
+Computer Vision (`platform-ssot`) and multi-resolution DOM inspection (`1280×800`, `1440×900`, `1920×1080`) of the Chat surface and its 14 Dockview panels revealed 6 structural layout and control defects:
 
 1. **Loquela `Execution Posture & Routing` Popover Overflow & Occlusion (`Loquela.tsx` + `DriveConsole.tsx`):**
    - `loquela-posture-popover` was anchored to the inner posture button with `w-[min(42rem,94vw)]`, causing it to extend past the right edge of the Chat panel (`>120px` horizontal overflow over the dock divider) while floating directly on top of the composer `<textarea>` and `Run ↵` button.

@@ -20,7 +20,7 @@ status: current
 
 # `vox-capability-registry`
 
-**Crate:** `vox-capability-registry` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-capability-registry` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Transport-independent capability registry (YAML SSOT) + Mens chat tool descriptors
 

@@ -3,7 +3,21 @@ name: Release Binaries
 on:
   push:
     tags:
-      - "v*"
+      # Release tags only (vX.Y.Z, vX.Y.Z-rc.N). GSD milestone tags (vX.Y) and
+      # nightly-* must never fire release workflows. Keep in sync with
+      # release-installers.yml, release-gui.yml, version-tag-guard.yml.
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+  # Rehearsal: the whole pipeline on any branch, with no tag and no release. Every
+  # job runs for real, including publish up to (not including) the upload, so a
+  # broken pipeline is found here and not by burning a release candidate:
+  #   gh workflow run release-binaries.yml --ref <branch> -f tag=v0.7.0-rc.5
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag name to rehearse (names the archives; nothing is tagged or released)."
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -11,25 +25,66 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # The tag being released, or being rehearsed on workflow_dispatch.
+  RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
 
 jobs:
+  # Tag must match Cargo's version and sit on main, or nothing builds.
+  # Skipped on a rehearsal, which by definition has no tag.
+  guard:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/version-tag-guard.yml
+
+  # The typed tag is interpolated into shell steps below, so nothing builds until
+  # it matches the same strict shape the real guard enforces.
+  rehearsal-tag:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate the rehearsal tag
+        shell: bash
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] \
+            || { echo "::error::not a release tag"; exit 1; }
+
   build:
-    name: Build ${{ matrix.target }}
+    name: Build ${{ matrix.package }} ${{ matrix.target }}
+    needs: [guard, rehearsal-tag]
+    if: ${{ !cancelled() && (needs.guard.result == 'success' || needs.rehearsal-tag.result == 'success') }}
     runs-on: ${{ fromJson(matrix.runs_on) }}
-    timeout-minutes: 180  # clamped to slow-lane cap (workflow_policy_guard); was 240
-    # This job performs five serial fat-LTO links (vox-cli with
-    # heavy-retrieval, vox-ml-cli, vox-langtool, vox-lsp, voxup) on 4-core/14-16GB hosted runners.
+    # Linux builds inside ubuntu:22.04 so the binaries need glibc <= 2.35 and
+    # run on 22.04/24.04/Debian 12; ubuntu-latest (26.04, glibc 2.43) output
+    # would not. Empty for macOS/Windows = run on the host.
+    container: ${{ matrix.container }}
+    timeout-minutes: 360  # release-binaries.yml only (GitHub hosted max): RELEASE_CAP_MINS in workflow_policy_guard.rs
+    # One job per (target, package): one fat-LTO link each. All five links
+    # serially in one job took 2h55m on aarch64-apple-darwin and blew the
+    # 180-min cap on x86_64-apple-darwin.
     # CARGO_BUILD_JOBS caps the dep-compile phase's parallelism to protect
     # peak RSS during the link, matching the dist-verify lane's budget for a
     # single such link (see below).
+    # Hosted Macs cannot finish a fat-LTO, 1-codegen-unit link inside the 180 min
+    # cap (2h19m to 3h+; cancelled in rc.4). macOS ships thin LTO + 16 codegen
+    # units; Linux and Windows keep the full profile.dist. dist-verify still
+    # proves the fat profile links.
     env:
       CARGO_BUILD_JOBS: "2"
+      CARGO_PROFILE_DIST_LTO: ${{ contains(matrix.target, 'apple') && 'thin' || 'fat' }}
+      CARGO_PROFILE_DIST_CODEGEN_UNITS: ${{ contains(matrix.target, 'apple') && '16' || '1' }}
     strategy:
       fail-fast: false
       matrix:
+        package: [vox, mens, langtool, lsp, voxup]
+        target:
+          - x86_64-unknown-linux-gnu
+          - x86_64-pc-windows-msvc
+          - x86_64-apple-darwin
+          - aarch64-apple-darwin
         include:
           - target: x86_64-unknown-linux-gnu
             runs_on: '["ubuntu-latest"]'
+            container: ubuntu:22.04
           - target: x86_64-pc-windows-msvc
             runs_on: '["windows-latest"]'
           - target: x86_64-apple-darwin
@@ -37,12 +92,28 @@ jobs:
           - target: aarch64-apple-darwin
             runs_on: '["macos-latest"]'
     steps:
+      - name: Bootstrap ubuntu:22.04 container
+        if: matrix.container != ''
+        run: |
+          apt-get update -y
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git curl ca-certificates build-essential pkg-config cmake zip zstd lld \
+            libdbus-1-dev libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libssl-dev
+
       - uses: actions/checkout@v7
         # fetch-depth: 0 — vox-build-meta derives the build number from
         # `git rev-list --count HEAD`; checkout defaults to depth 1, which
         # made every shipped binary report `+build.1`.
         with:
           fetch-depth: 0
+
+      - name: Trust the workspace for git (container)
+        # Container runs as root over a checkout owned by the runner uid;
+        # without this vox-build-meta's git calls hit "dubious ownership" and
+        # Linux binaries silently report +build.dev (unknown).
+        if: matrix.container != ''
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Install Rust toolchain
         # Pinned, not @stable: shipped artifacts must be built by the same compiler
@@ -51,47 +122,42 @@ jobs:
         uses: ./.github/actions/setup-rust
         with:
           targets: ${{ matrix.target }}
+          # Never restore main's host-built (26.04, glibc 2.43) target/ into
+          # the 22.04 container: stale C objects reference newer glibc.
+          cache-key-suffix: ${{ matrix.container != '' && 'jammy' || '' }}
 
-      - name: Install system deps (libdbus/GTK)
-        # vox-cli pulls in glib-sys transitively; the self-hosted fleet image
-        # this Linux leg used to run on had these preinstalled, ubuntu-latest
-        # doesn't. Same package list as release-installers.yml's
-        # build-linux-deb job, which hit and fixed the identical gap for the
-        # same crate. Linux-only: Windows/macOS legs of this matrix don't
-        # need it and `apt-get` doesn't exist there.
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
-        run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
-
-      - name: Build and package release artifacts (core + plugins)
-        # `--package all` produces: vox, vox-ml-cli, vox-langtool, vox-lsp. voxup is built separately below.
-        # Each ships as its own archive so users opt into the heavy ML/scientia plugins,
-        # the lean language toolchain (minimal tier), or the standalone LSP binary
-        # `vox lsp` and editor integrations spawn from PATH.
-        run: cargo run --locked -p vox-cli ci release-build --target ${{ matrix.target }} --version ${{ github.ref_name }} --out-dir dist --package all
+      - name: Build and package release artifact
+        # vox / mens (vox-ml-cli) / langtool / lsp each ship as their own
+        # archive so users opt into the heavy ML plugins, the lean language
+        # toolchain (minimal tier), or the standalone LSP binary. voxup is
+        # built separately below.
+        if: matrix.package != 'voxup'
+        run: cargo run --locked -p vox-cli ci release-build --target ${{ matrix.target }} --version "${{ env.RELEASE_TAG }}" --out-dir dist --package ${{ matrix.package }}
 
       - name: Build voxup
+        if: matrix.package == 'voxup'
         run: cargo build --profile dist --locked -p voxup --target ${{ matrix.target }}
 
       - name: Package voxup (Unix)
-        if: runner.os != 'Windows'
+        if: matrix.package == 'voxup' && runner.os != 'Windows'
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
           cd target/${{ matrix.target }}/dist
-          tar -czf "../../../dist/voxup-${{ github.ref_name }}-${{ matrix.target }}.tar.gz" voxup
-          echo "Packaged: voxup-${{ github.ref_name }}-${{ matrix.target }}.tar.gz"
+          tar -czf "../../../dist/voxup-${{ env.RELEASE_TAG }}-${{ matrix.target }}.tar.gz" voxup
+          echo "Packaged: voxup-${{ env.RELEASE_TAG }}-${{ matrix.target }}.tar.gz"
 
       - name: Package voxup (Windows)
-        if: runner.os == 'Windows'
+        if: matrix.package == 'voxup' && runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Compress-Archive `
             -Path "target\${{ matrix.target }}\dist\voxup.exe" `
-            -DestinationPath "dist\voxup-${{ github.ref_name }}-${{ matrix.target }}.zip" `
+            -DestinationPath "dist\voxup-${{ env.RELEASE_TAG }}-${{ matrix.target }}.zip" `
             -Force
-          Write-Host "Packaged: voxup-${{ github.ref_name }}-${{ matrix.target }}.zip"
+          Write-Host "Packaged: voxup-${{ env.RELEASE_TAG }}-${{ matrix.target }}.zip"
 
       # SBOM (CycloneDX) — stub for release provenance. Enable when cargo-cyclonedx is
       # wired into the release pipeline (install: cargo install cargo-cyclonedx).
@@ -112,7 +178,7 @@ jobs:
           set -euo pipefail
           cd dist
           shopt -s nullglob
-          for f in vox-${{ github.ref_name }}-*.tar.gz; do
+          for f in vox-${{ env.RELEASE_TAG }}-*.tar.gz; do
             rm -f vox
             tar -xzf "$f"
             ./vox --version
@@ -142,7 +208,7 @@ jobs:
         shell: pwsh
         run: |
           Set-Location dist
-          Get-ChildItem -Filter 'vox-${{ github.ref_name }}-*.zip' | ForEach-Object {
+          Get-ChildItem -Filter 'vox-${{ env.RELEASE_TAG }}-*.zip' | ForEach-Object {
             if (Test-Path _smoke) { Remove-Item -Recurse -Force _smoke }
             Expand-Archive -Path $_.FullName -DestinationPath _smoke -Force
             & ".\_smoke\vox.exe" --version
@@ -174,7 +240,7 @@ jobs:
           set -euo pipefail
           cd dist
           shopt -s nullglob
-          for f in voxup-${{ github.ref_name }}-*.tar.gz; do
+          for f in voxup-${{ env.RELEASE_TAG }}-*.tar.gz; do
             rm -f voxup
             tar -xzf "$f"
             ./voxup --version
@@ -186,23 +252,41 @@ jobs:
         shell: pwsh
         run: |
           Set-Location dist
-          Get-ChildItem -Filter 'voxup-${{ github.ref_name }}-*.zip' | ForEach-Object {
+          Get-ChildItem -Filter 'voxup-${{ env.RELEASE_TAG }}-*.zip' | ForEach-Object {
             if (Test-Path _smoke_voxup) { Remove-Item -Recurse -Force _smoke_voxup }
             Expand-Archive -Path $_.FullName -DestinationPath _smoke_voxup -Force
             & ".\_smoke_voxup\voxup.exe" --version
             & ".\_smoke_voxup\voxup.exe" --help | Out-Null
           }
 
+      - name: Require glibc <= 2.35 (Linux)
+        # Binaries built against a newer glibc fail to start on 22.04 with
+        # "GLIBC_2.xx not found". The container guarantees this; the gate
+        # catches anyone moving the job back onto the host image.
+        if: matrix.container != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          for f in *.tar.gz; do
+            mkdir -p _glibc && tar -xzf "$f" -C _glibc
+          done
+          max="$(objdump -T _glibc/* 2>/dev/null | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
+          echo "highest glibc symbol: ${max}"
+          rm -rf _glibc
+          [ "$(printf '%s\nGLIBC_2.35\n' "$max" | sort -V | tail -1)" = "GLIBC_2.35" ] \
+            || { echo "::error::binary needs ${max} > GLIBC_2.35"; exit 1; }
+
       - name: Upload packaged binary
         uses: actions/upload-artifact@v7
         with:
-          name: release-${{ matrix.target }}
+          name: release-${{ matrix.target }}-${{ matrix.package }}
           path: |
-            dist/vox-${{ github.ref_name }}-${{ matrix.target }}.*
-            dist/vox-ml-cli-${{ github.ref_name }}-${{ matrix.target }}.*
-            dist/vox-langtool-${{ github.ref_name }}-${{ matrix.target }}.*
-            dist/vox-lsp-${{ github.ref_name }}-${{ matrix.target }}.*
-            dist/voxup-${{ github.ref_name }}-${{ matrix.target }}.*
+            dist/vox-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
+            dist/vox-ml-cli-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
+            dist/vox-langtool-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
+            dist/vox-lsp-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
+            dist/voxup-${{ env.RELEASE_TAG }}-${{ matrix.target }}.*
           if-no-files-found: error
 
   # Verifies the SHIPPED optimization level (spec F8) and GATES publish on it.
@@ -229,7 +313,7 @@ jobs:
   gpu-plugin-metal:
     name: Build mens-candle-metal plugin (${{ matrix.triple }})
     runs-on: macos-latest
-    timeout-minutes: 180  # clamped to slow-lane cap (workflow_policy_guard); was 240
+    timeout-minutes: 360  # release-binaries.yml only (GitHub hosted max); see RELEASE_CAP_MINS
     # Non-blocking: a plugin build failure must never take down the core
     # vox/vox-ml-cli/voxup release. Job-level continue-on-error sets the job
     # conclusion to success for `needs:` resolution, so publish still WAITS
@@ -288,7 +372,7 @@ jobs:
   gpu-plugin-cuda:
     name: Build ${{ matrix.id }} plugin
     runs-on: ubuntu-latest
-    timeout-minutes: 180  # clamped to slow-lane cap (workflow_policy_guard); was 240
+    timeout-minutes: 360  # release-binaries.yml only (GitHub hosted max); see RELEASE_CAP_MINS
     # See gpu-plugin-metal -- same non-blocking contract. CUDA is the least
     # proven part of this plan: no workflow in this repo has ever installed a
     # CUDA toolkit on a hosted runner, and the only CUDA-compiling job in CI
@@ -301,14 +385,21 @@ jobs:
       # for Linux hosts with no NVIDIA driver.
       matrix:
         include:
+          # Both build inside 22.04 images (glibc <= 2.35). The CUDA leg uses
+          # NVIDIA's devel image for nvcc + toolkit headers: the old
+          # Jimver/cuda-toolkit apt install of cuda-12-4 failed (exit 100) once
+          # ubuntu-latest became 26.04, which NVIDIA's repo does not serve.
           - id: mens-candle-cuda
             cargo-features: "--features cuda"
             manifest: Plugin.toml
             artifact: release-gpu-cuda
+            container: nvidia/cuda:12.6.3-devel-ubuntu22.04
           - id: mens-candle-cpu
             cargo-features: ""
             manifest: Plugin.cpu.toml
             artifact: release-gpu-cpu
+            container: ubuntu:22.04
+    container: ${{ matrix.container }}
     env:
       CARGO_BUILD_JOBS: "2"
       # candle-kernels/bindgen_cuda derives the target compute capability from
@@ -317,21 +408,29 @@ jobs:
       # installs cleanly. 80 = Ampere (A100/A10), a reasonable default target.
       CUDA_COMPUTE_CAP: "80"
     steps:
+      - name: Bootstrap container
+        run: |
+          apt-get update -y
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git curl ca-certificates build-essential pkg-config cmake zip zstd lld \
+            libssl-dev libdbus-1-dev
+
       - uses: actions/checkout@v7
+
+      - name: Trust the workspace for git (container)
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
-      - name: Install CUDA toolkit
-        if: matrix.id == 'mens-candle-cuda'
-        uses: Jimver/cuda-toolkit@v0.2.36
         with:
-          cuda: "12.4.0"
-          method: "network"
+          cache-key-suffix: ${{ matrix.id }}-jammy
 
       - name: Build the cdylib
         run: cargo build -p vox-plugin-mens-candle-cuda --profile dist ${{ matrix.cargo-features }}
 
       - name: Package the plugin zip
+        # Container jobs default to `sh`, which rejects `set -o pipefail`.
+        shell: bash
         run: |
           set -euo pipefail
           version="$(cargo pkgid -p vox-plugin-mens-candle-cuda | sed -E 's/.*[#@]//')"
@@ -352,7 +451,7 @@ jobs:
   oratio-plugin:
     name: Build oratio speech plugin (${{ matrix.triple }})
     runs-on: ${{ fromJson(matrix.runs_on) }}
-    timeout-minutes: 180  # clamped to slow-lane cap (workflow_policy_guard); was 240
+    timeout-minutes: 360  # release-binaries.yml only (GitHub hosted max); see RELEASE_CAP_MINS
     # Same non-blocking contract as gpu-plugin-metal. `vox plugin install oratio`
     # fetches oratio-v<version>-<triple>.zip from this release. The matrix must
     # cover every triple in crates/vox-plugin-speech/Plugin.toml's artifacts;
@@ -365,6 +464,7 @@ jobs:
           - triple: linux-x86_64
             rust_target: x86_64-unknown-linux-gnu
             runs_on: '["ubuntu-latest"]'
+            container: ubuntu:22.04  # glibc <= 2.35, same as the core build
             lib: libvox_plugin_speech.so
           - triple: macos-aarch64
             rust_target: aarch64-apple-darwin
@@ -374,15 +474,29 @@ jobs:
             rust_target: x86_64-pc-windows-msvc
             runs_on: '["windows-latest"]'
             lib: vox_plugin_speech.dll
+    container: ${{ matrix.container }}
     env:
       CARGO_BUILD_JOBS: "2"
     steps:
+      - name: Bootstrap ubuntu:22.04 container
+        if: matrix.container != ''
+        run: |
+          apt-get update -y
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git curl ca-certificates build-essential pkg-config cmake zip zstd lld \
+            libssl-dev libdbus-1-dev
+
       - uses: actions/checkout@v7
+
+      - name: Trust the workspace for git (container)
+        if: matrix.container != ''
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Install Rust toolchain
         uses: ./.github/actions/setup-rust
         with:
           targets: ${{ matrix.rust_target }}
+          cache-key-suffix: ${{ matrix.container != '' && 'jammy' || '' }}
 
       - name: Build the oratio cdylib
         run: cargo build -p vox-plugin-speech --profile dist --locked --target ${{ matrix.rust_target }}
@@ -408,7 +522,7 @@ jobs:
     runs-on: ubuntu-latest
     # ~90-180m dep compile at codegen-units=1 + a serial fat-LTO link + the e2e
     # test target. CARGO_BUILD_JOBS caps the dep phase for RSS headroom.
-    timeout-minutes: 180  # clamped to slow-lane cap (workflow_policy_guard); was 240
+    timeout-minutes: 360  # release-binaries.yml only (GitHub hosted max); see RELEASE_CAP_MINS
     permissions:
       contents: read
     env:
@@ -440,14 +554,33 @@ jobs:
           VOX_DIST_BIN: ${{ github.workspace }}/target/dist/vox
         run: cargo test -p vox-cli --test dist_binary_e2e --locked -- --nocapture
 
+  # macOS desktop app: reuses this run's vox / mens archives as its sidecars
+  # (see gui-macos.yml for why it cannot compile them itself).
+  gui-macos:
+    name: macOS desktop app
+    needs: build
+    # Explicit: the implicit success() is false when an ancestor (guard) was skipped.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    # A called workflow cannot hold more permissions than its caller grants; the
+    # cross-run artifact download in gui-macos.yml needs actions: read.
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/gui-macos.yml
+    with:
+      tag: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+    secrets: inherit
+
   publish:
     name: Publish GitHub release
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # gpu-plugin-* and oratio-plugin are continue-on-error, so listing them here only makes
     # publish WAIT (so checksums.txt is generated after their zips exist) --
-    # it does not make publish depend on their success.
-    needs: [build, dist-verify, gpu-plugin-metal, gpu-plugin-cuda, oratio-plugin]
+    # it does not make publish depend on their success. gui-macos is listed the
+    # same way: the desktop app is optional, voxup falls back to a CLI-only install.
+    needs: [build, dist-verify, gpu-plugin-metal, gpu-plugin-cuda, oratio-plugin, gui-macos]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.dist-verify.result == 'success' }}
     permissions:
       contents: write
     steps:
@@ -463,6 +596,23 @@ jobs:
           path: release-artifacts
 
       # Native `vox --version` smoke runs in each matrix job above; this job only merges hashes and uploads assets.
+
+      - name: Require every core archive
+        # A missing archive must stop the release here, not surface as a 404 in
+        # somebody's installer.
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=0
+          for t in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc x86_64-apple-darwin aarch64-apple-darwin; do
+            ext=tar.gz; [[ "$t" == *windows* ]] && ext=zip
+            for p in vox vox-ml-cli vox-langtool vox-lsp voxup; do
+              ls release-artifacts/release-"$t"-*/"$p-$RELEASE_TAG-$t.$ext" >/dev/null 2>&1 \
+                || { echo "::error::missing $p-$RELEASE_TAG-$t.$ext"; missing=1; }
+            done
+          done
+          find release-artifacts -type f | sort
+          exit "$missing"
 
       - name: Generate consolidated checksums
         run: |
@@ -487,7 +637,16 @@ jobs:
           upload-artifact: false
           upload-release-assets: false
 
+      - name: Rehearsal result (nothing is released)
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: rehearsal-checksums
+          path: release-artifacts/checksums.txt
+          if-no-files-found: error
+
       - name: Create release with assets
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v3
         with:
           # No public release is published from this repo; drafts are promoted by hand.

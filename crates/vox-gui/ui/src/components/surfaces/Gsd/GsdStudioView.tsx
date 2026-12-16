@@ -356,7 +356,7 @@ export function GsdStudioView({
           <div className="flex items-center justify-between gap-2">
             <div>
               <div className="text-[12px] font-semibold text-text-primary">
-                {activeMs ? `Milestone Progress · ${activeMs.milestone_id} · ${activeMs.title}` : 'Milestone Progress'}
+                {activeMs ? `Milestone Progress · ${activeMs.title}` : 'Milestone Progress'}
               </div>
               <div className="text-[11px] text-text-muted">
                 {completedCount}/{phases.length} phases verified · Next recommended:{' '}

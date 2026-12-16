@@ -318,7 +318,7 @@ pub fn effective_mode_axes(clutch: ClutchProfile, _oversight: OversightLevel) ->
 }
 
 /// One-way migration from legacy inverted `risk` (`high|moderate|low`) + `check_replies_on` (`OVR-05`, `STATE-03`).
-// vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="legacy inverted risk key" canonical="OversightLevel"
+// vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="legacy inverted risk key" canonical="OversightLevel"
 #[must_use]
 pub fn migrate_legacy_risk(
     legacy_risk: &str,

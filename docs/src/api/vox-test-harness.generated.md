@@ -20,7 +20,7 @@ status: current
 
 # `vox-test-harness`
 
-**Crate:** `vox-test-harness` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-test-harness` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Shared test fixtures and harness primitives.
 

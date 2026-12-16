@@ -272,7 +272,7 @@ pub struct SubmitTaskParams {
     /// Optional flag for async detached mesh task execution.
     #[serde(default)]
     pub is_detached: Option<bool>,
-    /// Optional procedural skill to guide the agent (e.g. `superpowers:tdd`).
+    /// Optional procedural skill to guide the agent (e.g. `gsd-plan-phase`).
     #[serde(default)]
     #[schemars(length(max = 256))]
     pub active_skill: Option<String>,

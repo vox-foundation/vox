@@ -253,7 +253,7 @@ self_update = { workspace = true, features = [
 ] }
 semver = { workspace = true }
 keyring = { workspace = true, optional = true }
-workspace-hack = { version = "0.6", path = "../workspace-hack" }
+workspace-hack = { version = "0.7", path = "../workspace-hack" }
 vox-telemetry      = { workspace = true }
 vox-telemetry-otlp = { workspace = true }
 vox-audit = { workspace = true }

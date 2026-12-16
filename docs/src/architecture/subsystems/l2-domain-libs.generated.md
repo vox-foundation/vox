@@ -65,7 +65,7 @@ graph {
 |---|---|---|---|
 | [`vox-capability-registry`](../../api/vox-capability-registry.generated.md) | `library` | — | — |
 | [`vox-cli-contracts`](../../api/vox-cli-contracts.generated.md) | `library` | — | — |
-| [`vox-config`](../../api/vox-config.generated.md) | `library` | 40 | — |
+| [`vox-config`](../../api/vox-config.generated.md) | `library` | 41 | — |
 | [`vox-constrained-gen`](../../api/vox-constrained-gen.generated.md) | `library` | — | — |
 | [`vox-diagram`](../../api/vox-diagram.generated.md) | `library` | — | 12000 |
 | [`vox-doc-inventory`](../../api/vox-doc-inventory.generated.md) | `library` | — | — |

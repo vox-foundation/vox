@@ -20,7 +20,7 @@ status: current
 
 # `vox-scaling-policy`
 
-**Crate:** `vox-scaling-policy` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-scaling-policy` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Bounded-resource scaling policy types from the Vox project.
 

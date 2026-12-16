@@ -20,7 +20,7 @@ status: current
 
 # `vox-audit`
 
-**Crate:** `vox-audit` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-audit` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Umbrella CR-L gate runner. Hosts the `vox audit <thing>` subcommand registry and implements the canonical JSON report shape defined in contracts/ci/vox-audit-contract.v1.yaml.
 

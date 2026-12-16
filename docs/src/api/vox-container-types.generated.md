@@ -20,7 +20,7 @@ status: current
 
 # `vox-container-types`
 
-**Crate:** `vox-container-types` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-container-types` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Pure types and traits for OCI container runtime abstraction — zero I/O, L0 crate.
 

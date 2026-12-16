@@ -20,7 +20,7 @@ status: current
 
 # `vox-mcp-registry`
 
-**Crate:** `vox-mcp-registry` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-mcp-registry` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Compile-time MCP tool registry and capability profiles (PROFILES, ActiveProfile, authorize_tool) from contracts YAML (SSOT).
 

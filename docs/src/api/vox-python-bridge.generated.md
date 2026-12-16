@@ -20,7 +20,7 @@ status: current
 
 # `vox-python-bridge`
 
-**Crate:** `vox-python-bridge` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-python-bridge` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Framed stdio host for one lazy Python worker: request lifecycle, handle generations, and fetch-size caps.
 

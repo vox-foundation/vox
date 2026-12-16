@@ -38,4 +38,5 @@ Problem-oriented recipes and practical how-to guides for building applications, 
 - [OpenAPI & Python Client Generation](python-client-from-vox-openapi.md): Generate Python clients from Vox API contracts
 - [Clinical Export](clinical-export-from-vox-apps.md): Export compliance and clinical audit logs from Vox applications
 - [Axis Workbench & OpenRouter E2E](how-to-axis-drive-openrouter-e2e.md): Run end-to-end multi-agent driving with OpenRouter
+- [Axis Accounts, Auth Relay & Pseudonymous Telemetry Verification](axis-accounts-and-telemetry-live-verification.md): Configure Google/GitHub PKCE, email auth relay, encrypted sync, and `tsub_*` telemetry attribution
 - [Training Mens on macOS Metal](how-to-train-mens-macos-metal.md): Train Mens local models using Apple Silicon Metal acceleration

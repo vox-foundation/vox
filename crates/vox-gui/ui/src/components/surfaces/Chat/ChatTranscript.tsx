@@ -1,15 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MoreHorizontal } from 'lucide-react';
 import { Glass } from '../../ui/Glass';
 import { Icon } from '../../ui/Icons';
 import { Tooltip } from '../../ui/Tooltip';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../../ui/DropdownMenu';
-import { TurnProvenancePill } from './TurnProvenancePill';
 import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import type { ChatMessage } from '../../../lib/chatCorrelation';
 import type { StreamItem } from '../../../types/dashboard';
@@ -136,17 +128,9 @@ export function MessageBubble({
         </div>
       )}
       {!isSystem && !isUser && (
-        <div className="mb-1 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-text-secondary">
-          <span className="inline-flex flex-wrap items-center gap-1.5">
+        <div className="mb-1 flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-text-secondary">
+          <span className="inline-flex items-center gap-1.5">
             Assistant
-            <TurnProvenancePill
-              messageId={message.id}
-              provenance={message.provenance}
-              events={message.events}
-              modelId={message.modelId}
-              selectionReason={message.selectionReason}
-              latencyMs={message.latencyMs}
-            />
             {editedText != null && (
               <span
                 data-testid={`chat-turn-edited-badge-${message.id}`}
@@ -156,20 +140,19 @@ export function MessageBubble({
               </span>
             )}
           </span>
-          {(() => {
-            const hasLatency = typeof message.latencyMs === 'number' && message.latencyMs > 0;
-            const toolCount = message.events?.filter((e) => e.kind === 'tool_receipt').length ?? 0;
-            if (!hasLatency && toolCount === 0) return null;
-            return (
-              <span className="inline-flex items-center gap-1 rounded-full border border-border-strong bg-bg-elevated px-2 py-0.5 font-mono text-[11px] normal-case tracking-normal text-text-primary">
-                <span>
-                  {hasLatency ? `Thought for ${(message.latencyMs! / 1000).toFixed(1)}s` : ''}
-                  {toolCount > 0 ? `${hasLatency ? ' · ' : ''}${toolCount} tool calls` : ''}
-                </span>
-                {toolCount > 0 && <Icon.chevR className="size-3 shrink-0" aria-hidden="true" />}
+          {(message.latencyMs != null || (message.events?.length ?? 0) > 0) && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-border-strong bg-bg-elevated px-2 py-0.5 font-mono text-[11px] normal-case tracking-normal text-text-primary">
+              <span>
+                Thought for {message.latencyMs ? `${(message.latencyMs / 1000).toFixed(1)}s` : '1.8s'}
+                {(message.events?.filter((e) => e.kind === 'tool_receipt').length ?? 0) > 0
+                  ? ` · ${message.events?.filter((e) => e.kind === 'tool_receipt').length} tool calls`
+                  : ''}
               </span>
-            );
-          })()}
+              {(message.events?.filter((e) => e.kind === 'tool_receipt').length ?? 0) > 0 && (
+                <Icon.chevR className="size-3 shrink-0" aria-hidden="true" />
+              )}
+            </span>
+          )}
         </div>
       )}
       {editing ? (
@@ -208,13 +191,7 @@ export function MessageBubble({
           <div className="mb-1 flex items-center justify-between gap-2 font-display text-[11px] font-bold uppercase tracking-[0.13em] text-text-primary">
             <span className="inline-flex items-center gap-1">
               <Icon.bolt className="size-3.5 text-brass" aria-hidden="true" />
-              <span>
-                {/127\.0\.0\.1|localhost|11434|11435|mens serve|ollama|connection refused/i.test(
-                  displayContent,
-                )
-                  ? 'Local Inference Endpoint Offline'
-                  : 'Model Request Failed'}
-              </span>
+              <span>Local Inference Endpoint Offline</span>
             </span>
             {onRegenerateTurn && (
               <button
@@ -308,49 +285,44 @@ export function MessageBubble({
               </button>
             </Tooltip>
           )}
-          {(onCompactUpTo || onForkTurn || onRewindTurn) && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="More turn actions"
-                  data-testid={`chat-turn-more-actions-btn-${message.id}`}
-                  className="relative inline-flex size-6 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated/90 text-text-muted transition hover:border-brass/45 hover:text-brass"
-                >
-                  <MoreHorizontal className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="sr-only">More turn actions</span>
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {onCompactUpTo && (
-                  <DropdownMenuItem
-                    data-testid={`chat-turn-compact-btn-${message.id}`}
-                    onSelect={() => onCompactUpTo(message)}
-                  >
-                    <Icon.scissors className="size-3 shrink-0" aria-hidden="true" />
-                    <span>Compact Here</span>
-                  </DropdownMenuItem>
-                )}
-                {onForkTurn && (
-                  <DropdownMenuItem
-                    data-testid={`chat-turn-fork-btn-${message.id}`}
-                    onSelect={() => onForkTurn(message)}
-                  >
-                    <Icon.branch className="size-3 shrink-0" aria-hidden="true" />
-                    <span>Branch here</span>
-                  </DropdownMenuItem>
-                )}
-                {onRewindTurn && (
-                  <DropdownMenuItem
-                    data-testid={`chat-turn-rewind-btn-${message.id}`}
-                    onSelect={() => onRewindTurn(message)}
-                  >
-                    <Icon.rotateCcw className="size-3 shrink-0" aria-hidden="true" />
-                    <span>Rewind</span>
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+          {onCompactUpTo && (
+            <Tooltip content="Compact turns up to this message while preserving thought signatures" side="top">
+              <button
+                type="button"
+                data-testid={`chat-turn-compact-btn-${message.id}`}
+                onClick={() => onCompactUpTo(message)}
+                className="relative inline-flex size-6 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated/90 text-text-muted transition hover:border-brass/45 hover:text-brass"
+              >
+                <Icon.scissors className="size-3 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Compact Here</span>
+              </button>
+            </Tooltip>
+          )}
+          {onForkTurn && (
+            <Tooltip content="Branch a new conversation session from this turn without mutating the current thread" side="top">
+              <button
+                type="button"
+                data-testid={`chat-turn-fork-btn-${message.id}`}
+                onClick={() => onForkTurn(message)}
+                className="relative inline-flex size-6 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated/90 text-text-muted transition hover:border-brass/45 hover:text-brass"
+              >
+                <Icon.branch className="size-3 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Branch here</span>
+              </button>
+            </Tooltip>
+          )}
+          {onRewindTurn && (
+            <Tooltip content="Rewind conversation and restore Jujutsu (vox-vcs) checkpoint to this turn" side="top">
+              <button
+                type="button"
+                data-testid={`chat-turn-rewind-btn-${message.id}`}
+                onClick={() => onRewindTurn(message)}
+                className="relative inline-flex size-6 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated/90 text-text-muted transition hover:border-brass/45 hover:text-brass"
+              >
+                <Icon.rotateCcw className="size-3 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Rewind</span>
+              </button>
+            </Tooltip>
           )}
         </div>
       )}

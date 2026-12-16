@@ -20,7 +20,7 @@ status: current
 
 # `vox-wire-format-validator`
 
-**Crate:** `vox-wire-format-validator` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-wire-format-validator` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 CI guard: enforces that the Wire Format v1 SSOT and the Contract IR implementation have not drifted apart. Run via `cargo run -p vox-wire-format-validator`.
 

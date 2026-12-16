@@ -63,8 +63,26 @@ jobs:
           cargo build -p vox-drift-check --locked
           echo "$PWD/target/debug" >> "$GITHUB_PATH"
 
+      - name: Upload vox CLI binary for test shards
+        uses: actions/upload-artifact@v4
+        with:
+          name: vox-cli-bin
+          path: target/debug/vox
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Fast tier (same checks as local `vox ci pre-push`)
+        env:
+          HTTPS_PROXY: "http://127.0.0.1:9"
+          HTTP_PROXY: "http://127.0.0.1:9"
+          NO_PROXY: "127.0.0.1,localhost"
         run: ./target/debug/vox ci pre-push --ci
+
+      - name: Test health & Hourglass gate
+        run: node scripts/ci/test-health.mjs --check
+
+      - name: Cross-harness scope hook unit tests
+        run: node --test scripts/ci/test-scope-hook.test.mjs
 
       - name: Job-matrix change flags (ci-changes)
         id: ci_changes
@@ -232,9 +250,22 @@ jobs:
         with:
           tool: cargo-nextest,uv
 
+      - name: Download shared vox CLI binary from linux job
+        uses: actions/download-artifact@v4
+        with:
+          name: vox-cli-bin
+          path: target/debug
+
+      - name: Stage shared vox CLI binary on PATH
+        shell: bash
+        run: |
+          chmod +x target/debug/vox
+          echo "$PWD/target/debug" >> "$GITHUB_PATH"
+          echo "VOX_BIN=$PWD/target/debug/vox" >> "$GITHUB_ENV"
+
       # vox-compiler's Python-worker tests fail closed without a real worker: they
       # need numpy+pyarrow under python3, uv (for `vox py sync` on CPython 3.12),
-      # and the target/debug/vox binary. Only shards testing vox-compiler pay for it.
+      # and the shared target/debug/vox binary. Only shards testing vox-compiler pay for it.
       - name: Python worker prerequisites (vox-compiler shards)
         shell: bash
         env:
@@ -246,13 +277,35 @@ jobs:
           fi
           python3 -m pip install --user --break-system-packages numpy pyarrow
           uv python install 3.12
-          cargo build -p vox-cli --locked
+          # Pre-warm uv's offline wheel/metadata cache for vox-compiler Python worker tests before the egress proxy lock.
+          warm_dir=$(mktemp -d)
+          printf '[project]\nname = "vox-python"\nversion = "0.0.0"\nrequires-python = ">=3.12"\ndependencies = ["numpy>=2.1", "pyarrow>=17"]\n' > "$warm_dir/pyproject.toml"
+          uv --directory "$warm_dir" lock && uv --directory "$warm_dir" sync --frozen
+          printf '[project]\nname = "vox-python"\nversion = "0.0.0"\nrequires-python = ">=3.12"\ndependencies = ["numpy==2.5.4", "pyarrow==26.0.1", "polars==2.1.0"]\n' > "$warm_dir/pyproject.toml"
+          rm -f "$warm_dir/uv.lock"
+          uv --directory "$warm_dir" lock && uv --directory "$warm_dir" sync --frozen
+          rm -rf "$warm_dir"
+
+      - name: Prefetch Cargo crates before proxy egress lock
+        shell: bash
+        env:
+          SHARD_P_ARGS: ${{ needs.linux.outputs[format('shard_{0}_p_args', matrix.shard)] }}
+        run: |
+          cargo fetch --locked
+          if [[ " $SHARD_P_ARGS " == *" vox-cli-tests "* ]]; then
+            npm install -g typescript@5
+          fi
 
       - name: Tests (this shard's crates)
         shell: bash
         env:
           # crate names validated by `vox ci affected-crates`; one balanced group per shard
           SHARD_P_ARGS: ${{ needs.linux.outputs[format('shard_{0}_p_args', matrix.shard)] }}
+          CARGO_NET_OFFLINE: "true"
+          UV_OFFLINE: "1"
+          HTTPS_PROXY: "http://127.0.0.1:9"
+          HTTP_PROXY: "http://127.0.0.1:9"
+          NO_PROXY: "127.0.0.1,localhost"
         # $SHARD_P_ARGS is deliberately unquoted so it splits into `-p <crate>` words.
         # ci-gate = ci + a quarantine of tests red on main (issue #569); nightly runs them all.
         run: cargo nextest run $SHARD_P_ARGS --profile ci-gate --locked --no-tests=pass
@@ -311,7 +364,9 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm typecheck
-          pnpm test
+          mkdir -p /tmp/vox-ui-cov
+          HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 NO_PROXY=127.0.0.1,localhost pnpm exec vitest run --coverage --coverage.reporter=json-summary --coverage.reportsDirectory=/tmp/vox-ui-cov
+          node ../../../scripts/ci/test-health.mjs --check --ui-v8-dir /tmp/vox-ui-cov --min-ui-lines 50
           # v5.5: knip dual-pass against locked local knip (no dlx)
           pnpm run knip:files
           pnpm run knip:exports
@@ -321,7 +376,7 @@ jobs:
           # webServer.command note in playwright.config.ts). If it overruns again, fail
           # fast and show what is still alive instead of burning the whole cap.
           rc=0
-          timeout --foreground -k 15s 12m pnpm exec playwright test --project=chromium || rc=$?
+          HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 NO_PROXY=127.0.0.1,localhost timeout --foreground -k 15s 12m pnpm exec playwright test --project=chromium || rc=$?
           if [ "$rc" -ne 0 ]; then
             echo "::error::playwright exited ${rc} (124 = still running after 12 min)"
             ps -eo pid,ppid,pgid,etime,stat,args | grep -E 'node|vite|pnpm|chrom|playwright' | grep -v grep | cut -c1-200

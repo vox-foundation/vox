@@ -561,12 +561,17 @@ impl GitHubOAuthProvider {
             .unwrap_or(trimmed_userinfo);
         let url = format!("{api_base}/applications/{}/token", cfg.client_id);
         let client = vox_http_client::client();
+        #[derive(serde::Serialize)]
+        struct GitHubRevokeBody<'a> {
+            access_token: &'a str,
+        }
+
         let resp = client
             .delete(&url)
             .basic_auth(&cfg.client_id, Some(secret))
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", "vox-account")
-            .json(&serde_json::json!({ "access_token": access_token }))
+            .json(&GitHubRevokeBody { access_token })
             .send()
             .await
             .map_err(|e| AccountError::OAuth(format!("github revoke request failed: {e}")))?;

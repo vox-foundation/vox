@@ -1801,7 +1801,7 @@ afternoon of work.
   `fs::read_dir` iterator pattern to `fs.glob("./codex-cutover-*.sidecar.json")`).
 - ✅ **L.4 raw-string syntax landed** — `r"..."` lexer token (Rust-style;
   basic single-`"`-terminated form) + parser arm + Display. Test suite
-  at `crates/vox-compiler/tests/raw_string_test.rs` (6/6). Note: hash-padded
+  at `crates/vox-compiler/tests/it/raw_string_test.rs` (6/6). Note: hash-padded
   `r#"..."#` form (which would let regex patterns embed `"`) is NOT
   yet supported, so the L.4 scripts (`extract_table_names.vox`,
   `migrate-arrows.vox`) were retired to
@@ -1821,7 +1821,7 @@ afternoon of work.
 - ✅ **Typed list subscript landed** — `list[T] [i]` returns
   `Option[T]`; out-of-bounds and wrong-receiver-type both yield `None`.
   Honors no-silent-failure; eval + typeck aligned. Test suite at
-  `crates/vox-compiler/tests/typed_subscript_test.rs` (4/4).
+  `crates/vox-compiler/tests/it/typed_subscript_test.rs` (4/4).
 - ⏸ **L.1 partial.** `gui-build.vox` and `setup.vox` migrated to
   `process.run_ex` + `.code` + Option/Result discipline (more than
   L.1's "`!` → `not`" framing suggested). Both pass `vox check`.

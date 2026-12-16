@@ -2,10 +2,12 @@
 description: Run TOESTUB to check the codebase for architectural anti-patterns.
 ---
 
-1. Run the TOESTUB self-apply script:
-// turbo
-```pwsh
-.\toestub_self_apply.ps1
+1. Run the scoped TOESTUB audit against your touched crate or path:
+
+```bash
+vox ci toestub-scoped
+# or target a specific crate/path directly:
+cargo run -p vox-code-audit --bin toestub -- crates/<crate>
 ```
 
 2. Review the findings:

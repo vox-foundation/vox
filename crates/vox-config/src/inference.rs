@@ -3,16 +3,7 @@
 //! This module is the **SSOT** for reading env vars used across CLI, MCP, and runtime. Callers that
 //! need HTTP probes (health, model lists) use `vox_actor_runtime::inference_env::probe_populi_capabilities`.
 
-use crate::operator_registry::{
-    CloudFallbackPolicy, InferencePrivacyMode, LocalKeepAlivePolicy, LocalPreferredBackend,
-};
 use crate::snapshot::SnapshotCache;
-
-pub use crate::operator_registry::{
-    CloudFallbackPolicy as InferenceCloudFallbackPolicy, InferencePrivacyMode as InferencePrivacy,
-    LocalKeepAlivePolicy as InferenceLocalKeepAlivePolicy,
-    LocalPreferredBackend as InferenceLocalPreferredBackend,
-};
 
 /// Where chat / completion traffic is expected to run (desktop daemon vs cloud vs on-device).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -375,44 +366,10 @@ pub fn vox_local_endpoint_probe_candidates_from(explicit: Option<&str>) -> Vec<S
         .collect()
 }
 
-/// Re-read `~/.vox/config.toml` from disk into the in-memory cache and signal snapshot bump,
-/// ensuring subsequent queries to flat keys, probe candidates, and policy readers refresh immediately.
-pub fn reload_flat_user_llm_config() {
-    crate::toml_config::reload_user_config();
-}
-
-/// Resolves explicit `VOX_LOCAL_ENDPOINT` with standard config precedence:
-/// 1. `VOX_LOCAL_ENDPOINT` environment variable or `~/.vox/config.toml` flat key
-/// 2. `SecretId::VoxOrchestratorPopuliInferenceBaseUrl` Clavis setting
-/// 3. Empty string (`""`) default (caller may fallback to probe candidates).
-#[must_use]
-pub fn resolve_vox_local_endpoint_config() -> String {
-    let configured = crate::env_parse::resolve_config_str("VOX_LOCAL_ENDPOINT", "");
-    if !configured.trim().is_empty() {
-        return normalize_vox_local_base_url(configured.trim());
-    }
-    if let Some(secret) =
-        resolve_clavis(vox_secrets::SecretId::VoxOrchestratorPopuliInferenceBaseUrl)
-            .expose()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-    {
-        return normalize_vox_local_base_url(secret);
-    }
-    String::new()
-}
-
-/// VoxLocal probe targets: explicit **`VOX_LOCAL_ENDPOINT`** (from env, Clavis, or config.toml)
-/// or the default candidate list.
+/// VoxLocal probe targets: explicit **`VOX_LOCAL_ENDPOINT`** or the default candidate list.
 #[must_use]
 pub fn vox_local_endpoint_probe_candidates() -> Vec<String> {
-    let resolved = resolve_vox_local_endpoint_config();
-    let explicit = if resolved.is_empty() {
-        None
-    } else {
-        Some(resolved.as_str())
-    };
-    vox_local_endpoint_probe_candidates_from(explicit)
+    vox_local_endpoint_probe_candidates_from(std::env::var("VOX_LOCAL_ENDPOINT").ok().as_deref())
 }
 
 /// True when a `/health` or `/ready` body identifies `vox mens serve` (`vox-ml-cli`).
@@ -471,15 +428,26 @@ pub fn clear_vox_local_health_snapshot() {
 }
 
 /// Resolve the active `VoxLocal` base URL without inline network I/O:
-/// 1. Explicit `VOX_LOCAL_ENDPOINT` (env, Clavis, or config.toml)
-/// 2. Fresh (`<= 30s`) verified health-snapshot URL (`:11435` or `:11434`)
-/// 3. Conflict-free default `VOX_LOCAL_ENDPOINT_OLLAMA_CONFLICT_ALT` (`http://127.0.0.1:11435`)
+/// 1. Explicit `VOX_LOCAL_ENDPOINT` environment override
+/// 2. Explicit `SecretId::VoxOrchestratorPopuliInferenceBaseUrl` Clavis setting
+/// 3. Fresh (`<= 30s`) verified health-snapshot URL (`:11435` or `:11434`)
+/// 4. Conflict-free default `VOX_LOCAL_ENDPOINT_OLLAMA_CONFLICT_ALT` (`http://127.0.0.1:11435`)
 ///    so cold `VoxLocal` egress never accidentally hits an ambient `Ollama` server on `:11434`.
 #[must_use]
 pub fn resolve_vox_local_base_url() -> String {
-    let explicit = resolve_vox_local_endpoint_config();
-    if !explicit.is_empty() {
-        return explicit;
+    if let Ok(raw) = std::env::var("VOX_LOCAL_ENDPOINT") {
+        let norm = normalize_vox_local_base_url(&raw);
+        if !norm.is_empty() {
+            return norm;
+        }
+    }
+    if let Some(secret) =
+        resolve_clavis(vox_secrets::SecretId::VoxOrchestratorPopuliInferenceBaseUrl)
+            .expose()
+            .map(normalize_vox_local_base_url)
+            .filter(|s| !s.is_empty())
+    {
+        return secret;
     }
     if let Some(Some(verified_url)) = cached_vox_local_health_snapshot(crate::timeouts::D_30S) {
         return verified_url;
@@ -487,39 +455,7 @@ pub fn resolve_vox_local_base_url() -> String {
     VOX_LOCAL_ENDPOINT_OLLAMA_CONFLICT_ALT.to_string()
 }
 
-/// Resolve `VOX_LOCAL_AUTO_LOAD` (default `true`).
-#[must_use]
-pub fn local_auto_load() -> bool {
-    crate::env_parse::resolve_config_bool("VOX_LOCAL_AUTO_LOAD", true)
-}
-
-/// Resolve `VOX_LOCAL_KEEP_ALIVE` policy (default `"0"` -> UnloadOnLastLease).
-#[must_use]
-pub fn local_keep_alive_policy() -> LocalKeepAlivePolicy {
-    let raw = crate::env_parse::resolve_config_str("VOX_LOCAL_KEEP_ALIVE", "0");
-    LocalKeepAlivePolicy::parse_policy(&raw)
-}
-
-/// Resolve `VOX_LOCAL_PREFERRED_BACKEND` (default `"auto"` -> Auto).
-#[must_use]
-pub fn local_preferred_backend() -> LocalPreferredBackend {
-    let raw = crate::env_parse::resolve_config_str("VOX_LOCAL_PREFERRED_BACKEND", "auto");
-    LocalPreferredBackend::parse_backend(&raw)
-}
-
-/// Resolve `VOX_INFERENCE_PRIVACY` (default `"any"` -> Any).
-#[must_use]
-pub fn inference_privacy_mode() -> InferencePrivacyMode {
-    let raw = crate::env_parse::resolve_config_str("VOX_INFERENCE_PRIVACY", "any");
-    InferencePrivacyMode::parse_mode(&raw)
-}
-
-/// Resolve `VOX_CLOUD_FALLBACK_POLICY` (default `"auto"` -> Auto).
-#[must_use]
-pub fn cloud_fallback_policy() -> CloudFallbackPolicy {
-    let raw = crate::env_parse::resolve_config_str("VOX_CLOUD_FALLBACK_POLICY", "auto");
-    CloudFallbackPolicy::parse_policy(&raw)
-}
+/// Local Ollama-compatible API base URL.
 ///
 /// Precedence: **`VOX_POPULI_LOCAL_OLLAMA_URL`** → **`POPULI_URL`** → **`OLLAMA_URL`** → `http://localhost:11434`.
 static LOCAL_OLLAMA_BASE_CACHE: SnapshotCache<String> = SnapshotCache::new();
@@ -1512,73 +1448,6 @@ mod tests {
         assert_eq!(
             hf_router_embeddings_url(),
             "https://router.huggingface.co/v1/embeddings"
-        );
-    }
-
-    #[test]
-    fn typed_lifecycle_and_privacy_defaults_and_parsers() {
-        assert_eq!(
-            LocalKeepAlivePolicy::parse_policy("0"),
-            LocalKeepAlivePolicy::UnloadOnLastLease
-        );
-        assert_eq!(
-            LocalKeepAlivePolicy::parse_policy("forever"),
-            LocalKeepAlivePolicy::Forever
-        );
-        assert_eq!(
-            LocalKeepAlivePolicy::parse_policy("5m"),
-            LocalKeepAlivePolicy::Duration(std::time::Duration::from_secs(300))
-        );
-        assert_eq!(
-            LocalKeepAlivePolicy::parse_policy("30m"),
-            LocalKeepAlivePolicy::Duration(std::time::Duration::from_secs(1800))
-        );
-
-        assert_eq!(
-            LocalPreferredBackend::parse_backend("auto"),
-            LocalPreferredBackend::Auto
-        );
-        assert_eq!(
-            LocalPreferredBackend::parse_backend("mens_serve"),
-            LocalPreferredBackend::MensServe
-        );
-        assert_eq!(
-            LocalPreferredBackend::parse_backend("ollama"),
-            LocalPreferredBackend::Ollama
-        );
-        assert_eq!(
-            LocalPreferredBackend::parse_backend("omlx"),
-            LocalPreferredBackend::Omlx
-        );
-
-        assert_eq!(
-            InferencePrivacyMode::parse_mode("any"),
-            InferencePrivacyMode::Any
-        );
-        assert_eq!(
-            InferencePrivacyMode::parse_mode("mesh_only"),
-            InferencePrivacyMode::MeshOnly
-        );
-        assert_eq!(
-            InferencePrivacyMode::parse_mode("local_only"),
-            InferencePrivacyMode::LocalOnly
-        );
-
-        assert_eq!(
-            CloudFallbackPolicy::parse_policy("auto"),
-            CloudFallbackPolicy::Auto
-        );
-        assert_eq!(
-            CloudFallbackPolicy::parse_policy("free_cloud_first"),
-            CloudFallbackPolicy::FreeCloudFirst
-        );
-        assert_eq!(
-            CloudFallbackPolicy::parse_policy("ask_before_cloud"),
-            CloudFallbackPolicy::AskBeforeCloud
-        );
-        assert_eq!(
-            CloudFallbackPolicy::parse_policy("never"),
-            CloudFallbackPolicy::Never
         );
     }
 }

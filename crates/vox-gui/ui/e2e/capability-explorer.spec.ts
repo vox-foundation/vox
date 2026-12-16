@@ -538,8 +538,8 @@ test.describe('Capability Explorer', () => {
     await treegrid.evaluate((el) => {
       el.scrollTop = 0;
       el.dispatchEvent(new Event('scroll'));
+      return new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
     });
-    await page.waitForTimeout(100);
 
     const focusAfterScroll = await page.evaluate(() => {
       const el = document.activeElement;

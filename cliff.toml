@@ -23,7 +23,10 @@ trim = true
 # landing on the release branch would be chosen as the base and --bumped-version
 # would emit another prerelease — reintroducing the /releases/latest 404 that
 # both installers had to work around.
-tag_pattern = "v[0-9]*.[0-9]*.[0-9]*"
+# Anchored regex: the unanchored form matched GSD/feature tags such as
+# `axis-accounts-sidebar-v10.1` and failed with a semver parse error, and it also
+# admitted v0.6.0-rc.4748 / v0.0.0-test.
+tag_pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
 conventional_commits = true
 filter_unconventional = true
 commit_preprocessors = [

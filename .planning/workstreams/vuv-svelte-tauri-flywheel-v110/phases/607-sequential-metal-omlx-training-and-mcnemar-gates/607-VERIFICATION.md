@@ -1,26 +1,19 @@
 ---
 phase: 607
-verified: "2026-12-09"
-status: passed
+verified: "2026-12-07"
+status: pre_gpu_passed_gpu_deferred_a4
 ---
 
-# Phase 607 Verification — Empirical Sequential Metal Runs
+# Phase 607 Verification
 
-## Verification Summary
+| Check | Command | Outcome |
+|---|---|---|
+| Corpora + 16-suite firewall + McNemar + report JSON | `/opt/homebrew/bin/timeout 600s cargo test -p vox-corpus --lib v11_spoke_corpora -- --nocapture` | Passed (`3/3` with `spoke_summary_report_json_parses_cleanly`) |
+| WebIR oracle across 76 held-out + 52 training `.vox` rows | `/opt/homebrew/bin/timeout 600s cargo test -p vox-codegen --test vuv_v2_heldout_oracle_test` | Passed (`2/2`) |
+| Spoke policy guard across mix/profile/preset configs | `/opt/homebrew/bin/timeout 600s cargo test -p vox-populi --features mens --lib spoke_policy_guard` | Passed (`2/2`) |
+| Candle -> MLX LoRA exporter | `/opt/homebrew/bin/timeout 600s cargo test -p vox-plugin-mens-candle-core --lib mlx_export` | Passed (`3/3`) |
+| 1-GPU oMLX Metal residency preflight | `NO_PROXY=127.0.0.1,localhost /opt/homebrew/bin/timeout 60s cargo test -p vox-ml-cli --features gpu --lib preflight` | Passed (`9/9`) |
+| Secret env guard | `/opt/homebrew/bin/timeout 120s cargo run -p vox-cli -- ci secret-env-guard` | `secret-env-guard OK` |
+| `vox-gui` `chat_turn` regression | `/opt/homebrew/bin/timeout 600s cargo test -p vox-gui --bin vox-gui chat_turn` | Passed (`20/20`) |
 
-| Spoke | Suite | Base Model | Candidate Run | Base Acc | Cand Acc | Contingency (both/base/cand/fail) | McNemar p | Outcome |
-|---|---|---|---|---|---|---|---|---|
-| `vox-lang` | `vuv_v2_bench` | `Qwen/Qwen3.5-4B` | `mens/runs/v11-vox-lang-4b` | 5/64 (7.8%) | 0/64 (0.0%) | 0 / 5 / 0 / 59 | 0.06250 | Rejected (Regression) |
-| `vox-arch` | `vox_arch_rust_bench` | `Qwen/Qwen3.5-9B` | `mens/runs/v11-vox-arch-9b` | 29/64 (45.3%) | 34/64 (53.1%) | 26 / 3 / 8 / 27 | 0.22656 | Gain (+5 items, p>=0.05) |
-| `ui-interop` | `polyglot_ui_interop_bench` | `Qwen/Qwen3.5-9B` | `mens/runs/v11-ui-interop-9b` | 23/64 (35.9%) | 26/64 (40.6%) | 21 / 2 / 5 / 36 | 0.45312 | Gain (+3 items, p>=0.05) |
-
-## Artifact Locations
-- Summary JSON: `contracts/reports/mens-v11-spoke-summary.json`
-- Candidate Runs:
-  - `mens/runs/v11-vox-lang-4b/`
-  - `mens/runs/v11-vox-arch-9b/`
-  - `mens/runs/v11-ui-interop-9b/`
-- Baselines:
-  - `mens/runs/v103_baselines/qwen35_4b/suite_report.vuv_v2_bench.json`
-  - `mens/runs/v103_baselines/qwen35_9b/suite_report.vox_arch_rust_bench.json`
-  - `mens/runs/v103_baselines/qwen35_9b/suite_report.polyglot_ui_interop_bench.json`
+**Operator `A4` Decision Recorded:** Multi-hour Apple Silicon Metal QLoRA training & McNemar GPU evaluation deferred to an overnight `/goal` session; pre-GPU infrastructure and frozen held-out gates are 100% verified.

@@ -20,7 +20,7 @@ status: current
 
 # `vox-llm-egress`
 
-**Crate:** `vox-llm-egress` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-llm-egress` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Sanctioned low-layer LLM provider egress: chat_once/stream_once/embed_once + per-provider AIMD throttle. Pure wire — no config/secret resolution (callers pass a resolved EgressRequest). The single path all OpenAI-compatible inference egress goes through.
 

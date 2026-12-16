@@ -471,6 +471,64 @@ describe('Sidebar Gigme toggle, never-hidden, and drag/keyboard separator', () =
     const childList = screen.getByTestId('sidebar-child-list');
     expect(childList.className).toContain('sr-only');
   });
+
+  it('renders the AxisMark glyph + AXIS wordmark, Vox Axis footer, and rail mark', () => {
+    const { container, rerender } = renderSidebar();
+    expect(container.querySelector('svg[aria-label="Axis"]')).toBeInTheDocument();
+    expect(screen.getByText('AXIS')).toBeInTheDocument();
+    expect(screen.queryByText('VOX')).toBeNull();
+    expect(screen.getByText(/Vox Axis/)).toBeInTheDocument();
+
+    rerender(
+      <LanguageProvider>
+        <Sidebar {...baseProps} mode="rail" />
+      </LanguageProvider>,
+    );
+    expect(container.querySelector('svg[aria-label="Axis"]')).toBeInTheDocument();
+  });
+});
+
+describe('Sidebar pinned account menu (SIDE-06)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    installDefaultAccountInvokeMock();
+    Element.prototype.scrollIntoView = vi.fn();
+    window.localStorage.clear();
+  });
+
+  it('opens account menu, switches accounts, routes to Settings -> Accounts, and signs out', async () => {
+    const onOpenTab = vi.fn();
+    const pushToast = vi.fn();
+    renderSidebar({ mode: 'full', onOpenTab, pushToast });
+
+    await waitFor(() => {
+      expect(screen.getByText('Local Operator')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('sidebar-account-trigger'));
+    expect(screen.getByTestId('sidebar-account-menu')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('sidebar-account-item-acc_work'));
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith('switch_account', { target: 'acc_work' });
+    });
+
+    fireEvent.click(screen.getByTestId('sidebar-account-trigger'));
+    fireEvent.click(screen.getByTestId('sidebar-account-add'));
+    expect(onOpenTab).toHaveBeenCalledWith('settings');
+    expect(JSON.parse(window.localStorage.getItem('vox_settings_seed') ?? '{}')).toEqual({
+      section: 'accounts',
+    });
+
+    fireEvent.click(screen.getByTestId('sidebar-account-trigger'));
+    fireEvent.click(screen.getByTestId('sidebar-account-signout'));
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith('sign_out_account', {
+        accountId: 'acc_work',
+        all: false,
+      });
+    });
+  });
 });
 
 describe('Sidebar pinned account menu (SIDE-06)', () => {

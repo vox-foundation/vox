@@ -38,19 +38,23 @@ jobs:
       - name: Build vox CLI
         run: cargo build -p vox-cli --locked
 
-      - name: Refresh docs freshness ledger and findings
-        run: ./target/debug/vox audit docs --update-ledger --write-findings
+      - name: Refresh docs freshness ledger
+        run: ./target/debug/vox audit docs --update-ledger
 
-      - name: Refresh Tier-1 OpenWiki documentation
-        run: ./target/debug/vox ci wiki-sync --write
+      - name: Refresh docs reality findings
+        run: ./target/debug/vox audit docs --write-findings
 
       - name: Run external link checker (non-blocking)
         uses: lycheeverse/lychee-action@v2
         with:
           lycheeVersion: v0.24.2
           fail: false
+          # `format` must be the action input, not only `--format` in args: with the
+          # default `markdown` the action appends a markdown link to the output file
+          # (breaking lychee-triage's JSON parse) and copies it into the job summary.
+          format: json
           output: lychee.json
-          args: --root-dir . --no-progress --max-retries 5 --retry-wait-time 5 --accept "200..=299,429" --timeout 40 --exclude-path docs/src/archive --exclude-path '\.claude/' --exclude-path 'assets/skills/' --exclude-path 'node_modules/' --exclude 'https://pricepertoken\.com/.*' --format json 'docs/src/**/*.md' README.md
+          args: --root-dir . --no-progress --max-retries 5 --retry-wait-time 5 --accept "200..=299,429" --timeout 40 --exclude-path docs/src/archive --exclude-path '\.claude/' --exclude-path 'assets/skills/' --exclude-path 'node_modules/' --exclude 'https://pricepertoken\.com/.*' 'docs/src/**/*.md' README.md
 
       - name: Triage lychee link failures
         shell: bash
@@ -80,20 +84,11 @@ jobs:
           HAS_PAT: ${{ secrets.SSOT_AUTOREGEN_TOKEN != '' }}
         run: |
           set -euo pipefail
-
-          # Enforce <= 3 open bot/docs draft branches before staging
-          open_bot_prs=$(gh pr list --state open --search "head:bot/doc" --json number --jq 'length')
-          if [ "${open_bot_prs:-0}" -ge 3 ]; then
-            echo "::warning::Already 3 or more open bot/doc draft PRs (${open_bot_prs}); pausing draft PR staging."
-            exit 0
-          fi
-
           allowed_paths=(
             "contracts/reports/docs-freshness/ledger.v1.json"
             "contracts/reports/docs-freshness/findings.v1.json"
             "contracts/reports/docs-freshness/metrics.v1.json"
             "contracts/reports/docs-freshness/external-links.v1.json"
-            "contracts/reports/docs-freshness/bot-metrics.v1.json"
             ".lycheeignore"
           )
           for p in "${allowed_paths[@]}"; do
@@ -101,22 +96,7 @@ jobs:
               git add "$p"
             fi
           done
-
-          # Stage Tier-1 healed docs/src/ files, rejecting docs/src/archive/ and any non-doc files
-          if [ -d "docs/src" ]; then
-            while IFS= read -r doc_file; do
-              if [ -n "$doc_file" ] && [ -e "$doc_file" ]; then
-                git add "$doc_file"
-              fi
-            done < <(git status --porcelain docs/src/ | awk '{print $NF}' | awk '/^docs\/src\/.*\.md$/ && !/^docs\/src\/archive\//')
-          fi
-
-          unexpected=$(git diff --cached --name-only | awk '
-            $0 ~ /^contracts\/reports\/docs-freshness\/(ledger|findings|metrics|external-links|bot-metrics)\.v1\.json$/ { next }
-            $0 == ".lycheeignore" { next }
-            $0 ~ /^docs\/src\/.*\.md$/ && $0 !~ /^docs\/src\/archive\// { next }
-            { print }
-          ')
+          unexpected=$(git diff --cached --name-only | grep -vE '^(contracts/reports/docs-freshness/(ledger|findings|metrics|external-links)\.v1\.json|\.lycheeignore)$' || true)
           if [ -n "$unexpected" ]; then
             echo "::error::unexpected staged paths in docs-drift-refresh: $unexpected"
             exit 1

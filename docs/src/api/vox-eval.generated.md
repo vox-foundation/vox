@@ -20,7 +20,7 @@ status: current
 
 # `vox-eval`
 
-**Crate:** `vox-eval` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-eval` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Evaluation metrics for model outputs and Vox code samples: deterministic scoring heuristics (format/safety/quality/parse) + MENS CompileVerdict. Not the interpreter — the `--interp` evaluator lives in vox-compiler/src/eval/.
 

@@ -19,4 +19,13 @@ describe('A* Grid Pathfinder', () => {
     // The last node should match target
     expect(path[path.length - 1]).toEqual(target);
   });
+
+  it('falls back to a direct [start, target] segment when target is completely walled off', () => {
+    const solidBlocks = new Set(['0,1', '1,0', '1,1']);
+    const path = findPath({ x: 0, y: 0 }, { x: 2, y: 2 }, solidBlocks, 3, 3);
+    expect(path).toEqual([
+      { x: 0, y: 0 },
+      { x: 2, y: 2 },
+    ]);
+  });
 });

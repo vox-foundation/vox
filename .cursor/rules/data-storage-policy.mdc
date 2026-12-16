@@ -1,6 +1,7 @@
 ---
 description: Data storage policy — Tier A/B/C/D, contracts as SSoT, no direct turso, no ad-hoc file writes.
-alwaysApply: true
+globs: ["crates/vox-db/**/*.rs", "crates/vox-secrets/**/*.rs", "crates/vox-spool/**/*.rs", "contracts/db/**"]
+alwaysApply: false
 ---
 # Data storage policy
 

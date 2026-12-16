@@ -24,7 +24,7 @@ vox-journal      = { workspace = true }
 vox-orchestrator = { path = "../vox-orchestrator", default-features = false }
 serde_json       = { workspace = true }
 vox-redact       = { workspace = true }
-workspace-hack = { version = "0.6", path = "../workspace-hack" }
+workspace-hack = { version = "0.7", path = "../workspace-hack" }
 
 [dev-dependencies]
 tokio          = { workspace = true, features = ["rt", "macros", "rt-multi-thread"] }

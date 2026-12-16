@@ -223,7 +223,7 @@ a separate, higher-priority follow-up — this finding has direct bearing on
 "does it break our DB," independent of any throughput question. The
 regression test that surfaced this was `#[ignore]`d rather than deleted or
 weakened, specifically so this finding was not lost; the reproducers now live
-in `crates/vox-db/tests/pool_corruption_probe.rs`.
+in `crates/vox-db/tests/it/pool_corruption_probe.rs`.
 
 > **Narrowed 2026-09-25 (next section).** The file-backed question is now
 > answered: the failure did not reproduce on on-disk databases, and it
@@ -236,7 +236,7 @@ in `crates/vox-db/tests/pool_corruption_probe.rs`.
 **Question.** Does the `Corrupt("Invalid page type: 0")` failure above also
 happen on file-backed (`DbConfig::Local`) databases?
 
-**Harness.** `crates/vox-db/tests/pool_corruption_probe.rs` (all tests
+**Harness.** `crates/vox-db/tests/it/pool_corruption_probe.rs` (all tests
 `#[ignore]`d). The workload is the same as the `pool.rs` rowid-race test: 100 tasks
 on an 8-worker multi-threaded runtime, 10 writes per task, and for each write
 `INSERT`, then `yield_now()`, then `last_insert_rowid()`, then `SELECT` the row

@@ -20,7 +20,7 @@ status: current
 
 # `vox-shell-stdlib-types`
 
-**Crate:** `vox-shell-stdlib-types` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-shell-stdlib-types` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Shared data types for the Vox shell stdlib surface (std.fs.*, std.csv). L0 — zero workspace deps. Consumed by vox-compiler (interp path) and vox-actor-runtime (codegen path) to break the compiler↔runtime cycle.
 

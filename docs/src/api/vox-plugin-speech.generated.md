@@ -20,7 +20,7 @@ status: current
 
 # `vox-plugin-speech`
 
-**Crate:** `vox-plugin-speech` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-plugin-speech` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Speech-to-text plugin: Candle Whisper backend extracted from vox-speech.
 

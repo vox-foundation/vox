@@ -105,8 +105,6 @@ pub struct PersistentDaemon {
     pub last_version_mismatch: tokio::sync::RwLock<Option<VersionMismatch>>,
     /// Most recent daemon resolution failure for observability/diagnostics.
     pub last_resolve_error: tokio::sync::RwLock<Option<String>>,
-    /// Active harness lease id held by this GUI instance.
-    pub lease_id: std::sync::Mutex<Option<String>>,
 }
 
 /// A confirmed daemon/GUI version mismatch, named (not a positional tuple) so
@@ -300,16 +298,17 @@ impl PersistentDaemon {
         // `VOX_GUI_DRIVE=1` refusing foreign adopt), pick an ephemeral loopback
         // port so the spawned `vox-orchestrator-d` does not immediately fail
         // with `Address already in use (os error 48)`.
-        if explicit_socket.is_none() && std::net::TcpListener::bind(&addr).is_err() {
-            if let Some(fallback_addr) = allocate_ephemeral_loopback_addr() {
-                tracing::warn!(
-                    target: "vox_gui::daemon",
-                    occupied_addr = %addr,
-                    fallback_addr = %fallback_addr,
-                    "default daemon socket is already in use; spawning GUI vox-orchestrator-d on fallback loopback port"
-                );
-                addr = fallback_addr;
-            }
+        if explicit_socket.is_none()
+            && std::net::TcpListener::bind(&addr).is_err()
+            && let Some(fallback_addr) = allocate_ephemeral_loopback_addr()
+        {
+            tracing::warn!(
+                target: "vox_gui::daemon",
+                occupied_addr = %addr,
+                fallback_addr = %fallback_addr,
+                "default daemon socket is already in use; spawning GUI vox-orchestrator-d on fallback loopback port"
+            );
+            addr = fallback_addr;
         }
 
         // Spawn a fresh daemon and keep the child alive.
@@ -513,7 +512,6 @@ impl PersistentDaemon {
     /// new process attaches to the newly active account's `VoxDb` and preferences.
     pub async fn restart_for_account_switch(&self) -> Result<String, String> {
         self.refuse_kill_while_busy()?;
-        self.release_lease().await;
         self.shutdown_if_spawned();
         self.invalidate().await;
         self.ensure_live().await
@@ -526,87 +524,14 @@ impl PersistentDaemon {
     /// spawned once from `main.rs`'s `.setup()` hook, alongside the existing
     /// stream-spawn calls.
     pub fn spawn_supervisor(self: std::sync::Arc<Self>) {
-        let this = self.clone();
         tokio::spawn(async move {
             loop {
                 tokio::time::sleep(SUPERVISION_INTERVAL).await;
-                if let Err(e) = this.ensure_live().await {
+                if let Err(e) = self.ensure_live().await {
                     tracing::debug!("orchestrator daemon supervision: {e}");
-                }
-                // Acquire or maintain lease heartbeat on startup and across daemon restarts
-                let current_lease = this.lease_id.lock().ok().and_then(|g| g.clone());
-                match current_lease {
-                    Some(lid) => {
-                        if this.heartbeat_lease(&lid).await != Ok(true) {
-                            let _ = this.acquire_lease().await;
-                        }
-                    }
-                    None => {
-                        let _ = this.acquire_lease().await;
-                    }
                 }
             }
         });
-    }
-
-    /// Acquire a lease from the daemon if not already held.
-    pub async fn acquire_lease(&self) -> Result<String, String> {
-        let addr = self.ensure().await?;
-        let token = self.token().await.unwrap_or_default();
-        let client = OrchDaemonClient::with_token(addr, token);
-        let pid = std::process::id();
-        let res = client
-            .call(
-                "orch.lease.acquire",
-                serde_json::json!({
-                    "client_kind": "gui",
-                    "pid": pid,
-                    "ttl_secs": 30,
-                }),
-            )
-            .await
-            .map_err(|e| e.to_string())?;
-
-        let id = res
-            .get("lease_id")
-            .and_then(|v| v.as_str())
-            .ok_or_else(|| "missing lease_id in daemon response".to_string())?
-            .to_string();
-
-        if let Ok(mut slot) = self.lease_id.lock() {
-            *slot = Some(id.clone());
-        }
-        Ok(id)
-    }
-
-    /// Send heartbeat for the active lease.
-    pub async fn heartbeat_lease(&self, lease_id: &str) -> Result<bool, String> {
-        let Some(addr) = self.resolved.read().await.as_ref().map(|(a, _)| a.clone()) else {
-            return Ok(false);
-        };
-        let token = self.token().await.unwrap_or_default();
-        let client = OrchDaemonClient::with_token(addr, token);
-        let res = client
-            .call(
-                "orch.lease.heartbeat",
-                serde_json::json!({ "lease_id": lease_id }),
-            )
-            .await
-            .map_err(|e| e.to_string())?;
-        Ok(res.get("ok").and_then(|v| v.as_bool()).unwrap_or(false))
-    }
-
-    /// Release active lease on daemon (called even when attached to adopted daemon).
-    pub async fn release_lease(&self) {
-        let lease_to_release = self.lease_id.lock().ok().and_then(|mut g| g.take());
-        if let Some(lid) = lease_to_release {
-            if let Some((addr, token)) = self.resolved.read().await.clone() {
-                let client = OrchDaemonClient::with_token(addr, token);
-                let _ = client
-                    .call("orch.lease.release", serde_json::json!({ "lease_id": lid }))
-                    .await;
-            }
-        }
     }
 
     /// On Axis exit: kill `vox-orchestrator-d` **only if this process spawned it**.
@@ -615,27 +540,6 @@ impl PersistentDaemon {
     /// running so CLI / `vox mcp` clients keep a shared daemon. Policy: kill-if-
     /// spawned (operator choice 2026-09-09).
     pub fn shutdown_if_spawned(&self) {
-        // Release lease synchronously or on best-effort basis (even for adopted daemons)
-        if let Some(lid) = self.lease_id.lock().ok().and_then(|mut g| g.take()) {
-            if let Ok(guard) = self.resolved.try_read() {
-                if let Some((addr, token)) = guard.clone() {
-                    let client = OrchDaemonClient::with_token(addr, token);
-                    let _ = std::thread::spawn(move || {
-                        let rt = tokio::runtime::Builder::new_current_thread()
-                            .enable_all()
-                            .build();
-                        if let Ok(rt) = rt {
-                            let _ = rt.block_on(client.call(
-                                "orch.lease.release",
-                                serde_json::json!({ "lease_id": lid }),
-                            ));
-                        }
-                    })
-                    .join();
-                }
-            }
-        }
-
         // Avoid aborting an in-flight tool_call (empty TCP frame). Brief wait
         // only — Axis is exiting and must not hang forever.
         // drift-allow(timeout-literal,duplicate-numeric-literal): local wait/poll bound, not an HTTP request timeout; a shared constant needs a vox-config edge

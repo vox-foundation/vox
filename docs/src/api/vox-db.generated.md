@@ -20,7 +20,7 @@ status: current
 
 # `vox-db`
 
-**Crate:** `vox-db` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-db` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Codex / VoxDb facade: schema migrations, store ops, Turso/libSQL access for the Vox workspace.
 

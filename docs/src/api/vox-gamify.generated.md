@@ -20,7 +20,7 @@ status: current
 
 # `vox-gamify`
 
-**Crate:** `vox-gamify` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-gamify` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Gamification layer for Vox — companions, quests, battles, and free AI integration
 

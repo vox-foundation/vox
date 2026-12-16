@@ -20,7 +20,7 @@ status: current
 
 # `vox-rename-registry`
 
-**Crate:** `vox-rename-registry` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-rename-registry` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Vox public-identifier rename registry and primitive-tag lookup (L0). Extracted from vox-compiler so tooling can use it without pulling in the full compiler.
 

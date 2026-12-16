@@ -13,19 +13,19 @@ training_eligible: false
 # VoxAxis Self-Hosting & Dogfooding Roadmap (2026)
 
 <!-- kb:summary -->
-This roadmap specifies the strangler-fig migration of VoxAxis from hand-authored React TSX into self-hosted Vox VUV v2 source code. It introduces a vox-vuv-hybrid authoring track in contracts/frontend/surface-ownership.v1.yaml, partitions all thirty-three SURFACE_REGISTRY views across three migration waves preserving WebGL2 terminal and canvas engines through typed extern component bridges, and establishes a zero-paper-code verification bar combining VUV v2 compile totality, mutation testing against historical VoxAxis regressions, and dual-theme Playwright computer-vision flywheel convergence alongside a standalone Svelte 5 and Tauri 2 reference workbench.
+This roadmap specifies the strangler-fig migration of VoxAxis from hand-authored React TSX into self-hosted Vox VUV v2 source code. It introduces a VUV hybrid authoring track in contracts/frontend/surface-ownership.v1.yaml, partitions all thirty-three SURFACE_REGISTRY views across three migration waves preserving WebGL2 terminal and canvas engines through typed extern component bridges, and establishes a zero-paper-code verification bar combining VUV v2 compile totality, mutation testing against historical VoxAxis regressions, and dual-theme Playwright computer-vision flywheel convergence alongside a standalone Svelte 5 and Tauri 2 reference workbench.
 <!-- /kb:summary -->
 
 ## Strategic Goal: Dogfooding Without Big-Bang Regression
 
 In `v1.0`–`v10.0`, VoxAxis (`crates/vox-gui/ui/`) was maintained as `authoring_track: react-hand-authored` (`contracts/frontend/surface-ownership.v1.yaml`), while earlier `vox-dashboard` `.vox` tabs (`app.vox`, `forge.vox`, `speak.vox`) were retired alongside `vox-dashboard` in `ADR 045`. As a result, Vox's own 33-surface flagship GUI could not benefit from VUV's compile-time contrast, z-tier, overflow, and handler-totality guarantees, forcing 10+ milestones of Playwright CV Flywheel remediation.
 
-Milestone `v11.0` bridges that gap cleanly through a **hybrid strangler-fig migration (`vox-vuv-hybrid`)** plus a **100% `.vox`-authored Svelte 5 + Tauri 2 full-stack reference workbench**, proving both incremental migration of an existing complex Tauri 2 app and greenfield full-stack self-hosting.
+Milestone `v11.0` bridges that gap cleanly through a **hybrid strangler-fig migration (`vuv_hybrid` track)** plus a **100% `.vox`-authored Svelte 5 + Tauri 2 full-stack reference workbench**, proving both incremental migration of an existing complex Tauri 2 app and greenfield full-stack self-hosting.
 
 ```vox-diagram
 graph {
     direction: right
-    node Ownership: "surface-ownership.v1.yaml (vox-vuv-hybrid)"
+    node Ownership: "surface-ownership.v1.yaml (vuv_hybrid)"
     node Wave1: "Wave 1: Data & Control Surfaces (Policies, Approvals, Models)"
     node Wave2: "Wave 2: Multi-Pane Workbenches (Repository, Harness, GSD, Memory)"
     node Wave3: "Wave 3: Studio Shells + extern component (Chat, Console, Urbs)"
@@ -45,10 +45,10 @@ graph {
 
 ## Governance & Build Integration (`surface-ownership.v1.yaml`)
 
-1. **New Track (`vox-vuv-hybrid`):** `contracts/frontend/surface-ownership.v1.yaml` distinguishes:
+1. **New Track (`vuv_hybrid`):** `contracts/frontend/surface-ownership.v1.yaml` distinguishes:
    - `react-hand-authored`: Legacy/unmigrated host shell and bespoke WebGL2/Canvas2D engines (`xterm.js` wrapper, `worldRenderer.ts`, `riverCanvasRenderer.ts`).
-   - `vox-vuv-hybrid`: Surfaces whose `.vox` VUV v2 module under `crates/vox-gui/vox_src/` is the canonical source of truth, compiled via `vox-codegen-ts` into `crates/vox-gui/ui/src/generated/surfaces/` and wired into `surfaceComponents.tsx`.
-   - `vox-vuv-canonical`: Greenfield `.vox` apps (such as the `v11.0` Svelte 5 + Tauri 2 reference workbench under `examples/golden/svelte_tauri_workbench/`).
+   - `vuv_hybrid`: Surfaces whose `.vox` VUV v2 module under `crates/vox-gui/vox_src/` is the canonical source of truth, compiled via `vox-codegen-ts` into `crates/vox-gui/ui/src/generated/surfaces/` and wired into `surfaceComponents.tsx`.
+   - `vuv_canonical`: Greenfield `.vox` apps (such as the `v11.0` Svelte 5 + Tauri 2 reference workbench under `examples/golden/svelte_tauri_workbench/`).
 2. **Deterministic Build Seam:** `crates/vox-gui/ui/package.json` prebuild (and a `vox ci gui-vuv-sync --check` drift gate) verifies that every emitted `.tsx` surface matches its `.vox` source hash—preventing hand-edits to generated files (`AGENTS.md §Auto-generated documentation files`).
 
 ---

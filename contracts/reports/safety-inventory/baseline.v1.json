@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "rust": {
-    "unsafe_brace_block_opens": 752,
+    "unsafe_brace_block_opens": 786,
     "lines_unsafe_with_env_mutation": 255,
-    "ignored_test_functions_total": 101,
+    "ignored_test_functions_total": 105,
     "ignored_test_governance_violation_count": 0,
     "ignored_tests_top_files": [
       {
@@ -11,11 +11,11 @@
         "count": 12
       },
       {
-        "path": "crates/vox-db/tests/pool_corruption_probe.rs",
+        "path": "crates/vox-db/tests/it/pool_corruption_probe.rs",
         "count": 5
       },
       {
-        "path": "crates/vox-integration-tests/tests/orchestrator_e2e_test.rs",
+        "path": "crates/vox-integration-tests/tests/it/orchestrator_e2e_test.rs",
         "count": 5
       },
       {
@@ -27,7 +27,7 @@
         "count": 4
       },
       {
-        "path": "crates/vox-cli/tests/run_benchmark.rs",
+        "path": "crates/vox-cli/tests/it/run_benchmark.rs",
         "count": 3
       },
       {
@@ -39,15 +39,15 @@
         "count": 3
       },
       {
-        "path": "crates/vox-codegen/tests/ai_fixture_bundle_compiles.rs",
+        "path": "crates/vox-codegen/tests/it/ai_fixture_bundle_compiles.rs",
         "count": 2
       },
       {
-        "path": "crates/vox-codegen/tests/generated_project_builds_outside_repo.rs",
+        "path": "crates/vox-codegen/tests/it/generated_project_builds_outside_repo.rs",
         "count": 2
       },
       {
-        "path": "crates/vox-integration-tests/tests/cli_test.rs",
+        "path": "crates/vox-integration-tests/tests/it/cli_test.rs",
         "count": 2
       },
       {
@@ -99,11 +99,11 @@
         "count": 1
       },
       {
-        "path": "crates/vox-cli/tests/it/eval_diagram_live.rs",
+        "path": "crates/vox-cli-tests/tests/mobile_cross_compile.rs",
         "count": 1
       },
       {
-        "path": "crates/vox-code-audit/src/stdlib_parity.rs",
+        "path": "crates/vox-cli/tests/it/eval_diagram_live.rs",
         "count": 1
       }
     ],

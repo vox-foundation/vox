@@ -425,6 +425,16 @@ component TaskPanel(initial_count: int = 0) {
     fs::write(root.join("tsconfig.check.json"), tsconfig).expect("write tsconfig.check.json");
 
     let tsc_bin = node_modules.join(".bin/tsc");
+    let vite_bin = node_modules.join(".bin/vite");
+    if (!tsc_bin.exists() || !vite_bin.exists())
+        && std::env::var_os("VOX_REQUIRE_NODE_TESTS").is_none()
+    {
+        eprintln!(
+            "skipping SVELTE-05 real tsc/vite verification: {} not installed",
+            node_modules.display()
+        );
+        return;
+    }
     assert!(
         tsc_bin.exists(),
         "expected workspace tsc at {} for SVELTE-05 real verification",

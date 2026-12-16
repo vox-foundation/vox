@@ -20,7 +20,7 @@ status: current
 
 # `vox-orchestrator-driver`
 
-**Crate:** `vox-orchestrator-driver` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-orchestrator-driver` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Thin L3 driver for embedding vox-orchestrator in CLI and MCP hosts.
 

@@ -187,8 +187,14 @@ impl ModelRegistry {
                 // offline cross-catalog peer enrichment before saving `model-catalog.v1.json`.
                 let mut tmp = ModelRegistry {
                     models: models.into_iter().map(|m| (m.id.clone(), m)).collect(),
+                    agent_overrides: HashMap::new(),
+                    premium_alias: HashMap::new(),
+                    scoreboard: HashMap::new(),
+                    bench: HashMap::new(),
+                    arm_stats: HashMap::new(),
+                    penalty_map: HashMap::new(),
+                    operational_status: HashMap::new(),
                     reference: super::reference::RoutingReference::FALLBACK,
-                    ..Default::default()
                 };
                 if !litellm_entries.is_empty() {
                     tmp.apply_litellm_pricing(&litellm_entries);
@@ -252,8 +258,15 @@ impl ModelRegistry {
     /// without triggering an OpenRouter/LiteLLM refresh.
     pub fn from_cache() -> Self {
         let mut registry = Self {
+            models: HashMap::new(),
+            agent_overrides: HashMap::new(),
+            premium_alias: HashMap::new(),
+            scoreboard: HashMap::new(),
+            bench: HashMap::new(),
+            arm_stats: HashMap::new(),
+            penalty_map: HashMap::new(),
+            operational_status: HashMap::new(),
             reference: super::reference::RoutingReference::FALLBACK,
-            ..Default::default()
         };
 
         if let Some(mut config_path) = vox_db::paths::config_dir() {
@@ -282,8 +295,9 @@ impl ModelRegistry {
             registry.premium_alias = vox_config::load_model_routing_config().premium_alias;
         }
 
-        let cache_dir = vox_config::paths::dot_vox_user_dir().join("cache");
-        let cache_file = cache_dir.join("model-catalog.v1.json");
+        let cache_file = vox_config::paths::dot_vox_user_dir()
+            .join("cache")
+            .join("model-catalog.v1.json");
         if let Ok(contents) = std::fs::read_to_string(&cache_file) {
             if let Ok(cached_models) =
                 serde_json::from_str::<Vec<super::spec::ModelSpec>>(&contents)
@@ -294,6 +308,7 @@ impl ModelRegistry {
             }
         }
 
+        registry.register_mens_local_candidates();
         registry.enrich_direct_specs_from_cached_peers();
         registry.apply_routing_reference();
         let now_unix = SystemTime::now()
@@ -309,7 +324,6 @@ impl ModelRegistry {
                 &super::super::capability_override::ModelCapabilityOverrideLedgerV1::default_cache_path(),
             );
         registry.apply_capability_override_ledger(&cap_overrides, now_unix);
-        registry.hydrate_cached_scoring_overlays_from_dir(&cache_dir);
         if let Some(bundle) = super::intelligence_bundle::load_cached_bundle_if_valid(None) {
             registry.apply_community_intelligence_bundle(&bundle);
         }
@@ -319,8 +333,15 @@ impl ModelRegistry {
     /// Create a new model registry, loading from the configuration file or falling back to defaults.
     pub fn new() -> Self {
         let mut registry = Self {
+            models: HashMap::new(),
+            agent_overrides: HashMap::new(),
+            premium_alias: HashMap::new(),
+            scoreboard: HashMap::new(),
+            bench: HashMap::new(),
+            arm_stats: HashMap::new(),
+            penalty_map: HashMap::new(),
+            operational_status: HashMap::new(),
             reference: super::reference::RoutingReference::FALLBACK,
-            ..Default::default()
         };
 
         // In test mode, keep tests hermetic on ModelConfig::default().
@@ -381,6 +402,7 @@ impl ModelRegistry {
         #[cfg(not(test))]
         registry.maybe_refresh_catalogs();
 
+        registry.register_mens_local_candidates();
         // Test builds stay on the fixed constants (hermetic, like `maybe_refresh_catalogs`).
         #[cfg(not(test))]
         {
@@ -399,8 +421,6 @@ impl ModelRegistry {
                     &super::super::capability_override::ModelCapabilityOverrideLedgerV1::default_cache_path(),
                 );
             registry.apply_capability_override_ledger(&cap_overrides, now_unix);
-            let cache_dir = vox_config::paths::dot_vox_user_dir().join("cache");
-            registry.hydrate_cached_scoring_overlays_from_dir(&cache_dir);
             if let Some(bundle) = super::intelligence_bundle::load_cached_bundle_if_valid(None) {
                 registry.apply_community_intelligence_bundle(&bundle);
             }
@@ -408,7 +428,7 @@ impl ModelRegistry {
         registry
     }
 
-    /// Apply unexpired 24h capability overrides from [`ModelCapabilityOverrideLedgerV1`] (`INTEL-02`).
+    /// Apply unexpired 24h capability overrides from [`ModelCapabilityOverrideLedgerV1`](crate::models::capability_override::ModelCapabilityOverrideLedgerV1) (`INTEL-02`).
     pub fn apply_capability_override_ledger(
         &mut self,
         ledger: &super::super::capability_override::ModelCapabilityOverrideLedgerV1,
@@ -654,75 +674,13 @@ mod tests {
     }
 
     #[test]
-    fn new_seeds_zero_phantom_mens_local_candidates() {
+    fn new_registers_mens_local_candidates() {
         let reg = ModelRegistry::new();
-        assert!(reg.get("vox-mens-8b-v0.6").is_none());
-        assert!(
-            !reg.list_models()
-                .iter()
-                .any(|m| m.id.contains("qwen3_27b_metal_check")),
-            "no phantom qwen3_27b_metal_check entries may be seeded"
-        );
-    }
-
-    #[test]
-    fn hydrate_cached_scoring_overlays_loads_task_scores_and_external_benchmark_priors() {
-        let tmp = tempfile::tempdir().expect("tempdir");
-        let overlay_json = r#"{
-          "schema_version": 1,
-          "scoreboard_rows": [
-            {
-              "model_id": "acme/cached-coder",
-              "task_category": "codegen",
-              "strength_tag": "codegen",
-              "window_days": 7,
-              "n_calls": 20,
-              "success_rate": 0.95,
-              "p50_latency_ms": 180,
-              "p99_latency_ms": null,
-              "cost_per_success_usd": 0.002,
-              "quality_score": 0.9,
-              "updated_at_ms": 1760000000000,
-              "success_count": 19,
-              "cumulative_cost_usd": 0.04,
-              "p95_ttft_ms": 120,
-              "p95_tpot_ms": 10.0,
-              "goodput_tokens_per_sec": 75.0
-            }
-          ],
-          "response_quality_ema": { "acme/cached-coder": 0.88 },
-          "arm_stats": { "acme/cached-coder": [19, 1] }
-        }"#;
-        std::fs::write(
-            tmp.path().join("autonomic-scoring-overlay.v1.json"),
-            overlay_json,
-        )
-        .expect("write overlay");
-        std::fs::write(
-            tmp.path().join("external-benchmark-priors.v1.json"),
-            r#"{"acme/cached-coder":{"swe_bench_verified":0.76,"live_bench_coding":0.71}}"#,
-        )
-        .expect("write priors");
-
-        let mut reg = ModelRegistry::default();
-        reg.clear();
-        reg.hydrate_cached_scoring_overlays_from_dir(tmp.path());
-
-        let s = reg
-            .score_for_task("acme/cached-coder", TaskCategory::CodeGen)
-            .expect("task score hydrated");
-        assert_eq!(s.n_calls, 20);
-        assert_eq!(s.response_quality_ema, Some(0.88));
-        assert_eq!(
-            s.benchmark_prior
-                .as_ref()
-                .and_then(|p| p.swe_bench_verified),
-            Some(0.76)
-        );
-        assert_eq!(
-            reg.arm_stats_snapshot().get("acme/cached-coder"),
-            Some(&(19, 1))
-        );
+        let m = reg
+            .get("vox-mens-8b-v0.6")
+            .expect("mens 8b candidate seeded");
+        assert_eq!(m.provider_type, ProviderType::VoxLocal);
+        assert!(m.is_free);
     }
 
     #[test]

@@ -20,7 +20,7 @@ status: current
 
 # `vox-speech`
 
-**Crate:** `vox-speech` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-speech` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Vox speech-to-text (Oratio) — transcript refinement, routing and Sherpa-ONNX STT; Candle Whisper lives in vox-plugin-speech
 

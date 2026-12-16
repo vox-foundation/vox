@@ -191,7 +191,7 @@ fn classify_input(input: str) to str {
 2. **VoxJson methods** — rewrite [`actor-runtime/src/builtins/mod.rs`](../../../crates/vox-actor-runtime/src/builtins/mod.rs) `VoxJson` impl: drop the old `Result`-returning `get_*` methods, add `get/at/pointer` (Option) and `as_str/as_int/as_float/as_bool/as_array/as_object` (Option), add `has`.
 3. **Eval dispatch** — update [`eval/builtins.rs`](../../../crates/vox-compiler/src/eval/builtins.rs) Json arm to dispatch new methods, return `VoxValue::Option(...)` everywhere.
 4. **Typeck registrations** — update [`typeck/builtins.rs`](../../../crates/vox-compiler/src/typeck/builtins.rs) `Ty::Named("Json")` method table to match.
-5. **Integration tests** — new `crates/vox-compiler/tests/json_ergonomics_test.rs` covering get/at/pointer miss → None; as_str wrong-type → None; has reports membership; closure chain works.
+5. **Integration tests** — new `crates/vox-compiler/tests/it/json_ergonomics_test.rs` covering get/at/pointer miss → None; as_str wrong-type → None; has reports membership; closure chain works.
 6. **Migrate 3 Bucket-B scripts** — surgical rewrites against new API.
 7. **Update golden example** [`json_stdlib.vox`](../../../examples/golden/json_stdlib.vox) with the canonical pointer + closure-chain alongside the existing match form.
 8. **Refresh corpus baseline.**
