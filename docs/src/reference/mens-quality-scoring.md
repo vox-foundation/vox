@@ -123,17 +123,25 @@ pub fn check(&self, current_samples: usize, current_diversity: f64) -> FlywheelS
 
 ### Post-Training Evaluation Gates
 
-After training, evaluation gates enforce:
+After training, `mens/config/eval-gates-post-train.yaml` defines three gates:
 
-1. **Parse Rate**: Minimum fraction of generated code that parses as valid Vox
-2. **Coverage**: Minimum coverage of language constructs
-3. **Anti-Stub**: Maximum rate of placeholder/generic responses
+1. **Supervised ratio** (blocking): from the trainer's `telemetry.jsonl`
+2. **Pass@k** (warn only): from `benchmark_passatk.json`, written by `vox mens eval-local`
+3. **Anti-stub** (warn only): from `eval_local_report.json`, written by `vox mens eval-local`
 
 ```yaml
-# mens/config/eval-gates-post-train.yaml
-eval_local:
-  min_parse_rate: 0.25  # Bootstrap gate
-  min_coverage: 0.10    # Minimum construct diversity
+# mens/config/eval-gates-post-train.yaml (excerpt)
+supervised_ratio:
+  min_pct: 10.0
+  block: true
+pass_at_k:
+  min_pass_rate_at_1: 0.25
+  min_pass_rate_at_k: 0.50
+  block: false
+anti_stub:
+  min_pass_rate: 0.92
+  max_placeholder_event_rate: 0.08
+  block: false
 ```
 
 ## Data Source Quality Tracking
