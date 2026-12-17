@@ -18,8 +18,8 @@ use crate::pipeline::doctest::check_doctests;
 use crate::pipeline::facets::{FacetCtx, facet_issues, facet_lint_rel_path};
 use crate::pipeline::lint::lint_file;
 use crate::pipeline::openwiki_polyglot::{
-    extract_openwiki_auto_regions, extract_polyglot_wiki_snapshot, openwiki_build, openwiki_diff,
-    openwiki_pages_dir, openwiki_pages_rel,
+    PolyglotWikiSnapshot, extract_openwiki_auto_regions, extract_polyglot_wiki_snapshot,
+    openwiki_build, openwiki_diff, openwiki_pages_dir, openwiki_pages_rel,
 };
 use crate::pipeline::{fence_issues, is_hard_lint_error};
 
@@ -82,6 +82,15 @@ pub fn resolve_blast_radius(
     repo_root: &Path,
     changed_paths_or_symbols: &[String],
 ) -> BlastRadiusReport {
+    let snapshot = extract_polyglot_wiki_snapshot(repo_root);
+    resolve_blast_radius_with_snapshot(repo_root, changed_paths_or_symbols, &snapshot)
+}
+
+fn resolve_blast_radius_with_snapshot(
+    repo_root: &Path,
+    changed_paths_or_symbols: &[String],
+    snapshot: &PolyglotWikiSnapshot,
+) -> BlastRadiusReport {
     let mut changed_inputs: Vec<String> = changed_paths_or_symbols
         .iter()
         .map(|s| s.trim().replace('\\', "/"))
@@ -124,8 +133,6 @@ pub fn resolve_blast_radius(
     }
     changed_inputs.sort();
     changed_inputs.dedup();
-
-    let snapshot = extract_polyglot_wiki_snapshot(repo_root);
     let mut active_symbols: BTreeSet<String> = BTreeSet::new();
     for item in snapshot
         .interfaces
@@ -263,14 +270,9 @@ fn classify_source_to_wiki_layer(rel_path: &str) -> &'static str {
     }
 }
 
-/// Repair shifted `#L<start>-L<end>` or `:L<start>-L<end>` source references in `markdown` by
-/// matching adjacent symbol identifiers against the live polyglot symbol index (`WIKI-03`).
-pub fn repair_shifted_line_anchors_in_markdown(
-    repo_root: &Path,
-    doc_rel_path: &str,
-    markdown: &str,
-) -> (String, usize) {
-    let snapshot = extract_polyglot_wiki_snapshot(repo_root);
+fn build_symbol_index(
+    snapshot: &PolyglotWikiSnapshot,
+) -> BTreeMap<(String, String), (usize, usize)> {
     let mut by_file_and_symbol: BTreeMap<(String, String), (usize, usize)> = BTreeMap::new();
     for item in snapshot
         .interfaces
@@ -290,10 +292,30 @@ pub fn repair_shifted_line_anchors_in_markdown(
             );
         }
     }
+    by_file_and_symbol
+}
 
+/// Repair shifted `#L<start>-L<end>` or `:L<start>-L<end>` source references in `markdown` by
+/// matching adjacent symbol identifiers against the live polyglot symbol index (`WIKI-03`).
+pub fn repair_shifted_line_anchors_in_markdown(
+    repo_root: &Path,
+    doc_rel_path: &str,
+    markdown: &str,
+) -> (String, usize) {
     let Ok(link_re) = Regex::new(r"\[([^\]]+)\]\(([^)\s]+)#L(\d+)(?:-L(\d+))?\)") else {
         return (markdown.to_string(), 0);
     };
+    let snapshot = extract_polyglot_wiki_snapshot(repo_root);
+    let by_file_and_symbol = build_symbol_index(&snapshot);
+    repair_shifted_line_anchors_with_index(&by_file_and_symbol, &link_re, doc_rel_path, markdown)
+}
+
+fn repair_shifted_line_anchors_with_index(
+    by_file_and_symbol: &BTreeMap<(String, String), (usize, usize)>,
+    link_re: &Regex,
+    doc_rel_path: &str,
+    markdown: &str,
+) -> (String, usize) {
     let mut repairs = 0usize;
     let mut out = String::with_capacity(markdown.len());
     for line in markdown.lines() {
@@ -379,7 +401,8 @@ pub fn check_or_heal_git_diff_anchors(
         return Ok(Vec::new());
     }
 
-    let blast_radius = resolve_blast_radius(repo_root, changed_files);
+    let snapshot = extract_polyglot_wiki_snapshot(repo_root);
+    let blast_radius = resolve_blast_radius_with_snapshot(repo_root, changed_files, &snapshot);
     let mut candidate_docs: Vec<(String, std::path::PathBuf)> = Vec::new();
 
     for imp in &blast_radius.impacted_docs {
@@ -388,6 +411,10 @@ pub fn check_or_heal_git_diff_anchors(
 
     let mut repaired_pages = Vec::new();
     let mut drift_errors = Vec::new();
+    let Ok(link_re) = Regex::new(r"\[([^\]]+)\]\(([^)\s]+)#L(\d+)(?:-L(\d+))?\)") else {
+        return Ok(Vec::new());
+    };
+    let by_file_and_symbol = build_symbol_index(&snapshot);
 
     for (rel, path) in candidate_docs {
         if !path.is_file() {
@@ -396,7 +423,8 @@ pub fn check_or_heal_git_diff_anchors(
         let Ok(raw) = fs::read_to_string(&path) else {
             continue;
         };
-        let (repaired, count) = repair_shifted_line_anchors_in_markdown(repo_root, &rel, &raw);
+        let (repaired, count) =
+            repair_shifted_line_anchors_with_index(&by_file_and_symbol, &link_re, &rel, &raw);
         if count > 0 && repaired != raw {
             if auto_heal {
                 fs::write(&path, &repaired)
@@ -431,7 +459,9 @@ pub fn heal_tier1_deterministic(
     write: bool,
     output_override: Option<&Path>,
 ) -> Result<Tier1HealReport, String> {
-    let blast_radius = resolve_blast_radius(repo_root, changed_paths_or_symbols);
+    let snapshot = extract_polyglot_wiki_snapshot(repo_root);
+    let blast_radius =
+        resolve_blast_radius_with_snapshot(repo_root, changed_paths_or_symbols, &snapshot);
     let build = openwiki_build(repo_root, write, output_override)?;
 
     let mut updated_pages: BTreeSet<String> = build.updated_pages.iter().cloned().collect();
@@ -455,6 +485,9 @@ pub fn heal_tier1_deterministic(
         }
     }
 
+    let link_re = Regex::new(r"\[([^\]]+)\]\(([^)\s]+)#L(\d+)(?:-L(\d+))?\)").ok();
+    let by_file_and_symbol = build_symbol_index(&snapshot);
+
     for (rel, path) in candidate_docs {
         if !path.is_file() {
             continue;
@@ -462,7 +495,11 @@ pub fn heal_tier1_deterministic(
         let Ok(raw) = fs::read_to_string(&path) else {
             continue;
         };
-        let (repaired, count) = repair_shifted_line_anchors_in_markdown(repo_root, &rel, &raw);
+        let Some(ref re) = link_re else {
+            continue;
+        };
+        let (repaired, count) =
+            repair_shifted_line_anchors_with_index(&by_file_and_symbol, re, &rel, &raw);
         if count > 0 && repaired != raw {
             repaired_anchors += count;
             updated_pages.insert(rel);
