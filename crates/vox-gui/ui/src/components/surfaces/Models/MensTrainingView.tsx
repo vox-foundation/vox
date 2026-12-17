@@ -20,10 +20,12 @@ import {
 import { CommandCardsView, SurfaceCard } from '../CommandCardsView';
 import { MensCorpusStudioPanel } from './MensCorpusStudioPanel';
 import { MensServePanel } from './MensServePanel';
+import { GateBadge } from './GateBadge';
+import { CellScorecard } from './CellScorecard';
 import { BentoScrollRegion } from '../../ui/BentoGrid';
 import { Glass } from '../../ui/Glass';
 import { Icon } from '../../ui/Icons';
-import { Segment } from '../../ui/Segment';
+import { VoxSelect } from '../../ui/Select';
 import { Tooltip } from '../../ui/Tooltip';
 import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import { useLocalStorage } from '../../../hooks/useLocalStorage';
@@ -139,7 +141,6 @@ interface MensLadderRungBackendDto {
   sync_status: string;
   floor_mb: number | null;
   floor_measured: boolean;
-  cells: Record<string, string>;
 }
 
 interface MensCrucibleConfigBackendDto {
@@ -218,8 +219,6 @@ interface SecretStatusLite {
   isPresent: boolean;
 }
 
-type CellStateKind = 'gated' | 'afk_running' | 'queued' | 'remote_ready';
-
 interface SpokeDefinition {
   id: string;
   label: string;
@@ -240,7 +239,6 @@ interface LadderRungRow {
   syncBadge: 'synced' | 'stale' | 'absent';
   syncLabel: string;
   floorGb: number;
-  cells: Record<string, { state: CellStateKind; detail: string; sub: string }>;
 }
 
 const INITIAL_SPOKES: SpokeDefinition[] = [
@@ -326,7 +324,7 @@ const INITIAL_SPOKES: SpokeDefinition[] = [
   },
 ];
 
-const INITIAL_LADDER: LadderRungRow[] = [
+const INITIAL_RUNGS: LadderRungRow[] = [
   {
     size: '0.6B',
     name: 'Qwen3-0.6B',
@@ -335,16 +333,6 @@ const INITIAL_LADDER: LadderRungRow[] = [
     syncBadge: 'stale',
     syncLabel: 'STALE SHA · UPDATE',
     floorGb: 1.8,
-    cells: {
-      vox_lang: { state: 'gated', detail: 'TRAINED + GATED', sub: '96% pass@1' },
-      rust_workspace: { state: 'gated', detail: 'TRAINED + GATED', sub: '94% pass@1' },
-      structured_shell: { state: 'gated', detail: 'TRAINED + GATED', sub: '96% pass@1' },
-      mcp_tool_chain: { state: 'gated', detail: 'TRAINED + GATED', sub: '95% pass@1' },
-      agent_harness: { state: 'gated', detail: 'TRAINED + GATED', sub: '92% pass@1' },
-      speech_to_code: { state: 'gated', detail: 'TRAINED + GATED', sub: '93% pass@1' },
-      populi_mesh: { state: 'gated', detail: 'TRAINED + GATED', sub: '91% pass@1' },
-      skill_creation: { state: 'remote_ready', detail: 'REMOTE MASTER', sub: 'READY' },
-    },
   },
   {
     size: '1.7B',
@@ -354,16 +342,6 @@ const INITIAL_LADDER: LadderRungRow[] = [
     syncBadge: 'absent',
     syncLabel: 'SNAPSHOT ABSENT',
     floorGb: 3.6,
-    cells: {
-      vox_lang: { state: 'gated', detail: 'TRAINED + GATED', sub: '96% pass@1' },
-      rust_workspace: { state: 'afk_running', detail: 'AFK IN PROGRESS', sub: 'Epoch 2/3' },
-      structured_shell: { state: 'afk_running', detail: 'AFK IN PROGRESS', sub: 'Epoch 2/3' },
-      mcp_tool_chain: { state: 'afk_running', detail: 'AFK IN PROGRESS', sub: 'Epoch 2/3' },
-      agent_harness: { state: 'afk_running', detail: 'AFK IN PROGRESS', sub: 'Epoch 2/3' },
-      speech_to_code: { state: 'afk_running', detail: 'AFK IN PROGRESS', sub: 'Epoch 2/3' },
-      populi_mesh: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #2' },
-      skill_creation: { state: 'remote_ready', detail: 'REMOTE MASTER', sub: 'READY' },
-    },
   },
   {
     size: '4B',
@@ -373,16 +351,6 @@ const INITIAL_LADDER: LadderRungRow[] = [
     syncBadge: 'absent',
     syncLabel: 'SNAPSHOT ABSENT',
     floorGb: 7.4,
-    cells: {
-      vox_lang: { state: 'gated', detail: 'TRAINED + GATED', sub: '96% pass@1' },
-      rust_workspace: { state: 'afk_running', detail: 'AFK IN PROGRESS', sub: 'Epoch 2/3' },
-      structured_shell: { state: 'afk_running', detail: 'AFK IN PROGRESS', sub: 'Epoch 2/3' },
-      mcp_tool_chain: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #2' },
-      agent_harness: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #3' },
-      speech_to_code: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #3' },
-      populi_mesh: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #4' },
-      skill_creation: { state: 'remote_ready', detail: 'REMOTE MASTER', sub: 'READY' },
-    },
   },
   {
     size: '8B',
@@ -392,16 +360,6 @@ const INITIAL_LADDER: LadderRungRow[] = [
     syncBadge: 'absent',
     syncLabel: 'SNAPSHOT ABSENT',
     floorGb: 11.8,
-    cells: {
-      vox_lang: { state: 'gated', detail: 'TRAINED + GATED', sub: '96% pass@1' },
-      rust_workspace: { state: 'afk_running', detail: 'AFK IN PROGRESS', sub: 'Epoch 2/3' },
-      structured_shell: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #2' },
-      mcp_tool_chain: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #2' },
-      agent_harness: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #3' },
-      speech_to_code: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #2' },
-      populi_mesh: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #4' },
-      skill_creation: { state: 'remote_ready', detail: 'REMOTE MASTER', sub: 'READY' },
-    },
   },
   {
     size: '14B',
@@ -411,16 +369,6 @@ const INITIAL_LADDER: LadderRungRow[] = [
     syncBadge: 'absent',
     syncLabel: 'SNAPSHOT ABSENT',
     floorGb: 21.2,
-    cells: {
-      vox_lang: { state: 'gated', detail: 'TRAINED + GATED', sub: '96% pass@1' },
-      rust_workspace: { state: 'afk_running', detail: 'AFK IN PROGRESS', sub: 'Epoch 2/3' },
-      structured_shell: { state: 'afk_running', detail: 'AFK IN PROGRESS', sub: 'Epoch 3/3' },
-      mcp_tool_chain: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #2' },
-      agent_harness: { state: 'afk_running', detail: 'AFK IN PROGRESS', sub: 'Epoch 3/3' },
-      speech_to_code: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #2' },
-      populi_mesh: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #3' },
-      skill_creation: { state: 'remote_ready', detail: 'REMOTE MASTER', sub: 'READY' },
-    },
   },
   {
     size: '32B',
@@ -430,16 +378,6 @@ const INITIAL_LADDER: LadderRungRow[] = [
     syncBadge: 'absent',
     syncLabel: 'SNAPSHOT ABSENT',
     floorGb: 46.0,
-    cells: {
-      vox_lang: { state: 'gated', detail: 'TRAINED + GATED', sub: '96% pass@1' },
-      rust_workspace: { state: 'afk_running', detail: 'AFK IN PROGRESS', sub: 'Epoch 2/3' },
-      structured_shell: { state: 'afk_running', detail: 'AFK IN PROGRESS', sub: 'Epoch 2/3' },
-      mcp_tool_chain: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #2' },
-      agent_harness: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #2' },
-      speech_to_code: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #2' },
-      populi_mesh: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'SERIES #4' },
-      skill_creation: { state: 'remote_ready', detail: 'REMOTE MASTER', sub: 'READY' },
-    },
   },
 ];
 
@@ -454,78 +392,6 @@ const TONE_CLASS: Record<'pass' | 'warn' | 'fail', string> = {
   warn: 'text-(--color-status-warn)',
   fail: 'text-(--color-status-fail)',
 };
-
-/**
- * Crisp SVG status glyph for each Rung × Spoke cell in Option A's matrix.
- */
-function MatrixCellGlyph({ state }: { state: CellStateKind }) {
-  if (state === 'gated') {
-    return (
-      <svg width="16" height="16" viewBox="0 0 24 24" className="mx-auto shrink-0 transition-transform duration-200 group-hover:scale-110" aria-hidden="true">
-        <path
-          d="M12 2L4 5.5v6.1c0 5.1 3.4 9.8 8 11.4 4.6-1.6 8-6.3 8-11.4V5.5L12 2z"
-          fill="rgba(121, 200, 186, 0.28)"
-          stroke="#79c8ba"
-          strokeWidth="1.8"
-        />
-        <path
-          d="M8.5 12.2l2.3 2.4 4.8-4.9"
-          fill="none"
-          stroke="#79c8ba"
-          strokeWidth="2.3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    );
-  }
-  if (state === 'afk_running') {
-    return (
-      <svg width="16" height="16" viewBox="0 0 24 24" className="mx-auto shrink-0 animate-spin" style={{ animationDuration: '6s' }} aria-hidden="true">
-        <circle
-          cx="12"
-          cy="12"
-          r="8"
-          fill="none"
-          stroke="rgba(212, 175, 55, 0.25)"
-          strokeWidth="2.2"
-          strokeDasharray="3 3"
-        />
-        <path
-          d="M12 4a8 8 0 1 1-6.9 4"
-          fill="none"
-          stroke="#d4af37"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-        />
-      </svg>
-    );
-  }
-  if (state === 'queued') {
-    return (
-      <svg width="14" height="14" viewBox="0 0 24 24" className="mx-auto shrink-0 transition-transform duration-200 group-hover:rotate-45" aria-hidden="true">
-        <polygon
-          points="12,3 21,12 12,21 3,12"
-          fill="rgba(212, 175, 55, 0.1)"
-          stroke="#d4af37"
-          strokeWidth="1.7"
-        />
-      </svg>
-    );
-  }
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" className="mx-auto shrink-0 transition-transform duration-200 group-hover:translate-y-0.5" aria-hidden="true">
-      <path
-        d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"
-        fill="none"
-        stroke="#d98b6a"
-        strokeWidth="2.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 /**
  * Tactile SVG Rotary Arc Gauge matching Option A's Right Inspector.
@@ -663,6 +529,7 @@ function MensRunReportsPanel({
           ariaLabel="MENS run reports and spoke scorecards"
           className="max-h-80 space-y-1.5 pr-1 font-mono text-[11px]"
         >
+          <GateBadge reports={reports} />
           {reports.gate_receipt ? (
             (() => {
               const tone = gateTone(reports.gate_receipt);
@@ -828,7 +695,9 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
   // Spokes (8 canonical + user-defined custom spokes)
   const [spokes, setSpokes] = useState<SpokeDefinition[]>(INITIAL_SPOKES);
   const [selectedSpokeId, setSelectedSpokeId] = useState<string>('vox_lang');
-  const [ladderRows, setLadderRows] = useState<LadderRungRow[]>(INITIAL_LADDER);
+  const [ladderRows, setLadderRows] = useState<LadderRungRow[]>(INITIAL_RUNGS);
+  // Bumped after a dispatched command resolves so the scorecard refetches from the backend.
+  const [scorecardReload, setScorecardReload] = useState(0);
   const [showAddSpokeModal, setShowAddSpokeModal] = useState<boolean>(false);
   const [showServeDrawer, setShowServeDrawer] = useState<boolean>(false);
   const [newSpokeDraft, setNewSpokeDraft] = useState<{
@@ -870,8 +739,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
   const [vramCapPct, setVramCapPct] = useState<number>(85);
   const [epochCaps, setEpochCaps] = useState<[number, number, number]>([3, 6, 10]);
 
-  // Matrix Filter & Kiln Topic Tree Inspector state
-  const [matrixFilter, setMatrixFilter] = useState<'all' | 'action_needed' | 'gated'>('all');
+  // Kiln Topic Tree Inspector state
   const [showKilnTreeDrawer, setShowKilnTreeDrawer] = useState<boolean>(false);
 
   // Lower Oscilloscope & AFK Series Queue state
@@ -1022,18 +890,6 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
     () => ladderRows.find((r) => r.size === selectedRung) ?? ladderRows[3]!,
     [ladderRows, selectedRung],
   );
-
-  const filteredLadderRows = useMemo(() => {
-    if (matrixFilter === 'action_needed') {
-      return ladderRows.filter((r) => r.syncBadge !== 'synced');
-    }
-    if (matrixFilter === 'gated') {
-      return ladderRows.filter((r) =>
-        Object.values(r.cells).some((c) => c.state === 'gated'),
-      );
-    }
-    return ladderRows;
-  }, [ladderRows, matrixFilter]);
 
   const vramMetrics = useMemo(() => {
     const baseNf4Gb = Number((selectedRungRow.floorGb * 0.46).toFixed(1));
@@ -1236,24 +1092,11 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
         path: ['mens', 'hub', 'download'],
         args: { __argv: ['--repo', `Qwen/Qwen3-${selectedRung}`, '--output-dir', `mens/runs/master_${selectedRung}`] },
       });
-      setLadderRows((prev) =>
-        prev.map((r) => ({
-          ...r,
-          syncBadge: 'synced',
-          syncLabel: 'MASTER SYNCED',
-          cells: Object.fromEntries(
-            Object.entries(r.cells).map(([k, v]) =>
-              v.state === 'remote_ready'
-                ? [k, { state: 'gated', detail: 'TRAINED + GATED', sub: '95% pass@1' }]
-                : [k, v],
-            ),
-          ),
-        })),
-      );
+      setScorecardReload((n) => n + 1);
       pushToast({
         tone: 'ok',
-        title: 'Synced local ladder from repo master',
-        body: `Updated stale SHA pins & remote master adapters for Qwen3-${selectedRung}`,
+        title: 'Master download dispatched',
+        body: `Requested the repo master snapshot for Qwen3-${selectedRung}; ladder status shows the result once it is read`,
         cause: 'backend-ok',
       });
     } catch (err) {
@@ -1321,23 +1164,6 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
   };
 
   const handleTrainSelectedCellNow = async () => {
-    setLadderRows((prev) =>
-      prev.map((r) =>
-        r.size === selectedRung
-          ? {
-              ...r,
-              cells: {
-                ...r.cells,
-                [activeSpoke.id]: {
-                  state: 'afk_running',
-                  detail: 'AFK IN PROGRESS',
-                  sub: 'Epoch 1/3',
-                },
-              },
-            }
-          : r,
-      ),
-    );
     try {
       await invokeCmd('execute_command', {
         path: ['mens', 'train'],
@@ -1356,6 +1182,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
           ],
         },
       });
+      setScorecardReload((n) => n + 1);
       pushToast({
         tone: 'ok',
         title: `Dispatched cell training: Qwen3-${selectedRung} × ${activeSpoke.id}`,
@@ -1373,23 +1200,6 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
   };
 
   const handleEvalSelectedCellGate = async () => {
-    setLadderRows((prev) =>
-      prev.map((r) =>
-        r.size === selectedRung
-          ? {
-              ...r,
-              cells: {
-                ...r.cells,
-                [activeSpoke.id]: {
-                  state: 'gated',
-                  detail: 'TRAINED + GATED',
-                  sub: '98% pass@1',
-                },
-              },
-            }
-          : r,
-      ),
-    );
     try {
       const cellRunDir = `mens/runs/${selectedRung}_${activeSpoke.id}`;
       await invokeCmd('execute_command', {
@@ -1404,10 +1214,11 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
           __argv: ['--run-dir', cellRunDir, '--five-spokes'],
         },
       }).catch(() => {});
+      setScorecardReload((n) => n + 1);
       pushToast({
         tone: 'ok',
-        title: `Oracle Gate Verified: Qwen3-${selectedRung} × ${activeSpoke.id}`,
-        body: `Passed ${activeSpoke.oracle} (substantive gates ≥ 2)`,
+        title: `Dispatched cell gate evaluation: Qwen3-${selectedRung} × ${activeSpoke.id}`,
+        body: 'The scorecard shows the verdict once a gate receipt exists',
         cause: 'backend-ok',
       });
     } catch (err) {
@@ -1467,29 +1278,11 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
           ],
         },
       });
-      setLadderRows((prev) =>
-        prev.map((r) =>
-          r.size === selectedRung
-            ? {
-                ...r,
-                syncBadge: 'synced',
-                syncLabel: 'MASTER SYNCED',
-                cells: {
-                  ...r.cells,
-                  [activeSpoke.id]: {
-                    state: 'gated',
-                    detail: 'TRAINED + GATED',
-                    sub: '96% pass@1',
-                  },
-                },
-              }
-            : r,
-        ),
-      );
+      setScorecardReload((n) => n + 1);
       pushToast({
         tone: 'ok',
-        title: `Rolled back to master revision ${selectedRungRow.sha}`,
-        body: `Restored Qwen3-${selectedRung} × ${activeSpoke.id} from pinned master`,
+        title: `Dispatched rollback download from master ${selectedRungRow.sha}`,
+        body: `Requested the pinned master snapshot for Qwen3-${selectedRung} × ${activeSpoke.id}`,
         cause: 'backend-ok',
       });
     } catch (err) {
@@ -1550,15 +1343,6 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
       isCustom: true,
     };
     setSpokes((prev) => [...prev, created]);
-    setLadderRows((prev) =>
-      prev.map((row) => ({
-        ...row,
-        cells: {
-          ...row.cells,
-          [cleanId]: { state: 'queued', detail: 'QUEUED IN AFK', sub: 'NEW SPOKE' },
-        },
-      })),
-    );
     void invokeCmd('mens_save_custom_spoke', {
       runDir: 'workspace',
       spoke: {
@@ -1574,7 +1358,7 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
     pushToast({
       tone: 'ok',
       title: 'Custom Spoke registered',
-      body: `${cleanId} (${created.method.toUpperCase()} · ${created.hubTag}) added to ladder matrix`,
+      body: `${cleanId} (${created.method.toUpperCase()} · ${created.hubTag}) added to the spoke list`,
       cause: 'backend-ok',
     });
   };
@@ -1888,11 +1672,11 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
 
       {/* =====================================================================
           2. MAIN 12-COLUMN WORKBENCH (OPTION A PROPORTIONS):
-             LEFT 8 COLS = QWEN3 MODEL SIZE LADDER × 8 SPOKES VERSION & GATE MATRIX
+             LEFT 8 COLS = TRAINING CELLS: ACTIVE SPOKE + SPOKE × SIZE SCORECARD
              RIGHT 4 COLS = INSPECTOR (PRESETS + 4 ROTARY DIALS + VRAM + STAIRCASE + CELL ACTIONS + SERVE)
          ===================================================================== */}
       <div className="grid grid-cols-1 @3xl/surface:grid-cols-12 gap-2 items-stretch">
-        {/* LEFT 8 COLS: QWEN3 MODEL SIZE LADDER × SPOKES MATRIX */}
+        {/* LEFT 8 COLS: TRAINING CELLS (SCORECARD FROM THE BACKEND) */}
         <Glass size="sm" className="relative min-w-0 @3xl/surface:col-span-7 @5xl/surface:col-span-8 p-2.5 flex flex-col justify-between border-brass/40">
           <span className="pointer-events-none absolute top-0 left-0 h-3 w-3 rounded-tl-xl border-t-2 border-l-2 border-brass/80" />
           <span className="pointer-events-none absolute top-0 right-0 h-3 w-3 rounded-tr-xl border-t-2 border-r-2 border-brass/80" />
@@ -1902,26 +1686,15 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
             <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-border-subtle">
               <div className="flex items-baseline gap-2 min-w-0 overflow-hidden">
                 <h2 className="font-display text-xs font-semibold tracking-wider uppercase text-text-primary whitespace-nowrap">
-                  Qwen3 Ladder × {spokes.length} Spokes
+                  Training · {spokes.length} Spokes
                 </h2>
                 <span className="hidden @5xl/surface:inline font-serif italic text-[11px] text-text-secondary truncate">
                   {activeSpoke.oracle}
                 </span>
               </div>
 
-              {/* Clustered Matrix Filter + Kiln Tree & Spoke Builder Triggers */}
+              {/* Clustered Kiln Tree & Spoke Builder Triggers */}
               <div className="flex flex-wrap items-center gap-1.5">
-                <Segment
-                  size="xs"
-                  value={matrixFilter}
-                  onChange={(id) => setMatrixFilter(id as 'all' | 'action_needed' | 'gated')}
-                  options={[
-                    { id: 'all', label: 'All (6)', hint: 'Show all 6 Qwen3 ladder rungs' },
-                    { id: 'action_needed', label: 'Stale', hint: 'Filter rungs needing sync or training' },
-                    { id: 'gated', label: 'Gated', hint: 'Filter rungs with gated spokes' },
-                  ]}
-                />
-
                 <div className="inline-flex items-center rounded-md border border-border-subtle bg-black/35 p-0.5 gap-1">
                   <button
                     type="button"
@@ -2071,130 +1844,33 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
                     onClick={handleAddCustomSpoke}
                     className="rounded-md border border-brass/50 bg-brass/20 px-2.5 py-0.5 font-display text-[11px] font-medium text-brass hover:bg-brass/30"
                   >
-                    + Add Spoke to Matrix
+                    + Add Spoke
                   </button>
                 </div>
               </div>
             )}
 
-            {/* Focusable Matrix Table Scroll Region */}
-            <BentoScrollRegion ariaLabel="MENS ladder and spoke gate matrix" className="mt-1">
-              <table className="w-full min-w-[36rem] table-fixed border-collapse text-left font-mono text-[11px]">
-                <thead>
-                  <tr className="border-b border-border-subtle text-text-secondary">
-                    <th className="w-[168px] py-1 pr-1.5 font-display text-[11px] tracking-wider uppercase text-text-muted">
-                      Rung · SHA Pin
-                    </th>
-                    {spokes.map((sp) => (
-                      <th
-                        key={sp.id}
-                        title={`${sp.label} — ${sp.oracle}`}
-                        className={`border-l border-border-subtle/35 px-0.5 py-1 text-center font-mono text-[11px] tracking-tighter truncate cursor-pointer transition ${
-                          selectedSpokeId === sp.id
-                            ? 'text-brass font-semibold underline decoration-brass/60'
-                            : 'text-text-secondary hover:text-text-primary'
-                        }`}
-                        onClick={() => setSelectedSpokeId(sp.id)}
-                      >
-                        {sp.shortLabel}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-subtle/50">
-                  {filteredLadderRows.map((row) => {
-                    const isSelectedRung = selectedRung === row.size;
-                    return (
-                      <tr
-                        key={row.size}
-                        className={`transition ${
-                          isSelectedRung ? 'bg-brass/8' : 'hover:bg-overlay-subtle/40'
-                        }`}
-                      >
-                        {/* Rung Identity & Version Provenance Cell */}
-                        <td
-                          className="py-1 pr-1.5 align-middle cursor-pointer overflow-hidden"
-                          onClick={() => {
-                            setSelectedRung(row.size);
-                            void invokeCmd('set_active_model', {
-                              modelId: `Qwen/Qwen3-${row.size}`,
-                            }).catch(() => {});
-                          }}
-                        >
-                          <div className="flex items-center justify-between gap-1">
-                            <div className="min-w-0 shrink-0">
-                              <div className="font-sans text-[11.5px] font-semibold text-text-primary leading-tight whitespace-nowrap">
-                                {row.name}
-                              </div>
-                              <div className="font-mono text-[11px] text-text-muted leading-tight whitespace-nowrap">
-                                {row.sha}
-                              </div>
-                            </div>
-                            <div className="flex flex-col items-end gap-0.5 shrink-0">
-                              <span className="rounded-md border border-(--color-status-pass)/40 bg-(--color-status-pass)/12 px-1 py-0 text-[11px] leading-tight text-(--color-status-pass) whitespace-nowrap">
-                                {row.versionBadge}
-                              </span>
-                              <span
-                                className={`rounded-md border px-1 py-0 text-[11px] leading-tight whitespace-nowrap ${
-                                  row.syncBadge === 'synced'
-                                    ? 'border-(--color-status-pass)/30 bg-(--color-status-pass)/10 text-(--color-status-pass)'
-                                    : row.syncBadge === 'stale'
-                                      ? 'border-(--color-status-warn)/40 bg-(--color-status-warn)/12 text-(--color-status-warn)'
-                                      : 'border-(--color-status-fail)/35 bg-(--color-status-fail)/10 text-(--color-status-fail)'
-                                }`}
-                              >
-                                {row.syncLabel}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-text-secondary">
+              <span>Active spoke</span>
+              <VoxSelect
+                data-testid="mens-active-spoke-select"
+                aria-label="Active spoke"
+                size="xs"
+                value={selectedSpokeId}
+                onValueChange={setSelectedSpokeId}
+                options={spokes.map((sp) => ({
+                  value: sp.id,
+                  label: sp.shortLabel,
+                }))}
+                className="w-auto border-border-subtle bg-bg-elevated font-mono text-text-primary"
+              />
+              <span className="font-mono text-text-muted">
+                Qwen3-{selectedRung} {selectedRungRow.sha}
+              </span>
+            </div>
 
-                        {/* Spoke Cells */}
-                        {spokes.map((sp) => {
-                          const cell = row.cells[sp.id] ?? {
-                            state: 'queued' as const,
-                            detail: 'QUEUED IN AFK',
-                            sub: 'SERIES',
-                          };
-                          const isSelectedCell =
-                            isSelectedRung && selectedSpokeId === sp.id;
-                          return (
-                            <td
-                              key={sp.id}
-                              title={`${row.name} × ${sp.id}: ${cell.detail} (${cell.sub})`}
-                              onClick={() => {
-                                setSelectedRung(row.size);
-                                setSelectedSpokeId(sp.id);
-                              }}
-                              className={`group border-l border-border-subtle/35 px-0.5 py-1 text-center align-middle cursor-pointer transition ${
-                                isSelectedCell
-                                  ? 'ring-1 ring-inset ring-brass/80 bg-brass/14'
-                                  : 'hover:bg-overlay-subtle'
-                              }`}
-                            >
-                              <MatrixCellGlyph state={cell.state} />
-                              <div
-                                className={`mt-0.5 text-[11px] tracking-tighter font-semibold leading-none whitespace-nowrap overflow-hidden ${
-                                  cell.state === 'gated'
-                                    ? 'text-(--color-status-pass)'
-                                    : cell.state === 'remote_ready'
-                                      ? 'text-(--color-status-warn)'
-                                      : 'text-brass'
-                                }`}
-                              >
-                                {cell.detail}
-                              </div>
-                              <div className="text-[11px] tracking-tighter text-text-muted leading-none mt-0.5 whitespace-nowrap overflow-hidden">
-                                {cell.sub}
-                              </div>
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <BentoScrollRegion ariaLabel="Spoke × size scorecard region" className="mt-1">
+              <CellScorecard reloadToken={scorecardReload} />
             </BentoScrollRegion>
           </div>
         </Glass>

@@ -31,7 +31,7 @@ Purged all untracked scratch/salvage/CWD-polluted artifacts, fixed `vox-ml-cli`'
 ## Key Changes
 
 1. **Root, Salvage & CWD Clutter Purge (`HYGIENE-ROOT-01`):**
-   - Removed `/Users/brbrainerd/dev/vox/file`, `test_syntax.vox`, `scratch_extract.vox`, `fix-harness-report.md`, `.remediation-notes/`, literal `~/` directory at repo root, `.vox/salvage/vox-mens-compare/`, and `crates/vox-ml-cli/mens/`.
+   - Removed `file`, `test_syntax.vox`, `scratch_extract.vox`, `fix-harness-report.md`, `.remediation-notes/`, literal `~/` directory at repo root, `.vox/salvage/vox-mens-compare/`, and `crates/vox-ml-cli/mens/`.
    - Added `.vox/salvage/` and `.remediation-notes/` to `.voxignore` (and `.remediation-notes/` to `.gitignore`) and synchronized `.cursorignore`, `.aiignore`, and `.aiexclude` via `vox ci sync-ignore-files`.
 2. **`vox-ml-cli` Workspace-Anchored Path Resolution (`HYGIENE-ROOT-02`):**
    - Added `PipelineDataPaths::resolve` in `crates/vox-ml-cli/src/commands/mens/pipeline.rs` so all generated/mix outputs (`synthetic.jsonl`, `research-lane-sft.jsonl`, `mix_sources/*`) anchor to `data_dir` (and relative `data_dir`/`output_dir` normalize to workspace root rather than sub-crate CWD).

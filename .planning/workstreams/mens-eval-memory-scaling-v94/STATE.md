@@ -2,7 +2,7 @@
 gsd_state_version: "1.0"
 milestone: v9.4
 current_phase_name: "High-Capacity `Qwen3.8-27B` Recipe (`r64` rsLoRA, Chunked `lm_head`, `seq 2048` & Verified Distillation)"
-status: human_needed
+status: archived
 last_updated: "2026-11-20T09:40:00Z"
 last_activity: "2026-11-20T09:40:00Z — Phase 550 CAP-27B-01..03 landed (CAP-27B-04 deferred post-PID 34157; Phases 551–552 halted per A3)."
 state_head: 19d94c2ee23c35284d344cd9ff48318b4d4319f5
@@ -26,7 +26,7 @@ Live Metal eval `PID 34157` (`./target/release/vox-ml-cli mens eval-reasoning-co
 ```text
 cargo build --release -p vox-ml-cli --features gpu,execution-api
 cargo build --release -p vox-plugin-mens-candle-metal
-VOX_PLUGINS_DIR=/Users/brbrainerd/dev/vox/target/v94_canary_plugins ./target/release/vox-ml-cli mens train --model Qwen/Qwen3.8-27B --device metal --backend qlora --tokenizer hf --data-dir target/v94_canary_data --fast-corpus --output-dir mens/runs/qwen3.8-27b-v94-r64 --rank 64 --alpha 8 --use-rslora --seq-len 2048 --batch-size 1 --grad-accum 8 --epochs 2 --lr 2.0e-5 --warmup 25 --seed 42 --min-rating 3 --gradient-checkpointing --sequence-packing --token-normalized-grad-accum --vram-limit-fraction 0.92 --no-auto-heal --no-hf-sync --force-restart --license-class apache-2.0
+VOX_PLUGINS_DIR=target/v94_canary_plugins ./target/release/vox-ml-cli mens train --model Qwen/Qwen3.8-27B --device metal --backend qlora --tokenizer hf --data-dir target/v94_canary_data --fast-corpus --output-dir mens/runs/qwen3.8-27b-v94-r64 --rank 64 --alpha 8 --use-rslora --seq-len 2048 --batch-size 1 --grad-accum 8 --epochs 2 --lr 2.0e-5 --warmup 25 --seed 42 --min-rating 3 --gradient-checkpointing --sequence-packing --token-normalized-grad-accum --vram-limit-fraction 0.92 --no-auto-heal --no-hf-sync --force-restart --license-class apache-2.0
 ```
 
 ## Accumulated Context
@@ -43,3 +43,6 @@ VOX_PLUGINS_DIR=/Users/brbrainerd/dev/vox/target/v94_canary_plugins ./target/rel
 - Phase 550 edited: replaced Qwen3-32B dense check with High-Capacity Qwen3.8-27B recipe (r64 rsLoRA, chunked lm_head, seq 2048, verified distillation)
 - Phase 551 added: Combined Execution + Think Corpus & Full-Ladder (`0.8B`–`9B`) `heldout_bench_v2` Upgrade (`LADDER-V2-01..04`)
 - Phase 552 added: HF & GitHub Release Versioning, Model Lifecycle & Cross-Surface Sync (`VER-REL-01..04`)
+
+## Superseded Closure
+This workstream was superseded and its scope delivered by v9.6 (mens-corpus-intelligence-balance-v96).

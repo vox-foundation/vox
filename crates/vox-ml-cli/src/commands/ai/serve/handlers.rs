@@ -1,6 +1,8 @@
 //! Axum HTTP handlers for the inference API.
 
 #[cfg(feature = "execution-api")]
+use super::metrics::ServeMetrics;
+#[cfg(feature = "execution-api")]
 use super::prompt::{prompt_for_output_mode, validate_structured_output_with_reason};
 #[cfg(feature = "execution-api")]
 use super::schema::{
@@ -14,7 +16,14 @@ use super::worker::InferenceRequest;
 #[cfg(feature = "execution-api")]
 use crate::commands::ai::model_id::mismatched_model_error;
 #[cfg(feature = "execution-api")]
-use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
+use axum::{
+    Json,
+    extract::{ConnectInfo, State},
+    http::{Extensions, HeaderMap, StatusCode},
+    response::IntoResponse,
+};
+#[cfg(feature = "execution-api")]
+use std::net::SocketAddr;
 #[cfg(feature = "execution-api")]
 use std::sync::Arc;
 #[cfg(feature = "execution-api")]
@@ -50,10 +59,37 @@ pub fn resolve_hub_embedder(workspace_root: Option<&std::path::Path>) -> String 
 #[cfg(feature = "execution-api")]
 #[derive(Clone)]
 pub struct AppState {
-    pub tx: std::sync::mpsc::SyncSender<InferenceRequest>,
+    pub tx: std::sync::Arc<std::sync::Mutex<Option<std::sync::mpsc::SyncSender<InferenceRequest>>>>,
     pub model_name: Arc<str>,
     pub embedder_model: Arc<str>,
     pub ready: Arc<std::sync::atomic::AtomicBool>,
+    pub shutdown_notify: Arc<tokio::sync::Notify>,
+    pub metrics: Arc<ServeMetrics>,
+}
+
+/// Hand a request to the worker thread. `false` when the worker is gone.
+#[cfg(feature = "execution-api")]
+pub(super) async fn submit(state: &AppState, ir: InferenceRequest) -> bool {
+    let tx = state.tx.clone();
+    tokio::task::spawn_blocking(move || {
+        let guard = tx.lock().ok()?;
+        guard.as_ref()?.send(ir).ok()
+    })
+    .await
+    .unwrap_or(None)
+    .is_some()
+}
+
+/// `GET /metrics`: Prometheus text exposition of [`ServeMetrics`].
+#[cfg(feature = "execution-api")]
+pub async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
+    (
+        [(
+            axum::http::header::CONTENT_TYPE,
+            "text/plain; version=0.0.4; charset=utf-8",
+        )],
+        state.metrics.render(&state.model_name),
+    )
 }
 
 #[cfg(feature = "execution-api")]
@@ -96,6 +132,76 @@ pub async fn list_models(State(state): State<AppState>) -> impl IntoResponse {
             "owned_by": "vox-ml-cli"
         }]
     }))
+}
+
+/// Loopback check for incoming peer address or host header.
+#[cfg(feature = "execution-api")]
+pub fn is_loopback_addr(addr: &SocketAddr) -> bool {
+    let ip = addr.ip();
+    match ip {
+        std::net::IpAddr::V4(v4) => v4.is_loopback(),
+        std::net::IpAddr::V6(v6) => {
+            if v6.is_loopback() {
+                return true;
+            }
+            if let Some(v4_mapped) = v6.to_ipv4_mapped() {
+                return v4_mapped.is_loopback();
+            }
+            false
+        }
+    }
+}
+
+/// Loopback check for host headers (fallback when ConnectInfo is not present in tests/proxies).
+#[cfg(feature = "execution-api")]
+pub fn is_loopback_host_header(headers: &HeaderMap) -> bool {
+    if let Some(host) = headers.get("host").and_then(|h| h.to_str().ok()) {
+        let host_part = host.split(':').next().unwrap_or(host).trim();
+        return host_part == "127.0.0.1"
+            || host_part == "localhost"
+            || host_part == "::1"
+            || host_part == "[::1]";
+    }
+    false
+}
+
+/// Graceful shutdown endpoint (`POST /v1/admin/shutdown`, LIFE-03).
+/// Loops back only, drops the worker `mpsc` sender so inference handles tear down cleanly,
+/// and notifies the Axum server's `with_graceful_shutdown`.
+#[cfg(feature = "execution-api")]
+pub async fn admin_shutdown(
+    State(state): State<AppState>,
+    extensions: Extensions,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    let allowed = match extensions.get::<ConnectInfo<SocketAddr>>() {
+        Some(ConnectInfo(peer)) => is_loopback_addr(peer),
+        None => is_loopback_host_header(&headers),
+    };
+    if !allowed {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "error": "forbidden",
+                "message": "shutdown endpoint is restricted to loopback callers"
+            })),
+        );
+    }
+
+    // Drop the worker sender cleanly so the worker thread drops the model handle
+    if let Ok(mut guard) = state.tx.lock() {
+        let _ = guard.take();
+    }
+    // Trigger server graceful shutdown notify
+    state.shutdown_notify.notify_waiters();
+
+    (
+        StatusCode::OK,
+        Json(serde_json::json!({
+            "status": "shutting_down",
+            "message": "graceful shutdown initiated"
+        })),
+    )
 }
 
 #[cfg(feature = "execution-api")]
@@ -141,6 +247,7 @@ pub async fn do_generate(
             }
         },
     };
+    let _request = state.metrics.begin_request(false);
     let output_mode = req.output_mode.as_deref().and_then(parse_output_mode_label);
     let max_retries = req.max_retries.max(1);
     let schema = req.schema.as_ref();
@@ -182,12 +289,10 @@ pub async fn do_generate(
             system_prompt: req.system_prompt.clone(),
             lane,
             reply: reply_tx,
+            tokens: None,
         };
-        let tx = state.tx.clone();
-        let send_ok = tokio::task::spawn_blocking(move || tx.send(ir).is_ok())
-            .await
-            .unwrap_or(false);
-        if !send_ok {
+        if !submit(&state, ir).await {
+            state.metrics.record_failure();
             return (
                 StatusCode::SERVICE_UNAVAILABLE,
                 Json(GenerateResponse {
@@ -203,11 +308,23 @@ pub async fn do_generate(
                 }),
             );
         }
-        let text = reply_rx
+        let (text, tokens) = match reply_rx
             .await
             .unwrap_or_else(|_| Err("Worker dropped".into()))
-            .unwrap_or_else(|e| format!("[error: {e}]"));
-        let tokens = text.split_whitespace().count();
+        {
+            Ok(g) => {
+                state.metrics.record_generation(&g);
+                let tokens = g
+                    .stat_u64("completion_tokens")
+                    .map(|n| n as usize)
+                    .unwrap_or_else(|| g.text.split_whitespace().count());
+                (g.text, tokens)
+            }
+            Err(e) => {
+                state.metrics.record_failure();
+                (format!("[error: {e}]"), 0)
+            }
+        };
         total_tokens += tokens;
         last_text = text.clone();
 
@@ -369,9 +486,21 @@ pub async fn do_chat_completions(
         },
     };
     let has_tools = req.tools.as_ref().is_some_and(|t| !t.is_empty());
-    let prompt = flatten_chat_messages(&req.messages, req.tools.as_deref(), lane);
+    let generate_req = chat_generate_request(&req, lane);
 
-    let generate_req = GenerateRequest {
+    let (status, Json(gen_resp)) = do_generate(State(state), Json(generate_req)).await;
+    chat_response_from_generate(&req, status, gen_resp, has_tools)
+}
+
+/// The `GenerateRequest` a chat request runs as (prompt flattened from `messages[]`).
+#[cfg(feature = "execution-api")]
+pub(super) fn chat_generate_request(
+    req: &ChatCompletionRequest,
+    lane: vox_eval::qwen_reasoning::Lane,
+) -> GenerateRequest {
+    let has_tools = req.tools.as_ref().is_some_and(|t| !t.is_empty());
+    let prompt = flatten_chat_messages(&req.messages, req.tools.as_deref(), lane);
+    GenerateRequest {
         prompt,
         max_tokens: req.max_tokens.unwrap_or(256),
         temperature: req.temperature.unwrap_or(0.7),
@@ -386,12 +515,18 @@ pub async fn do_chat_completions(
         // own yet (messages[] already carries a "system" role entry, flattened
         // into the prompt above) — no per-request override to thread here.
         system_prompt: None,
-        // do_generate re-parses this; it is always Ok here (validated above).
+        // do_generate re-parses this; callers validate it first.
         lane: req.lane.clone(),
-    };
+    }
+}
 
-    let (status, Json(gen_resp)) = do_generate(State(state), Json(generate_req)).await;
-
+#[cfg(feature = "execution-api")]
+fn chat_response_from_generate(
+    req: &ChatCompletionRequest,
+    status: StatusCode,
+    gen_resp: GenerateResponse,
+    has_tools: bool,
+) -> (StatusCode, Json<ChatCompletionResponse>) {
     // Only trust a tool-call candidate when do_generate's own schema check
     // passed (guaranteeing `{"name": <string>, "arguments": <object>}`) AND
     // the name matches a tool this request actually offered — an arbitrary
@@ -617,7 +752,7 @@ mod semcov_wave2_tests {
 #[cfg(test)]
 mod chat_completions_tests {
     use super::*;
-    use crate::commands::ai::serve::worker::InferenceRequest;
+    use crate::commands::ai::serve::worker::{Generation, InferenceRequest};
 
     #[test]
     fn tool_def_name_accepts_openai_and_flat_shapes() {
@@ -761,14 +896,16 @@ mod chat_completions_tests {
         let (tx, rx) = std::sync::mpsc::sync_channel::<InferenceRequest>(8);
         std::thread::spawn(move || {
             while let Ok(req) = rx.recv() {
-                let _ = req.reply.send(Ok(reply.to_string()));
+                let _ = req.reply.send(Ok(Generation::from_text(reply)));
             }
         });
         AppState {
-            tx,
+            tx: std::sync::Arc::new(std::sync::Mutex::new(Some(tx))),
             model_name: std::sync::Arc::from("test-model"),
             embedder_model: std::sync::Arc::from(DEFAULT_HUB_EMBEDDER),
             ready: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)),
+            shutdown_notify: std::sync::Arc::new(tokio::sync::Notify::new()),
+            metrics: Default::default(),
         }
     }
 
@@ -788,14 +925,16 @@ mod chat_completions_tests {
                 let (dummy, _) = tokio::sync::oneshot::channel();
                 let reply_tx = std::mem::replace(&mut req.reply, dummy);
                 sink.lock().unwrap().push(req);
-                let _ = reply_tx.send(Ok(reply.to_string()));
+                let _ = reply_tx.send(Ok(Generation::from_text(reply)));
             }
         });
         let state = AppState {
-            tx,
+            tx: std::sync::Arc::new(std::sync::Mutex::new(Some(tx))),
             model_name: std::sync::Arc::from("test-model"),
             embedder_model: std::sync::Arc::from(DEFAULT_HUB_EMBEDDER),
             ready: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)),
+            shutdown_notify: std::sync::Arc::new(tokio::sync::Notify::new()),
+            metrics: Default::default(),
         };
         (state, captured)
     }
@@ -905,6 +1044,7 @@ mod chat_completions_tests {
                 "function": {"name": "get_weather", "description": "looks up the weather"}
             })]),
             lane: None,
+            stream: false,
         };
         let (status, Json(resp)) = do_chat_completions(State(state), Json(req)).await;
         assert_eq!(status, StatusCode::OK);
@@ -942,6 +1082,7 @@ mod chat_completions_tests {
                 "function": {"name": "get_weather"}
             })]),
             lane: None,
+            stream: false,
         };
         let (_status, Json(resp)) = do_chat_completions(State(state), Json(req)).await;
         let message = &resp.choices[0].message;
@@ -966,6 +1107,7 @@ mod chat_completions_tests {
             top_p: None,
             tools: None,
             lane: lane.map(str::to_string),
+            stream: false,
         }
     }
 
@@ -1045,6 +1187,7 @@ mod chat_completions_tests {
             top_p: None,
             tools: None,
             lane: None,
+            stream: false,
         };
         let (status, Json(resp)) = do_chat_completions(State(state), Json(req)).await;
         assert_eq!(status, StatusCode::OK);
@@ -1120,5 +1263,114 @@ mod chat_completions_tests {
         let (status, Json(resp)) = do_embeddings(State(state), Json(req)).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert!(resp.data.is_empty());
+    }
+
+    #[tokio::test]
+    async fn admin_shutdown_loopback_initiates_shutdown_and_drops_worker() {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<InferenceRequest>(8);
+        let shutdown_notify = std::sync::Arc::new(tokio::sync::Notify::new());
+        let state = AppState {
+            tx: std::sync::Arc::new(std::sync::Mutex::new(Some(tx))),
+            model_name: std::sync::Arc::from("test-model"),
+            embedder_model: std::sync::Arc::from(DEFAULT_HUB_EMBEDDER),
+            ready: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)),
+            shutdown_notify: shutdown_notify.clone(),
+            metrics: Default::default(),
+        };
+
+        let worker_join = std::thread::spawn(move || {
+            // Worker thread exits when sender is dropped and channel hangs up
+            while let Ok(req) = rx.recv() {
+                let _ = req.reply.send(Ok(Generation::from_text("ok")));
+            }
+            "worker_clean_exit"
+        });
+
+        let peer: SocketAddr = "127.0.0.1:54321".parse().unwrap();
+        let notified = shutdown_notify.notified();
+        tokio::pin!(notified);
+
+        let mut ext = Extensions::new();
+        ext.insert(ConnectInfo(peer));
+
+        let resp = admin_shutdown(State(state.clone()), ext, HeaderMap::new())
+            .await
+            .into_response();
+
+        assert_eq!(resp.status(), StatusCode::OK);
+        // Shutdown notification must have been received
+        tokio::time::timeout(std::time::Duration::from_millis(500), notified)
+            .await
+            .expect("shutdown notification received");
+
+        // Worker thread should finish cleanly because sender was dropped
+        let worker_res = worker_join.join().expect("thread join");
+        assert_eq!(worker_res, "worker_clean_exit");
+    }
+
+    #[tokio::test]
+    async fn admin_shutdown_rejects_non_loopback() {
+        let state = fake_app_state("unused");
+        let peer: SocketAddr = "192.168.1.100:54321".parse().unwrap();
+        let mut ext = Extensions::new();
+        ext.insert(ConnectInfo(peer));
+        let resp = admin_shutdown(State(state), ext, HeaderMap::new())
+            .await
+            .into_response();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn admin_shutdown_over_live_axum_serve_exits_gracefully() {
+        use axum::{Router, routing::post};
+
+        let (tx, rx) = std::sync::mpsc::sync_channel::<InferenceRequest>(8);
+        let shutdown_notify = std::sync::Arc::new(tokio::sync::Notify::new());
+        let state = AppState {
+            tx: std::sync::Arc::new(std::sync::Mutex::new(Some(tx))),
+            model_name: std::sync::Arc::from("test-model"),
+            embedder_model: std::sync::Arc::from(DEFAULT_HUB_EMBEDDER),
+            ready: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)),
+            shutdown_notify: shutdown_notify.clone(),
+            metrics: Default::default(),
+        };
+
+        let app = Router::new()
+            .route("/v1/admin/shutdown", post(admin_shutdown))
+            .with_state(state);
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind loopback");
+        let addr = listener.local_addr().expect("local addr");
+
+        let server_task = tokio::spawn(async move {
+            axum::serve(
+                listener,
+                app.into_make_service_with_connect_info::<SocketAddr>(),
+            )
+            .with_graceful_shutdown(async move {
+                shutdown_notify.notified().await;
+            })
+            .await
+        });
+
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .expect("client");
+        let resp = client
+            .post(format!("http://{addr}/v1/admin/shutdown"))
+            .send()
+            .await
+            .expect("POST /v1/admin/shutdown");
+        assert_eq!(resp.status(), reqwest::StatusCode::OK);
+
+        let serve_res = tokio::time::timeout(std::time::Duration::from_secs(2), server_task)
+            .await
+            .expect("server exits promptly")
+            .expect("join server");
+        assert!(serve_res.is_ok());
+        assert!(rx.recv().is_err(), "worker channel sender dropped cleanly");
     }
 }

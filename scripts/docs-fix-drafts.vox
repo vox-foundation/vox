@@ -3,7 +3,7 @@
 //
 // Guarded OpenWiki Self-Healing Documentation Draft-PR Runner (`OPENWIKI-BOT-01..04`).
 //
-// Evaluates the Golden Drift Benchmark (`golden-drift-eval-set.v1.json`) and
+// Evaluates the Golden Drift Benchmark v2 (`golden-drift-eval-set.v2.json`) and
 // validates that the self-healing bot metrics ledger (`bot-metrics.v1.json`)
 // meets promotion thresholds (`precision >= 80%`, `false_positive_rate <= 10%`,
 // `open_draft_branches <= 3`) before staging any human-reviewed draft PRs.

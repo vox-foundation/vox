@@ -1,0 +1,12 @@
+supervised_ratio:
+  min_pct: 10.0
+  block: true
+
+suites:
+  rust_bench:
+    report_file: suite_report.rust_bench.json
+    min_problem_count: 80
+    min_pass_rate: 0.1625
+    max_mcnemar_p: 0.05
+    block: true
+    require_report: true

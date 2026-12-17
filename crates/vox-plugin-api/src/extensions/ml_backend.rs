@@ -13,9 +13,18 @@
 //! shows up as a hot-path cost in profiles, switch to a bincode-encoded
 //! `RVec<u8>` in a future trait revision.
 
-use abi_stable::{StableAbi, sabi_trait, std_types::*};
+use abi_stable::{RMut, StableAbi, sabi_trait, std_types::*};
 
-pub const ML_BACKEND_REVISION: u32 = 4;
+pub const ML_BACKEND_REVISION: u32 = 5;
+
+/// Receives decoded text pieces from [`MlBackend::run_inference_streaming`] as they are
+/// sampled. Concatenating every piece yields the final `generated_text`.
+#[sabi_trait]
+pub trait TokenSink {
+    /// Take one decoded piece. Return `false` to stop generation (e.g. the client went
+    /// away); the backend then ends with stop reason `cancelled`.
+    fn on_token(&mut self, piece: RStr<'_>) -> bool;
+}
 
 /// Opaque handle to a backend-owned model. The host never inspects the
 /// contents — it only passes it back to the same backend across calls.
@@ -84,4 +93,18 @@ pub trait MlBackend: Send + Sync {
         adapter_path: RStr<'_>,
         dest_path: RStr<'_>,
     ) -> RResult<(), RBoxError>;
+
+    /// [`Self::run_inference`], handing each decoded piece to `sink` as it is sampled.
+    /// Returns the same JSON as `run_inference`. The default emits nothing and defers to
+    /// `run_inference`, so the host must send the final `generated_text` itself when the
+    /// sink saw no pieces.
+    fn run_inference_streaming(
+        &self,
+        model: &MlModelHandle,
+        prompt_json: RStr<'_>,
+        sink: TokenSink_TO<'_, RMut<'_, ()>>,
+    ) -> RResult<RString, RBoxError> {
+        let _ = sink;
+        self.run_inference(model, prompt_json)
+    }
 }

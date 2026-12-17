@@ -175,6 +175,7 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | `publish_dry_run` | — |
 | `readme_assets` | — |
 | `release_draft_guard` | — |
+| `release_manifest` | — |
 | `required_context_guard` | — |
 | `retirement_audit` | — |
 | `row_serde_lint` | — |

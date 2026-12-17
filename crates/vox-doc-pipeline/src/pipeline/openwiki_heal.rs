@@ -18,8 +18,8 @@ use crate::pipeline::doctest::check_doctests;
 use crate::pipeline::facets::{FacetCtx, facet_issues, facet_lint_rel_path};
 use crate::pipeline::lint::lint_file;
 use crate::pipeline::openwiki_polyglot::{
-    extract_polyglot_wiki_snapshot, openwiki_build, openwiki_diff, openwiki_pages_dir,
-    openwiki_pages_rel,
+    PolyglotWikiSnapshot, extract_openwiki_auto_regions, extract_polyglot_wiki_snapshot,
+    openwiki_build, openwiki_diff, openwiki_pages_dir, openwiki_pages_rel,
 };
 use crate::pipeline::{fence_issues, is_hard_lint_error};
 
@@ -82,6 +82,15 @@ pub fn resolve_blast_radius(
     repo_root: &Path,
     changed_paths_or_symbols: &[String],
 ) -> BlastRadiusReport {
+    let snapshot = extract_polyglot_wiki_snapshot(repo_root);
+    resolve_blast_radius_with_snapshot(repo_root, changed_paths_or_symbols, &snapshot)
+}
+
+fn resolve_blast_radius_with_snapshot(
+    repo_root: &Path,
+    changed_paths_or_symbols: &[String],
+    snapshot: &PolyglotWikiSnapshot,
+) -> BlastRadiusReport {
     let mut changed_inputs: Vec<String> = changed_paths_or_symbols
         .iter()
         .map(|s| s.trim().replace('\\', "/"))
@@ -124,8 +133,6 @@ pub fn resolve_blast_radius(
     }
     changed_inputs.sort();
     changed_inputs.dedup();
-
-    let snapshot = extract_polyglot_wiki_snapshot(repo_root);
     let mut active_symbols: BTreeSet<String> = BTreeSet::new();
     for item in snapshot
         .interfaces
@@ -263,14 +270,9 @@ fn classify_source_to_wiki_layer(rel_path: &str) -> &'static str {
     }
 }
 
-/// Repair shifted `#L<start>-L<end>` or `:L<start>-L<end>` source references in `markdown` by
-/// matching adjacent symbol identifiers against the live polyglot symbol index (`WIKI-03`).
-pub fn repair_shifted_line_anchors_in_markdown(
-    repo_root: &Path,
-    doc_rel_path: &str,
-    markdown: &str,
-) -> (String, usize) {
-    let snapshot = extract_polyglot_wiki_snapshot(repo_root);
+fn build_symbol_index(
+    snapshot: &PolyglotWikiSnapshot,
+) -> BTreeMap<(String, String), (usize, usize)> {
     let mut by_file_and_symbol: BTreeMap<(String, String), (usize, usize)> = BTreeMap::new();
     for item in snapshot
         .interfaces
@@ -290,10 +292,30 @@ pub fn repair_shifted_line_anchors_in_markdown(
             );
         }
     }
+    by_file_and_symbol
+}
 
+/// Repair shifted `#L<start>-L<end>` or `:L<start>-L<end>` source references in `markdown` by
+/// matching adjacent symbol identifiers against the live polyglot symbol index (`WIKI-03`).
+pub fn repair_shifted_line_anchors_in_markdown(
+    repo_root: &Path,
+    doc_rel_path: &str,
+    markdown: &str,
+) -> (String, usize) {
     let Ok(link_re) = Regex::new(r"\[([^\]]+)\]\(([^)\s]+)#L(\d+)(?:-L(\d+))?\)") else {
         return (markdown.to_string(), 0);
     };
+    let snapshot = extract_polyglot_wiki_snapshot(repo_root);
+    let by_file_and_symbol = build_symbol_index(&snapshot);
+    repair_shifted_line_anchors_with_index(&by_file_and_symbol, &link_re, doc_rel_path, markdown)
+}
+
+fn repair_shifted_line_anchors_with_index(
+    by_file_and_symbol: &BTreeMap<(String, String), (usize, usize)>,
+    link_re: &Regex,
+    doc_rel_path: &str,
+    markdown: &str,
+) -> (String, usize) {
     let mut repairs = 0usize;
     let mut out = String::with_capacity(markdown.len());
     for line in markdown.lines() {
@@ -364,6 +386,71 @@ fn resolve_relative_href(doc_rel_path: &str, href: &str) -> String {
     doc_parts.join("/")
 }
 
+/// Check or heal shifted `#Lstart-Lend` code anchors in documentation pages affected by git-diff edits (`D-02`).
+///
+/// When `auto_heal` is false (e.g. CI check), returns an `Err` describing shifted anchors if any doc pages
+/// have out-of-sync line anchors pointing to modified source files.
+/// When `auto_heal` is true (e.g. local pre-push / `wiki-sync --write`), writes the repaired line anchors
+/// in-place to disk with zero LLM calls, returning the list of repaired page paths.
+pub fn check_or_heal_git_diff_anchors(
+    repo_root: &Path,
+    changed_files: &[String],
+    auto_heal: bool,
+) -> Result<Vec<String>, String> {
+    if changed_files.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let snapshot = extract_polyglot_wiki_snapshot(repo_root);
+    let blast_radius = resolve_blast_radius_with_snapshot(repo_root, changed_files, &snapshot);
+    let mut candidate_docs: Vec<(String, std::path::PathBuf)> = Vec::new();
+
+    for imp in &blast_radius.impacted_docs {
+        candidate_docs.push((imp.doc_path.clone(), repo_root.join(&imp.doc_path)));
+    }
+
+    let mut repaired_pages = Vec::new();
+    let mut drift_errors = Vec::new();
+    let Ok(link_re) = Regex::new(r"\[([^\]]+)\]\(([^)\s]+)#L(\d+)(?:-L(\d+))?\)") else {
+        return Ok(Vec::new());
+    };
+    let by_file_and_symbol = build_symbol_index(&snapshot);
+
+    for (rel, path) in candidate_docs {
+        if !path.is_file() {
+            continue;
+        }
+        let Ok(raw) = fs::read_to_string(&path) else {
+            continue;
+        };
+        let (repaired, count) =
+            repair_shifted_line_anchors_with_index(&by_file_and_symbol, &link_re, &rel, &raw);
+        if count > 0 && repaired != raw {
+            if auto_heal {
+                fs::write(&path, &repaired)
+                    .map_err(|e| format!("failed to write {}: {e}", path.display()))?;
+                repaired_pages.push(rel);
+            } else {
+                drift_errors.push(format!(
+                    "{rel}: {count} shifted code anchor(s) detected pointing to modified source files"
+                ));
+            }
+        }
+    }
+
+    if !auto_heal && !drift_errors.is_empty() {
+        return Err(format!(
+            "Shifted code line anchor drift detected in {} page(s):\n{}\nRun `vox ci wiki-sync --write` to auto-heal line anchors.",
+            drift_errors.len(),
+            drift_errors.join("\n")
+        ));
+    }
+
+    repaired_pages.sort();
+    repaired_pages.dedup();
+    Ok(repaired_pages)
+}
+
 /// Execute Tier 1 deterministic self-healing: resolve blast radius, rebuild deterministic
 /// `openwiki:auto` blocks with zero LLM calls, and repair shifted line anchors (`WIKI-03`).
 pub fn heal_tier1_deterministic(
@@ -372,7 +459,9 @@ pub fn heal_tier1_deterministic(
     write: bool,
     output_override: Option<&Path>,
 ) -> Result<Tier1HealReport, String> {
-    let blast_radius = resolve_blast_radius(repo_root, changed_paths_or_symbols);
+    let snapshot = extract_polyglot_wiki_snapshot(repo_root);
+    let blast_radius =
+        resolve_blast_radius_with_snapshot(repo_root, changed_paths_or_symbols, &snapshot);
     let build = openwiki_build(repo_root, write, output_override)?;
 
     let mut updated_pages: BTreeSet<String> = build.updated_pages.iter().cloned().collect();
@@ -382,22 +471,22 @@ pub fn heal_tier1_deterministic(
         Some(dir) => dir.join("wiki"),
         None => openwiki_pages_dir(repo_root),
     };
+    let pages_prefix = format!("{}/", openwiki_pages_rel(repo_root));
     let mut candidate_docs: Vec<(String, std::path::PathBuf)> = Vec::new();
     for page in &build.generated_pages {
-        let fname = Path::new(page)
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or(page.as_str());
-        candidate_docs.push((page.clone(), wiki_dir.join(fname)));
+        let rel_within_wiki = page.strip_prefix(&pages_prefix).unwrap_or(page.as_str());
+        candidate_docs.push((page.clone(), wiki_dir.join(rel_within_wiki)));
     }
     if output_override.is_none() {
-        let pages_prefix = format!("{}/", openwiki_pages_rel(repo_root));
         for imp in &blast_radius.impacted_docs {
-            if !imp.doc_path.starts_with(&pages_prefix) {
+            if !candidate_docs.iter().any(|(r, _)| r == &imp.doc_path) {
                 candidate_docs.push((imp.doc_path.clone(), repo_root.join(&imp.doc_path)));
             }
         }
     }
+
+    let link_re = Regex::new(r"\[([^\]]+)\]\(([^)\s]+)#L(\d+)(?:-L(\d+))?\)").ok();
+    let by_file_and_symbol = build_symbol_index(&snapshot);
 
     for (rel, path) in candidate_docs {
         if !path.is_file() {
@@ -406,7 +495,11 @@ pub fn heal_tier1_deterministic(
         let Ok(raw) = fs::read_to_string(&path) else {
             continue;
         };
-        let (repaired, count) = repair_shifted_line_anchors_in_markdown(repo_root, &rel, &raw);
+        let Some(ref re) = link_re else {
+            continue;
+        };
+        let (repaired, count) =
+            repair_shifted_line_anchors_with_index(&by_file_and_symbol, re, &rel, &raw);
         if count > 0 && repaired != raw {
             repaired_anchors += count;
             updated_pages.insert(rel);
@@ -501,6 +594,17 @@ pub fn verify_tier2_candidate_four_gates(
         rewrite_guard_passed = false;
         diagnostics.push("rewrite_guard: fenced code blocks were unexpectedly altered".to_string());
     }
+
+    // Preservation of openwiki:auto regions
+    if extract_openwiki_auto_regions(original_md) != extract_openwiki_auto_regions(patched_md) {
+        rewrite_guard_passed = false;
+        diagnostics
+            .push("rewrite_guard: openwiki:auto regions were unexpectedly altered".to_string());
+    }
+
+    // Citation-justified numeric replacement: extract numbers from on-disk cited line ranges
+    let cited_numbers = extract_cited_numbers_from_evidence(repo_root, evidence_citations);
+
     let orig_summary = extract_kb_summary(original_md);
     let new_summary = extract_kb_summary(patched_md);
     if !orig_summary.is_empty() {
@@ -511,10 +615,15 @@ pub fn verify_tier2_candidate_four_gates(
         } else {
             let orig_nums = extract_numbers(&orig_summary);
             let new_nums = extract_numbers(&new_summary);
-            if !orig_nums.is_subset(&new_nums) {
+            // Dropped numbers are allowed if justified by cited_numbers
+            let dropped_unjustified = orig_nums.difference(&new_nums).any(|dropped| {
+                let has_cited_replacement = new_nums.iter().any(|n| cited_numbers.contains(n));
+                !has_cited_replacement && !cited_numbers.contains(dropped)
+            });
+            if dropped_unjustified {
                 rewrite_guard_passed = false;
                 diagnostics
-                    .push("rewrite_guard: numeric literal dropped from kb:summary".to_string());
+                    .push("rewrite_guard: numeric literal dropped from kb:summary without citation justification".to_string());
             }
             let orig_negs = extract_negations(&orig_summary);
             let new_negs = extract_negations(&new_summary);
@@ -566,10 +675,26 @@ pub fn verify_tier2_candidate_four_gates(
         diagnostics.push(format!("diagram: {issue:?}"));
         diagram_check_passed = false;
     }
-    if !vox_diagram::fence::extract(patched_md, "mermaid").is_empty() {
-        diagram_check_passed = false;
-        diagnostics
-            .push("diagram: legacy ```mermaid block forbidden in healed OpenWiki page".to_string());
+    let orig_mermaid = vox_diagram::fence::extract(original_md, "mermaid");
+    let patched_mermaid = vox_diagram::fence::extract(patched_md, "mermaid");
+    let norm_path = doc_rel_path.replace('\\', "/");
+    let is_openwiki_doc = norm_path.contains("/openwiki/") || norm_path.contains("/wiki/");
+
+    if is_openwiki_doc {
+        if !patched_mermaid.is_empty() {
+            diagram_check_passed = false;
+            diagnostics.push(
+                "diagram: legacy ```mermaid block forbidden in healed OpenWiki page".to_string(),
+            );
+        }
+    } else {
+        // Outside openwiki/: newly-introduced mermaid is forbidden, but pre-existing ratcheted mermaid is preserved
+        if patched_mermaid.len() > orig_mermaid.len()
+            || patched_mermaid.iter().any(|m| !orig_mermaid.contains(m))
+        {
+            diagram_check_passed = false;
+            diagnostics.push("diagram: newly introduced ```mermaid block forbidden".to_string());
+        }
     }
 
     // Gate 4: Doctest compilation
@@ -636,6 +761,52 @@ fn extract_negations(s: &str) -> BTreeSet<String> {
         .filter(|w| NEGATION_TOKENS.contains(w))
         .map(str::to_string)
         .collect()
+}
+
+/// Extract numeric literals from on-disk line spans identified by `[path:Lstart-Lend]` citations (`D-05`).
+pub fn extract_cited_numbers_from_evidence(
+    repo_root: &Path,
+    evidence_citations: &[String],
+) -> BTreeSet<String> {
+    let mut numbers = BTreeSet::new();
+    for citation in evidence_citations {
+        let trimmed = citation
+            .trim()
+            .trim_start_matches('[')
+            .trim_end_matches(']');
+        let Some((path_part, range_part)) = trimmed.rsplit_once(":L") else {
+            continue;
+        };
+        let full = repo_root.join(path_part.trim());
+        let Ok(content) = fs::read_to_string(&full) else {
+            continue;
+        };
+        let (start, end) = if let Some((s_str, e_str)) = range_part.split_once("-L") {
+            let s = s_str.parse::<usize>().unwrap_or(0);
+            let e = e_str.parse::<usize>().unwrap_or(0);
+            (s, e)
+        } else if let Ok(s) = range_part.parse::<usize>() {
+            (s, s)
+        } else {
+            continue;
+        };
+        if start == 0 || end < start {
+            continue;
+        }
+        for (idx, line) in content.lines().enumerate() {
+            let line_num = idx + 1;
+            if line_num >= start && line_num <= end {
+                for token in line
+                    .split(|c: char| !c.is_ascii_digit() && c != '.')
+                    .map(|w| w.trim_matches('.'))
+                    .filter(|w| !w.is_empty() && w.chars().any(|c| c.is_ascii_digit()))
+                {
+                    numbers.insert(token.to_string());
+                }
+            }
+        }
+    }
+    numbers
 }
 
 /// Synthesize a minimal grounded prose patch outside `openwiki:auto` fences, verify all 4
@@ -915,6 +1086,16 @@ pub fn apply_heal_patch_to_file(
 
 /// Demote a stale/unfixable documentation page to `status: "legacy"` in frontmatter (`WIKI-04`).
 pub fn demote_doc_to_legacy(repo_root: &Path, doc_rel_path: &str) -> Result<String, String> {
+    demote_doc_to_legacy_with_target(repo_root, doc_rel_path, None)
+}
+
+/// Demote a stale/unfixable documentation page to `status: "legacy"` in frontmatter with an optional
+/// `superseded_by` redirection target (`D-03`, `WIKI-04`).
+pub fn demote_doc_to_legacy_with_target(
+    repo_root: &Path,
+    doc_rel_path: &str,
+    superseded_by: Option<&str>,
+) -> Result<String, String> {
     let norm = doc_rel_path.trim().replace('\\', "/");
     if !norm.starts_with("docs/") || norm.contains("..") {
         return Err(format!("refusing out-of-scope demotion `{norm}`"));
@@ -926,26 +1107,286 @@ pub fn demote_doc_to_legacy(repo_root: &Path, doc_rel_path: &str) -> Result<Stri
         && let Some(end) = rest.find("\n---")
     {
         let fm = &rest[..end];
-        let new_fm: String = if fm.lines().any(|l| l.trim_start().starts_with("status:")) {
-            fm.lines()
-                .map(|l| {
-                    if l.trim_start().starts_with("status:") {
-                        "status: \"legacy\"".to_string()
-                    } else {
-                        l.to_string()
-                    }
-                })
-                .collect::<Vec<_>>()
-                .join("\n")
-        } else {
-            format!("{fm}\nstatus: \"legacy\"")
-        };
-        format!("---\n{new_fm}{}", &rest[end..])
+        let mut lines: Vec<String> = Vec::new();
+        let mut had_status = false;
+        let mut had_superseded = false;
+
+        for line in fm.lines() {
+            let trimmed = line.trim_start();
+            if trimmed.starts_with("status:") {
+                lines.push("status: \"legacy\"".to_string());
+                had_status = true;
+            } else if trimmed.starts_with("superseded_by:") {
+                if let Some(target) = superseded_by {
+                    lines.push(format!("superseded_by: \"{target}\""));
+                } else {
+                    lines.push(line.to_string());
+                }
+                had_superseded = true;
+            } else {
+                lines.push(line.to_string());
+            }
+        }
+        if !had_status {
+            lines.push("status: \"legacy\"".to_string());
+        }
+        if !had_superseded && let Some(target) = superseded_by {
+            lines.push(format!("superseded_by: \"{target}\""));
+        }
+        format!("---\n{}\n---{}", lines.join("\n"), &rest[end + 4..])
     } else {
-        format!("---\nstatus: \"legacy\"\n---\n\n{raw}")
+        if let Some(target) = superseded_by {
+            format!("---\nstatus: \"legacy\"\nsuperseded_by: \"{target}\"\n---\n\n{raw}")
+        } else {
+            format!("---\nstatus: \"legacy\"\n---\n\n{raw}")
+        }
     };
     fs::write(&full, &updated).map_err(|e| format!("failed to write {}: {e}", full.display()))?;
     Ok(updated)
+}
+
+/// Slice representing an enclosing prose section / paragraph for surgical rewrite (`D-05`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProseSectionSlice {
+    pub line_start: usize,
+    pub line_end: usize,
+    pub section_heading: Option<String>,
+    pub prose_text: String,
+}
+
+/// Trait for section-scoped prose rewriting (`D-05`, `LLM-HEAL-03`).
+pub trait SectionProseRewriter {
+    fn rewrite_section(
+        &self,
+        doc_rel_path: &str,
+        section: &ProseSectionSlice,
+        evidence_citations: &[String],
+        evidence_spans: &[crate::claims::llm_verifier::EvidenceSpan],
+    ) -> Option<String>;
+}
+
+/// Locate the enclosing paragraph/section of a target line in markdown (`D-05`).
+/// Returns `None` if `target_line` is inside frontmatter, a code fence, or an `openwiki:auto` fence.
+pub fn extract_enclosing_prose_section(
+    markdown: &str,
+    target_line: usize,
+) -> Option<ProseSectionSlice> {
+    if target_line == 0 {
+        return None;
+    }
+    let lines: Vec<&str> = markdown.lines().collect();
+    if target_line > lines.len() {
+        return None;
+    }
+
+    // Identify frontmatter range
+    let mut fm_end = 0;
+    if lines.first().is_some_and(|l| l.trim() == "---") {
+        for (i, line) in lines.iter().enumerate().skip(1) {
+            if line.trim() == "---" {
+                fm_end = i + 1;
+                break;
+            }
+        }
+    }
+    if target_line <= fm_end {
+        return None;
+    }
+
+    // Track fenced blocks and openwiki:auto blocks
+    let mut in_code_fence = false;
+    let mut in_auto_fence = false;
+    let mut current_heading: Option<String> = None;
+
+    // Check line by line up to target_line
+    for (i, line) in lines.iter().enumerate() {
+        let line_num = i + 1;
+        let trimmed = line.trim();
+
+        if trimmed.starts_with("```") {
+            in_code_fence = !in_code_fence;
+            if line_num == target_line {
+                return None;
+            }
+            continue;
+        }
+        if in_code_fence && line_num == target_line {
+            return None;
+        }
+
+        if trimmed.contains("openwiki:auto:start") {
+            in_auto_fence = true;
+            if line_num == target_line {
+                return None;
+            }
+            continue;
+        }
+        if trimmed.contains("openwiki:auto:end") {
+            in_auto_fence = false;
+            if line_num == target_line {
+                return None;
+            }
+            continue;
+        }
+        if in_auto_fence && line_num == target_line {
+            return None;
+        }
+
+        if trimmed.starts_with('#') && !in_code_fence {
+            current_heading = Some(trimmed.to_string());
+            if line_num == target_line {
+                return None; // Heading itself is not a prose paragraph
+            }
+        }
+    }
+
+    if in_code_fence || in_auto_fence {
+        return None;
+    }
+
+    // Now expand around target_line (1-based index: target_line - 1 in 0-based lines) to find the paragraph boundaries
+    let target_idx = target_line - 1;
+    if lines[target_idx].trim().is_empty() {
+        return None;
+    }
+
+    // Find start of paragraph (moving backwards until empty line, heading, fence, or auto marker)
+    let mut start_idx = target_idx;
+    while start_idx > fm_end {
+        let prev = start_idx - 1;
+        let trimmed = lines[prev].trim();
+        if trimmed.is_empty()
+            || trimmed.starts_with('#')
+            || trimmed.starts_with("```")
+            || trimmed.contains("openwiki:auto:start")
+            || trimmed.contains("openwiki:auto:end")
+            || trimmed.starts_with("<!--")
+        {
+            break;
+        }
+        start_idx = prev;
+    }
+
+    // Find end of paragraph (moving forwards until empty line, heading, fence, or auto marker)
+    let mut end_idx = target_idx;
+    while end_idx + 1 < lines.len() {
+        let next = end_idx + 1;
+        let trimmed = lines[next].trim();
+        if trimmed.is_empty()
+            || trimmed.starts_with('#')
+            || trimmed.starts_with("```")
+            || trimmed.contains("openwiki:auto:start")
+            || trimmed.contains("openwiki:auto:end")
+            || trimmed.starts_with("<!--")
+        {
+            break;
+        }
+        end_idx = next;
+    }
+
+    let slice_lines = &lines[start_idx..=end_idx];
+    let prose_text = slice_lines.join("\n");
+
+    Some(ProseSectionSlice {
+        line_start: start_idx + 1,
+        line_end: end_idx + 1,
+        section_heading: current_heading,
+        prose_text,
+    })
+}
+
+/// Synthesize a surgical, section-scoped Tier-2 prose heal patch (`D-05`, `LLM-HEAL-03`).
+/// Locates the enclosing paragraph of `claim_line`, executes `rewriter`, applies the section diff,
+/// validates all 4 deterministic gates via `verify_tier2_candidate_four_gates`, and optionally
+/// confirms that an entailment `judge` does not score the patched claim as `Drifted`.
+pub fn synthesize_section_scoped_prose_heal(
+    repo_root: &Path,
+    doc_rel_path: &str,
+    claim_line: usize,
+    evidence_citations: &[String],
+    evidence_spans: &[crate::claims::llm_verifier::EvidenceSpan],
+    rewriter: &dyn SectionProseRewriter,
+    judge: Option<&dyn crate::claims::llm_verifier::ClaimEntailmentJudge>,
+) -> Result<Tier2ProseHealCandidate, String> {
+    let full = repo_root.join(doc_rel_path);
+    let original_md =
+        fs::read_to_string(&full).map_err(|e| format!("failed to read {}: {e}", full.display()))?;
+
+    let section = extract_enclosing_prose_section(&original_md, claim_line).ok_or_else(|| {
+        format!("failed to extract enclosing prose section at line {claim_line} in {doc_rel_path}")
+    })?;
+
+    let replacement = rewriter
+        .rewrite_section(doc_rel_path, &section, evidence_citations, evidence_spans)
+        .ok_or_else(|| "rewriter yielded no replacement prose".to_string())?;
+
+    let orig_lines: Vec<&str> = original_md.lines().collect();
+    let mut new_lines = Vec::with_capacity(orig_lines.len());
+    let start_0 = section.line_start - 1;
+    let end_0 = section.line_end - 1;
+
+    for i in 0..start_0 {
+        if i < orig_lines.len() {
+            new_lines.push(orig_lines[i].to_string());
+        }
+    }
+    for rline in replacement.lines() {
+        new_lines.push(rline.to_string());
+    }
+    for line in orig_lines.iter().skip(end_0 + 1) {
+        new_lines.push(line.to_string());
+    }
+    let mut patched_markdown = new_lines.join("\n");
+    if original_md.ends_with('\n') && !patched_markdown.ends_with('\n') {
+        patched_markdown.push('\n');
+    }
+
+    let gate_report = verify_tier2_candidate_four_gates(
+        repo_root,
+        doc_rel_path,
+        &original_md,
+        &patched_markdown,
+        evidence_citations,
+    );
+    if !gate_report.passed {
+        return Err(format!("four gates failed: {:?}", gate_report.diagnostics));
+    }
+
+    // Entailment check: if judge is provided, score the patched claim
+    if let Some(j) = judge {
+        let patched_claim = crate::claims::llm_verifier::DocClaimCandidate {
+            doc_path: doc_rel_path.to_string(),
+            line: section.line_start,
+            claim_text: replacement.clone(),
+            symbol_anchors: Vec::new(),
+            symbol_span_hash: String::new(),
+        };
+        if let Some(out) = j.judge(&patched_claim, evidence_spans)
+            && out.verdict == crate::claims::llm_verifier::ClaimVerdictKind::Drifted
+        {
+            return Err(format!(
+                "patched prose remains drifted under entailment judge: {}",
+                out.rationale
+            ));
+        }
+    }
+
+    let summary = format!(
+        "{doc_rel_path}:L{}-L{}: section prose rewrite grounded in citations",
+        section.line_start, section.line_end
+    );
+    let unified_diff = render_unified_diff(&original_md, &patched_markdown, doc_rel_path);
+
+    Ok(Tier2ProseHealCandidate {
+        doc_path: doc_rel_path.to_string(),
+        summary,
+        unified_diff,
+        original_hash: hash_normalized_code(&original_md),
+        patched_markdown,
+        evidence_citations: evidence_citations.to_vec(),
+        gate_report,
+        draft_pr: None,
+    })
 }
 
 #[cfg(test)]

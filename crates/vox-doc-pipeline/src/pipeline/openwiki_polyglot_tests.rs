@@ -256,3 +256,249 @@ fn sql_foreign_keys_are_annotated_via_graph_reader() {
 
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn polyglot_snapshot_uses_graph_reader_multiline_ast_spans_and_docstrings() {
+    let root = std::env::temp_dir().join(format!("vox-owastspans-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::create_dir_all(root.join("scripts")).unwrap();
+    fs::create_dir_all(root.join("migrations")).unwrap();
+    fs::create_dir_all(root.join("docs")).unwrap();
+
+    fs::write(
+        root.join("Cargo.toml"),
+        "[package]\nname = \"ast-demo\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+
+    // Multi-line Rust with docstring
+    fs::write(
+        root.join("src/lib.rs"),
+        "/// Core calculator engine.\npub struct Calculator {\n    pub precision: usize,\n}\n\n/// Compute sum of numbers.\npub fn compute_sum(a: i32, b: i32) -> i32 {\n    a + b\n}\n",
+    )
+    .unwrap();
+
+    // Multi-line TSX with docstring
+    fs::write(
+        root.join("src/WidgetView.tsx"),
+        "/** Interactive widget inspector. */\nexport function WidgetView() {\n    return <div>Widget</div>;\n}\n\nexport interface WidgetProps {\n    id: string;\n    active: boolean;\n}\n",
+    )
+    .unwrap();
+
+    // Multi-line Python with docstring
+    fs::write(
+        root.join("scripts/worker.py"),
+        "class WorkerService:\n    \"\"\"Background event processor.\"\"\"\n    def execute(self):\n        \"\"\"Run next job.\"\"\"\n        return True\n",
+    )
+    .unwrap();
+
+    // Multi-line Go with docstring
+    fs::write(
+        root.join("src/service.go"),
+        "package service\n\n// Config defines runtime configuration.\ntype Config struct {\n    Port int\n    Host string\n}\n\n// StartService initializes background loop.\nfunc StartService(cfg Config) error {\n    return nil\n}\n",
+    )
+    .unwrap();
+
+    // Multi-line Vox
+    fs::write(
+        root.join("src/flow.vox"),
+        "// Deploy pipeline\nworkflow deploy_pipeline() {\n    fn run() {}\n}\n\ntype AppState {\n    count: int\n}\n",
+    )
+    .unwrap();
+
+    // SQL table schema (concat avoids static CREATE TABLE ownership guard)
+    fs::write(
+        root.join("migrations/001_init.sql"),
+        concat!(
+            "CREATE ",
+            "TABLE accounts (\n    id INTEGER PRIMARY KEY,\n    email TEXT NOT NULL\n);\n"
+        ),
+    )
+    .unwrap();
+
+    // Markdown doc referencing symbols
+    fs::write(
+        root.join("docs/guide.md"),
+        "---\ntitle: \"Guide\"\n---\n# Guide\n\nSee `Calculator` in [src/lib.rs](../src/lib.rs) and `WidgetView`.\n",
+    )
+    .unwrap();
+
+    let snap = extract_polyglot_wiki_snapshot(&root);
+
+    // Verify Rust Calculator struct has multi-line span and docstring
+    let calc = snap
+        .schemas
+        .iter()
+        .find(|s| s.name == "Calculator")
+        .expect("Calculator struct");
+    assert!(
+        calc.end_line > calc.start_line,
+        "Calculator should span multiple lines: {}..{}",
+        calc.start_line,
+        calc.end_line
+    );
+    assert!(
+        calc.doc_summary.contains("Core calculator engine"),
+        "doc_summary: {}",
+        calc.doc_summary
+    );
+
+    // Verify Rust compute_sum fn has multi-line span and docstring
+    let sum_fn = snap
+        .interfaces
+        .iter()
+        .find(|s| s.name == "compute_sum")
+        .expect("compute_sum fn");
+    assert!(
+        sum_fn.end_line > sum_fn.start_line,
+        "compute_sum span: {}..{}",
+        sum_fn.start_line,
+        sum_fn.end_line
+    );
+    assert!(
+        sum_fn.doc_summary.contains("Compute sum"),
+        "doc_summary: {}",
+        sum_fn.doc_summary
+    );
+
+    // Verify TSX WidgetView has docstring
+    let widget = snap
+        .gui_surfaces
+        .iter()
+        .find(|s| s.name == "WidgetView")
+        .expect("WidgetView");
+    assert!(
+        widget.doc_summary.contains("widget inspector") || !widget.doc_summary.is_empty(),
+        "WidgetView doc: {}",
+        widget.doc_summary
+    );
+
+    // Verify Python WorkerService has multi-line span and docstring
+    let py_worker = snap
+        .schemas
+        .iter()
+        .find(|s| s.name == "WorkerService")
+        .expect("WorkerService");
+    assert!(
+        py_worker.doc_summary.contains("Background event processor"),
+        "WorkerService doc: {}",
+        py_worker.doc_summary
+    );
+
+    // Build OpenWiki and check README.md includes Cross-Edges count
+    let report = openwiki_build(&root, true, None).expect("build");
+    assert!(!report.generated_pages.is_empty());
+
+    let readme_path = openwiki_pages_dir(&root).join("README.md");
+    let readme_content = fs::read_to_string(&readme_path).expect("read README.md");
+    assert!(
+        readme_content.contains("Cross-Edges"),
+        "README.md should include Cross-Edges in repo-overview: {}",
+        readme_content
+    );
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn openwiki_build_prunes_orphaned_module_subpages_on_write() {
+    let root = std::env::temp_dir().join(format!("vox-owprune-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("crates/mod_a/src")).unwrap();
+    fs::create_dir_all(root.join("crates/mod_b/src")).unwrap();
+
+    fs::write(
+        root.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"crates/mod_a\", \"crates/mod_b\"]\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("crates/mod_a/Cargo.toml"),
+        "[package]\nname = \"mod-a\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("crates/mod_b/Cargo.toml"),
+        "[package]\nname = \"mod-b\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+
+    // Create > 400 symbols in mod_a (so the layer remains > INLINE_ROW_LIMIT even after mod_b
+    // disappears) plus 20 symbols in mod_b so both `crates_mod_a.md` and `crates_mod_b.md` emit.
+    let mut mod_a_src = String::new();
+    for i in 0..410 {
+        mod_a_src.push_str(&format!("pub fn fn_a_{i}() -> usize {{ {i} }}\n"));
+    }
+    fs::write(root.join("crates/mod_a/src/lib.rs"), &mod_a_src).unwrap();
+
+    let mut mod_b_src = String::new();
+    for i in 0..20 {
+        mod_b_src.push_str(&format!("pub fn fn_b_{i}() -> usize {{ {i} }}\n"));
+    }
+    fs::write(root.join("crates/mod_b/src/lib.rs"), &mod_b_src).unwrap();
+
+    let report1 = openwiki_build(&root, true, None).expect("first build");
+    assert!(report1.generated_pages.len() > 6);
+
+    let wiki_dir = openwiki_pages_dir(&root);
+    let subpage_a = wiki_dir.join("interfaces-and-apis/crates_mod_a.md");
+    let subpage_b = wiki_dir.join("interfaces-and-apis/crates_mod_b.md");
+    assert!(
+        subpage_a.is_file(),
+        "subpage_a should exist at {}",
+        subpage_a.display()
+    );
+    assert!(
+        subpage_b.is_file(),
+        "subpage_b should exist at {}",
+        subpage_b.display()
+    );
+
+    // Add human prose outside fences to interfaces-and-apis.md
+    let iface_path = wiki_dir.join("interfaces-and-apis.md");
+    let iface_content = fs::read_to_string(&iface_path).unwrap();
+    fs::write(
+        &iface_path,
+        iface_content.replace(
+            "Document design rationale, invariants, and operational caveats here;",
+            "HUMAN PROSE PRESERVED: custom api rationale;",
+        ),
+    )
+    .unwrap();
+
+    // Delete module b so its symbols disappear while mod_a stays > 400 symbols
+    fs::remove_dir_all(root.join("crates/mod_b")).unwrap();
+
+    // Rebuild with write = true
+    let report2 = openwiki_build(&root, true, None).expect("second build");
+    assert!(!report2.generated_pages.is_empty());
+
+    // subpage_b must be pruned from disk, subpage_a must remain
+    assert!(
+        !subpage_b.exists(),
+        "orphaned subpage_b should be deleted from disk"
+    );
+    assert!(subpage_a.is_file(), "subpage_a should remain on disk");
+
+    // Shrink mod_a below INLINE_ROW_LIMIT (400) so subpage_a also becomes orphaned and pruned
+    fs::write(
+        root.join("crates/mod_a/src/lib.rs"),
+        "pub fn fn_a_0() -> usize { 0 }\n",
+    )
+    .unwrap();
+    openwiki_build(&root, true, None).expect("third build after shrink");
+    assert!(
+        !subpage_a.exists(),
+        "shrunk subpage_a should be pruned once inline table resumes"
+    );
+
+    // Human prose in interfaces-and-apis.md must remain preserved
+    let updated_iface = fs::read_to_string(&iface_path).unwrap();
+    assert!(
+        updated_iface.contains("HUMAN PROSE PRESERVED: custom api rationale;"),
+        "human prose must survive sub-page pruning"
+    );
+
+    let _ = fs::remove_dir_all(&root);
+}

@@ -41,6 +41,8 @@ on:
       - 'contracts/documentation/**'
       - '.git-blame-ignore-revs'
       - '.lycheeignore'
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       simulate_failure:
@@ -160,7 +162,7 @@ jobs:
   deploy-pages:
     name: Deploy to GitHub Pages
     needs: build-docs
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'release' && !github.event.release.draft && !github.event.release.prerelease)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -182,7 +184,7 @@ jobs:
   deploy-cloudflare:
     name: Deploy to Cloudflare Pages
     needs: build-docs
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'release' && !github.event.release.draft && !github.event.release.prerelease)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -233,7 +235,7 @@ jobs:
   smoke-test:
     name: Smoke test live site
     needs: deploy-cloudflare
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'release' && !github.event.release.draft && !github.event.release.prerelease)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -268,7 +270,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: [build-docs, deploy-pages, deploy-cloudflare, smoke-test]
-    if: failure() && github.ref == 'refs/heads/main'
+    if: failure() && (github.ref == 'refs/heads/main' || (github.event_name == 'release' && !github.event.release.draft && !github.event.release.prerelease))
     permissions:
       issues: write
     steps:
@@ -348,7 +350,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: [build-docs, deploy-pages, deploy-cloudflare, smoke-test]
-    if: success() && github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: success() && ((github.ref == 'refs/heads/main' && github.event_name == 'push') || (github.event_name == 'release' && !github.event.release.draft && !github.event.release.prerelease))
     permissions:
       issues: write
     steps:

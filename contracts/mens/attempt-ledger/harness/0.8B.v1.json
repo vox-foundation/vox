@@ -1,0 +1,78 @@
+{
+  "schema": "vox_mens_attempt_ledger_v1",
+  "spoke": "harness",
+  "size": "0.8B",
+  "entries": [
+    {
+      "seq": 1,
+      "prev_blake3": "genesis",
+      "kind": "capped",
+      "run_id": "20261204T183609Z",
+      "adapter_sha256": "c6732609984b077973e34a4fdcf1281f2dad7ba2eca9ab9d93e8fa598b8f9353",
+      "receipt": {
+        "file": "contracts/reports/mens/v99-regate/qwen35_0_8b/gate_receipt.harness.json",
+        "blake3": "a7fea6ca3955f415bdf015b8d5ed661440cb080057aff186770f3176ab227adb",
+        "verdict": "pass"
+      },
+      "manifest": {
+        "lora_rank": 16,
+        "lora_alpha": 16.0,
+        "use_rslora": false,
+        "lr": 0.00004,
+        "epochs": 3,
+        "seq_len": 1536,
+        "grad_accum": 4,
+        "steps": 169,
+        "max_runtime_secs": 3300,
+        "curriculum": null,
+        "corpus_hash": "e938858ab1b62305",
+        "train_data_sha256": "9d9bf14c2ff1d220820b01deef5a712076239f2579622d4f271c4f9471d78622",
+        "base_revision": "2fc06364715b967f1860aea9cf38778875588b17",
+        "seed": 42
+      },
+      "preflight": {
+        "capped": true,
+        "run_status": "capped",
+        "complete": false,
+        "clean": false,
+        "flags": [
+          "incomplete_capped",
+          "scale_unverified",
+          "truncation_unknown"
+        ],
+        "details": {
+          "truncation": {
+            "state": "unknown",
+            "reason": "vox_mens_training_skip_stats_v1 has no usable truncation counters (written before they existed, or no rows were encoded)"
+          },
+          "skips": {
+            "skip_short_seq": 0,
+            "skip_curriculum": 222,
+            "skip_no_supervised_positions": 0,
+            "skip_token_id_oob": 0
+          },
+          "progress": {
+            "optimizer_steps": 169,
+            "planned_optimizer_steps": 837,
+            "epoch_complete_events": 2,
+            "epochs_configured": 3,
+            "note": "an epoch event can mark a partial epoch on a capped run"
+          },
+          "scale": {
+            "lora_rank": 16,
+            "lora_alpha": 16.0,
+            "use_rslora": false,
+            "effective_scale": 1.0,
+            "formula_status": "unverified_in_trainer",
+            "siblings": [],
+            "sibling_median_effective": null,
+            "sibling_median_alpha": null
+          }
+        }
+      },
+      "diagnosis": null,
+      "observations": [],
+      "target_seq": null
+    }
+  ]
+}

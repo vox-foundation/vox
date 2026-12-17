@@ -1,61 +1,53 @@
 use super::*;
 
+/// Why `run_dir`'s gate does not allow registration, or `None` when it passed.
+fn gate_refusal(run_dir: &std::path::Path, root: Option<&std::path::Path>) -> Option<String> {
+    #[cfg(feature = "runtime")]
+    return {
+        let flag = crate::catalog::gate_flag(run_dir, root);
+        (flag.state != "passed").then(|| format!("gate is {} ({})", flag.state, flag.reason))
+    };
+    #[cfg(not(feature = "runtime"))]
+    return {
+        let _ = (run_dir, root);
+        Some("gate reader not built in".to_string())
+    };
+}
+
 impl ModelRegistry {
-    /// Register candidate entries for Mens 27B quantization tiers and 8B fallback under [`ProviderType::VoxLocal`].
+    /// Legacy hook retained as a production no-op (`LADDER-02`, D-06): phantom local checkpoints
+    /// are never unconditionally seeded into [`ModelRegistry`]; only real `ServeablePassed`
+    /// checkpoints discovered by [`crate::catalog::MensCatalog`] or calibrated
+    /// [`Self::register_calibrated_mens_adapter`] specs enter live routing.
+    ///
+    /// In unit tests, calling this on an explicitly cleared empty registry (`reg.clear()`) seeds a
+    /// single calibrated multi-spoke test adapter so isolated spoke/session unit tests stay hermetic.
     pub fn register_mens_local_candidates(&mut self) {
-        let tiers = [
-            ("mens/runs/qwen3_27b_metal_check/merged_bf16", 27.0),
-            ("mens/runs/qwen3_27b_metal_check/quant_q8_0", 27.0),
-            ("mens/runs/qwen3_27b_metal_check/quant_q6_k", 27.0),
-            ("mens/runs/qwen3_27b_metal_check/quant_q5_k_m", 27.0),
-            ("mens/runs/qwen3_27b_metal_check/quant_q4_k_m", 27.0),
-            ("vox-mens-8b-v0.6", 8.0),
-        ];
-        for (id, param_count) in tiers {
-            if !self.models.contains_key(id) {
-                let spec = ModelSpec {
-                    id: id.to_string(),
-                    canonical_slug: format!("voxlocal/{}", id),
-                    provider: "voxlocal".to_string(),
-                    provider_type: ProviderType::VoxLocal,
-                    max_tokens: 8192,
-                    cost_per_1k: 0.0,
-                    cost_per_1k_input: 0.0,
-                    cost_per_1k_output: 0.0,
-                    is_free: true,
-                    observed_cost_per_1k: None,
-                    strengths: vec![
-                        crate::models::generated::StrengthTag::Generalist,
-                        crate::models::generated::StrengthTag::Codegen,
-                        crate::models::generated::StrengthTag::UiCodegen,
-                        crate::models::generated::StrengthTag::Parsing,
-                        crate::models::generated::StrengthTag::Debugging,
-                        crate::models::generated::StrengthTag::Review,
-                        crate::models::generated::StrengthTag::Security,
-                        crate::models::generated::StrengthTag::Logic,
-                        crate::models::generated::StrengthTag::InterAgent,
-                        crate::models::generated::StrengthTag::Planning,
-                    ],
-                    capabilities: ModelCapabilities {
-                        supports_json: true,
-                        supports_jsonl: true,
-                        supports_tool_use: true,
-                        supports_native_tools: true,
-                        supports_reasoning: true,
-                        writes_vox: true,
-                        max_context: 32768,
-                        latency_p50_ms: Some(140),
-                        tier: crate::models::generated::ModelTier::Local,
-                        param_count_b: Some(param_count),
-                        ..Default::default()
-                    },
-                    cache_creation_cost_per_1k: 0.0,
-                    cache_read_cost_per_1k: 0.0,
-                    supports_prompt_caching: false,
-                    pricing_source: PricingSource::Bootstrap,
-                    supported_parameters: vec![],
-                };
-                self.register(spec);
+        #[cfg(test)]
+        if self.models.is_empty() {
+            let mut per_spoke_scores = std::collections::BTreeMap::new();
+            let mut per_spoke_cases = std::collections::BTreeMap::new();
+            for spoke in vox_corpus::training::contract::OrganicSpokeKind::ALL {
+                per_spoke_scores.insert(spoke.as_str().to_string(), 1.0);
+                per_spoke_cases.insert(spoke.as_str().to_string(), 5);
+            }
+            let entry = vox_corpus::training::adapter_registry::MensAdapterRegistryEntry {
+                model_id: "mens/qwen3.5-4b-calibrated".to_string(),
+                checkpoint_id: "qwen3.5-4b-calibrated".to_string(),
+                adapter_trusty_uri: "voxlocal/mens/qwen3.5-4b-calibrated".to_string(),
+                snapshot_uri: "trusty://vox-dataset/00000000000000000000000000000000".to_string(),
+                overall_pass_at_1: 1.0,
+                overall_pass_at_k: 1.0,
+                per_spoke_scores,
+                per_spoke_cases,
+                total_cases_evaluated: 40,
+                latency_ms_p50: 140,
+                cost_per_1k_tokens_usd: 0.0,
+                locality: "local_mens".to_string(),
+            };
+            let id = self.register_calibrated_mens_adapter(&entry);
+            if let Some(spec) = self.models.get_mut(&id) {
+                spec.supported_parameters.clear();
             }
         }
     }
@@ -329,14 +321,40 @@ impl ModelRegistry {
         Self::score_conversational_turn_across_spokes(prompt, None).0
     }
 
-    /// Register a gate-passing MENS `harness` adapter as a `context_condense` candidate in
-    /// `models::select` (`HARN-09`).
+    /// Register a MENS `harness` adapter as a `context_condense` candidate in `models::select`
+    /// (`HARN-09`). The gate is read from `run_dir` here, never taken from the caller: anything but
+    /// a `passed` gate is refused and the registry is left untouched.
     pub fn register_harness_condense_candidate(
         &mut self,
         model_id: &str,
+        run_dir: &std::path::Path,
         condense_pass_rate: f64,
         latency_p50_ms: u32,
-    ) {
+    ) -> Result<(), String> {
+        #[cfg(feature = "runtime")]
+        let root = crate::catalog::workspace_root();
+        #[cfg(not(feature = "runtime"))]
+        let root: Option<std::path::PathBuf> = None;
+        self.register_harness_condense_candidate_in(
+            model_id,
+            run_dir,
+            root.as_deref(),
+            condense_pass_rate,
+            latency_p50_ms,
+        )
+    }
+
+    pub(crate) fn register_harness_condense_candidate_in(
+        &mut self,
+        model_id: &str,
+        run_dir: &std::path::Path,
+        root: Option<&std::path::Path>,
+        condense_pass_rate: f64,
+        latency_p50_ms: u32,
+    ) -> Result<(), String> {
+        if let Some(why) = gate_refusal(run_dir, root) {
+            return Err(format!("refusing to register {model_id}: {why}"));
+        }
         let score = condense_pass_rate.clamp(0.0, 1.0);
         let id = model_id.to_string();
         let spec = ModelSpec {
@@ -416,6 +434,7 @@ impl ModelRegistry {
         self.arm_stats
             .insert(id, ((successes as u32).max(1), failures));
         self.apply_routing_reference();
+        Ok(())
     }
 
     /// Register multi-spoke adapter slots served by a single Apple Silicon `oMLX`
@@ -620,12 +639,21 @@ mod tests {
     }
 
     #[test]
-    fn register_mens_local_candidates_is_idempotent_and_local() {
+    fn register_mens_local_candidates_is_idempotent_and_seeds_zero_phantom_runs() {
+        let default_reg = ModelRegistry::new();
+        assert!(
+            !default_reg
+                .list_models()
+                .iter()
+                .any(|m| m.id.contains("qwen3_27b_metal_check") || m.id == "vox-mens-8b-v0.6"),
+            "ModelRegistry::new must not seed phantom qwen3_27b_metal_check or vox-mens-8b-v0.6 checkpoints"
+        );
+
         let mut reg = mens_only_registry();
-        assert_eq!(reg.list_models().len(), 6);
+        assert_eq!(reg.list_models().len(), 1);
         reg.register_mens_local_candidates();
         let models = reg.list_models();
-        assert_eq!(models.len(), 6);
+        assert_eq!(models.len(), 1);
         assert!(
             models
                 .iter()
@@ -686,16 +714,63 @@ mod tests {
         assert_eq!(research_expert_reward_hook("rust"), None);
     }
 
+    use crate::catalog::gate_test_support::{
+        populate_workspace, stage_run, write_receipt, write_v98_receipt,
+    };
+
+    fn workspace() -> tempfile::TempDir {
+        let ws = tempfile::tempdir().unwrap();
+        populate_workspace(ws.path());
+        ws
+    }
+
     #[test]
     fn harness_condense_candidate_selected_for_context_condense_intent() {
+        let ws = workspace();
+        let run = stage_run(ws.path(), "v98-harness-4b");
+        write_receipt(&run, ws.path(), "pass");
         let mut reg = mens_only_registry();
-        reg.register_harness_condense_candidate("mens/v98-harness-4b", 0.701, 4384);
+        reg.register_harness_condense_candidate_in(
+            "mens/v98-harness-4b",
+            &run,
+            Some(ws.path()),
+            0.701,
+            4384,
+        )
+        .expect("a passed gate registers");
         let req = super::select::ModelSelectionRequest::from_intent(
             super::select::SelectionIntent::context_condense(),
         );
         let decision = super::select::decide(&req, &reg)
             .expect("expected a decision for context_condense intent");
         assert_eq!(decision.outcome.model_spec.id, "mens/v98-harness-4b");
+    }
+
+    #[test]
+    fn a_condense_candidate_needs_a_passed_gate_read_from_its_run_directory() {
+        let ws = workspace();
+        let failing = stage_run(ws.path(), "failing");
+        write_receipt(&failing, ws.path(), "fail");
+        let v98 = stage_run(ws.path(), "v98");
+        write_v98_receipt(&v98);
+        let unjudged = stage_run(ws.path(), "unjudged");
+        let inconclusive = stage_run(ws.path(), "inconclusive");
+        write_receipt(&inconclusive, ws.path(), "inconclusive");
+
+        let mut reg = mens_only_registry();
+        let before = reg.list_models().len();
+        for (run, state) in [
+            (&failing, "failed"),
+            (&v98, "needs_re_gate"),
+            (&unjudged, "unknown"),
+            (&inconclusive, "inconclusive"),
+        ] {
+            let err = reg
+                .register_harness_condense_candidate_in("mens/x", run, Some(ws.path()), 0.9, 100)
+                .unwrap_err();
+            assert!(err.contains(state), "{state}: {err}");
+        }
+        assert_eq!(reg.list_models().len(), before, "registry untouched");
     }
 
     #[test]

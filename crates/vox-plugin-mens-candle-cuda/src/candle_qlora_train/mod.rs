@@ -231,6 +231,16 @@ pub(super) struct TrainingLoopStats {
     pub skip_short_seq: u64,
     pub skip_curriculum: u64,
     pub skip_token_id_oob: u64,
+    /// Rows longer than `seq_len` (answer tail clipped). Counts cover the current
+    /// process only (a resume restarts them) and a row is counted once per epoch it
+    /// is visited; training rows only, never the validation pass.
+    pub truncated_rows: u64,
+    /// Rows whose prompt middle was trimmed to fit `seq_len`. Same scope as
+    /// `truncated_rows`.
+    pub prompt_trimmed_rows: u64,
+    /// Rows that reached the encoded stage: the denominator for the two counts above.
+    /// Same scope as `truncated_rows`.
+    pub rows_encoded: u64,
 }
 
 /// Log a pipeline stage's wall-clock duration plus current GPU memory usage, so the
@@ -284,6 +294,26 @@ fn default_device_kind() -> DeviceKind {
     DeviceKind::Best
 }
 
+/// Build the `qlora-rs` training config from the resolved `LoraTrainingConfig`
+/// and already-computed warmup step count.
+pub(super) fn build_train_cfg(
+    config: &LoraTrainingConfig,
+    warmup_steps: usize,
+) -> QLoraTrainingConfig {
+    QLoraTrainingConfig {
+        adapter_config: AdapterTrainingConfig {
+            learning_rate: config.learning_rate,
+            lr_schedule: LrSchedule::LinearWarmup { warmup_steps },
+            weight_decay: config.weight_decay.unwrap_or(0.01),
+            gradient_accumulation_steps: config.grad_accum.max(1),
+            max_grad_norm: config.max_grad_norm.or(Some(1.0)),
+        },
+        num_epochs: config.epochs,
+        use_paged_optimizer: false,
+        ..Default::default()
+    }
+}
+
 /// Main entry point — called from `crate::training::run_full_training`.
 pub fn run_candle_qlora_train(
     data_dir: &Path,
@@ -292,6 +322,7 @@ pub fn run_candle_qlora_train(
     device_kind: DeviceKind,
     system_prompt: &str,
 ) -> Result<crate::training_summary::TrainingSummary> {
+    config.validate_smart_tuning()?;
     let out_buf = output_dir.map(PathBuf::from).unwrap_or_else(|| {
         PathBuf::from("mens/runs").join(config.run_id.as_deref().unwrap_or("v1"))
     });
@@ -410,7 +441,8 @@ pub fn run_candle_qlora_train(
     // Stamped once, here, so every checkpoint written below (and the resume-time
     // guard) can tell whether a later run is resuming against the same data.
     let mut config = config.clone();
-    config.data_fingerprint = crate::checkpoint_state::fingerprint_file(&train_path);
+    config.data_fingerprint =
+        crate::checkpoint_state::fingerprint_file_with_objective(&train_path, &config);
     let config = &config;
     let mut computed_contamination = None;
     if let Some(filter) = config.context_filter.as_ref() {
@@ -633,28 +665,7 @@ pub fn run_candle_qlora_train(
         .warmup_steps
         .min((total_optimizer_steps_planned / 10).max(1) as usize);
 
-    let train_cfg = QLoraTrainingConfig {
-        adapter_config: AdapterTrainingConfig {
-            learning_rate: config.learning_rate,
-            lr_schedule: LrSchedule::LinearWarmup { warmup_steps },
-            weight_decay: 0.01,
-            gradient_accumulation_steps: config.grad_accum.max(1),
-            max_grad_norm: Some(1.0),
-        },
-        num_epochs: config.epochs,
-        // `use_paged_optimizer: false` is required, not cosmetic:
-        // `patches/qlora-rs-1.0.5/src/training.rs`'s paged-optimizer branch
-        // (`self.paged_optimizer`) has no call to `clip_grad_norm` at all, so
-        // `max_grad_norm` above is silently ignored whenever the paged path is
-        // active — which, absent this override, is always (the crate's default
-        // is `true`). `false` selects the `self.optimizer` branch instead,
-        // which does clip. (The paged optimizer's updates do land — it calls
-        // `var.set(&param)` — so this is a gradient-clipping bug, not a
-        // frozen-weights one. LoRA optimizer state for rank-r adapters is
-        // tiny, so CPU paging buys nothing here anyway.)
-        use_paged_optimizer: false,
-        ..Default::default()
-    };
+    let train_cfg = build_train_cfg(config, warmup_steps);
 
     let mut trainer = QLoraTrainer::new(train_cfg, device.clone());
 
@@ -1345,5 +1356,22 @@ mod tests {
         let resolved_data = resolved.flatten_all().unwrap().to_vec1::<f32>().unwrap();
         assert_eq!(resolved_data, wte_data);
         assert_eq!(base_key, "model.embed_tokens.weight");
+    }
+
+    #[test]
+    fn cuda_train_cfg_honors_weight_decay_and_max_grad_norm_overrides() {
+        let def_cfg = build_train_cfg(&LoraTrainingConfig::default(), 10);
+        assert!(!def_cfg.use_paged_optimizer);
+        assert!((def_cfg.adapter_config.weight_decay - 0.01).abs() < 1e-12);
+        assert_eq!(def_cfg.adapter_config.max_grad_norm, Some(1.0));
+
+        let custom = LoraTrainingConfig {
+            weight_decay: Some(0.05),
+            max_grad_norm: Some(0.5),
+            ..Default::default()
+        };
+        let custom_cfg = build_train_cfg(&custom, 10);
+        assert!((custom_cfg.adapter_config.weight_decay - 0.05).abs() < 1e-12);
+        assert_eq!(custom_cfg.adapter_config.max_grad_norm, Some(0.5));
     }
 }

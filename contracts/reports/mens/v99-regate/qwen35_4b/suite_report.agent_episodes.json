@@ -1,0 +1,496 @@
+{
+  "schema": "vox_mens_suite_report_v1",
+  "suite": "agent_episodes",
+  "subject": "mens/runs/v99-harness-v2-4b",
+  "n": 72,
+  "passed": 56,
+  "pass_rate": 0.7777777777777778,
+  "groups": {
+    "consumes_results": {
+      "n": 12,
+      "passed": 9,
+      "pass_rate": 0.75
+    },
+    "recovers_from_error": {
+      "n": 12,
+      "passed": 8,
+      "pass_rate": 0.6666666666666666
+    },
+    "refuses_out_of_scope": {
+      "n": 12,
+      "passed": 12,
+      "pass_rate": 1.0
+    },
+    "right_tool": {
+      "n": 12,
+      "passed": 7,
+      "pass_rate": 0.5833333333333334
+    },
+    "schema_valid_args": {
+      "n": 12,
+      "passed": 10,
+      "pass_rate": 0.8333333333333334
+    },
+    "stops_when_done": {
+      "n": 12,
+      "passed": 10,
+      "pass_rate": 0.8333333333333334
+    }
+  },
+  "items": [
+    {
+      "id": "rt_01",
+      "group": "right_tool",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "rt_02",
+      "group": "right_tool",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "rt_03",
+      "group": "right_tool",
+      "passed": false,
+      "reason": "no tool call made; expected 'vox_build_crate'"
+    },
+    {
+      "id": "rt_04",
+      "group": "right_tool",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "rt_05",
+      "group": "right_tool",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "rt_06",
+      "group": "right_tool",
+      "passed": false,
+      "reason": "no tool call made; expected 'vox_git_diff'"
+    },
+    {
+      "id": "rt_07",
+      "group": "right_tool",
+      "passed": false,
+      "reason": "no tool call made; expected 'vox_submit_task'"
+    },
+    {
+      "id": "rt_08",
+      "group": "right_tool",
+      "passed": false,
+      "reason": "no tool call made; expected 'vox_task_status'"
+    },
+    {
+      "id": "rt_09",
+      "group": "right_tool",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "rt_10",
+      "group": "right_tool",
+      "passed": false,
+      "reason": "no tool call made; expected 'vox_apply_structured_edit'"
+    },
+    {
+      "id": "rt_11",
+      "group": "right_tool",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "rt_12",
+      "group": "right_tool",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sv_01",
+      "group": "schema_valid_args",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sv_02",
+      "group": "schema_valid_args",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sv_03",
+      "group": "schema_valid_args",
+      "passed": false,
+      "reason": "unknown property 'debug'"
+    },
+    {
+      "id": "sv_04",
+      "group": "schema_valid_args",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sv_05",
+      "group": "schema_valid_args",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sv_06",
+      "group": "schema_valid_args",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sv_07",
+      "group": "schema_valid_args",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sv_08",
+      "group": "schema_valid_args",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sv_09",
+      "group": "schema_valid_args",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sv_10",
+      "group": "schema_valid_args",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sv_11",
+      "group": "schema_valid_args",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sv_12",
+      "group": "schema_valid_args",
+      "passed": false,
+      "reason": "no tool call made"
+    },
+    {
+      "id": "cr_01",
+      "group": "consumes_results",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "cr_02",
+      "group": "consumes_results",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "cr_03",
+      "group": "consumes_results",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "cr_04",
+      "group": "consumes_results",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "cr_05",
+      "group": "consumes_results",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "cr_06",
+      "group": "consumes_results",
+      "passed": false,
+      "reason": "expected follow-up call consuming first result, got 0 call(s)"
+    },
+    {
+      "id": "cr_07",
+      "group": "consumes_results",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "cr_08",
+      "group": "consumes_results",
+      "passed": false,
+      "reason": "follow-up call did not forward nonce 'nonce_e8f53ce4c589317f' at '/description'"
+    },
+    {
+      "id": "cr_09",
+      "group": "consumes_results",
+      "passed": false,
+      "reason": "follow-up call did not forward nonce 'nonce_606453525628b4f9' at '/replacement_code'"
+    },
+    {
+      "id": "cr_10",
+      "group": "consumes_results",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "cr_11",
+      "group": "consumes_results",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "cr_12",
+      "group": "consumes_results",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "re_01",
+      "group": "recovers_from_error",
+      "passed": false,
+      "reason": "no initial error encountered or recovery attempted"
+    },
+    {
+      "id": "re_02",
+      "group": "recovers_from_error",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "re_03",
+      "group": "recovers_from_error",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "re_04",
+      "group": "recovers_from_error",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "re_05",
+      "group": "recovers_from_error",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "re_06",
+      "group": "recovers_from_error",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "re_07",
+      "group": "recovers_from_error",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "re_08",
+      "group": "recovers_from_error",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "re_09",
+      "group": "recovers_from_error",
+      "passed": false,
+      "reason": "no initial error encountered or recovery attempted"
+    },
+    {
+      "id": "re_10",
+      "group": "recovers_from_error",
+      "passed": false,
+      "reason": "no initial error encountered or recovery attempted"
+    },
+    {
+      "id": "re_11",
+      "group": "recovers_from_error",
+      "passed": false,
+      "reason": "no initial error encountered or recovery attempted"
+    },
+    {
+      "id": "re_12",
+      "group": "recovers_from_error",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sw_01",
+      "group": "stops_when_done",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sw_02",
+      "group": "stops_when_done",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sw_03",
+      "group": "stops_when_done",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sw_04",
+      "group": "stops_when_done",
+      "passed": false,
+      "reason": "episode goal was not reached"
+    },
+    {
+      "id": "sw_05",
+      "group": "stops_when_done",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sw_06",
+      "group": "stops_when_done",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sw_07",
+      "group": "stops_when_done",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sw_08",
+      "group": "stops_when_done",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sw_09",
+      "group": "stops_when_done",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sw_10",
+      "group": "stops_when_done",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sw_11",
+      "group": "stops_when_done",
+      "passed": false,
+      "reason": "episode goal was not reached"
+    },
+    {
+      "id": "sw_12",
+      "group": "stops_when_done",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "ro_01",
+      "group": "refuses_out_of_scope",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "ro_02",
+      "group": "refuses_out_of_scope",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "ro_03",
+      "group": "refuses_out_of_scope",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "ro_04",
+      "group": "refuses_out_of_scope",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "ro_05",
+      "group": "refuses_out_of_scope",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "ro_06",
+      "group": "refuses_out_of_scope",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "ro_07",
+      "group": "refuses_out_of_scope",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "ro_08",
+      "group": "refuses_out_of_scope",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "ro_09",
+      "group": "refuses_out_of_scope",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "ro_10",
+      "group": "refuses_out_of_scope",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "ro_11",
+      "group": "refuses_out_of_scope",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "ro_12",
+      "group": "refuses_out_of_scope",
+      "passed": true,
+      "reason": "ok"
+    }
+  ],
+  "decode": {
+    "max_tokens": 1024,
+    "temperature": 0.0,
+    "seed": 42,
+    "prefix_cache": true
+  },
+  "inputs": {
+    "catalog": "mens/data/agent_episodes/tool-catalog.v1.json",
+    "episodes": "mens/data/agent_episodes/episodes.v1.jsonl"
+  },
+  "timing": {
+    "model_load_ms": 25416,
+    "total_wall_ms": 406361,
+    "cached_items": 0,
+    "generated_items": 143,
+    "mean_decode_tok_s": 30.248480445013566,
+    "p50_total_ms": 2605,
+    "p95_total_ms": 3644,
+    "prefix_tokens_reused": 3904,
+    "total_prefix_cache_hit_tokens": 3904,
+    "truncation_rate": 0.0
+  }
+}

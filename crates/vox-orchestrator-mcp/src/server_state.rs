@@ -182,6 +182,8 @@ pub struct ServerState {
     pub quarantined_paths: Arc<PrRwLock<std::collections::BTreeSet<String>>>,
     /// Lifecycle hook registry (`HookEvent::BeforeCompaction`, `HookEvent::AfterCompaction`, ...).
     pub hook_registry: Arc<vox_skills::HookRegistry>,
+    /// Supervised local MENS / Ollama inference runtime (`vox_local_model_*` + daemon RPCs).
+    pub local_supervisor: Arc<crate::local_supervisor::LocalModelSupervisor>,
 }
 
 /// Core context accessors for MCP tool handlers.
@@ -510,6 +512,14 @@ impl ServerState {
 
         let orchestrator = Arc::new(build.orchestrator);
         let feedback = orchestrator.feedback.clone();
+        let supervisor_root = workspace_root
+            .as_deref()
+            .unwrap_or(&repository.root)
+            .to_path_buf();
+        let local_supervisor = Arc::new(crate::local_supervisor::LocalModelSupervisor::new(
+            supervisor_root,
+            Arc::clone(&orchestrator),
+        ));
         let state = Self {
             orchestrator,
             orchestrator_config: build.config,
@@ -576,6 +586,7 @@ impl ServerState {
             )),
             quarantined_paths: Arc::new(PrRwLock::new(std::collections::BTreeSet::new())),
             hook_registry: Arc::new(vox_skills::HookRegistry::new()),
+            local_supervisor,
         };
 
         // Spawn pollers
@@ -632,6 +643,14 @@ impl ServerState {
             .expect("reqwest client for vox-mcp");
 
         let feedback = orchestrator.feedback.clone();
+        let supervisor_root = workspace_root
+            .as_deref()
+            .unwrap_or(&repository.root)
+            .to_path_buf();
+        let local_supervisor = Arc::new(crate::local_supervisor::LocalModelSupervisor::new(
+            supervisor_root,
+            Arc::clone(&orchestrator),
+        ));
         let state = Self {
             orchestrator,
             orchestrator_config,
@@ -704,6 +723,7 @@ impl ServerState {
             )),
             quarantined_paths: Arc::new(PrRwLock::new(std::collections::BTreeSet::new())),
             hook_registry: Arc::new(vox_skills::HookRegistry::new()),
+            local_supervisor,
         };
         Self::spawn_external_skill_hydration(
             state.skill_registry.clone(),
@@ -1000,6 +1020,10 @@ impl ServerState {
         skill_registry: Arc<SkillRegistry>,
     ) -> Self {
         let feedback = orchestrator.feedback.clone();
+        let local_supervisor = Arc::new(crate::local_supervisor::LocalModelSupervisor::new(
+            repository.root.clone(),
+            Arc::clone(&orchestrator),
+        ));
         Self {
             orchestrator,
             orchestrator_config,
@@ -1070,6 +1094,7 @@ impl ServerState {
             )),
             quarantined_paths: Arc::new(PrRwLock::new(std::collections::BTreeSet::new())),
             hook_registry: Arc::new(vox_skills::HookRegistry::new()),
+            local_supervisor,
         }
     }
 

@@ -71,6 +71,26 @@ pub(crate) const MAX_UNCOMPRESSED_BYTES: u64 = 512 * 1024 * 1024;
 /// Maximum entries in one archive.
 const MAX_ENTRIES: usize = 10_000;
 
+fn validate_tar_entry_path(path: &Path, dest_dir: &Path) -> Result<std::path::PathBuf> {
+    if path.is_absolute()
+        || path.components().any(|c| {
+            matches!(
+                c,
+                std::path::Component::Prefix(_)
+                    | std::path::Component::RootDir
+                    | std::path::Component::ParentDir
+            )
+        })
+    {
+        bail!("Tar Slip detected: path {:?} escapes destination", path);
+    }
+    let outpath = dest_dir.join(path);
+    if !outpath.starts_with(dest_dir) {
+        bail!("Tar Slip detected: path {:?} escapes destination", path);
+    }
+    Ok(outpath)
+}
+
 fn extract_targz(data: &[u8], dest_dir: &Path) -> Result<()> {
     use flate2::read::GzDecoder;
     use tar::{Archive, EntryType};
@@ -111,17 +131,7 @@ fn extract_targz(data: &[u8], dest_dir: &Path) -> Result<()> {
         }
 
         let path = entry.path().context("decode tar entry path")?.into_owned();
-        if path.is_absolute()
-            || path
-                .components()
-                .any(|c| matches!(c, std::path::Component::ParentDir))
-        {
-            bail!("Tar Slip detected: path {:?} escapes destination", path);
-        }
-        let outpath = dest_dir.join(&path);
-        if !outpath.starts_with(dest_dir) {
-            bail!("Tar Slip detected: path {:?} escapes destination", path);
-        }
+        let outpath = validate_tar_entry_path(&path, dest_dir)?;
 
         // `entry.size()` (not `entry.header().size()`) — the raw header field is
         // overridden by a PAX `size` extension record when one is present, and
@@ -152,22 +162,12 @@ fn extract_targz(data: &[u8], dest_dir: &Path) -> Result<()> {
     Ok(())
 }
 
-#[cfg_attr(not(windows), allow(unused_variables))]
 fn extract_zip(data: &[u8], dest_dir: &Path) -> Result<()> {
-    #[cfg(windows)]
-    {
-        return extract_zip_capped(data, dest_dir, MAX_UNCOMPRESSED_BYTES);
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (data, dest_dir);
-        bail!(".zip extraction is only supported on Windows")
-    }
+    extract_zip_capped(data, dest_dir, MAX_UNCOMPRESSED_BYTES)
 }
 
 /// Inner form with an injectable cap, so tests can trip the bound without
 /// building a 512 MiB archive.
-#[cfg(windows)]
 fn extract_zip_capped(data: &[u8], dest_dir: &Path, max_uncompressed: u64) -> Result<()> {
     {
         // Same bounds as `extract_targz`. This is the WINDOWS release path and
@@ -311,7 +311,6 @@ mod tests {
     /// Uses the raw GNU header rather than `append_data`, because tar-rs's
     /// `Header::set_path` REFUSES `..` — the safe API cannot express the attack
     /// this test exists to catch.
-    #[cfg(unix)]
     fn targz_with_raw_name(name: &[u8], contents: &[u8]) -> Vec<u8> {
         use flate2::Compression;
         use flate2::write::GzEncoder;
@@ -363,9 +362,8 @@ mod tests {
         );
     }
 
-    /// Parity tests for the WINDOWS path. `extract_zip` is `#[cfg(windows)]`,
-    /// so these are too — on other hosts the function is a `bail!` stub.
-    #[cfg(windows)]
+    /// Parity tests for the zip extraction path (used on Windows releases and
+    /// cross-platform `.zip` plugin bundles).
     #[test]
     fn extract_zip_rejects_a_zip_bomb_bounded_on_actual_bytes() {
         use std::io::Write;
@@ -388,7 +386,6 @@ mod tests {
         assert!(err.to_string().contains("expands beyond"), "got: {err}");
     }
 
-    #[cfg(windows)]
     #[test]
     fn extract_zip_accepts_a_normal_entry() {
         use std::io::Write;
@@ -488,7 +485,6 @@ mod tests {
         assert!(err.to_string().contains("expands beyond"), "got: {err}");
     }
 
-    #[cfg(windows)]
     #[test]
     fn test_extract_zip_prevents_zip_slip() {
         use zip::ZipWriter;
@@ -505,5 +501,31 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let err = extract_zip(&buf, tmp.path()).unwrap_err();
         assert!(err.to_string().contains("Zip Slip detected"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn extract_targz_rejects_root_dir_entry() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let data = targz_with_raw_name(b"/etc/passwd", b"pwned");
+        let err = extract_targz(&data, dir.path()).expect_err("must reject rooted tar entry");
+        assert!(
+            err.to_string().contains("escapes destination"),
+            "expected a traversal rejection, got: {err}"
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn extract_targz_rejects_prefix_entry() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        for raw in [&b"C:foo"[..], &b"C:\\foo"[..]] {
+            let data = targz_with_raw_name(raw, b"pwned");
+            let err = extract_targz(&data, dir.path()).expect_err("must reject prefix tar entry");
+            assert!(
+                err.to_string().contains("escapes destination"),
+                "expected a traversal rejection, got: {err}"
+            );
+        }
     }
 }

@@ -146,6 +146,7 @@ mod resolve_tests {
             id: id.to_string(),
             label: id.rsplit("::").next().unwrap_or(id).to_string(),
             kind: "fn".to_string(),
+            ..Default::default()
         }
     }
 
@@ -284,11 +285,13 @@ mod resolve_tests {
                 id: "m.rs::a".into(),
                 label: "a".into(),
                 kind: "fn".into(),
+                ..Default::default()
             },
             ExtractedNode {
                 id: "m.rs::b".into(),
                 label: "b".into(),
                 kind: "fn".into(),
+                ..Default::default()
             },
         ];
         let edges = vec![ExtractedEdge {
@@ -309,6 +312,7 @@ mod resolve_tests {
             id: "cmd:real".into(),
             label: "real".into(),
             kind: "command".into(),
+            ..Default::default()
         }];
         let edges = vec![
             ExtractedEdge {

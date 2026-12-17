@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 pub const RECEIPT_SCHEMA: &str = "vox_mens_gate_receipt_v2";
 pub const SPOKE_GATES_SCHEMA: &str = "vox_mens_spoke_gates_v1";
 
-/// Four canonical states for receipts and spoke gate evaluations.
+/// Five canonical states for receipts and spoke gate evaluations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GateState {
@@ -18,6 +18,8 @@ pub enum GateState {
     Failed,
     NeedsReGate,
     NotRun,
+    /// A relative verdict that showed the adapter neither better nor worse. Not a pass.
+    Inconclusive,
 }
 
 impl GateState {
@@ -27,6 +29,7 @@ impl GateState {
             Self::Failed => "failed",
             Self::NeedsReGate => "needs_re_gate",
             Self::NotRun => "not_run",
+            Self::Inconclusive => "inconclusive",
         }
     }
 }
@@ -93,8 +96,32 @@ pub fn substantive_gate_count(receipt: &Value) -> usize {
     })
 }
 
+/// Dotted path of the first key of `bound` that the receipt's inputs do not carry
+/// with the same value. Extra receipt keys are ignored.
+pub fn first_bound_difference(receipt_inputs: &Value, bound: &Value) -> Option<String> {
+    bound
+        .as_object()?
+        .iter()
+        .find_map(|(key, want)| match (receipt_inputs.get(key), want) {
+            (Some(got @ Value::Object(_)), Value::Object(_)) => {
+                first_bound_difference(got, want).map(|rest| format!("{key}.{rest}"))
+            }
+            (got, _) => (got != Some(want)).then(|| key.clone()),
+        })
+}
+
 /// Truth table resolution of gate state from a receipt and current policy/adapter expectation.
 pub fn gate_state(receipt: Option<&Value>, current: &CurrentGate) -> (GateState, String) {
+    gate_state_bound(receipt, current, None)
+}
+
+/// [`gate_state`], also requiring the receipt to carry `bound`: the hashes of its inputs as
+/// they are now. Staleness is decided before the verdict, so a stale pass is not a pass.
+pub fn gate_state_bound(
+    receipt: Option<&Value>,
+    current: &CurrentGate,
+    bound: Option<&Value>,
+) -> (GateState, String) {
     let Some(r) = receipt else {
         return (GateState::NotRun, "no receipt".to_string());
     };
@@ -132,7 +159,29 @@ pub fn gate_state(receipt: Option<&Value>, current: &CurrentGate) -> (GateState,
         }
     }
 
-    // 4. Blocking row with passed == false -> Failed
+    // 4. A bound input changed -> NeedsReGate
+    if let Some(path) = bound.and_then(|b| first_bound_difference(&r["inputs"], b)) {
+        let spoke = r["spoke"].as_str().unwrap_or("<spoke>");
+        return (
+            GateState::NeedsReGate,
+            format!("bound input changed: {path} (re-run `vox mens eval-gate --spoke {spoke}`)"),
+        );
+    }
+
+    // 5. A relative receipt's verdict decides; its rows are evidence. This precedes the
+    //    row rules below, which need two rows and a rust receipt has one.
+    if let Some(verdict) = r.get("verdict") {
+        let state = match verdict.as_str() {
+            Some("pass") => GateState::Passed,
+            Some("fail") => GateState::Failed,
+            Some("inconclusive") => GateState::Inconclusive,
+            _ => return (GateState::NeedsReGate, format!("unknown verdict {verdict}")),
+        };
+        let why = r["verdict_reason"].as_str().unwrap_or("no reason recorded");
+        return (state, format!("verdict {}: {why}", state.as_str()));
+    }
+
+    // 6. Blocking row with passed == false -> Failed
     if let Some(gates) = r.get("gates").and_then(|g| g.as_array()) {
         for g in gates {
             let passed = g.get("passed").and_then(|b| b.as_bool()).unwrap_or(false);
@@ -148,7 +197,7 @@ pub fn gate_state(receipt: Option<&Value>, current: &CurrentGate) -> (GateState,
         }
     }
 
-    // 5. Non-discriminating row -> NotRun
+    // 7. Non-discriminating row -> NotRun
     if let Some(gates) = r.get("gates").and_then(|g| g.as_array()) {
         for g in gates {
             if let Some(false) = g.get("discriminating").and_then(|b| b.as_bool()) {
@@ -158,7 +207,7 @@ pub fn gate_state(receipt: Option<&Value>, current: &CurrentGate) -> (GateState,
         }
     }
 
-    // 6. Fewer than two substantive gates -> NotRun
+    // 8. Fewer than two substantive gates -> NotRun
     let count = substantive_gate_count(r);
     if count < 2 {
         return (
@@ -167,7 +216,7 @@ pub fn gate_state(receipt: Option<&Value>, current: &CurrentGate) -> (GateState,
         );
     }
 
-    // 7. Otherwise Passed
+    // 9. Otherwise Passed
     (GateState::Passed, "all gates passed".to_string())
 }
 
@@ -377,3 +426,7 @@ mod tests {
         assert_eq!(reason, "all gates passed");
     }
 }
+
+#[cfg(test)]
+#[path = "gate_state_bound_tests.rs"]
+mod bound_tests;

@@ -457,7 +457,9 @@ pub async fn sync_community_intelligence_from_remote(
     endpoint_override: Option<&str>,
     cache_path: Option<&std::path::Path>,
 ) -> Result<Option<CommunityIntelligenceBundleV1>> {
-    if crate::route_policy::inference_privacy_local_only_from_env() {
+    if crate::route_policy::inference_privacy_mode()
+        != crate::route_policy::InferencePrivacyMode::Any
+    {
         return Ok(None);
     }
     if !is_community_intelligence_enabled() {

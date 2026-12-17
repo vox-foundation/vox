@@ -18,9 +18,46 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{QLoraError, Result};
 use crate::quantization::{
-    ComputeDType, QuantizationConfig, QuantizedTensor, dequantize_nf4_with_dtype,
-    quantize_nf4_with_config,
+    dequantize_nf4_with_dtype, quantize_nf4_with_config, ComputeDType, QuantizationConfig,
+    QuantizedTensor,
 };
+
+std::thread_local! {
+    static LORA_BYPASS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+struct LoraBypassGuard {
+    prev: bool,
+}
+
+impl Drop for LoraBypassGuard {
+    fn drop(&mut self) {
+        LORA_BYPASS.with(|flag| flag.set(self.prev));
+    }
+}
+
+/// Returns `true` when the current thread is inside a [`with_lora_disabled`] scope.
+#[must_use]
+pub fn is_lora_disabled() -> bool {
+    LORA_BYPASS.with(std::cell::Cell::get)
+}
+
+/// Temporarily bypass all trainable `LoRA` adapter deltas on the current thread so
+/// [`QuantizedLinear`] evaluates the exact frozen NF4 base projection (`pi_ref`) without
+/// duplicating base weights in memory.
+///
+/// # Synchronous-Thread & `LoftQ` Invariants
+/// - Bypass state is `thread_local!`: `f` MUST run synchronously on the calling thread
+///   (do not return an unawaited `Future` or dispatch `QuantizedLinear` forwards across
+///   spawned worker/Rayon threads inside `f`).
+/// - Assumes unadapted NF4 base weights (`loftq_iterations == 0`); if `LoftQ` residual
+///   initialization modified base NF4 blocks, bypassing `LoRA` evaluates $Q \neq W_{\text{base}}$.
+/// - Previous state is restored via [`Drop`] even on nested scopes or panic/unwind.
+pub fn with_lora_disabled<R, F: FnOnce() -> R>(f: F) -> R {
+    let prev = LORA_BYPASS.with(|flag| flag.replace(true));
+    let _guard = LoraBypassGuard { prev };
+    f()
+}
 
 /// Apply a `candle_nn::Linear`-style (no-bias) projection `x @ w^T` where `w` has
 /// shape `[out, in]`, mirroring how peft_rs's LoRA A/B (built via `linear_no_bias`)
@@ -268,25 +305,18 @@ pub struct QuantizedLinear {
 }
 
 impl QuantizedLinear {
-    /// Create a new quantized linear layer from existing weights.
-    ///
-    /// Uses on-the-fly dequantization by default (memory-optimal).
-    /// Set `config.cache_dequantized = true` for inference speedup.
-    ///
-    /// # Arguments
-    /// * `weight` - Full-precision weight tensor to quantize
-    /// * `bias` - Optional bias tensor (kept in full precision)
-    /// * `config` - `QLoRA` configuration
-    /// * `device` - Device for computation
-    ///
-    /// # Errors
-    /// Returns error if weight tensor has invalid shape or quantization fails
-    pub fn from_weight(
+    #[allow(clippy::type_complexity)]
+    fn quantize_for_inference(
         weight: &Tensor,
-        bias: Option<Tensor>,
         config: &QLoraConfig,
         device: &Device,
-    ) -> Result<Self> {
+    ) -> Result<(
+        usize,
+        usize,
+        QuantizedTensor,
+        Option<Tensor>,
+        Option<(Tensor, Tensor, usize, usize, DType, bool)>,
+    )> {
         warn_cpu_fallback(device);
         let shape = weight.shape().dims();
         if shape.len() != 2 {
@@ -294,12 +324,8 @@ impl QuantizedLinear {
         }
         let (out_features, in_features) = (shape[0], shape[1]);
 
-        // Quantize the base weight using full config
         let quantized_weight = quantize_nf4_with_config(weight, &config.quantization)?;
 
-        // Only cache if explicitly requested. On Metal with aligned block-64 NF4, keep
-        // compact NF4 bytes + F32 block scales on GPU (~0.56 B/param instead of 2 B/param
-        // BF16) and dispatch fused nf4_gemv on M<=16 decode / nf4_dequant on M>16 prefill.
         let (quantized_weight, cached_weight, gpu_nf4) = if config.cache_dequantized {
             let (q, gpu_nf4) = Self::try_stage_metal_nf4(
                 quantized_weight,
@@ -332,6 +358,37 @@ impl QuantizedLinear {
             (quantized_weight, None, None)
         };
 
+        Ok((
+            out_features,
+            in_features,
+            quantized_weight,
+            cached_weight,
+            gpu_nf4,
+        ))
+    }
+
+    /// Create a new quantized linear layer from existing weights.
+    ///
+    /// Uses on-the-fly dequantization by default (memory-optimal).
+    /// Set `config.cache_dequantized = true` for inference speedup.
+    ///
+    /// # Arguments
+    /// * `weight` - Full-precision weight tensor to quantize
+    /// * `bias` - Optional bias tensor (kept in full precision)
+    /// * `config` - `QLoRA` configuration
+    /// * `device` - Device for computation
+    ///
+    /// # Errors
+    /// Returns error if weight tensor has invalid shape or quantization fails
+    pub fn from_weight(
+        weight: &Tensor,
+        bias: Option<Tensor>,
+        config: &QLoraConfig,
+        device: &Device,
+    ) -> Result<Self> {
+        let (out_features, in_features, quantized_weight, cached_weight, gpu_nf4) =
+            Self::quantize_for_inference(weight, config, device)?;
+
         // Create LoRA adapter
         let lora =
             LoraLayer::new_with_zeros(in_features, out_features, config.lora.clone(), device)?;
@@ -343,6 +400,66 @@ impl QuantizedLinear {
             bias,
             lora,
             lora_zero: config.lora.loftq_iterations == 0,
+            device: device.clone(),
+            config: config.clone(),
+        })
+    }
+
+    /// Create an inference quantized linear layer from an unperturbed base `weight` (`NF4(W)`)
+    /// plus trained full-precision LoRA factors `(lora_a, lora_b, scaling)`.
+    ///
+    /// Unlike folding `W + ΔW` before NF4 quantization (which destroys small updates below the
+    /// 4-bit step size), this computes `NF4(W) @ x + (x @ A^T @ B^T) * scaling` on every forward
+    /// pass, matching how QLoRA trained the adapter.
+    ///
+    /// # Errors
+    /// Returns error if weight/LoRA shapes disagree or quantization fails.
+    pub fn from_weight_with_lora(
+        weight: &Tensor,
+        bias: Option<Tensor>,
+        lora_a: &Tensor,
+        lora_b: &Tensor,
+        scaling: f64,
+        config: &QLoraConfig,
+        device: &Device,
+    ) -> Result<Self> {
+        let (out_features, in_features, quantized_weight, cached_weight, gpu_nf4) =
+            Self::quantize_for_inference(weight, config, device)?;
+
+        let a_dims = lora_a.dims();
+        let b_dims = lora_b.dims();
+        if a_dims.len() != 2 || b_dims.len() != 2 {
+            return Err(QLoraError::InvalidConfig(
+                "LoRA factors must be 2D tensors".into(),
+            ));
+        }
+        if a_dims[1] != in_features || b_dims[0] != out_features || a_dims[0] != b_dims[1] {
+            return Err(QLoraError::InvalidConfig(format!(
+                "LoRA shape mismatch for base [{out_features}, {in_features}]: A={a_dims:?}, B={b_dims:?}"
+            )));
+        }
+
+        let a_dev = if lora_a.dtype() == DType::F32 {
+            lora_a.to_device(device)?
+        } else {
+            lora_a.to_dtype(DType::F32)?.to_device(device)?
+        };
+        let b_dev = if lora_b.dtype() == DType::F32 {
+            lora_b.to_device(device)?
+        } else {
+            lora_b.to_dtype(DType::F32)?.to_device(device)?
+        };
+        let mut lora_cfg = config.lora.clone();
+        lora_cfg.r = a_dims[0];
+        let lora = LoraLayer::from_weights(a_dev, b_dev, scaling, lora_cfg)?;
+
+        Ok(Self {
+            quantized_weight,
+            cached_weight,
+            gpu_nf4,
+            bias,
+            lora,
+            lora_zero: false,
             device: device.clone(),
             config: config.clone(),
         })
@@ -683,14 +800,14 @@ impl QuantizedLinear {
         // peft_rs applies no dropout in forward (the `dropout` config field is unused),
         // so there is nothing further to replicate. Scaling = alpha/r (or alpha/sqrt(r)
         // for rsLoRA) is taken verbatim from the layer.
-        let output = if self.lora_zero {
+        let output = if self.lora_zero || is_lora_disabled() {
             base_output
         } else {
             let (lora_a, lora_b) = self.lora.weights();
             let act_dtype = base_output.dtype();
             let a = lora_a.to_dtype(act_dtype)?; // [r, in_features]
             let b = lora_b.to_dtype(act_dtype)?; // [out_features, r]
-            // x @ A^T -> [..., r]; (x @ A^T) @ B^T -> [..., out_features]
+                                                 // x @ A^T -> [..., r]; (x @ A^T) @ B^T -> [..., out_features]
             let lora_out = linear_no_bias_t(input, &a)?;
             let lora_out = linear_no_bias_t(&lora_out, &b)?;
             let lora_out = (lora_out * self.lora.scaling())?;
@@ -814,15 +931,37 @@ impl QuantizedLinear {
                 }
             };
 
-        let output = if self.lora_zero {
+        let output = if self.lora_zero || is_lora_disabled() {
             base_output
         } else {
             let (lora_a, lora_b) = self.lora.weights();
             let act_dtype = base_output.dtype();
             let a = lora_a.to_dtype(act_dtype)?;
             let b = lora_b.to_dtype(act_dtype)?;
-            let lora_out = linear_no_bias_t(input, &a)?;
+            let mut x_2d = input.reshape(&[m, in_dim])?;
+            if x_2d.dtype() != act_dtype {
+                x_2d = x_2d.to_dtype(act_dtype)?;
+            }
+            let padded_m = Self::padded_rows(m, gemm_rows);
+            let padded_x = if padded_m > m {
+                let zeros = Tensor::zeros((padded_m - m, in_dim), act_dtype, x_2d.device())?;
+                Tensor::cat(&[&x_2d, &zeros], 0)?
+            } else {
+                x_2d
+            };
+            let lora_out = linear_no_bias_t(&padded_x, &a)?;
             let lora_out = linear_no_bias_t(&lora_out, &b)?;
+            let lora_out = if padded_m > m {
+                lora_out.narrow(0, 0, m)?
+            } else {
+                lora_out
+            };
+            let lora_out = if let Some((batch, seq)) = out_shape {
+                let out_f = lora_out.dim(1)?;
+                lora_out.reshape(&[batch, seq, out_f])?
+            } else {
+                lora_out
+            };
             let lora_out = (lora_out * self.lora.scaling())?;
             base_output.broadcast_add(&lora_out)?
         };
@@ -882,7 +1021,7 @@ impl QuantizedLinear {
             } else {
                 base_2d
             };
-            let output = if self.lora_zero {
+            let output = if self.lora_zero || is_lora_disabled() {
                 base_output
             } else {
                 let (lora_a, lora_b) = self.lora.weights();
@@ -1259,5 +1398,208 @@ mod tests {
 
         // B: [out_features, r] = [128, 8]
         assert_eq!(b_weight.dims(), &[128, 8]);
+    }
+
+    #[test]
+    fn test_from_weight_with_lora_preserves_sub_quantization_delta() {
+        let mut config = QLoraConfig::preset_all_bf16(4, 4);
+        config.quantization.compute_dtype = ComputeDType::F32;
+        let device = Device::Cpu;
+        let (out_f, in_f, rank) = (64usize, 64usize, 4usize);
+
+        let w_data: Vec<f32> = (0..(out_f * in_f))
+            .map(|i| (((i * 37 + 11) % 200) as f32 - 100.0) * 0.002)
+            .collect();
+        let w = Tensor::from_vec(w_data, (out_f, in_f), &device).unwrap();
+
+        let a_data: Vec<f32> = (0..(rank * in_f))
+            .map(|i| (((i * 13 + 3) % 41) as f32 - 20.0) * 0.002)
+            .collect();
+        let b_data: Vec<f32> = (0..(out_f * rank))
+            .map(|i| (((i * 19 + 7) % 31) as f32 - 15.0) * 1e-4)
+            .collect();
+        let a = Tensor::from_vec(a_data, (rank, in_f), &device).unwrap();
+        let b = Tensor::from_vec(b_data, (out_f, rank), &device).unwrap();
+        let scaling = 1.0_f64;
+
+        let base_only = QuantizedLinear::from_weight(&w, None, &config, &device).unwrap();
+        let with_lora =
+            QuantizedLinear::from_weight_with_lora(&w, None, &a, &b, scaling, &config, &device)
+                .unwrap();
+
+        let x = Tensor::ones(&[2, in_f], DType::F32, &device).unwrap();
+        let y_base = base_only.forward(&x).unwrap();
+        let y_lora = with_lora.forward(&x).unwrap();
+        let y_expected_delta = x
+            .matmul(&a.t().unwrap())
+            .unwrap()
+            .matmul(&b.t().unwrap())
+            .unwrap();
+        let actual_delta = (&y_lora - &y_base).unwrap();
+        let max_err = (&actual_delta - &y_expected_delta)
+            .unwrap()
+            .abs()
+            .unwrap()
+            .flatten_all()
+            .unwrap()
+            .max(0)
+            .unwrap()
+            .to_scalar::<f32>()
+            .unwrap();
+        assert!(
+            max_err < 1e-6,
+            "sub-NF4-quantum LoRA delta must pass through unquantized, max_err={max_err}"
+        );
+
+        let b_zero = Tensor::zeros((out_f, rank), DType::F32, &device).unwrap();
+        let zero_lora = QuantizedLinear::from_weight_with_lora(
+            &w, None, &a, &b_zero, scaling, &config, &device,
+        )
+        .unwrap();
+        let y_zero = zero_lora.forward(&x).unwrap();
+        let zero_err = (&y_zero - &y_base)
+            .unwrap()
+            .abs()
+            .unwrap()
+            .flatten_all()
+            .unwrap()
+            .max(0)
+            .unwrap()
+            .to_scalar::<f32>()
+            .unwrap();
+        assert!(
+            zero_err < 1e-7,
+            "zero LoRA B must match base-only NF4 output, zero_err={zero_err}"
+        );
+
+        // Padded GEMM width-invariance check with non-zero LoRA
+        let y_p1 = with_lora
+            .forward_padded_gemm(&x.narrow(0, 0, 1).unwrap(), 8)
+            .unwrap();
+        let y_p2 = with_lora.forward_padded_gemm(&x, 8).unwrap();
+        let pad_diff = (&y_p1 - &y_p2.narrow(0, 0, 1).unwrap())
+            .unwrap()
+            .abs()
+            .unwrap()
+            .flatten_all()
+            .unwrap()
+            .max(0)
+            .unwrap()
+            .to_scalar::<f32>()
+            .unwrap();
+        assert!(
+            pad_diff < 1e-6,
+            "padded GEMM with LoRA must be width-invariant, pad_diff={pad_diff}"
+        );
+    }
+
+    #[test]
+    fn test_with_lora_disabled_bypasses_all_entrypoints_and_unwinds_on_panic() {
+        let mut config = QLoraConfig::preset_all_bf16(4, 4);
+        config.quantization.compute_dtype = ComputeDType::F32;
+        let device = Device::Cpu;
+        let (out_f, in_f, rank) = (32usize, 32usize, 4usize);
+
+        let w_data: Vec<f32> = (0..(out_f * in_f))
+            .map(|i| (((i * 29 + 5) % 100) as f32 - 50.0) * 0.01)
+            .collect();
+        let w = Tensor::from_vec(w_data, (out_f, in_f), &device).unwrap();
+        let a_data: Vec<f32> = (0..(rank * in_f))
+            .map(|i| (((i * 11 + 3) % 37) as f32 - 18.0) * 0.05)
+            .collect();
+        let b_data: Vec<f32> = (0..(out_f * rank))
+            .map(|i| (((i * 17 + 9) % 23) as f32 - 11.0) * 0.05)
+            .collect();
+        let a = Tensor::from_vec(a_data, (rank, in_f), &device).unwrap();
+        let b = Tensor::from_vec(b_data, (out_f, rank), &device).unwrap();
+
+        let base_only = QuantizedLinear::from_weight_frozen(&w, None, &config, &device).unwrap();
+        let adapted =
+            QuantizedLinear::from_weight_with_lora(&w, None, &a, &b, 2.0, &config, &device)
+                .unwrap();
+
+        let x = Tensor::ones(&[3, in_f], DType::F32, &device).unwrap();
+        assert!(!crate::is_lora_disabled());
+
+        // Adapted output must diverge noticeably from base when LoRA is enabled.
+        let y_base_fwd = base_only.forward(&x).unwrap();
+        let y_adapt_fwd = adapted.forward(&x).unwrap();
+        let active_diff = (&y_adapt_fwd - &y_base_fwd)
+            .unwrap()
+            .abs()
+            .unwrap()
+            .flatten_all()
+            .unwrap()
+            .max(0)
+            .unwrap()
+            .to_scalar::<f32>()
+            .unwrap();
+        assert!(
+            active_diff > 1e-2,
+            "expected non-trivial LoRA delta, got {active_diff}"
+        );
+
+        // Under with_lora_disabled, all three entrypoints must match frozen base bit-for-bit.
+        crate::with_lora_disabled(|| {
+            assert!(crate::is_lora_disabled());
+            let ref_fwd = adapted.forward(&x).unwrap();
+            let ref_pad = adapted.forward_padded_gemm(&x, 8).unwrap();
+            let ref_head = adapted.forward_f32_head(&x).unwrap();
+
+            let base_pad = base_only.forward_padded_gemm(&x, 8).unwrap();
+            let base_head = base_only.forward_f32_head(&x).unwrap();
+
+            for (label, got, want) in [
+                ("forward", ref_fwd, y_base_fwd.clone()),
+                ("forward_padded_gemm", ref_pad, base_pad),
+                ("forward_f32_head", ref_head, base_head),
+            ] {
+                let err = (&got - &want)
+                    .unwrap()
+                    .abs()
+                    .unwrap()
+                    .flatten_all()
+                    .unwrap()
+                    .max(0)
+                    .unwrap()
+                    .to_scalar::<f32>()
+                    .unwrap();
+                assert!(
+                    err == 0.0,
+                    "{label} under with_lora_disabled diverged by {err}"
+                );
+            }
+
+            // Nested guard preserves outer bypass state after inner exits.
+            crate::with_lora_disabled(|| {
+                assert!(crate::is_lora_disabled());
+            });
+            assert!(crate::is_lora_disabled());
+        });
+        assert!(!crate::is_lora_disabled());
+
+        // Unwinding across with_lora_disabled must restore LORA_BYPASS = false.
+        let panic_res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            crate::with_lora_disabled(|| {
+                assert!(crate::is_lora_disabled());
+                panic!("simulated failure inside reference forward");
+            });
+        }));
+        assert!(panic_res.is_err());
+        assert!(!crate::is_lora_disabled());
+
+        // Adapted output resumes immediately after unwind.
+        let y_resumed = adapted.forward(&x).unwrap();
+        let resume_err = (&y_resumed - &y_adapt_fwd)
+            .unwrap()
+            .abs()
+            .unwrap()
+            .flatten_all()
+            .unwrap()
+            .max(0)
+            .unwrap()
+            .to_scalar::<f32>()
+            .unwrap();
+        assert_eq!(resume_err, 0.0);
     }
 }

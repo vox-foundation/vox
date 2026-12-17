@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v9.1
 milestone_name: "Honest Docs Reality Audit, Auto-Indexed Multi-Repo KB, Uncapped Polyglot OpenWiki & 4-Gate LLM Self-Healing"
-current_phase: 537
-current_phase_name: "Model-Agnostic LLM Claim NLI Verifier & Section-Scoped Tier-2 Self-Heal"
-current_plan: "537-PROGRESS.md"
-status: in_progress
-stopped_at: Phase 536 closed with caveats (WIKI-UNIFY-03 partial); Phase 537 partially done (LLM-HEAL-01 offline slice)
-last_updated: "2026-11-19T11:21:36.000Z"
-last_activity: 2026-11-19
-last_activity_desc: Completed Phase 535 (scoped multi-repo KB isolation, background daemon/GUI auto-indexing, GlobalLibrary isolation, VoxDb unification & live reindex)
+current_phase: 540
+current_phase_name: "Polyglot External-Repo E2E Proof, Axis Studio Verification & Full-Stack Closure"
+current_plan: "540-PLAN.md"
+status: milestone_complete
+stopped_at: Milestone v9.1 (Phases 534–540, 28/28 requirements) verified and archived
+last_updated: "2026-12-09T21:52:00.000Z"
+last_activity: 2026-12-09
+last_activity_desc: Verified Wave 539/540 closure, emitted v91-self-healing-openwiki-audit-proof.v1.json, and archived v9.1 milestone artifacts
 progress:
   total_phases: 7
-  completed_phases: 2
-  total_plans: 2
-  completed_plans: 2
-  percent: 29
+  completed_phases: 7
+  total_plans: 6
+  completed_plans: 6
+  percent: 100
 workstream: openwiki-self-healing-docs-ssot-v91
 ---
 
@@ -23,26 +23,28 @@ workstream: openwiki-self-healing-docs-ssot-v91
 
 ## Project Reference
 
-See: `.planning/PROJECT.md`, `.planning/workstreams/openwiki-self-healing-docs-ssot-v91/REQUIREMENTS.md`, and `.planning/workstreams/openwiki-self-healing-docs-ssot-v91/ROADMAP.md`
+See: `.planning/PROJECT.md`, `.planning/workstreams/openwiki-self-healing-docs-ssot-v91/REQUIREMENTS.md`, `.planning/workstreams/openwiki-self-healing-docs-ssot-v91/ROADMAP.md`, and `.planning/workstreams/openwiki-self-healing-docs-ssot-v91/milestones/v9.1-MILESTONE-AUDIT.md`
 Research SSOT: `docs/src/architecture/self-healing-openwiki-and-docs-reality-findings-2026.md`
+Architecture SSOT: `docs/src/architecture/openwiki-self-healing-docs-ssot-2026.md`
+Audit Proof: `contracts/reports/v91-self-healing-openwiki-audit-proof.v1.json`
 
-**Core value:** The compiler, orchestrator, runtime, knowledge base, and public documentation site (`voxlang.org`) that everything else depends on must keep building, staying verified, and passing CI from a single unified worktree (`/Users/brbrainerd/dev/vox`) or federated sibling repositories with zero LLM split-brain, while remaining **100% functional offline/standalone** with zero dependency on `vox-ops` and **100% transparent, disableable, strongly-typed telemetry**.
-**Current focus:** Phase 536 — Uncapped In-Place Living Code-to-Docs Sync & Unified CLI/MCP/GUI Engine (`WIKI-UNIFY-01..04`).
+**Core value:** The compiler, orchestrator, runtime, knowledge base, and public documentation site (`voxlang.org`) that everything else depends on must keep building, staying verified, and passing CI from a single unified worktree (`$HOME/dev/vox`) or federated sibling repositories with zero LLM split-brain, while remaining **100% functional offline/standalone** with zero dependency on `vox-ops` and **100% transparent, disableable, strongly-typed telemetry**.
+**Current focus:** Milestone `v9.1` complete (`7/7` phases, `28/28` requirements verified).
 
 ## Current Position
 
-Phase: 536 — Uncapped In-Place Living Code-to-Docs Sync & Unified CLI/MCP/GUI Engine
-Plan: Pending Wave 2 planning
-Status: Ready for Phase 536
-Last activity: 2026-11-19 — Completed Phase 535 (`535-VERIFICATION.md`, `535-SUMMARY.md`) and live `vox kb reindex`/`status`
+Phase: 540 — Polyglot External-Repo E2E Proof, Axis Studio Verification & Full-Stack Closure
+Plan: `540-PLAN.md` (completed & verified)
+Status: `milestone_complete`
+Last activity: 2026-12-09 — Completed Wave 539/540 Gatekeeper verification, emitted `v91-self-healing-openwiki-audit-proof.v1.json`, and archived `milestones/v9.1-{ROADMAP,REQUIREMENTS,MILESTONE-AUDIT}.md`
 
 ## Progress
 
-Progress: [███░░░░░░░] 29%
-**Phases Complete:** 2 / 7
-**Current Plan:** Pending Phase 536 plan
+Progress: [██████████] 100%
+**Phases Complete:** 7 / 7 (`Phases 534–540`)
+**Requirements Verified:** 28 / 28 (`TRUTH-01..04`, `KB-AUTO-01..04`, `WIKI-UNIFY-01..04`, `LLM-HEAL-01..04`, `CI-LOOP-01..04`, `CORPUS-01..04`, `VERIFY-01..04`)
 
 ## Session Continuity
 
-**Stopped At:** Phase 535 verified complete; ready for Wave 2 (Phases 536–538)
-**Resume Command:** `/gsd-discuss-phase 536 --ws openwiki-self-healing-docs-ssot-v91`
+**Stopped At:** Milestone `v9.1` (`openwiki-self-healing-docs-ssot-v91`) verified and closed (`status: milestone_complete`)
+**Audit Artifact:** `contracts/reports/v91-self-healing-openwiki-audit-proof.v1.json`

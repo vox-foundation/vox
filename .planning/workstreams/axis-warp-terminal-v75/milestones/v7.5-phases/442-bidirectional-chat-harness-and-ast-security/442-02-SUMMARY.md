@@ -36,7 +36,7 @@ key-files:
     - crates/vox-terminal-core/src/corpus/redact.rs
 
 key-decisions:
-  - "Anchored re_home() raw regex literal with `(?:` so vox-arch-check [no-hardcoded-abs-path] stays clean while matching /Users/<name>, /home/<name>, and C:\\Users\\<name> up to path/whitespace delimiters"
+  - "Anchored re_home() raw regex literal with `(?:` so vox-arch-check [no-hardcoded-abs-path] stays clean while matching $HOME>, /home/<name>, and C:\\Users\\<name> up to path/whitespace delimiters"
   - "Combined spec.id.metadata() filtering with is_user_facing_secret(spec.id), taxonomy_class_for(spec.id).is_config_only(), and _URL/_EMAIL/_USER_AGENT/_PATH suffix guards in scrub_resolved_secrets so operator config knobs (e.g. VOX_MODEL, GEMINI_TUNING_TEMPERATURE) never cause false-positive redactions"
   - "Named the credential stall flag Block.credential_prompt (never password_*/secret_*) so serde serialization passes vox ci secret-env-guard"
 

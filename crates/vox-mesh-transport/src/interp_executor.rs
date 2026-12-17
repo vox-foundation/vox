@@ -450,6 +450,7 @@ impl JobExecutor for InterpExecutor {
                     vox: env!("CARGO_PKG_VERSION").to_string(),
                     task_kinds: vec![TaskKind::VoxScript],
                     engines: Vec::new(),
+                    inference: None,
                 },
                 JobRequest::QueueStats => JobResponse::QueueStats(crate::protocol::QueueStats {
                     pending_count: self.pending_count(),
@@ -480,6 +481,9 @@ impl JobExecutor for InterpExecutor {
                     } else {
                         self.run_script(job.peer, job_id, &job.payload).await
                     }
+                }
+                JobRequest::InferChat { .. } => {
+                    JobResponse::Failed("no inference engine installed".to_string())
                 }
             })
         })

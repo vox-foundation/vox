@@ -187,7 +187,34 @@ pub fn select_size_for_tag(
     }))
 }
 
-/// Pick a size from `qwen3_code`. `explicit` is `--model`, `--base` or `VOX_MENS_DEFAULT_MODEL`.
+/// Determine the ladder tag for a rung (`"qwen3_5_code"` or `"qwen3_code"`),
+/// defaulting to `"qwen3_code"` when unknown or unlisted.
+pub fn ladder_tag_for_rung(
+    overlay: &HashMap<String, Vec<TrainBase>>,
+    rung: &SizeRung,
+) -> &'static str {
+    let repo = split_pin(&rung.hf_id).0;
+    let name = repo.rsplit('/').next().unwrap_or(repo);
+    if name.starts_with("Qwen3.5-") || name.starts_with("Qwen3.8-") {
+        if overlay.contains_key("qwen3_5_code") {
+            return "qwen3_5_code";
+        }
+    } else if name.starts_with("Qwen3-") {
+        return "qwen3_code";
+    }
+    // Inspect overlay entries directly by hf_id repo
+    if let Some(rungs) = overlay.get("qwen3_5_code")
+        && rungs.iter().any(|b| split_pin(&b.hf_id).0 == repo)
+    {
+        return "qwen3_5_code";
+    }
+    "qwen3_code"
+}
+
+/// Pick a size across `qwen3_5_code` and `qwen3_code`.
+/// Explicit `Qwen3.5-*` / `Qwen3.8-*` pins resolve against `qwen3_5_code` when present in `overlay`,
+/// explicit `Qwen3-*` pins resolve against `qwen3_code`, and unpinned `None` preserves `qwen3_code`
+/// compatibility when present while falling back to `qwen3_5_code` when `qwen3_code` is absent.
 #[inline(never)]
 pub fn select_size(
     overlay: &HashMap<String, Vec<TrainBase>>,
@@ -195,7 +222,27 @@ pub fn select_size(
     explicit: Option<&str>,
     force: bool,
 ) -> anyhow::Result<Selection> {
-    select_size_for_tag(overlay, "qwen3_code", free, explicit, force)
+    if let Some(req) = explicit {
+        if overlay.contains_key("qwen3_5_code") {
+            match select_size_for_tag(overlay, "qwen3_5_code", free, Some(req), force) {
+                Ok(Selection::Size(pick)) => return Ok(Selection::Size(pick)),
+                Ok(Selection::PassThrough(_)) if overlay.contains_key("qwen3_code") => {
+                    return select_size_for_tag(overlay, "qwen3_code", free, Some(req), force);
+                }
+                Ok(passthrough) => return Ok(passthrough),
+                Err(e) => return Err(e),
+            }
+        }
+        return select_size_for_tag(overlay, "qwen3_code", free, Some(req), force);
+    }
+
+    if overlay.contains_key("qwen3_code") {
+        select_size_for_tag(overlay, "qwen3_code", free, None, force)
+    } else if overlay.contains_key("qwen3_5_code") {
+        select_size_for_tag(overlay, "qwen3_5_code", free, None, force)
+    } else {
+        select_size_for_tag(overlay, "qwen3_code", free, None, force)
+    }
 }
 
 /// Re-check a pick right before download or load (D-05) against `tag`'s ladder.
@@ -248,7 +295,8 @@ pub fn recheck_before_load(
     free_now: Option<&FreeMemory>,
     force: bool,
 ) -> anyhow::Result<SizePick> {
-    recheck_before_load_for_tag(pick, overlay, "qwen3_code", free_now, force)
+    let tag = ladder_tag_for_rung(overlay, &pick.rung);
+    recheck_before_load_for_tag(pick, overlay, tag, free_now, force)
 }
 
 /// The pin for a requested base. A `repo@<40 hex>` pin passes through; a size name (`Qwen3-8B`) or bare repo id
@@ -1207,5 +1255,67 @@ mod tests {
         );
         assert_eq!(q3_4b.rung.hf_id, PIN_4B);
         assert_eq!(q3_4b.rung.preset, "qwen3_12g");
+
+        // Verify multi-family select_size resolves explicit qwen3_5_code rungs directly
+        let q35_4b = sized(
+            select_size(&overlay, Some(&free(100_000)), Some("Qwen3.5-4B"), false)
+                .expect("Qwen3.5-4B resolves via multi-family select_size"),
+        );
+        assert_eq!(q35_4b.rung.size, "4B");
+        assert_eq!(q35_4b.rung.preset, "qwen35_4b");
+
+        let q38_27b = sized(
+            select_size(&overlay, Some(&free(100_000)), Some("Qwen3.8-27B"), false)
+                .expect("Qwen3.8-27B resolves via multi-family select_size"),
+        );
+        assert_eq!(q38_27b.rung.size, "27B");
+        assert_eq!(q38_27b.rung.preset, "qwen38_27b");
+
+        let q38_refused = format!(
+            "{:#}",
+            select_size(&overlay, Some(&free(20_000)), Some("Qwen3.8-27B"), false)
+                .expect_err("Qwen3.8-27B must refuse when VRAM is below floor")
+        );
+        assert!(
+            q38_refused.contains("27B") && q38_refused.contains("refusing"),
+            "{q38_refused}"
+        );
+
+        // Recheck automatically detects qwen3_5_code rungs and steps down within qwen3_5_code
+        let pick_auto_35 = sized(
+            select_size_for_tag(&overlay, "qwen3_5_code", Some(&free(100_000)), None, false)
+                .expect("auto 100G qwen3_5_code pick"),
+        );
+        let floor_4b_35 = size_ladder_for_tag(&overlay, "qwen3_5_code")
+            .unwrap()
+            .iter()
+            .find(|r| r.size == "4B")
+            .unwrap()
+            .floor_mb;
+        let down_auto = recheck_before_load(
+            pick_auto_35,
+            &overlay,
+            Some(&free(u64::from(floor_4b_35))),
+            false,
+        )
+        .expect("recheck steps down within qwen3_5_code");
+        assert_eq!(down_auto.rung.size, "4B");
+        assert_eq!(down_auto.rung.preset, "qwen35_4b");
+
+        // Fallback: qwen3_5_code-only overlay auto-picks from qwen3_5_code; qwen3_code-only uses qwen3_code
+        let mut overlay_q35_only = overlay.clone();
+        overlay_q35_only.retain(|k, _| k == "qwen3_5_code");
+        let pick_q35 = sized(
+            select_size(&overlay_q35_only, Some(&free(100_000)), None, false)
+                .expect("qwen3_5_code-only auto pick"),
+        );
+        assert_eq!(pick_q35.rung.preset, "qwen38_27b");
+
+        let mut overlay_q3 = overlay.clone();
+        overlay_q3.remove("qwen3_5_code");
+        let pick_q3 = sized(
+            select_size(&overlay_q3, Some(&free(300_000)), None, false).expect("fallback pick"),
+        );
+        assert_eq!(pick_q3.rung.preset, "qwen3_96g");
     }
 }

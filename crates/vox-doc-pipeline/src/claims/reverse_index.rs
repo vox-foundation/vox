@@ -1,7 +1,8 @@
 //! Reverse code-to-docs index and PR impact report generator (DRIFT-01).
 
-use super::gate::is_reader_facing_page;
+use super::gate::is_active_corpus_page;
 use super::ledger::FreshnessLedger;
+use crate::pipeline::openwiki_heal::BlastRadiusReport;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -40,8 +41,8 @@ impl ReverseIndex {
         let mut index = Self::default();
 
         for (page_path, page_rec) in &ledger.pages {
-            // Only index reader-facing pages with status: current
-            if !is_reader_facing_page(page_path) || page_rec.status != "current" {
+            // Index all active corpus pages with status: current
+            if !is_active_corpus_page(page_path) || page_rec.status != "current" {
                 continue;
             }
 
@@ -176,6 +177,62 @@ impl ReverseIndex {
             affected_pages,
             markdown_comment,
         }
+    }
+}
+
+impl PrImpactReport {
+    /// Merge AST symbol and ADR blast radius findings into this PR impact report.
+    ///
+    /// Matches `cites_symbol:<sym>` and `governed_by_adr:<path>` reasons from `BlastRadiusReport`,
+    /// appending any newly affected active pages and updating `markdown_comment`.
+    pub fn merge_ast_blast_radius(&mut self, blast: &BlastRadiusReport, ledger: &FreshnessLedger) {
+        let mut existing_map: BTreeMap<String, usize> = self
+            .affected_pages
+            .iter()
+            .enumerate()
+            .map(|(idx, p)| (p.page_path.clone(), idx))
+            .collect();
+
+        for imp in &blast.impacted_docs {
+            let matched_items: Vec<String> = imp
+                .reasons
+                .iter()
+                .filter(|r| r.starts_with("cites_symbol:") || r.starts_with("governed_by_adr:"))
+                .cloned()
+                .collect();
+
+            if matched_items.is_empty() {
+                continue;
+            }
+
+            if let Some(&idx) = existing_map.get(&imp.doc_path) {
+                let page_ref = &mut self.affected_pages[idx];
+                for m in matched_items {
+                    if !page_ref.matched_anchors.contains(&m) {
+                        page_ref.matched_anchors.push(m);
+                    }
+                }
+                page_ref.matched_anchors.sort();
+            } else if let Some(page_rec) = ledger.pages.get(&imp.doc_path) {
+                // Ensure page belongs to active corpus and has status == "current"
+                if is_active_corpus_page(&imp.doc_path) && page_rec.status == "current" {
+                    let mut matched_anchors = matched_items;
+                    matched_anchors.sort();
+                    existing_map.insert(imp.doc_path.clone(), self.affected_pages.len());
+                    self.affected_pages.push(DocPageReference {
+                        page_path: imp.doc_path.clone(),
+                        title: page_rec.title.clone(),
+                        category: page_rec.category.clone(),
+                        status: page_rec.status.clone(),
+                        matched_anchors,
+                    });
+                }
+            }
+        }
+
+        self.affected_pages
+            .sort_by(|a, b| a.page_path.cmp(&b.page_path));
+        self.markdown_comment = format_markdown_comment(&self.changed_files, &self.affected_pages);
     }
 }
 
@@ -429,6 +486,109 @@ mod tests {
                 l.starts_with("<img") || l.starts_with("```")
             }),
             "{out}"
+        );
+    }
+
+    #[test]
+    fn test_reverse_index_includes_architecture_pages_and_merges_ast_blast_radius() {
+        use crate::pipeline::openwiki_heal::{BlastRadiusReport, ImpactedDocTarget};
+
+        let mut ledger = FreshnessLedger::default();
+
+        let arch_page = PageLedgerRecord {
+            title: "Docs System SSOT".to_string(),
+            category: "architecture".to_string(),
+            status: "current".to_string(),
+            owner: None,
+            review_cadence: None,
+            state: DocState::Verified,
+            last_verified_commit: None,
+            anchors: vec![AnchorRecord {
+                id: "anchor:crates/vox-doc-pipeline/src/lib.rs".to_string(),
+                kind: AnchorKind::Path,
+                target: "crates/vox-doc-pipeline/src/lib.rs".to_string(),
+                content_hash: "h1".to_string(),
+                verified_hash: "h1".to_string(),
+                source: AnchorSource::Frontmatter,
+            }],
+            broken_mentions: Vec::new(),
+        };
+
+        let adr_page = PageLedgerRecord {
+            title: "ADR 045".to_string(),
+            category: "adr".to_string(),
+            status: "current".to_string(),
+            owner: None,
+            review_cadence: None,
+            state: DocState::Verified,
+            last_verified_commit: None,
+            anchors: Vec::new(),
+            broken_mentions: Vec::new(),
+        };
+
+        ledger.pages.insert(
+            "docs/src/architecture/docs-system-ssot.md".to_string(),
+            arch_page,
+        );
+        ledger
+            .pages
+            .insert("docs/src/adr/045.md".to_string(), adr_page);
+
+        let index = ReverseIndex::build(&ledger);
+        assert!(
+            index
+                .target_to_pages
+                .contains_key("crates/vox-doc-pipeline/src/lib.rs"),
+            "architecture SSOT page must be indexed by ReverseIndex::build"
+        );
+
+        let mut report =
+            index.query_impact(&["crates/vox-doc-pipeline/src/lib.rs".to_string()], &ledger);
+        assert_eq!(report.affected_pages.len(), 1);
+        assert_eq!(
+            report.affected_pages[0].page_path,
+            "docs/src/architecture/docs-system-ssot.md"
+        );
+
+        let blast = BlastRadiusReport {
+            changed_inputs: vec!["crates/vox-doc-pipeline/src/claims/verifier.rs".to_string()],
+            impacted_docs: vec![
+                ImpactedDocTarget {
+                    doc_path: "docs/src/architecture/docs-system-ssot.md".to_string(),
+                    reasons: vec!["cites_symbol:verify_session".to_string()],
+                    cited_symbols: vec!["verify_session".to_string()],
+                },
+                ImpactedDocTarget {
+                    doc_path: "docs/src/adr/045.md".to_string(),
+                    reasons: vec!["governed_by_adr:docs/src/adr/045.md".to_string()],
+                    cited_symbols: Vec::new(),
+                },
+            ],
+        };
+
+        report.merge_ast_blast_radius(&blast, &ledger);
+        assert_eq!(report.affected_pages.len(), 2);
+        assert!(
+            report
+                .affected_pages
+                .iter()
+                .any(|p| p.page_path == "docs/src/adr/045.md")
+        );
+        let ssot_ref = report
+            .affected_pages
+            .iter()
+            .find(|p| p.page_path == "docs/src/architecture/docs-system-ssot.md")
+            .unwrap();
+        assert!(
+            ssot_ref
+                .matched_anchors
+                .contains(&"cites_symbol:verify_session".to_string())
+        );
+        assert!(report.markdown_comment.contains("ADR 045"));
+        assert!(
+            report
+                .markdown_comment
+                .contains("cites_symbol:verify_session")
         );
     }
 }

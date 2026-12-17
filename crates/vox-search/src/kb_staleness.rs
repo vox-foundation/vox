@@ -2,7 +2,8 @@
 //! Mechanical Re-Verification Gate, and Demote-to-Legacy Lifecycle.
 
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 /// Deterministic FNV-1a 64-bit hash used to jitter `review_by` horizons (`STALE-01`)
 /// so docs edited on the same day do not all expire on the exact same date.
@@ -291,6 +292,183 @@ pub fn demote_to_legacy_markdown(markdown: &str, superseded_by: Option<&str>) ->
     format!("---\n{}\n---{}", lines.join("\n"), after_fm)
 }
 
+/// Helper to parse status from frontmatter lines.
+fn extract_status(fm: &str) -> Option<String> {
+    for line in fm.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("status:") {
+            let val = rest.trim().trim_matches('"').trim_matches('\'').trim();
+            return Some(val.to_string());
+        }
+    }
+    None
+}
+
+/// Walk corpus files permitted by `manifest` without requiring `tantivy-lexical`.
+fn walk_manifest_doc_files(
+    repo_root: &Path,
+    manifest: &crate::kb_ids::KbCorpusManifest,
+) -> Vec<(std::path::PathBuf, String)> {
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::new();
+    let excluded = &manifest.excluded_dir_names;
+
+    for root in &manifest.root_dirs {
+        let root_path = if root == "." {
+            repo_root.to_path_buf()
+        } else {
+            repo_root.join(root)
+        };
+        if !root_path.is_dir() {
+            continue;
+        }
+        let walker = walkdir::WalkDir::new(&root_path)
+            .follow_links(false)
+            .into_iter()
+            .filter_entry(|e| {
+                !(e.file_type().is_dir()
+                    && e.file_name()
+                        .to_str()
+                        .is_some_and(|n| excluded.iter().any(|ex| ex == n)))
+            });
+        for entry in walker.flatten() {
+            if entry.path_is_symlink() || !entry.file_type().is_file() {
+                continue;
+            }
+            let Ok(stripped) = entry.path().strip_prefix(repo_root) else {
+                continue;
+            };
+            let Some(parts) = stripped
+                .components()
+                .map(|c| c.as_os_str().to_str())
+                .collect::<Option<Vec<_>>>()
+            else {
+                continue;
+            };
+            let rel_path = parts.join("/");
+            if manifest.includes_rel_path(&rel_path) && seen.insert(rel_path.clone()) {
+                out.push((entry.into_path(), rel_path));
+            }
+        }
+    }
+
+    for rel in &manifest.root_files {
+        let abs = repo_root.join(rel);
+        if let Ok(meta) = std::fs::symlink_metadata(&abs)
+            && !meta.file_type().is_symlink()
+            && meta.is_file()
+            && manifest.includes_rel_path(rel)
+            && seen.insert(rel.clone())
+        {
+            out.push((abs, rel.clone()));
+        }
+    }
+
+    out.sort_by(|a, b| a.1.cmp(&b.1));
+    out
+}
+
+/// Discovers overdue docs under `repo_root` using `KbCorpusManifest::discover_for_repo`,
+/// excluding `status: "legacy"`, calculating hash-jittered `review_by` when only `verified_at`
+/// is present, and ordering them descending by `usage.max(1) * days_overdue` (`D-03`, `CI-LOOP-04`).
+pub fn collect_repo_staleness_queue(
+    repo_root: &Path,
+    today_ymd: &str,
+    usage_map: &BTreeMap<String, u64>,
+    max_pages: usize,
+    max_token_budget: usize,
+) -> Vec<VerificationQueueItem> {
+    let manifest = crate::kb_ids::KbCorpusManifest::discover_for_repo(repo_root);
+    let corpus_files = walk_manifest_doc_files(repo_root, &manifest);
+
+    let mut candidates = Vec::new();
+    for (abs_path, rel_path) in corpus_files {
+        let Ok(text) = std::fs::read_to_string(&abs_path) else {
+            continue;
+        };
+
+        let fm_block = if let Some(rest) = text.strip_prefix("---\n") {
+            rest.find("\n---").map(|end| &rest[..end])
+        } else {
+            None
+        };
+
+        if let Some(fm) = fm_block
+            && let Some(status) = extract_status(fm)
+            && status.eq_ignore_ascii_case("legacy")
+        {
+            continue;
+        }
+
+        let facets = vox_kb_facets::parse_facets(&text).unwrap_or_default();
+        let review_by = if let Some(rb) = facets.review_by {
+            rb
+        } else if let Some(va) = facets.verified_at {
+            let kb_tier = facets.kb_tier.map(|t| match t {
+                vox_kb_facets::KbTier::Vox => "vox",
+                vox_kb_facets::KbTier::Library => "library",
+            });
+            let scope = facets.scope.map(|s| match s {
+                vox_kb_facets::Scope::VoxInternal => "vox-internal",
+                vox_kb_facets::Scope::External => "external",
+            });
+            let Some(computed) = compute_review_by_date(&rel_path, &va, kb_tier, scope) else {
+                continue;
+            };
+            computed
+        } else {
+            continue;
+        };
+
+        let usage = usage_map.get(&rel_path).copied().unwrap_or(0);
+        let estimated_tokens = text.len() / 4;
+
+        candidates.push(VerificationQueueCandidate {
+            doc_path: rel_path,
+            review_by,
+            retrieval_usage_count: usage,
+            estimated_tokens,
+        });
+    }
+
+    build_verification_queue(&candidates, today_ymd, max_pages, max_token_budget)
+}
+
+/// Batch demotes markdown docs under `repo_root` to `status: "legacy"`, optionally setting
+/// `superseded_by` (`D-03`, `CI-LOOP-04`). Refuses path traversal (`..`), generated files (`*.generated.md`),
+/// or out-of-scope paths. Returns the list of successfully updated relative paths.
+pub fn demote_docs_batch(
+    repo_root: &Path,
+    doc_paths: &[String],
+    superseded_by: Option<&str>,
+) -> Result<Vec<String>, String> {
+    let mut updated = Vec::new();
+    for doc_rel in doc_paths {
+        let norm = doc_rel.trim().replace('\\', "/");
+        if norm.contains("..") || norm.starts_with('/') {
+            return Err(format!("refusing path traversal in `{norm}`"));
+        }
+        if norm.ends_with(".generated.md") {
+            return Err(format!("refusing to demote generated file `{norm}`"));
+        }
+        if !norm.starts_with("docs/") {
+            return Err(format!("refusing out-of-scope doc path `{norm}`"));
+        }
+
+        let full = repo_root.join(&norm);
+        if !full.is_file() {
+            return Err(format!("doc path `{norm}` does not exist"));
+        }
+
+        let raw =
+            std::fs::read_to_string(&full).map_err(|e| format!("failed to read `{norm}`: {e}"))?;
+        let new_text = demote_to_legacy_markdown(&raw, superseded_by);
+        std::fs::write(&full, new_text).map_err(|e| format!("failed to write `{norm}`: {e}"))?;
+        updated.push(norm);
+    }
+    Ok(updated)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -393,5 +571,114 @@ mod tests {
         assert!(demoted.contains("status: \"legacy\""));
         assert!(demoted.contains("superseded_by: \"docs/src/new.md\""));
         assert!(demoted.contains("Body text."));
+    }
+
+    #[test]
+    fn collect_repo_staleness_queue_discovers_overdue_docs_and_ranks_by_usage_times_overdue() {
+        let temp = tempfile::tempdir().unwrap();
+        let docs_dir = temp.path().join("docs/src");
+        std::fs::create_dir_all(&docs_dir).unwrap();
+
+        // Doc 1: explicit review_by (overdue by 10 days relative to 2026-10-15), usage 5 => score 50
+        std::fs::write(
+            docs_dir.join("explicit.md"),
+            "---\ntitle: Explicit\nstatus: \"current\"\nreview_by: \"2026-10-05\"\n---\n# Explicit\nBody",
+        )
+        .unwrap();
+
+        // Doc 2: verified_at only (computed review_by using hash jitter), high usage (20)
+        // verified_at 2026-06-01: default horizon ~120d puts review_by around late Sept/early Oct 2026.
+        // Today is 2026-10-15, so it will be overdue.
+        std::fs::write(
+            docs_dir.join("verified.md"),
+            "---\ntitle: Verified\nstatus: \"current\"\nverified_at: \"2026-06-01\"\n---\n# Verified\nBody",
+        )
+        .unwrap();
+
+        // Doc 3: already legacy -> should be excluded
+        std::fs::write(
+            docs_dir.join("legacy.md"),
+            "---\ntitle: Legacy\nstatus: \"legacy\"\nreview_by: \"2026-09-01\"\n---\n# Legacy\nBody",
+        )
+        .unwrap();
+
+        // Doc 4: not overdue (review_by in the future)
+        std::fs::write(
+            docs_dir.join("future.md"),
+            "---\ntitle: Future\nstatus: \"current\"\nreview_by: \"2026-12-01\"\n---\n# Future\nBody",
+        )
+        .unwrap();
+
+        let mut usage_map = BTreeMap::new();
+        usage_map.insert("docs/src/explicit.md".to_string(), 5);
+        usage_map.insert("docs/src/verified.md".to_string(), 20);
+
+        let queue =
+            collect_repo_staleness_queue(temp.path(), "2026-10-15", &usage_map, 10, 100_000);
+
+        assert_eq!(queue.len(), 2);
+        assert!(
+            !queue
+                .iter()
+                .any(|item| item.doc_path == "docs/src/legacy.md")
+        );
+        assert!(
+            !queue
+                .iter()
+                .any(|item| item.doc_path == "docs/src/future.md")
+        );
+
+        // verified.md has usage 20 and is overdue, so priority_score = 20 * days_overdue
+        // explicit.md has usage 5 and days_overdue 10, priority_score = 50
+        assert_eq!(queue[0].doc_path, "docs/src/verified.md");
+        assert_eq!(queue[1].doc_path, "docs/src/explicit.md");
+        assert_eq!(queue[1].days_overdue, 10);
+        assert_eq!(queue[1].priority_score, 50);
+    }
+
+    #[test]
+    fn demote_docs_batch_writes_legacy_and_superseded_by_and_rejects_generated_or_escape() {
+        let temp = tempfile::tempdir().unwrap();
+        let docs_dir = temp.path().join("docs/src");
+        std::fs::create_dir_all(&docs_dir).unwrap();
+
+        let doc1 = "docs/src/page.md";
+        std::fs::write(
+            temp.path().join(doc1),
+            "---\ntitle: Page\nstatus: \"current\"\n---\nContent",
+        )
+        .unwrap();
+
+        let gen_doc = "docs/src/api.generated.md";
+        std::fs::write(temp.path().join(gen_doc), "---\ntitle: Gen\n---\nContent").unwrap();
+
+        // Batch demote valid doc
+        let res = demote_docs_batch(
+            temp.path(),
+            &[doc1.to_string()],
+            Some("docs/src/new_page.md"),
+        );
+        assert!(res.is_ok());
+        let updated = res.unwrap();
+        assert_eq!(updated, vec![doc1.to_string()]);
+
+        let after = std::fs::read_to_string(temp.path().join(doc1)).unwrap();
+        assert!(after.contains("status: \"legacy\""));
+        assert!(after.contains("superseded_by: \"docs/src/new_page.md\""));
+
+        // Reject generated file
+        let err_gen = demote_docs_batch(temp.path(), &[gen_doc.to_string()], None);
+        assert!(err_gen.is_err());
+        assert!(err_gen.unwrap_err().contains("generated file"));
+
+        // Reject path traversal
+        let err_escape = demote_docs_batch(temp.path(), &["docs/../secret.md".to_string()], None);
+        assert!(err_escape.is_err());
+        assert!(err_escape.unwrap_err().contains("path traversal"));
+
+        // Reject out-of-scope non-docs path
+        let err_scope = demote_docs_batch(temp.path(), &["crates/foo/README.md".to_string()], None);
+        assert!(err_scope.is_err());
+        assert!(err_scope.unwrap_err().contains("out-of-scope"));
     }
 }

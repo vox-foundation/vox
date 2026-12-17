@@ -16,8 +16,8 @@ missing_artifacts:
 
 ## Decisions
 
-### Initialized /Users/brbrainerd/dev/vox-axis (gui-surface, contracts/{gui,...
-Initialized `/Users/brbrainerd/dev/vox-axis` (`gui-surface`, `contracts/{gui,telemetry}/`, `AGENTS.md`, `README.md`, `scripts/dev-ui.sh`) and `/Users/brbrainerd/dev/voxlang.org` (`docs-site`, `contracts/documentation/`, `AGENTS.md`, `README.md`, `scripts/dev-docs.sh`).
+### Initialized $HOME/dev/vox-axis (gui-surface, contracts/{gui,...
+Initialized `$HOME/dev/vox-axis` (`gui-surface`, `contracts/{gui,telemetry}/`, `AGENTS.md`, `README.md`, `scripts/dev-ui.sh`) and `$HOME/dev/voxlang.org` (`docs-site`, `contracts/documentation/`, `AGENTS.md`, `README.md`, `scripts/dev-docs.sh`).
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 395-01-SUMMARY.md

@@ -227,34 +227,41 @@ pub fn explain(
         ..Default::default()
     };
     let routing_probe = RoutingTask::from(&probe);
-    match registry.best_for_task_under_gate(&routing_probe, resolved.cost_preference, clutch, &gate)
+
+    let req = vox_orchestrator::models::ModelRegistry::request_for_mode(&routing_probe, clutch)
+        .with_clutch(Some(clutch));
+
+    if let Some(decision) =
+        vox_orchestrator::models::select::decide_with_telemetry(&req, registry, false)
     {
-        Some(sel) => explanation_dto(
+        let ranking = Ranking {
+            ranked: decision.top_candidates,
+            excluded: decision.exclusions,
+        };
+        return explanation_dto(
             clutch,
             task_category,
             complexity,
             registry.list_models().len(),
-            &sel.ranking,
-            sel.only_candidate,
-        ),
-        None => {
-            // Dispatch would choose nothing (no key, or every model gated): show why, but name no choice.
-            let ranking =
-                registry.rank_task_with_filter(&routing_probe, resolved.cost_preference, |m| {
-                    gate.exclusion(m)
-                });
-            let mut dto = explanation_dto(
-                clutch,
-                task_category,
-                complexity,
-                registry.list_models().len(),
-                &ranking,
-                false,
-            );
-            dto.chosen = None;
-            dto
-        }
+            &ranking,
+            false,
+        );
     }
+
+    // Fallback to rank_task_with_filter when decide_with_telemetry returns None so zero-key diagnostic exclusions still render.
+    let ranking = registry.rank_task_with_filter(&routing_probe, resolved.cost_preference, |m| {
+        gate.exclusion(m)
+    });
+    let mut dto = explanation_dto(
+        clutch,
+        task_category,
+        complexity,
+        registry.list_models().len(),
+        &ranking,
+        false,
+    );
+    dto.chosen = None;
+    dto
 }
 
 #[cfg(test)]

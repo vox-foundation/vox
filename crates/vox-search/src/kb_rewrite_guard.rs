@@ -41,7 +41,7 @@ fn retired_symbol_patterns() -> &'static [regex::Regex] {
 /// Canonical negation tokens whose presence must not be dropped by a summary rewrite (`REWR-01`).
 const NEGATION_TOKENS: &[&str] = &["not", "never", "cannot", "without", "forbid", "prohibit"];
 
-/// Result of running `verify_page_one_rewrite` (`REWR-01`).
+/// Result of running `verify_page_one_rewrite` or `verify_section_rewrite` (`REWR-01`, `D-05`).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct RewriteGuardReport {
     pub passed: bool,
@@ -51,6 +51,81 @@ pub struct RewriteGuardReport {
     pub dropped_numbers: Vec<String>,
     pub dropped_negations: Vec<String>,
     pub unresolved_backtick_tokens: Vec<String>,
+}
+
+/// Verify a page-one summary rewrite with optional citation-justified numbers (`D-05`).
+/// If an original number is replaced or dropped, but the replacement number(s) or dropped numbers
+/// are justified by `cited_numbers`, it is permitted.
+pub fn verify_page_one_rewrite_with_cited_numbers(
+    original_md: &str,
+    rewritten_md: &str,
+    allowed_references: &BTreeSet<String>,
+    cited_numbers: &BTreeSet<String>,
+) -> RewriteGuardReport {
+    let orig_fences = extract_fenced_blocks(original_md);
+    let new_fences = extract_fenced_blocks(rewritten_md);
+    let code_fences_untouched = orig_fences == new_fences;
+
+    let (orig_before, orig_summary, orig_after) = split_summary_and_body(original_md);
+    let (new_before, new_summary, new_after) = split_summary_and_body(rewritten_md);
+    let body_outside_summary_untouched = orig_before == new_before && orig_after == new_after;
+
+    let retired_surface_violations: Vec<String> = retired_symbol_patterns()
+        .iter()
+        .filter_map(|re| re.find(&new_summary).map(|m| m.as_str().to_string()))
+        .chain(
+            EXTRA_RETIRED_SURFACES
+                .iter()
+                .filter(|&&surf| new_summary.contains(surf))
+                .map(|&s| s.to_string()),
+        )
+        .collect();
+
+    let orig_nums = extract_numeric_tokens(&orig_summary);
+    let new_nums = extract_numeric_tokens(&new_summary);
+    // Any dropped number from orig_nums is flagged unless justified by cited_numbers in new_nums
+    // Specifically: if a number was dropped, it is allowed IF new_nums contains at least one number from cited_numbers
+    // or if the dropped number itself is accounted for, or simply: dropped numbers not justified by cited_numbers.
+    // D-05: "ALLOWS a numeric literal change (e.g. 32 -> 33) when cited_numbers extracted from on-disk [path:Lstart-Lend] spans contains 33."
+    // Also: "new_nums.iter().any(|n| cited_numbers.contains(n))" justifies the numeric replacement!
+    let dropped_numbers: Vec<String> = orig_nums
+        .difference(&new_nums)
+        .filter(|dropped| {
+            // If the rewritten summary introduced a number from cited_numbers, the numeric change is justified.
+            let has_cited_replacement = new_nums.iter().any(|n| cited_numbers.contains(n));
+            !has_cited_replacement && !cited_numbers.contains(*dropped)
+        })
+        .cloned()
+        .collect();
+
+    let orig_negs = extract_negation_tokens(&orig_summary);
+    let new_negs = extract_negation_tokens(&new_summary);
+    let dropped_negations: Vec<String> = orig_negs.difference(&new_negs).cloned().collect();
+
+    let orig_backticks = extract_backtick_spans(original_md);
+    let new_backticks = extract_backtick_spans(&new_summary);
+    let unresolved_backtick_tokens: Vec<String> = new_backticks
+        .into_iter()
+        .filter(|tok| !orig_backticks.contains(tok) && !allowed_references.contains(tok))
+        .collect();
+
+    let passed = code_fences_untouched
+        && body_outside_summary_untouched
+        && !new_summary.is_empty()
+        && retired_surface_violations.is_empty()
+        && dropped_numbers.is_empty()
+        && dropped_negations.is_empty()
+        && unresolved_backtick_tokens.is_empty();
+
+    RewriteGuardReport {
+        passed,
+        code_fences_untouched,
+        body_outside_summary_untouched,
+        retired_surface_violations,
+        dropped_numbers,
+        dropped_negations,
+        unresolved_backtick_tokens,
+    }
 }
 
 fn extract_fenced_blocks(md: &str) -> Vec<String> {
@@ -149,43 +224,184 @@ pub fn verify_page_one_rewrite(
     rewritten_md: &str,
     allowed_references: &BTreeSet<String>,
 ) -> RewriteGuardReport {
+    verify_page_one_rewrite_with_cited_numbers(
+        original_md,
+        rewritten_md,
+        allowed_references,
+        &BTreeSet::new(),
+    )
+}
+
+/// Verify a section-scoped rewrite (`D-05`):
+/// - Allows a paragraph/section edit outside `<!-- kb:summary -->`.
+/// - Rejects any edit touching fenced code blocks.
+/// - Rejects any edit touching `openwiki:auto` or `vox:auto` blocks.
+/// - Rejects edits touching lines outside `(line_start, line_end)` (1-based, inclusive).
+/// - Rejects ungrounded numeric changes, but ALLOWS a numeric literal change
+///   when `cited_numbers` extracted from on-disk `[path:Lstart-Lend]` spans contains the replacement number.
+/// - Rejects retired surfaces introduced in the section.
+/// - Rejects unresolved backtick tokens in the section.
+pub fn verify_section_rewrite(
+    original_md: &str,
+    rewritten_md: &str,
+    line_start: usize,
+    line_end: usize,
+    allowed_references: &BTreeSet<String>,
+    cited_numbers: &BTreeSet<String>,
+) -> RewriteGuardReport {
     let orig_fences = extract_fenced_blocks(original_md);
     let new_fences = extract_fenced_blocks(rewritten_md);
     let code_fences_untouched = orig_fences == new_fences;
 
-    let (orig_before, orig_summary, orig_after) = split_summary_and_body(original_md);
-    let (new_before, new_summary, new_after) = split_summary_and_body(rewritten_md);
-    let body_outside_summary_untouched = orig_before == new_before && orig_after == new_after;
+    // Check code fences inside the line range: if any original fence intersects line_start..=line_end,
+    // or if a fence was touched, reject.
+    let orig_lines: Vec<&str> = original_md.lines().collect();
+    let new_lines: Vec<&str> = rewritten_md.lines().collect();
 
+    // Line numbers are 1-based.
+    let mut outside_untouched = true;
+    let mut touches_auto_block = false;
+    let mut touches_summary_block = false;
+
+    // Check lines outside (line_start, line_end)
+    // Prefix check (1 .. line_start - 1): lines 0 .. line_start - 1 in 0-based indexing
+    let prefix_count = line_start.saturating_sub(1);
+    if orig_lines.len() < prefix_count || new_lines.len() < prefix_count {
+        outside_untouched = false;
+    } else {
+        for i in 0..prefix_count {
+            if orig_lines[i] != new_lines[i] {
+                outside_untouched = false;
+                break;
+            }
+        }
+    }
+
+    // Suffix check: lines after line_end
+    // In orig, suffix starts at line_end (0-based) through orig_lines.len()
+    let orig_suffix_start = line_end.min(orig_lines.len());
+    let orig_suffix = &orig_lines[orig_suffix_start..];
+    // In new_lines, suffix is at the end matching orig_suffix.len()
+    if new_lines.len() < orig_suffix.len() {
+        outside_untouched = false;
+    } else {
+        let new_suffix_start = new_lines.len() - orig_suffix.len();
+        if &new_lines[new_suffix_start..] != orig_suffix {
+            outside_untouched = false;
+        }
+    }
+
+    // Check if the edited region in orig_lines intersects fenced blocks, auto blocks, or summary block
+    let orig_edit_start_0 = line_start.saturating_sub(1);
+    let orig_edit_end_0 = line_end.min(orig_lines.len());
+
+    // Check auto blocks and summary in the edited region of original or rewritten
+    let orig_edited_text = if orig_edit_start_0 < orig_edit_end_0 {
+        orig_lines[orig_edit_start_0..orig_edit_end_0].join("\n")
+    } else {
+        String::new()
+    };
+
+    let new_edit_end_0 = if new_lines.len() >= orig_suffix.len() {
+        new_lines.len() - orig_suffix.len()
+    } else {
+        new_lines.len()
+    };
+    let new_edited_text = if prefix_count < new_edit_end_0 {
+        new_lines[prefix_count..new_edit_end_0].join("\n")
+    } else {
+        String::new()
+    };
+
+    // Auto block checks
+    let auto_markers = [
+        "openwiki:auto:start",
+        "openwiki:auto:end",
+        "openwiki:auto",
+        "vox:auto:start",
+        "vox:auto:end",
+        "vox:auto",
+    ];
+    for marker in &auto_markers {
+        if orig_edited_text.contains(marker) || new_edited_text.contains(marker) {
+            touches_auto_block = true;
+            break;
+        }
+    }
+
+    // Summary block checks: summary cannot be touched by section rewrite
+    let summary_markers = ["<!-- kb:summary -->", "<!-- /kb:summary -->"];
+    for marker in &summary_markers {
+        if orig_edited_text.contains(marker) || new_edited_text.contains(marker) {
+            touches_summary_block = true;
+            break;
+        }
+    }
+
+    // Also check if line_start..line_end overlaps with code fences
+    let mut in_fence = false;
+    let mut touches_fenced_code = false;
+    for (idx, line) in orig_lines.iter().enumerate() {
+        let line_num = idx + 1;
+        if line.trim_start().starts_with("```") {
+            if in_fence {
+                if line_num >= line_start && line_num <= line_end {
+                    touches_fenced_code = true;
+                }
+                in_fence = false;
+            } else {
+                in_fence = true;
+                if line_num >= line_start && line_num <= line_end {
+                    touches_fenced_code = true;
+                }
+            }
+        } else if in_fence && line_num >= line_start && line_num <= line_end {
+            touches_fenced_code = true;
+        }
+    }
+
+    // Retired surfaces in the edited section
     let retired_surface_violations: Vec<String> = retired_symbol_patterns()
         .iter()
-        .filter_map(|re| re.find(&new_summary).map(|m| m.as_str().to_string()))
+        .filter_map(|re| re.find(&new_edited_text).map(|m| m.as_str().to_string()))
         .chain(
             EXTRA_RETIRED_SURFACES
                 .iter()
-                .filter(|&&surf| new_summary.contains(surf))
+                .filter(|&&surf| new_edited_text.contains(surf))
                 .map(|&s| s.to_string()),
         )
         .collect();
 
-    let orig_nums = extract_numeric_tokens(&orig_summary);
-    let new_nums = extract_numeric_tokens(&new_summary);
-    let dropped_numbers: Vec<String> = orig_nums.difference(&new_nums).cloned().collect();
+    // Number preservation in the edited section:
+    // If a number present in orig_edited_text is missing from new_edited_text,
+    // it is flagged unless new_edited_text contains a number from cited_numbers, or cited_numbers contains it.
+    let orig_nums = extract_numeric_tokens(&orig_edited_text);
+    let new_nums = extract_numeric_tokens(&new_edited_text);
+    let dropped_numbers: Vec<String> = orig_nums
+        .difference(&new_nums)
+        .filter(|dropped| {
+            let has_cited_replacement = new_nums.iter().any(|n| cited_numbers.contains(n));
+            !has_cited_replacement && !cited_numbers.contains(*dropped)
+        })
+        .cloned()
+        .collect();
 
-    let orig_negs = extract_negation_tokens(&orig_summary);
-    let new_negs = extract_negation_tokens(&new_summary);
+    let orig_negs = extract_negation_tokens(&orig_edited_text);
+    let new_negs = extract_negation_tokens(&new_edited_text);
     let dropped_negations: Vec<String> = orig_negs.difference(&new_negs).cloned().collect();
 
     let orig_backticks = extract_backtick_spans(original_md);
-    let new_backticks = extract_backtick_spans(&new_summary);
+    let new_backticks = extract_backtick_spans(&new_edited_text);
     let unresolved_backtick_tokens: Vec<String> = new_backticks
         .into_iter()
         .filter(|tok| !orig_backticks.contains(tok) && !allowed_references.contains(tok))
         .collect();
 
     let passed = code_fences_untouched
-        && body_outside_summary_untouched
-        && !new_summary.is_empty()
+        && !touches_fenced_code
+        && outside_untouched
+        && !touches_auto_block
+        && !touches_summary_block
         && retired_surface_violations.is_empty()
         && dropped_numbers.is_empty()
         && dropped_negations.is_empty()
@@ -193,8 +409,10 @@ pub fn verify_page_one_rewrite(
 
     RewriteGuardReport {
         passed,
-        code_fences_untouched,
-        body_outside_summary_untouched,
+        code_fences_untouched: code_fences_untouched && !touches_fenced_code,
+        body_outside_summary_untouched: outside_untouched
+            && !touches_auto_block
+            && !touches_summary_block,
         retired_surface_violations,
         dropped_numbers,
         dropped_negations,
@@ -422,5 +640,80 @@ mod tests {
         let rep = evaluate_distinctiveness_and_source_bias(&summaries, &hits, 0.60);
         assert!(rep.mean_distinctiveness > 0.80);
         assert!(rep.llm_crowding_alert);
+    }
+
+    #[test]
+    fn section_rewrite_and_cited_numbers_rules() {
+        let orig = "# Page\n\n<!-- kb:summary -->\nSummary line with 10.\n<!-- /kb:summary -->\n\nParagraph 1 has 32 items.\n\n<!-- openwiki:auto:start id=\"test\" -->\nauto content\n<!-- openwiki:auto:end id=\"test\" -->\n\n```rust\nfn code() {}\n```\n";
+        // Lines:
+        // 1: # Page
+        // 2:
+        // 3: <!-- kb:summary -->
+        // 4: Summary line with 10.
+        // 5: <!-- /kb:summary -->
+        // 6:
+        // 7: Paragraph 1 has 32 items.
+        // 8:
+        // 9: <!-- openwiki:auto:start id="test" -->
+        // 10: auto content
+        // 11: <!-- openwiki:auto:end id="test" -->
+        // 12:
+        // 13: ```rust
+        // 14: fn code() {}
+        // 15: ```
+        let allowed = BTreeSet::new();
+
+        // 1. Valid section edit on line 7 without numeric change
+        let valid_md = "# Page\n\n<!-- kb:summary -->\nSummary line with 10.\n<!-- /kb:summary -->\n\nParagraph 1 has 32 updated items.\n\n<!-- openwiki:auto:start id=\"test\" -->\nauto content\n<!-- openwiki:auto:end id=\"test\" -->\n\n```rust\nfn code() {}\n```\n";
+        let rep1 = verify_section_rewrite(orig, valid_md, 7, 7, &allowed, &BTreeSet::new());
+        assert!(rep1.passed, "rep1 failed: {rep1:?}");
+
+        // 2. Ungrounded numeric change (32 -> 33 without cited_numbers) fails
+        let ungrounded_num_md = "# Page\n\n<!-- kb:summary -->\nSummary line with 10.\n<!-- /kb:summary -->\n\nParagraph 1 has 33 updated items.\n\n<!-- openwiki:auto:start id=\"test\" -->\nauto content\n<!-- openwiki:auto:end id=\"test\" -->\n\n```rust\nfn code() {}\n```\n";
+        let rep2 =
+            verify_section_rewrite(orig, ungrounded_num_md, 7, 7, &allowed, &BTreeSet::new());
+        assert!(!rep2.passed, "ungrounded number change should fail");
+        assert_eq!(rep2.dropped_numbers, vec!["32"]);
+
+        // 3. Grounded numeric change (32 -> 33 when cited_numbers contains "33") passes
+        let mut cited_nums = BTreeSet::new();
+        cited_nums.insert("33".to_string());
+        let rep3 = verify_section_rewrite(orig, ungrounded_num_md, 7, 7, &allowed, &cited_nums);
+        assert!(rep3.passed, "cited number change should pass: {rep3:?}");
+
+        // 4. Touching lines outside (line_start, line_end) fails
+        let rep4 = verify_section_rewrite(orig, valid_md, 8, 8, &allowed, &BTreeSet::new());
+        assert!(!rep4.passed, "editing outside target lines should fail");
+        assert!(!rep4.body_outside_summary_untouched);
+
+        // 5. Touching fenced code block fails
+        let edit_fence_md = "# Page\n\n<!-- kb:summary -->\nSummary line with 10.\n<!-- /kb:summary -->\n\nParagraph 1 has 32 items.\n\n<!-- openwiki:auto:start id=\"test\" -->\nauto content\n<!-- openwiki:auto:end id=\"test\" -->\n\n```rust\nfn modified() {}\n```\n";
+        let rep5 = verify_section_rewrite(orig, edit_fence_md, 13, 15, &allowed, &BTreeSet::new());
+        assert!(!rep5.passed, "editing code fence should fail");
+        assert!(!rep5.code_fences_untouched);
+
+        // 6. Touching openwiki:auto block fails
+        let edit_auto_md = "# Page\n\n<!-- kb:summary -->\nSummary line with 10.\n<!-- /kb:summary -->\n\nParagraph 1 has 32 items.\n\n<!-- openwiki:auto:start id=\"test\" -->\nmodified auto content\n<!-- openwiki:auto:end id=\"test\" -->\n\n```rust\nfn code() {}\n```\n";
+        let rep6 = verify_section_rewrite(orig, edit_auto_md, 9, 11, &allowed, &BTreeSet::new());
+        assert!(!rep6.passed, "editing auto block should fail");
+        assert!(!rep6.body_outside_summary_untouched);
+
+        // 7. verify_page_one_rewrite_with_cited_numbers allows number change when justified
+        let orig_page =
+            "# Page\n<!-- kb:summary -->\nLimit is 32 requests.\n<!-- /kb:summary -->\n";
+        let updated_page =
+            "# Page\n<!-- kb:summary -->\nLimit is 33 requests.\n<!-- /kb:summary -->\n";
+        let rep_page_bad = verify_page_one_rewrite(orig_page, updated_page, &allowed);
+        assert!(!rep_page_bad.passed);
+        let rep_page_good = verify_page_one_rewrite_with_cited_numbers(
+            orig_page,
+            updated_page,
+            &allowed,
+            &cited_nums,
+        );
+        assert!(
+            rep_page_good.passed,
+            "page rewrite with cited numbers should pass: {rep_page_good:?}"
+        );
     }
 }

@@ -10,9 +10,11 @@
 mod back_translate;
 pub(crate) mod build_v7;
 pub(crate) mod distill_gaps;
+pub(crate) mod distill_rust_rft;
 pub(crate) mod gapfill_seeds;
 pub(crate) mod generate;
 mod rft;
+pub(crate) mod rust_spoke_mix;
 pub(crate) mod source_pool;
 mod stats;
 pub(crate) mod synth;
@@ -502,6 +504,10 @@ pub enum CorpusAction {
         #[arg(long, default_value_t = 42)]
         seed: u64,
     },
+    /// Distill verified Qwen CoT Rust trajectories (`v9.9`) via local Metal rejection sampling.
+    DistillRustRft(distill_rust_rft::DistillRustRftArgs),
+    /// Combine on-policy RFT, base-greedy anchor, and ORPO pairs into a firewall/length-verified Rust mix (`v10.3`).
+    BuildRustSpokeMix(rust_spoke_mix::BuildRustSpokeMixArgs),
 }
 
 /// Execute the native training data extraction or validation logic.
@@ -1107,7 +1113,7 @@ pub async fn run(action: CorpusAction) -> Result<()> {
             }
             std::fs::write(&provenance_out, serde_json::to_string_pretty(&prov)?)?;
             println!(
-                "Built harness v98 corpus: total={} (thinking={}, live={}, core={}, skill_dispatch={}, patch_edit={}, injection_resist={}, condense={}, heldout_overlaps={}) -> {} (provenance: {})",
+                "Built harness v98 corpus: total={} (thinking={}, live={}, core={}, skill_dispatch={}, patch_edit={}, injection_resist={}, condense={}, vox_native={}, heldout_overlaps={}) -> {} (provenance: {})",
                 prov.total_rows,
                 prov.thinking_mode_rows,
                 prov.live_session_rows,
@@ -1116,12 +1122,15 @@ pub async fn run(action: CorpusAction) -> Result<()> {
                 prov.patch_edit_rows,
                 prov.injection_resist_rows,
                 prov.condense_rows,
+                prov.vox_native_rows,
                 prov.heldout_overlaps,
                 prov.output_path,
                 provenance_out.display()
             );
             Ok(())
         }
+        CorpusAction::DistillRustRft(args) => distill_rust_rft::run_distill_rust_rft_cli(args),
+        CorpusAction::BuildRustSpokeMix(args) => rust_spoke_mix::run_build_rust_spoke_mix_cli(args),
     }
 }
 

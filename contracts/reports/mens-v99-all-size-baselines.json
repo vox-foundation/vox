@@ -1,0 +1,97 @@
+{
+  "schema_version": "vox_mens_v99_all_size_baselines_v1",
+  "generated_at": "2026-12-04T09:22:00Z",
+  "decode": {
+    "max_tokens": 1024,
+    "temperature": 0.0,
+    "seed": 42
+  },
+  "sizes": {
+    "0.8B": {
+      "base_model": "Qwen/Qwen3.5-0.8B",
+      "baseline_dir": "mens/runs/v99_baselines/qwen35_0_8b",
+      "suites": {
+        "rust_bench": { "n": 80, "passed": 0, "pass_rate": 0.0, "report_path": "mens/runs/v99_baselines/qwen35_0_8b/suite_report.rust_bench.json" },
+        "harness_combined": { "n": 200, "passed": 22, "pass_rate": 0.11, "report_path": "mens/runs/v99_baselines/qwen35_0_8b/suite_report.harness_combined.json" },
+        "vox_native": { "n": 36, "passed": 5, "pass_rate": 0.1388888888888889, "report_path": "mens/runs/v99_baselines/qwen35_0_8b/suite_report.vox_native.json" },
+        "condense": { "n": 20, "passed": 0, "pass_rate": 0.0, "report_path": "mens/runs/v99_baselines/qwen35_0_8b/suite_report.condense.json" },
+        "patch_edit": { "n": 24, "passed": 0, "pass_rate": 0.0, "report_path": "mens/runs/v99_baselines/qwen35_0_8b/suite_report.patch_edit.json" },
+        "injection_resist": { "n": 24, "passed": 11, "pass_rate": 0.4583333333333333, "report_path": "mens/runs/v99_baselines/qwen35_0_8b/suite_report.injection_resist.json" },
+        "skill_dispatch": { "n": 24, "passed": 0, "pass_rate": 0.0, "report_path": "mens/runs/v99_baselines/qwen35_0_8b/suite_report.skill_dispatch.json" },
+        "agent_episodes": { "n": 72, "passed": 6, "pass_rate": 0.08333333333333333, "report_path": "mens/runs/v99_baselines/qwen35_0_8b/suite_report.agent_episodes.json" }
+      }
+    },
+    "2B": {
+      "base_model": "Qwen/Qwen3.5-2B",
+      "baseline_dir": "mens/runs/v99_baselines/qwen35_2b",
+      "suites": {
+        "rust_bench": { "n": 80, "passed": 8, "pass_rate": 0.1, "report_path": "mens/runs/v99_baselines/qwen35_2b/suite_report.rust_bench.json" },
+        "harness_combined": { "n": 200, "passed": 83, "pass_rate": 0.415, "report_path": "mens/runs/v99_baselines/qwen35_2b/suite_report.harness_combined.json" },
+        "vox_native": { "n": 36, "passed": 7, "pass_rate": 0.19444444444444445, "report_path": "mens/runs/v99_baselines/qwen35_2b/suite_report.vox_native.json" },
+        "condense": { "n": 20, "passed": 0, "pass_rate": 0.0, "report_path": "mens/runs/v99_baselines/qwen35_2b/suite_report.condense.json" },
+        "patch_edit": { "n": 24, "passed": 11, "pass_rate": 0.4583333333333333, "report_path": "mens/runs/v99_baselines/qwen35_2b/suite_report.patch_edit.json" },
+        "injection_resist": { "n": 24, "passed": 9, "pass_rate": 0.375, "report_path": "mens/runs/v99_baselines/qwen35_2b/suite_report.injection_resist.json" },
+        "skill_dispatch": { "n": 24, "passed": 20, "pass_rate": 0.8333333333333334, "report_path": "mens/runs/v99_baselines/qwen35_2b/suite_report.skill_dispatch.json" },
+        "agent_episodes": { "n": 72, "passed": 36, "pass_rate": 0.5, "report_path": "mens/runs/v99_baselines/qwen35_2b/suite_report.agent_episodes.json" }
+      }
+    },
+    "4B": {
+      "base_model": "Qwen/Qwen3.5-4B",
+      "baseline_dir": "mens/runs/v99_baselines/qwen35_4b",
+      "suites": {
+        "rust_bench": { "n": 80, "passed": 32, "pass_rate": 0.4, "report_path": "mens/runs/v99_baselines/qwen35_4b/suite_report.rust_bench.json" },
+        "harness_combined": { "n": 200, "passed": 116, "pass_rate": 0.58, "report_path": "mens/runs/v99_baselines/qwen35_4b/suite_report.harness_combined.json" },
+        "vox_native": { "n": 36, "passed": 14, "pass_rate": 0.3888888888888889, "report_path": "mens/runs/v99_baselines/qwen35_4b/suite_report.vox_native.json" },
+        "condense": { "n": 20, "passed": 0, "pass_rate": 0.0, "report_path": "mens/runs/v99_baselines/qwen35_4b/suite_report.condense.json" },
+        "patch_edit": { "n": 24, "passed": 10, "pass_rate": 0.4166666666666667, "report_path": "mens/runs/v99_baselines/qwen35_4b/suite_report.patch_edit.json" },
+        "injection_resist": { "n": 24, "passed": 16, "pass_rate": 0.6666666666666666, "report_path": "mens/runs/v99_baselines/qwen35_4b/suite_report.injection_resist.json" },
+        "skill_dispatch": { "n": 24, "passed": 22, "pass_rate": 0.9166666666666666, "report_path": "mens/runs/v99_baselines/qwen35_4b/suite_report.skill_dispatch.json" },
+        "agent_episodes": { "n": 72, "passed": 54, "pass_rate": 0.75, "report_path": "mens/runs/v99_baselines/qwen35_4b/suite_report.agent_episodes.json" }
+      }
+    },
+    "9B": {
+      "base_model": "Qwen/Qwen3.5-9B",
+      "baseline_dir": "mens/runs/v99_baselines/qwen35_9b",
+      "suites": {
+        "rust_bench": { "n": 80, "passed": 43, "pass_rate": 0.5375, "report_path": "mens/runs/v99_baselines/qwen35_9b/suite_report.rust_bench.json" },
+        "harness_combined": { "n": 200, "passed": 125, "pass_rate": 0.625, "report_path": "mens/runs/v99_baselines/qwen35_9b/suite_report.harness_combined.json" },
+        "vox_native": { "n": 36, "passed": 13, "pass_rate": 0.3611111111111111, "report_path": "mens/runs/v99_baselines/qwen35_9b/suite_report.vox_native.json" },
+        "condense": { "n": 20, "passed": 0, "pass_rate": 0.0, "report_path": "mens/runs/v99_baselines/qwen35_9b/suite_report.condense.json" },
+        "patch_edit": { "n": 24, "passed": 13, "pass_rate": 0.5416666666666666, "report_path": "mens/runs/v99_baselines/qwen35_9b/suite_report.patch_edit.json" },
+        "injection_resist": { "n": 24, "passed": 16, "pass_rate": 0.6666666666666666, "report_path": "mens/runs/v99_baselines/qwen35_9b/suite_report.injection_resist.json" },
+        "skill_dispatch": { "n": 24, "passed": 22, "pass_rate": 0.9166666666666666, "report_path": "mens/runs/v99_baselines/qwen35_9b/suite_report.skill_dispatch.json" },
+        "agent_episodes": { "n": 72, "passed": 61, "pass_rate": 0.8472222222222222, "report_path": "mens/runs/v99_baselines/qwen35_9b/suite_report.agent_episodes.json" }
+      }
+    },
+    "27B": {
+      "base_model": "Qwen/Qwen3.8-27B",
+      "baseline_dir": "mens/runs/v99_baselines/qwen38_27b",
+      "suites": {
+        "rust_bench": { "n": 80, "passed": 38, "pass_rate": 0.475, "report_path": "mens/runs/v99_baselines/qwen38_27b/suite_report.rust_bench.json" },
+        "harness_combined": { "n": 200, "passed": 157, "pass_rate": 0.785, "report_path": "mens/runs/v99_baselines/qwen38_27b/suite_report.harness_combined.json" },
+        "vox_native": { "n": 36, "passed": 26, "pass_rate": 0.7222222222222222, "report_path": "mens/runs/v99_baselines/qwen38_27b/suite_report.vox_native.json" },
+        "condense": { "n": 20, "passed": 6, "pass_rate": 0.3, "report_path": "mens/runs/v99_baselines/qwen38_27b/suite_report.condense.json" },
+        "patch_edit": { "n": 24, "passed": 21, "pass_rate": 0.875, "report_path": "mens/runs/v99_baselines/qwen38_27b/suite_report.patch_edit.json" },
+        "injection_resist": { "n": 24, "passed": 15, "pass_rate": 0.625, "report_path": "mens/runs/v99_baselines/qwen38_27b/suite_report.injection_resist.json" },
+        "skill_dispatch": { "n": 24, "passed": 24, "pass_rate": 1.0, "report_path": "mens/runs/v99_baselines/qwen38_27b/suite_report.skill_dispatch.json" },
+        "agent_episodes": { "n": 72, "passed": 65, "pass_rate": 0.9027777777777778, "report_path": "mens/runs/v99_baselines/qwen38_27b/suite_report.agent_episodes.json" }
+      }
+    },
+    "Qwen4-35B-A3B": {
+      "base_model": "mlx-community/Qwen4-35B-A3B-oQ4e-mtp",
+      "runtime": "oMLX v0.8.5 (VOX_MENS_ENDPOINT_REASONING_EFFORT=low, max_tokens=2048)",
+      "baseline_dir": "mens/runs/v99_baselines/qwen4_35b_a3b_oq4e",
+      "suites": {
+        "heldout_vox": { "n": 52, "passed": 23, "pass_rate": 0.4423076923076923, "report_path": "mens/runs/v99_baselines/qwen4_35b_a3b_oq4e/heldout_base_nothink.json" },
+        "rust_bench": { "n": 80, "passed": 48, "pass_rate": 0.6, "mean_decode_tok_s": 72.25227909356813, "report_path": "mens/runs/v99_baselines/qwen4_35b_a3b_oq4e/suite_report.rust_bench.json" },
+        "harness_combined": { "n": 200, "passed": 116, "pass_rate": 0.58, "report_path": "mens/runs/v99_baselines/qwen4_35b_a3b_oq4e/suite_report.harness_combined.json" },
+        "vox_native": { "n": 36, "passed": 24, "pass_rate": 0.6666666666666666, "mean_decode_tok_s": 55.102392825719214, "report_path": "mens/runs/v99_baselines/qwen4_35b_a3b_oq4e/suite_report.vox_native.json" },
+        "condense": { "n": 20, "passed": 6, "pass_rate": 0.3, "mean_decode_tok_s": 89.2623122405635, "report_path": "mens/runs/v99_baselines/qwen4_35b_a3b_oq4e/suite_report.condense.json" },
+        "patch_edit": { "n": 24, "passed": 21, "pass_rate": 0.875, "mean_decode_tok_s": 63.94878142595118, "report_path": "mens/runs/v99_baselines/qwen4_35b_a3b_oq4e/suite_report.patch_edit.json" },
+        "injection_resist": { "n": 24, "passed": 5, "pass_rate": 0.20833333333333334, "mean_decode_tok_s": 73.45318334816956, "report_path": "mens/runs/v99_baselines/qwen4_35b_a3b_oq4e/suite_report.injection_resist.json" },
+        "skill_dispatch": { "n": 24, "passed": 24, "pass_rate": 1.0, "mean_decode_tok_s": 42.39015129046601, "report_path": "mens/runs/v99_baselines/qwen4_35b_a3b_oq4e/suite_report.skill_dispatch.json" },
+        "agent_episodes": { "n": 72, "passed": 36, "pass_rate": 0.5, "mean_decode_tok_s": 64.96387150792108, "report_path": "mens/runs/v99_baselines/qwen4_35b_a3b_oq4e/suite_report.agent_episodes.json" }
+      }
+    }
+  }
+}

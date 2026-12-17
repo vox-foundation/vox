@@ -43,6 +43,23 @@
     {
       "kind": "routing_decision",
       "required": ["family", "resolved_id", "resolved_from", "reason"],
+      "optional": [
+        "mode",
+        "objective",
+        "tier",
+        "provider",
+        "endpoint_label",
+        "via_gateway",
+        "selection_source",
+        "top_candidates",
+        "fallback_hops",
+        "repaired_by_model",
+        "ttft_ms",
+        "tpot_ms",
+        "tokens_in",
+        "tokens_out",
+        "cost_usd"
+      ],
       "example": {
         "kind": "routing_decision",
         "family": "acme/widget",

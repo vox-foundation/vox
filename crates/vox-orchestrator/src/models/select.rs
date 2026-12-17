@@ -46,6 +46,8 @@ pub struct ModelSelectionDecision {
     pub pricing_confidence: super::spec::PricingSource,
     pub discovery_state: super::autonomic::ModelConfidence,
     pub outcome: SelectionOutcome,
+    pub top_candidates: Vec<super::ranking::RankedModel>,
+    pub exclusions: Vec<(String, super::ranking::Exclusion)>,
 }
 
 /// Lightweight score transparency for dashboard + `vox model explain`.
@@ -172,7 +174,7 @@ fn decide_inner(
     let all = registry.list_models();
     let mut rejection_reasons: Vec<String> = Vec::new();
     let mut candidates: Vec<ModelSpec> = Vec::new();
-    let privacy_local_only = crate::route_policy::inference_privacy_local_only_from_env();
+    let privacy_mode = crate::route_policy::inference_privacy_mode();
 
     let is_free_clutch = matches!(request.clutch, Some(ClutchProfile::Free))
         || request.force_free_pool
@@ -231,7 +233,7 @@ fn decide_inner(
             rejection_reasons.push(format!("{} rejected: missing provider key", m.id));
             continue;
         }
-        if !crate::route_policy::privacy_allows_model_for_mode(&m, privacy_local_only) {
+        if !crate::route_policy::privacy_allows_model(&m, privacy_mode) {
             rejection_reasons.push(format!("{} rejected: privacy mode excludes cloud", m.id));
             continue;
         }
@@ -279,7 +281,7 @@ fn decide_inner(
                 if !ModelRegistry::key_is_present_for(&m) {
                     continue;
                 }
-                if !crate::route_policy::privacy_allows_model_for_mode(&m, privacy_local_only) {
+                if !crate::route_policy::privacy_allows_model(&m, privacy_mode) {
                     continue;
                 }
                 let conf = confidence_state_for_model(&m, registry);
@@ -302,7 +304,7 @@ fn decide_inner(
         && registry.operational_status(&model.id).is_routable()
         && scope_allows(model.provider_type.clone(), request.candidate_scope)
         && (!is_free_clutch || is_strictly_zero_cost(&model))
-        && crate::route_policy::privacy_allows_model_for_mode(&model, privacy_local_only)
+        && crate::route_policy::privacy_allows_model(&model, privacy_mode)
     {
         candidates.push(model);
     }
@@ -588,7 +590,29 @@ fn decide_inner(
             allow_free_in_perf,
             |m| {
                 if !candidate_ids.contains(&m.id) {
-                    Some(super::ranking::Exclusion::Filtered)
+                    if is_free_clutch && !is_strictly_zero_cost(m) {
+                        Some(super::ranking::Exclusion::NotFree)
+                    } else if !ModelRegistry::key_is_present_for(m) {
+                        Some(super::ranking::Exclusion::NoProviderKey)
+                    } else if !crate::route_policy::privacy_allows_model(m, privacy_mode) {
+                        Some(super::ranking::Exclusion::PrivacyLocalOnly)
+                    } else if (is_efficiency_clutch || is_balanced_clutch || exclude_elite_in_rank)
+                        && m.capabilities.tier == super::ModelTier::Elite
+                    {
+                        Some(super::ranking::Exclusion::FlagshipExcludedByMode)
+                    } else if registry
+                        .bench_evidence(&m.id)
+                        .and_then(super::bench_evidence::BenchEvidence::verdict)
+                        == Some(super::autonomic::ModelConfidence::Shadowed)
+                    {
+                        Some(super::ranking::Exclusion::FailedBenchmark)
+                    } else if exploration_budget_exhausted()
+                        && m.pricing_source == super::spec::PricingSource::Unknown
+                    {
+                        Some(super::ranking::Exclusion::ExplorationBudgetSpent)
+                    } else {
+                        Some(super::ranking::Exclusion::Filtered)
+                    }
                 } else if exclude_elite_in_rank && m.capabilities.tier == super::ModelTier::Elite {
                     Some(super::ranking::Exclusion::FlagshipExcludedByMode)
                 } else {
@@ -604,7 +628,7 @@ fn decide_inner(
         if !registry.operational_status(&model.id).is_routable()
             || !scope_allows(model.provider_type.clone(), request.candidate_scope)
             || (is_free_clutch && !is_strictly_zero_cost(&model))
-            || !crate::route_policy::privacy_allows_model_for_mode(&model, privacy_local_only)
+            || !crate::route_policy::privacy_allows_model(&model, privacy_mode)
         {
             return None;
         }
@@ -731,10 +755,7 @@ fn decide_inner(
                         .all(|cap| alias_spec.capabilities.supports(*cap))
                     || !supports_intent_constraints(&alias_spec, intent)
                     || !ModelRegistry::key_is_present_for(&alias_spec)
-                    || !crate::route_policy::privacy_allows_model_for_mode(
-                        &alias_spec,
-                        privacy_local_only,
-                    )
+                    || !crate::route_policy::privacy_allows_model(&alias_spec, privacy_mode)
                 {
                     return None;
                 }
@@ -890,6 +911,45 @@ fn decide_inner(
         .filter(|cap| selected.model_spec.capabilities.supports(**cap))
         .count();
 
+    // Assemble top candidates (up to 10), ensuring selected is at index 0 with computed ScoreParts.
+    let mut top_candidates: Vec<super::ranking::RankedModel> = Vec::with_capacity(10);
+    if let Some(pos) = scored
+        .ranked
+        .iter()
+        .position(|r| r.spec.id == selected.model_id)
+    {
+        top_candidates.push(scored.ranked[pos].clone());
+        for (i, r) in scored.ranked.iter().enumerate() {
+            if i != pos && top_candidates.len() < 10 {
+                top_candidates.push(r.clone());
+            }
+        }
+    } else {
+        let parts = super::scoring::auto_score_parts(
+            &selected.model_spec,
+            intent.complexity,
+            false,
+            intent.context_fill_ratio,
+            effective_cost_pref,
+            registry.credit_budget_hints().as_deref(),
+            registry
+                .score_for_task(&selected.model_id, intent.task)
+                .or_else(|| registry.scoreboard_snapshot().get(&selected.model_id)),
+        );
+        top_candidates.push(super::ranking::RankedModel {
+            spec: selected.model_spec.clone(),
+            parts,
+        });
+        for r in &scored.ranked {
+            if top_candidates.len() >= 10 {
+                break;
+            }
+            if r.spec.id != selected.model_id {
+                top_candidates.push(r.clone());
+            }
+        }
+    }
+
     Some(ModelSelectionDecision {
         selected_model: selected.model_id.clone(),
         provider_route: super::route_backend_for_model(&selected.model_spec),
@@ -911,6 +971,8 @@ fn decide_inner(
         pricing_confidence: selected.model_spec.pricing_source.clone(),
         discovery_state: confidence_state_for_model(&selected.model_spec, registry),
         outcome: selected,
+        top_candidates,
+        exclusions: scored.excluded,
     })
 }
 
@@ -1032,6 +1094,10 @@ fn vox_local_endpoint_configured_or_reachable() -> bool {
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
+        .or_else(|| {
+            let resolved = vox_config::inference::resolve_vox_local_endpoint_config();
+            (!resolved.is_empty()).then_some(resolved)
+        })
         .or_else(|| {
             vox_secrets::resolve_secret(
                 vox_secrets::SecretId::VoxOrchestratorPopuliInferenceBaseUrl,
@@ -1303,6 +1369,9 @@ pub struct SelectionIntent {
     pub allow_free_in_performance_mode: bool,
     /// Optional context fill ratio (`0.0..=1.0`) for cache-aware efficiency scoring.
     pub context_fill_ratio: Option<f32>,
+    /// A `supported_parameters` registry key that earns a score bonus (soft, never a filter).
+    /// Callers needing a hard requirement check the selected spec themselves.
+    pub required_param: Option<&'static str>,
 }
 
 impl SelectionIntent {
@@ -1320,6 +1389,7 @@ impl SelectionIntent {
             cacheable_workload: false,
             allow_free_in_performance_mode: false,
             context_fill_ratio: None,
+            required_param: None,
         }
     }
 
@@ -1652,6 +1722,7 @@ fn score_for_intent(m: &ModelSpec, intent: &SelectionIntent) -> f64 {
             s += 0.2;
         }
     }
+    s += super::select_predict::required_param_bonus(m, intent);
     // Tie-breaker: larger context.
     s += (m.capabilities.max_context as f64).log10().max(0.0) / 100.0;
     s
@@ -1667,3 +1738,7 @@ pub fn select_with_default_registry(intent: &SelectionIntent) -> Option<Selectio
 #[allow(unsafe_code)]
 #[path = "select_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "select_predict_tests.rs"]
+mod predict_tests;

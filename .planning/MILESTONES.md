@@ -1,5 +1,55 @@
 # Milestones
 
+## v7.8 Lease-Managed Local Model Supervision, Progressive MENS Readiness, Multi-Factor Auto Model Scoring, Populi QUIC Mesh Inference & Progressive-Disclosure Chat Provenance (Shipped: 2026-12-10)
+
+**Phases completed:** 6 phases (`Phases 459–464`), 24/24 requirements verified (`100%`) — 5-axis `/gsd-code-review --fix` remediated ([`464-REVIEW.md`](workstreams/local-model-lifecycle-v78/phases/464-live-prod-verification-and-cv-flywheel-closure/464-REVIEW.md), [`464-REVIEW-FIX.md`](workstreams/local-model-lifecycle-v78/phases/464-live-prod-verification-and-cv-flywheel-closure/464-REVIEW-FIX.md))  
+**Archive (`v7.8`):** [`v7.8-ROADMAP.md`](workstreams/local-model-lifecycle-v78/milestones/v7.8-ROADMAP.md) | [`v7.8-REQUIREMENTS.md`](workstreams/local-model-lifecycle-v78/milestones/v7.8-REQUIREMENTS.md) | [`v7.8-MILESTONE-AUDIT.md`](workstreams/local-model-lifecycle-v78/milestones/v7.8-MILESTONE-AUDIT.md)
+
+**Key accomplishments:**
+
+- **Daemon Lease Supervisor & Progressive MENS Readiness (`Phase 459`, `LIFE-01..04`, `LADDER-01..03`):** Added typed local lifecycle/keep-alive/privacy/fallback config in `vox-config`, centralized `LocalModelSupervisor` on `ServerState` shared with `vox-orchestrator-d` (`0 -> 1` auto-warm, `1 -> 0` graceful shutdown + Ollama eviction, serialized `hot_swap`), and classified runs via `MensCatalog::inspect_readiness` (`ServeablePassed`, `TrainedUngated`, `TrainingInProgress`, `HubPullablePassed`).
+- **Unified Scorer, Populi QUIC Dispatch & Persisted Chat Provenance (`Phases 460–462`, `SCORE-01..04`, `MESH-01..04`, `PROV-01..03`):** Unified scoring and `routing_explain` (`8/8` tests), verified `vox-mesh-transport` / `vox-actor-runtime` QUIC & cascade gating, wired `provenance` + `events` DTO persistence (`5/5` tests), and upgraded `ChatTranscript.tsx` (`13/13` tests) and `TurnTrace.tsx` (`9/9` tests) with `<TurnProvenancePill>` + `⋯` overflow menus.
+- **Cross-Surface CLI/MCP/GUI Parity & Verification (`Phases 463–464`, `LADDER-04`, `PROV-04`, `CV-01..04`):** Added `vox_local_model_{status,up,down,swap,pull}` (`2/2`), `vox model local` (`2/2`), `operations-verify` (`1455` rows), Axis GUI controls (`BottomStatusBarRoutingPopover`, `Loquela`, `ChatExecutionRail`, `MensServePanel`, `Populi` peer controls — `140/140` Vitest + `19/19` 5-guard pass), promoted `docs/src/architecture/local-mesh-cloud-lifecycle-and-routing-research-2026.md` (`status: "current"`), and emitted `contracts/reports/v78-live-routing-and-lifecycle-proof.v1.json`.
+
+---
+
+## v9.1 Honest Docs Reality Audit, Auto-Indexed Multi-Repo KB, Uncapped Polyglot OpenWiki & 4-Gate LLM Self-Healing (Shipped: 2026-12-09)
+
+**Phases completed:** 7 phases (`Phases 534–540`), 28/28 requirements verified (`100%`)  
+**Archive (`v9.1`):** [`v9.1-ROADMAP.md`](workstreams/openwiki-self-healing-docs-ssot-v91/milestones/v9.1-ROADMAP.md) | [`v9.1-REQUIREMENTS.md`](workstreams/openwiki-self-healing-docs-ssot-v91/milestones/v9.1-REQUIREMENTS.md) | [`v9.1-MILESTONE-AUDIT.md`](workstreams/openwiki-self-healing-docs-ssot-v91/milestones/v9.1-MILESTONE-AUDIT.md)
+
+**Key accomplishments:**
+
+- **Honest Ground-Truth Resolver, Partitioned Multi-Repo KB & Uncapped OpenWiki (`Phases 534–538`, `426/426` tests):** Removed deleted-crate resolver masks, shipped `(repository_id, corpus_tier)` KB sharding, eliminated OpenWiki file/entry/crate caps via `vox-graph-reader` AST spans, shipped `golden-drift-eval-set.v2.json` (`89` real pairs: `97.9%` precision, `0.9%` FPR), 4-gate Tier-2 NLI prose healing, and `v91_self_healing_openwiki_e2e_proof`, emitting `contracts/reports/v91-self-healing-openwiki-audit-proof.v1.json`.
+
+---
+
+## v9.9 All Spokes, All Sizes, Rejection-Sampled CoT Distillation & Hub Parity (Closed: 2026-12-10)
+
+**Phases completed:** 7 phases (`Phases 584–590`), empirical Stage 1–3 Metal gate evaluation complete  
+**Archive (`v9.9`):** [`v9.9-ROADMAP.md`](workstreams/mens-all-spokes-all-sizes-v99/milestones/v9.9-ROADMAP.md) | [`v9.9-REQUIREMENTS.md`](workstreams/mens-all-spokes-all-sizes-v99/milestones/v9.9-REQUIREMENTS.md) | [`v9.9-MILESTONE-AUDIT.md`](workstreams/mens-all-spokes-all-sizes-v99/milestones/v9.9-MILESTONE-AUDIT.md)
+
+**Key accomplishments:**
+
+- **504-Task Rust 2024 Bank, 5-Size Baselines & On-Policy CoT Distillation (`Phases 584–586`):** Built leak-free `bank_v99` (`504` tasks), recorded frozen `0.8B`–`27B` Metal baselines, and generated on-policy `Qwen/Qwen3.5-9B` CoT distillation without boilerplate `<think>` text.
+- **Stage 1–3 Empirical Metal Gate Evaluation (`Phases 587–590`):** Executed sequential Metal spoke runs (`v115-rust-4b-smart-v1` `28/80`, `v115-rust-4b-rpo-v1` `25/80`, `v11-vox-lang-4b` `0/64`, `v11-vox-lang-4b-v2` paused step `301`, `v11-vox-arch-9b` `34/64` & `39/80` `rust_bench`, `v11-ui-interop-9b` `26/64`), recording `contracts/reports/mens-v11-spoke-summary.json` with unpromoted runs safely held back by blocking McNemar gates (`promoted: false`).
+
+---
+
+## v11.5 Mens Smart-Tuning Pipeline — Reference-Anchored Full-Vocab KL & RPO, Corrective Diff Spans & Leak-Free Compiler-Feedback RFT (Shipped: 2026-12-09)
+
+**Phases completed:** 4 phases (`Phases 646–649`), 15/15 requirements verified (`100%`) — cross-model Doubt-Driven Development reconciled (`23/23` findings across Gemini `SM-01..10` + OpenAI Codex `gpt-6-luna` `CX-01..13`, [`DOUBT-RECONCILIATION.md`](workstreams/mens-smart-tuning-pipeline-v115/DOUBT-RECONCILIATION.md)) + 5-axis `/gsd-code-review --fix` remediated (`5/5` Critical, `7/7` Warning, [`649-REVIEW.md`](workstreams/mens-smart-tuning-pipeline-v115/649-REVIEW.md), [`649-REVIEW-FIX.md`](workstreams/mens-smart-tuning-pipeline-v115/649-REVIEW-FIX.md))  
+**Archive (`v11.5`):** [`v11.5-ROADMAP.md`](workstreams/mens-smart-tuning-pipeline-v115/milestones/v11.5-ROADMAP.md) | [`v11.5-REQUIREMENTS.md`](workstreams/mens-smart-tuning-pipeline-v115/milestones/v11.5-REQUIREMENTS.md) | [`v11.5-MILESTONE-AUDIT.md`](workstreams/mens-smart-tuning-pipeline-v115/milestones/v11.5-MILESTONE-AUDIT.md)
+
+**Key accomplishments:**
+
+- **Zero-Extra-VRAM Frozen Reference Pass, Chunked Full-Vocab Forward KL & Reference-Anchored RPO (`Phase 646`, `REF-01..04`):** Added synchronous thread-local RAII LoRA bypass (`qlora_rs::with_lora_disabled` / `is_lora_disabled`) across all three `QuantizedLinear` entrypoints (`forward`, `forward_padded_gemm`, `forward_f32_head`); implemented chunked (`CE_ROW_CHUNK_SIZE = 256`) full-vocabulary forward KL-to-Base regularization $D_{\text{KL}}(\pi_{\text{ref}} \| \pi_\theta)$ (`--kl-beta`) across `NoGradPreflight`, `EagerTape`, `Checkpointed`, and `W-BFD` packed forwards; upgraded `orpo.rs` to Reference-Anchored Preference Optimization (`--dpo-beta` with `--orpo-lambda > 0` + optional `kl_beta` on `chosen`) running reference passes prior to retaining checkpoint segments; and wired field-tagged `finetune_contract_digest` + `fingerprint_file_with_objective` checkpoint resume protection.
+- **`SyntaxSpan` Alignment Bugfixes & Corrective Post-`</think>` Diff-Span Token Weighting (`Phase 647`, `SPAN-01..04`):** Fixed four latent `HEAD` `SyntaxSpan` defects (`#[serde(default)]` on `SyntaxSpan.kind`, causal target shift `tw.get(i + 1)` in `build_token_mask_vec`, verified `<|im_end|>` suffix rebasing `rebase_syntax_spans_to_chatml_assistant`, and unweighted `supervised_tokens` / `supervised_mask_sum_preview` with per-document packing weight normalization in `forward_packed_masked_ce`), and added firewalled per-line LCS `--diff-focus-weight >= 1.0` in `build-rust-spoke-mix`.
+- **Leak-Free AST-Hardened Compiler-Diagnostic RFT Self-Repair & Stratified Anchor Cap (`Phase 648`, `RFT-01..04`):** Shipped `verify_standalone_rust_2024_compile_only` (no `test_code`, `scan_forbidden` + `syn::File` `scan_ast_forbidden`, `0o700` random `SandboxDir`, file-backed stdio, `--error-format=short --color=never`, path scrubbing, `<= 1,200`-char diagnostic cap), char/semicolon-safe `#[test]`/`#[cfg(test)]` stripping, post-loop `distill-rust-rft --compiler-repair` normalizing repaired wins to `direct_code`, and deterministic `BTreeMap` round-robin `build-rust-spoke-mix --max-anchor-ratio <0..1> --seed <u64>` (`vox_crypto::fast_hash`).
+- **Cross-Crate Parity Gates, Metal Plugin Sync & Architecture SSOT (`Phase 649`, `GATE-01..03`):** Verified 100% TDD pass across `vox-tensor`, `vox-plugin-mens-candle-core` + `sameness_gate`, `vox-plugin-mens-candle-metal`, `vox-plugin-mens-candle-cuda`, `vox-populi --features mens-train`, `vox-corpus`, and `vox-ml-cli`, cleared `vox-arch-check` (`0` errors), synced release `mens-candle-metal`, and published [`docs/src/architecture/mens-smart-tuning-pipeline-ssot-2026.md`](../docs/src/architecture/mens-smart-tuning-pipeline-ssot-2026.md) (`vox-doc-pipeline --lint-only` `0` hard errors).
+
+---
+
 ## v11.3 Orchestrator Unified Selection Funnel, Closed-Loop Self-Improvement & Autonomic Telemetry Daemon (Shipped: 2026-12-09)
 
 **Phases completed:** 5 phases (`Phases 635–639`, building on `v11.1` `Phases 628–634`), 20/20 `v11.3` + 28/28 `v11.1` requirements verified (`100%`), `PR #776` (`5980cb82625d20f3aac06ae55f9ad4c312fe113f`), `vox-ops` (`983e936`) — `/gsd-code-review --fix` + 5-axis security audit remediated ([`639-REVIEW.md`](workstreams/orchestrator-self-improvement-v113/phases/639-thinking-budgets-capability-ledger-gui-and-e2e-audit/639-REVIEW.md), [`639-REVIEW-FIX.md`](workstreams/orchestrator-self-improvement-v113/phases/639-thinking-budgets-capability-ledger-gui-and-e2e-audit/639-REVIEW-FIX.md))  

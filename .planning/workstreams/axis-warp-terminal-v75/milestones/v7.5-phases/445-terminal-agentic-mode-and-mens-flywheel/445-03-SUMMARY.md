@@ -139,7 +139,7 @@ status: complete
 
 ### 1. Rust `pty` Unit & Integration Suite (`35 passed; 0 failed`)
 Command:
-`timeout 600s env RUSTC_WRAPPER="" CARGO_TARGET_DIR=/Users/brbrainerd/dev/vox/target/ws-axis-warp-terminal-v75 cargo test -p vox-gui --bin vox-gui pty`
+`timeout 600s env RUSTC_WRAPPER="" CARGO_TARGET_DIR=target/ws-axis-warp-terminal-v75 cargo test -p vox-gui --bin vox-gui pty`
 
 ```text
 running 35 tests
@@ -159,7 +159,7 @@ test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 366 filtered out; f
 
 ### 2. Remote Manifest Gate Parity (`1 passed; 0 failed`)
 Command:
-`timeout 600s env RUSTC_WRAPPER="" CARGO_TARGET_DIR=/Users/brbrainerd/dev/vox/target/ws-axis-warp-terminal-v75 cargo test -p vox-gui --bin vox-gui remote_gate_fixture_matches_real_gate`
+`timeout 600s env RUSTC_WRAPPER="" CARGO_TARGET_DIR=target/ws-axis-warp-terminal-v75 cargo test -p vox-gui --bin vox-gui remote_gate_fixture_matches_real_gate`
 
 ```text
 running 1 test

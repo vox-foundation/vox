@@ -4,7 +4,7 @@
 
 **Scope Reviewed:**
 - `/private/tmp/vox-v101-ship` (`origin/main...HEAD`, 152 files)
-- `/Users/brbrainerd/dev/vox-ops` (`origin/main...HEAD`, 15 files)
+- `$HOME/dev/vox-ops` (`origin/main...HEAD`, 15 files)
 
 ## Findings
 

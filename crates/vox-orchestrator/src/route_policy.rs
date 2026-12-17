@@ -7,8 +7,20 @@ use crate::models::{ModelSpec, ProviderType};
 use vox_actor_runtime::route_capability_policy::{
     RouteCapabilityPolicySnapshot, exclusion_reason_for_llm_lane,
 };
+pub use vox_config::InferencePrivacyMode;
 
-/// True for providers that run without a paid cloud credential (local inference over HTTP).
+/// True for providers that run strictly loopback-local inference without leaving the machine.
+/// Canonical predicate for local-only privacy boundaries (`InferencePrivacyMode::LocalOnly`).
+#[inline]
+#[must_use]
+pub fn is_loopback_local_provider(provider_type: &ProviderType) -> bool {
+    matches!(
+        provider_type,
+        ProviderType::Ollama | ProviderType::VoxLocal | ProviderType::OmlxLocal
+    )
+}
+
+/// True for providers that run without a paid cloud credential (local inference over HTTP or local Populi mesh).
 /// Canonical home for this predicate — reuse it rather than re-deriving the variant list
 /// elsewhere (e.g. `vox-cli`'s `model list` command), so a future local provider only needs
 /// updating in one place.
@@ -80,23 +92,30 @@ pub fn route_policy_allows_model(model: &ModelSpec) -> bool {
     route_policy_exclusion_reason(model).is_none()
 }
 
-/// Pure privacy decision core, relocated from `vox-orchestrator-mcp`'s
-/// `llm_bridge::local_health` so it's reachable from this crate's own
-/// model-selection filter chain (`models::registry::best_for_internal`),
-/// closing a real coverage gap: the mcp-crate-only original was reachable
-/// only from the synchronous chat path, never from `AiTaskProcessor` (the
-/// pipeline handling the bulk of Vox's real agentic work), since
-/// `vox-orchestrator` cannot depend on `vox-orchestrator-mcp`.
-///
-/// A hard filter, not a ranking hint: when `local_only`, non-local-provider
-/// models are excluded from candidates entirely (see [`is_local_http_provider`]
-/// for the local/cloud split reused here), never merely deprioritized.
+/// Pure privacy decision core based on [`InferencePrivacyMode`].
+/// - `LocalOnly`: allows ONLY loopback providers (`Ollama`, `VoxLocal`, `OmlxLocal`), excluding `PopuliMesh` and cloud.
+/// - `MeshOnly`: allows loopback providers plus `PopuliMesh`, excluding cloud.
+/// - `Any`: allows all providers.
+#[must_use]
+pub fn privacy_allows_model(m: &ModelSpec, mode: InferencePrivacyMode) -> bool {
+    match mode {
+        InferencePrivacyMode::LocalOnly => is_loopback_local_provider(&m.provider_type),
+        InferencePrivacyMode::MeshOnly => {
+            is_loopback_local_provider(&m.provider_type)
+                || m.provider_type == ProviderType::PopuliMesh
+        }
+        InferencePrivacyMode::Any => true,
+    }
+}
+
+/// Legacy/boolean privacy check: delegates `local_only == true` to [`InferencePrivacyMode::LocalOnly`].
 #[must_use]
 pub fn privacy_allows_model_for_mode(m: &ModelSpec, local_only: bool) -> bool {
     if local_only {
-        return is_local_http_provider(&m.provider_type);
+        privacy_allows_model(m, InferencePrivacyMode::LocalOnly)
+    } else {
+        true
     }
-    true
 }
 
 /// Test-only seam for `VOX_INFERENCE_PRIVACY`, mirroring the pattern used by
@@ -122,21 +141,25 @@ pub fn set_test_privacy_override(v: Option<&str>) {
         .unwrap_or_else(|e| e.into_inner()) = v.map(str::to_string);
 }
 
-/// Reads `VOX_INFERENCE_PRIVACY` (`any` (default) | `local_only`), or the
-/// test-only override set via `set_test_privacy_override`, and returns
-/// whether `local_only` is in effect.
+/// Reads current [`InferencePrivacyMode`] from test override or config/env (`VOX_INFERENCE_PRIVACY`).
 #[must_use]
-pub fn inference_privacy_local_only_from_env() -> bool {
+pub fn inference_privacy_mode() -> InferencePrivacyMode {
     if let Some(v) = TEST_PRIVACY_OVERRIDE
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .clone()
     {
-        return v.trim().eq_ignore_ascii_case("local_only");
+        return InferencePrivacyMode::parse_mode(&v);
     }
-    std::env::var("VOX_INFERENCE_PRIVACY")
-        .map(|v| v.trim().eq_ignore_ascii_case("local_only"))
-        .unwrap_or(false)
+    vox_config::inference::inference_privacy_mode()
+}
+
+/// Reads `VOX_INFERENCE_PRIVACY` (`any` (default) | `local_only`), or the
+/// test-only override set via `set_test_privacy_override`, and returns
+/// whether `local_only` is in effect.
+#[must_use]
+pub fn inference_privacy_local_only_from_env() -> bool {
+    matches!(inference_privacy_mode(), InferencePrivacyMode::LocalOnly)
 }
 
 #[cfg(test)]
@@ -190,9 +213,65 @@ mod semcov_wave1b_tests {
     fn privacy_allows_model_for_mode_blocks_cloud_under_local_only_and_allows_local() {
         let cloud = priv_spec("cloud-model", ProviderType::OpenRouter);
         let local = priv_spec("local-model", ProviderType::Ollama);
+        let mesh = priv_spec("mesh-model", ProviderType::PopuliMesh);
+
+        // LocalOnly: allows loopback (Ollama), excludes mesh and cloud
+        assert!(privacy_allows_model(
+            &local,
+            InferencePrivacyMode::LocalOnly
+        ));
+        assert!(!privacy_allows_model(
+            &mesh,
+            InferencePrivacyMode::LocalOnly
+        ));
+        assert!(!privacy_allows_model(
+            &cloud,
+            InferencePrivacyMode::LocalOnly
+        ));
+
+        // MeshOnly: allows loopback and mesh, excludes cloud
+        assert!(privacy_allows_model(&local, InferencePrivacyMode::MeshOnly));
+        assert!(privacy_allows_model(&mesh, InferencePrivacyMode::MeshOnly));
+        assert!(!privacy_allows_model(
+            &cloud,
+            InferencePrivacyMode::MeshOnly
+        ));
+
+        // Any: allows all
+        assert!(privacy_allows_model(&local, InferencePrivacyMode::Any));
+        assert!(privacy_allows_model(&mesh, InferencePrivacyMode::Any));
+        assert!(privacy_allows_model(&cloud, InferencePrivacyMode::Any));
+
+        // Legacy compatibility
         assert!(!privacy_allows_model_for_mode(&cloud, true));
         assert!(privacy_allows_model_for_mode(&local, true));
+        assert!(!privacy_allows_model_for_mode(&mesh, true));
         assert!(privacy_allows_model_for_mode(&cloud, false));
+    }
+
+    #[test]
+    #[serial_test::file_serial]
+    fn mesh_only_test_override_rejects_cloud_allows_loopback_and_populi_mesh() {
+        let cloud_or = priv_spec("cloud-or", ProviderType::OpenRouter);
+        let cloud_anth = priv_spec("cloud-anth", ProviderType::Anthropic);
+        let ollama = priv_spec("ollama-local", ProviderType::Ollama);
+        let vox_local = priv_spec("vox-local", ProviderType::VoxLocal);
+        let omlx_local = priv_spec("omlx-local", ProviderType::OmlxLocal);
+        let mesh = priv_spec("mesh-node", ProviderType::PopuliMesh);
+
+        set_test_privacy_override(Some("mesh_only"));
+        let mode = inference_privacy_mode();
+        assert_eq!(mode, InferencePrivacyMode::MeshOnly);
+        assert!(!inference_privacy_local_only_from_env());
+
+        assert!(privacy_allows_model(&ollama, mode));
+        assert!(privacy_allows_model(&vox_local, mode));
+        assert!(privacy_allows_model(&omlx_local, mode));
+        assert!(privacy_allows_model(&mesh, mode));
+        assert!(!privacy_allows_model(&cloud_or, mode));
+        assert!(!privacy_allows_model(&cloud_anth, mode));
+
+        set_test_privacy_override(None);
     }
 
     #[test]

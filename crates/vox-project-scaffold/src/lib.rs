@@ -491,7 +491,7 @@ pub fn scaffold_vox_project_under_repo(
     scaffold_vox_project_at(&root, project_name, package_kind, template)
 }
 
-/// Scaffold at `root` and optionally initialize the Vox hybrid repository harness (`VOX.md`, `AGENTS.md`, `docs/wiki/`, `.vox/`).
+/// Scaffold at `root` and optionally initialize the Vox hybrid repository harness (`VOX.md`, `AGENTS.md`, `<docs_root>/`, `.vox/`).
 pub fn scaffold_vox_project_with_options_and_home(
     root: &Path,
     project_name: &str,
@@ -721,6 +721,34 @@ mod tests {
                 .created_relative_paths
                 .iter()
                 .any(|p| p == "docs/wiki/README.md")
+        );
+    }
+
+    #[test]
+    fn scaffold_with_harness_in_existing_docs_repo_aligns_with_canonical_docs_root() {
+        let project = TempDir::new().unwrap();
+        let home = TempDir::new().unwrap();
+        std::fs::create_dir_all(project.path().join(".git")).unwrap();
+        std::fs::create_dir_all(project.path().join("docs")).unwrap();
+        std::fs::write(project.path().join("docs/README.md"), "# Project Docs\n").unwrap();
+
+        let summary = scaffold_vox_project_with_options_and_home(
+            project.path(),
+            "docs-app",
+            "application",
+            Some("default"),
+            true,
+            Some(home.path()),
+        )
+        .expect("scaffold with harness on existing docs repo");
+
+        assert!(project.path().join("docs/openwiki/README.md").is_file());
+        assert!(!project.path().join("docs/wiki").exists());
+        assert!(
+            summary
+                .created_relative_paths
+                .iter()
+                .any(|p| p == "docs/openwiki/README.md")
         );
     }
 }

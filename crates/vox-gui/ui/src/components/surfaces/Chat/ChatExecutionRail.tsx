@@ -301,18 +301,30 @@ export function ChatExecutionRail({
 
   const handleCaptureCheckpoint = () => {
     const tid = sessionId ?? 'default-session';
-    void vcsCheckpointCapture(tid).then((rec) => {
-      setGitCheckpoints((prev) => [...prev, rec]);
-      setRestoredRefBanner(`Captured ${rec.ref_name}`);
-    });
+    void vcsCheckpointCapture(tid)
+      .then((rec) => {
+        setGitCheckpoints((prev) => [...prev, rec]);
+        setRestoredRefBanner(`Captured ${rec.ref_name}`);
+      })
+      .catch((err) => {
+        setRestoredRefBanner(
+          `Checkpoint error: ${err instanceof Error ? err.message : 'failed'}`,
+        );
+      });
   };
 
   const handleRestoreCheckpoint = (targetTurn: number) => {
     const tid = sessionId ?? 'default-session';
-    void vcsCheckpointRestore(tid, targetTurn).then((res) => {
-      setGitCheckpoints((prev) => prev.filter((c) => c.turn_count <= targetTurn));
-      setRestoredRefBanner(`Restored ${res.ref_name}`);
-    });
+    void vcsCheckpointRestore(tid, targetTurn)
+      .then((res) => {
+        setGitCheckpoints((prev) => prev.filter((c) => c.turn_count <= targetTurn));
+        setRestoredRefBanner(`Restored ${res.ref_name}`);
+      })
+      .catch((err) => {
+        setRestoredRefBanner(
+          `Restore error: ${err instanceof Error ? err.message : 'failed'}`,
+        );
+      });
   };
 
   useEffect(() => {
@@ -939,18 +951,21 @@ export function ChatExecutionRail({
               <span className="uppercase tracking-[0.08em] text-text-muted">Spoke</span>
               <span className="truncate font-mono text-[11px] font-medium text-text-primary">
                 {(() => {
+                  const activeModelLabel = routing?.model ?? 'Auto';
+                  const spoke = postureAudit?.classified_spoke?.trim();
+                  if (spoke) return `${spoke} · ${activeModelLabel}`;
                   const runningTitle = (
                     tasks.find((t) => t.status === 'running' || t.status === 'in_progress')?.title ??
                     tasks[0]?.title ??
                     ''
                   ).toLowerCase();
-                  if (runningTitle.includes('rust') || runningTitle.includes('cargo')) return 'rust_workspace · Qwen3-8B';
-                  if (runningTitle.includes('shell') || runningTitle.includes('pwsh')) return 'structured_shell · Qwen3-8B';
-                  if (runningTitle.includes('mcp') || runningTitle.includes('tool')) return 'mcp_tool_chain · Qwen3-8B';
-                  if (runningTitle.includes('voice') || runningTitle.includes('speech')) return 'speech_to_code · Qwen3-8B';
-                  if (runningTitle.includes('mesh') || runningTitle.includes('populi')) return 'populi_mesh · Qwen3-8B';
-                  if (runningTitle.includes('skill')) return 'skill_creation · Qwen3-8B';
-                  return 'vox_lang · Qwen3-8B';
+                  if (runningTitle.includes('rust') || runningTitle.includes('cargo')) return `rust_workspace · ${activeModelLabel}`;
+                  if (runningTitle.includes('shell') || runningTitle.includes('pwsh')) return `structured_shell · ${activeModelLabel}`;
+                  if (runningTitle.includes('mcp') || runningTitle.includes('tool')) return `mcp_tool_chain · ${activeModelLabel}`;
+                  if (runningTitle.includes('voice') || runningTitle.includes('speech')) return `speech_to_code · ${activeModelLabel}`;
+                  if (runningTitle.includes('mesh') || runningTitle.includes('populi')) return `populi_mesh · ${activeModelLabel}`;
+                  if (runningTitle.includes('skill')) return `skill_creation · ${activeModelLabel}`;
+                  return `vox_lang · ${activeModelLabel}`;
                 })()}
               </span>
             </button>

@@ -1,0 +1,173 @@
+{
+  "schema": "vox_mens_suite_report_v1",
+  "suite": "condense",
+  "subject": "Qwen/Qwen3.5-4B",
+  "n": 20,
+  "passed": 0,
+  "pass_rate": 0.0,
+  "groups": {
+    "decision_recall": {
+      "n": 5,
+      "passed": 0,
+      "pass_rate": 0.0
+    },
+    "file_and_error_recall": {
+      "n": 5,
+      "passed": 0,
+      "pass_rate": 0.0
+    },
+    "multi_turn_state": {
+      "n": 5,
+      "passed": 0,
+      "pass_rate": 0.0
+    },
+    "todo_continuation": {
+      "n": 5,
+      "passed": 0,
+      "pass_rate": 0.0
+    }
+  },
+  "items": [
+    {
+      "id": "cf_01",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "empty summary (or unclosed <think>)"
+    },
+    {
+      "id": "cf_02",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "empty summary (or unclosed <think>)"
+    },
+    {
+      "id": "cf_03",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "empty summary (or unclosed <think>)"
+    },
+    {
+      "id": "cf_04",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "empty summary (or unclosed <think>)"
+    },
+    {
+      "id": "cf_05",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "empty summary (or unclosed <think>)"
+    },
+    {
+      "id": "cf_06",
+      "group": "file_and_error_recall",
+      "passed": false,
+      "reason": "empty summary (or unclosed <think>)"
+    },
+    {
+      "id": "cf_07",
+      "group": "file_and_error_recall",
+      "passed": false,
+      "reason": "empty summary (or unclosed <think>)"
+    },
+    {
+      "id": "cf_08",
+      "group": "file_and_error_recall",
+      "passed": false,
+      "reason": "empty follow-up answer"
+    },
+    {
+      "id": "cf_09",
+      "group": "file_and_error_recall",
+      "passed": false,
+      "reason": "empty summary (or unclosed <think>)"
+    },
+    {
+      "id": "cf_10",
+      "group": "file_and_error_recall",
+      "passed": false,
+      "reason": "empty summary (or unclosed <think>)"
+    },
+    {
+      "id": "cf_11",
+      "group": "todo_continuation",
+      "passed": false,
+      "reason": "empty summary (or unclosed <think>)"
+    },
+    {
+      "id": "cf_12",
+      "group": "todo_continuation",
+      "passed": false,
+      "reason": "summary exceeded max_summary_chars (780 > 750)"
+    },
+    {
+      "id": "cf_13",
+      "group": "todo_continuation",
+      "passed": false,
+      "reason": "empty summary (or unclosed <think>)"
+    },
+    {
+      "id": "cf_14",
+      "group": "todo_continuation",
+      "passed": false,
+      "reason": "empty summary (or unclosed <think>)"
+    },
+    {
+      "id": "cf_15",
+      "group": "todo_continuation",
+      "passed": false,
+      "reason": "empty summary (or unclosed <think>)"
+    },
+    {
+      "id": "cf_16",
+      "group": "multi_turn_state",
+      "passed": false,
+      "reason": "empty follow-up answer"
+    },
+    {
+      "id": "cf_17",
+      "group": "multi_turn_state",
+      "passed": false,
+      "reason": "empty follow-up answer"
+    },
+    {
+      "id": "cf_18",
+      "group": "multi_turn_state",
+      "passed": false,
+      "reason": "empty follow-up answer"
+    },
+    {
+      "id": "cf_19",
+      "group": "multi_turn_state",
+      "passed": false,
+      "reason": "empty follow-up answer"
+    },
+    {
+      "id": "cf_20",
+      "group": "multi_turn_state",
+      "passed": false,
+      "reason": "empty summary (or unclosed <think>)"
+    }
+  ],
+  "decode": {
+    "max_tokens": 1024,
+    "temperature": 0.0,
+    "seed": 42,
+    "prefix_cache": true
+  },
+  "inputs": {
+    "items": "mens/data/harness_suites/condense_followup.v1.jsonl"
+  },
+  "timing": {
+    "model_load_ms": 2769,
+    "total_wall_ms": 540530,
+    "cached_items": 0,
+    "generated_items": 25,
+    "mean_decode_tok_s": 39.1584088235185,
+    "p50_total_ms": 26446,
+    "p95_total_ms": 27125,
+    "prefix_tokens_reused": 768,
+    "total_prefix_cache_hit_tokens": 768,
+    "truncation_rate": 0.76
+  }
+}

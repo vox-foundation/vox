@@ -219,6 +219,7 @@ fn admissible(
     entry: &McpToolRegistryEntry,
 ) -> bool {
     is_wire_safe_name(entry.name)
+        && !crate::capture_exempt::is_exempt(entry.name)
         && (!ctx.is_read_only() || entry.http_read_role_eligible)
         && check_skill_tool_permission(skill_registry, ctx.active_skill_id.as_deref(), entry.name)
             .is_none()
@@ -501,6 +502,41 @@ mod tests {
         let selected = select_tools_for_turn(TOOL_REGISTRY, &reg, &ctx);
         assert!(!selected.is_empty());
         assert!(selected.len() <= ctx.max_tools);
+    }
+
+    #[test]
+    fn prediction_tools_are_never_admissible_nor_offered_to_the_chat_model() {
+        let reg = new_registry_arc();
+        let ctx = TurnContext::default();
+        let base =
+            *vox_mcp_registry::registry_entry("vox_chat_stream_cancel").expect("sibling row");
+        assert!(
+            admissible(&reg, &ctx, &base),
+            "control: a normal tool is admissible"
+        );
+        let mut rows = vec![base];
+        for name in crate::capture_exempt::CAPTURE_EXEMPT_TOOLS {
+            let entry = McpToolRegistryEntry { name, ..base };
+            assert!(
+                !admissible(&reg, &ctx, &entry),
+                "{name} must not be admissible"
+            );
+            rows.push(entry);
+        }
+        let rows: &'static [McpToolRegistryEntry] = Box::leak(rows.into_boxed_slice());
+        let prompt = "predict my next prompt and complete the ghost text";
+        let (ranked, _, _) = select_tools_for_turn_ranked(rows, &reg, &ctx, prompt, None);
+        let plain = select_tools_for_turn(rows, &reg, &ctx);
+        for sel in [ranked, plain] {
+            assert!(
+                sel.iter().any(|e| e.name == base.name),
+                "control row is offered"
+            );
+            assert!(
+                sel.iter()
+                    .all(|e| !crate::capture_exempt::is_exempt(e.name))
+            );
+        }
     }
 
     #[test]

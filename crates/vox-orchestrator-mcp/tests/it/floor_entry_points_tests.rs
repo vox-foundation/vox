@@ -37,10 +37,14 @@ fn cut_test_modules(content: &str) -> Vec<&str> {
         if trimmed == "#[cfg(test)]" {
             for next_line in &lines[i + 1..] {
                 let next_trimmed = next_line.trim();
-                if next_trimmed.is_empty() {
+                if next_trimmed.is_empty() || next_trimmed.starts_with("#[") {
                     continue;
                 }
-                if next_trimmed.starts_with("mod ") && next_trimmed.ends_with('{') {
+                let is_mod = next_trimmed.starts_with("mod ")
+                    || next_trimmed.starts_with("pub mod ")
+                    || next_trimmed.starts_with("pub(crate) mod ")
+                    || next_trimmed.starts_with("pub(super) mod ");
+                if is_mod && next_trimmed.ends_with('{') {
                     cut_idx = i;
                     break;
                 }

@@ -10,7 +10,9 @@ use serde::{Deserialize, Serialize};
 use vox_db::kb_text::{FindingStatus, SanitizedText};
 use vox_db::{NewKbHealProposal, VoxDb};
 
-use crate::kb_rewrite_guard::{RewriteGuardReport, verify_page_one_rewrite};
+use crate::kb_rewrite_guard::{
+    RewriteGuardReport, verify_page_one_rewrite_with_cited_numbers, verify_section_rewrite,
+};
 use crate::kb_staleness::{
     MechanicalEvidenceInput, MechanicalVerificationResult, verify_doc_mechanically,
 };
@@ -186,7 +188,19 @@ fn target_dir_for_scope(
     scope: PromotionTargetScope,
 ) -> PathBuf {
     match scope {
-        PromotionTargetScope::RepoLocalWiki => repo_root.join("docs").join("wiki").join("promoted"),
+        PromotionTargetScope::RepoLocalWiki => {
+            if repo_root.join("docs").join("src").is_dir() {
+                repo_root
+                    .join("docs")
+                    .join("src")
+                    .join("openwiki")
+                    .join("promoted")
+            } else if repo_root.join("docs").join("openwiki").is_dir() {
+                repo_root.join("docs").join("openwiki").join("promoted")
+            } else {
+                repo_root.join("docs").join("wiki").join("promoted")
+            }
+        }
         PromotionTargetScope::GlobalLibrary => global_library_dir.join("promoted"),
     }
 }
@@ -373,7 +387,26 @@ pub fn sync_promoted_note_bidirectional(
     Ok(dst)
 }
 
-#[derive(Debug, Clone)]
+/// Section rewrite target specifying 1-based start and end lines and the replacement prose (`D-05`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SectionRewriteTarget {
+    pub line_start: usize,
+    pub line_end: usize,
+    pub replacement_prose: String,
+}
+
+/// External 4-gate verification verdict supplied by `openwiki_heal` or external checker (`D-05`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ExternalFourGateVerdict {
+    pub passed: bool,
+    pub rewrite_guard_passed: bool,
+    pub doc_lint_passed: bool,
+    pub diagram_check_passed: bool,
+    pub doctest_passed: bool,
+    pub diagnostics: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default)]
 pub struct StageHealProposalInput {
     pub proposal_id: String,
     pub repository_id: String,
@@ -384,6 +417,27 @@ pub struct StageHealProposalInput {
     pub mechanical_input: MechanicalEvidenceInput,
     pub has_mechanical_anchors: bool,
     pub llm_config: Option<vox_actor_runtime::llm::LlmConfig>,
+    pub section_target: Option<SectionRewriteTarget>,
+    pub four_gate_verdict: Option<ExternalFourGateVerdict>,
+    pub require_four_gates: bool,
+}
+
+impl StageHealProposalInput {
+    pub fn new(
+        proposal_id: String,
+        repository_id: String,
+        doc_path: String,
+        mechanical_input: MechanicalEvidenceInput,
+    ) -> Self {
+        Self {
+            proposal_id,
+            repository_id,
+            doc_path,
+            mechanical_input,
+            has_mechanical_anchors: true,
+            ..Default::default()
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -445,6 +499,93 @@ fn replace_summary_block(md: &str, new_summary: &str) -> Result<String> {
     Ok(out)
 }
 
+/// Extract numeric literals from on-disk line spans identified by `[path:Lstart-Lend]` or `path:Lstart-Lend` citations (`D-05`).
+pub fn extract_cited_numbers_from_evidence(
+    repo_root: &Path,
+    evidence_citations: &[String],
+) -> BTreeSet<String> {
+    let mut numbers = BTreeSet::new();
+    for citation in evidence_citations {
+        let trimmed = citation
+            .trim()
+            .trim_start_matches('[')
+            .trim_end_matches(']');
+        let Some((path_part, range_part)) = trimmed.rsplit_once(":L") else {
+            continue;
+        };
+        let full = repo_root.join(path_part.trim());
+        let Ok(content) = vox_bounded_fs::read_utf8_path_capped(&full) else {
+            continue;
+        };
+        let (start, end) = if let Some((s_str, e_str)) = range_part.split_once("-L") {
+            let s = s_str.parse::<usize>().unwrap_or(0);
+            let e = e_str.parse::<usize>().unwrap_or(0);
+            (s, e)
+        } else if let Ok(s) = range_part.parse::<usize>() {
+            (s, s)
+        } else {
+            continue;
+        };
+        if start == 0 || end < start {
+            continue;
+        }
+        for (idx, line) in content.lines().enumerate() {
+            let line_num = idx + 1;
+            if line_num >= start && line_num <= end {
+                for token in line
+                    .split(|c: char| !c.is_ascii_digit() && c != '.')
+                    .map(|w| w.trim_matches('.'))
+                    .filter(|w| !w.is_empty() && w.chars().any(|c| c.is_ascii_digit()))
+                {
+                    numbers.insert(token.to_string());
+                }
+            }
+        }
+    }
+    numbers
+}
+
+/// Replace a 1-based section `line_start..=line_end` in markdown with `replacement_prose` (`D-05`).
+fn replace_section_lines(
+    original_md: &str,
+    line_start: usize,
+    line_end: usize,
+    replacement_prose: &str,
+) -> Result<String> {
+    if line_start == 0 || line_end < line_start {
+        bail!("invalid section line range {line_start}..={line_end}");
+    }
+    let orig_lines: Vec<&str> = original_md.lines().collect();
+    if line_start > orig_lines.len() + 1 {
+        bail!(
+            "line_start {line_start} out of bounds (doc has {} lines)",
+            orig_lines.len()
+        );
+    }
+    let prefix = if line_start <= 1 {
+        &[]
+    } else {
+        &orig_lines[..line_start - 1]
+    };
+    let suffix_start = line_end.min(orig_lines.len());
+    let suffix = &orig_lines[suffix_start..];
+
+    let mut out = String::new();
+    for line in prefix {
+        out.push_str(line);
+        out.push('\n');
+    }
+    out.push_str(replacement_prose.trim());
+    out.push('\n');
+    for line in suffix {
+        out.push_str(line);
+        out.push('\n');
+    }
+    // If original did not end with newline and suffix was empty, or original ended with newline:
+    // keep ending newline standard.
+    Ok(out)
+}
+
 /// Detect narrative/mechanical drift, synthesize a minimal grounded candidate patch via
 /// `vox_actor_runtime::llm::llm_chat` (with deterministic offline fallback), gate via
 /// `verify_page_one_rewrite` + citation checks, and persist into `kb_heal_proposals` (`WIKI-04`).
@@ -495,22 +636,72 @@ pub async fn stage_verified_prose_heal_proposal(
         }
     }
 
+    if input.require_four_gates {
+        if let Some(ref v) = input.four_gate_verdict {
+            if !v.passed
+                || !v.rewrite_guard_passed
+                || !v.doc_lint_passed
+                || !v.diagram_check_passed
+                || !v.doctest_passed
+            {
+                bail!(
+                    "tier-2 heal blocked by require_four_gates: passed={}, rewrite_guard={}, doc_lint={}, diagram={}, doctest={}, diagnostics={:?}",
+                    v.passed,
+                    v.rewrite_guard_passed,
+                    v.doc_lint_passed,
+                    v.diagram_check_passed,
+                    v.doctest_passed,
+                    v.diagnostics
+                );
+            }
+        } else {
+            bail!("tier-2 heal blocked by require_four_gates: missing four_gate_verdict");
+        }
+    }
+
+    let cited_numbers = extract_cited_numbers_from_evidence(repo_root, &input.evidence_citations);
+    let allowed: BTreeSet<String> = input
+        .mechanical_input
+        .referenced_paths
+        .iter()
+        .chain(input.mechanical_input.referenced_symbols.iter())
+        .chain(input.mechanical_input.resolved_graph_symbols.iter())
+        .cloned()
+        .collect();
+
     let mut patched_md = original_md.clone();
     let mut rewrite_guard = None;
-    if let Some(new_sum) = llm_candidate_summary
+
+    if let Some(ref sec) = input.section_target {
+        patched_md = replace_section_lines(
+            &original_md,
+            sec.line_start,
+            sec.line_end,
+            &sec.replacement_prose,
+        )?;
+        let report = verify_section_rewrite(
+            &original_md,
+            &patched_md,
+            sec.line_start,
+            sec.line_end,
+            &allowed,
+            &cited_numbers,
+        );
+        if !report.passed {
+            bail!("tier-2 kb_rewrite_guard rejected section candidate: {report:?}");
+        }
+        rewrite_guard = Some(report);
+    } else if let Some(new_sum) = llm_candidate_summary
         .as_deref()
         .or(input.summary_claim_rewrite.as_deref())
     {
         patched_md = replace_summary_block(&patched_md, new_sum)?;
-        let allowed: BTreeSet<String> = input
-            .mechanical_input
-            .referenced_paths
-            .iter()
-            .chain(input.mechanical_input.referenced_symbols.iter())
-            .chain(input.mechanical_input.resolved_graph_symbols.iter())
-            .cloned()
-            .collect();
-        let report = verify_page_one_rewrite(&original_md, &patched_md, &allowed);
+        let report = verify_page_one_rewrite_with_cited_numbers(
+            &original_md,
+            &patched_md,
+            &allowed,
+            &cited_numbers,
+        );
         if !report.passed {
             bail!("tier-2 kb_rewrite_guard rejected candidate: {report:?}");
         }
@@ -526,7 +717,9 @@ pub async fn stage_verified_prose_heal_proposal(
             citations_str
         ));
     } else {
-        bail!("neither `summary_claim_rewrite` nor `prose_note` provided for prose heal proposal");
+        bail!(
+            "neither `section_target`, `summary_claim_rewrite`, nor `prose_note` provided for prose heal proposal"
+        );
     }
 
     let citation_check =
@@ -540,6 +733,24 @@ pub async fn stage_verified_prose_heal_proposal(
 
     let unified_diff = compact_unified_diff(&original_md, &patched_md, &doc_rel);
     let original_hash = blake3::hash(original_md.as_bytes()).to_hex().to_string();
+    let gate_report_json = if let Some(ref v) = input.four_gate_verdict {
+        serde_json::json!({
+            "mechanical_verification": mechanical_verification,
+            "rewrite_guard": rewrite_guard,
+            "citation_check": citation_check,
+            "rewrite_guard_passed": v.rewrite_guard_passed,
+            "doc_lint_passed": v.doc_lint_passed,
+            "diagram_check_passed": v.diagram_check_passed,
+            "doctest_passed": v.doctest_passed,
+            "four_gate_verdict": v,
+        })
+    } else {
+        serde_json::json!({
+            "mechanical_verification": mechanical_verification,
+            "rewrite_guard": rewrite_guard,
+            "citation_check": citation_check,
+        })
+    };
     let proposal_id = db
         .kb_heal_proposal_upsert(&NewKbHealProposal {
             id: input.proposal_id,
@@ -553,11 +764,7 @@ pub async fn stage_verified_prose_heal_proposal(
             original_hash,
             patched_markdown: patched_md,
             evidence_citations: input.evidence_citations,
-            gate_report_json: serde_json::json!({
-                "mechanical_verification": mechanical_verification,
-                "rewrite_guard": rewrite_guard,
-                "citation_check": citation_check,
-            }),
+            gate_report_json,
             model_id: model_id.clone(),
         })
         .await?;
@@ -591,6 +798,18 @@ pub async fn apply_staged_heal_proposal(
         );
     }
     let target = repo_root.join(&row.doc_path);
+    if target.is_file() {
+        let current_text = vox_bounded_fs::read_utf8_path_capped(&target)?;
+        let current_hash = blake3::hash(current_text.as_bytes()).to_hex().to_string();
+        if current_hash != row.original_hash {
+            bail!(
+                "cannot apply heal proposal `{proposal_id}`: target `{}` diverged on disk (expected {}, found {})",
+                row.doc_path,
+                row.original_hash,
+                current_hash
+            );
+        }
+    }
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -716,6 +935,29 @@ mod tests {
         )
         .unwrap();
         assert!(back_to_repo.starts_with(repo.join("docs/wiki/promoted")));
+
+        // When `docs/src/` exists, RepoLocalWiki resolves to `docs/src/openwiki/promoted` without creating `docs/wiki/`.
+        let starlight_repo = tmp.path().join("starlight_repo");
+        std::fs::create_dir_all(starlight_repo.join("docs/src")).unwrap();
+        std::fs::create_dir_all(starlight_repo.join("src")).unwrap();
+        std::fs::write(starlight_repo.join("src/auth.rs"), "pub fn a() {}\n").unwrap();
+        let sl_out = promote_mempalace_learning_to_kb(
+            &starlight_repo,
+            &global,
+            "sl-tip",
+            "Starlight Wiki",
+            "Promotes into docs/src/openwiki.",
+            "Details citing [auth](src/auth.rs#L1-L1).",
+            &[],
+            PromotionTargetScope::RepoLocalWiki,
+            &TrustLookup::NotApplicable,
+        )
+        .unwrap();
+        assert!(
+            Path::new(&sl_out.output_path)
+                .starts_with(starlight_repo.join("docs/src/openwiki/promoted"))
+        );
+        assert!(!starlight_repo.join("docs/wiki").exists());
     }
 
     #[tokio::test]
@@ -751,6 +993,9 @@ mod tests {
                 mechanical_input: mech.clone(),
                 has_mechanical_anchors: true,
                 llm_config: None,
+                section_target: None,
+                four_gate_verdict: None,
+                require_four_gates: false,
             },
         )
         .await;
@@ -773,6 +1018,9 @@ mod tests {
                 mechanical_input: mech,
                 has_mechanical_anchors: true,
                 llm_config: None,
+                section_target: None,
+                four_gate_verdict: None,
+                require_four_gates: false,
             },
         )
         .await
@@ -814,5 +1062,103 @@ mod tests {
             !escape_bad.valid,
             "path escape outside repo_root must fail closed"
         );
+        // Section-scoped heal proposal and four_gate_verdict enforcement tests
+        let sec_doc_orig = "# Doc\n\nParagraph 1.\n\nParagraph 2 with 5 items.\n\nParagraph 3.\n";
+        std::fs::write(repo.join("docs/wiki/section_test.md"), sec_doc_orig).unwrap();
+
+        // 1. Four-gate verdict failure rejects staging when require_four_gates is true
+        let failed_four_gate = ExternalFourGateVerdict {
+            passed: false,
+            rewrite_guard_passed: true,
+            doc_lint_passed: false,
+            diagram_check_passed: true,
+            doctest_passed: true,
+            diagnostics: vec!["doc lint failed".into()],
+        };
+        let bad_four_gate_res = stage_verified_prose_heal_proposal(
+            &db,
+            &repo,
+            StageHealProposalInput {
+                proposal_id: "p-sec-bad-gate".into(),
+                repository_id: "r1".into(),
+                doc_path: "docs/wiki/section_test.md".into(),
+                summary_claim_rewrite: None,
+                prose_note: None,
+                evidence_citations: vec!["[src/auth.rs:L1-L1]".into()],
+                mechanical_input: MechanicalEvidenceInput {
+                    doc_path: "docs/wiki/section_test.md".into(),
+                    ..Default::default()
+                },
+                has_mechanical_anchors: false,
+                llm_config: None,
+                section_target: Some(SectionRewriteTarget {
+                    line_start: 5,
+                    line_end: 5,
+                    replacement_prose: "Paragraph 2 with 5 updated items.".into(),
+                }),
+                four_gate_verdict: Some(failed_four_gate),
+                require_four_gates: true,
+            },
+        )
+        .await;
+        assert!(
+            bad_four_gate_res.is_err(),
+            "failed four_gate_verdict must be rejected"
+        );
+
+        // 2. Successful section-scoped proposal with passing four-gate verdict
+        let passed_four_gate = ExternalFourGateVerdict {
+            passed: true,
+            rewrite_guard_passed: true,
+            doc_lint_passed: true,
+            diagram_check_passed: true,
+            doctest_passed: true,
+            diagnostics: vec![],
+        };
+        let good_sec = stage_verified_prose_heal_proposal(
+            &db,
+            &repo,
+            StageHealProposalInput {
+                proposal_id: "p-sec-good".into(),
+                repository_id: "r1".into(),
+                doc_path: "docs/wiki/section_test.md".into(),
+                summary_claim_rewrite: None,
+                prose_note: None,
+                evidence_citations: vec!["[src/auth.rs:L1-L1]".into()],
+                mechanical_input: MechanicalEvidenceInput {
+                    doc_path: "docs/wiki/section_test.md".into(),
+                    ..Default::default()
+                },
+                has_mechanical_anchors: false,
+                llm_config: None,
+                section_target: Some(SectionRewriteTarget {
+                    line_start: 5,
+                    line_end: 5,
+                    replacement_prose: "Paragraph 2 with 5 updated items.".into(),
+                }),
+                four_gate_verdict: Some(passed_four_gate),
+                require_four_gates: true,
+            },
+        )
+        .await
+        .expect("stage good section");
+        assert!(good_sec.rewrite_guard.as_ref().is_some_and(|r| r.passed));
+
+        // 3. Modifying target file on disk before applying causes hash divergence and refusal
+        std::fs::write(repo.join("docs/wiki/section_test.md"), "# Diverged\n").unwrap();
+        let apply_diverged =
+            apply_staged_heal_proposal(&db, &repo, "p-sec-good", "operator", None).await;
+        assert!(
+            apply_diverged.is_err(),
+            "must refuse to apply if original_hash diverged"
+        );
+
+        // Restore original content and apply succeeds
+        std::fs::write(repo.join("docs/wiki/section_test.md"), sec_doc_orig).unwrap();
+        let apply_ok = apply_staged_heal_proposal(&db, &repo, "p-sec-good", "operator", None).await;
+        assert!(apply_ok.is_ok(), "apply should succeed once hash matches");
+        let content_after =
+            std::fs::read_to_string(repo.join("docs/wiki/section_test.md")).unwrap();
+        assert!(content_after.contains("Paragraph 2 with 5 updated items."));
     }
 }

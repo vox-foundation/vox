@@ -31,15 +31,25 @@ struct PrefixCacheEntry {
     snapshot: FrozenPrefixSnapshot,
 }
 
-/// 2-slot LRU cache of frozen prefix KV + DeltaNet snapshots.
+/// LRU cache of frozen prefix KV + DeltaNet snapshots (2 slots unless `VOX_MENS_PREFIX_CACHE_SLOTS`).
 pub(crate) struct HybridPrefixCache {
     slots: Vec<PrefixCacheEntry>,
     max_slots: usize,
 }
 
+/// Prefix-cache slot count from `VOX_MENS_PREFIX_CACHE_SLOTS`: 2 unless the value is a positive
+/// integer, clamped to 16.
+pub(crate) fn prefix_cache_slots_from(raw: Option<&str>) -> usize {
+    raw.and_then(|s| s.trim().parse::<usize>().ok())
+        .filter(|n| *n > 0)
+        .map_or(2, |n| n.min(16))
+}
+
 impl Default for HybridPrefixCache {
     fn default() -> Self {
-        Self::new(2)
+        Self::new(prefix_cache_slots_from(
+            std::env::var("VOX_MENS_PREFIX_CACHE_SLOTS").ok().as_deref(),
+        ))
     }
 }
 
@@ -91,7 +101,15 @@ fn common_prefix_len(a: &[u32], b: &[u32]) -> usize {
 }
 
 fn prefix_cache_disabled() -> bool {
-    std::env::var("VOX_MENS_NO_PREFIX_CACHE").ok().as_deref() == Some("1")
+    if std::env::var("VOX_MENS_NO_PREFIX_CACHE")
+        .map(|v| matches!(v.trim(), "1" | "true" | "TRUE" | "yes" | "YES"))
+        .unwrap_or(false)
+    {
+        return true;
+    }
+    std::env::var("VOX_MENS_PREFIX_CACHE")
+        .map(|v| matches!(v.trim(), "0" | "false" | "FALSE" | "no" | "NO"))
+        .unwrap_or(false)
 }
 
 struct GenerateOutput {
@@ -494,7 +512,10 @@ impl InferenceEngine {
                     &candle_core::Device::Cpu,
                 )?)
             } else {
-                fold_lora_delta(get_tensor_cpu(key)?, key, &lora_factors)
+                // Keep base weights unperturbed so NF4 quantizes `W` cleanly; `get_linear`
+                // attaches full-precision `(A, B, scaling)` as a parallel LoRA arm
+                // (`nf4_base_plus_lora_arm v2`).
+                get_tensor_cpu(key)
             }
         };
 
@@ -562,41 +583,84 @@ impl InferenceEngine {
             } else if key.ends_with(".linear_attn.in_proj_b.weight")
                 || key.ends_with(".linear_attn.in_proj_a.weight")
             {
+                let folded = fold_lora_delta(unquantized_weight.clone(), key, &lora_factors)?;
                 Ok(QuantizedLinear::from_tensor(
-                    unquantized_weight
+                    folded
                         .to_dtype(candle_core::DType::F32)?
                         .to_device(&_device)?,
                 )?)
-            } else if key == "lm_head.weight"
-                && matches!(
-                    decode_protocol,
-                    vox_eval::decode_protocol::DecodeProtocol::Bf16 { .. }
-                )
-            {
-                Ok(QuantizedLinear::from_weight_f32_head(
-                    unquantized_weight,
-                    None,
-                    &head_qlora_cfg,
-                    &_device,
-                )?)
             } else {
-                match decode_protocol {
-                    vox_eval::decode_protocol::DecodeProtocol::F32 => {
-                        Ok(QuantizedLinear::from_weight(
+                let lora_entry = if key == "lm_head.weight" {
+                    LM_HEAD_KEYS.iter().find_map(|k| lora_factors.get(*k))
+                } else {
+                    lora_factors.get(key)
+                };
+                if key == "lm_head.weight"
+                    && matches!(
+                        decode_protocol,
+                        vox_eval::decode_protocol::DecodeProtocol::Bf16 { .. }
+                    )
+                {
+                    match lora_entry {
+                        Some(f) => Ok(QuantizedLinear::from_weight_f32_head_with_lora(
                             unquantized_weight,
                             None,
-                            &qlora_cfg,
+                            &f.a,
+                            &f.b,
+                            f.scaling(),
+                            &head_qlora_cfg,
                             &_device,
-                        )?)
-                    }
-                    vox_eval::decode_protocol::DecodeProtocol::Bf16 { gemm_rows } => {
-                        Ok(QuantizedLinear::from_weight_padded(
+                        )?),
+                        None => Ok(QuantizedLinear::from_weight_f32_head(
                             unquantized_weight,
                             None,
+                            &head_qlora_cfg,
+                            &_device,
+                        )?),
+                    }
+                } else {
+                    match (decode_protocol, lora_entry) {
+                        (vox_eval::decode_protocol::DecodeProtocol::F32, Some(f)) => {
+                            Ok(QuantizedLinear::from_weight_with_lora(
+                                unquantized_weight,
+                                None,
+                                &f.a,
+                                &f.b,
+                                f.scaling(),
+                                &qlora_cfg,
+                                &_device,
+                            )?)
+                        }
+                        (vox_eval::decode_protocol::DecodeProtocol::F32, None) => {
+                            Ok(QuantizedLinear::from_weight(
+                                unquantized_weight,
+                                None,
+                                &qlora_cfg,
+                                &_device,
+                            )?)
+                        }
+                        (
+                            vox_eval::decode_protocol::DecodeProtocol::Bf16 { gemm_rows },
+                            Some(f),
+                        ) => Ok(QuantizedLinear::from_weight_padded_with_lora(
+                            unquantized_weight,
+                            None,
+                            &f.a,
+                            &f.b,
+                            f.scaling(),
                             &qlora_cfg,
                             &_device,
                             gemm_rows,
-                        )?)
+                        )?),
+                        (vox_eval::decode_protocol::DecodeProtocol::Bf16 { gemm_rows }, None) => {
+                            Ok(QuantizedLinear::from_weight_padded(
+                                unquantized_weight,
+                                None,
+                                &qlora_cfg,
+                                &_device,
+                                gemm_rows,
+                            )?)
+                        }
                     }
                 }
             }
@@ -933,6 +997,17 @@ impl InferenceEngine {
     ///   - Or batch stream control objects: `{"batch": [...]}`, `{"batch_next": true}`,
     ///     `{"batch_cancel": true}`, or `{"prefix_cache_clear": true}`.
     pub fn generate_from_json(&mut self, prompt_json: &str) -> Result<String> {
+        self.generate_from_json_streaming(prompt_json, &mut |_| true)
+    }
+
+    /// [`Self::generate_from_json`], handing each decoded piece to `on_token` as it is
+    /// sampled. `on_token` returning `false` stops decoding with stop reason `cancelled`.
+    /// Batch control objects ignore `on_token`.
+    pub fn generate_from_json_streaming(
+        &mut self,
+        prompt_json: &str,
+        on_token: &mut dyn FnMut(&str) -> bool,
+    ) -> Result<String> {
         if let Ok(serde_json::Value::Object(map)) =
             serde_json::from_str::<serde_json::Value>(prompt_json)
         {
@@ -972,6 +1047,9 @@ impl InferenceEngine {
             /// Serving lane (`codegen` default, `hub`, `agent`); see `resolve_lane`.
             #[serde(default)]
             lane: Option<String>,
+            /// Optional request-level override to disable prefix caching (`false`).
+            #[serde(default)]
+            prefix_cache: Option<bool>,
         }
         fn default_max_tokens() -> usize {
             256
@@ -993,13 +1071,15 @@ impl InferenceEngine {
             self.user_no_think_switch,
         );
 
-        let stats = self.generate_with_stats(
+        let stats = self.generate_with_stats_with_cache(
             &prompt,
             req.max_tokens,
             req.temperature,
             req.top_k,
             req.top_p,
             req.seed,
+            req.prefix_cache.unwrap_or(true),
+            on_token,
         )?;
 
         let out = serde_json::json!({
@@ -1040,6 +1120,30 @@ impl InferenceEngine {
         top_k: usize,
         top_p: Option<f64>,
         seed: Option<u64>,
+    ) -> Result<GenerateOutput> {
+        self.generate_with_stats_with_cache(
+            prompt,
+            max_tokens,
+            temperature,
+            top_k,
+            top_p,
+            seed,
+            true,
+            &mut |_| true,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn generate_with_stats_with_cache(
+        &mut self,
+        prompt: &str,
+        max_tokens: usize,
+        temperature: f64,
+        top_k: usize,
+        top_p: Option<f64>,
+        seed: Option<u64>,
+        allow_prefix_cache: bool,
+        on_token: &mut dyn FnMut(&str) -> bool,
     ) -> Result<GenerateOutput> {
         let t_total = std::time::Instant::now();
         let prompt_tokens = self
@@ -1082,7 +1186,7 @@ impl InferenceEngine {
 
         let mut generated = String::new();
         let mut rng = generation_rng(seed);
-        let cache_enabled = !prefix_cache_disabled();
+        let cache_enabled = allow_prefix_cache && !prefix_cache_disabled();
         let uses_linear_attention = match &self.model {
             InferenceModel::Qwen35(model) => model.uses_linear_attention(),
         };
@@ -1182,12 +1286,18 @@ impl InferenceEngine {
         if self.eos_token_ids.contains(&next_token) {
             stop_reason = "eos";
         } else {
+            let mut keep_going = true;
             if let Ok(char_str) = self.tokenizer.decode(&[next_token], false) {
                 generated.push_str(&char_str);
+                keep_going = on_token(&char_str);
             }
             completion_tokens += 1;
+            if !keep_going {
+                stop_reason = "cancelled";
+            }
+            let decode_limit = if keep_going { max_tokens } else { 1 };
 
-            for _ in 1..max_tokens {
+            for _ in 1..decode_limit {
                 let logits =
                     crate::model::with_inference_fast_path(|| -> candle_core::Result<Tensor> {
                         let input = Tensor::new(&[next_token], &self.device)?.unsqueeze(0)?;
@@ -1217,10 +1327,16 @@ impl InferenceEngine {
                     break;
                 }
 
+                let mut keep_going = true;
                 if let Ok(char_str) = self.tokenizer.decode(&[next_token], false) {
                     generated.push_str(&char_str);
+                    keep_going = on_token(&char_str);
                 }
                 completion_tokens += 1;
+                if !keep_going {
+                    stop_reason = "cancelled";
+                    break;
+                }
             }
         }
 
@@ -2647,6 +2763,23 @@ mod tests {
     }
 
     #[test]
+    fn prefix_cache_slots_default_parse_and_clamp() {
+        use super::{HybridPrefixCache, prefix_cache_slots_from};
+        assert_eq!(prefix_cache_slots_from(None), 2);
+        for fallback in ["", "abc", "0", "-3", " "] {
+            assert_eq!(prefix_cache_slots_from(Some(fallback)), 2, "{fallback:?}");
+        }
+        assert_eq!(prefix_cache_slots_from(Some("8")), 8);
+        assert_eq!(prefix_cache_slots_from(Some(" 8 ")), 8);
+        assert_eq!(prefix_cache_slots_from(Some("1")), 1);
+        assert_eq!(prefix_cache_slots_from(Some("16")), 16);
+        assert_eq!(prefix_cache_slots_from(Some("99")), 16);
+        if std::env::var_os("VOX_MENS_PREFIX_CACHE_SLOTS").is_none() {
+            assert_eq!(HybridPrefixCache::default().max_slots, 2);
+        }
+    }
+
+    #[test]
     fn generate_from_json_emits_wire_timing_and_reuses_prefix_cache() {
         use super::{HybridPrefixCache, InferenceEngine, InferenceModel};
         use crate::model::{
@@ -2764,6 +2897,18 @@ mod tests {
             "expected prefix cache hit on third shared-prefix prompt, got {r3}"
         );
 
+        // Call 3 with `"prefix_cache": false` bypasses the cache without clearing it.
+        let r3_no_cache: serde_json::Value = serde_json::from_str(
+            &engine
+                .generate_from_json(
+                    r#"{"prompt":"<|im_start|>a b c d g","max_tokens":4,"temperature":0.0,"seed":0,"prefix_cache":false}"#,
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(r3_no_cache["kv_prefix_cache_hit_tokens"], 0);
+        assert_eq!(r3["generated_text"], r3_no_cache["generated_text"]);
+
         // Clear cache and verify cold generation for prompt 3 matches warm generation bit-for-bit.
         engine.clear_prefix_cache();
         let r3_cold: serde_json::Value = serde_json::from_str(
@@ -2777,6 +2922,74 @@ mod tests {
         assert_eq!(r3_cold["kv_prefix_cache_hit_tokens"], 0);
         assert_eq!(r3["generated_text"], r3_cold["generated_text"]);
         assert_eq!(r3["prompt_tokens"], r3_cold["prompt_tokens"]);
+    }
+
+    #[test]
+    fn serving_nf4_plus_lora_arm_preserves_realistic_small_delta() {
+        use crate::model::QuantizedLinear;
+        use candle_core::{DType, Device, Tensor};
+
+        let dev = Device::Cpu;
+        let (out_f, in_f, rank, alpha) = (64usize, 64usize, 16usize, 16usize);
+        let mut cfg = qlora_rs::qlora::QLoraConfig::preset_all_bf16(rank, alpha);
+        cfg.quantization.compute_dtype = qlora_rs::ComputeDType::F32;
+
+        let w_vals: Vec<f32> = (0..(out_f * in_f))
+            .map(|i| (((i * 29 + 7) % 100) as f32 - 50.0) * 0.002)
+            .collect();
+        let w = Tensor::from_vec(w_vals, (out_f, in_f), &dev).unwrap();
+
+        let a_vals: Vec<f32> = (0..(rank * in_f))
+            .map(|i| (((i * 11 + 3) % 37) as f32 - 18.0) * 0.001)
+            .collect();
+        let b_vals: Vec<f32> = (0..(out_f * rank))
+            .map(|i| (((i * 17 + 5) % 23) as f32 - 11.0) * 1e-4)
+            .collect();
+        let a = Tensor::from_vec(a_vals, (rank, in_f), &dev).unwrap();
+        let b = Tensor::from_vec(b_vals, (out_f, rank), &dev).unwrap();
+        let scaling = alpha as f64 / rank as f64;
+
+        let base = QuantizedLinear::from_weight(&w, None, &cfg, &dev).unwrap();
+        let arm =
+            QuantizedLinear::from_weight_with_lora(&w, None, &a, &b, scaling, &cfg, &dev).unwrap();
+        let x = Tensor::ones(&[2, in_f], DType::F32, &dev).unwrap();
+        let y_base = base.forward(&x).unwrap();
+        let y_arm = arm.forward(&x).unwrap();
+        let expected_delta = (x
+            .matmul(&a.t().unwrap())
+            .unwrap()
+            .matmul(&b.t().unwrap())
+            .unwrap()
+            * scaling)
+            .unwrap();
+        let err = ((&y_arm - &y_base).unwrap() - &expected_delta)
+            .unwrap()
+            .abs()
+            .unwrap()
+            .flatten_all()
+            .unwrap()
+            .max(0)
+            .unwrap()
+            .to_scalar::<f32>()
+            .unwrap();
+        assert!(err < 1e-6, "LoRA arm delta error={err}");
+
+        let arm_pad =
+            QuantizedLinear::from_weight_padded_with_lora(&w, None, &a, &b, scaling, &cfg, &dev, 8)
+                .unwrap();
+        let y_p1 = arm_pad.forward(&x.narrow(0, 0, 1).unwrap()).unwrap();
+        let y_p2 = arm_pad.forward(&x).unwrap();
+        let pad_err = (&y_p1 - &y_p2.narrow(0, 0, 1).unwrap())
+            .unwrap()
+            .abs()
+            .unwrap()
+            .flatten_all()
+            .unwrap()
+            .max(0)
+            .unwrap()
+            .to_scalar::<f32>()
+            .unwrap();
+        assert!(pad_err < 1e-6, "padded LoRA arm mismatch={pad_err}");
     }
 
     #[test]

@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://voxlang.org/contracts/mens/attempt-ledger.v1.schema.json",
+  "title": "Mens attempt ledger (one spoke x size cell)",
+  "description": "Append-only, hash-chained record of the training attempts for one (spoke, size) cell. Stored at contracts/mens/attempt-ledger/<spoke>/<size>.v1.json. Only `trained` entries count towards the cap of 3; regate, capped and incomplete entries are logged, and diagnosis_update amends an earlier attempt's diagnosis. Refusal rules live in vox_populi::mens::attempt_rules.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "spoke", "size", "entries"],
+  "properties": {
+    "schema": { "const": "vox_mens_attempt_ledger_v1" },
+    "spoke": { "type": "string", "minLength": 1 },
+    "size": { "type": "string", "minLength": 1 },
+    "entries": { "type": "array", "items": { "$ref": "#/$defs/entry" } }
+  },
+  "$defs": {
+    "nullable_string": { "type": ["string", "null"] },
+    "nullable_safe_id": {
+      "type": ["string", "null"],
+      "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+    },
+    "nullable_hex_digest": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-fA-F]{16,64}$"
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "status", "text"],
+      "properties": {
+        "field": { "type": "string" },
+        "status": { "enum": ["verified", "confounded", "unverified"] },
+        "text": { "type": "string" }
+      }
+    },
+    "diagnosis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["class", "cause_fields", "summary", "evidence"],
+      "properties": {
+        "class": { "enum": ["gate_bookkeeping", "data", "hyperparameters", "capacity_limit"] },
+        "cause_fields": { "type": "array", "items": { "type": "string" } },
+        "summary": { "type": "string" },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } }
+      }
+    },
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lora_rank", "lora_alpha", "use_rslora", "lr", "epochs", "seq_len", "grad_accum",
+        "steps", "max_runtime_secs", "curriculum", "corpus_hash", "train_data_sha256",
+        "base_revision", "seed"
+      ],
+      "properties": {
+        "lora_rank": { "type": ["integer", "null"], "minimum": 0 },
+        "lora_alpha": { "type": ["number", "null"] },
+        "use_rslora": { "type": ["boolean", "null"] },
+        "lr": { "type": ["number", "null"] },
+        "epochs": { "type": ["integer", "null"], "minimum": 0 },
+        "seq_len": { "type": ["integer", "null"], "minimum": 0 },
+        "grad_accum": { "type": ["integer", "null"], "minimum": 0 },
+        "steps": { "type": ["integer", "null"], "minimum": 0 },
+        "max_runtime_secs": { "type": ["integer", "null"], "minimum": 0 },
+        "curriculum": { "type": ["boolean", "null"] },
+        "corpus_hash": { "$ref": "#/$defs/nullable_hex_digest" },
+        "train_data_sha256": { "$ref": "#/$defs/nullable_hex_digest" },
+        "base_revision": { "$ref": "#/$defs/nullable_safe_id" },
+        "seed": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "blake3", "verdict"],
+      "properties": {
+        "file": { "type": "string", "pattern": "^[^/\\s]\\S*$" },
+        "blake3": { "type": "string", "minLength": 1 },
+        "verdict": { "enum": ["pass", "fail", "inconclusive"] }
+      }
+    },
+    "preflight": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capped", "run_status", "complete", "clean", "flags", "details"],
+      "properties": {
+        "capped": { "type": "boolean" },
+        "run_status": { "type": "string" },
+        "complete": { "type": "boolean" },
+        "clean": { "type": "boolean" },
+        "flags": { "type": "array", "items": { "type": "string" } },
+        "details": { "type": "object" }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq", "prev_blake3", "kind", "run_id", "adapter_sha256", "receipt", "manifest",
+        "preflight", "diagnosis", "observations", "target_seq"
+      ],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 1 },
+        "prev_blake3": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["trained", "regate", "capped", "incomplete", "diagnosis_update"] },
+        "run_id": { "$ref": "#/$defs/nullable_safe_id" },
+        "adapter_sha256": { "$ref": "#/$defs/nullable_hex_digest" },
+        "receipt": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/receipt" }] },
+        "manifest": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/manifest" }] },
+        "preflight": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/preflight" }] },
+        "diagnosis": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/diagnosis" }] },
+        "observations": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
+        "target_seq": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    }
+  }
+}

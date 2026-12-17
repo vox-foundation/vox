@@ -63,6 +63,51 @@ export interface TurnEventDto {
   [key: string]: unknown;
 }
 
+/** One candidate model considered during turn routing, with compact score breakdown. */
+export interface ProvenanceCandidateScoreDto {
+  id: string;
+  provider: string;
+  tier: 'local' | 'mesh' | 'free_cloud' | 'paid_cloud' | string;
+  is_free: boolean;
+  score: number;
+  parts?: {
+    quality?: number;
+    efficiency?: number;
+    latency?: number;
+    bonuses?: number;
+    other?: number;
+    [key: string]: unknown;
+  };
+}
+
+/** One cascade fallback hop taken before final resolution. */
+export interface ProvenanceFallbackHopDto {
+  from_model: string;
+  to_model: string;
+  reason: string;
+  latency_ms?: number;
+}
+
+/** Rich provenance metadata persisted on assistant replies and emitted on routing decisions. */
+export interface ChatTurnProvenanceDto {
+  tier?: 'local' | 'mesh' | 'free_cloud' | 'paid_cloud' | string;
+  provider?: string;
+  endpoint_label?: string;
+  via_gateway?: string | null;
+  resolved_from?: 'catalog' | 'bootstrap' | 'local' | 'mesh' | string;
+  selection_source?: string;
+  reason?: string;
+  mode?: string;
+  top_candidates?: ProvenanceCandidateScoreDto[];
+  fallback_hops?: ProvenanceFallbackHopDto[];
+  repaired_by_model?: string | null;
+  ttft_ms?: number | null;
+  tpot_ms?: number | null;
+  tokens_in?: number | null;
+  tokens_out?: number | null;
+  cost_usd?: number | null;
+}
+
 export interface LudusAlert {
   id: string;
   level: 'ok' | 'warn' | 'info' | 'error';

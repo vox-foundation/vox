@@ -24,7 +24,7 @@ status: current
 
 Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../contracts/mcp/tool-registry.canonical.yaml).
 
-**Total tools:** 425
+**Total tools:** 433
 
 | Tool | Product Lane | Tier | HTTP Read Eligible | Description |
 |---|---|---|---|---|
@@ -246,6 +246,11 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_list_mcp_servers` | interop |  | No | List lazily discovered external MCP server groups (tier 1); optionally rebuilds the in-process lazy registry from supplied prefixed tools. |
 | `vox_list_mcp_tools` | interop |  | No | List the tool schemas of one lazily discovered external MCP server group (tier 2). |
 | `vox_list_models` | ai |  | No | List all models in the orchestrator registry (ids, providers, free/paid). |
+| `vox_local_model_down` | ai |  | No | Stop the supervised local MENS / Ollama inference runtime (`vox model local down`). |
+| `vox_local_model_pull` | ai |  | No | Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`). |
+| `vox_local_model_status` | ai |  | No | Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`). |
+| `vox_local_model_swap` | ai |  | No | Drain active turns, unload current model, and swap to target model (`vox model local swap`). |
+| `vox_local_model_up` | ai |  | No | Start or ensure the supervised local MENS inference runtime (`vox model local up`). |
 | `vox_lock_status` | ai |  | No | Returns a list of all current file locks. |
 | `vox_map_agent_session` | ai |  | No | Map a Vox agent session ID to an existing orchestrator agent (wire aliases: vox_map_opencode_session, vox_map_vscode_session). |
 | `vox_memory_list_keys` | ai |  | No | List all section keys from MEMORY.md. |
@@ -304,6 +309,9 @@ Machine-derived from [`contracts/mcp/tool-registry.canonical.yaml`](../../../con
 | `vox_poll_events` | ai |  | No | Poll recent orchestrator events for all agents. |
 | `vox_populi_local_status` | workflow |  | No | Return mens environment variables and the local mens registry file contents (CPU-first node records). |
 | `vox_pr_review_guide` | ai |  | No | Generate (and cache in process) a structured review guide for a pull request head from its changed files. |
+| `vox_predict_complete` | ai |  | No | Return one local-first prediction of a given kind (next prompt, live ghost text or reply chips) for a chat session. Its arguments and results are never stored, and it never sends text to a cloud model unless the user turned prediction cloud fallback on. |
+| `vox_predict_feedback` | ai |  | No | Record that the user accepted or dismissed a shown prediction of a given kind as a count-only telemetry row. It takes only the kind and the outcome, stores no text, and its arguments and results are never stored by any capture path. |
+| `vox_predict_status` | ai |  | No | Report the local prediction engine's tier, the measurement behind it, the endpoint source, the recorded sharing verdict and, for each kind, whether it is enabled and why not. With run_benchmark it starts the one background latency benchmark and returns at once. It returns no prediction text and no endpoint address, and its arguments and results are never stored. |
 | `vox_preference_get` | data |  | No | Get a user preference value by key from VoxDb. |
 | `vox_preference_list` | data |  | No | List all user preferences, optionally filtered by a key prefix. |
 | `vox_preference_set` | data |  | No | Set a user preference key to a value in VoxDb. |

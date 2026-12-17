@@ -7,6 +7,7 @@ import {
   invokeCmd,
   listenAgentEvents,
   listenOrchStatus,
+  probeMeshPeer,
   voxTransport,
 } from '../../../transport';
 import type { HybridComputeNodeCardDto, PopuliPlacementDto } from '../../../types/concilium';
@@ -37,6 +38,8 @@ export function usePopuliTopologyData(params: {
   const [probing, setProbing] = useState<boolean>(false);
   const [placement, setPlacement] = useState<PopuliPlacementDto | null>(null);
   const [pendingCount, setPendingCount] = useState<number | null>(null);
+  const [trustOverrides, setTrustOverrides] = useState<Record<string, 'trusted' | 'revoked'>>({});
+  const [peerProbing, setPeerProbing] = useState(false);
 
   const mountedRef = useRef<boolean>(true);
   const pushToastRef = useRef(pushToast);
@@ -62,10 +65,23 @@ export function usePopuliTopologyData(params: {
   );
 
   // Zero 5000ms blind intervals: embedded: true runs one initial fetch; updates arrive via events or manual refresh.
-  const { nodes, meta, loading, refresh: refreshNodes } = useMeshNodesFull(0, {
+  const {
+    nodes: rawNodes,
+    meta,
+    loading,
+    refresh: refreshNodes,
+  } = useMeshNodesFull(0, {
     embedded: true,
     onError: handleNodesError,
   });
+
+  const nodes = useMemo(
+    () =>
+      rawNodes.map((n) =>
+        trustOverrides[n.id] ? { ...n, trust_tier: trustOverrides[n.id] } : n,
+      ),
+    [rawNodes, trustOverrides],
+  );
 
   const refreshPlacement = useCallback(async () => {
     try {
@@ -305,6 +321,88 @@ export function usePopuliTopologyData(params: {
     await Promise.all([refreshNodes(), refreshPlacement(), refreshQueue()]);
   }, [refreshNodes, refreshPlacement, refreshQueue]);
 
+  const handleProbePeer = useCallback(
+    async (nodeId: string) => {
+      setPeerProbing(true);
+      try {
+        await probeMeshPeer(nodeId);
+        await refreshNodes();
+        if (mountedRef.current) {
+          pushToastRef.current({
+            tone: 'ok',
+            title: 'Peer probed',
+            body: nodeId,
+            cause: 'backend-ok',
+          });
+        }
+      } catch (err) {
+        if (mountedRef.current) {
+          pushToastRef.current({
+            tone: 'warn',
+            title: 'Peer probe failed',
+            body: sanitizeErrorForToast(err),
+            cause: 'backend-error',
+          });
+        }
+      } finally {
+        if (mountedRef.current) setPeerProbing(false);
+      }
+    },
+    [refreshNodes],
+  );
+
+  const handleTogglePeerTrust = useCallback(async (node: MeshNode) => {
+    const nextTrusted = node.trust_tier !== 'verified' && node.trust_tier !== 'trusted';
+    const nextTier = nextTrusted ? 'trusted' : 'revoked';
+    try {
+      await voxTransport.setGuiPreference(`populi.peer.trust.${node.id}`, nextTier);
+      if (mountedRef.current) {
+        setTrustOverrides((prev) => ({ ...prev, [node.id]: nextTier }));
+        pushToastRef.current({
+          tone: 'ok',
+          title: nextTrusted ? 'Peer trusted' : 'Peer trust revoked',
+          body: node.id,
+          cause: 'backend-ok',
+        });
+      }
+    } catch (err) {
+      if (mountedRef.current) {
+        pushToastRef.current({
+          tone: 'warn',
+          title: 'Trust update failed',
+          body: sanitizeErrorForToast(err),
+          cause: 'backend-error',
+        });
+      }
+    }
+  }, []);
+
+  const handlePinPeerModel = useCallback(async (nodeId: string, modelId: string) => {
+    try {
+      await voxTransport.setGuiPreference(`populi.peer.pin.${nodeId}`, modelId);
+      if (modelId) {
+        await voxTransport.setActiveModel(modelId);
+      }
+      if (mountedRef.current) {
+        pushToastRef.current({
+          tone: 'ok',
+          title: 'Peer model pinned',
+          body: `${nodeId} -> ${modelId}`,
+          cause: 'backend-ok',
+        });
+      }
+    } catch (err) {
+      if (mountedRef.current) {
+        pushToastRef.current({
+          tone: 'warn',
+          title: 'Pin model failed',
+          body: sanitizeErrorForToast(err),
+          cause: 'backend-error',
+        });
+      }
+    }
+  }, []);
+
   return {
     nodes,
     meta,
@@ -317,7 +415,7 @@ export function usePopuliTopologyData(params: {
     setGossipCadenceMs,
     commitCadence,
     probes,
-    probing,
+    probing: probing || peerProbing,
     runOverlayProbes,
     handleMigrateWorkerHere,
     onlineNodes,
@@ -330,5 +428,8 @@ export function usePopuliTopologyData(params: {
     effectivePending: pendingCount ?? meta.queue_depth ?? null,
     dispatchConfigured: (meta.source ?? placement?.source) === 'control_plane',
     refreshAll,
+    handleProbePeer,
+    handleTogglePeerTrust,
+    handlePinPeerModel,
   };
 }

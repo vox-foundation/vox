@@ -222,13 +222,13 @@ test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 ### 2. `vox-build-queue` Clippy (`task-183`)
 Command: `RUSTC_WRAPPER="" timeout 300s cargo clippy -p vox-build-queue --target-dir crates/vox-cargo-shim/target --all-targets -- -D warnings`
 ```text
-    Checking vox-build-queue v0.6.0 (/Users/brbrainerd/dev/vox/crates/vox-build-queue)
+    Checking vox-build-queue v0.6.0 (crates/vox-build-queue)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 4m 07s
 (exit code 0)
 ```
 
 ### 3. `vox-cargo-shim` Unit & Integration Tests (`task-208`)
-Command: `CARGO_TARGET_DIR=/Users/brbrainerd/dev/vox/crates/vox-cargo-shim/target VOX_BROKER_NO_SCCACHE=1 RUSTC_WRAPPER="" timeout 300s cargo test --offline --manifest-path crates/vox-cargo-shim/Cargo.toml --target-dir crates/vox-cargo-shim/target --all-targets`
+Command: `CARGO_TARGET_DIR=crates/vox-cargo-shim/target VOX_BROKER_NO_SCCACHE=1 RUSTC_WRAPPER="" timeout 300s cargo test --offline --manifest-path crates/vox-cargo-shim/Cargo.toml --target-dir crates/vox-cargo-shim/target --all-targets`
 ```text
      Running unittests src/main.rs
 test runner::tests::strip_flags_preserves_post_dashdash_and_resolves_precedence ... ok
@@ -266,7 +266,7 @@ Commands:
 
 ## Issues Encountered
 
-- Running `cargo test --manifest-path crates/vox-cargo-shim/Cargo.toml` from `/Users/brbrainerd/dev/vox` without `CARGO_TARGET_DIR` set in the environment caused Cargo to inject `.cargo/config.toml`'s `[env] CARGO_TARGET_DIR = "target"` (`/Users/brbrainerd/dev/vox/target`) into `tests/queue_serializes.rs`, contending with a sibling `vox-cli` build on the host root target dir. Passing `CARGO_TARGET_DIR=/Users/brbrainerd/dev/vox/crates/vox-cargo-shim/target VOX_BROKER_NO_SCCACHE=1` isolated `queue_serializes.rs` completely from both `/Users/brbrainerd/dev/vox/target` and the host `sccache` daemon (`2.03s`).
+- Running `cargo test --manifest-path crates/vox-cargo-shim/Cargo.toml` from `$HOME/dev/vox` without `CARGO_TARGET_DIR` set in the environment caused Cargo to inject `.cargo/config.toml`'s `[env] CARGO_TARGET_DIR = "target"` (`target`) into `tests/queue_serializes.rs`, contending with a sibling `vox-cli` build on the host root target dir. Passing `CARGO_TARGET_DIR=crates/vox-cargo-shim/target VOX_BROKER_NO_SCCACHE=1` isolated `queue_serializes.rs` completely from both `target` and the host `sccache` daemon (`2.03s`).
 
 ## User Setup Required
 

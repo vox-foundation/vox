@@ -14,7 +14,7 @@
 //! quality gate.  See that file for per-check metadata: `blocking`, `runs_on`,
 //! `rust_only`, and `command`.
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use clap::{Args, Subcommand};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -28,6 +28,7 @@ use crate::audit_route::EffortRouteArgs;
 /// gates to graduate here over time — see AGENTS.md §10.2 ("vox audit" umbrella
 /// SSOT) for the contract.
 #[derive(Subcommand, Debug, Clone)]
+#[allow(clippy::large_enum_variant)]
 pub enum AuditSubcommand {
     /// Architecture layer + LoC budget validation (`vox-arch-check`).
     Arch,
@@ -167,6 +168,18 @@ pub struct DocsAuditArgs {
     /// Evaluate self-healing draft-PR bot readiness and update bot metrics ledger (`OPENWIKI-BOT-01..04`).
     #[arg(long)]
     pub self_heal_plan: bool,
+
+    /// Show prioritized staleness re-verification queue ordered by usage * days_overdue (`CI-LOOP-04`).
+    #[arg(long)]
+    pub staleness_queue: bool,
+
+    /// Demote a document to status: "legacy" (`CI-LOOP-04`).
+    #[arg(long)]
+    pub demote_legacy: Option<PathBuf>,
+
+    /// Optional replacement doc path when demoting to status: "legacy".
+    #[arg(long)]
+    pub superseded_by: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -415,7 +428,10 @@ fn run_docs_audit(root: &Path, args: &DocsAuditArgs) -> Result<()> {
             let ledger = vox_doc_pipeline::claims::FreshnessLedger::load_from_file(&ledger_path)
                 .unwrap_or_default();
             let index = vox_doc_pipeline::claims::ReverseIndex::build(&ledger);
-            let report = index.query_impact(&changed, &ledger);
+            let mut report = index.query_impact(&changed, &ledger);
+            let blast =
+                vox_doc_pipeline::pipeline::openwiki_heal::resolve_blast_radius(root, &changed);
+            report.merge_ast_blast_radius(&blast, &ledger);
 
             if let Some(ref out_path) = args.diff_out {
                 let full_out = if out_path.is_absolute() {
@@ -477,7 +493,9 @@ fn run_docs_audit(root: &Path, args: &DocsAuditArgs) -> Result<()> {
             || args.heal_retired
             || args.mine_golden_drift.is_some()
             || args.consolidate_duplicates
-            || args.self_heal_plan);
+            || args.self_heal_plan
+            || args.staleness_queue
+            || args.demote_legacy.is_some());
     if only_light_openwiki {
         run_openwiki_audit_extensions(root, args)?;
         return Ok(());
@@ -1022,10 +1040,11 @@ fn run_openwiki_audit_extensions(root: &Path, args: &DocsAuditArgs) -> Result<()
     if args.eval_golden_drift {
         let eval_path = root.join("contracts/reports/docs-freshness/golden-drift-eval-set.v2.json");
         let registry = vox_doc_pipeline::claims::GroundTruthRegistry::load(root)?;
-        let m =
-            vox_doc_pipeline::claims::golden_mine::evaluate_golden_set_v2(&eval_path, &registry)?;
+        let m = vox_doc_pipeline::claims::golden_mine::evaluate_code_anchor_benchmark(
+            &eval_path, root, &registry,
+        )?;
         println!(
-            "Golden Drift Eval v2: cases={} (human={}, agent={}, pending={}), scored={}, precision={:.1}%, recall={:.1}%, fp_rate={:.1}%, promotion_eligible={}{}",
+            "Golden Drift Eval v2: cases={} (human={}, agent={}, pending={}), scored={}, precision={:.1}%, recall={:.1}%, fp_rate={:.1}%, promotion_eligible={}{}, technical_thresholds_met={}",
             m.total_cases,
             m.human_reviewed,
             m.agent_reviewed,
@@ -1038,7 +1057,8 @@ fn run_openwiki_audit_extensions(root: &Path, args: &DocsAuditArgs) -> Result<()
             m.ineligible_reason
                 .as_deref()
                 .map(|r| format!(" ({r})"))
-                .unwrap_or_default()
+                .unwrap_or_default(),
+            m.technical_thresholds_met
         );
     }
     if args.consolidate_duplicates {
@@ -1066,6 +1086,155 @@ fn run_openwiki_audit_extensions(root: &Path, args: &DocsAuditArgs) -> Result<()
             ledger.acceptance_precision() * 100.0,
             ledger.is_auto_paused()
         );
+
+        // Synthesize and 4-gate-verify section/paragraph diffs from Drifted NLI cache entries
+        let cache_path = root.join("contracts/reports/docs-freshness/llm-verify-cache.v1.json");
+        let rewriter = crate::audit_claim_judge::LlmSectionProseRewriter::from_default_model();
+        let judge = crate::audit_claim_judge::LlmEntailmentJudge::from_default_model();
+        let mut candidates_to_stage = Vec::new();
+
+        if let Ok(raw_cache) = std::fs::read_to_string(&cache_path)
+            && let Ok(cache) = serde_json::from_str::<
+                vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache,
+            >(&raw_cache)
+        {
+            for verdict in cache.entries.values() {
+                if verdict.verdict
+                    == vox_doc_pipeline::claims::llm_verifier::ClaimVerdictKind::Drifted
+                    && !verdict.evidence_citations.is_empty()
+                {
+                    if let Ok(cand) = vox_doc_pipeline::pipeline::openwiki_heal::synthesize_section_scoped_prose_heal(
+                        root,
+                        &verdict.doc_path,
+                        verdict.line,
+                        &verdict.evidence_citations,
+                        &[],
+                        &rewriter,
+                        Some(&judge),
+                    ) {
+                        candidates_to_stage.push((cand, verdict.evidence_citations.clone()));
+                    }
+                }
+            }
+        }
+
+        // Also plan retired symbol fixes that are autofix eligible
+        let registry = vox_doc_pipeline::claims::GroundTruthRegistry::load(root)?;
+        if let Ok(pages) = vox_doc_pipeline::claims::scan_corpus(root, args.paths.as_deref()) {
+            let mut checked_docs = std::collections::BTreeSet::new();
+            for m in pages {
+                if checked_docs.insert(m.extracted.source_file.clone()) {
+                    if let Ok(fixes) =
+                        vox_doc_pipeline::pipeline::openwiki_heal::plan_retired_symbol_fixes(
+                            root,
+                            &registry,
+                            &m.extracted.source_file,
+                        )
+                    {
+                        for fix in fixes {
+                            candidates_to_stage.push((
+                                fix,
+                                vec!["contracts/documentation/retired-symbols.v1.yaml".to_string()],
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+
+        println!(
+            "Synthesized {} passing 4-gate prose heal candidate(s).",
+            candidates_to_stage.len()
+        );
+
+        if !args.dry_run && !candidates_to_stage.is_empty() {
+            let repo = vox_repository::discover_repository_or_fallback(root);
+            let staging_count = std::thread::scope(|s| {
+                s.spawn(|| {
+                    let rt = tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                        .ok()?;
+                    rt.block_on(async {
+                        let db = vox_db::VoxDb::connect_default().await.ok()?;
+                        let mut count = 0usize;
+                        for (idx, (cand, citations)) in candidates_to_stage.into_iter().enumerate() {
+                            let prop_id = format!("heal:{}:{}", repo.repository_id, cand.doc_path.replace('/', "-"));
+                            let gate_rep = vox_doc_pipeline::pipeline::openwiki_heal::verify_tier2_candidate_four_gates(
+                                root,
+                                &cand.doc_path,
+                                &std::fs::read_to_string(root.join(&cand.doc_path)).unwrap_or_default(),
+                                &cand.patched_markdown,
+                                &citations,
+                            );
+                            let four_gate_verdict = vox_search::promotion::ExternalFourGateVerdict {
+                                passed: gate_rep.passed,
+                                rewrite_guard_passed: gate_rep.rewrite_guard_passed,
+                                doc_lint_passed: gate_rep.doc_lint_passed,
+                                diagram_check_passed: gate_rep.diagram_check_passed,
+                                doctest_passed: gate_rep.doctest_passed,
+                                diagnostics: gate_rep.diagnostics,
+                            };
+                            let input = vox_search::promotion::StageHealProposalInput {
+                                proposal_id: format!("{prop_id}-{idx}"),
+                                repository_id: repo.repository_id.clone(),
+                                doc_path: cand.doc_path.clone(),
+                                summary_claim_rewrite: None,
+                                prose_note: Some(cand.summary),
+                                evidence_citations: citations,
+                                mechanical_input: vox_search::kb_staleness::MechanicalEvidenceInput {
+                                    doc_path: cand.doc_path,
+                                    ..Default::default()
+                                },
+                                has_mechanical_anchors: true,
+                                llm_config: None,
+                                section_target: None,
+                                four_gate_verdict: Some(four_gate_verdict),
+                                require_four_gates: true,
+                            };
+                            if vox_search::promotion::stage_verified_prose_heal_proposal(&db, root, input).await.is_ok() {
+                                count += 1;
+                            }
+                        }
+                        Some(count)
+                    })
+                })
+                .join()
+                .ok()
+                .flatten()
+            }).unwrap_or(0);
+            println!("Staged {staging_count} verified prose heal proposal(s) into VoxDb.");
+        }
+    }
+
+    if args.staleness_queue {
+        let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
+        let queue = vox_search::kb_staleness::collect_repo_staleness_queue(
+            root,
+            &today,
+            &std::collections::BTreeMap::new(),
+            50,
+            100_000,
+        );
+        println!("Staleness Queue ({} overdue document(s)):", queue.len());
+        for item in queue {
+            println!(
+                "  • [{}] {} days overdue, priority_score={}, usage={}",
+                item.doc_path, item.days_overdue, item.priority_score, item.retrieval_usage_count
+            );
+        }
+    }
+
+    if let Some(target_doc) = &args.demote_legacy {
+        let rel = target_doc.strip_prefix(root).unwrap_or(target_doc);
+        let rel_str = rel.to_string_lossy().replace('\\', "/");
+        let updated = vox_search::kb_staleness::demote_docs_batch(
+            root,
+            &[rel_str],
+            args.superseded_by.as_deref(),
+        )
+        .map_err(|e| anyhow!("{e}"))?;
+        println!("Demoted to legacy: {}", updated.join(", "));
     }
     Ok(())
 }

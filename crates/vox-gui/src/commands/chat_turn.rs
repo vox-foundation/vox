@@ -119,6 +119,8 @@ pub struct ChatTurnDto {
     /// empty on the background branch, which persists no assistant row.
     #[serde(default)]
     pub events: Vec<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provenance: Option<vox_orchestrator_mcp::gui_ops::dto::chat::ChatTurnProvenanceDto>,
     /// Set on the `Execution::Plan` branch only — lets the frontend point
     /// `PlanPanel` at the DAG `vox_plan` just persisted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -476,6 +478,7 @@ async fn run_sync_with_mens_serve<B: BackendCalls>(
         grounding_flagged: dto.grounding_flagged,
         duplicate_of: None,
         events: reply.events,
+        provenance: reply.provenance,
         plan_session_id: None,
         plan_version: None,
         backend_message_id: reply.backend_message_id,
@@ -517,6 +520,7 @@ async fn run_background(
         compaction_audit: None,
         posture_audit: None,
         next_queued_follow_up: None,
+        provenance: None,
     })
 }
 
@@ -596,6 +600,7 @@ fn parse_plan_envelope(envelope: &serde_json::Value) -> Result<ChatTurnDto, Stri
         compaction_audit: None,
         posture_audit: None,
         next_queued_follow_up: None,
+        provenance: None,
     })
 }
 

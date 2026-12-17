@@ -13,7 +13,39 @@ use tokio::time::timeout;
 
 use crate::mailbox::{self, Inbox};
 use crate::protocol::{self, JobLimits, JobRequest, JobResponse};
-use crate::trust::MeshTrust;
+use crate::trust::{MeshTrust, REVOKED};
+
+/// A high-level MeshEndpoint wrapper providing endpoint lifecycle, active peer management,
+/// and immediate revocation.
+#[derive(Clone)]
+pub struct MeshEndpoint {
+    endpoint: Endpoint,
+    trust: Arc<MeshTrust>,
+}
+
+impl MeshEndpoint {
+    /// Create a new `MeshEndpoint` wrapping an `iroh::Endpoint` and trust store.
+    pub fn new(endpoint: Endpoint, trust: Arc<MeshTrust>) -> Self {
+        Self { endpoint, trust }
+    }
+
+    /// Access the underlying `iroh::Endpoint`.
+    pub fn inner(&self) -> &Endpoint {
+        &self.endpoint
+    }
+
+    /// Access the underlying `MeshTrust` store.
+    pub fn trust(&self) -> &Arc<MeshTrust> {
+        &self.trust
+    }
+
+    /// Disconnect all active QUIC connections to a revoked peer by its node_id, hex pubkey, or EndpointId string.
+    pub fn disconnect_revoked_peer(&self, pubkey_or_id: &str) -> bool {
+        self.trust
+            .revoke_trusted_peer(pubkey_or_id)
+            .unwrap_or(false)
+    }
+}
 
 /// A TLS handshake is ~100 µs of *unauthenticated* work and iroh applies no
 /// connection cap of its own, so this is the only thing standing between a
@@ -56,6 +88,20 @@ pub trait JobExecutor: Send + Sync + 'static {
         &'a self,
         job: ReceivedJob,
     ) -> Pin<Box<dyn Future<Output = Result<JobResponse>> + Send + 'a>>;
+
+    /// Stream multi-frame `InferDelta` + terminal `InferDone` (or `Failed`) responses
+    /// for [`JobRequest::InferChat`] over one authenticated bi-stream.
+    fn execute_infer_stream<'a>(
+        &'a self,
+        job: ReceivedJob,
+        tx: tokio::sync::mpsc::Sender<JobResponse>,
+    ) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>> {
+        Box::pin(async move {
+            let resp = self.execute(job).await?;
+            let _ = tx.send(resp).await;
+            Ok(())
+        })
+    }
 }
 
 /// On Windows, report whether inbound UDP to this process is likely to be
@@ -193,7 +239,7 @@ pub async fn serve(
             let outcome = tokio::select! {
                 outcome = handler => outcome,
                 () = wait_until_untrusted(&trust, remote) => {
-                    conn.close(crate::trust::REVOKED.into(), b"trust revoked");
+                    conn.close(REVOKED.into(), b"trust revoked");
                     Err(anyhow::anyhow!("trust revoked"))
                 }
             };
@@ -278,6 +324,69 @@ async fn handle(conn: Connection, peer: EndpointId, exec: Arc<dyn JobExecutor>) 
     } else {
         Vec::new()
     };
+
+    if matches!(request, JobRequest::InferChat { .. }) {
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<JobResponse>(32);
+        let received = ReceivedJob {
+            peer,
+            request,
+            limits,
+            payload,
+        };
+        let mut exec_fut = std::pin::pin!(exec.execute_infer_stream(received, tx));
+        let mut exec_done = false;
+        let mut wrote_any = false;
+        loop {
+            tokio::select! {
+                maybe_frame = rx.recv() => {
+                    match maybe_frame {
+                        Some(frame) => {
+                            wrote_any = true;
+                            timeout(PROTOCOL_IO_TIMEOUT, protocol::write_frame(&mut send, &frame)).await??;
+                        }
+                        None => {
+                            if !exec_done
+                                && let Err(e) = (&mut exec_fut).await
+                            {
+                                timeout(
+                                    PROTOCOL_IO_TIMEOUT,
+                                    protocol::write_frame(&mut send, &JobResponse::Failed(e.to_string())),
+                                )
+                                .await??;
+                                wrote_any = true;
+                            }
+                            break;
+                        }
+                    }
+                }
+                res = &mut exec_fut, if !exec_done => {
+                    exec_done = true;
+                    if let Err(e) = res {
+                        timeout(
+                            PROTOCOL_IO_TIMEOUT,
+                            protocol::write_frame(&mut send, &JobResponse::Failed(e.to_string())),
+                        )
+                        .await??;
+                        wrote_any = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if !wrote_any {
+            timeout(
+                PROTOCOL_IO_TIMEOUT,
+                protocol::write_frame(
+                    &mut send,
+                    &JobResponse::Failed("inference stream ended without response".to_string()),
+                ),
+            )
+            .await??;
+        }
+        send.finish()?;
+        let _ = timeout(FINAL_CLOSE_TIMEOUT, conn.closed()).await;
+        return Ok(());
+    }
 
     let response = exec
         .execute(ReceivedJob {

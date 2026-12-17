@@ -1,12 +1,19 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": null,
-  "phases": [],
+  "milestone": "v7.8",
+  "phases": [
+    { "phase": 459, "slug": "459-daemon-lease-supervisor-and-mens-readiness", "status": "planned" },
+    { "phase": 460, "slug": "460-unified-auto-model-scorer-and-cloud-credits", "status": "planned" },
+    { "phase": 461, "slug": "461-populi-mesh-quic-dispatch-and-failover-cascade", "status": "planned" },
+    { "phase": 462, "slug": "462-chat-provenance-persistence-and-hover-explainer", "status": "planned" },
+    { "phase": 463, "slug": "463-workbench-lifecycle-controls-and-cli-mcp-parity", "status": "planned" },
+    { "phase": 464, "slug": "464-live-prod-verification-and-cv-flywheel-closure", "status": "planned" }
+  ],
   "next": {
-    "command": "/gsd-discuss-phase",
-    "label": "Discuss the first phase",
-    "reason": "Project initialized — plan your first phase"
+    "command": "/gsd-execute-phase 459",
+    "label": "Execute Wave A parallel Neon lanes (Phases 459-462)",
+    "reason": "Phases 459-464 reconciled against v11.0-v11.3 HEAD and planned across disjoint Waves A-E"
   },
-  "updated_at": "2026-11-15T02:46:30.469Z"
+  "updated_at": "2026-12-09T15:52:00.000Z"
 }

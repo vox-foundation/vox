@@ -171,6 +171,7 @@ struct ScopeEntry {
     brace_depth: i32,
     is_container: bool,
     is_callable: bool,
+    node_idx: Option<usize>,
 }
 
 /// Extract `.vox` declarations and call/composition/import/implements edges.
@@ -180,8 +181,22 @@ pub fn extract_vox_ast_in_module(content: &str, module_id: &str) -> ExtractedGra
     let mut ids = VoxIdAlloc::default();
     let mut scope_stack: Vec<ScopeEntry> = Vec::new();
     let mut brace_depth: i32 = 0;
+    let mut current_doc = Vec::new();
 
-    for raw_line in content.lines() {
+    for (line_idx, raw_line) in content.lines().enumerate() {
+        let line_no = line_idx + 1;
+        let trimmed_raw = raw_line.trim();
+        if trimmed_raw.starts_with("///") || trimmed_raw.starts_with("//!") {
+            let doc_text = trimmed_raw
+                .trim_start_matches("///")
+                .trim_start_matches("//!")
+                .trim();
+            if !doc_text.is_empty() {
+                current_doc.push(doc_text.to_string());
+            }
+            continue;
+        }
+
         let cleaned = strip_comments_and_strings(raw_line);
         let trimmed = cleaned.trim();
         if trimmed.is_empty() {
@@ -254,11 +269,33 @@ pub fn extract_vox_ast_in_module(content: &str, module_id: &str) -> ExtractedGra
                         kw
                     };
                     let id = ids.alloc(qualify_vox_id(module_id, &container_scope, &name));
+                    let sig = cursor
+                        .split('{')
+                        .next()
+                        .unwrap_or(cursor)
+                        .trim()
+                        .trim_end_matches(';')
+                        .trim();
+                    let doc_summary = if current_doc.is_empty() {
+                        None
+                    } else {
+                        Some(current_doc.join(" "))
+                    };
+                    let node_idx = nodes.len();
                     nodes.push(ExtractedNode {
                         id: id.clone(),
                         label: name.clone(),
                         kind: kind.to_string(),
+                        start_line: Some(line_no),
+                        end_line: Some(line_no),
+                        signature: if sig.is_empty() {
+                            None
+                        } else {
+                            Some(sig.to_string())
+                        },
+                        doc_summary,
                     });
+                    current_doc.clear();
                     let is_container = matches!(kw, "module" | "actor" | "trait" | "state_machine");
                     let is_callable = matches!(
                         kw,
@@ -282,10 +319,15 @@ pub fn extract_vox_ast_in_module(content: &str, module_id: &str) -> ExtractedGra
                             brace_depth,
                             is_container,
                             is_callable,
+                            node_idx: Some(node_idx),
                         });
                     }
                 }
             }
+        }
+
+        if declared_on_line.is_none() && !current_doc.is_empty() && !trimmed_raw.starts_with("//") {
+            current_doc.clear();
         }
 
         // Determine current callable scope for call-edge extraction on this line.
@@ -323,11 +365,17 @@ pub fn extract_vox_ast_in_module(content: &str, module_id: &str) -> ExtractedGra
             }
         }
         brace_depth += opens - closes;
-        while scope_stack
-            .last()
-            .is_some_and(|top| brace_depth <= top.brace_depth)
-        {
-            scope_stack.pop();
+        while let Some(top) = scope_stack.last() {
+            if brace_depth <= top.brace_depth {
+                if let Some(idx) = top.node_idx {
+                    if let Some(node) = nodes.get_mut(idx) {
+                        node.end_line = Some(line_no);
+                    }
+                }
+                scope_stack.pop();
+            } else {
+                break;
+            }
         }
     }
 
@@ -393,6 +441,7 @@ fn parse_vox_impl_header(
                     brace_depth,
                     is_container: true,
                     is_callable: false,
+                    node_idx: None,
                 });
             }
         }
@@ -405,6 +454,7 @@ fn parse_vox_impl_header(
         brace_depth,
         is_container: true,
         is_callable: false,
+        node_idx: None,
     })
 }
 
@@ -547,5 +597,9 @@ actor Worker {
                 .iter()
                 .any(|e| e.kind == "imports" && e.target == "db")
         );
+
+        let task_card = g.nodes.iter().find(|n| n.label == "TaskCard").unwrap();
+        assert_eq!(task_card.start_line, Some(9));
+        assert!(task_card.end_line.unwrap() >= 11);
     }
 }

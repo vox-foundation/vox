@@ -6,20 +6,28 @@
 #![allow(unused_imports)]
 
 pub mod baseline;
+mod check_relative;
 mod check_run;
+pub mod gate_status;
 mod io;
 pub mod leakage;
 mod legacy;
 pub mod planning_eval;
 pub mod policy;
+pub mod policy_lint;
+mod relative_support;
 mod run_gate;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[path = "v99_regate_tests.rs"]
+mod v99_regate_tests;
 
 pub use baseline::{
     BaselineEntry, BaselineReport, beat_base, capture_baseline, load_baseline, save_baseline,
     wilson_ci,
 };
+pub use check_relative::run_spoke_gate;
 pub use check_run::{GateResult, check_run};
 pub use leakage::{
     BenchTask, SplitManifest, TEXT_LEAK_THRESHOLD, TEXT_NGRAM_SIZE, assert_no_leakage,

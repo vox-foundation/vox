@@ -1,3 +1,4 @@
+status: passed
 # Phase 474 Verification
 
 - `pnpm --dir crates/vox-gui/ui exec vitest run src/components/surfaces/Console`: `23/23` test files passed, `141/141` tests passed.

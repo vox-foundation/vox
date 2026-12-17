@@ -1,5 +1,51 @@
 # Project Retrospective
 
+## Milestone: v7.8 (`local-model-lifecycle-v78`) — Lease-Managed Local Model Supervision, Progressive MENS Readiness, Multi-Factor Auto Model Scoring, Populi QUIC Mesh Inference & Progressive-Disclosure Chat Provenance
+
+**Shipped:** 2026-12-10 | **Phases:** `6` (`Phases 459–464`) | **Requirements:** `24/24` (`100%`)  
+**Workstream:** `.planning/workstreams/local-model-lifecycle-v78/`
+
+### What Was Built
+- Shared `LocalModelSupervisor` across `ServerState` and `vox-orchestrator-d`, progressive `MensCatalog::inspect_readiness`, unified `decide()` + `routing_explain` (`8/8`), `vox_local_model_*` MCP (`2/2`) + `vox model local` CLI (`2/2`) across `1455` operations catalog rows, persisted Chat `provenance`/`events` (`5/5`), and Axis GUI controls (`BottomStatusBarRoutingPopover`, `Loquela`, `ChatExecutionRail`, `MensServePanel`, `Populi` — `140/140` Vitest + `19/19` 5-guard pass), backed by `v78-live-routing-and-lifecycle-proof.v1.json`.
+
+---
+
+## Milestone: v9.1 (`openwiki-self-healing-docs-ssot-v91`) — Honest Docs Reality Audit, Auto-Indexed Multi-Repo KB, Uncapped Polyglot OpenWiki & 4-Gate LLM Self-Healing
+
+**Shipped:** 2026-12-09 | **Phases:** `7` (`Phases 534–540`) | **Requirements:** `28/28` (`100%`)  
+**Workstream:** `.planning/workstreams/openwiki-self-healing-docs-ssot-v91/`
+
+### What Was Built
+- Honest resolver without deleted-crate masks, partitioned multi-repo KB shards, uncapped polyglot OpenWiki AST extraction, `golden-drift-eval-set.v2.json` (`89` real pairs: `97.9%` precision, `0.9%` FPR), 4-gate Tier-2 NLI prose heal + Axis Studio integration, `426/426` passing tests, and `v91-self-healing-openwiki-audit-proof.v1.json`.
+
+---
+
+## Milestone: v9.9 (`mens-all-spokes-all-sizes-v99`) — All Spokes, All Sizes, Rejection-Sampled CoT Distillation & Hub Parity
+
+**Closed:** 2026-12-10 | **Phases:** `7` (`Phases 584–590`)  
+**Workstream:** `.planning/workstreams/mens-all-spokes-all-sizes-v99/`
+
+### What Was Built
+- `bank_v99` (`504` leak-free Rust 2024 tasks), frozen `0.8B`–`27B` Metal baselines, on-policy CoT distillation, and sequential Metal Stage 1–3 spoke runs (`v115-rust-4b-smart-v1` `28/80`, `v115-rust-4b-rpo-v1` `25/80`, `v11-vox-lang-4b` `0/64`, `v11-vox-lang-4b-v2` paused step `301`, `v11-vox-arch-9b` `34/64` & `39/80` `rust_bench`, `v11-ui-interop-9b` `26/64`), keeping all `p >= 0.05` runs unpromoted (`promoted: false`) in `contracts/reports/mens-v11-spoke-summary.json`.
+
+---
+
+## Milestone: v11.5 (`mens-smart-tuning-pipeline-v115`) — Reference-Anchored Full-Vocab KL & RPO, Corrective Diff Spans & Leak-Free Compiler-Feedback RFT
+
+**Shipped:** 2026-12-09 | **Phases:** `4` (`Phases 646–649`) | **Requirements:** `15/15` (`100%`)
+**Workstream:** `.planning/workstreams/mens-smart-tuning-pipeline-v115/`
+
+### What Was Built
+- **Zero-Extra-VRAM Reference Pass, Full-Vocab Forward KL & RPO (`Phase 646`, `REF-01..04`):** Added RAII thread-local `qlora_rs::with_lora_disabled` across all three `QuantizedLinear` entrypoints, chunked (`CE_ROW_CHUNK_SIZE = 256`) full-vocabulary forward KL $D_{\text{KL}}(\pi_{\text{ref}} \| \pi_\theta)$ (`--kl-beta`), Reference-Anchored Preference Optimization (`--dpo-beta` + `--orpo-lambda` + `kl_beta` on `chosen`) evaluating reference logits prior to retaining checkpoint segments, and field-tagged `finetune_contract_digest` + `fingerprint_file_with_objective` resume guards.
+- **`SyntaxSpan` Alignment Fixes & Corrective Diff-Span Token Weighting (`Phase 647`, `SPAN-01..04`):** Fixed `#[serde(default)]` on `SyntaxSpan.kind`, causal target shift `tw.get(i + 1)`, verified `<|im_end|>` suffix rebasing `rebase_syntax_spans_to_chatml_assistant`, unweighted `supervised_tokens` / `supervised_mask_sum_preview`, and per-document packing weight normalization (`forward_packed_masked_ce`), plus firewalled per-line LCS `build-rust-spoke-mix --diff-focus-weight`.
+- **Leak-Free AST-Hardened Compiler Self-Repair & Stratified Anchor Cap (`Phase 648`, `RFT-01..04`):** Shipped `verify_standalone_rust_2024_compile_only` (`scan_forbidden` + `syn::File` `scan_ast_forbidden`, `0o700` random `SandboxDir`, file-backed stdio, `--error-format=short --color=never`), char/semicolon-safe `#[test]`/`#[cfg(test)]` stripping, post-loop `distill-rust-rft --compiler-repair` (`direct_code`), and deterministic `BTreeMap` round-robin `build-rust-spoke-mix --max-anchor-ratio --seed`.
+- **Parity Gates, 5-Axis Code Review & Architecture SSOT (`Phase 649`, `GATE-01..03`):** Closed `5/5` Critical + `7/7` Warning findings (`649-REVIEW-FIX.md`), verified 100% pass across all Mens crates + `sameness_gate` + `vox-arch-check` (`0` errors) + `vox-doc-pipeline`, synced release `mens-candle-metal`, and published `docs/src/architecture/mens-smart-tuning-pipeline-ssot-2026.md`.
+
+### What Worked
+- **Cross-Model Doubt-Driven Spec Critique + Post-Implementation Adversarial Review:** Running Gemini + OpenAI Codex `gpt-6-luna` on the spec caught 4 latent `HEAD` `SyntaxSpan`/checkpoint/leakage bugs before writing implementation code, and running a 5-axis adversarial `code-reviewer` pass afterward caught the mathematical breakdown of single-token gathered `k3` (upgrading it to exact chunked full-vocab forward KL) and `#[cfg_attr(..., path = ...)]` / pipe-deadlock sandbox edges in `rustc` verification.
+
+---
+
 ## Milestone: v11.3 (`orchestrator-self-improvement-v113` + `v11.1` `orchestrator-gemini-telemetry-e2e-v111`) — Unified Orchestrator Selection Funnel, Live Gemini/Helios Closed-Loop Telemetry & Autonomic Self-Improvement
 
 **Shipped:** 2026-12-09 | **Phases:** `12` (`Phases 628–639`) | **Requirements:** `48/48` (`100%`) | **PR:** #776 (`5980cb82625d20f3aac06ae55f9ad4c312fe113f`) | **vox-ops:** `983e936`

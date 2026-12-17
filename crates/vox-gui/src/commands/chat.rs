@@ -321,6 +321,7 @@ pub(crate) struct ParsedChatReply {
     pub(crate) model_id: Option<String>,
     pub(crate) latency_ms: Option<u64>,
     pub(crate) selection_reason: Option<String>,
+    pub(crate) provenance: Option<vox_orchestrator_mcp::gui_ops::dto::chat::ChatTurnProvenanceDto>,
     /// Turn events derived from tool results this turn (Phase E Task E1) —
     /// e.g. a skill-activation chip. Session-live only: not persisted into
     /// `payload` by `persist_assistant_reply`, so it does not survive a
@@ -386,6 +387,9 @@ pub(crate) fn parse_chat_message_envelope(
         .and_then(|v| v.as_array())
         .cloned()
         .unwrap_or_default();
+    let provenance = data
+        .get("provenance")
+        .and_then(|p| serde_json::from_value(p.clone()).ok());
     let compaction_audit = data
         .get("compaction_audit")
         .cloned()
@@ -400,6 +404,7 @@ pub(crate) fn parse_chat_message_envelope(
         model_id,
         latency_ms,
         events,
+        provenance,
         selection_reason,
         backend_message_id,
         compaction_audit,
@@ -429,6 +434,8 @@ pub(crate) async fn persist_assistant_reply<B: BackendCalls>(
         reply.latency_ms,
         reply.selection_reason.as_deref(),
         grounding_flagged,
+        reply.provenance.as_ref(),
+        Some(&reply.events),
     );
     append_impl(b, session_id, "assistant", &reply.content, metadata).await
 }

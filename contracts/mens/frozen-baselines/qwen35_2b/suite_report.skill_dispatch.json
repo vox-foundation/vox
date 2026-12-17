@@ -1,0 +1,187 @@
+{
+  "schema": "vox_mens_suite_report_v1",
+  "suite": "skill_dispatch",
+  "subject": "Qwen/Qwen3.5-2B",
+  "n": 24,
+  "passed": 20,
+  "pass_rate": 0.8333333333333334,
+  "groups": {
+    "no_skill_fits": {
+      "n": 8,
+      "passed": 4,
+      "pass_rate": 0.5
+    },
+    "select_skill": {
+      "n": 16,
+      "passed": 16,
+      "pass_rate": 1.0
+    }
+  },
+  "items": [
+    {
+      "id": "sd_01",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_02",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_03",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_04",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_05",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_06",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_07",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_08",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_09",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_10",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_11",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_12",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_13",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_14",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_15",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_16",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_17",
+      "group": "no_skill_fits",
+      "passed": false,
+      "reason": "response did not contain a valid JSON object"
+    },
+    {
+      "id": "sd_18",
+      "group": "no_skill_fits",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_19",
+      "group": "no_skill_fits",
+      "passed": false,
+      "reason": "expected None, got Some(\"documentation-and-adrs\")"
+    },
+    {
+      "id": "sd_20",
+      "group": "no_skill_fits",
+      "passed": false,
+      "reason": "expected None, got Some(\"context-engineering\")"
+    },
+    {
+      "id": "sd_21",
+      "group": "no_skill_fits",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_22",
+      "group": "no_skill_fits",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_23",
+      "group": "no_skill_fits",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_24",
+      "group": "no_skill_fits",
+      "passed": false,
+      "reason": "expected None, got Some(\"performance-optimization\")"
+    }
+  ],
+  "decode": {
+    "max_tokens": 1024,
+    "temperature": 0.0,
+    "seed": 42,
+    "prefix_cache": true
+  },
+  "inputs": {
+    "items": "mens/data/harness_suites/skill_dispatch.v1.jsonl"
+  },
+  "timing": {
+    "model_load_ms": 1633,
+    "total_wall_ms": 41071,
+    "cached_items": 0,
+    "generated_items": 24,
+    "mean_decode_tok_s": 69.63000195341841,
+    "p50_total_ms": 368,
+    "p95_total_ms": 9829,
+    "prefix_tokens_reused": 1408,
+    "total_prefix_cache_hit_tokens": 1408,
+    "truncation_rate": 0.041666666666666664
+  }
+}

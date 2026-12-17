@@ -132,7 +132,16 @@ export function PopuliTopologyView({
             onSelectNode={setSelectedNodeId}
           />
         }
-        detail={<PeerAttestationInspector inspectedNode={data.inspectedNode} probes={data.probes} />}
+        detail={
+          <PeerAttestationInspector
+            inspectedNode={data.inspectedNode}
+            probes={data.probes}
+            probing={data.probing}
+            onProbePeer={data.handleProbePeer}
+            onToggleTrust={data.handleTogglePeerTrust}
+            onPinPeerModel={data.handlePinPeerModel}
+          />
+        }
       />
 
       <PopuliDispatchWorkbench

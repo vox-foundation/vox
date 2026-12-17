@@ -5,7 +5,7 @@ milestone_name: Universal Multi-Repo Knowledgebase, Graphify Associative Retriev
 current_phase: 470
 current_phase_name: End-to-End Polyglot Repo Onboarding Proof, Concept-Art Plates & Multi-Pass Before/After CV Flywheel Convergence
 current_plan: 470-PLAN.md complete
-status: shipped
+status: milestone_complete
 stopped_at: Milestone v7.9 reviewed, fixed, verified, and archived under milestones/ (ready for operator commit/merge on shared tree)
 last_updated: "2026-11-17T23:45:00.000Z"
 last_activity: 2026-11-17
@@ -33,7 +33,7 @@ Research SSOT: `docs/src/architecture/universal-kb-graphify-openwiki-multirepo-r
 
 Phase: 470 — End-to-End Polyglot Repo Onboarding Proof, Concept-Art Plates & Multi-Pass Before/After CV Flywheel Convergence
 Plan: Complete
-Status: Shipped (`6/6` phases, `24/24` requirements, archived)
+Status: milestone_complete (`6/6` phases, `24/24` requirements, archived)
 Last activity: 2026-11-17 — Completed `/gsd-code-review --fix` and `/gsd-complete-milestone` archival for `v7.9`
 
 ## Progress

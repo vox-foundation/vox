@@ -16,9 +16,9 @@ schema_type: "TechArticle"
 Architectural breakdown of the Vox compiler pipeline inside `crates/vox-compiler/src/`: tokenization, resilient recursive-descent parsing, AST and HIR lowering, Hindley-Milner bidirectional type checking, WebIR lowering and validation, `AppContract` and `RuntimeProjection` emission, dual Rust Axum and React TypeScript codegen, plus how the MENS QLoRA corpus and Graphify OpenWiki documentation systems bind directly to compiler stages.
 <!-- /kb:summary -->
 
-The Vox compiler follows a modular pipeline architecture with conceptual stages. The current implementation is consolidated under `crates/vox-compiler/src/`, where each stage is represented by explicit modules.
+The Vox compiler follows a modular pipeline architecture with conceptual stages across dedicated crates: AST structures in `crates/vox-ast/`, parsing, HIR lowering, and typechecking in `crates/vox-compiler/`, and dual-target emitters in `crates/vox-codegen/`, `crates/vox-codegen-ts/`, and `crates/vox-rn-codegen/`.
 
-Current implementation note: the practical pipeline is currently consolidated under `crates/vox-compiler/src/` for lexer, parser, AST, HIR, typecheck, and emitters. This document keeps conceptual stage boundaries while implementation modules may live in one crate.
+Current implementation note: the frontend analysis pipeline coordinates lexer, parser, HIR, and typecheck under `crates/vox-compiler/src/`, while typed node hierarchies and code generation live in specialized crates (`vox-ast`, `vox-codegen`, `vox-codegen-ts`, `vox-rn-codegen`).
 
 ---
 
@@ -29,10 +29,10 @@ graph {
     direction: down
     node Src: "Source Code (.vox)"
     node Lex: "Lexer (logos Vec<Token>)"
-    node Parse: "Parser + AST"
+    node Parse: "Parser + AST (vox-ast)"
     node HIR: "HIR + Bidirectional Typeck"
     node WebIR: "WebIR + AppContract + RuntimeProjection"
-    node Rust: "vox-codegen-rust (Axum + SQLite/Turso)"
+    node Rust: "vox-codegen (Axum + SQLite/Turso)"
     node TS: "vox-codegen-ts (React/TSX + vox-client.ts)"
     Src -> Lex
     Lex -> Parse
@@ -55,7 +55,7 @@ Current path note:
 
 ## ML Training Pipeline
 
-Vox has a native ML training loop powered by Candle (pure-Rust QLoRA training across Metal, CUDA, and CPU plugins):
+Vox has a native ML training loop powered by Candle and `qlora-rs` (`vox-populi`, pure-Rust QLoRA training across Metal, CUDA, and CPU plugins):
 
 ```text
 docs/src/*.md + examples/*.vox
@@ -67,10 +67,10 @@ vox mens corpus extract   # produces validated.jsonl
 vox mens corpus pairs     # produces train.jsonl (instruction-response pairs)
     │
     ▼
-vox mens train            # native Candle QLoRA path
+vox mens train            # native Candle + qlora-rs QLoRA path
     │
     ▼
-mens/runs/v1/model_final.bin
+mens/runs/v1/lora-adapter (safetensors)
 ```
 
 The training loop is coordinated via `crates/vox-ml-cli/src/main.rs`.
@@ -107,7 +107,7 @@ See `crates/vox-compiler/src/parser/descent/mod.rs` for the implementation entry
 
 ---
 
-### 3. AST (`vox-compiler::ast`)
+### 3. AST (`vox-ast`)
 
 **Purpose**: Strongly-typed wrappers around the untyped CST nodes.
 
@@ -115,9 +115,25 @@ See `crates/vox-ast/src/` for the node hierarchy.
 
 ---
 
-### 6. Code Generation
+### 4. HIR & Type Checking (`vox-compiler::hir`, `vox-compiler::typeck`)
 
-#### Rust Codegen (`vox-compiler::codegen_rust`)
+**Purpose**: High-level Intermediate Representation with symbol resolution, decorator lowering, and bidirectional Hindley-Milner type inference.
+
+See `crates/vox-compiler/src/hir/` and `crates/vox-compiler/src/typeck/`.
+
+---
+
+### 5. WebIR & Projections (`vox-codegen::web_ir`, `vox-codegen::projection_bundle`)
+
+**Purpose**: Lowering reactive view trees into validated `WebIrModule`, bundling `AppContractModule`, `RuntimeProjectionModule`, and shell contracts before code generation.
+
+See `crates/vox-codegen/src/web_ir/` and `crates/vox-codegen/src/projection_bundle.rs`.
+
+---
+
+### 6. Code Generation (`vox-codegen`, `vox-codegen-ts`, `vox-rn-codegen`)
+
+#### Rust Codegen (`vox-codegen::codegen_rust`)
 
 Emits Rust source using the [`quote!`](https://docs.rs/quote) macro. Each decorator maps to specific Rust constructs:
 
@@ -130,7 +146,7 @@ Emits Rust source using the [`quote!`](https://docs.rs/quote) macro. Each decora
 | `actor` | Tokio task + mpsc mailbox |
 | `workflow` | Plain async function today; interpreted runtime provides partial durable step recording |
 
-#### TypeScript Codegen (`vox-compiler::codegen_ts`)
+#### TypeScript Codegen (`vox-codegen-ts`)
 
 Emits TypeScript/TSX in modular files:
 
@@ -163,7 +179,8 @@ The same HIR symbol tables and polyglot AST extractors feed `vox-graph-reader` a
 | `vox-gamify` | Gamification system |
 | `vox-orchestrator` | Multi-agent orchestration |
 | `vox-code-audit` | AI anti-pattern detector |
-| `vox-tensor` | Native ML tensors via Burn 0.19 (Wgpu/NdArray backends) |
+| `vox-tensor` | ML tensor and tokenizer primitives for data loaders |
+| `vox-populi` | Candle + qlora-rs native QLoRA fine-tuning and inference |
 | `vox-eval` | Automated evaluation of training data quality |
 | `vox-doc-pipeline` | Rust-native doc extraction + SUMMARY.md generation |
 | `vox-integration-tests` | End-to-end pipeline tests |
@@ -180,7 +197,7 @@ The full checklist for adding a new language construct:
 4. **HIR** — Map AST → HIR in `crates/vox-compiler/src/hir/lower/`
 5. **Type Check** — Add inference rules in `crates/vox-compiler/src/typeck/`
 6. **WebIR** — Add/update lowering + validation semantics in `crates/vox-codegen/src/web_ir/` when the feature affects web-facing behavior
-7. **Codegen** — Emit code in both `crates/vox-compiler/src/codegen_rust/` and `crates/vox-codegen-ts/src/`
+7. **Codegen** — Emit code in `crates/vox-codegen/src/codegen_rust/` and `crates/vox-codegen-ts/src/` (or `crates/vox-rn-codegen/` for mobile targets)
 8. **Test** — Add integration coverage in `vox-integration-tests/tests/` and WebIR/parity coverage where applicable
 9. **Docs** — Add frontmatter + code example in `docs/src/`
 10. **Training** — Run `vox mens corpus extract` to include the new construct in ML data
@@ -298,7 +315,7 @@ The shape of the four pillars above is downstream of one decision: *design the l
 
 - **Grammar-constrained decoding.** [`vox-constrained-gen`](https://github.com/vox-foundation/vox/tree/main/crates/vox-constrained-gen/) is an Earley/PDA decoder with a deadlock watchdog. Token-stream constraint, not post-hoc validation — invalid Vox cannot be sampled.
 - **Measurable detectors.** Rules live in [`rules.v1.yaml`](https://github.com/vox-foundation/vox/blob/main/contracts/code-audit/rules.v1.yaml) with a JSON Schema and an [F1 bench scorer](https://en.wikipedia.org/wiki/F-score) over fixture corpora. Stub, hollow-fn, victory-claim, AI-laziness, secret, magic-value, deprecated-symbol, and effect-system rules are all scored against ground truth, not vibes.
-- **Local training.** Vox is new; mainstream languages saturate the public training corpus, Vox doesn't. `vox populi` runs QLoRA fine-tunes and OpenAI-compatible serving on detected CUDA / Metal / WebGPU — [Burn](https://github.com/tracel-ai/burn) + [Candle](https://github.com/huggingface/candle), no Python. Requires the `gpu` cargo feature.
+- **Local training.** Vox is new; mainstream languages saturate the public training corpus, Vox doesn't. `vox populi` runs QLoRA fine-tunes and OpenAI-compatible serving on detected CUDA / Metal / WebGPU via [Candle](https://github.com/huggingface/candle) + `qlora-rs`, no Python. Requires the `gpu` cargo feature.
 
 → [`examples/golden/`](https://github.com/vox-foundation/vox/tree/main/examples/golden/) · [Rosetta comparison](expl-rosetta-inventory.md) · [why Vox for AI](why-vox-for-ai.md)
 

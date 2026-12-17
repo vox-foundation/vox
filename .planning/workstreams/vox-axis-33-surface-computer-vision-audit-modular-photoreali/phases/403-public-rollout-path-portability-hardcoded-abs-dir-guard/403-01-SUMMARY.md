@@ -11,8 +11,8 @@ completed: 2026-11-12
 ## Accomplishments
 
 1. **Portable Relative & Env-Derived Path Rollout (`ABS-DIR-GUARD-01`):**
-   - Scrubbed machine-local hardcoded absolute paths (`/Users/<user>`, `/home/<user>`, `C:\Users\<user>`, `.gemini/antigravity/brain/`, `/private/tmp/`, `/private/var/folders/`) across workspace scripts, GUI CV flywheel specs & checked-in reports (`vox` and `../vox-axis`), Rust tests (`std::env::temp_dir()`), contracts, and 17 active `docs/src/` files.
-   - Preserved synthetic cross-OS test fixtures (`/home/alice`, `/Users/bob`, `C:\Users\bob`) inside unit-test contexts.
+   - Scrubbed machine-local hardcoded absolute paths (`$HOME>`, `/home/<user>`, `C:\Users\<user>`, `.gemini/antigravity/brain/`, `/private/tmp/`, `/private/var/folders/`) across workspace scripts, GUI CV flywheel specs & checked-in reports (`vox` and `../vox-axis`), Rust tests (`std::env::temp_dir()`), contracts, and 17 active `docs/src/` files.
+   - Preserved synthetic cross-OS test fixtures (`/home/alice`, `$HOME`, `C:\Users\bob`) inside unit-test contexts.
 2. **TOESTUB `vox/fs/hardcoded-abs-dir` Detector & Hot-Path Optimization (`ABS-DIR-GUARD-02`):**
    - Added `FS_HARDCODED_ABS_DIR = "vox/fs/hardcoded-abs-dir"` in `crates/vox-code-audit/src/diagnostics/catalog.rs` and `HardcodedAbsDirDetector` in `crates/vox-code-audit/src/detectors/hardcoded_abs_dir.rs` (registered in `crates/vox-code-audit/src/detectors/mod.rs`, `rule_count() == 67`).
    - Added O(1) file-level and line-level byte pre-filters so clean files skip allocation/pattern scanning; classified machine-local home/scratch paths as `Severity::Error` (Tier 1) and unanchored OS root paths in non-test/non-const production code as `Severity::Warning` (Tier 2).

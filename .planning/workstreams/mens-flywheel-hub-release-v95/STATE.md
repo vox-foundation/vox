@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 milestone: v9.5
 current_phase: 553
 current_phase_name: "first of 12: Phases 553–564"
-status: planning
+status: archived
 stopped_at: Roadmap revised; next step `/gsd-plan-phase 553`
 last_updated: "2026-11-20T12:57:51.459Z"
 last_activity: 2026-11-20
@@ -97,3 +97,6 @@ None yet.
 
 **Stopped At:** Roadmap revised; next step `/gsd-plan-phase 553`
 **Resume File:** None
+
+## Superseded Closure
+This workstream was superseded and its scope delivered by v9.6 & v9.9.

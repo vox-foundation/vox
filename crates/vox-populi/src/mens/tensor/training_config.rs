@@ -73,6 +73,10 @@ fn default_user_no_think_switch() -> bool {
     true
 }
 
+fn is_zero_f64(v: &f64) -> bool {
+    *v == 0.0
+}
+
 /// Dynamic ChatML separator configuration (registry-driven).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ChatmlConfig {
@@ -85,6 +89,11 @@ pub struct ChatmlConfig {
     /// Defaults to `true` for Qwen3.0 compatibility; disabled for Qwen3.5/3.8/Granite.
     #[serde(default = "default_user_no_think_switch")]
     pub user_no_think_switch: bool,
+    /// Keep `QWEN_EMPTY_THINK` (`<think>\n\n</think>\n\n`) inside the supervised completion
+    /// instead of the masked prompt prefix so open-assistant eval prompts (`<|im_start|>assistant\n`)
+    /// learn to emit `<think>\n\n</think>\n\n` directly.
+    #[serde(default)]
+    pub supervise_empty_think: bool,
 }
 
 impl Default for ChatmlConfig {
@@ -96,6 +105,7 @@ impl Default for ChatmlConfig {
             role_user: "user".to_string(),
             role_assistant: "assistant".to_string(),
             user_no_think_switch: true,
+            supervise_empty_think: false,
         }
     }
 }
@@ -208,6 +218,47 @@ pub struct LoraTrainingConfig {
     /// Pack multiple sequences into `seq_len` bins with block-diagonal causal masks and RoPE reset.
     #[serde(default)]
     pub sequence_packing: bool,
+    /// Optional AdamW weight decay override (defaults to 0.01 when omitted).
+    #[serde(default)]
+    pub weight_decay: Option<f64>,
+    /// Optional global gradient norm clipping threshold (defaults to `Some(1.0)` when omitted).
+    #[serde(default)]
+    pub max_grad_norm: Option<f64>,
+    /// Odds-ratio preference optimization (ORPO) weight `lambda` (0.0 disables ORPO).
+    #[serde(default)]
+    pub orpo_lambda: f64,
+    /// Nonnegative Schulman `k3` reverse-KL anchor weight `beta` against frozen NF4 base (`0.0` disables).
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub kl_beta: f64,
+    /// Reference-anchored DPO/RPO margin scale `beta` replacing ORPO log-odds when `> 0.0` (`0.0` uses ORPO).
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub dpo_beta: f64,
+}
+
+impl LoraTrainingConfig {
+    /// Validate smart-tuning regularization and preference hyperparameters before training.
+    pub fn validate_smart_tuning(&self) -> anyhow::Result<()> {
+        if !self.orpo_lambda.is_finite() || self.orpo_lambda < 0.0 {
+            anyhow::bail!(
+                "orpo_lambda must be finite and >= 0.0 (got {})",
+                self.orpo_lambda
+            );
+        }
+        if !self.kl_beta.is_finite() || self.kl_beta < 0.0 {
+            anyhow::bail!("kl_beta must be finite and >= 0.0 (got {})", self.kl_beta);
+        }
+        if !self.dpo_beta.is_finite() || self.dpo_beta < 0.0 {
+            anyhow::bail!("dpo_beta must be finite and >= 0.0 (got {})", self.dpo_beta);
+        }
+        if self.dpo_beta > 0.0 && self.orpo_lambda <= 0.0 {
+            anyhow::bail!(
+                "dpo_beta > 0.0 ({}) requires orpo_lambda > 0.0 (got {}) so preference pairs are active",
+                self.dpo_beta,
+                self.orpo_lambda
+            );
+        }
+        Ok(())
+    }
 }
 
 impl Default for LoraTrainingConfig {
@@ -269,6 +320,11 @@ impl Default for LoraTrainingConfig {
             use_rslora: false,
             token_normalized_grad_accum: false,
             sequence_packing: false,
+            weight_decay: None,
+            max_grad_norm: None,
+            orpo_lambda: 0.0,
+            kl_beta: 0.0,
+            dpo_beta: 0.0,
         }
     }
 }
@@ -405,6 +461,7 @@ mod semcov_wave26_tests {
             role_user: "human".to_string(),
             role_assistant: "gpt".to_string(),
             user_no_think_switch: false,
+            supervise_empty_think: false,
         };
         let json = serde_json::to_string(&cfg).unwrap();
         let back: ChatmlConfig = serde_json::from_str(&json).unwrap();

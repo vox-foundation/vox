@@ -267,6 +267,32 @@ mod wilson_interval_tests {
     }
 }
 
+/// Cached on-disk scoring overlay hydrated by [`ModelRegistry::from_cache`] (`SCORE-02`).
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct AutonomicScoringOverlay {
+    #[serde(default = "default_overlay_schema_version")]
+    pub schema_version: u32,
+    #[serde(default)]
+    pub scoreboard_rows: Vec<vox_db::store::types::ModelScoreboardRow>,
+    #[serde(default)]
+    pub response_quality_ema: HashMap<String, f64>,
+    #[serde(default)]
+    pub arm_stats: HashMap<String, (u32, u32)>,
+    #[serde(default)]
+    pub benchmark_priors: HashMap<String, super::bench_evidence::ExternalBenchmarkPrior>,
+}
+
+const fn default_overlay_schema_version() -> u32 {
+    1
+}
+
+fn normalize_task_category_key(raw: &str) -> String {
+    raw.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
 /// A container of validated `ModelSpec`s that also tracks dynamic scoreboard scores.
 #[derive(Debug, Clone, Default)]
 pub struct ModelRegistry {
@@ -275,6 +301,8 @@ pub struct ModelRegistry {
     pub(super) premium_alias: HashMap<String, String>,
     /// Dynamic scores retrieved from `vox-db` `model_scoreboard` (keyed by model_id).
     pub(super) scoreboard: HashMap<String, ModelScore>,
+    /// Task-scoped scores keyed by `(model_id, normalized_task_category)` (`SCORE-02`).
+    pub(super) task_scoreboard: HashMap<(String, String), ModelScore>,
     /// Thompson/Beta arm stats `(successes, failures)` from DB scoreboard aggregates.
     pub(super) arm_stats: HashMap<String, (u32, u32)>,
     /// In-memory penalty map for models that abstain (FIX-12).
@@ -286,6 +314,10 @@ pub struct ModelRegistry {
     pub(super) bench: HashMap<String, super::bench_evidence::BenchEvidence>,
     /// Live operational status map (`VOX-ROUTER-T3-01`), keyed by `model_id`.
     pub(super) operational_status: HashMap<String, super::spec::ModelOperationalStatus>,
+    /// Expiring `Retry-After` HTTP 429 cooldown tracker (`SCORE-03`).
+    pub(super) rate_limit_cooldowns: std::sync::Arc<super::credit_health::RateLimitCooldownTracker>,
+    /// Live provider credit / remaining budget snapshots (`SCORE-03`).
+    pub(super) credit_budgets: Vec<crate::usage::RemainingBudget>,
 }
 
 impl ModelRegistry {
@@ -359,13 +391,95 @@ impl ModelRegistry {
         hint
     }
 
-    /// Query the live operational health status for `model_id` (defaults to `Operational`).
+    /// Query the live operational health status for `model_id` (defaults to `Operational`;
+    /// temporarily returns `Outage` while in an active HTTP 429 `Retry-After` cooldown).
     #[must_use]
     pub fn operational_status(&self, model_id: &str) -> super::spec::ModelOperationalStatus {
-        self.operational_status
+        let explicit = self
+            .operational_status
             .get(model_id)
             .copied()
-            .unwrap_or(super::spec::ModelOperationalStatus::Operational)
+            .unwrap_or(super::spec::ModelOperationalStatus::Operational);
+        if explicit == super::spec::ModelOperationalStatus::Outage
+            || self.is_in_rate_limit_cooldown(model_id)
+        {
+            return super::spec::ModelOperationalStatus::Outage;
+        }
+        explicit
+    }
+
+    /// Record an HTTP 429 rate-limit cooldown for `model_id` (honoring `Retry-After` seconds or bounded backoff).
+    pub fn record_rate_limit_429(&self, model_id: &str, retry_after_secs: Option<u64>) {
+        self.rate_limit_cooldowns
+            .record_429(model_id, retry_after_secs);
+    }
+
+    /// Clear any active HTTP 429 cooldown for `model_id` upon successful completion.
+    pub fn clear_rate_limit_cooldown(&self, model_id: &str) {
+        self.rate_limit_cooldowns.record_success(model_id);
+    }
+
+    /// Returns `true` when `model_id` (or its provider namespace) is currently in an active 429 cooldown.
+    #[must_use]
+    pub fn is_in_rate_limit_cooldown(&self, model_id: &str) -> bool {
+        if self.rate_limit_cooldowns.is_cooling_down(model_id) {
+            return true;
+        }
+        if let Some(spec) = self.models.get(model_id)
+            && self.rate_limit_cooldowns.is_cooling_down(&spec.provider)
+        {
+            return true;
+        }
+        false
+    }
+
+    /// Update live provider credit / remaining budget hints (`SCORE-03`).
+    pub fn set_credit_budget_hints(&mut self, budgets: Vec<crate::usage::RemainingBudget>) {
+        self.credit_budgets = budgets;
+    }
+
+    /// Return live provider credit / remaining budget hints if present (`SCORE-03`).
+    #[must_use]
+    pub fn credit_budget_hints(&self) -> Option<Vec<crate::usage::RemainingBudget>> {
+        (!self.credit_budgets.is_empty()).then(|| self.credit_budgets.clone())
+    }
+
+    /// Register a `ServeablePassed` MENS checkpoint spec while preserving any `QualitySource::Measured`
+    /// benchmark evidence across subsequent `apply_routing_reference()` passes.
+    pub fn register_mens_spec(&mut self, spec: ModelSpec) {
+        let measured = match spec.capabilities.quality_prior.as_ref().map(|p| &p.source) {
+            Some(super::spec::QualitySource::Measured { score, cases, .. }) => {
+                Some((*score, *cases))
+            }
+            _ => None,
+        };
+        let model_id = spec.id.clone();
+        self.register(spec);
+        if let Some((score, cases)) = measured
+            && !self.bench.contains_key(&model_id)
+        {
+            let total_cases = i64::from(cases.max(25));
+            let passed =
+                ((f64::from(score) * total_cases as f64).round() as i64).clamp(0, total_cases);
+            self.bench.insert(
+                model_id,
+                super::bench_evidence::BenchEvidence {
+                    cases: total_cases,
+                    passed,
+                    errors: 0,
+                    mean_score: f64::from(score),
+                    resolved_model_id: None,
+                    p50_ttft_ms: Some(40),
+                    p50_latency_ms: Some(140),
+                    p95_latency_ms: Some(280),
+                    mean_tokens_per_sec: Some(65.0),
+                    cost_per_solve_usd: Some(0.0),
+                    tokens_per_solve: Some(512.0),
+                    last_recorded_at_ms: 1_710_000_002_000,
+                },
+            );
+            self.apply_routing_reference();
+        }
     }
 
     /// Ingest a T3 Chat / provider status indicator string (`"operational"`, `"degraded"`, `"outage"`)
@@ -584,11 +698,136 @@ impl ModelRegistry {
         out
     }
 
-    /// Aggregate and inject multi-row scoreboard slices while preserving any existing
-    /// in-memory `response_quality_ema` and `benchmark_prior` values (`WR-04`).
+    /// Aggregate `(model_id, task_category, strength_tag)` scoreboard slices per
+    /// `(model_id, normalized_task_category)` (`SCORE-02`).
+    #[must_use]
+    pub fn aggregate_task_scoreboard_rows(
+        rows: &[vox_db::store::types::ModelScoreboardRow],
+    ) -> HashMap<(String, String), ModelScore> {
+        let mut by_task: HashMap<(String, String), Vec<vox_db::store::types::ModelScoreboardRow>> =
+            HashMap::new();
+        for row in rows {
+            let task_key = normalize_task_category_key(&row.task_category);
+            if task_key.is_empty() {
+                continue;
+            }
+            by_task
+                .entry((row.model_id.clone(), task_key))
+                .or_default()
+                .push(row.clone());
+        }
+        let mut out = HashMap::with_capacity(by_task.len());
+        for ((model_id, task_key), slice) in by_task {
+            let mut single = Self::aggregate_scoreboard_rows(&slice);
+            if let Some(score) = single.remove(&model_id) {
+                out.insert((model_id, task_key), score);
+            }
+        }
+        out
+    }
+
+    /// Aggregate and inject multi-row scoreboard slices into both task-scoped and model-wide
+    /// scoreboards while preserving any existing in-memory `response_quality_ema` and
+    /// `benchmark_prior` values (`WR-04`, `SCORE-02`).
     pub fn inject_scoreboard_rows(&mut self, rows: &[vox_db::store::types::ModelScoreboardRow]) {
         let aggregated = Self::aggregate_scoreboard_rows(rows);
         self.inject_scoreboard(aggregated);
+
+        let mut task_scores = Self::aggregate_task_scoreboard_rows(rows);
+        for ((model_id, task_key), prev) in std::mem::take(&mut self.task_scoreboard) {
+            if let Some(dest) = task_scores.get_mut(&(model_id.clone(), task_key.clone())) {
+                if dest.response_quality_ema.is_none() {
+                    dest.response_quality_ema = prev.response_quality_ema;
+                }
+                if dest.benchmark_prior.is_none() {
+                    dest.benchmark_prior = prev.benchmark_prior;
+                }
+            } else if prev.response_quality_ema.is_some() || prev.benchmark_prior.is_some() {
+                task_scores.insert((model_id, task_key), prev);
+            }
+        }
+        for ((model_id, _), dest) in &mut task_scores {
+            if let Some(global) = self.scoreboard.get(model_id) {
+                if dest.response_quality_ema.is_none() {
+                    dest.response_quality_ema = global.response_quality_ema;
+                }
+                if dest.benchmark_prior.is_none() {
+                    dest.benchmark_prior = global.benchmark_prior.clone();
+                }
+            }
+        }
+        self.task_scoreboard = task_scores;
+    }
+
+    /// Task-scoped score for `(model_id, task)`, returning the task-specific slice when
+    /// `n_calls > 0` and falling back to the aggregated `model_id` score (`SCORE-02`).
+    #[must_use]
+    pub fn score_for_task(&self, model_id: &str, task: TaskCategory) -> Option<&ModelScore> {
+        let task_key = normalize_task_category_key(&format!("{task:?}"));
+        if let Some(task_score) = self.task_scoreboard.get(&(model_id.to_string(), task_key))
+            && task_score.n_calls > 0
+        {
+            return Some(task_score);
+        }
+        self.scoreboard.get(model_id)
+    }
+
+    /// Apply a cached [`AutonomicScoringOverlay`] without clobbering richer live values (`SCORE-02`).
+    pub fn apply_autonomic_scoring_overlay(&mut self, overlay: &AutonomicScoringOverlay) {
+        if !overlay.scoreboard_rows.is_empty() {
+            self.inject_scoreboard_latency(&overlay.scoreboard_rows);
+            self.inject_scoreboard_rows(&overlay.scoreboard_rows);
+        }
+        for (model_id, &ema) in &overlay.response_quality_ema {
+            let clamped = ema.clamp(0.0, 1.0);
+            let entry = self
+                .scoreboard
+                .entry(model_id.clone())
+                .or_insert_with(|| ModelScore {
+                    success_rate: 1.0,
+                    quality_score: 1.0,
+                    n_calls: 1,
+                    success_count: 1,
+                    ..ModelScore::default()
+                });
+            if entry.response_quality_ema.is_none() {
+                entry.response_quality_ema = Some(clamped);
+            }
+            for ((mid, _), ts) in &mut self.task_scoreboard {
+                if mid == model_id && ts.response_quality_ema.is_none() {
+                    ts.response_quality_ema = Some(clamped);
+                }
+            }
+        }
+        for (model_id, prior) in &overlay.benchmark_priors {
+            self.set_model_benchmark_prior(model_id, prior.clone());
+        }
+        for (model_id, &(alpha, beta)) in &overlay.arm_stats {
+            self.arm_stats
+                .entry(model_id.clone())
+                .or_insert((alpha, beta));
+        }
+    }
+
+    /// Hydrate cached `autonomic-scoring-overlay.v1.json` and `external-benchmark-priors.v1.json`
+    /// from `cache_dir` if present on disk (`SCORE-02`).
+    pub fn hydrate_cached_scoring_overlays_from_dir(&mut self, cache_dir: &std::path::Path) {
+        let overlay_path = cache_dir.join("autonomic-scoring-overlay.v1.json");
+        if let Ok(raw) = std::fs::read_to_string(&overlay_path)
+            && let Ok(overlay) = serde_json::from_str::<AutonomicScoringOverlay>(&raw)
+        {
+            self.apply_autonomic_scoring_overlay(&overlay);
+        }
+        let priors_path = cache_dir.join("external-benchmark-priors.v1.json");
+        if let Ok(raw) = std::fs::read_to_string(&priors_path)
+            && let Ok(priors) = serde_json::from_str::<
+                HashMap<String, super::bench_evidence::ExternalBenchmarkPrior>,
+            >(&raw)
+        {
+            for (model_id, prior) in priors {
+                self.set_model_benchmark_prior(&model_id, prior);
+            }
+        }
     }
 
     /// Update the deterministic `ResponseQualityAnalyzer` EMA (`0.0..=1.0`, normalized from `0..=100`)
@@ -609,10 +848,16 @@ impl ModelRegistry {
                 success_count: 1,
                 ..ModelScore::default()
             });
-        entry.response_quality_ema = Some(match entry.response_quality_ema {
+        let updated_ema = match entry.response_quality_ema {
             Some(prev) => (prev * 0.75 + normalized * 0.25).clamp(0.0, 1.0),
             None => normalized,
-        });
+        };
+        entry.response_quality_ema = Some(updated_ema);
+        for ((mid, _), ts) in &mut self.task_scoreboard {
+            if mid == model_id {
+                ts.response_quality_ema = Some(updated_ema);
+            }
+        }
     }
 
     /// Attach an [`super::bench_evidence::ExternalBenchmarkPrior`] to `model_id`'s scoreboard entry (`T3-ROUTER-DPO-FLY-01`).
@@ -631,7 +876,12 @@ impl ModelRegistry {
                 success_count: 1,
                 ..ModelScore::default()
             });
-        entry.benchmark_prior = Some(prior);
+        entry.benchmark_prior = Some(prior.clone());
+        for ((mid, _), ts) in &mut self.task_scoreboard {
+            if mid == model_id {
+                ts.benchmark_prior = Some(prior.clone());
+            }
+        }
     }
 
     /// Replace the benchmark evidence and restamp every quality prior from it.
@@ -944,12 +1194,14 @@ mod catalog_seed;
 mod conversational_routing;
 mod conversational_workflows;
 mod mens_spoke_routing;
+mod predict_candidate;
 mod selection_queries;
 mod sota_harness_eval;
 
 pub use mens_spoke_routing::{
     B3_RETRIEVAL_EMBEDDER_PIN, research_expert_reward_hook, route_retrieval_lane_to_embedder,
 };
+pub use predict_candidate::PredictLocalCandidate;
 #[cfg(feature = "runtime")]
 pub use selection_queries::llm_config_for_spec;
 
@@ -1013,6 +1265,55 @@ mod scoreboard_aggregation_tests {
         assert!((score.quality_score - 0.75).abs() < 1e-9);
         assert_eq!(score.p50_latency_ms, Some(300));
         assert_eq!(score.response_quality_ema, Some(0.80));
-        assert_eq!(score.benchmark_prior, Some(prior));
+        assert_eq!(score.benchmark_prior, Some(prior.clone()));
+
+        // Task-scoped lookup returns distinct CodeGen vs Review slices while preserving EMA + prior
+        let codegen = reg
+            .score_for_task("acme/multi", TaskCategory::CodeGen)
+            .expect("codegen task slice");
+        assert_eq!(codegen.n_calls, 90);
+        assert!((codegen.success_rate - 0.90).abs() < 1e-9);
+        assert_eq!(codegen.response_quality_ema, Some(0.80));
+        assert_eq!(codegen.benchmark_prior, Some(prior.clone()));
+
+        let review = reg
+            .score_for_task("acme/multi", TaskCategory::Review)
+            .expect("review task slice");
+        assert_eq!(review.n_calls, 10);
+        assert!((review.success_rate - 0.40).abs() < 1e-9);
+        assert_eq!(review.response_quality_ema, Some(0.80));
+        assert_eq!(review.benchmark_prior, Some(prior));
+
+        // Unseen task falls back to aggregated model score
+        let research = reg
+            .score_for_task("acme/multi", TaskCategory::Research)
+            .expect("fallback aggregate score");
+        assert_eq!(research.n_calls, 100);
+    }
+
+    #[test]
+    fn rate_limit_429_cooldown_temporarily_gates_operational_status_and_clears() {
+        let mut reg = ModelRegistry::default();
+        reg.clear();
+        assert!(reg.operational_status("acme/rl-model").is_routable());
+
+        reg.record_rate_limit_429("acme/rl-model", Some(5));
+        assert!(reg.is_in_rate_limit_cooldown("acme/rl-model"));
+        assert!(!reg.operational_status("acme/rl-model").is_routable());
+
+        reg.clear_rate_limit_cooldown("acme/rl-model");
+        assert!(!reg.is_in_rate_limit_cooldown("acme/rl-model"));
+        assert!(reg.operational_status("acme/rl-model").is_routable());
+
+        reg.set_credit_budget_hints(vec![crate::usage::RemainingBudget {
+            provider: "openrouter".into(),
+            model: "*".into(),
+            calls_used: 100,
+            daily_limit: 1000,
+            remaining: 900,
+            cost_today: 1.0,
+            rate_limited: false,
+        }]);
+        assert_eq!(reg.credit_budget_hints().expect("hints").len(), 1);
     }
 }

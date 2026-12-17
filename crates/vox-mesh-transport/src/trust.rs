@@ -16,6 +16,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -156,6 +157,78 @@ impl MeshTrust {
         self.level(id).is_some()
     }
 
+    /// Upsert a trusted peer from node_id/pubkey_hex. If pubkey_hex is valid,
+    /// converts to an EndpointId and records trust.
+    pub fn upsert_trusted_peer(&self, node_id: &str, pubkey_hex: &str) -> Result<bool> {
+        if let Some(id) = parse_peer_endpoint_id(pubkey_hex) {
+            self.trust(&id, Some(node_id))?;
+            Ok(true)
+        } else if let Some(id) = parse_peer_endpoint_id(node_id) {
+            self.trust(&id, None)?;
+            Ok(true)
+        } else {
+            Ok(false)
+        }
+    }
+
+    /// Revoke trust for a peer identified by its node_id, hex pubkey, or EndpointId string.
+    /// Also immediately disconnects active QUIC connections if matched.
+    pub fn revoke_trusted_peer(&self, node_id_or_pubkey: &str) -> Result<bool> {
+        let _mutation = self.mutation.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut rows = self.read();
+        let query = node_id_or_pubkey.trim();
+        let target_id = parse_peer_endpoint_id(query);
+        let target_str = target_id.map(|id| id.to_string());
+
+        let initial_len = rows.len();
+        let mut removed_ids = Vec::new();
+
+        rows.retain(|r| {
+            let matched = r.endpoint_id == query
+                || r.label.as_deref() == Some(query)
+                || target_str.as_deref() == Some(&r.endpoint_id)
+                || target_id
+                    .as_ref()
+                    .map(|id| {
+                        let bytes = id.as_bytes();
+                        let mut hex = String::with_capacity(64);
+                        for b in bytes {
+                            use std::fmt::Write;
+                            let _ = write!(hex, "{:02x}", b);
+                        }
+                        hex
+                    })
+                    .as_deref()
+                    == Some(&r.endpoint_id);
+            if matched {
+                if let Ok(id) = r.endpoint_id.parse::<EndpointId>() {
+                    removed_ids.push(id);
+                }
+                false
+            } else {
+                true
+            }
+        });
+
+        if let Some(id) = target_id
+            && !removed_ids.contains(&id)
+        {
+            removed_ids.push(id);
+        }
+
+        if rows.len() != initial_len {
+            self.write(&rows)?;
+        }
+
+        for id in &removed_ids {
+            for conn in self.take_live(id) {
+                conn.close(REVOKED.into(), b"trust revoked");
+            }
+        }
+
+        Ok(rows.len() != initial_len || !removed_ids.is_empty())
+    }
+
     /// Trust `id` at [`TrustLevel::Sandboxed`]. This is what pairing calls.
     ///
     /// There is deliberately no `level` parameter: a caller that could pass
@@ -286,6 +359,55 @@ impl MeshTrust {
     }
 }
 
+/// Helper to decode 32-byte hex string to byte array.
+fn decode_hex_32(s: &str) -> Option<[u8; 32]> {
+    let s = s.trim();
+    if s.len() != 64 {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    for (i, byte) in out.iter_mut().enumerate() {
+        let hi = char::to_digit(s.as_bytes()[i * 2] as char, 16)? as u8;
+        let lo = char::to_digit(s.as_bytes()[i * 2 + 1] as char, 16)? as u8;
+        *byte = (hi << 4) | lo;
+    }
+    Some(out)
+}
+
+/// Parse an `EndpointId` from either an iroh base32/hex format or raw 64-char hex ed25519 public key.
+pub fn parse_peer_endpoint_id(s: &str) -> Option<EndpointId> {
+    let s = s.trim();
+    if let Ok(id) = EndpointId::from_str(s) {
+        return Some(id);
+    }
+    if let Some(bytes) = decode_hex_32(s)
+        && let Ok(id) = EndpointId::from_bytes(&bytes)
+    {
+        return Some(id);
+    }
+    None
+}
+
+/// Synchronization from `TrustedNodeRegistry` or external sources:
+/// Given an iterator of (node_id, pubkey_hex, label), updates MeshTrust allowlist.
+pub fn sync_trusted_nodes_into_mesh_trust<'a, I>(trust: &MeshTrust, nodes: I) -> Result<usize>
+where
+    I: IntoIterator<Item = (&'a str, &'a str, Option<&'a str>)>,
+{
+    let mut count = 0;
+    for (node_id, pubkey_hex, label) in nodes {
+        let effective_label = label.unwrap_or(node_id);
+        if let Some(id) = parse_peer_endpoint_id(pubkey_hex) {
+            trust.trust(&id, Some(effective_label))?;
+            count += 1;
+        } else if let Some(id) = parse_peer_endpoint_id(node_id) {
+            trust.trust(&id, Some(effective_label))?;
+            count += 1;
+        }
+    }
+    Ok(count)
+}
+
 /// Close code for a connection dropped because trust was revoked.
 pub const REVOKED: u32 = 4003;
 
@@ -389,5 +511,33 @@ mod tests {
         assert_eq!(t.level(&id()), Some(TrustLevel::Native));
         t.trust_with(&id(), TrustLevel::Sandboxed).unwrap();
         assert_eq!(t.level(&id()), Some(TrustLevel::Sandboxed));
+    }
+
+    #[test]
+    fn upsert_and_revoke_trusted_peer_by_pubkey_hex() {
+        let (_d, t) = temp_trust();
+        let peer_sk = SecretKey::generate();
+        let peer_pk = peer_sk.public();
+        let bytes = peer_pk.as_bytes();
+        let mut hex = String::with_capacity(64);
+        for b in bytes {
+            use std::fmt::Write;
+            let _ = write!(hex, "{:02x}", b);
+        }
+
+        assert!(!t.is_trusted(&peer_pk));
+        assert!(t.upsert_trusted_peer("node-1", &hex).unwrap());
+        assert!(t.is_trusted(&peer_pk));
+        assert_eq!(t.level(&peer_pk), Some(TrustLevel::Sandboxed));
+
+        // Revoke by node_id / label
+        assert!(t.revoke_trusted_peer("node-1").unwrap());
+        assert!(!t.is_trusted(&peer_pk));
+
+        // Re-add and revoke by hex pubkey
+        assert!(t.upsert_trusted_peer("node-2", &hex).unwrap());
+        assert!(t.is_trusted(&peer_pk));
+        assert!(t.revoke_trusted_peer(&hex).unwrap());
+        assert!(!t.is_trusted(&peer_pk));
     }
 }

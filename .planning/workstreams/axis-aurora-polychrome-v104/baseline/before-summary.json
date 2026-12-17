@@ -1,0 +1,985 @@
+{
+  "stage": "before",
+  "ssotVersion": "2026.10.19-v3.5",
+  "ssotSha256": "d2432a2df998b5e9ccb30f4b5ae9d9b637e08d5bb6788ac0b89e5f2aeaf03fca",
+  "evaluatedAt": "2026-12-07T03:53:15.983Z",
+  "registeredSurfaceCount": 33,
+  "dockableSurfaceCount": 11,
+  "dockedPanelCountInMenu": 14,
+  "oneClickDockWorked": false,
+  "closeUpOpened": false,
+  "captureCount": 96,
+  "meanHeaderChromeHeightPx": 203.3646,
+  "meanAboveFoldContentRatio": 0.7312,
+  "meanWhitespaceWasteRatio": 0.4571,
+  "totalHoveringTextBoxes": 0,
+  "totalGenericFrescoOrDials": 889,
+  "totalCrampedTextBlocks": 0,
+  "totalOuterOverflowPx": 0,
+  "totalScrollHostOverflowPx": 0,
+  "totalClippedInteractive": 12,
+  "totalAxeViolations": 6,
+  "meanVlmOverallScore": 0.7702,
+  "meanVisualAfterScore": 0.8207,
+  "hardDefectCaptureCount": 96,
+  "recordsWithHardDefects": [
+    {
+      "key": "activity-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=220",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7914",
+        "visualAfterScore=0.8352"
+      ]
+    },
+    {
+      "key": "approvals-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=12",
+        "headerChromeHeightPx=236",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7458",
+        "visualAfterScore=0.8015"
+      ]
+    },
+    {
+      "key": "browser-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=237",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7447",
+        "visualAfterScore=0.8015"
+      ]
+    },
+    {
+      "key": "catalog-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=11",
+        "headerChromeHeightPx=236",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7568",
+        "visualAfterScore=0.8015"
+      ]
+    },
+    {
+      "key": "chat-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=4",
+        "headerChromeHeightPx=72",
+        "axeViolations=1(color-contrast)"
+      ]
+    },
+    {
+      "key": "coderabbit-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=241",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7715",
+        "visualAfterScore=0.8251"
+      ]
+    },
+    {
+      "key": "console-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=233",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7361",
+        "visualAfterScore=0.815"
+      ]
+    },
+    {
+      "key": "dashboard-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=2",
+        "headerChromeHeightPx=296",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.8361"
+      ]
+    },
+    {
+      "key": "explorer-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=213",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7624",
+        "visualAfterScore=0.8132"
+      ]
+    },
+    {
+      "key": "flow-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=5",
+        "headerChromeHeightPx=164",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7542",
+        "visualAfterScore=0.8533"
+      ]
+    },
+    {
+      "key": "gamify-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=160",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7618",
+        "visualAfterScore=0.8478"
+      ]
+    },
+    {
+      "key": "gsd-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=8",
+        "headerChromeHeightPx=236",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7415",
+        "visualAfterScore=0.8079"
+      ]
+    },
+    {
+      "key": "harness-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=161",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7493",
+        "visualAfterScore=0.8455"
+      ]
+    },
+    {
+      "key": "harness-health-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=236",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7613",
+        "visualAfterScore=0.804"
+      ]
+    },
+    {
+      "key": "memory-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=10",
+        "headerChromeHeightPx=220",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7461",
+        "visualAfterScore=0.8022"
+      ]
+    },
+    {
+      "key": "mens-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=151",
+        "missing_one_click_chat_dock",
+        "iconIssueCount=1",
+        "vlmOverallScore=0.7596",
+        "visualAfterScore=0.8441"
+      ]
+    },
+    {
+      "key": "mercatus-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=17",
+        "headerChromeHeightPx=213",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7372",
+        "visualAfterScore=0.8086"
+      ]
+    },
+    {
+      "key": "mesh-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=14",
+        "headerChromeHeightPx=220",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7246",
+        "visualAfterScore=0.8022"
+      ]
+    },
+    {
+      "key": "models-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=21",
+        "headerChromeHeightPx=220",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7425",
+        "visualAfterScore=0.8022"
+      ]
+    },
+    {
+      "key": "needs-you-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=172",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7319",
+        "visualAfterScore=0.8281"
+      ]
+    },
+    {
+      "key": "oratio-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=16",
+        "headerChromeHeightPx=220",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7882",
+        "visualAfterScore=0.8352"
+      ]
+    },
+    {
+      "key": "policies-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=11",
+        "headerChromeHeightPx=236",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7724",
+        "visualAfterScore=0.8345"
+      ]
+    },
+    {
+      "key": "populi-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=14",
+        "headerChromeHeightPx=220",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.729",
+        "visualAfterScore=0.8022"
+      ]
+    },
+    {
+      "key": "publications-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=12",
+        "headerChromeHeightPx=246",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7518",
+        "visualAfterScore=0.8064"
+      ]
+    },
+    {
+      "key": "repository-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=237",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7944",
+        "visualAfterScore=0.8345"
+      ]
+    },
+    {
+      "key": "research-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=11",
+        "headerChromeHeightPx=220",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7887",
+        "visualAfterScore=0.8352"
+      ]
+    },
+    {
+      "key": "runs-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=236",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.768",
+        "visualAfterScore=0.8251"
+      ]
+    },
+    {
+      "key": "scientia-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=13",
+        "headerChromeHeightPx=236",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7546",
+        "visualAfterScore=0.8329"
+      ]
+    },
+    {
+      "key": "settings-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=160",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.758",
+        "visualAfterScore=0.8148"
+      ]
+    },
+    {
+      "key": "skills-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=220",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7976",
+        "visualAfterScore=0.8352"
+      ]
+    },
+    {
+      "key": "sub-agents-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=5",
+        "headerChromeHeightPx=164",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7541",
+        "visualAfterScore=0.85"
+      ]
+    },
+    {
+      "key": "tasks-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=8",
+        "headerChromeHeightPx=236",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7765",
+        "visualAfterScore=0.8345"
+      ]
+    },
+    {
+      "key": "vox-search-arcane-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=8",
+        "headerChromeHeightPx=236",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7424",
+        "visualAfterScore=0.8015"
+      ]
+    },
+    {
+      "key": "activity-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=207",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7966",
+        "visualAfterScore=0.8077"
+      ]
+    },
+    {
+      "key": "approvals-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=12",
+        "headerChromeHeightPx=223",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7495",
+        "visualAfterScore=0.768"
+      ]
+    },
+    {
+      "key": "browser-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=224",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.752",
+        "visualAfterScore=0.7797"
+      ]
+    },
+    {
+      "key": "catalog-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=223",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7576",
+        "visualAfterScore=0.768"
+      ]
+    },
+    {
+      "key": "chat-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=4",
+        "headerChromeHeightPx=70",
+        "vlmOverallScore=0.8742",
+        "visualAfterScore=0.8794"
+      ]
+    },
+    {
+      "key": "coderabbit-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=228",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7737",
+        "visualAfterScore=0.8011"
+      ]
+    },
+    {
+      "key": "console-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=160",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.73",
+        "visualAfterScore=0.8055"
+      ]
+    },
+    {
+      "key": "dashboard-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=2",
+        "headerChromeHeightPx=287",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.82",
+        "visualAfterScore=0.879"
+      ]
+    },
+    {
+      "key": "explorer-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=213",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7569",
+        "visualAfterScore=0.7907"
+      ]
+    },
+    {
+      "key": "flow-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=5",
+        "headerChromeHeightPx=151",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7323",
+        "visualAfterScore=0.822"
+      ]
+    },
+    {
+      "key": "gamify-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=147",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.8156",
+        "visualAfterScore=0.8505"
+      ]
+    },
+    {
+      "key": "gsd-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=8",
+        "headerChromeHeightPx=223",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7346",
+        "visualAfterScore=0.7834"
+      ]
+    },
+    {
+      "key": "harness-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=148",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7833",
+        "visualAfterScore=0.8498"
+      ]
+    },
+    {
+      "key": "harness-health-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=223",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7486",
+        "visualAfterScore=0.783"
+      ]
+    },
+    {
+      "key": "memory-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=10",
+        "headerChromeHeightPx=207",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7569",
+        "visualAfterScore=0.7726"
+      ]
+    },
+    {
+      "key": "mens-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=138",
+        "missing_one_click_chat_dock",
+        "iconIssueCount=1",
+        "vlmOverallScore=0.7602",
+        "visualAfterScore=0.808"
+      ]
+    },
+    {
+      "key": "mercatus-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=15",
+        "headerChromeHeightPx=213",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7271",
+        "visualAfterScore=0.7786"
+      ]
+    },
+    {
+      "key": "mesh-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=14",
+        "headerChromeHeightPx=207",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7232",
+        "visualAfterScore=0.7692"
+      ]
+    },
+    {
+      "key": "models-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=19",
+        "headerChromeHeightPx=147",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7453",
+        "visualAfterScore=0.7877"
+      ]
+    },
+    {
+      "key": "needs-you-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=159",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7103",
+        "visualAfterScore=0.8039"
+      ]
+    },
+    {
+      "key": "oratio-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=14",
+        "headerChromeHeightPx=147",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.8179",
+        "visualAfterScore=0.8354"
+      ]
+    },
+    {
+      "key": "policies-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=11",
+        "headerChromeHeightPx=223",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7498",
+        "visualAfterScore=0.7902"
+      ]
+    },
+    {
+      "key": "populi-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=12",
+        "headerChromeHeightPx=207",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7278",
+        "visualAfterScore=0.7713"
+      ]
+    },
+    {
+      "key": "publications-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=12",
+        "headerChromeHeightPx=207",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7603",
+        "visualAfterScore=0.7836"
+      ]
+    },
+    {
+      "key": "repository-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=224",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7958",
+        "visualAfterScore=0.814"
+      ]
+    },
+    {
+      "key": "research-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=11",
+        "headerChromeHeightPx=207",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.8015",
+        "visualAfterScore=0.8061"
+      ]
+    },
+    {
+      "key": "runs-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=223",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7745",
+        "visualAfterScore=0.8029"
+      ]
+    },
+    {
+      "key": "scientia-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=13",
+        "headerChromeHeightPx=223",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7655",
+        "visualAfterScore=0.798"
+      ]
+    },
+    {
+      "key": "settings-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=147",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7629",
+        "visualAfterScore=0.7849"
+      ]
+    },
+    {
+      "key": "skills-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=207",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7951",
+        "visualAfterScore=0.8166"
+      ]
+    },
+    {
+      "key": "sub-agents-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=5",
+        "headerChromeHeightPx=151",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.755",
+        "visualAfterScore=0.8201"
+      ]
+    },
+    {
+      "key": "tasks-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=8",
+        "headerChromeHeightPx=223",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7578",
+        "visualAfterScore=0.8028"
+      ]
+    },
+    {
+      "key": "vox-search-void-1440x900",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=8",
+        "headerChromeHeightPx=223",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7398",
+        "visualAfterScore=0.7692"
+      ]
+    },
+    {
+      "key": "chat-arcane-1920x1080",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=4",
+        "headerChromeHeightPx=72",
+        "axeViolations=1(color-contrast)"
+      ]
+    },
+    {
+      "key": "gamify-arcane-1920x1080",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=120",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7792",
+        "visualAfterScore=0.8562"
+      ]
+    },
+    {
+      "key": "dashboard-arcane-1920x1080",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=2",
+        "headerChromeHeightPx=296",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.8165",
+        "visualAfterScore=0.8791"
+      ]
+    },
+    {
+      "key": "harness-arcane-1920x1080",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=120",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7487",
+        "visualAfterScore=0.8401"
+      ]
+    },
+    {
+      "key": "catalog-arcane-1920x1080",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=10",
+        "headerChromeHeightPx=236",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7376",
+        "visualAfterScore=0.804"
+      ]
+    },
+    {
+      "key": "models-arcane-1920x1080",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=21",
+        "headerChromeHeightPx=160",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7488",
+        "visualAfterScore=0.8148"
+      ]
+    },
+    {
+      "key": "mens-arcane-1920x1080",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=116",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7528",
+        "visualAfterScore=0.8503"
+      ]
+    },
+    {
+      "key": "repository-arcane-1920x1080",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=177",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7945",
+        "visualAfterScore=0.8442"
+      ]
+    },
+    {
+      "key": "research-arcane-1920x1080",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=11",
+        "headerChromeHeightPx=160",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7839",
+        "visualAfterScore=0.8384"
+      ]
+    },
+    {
+      "key": "explorer-arcane-1920x1080",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=213",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7618",
+        "visualAfterScore=0.8037"
+      ]
+    },
+    {
+      "key": "chat-arcane-1280x800",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=4",
+        "headerChromeHeightPx=72",
+        "axeViolations=1(color-contrast)"
+      ]
+    },
+    {
+      "key": "gamify-arcane-1280x800",
+      "hardDefectReasons": [
+        "clippedInteractiveCount=1",
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=160",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7736",
+        "visualAfterScore=0.8371"
+      ]
+    },
+    {
+      "key": "dashboard-arcane-1280x800",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=2",
+        "headerChromeHeightPx=296",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.8416"
+      ]
+    },
+    {
+      "key": "harness-arcane-1280x800",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=161",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7532",
+        "visualAfterScore=0.8502"
+      ]
+    },
+    {
+      "key": "catalog-arcane-1280x800",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=10",
+        "headerChromeHeightPx=288",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.738",
+        "visualAfterScore=0.8015"
+      ]
+    },
+    {
+      "key": "models-arcane-1280x800",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=21",
+        "headerChromeHeightPx=220",
+        "missing_one_click_chat_dock",
+        "axeViolations=1(scrollable-region-focusable)",
+        "vlmOverallScore=0.7414",
+        "visualAfterScore=0.7785"
+      ]
+    },
+    {
+      "key": "mens-arcane-1280x800",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=151",
+        "missing_one_click_chat_dock",
+        "iconIssueCount=2",
+        "vlmOverallScore=0.7408",
+        "visualAfterScore=0.8166"
+      ]
+    },
+    {
+      "key": "repository-arcane-1280x800",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=237",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7941",
+        "visualAfterScore=0.8345"
+      ]
+    },
+    {
+      "key": "research-arcane-1280x800",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=11",
+        "headerChromeHeightPx=220",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7891",
+        "visualAfterScore=0.8352"
+      ]
+    },
+    {
+      "key": "explorer-arcane-1280x800",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=265",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7669",
+        "visualAfterScore=0.8134"
+      ]
+    },
+    {
+      "key": "chat-arcane-960x640",
+      "hardDefectReasons": [
+        "clippedInteractiveCount=1",
+        "genericFrescoOrDialCount=4",
+        "headerChromeHeightPx=72",
+        "axeViolations=1(color-contrast)",
+        "visualAfterScore=0.8781"
+      ]
+    },
+    {
+      "key": "gamify-arcane-960x640",
+      "hardDefectReasons": [
+        "clippedInteractiveCount=9",
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=193",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7709",
+        "visualAfterScore=0.7801"
+      ]
+    },
+    {
+      "key": "dashboard-arcane-960x640",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=2",
+        "headerChromeHeightPx=329",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.8574"
+      ]
+    },
+    {
+      "key": "harness-arcane-960x640",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=222",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7552",
+        "visualAfterScore=0.8257"
+      ]
+    },
+    {
+      "key": "catalog-arcane-960x640",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=10",
+        "headerChromeHeightPx=350",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7383",
+        "visualAfterScore=0.8015"
+      ]
+    },
+    {
+      "key": "models-arcane-960x640",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=21",
+        "headerChromeHeightPx=220",
+        "missing_one_click_chat_dock",
+        "axeViolations=1(scrollable-region-focusable)",
+        "vlmOverallScore=0.7425",
+        "visualAfterScore=0.779"
+      ]
+    },
+    {
+      "key": "mens-arcane-960x640",
+      "hardDefectReasons": [
+        "clippedInteractiveCount=1",
+        "genericFrescoOrDialCount=7",
+        "headerChromeHeightPx=151",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7655",
+        "visualAfterScore=0.8505"
+      ]
+    },
+    {
+      "key": "repository-arcane-960x640",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=292",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.794",
+        "visualAfterScore=0.8345"
+      ]
+    },
+    {
+      "key": "research-arcane-960x640",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=11",
+        "headerChromeHeightPx=275",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7521",
+        "visualAfterScore=0.8087"
+      ]
+    },
+    {
+      "key": "explorer-arcane-960x640",
+      "hardDefectReasons": [
+        "genericFrescoOrDialCount=9",
+        "headerChromeHeightPx=265",
+        "missing_one_click_chat_dock",
+        "vlmOverallScore=0.7591",
+        "visualAfterScore=0.8032"
+      ]
+    }
+  ]
+}

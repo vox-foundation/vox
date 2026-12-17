@@ -27,8 +27,50 @@ pub mod hub_repo;
 #[cfg(feature = "mens-hf-hub")]
 pub mod hub_sync;
 
-#[cfg(feature = "mens-hf-hub")]
+#[cfg(feature = "mens")]
 pub mod gate_policy;
+
+#[cfg(feature = "mens")]
+pub mod frozen_baselines;
+
+#[cfg(feature = "mens")]
+pub mod predict_base;
+
+#[cfg(feature = "mens")]
+pub mod predict_core;
+
+#[cfg(feature = "mens")]
+pub mod predict_offline;
+
+#[cfg(feature = "mens")]
+pub mod predict_score;
+
+#[cfg(feature = "mens")]
+pub mod predict_set;
+
+#[cfg(feature = "mens")]
+pub mod predict_tier;
+
+#[cfg(feature = "mens")]
+pub mod predict_tier_policy;
+
+#[cfg(feature = "mens")]
+pub mod gate_flag;
+
+#[cfg(feature = "mens")]
+pub mod attempt_ledger;
+
+#[cfg(feature = "mens")]
+pub mod attempt_rules;
+
+#[cfg(feature = "mens")]
+pub mod attempt_run;
+
+#[cfg(feature = "mens")]
+pub mod attempt_preflight;
+
+#[cfg(feature = "mens")]
+pub mod cell_scorecard;
 
 #[cfg(feature = "mens-hf-hub")]
 pub mod hub_card;

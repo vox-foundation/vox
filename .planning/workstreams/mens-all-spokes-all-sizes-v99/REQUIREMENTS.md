@@ -1,0 +1,7 @@
+# Milestone v9.9 Requirements — All Spokes, All Sizes
+
+- **RFT-01:** Standalone exec-verified Rust 2024 bank contains `>= 500` tasks (`curated` + `extended` + `bank_v99`), `100%` compiling & passing under `rustc --edition 2024 --test` with `#![forbid(unsafe_code)]`, `0` forbidden APIs, and `0` overlap against `HeldoutFirewall` (including 80-item `rust_bench`).
+- **RFT-02:** `vox-ml-cli corpus distill-rust-rft` generates real Metal CoT `<think>...</think>` + ````rust` responses sampled from an open-weight teacher/on-policy model, verified in sandbox via `verify_standalone_rust_2024`, checkpoint-resumable, bounded by `--max-keep-tokens`, with `0` boilerplate/template `<think>` text.
+- **BASE-01:** Frozen deterministic (`temperature=0.0`, `seed=42`, `max_tokens=1024`) Metal baselines recorded for ALL 5 sizes (`0.8B`, `2B`, `4B`, `9B`, `27B`) × all 6 suites (`rust_bench`, `agent_episodes`, `condense`, `patch_edit`, `injection_resist`, `skill_dispatch`).
+- **GATE-01:** Every newly trained `rust` and `harness` adapter across all 5 sizes (`0.8B`, `2B`, `4B`, `9B`, `27B`) beats its own unadapted base with paired McNemar `p < 0.05` and passes all blocking sub-suite floors before HF publication (`15/15` cells across `vox-lang`, `harness`, `rust`).
+- **HUB-03:** All 5 size repos (`vox-foundation/vox-mens-qwen3.5-{0.8b,2b,4b,9b}`, `vox-foundation/vox-mens-qwen3.8-27b`), `vox-foundation/vox-mens-index`, and `vox-foundation/vox-mens-playground` reflect accurate multi-spoke status and `5/5` (`100%`) `in_sync`.

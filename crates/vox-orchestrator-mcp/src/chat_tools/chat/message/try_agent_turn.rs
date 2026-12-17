@@ -200,7 +200,8 @@ pub(super) async fn try_run_agent_turn_with_cv(
     let can_fallback_from_local = pref.is_none()
         && choice.pinned.is_none()
         && tier.map(str::trim) != Some("local")
-        && !vox_orchestrator::route_policy::inference_privacy_local_only_from_env();
+        && vox_orchestrator::route_policy::inference_privacy_mode()
+            == vox_orchestrator::route_policy::InferencePrivacyMode::Any;
 
     // Warm the VoxLocal port cache (`:11434` vs `:11435`) before mapping to
     // `LlmConfig`, and fall back to cloud when an unpinned local endpoint is

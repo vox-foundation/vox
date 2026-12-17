@@ -117,6 +117,35 @@ pub fn validate_tier(profiles_yaml: &str, tier: &str) -> Result<(), String> {
     ))
 }
 
+/// Map a Rust target triple (e.g. `aarch64-apple-darwin`) to the plugin
+/// artifact triple key used in `Plugin.toml` and release `.zip` filenames
+/// (`<id>-v<version>-<triple>.zip`).
+pub fn plugin_triple_for_target(target: &str) -> Option<&'static str> {
+    match target {
+        "aarch64-apple-darwin" => Some("macos-aarch64"),
+        "x86_64-apple-darwin" => Some("macos-x86_64"),
+        "x86_64-unknown-linux-gnu" => Some("linux-x86_64"),
+        "aarch64-unknown-linux-gnu" => Some("linux-aarch64"),
+        "x86_64-pc-windows-msvc" => Some("windows-x86_64"),
+        "aarch64-pc-windows-msvc" => Some("windows-aarch64"),
+        _ => None,
+    }
+}
+
+/// Candidate opt-in ML/speech plugin ids for `--ml` installs on `triple`.
+///
+/// Ordered with GPU backend before CPU fallback so Linux hosts without CUDA
+/// fall back to `mens-candle-cpu` cleanly.
+pub fn ml_plugin_ids_for_triple(triple: &str) -> &'static [&'static str] {
+    match triple {
+        "macos-aarch64" => &["mens-candle-metal", "oratio"],
+        "macos-x86_64" => &["mens-candle-metal"],
+        "linux-x86_64" => &["mens-candle-cuda", "mens-candle-cpu", "oratio"],
+        "windows-x86_64" => &["oratio"],
+        _ => &[],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -170,5 +199,39 @@ non_publishable: [vox-orchestrator-mcp]
         assert!(p.tiers["default"].include_desktop);
         assert!(p.tiers["full"].include_desktop);
         assert!(p.binaries.iter().any(|b| b == "vox-gui"));
+    }
+
+    #[test]
+    fn plugin_triple_maps_supported_targets() {
+        assert_eq!(
+            plugin_triple_for_target("aarch64-apple-darwin"),
+            Some("macos-aarch64")
+        );
+        assert_eq!(
+            plugin_triple_for_target("x86_64-apple-darwin"),
+            Some("macos-x86_64")
+        );
+        assert_eq!(
+            plugin_triple_for_target("x86_64-unknown-linux-gnu"),
+            Some("linux-x86_64")
+        );
+        assert_eq!(
+            plugin_triple_for_target("x86_64-pc-windows-msvc"),
+            Some("windows-x86_64")
+        );
+        assert_eq!(plugin_triple_for_target("riscv64-unknown-linux-gnu"), None);
+    }
+
+    #[test]
+    fn ml_plugin_ids_include_expected_backends() {
+        assert_eq!(
+            ml_plugin_ids_for_triple("macos-aarch64"),
+            &["mens-candle-metal", "oratio"]
+        );
+        assert_eq!(
+            ml_plugin_ids_for_triple("linux-x86_64"),
+            &["mens-candle-cuda", "mens-candle-cpu", "oratio"]
+        );
+        assert_eq!(ml_plugin_ids_for_triple("windows-x86_64"), &["oratio"]);
     }
 }

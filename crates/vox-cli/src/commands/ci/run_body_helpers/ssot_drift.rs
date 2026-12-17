@@ -1,5 +1,24 @@
 use anyhow::{Context, Result, anyhow};
+use std::collections::BTreeSet;
 use std::path::Path;
+
+pub(crate) fn git_modified_non_doc_sources(root: &Path) -> Vec<String> {
+    let mut files = BTreeSet::new();
+    if let Ok(stdout) = vox_git::read_only(root, &["diff", "--name-only", "HEAD"]) {
+        for line in stdout.lines() {
+            let trimmed = line.trim().replace('\\', "/");
+            if !trimmed.is_empty()
+                && !trimmed.starts_with("docs/")
+                && !trimmed.starts_with(".planning/")
+                && !trimmed.ends_with(".md")
+                && !trimmed.ends_with(".mdx")
+            {
+                files.insert(trimmed);
+            }
+        }
+    }
+    files.into_iter().collect()
+}
 
 pub(crate) struct SsotDriftStage {
     pub name: &'static str,
@@ -377,6 +396,16 @@ pub(crate) fn ssot_drift_stages() -> Vec<SsotDriftStage> {
         SsotDriftStage {
             name: "wiki_sync",
             run: |root, auto_heal| {
+                let changed_sources = git_modified_non_doc_sources(root);
+                if !changed_sources.is_empty() {
+                    let _ =
+                        vox_doc_pipeline::pipeline::openwiki_heal::check_or_heal_git_diff_anchors(
+                            root,
+                            &changed_sources,
+                            auto_heal,
+                        )
+                        .map_err(|e| anyhow!(e))?;
+                }
                 match vox_doc_pipeline::pipeline::openwiki::generate_subsystem_hubs(root, false) {
                     Ok(_) => Ok(()),
                     Err(_) if auto_heal => {

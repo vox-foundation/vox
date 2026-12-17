@@ -52,8 +52,13 @@ pub fn ensure_metal_plugin(auto_heal: bool) -> Result<()> {
     ensure_plugin(METAL_PLUGIN_ID, auto_heal)
 }
 
-/// Ensure the specified training plugin is installed and loadable.
+/// Ensure the specified training plugin is installed, matches any local workspace build, and is loadable.
 pub fn ensure_plugin(plugin_id: &str, auto_heal: bool) -> Result<()> {
+    // Check workspace staleness BEFORE auto-heal so a locally rebuilt target/release dylib
+    // fails loudly instead of falling back to an older GitHub release tarball.
+    vox_plugin_host::verify_installed_plugin_matches_workspace_build(plugin_id)
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+
     // Env override always wins so operators can disable healing in CI.
     let auto_heal = auto_heal && std::env::var_os("VOX_MENS_NO_AUTO_HEAL").is_none();
 
@@ -154,6 +159,19 @@ fn reinstall_via_vox_plugin_install(plugin_id: &str) -> Result<()> {
         status.success(),
         "`vox plugin install {plugin_id} --yes` failed (exit {:?})",
         status.code()
+    );
+    Ok(())
+}
+
+/// Sync the locally built `target/release` plugin dylib and update its installed `Plugin.toml` SHA3.
+pub fn sync_local_plugin_cmd(plugin_id: &str) -> Result<()> {
+    let (dest, sha3) = vox_plugin_host::sync_local_workspace_plugin(plugin_id)
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    let _loaded = vox_plugin_host::load_code_plugin_by_id(plugin_id)
+        .with_context(|| format!("verifying synced plugin '{plugin_id}' loads cleanly"))?;
+    println!(
+        "Synced local '{plugin_id}' plugin -> {} (sha3-256: {sha3})",
+        dest.display()
     );
     Ok(())
 }

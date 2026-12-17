@@ -32,10 +32,14 @@ impl JobExecutor for SpyExecutor {
                     vox: "0.0.0-test".to_string(),
                     task_kinds: vec![TaskKind::VoxScript],
                     engines: Vec::new(),
+                    inference: None,
                 },
                 JobRequest::QueueStats => JobResponse::QueueStats(protocol::QueueStats::default()),
                 JobRequest::Cancel { .. } => JobResponse::Failed("nothing to cancel".to_string()),
                 JobRequest::Run { .. } => JobResponse::Output(b"ok".to_vec()),
+                JobRequest::InferChat { .. } => {
+                    JobResponse::Failed("no inference engine".to_string())
+                }
             })
         })
     }

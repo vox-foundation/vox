@@ -118,6 +118,18 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
 
         // ── Models ──────────────────────────────────────────────────────────
         "vox_list_models" => parse_obj(r#"{"type":"object","additionalProperties":false}"#),
+        "vox_local_model_status" | "vox_local_model_down" => {
+            parse_obj(r#"{"type":"object","additionalProperties":false}"#)
+        }
+        "vox_local_model_up" => parse_obj(
+            r#"{"type":"object","properties":{"model":{"type":"string","description":"Optional run or HF model id; omits to use local auto-load"},"port":{"type":"integer","minimum":1,"maximum":65535}},"additionalProperties":false}"#,
+        ),
+        "vox_local_model_swap" => parse_obj(
+            r#"{"type":"object","properties":{"model":{"type":"string","minLength":1},"backend":{"type":"string","enum":["auto","mens_serve","ollama"]}},"required":["model"],"additionalProperties":false}"#,
+        ),
+        "vox_local_model_pull" => parse_obj(
+            r#"{"type":"object","properties":{"model":{"type":"string","minLength":1},"namespace":{"type":"string"},"require_gates":{"type":"boolean"}},"required":["model"],"additionalProperties":false}"#,
+        ),
         "vox_suggest_model" => parse_obj(
             r#"{"type":"object","properties":{"task_category":{"type":"string","description":"e.g. codegen, review, testing"}},"required":["task_category"],"additionalProperties":false}"#,
         ),
@@ -166,6 +178,15 @@ pub(super) fn schema_for_tool(name: &str) -> Option<Map<String, Value>> {
         ),
         "vox_ghost_text" => parse_obj(
             r#"{"type":"object","properties":{"prefix":{"type":"string"},"suffix":{"type":"string"},"language":{"type":"string"},"file_path":{"type":"string"},"max_tokens":{"type":"integer"},"session_id":{"type":"string"},"temperature":{"type":"number","minimum":0.0,"maximum":2.0},"top_p":{"type":"number","minimum":0.0,"maximum":1.0}},"required":["prefix","suffix"],"additionalProperties":true}"#,
+        ),
+        "vox_predict_complete" => parse_obj(
+            r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1,"maxLength":2048},"kind":{"type":"string","enum":["next_prompt","live_ghost","reply_chips"]},"draft":{"type":"string","maxLength":65536,"description":"The text typed so far; only with kind live_ghost. Longer drafts are tail-capped to the last 1000 characters."},"request_id":{"type":"integer","minimum":1}},"required":["session_id","kind"],"additionalProperties":false}"#,
+        ),
+        "vox_predict_status" => parse_obj(
+            r#"{"type":"object","properties":{"run_benchmark":{"type":"boolean","description":"Start the one background latency benchmark if none is running or backing off; the call never waits for it."}},"additionalProperties":false}"#,
+        ),
+        "vox_predict_feedback" => parse_obj(
+            r#"{"type":"object","properties":{"kind":{"type":"string","enum":["next_prompt","live_ghost","reply_chips"]},"outcome":{"type":"string","enum":["accepted","dismissed"]}},"required":["kind","outcome"],"additionalProperties":false}"#,
         ),
         "vox_replan" => parse_obj(
             r#"{"type":"object","properties":{"session_id":{"type":"string","minLength":1,"maxLength":2048},"delta_hint":{"type":"string","minLength":1,"maxLength":65536},"write_to_disk":{"type":"boolean"},"mode":{"type":"string","maxLength":64}},"required":["session_id","delta_hint"],"additionalProperties":false}"#,

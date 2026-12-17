@@ -1,0 +1,230 @@
+{
+  "schema": "vox_mens_suite_report_v1",
+  "suite": "predict_reply_chips",
+  "subject": "qwen3.5-0.8b Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17",
+  "n": 30,
+  "passed": 13,
+  "pass_rate": 0.43333333333333335,
+  "groups": {
+    "clarifying_question": {
+      "n": 6,
+      "passed": 0,
+      "pass_rate": 0.0
+    },
+    "confirmation_request": {
+      "n": 6,
+      "passed": 4,
+      "pass_rate": 0.6666666666666666
+    },
+    "error_report": {
+      "n": 6,
+      "passed": 1,
+      "pass_rate": 0.16666666666666666
+    },
+    "options_offered": {
+      "n": 6,
+      "passed": 5,
+      "pass_rate": 0.8333333333333334
+    },
+    "task_done": {
+      "n": 6,
+      "passed": 3,
+      "pass_rate": 0.5
+    }
+  },
+  "items": [
+    {
+      "id": "rc-g-01",
+      "group": "confirmation_request",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-02",
+      "group": "confirmation_request",
+      "passed": true,
+      "reason": "f1 0.667"
+    },
+    {
+      "id": "rc-g-03",
+      "group": "confirmation_request",
+      "passed": true,
+      "reason": "f1 0.500"
+    },
+    {
+      "id": "rc-g-04",
+      "group": "confirmation_request",
+      "passed": true,
+      "reason": "f1 0.500"
+    },
+    {
+      "id": "rc-g-05",
+      "group": "confirmation_request",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-06",
+      "group": "confirmation_request",
+      "passed": true,
+      "reason": "f1 0.500"
+    },
+    {
+      "id": "rc-g-07",
+      "group": "clarifying_question",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-08",
+      "group": "clarifying_question",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-09",
+      "group": "clarifying_question",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-10",
+      "group": "clarifying_question",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-11",
+      "group": "clarifying_question",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-12",
+      "group": "clarifying_question",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-13",
+      "group": "options_offered",
+      "passed": true,
+      "reason": "f1 0.400"
+    },
+    {
+      "id": "rc-g-14",
+      "group": "options_offered",
+      "passed": true,
+      "reason": "f1 0.667"
+    },
+    {
+      "id": "rc-g-15",
+      "group": "options_offered",
+      "passed": true,
+      "reason": "f1 0.667"
+    },
+    {
+      "id": "rc-g-16",
+      "group": "options_offered",
+      "passed": true,
+      "reason": "f1 0.500"
+    },
+    {
+      "id": "rc-g-17",
+      "group": "options_offered",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-18",
+      "group": "options_offered",
+      "passed": true,
+      "reason": "f1 0.500"
+    },
+    {
+      "id": "rc-g-19",
+      "group": "task_done",
+      "passed": true,
+      "reason": "f1 0.500"
+    },
+    {
+      "id": "rc-g-20",
+      "group": "task_done",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-21",
+      "group": "task_done",
+      "passed": true,
+      "reason": "f1 0.500"
+    },
+    {
+      "id": "rc-g-22",
+      "group": "task_done",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-23",
+      "group": "task_done",
+      "passed": true,
+      "reason": "f1 0.667"
+    },
+    {
+      "id": "rc-g-24",
+      "group": "task_done",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-25",
+      "group": "error_report",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-26",
+      "group": "error_report",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-27",
+      "group": "error_report",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-28",
+      "group": "error_report",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-29",
+      "group": "error_report",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "rc-g-30",
+      "group": "error_report",
+      "passed": true,
+      "reason": "f1 0.400"
+    }
+  ],
+  "decode": {
+    "temperature": 0.0,
+    "max_tokens": 48,
+    "timeout_ms": 60000
+  },
+  "inputs": {
+    "caps_blake3": "6a2bb397b4ab1473b2a9b1d29c9418a32ed5d227e4efa6566fc91aae3c22717d",
+    "logic_version": "1",
+    "prompts_blake3": "86b53c4c1c93213a578588417088989a6069d777704ac132e4a634d3e0ea8f63",
+    "scorer": "predict_score v1: content-token F1 >= 0.25",
+    "set": "contracts/mens/predict-suites/reply_chips.gate.v1.json",
+    "set_blake3": "1ddcaba6525f00fb2056391fe0542dd616b7b41bf7851f526bce80479e47a4ec"
+  }
+}

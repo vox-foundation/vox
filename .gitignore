@@ -202,6 +202,10 @@ docs/book/
 !mens/data/*_think/reasoning.jsonl
 !mens/data/agent_episodes/*.v1.jsonl
 !mens/data/rust_bench/*.v1.jsonl
+!mens/data/vox_arch_rust_bench/*.v1.jsonl
+!mens/data/vuv_v2_bench/*.v1.jsonl
+!mens/data/vuv_v2_heldout/*.v1.jsonl
+!mens/data/polyglot_ui_interop_bench/*.v1.jsonl
 !mens/data/harness_suites/*.v1.jsonl
 !mens/data/vuv_v2_bench/*.v1.jsonl
 !mens/data/polyglot_ui_interop_bench/*.v1.jsonl
@@ -328,3 +332,6 @@ voxup-deps.txt
 
 # graphify pre-run backup: regenerable local artifact, same class as graphify-out/*
 graphify-out.pre-graphify-backup/
+
+# Advisory lock sidecars of the attempt ledger (never tracked).
+contracts/mens/attempt-ledger/**/*.lock

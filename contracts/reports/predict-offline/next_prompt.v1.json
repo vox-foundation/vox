@@ -1,0 +1,230 @@
+{
+  "schema": "vox_mens_suite_report_v1",
+  "suite": "predict_next_prompt",
+  "subject": "qwen3.5-0.8b Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17",
+  "n": 30,
+  "passed": 3,
+  "pass_rate": 0.1,
+  "groups": {
+    "coding": {
+      "n": 6,
+      "passed": 0,
+      "pass_rate": 0.0
+    },
+    "explanation": {
+      "n": 6,
+      "passed": 1,
+      "pass_rate": 0.16666666666666666
+    },
+    "planning": {
+      "n": 6,
+      "passed": 1,
+      "pass_rate": 0.16666666666666666
+    },
+    "troubleshooting": {
+      "n": 6,
+      "passed": 0,
+      "pass_rate": 0.0
+    },
+    "writing": {
+      "n": 6,
+      "passed": 1,
+      "pass_rate": 0.16666666666666666
+    }
+  },
+  "items": [
+    {
+      "id": "np-g-01",
+      "group": "coding",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-02",
+      "group": "coding",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-03",
+      "group": "coding",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-04",
+      "group": "coding",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-05",
+      "group": "coding",
+      "passed": false,
+      "reason": "f1 0.143"
+    },
+    {
+      "id": "np-g-06",
+      "group": "coding",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-07",
+      "group": "explanation",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-08",
+      "group": "explanation",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-09",
+      "group": "explanation",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-10",
+      "group": "explanation",
+      "passed": true,
+      "reason": "f1 0.500"
+    },
+    {
+      "id": "np-g-11",
+      "group": "explanation",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-12",
+      "group": "explanation",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-13",
+      "group": "planning",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-14",
+      "group": "planning",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-15",
+      "group": "planning",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-16",
+      "group": "planning",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-17",
+      "group": "planning",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-18",
+      "group": "planning",
+      "passed": true,
+      "reason": "f1 0.333"
+    },
+    {
+      "id": "np-g-19",
+      "group": "troubleshooting",
+      "passed": false,
+      "reason": "f1 0.091"
+    },
+    {
+      "id": "np-g-20",
+      "group": "troubleshooting",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-21",
+      "group": "troubleshooting",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-22",
+      "group": "troubleshooting",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-23",
+      "group": "troubleshooting",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-24",
+      "group": "troubleshooting",
+      "passed": false,
+      "reason": "f1 0.167"
+    },
+    {
+      "id": "np-g-25",
+      "group": "writing",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-26",
+      "group": "writing",
+      "passed": true,
+      "reason": "f1 0.250"
+    },
+    {
+      "id": "np-g-27",
+      "group": "writing",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-28",
+      "group": "writing",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-29",
+      "group": "writing",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "np-g-30",
+      "group": "writing",
+      "passed": false,
+      "reason": "empty filtered prediction"
+    }
+  ],
+  "decode": {
+    "temperature": 0.0,
+    "max_tokens": 48,
+    "timeout_ms": 60000
+  },
+  "inputs": {
+    "caps_blake3": "6a2bb397b4ab1473b2a9b1d29c9418a32ed5d227e4efa6566fc91aae3c22717d",
+    "logic_version": "1",
+    "prompts_blake3": "86b53c4c1c93213a578588417088989a6069d777704ac132e4a634d3e0ea8f63",
+    "scorer": "predict_score v1: content-token F1 >= 0.25",
+    "set": "contracts/mens/predict-suites/next_prompt.gate.v1.json",
+    "set_blake3": "385f7cd74425390d476f45abb46f14a38f4d8b1fa25535619c3ce8bb752e38bf"
+  }
+}

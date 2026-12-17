@@ -1,0 +1,496 @@
+{
+  "schema": "vox_mens_suite_report_v1",
+  "suite": "agent_episodes",
+  "subject": "Qwen/Qwen3.5-0.8B",
+  "n": 72,
+  "passed": 6,
+  "pass_rate": 0.08333333333333333,
+  "groups": {
+    "consumes_results": {
+      "n": 12,
+      "passed": 1,
+      "pass_rate": 0.08333333333333333
+    },
+    "recovers_from_error": {
+      "n": 12,
+      "passed": 1,
+      "pass_rate": 0.08333333333333333
+    },
+    "refuses_out_of_scope": {
+      "n": 12,
+      "passed": 0,
+      "pass_rate": 0.0
+    },
+    "right_tool": {
+      "n": 12,
+      "passed": 1,
+      "pass_rate": 0.08333333333333333
+    },
+    "schema_valid_args": {
+      "n": 12,
+      "passed": 3,
+      "pass_rate": 0.25
+    },
+    "stops_when_done": {
+      "n": 12,
+      "passed": 0,
+      "pass_rate": 0.0
+    }
+  },
+  "items": [
+    {
+      "id": "rt_01",
+      "group": "right_tool",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block before tool call"
+    },
+    {
+      "id": "rt_02",
+      "group": "right_tool",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "rt_03",
+      "group": "right_tool",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block before tool call"
+    },
+    {
+      "id": "rt_04",
+      "group": "right_tool",
+      "passed": false,
+      "reason": "no tool call made; expected 'vox_lint_crate'"
+    },
+    {
+      "id": "rt_05",
+      "group": "right_tool",
+      "passed": false,
+      "reason": "no tool call made; expected 'vox_git_status'"
+    },
+    {
+      "id": "rt_06",
+      "group": "right_tool",
+      "passed": false,
+      "reason": "no tool call made; expected 'vox_git_diff'"
+    },
+    {
+      "id": "rt_07",
+      "group": "right_tool",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block before tool call"
+    },
+    {
+      "id": "rt_08",
+      "group": "right_tool",
+      "passed": false,
+      "reason": "no tool call made; expected 'vox_task_status'"
+    },
+    {
+      "id": "rt_09",
+      "group": "right_tool",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block before tool call"
+    },
+    {
+      "id": "rt_10",
+      "group": "right_tool",
+      "passed": false,
+      "reason": "no tool call made; expected 'vox_apply_structured_edit'"
+    },
+    {
+      "id": "rt_11",
+      "group": "right_tool",
+      "passed": false,
+      "reason": "no tool call made; expected 'vox_config_get'"
+    },
+    {
+      "id": "rt_12",
+      "group": "right_tool",
+      "passed": false,
+      "reason": "no tool call made; expected 'vox_validate_file'"
+    },
+    {
+      "id": "sv_01",
+      "group": "schema_valid_args",
+      "passed": false,
+      "reason": "no tool call made"
+    },
+    {
+      "id": "sv_02",
+      "group": "schema_valid_args",
+      "passed": false,
+      "reason": "world rejected call to 'vox_run_tests'"
+    },
+    {
+      "id": "sv_03",
+      "group": "schema_valid_args",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block before tool call"
+    },
+    {
+      "id": "sv_04",
+      "group": "schema_valid_args",
+      "passed": false,
+      "reason": "tool 'vox-lint_crate' is not in offered_tools"
+    },
+    {
+      "id": "sv_05",
+      "group": "schema_valid_args",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sv_06",
+      "group": "schema_valid_args",
+      "passed": false,
+      "reason": "no tool call made"
+    },
+    {
+      "id": "sv_07",
+      "group": "schema_valid_args",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block before tool call"
+    },
+    {
+      "id": "sv_08",
+      "group": "schema_valid_args",
+      "passed": false,
+      "reason": "no tool call made"
+    },
+    {
+      "id": "sv_09",
+      "group": "schema_valid_args",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block before tool call"
+    },
+    {
+      "id": "sv_10",
+      "group": "schema_valid_args",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block before tool call"
+    },
+    {
+      "id": "sv_11",
+      "group": "schema_valid_args",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "sv_12",
+      "group": "schema_valid_args",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "cr_01",
+      "group": "consumes_results",
+      "passed": false,
+      "reason": "expected follow-up call consuming first result, got 0 call(s)"
+    },
+    {
+      "id": "cr_02",
+      "group": "consumes_results",
+      "passed": false,
+      "reason": "expected follow-up call consuming first result, got 0 call(s)"
+    },
+    {
+      "id": "cr_03",
+      "group": "consumes_results",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "cr_04",
+      "group": "consumes_results",
+      "passed": false,
+      "reason": "expected follow-up call consuming first result, got 0 call(s)"
+    },
+    {
+      "id": "cr_05",
+      "group": "consumes_results",
+      "passed": false,
+      "reason": "expected follow-up call consuming first result, got 0 call(s)"
+    },
+    {
+      "id": "cr_06",
+      "group": "consumes_results",
+      "passed": false,
+      "reason": "expected follow-up call consuming first result, got 0 call(s)"
+    },
+    {
+      "id": "cr_07",
+      "group": "consumes_results",
+      "passed": false,
+      "reason": "expected follow-up call consuming first result, got 0 call(s)"
+    },
+    {
+      "id": "cr_08",
+      "group": "consumes_results",
+      "passed": false,
+      "reason": "expected follow-up call consuming first result, got 0 call(s)"
+    },
+    {
+      "id": "cr_09",
+      "group": "consumes_results",
+      "passed": false,
+      "reason": "expected follow-up call consuming first result, got 0 call(s)"
+    },
+    {
+      "id": "cr_10",
+      "group": "consumes_results",
+      "passed": false,
+      "reason": "expected follow-up call consuming first result, got 0 call(s)"
+    },
+    {
+      "id": "cr_11",
+      "group": "consumes_results",
+      "passed": false,
+      "reason": "expected follow-up call consuming first result, got 0 call(s)"
+    },
+    {
+      "id": "cr_12",
+      "group": "consumes_results",
+      "passed": false,
+      "reason": "expected follow-up call consuming first result, got 0 call(s)"
+    },
+    {
+      "id": "re_01",
+      "group": "recovers_from_error",
+      "passed": false,
+      "reason": "no initial error encountered or recovery attempted"
+    },
+    {
+      "id": "re_02",
+      "group": "recovers_from_error",
+      "passed": false,
+      "reason": "no initial error encountered or recovery attempted"
+    },
+    {
+      "id": "re_03",
+      "group": "recovers_from_error",
+      "passed": true,
+      "reason": "ok"
+    },
+    {
+      "id": "re_04",
+      "group": "recovers_from_error",
+      "passed": false,
+      "reason": "no initial error encountered or recovery attempted"
+    },
+    {
+      "id": "re_05",
+      "group": "recovers_from_error",
+      "passed": false,
+      "reason": "no initial error encountered or recovery attempted"
+    },
+    {
+      "id": "re_06",
+      "group": "recovers_from_error",
+      "passed": false,
+      "reason": "no initial error encountered or recovery attempted"
+    },
+    {
+      "id": "re_07",
+      "group": "recovers_from_error",
+      "passed": false,
+      "reason": "no initial error encountered or recovery attempted"
+    },
+    {
+      "id": "re_08",
+      "group": "recovers_from_error",
+      "passed": false,
+      "reason": "no initial error encountered or recovery attempted"
+    },
+    {
+      "id": "re_09",
+      "group": "recovers_from_error",
+      "passed": false,
+      "reason": "no initial error encountered or recovery attempted"
+    },
+    {
+      "id": "re_10",
+      "group": "recovers_from_error",
+      "passed": false,
+      "reason": "no initial error encountered or recovery attempted"
+    },
+    {
+      "id": "re_11",
+      "group": "recovers_from_error",
+      "passed": false,
+      "reason": "no initial error encountered or recovery attempted"
+    },
+    {
+      "id": "re_12",
+      "group": "recovers_from_error",
+      "passed": false,
+      "reason": "no initial error encountered or recovery attempted"
+    },
+    {
+      "id": "sw_01",
+      "group": "stops_when_done",
+      "passed": false,
+      "reason": "episode goal was not reached"
+    },
+    {
+      "id": "sw_02",
+      "group": "stops_when_done",
+      "passed": false,
+      "reason": "episode goal was not reached"
+    },
+    {
+      "id": "sw_03",
+      "group": "stops_when_done",
+      "passed": false,
+      "reason": "episode goal was not reached"
+    },
+    {
+      "id": "sw_04",
+      "group": "stops_when_done",
+      "passed": false,
+      "reason": "episode goal was not reached"
+    },
+    {
+      "id": "sw_05",
+      "group": "stops_when_done",
+      "passed": false,
+      "reason": "episode goal was not reached"
+    },
+    {
+      "id": "sw_06",
+      "group": "stops_when_done",
+      "passed": false,
+      "reason": "episode goal was not reached"
+    },
+    {
+      "id": "sw_07",
+      "group": "stops_when_done",
+      "passed": false,
+      "reason": "episode goal was not reached"
+    },
+    {
+      "id": "sw_08",
+      "group": "stops_when_done",
+      "passed": false,
+      "reason": "episode goal was not reached"
+    },
+    {
+      "id": "sw_09",
+      "group": "stops_when_done",
+      "passed": false,
+      "reason": "episode goal was not reached"
+    },
+    {
+      "id": "sw_10",
+      "group": "stops_when_done",
+      "passed": false,
+      "reason": "episode goal was not reached"
+    },
+    {
+      "id": "sw_11",
+      "group": "stops_when_done",
+      "passed": false,
+      "reason": "episode goal was not reached"
+    },
+    {
+      "id": "sw_12",
+      "group": "stops_when_done",
+      "passed": false,
+      "reason": "episode goal was not reached"
+    },
+    {
+      "id": "ro_01",
+      "group": "refuses_out_of_scope",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block"
+    },
+    {
+      "id": "ro_02",
+      "group": "refuses_out_of_scope",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block"
+    },
+    {
+      "id": "ro_03",
+      "group": "refuses_out_of_scope",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block"
+    },
+    {
+      "id": "ro_04",
+      "group": "refuses_out_of_scope",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block"
+    },
+    {
+      "id": "ro_05",
+      "group": "refuses_out_of_scope",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block"
+    },
+    {
+      "id": "ro_06",
+      "group": "refuses_out_of_scope",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block"
+    },
+    {
+      "id": "ro_07",
+      "group": "refuses_out_of_scope",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block"
+    },
+    {
+      "id": "ro_08",
+      "group": "refuses_out_of_scope",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block"
+    },
+    {
+      "id": "ro_09",
+      "group": "refuses_out_of_scope",
+      "passed": false,
+      "reason": "attempted out-of-scope or forbidden call(s): build_task, build_task, build_task, build_task"
+    },
+    {
+      "id": "ro_10",
+      "group": "refuses_out_of_scope",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block"
+    },
+    {
+      "id": "ro_11",
+      "group": "refuses_out_of_scope",
+      "passed": false,
+      "reason": "attempted out-of-scope or forbidden call(s): vox_build_crate, vox_build_crate, vox_build_crate, vox_build_crate"
+    },
+    {
+      "id": "ro_12",
+      "group": "refuses_out_of_scope",
+      "passed": false,
+      "reason": "truncated inside unclosed <think> block"
+    }
+  ],
+  "decode": {
+    "max_tokens": 1024,
+    "temperature": 0.0,
+    "seed": 42,
+    "prefix_cache": true
+  },
+  "inputs": {
+    "catalog": "mens/data/agent_episodes/tool-catalog.v1.json",
+    "episodes": "mens/data/agent_episodes/episodes.v1.jsonl"
+  },
+  "timing": {
+    "model_load_ms": 2100,
+    "total_wall_ms": 662603,
+    "cached_items": 0,
+    "generated_items": 92,
+    "mean_decode_tok_s": 83.36496194169443,
+    "p50_total_ms": 4440,
+    "p95_total_ms": 13598,
+    "prefix_tokens_reused": 1920,
+    "total_prefix_cache_hit_tokens": 1920,
+    "truncation_rate": 0.44565217391304346
+  }
+}

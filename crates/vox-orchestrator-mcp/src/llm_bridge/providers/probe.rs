@@ -50,7 +50,45 @@ pub(crate) fn vox_local_generate_base_url() -> String {
         .unwrap_or_else(|| "http://127.0.0.1:11434".to_string())
 }
 
+fn loopback_no_proxy_client() -> &'static reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT.get_or_init(|| {
+        // drift-allow(reqwest-bypass): loopback probe client must bypass HTTP_PROXY
+        reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .unwrap_or_default()
+    })
+}
+
+fn is_loopback_probe_base(base: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(base.trim()) else {
+        return false;
+    };
+    if !matches!(url.scheme(), "http" | "https") {
+        return false;
+    }
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    if host.eq_ignore_ascii_case("localhost") {
+        return true;
+    }
+    host.trim_matches(['[', ']'])
+        .parse::<std::net::IpAddr>()
+        .is_ok_and(|ip| ip.is_loopback())
+}
+
+fn client_for_base<'a>(default: &'a reqwest::Client, base: &str) -> &'a reqwest::Client {
+    if is_loopback_probe_base(base) {
+        loopback_no_proxy_client()
+    } else {
+        default
+    }
+}
+
 async fn health_ok_at(client: &reqwest::Client, base: &str) -> bool {
+    let client = client_for_base(client, base);
     let root = base.trim_end_matches('/');
     // Match GUI dual-path probe (`/health` then `/ready`).
     for path in ["/health", "/ready"] {
@@ -149,6 +187,7 @@ pub(crate) async fn probe_vox_local_models(
 ) -> Result<Vec<String>, HttpInferError> {
     probe_vox_local_health(client).await?;
     let base = vox_local_generate_base_url();
+    let client = client_for_base(client, &base);
     let url = format!("{}/v1/models", base.trim_end_matches('/'));
     let Ok(resp) = client
         .get(&url)
@@ -221,6 +260,7 @@ pub(crate) async fn probe_ollama_tags(client: &reqwest::Client) -> Result<(), Ht
     }
 
     let base = ollama_base_url();
+    let client = client_for_base(client, &base);
     let url = format!("{}/api/tags", base.trim_end_matches('/'));
     let res = client
         .get(&url)
@@ -252,6 +292,86 @@ pub(crate) async fn probe_ollama_tags(client: &reqwest::Client) -> Result<(), Ht
         .lock()
         .unwrap_or_else(|e| e.into_inner());
     *cache = Some(Instant::now());
+    Ok(())
+}
+
+/// Query active Ollama loaded models via `GET /api/ps`.
+#[allow(dead_code)]
+pub async fn probe_ollama_ps(
+    client: &reqwest::Client,
+    base_url: &str,
+) -> Result<Vec<String>, HttpInferError> {
+    let base = base_url.trim_end_matches('/');
+    let client = client_for_base(client, base);
+    let url = format!("{base}/api/ps");
+    let res = client
+        .get(&url)
+        .timeout(Duration::from_secs(OLLAMA_PROBE_TIMEOUT_SECS))
+        .send()
+        .await
+        .map_err(|e| HttpInferError {
+            status: 0,
+            message: format!("Ollama /api/ps unreachable at {base}: {e}"),
+            is_capability_gap: false,
+        })?;
+    if !res.status().is_success() {
+        return Err(HttpInferError {
+            status: res.status().as_u16(),
+            message: format!("Ollama /api/ps returned HTTP {}", res.status()),
+            is_capability_gap: false,
+        });
+    }
+    let body: serde_json::Value = res.json().await.map_err(|e| HttpInferError {
+        status: 0,
+        message: format!("Failed to parse /api/ps JSON response: {e}"),
+        is_capability_gap: false,
+    })?;
+    let mut names = Vec::new();
+    if let Some(models) = body.get("models").and_then(|m| m.as_array()) {
+        for m in models {
+            if let Some(name) = m
+                .get("name")
+                .or_else(|| m.get("model"))
+                .and_then(|n| n.as_str())
+            {
+                names.push(name.to_string());
+            }
+        }
+    }
+    Ok(names)
+}
+
+/// Evict an Ollama model from VRAM by sending `POST /api/generate` with `keep_alive: 0`.
+pub async fn evict_ollama_model(
+    client: &reqwest::Client,
+    base_url: &str,
+    model_tag: &str,
+) -> Result<(), HttpInferError> {
+    let base = base_url.trim_end_matches('/');
+    let client = client_for_base(client, base);
+    let url = format!("{base}/api/generate");
+    let payload = serde_json::json!({
+        "model": model_tag,
+        "keep_alive": 0,
+    });
+    let res = client
+        .post(&url)
+        .json(&payload)
+        .timeout(Duration::from_secs(OLLAMA_PROBE_TIMEOUT_SECS.max(5)))
+        .send()
+        .await
+        .map_err(|e| HttpInferError {
+            status: 0,
+            message: format!("Ollama /api/generate unload unreachable at {base}: {e}"),
+            is_capability_gap: false,
+        })?;
+    if !res.status().is_success() {
+        return Err(HttpInferError {
+            status: res.status().as_u16(),
+            message: format!("Ollama unload /api/generate returned HTTP {}", res.status()),
+            is_capability_gap: false,
+        });
+    }
     Ok(())
 }
 
@@ -337,5 +457,72 @@ mod tests {
             .expect("should find vox-ml-cli on second candidate");
 
         assert_eq!(winner, vox_ml.uri());
+    }
+
+    #[tokio::test]
+    async fn probe_ollama_ps_and_evict_model() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/ps"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "models": [
+                    { "name": "llama3.2:1b" },
+                    { "model": "qwen2.5-coder:7b" }
+                ]
+            })))
+            .mount(&server)
+            .await;
+
+        Mock::given(method("POST"))
+            .and(path("/api/generate"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "done": true
+            })))
+            .mount(&server)
+            .await;
+
+        let client = reqwest::Client::new();
+        let models = probe_ollama_ps(&client, &server.uri())
+            .await
+            .expect("probe_ollama_ps");
+        assert_eq!(models, vec!["llama3.2:1b", "qwen2.5-coder:7b"]);
+
+        evict_ollama_model(&client, &server.uri(), "llama3.2:1b")
+            .await
+            .expect("evict_ollama_model");
+    }
+
+    #[test]
+    fn client_for_base_only_routes_true_loopback_hosts_to_no_proxy_client() {
+        let default = reqwest::Client::new();
+        let loopback = loopback_no_proxy_client();
+
+        for base in [
+            "http://127.0.0.1:11434",
+            "https://127.0.0.1:11434/v1",
+            "http://localhost:11435",
+            "http://[::1]:11434",
+        ] {
+            assert!(
+                std::ptr::eq(client_for_base(&default, base), loopback),
+                "expected loopback client for {base}"
+            );
+        }
+
+        for base in [
+            "http://localhost.evil.com",
+            "http://127.0.0.1.nip.io",
+            "http://localhost@evil.com:11434",
+            "https://api.openai.com/v1",
+            "ftp://localhost:21",
+        ] {
+            assert!(
+                std::ptr::eq(client_for_base(&default, base), &default),
+                "expected default client for non-loopback {base}"
+            );
+        }
     }
 }

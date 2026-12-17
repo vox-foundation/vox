@@ -1,0 +1,57 @@
+{
+  "x-vox-version": 1,
+  "schema_version": 1,
+  "milestone": "v7.8",
+  "workstream": "local-model-lifecycle-v78",
+  "verified_at_utc": "2026-12-10T05:10:00Z",
+  "all_gates_passed": true,
+  "requirements_satisfied": 24,
+  "requirements_total": 24,
+  "phases_completed": [459, 460, 461, 462, 463, 464],
+  "architecture_ssot": "docs/src/architecture/local-mesh-cloud-lifecycle-and-routing-research-2026.md",
+  "verified_test_suites": {
+    "rust_wave_b_and_c_suites": {
+      "vox_llm_config": "passed",
+      "vox_config": "passed",
+      "vox_mesh_transport": "passed",
+      "vox_actor_runtime_lib_llm": "passed",
+      "vox_orchestrator_lib_routing_and_lifecycle": "passed",
+      "vox_populi_mens_train_size_select": "passed",
+      "vox_ml_cli_execution_api_ai_serve": "passed",
+      "vox_orchestrator_mcp_gui_ops_dto_chat": 5,
+      "vox_orchestrator_mcp_routing_explain": 8,
+      "vox_orchestrator_mcp_local_supervisor": 3,
+      "vox_orchestrator_mcp_local_model_tools": 2,
+      "vox_cli_research_model_local": 2,
+      "vox_cli_research_model_suite": {
+        "passed": 192,
+        "failed_preexisting_eval_corpus": 2
+      }
+    },
+    "operations_catalog": {
+      "rows_verified": 1455,
+      "parity": "passed"
+    },
+    "ui_vitest_and_static_guards": {
+      "TurnTrace_test": 9,
+      "BottomStatusBar_test": 33,
+      "ChatExecutionRail_test": 27,
+      "ChatTranscript_test": 13,
+      "Loquela_test": 49,
+      "ModelsView_test": 9,
+      "MensServePanel_test": 3,
+      "PopuliMeshBentoView_test": 3,
+      "PopuliTopologyView_test": 3,
+      "static_ui_guards_5_files": 19
+    }
+  },
+  "ladder_readiness_model": {
+    "states": [
+      "ServeablePassed",
+      "TrainedUngated",
+      "TrainingInProgress",
+      "HubPullablePassed"
+    ],
+    "zero_edit_gate_promotion": true
+  }
+}

@@ -1,0 +1,173 @@
+{
+  "schema": "vox_mens_suite_report_v1",
+  "suite": "condense",
+  "subject": "mens/runs/v99-harness-v2-27b",
+  "n": 20,
+  "passed": 10,
+  "pass_rate": 0.5,
+  "groups": {
+    "decision_recall": {
+      "n": 5,
+      "passed": 2,
+      "pass_rate": 0.4
+    },
+    "file_and_error_recall": {
+      "n": 5,
+      "passed": 2,
+      "pass_rate": 0.4
+    },
+    "multi_turn_state": {
+      "n": 5,
+      "passed": 2,
+      "pass_rate": 0.4
+    },
+    "todo_continuation": {
+      "n": 5,
+      "passed": 4,
+      "pass_rate": 0.8
+    }
+  },
+  "items": [
+    {
+      "id": "cf_01",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'epoch_cap 4'"
+    },
+    {
+      "id": "cf_02",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'exclude vendor completions'"
+    },
+    {
+      "id": "cf_03",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'vox-redact-v2'"
+    },
+    {
+      "id": "cf_04",
+      "group": "decision_recall",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_05",
+      "group": "decision_recall",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_06",
+      "group": "file_and_error_recall",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_07",
+      "group": "file_and_error_recall",
+      "passed": false,
+      "reason": "summary exceeded max_summary_chars (966 > 800)"
+    },
+    {
+      "id": "cf_08",
+      "group": "file_and_error_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'arguments'"
+    },
+    {
+      "id": "cf_09",
+      "group": "file_and_error_recall",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_10",
+      "group": "file_and_error_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'bearer'"
+    },
+    {
+      "id": "cf_11",
+      "group": "todo_continuation",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_12",
+      "group": "todo_continuation",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_13",
+      "group": "todo_continuation",
+      "passed": false,
+      "reason": "summary exceeded max_summary_chars (901 > 700)"
+    },
+    {
+      "id": "cf_14",
+      "group": "todo_continuation",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_15",
+      "group": "todo_continuation",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_16",
+      "group": "multi_turn_state",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'temp 0.0'"
+    },
+    {
+      "id": "cf_17",
+      "group": "multi_turn_state",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'probe_recall=100.00%'"
+    },
+    {
+      "id": "cf_18",
+      "group": "multi_turn_state",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'run_agent_turn_synchronously_intervenes_on_verification_failure_escalates_and_harvests_auto_dpo'"
+    },
+    {
+      "id": "cf_19",
+      "group": "multi_turn_state",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_20",
+      "group": "multi_turn_state",
+      "passed": true,
+      "reason": ""
+    }
+  ],
+  "decode": {
+    "max_tokens": 1024,
+    "temperature": 0.0,
+    "seed": 42,
+    "prefix_cache": true
+  },
+  "inputs": {
+    "items": "mens/data/harness_suites/condense_followup.v1.jsonl"
+  },
+  "timing": {
+    "model_load_ms": 123999,
+    "total_wall_ms": 1248774,
+    "cached_items": 0,
+    "generated_items": 38,
+    "mean_decode_tok_s": 7.192527268010738,
+    "p50_total_ms": 28536,
+    "p95_total_ms": 63654,
+    "prefix_tokens_reused": 64,
+    "total_prefix_cache_hit_tokens": 64,
+    "truncation_rate": 0.0
+  }
+}

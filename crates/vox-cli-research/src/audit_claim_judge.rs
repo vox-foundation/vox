@@ -7,6 +7,7 @@ use vox_actor_runtime::{ActivityOptions, ActivityResult};
 use vox_doc_pipeline::claims::llm_verifier::{
     ClaimEntailmentJudge, ClaimVerdictKind, DocClaimCandidate, EvidenceSpan, JudgeOutput,
 };
+use vox_doc_pipeline::pipeline::openwiki_heal::{ProseSectionSlice, SectionProseRewriter};
 
 /// Judge backed by one configured model. Any failure (no key, rate limit, bad reply) yields
 /// `None`, so the deterministic verdict stands.
@@ -128,6 +129,113 @@ impl ClaimEntailmentJudge for LlmEntailmentJudge {
     }
 }
 
+/// Surgical Tier-2 section prose rewriter over `vox_actor_runtime::llm facade` (`D-05`, `LLM-HEAL-03`).
+pub struct LlmSectionProseRewriter {
+    config: LlmConfig,
+}
+
+impl LlmSectionProseRewriter {
+    #[must_use]
+    pub fn new(config: LlmConfig) -> Self {
+        Self { config }
+    }
+
+    #[must_use]
+    pub fn from_default_model() -> Self {
+        Self::new(registry_selected_config().unwrap_or_else(|| {
+            LlmConfig::openrouter(vox_config::model_defaults::CLASSIFIER_FALLBACK)
+        }))
+    }
+}
+
+pub(crate) fn build_rewrite_prompt(
+    doc_rel_path: &str,
+    section: &ProseSectionSlice,
+    evidence_citations: &[String],
+    evidence_spans: &[EvidenceSpan],
+) -> String {
+    let mut p = String::from(
+        "You are an expert technical documentation editor repairing factual drift in documentation.\n\
+         Rewrite ONLY the provided paragraph/section so that it accurately reflects the on-disk code evidence.\n\
+         CRITICAL RULES:\n\
+         1. Preserve every backticked code identifier and existing factual statements that remain true.\n\
+         2. Any numeric value you change MUST come directly from the provided evidence citations.\n\
+         3. Do NOT invent new sections, headings, or markdown code fences.\n\
+         4. Reply ONLY with the updated paragraph prose text (no wrapping markdown block, no extra explanation).\n\n",
+    );
+    p.push_str(&format!(
+        "DOCUMENT: {}\nSECTION LINES: {}-{}\n",
+        doc_rel_path, section.line_start, section.line_end
+    ));
+    if let Some(ref h) = section.section_heading {
+        p.push_str(&format!("HEADING CONTEXT: {h}\n"));
+    }
+    p.push_str(&format!("\nEXISTING PROSE:\n{}\n\n", section.prose_text));
+    if !evidence_citations.is_empty() {
+        p.push_str(&format!("CITATIONS: {}\n", evidence_citations.join(", ")));
+    }
+    for e in evidence_spans {
+        p.push_str(&format!("EVIDENCE {}:\n{}\n\n", e.citation, e.text));
+    }
+    p
+}
+
+pub(crate) fn parse_rewrite_reply(reply: &str) -> Option<String> {
+    let trimmed = reply.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    // Strip optional markdown code block wrapping if the model enclosed it
+    let clean = if let Some(stripped) = trimmed.strip_prefix("```markdown") {
+        stripped.strip_suffix("```").unwrap_or(stripped).trim()
+    } else if let Some(stripped) = trimmed.strip_prefix("```") {
+        stripped.strip_suffix("```").unwrap_or(stripped).trim()
+    } else {
+        trimmed
+    };
+    if clean.is_empty() {
+        None
+    } else {
+        Some(clean.to_string())
+    }
+}
+
+impl SectionProseRewriter for LlmSectionProseRewriter {
+    fn rewrite_section(
+        &self,
+        doc_rel_path: &str,
+        section: &ProseSectionSlice,
+        evidence_citations: &[String],
+        evidence_spans: &[EvidenceSpan],
+    ) -> Option<String> {
+        let prompt =
+            build_rewrite_prompt(doc_rel_path, section, evidence_citations, evidence_spans);
+        let config = self.config.clone();
+        let messages = vec![LlmChatMessage {
+            role: "user".to_string(),
+            content: prompt,
+            ..Default::default()
+        }];
+        let reply = std::thread::scope(|s| {
+            s.spawn(|| {
+                let rt = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .ok()?;
+                let opts = ActivityOptions::new().with_timeout_secs(45);
+                match rt.block_on(llm_chat(&opts, messages, config)) {
+                    ActivityResult::Ok(Ok(resp)) => Some(resp.content),
+                    _ => None,
+                }
+            })
+            .join()
+            .ok()
+            .flatten()
+        })?;
+        parse_rewrite_reply(&reply)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -159,6 +267,32 @@ mod tests {
         assert!(p.contains("docs/src/a.md:4"));
         assert!(p.contains("EVIDENCE [x/y.rs:L1-L2]"));
         assert!(p.contains("fn a() {}"));
+    }
+
+    #[test]
+    fn rewrite_prompt_carries_section_heading_and_evidence() {
+        let sec = ProseSectionSlice {
+            line_start: 10,
+            line_end: 15,
+            section_heading: Some("## Overview".into()),
+            prose_text: "Existing outdated paragraph mentioning 32.".into(),
+        };
+        let ev_citations = vec!["[crates/a/src/lib.rs:L1-L5]".to_string()];
+        let ev_spans = vec![EvidenceSpan {
+            citation: "[crates/a/src/lib.rs:L1-L5]".into(),
+            text: "pub const LIMIT: usize = 33;".into(),
+        }];
+        let p = build_rewrite_prompt("docs/src/a.md", &sec, &ev_citations, &ev_spans);
+        assert!(p.contains("DOCUMENT: docs/src/a.md"));
+        assert!(p.contains("SECTION LINES: 10-15"));
+        assert!(p.contains("HEADING CONTEXT: ## Overview"));
+        assert!(p.contains("Existing outdated paragraph mentioning 32."));
+        assert!(p.contains("CITATIONS: [crates/a/src/lib.rs:L1-L5]"));
+        assert!(p.contains("pub const LIMIT: usize = 33;"));
+
+        let clean = parse_rewrite_reply("```markdown\nUpdated paragraph mentioning 33.\n```")
+            .expect("parse reply");
+        assert_eq!(clean, "Updated paragraph mentioning 33.");
     }
 }
 

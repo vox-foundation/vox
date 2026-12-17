@@ -2034,6 +2034,70 @@ export function hopperReprioritize(itemId: string, priority: number): Promise<Ho
   return safeInvoke<HopperTaskDto>('hopper_reprioritize', { itemId, priority });
 }
 
+/** The three prediction kinds of the local-first prediction engine (Phase 664). */
+export type PredictKind = 'next_prompt' | 'live_ghost' | 'reply_chips';
+/** Count-only feedback outcomes; no prediction text ever crosses `predictFeedback`. */
+export type PredictOutcome = 'accepted' | 'dismissed';
+
+/** Mirrors Rust `PredictCompleteDto`. `superseded` means a newer request for the same session and kind replaced this one. */
+export interface PredictCompleteDto {
+  status: 'ok' | 'refused' | 'superseded' | 'empty';
+  kind: PredictKind;
+  source?: 'local' | 'cloud' | 'memo';
+  tier?: 'local-live' | 'local-turn-end';
+  latency_ms?: number;
+  /** `next_prompt` and `live_ghost`: the single line. */
+  text?: string;
+  /** `reply_chips`: one to three short replies. */
+  chips?: string[];
+  /** Refusal slug, only with `refused`. */
+  reason?: string;
+}
+
+/** Mirrors Rust `PredictStatusDto`: slugs, counts, rates and milliseconds only; no text and no endpoint URL. */
+export interface PredictStatusDto {
+  tier: 'local-live' | 'local-turn-end' | 'off';
+  tier_reason: string;
+  measurement: { live_p95_ms: number; turn_end_p95_ms: number; n: number; measured_at_unix_ms: number } | null;
+  budgets: { live_p95_ttft_ms: number | null; turn_end_p95_ttft_ms: number | null };
+  benchmark: 'idle' | 'running' | 'backoff';
+  cloud_fallback: boolean;
+  sharing_verdict: 'shared' | 'dedicated';
+  endpoint_source: 'configured' | 'dedicated_default' | 'shared_chat';
+  /** What the recorded results are bound to: the model id the endpoint lists. It reports no revision or digest, so `revision_verified` is false. */
+  model: { served_model: string; verified_by: 'served_model_id'; revision_verified: boolean };
+  kinds: Array<{
+    kind: PredictKind;
+    /** Gate open AND this host's tier serves the kind. Says nothing about quality: read `offline` and `beats_echo`. */
+    enabled: boolean;
+    /** The offline gate alone, before the tier. */
+    gate_open: boolean;
+    /** Always 'record_only': no minimum pass rate gates `enabled`. */
+    quality_floor: 'record_only';
+    refusal: string | null;
+    /** Recorded offline result. `pass_rate` is a record, not a quality guarantee (see the SSOT page). */
+    offline: { n: number; passed: number; pass_rate: number; echo_pass_rate: number; beats_echo: boolean } | null;
+  }>;
+}
+
+/**
+ * Ask for one prediction. A newer call for the same session and kind makes this one resolve
+ * `superseded` (client newest-wins); there is deliberately no cloud argument.
+ */
+export function predictComplete(sessionId: string, kind: PredictKind, draft?: string): Promise<PredictCompleteDto> {
+  return safeInvoke<PredictCompleteDto>('predict_complete', { sessionId, kind, draft });
+}
+
+/** Measured tier, per-kind enablement, recorded offline rates, sharing verdict and endpoint source. */
+export function predictStatus(runBenchmark = false): Promise<PredictStatusDto> {
+  return safeInvoke<PredictStatusDto>('predict_status', { runBenchmark });
+}
+
+/** Count one accepted or dismissed prediction. */
+export function predictFeedback(kind: PredictKind, outcome: PredictOutcome): Promise<void> {
+  return safeInvoke<void>('predict_feedback', { kind, outcome });
+}
+
 /** Edit an orchestrator task's description. */
 export function editOrchestratorTask(taskId: number | string, description: string): Promise<unknown> {
   return safeInvoke('edit_orchestrator_task', { taskId, description });
@@ -2303,6 +2367,114 @@ export function scientiaPublicationStageAdvance<T = unknown>(args: {
 
 export function scientiaV76AuditDiff<T = unknown>(): Promise<T> {
   return safeInvoke<T>('scientia_v76_audit_diff');
+}
+
+export interface LocalMensRunEntry {
+  model_id: string;
+  run_name: string;
+  run_dir?: string | null;
+  readiness: 'ServeablePassed' | 'TrainedUngated' | 'TrainingInProgress' | 'HubPullablePassed' | string;
+  param_count_b?: number | null;
+  max_context: number;
+  intelligence_index?: number | null;
+  hub_repo_id?: string | null;
+}
+
+export interface LocalModelStatusDto {
+  running: boolean;
+  port?: number | null;
+  active_model?: string | null;
+  auto_load?: boolean;
+  keep_alive_policy?: string;
+  mens_runs?: LocalMensRunEntry[];
+}
+
+async function callMcpJson<T>(
+  tool: string,
+  args: Record<string, unknown>,
+  fallbackError: string,
+): Promise<T> {
+  const res = await safeInvoke<{
+    is_error?: boolean;
+    result?: { success?: boolean; data?: T; error?: unknown } | T | string;
+  }>('invoke_mcp_tool', {
+    tool,
+    args,
+    ...(currentPermissionMode !== null ? { permissionMode: currentPermissionMode } : {}),
+  });
+  let parsed = res?.result;
+  if (typeof parsed === 'string') {
+    const rawStr = parsed;
+    if (res?.is_error) throw new Error(rawStr || fallbackError);
+    try {
+      parsed = JSON.parse(rawStr) as typeof parsed;
+    } catch {
+      throw new Error(rawStr || fallbackError);
+    }
+  }
+  const rec = parsed && typeof parsed === 'object' ? (parsed as { success?: boolean; data?: T; error?: unknown }) : null;
+  if (res?.is_error || !rec || rec.success === false || ('error' in rec && rec.error)) {
+    throw new Error(extractDaemonError(rec?.error, fallbackError));
+  }
+  return ('data' in rec ? rec.data : (parsed as T)) as T;
+}
+
+export function localModelStatus(): Promise<LocalModelStatusDto> {
+  return callMcpJson<LocalModelStatusDto>(
+    'vox_local_model_status',
+    {},
+    'Failed to read local model status',
+  );
+}
+
+export function localModelUp(model?: string | null, port?: number | null): Promise<LocalModelStatusDto> {
+  return callMcpJson<LocalModelStatusDto>(
+    'vox_local_model_up',
+    { ...(model ? { model } : {}), ...(port != null ? { port } : {}) },
+    'Failed to start local model runtime',
+  );
+}
+
+export function localModelDown(): Promise<LocalModelStatusDto> {
+  return callMcpJson<LocalModelStatusDto>(
+    'vox_local_model_down',
+    {},
+    'Failed to stop local model runtime',
+  );
+}
+
+export function localModelSwap(
+  model: string,
+  backend: 'auto' | 'mens_serve' | 'ollama' = 'auto',
+): Promise<LocalModelStatusDto> {
+  return callMcpJson<LocalModelStatusDto>(
+    'vox_local_model_swap',
+    { model, backend },
+    'Failed to swap local model runtime',
+  );
+}
+
+export function localModelPull(
+  model: string,
+  opts?: { namespace?: string; requireGates?: boolean },
+): Promise<{ model: string; local_path: string; stdout?: string }> {
+  return callMcpJson<{ model: string; local_path: string; stdout?: string }>(
+    'vox_local_model_pull',
+    {
+      model,
+      ...(opts?.namespace ? { namespace: opts.namespace } : {}),
+      ...(opts?.requireGates !== undefined ? { require_gates: opts.requireGates } : {}),
+    },
+    'Failed to pull local model from Hub',
+  );
+}
+
+export function probeMeshPeer(nodeId?: string): Promise<Record<string, unknown>> {
+  return callMcpJson<Record<string, unknown>>(
+    'vox_mesh_nodes',
+    nodeId ? { node_id: nodeId } : {},
+    'Failed to probe mesh peer',
+  );
 }
 
 export * from './transport/t3Wave3Rpc';

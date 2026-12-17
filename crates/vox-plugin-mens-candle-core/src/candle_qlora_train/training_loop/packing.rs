@@ -325,6 +325,7 @@ mod tests {
                 trunc_offset,
                 sample_weight,
                 token_weights,
+                rejected: None,
             },
             mask_sum,
         }

@@ -27,6 +27,7 @@ pub mod training_loop {
     pub mod encoding;
     pub mod forward;
     pub mod logic;
+    pub mod orpo;
     pub mod telem_helpers;
     pub mod types;
 }

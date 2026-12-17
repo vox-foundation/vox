@@ -23,15 +23,22 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           fetch-depth: 0
 
-      - name: Install Rust toolchain
-        uses: ./.github/actions/setup-rust
+      - uses: ./.github/actions/install-linux-system-deps
 
-      - name: Install system deps
-        run: sudo apt-get update -y && sudo apt-get install -y libdbus-1-dev pkg-config libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
+      - uses: ./.github/actions/setup-rust
 
-      - name: Run OpenWiki subsystem & Golden Drift verification (read-only)
+      - name: Build vox CLI
+        run: cargo build -p vox-cli --locked
+
+      - name: Run OpenWiki subsystem E2E integration (read-only)
         run: cargo test -p vox-doc-pipeline --test openwiki_e2e_integration
+
+      - name: Run OpenWiki Golden Drift benchmark evaluation
+        run: ./target/debug/vox audit docs --eval-golden-drift
+
+      - name: Verify OpenWiki claims & BotMetricsLedger precision (read-only)
+        run: ./target/debug/vox audit docs --verify-llm

@@ -70,3 +70,34 @@ describe('richMockInitScript serialization', () => {
     });
   });
 });
+
+describe('prediction command mocks (Phase 664)', () => {
+  it('returns a well-formed DTO for predict_complete, predict_status and predict_feedback', async () => {
+    await withFakeWindow(async (win) => {
+      new Function(richMockInitScript('chat'))();
+      const call = (cmd: string, args?: unknown) => win.__TAURI_INTERNALS__.invoke(cmd, args);
+      const ghost = await call('predict_complete', { sessionId: 's', kind: 'live_ghost', draft: 'hel' });
+      expect(ghost.status).toBe('ok');
+      expect(ghost.kind).toBe('live_ghost');
+      expect(typeof ghost.text).toBe('string');
+      const chips = await call('predict_complete', { sessionId: 's', kind: 'reply_chips' });
+      expect(chips.status).toBe('ok');
+      expect(chips.chips.length).toBeGreaterThanOrEqual(1);
+      expect(chips.chips.length).toBeLessThanOrEqual(3);
+      const status = await call('predict_status', { runBenchmark: false });
+      expect(['local-live', 'local-turn-end', 'off']).toContain(status.tier);
+      expect(['shared', 'dedicated']).toContain(status.sharing_verdict);
+      expect(['configured', 'dedicated_default', 'shared_chat']).toContain(status.endpoint_source);
+      expect(status.cloud_fallback).toBe(false);
+      expect(status.model).toEqual({ served_model: 'qwen3.5-0.8b', verified_by: 'served_model_id', revision_verified: false });
+      expect(status.kinds.map((k: { kind: string }) => k.kind)).toEqual(['next_prompt', 'live_ghost', 'reply_chips']);
+      for (const k of status.kinds) {
+        expect(k.quality_floor).toBe('record_only');
+        expect(typeof k.gate_open).toBe('boolean');
+        expect(typeof k.offline.beats_echo).toBe('boolean');
+      }
+      expect(JSON.stringify(status)).not.toMatch(/https?:\/\//);
+      expect(await call('predict_feedback', { kind: 'next_prompt', outcome: 'accepted' })).toBeNull();
+    });
+  });
+});

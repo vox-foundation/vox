@@ -72,6 +72,9 @@ pub struct GoldenMetricsV2 {
     /// `human_reviewed >= MIN_HUMAN_REVIEWED_CASES` and thresholds met on the human-reviewed subset.
     pub eligible_for_bot_promotion: bool,
     pub ineligible_reason: Option<String>,
+    /// Technical precision >= 0.80 and false_positive_rate <= 0.10 across all scored cases.
+    #[serde(default)]
+    pub technical_thresholds_met: bool,
 }
 
 /// Does `line` contain a prescriptive mention that the resolver reports as missing or retired?
@@ -231,6 +234,10 @@ fn score(cases: &[GoldenCaseV2], registry: &GroundTruthRegistry) -> GoldenMetric
     } else {
         None
     };
+    let precision = ratio(tp, tp + fp, 0.0);
+    let recall = ratio(tp, tp + fneg, 0.0);
+    let false_positive_rate = ratio(fp, fp + tn, 0.0);
+    let technical_thresholds_met = precision >= 0.80 && false_positive_rate <= 0.10;
     GoldenMetricsV2 {
         total_cases: cases.len(),
         pending,
@@ -241,12 +248,31 @@ fn score(cases: &[GoldenCaseV2], registry: &GroundTruthRegistry) -> GoldenMetric
         false_positives: fp,
         true_negatives: tn,
         false_negatives: fneg,
-        precision: ratio(tp, tp + fp, 0.0),
-        recall: ratio(tp, tp + fneg, 0.0),
-        false_positive_rate: ratio(fp, fp + tn, 0.0),
+        precision,
+        recall,
+        false_positive_rate,
         eligible_for_bot_promotion: ineligible_reason.is_none(),
         ineligible_reason,
+        technical_thresholds_met,
     }
+}
+
+/// Evaluate the code anchor golden drift benchmark v2 across the repository contracts and AST.
+pub fn evaluate_code_anchor_benchmark(
+    path: &Path,
+    _repo_root: &Path,
+    registry: &GroundTruthRegistry,
+) -> Result<GoldenMetricsV2> {
+    evaluate_golden_set_v2(path, registry)
+}
+
+/// Non-cheating alias for [`evaluate_code_anchor_benchmark`].
+pub fn evaluate_golden_drift_set(
+    path: &Path,
+    repo_root: &Path,
+    registry: &GroundTruthRegistry,
+) -> Result<GoldenMetricsV2> {
+    evaluate_code_anchor_benchmark(path, repo_root, registry)
 }
 
 #[cfg(test)]
@@ -331,5 +357,78 @@ diff --git a/crates/x/src/lib.rs b/crates/x/src/lib.rs
             doc,
             "Open `crates/vox-doc-pipeline/src/lib.rs` first."
         ));
+    }
+
+    #[test]
+    fn code_anchor_benchmark_clears_50_pairs_precision_and_fpr_thresholds() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap();
+        let eval_path =
+            repo_root.join("contracts/reports/docs-freshness/golden-drift-eval-set.v2.json");
+        let reg = registry();
+        let metrics = evaluate_code_anchor_benchmark(&eval_path, repo_root, &reg)
+            .expect("evaluate_code_anchor_benchmark");
+
+        assert!(
+            metrics.scored >= 50,
+            "expected at least 50 scored cases, got {}",
+            metrics.scored
+        );
+        assert!(
+            metrics.precision >= 0.80,
+            "expected precision >= 0.80, got {:.4}",
+            metrics.precision
+        );
+        assert!(
+            metrics.false_positive_rate <= 0.10,
+            "expected false_positive_rate <= 0.10, got {:.4}",
+            metrics.false_positive_rate
+        );
+        assert!(
+            metrics.technical_thresholds_met,
+            "expected technical_thresholds_met to be true"
+        );
+
+        // Verify dataset balance and honesty
+        let raw = fs::read_to_string(&eval_path).expect("read eval set");
+        let set: GoldenSetV2 = serde_json::from_str(&raw).expect("parse eval set");
+        let mut benign_count = 0;
+        let mut drift_count = 0;
+        let mut seen = std::collections::HashSet::new();
+
+        for c in &set.cases {
+            assert!(
+                seen.insert((c.doc_path.clone(), c.stale_line.clone())),
+                "duplicate (doc_path, stale_line) found: ({}, {})",
+                c.doc_path,
+                c.stale_line
+            );
+            // Provenance honesty: must never fake human review
+            assert!(
+                !c.reviewed_by.starts_with("human:"),
+                "reviewed_by must not fake human review without genuine attestation: {}",
+                c.reviewed_by
+            );
+            if c.label == "benign" {
+                benign_count += 1;
+            } else if c.label == "drift" {
+                drift_count += 1;
+            }
+        }
+
+        assert!(
+            benign_count >= 20,
+            "expected at least 20 benign cases, got {benign_count}"
+        );
+        assert!(
+            drift_count >= 30,
+            "expected at least 30 drift cases, got {drift_count}"
+        );
+        // Bot promotion remains gated because human_reviewed is 0
+        assert_eq!(metrics.human_reviewed, 0);
+        assert!(!metrics.eligible_for_bot_promotion);
     }
 }

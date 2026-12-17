@@ -689,6 +689,31 @@ describe('countCompletedTurns', () => {
     ).toBe(2);
     expect(countCompletedTurns([])).toBe(0);
   });
+
+  it('binds postureAudit.classified_spoke and live routed model instead of hardcoded Qwen3-8B', () => {
+    render(
+      <LanguageProvider>
+        <ChatExecutionRail
+          tasks={[]}
+          kpis={sampleKpis}
+          routing={{
+            model: 'mens/vox-arch-9b',
+            state: 'local',
+            alternatives: [],
+            isAuto: false,
+            isFallback: false,
+          }}
+          postureAudit={{
+            classified_spoke: 'rust_workspace',
+            requested_posture: 'balanced',
+            resolved_posture: 'balanced',
+          } as any}
+        />
+      </LanguageProvider>,
+    );
+    expect(screen.getByText('rust_workspace · mens/vox-arch-9b')).toBeInTheDocument();
+    expect(screen.queryByText(/Qwen3-8B/)).toBeNull();
+  });
 });
 
 

@@ -80,19 +80,42 @@ pub fn extract_go_in_module(content: &str, module_id: &str) -> ExtractedGraph {
     let mut pkg_node_id: Option<String> = None;
     let mut fn_names = HashSet::new();
 
-    for raw_line in content.lines() {
+    let lines: Vec<&str> = content.lines().collect();
+    let mut current_doc = Vec::new();
+
+    for (line_idx, raw_line) in lines.iter().enumerate() {
+        let line_no = line_idx + 1;
         let line = raw_line.trim();
+
+        if line.starts_with("//") {
+            let doc_text = line.trim_start_matches("//").trim();
+            if !doc_text.is_empty() {
+                current_doc.push(doc_text.to_string());
+            }
+            continue;
+        }
+
         if let Some(rest) = line.strip_prefix("package ") {
             let pkg = sanitize_ident_prefix(rest.trim());
             if !pkg.is_empty() && pkg_node_id.is_none() {
                 let id = ids.alloc(qualify_in(module_id, &[], pkg));
                 pkg_node_id = Some(id.clone());
+                let doc_summary = if current_doc.is_empty() {
+                    None
+                } else {
+                    Some(current_doc.join(" "))
+                };
                 nodes.push(ExtractedNode {
                     id,
                     label: pkg.to_string(),
                     kind: "go-package".to_string(),
+                    start_line: Some(line_no),
+                    end_line: Some(line_no),
+                    signature: Some(line.to_string()),
+                    doc_summary,
                 });
             }
+            current_doc.clear();
             continue;
         }
         if let Some(rest) = line.strip_prefix("type ") {
@@ -115,16 +138,76 @@ pub fn extract_go_in_module(content: &str, module_id: &str) -> ExtractedGraph {
                         kind: "defines".to_string(),
                     });
                 }
+                let mut end_line = line_no;
+                if line.contains('{') {
+                    let mut depth = 0i32;
+                    let mut opened = false;
+                    for (j, l) in lines.iter().enumerate().skip(line_idx) {
+                        for ch in l.chars() {
+                            if ch == '{' {
+                                depth += 1;
+                                opened = true;
+                            } else if ch == '}' {
+                                depth -= 1;
+                            }
+                        }
+                        end_line = j + 1;
+                        if opened && depth <= 0 {
+                            break;
+                        }
+                    }
+                }
+                let sig = line.split('{').next().unwrap_or(line).trim();
+                let doc_summary = if current_doc.is_empty() {
+                    None
+                } else {
+                    Some(current_doc.join(" "))
+                };
                 nodes.push(ExtractedNode {
                     id,
                     label: name.to_string(),
                     kind: kind.to_string(),
+                    start_line: Some(line_no),
+                    end_line: Some(end_line),
+                    signature: if sig.is_empty() {
+                        None
+                    } else {
+                        Some(sig.to_string())
+                    },
+                    doc_summary,
                 });
             }
+            current_doc.clear();
             continue;
         }
         if let Some(rest) = line.strip_prefix("func ") {
             let trimmed = rest.trim_start();
+            let mut end_line = line_no;
+            if line.contains('{') {
+                let mut depth = 0i32;
+                let mut opened = false;
+                for (j, l) in lines.iter().enumerate().skip(line_idx) {
+                    for ch in l.chars() {
+                        if ch == '{' {
+                            depth += 1;
+                            opened = true;
+                        } else if ch == '}' {
+                            depth -= 1;
+                        }
+                    }
+                    end_line = j + 1;
+                    if opened && depth <= 0 {
+                        break;
+                    }
+                }
+            }
+            let sig = line.split('{').next().unwrap_or(line).trim();
+            let doc_summary = if current_doc.is_empty() {
+                None
+            } else {
+                Some(current_doc.join(" "))
+            };
+
             if trimmed.starts_with('(') {
                 if let Some(close) = trimmed.find(')') {
                     let recv_raw = trimmed[1..close].trim();
@@ -147,6 +230,14 @@ pub fn extract_go_in_module(content: &str, module_id: &str) -> ExtractedGraph {
                             id,
                             label: name.to_string(),
                             kind: "method".to_string(),
+                            start_line: Some(line_no),
+                            end_line: Some(end_line),
+                            signature: if sig.is_empty() {
+                                None
+                            } else {
+                                Some(sig.to_string())
+                            },
+                            doc_summary,
                         });
                     }
                 }
@@ -167,9 +258,23 @@ pub fn extract_go_in_module(content: &str, module_id: &str) -> ExtractedGraph {
                         id,
                         label: name.to_string(),
                         kind: "fn".to_string(),
+                        start_line: Some(line_no),
+                        end_line: Some(end_line),
+                        signature: if sig.is_empty() {
+                            None
+                        } else {
+                            Some(sig.to_string())
+                        },
+                        doc_summary,
                     });
                 }
             }
+            current_doc.clear();
+            continue;
+        }
+
+        if !line.is_empty() && !line.starts_with("//") {
+            current_doc.clear();
         }
     }
 
@@ -187,7 +292,10 @@ pub fn extract_sql_in_module(content: &str, module_id: &str) -> ExtractedGraph {
     let mut seen_tables = HashSet::new();
     let mut current_table: Option<String> = None;
 
-    for raw_line in content.lines() {
+    let lines: Vec<&str> = content.lines().collect();
+
+    for (line_idx, raw_line) in lines.iter().enumerate() {
+        let line_no = line_idx + 1;
         let lower = raw_line.to_ascii_lowercase();
         let trimmed_lower = lower.trim();
         if let Some(idx) = trimmed_lower.find("create table") {
@@ -206,10 +314,22 @@ pub fn extract_sql_in_module(content: &str, module_id: &str) -> ExtractedGraph {
                 let tbl_id = format!("sql:{tbl}");
                 current_table = Some(tbl_id.clone());
                 if seen_tables.insert(tbl_id.clone()) {
+                    let mut end_line = line_no;
+                    for (j, l) in lines.iter().enumerate().skip(line_idx) {
+                        end_line = j + 1;
+                        if l.contains(';') {
+                            break;
+                        }
+                    }
+                    let sig = format!("CREATE TABLE {tbl}");
                     nodes.push(ExtractedNode {
                         id: tbl_id.clone(),
                         label: tbl.to_string(),
                         kind: "sql-table".to_string(),
+                        start_line: Some(line_no),
+                        end_line: Some(end_line),
+                        signature: Some(sig),
+                        doc_summary: Some("SQL table DDL schema".to_string()),
                     });
                 }
                 if !module_id.is_empty() {
@@ -263,7 +383,7 @@ pub fn extract_inline_sql_and_endpoints(content: &str, module_id: &str) -> Extra
         "@app.post(\"",
         "route \"",
     ];
-    for line in content.lines() {
+    for (line_idx, line) in content.lines().enumerate() {
         for marker in route_markers {
             if let Some(pos) = line.find(marker) {
                 let after = &line[pos + marker.len()..];
@@ -271,10 +391,15 @@ pub fn extract_inline_sql_and_endpoints(content: &str, module_id: &str) -> Extra
                     let route = &after[..end];
                     if route.starts_with('/') && seen_endpoints.insert(route.to_string()) {
                         let ep_id = format!("endpoint:{route}");
+                        let line_no = line_idx + 1;
                         graph.nodes.push(ExtractedNode {
                             id: ep_id.clone(),
                             label: route.to_string(),
                             kind: "endpoint".to_string(),
+                            start_line: Some(line_no),
+                            end_line: Some(line_no),
+                            signature: None,
+                            doc_summary: None,
                         });
                         if !module_id.is_empty() {
                             graph.edges.push(ExtractedEdge {
@@ -329,6 +454,10 @@ pub fn extract_markdown_in_module(content: &str, module_id: &str) -> ExtractedGr
         id: doc_id.clone(),
         label: md_title(content, module_id),
         kind: kind.to_string(),
+        start_line: None,
+        end_line: None,
+        signature: None,
+        doc_summary: None,
     }];
     let mut edges = Vec::new();
     let (_, _, _, decisions) = extract_markdown_citations(content);
@@ -338,6 +467,10 @@ pub fn extract_markdown_in_module(content: &str, module_id: &str) -> ExtractedGr
             id: dec_id.clone(),
             label: d,
             kind: "decision".to_string(),
+            start_line: None,
+            end_line: None,
+            signature: None,
+            doc_summary: None,
         });
         edges.push(ExtractedEdge {
             source: doc_id.clone(),
@@ -359,5 +492,61 @@ pub fn extract_polyglot_in_module(ext: &str, content: &str, module_id: &str) -> 
             nodes: Vec::new(),
             edges: Vec::new(),
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extract_go_and_sql_spans_and_docstrings() {
+        let go_code = r#"package storage
+
+// UserStore manages persistent accounts.
+type UserStore struct {
+    db string
+}
+
+// Save persists the user.
+func (s *UserStore) Save(name string) bool {
+    return true
+}
+
+// HealthCheck checks liveness.
+func HealthCheck() string {
+    return "ok"
+}
+"#;
+        let g = extract_go_in_module(go_code, "storage");
+        let struct_node = g.nodes.iter().find(|n| n.label == "UserStore").unwrap();
+        assert_eq!(struct_node.kind, "struct");
+        assert_eq!(struct_node.start_line, Some(4));
+        assert!(struct_node.end_line.unwrap() >= 6);
+        assert_eq!(
+            struct_node.doc_summary.as_deref(),
+            Some("UserStore manages persistent accounts.")
+        );
+
+        let method_node = g.nodes.iter().find(|n| n.label == "Save").unwrap();
+        assert_eq!(method_node.kind, "method");
+        assert_eq!(method_node.start_line, Some(9));
+        assert_eq!(
+            method_node.doc_summary.as_deref(),
+            Some("Save persists the user.")
+        );
+
+        let sql_code = r#"
+CREATE TABLE orders (
+    id INT PRIMARY KEY,
+    user_id INT REFERENCES users(id)
+);
+"#;
+        let g_sql = extract_sql_in_module(sql_code, "schema.sql");
+        let table_node = g_sql.nodes.iter().find(|n| n.label == "orders").unwrap();
+        assert_eq!(table_node.kind, "sql-table");
+        assert_eq!(table_node.start_line, Some(2));
+        assert!(table_node.end_line.unwrap() >= 4);
+        assert_eq!(table_node.signature.as_deref(), Some("CREATE TABLE orders"));
     }
 }

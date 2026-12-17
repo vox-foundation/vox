@@ -1,3 +1,4 @@
+status: passed
 # Phase 472 Verification
 
 - Observed host status: `nu` is not installed on this macOS test host (`which nu` returned exit 1), exercising the native structured pipeline fallback path directly.

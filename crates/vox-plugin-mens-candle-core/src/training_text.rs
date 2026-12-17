@@ -17,7 +17,11 @@ pub fn chatml_prefix_open_assistant(
 ) -> String {
     let reasoning = qwen_reasoning::has_reasoning_trace(assistant);
     let user = qwen_reasoning::user_for_mode_with_switch(user, reasoning, cfg.user_no_think_switch);
-    let tail = if reasoning { "" } else { QWEN_EMPTY_THINK };
+    let tail = if reasoning || cfg.supervise_empty_think {
+        ""
+    } else {
+        QWEN_EMPTY_THINK
+    };
     format!(
         "{start}{sys}\n{system}{end}\n\
          {start}{usr}\n{user}{end}\n\
@@ -88,8 +92,8 @@ pub fn chatml_turns_prefix_open_assistant(
                 start = cfg.im_start,
                 role = cfg.role_assistant
             ));
-            // Empty think block is prompt, not loss. Reasoning traces are not.
-            if !qwen_reasoning::has_reasoning_trace(&turn.content) {
+            // Empty think block is prompt, not loss, unless `supervise_empty_think` is enabled.
+            if !cfg.supervise_empty_think && !qwen_reasoning::has_reasoning_trace(&turn.content) {
                 out.push_str(QWEN_EMPTY_THINK);
             }
             break;
@@ -403,5 +407,30 @@ mod tests {
         let full_turns = chatml_turns_text(&turns, &cfg);
         assert!(!full_turns.contains("/no_think"));
         assert!(full_turns.contains(QWEN_EMPTY_THINK));
+    }
+
+    #[test]
+    fn supervise_empty_think_keeps_empty_think_in_loss_span() {
+        let cfg = ChatmlConfig {
+            user_no_think_switch: false,
+            supervise_empty_think: true,
+            ..Default::default()
+        };
+        let full = chatml_supervised_text("S", "U", "code", &cfg);
+        let prefix = chatml_prefix_open_assistant("S", "U", "code", &cfg);
+        assert!(full.starts_with(&prefix));
+        assert!(!prefix.contains("/no_think"));
+        assert!(prefix.ends_with("<|im_start|>assistant\n"));
+        assert_eq!(
+            &full[prefix.len()..],
+            format!("{QWEN_EMPTY_THINK}code{}", cfg.im_end)
+        );
+
+        let turns = vec![turn("user", "U"), turn("assistant", "code")];
+        let full_turns = chatml_turns_text(&turns, &cfg);
+        let turns_prefix = chatml_turns_prefix_open_assistant(&turns, &cfg);
+        assert!(full_turns.starts_with(&turns_prefix));
+        assert!(turns_prefix.ends_with("<|im_start|>assistant\n"));
+        assert!(full_turns[turns_prefix.len()..].starts_with(QWEN_EMPTY_THINK));
     }
 }

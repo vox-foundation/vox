@@ -32,7 +32,7 @@ pub fn chatml_prefix_open_assistant(
         reasoning,
         cfg.user_no_think_switch,
     );
-    let tail = if reasoning {
+    let tail = if reasoning || cfg.supervise_empty_think {
         ""
     } else {
         vox_eval::qwen_reasoning::QWEN_EMPTY_THINK
@@ -85,7 +85,9 @@ pub fn chatml_turns_prefix_open_assistant(
                 start = cfg.im_start,
                 role = cfg.role_assistant
             ));
-            if !vox_eval::qwen_reasoning::has_reasoning_trace(&turn.content) {
+            if !cfg.supervise_empty_think
+                && !vox_eval::qwen_reasoning::has_reasoning_trace(&turn.content)
+            {
                 out.push_str(vox_eval::qwen_reasoning::QWEN_EMPTY_THINK);
             }
             break;
@@ -152,6 +154,29 @@ fn fuse_turns(
         }
     }
     out
+}
+
+/// Lightweight HF BPE token counter exposed to downstream corpus builders without leaking `tokenizers` deps.
+#[cfg(feature = "mens-candle-qlora")]
+pub struct HfTokenCounter {
+    tokenizer: tokenizers::Tokenizer,
+}
+
+#[cfg(feature = "mens-candle-qlora")]
+impl HfTokenCounter {
+    pub fn from_file(path: &std::path::Path) -> anyhow::Result<Self> {
+        let tokenizer = tokenizers::Tokenizer::from_file(path)
+            .map_err(|e| anyhow::anyhow!("loading tokenizer {}: {e}", path.display()))?;
+        Ok(Self { tokenizer })
+    }
+
+    pub fn count(&self, text: &str) -> anyhow::Result<usize> {
+        let enc = self
+            .tokenizer
+            .encode(text, true)
+            .map_err(|e| anyhow::anyhow!("tokenizer encode: {e}"))?;
+        Ok(enc.get_ids().len())
+    }
 }
 
 /// Tokenize ChatML SFT with HF tokenizer: prompt tokens masked with `-100`, assistant + EOS supervised.
@@ -278,5 +303,27 @@ mod tests {
         assert!(!prefix.contains("/no_think"));
         assert!(prefix.ends_with("<|im_start|>assistant\n"));
         assert!(full.contains("<think>\nplan\n</think>"));
+    }
+
+    #[test]
+    fn supervise_empty_think_keeps_empty_think_in_loss_span() {
+        let cfg = crate::mens::tensor::training_config::ChatmlConfig {
+            user_no_think_switch: false,
+            supervise_empty_think: true,
+            ..Default::default()
+        };
+        let full = chatml_supervised_text("S", "U", "code", &cfg);
+        let prefix = chatml_prefix_open_assistant("S", "U", "code", &cfg);
+        assert!(full.starts_with(&prefix));
+        assert!(!prefix.contains("/no_think"));
+        assert!(prefix.ends_with("<|im_start|>assistant\n"));
+        assert_eq!(
+            &full[prefix.len()..],
+            format!(
+                "{}code{}",
+                vox_eval::qwen_reasoning::QWEN_EMPTY_THINK,
+                cfg.im_end
+            )
+        );
     }
 }

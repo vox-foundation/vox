@@ -213,10 +213,75 @@ pub fn hash_anchor(repo_root: &Path, target: &str) -> Result<String, String> {
             || file_rel.starts_with("TURSO_")
             || file_rel.starts_with("vox ")
             || file_rel == "vox"
-            || file_rel.starts_with("cargo run -p vox")
-            || target.contains("::"))
+            || file_rel.starts_with("cargo run -p vox"))
     {
         return Ok(hash_normalized_code(target.trim()));
+    }
+
+    // If target contains `::` and no `#`, attempt to resolve as a Rust symbol in a workspace crate
+    if symbol_opt.is_none() && target.contains("::") {
+        let clean = target.trim();
+        let parts: Vec<&str> = clean.split("::").collect();
+        let root_mod = parts[0];
+        let as_crate = root_mod.replace('_', "-");
+        let crate_dir = repo_root.join("crates").join(&as_crate);
+        if crate_dir.is_dir() {
+            let src_dir = crate_dir.join("src");
+            if src_dir.is_dir() {
+                let symbol_name = parts.last().copied().unwrap_or(clean);
+                // Look for candidate source files in crate/src
+                let mut candidate_files = Vec::new();
+                if src_dir.join("lib.rs").is_file() {
+                    candidate_files.push(src_dir.join("lib.rs"));
+                }
+                if src_dir.join("main.rs").is_file() {
+                    candidate_files.push(src_dir.join("main.rs"));
+                }
+                // Check if intermediate module segment matches a file or folder
+                if parts.len() > 2 {
+                    let submod = parts[1];
+                    let direct_file = src_dir.join(format!("{submod}.rs"));
+                    if direct_file.is_file() {
+                        candidate_files.insert(0, direct_file);
+                    }
+                    let submod_dir_file = src_dir.join(submod).join("mod.rs");
+                    if submod_dir_file.is_file() {
+                        candidate_files.insert(0, submod_dir_file);
+                    }
+                }
+                // Also scan any .rs files in src_dir (non-recursive first, then walkdir if needed)
+                for entry in walkdir::WalkDir::new(&src_dir)
+                    .max_depth(4)
+                    .into_iter()
+                    .flatten()
+                {
+                    let p = entry.path();
+                    if p.is_file()
+                        && p.extension().is_some_and(|e| e == "rs")
+                        && !candidate_files.contains(&p.to_path_buf())
+                    {
+                        candidate_files.push(p.to_path_buf());
+                    }
+                }
+                for fpath in candidate_files {
+                    if let Ok(content) = fs::read_to_string(&fpath) {
+                        if let Some((_, _, slice_text)) =
+                            vox_graph_reader::ast::find_symbol_span_in_file(
+                                &fpath,
+                                &content,
+                                symbol_name,
+                            )
+                        {
+                            return Ok(hash_normalized_code(&slice_text));
+                        }
+                        if let Some(span) = extract_symbol_span(&content, symbol_name) {
+                            return Ok(hash_normalized_code(span));
+                        }
+                    }
+                }
+            }
+        }
+        return Ok(hash_normalized_code(clean));
     }
 
     let resolved_file_rel = if !repo_root.join(file_rel).exists() {
@@ -356,5 +421,34 @@ mod tests {
         assert!(span.contains("pub fn my_target_fn"));
         assert!(span.contains("a + 1"));
         assert!(!span.contains("Another"));
+    }
+
+    #[test]
+    fn test_hash_anchor_on_rust_symbol_changes_when_function_body_changes() {
+        let temp_dir = std::env::temp_dir().join(format!("vox-hasher-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&temp_dir);
+        let crate_src = temp_dir.join("crates/vox-demo-test/src");
+        fs::create_dir_all(&crate_src).unwrap();
+        fs::write(
+            temp_dir.join("crates/vox-demo-test/Cargo.toml"),
+            "[package]\nname = \"vox-demo-test\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+
+        let v1 = "pub fn compute_sum(a: i32, b: i32) -> i32 {\n    a + b\n}\n";
+        let v2 = "pub fn compute_sum(a: i32, b: i32) -> i32 {\n    a + b + 1\n}\n";
+
+        fs::write(crate_src.join("lib.rs"), v1).unwrap();
+        let h1 = hash_anchor(&temp_dir, "vox_demo_test::compute_sum").expect("hash v1");
+
+        fs::write(crate_src.join("lib.rs"), v2).unwrap();
+        let h2 = hash_anchor(&temp_dir, "vox_demo_test::compute_sum").expect("hash v2");
+
+        assert_ne!(
+            h1, h2,
+            "body modification must produce different anchor hash"
+        );
+
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 }

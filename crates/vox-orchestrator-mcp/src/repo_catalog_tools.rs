@@ -282,9 +282,19 @@ pub async fn repo_catalog_refresh(state: &ServerState, args: serde_json::Value) 
                 }
             };
         }
-        "wiki_init" | "wiki_build" | "wiki_status" | "wiki_diff" | "wiki_sync"
-        | "wiki_heal_tier1" | "wiki_heal_list" | "wiki_heal_propose" | "wiki_heal_apply"
-        | "wiki_heal_reject" | "wiki_heal_demote" => {
+        "wiki_init"
+        | "wiki_build"
+        | "wiki_status"
+        | "wiki_diff"
+        | "wiki_sync"
+        | "wiki_heal_tier1"
+        | "wiki_heal_list"
+        | "wiki_heal_propose"
+        | "wiki_heal_scan"
+        | "wiki_heal_apply"
+        | "wiki_heal_reject"
+        | "wiki_heal_demote"
+        | "wiki_staleness_queue" => {
             let target_root = args
                 .get("path")
                 .and_then(|v| v.as_str())
@@ -571,6 +581,7 @@ fn execute_openwiki_mcp_action(
     Ok(summary)
 }
 
+#[allow(dead_code)]
 fn demote_doc_frontmatter_to_legacy(
     target_root: &std::path::Path,
     doc_rel_path: &str,
@@ -607,6 +618,20 @@ fn demote_doc_frontmatter_to_legacy(
     std::fs::write(&full, updated)
         .map_err(|e| format!("failed to write {}: {e}", full.display()))?;
     Ok(())
+}
+
+struct DummyOfflineRewriter;
+
+impl vox_doc_pipeline::pipeline::openwiki_heal::SectionProseRewriter for DummyOfflineRewriter {
+    fn rewrite_section(
+        &self,
+        _doc_rel_path: &str,
+        section: &vox_doc_pipeline::pipeline::openwiki_heal::ProseSectionSlice,
+        _evidence_citations: &[String],
+        _evidence_spans: &[vox_doc_pipeline::claims::llm_verifier::EvidenceSpan],
+    ) -> Option<String> {
+        Some(section.prose_text.clone())
+    }
 }
 
 async fn execute_openwiki_heal_mcp_action(
@@ -687,6 +712,111 @@ async fn execute_openwiki_heal_mcp_action(
                 })
                 .unwrap_or_default();
 
+            // Run four gates
+            let full_doc = target_root.join(&doc_path);
+            let orig_md = std::fs::read_to_string(&full_doc)
+                .map_err(|e| format!("failed to read doc {}: {e}", full_doc.display()))?;
+
+            let section_target = if let Some(sec_val) = args.get("section_target") {
+                let start = sec_val
+                    .get("line_start")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0) as usize;
+                let end = sec_val
+                    .get("line_end")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0) as usize;
+                let repl = sec_val
+                    .get("replacement_prose")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                if start > 0 && end >= start {
+                    Some(vox_search::promotion::SectionRewriteTarget {
+                        line_start: start,
+                        line_end: end,
+                        replacement_prose: repl,
+                    })
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+
+            let patched_md = if let Some(ref sec) = section_target {
+                let orig_lines: Vec<&str> = orig_md.lines().collect();
+                let prefix = if sec.line_start <= 1 {
+                    &[]
+                } else {
+                    &orig_lines[..sec.line_start - 1]
+                };
+                let suffix_start = sec.line_end.min(orig_lines.len());
+                let suffix = &orig_lines[suffix_start..];
+                let mut p = prefix.join("\n");
+                if !p.is_empty() {
+                    p.push('\n');
+                }
+                p.push_str(sec.replacement_prose.trim());
+                p.push('\n');
+                p.push_str(&suffix.join("\n"));
+                if orig_md.ends_with('\n') && !p.ends_with('\n') {
+                    p.push('\n');
+                }
+                p
+            } else if let Some(ref new_sum) = summary_claim_rewrite {
+                let mut lines = Vec::new();
+                let mut in_sum = false;
+                for l in orig_md.lines() {
+                    if l.trim() == "<!-- kb:summary -->" {
+                        lines.push(l.to_string());
+                        lines.push(new_sum.clone());
+                        in_sum = true;
+                    } else if l.trim() == "<!-- /kb:summary -->" {
+                        lines.push(l.to_string());
+                        in_sum = false;
+                    } else if !in_sum {
+                        lines.push(l.to_string());
+                    }
+                }
+                let mut p = lines.join("\n");
+                if orig_md.ends_with('\n') && !p.ends_with('\n') {
+                    p.push('\n');
+                }
+                p
+            } else {
+                let mut p = orig_md.clone();
+                if !p.ends_with('\n') {
+                    p.push('\n');
+                }
+                if let Some(ref note) = prose_note {
+                    p.push_str(&format!(
+                        "\n- Grounded heal note: {} ({})\n",
+                        note.trim(),
+                        evidence_citations.join(" ")
+                    ));
+                }
+                p
+            };
+
+            let gate_rep =
+                vox_doc_pipeline::pipeline::openwiki_heal::verify_tier2_candidate_four_gates(
+                    target_root,
+                    &doc_path,
+                    &orig_md,
+                    &patched_md,
+                    &evidence_citations,
+                );
+
+            let four_gate_verdict = vox_search::promotion::ExternalFourGateVerdict {
+                passed: gate_rep.passed,
+                rewrite_guard_passed: gate_rep.rewrite_guard_passed,
+                doc_lint_passed: gate_rep.doc_lint_passed,
+                diagram_check_passed: gate_rep.diagram_check_passed,
+                doctest_passed: gate_rep.doctest_passed,
+                diagnostics: gate_rep.diagnostics,
+            };
+
             let outcome = vox_search::promotion::stage_verified_prose_heal_proposal(
                 db,
                 target_root,
@@ -703,11 +833,109 @@ async fn execute_openwiki_heal_mcp_action(
                     },
                     has_mechanical_anchors: true,
                     llm_config: None,
+                    section_target,
+                    four_gate_verdict: Some(four_gate_verdict),
+                    require_four_gates: true,
                 },
             )
             .await
             .map_err(|e| format!("{e:#}"))?;
             Ok(serde_json::to_value(outcome).unwrap_or_default())
+        }
+        "wiki_heal_scan" => {
+            let db = state
+                .db
+                .as_ref()
+                .ok_or_else(|| "VoxDb is not attached to MCP server state".to_string())?;
+            let repo = vox_repository::discover_repository_or_fallback(target_root);
+            let repository_id = repo.repository_id;
+
+            let cache_path =
+                target_root.join("contracts/reports/docs-freshness/llm-verify-cache.v1.json");
+            let mut staged_count = 0usize;
+
+            if let Ok(raw_cache) = std::fs::read_to_string(&cache_path)
+                && let Ok(cache) = serde_json::from_str::<
+                    vox_doc_pipeline::claims::llm_verifier::LlmVerifyCache,
+                >(&raw_cache)
+            {
+                let rewriter = DummyOfflineRewriter;
+                for verdict in cache.entries.values() {
+                    if verdict.verdict
+                        == vox_doc_pipeline::claims::llm_verifier::ClaimVerdictKind::Drifted
+                        && !verdict.evidence_citations.is_empty()
+                    {
+                        if let Ok(cand) = vox_doc_pipeline::pipeline::openwiki_heal::synthesize_section_scoped_prose_heal(
+                            target_root,
+                            &verdict.doc_path,
+                            verdict.line,
+                            &verdict.evidence_citations,
+                            &[],
+                            &rewriter,
+                            None,
+                        ) {
+                            let prop_id = format!("heal:{}:{}", repository_id, cand.doc_path.replace('/', "-"));
+                            let gate_rep = vox_doc_pipeline::pipeline::openwiki_heal::verify_tier2_candidate_four_gates(
+                                target_root,
+                                &cand.doc_path,
+                                &std::fs::read_to_string(target_root.join(&cand.doc_path)).unwrap_or_default(),
+                                &cand.patched_markdown,
+                                &verdict.evidence_citations,
+                            );
+                            let verdict_fg = vox_search::promotion::ExternalFourGateVerdict {
+                                passed: gate_rep.passed,
+                                rewrite_guard_passed: gate_rep.rewrite_guard_passed,
+                                doc_lint_passed: gate_rep.doc_lint_passed,
+                                diagram_check_passed: gate_rep.diagram_check_passed,
+                                doctest_passed: gate_rep.doctest_passed,
+                                diagnostics: gate_rep.diagnostics,
+                            };
+                            let input = vox_search::promotion::StageHealProposalInput {
+                                proposal_id: prop_id,
+                                repository_id: repository_id.clone(),
+                                doc_path: cand.doc_path.clone(),
+                                summary_claim_rewrite: None,
+                                prose_note: Some(cand.summary),
+                                evidence_citations: verdict.evidence_citations.clone(),
+                                mechanical_input: vox_search::kb_staleness::MechanicalEvidenceInput {
+                                    doc_path: cand.doc_path,
+                                    ..Default::default()
+                                },
+                                has_mechanical_anchors: true,
+                                llm_config: None,
+                                section_target: None,
+                                four_gate_verdict: Some(verdict_fg),
+                                require_four_gates: true,
+                            };
+                            if vox_search::promotion::stage_verified_prose_heal_proposal(db, target_root, input).await.is_ok() {
+                                staged_count += 1;
+                            }
+                        }
+                    }
+                }
+            }
+
+            Ok(serde_json::json!({
+                "action": action,
+                "scanned": true,
+                "proposals_staged": staged_count,
+            }))
+        }
+        "wiki_staleness_queue" => {
+            let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
+            let queue = vox_search::kb_staleness::collect_repo_staleness_queue(
+                target_root,
+                &today,
+                &std::collections::BTreeMap::new(),
+                100,
+                100_000,
+            );
+            Ok(serde_json::json!({
+                "action": action,
+                "today": today,
+                "count": queue.len(),
+                "queue": queue,
+            }))
         }
         "wiki_heal_apply" => {
             let db = state
@@ -774,34 +1002,95 @@ async fn execute_openwiki_heal_mcp_action(
                 .db
                 .as_ref()
                 .ok_or_else(|| "VoxDb is not attached to MCP server state".to_string())?;
-            let id = args
-                .get("proposal_id")
-                .and_then(|v| v.as_str())
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .ok_or_else(|| "Missing `proposal_id` for `wiki_heal_demote`".to_string())?;
-            let row = db
-                .kb_heal_proposal_get(id)
-                .await
-                .map_err(|e| format!("kb_heal_proposal_get failed: {e}"))?
-                .ok_or_else(|| format!("Heal proposal `{id}` not found"))?;
-            demote_doc_frontmatter_to_legacy(target_root, &row.doc_path)?;
             let reviewer = args
                 .get("reviewed_by")
                 .and_then(|v| v.as_str())
                 .unwrap_or("mcp-operator");
             let note = args.get("review_note").and_then(|v| v.as_str());
-            let updated = db
-                .kb_heal_proposal_update_status(id, "demoted_to_legacy", Some(reviewer), note)
-                .await
-                .map_err(|e| format!("kb_heal_proposal_update_status failed: {e}"))?;
-            Ok(serde_json::json!({
-                "action": action,
-                "proposal_id": id,
-                "doc_path": row.doc_path,
-                "status": "demoted_to_legacy",
-                "updated": updated,
-            }))
+            let superseded_by = args.get("superseded_by").and_then(|v| v.as_str());
+
+            if let Some(id) = args
+                .get("proposal_id")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                let row = db
+                    .kb_heal_proposal_get(id)
+                    .await
+                    .map_err(|e| format!("kb_heal_proposal_get failed: {e}"))?
+                    .ok_or_else(|| format!("Heal proposal `{id}` not found"))?;
+                vox_search::kb_staleness::demote_docs_batch(
+                    target_root,
+                    std::slice::from_ref(&row.doc_path),
+                    superseded_by,
+                )
+                .map_err(|e| format!("demote_docs_batch failed: {e}"))?;
+                let updated = db
+                    .kb_heal_proposal_update_status(id, "demoted_to_legacy", Some(reviewer), note)
+                    .await
+                    .map_err(|e| format!("kb_heal_proposal_update_status failed: {e}"))?;
+                let _ = crate::kb_tools::library::ensure_kb_indexed_for_repo(db, target_root).await;
+                Ok(serde_json::json!({
+                    "action": action,
+                    "proposal_id": id,
+                    "doc_path": row.doc_path,
+                    "status": "demoted_to_legacy",
+                    "updated": updated,
+                }))
+            } else if let Some(doc_path) = args
+                .get("doc_path")
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                let demoted = vox_search::kb_staleness::demote_docs_batch(
+                    target_root,
+                    &[doc_path.to_string()],
+                    superseded_by,
+                )
+                .map_err(|e| format!("demote_docs_batch failed: {e}"))?;
+                let _ = crate::kb_tools::library::ensure_kb_indexed_for_repo(db, target_root).await;
+                Ok(serde_json::json!({
+                    "action": action,
+                    "doc_path": doc_path,
+                    "demoted": demoted,
+                    "status": "demoted_to_legacy",
+                }))
+            } else if let Some(doc_paths) = args
+                .get("doc_paths")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|x| {
+                            x.as_str()
+                                .map(str::trim)
+                                .filter(|s| !s.is_empty())
+                                .map(str::to_string)
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .filter(|v| !v.is_empty())
+            {
+                let demoted = vox_search::kb_staleness::demote_docs_batch(
+                    target_root,
+                    &doc_paths,
+                    superseded_by,
+                )
+                .map_err(|e| format!("demote_docs_batch failed: {e}"))?;
+                let _ = crate::kb_tools::library::ensure_kb_indexed_for_repo(db, target_root).await;
+                Ok(serde_json::json!({
+                    "action": action,
+                    "doc_paths": doc_paths,
+                    "demoted": demoted,
+                    "status": "demoted_to_legacy",
+                }))
+            } else {
+                Err(
+                    "Missing `proposal_id`, `doc_path`, or `doc_paths` for `wiki_heal_demote`"
+                        .to_string(),
+                )
+            }
         }
         other => Err(format!("Unsupported OpenWiki action `{other}`")),
     }
@@ -848,6 +1137,60 @@ mod tests {
         let st: serde_json::Value = serde_json::from_str(&st_str).unwrap();
         assert_eq!(st["success"], true, "{st}");
         assert_eq!(st["data"]["stale_pages"], serde_json::json!([]));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn mcp_wiki_staleness_queue_and_direct_demote_tests() {
+        let (gs, _db) = crate::gui_ops::test_support::gateway_with_memory_db().await;
+        let state = gs.server_state();
+        let dir = std::env::temp_dir().join(format!("vox-mcp-stale-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let docs = dir.join("docs/src");
+        std::fs::create_dir_all(&docs).unwrap();
+        std::fs::write(
+            dir.join("Cargo.toml"),
+            "[package]\nname = \"mcp-stale\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+
+        // Overdue doc
+        std::fs::write(
+            docs.join("overdue.md"),
+            "---\ntitle: Overdue\nstatus: \"current\"\nreview_by: \"2026-01-01\"\n---\n# Overdue\nText\n",
+        )
+        .unwrap();
+
+        let queue_str = repo_catalog_refresh(
+            state,
+            serde_json::json!({
+                "action": "wiki_staleness_queue",
+                "path": dir.display().to_string(),
+            }),
+        )
+        .await;
+        let q: serde_json::Value = serde_json::from_str(&queue_str).unwrap();
+        assert_eq!(q["success"], true, "{q}");
+        assert!(q["data"]["count"].as_u64().unwrap_or(0) >= 1);
+
+        let demote_str = repo_catalog_refresh(
+            state,
+            serde_json::json!({
+                "action": "wiki_heal_demote",
+                "path": dir.display().to_string(),
+                "doc_path": "docs/src/overdue.md",
+                "superseded_by": "docs/src/new_ssot.md",
+            }),
+        )
+        .await;
+        let d: serde_json::Value = serde_json::from_str(&demote_str).unwrap();
+        assert_eq!(d["success"], true, "{d}");
+        assert_eq!(d["data"]["status"], "demoted_to_legacy");
+
+        let content = std::fs::read_to_string(docs.join("overdue.md")).unwrap();
+        assert!(content.contains("status: \"legacy\""));
+        assert!(content.contains("superseded_by: \"docs/src/new_ssot.md\""));
 
         let _ = std::fs::remove_dir_all(&dir);
     }

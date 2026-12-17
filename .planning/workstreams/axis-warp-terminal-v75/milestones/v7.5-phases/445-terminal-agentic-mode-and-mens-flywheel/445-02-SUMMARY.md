@@ -150,7 +150,7 @@ Shared-worktree parallel execution rule enforced: no git index/commit operations
 
 ## Verification Proof
 
-All test suites executed natively against `/Users/brbrainerd/dev/vox/target/ws-axis-warp-terminal-v75`:
+All test suites executed natively against `target/ws-axis-warp-terminal-v75`:
 
 1. `cargo test -p vox-orchestrator-mcp pending_approvals`
    - `pending_approvals::tests` (`3 passed; 0 failed`) + `daemon_extra_tests::daemon_list_and_resolve_pending_approvals_via_extra_dispatch` (`1 passed; 0 failed`)

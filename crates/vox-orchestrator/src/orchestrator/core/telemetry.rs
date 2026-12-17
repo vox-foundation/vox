@@ -235,7 +235,7 @@ impl crate::orchestrator::Orchestrator {
                     })
                     .unwrap_or_default()
             };
-            let privacy_local_only = crate::route_policy::inference_privacy_local_only_from_env();
+            let privacy_mode = crate::route_policy::inference_privacy_mode();
             let telemetry_cfg = vox_telemetry::TelemetryConfig::from_env();
             let remote_consent_allowed =
                 telemetry_cfg.remote_upload && !vox_telemetry::org_policy_disabled();
@@ -249,7 +249,7 @@ impl crate::orchestrator::Orchestrator {
                     &mut schedule_state,
                     None,
                     now_unix,
-                    privacy_local_only,
+                    privacy_mode,
                     cached_expires_at_ms,
                     &telemetry_cfg,
                     remote_consent_allowed,

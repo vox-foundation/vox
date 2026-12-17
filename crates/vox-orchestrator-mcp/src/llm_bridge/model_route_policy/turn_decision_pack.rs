@@ -188,12 +188,14 @@ pub fn apply_turn_decision_pack_upstream(
 
 /// Gate optional hosted Jev / System One consultation (`DEC-04`).
 ///
-/// Strictly blocked whenever `vox_orchestrator::route_policy::inference_privacy_local_only_from_env()`
-/// is true (`VOX_INFERENCE_PRIVACY=local_only`) or when `pack_feature_enabled` is false.
+/// Strictly blocked whenever `vox_orchestrator::route_policy::inference_privacy_mode()`
+/// is not `InferencePrivacyMode::Any` (`local_only` or `mesh_only`) or when `pack_feature_enabled` is false.
 /// Does not touch `SIZE-02` / `MESH-01` memory selection.
 #[must_use]
 pub fn hosted_jev_consultation_allowed(pack_feature_enabled: bool) -> bool {
-    pack_feature_enabled && !vox_orchestrator::route_policy::inference_privacy_local_only_from_env()
+    pack_feature_enabled
+        && vox_orchestrator::route_policy::inference_privacy_mode()
+            == vox_orchestrator::route_policy::InferencePrivacyMode::Any
 }
 
 /// Enforce the `DEC-04` invariant that Jev / System One decision-pack traces are
@@ -498,11 +500,16 @@ mod tests {
         // Top 3 predictions (0.95, 0.90, 0.80) have 0 errors -> error rate 0.0 <= 0.05 -> coverage = 3/5 = 0.60.
         assert!((metrics.coverage_at_error - 0.60).abs() < 1e-9);
 
-        // Privacy gate: local_only blocks hosted Jev consultation.
+        // Privacy gate: local_only and mesh_only block hosted Jev consultation.
         vox_orchestrator::route_policy::set_test_privacy_override(Some("local_only"));
         assert!(
             !hosted_jev_consultation_allowed(true),
             "VOX_INFERENCE_PRIVACY=local_only must block hosted Jev consultation"
+        );
+        vox_orchestrator::route_policy::set_test_privacy_override(Some("mesh_only"));
+        assert!(
+            !hosted_jev_consultation_allowed(true),
+            "VOX_INFERENCE_PRIVACY=mesh_only must block hosted Jev consultation"
         );
         vox_orchestrator::route_policy::set_test_privacy_override(Some("any"));
         assert!(hosted_jev_consultation_allowed(true));

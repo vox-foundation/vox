@@ -30,7 +30,7 @@ pub struct GenerateRequest {
     /// P016: Optional JSON schema for post-generation validation (when output_mode is set).
     #[serde(default)]
     pub schema: Option<serde_json::Value>,
-    /// P018: Optional flag to stream the response via SSE.
+    /// Answer as an SSE stream of `text_completion` chunks ending in `data: [DONE]`.
     #[serde(default)]
     pub stream: bool,
     /// Per-request system prompt override. When present and non-empty, this
@@ -148,6 +148,9 @@ pub struct ChatCompletionRequest {
     /// See `GenerateRequest::lane`.
     #[serde(default)]
     pub lane: Option<String>,
+    /// Answer as an SSE stream of `chat.completion.chunk` objects.
+    #[serde(default)]
+    pub stream: bool,
 }
 
 #[cfg(feature = "execution-api")]

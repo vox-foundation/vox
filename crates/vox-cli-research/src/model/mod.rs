@@ -15,6 +15,7 @@ pub mod eval_corpus;
 pub mod eval_diagram;
 pub mod explain;
 pub mod list;
+pub mod local;
 pub mod preferences;
 pub mod pricing;
 pub mod rollup;
@@ -62,6 +63,8 @@ pub enum ModelCmd {
     EvalCompare(Box<eval_compare::EvalCompareArgs>),
     /// Show detailed cost reporting.
     Costs(costs::CostsArgs),
+    /// Manage supervised local MENS / Ollama inference runtime.
+    Local(local::LocalArgs),
     /// Manage and view observed pricing SSOT.
     Pricing(pricing::PricingArgs),
     /// L2 — Build/inspect the classifier prompt for a model id (autonomic system).
@@ -87,6 +90,7 @@ pub async fn run(cmd: ModelCmd) -> anyhow::Result<()> {
         ModelCmd::EvalCorpus(args) => eval_corpus::run(*args).await,
         ModelCmd::EvalCompare(args) => eval_compare::run(*args).await,
         ModelCmd::Costs(args) => costs::run(args).await,
+        ModelCmd::Local(args) => local::run(args).await,
         ModelCmd::Pricing(args) => pricing::run(args).await,
         ModelCmd::Classify(args) => classify::run(args).await,
         ModelCmd::Shadow(args) => shadow::run(args).await,

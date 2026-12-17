@@ -113,7 +113,7 @@ completed: 2026-11-15
    - `./target/debug/vox scientia v76-audit --stage before`: exit `0`, wrote `contracts/reports/scientia-v76-before-baseline.v1.json`.
 5. **CI & Architectural Gates**
    - `./target/debug/vox ci contracts-index`: exit `0` (`contracts-index OK (schema v1, 211 entries)`).
-   - `cargo run -p vox-jsonschema-util --example emit_agent_harness -- --verify`: exit `0` (`Verification passed for /Users/brbrainerd/dev/vox/crates/vox-orchestrator/src/generated/agent_harness.rs.`).
+   - `cargo run -p vox-jsonschema-util --example emit_agent_harness -- --verify`: exit `0` (`Verification passed for crates/vox-orchestrator/src/generated/agent_harness.rs.`).
    - `./target/debug/vox ci data-storage-guard`: exited `1` with `531` pre-existing repo-wide violations (`ignore-tracked-parity`, pre-existing `version-header-parity`, pre-existing `env-parity`); `rg` over full command output confirmed `0` violations for Phase 447 files/checks (`scientia-v76-*`, `research-continuum-events*`, `turso-only-persistence`, `schema-codegen-drift`, `continuum`, `v76`).
    - `cargo run -p vox-arch-check`: exit `0` (zero errors; 12 pre-existing `[warn] LoC delta >15% since last release` notices across workspace crates).
    - Banned hardcoded OS path check (`"/tmp|"/var|"/home` in modified crates): `0` matches.

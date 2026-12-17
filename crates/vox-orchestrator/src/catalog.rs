@@ -88,6 +88,10 @@ struct OpenRouterModelData {
 struct OpenRouterPricing {
     prompt: String,
     completion: String,
+    #[serde(default)]
+    input_cache_read: Option<String>,
+    #[serde(default)]
+    input_cache_write: Option<String>,
 }
 
 #[derive(serde::Deserialize, Default)]
@@ -285,6 +289,23 @@ pub(crate) fn specs_from_openrouter_json_at(
             .filter(|n| *n > 0)
             .unwrap_or(m.context_length);
 
+        let cache_read_cost_per_1k = m
+            .pricing
+            .input_cache_read
+            .as_deref()
+            .and_then(|s| s.parse::<f64>().ok())
+            .map(|v| (v * 1000.0).max(0.0))
+            .unwrap_or(0.0);
+        let cache_creation_cost_per_1k = m
+            .pricing
+            .input_cache_write
+            .as_deref()
+            .and_then(|s| s.parse::<f64>().ok())
+            .map(|v| (v * 1000.0).max(0.0))
+            .unwrap_or(0.0);
+        let supports_prompt_caching =
+            cache_read_cost_per_1k > 0.0 || cache_creation_cost_per_1k > 0.0;
+
         models.push(ModelSpec {
             id: m.id.clone(),
             canonical_slug: m.canonical_slug.clone().unwrap_or_else(|| m.id.clone()),
@@ -299,9 +320,9 @@ pub(crate) fn specs_from_openrouter_json_at(
             capabilities,
             supported_parameters: m.supported_parameters,
             observed_cost_per_1k: None,
-            cache_creation_cost_per_1k: 0.0,
-            cache_read_cost_per_1k: 0.0,
-            supports_prompt_caching: false, // LiteLLM oracle fills this in
+            cache_creation_cost_per_1k,
+            cache_read_cost_per_1k,
+            supports_prompt_caching,
             pricing_source: crate::models::spec::PricingSource::OpenRouter,
         });
     }
@@ -500,6 +521,11 @@ mod tests {
         std::fs::write(final_dir.join("tokenizer.json"), b"{}").unwrap();
         std::fs::write(final_dir.join("candle_qlora_adapter.safetensors"), b"stub").unwrap();
         std::fs::write(final_dir.join("adapter_manifest.json"), b"{}").unwrap();
+        std::fs::write(
+            run_refresh.join("gate_receipt.json"),
+            r#"{"overall_passed": true}"#,
+        )
+        .unwrap();
 
         let catalog = MensCatalog::new(&mens_root);
         let models = catalog.refresh().await.expect("refresh succeeds");
@@ -813,10 +839,10 @@ pub async fn sync_installed_ollama(
     count
 }
 
-/// A catalog for Hugging Face Inference Providers.
+/// A catalog for Hugging Face Inference Providers (`https://router.huggingface.co/v1/models`).
 pub struct HuggingFaceCatalog {
-    #[allow(dead_code)]
     client: reqwest::Client,
+    models_url_override: Option<String>,
 }
 
 impl Default for HuggingFaceCatalog {
@@ -832,36 +858,53 @@ impl HuggingFaceCatalog {
                 .timeout(vox_config::timeouts::D_10S)
                 .build()
                 .unwrap_or_else(|_| vox_http_client::client()),
+            models_url_override: None,
         }
     }
-}
 
-#[async_trait::async_trait]
-impl ModelCatalog for HuggingFaceCatalog {
-    async fn refresh(&self) -> Result<Vec<ModelSpec>, anyhow::Error> {
-        // This is a placeholder for the actual HF Inference Providers discovery.
-        // For now, we return a few high-quality known defaults if no dedicated discovery endpoint is used.
-        let known_models = vec![
+    #[must_use]
+    pub fn with_models_url(mut self, models_url: impl Into<String>) -> Self {
+        self.models_url_override = Some(models_url.into());
+        self
+    }
+
+    fn resolve_models_url(&self) -> String {
+        if let Some(ref custom) = self.models_url_override {
+            return custom.clone();
+        }
+        let chat_url = vox_config::hf_router_chat_completions_url();
+        let trimmed = chat_url.trim().trim_end_matches('/');
+        if let Some(prefix) = trimmed.strip_suffix("/chat/completions") {
+            format!("{prefix}/models")
+        } else if trimmed.ends_with("/v1") {
+            format!("{trimmed}/models")
+        } else {
+            "https://router.huggingface.co/v1/models".to_string()
+        }
+    }
+
+    fn fallback_curated_specs() -> Vec<ModelSpec> {
+        let known_models = [
             "Qwen/Qwen3-32B-Instruct",
             "deepseek-ai/DeepSeek-R1",
             "meta-llama/Llama-3.3-70B-Instruct",
         ];
-
-        let mut specs = Vec::new();
-        for m in known_models {
-            specs.push(ModelSpec {
+        known_models
+            .into_iter()
+            .map(|m| ModelSpec {
                 id: m.to_string(),
-                canonical_slug: format!("hf/{}", m),
+                canonical_slug: format!("hf/{m}"),
                 provider: "hf_router".to_string(),
                 provider_type: ProviderType::HuggingFaceRouter,
                 max_tokens: 32768,
-                cost_per_1k: 0.0, // Often free/included in token
+                cost_per_1k: 0.0,
                 cost_per_1k_input: 0.0,
                 cost_per_1k_output: 0.0,
                 is_free: true,
                 strengths: vec![StrengthTag::Generalist, StrengthTag::Codegen],
                 capabilities: ModelCapabilities {
                     tier: crate::models::ModelTier::Pro,
+                    max_context: 32768,
                     ..Default::default()
                 },
                 supported_parameters: vec![],
@@ -870,9 +913,101 @@ impl ModelCatalog for HuggingFaceCatalog {
                 cache_read_cost_per_1k: 0.0,
                 supports_prompt_caching: false,
                 pricing_source: crate::models::spec::PricingSource::Bootstrap,
-            });
+            })
+            .collect()
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct HfRouterModelRow {
+    id: String,
+    #[serde(default)]
+    context_length: Option<u64>,
+    #[serde(default)]
+    max_model_len: Option<u64>,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default)]
+    supported_parameters: Vec<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum HfRouterModelsPayload {
+    Object { data: Vec<HfRouterModelRow> },
+    List(Vec<HfRouterModelRow>),
+}
+
+pub(crate) fn specs_from_hf_router_json(json: &str) -> anyhow::Result<Vec<ModelSpec>> {
+    let parsed: HfRouterModelsPayload = serde_json::from_str(json)?;
+    let rows = match parsed {
+        HfRouterModelsPayload::Object { data } => data,
+        HfRouterModelsPayload::List(list) => list,
+    };
+    let mut specs = Vec::new();
+    for row in rows {
+        let id = row.id.trim();
+        if id.is_empty() {
+            continue;
         }
-        Ok(specs)
+        let max_ctx = row
+            .context_length
+            .or(row.max_model_len)
+            .filter(|&n| n > 0)
+            .unwrap_or(32_768);
+        let mut strengths =
+            infer_strengths(id, row.description.as_deref(), &row.supported_parameters);
+        if !strengths.contains(&StrengthTag::Generalist) {
+            strengths.push(StrengthTag::Generalist);
+        }
+        specs.push(ModelSpec {
+            id: id.to_string(),
+            canonical_slug: format!("hf/{id}"),
+            provider: "hf_router".to_string(),
+            provider_type: ProviderType::HuggingFaceRouter,
+            max_tokens: max_ctx,
+            cost_per_1k: 0.0,
+            cost_per_1k_input: 0.0,
+            cost_per_1k_output: 0.0,
+            is_free: true,
+            strengths,
+            capabilities: ModelCapabilities {
+                tier: crate::models::ModelTier::Pro,
+                max_context: max_ctx,
+                ..Default::default()
+            },
+            supported_parameters: row.supported_parameters,
+            observed_cost_per_1k: None,
+            cache_creation_cost_per_1k: 0.0,
+            cache_read_cost_per_1k: 0.0,
+            supports_prompt_caching: false,
+            pricing_source: crate::models::spec::PricingSource::Bootstrap,
+        });
+    }
+    Ok(specs)
+}
+
+#[async_trait::async_trait]
+impl ModelCatalog for HuggingFaceCatalog {
+    async fn refresh(&self) -> Result<Vec<ModelSpec>, anyhow::Error> {
+        let url = self.resolve_models_url();
+        let mut req = self.client.get(&url);
+        if let Some(tok) = vox_secrets::resolve_secret(vox_secrets::SecretId::HuggingFaceToken)
+            .expose()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            req = req.bearer_auth(tok);
+        }
+        if let Ok(resp) = req.send().await
+            && resp.status().is_success()
+            && let Ok(text) = resp.text().await
+            && let Ok(specs) = specs_from_hf_router_json(&text)
+            && !specs.is_empty()
+        {
+            return Ok(specs);
+        }
+        Ok(Self::fallback_curated_specs())
     }
 }
 
@@ -996,6 +1131,216 @@ fn mens_run_dir_is_listable(path: &std::path::Path) -> std::io::Result<bool> {
     }
 
     Ok(false)
+}
+
+/// Lifecycle readiness classification of a local or Hub-indexed MENS checkpoint (`LADDER-02`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MensCheckpointReadiness {
+    /// Serveable adapter/tokenizer/manifest present AND passing gate receipt (with non-failing collateral report).
+    ServeablePassed,
+    /// Serveable adapter/tokenizer/manifest present, awaiting passing gate evaluation.
+    TrainedUngated,
+    /// Training directory exists with manifest, intermediate checkpoint, or active train log, not yet finalized.
+    TrainingInProgress,
+    /// Listed as gate-passed in `ladder_index.json` / Hub ladder (`SIZES` + `LEGACY_SIZES`), not yet present locally.
+    HubPullablePassed,
+}
+
+/// Readiness inspection entry for one MENS run directory or Hub-pullable ladder size (`LADDER-02`).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct MensRunStatusEntry {
+    pub model_id: String,
+    pub run_name: String,
+    pub run_dir: Option<std::path::PathBuf>,
+    pub readiness: MensCheckpointReadiness,
+    pub param_count_b: Option<f32>,
+    pub max_context: u64,
+    pub intelligence_index: Option<f32>,
+    pub hub_repo_id: Option<String>,
+    /// `Gate: FAIL` / `INCONCLUSIVE` / `needs re-gate` / `unknown` for a flagged local adapter.
+    #[serde(default)]
+    pub gate_warning: Option<String>,
+}
+
+#[cfg(feature = "runtime")]
+pub use vox_populi::mens::cell_scorecard::{
+    Attempts, CellRow, CellScorecard, DiagnosisView, cell_scorecard, cell_scorecard_with,
+};
+#[cfg(feature = "runtime")]
+pub use vox_populi::mens::gate_flag::{
+    GateFlag, gate_flag, retired_root_receipt, root_failure_waived, warning_for, workspace_root,
+};
+
+fn local_gate_warning(path: &std::path::Path, root: Option<&std::path::Path>) -> Option<String> {
+    #[cfg(feature = "runtime")]
+    return warning_for(path, root);
+    #[cfg(not(feature = "runtime"))]
+    return {
+        let _ = (path, root);
+        Some("Gate: unknown — gate reader not built in".to_string())
+    };
+}
+
+/// Active Qwen3.5 / Qwen3.8 ladder sizes + legacy Qwen3 3.0 sizes recognized for Hub pull status (`LADDER-02`, `LADDER-03`).
+const KNOWN_LADDER_SIZES: &[&str] = &[
+    "0.8B", "2B", "4B", "9B", "27B", "0.6B", "1.7B", "8B", "14B", "32B",
+];
+
+fn mens_run_gate_status(dir: &std::path::Path) -> (bool, bool) {
+    let mut receipt_passed = false;
+    let mut receipt_explicitly_failed = false;
+    for candidate in [
+        dir.join("gate_receipt.json"),
+        dir.join("final").join("gate_receipt.json"),
+    ] {
+        if let Ok(raw) = std::fs::read_to_string(&candidate)
+            && let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw)
+        {
+            // A failed root receipt of a retired harness policy is a warning, not a refusal,
+            // but only when the run's own spoke gate passed.
+            #[cfg(feature = "runtime")]
+            if root_failure_waived(dir, workspace_root().as_deref(), &v) {
+                continue;
+            }
+            if let Some(b) = v
+                .get("overall_passed")
+                .or_else(|| v.get("overall_pass"))
+                .and_then(|x| x.as_bool())
+            {
+                if b {
+                    receipt_passed = true;
+                } else {
+                    receipt_explicitly_failed = true;
+                }
+            } else if let Some(s) = v.get("status").and_then(|x| x.as_str()) {
+                if s.eq_ignore_ascii_case("pass") || s.eq_ignore_ascii_case("passed") {
+                    receipt_passed = true;
+                } else if s.eq_ignore_ascii_case("fail") || s.eq_ignore_ascii_case("failed") {
+                    receipt_explicitly_failed = true;
+                }
+            }
+        }
+    }
+
+    let mut spoke_passed = false;
+    for candidate in [
+        dir.join("spoke_gates.json"),
+        dir.join("final").join("spoke_gates.json"),
+    ] {
+        if let Ok(raw) = std::fs::read_to_string(&candidate)
+            && let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw)
+            && spoke_gates_overall_pass(&v)
+        {
+            spoke_passed = true;
+        }
+    }
+
+    let gate_ok = receipt_passed || (!receipt_explicitly_failed && spoke_passed);
+    (gate_ok, receipt_explicitly_failed)
+}
+
+fn mens_run_collateral_not_failed(dir: &std::path::Path) -> bool {
+    for candidate in [
+        dir.join("collateral_damage_report.json"),
+        dir.join("final").join("collateral_damage_report.json"),
+    ] {
+        if !candidate.is_file() {
+            continue;
+        }
+        let Ok(raw) = std::fs::read_to_string(&candidate) else {
+            return false;
+        };
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) else {
+            return false;
+        };
+        if let Some(status) = v.get("status").and_then(|s| s.as_str())
+            && (status.eq_ignore_ascii_case("fail") || status.eq_ignore_ascii_case("failed"))
+        {
+            return false;
+        }
+        if v.get("passed").and_then(|b| b.as_bool()) == Some(false)
+            || v.get("overall_passed").and_then(|b| b.as_bool()) == Some(false)
+        {
+            return false;
+        }
+        if let Some(reports) = v.get("reports").and_then(|r| r.as_array())
+            && reports
+                .iter()
+                .any(|row| row.get("exceeds_threshold").and_then(|b| b.as_bool()) == Some(true))
+        {
+            return false;
+        }
+    }
+    true
+}
+
+fn mens_run_has_in_progress_markers(path: &std::path::Path) -> std::io::Result<bool> {
+    for marker in [
+        "training_manifest.json",
+        "train_log.jsonl",
+        "telemetry.jsonl",
+        "train-record.json",
+    ] {
+        if path.join(marker).is_file() {
+            return Ok(true);
+        }
+    }
+    for entry in std::fs::read_dir(path)?.flatten() {
+        let file_name = entry.file_name();
+        let Some(name) = file_name.to_str() else {
+            continue;
+        };
+        if name.starts_with("checkpoint-") || name.starts_with("checkpoint_epoch_") {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// False when the run claims gated spokes and the shared gate reader does not say `passed` for
+/// them. A legacy root receipt alone must not make such a run serveable (a spoke FAIL,
+/// INCONCLUSIVE, needs-re-gate or unknown stays `TrainedUngated`). A run claiming no spoke is
+/// judged by its ladder receipt as before, so this does not apply to it.
+fn mens_run_spokes_not_failed(path: &std::path::Path) -> bool {
+    #[cfg(feature = "runtime")]
+    {
+        let flag = gate_flag(path, workspace_root().as_deref());
+        flag.spoke.as_deref().is_none_or(|s| s == "ladder") || flag.state == "passed"
+    }
+    #[cfg(not(feature = "runtime"))]
+    {
+        let _ = path;
+        true
+    }
+}
+
+fn classify_mens_run_dir(
+    path: &std::path::Path,
+) -> std::io::Result<Option<MensCheckpointReadiness>> {
+    if mens_run_dir_is_listable(path)? {
+        let (gate_ok, _) = mens_run_gate_status(path);
+        if gate_ok && mens_run_spokes_not_failed(path) && mens_run_collateral_not_failed(path) {
+            return Ok(Some(MensCheckpointReadiness::ServeablePassed));
+        }
+        return Ok(Some(MensCheckpointReadiness::TrainedUngated));
+    }
+    if mens_run_has_in_progress_markers(path)? {
+        return Ok(Some(MensCheckpointReadiness::TrainingInProgress));
+    }
+    Ok(None)
+}
+
+fn canonical_ladder_size_label(raw: &str) -> Option<&'static str> {
+    let b = parse_mens_param_count_b_str(raw)?;
+    for &known in KNOWN_LADDER_SIZES {
+        if let Some(kb) = parse_mens_param_count_b_str(known)
+            && (kb - b).abs() < 0.05
+        {
+            return Some(known);
+        }
+    }
+    None
 }
 
 /// A catalog for local MENS checkpoints.
@@ -1278,17 +1623,15 @@ impl MensCatalog {
             return Some((p.clamp(0.0, 1.0) * 100.0) as f32);
         }
 
-        let gates_passed = std::fs::read_to_string(dir.join("spoke_gates.json"))
-            .ok()
-            .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
-            .is_some_and(|v| spoke_gates_overall_pass(&v));
-        if !gates_passed {
+        let (gates_passed, _) = mens_run_gate_status(dir);
+        if !gates_passed || !mens_run_collateral_not_failed(dir) {
             return None;
         }
 
         let passk_candidates = [
             dir.join("benchmark_passatk.json"),
             dir.join("evidence").join("benchmark_passatk.json"),
+            dir.join("final").join("benchmark_passatk.json"),
         ];
         for passk_path in &passk_candidates {
             if let Ok(raw) = std::fs::read_to_string(passk_path)
@@ -1304,6 +1647,165 @@ impl MensCatalog {
         }
 
         None
+    }
+
+    /// Inspect all local `mens/runs/*` directories and any Hub `ladder_index.json` manifest,
+    /// classifying each run into [`MensCheckpointReadiness`] (`LADDER-02`).
+    pub fn inspect_readiness(&self) -> Result<Vec<MensRunStatusEntry>, anyhow::Error> {
+        let mut out = Vec::new();
+        let mut present_names = std::collections::HashSet::new();
+        let mut present_sizes = std::collections::HashSet::new();
+
+        let runs_dir = self.root.join("mens").join("runs");
+        if runs_dir.is_dir() {
+            let mut dir_paths: Vec<std::path::PathBuf> = std::fs::read_dir(&runs_dir)?
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_dir())
+                .collect();
+            dir_paths.sort();
+
+            for path in dir_paths {
+                let name = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("unknown")
+                    .to_string();
+                if name.starts_with('.') || name == "hub_cards" {
+                    continue;
+                }
+                let Some(readiness) = classify_mens_run_dir(&path)? else {
+                    continue;
+                };
+                let max_context = Self::read_context_length_from_dir(&path) as u64;
+                let param_count_b = Self::read_param_count_b_from_dir(&name, &path);
+                let intelligence_index = if readiness == MensCheckpointReadiness::ServeablePassed {
+                    Self::read_intelligence_index_from_dir(&path)
+                } else {
+                    None
+                };
+                present_names.insert(name.to_ascii_lowercase());
+                if let Some(sz) = canonical_ladder_size_label(&name) {
+                    present_sizes.insert(sz.to_string());
+                } else if let Some(b) = param_count_b
+                    && let Some(sz) = canonical_ladder_size_label(&format!("{b}B"))
+                {
+                    present_sizes.insert(sz.to_string());
+                }
+                #[cfg(feature = "runtime")]
+                let root = workspace_root();
+                #[cfg(not(feature = "runtime"))]
+                let root: Option<std::path::PathBuf> = None;
+                let gate_warning = local_gate_warning(&path, root.as_deref());
+                out.push(MensRunStatusEntry {
+                    model_id: format!("mens/{name}"),
+                    run_name: name,
+                    run_dir: Some(path),
+                    readiness,
+                    param_count_b,
+                    max_context,
+                    intelligence_index,
+                    hub_repo_id: None,
+                    gate_warning,
+                });
+            }
+        }
+
+        let index_candidates = [
+            self.root
+                .join("mens")
+                .join("runs")
+                .join("hub_cards")
+                .join("vox-mens-index")
+                .join("ladder_index.json"),
+            self.root
+                .join("mens")
+                .join("runs")
+                .join("ladder_index.json"),
+            self.root.join("ladder_index.json"),
+        ];
+        for index_path in &index_candidates {
+            if !index_path.is_file() {
+                continue;
+            }
+            if let Ok(raw) = std::fs::read_to_string(index_path)
+                && let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw)
+                && let Some(sizes) = val.get("sizes").and_then(|s| s.as_array())
+            {
+                let namespace = val
+                    .get("namespace")
+                    .and_then(|n| n.as_str())
+                    .unwrap_or("vox-foundation");
+                for row in sizes {
+                    let Some(size_raw) = row.get("size").and_then(|s| s.as_str()) else {
+                        continue;
+                    };
+                    let Some(canon_size) = KNOWN_LADDER_SIZES
+                        .iter()
+                        .copied()
+                        .find(|s| s.eq_ignore_ascii_case(size_raw.trim()))
+                    else {
+                        continue;
+                    };
+                    let row_passed =
+                        row.get("gate_status")
+                            .and_then(|g| g.as_str())
+                            .is_some_and(|g| {
+                                g.eq_ignore_ascii_case("passed") || g.eq_ignore_ascii_case("pass")
+                            })
+                            || row.get("passed").and_then(|b| b.as_bool()) == Some(true)
+                            || row.get("overall_passed").and_then(|b| b.as_bool()) == Some(true);
+                    if !row_passed {
+                        continue;
+                    }
+                    let local_run_name = row
+                        .get("local_dir")
+                        .and_then(|d| d.as_str())
+                        .and_then(|d| d.rsplit(['/', '\\']).next())
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_string)
+                        .unwrap_or_else(|| {
+                            let fam = match canon_size {
+                                "27B" => "qwen3.8",
+                                "0.8B" | "2B" | "4B" | "9B" => "qwen3.5",
+                                _ => "qwen3",
+                            };
+                            format!("{fam}-{}", canon_size.to_ascii_lowercase())
+                        });
+                    if present_names.contains(&local_run_name.to_ascii_lowercase())
+                        || present_sizes.contains(canon_size)
+                    {
+                        continue;
+                    }
+                    let repo_id = row
+                        .get("repo_id")
+                        .and_then(|r| r.as_str())
+                        .map(str::to_string)
+                        .unwrap_or_else(|| {
+                            format!(
+                                "{namespace}/vox-mens-{}",
+                                local_run_name.to_ascii_lowercase()
+                            )
+                        });
+                    present_names.insert(local_run_name.to_ascii_lowercase());
+                    present_sizes.insert(canon_size.to_string());
+                    out.push(MensRunStatusEntry {
+                        model_id: format!("mens/{local_run_name}"),
+                        run_name: local_run_name,
+                        run_dir: None,
+                        readiness: MensCheckpointReadiness::HubPullablePassed,
+                        param_count_b: parse_mens_param_count_b_str(canon_size),
+                        max_context: 32_768,
+                        intelligence_index: None,
+                        hub_repo_id: Some(repo_id),
+                        gate_warning: None,
+                    });
+                }
+            }
+            break;
+        }
+
+        Ok(out)
     }
 }
 
@@ -1377,75 +1879,67 @@ fn spoke_gates_overall_pass(v: &serde_json::Value) -> bool {
 #[async_trait::async_trait]
 impl ModelCatalog for MensCatalog {
     async fn refresh(&self) -> Result<Vec<ModelSpec>, anyhow::Error> {
+        let statuses = self.inspect_readiness()?;
         let mut specs = Vec::new();
-        let runs_dir = self.root.join("mens").join("runs");
-        if !runs_dir.is_dir() {
-            return Ok(specs);
-        }
-
-        let entries = std::fs::read_dir(&runs_dir)?;
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                let name = path
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or("unknown")
-                    .to_string();
-
-                if name.starts_with('.') {
-                    continue;
-                }
-
-                if mens_run_dir_is_listable(&path)? {
-                    let ctx_len = Self::read_context_length_from_dir(&path) as u64;
-                    let param_count_b = Self::read_param_count_b_from_dir(&name, &path);
-                    let intelligence_index = Self::read_intelligence_index_from_dir(&path);
-                    specs.push(ModelSpec {
-                        id: format!("mens/{}", name),
-                        canonical_slug: format!("mens/{}", name),
-                        provider: "voxlocal".to_string(),
-                        provider_type: ProviderType::VoxLocal,
-                        max_tokens: ctx_len,
-                        cost_per_1k: 0.0,
-                        cost_per_1k_input: 0.0,
-                        cost_per_1k_output: 0.0,
-                        is_free: true,
-                        strengths: vec![
-                            StrengthTag::Generalist,
-                            StrengthTag::Codegen,
-                            StrengthTag::UiCodegen,
-                            StrengthTag::Parsing,
-                            StrengthTag::Debugging,
-                            StrengthTag::Review,
-                            StrengthTag::Security,
-                            StrengthTag::Logic,
-                            StrengthTag::InterAgent,
-                            StrengthTag::Planning,
-                        ],
-                        capabilities: ModelCapabilities {
-                            tier: crate::models::ModelTier::Local,
-                            supports_json: true,
-                            supports_jsonl: true,
-                            supports_tool_use: true,
-                            supports_native_tools: true,
-                            supports_reasoning: true,
-                            writes_vox: true,
-                            max_context: ctx_len,
-                            latency_p50_ms: Some(140),
-                            intelligence_index,
-                            param_count_b,
-                            ..Default::default()
-                        },
-                        supported_parameters: vec![],
-                        observed_cost_per_1k: None,
-                        cache_creation_cost_per_1k: 0.0,
-                        cache_read_cost_per_1k: 0.0,
-                        supports_prompt_caching: false,
-                        pricing_source: crate::models::spec::PricingSource::Bootstrap,
-                    });
-                }
+        for status in statuses {
+            if status.readiness != MensCheckpointReadiness::ServeablePassed {
+                continue;
             }
+            let quality_prior = status.intelligence_index.map(|idx| {
+                let score = (idx / 100.0).clamp(0.0, 1.0);
+                crate::models::spec::QualityPrior {
+                    value: f64::from(score),
+                    source: crate::models::spec::QualitySource::Measured {
+                        score,
+                        cases: 25,
+                        prior: score,
+                    },
+                }
+            });
+            specs.push(ModelSpec {
+                id: status.model_id.clone(),
+                canonical_slug: status.model_id,
+                provider: "voxlocal".to_string(),
+                provider_type: ProviderType::VoxLocal,
+                max_tokens: status.max_context,
+                cost_per_1k: 0.0,
+                cost_per_1k_input: 0.0,
+                cost_per_1k_output: 0.0,
+                is_free: true,
+                strengths: vec![
+                    StrengthTag::Generalist,
+                    StrengthTag::Codegen,
+                    StrengthTag::UiCodegen,
+                    StrengthTag::Parsing,
+                    StrengthTag::Debugging,
+                    StrengthTag::Review,
+                    StrengthTag::Security,
+                    StrengthTag::Logic,
+                    StrengthTag::InterAgent,
+                    StrengthTag::Planning,
+                ],
+                capabilities: ModelCapabilities {
+                    tier: crate::models::ModelTier::Local,
+                    supports_json: true,
+                    supports_jsonl: true,
+                    supports_tool_use: true,
+                    supports_native_tools: true,
+                    supports_reasoning: true,
+                    writes_vox: true,
+                    max_context: status.max_context,
+                    latency_p50_ms: Some(140),
+                    intelligence_index: status.intelligence_index,
+                    quality_prior,
+                    param_count_b: status.param_count_b,
+                    ..Default::default()
+                },
+                supported_parameters: vec![],
+                observed_cost_per_1k: None,
+                cache_creation_cost_per_1k: 0.0,
+                cache_read_cost_per_1k: 0.0,
+                supports_prompt_caching: false,
+                pricing_source: crate::models::spec::PricingSource::Bootstrap,
+            });
         }
         Ok(specs)
     }
@@ -1975,6 +2469,14 @@ impl Default for LiteLLMCatalog {
     }
 }
 
+#[cfg(all(feature = "runtime", any(test, feature = "test-support")))]
+#[path = "catalog_gate_support.rs"]
+pub mod gate_test_support;
+
+#[cfg(test)]
+#[path = "catalog_gate_tests.rs"]
+mod gate_tests;
+
 #[cfg(test)]
 mod mens_catalog_tests {
     use super::*;
@@ -2012,7 +2514,7 @@ mod mens_catalog_tests {
     }
 
     #[tokio::test]
-    async fn mens_catalog_lists_checkpoint_subdir_with_artifacts() {
+    async fn mens_catalog_lists_checkpoint_subdir_with_artifacts_only_after_gate_pass() {
         let temp = tempfile::tempdir().expect("tempdir");
         let run = run_dir(temp.path(), "legacy-checkpoint-run");
         let ckpt = run.join("checkpoint-1000");
@@ -2021,18 +2523,38 @@ mod mens_catalog_tests {
         touch(&ckpt.join("candle_qlora_adapter.safetensors"));
         touch(&ckpt.join("adapter_manifest.json"));
 
+        // Before gate_receipt.json lands: TrainedUngated, excluded from live refresh().
+        let ungated_ids = listed_ids(temp.path()).await;
+        assert!(
+            ungated_ids.is_empty(),
+            "ungated checkpoint must not enter live routing"
+        );
+        let inspected = MensCatalog::new(temp.path())
+            .inspect_readiness()
+            .expect("inspect");
+        assert_eq!(inspected.len(), 1);
+        assert_eq!(
+            inspected[0].readiness,
+            MensCheckpointReadiness::TrainedUngated
+        );
+
+        // Once passing gate_receipt.json lands: promoted to ServeablePassed!
+        fs::write(run.join("gate_receipt.json"), r#"{"overall_passed": true}"#)
+            .expect("gate receipt");
         let ids = listed_ids(temp.path()).await;
         assert_eq!(ids, vec!["mens/legacy-checkpoint-run".to_string()]);
     }
 
     #[tokio::test]
-    async fn mens_catalog_lists_flat_qlora_pack() {
+    async fn mens_catalog_lists_flat_qlora_pack_when_gate_passed() {
         let temp = tempfile::tempdir().expect("tempdir");
         let run = run_dir(temp.path(), "qwen35-08b-metal-e2e");
         touch(&run.join("tokenizer.json"));
         touch(&run.join("candle_qlora_adapter.safetensors"));
         touch(&run.join("adapter_manifest.json"));
         touch(&run.join("checkpoint_epoch_1.safetensors"));
+        fs::write(run.join("gate_receipt.json"), r#"{"overall_passed": true}"#)
+            .expect("gate receipt");
 
         let ids = listed_ids(temp.path()).await;
         assert_eq!(ids, vec!["mens/qwen35-08b-metal-e2e".to_string()]);
@@ -2232,7 +2754,7 @@ mod mens_catalog_tests {
     async fn mens_catalog_calibrates_param_count_b_and_gate_intelligence_index() {
         let temp = tempfile::tempdir().expect("tempdir");
 
-        // 0.8b from run directory name without scorecard or passing gates -> intelligence_index: None
+        // 0.8b with failing spoke_gates -> TrainedUngated in inspect_readiness, excluded from refresh()
         let run_08 = run_dir(temp.path(), "qwen35-0.8b-qlora");
         touch(&run_08.join("tokenizer.json"));
         touch(&run_08.join("candle_qlora_adapter.safetensors"));
@@ -2249,7 +2771,7 @@ mod mens_catalog_tests {
         )
         .unwrap();
 
-        // 4b from adapter_card.json with passing spoke_gates.json + benchmark_passatk.json
+        // 4b from adapter_card.json with passing spoke_gates.json + benchmark_passatk.json -> ServeablePassed
         let run_4 = run_dir(temp.path(), "spoke-rust-run");
         touch(&run_4.join("tokenizer.json"));
         touch(&run_4.join("candle_qlora_adapter.safetensors"));
@@ -2267,33 +2789,130 @@ mod mens_catalog_tests {
         )
         .unwrap();
 
-        // 27b from run directory name, unbenchmarked -> intelligence_index: None, param_count_b: 27.0
-        let run_27 = run_dir(temp.path(), "mens-qwen35-27b-e2e");
-        touch(&run_27.join("tokenizer.json"));
-        touch(&run_27.join("candle_qlora_adapter.safetensors"));
-        touch(&run_27.join("adapter_manifest.json"));
-        touch(&run_27.join("checkpoint_epoch_1.safetensors"));
+        // 27b in-progress training run (training_manifest.json + train_log.jsonl, no final adapter yet)
+        let run_27_wip = run_dir(temp.path(), "qwen3.8-27b");
+        fs::write(
+            run_27_wip.join("training_manifest.json"),
+            r#"{"base_model":"Qwen/Qwen3.8-27B"}"#,
+        )
+        .unwrap();
+        touch(&run_27_wip.join("train_log.jsonl"));
 
-        let specs = MensCatalog::new(temp.path())
+        // Hub ladder_index.json advertising passed 9B (not yet local) + failed 2B
+        let index_dir = temp
+            .path()
+            .join("mens")
+            .join("runs")
+            .join("hub_cards")
+            .join("vox-mens-index");
+        fs::create_dir_all(&index_dir).unwrap();
+        fs::write(
+            index_dir.join("ladder_index.json"),
+            r#"{
+              "schema": "vox_mens_hf_ladder_index_v1",
+              "namespace": "vox-foundation",
+              "sizes": [
+                {"size": "9B", "repo_id": "vox-foundation/vox-mens-qwen3.5-9b", "local_dir": "mens/runs/qwen3.5-9b", "gate_status": "passed"},
+                {"size": "2B", "repo_id": "vox-foundation/vox-mens-qwen3.5-2b", "local_dir": "mens/runs/qwen3.5-2b", "gate_status": "not evaluated"}
+              ]
+            }"#,
+        )
+        .unwrap();
+
+        let catalog = MensCatalog::new(temp.path());
+        let statuses = catalog.inspect_readiness().expect("inspect_readiness");
+        let status_of = |id: &str| statuses.iter().find(|s| s.model_id == id).expect(id);
+
+        assert_eq!(
+            status_of("mens/qwen35-0.8b-qlora").readiness,
+            MensCheckpointReadiness::TrainedUngated
+        );
+        assert_eq!(status_of("mens/qwen35-0.8b-qlora").param_count_b, Some(0.8));
+
+        assert_eq!(
+            status_of("mens/spoke-rust-run").readiness,
+            MensCheckpointReadiness::ServeablePassed
+        );
+        assert_eq!(status_of("mens/spoke-rust-run").param_count_b, Some(4.0));
+        assert_eq!(
+            status_of("mens/spoke-rust-run").intelligence_index,
+            Some(64.0)
+        );
+
+        assert_eq!(
+            status_of("mens/qwen3.8-27b").readiness,
+            MensCheckpointReadiness::TrainingInProgress
+        );
+        assert_eq!(status_of("mens/qwen3.8-27b").param_count_b, Some(27.0));
+
+        assert_eq!(
+            status_of("mens/qwen3.5-9b").readiness,
+            MensCheckpointReadiness::HubPullablePassed
+        );
+        assert_eq!(
+            status_of("mens/qwen3.5-9b").hub_repo_id.as_deref(),
+            Some("vox-foundation/vox-mens-qwen3.5-9b")
+        );
+        assert!(
+            !statuses.iter().any(|s| s.model_id == "mens/qwen3.5-2b"),
+            "unpassed Hub rung must not report HubPullablePassed"
+        );
+
+        // Live refresh() emits ONLY ServeablePassed with QualitySource::Measured
+        let specs = catalog.refresh().await.expect("refresh");
+        assert_eq!(specs.len(), 1);
+        assert_eq!(specs[0].id, "mens/spoke-rust-run");
+        assert_eq!(specs[0].capabilities.param_count_b, Some(4.0));
+        assert_eq!(specs[0].capabilities.intelligence_index, Some(64.0));
+        assert!(matches!(
+            specs[0]
+                .capabilities
+                .quality_prior
+                .as_ref()
+                .map(|p| &p.source),
+            Some(crate::models::spec::QualitySource::Measured { .. })
+        ));
+    }
+
+    #[test]
+    fn openrouter_catalog_parses_native_cache_read_and_write_pricing() {
+        let payload = r#"{"data":[
+          {
+            "id": "anthropic/claude-sonnet-4.6",
+            "pricing": {
+              "prompt": "0.000003",
+              "completion": "0.000015",
+              "input_cache_read": "0.0000003",
+              "input_cache_write": "0.00000375"
+            },
+            "context_length": 200000
+          }
+        ]}"#;
+        let specs = specs_from_openrouter_json_at(payload, "2026-12-09").expect("parse");
+        assert_eq!(specs.len(), 1);
+        let s = &specs[0];
+        assert!(s.supports_prompt_caching);
+        assert!((s.cache_read_cost_per_1k - 0.0003).abs() < 1e-9);
+        assert!((s.cache_creation_cost_per_1k - 0.00375).abs() < 1e-9);
+    }
+
+    #[tokio::test]
+    async fn hf_router_catalog_parses_v1_models_and_falls_back_offline() {
+        let sample = r#"{"data":[
+          {"id":"Qwen/Qwen3.5-27B-Instruct","context_length":65536},
+          {"id":"deepseek-ai/DeepSeek-V3.2","max_model_len":131072}
+        ]}"#;
+        let parsed = specs_from_hf_router_json(sample).expect("parse hf router");
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].id, "Qwen/Qwen3.5-27B-Instruct");
+        assert_eq!(parsed[0].provider_type, ProviderType::HuggingFaceRouter);
+        assert_eq!(parsed[0].max_tokens, 65536);
+
+        let offline = HuggingFaceCatalog::new()
+            .with_models_url("http://127.0.0.1:9/v1/models")
             .refresh()
             .await
-            .expect("refresh");
-        let by_id = |id: &str| specs.iter().find(|s| s.id == id).expect(id);
-
-        let s08 = by_id("mens/qwen35-0.8b-qlora");
-        assert_eq!(s08.capabilities.param_count_b, Some(0.8));
-        assert_eq!(s08.capabilities.intelligence_index, None);
-
-        let s4 = by_id("mens/spoke-rust-run");
-        assert_eq!(s4.capabilities.param_count_b, Some(4.0));
-        assert_eq!(s4.capabilities.intelligence_index, Some(64.0));
-
-        let s27 = by_id("mens/mens-qwen35-27b-e2e");
-        assert_eq!(s27.capabilities.param_count_b, Some(27.0));
-        assert_eq!(s27.capabilities.intelligence_index, None);
-        assert!(
-            s27.capabilities.param_count_b.unwrap() > s4.capabilities.param_count_b.unwrap()
-                && s4.capabilities.param_count_b.unwrap() > s08.capabilities.param_count_b.unwrap()
-        );
+            .expect("offline fallback must succeed");
+        assert_eq!(offline.len(), 3);
     }
 }

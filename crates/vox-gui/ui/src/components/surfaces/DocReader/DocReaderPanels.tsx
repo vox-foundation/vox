@@ -10,6 +10,7 @@ import {
   type KbPromotionScope,
   type KbSearchResultItem,
   type KbStatusDto,
+  type StalenessQueueItemDto,
 } from './docReaderHelpers';
 
 export interface DocReaderLibraryBarProps {
@@ -203,14 +204,20 @@ export function DocReaderInboxPanel({
 export function DocReaderHealthPanel({
   kbStatus,
   staleVerifiedCount,
+  stalenessQueue = [],
   onVerifyStale,
+  onDemoteLegacy,
   onSelectDoc,
 }: {
   kbStatus: KbStatusDto | null;
   staleVerifiedCount: number;
+  stalenessQueue?: StalenessQueueItemDto[];
   onVerifyStale: () => void;
+  onDemoteLegacy?: (docPath: string, supersededBy?: string) => void;
   onSelectDoc: (docPath: string) => void;
 }) {
+  const [supersededInputs, setSupersededInputs] = React.useState<Record<string, string>>({});
+
   return (
     <section data-testid="kb-health-panel" className="mb-4 space-y-3 rounded-lg border border-border-subtle bg-bg-surface p-3.5">
       <h2 className="font-display text-sm text-text-primary">KB Corpus Freshness &amp; Retrieval Quality</h2>
@@ -245,6 +252,67 @@ export function DocReaderHealthPanel({
       <Button variant="outline" size="sm" data-testid="kb-verify-stale-btn" className="h-8 px-3 text-xs" onClick={onVerifyStale}>
         Run Mechanical Staleness Check (vox kb verify)
       </Button>
+
+      {stalenessQueue.length > 0 && (
+        <div data-testid="kb-staleness-queue" className="space-y-2 rounded border border-border-subtle bg-bg-elevated p-3">
+          <div className="flex items-center justify-between font-display text-xs font-semibold uppercase tracking-wider text-text-primary">
+            <span>Overdue Staleness Queue ({stalenessQueue.length})</span>
+          </div>
+          <div className="space-y-1.5">
+            {stalenessQueue.map((item) => (
+              <div
+                key={item.doc_path}
+                data-testid={`kb-staleness-row-${item.doc_path}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded border border-border-subtle bg-bg-surface p-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => onSelectDoc(item.doc_path)}
+                    className="truncate font-mono text-xs font-semibold text-text-primary hover:text-brass"
+                  >
+                    {item.doc_path}
+                  </button>
+                  <div className="font-mono text-[11px] text-text-muted">
+                    Priority: {item.priority_score} · {item.days_overdue} days overdue
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="superseded_by (optional)"
+                    aria-label={`Superseded by doc path for ${item.doc_path}`}
+                    data-testid={`kb-superseded-input-${item.doc_path}`}
+                    value={supersededInputs[item.doc_path] ?? ''}
+                    onChange={(e) =>
+                      setSupersededInputs((prev) => ({
+                        ...prev,
+                        [item.doc_path]: e.target.value,
+                      }))
+                    }
+                    className="h-7 w-40 rounded border border-border-subtle bg-bg-elevated px-1.5 font-mono text-[11px] text-text-primary placeholder:text-text-muted"
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    data-testid={`kb-demote-btn-${item.doc_path}`}
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() =>
+                      onDemoteLegacy?.(
+                        item.doc_path,
+                        supersededInputs[item.doc_path]?.trim() || undefined,
+                      )
+                    }
+                  >
+                    Demote to Legacy
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <OpenWikiHealStudio compact onSelectDocPath={onSelectDoc} />
     </section>
   );

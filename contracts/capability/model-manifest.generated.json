@@ -1517,98 +1517,63 @@
       "capability_id": "mcp.vox_gsd_complete_milestone",
       "mcp_tool": "vox_gsd_complete_milestone",
       "implicit": false,
-      "title": "GSD Complete Milestone",
+      "title": "Gsd Complete Milestone",
       "description_model": "Archive and complete a verified GSD milestone cleanly across `.planning/` and VoxDb.",
       "side_effect_class": "writes_files",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {
       "capability_id": "mcp.vox_gsd_discuss_phase",
       "mcp_tool": "vox_gsd_discuss_phase",
       "implicit": false,
-      "title": "GSD Discuss Phase",
+      "title": "Gsd Discuss Phase",
       "description_model": "Record GSD phase design decisions and implementation context (`CONTEXT.md`).",
       "side_effect_class": "writes_files",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {
       "capability_id": "mcp.vox_gsd_execute_phase",
       "mcp_tool": "vox_gsd_execute_phase",
       "implicit": false,
-      "title": "GSD Execute Phase",
+      "title": "Gsd Execute Phase",
       "description_model": "Prepare and dispatch wave-ordered GSD phase tasks via the native orchestrator DAG scheduler.",
       "side_effect_class": "writes_files",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {
       "capability_id": "mcp.vox_gsd_get_document",
       "mcp_tool": "vox_gsd_get_document",
       "implicit": false,
-      "title": "GSD Get Document",
+      "title": "Gsd Get Document",
       "description_model": "Fetch a stored GSD document and its CAS-backed UTF-8 content from VoxDb or `.planning/`.",
       "side_effect_class": "read_only",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {
       "capability_id": "mcp.vox_gsd_list_documents",
       "mcp_tool": "vox_gsd_list_documents",
       "implicit": false,
-      "title": "GSD List Documents",
+      "title": "Gsd List Documents",
       "description_model": "List GSD documents stored under `.planning/` and indexed in VoxDb CAS.",
       "side_effect_class": "read_only",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {
       "capability_id": "mcp.vox_gsd_new_milestone",
       "mcp_tool": "vox_gsd_new_milestone",
       "implicit": false,
-      "title": "GSD New Milestone",
+      "title": "Gsd New Milestone",
       "description_model": "Initialize a new GSD milestone (`PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`) and sync VoxDb.",
       "side_effect_class": "writes_files",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {
       "capability_id": "mcp.vox_gsd_plan_phase",
       "mcp_tool": "vox_gsd_plan_phase",
       "implicit": false,
-      "title": "GSD Plan Phase",
+      "title": "Gsd Plan Phase",
       "description_model": "Generate or load wave-ordered `PLAN.md` and translate into validated orchestrator `PlanNode` DAG tasks.",
       "side_effect_class": "writes_files",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {
@@ -1643,28 +1608,18 @@
       "capability_id": "mcp.vox_gsd_store_document",
       "mcp_tool": "vox_gsd_store_document",
       "implicit": false,
-      "title": "GSD Store Document",
+      "title": "Gsd Store Document",
       "description_model": "Write a `.planning/` GSD markdown/JSON document and persist its Arca CAS hash in VoxDb.",
       "side_effect_class": "writes_files",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {
       "capability_id": "mcp.vox_gsd_verify_work",
       "mcp_tool": "vox_gsd_verify_work",
       "implicit": false,
-      "title": "GSD Verify Work",
+      "title": "Gsd Verify Work",
       "description_model": "Record verification evidence (`VERIFICATION.md`) and update phase completion in VoxDb.",
       "side_effect_class": "writes_files",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {
@@ -2093,6 +2048,51 @@
       "title": "List Models",
       "description_model": "List all models in the orchestrator registry (ids, providers, free/paid).",
       "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_local_model_down",
+      "mcp_tool": "vox_local_model_down",
+      "implicit": false,
+      "title": "Local Model Down",
+      "description_model": "Stop the supervised local MENS / Ollama inference runtime (`vox model local down`).",
+      "side_effect_class": "spawns_process",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_local_model_pull",
+      "mcp_tool": "vox_local_model_pull",
+      "implicit": false,
+      "title": "Local Model Pull",
+      "description_model": "Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`).",
+      "side_effect_class": "network",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_local_model_status",
+      "mcp_tool": "vox_local_model_status",
+      "implicit": false,
+      "title": "Local Model Status",
+      "description_model": "Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`).",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_local_model_swap",
+      "mcp_tool": "vox_local_model_swap",
+      "implicit": false,
+      "title": "Local Model Swap",
+      "description_model": "Drain active turns, unload current model, and swap to target model (`vox model local swap`).",
+      "side_effect_class": "spawns_process",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_local_model_up",
+      "mcp_tool": "vox_local_model_up",
+      "implicit": false,
+      "title": "Local Model Up",
+      "description_model": "Start or ensure the supervised local MENS inference runtime (`vox model local up`).",
+      "side_effect_class": "spawns_process",
       "curated": true
     },
     {
@@ -2654,6 +2654,33 @@
       "title": "Pr Review Guide",
       "description_model": "Generate (and cache in process) a structured review guide for a pull request head from its changed files.",
       "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_predict_complete",
+      "mcp_tool": "vox_predict_complete",
+      "implicit": false,
+      "title": "Predict Complete",
+      "description_model": "Return one local-first prediction of a given kind (next prompt, live ghost text or reply chips) for a chat session. Its arguments and results are never stored, and it never sends text to a cloud model unless the user turned prediction cloud fallback on.",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_predict_feedback",
+      "mcp_tool": "vox_predict_feedback",
+      "implicit": false,
+      "title": "Predict Feedback",
+      "description_model": "Record that the user accepted or dismissed a shown prediction of a given kind as a count-only telemetry row. It takes only the kind and the outcome, stores no text, and its arguments and results are never stored by any capture path.",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "mcp.vox_predict_status",
+      "mcp_tool": "vox_predict_status",
+      "implicit": false,
+      "title": "Predict Status",
+      "description_model": "Report the local prediction engine's tier, the measurement behind it, the endpoint source, the recorded sharing verdict and, for each kind, whether it is enabled and why not. With run_benchmark it starts the one background latency benchmark and returns at once. It returns no prediction text and no endpoint address, and its arguments and results are never stored.",
+      "side_effect_class": "read_only",
       "curated": true
     },
     {
@@ -3917,11 +3944,9 @@
       "capability_id": "mcp.vox_validate_diagram",
       "mcp_tool": "vox_validate_diagram",
       "implicit": false,
-      "title": "VoxDiagram Validation",
+      "title": "Validate Diagram",
       "description_model": "Validate a VoxDiagram (graph or sequence) and return every diagnostic with machine-applicable fixes, the canonical source and stats; optionally convert a Mermaid block or emit SVG or Mermaid. Deterministic, no model calls, writes nothing.",
       "side_effect_class": "none",
-      "scope_kind": "session",
-      "reversible": false,
       "curated": true
     },
     {
@@ -7320,6 +7345,18 @@
       "curated": true
     },
     {
+      "capability_id": "cli.ci.release-manifest",
+      "cli_path": [
+        "ci",
+        "release-manifest"
+      ],
+      "implicit": false,
+      "title": "Ci Release-manifest",
+      "description_model": "CLI operation `vox ci release-manifest`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
       "capability_id": "cli.ci.repo-guards",
       "cli_path": [
         "ci",
@@ -9252,7 +9289,7 @@
       ],
       "implicit": false,
       "title": "Diagram",
-      "description_model": "Check, format, render, export and import VoxDiagram diagrams from a file or stdin",
+      "description_model": "CLI operation `vox diagram`",
       "side_effect_class": "writes_files",
       "curated": true
     },
@@ -9264,7 +9301,7 @@
       ],
       "implicit": false,
       "title": "Diagram Check",
-      "description_model": "Check a diagram file or stdin and print each diagnostic as file:line:col with its code (exit 1 on any error)",
+      "description_model": "CLI operation `vox diagram check`",
       "side_effect_class": "read_only",
       "curated": true
     },
@@ -9276,7 +9313,7 @@
       ],
       "implicit": false,
       "title": "Diagram Export",
-      "description_model": "Export a diagram as Mermaid to stdout or -o FILE",
+      "description_model": "CLI operation `vox diagram export`",
       "side_effect_class": "writes_files",
       "curated": true
     },
@@ -9288,7 +9325,7 @@
       ],
       "implicit": false,
       "title": "Diagram Fmt",
-      "description_model": "Print the canonical form of a diagram, or verify (--check) or rewrite (--write) the file",
+      "description_model": "CLI operation `vox diagram fmt`",
       "side_effect_class": "writes_files",
       "curated": true
     },
@@ -9300,7 +9337,7 @@
       ],
       "implicit": false,
       "title": "Diagram Import",
-      "description_model": "Convert a Mermaid block to canonical VoxDiagram and list unsupported lines (exit 1)",
+      "description_model": "CLI operation `vox diagram import`",
       "side_effect_class": "writes_files",
       "curated": true
     },
@@ -9312,7 +9349,7 @@
       ],
       "implicit": false,
       "title": "Diagram Render",
-      "description_model": "Render a diagram as deterministic SVG to stdout or -o FILE",
+      "description_model": "CLI operation `vox diagram render`",
       "side_effect_class": "writes_files",
       "curated": true
     },
@@ -12850,7 +12887,7 @@
       ],
       "implicit": false,
       "title": "Import Types",
-      "description_model": "Extract TypeScript or Svelte component prop signatures into strict Vox extern declarations",
+      "description_model": "CLI operation `vox import-types`",
       "intent_tags": [
         "interop",
         "ui"
@@ -12866,7 +12903,7 @@
       ],
       "implicit": false,
       "title": "Import UI",
-      "description_model": "Lift TSX, Svelte 5, or HTML templates into canonical VUV v2 Vox components",
+      "description_model": "CLI operation `vox import-ui`",
       "intent_tags": [
         "interop",
         "ui"
@@ -13138,6 +13175,32 @@
       "curated": true
     },
     {
+      "capability_id": "cli.mens.attempt.record",
+      "cli_path": [
+        "mens",
+        "attempt",
+        "record"
+      ],
+      "implicit": false,
+      "title": "Mens Attempt Record",
+      "description_model": "CLI operation `vox mens attempt record`",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.mens.attempt.status",
+      "cli_path": [
+        "mens",
+        "attempt",
+        "status"
+      ],
+      "implicit": false,
+      "title": "Mens Attempt Status",
+      "description_model": "CLI operation `vox mens attempt status`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
       "capability_id": "cli.mens.bench-completion",
       "cli_path": [
         "mens",
@@ -13215,6 +13278,18 @@
       "curated": true
     },
     {
+      "capability_id": "cli.mens.gate-status",
+      "cli_path": [
+        "mens",
+        "gate-status"
+      ],
+      "implicit": false,
+      "title": "Mens Gate-status",
+      "description_model": "CLI operation `vox mens gate-status`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
       "capability_id": "cli.mens.generate",
       "cli_path": [
         "mens",
@@ -13267,6 +13342,30 @@
       "implicit": false,
       "title": "Mens Plan",
       "description_model": "CLI operation `vox mens plan`",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.mens.predict-bench",
+      "cli_path": [
+        "mens",
+        "predict-bench"
+      ],
+      "implicit": false,
+      "title": "Mens Predict-bench",
+      "description_model": "CLI operation `vox mens predict-bench`",
+      "side_effect_class": "writes_files",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.mens.predict-eval",
+      "cli_path": [
+        "mens",
+        "predict-eval"
+      ],
+      "implicit": false,
+      "title": "Mens Predict-eval",
+      "description_model": "CLI operation `vox mens predict-eval`",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {
@@ -13596,6 +13695,83 @@
       "title": "Model List",
       "description_model": "CLI operation `vox model list`",
       "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.model.local",
+      "cli_path": [
+        "model",
+        "local"
+      ],
+      "implicit": false,
+      "title": "Model Local",
+      "description_model": "CLI operation `vox model local`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.model.local.down",
+      "cli_path": [
+        "model",
+        "local",
+        "down"
+      ],
+      "implicit": false,
+      "title": "Model Local Down",
+      "description_model": "CLI operation `vox model local down`",
+      "side_effect_class": "spawns_process",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.model.local.pull",
+      "cli_path": [
+        "model",
+        "local",
+        "pull"
+      ],
+      "implicit": false,
+      "title": "Model Local Pull",
+      "description_model": "CLI operation `vox model local pull`",
+      "side_effect_class": "network",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.model.local.status",
+      "cli_path": [
+        "model",
+        "local",
+        "status"
+      ],
+      "implicit": false,
+      "title": "Model Local Status",
+      "description_model": "CLI operation `vox model local status`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.model.local.swap",
+      "cli_path": [
+        "model",
+        "local",
+        "swap"
+      ],
+      "implicit": false,
+      "title": "Model Local Swap",
+      "description_model": "CLI operation `vox model local swap`",
+      "side_effect_class": "spawns_process",
+      "curated": true
+    },
+    {
+      "capability_id": "cli.model.local.up",
+      "cli_path": [
+        "model",
+        "local",
+        "up"
+      ],
+      "implicit": false,
+      "title": "Model Local Up",
+      "description_model": "CLI operation `vox model local up`",
+      "side_effect_class": "spawns_process",
       "curated": true
     },
     {
@@ -14016,14 +14192,9 @@
         "complete-milestone"
       ],
       "implicit": false,
-      "title": "GSD Complete Milestone",
-      "description_model": "Archive and complete a verified GSD milestone cleanly across `.planning/` and VoxDb.",
+      "title": "Plan Complete-milestone",
+      "description_model": "CLI operation `vox plan complete-milestone`",
       "side_effect_class": "writes_files",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {
@@ -14044,14 +14215,9 @@
         "discuss-phase"
       ],
       "implicit": false,
-      "title": "GSD Discuss Phase",
-      "description_model": "Record GSD phase design decisions and implementation context (`CONTEXT.md`).",
+      "title": "Plan Discuss-phase",
+      "description_model": "CLI operation `vox plan discuss-phase`",
       "side_effect_class": "writes_files",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {
@@ -14061,14 +14227,9 @@
         "docs"
       ],
       "implicit": false,
-      "title": "GSD List Documents",
-      "description_model": "List GSD documents stored under `.planning/` and indexed in VoxDb CAS.",
+      "title": "Plan Docs",
+      "description_model": "CLI operation `vox plan docs`",
       "side_effect_class": "read_only",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {
@@ -14078,14 +14239,9 @@
         "execute-phase"
       ],
       "implicit": false,
-      "title": "GSD Execute Phase",
-      "description_model": "Prepare and dispatch wave-ordered GSD phase tasks via the native orchestrator DAG scheduler.",
+      "title": "Plan Execute-phase",
+      "description_model": "CLI operation `vox plan execute-phase`",
       "side_effect_class": "writes_files",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {
@@ -14107,14 +14263,9 @@
         "new-milestone"
       ],
       "implicit": false,
-      "title": "GSD New Milestone",
-      "description_model": "Initialize a new GSD milestone (`PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`) and sync VoxDb.",
+      "title": "Plan New-milestone",
+      "description_model": "CLI operation `vox plan new-milestone`",
       "side_effect_class": "writes_files",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {
@@ -14124,14 +14275,9 @@
         "plan-phase"
       ],
       "implicit": false,
-      "title": "GSD Plan Phase",
-      "description_model": "Generate or load wave-ordered `PLAN.md` and translate into validated orchestrator `PlanNode` DAG tasks.",
+      "title": "Plan Plan-phase",
+      "description_model": "CLI operation `vox plan plan-phase`",
       "side_effect_class": "writes_files",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {
@@ -14141,14 +14287,9 @@
         "progress"
       ],
       "implicit": false,
-      "title": "GSD Progress",
-      "description_model": "Compute GSD milestone progress, phase states, requirements completion, and recommended next skill.",
+      "title": "Plan Progress",
+      "description_model": "CLI operation `vox plan progress`",
       "side_effect_class": "read_only",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {
@@ -14181,14 +14322,9 @@
         "verify-work"
       ],
       "implicit": false,
-      "title": "GSD Verify Work",
-      "description_model": "Record verification evidence (`VERIFICATION.md`) and update phase completion in VoxDb.",
+      "title": "Plan Verify-work",
+      "description_model": "CLI operation `vox plan verify-work`",
       "side_effect_class": "writes_files",
-      "scope_kind": "repository",
-      "reversible": true,
-      "requires_repo": true,
-      "preferred_for_models": true,
-      "mens_planner_visible": true,
       "curated": true
     },
     {

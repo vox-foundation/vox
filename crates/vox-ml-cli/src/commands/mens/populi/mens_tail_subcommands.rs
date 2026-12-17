@@ -25,6 +25,9 @@ pub enum PopuliMensTail {
         /// Disable automatic Hugging Face Hub adapter publish when all blocking gates pass (`VOX_MENS_HF_SYNC=0` equivalent).
         #[arg(long, default_value_t = false)]
         no_hf_sync: bool,
+        /// Gate only this spoke against its frozen base; never touches the root gate_receipt.json.
+        #[arg(long, conflicts_with_all = ["policy", "five_spokes"])]
+        spoke: Option<String>,
     },
 
     /// Evaluate a domain spoke (`agent_episodes`, `rust_bench`, `salvage`, `skill_dispatch`, `patch_edit`, `injection_resist`, `condense`) with
@@ -58,6 +61,18 @@ pub enum PopuliMensTail {
         /// Deterministic episode/generation seed.
         #[arg(long, default_value_t = 42)]
         seed: u64,
+        /// Optional local OpenAI-compatible HTTP endpoint base URL (e.g. `http://127.0.0.1:18080/v1`).
+        #[arg(long)]
+        endpoint: Option<String>,
+        /// Model ID to send when `--endpoint` is set.
+        #[arg(long)]
+        endpoint_model: Option<String>,
+        /// `vuv_v2_bench` items file to score instead of `mens/data/vuv_v2_bench/items.v1.jsonl`
+        /// (e.g. the held-out `mens/data/vuv_v2_heldout/items.v1.jsonl`). Without `--out`,
+        /// `vuv_v2_heldout` writes `suite_report.vuv_v2_heldout.json` and any other custom file
+        /// writes `suite_report.vuv_v2_bench.<dir>.<stem>.json`, never overwriting the bench's own.
+        #[arg(long)]
+        vuv_items: Option<PathBuf>,
     },
 
     /// Capture a base-model BFCL baseline so the beat-base eval gate has a real
@@ -215,4 +230,28 @@ pub enum PopuliMensTail {
         #[arg(long, default_value = "text")]
         format: String,
     },
+
+    /// Copy the workspace release plugin dylib and update Plugin.toml artifacts-sha3 in the local plugins root.
+    #[command(name = "sync-local-plugin")]
+    SyncLocalPlugin {
+        /// Plugin identifier (e.g. `mens-candle-metal`, `mens-candle-cuda`).
+        #[arg(long, default_value = "mens-candle-metal")]
+        plugin: String,
+    },
+
+    /// Show each adapter run's per-spoke gate state from its receipts (no GPU).
+    #[command(name = "gate-status")]
+    GateStatus(crate::commands::mens::eval_gate::gate_status::GateStatusArgs),
+
+    /// Record a finished training run in the per-cell attempt ledger, or print each cell's n/3 status.
+    #[command(name = "attempt")]
+    Attempt(crate::commands::mens::attempt::AttemptArgs),
+
+    /// Measure time to first token against a loopback `vox mens serve` endpoint and write a receipt.
+    #[command(name = "predict-bench")]
+    PredictBench(crate::commands::mens::predict_bench::PredictBenchArgs),
+
+    /// Run a frozen prediction set against a loopback `vox mens serve` endpoint, score it with the pre-registered rule and optionally record the offline result the engine gate reads.
+    #[command(name = "predict-eval")]
+    PredictEval(crate::commands::mens::predict_eval::PredictEvalArgs),
 }

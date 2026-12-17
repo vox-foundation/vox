@@ -83,5 +83,5 @@ All **5 Critical (`CR-01..05`)**, **8 Warning (`WR-01..08`)**, and **2 Info (`IN
 | 8 | `timeout 180s cargo test -p vox-ml-cli --lib commands::mens::eval_gate` (+ `commands::mens::hub`) | `0` | `80 passed; 0 failed` (+ `6 passed; 0 failed` in `mens::hub`) |
 | 9 | `timeout 180s cargo test -p vox-plugin-mens-candle-core --lib` | `0` | `98 passed; 0 failed` |
 | 10 | `timeout 180s cargo test -p vox-populi --features mens-hf-hub --lib mens::` | `0` | `435 passed; 0 failed` |
-| 11 | `env VOX_HUB_CARDS_DIR=/Users/brbrainerd/dev/vox/mens/runs/hub_cards timeout 60s cargo test -p vox-populi --features mens-hf-hub --lib lints_hold_on_rendered_cards_dir -- --ignored` | `0` | `1 passed; 0 failed` |
+| 11 | `env VOX_HUB_CARDS_DIR=mens/runs/hub_cards timeout 60s cargo test -p vox-populi --features mens-hf-hub --lib lints_hold_on_rendered_cards_dir -- --ignored` | `0` | `1 passed; 0 failed` |
 | 12 | `timeout 120s ./target/debug/vox-doc-pipeline --lint-only --paths reference/mens-models.md reference/installation.md architecture/mens-v96-corpus-intelligence-balance-research-2026.md` | `0` | `vox-doc-pipeline lint complete — no hard errors` |

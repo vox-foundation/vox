@@ -350,6 +350,14 @@ contracts:
     enforced_by:
       - vox ci contracts-index
 
+  - id: telemetry-predict-event-v1-schema
+    path: contracts/telemetry/predict-event.v1.schema.json
+    owner: mens
+    kind: json-schema
+    description: Closed-vocabulary, counts-and-latencies-only row of the local prediction engine (predict.event); mirrors vox_telemetry::predict_events.
+    enforced_by:
+      - cargo nextest run -p vox-telemetry predict_events
+
   - id: telemetry-scientia-novelty-decision-calibration-v1-schema
     path: contracts/telemetry/scientia-novelty-decision-calibration.v1.schema.json
     owner: scientia
@@ -786,6 +794,101 @@ contracts:
     description: Versioned policy mapping vox.trace_event.v1 session episodes to SFT, DPO, and eval snapshots (`LEARN-02`).
     enforced_by:
       - vox ci contracts-index
+
+  - id: mens-frozen-baselines-v1
+    path: contracts/mens/frozen-baselines.v1.json
+    owner: mens
+    kind: json
+    description: Tracked frozen base-model suite reports per base pin for the relative spoke gate (D-2).
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens frozen_baselines
+
+  - id: mens-predict-latency-tiers-v1
+    path: contracts/mens/predict-latency-tiers.v1.yaml
+    owner: mens
+    kind: yaml
+    description: Local prediction TTFT budgets, sharing verdict and dedicated endpoint derived from the S1 receipt; every value is recomputed from the receipt by a test.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_tier
+
+  - id: mens-predict-prompts-v1
+    path: contracts/mens/predict-prompts.v1.json
+    owner: mens
+    kind: json
+    description: The one copy of the prediction prompt text (system, context prefix, one instruction per kind), shared by the engine and the offline evaluation and bound into every recorded offline result by digest.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_core
+
+  - id: mens-predict-suite-next-prompt-dev-v1
+    path: contracts/mens/predict-suites/next_prompt.dev.v1.json
+    owner: mens
+    kind: json
+    description: The dev set (10 items) for next_prompt, authored synthetic text with llm-generated provenance and no independent human review; the only set used for iteration.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_set
+      - cargo nextest run -p vox-orchestrator-mcp --test predict_sets
+
+  - id: mens-predict-suite-next-prompt-gate-v1
+    path: contracts/mens/predict-suites/next_prompt.gate.v1.json
+    owner: mens
+    kind: json
+    description: The frozen gate set (30 items) for next_prompt, authored synthetic text with llm-generated provenance and no independent human review; scored once per recorded result and never tuned against.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_set
+      - cargo nextest run -p vox-orchestrator-mcp --test predict_sets
+
+  - id: mens-predict-suite-live-ghost-dev-v1
+    path: contracts/mens/predict-suites/live_ghost.dev.v1.json
+    owner: mens
+    kind: json
+    description: The dev set (10 items) for live_ghost, authored synthetic text with llm-generated provenance and no independent human review; the only set used for iteration.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_set
+      - cargo nextest run -p vox-orchestrator-mcp --test predict_sets
+
+  - id: mens-predict-suite-live-ghost-gate-v1
+    path: contracts/mens/predict-suites/live_ghost.gate.v1.json
+    owner: mens
+    kind: json
+    description: The frozen gate set (30 items) for live_ghost, authored synthetic text with llm-generated provenance and no independent human review; scored once per recorded result and never tuned against.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_set
+      - cargo nextest run -p vox-orchestrator-mcp --test predict_sets
+
+  - id: mens-predict-suite-reply-chips-dev-v1
+    path: contracts/mens/predict-suites/reply_chips.dev.v1.json
+    owner: mens
+    kind: json
+    description: The dev set (10 items) for reply_chips, authored synthetic text with llm-generated provenance and no independent human review; the only set used for iteration.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_set
+      - cargo nextest run -p vox-orchestrator-mcp --test predict_sets
+
+  - id: mens-predict-suite-reply-chips-gate-v1
+    path: contracts/mens/predict-suites/reply_chips.gate.v1.json
+    owner: mens
+    kind: json
+    description: The frozen gate set (30 items) for reply_chips, authored synthetic text with llm-generated provenance and no independent human review; scored once per recorded result and never tuned against.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_set
+      - cargo nextest run -p vox-orchestrator-mcp --test predict_sets
+
+  - id: mens-predict-offline-v1
+    path: contracts/mens/predict-offline.v1.json
+    owner: mens
+    kind: json
+    description: The recorded offline prediction results (per base pin and kind) the engine gate reads. Empty until `vox mens predict-eval --record` records a real measurement; the gate refuses every kind while it is empty or stale.
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens predict_offline
+      - cargo nextest run -p vox-ml-cli --features gpu predict_eval
+
+  - id: mens-attempt-ledger-schema-v1
+    path: contracts/mens/attempt-ledger.v1.schema.json
+    owner: mens
+    kind: json-schema
+    description: Schema for the append-only, hash-chained training-attempt ledger of one spoke x size cell (cap of 3, one diagnosis class per attempt).
+    enforced_by:
+      - cargo nextest run -p vox-populi --features mens attempt_ledger
 
   - id: eval-syntax-k-event-schema
     path: contracts/eval/syntax-k-event.schema.json
@@ -1833,3 +1936,12 @@ contracts:
     description: JSON Schema for contracts/mens/spoke-scope-policy.v1.yaml.
     enforced_by:
       - vox ci contracts-index
+
+  - id: distribution-release-manifest-v1-schema
+    path: contracts/distribution/release-manifest.v1.schema.json
+    owner: platform-release
+    kind: json-schema
+    description: JSON Schema for release-manifest.v1.json (release tag, commit, workspace_version, channel, and checksum-verified artifacts).
+    enforced_by:
+      - vox ci contracts-index
+      - vox ci release-manifest

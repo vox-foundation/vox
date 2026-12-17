@@ -2,7 +2,7 @@
 
 **Domain:** Unified Light ↔ Deep Research Continuum, Extreme-Data Streaming Ingestion, Calibrated Socrates/NLI/Novelty Verification, Continuous Direct Publication Flywheel & Deterministic Before/After Benchmark Diff Telemetry (Milestone v7.6)
 **Researched:** 2026-11-14
-**Confidence:** HIGH (verified line-by-line against `/Users/brbrainerd/dev/vox/Cargo.toml`, `docs/src/architecture/layers.toml`, `crates/vox-*/`, `crates/vox-gui/ui/package.json`, and 2025–2026 upstream API/crate specifications)
+**Confidence:** HIGH (verified line-by-line against `Cargo.toml`, `docs/src/architecture/layers.toml`, `crates/vox-*/`, `crates/vox-gui/ui/package.json`, and 2025–2026 upstream API/crate specifications)
 
 ## Executive Thesis: Zero-External-Crate-Addition Architecture
 
@@ -181,12 +181,12 @@ All outbound HTTP clients MUST build from `vox_http_client::client_builder()` (`
 ## Sources
 
 ### Vox Codebase SSOTs (Verified in Tree)
-- `/Users/brbrainerd/dev/vox/Cargo.toml:61-456` — Workspace crate inventory, centralized dependency versions, `rust-version = "1.96"`, `edition = "2024"`, and `[patch.crates-io]` pins.
-- `/Users/brbrainerd/dev/vox/docs/src/architecture/layers.toml:150-271` — Layer assignments (`vox-similarity` L2, `vox-eval` L2, `vox-scientia` L3, `vox-publisher` L3, `vox-research-shim` L3, `vox-search` L3).
-- `/Users/brbrainerd/dev/vox/docs/src/architecture/scientia-publication-and-deep-research-claims-vs-reality-audit-2026.md:18-171` — Grounded 10-gap matrix (`RES-01..04`, `PUB-01..04`, `SCIGUI-01..04`).
-- `/Users/brbrainerd/dev/vox/docs/src/architecture/deep-research-trust-novelty-scoring-landscape-2026-08-01.md:17-79` — Prior trust/novelty/NLI survey (corrected above to replace `fastembed`/`ort` with pure-Rust `candle` + `vox_actor_runtime::llm` + `vox-similarity`).
-- `/Users/brbrainerd/dev/vox/docs/src/architecture/cryptography-ssot-2026.md:13-63` & `crates/vox-code-audit/src/detectors/crypto_ban.rs:23-150` — Build-toolchain invariant and `vox/crypto/banned-crate-import` enforcement.
-- `/Users/brbrainerd/dev/vox/crates/vox-similarity/src/{signature,index}.rs`, `crates/vox-actor-runtime/src/llm/{embed,stream,chat}.rs`, `crates/vox-search/src/{trust,openalex,memory_hybrid}.rs`, `crates/vox-scientia/src/{claim_extractor/minicheck.rs,inspect_bridge/novelty.rs,nanopub/spec.rs,manuscript/latex/bundle.rs}`, `crates/vox-publisher/src/{scientia_prior_art.rs,zenodo_metadata.rs,scholarly/openreview.rs,scholarly/crossref_deposit.rs}`, `crates/vox-db/src/store/ops_embedding_cache.rs`, `crates/vox-gui/ui/{package.json,src/transport.ts}`.
+- `Cargo.toml:61-456` — Workspace crate inventory, centralized dependency versions, `rust-version = "1.96"`, `edition = "2024"`, and `[patch.crates-io]` pins.
+- `docs/src/architecture/layers.toml:150-271` — Layer assignments (`vox-similarity` L2, `vox-eval` L2, `vox-scientia` L3, `vox-publisher` L3, `vox-research-shim` L3, `vox-search` L3).
+- `docs/src/architecture/scientia-publication-and-deep-research-claims-vs-reality-audit-2026.md:18-171` — Grounded 10-gap matrix (`RES-01..04`, `PUB-01..04`, `SCIGUI-01..04`).
+- `docs/src/architecture/deep-research-trust-novelty-scoring-landscape-2026-08-01.md:17-79` — Prior trust/novelty/NLI survey (corrected above to replace `fastembed`/`ort` with pure-Rust `candle` + `vox_actor_runtime::llm` + `vox-similarity`).
+- `docs/src/architecture/cryptography-ssot-2026.md:13-63` & `crates/vox-code-audit/src/detectors/crypto_ban.rs:23-150` — Build-toolchain invariant and `vox/crypto/banned-crate-import` enforcement.
+- `crates/vox-similarity/src/{signature,index}.rs`, `crates/vox-actor-runtime/src/llm/{embed,stream,chat}.rs`, `crates/vox-search/src/{trust,openalex,memory_hybrid}.rs`, `crates/vox-scientia/src/{claim_extractor/minicheck.rs,inspect_bridge/novelty.rs,nanopub/spec.rs,manuscript/latex/bundle.rs}`, `crates/vox-publisher/src/{scientia_prior_art.rs,zenodo_metadata.rs,scholarly/openreview.rs,scholarly/crossref_deposit.rs}`, `crates/vox-db/src/store/ops_embedding_cache.rs`, `crates/vox-gui/ui/{package.json,src/transport.ts}`.
 
 ### External 2025–2026 Specifications & Prior Art
 - **Crossref & Retraction Watch REST API Integration (Production Jan 2025–2026)**: Crossref REST `/works/{doi}` `updated-by` / `update-to` (`type: "retraction"`) synced daily with Retraction Watch (`https://www.crossref.org/blog/retraction-watch-retractions-now-in-the-crossref-api/`). — *HIGH confidence*

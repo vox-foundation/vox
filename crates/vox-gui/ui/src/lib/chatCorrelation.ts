@@ -5,7 +5,7 @@
 //! `task_completed`/`task_failed` finalize. See
 //! `docs/src/architecture/vox-gui-harness-buildout-plan-2026.md` (B4-chat).
 
-import type { TurnEventDto } from '../types/dashboard';
+import type { ChatTurnProvenanceDto, TurnEventDto } from '../types/dashboard';
 
 export type ChatRole = 'user' | 'assistant' | 'system';
 export type ChatStatus = 'pending' | 'streaming' | 'done' | 'failed';
@@ -36,6 +36,8 @@ export interface ChatMessage {
   /** Turn events derived from tool RESULTS (synchronous chat path only —
    *  see `lib/chatSend.ts`'s `ParsedChatReply` and Rust `turn_event_for_result`). */
   events?: TurnEventDto[];
+  /** Routing/cascade provenance for this assistant reply. */
+  provenance?: ChatTurnProvenanceDto | null;
 }
 
 /** How long an assistant bubble may sit in `pending` before the client-side

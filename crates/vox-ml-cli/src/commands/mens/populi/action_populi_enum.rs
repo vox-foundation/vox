@@ -270,6 +270,15 @@ pub enum PopuliAction {
         /// Enable document-masked sequence packing with per-document RoPE position reset.
         #[arg(long, default_value_t = false)]
         sequence_packing: bool,
+        /// Monolithic ORPO odds-ratio loss weight `lambda` (default off: 0.0).
+        #[arg(long)]
+        orpo_lambda: Option<f64>,
+        /// Clamped Schulman `k3` reverse-KL anchor weight `beta` against frozen NF4 base (default off: 0.0).
+        #[arg(long)]
+        kl_beta: Option<f64>,
+        /// Reference-anchored DPO/RPO margin scale `beta` replacing ORPO log-odds when `> 0.0` (requires `--orpo-lambda > 0`).
+        #[arg(long)]
+        dpo_beta: Option<f64>,
     },
 
     #[cfg(not(feature = "gpu"))]
@@ -648,6 +657,12 @@ pub enum PopuliAction {
         /// Discard this run's per-item checkpoint instead of resuming from it
         #[arg(long)]
         force_restart: bool,
+        /// Optional local OpenAI-compatible HTTP endpoint base URL (e.g. `http://127.0.0.1:18080/v1`).
+        #[arg(long)]
+        endpoint: Option<String>,
+        /// Model ID to send when `--endpoint` is set.
+        #[arg(long)]
+        endpoint_model: Option<String>,
     },
 
     /// Hugging Face Hub operations (upload / download model artifacts)

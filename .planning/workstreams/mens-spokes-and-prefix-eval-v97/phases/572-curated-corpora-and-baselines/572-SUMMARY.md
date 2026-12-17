@@ -21,7 +21,7 @@ requirements: [DATA-01, DATA-02, DATA-03, DATA-04]
    - Updated `mens/config/{mix-harness,mix-tool-selection,mix-argument-generation}.yaml` to `optional: false` against `target/dogfood_v97/harness/*.jsonl`.
 
 3. **572-03 (`DATA-03` — Clean-Checkout CI Hygiene & Workspace-Relative Mix Reports):**
-   - Added declarative `is_declared_generated_mix_source` in `crates/vox-corpus/src/training/mix_prepare.rs` and `normalize_report_path` in `crates/vox-corpus/src/corpus/mix/mod.rs` (zero `/Users/...` host paths in `*.mix_report.json`).
+   - Added declarative `is_declared_generated_mix_source` in `crates/vox-corpus/src/training/mix_prepare.rs` and `normalize_report_path` in `crates/vox-corpus/src/corpus/mix/mod.rs` (zero `$HOME` host paths in `*.mix_report.json`).
 
 4. **572-04 & 572-05 (`DATA-04` — CLI Wire-Up & 4-Base Unadapted Metal Baselines):**
    - Wired `vox-ml-cli mens corpus build-rust-v97` and `build-harness-v97` in `crates/vox-ml-cli/src/commands/corpus/mod.rs`.

@@ -1,0 +1,29 @@
+{
+  "schema": "vox_predict_set_v1",
+  "kind": "next_prompt",
+  "tier": "dev",
+  "set_id": "next_prompt-dev-v1",
+  "provenance": {
+    "authorship": "llm-generated",
+    "authorship_model": "claude-sonnet-5-5",
+    "created": "2026-12-12",
+    "verification_steps": [
+      "Mechanical lint by validate_set (schema, spread, hygiene, provenance fields) and the scrub cross-check (every context equals what the engine's scrub_turn returns and contains no secret shape).",
+      "The author's own second pass of every item against a checklist: no private data, the reference is a plausible human reply, the item is not answerable by echoing the context, no near-duplicate of another item in the same file."
+    ],
+    "independent_human_review": false,
+    "human_attested_by": null
+  },
+  "items": [
+    {"id": "np-d-01", "group": "coding", "context": "I extracted the date parsing into its own function and gave it a clear name. The function now returns an error for malformed input instead of guessing. Two old tests needed small updates.", "references": ["Show me how the error type looks now.", "Run the full test file and tell me what changed."]},
+    {"id": "np-d-02", "group": "coding", "context": "The endpoint now validates the request body before touching the database. Invalid payloads get a clear message and a client error status. Valid ones follow the old path unchanged.", "references": ["Add a test with a missing required field.", "Document the new error format for the frontend team."]},
+    {"id": "np-d-03", "group": "explanation", "context": "A closure is a function that remembers the variables from the place where it was created. Even after that place has finished running, the function can still read and change them. That is how counters and callbacks keep their state.", "references": ["Give me a small counter example I can paste in.", "Does this cause memory leaks sometimes?"]},
+    {"id": "np-d-04", "group": "explanation", "context": "A database index works like the index of a book. It lets the engine jump to matching rows instead of reading every page. The price is extra space and slightly slower writes.", "references": ["Which columns are worth indexing first?", "How do I check whether a query actually uses one?"]},
+    {"id": "np-d-05", "group": "planning", "context": "I would split the website redesign into three milestones. First the navigation and layout, then the individual pages, and last the polish and accessibility pass. Each milestone ends with a short review.", "references": ["Put rough dates next to each milestone.", "Who is available to run the final accessibility check?"]},
+    {"id": "np-d-06", "group": "planning", "context": "For the team offsite we have two venues in mind. One is close to the office and cheap, the other is a day away but has better meeting rooms. The decision depends on how much travel the team will accept.", "references": ["Ask everyone which they would prefer in a quick poll.", "Compare the total cost including travel for both."]},
+    {"id": "np-d-07", "group": "troubleshooting", "context": "The container exits right after it starts. The logs end with a permission error on the data folder. The folder is owned by root while the process runs as a normal user.", "references": ["Change the owner of the folder and restart it.", "Could the image be rebuilt so the data lives somewhere writable?"]},
+    {"id": "np-d-08", "group": "troubleshooting", "context": "The chart renders blank on the first load but appears after a refresh. That pattern suggests the data arrives after the component has already drawn. Waiting for the data before drawing should help.", "references": ["Show me where the chart reads its data.", "Add a loading state while the request is pending."]},
+    {"id": "np-d-09", "group": "writing", "context": "I tightened the introduction so the first sentence states the claim directly. The background now comes after it instead of before. The paragraph is two sentences shorter.", "references": ["Check whether the conclusion still matches the new opening.", "Let's see the revised version in full."]},
+    {"id": "np-d-10", "group": "writing", "context": "The thank-you note thanks your host for the dinner and mentions the dessert by name. It closes by suggesting you return the invitation next month. The tone is warm and brief.", "references": ["Make the closing sound less like a promise.", "Add a line about meeting her family."]}
+  ]
+}

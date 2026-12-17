@@ -14,7 +14,7 @@ status: all_fixed
 **Fixed at:** 2026-11-09T03:10:00Z
 **Source review:** `.planning/phases/339-model-cards-v2/339-REVIEW.md`
 **Iteration:** 2
-**Verification environment:** Main checkouts (`/Users/brbrainerd/dev/vox-mens-compare` and `/Users/brbrainerd/dev/vox`, synchronized byte-for-byte; `vm.Script` syntax check + `rustfmt --edition 2024`)
+**Verification environment:** Main checkouts (`$HOME/dev/vox-mens-compare` and `$HOME/dev/vox`, synchronized byte-for-byte; `vm.Script` syntax check + `rustfmt --edition 2024`)
 
 **Summary:**
 - Findings in scope: 7 (`CR-01`, `CR-02`, `WR-01`, `WR-02`, `WR-03`, `WR-04`, `IN-01`)

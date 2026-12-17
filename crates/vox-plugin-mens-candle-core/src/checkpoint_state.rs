@@ -93,6 +93,31 @@ pub fn fingerprint_file(path: &Path) -> Option<String> {
     Some(format!("{:016x}", h.finish()))
 }
 
+/// Content + objective fingerprint combining [`fingerprint_file`] with non-zero smart-tuning
+/// objective hyperparameters (`orpo_lambda`, `kl_beta`, `dpo_beta`) using distinct field tags.
+///
+/// When all three hyperparameters are `0.0`, returns the exact [`fingerprint_file`] hex digest
+/// for 100% backward compatibility with existing checkpoints.
+#[must_use]
+pub fn fingerprint_file_with_objective(
+    path: &Path,
+    config: &crate::config::LoraTrainingConfig,
+) -> Option<String> {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let base = fingerprint_file(path)?;
+    if config.orpo_lambda == 0.0 && config.kl_beta == 0.0 && config.dpo_beta == 0.0 {
+        return Some(base);
+    }
+    let mut h = DefaultHasher::new();
+    "orpo_lambda".hash(&mut h);
+    config.orpo_lambda.to_bits().hash(&mut h);
+    "kl_beta".hash(&mut h);
+    config.kl_beta.to_bits().hash(&mut h);
+    "dpo_beta".hash(&mut h);
+    config.dpo_beta.to_bits().hash(&mut h);
+    Some(format!("{base}:obj={:016x}", h.finish()))
+}
+
 impl CheckpointState {
     /// Returns the path where the checkpoint file lives inside `output_dir`.
     pub fn path_in(output_dir: &Path) -> PathBuf {

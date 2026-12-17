@@ -2,7 +2,9 @@
 title: "ADR 004: Codex over Arca over Turso"
 description: "Official documentation for ADR 004: Codex over Arca over Turso for the Vox language. Detailed technical reference, architecture guides, a"
 category: "Architecture Decisions (ADRs)"
-training_eligible: true
+status: "legacy"
+superseded_by: "docs/src/reference/env-vars.md"
+training_eligible: false
 
 schema_type: "TechArticle"
 ---

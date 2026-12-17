@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import { open as openFileDialog } from '@tauri-apps/plugin-dialog';
 import { Glass } from '../../ui/Glass';
+import { GhostTextOverlay } from '../../ui/ghost/GhostTextOverlay';
+import { isGhostAcceptKey, isGhostDismissKey } from '../../ui/ghost/isGhostAcceptKey';
 import { Icon, KeycapIcon } from '../../ui/Icons';
 import { Popover } from '../../ui/Popover';
 import { VoxSelect } from '../../ui/Select';
@@ -44,6 +46,12 @@ import {
   resolveInternalModeSlash,
 } from '../../../lib/slashRouter';
 import { DriveConsole } from './DriveConsole';
+import { ContextChip, type ChipData } from './ContextChip';
+import { KeybindHudPopover } from './KeybindHudPopover';
+import { ComposerPredictionBar } from './prediction/ComposerPredictionBar';
+import { PredictionControls } from './prediction/PredictionControls';
+import { useComposerPrediction } from './prediction/useComposerPrediction';
+import type { RuleChipMessage } from './prediction/ruleChips';
 import { CLUTCH_DETENTS, CV_MODES, CV_MODE_OPTIONS, defaultControl, publishControlState, publishModelOverride, type ClutchId, type ControlState, type CvModeId, type RiskId } from '../../../lib/driveConsole';
 import { PromptHistoryController } from '../../../lib/chat/promptHistory';
 import { registerLoquelaDriveApi } from '../../../lib/useDriveBus';
@@ -90,89 +98,6 @@ const ROUTING_TIERS = [
   { id: "mesh", label: "Mesh · Peers", detail: "peers · $0 · Free", cost: 0 as number | null, lat: null as number | null },
   { id: "cloud", label: "Cloud", detail: "cloud tier · 0% Vox markup", cost: null as number | null, lat: null as number | null },
 ];
-
-interface ChipData {
-  id: string;
-  kind: 'file' | 'skill' | 'agent' | 'branch' | 'url' | 'image' | 'term';
-  label: string;
-  meta?: string;
-}
-
-const CHIP_ICON_MAP: Record<ChipData['kind'], React.ComponentType<{ className?: string }>> = {
-  file: Icon.file,
-  skill: Icon.bolt,
-  agent: Icon.users,
-  branch: Icon.branch,
-  url: Icon.link,
-  image: Icon.eye,
-  term: Icon.terminal,
-};
-
-function Chip({
-  chip,
-  onRemove,
-  onEdit,
-}: {
-  chip: ChipData;
-  onRemove: (c: ChipData) => void;
-  onEdit?: (c: ChipData, nextLabel: string) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(chip.label);
-  const IconCmp = CHIP_ICON_MAP[chip.kind] ?? Icon.file;
-  const tone = chip.kind === "file"   ? "border-(--color-status-warn)/25 text-(--color-status-warn) bg-(--color-status-warn)/5"
-            : chip.kind === "skill"  ? "border-brass/30 text-brass bg-brass/5"
-            : chip.kind === "agent"  ? "border-violet-400/25 text-violet-300 bg-violet-400/5"
-            : chip.kind === "branch" ? "border-(--color-status-pass)/25 text-(--color-status-pass) bg-(--color-status-pass)/5"
-            : chip.kind === "term"   ? "border-(--color-status-pass)/30 text-(--color-status-pass) bg-(--color-status-pass)/10"
-            :                          "border-border-subtle text-text-secondary bg-overlay-subtle";
-  const commit = () => {
-    const trimmed = draft.trim();
-    if (trimmed && trimmed !== chip.label) {
-      onEdit?.(chip, trimmed);
-    }
-    setEditing(false);
-  };
-  return (
-    <span data-testid={`loquela-chip-${chip.kind}`} className={`group inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[11px] ${tone}`}>
-      <IconCmp className="size-3" />
-      {editing ? (
-        <input
-          autoFocus
-          data-testid={`loquela-chip-edit-input-${chip.id}`}
-          aria-label={`Edit context chip ${chip.label}`}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') commit();
-            if (e.key === 'Escape') {
-              setDraft(chip.label);
-              setEditing(false);
-            }
-          }}
-          className="w-32 rounded border border-brass/40 bg-surface-base/80 px-1 py-0.5 font-mono text-[11px] text-text-primary outline-hidden"
-        />
-      ) : (
-        <button
-          type="button"
-          data-testid={`loquela-chip-edit-${chip.id}`}
-          data-allow-ellipsis="true"
-          aria-label={`Edit ${chip.label}`}
-          onClick={() => {
-            setDraft(chip.label);
-            setEditing(true);
-          }}
-          className="truncate max-w-[180px] text-left hover:underline"
-        >
-          {chip.label}
-        </button>
-      )}
-      {chip.meta && <span className="text-text-muted">· {chip.meta}</span>}
-      <button type="button" aria-label={`Remove ${chip.label}`} onClick={() => onRemove(chip)} className="ml-0.5 opacity-40 hover:opacity-100"><Icon.x className="size-2.5" aria-hidden="true" /></button>
-    </span>
-  );
-}
 
 export interface SessionBudgetDisplay {
   spent: number;
@@ -225,6 +150,10 @@ interface LoquelaProps {
   selectedModelId?: string | null;
   /** Optional active session token count to trigger the >24k Compact Context chip (HUMANE-03). */
   contextTokens?: number;
+  /** Active chat session id used for composer prediction requests. */
+  sessionId?: string;
+  /** Conversation messages used to derive deterministic rule chips and turn-end prediction context. */
+  messages?: ReadonlyArray<RuleChipMessage>;
 }
 
 /** Send modes. `plan` is a real execution (buildChatTurn → `execution: 'plan'`), so it gets a menu entry. */
@@ -295,9 +224,12 @@ export function Loquela({
   onModelPick,
   selectedModelId = null,
   contextTokens = 0,
+  sessionId,
+  messages = [],
 }: LoquelaProps) {
   const embedded = useIsEmbeddedSurface();
   const [text, setText] = useState("");
+  const [caretAtEnd, setCaretAtEnd] = useState(true);
   const [mode, setMode] = useState<ComposerInteractionMode>("act");
   const [tier, setTier] = useState("auto");
   const [tierQuery, setTierQuery] = useState('');
@@ -563,6 +495,7 @@ export function Loquela({
   const [postureOpen, setPostureOpen] = useState(false);
 
   const taRef = useRef<HTMLTextAreaElement>(null);
+  const ghostOverlayRef = useRef<HTMLDivElement>(null);
   const tierRootRef = useRef<HTMLDivElement>(null);
   const postureRootRef = useRef<HTMLDivElement>(null);
 
@@ -1123,15 +1056,28 @@ export function Loquela({
 
   dispatchPromptRef.current = (rawText: string) => submitPrompt(rawText, EMPTY_INTENT);
 
-  const send = async () => {
-    if (!canSend) return;
-    await submitPrompt(text, intent);
-  };
-
   const popoverVisible =
     (slashOpen || showAtPopover || intellisenseForceOpen) && intellisenseItems.length > 0;
 
-  const onKey = (e: React.KeyboardEvent) => {
+  const hasFailedTermBlocks = termBridge.blocks.some(
+    (b) => b.status === 'Failed' || (b.exit_code ?? 0) !== 0,
+  );
+  const prediction = useComposerPrediction({
+    sessionId,
+    draftText: text,
+    messages,
+    hasFailedTermBlocks,
+    taskInProgress,
+    suppressGhost: popoverVisible || Boolean(loquelaGhost),
+  });
+
+  const send = async () => {
+    if (!canSend) return;
+    if (prediction.liveGhost) prediction.dismissKind('live_ghost');
+    await submitPrompt(text, intent);
+  };
+
+  const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
       const k = e.key.toLowerCase();
       if (k === '1' || k === '2' || k === '3' || k === '4') {
@@ -1251,6 +1197,51 @@ export function Loquela({
       setIntellisenseForceOpen(false);
       return;
     }
+    if (!popoverVisible && prediction.liveGhost) {
+      const selStart = e.currentTarget.selectionStart;
+      const selEnd = e.currentTarget.selectionEnd;
+      const atEnd =
+        caretAtEnd &&
+        typeof selStart === 'number' &&
+        typeof selEnd === 'number' &&
+        selStart === selEnd &&
+        selEnd === text.length;
+      if (
+        atEnd &&
+        isGhostAcceptKey({
+          key: e.key,
+          ghost: prediction.liveGhost,
+          value: text,
+          selectionStart: selStart,
+          selectionEnd: selEnd,
+          ctrlKey: e.ctrlKey,
+          metaKey: e.metaKey,
+          altKey: e.altKey,
+          shiftKey: e.shiftKey,
+          isComposing: e.nativeEvent?.isComposing,
+        })
+      ) {
+        e.preventDefault();
+        const suffix = prediction.acceptLiveGhost();
+        if (suffix) {
+          setText((prev) => `${prev}${suffix}`);
+          setCaretAtEnd(true);
+        }
+        return;
+      }
+      if (
+        atEnd &&
+        isGhostDismissKey({
+          key: e.key,
+          ghost: prediction.liveGhost,
+          isComposing: e.nativeEvent?.isComposing,
+        })
+      ) {
+        e.preventDefault();
+        prediction.dismissKind('live_ghost');
+        return;
+      }
+    }
     if (e.key === "ArrowUp" && (!text || histIdx >= 0) && promptHistoryRef.current.size() > 0) {
       e.preventDefault();
       const nextVal = promptHistoryRef.current.navigateUp(text);
@@ -1288,9 +1279,6 @@ export function Loquela({
     }
   };
 
-  const hasFailedTermBlocks = termBridge.blocks.some(
-    (b) => b.status === 'Failed' || (b.exit_code ?? 0) !== 0,
-  );
   const hasPinnedTermBlocks = termBridge.pinnedBlockIds.length > 0;
   const hasActiveSession = Boolean(termBridge.activeSessionId);
   const latestExit =
@@ -1305,7 +1293,7 @@ export function Loquela({
           <div className="flex flex-wrap items-center gap-1.5 pb-1.5">
             <span className="font-display text-[11px] uppercase tracking-[0.13em] text-text-muted">Context</span>
             {chips.map(c => (
-              <Chip
+              <ContextChip
                 key={c.id}
                 chip={c}
                 onRemove={(x) => setChips(chips.filter(y => y.id !== x.id))}
@@ -1345,9 +1333,30 @@ export function Loquela({
           </div>
         )}
 
+        <ComposerPredictionBar
+          chips={prediction.chips}
+          nextPrompt={prediction.nextPrompt}
+          onAcceptChip={(chip) => {
+            const next = prediction.acceptChip(chip);
+            setText(next);
+            setCaretAtEnd(true);
+            taRef.current?.focus();
+          }}
+          onAcceptNextPrompt={() => {
+            const next = prediction.acceptNextPrompt();
+            if (next) {
+              setText(next);
+              setCaretAtEnd(true);
+              taRef.current?.focus();
+            }
+          }}
+          onDismissChips={() => prediction.dismissKind('reply_chips')}
+          onDismissNextPrompt={() => prediction.dismissKind('next_prompt')}
+        />
+
         <div className="relative flex items-center gap-2">
           <div className="relative flex-1">
-            {loquelaGhost && (
+            {loquelaGhost ? (
               <span
                 aria-hidden="true"
                 data-testid="loquela-ghost"
@@ -1356,13 +1365,43 @@ export function Loquela({
                 <span>{activeIntelliSenseItem?.label}</span>
                 <KeycapIcon keyName="Tab" className="size-3 inline-block shrink-0" />
               </span>
+            ) : (
+              <GhostTextOverlay
+                mode="overlay"
+                prefix={text}
+                ghost={prediction.liveGhost}
+                visible={!popoverVisible && caretAtEnd}
+                testId="ghost"
+                overlayRef={(el) => {
+                  ghostOverlayRef.current = el;
+                  if (el && taRef.current) el.scrollTop = taRef.current.scrollTop;
+                }}
+                overlayClassName="pointer-events-none absolute inset-0 overflow-hidden py-1.5 text-[13.5px] leading-snug whitespace-pre-wrap break-words"
+              />
             )}
             <textarea
               id="loquela-composer"
               ref={taRef}
               value={text}
               aria-label="Task composer"
-              onChange={e => setText(e.target.value)}
+              onChange={(e) => {
+                const nextVal = e.target.value;
+                setText(nextVal);
+                setCaretAtEnd(
+                  (e.target.selectionStart ?? nextVal.length) === nextVal.length &&
+                    (e.target.selectionEnd ?? nextVal.length) === nextVal.length,
+                );
+              }}
+              onSelect={(e) => {
+                const el = e.currentTarget;
+                setCaretAtEnd(
+                  (el.selectionStart ?? text.length) === text.length &&
+                    (el.selectionEnd ?? text.length) === text.length,
+                );
+              }}
+              onScroll={(e) => {
+                if (ghostOverlayRef.current) ghostOverlayRef.current.scrollTop = e.currentTarget.scrollTop;
+              }}
               onKeyDown={onKey}
               onFocus={() => setFocused(true)}
               onBlur={() => setTimeout(() => setFocused(false), 120)}
@@ -1682,6 +1721,12 @@ export function Loquela({
             <span>@kb:{kbScope}</span>
           </button>
 
+          <PredictionControls
+            status={prediction.status}
+            toggles={prediction.toggles}
+            onToggleKind={prediction.setKindToggle}
+          />
+
           {Math.max(tokens, contextTokens) > 24_000 && (
             <button
               type="button"
@@ -1729,116 +1774,50 @@ export function Loquela({
                 </span>
               </span>
 
-              <div className="relative">
-                <button
-                  type="button"
-                  data-testid="loquela-keybind-hud-toggle"
-                  data-keybind="Alt+/"
-                  aria-keyshortcuts="Alt+/"
-                  aria-expanded={keybindHudOpen}
-                  aria-label="Session posture keyboard shortcuts"
-                  onClick={() => setKeybindHudOpen((o) => !o)}
-                  className="inline-flex h-6 items-center gap-1 rounded-full border border-border-subtle bg-overlay-subtle px-2 font-mono text-[11px] text-text-secondary transition hover:border-brass/50 hover:text-brass"
-                >
-                  <span>Keys</span>
-                  <span className="text-text-muted">Alt+/</span>
-                </button>
-                <Popover open={keybindHudOpen}>
-                  <div
-                    data-testid="loquela-keybind-hud-panel"
-                    role="dialog"
-                    aria-label="Real-time session posture shortcuts"
-                    className="w-72 space-y-1.5 p-1 font-mono text-[11px]"
-                  >
-                    <div className="flex items-center justify-between border-b border-border-subtle pb-1 text-[11px] uppercase tracking-[0.08em] text-text-muted">
-                      <span>Real-Time Session Knobs</span>
-                      <span className="text-brass">Persisted</span>
-                    </div>
-                    <button
-                      type="button"
-                      data-testid="loquela-hud-cycle-clutch"
-                      onClick={() => {
-                        const nextClutch = CLUTCH_CYCLE[(CLUTCH_CYCLE.indexOf(control.clutch) + 1) % CLUTCH_CYCLE.length];
-                        userTouchedControlRef.current = true;
-                        setControl((c) => ({ ...c, clutch: nextClutch }));
-                        syncSessionPosture({ clutch: nextClutch });
-                      }}
-                      className="flex w-full items-center justify-between rounded px-1.5 py-1 text-left hover:bg-overlay-subtle"
-                    >
-                      <span className="text-text-secondary">Mode (Alt+1..4 / Alt+C)</span>
-                      <span className="rounded-full border border-brass/30 bg-brass/10 px-2 py-0.5 text-[11px] text-brass">{control.clutch}</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="loquela-hud-cycle-risk"
-                      onClick={() => {
-                        const nextRisk = RISK_CYCLE[(RISK_CYCLE.indexOf(control.risk) + 1) % RISK_CYCLE.length];
-                        userTouchedControlRef.current = true;
-                        setControl((c) => ({ ...c, risk: nextRisk }));
-                        syncSessionPosture({ risk: nextRisk });
-                      }}
-                      className="flex w-full items-center justify-between rounded px-1.5 py-1 text-left hover:bg-overlay-subtle"
-                    >
-                      <span className="text-text-secondary">Risk Posture (Alt+R)</span>
-                      <span className="rounded-full border border-brass/30 bg-brass/10 px-2 py-0.5 text-[11px] text-brass">{control.risk}</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="loquela-hud-cycle-tier"
-                      onClick={() => {
-                        const curTier = isRoutingTierId(tier) ? (tier as (typeof TIER_CYCLE)[number]) : 'auto';
-                        const nextTier = TIER_CYCLE[(TIER_CYCLE.indexOf(curTier) + 1) % TIER_CYCLE.length];
-                        setTier(nextTier);
-                        onModelPick?.(null);
-                        syncSessionPosture({ tier: nextTier });
-                      }}
-                      className="flex w-full items-center justify-between rounded px-1.5 py-1 text-left hover:bg-overlay-subtle"
-                    >
-                      <span className="text-text-secondary">Runtime Tier (Alt+T)</span>
-                      <span className="rounded-full border border-brass/30 bg-brass/10 px-2 py-0.5 text-[11px] text-brass">{isRoutingTierId(effectiveTierId) ? effectiveTierId : 'pinned'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="loquela-hud-cycle-track"
-                      onClick={() => {
-                        const nextSend = SEND_MODE_CYCLE[(SEND_MODE_CYCLE.indexOf(executionMode) + 1) % SEND_MODE_CYCLE.length];
-                        setExecutionMode(nextSend);
-                        syncSessionPosture({ execution_mode: nextSend });
-                      }}
-                      className="flex w-full items-center justify-between rounded px-1.5 py-1 text-left hover:bg-overlay-subtle"
-                    >
-                      <span className="text-text-secondary">Send Track (Alt+M)</span>
-                      <span className="rounded-full border border-brass/30 bg-brass/10 px-2 py-0.5 text-[11px] text-brass">{executionMode}</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="loquela-hud-cycle-oversight"
-                      onClick={() => {
-                        const nextOvs = OVERSIGHT_CYCLE[(OVERSIGHT_CYCLE.indexOf(oversightLevel) + 1) % OVERSIGHT_CYCLE.length];
-                        setOversightLevel(nextOvs);
-                        syncSessionPosture({ oversight_level: nextOvs });
-                      }}
-                      className="flex w-full items-center justify-between rounded px-1.5 py-1 text-left hover:bg-overlay-subtle"
-                    >
-                      <span className="text-text-secondary">Oversight (Alt+O)</span>
-                      <span className="rounded-full border border-brass/30 bg-brass/10 px-2 py-0.5 text-[11px] text-brass">{oversightLevel}</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="loquela-hud-cycle-kb"
-                      onClick={() => {
-                        const nextKb = KB_SCOPE_CYCLE[(KB_SCOPE_CYCLE.indexOf(kbScope) + 1) % KB_SCOPE_CYCLE.length];
-                        setKbScope(nextKb);
-                        syncSessionPosture({ kb_scope: nextKb });
-                      }}
-                      className="flex w-full items-center justify-between rounded px-1.5 py-1 text-left hover:bg-overlay-subtle"
-                    >
-                      <span className="text-text-secondary">@kb Scope (Alt+K)</span>
-                      <span className="rounded-full border border-brass/30 bg-brass/10 px-2 py-0.5 text-[11px] text-brass">@{kbScope}</span>
-                    </button>
-                  </div>
-                </Popover>
-              </div>
+              <KeybindHudPopover
+                open={keybindHudOpen}
+                onToggle={() => setKeybindHudOpen((o) => !o)}
+                clutch={control.clutch}
+                risk={control.risk}
+                tierLabel={isRoutingTierId(effectiveTierId) ? effectiveTierId : 'pinned'}
+                executionMode={executionMode}
+                oversightLevel={oversightLevel}
+                kbScope={kbScope}
+                onCycleClutch={() => {
+                  const nextClutch = CLUTCH_CYCLE[(CLUTCH_CYCLE.indexOf(control.clutch) + 1) % CLUTCH_CYCLE.length];
+                  userTouchedControlRef.current = true;
+                  setControl((c) => ({ ...c, clutch: nextClutch }));
+                  syncSessionPosture({ clutch: nextClutch });
+                }}
+                onCycleRisk={() => {
+                  const nextRisk = RISK_CYCLE[(RISK_CYCLE.indexOf(control.risk) + 1) % RISK_CYCLE.length];
+                  userTouchedControlRef.current = true;
+                  setControl((c) => ({ ...c, risk: nextRisk }));
+                  syncSessionPosture({ risk: nextRisk });
+                }}
+                onCycleTier={() => {
+                  const curTier = isRoutingTierId(tier) ? (tier as (typeof TIER_CYCLE)[number]) : 'auto';
+                  const nextTier = TIER_CYCLE[(TIER_CYCLE.indexOf(curTier) + 1) % TIER_CYCLE.length];
+                  setTier(nextTier);
+                  onModelPick?.(null);
+                  syncSessionPosture({ tier: nextTier });
+                }}
+                onCycleTrack={() => {
+                  const nextSend = SEND_MODE_CYCLE[(SEND_MODE_CYCLE.indexOf(executionMode) + 1) % SEND_MODE_CYCLE.length];
+                  setExecutionMode(nextSend);
+                  syncSessionPosture({ execution_mode: nextSend });
+                }}
+                onCycleOversight={() => {
+                  const nextOvs = OVERSIGHT_CYCLE[(OVERSIGHT_CYCLE.indexOf(oversightLevel) + 1) % OVERSIGHT_CYCLE.length];
+                  setOversightLevel(nextOvs);
+                  syncSessionPosture({ oversight_level: nextOvs });
+                }}
+                onCycleKb={() => {
+                  const nextKb = KB_SCOPE_CYCLE[(KB_SCOPE_CYCLE.indexOf(kbScope) + 1) % KB_SCOPE_CYCLE.length];
+                  setKbScope(nextKb);
+                  syncSessionPosture({ kb_scope: nextKb });
+                }}
+              />
             </div>
           </div>
 

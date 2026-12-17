@@ -146,6 +146,7 @@ export interface PostureAuditDto {
   grounding_check_enabled?: boolean | null;
   research_mode?: string | null;
   domain_mode?: string | null;
+  classified_spoke?: string | null;
   hydrated_from_session_posture: boolean;
 }
 

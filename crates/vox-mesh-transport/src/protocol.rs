@@ -13,7 +13,7 @@ use vox_mesh_types::TaskKind;
 pub const ALPN: &[u8] = b"vox/job/1";
 
 /// Wire protocol version, carried in [`Hello`].
-pub const PROTO: u16 = 2;
+pub const PROTO: u16 = 3;
 
 /// Opaque job identifier assigned by the sender. Newtype so two peers' ids
 /// cannot be confused with a bare counter, and so `(EndpointId, JobId)` can
@@ -63,7 +63,41 @@ pub enum JobRequest {
     /// sandbox — but it is still capacity intelligence, so it is behind the
     /// same trust gate as everything else here.
     QueueStats,
+    /// Streaming chat inference over an authenticated iroh bi-stream.
+    /// `request_json` carries serialized OpenAI-compatible parameters
+    /// (messages, model, tools, temperature, max_tokens, stream).
+    InferChat {
+        job_id: JobId,
+        request_json: Vec<u8>,
+    },
 }
+
+/// Single advertised local or resident model available on a mesh peer.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ModelAdvertisement {
+    pub model_id: String,
+    #[serde(default)]
+    pub param_count_b: Option<f32>,
+    #[serde(default)]
+    pub quantization: Option<String>,
+    pub max_context: u32,
+    pub warm_resident: bool,
+}
+
+impl Eq for ModelAdvertisement {}
+
+/// Dynamic inference capability inventory reported by a mesh peer.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct MeshInferenceInventory {
+    #[serde(default)]
+    pub models: Vec<ModelAdvertisement>,
+    #[serde(default)]
+    pub accelerator_free_mb: Option<u64>,
+    #[serde(default)]
+    pub active_queue_depth: u32,
+}
+
+impl Eq for MeshInferenceInventory {}
 
 /// One peer's answer to [`JobRequest::QueueStats`].
 ///
@@ -105,7 +139,7 @@ impl Isolation {
 }
 
 /// What comes back on the same bi-stream.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum JobResponse {
     /// Capability answer to [`JobRequest::Probe`].
     Probed {
@@ -120,6 +154,9 @@ pub enum JobResponse {
         /// cannot be read. `PROTO` is the compatibility switch, not
         /// `#[serde(default)]`.
         engines: Vec<String>,
+        /// Advertised inference capability and resident models (PROTO = 3).
+        #[serde(default)]
+        inference: Option<MeshInferenceInventory>,
     },
     /// Job output, already bounded by [`JobLimits::max_output_bytes`].
     Output(Vec<u8>),
@@ -127,6 +164,14 @@ pub enum JobResponse {
     Failed(String),
     /// Answer to [`JobRequest::QueueStats`].
     QueueStats(QueueStats),
+    /// Streaming inference chunk delta over an authenticated bi-stream.
+    InferDelta { seq: u32, delta_json: Vec<u8> },
+    /// Terminal inference response completing an InferChat stream.
+    InferDone {
+        usage_json: Vec<u8>,
+        ttft_ms: Option<u64>,
+        tpot_ms: Option<f64>,
+    },
 }
 
 /// Bounds applied to every received job.
@@ -271,6 +316,10 @@ mod tests {
             },
             JobRequest::Cancel { job_id: JobId(42) },
             JobRequest::QueueStats,
+            JobRequest::InferChat {
+                job_id: JobId(101),
+                request_json: b"{\"model\":\"llama3\",\"messages\":[]}".to_vec(),
+            },
         ] {
             let bytes = encode(&req).unwrap();
             let back: JobRequest = decode(&bytes).unwrap();
@@ -362,5 +411,43 @@ mod tests {
                 || matches!(req, JobRequest::Run { .. }),
             "the sender proposes a kind; the receiver decides the sandbox"
         );
+    }
+
+    #[test]
+    fn proto_3_infer_stream_round_trips() {
+        let delta = JobResponse::InferDelta {
+            seq: 1,
+            delta_json: b"{\"content\":\"hello\"}".to_vec(),
+        };
+        let back_delta: JobResponse = decode(&encode(&delta).unwrap()).unwrap();
+        assert_eq!(delta, back_delta);
+
+        let done = JobResponse::InferDone {
+            usage_json: b"{\"prompt_tokens\":10,\"completion_tokens\":5}".to_vec(),
+            ttft_ms: Some(42),
+            tpot_ms: Some(12.5),
+        };
+        let back_done: JobResponse = decode(&encode(&done).unwrap()).unwrap();
+        assert_eq!(done, back_done);
+
+        let probed = JobResponse::Probed {
+            host_triple: "aarch64-apple-darwin".to_string(),
+            vox: "0.8.0".to_string(),
+            task_kinds: vec![TaskKind::TextInfer],
+            engines: vec!["llama.cpp".to_string()],
+            inference: Some(MeshInferenceInventory {
+                models: vec![ModelAdvertisement {
+                    model_id: "qwen2.5-coder-7b".to_string(),
+                    param_count_b: Some(7.6),
+                    quantization: Some("Q4_K_M".to_string()),
+                    max_context: 32768,
+                    warm_resident: true,
+                }],
+                accelerator_free_mb: Some(16384),
+                active_queue_depth: 0,
+            }),
+        };
+        let back_probed: JobResponse = decode(&encode(&probed).unwrap()).unwrap();
+        assert_eq!(probed, back_probed);
     }
 }

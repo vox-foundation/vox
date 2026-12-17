@@ -319,6 +319,21 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
                     .is_file();
 
             if !use_polyglot {
+                if write {
+                    let changed_sources =
+                        run_body_helpers::ssot_drift::git_modified_non_doc_sources(&target_root);
+                    if !changed_sources.is_empty() {
+                        if let Ok(repaired) = vox_doc_pipeline::pipeline::openwiki_heal::check_or_heal_git_diff_anchors(
+                            &target_root,
+                            &changed_sources,
+                            true,
+                        ) {
+                            if !repaired.is_empty() {
+                                println!("auto-healed {} shifted line anchor page(s)", repaired.len());
+                            }
+                        }
+                    }
+                }
                 vox_doc_pipeline::pipeline::openwiki::generate_subsystem_hubs(&target_root, write)
                     .map(|paths| {
                         println!("wiki-sync OK ({} subsystem hub files)", paths.len());
@@ -888,6 +903,30 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
             out_dir,
             package,
         } => release_build::run(&root, &target, version.as_deref(), &out_dir, package),
+        CiCmd::ReleaseManifest {
+            artifacts_dir,
+            checksums,
+            out,
+            tag,
+            commit,
+            workspace_version,
+            channel,
+            validate_only,
+            allow_partial,
+        } => vox_cli_ci::release_manifest::run(
+            &root,
+            vox_cli_ci::release_manifest::ReleaseManifestOpts {
+                artifacts_dir,
+                checksums,
+                out,
+                tag,
+                commit,
+                workspace_version,
+                channel,
+                validate_only,
+                allow_partial,
+            },
+        ),
         CiCmd::ArtifactAudit {
             json,
             include_worktrees,

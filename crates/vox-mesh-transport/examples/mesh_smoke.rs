@@ -47,6 +47,7 @@ impl JobExecutor for ProbeExecutor {
                 vox: env!("CARGO_PKG_VERSION").to_string(),
                 task_kinds: vec![vox_mesh_types::TaskKind::VoxScript],
                 engines: Vec::new(),
+                inference: None,
             })
         })
     }

@@ -242,6 +242,48 @@ impl LoraLayer {
         })
     }
 
+    /// Construct a frozen inference-ready LoRA layer from trained factor tensors.
+    ///
+    /// Expects `lora_a` of shape `[r, in_features]` and `lora_b` of shape `[out_features, r]`.
+    ///
+    /// # Errors
+    /// Returns an error if shapes or ranks do not match or `scaling` is non-finite.
+    pub fn from_weights(
+        lora_a: Tensor,
+        lora_b: Tensor,
+        scaling: f64,
+        config: LoraConfig,
+    ) -> Result<Self> {
+        let a_dims = lora_a.dims();
+        let b_dims = lora_b.dims();
+        if a_dims.len() != 2 || b_dims.len() != 2 {
+            return Err(crate::error::PeftError::InvalidConfig(
+                "LoRA factors must be 2D tensors".into(),
+            ));
+        }
+        let (r_a, in_features) = (a_dims[0], a_dims[1]);
+        let (out_features, r_b) = (b_dims[0], b_dims[1]);
+        if r_a == 0 || r_a != r_b {
+            return Err(crate::error::PeftError::InvalidConfig(format!(
+                "mismatched or zero LoRA rank: A=[{r_a}, {in_features}], B=[{out_features}, {r_b}]"
+            )));
+        }
+        if !scaling.is_finite() {
+            return Err(crate::error::PeftError::InvalidConfig(format!(
+                "LoRA scaling must be finite (got {scaling})"
+            )));
+        }
+        Ok(Self {
+            lora_a: Linear::new(lora_a, None),
+            lora_b: Linear::new(lora_b, None),
+            scaling,
+            config,
+            in_features,
+            out_features,
+            frozen: true,
+        })
+    }
+
     /// Get the scaling factor.
     #[must_use]
     pub fn scaling(&self) -> f64 {

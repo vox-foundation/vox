@@ -39,6 +39,7 @@ env:
 
 jobs:
   render:
+    if: ${{ github.event_name == 'workflow_dispatch' || (!github.event.release.draft && !github.event.release.prerelease) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -49,8 +50,8 @@ jobs:
       - name: Render and validate manifests from the published MSI
         run: |
           set -euo pipefail
-          case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::tag '$TAG' is not a stable vX.Y.Z tag"; exit 1;; esac
-          case "$TAG" in *-*) echo "::error::'$TAG' is a prerelease tag; winget only takes stable releases"; exit 1;; esac
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+            || { echo "::error::tag '$TAG' is not a stable vX.Y.Z release tag (prereleases such as -rc.* are excluded)"; exit 1; }
           VERSION="${TAG#v}"
           state=$(gh release view "$TAG" --json isDraft,isPrerelease --jq '"\(.isDraft) \(.isPrerelease)"')
           [ "$state" = "false false" ] || { echo "::error::release $TAG is not public/stable (isDraft isPrerelease = $state)"; exit 1; }
@@ -96,7 +97,7 @@ jobs:
 
   submit:
     needs: render
-    if: needs.render.outputs.package-exists == 'true'
+    if: needs.render.result == 'success' && needs.render.outputs.package-exists == 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:

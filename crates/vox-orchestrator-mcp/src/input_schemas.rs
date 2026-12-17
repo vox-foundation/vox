@@ -247,6 +247,11 @@ pub(super) fn tool_input_schema(name: &str) -> Map<String, Value> {
         "vox_memory_save_db" => {}
         "vox_memory_recall_db" => {}
         "vox_list_models" => {}
+        "vox_local_model_status" => {}
+        "vox_local_model_up" => {}
+        "vox_local_model_down" => {}
+        "vox_local_model_swap" => {}
+        "vox_local_model_pull" => {}
         "vox_suggest_model" => {}
         "vox_set_model" => {}
         "vox_set_active_model" => {}
@@ -469,6 +474,9 @@ pub(super) fn tool_input_schema(name: &str) -> Map<String, Value> {
         "vox_gsd_list_documents" => {}
         "vox_gsd_store_document" => {}
         "vox_gsd_get_document" => {}
+        "vox_predict_complete" => {}
+        "vox_predict_status" => {}
+        "vox_predict_feedback" => {}
         _ => {}
     }
 

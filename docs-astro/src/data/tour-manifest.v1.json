@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "generated_by": "docs-astro/scripts/encode-axis-tour.mjs",
-  "captured_at": "2026-12-10T23:59:51.627Z",
+  "captured_at": "2026-12-17T03:40:14.876Z",
   "surface_registry_total": 33,
   "vuv_self_hosted_surfaces": [
     "gsd",
@@ -16,7 +16,7 @@
   "cv_summary": {
     "capture_count": 32,
     "passing_capture_count": 32,
-    "mean_vlm_overall_score": 0.93,
+    "mean_vlm_overall_score": 0.9298,
     "min_vlm_overall_score": 0.8986,
     "total_axe_violations": 0,
     "total_outer_overflow_px": 0
@@ -41,22 +41,22 @@
     "discovery",
     "scientia"
   ],
-  "gui_source_blake3": "b59fd4b57678393f195062832304ea4cf4f47312b2c53412f82dbdc7a837ab6b",
-  "gui_source_file_count": 1004,
+  "gui_source_blake3": "5774a888c9ec467abfcd77b509177a395477e201895129dc60dad1912bf91868",
+  "gui_source_file_count": 1020,
   "assets": {
     "docs/src/assets/axis/axis_hero_tour.webp": {
-      "bytes": 360154,
+      "bytes": 360260,
       "width": 1280,
       "height": 800,
       "frames": 5,
       "delay_ms": 6800,
-      "blake3": "a7e919c1ff011da15d895dc2f03428c398cdc18b4252e2a7f66b57908a3915b0"
+      "blake3": "101717ece674099d6bb4f637c56bbeec297080ee52a1b406dc0f34e695ac5599"
     },
     "docs/src/assets/axis/chat-multidock.webp": {
-      "bytes": 108172,
+      "bytes": 106526,
       "width": 1280,
       "height": 800,
-      "blake3": "ac41ae35ffb02ce9fb35eae33331b6daf22f1b5abc4e5e6819542af09f86cd6b"
+      "blake3": "4116272f9a5a2e765bdc7eceb0d05ce23ed6c9b49c36968a775424728c33cef8"
     },
     "docs/src/assets/axis/discovery-arcane.webp": {
       "bytes": 61500,
@@ -83,28 +83,28 @@
       "blake3": "7ffd6856da7d2a3b39844d20f35bf21d486ef922bb8c6f91f24adc0469f80871"
     },
     "docs/src/assets/axis/hd/chat-multidock-dark-1280.webp": {
-      "bytes": 93252,
+      "bytes": 93530,
       "width": 1280,
       "height": 800,
-      "blake3": "2a771b8df56540f189b056d91acc6f265edbda57f9f956d1e5cabf5729f3cb94"
+      "blake3": "779db2c63edf88926e48885edbf7335156e7abdb637df95476f370eb4139def8"
     },
     "docs/src/assets/axis/hd/chat-multidock-dark-2560.webp": {
-      "bytes": 236746,
+      "bytes": 237696,
       "width": 2560,
       "height": 1600,
-      "blake3": "f2ef0cafa5282ad51773761e6d0d9576736dfdeb6a9f51b4dd4fa316e83863a1"
+      "blake3": "74ebaa4f4207c4f40535981d48d8ec3de57fdc110b2edf0253413c4049215095"
     },
     "docs/src/assets/axis/hd/chat-multidock-light-1280.webp": {
-      "bytes": 108172,
+      "bytes": 106526,
       "width": 1280,
       "height": 800,
-      "blake3": "ac41ae35ffb02ce9fb35eae33331b6daf22f1b5abc4e5e6819542af09f86cd6b"
+      "blake3": "4116272f9a5a2e765bdc7eceb0d05ce23ed6c9b49c36968a775424728c33cef8"
     },
     "docs/src/assets/axis/hd/chat-multidock-light-2560.webp": {
-      "bytes": 280180,
+      "bytes": 277892,
       "width": 2560,
       "height": 1600,
-      "blake3": "468bce51aeca2c39188e54040393d9129c9e1db7302018dab9684b6cd72ea741"
+      "blake3": "e1a04d37d2d8189fce0ed98d48060adb80b7ac40a57486ef5c9381723260889a"
     },
     "docs/src/assets/axis/hd/cv-flywheel-after-dark-1280.webp": {
       "bytes": 58686,
@@ -299,52 +299,52 @@
       "blake3": "044f063d2e3ea267d0c581c9a9c770e989ea9444da6f8a3a888a10817dcce42e"
     },
     "docs/src/assets/axis/hd/mens-dark-1280.webp": {
-      "bytes": 111638,
+      "bytes": 78704,
       "width": 1280,
       "height": 800,
-      "blake3": "2bcd5ed065349f1646c16a35ead77591b1ac5c09ae4006f5702654100978c9ca"
+      "blake3": "b66b57fa240cf0fd14fb0a8d9e8153fbdf29f926bbddcc1afd6142d15d38a290"
     },
     "docs/src/assets/axis/hd/mens-dark-2560.webp": {
-      "bytes": 290516,
+      "bytes": 202734,
       "width": 2560,
       "height": 1600,
-      "blake3": "57ba1cd7457338d0e9bc01036fc8dc7544d7f5531b33652cc2567aff088ecfe6"
+      "blake3": "9e42ede1c688e3be1e4a403abcf924cc749451d56e7a42acca95ff65ef48f5da"
     },
     "docs/src/assets/axis/hd/mens-light-1280.webp": {
-      "bytes": 120046,
+      "bytes": 87976,
       "width": 1280,
       "height": 800,
-      "blake3": "30b88dc79ed2f07898fb0e516586abf40b0a53520edfeb2ab0e795ee19090e1d"
+      "blake3": "52e02e68d1edd5c75de2ac3e058ee4aae2377eea8e5c50a5ed54a135e04ab18c"
     },
     "docs/src/assets/axis/hd/mens-light-2560.webp": {
-      "bytes": 319388,
+      "bytes": 233118,
       "width": 2560,
       "height": 1600,
-      "blake3": "f42e5694d23289120d78ce1a8b25c710c38fd6f50a5ee2189706d466a2943aab"
+      "blake3": "5af81c488d4f4e4c34458e8f5b292e8699067478888d93c37d8a0de04b887999"
     },
     "docs/src/assets/axis/hd/models-dark-1280.webp": {
-      "bytes": 64842,
+      "bytes": 64974,
       "width": 1280,
       "height": 800,
-      "blake3": "6191f3ed9efdf78eac94332b46f190648adfbd67acb36255d1ed8cee050db14c"
+      "blake3": "bd46f5a6345087501ab6dfc59d69b35235f34c75a326108c45425101f201d649"
     },
     "docs/src/assets/axis/hd/models-dark-2560.webp": {
-      "bytes": 164872,
+      "bytes": 165182,
       "width": 2560,
       "height": 1600,
-      "blake3": "140164529f87983b9b7e655920fff7326554ecc7ae76f7e4bf70dba2ec5ff089"
+      "blake3": "7ce4d3343bde058af760730c0ce9543b41428a5d5a6483f61e7be9c74f8ef406"
     },
     "docs/src/assets/axis/hd/models-light-1280.webp": {
-      "bytes": 70044,
+      "bytes": 70226,
       "width": 1280,
       "height": 800,
-      "blake3": "13f63362297c9ac5a793f78a5fb7a856a1bc4c8856e66bbda869d1be42731cf5"
+      "blake3": "fd8989495d2b90fab44a80755e327e49cac16adf1f6513c5abdb938d4f4ef694"
     },
     "docs/src/assets/axis/hd/models-light-2560.webp": {
-      "bytes": 186752,
+      "bytes": 187390,
       "width": 2560,
       "height": 1600,
-      "blake3": "29e5d05012e7d04b8d65aac881515bb8d0485ff436fd00c5f4a9aa9168243d3f"
+      "blake3": "52ef5b2d11ff6121a077877776e879a378d3ec0d689affb066d963a99b82e50c"
     },
     "docs/src/assets/axis/hd/publications-dark-1280.webp": {
       "bytes": 55348,
@@ -527,10 +527,10 @@
       "blake3": "e6918fcf81d94c4b2e4041bdad13d99508da957026220bf3c13db717c608ea23"
     },
     "docs/src/assets/axis/mens.webp": {
-      "bytes": 120046,
+      "bytes": 87976,
       "width": 1280,
       "height": 800,
-      "blake3": "30b88dc79ed2f07898fb0e516586abf40b0a53520edfeb2ab0e795ee19090e1d"
+      "blake3": "52e02e68d1edd5c75de2ac3e058ee4aae2377eea8e5c50a5ed54a135e04ab18c"
     },
     "docs/src/assets/axis/publications-arcane.webp": {
       "bytes": 63042,

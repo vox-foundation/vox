@@ -155,7 +155,7 @@ Per Wave 3 Cargo contention coordination rules, `cargo test` / `cargo check` wer
 
 ### 2. `timeout 300s pnpm --dir crates/vox-gui/ui exec vitest run src/guards` (Exit 0)
 ```text
- RUN  v3.2.6 /Users/brbrainerd/dev/vox/crates/vox-gui/ui
+ RUN  v3.2.6 crates/vox-gui/ui
 
  ✓ src/guards/transportIpcGuard.test.ts
  ✓ src/guards/commandBackendsMigration.test.ts
@@ -171,7 +171,7 @@ Per Wave 3 Cargo contention coordination rules, `cargo test` / `cargo check` wer
 
 ### 3. `timeout 120s pnpm --dir crates/vox-gui/ui exec vitest run src/transport.console.test.ts` (Exit 0)
 ```text
- RUN  v3.2.6 /Users/brbrainerd/dev/vox/crates/vox-gui/ui
+ RUN  v3.2.6 crates/vox-gui/ui
 
  ✓ src/transport.console.test.ts (3 tests) 15ms
    ✓ console transport > discoverySuggest forwards typed + limit to invoke 4ms

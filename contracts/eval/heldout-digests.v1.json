@@ -43,6 +43,11 @@
       "items": 64,
       "digest": "xxh3_128:6afed71fdbb904ed9d460a44a8b8bee9"
     },
+    "vuv_v2_heldout": {
+      "path": "mens/data/vuv_v2_heldout/items.v1.jsonl",
+      "items": 24,
+      "digest": "xxh3_128:4e99045eefc283b6594608bbcaaf5289"
+    },
     "vox_arch_rust_bench": {
       "path": "mens/data/vox_arch_rust_bench/items.v1.jsonl",
       "items": 64,

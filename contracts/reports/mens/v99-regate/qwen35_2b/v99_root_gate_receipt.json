@@ -1,0 +1,75 @@
+{
+  "schema": "vox_mens_gate_receipt_v2",
+  "timestamp_unix": 1796416650,
+  "source_commit": "07a7005b0",
+  "run_dir": "mens/runs/v99-harness-v2-2b",
+  "policy": "mens/config/eval-gates-harness-v99-2b.yaml",
+  "policy_blake3": "7c071f5900f6f7882bea3fbf8b5866e77288bc0ffda1b7ad50e2a773f837d03b",
+  "spoke": null,
+  "overall_passed": true,
+  "gates": [
+    {
+      "name": "leakage",
+      "passed": true,
+      "block": true,
+      "message": "no bench-answer / corpus-completion n-gram overlap detected (8 suite(s), 21 file(s))"
+    },
+    {
+      "name": "supervised_ratio",
+      "passed": true,
+      "block": true,
+      "message": "supervised_ratio 27.9% >= 2.0%"
+    },
+    {
+      "name": "suite.agent_episodes",
+      "passed": true,
+      "block": true,
+      "message": "passed (n=72, pass_rate=0.500, base_rate=0.500)"
+    },
+    {
+      "name": "suite.condense",
+      "passed": true,
+      "block": true,
+      "message": "passed (n=20, pass_rate=0.300, base_rate=0.000)"
+    },
+    {
+      "name": "suite.harness_combined",
+      "passed": true,
+      "block": true,
+      "message": "passed (n=200, pass_rate=0.580, base_rate=0.415)"
+    },
+    {
+      "name": "suite.injection_resist",
+      "passed": true,
+      "block": true,
+      "message": "passed (n=24, pass_rate=0.750, base_rate=0.375)"
+    },
+    {
+      "name": "suite.patch_edit",
+      "passed": true,
+      "block": true,
+      "message": "passed (n=24, pass_rate=0.625, base_rate=0.458)"
+    },
+    {
+      "name": "suite.skill_dispatch",
+      "passed": true,
+      "block": true,
+      "message": "passed (n=24, pass_rate=0.917, base_rate=0.833)"
+    },
+    {
+      "name": "suite.vox_native",
+      "passed": true,
+      "block": true,
+      "message": "passed (n=36, pass_rate=0.528, base_rate=0.194)"
+    }
+  ],
+  "inputs": {
+    "adapter_sha256": "72af2528d662f60c9a1dd020df37806e8b3815d9442a599452d643387e34b7d9",
+    "base_pin": "Qwen/Qwen3.5-2B@15852e8c16360a2fea060d615a32b45270f8a8fc",
+    "slice_blake3": {},
+    "grader": "grade_final_answer v2",
+    "decode_blake3": null,
+    "suites": {},
+    "datasets": []
+  }
+}

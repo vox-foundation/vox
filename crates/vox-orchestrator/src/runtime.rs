@@ -801,18 +801,24 @@ impl TaskProcessor for AiTaskProcessor {
         // prevent. Fail closed instead of silently leaking to cloud: if there's
         // no explicit model_override to honor either, this is an unroutable
         // request under the current privacy mode.
+        let privacy_mode = crate::route_policy::inference_privacy_mode();
         if routed.is_none()
             && task
                 .model_override
                 .as_deref()
                 .filter(|s| !s.trim().is_empty())
                 .is_none()
-            && crate::route_policy::inference_privacy_local_only_from_env()
+            && privacy_mode != crate::route_policy::InferencePrivacyMode::Any
         {
             anyhow::bail!(
-                "no local model available for task {} under VOX_INFERENCE_PRIVACY=local_only; \
+                "no local model available for task {} under VOX_INFERENCE_PRIVACY={}; \
                  refusing to fall back to a cloud-inclusive Cascade route",
-                task.id.0
+                task.id.0,
+                match privacy_mode {
+                    crate::route_policy::InferencePrivacyMode::LocalOnly => "local_only",
+                    crate::route_policy::InferencePrivacyMode::MeshOnly => "mesh_only",
+                    crate::route_policy::InferencePrivacyMode::Any => "any",
+                }
             );
         }
 

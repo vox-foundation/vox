@@ -34,11 +34,11 @@ pub fn apply_checkpoint_resume(
         ) && ckpt_fp != cur_fp
         {
             anyhow::bail!(
-                "Checkpoint in {} was trained on a different dataset (fingerprint {ckpt_fp}) \
-                 than the one loaded for this run (fingerprint {cur_fp}). Resuming would keep \
-                 training an adapter that was warmed up on different data. Pass --force-restart \
-                 to discard this checkpoint and start fresh, or point --data-dir/--resume-from \
-                 at the original dataset.",
+                "Checkpoint in {} has mismatched dataset or smart-tuning objective fingerprint ({ckpt_fp}) \
+                 vs current run ({cur_fp}). Resuming across different training data or changed \
+                 --orpo-lambda / --kl-beta / --dpo-beta objectives would corrupt optimization. \
+                 Pass --force-restart to discard this checkpoint and start fresh, or restore the \
+                 original dataset and objective flags.",
                 checkpoint_root.display()
             );
         }

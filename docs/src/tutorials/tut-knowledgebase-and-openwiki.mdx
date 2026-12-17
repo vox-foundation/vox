@@ -30,7 +30,7 @@ External wikis drift out of sync with code reviews, while naive generators overw
 <div class="vox-media-frame">
   <img src="/assets/axis/federated-kb-openwiki-arch.webp" alt="Architecture diagram of the Vox Federated Knowledge Base and Self-Healing OpenWiki loop spanning 3-Layer Federated KB, Graphify plus HippoRAG PPR, 5-Layer OpenWiki with protected auto-fences, and Two-Tier Self-Healing" width="1600" height="900" loading="lazy" decoding="async" />
   <div class="vox-media-caption">
-    <strong>Universal KB &amp; Self-Healing OpenWiki Loop</strong> — <em>Combines repo-local <code>docs/wiki/</code>, personal <code>~/.vox/library/</code>, and baseline canon through deterministic AST cross-edges, protected <code>openwiki:auto</code> fences, and 4-gate verified prose healing.</em>
+    <strong>Universal KB &amp; Self-Healing OpenWiki Loop</strong> — <em>Combines repo-local docs (in-place <code>docs/src/</code> on Vox, or <code>docs/wiki/</code> in legacy/external repos), personal <code>~/.vox/library/</code>, and baseline canon through deterministic AST cross-edges, protected <code>openwiki:auto</code> fences, and 4-gate verified prose healing.</em>
   </div>
 </div>
 
@@ -71,7 +71,7 @@ Vox separates durable shared engineering standards from repo-specific architectu
 | **Layer 3: Repo-Local Wiki** | the repo's docs root (`docs/src/` on Vox, else `docs/wiki/` if present, else `docs/`) + `.vox/cache/` (or `--read-only` `~/.vox/repos/<id>/`) | Tracked Markdown + gitignored shards | Repo OpenWiki 5-layer hubs, local architecture decisions, symbol citations |
 
 <Aside type="note" title="Zero-Footprint Read-Only Onboarding">
-  Need to search, map, and generate an OpenWiki for an upstream third-party repository without writing `.vox/` or `docs/wiki/` files into its checkout? Pass `--read-only` when initializing or adding it — all indexes and OpenWiki caches stay isolated under `~/.vox/repos/<id>/`.
+  Need to search, map, and generate an OpenWiki for an upstream third-party repository without writing `.vox/` or docs files into its checkout? Pass `--read-only` when initializing or adding it — all indexes and OpenWiki caches stay isolated under `~/.vox/repos/<id>/`.
 </Aside>
 
 ---
@@ -82,7 +82,7 @@ Vox separates durable shared engineering standards from repo-specific architectu
 
 1. **Onboard Any Repository &amp; Federate Sibling Projects (`vox repo`)**
 
-   Inside any Rust, TypeScript/JavaScript, Python, Go, Vox, or mixed repository, scaffold the harness (`VOX.md`, `AGENTS.md`, `.voxignore`, `.well-known/llms.txt`, `docs/wiki/`, and `.vox/repositories.yaml`), then federate sibling or upstream reference repositories:
+   Inside any Rust, TypeScript/JavaScript, Python, Go, Vox, or mixed repository, scaffold the harness (`VOX.md`, `AGENTS.md`, `.voxignore`, `.well-known/llms.txt`, docs root like `docs/src/` or `docs/wiki/`, and `.vox/repositories.yaml`), then federate sibling or upstream reference repositories:
 
    <Tabs>
      <TabItem label="CLI">
@@ -125,7 +125,7 @@ Vox separates durable shared engineering standards from repo-specific architectu
      </TabItem>
      <TabItem label="Vox Axis GUI">
        1. Open the **Repository** surface (`repository`) or click the persistent **Repo Switcher** in the bottom status bar.
-       2. Register sibling repos via the onboarding panel with **Hybrid (`docs/wiki/`)** or **Read-Only External (`~/.vox/repos/`)** storage mode.
+       2. Register sibling repos via the onboarding panel with **Hybrid (`docs/src/` / `docs/wiki/`)** or **Read-Only External (`~/.vox/repos/`)** storage mode.
        3. Switching active repositories updates `active_repository_id` live in `vox-orchestrator-d` without restarting the app or leaking `repo_local` shards across projects.
      </TabItem>
    </Tabs>
@@ -228,11 +228,11 @@ Vox separates durable shared engineering standards from repo-specific architectu
      vox ci wiki-sync --polyglot --heal
      ```
 
-   - **Tier 2 (4-Gate Verified Semantic Prose Proposals):** When behavior changes invalidate surrounding narrative prose, `vox audit docs --verify-llm` and `vox audit docs --self-heal-plan` synthesize minimal unified diffs via `vox_actor_runtime::llm` and gate every patch through **four checks** — `kb_rewrite_guard` anti-hallucination check, `vox-doc-pipeline --lint-only`, `vox-diagram` verification, and `.vox` doctest compilation — before staging approved diffs in `kb_heal_proposals` (`Apply Patch`, `Edit`, `Demote`, or `Reject`):
+   - **Tier 2 (4-Gate Verified Semantic Prose Proposals):** When behavior changes invalidate surrounding narrative prose, `vox audit docs --verify-llm` evaluates claim entailment with evidence citations, `vox audit docs --self-heal-plan` inspects bot readiness against current metrics, and `vox audit docs --heal-retired --apply` (or Axis GUI **Scan & Propose Heals**) writes surgical one-token replacements for retired symbols gated through **four checks** — `kb_rewrite_guard` anti-hallucination check, `vox-doc-pipeline --lint-only`, `vox-diagram` verification, and `.vox` doctest compilation — before staging approved diffs in `kb_heal_proposals` (`Apply Patch`, `Edit`, `Demote`, or `Reject`):
 
      ```bash
      vox audit docs --verify-llm
-     vox audit docs --self-heal-plan
+     vox audit docs --heal-retired --apply
      vox ci wiki-sync --polyglot --heal --auto-apply
      ```
 
@@ -272,7 +272,7 @@ Vox separates durable shared engineering standards from repo-specific architectu
 
    - **Workspace Widths &amp; Minimize:** Toggle **`Split`** (48% docked alongside live telemetry), **`Wide`** (68%), **`Full`** (88%), or **`Minimize`** to collapse to a non-blocking pill while switching to Terminal, `VoxGraph`, or `Research`.
    - **Three Live Modes (`Read | Split | Edit`) &amp; Multi-Format Parsing:** Edit with a side-by-side rendered preview featuring **Markdown/GFM** (tables, task checklists, GitHub `[!NOTE]` / `[!TIP]` / `[!IMPORTANT]` / `[!WARNING]` alerts), clickable YAML frontmatter facet pills, expandable `kb:summary` banners, inline **`AsciiDoc` (`.adoc`)**, syntax-formatted **`JSON` / `JSONL`**, **`YAML` / `TOML`**, **`CSV` / `TSV`** sortable grids, and line-numbered **`.vox` / `.rs` / `.ts` / `.sql`** code viewers.
-   - **`+ New Doc` &amp; Safe Multi-Root Persistence (`write_doc_markdown`):** Create fresh templated notes directly inside `docs/wiki/`, `docs/src/`, or `~/.vox/library/` via `+ New Doc`, using the quick-insert toolbar (`H2`, `Table`, `Alert`, `Task`, `Diagram`) and path input validated against `.env*` secret and traversal guards.
+   - **`+ New Doc` &amp; Safe Multi-Root Persistence (`write_doc_markdown`):** Create fresh templated notes directly inside `docs/src/` (or `docs/wiki/` in external repos) or `~/.vox/library/` via `+ New Doc`, using the quick-insert toolbar (`H2`, `Table`, `Alert`, `Task`, `Diagram`) and path input validated against `.env*` secret and traversal guards.
 
    <div class="vox-media-frame">
      <img src="/assets/axis/non-modal-doc-studio-formats.webp" alt="Non-modal Doc Viewer Dock architectural layout showing live unblocked Memory Research VoxGraph and Terminal workspace on the left and multi-format Read Split Edit Dock on the right" width="1600" height="900" loading="lazy" decoding="async" />

@@ -78,7 +78,8 @@ pub async fn run_with_options(
     println!("  Created src/main.vox");
     println!("  Created .vox_modules/");
     if harness {
-        println!("  Initialized hybrid Vox harness (VOX.md, AGENTS.md, docs/wiki/, .vox/)");
+        let docs_root = vox_doc_pipeline::pipeline::openwiki::openwiki_pages_rel(&scaffold_path);
+        println!("  Initialized hybrid Vox harness (VOX.md, AGENTS.md, {docs_root}/, .vox/)");
     }
     println!();
     match (package_kind, template) {
@@ -126,4 +127,46 @@ pub async fn run_with_options(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn harness_docs_root_aligns_with_canonical_openwiki_discovery() {
+        assert_eq!(TAURI_PACKAGING_HINT_README_REL, "tauri-packaging/README.md");
+        let tmp = tempfile::tempdir().expect("tempdir");
+
+        let greenfield = tmp.path().join("greenfield-app");
+        vox_project_scaffold::scaffold_vox_project_with_options(
+            &greenfield,
+            "greenfield-app",
+            "application",
+            None,
+            true,
+        )
+        .expect("scaffold greenfield with harness");
+        assert_eq!(
+            vox_doc_pipeline::pipeline::openwiki::openwiki_pages_rel(&greenfield),
+            "docs/wiki"
+        );
+
+        let existing_docs = tmp.path().join("existing-docs-app");
+        std::fs::create_dir_all(existing_docs.join("docs")).expect("create docs/");
+        std::fs::write(existing_docs.join("docs/README.md"), "# Existing\n").expect("write doc");
+        vox_project_scaffold::scaffold_vox_project_with_options(
+            &existing_docs,
+            "existing-docs-app",
+            "application",
+            None,
+            true,
+        )
+        .expect("scaffold existing docs repo with harness");
+        assert_eq!(
+            vox_doc_pipeline::pipeline::openwiki::openwiki_pages_rel(&existing_docs),
+            "docs/openwiki"
+        );
+        assert!(!existing_docs.join("docs/wiki").exists());
+    }
 }

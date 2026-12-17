@@ -275,6 +275,61 @@ pub async fn llm_chat(
         let config = config.clone();
 
         let fut = async move {
+            if config.provider == "populi_mesh" {
+                let start = std::time::Instant::now();
+                match super::mesh_quic::mesh_quic_chat(&messages, &config).await {
+                    Ok(resp) => {
+                        let latency = resp.latency_ms as i64;
+                        let _ = record_telemetry_attempt(&config, "success", latency, None).await;
+                        if !config.telemetry_skip_interaction {
+                            let trace_ctx = vox_telemetry::current_trace_ctx();
+                            vox_telemetry::record_event!(
+                                &vox_telemetry::TelemetryEvent::ModelCall(
+                                    vox_telemetry::ModelCallEvent {
+                                        model: resp.model.clone(),
+                                        provider: config.provider.clone(),
+                                        route_profile: None,
+                                        selection_rationale: None,
+                                        prompt_tokens: resp.prompt_tokens,
+                                        completion_tokens: resp.completion_tokens,
+                                        cache_read_input_tokens: (resp.cache_read_tokens > 0)
+                                            .then_some(resp.cache_read_tokens),
+                                        cache_creation_input_tokens: None,
+                                        latency_ms: resp.latency_ms,
+                                        cost_usd: 0.0,
+                                        cost_source: "populi_mesh".to_string(),
+                                        error_class: None,
+                                        retry_attempt: config
+                                            .telemetry_attempt_number
+                                            .map(|a| a.max(0) as u32)
+                                            .unwrap_or(0),
+                                        task_id: trace_ctx.task_id,
+                                        parent_task_id: trace_ctx.parent_task_id,
+                                        trace_id: config
+                                            .telemetry_trace_id
+                                            .clone()
+                                            .or_else(|| Some(trace_ctx.trace_id.to_string())),
+                                        caller_agent_id: trace_ctx.caller_agent_id,
+                                    }
+                                )
+                            );
+                        }
+                        return Ok(Ok(resp));
+                    }
+                    Err(e) => {
+                        let latency = start.elapsed().as_millis() as i64;
+                        let _ = record_telemetry_attempt(
+                            &config,
+                            "error",
+                            latency,
+                            Some("transport-error"),
+                        )
+                        .await;
+                        return Ok(Err(e));
+                    }
+                }
+            }
+
             // Resolve the provider request once (single-source resolution), then issue
             // the wire call through the sanctioned egress core. The durable-activity
             // wrapper, telemetry, and cost-per-1k fallback stay here in the facade.
@@ -510,7 +565,7 @@ async fn record_telemetry_outcome(
     ttft_ms: Option<i64>,
     tpot_ms: Option<f64>,
 ) -> Result<(), String> {
-    #[cfg(feature = "database")]
+    #[cfg(all(feature = "database", not(test)))]
     {
         let session_id = config
             .telemetry_session_id
@@ -577,7 +632,7 @@ pub(super) async fn record_telemetry_attempt(
     latency_ms: i64,
     error_class: Option<&str>,
 ) -> Result<(), String> {
-    #[cfg(feature = "database")]
+    #[cfg(all(feature = "database", not(test)))]
     {
         let trace_id = config
             .telemetry_trace_id
@@ -877,7 +932,7 @@ mod infer_with_retry_latency_tests {
 
     fn mock_config(base_url: String) -> LlmConfig {
         LlmConfig {
-            provider: "openrouter".into(),
+            provider: "test_chat_egress".into(),
             model: "test-model".into(),
             cost_per_1k: None,
             base_url: Some(base_url),

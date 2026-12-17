@@ -4,9 +4,9 @@
 **Milestone:** `v9.6` (`mens-corpus-intelligence-balance-v96`)
 **Target Artifact:** `dogfood_v7` (`2,200` target rows; hard gate band `2,000–2,400` rows)
 **Researched:** 2026-11-26
-**Confidence:** HIGH (grounded in direct audit of `dogfood_v6`, [mix.yaml](file:///Users/brbrainerd/dev/vox/mens/config/mix.yaml), [mix-vox-lang.yaml](file:///Users/brbrainerd/dev/vox/mens/config/mix-vox-lang.yaml), [domain-profiles.yaml](file:///Users/brbrainerd/dev/vox/mens/config/domain-profiles.yaml), [eval-gates-ladder.yaml](file:///Users/brbrainerd/dev/vox/mens/config/eval-gates-ladder.yaml), aggregate manifest distributions, and 2025–2026 SFT literature)
+**Confidence:** HIGH (grounded in direct audit of `dogfood_v6`, [mix.yaml](mens/config/mix.yaml), [mix-vox-lang.yaml](mens/config/mix-vox-lang.yaml), [domain-profiles.yaml](mens/config/domain-profiles.yaml), [eval-gates-ladder.yaml](mens/config/eval-gates-ladder.yaml), aggregate manifest distributions, and 2025–2026 SFT literature)
 
-> **Benchmark Contamination Guard:** Held-out benchmark manifests ([heldout_bench/manifest.json](file:///Users/brbrainerd/dev/vox/mens/data/heldout_bench/manifest.json), [heldout_bench_v2/manifest.json](file:///Users/brbrainerd/dev/vox/mens/data/heldout_bench_v2/manifest.json), [heldout_bench_v2_canary/manifest.json](file:///Users/brbrainerd/dev/vox/mens/data/heldout_bench_v2_canary/manifest.json)) are referenced **strictly by aggregate category and construct counts**. Zero held-out task IDs, signatures, prompts, test harnesses, or reference answers appear in this document or in any training recommendation. All synthetic and harvested training rows MUST pass `eval-gate/leakage.rs` (`assert_no_text_leakage`) and [vox-source-pool.yaml](file:///Users/brbrainerd/dev/vox/mens/config/vox-source-pool.yaml) exclusion gates.
+> **Benchmark Contamination Guard:** Held-out benchmark manifests ([heldout_bench/manifest.json](mens/data/heldout_bench/manifest.json), [heldout_bench_v2/manifest.json](mens/data/heldout_bench_v2/manifest.json), [heldout_bench_v2_canary/manifest.json](mens/data/heldout_bench_v2_canary/manifest.json)) are referenced **strictly by aggregate category and construct counts**. Zero held-out task IDs, signatures, prompts, test harnesses, or reference answers appear in this document or in any training recommendation. All synthetic and harvested training rows MUST pass `eval-gate/leakage.rs` (`assert_no_text_leakage`) and [vox-source-pool.yaml](mens/config/vox-source-pool.yaml) exclusion gates.
 
 ---
 
@@ -47,8 +47,8 @@ Direct inspection of `target/dogfood_v6/train.jsonl` (`3,933` rows: `3,338` `cod
      - `error_correction` / repair traces: **`6` rows** (`+ 8` `vox_*_error_fix` = **`14` rows, `0.36%`**), down from **`308` `error_correction` + ~45 `*_error_fix` rows** in `train.jsonl`.
      - Direct `algorithm`: **`9` rows** (`0.23%`), while narrow clones `math_modular`, `list_window`, and `sorting_intervals` each occupied `220` rows (`660` rows total).
 3. **Config Split-Brain (`mix.yaml` vs `mix-vox-lang.yaml` vs `dogfood_v6`):**
-   - [mix.yaml](file:///Users/brbrainerd/dev/vox/mens/config/mix.yaml) includes `rust_source.jsonl` (`weight: 2.0`, `max_lines: 12000`) and `research-lane-sft.jsonl` (`max_lines: 500`) alongside `docs.jsonl` (`max_lines: 1500`).
-   - [mix-vox-lang.yaml](file:///Users/brbrainerd/dev/vox/mens/config/mix-vox-lang.yaml) marks all code sources `optional: true` with no `max_lines` on `docs.jsonl`; [train_mixed_vox_lang.mix_report.json](file:///Users/brbrainerd/dev/vox/mens/data/train_mixed_vox_lang.mix_report.json) shows `6,969 / 7,089` emitted rows (`98.3%`) were documentation prose!
+   - [mix.yaml](mens/config/mix.yaml) includes `rust_source.jsonl` (`weight: 2.0`, `max_lines: 12000`) and `research-lane-sft.jsonl` (`max_lines: 500`) alongside `docs.jsonl` (`max_lines: 1500`).
+   - [mix-vox-lang.yaml](mens/config/mix-vox-lang.yaml) marks all code sources `optional: true` with no `max_lines` on `docs.jsonl`; [train_mixed_vox_lang.mix_report.json](mens/data/train_mixed_vox_lang.mix_report.json) shows `6,969 / 7,089` emitted rows (`98.3%`) were documentation prose!
    - Meanwhile, `<think>` rows in `dogfood_v6` (`595` rows = `15.1%`) consist only of integer-output program traces (`vox_reasoning_literal_debug`: 238, `state_trace`: 163, `invariant_check`: 66) plus `128` `reasoning_replay` rows — **zero `<think> -> Vox code` synthesis traces** exist to transfer reasoning improvements (`vox_think` `27.3% -> 40.6%`) into `heldout_bench_v2` code generation.
 
 ---
@@ -148,11 +148,11 @@ Keep **one canonical `dogfood_v7/train.jsonl` (`2,200` rows)** across all 5 rung
 
 | Parameter / Policy | Sub-4B Tier (`0.8B`, `2B`, `4B`) | Mid/High-Capacity Tier (`9B`, `27B`) | Rationale |
 |---|---|---|---|
-| `seq_len` | `1024` (or `1536` if Metal budget permits on `2B`/`4B`) | `2048` | Matches [domain-profiles.yaml](file:///Users/brbrainerd/dev/vox/mens/config/domain-profiles.yaml) & `CAP-27B` verified chunked-`lm_head` recipe |
+| `seq_len` | `1024` (or `1536` if Metal budget permits on `2B`/`4B`) | `2048` | Matches [domain-profiles.yaml](mens/config/domain-profiles.yaml) & `CAP-27B` verified chunked-`lm_head` recipe |
 | `<think>` Token Ceiling | **Hard cap `<= 384` tokens** (`median ~200` tok) so `<think> + </think> + .vox` always fits `< 960` tokens | Up to `640` tokens allowed if teacher-generated, though `<= 384` concise CoT remains preferred | Prevents truncated `</think>` on `1024`-ctx models (which causes `0%` `no_code` failures at eval time) |
 | LoRA Capacity | `r=16..32`, `alpha=32` | `r=64` rsLoRA (`alpha=8 --use-rslora`), chunked `lm_head` | Sub-4B overfits at high rank on `2.2K` rows; `9B`/`27B` leverage `r64` rsLoRA to absorb both rare Vox syntax and multi-step DP/FSM logic |
 | Epoch Curriculum Ordering | **3 epochs**, difficulty-gated (`epoch 1: diff <= 4`, `epoch 2: diff <= 7`, `epoch 3: diff <= 10`), **with `math_symbolic_replay` (`170` rows) + `error_correction` (`200` rows) stratified evenly across all 3 epochs** | **2–3 epochs** (`2` epochs on `27B` per `CAP-27B` recipe), full-shuffle with sequence packing + token-normalized grad-accum | Uniform replay interleaving prevents late-epoch catastrophic forgetting of `math500_think` / `gsm8k_think` |
-| Loss Weighting (`mix.yaml` / `mix-vox-lang.yaml` unification) | Unify `mix-vox-lang.yaml` to point at verified `dogfood_v7` lanes (`weight: 1.0` uniform on deduplicated `2,200` rows; `optional: false` fail-closed; `docs` capped in-corpus at `80` rows) | Identical | Eliminates `6×` vs `1×` effective-epoch distortion and fixes the `98.3%` docs fallback bug in [mix-vox-lang.yaml](file:///Users/brbrainerd/dev/vox/mens/config/mix-vox-lang.yaml) |
+| Loss Weighting (`mix.yaml` / `mix-vox-lang.yaml` unification) | Unify `mix-vox-lang.yaml` to point at verified `dogfood_v7` lanes (`weight: 1.0` uniform on deduplicated `2,200` rows; `optional: false` fail-closed; `docs` capped in-corpus at `80` rows) | Identical | Eliminates `6×` vs `1×` effective-epoch distortion and fixes the `98.3%` docs fallback bug in [mix-vox-lang.yaml](mens/config/mix-vox-lang.yaml) |
 
 ---
 
@@ -173,7 +173,7 @@ All comparisons between `dogfood_v7` and `dogfood_v6` MUST be **paired item-by-i
 - **`heldout_bench` v1 (`N = 52` — Construct Syntax & Anti-Regression Gate):**
   - `1` task = `1.92 pp`. Recovering `2B` from `75.0% (39/52)` back to `>= 80.8% (42/52)` requires **`>= +3` net tasks** (specifically recovering `action` + `workflow`).
 - **Collateral Reasoning Gates (`gsm8k_think`, `math500_think`, `vox_think`, `3 × 128` items):**
-  - Governed by [eval-gates-ladder.yaml](file:///Users/brbrainerd/dev/vox/mens/config/eval-gates-ladder.yaml) (`collateral_damage.alpha: 0.05`, `block: true`).
+  - Governed by [eval-gates-ladder.yaml](mens/config/eval-gates-ladder.yaml) (`collateral_damage.alpha: 0.05`, `block: true`).
 
 ### 5.2 Staged Pilot Protocol (Respecting Live `4B-v6` GPU Run)
 
@@ -200,11 +200,11 @@ All comparisons between `dogfood_v7` and `dogfood_v6` MUST be **paired item-by-i
 ## 6. Concrete Recommendations for Roadmap Phases (`v9.6`)
 
 1. **Corpus Deduplication & Construct-Floor Validator (CPU-Only Phase while `4B-v6` Finishes):**
-   - Build a deterministic `.vox` / Rust corpus validator over `target/dogfood_v7/train.jsonl` enforcing: (a) total rows in `[2,000, 2,400]` (target `2,200`), (b) `max 1` row per synthetic stem / normalized AST skeleton, (c) all 14 construct floors in Section 4.3, (d) `<think>` share in `[20.0%, 25.0%]` (`target 22.7%`) with `<think> <= 384` tokens, and (e) `assert_no_text_leakage` clean against both [heldout_bench/manifest.json](file:///Users/brbrainerd/dev/vox/mens/data/heldout_bench/manifest.json) and [heldout_bench_v2/manifest.json](file:///Users/brbrainerd/dev/vox/mens/data/heldout_bench_v2/manifest.json).
+   - Build a deterministic `.vox` / Rust corpus validator over `target/dogfood_v7/train.jsonl` enforcing: (a) total rows in `[2,000, 2,400]` (target `2,200`), (b) `max 1` row per synthetic stem / normalized AST skeleton, (c) all 14 construct floors in Section 4.3, (d) `<think>` share in `[20.0%, 25.0%]` (`target 22.7%`) with `<think> <= 384` tokens, and (e) `assert_no_text_leakage` clean against both [heldout_bench/manifest.json](mens/data/heldout_bench/manifest.json) and [heldout_bench_v2/manifest.json](mens/data/heldout_bench_v2/manifest.json).
 2. **Gap-Fill Synthesis Focused on the 4 Starved Axes:**
    - Replace the `2,109` cloned `v94_synth_exec` rows with `1`-per-problem execution-verified tasks across `algorithm` (`190`), `state_machine` (`180`, split `110` ADT-FSM + `70` `state_machine` blocks), `adt_match` (`170`), `data_structures` (`150`), `string_parsing` (`150`), and `matrix_grid` (`120`).
    - Harvest + back-translate first-class Vox constructs (`action`, `workflow`, `page`, `query`, `mutation`, `actor`, `@mcp_tool`, `component`, `table`, `test`) to `450` rows and generate `200` real `vox check` diagnostic `error_correction` pairs + `200` `<think> -> Vox code` bridge rows.
-3. **Unify [mix.yaml](file:///Users/brbrainerd/dev/vox/mens/config/mix.yaml) and [mix-vox-lang.yaml](file:///Users/brbrainerd/dev/vox/mens/config/mix-vox-lang.yaml):**
+3. **Unify [mix.yaml](mens/config/mix.yaml) and [mix-vox-lang.yaml](mens/config/mix-vox-lang.yaml):**
    - Make missing primary code sources fail closed (`optional: false`) and enforce `max_lines: 80` on documentation Q&A so `mix-vox-lang.yaml` can never silently emit `98.3%` docs prose again.
 4. **Execute `0.8B-v7` + `2B-v7` Pilot After `4B-v6` Exits, Then Gate `4B` vs. `9B/27B` via Section 5.3:**
    - Pre-register the Section 5.3 thresholds (`Branch A` vs. `Branch B` vs. `Branch C`) before running `2B-v7` eval so the `4B` retrain vs. `9B/27B` fast-confirm decision is automatic, objective, and auditable.

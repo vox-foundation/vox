@@ -57,6 +57,22 @@ impl QuantizedLinear {
         Ok(Self::QLora(Box::new(l)))
     }
 
+    pub fn from_weight_with_lora(
+        weight: &Tensor,
+        bias: Option<Tensor>,
+        lora_a: &Tensor,
+        lora_b: &Tensor,
+        scaling: f64,
+        config: &qlora_rs::QLoraConfig,
+        device: &Device,
+    ) -> Result<Self> {
+        let l = qlora_rs::qlora::QuantizedLinear::from_weight_with_lora(
+            weight, bias, lora_a, lora_b, scaling, config, device,
+        )
+        .map_err(|e| candle_core::Error::Msg(e.to_string()))?;
+        Ok(Self::QLora(Box::new(l)))
+    }
+
     pub fn from_weight_padded(
         weight: &Tensor,
         bias: Option<Tensor>,
@@ -72,6 +88,26 @@ impl QuantizedLinear {
         })
     }
 
+    pub fn from_weight_padded_with_lora(
+        weight: &Tensor,
+        bias: Option<Tensor>,
+        lora_a: &Tensor,
+        lora_b: &Tensor,
+        scaling: f64,
+        config: &qlora_rs::QLoraConfig,
+        device: &Device,
+        gemm_rows: usize,
+    ) -> Result<Self> {
+        let l = qlora_rs::qlora::QuantizedLinear::from_weight_with_lora(
+            weight, bias, lora_a, lora_b, scaling, config, device,
+        )
+        .map_err(|e| candle_core::Error::Msg(e.to_string()))?;
+        Ok(Self::QLoraPadded {
+            inner: Box::new(l),
+            gemm_rows,
+        })
+    }
+
     pub fn from_weight_f32_head(
         weight: &Tensor,
         bias: Option<Tensor>,
@@ -80,6 +116,22 @@ impl QuantizedLinear {
     ) -> Result<Self> {
         let l = qlora_rs::qlora::QuantizedLinear::from_weight(weight, bias, config, device)
             .map_err(|e| candle_core::Error::Msg(e.to_string()))?;
+        Ok(Self::QLoraF32Head(Box::new(l)))
+    }
+
+    pub fn from_weight_f32_head_with_lora(
+        weight: &Tensor,
+        bias: Option<Tensor>,
+        lora_a: &Tensor,
+        lora_b: &Tensor,
+        scaling: f64,
+        config: &qlora_rs::QLoraConfig,
+        device: &Device,
+    ) -> Result<Self> {
+        let l = qlora_rs::qlora::QuantizedLinear::from_weight_with_lora(
+            weight, bias, lora_a, lora_b, scaling, config, device,
+        )
+        .map_err(|e| candle_core::Error::Msg(e.to_string()))?;
         Ok(Self::QLoraF32Head(Box::new(l)))
     }
 

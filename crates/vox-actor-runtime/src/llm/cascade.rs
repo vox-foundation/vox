@@ -4,7 +4,221 @@ use crate::model_resolution::{RouteResolutionInput, chat_route_to_llm_config};
 use crate::{ActivityOptions, ActivityResult};
 
 use super::{LlmChatMessage, LlmConfig, LlmResponse, infer_with_retry};
+use vox_config::{CloudFallbackPolicy, InferencePrivacyMode};
 use vox_telemetry::{AiFixtureEvent, PromptDispatchTelemetryEvent, TelemetryEvent};
+
+/// A recorded failover hop between candidate models.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FallbackHop {
+    pub from_model: String,
+    pub from_tier: String,
+    pub to_model: String,
+    pub to_tier: String,
+    pub reason: String,
+    pub http_status: Option<u16>,
+    pub elapsed_ms: u64,
+}
+
+/// The result of executing a candidate cascade with pre-first-token failover.
+#[derive(Debug, Clone)]
+pub struct CascadeExecutionOutcome<T> {
+    pub response: Option<T>,
+    pub final_config: LlmConfig,
+    pub fallback_hops: Vec<FallbackHop>,
+    pub cloud_consent_required: Option<String>,
+}
+
+/// Helper to classify the tier of a model candidate.
+#[must_use]
+pub fn candidate_tier(cfg: &LlmConfig) -> &'static str {
+    match cfg.provider.as_str() {
+        "populi_mesh" => "mesh",
+        "ollama" | "voxlocal" | "populi_local" | "omlx" | "omlx_local" => "local",
+        _ => "cloud",
+    }
+}
+
+/// Helper to check if a candidate model is free (e.g. cost_per_1k == 0 or openrouter :free).
+#[must_use]
+pub fn is_candidate_free(cfg: &LlmConfig) -> bool {
+    if let Some(cost) = cfg.cost_per_1k {
+        if cost <= 0.0 {
+            return true;
+        }
+    }
+    if cfg.provider == "populi_mesh" || candidate_tier(cfg) == "local" {
+        return true;
+    }
+    if cfg.model.ends_with(":free") || cfg.model.contains("/free") {
+        return true;
+    }
+    false
+}
+
+fn parse_http_status_from_err(err: &str) -> Option<u16> {
+    if err.starts_with(super::chat::RATE_LIMITED_PREFIX) {
+        return Some(429);
+    }
+    if err.starts_with(super::chat::MODEL_NOT_FOUND_PREFIX) {
+        return Some(404);
+    }
+    if let Some(after) = err.strip_prefix("LLM API returned error (") {
+        if let Some((code_str, _)) = after.split_once(')') {
+            if let Ok(code) = code_str.parse::<u16>() {
+                return Some(code);
+            }
+        }
+    }
+    None
+}
+
+/// Executes an ordered list of candidate models with pre-first-token failover.
+///
+/// Enforces:
+/// 1. `InferencePrivacyMode`:
+///    - `LocalOnly`: strips any candidate where `candidate_tier != "local"`.
+///    - `MeshOnly`: strips any candidate where `candidate_tier == "cloud"`.
+///    - `Any`: allows all candidates.
+/// 2. `CloudFallbackPolicy`:
+///    - `Never`: refuses transitions from local/mesh to cloud candidates.
+///    - `FreeCloudFirst`: reorders fallback cloud candidates so free cloud models precede metered cloud models.
+///    - `AskBeforeCloud`: if the transition is to a cloud or metered model and `cloud_consent_granted == false`,
+///      stops immediately and returns `CascadeExecutionOutcome` with `cloud_consent_required = Some(model)`.
+///    - `Auto`: cascades directly in score order.
+/// 3. Pre-first-token guarantee:
+///    - Cascade failover triggers ONLY while `ttft_ms.is_none()` (no partial tokens emitted).
+///    - If an error occurs after `ttft_ms.is_some()`, failover is halted and the error is returned directly.
+pub async fn execute_pre_first_token_cascade<F, Fut, T>(
+    candidates: &[LlmConfig],
+    privacy_mode: InferencePrivacyMode,
+    cloud_fallback_policy: CloudFallbackPolicy,
+    cloud_consent_granted: bool,
+    mut dispatch_fn: F,
+) -> Result<CascadeExecutionOutcome<T>, String>
+where
+    F: FnMut(LlmConfig) -> Fut,
+    Fut: std::future::Future<Output = Result<(T, Option<u64>), (String, Option<u64>)>>,
+{
+    // Filter candidates by privacy mode
+    let mut filtered_candidates: Vec<LlmConfig> = candidates
+        .iter()
+        .filter(|c| {
+            let tier = candidate_tier(c);
+            match privacy_mode {
+                InferencePrivacyMode::LocalOnly => tier == "local",
+                InferencePrivacyMode::MeshOnly => tier == "local" || tier == "mesh",
+                InferencePrivacyMode::Any => true,
+            }
+        })
+        .cloned()
+        .collect();
+
+    if filtered_candidates.is_empty() {
+        return Err(format!(
+            "No LLM candidates eligible under privacy mode '{privacy_mode:?}'"
+        ));
+    }
+
+    // Apply CloudFallbackPolicy reordering: FreeCloudFirst reorders cloud candidates
+    if cloud_fallback_policy == CloudFallbackPolicy::FreeCloudFirst && filtered_candidates.len() > 1
+    {
+        let first = filtered_candidates.remove(0);
+        let mut non_cloud = Vec::new();
+        let mut free_cloud = Vec::new();
+        let mut paid_cloud = Vec::new();
+
+        for c in filtered_candidates {
+            if candidate_tier(&c) == "cloud" {
+                if is_candidate_free(&c) {
+                    free_cloud.push(c);
+                } else {
+                    paid_cloud.push(c);
+                }
+            } else {
+                non_cloud.push(c);
+            }
+        }
+        let mut reordered = vec![first];
+        reordered.extend(non_cloud);
+        reordered.extend(free_cloud);
+        reordered.extend(paid_cloud);
+        filtered_candidates = reordered;
+    }
+
+    let mut fallback_hops = Vec::new();
+    let mut prev_failure: Option<(LlmConfig, String, Option<u16>, u64)> = None;
+    let mut last_error = "no candidates executed".to_string();
+
+    for candidate in filtered_candidates {
+        let target_tier = candidate_tier(&candidate);
+
+        // Check fallback policy and record hop on transition from a prior failed candidate
+        if let Some((ref prev, ref reason, http_status, elapsed_ms)) = prev_failure {
+            let prev_tier = candidate_tier(prev);
+            if (prev_tier == "local" || prev_tier == "mesh") && target_tier == "cloud" {
+                if cloud_fallback_policy == CloudFallbackPolicy::Never {
+                    return Err(format!(
+                        "Cloud fallback refused by policy 'Never' (transition from {}/{} to {}/{})",
+                        prev_tier, prev.model, target_tier, candidate.model
+                    ));
+                }
+            }
+            fallback_hops.push(FallbackHop {
+                from_model: prev.model.clone(),
+                from_tier: prev_tier.to_string(),
+                to_model: candidate.model.clone(),
+                to_tier: target_tier.to_string(),
+                reason: reason.clone(),
+                http_status,
+                elapsed_ms,
+            });
+            if (prev_tier == "local" || prev_tier == "mesh")
+                && target_tier == "cloud"
+                && cloud_fallback_policy == CloudFallbackPolicy::AskBeforeCloud
+                && !cloud_consent_granted
+            {
+                return Ok(CascadeExecutionOutcome {
+                    response: None,
+                    final_config: candidate.clone(),
+                    fallback_hops,
+                    cloud_consent_required: Some(candidate.model.clone()),
+                });
+            }
+        }
+
+        let start = std::time::Instant::now();
+        match dispatch_fn(candidate.clone()).await {
+            Ok((resp, _ttft_ms)) => {
+                return Ok(CascadeExecutionOutcome {
+                    response: Some(resp),
+                    final_config: candidate,
+                    fallback_hops,
+                    cloud_consent_required: None,
+                });
+            }
+            Err((err, ttft_ms)) => {
+                // If tokens have already begun streaming to caller (ttft_ms.is_some()),
+                // we CANNOT fail over cleanly without duplicate/corrupted stream output.
+                if ttft_ms.is_some() {
+                    return Err(format!(
+                        "Mid-stream failure after first token emitted on {}: {err}",
+                        candidate.model
+                    ));
+                }
+
+                let elapsed_ms = start.elapsed().as_millis() as u64;
+                let http_status = parse_http_status_from_err(&err);
+
+                prev_failure = Some((candidate, err.clone(), http_status, elapsed_ms));
+                last_error = err;
+            }
+        }
+    }
+
+    Err(format!(
+        "Pre-first-token cascade failed across all candidates: {last_error}"
+    ))
+}
 
 /// Research pipeline stage requesting an LLM call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -664,7 +878,8 @@ mod tests {
             .mount(&server)
             .await;
         let candidate = || {
-            let mut c = LlmConfig::openrouter("~vendor/model-latest".to_string());
+            let mut c = LlmConfig::ollama("~vendor/model-latest".to_string());
+            c.provider = "test_cascade_record".to_string();
             c.base_url = Some(format!("{}/chat/completions", server.uri()));
             c.api_key = Some("test-key".into());
             c.telemetry_skip_interaction = true;
@@ -830,11 +1045,13 @@ mod tests {
             .await;
 
         let url = format!("{}/chat/completions", server.uri());
-        let mut c1 = LlmConfig::openrouter("thinking-exhausted");
+        let mut c1 = LlmConfig::ollama("thinking-exhausted");
+        c1.provider = "test_cascade_budget".to_string();
         c1.base_url = Some(url.clone());
         c1.api_key = Some("k".into());
         c1.telemetry_skip_interaction = true;
-        let mut c2 = LlmConfig::openrouter("fallback-visible");
+        let mut c2 = LlmConfig::ollama("fallback-visible");
+        c2.provider = "test_cascade_budget".to_string();
         c2.base_url = Some(url);
         c2.api_key = Some("k".into());
         c2.telemetry_skip_interaction = true;
@@ -849,5 +1066,171 @@ mod tests {
         .expect("cascade should fall back to second candidate");
         assert_eq!(resp.model, "fallback-visible");
         assert_eq!(resp.content, "Complete synthesis report.");
+    }
+
+    #[tokio::test]
+    async fn pre_first_token_cascade_privacy_mode_filtering() {
+        let local_cfg = LlmConfig::ollama("qwen2.5:7b");
+        let mut mesh_cfg = LlmConfig::ollama("mesh-peer-model");
+        mesh_cfg.provider = "populi_mesh".to_string();
+        let mut cloud_cfg = LlmConfig::ollama("anthropic/claude-3.5-sonnet");
+        cloud_cfg.provider = "openrouter".to_string();
+
+        let candidates = vec![local_cfg.clone(), mesh_cfg.clone(), cloud_cfg.clone()];
+
+        // LocalOnly must reject cloud and mesh
+        let outcome = execute_pre_first_token_cascade(
+            &candidates,
+            InferencePrivacyMode::LocalOnly,
+            CloudFallbackPolicy::Auto,
+            false,
+            |cfg| async move { Ok((format!("answered by {}", cfg.model), Some(10))) },
+        )
+        .await
+        .expect("local only executes local");
+        assert_eq!(outcome.final_config.model, "qwen2.5:7b");
+
+        // MeshOnly allows local and mesh, rejects cloud
+        let mesh_only_candidates = vec![cloud_cfg.clone()];
+        let err = execute_pre_first_token_cascade(
+            &mesh_only_candidates,
+            InferencePrivacyMode::MeshOnly,
+            CloudFallbackPolicy::Auto,
+            false,
+            |_| async move { Ok(("ans".to_string(), Some(10))) },
+        )
+        .await
+        .expect_err("should reject cloud candidate under MeshOnly");
+        assert!(err.contains("No LLM candidates eligible under privacy mode"));
+    }
+
+    #[tokio::test]
+    async fn pre_first_token_cascade_failover_and_hops() {
+        let c1 = LlmConfig::ollama("failing-local");
+        let mut c2 = LlmConfig::ollama("healthy-mesh");
+        c2.provider = "populi_mesh".to_string();
+
+        let candidates = vec![c1, c2];
+
+        let outcome = execute_pre_first_token_cascade(
+            &candidates,
+            InferencePrivacyMode::Any,
+            CloudFallbackPolicy::Auto,
+            false,
+            |cfg| async move {
+                if cfg.model == "failing-local" {
+                    Err((
+                        "LLM API returned error (429): rate limited".to_string(),
+                        None,
+                    ))
+                } else {
+                    Ok((format!("ok from {}", cfg.model), Some(20)))
+                }
+            },
+        )
+        .await
+        .expect("cascade fails over to c2");
+
+        assert_eq!(outcome.final_config.model, "healthy-mesh");
+        assert_eq!(outcome.fallback_hops.len(), 1);
+        assert_eq!(outcome.fallback_hops[0].from_model, "failing-local");
+        assert_eq!(outcome.fallback_hops[0].to_model, "healthy-mesh");
+        assert_eq!(outcome.fallback_hops[0].http_status, Some(429));
+    }
+
+    #[tokio::test]
+    async fn pre_first_token_cascade_halts_on_mid_stream_failure() {
+        let c1 = LlmConfig::ollama("mid-stream-fail");
+        let mut c2 = LlmConfig::ollama("healthy-cloud");
+        c2.provider = "openrouter".to_string();
+
+        let candidates = vec![c1, c2];
+
+        let err = execute_pre_first_token_cascade(
+            &candidates,
+            InferencePrivacyMode::Any,
+            CloudFallbackPolicy::Auto,
+            false,
+            |cfg| async move {
+                if cfg.model == "mid-stream-fail" {
+                    // Tokens were already emitted (ttft_ms is Some(15))!
+                    Err(("connection lost mid-stream".to_string(), Some(15)))
+                } else {
+                    Ok(("should not reach".to_string(), Some(5)))
+                }
+            },
+        )
+        .await
+        .expect_err("must halt mid-stream and NOT cascade");
+
+        assert!(err.contains("Mid-stream failure after first token emitted"));
+    }
+
+    #[tokio::test]
+    async fn pre_first_token_cascade_cloud_fallback_policy_ask_and_never() {
+        let local_cfg = LlmConfig::ollama("failing-local");
+        let mut cloud_cfg = LlmConfig::ollama("claude-paid");
+        cloud_cfg.provider = "openrouter".to_string();
+
+        let candidates = vec![local_cfg.clone(), cloud_cfg.clone()];
+
+        // Policy Never
+        let err = execute_pre_first_token_cascade(
+            &candidates,
+            InferencePrivacyMode::Any,
+            CloudFallbackPolicy::Never,
+            false,
+            |cfg| async move {
+                if cfg.model == "failing-local" {
+                    Err(("local engine crashed".to_string(), None))
+                } else {
+                    Ok(("ok".to_string(), Some(10)))
+                }
+            },
+        )
+        .await
+        .expect_err("should refuse transition to cloud under Never");
+        assert!(err.contains("Cloud fallback refused by policy 'Never'"));
+
+        // Policy AskBeforeCloud without consent
+        let outcome = execute_pre_first_token_cascade(
+            &candidates,
+            InferencePrivacyMode::Any,
+            CloudFallbackPolicy::AskBeforeCloud,
+            false,
+            |cfg| async move {
+                if cfg.model == "failing-local" {
+                    Err(("local engine crashed".to_string(), None))
+                } else {
+                    Ok(("ok".to_string(), Some(10)))
+                }
+            },
+        )
+        .await
+        .expect("returns consent required outcome");
+        assert_eq!(
+            outcome.cloud_consent_required.as_deref(),
+            Some("claude-paid")
+        );
+        assert!(outcome.response.is_none());
+
+        // Policy AskBeforeCloud WITH consent
+        let outcome_granted = execute_pre_first_token_cascade(
+            &candidates,
+            InferencePrivacyMode::Any,
+            CloudFallbackPolicy::AskBeforeCloud,
+            true,
+            |cfg| async move {
+                if cfg.model == "failing-local" {
+                    Err(("local engine crashed".to_string(), None))
+                } else {
+                    Ok(("cloud response".to_string(), Some(10)))
+                }
+            },
+        )
+        .await
+        .expect("proceeds when consent granted");
+        assert_eq!(outcome_granted.final_config.model, "claude-paid");
+        assert_eq!(outcome_granted.response.as_deref(), Some("cloud response"));
     }
 }

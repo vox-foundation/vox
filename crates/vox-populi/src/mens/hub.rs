@@ -233,8 +233,92 @@ impl DownloadedModelFiles {
     }
 }
 
+fn load_local_model_dir(local_path: &std::path::Path) -> anyhow::Result<DownloadedModelFiles> {
+    let config = local_path.join("config.json");
+    if !config.exists() {
+        anyhow::bail!("Local model directory {local_path:?} does not contain config.json");
+    }
+    let mut tokenizer = None;
+    for t in ["tokenizer.json", "tokenizer.model"] {
+        let tp = local_path.join(t);
+        if tp.exists() {
+            tokenizer = Some(tp);
+            break;
+        }
+    }
+    let mut weights = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(local_path) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("safetensors"))
+            {
+                weights.push(path);
+            }
+        }
+    }
+    weights.sort();
+    if weights.is_empty() {
+        anyhow::bail!("Local model directory {local_path:?} contains no *.safetensors files");
+    }
+    let optional = |name: &str| Some(local_path.join(name)).filter(|p| p.exists());
+    let tokenizer_config = optional("tokenizer_config.json");
+    let chat_template = optional("chat_template.jinja");
+    let generation_config = optional("generation_config.json");
+    let special_tokens_map = optional("special_tokens_map.json");
+    Ok(DownloadedModelFiles {
+        cache_dir: local_path.to_path_buf(),
+        config,
+        weights,
+        tokenizer,
+        tokenizer_config,
+        chat_template,
+        generation_config,
+        special_tokens_map,
+    })
+}
+
+fn hf_hub_cache_root() -> Option<PathBuf> {
+    if let Ok(v) = std::env::var("HF_HUB_CACHE") {
+        let trimmed = v.trim();
+        if !trimmed.is_empty() {
+            return Some(PathBuf::from(trimmed));
+        }
+    }
+    if let Ok(v) = std::env::var("HF_HOME") {
+        let trimmed = v.trim();
+        if !trimmed.is_empty() {
+            return Some(PathBuf::from(trimmed).join("hub"));
+        }
+    }
+    dirs::home_dir().map(|h| h.join(".cache").join("huggingface").join("hub"))
+}
+
+fn resolve_cached_hf_snapshot_in(cache_root: &std::path::Path, repo_id: &str) -> Option<PathBuf> {
+    let clean = repo_name_without_revision(repo_id).trim();
+    if !clean.contains('/') {
+        return None;
+    }
+    let (owner, name) = split_id(clean);
+    let repo_dir = cache_root.join(format!("models--{owner}--{name}"));
+    let rev = match repo_revision(repo_id) {
+        Some(r) => r.trim().to_string(),
+        None => std::fs::read_to_string(repo_dir.join("refs").join("main"))
+            .ok()?
+            .trim()
+            .to_string(),
+    };
+    if rev.is_empty() {
+        return None;
+    }
+    let snap = repo_dir.join("snapshots").join(rev);
+    (snap.is_dir() && is_snapshot_complete(&snap)).then_some(snap)
+}
+
 /// Download `config.json`, tokenizer files (if listed), and all `*.safetensors` shards.
-/// If `repo_id` points to a local directory, discovers model files directly from disk without downloading.
+/// If `repo_id` points to a local directory or a complete cached HF snapshot, resolves directly from disk without downloading.
 pub async fn download_model(repo_id: &str) -> anyhow::Result<DownloadedModelFiles> {
     let local_path = if let Some(stripped) = repo_id.strip_prefix("~/") {
         dirs::home_dir()
@@ -245,50 +329,13 @@ pub async fn download_model(repo_id: &str) -> anyhow::Result<DownloadedModelFile
     };
 
     if local_path.is_dir() {
-        let config = local_path.join("config.json");
-        if !config.exists() {
-            anyhow::bail!("Local model directory {local_path:?} does not contain config.json");
-        }
-        let mut tokenizer = None;
-        for t in ["tokenizer.json", "tokenizer.model"] {
-            let tp = local_path.join(t);
-            if tp.exists() {
-                tokenizer = Some(tp);
-                break;
-            }
-        }
-        let mut weights = Vec::new();
-        if let Ok(entries) = std::fs::read_dir(&local_path) {
-            for entry in entries.flatten() {
-                let path = entry.path();
-                if path
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .is_some_and(|e| e.eq_ignore_ascii_case("safetensors"))
-                {
-                    weights.push(path);
-                }
-            }
-        }
-        weights.sort();
-        if weights.is_empty() {
-            anyhow::bail!("Local model directory {local_path:?} contains no *.safetensors files");
-        }
-        let optional = |name: &str| Some(local_path.join(name)).filter(|p| p.exists());
-        let tokenizer_config = optional("tokenizer_config.json");
-        let chat_template = optional("chat_template.jinja");
-        let generation_config = optional("generation_config.json");
-        let special_tokens_map = optional("special_tokens_map.json");
-        return Ok(DownloadedModelFiles {
-            cache_dir: local_path,
-            config,
-            weights,
-            tokenizer,
-            tokenizer_config,
-            chat_template,
-            generation_config,
-            special_tokens_map,
-        });
+        return load_local_model_dir(&local_path);
+    }
+
+    if let Some(cache_root) = hf_hub_cache_root()
+        && let Some(snap) = resolve_cached_hf_snapshot_in(&cache_root, repo_id)
+    {
+        return load_local_model_dir(&snap);
     }
 
     ensure_download_allowed(repo_id)?;
@@ -1421,5 +1468,46 @@ mod tests {
         )
         .expect("index");
         assert!(!super::is_snapshot_complete(dir.path()));
+    }
+
+    #[test]
+    fn cached_hf_snapshot_resolves_complete_index_and_rejects_partial() {
+        let root = tempfile::tempdir().expect("tempdir");
+        let rev = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a";
+        let repo_dir = root.path().join("models--Qwen--Qwen3.5-4B");
+        let snap = repo_dir.join("snapshots").join(rev);
+        std::fs::create_dir_all(&snap).expect("mkdir snap");
+        std::fs::create_dir_all(repo_dir.join("refs")).expect("mkdir refs");
+        std::fs::write(repo_dir.join("refs/main"), format!("{rev}\n")).expect("write ref");
+        std::fs::write(snap.join("config.json"), b"{}").expect("config");
+        std::fs::write(snap.join("tokenizer.json"), b"{}").expect("tokenizer");
+        let idx = serde_json::json!({
+            "weight_map": {
+                "model.language_model.embed_tokens.weight": "model-00001-of-00002.safetensors",
+                "model.language_model.layers.0.mlp.down_proj.weight": "model-00002-of-00002.safetensors"
+            }
+        });
+        std::fs::write(snap.join("model.safetensors.index.json"), idx.to_string()).expect("index");
+        std::fs::write(snap.join("model-00001-of-00002.safetensors"), b"").expect("shard1");
+
+        // Missing shard 2 -> partial snapshot must be rejected.
+        assert_eq!(
+            super::resolve_cached_hf_snapshot_in(root.path(), "Qwen/Qwen3.5-4B"),
+            None
+        );
+
+        std::fs::write(snap.join("model-00002-of-00002.safetensors"), b"").expect("shard2");
+        assert_eq!(
+            super::resolve_cached_hf_snapshot_in(root.path(), "Qwen/Qwen3.5-4B"),
+            Some(snap.clone())
+        );
+        assert_eq!(
+            super::resolve_cached_hf_snapshot_in(root.path(), &format!("Qwen/Qwen3.5-4B@{rev}")),
+            Some(snap)
+        );
+        assert_eq!(
+            super::resolve_cached_hf_snapshot_in(root.path(), "Qwen/Qwen3.5-4B@deadbeef"),
+            None
+        );
     }
 }

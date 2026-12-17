@@ -21,7 +21,7 @@ category: "Language Reference"
 
 Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/cli/command-registry.yaml) (itself projected from [`contracts/operations/catalog.v1.yaml`](../../../contracts/operations/catalog.v1.yaml)).
 
-**schema_version:** `1` · **vox-cli operations:** 1072
+**schema_version:** `1` · **vox-cli operations:** 1084
 
 | Path | Status | Feature gate | Latin ns | Product lane | Catalog group |
 |------|--------|--------------|----------|--------------|----------------|
@@ -296,6 +296,7 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox ci readme-assets` | active | — | ci | platform | — |
 | `vox ci release-build` | active | — | — | platform | — |
 | `vox ci release-draft-guard` | active | — | ci | platform | — |
+| `vox ci release-manifest` | active | — | ci | platform | — |
 | `vox ci repo-guards` | active | — | — | platform | — |
 | `vox ci required-context-guard` | active | — | ci | platform | — |
 | `vox ci retired-symbol-check` | active | — | ci | platform | — |
@@ -776,6 +777,8 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox memory` | active | — | codex | ai | — |
 | `vox memory search` | active | — | codex | ai | — |
 | `vox mens` | active | mens-base|gpu | mens | ai | — |
+| `vox mens attempt record` | active | mens-base | mens | ai | — |
+| `vox mens attempt status` | active | mens-base | mens | ai | — |
 | `vox mens bench-completion` | active | mens-base | mens | ai | — |
 | `vox mens check` | active | mens-dei | mens | ai | — |
 | `vox mens cloud-estimate` | active | cloud | mens | ai | — |
@@ -783,11 +786,14 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox mens eval-gate` | active | mens-base | mens | ai | — |
 | `vox mens eval-local` | active | gpu | mens | ai | — |
 | `vox mens fix` | active | mens-dei | mens | ai | — |
+| `vox mens gate-status` | active | mens-base | mens | ai | — |
 | `vox mens generate` | active | mens-dei | mens | ai | — |
 | `vox mens merge-qlora` | active | gpu | mens | ai | — |
 | `vox mens merge-weights` | active | gpu | mens | ai | — |
 | `vox mens pipeline` | active | mens-base | mens | ai | — |
 | `vox mens plan` | active | mens-base | mens | ai | — |
+| `vox mens predict-bench` | active | mens-base | mens | ai | — |
+| `vox mens predict-eval` | active | mens-base | mens | ai | — |
 | `vox mens probe` | active | gpu | mens | ai | — |
 | `vox mens review` | active | mens-dei | mens | ai | — |
 | `vox mens serve` | active | gpu | mens | ai | — |
@@ -818,6 +824,12 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox model eval-corpus` | active | — | — | ai | — |
 | `vox model explain` | active | — | — | ai | — |
 | `vox model list` | active | — | — | ai | — |
+| `vox model local` | active | — | — | ai | — |
+| `vox model local down` | active | — | — | ai | — |
+| `vox model local pull` | active | — | — | ai | — |
+| `vox model local status` | active | — | — | ai | — |
+| `vox model local swap` | active | — | — | ai | — |
+| `vox model local up` | active | — | — | ai | — |
 | `vox model preferences` | active | — | — | ai | — |
 | `vox model preferences reset` | active | — | — | ai | — |
 | `vox model preferences set` | active | — | — | ai | — |

@@ -1,0 +1,21 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v10.4 — Aurora Hills Diegetic Polychrome Rome & Universal Axis UX Overhaul",
+  "phases": [
+    { "number": 612, "name": "Adversarial CV Overhaul & Before Baseline", "status": "in_progress" },
+    { "number": 613, "name": "Single 40px Top Bar & Fresco/Dial Purge", "status": "pending" },
+    { "number": 614, "name": "Photorealistic Living Polychrome Rome Assets", "status": "pending" },
+    { "number": 615, "name": "Aurora Hills Diegetic Scenes (VRBS ROMA & AQVAEDUCTUS)", "status": "pending" },
+    { "number": 616, "name": "Universal 33-Surface Chat Docking & Moveable Layout", "status": "pending" },
+    { "number": 617, "name": "Operate Domain & Chat Text-Spread Optimization", "status": "pending" },
+    { "number": 618, "name": "Develop, Knowledge, Compute & System Domain Sweep", "status": "pending" },
+    { "number": 619, "name": "Multi-Resolution After CV Flywheel & Delta Closure", "status": "pending" }
+  ],
+  "next": {
+    "command": "/gsd-execute-phase 612",
+    "label": "Execute Phase 612",
+    "reason": "Milestone v10.4 initialized in axis-aurora-polychrome-v104"
+  },
+  "updated_at": "2026-12-06T20:44:00Z"
+}

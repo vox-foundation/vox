@@ -1,0 +1,29 @@
+{
+  "schema": "vox_predict_set_v1",
+  "kind": "live_ghost",
+  "tier": "dev",
+  "set_id": "live_ghost-dev-v1",
+  "provenance": {
+    "authorship": "llm-generated",
+    "authorship_model": "claude-sonnet-5-5",
+    "created": "2026-12-12",
+    "verification_steps": [
+      "Mechanical lint by validate_set (schema, spread, hygiene, provenance fields) and the scrub cross-check (every context equals what the engine's scrub_turn returns and contains no secret shape).",
+      "The author's own second pass of every item against a checklist: no private data, the reference is a plausible human reply, the item is not answerable by echoing the context, no near-duplicate of another item in the same file."
+    ],
+    "independent_human_review": false,
+    "human_attested_by": null
+  },
+  "items": [
+    {"id": "lg-d-01", "group": "coding", "context": "I moved the configuration loading into its own module. The main file is now much shorter. All tests still pass.", "draft": "Good, now let's rename", "references": ["the module to something clearer", "the config class to match"]},
+    {"id": "lg-d-02", "group": "coding", "context": "The function returns early when the input list is empty. Otherwise it sorts a copy and returns the first item.", "draft": "What if two items are", "references": ["equal, which one wins", "tied for the first place"]},
+    {"id": "lg-d-03", "group": "explanation", "context": "A prime number has exactly two divisors, one and itself. Two is the only even prime. Large primes protect most online payments.", "draft": "How do payments use", "references": ["such big numbers safely", "them to stay secret"]},
+    {"id": "lg-d-04", "group": "explanation", "context": "The seasons happen because the earth is tilted as it orbits the sun. It is not about distance. When the north tilts toward the sun, it is summer there.", "draft": "So when it is summer in", "references": ["Europe, is it winter in Chile", "Australia it must be winter here"]},
+    {"id": "lg-d-05", "group": "planning", "context": "The workshop is booked for the second Saturday of next month. Twelve people have signed up so far. The room holds twenty.", "draft": "We should send a reminder", "references": ["a week before the event", "to everyone who has registered"]},
+    {"id": "lg-d-06", "group": "planning", "context": "I drafted a three-day itinerary for the city visit. The first day is for museums, the second for the old town, and the third is free.", "draft": "On the free day I would", "references": ["like to rent a bike", "rather stay near the river"]},
+    {"id": "lg-d-07", "group": "troubleshooting", "context": "Your phone says the storage is almost full. The photo library takes most of the space. Old videos are the biggest files.", "draft": "Can I move the videos to", "references": ["my computer and delete them", "cloud storage without losing them"]},
+    {"id": "lg-d-08", "group": "troubleshooting", "context": "The wifi drops whenever the microwave is running. Both use the same radio band, so they can interfere. Moving the router away from the kitchen may help.", "draft": "I could also switch the router to", "references": ["the other band if it supports it", "a different channel entirely"]},
+    {"id": "lg-d-09", "group": "writing", "context": "I shortened the bio to two sentences. It names your role and the one achievement you wanted to keep. The tone is confident but not boastful.", "draft": "Could you add a hint of", "references": ["humor near the end", "personality about my hobbies"]},
+    {"id": "lg-d-10", "group": "writing", "context": "The headline for the newsletter is now a question. It invites the reader to open the article. The subheading explains the benefit in one line.", "draft": "Let's test the question against", "references": ["a plain statement next week", "a shorter version with numbers"]}
+  ]
+}

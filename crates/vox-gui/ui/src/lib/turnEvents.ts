@@ -21,7 +21,69 @@ const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isF
 const isFlag = (v: unknown): v is boolean => typeof v === 'boolean';
 const optionalText = (v: unknown) => v === undefined || isText(v);
 
-const RESOLVED_FROM = new Set(['catalog', 'bootstrap', 'local']);
+const RESOLVED_FROM = new Set(['catalog', 'bootstrap', 'local', 'mesh']);
+const PROVENANCE_TIERS = new Set(['local', 'mesh', 'free_cloud', 'paid_cloud']);
+
+/** Reject unsafe or credential-bearing endpoint labels (e.g. javascript:, http://user:pass@...). */
+export function isSafeEndpointLabel(label: unknown): boolean {
+  if (typeof label !== 'string' || label.length === 0) return false;
+  const trimmed = label.trim();
+  if (trimmed.length > 512) return false;
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('javascript:') || lower.startsWith('data:') || lower.startsWith('vbscript:')) {
+    return false;
+  }
+  // Reject raw credentials in URLs (e.g., https://user:pass@host)
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^/]*:[^/]*@/.test(trimmed)) {
+    return false;
+  }
+  // Reject script tags / HTML injections
+  if (/[<>]/.test(trimmed)) {
+    return false;
+  }
+  return true;
+}
+
+/** Validate optional provenance fields attached to a routing_decision event or message provenance. */
+export function validateOptionalProvenance(e: TurnEventDto): boolean {
+  if (e.tier !== undefined) {
+    if (typeof e.tier !== 'string' || (!PROVENANCE_TIERS.has(e.tier) && e.tier.length > 64)) return false;
+  }
+  if (e.provider !== undefined && !optionalText(e.provider)) return false;
+  if (e.endpoint_label !== undefined && !isSafeEndpointLabel(e.endpoint_label)) return false;
+  if (e.via_gateway !== undefined && e.via_gateway !== null && !optionalText(e.via_gateway)) return false;
+  if (e.selection_source !== undefined && !optionalText(e.selection_source)) return false;
+  if (e.repaired_by_model !== undefined && e.repaired_by_model !== null && !optionalText(e.repaired_by_model)) return false;
+  if (e.ttft_ms !== undefined && e.ttft_ms !== null && !isCount(e.ttft_ms)) return false;
+  if (e.tpot_ms !== undefined && e.tpot_ms !== null && !isCount(e.tpot_ms)) return false;
+  if (e.tokens_in !== undefined && e.tokens_in !== null && !isCount(e.tokens_in)) return false;
+  if (e.tokens_out !== undefined && e.tokens_out !== null && !isCount(e.tokens_out)) return false;
+  if (e.cost_usd !== undefined && e.cost_usd !== null && !isCount(e.cost_usd)) return false;
+
+  if (e.top_candidates !== undefined) {
+    if (!Array.isArray(e.top_candidates)) return false;
+    for (const c of e.top_candidates) {
+      if (!c || typeof c !== 'object') return false;
+      const cand = c as Record<string, unknown>;
+      if (!isText(cand.id) || !isText(cand.provider) || typeof cand.is_free !== 'boolean' || !isCount(cand.score)) {
+        return false;
+      }
+    }
+  }
+
+  if (e.fallback_hops !== undefined) {
+    if (!Array.isArray(e.fallback_hops)) return false;
+    for (const h of e.fallback_hops) {
+      if (!h || typeof h !== 'object') return false;
+      const hop = h as Record<string, unknown>;
+      if (!isText(hop.from_model) || !isText(hop.to_model) || !isText(hop.reason)) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
 
 /** Required-field checks, one per kind above (a Map, so `constructor` is not a kind). */
 const VALIDATORS = new Map<string, (e: TurnEventDto) => boolean>([
@@ -49,7 +111,8 @@ const VALIDATORS = new Map<string, (e: TurnEventDto) => boolean>([
       RESOLVED_FROM.has(e.resolved_from) &&
       isText(e.reason) &&
       optionalText(e.mode) &&
-      optionalText(e.objective),
+      optionalText(e.objective) &&
+      validateOptionalProvenance(e),
   ],
   [
     'research_trace',
@@ -119,6 +182,7 @@ export function modeLabel(wire: string): string {
 export function routingModelLabel(e: TurnEventDto): string {
   if (e.resolved_from === 'catalog') return String(e.resolved_id);
   if (e.resolved_from === 'local') return `${String(e.resolved_id)} (local)`;
+  if (e.resolved_from === 'mesh') return `${String(e.resolved_id)} (mesh)`;
   return `${String(e.family)} (offline)`;
 }
 

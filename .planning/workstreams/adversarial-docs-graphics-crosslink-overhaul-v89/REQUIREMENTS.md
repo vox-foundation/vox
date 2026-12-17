@@ -29,4 +29,4 @@
 | `GATE-01` | Verification | Tighten facet backlog (`--tighten-facet-backlog`, `0` insertions) and pass full-repo `./target/debug/vox-doc-pipeline --lint-only` (`0` hard errors) | 531 | `[x]` |
 | `GATE-02` | Verification | Run `scripts/docs/tutorial-verify.vox` updating `contracts/documentation/tutorial-verification.v1.json` and pass `node --test docs-astro/tests/unit/*.test.mjs` (`0` failures) | 531 | `[x]` |
 | `GATE-03` | Verification | Pass `pnpm --dir docs-astro build` (`0` errors, `All internal links are valid.`) and Playwright `tests/build-output` + `tests/suite-portal-showcase.spec.ts` | 531 | `[x]` |
-| `GATE-04` | Closeout | Verify `0` truncated descriptions or `/Users/brbrainerd` matches across `docs/src/` and close Milestone `v8.9` | 532 | `[x]` |
+| `GATE-04` | Closeout | Verify `0` truncated descriptions or `$HOME` matches across `docs/src/` and close Milestone `v8.9` | 532 | `[x]` |

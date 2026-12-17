@@ -5,11 +5,13 @@ Milestone `v11.1` eliminates static screenshot rot between `crates/vox-gui` and 
 
 ## Phases (`630–634`)
 
-- [ ] **Phase 630: BLAKE3 Source-Fingerprinted GUI Auto-Tour Harness, WebP Encoder & `tour-manifest.v1.json`** (`AUTO-TOUR-02..05`)
-- [ ] **Phase 631: Real Pass-1/Pass-2 CV Flywheel Capture Pair & `<VoxCvBeforeAfterLoupe />` Inline Astro Island** (`CV-INLINE-01..05`)
-- [ ] **Phase 632: `docs-deploy.yml` GUI Path Triggers, CI Chromium Cache, Astro Build Guards & Cross-Repo Parity** (`AUTO-TOUR-01`, `DEPLOY-VERIFY-01`, `DOCS-SYNC-02..03`)
-- [ ] **Phase 633: Full Documentation, Tutorial & Guide Sync (`v11.0` + `v11.1`) & Doctest Verification** (`DOCS-SYNC-01`, `DOCS-SYNC-04`)
-- [ ] **Phase 634: Doubt-Driven Mutation Tests, Load-Time Budget Audit & Live `https://voxlang.org` Post-Deploy Verification** (`DEPLOY-VERIFY-02..04`)
+> **Status note (2026-12-16):** All five `v11.1` phases were superseded and delivered in `voxlang-roman-unification-autotour-v114` (Phases `641–645`).
+
+- [x] **Phase 630: BLAKE3 Source-Fingerprinted GUI Auto-Tour Harness, WebP Encoder & `tour-manifest.v1.json`** (`AUTO-TOUR-02..05` — delivered via `v11.4` Phase 641)
+- [x] **Phase 631: Real Pass-1/Pass-2 CV Flywheel Capture Pair & `<VoxCvBeforeAfterLoupe />` Inline Astro Island** (`CV-INLINE-01..05` — delivered via `v11.4` Phases 641 & 643)
+- [x] **Phase 632: `docs-deploy.yml` GUI Path Triggers, CI Chromium Cache, Astro Build Guards & Cross-Repo Parity** (`AUTO-TOUR-01`, `DEPLOY-VERIFY-01`, `DOCS-SYNC-02..03` — delivered via `v11.4` Phases 641 & 645)
+- [x] **Phase 633: Full Documentation, Tutorial & Guide Sync (`v11.0` + `v11.1`) & Doctest Verification** (`DOCS-SYNC-01`, `DOCS-SYNC-04` — delivered via `v11.4` Phase 644)
+- [x] **Phase 634: Doubt-Driven Mutation Tests, Load-Time Budget Audit & Live `https://voxlang.org` Post-Deploy Verification** (`DEPLOY-VERIFY-02..04` — delivered via `v11.4` Phase 645)
 
 ---
 

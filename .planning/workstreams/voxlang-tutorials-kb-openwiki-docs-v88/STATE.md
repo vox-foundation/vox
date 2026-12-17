@@ -9,3 +9,5 @@
   - `./target/debug/vox-doc-pipeline --tighten-facet-backlog`: `665 -> 662 docs, 2660 -> 2648 rule ids` (`0` additions, `-18` lines in `kb-facet-backlog.v1.yaml`)
   - `./target/debug/vox run --interp` on interactive playground modules: exited `0` (`Ok(research-pipeline-ok)`, `Ok(OpenWiki pages=2 pending_heal=1)`)
   - `pnpm --dir docs-astro build`: exited `0` (`200` diagrams rendered, `933` static pages built, `951` HTML files indexed by Pagefind, `All internal links are valid.`)
+
+Status: milestone_complete

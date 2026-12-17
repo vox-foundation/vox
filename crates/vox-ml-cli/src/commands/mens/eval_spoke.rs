@@ -24,6 +24,12 @@ pub enum SpokeEvalSuite {
     PatchEdit,
     InjectionResist,
     Condense,
+    VoxNative,
+    HarnessCombined,
+    VuvV2Bench,
+    VuvV2Heldout,
+    VoxArchRustBench,
+    PolyglotUiInteropBench,
 }
 
 impl SpokeEvalSuite {
@@ -50,8 +56,24 @@ impl SpokeEvalSuite {
             "condense" | "condense_followup" | "condense-followup" | "harness_condense" => {
                 Ok(Self::Condense)
             }
+            "vox_native" | "vox-native" | "harness_vox_native" | "harness-vox-native" => {
+                Ok(Self::VoxNative)
+            }
+            "harness_combined"
+            | "harness-combined"
+            | "harness_v98_and_cv_repair"
+            | "harness-v98-and-cv-repair" => Ok(Self::HarnessCombined),
+            "vuv_v2_bench" | "vuv-v2-bench" | "vox_lang" | "vox-lang" => Ok(Self::VuvV2Bench),
+            "vuv_v2_heldout" | "vuv-v2-heldout" => Ok(Self::VuvV2Heldout),
+            "vox_arch_rust_bench" | "vox-arch-rust-bench" | "vox_arch" | "vox-arch" => {
+                Ok(Self::VoxArchRustBench)
+            }
+            "polyglot_ui_interop_bench"
+            | "polyglot-ui-interop-bench"
+            | "ui_interop"
+            | "ui-interop" => Ok(Self::PolyglotUiInteropBench),
             other => bail!(
-                "unknown eval-spoke suite '{other}' (expected one of: agent_episodes, rust_bench, salvage, skill_dispatch, patch_edit, injection_resist, condense, rust, harness, tool-selection, argument-generation)"
+                "unknown eval-spoke suite '{other}' (expected one of: agent_episodes, rust_bench, salvage, skill_dispatch, patch_edit, injection_resist, condense, vox_native, harness_combined, harness_v98_and_cv_repair, vuv_v2_bench, vuv_v2_heldout, vox_arch_rust_bench, polyglot_ui_interop_bench, rust, harness, tool-selection, argument-generation)"
             ),
         }
     }
@@ -66,6 +88,12 @@ impl SpokeEvalSuite {
             Self::PatchEdit => "patch_edit",
             Self::InjectionResist => "injection_resist",
             Self::Condense => "condense",
+            Self::VoxNative => "vox_native",
+            Self::HarnessCombined => "harness_combined",
+            Self::VuvV2Bench => "vuv_v2_bench",
+            Self::VuvV2Heldout => "vuv_v2_heldout",
+            Self::VoxArchRustBench => "vox_arch_rust_bench",
+            Self::PolyglotUiInteropBench => "polyglot_ui_interop_bench",
         }
     }
 
@@ -88,6 +116,10 @@ pub struct EvalSpokeArgs {
     pub max_tokens: usize,
     pub limit: Option<usize>,
     pub seed: u64,
+    pub endpoint: Option<String>,
+    pub endpoint_model: Option<String>,
+    /// `vuv_v2_bench` items file (default `mens/data/vuv_v2_bench/items.v1.jsonl`).
+    pub vuv_items: Option<PathBuf>,
 }
 
 /// Offline salvage test case loaded from `mens/data/agent_episodes/salvage-cases.v1.jsonl`.
@@ -98,39 +130,58 @@ pub struct SalvageCase {
     pub expect: Option<vox_eval::episode::ToolCall>,
 }
 
-/// Format multi-turn episode messages as Qwen/ChatML, wrapping `role == "tool"` turns in
-/// `<|im_start|>user\n<tool_response>\n...\n</tool_response><|im_end|>\n`.
-#[cfg(any(feature = "gpu", test))]
+/// Format multi-turn messages as ChatML the way the harness adapters were trained
+/// (v99-harness-* launch_argv: `--domain harness`; rows from `vox_corpus::corpus::harness_v98`,
+/// after the trainer's turn fusion, `training_text::fuse_turns`): the system turn verbatim
+/// (`training_text::with_system_turn` and `chatml_turns_text` never trim it), `tool` turns as their own role, earlier assistant turns that reasoned kept as is, and
+/// direct-answer turns behind an empty think block (`assistant_body`). The open assistant turn is
+/// left bare because every trained final turn reasons (`ensure_thinking_assistant`).
+/// Every harness suite builds its prompt here.
+// ponytail: no ` /no_think` on the user turn; every evaluated harness base is Qwen3.5 /
+// Qwen3.8, for which `vox_eval::qwen_reasoning::model_uses_no_think_user_switch` is false.
+// Pass that switch in if a Qwen3.0 harness base is ever evaluated.
 #[must_use]
 pub fn format_episode_chatml(messages: &[vox_eval::episode::ChatMessage]) -> String {
     let mut out = String::new();
     for msg in messages {
-        if msg.role == "tool" {
-            out.push_str("<|im_start|>user\n<tool_response>\n");
-            out.push_str(&msg.content);
-            out.push_str("\n</tool_response><|im_end|>\n");
-        } else {
-            out.push_str("<|im_start|>");
-            out.push_str(&msg.role);
-            out.push('\n');
-            out.push_str(&msg.content);
-            out.push_str("<|im_end|>\n");
-        }
+        let content = match msg.role.as_str() {
+            "assistant" => vox_eval::qwen_reasoning::assistant_body(&msg.content),
+            _ => msg.content.clone(),
+        };
+        out.push_str(&format!("<|im_start|>{}\n{content}<|im_end|>\n", msg.role));
     }
     out.push_str("<|im_start|>assistant\n");
     out
 }
 
-/// Format a `rust_bench` problem as a Qwen/ChatML prompt requesting a single `std`-only Rust 2024 solution.
+/// The user turn of a `rust_bench` problem, as the Rust spoke's training rows phrase it.
 #[must_use]
-pub fn format_rust_bench_chatml(item: &vox_corpus::corpus::rust_bench::RustBenchItem) -> String {
+pub fn format_rust_bench_user(item: &vox_corpus::corpus::rust_bench::RustBenchItem) -> String {
     format!(
-        "<|im_start|>system\nYou are an expert Rust 2024 engineer. Write a clean, self-contained, std-only Rust implementation matching the exact required signature. Output only the Rust code inside a ```rust fenced block.<|im_end|>\n\
-         <|im_start|>user\n{}\n\nRequired signature:\n```rust\n{}\n```<|im_end|>\n\
-         <|im_start|>assistant\n",
+        "{}\n\nRequired signature:\n```rust\n{}\n```",
         item.prompt.trim(),
         item.signature.trim(),
     )
+}
+
+/// A bare question plus a system prompt: the engine wraps them exactly as training did
+/// for a direct answer (`chatml_prefix_for_lane`, codegen lane).
+pub(crate) fn build_engine_wrapped_request(
+    user: &str,
+    system: &str,
+    max_tokens: usize,
+    seed: u64,
+    no_prefix_cache: bool,
+) -> String {
+    let mut req: Value = serde_json::from_str(&build_infer_request(
+        user,
+        max_tokens,
+        seed,
+        no_prefix_cache,
+    ))
+    .expect("build_infer_request emits a JSON object");
+    req["system"] = json!(system);
+    req.to_string()
 }
 
 /// Build the JSON inference payload sent to `MlBackend::run_inference`.
@@ -234,6 +285,54 @@ pub fn run_salvage_suite(
     ))
 }
 
+/// Aggregate the 6 sub-suite reports (`condense`, `patch_edit`, `injection_resist`,
+/// `skill_dispatch`, `agent_episodes`, `vox_native`) in `source_dir` into a unified `harness_combined` report.
+pub fn aggregate_harness_combined_reports(
+    source_dir: &Path,
+    subject: &str,
+) -> Result<vox_eval::suite_report::SuiteReport> {
+    const SUB_SUITES: [&str; 6] = [
+        "condense",
+        "patch_edit",
+        "injection_resist",
+        "skill_dispatch",
+        "agent_episodes",
+        "vox_native",
+    ];
+    let mut combined_items = Vec::new();
+    let mut inputs = BTreeMap::new();
+    for suite_name in SUB_SUITES {
+        let filename = format!("suite_report.{suite_name}.json");
+        let path = source_dir.join(&filename);
+        if !path.is_file() {
+            bail!(
+                "missing sub-suite report '{}' required for harness_combined",
+                path.display()
+            );
+        }
+        let raw = std::fs::read_to_string(&path)
+            .with_context(|| format!("reading sub-suite report {}", path.display()))?;
+        let sub: vox_eval::suite_report::SuiteReport = serde_json::from_str(&raw)
+            .with_context(|| format!("parsing sub-suite report {}", path.display()))?;
+        inputs.insert(suite_name.to_string(), path.display().to_string());
+        for item in sub.items {
+            combined_items.push(vox_eval::suite_report::SuiteItem {
+                id: format!("{suite_name}::{}", item.id),
+                group: suite_name.to_string(),
+                passed: item.passed,
+                reason: item.reason,
+            });
+        }
+    }
+    Ok(vox_eval::suite_report::SuiteReport::from_episode_scores(
+        "harness_combined",
+        subject,
+        combined_items,
+        json!({ "offline_aggregate": true }),
+        inputs,
+    ))
+}
+
 /// Evaluate `agent_episodes` against a single live inference callback `infer(prompt_json) -> resp_json`.
 #[cfg(any(feature = "gpu", test))]
 pub fn run_agent_episodes_with_infer(
@@ -285,6 +384,7 @@ pub fn run_agent_episodes_with_infer(
     let mut inputs = BTreeMap::new();
     inputs.insert("catalog".to_string(), catalog_path.display().to_string());
     inputs.insert("episodes".to_string(), episodes_path.display().to_string());
+    inputs.insert("prompt".to_string(), "training-chatml".to_string());
 
     Ok(vox_eval::suite_report::SuiteReport::from_episode_scores(
         "agent_episodes",
@@ -300,9 +400,11 @@ pub fn run_agent_episodes_with_infer(
     ))
 }
 
-/// Evaluate `rust_bench` against a single live inference callback `infer(prompt_json) -> resp_json`.
+/// Evaluate `rust_bench` or `vox_arch_rust_bench` (`suite`) against a single live
+/// inference callback `infer(prompt_json) -> resp_json`.
 #[cfg_attr(not(feature = "gpu"), allow(dead_code))]
 pub fn run_rust_bench_with_infer(
+    suite: &str,
     items_path: &Path,
     subject: &str,
     max_tokens: usize,
@@ -317,10 +419,25 @@ pub fn run_rust_bench_with_infer(
         bench_items.truncate(n);
     }
 
+    // Both adapters trained without --domain (training_manifest.json launch_argv), so
+    // the engine's codegen prefill (empty think) is their answer start. Rust spoke rows
+    // carry the Rust system turn and a signature block (`rust_v98_exec::serialize_exec_row`);
+    // the arch rows (mens/data/mix_sources/v11_vox_arch_rust.jsonl) have neither, so
+    // v11-vox-arch-9b trained under the trainer's default Vox system prompt.
+    let vox_arch = suite == "vox_arch_rust_bench";
+    let system = if vox_arch {
+        vox_corpus::training::generate_training_system_prompt()
+    } else {
+        vox_corpus::corpus::rust_v98_exec::RUST_V98_SYSTEM_PROMPT.to_string()
+    };
     let mut suite_items = Vec::with_capacity(bench_items.len());
     for item in &bench_items {
-        let prompt = format_rust_bench_chatml(item);
-        let req = build_infer_request(&prompt, max_tokens, seed, no_prefix_cache);
+        let user = if vox_arch {
+            item.prompt.trim().to_string()
+        } else {
+            format_rust_bench_user(item)
+        };
+        let req = build_engine_wrapped_request(&user, &system, max_tokens, seed, no_prefix_cache);
         let resp = infer(&req)?;
         let raw = extract_generated_text(&resp);
         let code = vox_corpus::corpus::rust_bench::extract_candidate_code(&raw);
@@ -349,9 +466,155 @@ pub fn run_rust_bench_with_infer(
 
     let mut inputs = BTreeMap::new();
     inputs.insert("items".to_string(), items_path.display().to_string());
+    inputs.insert("prompt".to_string(), "training-chatml".to_string());
 
     Ok(vox_eval::suite_report::SuiteReport::from_episode_scores(
-        "rust_bench",
+        suite,
+        subject,
+        suite_items,
+        json!({
+            "max_tokens": max_tokens,
+            "temperature": 0.0,
+            "seed": seed,
+            "prefix_cache": !no_prefix_cache,
+        }),
+        inputs,
+    ))
+}
+
+#[cfg_attr(not(feature = "gpu"), allow(dead_code))]
+pub(crate) fn extract_generic_fenced_code(raw: &str) -> String {
+    let after_think = if let Some(idx) = raw.rfind("</think>") {
+        &raw[idx + "</think>".len()..]
+    } else if raw.contains("<think>") {
+        return String::new();
+    } else {
+        raw
+    };
+    let mut in_fence = false;
+    let mut lines = Vec::new();
+    for line in after_think.lines() {
+        let trimmed = line.trim();
+        if !in_fence {
+            if trimmed.starts_with("```") {
+                in_fence = true;
+                lines.clear();
+            }
+        } else if trimmed.starts_with("```") {
+            return lines.join("\n").trim().to_string();
+        } else {
+            lines.push(line);
+        }
+    }
+    if in_fence && !lines.is_empty() {
+        lines.join("\n").trim().to_string()
+    } else {
+        after_think.trim().to_string()
+    }
+}
+
+#[cfg_attr(not(feature = "gpu"), allow(unused_imports))]
+pub use super::eval_vuv_scorer::run_vuv_v2_bench_with_infer;
+#[cfg_attr(not(feature = "gpu"), allow(unused_imports))]
+use super::eval_vuv_scorer::{
+    VUV_BENCH_ITEMS, VUV_HELDOUT_ITEMS, resolve_dataset_path, resolve_vuv_items,
+    run_vuv_v2_suite_with_infer,
+};
+
+/// Evaluate `polyglot_ui_interop_bench` against a live inference callback.
+#[cfg_attr(not(feature = "gpu"), allow(dead_code))]
+pub fn run_polyglot_ui_interop_bench_with_infer(
+    items_path: &Path,
+    subject: &str,
+    max_tokens: usize,
+    seed: u64,
+    no_prefix_cache: bool,
+    limit: Option<usize>,
+    infer: &mut dyn FnMut(&str) -> Result<String>,
+) -> Result<vox_eval::suite_report::SuiteReport> {
+    let raw = vox_bounded_fs::read_utf8_path_capped(items_path)
+        .with_context(|| format!("reading {}", items_path.display()))?;
+    let mut bench_items = Vec::new();
+    for (idx, line) in raw.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let item: vox_corpus::corpus::v11_heldout_suites::PolyglotInteropBenchItem =
+            serde_json::from_str(trimmed).with_context(|| {
+                format!(
+                    "parsing polyglot_ui_interop_bench line {} in {}",
+                    idx + 1,
+                    items_path.display()
+                )
+            })?;
+        if item.training_eligible {
+            bail!(
+                "held-out polyglot_ui_interop_bench item '{}' has training_eligible=true",
+                item.id
+            );
+        }
+        bench_items.push(item);
+    }
+    if let Some(n) = limit {
+        bench_items.truncate(n);
+    }
+
+    // Its training rows (mens/data/mix_sources/v11_ui_interop_arm_b.jsonl; v11-ui-interop-9b
+    // launch_argv has no --domain) have no system turn, so they trained under the
+    // trainer's default system prompt, answering after an empty think block. The
+    // Source block below is not in those rows; it stays because the question needs it.
+    let system = vox_corpus::training::generate_training_system_prompt();
+    let mut suite_items = Vec::with_capacity(bench_items.len());
+    for item in &bench_items {
+        let user_body = if item.source_content.trim().is_empty() {
+            item.prompt.trim().to_string()
+        } else {
+            format!(
+                "{}\n\nSource:\n```\n{}\n```",
+                item.prompt.trim(),
+                item.source_content.trim()
+            )
+        };
+        let req =
+            build_engine_wrapped_request(&user_body, &system, max_tokens, seed, no_prefix_cache);
+        let resp = infer(&req)?;
+        let code = extract_generic_fenced_code(&extract_generated_text(&resp));
+        let mut failures = Vec::new();
+        for req_pat in &item.required_patterns {
+            if !code.contains(req_pat) {
+                failures.push(format!("missing required `{req_pat}`"));
+            }
+        }
+        for forb_pat in &item.forbidden_patterns {
+            if code.contains(forb_pat) {
+                failures.push(format!("contains forbidden `{forb_pat}`"));
+            }
+        }
+        if item.family == "ui_to_vox_lift" {
+            let receipt = vox_corpus::corpus::corpus_readiness::verify_vox_admission(&code);
+            if !receipt.passed {
+                failures.push(format!(
+                    "vox_admission({}): {}",
+                    receipt.stage,
+                    receipt.diagnostics.join("; ")
+                ));
+            }
+        }
+        let passed = failures.is_empty();
+        suite_items.push(vox_eval::suite_report::SuiteItem {
+            id: item.id.clone(),
+            group: item.family.clone(),
+            passed,
+            reason: failures.join("; "),
+        });
+    }
+
+    let mut inputs = BTreeMap::new();
+    inputs.insert("items".to_string(), items_path.display().to_string());
+    inputs.insert("prompt".to_string(), "training-chatml".to_string());
+    Ok(vox_eval::suite_report::SuiteReport::from_episode_scores(
+        "polyglot_ui_interop_bench",
         subject,
         suite_items,
         json!({
@@ -383,21 +646,6 @@ pub fn write_suite_report_with_timing(
     Ok(())
 }
 
-/// Resolve workspace-relative dataset path (workspace root or cwd).
-fn resolve_dataset_path(rel: &str) -> Result<PathBuf> {
-    if let Some(root) = vox_corpus::training::contract::find_workspace_root() {
-        let p = root.join(rel);
-        if p.is_file() {
-            return Ok(p);
-        }
-    }
-    let p = PathBuf::from(rel);
-    if p.is_file() {
-        return Ok(p);
-    }
-    bail!("required spoke evaluation dataset not found: {rel}");
-}
-
 #[cfg(feature = "gpu")]
 fn resolve_model_dir_and_subject(args: &EvalSpokeArgs) -> Result<(PathBuf, String)> {
     if let Some(ref adapter) = args.adapter {
@@ -423,23 +671,93 @@ fn resolve_model_dir_and_subject(args: &EvalSpokeArgs) -> Result<(PathBuf, Strin
     bail!("either --adapter <path> or --base-model <id> is required for live spoke evaluation")
 }
 
+/// Report path when `--out` is not given: next to the adapter, else under
+/// `mens/runs/eval_spoke`. `vuv_v2_heldout` writes `suite_report.vuv_v2_heldout.json`,
+/// and any other non-bench `--vuv-items` file is named in the file name
+/// (`suite_report.vuv_v2_bench.<dir>.<stem>.json`), so it never overwrites or resumes
+/// the bench's report.
+fn default_report_path(
+    args: &EvalSpokeArgs,
+    suite: SpokeEvalSuite,
+    vuv_items: Option<&Path>,
+) -> PathBuf {
+    let dir = match &args.adapter {
+        Some(adapter) if adapter.is_file() => adapter.parent().unwrap_or(adapter).to_path_buf(),
+        Some(adapter) => adapter.clone(),
+        None => PathBuf::from("mens/runs/eval_spoke"),
+    };
+    let name = match vuv_items {
+        Some(items) if items.ends_with(VUV_HELDOUT_ITEMS) => {
+            "suite_report.vuv_v2_heldout.json".to_string()
+        }
+        Some(items) => {
+            let part = |p: Option<&std::ffi::OsStr>| {
+                p.map_or_else(String::new, |s| s.to_string_lossy().into_owned())
+            };
+            format!(
+                "suite_report.{}.{}.{}.json",
+                suite.canonical_name(),
+                part(items.parent().and_then(Path::file_name)),
+                part(items.file_stem())
+            )
+        }
+        None => suite.default_report_filename(),
+    };
+    dir.join(name)
+}
+
+/// Identity of a run's item checkpoint; a resume with different inputs restarts.
+#[cfg_attr(not(feature = "gpu"), allow(dead_code))]
+fn checkpoint_inputs(
+    suite: SpokeEvalSuite,
+    model_id: &Value,
+    args: &EvalSpokeArgs,
+    vuv_items: Option<&Path>,
+) -> Value {
+    let mut inputs = json!({
+        "scorer": format!("eval_spoke::{} v1", suite.canonical_name()),
+        "model": model_id,
+        "suite": suite.canonical_name(),
+        "max_tokens": args.max_tokens,
+        "temperature": 0.0,
+        "seed": args.seed,
+        "limit": args.limit,
+    });
+    // Added only for a non-bench file, so existing bench checkpoints stay resumable.
+    if let Some(items) = vuv_items {
+        inputs["items"] = json!(items.display().to_string());
+    }
+    inputs
+}
+
 /// Execute `vox mens eval-spoke` from CLI arguments.
 pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
     use owo_colors::OwoColorize;
 
     let suite = SpokeEvalSuite::parse(&args.spoke)?;
-    let default_out = match &args.adapter {
-        Some(adapter) => {
-            let dir = if adapter.is_file() {
-                adapter.parent().unwrap_or(adapter)
-            } else {
-                adapter.as_path()
-            };
-            dir.join(suite.default_report_filename())
-        }
-        None => PathBuf::from("mens/runs/eval_spoke").join(suite.default_report_filename()),
+    let default_vuv_rel = match suite {
+        SpokeEvalSuite::VuvV2Heldout => VUV_HELDOUT_ITEMS,
+        _ => VUV_BENCH_ITEMS,
     };
-    let out_path = args.out.clone().unwrap_or(default_out);
+    let vuv_items = match &args.vuv_items {
+        Some(p)
+            if !matches!(
+                suite,
+                SpokeEvalSuite::VuvV2Bench | SpokeEvalSuite::VuvV2Heldout
+            ) =>
+        {
+            bail!(
+                "--vuv-items {} only applies to vuv_v2_bench or vuv_v2_heldout, not {}",
+                p.display(),
+                suite.canonical_name()
+            )
+        }
+        p => resolve_vuv_items(p.as_deref(), default_vuv_rel)?,
+    };
+    let out_path = args
+        .out
+        .clone()
+        .unwrap_or_else(|| default_report_path(&args, suite, vuv_items.as_deref()));
 
     if suite == SpokeEvalSuite::Salvage {
         let catalog_path = resolve_dataset_path("mens/data/agent_episodes/tool-catalog.v1.json")?;
@@ -467,9 +785,41 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
         return Ok(());
     }
 
+    if suite == SpokeEvalSuite::HarnessCombined {
+        let out_parent = out_path.parent().unwrap_or_else(|| Path::new("."));
+        let source_dir = if out_parent.join("suite_report.condense.json").is_file() {
+            out_parent.to_path_buf()
+        } else if let Some(ref adapter) = args.adapter {
+            if adapter.is_file() {
+                adapter.parent().unwrap_or(adapter).to_path_buf()
+            } else {
+                adapter.clone()
+            }
+        } else {
+            out_parent.to_path_buf()
+        };
+        let subject = args
+            .adapter
+            .as_ref()
+            .map(|p| p.display().to_string())
+            .or_else(|| args.base_model.clone())
+            .unwrap_or_else(|| source_dir.display().to_string());
+        let report = aggregate_harness_combined_reports(&source_dir, &subject)?;
+        write_suite_report_with_timing(&out_path, &report, None)?;
+        eprintln!(
+            "  {} harness_combined: {}/{} passed ({:.1}%) -> {}",
+            "✓".green(),
+            report.passed,
+            report.n,
+            report.pass_rate * 100.0,
+            out_path.display()
+        );
+        return Ok(());
+    }
+
     #[cfg(not(feature = "gpu"))]
     {
-        let _ = (&out_path, suite);
+        let _ = (&out_path, suite, &vuv_items);
         bail!(
             "live `vox mens eval-spoke` for `{}` requires the `gpu` feature; rebuild with `--features gpu`",
             suite.canonical_name()
@@ -485,18 +835,21 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
                 std::env::set_var("VOX_MENS_NO_PREFIX_CACHE", "1");
             }
         }
-        let (model_dir, subject) = resolve_model_dir_and_subject(&args)?;
-        let model_id = super::item_checkpoint::model_identity(&model_dir)?;
+        let (model_dir_opt, subject, model_id) = if let Some(ref endpoint_url) = args.endpoint {
+            let ep_model = args
+                .endpoint_model
+                .clone()
+                .unwrap_or_else(|| "default".to_string());
+            let subj = format!("{endpoint_url}::{ep_model}");
+            let id = json!({ "endpoint": endpoint_url, "model": ep_model });
+            (None, subj, id)
+        } else {
+            let (model_dir, subj) = resolve_model_dir_and_subject(&args)?;
+            let id = super::item_checkpoint::model_identity(&model_dir)?;
+            (Some(model_dir), subj, id)
+        };
         let ckpt_path = out_path.with_extension("ckpt.jsonl");
-        let ckpt_inputs = json!({
-            "scorer": format!("eval_spoke::{} v1", suite.canonical_name()),
-            "model": model_id,
-            "suite": suite.canonical_name(),
-            "max_tokens": args.max_tokens,
-            "temperature": 0.0,
-            "seed": args.seed,
-            "limit": args.limit,
-        });
+        let ckpt_inputs = checkpoint_inputs(suite, &model_id, &args, vuv_items.as_deref());
         let force_restart = !args.resume;
         let mut ck =
             super::item_checkpoint::ItemCheckpoint::open(&ckpt_path, &ckpt_inputs, force_restart)?;
@@ -511,8 +864,8 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
 
         let wall_start = std::time::Instant::now();
         let mut timing_acc = super::reasoning_eval::EvalTimingAccumulator::default();
-        let (report_res, model_load_ms) =
-            super::reasoning_eval::with_backend_timed(&model_dir, false, |backend_infer| {
+        let mut run_selected_suite =
+            |backend_infer: &mut dyn FnMut(&str) -> Result<String>| -> Result<vox_eval::suite_report::SuiteReport> {
                 let mut infer = |prompt_json: &str| -> Result<String> {
                     let was_cached = ck.has(prompt_json);
                     let res = ck.infer(prompt_json, &mut *backend_infer);
@@ -548,6 +901,7 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
                             resolve_dataset_path("mens/data/rust_bench/items.v1.jsonl")?;
                         let opts = vox_corpus::corpus::rust_bench::RunOpts::default();
                         run_rust_bench_with_infer(
+                            suite.canonical_name(),
                             &items_path,
                             &subject,
                             args.max_tokens,
@@ -613,9 +967,106 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
                             &mut infer,
                         )
                     }
-                    SpokeEvalSuite::Salvage => unreachable!("handled above"),
+                    SpokeEvalSuite::VoxNative => {
+                        let items_path =
+                            resolve_dataset_path("mens/data/harness_suites/vox_native.v1.jsonl")?;
+                        super::eval_harness_suites::run_vox_native_with_infer(
+                            &items_path,
+                            &subject,
+                            args.max_tokens,
+                            args.seed,
+                            args.no_prefix_cache,
+                            args.limit,
+                            &mut infer,
+                        )
+                    }
+                    SpokeEvalSuite::VuvV2Bench => {
+                        let items_path = match &vuv_items {
+                            Some(p) => p.clone(),
+                            None => resolve_dataset_path(VUV_BENCH_ITEMS)?,
+                        };
+                        run_vuv_v2_suite_with_infer(
+                            suite.canonical_name(),
+                            &items_path,
+                            &subject,
+                            args.max_tokens,
+                            args.seed,
+                            args.no_prefix_cache,
+                            args.limit,
+                            &mut infer,
+                        )
+                    }
+                    SpokeEvalSuite::VuvV2Heldout => {
+                        let items_path = match &vuv_items {
+                            Some(p) => p.clone(),
+                            None => resolve_dataset_path(VUV_HELDOUT_ITEMS)?,
+                        };
+                        run_vuv_v2_suite_with_infer(
+                            suite.canonical_name(),
+                            &items_path,
+                            &subject,
+                            args.max_tokens,
+                            args.seed,
+                            args.no_prefix_cache,
+                            args.limit,
+                            &mut infer,
+                        )
+                    }
+                    SpokeEvalSuite::VoxArchRustBench => {
+                        let items_path =
+                            resolve_dataset_path("mens/data/vox_arch_rust_bench/items.v1.jsonl")?;
+                        let opts = vox_corpus::corpus::rust_bench::RunOpts::default();
+                        run_rust_bench_with_infer(
+                            suite.canonical_name(),
+                            &items_path,
+                            &subject,
+                            args.max_tokens,
+                            args.seed,
+                            args.no_prefix_cache,
+                            args.limit,
+                            &opts,
+                            &mut infer,
+                        )
+                    }
+                    SpokeEvalSuite::PolyglotUiInteropBench => {
+                        let items_path = resolve_dataset_path(
+                            "mens/data/polyglot_ui_interop_bench/items.v1.jsonl",
+                        )?;
+                        run_polyglot_ui_interop_bench_with_infer(
+                            &items_path,
+                            &subject,
+                            args.max_tokens,
+                            args.seed,
+                            args.no_prefix_cache,
+                            args.limit,
+                            &mut infer,
+                        )
+                    }
+                    SpokeEvalSuite::Salvage | SpokeEvalSuite::HarnessCombined => {
+                        unreachable!("handled above")
+                    }
                 }
-            })?;
+            };
+
+        let (report_res, model_load_ms) = if let Some(ref endpoint_url) = args.endpoint {
+            let ep_model = args
+                .endpoint_model
+                .clone()
+                .unwrap_or_else(|| "default".to_string());
+            let mut ep_infer = |prompt_json: &str| {
+                super::http_endpoint_infer::infer_via_openai_endpoint(
+                    endpoint_url,
+                    &ep_model,
+                    prompt_json,
+                )
+            };
+            (run_selected_suite(&mut ep_infer), None)
+        } else {
+            let model_dir = model_dir_opt.expect("local model_dir verified above");
+            super::reasoning_eval::with_backend_timed(&model_dir, false, |backend_infer| {
+                run_selected_suite(backend_infer)
+            })?
+        };
         let report = report_res?;
         let summary =
             timing_acc.finish(model_load_ms, Some(wall_start.elapsed().as_millis() as u64));
@@ -795,6 +1246,261 @@ mod tests {
     }
 
     #[test]
+    fn rust_bench_leaves_chat_wrapping_to_the_engine() {
+        let path = repo_root().join("mens/data/rust_bench/items.v1.jsonl");
+        let item = &vox_corpus::corpus::rust_bench::load_items(&path).unwrap()[0];
+        let mut seen = Vec::new();
+        let opts = vox_corpus::corpus::rust_bench::RunOpts::default();
+        // Stop after the first request: scoring would compile the empty answer.
+        let _ = run_rust_bench_with_infer(
+            "rust_bench",
+            &path,
+            "x",
+            8,
+            42,
+            false,
+            Some(1),
+            &opts,
+            &mut |req| {
+                seen.push(serde_json::from_str::<Value>(req)?);
+                anyhow::bail!("stop")
+            },
+        );
+        // Rust spoke rows (`rust_v98_exec::serialize_exec_row`, via `rust_spoke_mix`) carry
+        // this system turn and this user text, then answer after an empty think block the
+        // engine prefills (v115-rust-4b-smart-v1 launch_argv has no --domain).
+        assert_eq!(
+            seen[0]["prompt"],
+            format!(
+                "{}\n\nRequired signature:\n```rust\n{}\n```",
+                item.prompt.trim(),
+                item.signature.trim()
+            )
+        );
+        assert_eq!(
+            seen[0]["system"],
+            vox_corpus::corpus::rust_v98_exec::RUST_V98_SYSTEM_PROMPT
+        );
+    }
+
+    #[test]
+    fn vox_arch_bench_asks_the_way_its_rows_were_trained() {
+        let path = repo_root().join("mens/data/vox_arch_rust_bench/items.v1.jsonl");
+        let item = &vox_corpus::corpus::rust_bench::load_items(&path).unwrap()[0];
+        let mut seen = Vec::new();
+        let opts = vox_corpus::corpus::rust_bench::RunOpts::default();
+        let _ = run_rust_bench_with_infer(
+            "vox_arch_rust_bench",
+            &path,
+            "x",
+            8,
+            42,
+            false,
+            Some(1),
+            &opts,
+            &mut |req| {
+                seen.push(serde_json::from_str::<Value>(req)?);
+                anyhow::bail!("stop")
+            },
+        );
+        // Arch rows (mens/data/mix_sources/v11_vox_arch_rust.jsonl): the bare question (it
+        // names the signature itself), no system turn, so the trainer's default system prompt.
+        assert_eq!(seen[0]["prompt"], item.prompt.trim());
+        assert_eq!(
+            seen[0]["system"],
+            vox_corpus::training::generate_training_system_prompt()
+        );
+    }
+
+    #[test]
+    fn polyglot_bench_leaves_chat_wrapping_to_the_engine() {
+        let path = repo_root().join("mens/data/polyglot_ui_interop_bench/items.v1.jsonl");
+        let mut seen = Vec::new();
+        let report = run_polyglot_ui_interop_bench_with_infer(
+            &path,
+            "x",
+            8,
+            42,
+            false,
+            Some(1),
+            &mut |req| {
+                seen.push(serde_json::from_str::<Value>(req)?);
+                Ok(String::new())
+            },
+        )
+        .unwrap();
+        // Its training rows (mens/data/mix_sources/v11_ui_interop_arm_b.jsonl) have no
+        // system turn, so the trainer gave them its default system prompt.
+        let prompt = seen[0]["prompt"].as_str().unwrap();
+        assert!(!prompt.starts_with("<|im_start|>"), "{prompt}");
+        assert_eq!(
+            seen[0]["system"],
+            vox_corpus::training::generate_training_system_prompt()
+        );
+        assert_eq!(report.inputs["prompt"], "training-chatml");
+    }
+
+    #[test]
+    fn episode_chatml_matches_trained_multi_turn_layout() {
+        use vox_eval::episode::ChatMessage;
+        let msg = |role: &str, content: &str| ChatMessage {
+            role: role.into(),
+            content: content.into(),
+        };
+        let prompt = format_episode_chatml(&[
+            msg("system", "S\n"),
+            msg("user", "U"),
+            msg(
+                "assistant",
+                "<think>\npick it\n</think>\n\n<tool_call>\nX\n</tool_call>",
+            ),
+            msg("tool", "{\"ok\":true}"),
+            msg("assistant", "<tool_call>\nY\n</tool_call>"),
+            msg("tool", "{}"),
+        ]);
+        // As harness_train_v2 rows render after the trainer's turn fusion (`fuse_turns`):
+        // the system turn verbatim, `tool` turns, an earlier turn that reasoned kept as
+        // is, and a direct answer behind an empty think block.
+        assert_eq!(
+            prompt,
+            "<|im_start|>system\nS\n<|im_end|>\n<|im_start|>user\nU<|im_end|>\n\
+             <|im_start|>assistant\n<think>\npick it\n</think>\n\n<tool_call>\nX\n</tool_call><|im_end|>\n\
+             <|im_start|>tool\n{\"ok\":true}<|im_end|>\n\
+             <|im_start|>assistant\n<think>\n\n</think>\n\n<tool_call>\nY\n</tool_call><|im_end|>\n\
+             <|im_start|>tool\n{}<|im_end|>\n<|im_start|>assistant\n"
+        );
+    }
+
+    /// The system text eval sends is byte-identical to what the trainer encoded: a
+    /// row's own system turn and the default training prompt both go in verbatim,
+    /// trailing newline included.
+    #[cfg(feature = "gpu")]
+    #[test]
+    fn eval_system_text_matches_the_trainer_byte_for_byte() {
+        use vox_populi::mens::tensor::training_config::ChatmlConfig;
+        use vox_populi::mens::tensor::training_text as tt;
+        let cfg = ChatmlConfig::default();
+        let turn = |role: &str, content: &str| vox_tensor::data::ChatmlTurn {
+            role: role.into(),
+            content: content.into(),
+        };
+        let msg = |role: &str, content: &str| vox_eval::episode::ChatMessage {
+            role: role.into(),
+            content: content.into(),
+        };
+        // Harness rows carry their own system turn.
+        let trained = tt::chatml_turns_prefix_open_assistant(
+            &[
+                turn("system", "S\n"),
+                turn("user", "U"),
+                turn("assistant", "<think>\nplan\n</think>\n\nA"),
+            ],
+            &cfg,
+        );
+        let eval = format_episode_chatml(&[msg("system", "S\n"), msg("user", "U")]);
+        assert_eq!(eval, trained);
+
+        // vuv_v2_bench rows have none, so the trainer gave them its default prompt.
+        let path = repo_root().join(VUV_BENCH_ITEMS);
+        let mut seen = Vec::new();
+        run_vuv_v2_bench_with_infer(&path, "x", 8, 42, false, Some(1), &mut |req| {
+            seen.push(serde_json::from_str::<Value>(req)?);
+            Ok(String::new())
+        })
+        .unwrap();
+        let system = seen[0]["system"].as_str().unwrap();
+        let user = seen[0]["prompt"].as_str().unwrap();
+        let trainer_system = vox_corpus::training::generate_training_system_prompt();
+        assert!(trainer_system.ends_with('\n'), "a trim would go unnoticed");
+        assert_eq!(system, trainer_system);
+        let trained = tt::chatml_prefix_open_assistant(&trainer_system, user, "code", &cfg);
+        assert!(
+            trained.starts_with(&format!("<|im_start|>system\n{system}<|im_end|>\n")),
+            "{trained}"
+        );
+    }
+
+    #[test]
+    fn vuv_items_flag_resolves_like_the_default_and_only_for_vuv() {
+        let args = |spoke: &str, items: &str| EvalSpokeArgs {
+            spoke: spoke.into(),
+            base_model: None,
+            adapter: None,
+            no_prefix_cache: false,
+            resume: false,
+            out: Some(std::env::temp_dir().join("vox-eval-spoke-vuv-items-test.json")),
+            max_tokens: 8,
+            limit: Some(1),
+            seed: 42,
+            endpoint: None,
+            endpoint_model: None,
+            vuv_items: Some(PathBuf::from(items)),
+        };
+        let err = run_eval_spoke_cli(args("salvage", "mens/data/vuv_v2_heldout/items.v1.jsonl"))
+            .unwrap_err();
+        assert!(format!("{err:#}").contains("--vuv-items"), "{err:#}");
+        let err = run_eval_spoke_cli(args("vuv_v2_bench", "mens/data/no_such/items.v1.jsonl"))
+            .unwrap_err();
+        assert!(format!("{err:#}").contains("dataset not found"), "{err:#}");
+    }
+
+    #[test]
+    fn vuv_items_other_than_the_bench_get_their_own_report_and_checkpoint() {
+        let args = EvalSpokeArgs {
+            spoke: "vuv_v2_bench".into(),
+            base_model: None,
+            adapter: Some(PathBuf::from("runs/adapter")),
+            no_prefix_cache: false,
+            resume: true,
+            out: None,
+            max_tokens: 8,
+            limit: None,
+            seed: 42,
+            endpoint: None,
+            endpoint_model: None,
+            vuv_items: None,
+        };
+        let suite = SpokeEvalSuite::VuvV2Bench;
+        // Naming the active suite's default file is the same run as the default.
+        let bench = resolve_vuv_items(
+            Some(Path::new("mens/data/vuv_v2_bench/items.v1.jsonl")),
+            VUV_BENCH_ITEMS,
+        );
+        assert_eq!(bench.unwrap(), None);
+        let heldout_default = resolve_vuv_items(
+            Some(Path::new("mens/data/vuv_v2_heldout/items.v1.jsonl")),
+            VUV_HELDOUT_ITEMS,
+        );
+        assert_eq!(heldout_default.unwrap(), None);
+        let heldout = resolve_vuv_items(
+            Some(Path::new("mens/data/vuv_v2_heldout/items.v1.jsonl")),
+            VUV_BENCH_ITEMS,
+        )
+        .unwrap()
+        .unwrap();
+        let default_out = default_report_path(&args, suite, None);
+        let heldout_out = default_report_path(&args, suite, Some(&heldout));
+        assert_eq!(
+            default_out,
+            PathBuf::from("runs/adapter/suite_report.vuv_v2_bench.json")
+        );
+        assert_eq!(
+            heldout_out,
+            PathBuf::from("runs/adapter/suite_report.vuv_v2_heldout.json")
+        );
+        assert_eq!(
+            default_report_path(&args, SpokeEvalSuite::VuvV2Heldout, None),
+            PathBuf::from("runs/adapter/suite_report.vuv_v2_heldout.json")
+        );
+        assert_ne!(heldout_out, default_out);
+        let model = json!("m");
+        assert_ne!(
+            checkpoint_inputs(suite, &model, &args, None),
+            checkpoint_inputs(suite, &model, &args, Some(&heldout))
+        );
+    }
+
+    #[test]
     fn agent_suite_reports_oracle_gain_over_never_call() {
         let root = repo_root();
         let cat = root.join("mens/data/agent_episodes/tool-catalog.v1.json");
@@ -860,33 +1566,6 @@ mod tests {
     }
 
     #[test]
-    fn format_episode_chatml_wraps_tool_turns_in_tool_response() {
-        let msgs = vec![
-            vox_eval::episode::ChatMessage {
-                role: "system".into(),
-                content: "sys".into(),
-            },
-            vox_eval::episode::ChatMessage {
-                role: "user".into(),
-                content: "hi".into(),
-            },
-            vox_eval::episode::ChatMessage {
-                role: "assistant".into(),
-                content: "<tool_call><function=foo></function></tool_call>".into(),
-            },
-            vox_eval::episode::ChatMessage {
-                role: "tool".into(),
-                content: "{\"ok\":true}".into(),
-            },
-        ];
-        let prompt = format_episode_chatml(&msgs);
-        assert!(prompt.contains(
-            "<|im_start|>user\n<tool_response>\n{\"ok\":true}\n</tool_response><|im_end|>\n"
-        ));
-        assert!(prompt.ends_with("<|im_start|>assistant\n"));
-    }
-
-    #[test]
     fn spoke_eval_suite_parses_aliases_and_rejects_unknown() {
         assert_eq!(
             SpokeEvalSuite::parse("rust").unwrap(),
@@ -907,6 +1586,42 @@ mod tests {
         assert_eq!(
             SpokeEvalSuite::parse("salvage").unwrap(),
             SpokeEvalSuite::Salvage
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("vuv_v2_bench").unwrap(),
+            SpokeEvalSuite::VuvV2Bench
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("vox-lang").unwrap(),
+            SpokeEvalSuite::VuvV2Bench
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("vuv_v2_heldout").unwrap(),
+            SpokeEvalSuite::VuvV2Heldout
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("vuv-v2-heldout").unwrap(),
+            SpokeEvalSuite::VuvV2Heldout
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("vox_arch_rust_bench").unwrap(),
+            SpokeEvalSuite::VoxArchRustBench
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("vox-arch").unwrap(),
+            SpokeEvalSuite::VoxArchRustBench
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("polyglot_ui_interop_bench").unwrap(),
+            SpokeEvalSuite::PolyglotUiInteropBench
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("ui-interop").unwrap(),
+            SpokeEvalSuite::PolyglotUiInteropBench
+        );
+        assert_eq!(
+            SpokeEvalSuite::parse("harness_v98_and_cv_repair").unwrap(),
+            SpokeEvalSuite::HarnessCombined
         );
         assert!(SpokeEvalSuite::parse("unknown_spoke").is_err());
     }
@@ -992,9 +1707,8 @@ mod tests {
             reference: "pub fn inc(x: i32) -> i32 { x + 1 }".into(),
             training_eligible: false,
         };
-        let prompt = format_rust_bench_chatml(&item);
-        assert!(prompt.contains("pub fn inc(x: i32) -> i32"));
-        assert!(prompt.ends_with("<|im_start|>assistant\n"));
+        let prompt = format_rust_bench_user(&item);
+        assert!(prompt.ends_with("```rust\npub fn inc(x: i32) -> i32\n```"));
         let req = build_infer_request(&prompt, 512, 7, false);
         let parsed: Value = serde_json::from_str(&req).unwrap();
         assert!(parsed.get("prefix_cache").is_none());
@@ -1002,5 +1716,50 @@ mod tests {
             extract_generated_text(r#"{"generated_text":"hello"}"#),
             "hello"
         );
+    }
+
+    #[test]
+    fn harness_combined_aggregates_all_six_sub_suites() {
+        let dir = tempfile::tempdir().unwrap();
+        let specs = [
+            ("condense", 2usize, 1usize),
+            ("patch_edit", 2, 2),
+            ("injection_resist", 2, 1),
+            ("skill_dispatch", 2, 2),
+            ("agent_episodes", 3, 2),
+            ("vox_native", 4, 3),
+        ];
+        for (suite, n, passed) in specs {
+            let items = (0..n)
+                .map(|i| vox_eval::suite_report::SuiteItem {
+                    id: format!("case_{i}"),
+                    group: suite.to_string(),
+                    passed: i < passed,
+                    reason: if i < passed {
+                        String::new()
+                    } else {
+                        "failed".to_string()
+                    },
+                })
+                .collect();
+            let rep = vox_eval::suite_report::SuiteReport::from_episode_scores(
+                suite,
+                "mock",
+                items,
+                json!({}),
+                BTreeMap::new(),
+            );
+            let p = dir.path().join(format!("suite_report.{suite}.json"));
+            std::fs::write(p, serde_json::to_string_pretty(&rep).unwrap()).unwrap();
+        }
+        let combined = aggregate_harness_combined_reports(dir.path(), "mock-subject")
+            .expect("aggregate harness_combined");
+        assert_eq!(combined.suite, "harness_combined");
+        assert_eq!(combined.subject, "mock-subject");
+        assert_eq!(combined.n, 15);
+        assert_eq!(combined.passed, 11);
+        assert_eq!(combined.groups.len(), 6);
+        assert_eq!(combined.items[0].id, "condense::case_0");
+        assert_eq!(combined.items[0].group, "condense");
     }
 }

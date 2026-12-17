@@ -105,7 +105,7 @@ fn groq_without_its_key_is_not_selectable() {
 #[test]
 fn vox_local_uses_the_local_openai_compatible_wire() {
     let cfg = llm_config_for_spec(
-        &spec("vox-mens-8b-v0.6", ProviderType::VoxLocal),
+        &spec("mens/qwen3.5-4b", ProviderType::VoxLocal),
         TaskCategory::CodeGen,
     );
     assert_eq!(cfg.provider, "voxlocal");
@@ -122,39 +122,39 @@ fn telemetry_task_category_and_strength_are_propagated() {
 }
 
 #[test]
-fn mens_local_variants_registered_under_vox_local() {
+fn phantom_mens_local_variants_are_not_seeded_by_default() {
     let reg = ModelRegistry::new();
-    let expected_models = [
+    for id in [
         "mens/runs/qwen3_27b_metal_check/merged_bf16",
         "mens/runs/qwen3_27b_metal_check/quant_q8_0",
         "mens/runs/qwen3_27b_metal_check/quant_q6_k",
         "mens/runs/qwen3_27b_metal_check/quant_q5_k_m",
         "mens/runs/qwen3_27b_metal_check/quant_q4_k_m",
         "vox-mens-8b-v0.6",
-    ];
-    for id in expected_models {
-        let m = reg
-            .get(id)
-            .unwrap_or_else(|| panic!("model {id} should be registered in ModelRegistry"));
-        assert_eq!(m.provider_type, ProviderType::VoxLocal);
-        assert_eq!(m.provider, "voxlocal");
-        assert!(m.is_free);
-        assert!(m.capabilities.writes_vox);
+    ] {
+        assert!(
+            reg.get(id).is_none(),
+            "phantom model {id} must not be seeded in ModelRegistry::new()"
+        );
     }
 }
 
 #[test]
 fn hierarchical_run_key_normalization_resolves_voxlocal_prefixes() {
     let mut reg = ModelRegistry::new();
+    let mut quant_spec = spec("mens/runs/qwen3.5-4b/quant_q6_k", ProviderType::VoxLocal);
+    quant_spec.canonical_slug = "voxlocal/mens/runs/qwen3.5-4b/quant_q6_k".into();
+    reg.register(quant_spec);
+
     let quant_slug = reg
-        .get("voxlocal/mens/runs/qwen3_27b_metal_check/quant_q6_k")
+        .get("voxlocal/mens/runs/qwen3.5-4b/quant_q6_k")
         .expect("canonical slug lookup should resolve");
-    assert_eq!(quant_slug.id, "mens/runs/qwen3_27b_metal_check/quant_q6_k");
+    assert_eq!(quant_slug.id, "mens/runs/qwen3.5-4b/quant_q6_k");
 
     let quant_run = reg
-        .get("voxlocal/runs/qwen3_27b_metal_check/quant_q6_k")
+        .get("voxlocal/runs/qwen3.5-4b/quant_q6_k")
         .expect("voxlocal/runs/... lookup should resolve");
-    assert_eq!(quant_run.id, "mens/runs/qwen3_27b_metal_check/quant_q6_k");
+    assert_eq!(quant_run.id, "mens/runs/qwen3.5-4b/quant_q6_k");
 
     let test_spec = spec("mens/test_run_1", ProviderType::VoxLocal);
     reg.register(test_spec);

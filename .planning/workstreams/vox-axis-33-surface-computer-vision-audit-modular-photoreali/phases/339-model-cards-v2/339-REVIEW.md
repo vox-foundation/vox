@@ -4,17 +4,17 @@ reviewed: 2026-11-09T03:05:00Z
 depth: deep
 files_reviewed: 11
 files_reviewed_list:
-  - /Users/brbrainerd/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/index.html.tmpl
-  - /Users/brbrainerd/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/README.md.tmpl
-  - /Users/brbrainerd/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/app.py.tmpl
-  - /Users/brbrainerd/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/requirements.txt.tmpl
-  - /Users/brbrainerd/dev/vox-mens-compare/crates/vox-populi/src/mens/hub.rs
-  - /Users/brbrainerd/dev/vox-mens-compare/crates/vox-populi/src/mens/hub_sync.rs
-  - /Users/brbrainerd/dev/vox-mens-compare/crates/vox-populi/src/mens/hub_cards_push.rs
-  - /Users/brbrainerd/dev/vox-mens-compare/crates/vox-populi/src/mens/hub_card/svg.rs
-  - /Users/brbrainerd/dev/vox-mens-compare/crates/vox-orchestrator-mcp/src/gui_ops/mens_corpus.rs
-  - /Users/brbrainerd/dev/vox-mens-compare/crates/vox-gui/src/commands/mens_run_reports.rs
-  - /Users/brbrainerd/dev/vox-mens-compare/crates/vox-gui/ui/src/components/surfaces/Models/MensCorpusStudioPanel.tsx
+  - $HOME/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/index.html.tmpl
+  - $HOME/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/README.md.tmpl
+  - $HOME/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/app.py.tmpl
+  - $HOME/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/requirements.txt.tmpl
+  - $HOME/dev/vox-mens-compare/crates/vox-populi/src/mens/hub.rs
+  - $HOME/dev/vox-mens-compare/crates/vox-populi/src/mens/hub_sync.rs
+  - $HOME/dev/vox-mens-compare/crates/vox-populi/src/mens/hub_cards_push.rs
+  - $HOME/dev/vox-mens-compare/crates/vox-populi/src/mens/hub_card/svg.rs
+  - $HOME/dev/vox-mens-compare/crates/vox-orchestrator-mcp/src/gui_ops/mens_corpus.rs
+  - $HOME/dev/vox-mens-compare/crates/vox-gui/src/commands/mens_run_reports.rs
+  - $HOME/dev/vox-mens-compare/crates/vox-gui/ui/src/components/surfaces/Models/MensCorpusStudioPanel.tsx
 findings:
   critical: 2
   warning: 4
@@ -34,7 +34,7 @@ status: issues_found
 
 Deep adversarial review (Iteration 2) of Phase 339 following Iteration 1 fixes and the introduction of the Static WebGPU Playground Space (`crates/vox-populi/templates/hub/space/index.html.tmpl` and `README.md.tmpl`).
 
-All 13 Iteration 1 findings (`CR-01`..`CR-06`, `WR-01`..`WR-05`, `IN-01`..`IN-02`) were verified fixed across both `/Users/brbrainerd/dev/vox-mens-compare` and `/Users/brbrainerd/dev/vox`. However, the newly introduced `index.html.tmpl` and Static Space migration contain 2 Critical issues, 4 Warnings, and 1 Info item:
+All 13 Iteration 1 findings (`CR-01`..`CR-06`, `WR-01`..`WR-05`, `IN-01`..`IN-02`) were verified fixed across both `$HOME/dev/vox-mens-compare` and `$HOME/dev/vox`. However, the newly introduced `index.html.tmpl` and Static Space migration contain 2 Critical issues, 4 Warnings, and 1 Info item:
 
 1. **Broken Live Hub Evidence Explorer (`CR-01`)**: `index.html.tmpl` parses non-existent schema fields across all 6 Hub JSON/JSONL files (`ladder_index.json`, `hf_sync_manifest.json`, `gate_receipt.json`, `collateral_damage_report.json`, `heldout_*_nothink.json`, and `heldout_*_nothink.ckpt.jsonl`), resulting in 0 held-out samples rendered, `"not evaluated"` collateral tables, and `vundefined` manifest strings.
 2. **DOM XSS via unescaped `innerHTML` (`CR-02`)**: `index.html.tmpl` interpolates remote JSON strings (`r.remote_gate_status`, `r.sync_status`, `gr.blocking_reasons`, `adapterServing`, `name`, etc.) directly into `innerHTML` without HTML escaping.
@@ -49,7 +49,7 @@ All 13 Iteration 1 findings (`CR-01`..`CR-06`, `WR-01`..`WR-05`, `IN-01`..`IN-02
 
 ### CR-01: `index.html.tmpl` Live Hub Evidence Explorer reads wrong JSON/JSONL schema keys for all 6 Hub artifacts (renders 0 samples and empty collateral table)
 
-**File:** `/Users/brbrainerd/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/index.html.tmpl:481-699`
+**File:** `$HOME/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/index.html.tmpl:481-699`
 **Issue:** Every Hub JSON/JSONL artifact parser in `index.html.tmpl` reads property names that do not exist in the actual Phase 339 Hub schemas:
 1. **`ladder_index.json` (lines 481-485)**: Reads `r.remote_gate_status || r.local_gate_status` and `r.remote_revision`. In `SizeSyncRow` (`hub_sync.rs:1137-1150`), the actual serialized fields are `r.gate_status` (e.g. `"passed"` or `"ungated (...)"`) and `r.latest_version` (already prefixed with `"v"`, e.g. `"v10"`).
 2. **`hf_sync_manifest.json` (line 612)**: Reads `sm.hub_revision` and `sm.base_model`. In `HfSyncManifest` (`hub_sync.rs:242-252`), the fields are `sm.base_pin` and `sm.corpus_hash` (there is no `hub_revision` or `base_model`), so line 612 renders `"vundefined (commit )"`.
@@ -116,7 +116,7 @@ And in `loadRungEvidence`:
 
 ### CR-02: DOM XSS in `index.html.tmpl` via unescaped `innerHTML` with remote JSON strings
 
-**File:** `/Users/brbrainerd/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/index.html.tmpl:486-492, 595, 614-621, 666, 669-702`
+**File:** `$HOME/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/index.html.tmpl:486-492, 595, 614-621, 666, 669-702`
 **Issue:** `index.html.tmpl` interpolates untrusted strings fetched over HTTP (`r.gate_status`, `r.latest_version`, `r.sync_status`, `gr.gates[].message`, `adapterServing`, `name`, `bundle.size`) directly into `.innerHTML` templates without HTML entity escaping. If any gate failure message or JSON field contains `<`, `>`, or `"`, it breaks the DOM or executes arbitrary script in the user's browser origin (`huggingface.co` Space iframe).
 **Fix:**
 Add a `function escapeHtml(s)` helper and pass every interpolated dynamic value through `escapeHtml(...)` (or build nodes using `textContent`):
@@ -137,7 +137,7 @@ Add a `function escapeHtml(s)` helper and pass every interpolated dynamic value 
 
 ### WR-01: `env.fetch` in `runWebGpuSideBySide` is not restored on completion/error, ignores `URL` objects, and risks browser Cache API collision
 
-**File:** `/Users/brbrainerd/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/index.html.tmpl:1034-1065`
+**File:** `$HOME/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/index.html.tmpl:1034-1065`
 **Issue:**
 1. **Unrestored global `env.fetch` hook**: `env.fetch` is overwritten with a closure capturing the multi-hundred-MB `baseOnnxBuf` and `adaptedOnnxBuf` `ArrayBuffer`s and `serveAdapted = true`, and is never restored to `nativeFetch` after `AutoModelForCausalLM.from_pretrained` finishes (or throws). If a subsequent call or another size fails mid-load, `env.fetch` remains hijacked and leaks both buffers.
 2. **`URL` instance handling**: `const urlStr = typeof input === "string" ? input : (input && input.url) || "";` evaluates to `""` when `@huggingface/transformers` passes a `URL` object (`input instanceof URL`), bypassing the interceptor and downloading the unpatched model from the network. Use `typeof input === "string" ? input : (input instanceof URL ? input.href : (input && input.url) || "")`.
@@ -192,7 +192,7 @@ Add a `function escapeHtml(s)` helper and pass every interpolated dynamic value 
 
 ### WR-02: `applyLoraToOnnxQ4F16` lacks ONNX initializer shape/bounds checks, ignores `zero_points`, and skips untied `lm_head`
 
-**File:** `/Users/brbrainerd/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/index.html.tmpl:852-928`
+**File:** `$HOME/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/index.html.tmpl:852-928`
 **Issue:**
 1. **Unchecked initializer dimensions & buffer bounds**: `applyLoraToOnnxQ4F16` assumes `q4Info` has `outDim * (inDim / 32) * 16` bytes and `scalesInfo` has `outDim * (inDim / 32) * 2` bytes without verifying `q4Info.dataLength === outDim * numBlocksPerRow * 16` or `scalesInfo.dataLength === outDim * numBlocksPerRow * 2` or `(inDim % 32 === 0)`. If an ONNX model uses `block_size = 64` or `128`, or stores `scales` in FP32, `dv.getUint16(scByteOff, true)` and `u8[q4BlockOff + byteIdx]` silently corrupt adjacent protobuf tensors or throw a `RangeError`.
 2. **Asymmetric quantization `zero_points` ignored**: ONNX `MatMulNBits` supports an optional 4th input (`${onnxPrefix}_zero_points`). While symmetric `MatMulNBits` omits `zero_points` and uses a constant midpoint of `8`, asymmetric `MatMulNBits` packs 4-bit zero-points per block in `${onnxPrefix}_zero_points`. If `${onnxPrefix}_zero_points` exists in `inits`, dequantizing with `(q0 - 8)` instead of the stored zero-point (and requantizing to midpoint `8` without updating `zero_points`) shifts the weight distribution.
@@ -207,7 +207,7 @@ Add a `function escapeHtml(s)` helper and pass every interpolated dynamic value 
 
 ### WR-03: Protobuf parser (`readVarint` / `skipWireValue` / `indexOnnxInitializers`) truncates tags via `>>> 3` and lacks bounds guards
 
-**File:** `/Users/brbrainerd/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/index.html.tmpl:754-836`
+**File:** `$HOME/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/index.html.tmpl:754-836`
 **Issue:**
 1. In `readVarint`, if a protobuf field (`int64` / `int32`) encodes a negative number (10-byte two's-complement varint) or a corrupt varint, `shift` grows past `70` without bound.
 2. In `indexOnnxInitializers` (lines 787, 793, 805), `const fieldNum = tag >>> 3;` and `const wireType = tag & 7;` coerce `tag` to a signed 32-bit integer before shifting. For standard ONNX field numbers (`1..15`) this works, but `Math.floor(tag / 8)` and `tag % 8` avoid 32-bit bitwise truncation if a custom protobuf extension uses a large field number.
@@ -220,9 +220,9 @@ Add `if (shift > 63) throw new Error("Varint overflow");` in `readVarint`, valid
 
 ### WR-04: Leftover Gradio `app.py.tmpl`, `requirements.txt.tmpl`, and `mens/runs/hub_cards/vox-mens-playground/{app.py,requirements.txt}`
 
-**File:** `/Users/brbrainerd/dev/vox-mens-compare/crates/vox-populi/src/mens/hub_sync.rs:1222-1227, 1399-1406`
+**File:** `$HOME/dev/vox-mens-compare/crates/vox-populi/src/mens/hub_sync.rs:1222-1227, 1399-1406`
 **Issue:**
-1. `write_local_cards` in `hub_sync.rs:1222-1227` writes `README.md` and `index.html` into `mens/runs/hub_cards/vox-mens-playground/`, but does not remove stale `app.py` and `requirements.txt` left over from the earlier Gradio Space generation (`/Users/brbrainerd/dev/vox-mens-compare/mens/runs/hub_cards/vox-mens-playground/app.py` and `requirements.txt` still exist on disk).
+1. `write_local_cards` in `hub_sync.rs:1222-1227` writes `README.md` and `index.html` into `mens/runs/hub_cards/vox-mens-playground/`, but does not remove stale `app.py` and `requirements.txt` left over from the earlier Gradio Space generation (`$HOME/dev/vox-mens-compare/mens/runs/hub_cards/vox-mens-playground/app.py` and `requirements.txt` still exist on disk).
 2. Unused templates `crates/vox-populi/templates/hub/space/app.py.tmpl` and `crates/vox-populi/templates/hub/space/requirements.txt.tmpl` remain in both workspaces even though `hub_sync.rs` now uses `index.html.tmpl` (`sdk: static`).
 3. Comment at `hub_sync.rs:1399` still says `// Also update the interactive Hugging Face Gradio Space`.
 
@@ -246,7 +246,7 @@ Add `if (shift > 63) throw new Error("Varint overflow");` in `readVarint`, valid
 
 ### IN-01: `parseSafetensors` assumes all LoRA tensors in `candle_qlora_adapter.safetensors` are `F32`
 
-**File:** `/Users/brbrainerd/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/index.html.tmpl:744-750`
+**File:** `$HOME/dev/vox-mens-compare/crates/vox-populi/templates/hub/space/index.html.tmpl:744-750`
 **Issue:**
 `parseSafetensors` constructs `new Float32Array(arrayBuffer.slice(dataStart + begin, dataStart + end))` unconditionally without checking `meta.dtype`. While Candle QLoRA v2/v3 currently serializes all `lora_a` and `lora_b` tensors as `F32`, if a future adapter checkpoint saves `F16` or `BF16` tensors, `new Float32Array(...)` will misinterpret the bytes.
 **Fix:**

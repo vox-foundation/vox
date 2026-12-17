@@ -125,7 +125,7 @@ test result: FAILED. 0 passed; 1 failed
 - Which model: the rule once, then 4B as the pick (`62.5%`) with a one-row table and `vox mens hub pull --size 4B --namespace ns`.
 - What's next: 0.6B (review the stopping gate, `There is no estimate for 0.6B.`), 1.7B (re-run `vox mens eval-collateral-damage` on the 128-item slices plus re-evaluate with `vox mens eval-local`, estimate 1.6 / 2.6 hours with its yaml basis), 8B (re-gate only, 4.3 / 6.2 hours), 14B (missing `collateral_damage_report.json`, `gate_receipt.json`, 8.0 / 11.0 hours), then the three planned spokes with their purpose, link and `no estimate`. No gate label appears in the section.
 - Comparison: rows for 0.6B, 1.7B, 4B, 8B, 14B; 1.7B's adapter cell is a dash; 32B (no reports) is absent; one sentence says only current-protocol reports are listed and an earlier-serving-path adapter score is a dash.
-- No `/Users/` or `/home/` in the golden (asserted in `index_golden_matches`).
+- No `<macos-home>/` or `/home/` in the golden (asserted in `index_golden_matches`).
 
 Every number in the golden comes from the shared fixture (real stored 4B held-out reports and the 1.7B case records), so sizes other than 4B and 1.7B show the same 2/8 and 5/8 scores, and the 4B pick shows a `27007 MiB` training peak that belongs to the 1.7B case record. They are fixture values, not those sizes' real results; do not present the golden as real data.
 

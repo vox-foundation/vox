@@ -113,6 +113,8 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 | `daemon_route` | T2.2: `vox mcp` stdio server's tool-call forwarding to `vox-orchestrator-d`. |
 | `feedback_tools` | — |
 | `hitl_rehydrate` | T1.4: restore visibility for open approvals/feedback from the durable op-log on `ServerState` boot (MCP stdio + `vox-orchestrator-d`). |
+| `local_model_tools` | MCP tools for local MENS / Ollama lifecycle (`vox_local_model_*`). |
+| `local_supervisor` | Local model lifecycle supervisor (staged serve, hot-swap, Ollama eviction, lease hooks). |
 | `params` | — |
 | `pending_approvals` | — |
 | `profiles` | — |
@@ -128,6 +130,7 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 | `browser_tools` | Chromium CDP browser automation (`vox_browser_*`). |
 | `caller_role` | Trusted caller role for browser control-lock authorization. |
 | `capability_tools` | `vox_capability_explain` / `vox_capability_features`: answers from the embedded capability index. |
+| `capture_exempt` | — |
 | `chat_hop` | — |
 | `chat_model_resolve` | Shared LLM model resolution for chat tools. |
 | `chat_socrates_meta` | Socrates grounding + telemetry helpers for chat tools. |
@@ -159,6 +162,7 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 | `persistence_tools` | Orchestrator persistence outbox inspection helpers. |
 | `populi_tools` | Local mens registry status (`vox_populi_local_status`). |
 | `post_verification` | Automatic post-mutation `.vox` verification feedback (verification-driven agent loop). |
+| `predict` | Local-first prediction engine core: cloud gate, context scrubbing, the one outbound call. |
 | `project_init_tools` | `vox init` parity scaffold (`vox_project_init`). |
 | `questioning_tools` | Socrates questioning / clarification answer persistence (`VoxDb`). |
 | `rag_tools` | Multi-modal Visual Retrieval-Augmented Generation RAG handler. |

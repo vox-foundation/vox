@@ -229,4 +229,4 @@ Everything else is GPU-free. Order short GPU jobs (G1-G4) before the 30 h job.
 | 30 h run | one run per cycle | land P1-P3 first so the run is timed, funnelled, prefix-cached |
 
 ## Sources
-- All paths above were read in `/Users/brbrainerd/dev/vox` working tree on 2026-11-20 (HIGH confidence for file:line facts; MEDIUM for performance/numerics expectations, which are untested).
+- All paths above were read in `$HOME/dev/vox` working tree on 2026-11-20 (HIGH confidence for file:line facts; MEDIUM for performance/numerics expectations, which are untested).

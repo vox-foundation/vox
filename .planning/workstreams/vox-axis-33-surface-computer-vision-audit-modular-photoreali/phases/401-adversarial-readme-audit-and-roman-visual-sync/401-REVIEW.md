@@ -16,9 +16,9 @@ files_reviewed_list:
   - crates/vox-gamify/README.md
   - apps/editor/vox-vscode/README.md
   - crates/vox-integration-tests/README.md
-  - /Users/brbrainerd/dev/vox-axis/README.md
-  - /Users/brbrainerd/dev/voxlang.org/README.md
-  - /Users/brbrainerd/dev/vox-ops/README.md
+  - $HOME/dev/vox-axis/README.md
+  - $HOME/dev/voxlang.org/README.md
+  - $HOME/dev/vox-ops/README.md
 findings:
   critical: 0
   warning: 3

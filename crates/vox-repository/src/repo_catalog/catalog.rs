@@ -659,8 +659,29 @@ fn stack_labels(ctx: &crate::RepositoryContext) -> Vec<&'static str> {
     out
 }
 
-fn render_vox_md(ctx: &crate::RepositoryContext, display_name: &str) -> String {
+/// Repo-relative directory (`/`-separated) for generated/living OpenWiki pages.
+///
+/// Precedence:
+/// 1. An existing `docs/wiki/` (legacy back-compat)
+/// 2. `docs/src/openwiki` if `docs/src/` exists (Vox / Starlight / docs-astro standard)
+/// 3. `docs/openwiki` if `docs/` exists (external polyglot standard)
+/// 4. Default for greenfield repos: `docs/wiki` (preserves back-compat for greenfield scaffolds)
+#[must_use]
+pub fn openwiki_pages_rel(repo_root: &Path) -> String {
+    if repo_root.join("docs/wiki").is_dir() {
+        "docs/wiki".to_string()
+    } else if repo_root.join("docs/src").is_dir() {
+        "docs/src/openwiki".to_string()
+    } else if repo_root.join("docs").is_dir() {
+        "docs/openwiki".to_string()
+    } else {
+        "docs/wiki".to_string()
+    }
+}
+
+fn render_vox_md(ctx: &crate::RepositoryContext, display_name: &str, openwiki_rel: &str) -> String {
     let stacks = stack_labels(ctx).join(", ");
+    let wiki_readme = format!("{openwiki_rel}/README.md");
     format!(
         "# VOX.md — {display_name}\n\n\
          > Universal repository harness descriptor for Vox KB, Graphify, and OpenWiki.\n\n\
@@ -669,20 +690,21 @@ fn render_vox_md(ctx: &crate::RepositoryContext, display_name: &str) -> String {
          - **Detected Stack:** {stacks}\n\n\
          ## Knowledge & Context Topology\n\n\
          - **Harness Instructions:** [`AGENTS.md`](AGENTS.md)\n\
-         - **OpenWiki Knowledge Base:** [`docs/wiki/README.md`](docs/wiki/README.md)\n\
+         - **OpenWiki Knowledge Base:** [`{wiki_readme}`]({wiki_readme})\n\
          - **Exclusion Policy:** [`.voxignore`](.voxignore)\n\
          - **Agent Discovery:** [`.well-known/llms.txt`](.well-known/llms.txt)\n\
          - **Multi-Repo Catalog:** [`.vox/repositories.yaml`](.vox/repositories.yaml)\n\
-         - **Local Machine Cache (gitignored):** `.vox/cache/{{kb,graphify,openwiki}}/`\n",
+         - **Local Machine Cache (gitignored):** `.vox/cache/{{{{kb,graphify,openwiki}}}}/`\n",
         repo_id = ctx.repository_id,
     )
 }
 
-fn render_agents_md(display_name: &str) -> String {
+fn render_agents_md(display_name: &str, openwiki_rel: &str) -> String {
+    let wiki_readme = format!("{openwiki_rel}/README.md");
     format!(
         "# AGENTS.md — {display_name}\n\n\
          Repository instructions for Vox and cross-tool coding agents.\n\n\
-         - Read `VOX.md` and `docs/wiki/README.md` before modifying architecture or modules.\n\
+         - Read `VOX.md` and `{wiki_readme}` before modifying architecture or modules.\n\
          - Keep `.vox/cache/` and `.vox/active-repository.json` gitignored (local machine state).\n\
          - Respect `.voxignore` when indexing or searching files.\n"
     )
@@ -700,17 +722,22 @@ fn render_voxignore() -> &'static str {
      __pycache__/\n"
 }
 
-fn render_llms_txt(display_name: &str, stacks: &str) -> String {
+fn render_llms_txt(display_name: &str, stacks: &str, openwiki_rel: &str) -> String {
+    let wiki_readme = format!("/{openwiki_rel}/README.md");
     format!(
         "# {display_name}\n\n\
          > Stack: {stacks}\n\n\
          - [VOX.md](/VOX.md): Universal Vox repository context and storage layout\n\
          - [AGENTS.md](/AGENTS.md): Agent operating rules for this repository\n\
-         - [OpenWiki](/docs/wiki/README.md): Repository wiki landing page\n"
+         - [OpenWiki]({wiki_readme}): Repository wiki landing page\n"
     )
 }
 
-fn render_wiki_readme(ctx: &crate::RepositoryContext, display_name: &str) -> String {
+fn render_wiki_readme(
+    ctx: &crate::RepositoryContext,
+    display_name: &str,
+    openwiki_rel: &str,
+) -> String {
     let stacks = stack_labels(ctx).join(", ");
     format!(
         "---\n\
@@ -734,7 +761,7 @@ fn render_wiki_readme(ctx: &crate::RepositoryContext, display_name: &str) -> Str
          - **Harness Config:** `.vox/repositories.yaml`\n\
          <!-- openwiki:auto:end id=\"repo-overview\" -->\n\n\
          ## Modules & Architecture\n\n\
-         Document key modules, workflows, and architectural decisions under `docs/wiki/`.\n",
+         Document key modules, workflows, and architectural decisions under `{openwiki_rel}/`.\n",
         repo_id = ctx.repository_id,
     )
 }
@@ -832,6 +859,7 @@ pub fn onboard_repository_harness_with_home(
         &workspace.repository_id,
     );
 
+    let openwiki_rel = openwiki_pages_rel(&workspace.root);
     write_if_missing(
         &workspace.root.join(".vox").join(".gitignore"),
         "cache/\nactive-repository.json\n",
@@ -840,13 +868,13 @@ pub fn onboard_repository_harness_with_home(
     )?;
     write_if_missing(
         &workspace.root.join("VOX.md"),
-        &render_vox_md(&workspace, &display_name),
+        &render_vox_md(&workspace, &display_name, &openwiki_rel),
         &mut created_paths,
         &mut existing_paths,
     )?;
     write_if_missing(
         &workspace.root.join("AGENTS.md"),
-        &render_agents_md(&display_name),
+        &render_agents_md(&display_name, &openwiki_rel),
         &mut created_paths,
         &mut existing_paths,
     )?;
@@ -858,13 +886,13 @@ pub fn onboard_repository_harness_with_home(
     )?;
     write_if_missing(
         &workspace.root.join(".well-known").join("llms.txt"),
-        &render_llms_txt(&display_name, &stacks),
+        &render_llms_txt(&display_name, &stacks, &openwiki_rel),
         &mut created_paths,
         &mut existing_paths,
     )?;
     write_if_missing(
-        &workspace.root.join("docs").join("wiki").join("README.md"),
-        &render_wiki_readme(&workspace, &display_name),
+        &workspace.root.join(&openwiki_rel).join("README.md"),
+        &render_wiki_readme(&workspace, &display_name, &openwiki_rel),
         &mut created_paths,
         &mut existing_paths,
     )?;

@@ -1,0 +1,244 @@
+// vox:caps fs process env
+// scripts/mens/regate-v99-harness.vox
+//
+// Phase 662 plan 08 (GATE-08): re-gate the five v99 harness adapters under the relative gate,
+// from their saved per-item answers (no GPU, no re-inference, Hugging Face sync off), in one
+// recorded batch.
+//
+// Usage (repo root, Unix only: it preserves mtimes and links weights):
+//   VOX_V99_RUNS_SRC=<absolute path of the original v99 runs dir> \
+//     target/debug/vox run scripts/mens/regate-v99-harness.vox
+//   (or scripts/vox-dev.sh run scripts/mens/regate-v99-harness.vox)
+// Optional: VOX_ML_CLI (default target/debug/vox-ml-cli).
+//
+// The source runs are read-only: tracked reports are copied into the gitignored mens/runs/
+// staging dir, provenance files are copied with mtimes kept, and weights are symlinked.
+// Exit 0 = batch matched the expected exit codes (0,0,0,0,1), 2 = bad setup, 3 = a gate exit
+// code differed from expectation (the batch record is still written; nothing is edited to fit).
+
+fn die(msg: str, code: int) {
+    print("regate-v99: " + msg)
+    process.exit(code)
+}
+
+fn run(cmd: str, args: list[str]) to str {
+    let proc = process.run(cmd, args)
+    if proc is null {
+        die("could not spawn " + cmd, 2)
+    }
+    let res = proc.unwrap()
+    if res.code isnt 0 {
+        die(cmd + " " + args.join(" ") + " exited " + str(res.code) + ": " + res.stderr, 2)
+    }
+    return res.stdout.trim()
+}
+
+fn jstr(j: Json, k: str) to str {
+    return j.get(k).and_then(fn(x: Json) to Option[str] { x.as_str() }).unwrap_or("")
+}
+
+fn read_json(path: str) to Json {
+    let text = std.fs.read(path)
+    if text.is_err() {
+        die("cannot read " + path, 2)
+    }
+    let parsed = json.parse(text.unwrap())
+    if parsed.is_err() {
+        die("not JSON: " + path, 2)
+    }
+    return parsed.unwrap()
+}
+
+// A receipt that names a home directory of any common layout must not be tracked.
+fn leaks_home(text: str) to bool {
+    for marker in ["/" + "Users" + "/", "/home/", ":\\\\"] {
+        if text.contains(marker) {
+            return true
+        }
+    }
+    return false
+}
+
+fn quote_list(xs: list[str]) to str {
+    let mut parts = []
+    for x in xs {
+        parts = parts.push(std.json.quote(x))
+    }
+    return "[" + parts.join(", ") + "]"
+}
+
+fn main() {
+    let src_opt = std.env.get("VOX_V99_RUNS_SRC")
+    if src_opt.is_none() {
+        die("set VOX_V99_RUNS_SRC to the original v99 runs dir (read-only)", 2)
+    }
+    let src_root = src_opt.unwrap()
+    if src_root.starts_with("/") is false {
+        die("VOX_V99_RUNS_SRC must be an absolute path", 2)
+    }
+    // <repo>/mens/runs -> "<repo>/": the prefix the tracked reports had made relative
+    let repo_prefix = std.path.dirname(std.path.dirname(src_root)) + "/"
+    let bin = std.env.get("VOX_ML_CLI").unwrap_or("target/debug/vox-ml-cli")
+    let policy = "mens/config/eval-gates-harness.v2.yaml"
+    if run("git", ["status", "--porcelain", "--", policy]) isnt "" {
+        die(policy + " has uncommitted changes; commit the policy before gating", 2)
+    }
+
+    let sizes = ["0_8b:qwen35_0_8b:0", "2b:qwen35_2b:0", "4b:qwen35_4b:0", "9b:qwen35_9b:0", "27b:qwen38_27b:1"]
+    let suites = ["agent_episodes", "condense", "harness_combined", "injection_resist", "patch_edit", "skill_dispatch", "vox_native"]
+    let ckpt_suites = ["agent_episodes", "condense", "injection_resist", "patch_edit", "skill_dispatch", "vox_native"]
+    let tracked_root = "contracts/reports/mens/v99-regate"
+
+    // (2) stage
+    for entry in sizes {
+        let f = entry.split(":")
+        let slug = f.get(0).unwrap()
+        let label = f.get(1).unwrap()
+        let src = src_root + "/v99-harness-v2-" + slug
+        let dst = "mens/runs/v99-harness-v2-" + slug
+        let tracked = tracked_root + "/" + label
+        if std.fs.is_dir(src) is false {
+            die("missing source run " + src, 2)
+        }
+        run("mkdir", ["-p", dst])
+        run("cp", [tracked + "/adapter_card.json", dst + "/adapter_card.json"])
+        for suite in suites {
+            let name = "suite_report." + suite + ".json"
+            // the tracked copy is the source report with the source repo prefix made relative
+            // (a literal replace: the prefix holds regex metacharacters such as ".")
+            let source_text = std.fs.read(src + "/" + name)
+            if source_text.is_err() {
+                die("cannot read " + src + "/" + name, 2)
+            }
+            let normalized = source_text.unwrap().replace(repo_prefix, "").trim()
+            if normalized isnt std.fs.read(tracked + "/" + name).unwrap().trim() {
+                die(tracked + "/" + name + " differs from the source run beyond path prefixes", 2)
+            }
+            run("cp", [tracked + "/" + name, dst + "/" + name])
+            run("touch", ["-r", src + "/" + name, dst + "/" + name])
+        }
+        // The source's own harness receipt (judged by a retired policy) is never staged: a gate
+        // that refuses must leave no receipt, not a stale one that reads as its result.
+        let mut prov = ["training_manifest.json", "train-record.json", "gate_receipt.json"]
+        for suite in ckpt_suites {
+            prov = prov.push("suite_report." + suite + ".ckpt.jsonl")
+        }
+        for name in prov {
+            run("cp", ["-p", src + "/" + name, dst + "/" + name])
+        }
+        run("ln", ["-sf", src + "/candle_qlora_adapter.safetensors", dst + "/candle_qlora_adapter.safetensors"])
+        // a receipt left in staging by an earlier batch would pass for this batch's result
+        run("rm", ["-f", dst + "/gate_receipt.harness.json"])
+    }
+
+    // (3) gate, ladder order
+    let mut run_rows = []
+    let mut mismatch = false
+    let mut policy_commits = []
+    for entry in sizes {
+        let f = entry.split(":")
+        let slug = f.get(0).unwrap()
+        let label = f.get(1).unwrap()
+        let expected = f.get(2).unwrap()
+        let dst = "mens/runs/v99-harness-v2-" + slug
+        let argv = ["mens", "eval-gate", "--run-dir", dst, "--spoke", "harness", "--no-hf-sync"]
+        let proc = process.run(bin, argv)
+        if proc is null {
+            die("could not spawn " + bin + " (build it: cargo build -p vox-ml-cli)", 2)
+        }
+        let res = proc.unwrap()
+        print(res.stdout)
+        if res.stderr isnt "" {
+            print(res.stderr)
+        }
+        let code = str(res.code)
+        if code isnt expected {
+            mismatch = true
+        }
+        let receipt_path = dst + "/gate_receipt.harness.json"
+        if std.fs.is_file(receipt_path) is false {
+            die("no receipt written for " + label + " (exit " + code + ")", 3)
+        }
+        let receipt = read_json(receipt_path)
+        // staging held no receipt before the gate, so this one is the gate's own; a gate that
+        // ran must have written a verdict
+        let verdict = jstr(receipt, "verdict")
+        if ["pass", "fail", "inconclusive"].contains(verdict) is false {
+            die("receipt for " + label + " has no verdict (exit " + code + ")", 3)
+        }
+        let card = read_json(dst + "/adapter_card.json")
+        let pc = jstr(receipt, "policy_commit")
+        if policy_commits.contains(pc) is false {
+            policy_commits = policy_commits.push(pc)
+        }
+        let mut argv_all = [std.path.basename(bin)]
+        for a in argv {
+            argv_all = argv_all.push(a)
+        }
+        let mut line = "{\"label\": " + std.json.quote(label) + ", \"base_pin\": " + std.json.quote(jstr(card, "base_hf_id"))
+        line = line + ", \"argv\": " + quote_list(argv_all) + ", \"exit_code\": " + code
+        line = line + ", \"expected_exit_code\": " + expected + ", \"verdict\": " + std.json.quote(jstr(receipt, "verdict")) + "}"
+        run_rows = run_rows.push(line)
+    }
+
+    // (4) gate-status over the staged runs
+    let status_proc = process.run(bin, ["mens", "gate-status", "--runs-dir", "mens/runs", "--spoke", "harness", "--json", "--write"])
+    if status_proc is null {
+        die("could not spawn " + bin + " gate-status", 2)
+    }
+    let status_res = status_proc.unwrap()
+    if status_res.code isnt 0 {
+        die("gate-status exited " + str(status_res.code) + ": " + status_res.stderr, 2)
+    }
+    let status = json.parse(status_res.stdout)
+    if status.is_err() {
+        die("gate-status did not print JSON", 2)
+    }
+    let rows = status.unwrap().get("rows").unwrap()
+    let rows_text = std.json.render(rows).unwrap()
+
+    // (5) receipts into the tracked tree
+    for entry in sizes {
+        let f = entry.split(":")
+        let slug = f.get(0).unwrap()
+        let label = f.get(1).unwrap()
+        let from = "mens/runs/v99-harness-v2-" + slug + "/gate_receipt.harness.json"
+        let dest = tracked_root + "/" + label + "/gate_receipt.harness.json"
+        let text = std.fs.read(from).unwrap()
+        if leaks_home(text) {
+            die(from + " contains an absolute home path; refusing to track it", 2)
+        }
+        std.fs.write(dest, text)
+    }
+
+    // (6) batch record
+    if policy_commits.len() isnt 1 {
+        die("receipts disagree on the policy commit: " + policy_commits.join(", "), 3)
+    }
+    let now = run("date", ["+%s"])
+    let source_commit = run("git", ["rev-parse", "HEAD"])
+    let mut batch = "{\"schema\": \"vox_mens_v99_regate_batch_v1\", \"generated_unix\": " + now
+    batch = batch + ", \"source_commit\": " + std.json.quote(source_commit) + ", \"policy\": " + std.json.quote(policy)
+    batch = batch + ", \"policy_commit\": " + std.json.quote(policy_commits.get(0).unwrap())
+    batch = batch + ", \"hf_sync\": false, \"outputs_commit\": \"unrecorded\", \"runs\": [" + run_rows.join(", ")
+    batch = batch + "], \"gate_status\": " + rows_text + "}"
+    if leaks_home(batch) {
+        die("batch record contains an absolute home path", 2)
+    }
+    let parsed = json.parse(batch)
+    if parsed.is_err() {
+        die("assembled batch record is not valid JSON", 2)
+    }
+    let pretty = std.json.render(parsed.unwrap()).unwrap()
+    std.fs.write(tracked_root + "/batch.v1.json", pretty)
+
+    // (7) one line per size
+    for row in run_rows {
+        print(row)
+    }
+    if mismatch {
+        print("regate-v99: exit codes differ from the expected 0,0,0,0,1 (batch record written)")
+        process.exit(3)
+    }
+    print("regate-v99: five sizes re-gated, exit codes 0,0,0,0,1")
+}

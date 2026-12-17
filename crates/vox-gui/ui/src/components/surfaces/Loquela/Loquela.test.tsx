@@ -713,6 +713,72 @@ describe('Loquela', () => {
     expect(popover.className).not.toContain('sr-only');
   });
 
+  it('does not accept invisible liveGhost on Tab while editing mid-buffer and dismisses liveGhost on Cmd+Enter submit', async () => {
+    mockInvoke.mockImplementation((cmd: string, args?: Record<string, unknown>) => {
+      if (cmd === 'resolve_default_task_policy') {
+        return Promise.resolve({ clutch: 'efficiency', risk: 'moderate' });
+      }
+      if (cmd === 'predict_status') {
+        return Promise.resolve({
+          tier: 'local-live',
+          tier_reason: 'measured',
+          measurement: { live_p95_ms: 120, turn_end_p95_ms: 500, n: 20, measured_at_unix_ms: 1 },
+          budgets: { live_p95_ttft_ms: 280, turn_end_p95_ttft_ms: 1388 },
+          benchmark: 'idle',
+          cloud_fallback: false,
+          sharing_verdict: 'dedicated',
+          endpoint_source: 'dedicated_default',
+          model: { served_model: 'qwen3.5-0.8b', verified_by: 'served_model_id', revision_verified: false },
+          kinds: [
+            {
+              kind: 'live_ghost',
+              enabled: true,
+              gate_open: true,
+              quality_floor: 'record_only',
+              refusal: null,
+              offline: { n: 30, passed: 15, pass_rate: 0.5, echo_pass_rate: 0.1, beats_echo: true },
+            },
+          ],
+        });
+      }
+      if (cmd === 'predict_complete' && args?.kind === 'live_ghost') {
+        return Promise.resolve({ status: 'ok', kind: 'live_ghost', text: 'world' });
+      }
+      return Promise.resolve([]);
+    });
+
+    const onSubmit = vi.fn();
+    renderLoquela({ onSubmit });
+    const ta = screen.getByLabelText('Task composer') as HTMLTextAreaElement;
+
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith('predict_status', expect.anything()),
+    );
+
+    fireEvent.change(ta, { target: { value: 'hello ', selectionStart: 6, selectionEnd: 6 } });
+    await waitFor(() => expect(screen.getByTestId('ghost').textContent).toBe('world'));
+
+    // Move caret mid-buffer: GhostTextOverlay hides and Tab must NOT accept invisible ghost
+    ta.setSelectionRange(2, 2);
+    fireEvent.select(ta);
+    expect(screen.queryByTestId('ghost')).toBeNull();
+    fireEvent.keyDown(ta, { key: 'Tab' });
+    expect(ta.value).toBe('hello ');
+
+    // Move caret back to end: ghost reappears, and Cmd+Enter submits while dismissing liveGhost
+    ta.setSelectionRange(6, 6);
+    fireEvent.select(ta);
+    expect(screen.getByTestId('ghost').textContent).toBe('world');
+    fireEvent.keyDown(ta, { key: 'Enter', metaKey: true });
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0][0].description).toBe('hello');
+    expect(mockInvoke).toHaveBeenCalledWith('predict_feedback', {
+      kind: 'live_ghost',
+      outcome: 'dismissed',
+    });
+  });
+
 });
 
 

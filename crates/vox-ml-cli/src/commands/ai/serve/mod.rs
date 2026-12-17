@@ -14,6 +14,8 @@
 //! - `GET  /health`           — Liveness probe
 //! - `GET  /ready`            — Readiness probe
 //! - `GET  /v1/models`        — List loaded model
+//! - `GET  /metrics`          — Prometheus text: requests, in-flight, latency,
+//!   time to first token, prompt/completion tokens, prefill/decode time, stop reasons
 //! - `POST /v1/generate`      — Legacy single-prompt generation
 //! - `POST /v1/completions`   — OpenAI-compatible completions endpoint
 //! - `POST /v1/chat/completions` — OpenAI-chat-shaped adapter (Task B2, MENS
@@ -21,6 +23,8 @@
 //!   `do_generate` pipeline as the routes above and re-wraps the result into
 //!   `choices[].message`, including `tool_calls` when the model's reply is a
 //!   schema-valid, offered-tool-naming JSON object.
+//! - `"stream": true` on the generation and chat routes answers with OpenAI-style
+//!   SSE chunks ending in `data: [DONE]` (see `stream.rs`).
 //! - `POST /v1/embeddings` — OpenAI-compatible embeddings endpoint (`HARN-04`):
 //!   defaults to `hub.embedder` from `mens/config/domain-profiles.yaml`
 //!   (`Qwen/Qwen3-Embedding-0.6B@97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3`).
@@ -28,8 +32,12 @@
 mod config;
 #[cfg(feature = "execution-api")]
 mod handlers;
+#[cfg(feature = "execution-api")]
+mod metrics;
 mod prompt;
 mod schema;
+#[cfg(feature = "execution-api")]
+mod stream;
 mod worker;
 
 pub use config::ServeConfig;
@@ -205,23 +213,28 @@ fn run_serve_inner(config: &ServeConfig) -> Result<()> {
     }
     let (tx, ready) = worker::spawn_inference_worker(config, &model_name, &system_prompt);
     let embedder_model = handlers::resolve_hub_embedder(root.as_deref());
+    let shutdown_notify = Arc::new(tokio::sync::Notify::new());
 
     let state = handlers::AppState {
-        tx,
+        tx: Arc::new(std::sync::Mutex::new(Some(tx))),
         model_name: Arc::from(model_name.as_str()),
         embedder_model: Arc::from(embedder_model.as_str()),
         ready,
+        shutdown_notify: shutdown_notify.clone(),
+        metrics: Default::default(),
     };
 
     let app = Router::new()
         .route("/health", get(handlers::health))
         .route("/ready", get(handlers::ready))
         .route("/v1/models", get(handlers::list_models))
-        .route("/v1/generate", post(handlers::do_generate))
-        .route("/generate", post(handlers::do_generate))
-        .route("/v1/completions", post(handlers::do_generate))
-        .route("/v1/chat/completions", post(handlers::do_chat_completions))
+        .route("/metrics", get(handlers::metrics))
+        .route("/v1/generate", post(stream::generate_route))
+        .route("/generate", post(stream::generate_route))
+        .route("/v1/completions", post(stream::generate_route))
+        .route("/v1/chat/completions", post(stream::chat_route))
         .route("/v1/embeddings", post(handlers::do_embeddings))
+        .route("/v1/admin/shutdown", post(handlers::admin_shutdown))
         .with_state(state);
 
     let addr = format!("{}:{}", config.host, config.port);
@@ -237,9 +250,47 @@ fn run_serve_inner(config: &ServeConfig) -> Result<()> {
             .await
             .map_err(|e| anyhow::anyhow!("Failed to bind {}: {}", addr, e))?;
         eprintln!("  {} Server ready", "✓".green());
-        axum::serve(listener, app)
-            .await
-            .map_err(|e| anyhow::anyhow!("Server error: {}", e))
+
+        let shutdown_signal = async move {
+            let ctrl_c = async {
+                let _ = tokio::signal::ctrl_c().await;
+            };
+
+            #[cfg(unix)]
+            let sigterm = async {
+                use tokio::signal::unix::{SignalKind, signal};
+                if let Ok(mut stream) = signal(SignalKind::terminate()) {
+                    let _ = stream.recv().await;
+                } else {
+                    std::future::pending::<()>().await;
+                }
+            };
+
+            #[cfg(not(unix))]
+            let sigterm = std::future::pending::<()>();
+
+            let admin_notify = shutdown_notify.notified();
+
+            tokio::select! {
+                _ = ctrl_c => {
+                    eprintln!("\nReceived Ctrl-C, shutting down gracefully...");
+                }
+                _ = sigterm => {
+                    eprintln!("\nReceived SIGTERM, shutting down gracefully...");
+                }
+                _ = admin_notify => {
+                    eprintln!("\nReceived admin shutdown request, shutting down gracefully...");
+                }
+            }
+        };
+
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+        )
+        .with_graceful_shutdown(shutdown_signal)
+        .await
+        .map_err(|e| anyhow::anyhow!("Server error: {}", e))
     })
 }
 
@@ -259,7 +310,7 @@ fn run_serve_inner(config: &ServeConfig) -> Result<()> {
         config.host, config.port
     );
     eprintln!(
-        "  Endpoints: GET /health, GET /ready, GET /v1/models, POST /v1/completions, \
+        "  Endpoints: GET /health, GET /ready, GET /v1/models, GET /metrics, POST /v1/completions, \
          POST /v1/chat/completions, POST /v1/embeddings"
     );
     Ok(())

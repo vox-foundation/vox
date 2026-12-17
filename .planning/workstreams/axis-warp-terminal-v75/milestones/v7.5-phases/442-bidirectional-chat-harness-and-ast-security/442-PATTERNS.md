@@ -83,7 +83,7 @@ pub fn redact_owned(text: &str) -> String {
     s.into_owned()
 }
 ```
-- **Critical Gotcha 1 (`[no-hardcoded-abs-path]`):** `vox-arch-check` bans string literals matching `"(/(tmp|usr|etc|var|home|opt|bin|root)\b|[A-Za-z]:\\)`. Starting the raw regex literal with `(?:` (`r"(?:/(?:Users|home)/[^/\s]+|[A-Za-z]:\\Users\\[^\\\s]+)"`) avoids both the leading `"/home` prefix and a literal `"C:\` prefix. In unit tests that construct `/Users/alice` or `C:\Users\alice` literals, add `// vox-arch-check: allow abs-path` on the line immediately preceding the test assertion (same convention as `crates/vox-gui/src/commands/pty.rs:474`).
+- **Critical Gotcha 1 (`[no-hardcoded-abs-path]`):** `vox-arch-check` bans string literals matching `"(/(tmp|usr|etc|var|home|opt|bin|root)\b|[A-Za-z]:\\)`. Starting the raw regex literal with `(?:` (`r"(?:/(?:Users|home)/[^/\s]+|[A-Za-z]:\\Users\\[^\\\s]+)"`) avoids both the leading `"/home` prefix and a literal `"C:\` prefix. In unit tests that construct `$HOME` or `C:\Users\alice` literals, add `// vox-arch-check: allow abs-path` on the line immediately preceding the test assertion (same convention as `crates/vox-gui/src/commands/pty.rs:474`).
 - **Critical Gotcha 2 (Existing replacement tokens):** Preserve `[REDACTED_KEY]` for `re_token()` and `~[REDACTED_PATH]` for `re_home()` so existing callers (`crates/vox-redact/src/lib.rs:124-203` and `crates/vox-terminal-core/src/corpus/redact.rs:8-36`) stay 100% green. Expand `re_token()` (`L47-64`) with `AIza[0-9A-Za-z\-_]{35}`, `hf_[A-Za-z0-9]{30,}`, `npm_[A-Za-z0-9]{30,}`, `sk-ant-[A-Za-z0-9\-_]{20,}`, and `sk-(?:proj-|svcacct-)?[A-Za-z0-9_\-]{20,}`. Add `RE_PEM` (`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----`) and `RE_URL_CRED` (`([a-zA-Z][a-zA-Z0-9+.\-]*://[^/\s:@]+:)([^@\s/]+)@`).
 
 ---
@@ -658,7 +658,7 @@ pub mod term_dispatch;
 ### 1. 3-Stage Scrubbing & Static Audit Guard Compliance
 - **Pipeline:** Every terminal string crossing into an LLM tool response, `@term` chat prompt preamble, or `send_terminal_block_to_agent` A2A payload **must** pass through:
   1. `vox_terminal_core::block::strip_ansi_and_normalize` (OSC/CSI/DCS/APC stripping + `\r` progress-bar overwrite collapse)
-  2. `vox_redact::redact_owned` (PEM blocks, URL `user:pass@`, emails, `KEY=val`, provider tokens `ghp_`/`sk-`/`sk-ant-`/`AIza`/`hf_`/`npm_`/`AKIA`/JWT, IPv4, `/Users/<name>` + `/home/<name>` + `C:\Users\<name>`)
+  2. `vox_redact::redact_owned` (PEM blocks, URL `user:pass@`, emails, `KEY=val`, provider tokens `ghp_`/`sk-`/`sk-ant-`/`AIza`/`hf_`/`npm_`/`AKIA`/JWT, IPv4, `$HOME>` + `/home/<name>` + `C:\Users\<name>`)
   3. `vox_secrets::redact::scrub_resolved_secrets` (Aho-Corasick `LeftmostLongest` over `spec.id.metadata()` non-config resolved Clavis secrets `>= 6` chars → `[REDACTED:CLAVIS]`)
 - **Audit guards:**
   - Never name struct fields or variables `password_*` or `secret_*` outside `vox-secrets` (`credential_prompt: bool` passes `vox ci secret-env-guard`).

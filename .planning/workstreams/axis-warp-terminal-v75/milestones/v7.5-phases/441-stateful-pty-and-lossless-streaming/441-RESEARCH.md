@@ -256,7 +256,7 @@ Phase 441 refactors `PtyHandle`, `Session`, `Attachment`, `SessionInfo`, and `te
 **How to avoid:** Probe the user's Nushell config file path in Rust inside `shell_init.rs` when generating `<tempdir>/config.nu`, and emit `source '/literal/path/to/config.nu'` only when `Path::is_file()` is true.
 
 ### Pitfall 5: `alacritty_terminal` Default 10,000-Line Scrollback Overhead
-**What goes wrong:** `alacritty_terminal::term::Config::default()` allocates `scrolling_history: 10000` (`[VERIFIED: /Users/brbrainerd/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/alacritty_terminal-0.26.0/src/term/mod.rs:356-360]`), duplicating megabytes of cell structs already covered by `LocalHost`'s `2 MiB` byte ring.
+**What goes wrong:** `alacritty_terminal::term::Config::default()` allocates `scrolling_history: 10000` (`[VERIFIED: $HOME/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/alacritty_terminal-0.26.0/src/term/mod.rs:356-360]`), duplicating megabytes of cell structs already covered by `LocalHost`'s `2 MiB` byte ring.
 **How to avoid:** Initialize `VtShadow` with `Config { scrolling_history: 0, ..Config::default() }`.
 
 ## Code Examples
@@ -291,7 +291,7 @@ impl PtyHandle {
 }
 ```
 
-From `portable-pty 0.9.0` (`[VERIFIED: /Users/brbrainerd/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/portable-pty-0.9.0/src/lib.rs:88-103]`):
+From `portable-pty 0.9.0` (`[VERIFIED: $HOME/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/portable-pty-0.9.0/src/lib.rs:88-103]`):
 ```rust
 pub trait MasterPty: Downcast + Send {
     fn resize(&self, size: PtySize) -> Result<(), Error>;
@@ -300,7 +300,7 @@ pub trait MasterPty: Downcast + Send {
     fn take_writer(&self) -> Result<Box<dyn std::io::Write + Send>, Error>;
 ```
 
-From `alacritty_terminal 0.26.0` (`[VERIFIED: /Users/brbrainerd/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/alacritty_terminal-0.26.0/src/term/mod.rs:55-70,334-337,709-711]`):
+From `alacritty_terminal 0.26.0` (`[VERIFIED: $HOME/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/alacritty_terminal-0.26.0/src/term/mod.rs:55-70,334-337,709-711]`):
 ```rust
     pub struct TermMode: u32 {
         const NONE                    = 0;

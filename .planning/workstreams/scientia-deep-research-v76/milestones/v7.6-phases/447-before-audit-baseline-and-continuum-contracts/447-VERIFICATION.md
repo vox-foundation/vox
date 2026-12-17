@@ -47,7 +47,7 @@ requirements: [AUDT-01, DISC-01]
 - `RUST_MIN_STACK=8388608 timeout 180s ./target/debug/deps/eval_e2e_test-d3e969e5eb5ccc6d`: `0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s` (`test_eval_executes_real_research_pipeline_not_web_lines` is `#[ignore]` requiring live network + API key)
 - `RUST_MIN_STACK=8388608 timeout 180s ./target/debug/deps/command_catalog_paths_baseline-c3a28365d1149f73`: `1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s`
 - `timeout 180s ./target/debug/vox ci contracts-index`: exit `0` (`contracts-index OK (schema v1, 211 entries)`)
-- `VOX_BROKER_COALESCE=0 VOX_BROKER_RUN_TIMEOUT_SECS=600 timeout 600s cargo run -p vox-jsonschema-util --example emit_agent_harness -- --verify`: exit `0` (`Verification passed for /Users/brbrainerd/dev/vox/crates/vox-orchestrator/src/generated/agent_harness.rs.`)
+- `VOX_BROKER_COALESCE=0 VOX_BROKER_RUN_TIMEOUT_SECS=600 timeout 600s cargo run -p vox-jsonschema-util --example emit_agent_harness -- --verify`: exit `0` (`Verification passed for crates/vox-orchestrator/src/generated/agent_harness.rs.`)
 - `VOX_BROKER_COALESCE=0 VOX_BROKER_RUN_TIMEOUT_SECS=300 timeout 300s ./target/debug/vox ci data-storage-guard`: exited `1` with `531` pre-existing repo-wide violations (`ignore-tracked-parity`, pre-existing `version-header-parity`, pre-existing `env-parity`); `0` Phase 447 violations found when searching full step output
 - `VOX_BROKER_COALESCE=0 VOX_BROKER_RUN_TIMEOUT_SECS=600 timeout 900s cargo run -p vox-arch-check`: exit `0` (zero errors; 12 pre-existing LoC release-delta warnings)
 

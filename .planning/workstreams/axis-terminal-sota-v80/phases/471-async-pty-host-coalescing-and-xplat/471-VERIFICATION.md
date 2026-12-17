@@ -1,3 +1,4 @@
+status: passed
 # Phase 471 Verification
 
 - `cargo test -p vox-terminal-core --features vox-lang`: `89/89` unit tests + all `11` integration test suites passed (includes `submit_async_does_not_block_current_thread_tokio_executor`, `format_agent_command_wraps_five_shells_without_subshell`, `classify_nu_structured_shell_and_help`, `shell_init_and_stateful_pty` 6 tests, `streaming_utf8_and_alt_screen` 9 tests).

@@ -252,10 +252,22 @@ fn read_json_field_str(path: &Path, key: &str) -> Option<String> {
     val.get(key).and_then(|v| v.as_str()).map(str::to_string)
 }
 
-fn read_json_field_bool(path: &Path, key: &str) -> Option<bool> {
-    let text = std::fs::read_to_string(path).ok()?;
-    let val: serde_json::Value = serde_json::from_str(&text).ok()?;
-    val.get(key).and_then(|v| v.as_bool())
+/// True when the root gate receipt failed, which hides a run from auto-select. A receipt judged
+/// by a retired harness policy on `suite.*` rows alone does not: that run is served with the gate
+/// badge as its warning.
+fn root_receipt_blocks(path: &Path) -> bool {
+    let receipt = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+    let run_dir = path.parent().unwrap_or(path);
+    receipt.is_some_and(|r| {
+        r.get("overall_passed").and_then(|v| v.as_bool()) == Some(false)
+            && !vox_orchestrator::catalog::root_failure_waived(
+                run_dir,
+                vox_orchestrator::catalog::workspace_root().as_deref(),
+                &r,
+            )
+    })
 }
 
 fn run_name_rank(name: &str) -> u8 {
@@ -382,9 +394,7 @@ pub(crate) fn discover_best_local_model_dir_with_hf_cache(
             };
 
             let receipt_path = dir.join("gate_receipt.json");
-            if receipt_path.is_file()
-                && read_json_field_bool(&receipt_path, "overall_passed") == Some(false)
-            {
+            if root_receipt_blocks(&receipt_path) {
                 continue;
             }
 
@@ -482,17 +492,66 @@ fn build_serve_command(model: &str, port: u16) -> Command {
 #[tauri::command]
 pub async fn mens_serve_status(
     state: tauri::State<'_, std::sync::Arc<MensServeState>>,
+    daemon: tauri::State<'_, std::sync::Arc<super::daemon::PersistentDaemon>>,
 ) -> Result<MensServeStatusDto, String> {
+    if let Ok(addr) = daemon.ensure().await
+        && let Some(token) = daemon.token().await
+    {
+        let client = vox_orchestrator::orch_daemon::OrchDaemonClient::with_token(addr, token);
+        if let Ok(res) = client
+            .call("orch.local_model.status", serde_json::json!({}))
+            .await
+            && let Some(running) = res.get("running").and_then(|v| v.as_bool())
+        {
+            let port = res
+                .get("port")
+                .and_then(|v| v.as_u64())
+                .and_then(|p| u16::try_from(p).ok());
+            if running || !state.is_running() {
+                return Ok(MensServeStatusDto {
+                    running,
+                    port,
+                    default_port: default_port(),
+                });
+            }
+        }
+    }
     Ok(state.status())
 }
 
 #[tauri::command]
 pub async fn mens_serve_start(
     state: tauri::State<'_, std::sync::Arc<MensServeState>>,
+    daemon: tauri::State<'_, std::sync::Arc<super::daemon::PersistentDaemon>>,
     model: String,
     port: Option<u16>,
 ) -> Result<MensServeStatusDto, String> {
     let port = port.unwrap_or_else(default_port);
+    let _ = daemon.acquire_lease().await;
+    if let Ok(addr) = daemon.ensure().await
+        && let Some(token) = daemon.token().await
+    {
+        let client = vox_orchestrator::orch_daemon::OrchDaemonClient::with_token(addr, token);
+        if let Ok(res) = client
+            .call(
+                "orch.local_model.start",
+                serde_json::json!({ "model": model, "port": port }),
+            )
+            .await
+            && res.get("running").and_then(|v| v.as_bool()) == Some(true)
+        {
+            let bound_port = res
+                .get("port")
+                .and_then(|v| v.as_u64())
+                .and_then(|p| u16::try_from(p).ok())
+                .unwrap_or(port);
+            return Ok(MensServeStatusDto {
+                running: true,
+                port: Some(bound_port),
+                default_port: default_port(),
+            });
+        }
+    }
     state
         .start_with(port, move || build_serve_command(&model, port).spawn())
         .await?;
@@ -502,7 +561,16 @@ pub async fn mens_serve_start(
 #[tauri::command]
 pub async fn mens_serve_stop(
     state: tauri::State<'_, std::sync::Arc<MensServeState>>,
+    daemon: tauri::State<'_, std::sync::Arc<super::daemon::PersistentDaemon>>,
 ) -> Result<MensServeStatusDto, String> {
+    if let Ok(addr) = daemon.ensure().await
+        && let Some(token) = daemon.token().await
+    {
+        let client = vox_orchestrator::orch_daemon::OrchDaemonClient::with_token(addr, token);
+        let _ = client
+            .call("orch.local_model.stop", serde_json::json!({}))
+            .await;
+    }
     state.stop();
     Ok(state.status())
 }
@@ -685,6 +753,43 @@ mod tests {
                 "--port",
                 "11435"
             ]
+        );
+    }
+
+    #[test]
+    fn a_failed_root_receipt_hides_a_run_unless_a_retired_harness_policy_judged_it() {
+        let tmp = tempfile::TempDir::new().expect("tempdir");
+        let repo = tmp.path();
+        let run = repo.join("mens").join("runs").join("v99-harness-v2-27b");
+        std::fs::create_dir_all(&run).unwrap();
+        for name in [
+            "candle_qlora_adapter.safetensors",
+            "adapter_manifest.json",
+            "tokenizer.json",
+        ] {
+            std::fs::write(run.join(name), b"{}").unwrap();
+        }
+        let tracked = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../contracts/reports/mens/v99-regate/qwen38_27b/v99_root_gate_receipt.json");
+        let mut receipt: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(tracked).unwrap()).unwrap();
+        let pick = |receipt: &serde_json::Value| {
+            std::fs::write(run.join("gate_receipt.json"), receipt.to_string()).unwrap();
+            discover_best_local_model_dir_with_hf_cache(repo, None)
+        };
+
+        assert_eq!(
+            pick(&receipt),
+            Some(run.clone()),
+            "retired policy: warn, keep"
+        );
+        receipt["policy"] = "mens/config/eval-gates-rust.v2.yaml".into();
+        assert_eq!(pick(&receipt), None, "rust policy still blocks");
+        receipt["policy"] = "mens/config/eval-gates-ladder.yaml".into();
+        assert_eq!(
+            pick(&receipt),
+            None,
+            "a failing ladder receipt still blocks"
         );
     }
 

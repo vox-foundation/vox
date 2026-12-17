@@ -130,7 +130,8 @@ pub fn extract_candidate_code(raw: &str) -> String {
 
 /// Strip Rust comments (`// ...`, nested `/* ... */`), string/raw-string literals, and char
 /// literals, replacing each stripped span with whitespace so adjacent tokens never merge.
-fn strip_comments_and_strings(src: &str) -> String {
+#[must_use]
+pub fn strip_comments_and_strings(src: &str) -> String {
     let bytes = src.as_bytes();
     let len = bytes.len();
     let mut out = String::with_capacity(len);

@@ -139,6 +139,57 @@ fn rel_display(path: &Path) -> String {
     normalize(path)
 }
 
+fn no_supervised_skip_rate(stats: &TrainingLoopStats, total_step_count: u32) -> f64 {
+    let total_seen =
+        stats.skip_no_supervised_positions + stats.skip_short_seq + total_step_count as u64;
+    if total_seen > 0 {
+        stats.skip_no_supervised_positions as f64 / total_seen as f64
+    } else {
+        0.0
+    }
+}
+
+/// The three truncation counters shared by the `train_complete` telemetry event,
+/// `training_skip_stats.json` and `run_summary.json`. Counts cover the current
+/// process only (a resume restarts them); see `TrainingLoopStats`.
+fn truncation_counts_json(stats: &TrainingLoopStats) -> serde_json::Value {
+    serde_json::json!({
+        "truncated_rows": stats.truncated_rows,
+        "prompt_trimmed_rows": stats.prompt_trimmed_rows,
+        "rows_encoded": stats.rows_encoded,
+    })
+}
+
+/// Copy every entry of the JSON object `src` into the JSON object `dst`.
+fn merge_object(dst: &mut serde_json::Value, src: serde_json::Value) {
+    if let (Some(d), serde_json::Value::Object(s)) = (dst.as_object_mut(), src) {
+        d.extend(s);
+    }
+}
+
+/// `training_skip_stats.json` (schema v2: v1 keys plus the truncation counters).
+/// A reader that finds no `truncated_rows` key is looking at an older run and must
+/// treat truncation as unknown, not zero.
+fn skip_stats_json(
+    stats: &TrainingLoopStats,
+    optimizer_step_count: u32,
+    total_step_count: u32,
+) -> serde_json::Value {
+    let no_supervised_skip_rate = no_supervised_skip_rate(stats, total_step_count);
+    let mut doc = serde_json::json!({
+        "schema": "vox_mens_training_skip_stats_v2",
+        "optimizer_steps_executed": optimizer_step_count,
+        "micro_steps_executed": total_step_count,
+        "skip_no_supervised_positions": stats.skip_no_supervised_positions,
+        "skip_short_seq": stats.skip_short_seq,
+        "skip_curriculum": stats.skip_curriculum,
+        "skip_token_id_oob": stats.skip_token_id_oob,
+        "no_supervised_skip_rate": no_supervised_skip_rate
+    });
+    merge_object(&mut doc, truncation_counts_json(stats));
+    doc
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn finalize_training_run(
     trainer: &mut QLoraTrainer,
@@ -295,43 +346,33 @@ pub(super) fn finalize_training_run(
         adapter_path: final_rel.clone(),
     });
 
+    let mut complete_payload = serde_json::json!({
+        "global_step": global_step,
+        "optimizer_step": optimizer_step_count,
+        "skip_no_supervised_positions": stats.skip_no_supervised_positions,
+        "skip_short_seq": stats.skip_short_seq,
+        "skip_curriculum": stats.skip_curriculum,
+        "skip_token_id_oob": stats.skip_token_id_oob,
+        "final_adapter": final_rel,
+        "run_id": run_id,
+        "final_loss_ema": final_loss_ema,
+        "wall_secs": wall_secs,
+        "capped": capped,
+    });
+    merge_object(&mut complete_payload, truncation_counts_json(&stats));
     telemetry::append(
         out,
         telemetry_schema::events::TRAIN_COMPLETE,
-        serde_json::json!({
-            "global_step": global_step,
-            "optimizer_step": optimizer_step_count,
-            "skip_no_supervised_positions": stats.skip_no_supervised_positions,
-            "skip_short_seq": stats.skip_short_seq,
-            "skip_curriculum": stats.skip_curriculum,
-            "skip_token_id_oob": stats.skip_token_id_oob,
-            "final_adapter": final_rel,
-            "run_id": run_id,
-            "final_loss_ema": final_loss_ema,
-            "wall_secs": wall_secs,
-            "capped": capped,
-        }),
+        complete_payload,
     )?;
 
-    let total_seen =
-        stats.skip_no_supervised_positions + stats.skip_short_seq + total_step_count as u64;
-    let no_supervised_skip_rate = if total_seen > 0 {
-        stats.skip_no_supervised_positions as f64 / total_seen as f64
-    } else {
-        0.0
-    };
     std::fs::write(
         out.join("training_skip_stats.json"),
-        serde_json::to_string_pretty(&serde_json::json!({
-            "schema": "vox_mens_training_skip_stats_v1",
-            "optimizer_steps_executed": optimizer_step_count,
-            "micro_steps_executed": total_step_count,
-            "skip_no_supervised_positions": stats.skip_no_supervised_positions,
-            "skip_short_seq": stats.skip_short_seq,
-            "skip_curriculum": stats.skip_curriculum,
-            "skip_token_id_oob": stats.skip_token_id_oob,
-            "no_supervised_skip_rate": no_supervised_skip_rate
-        }))?,
+        serde_json::to_string_pretty(&skip_stats_json(
+            &stats,
+            optimizer_step_count,
+            total_step_count,
+        ))?,
     )?;
     manifest::finalize_candle_qlora_training_manifest(
         out,
@@ -341,28 +382,30 @@ pub(super) fn finalize_training_run(
         stats.skip_short_seq,
         true,
     )?;
+    let mut run_summary = serde_json::json!({
+        "schema": "vox_mens_run_summary_v1",
+        "run_id": run_id,
+        "base_model": config.base_model,
+        "adapter_tag": config.adapter_tag,
+        "global_step": global_step,
+        "optimizer_step_count": optimizer_step_count,
+        "final_loss_ema": final_loss_ema,
+        "avg_train_loss": final_avg_loss,
+        "avg_val_loss_last_epoch": last_avg_val_loss,
+        "total_tokens": total_tokens,
+        "wall_secs": wall_secs,
+        "capped": capped,
+        "artifacts": {
+            "final_adapter": rel_display(&final_path),
+            "training_skip_stats": rel_display(&out.join("training_skip_stats.json")),
+            "telemetry_jsonl": rel_display(&out.join("telemetry.jsonl")),
+            "model_card": rel_display(&out.join("MODEL_CARD.md"))
+        }
+    });
+    merge_object(&mut run_summary, truncation_counts_json(&stats));
     std::fs::write(
         out.join("run_summary.json"),
-        serde_json::to_string_pretty(&serde_json::json!({
-            "schema": "vox_mens_run_summary_v1",
-            "run_id": run_id,
-            "base_model": config.base_model,
-            "adapter_tag": config.adapter_tag,
-            "global_step": global_step,
-            "optimizer_step_count": optimizer_step_count,
-            "final_loss_ema": final_loss_ema,
-            "avg_train_loss": final_avg_loss,
-            "avg_val_loss_last_epoch": last_avg_val_loss,
-            "total_tokens": total_tokens,
-            "wall_secs": wall_secs,
-            "capped": capped,
-            "artifacts": {
-                "final_adapter": rel_display(&final_path),
-                "training_skip_stats": rel_display(&out.join("training_skip_stats.json")),
-                "telemetry_jsonl": rel_display(&out.join("telemetry.jsonl")),
-                "model_card": rel_display(&out.join("MODEL_CARD.md"))
-            }
-        }))?,
+        serde_json::to_string_pretty(&run_summary)?,
     )?;
 
     let handoff = crate::external_serving_handoff::ExternalServingHandoffV1::schola_training_run(
@@ -388,7 +431,7 @@ pub(super) fn finalize_training_run(
         "Training complete — micro_steps={} optimizer_steps={} no_supervised_skip_rate={:.2}% — adapter: {}",
         global_step,
         optimizer_step_count,
-        no_supervised_skip_rate * 100.0,
+        no_supervised_skip_rate(&stats, total_step_count) * 100.0,
         final_path.display(),
     ));
 
@@ -409,8 +452,8 @@ pub(super) fn finalize_training_run(
 #[cfg(test)]
 mod tests {
     use super::{
-        build_adapter_manifest_v3, effective_lora_alpha, resolved_serve_base_model,
-        stage_serve_sidecars,
+        TrainingLoopStats, build_adapter_manifest_v3, effective_lora_alpha,
+        resolved_serve_base_model, skip_stats_json, stage_serve_sidecars, truncation_counts_json,
     };
     use crate::config::LoraTrainingConfig;
     use std::fs;
@@ -483,6 +526,52 @@ mod tests {
             fs::read_to_string(out.path().join("config.json")).unwrap(),
             "{}"
         );
+    }
+
+    fn sample_stats() -> TrainingLoopStats {
+        TrainingLoopStats {
+            skip_short_seq: 2,
+            truncated_rows: 7,
+            prompt_trimmed_rows: 3,
+            rows_encoded: 100,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn truncation_counts_json_has_exactly_the_three_counters() {
+        let v = truncation_counts_json(&sample_stats());
+        assert_eq!(v.as_object().unwrap().len(), 3);
+        assert_eq!(v["truncated_rows"], 7);
+        assert_eq!(v["prompt_trimmed_rows"], 3);
+        assert_eq!(v["rows_encoded"], 100);
+        let z = truncation_counts_json(&TrainingLoopStats::default());
+        assert_eq!(z["truncated_rows"], 0);
+        assert_eq!(z["prompt_trimmed_rows"], 0);
+        assert_eq!(z["rows_encoded"], 0);
+    }
+
+    #[test]
+    fn truncation_skip_stats_json_is_v2_and_keeps_v1_keys() {
+        let v = skip_stats_json(&sample_stats(), 5, 10);
+        assert_eq!(v["schema"], "vox_mens_training_skip_stats_v2");
+        for key in [
+            "optimizer_steps_executed",
+            "micro_steps_executed",
+            "skip_no_supervised_positions",
+            "skip_short_seq",
+            "skip_curriculum",
+            "skip_token_id_oob",
+            "no_supervised_skip_rate",
+        ] {
+            assert!(v.get(key).is_some(), "missing v1 key {key}");
+        }
+        assert_eq!(v["optimizer_steps_executed"], 5);
+        assert_eq!(v["micro_steps_executed"], 10);
+        assert_eq!(v["skip_short_seq"], 2);
+        assert_eq!(v["truncated_rows"], 7);
+        assert_eq!(v["prompt_trimmed_rows"], 3);
+        assert_eq!(v["rows_encoded"], 100);
     }
 
     #[test]

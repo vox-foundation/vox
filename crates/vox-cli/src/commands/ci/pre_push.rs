@@ -863,6 +863,45 @@ fn build_steps(root: &Path, opts: &PrePushOpts) -> Result<Vec<OwnedStep>> {
             scope: None,
             run: Box::new(move |r| step_doctest_scoped(r, rel_test.as_slice())),
         });
+
+        // Fast changed-files check for shifted code line anchors pointing to modified source files
+        let changed_sources: Vec<String> = changed_files
+            .iter()
+            .filter(|f| {
+                !f.starts_with("docs/")
+                    && !f.starts_with(".planning/")
+                    && !f.ends_with(".md")
+                    && !f.ends_with(".mdx")
+            })
+            .cloned()
+            .collect();
+        let n_src = changed_sources.len();
+        let label_anchors = if n_src == 0 {
+            "vox-doc-pipeline shifted-anchors (scoped — skip: no source files touched)".to_string()
+        } else {
+            format!("vox-doc-pipeline shifted-anchors (scoped: {n_src} source file(s))")
+        };
+        let src_arc = Arc::new(changed_sources);
+        v.push(OwnedStep {
+            label: label_anchors,
+            scope: None,
+            run: Box::new(move |r| {
+                let repaired =
+                    vox_doc_pipeline::pipeline::openwiki_heal::check_or_heal_git_diff_anchors(
+                        r,
+                        src_arc.as_slice(),
+                        true, // Auto-heal shifted line anchors in-place locally before push
+                    )
+                    .map_err(|e| anyhow!(e))?;
+                if !repaired.is_empty() {
+                    println!(
+                        "    [auto-heal] repaired shifted code line anchors in {} doc(s)",
+                        repaired.len()
+                    );
+                }
+                Ok(())
+            }),
+        });
     }
 
     if is_heavy {

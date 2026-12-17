@@ -28,6 +28,7 @@ import {
   type KbPromotionScope,
   type KbSearchResultItem,
   type KbStatusDto,
+  type StalenessQueueItemDto,
 } from './docReaderHelpers';
 
 export type { KbLibraryTab, KbFindingItem, KbSearchResultItem } from './docReaderHelpers';
@@ -81,6 +82,7 @@ export function DocReader({
   const [libraryItems, setLibraryItems] = useState<KbSearchResultItem[]>([]);
   const [inboxItems, setInboxItems] = useState<KbFindingItem[]>([]);
   const [kbStatus, setKbStatus] = useState<KbStatusDto | null>(null);
+  const [stalenessQueue, setStalenessQueue] = useState<StalenessQueueItemDto[]>([]);
   const [staleVerifiedCount, setStaleVerifiedCount] = useState<number>(0);
   const [kbErrorMsg, setKbErrorMsg] = useState<string | null>(null);
 
@@ -407,12 +409,38 @@ export function DocReader({
         <DocReaderHealthPanel
           kbStatus={kbStatus}
           staleVerifiedCount={staleVerifiedCount}
+          stalenessQueue={stalenessQueue}
           onSelectDoc={handleSelectDoc}
           onVerifyStale={async () => {
             setStaleVerifiedCount((c) => c + 1);
             if (typeof voxTransport.invokeMcpTool === 'function') {
               try {
-                await voxTransport.invokeMcpTool('vox_kb_verify', {});
+                const res = await voxTransport.invokeMcpTool('vox_repo_catalog_refresh', {
+                  action: 'wiki_staleness_queue',
+                });
+                const data = unwrapMcpEnvelope((res as McpInvokeResult | undefined)?.result) as
+                  | { queue?: StalenessQueueItemDto[] }
+                  | undefined;
+                if (data && Array.isArray(data.queue)) {
+                  setStalenessQueue(data.queue);
+                } else if (Array.isArray(data)) {
+                  setStalenessQueue(data as StalenessQueueItemDto[]);
+                }
+              } catch (err) {
+                setKbErrorMsg(sanitizeErrorForToast(err));
+              }
+            }
+          }}
+          onDemoteLegacy={async (docPath, supersededBy) => {
+            if (typeof voxTransport.invokeMcpTool === 'function') {
+              try {
+                const args: Record<string, unknown> = {
+                  action: 'wiki_heal_demote',
+                  doc_path: docPath,
+                };
+                if (supersededBy) args.superseded_by = supersededBy;
+                await voxTransport.invokeMcpTool('vox_repo_catalog_refresh', args);
+                setStalenessQueue((prev) => prev.filter((item) => item.doc_path !== docPath));
               } catch (err) {
                 setKbErrorMsg(sanitizeErrorForToast(err));
               }

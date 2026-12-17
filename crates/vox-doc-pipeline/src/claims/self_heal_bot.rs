@@ -300,6 +300,212 @@ pub(crate) fn contract_line_citation(repo_root: &Path, rel: &str, needle: &str) 
     Some(format!("[{rel}:L{0}-L{0}]", idx + 1))
 }
 
+/// Resolve a `vox <subcmd...>` CLI command mention to its `operations:` entry span in
+/// `contracts/cli/command-registry.yaml`.
+fn cli_command_contract_span(repo_root: &Path, normalized_target: &str) -> Option<EvidenceSpan> {
+    let norm = normalized_target.trim();
+    if let Some(after_cargo) = norm.strip_prefix("cargo run -p ") {
+        let pkg = after_cargo.split_whitespace().next().unwrap_or("");
+        if pkg != "vox-cli" && !pkg.is_empty() {
+            return file_head(repo_root, &format!("crates/{pkg}/Cargo.toml"));
+        }
+    }
+
+    let cmd_str = norm
+        .strip_prefix("cargo run -p vox-cli")
+        .or_else(|| norm.strip_prefix("vox "))
+        .unwrap_or(norm)
+        .trim();
+
+    let mut tokens = cmd_str.split_whitespace().peekable();
+    while let Some(&tok) = tokens.peek() {
+        if matches!(
+            tok,
+            "--" | "--json" | "--quiet" | "-q" | "--release" | "--interp"
+        ) {
+            tokens.next();
+        } else if matches!(tok, "--features" | "--mode" | "--caps") {
+            tokens.next();
+            tokens.next();
+        } else {
+            break;
+        }
+    }
+
+    let subcmds: Vec<&str> = tokens.take_while(|w| !w.starts_with('-')).collect();
+    let rel = "contracts/cli/command-registry.yaml";
+    if subcmds.is_empty() {
+        return file_head(repo_root, rel);
+    }
+
+    let text = fs::read_to_string(repo_root.join(rel)).ok()?;
+    let lines: Vec<&str> = text.lines().collect();
+
+    struct OpBlock {
+        start_line: usize,
+        end_line: usize,
+        surface: String,
+        path_segs: Vec<String>,
+    }
+
+    let mut blocks: Vec<OpBlock> = Vec::new();
+    let mut cur: Option<OpBlock> = None;
+    let mut in_ops = false;
+    let mut in_path = false;
+
+    for (idx, line) in lines.iter().enumerate() {
+        let trimmed = line.trim();
+        if !in_ops {
+            if trimmed == "operations:" {
+                in_ops = true;
+            }
+            continue;
+        }
+        if !line.starts_with(' ')
+            && !line.starts_with('-')
+            && !trimmed.is_empty()
+            && !trimmed.starts_with('#')
+        {
+            if let Some(mut b) = cur.take() {
+                b.end_line = idx;
+                blocks.push(b);
+            }
+            break;
+        }
+        if let Some(rest) = trimmed.strip_prefix("- surface:") {
+            if let Some(mut b) = cur.take() {
+                b.end_line = idx;
+                blocks.push(b);
+            }
+            cur = Some(OpBlock {
+                start_line: idx + 1,
+                end_line: lines.len(),
+                surface: rest.trim().trim_matches('"').trim_matches('\'').to_string(),
+                path_segs: Vec::new(),
+            });
+            in_path = false;
+            continue;
+        }
+        if let Some(ref mut b) = cur {
+            if trimmed == "path:" {
+                in_path = true;
+            } else if in_path {
+                if let Some(seg) = trimmed.strip_prefix("- ") {
+                    b.path_segs
+                        .push(seg.trim().trim_matches('"').trim_matches('\'').to_string());
+                } else if !trimmed.is_empty() && !trimmed.starts_with('#') {
+                    in_path = false;
+                }
+            }
+        }
+    }
+    if let Some(b) = cur {
+        blocks.push(b);
+    }
+
+    let best = blocks
+        .iter()
+        .filter(|b| {
+            b.surface == "vox-cli"
+                && !b.path_segs.is_empty()
+                && b.path_segs.len() <= subcmds.len()
+                && b.path_segs
+                    .iter()
+                    .zip(subcmds.iter())
+                    .all(|(seg, tok)| seg == tok)
+        })
+        .max_by_key(|b| b.path_segs.len())?;
+
+    let start = best.start_line.max(1);
+    let end = best.end_line.min(lines.len()).max(start);
+    Some(EvidenceSpan {
+        citation: format!("[{rel}:L{start}-L{end}]"),
+        text: lines[start - 1..end].join("\n"),
+    })
+}
+
+/// Locate a real AST symbol span in a file or crate as an EvidenceSpan.
+fn symbol_ast_span(repo_root: &Path, rel_file: &str, symbol: &str) -> Option<EvidenceSpan> {
+    let full = repo_root.join(rel_file);
+    if !full.is_file() {
+        return None;
+    }
+    let text = fs::read_to_string(&full).ok()?;
+    if let Some((start, end, slice_text)) =
+        vox_graph_reader::ast::find_symbol_span_in_file(&full, &text, symbol)
+    {
+        return Some(EvidenceSpan {
+            citation: format!("[{rel_file}:L{start}-L{end}]"),
+            text: slice_text,
+        });
+    }
+    None
+}
+
+/// Resolve a RustSymbol (e.g. `vox_actor_runtime::llm::infer_with_retry`) to its real AST span.
+fn resolve_rust_symbol_span(repo_root: &Path, symbol_path: &str) -> Option<EvidenceSpan> {
+    let clean = symbol_path.trim();
+    let parts: Vec<&str> = clean.split("::").collect();
+    if parts.is_empty() {
+        return None;
+    }
+    let root_mod = parts[0];
+    let as_crate = root_mod.replace('_', "-");
+    let crate_dir = repo_root.join("crates").join(&as_crate);
+    if !crate_dir.is_dir() {
+        return None;
+    }
+    let src_dir = crate_dir.join("src");
+    if !src_dir.is_dir() {
+        return None;
+    }
+    let symbol_name = parts.last().copied().unwrap_or(clean);
+
+    let mut candidate_files = Vec::new();
+    if parts.len() > 2 {
+        let submod = parts[1];
+        let direct_file = src_dir.join(format!("{submod}.rs"));
+        if direct_file.is_file() {
+            candidate_files.push(direct_file);
+        }
+        let submod_dir_file = src_dir.join(submod).join("mod.rs");
+        if submod_dir_file.is_file() {
+            candidate_files.push(submod_dir_file);
+        }
+    }
+    if src_dir.join("lib.rs").is_file() {
+        candidate_files.push(src_dir.join("lib.rs"));
+    }
+    if src_dir.join("main.rs").is_file() {
+        candidate_files.push(src_dir.join("main.rs"));
+    }
+    for entry in walkdir::WalkDir::new(&src_dir)
+        .max_depth(4)
+        .into_iter()
+        .flatten()
+    {
+        let p = entry.path();
+        if p.is_file()
+            && p.extension().is_some_and(|e| e == "rs")
+            && !candidate_files.contains(&p.to_path_buf())
+        {
+            candidate_files.push(p.to_path_buf());
+        }
+    }
+
+    for fpath in candidate_files {
+        let rel = fpath
+            .strip_prefix(repo_root)
+            .unwrap_or(&fpath)
+            .to_string_lossy()
+            .replace('\\', "/");
+        if let Some(span) = symbol_ast_span(repo_root, &rel, symbol_name) {
+            return Some(span);
+        }
+    }
+    None
+}
+
 /// Deterministic, offline claim verification grounded in repository ground truth
 /// (`LLM-HEAL-01`). Evidence always points into code or contracts, never into the document
 /// being checked.
@@ -342,7 +548,14 @@ pub fn verify_claim_grounded_with(
                     repo_root,
                     "contracts/documentation/retired-symbols.v1.yaml",
                     &rm.extracted.normalized_target,
-                ) {
+                )
+                .or_else(|| {
+                    contract_line_citation(
+                        repo_root,
+                        "crates/vox-doc-pipeline/src/claims/resolver.rs",
+                        &format!("\"{}\"", rm.extracted.normalized_target),
+                    )
+                }) {
                     return enforce_citation_requirement(DocClaimVerdict {
                         doc_path: claim.doc_path.clone(),
                         line: claim.line,
@@ -363,16 +576,55 @@ pub fn verify_claim_grounded_with(
             }
             ResolutionStatus::Resolved => {
                 let span = match rm.extracted.kind {
-                    MentionKind::FilePath => file_head(repo_root, &rm.extracted.normalized_target),
+                    MentionKind::FilePath => {
+                        let target = &rm.extracted.normalized_target;
+                        if let Some((f, sym)) = target.split_once('#') {
+                            symbol_ast_span(repo_root, f.trim(), sym.trim())
+                                .or_else(|| file_head(repo_root, f.trim()))
+                        } else {
+                            file_head(repo_root, target)
+                        }
+                    }
                     MentionKind::CrateName => file_head(
                         repo_root,
                         &format!("crates/{}/Cargo.toml", rm.extracted.normalized_target),
                     ),
+                    MentionKind::RustSymbol => {
+                        resolve_rust_symbol_span(repo_root, &rm.extracted.normalized_target)
+                    }
+                    MentionKind::CliCommand => {
+                        cli_command_contract_span(repo_root, &rm.extracted.normalized_target)
+                    }
+                    MentionKind::EnvVar => contract_line_citation(
+                        repo_root,
+                        "contracts/config/env-vars.v1.yaml",
+                        &rm.extracted.normalized_target,
+                    )
+                    .and_then(|cit| {
+                        let (path, range) =
+                            cit.trim().trim_matches(&['[', ']'][..]).rsplit_once(":L")?;
+                        let line_num: usize = range
+                            .split('-')
+                            .next()?
+                            .trim_start_matches('L')
+                            .parse()
+                            .ok()?;
+                        let text = fs::read_to_string(repo_root.join(path)).ok()?;
+                        let line_content =
+                            text.lines().nth(line_num.saturating_sub(1))?.to_string();
+                        Some(EvidenceSpan {
+                            citation: cit,
+                            text: line_content,
+                        })
+                    }),
                     _ => None,
                 };
                 if let Some(s) = span {
-                    evidence.push(s.citation.clone());
-                    spans.push(s);
+                    // Reject doc-to-self citations
+                    if !super::llm_verifier::is_doc_self_citation(&claim.doc_path, &s.citation) {
+                        evidence.push(s.citation.clone());
+                        spans.push(s);
+                    }
                 }
             }
             _ => unresolved.push(rm.extracted.raw_text.clone()),
@@ -490,16 +742,20 @@ pub fn run_advisory_claim_verification_with_judge(
         }
         for claim in extract_claim_candidates(&rel, &content, &symbol_hashes) {
             if evaluated >= budget.max_claims_per_run
-                || cache.tokens_spent >= budget.max_tokens_per_run
+                || (budget.max_tokens_per_run > 0
+                    && cache.tokens_spent >= budget.max_tokens_per_run)
             {
                 break 'outer;
             }
-            evaluated += 1;
             if cache.get(&claim).is_some() {
                 continue;
             }
+            evaluated += 1;
             let verdict = verify_claim_grounded_with(repo_root, &registry, &claim, judge);
             cache.insert(&claim, verdict);
+            if budget.max_tokens_per_run > 0 && cache.tokens_spent >= budget.max_tokens_per_run {
+                break 'outer;
+            }
         }
     }
     if let Some(parent) = cache_path.parent() {
@@ -740,5 +996,99 @@ mod tests {
         assert!(ledger.is_auto_paused());
         let p = valid_patch("db", "docs/src/architecture/db.md");
         assert!(ledger.plan_or_update_draft_pr(&p).unwrap().is_none());
+    }
+
+    #[test]
+    fn verify_claim_grounded_with_ast_span_and_contract_citations() {
+        let root = repo_root_for_tests();
+        let registry = GroundTruthRegistry::load(root).expect("registry");
+        let make_claim = |doc: &str, text: &str| {
+            extract_claim_candidates(doc, text, &BTreeMap::new())
+                .into_iter()
+                .next()
+                .unwrap_or_else(|| super::super::llm_verifier::DocClaimCandidate {
+                    doc_path: doc.to_string(),
+                    line: 1,
+                    claim_text: text.trim().to_string(),
+                    symbol_anchors: inline_code_tokens(text),
+                    symbol_span_hash: "test-span-hash".to_string(),
+                })
+        };
+
+        // 1. RustSymbol past line 25 resolves to its real AST span
+        let claim_sym = make_claim(
+            "docs/src/architecture/example.md",
+            "The AST visitor runs in `vox_graph_reader::ast::extract_ast_in_module` across languages.\n",
+        );
+        let v_sym = verify_claim_grounded(root, &registry, &claim_sym);
+        assert_eq!(v_sym.verdict, ClaimVerdictKind::Uncertain);
+        assert!(
+            v_sym
+                .evidence_citations
+                .iter()
+                .any(|c| c.contains("vox-graph-reader/src/ast.rs:L")),
+            "expected AST span citation in ast.rs, got {:?}",
+            v_sym.evidence_citations
+        );
+
+        // 2. CliCommand resolves to command-registry.yaml contract citation
+        let claim_cli = make_claim(
+            "docs/src/architecture/example.md",
+            "Add dependencies with `vox add` in your workspace.\n",
+        );
+        let v_cli = verify_claim_grounded(root, &registry, &claim_cli);
+        assert_eq!(v_cli.verdict, ClaimVerdictKind::Uncertain);
+        assert!(
+            v_cli
+                .evidence_citations
+                .iter()
+                .any(|c| c.contains("contracts/cli/command-registry.yaml:L")),
+            "expected contract citation for vox add, got {:?}",
+            v_cli.evidence_citations
+        );
+
+        // 3. EnvVar resolves to env-vars.v1.yaml contract citation
+        let claim_env = make_claim(
+            "docs/src/architecture/example.md",
+            "Control network usage via `VOX_ROUTE_ALLOW_NET` at runtime.\n",
+        );
+        let v_env = verify_claim_grounded(root, &registry, &claim_env);
+        assert_eq!(v_env.verdict, ClaimVerdictKind::Uncertain);
+        assert!(
+            v_env
+                .evidence_citations
+                .iter()
+                .any(|c| c.contains("contracts/config/env-vars.v1.yaml:L")),
+            "expected contract citation for VOX_ROUTE_ALLOW_NET, got {:?}",
+            v_env.evidence_citations
+        );
+
+        // 4. Prescriptive retired symbol emits Drifted
+        let claim_ret = make_claim(
+            "docs/src/architecture/example.md",
+            "You must use `vox-lexer` for tokenization in this subsystem.\n",
+        );
+        let v_ret = verify_claim_grounded(root, &registry, &claim_ret);
+        assert_eq!(v_ret.verdict, ClaimVerdictKind::Drifted);
+        assert!(
+            v_ret
+                .evidence_citations
+                .iter()
+                .any(|c| c.contains("contracts/documentation/retired-symbols.v1.yaml:L")),
+            "expected retired symbol contract citation, got {:?}",
+            v_ret.evidence_citations
+        );
+
+        // 5. Doc-to-self citations are rejected
+        let claim_self = make_claim(
+            "docs/src/architecture/example.md",
+            "See `docs/src/architecture/example.md` for complete architecture details.\n",
+        );
+        let v_self = verify_claim_grounded(root, &registry, &claim_self);
+        assert!(
+            v_self.evidence_citations.is_empty(),
+            "doc-to-self citations must be rejected, got {:?}",
+            v_self.evidence_citations
+        );
     }
 }

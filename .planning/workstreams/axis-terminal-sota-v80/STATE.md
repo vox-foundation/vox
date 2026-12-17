@@ -5,7 +5,7 @@ milestone_name: Non-Blocking Cross-Platform PTY, Stateful Nushell & Persistent V
 current_phase: 476
 current_phase_name: vox bench terminal Competitor Benchmark Suite and Verification Flywheel
 current_plan: 476-01 complete
-status: shipped
+status: milestone_complete
 stopped_at: Milestone v8.0 code-reviewed, fixed, archived to milestones/v8.0-phases/, and ready for PR/merge
 last_updated: "2026-11-17T22:45:00.000Z"
 last_activity: 2026-11-17
@@ -33,7 +33,7 @@ Research SSOT: `docs/src/architecture/terminal-surfaces-audit-and-benchmarks-res
 
 Phase: 476 — `vox bench terminal` Competitor Benchmark Suite (`terminal-bench.v1.json`) & Verification Flywheel
 Plan: 476-01 complete
-Status: Shipped (`6/6` phases, `28/28` requirements, archived)
+Status: milestone_complete (`6/6` phases, `28/28` requirements, archived)
 Last activity: 2026-11-17 — Completed `/gsd-code-review --fix` and `/gsd-complete-milestone` archival for `v8.0`
 
 ## Progress

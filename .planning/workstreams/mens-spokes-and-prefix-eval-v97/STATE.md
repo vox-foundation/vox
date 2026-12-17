@@ -5,7 +5,7 @@ milestone_name: "Multi-Spoke QLoRA Training, Live Spoke Gates & Hybrid Prefix-KV
 workstream: mens-spokes-and-prefix-eval-v97
 current_phase: 575
 current_phase_name: "Non-Clobbering Multi-Spoke HF Hub Sync, Docs Parity & Closure"
-status: completed
+status: milestone_complete
 last_updated: "2026-12-01T23:59:30Z"
 last_activity: "2026-12-01 — Completed Milestone v9.7 (Phases 570–575, 24/24 requirements); ready for PR merge & live confirmation."
 progress:

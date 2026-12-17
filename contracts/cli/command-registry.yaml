@@ -3349,6 +3349,18 @@ operations:
 - surface: vox-cli
   path:
   - ci
+  - release-manifest
+  status: active
+  latin_ns: ci
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - ci
   - repo-guards
   status: active
   latin_ns: null
@@ -9359,6 +9371,32 @@ operations:
 - surface: vox-cli
   path:
   - mens
+  - attempt
+  - record
+  status: active
+  latin_ns: mens
+  product_lane: ai
+  feature_gate: mens-base
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - mens
+  - attempt
+  - status
+  status: active
+  latin_ns: mens
+  product_lane: ai
+  feature_gate: mens-base
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - mens
   - bench-completion
   status: active
   latin_ns: mens
@@ -9443,6 +9481,18 @@ operations:
 - surface: vox-cli
   path:
   - mens
+  - gate-status
+  status: active
+  latin_ns: mens
+  product_lane: ai
+  feature_gate: mens-base
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - mens
   - generate
   status: active
   latin_ns: mens
@@ -9492,6 +9542,30 @@ operations:
   path:
   - mens
   - plan
+  status: active
+  latin_ns: mens
+  product_lane: ai
+  feature_gate: mens-base
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - mens
+  - predict-bench
+  status: active
+  latin_ns: mens
+  product_lane: ai
+  feature_gate: mens-base
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - mens
+  - predict-eval
   status: active
   latin_ns: mens
   product_lane: ai
@@ -9865,6 +9939,83 @@ operations:
   ref_cli_required: false
   reachability_required: null
   handler_rust: commands::model::list
+- surface: vox-cli
+  path:
+  - model
+  - local
+  status: active
+  latin_ns: null
+  product_lane: ai
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::model::local
+- surface: vox-cli
+  path:
+  - model
+  - local
+  - down
+  status: active
+  latin_ns: null
+  product_lane: ai
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::model::local
+- surface: vox-cli
+  path:
+  - model
+  - local
+  - pull
+  status: active
+  latin_ns: null
+  product_lane: ai
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::model::local
+- surface: vox-cli
+  path:
+  - model
+  - local
+  - status
+  status: active
+  latin_ns: null
+  product_lane: ai
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::model::local
+- surface: vox-cli
+  path:
+  - model
+  - local
+  - swap
+  status: active
+  latin_ns: null
+  product_lane: ai
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::model::local
+- surface: vox-cli
+  path:
+  - model
+  - local
+  - up
+  status: active
+  latin_ns: null
+  product_lane: ai
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: commands::model::local
 - surface: vox-cli
   path:
   - model

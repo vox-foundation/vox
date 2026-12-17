@@ -39,7 +39,7 @@ Vox ML, AI, and Telemetry command-line interface.
 | `codex` | — |
 | `database` | vox-corpus/database |
 | `default` | mens-base |
-| `execution-api` | dep:axum |
+| `execution-api` | dep:axum, dep:futures-util |
 | `extras-ludus` | — |
 | `gpu` | mens-base, dep:vox-populi, vox-populi/mens, vox-populi/mens-train, vox-populi/mens-hf-hub, dep:vox-tensor, dep:vox-plugin-host, quantize |
 | `hw-probe-live-test` | — |

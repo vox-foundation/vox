@@ -51,8 +51,14 @@ pub(crate) fn snap_prefix_len(lcp: usize, prompt_len: usize, uses_linear_attenti
 }
 
 fn prefix_cache_disabled() -> bool {
-    std::env::var("VOX_MENS_NO_PREFIX_CACHE")
+    if std::env::var("VOX_MENS_NO_PREFIX_CACHE")
         .map(|v| matches!(v.trim(), "1" | "true" | "TRUE" | "yes" | "YES"))
+        .unwrap_or(false)
+    {
+        return true;
+    }
+    std::env::var("VOX_MENS_PREFIX_CACHE")
+        .map(|v| matches!(v.trim(), "0" | "false" | "FALSE" | "no" | "NO"))
         .unwrap_or(false)
 }
 
@@ -301,11 +307,36 @@ impl InferenceEngine {
 
         // Weight fetch for a *linear projection* — the only layers LoRA trains.
         // Everything else (norms, the embedding matrix, conv/dt/A_log) keeps
-        // using `get_tensor`, so a tied lm_head/embed base key applies the delta
-        // to the head only, exactly as training did.
+        // using `get_tensor`. Base weights remain unperturbed (`NF4(W)`) and
+        // `quantized_linear` attaches the full-precision `(A, B, scaling)` arm
+        // (`nf4_base_plus_lora_arm v2`).
         let linear_weight = |key: &str| -> Result<Tensor> {
             requested.borrow_mut().insert(key.to_string());
-            fold_lora_delta(get_tensor(key)?, key, &lora_factors)
+            get_tensor(key)
+        };
+        let quantized_linear = |key: &str, base_weight: &Tensor| -> Result<QuantizedLinear> {
+            let lora_entry = if key == "lm_head.weight" {
+                LM_HEAD_KEYS.iter().find_map(|k| lora_factors.get(*k))
+            } else {
+                lora_factors.get(key)
+            };
+            match lora_entry {
+                Some(f) => Ok(QuantizedLinear::from_weight_with_lora(
+                    base_weight,
+                    None,
+                    &f.a,
+                    &f.b,
+                    f.scaling(),
+                    &qlora_cfg,
+                    &_device,
+                )?),
+                None => Ok(QuantizedLinear::from_weight(
+                    base_weight,
+                    None,
+                    &qlora_cfg,
+                    &_device,
+                )?),
+            }
         };
 
         let config_path = model_dir.join("config.json");
@@ -383,33 +414,37 @@ impl InferenceEngine {
                     let key_dim = layout.linear_key_head_dim.unwrap_or(head_dim);
                     let value_dim = layout.linear_value_head_dim.unwrap_or(head_dim);
                     let qkv_rows = (key_heads * key_dim * 2) + (value_heads * value_dim);
-                    let qkv_proj = QuantizedLinear::from_weight(
+                    let qkv_proj = quantized_linear(
+                        &format!("{p}.linear_attn.in_proj_qkv.weight"),
                         &linear_weight(&format!("{p}.linear_attn.in_proj_qkv.weight"))?,
-                        None,
-                        &qlora_cfg,
-                        &_device,
                     )?;
-                    let z_proj = QuantizedLinear::from_weight(
+                    let z_proj = quantized_linear(
+                        &format!("{p}.linear_attn.in_proj_z.weight"),
                         &linear_weight(&format!("{p}.linear_attn.in_proj_z.weight"))?,
-                        None,
-                        &qlora_cfg,
-                        &_device,
                     )?;
+                    let b_key = format!("{p}.linear_attn.in_proj_b.weight");
                     let b_proj = crate::model::LinearProj::from_tensor(
-                        (&linear_weight(&format!("{p}.linear_attn.in_proj_b.weight"))?)
-                            .to_dtype(candle_core::DType::F32)?
-                            .to_device(&_device)?,
+                        fold_lora_delta(
+                            (&linear_weight(&format!("{p}.linear_attn.in_proj_b.weight"))?).clone(),
+                            &b_key,
+                            &lora_factors,
+                        )?
+                        .to_dtype(candle_core::DType::F32)?
+                        .to_device(&_device)?,
                     )?;
+                    let a_key = format!("{p}.linear_attn.in_proj_a.weight");
                     let a_proj = crate::model::LinearProj::from_tensor(
-                        (&linear_weight(&format!("{p}.linear_attn.in_proj_a.weight"))?)
-                            .to_dtype(candle_core::DType::F32)?
-                            .to_device(&_device)?,
+                        fold_lora_delta(
+                            (&linear_weight(&format!("{p}.linear_attn.in_proj_a.weight"))?).clone(),
+                            &a_key,
+                            &lora_factors,
+                        )?
+                        .to_dtype(candle_core::DType::F32)?
+                        .to_device(&_device)?,
                     )?;
-                    let out_proj = QuantizedLinear::from_weight(
+                    let out_proj = quantized_linear(
+                        &format!("{p}.linear_attn.out_proj.weight"),
                         &linear_weight(&format!("{p}.linear_attn.out_proj.weight"))?,
-                        None,
-                        &qlora_cfg,
-                        &_device,
                     )?;
                     let conv = get_tensor(&format!("{p}.linear_attn.conv1d.weight"))?;
                     let conv_weight = if conv.rank() == 3 {
@@ -444,29 +479,21 @@ impl InferenceEngine {
                         head_v_dim: value_dim,
                     })
                 } else {
-                    let q_proj = QuantizedLinear::from_weight(
+                    let q_proj = quantized_linear(
+                        &format!("{p}.self_attn.q_proj.weight"),
                         &linear_weight(&format!("{p}.self_attn.q_proj.weight"))?,
-                        None,
-                        &qlora_cfg,
-                        &_device,
                     )?;
-                    let k_proj = QuantizedLinear::from_weight(
+                    let k_proj = quantized_linear(
+                        &format!("{p}.self_attn.k_proj.weight"),
                         &linear_weight(&format!("{p}.self_attn.k_proj.weight"))?,
-                        None,
-                        &qlora_cfg,
-                        &_device,
                     )?;
-                    let v_proj = QuantizedLinear::from_weight(
+                    let v_proj = quantized_linear(
+                        &format!("{p}.self_attn.v_proj.weight"),
                         &linear_weight(&format!("{p}.self_attn.v_proj.weight"))?,
-                        None,
-                        &qlora_cfg,
-                        &_device,
                     )?;
-                    let o_proj = QuantizedLinear::from_weight(
+                    let o_proj = quantized_linear(
+                        &format!("{p}.self_attn.o_proj.weight"),
                         &linear_weight(&format!("{p}.self_attn.o_proj.weight"))?,
-                        None,
-                        &qlora_cfg,
-                        &_device,
                     )?;
                     // Qwen2/Qwen2.5 additive qkv biases (optional — absent on pure Qwen3.5).
                     // Must match training (mod.rs loads these) or a merged/served model drifts.
@@ -514,23 +541,17 @@ impl InferenceEngine {
                 };
 
                 let mlp = Qwen2MLP {
-                    gate_proj: QuantizedLinear::from_weight(
+                    gate_proj: quantized_linear(
+                        &format!("{p}.mlp.gate_proj.weight"),
                         &linear_weight(&format!("{p}.mlp.gate_proj.weight"))?,
-                        None,
-                        &qlora_cfg,
-                        &_device,
                     )?,
-                    up_proj: QuantizedLinear::from_weight(
+                    up_proj: quantized_linear(
+                        &format!("{p}.mlp.up_proj.weight"),
                         &linear_weight(&format!("{p}.mlp.up_proj.weight"))?,
-                        None,
-                        &qlora_cfg,
-                        &_device,
                     )?,
-                    down_proj: QuantizedLinear::from_weight(
+                    down_proj: quantized_linear(
+                        &format!("{p}.mlp.down_proj.weight"),
                         &linear_weight(&format!("{p}.mlp.down_proj.weight"))?,
-                        None,
-                        &qlora_cfg,
-                        &_device,
                     )?,
                 };
                 // RoPE: HF Qwen2.5/Qwen3.5 shards usually omit per-layer `inv_freq`; the
@@ -574,14 +595,12 @@ impl InferenceEngine {
                 layout.tie_word_embeddings,
                 adapter_deltas_must_be_folded(model_dir),
             );
-            let lm_head = QuantizedLinear::from_weight(
+            let lm_head = quantized_linear(
+                "lm_head.weight",
                 &linear_weight(lm_head_candidates[0]).or_else(|_| {
                     linear_weight(lm_head_candidates[1])
                         .or_else(|_| linear_weight(lm_head_candidates[2]))
                 })?,
-                None,
-                &qlora_cfg,
-                &_device,
             )?;
             let embed_tokens = get_tensor("model.language_model.embed_tokens.weight")
                 .or_else(|_| get_tensor("model.embed_tokens.weight"))?;
@@ -632,6 +651,16 @@ impl InferenceEngine {
     ///   - `"lane"`: optional serving lane — `codegen` (default), `hub` or `agent`;
     ///     see `resolve_lane`.
     pub fn generate_from_json(&mut self, prompt_json: &str) -> Result<String> {
+        self.generate_from_json_streaming(prompt_json, &mut |_| true)
+    }
+
+    /// [`Self::generate_from_json`], handing each decoded piece to `on_token` as it is
+    /// sampled. `on_token` returning `false` stops decoding with stop reason `cancelled`.
+    pub fn generate_from_json_streaming(
+        &mut self,
+        prompt_json: &str,
+        on_token: &mut dyn FnMut(&str) -> bool,
+    ) -> Result<String> {
         #[derive(serde::Deserialize)]
         struct PromptRequest {
             prompt: String,
@@ -654,6 +683,9 @@ impl InferenceEngine {
             /// Serving lane (`codegen` default, `hub`, `agent`); see `resolve_lane`.
             #[serde(default)]
             lane: Option<String>,
+            /// Optional request-level override to disable prefix caching (`false`).
+            #[serde(default)]
+            prefix_cache: Option<bool>,
         }
         fn default_max_tokens() -> usize {
             256
@@ -675,13 +707,15 @@ impl InferenceEngine {
             self.user_no_think_switch,
         );
 
-        let generated = self.generate_with_stats(
+        let generated = self.generate_with_stats_with_cache(
             &prompt,
             req.max_tokens,
             req.temperature,
             req.top_k,
             req.top_p,
             req.seed,
+            req.prefix_cache.unwrap_or(true),
+            on_token,
         )?;
 
         let out = serde_json::json!({
@@ -714,6 +748,7 @@ impl InferenceEngine {
             .generated_text)
     }
 
+    #[allow(dead_code)]
     fn generate_with_stats(
         &mut self,
         prompt: &str,
@@ -722,6 +757,30 @@ impl InferenceEngine {
         top_k: usize,
         top_p: Option<f64>,
         seed: Option<u64>,
+    ) -> Result<GenerationOutput> {
+        self.generate_with_stats_with_cache(
+            prompt,
+            max_tokens,
+            temperature,
+            top_k,
+            top_p,
+            seed,
+            true,
+            &mut |_| true,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn generate_with_stats_with_cache(
+        &mut self,
+        prompt: &str,
+        max_tokens: usize,
+        temperature: f64,
+        top_k: usize,
+        top_p: Option<f64>,
+        seed: Option<u64>,
+        allow_prefix_cache: bool,
+        on_token: &mut dyn FnMut(&str) -> bool,
     ) -> Result<GenerationOutput> {
         let total_start = std::time::Instant::now();
         let prompt_tokens = self
@@ -765,7 +824,7 @@ impl InferenceEngine {
 
         let mut generated = String::new();
         let mut rng = generation_rng(seed);
-        let cache_enabled = !prefix_cache_disabled();
+        let cache_enabled = allow_prefix_cache && !prefix_cache_disabled();
         let uses_linear = match &self.model {
             InferenceModel::Qwen35(model) => model.uses_linear_attention(),
         };
@@ -875,12 +934,18 @@ impl InferenceEngine {
             stop_reason = "eos";
         } else {
             completion_tokens += 1;
+            let mut keep_going = true;
             if let Ok(char_str) = self.tokenizer.decode(&[next_token], false) {
                 generated.push_str(&char_str);
+                keep_going = on_token(&char_str);
             }
+            if !keep_going {
+                stop_reason = "cancelled";
+            }
+            let decode_limit = if keep_going { max_tokens } else { 1 };
 
             let decode_start = std::time::Instant::now();
-            for _ in 1..max_tokens {
+            for _ in 1..decode_limit {
                 let input = Tensor::new(&[next_token], &self.device)?.unsqueeze(0)?;
                 let logits = match &self.model {
                     InferenceModel::Qwen35(model) => {
@@ -904,8 +969,14 @@ impl InferenceEngine {
                 }
 
                 completion_tokens += 1;
+                let mut keep_going = true;
                 if let Ok(char_str) = self.tokenizer.decode(&[next_token], false) {
                     generated.push_str(&char_str);
+                    keep_going = on_token(&char_str);
+                }
+                if !keep_going {
+                    stop_reason = "cancelled";
+                    break;
                 }
             }
             decode_elapsed = decode_start.elapsed();
@@ -2001,5 +2072,56 @@ mod tests {
             cache.find_hit(&[7, 8, 9, 42]).unwrap().prefix_tokens,
             vec![7, 8, 9]
         );
+    }
+
+    #[test]
+    fn serving_nf4_plus_lora_arm_preserves_realistic_small_delta() {
+        use candle_core::{DType, Device, Tensor};
+        use qlora_rs::QuantizedLinear;
+
+        let dev = Device::Cpu;
+        let (out_f, in_f, rank, alpha) = (64usize, 64usize, 16usize, 16usize);
+        let mut cfg = qlora_rs::qlora::QLoraConfig::preset_all_bf16(rank, alpha);
+        cfg.quantization.compute_dtype = qlora_rs::ComputeDType::F32;
+
+        let w_vals: Vec<f32> = (0..(out_f * in_f))
+            .map(|i| (((i * 29 + 7) % 100) as f32 - 50.0) * 0.002)
+            .collect();
+        let w = Tensor::from_vec(w_vals, (out_f, in_f), &dev).unwrap();
+
+        let a_vals: Vec<f32> = (0..(rank * in_f))
+            .map(|i| (((i * 11 + 3) % 37) as f32 - 18.0) * 0.001)
+            .collect();
+        let b_vals: Vec<f32> = (0..(out_f * rank))
+            .map(|i| (((i * 17 + 5) % 23) as f32 - 11.0) * 1e-4)
+            .collect();
+        let a = Tensor::from_vec(a_vals, (rank, in_f), &dev).unwrap();
+        let b = Tensor::from_vec(b_vals, (out_f, rank), &dev).unwrap();
+        let scaling = alpha as f64 / rank as f64;
+
+        let base = QuantizedLinear::from_weight(&w, None, &cfg, &dev).unwrap();
+        let arm =
+            QuantizedLinear::from_weight_with_lora(&w, None, &a, &b, scaling, &cfg, &dev).unwrap();
+        let x = Tensor::ones(&[2, in_f], DType::F32, &dev).unwrap();
+        let y_base = base.forward(&x).unwrap();
+        let y_arm = arm.forward(&x).unwrap();
+        let expected_delta = (x
+            .matmul(&a.t().unwrap())
+            .unwrap()
+            .matmul(&b.t().unwrap())
+            .unwrap()
+            * scaling)
+            .unwrap();
+        let err = ((&y_arm - &y_base).unwrap() - &expected_delta)
+            .unwrap()
+            .abs()
+            .unwrap()
+            .flatten_all()
+            .unwrap()
+            .max(0)
+            .unwrap()
+            .to_scalar::<f32>()
+            .unwrap();
+        assert!(err < 1e-6, "LoRA arm delta error={err}");
     }
 }
