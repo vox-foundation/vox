@@ -74,7 +74,7 @@ describe('handleDriveRequest', () => {
       description: 'ping',
       execution_mode: 'chat',
     });
-    expect(JSON.stringify(res)).not.toMatch(/tool_call|9745/);
+    expect(JSON.stringify(res).replace(/"ts_ms":\d+/g, '')).not.toMatch(/tool_call|9745/);
     expect(res.plane).toBe('live');
     expect(res.state.last_error).toBe('submit_unspecified');
   });

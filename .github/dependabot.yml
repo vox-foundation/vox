@@ -124,6 +124,11 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # Keep recharts on 3.10.x to stay under the 128 KiB dashboard chunk gzip budget
+      # (contracts/budgets/gui-dashboard-chunk.v1.yaml; 3.11.3 measured 141,655 B > 131,072 B).
+      - dependency-name: "recharts"
+        versions: [">= 3.11.0"]
 
   # Documentation site (Astro). Built by docs-quality.yml and the link checker.
   - package-ecosystem: "npm"
