@@ -2978,6 +2978,22 @@ policies:
   default_enabled: true
   protected: false
   origin: builtin
+- id: ci-gate/ci.release-manifest
+  domain: ci-gate
+  title: Ci Release-manifest
+  group: CI Gates / release
+  description: CLI operation `vox ci release-manifest`
+  severity: error
+  blocking: true
+  runs_on:
+  - ci
+  source:
+    kind: command
+    ref: contracts/operations/catalog.v1.yaml#ci.release-manifest
+    detail: vox ci release-manifest
+  default_enabled: true
+  protected: false
+  origin: builtin
 - id: ci-gate/ci.repo-guards
   domain: ci-gate
   title: Ci Repo-guards
