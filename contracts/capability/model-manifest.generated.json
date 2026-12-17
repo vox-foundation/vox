@@ -7345,6 +7345,18 @@
       "curated": true
     },
     {
+      "capability_id": "cli.ci.release-manifest",
+      "cli_path": [
+        "ci",
+        "release-manifest"
+      ],
+      "implicit": false,
+      "title": "Ci Release-manifest",
+      "description_model": "CLI operation `vox ci release-manifest`",
+      "side_effect_class": "read_only",
+      "curated": true
+    },
+    {
       "capability_id": "cli.ci.repo-guards",
       "cli_path": [
         "ci",

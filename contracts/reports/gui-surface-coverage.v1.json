@@ -1086,6 +1086,10 @@
       "feature_gate": null
     },
     {
+      "path": "ci release-manifest",
+      "feature_gate": null
+    },
+    {
       "path": "ci repo-guards",
       "feature_gate": null
     },
@@ -4699,6 +4703,7 @@
     "ci.readme-assets",
     "ci.release-build",
     "ci.release-draft-guard",
+    "ci.release-manifest",
     "ci.repo-guards",
     "ci.required-context-guard",
     "ci.retired-symbol-check",

@@ -8,8 +8,8 @@ use vox_graph_reader::lod::{AtlasIdentity, AtlasLevel, AtlasQuery, query_atlas_s
 use vox_graph_reader::rebuild::{RebuildMeta, rebuild_graph};
 
 #[test]
-fn extractor_version_is_bumped_to_5() {
-    assert_eq!(EXTRACTOR_VERSION, "5");
+fn extractor_version_is_bumped_to_6() {
+    assert_eq!(EXTRACTOR_VERSION, "6");
 }
 
 #[test]

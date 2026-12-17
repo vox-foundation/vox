@@ -136,7 +136,7 @@
       {
         "id": "ci",
         "label": "CI & governance",
-        "cli": 240,
+        "cli": 241,
         "mcp": 0,
         "surfaces": 1
       },

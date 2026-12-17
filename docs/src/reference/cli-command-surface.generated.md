@@ -21,7 +21,7 @@ category: "Language Reference"
 
 Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/cli/command-registry.yaml) (itself projected from [`contracts/operations/catalog.v1.yaml`](../../../contracts/operations/catalog.v1.yaml)).
 
-**schema_version:** `1` · **vox-cli operations:** 1083
+**schema_version:** `1` · **vox-cli operations:** 1084
 
 | Path | Status | Feature gate | Latin ns | Product lane | Catalog group |
 |------|--------|--------------|----------|--------------|----------------|
@@ -296,6 +296,7 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox ci readme-assets` | active | — | ci | platform | — |
 | `vox ci release-build` | active | — | — | platform | — |
 | `vox ci release-draft-guard` | active | — | ci | platform | — |
+| `vox ci release-manifest` | active | — | ci | platform | — |
 | `vox ci repo-guards` | active | — | — | platform | — |
 | `vox ci required-context-guard` | active | — | ci | platform | — |
 | `vox ci retired-symbol-check` | active | — | ci | platform | — |

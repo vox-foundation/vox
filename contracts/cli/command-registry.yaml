@@ -3349,6 +3349,18 @@ operations:
 - surface: vox-cli
   path:
   - ci
+  - release-manifest
+  status: active
+  latin_ns: ci
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - ci
   - repo-guards
   status: active
   latin_ns: null

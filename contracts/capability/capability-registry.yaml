@@ -4976,6 +4976,24 @@ curated:
   - ci
   - release-draft-guard
   parameters: null
+- id: cli.ci.release-manifest
+  title: Ci Release-manifest
+  description_human: null
+  description_model: CLI operation `vox ci release-manifest`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - ci
+  - release-manifest
+  parameters: null
 - id: cli.ci.repo-guards
   title: Ci Repo-guards
   description_human: null
