@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { invokeCmd } from '../../../transport';
+import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import { Glass } from '../../ui/Glass';
 import { GateBadge, parseGateFlag } from './GateBadge';
 
@@ -218,7 +219,7 @@ export function CellScorecard({ reloadToken }: { reloadToken?: number }) {
         );
       })
       .catch((e: unknown) => {
-        if (alive) setState({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
+        if (alive) setState({ kind: 'error', message: sanitizeErrorForToast(e) });
       });
     return () => {
       alive = false;

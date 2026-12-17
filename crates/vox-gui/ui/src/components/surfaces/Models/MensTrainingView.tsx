@@ -25,6 +25,7 @@ import { CellScorecard } from './CellScorecard';
 import { BentoScrollRegion } from '../../ui/BentoGrid';
 import { Glass } from '../../ui/Glass';
 import { Icon } from '../../ui/Icons';
+import { VoxSelect } from '../../ui/Select';
 import { Tooltip } from '../../ui/Tooltip';
 import { sanitizeErrorForToast } from '../../../lib/backendGuard';
 import { useLocalStorage } from '../../../hooks/useLocalStorage';
@@ -1849,24 +1850,24 @@ export function MensTrainingView({ pushToast }: MensTrainingViewProps) {
               </div>
             )}
 
-            <label className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-text-secondary">
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-text-secondary">
               <span>Active spoke</span>
-              <select
+              <VoxSelect
                 data-testid="mens-active-spoke-select"
+                aria-label="Active spoke"
+                size="xs"
                 value={selectedSpokeId}
-                onChange={(e) => setSelectedSpokeId(e.target.value)}
-                className="rounded-md border border-border-subtle bg-bg-elevated px-1.5 py-0.5 font-mono text-text-primary"
-              >
-                {spokes.map((sp) => (
-                  <option key={sp.id} value={sp.id} title={`${sp.label} — ${sp.oracle}`}>
-                    {sp.shortLabel}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setSelectedSpokeId}
+                options={spokes.map((sp) => ({
+                  value: sp.id,
+                  label: sp.shortLabel,
+                }))}
+                className="w-auto border-border-subtle bg-bg-elevated font-mono text-text-primary"
+              />
               <span className="font-mono text-text-muted">
                 Qwen3-{selectedRung} {selectedRungRow.sha}
               </span>
-            </label>
+            </div>
 
             <BentoScrollRegion ariaLabel="Spoke × size scorecard region" className="mt-1">
               <CellScorecard reloadToken={scorecardReload} />

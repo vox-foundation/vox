@@ -1,8 +1,14 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-const cargoToml = readFileSync(new URL('../../../Cargo.toml', import.meta.url), 'utf8');
+const cargoTomlPath = [
+  resolve(process.cwd(), '../Cargo.toml'),
+  resolve(process.cwd(), 'Cargo.toml'),
+  new URL('../../../Cargo.toml', import.meta.url),
+].find((candidate) => existsSync(candidate));
+const cargoToml = cargoTomlPath ? readFileSync(cargoTomlPath, 'utf8') : '';
 const workspacePackageBlock =
   cargoToml.match(/^\[workspace\.package\]\r?\n([\s\S]*?)(?=\r?\n\[|$)/m)?.[1] ?? '';
 const workspaceVersion =

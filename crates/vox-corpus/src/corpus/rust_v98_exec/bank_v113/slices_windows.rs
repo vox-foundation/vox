@@ -106,7 +106,7 @@ pub fn tasks() -> Vec<ExecRustCandidate> {
         out.push(cand(
             format!("rv113_slw_{seq:03}"),
             "v113_slices_windows",
-            format!("For each index `i`, return `Some(j)` where `j > i` is the smallest index with `xs[j] > xs[i]`, or `None` if no greater element exists to the right."),
+            "For each index `i`, return `Some(j)` where `j > i` is the smallest index with `xs[j] > xs[i]`, or `None` if no greater element exists to the right.".to_string(),
             format!("pub fn {fn_nge}(xs: &[{ty}]) -> Vec<Option<usize>>"),
             format!("pub fn {fn_nge}(xs: &[{ty}]) -> Vec<Option<usize>> {{\n    let mut res = vec![None; xs.len()];\n    let mut stack: Vec<usize> = Vec::new();\n    for (i, &v) in xs.iter().enumerate() {{\n        while let Some(&top) = stack.last() {{\n            if xs[top] < v {{\n                res[top] = Some(i);\n                stack.pop();\n            }} else {{\n                break;\n            }}\n        }}\n        stack.push(i);\n    }}\n    res\n}}"),
             format!("#[cfg(test)] mod tests {{ use super::*; #[test] fn ok() {{ assert_eq!({fn_nge}(&[2, 1, 3, 2]), vec![Some(2), Some(2), None, None]); }} }}"),
@@ -117,7 +117,7 @@ pub fn tasks() -> Vec<ExecRustCandidate> {
         out.push(cand(
             format!("rv113_slw_{seq:03}"),
             "v113_slices_windows",
-            format!("For each index `i`, return `Some(j)` where `j < i` is the largest index with `xs[j] < xs[i]`, or `None` if no smaller element exists to the left."),
+            "For each index `i`, return `Some(j)` where `j < i` is the largest index with `xs[j] < xs[i]`, or `None` if no smaller element exists to the left.".to_string(),
             format!("pub fn {fn_pge}(xs: &[{ty}]) -> Vec<Option<usize>>"),
             format!("pub fn {fn_pge}(xs: &[{ty}]) -> Vec<Option<usize>> {{\n    let mut res = vec![None; xs.len()];\n    let mut stack: Vec<usize> = Vec::new();\n    for (i, &v) in xs.iter().enumerate() {{\n        while let Some(&top) = stack.last() {{\n            if xs[top] >= v {{ stack.pop(); }} else {{ break; }}\n        }}\n        res[i] = stack.last().copied();\n        stack.push(i);\n    }}\n    res\n}}"),
             format!("#[cfg(test)] mod tests {{ use super::*; #[test] fn ok() {{ assert_eq!({fn_pge}(&[3, 1, 4, 2]), vec![None, None, Some(1), Some(1)]); }} }}"),

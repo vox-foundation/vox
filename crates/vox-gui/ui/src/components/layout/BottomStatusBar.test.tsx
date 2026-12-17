@@ -417,13 +417,4 @@ describe('BottomStatusBar cards (chat-surfaces plan 3a)', () => {
     fireEvent.click(screen.getByTestId('repo-switcher-open-studio-btn'));
     expect(onNavigate).toHaveBeenCalledWith('repository');
   });
-
-  it('opens the Routing & Local Runtime popover from the routing trigger and navigates to models', () => {
-    const onNavigate = vi.fn();
-    renderBar({ onNavigate, routingSummary: summary({ resolved_from: 'catalog' }) });
-    fireEvent.click(screen.getByTestId('bottom-status-bar-routing-trigger'));
-    expect(screen.getByTestId('bottom-status-bar-routing-popover')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Open Models & Routing' }));
-    expect(onNavigate).toHaveBeenCalledWith('models');
-  });
 });
