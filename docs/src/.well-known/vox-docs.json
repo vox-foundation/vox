@@ -88,7 +88,7 @@
         "id": "orchestrator",
         "label": "Orchestrator & agents",
         "cli": 38,
-        "mcp": 90,
+        "mcp": 82,
         "surfaces": 3
       },
       {
@@ -101,7 +101,7 @@
       {
         "id": "ml",
         "label": "ML / Mens",
-        "cli": 53,
+        "cli": 64,
         "mcp": 0,
         "surfaces": 2
       },
@@ -193,7 +193,7 @@
         "id": "platform",
         "label": "Platform (other)",
         "cli": 59,
-        "mcp": 128,
+        "mcp": 144,
         "surfaces": 3
       }
     ]

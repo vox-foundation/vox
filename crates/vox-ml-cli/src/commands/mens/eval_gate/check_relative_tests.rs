@@ -378,7 +378,7 @@ fn renaming_the_run_directory_changes_nothing() {
 // ---- hash-bound, honestly labelled, refusing receipts ----------------------------------------
 
 fn git_in(dir: &Path, args: &[&str]) {
-    let ok = std::process::Command::new("git")
+    let ok = std::process::Command::new("git") // vox-arch-check: allow git-exec
         .arg("-C")
         .arg(dir)
         .args([

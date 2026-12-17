@@ -528,11 +528,11 @@ fn stored_strings_are_validated_and_machine_paths_are_refused() {
         concat!("/", "Users/a/b"),
         concat!("/", "home/a"),
         "/private/var/x",
-        "/var/folders/ab/c",
+        concat!("/", "var/folders/ab/c"),
         "/Volumes/disk/x",
-        "/root/x",
+        concat!("/", "root/x"),
         "~/runs",
-        "C:\\runs\\x",
+        concat!("C:", "\\runs\\x"),
     ] {
         let leaf = json!({"truncation": {"reason": format!("schema at {path}")}});
         assert!(

@@ -21008,7 +21008,7 @@
       "id": "cli.diagram",
       "kind": "cli",
       "title": "Diagram",
-      "summary": "Check, format, render, export and import VoxDiagram diagrams from a file or stdin",
+      "summary": "CLI operation `vox diagram`",
       "op_id": "diagram",
       "status": "active",
       "domain": "platform",
@@ -21055,7 +21055,7 @@
       "id": "cli.diagram.check",
       "kind": "cli",
       "title": "Diagram Check",
-      "summary": "Check a diagram file or stdin and print each diagnostic as file:line:col with its code (exit 1 on any error)",
+      "summary": "CLI operation `vox diagram check`",
       "op_id": "diagram.check",
       "status": "active",
       "domain": "platform",
@@ -21103,7 +21103,7 @@
       "id": "cli.diagram.export",
       "kind": "cli",
       "title": "Diagram Export",
-      "summary": "Export a diagram as Mermaid to stdout or -o FILE",
+      "summary": "CLI operation `vox diagram export`",
       "op_id": "diagram.export",
       "status": "active",
       "domain": "platform",
@@ -21151,7 +21151,7 @@
       "id": "cli.diagram.fmt",
       "kind": "cli",
       "title": "Diagram Fmt",
-      "summary": "Print the canonical form of a diagram, or verify (--check) or rewrite (--write) the file",
+      "summary": "CLI operation `vox diagram fmt`",
       "op_id": "diagram.fmt",
       "status": "active",
       "domain": "platform",
@@ -21199,7 +21199,7 @@
       "id": "cli.diagram.import",
       "kind": "cli",
       "title": "Diagram Import",
-      "summary": "Convert a Mermaid block to canonical VoxDiagram and list unsupported lines (exit 1)",
+      "summary": "CLI operation `vox diagram import`",
       "op_id": "diagram.import",
       "status": "active",
       "domain": "platform",
@@ -21247,7 +21247,7 @@
       "id": "cli.diagram.render",
       "kind": "cli",
       "title": "Diagram Render",
-      "summary": "Render a diagram as deterministic SVG to stdout or -o FILE",
+      "summary": "CLI operation `vox diagram render`",
       "op_id": "diagram.render",
       "status": "active",
       "domain": "platform",
@@ -35387,7 +35387,7 @@
       "id": "cli.import-types",
       "kind": "cli",
       "title": "Import Types",
-      "summary": "Extract TypeScript or Svelte component prop signatures into strict Vox extern declarations",
+      "summary": "CLI operation `vox import-types`",
       "op_id": "import-types",
       "status": "active",
       "domain": "compiler",
@@ -35434,7 +35434,7 @@
       "id": "cli.import-ui",
       "kind": "cli",
       "title": "Import UI",
-      "summary": "Lift TSX, Svelte 5, or HTML templates into canonical VUV v2 Vox components",
+      "summary": "CLI operation `vox import-ui`",
       "op_id": "import-ui",
       "status": "active",
       "domain": "gui",
@@ -36480,6 +36480,104 @@
       }
     },
     {
+      "id": "cli.mens.attempt.record",
+      "kind": "cli",
+      "title": "Mens Attempt Record",
+      "summary": "CLI operation `vox mens attempt record`",
+      "op_id": "mens.attempt.record",
+      "status": "active",
+      "domain": "ml",
+      "product_lane": "ai",
+      "side_effect_class": "writes_files",
+      "tier": "feature_gated",
+      "cli": {
+        "path": [
+          "mens",
+          "attempt",
+          "record"
+        ],
+        "invocation": "vox mens attempt record",
+        "feature_gate": "mens-base"
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "mens",
+        "nav_label": "Training",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-ml-cli",
+        "layer": 3,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-ml-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.mens.attempt.status",
+      "kind": "cli",
+      "title": "Mens Attempt Status",
+      "summary": "CLI operation `vox mens attempt status`",
+      "op_id": "mens.attempt.status",
+      "status": "active",
+      "domain": "ml",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": "feature_gated",
+      "cli": {
+        "path": [
+          "mens",
+          "attempt",
+          "status"
+        ],
+        "invocation": "vox mens attempt status",
+        "feature_gate": "mens-base"
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "mens",
+        "nav_label": "Training",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-ml-cli",
+        "layer": 3,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-ml-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": "cli_only",
+        "basis": "graph-key",
+        "ambiguous": true,
+        "reason": null
+      }
+    },
+    {
       "id": "cli.mens.bench-completion",
       "kind": "cli",
       "title": "Mens Bench-completion",
@@ -36816,6 +36914,54 @@
       }
     },
     {
+      "id": "cli.mens.gate-status",
+      "kind": "cli",
+      "title": "Mens Gate-status",
+      "summary": "CLI operation `vox mens gate-status`",
+      "op_id": "mens.gate-status",
+      "status": "active",
+      "domain": "ml",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": "feature_gated",
+      "cli": {
+        "path": [
+          "mens",
+          "gate-status"
+        ],
+        "invocation": "vox mens gate-status",
+        "feature_gate": "mens-base"
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "mens",
+        "nav_label": "Training",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-ml-cli",
+        "layer": 3,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-ml-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
       "id": "cli.mens.generate",
       "kind": "cli",
       "title": "Mens Generate",
@@ -37056,6 +37202,102 @@
       }
     },
     {
+      "id": "cli.mens.predict-bench",
+      "kind": "cli",
+      "title": "Mens Predict-bench",
+      "summary": "CLI operation `vox mens predict-bench`",
+      "op_id": "mens.predict-bench",
+      "status": "active",
+      "domain": "ml",
+      "product_lane": "ai",
+      "side_effect_class": "writes_files",
+      "tier": "feature_gated",
+      "cli": {
+        "path": [
+          "mens",
+          "predict-bench"
+        ],
+        "invocation": "vox mens predict-bench",
+        "feature_gate": "mens-base"
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "mens",
+        "nav_label": "Training",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-ml-cli",
+        "layer": 3,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-ml-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
+      "id": "cli.mens.predict-eval",
+      "kind": "cli",
+      "title": "Mens Predict-eval",
+      "summary": "CLI operation `vox mens predict-eval`",
+      "op_id": "mens.predict-eval",
+      "status": "active",
+      "domain": "ml",
+      "product_lane": "ai",
+      "side_effect_class": "writes_files",
+      "tier": "feature_gated",
+      "cli": {
+        "path": [
+          "mens",
+          "predict-eval"
+        ],
+        "invocation": "vox mens predict-eval",
+        "feature_gate": "mens-base"
+      },
+      "mcp": null,
+      "gui": {
+        "view_key": "mens",
+        "nav_label": "Training",
+        "representation_tier": "live_backend",
+        "catalog_form": false
+      },
+      "owner": {
+        "crate": "vox-ml-cli",
+        "layer": 3,
+        "rule": "group_table"
+      },
+      "source_path": "crates/vox-ml-cli/",
+      "docs": [
+        {
+          "path": "docs/src/reference/cli-command-surface.generated.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no cli:<group>:<leaf> node in the vox-gui-surface snapshot"
+      }
+    },
+    {
       "id": "cli.mens.probe",
       "kind": "cli",
       "title": "Mens Probe",
@@ -37243,7 +37485,7 @@
       "coverage": {
         "kind": "cli_only",
         "basis": "graph-key",
-        "ambiguous": false,
+        "ambiguous": true,
         "reason": null
       }
     },
@@ -38552,7 +38794,7 @@
       "id": "cli.model.local.down",
       "kind": "cli",
       "title": "Model Local Down",
-      "summary": "Stop the supervised local MENS / Ollama inference runtime (`vox model local down`).",
+      "summary": "CLI operation `vox model local down`",
       "op_id": "model.local.down",
       "status": "active",
       "domain": "ml",
@@ -38588,9 +38830,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "mcp.vox_local_model_down"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -38603,7 +38843,7 @@
       "id": "cli.model.local.pull",
       "kind": "cli",
       "title": "Model Local Pull",
-      "summary": "Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`).",
+      "summary": "CLI operation `vox model local pull`",
       "op_id": "model.local.pull",
       "status": "active",
       "domain": "ml",
@@ -38639,9 +38879,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "mcp.vox_local_model_pull"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": "cli_only",
@@ -38654,7 +38892,7 @@
       "id": "cli.model.local.status",
       "kind": "cli",
       "title": "Model Local Status",
-      "summary": "Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`).",
+      "summary": "CLI operation `vox model local status`",
       "op_id": "model.local.status",
       "status": "active",
       "domain": "ml",
@@ -38690,9 +38928,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "mcp.vox_local_model_status"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -38705,7 +38941,7 @@
       "id": "cli.model.local.swap",
       "kind": "cli",
       "title": "Model Local Swap",
-      "summary": "Drain active turns, unload current model, and swap to target model (`vox model local swap`).",
+      "summary": "CLI operation `vox model local swap`",
       "op_id": "model.local.swap",
       "status": "active",
       "domain": "ml",
@@ -38741,9 +38977,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "mcp.vox_local_model_swap"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -38756,7 +38990,7 @@
       "id": "cli.model.local.up",
       "kind": "cli",
       "title": "Model Local Up",
-      "summary": "Start or ensure the supervised local MENS inference runtime (`vox model local up`).",
+      "summary": "CLI operation `vox model local up`",
       "op_id": "model.local.up",
       "status": "active",
       "domain": "ml",
@@ -38792,9 +39026,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "mcp.vox_local_model_up"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -40550,9 +40782,9 @@
     {
       "id": "cli.plan.complete-milestone",
       "kind": "cli",
-      "title": "GSD Complete Milestone",
-      "summary": "Archive and complete a verified GSD milestone cleanly across `.planning/` and VoxDb.",
-      "op_id": "gsd.complete-milestone",
+      "title": "Plan Complete-milestone",
+      "summary": "CLI operation `vox plan complete-milestone`",
+      "op_id": "plan.complete-milestone",
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "ai",
@@ -40586,9 +40818,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "mcp.vox_gsd_complete_milestone"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -40648,9 +40878,9 @@
     {
       "id": "cli.plan.discuss-phase",
       "kind": "cli",
-      "title": "GSD Discuss Phase",
-      "summary": "Record GSD phase design decisions and implementation context (`CONTEXT.md`).",
-      "op_id": "gsd.discuss-phase",
+      "title": "Plan Discuss-phase",
+      "summary": "CLI operation `vox plan discuss-phase`",
+      "op_id": "plan.discuss-phase",
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "ai",
@@ -40684,9 +40914,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "mcp.vox_gsd_discuss_phase"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -40698,9 +40926,9 @@
     {
       "id": "cli.plan.docs",
       "kind": "cli",
-      "title": "GSD List Documents",
-      "summary": "List GSD documents stored under `.planning/` and indexed in VoxDb CAS.",
-      "op_id": "gsd.list-documents",
+      "title": "Plan Docs",
+      "summary": "CLI operation `vox plan docs`",
+      "op_id": "plan.docs",
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "ai",
@@ -40734,9 +40962,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "mcp.vox_gsd_list_documents"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -40748,9 +40974,9 @@
     {
       "id": "cli.plan.execute-phase",
       "kind": "cli",
-      "title": "GSD Execute Phase",
-      "summary": "Prepare and dispatch wave-ordered GSD phase tasks via the native orchestrator DAG scheduler.",
-      "op_id": "gsd.execute-phase",
+      "title": "Plan Execute-phase",
+      "summary": "CLI operation `vox plan execute-phase`",
+      "op_id": "plan.execute-phase",
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "ai",
@@ -40784,9 +41010,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "mcp.vox_gsd_execute_phase"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -40846,9 +41070,9 @@
     {
       "id": "cli.plan.new-milestone",
       "kind": "cli",
-      "title": "GSD New Milestone",
-      "summary": "Initialize a new GSD milestone (`PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`) and sync VoxDb.",
-      "op_id": "gsd.new-milestone",
+      "title": "Plan New-milestone",
+      "summary": "CLI operation `vox plan new-milestone`",
+      "op_id": "plan.new-milestone",
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "ai",
@@ -40882,9 +41106,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "mcp.vox_gsd_new_milestone"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -40896,9 +41118,9 @@
     {
       "id": "cli.plan.plan-phase",
       "kind": "cli",
-      "title": "GSD Plan Phase",
-      "summary": "Generate or load wave-ordered `PLAN.md` and translate into validated orchestrator `PlanNode` DAG tasks.",
-      "op_id": "gsd.plan-phase",
+      "title": "Plan Plan-phase",
+      "summary": "CLI operation `vox plan plan-phase`",
+      "op_id": "plan.plan-phase",
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "ai",
@@ -40932,9 +41154,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "mcp.vox_gsd_plan_phase"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -40946,9 +41166,9 @@
     {
       "id": "cli.plan.progress",
       "kind": "cli",
-      "title": "GSD Progress",
-      "summary": "Compute GSD milestone progress, phase states, requirements completion, and recommended next skill.",
-      "op_id": "gsd.progress",
+      "title": "Plan Progress",
+      "summary": "CLI operation `vox plan progress`",
+      "op_id": "plan.progress",
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "ai",
@@ -40982,9 +41202,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "mcp.vox_gsd_progress"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -41094,9 +41312,9 @@
     {
       "id": "cli.plan.verify-work",
       "kind": "cli",
-      "title": "GSD Verify Work",
-      "summary": "Record verification evidence (`VERIFICATION.md`) and update phase completion in VoxDb.",
-      "op_id": "gsd.verify-work",
+      "title": "Plan Verify-work",
+      "summary": "CLI operation `vox plan verify-work`",
+      "op_id": "plan.verify-work",
       "status": "active",
       "domain": "orchestrator",
       "product_lane": "ai",
@@ -41130,9 +41348,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "mcp.vox_gsd_verify_work"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -58983,11 +59199,11 @@
     {
       "id": "mcp.vox_gsd_complete_milestone",
       "kind": "mcp_tool",
-      "title": "GSD Complete Milestone",
+      "title": "Gsd Complete Milestone",
       "summary": "Archive and complete a verified GSD milestone cleanly across `.planning/` and VoxDb.",
-      "op_id": "gsd.complete-milestone",
+      "op_id": "gsd.complete.milestone",
       "status": null,
-      "domain": "orchestrator",
+      "domain": "platform",
       "product_lane": "ai",
       "side_effect_class": "writes_files",
       "tier": null,
@@ -59014,9 +59230,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "cli.plan.complete-milestone"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -59028,11 +59242,11 @@
     {
       "id": "mcp.vox_gsd_discuss_phase",
       "kind": "mcp_tool",
-      "title": "GSD Discuss Phase",
+      "title": "Gsd Discuss Phase",
       "summary": "Record GSD phase design decisions and implementation context (`CONTEXT.md`).",
-      "op_id": "gsd.discuss-phase",
+      "op_id": "gsd.discuss.phase",
       "status": null,
-      "domain": "orchestrator",
+      "domain": "platform",
       "product_lane": "ai",
       "side_effect_class": "writes_files",
       "tier": null,
@@ -59059,9 +59273,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "cli.plan.discuss-phase"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -59073,11 +59285,11 @@
     {
       "id": "mcp.vox_gsd_execute_phase",
       "kind": "mcp_tool",
-      "title": "GSD Execute Phase",
+      "title": "Gsd Execute Phase",
       "summary": "Prepare and dispatch wave-ordered GSD phase tasks via the native orchestrator DAG scheduler.",
-      "op_id": "gsd.execute-phase",
+      "op_id": "gsd.execute.phase",
       "status": null,
-      "domain": "orchestrator",
+      "domain": "platform",
       "product_lane": "ai",
       "side_effect_class": "writes_files",
       "tier": null,
@@ -59104,9 +59316,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "cli.plan.execute-phase"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -59118,9 +59328,9 @@
     {
       "id": "mcp.vox_gsd_get_document",
       "kind": "mcp_tool",
-      "title": "GSD Get Document",
+      "title": "Gsd Get Document",
       "summary": "Fetch a stored GSD document and its CAS-backed UTF-8 content from VoxDb or `.planning/`.",
-      "op_id": "gsd.get-document",
+      "op_id": "gsd.get.document",
       "status": null,
       "domain": "platform",
       "product_lane": "ai",
@@ -59161,11 +59371,11 @@
     {
       "id": "mcp.vox_gsd_list_documents",
       "kind": "mcp_tool",
-      "title": "GSD List Documents",
+      "title": "Gsd List Documents",
       "summary": "List GSD documents stored under `.planning/` and indexed in VoxDb CAS.",
-      "op_id": "gsd.list-documents",
+      "op_id": "gsd.list.documents",
       "status": null,
-      "domain": "orchestrator",
+      "domain": "platform",
       "product_lane": "ai",
       "side_effect_class": "read_only",
       "tier": null,
@@ -59192,9 +59402,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "cli.plan.docs"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -59206,11 +59414,11 @@
     {
       "id": "mcp.vox_gsd_new_milestone",
       "kind": "mcp_tool",
-      "title": "GSD New Milestone",
+      "title": "Gsd New Milestone",
       "summary": "Initialize a new GSD milestone (`PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`) and sync VoxDb.",
-      "op_id": "gsd.new-milestone",
+      "op_id": "gsd.new.milestone",
       "status": null,
-      "domain": "orchestrator",
+      "domain": "platform",
       "product_lane": "ai",
       "side_effect_class": "writes_files",
       "tier": null,
@@ -59237,9 +59445,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "cli.plan.new-milestone"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -59251,11 +59457,11 @@
     {
       "id": "mcp.vox_gsd_plan_phase",
       "kind": "mcp_tool",
-      "title": "GSD Plan Phase",
+      "title": "Gsd Plan Phase",
       "summary": "Generate or load wave-ordered `PLAN.md` and translate into validated orchestrator `PlanNode` DAG tasks.",
-      "op_id": "gsd.plan-phase",
+      "op_id": "gsd.plan.phase",
       "status": null,
-      "domain": "orchestrator",
+      "domain": "platform",
       "product_lane": "ai",
       "side_effect_class": "writes_files",
       "tier": null,
@@ -59282,9 +59488,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "cli.plan.plan-phase"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -59300,7 +59504,7 @@
       "summary": "Compute GSD milestone progress, phase states, requirements completion, and recommended next skill.",
       "op_id": "gsd.progress",
       "status": null,
-      "domain": "orchestrator",
+      "domain": "platform",
       "product_lane": "ai",
       "side_effect_class": "read_only",
       "tier": null,
@@ -59327,9 +59531,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "cli.plan.progress"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -59384,9 +59586,9 @@
     {
       "id": "mcp.vox_gsd_store_document",
       "kind": "mcp_tool",
-      "title": "GSD Store Document",
+      "title": "Gsd Store Document",
       "summary": "Write a `.planning/` GSD markdown/JSON document and persist its Arca CAS hash in VoxDb.",
-      "op_id": "gsd.store-document",
+      "op_id": "gsd.store.document",
       "status": null,
       "domain": "platform",
       "product_lane": "ai",
@@ -59427,11 +59629,11 @@
     {
       "id": "mcp.vox_gsd_verify_work",
       "kind": "mcp_tool",
-      "title": "GSD Verify Work",
+      "title": "Gsd Verify Work",
       "summary": "Record verification evidence (`VERIFICATION.md`) and update phase completion in VoxDb.",
-      "op_id": "gsd.verify-work",
+      "op_id": "gsd.verify.work",
       "status": null,
-      "domain": "orchestrator",
+      "domain": "platform",
       "product_lane": "ai",
       "side_effect_class": "writes_files",
       "tier": null,
@@ -59458,9 +59660,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "cli.plan.verify-work"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -61212,11 +61412,11 @@
     {
       "id": "mcp.vox_local_model_down",
       "kind": "mcp_tool",
-      "title": "Model Local Down",
+      "title": "Local Model Down",
       "summary": "Stop the supervised local MENS / Ollama inference runtime (`vox model local down`).",
-      "op_id": "model.local.down",
+      "op_id": "local.model.down",
       "status": null,
-      "domain": "ml",
+      "domain": "platform",
       "product_lane": "ai",
       "side_effect_class": "spawns_process",
       "tier": null,
@@ -61224,12 +61424,7 @@
       "mcp": {
         "name": "vox_local_model_down"
       },
-      "gui": {
-        "view_key": "models",
-        "nav_label": "Models",
-        "representation_tier": "live_backend",
-        "catalog_form": false
-      },
+      "gui": null,
       "owner": {
         "crate": "vox-orchestrator-mcp",
         "layer": 3,
@@ -61243,9 +61438,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "cli.model.local.down"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -61257,11 +61450,11 @@
     {
       "id": "mcp.vox_local_model_pull",
       "kind": "mcp_tool",
-      "title": "Model Local Pull",
+      "title": "Local Model Pull",
       "summary": "Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`).",
-      "op_id": "model.local.pull",
+      "op_id": "local.model.pull",
       "status": null,
-      "domain": "ml",
+      "domain": "platform",
       "product_lane": "ai",
       "side_effect_class": "network",
       "tier": null,
@@ -61269,12 +61462,7 @@
       "mcp": {
         "name": "vox_local_model_pull"
       },
-      "gui": {
-        "view_key": "models",
-        "nav_label": "Models",
-        "representation_tier": "live_backend",
-        "catalog_form": false
-      },
+      "gui": null,
       "owner": {
         "crate": "vox-orchestrator-mcp",
         "layer": 3,
@@ -61288,9 +61476,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "cli.model.local.pull"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -61302,11 +61488,11 @@
     {
       "id": "mcp.vox_local_model_status",
       "kind": "mcp_tool",
-      "title": "Model Local Status",
+      "title": "Local Model Status",
       "summary": "Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`).",
-      "op_id": "model.local.status",
+      "op_id": "local.model.status",
       "status": null,
-      "domain": "ml",
+      "domain": "platform",
       "product_lane": "ai",
       "side_effect_class": "read_only",
       "tier": null,
@@ -61314,12 +61500,7 @@
       "mcp": {
         "name": "vox_local_model_status"
       },
-      "gui": {
-        "view_key": "models",
-        "nav_label": "Models",
-        "representation_tier": "live_backend",
-        "catalog_form": false
-      },
+      "gui": null,
       "owner": {
         "crate": "vox-orchestrator-mcp",
         "layer": 3,
@@ -61333,9 +61514,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "cli.model.local.status"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -61347,11 +61526,11 @@
     {
       "id": "mcp.vox_local_model_swap",
       "kind": "mcp_tool",
-      "title": "Model Local Swap",
+      "title": "Local Model Swap",
       "summary": "Drain active turns, unload current model, and swap to target model (`vox model local swap`).",
-      "op_id": "model.local.swap",
+      "op_id": "local.model.swap",
       "status": null,
-      "domain": "ml",
+      "domain": "platform",
       "product_lane": "ai",
       "side_effect_class": "spawns_process",
       "tier": null,
@@ -61359,12 +61538,7 @@
       "mcp": {
         "name": "vox_local_model_swap"
       },
-      "gui": {
-        "view_key": "models",
-        "nav_label": "Models",
-        "representation_tier": "live_backend",
-        "catalog_form": false
-      },
+      "gui": null,
       "owner": {
         "crate": "vox-orchestrator-mcp",
         "layer": 3,
@@ -61378,9 +61552,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "cli.model.local.swap"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -61392,11 +61564,11 @@
     {
       "id": "mcp.vox_local_model_up",
       "kind": "mcp_tool",
-      "title": "Model Local Up",
+      "title": "Local Model Up",
       "summary": "Start or ensure the supervised local MENS inference runtime (`vox model local up`).",
-      "op_id": "model.local.up",
+      "op_id": "local.model.up",
       "status": null,
-      "domain": "ml",
+      "domain": "platform",
       "product_lane": "ai",
       "side_effect_class": "spawns_process",
       "tier": null,
@@ -61404,12 +61576,7 @@
       "mcp": {
         "name": "vox_local_model_up"
       },
-      "gui": {
-        "view_key": "models",
-        "nav_label": "Models",
-        "representation_tier": "live_backend",
-        "catalog_form": false
-      },
+      "gui": null,
       "owner": {
         "crate": "vox-orchestrator-mcp",
         "layer": 3,
@@ -61423,9 +61590,7 @@
         }
       ],
       "skills": [],
-      "equivalents": [
-        "cli.model.local.up"
-      ],
+      "equivalents": [],
       "refs": [],
       "coverage": {
         "kind": null,
@@ -63842,6 +64007,120 @@
       "cli": null,
       "mcp": {
         "name": "vox_pr_review_guide"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_predict_complete",
+      "kind": "mcp_tool",
+      "title": "Predict Complete",
+      "summary": "Return one local-first prediction of a given kind (next prompt, live ghost text or reply chips) for a chat session. Its arguments and results are never stored, and it never sends text to a cloud model unless the user turned prediction cloud fallback on.",
+      "op_id": "predict.complete",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_predict_complete"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_predict_feedback",
+      "kind": "mcp_tool",
+      "title": "Predict Feedback",
+      "summary": "Record that the user accepted or dismissed a shown prediction of a given kind as a count-only telemetry row. It takes only the kind and the outcome, stores no text, and its arguments and results are never stored by any capture path.",
+      "op_id": "predict.feedback",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "ai",
+      "side_effect_class": "writes_files",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_predict_feedback"
+      },
+      "gui": null,
+      "owner": {
+        "crate": "vox-orchestrator-mcp",
+        "layer": 3,
+        "rule": "mcp_dispatch"
+      },
+      "source_path": "crates/vox-orchestrator-mcp/src/dispatch.rs",
+      "docs": [
+        {
+          "path": "docs/src/reference/mcp-tool-registry-contract.md",
+          "origin": "default"
+        }
+      ],
+      "skills": [],
+      "equivalents": [],
+      "refs": [],
+      "coverage": {
+        "kind": null,
+        "basis": "none",
+        "ambiguous": false,
+        "reason": "no `tool:` node (the graph only extracts GUI-wired tools)"
+      }
+    },
+    {
+      "id": "mcp.vox_predict_status",
+      "kind": "mcp_tool",
+      "title": "Predict Status",
+      "summary": "Report the local prediction engine's tier, the measurement behind it, the endpoint source, the recorded sharing verdict and, for each kind, whether it is enabled and why not. With run_benchmark it starts the one background latency benchmark and returns at once. It returns no prediction text and no endpoint address, and its arguments and results are never stored.",
+      "op_id": "predict.status",
+      "status": null,
+      "domain": "platform",
+      "product_lane": "ai",
+      "side_effect_class": "read_only",
+      "tier": null,
+      "cli": null,
+      "mcp": {
+        "name": "vox_predict_status"
       },
       "gui": null,
       "owner": {
@@ -69332,9 +69611,9 @@
     {
       "id": "mcp.vox_validate_diagram",
       "kind": "mcp_tool",
-      "title": "VoxDiagram Validation",
+      "title": "Validate Diagram",
       "summary": "Validate a VoxDiagram (graph or sequence) and return every diagnostic with machine-applicable fixes, the canonical source and stats; optionally convert a Mermaid block or emit SVG or Mermaid. Deterministic, no model calls, writes nothing.",
-      "op_id": "diagram.validate",
+      "op_id": "validate.diagram",
       "status": null,
       "domain": "compiler",
       "product_lane": "ai",
@@ -69344,12 +69623,7 @@
       "mcp": {
         "name": "vox_validate_diagram"
       },
-      "gui": {
-        "view_key": null,
-        "nav_label": null,
-        "representation_tier": "generic_form",
-        "catalog_form": false
-      },
+      "gui": null,
       "owner": {
         "crate": "vox-orchestrator-mcp",
         "layer": 3,
@@ -70798,6 +71072,8 @@
       "equivalents": [],
       "refs": [
         "cli.mens",
+        "cli.mens.attempt.record",
+        "cli.mens.attempt.status",
         "cli.mens.bench-completion",
         "cli.mens.check",
         "cli.mens.cloud-estimate",
@@ -70805,11 +71081,14 @@
         "cli.mens.eval-gate",
         "cli.mens.eval-local",
         "cli.mens.fix",
+        "cli.mens.gate-status",
         "cli.mens.generate",
         "cli.mens.merge-qlora",
         "cli.mens.merge-weights",
         "cli.mens.pipeline",
         "cli.mens.plan",
+        "cli.mens.predict-bench",
+        "cli.mens.predict-eval",
         "cli.mens.probe",
         "cli.mens.review",
         "cli.mens.serve",
@@ -70983,11 +71262,6 @@
         "cli.model.scoreboard",
         "cli.model.shadow",
         "cli.model.show",
-        "mcp.vox_local_model_down",
-        "mcp.vox_local_model_pull",
-        "mcp.vox_local_model_status",
-        "mcp.vox_local_model_swap",
-        "mcp.vox_local_model_up",
         "mcp.vox_models_preference_set"
       ],
       "coverage": {

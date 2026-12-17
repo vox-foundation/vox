@@ -6,64 +6,17 @@
 
 use crate::server_state::ServerState;
 
-fn q(ident: &str) -> String {
-    format!("\"{}\"", ident.replace('"', "\"\""))
-}
-
 /// The tables and files holding any of `needles` (empty when nothing leaked).
 ///
 /// Panics on a table it cannot read: a sweep that skips what it cannot see proves nothing.
 pub async fn sweep(state: &ServerState, needles: &[&str]) -> Vec<String> {
     let mut hits = Vec::new();
     if let Some(db) = state.db.as_ref() {
-        let mut tables = Vec::new();
-        let mut rows = db
-            .connection()
-            .query(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
-                (),
-            )
-            .await
-            .expect("list tables");
-        while let Some(r) = rows.next().await.expect("table row") {
-            tables.push(r.get::<String>(0).expect("table name"));
-        }
-        for table in tables {
-            let mut cols = Vec::new();
-            let mut info = db
-                .connection()
-                .query(format!("PRAGMA table_info({})", q(&table)), ())
+        hits.extend(
+            db.find_tables_containing_any(needles)
                 .await
-                .unwrap_or_else(|e| panic!("table_info {table}: {e}"));
-            while let Some(r) = info.next().await.expect("column row") {
-                cols.push(r.get::<String>(1).expect("column name"));
-            }
-            if cols.is_empty() {
-                continue;
-            }
-            let select = cols
-                .iter()
-                .map(|c| format!("CAST({} AS TEXT)", q(c)))
-                .collect::<Vec<_>>()
-                .join(", ");
-            let mut data = db
-                .connection()
-                .query(format!("SELECT {select} FROM {}", q(&table)), ())
-                .await
-                .unwrap_or_else(|e| panic!("read {table}: {e}"));
-            'table: while let Some(r) = data.next().await.expect("data row") {
-                for (i, col) in cols.iter().enumerate() {
-                    let cell = r
-                        .get::<Option<String>>(i)
-                        .unwrap_or_else(|e| panic!("cell {table}.{col}: {e}"))
-                        .unwrap_or_default();
-                    if needles.iter().any(|n| cell.contains(n)) {
-                        hits.push(format!("table:{table}"));
-                        break 'table;
-                    }
-                }
-            }
-        }
+                .expect("canary DB table sweep"),
+        );
     }
     if let Some(dir) = state
         .dogfood_trace_path_for("x")

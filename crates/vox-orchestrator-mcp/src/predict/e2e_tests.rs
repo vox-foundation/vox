@@ -873,10 +873,11 @@ fn neither_new_tool_parks_for_approval() {
             json!({"kind": "next_prompt", "outcome": "accepted"}),
         ),
     ] {
+        let repo_root = std::env::temp_dir().join("test-repo");
         let plan = crate::floor_gate::plan_gate(
             tool,
             &args,
-            std::path::Path::new("/tmp/test-repo"),
+            &repo_root,
             crate::permission_modes::PermissionMode::Ask,
         );
         assert!(!plan.gated, "{tool} must not park for approval");

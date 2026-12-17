@@ -54,6 +54,20 @@ struct ExtPoint {
     methods: Vec<String>,
 }
 
+fn expected_trait_name_for_module(module: &str) -> String {
+    module
+        .split('_')
+        .filter(|s| !s.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                Some(first) => first.to_ascii_uppercase().to_string() + chars.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect()
+}
+
 /// Parse every extension module and the VoxPlugin accessor set, cross-check parity, and
 /// return the canonical surface.
 fn extract_surface(repo_root: &Path) -> Result<Surface> {
@@ -82,10 +96,16 @@ fn extract_surface(repo_root: &Path) -> Result<Surface> {
             .to_string();
         let src =
             std::fs::read_to_string(path).with_context(|| format!("read {}", path.display()))?;
-        let name = trait_re
-            .captures(&src)
-            .and_then(|c| c.get(1))
-            .map(|m| m.as_str().to_string())
+        let expected_name = expected_trait_name_for_module(&module);
+        let traits: Vec<String> = trait_re
+            .captures_iter(&src)
+            .filter_map(|c| c.get(1).map(|m| m.as_str().to_string()))
+            .collect();
+        let name = traits
+            .iter()
+            .find(|t| **t == expected_name)
+            .cloned()
+            .or_else(|| traits.into_iter().next())
             .ok_or_else(|| anyhow!("{}: no `pub trait` found", path.display()))?;
         let revision: u32 = rev_re
             .captures(&src)

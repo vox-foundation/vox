@@ -57,20 +57,9 @@ pub(crate) fn production_leakage(run_dir: &Path, rows: &mut Vec<GateResult>) {
 /// `policy_rel` must be committed and clean: a policy edited after the fact judges nothing.
 pub(crate) fn policy_commit_from_git(root: &Path, rel: &str) -> Result<PolicyCommit, String> {
     let git = |args: &[&str]| -> Result<String, String> {
-        let out = std::process::Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(args)
-            .output()
-            .map_err(|e| format!("cannot run git for {rel}: {e}"))?;
-        if !out.status.success() {
-            return Err(format!(
-                "git {} failed for {rel}: {}",
-                args[0],
-                String::from_utf8_lossy(&out.stderr).trim()
-            ));
-        }
-        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+        vox_git::read_only(root, args)
+            .map(|stdout| stdout.trim().to_string())
+            .map_err(|e| format!("git {} failed for {rel}: {e}", args[0]))
     };
     let status = git(&["status", "--porcelain", "--", rel])?;
     if status.starts_with("??") {

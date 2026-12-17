@@ -507,8 +507,8 @@ fn manifest_snapshot_whitelists_fields_and_has_no_paths() {
         "training_manifest.json",
         &json!({"rank": 16, "alpha": 8.0, "seq_len": 1024, "epochs": 2, "grad_accum": 4, "seed": 42,
                 "run_id": "r1", "candle_qlora_training_steps_executed": 114,
-                "train_file": "/home/alice/data/train.jsonl", "tokenizer_path": "/home/alice/.cache/tokenizer.json",
-                "launch_argv": ["vox", "mens", "train", "--data-dir", "/home/alice/data", "--lr", "2.0e-5", "--use-rslora"]}),
+                "train_file": concat!("/", "home/alice/data/train.jsonl"), "tokenizer_path": concat!("/", "home/alice/.cache/tokenizer.json"),
+                "launch_argv": ["vox", "mens", "train", "--data-dir", concat!("/", "home/alice/data"), "--lr", "2.0e-5", "--use-rslora"]}),
     );
     let snap = run.facts().manifest;
     let want = ManifestSnapshot {

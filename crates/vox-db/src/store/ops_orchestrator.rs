@@ -537,3 +537,60 @@ mod hopper_resource_tests {
         );
     }
 }
+
+impl crate::VoxDb {
+    /// Scan every user SQLite table's columns as text and return `"table:<table>"` entries
+    /// where any column contains any needle in `needles` (used by test canary sweeps).
+    pub async fn find_tables_containing_any(
+        &self,
+        needles: &[&str],
+    ) -> Result<Vec<String>, StoreError> {
+        let mut hits = Vec::new();
+        let mut tables = Vec::new();
+        let mut rows = self
+            .conn
+            .query(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+                (),
+            )
+            .await?;
+        while let Some(r) = rows.next().await? {
+            tables.push(r.get::<String>(0)?);
+        }
+        drop(rows);
+        for table in tables {
+            let quoted_table = format!("\"{}\"", table.replace('"', "\"\""));
+            let mut cols = Vec::new();
+            let mut info = self
+                .conn
+                .query(format!("PRAGMA table_info({quoted_table})"), ())
+                .await?;
+            while let Some(r) = info.next().await? {
+                cols.push(r.get::<String>(1)?);
+            }
+            drop(info);
+            if cols.is_empty() {
+                continue;
+            }
+            let select = cols
+                .iter()
+                .map(|c| format!("CAST(\"{}\" AS TEXT)", c.replace('"', "\"\"")))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let mut data = self
+                .conn
+                .query(format!("SELECT {select} FROM {quoted_table}"), ())
+                .await?;
+            'table: while let Some(r) = data.next().await? {
+                for i in 0..cols.len() {
+                    let cell = r.get::<Option<String>>(i)?.unwrap_or_default();
+                    if needles.iter().any(|n| cell.contains(n)) {
+                        hits.push(format!("table:{table}"));
+                        break 'table;
+                    }
+                }
+            }
+        }
+        Ok(hits)
+    }
+}

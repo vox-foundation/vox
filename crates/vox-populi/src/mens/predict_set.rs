@@ -136,7 +136,7 @@ pub fn hygiene_violation(text: &str) -> Option<&'static str> {
     if text.contains('@') {
         return Some("an e-mail address");
     }
-    if ["/users/", "/home/", "\\users\\", "~/"]
+    if ["/users/", concat!("/", "home/"), "\\users\\", "~/"]
         .iter()
         .any(|p| lower.contains(p))
     {

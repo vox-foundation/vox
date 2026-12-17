@@ -41,7 +41,7 @@ The **`mens`** module holds Burn/Candle QLoRA training (`--features mens …`).
 | `gamify` | dep:vox-gamify |
 | `hw-probe-live-test` | — |
 | `inference` | mens-candle-qlora |
-| `mens` | dep:anyhow, dep:serde_yaml, dep:chrono, dep:dirs, dep:rand, dep:vox-tensor, dep:vox-corpus, dep:vox-db, dep:vox-bounded-fs, dep:vox-hf-layout, dep:objc2-metal, dep:vox-package, dep:vox-orchestrator-queue, dep:sha3 |
+| `mens` | dep:anyhow, dep:serde_yaml, dep:chrono, dep:dirs, dep:rand, dep:vox-tensor, dep:vox-corpus, dep:vox-db, dep:vox-bounded-fs, dep:vox-hf-layout, dep:objc2-metal, dep:vox-package, dep:vox-orchestrator-queue, dep:sha3, dep:vox-eval |
 | `mens-candle-qlora` | mens, dep:candle-core, dep:candle-nn, dep:safetensors, dep:tokenizers, dep:qlora-rs, dep:reqwest, dep:vox-quantize |
 | `mens-candle-qlora-cuda` | mens-candle-qlora, candle-core/cuda, candle-nn/cuda |
 | `mens-candle-qlora-metal` | mens-candle-qlora, candle-core/metal, candle-nn/metal |

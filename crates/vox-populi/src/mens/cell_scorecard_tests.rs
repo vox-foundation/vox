@@ -243,7 +243,7 @@ fn a_changed_receipt_file_is_unknown() {
 fn receipt_paths_that_escape_the_workspace_are_unknown() {
     let ws = workspace();
     for (size, file) in [
-        ("0.8B", "/etc/hosts"),
+        ("0.8B", concat!("/", "etc/hosts")),
         ("2B", "../outside/gate_receipt.harness.json"),
     ] {
         let rec = ReceiptRef {

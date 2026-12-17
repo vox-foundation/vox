@@ -91,15 +91,17 @@ extension_points:
   - stop_transport
 - name: MlBackend
   module: ml_backend
-  revision: 4
+  revision: 5
   accessor: as_ml_backend
   methods:
   - eval_step
   - load_model
   - merge_adapter
+  - on_token
   - revision
   - run_full_training
   - run_inference
+  - run_inference_streaming
   - save_checkpoint
   - train_step
   - unload_model

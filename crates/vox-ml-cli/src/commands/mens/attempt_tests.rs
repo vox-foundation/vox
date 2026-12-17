@@ -396,7 +396,7 @@ fn free_text_with_a_home_path_is_refused() {
     let ws = Ws::new();
     let run = trained_run(&ws, "a", HASH);
     let unix = ["", "Users", "alice", "run"].join("/");
-    let drive = r"C:\work\run";
+    let drive = concat!("C:", "\\work\\run");
     let mut args = rec(Some(&run));
     args.dry_run = true;
     args.diagnosis = Some(DiagnosisArg::Data);

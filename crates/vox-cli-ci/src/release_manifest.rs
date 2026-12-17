@@ -4,7 +4,6 @@
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use anyhow::{Context, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
@@ -231,21 +230,9 @@ fn read_workspace_version(repo_root: &Path) -> Result<String> {
 }
 
 fn resolve_git_commit(repo_root: &Path) -> Result<String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(repo_root)
-        .args(["rev-parse", "HEAD"])
-        .output()
-        .context("spawn git rev-parse HEAD")?;
-    if !out.status.success() {
-        bail!(
-            "git rev-parse HEAD failed: {}",
-            String::from_utf8_lossy(&out.stderr).trim()
-        );
-    }
-    let sha = String::from_utf8_lossy(&out.stdout)
-        .trim()
-        .to_ascii_lowercase();
+    let stdout = vox_git::read_only(repo_root, &["rev-parse", "HEAD"])
+        .map_err(|e| anyhow!("git rev-parse HEAD failed: {e}"))?;
+    let sha = stdout.trim().to_ascii_lowercase();
     if sha.len() < 7 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
         bail!("invalid git commit SHA from rev-parse: '{sha}'");
     }

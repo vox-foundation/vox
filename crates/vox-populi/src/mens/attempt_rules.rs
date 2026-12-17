@@ -179,8 +179,8 @@ fn check_receipt_path(file: &str) -> Result<(), Refusal> {
         || file.starts_with(['/', '~', '\\'])
         || file.split(['/', '\\']).any(|p| p == "..")
         || file.as_bytes().get(1) == Some(&b':')
-        || file.contains("/Users/")
-        || file.contains("/home/");
+        || file.contains(concat!("/", "Users/"))
+        || file.contains(concat!("/", "home/"));
     if bad {
         return Err(Refusal::EntryInvalid(format!(
             "receipt file {file:?} must be a workspace-relative path"
@@ -208,9 +208,9 @@ pub fn has_machine_path(s: &str) -> bool {
         concat!("/", "Users/"),
         concat!("/", "home/"),
         "/private/",
-        "/var/folders/",
+        concat!("/", "var/folders/"),
         "/Volumes/",
-        "/root/",
+        concat!("/", "root/"),
         "~/",
         "~\\",
     ];

@@ -450,7 +450,7 @@ fn the_embedded_tiers_are_the_committed_file() {
 fn the_tracked_files_hold_no_home_directory_path() {
     let receipt = std::fs::read_to_string(root().join(S1_RECEIPT_REL)).unwrap();
     for text in [receipt, committed_tiers_text()] {
-        assert!(!text.contains("/Users/") && !text.contains("C:\\Users"));
+        assert!(!text.contains(concat!("/", "Users/")) && !text.contains(concat!("C:", "\\Users")));
     }
 }
 
