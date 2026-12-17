@@ -1,6 +1,8 @@
 //! The tier the engine serves comes from a per-host measurement file (664-06, PRED-02): a fast
 //! file reaches the model, an over-budget file and a missing file never do. Every runtime is built
 //! over a temporary directory; nothing here touches the user data directory.
+// The `#[serial]` tests below mutate the process environment (`std::env::set_var` is `unsafe`).
+#![allow(unsafe_code)]
 
 use std::time::Duration;
 

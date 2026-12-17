@@ -748,6 +748,7 @@ impl InferenceEngine {
             .generated_text)
     }
 
+    #[allow(dead_code)]
     fn generate_with_stats(
         &mut self,
         prompt: &str,

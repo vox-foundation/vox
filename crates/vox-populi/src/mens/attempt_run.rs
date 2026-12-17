@@ -298,12 +298,12 @@ pub fn read_run_facts(run_dir: &Path, root: &Path) -> Result<RunFacts, String> {
         }
     }
     let tele_capped = tele.as_ref().and_then(|t| t.capped);
-    if let (Some(tc), Some(sc)) = (tele_capped, summary_capped) {
-        if tc != sc {
-            bad.push(format!(
-                "telemetry train_complete says capped is {tc} but run_summary.json says {sc}"
-            ));
-        }
+    if let (Some(tc), Some(sc)) = (tele_capped, summary_capped)
+        && tc != sc
+    {
+        bad.push(format!(
+            "telemetry train_complete says capped is {tc} but run_summary.json says {sc}"
+        ));
     }
 
     // Without a train record the status is `missing` unless the summary says capped is false
@@ -320,14 +320,14 @@ pub fn read_run_facts(run_dir: &Path, root: &Path) -> Result<RunFacts, String> {
         _ => "missing".into(),
     };
     let record_capped = status == "capped";
-    if record.is_some() && matches!(status.as_str(), "trained" | "capped") {
-        if let Some(sc) = summary_capped {
-            if sc != record_capped {
-                bad.push(format!(
-                    "train-record.json says {status} but run_summary.json says capped is {sc}"
-                ));
-            }
-        }
+    if record.is_some()
+        && matches!(status.as_str(), "trained" | "capped")
+        && let Some(sc) = summary_capped
+        && sc != record_capped
+    {
+        bad.push(format!(
+            "train-record.json says {status} but run_summary.json says capped is {sc}"
+        ));
     }
 
     let (base_pin, size) =
@@ -370,22 +370,21 @@ pub fn read_run_facts(run_dir: &Path, root: &Path) -> Result<RunFacts, String> {
         base_revision: str_of(&card, "base_revision"),
         seed: u64_of(&manifest, "seed").or_else(|| u64_of(&card, "seed")),
     };
-    if let (Some(c), Some(m)) = (snap.lora_rank, u32_of(&manifest, "rank")) {
-        if c != m {
-            bad.push(format!(
-                "adapter card rank {c} differs from manifest rank {m}"
-            ));
-        }
+    if let (Some(c), Some(m)) = (snap.lora_rank, u32_of(&manifest, "rank"))
+        && c != m
+    {
+        bad.push(format!(
+            "adapter card rank {c} differs from manifest rank {m}"
+        ));
     }
     if let (Some(c), Some(m)) = (
         snap.lora_alpha,
         manifest.get("alpha").and_then(Value::as_f64),
-    ) {
-        if (c - m).abs() > f64::EPSILON {
-            bad.push(format!(
-                "adapter card alpha {c} differs from manifest alpha {m}"
-            ));
-        }
+    ) && (c - m).abs() > f64::EPSILON
+    {
+        bad.push(format!(
+            "adapter card alpha {c} differs from manifest alpha {m}"
+        ));
     }
 
     // Strings that end up in a tracked ledger file: anything that is not a plain identifier or

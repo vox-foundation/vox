@@ -237,15 +237,15 @@ fn first_machine_path(v: &serde_json::Value) -> Option<String> {
 /// string anywhere in the entry may carry a machine path.
 fn check_stored_strings(entry: &Entry) -> Result<(), Refusal> {
     let bad = |what: &str, why: &str| Err(Refusal::EntryInvalid(format!("{what} {why}")));
-    if let Some(id) = &entry.run_id {
-        if !is_safe_id(id) {
-            return bad("run_id", "must be 1-64 characters of A-Z a-z 0-9 _ . -");
-        }
+    if let Some(id) = &entry.run_id
+        && !is_safe_id(id)
+    {
+        return bad("run_id", "must be 1-64 characters of A-Z a-z 0-9 _ . -");
     }
-    if let Some(h) = &entry.adapter_sha256 {
-        if !is_hex_digest(h) {
-            return bad("adapter_sha256", "must be a 16-64 digit hex digest");
-        }
+    if let Some(h) = &entry.adapter_sha256
+        && !is_hex_digest(h)
+    {
+        return bad("adapter_sha256", "must be a 16-64 digit hex digest");
     }
     if let Some(m) = &entry.manifest {
         for (name, v) in [

@@ -87,7 +87,7 @@ pub fn cell_scorecard_with(ledger_root: &Path, gate_root: &Path) -> Result<CellS
     spokes.sort();
     let index = load_index(gate_root)?;
     let mut sizes: Vec<String> = index.entries.values().map(|e| e.size.clone()).collect();
-    sizes.sort_by(|a, b| size_key(a).cmp(&size_key(b)));
+    sizes.sort_by_key(|a| size_key(a));
     sizes.dedup();
     if spokes.is_empty() || sizes.is_empty() {
         return Err("no gated spokes or no frozen sizes to build the grid from".into());

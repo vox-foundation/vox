@@ -28,6 +28,7 @@ use crate::audit_route::EffortRouteArgs;
 /// gates to graduate here over time — see AGENTS.md §10.2 ("vox audit" umbrella
 /// SSOT) for the contract.
 #[derive(Subcommand, Debug, Clone)]
+#[allow(clippy::large_enum_variant)]
 pub enum AuditSubcommand {
     /// Architecture layer + LoC budget validation (`vox-arch-check`).
     Arch,

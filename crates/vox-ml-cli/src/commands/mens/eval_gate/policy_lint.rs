@@ -98,6 +98,7 @@ fn lint_relative(policy: &Value) -> Vec<String> {
 
 /// Every problem with `receipt`. Only a receipt that carries a `verdict` is a relative receipt;
 /// it must name the policy commit and that commit must not be later than the receipt.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn lint_receipt(receipt: &Value) -> Vec<String> {
     if receipt.get("verdict").is_none() {
         return Vec::new();

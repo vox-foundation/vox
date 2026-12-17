@@ -219,7 +219,7 @@ export function CellScorecard({ reloadToken }: { reloadToken?: number }) {
         );
       })
       .catch((e: unknown) => {
-        if (alive) setState({ kind: 'error', message: sanitizeErrorForToast(e) });
+        if (alive) setState({ kind: 'error', message: sanitizeErrorForToast(e instanceof Error ? e.message : e) });
       });
     return () => {
       alive = false;

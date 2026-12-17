@@ -642,10 +642,9 @@ pub fn run_training_loop(
                     None => forward::HeadCeMode::EagerTape,
                 };
                 let loss_val_micro = if bin.len() == 1
-                    && last_item.enc.rejected.is_some()
                     && config.orpo_lambda > 0.0
+                    && let Some(rej) = last_item.enc.rejected.as_ref()
                 {
-                    let rej = last_item.enc.rejected.as_ref().expect("checked");
                     let orpo_res = match orpo::forward_orpo_pair(
                         &model,
                         &last_item.enc.ids,

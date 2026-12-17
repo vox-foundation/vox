@@ -317,7 +317,7 @@ pub(crate) mod tests {
             let ctx = ctx.write().expect("context write lock");
             ctx.set(
                 vox_orchestrator::AgentId(0),
-                &format!("chat_history:{sid}"),
+                format!("chat_history:{sid}"),
                 &json,
                 0,
             );

@@ -1306,7 +1306,7 @@ fn mens_run_spokes_not_failed(path: &std::path::Path) -> bool {
     #[cfg(feature = "runtime")]
     {
         let flag = gate_flag(path, workspace_root().as_deref());
-        return flag.spoke.as_deref().is_none_or(|s| s == "ladder") || flag.state == "passed";
+        flag.spoke.as_deref().is_none_or(|s| s == "ladder") || flag.state == "passed"
     }
     #[cfg(not(feature = "runtime"))]
     {
@@ -1332,9 +1332,7 @@ fn classify_mens_run_dir(
 }
 
 fn canonical_ladder_size_label(raw: &str) -> Option<&'static str> {
-    let Some(b) = parse_mens_param_count_b_str(raw) else {
-        return None;
-    };
+    let b = parse_mens_param_count_b_str(raw)?;
     for &known in KNOWN_LADDER_SIZES {
         if let Some(kb) = parse_mens_param_count_b_str(known)
             && (kb - b).abs() < 0.05

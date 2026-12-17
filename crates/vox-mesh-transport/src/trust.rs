@@ -189,14 +189,14 @@ impl MeshTrust {
                 || target_str.as_deref() == Some(&r.endpoint_id)
                 || target_id
                     .as_ref()
-                    .and_then(|id| {
+                    .map(|id| {
                         let bytes = id.as_bytes();
                         let mut hex = String::with_capacity(64);
                         for b in bytes {
                             use std::fmt::Write;
                             let _ = write!(hex, "{:02x}", b);
                         }
-                        Some(hex)
+                        hex
                     })
                     .as_deref()
                     == Some(&r.endpoint_id);
@@ -210,10 +210,10 @@ impl MeshTrust {
             }
         });
 
-        if let Some(id) = target_id {
-            if !removed_ids.contains(&id) {
-                removed_ids.push(id);
-            }
+        if let Some(id) = target_id
+            && !removed_ids.contains(&id)
+        {
+            removed_ids.push(id);
         }
 
         if rows.len() != initial_len {
@@ -380,10 +380,10 @@ pub fn parse_peer_endpoint_id(s: &str) -> Option<EndpointId> {
     if let Ok(id) = EndpointId::from_str(s) {
         return Some(id);
     }
-    if let Some(bytes) = decode_hex_32(s) {
-        if let Ok(id) = EndpointId::from_bytes(&bytes) {
-            return Some(id);
-        }
+    if let Some(bytes) = decode_hex_32(s)
+        && let Ok(id) = EndpointId::from_bytes(&bytes)
+    {
+        return Some(id);
     }
     None
 }

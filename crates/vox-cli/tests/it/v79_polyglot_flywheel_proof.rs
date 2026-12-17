@@ -253,6 +253,7 @@ async fn v79_end_to_end_polyglot_onboarding_and_self_heal_proof() {
             mechanical_input: mech,
             has_mechanical_anchors: true,
             llm_config: None,
+            ..Default::default()
         },
     )
     .await

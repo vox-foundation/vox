@@ -345,15 +345,15 @@ async fn handle(conn: Connection, peer: EndpointId, exec: Arc<dyn JobExecutor>) 
                             timeout(PROTOCOL_IO_TIMEOUT, protocol::write_frame(&mut send, &frame)).await??;
                         }
                         None => {
-                            if !exec_done {
-                                if let Err(e) = (&mut exec_fut).await {
-                                    timeout(
-                                        PROTOCOL_IO_TIMEOUT,
-                                        protocol::write_frame(&mut send, &JobResponse::Failed(e.to_string())),
-                                    )
-                                    .await??;
-                                    wrote_any = true;
-                                }
+                            if !exec_done
+                                && let Err(e) = (&mut exec_fut).await
+                            {
+                                timeout(
+                                    PROTOCOL_IO_TIMEOUT,
+                                    protocol::write_frame(&mut send, &JobResponse::Failed(e.to_string())),
+                                )
+                                .await??;
+                                wrote_any = true;
                             }
                             break;
                         }

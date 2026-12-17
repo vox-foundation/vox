@@ -1022,7 +1022,7 @@ async fn execute_openwiki_heal_mcp_action(
                     .ok_or_else(|| format!("Heal proposal `{id}` not found"))?;
                 vox_search::kb_staleness::demote_docs_batch(
                     target_root,
-                    &[row.doc_path.clone()],
+                    std::slice::from_ref(&row.doc_path),
                     superseded_by,
                 )
                 .map_err(|e| format!("demote_docs_batch failed: {e}"))?;

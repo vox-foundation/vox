@@ -395,12 +395,12 @@ pub fn record_output(args: &RecordArgs, root: &Path) -> Result<Outcome> {
                     "recorded as attempt seq {} of {spoke} {size}",
                     e.seq
                 ));
-                if let (true, Some((dir, pre))) = (args.write_preflight, &run) {
-                    if let Err(why) = merge_post_run(dir, pre) {
-                        head.push(format!(
-                            "entry recorded, but training-preflight.json was not updated: {why}"
-                        ));
-                    }
+                if let (true, Some((dir, pre))) = (args.write_preflight, &run)
+                    && let Err(why) = merge_post_run(dir, pre)
+                {
+                    head.push(format!(
+                        "entry recorded, but training-preflight.json was not updated: {why}"
+                    ));
                 }
                 true
             }

@@ -84,17 +84,17 @@ pub fn sibling_scales(root: &Path, spoke: &str, exclude_size: &str) -> Vec<Sibli
 
 fn truncation(facts: &RunFacts, flags: &mut BTreeSet<&'static str>) -> (Value, bool) {
     let s = &facts.stats;
-    if let (Some(t), Some(p), Some(n)) = (s.truncated_rows, s.prompt_trimmed_rows, s.rows_encoded) {
-        if n > 0 {
-            let rate = t as f64 / n as f64;
-            if rate > TRUNCATION_CLEAN_MAX_RATE {
-                flags.insert("truncation_high");
-            }
-            let note = "counts cover the recording process only and a row counts once per epoch visited; a resumed run under-counts";
-            let known = json!({"state": "known", "truncated_rows": t, "prompt_trimmed_rows": p,
-                               "rows_encoded": n, "truncated_rate": rate, "note": note});
-            return (known, rate <= TRUNCATION_CLEAN_MAX_RATE);
+    if let (Some(t), Some(p), Some(n)) = (s.truncated_rows, s.prompt_trimmed_rows, s.rows_encoded)
+        && n > 0
+    {
+        let rate = t as f64 / n as f64;
+        if rate > TRUNCATION_CLEAN_MAX_RATE {
+            flags.insert("truncation_high");
         }
+        let note = "counts cover the recording process only and a row counts once per epoch visited; a resumed run under-counts";
+        let known = json!({"state": "known", "truncated_rows": t, "prompt_trimmed_rows": p,
+                           "rows_encoded": n, "truncated_rate": rate, "note": note});
+        return (known, rate <= TRUNCATION_CLEAN_MAX_RATE);
     }
     flags.insert("truncation_unknown");
     let reason = match s.schema.as_deref() {

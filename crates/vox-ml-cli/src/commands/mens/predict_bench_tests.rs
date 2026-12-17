@@ -270,6 +270,7 @@ async fn the_measurement_client_ignores_a_proxy_in_the_environment() {
     let (engine, engine_hits) = counting_server("engine").await;
     // SAFETY: this test is the only one that sets the proxy variables, and a client built after
     // the call reads them; nextest runs each test in its own process.
+    #[allow(unsafe_code)]
     unsafe {
         std::env::set_var("HTTP_PROXY", &proxy);
         std::env::set_var("http_proxy", &proxy);
