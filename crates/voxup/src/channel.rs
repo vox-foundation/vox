@@ -131,10 +131,30 @@ pub(crate) struct GhRelease {
     published_at: Option<String>,
 }
 
+/// Return `true` when `s` is a safe single path segment (no separators, drive
+/// prefixes, empty strings, `.` / `..`, or traversal sequences).
+pub(crate) fn is_safe_single_segment(s: &str, allow_plus: bool) -> bool {
+    !s.is_empty()
+        && s != "."
+        && s != ".."
+        && !s.contains("..")
+        && s.bytes().all(|b| {
+            b.is_ascii_alphanumeric()
+                || matches!(b, b'.' | b'_' | b'-')
+                || (allow_plus && b == b'+')
+        })
+}
+
 fn into_release_info(rel: GhRelease) -> Result<ReleaseInfo> {
     let version = rel.tag_name.trim_start_matches('v').to_string();
     if version.is_empty() {
         bail!("release tag {:?} has no version after 'v'", rel.tag_name);
+    }
+    if !is_safe_single_segment(&version, true) {
+        bail!(
+            "refusing unsafe release version {version:?} derived from tag {:?}",
+            rel.tag_name
+        );
     }
     Ok(ReleaseInfo {
         tag: rel.tag_name,
@@ -411,5 +431,38 @@ mod tests {
                 .name,
             "mens-candle-metal-v0.99.0-macos-aarch64.zip"
         );
+    }
+
+    #[test]
+    fn into_release_info_rejects_unsafe_tag_names() {
+        for bad in [
+            "v../evil",
+            "v.",
+            "v..",
+            "v0.7.0/../../etc",
+            "v0.7.0\\evil",
+            "vC:foo",
+            "v",
+        ] {
+            let rel = gh_release(bad, false, false, Some("2026-12-16T00:00:00Z"));
+            assert!(
+                into_release_info(rel).is_err(),
+                "expected unsafe tag {bad:?} to be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn into_release_info_accepts_valid_semver_and_nightly_tags() {
+        for (tag, expected_version) in [
+            ("v0.7.0", "0.7.0"),
+            ("v0.7.0-rc.5", "0.7.0-rc.5"),
+            ("v0.7.0+build.1", "0.7.0+build.1"),
+            ("nightly-20261216", "nightly-20261216"),
+        ] {
+            let rel = gh_release(tag, false, false, Some("2026-12-16T00:00:00Z"));
+            let info = into_release_info(rel).expect("valid tag must parse");
+            assert_eq!(info.version, expected_version);
+        }
     }
 }

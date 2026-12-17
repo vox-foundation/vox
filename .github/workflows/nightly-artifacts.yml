@@ -178,6 +178,8 @@ jobs:
           path: |
             dist/vox-${{ needs.compute-ref.outputs.nightly_ref }}-${{ matrix.target }}.*
             dist/vox-ml-cli-${{ needs.compute-ref.outputs.nightly_ref }}-${{ matrix.target }}.*
+            dist/vox-langtool-${{ needs.compute-ref.outputs.nightly_ref }}-${{ matrix.target }}.*
+            dist/vox-lsp-${{ needs.compute-ref.outputs.nightly_ref }}-${{ matrix.target }}.*
             dist/voxup-${{ needs.compute-ref.outputs.nightly_ref }}-${{ matrix.target }}.*
           if-no-files-found: error
           retention-days: 7
@@ -474,7 +476,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          releases_json=$(gh api --paginate "repos/${GH_REPO}/releases?per_page=100" --slurp 'flatten' 2>/dev/null || echo '[]')
+          if ! releases_json=$(gh api --paginate "repos/${GH_REPO}/releases?per_page=100" --slurp --jq 'flatten'); then
+            echo "::error::Failed to query GitHub releases for ${GH_REPO} via gh api" >&2
+            exit 1
+          fi
           if [[ -z "$releases_json" || "$releases_json" == "null" ]]; then
             echo "No releases returned from GitHub API; nothing to prune."
             exit 0

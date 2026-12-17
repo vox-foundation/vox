@@ -183,26 +183,43 @@ jobs:
             tar -xzf "$f"
             ver_out="$(./vox --version)"
             echo "$ver_out"
-            if [[ "${{ matrix.target }}" == *linux* && "$ver_out" == *"+build.dev"* ]]; then
-              echo "::error::Linux binary reported +build.dev ($ver_out)"
+            if [[ "$ver_out" == *"+build.dev"* ]]; then
+              echo "::error::${{ matrix.target }} vox reported +build.dev ($ver_out)"
               exit 1
             fi
           done
           for f in vox-ml-cli-*.tar.gz; do
             rm -f vox-ml-cli
             tar -xzf "$f"
+            ver_out="$(./vox-ml-cli --version)"
+            echo "$ver_out"
+            if [[ "$ver_out" == *"+build.dev"* ]]; then
+              echo "::error::${{ matrix.target }} vox-ml-cli reported +build.dev ($ver_out)"
+              exit 1
+            fi
             ./vox-ml-cli --help >/dev/null
             ./vox-ml-cli oratio serve --help >/dev/null
           done
           for f in vox-langtool-*.tar.gz; do
             rm -f vox-langtool
             tar -xzf "$f"
+            ver_out="$(./vox-langtool --version)"
+            echo "$ver_out"
+            if [[ "$ver_out" == *"+build.dev"* ]]; then
+              echo "::error::${{ matrix.target }} vox-langtool reported +build.dev ($ver_out)"
+              exit 1
+            fi
             ./vox-langtool --help >/dev/null
           done
           for f in vox-lsp-*.tar.gz; do
             rm -f vox-lsp
             tar -xzf "$f"
-            ./vox-lsp --version
+            ver_out="$(./vox-lsp --version)"
+            echo "$ver_out"
+            if [[ "$ver_out" == *"+build.dev"* ]]; then
+              echo "::error::${{ matrix.target }} vox-lsp reported +build.dev ($ver_out)"
+              exit 1
+            fi
             ./vox-lsp --help >/dev/null
           done
 
@@ -214,26 +231,50 @@ jobs:
           Get-ChildItem -Filter 'vox-${{ env.RELEASE_TAG }}-*.zip' | ForEach-Object {
             if (Test-Path _smoke) { Remove-Item -Recurse -Force _smoke }
             Expand-Archive -Path $_.FullName -DestinationPath _smoke -Force
-            & ".\_smoke\vox.exe" --version
+            $verOut = (& ".\_smoke\vox.exe" --version | Out-String).Trim()
+            if ($LASTEXITCODE -ne 0) { throw "vox.exe --version failed with exit code $LASTEXITCODE" }
+            Write-Host $verOut
+            if ($verOut -like '*+build.dev*') {
+              throw "${{ matrix.target }} vox.exe reported +build.dev ($verOut)"
+            }
           }
           Get-ChildItem -Filter 'vox-ml-cli-*.zip' | ForEach-Object {
             if (Test-Path _smoke_mens) { Remove-Item -Recurse -Force _smoke_mens }
             Expand-Archive -Path $_.FullName -DestinationPath _smoke_mens -Force
+            $verOut = (& ".\_smoke_mens\vox-ml-cli.exe" --version | Out-String).Trim()
+            if ($LASTEXITCODE -ne 0) { throw "vox-ml-cli.exe --version failed with exit code $LASTEXITCODE" }
+            Write-Host $verOut
+            if ($verOut -like '*+build.dev*') {
+              throw "${{ matrix.target }} vox-ml-cli.exe reported +build.dev ($verOut)"
+            }
             & ".\_smoke_mens\vox-ml-cli.exe" --help | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "vox-ml-cli.exe --help failed with exit code $LASTEXITCODE" }
             & ".\_smoke_mens\vox-ml-cli.exe" oratio serve --help | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "vox-ml-cli lacks the oratio feature" }
           }
           Get-ChildItem -Filter 'vox-langtool-*.zip' | ForEach-Object {
             if (Test-Path _smoke_langtool) { Remove-Item -Recurse -Force _smoke_langtool }
             Expand-Archive -Path $_.FullName -DestinationPath _smoke_langtool -Force
+            $verOut = (& ".\_smoke_langtool\vox-langtool.exe" --version | Out-String).Trim()
+            if ($LASTEXITCODE -ne 0) { throw "vox-langtool.exe --version failed with exit code $LASTEXITCODE" }
+            Write-Host $verOut
+            if ($verOut -like '*+build.dev*') {
+              throw "${{ matrix.target }} vox-langtool.exe reported +build.dev ($verOut)"
+            }
             & ".\_smoke_langtool\vox-langtool.exe" --help | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "vox-langtool.exe --help failed with exit code $LASTEXITCODE" }
           }
           Get-ChildItem -Filter 'vox-lsp-*.zip' | ForEach-Object {
             if (Test-Path _smoke_lsp) { Remove-Item -Recurse -Force _smoke_lsp }
             Expand-Archive -Path $_.FullName -DestinationPath _smoke_lsp -Force
-            # vox-lsp takes no CLI args and serves JSON-RPC over stdio until EOF;
-            # cmd's `< NUL` gives it immediate EOF so it exits, which is the smoke check.
-            cmd /c "_smoke_lsp\vox-lsp.exe < NUL"
+            $verOut = (& ".\_smoke_lsp\vox-lsp.exe" --version | Out-String).Trim()
+            if ($LASTEXITCODE -ne 0) { throw "vox-lsp.exe --version failed with exit code $LASTEXITCODE" }
+            Write-Host $verOut
+            if ($verOut -like '*+build.dev*') {
+              throw "${{ matrix.target }} vox-lsp.exe reported +build.dev ($verOut)"
+            }
+            & ".\_smoke_lsp\vox-lsp.exe" --help | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "vox-lsp.exe --help failed with exit code $LASTEXITCODE" }
           }
 
       - name: Smoke test voxup (Unix)
@@ -246,7 +287,12 @@ jobs:
           for f in voxup-${{ env.RELEASE_TAG }}-*.tar.gz; do
             rm -f voxup
             tar -xzf "$f"
-            ./voxup --version
+            ver_out="$(./voxup --version)"
+            echo "$ver_out"
+            if [[ "$ver_out" == *"+build.dev"* ]]; then
+              echo "::error::${{ matrix.target }} voxup reported +build.dev ($ver_out)"
+              exit 1
+            fi
             ./voxup --help > /dev/null
           done
 
@@ -258,8 +304,14 @@ jobs:
           Get-ChildItem -Filter 'voxup-${{ env.RELEASE_TAG }}-*.zip' | ForEach-Object {
             if (Test-Path _smoke_voxup) { Remove-Item -Recurse -Force _smoke_voxup }
             Expand-Archive -Path $_.FullName -DestinationPath _smoke_voxup -Force
-            & ".\_smoke_voxup\voxup.exe" --version
+            $verOut = (& ".\_smoke_voxup\voxup.exe" --version | Out-String).Trim()
+            if ($LASTEXITCODE -ne 0) { throw "voxup.exe --version failed with exit code $LASTEXITCODE" }
+            Write-Host $verOut
+            if ($verOut -like '*+build.dev*') {
+              throw "${{ matrix.target }} voxup.exe reported +build.dev ($verOut)"
+            }
             & ".\_smoke_voxup\voxup.exe" --help | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "voxup.exe --help failed with exit code $LASTEXITCODE" }
           }
 
       - name: Require glibc <= 2.35 (Linux)

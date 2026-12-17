@@ -172,7 +172,7 @@ impl ModelRegistry {
         let safety_cap = vox_config::load_model_routing_config()
             .safety
             .max_cost_usd_per_request;
-        let privacy_local_only = crate::route_policy::inference_privacy_local_only_from_env();
+        let privacy_mode = crate::route_policy::inference_privacy_mode();
         let scoreboard = self.scoreboard_snapshot();
         let mut excluded: Vec<(String, Exclusion)> = Vec::new();
         let mut candidates: Vec<&ModelSpec> = Vec::new();
@@ -195,7 +195,7 @@ impl ModelRegistry {
                 Some(Exclusion::OverTaskBudget)
             } else if !crate::route_policy::route_policy_allows_model(m) {
                 Some(Exclusion::RoutePolicy)
-            } else if !crate::route_policy::privacy_allows_model_for_mode(m, privacy_local_only) {
+            } else if !crate::route_policy::privacy_allows_model(m, privacy_mode) {
                 Some(Exclusion::PrivacyLocalOnly)
             } else if enforce_strength && !Self::matches_strength(m, strength) {
                 Some(Exclusion::StrengthMismatch)

@@ -17,6 +17,7 @@ export interface GhostTextOverlayProps {
   testId?: string;
   className?: string;
   overlayClassName?: string;
+  overlayRef?: React.Ref<HTMLDivElement>;
   style?: React.CSSProperties;
 }
 
@@ -29,6 +30,7 @@ export function GhostTextOverlay({
   testId = 'ghost',
   className = 'text-text-muted opacity-60',
   overlayClassName = 'pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words',
+  overlayRef,
   style,
 }: GhostTextOverlayProps) {
   const active = visible && ghost.length > 0;
@@ -45,7 +47,7 @@ export function GhostTextOverlay({
   if (!active) return null;
 
   return (
-    <div aria-hidden="true" style={style} className={overlayClassName}>
+    <div ref={overlayRef} aria-hidden="true" style={style} className={overlayClassName}>
       <span className="invisible">{prefix}</span>
       <span data-testid={testId} className={className}>
         {ghost}

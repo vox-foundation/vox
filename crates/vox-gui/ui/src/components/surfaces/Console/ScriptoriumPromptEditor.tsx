@@ -166,6 +166,7 @@ export function ScriptoriumPromptEditor({
 
   const hasMenuSuggestion = suggestions.some((s) => s.badge !== 'HIST');
   const popoverOpen = !historyPopoverOpen && !dismissed && suggestions.length > 0 && (forceOpen || (value.trim().length > 0 && hasMenuSuggestion));
+  const visibleGhost = !dismissed && !historyPopoverOpen ? ghostSuffix : '';
   const intent = useMemo(() => classifyPromptIntent(value, effectiveMode), [value, effectiveMode]);
   const tokens = useMemo(() => tokenizePromptBuffer(value), [value]);
 
@@ -216,7 +217,7 @@ export function ScriptoriumPromptEditor({
       e.preventDefault(); setForceOpen(true); setDismissed(false); return;
     }
     if (e.key === 'Escape') {
-      if (popoverOpen) { e.preventDefault(); e.stopPropagation(); setDismissed(true); setForceOpen(false); }
+      if (popoverOpen || (visibleGhost && cursorOffset === value.length)) { e.preventDefault(); e.stopPropagation(); setDismissed(true); setForceOpen(false); }
       else if (pastedLineCount > 0) { e.preventDefault(); setValue(''); setCursorOffset(0); setPastedLineCount(0); }
       return;
     }
@@ -250,7 +251,7 @@ export function ScriptoriumPromptEditor({
     if (
       isGhostAcceptKey({
         key: e.key,
-        ghost: ghostSuffix,
+        ghost: visibleGhost,
         value,
         selectionStart: selStart,
         selectionEnd: selEnd,
@@ -387,7 +388,7 @@ export function ScriptoriumPromptEditor({
           >
             {tokens.map((tok, idx) => <span key={idx} className={PROMPT_TOKEN_CLASSES[tok.kind]}>{tok.text}</span>)}
             <GhostTextOverlay
-              ghost={ghostSuffix}
+              ghost={visibleGhost}
               visible={cursorOffset === value.length}
               mode="inline"
               keepMounted

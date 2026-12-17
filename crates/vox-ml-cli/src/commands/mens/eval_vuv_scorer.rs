@@ -52,8 +52,8 @@ pub(crate) fn resolve_dataset_path(rel: &str) -> Result<PathBuf> {
 
 /// The `suite` a VUV items file reports under: `vuv_v2_bench` only for the bench
 /// itself, `vuv_v2_heldout` for the held-out generalization set, so a report on
-/// another file never claims or overwrites the bench's suite id.
-pub(crate) fn vuv_suite_id(items_path: &Path) -> String {
+/// another file never claims or overwrites the active suite's id.
+pub(crate) fn vuv_suite_id(items_path: &Path, suite_name: &str) -> String {
     if items_path.ends_with(VUV_BENCH_ITEMS) {
         return "vuv_v2_bench".to_string();
     }
@@ -64,24 +64,27 @@ pub(crate) fn vuv_suite_id(items_path: &Path) -> String {
         p.map_or_else(String::new, |s| s.to_string_lossy().into_owned())
     };
     format!(
-        "vuv_v2_bench@{}/{}",
+        "{suite_name}@{}/{}",
         part(items_path.parent().and_then(Path::file_name)),
         part(items_path.file_stem())
     )
 }
 
-/// The `--vuv-items` file, or `None` for the bench itself (named or defaulted), so
+/// The `--vuv-items` file, or `None` when omitted or matching `default_rel`, so
 /// only a different file changes the run's report path and checkpoint identity.
-pub(crate) fn resolve_vuv_items(items: Option<&Path>) -> Result<Option<PathBuf>> {
+pub(crate) fn resolve_vuv_items(
+    items: Option<&Path>,
+    default_rel: &str,
+) -> Result<Option<PathBuf>> {
     let Some(items) = items else {
         return Ok(None);
     };
     let path = resolve_dataset_path(&items.to_string_lossy())?;
-    let is_bench = resolve_dataset_path(VUV_BENCH_ITEMS)
+    let is_default = resolve_dataset_path(default_rel)
         .ok()
-        .and_then(|bench| Some(bench.canonicalize().ok()? == path.canonicalize().ok()?))
+        .and_then(|def| Some(def.canonicalize().ok()? == path.canonicalize().ok()?))
         .unwrap_or(false);
-    Ok((!is_bench).then_some(path))
+    Ok((!is_default).then_some(path))
 }
 
 /// Load a VUV items file. The frozen bench's rows are byte-pinned to their builder
@@ -415,6 +418,33 @@ pub fn run_vuv_v2_bench_with_infer(
     limit: Option<usize>,
     infer: &mut dyn FnMut(&str) -> Result<String>,
 ) -> Result<vox_eval::suite_report::SuiteReport> {
+    run_vuv_v2_suite_with_infer(
+        "vuv_v2_bench",
+        items_path,
+        subject,
+        max_tokens,
+        seed,
+        no_prefix_cache,
+        limit,
+        infer,
+    )
+}
+
+/// Evaluate a VUV suite (`suite_name`, e.g. `"vuv_v2_bench"` or `"vuv_v2_heldout"`):
+/// the answer must pass `verify_vox_admission` and contain what its question names without
+/// retaining forbidden constructs.
+#[allow(clippy::too_many_arguments)]
+#[cfg_attr(not(feature = "gpu"), allow(dead_code))]
+pub(crate) fn run_vuv_v2_suite_with_infer(
+    suite_name: &str,
+    items_path: &Path,
+    subject: &str,
+    max_tokens: usize,
+    seed: u64,
+    no_prefix_cache: bool,
+    limit: Option<usize>,
+    infer: &mut dyn FnMut(&str) -> Result<String>,
+) -> Result<vox_eval::suite_report::SuiteReport> {
     let mut bench_items = load_vuv_items(items_path)?;
     let has_forbidden = bench_items.iter().any(|i| !i.forbidden.is_empty());
     if let Some(n) = limit {
@@ -468,7 +498,7 @@ pub fn run_vuv_v2_bench_with_infer(
     inputs.insert("scorer".to_string(), scorer.to_string());
     inputs.insert("prompt".to_string(), "training-chatml".to_string());
     Ok(vox_eval::suite_report::SuiteReport::from_episode_scores(
-        vuv_suite_id(items_path),
+        vuv_suite_id(items_path, suite_name),
         subject,
         suite_items,
         json!({
@@ -606,16 +636,32 @@ mod tests {
     #[test]
     fn vuv_suite_id_names_the_items_file() {
         let root = repo_root();
-        assert_eq!(vuv_suite_id(&root.join(VUV_BENCH_ITEMS)), "vuv_v2_bench");
         assert_eq!(
-            vuv_suite_id(&root.join(VUV_HELDOUT_ITEMS)),
+            vuv_suite_id(&root.join(VUV_BENCH_ITEMS), "vuv_v2_bench"),
+            "vuv_v2_bench"
+        );
+        assert_eq!(
+            vuv_suite_id(&root.join(VUV_BENCH_ITEMS), "vuv_v2_heldout"),
+            "vuv_v2_bench"
+        );
+        assert_eq!(
+            vuv_suite_id(&root.join(VUV_HELDOUT_ITEMS), "vuv_v2_bench"),
             "vuv_v2_heldout"
         );
         assert_eq!(
-            vuv_suite_id(Path::new("/tmp/x/my_items.v1.jsonl")),
+            vuv_suite_id(&root.join(VUV_HELDOUT_ITEMS), "vuv_v2_heldout"),
+            "vuv_v2_heldout"
+        );
+        assert_eq!(
+            vuv_suite_id(Path::new("/tmp/x/my_items.v1.jsonl"), "vuv_v2_bench"),
             "vuv_v2_bench@x/my_items.v1"
         );
-        let report = run_vuv_v2_bench_with_infer(
+        assert_eq!(
+            vuv_suite_id(Path::new("custom/x/my_items.v1.jsonl"), "vuv_v2_heldout"),
+            "vuv_v2_heldout@x/my_items.v1"
+        );
+        let report = run_vuv_v2_suite_with_infer(
+            "vuv_v2_heldout",
             &root.join(VUV_HELDOUT_ITEMS),
             "x",
             8,
@@ -626,6 +672,23 @@ mod tests {
         )
         .unwrap();
         assert_eq!(report.suite, "vuv_v2_heldout");
+
+        let dir = tempfile::tempdir().unwrap();
+        let custom = dir.path().join("slice").join("items.v1.jsonl");
+        std::fs::create_dir_all(custom.parent().unwrap()).unwrap();
+        std::fs::copy(root.join(VUV_HELDOUT_ITEMS), &custom).unwrap();
+        let custom_report = run_vuv_v2_suite_with_infer(
+            "vuv_v2_heldout",
+            &custom,
+            "x",
+            8,
+            42,
+            false,
+            Some(1),
+            &mut |_| Ok(String::new()),
+        )
+        .unwrap();
+        assert_eq!(custom_report.suite, "vuv_v2_heldout@slice/items.v1");
     }
 
     #[test]

@@ -250,6 +250,31 @@ mod semcov_wave1b_tests {
     }
 
     #[test]
+    #[serial_test::file_serial]
+    fn mesh_only_test_override_rejects_cloud_allows_loopback_and_populi_mesh() {
+        let cloud_or = priv_spec("cloud-or", ProviderType::OpenRouter);
+        let cloud_anth = priv_spec("cloud-anth", ProviderType::Anthropic);
+        let ollama = priv_spec("ollama-local", ProviderType::Ollama);
+        let vox_local = priv_spec("vox-local", ProviderType::VoxLocal);
+        let omlx_local = priv_spec("omlx-local", ProviderType::OmlxLocal);
+        let mesh = priv_spec("mesh-node", ProviderType::PopuliMesh);
+
+        set_test_privacy_override(Some("mesh_only"));
+        let mode = inference_privacy_mode();
+        assert_eq!(mode, InferencePrivacyMode::MeshOnly);
+        assert!(!inference_privacy_local_only_from_env());
+
+        assert!(privacy_allows_model(&ollama, mode));
+        assert!(privacy_allows_model(&vox_local, mode));
+        assert!(privacy_allows_model(&omlx_local, mode));
+        assert!(privacy_allows_model(&mesh, mode));
+        assert!(!privacy_allows_model(&cloud_or, mode));
+        assert!(!privacy_allows_model(&cloud_anth, mode));
+
+        set_test_privacy_override(None);
+    }
+
+    #[test]
     fn exclusion_reason_without_runtime_enforces_all_four_vox_route_env_overrides() {
         let lookup = |pairs: &[(&str, &str)]| {
             let map: std::collections::HashMap<String, String> = pairs

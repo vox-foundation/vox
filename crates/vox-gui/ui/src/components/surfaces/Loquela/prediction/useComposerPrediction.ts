@@ -276,8 +276,10 @@ export function useComposerPrediction({
 
   useEffect(() => {
     if (modelChips.length > 0) {
-      activeShownRef.current.reply_chips = true;
-      setShownCounts((prev) => ({ ...prev, reply_chips: prev.reply_chips + 1 }));
+      if (!activeShownRef.current.reply_chips) {
+        activeShownRef.current.reply_chips = true;
+        setShownCounts((prev) => ({ ...prev, reply_chips: prev.reply_chips + 1 }));
+      }
     } else {
       activeShownRef.current.reply_chips = false;
     }
@@ -285,8 +287,10 @@ export function useComposerPrediction({
 
   useEffect(() => {
     if (nextPrompt) {
-      activeShownRef.current.next_prompt = true;
-      setShownCounts((prev) => ({ ...prev, next_prompt: prev.next_prompt + 1 }));
+      if (!activeShownRef.current.next_prompt) {
+        activeShownRef.current.next_prompt = true;
+        setShownCounts((prev) => ({ ...prev, next_prompt: prev.next_prompt + 1 }));
+      }
     } else {
       activeShownRef.current.next_prompt = false;
     }
@@ -294,8 +298,10 @@ export function useComposerPrediction({
 
   useEffect(() => {
     if (liveGhost) {
-      activeShownRef.current.live_ghost = true;
-      setShownCounts((prev) => ({ ...prev, live_ghost: prev.live_ghost + 1 }));
+      if (!activeShownRef.current.live_ghost) {
+        activeShownRef.current.live_ghost = true;
+        setShownCounts((prev) => ({ ...prev, live_ghost: prev.live_ghost + 1 }));
+      }
     } else {
       activeShownRef.current.live_ghost = false;
     }

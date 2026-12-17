@@ -199,4 +199,33 @@ describe('ScriptoriumPromptEditor', () => {
     fireEvent.keyDown(textarea, { key: 'Tab' });
     expect(textarea.value).toBe('/clear ');
   });
+
+  it('dismisses ghost visually on Escape and blocks Tab/ArrowRight accept until next edit', async () => {
+    render(<ScriptoriumPromptEditor onSubmit={vi.fn()} />);
+    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
+
+    fireEvent.change(textarea, {
+      target: { value: '/cl', selectionStart: 3, selectionEnd: 3 },
+    });
+    textarea.setSelectionRange(3, 3);
+    await waitFor(() => expect(screen.getByTestId('ghost').textContent).toBe('ear '));
+
+    // Escape dismisses both popover and inline ghost, and blocks Tab / ArrowRight acceptance
+    fireEvent.keyDown(textarea, { key: 'Escape' });
+    expect(screen.getByTestId('ghost').textContent).toBe('');
+
+    fireEvent.keyDown(textarea, { key: 'Tab' });
+    expect(textarea.value).toBe('/cl');
+    fireEvent.keyDown(textarea, { key: 'ArrowRight' });
+    expect(textarea.value).toBe('/cl');
+
+    // Next edit clears dismissed state and allows Tab to accept again
+    fireEvent.change(textarea, {
+      target: { value: '/cle', selectionStart: 4, selectionEnd: 4 },
+    });
+    textarea.setSelectionRange(4, 4);
+    await waitFor(() => expect(screen.getByTestId('ghost').textContent).toBe('ar '));
+    fireEvent.keyDown(textarea, { key: 'Tab' });
+    expect(textarea.value).toBe('/clear ');
+  });
 });

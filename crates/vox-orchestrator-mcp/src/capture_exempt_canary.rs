@@ -34,7 +34,12 @@ pub async fn sweep(state: &ServerState, needles: &[&str]) -> Vec<String> {
                 } else if let Ok(bytes) = std::fs::read(&p) {
                     let text = String::from_utf8_lossy(&bytes);
                     if needles.iter().any(|n| text.contains(n)) {
-                        hits.push(format!("file:{}", p.file_name().unwrap().to_string_lossy()));
+                        hits.push(format!(
+                            "file:{}",
+                            p.file_name()
+                                .unwrap_or_else(|| p.as_os_str())
+                                .to_string_lossy()
+                        ));
                     }
                 }
             }

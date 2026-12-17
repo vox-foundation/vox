@@ -35,10 +35,12 @@ function formatKindRate(entry: PredictStatusDto['kinds'][number] | undefined): s
   }
   const passPct = Math.round(entry.offline.pass_rate * 100);
   const echoPct = Math.round(entry.offline.echo_pass_rate * 100);
-  const floorMet = meetsD664Floor(entry);
-  const marginPct = Math.round((entry.offline.pass_rate - entry.offline.echo_pass_rate) * 100);
+  const margin = entry.offline.pass_rate - entry.offline.echo_pass_rate;
+  const marginMet = margin >= D664_FLOOR_MARGIN - 1e-9;
+  const marginPct = Math.round(margin * 100);
   const minMarginPct = Math.round(D664_FLOOR_MARGIN * 100);
-  return `${entry.offline.passed}/${entry.offline.n} (${passPct}% vs ${echoPct}% echo · ${marginPct >= 0 ? '+' : ''}${marginPct}% ${floorMet ? `>= ${minMarginPct}%` : `< ${minMarginPct}%`})`;
+  const metrics = `${entry.offline.passed}/${entry.offline.n} (${passPct}% vs ${echoPct}% echo · ${marginPct >= 0 ? '+' : ''}${marginPct}% ${marginMet ? `>= ${minMarginPct}%` : `< ${minMarginPct}%`})`;
+  return entry.refusal ? `${metrics} · Paused (${entry.refusal})` : metrics;
 }
 
 export function PredictionControls({

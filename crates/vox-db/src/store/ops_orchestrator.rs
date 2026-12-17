@@ -545,6 +545,9 @@ impl crate::VoxDb {
         &self,
         needles: &[&str],
     ) -> Result<Vec<String>, StoreError> {
+        if needles.is_empty() {
+            return Ok(Vec::new());
+        }
         let mut hits = Vec::new();
         let mut tables = Vec::new();
         let mut rows = self
@@ -574,7 +577,7 @@ impl crate::VoxDb {
             }
             let select = cols
                 .iter()
-                .map(|c| format!("CAST(\"{}\" AS TEXT)", c.replace('"', "\"\"")))
+                .map(|c| format!("\"{}\"", c.replace('"', "\"\"")))
                 .collect::<Vec<_>>()
                 .join(", ");
             let mut data = self
@@ -583,7 +586,24 @@ impl crate::VoxDb {
                 .await?;
             'table: while let Some(r) = data.next().await? {
                 for i in 0..cols.len() {
-                    let cell = r.get::<Option<String>>(i)?.unwrap_or_default();
+                    let cell = match r.get_value(i) {
+                        Ok(turso::Value::Null) => String::new(),
+                        Ok(turso::Value::Text(s)) => s,
+                        Ok(turso::Value::Integer(n)) => n.to_string(),
+                        Ok(turso::Value::Real(f)) => f.to_string(),
+                        Ok(turso::Value::Blob(bytes)) => {
+                            String::from_utf8_lossy(&bytes).into_owned()
+                        }
+                        Err(_) => match r.get::<Option<Vec<u8>>>(i) {
+                            Ok(Some(bytes)) => String::from_utf8_lossy(&bytes).into_owned(),
+                            Ok(None) => String::new(),
+                            Err(_) => r
+                                .get::<Option<String>>(i)
+                                .ok()
+                                .flatten()
+                                .unwrap_or_default(),
+                        },
+                    };
                     if needles.iter().any(|n| cell.contains(n)) {
                         hits.push(format!("table:{table}"));
                         break 'table;
@@ -592,5 +612,41 @@ impl crate::VoxDb {
             }
         }
         Ok(hits)
+    }
+}
+
+#[cfg(test)]
+mod canary_sweep_tests {
+    use crate::{DbConfig, VoxDb};
+
+    #[tokio::test]
+    async fn find_tables_containing_any_handles_empty_needles_and_non_utf8_blobs() {
+        let db = VoxDb::connect(DbConfig::Memory).await.expect("memory db");
+        assert!(
+            db.find_tables_containing_any(&[])
+                .await
+                .expect("empty needles")
+                .is_empty()
+        );
+        db.conn
+            .execute(
+                "CREATE TABLE blob_canary_test (id INTEGER PRIMARY KEY, payload BLOB, note TEXT)",
+                (),
+            )
+            .await
+            .expect("create table");
+        db.conn
+            .execute(
+                "INSERT INTO blob_canary_test (id, payload, note) VALUES (1, X'FFFE00', 'ok'), (2, X'FFFE5A51584E4545444C45', NULL)",
+                (),
+            )
+            .await
+            .expect("insert blobs");
+
+        let hits = db
+            .find_tables_containing_any(&["ZQXNEEDLE"])
+            .await
+            .expect("sweep with non-utf8 blobs");
+        assert_eq!(hits, vec!["table:blob_canary_test".to_string()]);
     }
 }

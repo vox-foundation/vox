@@ -61,14 +61,26 @@ fn loopback_no_proxy_client() -> &'static reqwest::Client {
     })
 }
 
+fn is_loopback_probe_base(base: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(base.trim()) else {
+        return false;
+    };
+    if !matches!(url.scheme(), "http" | "https") {
+        return false;
+    }
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    if host.eq_ignore_ascii_case("localhost") {
+        return true;
+    }
+    host.trim_matches(['[', ']'])
+        .parse::<std::net::IpAddr>()
+        .is_ok_and(|ip| ip.is_loopback())
+}
+
 fn client_for_base<'a>(default: &'a reqwest::Client, base: &str) -> &'a reqwest::Client {
-    let trimmed = base
-        .trim_start_matches("http://")
-        .trim_start_matches("https://");
-    if trimmed.starts_with("127.0.0.1")
-        || trimmed.starts_with("localhost")
-        || trimmed.starts_with("[::1]")
-    {
+    if is_loopback_probe_base(base) {
         loopback_no_proxy_client()
     } else {
         default
@@ -481,5 +493,36 @@ mod tests {
         evict_ollama_model(&client, &server.uri(), "llama3.2:1b")
             .await
             .expect("evict_ollama_model");
+    }
+
+    #[test]
+    fn client_for_base_only_routes_true_loopback_hosts_to_no_proxy_client() {
+        let default = reqwest::Client::new();
+        let loopback = loopback_no_proxy_client();
+
+        for base in [
+            "http://127.0.0.1:11434",
+            "https://127.0.0.1:11434/v1",
+            "http://localhost:11435",
+            "http://[::1]:11434",
+        ] {
+            assert!(
+                std::ptr::eq(client_for_base(&default, base), loopback),
+                "expected loopback client for {base}"
+            );
+        }
+
+        for base in [
+            "http://localhost.evil.com",
+            "http://127.0.0.1.nip.io",
+            "http://localhost@evil.com:11434",
+            "https://api.openai.com/v1",
+            "ftp://localhost:21",
+        ] {
+            assert!(
+                std::ptr::eq(client_for_base(&default, base), &default),
+                "expected default client for non-loopback {base}"
+            );
+        }
     }
 }

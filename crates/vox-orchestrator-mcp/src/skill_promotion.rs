@@ -420,17 +420,18 @@ pub async fn llm_chat_judge_for_model(
     config: vox_actor_runtime::llm::LlmConfig,
     model: &vox_orchestrator::models::ModelSpec,
 ) -> Result<bool, String> {
+    if !crate::llm_bridge::local_health::privacy_allows(model) {
+        return Err(format!(
+            "VOX_INFERENCE_PRIVACY={} forbids model {} for gate 4",
+            crate::llm_bridge::local_health::inference_privacy_mode(),
+            model.id
+        ));
+    }
     let is_local_provider =
         vox_orchestrator::route_policy::is_local_http_provider(&model.provider_type);
-    let privacy_local_only = crate::llm_bridge::local_health::inference_privacy_mode()
+    let privacy_local_only = !crate::llm_bridge::local_health::inference_privacy_mode()
         .trim()
-        .eq_ignore_ascii_case("local_only");
-    debug_assert_eq!(
-        crate::llm_bridge::local_health::privacy_allows(model),
-        !privacy_local_only || is_local_provider,
-        "privacy_local_only/is_local_provider must agree with the canonical privacy_allows() \
-         predicate"
-    );
+        .eq_ignore_ascii_case("any");
     llm_chat_judge(prompt, config, is_local_provider, privacy_local_only).await
 }
 

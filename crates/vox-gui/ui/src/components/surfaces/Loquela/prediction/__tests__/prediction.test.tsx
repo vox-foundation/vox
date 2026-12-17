@@ -238,6 +238,27 @@ describe('D-664-floor & useComposerPrediction', () => {
     });
     expect(result.current.chips).toEqual([]);
   });
+
+  it('does not double-increment shownCounts when refreshStatus() re-runs while suggestions are visible', async () => {
+    const { result } = renderHook(() =>
+      useComposerPrediction({
+        sessionId: 'sess-refresh',
+        draftText: '',
+        messages: [{ role: 'assistant', text: 'Checked the diff', status: 'done' }],
+      }),
+    );
+
+    await waitFor(() => expect(result.current.shownCounts.reply_chips).toBe(1));
+
+    await act(async () => {
+      await result.current.refreshStatus(false);
+    });
+    await act(async () => {
+      await result.current.refreshStatus(false);
+    });
+
+    expect(result.current.shownCounts.reply_chips).toBe(1);
+  });
 });
 
 describe('ComposerPredictionBar & PredictionControls UI', () => {
@@ -277,5 +298,35 @@ describe('ComposerPredictionBar & PredictionControls UI', () => {
 
     fireEvent.click(screen.getByTestId('prediction-toggle-live_ghost'));
     expect(onToggleKind).toHaveBeenCalledWith('live_ghost', true);
+  });
+
+  it('shows exact >= margin comparison and refusal reason even when disabled by refusal', () => {
+    const refusedStatus: PredictStatusDto = {
+      ...D664_STATUS,
+      kinds: D664_STATUS.kinds.map((k) =>
+        k.kind === 'reply_chips'
+          ? {
+              ...k,
+              enabled: false,
+              refusal: 'budget_exceeded',
+              offline: { n: 30, passed: 13, pass_rate: 0.433, echo_pass_rate: 0.167, beats_echo: true },
+            }
+          : k,
+      ),
+    };
+
+    render(
+      React.createElement(PredictionControls, {
+        status: refusedStatus,
+        toggles: { reply_chips: false, next_prompt: false, live_ghost: false },
+        onToggleKind: vi.fn(),
+      }),
+    );
+
+    fireEvent.click(screen.getByTestId('loquela-prediction-controls-trigger'));
+    const rateText = screen.getByTestId('prediction-rate-reply_chips').textContent ?? '';
+    expect(rateText).toContain('13/30');
+    expect(rateText).toContain('+27% >= 15%');
+    expect(rateText).toContain('Paused (budget_exceeded)');
   });
 });

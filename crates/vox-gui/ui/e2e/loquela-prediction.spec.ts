@@ -65,6 +65,13 @@ test.describe('Loquela Composer Prediction & D-664 Floor', () => {
     await expect(composer).toHaveValue('hello the next word');
     await expect(ghost).toHaveCount(0);
 
+    // Mid-cursor Tab does NOT accept invisible live ghost
+    await composer.fill('hello ');
+    await expect(ghost).toHaveText('the next word');
+    await composer.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(2, 2));
+    await composer.press('Tab');
+    await expect(composer).toHaveValue('hello ');
+
     // Type again, show ghost, and verify Escape dismisses without accepting + emits dismissed without prompt text
     await composer.fill('draft ');
     await expect(ghost).toHaveText('the next word');

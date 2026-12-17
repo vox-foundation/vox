@@ -427,26 +427,46 @@ pub(crate) fn install_plugin_from_staging(
         .context("Plugin.toml missing plugin.version")?
         .to_string();
 
-    if id.contains('/') || id.contains('\\') || id.contains("..") {
+    if !crate::channel::is_safe_single_segment(&id, false) {
         bail!("refusing unsafe plugin id {id:?}");
     }
-    if version.contains('/') || version.contains('\\') || version.contains("..") {
+    if !crate::channel::is_safe_single_segment(&version, false) {
         bail!("refusing unsafe plugin version {version:?}");
     }
 
     let dest = plugins_root.join(&id).join(&version);
     fs::create_dir_all(&dest).with_context(|| format!("create {}", dest.display()))?;
-    for entry in fs::read_dir(staging).with_context(|| format!("read {}", staging.display()))? {
+    copy_dir_recursive(staging, &dest)?;
+    Ok((id, dest))
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
+    for entry in fs::read_dir(src).with_context(|| format!("read {}", src.display()))? {
         let entry = entry?;
         let ty = entry.file_type()?;
-        if ty.is_file() {
-            let target = dest.join(entry.file_name());
-            fs::copy(entry.path(), &target).with_context(|| {
-                format!("copy {} -> {}", entry.path().display(), target.display())
+        let entry_path = entry.path();
+        if ty.is_symlink() {
+            bail!(
+                "refusing symlink entry in plugin staging dir: {}",
+                entry_path.display()
+            );
+        }
+        let target = dst.join(entry.file_name());
+        if ty.is_dir() {
+            fs::create_dir_all(&target).with_context(|| format!("create {}", target.display()))?;
+            copy_dir_recursive(&entry_path, &target)?;
+        } else if ty.is_file() {
+            fs::copy(&entry_path, &target).with_context(|| {
+                format!("copy {} -> {}", entry_path.display(), target.display())
             })?;
+        } else {
+            bail!(
+                "unsupported entry type in plugin staging dir: {}",
+                entry_path.display()
+            );
         }
     }
-    Ok((id, dest))
+    Ok(())
 }
 
 async fn install_ml_plugins(
@@ -934,6 +954,90 @@ mod tests {
         assert_eq!(
             fs::read(dest.join("libmens.dylib")).unwrap(),
             b"dylib-bytes"
+        );
+    }
+
+    #[test]
+    fn install_plugin_from_staging_rejects_unsafe_plugin_ids_and_versions() {
+        let tmp = tempdir().unwrap();
+        let plugins_root = tmp.path().join("plugins");
+
+        for bad_id in [".", "..", "C:foo", "bad/id", "bad\\id", "foo..bar"] {
+            let staging = tmp.path().join("staging_bad_id");
+            let _ = fs::remove_dir_all(&staging);
+            fs::create_dir_all(&staging).unwrap();
+            fs::write(
+                staging.join("Plugin.toml"),
+                format!("[plugin]\nid = {bad_id:?}\nversion = \"0.7.0\"\n"),
+            )
+            .unwrap();
+            let err = install_plugin_from_staging(&staging, &plugins_root).unwrap_err();
+            assert!(
+                err.to_string().contains("unsafe plugin id"),
+                "id {bad_id:?} produced unexpected error: {err}"
+            );
+        }
+
+        for bad_ver in [".", "..", "0.7.0+meta", "0.7.0/1", "C:1.0"] {
+            let staging = tmp.path().join("staging_bad_ver");
+            let _ = fs::remove_dir_all(&staging);
+            fs::create_dir_all(&staging).unwrap();
+            fs::write(
+                staging.join("Plugin.toml"),
+                format!("[plugin]\nid = \"mens-candle-metal\"\nversion = {bad_ver:?}\n"),
+            )
+            .unwrap();
+            let err = install_plugin_from_staging(&staging, &plugins_root).unwrap_err();
+            assert!(
+                err.to_string().contains("unsafe plugin version"),
+                "version {bad_ver:?} produced unexpected error: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn install_plugin_from_staging_copies_nested_subdirectories() {
+        let tmp = tempdir().unwrap();
+        let staging = tmp.path().join("staging");
+        let plugins_root = tmp.path().join("plugins");
+        fs::create_dir_all(staging.join("assets").join("models")).unwrap();
+        fs::write(
+            staging.join("Plugin.toml"),
+            "[plugin]\nid = \"oratio\"\nversion = \"0.7.0-rc.5\"\n",
+        )
+        .unwrap();
+        fs::write(
+            staging.join("assets").join("models").join("weights.bin"),
+            b"nested-weights",
+        )
+        .unwrap();
+
+        let (id, dest) = install_plugin_from_staging(&staging, &plugins_root).unwrap();
+        assert_eq!(id, "oratio");
+        assert_eq!(
+            fs::read(dest.join("assets").join("models").join("weights.bin")).unwrap(),
+            b"nested-weights"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn install_plugin_from_staging_rejects_symlinks() {
+        let tmp = tempdir().unwrap();
+        let staging = tmp.path().join("staging");
+        let plugins_root = tmp.path().join("plugins");
+        fs::create_dir_all(&staging).unwrap();
+        fs::write(
+            staging.join("Plugin.toml"),
+            "[plugin]\nid = \"oratio\"\nversion = \"0.7.0\"\n",
+        )
+        .unwrap();
+        std::os::unix::fs::symlink("/etc/passwd", staging.join("sneaky")).unwrap();
+
+        let err = install_plugin_from_staging(&staging, &plugins_root).unwrap_err();
+        assert!(
+            err.to_string().contains("symlink"),
+            "expected symlink rejection, got: {err}"
         );
     }
 }

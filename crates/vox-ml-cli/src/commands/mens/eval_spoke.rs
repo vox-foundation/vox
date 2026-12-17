@@ -518,6 +518,7 @@ pub use super::eval_vuv_scorer::run_vuv_v2_bench_with_infer;
 #[cfg_attr(not(feature = "gpu"), allow(unused_imports))]
 use super::eval_vuv_scorer::{
     VUV_BENCH_ITEMS, VUV_HELDOUT_ITEMS, resolve_dataset_path, resolve_vuv_items,
+    run_vuv_v2_suite_with_infer,
 };
 
 /// Evaluate `polyglot_ui_interop_bench` against a live inference callback.
@@ -734,6 +735,10 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
     use owo_colors::OwoColorize;
 
     let suite = SpokeEvalSuite::parse(&args.spoke)?;
+    let default_vuv_rel = match suite {
+        SpokeEvalSuite::VuvV2Heldout => VUV_HELDOUT_ITEMS,
+        _ => VUV_BENCH_ITEMS,
+    };
     let vuv_items = match &args.vuv_items {
         Some(p)
             if !matches!(
@@ -747,7 +752,7 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
                 suite.canonical_name()
             )
         }
-        p => resolve_vuv_items(p.as_deref())?,
+        p => resolve_vuv_items(p.as_deref(), default_vuv_rel)?,
     };
     let out_path = args
         .out
@@ -980,7 +985,8 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
                             Some(p) => p.clone(),
                             None => resolve_dataset_path(VUV_BENCH_ITEMS)?,
                         };
-                        run_vuv_v2_bench_with_infer(
+                        run_vuv_v2_suite_with_infer(
+                            suite.canonical_name(),
                             &items_path,
                             &subject,
                             args.max_tokens,
@@ -995,7 +1001,8 @@ pub fn run_eval_spoke_cli(args: EvalSpokeArgs) -> Result<()> {
                             Some(p) => p.clone(),
                             None => resolve_dataset_path(VUV_HELDOUT_ITEMS)?,
                         };
-                        run_vuv_v2_bench_with_infer(
+                        run_vuv_v2_suite_with_infer(
+                            suite.canonical_name(),
                             &items_path,
                             &subject,
                             args.max_tokens,
@@ -1454,12 +1461,23 @@ mod tests {
             vuv_items: None,
         };
         let suite = SpokeEvalSuite::VuvV2Bench;
-        // Naming the bench file itself is the same run as the default.
-        let bench = resolve_vuv_items(Some(Path::new("mens/data/vuv_v2_bench/items.v1.jsonl")));
+        // Naming the active suite's default file is the same run as the default.
+        let bench = resolve_vuv_items(
+            Some(Path::new("mens/data/vuv_v2_bench/items.v1.jsonl")),
+            VUV_BENCH_ITEMS,
+        );
         assert_eq!(bench.unwrap(), None);
-        let heldout = resolve_vuv_items(Some(Path::new("mens/data/vuv_v2_heldout/items.v1.jsonl")))
-            .unwrap()
-            .unwrap();
+        let heldout_default = resolve_vuv_items(
+            Some(Path::new("mens/data/vuv_v2_heldout/items.v1.jsonl")),
+            VUV_HELDOUT_ITEMS,
+        );
+        assert_eq!(heldout_default.unwrap(), None);
+        let heldout = resolve_vuv_items(
+            Some(Path::new("mens/data/vuv_v2_heldout/items.v1.jsonl")),
+            VUV_BENCH_ITEMS,
+        )
+        .unwrap()
+        .unwrap();
         let default_out = default_report_path(&args, suite, None);
         let heldout_out = default_report_path(&args, suite, Some(&heldout));
         assert_eq!(

@@ -495,6 +495,7 @@ export function Loquela({
   const [postureOpen, setPostureOpen] = useState(false);
 
   const taRef = useRef<HTMLTextAreaElement>(null);
+  const ghostOverlayRef = useRef<HTMLDivElement>(null);
   const tierRootRef = useRef<HTMLDivElement>(null);
   const postureRootRef = useRef<HTMLDivElement>(null);
 
@@ -1055,11 +1056,6 @@ export function Loquela({
 
   dispatchPromptRef.current = (rawText: string) => submitPrompt(rawText, EMPTY_INTENT);
 
-  const send = async () => {
-    if (!canSend) return;
-    await submitPrompt(text, intent);
-  };
-
   const popoverVisible =
     (slashOpen || showAtPopover || intellisenseForceOpen) && intellisenseItems.length > 0;
 
@@ -1074,6 +1070,12 @@ export function Loquela({
     taskInProgress,
     suppressGhost: popoverVisible || Boolean(loquelaGhost),
   });
+
+  const send = async () => {
+    if (!canSend) return;
+    if (prediction.liveGhost) prediction.dismissKind('live_ghost');
+    await submitPrompt(text, intent);
+  };
 
   const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -1198,7 +1200,14 @@ export function Loquela({
     if (!popoverVisible && prediction.liveGhost) {
       const selStart = e.currentTarget.selectionStart;
       const selEnd = e.currentTarget.selectionEnd;
+      const atEnd =
+        caretAtEnd &&
+        typeof selStart === 'number' &&
+        typeof selEnd === 'number' &&
+        selStart === selEnd &&
+        selEnd === text.length;
       if (
+        atEnd &&
         isGhostAcceptKey({
           key: e.key,
           ghost: prediction.liveGhost,
@@ -1221,6 +1230,7 @@ export function Loquela({
         return;
       }
       if (
+        atEnd &&
         isGhostDismissKey({
           key: e.key,
           ghost: prediction.liveGhost,
@@ -1265,7 +1275,7 @@ export function Loquela({
     }
     if (e.key === "Enter" && !e.shiftKey && !slashOpen && !atOpen) {
       e.preventDefault();
-      if (taskInProgress) { onInterrupt?.(currentTaskId); } else { if (prediction.liveGhost) prediction.dismissKind('live_ghost'); void send(); }
+      if (taskInProgress) { onInterrupt?.(currentTaskId); } else { void send(); }
     }
   };
 
@@ -1362,6 +1372,10 @@ export function Loquela({
                 ghost={prediction.liveGhost}
                 visible={!popoverVisible && caretAtEnd}
                 testId="ghost"
+                overlayRef={(el) => {
+                  ghostOverlayRef.current = el;
+                  if (el && taRef.current) el.scrollTop = taRef.current.scrollTop;
+                }}
                 overlayClassName="pointer-events-none absolute inset-0 overflow-hidden py-1.5 text-[13.5px] leading-snug whitespace-pre-wrap break-words"
               />
             )}
@@ -1384,6 +1398,9 @@ export function Loquela({
                   (el.selectionStart ?? text.length) === text.length &&
                     (el.selectionEnd ?? text.length) === text.length,
                 );
+              }}
+              onScroll={(e) => {
+                if (ghostOverlayRef.current) ghostOverlayRef.current.scrollTop = e.currentTarget.scrollTop;
               }}
               onKeyDown={onKey}
               onFocus={() => setFocused(true)}

@@ -174,7 +174,7 @@ fn decide_inner(
     let all = registry.list_models();
     let mut rejection_reasons: Vec<String> = Vec::new();
     let mut candidates: Vec<ModelSpec> = Vec::new();
-    let privacy_local_only = crate::route_policy::inference_privacy_local_only_from_env();
+    let privacy_mode = crate::route_policy::inference_privacy_mode();
 
     let is_free_clutch = matches!(request.clutch, Some(ClutchProfile::Free))
         || request.force_free_pool
@@ -233,7 +233,7 @@ fn decide_inner(
             rejection_reasons.push(format!("{} rejected: missing provider key", m.id));
             continue;
         }
-        if !crate::route_policy::privacy_allows_model_for_mode(&m, privacy_local_only) {
+        if !crate::route_policy::privacy_allows_model(&m, privacy_mode) {
             rejection_reasons.push(format!("{} rejected: privacy mode excludes cloud", m.id));
             continue;
         }
@@ -281,7 +281,7 @@ fn decide_inner(
                 if !ModelRegistry::key_is_present_for(&m) {
                     continue;
                 }
-                if !crate::route_policy::privacy_allows_model_for_mode(&m, privacy_local_only) {
+                if !crate::route_policy::privacy_allows_model(&m, privacy_mode) {
                     continue;
                 }
                 let conf = confidence_state_for_model(&m, registry);
@@ -304,7 +304,7 @@ fn decide_inner(
         && registry.operational_status(&model.id).is_routable()
         && scope_allows(model.provider_type.clone(), request.candidate_scope)
         && (!is_free_clutch || is_strictly_zero_cost(&model))
-        && crate::route_policy::privacy_allows_model_for_mode(&model, privacy_local_only)
+        && crate::route_policy::privacy_allows_model(&model, privacy_mode)
     {
         candidates.push(model);
     }
@@ -594,10 +594,7 @@ fn decide_inner(
                         Some(super::ranking::Exclusion::NotFree)
                     } else if !ModelRegistry::key_is_present_for(m) {
                         Some(super::ranking::Exclusion::NoProviderKey)
-                    } else if !crate::route_policy::privacy_allows_model_for_mode(
-                        m,
-                        privacy_local_only,
-                    ) {
+                    } else if !crate::route_policy::privacy_allows_model(m, privacy_mode) {
                         Some(super::ranking::Exclusion::PrivacyLocalOnly)
                     } else if (is_efficiency_clutch || is_balanced_clutch || exclude_elite_in_rank)
                         && m.capabilities.tier == super::ModelTier::Elite
@@ -631,7 +628,7 @@ fn decide_inner(
         if !registry.operational_status(&model.id).is_routable()
             || !scope_allows(model.provider_type.clone(), request.candidate_scope)
             || (is_free_clutch && !is_strictly_zero_cost(&model))
-            || !crate::route_policy::privacy_allows_model_for_mode(&model, privacy_local_only)
+            || !crate::route_policy::privacy_allows_model(&model, privacy_mode)
         {
             return None;
         }
@@ -758,10 +755,7 @@ fn decide_inner(
                         .all(|cap| alias_spec.capabilities.supports(*cap))
                     || !supports_intent_constraints(&alias_spec, intent)
                     || !ModelRegistry::key_is_present_for(&alias_spec)
-                    || !crate::route_policy::privacy_allows_model_for_mode(
-                        &alias_spec,
-                        privacy_local_only,
-                    )
+                    || !crate::route_policy::privacy_allows_model(&alias_spec, privacy_mode)
                 {
                     return None;
                 }
@@ -1100,6 +1094,10 @@ fn vox_local_endpoint_configured_or_reachable() -> bool {
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
+        .or_else(|| {
+            let resolved = vox_config::inference::resolve_vox_local_endpoint_config();
+            (!resolved.is_empty()).then_some(resolved)
+        })
         .or_else(|| {
             vox_secrets::resolve_secret(
                 vox_secrets::SecretId::VoxOrchestratorPopuliInferenceBaseUrl,

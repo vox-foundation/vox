@@ -2,10 +2,11 @@
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import { readFileSync } from 'node:fs';
 
+const cargoToml = readFileSync(new URL('../../../Cargo.toml', import.meta.url), 'utf8');
+const workspacePackageBlock =
+  cargoToml.match(/^\[workspace\.package\]\r?\n([\s\S]*?)(?=\r?\n\[|$)/m)?.[1] ?? '';
 const workspaceVersion =
-  readFileSync(new URL('../../../Cargo.toml', import.meta.url), 'utf8').match(
-    /^version\s*=\s*"([^"]+)"/m,
-  )?.[1] ?? '0.7.0';
+  workspacePackageBlock.match(/^\s*version\s*=\s*"([^"]+)"/m)?.[1] ?? '0.7.0';
 const releaseTag = `v${workspaceVersion}`;
 const releasesUrl = 'https://github.com/vox-foundation/vox/releases';
 const latestBaseUrl = 'https://github.com/vox-foundation/vox/releases/latest/download';
