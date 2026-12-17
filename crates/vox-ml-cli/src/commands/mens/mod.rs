@@ -32,6 +32,7 @@ pub(crate) mod eval_harness_suites;
 mod eval_local;
 mod eval_local_prompt;
 pub(crate) mod eval_spoke;
+pub(crate) mod eval_vuv_scorer;
 #[cfg(feature = "gpu")]
 pub(crate) mod http_endpoint_infer;
 #[cfg(feature = "gpu")]

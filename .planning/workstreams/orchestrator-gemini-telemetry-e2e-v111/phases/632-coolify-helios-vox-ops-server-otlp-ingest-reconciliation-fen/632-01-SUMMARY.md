@@ -11,10 +11,10 @@ provides:
   - "Dual HTTPS ingress operational: Coolify Traefik Let's Encrypt HTTPS (`https://vox-telemetry.178-156-212-19.sslip.io` and `https://telemetry.voxlang.org`) and Tailscale Serve (`https://helios.tail4f69a0.ts.net:14443`)"
   - "Live end-to-end ingestion verified with `160` OTLP telemetry events recorded in `telemetry_ingest.events` without prompt/PII leakage"
 affects:
-  - /Users/brbrainerd/dev/vox-ops/crates/vox-ops-db
-  - /Users/brbrainerd/dev/vox-ops/crates/vox-ops-server
-  - /Users/brbrainerd/dev/vox-ops/sql/003_v111_multimode_providers_and_operator_views.sql
-  - /Users/brbrainerd/dev/vox-ops/docker/vox-telemetry.compose.yml
+  - $HOME/dev/vox-ops/crates/vox-ops-db
+  - $HOME/dev/vox-ops/crates/vox-ops-server
+  - $HOME/dev/vox-ops/sql/003_v111_multimode_providers_and_operator_views.sql
+  - $HOME/dev/vox-ops/docker/vox-telemetry.compose.yml
 requirements-completed: [COOL-01, COOL-02, COOL-03, COOL-04]
 completed: 2026-12-09
 ---
@@ -61,7 +61,7 @@ completed: 2026-12-09
 
 ## Key Verification Evidence
 
-- `cargo test --workspace` in `/Users/brbrainerd/dev/vox-ops`: `30/30` tests passed across 9 crates.
+- `cargo test --workspace` in `$HOME/dev/vox-ops`: `30/30` tests passed across 9 crates.
 - Database privilege probe on `helios-postgres`: `t|f|f|t|f|f|t` privilege bitvector validated.
 - Security enforcement: `vox_ingest_app` denied `SELECT` on `telemetry_ingest.events`.
 - Dual ingress verification: `curl -sS -k https://helios.tail4f69a0.ts.net:14443/healthz` -> `200 OK`; Traefik router active on `telemetry.voxlang.org`.

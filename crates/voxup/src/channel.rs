@@ -1,15 +1,27 @@
 //! Resolve the latest Vox release from the GitHub Releases API.
 
 use anyhow::{Context, Result, bail};
+use clap::ValueEnum;
 use reqwest::Client;
 use serde::Deserialize;
 
-// NOT `/releases/latest`: that endpoint EXCLUDES pre-releases and 404s while every
-// published release is a pre-release, which is the case today — an end-to-end
-// install run failed here even after the shell wrapper was fixed, because the
-// wrapper and this binary each resolve the release independently. List releases
-// and pick the newest published, non-draft one instead.
-const API_RELEASES: &str = "https://api.github.com/repos/vox-foundation/vox/releases?per_page=20";
+/// Release channel selected by `voxup install`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum Channel {
+    /// Published non-draft, non-prerelease `v*` releases.
+    #[default]
+    Stable,
+    /// Release candidates and published `v*` prereleases (plus stable if newer).
+    #[value(name = "rc", alias = "pre-release", alias = "prerelease")]
+    Rc,
+    /// Automated nightly builds (`nightly-*` tags).
+    Nightly,
+}
+
+// NOT `/releases/latest`: we list releases so `--channel rc` and `--nightly`
+// can resolve prereleases/nightly tags, while `Channel::Stable` explicitly
+// filters out `prerelease: true`, `draft: true`, and `nightly-*` tags.
+const API_RELEASES: &str = "https://api.github.com/repos/vox-foundation/vox/releases?per_page=30";
 // Tag lookup for a specific prerelease (e.g. a nightly), which the listing
 // above intentionally cannot name.
 const API_TAGS: &str = "https://api.github.com/repos/vox-foundation/vox/releases/tags";
@@ -60,13 +72,58 @@ pub fn make_client() -> Result<Client> {
     builder.build().context("failed to build reqwest Client")
 }
 
+/// Archive name for a first-party plugin zip (`<id>-v<workspace_semver>-<triple>.zip`).
+///
+/// Strips any `-rc.*` / prerelease suffix from `tag` (so `v0.7.0-rc.5` resolves
+/// `mens-candle-metal-v0.7.0-macos-aarch64.zip`). For `nightly-*` tags that
+/// do not carry a semver, falls back to `CARGO_PKG_VERSION`.
+pub fn workspace_semver_from_tag(tag: &str) -> String {
+    if let Some(rest) = tag.strip_prefix('v') {
+        let core = rest.split('-').next().unwrap_or(rest);
+        if !core.is_empty() {
+            return core.to_string();
+        }
+    }
+    let pkg = env!("CARGO_PKG_VERSION");
+    pkg.split('-').next().unwrap_or(pkg).to_string()
+}
+
+/// Expected plugin archive name for `plugin_id` on `triple` under release `tag`.
+pub fn plugin_asset_name(plugin_id: &str, tag: &str, triple: &str) -> String {
+    let semver = workspace_semver_from_tag(tag);
+    format!("{plugin_id}-v{semver}-{triple}.zip")
+}
+
+/// Resolve a plugin `.zip` asset in `release`, preferring the exact semver-derived
+/// filename (`<id>-v<semver>-<triple>.zip`) and falling back to prefix/suffix
+/// matching on `<id>-v*-<triple>.zip` (for nightly tags whose Cargo version
+/// differs from `voxup`'s compiled version).
+pub fn resolve_plugin_asset<'a>(
+    release: &'a ReleaseInfo,
+    plugin_id: &str,
+    triple: &str,
+) -> Option<&'a GhAsset> {
+    let exact = plugin_asset_name(plugin_id, &release.tag, triple);
+    if let Some(asset) = release.find_asset(&exact) {
+        return Some(asset);
+    }
+    let prefix = format!("{plugin_id}-v");
+    let suffix = format!("-{triple}.zip");
+    release
+        .assets
+        .iter()
+        .find(|a| a.name.starts_with(&prefix) && a.name.ends_with(&suffix))
+}
+
 /// A single release as returned by either endpoint above.
 #[derive(Deserialize)]
-struct GhRelease {
+pub(crate) struct GhRelease {
     tag_name: String,
     assets: Vec<GhAsset>,
     #[serde(default)]
     draft: bool,
+    #[serde(default)]
+    prerelease: bool,
     /// `None` while a release is still a draft. Ordering on this rather than
     /// on the API's default `created_at` matters: `created_at` is the tag's
     /// commit date, so a hotfix cut from an older commit would otherwise win.
@@ -93,7 +150,30 @@ fn get(client: &Client, url: &str) -> reqwest::RequestBuilder {
         .header("Accept", "application/vnd.github+json")
 }
 
-pub async fn fetch_latest(client: &Client) -> Result<ReleaseInfo> {
+pub(crate) fn select_release(releases: Vec<GhRelease>, channel: Channel) -> Result<ReleaseInfo> {
+    let rel = releases
+        .into_iter()
+        .filter(|r| !r.draft && r.published_at.is_some())
+        .filter(|r| match channel {
+            Channel::Stable => !r.prerelease && !r.tag_name.starts_with("nightly-"),
+            Channel::Rc => !r.tag_name.starts_with("nightly-"),
+            Channel::Nightly => r.tag_name.starts_with("nightly-"),
+        })
+        .max_by(|a, b| a.published_at.cmp(&b.published_at))
+        .with_context(|| match channel {
+            Channel::Stable => {
+                "no published stable release found (drafts and prereleases are excluded; \
+                 pass --channel rc or --nightly)"
+            }
+            Channel::Rc => {
+                "no published release or release-candidate found (all drafts, or no v* releases yet)"
+            }
+            Channel::Nightly => "no published nightly-* release found",
+        })?;
+    into_release_info(rel)
+}
+
+pub async fn fetch_latest_for_channel(client: &Client, channel: Channel) -> Result<ReleaseInfo> {
     let releases: Vec<GhRelease> = get(client, API_RELEASES)
         .send()
         .await
@@ -104,14 +184,11 @@ pub async fn fetch_latest(client: &Client) -> Result<ReleaseInfo> {
         .await
         .context("parse GitHub release JSON")?;
 
-    let rel = releases
-        .into_iter()
-        .filter(|r| !r.draft && r.published_at.is_some())
-        .max_by(|a, b| a.published_at.cmp(&b.published_at))
-        .context(
-            "no published release found (all drafts, or the repository has no releases yet)",
-        )?;
-    into_release_info(rel)
+    select_release(releases, channel)
+}
+
+pub async fn fetch_latest(client: &Client) -> Result<ReleaseInfo> {
+    fetch_latest_for_channel(client, Channel::Stable).await
 }
 
 /// Fetch a specific release by its exact git tag (e.g. a nightly prerelease
@@ -208,5 +285,131 @@ mod tests {
     #[test]
     fn test_make_client_creates_client() {
         let _client = make_client().unwrap();
+    }
+
+    fn gh_release(
+        tag: &str,
+        draft: bool,
+        prerelease: bool,
+        published_at: Option<&str>,
+    ) -> GhRelease {
+        GhRelease {
+            tag_name: tag.to_string(),
+            assets: Vec::new(),
+            draft,
+            prerelease,
+            published_at: published_at.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn stable_channel_filters_out_drafts_prereleases_and_nightlies() {
+        let releases = vec![
+            gh_release("v0.7.0", false, false, Some("2026-12-01T00:00:00Z")),
+            gh_release("v0.7.1-rc.1", false, true, Some("2026-12-10T00:00:00Z")),
+            gh_release(
+                "nightly-20261215",
+                false,
+                true,
+                Some("2026-12-15T00:00:00Z"),
+            ),
+            gh_release("v0.8.0", true, false, Some("2026-12-16T00:00:00Z")),
+        ];
+        let picked = select_release(releases, Channel::Stable).expect("stable exists");
+        assert_eq!(picked.tag, "v0.7.0");
+    }
+
+    #[test]
+    fn stable_channel_fails_when_only_prereleases_exist() {
+        let releases = vec![
+            gh_release("v0.7.0-rc.5", false, true, Some("2026-12-15T00:00:00Z")),
+            gh_release("v0.7.0", true, false, None),
+        ];
+        let err = select_release(releases, Channel::Stable).unwrap_err();
+        assert!(err.to_string().contains("no published stable release"));
+    }
+
+    #[test]
+    fn rc_channel_selects_newest_prerelease_and_skips_nightly() {
+        let releases = vec![
+            gh_release("v0.6.0", false, false, Some("2026-11-01T00:00:00Z")),
+            gh_release("v0.7.0-rc.5", false, true, Some("2026-12-10T00:00:00Z")),
+            gh_release(
+                "nightly-20261216",
+                false,
+                true,
+                Some("2026-12-16T00:00:00Z"),
+            ),
+            gh_release("v0.7.0-rc.6", true, true, None),
+        ];
+        let picked = select_release(releases, Channel::Rc).expect("rc exists");
+        assert_eq!(picked.tag, "v0.7.0-rc.5");
+    }
+
+    #[test]
+    fn nightly_channel_selects_newest_nightly_tag() {
+        let releases = vec![
+            gh_release("v0.7.0", false, false, Some("2026-12-16T00:00:00Z")),
+            gh_release(
+                "nightly-20261214",
+                false,
+                true,
+                Some("2026-12-14T07:00:00Z"),
+            ),
+            gh_release(
+                "nightly-20261215",
+                false,
+                true,
+                Some("2026-12-15T07:00:00Z"),
+            ),
+            gh_release("nightly-20261216", true, true, None),
+        ];
+        let picked = select_release(releases, Channel::Nightly).expect("nightly exists");
+        assert_eq!(picked.tag, "nightly-20261215");
+    }
+
+    #[test]
+    fn workspace_semver_strips_rc_suffix_for_plugin_assets() {
+        assert_eq!(workspace_semver_from_tag("v0.7.0-rc.5"), "0.7.0");
+        assert_eq!(workspace_semver_from_tag("v0.7.0"), "0.7.0");
+        assert_eq!(
+            plugin_asset_name("mens-candle-metal", "v0.7.0-rc.5", "macos-aarch64"),
+            "mens-candle-metal-v0.7.0-macos-aarch64.zip"
+        );
+    }
+
+    #[test]
+    fn resolve_plugin_asset_matches_rc_and_nightly_releases() {
+        let rc = ReleaseInfo {
+            tag: "v0.7.0-rc.5".into(),
+            version: "0.7.0-rc.5".into(),
+            assets: vec![GhAsset {
+                name: "mens-candle-metal-v0.7.0-macos-aarch64.zip".into(),
+                browser_download_url: "https://example.com/metal.zip".into(),
+                size: 1024,
+            }],
+        };
+        assert_eq!(
+            resolve_plugin_asset(&rc, "mens-candle-metal", "macos-aarch64")
+                .expect("rc plugin match")
+                .name,
+            "mens-candle-metal-v0.7.0-macos-aarch64.zip"
+        );
+
+        let nightly = ReleaseInfo {
+            tag: "nightly-20261216".into(),
+            version: "nightly-20261216".into(),
+            assets: vec![GhAsset {
+                name: "mens-candle-metal-v0.99.0-macos-aarch64.zip".into(),
+                browser_download_url: "https://example.com/nightly-metal.zip".into(),
+                size: 1024,
+            }],
+        };
+        assert_eq!(
+            resolve_plugin_asset(&nightly, "mens-candle-metal", "macos-aarch64")
+                .expect("nightly fallback match")
+                .name,
+            "mens-candle-metal-v0.99.0-macos-aarch64.zip"
+        );
     }
 }

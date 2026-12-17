@@ -16,7 +16,7 @@ affects:
   - crates/vox-account/src/{model.rs,sync.rs,manager.rs,lib.rs}
   - crates/vox-account/tests/encrypted_sync.rs
   - docs/src/how-to/axis-accounts-and-telemetry-live-verification.md
-  - /Users/brbrainerd/dev/vox-ops/
+  - $HOME/dev/vox-ops/
 requirements-completed: [OPS-03, E2E-04]
 completed: 2026-12-06
 ---

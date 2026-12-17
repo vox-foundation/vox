@@ -161,7 +161,7 @@ Doc synthesis, DB persistence, LaTeX scaffolding, and local memory retrieval evo
 ### Pitfall 6: Parallel Workstream Collisions (`v7.4` GUI Primitives & `v7.5` Terminal) & Workspace Guard Violations
 
 **What goes wrong:**
-`v7.6` executes alongside two active, overlapping workstreams in `/Users/brbrainerd/dev/vox/.planning/workstreams/`:
+`v7.6` executes alongside two active, overlapping workstreams in `.planning/workstreams/`:
 1. **`axis-live-functional-v74` (`Phases 431–436`, currently in Phase 434–436):** Actively refactoring `ResearchView.tsx`, `ScientiaSurface.tsx`, `PublicationsView.tsx`, `Discovery`, `Chat`, and `transport.ts` to enforce:
    - Unified `radix-ui` `data-slot` primitives (`Select`, `Tabs`, `Dialog`, `Sheet`, `Resizable`, `DataTable`, `RomanRotaryKnob`) — **0 raw `<select>` or `<input type="range">` allowed across `crates/vox-gui/ui/src`** (`Phase 434` Criterion 4).
    - **Zero raw emojis or BMP dingbats** (`🔒`, `⚡`, `⚠️`, `✓`, `✕`, `▶`, `▼`, `↗`, `★`, `⚙`) enforced by `zeroEmojiAndDingbat.test.ts` and Playwright `audits.ts` (`Phase 432` Criterion 4).

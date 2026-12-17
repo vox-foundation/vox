@@ -152,22 +152,12 @@ fn extract_targz(data: &[u8], dest_dir: &Path) -> Result<()> {
     Ok(())
 }
 
-#[cfg_attr(not(windows), allow(unused_variables))]
 fn extract_zip(data: &[u8], dest_dir: &Path) -> Result<()> {
-    #[cfg(windows)]
-    {
-        return extract_zip_capped(data, dest_dir, MAX_UNCOMPRESSED_BYTES);
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (data, dest_dir);
-        bail!(".zip extraction is only supported on Windows")
-    }
+    extract_zip_capped(data, dest_dir, MAX_UNCOMPRESSED_BYTES)
 }
 
 /// Inner form with an injectable cap, so tests can trip the bound without
 /// building a 512 MiB archive.
-#[cfg(windows)]
 fn extract_zip_capped(data: &[u8], dest_dir: &Path, max_uncompressed: u64) -> Result<()> {
     {
         // Same bounds as `extract_targz`. This is the WINDOWS release path and
@@ -363,9 +353,8 @@ mod tests {
         );
     }
 
-    /// Parity tests for the WINDOWS path. `extract_zip` is `#[cfg(windows)]`,
-    /// so these are too — on other hosts the function is a `bail!` stub.
-    #[cfg(windows)]
+    /// Parity tests for the zip extraction path (used on Windows releases and
+    /// cross-platform `.zip` plugin bundles).
     #[test]
     fn extract_zip_rejects_a_zip_bomb_bounded_on_actual_bytes() {
         use std::io::Write;
@@ -388,7 +377,6 @@ mod tests {
         assert!(err.to_string().contains("expands beyond"), "got: {err}");
     }
 
-    #[cfg(windows)]
     #[test]
     fn extract_zip_accepts_a_normal_entry() {
         use std::io::Write;
@@ -488,7 +476,6 @@ mod tests {
         assert!(err.to_string().contains("expands beyond"), "got: {err}");
     }
 
-    #[cfg(windows)]
     #[test]
     fn test_extract_zip_prevents_zip_slip() {
         use zip::ZipWriter;

@@ -2206,6 +2206,20 @@ pub const CONFIG_KEYS: &[ConfigKey] = &[
         hint: "Sequence length passed to the cloud training container entrypoint (set by the RunPod/Vast providers).",
     },
     ConfigKey {
+        key: "VOX_MENS_PREFIX_CACHE_SLOTS",
+        kind: ConfigKind::Int,
+        default: DefaultValue::Literal("2"),
+        bound: Some((1.0, 16.0)),
+        group: Group::Runtime,
+        class: ConfigClass::NodeLocal,
+        home: Home::Env,
+        gui: None,
+        secret: false,
+        status: Status::Active,
+        label: "Mens serve prefix cache slots",
+        hint: "LRU slot count for frozen KV and DeltaNet prefix snapshots in local Mens serving (1-16, default 2).",
+    },
+    ConfigKey {
         key: "VOX_COMPILER_REPO_ROOT",
         kind: ConfigKind::Path,
         default: DefaultValue::Computed("vox-codegen build.rs workspace root"),
@@ -2313,6 +2327,21 @@ mod tests {
         assert_eq!(row.kind, ConfigKind::Bool);
         assert_eq!(row.default, DefaultValue::Literal("false"));
         assert_eq!(row.group, Group::Tuning);
+        assert!(!row.secret);
+        assert_eq!(row.status, Status::Active);
+    }
+
+    #[test]
+    fn vox_mens_prefix_cache_slots_is_registered() {
+        let row = CONFIG_KEYS
+            .iter()
+            .find(|k| k.key == "VOX_MENS_PREFIX_CACHE_SLOTS")
+            .expect("VOX_MENS_PREFIX_CACHE_SLOTS must be in CONFIG_KEYS");
+        assert_eq!(row.kind, ConfigKind::Int);
+        assert_eq!(row.default, DefaultValue::Literal("2"));
+        assert_eq!(row.bound, Some((1.0, 16.0)));
+        assert_eq!(row.group, Group::Runtime);
+        assert_eq!(row.class, ConfigClass::NodeLocal);
         assert!(!row.secret);
         assert_eq!(row.status, Status::Active);
     }

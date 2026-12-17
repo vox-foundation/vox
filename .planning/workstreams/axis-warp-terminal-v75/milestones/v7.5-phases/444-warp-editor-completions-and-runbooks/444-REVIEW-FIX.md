@@ -141,7 +141,7 @@ status: all_fixed
 
 ## Verification Evidence (Main Checkout)
 
-All verification gates were executed directly in the shared main checkout `/Users/brbrainerd/dev/vox` (no temporary worktree created; reproducible directly from current working tree):
+All verification gates were executed directly in the shared main checkout `$HOME/dev/vox` (no temporary worktree created; reproducible directly from current working tree):
 
 1. **Non-blank LoC budget (`rg -c "\S"` — all Phase 444 files `< 445` non-blank LoC):**
    - `crates/vox-terminal-core/src/completions.rs`: `371`
@@ -168,7 +168,7 @@ All verification gates were executed directly in the shared main checkout `/User
    - *(Pre-existing shared `Omnibar.tsx` (`786`) and `Omnibar.test.tsx` (`616`) received minimal targeted keyboard-nav & test additions only.)*
 2. **TypeScript (`pnpm --dir crates/vox-gui/ui exec tsc --noEmit`):** `EXIT 0` (zero errors).
 3. **Vitest (`pnpm --dir crates/vox-gui/ui exec vitest run src/transport.console.test.ts src/components/surfaces/Console/ src/components/layout/Omnibar.test.tsx src/guards/ src/styles/themeContract.test.ts`):** `31 passed (31)` test files, `196 passed (196)` tests.
-4. **Rust (`CARGO_TARGET_DIR=/Users/brbrainerd/dev/vox/target/ws-axis-warp-terminal-v75 cargo test -p vox-terminal-core`):** `137 passed; 0 failed` (`82` lib unit tests + `55` integration tests across 10 test binaries; zero compiler warnings in `vox-terminal-core`).
+4. **Rust (`CARGO_TARGET_DIR=target/ws-axis-warp-terminal-v75 cargo test -p vox-terminal-core`):** `137 passed; 0 failed` (`82` lib unit tests + `55` integration tests across 10 test binaries; zero compiler warnings in `vox-terminal-core`).
 5. **Architecture & Crate API Sync (`./target/debug/vox ci crate-api-sync` & `./target/debug/vox-arch-check`):** `crate-api-sync OK (131 crates)` (`EXIT 0`) and `vox-arch-check` `EXIT 0`.
 
 ---

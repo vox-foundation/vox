@@ -1401,32 +1401,29 @@ jobs:
           set -euo pipefail
           ./target/debug/vox --quiet run --interp scripts/ci/corpus_prep.vox
 
-          # `mens/config/mix.yaml` marks `target/dogfood/validated_mixed.jsonl`
-          # `optional: false` on purpose (see its own comment + the commit that
-          # set it, e2c417a2: "strict-mix now fails closed if missing") -- that
-          # fail-closed behavior is a real, correct safety guard for an actual
-          # training run, where this hand-curated golden corpus is expected to
-          # already exist on disk (accumulated over real dogfooding, never
-          # produced by any automated pipeline -- confirmed by grepping the
-          # whole repo for a producer and finding none). A fresh CI checkout
-          # has no such accumulated state, so this ONE specific, understood,
-          # already-diagnosed absence is tolerated here. Anything else --
-          # a different missing required source, a corrupt mix.yaml, a mix
-          # that genuinely fails for any other reason -- still fails this job
-          # for real; only the exact known message is swallowed.
-          set +e
-          mix_output=$(./target/debug/vox --quiet mens corpus mix --config mens/config/mix.yaml 2>&1)
-          mix_status=$?
-          set -e
-          echo "$mix_output"
-          if [ "$mix_status" -ne 0 ]; then
-            if echo "$mix_output" | grep -qE "required source missing:.*(validated_mixed|train)\.jsonl"; then
-              echo "::warning title=Mens corpus mix::Skipped -- target/dogfood/validated_mixed.jsonl (hand-curated training corpus, no automated producer) isn't present in this CI checkout. Still strictly required+enforced for real training runs; this is a CI-only tolerance, not a config change."
-            else
-              echo "::error title=Mens corpus mix::Failed for a reason OTHER than the known-absent validated_mixed.jsonl training artifact -- this is a real failure."
-              exit "$mix_status"
+          # `mens/config/mix.yaml` requires the six `v7_*.jsonl` lanes under
+          # `mens/data/mix_sources/` (`optional: false`), which are ephemeral
+          # outputs of `vox mens corpus build-v7` and not committed to git.
+          # Stage minimal valid JSONL smoke rows for any absent lane so strict
+          # `mens corpus mix` exercises the real `mix.yaml` contract in CI.
+          mkdir -p mens/data/mix_sources
+          declare -A lane_map=(
+            ["v7_codegen_verified.jsonl"]="vox_codegen"
+            ["v7_think_vox_bridge.jsonl"]="vox_codegen"
+            ["v7_error_correction.jsonl"]="vox_codegen"
+            ["v7_vox_reasoning_trace.jsonl"]="vox_codegen"
+            ["v7_math_symbolic_replay.jsonl"]="vox_codegen"
+            ["v7_docs_idiom_qa.jsonl"]="vox_docs_qa"
+          )
+          for fname in "${!lane_map[@]}"; do
+            dest="mens/data/mix_sources/${fname}"
+            if [[ ! -s "$dest" ]]; then
+              lane="${lane_map[$fname]}"
+              printf '{"prompt":"CI mix smoke (%s): write hello","response":"fn main() -> int { return 0 }","rating":4,"lane":"%s","category":"function_idioms"}\n' "$fname" "$lane" > "$dest"
             fi
-          fi
+          done
+
+          ./target/debug/vox --quiet mens corpus mix --config mens/config/mix.yaml
         timeout-minutes: 90
 
       - name: Populi CI gate matrix (single manifest)

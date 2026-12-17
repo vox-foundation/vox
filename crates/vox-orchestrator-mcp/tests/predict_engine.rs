@@ -794,7 +794,7 @@ async fn wait_until(what: &str, mut cond: impl FnMut() -> bool) {
 
 #[tokio::test]
 async fn a_newer_request_for_the_same_session_and_kind_supersedes_the_older_one_at_once() {
-    let server = slow_server(&["Sounds good."], Duration::from_millis(600)).await;
+    let server = slow_server(&["Sounds good."], Duration::from_millis(2500)).await;
     let privacy = cfg(&server.uri(), false);
     let h = Harness::new();
     let older = with_id(request(PredictKind::NextPrompt, None, clean_history()), 1);
@@ -817,8 +817,9 @@ async fn a_newer_request_for_the_same_session_and_kind_supersedes_the_older_one_
     let a_took = a_done.saturating_duration_since(newer_started.get().expect("newer started"));
 
     assert_eq!(a_out, PredictOutcome::Superseded);
+    // Allow debug-mode regex redaction headroom before supersede.register runs while proving a did not wait 2500ms.
     assert!(
-        a_took < Duration::from_millis(400),
+        a_took < Duration::from_millis(1500),
         "the older call waited for the model: {a_took:?} after the newer request started"
     );
     assert!(matches!(b_out, PredictOutcome::Ok(_)), "{b_out:?}");

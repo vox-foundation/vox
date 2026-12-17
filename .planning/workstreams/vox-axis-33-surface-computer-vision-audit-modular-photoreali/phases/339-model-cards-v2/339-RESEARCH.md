@@ -199,7 +199,7 @@ docs/src/reference/mens-models.md
 
 **CardStatus** (:130-139): `Passed | Refused(Vec<String>) | NotEvaluated(Vec<String>) | NotTrained(String)`, `label()` returns `passed | refused | not evaluated | not trained`. `card_status` (:199-268) = no adapter -> NotTrained; collateral `status == "pass"` else Refused; receipt gates; `overall_passed`; `substantive < 2` -> missing. 338-01 adds `NeedsReGate` and `RunRecords.collateral_req`; 339 supersedes this (see Q8).
 
-**Goldens**: `crates/vox-populi/tests/golden/hub_cards/{index,invalid_protocol,not_evaluated,not_trained,passed,refused}.md`; `golden_cases()` (hub_card_tests.rs:188-200) renders them from in-test `json!` fixtures; update with `VOX_UPDATE_GOLDEN=1` (read at hub_card_tests.rs:209; any value; rewrites every file then `continue`s). Other tests: frontmatter parse (:235), no-score-without-record (:297), status quotes refusal (:334), determinism + host-free `!contains("/Users/")` (:371), index rule (:387), `load` reads records/rejects retired protocol (:406).
+**Goldens**: `crates/vox-populi/tests/golden/hub_cards/{index,invalid_protocol,not_evaluated,not_trained,passed,refused}.md`; `golden_cases()` (hub_card_tests.rs:188-200) renders them from in-test `json!` fixtures; update with `VOX_UPDATE_GOLDEN=1` (read at hub_card_tests.rs:209; any value; rewrites every file then `continue`s). Other tests: frontmatter parse (:235), no-score-without-record (:297), status quotes refusal (:334), determinism + host-free `!contains("<macos-home>/")` (:371), index rule (:387), `load` reads records/rejects retired protocol (:406).
 
 **Proposed mapping into `hub_card/`**
 
@@ -588,7 +588,7 @@ Run cargo in the background (project memory: never block foreground on cargo); o
 | Pattern | STRIDE | Standard Mitigation |
 |---------|--------|---------------------|
 | Model output injected into markdown (links, HTML, front-matter terminators) | Tampering | model text only inside fenced blocks; fence length longer than any run of backticks in the text; no model text in frontmatter; `---` lines inside a fence cannot end frontmatter since frontmatter is rendered first |
-| Host path / user name leak (`/Users/...`) in rendered text | Information disclosure | existing host-free test kept; fixtures contain no host paths; model text scanned by the same test |
+| Host path / user name leak (`$HOME`) in rendered text | Information disclosure | existing host-free test kept; fixtures contain no host paths; model text scanned by the same test |
 | Stale gate state presented as passed | Spoofing/Repudiation | stand-in/shared check; mutation 1 |
 | Card-only upload desynchronising manifest (integrity break) | Tampering | manifest rewrite + test; pull re-hash |
 | Pushing the 32B card over the hand-written one | Tampering | explicit `NotTrained` skip + `ensure_ladder_repos` rule |

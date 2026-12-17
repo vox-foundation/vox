@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 milestone: v11.7
 milestone_name: "Axis Harness: Honest Spoke Gates, Local-First Prediction & Any-Environment Spokes"
-current_phase: 662
-current_phase_name: Honest Relative Gate & v99 Harness Re-Gate
-status: verifying
-stopped_at: Completed 664-09-PLAN.md
-last_updated: "2026-12-12T12:30:00.000Z"
-last_activity: 2026-12-11
-last_activity_desc: "662-03 done: full verdict precedence, null control and policy linter"
+current_phase: 665
+current_phase_name: Prediction in the Chat Composer
+status: active
+stopped_at: Completed Phase 664 (PRED-01..06); Phase 665 implemented pending Wave 2A integration; v11-vox-lang-4b-fw-r2 scored
+last_updated: "2026-12-16T22:20:00.000Z"
+last_activity: 2026-12-16
+last_activity_desc: "PRED-01..06 verified, D-664-floor recorded, v11-vox-lang-4b-fw-r2 VUV results logged, Phase 665 marked implemented (Wave 2A)"
 state_head: 3689334a0efa816b58cfd69cfaca4442ec948238
 progress:
   total_phases: 8
-  completed_phases: 1
+  completed_phases: 4
   total_plans: 24
   completed_plans: 24
 ---
@@ -25,16 +25,16 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 Workstream: `axis-harness-spokes-autocomplete-v117` (`.planning/workstreams/axis-harness-spokes-autocomplete-v117/`)
 
 **Core value:** Every MENS spoke verdict is honest and reproducible (relative to its own base, hash-bound, never tuned after the fact), Axis predicts the user's next message locally, and the harness gains the spokes it needs to work in any development environment, with three diagnosed attempts per spoke cell before giving up.
-**Current focus:** Phase 662 (Honest Relative Gate & v99 Harness Re-Gate), starting with Spike S3. Phase 664 (prediction engine) may run in parallel with Phase 663 once 662 is underway.
+**Current focus:** Phase 665 implemented (Wave 2A integration) following Phase 662, 663, and 664 completion; next: Phase 666 (Predict Spoke).
 
 ## Current Position
 
-Phase: 662 of 662-669 (Honest Relative Gate & v99 Harness Re-Gate)
-Plan: 8 of 8 in current phase
-Status: Phase complete — ready for verification
-Last activity: 2026-12-11 — 662-03 done: full verdict precedence, null control and policy linter
+Phase: 665 of 662-669 (Prediction in the Chat Composer)
+Plan: Wave 2A implemented
+Status: Phases 662, 663, 664 complete; Phase 665 marked implemented (Wave 2A)
+Last activity: 2026-12-16 — PRED-01..06 ticked, `D-664-floor` recorded, `v11-vox-lang-4b-fw-r2` scored results recorded
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
@@ -94,7 +94,10 @@ Recent decisions affecting current work:
 - [Phase 664]: required_param is a soft score bonus, never a filter; the engine re-checks the predict tag on the selected spec
 - [Phase 664]: 664-03: cloud is unrepresentable without a CloudGrant (flag off, privacy not any or live_ghost deny it); the local attempt is reduced to predict-tagged loopback models; an empty endpoint key resolves through the S1 verdict (dedicated default)
 - [Phase 664]: 664-04: prediction tools are exempt from every generic capture path (canary sweep with a positive control); the engine verifies the served model on loopback before any request, a mismatch never falls through to cloud; the production gate and tier hooks stay closed until plans 06 and 07
-- [Phase 664]: 664-07: offline gate has no quality floor; committed offline result file is empty so every kind stays refused until plan 08 records a real result; frozen sets are llm-generated with no independent human review
+- [Phase 664]: `PRED-04` cancel boundary clarified: multi-token 256-tok client disconnect increments `stop_cancelled`; single-line `<50ms` completions hit `eos` before socket drop.
+- [Phase 664 / D-664-floor]: 15pp margin over echo baseline required for default-ON in Phase 665 UI (`reply_chips` 43.3% vs 16.7% echo = +26.7pp passes; `next_prompt` and `live_ghost` at +6.7pp stay off by default).
+- [Phase 665]: Marked implemented (Wave 2A landing chat-composer prediction UI on top of shared `GhostTextOverlay` / `useGhostRequest` / `isGhostAcceptKey` primitives).
+- [VoxLang VUV Eval]: 4B `v11-vox-lang-4b-fw-r2` scored results (`bento_fw.jsonl`: 1109 rows): `vuv_v2_bench` 49/64 = 76.6%, `vuv_v2_heldout` 14/24 = 58.3%.
 
 ### Pending Todos
 

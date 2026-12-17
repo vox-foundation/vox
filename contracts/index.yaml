@@ -1936,3 +1936,12 @@ contracts:
     description: JSON Schema for contracts/mens/spoke-scope-policy.v1.yaml.
     enforced_by:
       - vox ci contracts-index
+
+  - id: distribution-release-manifest-v1-schema
+    path: contracts/distribution/release-manifest.v1.schema.json
+    owner: platform-release
+    kind: json-schema
+    description: JSON Schema for release-manifest.v1.json (release tag, commit, workspace_version, channel, and checksum-verified artifacts).
+    enforced_by:
+      - vox ci contracts-index
+      - vox ci release-manifest

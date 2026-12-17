@@ -48,6 +48,8 @@ fn staging_dir_for(cache_dir: &Path, version: &str) -> std::path::PathBuf {
 }
 
 pub struct InstallOpts {
+    pub channel: crate::channel::Channel,
+    pub ml: bool,
     pub no_modify_path: bool,
 }
 
@@ -58,13 +60,17 @@ pub async fn run_install(profile: &str, tag: Option<&str>, opts: InstallOpts) ->
 
     let profiles = crate::profiles::parse(crate::profiles::PROFILES_YAML)
         .expect("embedded SSOT must be valid");
-    let binaries = crate::install_plan::binaries_for_tier(&profiles, profile)?;
+    let tier_binaries = crate::install_plan::binaries_for_tier(&profiles, profile)?;
+    let mut effective_binaries: Vec<String> = tier_binaries.to_vec();
+    if opts.ml && !effective_binaries.iter().any(|b| b == "vox-ml-cli") {
+        effective_binaries.push("vox-ml-cli".to_string());
+    }
     let bundle_id = crate::install_plan::bundle_id_for_tier(&profiles, profile)?;
     if let Some(tier) = profiles.tiers.get(profile) {
         info!(
             "Installing Vox ({profile}) — {} [bundle={bundle_id}, binaries={}]",
             tier.description,
-            binaries.join(",")
+            effective_binaries.join(",")
         );
     }
 
@@ -81,8 +87,11 @@ pub async fn run_install(profile: &str, tag: Option<&str>, opts: InstallOpts) ->
             crate::channel::fetch_by_tag(&client, tag).await?
         }
         None => {
-            info!("Fetching latest Vox release from GitHub…");
-            crate::channel::fetch_latest(&client).await?
+            info!(
+                "Fetching latest Vox release (channel: {:?}) from GitHub…",
+                opts.channel
+            );
+            crate::channel::fetch_latest_for_channel(&client, opts.channel).await?
         }
     };
     info!("Release: {} ({})", release.tag, release.version);
@@ -105,7 +114,7 @@ pub async fn run_install(profile: &str, tag: Option<&str>, opts: InstallOpts) ->
     // Each tier binary ships in its own archive (`<binary>-<tag>-<target>`);
     // fetch, verify and extract every one the tier names into the same staging
     // dir. voxup is the running binary and is placed from current_exe.
-    for binary in binaries.iter().filter(|b| b.as_str() != "voxup") {
+    for binary in effective_binaries.iter().filter(|b| b.as_str() != "voxup") {
         let archive_name = crate::channel::binary_asset_name(binary, &release.tag);
         let ar_asset = release.find_asset(&archive_name).with_context(|| {
             format!(
@@ -163,7 +172,7 @@ pub async fn run_install(profile: &str, tag: Option<&str>, opts: InstallOpts) ->
         &tc_dir,
         &bin_dir,
         &home,
-        binaries,
+        &effective_binaries,
         &current_voxup,
         &voxup_canonical,
     )?;
@@ -171,6 +180,11 @@ pub async fn run_install(profile: &str, tag: Option<&str>, opts: InstallOpts) ->
     if crate::install_plan::tier_includes_desktop(&profiles, profile)? {
         install_desktop_component(&client, &release, &checksums, &home, &bin_dir, &profiles)
             .await?;
+    }
+
+    let mut installed_plugins = Vec::new();
+    if opts.ml {
+        installed_plugins = install_ml_plugins(&client, &release, &checksums, &home).await?;
     }
 
     match crate::uninstall::prune_old_toolchains(
@@ -204,6 +218,9 @@ pub async fn run_install(profile: &str, tag: Option<&str>, opts: InstallOpts) ->
     println!("   tier:   {profile} (bundle {bundle_id})");
     for p in &placed {
         println!("   bin:    {}", p.display());
+    }
+    for (plugin_id, plugin_dir) in &installed_plugins {
+        println!("   plugin: {} ({})", plugin_id, plugin_dir.display());
     }
     if crate::install_plan::tier_includes_desktop(&profiles, profile).unwrap_or(false) {
         let gui_name = crate::install_plan::exe_name(
@@ -323,6 +340,164 @@ async fn install_desktop_component(
     crate::desktop::install_desktop_payload(&staging, home, bin_dir, spec, &release.tag)?;
     let _ = fs::remove_dir_all(&staging);
     Ok(())
+}
+
+/// Resolve the plugin install root, matching `vox_plugin_host::resolve_plugins_root`.
+fn resolve_plugins_root(home: &Path) -> std::path::PathBuf {
+    if let Ok(p) = std::env::var("VOX_PLUGINS_DIR")
+        && !p.trim().is_empty()
+    {
+        return std::path::PathBuf::from(p);
+    }
+    dirs::data_local_dir()
+        .map(|p| p.join("vox").join("plugins"))
+        .unwrap_or_else(|| home.join(".vox").join("plugins"))
+}
+
+fn has_nvidia_gpu() -> bool {
+    if Path::new("/dev/nvidiactl").exists() {
+        return true;
+    }
+    std::process::Command::new("nvidia-smi")
+        .arg("-L")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+/// Select the ML/speech plugin release assets to install for `triple`.
+///
+/// On Linux x86_64, chooses `mens-candle-cuda` when `prefer_cuda` is true and
+/// the asset exists, otherwise falling back to `mens-candle-cpu` so hosts
+/// without NVIDIA drivers do not pull an unloadable CUDA plugin.
+pub(crate) fn select_ml_plugin_assets<'a>(
+    release: &'a crate::channel::ReleaseInfo,
+    triple: &str,
+    prefer_cuda: bool,
+) -> Vec<(&'static str, &'a crate::channel::GhAsset)> {
+    let mut selected = Vec::new();
+    let candidates = crate::profiles::ml_plugin_ids_for_triple(triple);
+    let mut ml_backend_picked = false;
+
+    for &id in candidates {
+        if triple == "linux-x86_64" && (id == "mens-candle-cuda" || id == "mens-candle-cpu") {
+            if ml_backend_picked {
+                continue;
+            }
+            if id == "mens-candle-cuda" && !prefer_cuda {
+                continue;
+            }
+        }
+        if let Some(asset) = crate::channel::resolve_plugin_asset(release, id, triple) {
+            if id == "mens-candle-cuda" || id == "mens-candle-cpu" {
+                ml_backend_picked = true;
+            }
+            selected.push((id, asset));
+        }
+    }
+    selected
+}
+
+/// Place an extracted plugin directory (`Plugin.toml` + cdylib) into
+/// `<plugins_root>/<id>/<version>/`.
+pub(crate) fn install_plugin_from_staging(
+    staging: &Path,
+    plugins_root: &Path,
+) -> Result<(String, std::path::PathBuf)> {
+    let manifest_path = staging.join("Plugin.toml");
+    let raw = fs::read_to_string(&manifest_path)
+        .with_context(|| format!("missing Plugin.toml in {}", staging.display()))?;
+    let manifest: toml::Value =
+        toml::from_str(&raw).with_context(|| format!("parse {}", manifest_path.display()))?;
+    let plugin_tbl = manifest
+        .get("plugin")
+        .and_then(|v| v.as_table())
+        .context("Plugin.toml missing [plugin] table")?;
+    let id = plugin_tbl
+        .get("id")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .context("Plugin.toml missing plugin.id")?
+        .to_string();
+    let version = plugin_tbl
+        .get("version")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .context("Plugin.toml missing plugin.version")?
+        .to_string();
+
+    if id.contains('/') || id.contains('\\') || id.contains("..") {
+        bail!("refusing unsafe plugin id {id:?}");
+    }
+    if version.contains('/') || version.contains('\\') || version.contains("..") {
+        bail!("refusing unsafe plugin version {version:?}");
+    }
+
+    let dest = plugins_root.join(&id).join(&version);
+    fs::create_dir_all(&dest).with_context(|| format!("create {}", dest.display()))?;
+    for entry in fs::read_dir(staging).with_context(|| format!("read {}", staging.display()))? {
+        let entry = entry?;
+        let ty = entry.file_type()?;
+        if ty.is_file() {
+            let target = dest.join(entry.file_name());
+            fs::copy(entry.path(), &target).with_context(|| {
+                format!("copy {} -> {}", entry.path().display(), target.display())
+            })?;
+        }
+    }
+    Ok((id, dest))
+}
+
+async fn install_ml_plugins(
+    client: &reqwest::Client,
+    release: &crate::channel::ReleaseInfo,
+    checksums: &std::collections::HashMap<String, String>,
+    home: &Path,
+) -> Result<Vec<(String, std::path::PathBuf)>> {
+    let target = env!("TARGET");
+    let Some(triple) = crate::profiles::plugin_triple_for_target(target) else {
+        warn!("--ml: no plugin triple mapping for target '{target}'; skipping plugin zips");
+        return Ok(Vec::new());
+    };
+    let assets = select_ml_plugin_assets(release, triple, has_nvidia_gpu());
+    if assets.is_empty() {
+        warn!(
+            "--ml: no ML plugin archives matched triple '{triple}' in release {}",
+            release.tag
+        );
+        return Ok(Vec::new());
+    }
+
+    let plugins_root = resolve_plugins_root(home);
+    let mut installed = Vec::new();
+    for (id, asset) in assets {
+        let expected_hash = checksums.get(&asset.name).with_context(|| {
+            format!(
+                "No checksum for ML plugin archive '{}' in checksums.txt",
+                asset.name
+            )
+        })?;
+        info!(
+            "Downloading ML plugin {} ({}, {} bytes)…",
+            id, asset.name, asset.size
+        );
+        let bytes = crate::download::fetch_bytes(client, &asset.browser_download_url).await?;
+        crate::download::verify_sha256(&bytes, expected_hash)
+            .with_context(|| format!("Integrity check failed for {}", asset.name))?;
+        info!("Checksum OK: {}", asset.name);
+
+        let staging = home
+            .join(".vox")
+            .join("plugins-staging")
+            .join(format!("{id}-{}.incoming", release.version));
+        let _ = fs::remove_dir_all(&staging);
+        crate::download::extract(&bytes, &staging, &asset.name)?;
+        let (installed_id, dest) = install_plugin_from_staging(&staging, &plugins_root)?;
+        let _ = fs::remove_dir_all(&staging);
+        installed.push((installed_id, dest));
+    }
+    Ok(installed)
 }
 
 /// Place each binary the tier ships, plus `voxup` itself (so uninstall works
@@ -684,6 +859,81 @@ mod tests {
         assert!(
             voxup_bytes.iter().all(|&b| b == 0xBB),
             "~/.vox/bin/voxup must be the running voxup binary"
+        );
+    }
+
+    #[test]
+    fn select_ml_plugin_assets_resolves_rc_metal_and_linux_cpu_fallback() {
+        let mac_rc = crate::channel::ReleaseInfo {
+            tag: "v0.7.0-rc.5".into(),
+            version: "0.7.0-rc.5".into(),
+            assets: vec![
+                crate::channel::GhAsset {
+                    name: "mens-candle-metal-v0.7.0-macos-aarch64.zip".into(),
+                    browser_download_url: "https://example.com/metal.zip".into(),
+                    size: 100,
+                },
+                crate::channel::GhAsset {
+                    name: "oratio-v0.7.0-macos-aarch64.zip".into(),
+                    browser_download_url: "https://example.com/oratio.zip".into(),
+                    size: 100,
+                },
+            ],
+        };
+        let picked = select_ml_plugin_assets(&mac_rc, "macos-aarch64", false);
+        assert_eq!(picked.len(), 2);
+        assert_eq!(picked[0].0, "mens-candle-metal");
+        assert_eq!(
+            picked[0].1.name,
+            "mens-candle-metal-v0.7.0-macos-aarch64.zip"
+        );
+        assert_eq!(picked[1].0, "oratio");
+
+        let linux_rc = crate::channel::ReleaseInfo {
+            tag: "v0.7.0-rc.5".into(),
+            version: "0.7.0-rc.5".into(),
+            assets: vec![
+                crate::channel::GhAsset {
+                    name: "mens-candle-cuda-v0.7.0-linux-x86_64.zip".into(),
+                    browser_download_url: "https://example.com/cuda.zip".into(),
+                    size: 100,
+                },
+                crate::channel::GhAsset {
+                    name: "mens-candle-cpu-v0.7.0-linux-x86_64.zip".into(),
+                    browser_download_url: "https://example.com/cpu.zip".into(),
+                    size: 100,
+                },
+            ],
+        };
+        let cpu_only = select_ml_plugin_assets(&linux_rc, "linux-x86_64", false);
+        assert_eq!(cpu_only.len(), 1);
+        assert_eq!(cpu_only[0].0, "mens-candle-cpu");
+
+        let with_cuda = select_ml_plugin_assets(&linux_rc, "linux-x86_64", true);
+        assert_eq!(with_cuda.len(), 1);
+        assert_eq!(with_cuda[0].0, "mens-candle-cuda");
+    }
+
+    #[test]
+    fn install_plugin_from_staging_places_manifest_and_dylib() {
+        let tmp = tempdir().unwrap();
+        let staging = tmp.path().join("staging");
+        let plugins_root = tmp.path().join("plugins");
+        fs::create_dir_all(&staging).unwrap();
+        fs::write(
+            staging.join("Plugin.toml"),
+            "[plugin]\nid = \"mens-candle-metal\"\nversion = \"0.7.0\"\n",
+        )
+        .unwrap();
+        fs::write(staging.join("libmens.dylib"), b"dylib-bytes").unwrap();
+
+        let (id, dest) = install_plugin_from_staging(&staging, &plugins_root).unwrap();
+        assert_eq!(id, "mens-candle-metal");
+        assert_eq!(dest, plugins_root.join("mens-candle-metal").join("0.7.0"));
+        assert!(dest.join("Plugin.toml").is_file());
+        assert_eq!(
+            fs::read(dest.join("libmens.dylib")).unwrap(),
+            b"dylib-bytes"
         );
     }
 }

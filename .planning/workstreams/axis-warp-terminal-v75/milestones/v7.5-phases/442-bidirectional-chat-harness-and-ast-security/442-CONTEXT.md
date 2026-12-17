@@ -29,7 +29,7 @@ Expose shared `SessionHost` terminal execution, streaming inspection, interactiv
 
 ### `@term` Citations, Backend ANSI + `vox-redact` / Clavis Scrubbing & Context Budgets (`TERM-HARNESS-04`)
 - Parse `@term` mentions via a dedicated `TERM_MENTION_RE` in `crates/vox-orchestrator-mcp/src/chat_tools/chat/mentions.rs` (running before file `MENTION_RE` so `#` and `:L` tokens survive intact), supporting `@term`, `@term:last`, `@term:failed`, `@term:pinned` (`Block.pinned: bool` + `term.pin` RPC), `@term:<sid>`, `@term:<sid>#<id>`, and 1-indexed inclusive `@term:<sid>#<id>:L<a-b>`.
-- Enforce strict backend scrubbing order across `vox_terminal_*`, `@term`, `term.context`, and `SendToAgent`: (1) strip all ANSI CSI/OSC/DCS escape sequences and normalize `\r` overwrites first, (2) run upgraded `vox-redact` covering `/Users/<name>`, `/home/<name>`, `C:\Users\<name>`, PEM private keys, URL `user:pass@host` credentials, and `AIza`/`hf_`/`npm_`/`ghp_`/`sk-` tokens, and (3) scrub exact matches of resolved Clavis secret values (`vox-secrets`, length `>= 6` → `[REDACTED:CLAVIS]`).
+- Enforce strict backend scrubbing order across `vox_terminal_*`, `@term`, `term.context`, and `SendToAgent`: (1) strip all ANSI CSI/OSC/DCS escape sequences and normalize `\r` overwrites first, (2) run upgraded `vox-redact` covering `$HOME>`, `/home/<name>`, `C:\Users\<name>`, PEM private keys, URL `user:pass@host` credentials, and `AIza`/`hf_`/`npm_`/`ghp_`/`sk-` tokens, and (3) scrub exact matches of resolved Clavis secret values (`vox-secrets`, length `>= 6` → `[REDACTED:CLAVIS]`).
 - Enforce a `16 KiB` / `200`-line default per-block budget using **head `40` lines + tail `160` lines** (preserving exit diagnostics) with a pagination hint for `vox_terminal_read(session_id, block_id, line_start, line_end)`, and a `32 KiB` total `@term` prompt envelope per turn.
 - Route `SendToAgent` via structured `{ session_id, block_id, line_range }` / `@term:<sid>#<id>[:L<a-b>]` references resolved on the Rust backend so raw unredacted frontend DOM text never enters an LLM prompt.
 
@@ -64,7 +64,7 @@ Expose shared `SessionHost` terminal execution, streaming inspection, interactiv
 <specifics>
 ## Specific Ideas
 
-- Remember `vox-arch-check`'s `[no-hardcoded-abs-path]` rule when implementing `/Users/<name>` and `/home/<name>` path redaction in `vox-redact`: construct patterns without literal `"/usr`, `"/bin`, `"/etc`, `"/tmp`, or `"/home` substrings if flagged by `vox-arch-check`, and verify with `cargo run -p vox-arch-check`.
+- Remember `vox-arch-check`'s `[no-hardcoded-abs-path]` rule when implementing `$HOME>` and `/home/<name>` path redaction in `vox-redact`: construct patterns without literal `"/usr`, `"/bin`, `"/etc`, `"/tmp`, or `"/home` substrings if flagged by `vox-arch-check`, and verify with `cargo run -p vox-arch-check`.
 - Follow `00-core.md` Rule 11 strictly on `contracts/operations/catalog.v1.yaml`: insert the 4 `vox_terminal_*` rows at their sorted position with a targeted edit and generate downstream files via `operations-sync --write` (never re-serialize `catalog.v1.yaml`).
 
 </specifics>

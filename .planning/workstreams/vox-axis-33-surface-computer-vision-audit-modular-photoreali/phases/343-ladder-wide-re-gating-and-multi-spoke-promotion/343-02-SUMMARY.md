@@ -13,5 +13,5 @@ completed: 2026-11-13
 
 # Phase 343 Plan 02 Summary: Full-Ladder Multi-Spoke Promotion
 
-- Multi-spoke Hub staging ([stage_publish_bundle_spoke](file:///Users/brbrainerd/dev/vox/crates/vox-populi/src/mens/hub_sync.rs)), CLI `--spoke` parsing ([hub.rs](file:///Users/brbrainerd/dev/vox/crates/vox-ml-cli/src/commands/mens/hub.rs)), and [mens-models.md](file:///Users/brbrainerd/dev/vox/docs/src/reference/mens-models.md) card-generation foundations pass automated checks.
+- Multi-spoke Hub staging ([stage_publish_bundle_spoke](crates/vox-populi/src/mens/hub_sync.rs)), CLI `--spoke` parsing ([hub.rs](crates/vox-ml-cli/src/commands/mens/hub.rs)), and [mens-models.md](docs/src/reference/mens-models.md) card-generation foundations pass automated checks.
 - **Deferred operator gate**: Remote HF Hub `--push` promotion across the trained ladder requires `HF_TOKEN` and operator execution after live collateral receipts pass.

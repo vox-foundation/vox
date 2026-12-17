@@ -112,7 +112,7 @@ Every mutation carried a `MUTATION-MARKER`: count 0 before, 1 during, 0 after; e
 
 **6. [Rule 3 - Interface] `select_local_route(registry, cfg)` does not take the kind or deadline.** Limits (`temperature` 0, `max_tokens` per kind, `timeout_ms`, `telemetry_skip_interaction`) are applied by `PredictRoute::tuned(kind, deadline)` in `dispatch` for both routes. Selection is called with `decide_with_telemetry(.., false)`: a prediction per keystroke must not emit a selection-decision event each time (plan 05 owns the counts-only event).
 
-**7. [Rule 1 - Constraint] The home-path canary is `/home/canary-user/project`, not a `/Users/...` path.** The tree must hold no `/Users/` string; the redactor masks both shapes. The canary fixture is a JSON file read by both the inline unit tests and the egress test (`include_str!`), so there is one hazard list.
+**7. [Rule 1 - Constraint] The home-path canary is `/home/canary-user/project`, not a `$HOME` path.** The tree must hold no `<macos-home>/` string; the redactor masks both shapes. The canary fixture is a JSON file read by both the inline unit tests and the egress test (`include_str!`), so there is one hazard list.
 
 **8. [Process] Branch.** As in plans 01 and 02 the branch is `feat/v117-harness-gates` (not protected, chosen by the orchestrator), not an `agent-*` branch. The plan commit ledger for 664-03 did not exist at start and was written with `$BASE` before the first commit.
 
@@ -124,7 +124,7 @@ Pre-existing, not touched: `tests/autonomous_chat_research_test.rs` still fails 
 - `llm_stream` appears once under `predict/` (`dispatch.rs`); no vendor hostname; `CLOUD_FALLBACK_POLICY` is not read under `predict/`; `VOX_PREDICT_CLOUD_FALLBACK` has exactly one read site (`PredictPrivacyCfg::from_env`).
 - `CloudGrant` derives `Debug` only (no `Clone`, `Default`, `new`); `select_cloud_route` takes it by value.
 - `vox ci config-registry-parity` and `vox ci secret-env-guard`: no `vox` binary in this worktree's `target/`, left to hosted CI (the keys are plain settings, not secrets; generated docs come from `ssot-autoregen`).
-- Hygiene: `TERM_MENTION_RE` is imported from `term_mentions`, no second `@term` pattern; no `/Users/` string in tracked files; `mens/data/` and `.vox/worktree-setup.marker` not committed.
+- Hygiene: `TERM_MENTION_RE` is imported from `term_mentions`, no second `@term` pattern; no `<macos-home>/` string in tracked files; `mens/data/` and `.vox/worktree-setup.marker` not committed.
 
 ## Deferred Issues
 

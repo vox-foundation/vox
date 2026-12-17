@@ -41,7 +41,7 @@ Kept PowerShell System.Management.Automation.Language.Parser AST extraction in v
 ---
 
 ### Anchored re_home() raw regex literal with (?
-Anchored re_home() raw regex literal with `(?:` so vox-arch-check [no-hardcoded-abs-path] stays clean while matching /Users/<name>, /home/<name>, and C:\Users\<name> up to path/whitespace delimiters
+Anchored re_home() raw regex literal with `(?:` so vox-arch-check [no-hardcoded-abs-path] stays clean while matching $HOME>, /home/<name>, and C:\Users\<name> up to path/whitespace delimiters
 
 **Rationale:** Explicit decision recorded in summary frontmatter.
 **Source:** 442-02-SUMMARY.md

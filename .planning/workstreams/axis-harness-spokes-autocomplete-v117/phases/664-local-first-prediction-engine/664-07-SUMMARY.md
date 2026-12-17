@@ -163,4 +163,4 @@ T-664-26 limit: the gate proves a recorded result is fresh and self-consistent a
 
 - Created files exist: the six sets, `predict-prompts.v1.json`, `predict-offline.v1.json`, the four new populi modules and their tests, `predict_eval.rs`, `gate.rs` and the three MCP test files (all in `git diff --name-only $BASE..HEAD`).
 - Commits e1e843ee6, 0fb241ea8, b7822b470 and 6233d57ae are ancestors of HEAD.
-- No `mens/data/`, Cargo manifest or `crate-edges.allow.v1.json` change in `git diff --name-only $BASE..HEAD`; no `/Users/` string in new tracked files; no marker left; not pushed.
+- No `mens/data/`, Cargo manifest or `crate-edges.allow.v1.json` change in `git diff --name-only $BASE..HEAD`; no `<macos-home>/` string in new tracked files; no marker left; not pushed.

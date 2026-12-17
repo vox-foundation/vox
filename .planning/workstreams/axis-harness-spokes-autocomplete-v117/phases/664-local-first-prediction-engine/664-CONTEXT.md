@@ -24,7 +24,7 @@ Axis can request `next_prompt`, `live_ghost` or `reply_chips` predictions throug
 - **D-664-9 Cancellation.** Client-side newest-wins plus backend hardening (select on stream close, skip closed queued requests, latest-wins registry keyed by session+kind). A short deadline arm for the new tool in `deadline_for_tool`.
 - **D-664-10 Pre-existing gap.** Phase 663's `mens_cell_scorecard` lacks a row in `contracts/gui/command-backends.v1.yaml`; fix it in the final plan alongside the new `predict` row.
 - **D-664-11 Plans.** Follow the research split, strictly sequential: 01 S1 TTFT bench + Metal receipt; 02 selector (`chat_predict()`, generic `required_param`, `"predict"` key, `register_predict_local_candidate`); 03 privacy core (config key, route type, context builder, egress tests first); 04 engine + MCP tool + cancel hardening; 05 latency tier + counts-only telemetry; 06 offline eval set + per-kind result + gate; 07 Tauri commands, contracts, command-backends rows, gate sweep.
-- Standing rules: no new crate edge (never touch crate-edges allow-list), cargo only `-p` and backgrounded, tests first for new pub fn, never `--no-verify`, no `/Users/` in tracked files, rebuilding stale installed binaries is done in the background via the build broker.
+- Standing rules: no new crate edge (never touch crate-edges allow-list), cargo only `-p` and backgrounded, tests first for new pub fn, never `--no-verify`, no `<macos-home>/` in tracked files, rebuilding stale installed binaries is done in the background via the build broker.
 </decisions>
 
 <canonical_refs>

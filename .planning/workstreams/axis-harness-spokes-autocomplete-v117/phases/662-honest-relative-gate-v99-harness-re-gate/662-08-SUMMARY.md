@@ -89,7 +89,7 @@ primary and side-suite gains and losses, and every primary base and adapter pass
 - `cargo nextest run -p vox-ml-cli eval_gate`: 130 run, 130 passed. This includes `run_gate::tests::receipt_v2` and four other tests that failed in 662-01 to 662-06 for the missing held-out suites; with `vuv_v2_bench`, `vox_arch_rust_bench` and `polyglot_ui_interop_bench` present they pass.
 - `target/debug/vox check scripts/mens/regate-v99-harness.vox`: passed. Real run: exit 0, five lines, record written.
 - Scoped doc lint (`vox-doc-pipeline --lint-only`, path relative to `docs/src`): no hard errors.
-- Acceptance greps: no `/Users/` in `contracts/reports/mens/v99-regate` or the doc; `jq -e '.hf_sync == false and ([.runs[].exit_code] == [0,0,0,0,1])'` on the batch record is true.
+- Acceptance greps: no `<macos-home>/` in `contracts/reports/mens/v99-regate` or the doc; `jq -e '.hf_sync == false and ([.runs[].exit_code] == [0,0,0,0,1])'` on the batch record is true.
 - The batch did not rewrite any root `gate_receipt.json` (`cmp` of each staged copy against its source: identical). Nothing was written under the main checkout.
 - `lint_receipt` (previously uncalled) returns no problems for all five tracked receipts.
 
@@ -130,7 +130,7 @@ None.
 
 ## Threat model
 
-T-662-22: the source runs were only read (copy, `cp -p`, read-only symlink to weights); the main checkout shows no change. T-662-23: no `/Users/` in any tracked output; enforced by the script and by a test. T-662-24: one batch record with policy commit, argv and exit codes; verdicts reproduce by test; expectations were not edited. No packages installed, no HF upload.
+T-662-22: the source runs were only read (copy, `cp -p`, read-only symlink to weights); the main checkout shows no change. T-662-23: no `<macos-home>/` in any tracked output; enforced by the script and by a test. T-662-24: one batch record with policy commit, argv and exit codes; verdicts reproduce by test; expectations were not edited. No packages installed, no HF upload.
 
 ## Self-Check: PASSED
 

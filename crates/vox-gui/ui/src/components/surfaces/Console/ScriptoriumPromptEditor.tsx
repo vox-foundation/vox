@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as transport from '../../../transport';
 import { getTerminalBridgeState, subscribeTerminalBridge, type TermShellModeId, type TerminalBridgeState } from '../../../lib/terminalBridge';
+import { GhostTextOverlay } from '../../ui/ghost/GhostTextOverlay';
+import { isGhostAcceptKey } from '../../ui/ghost/isGhostAcceptKey';
 import { Icon } from '../../ui/Icons';
 import { IntelliSensePopover } from '../../ui/IntelliSensePopover';
 import { VoxSelect } from '../../ui/Select';
@@ -245,7 +247,21 @@ export function ScriptoriumPromptEditor({
       }
       setDismissed(true); return;
     }
-    if ((e.key === 'Tab' || (e.key === 'ArrowRight' && selEnd === value.length && ghostSuffix)) && (ghostSuffix || popoverOpen)) {
+    if (
+      isGhostAcceptKey({
+        key: e.key,
+        ghost: ghostSuffix,
+        value,
+        selectionStart: selStart,
+        selectionEnd: selEnd,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        altKey: e.altKey,
+        shiftKey: e.shiftKey,
+        isComposing: e.nativeEvent?.isComposing,
+      }) ||
+      (popoverOpen && e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey)
+    ) {
       e.preventDefault(); acceptSuggestion(); return;
     }
     if (e.key === 'Enter' && e.shiftKey) {
@@ -370,9 +386,13 @@ export function ScriptoriumPromptEditor({
             className="pointer-events-none absolute inset-0 m-0 min-h-6 overflow-y-auto px-2 py-1 text-xs leading-[1.45] font-normal whitespace-pre-wrap break-words"
           >
             {tokens.map((tok, idx) => <span key={idx} className={PROMPT_TOKEN_CLASSES[tok.kind]}>{tok.text}</span>)}
-            <span data-testid="ghost" className="text-text-muted opacity-60">
-              {cursorOffset === value.length ? ghostSuffix : ''}
-            </span>
+            <GhostTextOverlay
+              ghost={ghostSuffix}
+              visible={cursorOffset === value.length}
+              mode="inline"
+              keepMounted
+              testId="ghost"
+            />
             {value.endsWith('\n') ? ' ' : null}
           </div>
           <textarea

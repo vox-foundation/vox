@@ -17847,6 +17847,7 @@ dependencies = [
  "cpal",
  "dialoguer",
  "dirs",
+ "futures-util",
  "glob",
  "hex",
  "hound",

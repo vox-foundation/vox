@@ -38,13 +38,13 @@ CLI flag spelling, JSON field ordering, scorecard column layout (follow `MensTra
 | LEDG-02 | Refuse 4th attempt, any attempt after capacity-limit, and attempts that leave the diagnosed cause unchanged | Section 1 (rules), Architecture Pattern 2 (pure `check_new_attempt`) |
 | LEDG-03 | Re-gate / capped / incomplete logged, not counted (D-1) | Section 2 (capped source of truth), **Finding 1 (4 of 5 seeded runs are capped)** |
 | LEDG-04 | Preflight marks capped incomplete; reports over-length/truncation and LoRA scale vs siblings | Sections 2 and 3, **Finding 3 (rsLoRA changes what "scale" means)** |
-| LEDG-05 | Seed harness cells from GATE-08 incl. 27B diagnosis and 4B 1536 vs 1024 | Section 5 (run dirs ARE recoverable from `/Users/brbrainerd/dev/vox/mens/runs`) |
+| LEDG-05 | Seed harness cells from GATE-08 incl. 27B diagnosis and 4B 1536 vs 1024 | Section 5 (run dirs ARE recoverable from `mens/runs`) |
 | LEDG-06 | Axis scorecard from ledger + receipts, Playwright stepper | Section 6 |
 </phase_requirements>
 
 ## Summary
 
-Three facts change the plan relative to CONTEXT.md. First, the run directories CONTEXT says are "not recovered" **do exist** read-only in the main checkout at `/Users/brbrainerd/dev/vox/mens/runs/v99-harness-v2-{0_8b,2b,4b,9b,27b}/` with `training_manifest.json`, `train-record.json`, `run_summary.json`, `training_skip_stats.json` and `telemetry.jsonl`. Steps, seq_len, lr, epochs, cap and capped status are recoverable for all five. Second, those files show **4 of the 5 seeded v99 harness runs were `capped`** (0.8B, 4B, 9B, 27B; only 2B finished). Under D-1 and D-663-3 a capped run is logged but not counted, which directly contradicts D-663-8 ("each seeded adapter is one `trained` attempt, n=1/3"). The 27B adapter that FAILED the gate was trained for 44 optimizer steps and completed 1 of 2 epochs. This needs a decision before planning (Open Question 1). Third, the 27B `alpha 8` is not a lower LoRA scale: that run passed `--use-rslora` (the others did not), and the repo's rsLoRA definition makes its effective scale 2.0 against 1.0 at the siblings. A preflight that compares raw `alpha` alone would mislabel it.
+Three facts change the plan relative to CONTEXT.md. First, the run directories CONTEXT says are "not recovered" **do exist** read-only in the main checkout at `mens/runs/v99-harness-v2-{0_8b,2b,4b,9b,27b}/` with `training_manifest.json`, `train-record.json`, `run_summary.json`, `training_skip_stats.json` and `telemetry.jsonl`. Steps, seq_len, lr, epochs, cap and capped status are recoverable for all five. Second, those files show **4 of the 5 seeded v99 harness runs were `capped`** (0.8B, 4B, 9B, 27B; only 2B finished). Under D-1 and D-663-3 a capped run is logged but not counted, which directly contradicts D-663-8 ("each seeded adapter is one `trained` attempt, n=1/3"). The 27B adapter that FAILED the gate was trained for 44 optimizer steps and completed 1 of 2 epochs. This needs a decision before planning (Open Question 1). Third, the 27B `alpha 8` is not a lower LoRA scale: that run passed `--use-rslora` (the others did not), and the repo's rsLoRA definition makes its effective scale 2.0 against 1.0 at the siblings. A preflight that compares raw `alpha` alone would mislabel it.
 
 The `skip_curriculum` jump (0 in earlier work, 222 at seq 1536, 239 at seq 1024) is **not caused by seq_len**. The curriculum counter only increments when `config.curriculum` is true (`encoding.rs:97`), the v99 runs used git `07a7005b0` where the harness profile inherited `defaults.curriculum: true` (the `curriculum: false` override landed later in `da8c04dbc`, not an ancestor), and the 222 to 239 step coincides with a different training file (`train_data_sha256` `9d9bf14c...` at 0.8B/2B vs `461cf6c2...` at 4B/9B/27B; planned steps 2230 vs 2548 at 2 epochs). Truncation is not counted anywhere today: over-length rows are truncated, not skipped, inside `fit_to_seq_len`.
 
@@ -144,7 +144,7 @@ pub fn check_new_attempt(ledger: &CellLedger, cand: &Candidate) -> Result<(), Re
 
 ### Anti-Patterns to Avoid
 - **Accepting `--kind trained` from the operator.** A capped run can then be laundered into a counted attempt; derive it from the run's own files.
-- **Storing run-directory paths or manifest absolute paths in the tracked ledger.** `training_manifest.json` contains `"/Users/brbrainerd/..."` in `train_file` and `tokenizer_path` [VERIFIED: 27B training_manifest.json]; 662-08 enforces a no-home-paths test. Snapshot only the field whitelist.
+- **Storing run-directory paths or manifest absolute paths in the tracked ledger.** `training_manifest.json` contains `"$HOME/..."` in `train_file` and `tokenizer_path` [VERIFIED: 27B training_manifest.json]; 662-08 enforces a no-home-paths test. Snapshot only the field whitelist.
 - **Referencing the run dir instead of snapshotting.** `training_manifest.json` is overwritten when a run reuses a directory (the 4B dir holds two runs, Section 5).
 - **Copying the receipt verdict into the scorecard.** Recompute with `gate_flag` so a stale receipt reads `needs_re_gate` (Phase 662 rule).
 
@@ -218,7 +218,7 @@ pub fn check_new_attempt(ledger: &CellLedger, cand: &Candidate) -> Result<(), Re
 
 ### 5. 4B / 27B run directories and training manifests (read-only, main checkout)
 
-All five run directories exist at `/Users/brbrainerd/dev/vox/mens/runs/v99-harness-v2-<size>/` (0_8b, 2b, 4b, 9b, 27b). Values read this session:
+All five run directories exist at `mens/runs/v99-harness-v2-<size>/` (0_8b, 2b, 4b, 9b, 27b). Values read this session:
 
 | Size | rank/alpha | seq_len | epochs | grad_accum | lr | cap (s) | opt steps / micro | capped | `train-record.status` | `skip_curriculum` | `train_data_sha256` (card) | epochs completed (telemetry) |
 |------|-----------|---------|--------|-----------|----|---------|-------------------|--------|-----------------------|-------------------|----------------------------|-----------------------------|
@@ -279,7 +279,7 @@ Source commands: `jq` on `training_manifest.json` (including `launch_argv`), `tr
 27B cannot be diagnosed `capacity_limit` (capped, 44 optimizer steps, epoch 2 barely started). The 4B 1536-vs-1024 comparison is confounded (Section 5). Record these as diagnoses with explicit `unverified`/`confounded` evidence flags rather than as clean findings (D-663-7 "never invent values").
 
 ### Pitfall 8: Home paths and absolute references in tracked JSON
-`training_manifest.json` has `/Users/...` paths; telemetry `train_start.output` too. Whitelist fields; relativize any path; add the no-home-paths test.
+`training_manifest.json` has `$HOME` paths; telemetry `train_start.output` too. Whitelist fields; relativize any path; add the no-home-paths test.
 
 ### Pitfall 9: Adding a CLI command touches five contract files
 The 662 precedent (commit `81845855b`, "register mens gate-status") changed `contracts/capability/capability-registry.yaml`, `contracts/cli/command-registry.yaml`, `contracts/operations/catalog.v1.yaml`, `contracts/reports/operations-catalog-inventory.v1.json` and `docs/src/reference/cli.md` (the generated `cli-command-surface` page was left to `ssot-autoregen`) [VERIFIED: git show --stat]. Do the same for `mens attempt record`/`status` and update the `cli.md` doc-parity list (`:743`). Generated files are not hand-edited.
@@ -369,7 +369,7 @@ Not a rename/refactor/migration phase. One note: ignored local state matters for
 |------------|------------|-----------|---------|----------|
 | node | vitest/Playwright | yes | v26.13.1 | - |
 | pnpm | UI tests | yes | 12.23.0 | - |
-| cargo-nextest | Rust tests | yes | `/Users/brbrainerd/.cargo/bin/cargo-nextest` | `cargo test` |
+| cargo-nextest | Rust tests | yes | `$HOME/.cargo/bin/cargo-nextest` | `cargo test` |
 | `crates/vox-gui/ui` deps and `dist` | e2e | yes (`dist`, node_modules present) | - | `pnpm install && pnpm build` |
 | tauri sidecars `target/release/vox-*-aarch64-apple-darwin` | `cargo test -p vox-gui` | yes (stand-ins) | - | see 662-07 notes |
 | Main-checkout run dirs | seeding values | yes (read-only) | - | none; values are copied into the tracked ledger once |
@@ -449,7 +449,7 @@ Cap off; capacity-limit refusal off; cause check off; seed counted as a change; 
 - `crates/vox-populi/src/mens/tensor/{preflight_train,lora_train,preset_schema}.rs`; `contracts/mens/{training-preflight.schema.json,training-presets.v1.yaml,frozen-baselines.v1.json}`; `mens/config/domain-profiles.yaml`
 - `crates/vox-gui/src/commands/mens_run_reports.rs`, `main.rs:296-312`; `crates/vox-gui/ui/src/components/surfaces/Models/MensTrainingView.tsx`; `e2e/mens-gate-badge.spec.ts`, `e2e/lib/tauriMock.ts`
 - `contracts/reports/mens/v99-regate/{batch.v1.json,*/adapter_card.json,*/gate_receipt.harness.json}`
-- Run evidence, read-only: `/Users/brbrainerd/dev/vox/mens/runs/v99-harness-v2-{0_8b,2b,4b,9b,27b}/{training_manifest,training_skip_stats,run_summary,train-record,training-preflight}.json`, `telemetry.jsonl`
+- Run evidence, read-only: `mens/runs/v99-harness-v2-{0_8b,2b,4b,9b,27b}/{training_manifest,training_skip_stats,run_summary,train-record,training-preflight}.json`, `telemetry.jsonl`
 - git: `07a7005b0`, `da8c04dbc`, `81845855b`; Phase 662 summaries 06, 07, 08
 
 ### Secondary / Tertiary

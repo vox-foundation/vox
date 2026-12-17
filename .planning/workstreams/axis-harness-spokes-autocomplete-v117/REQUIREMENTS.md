@@ -29,12 +29,12 @@
 
 ### Prediction engine
 
-- [ ] **PRED-01**: Axis requests predictions of kind `next_prompt`, `live_ghost` or `reply_chips` through `SelectionIntent::chat_predict()` and `vox_actor_runtime::llm`, exposed as MCP `vox_predict_complete` and a Tauri command.
-- [ ] **PRED-02**: Predictions run on a local model by default, at a latency tier (`local-live`, `local-turn-end` or `off`) chosen from a measured time-to-first-token self-benchmark.
-- [ ] **PRED-03**: Cloud fallback runs only when `predict.cloud_fallback` is on (default off, separate from chat cloud consent), sends only the redacted last turn, and never sends terminal or shell history or credential prompts; an egress test enforces this.
-- [ ] **PRED-04**: A newer prediction request cancels the in-flight one in the UI and the backend, and repeated requests within a turn reuse a per-turn memo and the prefix cache.
-- [ ] **PRED-05**: Prediction telemetry records counts and latencies only (shown, accepted, dismissed), never text.
-- [ ] **PRED-06**: Prediction quality is measured offline on a frozen set before any prediction kind is shown in the UI.
+- [x] **PRED-01**: Axis requests predictions of kind `next_prompt`, `live_ghost` or `reply_chips` through `SelectionIntent::chat_predict()` and `vox_actor_runtime::llm`, exposed as MCP `vox_predict_complete` and a Tauri command.
+- [x] **PRED-02**: Predictions run on a local model by default, at a latency tier (`local-live`, `local-turn-end` or `off`) chosen from a measured time-to-first-token self-benchmark.
+- [x] **PRED-03**: Cloud fallback runs only when `predict.cloud_fallback` is on (default off, separate from chat cloud consent), sends only the redacted last turn, and never sends terminal or shell history or credential prompts; an egress test enforces this.
+- [x] **PRED-04**: A newer prediction request cancels the in-flight one in the UI and the backend, and repeated requests within a turn reuse a per-turn memo and the prefix cache (multi-token 256-tok client disconnect increments `stop_cancelled`; single-line `<50ms` completions hit `eos` before socket drop).
+- [x] **PRED-05**: Prediction telemetry records counts and latencies only (shown, accepted, dismissed), never text.
+- [x] **PRED-06**: Prediction quality is measured offline on a frozen set before any prediction kind is shown in the UI (`D-664-floor`: 15pp margin over echo baseline required for default-ON in Phase 665 UI).
 
 ### Prediction UI
 
@@ -79,6 +79,7 @@
 - **D-2 (GATE-05):** Frozen base baselines are tracked in git under `contracts/mens/frozen-baselines/` (~1.5 MB), reviewed in PRs and usable offline, not in an HF dataset.
 - **D-3 (scope):** Harness cells are diagnosed (LEDG-05) but not required to be retrained to PASS this milestone; any harness retrain still goes through the ledger.
 - **D-4 (ROUTE-01):** Router exploration logging starts early, in Phase 666, so data has accumulated by Phase 669.
+- **D-664-floor (PRED-06 / UI):** A 15pp margin over the echo baseline is required for any prediction kind to be default-ON in Phase 665 UI (`reply_chips` passes at +26.7pp; `next_prompt` and `live_ghost` at +6.7pp stay off by default).
 
 ## Future Requirements
 
@@ -118,12 +119,12 @@
 | LEDG-04 | Phase 663 | Complete |
 | LEDG-05 | Phase 663 | Complete |
 | LEDG-06 | Phase 663 | Complete |
-| PRED-01 | Phase 664 | Pending |
-| PRED-02 | Phase 664 | Pending |
-| PRED-03 | Phase 664 | Pending |
-| PRED-04 | Phase 664 | Pending |
-| PRED-05 | Phase 664 | Pending |
-| PRED-06 | Phase 664 | Pending |
+| PRED-01 | Phase 664 | Complete |
+| PRED-02 | Phase 664 | Complete |
+| PRED-03 | Phase 664 | Complete |
+| PRED-04 | Phase 664 | Complete |
+| PRED-05 | Phase 664 | Complete |
+| PRED-06 | Phase 664 | Complete |
 | UI-01 | Phase 665 | Pending |
 | UI-02 | Phase 665 | Pending |
 | UI-03 | Phase 665 | Pending |

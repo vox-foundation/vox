@@ -2030,6 +2030,8 @@ export default function App() {
 
   const loquelaComposer = (
     <Loquela
+      sessionId={activeSessionId}
+      messages={activeChatMessages}
       chips={chips}
       setChips={setChips}
       onSubmit={submitFromComposer}

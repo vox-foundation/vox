@@ -122,7 +122,7 @@ Behaviour changes to know about:
 - `cargo nextest run -p vox-orchestrator -E 'test(catalog) | test(mens_spoke_routing)'`: 58 passed; 1 failed and 1 timed out, both network tests unrelated to this work (`catalog::tests::test_huggingface_catalog_known_models_modern`, same failure as before; `catalog_classifier::...classify_models_tags_uptime_and_long_context`). A `test(gate)` run also matches the network test `hub::tests::hf_token_propagates_to_hugging_face_hub_token` (substring "propagates"), which times out.
 - Frontend: vitest Models 49 passed; Playwright `mens-gate-badge` 7 passed.
 - `cargo check -p vox-gui` and `cargo check -p vox-ml-cli --features gpu`: clean for the touched code.
-- No `/Users/` strings were added to tracked files; no `mens/data/*` was committed.
+- No `<macos-home>/` strings were added to tracked files; no `mens/data/*` was committed.
 
 ---
 

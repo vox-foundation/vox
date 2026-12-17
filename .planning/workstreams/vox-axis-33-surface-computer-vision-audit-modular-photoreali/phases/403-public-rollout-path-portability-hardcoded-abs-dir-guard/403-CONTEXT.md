@@ -15,12 +15,12 @@ Ensure the Vox public rollout contains no machine-local hardcoded absolute files
 ## Implementation Decisions
 
 ### ABS-DIR-GUARD-01: Portable Relative & Env-Derived Path Rollout
-- Scrub machine-local absolute paths (`/Users/<user>`, `/home/<user>`, `C:\Users\<user>`, `C:/Users/<user>`, `.gemini/antigravity/brain/`, `/private/tmp/`, `/private/var/folders/`) across workspace scripts, GUI CV flywheel harnesses & checked-in artifacts (`vox` and `../vox-axis`), Rust tests (`std::env::temp_dir()`), contracts, and 17 active `docs/src/` files.
-- Preserve synthetic cross-OS test fixtures (`/home/alice`, `/Users/bob`, `C:\Users\bob`) inside unit test contexts so cross-platform path-handling coverage remains intact.
+- Scrub machine-local absolute paths (`$HOME>`, `/home/<user>`, `C:\Users\<user>`, `C:$HOME>`, `.gemini/antigravity/brain/`, `/private/tmp/`, `/private/var/folders/`) across workspace scripts, GUI CV flywheel harnesses & checked-in artifacts (`vox` and `../vox-axis`), Rust tests (`std::env::temp_dir()`), contracts, and 17 active `docs/src/` files.
+- Preserve synthetic cross-OS test fixtures (`/home/alice`, `$HOME`, `C:\Users\bob`) inside unit test contexts so cross-platform path-handling coverage remains intact.
 
 ### ABS-DIR-GUARD-02: TOESTUB `vox/fs/hardcoded-abs-dir` + Hot-Path Performance
 - Add `HardcodedAbsDirDetector` (`crates/vox-code-audit/src/detectors/hardcoded_abs_dir.rs`, rule ID `vox/fs/hardcoded-abs-dir` in `crates/vox-code-audit/src/diagnostics/catalog.rs`, registered in `crates/vox-code-audit/src/detectors/mod.rs`).
-- Use O(1) file-level and line-level byte pre-filters (`/Users/`, `/home/`, `Users\`, `Users/`, `.gemini/antigravity/brain/`, `/private/tmp/`, `/private/var/folders/`, `:/`) so clean files skip allocation/regex work completely.
+- Use O(1) file-level and line-level byte pre-filters (`<macos-home>/`, `/home/`, `Users\`, `Users/`, `.gemini/antigravity/brain/`, `/private/tmp/`, `/private/var/folders/`, `:/`) so clean files skip allocation/regex work completely.
 - Tier 1 (`Severity::Error`): machine-local home/scratch directories across Rust, TypeScript, Python, GDScript, and Vox (with synthetic test-user exemptions limited to test contexts).
 - Tier 2 (`Severity::Warning`): unanchored OS root paths in non-test/non-const production code.
 - Optimize `MagicValueDetector` (`crates/vox-code-audit/src/detectors/magic_value.rs`) by replacing 3 per-line regex checks (`comment_re`, `const_def_re`, `test_attr_re`) with `trim_start()` prefix checks and gating `port_rule`, `ip_rule`, `path_rule`, and `db_conn_rule` behind cheap byte checks (`:`, `.`, `/`, `\`).

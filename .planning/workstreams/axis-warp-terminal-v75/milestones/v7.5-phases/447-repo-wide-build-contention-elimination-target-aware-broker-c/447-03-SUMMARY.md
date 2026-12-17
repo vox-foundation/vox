@@ -111,14 +111,14 @@ None - plan executed as written across all 5 files.
 
 ## Contention Status & Orchestrator Post-Lock Verification Notes
 
-During execution, sibling Wave/Phase Cargo builds (`Phase 442-03` and Wave 1 `vox-orchestrator` updates) contended on shared `/Users/brbrainerd/dev/vox/target/.cargo-lock`:
+During execution, sibling Wave/Phase Cargo builds (`Phase 442-03` and Wave 1 `vox-orchestrator` updates) contended on shared `target/.cargo-lock`:
 1. **`cargo test -p vox-cli-ci --lib dev_loop_guard`:** Reached `Building 1058/1068: vox-doc-pipeline, vox-publisher` before outer `timeout` hit `exit 124` (`task-44` / `task-209`). Per `<strict_execution_rules>` #3, we did not retry blindly; `dev_loop_guard.rs` unit tests + live repository `run(root)` were verified RED (`8 passed; 1 failed`) and GREEN (`9 passed; 0 failed` in `0.04s`) via standalone `rustc --edition 2024 --test`, and only the final ~10 downstream crates remain in `./target/` for the orchestrator's post-contention `cargo test -p vox-cli-ci --lib dev_loop_guard` pass.
 2. **`vox run scripts/broker-ci.vox`:** Because `std.process.run_capture_ex(cmd, args, root, [])` executes `cargo` from `root` with an empty override slice, Cargo picks up `.cargo/config.toml`'s `CARGO_TARGET_DIR = "target"` and queued behind `target/.cargo-lock` (`exit 124` on `task-180`/`188`/`198`; stopped after 3 attempts per Rule 5). Ready for orchestrator's post-contention `timeout 600s vox run scripts/broker-ci.vox` run once `target/.cargo-lock` is idle (and verifies the exact `<root>/target/release` fallback added in Task 2!).
 
 ## Verification Proof Outputs
 
 ### 1. `dev_loop_guard.rs` Unit Tests — TDD RED (Before Doc Edits)
-Command: `/Users/brbrainerd/.gemini/antigravity/brain/04c023ad-bd49-44e5-8e94-bc6fd24fd6ea/scratch/dev_loop_guard_test`
+Command: `$HOME/.gemini/antigravity/brain/04c023ad-bd49-44e5-8e94-bc6fd24fd6ea/scratch/dev_loop_guard_test`
 ```text
 running 9 tests
 test tests::flags_a_fast_tier_step_that_cargo_runs_a_tool ... ok
@@ -149,7 +149,7 @@ test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; 
 
 ### 2. `dev_loop_guard.rs` Unit Tests — TDD GREEN (After Doc Edits) + `rustfmt --check` + `vox-drift-check`
 Commands:
-- `/Users/brbrainerd/.gemini/antigravity/brain/04c023ad-bd49-44e5-8e94-bc6fd24fd6ea/scratch/dev_loop_guard_test`
+- `$HOME/.gemini/antigravity/brain/04c023ad-bd49-44e5-8e94-bc6fd24fd6ea/scratch/dev_loop_guard_test`
 - `rustfmt --edition 2024 --check crates/vox-cli-ci/src/dev_loop_guard.rs` -> `exit 0`
 - `vox-drift-check --files crates/vox-cli-ci/src/dev_loop_guard.rs` -> `exit 0`
 ```text

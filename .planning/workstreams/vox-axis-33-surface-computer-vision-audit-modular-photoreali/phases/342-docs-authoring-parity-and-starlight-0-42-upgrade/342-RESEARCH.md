@@ -293,7 +293,7 @@ Prescription: put this predicate in `docs-astro/src/utils/links-validator-exclud
 
 ### Failure 1: `t3-vox-wave4-gap-closure-and-live-pipeline-audit-2026.md`
 
-- File lives at `docs/src/architecture/`; every code link uses `../../../../crates/...` (4 ups). From `docs/src/architecture/` 3 ups reach the repo root (`architecture` -> `src` -> `docs` -> repo); 4 ups land in `~/dev/`, hence `resolves outside repository root: '/Users/brbrainerd/dev/crates/...'` [VERIFIED: build log + Read of lines 45-151].
+- File lives at `docs/src/architecture/`; every code link uses `../../../../crates/...` (4 ups). From `docs/src/architecture/` 3 ups reach the repo root (`architecture` -> `src` -> `docs` -> repo); 4 ups land in `~/dev/`, hence `resolves outside repository root: '$HOME/dev/crates/...'` [VERIFIED: build log + Read of lines 45-151].
 - **Many** links are affected, not one: `grep` finds the 4-up form on lines 48-50, 60, 72, 73, 87, 88, 101, 115, 127, 128, 139, 140, 149, 151 and more. The build reported only the first because the plugin throws on the first bad link in a file.
 - Fix: replace every `](../../../../crates/` with `](../../../crates/` (and any other `../../../../` link into the repo; the trial `sed` of `(../../../../crates/` -> `(../../../crates/` left zero 4-up links and the page built and validated). Hand-authored doc (not generated), so a direct edit is correct. It is an existing `docs/src` page; keep its frontmatter untouched (doc-lint rules apply only to new/substantially authored docs).
 

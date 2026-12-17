@@ -13,6 +13,8 @@ use super::predict_tier_policy::Policy;
 pub const S1_RECEIPT_REL: &str = "contracts/reports/mens-predict-ttft-s1.v1.json";
 /// The tier budgets plan 06 reads, relative to the workspace root.
 pub const TIERS_REL: &str = "contracts/mens/predict-latency-tiers.v1.yaml";
+/// Environment knob overriding the prefix-cache LRU slot count (default 2, clamped to 1..=16).
+pub const PREFIX_CACHE_SLOTS_ENV: &str = "VOX_MENS_PREFIX_CACHE_SLOTS";
 pub const RECEIPT_SCHEMA: &str = "vox_mens_predict_ttft_s1_v1";
 pub const TIERS_SCHEMA: &str = "vox_predict_latency_tiers_v1";
 

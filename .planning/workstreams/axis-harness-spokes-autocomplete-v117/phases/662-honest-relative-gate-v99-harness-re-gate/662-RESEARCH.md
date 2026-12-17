@@ -77,7 +77,7 @@ Power at n=200 is at least 0.80 only if psi <= 0.349. Using observed psi would c
 
 ### B2. The v99 answers were generated with a prompt layout another session considers wrong
 
-`git -C /Users/brbrainerd/dev/vox diff` on `eval_spoke.rs` and `eval_harness_suites.rs` (uncommitted) [VERIFIED: diff read this session]:
+`git -C $HOME/dev/vox diff` on `eval_spoke.rs` and `eval_harness_suites.rs` (uncommitted) [VERIFIED: diff read this session]:
 - Rewrites the prompt layout for **all six harness suites** to match training: `tool` turns keep their own role (v99 eval wrapped them as user `<tool_response>`), earlier assistant turns get an empty think block; injection_resist keeps the user turn.
 - Adds `inputs.prompt = "training-chatml"` to each report.
 - Also changes vuv/rust/polyglot prompting and scoring (not harness).
@@ -155,7 +155,7 @@ The root receipts of 0.8B-9B are **passed** (written with `--policy ...v99-<size
 
 ## Spike S3 (done on paper, no inference)
 
-Source: `/Users/brbrainerd/dev/vox/mens/runs/v99-harness-v2-*` read-only. g = items only the adapter passes, l = only the base passes, p = two-sided exact McNemar, CI = Newcombe-10 95% for adapter minus base.
+Source: `mens/runs/v99-harness-v2-*` read-only. g = items only the adapter passes, l = only the base passes, p = two-sided exact McNemar, CI = Newcombe-10 95% for adapter minus base.
 
 | Suite (n) | 0.8B | 2B | 4B | 9B | 27B |
 |---|---|---|---|---|---|
@@ -234,7 +234,7 @@ Scope: only `harness` moves to the relative rule (select by a `rule: relative_v2
 ### Pattern 3: tracked baselines and bound inputs
 - `contracts/mens/frozen-baselines/<size>/suite_report.<suite>.json` (7 per size, about 320 KB total; no `ckpt.jsonl`, those hold raw model output).
 - `contracts/mens/frozen-baselines.v1.json`: per `base_pin`: size label, dir, per-file blake3, per-suite item-file blake3 (`mens/data/harness_suites/*.v1.jsonl`, `agent_episodes/episodes.v1.jsonl` + `tool-catalog.v1.json`), decode `{max_tokens:1024, temperature:0.0, seed:42, prefix_cache:true}`, scorer ids, prompt tag (`legacy`).
-- **Strip absolute paths** from the copied reports (`inputs.items` contains `/Users/<name>/...`; the repo is public). The control is always loaded from this index, so byte equality with the run-dir copy is not needed; compare `(id, passed)`.
+- **Strip absolute paths** from the copied reports (`inputs.items` contains `$HOME>/...`; the repo is public). The control is always loaded from this index, so byte equality with the run-dir copy is not needed; compare `(id, passed)`.
 - Receipt `inputs`: `suites{name: {report_blake3, base_blake3, items_blake3, n}}`, `datasets`, `base_pin`, `adapter_sha256`, `decode_blake3` (currently null for harness: it is read only from the collateral report), `scorer`. Staleness compares these key by key so the badge tooltip can name what changed.
 - "Current scorer" must come from the index, **never** from the running binary's `VOX_GIT_HASH`, or every commit invalidates every receipt. Keep `source_commit` as information only.
 - At gate time verify `adapter_sha256` against the weights when present; `gate-status` trusts the card (no rehash of 40-435 MB weights).
@@ -248,7 +248,7 @@ Pure function over (policy, baseline index, receipts), run as a Rust test over c
 
 ### Pattern 6: the re-gate batch
 1. Policy + baselines committed first (clean tree), binary built through the broker from that commit.
-2. Stage copies of the run-dir JSON/JSONL (`adapter_card`, `training_manifest`, `telemetry.jsonl`, `suite_report.*`) into the worktree's gitignored `mens/runs/`; symlink weights read-only. Never write into `/Users/brbrainerd/dev/vox`.
+2. Stage copies of the run-dir JSON/JSONL (`adapter_card`, `training_manifest`, `telemetry.jsonl`, `suite_report.*`) into the worktree's gitignored `mens/runs/`; symlink weights read-only. Never write into `$HOME/dev/vox`.
 3. `eval-gate --run-dir R --no-hf-sync` for the five sizes in one invocation sequence.
 4. Copy receipts (relative `run_dir`) to `contracts/reports/mens/v99-regate/` with a batch manifest.
 5. Generate the postmortem table from those receipts (a `gate-status` markdown output is enough) into `docs/src/architecture/mens-v99-harness-regate-findings-2026.md` (frontmatter + `kb:summary` required).
@@ -272,7 +272,7 @@ Postmortem caveats to include: B2, B3; four runs `capped: true` (all but 2B), 27
 
 | Category | Found | Action |
 |---|---|---|
-| Stored data | Receipts and `spoke_gates.json` in `/Users/brbrainerd/dev/vox/mens/runs/*` naming deleted policies | They become `needs_re_gate` automatically; no migration. Re-running eval-gate there is the operator's step after merge |
+| Stored data | Receipts and `spoke_gates.json` in `mens/runs/*` naming deleted policies | They become `needs_re_gate` automatically; no migration. Re-running eval-gate there is the operator's step after merge |
 | Live service config | HF Hub cards may carry old spoke states | None this phase (HF sync off) |
 | OS-registered state | None found (no scheduled task references policy names; not exhaustively audited) | None |
 | Secrets/env vars | `VOX_MENS_HF_SYNC` (unchanged) | None |
@@ -341,7 +341,7 @@ Threats: edited or hand-written receipt (tampering): recompute states from bound
 | Dependency | Available | Note |
 |---|---|---|
 | cargo (broker shim), cargo-nextest 0.9.143 | yes | |
-| v99 run dirs | yes | only in `/Users/brbrainerd/dev/vox/mens/runs`, read-only |
+| v99 run dirs | yes | only in `mens/runs`, read-only |
 | GPU | not needed | |
 | v99 training JSONL | **no** | leakage re-scan impossible |
 

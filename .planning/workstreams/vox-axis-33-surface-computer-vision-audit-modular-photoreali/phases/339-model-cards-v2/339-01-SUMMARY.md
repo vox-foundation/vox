@@ -77,7 +77,7 @@ All cargo runs were `-p vox-populi --features mens-hf-hub`, one crate at a time.
 
 The five required tests appear by name in the output: `stale_pass_is_needs_re_gate`, `retired_rule_fail_reads_failed_and_quotes_refusal`, `current_pass_is_passed`, `missing_requirement_fails_closed`, `load_requirement_embedded_matches_disk`. The six goldens were not regenerated (`VOX_UPDATE_GOLDEN` never set) and `git diff HEAD` on `hub_sync.rs`, `mens/mod.rs` and `tests/golden/hub_cards/` is empty. The askama template needed no whitespace tuning: it is `{{ frontmatter }}{{ body }}` with no trailing newline.
 
-Acceptance greps: `hub_card.rs` and `hub_card_tests.rs` gone; `dep:askama` and `dep:vox-eval` each appear once under `mens-hf-hub`; `default-features = false, features = ["config"]` appears once; `path = "hub/model.md"` appears once; `check_collateral_report` is defined once and the three guards exist; `/Users/` and `/home/` appear 0 times in `facts_tests.rs`; `crates/vox-eval/src/collateral_evidence.rs` does not exist; mod.rs 36, facts.rs 355 and render.rs 65 lines.
+Acceptance greps: `hub_card.rs` and `hub_card_tests.rs` gone; `dep:askama` and `dep:vox-eval` each appear once under `mens-hf-hub`; `default-features = false, features = ["config"]` appears once; `path = "hub/model.md"` appears once; `check_collateral_report` is defined once and the three guards exist; `<macos-home>/` and `/home/` appear 0 times in `facts_tests.rs`; `crates/vox-eval/src/collateral_evidence.rs` does not exist; mod.rs 36, facts.rs 355 and render.rs 65 lines.
 
 ### Cargo.lock, crate edges, hakari
 

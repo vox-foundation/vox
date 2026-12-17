@@ -24,4 +24,4 @@ score: 4/4 must-haves verified
 
 - `cargo test -p vox-repository --test federation_tests`: `6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s`.
 - `cargo run -p vox-cli -- ci cross-repo-parity`: `cross-repo-parity OK (4/4 present repositories, 55 shared contract file(s) verified, skipped optional: [])`.
-- `node /Users/brbrainerd/.gemini/antigravity/gsd-core/bin/gsd-tools.cjs phase uat-passed 404 --require-verification`: verified post-review-fix.
+- `node $HOME/.gemini/antigravity/gsd-core/bin/gsd-tools.cjs phase uat-passed 404 --require-verification`: verified post-review-fix.

@@ -21,7 +21,7 @@ requirements: [DATA-01, DATA-02, DATA-03, DATA-04]
   - Emit provenance JSON (`contracts/reports/mens-harness-corpus-v97-provenance.json`).
 - **572-03 (`DATA-03`, Clean-Checkout Mix Registry & Path Sanitizer):** `crates/vox-corpus/src/training/mix_prepare.rs`, `crates/vox-corpus/src/corpus/mix/{mod.rs,tests.rs}`
   - Extend `is_declared_generated_mix_source` in `mix_prepare.rs` so clean-checkout CI passes when `.gitignore`d `target/dogfood_v97/**` and `mens/data/*.jsonl` generated sources are absent on disk while remaining `optional: false` fail-closed at mix runtime.
-  - Normalize paths written into `*.mix_report.json` in `corpus/mix/mod.rs` to workspace-relative forward-slash strings (zero `/Users/...` or `C:\...` host paths).
+  - Normalize paths written into `*.mix_report.json` in `corpus/mix/mod.rs` to workspace-relative forward-slash strings (zero `$HOME` or `C:\...` host paths).
 
 ## Wave 2 (`[SEQUENTIAL]`, CLI Wire-Up, Release Build & Materialization)
 - **572-04:** Wire `vox-ml-cli mens corpus build-rust-v97` and `build-harness-v97`, rebuild release `vox-ml-cli --features gpu,execution-api` (after `pgrep -fl vox-ml-cli` preflight), materialize curated `rust` and `harness` mixes, and write `contracts/reports/mens-{rust,harness}-corpus-v97-provenance.json`.

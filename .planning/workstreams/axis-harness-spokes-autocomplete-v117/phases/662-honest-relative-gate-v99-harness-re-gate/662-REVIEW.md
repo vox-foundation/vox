@@ -195,11 +195,11 @@ These verdicts are disclosed as post hoc, but the machine check gives false assu
 
 **Files:** `gate_policy.rs:84-90` (`card_path.display()`), `frozen_baselines.rs:46-49, 97-101` (`path.display()`), `relative_support.rs:116-118` (`rel_to`), `check_relative.rs:196-207`
 **Issue:**
-- Gate failure reasons embed absolute paths such as `/Users/<name>/.../adapter_card.json`. `gated_state` writes them into `SpokeGateRow.reason`, then `spoke_gates.json`, which `stage_publish_bundle_spoke` stages for the Hub as `spokes/<spoke>/spoke_gates.json`. They also reach the GUI tooltip and the CLI.
+- Gate failure reasons embed absolute paths such as `$HOME>/.../adapter_card.json`. `gated_state` writes them into `SpokeGateRow.reason`, then `spoke_gates.json`, which `stage_publish_bundle_spoke` stages for the Hub as `spokes/<spoke>/spoke_gates.json`. They also reach the GUI tooltip and the CLI.
 - `rel_to` returns the path unchanged when it is not under `root`. A run dir or `--runs-dir` argument outside the workspace puts `$HOME` into `run_dir` and `argv` in tracked receipts.
-- The batch script's `contains("/Users/")` guard does not cover `/home/...` or Windows layouts.
+- The batch script's `contains("<macos-home>/")` guard does not cover `/home/...` or Windows layouts.
 
-**Fix:** Emit root-relative or basename-only paths in reasons. Make `rel_to` return the basename (or error) for paths outside the root. Scan for the platform-neutral home prefix, not a literal `/Users/`.
+**Fix:** Emit root-relative or basename-only paths in reasons. Make `rel_to` return the basename (or error) for paths outside the root. Scan for the platform-neutral home prefix, not a literal `<macos-home>/`.
 
 ### WR-12: The batch script cannot distinguish "refused" from "failed" and can ship a stale source receipt
 

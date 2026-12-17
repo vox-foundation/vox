@@ -15,4 +15,4 @@ verified: 2026-11-13
   - Includes `corpus::vox_reasoning_synth::tests::every_generated_reasoning_row_has_valid_vox_ast_and_concise_closed_think` (`ok`) and `corpus::vox_reasoning_synth::tests::generated_reasoning_rows_have_zero_leakage_against_vox_think_slice` (`ok`).
 
 ## Prior Plan Summary Reference
-- Implementation details and `REGFIX-01..04` scope are documented in [345-01-SUMMARY.md](file:///Users/brbrainerd/dev/vox/.planning/phases/345-mens-regression-root-cause-fixes/345-01-SUMMARY.md).
+- Implementation details and `REGFIX-01..04` scope are documented in [345-01-SUMMARY.md](.planning/phases/345-mens-regression-root-cause-fixes/345-01-SUMMARY.md).

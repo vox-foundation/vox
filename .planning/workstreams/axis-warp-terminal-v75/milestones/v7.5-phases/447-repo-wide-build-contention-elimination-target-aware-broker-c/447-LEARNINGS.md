@@ -209,7 +209,7 @@ Upgraded docs/src/contributors/build-broker-usage.md to full KB-compliant YAML f
 ## Lessons
 
 ### Running cargo test --manifest-path crates/vox-cargo-shim/Cargo.toml from...
-Running `cargo test --manifest-path crates/vox-cargo-shim/Cargo.toml` from `/Users/brbrainerd/dev/vox` without `CARGO_TARGET_DIR` set in the environment caused Cargo to inject `.cargo/config.toml`'s `[env] CARGO_TARGET_DIR = "target"` (`/Users/brbrainerd/dev/vox/target`) into `tests/queue_serializes.rs`, contending with a sibling `vox-cli` build on the host root target dir. Passing `CARGO_TARGET_DIR=/Users/brbrainerd/dev/vox/crates/vox-cargo-shim/target VOX_BROKER_NO_SCCACHE=1` isolated `queue_serializes.rs` completely from both `/Users/brbrainerd/dev/vox/target` and the host `sccache` daemon (`2.03s`).
+Running `cargo test --manifest-path crates/vox-cargo-shim/Cargo.toml` from `$HOME/dev/vox` without `CARGO_TARGET_DIR` set in the environment caused Cargo to inject `.cargo/config.toml`'s `[env] CARGO_TARGET_DIR = "target"` (`target`) into `tests/queue_serializes.rs`, contending with a sibling `vox-cli` build on the host root target dir. Passing `CARGO_TARGET_DIR=crates/vox-cargo-shim/target VOX_BROKER_NO_SCCACHE=1` isolated `queue_serializes.rs` completely from both `target` and the host `sccache` daemon (`2.03s`).
 
 **Context:** Recorded during phase execution and deviation tracking.
 **Source:** 447-01-SUMMARY.md

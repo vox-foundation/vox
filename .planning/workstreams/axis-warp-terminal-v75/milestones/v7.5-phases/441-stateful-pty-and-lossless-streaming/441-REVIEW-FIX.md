@@ -142,7 +142,7 @@ status: all_fixed
 
 ## Verification
 
-All edits and verification gates ran directly in the **main checkout** (`/Users/brbrainerd/dev/vox`, honoring `.planning/config.json` `workflow.use_worktrees = false`; zero git commands executed due to the shared git index):
+All edits and verification gates ran directly in the **main checkout** (`$HOME/dev/vox`, honoring `.planning/config.json` `workflow.use_worktrees = false`; zero git commands executed due to the shared git index):
 
 1. `rustfmt --edition 2024` across all 14 touched `.rs` files → **PASS** (exit 0)
 2. `cargo test -p vox-terminal-core` → **PASS** (`110 passed; 0 failed` across unit + 13 integration test suites, 0 compiler warnings)

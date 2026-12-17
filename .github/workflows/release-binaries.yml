@@ -181,7 +181,12 @@ jobs:
           for f in vox-${{ env.RELEASE_TAG }}-*.tar.gz; do
             rm -f vox
             tar -xzf "$f"
-            ./vox --version
+            ver_out="$(./vox --version)"
+            echo "$ver_out"
+            if [[ "${{ matrix.target }}" == *linux* && "$ver_out" == *"+build.dev"* ]]; then
+              echo "::error::Linux binary reported +build.dev ($ver_out)"
+              exit 1
+            fi
           done
           for f in vox-ml-cli-*.tar.gz; do
             rm -f vox-ml-cli
@@ -197,10 +202,8 @@ jobs:
           for f in vox-lsp-*.tar.gz; do
             rm -f vox-lsp
             tar -xzf "$f"
-            # vox-lsp takes no CLI args and serves JSON-RPC over stdio until EOF;
-            # it does not parse --help. Redirecting stdin from /dev/null makes it
-            # see immediate EOF and exit, which is the smoke check here.
-            ./vox-lsp < /dev/null
+            ./vox-lsp --version
+            ./vox-lsp --help >/dev/null
           done
 
       - name: Smoke test packaged binary (Windows)
@@ -623,6 +626,15 @@ jobs:
             echo "$sum  $(basename "$f")" >> checksums.txt
           done
 
+      - name: Build and validate release manifest
+        run: |
+          cargo run --locked -p vox-cli -- ci release-manifest \
+            --artifacts-dir release-artifacts \
+            --checksums release-artifacts/checksums.txt \
+            --out release-artifacts/release-manifest.v1.json \
+            --tag "${{ env.RELEASE_TAG }}" \
+            --commit "${{ github.sha }}"
+
       # Supply-chain SBOM (SPDX) over the published artifacts. continue-on-error so
       # a tooling hiccup can NEVER block a release; the SBOM is attached only if
       # generated. NOTE: unverified in local dev — validate on the first tag run.
@@ -642,7 +654,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: rehearsal-checksums
-          path: release-artifacts/checksums.txt
+          path: |
+            release-artifacts/checksums.txt
+            release-artifacts/release-manifest.v1.json
           if-no-files-found: error
 
       - name: Create release with assets
@@ -654,6 +668,7 @@ jobs:
           files: |
             release-artifacts/release-*/*
             release-artifacts/checksums.txt
+            release-artifacts/release-manifest.v1.json
             release-artifacts/sbom.spdx.json
             scripts/install.sh
             scripts/install.ps1

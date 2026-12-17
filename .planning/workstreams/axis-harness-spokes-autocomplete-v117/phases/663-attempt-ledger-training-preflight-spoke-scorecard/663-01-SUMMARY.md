@@ -55,7 +55,7 @@ Pure, hash-chained, append-only attempt ledger per (spoke, size) cell in `vox_po
 - `cargo nextest run -p vox-populi --features mens attempt_ledger attempt_rules`: 21 passed, 0 failed (6 ledger tests, 15 rules tests; includes the schema test and the "refusal leaves file byte-identical" test).
 - `cargo clippy -p vox-populi --features mens --all-targets`: no warning in the new files. (With `-D warnings` the run stops on a pre-existing lint in `crates/vox-config/src/paths.rs:99`, unrelated; and there is a pre-existing dead-code warning for `write_bound_receipt` in `gate_policy_tests.rs`. Both left alone.)
 - Files formatted with `rustfmt --config-path . --edition 2024` on the touched files only. `attempt_ledger.rs` 278 and `attempt_rules.rs` 303 non-blank lines.
-- `contracts/ci/crate-edges.allow.v1.json` and every Cargo.toml unchanged; `frozen_baselines.rs` diff is the one line; no `/Users/` string in the new files; tests wrote only into tempdirs (`git status contracts/mens/attempt-ledger` is empty).
+- `contracts/ci/crate-edges.allow.v1.json` and every Cargo.toml unchanged; `frozen_baselines.rs` diff is the one line; no `<macos-home>/` string in the new files; tests wrote only into tempdirs (`git status contracts/mens/attempt-ledger` is empty).
 - `contracts/index.yaml`: one entry added in the shape of its neighbours; `yq` and `vox ci contracts-index` were not run here, so the index check is left to hosted CI.
 
 ## Mutation proofs

@@ -45,7 +45,7 @@ The most important planning facts: (1) `run_ssot_drift` is a 215-line chain of `
 
 ## Project Constraints (from CLAUDE.md)
 
-Extracted from `/Users/brbrainerd/dev/vox/CLAUDE.md` → `AGENTS.md` and `~/dev/CLAUDE.md`:
+Extracted from `CLAUDE.md` → `AGENTS.md` and `~/dev/CLAUDE.md`:
 - No new `.sh`/`.py`/`.ps1`; automation is `.vox` run via `vox run`. Python only under `crates/vox-python-bridge/worker/**`. Research scratch scripts must stay outside the repo (used scratchpad only).
 - Test-first: every new `pub fn` in `crates/*/src/**` (files >30 non-blank lines) needs a `#[test]` in the same file (`skeleton/untested-pub-api`). Verify security guards by **mutation** (break the guard, see the test fail, restore; guard with a before/after presence check).
 - Do NOT hand-regenerate SSOT artifacts; `ssot-autoregen` does it. Never edit `*.generated.md`. Docs gates listed in AGENTS.md "Auto-generated documentation files".

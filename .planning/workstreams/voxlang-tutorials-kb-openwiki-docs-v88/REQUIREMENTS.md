@@ -24,5 +24,5 @@
 | `UPG-06` | Upgrades | Upgrade `docs/src/index.mdx` hero kicker (`v8.8`), suite cards, Knowledge/OpenWiki/Research 4-card showcase, and Diátaxis map without altering `why_vox` | 523 | `[x]` |
 | `VERI-01` | Quality Gate | Pass `vox-doc-pipeline --lint-only --paths ...` across all 10 authored/updated docs with `0` hard errors (`why_vox` parity + doctests) & `0` warnings after `--tighten-facet-backlog` | 524 | `[x]` |
 | `VERI-02` | Build Gate | Pass `pnpm --dir docs-astro build` (`vox-diagram`, Starlight compilation, Pagefind, `llms.txt`, `starlight-links-validator`) with `0` errors | 524 | `[x]` |
-| `VERI-03` | Portability | Confirm zero hardcoded machine paths (`/Users/brbrainerd/...`) and live interpreter execution of both interactive `<VoxPlayground />` `.vox` examples | 524 | `[x]` |
+| `VERI-03` | Portability | Confirm zero hardcoded machine paths (`$HOME/...`) and live interpreter execution of both interactive `<VoxPlayground />` `.vox` examples | 524 | `[x]` |
 | `VERI-04` | Closeout | Update `.planning/PROJECT.md` and `v8.8` workstream state after all gates pass | 525 | `[x]` |

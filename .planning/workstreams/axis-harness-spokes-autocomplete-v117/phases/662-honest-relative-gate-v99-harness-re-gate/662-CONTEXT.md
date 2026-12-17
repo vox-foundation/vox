@@ -65,9 +65,9 @@ Policy file schema, linter wiring, `gate-status` output format, where the gate m
 - `vox mens serve`, the plugin catalog, the Axis `mens` view (`MensTrainingView.tsx` has a hard-coded `INITIAL_LADDER`; full fix is Phase 663). Do not grow `check_run.rs`, `eval_spoke.rs` or `MensTrainingView.tsx`.
 
 ### Workspace
-- This work runs in the worktree `/Users/brbrainerd/dev/vox-wt-v117` on branch `feat/v117-harness-gates`.
-- The v99 run directories (`mens/runs/v99-harness-v2-*`, `mens/runs/v99_baselines/`) are gitignored and exist only in `/Users/brbrainerd/dev/vox`. Read them there; never write to that checkout.
-- Another session has uncommitted edits in `/Users/brbrainerd/dev/vox` to `eval_spoke.rs` and `eval_harness_suites.rs`. Keep changes to those two files minimal to limit later merge conflicts.
+- This work runs in the worktree `$HOME/dev/vox-wt-v117` on branch `feat/v117-harness-gates`.
+- The v99 run directories (`mens/runs/v99-harness-v2-*`, `mens/runs/v99_baselines/`) are gitignored and exist only in `$HOME/dev/vox`. Read them there; never write to that checkout.
+- Another session has uncommitted edits in `$HOME/dev/vox` to `eval_spoke.rs` and `eval_harness_suites.rs`. Keep changes to those two files minimal to limit later merge conflicts.
 
 </code_context>
 

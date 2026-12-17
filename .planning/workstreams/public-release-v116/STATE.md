@@ -2,15 +2,15 @@
 gsd_state_version: "1.0"
 milestone: v11.6
 milestone_name: First Public Release — Vox v0.7.0 Distribution
-status: planning
-last_updated: "2026-12-11T09:04:28.000Z"
-last_activity: 2026-12-11
+status: in_progress
+last_updated: "2026-12-16T22:20:00.000Z"
+last_activity: 2026-12-16
 progress:
   total_phases: 12
-  completed_phases: 0
+  completed_phases: 6
   total_plans: 0
   completed_plans: 0
-  percent: 0
+  percent: 50
 ---
 
 # Project State
@@ -21,16 +21,16 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 Workstream: `public-release-v116` (`.planning/workstreams/public-release-v116/`)
 
 **Core value:** Anyone can install a published, verifiable Vox build (any tier/ML variant, any version) from GitHub, cargo, or voxlang.org, proven by a live install and never by a workflow that merely exists.
-**Current focus:** Phase 650 (Nightlies Green), with Phase 651 (Tag Namespace & Release-Trigger Safety) allowed to land in parallel.
+**Current focus:** Release pipeline, RC tags (`v0.7.0-rc.1`..`v0.7.0-rc.4`), and distribution channel workflows (Phases `651–656`, `658` workflows) landed on `main`; remaining work is Phase `650` nightly triage, Phase `657` site release-trigger verification, Phase `659` signing (account-gated), Phase `660` NVIDIA GPU smoke, and Phase `661` stable `v0.7.0` cut.
 
 ## Current Position
 
-Phase: 650 of 650-661 (Nightlies Green)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-12-11 — Roadmap created (12 phases, 43/43 requirements mapped)
+Phase: 657 / 659–661 of 650-661
+Plan: Infrastructure PRs #789, #800, #804, #805, #806, #807, #808, #810, #813, #815 merged on `main`
+Status: In progress (`Cargo.toml` at `0.7.0`; tags `v0.7.0-rc.1`, `v0.7.0-rc.2`, `v0.7.0-rc.4` cut; signing/GPU-smoke/stable cut pending)
+Last activity: 2026-12-16 — Reconciled `v11.6` state and roadmap against landed release workflows and RC tags (`v0.7.0-rc.4`, PR #815)
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 

@@ -3,7 +3,7 @@
 **Researched:** 2026-12-11
 **Domain:** Rust prediction engine over the existing model selector, LLM facade, `vox mens serve` streaming, MCP/Tauri surfaces, privacy and counts-only telemetry
 **Confidence:** HIGH on what exists in the repo (read this session); MEDIUM on designs (not prototyped); LOW on every latency number (no TTFT measurement exists anywhere; Spike S1 produces the first)
-**Worktree:** `/Users/brbrainerd/dev/vox-wt-v117` (read-only on source). All `[VERIFIED: path:lines]` tags mean the file was opened with Read this session.
+**Worktree:** `$HOME/dev/vox-wt-v117` (read-only on source). All `[VERIFIED: path:lines]` tags mean the file was opened with Read this session.
 
 ## Summary
 

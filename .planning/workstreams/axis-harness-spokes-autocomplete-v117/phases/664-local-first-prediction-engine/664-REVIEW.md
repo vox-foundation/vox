@@ -106,7 +106,7 @@ The recorded quality numbers are weak (live_ghost 2/30, next_prompt 3/30). The r
 (D-664-3) is deliberate, and the SSOT page is honest about it. The status DTO does show the rates
 beside `enabled`, so I only flag the `enabled` boolean (IN-03).
 
-No tracked path in the range contains `/Users/` (the only hits are two test assertions that the string is
+No tracked path in the range contains `<macos-home>/` (the only hits are two test assertions that the string is
 absent, one pre-existing sample string in `vox-cli-research/src/chat.rs:994`, and the hygiene deny-list in
 `predict_set.rs`). No `mens/data` and no `review-bundle` path is in the range. `.vox/worktree-setup.marker`
 is untracked and not ignored; it is not part of this range.
@@ -437,7 +437,7 @@ to `contracts/reports/predict-offline/`; hash the set before the run.
   `replacen` inserts the draft literally and once.
 - **Serve cancel hardening.** `ev_tx.closed()` and `skip_if_closed` behave as the tests assert; a skipped
   request is counted `cancelled`, not failed.
-- **Tracked paths.** No `/Users/`, `mens/data` or `review-bundle` path in the range.
+- **Tracked paths.** No `<macos-home>/`, `mens/data` or `review-bundle` path in the range.
 
 _Reviewed: 2026-12-12_
 _Reviewer: Claude (gsd-code-reviewer)_

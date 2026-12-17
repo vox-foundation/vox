@@ -25,7 +25,7 @@ Raw output (`exit 1`):
 ```text
 Error: installed 'mens-candle-metal' plugin is stale vs local workspace release build:
   installed: target/dogfood_v103/guard_smoke_plugins/mens-candle-metal/0.6.0/libvox_plugin_mens_candle_metal.dylib (sha3-256: 466ef7911203eb030fb852124d27d6d5f1c2cd1e51975dd2df64a5416d58f898)
-  workspace: /Users/brbrainerd/dev/vox/target/release/libvox_plugin_mens_candle_metal.dylib (sha3-256: 94e1af60788abcdd963cbfcb07499dc85a917123b38bb660144368c93e6d9ed0)
+  workspace: target/release/libvox_plugin_mens_candle_metal.dylib (sha3-256: 94e1af60788abcdd963cbfcb07499dc85a917123b38bb660144368c93e6d9ed0)
 
 Sync the local plugin & Plugin.toml artifacts-sha3 with:
   target/release/vox-ml-cli mens sync-local-plugin --plugin mens-candle-metal
@@ -37,7 +37,7 @@ VOX_SECRETS_BACKEND=env_only /opt/homebrew/bin/timeout 30s target/release/vox-ml
 ```
 Raw output (`exit 0`):
 ```text
-Synced local 'mens-candle-metal' plugin -> /Users/brbrainerd/Library/Application Support/vox/plugins/mens-candle-metal/0.6.0/libvox_plugin_mens_candle_metal.dylib (sha3-256: 94e1af60788abcdd963cbfcb07499dc85a917123b38bb660144368c93e6d9ed0)
+Synced local 'mens-candle-metal' plugin -> $HOME/Library/Application Support/vox/plugins/mens-candle-metal/0.6.0/libvox_plugin_mens_candle_metal.dylib (sha3-256: 94e1af60788abcdd963cbfcb07499dc85a917123b38bb660144368c93e6d9ed0)
 ```
 
 ## `(b)` `<= 10`-Step ORPO Smoke Train on `Qwen/Qwen3.5-0.8B`
@@ -56,7 +56,7 @@ Raw output tail (`exit 0`):
   [mens] E1/1 step 4/9 (44.4%) micro 43 | loss 16.0398 (last 17.1515) | lr 5.87e-4 | 195 tok/s | ETA 48s | skipped curric=0 short=0 no_sup=0 nonfinite=0 oob=0
   [mens] E1/1 step 7/9 (77.8%) micro 77 | loss 18.8447 (last 19.0362) | lr 1.17e-4 | 197 tok/s | ETA 20s | skipped curric=0 short=0 no_sup=0 nonfinite=0 oob=0
   [mens] Epoch 1/1 complete — mean train loss=15.7206 val_loss=11.3288 (90 steps, 10 val steps)
-  [mens] Training complete — micro_steps=90 optimizer_steps=9 no_supervised_skip_rate=0.00% — adapter: /Users/brbrainerd/dev/vox/target/dogfood_v103/smoke_0_8b_run/candle_qlora_adapter.safetensors
+  [mens] Training complete — micro_steps=90 optimizer_steps=9 no_supervised_skip_rate=0.00% — adapter: target/dogfood_v103/smoke_0_8b_run/candle_qlora_adapter.safetensors
 ```
 Telemetry & weight delta check:
 - `telemetry.jsonl` last ORPO observation: `orpo_sft_loss: 18.476594924926758`, `orpo_or_loss: 0.8093031585365932`, `orpo_log_odds_margin: -0.22021293873082826`, `orpo_steps: 3`; `train_complete`: `optimizer_step: 9`, `wall_secs: 82.934`, `peak_metal_allocated_bytes: 5181183022`, `capped: false`.

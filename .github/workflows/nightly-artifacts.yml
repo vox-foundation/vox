@@ -81,6 +81,7 @@ jobs:
     runs-on: ${{ fromJson(matrix.runs_on) }}
     timeout-minutes: 180  # clamped to slow-lane cap (workflow_policy_guard); was 240
     env:
+      CARGO_BUILD_JOBS: "2"
       CARGO_PROFILE_DEV_DEBUG: "0"
       # Fat LTO + 1 codegen unit took 2h19m (arm64) to 2h53m (x86_64) on hosted Macs, so
       # nightlies kept hitting the 180 min cap. Nightlies are test builds, not ship
@@ -183,9 +184,14 @@ jobs:
 
   build-gui:
     name: Build GUI (${{ matrix.target }})
-    needs: compute-ref
+    needs: [compute-ref, build-binaries]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180  # clamped to slow-lane cap (workflow_policy_guard); was 240
+    env:
+      CARGO_BUILD_JOBS: "2"
+      CARGO_PROFILE_DIST_LTO: thin
+      CARGO_PROFILE_DIST_CODEGEN_UNITS: "16"
+      NIGHTLY_REF: ${{ needs.compute-ref.outputs.nightly_ref }}
     strategy:
       fail-fast: false
       matrix:
@@ -227,14 +233,47 @@ jobs:
           pnpm install
           pnpm build
 
-      # Builds and stages every sidecar in tauri.conf.json's externalBin. A
-      # hand-written list here once missed vox-ml-cli, and build.rs auto-built it
-      # with a nested cargo that waited forever on the target lock the outer
-      # `cargo tauri build --target` held (180-min cap, no output).
+      - name: Download prebuilt sidecar archives
+        uses: actions/download-artifact@v8
+        with:
+          name: nightly-${{ matrix.target }}
+          path: sidecar-archives
+
+      - name: Unpack prebuilt sidecars (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="sidecar-bins/${{ matrix.target }}"
+          mkdir -p "$dest"
+          for bin in vox vox-ml-cli; do
+            archive="sidecar-archives/${bin}-${NIGHTLY_REF}-${{ matrix.target }}.tar.gz"
+            [[ -f "$archive" ]] || { echo "::error::missing $archive"; exit 1; }
+            tar --no-same-owner -xzf "$archive" -C "$dest" "$bin"
+            chmod +x "$dest/$bin"
+          done
+          ls -la "$dest"
+
+      - name: Unpack prebuilt sidecars (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dest = "sidecar-bins\${{ matrix.target }}"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          foreach ($bin in @('vox', 'vox-ml-cli')) {
+            $archive = "sidecar-archives\${bin}-${env:NIGHTLY_REF}-${{ matrix.target }}.zip"
+            if (-not (Test-Path $archive)) { throw "missing $archive" }
+            Expand-Archive -Path $archive -DestinationPath $dest -Force
+          }
+          Get-ChildItem $dest
+
+      # Reuse the prebuilt sidecars from `build-binaries` instead of compiling
+      # them from scratch inside `build-gui` (fixes #818 180-min cap timeout).
       - name: Stage Tauri external sidecars
         uses: ./.github/actions/stage-tauri-sidecars
         with:
           target: ${{ matrix.target }}
+          prebuilt-dir: sidecar-bins
 
       - name: Install tauri-cli
         run: cargo install tauri-cli --locked --version "^2"
@@ -418,3 +457,43 @@ jobs:
               --title "Nightly exercise build ${NIGHTLY_REF}" \
               --notes "Automated nightly exercise of the release pipeline (binaries, GUI bundles, plugin zips). Draft only — never promoted automatically. Not a real Vox release."
           fi
+
+  prune-nightlies:
+    name: Prune stale nightly draft releases
+    needs: [compute-ref, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Prune draft nightly-* releases beyond the latest 7
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          releases_json=$(gh api --paginate "repos/${GH_REPO}/releases?per_page=100" --slurp 'flatten' 2>/dev/null || echo '[]')
+          if [[ -z "$releases_json" || "$releases_json" == "null" ]]; then
+            echo "No releases returned from GitHub API; nothing to prune."
+            exit 0
+          fi
+          stale_tags=$(jq -r '
+            [ .[]?
+              | select(.draft == true and (.tag_name | type == "string") and (.tag_name | test("^nightly-[0-9]{8}$")))
+            ]
+            | sort_by(.created_at)
+            | reverse
+            | .[7:]
+            | .[].tag_name
+          ' <<< "$releases_json" || true)
+          if [[ -z "$stale_tags" ]]; then
+            echo "Fewer than 8 draft nightly-* releases present; nothing to prune."
+            exit 0
+          fi
+          while IFS= read -r tag; do
+            [[ -n "$tag" ]] || continue
+            echo "Pruning stale nightly draft release: $tag"
+            gh release delete "$tag" --yes --cleanup-tag || echo "::warning::failed to delete stale nightly $tag"
+          done <<< "$stale_tags"

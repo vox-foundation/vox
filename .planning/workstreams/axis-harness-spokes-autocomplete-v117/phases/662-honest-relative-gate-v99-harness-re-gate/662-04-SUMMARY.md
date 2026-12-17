@@ -69,7 +69,7 @@ Every v99 harness size now has a tracked frozen base and tracked adapter answers
 
 - No run-directory base report differed from the tracked `v99_baselines` copies (byte-identical, every size).
 - No size lacked a rust base: all five (including 4B) have `rust_bench`, 80 items, scorer `eval_spoke::rust_bench v1`.
-- Tracked files hold no `/Users/` path (85 files checked).
+- Tracked files hold no `<macos-home>/` path (85 files checked).
 - Carry-overs from 662-03 handled: `spoke_gate_rows` and `hub_sync` pass the bound; no remaining policy or test relies on a deleted per-size YAML (`size_policy_slug` and the `v99-` prefix override are gone; `git grep` is empty for both).
 
 ## Verification

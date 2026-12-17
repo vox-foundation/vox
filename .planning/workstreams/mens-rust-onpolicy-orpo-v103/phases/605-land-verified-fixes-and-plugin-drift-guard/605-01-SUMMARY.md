@@ -3,10 +3,10 @@
 **Status:** Complete (`LAND-01`, `GUARD-01`)
 
 ## What Was Built (`GUARD-01`)
-- Added `StaleWorkspaceArtifactError` and `LoadError::StaleWorkspaceArtifact` to [crates/vox-plugin-host/src/errors.rs](file:///Users/brbrainerd/dev/vox/crates/vox-plugin-host/src/errors.rs), reporting both SHA3-256 digests and the one-command sync path `target/release/vox-ml-cli mens sync-local-plugin --plugin <id>`.
-- Implemented `check_plugin_freshness_at_roots`, `verify_installed_plugin_matches_workspace_build`, `sync_local_workspace_plugin_at_roots`, `sync_local_workspace_plugin`, and 2 unit tests in [crates/vox-plugin-host/src/lib.rs](file:///Users/brbrainerd/dev/vox/crates/vox-plugin-host/src/lib.rs).
-- Wired `verify_installed_plugin_matches_workspace_build` fail-closed before plugin loading in [plugin_heal.rs](file:///Users/brbrainerd/dev/vox/crates/vox-ml-cli/src/commands/mens/plugin_heal.rs), [reasoning_eval.rs](file:///Users/brbrainerd/dev/vox/crates/vox-ml-cli/src/commands/mens/reasoning_eval.rs), and [backend_candle_qlora.rs](file:///Users/brbrainerd/dev/vox/crates/vox-populi/src/mens/tensor/backend_candle_qlora.rs).
-- Added `vox mens sync-local-plugin --plugin <id>` CLI subcommand in [mens_tail_subcommands.rs](file:///Users/brbrainerd/dev/vox/crates/vox-ml-cli/src/commands/mens/populi/mens_tail_subcommands.rs) and [dispatch.rs](file:///Users/brbrainerd/dev/vox/crates/vox-ml-cli/src/commands/mens/populi/dispatch.rs).
+- Added `StaleWorkspaceArtifactError` and `LoadError::StaleWorkspaceArtifact` to [crates/vox-plugin-host/src/errors.rs](crates/vox-plugin-host/src/errors.rs), reporting both SHA3-256 digests and the one-command sync path `target/release/vox-ml-cli mens sync-local-plugin --plugin <id>`.
+- Implemented `check_plugin_freshness_at_roots`, `verify_installed_plugin_matches_workspace_build`, `sync_local_workspace_plugin_at_roots`, `sync_local_workspace_plugin`, and 2 unit tests in [crates/vox-plugin-host/src/lib.rs](crates/vox-plugin-host/src/lib.rs).
+- Wired `verify_installed_plugin_matches_workspace_build` fail-closed before plugin loading in [plugin_heal.rs](crates/vox-ml-cli/src/commands/mens/plugin_heal.rs), [reasoning_eval.rs](crates/vox-ml-cli/src/commands/mens/reasoning_eval.rs), and [backend_candle_qlora.rs](crates/vox-populi/src/mens/tensor/backend_candle_qlora.rs).
+- Added `vox mens sync-local-plugin --plugin <id>` CLI subcommand in [mens_tail_subcommands.rs](crates/vox-ml-cli/src/commands/mens/populi/mens_tail_subcommands.rs) and [dispatch.rs](crates/vox-ml-cli/src/commands/mens/populi/dispatch.rs).
 
 ## Scoped Commit Manifests (`LAND-01`, for user/driver)
 > Concurrent `vox-gui/**`, `vox-account/**`, `contracts/telemetry/account-subject.v1.schema.json`, and `axis-*` workstream files are excluded from all commits below.

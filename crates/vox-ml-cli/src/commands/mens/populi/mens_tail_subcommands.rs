@@ -68,8 +68,9 @@ pub enum PopuliMensTail {
         #[arg(long)]
         endpoint_model: Option<String>,
         /// `vuv_v2_bench` items file to score instead of `mens/data/vuv_v2_bench/items.v1.jsonl`
-        /// (e.g. the held-out `mens/data/vuv_v2_heldout/items.v1.jsonl`). Without `--out`, the
-        /// report is `suite_report.vuv_v2_bench.<dir>.<stem>.json`, never the bench's own.
+        /// (e.g. the held-out `mens/data/vuv_v2_heldout/items.v1.jsonl`). Without `--out`,
+        /// `vuv_v2_heldout` writes `suite_report.vuv_v2_heldout.json` and any other custom file
+        /// writes `suite_report.vuv_v2_bench.<dir>.<stem>.json`, never overwriting the bench's own.
         #[arg(long)]
         vuv_items: Option<PathBuf>,
     },

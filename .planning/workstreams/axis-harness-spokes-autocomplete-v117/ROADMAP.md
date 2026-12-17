@@ -25,8 +25,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 662: Honest Relative Gate & v99 Harness Re-Gate** - One fail-closed, hash-bound, tri-state gate against the adapter's own base; re-gate the five v99 harness adapters and explain each result from receipts (no training)
 - [x] **Phase 663: Attempt Ledger, Training Preflight & Spoke Scorecard** - Record, diagnose and cap training attempts at 3 per spoke cell; show the real spoke × size state in Axis
-- [ ] **Phase 664: Local-First Prediction Engine** - `vox_predict_complete` through `chat_predict()` and the LLM facade, measured latency tier, default-off cloud fallback, cancellation, counts-only telemetry, offline quality first
-- [ ] **Phase 665: Prediction in the Chat Composer** - Shared ghost primitives, next-prompt suggestion, reply chips and local-only live ghost in the Axis composer, never auto-sent
+- [x] **Phase 664: Local-First Prediction Engine** - `vox_predict_complete` through `chat_predict()` and the LLM facade, measured latency tier, default-off cloud fallback, cancellation, counts-only telemetry, offline quality first (`D-664-floor`: 15pp margin over echo baseline required for default-ON)
+- [x] **Phase 665: Prediction in the Chat Composer** - Shared ghost primitives, next-prompt suggestion, reply chips and local-only live ghost in the Axis composer, never auto-sent (implemented via Wave 2A)
 - [ ] **Phase 666: Predict Spoke** - One 0.8B adapter for all three prediction kinds, passing the relative and latency gates or abandoned under the give-up rule
 - [ ] **Phase 667: Shell & Environment Spoke** - Parser-based shell safety SSOT and an execution-scored OS × shell bench; train through the ledger
 - [ ] **Phase 668: Polyglot Code Spoke** - Execution-scored TypeScript/Python/Go bench with per-language guards; "polyglot" means one thing; train through the ledger
@@ -224,9 +224,9 @@ Phases execute in numeric order: 662 -> 663 -> 664 -> ... -> 669. Permitted over
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 662. Honest Relative Gate & v99 Harness Re-Gate | 8/8 | Complete | 2026-12-11 |
-| 663. Attempt Ledger, Training Preflight & Spoke Scorecard | 0/TBD | Not started | - |
-| 664. Local-First Prediction Engine | 9/9 | In Progress | - |
-| 665. Prediction in the Chat Composer | 0/TBD | Not started | - |
+| 663. Attempt Ledger, Training Preflight & Spoke Scorecard | 7/7 | Complete | 2026-12-11 |
+| 664. Local-First Prediction Engine | 9/9 | Complete | 2026-12-16 |
+| 665. Prediction in the Chat Composer | Wave 2A | Implemented | 2026-12-16 |
 | 666. Predict Spoke | 0/TBD | Not started | - |
 | 667. Shell & Environment Spoke | 0/TBD | Not started | - |
 | 668. Polyglot Code Spoke | 0/TBD | Not started | - |

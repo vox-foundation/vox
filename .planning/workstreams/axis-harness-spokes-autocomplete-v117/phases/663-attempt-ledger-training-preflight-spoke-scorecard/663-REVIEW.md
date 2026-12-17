@@ -67,7 +67,7 @@ The rest are weaker controls (no append lock, non-atomic write, deletion and tru
 the cap, adapter hash taken from the card, a hash over non-canonical JSON), UI fallbacks that
 fabricate a state, and a compile-time workspace root in the GUI.
 
-No `/Users/` or other machine-path strings were found in tracked files of this range (checked
+No `<macos-home>/` or other machine-path strings were found in tracked files of this range (checked
 with a repo-wide pattern over every changed non-planning file; the only hits are `https://`,
 `vox://`, `xpath:/` and similar). No secrets found.
 
@@ -199,7 +199,7 @@ differs from earlier ones; bind `clean` to a hash of the stats file stored in th
 **Issue:** `run_id`, `adapter_sha256`, `corpus_hash`, `train_data_sha256`, `base_revision` and the
 stats `schema` string come from untrusted run files and are stored verbatim (the schema string
 goes into `details.truncation.reason`). The ledger schema accepts any string. `has_machine_path`
-guards only `--evidence` and `--observe`, and only for `/Users/`, `/home/` and drive letters
+guards only `--evidence` and `--observe`, and only for `<macos-home>/`, `/home/` and drive letters
 (not `/private/`, `/var/folders/`, `/Volumes/`, `/root/`, `~`). A run file containing a home
 path ends up in a tracked contract file.
 **Fix:** Validate hash fields as `^[0-9a-f]{16,64}$` and `run_id` as `[A-Za-z0-9_.-]{1,64}` in
