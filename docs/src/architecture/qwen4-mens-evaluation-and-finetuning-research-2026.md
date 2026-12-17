@@ -37,7 +37,7 @@ All Qwen 4 runs executed locally on Apple M5 Max (`128 GiB` unified RAM) via `oM
 | `Qwen3.8-27B` | **35/52 (67.3%)** | 38/80 (47.5%) | **157/200 (78.5%)** | **26/36 (72.2%)** | 6/20 (30.0%) | 21/24 (87.5%) | 15/24 (62.5%) | **24/24 (100.0%)** | **65/72 (90.3%)** | — |
 | `Qwen4-35B-A3B-oQ4e-mtp` | 23/52 (44.2%) | **48/80 (60.0%)** | 116/200 (58.0%) | 24/36 (66.7%) | 6/20 (30.0%) | 21/24 (87.5%) | 5/24 (20.8%) | **24/24 (100.0%)** | 36/72 (50.0%) | 42.4–89.3 tok/s |
 
-All raw reports and checkpoints live under [qwen4_35b_a3b_oq4e](../../../mens/runs/v99_baselines/qwen4_35b_a3b_oq4e/) and [mens-v99-all-size-baselines.json](../../../contracts/reports/mens-v99-all-size-baselines.json).
+All raw reports and checkpoints live locally under `mens/runs/v99_baselines/qwen4_35b_a3b_oq4e/` and [mens-v99-all-size-baselines.json](../../../contracts/reports/mens-v99-all-size-baselines.json).
 
 ## 3. Why Unadapted Base Models Fail Vox's Unique Harness Requirements
 
