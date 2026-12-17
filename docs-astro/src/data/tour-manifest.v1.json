@@ -41,7 +41,7 @@
     "discovery",
     "scientia"
   ],
-  "gui_source_blake3": "7ad68041fec6f863bd5ff2363f27cf0614c0c96efe16e995859a661aff8b6f78",
+  "gui_source_blake3": "343dbe9bf23bdf52259aa106e023a41bc6be8541ed5ee0838cdeb742b5cdfbe9",
   "gui_source_file_count": 1021,
   "assets": {
     "docs/src/assets/axis/axis_hero_tour.webp": {
