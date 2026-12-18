@@ -145,10 +145,8 @@ fn split_constraint(rest: &str) -> Option<(bool, &str)> {
     let rest = rest.trim_start_matches(' ');
     let (strict_gt, ver_raw) = if let Some(v) = rest.strip_prefix(">=") {
         (false, v)
-    } else if let Some(v) = rest.strip_prefix('>') {
-        (true, v)
     } else {
-        return None;
+        (true, rest.strip_prefix('>')?)
     };
     let ver = ver_raw.trim_start_matches(' ');
     if ver.is_empty() || !ver.chars().all(|c| c.is_ascii_graphic()) {
