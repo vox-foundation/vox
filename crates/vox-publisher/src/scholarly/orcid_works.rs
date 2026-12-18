@@ -157,11 +157,37 @@ pub async fn exchange_token(
     })
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct OrcidWorksClient {
     api_base: String,
     token: String,
     http: reqwest::Client,
+}
+
+impl std::fmt::Debug for OrcidWorksClient {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OrcidWorksClient")
+            .field("api_base", &self.api_base)
+            .field("token", &"<redacted>")
+            .finish()
+    }
+}
+
+/// Reject anything but `dddd-dddd-dddd-dddX`; the iD is interpolated into the URL path.
+fn check_orcid_id(orcid: &str) -> Result<(), ScholarlyError> {
+    let ok = orcid.len() == 19
+        && orcid.bytes().enumerate().all(|(i, b)| match i {
+            4 | 9 | 14 => b == b'-',
+            18 => b.is_ascii_digit() || b == b'X',
+            _ => b.is_ascii_digit(),
+        });
+    if ok {
+        Ok(())
+    } else {
+        Err(ScholarlyError::Config {
+            message: format!("invalid ORCID iD {orcid:?}"),
+        })
+    }
 }
 
 impl OrcidWorksClient {
@@ -198,6 +224,7 @@ impl OrcidWorksClient {
         orcid: &str,
         work: &OrcidWork,
     ) -> Result<String, ScholarlyError> {
+        check_orcid_id(orcid)?;
         let resp = self
             .http
             .post(format!("{}/v3.0/{orcid}/work", self.api_base))
@@ -234,6 +261,7 @@ impl OrcidWorksClient {
         put_code: &str,
         work: &OrcidWork,
     ) -> Result<String, ScholarlyError> {
+        check_orcid_id(orcid)?;
         let pc: u64 = put_code.parse().map_err(|_| ScholarlyError::Config {
             message: format!("ORCID put-code must be numeric, got {put_code:?}"),
         })?;
@@ -264,7 +292,7 @@ impl OrcidWorksClient {
         Ok(ScholarlySubmissionReceipt {
             adapter: "orcid".into(),
             external_submission_id: pc.clone(),
-            status: if existing_put_code.is_some() {
+            status: if existing_put_code.is_some_and(|s| !s.trim().is_empty()) {
                 "updated"
             } else {
                 "created"

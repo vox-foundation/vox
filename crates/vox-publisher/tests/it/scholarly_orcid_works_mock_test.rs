@@ -214,3 +214,35 @@ fn production_is_never_the_default() {
     assert_eq!(p.api_base, "https://api.orcid.org");
     assert_eq!(p.oauth_base, "https://orcid.org");
 }
+
+#[tokio::test]
+async fn malformed_orcid_id_is_rejected_before_any_request() {
+    let (base, seen) = spawn().await;
+    let c = OrcidWorksClient::new(base, "tok".into()).unwrap();
+    for bad in ["../0000-0001-2345-6789", "0000-0001-2345", "x/y", ""] {
+        assert!(matches!(
+            c.upsert_work(bad, &work(), None).await,
+            Err(ScholarlyError::Config { .. })
+        ));
+        assert!(c.upsert_work(bad, &work(), Some("1")).await.is_err());
+    }
+    assert!(seen.lock().unwrap().calls.is_empty());
+    c.upsert_work("0000-0002-1825-009X", &work(), None)
+        .await
+        .unwrap();
+}
+
+#[test]
+fn debug_never_prints_the_access_token() {
+    let c = OrcidWorksClient::new("http://x".into(), "super-secret-tok".into()).unwrap();
+    assert!(!format!("{c:?}").contains("super-secret-tok"));
+}
+
+#[tokio::test]
+async fn blank_put_code_is_a_create_receipt() {
+    let (base, seen) = spawn().await;
+    let c = OrcidWorksClient::new(base, "tok".into()).unwrap();
+    let r = c.upsert_receipt(ORCID, &work(), Some("  ")).await.unwrap();
+    assert_eq!(r.status, "created");
+    assert_eq!(seen.lock().unwrap().calls[0].0, "POST");
+}
