@@ -259,7 +259,7 @@ async function main() {
   const sharp = getSharp();
   const capturesDir =
     process.env.VOX_TOUR_OUT_DIR ??
-    join(REPO_ROOT, 'crates', 'vox-gui', 'ui', 'test-results', 'tour-captures');
+    join(REPO_ROOT, 'crates', 'vox-gui', 'ui', 'tour-captures');
 
   if (!existsSync(capturesDir)) {
     throw new Error(

@@ -44,7 +44,7 @@ const GUI_THEME = {
   'high-contrast': 'high-contrast',
 } as const;
 const OUT_DIR =
-  process.env.VOX_TOUR_OUT_DIR ?? join(process.cwd(), 'test-results', 'tour-captures');
+  process.env.VOX_TOUR_OUT_DIR ?? join(process.cwd(), 'tour-captures'); // NOT under test-results/: Playwright wipes that every run, which would erase the masters a --only run does not recapture
 
 interface CvStage1Finding {
   kind: string;
@@ -1294,6 +1294,7 @@ async function resetBetweenShots(page: Page): Promise<void> {
   }
 }
 
+const SEEDED_STATE = 'pass1-seeded';
 const ONLY = (process.env.VOX_TOUR_ONLY ?? '')
   .split(',')
   .map((id) => id.trim())
@@ -1351,7 +1352,12 @@ test.describe('Phase 646 — manifest-driven 2880x1800 Live Vox Axis Capture & P
 
     // A filtered run merges into the existing report so the encoder's CV summary stays complete.
     const reportPath = join(OUT_DIR, 'cv-report.json');
-    const known = new Set(MANIFEST.shots.flatMap((s) => s.themes.map((t) => `${s.id}-${t}`)));
+    // The Pass-1 frame is deliberately defective (seeded), so it is not a CV-report record.
+    const known = new Set(
+      MANIFEST.shots
+        .filter((s) => s.state !== SEEDED_STATE)
+        .flatMap((s) => s.themes.map((t) => `${s.id}-${t}`)),
+    );
     const prior: Record<string, CaptureAuditRecord> =
       ONLY.length && existsSync(reportPath) ? JSON.parse(readFileSync(reportPath, 'utf8')) : {};
     const merged = Object.fromEntries(
@@ -1460,7 +1466,7 @@ test.describe('Phase 646 — manifest-driven 2880x1800 Live Vox Axis Capture & P
     }
 
     expect(Object.keys(results).length).toBe(SELECTED_CAPTURES);
-    for (const [id, rec] of Object.entries(results)) {
+    for (const [id, rec] of Object.entries(results).filter(([id]) => known.has(id))) {
       expect(
         rec.axeViolations,
         `${id} axeViolations: ${JSON.stringify(rec.axeDetails)}`,
