@@ -14,8 +14,8 @@ const TOKEN_FILE = 'styles/reader-layout.css';
 const SCANNED_DIRS = ['styles', 'components', 'pages'];
 
 const BASELINE = {
-  colorLiterals: 843,
-  fontSizeLiterals: 105,
+  colorLiterals: 838,
+  fontSizeLiterals: 104,
   fontFamilyLiterals: 11,
   important: 57,
 };
