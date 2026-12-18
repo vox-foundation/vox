@@ -112,7 +112,7 @@ test.describe('Phase 533.1 — voxlang.org Carousel, Row Alignments & Dual-Theme
       await expect(page.locator('#why-vox')).toHaveCount(0);
       await expect(page.getByTestId('vox-core-subsystems-carousel')).toHaveCount(0);
 
-      // Verify strict Roman narrative vertical flow: Hero -> Tiers -> Playground -> Central Axis Tour -> CV Loupe -> Inside Codex
+      // Story flow: Hero -> Why -> Playground -> Axis Tour -> CV Loupe -> Inside Codex -> Get-started Tiers
       const heroBox = await hero.boundingBox();
       const tiersBox = await tiers.boundingBox();
       const playgroundBox = await playground.boundingBox();
@@ -125,11 +125,11 @@ test.describe('Phase 533.1 — voxlang.org Carousel, Row Alignments & Dual-Theme
       expect(carouselBox).not.toBeNull();
       expect(loupeBox).not.toBeNull();
       expect(codexBox).not.toBeNull();
-      expect(heroBox!.y).toBeLessThan(tiersBox!.y);
-      expect(tiersBox!.y).toBeLessThan(playgroundBox!.y);
+      expect(heroBox!.y).toBeLessThan(playgroundBox!.y);
       expect(playgroundBox!.y).toBeLessThan(carouselBox!.y);
       expect(carouselBox!.y).toBeLessThan(loupeBox!.y);
       expect(loupeBox!.y).toBeLessThan(codexBox!.y);
+      expect(codexBox!.y).toBeLessThan(tiersBox!.y);
 
       // 2. Test Interactive Carousel Navigation (Next, Tab Jump, Theme Toggle, Prev).
       // The carousel follows the site theme, so the expected capture variant is `theme`.

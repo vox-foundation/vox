@@ -51,7 +51,7 @@ export default defineConfig({
       },
     }),
     starlight({
-      title: 'Vox: The AI-Native Programming Language',
+      title: 'Vox: Build with AI. Trust what you ship.',
       description: 'Pre-1.0 documentation for Vox, an AI-native full-stack programming language that compiles .vox to Rust and TypeScript.',
       routeMiddleware: './src/routeData.ts',
       social: [
