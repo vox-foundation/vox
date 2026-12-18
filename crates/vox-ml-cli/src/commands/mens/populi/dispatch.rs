@@ -216,6 +216,8 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
             lora_dropout,
             osft_unfreeze_rank_ratio,
             qdora_seed_pass_rates,
+            reward_hook,
+            sft_receipt,
         } => {
             if no_hf_sync {
                 #[allow(unsafe_code)]
@@ -316,6 +318,8 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                     lora_dropout,
                     osft_unfreeze_rank_ratio,
                     qdora_seed_pass_rates_pp: qdora_seed_pass_rates,
+                    reward_hook,
+                    sft_receipt,
                     ..Default::default()
                 },
             )
@@ -620,6 +624,43 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
             llama_cpp,
             license_class,
         ),
+
+        #[cfg(feature = "gpu")]
+        PopuliAction::MergeDora {
+            base_shard,
+            adapter,
+            meta,
+            output,
+        } => merge_qlora::run_merge_dora(base_shard, adapter, meta, output),
+
+        #[cfg(feature = "gpu")]
+        PopuliAction::OsftConsolidate {
+            weights,
+            tensor,
+            data,
+            unfreeze_rank_ratio,
+            steps,
+            lr,
+            output,
+        } => {
+            let r = vox_plugin_mens_candle_core::osft::consolidate_linear_file(
+                &weights,
+                &tensor,
+                &data,
+                unfreeze_rank_ratio,
+                steps,
+                lr,
+                &output,
+            )?;
+            println!(
+                "OSFT consolidated {tensor}: frozen_rank={} loss {:.6} -> {:.6}; wrote {}",
+                r.frozen_rank,
+                r.loss_before,
+                r.loss_after,
+                output.display()
+            );
+            Ok(())
+        }
 
         PopuliAction::ExportGguf { input, output } => {
             anyhow::bail!(export_gguf_not_implemented_message(&input, &output));

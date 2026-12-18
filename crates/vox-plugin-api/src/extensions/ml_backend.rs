@@ -17,15 +17,6 @@ use abi_stable::{RMut, StableAbi, sabi_trait, std_types::*};
 
 pub const ML_BACKEND_REVISION: u32 = 5;
 
-/// Receives decoded text pieces from [`MlBackend::run_inference_streaming`] as they are
-/// sampled. Concatenating every piece yields the final `generated_text`.
-#[sabi_trait]
-pub trait TokenSink {
-    /// Take one decoded piece. Return `false` to stop generation (e.g. the client went
-    /// away); the backend then ends with stop reason `cancelled`.
-    fn on_token(&mut self, piece: RStr<'_>) -> bool;
-}
-
 /// Opaque handle to a backend-owned model. The host never inspects the
 /// contents — it only passes it back to the same backend across calls.
 /// Held inside `RBox<MlModelHandle>` for stable-ABI ownership.
@@ -107,4 +98,14 @@ pub trait MlBackend: Send + Sync {
         let _ = sink;
         self.run_inference(model, prompt_json)
     }
+}
+
+// Declared after `MlBackend`: the plugin-surface extractor names a module by its first `pub trait`.
+/// Receives decoded text pieces from [`MlBackend::run_inference_streaming`] as they are
+/// sampled. Concatenating every piece yields the final `generated_text`.
+#[sabi_trait]
+pub trait TokenSink {
+    /// Take one decoded piece. Return `false` to stop generation (e.g. the client went
+    /// away); the backend then ends with stop reason `cancelled`.
+    fn on_token(&mut self, piece: RStr<'_>) -> bool;
 }

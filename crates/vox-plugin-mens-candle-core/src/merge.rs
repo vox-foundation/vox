@@ -167,7 +167,7 @@ pub fn lora_factors_by_base_key(
         if meta.use_dora || dora_magnitude_delta(&st, logical)?.is_some() {
             anyhow::bail!(
                 "adapter layer `{logical}` is DoRA: its magnitude cannot run as a LoRA branch. \
-                 Merge it first (`vox ml merge-qlora`, which writes merged.safetensors) and serve the merged weights"
+                 Merge it first (`vox mens merge-dora`, which writes merged.safetensors) and serve the merged weights"
             );
         }
         let a = adapter_factor(&st, logical, "lora_a")?;

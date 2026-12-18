@@ -8,6 +8,7 @@ pub mod consensus;
 pub mod cost_tier;
 pub mod credit_health;
 pub mod discovery_pipeline;
+pub mod edge_http;
 pub mod family;
 pub mod generated;
 pub mod health;

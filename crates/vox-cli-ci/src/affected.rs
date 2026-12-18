@@ -22,6 +22,7 @@ pub const EXAMPLES_CONSUMERS: &[&str] = &[
     "vox-integration-tests",
     "vox-ml-cli",
     "vox-orchestrator-mcp",
+    "vox-rn-codegen",
     "vox-workflow-runtime",
 ];
 

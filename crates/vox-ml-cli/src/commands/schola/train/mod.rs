@@ -43,6 +43,10 @@ pub struct TrainRunOpts {
     pub dpo_beta: Option<f64>,
     /// `--use-dora`: QDoRA (needs `--lora-dropout` in 0.05..=0.10).
     pub use_dora: bool,
+    /// `--reward-hook`: RLVR reward hook (e.g. `cargo_build`); needs `--sft-receipt`.
+    pub reward_hook: Option<String>,
+    /// `--sft-receipt`: finished SFT run's `canary_receipt.json`.
+    pub sft_receipt: Option<std::path::PathBuf>,
     /// `--lora-dropout`: dropout on the LoRA branch input.
     pub lora_dropout: Option<f64>,
     /// `--osft-unfreeze-rank-ratio`: OSFT consolidation applied when the adapter is merged.

@@ -17740,6 +17740,7 @@ dependencies = [
  "vox-mesh-types",
  "vox-orchestrator",
  "vox-plugin-host",
+ "vox-plugin-mens-candle-core",
  "vox-populi",
  "vox-quantize",
  "vox-repository",

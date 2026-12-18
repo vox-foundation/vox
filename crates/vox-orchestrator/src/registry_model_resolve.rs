@@ -218,7 +218,14 @@ fn resolve_model_with_registry_fallbacks_with_pin(
     if manual_enforced_id.is_none() {
         if let Some(spec) =
             crate::models::tier1_calibrated_router::edge_offload_model_id(params.task, user_prompt)
-                .and_then(|id| resolve_override_entry(models, &id).ok())
+                .and_then(|id| {
+                    resolve_override_entry(models, &id).ok().or_else(|| {
+                        (id == crate::models::tier1_calibrated_router::TIER2_EDGE_MODEL_ID)
+                            .then(crate::models::tier1_calibrated_router::tier2_edge_url)
+                            .flatten()
+                            .map(|u| crate::models::tier1_calibrated_router::tier2_edge_spec(&u))
+                    })
+                })
                 .filter(|m| {
                     inference_predicate(m, &cfg, &params, free_only, vis, manual_enforced_id)
                 })

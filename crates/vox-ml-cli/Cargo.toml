@@ -23,6 +23,7 @@ gpu = [
     "vox-populi/mens-hf-hub",
     "dep:vox-tensor",
     "dep:vox-plugin-host",
+    "dep:vox-plugin-mens-candle-core",
     # merge-qlora's recombine path calls vox_quantize::parse_mixture, so any GPU
     # build must also pull the quantize engine. (gpu => quantize.)
     "quantize",
@@ -50,6 +51,8 @@ axum = ["dep:axum"]
 
 [dependencies]
 vox-cli-core = { workspace = true }
+# `vox mens osft-consolidate` (dense OSFT trainer lives in the shared candle core).
+vox-plugin-mens-candle-core = { workspace = true, optional = true }
 vox-config = { workspace = true }
 vox-mesh-types = { workspace = true }
 vox-mesh-transport = { workspace = true, optional = true }

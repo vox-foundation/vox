@@ -190,6 +190,9 @@ pub struct LoraTrainingConfig {
     pub chatml: ChatmlConfig,
     /// Optional dynamic hook for running code evaluations (e.g. "cargo_build")
     pub reward_hook: Option<String>,
+    /// SFT-then-RLVR gate: `canary_receipt.json` of the finished SFT run; required when `reward_hook` is set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sft_receipt: Option<std::path::PathBuf>,
     /// Process argv captured at training start — written to the manifest so a failed
     /// run can be relaunched with the exact same flags without operator memory.
     /// Defaulted to empty for backward serde compatibility with older configs.
@@ -361,6 +364,7 @@ impl Default for LoraTrainingConfig {
             allow_cpu_fallback: true,
             chatml: ChatmlConfig::default(),
             reward_hook: None,
+            sft_receipt: None,
             launch_argv: Vec::new(),
             gradient_checkpointing: false,
             max_runtime_secs: None,

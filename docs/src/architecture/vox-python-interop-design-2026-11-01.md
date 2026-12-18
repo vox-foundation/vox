@@ -394,7 +394,7 @@ gated by `run_k_complexity_budget` (`contracts/eval/complexity-budget.v1.json`) 
 |---|---|
 | **K1 program K** | Four goldens, `examples/golden/py_{array_stats,frame_report,tensor_infer,escape_psd}.vox`, each with a ladder entry (`contracts/pipeline/canonical-ladder.v1.yaml`) and a budget row. The ratio against a Python twin (`crates/vox-python-bridge/worker/twins/`) is **reported, not gated**, so the metric doesn't reward imitating Python |
 | **K2 surface K** | Compressed size of each module's signature manifest, plus the counts in §4.5, as hard ceilings. Growth only through promotion review |
-| **K3 grammar delta** | 0 new `LEXER_KEYWORDS` ([`vox-language-surface/src/lib.rs:186`](../../../crates/vox-language-surface/src/lib.rs)); `py` is a contextual import identifier; two effect names |
+| **K3 grammar delta** | 0 new `LEXER_KEYWORDS` ([`vox-compiler/src/language_surface.rs`](../../../crates/vox-compiler/src/language_surface.rs)); `py` is a contextual import identifier; two effect names |
 | **K4 interop density** | A **new HIR-level** `py_tier1_calls` / `py_tier2_calls` count in `support_metrics.llm_surface`. The existing `interop_nodes` counts WebIR React nodes (`tests/it/golden_vox_examples_test.rs:84`) and never sees Python. Observe first, then enforce a Tier 2 share |
 
 **Corpus.** Tier 1 goldens are training-eligible. Tier 2 is excluded except the curated

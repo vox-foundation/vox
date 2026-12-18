@@ -77,12 +77,19 @@ pub async fn run_train(
         kl_beta: early_kl,
         dpo_beta: early_dpo,
         use_dora: opts.use_dora,
+        reward_hook: opts.reward_hook.clone(),
+        sft_receipt: opts.sft_receipt.clone(),
         lora_dropout: opts.lora_dropout.unwrap_or(0.0),
         osft_unfreeze_rank_ratio: opts.osft_unfreeze_rank_ratio,
         qdora_seed_pass_rates_pp: opts.qdora_seed_pass_rates_pp.clone(),
         ..Default::default()
     }
     .validate_smart_tuning()?;
+    vox_eval::canary_ladder::require_sft_receipt_for_rlvr(
+        opts.reward_hook.as_deref(),
+        opts.sft_receipt.as_deref(),
+    )
+    .map_err(anyhow::Error::msg)?;
 
     if opts.plan_only && cloud != "local" {
         anyhow::bail!("--plan-only is local-only (got --cloud {cloud})");

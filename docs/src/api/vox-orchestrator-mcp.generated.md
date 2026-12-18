@@ -106,6 +106,7 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 |---|---|
 | `services` | HTTP routes (moved from vox-orchestrator/services/routes). |
 | `autonomous_tool_dispatch` | T1.5 follow-up: bridges `AiTaskProcessor`'s autonomous `@tool` intent lines into real MCP dispatch (`handle_tool_call_with_mode`), so autonomous dangerous-tool calls go through the same approval gate as GUI-invoked ones, with `task_id` threaded through as an explicit parameter. |
+| `breaker_state` | Persisted cross-session compiler-repair circuit breakers (`feedback-loop-state.json`). |
 | `chat_fallback_tools` | `<TOOL_CALLS>` XML fallback for LLM providers without native function-call support. |
 | `daemon_extra` | — |
 | `daemon_route` | T2.2: `vox mcp` stdio server's tool-call forwarding to `vox-orchestrator-d`. |
@@ -116,7 +117,6 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 | `params` | — |
 | `pending_approvals` | — |
 | `profiles` | — |
-| `breaker_state` | Persisted cross-session compiler-repair circuit breakers (`feedback-loop-state.json`). |
 | `prose_compress` | Deterministic compression of XML-fenced prose (never code), pluggable backend. |
 | `quarantine` | CaMeL-style quarantined reader and taint flow control for untrusted tool output. |
 | `server_state` | — |

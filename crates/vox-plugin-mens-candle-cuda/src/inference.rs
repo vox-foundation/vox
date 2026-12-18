@@ -748,6 +748,7 @@ impl InferenceEngine {
             .generated_text)
     }
 
+    #[cfg(test)]
     fn generate_with_stats(
         &mut self,
         prompt: &str,

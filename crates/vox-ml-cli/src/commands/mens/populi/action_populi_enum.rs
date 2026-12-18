@@ -291,6 +291,12 @@ pub enum PopuliAction {
         /// Three CANARY-03 challenger pass rates in percentage points; a spread above 7.7 pp switches the run to QDoRA.
         #[arg(long, value_delimiter = ',', num_args = 3)]
         qdora_seed_pass_rates: Option<Vec<f64>>,
+        /// RLVR reward hook (e.g. `cargo_build`); refused unless `--sft-receipt` points at a passing SFT canary receipt.
+        #[arg(long)]
+        reward_hook: Option<String>,
+        /// `canary_receipt.json` of the finished SFT run (`vox mens canary receipt`); required with `--reward-hook`.
+        #[arg(long)]
+        sft_receipt: Option<PathBuf>,
     },
 
     #[cfg(not(feature = "gpu"))]
@@ -514,6 +520,51 @@ pub enum PopuliAction {
     #[cfg(feature = "quantize")]
     #[command(name = "export-mlx")]
     ExportMlx(crate::commands::mens::export_mlx::ExportMlxArgs),
+
+    /// Merge a DoRA adapter into base weights (same output as `merge-qlora`; refuses non-DoRA adapters).
+    /// Serving refuses unmerged DoRA adapters; run this first and serve the merged weights.
+    #[cfg(feature = "gpu")]
+    #[command(name = "merge-dora")]
+    MergeDora {
+        /// Base model safetensors shard path (repeat `--base-shard` for each file).
+        #[arg(long = "base-shard", required = true)]
+        base_shard: Vec<PathBuf>,
+        /// `candle_qlora_adapter.safetensors` from a `--use-dora` training run.
+        #[arg(long, required = true)]
+        adapter: PathBuf,
+        /// `adapter_manifest.json` of that run.
+        #[arg(long, required = true)]
+        meta: PathBuf,
+        /// Output safetensors path (merged keys only).
+        #[arg(long, required = true)]
+        output: PathBuf,
+    },
+
+    /// Dense OSFT consolidation of one linear weight: trains `--tensor` on `x`/`y` data while
+    /// the top singular directions stay frozen.
+    #[cfg(feature = "gpu")]
+    #[command(name = "osft-consolidate")]
+    OsftConsolidate {
+        /// Safetensors file holding the weight (`[out, in]`).
+        #[arg(long, required = true)]
+        weights: PathBuf,
+        /// Tensor name inside `--weights`.
+        #[arg(long, required = true)]
+        tensor: String,
+        /// Safetensors file with `x` (`[n, in]`) and `y` (`[n, out]`).
+        #[arg(long, required = true)]
+        data: PathBuf,
+        /// Trainable share of the weight's rank, in (0, 1].
+        #[arg(long, default_value_t = 0.25)]
+        unfreeze_rank_ratio: f64,
+        #[arg(long, default_value_t = 200)]
+        steps: usize,
+        #[arg(long, default_value_t = 0.01)]
+        lr: f64,
+        /// Output safetensors path (all tensors, consolidated one replaced).
+        #[arg(long, required = true)]
+        output: PathBuf,
+    },
 
     /// Merge Candle QLoRA adapter v2 (`candle_qlora_adapter*.safetensors`) into base f32 weights (writes merged keys only).
     /// Canonical: `merge-qlora`. Alias: `merge-adapter` (same flags).

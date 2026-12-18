@@ -1352,6 +1352,10 @@ mod tests {
         use vox_repository::{RepoCapabilities, RepositoryContext};
         use vox_skills::new_registry_arc;
 
+        // Both sides of each comparison read provider-key availability; pin it per thread so a
+        // concurrent env mutation in another test cannot make the two calls diverge.
+        vox_orchestrator::models::key_guard::set_test_key_availability(Some(vec![]));
+
         // 1. build_selection_request
         let req_base = build_selection_request(
             TaskCategory::CodeGen,

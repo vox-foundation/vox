@@ -90,8 +90,8 @@ or extend CI to scan `target/` / app output dirs; see `contracts/operations/comp
 | `runtime_projection` | — |
 | `rust_interop_support` | — |
 | `serialization` | — |
-| `signature_view` | — |
 | `shell_projection` | — |
+| `signature_view` | — |
 | `target` | — |
 | `tokens` | — |
 | `typeck` | — |

@@ -329,7 +329,7 @@ A second dimension: **stale enforcement documentation can mislead agents** even 
 
 **Symptom.** Multiple SSOTs reference "Codegen SSOT unification 2026" reducing 4 IRs → 2 and 3 emit stacks → 1 ([memory entry "Codegen SSOT unification 2026"]). Reality:
 
-- TS codegen lives at [vox-codegen-ts/src/](../../../crates/vox-codegen-ts/src/lib.rs) (40+ files).
+- TS codegen lives at [vox-codegen/src/](../../../crates/vox-codegen/src/lib.rs) (40+ files).
 - Rust codegen lives at [vox-codegen/src/codegen_rust/emit/](../../../crates/vox-codegen/src/codegen_rust/emit/) (21 files).
 - Web IR exists; [`webir-hir-split-brain-inventory-2026.md`](webir-hir-split-brain-inventory-2026.md) and [ADR-036](../adr/036-webir-hir-unification-compare-both.md) acknowledge ongoing split-brain.
 - `CoreIrVersion::v2` is a single naming hook ([vox-compiler/src/hir/core_ir.rs:23](../../../crates/vox-compiler/src/hir/core_ir.rs:23)) but does not actually unify the emit paths.

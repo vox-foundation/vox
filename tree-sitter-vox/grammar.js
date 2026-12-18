@@ -489,7 +489,7 @@ module.exports = grammar({
     // @query @mutation @server @json_as @field_name @default @skip_if_none
     // @table @index @place @loading @require @ensure @invariant @forall
     // @fuzz @pure @reactive @versioned @tracked @scheduled @deprecated
-    // @v0 @ai @prompt @subagent @search @hole @cancellable @form
+    // @v0 @ai @llm @prompt @subagent @search @hole @cancellable @form
     // @back_button @deep_link @push @tokens @cors @rate_limit @uses
     // @pii @embed @webhook @public @auth @offline_capable @collaborative
     // @layer @remote @inference @training_step @distributed_train @traced

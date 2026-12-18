@@ -1,0 +1,75 @@
+{
+  "schema": "swe_bench_vox_receipt.v1",
+  "validated_at": "2026-12-18T07:15:16Z",
+  "method": "git worktree add --detach <base> under /private/tmp/claude-501/swe-wt; git apply test_patch; run test_cmd (bare); git apply gold_patch; run test_cmd (gold); CARGO_TARGET_DIR=/private/tmp/claude-501/swe-target; timeout 1500s each; worktrees removed",
+  "rule": "validated = bare exit != 0 AND gold exit == 0",
+  "tasks": {
+    "swevox_485b1b9457d0": {
+      "validated": true,
+      "bare": 101,
+      "gold": 0
+    },
+    "swevox_7ea733fd1561": {
+      "validated": true,
+      "bare": 101,
+      "gold": 0,
+      "note": "bare: kb_reindex_missing_root_fails_and_keeps_rows FAILED"
+    },
+    "swevox_8ac25cf5f76d": {
+      "validated": true,
+      "bare": 101,
+      "gold": 0
+    },
+    "swevox_adf1e75b1d6e": {
+      "validated": true,
+      "bare": 101,
+      "gold": 0
+    },
+    "swevox_dfa8fe1aa8e8": {
+      "validated": true,
+      "bare": 101,
+      "gold": 0
+    },
+    "swevox_f43586dbe636": {
+      "validated": true,
+      "bare": 101,
+      "gold": 0
+    },
+    "swevox_8be00a5db847": {
+      "validated": false,
+      "bare": 0,
+      "gold": 0,
+      "reason": "fail_to_pass test already passes on bare base; not a fail-to-pass task"
+    },
+    "swevox_178b9bcd7e6a": {
+      "validated": false,
+      "bare": 0,
+      "gold": 0,
+      "reason": "fail_to_pass test already passes on bare base; not a fail-to-pass task"
+    },
+    "swevox_c1ff4352ff6d": {
+      "validated": false,
+      "bare": 101,
+      "gold": 101,
+      "reason": "gold patch alone does not compile: test imports vox_db::DbConnectSurface/connect_workspace_journey_optional absent at base (gold patch incomplete)"
+    },
+    "swevox_875c65f8be4e": {
+      "validated": false,
+      "bare": 101,
+      "gold": 101,
+      "reason": "base tree fails to compile (task_dispatch::triage missing) before gold applies; gold does not repair it"
+    },
+    "swevox_e2a7ae76be00": {
+      "validated": false,
+      "bare": 101,
+      "gold": 101,
+      "reason": "base tree fails to compile (task_dispatch::triage missing) before gold applies; gold does not repair it"
+    },
+    "swevox_7bc8756f6a75": {
+      "validated": false,
+      "bare": 101,
+      "gold": 124,
+      "reason": "gold run timed out at 1500s (vox-gui build); rerun with a longer bound"
+    }
+  }
+}

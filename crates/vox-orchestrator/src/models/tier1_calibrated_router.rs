@@ -390,6 +390,43 @@ pub fn install_default_tier1_router(
     }
 }
 
+/// Config surface: `VOX_TIER1_EMBED_URL` = OpenAI-compatible embeddings endpoint (e.g. a local
+/// server for Qwen3-Embedding-0.6B; `/v1/embeddings` is appended when the path is bare),
+/// `VOX_TIER1_EMBED_MODEL` = optional model name sent in the request.
+#[must_use]
+pub fn embed_fn_from_url(
+    url: &str,
+    model: &str,
+) -> Box<dyn Fn(&str) -> Option<Vec<f32>> + Send + Sync> {
+    let url = url.trim().trim_end_matches('/');
+    let url = if url.ends_with("/embeddings") {
+        url.to_string()
+    } else {
+        format!("{url}/v1/embeddings")
+    };
+    let model = model.to_string();
+    // ponytail: blocking call per score, no cache; add an LRU if embed latency shows in routing.
+    Box::new(move |text| {
+        let v =
+            super::edge_http::post_json(&url, &serde_json::json!({"model": model, "input": text}))?;
+        v["data"][0]["embedding"]
+            .as_array()?
+            .iter()
+            .map(|x| x.as_f64().map(|f| f as f32))
+            .collect()
+    })
+}
+
+/// Reads `VOX_TIER1_EMBED_URL`; `Some(embed)` when set, so startup selects the embedding encoder.
+#[must_use]
+pub fn embed_fn_from_env() -> Option<Box<dyn Fn(&str) -> Option<Vec<f32>> + Send + Sync>> {
+    let url = std::env::var("VOX_TIER1_EMBED_URL")
+        .ok()
+        .filter(|s| !s.trim().is_empty())?;
+    let model = std::env::var("VOX_TIER1_EMBED_MODEL").unwrap_or_default();
+    Some(embed_fn_from_url(&url, &model))
+}
+
 /// True once a router (lexical or embedding) is installed.
 #[must_use]
 pub fn tier1_router_installed() -> bool {
@@ -459,13 +496,101 @@ pub fn edge_offload_model_id(task: crate::types::TaskCategory, prompt: &str) -> 
         EdgeBackboneTarget::AppleSystemLanguageModel3B => "VOX_EDGE_APPLE_MODEL_ID",
         EdgeBackboneTarget::StandardLadder => return None,
     };
-    std::env::var(var).ok().filter(|s| !s.trim().is_empty())
+    let id = std::env::var(var).ok().filter(|s| !s.trim().is_empty());
+    // A configured llama.cpp edge server stands in for an unregistered LFM3 model id.
+    if id.is_none() && var == "VOX_EDGE_LFM3_MODEL_ID" && tier2_edge_url().is_some() {
+        return Some(TIER2_EDGE_MODEL_ID.to_string());
+    }
+    id
+}
+
+/// Id of the synthetic Tier-2 edge model backed by `VOX_TIER2_EDGE_URL`.
+pub const TIER2_EDGE_MODEL_ID: &str = "lfm3-1.7b-edge";
+
+static TIER2_EDGE_URL: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+
+/// Startup hook (called from `Orchestrator::new`): latch `VOX_TIER2_EDGE_URL`, the base URL of a
+/// local llama.cpp server (`llama-server -m LFM3-1.7B-Q4_0.gguf --port 8081`).
+pub fn install_tier2_edge_from_env() -> Option<String> {
+    TIER2_EDGE_URL
+        .get_or_init(|| {
+            std::env::var("VOX_TIER2_EDGE_URL")
+                .ok()
+                .filter(|s| !s.trim().is_empty())
+        })
+        .clone()
+}
+
+#[must_use]
+pub fn tier2_edge_url() -> Option<String> {
+    TIER2_EDGE_URL.get().cloned().flatten()
+}
+
+/// llama.cpp `/health` reachability probe (operator diagnostics).
+#[must_use]
+pub fn tier2_edge_healthy(url: &str) -> bool {
+    super::edge_http::request(
+        "GET",
+        &format!("{}/health", url.trim_end_matches('/')),
+        None,
+    )
+    .is_some()
+}
+
+/// Registry-shaped spec for the edge server (`ProviderType::Custom` -> `/v1/chat/completions`).
+#[must_use]
+pub fn tier2_edge_spec(url: &str) -> super::spec::ModelSpec {
+    use super::spec::*;
+    ModelSpec {
+        id: TIER2_EDGE_MODEL_ID.into(),
+        canonical_slug: TIER2_EDGE_MODEL_ID.into(),
+        provider: "llamacpp-edge".into(),
+        provider_type: ProviderType::Custom(url.trim().to_string()),
+        max_tokens: 4096,
+        cost_per_1k: 0.0,
+        cost_per_1k_input: 0.0,
+        cost_per_1k_output: 0.0,
+        is_free: true,
+        observed_cost_per_1k: None,
+        strengths: vec![crate::models::StrengthTag::Generalist],
+        capabilities: ModelCapabilities::default(),
+        cache_creation_cost_per_1k: 0.0,
+        cache_read_cost_per_1k: 0.0,
+        supports_prompt_caching: false,
+        pricing_source: PricingSource::Bootstrap,
+        supported_parameters: vec![],
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::types::TaskCategory;
+
+    #[test]
+    fn embed_fn_talks_to_openai_compatible_server() {
+        let url = super::super::edge_http::mock_server(vec![
+            r#"{"data":[{"embedding":[1.0,0.0]}]}"#.into(),
+            r#"{"data":[{"embedding":[1.0,0.0]}]}"#.into(),
+        ]);
+        let enc = EmbeddingTier1Encoder(embed_fn_from_url(&url, "qwen3-embedding-0.6b"));
+        let s = enc.raw_score("fix the bug", TaskCategory::CodeGen);
+        assert!((s - 1.0).abs() < 1e-9, "{s}");
+        // Dead server -> sentinel (router then abstains), never a panic.
+        let dead = EmbeddingTier1Encoder(embed_fn_from_url("http://127.0.0.1:9", ""));
+        assert_eq!(dead.raw_score("x", TaskCategory::CodeGen), -4.0);
+    }
+
+    #[test]
+    fn tier2_edge_spec_routes_to_chat_completions_and_probes_health() {
+        let url = super::super::edge_http::mock_server(vec![r#"{"status":"ok"}"#.into()]);
+        assert!(tier2_edge_healthy(&url));
+        assert!(!tier2_edge_healthy("http://127.0.0.1:9"));
+        let spec = tier2_edge_spec(&url);
+        let cfg = crate::models::registry::llm_config_for_spec(&spec, TaskCategory::Debugging);
+        assert_eq!(cfg.base_url.unwrap(), format!("{url}/v1/chat/completions"));
+        assert_eq!(spec.id, TIER2_EDGE_MODEL_ID);
+    }
 
     #[test]
     fn orchestrator_startup_installs_tier1_router_once() {

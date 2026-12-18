@@ -515,26 +515,21 @@ fn model_spec_to_llm_config_maps_openrouter() {
 /// agent loop tool execution.
 #[test]
 fn model_spec_to_llm_config_maps_google_direct_and_anthropic() {
-    // The wire depends on whether a native provider key is present on the host; assert the
-    // branch that is actually active instead of assuming a keyless machine.
-    use vox_orchestrator::models::key_guard::{InferenceWire, inference_wire_for};
-    let native = |p: &ProviderType| matches!(inference_wire_for(p), Some(InferenceWire::Native));
-    if native(&ProviderType::GoogleDirect) || native(&ProviderType::Anthropic) {
-        if native(&ProviderType::GoogleDirect) {
-            let cfg = model_spec_to_llm_config(&model_spec(
-                ProviderType::GoogleDirect,
-                "gemini-2.0-flash",
-            ))
-            .expect("google direct must map");
-            assert_eq!(cfg.provider, "gemini");
-        }
-        if native(&ProviderType::Anthropic) {
-            let cfg =
-                model_spec_to_llm_config(&model_spec(ProviderType::Anthropic, "claude-3-5-sonnet"))
-                    .expect("anthropic must map");
-            assert_eq!(cfg.provider, "anthropic");
-        }
-    } else {
+    // Pin key availability per thread so host env vars cannot flip the wire mid-test.
+    use vox_orchestrator::models::key_guard::set_test_key_availability;
+    set_test_key_availability(Some(vec![
+        ProviderType::GoogleDirect,
+        ProviderType::Anthropic,
+    ]));
+    let cfg = model_spec_to_llm_config(&model_spec(ProviderType::GoogleDirect, "gemini-2.0-flash"))
+        .expect("google direct must map");
+    assert_eq!(cfg.provider, "gemini");
+    let cfg = model_spec_to_llm_config(&model_spec(ProviderType::Anthropic, "claude-3-5-sonnet"))
+        .expect("anthropic must map");
+    assert_eq!(cfg.provider, "anthropic");
+
+    set_test_key_availability(Some(vec![ProviderType::OpenRouter]));
+    {
         let spec_g = model_spec(ProviderType::GoogleDirect, "google/gemini-2.0-flash");
         let cfg_g = model_spec_to_llm_config(&spec_g).expect("google direct must map");
         assert_eq!(cfg_g.provider, "openrouter");
@@ -555,6 +550,7 @@ fn model_spec_to_llm_config_maps_google_direct_and_anthropic() {
             model_spec_to_llm_config(&spec_a_unslugged).expect("anthropic unslugged must map");
         assert_eq!(cfg_a_unslugged.model, "anthropic/claude-3-5-sonnet");
     }
+    set_test_key_availability(None);
 
     let spec_mistral = model_spec(ProviderType::Mistral, "mistral/mistral-large");
     let cfg_mistral =

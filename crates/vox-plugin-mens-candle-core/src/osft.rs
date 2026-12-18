@@ -197,6 +197,73 @@ impl<O: Optimizer> OsftDense<O> {
     }
 }
 
+/// Result of [`consolidate_linear_file`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct OsftConsolidateReport {
+    pub frozen_rank: usize,
+    pub loss_before: f32,
+    pub loss_after: f32,
+}
+
+/// Dense OSFT consolidation of one linear weight (`vox mens osft-consolidate`).
+///
+/// `weights` holds `tensor` (`[out, in]`); `data` holds `x` (`[n, in]`) and `y` (`[n, out]`).
+/// Trains `W` with AdamW on `mse(x W^T, y)` through [`OsftDense`], so the frozen singular
+/// directions of the original `W` stay intact, and writes every tensor of `weights` (with the
+/// consolidated one replaced) to `output`.
+pub fn consolidate_linear_file(
+    weights: &std::path::Path,
+    tensor: &str,
+    data: &std::path::Path,
+    unfreeze_rank_ratio: f64,
+    steps: usize,
+    lr: f64,
+    output: &std::path::Path,
+) -> anyhow::Result<OsftConsolidateReport> {
+    use candle_core::Device;
+    use candle_nn::{AdamW, ParamsAdamW};
+    anyhow::ensure!(
+        unfreeze_rank_ratio > 0.0 && unfreeze_rank_ratio <= 1.0,
+        "--unfreeze-rank-ratio must be in (0, 1] (got {unfreeze_rank_ratio})"
+    );
+    let dev = Device::Cpu;
+    let mut all = candle_core::safetensors::load(weights, &dev)?;
+    let w = all
+        .get(tensor)
+        .ok_or_else(|| anyhow::anyhow!("tensor `{tensor}` not found in {}", weights.display()))?
+        .to_dtype(DType::F32)?;
+    let d = candle_core::safetensors::load(data, &dev)?;
+    let (x, y) = match (d.get("x"), d.get("y")) {
+        (Some(x), Some(y)) => (x.to_dtype(DType::F32)?, y.to_dtype(DType::F32)?),
+        _ => anyhow::bail!("{} must contain tensors `x` and `y`", data.display()),
+    };
+    let var = Var::from_tensor(&w)?;
+    let loss_of =
+        |v: &Var| -> Result<Tensor> { (x.matmul(&v.as_tensor().t()?)? - &y)?.sqr()?.mean_all() };
+    let loss_before = loss_of(&var)?.to_scalar::<f32>()?;
+    let opt = AdamW::new(
+        vec![var.clone()],
+        ParamsAdamW {
+            lr,
+            ..Default::default()
+        },
+    )?;
+    let mut tr = OsftDense::new(opt, vec![var.clone()], unfreeze_rank_ratio)?;
+    let frozen_rank = tr.targets[0].1.frozen_rank();
+    for _ in 0..steps {
+        let grads = loss_of(&var)?.backward()?;
+        tr.step(&grads)?;
+    }
+    let loss_after = loss_of(&var)?.to_scalar::<f32>()?;
+    all.insert(tensor.to_string(), var.as_tensor().clone());
+    candle_core::safetensors::save(&all, output)?;
+    Ok(OsftConsolidateReport {
+        frozen_rank,
+        loss_before,
+        loss_after,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -363,5 +430,37 @@ mod tests {
             lb_osft < lb0,
             "task B must still learn: {lb_osft} vs start {lb0}"
         );
+    }
+
+    #[test]
+    fn consolidate_linear_file_reduces_loss_and_writes_output() {
+        let dev = Device::Cpu;
+        let dir = tempfile::tempdir().unwrap();
+        let w = Tensor::randn(0f32, 1.0, (6, 6), &dev).unwrap();
+        let x = Tensor::randn(0f32, 1.0, (16, 6), &dev).unwrap();
+        let y = x
+            .matmul(&Tensor::randn(0f32, 1.0, (6, 6), &dev).unwrap())
+            .unwrap();
+        let (wp, dp, op) = (
+            dir.path().join("w.safetensors"),
+            dir.path().join("d.safetensors"),
+            dir.path().join("o.safetensors"),
+        );
+        let one = |k: &str, t: Tensor| std::collections::HashMap::from([(k.to_string(), t)]);
+        candle_core::safetensors::save(&one("lin.weight", w), &wp).unwrap();
+        candle_core::safetensors::save(
+            &std::collections::HashMap::from([("x".to_string(), x), ("y".to_string(), y)]),
+            &dp,
+        )
+        .unwrap();
+        let rep = consolidate_linear_file(&wp, "lin.weight", &dp, 0.5, 100, 0.02, &op).unwrap();
+        assert_eq!(rep.frozen_rank, 3);
+        assert!(rep.loss_after < rep.loss_before, "{rep:?}");
+        assert!(
+            candle_core::safetensors::load(&op, &dev)
+                .unwrap()
+                .contains_key("lin.weight")
+        );
+        assert!(consolidate_linear_file(&wp, "nope", &dp, 0.5, 1, 0.1, &op).is_err());
     }
 }

@@ -172,6 +172,8 @@ async fn v79_end_to_end_polyglot_onboarding_and_self_heal_proof() {
     );
 
     // 4. Synthesize 5-Layer Polyglot OpenWiki + Preserve Human Prose + Mutate Source -> Tier-1 Auto-Heal.
+    // Pages land in docs/wiki only when that dir already exists (see openwiki_pages_rel).
+    fs::create_dir_all(alpha.join("docs/wiki")).unwrap();
     let wiki_init = openwiki_init(&alpha, None).expect("openwiki init");
     assert_eq!(wiki_init.generated_pages.len(), 6);
     assert!(wiki_init.detected_stacks.iter().any(|s| s == "Rust/Cargo"));
