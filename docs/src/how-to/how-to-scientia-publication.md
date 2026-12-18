@@ -24,7 +24,7 @@ This workflow uses a single publication manifest in Codex (`publication_manifest
 
 <div class="vox-showcase-grid">
   <div class="vox-showcase-card">
-    <img src="/assets/axis/publications-arcane.webp" alt="Vox Axis Publications Studio showing 7-stage scholarly lifecycle filters, arXiv taxonomy metadata, and dual-approval status" width="1280" height="800" loading="lazy" decoding="async" />
+    <img src="/assets/axis/hd/publications-light-2560.webp" alt="Vox Axis Publications Studio showing 7-stage scholarly lifecycle filters, arXiv taxonomy metadata, and dual-approval status" width="1280" height="800" loading="lazy" decoding="async" />
     <div class="vox-showcase-body">
       <span class="vox-showcase-badge vox-showcase-badge--gold">Publications Studio</span>
       <h3 class="vox-showcase-title">7-Stage Lifecycle &amp; <code>arXiv.org</code> Bundle Control</h3>
@@ -35,7 +35,7 @@ This workflow uses a single publication manifest in Codex (`publication_manifest
   </div>
 
   <div class="vox-showcase-card">
-    <img src="/assets/axis/scientia-arcane.webp" alt="Vox Axis Scientia dashboard with clickable publication candidate rows and quick-picker manuscript pills" width="1280" height="800" loading="lazy" decoding="async" />
+    <img src="/assets/axis/hd/scientia-light-2560.webp" alt="Vox Axis Scientia dashboard with clickable publication candidate rows and quick-picker manuscript pills" width="1280" height="800" loading="lazy" decoding="async" />
     <div class="vox-showcase-body">
       <span class="vox-showcase-badge">Scientia Overview</span>
       <h3 class="vox-showcase-title">Clickable Candidates &amp; Quick Manuscript Pickers</h3>

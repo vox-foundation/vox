@@ -72,7 +72,7 @@ For a complete screen-by-screen visual catalog of all 33 views, see the [**`vox-
 
 <div class="vox-showcase-grid">
   <div class="vox-showcase-card">
-    <img src="/assets/axis/hd/urbs-civilization-light-1280.webp" alt="VRBS ROMA 3D/2.5D Codebase Simulator" width="1280" height="800" loading="lazy" decoding="async" />
+    <img src="/assets/axis/hd/urbs-civilization-light-2560.webp" alt="VRBS ROMA 3D/2.5D Codebase Simulator" width="1280" height="800" loading="lazy" decoding="async" />
     <div class="vox-showcase-body">
       <span class="vox-showcase-badge vox-showcase-badge--gold">gamify · VRBS ROMA</span>
       <h3 class="vox-showcase-title">Living Polychrome Rome Metropolis &amp; Forma Urbis Radar</h3>
@@ -83,7 +83,7 @@ For a complete screen-by-screen visual catalog of all 33 views, see the [**`vox-
   </div>
 
   <div class="vox-showcase-card">
-    <img src="/assets/axis/hd/urbs-imperium-inspector-light-1280.webp" alt="Imperium Prefecture Blast-Radius DAG Inspector" width="1280" height="800" loading="lazy" decoding="async" />
+    <img src="/assets/axis/hd/urbs-imperium-inspector-light-2560.webp" alt="Imperium Prefecture Blast-Radius DAG Inspector" width="1280" height="800" loading="lazy" decoding="async" />
     <div class="vox-showcase-body">
       <span class="vox-showcase-badge vox-showcase-badge--gold">ImperiumInspector.tsx</span>
       <h3 class="vox-showcase-title">Imperium Blast-Radius DAG Inspector</h3>
@@ -112,7 +112,7 @@ Open **`Settings → Theme Contract`** (`settings`) to switch live between the 4
 
 <div class="vox-showcase-grid">
   <div class="vox-showcase-card">
-    <img src="/assets/axis/hd/theme-light-1280.webp" alt="Imperial Carrara White and Gold Default Theme" width="1280" height="800" loading="lazy" decoding="async" />
+    <img src="/assets/axis/hd/theme-light-2560.webp" alt="Imperial Carrara White and Gold Default Theme" width="1280" height="800" loading="lazy" decoding="async" />
     <div class="vox-showcase-body">
       <span class="vox-showcase-badge vox-showcase-badge--gold">Light · arcane &amp; glacier</span>
       <h3 class="vox-showcase-title">Imperial Carrara Light &amp; Glacier Profiles</h3>
@@ -123,7 +123,7 @@ Open **`Settings → Theme Contract`** (`settings`) to switch live between the 4
   </div>
 
   <div class="vox-showcase-card">
-    <img src="/assets/axis/hd/theme-dark-1280.webp" alt="Obsidian Basalt and Slate Dark Theme" width="1280" height="800" loading="lazy" decoding="async" />
+    <img src="/assets/axis/hd/theme-dark-2560.webp" alt="Obsidian Basalt and Slate Dark Theme" width="1280" height="800" loading="lazy" decoding="async" />
     <div class="vox-showcase-body">
       <span class="vox-showcase-badge">Dark · slate &amp; high-contrast</span>
       <h3 class="vox-showcase-title">Obsidian Basalt Dark &amp; WCAG AAA Profiles</h3>
@@ -163,7 +163,7 @@ Vox Axis pairs 3-shard HippoRAG retrieval, passive discovery auto-sync, and mult
 
 <div class="vox-showcase-grid">
   <div class="vox-showcase-card">
-    <img src="/assets/axis/hd/doc-reader-light-1280.webp" alt="Non-modal DocViewerDrawer docked on the right beside MemoryView with Read Split Edit modes" width="1280" height="800" loading="lazy" decoding="async" />
+    <img src="/assets/axis/hd/doc-reader-light-2560.webp" alt="Non-modal DocViewerDrawer docked on the right beside MemoryView with Read Split Edit modes" width="1280" height="800" loading="lazy" decoding="async" />
     <div class="vox-showcase-body">
       <span class="vox-showcase-badge vox-showcase-badge--gold">Doc Dock · Split / Wide / Full</span>
       <h3 class="vox-showcase-title">Non-Modal Multi-Format Doc Studio</h3>
@@ -174,7 +174,7 @@ Vox Axis pairs 3-shard HippoRAG retrieval, passive discovery auto-sync, and mult
   </div>
 
   <div class="vox-showcase-card">
-    <img src="/assets/axis/hd/memory-light-1280.webp" alt="MemoryView showing 3-layer Federated KB controls, Top-K Depth rotary dial, and provenance tags" width="1280" height="800" loading="lazy" decoding="async" />
+    <img src="/assets/axis/hd/memory-light-2560.webp" alt="MemoryView showing 3-layer Federated KB controls, Top-K Depth rotary dial, and provenance tags" width="1280" height="800" loading="lazy" decoding="async" />
     <div class="vox-showcase-body">
       <span class="vox-showcase-badge vox-showcase-badge--gold">memory · HippoRAG KB</span>
       <h3 class="vox-showcase-title">3-Layer Retrieval &amp; In-App <code>Open</code></h3>
@@ -185,7 +185,7 @@ Vox Axis pairs 3-shard HippoRAG retrieval, passive discovery auto-sync, and mult
   </div>
 
   <div class="vox-showcase-card">
-    <img src="/assets/axis/hd/research-light-1280.webp" alt="ResearchView with above-the-fold Synthesis Report, Domain Mode selector, and Edit in Doc Dock button" width="1280" height="800" loading="lazy" decoding="async" />
+    <img src="/assets/axis/hd/research-light-2560.webp" alt="ResearchView with above-the-fold Synthesis Report, Domain Mode selector, and Edit in Doc Dock button" width="1280" height="800" loading="lazy" decoding="async" />
     <div class="vox-showcase-body">
       <span class="vox-showcase-badge vox-showcase-badge--gold">research · Multi-Wave Steer</span>
       <h3 class="vox-showcase-title">Deep Research &amp; Socrates Quarantine</h3>
@@ -196,7 +196,7 @@ Vox Axis pairs 3-shard HippoRAG retrieval, passive discovery auto-sync, and mult
   </div>
 
   <div class="vox-showcase-card">
-    <img src="/assets/axis/hd/discovery-light-1280.webp" alt="Discovery chronicle view with passive Live auto-sync and direct jumps to Research, Memory, and Publications" width="1280" height="800" loading="lazy" decoding="async" />
+    <img src="/assets/axis/hd/discovery-light-2560.webp" alt="Discovery chronicle view with passive Live auto-sync and direct jumps to Research, Memory, and Publications" width="1280" height="800" loading="lazy" decoding="async" />
     <div class="vox-showcase-body">
       <span class="vox-showcase-badge">activity · Discovery Flywheel</span>
       <h3 class="vox-showcase-title">Passive Chronicle &amp; Surface Jumps</h3>
@@ -222,7 +222,7 @@ Whenever a chat turn modifies a UI file (`.vox`, `.tsx`, `.svelte`, `.jsx`), `ag
 
 <div class="vox-showcase-grid">
   <div class="vox-showcase-card">
-    <img src="/assets/axis/hd/cv-flywheel-before-light-1280.webp" alt="Live #view=harness-health Pass 1 Before Stage-1 CV Repair: 4 clipped controls, 1 AA contrast violation, and 0.354 whitespace waste" width="1280" height="800" loading="lazy" decoding="async" />
+    <img src="/assets/axis/hd/cv-flywheel-before-light-2560.webp" alt="Live #view=harness-health Pass 1 Before Stage-1 CV Repair: 4 clipped controls, 1 AA contrast violation, and 0.354 whitespace waste" width="1280" height="800" loading="lazy" decoding="async" />
     <div class="vox-showcase-body">
       <span class="vox-showcase-badge">Pass 1 · Live #view=harness-health Defect</span>
       <h3 class="vox-showcase-title">Detected Toolbar Wrap, Clip &amp; Contrast Leak</h3>
@@ -233,7 +233,7 @@ Whenever a chat turn modifies a UI file (`.vox`, `.tsx`, `.svelte`, `.jsx`), `ag
   </div>
 
   <div class="vox-showcase-card">
-    <img src="/assets/axis/hd/cv-flywheel-after-light-1280.webp" alt="Live #view=harness-health Pass 2 After Stage-1 CV Repair: converged 0.936 rubric score with 0 clipped controls and 0 AA violations" width="1280" height="800" loading="lazy" decoding="async" />
+    <img src="/assets/axis/hd/cv-flywheel-after-light-2560.webp" alt="Live #view=harness-health Pass 2 After Stage-1 CV Repair: converged 0.936 rubric score with 0 clipped controls and 0 AA violations" width="1280" height="800" loading="lazy" decoding="async" />
     <div class="vox-showcase-body">
       <span class="vox-showcase-badge vox-showcase-badge--gold">Pass 2 · Converged Live GUI (0 Violations)</span>
       <h3 class="vox-showcase-title">Converged <code>HarnessHealthView.vox</code> Frame</h3>
@@ -266,4 +266,4 @@ VOX_SECRETS_BACKEND=env_only cargo run -p vox-cli -- ci gui-vuv-sync --check
 ```
 
 1. **`vox ci gui-vuv-sync --check`** verifies zero-warning typechecking, 35-check WebIR validation, byte-for-byte parity with `crates/vox-gui/ui/src/generated/vuv/*VuvDeck.tsx`, and live JSX host wiring.
-2. **`BLAKE3` Tour & CV Manifest (`tour-manifest.v1.json` & `cv-before-after.v1.json`):** `frontpage-tour-capture.spec.ts` renders every tour slide and the `#view=harness-health` Pass-1/Pass-2 pair at `2880×1800` physical pixels (`VOX_TOUR_DSF=2` with `--disable-partial-raster` and canvas `Image.decode()` waits), Sharp-encodes `1280w` and `2560w` Light & Dark `.webp` assets plus `axis_hero_tour.webp` (`<= 480 KiB`), and stamps per-asset `BLAKE3` digests checked in `.github/workflows/docs-deploy.yml`.
+2. **`BLAKE3` Tour & CV Manifest (`tour-manifest.v1.json` & `cv-before-after.v1.json`):** `frontpage-tour-capture.spec.ts` renders every tour slide and the `#view=harness-health` Pass-1/Pass-2 pair at `2880×1800` physical pixels (`VOX_TOUR_DSF=2` with `--disable-partial-raster` and canvas `Image.decode()` waits), Sharp-encodes `1280w` and `2560w` Light & Dark `.webp` assets plus `axis_hero_tour.webp` (`2560w`, `<= 1 MiB`), a 2560w `vox_hero_banner.webp`, and one light+dark pair per `SURFACE_REGISTRY` surface recorded in the manifest `surfaces` map, and stamps per-asset `BLAKE3` digests checked in `.github/workflows/docs-deploy.yml`.

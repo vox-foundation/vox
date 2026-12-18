@@ -14,7 +14,7 @@ One deduplicated screenshot manifest, covering every `SURFACE_REGISTRY` surface,
 - **D-06 Surfaces with no live nav view** (registry entries with `viewKey: null` / `tier: none`) are listed in the manifest as `capture: "skip"` with a reason, so "covers all surfaces" is checkable without inventing screens.
 - **D-07 Autonomy.** Add `schedule:` (weekly cron) and keep the existing `paths:` GUI-change trigger in `docs-deploy.yml`; the refresh opens a PR (not a push to main), per repo PR-only rule. Reason: hosted CI is the gate; main is PR-only.
 - **D-08 Missing-file refs** (20, mostly in architecture research docs) that point at Axis screenshots are repointed to manifest assets; non-screenshot missing refs are removed or turned into text, not regenerated.
-- **D-09 Cross-repo.** `../vox-axis/README.md` sync is out of scope here (phase 644 owns cross-repo sync); the drift check covers this repo only.
+- **D-09 Cross-repo (revised 2026-12-18: user brought `../vox-axis/README.md` into scope).** Sync its screenshots to the 2560 manifest images on branch `docs/axis-hd-screenshots` (local commit only). Blocked in this run: no `/Users/brbrainerd/dev/vox-axis` checkout exists. The drift check covers this repo only so a standalone checkout never needs a sibling; the sibling README sync stays a manual step.
 
 ## Deferred
 - Diagram/illustration resolution policy (separate concern).

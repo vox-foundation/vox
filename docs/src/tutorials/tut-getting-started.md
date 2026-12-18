@@ -182,7 +182,7 @@ Start the orchestrator daemon and open the [Vox Axis Desktop Workbench](../how-t
 cargo run -p vox-gui
 ```
 
-![Non-modal Doc Studio docked on the right beside the Memory Knowledge Base view in Vox Axis](../assets/axis/doc-reader-arcane.webp)
+![Non-modal Doc Studio docked on the right beside the Memory Knowledge Base view in Vox Axis](../assets/axis/hd/doc-reader-light-2560.webp)
 
 ### Step 4: Query Your Knowledge Base, OpenWiki & Deep Research Loop
 

@@ -4,7 +4,8 @@
  * Extends the existing dashboard.spec Tauri-bridge mock (window.__TAURI_INTERNALS__.invoke)
  * into a full capture of every GUI surface. For each view it spins up a fresh page with the
  * target view pre-selected (localStorage + get_initial_view) and a rich invoke mock so panels
- * render with representative data, then writes a full-page PNG to e2e/screens/<view>.png.
+ * render with representative data, then writes a full-page PNG to e2e/screens/<view>.png (gitignored
+ * smoke output; docs screenshots come only from frontpage-tour-capture.spec.ts + the tour manifest).
  *
  * Run: pnpm exec playwright test screenshots.spec.ts --project=chromium
  */

@@ -19,7 +19,7 @@
     while `README.md` demonstrates execution and projection once in `## Code & Execution Lanes`.
 -->
 <div align="center">
-  <img src="docs/src/assets/vox_hero_banner.webp" alt="Vox: Statically typed full-stack and agent language, VUV v2 compile-time UI engine, capability-sandboxed interpreter, and Vox Axis Tauri 2 workbench" width="100%" />
+  <img src="docs/src/assets/axis/vox_hero_banner.webp" alt="Vox: Statically typed full-stack and agent language, VUV v2 compile-time UI engine, capability-sandboxed interpreter, and Vox Axis Tauri 2 workbench" width="100%" />
 
   <p>
     <strong>A statically typed language, compile-time UI guarantee engine, and cryptographically audited agent toolchain</strong><br />

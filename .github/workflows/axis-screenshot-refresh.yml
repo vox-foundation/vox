@@ -1,0 +1,106 @@
+name: Axis Screenshot Refresh
+
+# Phase 646: regenerates every Vox Axis docs screenshot (2560px masters, hero banner + tour)
+# from the mock-IPC Playwright capture and opens a DRAFT PR. Never pushes to main.
+# Duration measured in 646-01: ~4 min capture + ~3 min encode on a loaded laptop, so a plain
+# dev-profile `cargo build -p vox-cli` + `--if-needed` fits the 30 min cap.
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  push:
+    branches: [main]
+    paths:
+      - 'crates/vox-gui/ui/src/**'
+      - 'crates/vox-gui/ui/public/assets/romanesque/**'
+      - 'crates/vox-gui/ui/tokens/**'
+      - 'crates/vox-gui/vox_src/**'
+      - 'crates/vox-gui/ui/e2e/review/frontpage-tour-capture.spec.ts'
+      - 'contracts/gui/**'
+      - 'contracts/frontend/surface-ownership.v1.yaml'
+      - 'docs-astro/scripts/encode-axis-tour.mjs'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions:
+  contents: read
+
+jobs:
+  refresh-axis-screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-linux-system-deps
+
+      - uses: ./.github/actions/setup-rust
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install capture and encode deps
+        run: |
+          pnpm --dir crates/vox-gui/ui install --frozen-lockfile
+          pnpm --dir crates/vox-gui/ui exec playwright install chromium --with-deps
+          pnpm --dir docs-astro install --frozen-lockfile
+
+      - name: Build vox CLI (dev profile)
+        run: cargo build -p vox-cli --locked
+
+      - name: Regenerate captures if the GUI source drifted
+        run: ./target/debug/vox run scripts/docs/refresh-axis-tour.vox -- --if-needed
+
+      - name: Stage refreshed assets and open draft PR (never auto-merge)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.SSOT_AUTOREGEN_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
+          PUSH_TOKEN: ${{ secrets.SSOT_AUTOREGEN_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          git add docs/src/assets/axis docs-astro/src/data/tour-manifest.v1.json \
+            docs-astro/src/data/cv-before-after.v1.json crates/vox-gui/assets/tours
+          unexpected=$(git diff --cached --name-only | grep -vE '^(docs/src/assets/axis/|docs-astro/src/data/(tour-manifest|cv-before-after)\.v1\.json$|crates/vox-gui/assets/tours/)' || true)
+          if [ -n "$unexpected" ]; then
+            echo "::error::unexpected staged paths in axis-screenshot-refresh: $unexpected"
+            exit 1
+          fi
+          if git diff --cached --quiet; then
+            echo "Axis screenshots are in parity; no draft PR needed."
+            exit 0
+          fi
+          branch="bot/axis-screenshot-refresh"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$branch"
+          git commit -m "chore(docs): refresh Vox Axis screenshots"
+          remote="https://x-access-token:${PUSH_TOKEN}@github.com/${GH_REPO}.git"
+          git push --force-with-lease "$remote" "HEAD:refs/heads/${branch}" || \
+            git push --force "$remote" "HEAD:refs/heads/${branch}"
+          existing_pr=$(gh pr list --base main --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$existing_pr" ]; then
+            gh pr create --draft --base main --head "$branch" \
+              --title "chore(docs): refresh Vox Axis screenshots" \
+              --body "Automated regeneration of the 2560px Vox Axis screenshots, hero banner and tour from tour-manifest.v1.json. Human review required before marking Ready for Review."
+          else
+            echo "Updated existing draft PR #${existing_pr} on branch ${branch}."
+          fi
