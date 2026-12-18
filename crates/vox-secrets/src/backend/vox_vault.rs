@@ -89,6 +89,13 @@ fn master_keyring_service() -> String {
         .unwrap_or_else(|| "vox-secrets-vault".to_string())
 }
 
+/// `VOX_SECRETS_KEYRING=off` skips the OS keyring and uses only the
+/// `~/.vox/.vox-master-key` file. For dev machines where every unsigned cargo
+/// build/test binary is a new identity and re-prompts the macOS keychain.
+fn keyring_disabled() -> bool {
+    std::env::var("VOX_SECRETS_KEYRING").is_ok_and(|v| v.trim().eq_ignore_ascii_case("off"))
+}
+
 /// Test-only safety net: every [`VoxCloudBackend::new`] call in `cfg(test)`
 /// redirects `HOME`/`USERPROFILE` — and therefore [`crate::sources::auth_json::vox_dir`],
 /// the default vault path, and the master-key file fallback — to a
@@ -838,10 +845,11 @@ pub struct VaultHealth {
 
 pub fn probe_vault_health(backend: &VoxCloudBackend) -> Result<VaultHealth, SecretError> {
     let vault_path_display = cloudless_vault_env_diagnostic();
-    let keyring_entry_present = keyring::Entry::new(&master_keyring_service(), "master")
-        .ok()
-        .and_then(|e| e.get_password().ok())
-        .is_some_and(|p| !p.is_empty());
+    let keyring_entry_present = !keyring_disabled()
+        && keyring::Entry::new(&master_keyring_service(), "master")
+            .ok()
+            .and_then(|e| e.get_password().ok())
+            .is_some_and(|p| !p.is_empty());
     let master_fingerprint = master_key_fingerprint(&backend.master_key);
     let row_count = backend.count_account_secrets()?;
     let (can_decrypt, decrypt_error) = match backend.try_decrypt_canary() {
@@ -1444,14 +1452,21 @@ pub(crate) fn derive_master_key_with_fallback(
     fallback_path: &std::path::Path,
 ) -> Result<[u8; 32], SecretError> {
     use keyring::Entry;
-    // 1. Try the OS keyring first (happy path in interactive shells).
-    let entry = Entry::new(&master_keyring_service(), "master")
-        .map_err(|e| SecretError::BackendMisconfigured(e.to_string()))?;
-    match entry.get_password() {
-        Ok(pw) if !pw.is_empty() => {
-            return Ok(hash_master_password(&pw));
-        }
-        _ => {}
+    // 1. Try the OS keyring first (happy path in interactive shells), unless
+    //    `VOX_SECRETS_KEYRING=off` (dev machines: unsigned builds re-prompt the macOS keychain).
+    let entry = if keyring_disabled() {
+        None
+    } else {
+        Some(
+            Entry::new(&master_keyring_service(), "master")
+                .map_err(|e| SecretError::BackendMisconfigured(e.to_string()))?,
+        )
+    };
+    if let Some(entry) = &entry
+        && let Ok(pw) = entry.get_password()
+        && !pw.is_empty()
+    {
+        return Ok(hash_master_password(&pw));
     }
     // 2. File fallback: read existing key bytes or generate + persist.
     if fallback_path.exists() {
@@ -1460,7 +1475,9 @@ pub(crate) fn derive_master_key_with_fallback(
             let mut key = [0u8; 32];
             key.copy_from_slice(&raw);
             // Best-effort: write into keyring so next interactive shell finds it.
-            let _ = entry.set_password(&hex::encode(key));
+            if let Some(entry) = &entry {
+                let _ = entry.set_password(&hex::encode(key));
+            }
             return Ok(key);
         }
     }
@@ -1471,7 +1488,9 @@ pub(crate) fn derive_master_key_with_fallback(
         std::fs::create_dir_all(parent).map_err(|e| SecretError::Io(e.to_string()))?;
     }
     std::fs::write(fallback_path, key).map_err(|e| SecretError::Io(e.to_string()))?;
-    let _ = entry.set_password(&hex::encode(key));
+    if let Some(entry) = &entry {
+        let _ = entry.set_password(&hex::encode(key));
+    }
     Ok(key)
 }
 
@@ -2105,6 +2124,24 @@ mod vault_health_tests {
         let a = super::master_key_fingerprint(&[1_u8; 32]);
         let b = super::master_key_fingerprint(&[2_u8; 32]);
         assert_ne!(a, b);
+    }
+
+    #[test]
+    #[allow(unsafe_code)]
+    fn keyring_off_uses_key_file_only() {
+        let _g = crate::TEST_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let path = tmp.path().join(".vox-master-key");
+        std::fs::write(&path, [9_u8; 32]).expect("write key file");
+        // SAFETY: serialized by TEST_ENV_LOCK.
+        unsafe { std::env::set_var("VOX_SECRETS_KEYRING", "off") };
+        assert!(super::keyring_disabled());
+        let key = super::derive_master_key_with_fallback(&path);
+        unsafe { std::env::remove_var("VOX_SECRETS_KEYRING") };
+        assert_eq!(key.expect("key from file"), [9_u8; 32]);
+        assert!(!super::keyring_disabled());
     }
 
     #[test]
