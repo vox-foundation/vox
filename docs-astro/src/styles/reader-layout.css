@@ -1496,17 +1496,6 @@ main:has(.vox-home-hero) .sl-markdown-content table td {
   border-top: 1px solid color-mix(in srgb, var(--vox-border-brass) 30%, transparent);
 }
 
-.vox-final-cta {
-  text-align: center;
-  margin: 2rem 0 !important;
-}
-.vox-home-sublead {
-  max-width: 40rem;
-  margin: 0.5rem auto 0;
-  color: var(--sl-color-gray-2);
-  font-size: 1rem;
-}
-
 .vox-story-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
@@ -1600,7 +1589,7 @@ main:has(.vox-home-hero) .sl-markdown-content table td {
   flex: none;
   font-family: var(--font-display);
   font-size: 1.05rem;
-  color: var(--sl-color-gray-3);
+  color: var(--sl-color-gray-2);
   white-space: nowrap;
 }
 
@@ -1613,6 +1602,8 @@ main:has(.vox-home-hero) .sl-markdown-content table td {
   .vox-stat {
     flex-direction: column;
     align-items: flex-start;
+    gap: 0.5rem;
+    padding: 1rem 1.05rem;
   }
 
   .vox-details-card table {

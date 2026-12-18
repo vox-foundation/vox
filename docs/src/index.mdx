@@ -67,7 +67,7 @@ A typical app is really three programs in three languages: a database, a server,
   </div>
 </div>
 
-### The idea: one description, checked as a whole
+## The idea: one description, checked as a whole
 
 In Vox you write the app as **one description**: what data it keeps, what actions it allows, what each screen shows. Because Vox sees all of it at once, a mistake shows up as a message pointing at one line while you're still writing, not as a bug report after launch.
 
@@ -90,7 +90,7 @@ Pick an example below. On the left is what you write. On the right is what Vox m
 <div class="vox-stat">
   <p class="vox-stat-figures"><span>82%</span> vs <span>68%</span></p>
   <p>
-    In our own test of 100 programming tasks, AI models given Vox's error messages finished correctly on the first try <strong>82%</strong> of the time in Vox, versus <strong>68%</strong> in TypeScript, and used 28% fewer words getting there.
+    In our own test of 100 programming tasks, AI models given Vox's error messages finished correctly on the first try <strong>82%</strong> of the time in Vox, versus <strong>68%</strong> in TypeScript, and used 28% fewer tokens (the units AI models read and write) getting there.
     It's one benchmark we ran ourselves, so <a href="/architecture/vox-vs-ts-empirical-benchmark-2026/">read how it was measured</a> before leaning on it.
   </p>
 </div>
@@ -99,7 +99,7 @@ Pick an example below. On the left is what you write. On the right is what Vox m
 
 ## Vox Axis: where you and your AI work together
 
-[Vox Axis](https://github.com/vox-foundation/vox-axis) is the desktop app that goes with Vox. Think of it as a control room for your project. You chat with an AI assistant, see every change it makes, and search everything your project knows. Several of its screens are built with Vox itself. The tour below is recorded from the real app.
+[Vox Axis](https://github.com/vox-foundation/vox-axis) is the desktop app that goes with Vox: a control room where you chat with an AI assistant, see every change it makes, and search everything your project knows. The tour below is recorded from the real app; the second panel shows it spotting and fixing a broken layout on its own.
 
 <div class="vox-axis-showcase-suite">
   <VoxGuiTourCarousel />
@@ -117,7 +117,7 @@ Vox is more than a language. Six parts work together; open **Under the hood** on
 
 ## Is Vox right for you?
 
-Vox is early, honest about it, and built in the open. Here's what you gain and what you give up.
+Vox is pre-1.0 and built in the open. It suits a new web or desktop app where you want the computer to catch wiring mistakes for you and your AI assistant. It is not yet a fit if you need a stable release, a one-click installer, or a framework other than React or Svelte. Here's what you gain and what you give up.
 
 <details class="vox-details-card">
   <summary class="vox-details-summary">
@@ -127,9 +127,9 @@ Vox is early, honest about it, and built in the open. Here's what you gain and w
 
 | Choice we made | What you get | What it costs you |
 |:---|:---|:---|
-| **Two verified application stacks** | Checked emission to `React 19 + Axum` or `Svelte 5 + Tauri 2` over `VoxDb v100` (SQLite/Turso), gated by 35 VUV v2 UI checks. | Teams standardized on Django, Spring, Go, or Vue cannot swap the generated target framework. |
+| **Two supported app stacks** | Vox generates either `React 19 + Axum` (web) or `Svelte 5 + Tauri 2` (desktop) on a SQLite/Turso database, and 35 automatic checks (VUV v2) test each generated UI. | Teams standardized on Django, Spring, Go, or Vue cannot swap the generated target framework. |
 | **Every gap must be handled** | Missing data, errors, and mixed-up record IDs are caught when you check the code, not when a user hits them (`Option[T]`, `Result[T]`, `Id[T]`). | You must say what happens whenever something can fail, every time (a `match` or a `?`). |
-| **Dual execution lanes** | `vox run --interp --caps` evaluates scripts and `eval.voxlang.org` in memory with zero Cargo startup; `vox build` emits native source. | Compiling an emitted server outside this repository currently requires a local checkout (`VOX_REPO_ROOT`). |
+| **Run now or build for real** | `vox run` runs a script instantly, with no Rust build step, in a sandbox limited to the permissions you grant (`--caps`). The online playground works the same way. `vox build` generates real source code to ship. | Compiling an emitted server outside this repository currently requires a local checkout (`VOX_REPO_ROOT`). |
 | **Early and moving fast** | Everything in "What's inside" is open source (Apache-2.0) in one place you can read and change. | Old syntax stops working as soon as it is retired, and you install from source for now (no ready-made download yet). |
 
   </div>
@@ -148,8 +148,6 @@ The work spans four repositories: [**vox**](https://github.com/vox-foundation/vo
 
 ## Find your way around
 
-Pick what you want to do.
-
 | I want to… | Start here |
 |:---|:---|
 | **Learn by doing** | [Installation](/reference/installation/) · [Getting started](/tutorials/tut-getting-started/) · [UI &amp; Svelte/Tauri integration](/tutorials/tut-ui-integration/) · [Deep research &amp; Scientia](/tutorials/tut-deep-research-and-scientia/) · [Knowledge base &amp; OpenWiki](/tutorials/tut-knowledgebase-and-openwiki/) · [Durable workflows](/tutorials/tut-workflow-durability/) |
@@ -158,7 +156,7 @@ Pick what you want to do.
 | **Look something up** | [Syntax](/reference/ref-syntax/) · [Web &amp; desktop stack](/reference/vox-web-stack/) · [CLI](/reference/cli/) · [Decorators](/reference/ref-decorators/) · [Stability](/reference/stability/) · [Where things live](/architecture/where-things-live/) · [Contributor hub](/contributors/contributor-hub/) |
 
 <figure class="vox-home-epigraph">
-  <img src="./assets/nathaniel_hawthorne_bust.webp" alt="Bust of Nathaniel Hawthorne" width="66" height="96" loading="lazy" decoding="async" />
+  <img src="./assets/nathaniel_hawthorne_bust.webp" alt="" width="66" height="96" loading="lazy" decoding="async" />
   <blockquote>
     <p>
       “Is it a fact — or have I dreamt it — that, by means of electricity, the world of matter has become a great nerve, vibrating thousands of miles in a breathless point of time? Rather, the round globe is a vast head, a brain, instinct with intelligence!”
@@ -193,10 +191,10 @@ Pick what you want to do.
   <div class="vox-tier-card vox-tier-card--amber">
     <div>
       <h3 class="vox-tier-title">
-        <span class="vox-tier-accent--amber">5 minutes:</span> Install &amp; check locally
+        <span class="vox-tier-accent--amber">Install:</span> Build from source &amp; check locally
       </h3>
       <p class="vox-tier-body">
-        Install Vox on your computer, check a project for mistakes, or bring in screens you already have.
+        There is no installer yet: you build Vox from source with the Rust toolchain (the first build takes a while). Then check a project for mistakes or bring in screens you already have.
       </p>
       <ul class="vox-tier-list--amber">
         <li>Find mistakes: <span class="vox-tier-code--amber">vox check</span></li>
@@ -212,15 +210,15 @@ Pick what you want to do.
   <div class="vox-tier-card vox-tier-card--emerald">
     <div>
       <h3 class="vox-tier-title">
-        <span class="vox-tier-accent--emerald">15 minutes:</span> Work alongside AI in Axis
+        <span class="vox-tier-accent--emerald">Next:</span> Work alongside AI in Axis
       </h3>
       <p class="vox-tier-body">
-        Launch <a href="https://github.com/vox-foundation/vox-axis" class="vox-tier-link">Vox Axis ↗</a> to pair with an AI assistant, see every change it makes, and search everything your project knows.
+        Install <a href="https://github.com/vox-foundation/vox-axis" class="vox-tier-link">Vox Axis ↗</a> and give an AI assistant a real task on your own project.
       </p>
       <ul class="vox-tier-list--emerald">
         <li>Several of its screens are written in Vox itself</li>
         <li>Spots and fixes layout problems and hard-to-read screens</li>
-        <li>Can run AI models on your own machine</li>
+        <li>Bring your own AI: a cloud API key (billed by that provider) or a model running on your own machine</li>
       </ul>
     </div>
     <a href="/how-to/how-to-axis-workbench/" class="vox-tier-btn-emerald">
@@ -229,6 +227,5 @@ Pick what you want to do.
   </div>
 </div>
 
-<p class="vox-final-cta"><a href="/tutorials/tut-getting-started/" class="vox-hero-btn-primary">Install Vox and build your first app →</a></p>
 
 <ThemedPictures />

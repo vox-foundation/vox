@@ -93,7 +93,7 @@ export const codexPillars: CodexPillar[] = [
     id: 'bibliotheca',
     plainTitle: 'A memory for your project',
     plain:
-      'Vox indexes your code and docs so people and assistants find the right answer, and untrusted web text never gets treated as fact.',
+      'Vox indexes your code and docs so people and assistants find the right answer, and keeps untrusted web text out of the instructions an assistant follows.',
     icon: '<path d="M3 5.5c3-1.3 6-1.3 9 0v14c-3-1.3-6-1.3-9 0z"/><path d="M21 5.5c-3-1.3-6-1.3-9 0v14c3-1.3 6-1.3 9 0z"/><circle cx="16.5" cy="10" r="1"/><circle cx="16.5" cy="14.5" r="1"/><path d="M16.5 11v2.5"/>',
     numeral: 'III',
     classicalDomain: 'BIBLIOTHECA',
@@ -147,7 +147,7 @@ export const codexPillars: CodexPillar[] = [
     id: 'mens',
     plainTitle: 'An AI model trained on Vox',
     plain:
-      'Vox trains its own small coding model on your machine, and will not release a new version that got worse at something it already did well.',
+      'An experimental small coding model trained on Vox, on your own machine. A new version is blocked if tests show it got worse at something it already did well.',
     icon: '<path d="M12 4.5C9 2.5 4.5 4 4.5 8c-1.8 1-2 4 0 5-.5 3 2.5 5.5 5 4.5L12 19.5"/><path d="M12 4.5c3-2 7.5-.5 7.5 3.5 1.8 1 2 4 0 5 .5 3-2.5 5.5-5 4.5L12 19.5z"/><path d="M12 4.5v15M8 9h2M14 13h2"/>',
     numeral: 'V',
     classicalDomain: 'MENS',
