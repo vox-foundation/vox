@@ -27,6 +27,7 @@ import {
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { encodeHeroBanner } from './hero-banner.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DOCS_ASTRO_ROOT = resolve(__dirname, '..');
@@ -191,37 +192,6 @@ async function encodeAnimatedHeroTour(capturesDir, outWebpPaths) {
   };
 }
 
-/** 3:1 hero banner at 2560 wide: real 2560 capture crop + title band (no upscaling, reproducible). */
-async function encodeHeroBanner(capturesDir, dstWebp) {
-  const sharp = getSharp();
-  const width = 2560;
-  const height = 853;
-  const src = join(capturesDir, 'urbs-civilization-dark.png');
-  const crop = await sharp(src)
-    // Master is 2880x1800 (DSF 2): skip the sidebar (left 450px), keep native pixels, scale 1.05x to 2560x853.
-    .extract({ left: 450, top: 520, width: 2430, height: 810 })
-    .resize(width, height, { fit: 'fill', kernel: 'lanczos3' })
-    .toBuffer();
-  const band = Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
-      '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0" stop-color="#0b0a08" stop-opacity="0.88"/>' +
-      '<stop offset="1" stop-color="#0b0a08" stop-opacity="0"/></linearGradient></defs>' +
-      `<rect width="${width}" height="300" fill="url(#g)"/>` +
-      '<text x="80" y="120" font-family="Georgia, Times New Roman, serif" font-size="66" font-weight="700" fill="#f4e7c3">' +
-      'VOX \u00b7 Typed language, agent workbench &amp; local AI foundry</text>' +
-      '<text x="84" y="190" font-family="Helvetica, Arial, sans-serif" font-size="38" fill="#d9c79a">' +
-      'Compile-time totality from schema to native desktop UI \u00b7 voxlang.org</text></svg>',
-  );
-  const buf = await sharp(crop)
-    .composite([{ input: band, top: 0, left: 0 }])
-    .webp({ quality: 55, effort: 6, smartSubsample: true })
-    .toBuffer();
-  mkdirSync(dirname(dstWebp), { recursive: true });
-  writeFileSync(dstWebp, buf);
-  return { bytes: buf.length, width, height };
-}
-
 async function main() {
   const sharp = getSharp();
   const capturesDir =
@@ -300,7 +270,7 @@ async function main() {
     delay_ms: heroInfo.delay_ms,
   });
 
-  const bannerInfo = await encodeHeroBanner(capturesDir, join(REPO_ROOT, HERO_BANNER_REL));
+  const bannerInfo = await encodeHeroBanner(join(REPO_ROOT, HERO_BANNER_REL));
   assetsByRel.set(HERO_BANNER_REL, {
     bytes: bannerInfo.bytes,
     width: bannerInfo.width,

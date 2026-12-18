@@ -1095,10 +1095,10 @@
       "blake3": "70626e941fc115777517b8eb0b9570b7a307c668aaad1fce5395b107b45e44d1"
     },
     "docs/src/assets/axis/vox_hero_banner.webp": {
-      "bytes": 70430,
+      "bytes": 92610,
       "width": 2560,
       "height": 853,
-      "blake3": "a7c33c059cf72121dc7bad592f66445b272a66fda2a0e38f2d6e4b650a747c77"
+      "blake3": "73aa16aff1127c21db0b35bcf312c192f6439c8e7bee0e29d646b471f371b8c1"
     }
   }
 }
