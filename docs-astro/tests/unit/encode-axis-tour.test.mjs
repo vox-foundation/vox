@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { encodeShot, encodeWebpTarget } from '../../scripts/encode-axis-tour.mjs';
+
+const sharp = createRequire(fileURLToPath(new URL('../../package.json', import.meta.url)))('sharp');
+const dir = mkdtempSync(join(tmpdir(), 'encode-axis-'));
+test.after(() => rmSync(dir, { recursive: true, force: true }));
+
+async function png(name, width, height) {
+  const p = join(dir, name);
+  await sharp({ create: { width, height, channels: 3, background: '#a33' } })
+    .png()
+    .toFile(p);
+  return p;
+}
+const CAPTURE = { viewport: { width: 1440, height: 900 }, dpr: 2 };
+
+test('refuses to upscale a 1x master to 2560', async () => {
+  const src = await png('m1x.png', 1440, 900);
+  await assert.rejects(encodeWebpTarget(src, join(dir, 'o.webp'), 2560, 80), /refusing to upscale/);
+});
+
+test('2x master downscales to measured 2560x1600 and 1280x800', async () => {
+  const src = await png('m2x.png', 2880, 1800);
+  assert.deepEqual(
+    await encodeWebpTarget(src, join(dir, 'a.webp'), 2560, 80).then(({ width, height }) => ({ width, height })),
+    { width: 2560, height: 1600 },
+  );
+  const small = await encodeWebpTarget(src, join(dir, 'b.webp'), 1280, 80);
+  assert.equal(small.width, 1280);
+  assert.equal(small.height, 800);
+  assert.ok(small.bytes > 0);
+});
+
+test('crop is measured post-crop: 1504x500 -> 1504 ok, 1600 refused', async () => {
+  const src = await png('m2x-crop.png', 2880, 1800);
+  const crop = { x: 0, y: 0, width: 1504, height: 500 };
+  const ok = await encodeWebpTarget(src, join(dir, 'c.webp'), 1504, 80, crop);
+  assert.equal(ok.width, 1504);
+  assert.equal(ok.height, 500);
+  await assert.rejects(
+    encodeWebpTarget(src, join(dir, 'd.webp'), 1600, 80, crop),
+    /refusing to upscale/,
+  );
+});
+
+test('encodeShot rejects a 1x master and unsafe ids', async () => {
+  await png('hero-light.png', 1440, 900);
+  const shot = { id: 'hero', themes: ['light'], crop: null, outputs: [752] };
+  await assert.rejects(encodeShot(shot, CAPTURE, dir, dir), /not 1440x900@2/);
+  for (const id of ['../x', 'a/b', 'A', '']) {
+    await assert.rejects(encodeShot({ ...shot, id }, CAPTURE, dir, dir), /must match/);
+  }
+  await assert.rejects(encodeShot({ ...shot, themes: ['../dark'] }, CAPTURE, dir, dir), /theme/);
+});
+
+test('encodeShot scales the CSS-px crop by dpr and returns measured records', async () => {
+  await png('wide-light.png', 2880, 1800);
+  const shot = { id: 'wide', themes: ['light'], crop: { x: 0, y: 0, width: 752, height: 250 }, outputs: [752, 1504] };
+  const rec = await encodeShot(shot, CAPTURE, dir, dir);
+  assert.deepEqual(
+    Object.entries(rec).map(([k, v]) => [k.split('/').pop(), v.width, v.height]),
+    [
+      ['wide-light-752.webp', 752, 250],
+      ['wide-light-1504.webp', 1504, 500],
+    ],
+  );
+});
