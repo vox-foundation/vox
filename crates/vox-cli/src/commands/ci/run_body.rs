@@ -664,7 +664,17 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
         CiCmd::GuiTourParity {
             check,
             write_fingerprint,
-        } => vox_cli_ci::gui_tour_parity::run(&root, check, write_fingerprint),
+            advisory_freshness,
+        } => vox_cli_ci::gui_tour_parity::run(
+            &root,
+            check,
+            write_fingerprint,
+            if advisory_freshness {
+                vox_cli_ci::gui_tour_parity::Freshness::Advisory
+            } else {
+                vox_cli_ci::gui_tour_parity::Freshness::Strict
+            },
+        ),
         CiCmd::LineEndings { all, base, autofix } => {
             vox_cli_ci::line_endings::run(&root, all, base, autofix)
         }

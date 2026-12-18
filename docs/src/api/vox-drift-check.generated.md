@@ -86,10 +86,10 @@ graph {
 |---|---|---|---|---|
 | `struct` | `cache::FeatureCache` | `pub struct FeatureCache` | [`crates/vox-drift-check/src/cache.rs#L8-L10`](../../../crates/vox-drift-check/src/cache.rs#L8-L10) | — |
 | `fn` | `cache::new` | `pub fn new(dir: PathBuf) -> Self` | [`crates/vox-drift-check/src/cache.rs#L13-L16`](../../../crates/vox-drift-check/src/cache.rs#L13-L16) | — |
-| `fn` | `cache::from_workspace` | `pub fn from_workspace(root: &std::path::Path) -> Self` | [`crates/vox-drift-check/src/cache.rs#L18-L28`](../../../crates/vox-drift-check/src/cache.rs#L18-L28) | — |
-| `fn` | `cache::hash_file` | `pub fn hash_file(content: &str) -> String` | [`crates/vox-drift-check/src/cache.rs#L30-L34`](../../../crates/vox-drift-check/src/cache.rs#L30-L34) | — |
-| `fn` | `cache::store` | `pub fn store(&self, key: &str, features: &ExtractedFeatures) -> Result<()>` | [`crates/vox-drift-check/src/cache.rs#L36-L44`](../../../crates/vox-drift-check/src/cache.rs#L36-L44) | — |
-| `fn` | `cache::load` | `pub fn load(&self, key: &str) -> Option<ExtractedFeatures>` | [`crates/vox-drift-check/src/cache.rs#L46-L66`](../../../crates/vox-drift-check/src/cache.rs#L46-L66) | — |
+| `fn` | `cache::from_workspace` | `pub fn from_workspace(root: &std::path::Path) -> Self` | [`crates/vox-drift-check/src/cache.rs#L18-L30`](../../../crates/vox-drift-check/src/cache.rs#L18-L30) | — |
+| `fn` | `cache::hash_file` | `pub fn hash_file(content: &str) -> String` | [`crates/vox-drift-check/src/cache.rs#L32-L36`](../../../crates/vox-drift-check/src/cache.rs#L32-L36) | — |
+| `fn` | `cache::store` | `pub fn store(&self, key: &str, features: &ExtractedFeatures) -> Result<()>` | [`crates/vox-drift-check/src/cache.rs#L38-L46`](../../../crates/vox-drift-check/src/cache.rs#L38-L46) | — |
+| `fn` | `cache::load` | `pub fn load(&self, key: &str) -> Option<ExtractedFeatures>` | [`crates/vox-drift-check/src/cache.rs#L48-L68`](../../../crates/vox-drift-check/src/cache.rs#L48-L68) | — |
 | `struct` | `config::ConfigMeta` | `pub struct ConfigMeta` | [`crates/vox-drift-check/src/config.rs#L24-L26`](../../../crates/vox-drift-check/src/config.rs#L24-L26) | — |
 | `struct` | `config::LiteralDedupConfig` | `pub struct LiteralDedupConfig` | [`crates/vox-drift-check/src/config.rs#L29-L38`](../../../crates/vox-drift-check/src/config.rs#L29-L38) | — |
 | `struct` | `config::NumericDedupConfig` | `pub struct NumericDedupConfig` | [`crates/vox-drift-check/src/config.rs#L41-L46`](../../../crates/vox-drift-check/src/config.rs#L41-L46) | — |

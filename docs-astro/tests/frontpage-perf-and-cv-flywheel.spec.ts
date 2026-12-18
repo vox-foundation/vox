@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const STAGE = (process.env.PERF_STAGE ?? 'after').toLowerCase() === 'before' ? 'before' : 'after';
 const SCRATCH_DIR =
@@ -407,4 +408,108 @@ test.describe('Phase 533 — voxlang.org Frontpage Load-Time Benchmark & CV Flyw
       }
     }
   });
+});
+
+// ---------------------------------------------------------------------------
+// Phase 646 -- every SSOT screenshot is sharp at 2x on every page that shows it.
+//
+// Routes and exemptions come from the generated manifest (assets{}.consumers,
+// non_shots[], animated_tours[]), never a hand-kept list. Intrinsic width is read
+// by decoding the file the browser actually chose (`currentSrc`): `naturalWidth`
+// is divided by the srcset density descriptor, so it cannot prove 2x (646-RESEARCH
+// Pitfall 1).
+// ---------------------------------------------------------------------------
+interface ShotManifest {
+  assets: Record<string, { consumers?: string[] }>;
+  non_shots?: Array<{ path: string }>;
+  animated_tours?: Array<{ paths: string[] }>;
+}
+
+const SHOT_MANIFEST: ShotManifest = JSON.parse(
+  readFileSync(fileURLToPath(new URL('../src/data/tour-manifest.v1.json', import.meta.url)), 'utf8'),
+);
+
+/** Manifest consumer path -> site route, or null when it is not a rendered page. */
+function consumerRoute(consumer: string): string | null {
+  if (consumer.startsWith('docs/src/')) {
+    const rel = consumer.slice('docs/src/'.length).replace(/\.mdx?$/, '');
+    if (rel === 'index') return '/';
+    return `/${rel}/`;
+  }
+  // Components, carousels.ts and cv-before-after.v1.json render on the home page.
+  if (consumer.startsWith('docs-astro/src/')) return '/';
+  return null; // README files are not site routes
+}
+
+const SHOT_ROUTES = [
+  ...new Set(
+    Object.values(SHOT_MANIFEST.assets)
+      .flatMap((a) => a.consumers ?? [])
+      .map(consumerRoute)
+      .filter((r): r is string => r !== null)
+      .concat('/'),
+  ),
+].sort();
+
+const SHOT_EXEMPT = new Set<string>([
+  ...(SHOT_MANIFEST.non_shots ?? []).map((n) => n.path),
+  ...(SHOT_MANIFEST.animated_tours ?? []).flatMap((t) => t.paths),
+]);
+
+test.describe('Phase 646 -- screenshot resolution @shot-resolution', () => {
+  test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+
+  for (const theme of ['light', 'dark'] as const) {
+    for (const route of SHOT_ROUTES) {
+      test(`every SSOT screenshot renders at >= 2x on ${route} (${theme}) @shot-resolution`, async ({
+        page,
+      }) => {
+        test.setTimeout(120_000);
+        await page.addInitScript((t) => localStorage.setItem('starlight-theme', t), theme);
+        await page.goto(route, { waitUntil: 'load', timeout: 90_000 });
+        await page.evaluate((t) => {
+          document.documentElement.dataset.theme = t;
+        }, theme);
+        // The carousel has its own light/dark toggle that swaps the frame.
+        if (theme === 'dark') {
+          const toggle = page.locator('[data-carousel-theme-toggle]').first();
+          if (await toggle.count()) await toggle.click();
+        }
+
+
+        const imgs = page.locator('main img');
+        const total = await imgs.count();
+        const checked: Array<{ key: string; ratio: number }> = [];
+        const skipped: string[] = [];
+        for (let i = 0; i < total; i++) {
+          const img = imgs.nth(i);
+          await img.scrollIntoViewIfNeeded().catch(() => {});
+          await img.evaluate((el) => (el as HTMLImageElement).decode().catch(() => {}));
+          const m = await img.evaluate(async (el) => {
+            const im = el as HTMLImageElement;
+            const rendered = im.getBoundingClientRect().width;
+            if (rendered <= 0 || !im.currentSrc) return null;
+            const resp = await fetch(im.currentSrc);
+            const bmp = await createImageBitmap(await resp.blob());
+            return { path: new URL(im.currentSrc).pathname, full: im.currentSrc, rendered, intrinsic: bmp.width };
+          });
+          if (!m) { skipped.push(`${i}:hidden`); continue; }
+          if (!m.path.startsWith("/assets/")) { skipped.push(`${i}:${m.full}`); continue; }
+          const key = `docs/src${m.path}`;
+          if (!(key in SHOT_MANIFEST.assets) || SHOT_EXEMPT.has(key)) continue;
+          const ratio = m.intrinsic / m.rendered;
+          checked.push({ key, ratio });
+          expect(
+            ratio,
+            `${route} (${theme}): ${key} is ${m.intrinsic}px wide shown at ${m.rendered.toFixed(0)} CSS px (ratio ${ratio.toFixed(2)}, need >= 1.98 at DPR 2)`,
+          ).toBeGreaterThanOrEqual(1.98);
+        }
+        // A broken filter must not pass silently: each route shows at least one screenshot.
+        expect(checked.length, `${route} (${theme}): no SSOT screenshot was checked (${total} img, skipped: ${skipped.slice(0, 5).join(", ")})`).toBeGreaterThan(0);
+        console.log(
+          `shot-resolution ${route} ${theme}: ${checked.length} checked, min ratio ${Math.min(...checked.map((c) => c.ratio)).toFixed(2)}`,
+        );
+      });
+    }
+  }
 });

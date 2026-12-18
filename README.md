@@ -12,14 +12,17 @@
        `vox-doc-pipeline` compiler-verified `.vox` doctests, W3C SKOS taxonomy, `<VoxPlayground />` (`SINGLE-DEMO-01`),
        BLAKE3-verified VoxAxis auto-tour & live CV Before/After loupe, `<VoxInsideCodex />`, and `eval.voxlang.org`.
     4. `vox-ops/README.md`: Private OTLP/ClickHouse telemetry ingest and spot GPU fleet adapters (`vox-plugin-cloud`).
-  - Artwork & Voice Invariant: Each repository maintains its own bespoke hero banner and slow 5-stop (`6.5s–7.5s`)
+  - Artwork & Voice Invariant: Each repository maintains its own bespoke hero image and slow 5-stop (`6.5s–7.5s`)
     guided `.webp` tour. Never duplicate animations across repositories, and use raster `.webp`/`.png` graphics only.
+    This repository's README hero is the `hero` shot declared in `docs-astro/src/data/tour-manifest.v1.json`
+    (a live Vox Axis capture, shown at its 1x width so it is exactly 2x on DPR-2 screens); do not restore the old
+    illustrated banner. The vox-axis README keeps its own.
   - Status tables: strictly `Working` / `Prototype` / `Research` / `Not started`. Nothing goes above `Working`.
   - Under `SINGLE-DEMO-01` (v11.4), `docs/src/index.mdx` demonstrates multi-target projection interactively in `<VoxPlayground />`
     while `README.md` demonstrates execution and projection once in `## Code & Execution Lanes`.
 -->
 <div align="center">
-  <img src="docs/src/assets/vox_hero_banner.webp" alt="Vox: Statically typed full-stack and agent language, VUV v2 compile-time UI engine, capability-sandboxed interpreter, and Vox Axis Tauri 2 workbench" width="100%" />
+  <img src="docs/src/assets/axis/hd/hero-light-1760.webp" alt="Vox Axis harness view: throughput, BLAKE3 cache and thrift metrics, three model tiers, the pipeline stage gates and the Aquae Caput sluice cascade" width="880" />
 
   <p>
     <strong>A statically typed language, compile-time UI guarantee engine, and cryptographically audited agent toolchain</strong><br />

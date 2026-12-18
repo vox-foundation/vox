@@ -6,12 +6,12 @@
   "stage1_cost_usd": 0,
   "stage1_digest_tokens": 221,
   "stage1_token_budget": 250,
-  "captured_at": "2026-12-18T19:22:04.127Z",
+  "captured_at": "2026-12-18T13:09:11.450Z",
   "before": {
     "pass": 1,
     "label": "Pass 1 (4 Clipped Filters, 1 AA Contrast Violations & 35.4% Empty Pane)",
     "score": 0.832,
-    "dark_score": 0.882,
+    "dark_score": 0.87,
     "whitespace_waste": 0.354,
     "clipped_controls": 4,
     "axe_violations": 1,
@@ -28,10 +28,10 @@
     "whitespace_waste": 0,
     "clipped_controls": 0,
     "axe_violations": 0,
-    "light_1280": "/assets/axis/hd/cv-flywheel-after-light-1280.webp",
-    "light_2560": "/assets/axis/hd/cv-flywheel-after-light-2560.webp",
-    "dark_1280": "/assets/axis/hd/cv-flywheel-after-dark-1280.webp",
-    "dark_2560": "/assets/axis/hd/cv-flywheel-after-dark-2560.webp"
+    "light_1280": "/assets/axis/hd/harness-health-light-1280.webp",
+    "light_2560": "/assets/axis/hd/harness-health-light-2560.webp",
+    "dark_1280": "/assets/axis/hd/harness-health-dark-1280.webp",
+    "dark_2560": "/assets/axis/hd/harness-health-dark-2560.webp"
   },
   "stage1_digest": {
     "schema_version": 1,

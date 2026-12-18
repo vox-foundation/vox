@@ -1,6 +1,6 @@
 // ---
 // title: "Refresh Vox Axis Auto-Tour & CV Repair Captures"
-// description: "VoxLang-first orchestrator for headless Playwright 2x tour capture, Sharp 1280w/2560w + animated WebP encoding, and BLAKE3 Merkle manifest stamping (CAPTURE-05)."
+// description: "VoxLang-first orchestrator for the manifest-driven headless Playwright 2x capture, Sharp WebP encoding, and BLAKE3 Merkle manifest stamping (CAPTURE-05); refreshes every shot or just --only <ids>."
 // category: "tooling"
 // status: "current"
 // training_eligible: false
@@ -11,6 +11,10 @@
 //   vox run scripts/docs/refresh-axis-tour.vox -- --if-needed
 //   vox run scripts/docs/refresh-axis-tour.vox -- --encode-only
 //   vox run scripts/docs/refresh-axis-tour.vox -- --check
+//   vox run scripts/docs/refresh-axis-tour.vox -- --only harness,hero   (recapture and re-encode just those shot ids)
+//
+// Shot ids, views, themes and output widths live in docs-astro/src/data/tour-manifest.v1.json shots[];
+// viewport and device scale factor come from its `capture` block.
 
 // vox:caps fs env process
 
@@ -75,6 +79,7 @@ fn main() {
     let mut check_only = false
     let mut if_needed = false
     let mut encode_only = false
+    let mut only = ""
 
     let mut i = 0
     while i < argv.len() {
@@ -85,6 +90,13 @@ fn main() {
             if_needed = true
         } else if arg is "--encode-only" {
             encode_only = true
+        } else if arg is "--only" {
+            i = i + 1
+            if i >= argv.len() {
+                print("ERROR: --only needs a comma-separated list of shot ids, e.g. --only harness,hero")
+                process.exit(1)
+            }
+            only = argv.get(i).unwrap()
         }
         i = i + 1
     }
@@ -155,19 +167,23 @@ fn main() {
                 "--project=chromium"
             ],
             ".",
-            ["VOX_TOUR_CAPTURE=1", "VOX_TOUR_DSF=2"],
-            "Capture 2880x1800 live GUI tour + Pass-1/Pass-2 CV repair frames"
+            ["VOX_TOUR_CAPTURE=1", "VOX_TOUR_ONLY=" + only],
+            "Capture 2880x1800 live GUI shots from the manifest (all, or --only ids)"
         ) {
             process.exit(1)
         }
     }
 
+    let mut encode_args = ["docs-astro/scripts/encode-axis-tour.mjs"]
+    if only.len() > 0 {
+        encode_args = ["docs-astro/scripts/encode-axis-tour.mjs", "--only", only]
+    }
     if not run_step(
         "node",
-        ["docs-astro/scripts/encode-axis-tour.mjs"],
+        encode_args,
         ".",
         [],
-        "Encode Sharp 1280w/2560w HD WebPs and animated axis_hero_tour.webp"
+        "Encode Sharp HD WebPs and animated tours from the manifest shots"
     ) {
         process.exit(1)
     }
