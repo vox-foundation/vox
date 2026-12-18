@@ -122,8 +122,9 @@ fn phase_199_to_201_show_dont_tell_and_concept_art_b_craft() {
         index_mdx.contains("1 minute:") || index_mdx.contains("1 min:"),
         "index.mdx must include 1-minute onboarding card label"
     );
-    // The 2026-12 story rewrite replaced the 5- and 15-minute cards with
-    // install and next-step cards; assert those labels instead.
+    // The front page was rewritten as a why/what/how story (#827): three entry cards
+    // ("1 minute:", "Install:", "Next:") under "## Start building" replace the old
+    // 5/15-minute cards and the "Three ways in" heading.
     assert!(
         index_mdx.contains("Install:"),
         "index.mdx must include the install onboarding card label"
