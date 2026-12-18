@@ -15,7 +15,7 @@ const SCANNED_DIRS = ['styles', 'components', 'pages'];
 
 const BASELINE = {
   colorLiterals: 838,
-  fontSizeLiterals: 105,
+  fontSizeLiterals: 104,
   fontFamilyLiterals: 11,
   important: 57,
 };
