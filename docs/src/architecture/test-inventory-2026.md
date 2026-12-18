@@ -54,7 +54,7 @@ Machine-readable JSON:
 
 ## Zero-test crates
 
-- `vox-cli-contracts`
+- `vox-cli-ci`
 - `workspace-hack`
 
 ## Top ignored files

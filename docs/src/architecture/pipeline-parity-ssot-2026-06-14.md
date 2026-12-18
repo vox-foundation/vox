@@ -146,7 +146,7 @@ pub enum Target {
 }
 ```
 
-> **Design note — deliberately NOT `#[non_exhaustive]`.** The point of this enum is that adding a target must break *every* downstream `match` (in `vox-codegen`, `vox-codegen-ts`, `eval`) so the compiler forces each emitter to decide how it handles the new target. `#[non_exhaustive]` does the opposite — it *requires* downstream crates to keep a `_` arm, which would reintroduce exactly the silent catch-all this initiative removes. So `Target` and `Feature` are both plain exhaustive enums. The "additions are deliberate" property comes from the build breaking, not from an attribute.
+> **Design note — deliberately NOT `#[non_exhaustive]`.** The point of this enum is that adding a target must break *every* downstream `match` (in `vox-codegen`, `vox-codegen`, `eval`) so the compiler forces each emitter to decide how it handles the new target. `#[non_exhaustive]` does the opposite — it *requires* downstream crates to keep a `_` arm, which would reintroduce exactly the silent catch-all this initiative removes. So `Target` and `Feature` are both plain exhaustive enums. The "additions are deliberate" property comes from the build breaking, not from an attribute.
 
 The CLI's `--mode` parsing in `build.rs` is rewritten to produce a `Target`, so target selection has exactly one home. `RustAppShell` (today's `AxumLocalServer` vs `TauriApp` shell choice in `codegen_rust/mod.rs`) becomes a projection of `Target`, not a parallel notion.
 

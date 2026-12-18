@@ -57,7 +57,7 @@ Secrets MUST NOT be embedded in `[bundle]`; use Clavis / `vox-secrets` at runtim
 
 ## Native shell (Tauri 2)
 
-Desktop and mobile installers are produced via **Tauri 2** scaffolding emitted next to the generated Rust + Vite app (`vox-tauri-codegen`). The Axum + React emit path remains the codegen core; Tauri wraps the webview and bundling.
+Desktop and mobile installers are produced via **Tauri 2** scaffolding emitted next to the generated Rust + Vite app (`vox-codegen`). The Axum + React emit path remains the codegen core; Tauri wraps the webview and bundling.
 
 `vox compile --target desktop|mobile-*` also emits **`runtime-capabilities.projection.json`** beside `tauri.conf.json` when the workspace contains [`contracts/capability/runtime-capabilities.v1.yaml`](../../../contracts/capability/runtime-capabilities.v1.yaml) — a machine-readable projection filtered to the app's compiler-derived capability ids (`@uses` / `uses` plus inferred packaging capabilities) with Tauri permission IDs / Android `uses-permission` / iOS plist keys for merging into upstream Tauri manifests.
 

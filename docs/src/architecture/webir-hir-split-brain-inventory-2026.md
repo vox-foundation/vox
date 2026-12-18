@@ -25,7 +25,7 @@ This document is the **baseline split-brain map** for the [WebIR/HIR unification
 | HIR → ShellProjection | `vox-compiler` / `shell_projection` | Typed `@back_button` / `@deep_link` / `@push` mirror consumed as `bundle.shell` (e.g. `mobile_emit`). |
 | HIR → RequiredRuntimeCapabilities | `vox-compiler` / `required_capabilities` | Sorted capability id set for packaging (`bundle.capabilities` → Tauri projection subset in `vox compile`). |
 | HIR → `mobile.ts` | `vox-codegen` / `codegen_ts::mobile_emit` | Emits from **`ShellProjectionModule`** (not raw `HirModule` fields). |
-| Tauri packaging | `vox-tauri-codegen` | `tauri.conf.json` hints under `target/generated/tauri-packaging/`; see [packaging SSOT](vox-application-packaging-ssot-2026.md). |
+| Tauri packaging | `vox-codegen` | `tauri.conf.json` hints under `target/generated/tauri-packaging/`; see [packaging SSOT](vox-application-packaging-ssot-2026.md). |
 
 ## Dual-path / parity hotspots
 

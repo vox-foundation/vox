@@ -47,7 +47,7 @@ graph {
 
 1. **New Track (`vuv_hybrid`):** `contracts/frontend/surface-ownership.v1.yaml` distinguishes:
    - `react-hand-authored`: Legacy/unmigrated host shell and bespoke WebGL2/Canvas2D engines (`xterm.js` wrapper, `worldRenderer.ts`, `riverCanvasRenderer.ts`).
-   - `vuv_hybrid`: Surfaces whose `.vox` VUV v2 module under `crates/vox-gui/vox_src/` is the canonical source of truth, compiled via `vox-codegen-ts` into `crates/vox-gui/ui/src/generated/surfaces/` and wired into `surfaceComponents.tsx`.
+   - `vuv_hybrid`: Surfaces whose `.vox` VUV v2 module under `crates/vox-gui/vox_src/` is the canonical source of truth, compiled via `vox-codegen` into `crates/vox-gui/ui/src/generated/surfaces/` and wired into `surfaceComponents.tsx`.
    - `vuv_canonical`: Greenfield `.vox` apps (such as the `v11.0` Svelte 5 + Tauri 2 reference workbench under `examples/golden/svelte_tauri_workbench/`).
 2. **Deterministic Build Seam:** `crates/vox-gui/ui/package.json` prebuild (and a `vox ci gui-vuv-sync --check` drift gate) verifies that every emitted `.tsx` surface matches its `.vox` source hash—preventing hand-edits to generated files (`AGENTS.md §Auto-generated documentation files`).
 

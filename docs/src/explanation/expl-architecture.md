@@ -18,7 +18,7 @@ Architectural breakdown of the Vox compiler pipeline inside `crates/vox-compiler
 
 The Vox compiler follows a modular pipeline architecture with conceptual stages across dedicated crates: AST structures in `crates/vox-ast/`, parsing, HIR lowering, and typechecking in `crates/vox-compiler/`, and dual-target emitters in `crates/vox-codegen/`, `crates/vox-codegen-ts/`, and `crates/vox-rn-codegen/`.
 
-Current implementation note: the frontend analysis pipeline coordinates lexer, parser, HIR, and typecheck under `crates/vox-compiler/src/`, while typed node hierarchies and code generation live in specialized crates (`vox-ast`, `vox-codegen`, `vox-codegen-ts`, `vox-rn-codegen`).
+Current implementation note: the frontend analysis pipeline coordinates lexer, parser, HIR, and typecheck under `crates/vox-compiler/src/`, while typed node hierarchies and code generation live in specialized crates (`vox-ast`, `vox-codegen`, `vox-codegen`, `vox-rn-codegen`).
 
 ---
 
@@ -33,7 +33,7 @@ graph {
     node HIR: "HIR + Bidirectional Typeck"
     node WebIR: "WebIR + AppContract + RuntimeProjection"
     node Rust: "vox-codegen (Axum + SQLite/Turso)"
-    node TS: "vox-codegen-ts (React/TSX + vox-client.ts)"
+    node TS: "vox-codegen (React/TSX + vox-client.ts)"
     Src -> Lex
     Lex -> Parse
     Parse -> HIR
@@ -131,7 +131,7 @@ See `crates/vox-codegen/src/web_ir/` and `crates/vox-codegen/src/projection_bund
 
 ---
 
-### 6. Code Generation (`vox-codegen`, `vox-codegen-ts`, `vox-rn-codegen`)
+### 6. Code Generation (`vox-codegen`, `vox-codegen`, `vox-rn-codegen`)
 
 #### Rust Codegen (`vox-codegen::codegen_rust`)
 
@@ -146,7 +146,7 @@ Emits Rust source using the [`quote!`](https://docs.rs/quote) macro. Each decora
 | `actor` | Tokio task + mpsc mailbox |
 | `workflow` | Plain async function today; interpreted runtime provides partial durable step recording |
 
-#### TypeScript Codegen (`vox-codegen-ts`)
+#### TypeScript Codegen (`vox-codegen`)
 
 Emits TypeScript/TSX in modular files:
 

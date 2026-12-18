@@ -27,7 +27,7 @@ This document names **every major output** of `vox build` / `vox run` / `vox bun
 
 ## Legacy / opt-in: Express `server.ts`
 
-[`vox-codegen-ts`](../../../crates/vox-rn-codegen/src/routes.rs) can emit **`server.ts`**, an **Express** app that duplicates bare `server` declarations and `http` route registration.
+[`vox-codegen`](../../../crates/vox-rn-codegen/src/routes.rs) can emit **`server.ts`**, an **Express** app that duplicates bare `server` declarations and `http` route registration.
 
 - **Default:** emission is **off** unless **`VOX_EMIT_EXPRESS_SERVER=1`** is set in the environment when running codegen (e.g. `vox build`). The supported browser/TS client against **Axum** is **`vox-client.ts`** from TypeScript codegen (Contract IR); Rust codegen **does not** emit **`api.ts`** ([`vox-codegen` `emit/mod.rs`](../../../crates/vox-codegen/src/codegen_rust/emit/mod.rs) sets `api_client_ts` to empty).
 - **Use case for `VOX_EMIT_EXPRESS_SERVER=1`:** Node-only demos, tests, or containers that intentionally run `npx tsx server.ts` instead of the Rust binary.

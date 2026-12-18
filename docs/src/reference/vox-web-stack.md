@@ -22,9 +22,9 @@ schema_type: "TechArticle"
 | Layer | Role |
 | ----- | ---- |
 | `vox-compiler` / `vox-codegen` (`web_ir`) | VUV v2 30-primitive lowering + compile-time WCAG 4-theme contrast, box-layout overflow, touch-target, totality, and typography gates |
-| `vox-codegen-ts` (`Target::TypeScript`) | `component`, `routes {`, `extern component`, tables → React 19 `.tsx` / `.ts` + `commands.ts` / `vox-api.ts` |
-| `vox-codegen-svelte` (`Target::SvelteTs`) | Svelte 5/6 runes (`$props`, `$state`, `$derived`, `$effect`, `{#snippet}`), `.svelte.ts` stores, and SvelteKit `adapter-static` scaffolds |
-| `vox-codegen` / `vox-tauri-codegen` | Axum HTTP handlers + Turnkey Tauri 2 typed `#[tauri::command]`, `Channel<T>` `@live` streams, and least-privilege `capabilities/default.json` |
+| `vox-codegen` (`Target::TypeScript`) | `component`, `routes {`, `extern component`, tables → React 19 `.tsx` / `.ts` + `commands.ts` / `vox-api.ts` |
+| `vox-codegen` (`Target::SvelteTs`) | Svelte 5/6 runes (`$props`, `$state`, `$derived`, `$effect`, `{#snippet}`), `.svelte.ts` stores, and SvelteKit `adapter-static` scaffolds |
+| `vox-codegen` / `vox-codegen` | Axum HTTP handlers + Turnkey Tauri 2 typed `#[tauri::command]`, `Channel<T>` `@live` streams, and least-privilege `capabilities/default.json` |
 | `vox-rn-codegen` | Mobile React Native + Expo lowering (`safe_area`, `@back_button`, `@deep_link`, `@push`) sharing VUV v2 validation |
 | `vox import-ui` / `vox import-types` | Structural TSX/Svelte 5/HTML → `.vox` VUV v2 lifter and zero-`any` `.d.ts`/`.tsx`/`.svelte` `extern component` type importer |
 
@@ -61,7 +61,7 @@ Vox does **not** ship HTML-fragment UIs or classless CSS microframeworks as firs
 - **`query`** uses **`GET`** against `/api/query/<name>` with **deterministic JSON-in-query** encoding (sorted keys; each argument value is JSON-serialized then URL-encoded). This matches the generated Axum handlers.
 - **`mutation`** and **`server`** use **`POST`** with a JSON body — same shapes as Axum.
 
-Normative detail: [vox-codegen-ts.md](../reference/cli.md) (transport section) and [vox-fullstack-artifacts.md](vox-fullstack-artifacts.md).
+Normative detail: [vox-codegen.md](../reference/cli.md) (transport section) and [vox-fullstack-artifacts.md](vox-fullstack-artifacts.md).
 
 ## TanStack Start vs manifest-driven SPA
 
@@ -117,7 +117,7 @@ For **dense, interactive tables** (sorting, filtering, column visibility, virtua
 
 ## Related docs
 
-- [vox-codegen-ts.md](../reference/cli.md) — `routes.manifest.ts`, `vox-client.ts` transport (**GET** `query` / **POST** `mutation` and `server`).
+- [vox-codegen.md](../reference/cli.md) — `routes.manifest.ts`, `vox-client.ts` transport (**GET** `query` / **POST** `mutation` and `server`).
 - [vox-fullstack-artifacts.md](vox-fullstack-artifacts.md) — build outputs, Express `server.ts` opt-in, containers.
 - [`cli.md`](cli.md) — CLI including `vox populi` (feature `populi`).
 - [TanStack SSR with Axum](../how-to/tanstack-ssr-with-axum.md) — dev topology during SSR adoption.

@@ -88,13 +88,13 @@ Spoke eligibility is machine-enforced by [`contracts/mens/spoke-scope-policy.v1.
 | --- | --- | --- | --- |
 | `spoke:vox-lang` | `canonical_active` | Proprietary `.vox` syntax, VUV v2 GUI authoring, `@live`/`@cache`/search routes, and `examples/forbidden/` error-to-fix DPO pairs. | `vuv_v2_bench` + `vox_bench` (`McNemar p < 0.05`) |
 | `harness` | `canonical_active` | Local agent discipline, `vox_apply_structured_edit`, `context_condense`, prompt-injection defense, and CV repair-directive execution. | `harness_v98_and_cv_repair` (`McNemar p < 0.05`) |
-| `vox-arch` | `canonical_active` | First-party Vox workspace Rust (`vox-crypto`, `vox-secrets` Clavis, `vox-db`, `vox-actor-runtime::llm`, `layers.toml`, Tauri 2 commands, Candle-Metal). | `vox_arch_rust_bench` + `rust_bench` (`McNemar p < 0.05`) |
+| `vox-arch-check` | `canonical_active` | First-party Vox workspace Rust (`vox-crypto`, `vox-secrets` Clavis, `vox-db`, `vox-actor-runtime::llm`, `layers.toml`, Tauri 2 commands, Candle-Metal). | `vox_arch_rust_bench` + `rust_bench` (`McNemar p < 0.05`) |
 | `oratio` | `canonical_active` | Speech-to-Vox ASR disfluency and spoken-punctuation normalization into canonical `.vox` and CLI intents. | `speech_to_code` (`McNemar p < 0.05`) |
 | `ui-interop` | `experimental_gated` | Narrow post-cutoff drift (`Svelte 5/6` runes, `Tauri v2`, `Tailwind v4`, `.mjs` ESM guards, `TSX/Svelte -> .vox`). | Ships only if Arm B beats compiler + base Arm A (`p < 0.05`) |
 | `predict` | `experimental_gated` | Next-action / completion prediction over active workspace traces. | Requires paired held-out win (`p < 0.05`) and zero collateral regression |
 | `embedder` | `tier1_retrieval` | `Qwen3-Embedding-0.6B` semantic retrieval and calibrated Tier-1 routing index (`vox-search`). | `ECE < 0.06` + retrieval MRR/recall gate |
 | `tool-selection`, `argument-generation` | `retired` | Replaced by Tier-1 `GLiNER2.5-Decide` + KV-safe monotonic shortlisting + `SchemaShield-Lite` + `harness`. | Must not receive standalone QLoRA training lanes |
-| `css`, `tailwind`, `sql`, `openapi`, `dockerfile`, `tauri-json`, `mermaid`, `visus-vlm` | `forbidden` (8 compiler-owned) | 100% owned deterministically by `vox-codegen`, `vox-sql`, `vox-deploy-codegen`, `vox-tauri-codegen`, `vox-diagram`, and `visus_review`. | Hard-blocked by `vox ci spoke-policy-guard` |
+| `css`, `tailwind`, `sql`, `openapi`, `dockerfile`, `tauri-json`, `mermaid`, `visus-vlm` | `forbidden` (8 compiler-owned) | 100% owned deterministically by `vox-codegen`, `vox-sql`, `vox-deploy-codegen`, `vox-codegen`, `vox-diagram`, and `visus_review`. | Hard-blocked by `vox ci spoke-policy-guard` |
 
 ---
 
