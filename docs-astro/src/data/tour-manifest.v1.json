@@ -469,17 +469,6 @@
       "outputs": [
         1280
       ]
-    },
-    {
-      "id": "sidebar-wide",
-      "view": "dashboard",
-      "state": "sidebar-wide",
-      "themes": [
-        "light"
-      ],
-      "outputs": [
-        1280
-      ]
     }
   ],
   "animated_tours": [
@@ -599,6 +588,27 @@
         "docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"
       ]
     },
+    "docs/src/assets/axis/hd/approvals-light-1280.webp": {
+      "bytes": 53748,
+      "width": 1280,
+      "height": 800,
+      "blake3": "440f0c834df9e55654ec50cb98a40ee16ed75f173e20ac3b5e9683ab2c3bec51",
+      "consumers": []
+    },
+    "docs/src/assets/axis/hd/browser-light-1280.webp": {
+      "bytes": 57382,
+      "width": 1280,
+      "height": 800,
+      "blake3": "d41bd5e2a5170b8e1699a6474cdebda1cf184cf044f5397ea50c57128ab0cbe8",
+      "consumers": []
+    },
+    "docs/src/assets/axis/hd/catalog-light-1280.webp": {
+      "bytes": 55456,
+      "width": 1280,
+      "height": 800,
+      "blake3": "2efb6c4012b787ae5c3dd7889bf259e1ae4f849be4bfc6f345d7d8612556d16d",
+      "consumers": []
+    },
     "docs/src/assets/axis/hd/chat-multidock-dark-1280.webp": {
       "bytes": 93530,
       "width": 1280,
@@ -636,6 +646,27 @@
         "docs/src/how-to/how-to-axis-workbench.md"
       ]
     },
+    "docs/src/assets/axis/hd/coderabbit-light-1280.webp": {
+      "bytes": 45510,
+      "width": 1280,
+      "height": 800,
+      "blake3": "3b2b9c8d8c87f27748b478bae434fa8a5abb45df79be6aee7888ac1af7bd766d",
+      "consumers": []
+    },
+    "docs/src/assets/axis/hd/command-palette-light-1280.webp": {
+      "bytes": 27968,
+      "width": 1280,
+      "height": 800,
+      "blake3": "61919440fe37204907603cfd6875140cab4e532f42d1c22c92e8c74316c81187",
+      "consumers": []
+    },
+    "docs/src/assets/axis/hd/console-light-1280.webp": {
+      "bytes": 75814,
+      "width": 1280,
+      "height": 800,
+      "blake3": "6dc661d87cfa615a950912fcf99500e3ebb304f4432640c22c6d791eed02fea6",
+      "consumers": []
+    },
     "docs/src/assets/axis/hd/cv-flywheel-before-dark-1280.webp": {
       "bytes": 34424,
       "width": 1280,
@@ -672,6 +703,13 @@
       "consumers": [
         "docs-astro/src/data/cv-before-after.v1.json"
       ]
+    },
+    "docs/src/assets/axis/hd/dashboard-light-1280.webp": {
+      "bytes": 79762,
+      "width": 1280,
+      "height": 800,
+      "blake3": "09e0e42563969ceb3caf9d9da85a38693d13fb42e0a84c0035cb0fad339b66ce",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/discovery-dark-1280.webp": {
       "bytes": 56372,
@@ -745,6 +783,20 @@
         "docs/src/tutorials/tut-getting-started.md",
         "docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"
       ]
+    },
+    "docs/src/assets/axis/hd/explorer-light-1280.webp": {
+      "bytes": 80944,
+      "width": 1280,
+      "height": 800,
+      "blake3": "dd6e2249be890c72aa1d36f89a2228245713923ad86f1ddfb44cdf170b0afe48",
+      "consumers": []
+    },
+    "docs/src/assets/axis/hd/flow-light-1280.webp": {
+      "bytes": 65892,
+      "width": 1280,
+      "height": 800,
+      "blake3": "2d8ec13f9d3325962f97e156ecd53b63b52a01f30b2506b1dc8df3052a06cb45",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/gsd-dark-1280.webp": {
       "bytes": 64076,
@@ -960,6 +1012,20 @@
         "docs-astro/src/data/carousels.ts"
       ]
     },
+    "docs/src/assets/axis/hd/mercatus-light-1280.webp": {
+      "bytes": 56204,
+      "width": 1280,
+      "height": 800,
+      "blake3": "134000e8350ad01124458aca827fe05b5cc09ec4321fa4d431289942f89cb8aa",
+      "consumers": []
+    },
+    "docs/src/assets/axis/hd/mesh-light-1280.webp": {
+      "bytes": 75356,
+      "width": 1280,
+      "height": 800,
+      "blake3": "e1a80464880e79746d008778ce6832a67dcaa6c9ebb340937ad7c2ec0bedfddc",
+      "consumers": []
+    },
     "docs/src/assets/axis/hd/models-dark-1280.webp": {
       "bytes": 64974,
       "width": 1280,
@@ -986,6 +1052,34 @@
       "width": 2560,
       "height": 1600,
       "blake3": "52ef5b2d11ff6121a077877776e879a378d3ec0d689affb066d963a99b82e50c",
+      "consumers": []
+    },
+    "docs/src/assets/axis/hd/needs-you-light-1280.webp": {
+      "bytes": 76212,
+      "width": 1280,
+      "height": 800,
+      "blake3": "03fa067969fb006fab26c0023064da0b0bc3078f95473b81b146badad5ddcd33",
+      "consumers": []
+    },
+    "docs/src/assets/axis/hd/oratio-light-1280.webp": {
+      "bytes": 59494,
+      "width": 1280,
+      "height": 800,
+      "blake3": "fe470ad14f2885a74676f4e748352fd72a0dfa8a547c25a8cfe515cbac143882",
+      "consumers": []
+    },
+    "docs/src/assets/axis/hd/policies-light-1280.webp": {
+      "bytes": 43458,
+      "width": 1280,
+      "height": 800,
+      "blake3": "867529eb0ad495f7a18ca383a412dcdac919759769c2ceba0c5d00e579d5b554",
+      "consumers": []
+    },
+    "docs/src/assets/axis/hd/populi-light-1280.webp": {
+      "bytes": 74972,
+      "width": 1280,
+      "height": 800,
+      "blake3": "42053ba8d061acf1376f8f6ea5a6f634893e9a6c0245e9ab514e3c582997d15c",
       "consumers": []
     },
     "docs/src/assets/axis/hd/publications-dark-1280.webp": {
@@ -1026,6 +1120,13 @@
         "docs-astro/src/data/carousels.ts"
       ]
     },
+    "docs/src/assets/axis/hd/repository-light-1280.webp": {
+      "bytes": 69804,
+      "width": 1280,
+      "height": 800,
+      "blake3": "14f7dd7926963c16592fe9fbbeff898fbb3ff99f66ae1340d9360fd6fecec9e2",
+      "consumers": []
+    },
     "docs/src/assets/axis/hd/research-dark-1280.webp": {
       "bytes": 80754,
       "width": 1280,
@@ -1065,6 +1166,13 @@
         "docs-astro/src/data/carousels.ts"
       ]
     },
+    "docs/src/assets/axis/hd/runs-light-1280.webp": {
+      "bytes": 47334,
+      "width": 1280,
+      "height": 800,
+      "blake3": "272d443eb7c8225f63f4a49c949c78ec2d479cf87550ad7a8716308f13445c10",
+      "consumers": []
+    },
     "docs/src/assets/axis/hd/scientia-dark-1280.webp": {
       "bytes": 55498,
       "width": 1280,
@@ -1094,6 +1202,27 @@
       "width": 2560,
       "height": 1600,
       "blake3": "c7f3379c353cb394094e8db15bc178b2273e71f44ba31c16ac9a1cb47b9f1953",
+      "consumers": []
+    },
+    "docs/src/assets/axis/hd/skills-light-1280.webp": {
+      "bytes": 58920,
+      "width": 1280,
+      "height": 800,
+      "blake3": "4ca5d407644bc942c9080be8071fe43ce9919d64c3070bf55d40e30f262c1902",
+      "consumers": []
+    },
+    "docs/src/assets/axis/hd/sub-agents-light-1280.webp": {
+      "bytes": 58506,
+      "width": 1280,
+      "height": 800,
+      "blake3": "aa5cc39b052d6bf44f84c878bdcf29c524f3c766bb839bd8ca49c0b1e70ac8ee",
+      "consumers": []
+    },
+    "docs/src/assets/axis/hd/tasks-light-1280.webp": {
+      "bytes": 60610,
+      "width": 1280,
+      "height": 800,
+      "blake3": "4923b82f92c07ee502da0958c1bf1837a913e2ff07a4d145dc994d230d5316cf",
       "consumers": []
     },
     "docs/src/assets/axis/hd/theme-dark-1280.webp": {
