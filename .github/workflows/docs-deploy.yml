@@ -49,10 +49,6 @@ on:
         description: "Fail build-docs deliberately to test escalation"
         type: boolean
         default: false
-      refresh_axis_tour:
-        description: "Regenerate VoxAxis auto-tour captures on workflow_dispatch if BLAKE3 parity drifted"
-        type: boolean
-        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -108,7 +104,8 @@ jobs:
 
       # Only the doc pipeline: building vox-cli too took ~26 min and ran the job
       # into its 30-min cap. gui-tour-parity is already gated pre-merge by
-      # `vox ci pre-push --ci` (ci.yml), so every main commit has passed it.
+      # `vox ci pre-push --ci` (ci.yml); only screenshot freshness is advisory
+      # there, and axis-tour-refresh.yml refreshes it within a day.
       # Debug profile on purpose: it matches the restored `workspace` cache and
       # what `pnpm build`'s `cargo run -p vox-doc-pipeline` reuses.
       - name: Build Docs Pipeline
@@ -126,15 +123,9 @@ jobs:
         working-directory: docs-astro
         run: pnpm install --frozen-lockfile
 
-      - name: Optional workflow_dispatch VoxAxis Auto-Tour Refresh
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_axis_tour == true }}
-        run: |
-          pnpm --dir crates/vox-gui/ui install --frozen-lockfile
-          pnpm --dir crates/vox-gui/ui exec playwright install chromium --with-deps
-          # Dev profile: the LTO `ci` profile build alone (~26 min) would not fit the
-          # job's 30-min cap. The script falls back to target/debug/vox.
-          cargo build -p vox-cli
-          ./target/debug/vox run scripts/docs/refresh-axis-tour.vox -- --if-needed
+      # Screenshot freshness is handled by axis-tour-refresh.yml, which commits the
+      # recaptured pixels through a reviewed draft PR. This job never regenerates them:
+      # a deploy-time refresh published pixels that never reached git.
 
       - name: Build Starlight
         working-directory: docs-astro
