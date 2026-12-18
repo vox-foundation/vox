@@ -620,7 +620,7 @@ fn build_steps(root: &Path, opts: &PrePushOpts) -> Result<Vec<OwnedStep>> {
     let gui_tour_relevant = changed_files.iter().any(|f| gui_tour_relevant_path(f));
     if is_heavy || gui_tour_relevant {
         v.push(OwnedStep {
-            label: "vox ci gui-tour-parity --check".into(),
+            label: "vox ci gui-tour-parity --check --advisory-freshness".into(),
             scope: None,
             run: Box::new(step_gui_tour_parity),
         });
@@ -1628,7 +1628,12 @@ fn gui_tour_relevant_path(f: &str) -> bool {
 }
 
 fn step_gui_tour_parity(root: &Path) -> Result<()> {
-    vox_cli_ci::gui_tour_parity::check_in(root)
+    // Owner decision (646-DECISIONS.md): stale screenshots only warn on a PR; the scheduled
+    // Axis Tour Refresh bot recaptures them. Every other violation still fails the push.
+    vox_cli_ci::gui_tour_parity::check_in_with(
+        root,
+        vox_cli_ci::gui_tour_parity::Freshness::Advisory,
+    )
 }
 
 fn step_model_routing_check(root: &Path) -> Result<()> {

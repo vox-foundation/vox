@@ -59,7 +59,7 @@ pub struct GuiSourceEntry {
 /// Defaults to `--check` when `write_fingerprint` is `false`. If both
 /// `--write-fingerprint` and `--check` are passed, writes the fingerprint first
 /// and then runs full validation.
-pub fn run(root: &Path, check: bool, write_fingerprint: bool) -> Result<()> {
+pub fn run(root: &Path, check: bool, write_fingerprint: bool, freshness: Freshness) -> Result<()> {
     if write_fingerprint {
         let digest = write_fingerprint_in(root)?;
         println!(
@@ -67,12 +67,12 @@ pub fn run(root: &Path, check: bool, write_fingerprint: bool) -> Result<()> {
             &digest[..12.min(digest.len())]
         );
         if check {
-            check_in(root)?;
+            check_in_with(root, freshness)?;
             println!("gui-tour-parity --check OK");
         }
         return Ok(());
     }
-    check_in(root)?;
+    check_in_with(root, freshness)?;
     println!("gui-tour-parity --check OK");
     Ok(())
 }
@@ -805,9 +805,38 @@ fn check_animated_tours(
     Ok(())
 }
 
+/// How `check_in_with` treats ONE condition: screenshots older than the GUI source.
+///
+/// OWNER DECISION (646-DECISIONS.md, 2026-12-18, `advisory-on-pr`): this is the single
+/// deliberate loosening of this fail-closed gate. A scheduled bot (`axis-tour-refresh.yml`)
+/// recaptures and opens a draft PR, so a GUI pull request only warns that the
+/// `gui_source_blake3` Merkle drifted. Nothing else is downgraded: pixel tampering, missing
+/// or orphan or duplicate shots, alt text, resolution, mirrors and consumers stay violations.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Freshness {
+    /// Merkle drift is a violation (the bot, the refresh script and `--check` use this).
+    Strict,
+    /// Merkle drift is a warning on stdout (the PR gate: `--advisory-freshness`, pre-push).
+    Advisory,
+}
+
 /// Validate `tour-manifest.v1.json`, `cv-before-after.v1.json`, `carousels.ts`,
 /// and all `.webp` captures under `root`. Fails closed on any drift or budget breach.
 pub fn check_in(root: &Path) -> Result<()> {
+    check_in_with(root, Freshness::Strict)
+}
+
+/// `check_in` with the freshness policy chosen by the caller; prints any warnings.
+pub fn check_in_with(root: &Path, freshness: Freshness) -> Result<()> {
+    for w in check_in_report(root, freshness)? {
+        println!("warning: {w}");
+    }
+    Ok(())
+}
+
+/// Returns the warnings (only ever non-empty in `Advisory`); `Err` carries every violation.
+fn check_in_report(root: &Path, freshness: Freshness) -> Result<Vec<String>> {
+    let mut warnings: Vec<String> = Vec::new();
     let manifest_path = root.join(TOUR_MANIFEST_REL);
     let manifest_raw = fs::read_to_string(&manifest_path)
         .with_context(|| format!("read {}", manifest_path.display()))?;
@@ -833,9 +862,15 @@ pub fn check_in(root: &Path) -> Result<()> {
     {
         Some(manifest_blake3) => {
             if manifest_blake3 != computed_blake3 {
-                violations.push(format!(
+                let msg = format!(
                     "`gui_source_blake3` drift in {TOUR_MANIFEST_REL}: manifest={manifest_blake3}, computed={computed_blake3}"
-                ));
+                );
+                match freshness {
+                    Freshness::Strict => violations.push(msg),
+                    Freshness::Advisory => warnings.push(format!(
+                        "screenshots are older than the GUI source ({msg}); the scheduled Axis Tour Refresh job will open a draft PR"
+                    )),
+                }
             }
         }
         None => {
@@ -1020,7 +1055,7 @@ pub fn check_in(root: &Path) -> Result<()> {
         );
     }
 
-    Ok(())
+    Ok(warnings)
 }
 
 #[cfg(test)]
@@ -1238,6 +1273,106 @@ export const subsystems = [
         assert!(
             err.contains("gui_source_blake3"),
             "expected gui_source_blake3 drift error, got: {err}"
+        );
+    }
+
+    fn make_gui_source_stale(root: &Path) {
+        write_file_p(
+            root,
+            "crates/vox-gui/vox_src/HarnessHealthView.vox",
+            b"component HarnessHealthVuvDeck() { <span>newer than the shots</span> }\n",
+        );
+    }
+
+    #[test]
+    fn advisory_freshness_turns_only_gui_source_drift_into_a_warning() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        make_gui_source_stale(root);
+        assert!(
+            check_in_report(root, Freshness::Strict).is_err(),
+            "strict must still fail on drift"
+        );
+        let warnings = check_in_report(root, Freshness::Advisory)
+            .expect("advisory must pass when only the GUI source drifted");
+        assert_eq!(warnings.len(), 1, "got: {warnings:?}");
+        assert!(
+            warnings[0].contains("manifest=") && warnings[0].contains("computed="),
+            "warning must name both hashes, got: {}",
+            warnings[0]
+        );
+        check_in(root).expect_err("check_in stays strict");
+        check_in_with(root, Freshness::Advisory).expect("advisory passes");
+    }
+
+    /// The owner loosened ONE condition. Each integrity breaker below is applied to a
+    /// workspace whose GUI source is ALSO stale, and Advisory must still fail it.
+    #[test]
+    fn advisory_freshness_keeps_every_integrity_check_blocking() {
+        type Break = fn(&Path);
+        let cases: [(&str, &str, Break); 6] = [
+            ("pixel tampering", "asset BLAKE3 drift", |r| {
+                write_file_p(r, HERO_L_1504, b"TAMPERED-WEBP-BYTES")
+            }),
+            ("resolution below declared", "declared 1504px", |r| {
+                write_file_p(r, HERO_L_1504, &fake_webp(1000, 333, "short"));
+                write_fingerprint_in(r).unwrap();
+            }),
+            ("empty capture", "empty 0-byte shot output", |r| {
+                write_file_p(r, HERO_L_1504, b"")
+            }),
+            (
+                "orphan file",
+                "orphan file `docs/src/assets/axis/stray.webp`",
+                |r| write_file_p(r, "docs/src/assets/axis/stray.webp", b"RIFF-stray"),
+            ),
+            ("missing alt text", "missing alt text", |r| {
+                write_file_p(
+                    r,
+                    "docs/src/a.md",
+                    b"![](/assets/axis/hd/hero-light-1504.webp)\n",
+                )
+            }),
+            ("duplicate shot", "harness-health-copy", |r| {
+                edit_manifest(r, |d| {
+                    let mut dup = d["shots"][1].clone();
+                    dup["id"] = json!("harness-health-copy");
+                    d["shots"].as_array_mut().unwrap().push(dup);
+                })
+            }),
+        ];
+        for (name, expect, breaker) in cases {
+            let tmp = seed_valid_workspace();
+            let root = tmp.path();
+            breaker(root);
+            make_gui_source_stale(root);
+            let err = check_in_report(root, Freshness::Advisory)
+                .expect_err(&format!("{name} must fail in advisory mode"))
+                .to_string();
+            assert!(
+                err.contains(expect),
+                "{name}: expected {expect:?}, got: {err}"
+            );
+            assert!(
+                !err.contains("`gui_source_blake3` drift"),
+                "{name}: the freshness line must not be a violation in advisory mode, got: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn advisory_freshness_does_not_excuse_a_missing_fingerprint() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        edit_manifest(root, |d| {
+            d.as_object_mut().unwrap().remove("gui_source_blake3");
+        });
+        let err = check_in_report(root, Freshness::Advisory)
+            .expect_err("a missing fingerprint is not a stale one")
+            .to_string();
+        assert!(
+            err.contains("missing or empty `gui_source_blake3`"),
+            "got: {err}"
         );
     }
 
