@@ -492,6 +492,11 @@ jobs:
           # gate still verifies the result.
           PATH="$PWD/target/debug:$PATH" ./target/debug/vox run scripts/ssot-regen.vox \
             || echo "::warning::one or more SSOT regenerators failed (see log)"
+          # Never commit the test inventory from a PR: its repo-wide totals change in every PR
+          # that adds a test, so every merge to main made all other open PRs conflict and rerun
+          # full CI. No PR gate reads it (ssot_drift.rs REGEN_ONLY); Docs Drift Refresh keeps it
+          # current on main via its draft bot PR.
+          git checkout -- contracts/reports/test-inventory.v1.json 2>/dev/null || true
       - name: Commit regenerated artifacts to the PR branch (only if drift)
         shell: bash
         env:
