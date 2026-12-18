@@ -1,4 +1,20 @@
+---
+title: "QDoRA, OSFT and calibrated GGUF quantization (Mens v11.8)"
+description: "When to use QDoRA, OSFT and imatrix-calibrated GGUF quantization in Mens training and export, what is built and tested, and which steps still need an operator with weights or a GPU."
+category: "How-To Guides"
+status: "current"
+topic: "mens-training"
+domain: "ml"
+authorship: "llm-assisted"
+authorship_model: "claude-sonnet-5-5"
+schema_type: "HowTo"
+---
+
 # QDoRA, OSFT and calibrated GGUF quantization (Mens v11.8)
+
+<!-- kb:summary -->
+This guide covers three optional Mens training and export methods that the v11.8 milestone built and tested: QDoRA, which splits each adapted weight into a trained magnitude and a low-rank direction; OSFT, which freezes the main singular directions of a weight while consolidating new knowledge; and imatrix-calibrated GGUF quantization. It explains when each is worth using, the exact operator commands, and which steps still need model weights or a GPU.
+<!-- /kb:summary -->
 
 Three options that were listed as deferred research items in the v11.8
 workstream. The math and the quantizer path are built and tested; this page
