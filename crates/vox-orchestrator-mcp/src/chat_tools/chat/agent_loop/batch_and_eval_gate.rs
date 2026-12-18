@@ -768,6 +768,7 @@ pub(super) fn consult_persisted_repair_breaker(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn handle_repair_escalation_or_harvest_dpo(
     state: &ServerState,
     session_id: Option<&str>,

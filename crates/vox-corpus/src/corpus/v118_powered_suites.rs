@@ -551,7 +551,7 @@ fn build_vuv_v2_suite(sealed: bool) -> Vec<Value> {
         }}
     }}
 }}"#,
-            &dom[..2].to_ascii_uppercase()
+            dom[..2].to_ascii_uppercase()
         );
         out.push(json!({
             "id": format!("{prefix}_media_{:03}", i + 1),
@@ -1598,7 +1598,7 @@ fn build_polyglot_interop_suite(sealed: bool) -> Vec<Value> {
                 format!(
                     "Replace Tailwind v3 `darkMode: 'class'` JS config for `{dom}` with Tailwind v4 `@custom-variant dark`."
                 ),
-                format!("module.exports = {{ darkMode: 'class' }};"),
+                "module.exports = { darkMode: 'class' };".to_string(),
                 format!(
                     "@import \"tailwindcss\";\n@custom-variant dark (&:where(.dark, .dark *, [data-theme=\"{dom}\"] *));\n@theme {{\n  --font-{dom}-mono: ui-monospace, monospace;\n}}"
                 ),
@@ -1637,9 +1637,7 @@ fn build_polyglot_interop_suite(sealed: bool) -> Vec<Value> {
                 format!(
                     "Refactor CommonJS `{dom}` hash adapter from `require('crypto')` to `.mjs` ESM `node:crypto`."
                 ),
-                format!(
-                    "const crypto = require('crypto'); module.exports = (s) => crypto.createHash('sha256').update(s).digest('hex');"
-                ),
+                "const crypto = require('crypto'); module.exports = (s) => crypto.createHash('sha256').update(s).digest('hex');".to_string(),
                 format!(
                     "import {{ createHash }} from 'node:crypto';\nexport function hash_{dom}(input) {{\n  return createHash('sha256').update(input, 'utf8').digest('hex');\n}}"
                 ),
@@ -1649,9 +1647,7 @@ fn build_polyglot_interop_suite(sealed: bool) -> Vec<Value> {
                 format!(
                     "Rewrite CommonJS child-process runner for `{dom}` to `.mjs` ESM importing `node:child_process` and `node:util`."
                 ),
-                format!(
-                    "const {{ execFile }} = require('child_process'); module.exports = {{ execFile }};"
-                ),
+                "const { execFile } = require('child_process'); module.exports = { execFile };".to_string(),
                 format!(
                     "import {{ execFile }} from 'node:child_process';\nimport {{ promisify }} from 'node:util';\nexport const run_{dom}_tool = promisify(execFile);"
                 ),
@@ -1673,7 +1669,7 @@ fn build_polyglot_interop_suite(sealed: bool) -> Vec<Value> {
     // Family 5: ui_to_vox_lift (ALL verified via verify_vox_admission!)
     for i in range.clone() {
         let dom = domains[i];
-        let cap = format!("{}{}", &dom[..1].to_ascii_uppercase(), &dom[1..]);
+        let cap = format!("{}{}", dom[..1].to_ascii_uppercase(), &dom[1..]);
         let comp = format!("{comp_prefix}{cap}Lift");
         let (prompt, src, ref_code, req) = match i % 3 {
             0 => (
@@ -1698,9 +1694,7 @@ fn build_polyglot_interop_suite(sealed: bool) -> Vec<Value> {
                 format!(
                     "Translate this Svelte 5 `{cap}` scrollable log pane into `.vox` VUV v2 `{comp}` using `scroll_area`."
                 ),
-                format!(
-                    "<script>let q = $state('');</script><div class=\"scroll_region\"><input bind:value={{q}} /><pre>{{q}}</pre></div>"
-                ),
+                "<script>let q = $state('');</script><div class=\"scroll_region\"><input bind:value={q} /><pre>{q}</pre></div>".to_string(),
                 format!(
                     r#"component {comp}() {{
     state q: str = ""
@@ -1720,9 +1714,7 @@ fn build_polyglot_interop_suite(sealed: bool) -> Vec<Value> {
                 format!(
                     "Lift this React `{cap}` native `<select>` picker into `.vox` VUV v2 `{comp}` using `combobox` with `aria_label`."
                 ),
-                format!(
-                    "<select value={{mode}} onChange={{e => setMode(e.target.value)}}><option>fast</option></select>"
-                ),
+                "<select value={mode} onChange={e => setMode(e.target.value)}><option>fast</option></select>".to_string(),
                 format!(
                     r#"component {comp}() {{
     state mode: str = "fast"
@@ -1751,7 +1743,7 @@ fn build_polyglot_interop_suite(sealed: bool) -> Vec<Value> {
     // Family 6: vox_route_repair (ALL verified via verify_vox_admission, zero `/recipes`!)
     for i in range {
         let dom = domains[i];
-        let cap = format!("{}{}", &dom[..1].to_ascii_uppercase(), &dom[1..]);
+        let cap = format!("{}{}", dom[..1].to_ascii_uppercase(), &dom[1..]);
         let comp = format!("{comp_prefix}{cap}RouteView");
         let pend = format!("{comp_prefix}{cap}Skeleton");
         let err_c = format!("{comp_prefix}{cap}Error");
@@ -5228,18 +5220,13 @@ fn check_balanced_delimiters(src: &str) -> bool {
         match ch {
             '"' => in_str = true,
             '(' | '[' | '{' => stack.push(ch),
-            ')' => {
-                if stack.pop() != Some('(') {
-                    return false;
-                }
-            }
-            ']' => {
-                if stack.pop() != Some('[') {
-                    return false;
-                }
-            }
-            '}' => {
-                if stack.pop() != Some('{') {
+            ')' | ']' | '}' => {
+                let open = match ch {
+                    ')' => '(',
+                    ']' => '[',
+                    _ => '{',
+                };
+                if stack.pop() != Some(open) {
                     return false;
                 }
             }
