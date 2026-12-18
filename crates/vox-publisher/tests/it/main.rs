@@ -15,5 +15,6 @@ mod routing_policy_tests;
 mod scholarly_openreview_mock_test;
 mod scholarly_zenodo_mock_test;
 mod scientia_novelty_acceptance;
+mod three_vector_gates;
 mod trust_snapshot;
 mod zenodo_autofill_sandbox_fixture_test;

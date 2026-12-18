@@ -27,6 +27,30 @@ pub struct PriorArtFetchOptions {
     pub mailto_for_crossref: Option<&'static str>,
     /// Workspace root for optional Graphify P1 lexical prior-art enrichment.
     pub repo_root: Option<std::path::PathBuf>,
+    /// Provider endpoint override (local mock servers in tests). `None` = the real public APIs.
+    pub endpoints: Option<PriorArtEndpoints>,
+}
+
+const OPENALEX_WORKS_URL: &str = "https://api.openalex.org/works";
+const CROSSREF_WORKS_URL: &str = "https://api.crossref.org/works";
+const S2_SEARCH_URL: &str = "https://api.semanticscholar.org/graph/v1/paper/search";
+
+/// Full search-endpoint URLs (without query string) for the three providers.
+#[derive(Debug, Clone)]
+pub struct PriorArtEndpoints {
+    pub openalex: String,
+    pub crossref: String,
+    pub semantic_scholar: String,
+}
+
+impl Default for PriorArtEndpoints {
+    fn default() -> Self {
+        Self {
+            openalex: OPENALEX_WORKS_URL.into(),
+            crossref: CROSSREF_WORKS_URL.into(),
+            semantic_scholar: S2_SEARCH_URL.into(),
+        }
+    }
 }
 
 #[must_use]
@@ -184,6 +208,18 @@ async fn http_get_text(
     }
     let text = resp.text().await.context("read body")?;
     Ok((text, status))
+}
+
+/// GET + parse JSON. A 2xx body that is not JSON is an error, so the caller records a failed
+/// trace instead of a 200 trace with no source (which would read as "searched, found nothing").
+async fn http_get_json(
+    client: &reqwest::Client,
+    url: &str,
+    headers: &[(&str, &str)],
+) -> Result<(JsonValue, i32)> {
+    let (body, status) = http_get_text(client, url, headers).await?;
+    let v = serde_json::from_str(&body).context("response body is not valid JSON")?;
+    Ok((v, status))
 }
 
 fn openalex_hits(
@@ -377,21 +413,20 @@ fn finalize_bundle(
     }
 }
 
-fn openalex_url(search: &str, per_page: u32, mailto: Option<&str>) -> Result<String> {
+fn openalex_url(base: &str, search: &str, per_page: u32, mailto: Option<&str>) -> Result<String> {
     let pp = per_page.clamp(1, 50).to_string();
     let mut params = vec![("search", search), ("per_page", pp.as_str())];
     if let Some(email) = mailto.map(str::trim).filter(|s| !s.is_empty()) {
         params.push(("mailto", email));
     }
-    let u = reqwest::Url::parse_with_params("https://api.openalex.org/works", params)
-        .context("openalex url")?;
+    let u = reqwest::Url::parse_with_params(base, params).context("openalex url")?;
     Ok(u.to_string())
 }
 
-fn crossref_url(search: &str, mailto: &str, rows: u32) -> Result<String> {
+fn crossref_url(base: &str, search: &str, mailto: &str, rows: u32) -> Result<String> {
     let rr = rows.clamp(1, 50).to_string();
     let u = reqwest::Url::parse_with_params(
-        "https://api.crossref.org/works",
+        base,
         [
             ("query.bibliographic", search),
             ("rows", rr.as_str()),
@@ -402,10 +437,10 @@ fn crossref_url(search: &str, mailto: &str, rows: u32) -> Result<String> {
     Ok(u.to_string())
 }
 
-fn s2_api_url(search: &str, limit: u32) -> Result<String> {
+fn s2_api_url(base: &str, search: &str, limit: u32) -> Result<String> {
     let lim = limit.clamp(1, 50).to_string();
     let u = reqwest::Url::parse_with_params(
-        "https://api.semanticscholar.org/graph/v1/paper/search",
+        base,
         [
             ("query", search),
             ("limit", lim.as_str()),
@@ -464,6 +499,7 @@ pub async fn fetch_prior_art_federated(
     let crossref_plus_key = resolve_secret_trimmed(vox_secrets::SecretId::VoxCrossrefPlusApiKey);
     let s2_api_key = resolve_secret_trimmed(vox_secrets::SecretId::VoxSemanticScholarApiKey);
 
+    let endpoints = options.endpoints.clone().unwrap_or_default();
     let mut hits = Vec::new();
     let mut traces = Vec::new();
     let mut sources_done = Vec::new();
@@ -472,24 +508,22 @@ pub async fn fetch_prior_art_federated(
         let trace_digest = qd.clone();
         match src {
             PriorArtSource::Openalex => {
-                match openalex_url(&search, per, openalex_email.as_deref()) {
+                match openalex_url(&endpoints.openalex, &search, per, openalex_email.as_deref()) {
                     Ok(url) => {
                         let headers: Vec<(&str, &str)> = openalex_api_key
                             .as_deref()
                             .map(|k| vec![("api-key", k)])
                             .unwrap_or_default();
-                        match http_get_text(client, &url, &headers).await {
-                            Ok((body, st)) => {
+                        match http_get_json(client, &url, &headers).await {
+                            Ok((v, st)) => {
                                 traces.push(NoveltyQueryTrace {
                                     source: "openalex".to_string(),
                                     request_fingerprint_sha256: trace_fp("openalex", &trace_digest),
                                     http_status: Some(st),
                                     cached: Some(false),
                                 });
-                                if let Ok(v) = serde_json::from_str::<JsonValue>(&body) {
-                                    hits.extend(openalex_hits(&v, &search, heuristics));
-                                    sources_done.push(PriorArtSource::Openalex);
-                                }
+                                hits.extend(openalex_hits(&v, &search, heuristics));
+                                sources_done.push(PriorArtSource::Openalex);
                             }
                             Err(e) => {
                                 traces.push(NoveltyQueryTrace {
@@ -505,83 +539,83 @@ pub async fn fetch_prior_art_federated(
                     Err(e) => tracing::warn!("openalex url build failed: {e:#}"),
                 }
             }
-            PriorArtSource::Crossref => match crossref_url(&search, mail_ref, per) {
-                Ok(url) => {
-                    let crossref_auth = crossref_plus_key.as_deref().map(|k| {
-                        if k.to_ascii_lowercase().starts_with("bearer ") {
-                            k.to_string()
-                        } else {
-                            format!("Bearer {k}")
-                        }
-                    });
-                    let headers: Vec<(&str, &str)> = crossref_auth
-                        .as_deref()
-                        .map(|tok| vec![("Crossref-Plus-API-Token", tok)])
-                        .unwrap_or_default();
-                    match http_get_text(client, &url, &headers).await {
-                        Ok((body, st)) => {
-                            traces.push(NoveltyQueryTrace {
-                                source: "crossref".to_string(),
-                                request_fingerprint_sha256: trace_fp("crossref", &trace_digest),
-                                http_status: Some(st),
-                                cached: Some(false),
-                            });
-                            if let Ok(v) = serde_json::from_str::<JsonValue>(&body) {
+            PriorArtSource::Crossref => {
+                match crossref_url(&endpoints.crossref, &search, mail_ref, per) {
+                    Ok(url) => {
+                        let crossref_auth = crossref_plus_key.as_deref().map(|k| {
+                            if k.to_ascii_lowercase().starts_with("bearer ") {
+                                k.to_string()
+                            } else {
+                                format!("Bearer {k}")
+                            }
+                        });
+                        let headers: Vec<(&str, &str)> = crossref_auth
+                            .as_deref()
+                            .map(|tok| vec![("Crossref-Plus-API-Token", tok)])
+                            .unwrap_or_default();
+                        match http_get_json(client, &url, &headers).await {
+                            Ok((v, st)) => {
+                                traces.push(NoveltyQueryTrace {
+                                    source: "crossref".to_string(),
+                                    request_fingerprint_sha256: trace_fp("crossref", &trace_digest),
+                                    http_status: Some(st),
+                                    cached: Some(false),
+                                });
                                 hits.extend(crossref_hits(&v, &search, heuristics));
                                 sources_done.push(PriorArtSource::Crossref);
                             }
-                        }
-                        Err(e) => {
-                            traces.push(NoveltyQueryTrace {
-                                source: "crossref".to_string(),
-                                request_fingerprint_sha256: trace_fp("crossref", &trace_digest),
-                                http_status: None,
-                                cached: Some(false),
-                            });
-                            tracing::warn!("crossref prior-art fetch failed: {e:#}");
+                            Err(e) => {
+                                traces.push(NoveltyQueryTrace {
+                                    source: "crossref".to_string(),
+                                    request_fingerprint_sha256: trace_fp("crossref", &trace_digest),
+                                    http_status: None,
+                                    cached: Some(false),
+                                });
+                                tracing::warn!("crossref prior-art fetch failed: {e:#}");
+                            }
                         }
                     }
+                    Err(e) => tracing::warn!("crossref url build failed: {e:#}"),
                 }
-                Err(e) => tracing::warn!("crossref url build failed: {e:#}"),
-            },
-            PriorArtSource::SemanticScholar => match s2_api_url(&search, per) {
-                Ok(url) => {
-                    let headers: Vec<(&str, &str)> = s2_api_key
-                        .as_deref()
-                        .map(|k| vec![("x-api-key", k)])
-                        .unwrap_or_default();
-                    match http_get_text(client, &url, &headers).await {
-                        Ok((body, st)) => {
-                            traces.push(NoveltyQueryTrace {
-                                source: "semantic_scholar".to_string(),
-                                request_fingerprint_sha256: trace_fp(
-                                    "semantic_scholar",
-                                    &trace_digest,
-                                ),
-                                http_status: Some(st),
-                                cached: Some(false),
-                            });
-                            if let Ok(v) = serde_json::from_str::<JsonValue>(&body) {
+            }
+            PriorArtSource::SemanticScholar => {
+                match s2_api_url(&endpoints.semantic_scholar, &search, per) {
+                    Ok(url) => {
+                        let headers: Vec<(&str, &str)> = s2_api_key
+                            .as_deref()
+                            .map(|k| vec![("x-api-key", k)])
+                            .unwrap_or_default();
+                        match http_get_json(client, &url, &headers).await {
+                            Ok((v, st)) => {
+                                traces.push(NoveltyQueryTrace {
+                                    source: "semantic_scholar".to_string(),
+                                    request_fingerprint_sha256: trace_fp(
+                                        "semantic_scholar",
+                                        &trace_digest,
+                                    ),
+                                    http_status: Some(st),
+                                    cached: Some(false),
+                                });
                                 hits.extend(s2_hits(&v, &search, heuristics, title_only));
                                 sources_done.push(PriorArtSource::SemanticScholar);
                             }
-                        }
-                        Err(e) => {
-                            traces.push(NoveltyQueryTrace {
-                                source: "semantic_scholar".to_string(),
-                                request_fingerprint_sha256: trace_fp(
-                                    "semantic_scholar",
-                                    &trace_digest,
-                                ),
-                                http_status: None,
-                                cached: Some(false),
-                            });
-                            tracing::warn!("semantic_scholar prior-art fetch failed: {e:#}");
+                            Err(e) => {
+                                traces.push(NoveltyQueryTrace {
+                                    source: "semantic_scholar".to_string(),
+                                    request_fingerprint_sha256: trace_fp(
+                                        "semantic_scholar",
+                                        &trace_digest,
+                                    ),
+                                    http_status: None,
+                                    cached: Some(false),
+                                });
+                                tracing::warn!("semantic_scholar prior-art fetch failed: {e:#}");
+                            }
                         }
                     }
+                    Err(e) => tracing::warn!("semantic_scholar url build failed: {e:#}"),
                 }
-                Err(e) => tracing::warn!("semantic_scholar url build failed: {e:#}"),
-            },
+            }
             PriorArtSource::Manual | PriorArtSource::Other => {}
         }
     }
@@ -730,6 +764,44 @@ mod tests {
         assert!(format!("{err:#}").contains("503"), "{err:#}");
     }
 
+    #[tokio::test]
+    async fn unparseable_200_body_is_a_failed_trace_and_insufficient_evidence() {
+        let app = axum::Router::new().fallback(|| async { "<html>not json</html>" });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}/", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let opts = PriorArtFetchOptions {
+            endpoints: Some(PriorArtEndpoints {
+                openalex: base.clone(),
+                crossref: base.clone(),
+                semantic_scholar: base,
+            }),
+            ..Default::default()
+        };
+        let bundle = fetch_prior_art_federated(
+            &reqwest::Client::new(),
+            "cand-bad-json",
+            &test_query(),
+            vec![],
+            opts,
+            false,
+            &ScientiaHeuristics::default(),
+            None,
+        )
+        .await
+        .unwrap();
+        assert!(bundle.sources.is_empty());
+        let traces = bundle.traces();
+        assert_eq!(traces.len(), 3);
+        assert!(traces.iter().all(|t| t.http_status.is_none()), "{traces:?}");
+        let a = crate::scientia_novelty_assess::assess_novelty(
+            &bundle,
+            2026,
+            &vox_scientia::inspect_bridge::NoveltyConfig::default(),
+        );
+        assert_eq!(a.verdict_kind, "insufficient_evidence");
+    }
+
     #[test]
     fn empty_novelty_bundle_scores_are_none() {
         let bundle = empty_novelty_bundle("cand-1", &test_query());
@@ -856,10 +928,16 @@ mod tests {
 
     #[test]
     fn openalex_url_appends_mailto_when_configured() {
-        let with_mail = super::openalex_url("novelty fusion", 5, Some("pool@voxlang.org"))
-            .expect("url with mailto");
+        let with_mail = super::openalex_url(
+            OPENALEX_WORKS_URL,
+            "novelty fusion",
+            5,
+            Some("pool@voxlang.org"),
+        )
+        .expect("url with mailto");
         assert!(with_mail.contains("mailto=pool%40voxlang.org"));
-        let without_mail = super::openalex_url("novelty fusion", 5, None).expect("url no mailto");
+        let without_mail = super::openalex_url(OPENALEX_WORKS_URL, "novelty fusion", 5, None)
+            .expect("url no mailto");
         assert!(!without_mail.contains("mailto="));
         assert_eq!(
             super::PRIOR_ART_PROVIDER_TIMEOUT,

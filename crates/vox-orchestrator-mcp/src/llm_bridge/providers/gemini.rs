@@ -126,13 +126,10 @@ pub(crate) async fn http_gemini_with_metadata(
         .map(ToString::to_string);
 
     if !status.is_success() {
-        let t = match res.text().await {
-            Ok(t) => t,
-            Err(e) => format!("<failed to read error body: {e}>"),
-        };
+        let message = gemini_error_message(code, res.text().await);
         return Err(HttpInferError {
             status: code,
-            message: format!("Gemini HTTP {code}: {t}"),
+            message,
             is_capability_gap: false,
         });
     }
@@ -167,6 +164,15 @@ pub(crate) async fn http_gemini_with_metadata(
             cache_creation_input_tokens: None,
         },
     ))
+}
+
+/// Error text for a non-2xx response: keeps the status and body; notes a body-read failure.
+fn gemini_error_message<E: std::fmt::Display>(code: u16, body: Result<String, E>) -> String {
+    let t = match body {
+        Ok(t) => t,
+        Err(e) => format!("<failed to read error body: {e}>"),
+    };
+    format!("Gemini HTTP {code}: {t}")
 }
 
 /// Extract the answer text; a response with no text is an error naming the block/finish reason.
@@ -259,6 +265,22 @@ mod tests {
             e.message.contains("finishReason=MAX_TOKENS"),
             "{}",
             e.message
+        );
+    }
+
+    #[test]
+    fn gemini_error_message_keeps_status_and_body() {
+        let m = gemini_error_message::<String>(429, Ok("quota exceeded".into()));
+        assert_eq!(m, "Gemini HTTP 429: quota exceeded");
+    }
+
+    #[test]
+    fn gemini_error_message_notes_body_read_failure() {
+        let m = gemini_error_message(503, Err("connection reset"));
+        assert!(m.contains("503"), "{m}");
+        assert!(
+            m.contains("failed to read error body: connection reset"),
+            "{m}"
         );
     }
 
