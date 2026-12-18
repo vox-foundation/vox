@@ -715,6 +715,7 @@ export function ResearchView({
             type="button"
             data-slot="button"
             data-roman-plaque="true"
+            data-action="primary"
             onClick={() => run()}
             disabled={running}
             className="vox-brass-plaque-btn inline-flex h-9 items-center gap-1.5 rounded-md px-4 text-xs disabled:opacity-50 transition-all"
