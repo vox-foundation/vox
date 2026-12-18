@@ -33,6 +33,10 @@
     "mens",
     "gsd"
   ],
+  "single_theme_slides": [
+    "theme-travertine",
+    "theme-high-contrast"
+  ],
   "extra_slides": [
     "theme",
     "models",
@@ -1010,6 +1014,14 @@
       "height": 1600,
       "blake3": "dacc77f3becf7281da6d3f3fee17d90264ced46b1f38731774c94ade40c2dea4"
     },
+    "docs/src/assets/axis/hd/theme-high-contrast-1280.webp": {
+      "blake3": "e107b4ed5a73e33b5fd9c48ba29eced9f075505ec28e3620dee372d756baab42",
+      "bytes": 83672
+    },
+    "docs/src/assets/axis/hd/theme-high-contrast-2560.webp": {
+      "blake3": "4a382d836139e3843205f156eddc0626b13ac16ed5aeb609411be052271e6298",
+      "bytes": 213560
+    },
     "docs/src/assets/axis/hd/theme-light-1280.webp": {
       "bytes": 82248,
       "width": 1280,
@@ -1021,6 +1033,14 @@
       "width": 2560,
       "height": 1600,
       "blake3": "cdcf0b5221b99be11569019a9b533792f977866a31558a5e962432bb1d02148e"
+    },
+    "docs/src/assets/axis/hd/theme-travertine-1280.webp": {
+      "blake3": "7dbf331e7ed12375c7e8238b8acbfbad3a06476bbc4a4c67189a2b2a50d3a408",
+      "bytes": 78920
+    },
+    "docs/src/assets/axis/hd/theme-travertine-2560.webp": {
+      "blake3": "01c5a99967fd15eb83e1856858c41b0659933f86482530a0a21b2a35dfc30d66",
+      "bytes": 204346
     },
     "docs/src/assets/axis/hd/urbs-civilization-dark-1280.webp": {
       "bytes": 77614,

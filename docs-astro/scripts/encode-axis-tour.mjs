@@ -349,6 +349,7 @@ async function main() {
       total_outer_overflow_px: totalOverflow,
     },
     tour_slides: TOUR_SLIDES,
+    single_theme_slides: prevManifest.single_theme_slides ?? [],
     extra_slides: extraSlides,
     surfaces,
     aliases,

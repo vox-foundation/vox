@@ -351,7 +351,11 @@ fn parse_string_list(val: Option<&Value>, field_name: &str, required: bool) -> R
     Ok(out)
 }
 
-fn expected_hd_asset_rel_paths(tour_slides: &[String], extra_slides: &[String]) -> Vec<String> {
+fn expected_hd_asset_rel_paths(
+    tour_slides: &[String],
+    extra_slides: &[String],
+    single_theme_slides: &[String],
+) -> Vec<String> {
     let mut slugs = Vec::new();
     let mut seen = BTreeSet::new();
     for slug in tour_slides
@@ -375,6 +379,12 @@ fn expected_hd_asset_rel_paths(tour_slides: &[String], extra_slides: &[String]) 
             }
         }
     }
+    // Single-theme captures (e.g. `theme-travertine`): `{slug}-{width}.webp`, no light/dark pair.
+    for slug in single_theme_slides {
+        for width in [1280u32, 2560u32] {
+            paths.push(format!("docs/src/assets/axis/hd/{slug}-{width}.webp"));
+        }
+    }
     paths
 }
 
@@ -394,7 +404,10 @@ pub fn write_fingerprint_in(root: &Path) -> Result<String> {
     let tour_slides = parse_string_list(obj.get("tour_slides"), "tour_slides", true)?;
     let extra_slides = parse_string_list(obj.get("extra_slides"), "extra_slides", false)?;
 
-    let mut required_assets = expected_hd_asset_rel_paths(&tour_slides, &extra_slides);
+    let single_theme_slides =
+        parse_string_list(obj.get("single_theme_slides"), "single_theme_slides", false)?;
+    let mut required_assets =
+        expected_hd_asset_rel_paths(&tour_slides, &extra_slides, &single_theme_slides);
     required_assets.push(HERO_TOUR_WEBP_REL.to_string());
     if root.join(HERO_BANNER_WEBP_REL).is_file() {
         required_assets.push(HERO_BANNER_WEBP_REL.to_string());
@@ -699,7 +712,9 @@ pub fn check_in(root: &Path) -> Result<()> {
     let extra_slides = parse_string_list(obj.get("extra_slides"), "extra_slides", false)?;
     let assets_map = obj.get("assets").and_then(Value::as_object);
 
-    for rel_path in expected_hd_asset_rel_paths(&tour_slides, &extra_slides) {
+    let single_theme_slides =
+        parse_string_list(obj.get("single_theme_slides"), "single_theme_slides", false)?;
+    for rel_path in expected_hd_asset_rel_paths(&tour_slides, &extra_slides, &single_theme_slides) {
         let abs = root.join(&rel_path);
         match fs::read(&abs) {
             Ok(bytes) => {
@@ -1096,6 +1111,54 @@ export const subsystems = [
         let (digest_after, _) = compute_gui_source_merkle_blake3(root).unwrap();
         assert_eq!(digest_before, digest_after);
         check_in(root).expect("excluded noise mutation must not break --check");
+    }
+
+    #[test]
+    fn single_theme_slides_are_kept_hashed_and_verified() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        let rels = [
+            "docs/src/assets/axis/hd/theme-travertine-1280.webp",
+            "docs/src/assets/axis/hd/theme-travertine-2560.webp",
+        ];
+        for rel in rels {
+            write_file_p(root, rel, rel.as_bytes());
+        }
+        let manifest_path = root.join(TOUR_MANIFEST_REL);
+        let mut doc: Value =
+            serde_json::from_str(&fs::read_to_string(&manifest_path).unwrap()).unwrap();
+        doc["single_theme_slides"] = json!(["theme-travertine"]);
+        fs::write(&manifest_path, serde_json::to_string_pretty(&doc).unwrap()).unwrap();
+
+        write_fingerprint_in(root).expect("write-fingerprint must keep single-theme assets");
+        let doc: Value =
+            serde_json::from_str(&fs::read_to_string(&manifest_path).unwrap()).unwrap();
+        for rel in rels {
+            assert!(doc["assets"].get(rel).is_some(), "pruned {rel}");
+        }
+        // Widths are recorded by the encoder; the seeded paired assets carry them, so restore.
+        let mut doc = doc;
+        for (key, meta) in doc["assets"].as_object_mut().unwrap() {
+            meta["width"] = json!(if key.ends_with("-2560.webp") {
+                2560
+            } else {
+                1280
+            });
+        }
+        fs::write(&manifest_path, serde_json::to_string_pretty(&doc).unwrap()).unwrap();
+        check_in(root).expect("single-theme assets must pass --check");
+
+        write_file_p(root, rels[1], b"TAMPERED");
+        let err = check_in(root)
+            .expect_err("tampered single-theme asset")
+            .to_string();
+        assert!(err.contains("asset BLAKE3 drift"), "got: {err}");
+
+        fs::remove_file(root.join(rels[1])).unwrap();
+        let err = check_in(root)
+            .expect_err("missing single-theme asset")
+            .to_string();
+        assert!(err.contains("missing required WebP capture"), "got: {err}");
     }
 
     #[test]
