@@ -280,7 +280,7 @@ pub fn build_epistemic_dag(query_text: &str, artifact_json: &str) -> Option<Epis
         });
     }
 
-    for (v_idx, cv) in meta.claim_verdicts.iter().enumerate() {
+    for cv in &meta.claim_verdicts {
         let claim_node_id = format!("claim-{}", cv.claim.claim_id);
         let verdict = capitalize_verdict(&cv.verdict);
         nodes.push(EpistemicDagNodeDto {
