@@ -1037,6 +1037,13 @@ knobs:
     status: active
     default_value: "vox-secrets-vault"
     since: "2026-10-06"
+  - name: secrets_keyring
+    env_var: VOX_SECRETS_KEYRING
+    description: Set to `off` to skip the OS keychain and use only ~/.vox/.vox-master-key (dev machines where unsigned builds re-prompt the macOS keychain).
+    owner_crate: vox-secrets
+    status: active
+    default_value: null
+    since: "2026-12-17"
   - name: local_endpoint
     env_var: VOX_LOCAL_ENDPOINT
     description: Base URL of the VoxLocal (vox mens serve) inference server; unset probes 127.0.0.1:11434 then :11435.
