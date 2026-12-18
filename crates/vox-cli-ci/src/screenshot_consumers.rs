@@ -20,7 +20,28 @@ pub const SCREENSHOT_DIRS: &[&str] = &[
     "docs/src/assets/axis",
     "crates/vox-gui/assets/tours",
     "docs-astro/assets/tours",
+    SCREENS_REL,
 ];
+
+/// vox-gui README surface screens: byte copies of `hd/` captures (`readme_mirror_themes`).
+pub const SCREENS_REL: &str = "crates/vox-gui/assets/screens";
+
+/// README mirror path of a shot theme: `{id}.webp` for light, `{id}-{theme}.webp` otherwise.
+pub fn mirror_rel(id: &str, theme: &str) -> String {
+    match theme {
+        "light" => format!("{SCREENS_REL}/{id}.webp"),
+        t => format!("{SCREENS_REL}/{id}-{t}.webp"),
+    }
+}
+
+/// One captured (shot, theme): its output files and, when README-mirrored, `(source, mirror)`.
+#[derive(Debug, Clone)]
+pub struct ShotTheme {
+    pub id: String,
+    pub theme: String,
+    pub outputs: Vec<String>,
+    pub mirror: Option<(String, String)>,
+}
 
 const README_SOURCES: &[&str] = &[
     "README.md",
@@ -378,14 +399,19 @@ fn hash_file(root: &Path, rel: &str) -> Option<String> {
     Some(vox_crypto::hex_encode(&vox_crypto::secure_hash(&bytes)))
 }
 
-/// All SSOT-wide consumer checks. `outputs` = every shot output path, `tours` = each animated
-/// tour's mirror paths. Returns violation lines (empty = clean).
+/// All SSOT-wide consumer checks. `shot_themes` = every captured (shot, theme), `tours` = each
+/// animated tour's mirror paths. Returns violation lines (empty = clean).
 pub fn check_consumers(
     root: &Path,
     obj: &Map<String, Value>,
-    outputs: &BTreeSet<String>,
+    shot_themes: &[ShotTheme],
     tours: &[Vec<String>],
 ) -> Result<Vec<String>> {
+    let outputs: BTreeSet<&str> = shot_themes
+        .iter()
+        .flat_map(|t| &t.outputs)
+        .map(String::as_str)
+        .collect();
     let non_shots = parse_non_shots(obj).context("invalid `non_shots`")?;
     let scan = scan_consumers(root)?;
     let mut v = scan.violations.clone();
@@ -406,7 +432,16 @@ pub fn check_consumers(
 
     // Mirror families: files allowed to be byte-identical.
     let mut family: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut known: BTreeSet<&str> = outputs.iter().map(String::as_str).collect();
+    let mut known: BTreeSet<&str> = outputs.clone();
+    let mirrors: Vec<&(String, String)> = shot_themes
+        .iter()
+        .filter_map(|t| t.mirror.as_ref())
+        .collect();
+    for (k, (src, dst)) in mirrors.iter().enumerate() {
+        family.insert(src, tours.len() + non_shots.len() + k);
+        family.insert(dst, tours.len() + non_shots.len() + k);
+        known.insert(dst);
+    }
     for (i, tour) in tours.iter().enumerate() {
         for p in tour {
             family.insert(p, i);
@@ -467,15 +502,40 @@ pub fn check_consumers(
                 ns.path, ns.reason
             ));
         }
-        let src = hash_file(root, &ns.path);
-        for m in &ns.mirrors {
-            match (&src, hash_file(root, m)) {
-                (Some(a), Some(b)) if *a != b => {
-                    v.push(format!("mirror drift: `{m}` differs from `{}`", ns.path))
-                }
-                (_, None) => v.push(format!("missing mirror `{m}` of `{}`", ns.path)),
-                _ => {}
+    }
+    // Every mirror (non-shot copies and README screens) is byte-identical to its source.
+    let pairs = non_shots
+        .iter()
+        .flat_map(|ns| ns.mirrors.iter().map(|m| (&ns.path, m)))
+        .chain(mirrors.iter().map(|(s, d)| (s, d)));
+    for (src, m) in pairs {
+        match (hash_file(root, src), hash_file(root, m)) {
+            (Some(a), Some(b)) if a != b => {
+                v.push(format!("mirror drift: `{m}` differs from `{src}`"))
             }
+            (_, None) => v.push(format!("missing mirror `{m}` of `{src}`")),
+            _ => {}
+        }
+    }
+    // Per-(shot, theme): captured only if a page, component or README mirror shows it.
+    for t in shot_themes {
+        let mirror = t.mirror.as_ref().map(|m| m.1.as_str());
+        if !t
+            .outputs
+            .iter()
+            .map(String::as_str)
+            .chain(mirror)
+            .any(|p| scan.refs.contains_key(p))
+        {
+            v.push(format!(
+                "orphan shot theme: `{}` / `{}` is captured but no page, component or README mirror shows it (drop the theme or add a consumer)",
+                t.id, t.theme
+            ));
+        }
+        if let Some(m) = mirror.filter(|m| !scan.refs.contains_key(*m)) {
+            v.push(format!(
+                "unused mirror `{m}`: declared by readme_mirror_themes but no README shows it"
+            ));
         }
     }
     for tour in tours {
@@ -774,6 +834,131 @@ mod tests {
             err_of(&tmp).contains("consumer drift"),
             "a new page without re-stamping drifts"
         );
+    }
+
+    const MIRROR_SRC: &str = "docs/src/assets/axis/hd/mirrored-light-1280.webp";
+    const MIRROR_DST: &str = "crates/vox-gui/assets/screens/mirrored.webp";
+
+    /// Adds shot `mirrored` (light, 1280); `mirror` = README mirror declared; `readme` = README shows it.
+    fn add_mirrored_shot(root: &std::path::Path, mirror: bool, readme: bool) {
+        write_file_p(root, MIRROR_SRC, &fake_webp(1280, 800, "mirrored"));
+        edit_manifest(root, |d| {
+            let mut shot = json!({
+                "id": "mirrored", "view": "harness-health", "state": "mirrored",
+                "themes": ["light"], "outputs": [1280]
+            });
+            if mirror {
+                shot["readme_mirror_themes"] = json!(["light"]);
+            }
+            d["shots"].as_array_mut().unwrap().push(shot);
+        });
+        if readme {
+            let mut text = fs::read_to_string(root.join(GUI_README)).unwrap();
+            text.push_str("<img src=\"assets/screens/mirrored.webp\" alt=\"Mirrored\" />\n");
+            write_file_p(root, GUI_README, text.as_bytes());
+        }
+    }
+
+    #[test]
+    fn shot_theme_with_no_consumer_is_an_orphan_until_a_readme_mirror_shows_it() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        add_mirrored_shot(root, false, false);
+        write_fingerprint_in(root).unwrap();
+        let err = err_of(&tmp);
+        assert!(
+            err.contains("orphan shot theme: `mirrored` / `light`"),
+            "got: {err}"
+        );
+        add_mirrored_shot_mirror(root);
+        write_fingerprint_in(root).unwrap();
+        check_in(root).expect("a README mirror consumes the shot theme");
+    }
+
+    /// Turn the already-added `mirrored` shot into a README-mirrored one.
+    fn add_mirrored_shot_mirror(root: &std::path::Path) {
+        edit_manifest(root, |d| {
+            let shots = d["shots"].as_array_mut().unwrap();
+            let s = shots.iter_mut().find(|s| s["id"] == "mirrored").unwrap();
+            s["readme_mirror_themes"] = json!(["light"]);
+        });
+        write_file_p(root, MIRROR_DST, &fake_webp(1280, 800, "mirrored"));
+        let mut text = fs::read_to_string(root.join(GUI_README)).unwrap();
+        text.push_str("<img src=\"assets/screens/mirrored.webp\" alt=\"Mirrored\" />\n");
+        write_file_p(root, GUI_README, text.as_bytes());
+    }
+
+    #[test]
+    fn readme_mirror_missing_or_with_different_bytes_fails() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        add_mirrored_shot(root, true, true);
+        write_file_p(root, MIRROR_DST, &fake_webp(1280, 800, "other bytes"));
+        write_fingerprint_in(root).unwrap();
+        let err = err_of(&tmp);
+        assert!(
+            err.contains(&format!("mirror drift: `{MIRROR_DST}`")),
+            "got: {err}"
+        );
+
+        write_file_p(root, MIRROR_DST, &fake_webp(1280, 800, "mirrored"));
+        write_fingerprint_in(root).unwrap();
+        check_in(root).expect("byte-identical mirror shown by the README passes");
+
+        fs::remove_file(root.join(MIRROR_DST)).unwrap();
+        let err = err_of(&tmp);
+        assert!(
+            err.contains(&format!("missing mirror `{MIRROR_DST}`")),
+            "got: {err}"
+        );
+    }
+
+    #[test]
+    fn declared_mirror_that_no_readme_shows_is_unused() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        add_mirrored_shot(root, true, false);
+        write_file_p(root, MIRROR_DST, &fake_webp(1280, 800, "mirrored"));
+        write_file_p(
+            root,
+            "docs/src/a.md",
+            b"![M](/assets/axis/hd/mirrored-light-1280.webp)\n",
+        );
+        write_fingerprint_in(root).unwrap();
+        let err = err_of(&tmp);
+        assert!(
+            err.contains(&format!("unused mirror `{MIRROR_DST}`")),
+            "got: {err}"
+        );
+    }
+
+    #[test]
+    fn unmirrored_file_in_the_readme_screens_dir_is_an_orphan() {
+        let tmp = seed_valid_workspace();
+        write_file_p(
+            tmp.path(),
+            "crates/vox-gui/assets/screens/old-1x.png",
+            b"\x89PNG-stale",
+        );
+        let err = err_of(&tmp);
+        assert!(
+            err.contains("orphan file `crates/vox-gui/assets/screens/old-1x.png`"),
+            "got: {err}"
+        );
+    }
+
+    #[test]
+    fn mirror_of_a_theme_the_shot_does_not_capture_is_rejected() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        add_mirrored_shot(root, true, true);
+        edit_manifest(root, |d| {
+            let shots = d["shots"].as_array_mut().unwrap();
+            let s = shots.iter_mut().find(|s| s["id"] == "mirrored").unwrap();
+            s["readme_mirror_themes"] = json!(["dark"]);
+        });
+        let err = err_of(&tmp);
+        assert!(err.contains("readme_mirror_themes"), "got: {err}");
     }
 
     const REGISTRY_REL: &str = "crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts";

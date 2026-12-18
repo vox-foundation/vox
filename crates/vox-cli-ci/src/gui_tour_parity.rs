@@ -15,7 +15,7 @@ use serde_json::{Map, Value, json};
 use walkdir::WalkDir;
 
 use crate::image_dims::image_dimensions;
-use crate::screenshot_consumers::{self, SCREENSHOT_DIRS, in_screenshot_dir};
+use crate::screenshot_consumers::{self, SCREENSHOT_DIRS, ShotTheme, in_screenshot_dir};
 
 /// Maximum Stage-1 compact JSON repair digest token budget (`TOK-04`).
 pub const MAX_STAGE1_DIGEST_TOKENS: u64 = 250;
@@ -195,9 +195,33 @@ struct Shot {
     themes: Vec<String>,
     outputs: Vec<u32>,
     crop: Option<(u64, u64, u64, u64)>,
+    /// Themes whose 1280 output is byte-copied into the vox-gui README screens dir.
+    readme_mirror_themes: Vec<String>,
 }
 
 impl Shot {
+    /// One entry per theme: its output files and (when README-mirrored) `(source, mirror)`.
+    fn shot_themes(&self) -> Vec<ShotTheme> {
+        self.themes
+            .iter()
+            .map(|theme| ShotTheme {
+                id: self.id.clone(),
+                theme: theme.clone(),
+                outputs: self
+                    .outputs
+                    .iter()
+                    .map(|w| format!("{HD_DIR_REL}/{}-{theme}-{w}.webp", self.id))
+                    .collect(),
+                mirror: self.readme_mirror_themes.contains(theme).then(|| {
+                    (
+                        format!("{HD_DIR_REL}/{}-{theme}-1280.webp", self.id),
+                        screenshot_consumers::mirror_rel(&self.id, theme),
+                    )
+                }),
+            })
+            .collect()
+    }
+
     fn output_rel_paths(&self) -> Vec<(String, u32)> {
         let mut out = Vec::new();
         for theme in &self.themes {
@@ -296,6 +320,22 @@ fn parse_shots(obj: &Map<String, Value>) -> Result<Vec<Shot>> {
                 }
             }
         }
+        let readme_mirror_themes: Vec<String> = item
+            .get("readme_mirror_themes")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect();
+        if let Some(bad) = readme_mirror_themes
+            .iter()
+            .find(|t| !themes.contains(t) || !outputs.contains(&1280))
+        {
+            bail!(
+                "`shots[{idx}].readme_mirror_themes` entry `{bad}` needs that theme in `themes` and a 1280 output"
+            );
+        }
         shots.push(Shot {
             id,
             view,
@@ -303,6 +343,7 @@ fn parse_shots(obj: &Map<String, Value>) -> Result<Vec<Shot>> {
             themes,
             outputs,
             crop: crop_box,
+            readme_mirror_themes,
         });
     }
     Ok(shots)
@@ -381,6 +422,11 @@ pub fn write_fingerprint_in(root: &Path) -> Result<String> {
     let mut required_assets: Vec<String> = Vec::new();
     for shot in parse_shots(obj)? {
         required_assets.extend(shot.output_rel_paths().into_iter().map(|(p, _)| p));
+        required_assets.extend(
+            shot.shot_themes()
+                .into_iter()
+                .filter_map(|t| t.mirror.map(|m| m.1)),
+        );
     }
     for tour in parse_animated_tours(obj)? {
         required_assets.extend(tour.paths);
@@ -856,10 +902,12 @@ pub fn check_in(root: &Path) -> Result<()> {
             _ => violations.push(format!("missing or empty non-shot file: {}", ns.path)),
         }
     }
-    let outputs: BTreeSet<String> = shots
-        .iter()
-        .flat_map(|s| s.output_rel_paths().into_iter().map(|(p, _)| p))
-        .collect();
+    let shot_themes: Vec<ShotTheme> = shots.iter().flat_map(Shot::shot_themes).collect();
+    for (_, mirror) in shot_themes.iter().filter_map(|t| t.mirror.as_ref()) {
+        if let Ok(bytes) = fs::read(root.join(mirror)) {
+            validate_asset_against_manifest(mirror, &bytes, assets_map, &mut violations);
+        }
+    }
     let tour_paths: Vec<Vec<String>> = parse_animated_tours(obj)?
         .into_iter()
         .map(|t| t.paths)
@@ -867,7 +915,7 @@ pub fn check_in(root: &Path) -> Result<()> {
     violations.extend(screenshot_consumers::check_consumers(
         root,
         obj,
-        &outputs,
+        &shot_themes,
         &tour_paths,
     )?);
 
@@ -1118,6 +1166,19 @@ export const subsystems = [
 ];
 "#;
         write_file_p(root, CAROUSELS_TS_REL, carousels.as_bytes());
+        // Every fixture (shot, theme) needs a consumer (`orphan shot theme`): the hero and the
+        // CV frame are shown by one fixture page, the rest by the carousels above.
+        let hd = "/assets/axis/hd";
+        write_file_p(
+            root,
+            "docs/src/fixture-shots.md",
+            format!(
+                "![Hero]({hd}/hero-light-752.webp)\n![Hero dark]({hd}/hero-dark-752.webp)\n\
+                 ![CV before]({hd}/cv-flywheel-before-light-1280.webp)\n\
+                 ![CV before dark]({hd}/cv-flywheel-before-dark-1280.webp)\n"
+            )
+            .as_bytes(),
+        );
         write_file_p(
             root,
             "crates/vox-gui/README.md",

@@ -6,8 +6,10 @@
  * `crates/vox-gui/ui/e2e/review/frontpage-tour-capture.spec.ts` and, for every `shots[]` entry of
  * `docs-astro/src/data/tour-manifest.v1.json` (the one screenshot list), produces
  * `docs/src/assets/axis/hd/<id>-<theme>-<width>.webp`. `animated_tours[]` builds the animated tour
- * WebP into every path it lists; `crates/vox-gui/assets/screens/gsd.png` is refreshed too. Hashes and
- * header-measured sizes come from `vox ci gui-tour-parity --write-fingerprint`.
+ * WebP into every path it lists. A shot's `readme_mirror_themes` are byte-copied from
+ * `hd/<id>-<theme>-1280.webp` into `crates/vox-gui/assets/screens/` (`<id>.webp` for light,
+ * `<id>-<theme>.webp` otherwise). Hashes and header-measured sizes come from
+ * `vox ci gui-tour-parity --write-fingerprint`.
  *
  *   node docs-astro/scripts/encode-axis-tour.mjs                 # every shot
  *   node docs-astro/scripts/encode-axis-tour.mjs --only a,b      # just those shots (and tours using them)
@@ -29,6 +31,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const DOCS_ASTRO_ROOT = resolve(__dirname, '..');
 const REPO_ROOT = resolve(DOCS_ASTRO_ROOT, '..');
 const HD_REL = 'docs/src/assets/axis/hd';
+const SCREENS_REL = 'crates/vox-gui/assets/screens';
 const MANIFEST_PATH = join(DOCS_ASTRO_ROOT, 'src', 'data', 'tour-manifest.v1.json');
 const TOUR_ROOTS = ['docs/src/assets/axis', 'crates/vox-gui/assets/tours'];
 
@@ -100,7 +103,13 @@ const SHOT_THEMES = ['light', 'dark', 'travertine', 'high-contrast'];
  * (`{capturesDir}/{id}-{theme}.png`, exactly viewport x dpr). `crop` is in CSS px and is
  * scaled by `capture.dpr`. Returns rel-path -> measured record.
  */
-export async function encodeShot(shot, capture, capturesDir, outDir = join(REPO_ROOT, HD_REL)) {
+export async function encodeShot(
+  shot,
+  capture,
+  capturesDir,
+  outDir = join(REPO_ROOT, HD_REL),
+  screensDir = join(REPO_ROOT, SCREENS_REL),
+) {
   if (!SHOT_ID_RE.test(shot?.id ?? '')) {
     throw new Error(`shot id ${JSON.stringify(shot?.id)} must match ${SHOT_ID_RE}`);
   }
@@ -135,6 +144,14 @@ export async function encodeShot(shot, capture, capturesDir, outDir = join(REPO_
       const info = await encodeWebpTarget(master, join(outDir, name), width, width >= 1500 ? 82 : 80, crop);
       records[`${HD_REL}/${name}`] = info;
     }
+  }
+  for (const theme of shot.readme_mirror_themes ?? []) {
+    if (!shot.themes.includes(theme) || !shot.outputs.includes(1280)) {
+      throw new Error(`shot ${shot.id}: readme mirror theme ${theme} needs that theme and a 1280 output`);
+    }
+    mkdirSync(screensDir, { recursive: true });
+    const name = theme === 'light' ? `${shot.id}.webp` : `${shot.id}-${theme}.webp`;
+    copyFileSync(join(outDir, `${shot.id}-${theme}-1280.webp`), join(screensDir, name));
   }
   return records;
 }
@@ -273,7 +290,6 @@ function copyCvMeasured(capturesDir, bothCaptured) {
 }
 
 async function main() {
-  const sharp = getSharp();
   const capturesDir =
     process.env.VOX_TOUR_OUT_DIR ??
     join(REPO_ROOT, 'crates', 'vox-gui', 'ui', 'tour-captures');
@@ -303,20 +319,7 @@ async function main() {
     }
   }
 
-  // 2. Refresh `crates/vox-gui/assets/screens/gsd.png` (`1440x900`)
-  const gsdSrcPng = join(capturesDir, 'gsd-light.png');
-  const gsdScreenDst = join(REPO_ROOT, 'crates', 'vox-gui', 'assets', 'screens', 'gsd.png');
-  mkdirSync(dirname(gsdScreenDst), { recursive: true });
-  const gsdMeta = await sharp(gsdSrcPng).metadata();
-  if (!gsdMeta.width || gsdMeta.width < 1440) {
-    throw new Error(`refusing to upscale ${gsdSrcPng}: ${gsdMeta.width}px wide, target 1440px`);
-  }
-  await sharp(gsdSrcPng)
-    .resize({ width: 1440, withoutEnlargement: true, kernel: 'lanczos3' })
-    .png({ compressionLevel: 9 })
-    .toFile(gsdScreenDst);
-
-  // 3. Animated tours from `animated_tours[]`.
+  // 2. Animated tours from `animated_tours[]`.
   const tourInfos = [];
   for (const tour of existingManifest.animated_tours ?? []) {
     const info = await encodeAnimatedTour(tour, capturesDir);
@@ -324,7 +327,7 @@ async function main() {
     for (const [rel, rec] of Object.entries(tourAssetRecords(tour, info))) assetsByRel.set(rel, rec);
   }
 
-  // 4. Read measured CV report & Pass-1/Pass-2 repair JSON from Playwright run
+  // 3. Read measured CV report & Pass-1/Pass-2 repair JSON from Playwright run
   const cvReportPath = join(capturesDir, 'cv-report.json');
   const cvMeasuredPath = join(capturesDir, 'cv-before-after-measured.json');
   if (!existsSync(cvReportPath)) {
@@ -352,7 +355,7 @@ async function main() {
     );
   }
 
-  // 5. Write structural manifest, then delegate BLAKE3 Merkle & asset hashing to `vox-crypto`
+  // 4. Write structural manifest, then delegate BLAKE3 Merkle & asset hashing to `vox-crypto`
   //    via `vox ci gui-tour-parity --write-fingerprint` (AGENTS.md §Cryptography Policy).
   const capturedAt = cvMeasured.captured_at ?? new Date().toISOString();
 

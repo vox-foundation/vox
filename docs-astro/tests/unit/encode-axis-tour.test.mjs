@@ -72,6 +72,21 @@ test('encodeShot scales the CSS-px crop by dpr and returns measured records', as
   );
 });
 
+test('encodeShot byte-copies readme_mirror_themes into the screens dir, light unsuffixed', async () => {
+  await png('mir-light.png', 2880, 1800);
+  await png('mir-dark.png', 2880, 1800);
+  const screens = join(dir, 'screens');
+  const shot = { id: 'mir', themes: ['light', 'dark'], crop: null, outputs: [1280], readme_mirror_themes: ['light', 'dark'] };
+  await encodeShot(shot, CAPTURE, dir, dir, screens);
+  for (const [theme, name] of [['light', 'mir.webp'], ['dark', 'mir-dark.webp']]) {
+    assert.deepEqual(readFileSync(join(screens, name)), readFileSync(join(dir, `mir-${theme}-1280.webp`)));
+  }
+  await assert.rejects(
+    encodeShot({ ...shot, readme_mirror_themes: ['travertine'] }, CAPTURE, dir, dir, screens),
+    /readme mirror theme/,
+  );
+});
+
 test('encodeAnimatedTour writes identical bytes to every path and refuses a narrow stop', async () => {
   await png('s1-light.png', 2880, 1800);
   await png('s2-light.png', 2880, 1800);
