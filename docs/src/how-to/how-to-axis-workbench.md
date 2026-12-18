@@ -21,9 +21,9 @@ The Vox Axis Desktop Workbench (`vox-gui`, published at `vox-foundation/vox-axis
 <!-- /kb:summary -->
 
 <div class="vox-media-frame">
-  <img src="/assets/axis/axis_hero_tour.webp" alt="Animated WebP tour of Vox Axis: VRBS ROMA Codebase Simulator, Imperium Blast-Radius Inspector, Multi-Dock Chat, AQVAEDUCTUS Verification Cascade, Deep Research & Socrates NLI, Non-Modal Multi-Format Doc Studio, and Classical Roman Polychrome Themes" width="960" height="600" loading="lazy" decoding="async" />
+  <img src="/assets/axis/hd/chat-multidock-light-2560.webp" alt="Vox Axis workbench in the light theme: the Loquela chat session on the left with a CV Flywheel receipt and the Run box, the VRBS ROMA city map top right, and the Harness execution pipeline cascade with its three model tiers below it" width="1280" height="800" loading="lazy" decoding="async" />
   <div class="vox-media-caption">
-    <strong>Vox Axis Flagship Workbench Tour (<a href="https://github.com/vox-foundation/vox-axis"><code>vox-foundation/vox-axis</code></a>)</strong>: <em>Five paced stops across: [1] <code>VRBS ROMA</code> &amp; <code>Imperium</code> blast-radius inspection, [2] Multi-Dock <code>Loquela</code> chat + <code>AQVAEDUCTUS</code>, [3] 7 <code>.vox</code>-compiled VUV v2 decks, [4] the non-modal Doc Dock beside 3-layer HippoRAG memory, and [5] the 4 enforced WCAG themes.</em>
+    <strong>Vox Axis Workbench (<a href="https://github.com/vox-foundation/vox-axis"><code>vox-foundation/vox-axis</code></a>)</strong>: <em>One window, several docks: <code>Loquela</code> chat with signed turn receipts, the <code>VRBS ROMA</code> codebase map, and the <code>AQVAEDUCTUS</code> execution cascade side by side. Sections below walk through each surface.</em>
   </div>
 </div>
 
@@ -233,7 +233,7 @@ Whenever a chat turn modifies a UI file (`.vox`, `.tsx`, `.svelte`, `.jsx`), `ag
   </div>
 
   <div class="vox-showcase-card">
-    <img src="/assets/axis/hd/cv-flywheel-after-light-1280.webp" alt="Live #view=harness-health Pass 2 After Stage-1 CV Repair: converged 0.936 rubric score with 0 clipped controls and 0 AA violations" width="1280" height="800" loading="lazy" decoding="async" />
+    <img src="/assets/axis/hd/harness-health-light-1280.webp" alt="Live #view=harness-health Pass 2 After Stage-1 CV Repair: converged 0.936 rubric score with 0 clipped controls and 0 AA violations" width="1280" height="800" loading="lazy" decoding="async" />
     <div class="vox-showcase-body">
       <span class="vox-showcase-badge vox-showcase-badge--gold">Pass 2 · Converged Live GUI (0 Violations)</span>
       <h3 class="vox-showcase-title">Converged <code>HarnessHealthView.vox</code> Frame</h3>
@@ -266,4 +266,4 @@ VOX_SECRETS_BACKEND=env_only cargo run -p vox-cli -- ci gui-vuv-sync --check
 ```
 
 1. **`vox ci gui-vuv-sync --check`** verifies zero-warning typechecking, 35-check WebIR validation, byte-for-byte parity with `crates/vox-gui/ui/src/generated/vuv/*VuvDeck.tsx`, and live JSX host wiring.
-2. **`BLAKE3` Tour & CV Manifest (`tour-manifest.v1.json` & `cv-before-after.v1.json`):** `frontpage-tour-capture.spec.ts` renders every tour slide and the `#view=harness-health` Pass-1/Pass-2 pair at `2880×1800` physical pixels (`VOX_TOUR_DSF=2` with `--disable-partial-raster` and canvas `Image.decode()` waits), Sharp-encodes `1280w` and `2560w` Light & Dark `.webp` assets plus `axis_hero_tour.webp` (`<= 480 KiB`), and stamps per-asset `BLAKE3` digests checked in `.github/workflows/docs-deploy.yml`.
+2. **`BLAKE3` Tour & CV Manifest (`tour-manifest.v1.json` & `cv-before-after.v1.json`):** `frontpage-tour-capture.spec.ts` renders every tour slide and the `#view=harness-health` Pass-1/Pass-2 pair at `2880×1800` physical pixels (manifest `capture.dpr` of 2 with `--disable-partial-raster` and canvas `Image.decode()` waits), Sharp-encodes `1280w` and `2560w` Light & Dark `.webp` assets plus `axis_hero_tour.webp` (`<= 480 KiB`), and stamps per-asset `BLAKE3` digests checked in `.github/workflows/docs-deploy.yml`. Every shot is declared once in `tour-manifest.v1.json` `shots[]`; recapture one with `vox run scripts/docs/refresh-axis-tour.vox -- --only <shot-id>`.

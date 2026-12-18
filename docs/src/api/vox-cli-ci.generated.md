@@ -147,6 +147,7 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | `gui_visual_review` | — |
 | `harness_trust_guard` | — |
 | `hit_every_surface` | — |
+| `image_dims` | — |
 | `install_hooks` | — |
 | `kb_facets_ts` | — |
 | `kill_stuck_tests` | — |
@@ -183,6 +184,7 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | `sccache_workflow_guard` | — |
 | `scientia_heuristics_parity` | — |
 | `scientia_worthiness_contract` | — |
+| `screenshot_consumers` | — |
 | `status` | — |
 | `string_id_lint` | — |
 | `suppression_review_gate` | — |
