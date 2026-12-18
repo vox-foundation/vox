@@ -130,6 +130,22 @@ struct AnthropicResponse {
     id: String,
     content: Vec<AnthropicContentBlock>,
     usage: AnthropicUsage,
+    #[serde(default)]
+    stop_reason: Option<String>,
+}
+
+/// `pause_turn` means a server-side tool loop stopped mid-answer and needs a continuation
+/// request this bridge does not make; the partial text must not pass as a finished answer.
+fn reject_paused_turn(stop_reason: Option<&str>) -> Result<(), HttpInferError> {
+    if stop_reason == Some("pause_turn") {
+        return Err(HttpInferError {
+            status: 0,
+            message: "Anthropic returned stop_reason=pause_turn (unfinished web-search turn)"
+                .into(),
+            is_capability_gap: false,
+        });
+    }
+    Ok(())
 }
 
 pub(crate) async fn http_anthropic_direct(
@@ -207,6 +223,7 @@ pub(crate) async fn http_anthropic_direct(
         is_capability_gap: false,
     })?;
 
+    reject_paused_turn(parsed.stop_reason.as_deref())?;
     let (text, citations) = text_and_citations(parsed.content);
 
     let input_tokens = parsed.usage.input_tokens;
@@ -289,6 +306,17 @@ mod tests {
         let (text, cits) = text_and_citations(blocks);
         assert_eq!(text, "ok");
         assert!(cits.is_empty());
+    }
+
+    #[test]
+    fn paused_turn_is_an_error_not_a_partial_answer() {
+        let parsed: AnthropicResponse = serde_json::from_str(
+            r#"{"id":"m","content":[],"usage":{"input_tokens":1,"output_tokens":1},"stop_reason":"pause_turn"}"#,
+        )
+        .unwrap();
+        assert!(reject_paused_turn(parsed.stop_reason.as_deref()).is_err());
+        assert!(reject_paused_turn(Some("end_turn")).is_ok());
+        assert!(reject_paused_turn(None).is_ok());
     }
 
     #[test]
