@@ -114,10 +114,9 @@ fn in_scope_screenshot(reference: &str) -> Option<String> {
     let tail = &reference[reference.find("assets/")?..];
     let (canon, name) = if let Some(rest) = tail.strip_prefix("assets/axis/") {
         (format!("docs/src/assets/axis/{rest}"), rest)
-    } else if let Some(rest) = tail.strip_prefix("assets/screens/") {
-        (format!("crates/vox-gui/assets/screens/{rest}"), rest)
     } else {
-        return None;
+        let rest = tail.strip_prefix("assets/screens/")?;
+        (format!("crates/vox-gui/assets/screens/{rest}"), rest)
     };
     let is_diagram =
         !name.starts_with("hd/") && DIAGRAM_NAME_MARKERS.iter().any(|m| name.contains(m));
