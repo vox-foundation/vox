@@ -1,5 +1,33 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
+  "capture": {
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "dpr": 2
+  },
+  "shots": [
+    {
+      "id": "hero",
+      "view": "harness",
+      "state": "hero",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "crop": {
+        "x": 232,
+        "y": 52,
+        "width": 752,
+        "height": 250
+      },
+      "outputs": [
+        752,
+        1504
+      ]
+    }
+  ],
   "generated_by": "docs-astro/scripts/encode-axis-tour.mjs",
   "captured_at": "2026-12-17T03:40:14.876Z",
   "surface_registry_total": 33,
@@ -273,6 +301,30 @@
       "width": 2560,
       "height": 1600,
       "blake3": "d2a9e559defdf6ac6a35444bf1d764a74fda042d7b1318f9c8a31048649ef6ca"
+    },
+    "docs/src/assets/axis/hd/hero-dark-1504.webp": {
+      "bytes": 41850,
+      "width": 1504,
+      "height": 500,
+      "blake3": "550933c5d406c62b258d03905bea521db0a5356eae2f6829a51a7cf540df9bb9"
+    },
+    "docs/src/assets/axis/hd/hero-dark-752.webp": {
+      "bytes": 18860,
+      "width": 752,
+      "height": 250,
+      "blake3": "8d75d074cc517c4d434d3231b9a06051a6dc45d4a1a47234f61ce3a601c82210"
+    },
+    "docs/src/assets/axis/hd/hero-light-1504.webp": {
+      "bytes": 51994,
+      "width": 1504,
+      "height": 500,
+      "blake3": "2bd610bd9d9c1f9a1307af46a070467ac2587bf004b16915241d34711798b4b7"
+    },
+    "docs/src/assets/axis/hd/hero-light-752.webp": {
+      "bytes": 20680,
+      "width": 752,
+      "height": 250,
+      "blake3": "2793c1084d2e67c81ab22d2ee159a623668b3366dbe3f0ea6777f60d0a25250e"
     },
     "docs/src/assets/axis/hd/memory-dark-1280.webp": {
       "bytes": 66764,

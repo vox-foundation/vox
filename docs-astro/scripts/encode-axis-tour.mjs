@@ -28,6 +28,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DOCS_ASTRO_ROOT = resolve(__dirname, '..');
 const REPO_ROOT = resolve(DOCS_ASTRO_ROOT, '..');
+const HD_REL = 'docs/src/assets/axis/hd';
+const MANIFEST_PATH = join(DOCS_ASTRO_ROOT, 'src', 'data', 'tour-manifest.v1.json');
 
 const requireFromDocsAstro = createRequire(join(DOCS_ASTRO_ROOT, 'package.json'));
 let cachedSharp = null;
@@ -121,18 +123,77 @@ const VUV_SELF_HOSTED_SURFACES = [
   'models',
 ];
 
-async function encodeWebpTarget(srcPngPath, dstWebpPath, width, height, quality) {
+/**
+ * Encode `srcPngPath` (optionally cropped, `crop` in master pixels) to a WebP of exactly
+ * `width` px. Never upscales: a (cropped) source narrower than `width` throws. Aspect is
+ * preserved (width-only resize). Returns the MEASURED `{ bytes, width, height }`.
+ */
+export async function encodeWebpTarget(srcPngPath, dstWebpPath, width, quality, crop = null) {
   const sharp = getSharp();
-  const buf = await sharp(srcPngPath)
-    .resize(width, height, { fit: 'fill', kernel: 'lanczos3' })
+  const meta = await sharp(srcPngPath).metadata();
+  const srcWidth = crop ? crop.width : meta.width;
+  if (!srcWidth || srcWidth < width) {
+    throw new Error(
+      `refusing to upscale ${srcPngPath}: ${crop ? 'cropped ' : ''}source is ${srcWidth}px wide, target ${width}px`,
+    );
+  }
+  let img = sharp(srcPngPath);
+  if (crop) {
+    img = img.extract({ left: crop.x, top: crop.y, width: crop.width, height: crop.height });
+  }
+  const { data, info } = await img
+    .resize({ width, withoutEnlargement: true, kernel: 'lanczos3' })
     .webp({ quality, effort: 6, smartSubsample: true })
-    .toBuffer();
-  writeFileSync(dstWebpPath, buf);
-  return {
-    bytes: buf.length,
-    width,
-    height,
-  };
+    .toBuffer({ resolveWithObject: true });
+  writeFileSync(dstWebpPath, data);
+  return { bytes: data.length, width: info.width, height: info.height };
+}
+
+const SHOT_ID_RE = /^[a-z0-9-]+$/;
+const SHOT_THEMES = ['light', 'dark', 'travertine', 'high-contrast'];
+
+/**
+ * Encode one `shots[]` entry of the manifest from its full-frame master PNGs
+ * (`{capturesDir}/{id}-{theme}.png`, exactly viewport x dpr). `crop` is in CSS px and is
+ * scaled by `capture.dpr`. Returns rel-path -> measured record.
+ */
+export async function encodeShot(shot, capture, capturesDir, outDir = join(REPO_ROOT, HD_REL)) {
+  if (!SHOT_ID_RE.test(shot?.id ?? '')) {
+    throw new Error(`shot id ${JSON.stringify(shot?.id)} must match ${SHOT_ID_RE}`);
+  }
+  for (const theme of shot.themes) {
+    if (!SHOT_THEMES.includes(theme)) {
+      throw new Error(`shot ${shot.id}: theme ${JSON.stringify(theme)} not in ${SHOT_THEMES}`);
+    }
+  }
+  const { viewport, dpr } = capture;
+  const wantW = viewport.width * dpr;
+  const wantH = viewport.height * dpr;
+  const crop = shot.crop
+    ? {
+        x: shot.crop.x * dpr,
+        y: shot.crop.y * dpr,
+        width: shot.crop.width * dpr,
+        height: shot.crop.height * dpr,
+      }
+    : null;
+  const records = {};
+  mkdirSync(outDir, { recursive: true });
+  for (const theme of shot.themes) {
+    const master = join(capturesDir, `${shot.id}-${theme}.png`);
+    const meta = await getSharp()(master).metadata();
+    if (meta.width !== wantW || meta.height !== wantH) {
+      throw new Error(
+        `master ${master} is ${meta.width}x${meta.height}, not ${viewport.width}x${viewport.height}@${dpr}`,
+      );
+    }
+    for (const width of shot.outputs) {
+      const name = `${shot.id}-${theme}-${width}.webp`;
+      const info = await encodeWebpTarget(master, join(outDir, name), width, width >= 1500 ? 82 : 80, crop);
+      records[`${HD_REL}/${name}`] = info;
+    }
+  }
+  return records;
 }
 
 async function encodeAnimatedHeroTour(capturesDir, outWebpPaths) {
@@ -148,11 +209,18 @@ async function encodeAnimatedHeroTour(capturesDir, outWebpPaths) {
     if (!existsSync(pngPath)) {
       throw new Error(`Missing animated hero stop capture: ${pngPath}`);
     }
-    const raw = await sharp(pngPath)
-      .resize(width, pageHeight, { fit: 'fill', kernel: 'lanczos3' })
+    const srcMeta = await sharp(pngPath).metadata();
+    if (!srcMeta.width || srcMeta.width < width) {
+      throw new Error(`refusing to upscale ${pngPath}: ${srcMeta.width}px wide, frame ${width}px`);
+    }
+    const { data: raw, info } = await sharp(pngPath)
+      .resize({ width, withoutEnlargement: true, kernel: 'lanczos3' })
       .ensureAlpha()
       .raw()
-      .toBuffer();
+      .toBuffer({ resolveWithObject: true });
+    if (info.height !== pageHeight) {
+      throw new Error(`${pngPath}: frame resized to ${info.width}x${info.height}, expected ${width}x${pageHeight} (master aspect drift)`);
+    }
     frameRgbas.push(raw);
   }
 
@@ -196,14 +264,48 @@ async function encodeAnimatedHeroTour(capturesDir, outWebpPaths) {
     writeFileSync(dst, chosenBuf);
   }
 
+  const outMeta = await sharp(chosenBuf).metadata();
   return {
     bytes: chosenBuf.length,
-    width,
-    height: pageHeight,
+    width: outMeta.width,
+    height: outMeta.pageHeight ?? outMeta.height,
     frames: HERO_ANIMATED_STOPS.length,
     delay_ms: 6800,
     quality: chosenQuality,
   };
+}
+
+function readManifest() {
+  return JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'));
+}
+
+/** BLAKE3 + header-measured dimensions live in Rust (`vox ci gui-tour-parity`). */
+function stampFingerprint() {
+  const stampRes = spawnSync(resolveVoxBinary(), ['ci', 'gui-tour-parity', '--write-fingerprint'], {
+    cwd: REPO_ROOT,
+    shell: false,
+    stdio: 'inherit',
+  });
+  if (stampRes.status !== 0) {
+    throw new Error(
+      `vox ci gui-tour-parity --write-fingerprint failed (status=${stampRes.status ?? 'spawn-error'})`,
+    );
+  }
+}
+
+/** `--only hero[,other]`: re-encode just those shots, merge into the manifest, restamp. */
+async function encodeOnly(ids, capturesDir) {
+  const manifest = readManifest();
+  const byId = new Map((manifest.shots ?? []).map((s) => [s.id, s]));
+  manifest.assets ??= {};
+  for (const id of ids) {
+    const shot = byId.get(id);
+    if (!shot) throw new Error(`--only ${id}: no such shot in shots[] (have: ${[...byId.keys()]})`);
+    Object.assign(manifest.assets, await encodeShot(shot, manifest.capture, capturesDir));
+  }
+  writeFileSync(MANIFEST_PATH, `${JSON.stringify(manifest, null, 2)}\n`);
+  stampFingerprint();
+  console.log(`[encode-axis-tour] --only ${ids.join(',')}: encoded and restamped`);
 }
 
 async function main() {
@@ -214,8 +316,15 @@ async function main() {
 
   if (!existsSync(capturesDir)) {
     throw new Error(
-      `Missing Playwright tour captures directory: ${capturesDir}\nRun frontpage-tour-capture.spec.ts with VOX_TOUR_CAPTURE=1 VOX_TOUR_DSF=2 first.`,
+      `Missing Playwright tour captures directory: ${capturesDir}\nRun frontpage-tour-capture.spec.ts with VOX_TOUR_CAPTURE=1 first.`,
     );
+  }
+
+  const onlyIdx = process.argv.indexOf('--only');
+  if (onlyIdx !== -1) {
+    const ids = (process.argv[onlyIdx + 1] ?? '').split(',').filter(Boolean);
+    if (ids.length === 0) throw new Error('--only needs a shot id list, e.g. --only hero');
+    return encodeOnly(ids, capturesDir);
   }
 
   const axisDir = join(REPO_ROOT, 'docs', 'src', 'assets', 'axis');
@@ -232,28 +341,25 @@ async function main() {
       if (!existsSync(srcPng)) {
         throw new Error(`Missing required master PNG capture: ${srcPng}`);
       }
-      const meta = await sharp(srcPng).metadata();
-      if (!meta.width || !meta.height || meta.width < 1440 || meta.height < 900) {
-        throw new Error(
-          `Master PNG ${srcPng} has unexpected dimensions ${meta.width}x${meta.height} (expected >= 1440x900, 2880x1800 @ DSF=2)`,
-        );
+      // Each target is checked against the master's own width inside encodeWebpTarget
+      // (a 1x master can no longer be stretched to 2560).
+      for (const [w, q] of [
+        [1280, 80],
+        [2560, 82],
+      ]) {
+        const rel = `${HD_REL}/${slug}-${theme}-${w}.webp`;
+        assetsByRel.set(rel, await encodeWebpTarget(srcPng, join(REPO_ROOT, rel), w, q));
       }
+    }
+  }
 
-      const rel1280 = `docs/src/assets/axis/hd/${slug}-${theme}-1280.webp`;
-      const info1280 = await encodeWebpTarget(srcPng, join(REPO_ROOT, rel1280), 1280, 800, 80);
-      assetsByRel.set(rel1280, {
-        bytes: info1280.bytes,
-        width: 1280,
-        height: 800,
-      });
-
-      const rel2560 = `docs/src/assets/axis/hd/${slug}-${theme}-2560.webp`;
-      const info2560 = await encodeWebpTarget(srcPng, join(REPO_ROOT, rel2560), 2560, 1600, 82);
-      assetsByRel.set(rel2560, {
-        bytes: info2560.bytes,
-        width: 2560,
-        height: 1600,
-      });
+  // 1b. Manifest-declared shots (`shots[]`, schema_version 2): the single-source path.
+  const existingManifest = readManifest();
+  for (const shot of existingManifest.shots ?? []) {
+    for (const [rel, rec] of Object.entries(
+      await encodeShot(shot, existingManifest.capture, capturesDir),
+    )) {
+      assetsByRel.set(rel, rec);
     }
   }
 
@@ -265,20 +371,19 @@ async function main() {
       throw new Error(`Missing required source PNG ${srcPng} for tutorial WebP ${outName}`);
     }
     const relOut = `docs/src/assets/axis/${outName}`;
-    const info = await encodeWebpTarget(srcPng, join(REPO_ROOT, relOut), 1280, 800, 80);
-    assetsByRel.set(relOut, {
-      bytes: info.bytes,
-      width: 1280,
-      height: 800,
-    });
+    assetsByRel.set(relOut, await encodeWebpTarget(srcPng, join(REPO_ROOT, relOut), 1280, 80));
   }
 
   // 3. Refresh `crates/vox-gui/assets/screens/gsd.png` (`1440x900`)
   const gsdSrcPng = join(capturesDir, 'gsd-light.png');
   const gsdScreenDst = join(REPO_ROOT, 'crates', 'vox-gui', 'assets', 'screens', 'gsd.png');
   mkdirSync(dirname(gsdScreenDst), { recursive: true });
+  const gsdMeta = await sharp(gsdSrcPng).metadata();
+  if (!gsdMeta.width || gsdMeta.width < 1440) {
+    throw new Error(`refusing to upscale ${gsdSrcPng}: ${gsdMeta.width}px wide, target 1440px`);
+  }
   await sharp(gsdSrcPng)
-    .resize(1440, 900, { fit: 'fill', kernel: 'lanczos3' })
+    .resize({ width: 1440, withoutEnlargement: true, kernel: 'lanczos3' })
     .png({ compressionLevel: 9 })
     .toFile(gsdScreenDst);
 
@@ -347,8 +452,9 @@ async function main() {
     }
   }
 
+  // Read-merge-write: authored keys (`schema_version`, `capture`, `shots`) survive.
   const tourManifest = {
-    schema_version: 1,
+    ...existingManifest,
     generated_by: 'docs-astro/scripts/encode-axis-tour.mjs',
     captured_at: capturedAt,
     surface_registry_total: surfaceRegistryTotal,
@@ -367,24 +473,14 @@ async function main() {
     assets: sortedAssets,
   };
 
-  const manifestDst = join(DOCS_ASTRO_ROOT, 'src', 'data', 'tour-manifest.v1.json');
+  const manifestDst = MANIFEST_PATH;
   const cvBeforeAfterDst = join(DOCS_ASTRO_ROOT, 'src', 'data', 'cv-before-after.v1.json');
   mkdirSync(dirname(manifestDst), { recursive: true });
 
   writeFileSync(manifestDst, `${JSON.stringify(tourManifest, null, 2)}\n`);
   copyFileSync(cvMeasuredPath, cvBeforeAfterDst);
 
-  const voxBin = resolveVoxBinary();
-  const stampRes = spawnSync(voxBin, ['ci', 'gui-tour-parity', '--write-fingerprint'], {
-    cwd: REPO_ROOT,
-    shell: false,
-    stdio: 'inherit',
-  });
-  if (stampRes.status !== 0) {
-    throw new Error(
-      `vox ci gui-tour-parity --write-fingerprint failed (status=${stampRes.status ?? 'spawn-error'})`,
-    );
-  }
+  stampFingerprint();
 
   console.log(
     [

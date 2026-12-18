@@ -3,13 +3,14 @@
  * & In-App Pass-1/Pass-2 CV Flywheel Capture Suite (`CAPTURE-01`, `CAPTURE-02`).
  *
  * Run:
- *   env VOX_TOUR_CAPTURE=1 VOX_TOUR_DSF=2 pnpm --dir crates/vox-gui/ui exec playwright test e2e/review/frontpage-tour-capture.spec.ts --project=chromium
+ *   env VOX_TOUR_CAPTURE=1 pnpm --dir crates/vox-gui/ui exec playwright test e2e/review/frontpage-tour-capture.spec.ts --project=chromium
  */
 
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { addRichMockInitScript } from '../lib/tauriMockRich';
 import { auditDomQualityInPage, auditIconsInPage, auditOverflowInPage, type DomQualityReport } from './audits';
 import {
@@ -19,7 +20,28 @@ import {
 } from '../../src/lib/cvFlywheel';
 
 const RUN_TOUR = process.env.VOX_TOUR_CAPTURE === '1';
-const TOUR_DSF = Number(process.env.VOX_TOUR_DSF ?? '2');
+
+/** Screenshot SSOT (phase 646): viewport, dpr and the shot list come from the manifest. */
+interface ManifestShot {
+  id: string;
+  view: string;
+  state: string;
+  themes: Array<'light' | 'dark' | 'travertine' | 'high-contrast'>;
+}
+const MANIFEST_PATH = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../../../docs-astro/src/data/tour-manifest.v1.json',
+);
+const MANIFEST = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as {
+  capture: { viewport: { width: number; height: number }; dpr: number };
+  shots: ManifestShot[];
+};
+const GUI_THEME = {
+  light: 'arcane',
+  dark: 'slate',
+  travertine: 'travertine',
+  'high-contrast': 'high-contrast',
+} as const;
 const OUT_DIR =
   process.env.VOX_TOUR_OUT_DIR ?? join(process.cwd(), 'test-results', 'tour-captures');
 
@@ -1076,9 +1098,21 @@ const PASS1_HARNESS_HEALTH_SEED_CSS = `
   }
 `;
 
+/** Navigate to the harness view and wait until the AQVAEDUCTUS cascade has rendered. */
+async function prepareHarness(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.location.hash = '#view=harness';
+  });
+  await page.waitForSelector('[data-testid="harness-agent-braid"]', { timeout: 12_000 });
+}
+
+const SHOT_PREPARE: Record<string, (page: Page) => Promise<void>> = {
+  harness: prepareHarness,
+};
+
 test.use({
-  viewport: { width: 1440, height: 900 },
-  deviceScaleFactor: TOUR_DSF,
+  viewport: MANIFEST.capture.viewport,
+  deviceScaleFactor: MANIFEST.capture.dpr,
   launchOptions: {
     args: ['--disable-partial-raster', '--force-color-profile=srgb'],
   },
@@ -1092,7 +1126,7 @@ test.describe('Phase 641 — 2880x1800 Live Vox Axis Auto-Tour & Authentic Pass-
   }) => {
     test.setTimeout(900_000);
     mkdirSync(OUT_DIR, { recursive: true });
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.setViewportSize(MANIFEST.capture.viewport);
     await addRichMockInitScript(page, 'gamify');
     await page.addInitScript(`(${installTourMockOverrides.toString()})();`);
 
@@ -1152,10 +1186,7 @@ test.describe('Phase 641 — 2880x1800 Live Vox Axis Auto-Tour & Authentic Pass-
     await captureDualThemeSlug(page, 'chat-multidock', 'chat', results);
 
     // 4. harness (AQVAEDUCTUS 4-sluice verification cascade)
-    await page.evaluate(() => {
-      window.location.hash = '#view=harness';
-    });
-    await page.waitForSelector('[data-testid="harness-agent-braid"]', { timeout: 12_000 });
+    await prepareHarness(page);
     await captureDualThemeSlug(page, 'harness', 'harness', results);
 
     // 5. research (Socrates NLI claim cards)
@@ -1459,6 +1490,30 @@ test.describe('Phase 641 — 2880x1800 Live Vox Axis Auto-Tour & Authentic Pass-
       ).toBe(0);
       expect(rec.outerOverflowPx, `${id} outerOverflowPx`).toBe(0);
       expect(rec.skeletonCount, `${id} skeletonCount`).toBe(0);
+    }
+  });
+
+  // Manifest-driven shots (phase 646). Masters land at `{OUT_DIR}/{id}-{theme}.png`;
+  // `encode-axis-tour.mjs --only <id>` crops and encodes them.
+  test('captures the manifest hero shot', async ({ page }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT_DIR, { recursive: true });
+    const shot = MANIFEST.shots.find((s) => s.id === 'hero');
+    expect(shot, 'tour-manifest.v1.json shots[] must declare `hero`').toBeTruthy();
+    const prepare = SHOT_PREPARE[shot!.view];
+    expect(prepare, `no capture preparation for view ${shot!.view}`).toBeTruthy();
+
+    await addRichMockInitScript(page, 'gamify');
+    await page.addInitScript(`(${installTourMockOverrides.toString()})();`);
+    await page.goto('/#view=gamify');
+    await page.waitForSelector('nav', { timeout: 20_000 });
+    await settleThemeAndCanvasPlates(page, 'arcane');
+    await prepare!(page);
+
+    for (const theme of shot!.themes) {
+      const rec = await auditCapture(page, `${shot!.id}-${theme}`, shot!.view, GUI_THEME[theme]);
+      expect(rec.axeViolations, `${shot!.id}-${theme} axeViolations`).toBe(0);
+      expect(rec.outerOverflowPx, `${shot!.id}-${theme} outerOverflowPx`).toBe(0);
     }
   });
 });

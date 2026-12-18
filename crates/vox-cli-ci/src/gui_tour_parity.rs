@@ -14,6 +14,8 @@ use regex::Regex;
 use serde_json::{Map, Value, json};
 use walkdir::WalkDir;
 
+use crate::image_dims::image_dimensions;
+
 /// Maximum byte budget for `docs/src/assets/axis/axis_hero_tour.webp` (`480 KiB`).
 pub const MAX_AXIS_HERO_TOUR_BYTES: u64 = 491_520;
 
@@ -42,6 +44,7 @@ const TOUR_MANIFEST_REL: &str = "docs-astro/src/data/tour-manifest.v1.json";
 const CV_BEFORE_AFTER_REL: &str = "docs-astro/src/data/cv-before-after.v1.json";
 const CAROUSELS_TS_REL: &str = "docs-astro/src/data/carousels.ts";
 const HERO_TOUR_WEBP_REL: &str = "docs/src/assets/axis/axis_hero_tour.webp";
+const HD_DIR_REL: &str = "docs/src/assets/axis/hd";
 
 /// One deterministic entry in the GUI source Merkle manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -208,6 +211,111 @@ fn parse_string_list(val: Option<&Value>, field_name: &str, required: bool) -> R
     Ok(out)
 }
 
+const SHOT_THEMES: &[&str] = &["light", "dark", "travertine", "high-contrast"];
+
+/// One authored `shots[]` entry of `tour-manifest.v1.json` (schema_version 2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Shot {
+    id: String,
+    themes: Vec<String>,
+    outputs: Vec<u32>,
+}
+
+impl Shot {
+    fn output_rel_paths(&self) -> Vec<(String, u32)> {
+        let mut out = Vec::new();
+        for theme in &self.themes {
+            for w in &self.outputs {
+                out.push((
+                    format!("docs/src/assets/axis/hd/{}-{theme}-{w}.webp", self.id),
+                    *w,
+                ));
+            }
+        }
+        out
+    }
+}
+
+fn u64_field(v: &Value, key: &str) -> Option<u64> {
+    v.get(key).and_then(Value::as_u64)
+}
+
+/// Parse and validate the optional `capture` + `shots[]` sections.
+fn parse_shots(obj: &Map<String, Value>) -> Result<Vec<Shot>> {
+    let Some(shots_val) = obj.get("shots") else {
+        return Ok(Vec::new());
+    };
+    let arr = shots_val
+        .as_array()
+        .ok_or_else(|| anyhow!("`shots` in {TOUR_MANIFEST_REL} must be a JSON array"))?;
+    let vp = obj
+        .get("capture")
+        .and_then(|c| c.get("viewport"))
+        .ok_or_else(|| anyhow!("`shots` requires `capture.viewport` in {TOUR_MANIFEST_REL}"))?;
+    let (vw, vh) = (
+        u64_field(vp, "width").unwrap_or(0),
+        u64_field(vp, "height").unwrap_or(0),
+    );
+    if vw == 0 || vh == 0 {
+        bail!("`capture.viewport` in {TOUR_MANIFEST_REL} needs positive width and height");
+    }
+    let mut shots = Vec::with_capacity(arr.len());
+    for (idx, item) in arr.iter().enumerate() {
+        let id = item
+            .get("id")
+            .and_then(Value::as_str)
+            .filter(|s| is_valid_slide_slug(s))
+            .ok_or_else(|| anyhow!("`shots[{idx}].id` must match `^[a-z0-9-]+$`"))?
+            .to_string();
+        let themes: Vec<String> = item
+            .get("themes")
+            .and_then(Value::as_array)
+            .filter(|a| !a.is_empty())
+            .ok_or_else(|| anyhow!("`shots[{idx}].themes` must be a non-empty array"))?
+            .iter()
+            .map(|t| {
+                t.as_str()
+                    .filter(|t| SHOT_THEMES.contains(t))
+                    .map(str::to_string)
+                    .ok_or_else(|| {
+                        anyhow!("`shots[{idx}].themes` entry must be one of {SHOT_THEMES:?}")
+                    })
+            })
+            .collect::<Result<_>>()?;
+        let outputs: Vec<u32> = item
+            .get("outputs")
+            .and_then(Value::as_array)
+            .filter(|a| !a.is_empty())
+            .ok_or_else(|| anyhow!("`shots[{idx}].outputs` must be a non-empty array"))?
+            .iter()
+            .map(|w| {
+                w.as_u64()
+                    .and_then(|w| u32::try_from(w).ok())
+                    .filter(|w| *w > 0)
+                    .ok_or_else(|| {
+                        anyhow!("`shots[{idx}].outputs` widths must be positive integers")
+                    })
+            })
+            .collect::<Result<_>>()?;
+        if let Some(crop) = item.get("crop").filter(|c| !c.is_null()) {
+            let f = |k| u64_field(crop, k);
+            match (f("x"), f("y"), f("width"), f("height")) {
+                (Some(x), Some(y), Some(w), Some(h))
+                    if w > 0 && h > 0 && x + w <= vw && y + h <= vh => {}
+                _ => {
+                    bail!("`shots[{idx}].crop` must be positive and inside the {vw}x{vh} viewport")
+                }
+            }
+        }
+        shots.push(Shot {
+            id,
+            themes,
+            outputs,
+        });
+    }
+    Ok(shots)
+}
+
 const TUTORIAL_WEBP_REL_PATHS: &[&str] = &[
     "docs/src/assets/axis/urbs-civilization.webp",
     "docs/src/assets/axis/urbs-imperium-inspector.webp",
@@ -280,6 +388,9 @@ pub fn write_fingerprint_in(root: &Path) -> Result<String> {
         }
     }
     required_assets.push(HERO_TOUR_WEBP_REL.to_string());
+    for shot in parse_shots(obj)? {
+        required_assets.extend(shot.output_rel_paths().into_iter().map(|(p, _)| p));
+    }
 
     let mut existing_assets: Map<String, Value> = obj
         .remove("assets")
@@ -329,8 +440,13 @@ pub fn write_fingerprint_in(root: &Path) -> Result<String> {
             Some(Value::Object(m)) => m,
             _ => Map::new(),
         };
+        // Dimensions are measured from the image header, never taken from the encoder.
+        let (width, height) = image_dimensions(&bytes)
+            .with_context(|| format!("measure image header of {rel_path}"))?;
         meta.insert("blake3".to_string(), Value::String(digest));
         meta.insert("bytes".to_string(), json!(len));
+        meta.insert("width".to_string(), json!(width));
+        meta.insert("height".to_string(), json!(height));
         sorted_assets.insert(rel_path.clone(), Value::Object(meta));
     }
 
@@ -493,6 +609,67 @@ fn validate_asset_against_manifest(
             ));
         }
     }
+    match image_dimensions(actual_bytes) {
+        Ok((w, h)) => {
+            let (mw, mh) = (
+                u64_field(entry_val, "width"),
+                u64_field(entry_val, "height"),
+            );
+            if mw != Some(u64::from(w)) || mh != Some(u64::from(h)) {
+                violations.push(format!(
+                    "asset dimension drift for `{rel_path}`: manifest={mw:?}x{mh:?}, header={w}x{h}"
+                ));
+            }
+        }
+        Err(e) => violations.push(format!("unreadable image header in `{rel_path}`: {e}")),
+    }
+}
+
+/// Every declared shot output exists at exactly its declared width, and no
+/// `hd/*-<N>.webp` file is narrower than the width its name promises.
+fn check_shot_resolution(
+    root: &Path,
+    shots: &[Shot],
+    assets_map: Option<&Map<String, Value>>,
+    violations: &mut Vec<String>,
+) {
+    for shot in shots {
+        for (rel, want_w) in shot.output_rel_paths() {
+            match fs::read(root.join(&rel)) {
+                Ok(bytes) if !bytes.is_empty() => {
+                    validate_asset_against_manifest(&rel, &bytes, assets_map, violations);
+                    if let Ok((w, _)) = image_dimensions(&bytes)
+                        && w != want_w
+                    {
+                        violations.push(format!(
+                            "shot `{}` output `{rel}` is {w}px wide, declared {want_w}px",
+                            shot.id
+                        ));
+                    }
+                }
+                Ok(_) => violations.push(format!("empty 0-byte shot output: {rel}")),
+                Err(_) => violations.push(format!("missing shot output: {rel}")),
+            }
+        }
+    }
+    for entry in WalkDir::new(root.join(HD_DIR_REL)).into_iter().flatten() {
+        let name = entry.file_name().to_string_lossy();
+        let Some(n) = name
+            .strip_suffix(".webp")
+            .and_then(|stem| stem.rsplit('-').next())
+            .and_then(|n| n.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        if let Ok(bytes) = fs::read(entry.path())
+            && let Ok((w, _)) = image_dimensions(&bytes)
+            && w < n
+        {
+            violations.push(format!(
+                "`{name}` is {w}px wide but its name promises {n}px (upscaled or truncated)"
+            ));
+        }
+    }
 }
 
 /// Validate `tour-manifest.v1.json`, `cv-before-after.v1.json`, `carousels.ts`,
@@ -595,6 +772,10 @@ pub fn check_in(root: &Path) -> Result<()> {
             }
         }
     }
+
+    // 4a. New-schema shots: declared outputs exist at their declared widths; no `-N` file below N px
+    let shots = parse_shots(obj)?;
+    check_shot_resolution(root, &shots, assets_map, &mut violations);
 
     // 4b. Verify all tutorial WebPs present in `assets` (or on disk in real repo checkouts)
     for tut_rel in TUTORIAL_WEBP_REL_PATHS {
@@ -757,6 +938,7 @@ pub fn check_in(root: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::image_dims::fake_webp;
     use tempfile::TempDir;
 
     fn write_file_p(root: &Path, rel: &str, bytes: &[u8]) {
@@ -821,17 +1003,32 @@ mod tests {
             for theme in ["light", "dark"] {
                 for w in [1280, 2560] {
                     let rel = format!("docs/src/assets/axis/hd/{slug}-{theme}-{w}.webp");
-                    let payload = format!("RIFF-WEBP-{slug}-{theme}-{w}");
-                    write_file_p(root, &rel, payload.as_bytes());
+                    let tag = format!("RIFF-WEBP-{slug}-{theme}-{w}");
+                    write_file_p(root, &rel, &fake_webp(w, w / 8 * 5, &tag));
                 }
             }
         }
-        write_file_p(root, HERO_TOUR_WEBP_REL, &vec![b'W'; 120_000]);
+        let mut tour = fake_webp(1280, 800, "tour");
+        tour.resize(120_000, b'W');
+        write_file_p(root, HERO_TOUR_WEBP_REL, &tour);
+        for theme in ["light", "dark"] {
+            for w in [752u32, 1504] {
+                let rel = format!("docs/src/assets/axis/hd/hero-{theme}-{w}.webp");
+                write_file_p(root, &rel, &fake_webp(w, w / 3, &rel));
+            }
+        }
 
         let manifest = json!({
-            "schema_version": 1,
+            "schema_version": 2,
             "captured_at": "2026-12-09T12:00:00Z",
             "surface_registry_total": 33,
+            "capture": { "viewport": { "width": 1440, "height": 900 }, "dpr": 2 },
+            "shots": [{
+                "id": "hero", "view": "harness", "state": "hero",
+                "themes": ["light", "dark"],
+                "crop": { "x": 0, "y": 0, "width": 752, "height": 250 },
+                "outputs": [752, 1504]
+            }],
             "tour_slides": tour_slides,
             "extra_slides": extra_slides,
         });
@@ -984,11 +1181,11 @@ export const subsystems = [
     fn oversized_axis_hero_tour_webp_fails_closed() {
         let tmp = seed_valid_workspace();
         let root = tmp.path();
-        write_file_p(
-            root,
-            HERO_TOUR_WEBP_REL,
-            &vec![b'X'; (MAX_AXIS_HERO_TOUR_BYTES as usize) + 1],
-        );
+        write_file_p(root, HERO_TOUR_WEBP_REL, &{
+            let mut b = fake_webp(1280, 800, "big");
+            b.resize((MAX_AXIS_HERO_TOUR_BYTES as usize) + 1, b'X');
+            b
+        });
         // Re-fingerprint so only the size budget check trips
         write_fingerprint_in(root).unwrap();
         let err = check_in(root)
@@ -1048,6 +1245,88 @@ export const subsystems = [
             .to_string();
         assert!(err.contains("captured_at"), "got: {err}");
         assert!(err.contains("unlisted-slide"), "got: {err}");
+    }
+
+    const HERO_L_1504: &str = "docs/src/assets/axis/hd/hero-light-1504.webp";
+
+    fn edit_manifest(root: &Path, f: impl FnOnce(&mut Value)) {
+        let p = root.join(TOUR_MANIFEST_REL);
+        let mut doc: Value = serde_json::from_str(&fs::read_to_string(&p).unwrap()).unwrap();
+        f(&mut doc);
+        fs::write(&p, serde_json::to_string_pretty(&doc).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn seeded_hero_shot_is_measured_and_passes() {
+        let tmp = seed_valid_workspace();
+        let doc: Value =
+            serde_json::from_str(&fs::read_to_string(tmp.path().join(TOUR_MANIFEST_REL)).unwrap())
+                .unwrap();
+        assert_eq!(doc["assets"][HERO_L_1504]["width"], 1504);
+        assert_eq!(doc["assets"][HERO_L_1504]["height"], 501);
+        check_in(tmp.path()).expect("seeded hero must pass");
+    }
+
+    #[test]
+    fn file_narrower_than_its_width_suffix_fails() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        let rel = "docs/src/assets/axis/hd/urbs-civilization-dark-2560.webp";
+        write_file_p(root, rel, &fake_webp(1280, 800, "upscaled-source"));
+        write_fingerprint_in(root).unwrap(); // manifest now agrees with the header
+        let err = check_in(root)
+            .expect_err("1280px file named -2560 must fail")
+            .to_string();
+        assert!(err.contains("promises 2560px"), "got: {err}");
+    }
+
+    #[test]
+    fn manifest_width_disagreeing_with_header_fails() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        edit_manifest(root, |d| d["assets"][HERO_L_1504]["width"] = json!(999));
+        let err = check_in(root)
+            .expect_err("manifest/header width mismatch")
+            .to_string();
+        assert!(
+            err.contains(&format!("asset dimension drift for `{HERO_L_1504}`")),
+            "got: {err}"
+        );
+        assert_eq!(
+            err.matches("asset dimension drift").count(),
+            1,
+            "got: {err}"
+        );
+    }
+
+    #[test]
+    fn shot_output_narrower_than_declared_fails() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        write_file_p(root, HERO_L_1504, &fake_webp(1000, 333, "short"));
+        write_fingerprint_in(root).unwrap();
+        let err = check_in(root)
+            .expect_err("1000px hero declared 1504")
+            .to_string();
+        assert!(err.contains("declared 1504px"), "got: {err}");
+    }
+
+    #[test]
+    fn unsafe_shot_id_or_crop_outside_viewport_is_rejected() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        edit_manifest(root, |d| d["shots"][0]["id"] = json!("../evil"));
+        assert!(
+            check_in(root)
+                .unwrap_err()
+                .to_string()
+                .contains("shots[0].id")
+        );
+        edit_manifest(root, |d| {
+            d["shots"][0]["id"] = json!("hero");
+            d["shots"][0]["crop"]["width"] = json!(1441);
+        });
+        assert!(check_in(root).unwrap_err().to_string().contains("crop"));
     }
 
     #[test]
