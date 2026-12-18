@@ -22,7 +22,7 @@
     while `README.md` demonstrates execution and projection once in `## Code & Execution Lanes`.
 -->
 <div align="center">
-  <img src="docs/src/assets/axis/hd/hero-light-1504.webp" alt="Vox Axis verification cascade: throughput, BLAKE3 cache and thrift metrics, three model tiers, and the pipeline stage gates" width="752" />
+  <img src="docs/src/assets/axis/hd/hero-light-1760.webp" alt="Vox Axis harness view: throughput, BLAKE3 cache and thrift metrics, three model tiers, the pipeline stage gates and the Aquae Caput sluice cascade" width="880" />
 
   <p>
     <strong>A statically typed language, compile-time UI guarantee engine, and cryptographically audited agent toolchain</strong><br />
