@@ -91,7 +91,7 @@ mod variable;
 #[cfg(feature = "cudnn")]
 pub use cuda_backend::cudnn;
 
-pub use backprop::with_no_grad;
+pub use backprop::{is_no_grad_mode, with_no_grad};
 pub use cpu_backend::{CpuStorage, CpuStorageRef};
 #[cfg(feature = "ug")]
 pub use custom_op::UgIOp1;

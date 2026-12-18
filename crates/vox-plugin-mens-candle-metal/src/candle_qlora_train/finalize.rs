@@ -70,6 +70,7 @@ fn build_adapter_manifest_v3(
         adapter_provenance_from_config(config),
     )
     .with_rslora(config.use_rslora)
+    .with_dora_osft(config.use_dora, config.osft_unfreeze_rank_ratio)
 }
 
 /// Prefer a local snapshot directory for serve. HF ids like `Qwen/Qwen3-0.6B`
@@ -283,25 +284,17 @@ pub(super) fn finalize_training_run(
         }),
     )?;
 
-    let total_seen =
-        stats.skip_no_supervised_positions + stats.skip_short_seq + total_step_count as u64;
-    let no_supervised_skip_rate = if total_seen > 0 {
-        stats.skip_no_supervised_positions as f64 / total_seen as f64
-    } else {
-        0.0
-    };
-    std::fs::write(
-        out.join("training_skip_stats.json"),
-        serde_json::to_string_pretty(&serde_json::json!({
-            "schema": "vox_mens_training_skip_stats_v1",
-            "optimizer_steps_executed": optimizer_step_count,
-            "micro_steps_executed": total_step_count,
-            "skip_no_supervised_positions": stats.skip_no_supervised_positions,
-            "skip_short_seq": stats.skip_short_seq,
-            "skip_curriculum": stats.skip_curriculum,
-            "skip_token_id_oob": stats.skip_token_id_oob,
-            "no_supervised_skip_rate": no_supervised_skip_rate
-        }))?,
+    let no_supervised_skip_rate = crate::training_summary::write_training_skip_stats(
+        out,
+        crate::training_summary::SkipCounts {
+            optimizer_steps_executed: optimizer_step_count as usize,
+            micro_steps_executed: total_step_count as usize,
+            skip_no_supervised_positions: stats.skip_no_supervised_positions,
+            skip_short_seq: stats.skip_short_seq,
+            skip_curriculum: stats.skip_curriculum,
+            skip_token_id_oob: stats.skip_token_id_oob,
+            skipped_syntax_spans: stats.skip_syntax_spans,
+        },
     )?;
     manifest::finalize_candle_qlora_training_manifest(
         out,

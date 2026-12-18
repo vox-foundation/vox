@@ -17,6 +17,8 @@ pub mod services;
 /// dangerous-tool calls go through the same approval gate as GUI-invoked
 /// ones, with `task_id` threaded through as an explicit parameter.
 pub mod autonomous_tool_dispatch;
+/// Persisted cross-session compiler-repair circuit breakers (`feedback-loop-state.json`).
+pub mod breaker_state;
 /// `<TOOL_CALLS>` XML fallback for LLM providers without native function-call support.
 pub mod chat_fallback_tools;
 pub mod daemon_extra;
@@ -33,6 +35,10 @@ pub mod local_supervisor;
 pub mod params;
 pub mod pending_approvals;
 pub mod profiles;
+/// Deterministic compression of XML-fenced prose (never code), pluggable backend.
+pub mod prose_compress;
+/// CaMeL-style quarantined reader and taint flow control for untrusted tool output.
+pub mod quarantine;
 pub mod server_state;
 pub use server_state::McpToolContext;
 pub mod skill_promotion;
@@ -208,6 +214,8 @@ pub use mcp_context as context;
 pub mod mcp_client;
 pub use mcp_client as client;
 mod external_mcp;
+#[cfg(test)]
+mod redteam_corpus_tests;
 pub use external_mcp::{
     ExternalMcpServer, LazyMcpGroup, LazyMcpGroupRegistry, LazyMcpToolEntry,
     MAX_LAZY_MCP_WRAPPER_ROUNDS, connect_and_list_tools, sanitize_mcp_tool_search_env,
@@ -229,6 +237,7 @@ pub use tool_aliases::canonical_tool_name;
 pub mod mens;
 /// B4 — Schema-constrained decoding helpers (`GuidedDecodingSpec`, `attach_guided_decoding`).
 pub mod schema_guided;
+pub mod schema_shield;
 
 pub mod agy_doctor;
 pub mod agy_exec;

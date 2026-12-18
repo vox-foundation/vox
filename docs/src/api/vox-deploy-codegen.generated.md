@@ -73,8 +73,6 @@ graph {
     vox_cli -> vox_deploy_codegen
     node vox_codegen: "vox-codegen"
     vox_codegen -> vox_deploy_codegen
-    node vox_codegen_ts: "vox-codegen-ts"
-    vox_codegen_ts -> vox_deploy_codegen
     node vox_integration_tests: "vox-integration-tests"
     vox_integration_tests -> vox_deploy_codegen
 }
@@ -87,7 +85,6 @@ graph {
 | [`vox-audit`](./vox-audit.generated.md) | Direct workspace dependent |
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |
 | [`vox-codegen`](./vox-codegen.generated.md) | Direct workspace dependent |
-| [`vox-codegen-ts`](./vox-codegen-ts.generated.md) | Direct workspace dependent |
 | [`vox-integration-tests`](./vox-integration-tests.generated.md) | Direct workspace dependent |
 
 ### Deep Public Symbols (Source-Anchored)

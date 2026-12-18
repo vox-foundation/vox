@@ -60,7 +60,7 @@ All call-site counts, file paths, and API deltas below were verified against the
 ### typify 0.6.2 → 0.7
 - **Blast radius:** **1 file** — `vox-scientia-jsonschema-codegen/src/main.rs` (`TypeSpace::default()`, `add_root_schema`, `to_stream`), an offline `publish = false` codegen binary.
 - **What breaks:** no API break (0.7.0 is additive — string-pattern merges, newtype JsonSchema). But the additive codegen **may change the generated output** in `vox-research-events/src/schema_types.generated.rs`.
-- **Fix / verify:** bump pin; **rerun the generator** (`cargo run -p vox-scientia-jsonschema-codegen`) and commit the regenerated `@generated` file (never hand-edit); run `vox-research-events` tests. Agony is 2 only because of the regen-and-commit dance + a possible drift-guard flag until regenerated.
+- **Fix / verify:** bump pin; **rerun the generator** (`cargo run --manifest-path crates/vox-scientia-jsonschema-codegen/Cargo.toml`) and commit the regenerated `@generated` file (never hand-edit); run `vox-research-events` tests. Agony is 2 only because of the regen-and-commit dance + a possible drift-guard flag until regenerated.
 
 ---
 

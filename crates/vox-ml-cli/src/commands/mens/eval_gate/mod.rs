@@ -10,6 +10,9 @@ mod check_run;
 mod io;
 pub mod leakage;
 mod legacy;
+// Only the Hub publish arm (gpu / mens-hf-hub) calls the live-endpoint gate.
+#[cfg_attr(not(any(feature = "gpu", feature = "mens-hf-hub")), allow(dead_code))]
+pub mod live_promotion;
 pub mod planning_eval;
 pub mod policy;
 mod run_gate;
@@ -20,6 +23,7 @@ pub use baseline::{
     BaselineEntry, BaselineReport, beat_base, capture_baseline, load_baseline, save_baseline,
     wilson_ci,
 };
+pub(crate) use check_run::relative_gate_verdict;
 pub use check_run::{GateResult, check_run};
 pub use leakage::{
     BenchTask, SplitManifest, TEXT_LEAK_THRESHOLD, TEXT_NGRAM_SIZE, assert_no_leakage,

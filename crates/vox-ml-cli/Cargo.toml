@@ -56,6 +56,8 @@ vox-mesh-transport = { workspace = true, optional = true }
 iroh = { workspace = true, optional = true }
 iroh-tickets = { workspace = true, optional = true }
 vox-compiler = { workspace = true }
+# `build-spoke-dataset` runs the VUV v2 WebIR static passes (`CORP-03`).
+vox-codegen = { workspace = true }
 vox-db = { workspace = true }
 vox-orchestrator = { workspace = true, optional = true }
 vox-foundation = { workspace = true }

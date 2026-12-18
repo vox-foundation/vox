@@ -41,4 +41,12 @@ pub struct TrainRunOpts {
     pub kl_beta: Option<f64>,
     /// `--dpo-beta`: reference-anchored DPO/RPO margin scale replacing ORPO log-odds (requires `--orpo-lambda > 0`).
     pub dpo_beta: Option<f64>,
+    /// `--use-dora`: QDoRA (needs `--lora-dropout` in 0.05..=0.10).
+    pub use_dora: bool,
+    /// `--lora-dropout`: dropout on the LoRA branch input.
+    pub lora_dropout: Option<f64>,
+    /// `--osft-unfreeze-rank-ratio`: OSFT consolidation applied when the adapter is merged.
+    pub osft_unfreeze_rank_ratio: Option<f64>,
+    /// `--qdora-seed-pass-rates`: three CANARY-03 pass rates (pp); a spread above 7.7 pp turns QDoRA on.
+    pub qdora_seed_pass_rates_pp: Option<Vec<f64>>,
 }

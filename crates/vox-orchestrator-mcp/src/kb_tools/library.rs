@@ -1284,7 +1284,11 @@ mod tests {
         let (_tmp, state) = indexed_state().await;
         let r =
             crate::dispatch::handle_tool_call(&state, "vox_kb_reindex", json!({"root": "/"})).await;
-        assert!(r.is_err(), "unexpected args must fail before any indexing");
+        // SchemaShield (default-on) rejects with an error card (Ok); the handler rejects with Err.
+        let rejected = r.map_or(true, |s| {
+            s.contains("\"success\":false") || s.contains("error")
+        });
+        assert!(rejected, "unexpected args must fail before any indexing");
     }
 
     #[tokio::test]

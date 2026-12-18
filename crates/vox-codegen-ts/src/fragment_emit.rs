@@ -91,10 +91,7 @@ fn emit_one(frag: &HirFragmentDecl, out: &mut String) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[cfg(not(feature = "standalone"))]
     use crate::codegen_ts::generate as emit_generate;
-    #[cfg(feature = "standalone")]
-    use crate::generate as emit_generate;
     use vox_compiler::hir::{DefId, HirExpr, HirParam, HirType};
 
     fn fragment(name: &str, params: Vec<HirParam>, body: HirExpr) -> HirFragmentDecl {

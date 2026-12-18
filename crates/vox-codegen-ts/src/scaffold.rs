@@ -206,7 +206,6 @@ fn static_package_json() -> &'static str {
 /// would be scaffolded for that project, including any imported npm packages.
 ///
 /// Intended for integration tests.
-#[cfg(feature = "standalone")]
 #[must_use]
 pub fn package_json_for_test(src: &str) -> String {
     use vox_compiler::{hir::lower_module, lexer::lex, parser::parse};

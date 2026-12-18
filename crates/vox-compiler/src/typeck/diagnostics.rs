@@ -193,7 +193,10 @@ impl DiagnosticExcerpt {
             return None;
         }
         let from = start_line.saturating_sub(context).max(1);
-        let to = (end_line + context).min(total);
+        let to = end_line.saturating_add(context).min(total);
+        if from > to || from == 0 {
+            return None;
+        }
         let line_numbers: Vec<usize> = (from..=to).collect();
         let text = all_lines[(from - 1)..to].join("\n");
         Some(Self {
@@ -245,39 +248,12 @@ pub struct VoxCompilerDiagnosticPayload {
 impl VoxCompilerDiagnosticPayload {
     pub fn from_diagnostic(diag: &Diagnostic, file_path: &str, source: &str) -> Self {
         let compute = |sp: Span| -> SpanPayload {
-            let mut line = 1usize;
-            let mut col = 1usize;
-            for (i, ch) in source.char_indices() {
-                if i == sp.start {
-                    break;
-                }
-                if ch == '\n' {
-                    line += 1;
-                    col = 1;
-                } else {
-                    col += 1;
-                }
-            }
-            let start_line = line;
-            let start_col = col;
-
-            // Reset/Continue for end
-            for (i, ch) in source.char_indices().skip(sp.start) {
-                if i == sp.end {
-                    break;
-                }
-                if ch == '\n' {
-                    line += 1;
-                    col = 1;
-                } else {
-                    col += 1;
-                }
-            }
+            let (start_line, start_col, end_line, end_col) = resolve_line_col(sp, source);
             SpanPayload {
                 start_line,
                 start_col,
-                end_line: line,
-                end_col: col,
+                end_line,
+                end_col,
             }
         };
 
@@ -325,6 +301,18 @@ impl VoxCompilerDiagnosticPayload {
             excerpt,
             explain_url,
         }
+    }
+
+    /// Project this diagnostic payload into a compact SchemaShield repair card JSON object
+    /// containing `{error_code, message, correction_hints, minimal_repro}`.
+    #[must_use]
+    pub fn to_schemashield_error_card(&self) -> serde_json::Value {
+        serde_json::json!({
+            "error_code": self.error_code,
+            "message": self.message,
+            "correction_hints": self.correction_hints,
+            "minimal_repro": self.minimal_repro,
+        })
     }
 }
 
@@ -589,24 +577,7 @@ impl Diagnostic {
     /// (healing loop, LSP, `vox check --json`) needs precise cursor locations.
     #[must_use]
     pub fn with_line_col(mut self, source: &str) -> Self {
-        let compute = |byte_offset: usize| -> (usize, usize) {
-            let mut line = 1usize;
-            let mut col = 1usize;
-            for (i, ch) in source.char_indices() {
-                if i == byte_offset {
-                    break;
-                }
-                if ch == '\n' {
-                    line += 1;
-                    col = 1;
-                } else {
-                    col += 1;
-                }
-            }
-            (line, col)
-        };
-        let (line_start, col_start) = compute(self.span.start);
-        let (line_end, col_end) = compute(self.span.end.min(source.len().saturating_sub(1)));
+        let (line_start, col_start, line_end, col_end) = resolve_line_col(self.span, source);
         self.line_col = Some(LineCol {
             line_start,
             col_start,
@@ -700,16 +671,23 @@ impl Diagnostic {
         source: &str,
         correction_hint: Option<String>,
     ) -> Self {
+        // `TRIAGE-02`: every HIR diagnostic carries the stable invariant code and a non-empty hint.
+        let card = crate::hir::validate::HirValidationError {
+            message,
+            span,
+            correction_hint,
+        }
+        .to_repair_card();
         Self {
             severity: TypeckSeverity::Error,
-            message,
+            message: card.message,
             span,
             expected_type: None,
             found_type: None,
             context: Some(Self::capture_context(source, span)),
-            suggestions: correction_hint.into_iter().collect(),
+            suggestions: vec![card.correction_hint],
             category: DiagnosticCategory::HirInvariant,
-            code: None,
+            code: Some(card.invariant_code.to_string()),
             fixes: vec![],
             line_col: None,
             missing_cases: vec![],
@@ -760,23 +738,38 @@ impl Diagnostic {
     /// Extract a few lines around `span` for display.
     #[must_use]
     pub fn capture_context(source: &str, span: Span) -> String {
-        let lines: Vec<&str> = source.lines().collect();
-        if lines.is_empty() {
+        if source.is_empty() {
             return String::new();
         }
-        let mut offset = 0usize;
-        let mut start_line = 0usize;
-        for (i, line) in lines.iter().enumerate() {
-            let next = offset + line.len() + 1;
-            if span.start >= offset && span.start < next {
-                start_line = i;
-                break;
+        let mut line_slices: Vec<(usize, usize, &str)> = Vec::new();
+        let mut start = 0usize;
+        for (idx, b) in source.bytes().enumerate() {
+            if b == b'\n' {
+                let raw = &source[start..idx];
+                let trimmed = raw.strip_suffix('\r').unwrap_or(raw);
+                line_slices.push((start, idx + 1, trimmed));
+                start = idx + 1;
             }
-            offset = next;
         }
+        if start < source.len() {
+            let raw = &source[start..];
+            let trimmed = raw.strip_suffix('\r').unwrap_or(raw);
+            line_slices.push((start, source.len(), trimmed));
+        }
+        if line_slices.is_empty() {
+            return String::new();
+        }
+        let start_line = line_slices
+            .iter()
+            .position(|&(s, e, _)| span.start >= s && span.start < e)
+            .unwrap_or(line_slices.len() - 1);
         let from = start_line.saturating_sub(1);
-        let to = (start_line + 2).min(lines.len());
-        lines[from..to].join("\n")
+        let to = (start_line + 2).min(line_slices.len());
+        line_slices[from..to]
+            .iter()
+            .map(|&(_, _, text)| text)
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 }
 
@@ -845,6 +838,35 @@ mod line_col_and_context_tests {
         let start = source.find("ccc").unwrap();
         let context = Diagnostic::capture_context(source, Span::new(start, start + 1));
         assert_eq!(context, "bbb\nccc");
+    }
+
+    #[test]
+    fn from_diagnostic_and_with_line_col_handle_multibyte_utf8_and_eof() {
+        // '🦀' is 4 UTF-8 bytes but 1 character column.
+        let source = "let 🦀 = xxxx";
+        let start = source.find("xxxx").unwrap();
+        let end = source.len();
+        let payload =
+            VoxCompilerDiagnosticPayload::from_diagnostic(&diag_at(start, end), "u.vox", source);
+        assert_eq!(payload.span.start_line, 1);
+        assert_eq!(payload.span.start_col, 9);
+        assert_eq!(payload.span.end_line, 1);
+        assert_eq!(payload.span.end_col, 13);
+
+        let enriched = diag_at(start, end).with_line_col(source);
+        let lc = enriched.line_col.expect("line_col");
+        assert_eq!(lc.line_start, 1);
+        assert_eq!(lc.col_start, 9);
+        assert_eq!(lc.line_end, 1);
+        assert_eq!(lc.col_end, 13);
+    }
+
+    #[test]
+    fn capture_context_handles_crlf_without_byte_drift() {
+        let source = "l1\r\nl2\r\nl3\r\nl4\r\ntarget_line\r\nl6\r\n";
+        let start = source.find("target_line").unwrap();
+        let context = Diagnostic::capture_context(source, Span::new(start, start + 6));
+        assert_eq!(context, "l4\ntarget_line\nl6");
     }
 }
 
@@ -1290,6 +1312,11 @@ mod excerpt_tests {
     }
 
     #[test]
+    fn excerpt_oob_start_line_returns_none_instead_of_panicking() {
+        assert!(DiagnosticExcerpt::from_source("line1\nline2", 50, 50, 3).is_none());
+    }
+
+    #[test]
     fn excerpt_single_line_file() {
         let src = "single line only";
         let ex = DiagnosticExcerpt::from_source(src, 1, 1, 3).unwrap();
@@ -1446,6 +1473,19 @@ mod explain_url_tests {
     }
 
     #[test]
+    fn hir_invariant_diagnostic_carries_repair_card_code_and_default_hint() {
+        use crate::ast::span::Span;
+        let d = Diagnostic::hir_invariant(
+            "duplicate name `Foo`".into(),
+            Span { start: 0, end: 1 },
+            "x",
+            None,
+        );
+        assert_eq!(d.code.as_deref(), Some("vox/hir/duplicate-name"));
+        assert!(!d.suggestions[0].trim().is_empty());
+    }
+
+    #[test]
     fn ice_has_correct_code_and_category() {
         use crate::ast::span::Span;
         let d = Diagnostic::ice("test invariant", Span { start: 0, end: 0 }, "");
@@ -1457,5 +1497,28 @@ mod explain_url_tests {
             "message was: {}",
             d.message
         );
+    }
+
+    #[test]
+    fn schemashield_error_card_projects_required_fields() {
+        use crate::ast::span::Span;
+        let diag = Diagnostic::error(
+            "Type mismatch".into(),
+            Span { start: 4, end: 8 },
+            "let x: int = \"bad\"",
+        )
+        .with_code(super::codes::TYPES_TYPE_MISMATCH)
+        .with_suggestion("Convert string literal to int");
+        let payload =
+            VoxCompilerDiagnosticPayload::from_diagnostic(&diag, "app.vox", "let x: int = \"bad\"");
+        let card = payload.to_schemashield_error_card();
+        assert_eq!(card["error_code"], "vox/types/type-mismatch");
+        assert_eq!(card["message"], "Type mismatch");
+        assert_eq!(
+            card["correction_hints"],
+            serde_json::json!(["Convert string literal to int"])
+        );
+        assert!(card["minimal_repro"].is_object());
+        assert_eq!(card.as_object().unwrap().len(), 4);
     }
 }

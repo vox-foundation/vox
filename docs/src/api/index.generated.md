@@ -22,7 +22,7 @@ status: current
 
 **Intended readers:** Platform engineers, crate contributors, and developers integrating with Vox internal and external crates.
 
-**Total Workspace Crates:** 133
+**Total Workspace Crates:** 121
 
 | Crate | Version | Description |
 |---|---|---|
@@ -37,7 +37,6 @@ status: current
 | [`vox-capability-registry`](./vox-capability-registry.generated.md) | `0.6.0` | Transport-independent capability registry (YAML SSOT) + Mens chat tool descriptors |
 | [`vox-cli`](./vox-cli.generated.md) | `0.6.0` | Vox command-line interface: compile, run, bundle, and workspace diagnostics. |
 | [`vox-cli-ci`](./vox-cli-ci.generated.md) | `0.6.0` | CI guard checks extracted from vox-cli (line-endings, workflow-concurrency-guard, …). |
-| [`vox-cli-contracts`](./vox-cli-contracts.generated.md) | `0.6.0` | Trait seam between vox-cli (provides impls) and vox-cli-ci (consumes them), plus shared check-manifest types. Sync, no tokio — keep the floor low. |
 | [`vox-cli-core`](./vox-cli-core.generated.md) | `0.6.0` | Shared internals for the vox CLI binary (argv parsing helpers, exit-code policy). |
 | [`vox-cli-research`](./vox-cli-research.generated.md) | `0.6.0` | Research commands (run/eval/infra/mesh-intake) extracted from vox-cli. |
 | [`vox-cli-review`](./vox-cli-review.generated.md) | `0.6.0` | GitHub CodeRabbit batch-PR review (`vox review coderabbit`), extracted from vox-cli. |
@@ -45,8 +44,6 @@ status: current
 | [`vox-cli-tests`](./vox-cli-tests.generated.md) | `0.6.0` | End-to-end CLI integration tests for `vox build` and friends — runs the CLI as a subprocess via `assert_cmd`, then asserts emitted TS compiles via `tsc --noEmit` and emitted Rust compiles via `cargo check`. |
 | [`vox-code-audit`](./vox-code-audit.generated.md) | `0.6.0` | AI code quality stub detector — finds stubs, magic values, empty bodies, missing references, and DRY violations |
 | [`vox-codegen`](./vox-codegen.generated.md) | `0.6.0` | Codegen + WebIR + hir_export extracted from vox-compiler. Consumes analysis types from vox-compiler. |
-| [`vox-codegen-svelte`](./vox-codegen-svelte.generated.md) | `0.6.0` | Svelte 5 / TypeScript runes, stores, and SvelteKit static codegen. |
-| [`vox-codegen-ts`](./vox-codegen-ts.generated.md) | `0.6.0` | TypeScript / React codegen extracted from vox-codegen. |
 | [`vox-compiler`](./vox-compiler.generated.md) | `0.6.0` | Unified Vox compiler crate containing lexer, parser, AST, HIR, typechecker, and codegen. |
 | [`vox-config`](./vox-config.generated.md) | `0.6.0` | Centralized configuration and env/default resolution for Vox tooling |
 | [`vox-config-derive`](./vox-config-derive.generated.md) | `0.6.0` | No description provided. |
@@ -80,12 +77,10 @@ status: current
 | [`vox-jsonschema-util`](./vox-jsonschema-util.generated.md) | `0.6.0` | Shared JSON Schema compile + validate helpers for CLI, contracts, and tooling. |
 | [`vox-kb-facets`](./vox-kb-facets.generated.md) | `0.6.0` | L0 KB facet contract: facet types, eligibility rule, summary block, provenance validators, taxonomy and backlog (KB Phase 4). |
 | [`vox-langtool`](./vox-langtool.generated.md) | `0.6.0` | DB-free CLI for writing in the Vox language: check, fmt, run, build. |
-| [`vox-language-surface`](./vox-language-surface.generated.md) | `0.6.0` | Single source of truth for Vox keyword/decorator/builtin surface strings. Has no logic dependencies (only the workspace-hack unifier), so vox-compiler and vox-grammar-export can share one SSOT without a cyclic dependency. |
 | [`vox-llm-config`](./vox-llm-config.generated.md) | `0.6.0` | SSOT for LLM/AI setting keys: the declarative LlmConfigKey registry (env name + display metadata + secret classification). vox-secrets, vox-config, and vox-gui are views over it. Pure-data, zero workspace deps (layer 0). |
 | [`vox-llm-egress`](./vox-llm-egress.generated.md) | `0.6.0` | Sanctioned low-layer LLM provider egress: chat_once/stream_once/embed_once + per-provider AIMD throttle. Pure wire — no config/secret resolution (callers pass a resolved EgressRequest). The single path all OpenAI-compatible inference egress goes through. |
 | [`vox-lsp`](./vox-lsp.generated.md) | `0.6.0` | Vox Language Server Protocol implementation (stdio JSON-RPC). |
 | [`vox-mcp-registry`](./vox-mcp-registry.generated.md) | `0.6.0` | Compile-time MCP tool registry and capability profiles (PROFILES, ActiveProfile, authorize_tool) from contracts YAML (SSOT). |
-| [`vox-mesh-policy`](./vox-mesh-policy.generated.md) | `0.6.0` | Parses and pretty-prints donations.vox mesh policy files; defines WorkerDonationPolicy. |
 | [`vox-mesh-transport`](./vox-mesh-transport.generated.md) | `0.6.0` | iroh QUIC mesh transport: persisted mesh identity, EndpointId trust allowlist, and the job wire protocol. |
 | [`vox-mesh-types`](./vox-mesh-types.generated.md) | `0.6.0` | Shared types for the Vox federated GPU mesh: worker registration, dispatch, and capability negotiation. |
 | [`vox-ml-cli`](./vox-ml-cli.generated.md) | `0.6.0` | Vox ML, AI, and Telemetry command-line interface. |
@@ -94,11 +89,9 @@ status: current
 | [`vox-openclaw-runtime`](./vox-openclaw-runtime.generated.md) | `0.6.0` | OpenClaw client + ARS runtime adapter, executor, context bundles, hooks. Extracted from vox-skills::ars_shim. |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | `0.6.0` | Multi-agent file-affinity task router. Queue/lock/oplog in vox-orchestrator-queue; MCP protocol tools in vox-orchestrator-mcp. |
 | [`vox-orchestrator-d`](./vox-orchestrator-d.generated.md) | `0.6.0` | Vox orchestrator daemon binary. Extracted from vox-orchestrator in 2026-05-08 reorg Phase 4. |
-| [`vox-orchestrator-driver`](./vox-orchestrator-driver.generated.md) | `0.6.0` | Thin L3 driver for embedding vox-orchestrator in CLI and MCP hosts. |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | `0.6.0` | MCP (Model Context Protocol) tool layer for vox-orchestrator. Extracted in 2026-05-08 reorg Phase 4. |
 | [`vox-orchestrator-models`](./vox-orchestrator-models.generated.md) | `0.6.0` | Model selection, calibration, usage accounting, and provider catalogs for vox-orchestrator. |
 | [`vox-orchestrator-queue`](./vox-orchestrator-queue.generated.md) | `0.6.0` | Locks, oplog, and affinity tracking for vox-orchestrator. Extracted in 2026-05-08 reorg Phase 5. |
-| [`vox-orchestrator-test-helpers`](./vox-orchestrator-test-helpers.generated.md) | `0.6.0` | Test fixtures and mocks for vox-orchestrator. Not for production code. |
 | [`vox-orchestrator-types`](./vox-orchestrator-types.generated.md) | `0.6.0` | Pure-data L0 leaf for vox-orchestrator: agent/task IDs, file affinity, switch actions, provider catalogs. |
 | [`vox-package`](./vox-package.generated.md) | `0.6.0` | Vox package manager: Vox.toml manifests, vox.lock, content-addressed artifact cache, registry client, dependency resolver. |
 | [`vox-package-types`](./vox-package-types.generated.md) | `0.6.0` | Pure-data L1 leaf for vox-package: Vox.toml manifest types, vox.lock types, package_kind enum, resolver request/response types. |
@@ -126,7 +119,6 @@ status: current
 | [`vox-python-bridge`](./vox-python-bridge.generated.md) | `0.6.0` | Framed stdio host for one lazy Python worker: request lifecycle, handle generations, and fetch-size caps. |
 | [`vox-quantize`](./vox-quantize.generated.md) | `0.6.0` | Data-free k-quant PTQ engine: SafeTensors -> Candle GGML quantized SafeTensors (GPU-first, CPU fallback). |
 | [`vox-redact`](./vox-redact.generated.md) | `0.6.0` | Regex-based redaction of secrets and PII from log lines and JSON values. |
-| [`vox-rename-registry`](./vox-rename-registry.generated.md) | `0.6.0` | Vox public-identifier rename registry and primitive-tag lookup (L0). Extracted from vox-compiler so tooling can use it without pulling in the full compiler. |
 | [`vox-repository`](./vox-repository.generated.md) | `0.6.0` | Repository discovery, stable identity, layout probes, and agent scope helpers for external and internal Vox workspaces |
 | [`vox-research-events`](./vox-research-events.generated.md) | `0.6.0` | Typed SCIENTIA research event types, PreregistrationV1, and ResearchEventEmitter trait (L1 — pure data, no async runtime). |
 | [`vox-research-shim`](./vox-research-shim.generated.md) | `0.6.0` | DEI research pipeline and model-selection sub-systems (extracted from vox-orchestrator as an A-12 wedge crate). |
@@ -136,17 +128,14 @@ status: current
 | [`vox-runtime-rn`](./vox-runtime-rn.generated.md) | `0.6.0` | uniffi-bridged Rust runtime for Vox mobile targets (React Native + Expo). Cross-compiles to aarch64-apple-ios / aarch64-linux-android / etc.; uniffi-bindgen-react-native generates the TypeScript TurboModule bindings that clients/runtime-rn/ consumes. Bridges the typed vox-runtime foundation types to JS. |
 | [`vox-scaling-policy`](./vox-scaling-policy.generated.md) | `0.6.0` | Bounded-resource scaling policy types from the Vox project. |
 | [`vox-scientia`](./vox-scientia.generated.md) | `0.6.0` | SCIENTIA research-pipeline cluster umbrella: producers, replay, manuscript (IMRaD/LaTeX), critic gate, class routing, findings site, dashboard, plus claim-extractor / inspect-bridge / nanopub / ro-crate / ingest sub-modules. |
-| [`vox-scientia-jsonschema-codegen`](./vox-scientia-jsonschema-codegen.generated.md) | `0.6.0` | Offline generator: contracts/scientia *.schema.json → vox-research-events Rust types. |
 | [`vox-search`](./vox-search.generated.md) | `0.6.0` | Shared local-first retrieval execution: memory hybrid, repo inventory, document chunks (RAG), policy, and optional lexical/vector backends |
 | [`vox-secrets`](./vox-secrets.generated.md) | `0.6.0` | Clavis: central secret resolution and OS-keyring vault, from the Vox project. |
-| [`vox-shell-stdlib-types`](./vox-shell-stdlib-types.generated.md) | `0.6.0` | Shared data types for the Vox shell stdlib surface (std.fs.*, std.csv). L0 — zero workspace deps. Consumed by vox-compiler (interp path) and vox-actor-runtime (codegen path) to break the compiler↔runtime cycle. |
 | [`vox-similarity`](./vox-similarity.generated.md) | `0.6.0` | Pure simhash/minhash/LSH near-duplicate similarity core for Vox discovery and marketplace dedup. |
 | [`vox-skill-discovery`](./vox-skill-discovery.generated.md) | `0.6.0` | Local on-demand discovery + dedup engine: repeated .vox blocks, installed-skill dedup, MCP SSOT drift. Advisory only. |
 | [`vox-skill-runtime`](./vox-skill-runtime.generated.md) | `0.6.0` | Abstract sandbox runtime trait for skill execution. Implementations ship as plugins (wasm, container). |
 | [`vox-skills`](./vox-skills.generated.md) | `0.6.0` | Skill marketplace and plugin architecture for the Vox agent system |
 | [`vox-speech`](./vox-speech.generated.md) | `0.6.0` | Vox speech-to-text (Oratio) — transcript refinement, routing and Sherpa-ONNX STT; Candle Whisper lives in vox-plugin-speech |
 | [`vox-sql`](./vox-sql.generated.md) | `0.6.0` | Engine-agnostic SQL app-plane backends (libSQL, Postgres, MySQL) for Vox. |
-| [`vox-tauri-codegen`](./vox-tauri-codegen.generated.md) | `0.6.0` | Emit minimal Tauri 2 shell files beside generated Vox Rust + Vite apps. |
 | [`vox-tauri-stt`](./vox-tauri-stt.generated.md) | `0.6.0` | Speech-to-text bridge types + guest JS for desktop Tauri 2 apps (register the plugin in your app's src-tauri). Tauri is desktop-only; mobile uses the React Native target. |
 | [`vox-telemetry`](./vox-telemetry.generated.md) | `0.6.0` | L1 telemetry facade: canonical metric-type constants, TelemetryRecorder trait, and record_event! macro. Zero domain dependencies. |
 | [`vox-telemetry-otlp`](./vox-telemetry-otlp.generated.md) | `0.6.0` | Feature-gated OTLP exporter for vox-telemetry: redacts at egress and ships events as OTLP LogRecords. Compiles to a no-op shim unless the `remote` feature is on. |
@@ -155,7 +144,6 @@ status: current
 | [`vox-terminal-core`](./vox-terminal-core.generated.md) | `0.6.0` | UI-agnostic terminal+agent engine shared by vox-term (ratatui TUI) and the Axis GUI Console. |
 | [`vox-test-harness`](./vox-test-harness.generated.md) | `0.6.0` | Shared test fixtures and harness primitives. |
 | [`vox-vcs`](./vox-vcs.generated.md) | `0.6.0` | VCS backend abstraction for Vox — VcsBackend trait, in-memory CasFallback, and (later) the jj-lib engine. The single home for all jj_lib:: calls. |
-| [`vox-wasm-engine`](./vox-wasm-engine.generated.md) | `0.6.0` | Single-source-of-truth Wasmtime engine + WASI execution for Vox programs and skill plugins. |
 | [`vox-wire-format-validator`](./vox-wire-format-validator.generated.md) | `0.6.0` | CI guard: enforces that the Wire Format v1 SSOT and the Contract IR implementation have not drifted apart. Run via `cargo run -p vox-wire-format-validator`. |
 | [`vox-workflow-runtime`](./vox-workflow-runtime.generated.md) | `0.6.0` | Interpreted workflow execution MVP (local + mens activity hooks) |
 | [`voxup`](./voxup.generated.md) | `0.6.0` | The Vox toolchain multiplexer and hermetic installer |

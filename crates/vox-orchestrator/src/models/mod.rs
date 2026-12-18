@@ -32,6 +32,7 @@ pub mod select;
 pub mod spec;
 #[cfg(test)]
 mod tests;
+pub mod tier1_calibrated_router;
 pub mod tiering;
 pub mod tombstone;
 pub mod vram;

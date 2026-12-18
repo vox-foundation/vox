@@ -66,6 +66,49 @@ fn adapter_factor(st: &SafeTensors<'_>, logical: &str, which: &str) -> anyhow::R
     tensor_from_f32_view(view)
 }
 
+/// The trained DoRA magnitude delta (`[out]`) for `logical`, when the adapter carries one.
+fn dora_magnitude_delta(st: &SafeTensors<'_>, logical: &str) -> anyhow::Result<Option<Tensor>> {
+    let key = format!("{logical}.dora_magnitude_delta.weight");
+    match st.tensor(&key) {
+        Ok(view) => Ok(Some(tensor_from_f32_view(view)?)),
+        Err(_) => Ok(None),
+    }
+}
+
+/// Fold one adapter layer into its dense base weight `w` (`[out, in]`, f32).
+///
+/// * plain: `W + s*B*A`
+/// * OSFT (`osft_unfreeze_rank_ratio`): `W + P(s*B*A)`, `P` projecting onto the complement of
+///   `W`'s frozen top singular subspace, so the frozen directions of `W` stay intact
+/// * DoRA (`dora_delta`): `m * (W + s*B*A) / ||W + s*B*A||_row` with `m = ||W||_row + delta`
+///   (the trainer's `m0` is the NF4-dequantized row norm; the dense base differs by quantization
+///   noise only)
+///
+/// DoRA and OSFT together are refused (exclusive at training time).
+pub fn consolidate_weight(
+    w: &Tensor,
+    a: &Tensor,
+    b: &Tensor,
+    alpha: f64,
+    rank: usize,
+    dora_delta: Option<&Tensor>,
+    osft_unfreeze_rank_ratio: Option<f64>,
+) -> anyhow::Result<Tensor> {
+    if dora_delta.is_some() && osft_unfreeze_rank_ratio.is_some() {
+        anyhow::bail!("DoRA and OSFT consolidation are mutually exclusive");
+    }
+    let scale = alpha / rank.max(1) as f64;
+    if let Some(delta_m) = dora_delta {
+        let m = (crate::dora::magnitude_init(w)? + delta_m.to_dtype(DType::F32)?)?;
+        return Ok(crate::dora::merge_dora(w, a, b, scale, &m)?);
+    }
+    let mut delta = lora_delta_f32(a, b, alpha, rank).context("lora delta")?;
+    if let Some(ratio) = osft_unfreeze_rank_ratio {
+        delta = crate::osft::OsftProjector::new(w, ratio)?.project(&delta)?;
+    }
+    Ok(w.broadcast_add(&delta)?)
+}
+
 /// One adapter layer's trained LoRA factors, with the scaling they were trained
 /// under.
 ///
@@ -121,6 +164,12 @@ pub fn lora_factors_by_base_key(
         let Some(base_key) = meta.base_key_map.get(logical) else {
             continue;
         };
+        if meta.use_dora || dora_magnitude_delta(&st, logical)?.is_some() {
+            anyhow::bail!(
+                "adapter layer `{logical}` is DoRA: its magnitude cannot run as a LoRA branch. \
+                 Merge it first (`vox ml merge-qlora`, which writes merged.safetensors) and serve the merged weights"
+            );
+        }
         let a = adapter_factor(&st, logical, "lora_a")?;
         let b = adapter_factor(&st, logical, "lora_b")?;
         // Two adapter layers mapping to one base weight would make "which delta
@@ -305,15 +354,37 @@ pub fn merge_qlora_into_base_subset(
         let t_a = adapter_factor(&adapter_st, logical, "lora_a")?;
         let t_b = adapter_factor(&adapter_st, logical, "lora_b")?;
         let delta = lora_delta_f32(&t_a, &t_b, alpha, rank).context("lora delta")?;
+        let dora_delta = dora_magnitude_delta(&adapter_st, logical)?;
+        if meta.use_dora && dora_delta.is_none() {
+            anyhow::bail!(
+                "adapter manifest says use_dora but `{logical}.dora_magnitude_delta.weight` is missing"
+            );
+        }
 
         let (w, orig_dt) = resolver.get_tensor(base_key.as_str())?;
         let merged = if w.dims() == delta.dims() {
-            w.broadcast_add(&delta)?
+            consolidate_weight(
+                &w,
+                &t_a,
+                &t_b,
+                alpha,
+                rank,
+                dora_delta.as_ref(),
+                meta.osft_unfreeze_rank_ratio,
+            )
+            .with_context(|| format!("consolidate {base_key}"))?
         } else if w.dim(1)? == delta.dim(1)? && w.dim(0)? > delta.dim(0)? {
             anyhow::bail!(
                 "adapter logical key `{logical}` (`{base_key}`) shape {:?} is smaller than base weight shape {:?}; \
                  interleaved `q_proj` ([2*q_rows, d_model]) cannot be top-half-sliced without corrupting half the heads — \
                  retrain with full-row `[2*q_rows, d_model]` adapters",
+                delta.dims(),
+                w.dims()
+            );
+        } else if dora_delta.is_some() || meta.osft_unfreeze_rank_ratio.is_some() {
+            anyhow::bail!(
+                "adapter `{logical}` delta shape {:?} does not match base {base_key} {:?}; \
+                 DoRA/OSFT consolidation needs matching shapes",
                 delta.dims(),
                 w.dims()
             );

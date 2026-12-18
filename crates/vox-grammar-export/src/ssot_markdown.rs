@@ -1,10 +1,10 @@
 //! Renders `tree-sitter-vox/GRAMMAR_SSOT.md` from the single source of truth in
-//! [`vox_language_surface`]. There are no longer any hardcoded copies of the
+//! [`crate::language_surface`]. There are no longer any hardcoded copies of the
 //! keyword/decorator lists here — the category arrays ARE the source, so the doc can
 //! never silently drift from the compiler's surface, and the former magic slice
 //! indices (`[..19]`/`[19..36]`/`[36..]`) are gone.
 
-use vox_language_surface::{
+use crate::language_surface::{
     CONTROL_FLOW_KEYWORDS, DECLARATION_KEYWORDS, LEXER_DECORATORS, WEB_REACTIVE_KEYWORDS,
 };
 

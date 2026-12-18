@@ -84,6 +84,23 @@ impl crate::orchestrator::Orchestrator {
             if !parent_exists {
                 return Err(OrchestratorError::DelegationParentNotFound(parent));
             }
+            // CTRL-01/02: fail closed on chain depth; the delegation text is the leaf worker prompt.
+            let cfg = crate::subagent_dispatch::DispatchConfig::default();
+            let max = cfg.max_chain_depth;
+            let signal = self.dispatch_signal_for_agent(Some(parent));
+            let router = crate::subagent_dispatch::DispatchRouter::new(cfg);
+            if router.route_with_telemetry(&signal, chat_session_id.clone())
+                == crate::subagent_dispatch::DispatchDecision::Reject
+            {
+                return Err(OrchestratorError::SpawnRejected {
+                    chain_depth: signal.chain_depth,
+                    max,
+                });
+            }
+            if let Some(prompt) = reason {
+                crate::subagent_dispatch::validate_leaf_worker_prompt_lines(prompt)
+                    .map_err(OrchestratorError::TaskValidationFailed)?;
+            }
         }
         let agent_id = self.spawn_agent_with_hints(name, hints)?;
         crate::sync_lock::rw_write(&*self.dynamic_agents).insert(agent_id);

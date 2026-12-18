@@ -98,6 +98,127 @@ pub(super) fn is_read_only_memoizable(name: &str) -> bool {
             .is_some_and(|e| e.http_read_role_eligible)
 }
 
+/// Per-turn SchemaShield repair budget: tool name -> attempts already spent (`TRIAGE-05`).
+pub(super) type SchemaShieldAttempts = std::collections::HashMap<String, u8>;
+
+/// SchemaShield is fail-closed by default on the agent-loop dispatch path; `VOX_SCHEMASHIELD_ENFORCE=0` opts out.
+fn schemashield_enforced() -> bool {
+    !matches!(
+        std::env::var("VOX_SCHEMASHIELD_ENFORCE").as_deref(),
+        Ok("0" | "false" | "off")
+    )
+}
+
+/// Arm `dispatch` pre-validation: enforce flag plus the repair attempt count for this tool (`TRIAGE-05`).
+fn arm_schemashield(args: &mut serde_json::Value, attempt: u8) {
+    if !schemashield_enforced() {
+        return;
+    }
+    if args.is_null() {
+        *args = serde_json::Value::Object(serde_json::Map::new());
+    }
+    if let Some(obj) = args.as_object_mut() {
+        obj.insert("__schemashield_enforce".into(), true.into());
+        obj.insert("__schemashield_attempt".into(), attempt.into());
+    }
+}
+
+/// A SchemaShield card (repair or terminal) spends the tool's single repair attempt; any other
+/// result clears it. A terminal card keeps the budget spent so later drifted calls fail closed.
+fn record_schemashield_outcome(attempts: &mut SchemaShieldAttempts, tool: &str, body: &str) {
+    let is_card = serde_json::from_str::<serde_json::Value>(body).is_ok_and(|v| {
+        v["schema_version"] == crate::schema_shield::SCHEMA_SHIELD_CARD_VERSION
+            && v["success"] == false
+    });
+    if is_card {
+        attempts.insert(tool.to_string(), 1);
+    } else {
+        attempts.remove(tool);
+    }
+}
+
+/// CLI/shell tools whose stdout is noisy build/test output (`TRIAGE-01`); returns the command line.
+fn cli_command_for(tool: &str, args: &serde_json::Value) -> Option<String> {
+    match tool {
+        "vox_run_tests" => Some("cargo test".to_string()),
+        "vox_terminal_exec" | "vox_terminal_read" => Some(
+            args.get("command")
+                .and_then(|v| v.as_str())
+                .unwrap_or(tool)
+                .to_string(),
+        ),
+        _ => None,
+    }
+}
+
+/// Run [`prune_cli_stdout_rtk`] over a CLI tool result, raw output tee'd under `tee_dir` (`TRIAGE-01`).
+/// JSON envelopes have only their `stdout`/`stderr`/`output` string leaves pruned; plain text is pruned whole.
+pub(super) fn prune_cli_tool_result(
+    command: &str,
+    body: &str,
+    tee_dir: &std::path::Path,
+) -> String {
+    fn walk(v: &mut serde_json::Value, command: &str, tee_dir: &std::path::Path) {
+        match v {
+            serde_json::Value::Object(map) => {
+                for (k, child) in map.iter_mut() {
+                    match child {
+                        serde_json::Value::String(text)
+                            if matches!(k.as_str(), "stdout" | "stderr" | "output") =>
+                        {
+                            *text = super::lifecycle_hooks::prune_cli_stdout_rtk(
+                                command,
+                                text,
+                                Some(tee_dir),
+                            )
+                            .pruned;
+                        }
+                        other => walk(other, command, tee_dir),
+                    }
+                }
+            }
+            serde_json::Value::Array(items) => {
+                items.iter_mut().for_each(|c| walk(c, command, tee_dir));
+            }
+            _ => {}
+        }
+    }
+    match serde_json::from_str::<serde_json::Value>(body) {
+        Ok(mut v) if v.is_object() || v.is_array() => {
+            walk(&mut v, command, tee_dir);
+            v.to_string()
+        }
+        _ => super::lifecycle_hooks::prune_cli_stdout_rtk(command, body, Some(tee_dir)).pruned,
+    }
+}
+
+/// Append compact SchemaShield repair cards for compiler error diagnostics found in a tool result
+/// (`data.diagnostics`, e.g. `vox_validate_file`) as `data.repair_cards` (`TRIAGE-02`).
+pub(super) fn attach_compiler_repair_cards(body: &str) -> Option<String> {
+    use vox_compiler::typeck::diagnostics::{TypeckSeverity, VoxCompilerDiagnosticPayload};
+    const MAX_CARDS: usize = 5;
+    if !body.contains("\"error_code\"") {
+        return None;
+    }
+    let mut v: serde_json::Value = serde_json::from_str(body).ok()?;
+    let cards: Vec<serde_json::Value> = v["data"]["diagnostics"]
+        .as_array()?
+        .iter()
+        .filter_map(|d| serde_json::from_value::<VoxCompilerDiagnosticPayload>(d.clone()).ok())
+        .filter(|d| d.severity == TypeckSeverity::Error)
+        .take(MAX_CARDS)
+        .map(|d| d.to_schemashield_error_card())
+        .collect();
+    if cards.is_empty() {
+        return None;
+    }
+    v["data"]["repair_cards"] = serde_json::Value::Array(cards);
+    Some(v.to_string())
+}
+
+/// Dispatch a tool-call batch with per-turn SchemaShield enforcement: a drifted call gets a repair
+/// card, its next call of the same tool is sent with `__schemashield_attempt = 1` (one retry), and a
+/// second failure is a terminal rejection (`TRIAGE-05`).
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn dispatch_tool_calls_batch(
     state: &ServerState,
@@ -108,6 +229,42 @@ pub(super) async fn dispatch_tool_calls_batch(
     read_tool_memo: &std::collections::HashMap<(String, String), (usize, String, String)>,
     parallel_tool_batches_executed: &mut usize,
     telemetry: &mut std::collections::HashMap<String, serde_json::Value>,
+    schemashield_attempts: &mut SchemaShieldAttempts,
+) -> Vec<(
+    Result<String, anyhow::Error>,
+    Option<crate::dispatch::ToolReceiptOutcome>,
+)> {
+    let out = dispatch_tool_calls_batch_inner(
+        state,
+        session_id,
+        turn_id,
+        permission_mode,
+        calls,
+        read_tool_memo,
+        parallel_tool_batches_executed,
+        telemetry,
+        schemashield_attempts,
+    )
+    .await;
+    for (call, (res, _)) in calls.iter().zip(&out) {
+        if let Ok(body) = res {
+            record_schemashield_outcome(schemashield_attempts, &call.name, body);
+        }
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn dispatch_tool_calls_batch_inner(
+    state: &ServerState,
+    session_id: Option<&str>,
+    turn_id: Option<&str>,
+    permission_mode: Option<&str>,
+    calls: &[vox_actor_runtime::llm::EgressToolCall],
+    read_tool_memo: &std::collections::HashMap<(String, String), (usize, String, String)>,
+    parallel_tool_batches_executed: &mut usize,
+    telemetry: &mut std::collections::HashMap<String, serde_json::Value>,
+    schemashield_attempts: &SchemaShieldAttempts,
 ) -> Vec<(
     Result<String, anyhow::Error>,
     Option<crate::dispatch::ToolReceiptOutcome>,
@@ -130,7 +287,9 @@ pub(super) async fn dispatch_tool_calls_batch(
                 turn_id.map(str::to_string),
                 Some(call.id.clone()),
             );
-            let hook_decision = evaluate_pre_tool_use_hook(&call.name, &dispatch_args);
+            let hook_decision =
+                evaluate_pre_tool_use_hook_for_mode(&call.name, &dispatch_args, permission_mode);
+            let attempt = schemashield_attempts.get(&call.name).copied().unwrap_or(0);
             async move {
                 let hook_note = match hook_decision {
                     HookDecision::Block { reason } => {
@@ -149,6 +308,7 @@ pub(super) async fn dispatch_tool_calls_batch(
                     }).to_string();
                     (Ok(dedup_json), None)
                 } else {
+                    arm_schemashield(&mut dispatch_args, attempt);
                     let (mut res, receipt) = crate::dispatch::CURRENT_TOOL_TRACE
                         .scope(
                             trace_ctx,
@@ -177,7 +337,7 @@ pub(super) async fn dispatch_tool_calls_batch(
         );
         let mut dispatch_args = call.arguments.clone();
         let mut hook_note: Option<String> = None;
-        match evaluate_pre_tool_use_hook(&call.name, &dispatch_args) {
+        match evaluate_pre_tool_use_hook_for_mode(&call.name, &dispatch_args, permission_mode) {
             HookDecision::Block { reason } => {
                 let blocked = serde_json::json!({"success": false, "error": reason, "hook_event": "PreToolUse"}).to_string();
                 seq.push((Ok(blocked), None));
@@ -303,6 +463,11 @@ pub(super) async fn dispatch_tool_calls_batch(
             turn_id.map(str::to_string),
             Some(call.id.clone()),
         );
+        let cli_command = cli_command_for(&call.name, &dispatch_args);
+        arm_schemashield(
+            &mut dispatch_args,
+            schemashield_attempts.get(&call.name).copied().unwrap_or(0),
+        );
         let (mut res, receipt) = crate::dispatch::CURRENT_TOOL_TRACE
             .scope(
                 trace_ctx,
@@ -321,6 +486,18 @@ pub(super) async fn dispatch_tool_calls_batch(
                 .thread_run_queue
                 .lock()
                 .complete_background_work(bg_session, wid);
+        }
+        if let (Ok(body), Some(command)) = (&mut res, cli_command) {
+            let repo_root = state
+                .workspace_root
+                .as_deref()
+                .unwrap_or(&state.repository.root);
+            *body = prune_cli_tool_result(&command, body, &repo_root.join(".vox/cache/tee"));
+        }
+        if let Ok(body) = &mut res
+            && let Some(with_cards) = attach_compiler_repair_cards(body)
+        {
+            *body = with_cards;
         }
         if let (Ok(body), Some(note)) = (&mut res, hook_note) {
             body.push('\n');
@@ -540,6 +717,57 @@ pub async fn eval_gate_agent_loop_terminates_check() -> Result<(), String> {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// Cross-session compiler-repair breaker (`feedback-loop-state.json`): counts failed
+/// edit/verify attempts per `(workspace, file)`, resets on a clean result, and once
+/// open tells the model to stop retrying that file.
+pub(super) fn consult_persisted_repair_breaker(
+    workspace_root: Option<&std::path::Path>,
+    call: &vox_actor_runtime::llm::EgressToolCall,
+    failed: bool,
+    content: &mut String,
+    telemetry: &mut std::collections::HashMap<String, serde_json::Value>,
+) {
+    const EDIT_TOOLS: &[&str] = &[
+        "vox_apply_structured_edit",
+        "vox_generate_code",
+        "vox_edit_file",
+        "vox_write_file",
+        "vox_multi_edit",
+        "vox_patch_file",
+    ];
+    if !EDIT_TOOLS.contains(&call.name.as_str()) {
+        return;
+    }
+    let Some(file) = extract_normalized_paths_from_args(&call.arguments)
+        .into_iter()
+        .next()
+    else {
+        return;
+    };
+    let ws = workspace_root.map_or_else(|| "<none>".to_string(), |p| p.display().to_string());
+    let store = crate::breaker_state::BreakerStore::default_store();
+    if !failed {
+        store.record_success(&ws, &file);
+        return;
+    }
+    let st = store.record_failure(&ws, &file);
+    telemetry.insert(
+        "repair_breaker_failures".to_string(),
+        serde_json::json!(st.failures),
+    );
+    if st.open {
+        telemetry.insert(
+            "repair_breaker_open".to_string(),
+            serde_json::Value::Bool(true),
+        );
+        content.push_str(&format!(
+            "\n[REPAIR CIRCUIT BREAKER OPEN: {} failed repair attempts on '{file}' across sessions. \
+             Stop editing this file. Report the remaining diagnostics to the user and ask how to proceed.]",
+            st.failures
+        ));
+    }
+}
+
 pub(super) async fn handle_repair_escalation_or_harvest_dpo(
     state: &ServerState,
     session_id: Option<&str>,
@@ -560,6 +788,13 @@ pub(super) async fn handle_repair_escalation_or_harvest_dpo(
     auto_dpo_pairs_harvested: &mut usize,
     telemetry: &mut std::collections::HashMap<String, serde_json::Value>,
 ) {
+    consult_persisted_repair_breaker(
+        state.workspace_root.as_deref(),
+        call,
+        is_error_or_verify_fail,
+        content,
+        telemetry,
+    );
     let has_paper_code_warning = content.contains("[PAPER CODE WARNING:");
     if has_paper_code_warning {
         telemetry.insert(
@@ -681,6 +916,44 @@ mod tests {
     use super::*;
 
     #[test]
+    fn persisted_repair_breaker_trips_and_resets_through_repair_path() {
+        let ws = tempfile::tempdir().unwrap();
+        let call = vox_actor_runtime::llm::EgressToolCall {
+            id: "c1".into(),
+            name: "vox_edit_file".into(),
+            arguments: serde_json::json!({ "path": "./src/broken.vox" }),
+        };
+        let mut tel = std::collections::HashMap::new();
+        for i in 1..=crate::breaker_state::DEFAULT_TRIP_AFTER {
+            let mut content = String::from("error[E0001]");
+            consult_persisted_repair_breaker(Some(ws.path()), &call, true, &mut content, &mut tel);
+            assert_eq!(tel["repair_breaker_failures"], serde_json::json!(i));
+            let open = i >= crate::breaker_state::DEFAULT_TRIP_AFTER;
+            assert_eq!(
+                content.contains("REPAIR CIRCUIT BREAKER OPEN"),
+                open,
+                "attempt {i}"
+            );
+        }
+        let store = crate::breaker_state::BreakerStore::default_store();
+        let key = ws.path().display().to_string();
+        assert!(
+            store.check(&key, "src/broken.vox").open,
+            "persisted to feedback-loop-state.json"
+        );
+        // A clean result closes it; non-edit tools never touch the store.
+        let mut content = String::new();
+        consult_persisted_repair_breaker(Some(ws.path()), &call, false, &mut content, &mut tel);
+        assert_eq!(store.check(&key, "src/broken.vox").failures, 0);
+        let read = vox_actor_runtime::llm::EgressToolCall {
+            name: "vox_read_file".into(),
+            ..call
+        };
+        consult_persisted_repair_breaker(Some(ws.path()), &read, true, &mut content, &mut tel);
+        assert_eq!(store.check(&key, "src/broken.vox").failures, 0);
+    }
+
+    #[test]
     fn mutating_and_unknown_tools_are_not_memoizable() {
         for name in [
             "vox_spawn_agent",
@@ -711,5 +984,123 @@ mod tests {
             })
             .expect("registry has at least one read-eligible tool");
         assert!(is_read_only_memoizable(entry.name));
+    }
+}
+
+#[cfg(test)]
+mod triage_wired_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn call(
+        id: &str,
+        name: &str,
+        args: serde_json::Value,
+    ) -> vox_actor_runtime::llm::EgressToolCall {
+        vox_actor_runtime::llm::EgressToolCall {
+            id: id.into(),
+            name: name.into(),
+            arguments: args,
+        }
+    }
+
+    async fn run(
+        state: &ServerState,
+        c: &vox_actor_runtime::llm::EgressToolCall,
+        attempts: &mut SchemaShieldAttempts,
+    ) -> serde_json::Value {
+        let mut par = 0usize;
+        let mut tel = std::collections::HashMap::new();
+        let out = dispatch_tool_calls_batch(
+            state,
+            Some("s"),
+            Some("t"),
+            None,
+            std::slice::from_ref(c),
+            &std::collections::HashMap::new(),
+            &mut par,
+            &mut tel,
+            attempts,
+        )
+        .await;
+        serde_json::from_str(out[0].0.as_ref().expect("Ok envelope")).expect("json")
+    }
+
+    /// `TRIAGE-05`: drifted args -> repair card, exactly one retry, then terminal; a valid call clears the budget.
+    #[tokio::test]
+    async fn drifted_call_gets_one_repair_card_then_terminal_reject() {
+        let state = ServerState::new_test().await;
+        let mut attempts = SchemaShieldAttempts::new();
+        let bad = call(
+            "1",
+            "vox_oratio_transcribe",
+            json!({"peth": "audio/test.wav"}),
+        );
+        let first = run(&state, &bad, &mut attempts).await;
+        assert_eq!(first["schema_version"], "schema_shield.v1");
+        assert_eq!(first["terminal"], false);
+        assert_eq!(attempts.get("vox_oratio_transcribe"), Some(&1));
+        let second = run(&state, &bad, &mut attempts).await;
+        assert_eq!(second["terminal"], true);
+        assert_eq!(second["repair_attempt"], 1);
+        // Budget stays spent: a third drifted call is still terminal, not a fresh repair card.
+        let third = run(&state, &bad, &mut attempts).await;
+        assert_eq!(third["terminal"], true);
+    }
+
+    #[test]
+    fn schemashield_outcome_clears_budget_on_non_card_result() {
+        let mut attempts = SchemaShieldAttempts::new();
+        attempts.insert("t".into(), 1);
+        record_schemashield_outcome(&mut attempts, "t", r#"{"success":true,"data":{}}"#);
+        assert!(attempts.is_empty());
+    }
+
+    /// `TRIAGE-01`: CLI tool results are pruned and the raw output is tee'd under the tee dir.
+    #[test]
+    fn cli_tool_result_is_pruned_and_tee_written() {
+        assert_eq!(
+            cli_command_for("vox_terminal_exec", &json!({"command": "cargo test"})).as_deref(),
+            Some("cargo test")
+        );
+        assert!(cli_command_for("vox_read_file", &json!({})).is_none());
+        let mut noisy = String::new();
+        for i in 0..60 {
+            noisy.push_str(&format!("   Compiling crate-{i} v0.1.0\n"));
+        }
+        noisy.push_str("error[E0308]: mismatched types\n");
+        let body = json!({"success": true, "data": {"stdout": noisy, "exit_code": 1}}).to_string();
+        let tee = std::env::temp_dir().join(format!("vox-triage01-wired-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tee);
+        let out = prune_cli_tool_result("cargo build", &body, &tee);
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let stdout = v["data"]["stdout"].as_str().unwrap();
+        assert!(!stdout.contains("Compiling"));
+        assert!(stdout.contains("error[E0308]") && stdout.contains("[raw output saved:"));
+        assert_eq!(v["data"]["exit_code"], 1);
+        assert_eq!(std::fs::read_dir(&tee).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&tee);
+    }
+
+    /// `TRIAGE-02`: compiler error diagnostics in a tool result gain compact repair cards.
+    #[test]
+    fn compiler_diagnostics_gain_repair_cards() {
+        use vox_compiler::typeck::diagnostics::{Diagnostic, VoxCompilerDiagnosticPayload, codes};
+        let src = "let x: int = \"bad\"";
+        let diag = Diagnostic::error(
+            "Type mismatch".into(),
+            vox_compiler::ast::span::Span { start: 4, end: 8 },
+            src,
+        )
+        .with_code(codes::TYPES_TYPE_MISMATCH);
+        let payload = VoxCompilerDiagnosticPayload::from_diagnostic(&diag, "a.vox", src);
+        let body = json!({"success": true, "data": {"diagnostics": [payload]}}).to_string();
+        let out = attach_compiler_repair_cards(&body).expect("cards attached");
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(
+            v["data"]["repair_cards"][0]["error_code"],
+            "vox/types/type-mismatch"
+        );
+        assert!(attach_compiler_repair_cards(r#"{"data":{"x":1}}"#).is_none());
     }
 }

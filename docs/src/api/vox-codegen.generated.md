@@ -38,7 +38,6 @@ analysis-stage iteration.
 | Feature | Default / Enables |
 |---|---|
 | `default` | — |
-| `standalone` | — |
 
 ## Workspace Dependencies
 
@@ -49,7 +48,6 @@ analysis-stage iteration.
 | [`vox-deploy-codegen`](./vox-deploy-codegen.generated.md) | Normal |
 | [`vox-secrets`](./vox-secrets.generated.md) | Normal |
 | [`vox-sql`](./vox-sql.generated.md) | Normal |
-| [`vox-tauri-codegen`](./vox-tauri-codegen.generated.md) | Normal |
 | [`vox-db`](./vox-db.generated.md) | Development |
 | [`vox-jsonschema-util`](./vox-jsonschema-util.generated.md) | Development |
 
@@ -72,6 +70,7 @@ analysis-stage iteration.
 | `hir_export` | — |
 | `projection_bundle` | — |
 | `syntax_k` | — |
+| `tauri_codegen` | — |
 | `type_importer` | — |
 | `ui_lifter` | — |
 | `web_ir` | — |
@@ -98,22 +97,18 @@ graph {
     vox_codegen -> vox_secrets
     node vox_sql: "vox-sql"
     vox_codegen -> vox_sql
-    node vox_tauri_codegen: "vox-tauri-codegen"
-    vox_codegen -> vox_tauri_codegen
     node vox_cli: "vox-cli"
     vox_cli -> vox_codegen
     node vox_cli_research: "vox-cli-research"
     vox_cli_research -> vox_codegen
     node vox_cli_tests: "vox-cli-tests"
     vox_cli_tests -> vox_codegen
-    node vox_codegen_svelte: "vox-codegen-svelte"
-    vox_codegen_svelte -> vox_codegen
-    node vox_codegen_ts: "vox-codegen-ts"
-    vox_codegen_ts -> vox_codegen
     node vox_integration_tests: "vox-integration-tests"
     vox_integration_tests -> vox_codegen
     node vox_langtool: "vox-langtool"
     vox_langtool -> vox_codegen
+    node vox_ml_cli: "vox-ml-cli"
+    vox_ml_cli -> vox_codegen
     node vox_orchestrator_mcp: "vox-orchestrator-mcp"
     vox_orchestrator_mcp -> vox_codegen
     node vox_rn_codegen: "vox-rn-codegen"
@@ -130,10 +125,9 @@ graph {
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |
 | [`vox-cli-research`](./vox-cli-research.generated.md) | Direct workspace dependent |
 | [`vox-cli-tests`](./vox-cli-tests.generated.md) | Direct workspace dependent |
-| [`vox-codegen-svelte`](./vox-codegen-svelte.generated.md) | Direct workspace dependent |
-| [`vox-codegen-ts`](./vox-codegen-ts.generated.md) | Direct workspace dependent |
 | [`vox-integration-tests`](./vox-integration-tests.generated.md) | Direct workspace dependent |
 | [`vox-langtool`](./vox-langtool.generated.md) | Direct workspace dependent |
+| [`vox-ml-cli`](./vox-ml-cli.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Direct workspace dependent |
 | [`vox-rn-codegen`](./vox-rn-codegen.generated.md) | Direct workspace dependent |
 | [`vox-workflow-runtime`](./vox-workflow-runtime.generated.md) | Direct workspace dependent |

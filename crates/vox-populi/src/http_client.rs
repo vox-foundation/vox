@@ -75,6 +75,9 @@ pub struct PopuliHttpClient {
     client: ClientWithMiddleware,
     base: String,
     bearer: Option<String>,
+    /// Strict offline mode (`VOX_POPULI_OFFLINE`): loopback-only, no proxies, no redirects (`CTRL-05`).
+    offline: bool,
+    ledger: std::sync::Arc<crate::transport::privacy_ledger::PrivacyLedger>,
 }
 
 impl std::fmt::Debug for PopuliHttpClient {
@@ -96,9 +99,7 @@ impl PopuliHttpClient {
 
     /// Get mesh queue stats.
     pub async fn queue_stats(&self) -> Result<MeshQueueStats, PopuliRegistryError> {
-        let mut req = self
-            .client
-            .get(format!("{}/v1/populi/queue/stats", self.base));
+        let mut req = self.get(format!("{}/v1/populi/queue/stats", self.base))?;
         if let Some(ref token) = self.bearer {
             req = req.bearer_auth(token);
         }
@@ -132,8 +133,15 @@ impl PopuliHttpClient {
         while base.ends_with('/') {
             base.pop();
         }
-        let inner = vox_http_client::client_builder()
-            .timeout(timeout)
+        let offline = crate::transport::privacy_ledger::offline_from_env();
+        let mut builder = vox_http_client::client_builder().timeout(timeout);
+        if offline {
+            // Env proxies are honored when online (reqwest default); never when offline.
+            builder = builder
+                .no_proxy()
+                .redirect(reqwest::redirect::Policy::none());
+        }
+        let inner = builder
             .build()
             .expect("reqwest TLS stack must be available (platform TLS missing or misconfigured)");
         let client =
@@ -142,7 +150,38 @@ impl PopuliHttpClient {
             client,
             base,
             bearer: None,
+            offline,
+            ledger: Default::default(),
         }
+    }
+
+    /// Override offline mode (e.g. from a `--offline` flag). Rebuild via [`Self::new`] to also drop proxies/redirects.
+    #[must_use]
+    pub fn with_offline(mut self, offline: bool) -> Self {
+        self.offline = offline;
+        self
+    }
+
+    /// Record outbound attempts into a shared ledger (e.g. the control plane's).
+    #[must_use]
+    pub fn with_privacy_ledger(
+        mut self,
+        ledger: std::sync::Arc<crate::transport::privacy_ledger::PrivacyLedger>,
+    ) -> Self {
+        self.ledger = ledger;
+        self
+    }
+
+    /// Every outbound request passes here: validate + record (`CTRL-05`). Fails closed offline.
+    fn guard(&self, url: &str, payload: &[u8]) -> Result<(), PopuliRegistryError> {
+        self.ledger
+            .record_attempt(url, "populi_http", payload, self.offline, false, false)
+            .map_err(|e| PopuliRegistryError::Http(e.to_string()))
+    }
+
+    fn get(&self, url: String) -> Result<reqwest_middleware::RequestBuilder, PopuliRegistryError> {
+        self.guard(&url, &[])?;
+        Ok(self.client.get(url))
     }
 
     /// Attach `Authorization: Bearer …` to every request (e.g. matches server **`VOX_MESH_TOKEN`**).
@@ -187,6 +226,7 @@ impl PopuliHttpClient {
     ) -> Result<reqwest_middleware::RequestBuilder, PopuliRegistryError> {
         let body =
             serde_json::to_vec(payload).map_err(|e| PopuliRegistryError::Http(e.to_string()))?;
+        self.guard(url, &body)?;
         Ok(self
             .client
             .post(url.to_string())
@@ -224,7 +264,7 @@ impl PopuliHttpClient {
     pub async fn list_nodes(&self) -> Result<PopuliRegistryFile, PopuliRegistryError> {
         let url = format!("{}/v1/populi/nodes", self.base);
         let resp = self
-            .auth(self.client.get(url))
+            .auth(self.get(url)?)
             .send()
             .await
             .map_err(|e| PopuliRegistryError::Http(e.to_string()))?;
@@ -263,7 +303,7 @@ impl PopuliHttpClient {
     ) -> Result<crate::transport::FederationDirectoryResponse, PopuliRegistryError> {
         let url = format!("{}/v1/populi/federation/directory", self.base);
         let resp = self
-            .auth(self.client.get(url))
+            .auth(self.get(url)?)
             .send()
             .await
             .map_err(|e| PopuliRegistryError::Http(e.to_string()))?;
@@ -489,7 +529,7 @@ impl PopuliHttpClient {
     ) -> Result<RemoteExecLeaseListResponse, PopuliRegistryError> {
         let url = format!("{}/v1/populi/exec/leases", self.base);
         let resp = self
-            .auth(self.client.get(url))
+            .auth(self.get(url)?)
             .send()
             .await
             .map_err(|e| PopuliRegistryError::Http(e.to_string()))?;
@@ -635,7 +675,7 @@ impl PopuliHttpClient {
     ) -> Result<DispatchResponse, PopuliRegistryError> {
         let url = format!("{}/v1/populi/dispatch/result/{}", self.base, id);
         let resp = self
-            .auth(self.client.get(url))
+            .auth(self.get(url)?)
             .send()
             .await
             .map_err(|e| PopuliRegistryError::Http(e.to_string()))?;

@@ -1,7 +1,7 @@
 //! `vox quantize` — quantize a local SafeTensors model with vox-quantize.
 use std::path::PathBuf;
 
-use vox_quantize::{DevicePref, QuantMixture, quantize};
+use vox_quantize::{DevicePref, QuantMixture, QuantReport, TwoStepExportSpec};
 
 #[derive(Debug, clap::Args)]
 pub struct QuantizeArgs {
@@ -29,6 +29,10 @@ pub struct QuantizeArgs {
     /// behavior is unchanged from before this flag existed.
     #[arg(long)]
     pub target_vram_gib: Option<f64>,
+    /// llama.cpp `.imatrix` file (from `llama-imatrix`): tensors it covers pick
+    /// activation-weighted block scales instead of plain min/max.
+    #[arg(long)]
+    pub imatrix: Option<PathBuf>,
 }
 
 pub fn parse_mixture(s: &str) -> anyhow::Result<QuantMixture> {
@@ -51,6 +55,36 @@ pub fn parse_device(s: &str) -> anyhow::Result<DevicePref> {
         "cpu" => DevicePref::Cpu,
         other => anyhow::bail!("unknown --device `{other}` (expected auto|cuda|metal|cpu)"),
     })
+}
+
+/// Two-step export spec for a `--to` tier: `quantize` always dequantizes sources to full
+/// precision and writes a merged artifact, so both fp16 steps hold.
+pub fn two_step_spec(tier: &str) -> TwoStepExportSpec {
+    TwoStepExportSpec {
+        dequantized_to_fp16: true,
+        fused_in_fp16: true,
+        target_tier: tier.trim().to_ascii_lowercase(),
+        mlx_q_group_size: None,
+        training_base_precision: "fp16".into(),
+        serving_base_precision: tier.trim().to_ascii_lowercase(),
+        unmerged_adapter: false,
+    }
+}
+
+/// Policy-checked quantize: tier allow-list, then `quantize_two_step` with a real spec.
+pub fn quantize_checked(
+    req: &vox_quantize::QuantizeRequest,
+    tier: &str,
+    imatrix: Option<&vox_quantize::Imatrix>,
+) -> anyhow::Result<QuantReport> {
+    vox_quantize::validate_quant_tier_allowed(tier).map_err(anyhow::Error::msg)?;
+    let Some(im) = imatrix else {
+        return Ok(vox_quantize::quantize_two_step(req, &two_step_spec(tier))?);
+    };
+    // Same policy gates as `quantize_two_step`, then the calibrated engine path.
+    vox_quantize::validate_two_step_quant_export(&two_step_spec(tier))
+        .map_err(anyhow::Error::msg)?;
+    Ok(vox_quantize::quantize_calibrated(req, im)?)
 }
 
 pub fn run(args: QuantizeArgs) -> anyhow::Result<()> {
@@ -84,7 +118,15 @@ pub fn run(args: QuantizeArgs) -> anyhow::Result<()> {
         verify: !args.no_verify,
         device,
     };
-    let report = quantize(&req)?;
+    let imatrix = args
+        .imatrix
+        .as_deref()
+        .map(|p| {
+            vox_quantize::Imatrix::load_llama_file(p)
+                .map_err(|e| anyhow::anyhow!("--imatrix {}: {e}", p.display()))
+        })
+        .transpose()?;
+    let report = quantize_checked(&req, &args.to, imatrix.as_ref())?;
 
     if args.json {
         println!("{}", serde_json::to_string_pretty(&report)?);
@@ -127,6 +169,28 @@ mod tests {
     }
 
     #[test]
+    fn two_step_spec_passes_policy_and_matches_mixture() {
+        assert!(vox_quantize::validate_two_step_quant_export(&two_step_spec("Q4_K_M")).is_ok());
+        let req = vox_quantize::QuantizeRequest {
+            input_dir: "/nonexistent".into(),
+            output_dir: "/nonexistent-out".into(),
+            mixture: QuantMixture::Q4KM,
+            verify: false,
+            device: DevicePref::Cpu,
+        };
+        // Blocked tier is refused before any I/O.
+        let e = quantize_checked(&req, "q3_k_m", None)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("hard-blocked"), "{e}");
+        // Spec tier must match the mixture.
+        let e = quantize_checked(&req, "q8_0", None)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("does not match"), "{e}");
+    }
+
+    #[test]
     fn parse_device_maps_known_values() {
         assert!(matches!(parse_device("auto").unwrap(), DevicePref::Auto));
         assert!(matches!(parse_device("cuda").unwrap(), DevicePref::Cuda(0)));
@@ -163,6 +227,7 @@ mod tests {
             device: "auto".into(),
             json: false,
             target_vram_gib: Some(0.001),
+            imatrix: None,
         })
         .unwrap_err();
         let msg = err.to_string();
@@ -191,8 +256,27 @@ mod tests {
             device: "auto".into(),
             json: false,
             target_vram_gib: None,
+            imatrix: None,
         })
         .unwrap_err();
         assert!(!err.to_string().contains("short by"));
+    }
+
+    #[test]
+    fn run_rejects_an_unreadable_imatrix_file() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("config.json"), b"{}").unwrap();
+        let err = run(QuantizeArgs {
+            input: dir.path().to_path_buf(),
+            output: dir.path().join("out"),
+            to: "q4_k_m".into(),
+            no_verify: true,
+            device: "cpu".into(),
+            json: false,
+            target_vram_gib: None,
+            imatrix: Some(dir.path().join("missing.imatrix")),
+        })
+        .unwrap_err();
+        assert!(err.to_string().contains("--imatrix"), "{err}");
     }
 }

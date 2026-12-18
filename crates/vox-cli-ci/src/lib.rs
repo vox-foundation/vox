@@ -5,7 +5,7 @@
 /// `commands::runtime`). The moved dispatcher (`run::run`) calls `dispatch_heavy(&cmd)`
 /// first; vox-cli implements it on `VoxCliProviders`. Extends `GateStatusWriter` so the
 /// dispatcher can also record per-gate status through the same host object.
-pub trait HeavyGuardHost: vox_cli_contracts::GateStatusWriter {
+pub trait HeavyGuardHost: crate::cli_contracts::GateStatusWriter {
     /// Handle `cmd` if it is a Tier-2 guard: `Some(result)`. `None` ⇒ the dispatcher
     /// runs it as a Tier-1 (moved) guard.
     fn dispatch_heavy(
@@ -19,6 +19,7 @@ pub mod affected;
 pub mod benchmark_telemetry;
 pub mod build_bench;
 pub mod build_timings;
+pub mod cli_contracts;
 pub mod completion_quality;
 pub mod constants;
 pub mod coolify_eval;

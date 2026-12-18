@@ -27,6 +27,7 @@ vox-secrets = { workspace = true }
 vox-plugin-host = { workspace = true }
 vox-skills.workspace = true
 vox-openclaw-runtime = { workspace = true }
+vox-ast = { workspace = true }
 vox-db = { workspace = true, optional = true }
 vox-telemetry = { workspace = true }
 reqwest = { workspace = true, features = ["stream"] }
@@ -49,7 +50,6 @@ uuid = { workspace = true, features = ["v4"] }
 regex = { workspace = true }
 bytes = { workspace = true }
 anyhow = { workspace = true }
-vox-shell-stdlib-types = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = ["Win32_System_Console"] }

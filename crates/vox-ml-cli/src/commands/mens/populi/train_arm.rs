@@ -76,6 +76,10 @@ pub async fn run_train(
         orpo_lambda: early_orpo,
         kl_beta: early_kl,
         dpo_beta: early_dpo,
+        use_dora: opts.use_dora,
+        lora_dropout: opts.lora_dropout.unwrap_or(0.0),
+        osft_unfreeze_rank_ratio: opts.osft_unfreeze_rank_ratio,
+        qdora_seed_pass_rates_pp: opts.qdora_seed_pass_rates_pp.clone(),
         ..Default::default()
     }
     .validate_smart_tuning()?;
@@ -584,6 +588,18 @@ pub async fn run_train(
         opts.max_grad_norm = effective_max_grad_norm;
     }
     let plan_only = opts.plan_only;
+    if !plan_only {
+        audit_train_hyperparams(
+            rank,
+            alpha,
+            lr,
+            batch_size,
+            grad_accum,
+            effective_seq_len,
+            &data_dir.join("train.jsonl"),
+            effective_adapter_tag.as_deref(),
+        )?;
+    }
     let train_res = train::run_train(
         backend.into(),
         effective_model,
@@ -778,7 +794,19 @@ pub async fn run_train(
                 } else {
                     false
                 };
-                if !skip_ungated_push {
+                // HUBS-04/05: no publish without a passing live quantized-endpoint receipt.
+                let live_gate_ok = skip_ungated_push
+                    || match crate::commands::mens::eval_gate::live_promotion::require_live_endpoint_gate_for_publish(
+                        &card_output_dir,
+                        !force_ungated,
+                    ) {
+                        Ok(()) => true,
+                        Err(e) => {
+                            eprintln!("  {} HF auto-publish refused: {e:#}", "✗".red());
+                            false
+                        }
+                    };
+                if !skip_ungated_push && live_gate_ok {
                     match vox_populi::mens::hub_sync::publish_adapter_run_dir(
                         &card_output_dir,
                         None,
@@ -1439,6 +1467,83 @@ mod cloud_eval_gate_tests {
 fn jsonl_row_count(path: &std::path::Path) -> Option<usize> {
     let text = vox_bounded_fs::read_utf8_path_capped(path).ok()?;
     Some(text.lines().filter(|l| !l.trim().is_empty()).count())
+}
+
+/// `(total, truncated)` non-empty rows of a train JSONL; a row counts as truncated when its
+/// text is estimated (4 bytes/token) to exceed `seq_len`. `None` when unreadable.
+fn jsonl_truncation_counts(path: &Path, seq_len: usize) -> Option<(usize, usize)> {
+    let text = vox_bounded_fs::read_utf8_path_capped(path).ok()?;
+    let (mut total, mut trunc) = (0, 0);
+    for l in text.lines().filter(|l| !l.trim().is_empty()) {
+        total += 1;
+        // ponytail: raw-line bytes/4 token estimate; exact count needs the tokenizer.
+        if l.len() / 4 > seq_len {
+            trunc += 1;
+        }
+    }
+    Some((total, trunc))
+}
+
+/// SSOT-03 LoRA hyperparameter audit for `vox mens train` runs outside the canary runner.
+/// Runs only when the caller pinned rank/alpha (preset-resolved values are audited by the trainer).
+#[allow(clippy::too_many_arguments)]
+fn audit_train_hyperparams(
+    rank: Option<usize>,
+    alpha: Option<f32>,
+    lr: Option<f64>,
+    batch_size: Option<usize>,
+    grad_accum: Option<usize>,
+    seq_len: Option<usize>,
+    train_file: &Path,
+    spoke: Option<&str>,
+) -> anyhow::Result<()> {
+    if rank.is_none() && alpha.is_none() {
+        return Ok(());
+    }
+    let seq_len = seq_len.unwrap_or(256);
+    let (total_rows, truncated_rows) =
+        jsonl_truncation_counts(train_file, seq_len).unwrap_or((0, 0));
+    let report = vox_eval::attempt_ledger::audit_lora_hyperparam_preflight(
+        &vox_eval::attempt_ledger::LoraHyperparamConfig {
+            rank: rank.unwrap_or(16),
+            alpha: f64::from(alpha.unwrap_or(32.0)),
+            use_rslora: false,
+            learning_rate: lr.unwrap_or(2e-4),
+            effective_batch_seqs: batch_size
+                .unwrap_or(4)
+                .saturating_mul(grad_accum.unwrap_or(4)),
+            seq_len,
+            total_rows,
+            truncated_rows,
+            spoke_id: spoke.unwrap_or_default().to_string(),
+        },
+    );
+    if !report.ok {
+        anyhow::bail!(
+            "LoRA hyperparameter preflight failed: {}",
+            report.violations.join("; ")
+        );
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn train_audit_rejects_bad_scale_and_counts_truncation() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("train.jsonl");
+    std::fs::write(
+        &p,
+        format!("{{\"t\":\"{}\"}}\n{{\"t\":\"x\"}}\n", "a".repeat(400)),
+    )
+    .unwrap();
+    assert_eq!(jsonl_truncation_counts(&p, 50), Some((2, 1)));
+    let bad = audit_train_hyperparams(Some(16), Some(64.0), None, None, None, Some(50), &p, None);
+    assert!(bad.unwrap_err().to_string().contains("alpha/rank"));
+    assert!(
+        audit_train_hyperparams(Some(16), Some(32.0), None, None, None, Some(500), &p, None)
+            .is_ok()
+    );
 }
 
 #[cfg(test)]

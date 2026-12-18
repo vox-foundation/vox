@@ -19,7 +19,7 @@ fn demo_prompt(plan: str) to str {
     return plan
 }
 
-@subagent(policy = parallel, max_depth = 2)
+@subagent(policy = parallel, max_depth = 1)
 @uses(net, spawn)
 fn demo_subagent(goal: str) to str {
     return goal

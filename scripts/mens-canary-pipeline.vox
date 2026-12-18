@@ -1,0 +1,414 @@
+// vox:caps fs subprocess env
+// scripts/mens-canary-pipeline.vox
+//
+// VoxLang-first canary pipeline orchestrator (CANARY-01/03/04/05/06, v11.8):
+//   G1 (preflight) -> G2 (dataset build) -> base scores on the v118 relative-gate suites
+//   -> per seed: G4 (32-step micro-overfit probe)
+//   -> G5 (500 -> 1500 -> 5000 curve, sequential-McNemar / lift halt; at 5000: adapter
+//      scores, canary receipts, eval-gate)
+//   -> three-seed calibration -> ladder decision -> attempt ledger record.
+//
+// Every gate between stages is `vox mens canary <action>` (crates/vox-ml-cli/src/commands/mens/canary.rs);
+// a non-zero exit stops the pipeline (fail closed).
+//
+// Environment variables (non-secret config knobs only; VOX_SECRETS_BACKEND=env_only):
+//   VOX_CANARY_SPOKE      (default: "vox-lang")
+//   VOX_CANARY_RUNG       (default: "0.8B", or "4B" for "vox-arch" / "harness")
+//   VOX_CANARY_DRY_RUN    (default: "1" -> print planned commands; "0" -> execute via process.run)
+//   VOX_CANARY_SEEDS      (default: "42,43,44"; three seeds for the CANARY-03 calibration)
+//   VOX_CANARY_ATTEMPT_ID (default: "canary"; id recorded in the attempt ledger)
+//   VOX_CANARY_DIFF_AXES  (default: ""; comma-separated DiagnosisClass axes this attempt changed)
+//
+// `mens canary receipt` writes `<run>/canary_receipt.json` and `<run>/sealed_canary_receipt.json`
+// (vox_mens_canary_receipt_v1) from the policy's relative gate over the paired
+// `suite_report.<id>[.base].json` that `mens eval-spoke` writes. A spoke whose policy has no
+// relative gate (oratio, the ladder default) gets no receipt, so `three-seed` fails closed.
+
+fn default_rung_for_spoke(spoke: str) to str {
+    if spoke is "vox-arch" or spoke is "harness" {
+        return "4B"
+    }
+    return "0.8B"
+}
+
+fn model_for_rung(rung: str) to str {
+    if rung is "2B" {
+        return "Qwen/Qwen3.5-2B@15852e8c16360a2fea060d615a32b45270f8a8fc"
+    }
+    if rung is "4B" {
+        return "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
+    }
+    if rung is "9B" {
+        return "Qwen/Qwen3.5-9B@c202236235762e1c871ad0ccb60c8ee5ba337b9a"
+    }
+    if rung is "27B" {
+        return "Qwen/Qwen3.8-27B@37561816e66b5b9153b1b64c10968c18c1e6f4a0"
+    }
+    return "Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17"
+}
+
+fn policy_for_spoke(spoke: str) to str {
+    if spoke is "vox-lang" {
+        return "mens/config/eval-gates.yaml"
+    }
+    if spoke is "harness" {
+        return "mens/config/eval-gates-harness-v98.yaml"
+    }
+    if spoke is "vox-arch" {
+        return "mens/config/eval-gates-vox-arch.yaml"
+    }
+    if spoke is "rust" {
+        return "mens/config/eval-gates-rust.yaml"
+    }
+    if spoke is "oratio" {
+        return "mens/config/eval-gates-oratio.yaml"
+    }
+    return "mens/config/eval-gates-ladder.yaml"
+}
+
+// The `relative_gate.suites` of policy_for_spoke(spoke), scored for adapter and base.
+fn gate_suites_for_spoke(spoke: str) to list[str] {
+    if spoke is "vox-lang" {
+        return ["vuv_v2_powered_105", "vuv_v2_sealed_confirm", "humaneval_vox_control", "humaneval_vox_control_py", "humaneval_vox_control_ts"]
+    }
+    if spoke is "harness" {
+        return ["harness_powered_105", "harness_sealed_confirm", "harness_mcpbench_105", "harness_mcpbench_sealed", "harness_taubench_105", "harness_taubench_sealed"]
+    }
+    if spoke is "vox-arch" {
+        return ["vox_arch_powered_105", "vox_arch_sealed_confirm"]
+    }
+    if spoke is "rust" {
+        return ["rust_powered_105", "rust_sealed_confirm"]
+    }
+    return []
+}
+
+// `vox mens eval-spoke` on one v118 suite; `who` is ["--adapter", dir] or ["--base-model", id].
+fn eval_suite_args(suite: str, who: list[str], out: str) to list[str] {
+    let mut args = ["run", "-p", "vox-ml-cli", "--features", "gpu", "--", "mens", "eval-spoke", "--spoke", suite]
+    for a in who {
+        args.push(a)
+    }
+    args.push("-o")
+    args.push(out)
+    args.push("--resume")
+    return args
+}
+
+fn is_kl_floor_spoke(spoke: str) to bool {
+    return spoke is "vox-arch" or spoke is "harness"
+}
+
+fn run_cargo_step(args: list[str], dry_run: bool, label: str) to bool {
+    if dry_run {
+        print("[DRY-RUN] [" + label + "] VOX_SECRETS_BACKEND=env_only cargo " + args.join(" "))
+        return true
+    }
+
+    print("[EXEC] [" + label + "] cargo " + args.join(" "))
+    let proc = process.run("cargo", args)
+    if proc is None {
+        print("ERROR [" + label + "]: could not spawn cargo")
+        return false
+    }
+    let res = proc.unwrap()
+    if res.stdout.trim() isnt "" {
+        print(res.stdout.trim())
+    }
+    if res.code isnt 0 {
+        if res.stderr.trim() isnt "" {
+            print(res.stderr.trim())
+        }
+        print("ERROR [" + label + "]: cargo exited with code " + str(res.code))
+        return false
+    }
+    return true
+}
+
+// `vox mens canary <tail...>`; exits the pipeline when the gate refuses.
+fn canary_gate(tail: list[str], dry_run: bool, label: str, spoke: str, rung: str, attempt_id: str) {
+    let mut args = ["run", "-p", "vox-ml-cli", "--", "mens", "canary"]
+    for a in tail {
+        args.push(a)
+    }
+    if not run_cargo_step(args, dry_run, label) {
+        stop(label, spoke, rung, attempt_id)
+    }
+}
+
+// Stop the pipeline. A failed completed attempt needs a human diagnosis before it is
+// recorded (GATE-15), so print the exact ledger command instead of guessing one.
+fn stop(label: str, spoke: str, rung: str, attempt_id: str) {
+    print("STOPPED at " + label + ". If this attempt finished training, record it:")
+    let cmd = "  cargo run -p vox-ml-cli -- mens canary record --spoke " + spoke + " --rung " + rung + " --attempt-id " + attempt_id
+    print(cmd + " --status completed --diagnosis <gate_bookkeeping|data_contamination_or_coverage|hyperparameters_or_scale|capacity_limit>")
+    print("  (use --status incomplete_capped instead if it was cut short)")
+    process.exit(1)
+}
+
+fn check_tail(spoke: str, rung: str, data_dir: str, grad_accum: str) to list[str] {
+    let mut tail = [
+        "check", "--spoke", spoke, "--rung", rung,
+        "--rank", "16", "--alpha", "32", "--lr", "1e-4",
+        "--batch-size", "1", "--grad-accum", grad_accum, "--seq-len", "4096",
+        "--data-dir", data_dir
+    ]
+    if is_kl_floor_spoke(spoke) {
+        tail.push("--kl-beta")
+        tail.push("0.05")
+    }
+    return tail
+}
+
+fn main() {
+    env.set("VOX_SECRETS_BACKEND", "env_only")
+
+    let spoke = env.get("VOX_CANARY_SPOKE").unwrap_or("vox-lang")
+    let default_rung = default_rung_for_spoke(spoke)
+    let rung = env.get("VOX_CANARY_RUNG").unwrap_or(default_rung)
+    let dry_run_flag = env.get("VOX_CANARY_DRY_RUN").unwrap_or("1")
+    let seeds = env.get("VOX_CANARY_SEEDS").unwrap_or("42,43,44").split(",")
+    let attempt_id = env.get("VOX_CANARY_ATTEMPT_ID").unwrap_or("canary")
+    let diff_axes = env.get("VOX_CANARY_DIFF_AXES").unwrap_or("")
+    let dry_run = dry_run_flag isnt "0"
+
+    let model = model_for_rung(rung)
+    let policy = policy_for_spoke(spoke)
+    let gate_suites = gate_suites_for_spoke(spoke)
+    let base_dir = "mens/runs/canary-" + spoke + "-" + rung + "-base"
+    let curve_cuts = ["500", "1500", "5000"]
+    let data_seed = seeds[0]
+
+    print("=== MENS Canary Pipeline (G1 -> G2 -> G4 -> G5 -> calibrate -> decide) ===")
+    print("  Spoke:   " + spoke)
+    print("  Rung:    " + rung + " (" + model + ")")
+    print("  Policy:  " + policy)
+    print("  Seeds:   " + seeds.join(","))
+    print("  DryRun:  " + dry_run_flag)
+    print("  Secrets: VOX_SECRETS_BACKEND=env_only")
+
+    // Stage G1: Preflight (spoke-policy-guard + hardware probe)
+    let g1_guard_args = ["run", "-p", "vox-cli", "--", "ci", "spoke-policy-guard"]
+    if not run_cargo_step(g1_guard_args, dry_run, "G1:spoke-policy-guard") {
+        process.exit(1)
+    }
+
+    let g1_probe_args = [
+        "run", "-p", "vox-ml-cli", "--features", "gpu", "--",
+        "mens", "probe", "--detailed", "--model", model
+    ]
+    if not run_cargo_step(g1_probe_args, dry_run, "G1:hardware-probe") {
+        process.exit(1)
+    }
+
+    // Stage G2: Clean 4-layer decontaminated spoke datasets (500, 1500, 5000 rows)
+    for rows in curve_cuts {
+        let out_dir = "mens/data/canary/" + spoke + "/rows_" + rows
+        let g2_args = [
+            "run", "-p", "vox-ml-cli", "--",
+            "mens", "corpus", "build-spoke-dataset",
+            "--spoke", spoke,
+            "--out-dir", out_dir,
+            "--target-rows", rows,
+            "--max-anchor-ratio", "0.35",
+            "--seed", data_seed
+        ]
+        if not run_cargo_step(g2_args, dry_run, "G2:build-spoke-dataset:" + rows) {
+            process.exit(1)
+        }
+    }
+
+    // Base scores once per rung: every seed's final run pairs against the same base reports.
+    for suite in gate_suites {
+        let base_report = base_dir + "/suite_report." + suite + ".base.json"
+        if not run_cargo_step(eval_suite_args(suite, ["--base-model", model], base_report), dry_run, "G5:base-score:" + suite) {
+            process.exit(1)
+        }
+    }
+
+    let mut final_receipt_args = []
+    let mut first_final_run = ""
+    for seed in seeds {
+        let tag = "mens/runs/canary-" + spoke + "-" + rung + "-s" + seed
+
+        // Stage G4: 32-step micro-overfit probe. `vox mens train` has no --max-steps, so
+        // batch 1 x grad-accum 1 under a 2-minute cap, then `canary verify-g4` asserts
+        // >= 32 optimizer steps and a >= 10% loss drop from run_summary.json + telemetry.jsonl.
+        let g4_data_dir = "mens/data/canary/" + spoke + "/rows_500"
+        let g4_run_dir = tag + "-g4"
+        canary_gate(check_tail(spoke, rung, g4_data_dir, "1"), dry_run, "G4:check:s" + seed, spoke, rung, attempt_id)
+        let mut g4_args = [
+            "run", "-p", "vox-ml-cli", "--features", "gpu", "--",
+            "mens", "train",
+            "--model", model,
+            "--device", "best",
+            "--backend", "qlora",
+            "--tokenizer", "hf",
+            "--data-dir", g4_data_dir,
+            "--output-dir", g4_run_dir,
+            "--epochs", "1",
+            "--max-runtime-secs", "120",
+            "--lr", "1e-4",
+            "--rank", "16",
+            "--alpha", "32",
+            "--batch-size", "1",
+            "--grad-accum", "1",
+            "--seq-len", "4096",
+            "--seed", seed,
+            "--fast-corpus",
+            "--no-hf-sync"
+        ]
+        if is_kl_floor_spoke(spoke) {
+            g4_args.push("--kl-beta")
+            g4_args.push("0.05")
+        }
+        if not run_cargo_step(g4_args, dry_run, "G4:micro-overfit:s" + seed) {
+            stop("G4:micro-overfit:s" + seed, spoke, rung, attempt_id)
+        }
+        canary_gate(["verify-g4", "--run-dir", g4_run_dir, "--min-optimizer-steps", "32"], dry_run, "G4:verify:s" + seed, spoke, rung, attempt_id)
+
+        // Stage G5: 500 -> 1500 -> 5000 curve. `canary curve` halts on a sequential-McNemar
+        // early_fail (Epoch-1 stop) or on a lift below 2pp versus the previous cut.
+        let mut prev_report = ""
+        let mut last_run_dir = ""
+        for rows in curve_cuts {
+            let g5_data_dir = "mens/data/canary/" + spoke + "/rows_" + rows
+            let g5_run_dir = tag + "-g5-" + rows
+            canary_gate(check_tail(spoke, rung, g5_data_dir, "8"), dry_run, "G5:check:s" + seed + ":" + rows, spoke, rung, attempt_id)
+            let mut g5_train_args = [
+                "run", "-p", "vox-ml-cli", "--features", "gpu", "--",
+                "mens", "train",
+                "--model", model,
+                "--device", "best",
+                "--backend", "qlora",
+                "--tokenizer", "hf",
+                "--data-dir", g5_data_dir,
+                "--output-dir", g5_run_dir,
+                "--epochs", "1",
+                "--lr", "1e-4",
+                "--rank", "16",
+                "--alpha", "32",
+                "--batch-size", "1",
+                "--grad-accum", "8",
+                "--seq-len", "4096",
+                "--seed", seed,
+                "--fast-corpus",
+                "--no-hf-sync"
+            ]
+            if is_kl_floor_spoke(spoke) {
+                g5_train_args.push("--kl-beta")
+                g5_train_args.push("0.05")
+            }
+            if not run_cargo_step(g5_train_args, dry_run, "G5:train-curve:s" + seed + ":" + rows) {
+                stop("G5:train-curve:s" + seed + ":" + rows, spoke, rung, attempt_id)
+            }
+
+            let compare_report = g5_run_dir + "/reasoning_compare.json"
+            let g5_seq_args = [
+                "run", "-p", "vox-ml-cli", "--features", "gpu", "--",
+                "mens", "eval-reasoning-compare",
+                "--base", model,
+                "--adapter", g5_run_dir,
+                "--out", compare_report,
+                "--sequential"
+            ]
+            if not run_cargo_step(g5_seq_args, dry_run, "G5:sequential-mcnemar:s" + seed + ":" + rows) {
+                stop("G5:sequential-mcnemar:s" + seed + ":" + rows, spoke, rung, attempt_id)
+            }
+            let mut curve_tail = ["curve", "--report", compare_report]
+            if prev_report isnt "" {
+                curve_tail.push("--prev-report")
+                curve_tail.push(prev_report)
+            }
+            canary_gate(curve_tail, dry_run, "G5:curve-halt:s" + seed + ":" + rows, spoke, rung, attempt_id)
+
+            prev_report = compare_report
+            last_run_dir = g5_run_dir
+            if rows isnt "5000" {
+                continue
+            }
+
+            // Final cut: score the relative-gate suites, pair them with the base reports, and
+            // write the canary receipts before the eval-gate (which runs the same relative gate).
+            for suite in gate_suites {
+                let report = g5_run_dir + "/suite_report." + suite + ".json"
+                if not run_cargo_step(eval_suite_args(suite, ["--adapter", g5_run_dir], report), dry_run, "G5:adapter-score:s" + seed + ":" + suite) {
+                    stop("G5:adapter-score:s" + seed + ":" + suite, spoke, rung, attempt_id)
+                }
+                let base_name = "/suite_report." + suite + ".base.json"
+                if dry_run {
+                    print("[DRY-RUN] copy " + base_dir + base_name + " -> " + g5_run_dir + base_name)
+                } else {
+                    match fs.copy(base_dir + base_name, g5_run_dir + base_name) {
+                        Ok(_) => print("[EXEC] copied " + base_name)
+                        Error(m) => {
+                            print("ERROR: copy base report " + base_name + ": " + m)
+                            stop("G5:copy-base:s" + seed, spoke, rung, attempt_id)
+                        }
+                    }
+                }
+            }
+            canary_gate([
+                "receipt", "--run-dir", g5_run_dir, "--policy", policy, "--data-dir", g5_data_dir
+            ], dry_run, "GATE-10:receipt:s" + seed, spoke, rung, attempt_id)
+
+            // vox-lang's eval-gate blocks on anti_stub + pass_at_k, which eval-local writes.
+            if spoke is "vox-lang" {
+                let g5_local_args = [
+                    "run", "-p", "vox-ml-cli", "--features", "gpu", "--",
+                    "mens", "eval-local",
+                    "--model", g5_run_dir + "/candle_qlora_adapter.safetensors",
+                    "--bench", "mens/data/heldout_bench",
+                    "-o", g5_run_dir + "/eval_local_report.json"
+                ]
+                if not run_cargo_step(g5_local_args, dry_run, "G5:eval-local:s" + seed + ":" + rows) {
+                    stop("G5:eval-local:s" + seed + ":" + rows, spoke, rung, attempt_id)
+                }
+            }
+
+            let g5_gate_args = [
+                "run", "-p", "vox-ml-cli", "--",
+                "mens", "eval-gate",
+                "--run-dir", g5_run_dir,
+                "--policy", policy,
+                "--no-hf-sync"
+            ]
+            if not run_cargo_step(g5_gate_args, dry_run, "G5:eval-gate:s" + seed + ":" + rows) {
+                stop("G5:eval-gate:s" + seed + ":" + rows, spoke, rung, attempt_id)
+            }
+        }
+        final_receipt_args.push("--receipt")
+        final_receipt_args.push(last_run_dir + "/canary_receipt.json")
+        if first_final_run is "" {
+            first_final_run = last_run_dir
+        }
+    }
+
+    // CANARY-03: p < 0.05 (verdict Pass), b_only <= 3, 0 skipped SyntaxSpans, seed spread.
+    let mut three_seed_tail = ["three-seed"]
+    for a in final_receipt_args {
+        three_seed_tail.push(a)
+    }
+    canary_gate(three_seed_tail, dry_run, "CANARY-03:three-seed", spoke, rung, attempt_id)
+
+    // CANARY-05/06: primary n >= 105, disjoint sealed confirm, then the RLVR cleanup trigger.
+    // The decision (with fresh_prompts_only for RLVR) lands in mens/runs/ledger/<spoke>__<rung>.decision.json.
+    canary_gate([
+        "decide", "--spoke", spoke, "--rung", rung,
+        "--receipt", first_final_run + "/canary_receipt.json",
+        "--sealed-receipt", first_final_run + "/sealed_canary_receipt.json"
+    ], dry_run, "CANARY-05:decide", spoke, rung, attempt_id)
+
+    // GATE-13..15: a passed attempt burns one of the cell's three slots.
+    let mut record_tail = [
+        "record", "--spoke", spoke, "--rung", rung,
+        "--attempt-id", attempt_id, "--status", "completed", "--passed"
+    ]
+    if diff_axes isnt "" {
+        record_tail.push("--manifest-diff-axes")
+        record_tail.push(diff_axes)
+    }
+    canary_gate(record_tail, dry_run, "GATE-13:record", spoke, rung, attempt_id)
+
+    print("=== Canary pipeline complete ===")
+}

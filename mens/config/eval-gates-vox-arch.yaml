@@ -1,0 +1,39 @@
+# Per-spoke eval gate for the `vox-arch` spoke (Vox workspace Rust idioms & DAG boundaries).
+supervised_ratio:
+  min_pct: 10.0
+  block: true
+
+suites:
+  vox_arch_rust_bench:
+    report_file: suite_report.vox_arch_rust_bench.json
+    min_problem_count: 10
+    min_pass_rate: 0.20
+    max_mcnemar_p: 0.05
+    block: true
+    require_report: true
+
+# Tri-state relative promotion gate (GATE-10..12, CORP-06). Paired challenger-vs-base on the
+# digest-verified n>=105 powered suite (contracts/eval/heldout-digests.v2.json), its sealed
+# confirmation split as a non-inferiority guard. Only Pass passes: an underpowered primary
+# is Inconclusive and blocks. Each suite needs suite_report.<id>.json (adapter) and
+# suite_report.<id>.base.json (base) in the run dir. lint_gate_policy runs at load and per run:
+# min_usable_floor must be > 0 and >= the base's measured pass rate, so re-register (commit) a
+# higher floor before the run if the base measures above it.
+relative_gate:
+  block: true
+  policy:
+    policy_version: 1
+    base_pin: "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
+    alpha: 0.05
+    max_regressions: 10
+    min_usable_floor: 0.50
+    pre_registered_effect: 0.12
+    expected_discordant_rate: 0.18  # keeps n>=105 at >=80% exact McNemar power for +12 pp
+    committed_before_receipt: true
+  suites:
+    vox_arch_powered_105:
+      role: primary
+      min_powered_n: 105
+    vox_arch_sealed_confirm:
+      role: guard_non_inferiority
+      margin: 0.15

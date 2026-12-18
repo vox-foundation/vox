@@ -324,7 +324,8 @@ mod tests {
 
         set_test_privacy_override(Some("local_only"));
         assert!(privacy_allows(&gate_spec("ollama-m", ProviderType::Ollama)));
-        assert!(privacy_allows(&gate_spec(
+        // LocalOnly is loopback-only: the mesh is excluded (it is allowed under MeshOnly).
+        assert!(!privacy_allows(&gate_spec(
             "mesh-m",
             ProviderType::PopuliMesh
         )));

@@ -150,6 +150,11 @@ where
         budget.max_input_tokens,
         budget.max_output_tokens,
     );
+    // Fence the real history so the prose compressor (SSOT §2.1) acts on it; code fences inside stay verbatim.
+    let user_prompt = crate::prose_compress::compress_for_session(
+        "context_condense",
+        &format!("<session_history>\n{user_prompt}\n</session_history>"),
+    );
     let est_tokens_in = ContextCompactor::estimate_tokens(&sys_prompt)
         + ContextCompactor::estimate_tokens(&user_prompt);
 
@@ -338,6 +343,28 @@ mod tests {
             "new decisions must be merged: {:?}",
             res.summary.decisions
         );
+    }
+
+    #[tokio::test]
+    async fn condense_input_is_fenced_as_session_history() {
+        let seen = std::sync::Arc::new(parking_lot::Mutex::new(String::new()));
+        let sink = seen.clone();
+        let _ = condense_dropped_turns_with_caller(
+            Some(LlmConfig::ollama("vox-mens-harness-condense")),
+            None,
+            &sample_turns(),
+            None,
+            &CompactionCondenseBudget::default(),
+            move |msgs, _cfg| {
+                *sink.lock() = msgs.last().map(|m| m.content.clone()).unwrap_or_default();
+                async { Err("stop".to_string()) }
+            },
+        )
+        .await;
+        let user = seen.lock().clone();
+        assert!(user.starts_with("<session_history>"), "{user}");
+        assert!(user.ends_with("</session_history>"), "{user}");
+        assert!(user.contains("handlers_compaction.rs"), "{user}");
     }
 
     #[tokio::test]

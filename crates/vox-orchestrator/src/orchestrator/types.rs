@@ -20,6 +20,14 @@ pub enum OrchestratorError {
     /// Parent agent for delegation spawn was not found.
     #[error("Delegation parent agent {0} not found")]
     DelegationParentNotFound(AgentId),
+    /// Delegated spawn refused by the dispatch router (star topology: leaf workers cannot spawn).
+    #[error("Spawn rejected: delegation chain depth {chain_depth} reaches limit {max}")]
+    SpawnRejected {
+        /// Delegation hops above the requested parent.
+        chain_depth: u32,
+        /// `DispatchConfig::max_chain_depth`.
+        max: u32,
+    },
     /// Lookup failed for the given task id.
     #[error("Task {0} not found")]
     TaskNotFound(TaskId),

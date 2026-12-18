@@ -21,6 +21,60 @@ pub struct EvalGatePolicy {
     pub collateral_damage: CollateralDamageGate,
     #[serde(default)]
     pub suites: BTreeMap<String, SuiteGate>,
+    /// Tri-state relative promotion gate over paired base/challenger suites (`GATE-10..12`).
+    #[serde(default)]
+    pub relative_gate: Option<RelativeGateConfig>,
+}
+
+/// `relative_gate:` block. Suites are digest-verified `mens/data/v118_powered` ids; each needs
+/// `suite_report.<id>.json` (challenger) and `suite_report.<id>.base.json` (base) in the run dir.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RelativeGateConfig {
+    pub policy: vox_eval::relative_gate::RelativeGatePolicy,
+    pub suites: BTreeMap<String, RelativeSuiteSpec>,
+    #[serde(default = "default_true")]
+    pub block: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RelativeSuiteSpec {
+    pub role: RelativeSuiteRole,
+    /// Non-inferiority margin; required for `guard_non_inferiority`.
+    #[serde(default)]
+    pub margin: Option<f64>,
+    #[serde(default)]
+    pub min_powered_n: usize,
+}
+
+/// Flat YAML spelling of [`vox_eval::relative_gate::SuiteRole`] (no YAML tags).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RelativeSuiteRole {
+    Primary,
+    GuardNonInferiority,
+    DiagnosticHolm,
+}
+
+impl RelativeSuiteSpec {
+    pub fn suite_role(&self) -> Result<vox_eval::relative_gate::SuiteRole> {
+        use vox_eval::relative_gate::SuiteRole;
+        Ok(match (self.role, self.margin) {
+            (RelativeSuiteRole::Primary, None) => SuiteRole::PrimaryMcNemar,
+            (RelativeSuiteRole::GuardNonInferiority, Some(margin)) => {
+                SuiteRole::GuardNonInferiority { margin }
+            }
+            (RelativeSuiteRole::DiagnosticHolm, None) => SuiteRole::DiagnosticHolm,
+            (role, margin) => {
+                anyhow::bail!("relative_gate suite role {role:?} with margin {margin:?} is invalid")
+            }
+        })
+    }
+}
+
+fn default_true() -> bool {
+    true
 }
 
 /// Per-suite behavioral/functional evaluation gate (`338-07`, `338-08`).
@@ -259,12 +313,49 @@ pub fn validate_collateral_rule(gate: &CollateralDamageGate, path: &Path) -> Res
     Ok(())
 }
 
+/// Legacy per-suite lint: a `min_pass_rate` of 0 is no usability floor and an
+/// `max_mcnemar_p` of 1 or more never rejects, so both are refused.
+pub fn lint_legacy_suites(policy: &EvalGatePolicy) -> Vec<String> {
+    let mut errs = Vec::new();
+    for (id, s) in &policy.suites {
+        if s.min_pass_rate.is_some_and(|r| r <= 0.0) {
+            errs.push(format!(
+                "suite `{id}`: min_pass_rate must be > 0 (no 0.0 usability floor)"
+            ));
+        }
+        if s.max_mcnemar_p.is_some_and(|p| p >= 1.0) {
+            errs.push(format!(
+                "suite `{id}`: max_mcnemar_p must be < 1.0 (a p >= 1 never gates)"
+            ));
+        }
+    }
+    errs
+}
+
 /// Load policy from path.
 pub fn load_policy(path: &Path) -> Result<EvalGatePolicy> {
     let content = read_utf8_path_capped(path)?;
     let policy: EvalGatePolicy = serde_yaml::from_str(&content)
         .map_err(|e| anyhow::anyhow!("policy at {}: {e}", path.display()))?;
     validate_collateral_rule(&policy.collateral_damage, path)?;
+    let legacy = lint_legacy_suites(&policy);
+    if !legacy.is_empty() {
+        anyhow::bail!("policy at {}: {}", path.display(), legacy.join("; "));
+    }
+    if let Some(rg) = &policy.relative_gate {
+        // GATE-12: static lint at load; the observed base rate is re-linted per run.
+        vox_eval::relative_gate::lint_gate_policy(&rg.policy, 0.0).map_err(|errs| {
+            anyhow::anyhow!(
+                "policy at {}: relative_gate: {}",
+                path.display(),
+                errs.join("; ")
+            )
+        })?;
+        for (id, spec) in &rg.suites {
+            spec.suite_role()
+                .map_err(|e| anyhow::anyhow!("policy at {}: suite `{id}`: {e}", path.display()))?;
+        }
+    }
     Ok(policy)
 }
 
@@ -279,6 +370,40 @@ pub fn load_policy_value(path: &Path) -> Result<serde_json::Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_checked_in_gate_policy_loads_and_lints_clean() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../mens/config");
+        let mut n = 0;
+        for e in std::fs::read_dir(&dir).unwrap() {
+            let p = e.unwrap().path();
+            let name = p.file_name().unwrap().to_string_lossy().into_owned();
+            // bfcl has its own schema (bfcl.rs); everything else is an EvalGatePolicy.
+            if !(name.starts_with("eval-gates") && name.ends_with(".yaml"))
+                || name == "eval-gates-bfcl.yaml"
+            {
+                continue;
+            }
+            let policy = load_policy(&p).unwrap_or_else(|e| panic!("{name}: {e:#}"));
+            let errs = lint_legacy_suites(&policy);
+            assert!(errs.is_empty(), "{name}: {errs:?}");
+            if let Some(rg) = &policy.relative_gate {
+                vox_eval::relative_gate::lint_gate_policy(&rg.policy, 0.0)
+                    .unwrap_or_else(|e| panic!("{name}: {e:?}"));
+            }
+            n += 1;
+        }
+        assert!(n >= 19, "expected the full eval-gates*.yaml set, saw {n}");
+    }
+
+    #[test]
+    fn legacy_lint_refuses_zero_floor_and_p_ge_one() {
+        let p: EvalGatePolicy = serde_yaml::from_str(
+            "suites:\n  a: {min_pass_rate: 0.0}\n  b: {max_mcnemar_p: 1.01}\n  c: {min_pass_rate: 0.1, max_mcnemar_p: 0.05}\n",
+        )
+        .unwrap();
+        assert_eq!(lint_legacy_suites(&p).len(), 2);
+    }
 
     const SLICE: &[u8] = b"{\"id\":\"a\"}\n{\"id\":\"b\"}\n{\"id\":\"c\"}\n";
 

@@ -212,6 +212,10 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
             orpo_lambda,
             kl_beta,
             dpo_beta,
+            use_dora,
+            lora_dropout,
+            osft_unfreeze_rank_ratio,
+            qdora_seed_pass_rates,
         } => {
             if no_hf_sync {
                 #[allow(unsafe_code)]
@@ -308,6 +312,10 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                     orpo_lambda,
                     kl_beta,
                     dpo_beta,
+                    use_dora,
+                    lora_dropout,
+                    osft_unfreeze_rank_ratio,
+                    qdora_seed_pass_rates_pp: qdora_seed_pass_rates,
                     ..Default::default()
                 },
             )
@@ -341,6 +349,25 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
         }
 
         #[cfg(feature = "gpu")]
+        PopuliAction::AloraDispatch {
+            base_url,
+            alora_config,
+            system,
+            trigger,
+            spokes,
+        } => {
+            use vox_populi::mens::serving::{VllmLoraClient, launch::load_alora_config};
+            let cfg = load_alora_config(&alora_config)?;
+            let names: Vec<&str> = spokes.iter().map(String::as_str).collect();
+            let client = VllmLoraClient::new(base_url, names.len());
+            let out = client
+                .dispatch_alora_spokes(&system, &[], &trigger, &names, &cfg)
+                .await?;
+            println!("{}", serde_json::to_string_pretty(&out)?);
+            Ok(())
+        }
+
+        #[cfg(feature = "gpu")]
         PopuliAction::Serve {
             model,
             port,
@@ -352,7 +379,80 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
             model_hf: _model_hf,
             max_runtime_secs: _max_runtime_secs,
             persistent: _persistent,
+            engine,
+            kv_cache_fp8,
+            training_active,
+            grammar,
+            grammar_schema,
+            grammar_engine_pin,
+            alora_config,
         } => {
+            if let Some(engine) = engine.as_deref() {
+                use vox_populi::mens::serving::{
+                    launch::{self, GrammarRequest, plan_external_serve_with_grammar},
+                    vllm_lora::*,
+                };
+                let model_id = _model_hf.clone().ok_or_else(|| {
+                    anyhow::anyhow!("--engine requires --model-hf <hub model id>")
+                })?;
+                let vllm = engine.eq_ignore_ascii_case("vllm");
+                anyhow::ensure!(
+                    vllm || engine.eq_ignore_ascii_case("omlx"),
+                    "--engine must be vllm or omlx"
+                );
+                let policy = ServingHubPolicy {
+                    engine: if vllm {
+                        ServingEngineKind::Vllm
+                    } else {
+                        ServingEngineKind::MlxLocalServer
+                    },
+                    engine_version: std::env::var("VOX_VLLM_VERSION")
+                        .unwrap_or_else(|_| "0.35.0".into()),
+                    max_loras: if vllm { 4 } else { 0 },
+                    max_lora_rank: if vllm { 32 } else { 0 },
+                    deployed_lora_rank: if vllm { 32 } else { 0 },
+                    grammar_constrained: false,
+                    alora: alora_config
+                        .as_deref()
+                        .map(launch::load_alora_config)
+                        .transpose()?,
+                };
+                let mode = match grammar.to_ascii_lowercase().as_str() {
+                    "none" => vox_constrained_gen::GrammarMode::None,
+                    "vox" => vox_constrained_gen::GrammarMode::Vox,
+                    other => anyhow::bail!("--grammar must be none or vox, got {other}"),
+                };
+                let json_schema = grammar_schema
+                    .as_ref()
+                    .map(|p| -> anyhow::Result<serde_json::Value> {
+                        Ok(serde_json::from_str(&std::fs::read_to_string(p)?)?)
+                    })
+                    .transpose()?;
+                let req = GrammarRequest {
+                    mode,
+                    json_schema,
+                    engine_version_pin: grammar_engine_pin,
+                };
+                let mut launch = plan_external_serve_with_grammar(
+                    &policy,
+                    &model_id,
+                    training_active,
+                    kv_cache_fp8,
+                    &req,
+                )?;
+                launch.args.extend(["--port".into(), port.to_string()]);
+                eprintln!("decode: {}", launch.decode_reason);
+                // `--model <run dir>` (when given) receives the measured serving VRAM for the hub card.
+                let status = launch::serve_and_record_vram(
+                    launch.command(&std::env::temp_dir().join("vox-grammar"))?,
+                    model.as_deref().filter(|p| p.is_dir()),
+                    port,
+                    vox_populi::mens::hardware::HardwareRegistry::monitor,
+                    std::time::Duration::from_secs(900),
+                )?;
+                anyhow::ensure!(status.success(), "{} exited with {status}", launch.program);
+                return Ok(());
+            }
             if cloud != "local" {
                 #[cfg(feature = "cloud")]
                 {
@@ -494,6 +594,9 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
             let _ = _global_json;
             status::run_status(run_dir, _global_json, quotas, config, db).await
         }
+
+        #[cfg(feature = "quantize")]
+        PopuliAction::ExportMlx(args) => crate::commands::mens::export_mlx::run(args),
 
         #[cfg(feature = "gpu")]
         PopuliAction::MergeQlora {
@@ -914,6 +1017,10 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                         "vox mens sync-local-plugin requires the `gpu` feature; rebuild with `--features gpu`"
                     )
                 }
+            }
+
+            super::mens_tail_subcommands::PopuliMensTail::Canary(a) => {
+                crate::commands::mens::canary::run(a)
             }
 
             #[cfg(feature = "cloud")]
@@ -1504,5 +1611,60 @@ mod export_gguf_message_tests {
                 );
             }
         }
+    }
+}
+
+#[cfg(all(test, feature = "gpu"))]
+mod alora_dispatch_tests {
+    use super::*;
+    use std::io::{Read, Write};
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn alora_dispatch_action_posts_one_request_per_spoke() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base_url = format!("http://{}", l.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            for _ in 0..2 {
+                let (mut s, _) = l.accept().unwrap();
+                let (mut buf, mut chunk) = (Vec::new(), [0u8; 4096]);
+                loop {
+                    let k = s.read(&mut chunk).unwrap();
+                    buf.extend_from_slice(&chunk[..k]);
+                    let t = String::from_utf8_lossy(&buf).to_string();
+                    if let Some(i) = t.find("\r\n\r\n") {
+                        let len = t[..i]
+                            .lines()
+                            .find_map(|l| {
+                                l.to_ascii_lowercase()
+                                    .strip_prefix("content-length:")
+                                    .map(|v| v.trim().parse::<usize>().unwrap())
+                            })
+                            .unwrap_or(0);
+                        if buf.len() >= i + 4 + len {
+                            break;
+                        }
+                    }
+                }
+                let r = r#"{"choices":[]}"#;
+                write!(s, "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{r}", r.len()).unwrap();
+            }
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = dir.path().join("alora.json");
+        std::fs::write(&cfg, r#"{"vllm_version":"0.35.0","promoted_spoke_count":2,"lora_rank":16,"target_modules":"AllLinear","invocation_token_index":1,"pre_invocation_adapter_id":null}"#).unwrap();
+        run(
+            PopuliAction::AloraDispatch {
+                base_url,
+                alora_config: cfg,
+                system: "sys".into(),
+                trigger: "go".into(),
+                spokes: vec!["a".into(), "b".into()],
+            },
+            false,
+            false,
+        )
+        .await
+        .unwrap();
+        server.join().unwrap();
     }
 }

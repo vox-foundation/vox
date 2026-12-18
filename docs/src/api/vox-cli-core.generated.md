@@ -35,7 +35,7 @@ Shared library for CLI primitives.
 |---|---|
 | `db` | dep:vox-db, dep:vox-gamify, dep:vox-repository |
 | `default` | db, orchestrator |
-| `orchestrator` | dep:vox-orchestrator, dep:vox-orchestrator-driver |
+| `orchestrator` | dep:vox-orchestrator |
 
 ## Workspace Dependencies
 
@@ -46,7 +46,6 @@ Shared library for CLI primitives.
 | [`vox-foundation`](./vox-foundation.generated.md) | Normal |
 | [`vox-gamify`](./vox-gamify.generated.md) | Normal |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Normal |
-| [`vox-orchestrator-driver`](./vox-orchestrator-driver.generated.md) | Normal |
 | [`vox-repository`](./vox-repository.generated.md) | Normal |
 | [`vox-secrets`](./vox-secrets.generated.md) | Normal |
 | [`vox-bounded-fs`](./vox-bounded-fs.generated.md) | Development |
@@ -112,8 +111,6 @@ graph {
     vox_cli_core -> vox_jsonschema_util
     node vox_orchestrator: "vox-orchestrator"
     vox_cli_core -> vox_orchestrator
-    node vox_orchestrator_driver: "vox-orchestrator-driver"
-    vox_cli_core -> vox_orchestrator_driver
     node vox_repository: "vox-repository"
     vox_cli_core -> vox_repository
     node vox_secrets: "vox-secrets"

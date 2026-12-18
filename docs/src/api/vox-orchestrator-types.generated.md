@@ -89,8 +89,6 @@ graph {
     vox_orchestrator_models -> vox_orchestrator_types
     node vox_orchestrator_queue: "vox-orchestrator-queue"
     vox_orchestrator_queue -> vox_orchestrator_types
-    node vox_orchestrator_test_helpers: "vox-orchestrator-test-helpers"
-    vox_orchestrator_test_helpers -> vox_orchestrator_types
     node vox_research_shim: "vox-research-shim"
     vox_research_shim -> vox_orchestrator_types
 }
@@ -106,7 +104,6 @@ graph {
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-models`](./vox-orchestrator-models.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-queue`](./vox-orchestrator-queue.generated.md) | Direct workspace dependent |
-| [`vox-orchestrator-test-helpers`](./vox-orchestrator-test-helpers.generated.md) | Direct workspace dependent |
 | [`vox-research-shim`](./vox-research-shim.generated.md) | Direct workspace dependent |
 
 ### Deep Public Symbols (Source-Anchored)

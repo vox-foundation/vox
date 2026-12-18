@@ -38,8 +38,6 @@ graph {
     l1_primitives -> vox_identity
     node vox_jsonschema_util: "vox-jsonschema-util (library)"
     l1_primitives -> vox_jsonschema_util
-    node vox_language_surface: "vox-language-surface (library)"
-    l1_primitives -> vox_language_surface
     node vox_mesh_transport: "vox-mesh-transport (library)"
     l1_primitives -> vox_mesh_transport
     node vox_openai: "vox-openai (library)"
@@ -58,6 +56,8 @@ graph {
     l1_primitives -> vox_research_events
     node vox_rule_pack: "vox-rule-pack (library)"
     l1_primitives -> vox_rule_pack
+    node vox_scaling_policy: "vox-scaling-policy (library)"
+    l1_primitives -> vox_scaling_policy
 }
 ```
 
@@ -75,7 +75,6 @@ graph {
 | [`vox-http-client`](../../api/vox-http-client.generated.md) | `library` | 25 | — |
 | [`vox-identity`](../../api/vox-identity.generated.md) | `library` | — | — |
 | [`vox-jsonschema-util`](../../api/vox-jsonschema-util.generated.md) | `library` | — | — |
-| [`vox-language-surface`](../../api/vox-language-surface.generated.md) | `library` | — | — |
 | [`vox-mesh-transport`](../../api/vox-mesh-transport.generated.md) | `library` | — | — |
 | [`vox-openai`](../../api/vox-openai.generated.md) | `library` | — | — |
 | [`vox-package-types`](../../api/vox-package-types.generated.md) | `library` | — | — |

@@ -51,6 +51,8 @@ pub(crate) struct IndexRow {
     pub adapter_evidence: AdapterEvidence,
     pub hub: HubCell,
     pub peak_mb: Option<u64>,
+    /// Measured serving VRAM in MiB; separate from the training `peak_mb`.
+    pub serving_vram_mib: Option<u64>,
     /// Held-out pass@1 under the current prompt protocol; adapter fields only for `Current` evidence.
     pub heldout: Option<HeldOut>,
     /// One cell per spoke, in `hub-cards.yaml` order.
@@ -66,6 +68,11 @@ impl IndexRow {
 
     pub fn peak_text(&self) -> String {
         self.peak_mb
+            .map_or_else(|| "not recorded".to_string(), |mb| format!("{mb} MiB"))
+    }
+
+    pub fn serving_vram_text(&self) -> String {
+        self.serving_vram_mib
             .map_or_else(|| "not recorded".to_string(), |mb| format!("{mb} MiB"))
     }
 }
@@ -256,6 +263,16 @@ pub(crate) fn index_facts(namespace: &str, entries: &[(SizeSyncRow, RunRecords)]
             .as_ref()
             .filter(|_| gate.trained)
             .and_then(|t| t["peak_mb"].as_u64());
+        let serving_vram_mib = rec
+            .run_summary
+            .as_ref()
+            .and_then(|s| s["serving_vram_mib"].as_u64())
+            .or_else(|| {
+                rec.adapter_card
+                    .as_ref()
+                    .and_then(|c| c["serving_vram_mib"].as_u64())
+            })
+            .filter(|_| gate.trained);
         let heldout = held_out(rec, &evidence).filter(|_| gate.trained);
         let reevaluate = evidence != AdapterEvidence::Current;
         if gate.trained && (gate.state != GateState::Passed || reevaluate) {
@@ -301,6 +318,7 @@ pub(crate) fn index_facts(namespace: &str, entries: &[(SizeSyncRow, RunRecords)]
             adapter_evidence: evidence,
             hub: hub_cell(sync),
             peak_mb,
+            serving_vram_mib,
             heldout,
             cells: Vec::new(),
         };

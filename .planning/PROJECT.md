@@ -639,6 +639,10 @@ All 8 parallel/legacy workstreams (`autonomy-ux`, `code-atlas`, `discoverability
 - `research-trial-flywheel` (`.planning/milestones/ws-research-trial-flywheel-2026-11-13/`) — v1.1 Research Trial Flywheel
 - `voxdiagram` (`.planning/milestones/ws-voxdiagram-2026-11-13/`) — v1.7 VoxDiagram
 
+## Active Parallel Milestone: v11.8 (`mens-hub-spoke-pipeline-v118`) — Decoupled Hub-and-Spoke, 4-Tier Triage, 4-Layer Decontamination & Canary-First Post-Training (`Phases 670–677`)
+
+**Goal:** Overhaul Vox's entire hub-and-spoke architecture, training data pipeline, evaluation gates, constrained decoding, and 6-hub serving topology prior to running `>= 2B` GPU epochs: reconcile `v11.7` (`662–669`) and the Dec 2026 literature/codebase audit, enforce decoupled control/data-plane separation (star-topology `max_chain_depth = 1`, calibrated Tier-1 encoder router, KV-preserving MCP shortlisting, `SchemaShield-Lite`), upgrade `HeldoutFirewall` to 4-layer semantic decontamination and `vox-ml-cli` to deterministic VUV-v2-verified corpus building (`n >= 105` suites), enforce standard $\alpha/r = 2.0$ LoRA scaling + `G0..G5` (`0.8B` 2-min micro-overfit + learning-curve canary), and harden all 6 serving hubs (`HF Hub`, `oMLX`, `vLLM >= 0.35.0`, `SGLang >= 1.0.0`, `llama.cpp > 55abc39` + `vox-quantize`, native Candle + `--offline` privacy ledger).
+
 ## Evolution
 
 This document evolves at phase transitions and milestone boundaries.

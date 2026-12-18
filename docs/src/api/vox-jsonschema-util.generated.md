@@ -57,16 +57,12 @@ graph {
     vox_cli -> vox_jsonschema_util
     node vox_cli_ci: "vox-cli-ci"
     vox_cli_ci -> vox_jsonschema_util
-    node vox_cli_contracts: "vox-cli-contracts"
-    vox_cli_contracts -> vox_jsonschema_util
     node vox_cli_core: "vox-cli-core"
     vox_cli_core -> vox_jsonschema_util
     node vox_cli_research: "vox-cli-research"
     vox_cli_research -> vox_jsonschema_util
     node vox_codegen: "vox-codegen"
     vox_codegen -> vox_jsonschema_util
-    node vox_compiler: "vox-compiler"
-    vox_compiler -> vox_jsonschema_util
     node vox_ml_cli: "vox-ml-cli"
     vox_ml_cli -> vox_jsonschema_util
     node vox_orchestrator_mcp: "vox-orchestrator-mcp"
@@ -82,11 +78,9 @@ graph {
 |---|---|
 | [`vox-cli`](./vox-cli.generated.md) | Direct workspace dependent |
 | [`vox-cli-ci`](./vox-cli-ci.generated.md) | Direct workspace dependent |
-| [`vox-cli-contracts`](./vox-cli-contracts.generated.md) | Direct workspace dependent |
 | [`vox-cli-core`](./vox-cli-core.generated.md) | Direct workspace dependent |
 | [`vox-cli-research`](./vox-cli-research.generated.md) | Direct workspace dependent |
 | [`vox-codegen`](./vox-codegen.generated.md) | Direct workspace dependent |
-| [`vox-compiler`](./vox-compiler.generated.md) | Direct workspace dependent |
 | [`vox-ml-cli`](./vox-ml-cli.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Direct workspace dependent |
 | [`vox-publisher`](./vox-publisher.generated.md) | Direct workspace dependent |

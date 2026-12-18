@@ -36,6 +36,8 @@ async fn test_forced_autonomous_chat_research_triggers() {
         mode: None,
         priority: None,
         dry_run: None,
+        cv_mode: None,
+        cv_max_passes: None,
         force_research: Some(true),
         research_scope: Some("web".to_string()),
         domain_mode: None,

@@ -733,3 +733,20 @@ mod routing_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod system_prefix_determinism_tests {
+    /// Two independently built system prefixes for one model/profile are byte-identical:
+    /// no timestamps, UUIDs or other per-build entropy (KV-cache prefix stability).
+    #[tokio::test]
+    async fn independently_built_system_prefixes_are_byte_identical() {
+        let a_state = crate::server_state::ServerState::new_test().await;
+        let b_state = crate::server_state::ServerState::new_test().await;
+        let a =
+            super::build_system_prompt_with_skill(&a_state, Some("s1"), None, Some("m"), &[]).await;
+        let b =
+            super::build_system_prompt_with_skill(&b_state, Some("s2"), None, Some("m"), &[]).await;
+        assert!(!a.is_empty());
+        assert_eq!(a.as_bytes(), b.as_bytes());
+    }
+}

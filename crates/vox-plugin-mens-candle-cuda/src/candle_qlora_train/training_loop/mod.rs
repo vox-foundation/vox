@@ -324,6 +324,7 @@ pub fn run_training_loop(
     let mut skip_short_seq: u64 = 0;
     let mut skip_curriculum: u64 = 0;
     let mut skip_token_id_oob: u64 = 0;
+    let mut skipped_syntax_spans: u64 = 0;
     let mut token_oob_warned = false;
     let mut trajectory_weighted_pairs: u64 = 0;
     let mut trajectory_clamped_pairs: u64 = 0;
@@ -482,6 +483,7 @@ pub fn run_training_loop(
                 };
 
                 total_tokens += enc.raw_token_len;
+                skipped_syntax_spans += enc.skipped_syntax_spans as u64;
 
                 if !encoding::token_ids_in_model_vocab(&enc.ids, bundle.vocab)
                     || enc
@@ -1235,6 +1237,7 @@ pub fn run_training_loop(
             skip_short_seq,
             skip_curriculum,
             skip_token_id_oob,
+            skip_syntax_spans: skipped_syntax_spans,
         },
         run_start_inst,
         capped,

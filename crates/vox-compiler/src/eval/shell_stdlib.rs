@@ -4,7 +4,7 @@
 //! The shared file-record type lives in `vox-shell-stdlib-types` to avoid the
 //! Cargo cycle (`vox-compiler` → `vox-actor-runtime` → … → `vox-compiler`).
 
-pub(crate) use vox_shell_stdlib_types::fs_types::VoxFileRecord as InterpFileRecord;
+pub(crate) use vox_ast::shell_stdlib::fs_types::VoxFileRecord as InterpFileRecord;
 
 fn file_record_from_meta(
     full_path: &str,

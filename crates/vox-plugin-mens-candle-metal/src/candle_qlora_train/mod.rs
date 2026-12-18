@@ -258,6 +258,8 @@ pub(super) struct TrainingLoopStats {
     pub skip_short_seq: u64,
     pub skip_curriculum: u64,
     pub skip_token_id_oob: u64,
+    /// `syntax_spans` the encoder could not place (summed over every encode, each epoch).
+    pub skip_syntax_spans: u64,
 }
 
 /// Calculate cosine learning rate with linear warmup.
@@ -350,6 +352,13 @@ pub fn run_candle_qlora_train(
     device_kind: DeviceKind,
     system_prompt: &str,
 ) -> Result<crate::training_summary::TrainingSummary> {
+    let mut qdora_cfg = config.clone();
+    if qdora_cfg.apply_qdora_trigger() {
+        train_log::info(
+            "CANARY-03 seed spread above the QDoRA trigger: training with the QDoRA recipe (rank 16, DoRA, dropout 0.05)",
+        );
+    }
+    let config = &qdora_cfg;
     config.validate_smart_tuning()?;
     let out_buf = output_dir.map(PathBuf::from).unwrap_or_else(|| {
         PathBuf::from("mens/runs").join(config.run_id.as_deref().unwrap_or("v1"))
@@ -615,6 +624,8 @@ pub fn run_candle_qlora_train(
     let alpha_u = config.alpha.round().max(1.0) as usize;
     let mut qlora_cfg = QLoraConfig::preset_all_bf16(rank, alpha_u);
     qlora_cfg.lora.use_rslora = config.use_rslora;
+    qlora_cfg.use_dora = config.use_dora;
+    qlora_cfg.train_dropout = config.lora_dropout as f32;
     let explicit_no_cache = std::env::var_os("VOX_MENS_NO_WEIGHT_CACHE").is_some()
         || std::env::var("VOX_MENS_WEIGHT_CACHE")
             .is_ok_and(|v| v == "0" || v.eq_ignore_ascii_case("false"));
@@ -646,9 +657,7 @@ pub fn run_candle_qlora_train(
     let total_steps_planned = (pairs.len() * config.epochs) as u32;
     let grad_accum = config.grad_accum.max(1) as u32;
     let total_optimizer_steps_planned = total_steps_planned.div_ceil(grad_accum);
-    let warmup_steps = config
-        .warmup_steps
-        .min((total_optimizer_steps_planned / 10).max(1) as usize);
+    let warmup_steps = config.resolved_warmup_steps(total_optimizer_steps_planned as usize);
 
     let train_cfg = build_train_cfg(config, warmup_steps);
 

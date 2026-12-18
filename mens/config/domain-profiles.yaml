@@ -47,18 +47,16 @@ profiles:
     # system_prompt intentionally omitted — resolved from scripts/vox_system_prompt.txt
     min_rating: 4
     ce_last_k: 0
-    seq_len: 1024
+    seq_len: 4096
     curriculum_schedule:
       epoch_1_max_difficulty: 3  # start easier for syntax learning
       epoch_2_max_difficulty: 6
       epoch_3_max_difficulty: 9
       curriculum_phases: ["syntax", "reasoning", "agentic"]
     base:
-      model: small_code_default     # resolved in Phase 3 (model-registry.yaml)
+      model: qwen3_5_code
       method: qlora
-      # USER DECISION (adopt qwen3_* presets): 16 GB tier auto-selects the Qwen3 preset.
-      # Legacy qwen_4080_16g remains loadable in KNOWN_PRESETS for 4080/CPU back-compat.
-      preset: qwen3_16g
+      preset: qwen35_4b
     eval_gate: mens/config/eval-gates.yaml
     router:
       triggers: ["lane:vox_codegen", "lane:vox_lang_tier_b", "*.vox"]
@@ -129,18 +127,70 @@ profiles:
     system_prompt: scripts/agent_system_prompt.txt
     min_rating: 3
     ce_last_k: 0
+    seq_len: 4096
     max_grad_norm: 0.5
     curriculum: false
     trajectory_weighting: true
     trajectory_tool_trace_boost: 1.5
     base:
-      model: agentic_default        # resolved via gpu-specs.yaml (Qwen3.5-9B / FrogNano-4B-2609)
+      model: qwen3_5_code
       method: qlora
-      preset: qwen3_16g
+      preset: qwen35_4b
     eval_gate: mens/config/eval-gates-harness-v98.yaml
     router:
       triggers: ["lane:vox_harness", "lane:vox_tooling"]
       priority: 8
+
+  vox-arch:
+    description: "Vox workspace Rust idioms, Clavis secrets, vox-crypto, layers.toml DAG boundaries, Tauri 2 typed commands, and Candle-Metal discipline"
+    context_filter:
+      categories: []
+    mix_config: mens/config/mix-vox-arch.yaml
+    system_prompt: scripts/rust_system_prompt.txt
+    min_rating: 3
+    ce_last_k: 0
+    seq_len: 4096
+    curriculum: false
+    base:
+      model: qwen3_5_code
+      method: qlora
+      preset: qwen35_4b
+    eval_gate: mens/config/eval-gates-vox-arch.yaml
+    router:
+      triggers: ["lane:vox_arch"]
+      priority: 9
+
+  oratio:
+    description: "Speech-to-Vox ASR disfluency and spoken-punctuation normalization into canonical .vox and CLI intents"
+    context_filter:
+      categories: []
+    mix_config: mens/config/mix-oratio.yaml
+    min_rating: 3
+    ce_last_k: 0
+    seq_len: 2048
+    base:
+      model: qwen3_5_code
+      method: qlora
+      preset: qwen35_0_8b
+    eval_gate: mens/config/eval-gates-oratio.yaml
+    router:
+      triggers: ["lane:oratio", "lane:speech_to_code"]
+      priority: 8
+
+  ui-interop:
+    description: "Experimental gated polyglot UI interop bake-off spoke (Svelte 5/6 runes, Tauri v2, TSX/Svelte-to-VUV v2 translation)"
+    mode: qlora
+    context_filter:
+      categories: []
+    mix_config: mens/config/mix-ui-interop.yaml
+    min_rating: 3
+    ce_last_k: 0
+    seq_len: 4096
+    base:
+      model: qwen3_5_code
+      method: qlora
+      preset: qwen35_4b
+    eval_gate: mens/config/eval-gates.yaml
 
   # ── Retired from fine-tuning (no base:) — kept for data curation / retrieval ─
 

@@ -271,6 +271,7 @@ fn check_row_firewall(
     None
 }
 
+#[cfg_attr(not(feature = "gpu"), allow(unused_variables))]
 fn chatml_token_count(
     tokenizer: Option<&MixTokenCounter>,
     system_prompt: &str,

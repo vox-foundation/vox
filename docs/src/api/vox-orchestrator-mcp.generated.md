@@ -57,7 +57,6 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 | [`vox-cli-core`](./vox-cli-core.generated.md) | Normal |
 | [`vox-code-audit`](./vox-code-audit.generated.md) | Normal |
 | [`vox-codegen`](./vox-codegen.generated.md) | Normal |
-| [`vox-codegen-ts`](./vox-codegen-ts.generated.md) | Normal |
 | [`vox-compiler`](./vox-compiler.generated.md) | Normal |
 | [`vox-config`](./vox-config.generated.md) | Normal |
 | [`vox-corpus`](./vox-corpus.generated.md) | Normal |
@@ -76,7 +75,6 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 | [`vox-openai`](./vox-openai.generated.md) | Normal |
 | [`vox-openclaw-runtime`](./vox-openclaw-runtime.generated.md) | Normal |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Normal |
-| [`vox-orchestrator-driver`](./vox-orchestrator-driver.generated.md) | Normal |
 | [`vox-orchestrator-types`](./vox-orchestrator-types.generated.md) | Normal |
 | [`vox-package`](./vox-package.generated.md) | Normal |
 | [`vox-plugin-catalog`](./vox-plugin-catalog.generated.md) | Normal |
@@ -118,6 +116,9 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 | `params` | — |
 | `pending_approvals` | — |
 | `profiles` | — |
+| `breaker_state` | Persisted cross-session compiler-repair circuit breakers (`feedback-loop-state.json`). |
+| `prose_compress` | Deterministic compression of XML-fenced prose (never code), pluggable backend. |
+| `quarantine` | CaMeL-style quarantined reader and taint flow control for untrusted tool output. |
 | `server_state` | — |
 | `skill_promotion` | — |
 | `approval_allowlist` | T0.3: persisted per-repo "always allow this tool" allowlist (tier 3 of the dangerous-tool gate's precedence order). |
@@ -213,6 +214,7 @@ Extracted from `vox-orchestrator/src/mcp_tools/` in 2026-05-08 reorg Phase 4.
 | `speech_constraints` | — |
 | `mens` | VoxMens runtime integration — semantic tool retrieval (B3+). |
 | `schema_guided` | B4 — Schema-constrained decoding helpers (`GuidedDecodingSpec`, `attach_guided_decoding`). |
+| `schema_shield` | — |
 | `agy_doctor` | — |
 | `agy_exec` | — |
 | `agy_gates` | — |
@@ -242,8 +244,6 @@ graph {
     vox_orchestrator_mcp -> vox_code_audit
     node vox_codegen: "vox-codegen"
     vox_orchestrator_mcp -> vox_codegen
-    node vox_codegen_ts: "vox-codegen-ts"
-    vox_orchestrator_mcp -> vox_codegen_ts
     node vox_compiler: "vox-compiler"
     vox_orchestrator_mcp -> vox_compiler
     node vox_config: "vox-config"
@@ -254,6 +254,8 @@ graph {
     vox_orchestrator_mcp -> vox_crypto
     node vox_db: "vox-db"
     vox_orchestrator_mcp -> vox_db
+    node vox_diagram: "vox-diagram"
+    vox_orchestrator_mcp -> vox_diagram
     node vox_cli: "vox-cli"
     vox_cli -> vox_orchestrator_mcp
     node vox_cli_ci: "vox-cli-ci"

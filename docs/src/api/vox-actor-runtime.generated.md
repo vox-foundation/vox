@@ -44,6 +44,7 @@ module; blanket Rustdoc on every `pub use` alias would add noise without semanti
 
 | Dependency | Kind |
 |---|---|
+| [`vox-ast`](./vox-ast.generated.md) | Normal |
 | [`vox-bounded-fs`](./vox-bounded-fs.generated.md) | Normal |
 | [`vox-config`](./vox-config.generated.md) | Normal |
 | [`vox-db`](./vox-db.generated.md) | Normal |
@@ -55,7 +56,6 @@ module; blanket Rustdoc on every `pub use` alias would add noise without semanti
 | [`vox-orchestrator-types`](./vox-orchestrator-types.generated.md) | Normal |
 | [`vox-plugin-host`](./vox-plugin-host.generated.md) | Normal |
 | [`vox-secrets`](./vox-secrets.generated.md) | Normal |
-| [`vox-shell-stdlib-types`](./vox-shell-stdlib-types.generated.md) | Normal |
 | [`vox-skills`](./vox-skills.generated.md) | Normal |
 | [`vox-telemetry`](./vox-telemetry.generated.md) | Normal |
 | [`vox-crypto`](./vox-crypto.generated.md) | Development |
@@ -102,6 +102,8 @@ module; blanket Rustdoc on every `pub use` alias would add noise without semanti
 graph {
     direction: right
     node vox_actor_runtime: "vox-actor-runtime"
+    node vox_ast: "vox-ast"
+    vox_actor_runtime -> vox_ast
     node vox_bounded_fs: "vox-bounded-fs"
     vox_actor_runtime -> vox_bounded_fs
     node vox_config: "vox-config"
@@ -124,8 +126,6 @@ graph {
     vox_actor_runtime -> vox_orchestrator_types
     node vox_plugin_host: "vox-plugin-host"
     vox_actor_runtime -> vox_plugin_host
-    node vox_secrets: "vox-secrets"
-    vox_actor_runtime -> vox_secrets
     node vox_cli: "vox-cli"
     vox_cli -> vox_actor_runtime
     node vox_cli_research: "vox-cli-research"

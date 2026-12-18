@@ -53,13 +53,9 @@ or extend CI to scan `target/` / app output dirs; see `contracts/operations/comp
 | [`vox-eval`](./vox-eval.generated.md) | Normal |
 | [`vox-foundation`](./vox-foundation.generated.md) | Normal |
 | [`vox-grammar-export`](./vox-grammar-export.generated.md) | Normal |
-| [`vox-language-surface`](./vox-language-surface.generated.md) | Normal |
 | [`vox-python-bridge`](./vox-python-bridge.generated.md) | Normal |
 | [`vox-secrets`](./vox-secrets.generated.md) | Normal |
-| [`vox-shell-stdlib-types`](./vox-shell-stdlib-types.generated.md) | Normal |
 | [`vox-telemetry`](./vox-telemetry.generated.md) | Normal |
-| [`vox-jsonschema-util`](./vox-jsonschema-util.generated.md) | Development |
-| [`vox-test-harness`](./vox-test-harness.generated.md) | Development |
 
 ## Public API Surface
 
@@ -94,6 +90,7 @@ or extend CI to scan `target/` / app output dirs; see `contracts/operations/comp
 | `runtime_projection` | — |
 | `rust_interop_support` | — |
 | `serialization` | — |
+| `signature_view` | — |
 | `shell_projection` | — |
 | `target` | — |
 | `tokens` | — |
@@ -120,16 +117,12 @@ graph {
     vox_compiler -> vox_foundation
     node vox_grammar_export: "vox-grammar-export"
     vox_compiler -> vox_grammar_export
-    node vox_jsonschema_util: "vox-jsonschema-util"
-    vox_compiler -> vox_jsonschema_util
-    node vox_language_surface: "vox-language-surface"
-    vox_compiler -> vox_language_surface
     node vox_python_bridge: "vox-python-bridge"
     vox_compiler -> vox_python_bridge
     node vox_secrets: "vox-secrets"
     vox_compiler -> vox_secrets
-    node vox_shell_stdlib_types: "vox-shell-stdlib-types"
-    vox_compiler -> vox_shell_stdlib_types
+    node vox_telemetry: "vox-telemetry"
+    vox_compiler -> vox_telemetry
     node vox_audit: "vox-audit"
     vox_audit -> vox_compiler
     node vox_cli: "vox-cli"
@@ -142,10 +135,6 @@ graph {
     vox_cli_tests -> vox_compiler
     node vox_codegen: "vox-codegen"
     vox_codegen -> vox_compiler
-    node vox_codegen_svelte: "vox-codegen-svelte"
-    vox_codegen_svelte -> vox_compiler
-    node vox_codegen_ts: "vox-codegen-ts"
-    vox_codegen_ts -> vox_compiler
     node vox_corpus: "vox-corpus"
     vox_corpus -> vox_compiler
     node vox_doc_pipeline: "vox-doc-pipeline"
@@ -154,6 +143,10 @@ graph {
     vox_integration_tests -> vox_compiler
     node vox_langtool: "vox-langtool"
     vox_langtool -> vox_compiler
+    node vox_lsp: "vox-lsp"
+    vox_lsp -> vox_compiler
+    node vox_ml_cli: "vox-ml-cli"
+    vox_ml_cli -> vox_compiler
 }
 ```
 
@@ -167,8 +160,6 @@ graph {
 | [`vox-cli-research`](./vox-cli-research.generated.md) | Direct workspace dependent |
 | [`vox-cli-tests`](./vox-cli-tests.generated.md) | Direct workspace dependent |
 | [`vox-codegen`](./vox-codegen.generated.md) | Direct workspace dependent |
-| [`vox-codegen-svelte`](./vox-codegen-svelte.generated.md) | Direct workspace dependent |
-| [`vox-codegen-ts`](./vox-codegen-ts.generated.md) | Direct workspace dependent |
 | [`vox-corpus`](./vox-corpus.generated.md) | Direct workspace dependent |
 | [`vox-doc-pipeline`](./vox-doc-pipeline.generated.md) | Direct workspace dependent |
 | [`vox-integration-tests`](./vox-integration-tests.generated.md) | Direct workspace dependent |
@@ -181,7 +172,6 @@ graph {
 | [`vox-research-shim`](./vox-research-shim.generated.md) | Direct workspace dependent |
 | [`vox-rn-codegen`](./vox-rn-codegen.generated.md) | Direct workspace dependent |
 | [`vox-speech`](./vox-speech.generated.md) | Direct workspace dependent |
-| [`vox-tauri-codegen`](./vox-tauri-codegen.generated.md) | Direct workspace dependent |
 | [`vox-terminal-core`](./vox-terminal-core.generated.md) | Direct workspace dependent |
 | [`vox-workflow-runtime`](./vox-workflow-runtime.generated.md) | Direct workspace dependent |
 

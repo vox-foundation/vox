@@ -207,6 +207,8 @@ docs/book/
 !mens/data/vuv_v2_heldout/*.v1.jsonl
 !mens/data/polyglot_ui_interop_bench/*.v1.jsonl
 !mens/data/harness_suites/*.v1.jsonl
+# The SWE-bench-Vox seed is mined from git history, so it is committed, not rebuilt.
+!mens/data/v118_powered/swe_bench_vox_seed.v1.jsonl
 # Exception: the diagram-authoring eval set and its recorded runs are tracked contracts (EVAL-01).
 !contracts/eval/diagram-authoring/**/*.jsonl
 

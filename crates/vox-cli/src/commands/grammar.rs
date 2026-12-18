@@ -13,6 +13,39 @@ pub struct GrammarParams {
     /// Optional path to write the grammar output (defaults to stdout).
     #[arg(short, long)]
     output: Option<PathBuf>,
+    /// Pin the grammar engine version (e.g. `llama.cpp>55abc39`, `vllm>=0.35.0`).
+    #[arg(long)]
+    engine_version_pin: Option<String>,
+    /// Opt in to GBNF export for CVE-2026-2069-patched llama.cpp / engines.
+    #[arg(long)]
+    allow_patched_gbnf: bool,
+}
+
+fn build_config(params: &GrammarParams, format: GrammarFormat) -> GrammarExportConfig {
+    GrammarExportConfig {
+        format,
+        engine_version_pin: params.engine_version_pin.clone(),
+        allow_patched_gbnf_llama_cpp: params.allow_patched_gbnf,
+        ..GrammarExportConfig::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn flags_feed_export_config() {
+        let p = GrammarParams::parse_from([
+            "grammar",
+            "--engine-version-pin",
+            "vllm>=0.35.0",
+            "--allow-patched-gbnf",
+        ]);
+        let c = build_config(&p, GrammarFormat::Gbnf);
+        assert_eq!(c.engine_version_pin.as_deref(), Some("vllm>=0.35.0"));
+        assert!(c.allow_patched_gbnf_llama_cpp);
+    }
 }
 
 pub fn handle(params: GrammarParams) {
@@ -30,10 +63,7 @@ pub fn handle(params: GrammarParams) {
         }
     };
 
-    let config = GrammarExportConfig {
-        format,
-        ..GrammarExportConfig::default()
-    };
+    let config = build_config(&params, format);
 
     let result = match vox_grammar_export::export(&config) {
         Ok(res) => res,

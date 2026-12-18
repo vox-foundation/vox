@@ -134,6 +134,13 @@ pub struct QLoraConfig {
     /// Default: false (on-the-fly dequantization saves memory).
     #[serde(default)]
     pub cache_dequantized: bool,
+    /// DoRA (Liu et al. 2024): rescale each output row by `m / ||W + s*B*A||_row` with a trainable
+    /// magnitude `m` (init `||W||_row`). Training layers only; serve a DoRA adapter via the merged weights.
+    #[serde(default)]
+    pub use_dora: bool,
+    /// Dropout probability on the LoRA branch input while training (`0.0` = off).
+    #[serde(default)]
+    pub train_dropout: f32,
 }
 
 fn default_target_modules() -> Vec<String> {
@@ -168,6 +175,8 @@ impl Default for QLoraConfig {
             },
             target_modules: default_target_modules(),
             cache_dequantized: false, // On-the-fly by default (memory optimal)
+            use_dora: false,
+            train_dropout: 0.0,
         }
     }
 }
@@ -197,6 +206,8 @@ impl QLoraConfig {
             },
             target_modules: default_target_modules(),
             cache_dequantized: false,
+            use_dora: false,
+            train_dropout: 0.0,
         }
     }
 
@@ -221,6 +232,8 @@ impl QLoraConfig {
             },
             target_modules: vec!["q_proj".into(), "v_proj".into()],
             cache_dequantized: false,
+            use_dora: false,
+            train_dropout: 0.0,
         }
     }
 
@@ -272,6 +285,12 @@ impl QLoraConfig {
     }
 }
 
+/// DoRA magnitude: `m = m0 + delta`; `m0 = ||W||_row` is detached, `delta` is trainable.
+struct DoraState {
+    m0: Tensor,
+    delta: Tensor,
+}
+
 /// A linear layer with quantized base weights and trainable `LoRA` adapters.
 ///
 /// # Dequantization Modes
@@ -298,6 +317,10 @@ pub struct QuantizedLinear {
     /// True when `lora` holds untouched `B = 0` weights (`from_weight` with `loftq_iterations == 0`),
     /// so `x @ A^T @ B^T * scale` is identically zero and can be skipped in `forward`.
     lora_zero: bool,
+    /// DoRA magnitude state (training layers built with `QLoraConfig::use_dora`).
+    dora: Option<DoraState>,
+    /// Dropout on the LoRA branch input (training layers only; skipped under `no_grad`).
+    train_dropout: f32,
     /// Device for dequantization.
     device: Device,
     /// Configuration for quantization (needed for on-the-fly dequant).
@@ -400,6 +423,8 @@ impl QuantizedLinear {
             bias,
             lora,
             lora_zero: config.lora.loftq_iterations == 0,
+            dora: None,
+            train_dropout: 0.0,
             device: device.clone(),
             config: config.clone(),
         })
@@ -460,6 +485,8 @@ impl QuantizedLinear {
             bias,
             lora,
             lora_zero: false,
+            dora: None,
+            train_dropout: 0.0,
             device: device.clone(),
             config: config.clone(),
         })
@@ -606,7 +633,28 @@ impl QuantizedLinear {
             Self::quantize_and_cache_dequantized(weight, config, &compute_device)?;
 
         // Create LoRA adapter with VarBuilder for gradient tracking (on the compute device).
-        let lora = LoraLayer::new(in_features, out_features, config.lora.clone(), vb)?;
+        let lora = LoraLayer::new(in_features, out_features, config.lora.clone(), vb.clone())?;
+
+        // DoRA: trainable magnitude `m = m0 + delta` with `m0 = ||W||_row` detached and `delta`
+        // a VarMap var (zeros) so it is optimized, saved and loaded like the LoRA factors.
+        let dora = if config.use_dora {
+            let w_f32 = match (&cached_weight, &gpu_nf4) {
+                (Some(c), _) => c.to_dtype(DType::F32)?,
+                (None, Some((q, s, o, i, _, _))) => Tensor::nf4_dequant(q, s, *o, *i, DType::F32)?,
+                (None, None) => {
+                    dequantize_nf4_with_dtype(&quantized_weight, &compute_device, ComputeDType::F32)?
+                }
+            };
+            let m0 = w_f32.sqr()?.sum(candle_core::D::Minus1)?.sqrt()?.detach();
+            let delta = vb.pp("dora_magnitude_delta").get_with_hints(
+                out_features,
+                "weight",
+                candle_nn::Init::Const(0.0),
+            )?;
+            Some(DoraState { m0, delta })
+        } else {
+            None
+        };
 
         Ok(Self {
             quantized_weight,
@@ -615,6 +663,8 @@ impl QuantizedLinear {
             bias,
             lora,
             lora_zero: false,
+            dora,
+            train_dropout: config.train_dropout,
             device: compute_device,
             config: config.clone(),
         })
@@ -648,6 +698,8 @@ impl QuantizedLinear {
             bias,
             lora,
             lora_zero: config.lora.loftq_iterations == 0,
+            dora: None,
+            train_dropout: 0.0,
             device: compute_device,
             config: config.clone(),
         })
@@ -808,10 +860,27 @@ impl QuantizedLinear {
             let a = lora_a.to_dtype(act_dtype)?; // [r, in_features]
             let b = lora_b.to_dtype(act_dtype)?; // [out_features, r]
                                                  // x @ A^T -> [..., r]; (x @ A^T) @ B^T -> [..., out_features]
-            let lora_out = linear_no_bias_t(input, &a)?;
+            let dropped;
+            let lora_in = if self.train_dropout > 0.0 && !candle_core::is_no_grad_mode() {
+                dropped = candle_nn::ops::dropout(input, self.train_dropout)?;
+                &dropped
+            } else {
+                input
+            };
+            let lora_out = linear_no_bias_t(lora_in, &a)?;
             let lora_out = linear_no_bias_t(&lora_out, &b)?;
             let lora_out = (lora_out * self.lora.scaling())?;
             base_output.broadcast_add(&lora_out)?
+        };
+
+        // DoRA: y = (m / ||W + s*B*A||_row) * (base + lora); the norm is detached (PEFT/paper).
+        // Skipped with the adapter off (reference forward) so that stays the plain base model.
+        let output = match &self.dora {
+            Some(d) if !self.lora_zero && !is_lora_disabled() => {
+                let factor = self.dora_factor(d)?.to_dtype(output.dtype())?;
+                output.broadcast_mul(&factor)?
+            }
+            _ => output,
         };
 
         // Add bias if present
@@ -825,6 +894,28 @@ impl QuantizedLinear {
             }
             None => Ok(output),
         }
+    }
+
+    /// `(m0 + delta) / ||W + s*B*A||_row` as `[out]` F32: gradient reaches `delta` only.
+    fn dora_factor(&self, d: &DoraState) -> Result<Tensor> {
+        let w = match (&self.cached_weight, &self.gpu_nf4) {
+            (Some(c), _) => c.to_dtype(DType::F32)?,
+            (None, Some((q, s, o, i, _, _))) => Tensor::nf4_dequant(q, s, *o, *i, DType::F32)?,
+            (None, None) => dequantize_nf4_with_dtype(
+                &self.quantized_weight,
+                &self.device,
+                ComputeDType::F32,
+            )?,
+        };
+        let (a, b) = self.lora.weights();
+        let ba = b
+            .detach()
+            .to_dtype(DType::F32)?
+            .matmul(&a.detach().to_dtype(DType::F32)?)?;
+        let merged = (w + (ba * self.lora.scaling())?)?;
+        let norm = (merged.sqr()?.sum(candle_core::D::Minus1)?.sqrt()? + 1e-8)?.detach();
+        let m = (&d.m0 + d.delta.to_dtype(DType::F32)?)?;
+        Ok(m.div(&norm)?)
     }
 
     /// Target row count when padding decode rows up to `gemm_rows` for width-invariant GEMM.
@@ -1092,6 +1183,12 @@ impl QuantizedLinear {
     #[must_use]
     pub fn is_lora_zero(&self) -> bool {
         self.lora_zero
+    }
+
+    /// `(m0, delta)` of the DoRA magnitude `m = m0 + delta` (`[out]` each), when DoRA is on.
+    #[must_use]
+    pub fn dora_magnitude(&self) -> Option<(&Tensor, &Tensor)> {
+        self.dora.as_ref().map(|d| (&d.m0, &d.delta))
     }
 
     /// Get the `QLoRA` configuration used to create this layer.

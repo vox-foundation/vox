@@ -1760,9 +1760,9 @@ contracts:
       Transport-neutral channel SSOT: 9 vox:// event channels (orch_status,
       agent_events, scientia_queue, etc.) with payload type, semantics, and
       poll fallback. Parity with transport.ts enforced by
-      `cargo test -p vox-codegen-ts --lib channels::`.
+      `cargo test -p vox-codegen --lib codegen_ts::channels::`.
     enforced_by:
-      - "cargo test -p vox-codegen-ts --lib channels::"
+      - "cargo test -p vox-codegen --lib codegen_ts::channels::"
 
   - id: retired-surfaces
     path: contracts/retirement/retired-surfaces.v1.yaml

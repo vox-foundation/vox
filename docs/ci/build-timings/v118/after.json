@@ -1,0 +1,25 @@
+{
+  "label": "after",
+  "date": "2026-12-18T03:54:01Z",
+  "workspace_members": 122,
+  "resolved_packages": 1717,
+  "duplicate_crate_names": 111,
+  "seconds": {
+    "cold_check_vox_compiler": {
+      "s": 91,
+      "status": "ok"
+    },
+    "cold_check_vox_cli": {
+      "s": 306,
+      "status": "ok"
+    },
+    "warm_incremental_vox_cli": {
+      "s": 12,
+      "status": "ok"
+    },
+    "noop_vox_cli": {
+      "s": 2,
+      "status": "ok"
+    }
+  }
+}

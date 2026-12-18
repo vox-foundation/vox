@@ -11,16 +11,11 @@ publish = false
 
 [features]
 default = []
-# Declared (never enabled here) so the `#[cfg(feature = "standalone")]` guards in
-# the `#[path]`-embedded vox-codegen-ts/src/mod.rs are known cfgs, not unexpected.
-# Embedded build always takes the `not(feature = "standalone")` branch.
-standalone = []
 
 [dependencies]
 hex = { workspace = true }
 vox-compiler = { workspace = true }
 vox-deploy-codegen = { workspace = true }
-vox-tauri-codegen = { workspace = true }
 workspace-hack = { version = "0.6", path = "../workspace-hack" }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
@@ -52,7 +47,6 @@ vox-db = { workspace = true }
 criterion = { workspace = true }
 serial_test = { workspace = true }
 vox-jsonschema-util = { workspace = true }
-jsonschema = { workspace = true }
 
 [[bench]]
 name = "compiler_pipeline"

@@ -8,7 +8,7 @@ use vox_cli::templates;
 fn tauri_packaging_readme_path_is_project_root_not_target_generated() {
     assert_eq!(
         TAURI_PACKAGING_HINT_README_REL, "tauri-packaging/README.md",
-        "must match vox_tauri_codegen output dir (project root / out_root + tauri-packaging/README.md)"
+        "must match vox_codegen::tauri_codegen output dir (project root / out_root + tauri-packaging/README.md)"
     );
     assert!(
         !TAURI_PACKAGING_HINT_README_REL.contains("target/"),

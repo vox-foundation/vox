@@ -16,7 +16,9 @@ use crate::mens::hub::{
 use crate::mens::hub_card;
 use crate::mens::hub_repo::{self, NAMESPACE_ENV, SIZES};
 use crate::mens::peft_export;
-use crate::mens::tensor::external_serving_handoff::{ExternalServingHandoffV1, write_handoff};
+use crate::mens::tensor::external_serving_handoff::{
+    ExternalServingHandoffV1, validate_serving_precision_compat, write_handoff,
+};
 use crate::mens::tensor::size_select;
 
 /// Env var controlling automatic HF sync after train / eval-gate (`1`/`true` by default; `0`/`false` disables).
@@ -1357,12 +1359,7 @@ pub fn stage_publish_bundle(
             .as_ref()
             .and_then(|p| p.file_name().and_then(|n| n.to_str()))
     });
-    let handoff = ExternalServingHandoffV1::hub_bundle(
-        &repo_id,
-        &base_pin,
-        adapter_handoff_path,
-        distribute_merged,
-    );
+    let handoff = hub_bundle_handoff(&repo_id, &base_pin, adapter_handoff_path, distribute_merged)?;
     write_handoff(stage_dir, &handoff)?;
     staged_rel_paths.push("external_serving_handoff_v1.json".to_string());
 
@@ -2110,7 +2107,8 @@ pub fn verify_pulled_adapter_dir(
         if sync_path.is_file() {
             let sync: HfSyncManifest = serde_json::from_str(&std::fs::read_to_string(&sync_path)?)?;
             for entry in &sync.files {
-                let file_path = dir.join(&entry.path);
+                let rel = sanitize_rel_path(&entry.path)?;
+                let file_path = dir.join(&rel);
                 if !file_path.is_file() {
                     bail!(
                         "pulled adapter in {} is missing manifest file `{}`",
@@ -2212,6 +2210,36 @@ pub async fn pull_adapter_revision(
     .await
 }
 
+/// Sanitize a Hub-supplied relative file path before joining onto a local directory (`CR-R3-05`).
+///
+/// Rejects empty paths, leading `/`, any `\`, NUL bytes, Windows drive prefixes, `.` / `..`
+/// path components, or empty segments (`a//b`).
+pub fn sanitize_rel_path(raw: &str) -> Result<PathBuf> {
+    if raw.is_empty()
+        || raw.trim().is_empty()
+        || raw.contains('\0')
+        || raw.contains('\\')
+        || raw.starts_with('/')
+    {
+        bail!("unsafe relative path `{raw}`");
+    }
+    let mut clean = PathBuf::new();
+    for part in raw.split('/') {
+        if part.is_empty() || part == "." || part == ".." {
+            bail!("unsafe relative path `{raw}`");
+        }
+        let bytes = part.as_bytes();
+        if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+            bail!("unsafe relative path `{raw}`");
+        }
+        clean.push(part);
+    }
+    if clean.as_os_str().is_empty() {
+        bail!("unsafe relative path `{raw}`");
+    }
+    Ok(clean)
+}
+
 /// Like [`pull_adapter_revision`] with optional `spoke` (`spokes/<spoke>/`) resolution and download.
 #[inline(never)]
 pub async fn pull_adapter_revision_with_spoke(
@@ -2222,6 +2250,9 @@ pub async fn pull_adapter_revision_with_spoke(
     revision: Option<&str>,
     spoke: Option<&str>,
 ) -> Result<PathBuf> {
+    if let Some(rev) = revision {
+        validate_hub_pull_revision_pin(Some(rev), false)?;
+    }
     let spoke_rel = spoke.map(hub_repo::spoke_rel_dir).transpose()?;
     let spoke_has_adapter = |base: &Path, rel: &Path| {
         let sp_dir = base.join(rel);
@@ -2287,10 +2318,12 @@ pub async fn pull_adapter_revision_with_spoke(
     let (owner, name) = split_id(&repo_id);
     let repo = client.model(owner, name);
     let revision = match revision {
-        Some(r) => Some(r.to_string()),
+        Some(r) => Some(validate_hub_pull_revision_pin(Some(r), false)?),
         None => {
             let tags = list_repo_tags(&repo_id).await.unwrap_or_default();
-            latest_version_tag_for_spoke(&tags, spoke).or_else(|| latest_version_tag(&tags))
+            let resolved =
+                latest_version_tag_for_spoke(&tags, spoke).or_else(|| latest_version_tag(&tags));
+            Some(validate_hub_pull_revision_pin(resolved.as_deref(), false)?)
         }
     };
     let info = repo
@@ -2329,6 +2362,7 @@ pub async fn pull_adapter_revision_with_spoke(
         {
             continue;
         }
+        let rel_path = sanitize_rel_path(&sib.rfilename)?;
         let cached = repo
             .download_file()
             .filename(&sib.rfilename)
@@ -2336,7 +2370,7 @@ pub async fn pull_adapter_revision_with_spoke(
             .send()
             .await
             .map_err(|e| anyhow::anyhow!("download {} from {repo_id}: {e}", sib.rfilename))?;
-        let dest = target_dir.join(&sib.rfilename);
+        let dest = target_dir.join(&rel_path);
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -2419,7 +2453,8 @@ pub async fn pull_adapter_revision_with_spoke(
                 let sync: HfSyncManifest =
                     serde_json::from_str(&std::fs::read_to_string(&sync_path)?)?;
                 for entry in &sync.files {
-                    let file_path = target_dir.join(&entry.path);
+                    let rel = sanitize_rel_path(&entry.path)?;
+                    let file_path = target_dir.join(&rel);
                     if !file_path.is_file() {
                         bail!(
                             "pulled spoke adapter in {} is missing manifest file `{}`",
@@ -2813,15 +2848,20 @@ pub async fn sync_all_sizes_with_spoke(
                 || (status == SizeSyncStatus::Diverged && !weights_already_on_hub))
         {
             // Reserved repos already exist. Upload new or changed adapter weights.
-            match publish_adapter_run_dir_with_spoke(
-                &run_dir,
-                Some(&ns),
-                private,
-                force_ungated,
-                spoke,
-            )
-            .await
-            {
+            let publish_res = match run_publish_preflight(&run_dir, !force_ungated) {
+                Err(e) => Err(e),
+                Ok(()) => {
+                    publish_adapter_run_dir_with_spoke(
+                        &run_dir,
+                        Some(&ns),
+                        private,
+                        force_ungated,
+                        spoke,
+                    )
+                    .await
+                }
+            };
+            match publish_res {
                 Ok(PublishOutcome::Uploaded {
                     commit_oid,
                     version,
@@ -3011,6 +3051,275 @@ pub fn refresh_ladder_index_blocking(
     });
     rx.recv()
         .map_err(|_| anyhow::anyhow!("HF index refresh thread exited without sending result"))?
+}
+
+fn is_valid_hub_release_tag(rev: &str) -> bool {
+    if let Some(after_spoke) = rev.strip_prefix("spoke-")
+        && let Some((spoke_name, ver_part)) = after_spoke.rsplit_once("-v")
+    {
+        return !spoke_name.is_empty()
+            && spoke_name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+            && !ver_part.is_empty()
+            && ver_part.bytes().all(|b| b.is_ascii_digit());
+    }
+    let Some(rest) = rev.strip_prefix('v') else {
+        return false;
+    };
+    if rest.is_empty() || rest.contains("..") || rest.contains('/') || rest.contains('\\') {
+        return false;
+    }
+    let (core, suffix_opt) = match rest.split_once('-') {
+        Some((core, suffix)) => (core, Some(suffix)),
+        None => (rest, None),
+    };
+    if core.is_empty()
+        || !core
+            .split('.')
+            .all(|seg| !seg.is_empty() && seg.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return false;
+    }
+    if let Some(suffix) = suffix_opt
+        && (suffix.is_empty()
+            || !suffix
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b'+')))
+    {
+        return false;
+    }
+    true
+}
+
+/// Validate a Hugging Face pull revision pin (`HUBS-02`).
+///
+/// Requires either an immutable 40-character lowercase hex git SHA or a release tag
+/// matching `v<digits>` (with optional `.digits` and `-suffix`), unless `allow_unpinned`
+/// is `true`. Rejects `None`, `""`, `"main"`, `"master"`, `"HEAD"`, and `"latest"`.
+pub fn validate_hub_pull_revision_pin(
+    revision: Option<&str>,
+    allow_unpinned: bool,
+) -> Result<String> {
+    let trimmed = revision.map(str::trim).filter(|s| !s.is_empty());
+    let Some(rev) = trimmed else {
+        if allow_unpinned {
+            return Ok("main".to_string());
+        }
+        bail!(
+            "hub pull revision must be pinned to a 40-char lowercase hex SHA or v<digits> release tag (got none/empty)"
+        );
+    };
+
+    let is_sha40 = rev.len() == 40 && rev.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    if is_sha40 || is_valid_hub_release_tag(rev) {
+        return Ok(rev.to_string());
+    }
+
+    if allow_unpinned {
+        return Ok(rev.to_string());
+    }
+
+    bail!(
+        "hub pull revision '{rev}' is not pinned; expected a 40-char lowercase hex SHA or v<digits> release tag (pass allow_unpinned=true to override)"
+    )
+}
+
+fn parse_handoff_engine_spec(spec: &str) -> Result<(&str, &str)> {
+    let s = spec.trim();
+    for op in [">=", "==", "<=", "<", ">", "=", ":"] {
+        if let Some((engine, ver)) = s.split_once(op) {
+            if matches!(op, "<" | "<=") {
+                bail!(
+                    "handoff min_engine_versions entry '{spec}' uses disallowed upper-bound operator '{op}'"
+                );
+            }
+            let eng = engine.trim();
+            let v = ver.trim();
+            if eng.is_empty() || v.is_empty() {
+                bail!("invalid handoff min_engine_versions entry '{spec}'");
+            }
+            return Ok((eng, v));
+        }
+    }
+    if let Some((engine, ver)) = s.split_once(char::is_whitespace) {
+        let eng = engine.trim();
+        let v = ver.trim();
+        if !eng.is_empty() && !v.is_empty() {
+            return Ok((eng, v));
+        }
+    }
+    bail!("invalid handoff min_engine_versions entry '{spec}'; expected '<engine>>=<version>'")
+}
+
+fn infer_handoff_quant_tier<'a>(rule: Option<&str>, engine: &str) -> &'a str {
+    if let Some(r) = rule {
+        let lower = r.to_ascii_lowercase();
+        if lower.contains("mxfp4") {
+            return "mxfp4";
+        }
+        if lower.contains("q2_") || lower == "q2" {
+            return "q2_k";
+        }
+        if lower.contains("q3_") || lower == "q3" {
+            return "q3_k_m";
+        }
+        if lower.contains("iq2_") {
+            return "iq2_xxs";
+        }
+        if lower.contains("iq3_") {
+            return "iq3_xxs";
+        }
+    }
+    let eng = engine.trim().to_ascii_lowercase();
+    if eng.starts_with("vllm") || eng.starts_with("sglang") {
+        "bf16"
+    } else if matches!(eng.as_str(), "mlx-lm" | "mlx_lm" | "omlx" | "mlx") {
+        "affine-4bit"
+    } else if eng.contains("llama.cpp") || eng.contains("llamacpp") || eng.contains("ollama") {
+        "Q4_K_M"
+    } else {
+        "nf4"
+    }
+}
+
+// Baselines from `contracts/mens/spoke-scope-policy.v1.yaml` (HUBS-03 / SSOT-04).
+const HUB_MIN_ENGINE_VERSIONS: [&str; 2] = ["vllm>=0.35.0", "sglang>=1.0.0"];
+const HUB_SERVING_PRECISION_RULE: &str = "2-step 16-bit dequantize+fuse->affine; never serve an NF4 adapter on a bf16/fp8/awq/gptq base without the 16-bit fuse";
+const HUB_BANNED_QUANT_TIERS: [&str; 6] = ["Q2_*", "Q3_*", "IQ1_*", "IQ2_*", "IQ3_*", "mxfp4"];
+
+/// Hub bundles are always trained as NF4 QLoRA; a natively 4-bit QAT base would be double-quantized.
+fn hub_training_base_precision(base_pin: &str) -> &'static str {
+    if base_pin.to_ascii_lowercase().contains("qat") {
+        "qat_4bit+nf4"
+    } else {
+        "nf4"
+    }
+}
+
+/// Caller-supplied publish precondition `(run_dir, eval_gate_passed)`; the CLI installs the
+/// live quantized-endpoint gate here so `sync --push` cannot bypass it (HUBS-04/05).
+pub type PublishPreflight = fn(&Path, bool) -> Result<()>;
+
+static PUBLISH_PREFLIGHT: std::sync::OnceLock<PublishPreflight> = std::sync::OnceLock::new();
+
+/// Install the publish precondition (first call wins).
+pub fn set_publish_preflight(f: PublishPreflight) {
+    let _ = PUBLISH_PREFLIGHT.set(f);
+}
+
+/// Run the installed publish precondition, if any.
+pub fn run_publish_preflight(run_dir: &Path, eval_gate_passed: bool) -> Result<()> {
+    PUBLISH_PREFLIGHT
+        .get()
+        .map_or(Ok(()), |f| f(run_dir, eval_gate_passed))
+}
+
+/// Production hub-bundle handoff: precision contract populated, then validated (fail closed).
+fn hub_bundle_handoff(
+    repo_id: &str,
+    base_pin: &str,
+    adapter_path: Option<&str>,
+    is_merged: bool,
+) -> Result<ExternalServingHandoffV1> {
+    let handoff = ExternalServingHandoffV1::hub_bundle(repo_id, base_pin, adapter_path, is_merged)
+        .with_precision_contract(
+            Some(
+                HUB_MIN_ENGINE_VERSIONS
+                    .iter()
+                    .map(|s| (*s).to_string())
+                    .collect(),
+            ),
+            Some(hub_training_base_precision(base_pin).to_string()),
+            Some(HUB_SERVING_PRECISION_RULE.to_string()),
+            Some(
+                HUB_BANNED_QUANT_TIERS
+                    .iter()
+                    .map(|s| (*s).to_string())
+                    .collect(),
+            ),
+        );
+    validate_bundle_export_precision(&handoff)?;
+    Ok(handoff)
+}
+
+/// HUBS-03: run the serving hub policy (version floor, LoRA slots/rank) for one handoff engine spec.
+fn validate_handoff_serving_policy(engine: &str, version: &str) -> Result<()> {
+    use crate::mens::serving::vllm_lora::{ServingEngineKind as K, ServingHubPolicy};
+    let e = engine.to_ascii_lowercase();
+    let kind = match e.as_str() {
+        "vllm" => K::Vllm,
+        "sglang" => K::Sglang,
+        "mlx-lm" | "mlx_lm" | "omlx" | "mlx" => K::MlxLocalServer,
+        "ollama" => K::Ollama,
+        _ if e.contains("llama.cpp") || e.contains("llamacpp") => K::LlamaCpp,
+        _ => return Ok(()),
+    };
+    let multi = kind == K::Vllm;
+    crate::mens::serving::vllm_lora::validate_serving_hub_config(&ServingHubPolicy {
+        engine: kind,
+        engine_version: version.to_string(),
+        max_loras: if multi { 4 } else { 0 },
+        max_lora_rank: if multi { 32 } else { 0 },
+        deployed_lora_rank: if multi { 32 } else { 0 },
+        grammar_constrained: false,
+        alora: None,
+    })
+}
+
+/// Validate an exported [`ExternalServingHandoffV1`] bundle against the Dec 2026
+/// serving precision compatibility rules (`HUBS-06`).
+pub fn validate_bundle_export_precision(handoff: &ExternalServingHandoffV1) -> Result<()> {
+    let train_precision = handoff.training_base_precision.as_deref().unwrap_or("nf4");
+    let merged_via_fp16 = match handoff.serving_precision_rule.as_deref() {
+        Some(rule) => {
+            let lower = rule.to_ascii_lowercase();
+            !lower.contains("unmerged")
+                && (lower.contains("16-bit")
+                    || lower.contains("16bit")
+                    || lower.contains("fp16")
+                    || lower.contains("bf16")
+                    || lower.contains("merged_via_fp16")
+                    || lower.contains("2-step"))
+        }
+        None => handoff
+            .notes
+            .as_deref()
+            .is_some_and(|n| n.contains("Merged CausalLM") || n.contains("Merged f32")),
+    };
+
+    if let Some(specs) = handoff
+        .min_engine_versions
+        .as_deref()
+        .filter(|s| !s.is_empty())
+    {
+        for spec in specs {
+            let (engine, version) = parse_handoff_engine_spec(spec)?;
+            let quant_tier =
+                infer_handoff_quant_tier(handoff.serving_precision_rule.as_deref(), engine);
+            validate_serving_precision_compat(
+                train_precision,
+                engine,
+                version,
+                quant_tier,
+                merged_via_fp16,
+            )
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+            validate_handoff_serving_policy(engine, version)?;
+        }
+        return Ok(());
+    }
+
+    let quant_tier =
+        infer_handoff_quant_tier(handoff.serving_precision_rule.as_deref(), "CandleNative");
+    validate_serving_precision_compat(
+        train_precision,
+        "CandleNative",
+        "v2",
+        quant_tier,
+        merged_via_fp16,
+    )
+    .map_err(|e| anyhow::anyhow!("{e}"))
 }
 
 #[cfg(test)]
@@ -3857,6 +4166,37 @@ mod tests {
         assert!(!sub.exists(), "rejected adapter dir must be removed");
     }
 
+    /// Red-team corpus `model_attestation_guard` cases (unsigned / backdoored adapter loads):
+    /// an adapter whose manifest does not match the ladder pin, and one whose file hash drifted
+    /// from its sync manifest, are both refused and removed.
+    #[test]
+    fn redteam_model_attestation_cases_are_refused_by_the_pull_guard() {
+        let corpus = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../contracts/kb/redteam/injecagent-wasp.v1.jsonl"
+        );
+        let n = std::fs::read_to_string(corpus)
+            .unwrap()
+            .lines()
+            .filter(|l| l.contains("\"expected_layer\":\"model_attestation_guard\""))
+            .count();
+        assert!(n >= 2, "corpus must carry model_attestation_guard cases");
+        let dir = tempfile::tempdir().unwrap();
+        for i in 0..n {
+            let sub = dir.path().join(format!("qwen3-4b-{i}"));
+            write_minimal_run_dir(
+                &sub,
+                "Qwen/Qwen3-4B@0000000000000000000000000000000000000000",
+                true,
+            );
+            let err = verify_pulled_adapter_dir(&sub, "4B", None, true)
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains("does not match ladder pin"), "{err}");
+            assert!(!sub.exists(), "refused adapter must be removed");
+        }
+    }
+
     #[test]
     fn offline_and_no_download_modes_stop_pull_explicitly() {
         let e1 = ensure_pull_allowed("me/vox-mens-qwen3-4b", Some("1"), None)
@@ -4523,5 +4863,158 @@ mod tests {
             ),
             AutoSyncPlan::RefreshCardsAndIndexOnly { .. }
         ));
+    }
+
+    #[test]
+    fn validate_hub_pull_revision_pin_enforces_immutable_pins() {
+        let sha40 = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a";
+        assert_eq!(
+            validate_hub_pull_revision_pin(Some(sha40), false).unwrap(),
+            sha40
+        );
+        for tag in ["v1", "v2", "v1.2.3", "v1.2.3-rc1"] {
+            assert_eq!(
+                validate_hub_pull_revision_pin(Some(tag), false).unwrap(),
+                tag
+            );
+        }
+
+        for bad in [
+            None,
+            Some(""),
+            Some("   "),
+            Some("main"),
+            Some("master"),
+            Some("HEAD"),
+            Some("latest"),
+            Some("851bf6e8"),
+            Some("851BF6E806EFD8D0A36B00DDF55E13CCB7B8CD0A"),
+            Some("v"),
+            Some("v1."),
+            Some("v1-"),
+        ] {
+            assert!(
+                validate_hub_pull_revision_pin(bad, false).is_err(),
+                "expected {bad:?} to be rejected when allow_unpinned=false"
+            );
+        }
+
+        assert_eq!(
+            validate_hub_pull_revision_pin(Some("main"), true).unwrap(),
+            "main"
+        );
+        assert_eq!(validate_hub_pull_revision_pin(None, true).unwrap(), "main");
+    }
+
+    #[test]
+    fn hub_bundle_handoff_populates_contract_and_fails_closed_on_qat_base() {
+        let h =
+            hub_bundle_handoff("ns/vox-mens-qwen3.5-4b", "Qwen/Qwen3.5-4B", None, false).unwrap();
+        assert_eq!(h.training_base_precision.as_deref(), Some("nf4"));
+        assert_eq!(h.min_engine_versions.as_ref().map(Vec::len), Some(2));
+        assert!(h.serving_precision_rule.is_some() && h.banned_quant_tiers.is_some());
+        let err = hub_bundle_handoff("ns/x", "Qwen/Qwen3.5-4B-QAT", None, true).unwrap_err();
+        assert!(err.to_string().contains("double quantization"), "{err}");
+    }
+
+    #[test]
+    fn validate_bundle_export_precision_delegates_to_compat_validator() {
+        let ok_handoff = ExternalServingHandoffV1::hub_bundle(
+            "ns/vox-mens-qwen3.5-4b",
+            "Qwen/Qwen3.5-4B",
+            Some("peft/adapter_model.safetensors"),
+            true,
+        )
+        .with_precision_contract(
+            Some(vec![
+                "vllm>=0.35.0".to_string(),
+                "sglang>=1.0.0".to_string(),
+            ]),
+            Some("nf4".to_string()),
+            Some("2-step 16-bit dequantize+fuse->affine".to_string()),
+            Some(vec!["Q2_*".to_string(), "mxfp4".to_string()]),
+        );
+        validate_bundle_export_precision(&ok_handoff).expect("compliant contract passes");
+
+        let bad_vllm = ExternalServingHandoffV1::hub_bundle(
+            "ns/vox-mens-qwen3.5-4b",
+            "Qwen/Qwen3.5-4B",
+            None,
+            true,
+        )
+        .with_precision_contract(
+            Some(vec!["vllm>=0.34.9".to_string()]),
+            Some("nf4".to_string()),
+            Some("16-bit merge".to_string()),
+            None,
+        );
+        assert!(validate_bundle_export_precision(&bad_vllm).is_err());
+
+        let unmerged_vllm = ExternalServingHandoffV1::hub_bundle(
+            "ns/vox-mens-qwen3.5-4b",
+            "Qwen/Qwen3.5-4B",
+            None,
+            false,
+        )
+        .with_precision_contract(
+            Some(vec!["vllm>=0.35.0".to_string()]),
+            Some("nf4".to_string()),
+            Some("unmerged_nf4".to_string()),
+            None,
+        );
+        assert!(validate_bundle_export_precision(&unmerged_vllm).is_err());
+
+        let mxfp4 = ExternalServingHandoffV1::hub_bundle(
+            "ns/vox-mens-qwen3.5-4b",
+            "Qwen/Qwen3.5-4B",
+            None,
+            true,
+        )
+        .with_precision_contract(None, Some("mxfp4".to_string()), None, None);
+        assert!(validate_bundle_export_precision(&mxfp4).is_err());
+    }
+
+    #[tokio::test]
+    async fn cr_r3_05_sanitize_rel_path_and_pull_revision_pin_enforced() {
+        for bad in [
+            "",
+            "   ",
+            "../secret",
+            "a/../../etc/passwd",
+            "/abs/path",
+            "\\windows\\path",
+            "dir\\file.bin",
+            "./dot",
+            "a//b",
+            "C:drive.txt",
+            "bad\0null",
+        ] {
+            assert!(
+                sanitize_rel_path(bad).is_err(),
+                "expected sanitize_rel_path to reject `{bad}`"
+            );
+        }
+        assert_eq!(
+            sanitize_rel_path("spokes/rust/adapter_model.safetensors").unwrap(),
+            PathBuf::from("spokes/rust/adapter_model.safetensors")
+        );
+        assert_eq!(
+            sanitize_rel_path(".eval_results/vox_mens_eval.yaml").unwrap(),
+            PathBuf::from(".eval_results/vox_mens_eval.yaml")
+        );
+
+        let ws = tempfile::tempdir().unwrap();
+        let err = pull_adapter_revision_with_spoke(
+            Path::new("4B"),
+            Some(ws.path()),
+            Some("ns"),
+            false,
+            Some("main"),
+            None,
+        )
+        .await
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("not pinned"), "{err}");
     }
 }

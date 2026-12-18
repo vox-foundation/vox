@@ -64,8 +64,6 @@ graph {
     vox_db -> vox_mesh_types
     node vox_gamify: "vox-gamify"
     vox_gamify -> vox_mesh_types
-    node vox_mesh_policy: "vox-mesh-policy"
-    vox_mesh_policy -> vox_mesh_types
     node vox_mesh_transport: "vox-mesh-transport"
     vox_mesh_transport -> vox_mesh_types
     node vox_ml_cli: "vox-ml-cli"
@@ -90,7 +88,6 @@ graph {
 | [`vox-cli-research`](./vox-cli-research.generated.md) | Direct workspace dependent |
 | [`vox-db`](./vox-db.generated.md) | Direct workspace dependent |
 | [`vox-gamify`](./vox-gamify.generated.md) | Direct workspace dependent |
-| [`vox-mesh-policy`](./vox-mesh-policy.generated.md) | Direct workspace dependent |
 | [`vox-mesh-transport`](./vox-mesh-transport.generated.md) | Direct workspace dependent |
 | [`vox-ml-cli`](./vox-ml-cli.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Direct workspace dependent |

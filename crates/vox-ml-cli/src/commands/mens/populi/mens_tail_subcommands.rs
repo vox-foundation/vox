@@ -234,4 +234,8 @@ pub enum PopuliMensTail {
         #[arg(long, default_value = "mens-candle-metal")]
         plugin: String,
     },
+
+    /// Canary-ladder gates for `scripts/mens-canary-pipeline.vox` (check, verify-g4, curve, three-seed, decide, record).
+    #[command(subcommand)]
+    Canary(crate::commands::mens::canary::CanaryAction),
 }

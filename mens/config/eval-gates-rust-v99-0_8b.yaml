@@ -1,14 +1,28 @@
 # Size-calibrated Rust spoke eval gate for Qwen3.5-0.8B (v9.9).
-# Frozen base (`mens/runs/v99_baselines/qwen35_0_8b`): 0/80 (0.0000).
+# Frozen base rust_bench: 0/80 (0.0000).
+# Relative form (GATE-10..12): paired challenger-vs-base on the digest-verified n>=105 powered
+# suite, sealed confirmation split as non-inferiority guard. min_usable_floor is at or above the
+# base rate recorded in the frozen v9.9 receipts; lint_gate_policy re-checks it per run against
+# the base's measured rate on the powered suite, so re-register a higher floor before a run if needed.
 supervised_ratio:
   min_pct: 10.0
   block: true
 
-suites:
-  rust_bench:
-    report_file: suite_report.rust_bench.json
-    min_problem_count: 80
-    min_pass_rate: 0.04
-    max_mcnemar_p: 0.05
-    block: true
-    require_report: true
+relative_gate:
+  block: true
+  policy:
+    policy_version: 1
+    base_pin: "Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17"
+    alpha: 0.05
+    max_regressions: 10
+    min_usable_floor: 0.04
+    pre_registered_effect: 0.12
+    expected_discordant_rate: 0.18  # keeps n>=105 at >=80% exact McNemar power for +12 pp
+    committed_before_receipt: true
+  suites:
+    rust_powered_105:
+      role: primary
+      min_powered_n: 105
+    rust_sealed_confirm:
+      role: guard_non_inferiority
+      margin: 0.15

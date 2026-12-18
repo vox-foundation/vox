@@ -19,7 +19,6 @@ fn forbids_vox_repository_dep(norm: &str) -> bool {
         || norm.ends_with("crates/vox-codegen/Cargo.toml")
         || norm.ends_with("crates/vox-doc-inventory/Cargo.toml")
         || norm.ends_with("crates/vox-corpus/Cargo.toml")
-        || norm.ends_with("crates/vox-orchestrator-driver/Cargo.toml")
 }
 
 /// Returns true for pure `-types` leaf crates that must not pull heavy runtime/IO dependencies.

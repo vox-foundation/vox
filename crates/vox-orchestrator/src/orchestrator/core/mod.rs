@@ -28,6 +28,8 @@ fn isolation_plan_from_config(config: &OrchestratorConfig) -> crate::isolation::
 
 impl crate::orchestrator::Orchestrator {
     pub fn new(config: OrchestratorConfig) -> Self {
+        // Tier-1 router: idempotent; lexical encoder unless an operator embedder installed one first.
+        crate::models::tier1_calibrated_router::install_default_tier1_router(None);
         let bulletin = BulletinBoard::new(config.bulletin_capacity);
         let skill_registry = vox_skills::new_registry_arc();
         let event_bus = crate::events::EventBus::new(1024);

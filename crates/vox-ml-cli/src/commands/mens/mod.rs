@@ -21,6 +21,7 @@
 pub(crate) mod baseline_from_compare;
 /// Latency and throughput benchmarking for completions.
 pub mod bench_completion;
+pub(crate) mod canary;
 #[cfg(feature = "cloud")]
 pub mod cloud_estimate;
 #[cfg(feature = "gpu")]
@@ -31,6 +32,8 @@ pub(crate) mod eval_harness_suites;
 mod eval_local;
 mod eval_local_prompt;
 pub(crate) mod eval_spoke;
+#[cfg(feature = "quantize")]
+pub mod export_mlx;
 #[cfg(feature = "gpu")]
 pub(crate) mod http_endpoint_infer;
 #[cfg(feature = "gpu")]

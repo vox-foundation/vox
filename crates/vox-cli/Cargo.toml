@@ -161,7 +161,6 @@ vox-cli-ci = { workspace = true }
 vox-cli-share = { workspace = true }
 vox-cli-research = { workspace = true }
 vox-cli-review = { workspace = true, optional = true }
-vox-cli-contracts = { workspace = true }
 base64 = { workspace = true }
 vox-package = { workspace = true }
 
@@ -207,7 +206,6 @@ vox-populi = { workspace = true, features = ["mens"] }
 
 vox-repository = { workspace = true }
 vox-project-scaffold = { workspace = true }
-vox-tauri-codegen = { workspace = true }
 turso = { workspace = true }
 owo-colors = { workspace = true }
 chrono = { workspace = true }
@@ -285,8 +283,6 @@ vox-build-meta = { workspace = true }
 
 [dev-dependencies]
 insta = { workspace = true }
-safetensors = { workspace = true }
-secrecy = { workspace = true }
 serial_test = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["io-std", "macros", "rt-multi-thread"] }
@@ -295,10 +291,8 @@ wiremock = { workspace = true }
 # deadpool 0.12 without activating a runtime backend, which under rustc 1.92
 # leaves `Runtime::timeout` returning the never type and breaks inference in
 # `deadpool::unmanaged::Pool::timeout_get`.
-deadpool = { workspace = true }
 vox-db = { workspace = true, features = ["test-support"] }
 vox-orchestrator = { workspace = true }
-sha3 = { workspace = true }
 vox-publisher = { workspace = true, features = ["scholarly-external-jobs"] }
 vox-workflow-runtime = { workspace = true }
 vox-effort-audit = { workspace = true }

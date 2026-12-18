@@ -71,7 +71,6 @@ For the end-user CLI surface and subcommand map, see the `vox` binary crate root
 | [`vox-bounded-fs`](./vox-bounded-fs.generated.md) | Normal |
 | [`vox-capability-registry`](./vox-capability-registry.generated.md) | Normal |
 | [`vox-cli-ci`](./vox-cli-ci.generated.md) | Normal |
-| [`vox-cli-contracts`](./vox-cli-contracts.generated.md) | Normal |
 | [`vox-cli-core`](./vox-cli-core.generated.md) | Normal |
 | [`vox-cli-research`](./vox-cli-research.generated.md) | Normal |
 | [`vox-cli-review`](./vox-cli-review.generated.md) | Normal |
@@ -111,7 +110,6 @@ For the end-user CLI surface and subcommand map, see the `vox` binary crate root
 | [`vox-rn-codegen`](./vox-rn-codegen.generated.md) | Normal |
 | [`vox-search`](./vox-search.generated.md) | Normal |
 | [`vox-secrets`](./vox-secrets.generated.md) | Normal |
-| [`vox-tauri-codegen`](./vox-tauri-codegen.generated.md) | Normal |
 | [`vox-telemetry`](./vox-telemetry.generated.md) | Normal |
 | [`vox-telemetry-otlp`](./vox-telemetry-otlp.generated.md) | Normal |
 | [`vox-term`](./vox-term.generated.md) | Normal |
@@ -203,8 +201,6 @@ graph {
     vox_cli -> vox_capability_registry
     node vox_cli_ci: "vox-cli-ci"
     vox_cli -> vox_cli_ci
-    node vox_cli_contracts: "vox-cli-contracts"
-    vox_cli -> vox_cli_contracts
     node vox_cli_core: "vox-cli-core"
     vox_cli -> vox_cli_core
     node vox_cli_research: "vox-cli-research"
@@ -213,6 +209,8 @@ graph {
     vox_cli -> vox_cli_review
     node vox_cli_share: "vox-cli-share"
     vox_cli -> vox_cli_share
+    node vox_code_audit: "vox-code-audit"
+    vox_cli -> vox_code_audit
     node vox_cli_tests: "vox-cli-tests"
     vox_cli_tests -> vox_cli
     node vox_gui: "vox-gui"

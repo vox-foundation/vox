@@ -16,19 +16,13 @@ serde_json   = { workspace = true }
 tokio        = { workspace = true }
 reqwest      = { workspace = true }
 vox-http-client = { workspace = true }
-anyhow       = { workspace = true }
 thiserror    = { workspace = true }
 tracing      = { workspace = true }
-toml         = { workspace = true }
-sha3         = { workspace = true }
-data-encoding = { workspace = true }
 uuid         = { workspace = true, features = ["v4", "serde"] }
 async-trait  = { workspace = true }
 futures-util = { workspace = true }
 tokio-tungstenite = { workspace = true, default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
-semver       = { workspace = true }
 vox-secrets.workspace = true
-secrecy      = { workspace = true }
 dirs         = { workspace = true }
 workspace-hack = { version = "0.6", path = "../workspace-hack" }
 

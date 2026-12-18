@@ -568,13 +568,47 @@ impl Orchestrator {
             .record_mcp_tool(agent_id, canonical_tool_name);
     }
 
-    /// Evaluate unified orchestrator policy with the latest AgentOS `mutation_kind` for this MCP agent.
+    /// Build a [`DispatchSignal`](crate::subagent_dispatch::DispatchSignal) from live state:
+    /// `chain_depth` = delegation hops above `agent` (root = 0), `active_workers` = live
+    /// dynamic agents, `target_files` = paths in the agent's queued/in-progress tasks.
+    #[must_use]
+    pub fn dispatch_signal_for_agent(
+        &self,
+        agent: Option<AgentId>,
+    ) -> crate::subagent_dispatch::DispatchSignal {
+        let mut sig = crate::subagent_dispatch::DispatchSignal::default();
+        let delegations = crate::sync_lock::rw_read(&*self.agent_delegations);
+        let mut cur = agent;
+        while let Some(b) = cur.and_then(|id| delegations.get(&id)) {
+            sig.chain_depth += 1;
+            cur = Some(b.parent_agent_id);
+            if sig.chain_depth > 64 {
+                break; // defensive: malformed cyclic bindings
+            }
+        }
+        drop(delegations);
+        sig.active_workers = crate::sync_lock::rw_read(&*self.dynamic_agents).len();
+        if let Some(q) = agent.and_then(|id| self.agent_queue(id)) {
+            let q = crate::sync_lock::rw_read(&*q);
+            sig.target_files = q
+                .all_tasks()
+                .flat_map(|t| t.file_manifest.iter())
+                .map(|f| f.path.to_string_lossy().into_owned())
+                .collect();
+        }
+        sig
+    }
+
+    /// Evaluate unified orchestrator policy with the latest AgentOS `mutation_kind` for this MCP agent,
+    /// with the dispatch signal populated from live orchestrator state.
     #[must_use]
     pub fn evaluate_orchestrator_policy_for_agent(
         &self,
         agent_id: Option<u64>,
     ) -> crate::orchestrator_policy::PolicyDecision {
-        self.agentos_policy_ledger.evaluate_for_agent(agent_id)
+        let sig = self.dispatch_signal_for_agent(agent_id.map(AgentId));
+        self.agentos_policy_ledger
+            .evaluate_for_agent_with_dispatch(agent_id, sig)
     }
 
     pub fn hopper(&self) -> std::sync::Arc<dyn crate::hopper::store::HopperIntake> {

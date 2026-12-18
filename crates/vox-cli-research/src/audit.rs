@@ -185,9 +185,9 @@ pub struct DocsAuditArgs {
 // Manifest types
 // ---------------------------------------------------------------------------
 
-/// Check-manifest types now live in `vox-cli-contracts` (shared with vox-cli-ci);
+/// Check-manifest types now live in `vox_cli_ci::cli_contracts`;
 /// re-exported here so existing `commands::audit::CheckManifest` paths keep working.
-pub use vox_cli_contracts::{CheckEntry, CheckManifest};
+pub use vox_cli_ci::cli_contracts::{CheckEntry, CheckManifest};
 
 // ---------------------------------------------------------------------------
 // CLI args

@@ -16,11 +16,9 @@ reqwest = { workspace = true }
 vox-http-client = { workspace = true }
 vox-openai = { workspace = true }
 tokio = { workspace = true }
-tokio-stream = { workspace = true }
 futures-util = { workspace = true }
 async-stream = { workspace = true }
 thiserror = { workspace = true }
-owo-colors = { workspace = true }
 bytes = { workspace = true }
 rand = { workspace = true }
 chrono = { workspace = true }

@@ -427,7 +427,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_huggingface_catalog_known_models_modern() {
-        let cat = HuggingFaceCatalog::new();
+        // Hermetic: unreachable URL forces the curated fallback instead of the live HF router list.
+        let cat = HuggingFaceCatalog::new().with_models_url("http://127.0.0.1:9/v1/models");
         let specs = cat.refresh().await.expect("refresh should succeed");
         assert!(
             !specs.iter().any(|s| s.id.contains("Qwen2.5")),

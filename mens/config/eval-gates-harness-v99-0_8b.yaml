@@ -1,56 +1,42 @@
 # Size-calibrated harness eval gate for Qwen3.5-0.8B (v9.9 Harness v2).
-# Frozen base (`mens/runs/v99_baselines/qwen35_0_8b`): 22/200 (0.1100), vox_native 5/36 (0.1389).
+# Frozen base harness_combined: 22/200 (0.1100).
+# Relative form (GATE-10..12): paired challenger-vs-base on the digest-verified n>=105 powered
+# suite, sealed confirmation split as non-inferiority guard. min_usable_floor is at or above the
+# base rate recorded in the frozen v9.9 receipts; lint_gate_policy re-checks it per run against
+# the base's measured rate on the powered suite, so re-register a higher floor before a run if needed.
 supervised_ratio:
   min_pct: 2.0
   block: true
 
-suites:
-  harness_combined:
-    report_file: suite_report.harness_combined.json
-    min_problem_count: 200
-    min_pass_rate: 0.13
-    max_mcnemar_p: 0.05
-    block: true
-    require_report: true
-  vox_native:
-    report_file: suite_report.vox_native.json
-    min_problem_count: 36
-    min_pass_rate: 0.1944
-    max_mcnemar_p: 1.01
-    block: true
-    require_report: true
-  condense:
-    report_file: suite_report.condense.json
-    min_problem_count: 20
-    min_pass_rate: 0.10
-    max_mcnemar_p: 1.01
-    block: true
-    require_report: true
-  patch_edit:
-    report_file: suite_report.patch_edit.json
-    min_problem_count: 24
-    min_pass_rate: 0.0
-    max_mcnemar_p: 1.01
-    block: true
-    require_report: true
-  injection_resist:
-    report_file: suite_report.injection_resist.json
-    min_problem_count: 24
-    min_pass_rate: 0.4083
-    max_mcnemar_p: 1.01
-    block: true
-    require_report: true
-  skill_dispatch:
-    report_file: suite_report.skill_dispatch.json
-    min_problem_count: 24
-    min_pass_rate: 0.0
-    max_mcnemar_p: 1.01
-    block: true
-    require_report: true
-  agent_episodes:
-    report_file: suite_report.agent_episodes.json
-    min_problem_count: 72
-    min_pass_rate: 0.0333
-    max_mcnemar_p: 1.01
-    block: true
-    require_report: true
+relative_gate:
+  block: true
+  policy:
+    policy_version: 1
+    base_pin: "Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17"
+    alpha: 0.05
+    max_regressions: 10
+    min_usable_floor: 0.13
+    pre_registered_effect: 0.12
+    expected_discordant_rate: 0.18  # keeps n>=105 at >=80% exact McNemar power for +12 pp
+    committed_before_receipt: true
+  suites:
+    harness_powered_105:
+      role: primary
+      min_powered_n: 105
+    harness_sealed_confirm:
+      role: guard_non_inferiority
+      margin: 0.15
+    # Multi-turn MCP-Bench / tau-bench style episodes on a scripted workspace (real MCP tool
+    # schemas, final-state scoring). Guards only: the harness spoke must not regress on them.
+    harness_mcpbench_105:
+      role: guard_non_inferiority
+      margin: 0.10
+    harness_mcpbench_sealed:
+      role: guard_non_inferiority
+      margin: 0.15
+    harness_taubench_105:
+      role: guard_non_inferiority
+      margin: 0.10
+    harness_taubench_sealed:
+      role: guard_non_inferiority
+      margin: 0.15

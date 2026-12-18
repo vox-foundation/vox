@@ -278,13 +278,17 @@ pub(crate) fn run_merge_qlora_using(
             let q_out = out_parent.join("quantized");
             // Clear any stale quantized dir from a prior run before reuse.
             let _ = std::fs::remove_dir_all(&q_out);
-            let report = vox_quantize::quantize(&vox_quantize::QuantizeRequest {
-                input_dir: recombined.clone(),
-                output_dir: q_out.clone(),
-                mixture,
-                verify: true,
-                device: vox_quantize::DevicePref::Auto, // GPU when available
-            })
+            let report = crate::commands::quantize::quantize_checked(
+                &vox_quantize::QuantizeRequest {
+                    input_dir: recombined.clone(),
+                    output_dir: q_out.clone(),
+                    mixture,
+                    verify: true,
+                    device: vox_quantize::DevicePref::Auto, // GPU when available
+                },
+                mixture_str,
+                None,
+            )
             .with_context(|| "quantize recombined model")?;
             println!(
                 "Quantized merged model -> {} ({:.2}x)",

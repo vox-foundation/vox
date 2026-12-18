@@ -313,3 +313,36 @@ fn onboard_repository_harness_aligns_with_discovered_docs_root() {
         "llms.txt must point to /docs/openwiki/README.md"
     );
 }
+
+#[test]
+fn text_query_skips_files_matched_by_voxignore() {
+    let workspace = tempdir().expect("workspace");
+    let repo = workspace.path().join("repo-a");
+    fs::create_dir_all(repo.join(".git")).expect("git dir");
+    fs::create_dir_all(repo.join("secrets")).expect("secrets dir");
+    fs::write(repo.join("lib.rs"), "fn needle() {}\n").expect("source");
+    fs::write(repo.join("secrets/key.rs"), "fn needle() {}\n").expect("secret");
+    fs::write(repo.join("cert.pem"), "needle\n").expect("pem");
+    fs::write(repo.join(".voxignore"), "# private\nsecrets/\n*.pem\n").expect("voxignore");
+    fs::create_dir_all(workspace.path().join(".vox")).expect("dot vox");
+    fs::write(
+        workspace.path().join(".vox").join("repositories.yaml"),
+        "schema_version: 1\nrepositories:\n  - display_name: repo-a\n    repository_id: null\n    root_path: repo-a\n    access_mode: local\n    capabilities: [read_file, list_files, text_search]\n",
+    )
+    .expect("catalog");
+    let response = repo_query_text(
+        workspace.path(),
+        &QueryTextParams {
+            query: "needle".to_string(),
+            ..QueryTextParams::default()
+        },
+        None,
+    )
+    .expect("query");
+    assert_eq!(
+        response.result_count,
+        1,
+        "only lib.rs may be returned: {:?}",
+        response.hits.len()
+    );
+}

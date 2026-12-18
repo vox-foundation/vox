@@ -20,8 +20,6 @@ graph {
     node l2_domain_libs: "Layer 2 — Domain Libraries & Graph Reader"
     node vox_capability_registry: "vox-capability-registry (library)"
     l2_domain_libs -> vox_capability_registry
-    node vox_cli_contracts: "vox-cli-contracts (library)"
-    l2_domain_libs -> vox_cli_contracts
     node vox_config: "vox-config (library)"
     l2_domain_libs -> vox_config
     node vox_constrained_gen: "vox-constrained-gen (library)"
@@ -38,8 +36,6 @@ graph {
     l2_domain_libs -> vox_llm_egress
     node vox_mcp_registry: "vox-mcp-registry (library)"
     l2_domain_libs -> vox_mcp_registry
-    node vox_mesh_policy: "vox-mesh-policy (library)"
-    l2_domain_libs -> vox_mesh_policy
     node vox_populi_types: "vox-populi-types (library)"
     l2_domain_libs -> vox_populi_types
     node vox_project_scaffold: "vox-project-scaffold (library)"
@@ -64,7 +60,6 @@ graph {
 | Crate | Kind | Fan-In Cap | LoC Baseline |
 |---|---|---|---|
 | [`vox-capability-registry`](../../api/vox-capability-registry.generated.md) | `library` | — | — |
-| [`vox-cli-contracts`](../../api/vox-cli-contracts.generated.md) | `library` | — | — |
 | [`vox-config`](../../api/vox-config.generated.md) | `library` | 40 | — |
 | [`vox-constrained-gen`](../../api/vox-constrained-gen.generated.md) | `library` | — | — |
 | [`vox-diagram`](../../api/vox-diagram.generated.md) | `library` | — | 12000 |
@@ -73,7 +68,6 @@ graph {
 | [`vox-journal`](../../api/vox-journal.generated.md) | `library` | — | — |
 | [`vox-llm-egress`](../../api/vox-llm-egress.generated.md) | `library` | 10 | — |
 | [`vox-mcp-registry`](../../api/vox-mcp-registry.generated.md) | `library` | — | — |
-| [`vox-mesh-policy`](../../api/vox-mesh-policy.generated.md) | `library` | — | — |
 | [`vox-populi-types`](../../api/vox-populi-types.generated.md) | `library` | — | 1000 |
 | [`vox-project-scaffold`](../../api/vox-project-scaffold.generated.md) | `library` | — | — |
 | [`vox-python-bridge`](../../api/vox-python-bridge.generated.md) | `library` | — | — |

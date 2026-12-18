@@ -48,12 +48,28 @@ impl Drop for IsolatedDbEnv {
     }
 }
 
+/// Minimal schema-valid args: SchemaShield (default on) rejects calls missing required fields
+/// before the floor can park them.
+fn external_effect_args(tool: &str) -> Value {
+    match tool {
+        "vox_agent_gateway_call" | "vox_openclaw_gateway_call" => json!({"method": "floor-test"}),
+        "vox_scientia_publication_publish" | "vox_scientia_publication_submit_local" => {
+            json!({"publication_id": "floor-test"})
+        }
+        "vox_skill_add" => json!({"source": "https://example.invalid/skills.git"}),
+        _ => json!({}),
+    }
+}
+
 async fn assert_parks(
-    state: &Arc<ServerState>,
+    _state: &Arc<ServerState>,
     tool: &str,
     args: Value,
     mode: &str,
 ) -> PendingApprovalInfo {
+    // Fresh state per call: the Rule-of-2 session accumulates risk axes across calls, so a shared
+    // state would refuse later tools before the floor parks them.
+    let state = &Arc::new(ServerState::new_full(load_config()));
     let s2 = state.clone();
     let tool_owned = tool.to_string();
     let mode_owned = mode.to_string();
@@ -104,13 +120,7 @@ async fn floor_policy_grant_tools_park_under_accept_all() {
     .await;
     assert!(e1.summary.starts_with("[floor:policy_grant]"));
 
-    let e2 = assert_parks(
-        &state,
-        "vox_trust_override",
-        json!({"agent_id": 1, "trust_score": 1.0}),
-        "accept_all",
-    )
-    .await;
+    let e2 = assert_parks(&state, "vox_trust_override", json!({}), "accept_all").await;
     assert!(e2.summary.starts_with("[floor:policy_grant]"));
 
     let e3 = assert_parks(
@@ -148,25 +158,32 @@ async fn floor_force_push_parks_under_accept_all() {
     .await;
     assert!(e1.summary.starts_with("[floor:history_rewrite]"));
 
-    let e2 = assert_parks(
-        &state,
+    // `vox_skill_run` is all three Rule-of-2 axes on its own and not name-floored, so it is refused
+    // outright (fail closed) instead of parking; the arg-based floor is covered in `floor.rs` unit tests.
+    let raw = handle_tool_call_with_mode(
+        &Arc::new(ServerState::new_full(load_config())),
         "vox_skill_run",
         json!({
             "id": "floor-test-no-such-skill",
             "command": "git push floor-test-no-such-remote +HEAD:refs/heads/floor-test"
         }),
-        "accept_all",
+        Some("accept_all"),
     )
-    .await;
-    assert!(e2.summary.starts_with("[floor:history_rewrite]"));
+    .await
+    .expect("dispatch ok");
+    assert!(raw.contains("Rule of Two"), "got: {raw}");
 }
 
 #[tokio::test]
 async fn floor_history_rewrite_tools_park() {
     let state = Arc::new(ServerState::new_full(load_config()));
 
-    for tool in ["vox_undo", "vox_snapshot_restore", "vox_workspace_merge"] {
-        let e = assert_parks(&state, tool, json!({}), "accept_all").await;
+    for (tool, args) in [
+        ("vox_undo", json!({"operation_id": 1})),
+        ("vox_snapshot_restore", json!({"snapshot_id": "S-000001"})),
+        ("vox_workspace_merge", json!({})),
+    ] {
+        let e = assert_parks(&state, tool, args, "accept_all").await;
         assert!(
             e.summary.starts_with("[floor:history_rewrite]"),
             "tool {tool} summary expected [floor:history_rewrite]"
@@ -186,7 +203,7 @@ async fn floor_external_effects_park_under_accept_all() {
     );
 
     for &tool in tools {
-        let e = assert_parks(&state, tool, json!({}), "accept_all").await;
+        let e = assert_parks(&state, tool, external_effect_args(tool), "accept_all").await;
         assert!(
             e.summary.starts_with("[floor:external_effect]"),
             "tool {tool} summary expected [floor:external_effect]"
@@ -203,6 +220,7 @@ async fn floor_secrets_path_write_parks() {
         "vox_apply_structured_edit",
         json!({
             "file_path": "target/floor-test-no-such-dir/.env",
+            "target_content": "x",
             "replacement_code": "FLOOR_TEST_SECRET_VALUE"
         }),
         "accept_all",
@@ -231,6 +249,7 @@ async fn floor_policy_file_write_parks() {
         "vox_apply_structured_edit",
         json!({
             "file_path": "target/floor-test-no-such-dir/Vox.toml",
+            "target_content": "x",
             "replacement_code": "FLOOR_TEST_CONFIG_VALUE"
         }),
         "accept_all",
@@ -248,6 +267,7 @@ async fn floor_policy_file_write_parks() {
         "vox_apply_structured_edit",
         json!({
             "file_path": "target/floor-test-no-such-dir/.vox/agents/floor-test.md",
+            "target_content": "x",
             "replacement_code": "FLOOR_TEST_CONFIG_VALUE"
         }),
         "accept_all",

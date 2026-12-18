@@ -8,6 +8,7 @@
 //! - `prompt` — auto-generate system prompt from construct reference
 
 mod back_translate;
+pub(crate) mod build_spoke_dataset;
 pub(crate) mod build_v7;
 pub(crate) mod distill_gaps;
 pub(crate) mod distill_rust_rft;
@@ -508,6 +509,9 @@ pub enum CorpusAction {
     DistillRustRft(distill_rust_rft::DistillRustRftArgs),
     /// Combine on-policy RFT, base-greedy anchor, and ORPO pairs into a firewall/length-verified Rust mix (`v10.3`).
     BuildRustSpokeMix(rust_spoke_mix::BuildRustSpokeMixArgs),
+    /// Build a clean, 4-layer decontaminated, primitive-floored spoke dataset (`CORP-03..05`).
+    #[command(name = "build-spoke-dataset")]
+    BuildSpokeDataset(build_spoke_dataset::BuildSpokeDatasetArgs),
 }
 
 /// Execute the native training data extraction or validation logic.
@@ -1131,6 +1135,9 @@ pub async fn run(action: CorpusAction) -> Result<()> {
         }
         CorpusAction::DistillRustRft(args) => distill_rust_rft::run_distill_rust_rft_cli(args),
         CorpusAction::BuildRustSpokeMix(args) => rust_spoke_mix::run_build_rust_spoke_mix_cli(args),
+        CorpusAction::BuildSpokeDataset(args) => {
+            build_spoke_dataset::run_build_spoke_dataset_cli(args)
+        }
     }
 }
 

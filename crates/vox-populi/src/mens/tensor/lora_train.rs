@@ -13,7 +13,8 @@ use crate::mens::tensor::device::DeviceKind;
 use crate::mens::tensor::execution_planner::ExecutionPlanner;
 use crate::mens::tensor::finetune_contract::FineTuneContract;
 use crate::mens::tensor::preflight_train::{
-    TrainingPreflightRecord, preflight_for_contract, write_training_preflight_json,
+    TrainingPreflightRecord, audit_lora_config_preflight, preflight_for_contract,
+    write_training_preflight_json,
 };
 use crate::mens::tensor::train_backend::PopuliTrainBackend;
 use crate::mens::tensor::training_config::LoraTrainingConfig;
@@ -31,6 +32,7 @@ pub fn run_mens_training(
     system_prompt: &str,
 ) -> anyhow::Result<crate::mens::tensor::backend::TrainingSummary> {
     config.validate_smart_tuning()?;
+    audit_lora_config_preflight(config)?;
     let contract = FineTuneContract::from_training_config(config, backend);
     let planner = ExecutionPlanner {
         force_kernel: Some(backend),
@@ -47,6 +49,17 @@ pub fn run_mens_training(
 
     let mut cfg = config.clone();
     cfg.finetune_contract_digest = Some(plan.contract_digest.clone());
+    if cfg.warmup_steps == 0 {
+        // Unset: 3% of planned optimizer steps (rows from the train file; legacy 100 if unreadable).
+        let rows = cfg
+            .train_file
+            .as_deref()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .map(|t| t.lines().filter(|l| !l.trim().is_empty()).count());
+        cfg.warmup_steps = rows.map_or(100, |r| {
+            cfg.resolved_warmup_steps((r * cfg.epochs).div_ceil(cfg.grad_accum.max(1)))
+        });
+    }
 
     match plan.kernel {
         PopuliTrainBackend::BurnLora => {

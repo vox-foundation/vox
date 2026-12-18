@@ -145542,15 +145542,15 @@
       "title": "MENS Quality Scoring System",
       "category": "Language Reference",
       "status": "current",
-      "state": "drifting",
-      "last_verified_commit": "b64377d402f207a588f9c6b2e71ede6679340105",
+      "state": "verified",
+      "last_verified_commit": "e52529483c38573b92080cc8ab4f880ba1ba01c3",
       "anchors": [
         {
           "id": "claim:crates/vox-corpus/src/flywheel.rs",
           "kind": "path",
           "target": "crates/vox-corpus/src/flywheel.rs",
           "content_hash": "b315d8733f2e930ffbd66b265cf00b3429fc86b7e73e2be0c08198ecf68c6b75",
-          "verified_hash": "0782c8778d49825c3469fac75bffeebc6ce5da1c338b76aafb4ce8697cf16104",
+          "verified_hash": "b315d8733f2e930ffbd66b265cf00b3429fc86b7e73e2be0c08198ecf68c6b75",
           "source": "extracted_claim"
         }
       ],
@@ -145729,7 +145729,7 @@
       "category": "Language Reference",
       "status": "current",
       "state": "broken",
-      "last_verified_commit": "b64377d402f207a588f9c6b2e71ede6679340105",
+      "last_verified_commit": "e52529483c38573b92080cc8ab4f880ba1ba01c3",
       "anchors": [
         {
           "id": "claim:vox_tensor::data::load_all_with_policy",
@@ -145752,7 +145752,7 @@
           "kind": "path",
           "target": "crates/vox-corpus/src/corpus/extract_docs.rs",
           "content_hash": "aed6011372761c8b9d427ddc58d59b71bf9f41b4cf1e5b4dda3d371ca0b31b6f",
-          "verified_hash": "85e75c52d30bf185ef5df9e21bfa67d6c38c8157c0020ac08f2aaa75ce1a07b4",
+          "verified_hash": "aed6011372761c8b9d427ddc58d59b71bf9f41b4cf1e5b4dda3d371ca0b31b6f",
           "source": "extracted_claim"
         },
         {
@@ -145776,7 +145776,7 @@
           "kind": "path",
           "target": "docs/src/reference/mens-training.md",
           "content_hash": "787137517d865c7e9af8f3672e3d887941cafede5165f43f432989c843a485df",
-          "verified_hash": "5d73a07331b177dc7f39500781eb0c29ae1ac5fcca5ea6ff642d1485ccbbd4bd",
+          "verified_hash": "787137517d865c7e9af8f3672e3d887941cafede5165f43f432989c843a485df",
           "source": "extracted_claim"
         },
         {
@@ -145797,7 +145797,7 @@
       "category": "Language Reference",
       "status": "current",
       "state": "broken",
-      "last_verified_commit": "b64377d402f207a588f9c6b2e71ede6679340105",
+      "last_verified_commit": "e52529483c38573b92080cc8ab4f880ba1ba01c3",
       "anchors": [
         {
           "id": "claim:vox mens train --device cuda",
@@ -145820,7 +145820,7 @@
           "kind": "path",
           "target": "contracts/mens/training-presets.v1.yaml",
           "content_hash": "76f2d4433de4db644dd7ae57c871f6259c6733e7bd6c42bd5d82e9fe40582f16",
-          "verified_hash": "5536bec69f4aa6c0212329de8fdcd2f8cfb26473b8e4d506ac6f26a8a14b7acf",
+          "verified_hash": "76f2d4433de4db644dd7ae57c871f6259c6733e7bd6c42bd5d82e9fe40582f16",
           "source": "extracted_claim"
         },
         {
@@ -145940,7 +145940,7 @@
           "kind": "crate",
           "target": "vox-cli",
           "content_hash": "9a693ad0b5a584dfac221c1a82c9d91f87bab1432d30b41853b512705374f435",
-          "verified_hash": "e665ea5a404c7c1d2447b4e367f42c191524376e7682ef416db8a4f8d8ccc854",
+          "verified_hash": "9a693ad0b5a584dfac221c1a82c9d91f87bab1432d30b41853b512705374f435",
           "source": "extracted_claim"
         },
         {
@@ -145948,7 +145948,7 @@
           "kind": "crate",
           "target": "vox-populi",
           "content_hash": "46e3e6be719576d759709570f54a17bf397a111bde611f0d5a7ed5f6a6ea507d",
-          "verified_hash": "8a85701f111af98e78a92b2e06ef3c0b12c17c91cdd270824d2d6d8137bbccf1",
+          "verified_hash": "46e3e6be719576d759709570f54a17bf397a111bde611f0d5a7ed5f6a6ea507d",
           "source": "extracted_claim"
         },
         {
@@ -146012,7 +146012,7 @@
           "kind": "path",
           "target": "crates/vox-corpus/src/corpus/extract_docs.rs",
           "content_hash": "aed6011372761c8b9d427ddc58d59b71bf9f41b4cf1e5b4dda3d371ca0b31b6f",
-          "verified_hash": "85e75c52d30bf185ef5df9e21bfa67d6c38c8157c0020ac08f2aaa75ce1a07b4",
+          "verified_hash": "aed6011372761c8b9d427ddc58d59b71bf9f41b4cf1e5b4dda3d371ca0b31b6f",
           "source": "extracted_claim"
         },
         {
@@ -146052,7 +146052,7 @@
           "kind": "path",
           "target": "crates/vox-populi/src/mens/tensor/training_text.rs",
           "content_hash": "f02be91d63970f1779432742cab348a80db98e9234269e2a43dd12d69953b631",
-          "verified_hash": "25725e64962c67009ff4bee73034fa1db770f1bac4c25861867b61589bdfb26a",
+          "verified_hash": "f02be91d63970f1779432742cab348a80db98e9234269e2a43dd12d69953b631",
           "source": "extracted_claim"
         },
         {
@@ -146068,7 +146068,7 @@
           "kind": "path",
           "target": "crates/vox-populi/src/mens/tensor/training_config.rs",
           "content_hash": "ee65c6905d043335cd7446ad933c4e937b7e21c5ae47af282ff042549093dd58",
-          "verified_hash": "067a92cdceb817f535aa0fdcc7268bfca0e74e41493d3860c5a861b71bc54ad8",
+          "verified_hash": "ee65c6905d043335cd7446ad933c4e937b7e21c5ae47af282ff042549093dd58",
           "source": "extracted_claim"
         },
         {
@@ -146116,7 +146116,7 @@
           "kind": "path",
           "target": "crates/vox-corpus/src/training/mix_prepare.rs",
           "content_hash": "62daa453860b8edf0a5c3c2dac4d7442c708986b87794a20634eaed864503f85",
-          "verified_hash": "1788a679d603d960985c14458a1f3ae72b2f5d7ba69a7ed71ad4e8555de49873",
+          "verified_hash": "62daa453860b8edf0a5c3c2dac4d7442c708986b87794a20634eaed864503f85",
           "source": "extracted_claim"
         },
         {
@@ -146124,7 +146124,7 @@
           "kind": "path",
           "target": "crates/vox-populi/src/mens/hub.rs",
           "content_hash": "265b60f493b56f31d071d911f1f8f244dc032c081a6c174c45c0d8009aea1be9",
-          "verified_hash": "c0fed84860fda13ad0c90ed7ed4727925e6a579cf0670cb670263b292f4852e4",
+          "verified_hash": "265b60f493b56f31d071d911f1f8f244dc032c081a6c174c45c0d8009aea1be9",
           "source": "extracted_claim"
         },
         {
@@ -146132,7 +146132,7 @@
           "kind": "path",
           "target": "AGENTS.md",
           "content_hash": "be7b65bb019b391d34d97076c76d8147e6280c84f290f926f5f96ce92c51858e",
-          "verified_hash": "49ba4c676c738390ff24710b40ff66359292af9601d6b2d8fe0071e85902d2ec",
+          "verified_hash": "be7b65bb019b391d34d97076c76d8147e6280c84f290f926f5f96ce92c51858e",
           "source": "extracted_claim"
         },
         {
@@ -146140,7 +146140,7 @@
           "kind": "path",
           "target": "docs/src/reference/cli.md",
           "content_hash": "f9d2d70c18998c3b31034bcfdc6277d16bcb1c6d311ac703cf812e5e1ea45ec1",
-          "verified_hash": "556216dd943f5f191cf6e2f769b17f117000eebdd2e989387ce03733f22b1262",
+          "verified_hash": "f9d2d70c18998c3b31034bcfdc6277d16bcb1c6d311ac703cf812e5e1ea45ec1",
           "source": "extracted_claim"
         },
         {
@@ -146380,7 +146380,7 @@
           "kind": "path",
           "target": "scripts/populi/gates.yaml",
           "content_hash": "dc324d9f026508397b8b0fa748bf2e3c487c58b2e15b0f9a5650a768e1021e0c",
-          "verified_hash": "a463e57dea7264f37569c7146dd1de546fce447e884a9bf6b4deb6788791b959",
+          "verified_hash": "dc324d9f026508397b8b0fa748bf2e3c487c58b2e15b0f9a5650a768e1021e0c",
           "source": "extracted_claim"
         },
         {
@@ -153249,8 +153249,8 @@
   },
   "metrics": {
     "total_pages": 1210,
-    "verified_count": 181,
-    "drifting_count": 268,
+    "verified_count": 182,
+    "drifting_count": 267,
     "broken_count": 193,
     "unanchored_count": 0,
     "historical_count": 568

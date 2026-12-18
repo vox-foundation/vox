@@ -928,6 +928,10 @@ fn gate_keys_inventory() {
             "suites",
             "commands::mens::eval_spoke::tests::agent_suite_reports_oracle_gain_over_never_call",
         ),
+        (
+            "relative_gate",
+            "commands::mens::eval_gate::tests::relative_gate_passes_a_powered_gain_on_the_shipped_policy",
+        ),
     ];
 
     let check_file = |rel_path: &str, expected_keys: &[&str]| {
@@ -967,11 +971,17 @@ fn gate_keys_inventory() {
     );
     check_file(
         "mens/config/eval-gates.yaml",
-        &["pass_at_k", "anti_stub", "supervised_ratio", "suites"],
+        &[
+            "pass_at_k",
+            "anti_stub",
+            "supervised_ratio",
+            "suites",
+            "relative_gate",
+        ],
     );
     check_file(
         "mens/config/eval-gates-rust.yaml",
-        &["supervised_ratio", "suites"],
+        &["supervised_ratio", "suites", "relative_gate"],
     );
     check_file(
         "mens/config/eval-gates-agents.yaml",
@@ -1044,4 +1054,189 @@ fn check_leakage_precondition_fails_closed_when_spoke_suite_missing() {
         "expected rust_bench and agent_episodes in error, got: {}",
         results[0].message
     );
+}
+
+// ---------------------------------------------------------------------------
+// Relative gate (GATE-10..12, CORP-06) through `check_run`
+// ---------------------------------------------------------------------------
+
+fn repo_root() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn v118_ids(suite: &str) -> Vec<String> {
+    let raw = std::fs::read_to_string(
+        repo_root().join(format!("mens/data/v118_powered/{suite}.v1.jsonl")),
+    )
+    .unwrap();
+    raw.lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| {
+            serde_json::from_str::<serde_json::Value>(l).unwrap()["id"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        })
+        .collect()
+}
+
+/// Write `suite_report.<suite><suffix>.json` where item `i` passes iff `passed(i)`.
+fn write_suite_report(
+    dir: &Path,
+    suite: &str,
+    suffix: &str,
+    ids: &[String],
+    passed: impl Fn(usize) -> bool,
+) {
+    let items: Vec<serde_json::Value> = ids
+        .iter()
+        .enumerate()
+        .map(|(i, id)| serde_json::json!({"id": id, "group": "g", "passed": passed(i)}))
+        .collect();
+    let n_pass = (0..ids.len()).filter(|&i| passed(i)).count();
+    std::fs::write(
+        dir.join(format!("suite_report.{suite}{suffix}.json")),
+        serde_json::json!({
+            "schema": vox_eval::suite_report::SUITE_REPORT_SCHEMA_V1,
+            "suite": suite, "subject": suffix, "n": ids.len(), "passed": n_pass,
+            "pass_rate": n_pass as f64 / ids.len() as f64, "items": items,
+        })
+        .to_string(),
+    )
+    .unwrap();
+}
+
+/// Fixture against the shipped `eval-gates.yaml`: base passes 3 of every 8 primary items, the
+/// challenger also wins `gains` of the rest (2 slots per 8); guard and diagnostic are unchanged.
+/// `take` truncates the primary suite.
+fn relative_gate_run(gains: usize, take: usize, base_pin: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("adapter_card.json"),
+        serde_json::json!({"base_hf_id": base_pin}).to_string(),
+    )
+    .unwrap();
+    let primary: Vec<String> = v118_ids("vuv_v2_powered_105")
+        .into_iter()
+        .take(take)
+        .collect();
+    let base = |i: usize| i % 8 < 3;
+    let gain = move |i: usize| matches!(i % 8, 3 | 4) && (i / 8) * 2 + (i % 8 - 3) < gains;
+    write_suite_report(dir.path(), "vuv_v2_powered_105", ".base", &primary, base);
+    write_suite_report(dir.path(), "vuv_v2_powered_105", "", &primary, |i| {
+        base(i) || gain(i)
+    });
+    for suite in [
+        "vuv_v2_sealed_confirm",
+        "humaneval_vox_control",
+        "humaneval_vox_control_py",
+        "humaneval_vox_control_ts",
+    ] {
+        let ids = v118_ids(suite);
+        write_suite_report(dir.path(), suite, ".base", &ids, |i| i % 2 == 0);
+        write_suite_report(dir.path(), suite, "", &ids, |i| i % 2 == 0);
+    }
+    dir
+}
+
+fn relative_gate_result(run_dir: &Path, policy: &Path) -> super::check_run::GateResult {
+    check_run(run_dir, policy)
+        .expect("check_run")
+        .into_iter()
+        .find(|r| r.name == "relative_gate")
+        .expect("relative_gate result")
+}
+
+const SHIPPED_PIN: &str = "Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a";
+
+#[test]
+#[serial]
+fn relative_gate_passes_a_powered_gain_on_the_shipped_policy() {
+    let policy = repo_root().join("mens/config/eval-gates.yaml");
+    let run = relative_gate_run(25, usize::MAX, SHIPPED_PIN);
+    let g = relative_gate_result(run.path(), &policy);
+    assert!(g.passed && g.block, "{}", g.message);
+    assert!(g.message.starts_with("pass"), "{}", g.message);
+}
+
+#[test]
+#[serial]
+fn relative_gate_underpowered_or_null_never_passes() {
+    let policy = repo_root().join("mens/config/eval-gates.yaml");
+    // GATE-11: n=24 primary with a gain short of significance is Inconclusive, and blocks.
+    let run = relative_gate_run(4, 24, SHIPPED_PIN);
+    let g = relative_gate_result(run.path(), &policy);
+    assert!(!g.passed && g.block, "{}", g.message);
+    assert!(g.message.starts_with("inconclusive"), "{}", g.message);
+    // Base-vs-base null control on the full powered suite never passes.
+    let run = relative_gate_run(0, usize::MAX, SHIPPED_PIN);
+    assert!(!relative_gate_result(run.path(), &policy).passed);
+    // Receipt base pin must match the pre-registered pin.
+    let run = relative_gate_run(25, usize::MAX, "Qwen/Qwen3.5-4B@0000000");
+    let g = relative_gate_result(run.path(), &policy);
+    assert!(
+        !g.passed && g.message.contains("base_pin mismatch"),
+        "{}",
+        g.message
+    );
+    // Missing base report fails closed.
+    std::fs::remove_file(run.path().join("suite_report.vuv_v2_powered_105.base.json")).unwrap();
+    assert!(!relative_gate_result(run.path(), &policy).passed);
+}
+
+#[test]
+fn relative_gate_policy_with_zero_floor_or_unknown_suite_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let shipped = std::fs::read_to_string(repo_root().join("mens/config/eval-gates.yaml")).unwrap();
+    // GATE-12: lint_gate_policy runs at policy load.
+    let zero = dir.path().join("zero.yaml");
+    std::fs::write(
+        &zero,
+        shipped.replace("min_usable_floor: 0.50", "min_usable_floor: 0.0"),
+    )
+    .unwrap();
+    let err = super::policy::load_policy(&zero).unwrap_err().to_string();
+    assert!(err.contains("min_usable_floor"), "{err}");
+
+    // Suites outside the digest-verified v118_powered set are refused.
+    let other = dir.path().join("other.yaml");
+    std::fs::write(
+        &other,
+        shipped.replace("vuv_v2_powered_105:", "vox_lang_bench_unfrozen:"),
+    )
+    .unwrap();
+    let run = relative_gate_run(25, usize::MAX, SHIPPED_PIN);
+    let g = relative_gate_result(run.path(), &other);
+    assert!(
+        !g.passed && g.message.contains("digest-verified"),
+        "{}",
+        g.message
+    );
+}
+
+#[test]
+fn shipped_relative_gates_are_powered_by_their_suites() {
+    for rel in [
+        "mens/config/eval-gates.yaml",
+        "mens/config/eval-gates-harness-v98.yaml",
+        "mens/config/eval-gates-rust.yaml",
+        "mens/config/eval-gates-vox-arch.yaml",
+    ] {
+        let rg = super::policy::load_policy(&repo_root().join(rel))
+            .unwrap()
+            .relative_gate
+            .unwrap_or_else(|| panic!("{rel}: relative_gate missing"));
+        let p = &rg.policy;
+        let required = vox_eval::relative_gate::min_n_for_power(
+            0.80,
+            p.pre_registered_effect,
+            p.expected_discordant_rate,
+            p.alpha,
+        );
+        assert!(
+            required <= vox_corpus::corpus::v118_powered_suites::MIN_V118_PRIMARY_ITEMS,
+            "{rel}: registered policy needs n={required} > powered suite floor"
+        );
+        assert!(rg.block, "{rel}: relative_gate must block");
+    }
 }

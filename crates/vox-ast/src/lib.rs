@@ -29,6 +29,8 @@ pub mod expr;
 pub mod pattern;
 /// Scalar → Rust / TypeScript / SQLite mapping (codegen SSOT).
 pub mod scalar_mapping;
+/// Shell stdlib data types (`std.fs.*`) shared by the interpreter and the runtime.
+pub mod shell_stdlib;
 /// Byte-offset source spans.
 pub mod span;
 /// Statement AST nodes.

@@ -173,27 +173,160 @@ fn infer_category(path: &Path) -> String {
     "rust_source".to_string()
 }
 
-/// Return true if the line (trimmed) marks the beginning of a `#[cfg(test)]` block.
+/// Return true if the line (trimmed) marks the beginning of a `#[cfg(...)]` test attribute
+/// (e.g. `#[cfg(test)]`, `#[cfg(all(test, ...))]`, `#[cfg(any(test, ...))]`), excluding `not(test)`.
+fn cfg_meta_contains_test(meta: &syn::Meta) -> bool {
+    match meta {
+        syn::Meta::Path(p) => p.is_ident("test"),
+        syn::Meta::List(list) => {
+            if list.path.is_ident("not") {
+                return false;
+            }
+            if let Ok(items) = list.parse_args_with(
+                syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated,
+            ) {
+                items.iter().any(cfg_meta_contains_test)
+            } else {
+                false
+            }
+        }
+        syn::Meta::NameValue(_) => false,
+    }
+}
+
 fn is_cfg_test_attr(line: &str) -> bool {
+    use syn::parse::Parser;
     let t = line.trim();
-    t == "#[cfg(test)]" || t.starts_with("#[cfg(test,") || t.starts_with("#[cfg(any(test")
+    if !t.starts_with("#[") {
+        return false;
+    }
+    // Extract just the leading `#[...]` attribute in case code follows on the same line
+    // (e.g. `#[cfg(test)] use crate::foo;`).
+    let mut bracket_depth = 0usize;
+    let mut attr_end = None;
+    for (idx, ch) in t.char_indices() {
+        if ch == '[' {
+            bracket_depth += 1;
+        } else if ch == ']' {
+            bracket_depth = bracket_depth.saturating_sub(1);
+            if bracket_depth == 0 {
+                attr_end = Some(idx + 1);
+                break;
+            }
+        }
+    }
+    let attr_slice = attr_end.map_or(t, |end| &t[..end]);
+    if let Ok(attrs) = syn::Attribute::parse_outer.parse_str(attr_slice) {
+        for attr in attrs {
+            if attr.path().is_ident("cfg")
+                && let Ok(inner) = attr.parse_args::<syn::Meta>()
+                && cfg_meta_contains_test(&inner)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+    t == "#[cfg(test)]"
+        || t.starts_with("#[cfg(test,")
+        || t.starts_with("#[cfg(any(test")
+        || t.starts_with("#[cfg(all(test")
 }
 
-/// Generator output (`*.generated.rs`, `archive/`, `patches/`) is not authored code
-/// and repeats boilerplate (e.g. one `try_from` 180 times), so it is never training data.
+/// Generator output (`*.generated.rs`, `archive/`, `patches/`) and held-out/synthetic corpus
+/// benchmark modules are not authored production code, so `extract-rs` must never ingest them.
 fn is_generated_rs(path: &Path) -> bool {
-    path.file_name()
-        .and_then(|n| n.to_str())
-        .is_some_and(|n| n.ends_with(".generated.rs"))
-        || path
-            .components()
-            .any(|c| matches!(c.as_os_str().to_str(), Some("archive" | "patches")))
+    path.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
+        n.ends_with(".generated.rs")
+            || matches!(
+                n,
+                "v11_heldout_suites.rs"
+                    | "v118_powered_suites.rs"
+                    | "v11_spoke_corpora.rs"
+                    | "rust_bench.rs"
+            )
+    }) || path.components().any(|c| {
+        matches!(
+            c.as_os_str().to_str(),
+            Some("archive" | "patches" | "bank_v113" | "harness_suites")
+        )
+    })
 }
 
-/// Return true if the line (trimmed) is a `#[test]` attribute.
+/// Return true if the line (trimmed) is a test attribute (`#[test]`, `#[tokio::test]`, `#[should_panic]`, etc.).
 fn is_test_attr(line: &str) -> bool {
+    use syn::parse::Parser;
     let t = line.trim();
-    t == "#[test]" || t.starts_with("#[test]")
+    if !t.starts_with("#[") {
+        return false;
+    }
+    if let Ok(attrs) = syn::Attribute::parse_outer.parse_str(t) {
+        return attrs.iter().any(|attr| {
+            let last_ident = attr.path().segments.last().map(|s| s.ident.to_string());
+            matches!(last_ident.as_deref(), Some("test" | "should_panic"))
+        });
+    }
+    t == "#[test]"
+        || t.starts_with("#[test]")
+        || t.starts_with("#[tokio::test")
+        || t.starts_with("#[should_panic")
+}
+
+/// Strip trailing `//` line comment outside double/single quoted string literals.
+fn strip_rust_line_comment(line: &str) -> &str {
+    let bytes = line.as_bytes();
+    let mut in_double = false;
+    let mut escaped = false;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if escaped {
+            escaped = false;
+            i += 1;
+            continue;
+        }
+        if in_double && b == b'\\' {
+            escaped = true;
+            i += 1;
+            continue;
+        }
+        if b == b'"' {
+            in_double = !in_double;
+            i += 1;
+            continue;
+        }
+        if !in_double && b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+            return &line[..i];
+        }
+        i += 1;
+    }
+    line
+}
+
+fn syn_file_has_non_test_items(file: &syn::File) -> bool {
+    fn attrs_are_test(attrs: &[syn::Attribute]) -> bool {
+        attrs.iter().any(|attr| {
+            if attr.path().is_ident("cfg")
+                && let Ok(meta) = attr.parse_args::<syn::Meta>()
+                && cfg_meta_contains_test(&meta)
+            {
+                return true;
+            }
+            attr.path()
+                .segments
+                .last()
+                .is_some_and(|s| s.ident == "test" || s.ident == "should_panic")
+        })
+    }
+    file.items.iter().any(|item| match item {
+        syn::Item::Fn(it) => !attrs_are_test(&it.attrs),
+        syn::Item::Struct(it) => !attrs_are_test(&it.attrs),
+        syn::Item::Enum(it) => !attrs_are_test(&it.attrs),
+        syn::Item::Type(it) => !attrs_are_test(&it.attrs),
+        syn::Item::Trait(it) => !attrs_are_test(&it.attrs),
+        syn::Item::Mod(it) => !attrs_are_test(&it.attrs),
+        _ => true,
+    })
 }
 
 /// Extract function-level pairs from a single Rust source file.
@@ -214,11 +347,21 @@ pub fn extract_from_source(
     config: &ExtractRsConfig,
     category: &str,
 ) -> anyhow::Result<Vec<RsTrainingPair>> {
+    let parsed_ast = syn::parse_file(source).ok();
+    if config.skip_tests
+        && let Some(ref file) = parsed_ast
+        && !syn_file_has_non_test_items(file)
+    {
+        return Ok(Vec::new());
+    }
+
     let lines: Vec<&str> = source.lines().collect();
     let mut pairs = Vec::new();
     let mut in_cfg_test = false;
     let mut cfg_test_depth: i32 = 0;
+    let mut cfg_test_saw_brace = false;
     let mut pending_doc: Vec<String> = Vec::new();
+    let mut pending_attrs: Vec<&str> = Vec::new();
     let mut pending_is_test = false;
     let mut i = 0;
 
@@ -226,25 +369,34 @@ pub fn extract_from_source(
         let line = lines[i];
         let trimmed = line.trim();
 
-        // Track #[cfg(test)] block entry
+        // Track #[cfg(test)] block or single-line item entry
         if is_cfg_test_attr(trimmed) && config.skip_tests {
             in_cfg_test = true;
             cfg_test_depth = 0;
+            cfg_test_saw_brace = false;
         }
 
         if in_cfg_test {
-            for c in trimmed.chars() {
+            let code_part = strip_rust_line_comment(trimmed).trim();
+            for c in code_part.chars() {
                 if c == '{' {
                     cfg_test_depth += 1;
+                    cfg_test_saw_brace = true;
                 } else if c == '}' {
                     cfg_test_depth -= 1;
                 }
             }
-            if cfg_test_depth <= 0 && trimmed.contains('}') {
+            if (!cfg_test_saw_brace && code_part.ends_with(';'))
+                || (cfg_test_saw_brace && cfg_test_depth <= 0 && code_part.contains('}'))
+            {
                 in_cfg_test = false;
+                cfg_test_depth = 0;
+                cfg_test_saw_brace = false;
             }
             i += 1;
             pending_doc.clear();
+            pending_attrs.clear();
+            pending_is_test = false;
             continue;
         }
 
@@ -258,9 +410,13 @@ pub fn extract_from_source(
             continue;
         }
 
-        // Track #[test] attribute
-        if is_test_attr(trimmed) && config.skip_tests {
-            pending_is_test = true;
+        // Track #[test] / #[should_panic] and preserve non-test attributes on items
+        if trimmed.starts_with("#[") {
+            if is_test_attr(trimmed) && config.skip_tests {
+                pending_is_test = true;
+            } else {
+                pending_attrs.push(line);
+            }
             i += 1;
             continue;
         }
@@ -286,13 +442,6 @@ pub fn extract_from_source(
             || trimmed.starts_with("trait ");
 
         if is_fn_line || is_type_def {
-            if pending_is_test && config.skip_tests {
-                pending_doc.clear();
-                pending_is_test = false;
-                i += 1;
-                continue;
-            }
-
             // Collect the full block by tracking brace depth
             let block_start = i;
             let mut depth: i32 = 0;
@@ -303,13 +452,14 @@ pub fn extract_from_source(
                 let fl = lines[i];
                 block_lines.push(fl);
 
+                let code_fl = strip_rust_line_comment(fl).trim();
                 // Handle type alias or simple struct with semicolon
-                if !found_open && fl.trim().ends_with(';') {
+                if !found_open && code_fl.ends_with(';') {
                     i += 1;
                     break;
                 }
 
-                for c in fl.chars() {
+                for c in code_fl.chars() {
                     if c == '{' {
                         depth += 1;
                         found_open = true;
@@ -321,6 +471,13 @@ pub fn extract_from_source(
                 if found_open && depth <= 0 {
                     break;
                 }
+            }
+
+            if pending_is_test && config.skip_tests {
+                pending_doc.clear();
+                pending_attrs.clear();
+                pending_is_test = false;
+                continue;
             }
 
             // For functions, enforce min_body_lines. For types, take them all.
@@ -335,7 +492,11 @@ pub fn extract_from_source(
             }
 
             if eligible {
-                let response = block_lines.join("\n");
+                let mut full_lines: Vec<&str> =
+                    Vec::with_capacity(pending_attrs.len() + block_lines.len());
+                full_lines.extend(pending_attrs.iter().copied());
+                full_lines.extend(block_lines.iter().copied());
+                let response = full_lines.join("\n");
                 let kind = if is_fn_line {
                     "function"
                 } else if trimmed.contains("struct ") {
@@ -381,46 +542,49 @@ pub fn extract_from_source(
             }
 
             pending_doc.clear();
+            pending_attrs.clear();
             pending_is_test = false;
             continue;
         }
 
-        // Non-doc, non-fn line: flush pending doc accumulator
-        if !trimmed.is_empty()
-            && !trimmed.starts_with("//!")
-            && !trimmed.starts_with("#[")
-            && !trimmed.starts_with("//")
-        {
+        // Non-doc, non-attr, non-fn line: flush pending accumulators unless whitespace/comment
+        if !trimmed.is_empty() && !trimmed.starts_with("//!") && !trimmed.starts_with("//") {
             pending_doc.clear();
+            pending_attrs.clear();
+            pending_is_test = false;
         }
-        pending_is_test = false;
         i += 1;
     }
 
     Ok(pairs)
 }
 
-/// Extract the bare identifier name from a definition line.
+/// Extract the bare identifier name from a definition line using whitespace-tokenized lookup.
 fn extract_block_name<'a>(line: &'a str, kind: &'a str) -> &'a str {
-    let marker = match kind {
-        "function" => "fn ",
-        "struct" => "struct ",
-        "enum" => "enum ",
-        "trait" => "trait ",
-        "type" => "type ",
-        _ => "fn ",
+    let kw = match kind {
+        "function" => "fn",
+        "struct" => "struct",
+        "enum" => "enum",
+        "trait" => "trait",
+        "type" => "type",
+        _ => "fn",
     };
 
-    // Find the marker and take the identifier after it
-    let after = if let Some(p) = line.find(marker) {
-        &line[p + marker.len()..]
-    } else {
-        return kind;
-    };
-    let end = after
-        .find(|c: char| !c.is_alphanumeric() && c != '_')
-        .unwrap_or(after.len());
-    &after[..end]
+    let mut iter = line.split_whitespace();
+    while let Some(tok) = iter.next() {
+        if tok == kw {
+            if let Some(next_tok) = iter.next() {
+                let end = next_tok
+                    .find(|c: char| !c.is_alphanumeric() && c != '_')
+                    .unwrap_or(next_tok.len());
+                if end > 0 {
+                    return &next_tok[..end];
+                }
+            }
+            break;
+        }
+    }
+    kind
 }
 
 /// Walk `config.root` recursively and extract pairs from all `.rs` files.
@@ -625,5 +789,53 @@ mod tests {
 
         let broken = "pub fn broken( -> i32 { 1 }";
         assert!(!verify_rust_item_admission(broken).passed);
+    }
+
+    #[test]
+    fn handles_cfg_all_test_single_line_use_should_panic_and_whitespace_names() {
+        let src = r#"
+#[cfg(test)] use std::collections::HashMap;
+
+#[cfg(all(feature = "foo", test))]
+mod extra_tests {
+    fn helper_inside_cfg() {
+        let _ = 1;
+        let _ = 2;
+        let _ = 3;
+    }
+}
+
+#[test]
+#[should_panic]
+fn panicking_test_must_be_skipped() {
+    let a = 1;
+    let b = 2;
+    assert_eq!(a, b);
+}
+
+#[must_use]
+pub fn   kept_after_cfg_use(x: i32) -> i32 {
+    let a = x + 1;
+    let b = a * 2;
+    b
+}
+"#;
+        let cfg = ExtractRsConfig {
+            min_body_lines: 2,
+            skip_tests: true,
+            ..ExtractRsConfig::default()
+        };
+        let pairs = extract_from_source(src, Path::new("crates/vox-test/src/lib.rs"), &cfg, "test")
+            .expect("extract");
+        assert_eq!(
+            pairs.len(),
+            1,
+            "expected only kept_after_cfg_use: {:?}",
+            pairs
+        );
+        assert!(pairs[0].prompt.contains("kept_after_cfg_use"));
+        assert!(pairs[0].response.contains("#[must_use]"));
+        assert!(!pairs[0].response.contains("panicking_test_must_be_skipped"));
+        assert!(!pairs[0].response.contains("helper_inside_cfg"));
     }
 }

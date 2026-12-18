@@ -94,7 +94,8 @@ mesh-discovery-publish = [
 vox-gamify = { workspace = true, optional = true }
 async-trait = { workspace = true }
 vox-config = { workspace = true }
-serde = { workspace = true }
+vox-constrained-gen = { workspace = true }
+serde ={ workspace = true }
 serde_json = { workspace = true }
 strsim = { workspace = true }
 thiserror = { workspace = true }

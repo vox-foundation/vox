@@ -883,5 +883,133 @@ pub fn check_run(run_dir: &Path, policy_path: &Path) -> Result<Vec<GateResult>> 
         }
     }
 
+    if let Some(rg) = &policy.relative_gate {
+        let repo_root = vox_corpus::training::contract::find_workspace_root();
+        let (passed, message) = match relative_gate_verdict(run_dir, repo_root.as_deref(), rg) {
+            Ok(outcome) => {
+                let label = match outcome.verdict {
+                    vox_eval::relative_gate::TriStateVerdict::Pass => "pass".to_string(),
+                    vox_eval::relative_gate::TriStateVerdict::Fail => "fail".to_string(),
+                    vox_eval::relative_gate::TriStateVerdict::Inconclusive {
+                        power,
+                        required_n,
+                    } => format!("inconclusive (power={power:.3}, required_n={required_n})"),
+                };
+                (
+                    outcome.verdict == vox_eval::relative_gate::TriStateVerdict::Pass,
+                    format!("{label}: {}", outcome.reasons.join("; ")),
+                )
+            }
+            Err(e) => (false, format!("fail: {e}")),
+        };
+        results.push(GateResult {
+            name: "relative_gate".to_string(),
+            passed,
+            message,
+            block: rg.block,
+        });
+    }
+
     Ok(results)
+}
+
+/// Pair `suite_report.<id>.json` against `suite_report.<id>.base.json` for every configured
+/// suite (after verifying the frozen `v118_powered` digests) and run the tri-state relative gate.
+/// Only `TriStateVerdict::Pass` passes; `Inconclusive` (underpowered) blocks like `Fail`.
+pub(crate) fn relative_gate_verdict(
+    run_dir: &Path,
+    repo_root: Option<&Path>,
+    rg: &super::policy::RelativeGateConfig,
+) -> Result<vox_eval::relative_gate::RelativeGateOutcome> {
+    use vox_eval::relative_gate::{PairedSuiteCounts, SuiteRole, evaluate_relative_gate};
+    use vox_eval::suite_report::SuiteReport;
+
+    let root = repo_root.ok_or_else(|| anyhow::anyhow!("workspace root not found"))?;
+    let digests =
+        vox_corpus::corpus::v7::decontaminate::HeldoutFirewall::verify_v118_powered_digests(root)
+            .map_err(|e| anyhow::anyhow!("v118_powered digest verification failed: {e}"))?;
+
+    let read_report = |name: String| -> Result<SuiteReport> {
+        let p = run_dir.join(&name);
+        let raw = read_utf8_path_capped(&p).map_err(|e| anyhow::anyhow!("{name}: {e}"))?;
+        serde_json::from_str(&raw).map_err(|e| anyhow::anyhow!("invalid {name}: {e}"))
+    };
+
+    let mut suites = Vec::new();
+    let mut observed_base_rate = f64::NAN;
+    let (mut n_infra_errors, mut n_cheated) = (0usize, 0usize);
+    for (id, spec) in &rg.suites {
+        if !digests.contains_key(id) {
+            anyhow::bail!("suite `{id}` is not a digest-verified v118_powered suite");
+        }
+        let chal = read_report(format!("suite_report.{id}.json"))?;
+        let base = read_report(format!("suite_report.{id}.base.json"))?;
+        let base_by_id: std::collections::HashMap<&str, bool> = base
+            .items
+            .iter()
+            .map(|i| (i.id.as_str(), i.passed))
+            .collect();
+        let chal_ids: std::collections::HashSet<&str> =
+            chal.items.iter().map(|i| i.id.as_str()).collect();
+        if chal.items.is_empty()
+            || chal_ids.len() != chal.items.len()
+            || base_by_id.len() != base.items.len()
+            || base_by_id.len() != chal.items.len()
+        {
+            anyhow::bail!(
+                "suite `{id}`: challenger ({}) and base ({}) item sets differ or repeat ids",
+                chal.items.len(),
+                base_by_id.len()
+            );
+        }
+        let mut counts = PairedSuiteCounts {
+            suite_id: id.clone(),
+            role: spec.suite_role()?,
+            both_pass: 0,
+            base_only_pass: 0,
+            challenger_only_pass: 0,
+            both_fail: 0,
+            min_powered_n: spec.min_powered_n,
+        };
+        for item in &chal.items {
+            let base_passed = *base_by_id.get(item.id.as_str()).ok_or_else(|| {
+                anyhow::anyhow!("suite `{id}`: item `{}` missing from base report", item.id)
+            })?;
+            match (base_passed, item.passed) {
+                (true, true) => counts.both_pass += 1,
+                (true, false) => counts.base_only_pass += 1,
+                (false, true) => counts.challenger_only_pass += 1,
+                (false, false) => counts.both_fail += 1,
+            }
+        }
+        for r in [&chal, &base] {
+            let n = |k: &str| r.inputs.get(k).and_then(|v| v.parse::<usize>().ok());
+            n_infra_errors += n("n_infra_errors").unwrap_or(0);
+            n_cheated += n("n_cheated").unwrap_or(0);
+        }
+        if matches!(counts.role, SuiteRole::PrimaryMcNemar) {
+            observed_base_rate = counts.base_pass_rate();
+        }
+        suites.push(counts);
+    }
+
+    let base_pin = read_utf8_path_capped(&run_dir.join("adapter_card.json"))
+        .ok()
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+        .and_then(|c| {
+            c.get("base_hf_id")
+                .or_else(|| c.get("base_model"))
+                .and_then(|s| s.as_str())
+                .map(ToString::to_string)
+        })
+        .unwrap_or_default();
+
+    Ok(evaluate_relative_gate(
+        &rg.policy,
+        observed_base_rate,
+        &base_pin,
+        n_infra_errors,
+        n_cheated,
+        &suites,
+    ))
 }

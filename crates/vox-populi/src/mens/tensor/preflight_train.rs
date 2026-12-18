@@ -6,6 +6,7 @@ use std::path::Path;
 use super::execution_planner::preflight_model_bundle;
 use super::finetune_contract::FineTuneContract;
 use super::train_backend::PopuliTrainBackend;
+use super::training_config::LoraTrainingConfig;
 
 /// Machine-readable preflight record aligned with `contracts/mens/training-preflight.schema.json`.
 #[derive(Debug, Clone, serde::Serialize)]
@@ -47,6 +48,30 @@ pub fn write_training_preflight_json(
     Ok(())
 }
 
+/// Fail-closed LoRA hyperparameter audit (`SSOT-03`) before any compute is spent.
+pub fn audit_lora_config_preflight(config: &LoraTrainingConfig) -> anyhow::Result<()> {
+    let report = vox_eval::attempt_ledger::audit_lora_hyperparam_preflight(
+        &vox_eval::attempt_ledger::LoraHyperparamConfig {
+            rank: config.rank,
+            alpha: f64::from(config.alpha),
+            use_rslora: config.use_rslora,
+            learning_rate: config.learning_rate,
+            effective_batch_seqs: config.batch_size.saturating_mul(config.grad_accum.max(1)),
+            seq_len: config.seq_len,
+            total_rows: 0,
+            truncated_rows: 0,
+            spoke_id: config.adapter_tag.clone().unwrap_or_default(),
+        },
+    );
+    if !report.ok {
+        anyhow::bail!(
+            "LoRA hyperparameter preflight failed: {}",
+            report.violations.join("; ")
+        );
+    }
+    Ok(())
+}
+
 /// Run model/tokenizer preflight for the resolved kernel (Candle qlora bundle or Burn HF paths).
 pub fn preflight_for_contract(
     kernel: PopuliTrainBackend,
@@ -58,6 +83,16 @@ pub fn preflight_for_contract(
 #[cfg(all(test, feature = "mens-train"))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lora_audit_rejects_oversized_batch_and_accepts_defaults() {
+        let mut cfg = LoraTrainingConfig::default();
+        audit_lora_config_preflight(&cfg).expect("default config passes");
+        cfg.batch_size = 8;
+        cfg.grad_accum = 8;
+        let err = audit_lora_config_preflight(&cfg).unwrap_err().to_string();
+        assert!(err.contains("effective_batch_seqs"), "{err}");
+    }
 
     #[test]
     fn preflight_record_serializes_schema_version_and_kernel() {

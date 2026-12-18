@@ -26,11 +26,9 @@ env:
   #          vox-plugin-speech, vox-populi (mens-candle-qlora-cuda), vox-ml-cli
   #          (forwards to vox-populi/mens-candle-qlora-cuda)
   #   vox-gui: Tauri sidecar/frontend-dist prerequisites
-  #   vox-codegen: `standalone` is a never-enabled cfg placeholder for the
-  #     #[path]-embedded vox-codegen-ts; force-enabling it breaks the embed.
   # CUDA compile coverage lives in ml-cuda-health (installs the toolkit).
   ALL_FEATURES_LINUX_EXCLUDE: >-
-    vox-gui vox-codegen vox-plugin-mens-candle-metal vox-plugin-mens-candle-core
+    vox-gui vox-plugin-mens-candle-metal vox-plugin-mens-candle-core
     vox-plugin-mens-candle-cuda vox-quantize vox-plugin-speech vox-populi
     vox-ml-cli
 

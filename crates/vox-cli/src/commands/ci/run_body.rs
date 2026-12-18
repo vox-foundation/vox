@@ -1301,7 +1301,7 @@ pub async fn run(cmd: CiCmd) -> Result<()> {
     // (the single non-deterministic seam) so the writer/merge stay pure.
     if let Some(id) = gate_id {
         if std::env::var("VOX_NO_POLICY_STATUS").is_err() {
-            use vox_cli_contracts::GateStatusWriter;
+            use vox_cli_ci::cli_contracts::GateStatusWriter;
             let providers = super::providers::VoxCliProviders;
             let duration_ms = started.elapsed().as_millis() as u64;
             let policy_result = gate_status_result(id, result.is_ok(), duration_ms);

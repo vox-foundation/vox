@@ -9,6 +9,9 @@
 //! `rustc --edition 2024 --test`, enforces token budget and [`HeldoutFirewall::load_all_spoke_suites`],
 //! optionally falls back to verified curated `direct_code` when enabled, and fsyncs checkpoints per task.
 
+// The GPU distill loop (and its helpers) only exists under `--features gpu`.
+#![cfg_attr(not(feature = "gpu"), allow(dead_code, unused_imports))]
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};

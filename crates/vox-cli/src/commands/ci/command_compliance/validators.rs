@@ -742,12 +742,7 @@ pub(crate) fn check_dei(reg: &RegistryFile, dei: &str) -> Result<()> {
 fn cli_handler_search_roots(vox_cli_src: &Path) -> Vec<PathBuf> {
     let mut roots = vec![vox_cli_src.to_path_buf()];
     if let Some(crates_dir) = vox_cli_src.parent().and_then(|p| p.parent()) {
-        for sub in [
-            "vox-cli-ext/src",
-            "vox-cli-research/src",
-            "vox-cli-contracts/src",
-            "vox-cli-ci/src",
-        ] {
+        for sub in ["vox-cli-ext/src", "vox-cli-research/src", "vox-cli-ci/src"] {
             let dir = crates_dir.join(sub);
             if dir.is_dir() {
                 roots.push(dir);

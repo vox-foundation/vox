@@ -108,7 +108,7 @@ Companion modules (`tier_cascade`, `budget_gate`, `risk_matrix`, …) implement 
 
 ### F1 — `agent_control`
 
-- **Example (proposed):** `@subagent(policy = cap_chain, max_depth = 3)` on a `fn` plus `@uses(net, spawn)` — see catalog row `agent_control.cap_chain`.
+- **Example (proposed):** `@subagent(policy = cap_chain, max_depth = 1)` on a `fn` plus `@uses(net, spawn)` — see catalog row `agent_control.cap_chain`.
 - **Gap:** decorator missing; only programmatic dispatch today.
 - **Decorator:** `@subagent` (ADR required).
 - **Runtime hook:** `DispatchRouter::route` (`vox-orchestrator/src/subagent_dispatch.rs`).
@@ -234,7 +234,7 @@ fixtures:
   - id: agent_control.cap_chain
     class: agent_control
     intent: Declare spawn vs inline sub-agent policy with bounded chain depth at call sites.
-    syntax_shape: "@subagent(policy = cap_chain, max_depth = 3) fn ..."
+    syntax_shape: "@subagent(policy = cap_chain, max_depth = 1) fn ..."
     parsed_today: false
     parser_evidence: none
     hir_lowering_today: false
@@ -262,7 +262,7 @@ fixtures:
       - title: Proposed call-site policy
         code: |
           // vox:skip — proposed syntax; not yet in lexer
-          @subagent(policy = cap_chain, max_depth = 3)
+          @subagent(policy = cap_chain, max_depth = 1)
           @uses(net, spawn)
           fn delegate_review(pr: str) to str {
             return ""
@@ -272,7 +272,7 @@ fixtures:
   - id: agent_control.parallel_fanout
     class: agent_control
     intent: Fan out independent subtasks under explicit parallelism and budget caps.
-    syntax_shape: "@subagent(policy = parallel, max_depth = 2) fn ..."
+    syntax_shape: "@subagent(policy = parallel, max_depth = 1) fn ..."
     parsed_today: false
     parser_evidence: none
     hir_lowering_today: false
@@ -296,7 +296,7 @@ fixtures:
       - title: Proposed parallel fan-out
         code: |
           // vox:skip
-          @subagent(policy = parallel, max_depth = 2)
+          @subagent(policy = parallel, max_depth = 1)
           @uses(net, spawn)
           fn fanout_summaries(paths: str) to str {
             return ""

@@ -64,6 +64,8 @@ pub(crate) struct Report {
     pub(crate) closure_budget_errors: Vec<String>,
     /// Rule 20: named build profiles must not contain forbidden crates.
     pub(crate) profile_forbidden_errors: Vec<String>,
+    /// Rule 21: workspace freeze (crates/_frozen.md). Always a hard error.
+    pub(crate) crate_freeze_errors: Vec<String>,
 }
 
 impl Report {
@@ -92,6 +94,7 @@ impl Report {
             || !self.closure_budget_errors.is_empty()
             || !self.publishability_errors.is_empty()
             || !self.profile_forbidden_errors.is_empty()
+            || !self.crate_freeze_errors.is_empty()
     }
 
     /// Project the report into per-rule results for the policy-status overlay.
@@ -221,6 +224,16 @@ impl Report {
                 self.profile_forbidden_errors.len()
             );
             for msg in &self.profile_forbidden_errors {
+                eprintln!("  {msg}");
+            }
+        }
+        if !self.crate_freeze_errors.is_empty() {
+            any = true;
+            eprintln!(
+                "[ERROR] Rule 21: workspace freeze violations ({}):",
+                self.crate_freeze_errors.len()
+            );
+            for msg in &self.crate_freeze_errors {
                 eprintln!("  {msg}");
             }
         }

@@ -40,22 +40,18 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | Dependency | Kind |
 |---|---|
 | [`vox-bounded-fs`](./vox-bounded-fs.generated.md) | Normal |
-| [`vox-capability-registry`](./vox-capability-registry.generated.md) | Normal |
-| [`vox-cli-contracts`](./vox-cli-contracts.generated.md) | Normal |
 | [`vox-cli-core`](./vox-cli-core.generated.md) | Normal |
 | [`vox-code-audit`](./vox-code-audit.generated.md) | Normal |
 | [`vox-compiler`](./vox-compiler.generated.md) | Normal |
 | [`vox-config`](./vox-config.generated.md) | Normal |
 | [`vox-crypto`](./vox-crypto.generated.md) | Normal |
 | [`vox-db`](./vox-db.generated.md) | Normal |
-| [`vox-doc-inventory`](./vox-doc-inventory.generated.md) | Normal |
 | [`vox-doc-pipeline`](./vox-doc-pipeline.generated.md) | Normal |
 | [`vox-git`](./vox-git.generated.md) | Normal |
 | [`vox-grammar-export`](./vox-grammar-export.generated.md) | Normal |
 | [`vox-graph-reader`](./vox-graph-reader.generated.md) | Normal |
 | [`vox-http-client`](./vox-http-client.generated.md) | Normal |
 | [`vox-jsonschema-util`](./vox-jsonschema-util.generated.md) | Normal |
-| [`vox-mcp-registry`](./vox-mcp-registry.generated.md) | Normal |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Normal |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Normal |
 | [`vox-plugin-api`](./vox-plugin-api.generated.md) | Normal |
@@ -76,6 +72,7 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | Module | Description |
 |---|---|
 | `affected` | — |
+| `cli_contracts` | — |
 | `benchmark_telemetry` | — |
 | `build_bench` | — |
 | `build_timings` | — |
@@ -214,10 +211,6 @@ graph {
     node vox_cli_ci: "vox-cli-ci"
     node vox_bounded_fs: "vox-bounded-fs"
     vox_cli_ci -> vox_bounded_fs
-    node vox_capability_registry: "vox-capability-registry"
-    vox_cli_ci -> vox_capability_registry
-    node vox_cli_contracts: "vox-cli-contracts"
-    vox_cli_ci -> vox_cli_contracts
     node vox_cli_core: "vox-cli-core"
     vox_cli_ci -> vox_cli_core
     node vox_code_audit: "vox-code-audit"
@@ -230,12 +223,16 @@ graph {
     vox_cli_ci -> vox_crypto
     node vox_db: "vox-db"
     vox_cli_ci -> vox_db
-    node vox_doc_inventory: "vox-doc-inventory"
-    vox_cli_ci -> vox_doc_inventory
     node vox_doc_pipeline: "vox-doc-pipeline"
     vox_cli_ci -> vox_doc_pipeline
     node vox_git: "vox-git"
     vox_cli_ci -> vox_git
+    node vox_grammar_export: "vox-grammar-export"
+    vox_cli_ci -> vox_grammar_export
+    node vox_graph_reader: "vox-graph-reader"
+    vox_cli_ci -> vox_graph_reader
+    node vox_http_client: "vox-http-client"
+    vox_cli_ci -> vox_http_client
     node vox_cli: "vox-cli"
     vox_cli -> vox_cli_ci
     node vox_cli_research: "vox-cli-research"
@@ -254,7 +251,7 @@ graph {
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
-| `trait` | `HeavyGuardHost` | `pub trait HeavyGuardHost: vox_cli_contracts::GateStatusWriter` | [`crates/vox-cli-ci/src/lib.rs#L8-L16`](../../../crates/vox-cli-ci/src/lib.rs#L8-L16) | Seam for the Tier-2 `vox ci` guards that stay in vox-cli because they reach into its internals (`command_catalog`, `command_registry_model`, `utils`, `fs_utils`, `commands::runtime`). The moved dispatcher (`run::run`) calls `dispatch_heavy(&cmd)` first; vox-cli implements it on `VoxCliProviders`. Extends `GateStatusWriter` so the dispatcher can also record per-gate status through the same host object. |
+| `trait` | `HeavyGuardHost` | `pub trait HeavyGuardHost: crate::cli_contracts::GateStatusWriter` | [`crates/vox-cli-ci/src/lib.rs#L8-L16`](../../../crates/vox-cli-ci/src/lib.rs#L8-L16) | Seam for the Tier-2 `vox ci` guards that stay in vox-cli because they reach into its internals (`command_catalog`, `command_registry_model`, `utils`, `fs_utils`, `commands::runtime`). The moved dispatcher (`run::run`) calls `dispatch_heavy(&cmd)` first; vox-cli implements it on `VoxCliProviders`. Extends `GateStatusWriter` so the dispatcher can also record per-gate status through the same host object. |
 | `fn` | `affected::is_sentinel` | `pub fn is_sentinel(path: &str) -> bool` | [`crates/vox-cli-ci/src/affected.rs#L28-L30`](../../../crates/vox-cli-ci/src/affected.rs#L28-L30) | — |
 | `fn` | `affected::contracts_outside_graph_force_full` | `pub fn contracts_outside_graph_force_full(changed_files: &[String]) -> bool` | [`crates/vox-cli-ci/src/affected.rs#L39-L45`](../../../crates/vox-cli-ci/src/affected.rs#L39-L45) | Non-graph `contracts/**` edits can change SSOT surfaces workspace-wide; force a full PR gate. Generated reports are the exception (see [`GENERATED_CONTRACT_REPORTS`]); every other contracts path still forces a full run, so a new reader of a contract can never be skipped. |
 | `fn` | `affected::ci_workflow_force_full` | `pub fn ci_workflow_force_full(changed_files: &[String]) -> bool` | [`crates/vox-cli-ci/src/affected.rs#L48-L52`](../../../crates/vox-cli-ci/src/affected.rs#L48-L52) | CI workflow edits can change gate behavior workspace-wide; force a full PR gate. |

@@ -76,8 +76,6 @@ graph {
     vox_test_harness -> vox_secrets
     node vox_arch_check: "vox-arch-check"
     vox_arch_check -> vox_test_harness
-    node vox_compiler: "vox-compiler"
-    vox_compiler -> vox_test_harness
     node vox_db: "vox-db"
     vox_db -> vox_test_harness
     node vox_integration_tests: "vox-integration-tests"
@@ -92,7 +90,6 @@ graph {
 | Consumer Crate | Role |
 |---|---|
 | [`vox-arch-check`](./vox-arch-check.generated.md) | Direct workspace dependent |
-| [`vox-compiler`](./vox-compiler.generated.md) | Direct workspace dependent |
 | [`vox-db`](./vox-db.generated.md) | Direct workspace dependent |
 | [`vox-integration-tests`](./vox-integration-tests.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator`](./vox-orchestrator.generated.md) | Direct workspace dependent |

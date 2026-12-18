@@ -7,7 +7,7 @@ pub use vox_cli_core::scientia::ScientiaCmd;
 /// Dispatch `vox scientia` to the shared `vox db` handlers.
 pub async fn run(cmd: ScientiaCmd) -> anyhow::Result<()> {
     use crate::db_cli::{self, DbCli, DbCliCore, DbCliPublication};
-    use vox_cli_contracts::scientia_ledger_contract;
+    use vox_cli_ci::cli_contracts::scientia_ledger_contract;
     use vox_repository::resolve_repo_root_for_ci as repo_root;
 
     match cmd {

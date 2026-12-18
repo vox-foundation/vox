@@ -92,6 +92,7 @@ pub(super) async fn run_gpu_training(
         workspace_root.as_deref(),
     )?;
     tracing::debug!(path = %resolved.path.display(), source = ?resolved.source, "Preflight resolved train input");
+    crate::commands::corpus::build_spoke_dataset::verify_spoke_dataset_mix(&resolved.path)?;
     let heldout = check_heldout_contamination(&resolved.path, workspace_root.as_deref())?;
     eprintln!("  {} held-out check: {heldout}", "ℹ".cyan());
 
@@ -136,6 +137,7 @@ pub(super) async fn run_gpu_training(
     // neither `--batch-size` nor `--seq-len` (nor a domain profile pin, which
     // also fills these fields) was supplied.
     let no_explicit_sizing = cli_overrides.seq_len.is_none() && cli_overrides.batch_size.is_none();
+    let explicit_warmup = cli_overrides.warmup;
 
     let profile = vox_populi::mens::resolve_effective_profile(
         final_preset.as_deref(),
@@ -163,7 +165,7 @@ pub(super) async fn run_gpu_training(
     let mut batch_size = profile.batch_size;
     let grad_accum = profile.grad_accum;
     let epochs = profile.epochs;
-    let warmup = profile.warmup;
+    let warmup = effective_warmup_steps(explicit_warmup);
     let lr = profile.lr;
     if !trajectory_tool_trace_boost.is_finite() || trajectory_tool_trace_boost < 0.0 {
         anyhow::bail!(
@@ -565,6 +567,10 @@ pub(super) async fn run_gpu_training(
         orpo_lambda: opts.orpo_lambda.unwrap_or(0.0),
         kl_beta: opts.kl_beta.unwrap_or(0.0),
         dpo_beta: opts.dpo_beta.unwrap_or(0.0),
+        use_dora: opts.use_dora,
+        lora_dropout: opts.lora_dropout.unwrap_or(0.0),
+        osft_unfreeze_rank_ratio: opts.osft_unfreeze_rank_ratio,
+        qdora_seed_pass_rates_pp: opts.qdora_seed_pass_rates_pp.clone(),
     };
     config.validate_smart_tuning()?;
     let model_name_for_stats = config
@@ -603,6 +609,12 @@ pub(super) async fn run_gpu_training(
 
 /// Resolve the system prompt from an optional domain-profile path, falling back
 /// to the default corpus system prompt when unset or unreadable/empty.
+/// Warmup handed to the trainer: the user's `--warmup`, else `0` (unset), which the trainer resolves to
+/// `ceil(0.03 * total_steps)` (`TrainingConfig::resolved_warmup_steps`) instead of a preset constant.
+fn effective_warmup_steps(explicit: Option<usize>) -> usize {
+    explicit.unwrap_or(0)
+}
+
 fn resolve_training_system_prompt(system_prompt_path: Option<&std::path::Path>) -> String {
     if let Some(path) = system_prompt_path
         && path.is_file()
@@ -1387,5 +1399,20 @@ mod resume_base_tests {
             .unwrap();
         refuse_resume_onto_another_base(dir_with_checkpoint(None).path(), Some(NEW), false)
             .unwrap();
+    }
+}
+
+#[cfg(test)]
+mod warmup_tests {
+    use super::effective_warmup_steps;
+    use vox_populi::mens::tensor::LoraTrainingConfig;
+
+    #[test]
+    fn unset_warmup_resolves_to_three_percent_of_steps() {
+        let mut cfg = LoraTrainingConfig::default();
+        cfg.warmup_steps = effective_warmup_steps(None);
+        assert_eq!(cfg.warmup_steps, 0);
+        assert_eq!(cfg.resolved_warmup_steps(1000), 30);
+        assert_eq!(effective_warmup_steps(Some(7)), 7);
     }
 }

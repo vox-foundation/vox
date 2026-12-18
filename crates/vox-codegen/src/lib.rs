@@ -24,6 +24,7 @@ pub mod gui_vuv_sync;
 pub mod hir_export;
 pub mod projection_bundle;
 pub mod syntax_k;
+pub mod tauri_codegen;
 pub mod type_importer;
 pub mod ui_lifter;
 pub mod web_ir;

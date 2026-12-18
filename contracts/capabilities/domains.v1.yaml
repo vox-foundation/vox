@@ -214,8 +214,6 @@ crates:
   vox-audit: ci
   vox-code-audit: ci
   vox-codegen: compiler
-  vox-codegen-svelte: compiler
-  vox-codegen-ts: compiler
   vox-compiler: compiler
   vox-container: deploy
   vox-db: data
@@ -226,12 +224,10 @@ crates:
   vox-gamify: gamify
   vox-git: vcs
   vox-lsp: compiler
-  vox-mesh-policy: mesh
   vox-mesh-transport: mesh
   vox-mesh-types: mesh
   vox-ml-cli: ml
   vox-orchestrator: orchestrator
-  vox-orchestrator-driver: orchestrator
   vox-orchestrator-models: orchestrator
   vox-orchestrator-queue: orchestrator
   vox-orchestrator-types: orchestrator
@@ -248,5 +244,4 @@ crates:
   vox-sql: data
   vox-tensor: ml
   vox-vcs: vcs
-  vox-wasm-engine: runtime
   vox-workflow-runtime: runtime

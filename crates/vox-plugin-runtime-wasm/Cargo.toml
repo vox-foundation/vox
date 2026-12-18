@@ -15,8 +15,8 @@ workspace = true
 [dependencies]
 vox-plugin-api.workspace = true
 vox-skill-runtime.workspace = true
-vox-wasm-engine.workspace = true
 abi_stable.workspace = true
+bytes.workspace = true
 anyhow.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
@@ -24,3 +24,7 @@ tracing.workspace = true
 wasmtime.workspace = true
 wasmtime-wasi.workspace = true
 workspace-hack = { version = "0.6", path = "../workspace-hack" }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+wat = "1.220"

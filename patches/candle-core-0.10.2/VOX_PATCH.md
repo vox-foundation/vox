@@ -9,3 +9,4 @@
    - `GradStore::accumulate` avoids allocating a redundant `zeros_like()` buffer + `0 + grad` kernel when inserting the first gradient for a tensor; `GradStore::retain_vars` drops non-leaf entries immediately after final-segment backward.
    - Runs 1st-order `Tensor::backward` under `candle_core::with_no_grad` so backward ops never construct transient 2nd-order `BackpropOp` edges.
    - Adds `Tensor::softmax_last_dim` (`FusedSoftmaxLastDim` `CustomOp1` backed by `candle_metal_kernels::call_last_softmax` + analytical backward) so causal attention retains 1 output buffer instead of 4 decomposed softmax intermediates.
+3. **`src/backprop.rs` & `src/lib.rs`**: `candle_core::is_no_grad_mode()` (public view of the `with_no_grad` flag) so qlora-rs applies LoRA-branch dropout only on grad-tracked training forwards, never in `with_no_grad` validation passes.

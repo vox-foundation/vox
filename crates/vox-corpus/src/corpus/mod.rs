@@ -31,6 +31,7 @@ pub mod rust_v98_exec;
 pub mod structured_eval;
 pub mod tool_selection_synth;
 pub mod trace_ingest;
+pub mod v118_powered_suites;
 pub mod v11_heldout_suites;
 pub mod v11_spoke_corpora;
 pub mod v7;

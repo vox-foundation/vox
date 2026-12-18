@@ -60,6 +60,7 @@ See `docs/src/reference/lexicon.md` for naming aligned with the grammar.
 | `expr` | Expression AST nodes (literals, calls, JSX, control flow). |
 | `pattern` | Patterns for `let` bindings and `match` arms. |
 | `scalar_mapping` | Scalar → Rust / TypeScript / SQLite mapping (codegen SSOT). |
+| `shell_stdlib` | Shell stdlib data types (`std.fs.*`) shared by the interpreter and the runtime. |
 | `span` | Byte-offset source spans. |
 | `stmt` | Statement AST nodes. |
 | `types` | Surface type expressions (`int`, generics, function types). |
@@ -70,6 +71,8 @@ See `docs/src/reference/lexicon.md` for naming aligned with the grammar.
 graph {
     direction: right
     node vox_ast: "vox-ast"
+    node vox_actor_runtime: "vox-actor-runtime"
+    vox_actor_runtime -> vox_ast
     node vox_compiler: "vox-compiler"
     vox_compiler -> vox_ast
     node vox_db: "vox-db"
@@ -85,6 +88,7 @@ graph {
 
 | Consumer Crate | Role |
 |---|---|
+| [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | Direct workspace dependent |
 | [`vox-compiler`](./vox-compiler.generated.md) | Direct workspace dependent |
 | [`vox-db`](./vox-db.generated.md) | Direct workspace dependent |
 | [`vox-sql`](./vox-sql.generated.md) | Direct workspace dependent |

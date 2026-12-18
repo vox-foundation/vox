@@ -1,0 +1,22 @@
+{
+  "contract": "1.0.0",
+  "flavor": "workstream",
+  "workstream": "mens-hub-spoke-pipeline-v118",
+  "milestone": "v11.8 — MENS Hub-and-Spoke, 4-Tier Triage & Zero-Regret Post-Training Pipeline",
+  "phases": [
+    { "number": 670, "name": "SSOT Collapse, Tri-State Relative Gate, 3-Attempt Ledger & Corpus Audit", "status": "completed" },
+    { "number": 671, "name": "4-Layer Semantic Decontamination, Clean Corpus Rebuild & n>=105 Suites", "status": "completed" },
+    { "number": 672, "name": "4-Tier Execution Triage, RTK Pruning, Calibrated Tier-1 Router & SchemaShield-Lite", "status": "completed" },
+    { "number": 673, "name": "Control-Plane Star Topology, Meta Rule-of-2, MCP Pinning & Offline Privacy Ledger", "status": "completed" },
+    { "number": 674, "name": "Full-Module Grammar Export, Unconstrained Think & Discriminator-First Schemas", "status": "completed" },
+    { "number": 675, "name": "Six-Hub Hardening, 2-Step Precision-Matched Quantization & Live-Endpoint Promotion", "status": "completed" },
+    { "number": 676, "name": "Vox Canary Runner, v9.9 Re-Gate Postmortem & 0.8B G4/G5 Canary Gate", "status": "completed" },
+    { "number": 677, "name": "Ladder Escalation (2B->27B), Post-SFT RLVR Cleanup & vLLM aLoRA Prototype", "status": "completed" }
+  ],
+  "next": {
+    "command": "/gsd-audit-milestone --ws mens-hub-spoke-pipeline-v118",
+    "label": "Milestone v11.8 Complete",
+    "reason": "Phases 670-677 (all 48 requirements) implemented, verified, and audited in v11.8-MILESTONE-AUDIT.md"
+  },
+  "updated_at": "2026-12-17T10:15:00Z"
+}

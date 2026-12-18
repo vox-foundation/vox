@@ -690,7 +690,7 @@ pub fn auto_score_parts(
     #[cfg(feature = "populi-transport")]
     if m.provider_type == crate::models::ProviderType::PopuliMesh {
         // Prefer the first-class `donations.vox` policy file (parsed via
-        // vox-mesh-policy) when `VOX_MESH_DONATION_POLICY_PATH` points at an
+        // vox_scaling_policy::mesh_policy) when `VOX_MESH_DONATION_POLICY_PATH` points at an
         // existing file. This keeps the legacy JSON secret as a fallback, so
         // deployments that never set the path secret behave identically.
         let policy: Option<vox_mesh_types::WorkerDonationPolicy> =
@@ -698,7 +698,7 @@ pub fn auto_score_parts(
                 .expose()
                 .map(std::path::PathBuf::from)
                 .filter(|p| p.is_file())
-                .and_then(|p| vox_mesh_policy::load_policy(&p).ok())
+                .and_then(|p| vox_scaling_policy::mesh_policy::load_policy(&p).ok())
                 .or_else(|| {
                     vox_secrets::resolve_secret(vox_secrets::SecretId::VoxMeshDonationPolicyJson)
                         .expose()
@@ -1579,7 +1579,7 @@ mod axes_override_tests {
 }
 
 /// B11 wiring: the model-admission path must read a first-class `donations.vox`
-/// file via `vox_mesh_policy::load_policy` when `VOX_MESH_DONATION_POLICY_PATH`
+/// file via `vox_scaling_policy::mesh_policy::load_policy` when `VOX_MESH_DONATION_POLICY_PATH`
 /// points at one, applying the reciprocity opt-in bonus — not only the JSON
 /// secret. These tests are serial because they mutate the donation-policy env.
 #[cfg(all(test, feature = "populi-transport"))]
@@ -1613,7 +1613,7 @@ mod donations_vox_wiring_tests {
 
     /// The canonical `donations.vox` fixture used across these tests: a single
     /// `let public_mesh_opt_in = true` binding, exactly the grammar
-    /// `vox_mesh_policy::parse_source` consumes.
+    /// `vox_scaling_policy::mesh_policy::parse_source` consumes.
     const OPT_IN_FIXTURE: &str = "let public_mesh_opt_in = true\n";
 
     #[test]
@@ -1622,7 +1622,7 @@ mod donations_vox_wiring_tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("donations.vox");
         std::fs::write(&path, OPT_IN_FIXTURE).unwrap();
-        let policy = vox_mesh_policy::load_policy(&path).unwrap();
+        let policy = vox_scaling_policy::mesh_policy::load_policy(&path).unwrap();
         assert!(
             policy.public_mesh_opt_in,
             "donations.vox `let public_mesh_opt_in = true` must parse to opt-in"

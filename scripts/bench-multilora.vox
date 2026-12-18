@@ -1,0 +1,319 @@
+// vox:caps fs process env time
+// Multi-LoRA serving throughput: sweep adapters-in-flight x LoRA rank x max-loras against an
+// OpenAI-compatible endpoint (vLLM, SGLang, llama.cpp `llama-server`) and write a JSON report
+// with aggregate decode tok/s, per-request tok/s, TTFT and latency percentiles per cell.
+//
+//   # against a server that is already up (one rank / max-loras cell, values are labels):
+//   vox run --mode interp scripts/bench-multilora.vox -- --engine vllm --base-url http://127.0.0.1:8000/v1 \
+//       --adapters 1,4,16 --ranks 16 --max-loras 8 --adapter-name "lora-r<rank>-<i>"
+//
+//   # full sweep: the script starts and stops the server for each (rank, max-loras) pair:
+//   vox run --mode interp scripts/bench-multilora.vox -- --engine vllm --adapters 1,4,8,16 --ranks 8,16,64 \
+//       --max-loras 4,16 --server-cmd "vllm serve Qwen/Qwen3-4B --enable-lora --max-lora-rank <rank> \
+//       --max-loras <max_loras> --lora-modules lora-r<rank>-0=adapters/r<rank>/0 ... --port 8000"
+//
+// Flags (defaults in brackets):
+//   --engine vllm|sglang|llama.cpp [vllm]  llama.cpp selects adapters with `lora: [id and scale]`,
+//                                         the others with `model: <adapter name>`
+//   --base-url URL [http://127.0.0.1:8000/v1]   --model NAME base model for llama.cpp [default]
+//   --adapter-name TEMPLATE [lora-r<rank>-<i>]  name of adapter i (0-based) at a given rank
+//   --adapters LIST [1,4,16]   distinct adapters receiving traffic in a cell
+//   --ranks LIST [16]          --max-loras LIST [8]
+//   --requests-per-adapter N [8]  --concurrency N [16]  --max-tokens N [128]
+//   --server-cmd TEMPLATE      shell command with <rank> <max_loras>; started per pair, killed after
+//   --ready-timeout-s N [900]  --api-key-env NAME (bearer token read from that env var)
+//   --out PATH [target/bench-multilora/report.json]   --dry-run (print the plan, send nothing)
+//
+// Measurement: each cell sends requests-per-adapter x adapters chat completions round-robin over
+// the adapters, `concurrency` at a time (one `curl --parallel` call), with temperature 0 and
+// `ignore_eos` so every answer decodes max-tokens. One extra max_tokens=1 probe per adapter rides
+// in the same batch; its latency is the TTFT under load (prefill + first token).
+// ponytail: TTFT is probe latency, not per-token SSE timing; parse streamed chunks if the
+// probe/stream gap matters.
+import fs
+import process
+
+fn flag(argv: list[str], name: str, fallback: str) to str {
+    let mut i = 0
+    while i < argv.len() {
+        if argv.get(i).unwrap() is name and i + 1 < argv.len() {
+            return argv.get(i + 1).unwrap()
+        }
+        i = i + 1
+    }
+    return fallback
+}
+
+fn has_flag(argv: list[str], name: str) to bool {
+    for a in argv {
+        if a is name {
+            return true
+        }
+    }
+    return false
+}
+
+fn int_list(text: str) to list[int] {
+    let mut out: list[int] = []
+    for part in text.split(",") {
+        let v = part.trim().to_int()
+        if v.is_some() {
+            out = out.push(v.unwrap())
+        }
+    }
+    return out
+}
+
+fn fill(template: str, rank: int, max_loras: int, i: int) to str {
+    return template.replace("<rank>", str(rank)).replace("<max_loras>", str(max_loras)).replace("<i>", str(i))
+}
+
+// Nearest-rank percentile of an unsorted list; -1.0 when empty.
+fn pct(values: list[float], p: float) to float {
+    if values.len() is 0 {
+        return -1.0
+    }
+    let s = sorted(values)
+    let mut k = int(ceil(p * float(s.len()))) - 1
+    if k < 0 {
+        k = 0
+    }
+    return s.get(k).unwrap()
+}
+
+fn mean(values: list[float]) to float {
+    if values.len() is 0 {
+        return -1.0
+    }
+    return sum(values) / float(values.len())
+}
+
+fn request_body(engine: str, model: str, adapter: str, i: int, prompt: str, max_tokens: int) to str {
+    let msg = "[{\"role\":\"user\",\"content\":" + json.stringify(prompt) + "}]"
+    let common = "\"messages\":" + msg + ",\"max_tokens\":" + str(max_tokens) + ",\"temperature\":0,\"ignore_eos\":true,\"stream\":false"
+    if engine is "llama.cpp" {
+        return "{\"model\":" + json.stringify(model) + ",\"lora\":[{\"id\":" + str(i) + ",\"scale\":1.0}]," + common + "}"
+    }
+    return "{\"model\":" + json.stringify(adapter) + "," + common + "}"
+}
+
+fn completion_tokens(path: str) to int {
+    let text = fs.read_to_string(path)
+    if text.is_err() {
+        return -1
+    }
+    let parsed = json.parse(text.unwrap())
+    if parsed.is_err() {
+        return -1
+    }
+    return parsed.unwrap().get("usage").and_then(fn(u: Json) to Option[Json] { u.get("completion_tokens") }).and_then(fn(x: Json) to Option[int] { x.as_int() }).unwrap_or(-1)
+}
+
+fn extend(a: list[str], b: list[str]) to list[str] {
+    let mut out = a
+    for x in b {
+        out = out.push(x)
+    }
+    return out
+}
+
+fn wait_ready(base_url: str, auth: list[str], timeout_s: int) to bool {
+    let t0 = std.time.now_ms()
+    while std.time.now_ms() - t0 < timeout_s * 1000 {
+        let probe = std.process.run_capture_ex("curl", extend(extend(["-sf", "-o", "/dev/null", "--max-time", "5"], auth), [base_url + "/models"]), ".", [])
+        if probe.is_ok() and probe.unwrap().exit is 0 {
+            return true
+        }
+        std.process.run_capture_ex("sleep", ["3"], ".", [])
+    }
+    return false
+}
+
+// One sweep cell. Returns the cell's JSON object as text.
+fn run_cell(cfg: Json, rank: int, max_loras: int, n_adapters: int, scratch: str, auth: list[str]) to str {
+    let engine = cfg.get("engine").and_then(fn(x: Json) to Option[str] { x.as_str() }).unwrap_or("vllm")
+    let base_url = cfg.get("base_url").and_then(fn(x: Json) to Option[str] { x.as_str() }).unwrap_or("")
+    let model = cfg.get("model").and_then(fn(x: Json) to Option[str] { x.as_str() }).unwrap_or("default")
+    let name_tpl = cfg.get("adapter_name").and_then(fn(x: Json) to Option[str] { x.as_str() }).unwrap_or("")
+    let prompt = cfg.get("prompt").and_then(fn(x: Json) to Option[str] { x.as_str() }).unwrap_or("")
+    let per = cfg.get("requests_per_adapter").and_then(fn(x: Json) to Option[int] { x.as_int() }).unwrap_or(8)
+    let conc = cfg.get("concurrency").and_then(fn(x: Json) to Option[int] { x.as_int() }).unwrap_or(16)
+    let max_tokens = cfg.get("max_tokens").and_then(fn(x: Json) to Option[int] { x.as_int() }).unwrap_or(128)
+
+    let tag = "r" + str(rank) + "_m" + str(max_loras) + "_a" + str(n_adapters)
+    let mut args = ["--parallel", "--parallel-immediate", "--parallel-max", str(conc)]
+    let n_main = per * n_adapters
+    let mut k = 0
+    while k < n_main + n_adapters {
+        let i = k % n_adapters
+        let probe = k >= n_main
+        let file = scratch + "/" + tag + (if probe { "_probe_" } else { "_req_" }) + str(k) + ".json"
+        let mt = if probe { 1 } else { max_tokens }
+        let body = request_body(engine, model, fill(name_tpl, rank, max_loras, i), i, prompt, mt)
+        if k > 0 {
+            args = args.push("--next")
+        }
+        let lb = chr(123)
+        let w = "%" + lb + "filename_effective} %" + lb + "http_code} %" + lb + "time_total}\\n"
+        let part = ["-sS", "--max-time", "600", "-X", "POST", base_url + "/chat/completions", "-H", "Content-Type: application/json"]
+        args = extend(extend(extend(args, part), auth), ["-d", body, "-o", file, "-w", w])
+        k = k + 1
+    }
+    let t0 = std.time.now_ms()
+    let res = std.process.run_capture_ex("curl", args, ".", [])
+    let wall_s = float(std.time.now_ms() - t0) / 1000.0
+    if res.is_err() {
+        return "{\"cell\":" + json.stringify(tag) + ",\"error\":" + json.stringify(res.unwrap_err()) + "}"
+    }
+
+    let mut tokens = 0
+    let mut ok = 0
+    let mut failed = 0
+    let mut ttft: list[float] = []
+    let mut latency: list[float] = []
+    let mut per_req_tps: list[float] = []
+    for line in res.unwrap().stdout.split("\n") {
+        let f = line.trim().split(" ")
+        if f.len() < 3 {
+            continue
+        }
+        let file = f.get(0).unwrap()
+        let total = f.get(2).unwrap().to_float().unwrap_or(-1.0)
+        let toks = completion_tokens(file)
+        if f.get(1).unwrap() isnt "200" or toks < 0 {
+            failed = failed + 1
+            continue
+        }
+        if file.contains("_probe_") {
+            ttft = ttft.push(total * 1000.0)
+            continue
+        }
+        ok = ok + 1
+        tokens = tokens + toks
+        latency = latency.push(total * 1000.0)
+        if total > 0.0 {
+            per_req_tps = per_req_tps.push(float(toks) / total)
+        }
+    }
+    let agg = if wall_s > 0.0 { float(tokens) / wall_s } else { -1.0 }
+    print("  " + tag + ": " + str(ok) + " ok, " + str(failed) + " failed, " + str(round(agg)) + " tok/s aggregate, TTFT p50 " + str(round(pct(ttft, 0.5))) + " ms")
+    let mut o = "{\"cell\":" + json.stringify(tag) + ",\"rank\":" + str(rank) + ",\"max_loras\":" + str(max_loras)
+    o = o + ",\"adapters\":" + str(n_adapters) + ",\"requests_ok\":" + str(ok) + ",\"requests_failed\":" + str(failed)
+    o = o + ",\"completion_tokens\":" + str(tokens) + ",\"wall_s\":" + str(wall_s)
+    o = o + ",\"aggregate_tok_s\":" + str(agg) + ",\"per_request_tok_s_mean\":" + str(mean(per_req_tps))
+    o = o + ",\"ttft_ms_p50\":" + str(pct(ttft, 0.5)) + ",\"ttft_ms_p95\":" + str(pct(ttft, 0.95))
+    o = o + ",\"latency_ms_p50\":" + str(pct(latency, 0.5)) + ",\"latency_ms_p95\":" + str(pct(latency, 0.95)) + "}"
+    return o
+}
+
+pub fn main() {
+    let argv = env.args()
+    let engine = flag(argv, "--engine", "vllm")
+    if engine isnt "vllm" and engine isnt "sglang" and engine isnt "llama.cpp" {
+        print("bench-multilora: --engine must be vllm, sglang or llama.cpp")
+        process.exit(2)
+    }
+    let adapters = int_list(flag(argv, "--adapters", "1,4,16"))
+    let ranks = int_list(flag(argv, "--ranks", "16"))
+    let max_loras = int_list(flag(argv, "--max-loras", "8"))
+    let server_cmd = flag(argv, "--server-cmd", "")
+    let out = flag(argv, "--out", "target/bench-multilora/report.json")
+    if adapters.len() is 0 or ranks.len() is 0 or max_loras.len() is 0 {
+        print("bench-multilora: --adapters, --ranks and --max-loras need at least one integer each")
+        process.exit(2)
+    }
+    if server_cmd is "" and (ranks.len() > 1 or max_loras.len() > 1) {
+        print("bench-multilora: sweeping --ranks or --max-loras needs --server-cmd (the server's rank and")
+        print("max-loras are fixed at launch); against a running server pass one value of each")
+        process.exit(2)
+    }
+    let default_prompt = "Write a Vox function that returns the n-th Fibonacci number, then explain it step by step."
+    let mut cfg_text = "{\"engine\":" + json.stringify(engine)
+    cfg_text = cfg_text + ",\"base_url\":" + json.stringify(flag(argv, "--base-url", "http://127.0.0.1:8000/v1"))
+    cfg_text = cfg_text + ",\"model\":" + json.stringify(flag(argv, "--model", "default"))
+    cfg_text = cfg_text + ",\"adapter_name\":" + json.stringify(flag(argv, "--adapter-name", "lora-r<rank>-<i>"))
+    cfg_text = cfg_text + ",\"prompt\":" + json.stringify(flag(argv, "--prompt", default_prompt))
+    cfg_text = cfg_text + ",\"requests_per_adapter\":" + flag(argv, "--requests-per-adapter", "8")
+    cfg_text = cfg_text + ",\"concurrency\":" + flag(argv, "--concurrency", "16")
+    cfg_text = cfg_text + ",\"max_tokens\":" + flag(argv, "--max-tokens", "128")
+    cfg_text = cfg_text + ",\"server_cmd\":" + json.stringify(server_cmd) + "}"
+    let cfg_res = json.parse(cfg_text)
+    if cfg_res.is_err() {
+        print("bench-multilora: --requests-per-adapter, --concurrency and --max-tokens must be integers")
+        process.exit(2)
+    }
+    let cfg = cfg_res.unwrap()
+    let base_url = flag(argv, "--base-url", "http://127.0.0.1:8000/v1")
+    let key_env = flag(argv, "--api-key-env", "")
+    let mut auth: list[str] = []
+    if key_env isnt "" {
+        let key = env.get(key_env)
+        if key.is_some() {
+            auth = ["-H", "Authorization: Bearer " + key.unwrap()]
+        }
+    }
+
+    let plan = "adapters " + flag(argv, "--adapters", "1,4,16") + " x ranks " + flag(argv, "--ranks", "16") + " x max-loras " + flag(argv, "--max-loras", "8")
+    print("bench-multilora: " + engine + " at " + base_url + ", " + plan)
+    if has_flag(argv, "--dry-run") {
+        for r in ranks {
+            for m in max_loras {
+                if server_cmd isnt "" {
+                    print("  start: " + fill(server_cmd, r, m, 0))
+                }
+                for a in adapters {
+                    print("  cell r" + str(r) + "_m" + str(m) + "_a" + str(a) + ": adapters " + fill(flag(argv, "--adapter-name", "lora-r<rank>-<i>"), r, m, 0) + " .. " + fill(flag(argv, "--adapter-name", "lora-r<rank>-<i>"), r, m, a - 1))
+                }
+            }
+        }
+        print("  report: " + out)
+        return
+    }
+
+    let scratch = "target/bench-multilora/raw"
+    std.process.run_capture_ex("mkdir", ["-p", scratch], ".", [])
+    let mut cells: list[str] = []
+    for r in ranks {
+        for m in max_loras {
+            let mut pid = ""
+            if server_cmd isnt "" {
+                let log = scratch + "/server_r" + str(r) + "_m" + str(m) + ".log"
+                let started = std.process.run_capture_ex("sh", ["-c", fill(server_cmd, r, m, 0) + " > " + log + " 2>&1 & echo $!"], ".", [])
+                if started.is_err() {
+                    print("bench-multilora: could not start the server: " + started.unwrap_err())
+                    process.exit(1)
+                }
+                pid = started.unwrap().stdout.trim()
+                print("server r" + str(r) + " max-loras " + str(m) + " pid " + pid + " (log " + log + ")")
+            }
+            if not wait_ready(base_url, auth, flag(argv, "--ready-timeout-s", "900").to_int().unwrap_or(900)) {
+                print("bench-multilora: " + base_url + "/models never answered; see the server log")
+                if pid isnt "" {
+                    std.process.run_capture_ex("kill", [pid], ".", [])
+                }
+                process.exit(1)
+            }
+            for a in adapters {
+                cells = cells.push(run_cell(cfg, r, m, a, scratch, auth))
+            }
+            if pid isnt "" {
+                std.process.run_capture_ex("kill", [pid], ".", [])
+                std.process.run_capture_ex("sleep", ["5"], ".", [])
+            }
+        }
+    }
+    let mut report = "{\"schema\":\"vox.bench_multilora.v1\",\"generated_ms\":" + str(std.time.now_ms())
+    report = report + ",\"config\":" + cfg_text + ",\"cells\":[" + cells.join(",") + "]}\n"
+    let parsed = json.parse(report)
+    if parsed.is_err() {
+        print("bench-multilora: internal error, report is not valid JSON")
+        process.exit(1)
+    }
+    match std.fs.write(out, report) {
+        Ok(_) => print("bench-multilora: wrote " + out + " (" + str(cells.len()) + " cells)")
+        Error(e) => {
+            print("bench-multilora: could not write " + out + ": " + e)
+            process.exit(1)
+        }
+    }
+}

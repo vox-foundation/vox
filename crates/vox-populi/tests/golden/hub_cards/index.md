@@ -26,9 +26,9 @@ tags:
 
 ## Available models
 
-| Model | Held-out pass@1 | Weights | Peak memory | Hub | Repo | Live Demo |
-|---|---|---|---|---|---|---|
-| **Vox Mens 4B** | **5/8 (62.5%)** | PEFT + Candle Adapter | 27007 MiB | published `v2` | [ns/vox-mens-qwen3.5-4b](https://huggingface.co/ns/vox-mens-qwen3.5-4b) | [Open 4B](https://huggingface.co/spaces/ns/vox-mens-playground?model=ns/vox-mens-qwen3.5-4b) |
+| Model | Held-out pass@1 | Weights | Peak memory | Serving VRAM | Hub | Repo | Live Demo |
+|---|---|---|---|---|---|---|---|
+| **Vox Mens 4B** | **5/8 (62.5%)** | PEFT + Candle Adapter | 27007 MiB | not recorded | published `v2` | [ns/vox-mens-qwen3.5-4b](https://huggingface.co/ns/vox-mens-qwen3.5-4b) | [Open 4B](https://huggingface.co/spaces/ns/vox-mens-playground?model=ns/vox-mens-qwen3.5-4b) |
 
 Off-the-shelf models often guess Rust or TypeScript syntax when asked for Vox; Vox Mens models specialize in valid Vox code so you can run locally on Windows, Linux, or Mac — or pair them underneath a larger cloud model for big-picture planning.
 

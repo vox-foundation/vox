@@ -39,7 +39,7 @@ Vox ML, AI, and Telemetry command-line interface.
 | `codex` | — |
 | `database` | vox-corpus/database |
 | `default` | mens-base |
-| `execution-api` | dep:axum |
+| `execution-api` | dep:axum, dep:futures-util |
 | `extras-ludus` | — |
 | `gpu` | mens-base, dep:vox-populi, vox-populi/mens, vox-populi/mens-train, vox-populi/mens-hf-hub, dep:vox-tensor, dep:vox-plugin-host, quantize |
 | `hw-probe-live-test` | — |
@@ -63,6 +63,7 @@ Vox ML, AI, and Telemetry command-line interface.
 | [`vox-actor-runtime`](./vox-actor-runtime.generated.md) | Normal |
 | [`vox-bounded-fs`](./vox-bounded-fs.generated.md) | Normal |
 | [`vox-cli-core`](./vox-cli-core.generated.md) | Normal |
+| [`vox-codegen`](./vox-codegen.generated.md) | Normal |
 | [`vox-compiler`](./vox-compiler.generated.md) | Normal |
 | [`vox-config`](./vox-config.generated.md) | Normal |
 | [`vox-constrained-gen`](./vox-constrained-gen.generated.md) | Normal |
@@ -114,6 +115,8 @@ graph {
     vox_ml_cli -> vox_bounded_fs
     node vox_cli_core: "vox-cli-core"
     vox_ml_cli -> vox_cli_core
+    node vox_codegen: "vox-codegen"
+    vox_ml_cli -> vox_codegen
     node vox_compiler: "vox-compiler"
     vox_ml_cli -> vox_compiler
     node vox_config: "vox-config"
@@ -130,8 +133,6 @@ graph {
     vox_ml_cli -> vox_eval
     node vox_foundation: "vox-foundation"
     vox_ml_cli -> vox_foundation
-    node vox_git: "vox-git"
-    vox_ml_cli -> vox_git
     node vox_gui: "vox-gui"
     vox_gui -> vox_ml_cli
 }

@@ -131,7 +131,7 @@ vox-telemetry.workspace = true
 vox-mesh-types.workspace = true
 vox-mesh-transport = { workspace = true, optional = true }
 iroh = { workspace = true, optional = true }
-vox-mesh-policy = { workspace = true }
+vox-scaling-policy = { workspace = true }
 blake3.workspace = true
 crossbeam-queue = { workspace = true }
 workspace-hack = { version = "0.6", path = "../workspace-hack" }

@@ -110,7 +110,6 @@ workspace-members = [
     "vox-identity",
     "vox-git",
     "vox-hf-layout",
-    "vox-mesh-policy",
     "vox-openai",
     "vox-oauth-pkce",
     "vox-llm-egress",

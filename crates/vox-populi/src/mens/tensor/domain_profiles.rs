@@ -405,12 +405,20 @@ base:
             })
             .map(|(k, _)| k.as_str())
             .collect();
-        // Post-Phase 573 (HARN-03): mono `harness` replaced retired decomposed `tool-selection`/`argument-generation`.
+        // Post-v11.8 SSOT unification: canonical active (`vox-lang`, `harness`, `vox-arch`, `oratio`),
+        // legacy compat (`rust`), and experimental gated (`ui-interop`).
         let mut sorted = finetuned.clone();
         sorted.sort();
         assert_eq!(
             sorted,
-            vec!["harness", "rust", "vox-lang"],
+            vec![
+                "harness",
+                "oratio",
+                "rust",
+                "ui-interop",
+                "vox-arch",
+                "vox-lang"
+            ],
             "fine-tuned set mismatch: {:?}",
             sorted
         );

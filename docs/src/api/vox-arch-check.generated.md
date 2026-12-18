@@ -38,7 +38,6 @@ CR-META criteria-format lint.
 
 | Dependency | Kind |
 |---|---|
-| [`vox-rename-registry`](./vox-rename-registry.generated.md) | Development |
 | [`vox-test-harness`](./vox-test-harness.generated.md) | Development |
 
 ## Public API Surface
@@ -47,6 +46,7 @@ CR-META criteria-format lint.
 
 | Module | Description |
 |---|---|
+| `crate_freeze` | — |
 | `criteria_format` | — |
 
 ## Dependency Topology
@@ -55,8 +55,6 @@ CR-META criteria-format lint.
 graph {
     direction: right
     node vox_arch_check: "vox-arch-check"
-    node vox_rename_registry: "vox-rename-registry"
-    vox_arch_check -> vox_rename_registry
     node vox_test_harness: "vox-test-harness"
     vox_arch_check -> vox_test_harness
 }
@@ -66,5 +64,6 @@ graph {
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
+| `fn` | `crate_freeze::check_crate_freeze` | `pub fn check_crate_freeze(repo_root: &Path, layers_crates: &HashSet<String>) -> Vec<String>` | [`crates/vox-arch-check/src/crate_freeze.rs#L35-L78`](../../../crates/vox-arch-check/src/crate_freeze.rs#L35-L78) | Returns one message per violation; empty means the freeze holds.  `layers_crates` is the set of `[crates]` keys from `layers.toml`. A missing allowlist file is treated as an empty allowlist. |
 | `fn` | `criteria_format::check_criteria_format` | `pub fn check_criteria_format(doc: &str) -> Result<(), Vec<String>>` | [`crates/vox-arch-check/src/criteria_format.rs#L7-L25`](../../../crates/vox-arch-check/src/criteria_format.rs#L7-L25) | Returns `Ok(())` when every criterion block is well-formed, else the list of human-readable violations. |
 

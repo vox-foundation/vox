@@ -326,6 +326,7 @@ mod tests {
                 sample_weight,
                 token_weights,
                 rejected: None,
+                skipped_syntax_spans: 0,
             },
             mask_sum,
         }

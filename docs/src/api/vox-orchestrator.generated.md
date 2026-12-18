@@ -99,7 +99,6 @@ Mens live in mdBook [`mens-training-ssot.md`](../../../docs/src/architecture/men
 | [`vox-http-client`](./vox-http-client.generated.md) | Normal |
 | [`vox-lsp`](./vox-lsp.generated.md) | Normal |
 | [`vox-mcp-registry`](./vox-mcp-registry.generated.md) | Normal |
-| [`vox-mesh-policy`](./vox-mesh-policy.generated.md) | Normal |
 | [`vox-mesh-transport`](./vox-mesh-transport.generated.md) | Normal |
 | [`vox-mesh-types`](./vox-mesh-types.generated.md) | Normal |
 | [`vox-orchestrator-models`](./vox-orchestrator-models.generated.md) | Normal |
@@ -110,6 +109,7 @@ Mens live in mdBook [`mens-training-ssot.md`](../../../docs/src/architecture/men
 | [`vox-publisher`](./vox-publisher.generated.md) | Normal |
 | [`vox-repository`](./vox-repository.generated.md) | Normal |
 | [`vox-research-events`](./vox-research-events.generated.md) | Normal |
+| [`vox-scaling-policy`](./vox-scaling-policy.generated.md) | Normal |
 | [`vox-search`](./vox-search.generated.md) | Normal |
 | [`vox-secrets`](./vox-secrets.generated.md) | Normal |
 | [`vox-skill-runtime`](./vox-skill-runtime.generated.md) | Normal |
@@ -288,14 +288,12 @@ graph {
     vox_ml_cli -> vox_orchestrator
     node vox_orchestrator_d: "vox-orchestrator-d"
     vox_orchestrator_d -> vox_orchestrator
-    node vox_orchestrator_driver: "vox-orchestrator-driver"
-    vox_orchestrator_driver -> vox_orchestrator
     node vox_orchestrator_mcp: "vox-orchestrator-mcp"
     vox_orchestrator_mcp -> vox_orchestrator
-    node vox_orchestrator_test_helpers: "vox-orchestrator-test-helpers"
-    vox_orchestrator_test_helpers -> vox_orchestrator
     node vox_research_shim: "vox-research-shim"
     vox_research_shim -> vox_orchestrator
+    node vox_terminal_core: "vox-terminal-core"
+    vox_terminal_core -> vox_orchestrator
 }
 ```
 
@@ -311,9 +309,7 @@ graph {
 | [`vox-integration-tests`](./vox-integration-tests.generated.md) | Direct workspace dependent |
 | [`vox-ml-cli`](./vox-ml-cli.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-d`](./vox-orchestrator-d.generated.md) | Direct workspace dependent |
-| [`vox-orchestrator-driver`](./vox-orchestrator-driver.generated.md) | Direct workspace dependent |
 | [`vox-orchestrator-mcp`](./vox-orchestrator-mcp.generated.md) | Direct workspace dependent |
-| [`vox-orchestrator-test-helpers`](./vox-orchestrator-test-helpers.generated.md) | Direct workspace dependent |
 | [`vox-research-shim`](./vox-research-shim.generated.md) | Direct workspace dependent |
 | [`vox-terminal-core`](./vox-terminal-core.generated.md) | Direct workspace dependent |
 

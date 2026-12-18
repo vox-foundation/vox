@@ -7,9 +7,11 @@
       "vox-db",
       "vox-http-client",
       "vox-oauth-pkce",
-      "vox-secrets"
+      "vox-secrets",
+      "workspace-hack"
     ],
     "vox-actor-runtime": [
+      "vox-ast",
       "vox-bounded-fs",
       "vox-config",
       "vox-crypto",
@@ -21,13 +23,11 @@
       "vox-orchestrator-types",
       "vox-plugin-host",
       "vox-secrets",
-      "vox-shell-stdlib-types",
       "vox-skills",
       "vox-telemetry",
       "workspace-hack"
     ],
     "vox-arch-check": [
-      "vox-rename-registry",
       "vox-test-harness"
     ],
     "vox-ast": [],
@@ -61,7 +61,6 @@
       "vox-build-meta",
       "vox-capability-registry",
       "vox-cli-ci",
-      "vox-cli-contracts",
       "vox-cli-core",
       "vox-cli-research",
       "vox-cli-share",
@@ -100,7 +99,6 @@
       "vox-rn-codegen",
       "vox-search",
       "vox-secrets",
-      "vox-tauri-codegen",
       "vox-telemetry",
       "vox-telemetry-otlp",
       "vox-term",
@@ -109,21 +107,17 @@
     ],
     "vox-cli-ci": [
       "vox-bounded-fs",
-      "vox-capability-registry",
-      "vox-cli-contracts",
       "vox-cli-core",
       "vox-compiler",
       "vox-config",
       "vox-crypto",
       "vox-db",
-      "vox-doc-inventory",
       "vox-doc-pipeline",
       "vox-git",
       "vox-grammar-export",
       "vox-graph-reader",
       "vox-http-client",
       "vox-jsonschema-util",
-      "vox-mcp-registry",
       "vox-orchestrator",
       "vox-orchestrator-mcp",
       "vox-plugin-api",
@@ -138,12 +132,6 @@
       "vox-telemetry",
       "workspace-hack"
     ],
-    "vox-cli-contracts": [
-      "vox-bounded-fs",
-      "vox-config",
-      "vox-jsonschema-util",
-      "workspace-hack"
-    ],
     "vox-cli-core": [
       "vox-bounded-fs",
       "vox-config",
@@ -152,7 +140,6 @@
       "vox-gamify",
       "vox-jsonschema-util",
       "vox-orchestrator",
-      "vox-orchestrator-driver",
       "vox-repository",
       "vox-secrets",
       "workspace-hack"
@@ -163,7 +150,6 @@
       "vox-bounded-fs",
       "vox-capability-registry",
       "vox-cli-ci",
-      "vox-cli-contracts",
       "vox-cli-core",
       "vox-code-audit",
       "vox-codegen",
@@ -191,7 +177,6 @@
       "vox-oauth-pkce",
       "vox-openclaw-runtime",
       "vox-orchestrator",
-      "vox-orchestrator-driver",
       "vox-orchestrator-mcp",
       "vox-package",
       "vox-plugin-api",
@@ -251,20 +236,6 @@
       "vox-jsonschema-util",
       "vox-secrets",
       "vox-sql",
-      "vox-tauri-codegen",
-      "workspace-hack"
-    ],
-    "vox-codegen-svelte": [
-      "vox-codegen",
-      "vox-compiler",
-      "workspace-hack"
-    ],
-    "vox-codegen-ts": [
-      "vox-codegen",
-      "vox-compiler",
-      "vox-deploy-codegen",
-      "vox-secrets",
-      "vox-sql",
       "workspace-hack"
     ],
     "vox-compiler": [
@@ -275,13 +246,9 @@
       "vox-eval",
       "vox-foundation",
       "vox-grammar-export",
-      "vox-jsonschema-util",
-      "vox-language-surface",
       "vox-python-bridge",
       "vox-secrets",
-      "vox-shell-stdlib-types",
       "vox-telemetry",
-      "vox-test-harness",
       "workspace-hack"
     ],
     "vox-config": [
@@ -390,7 +357,6 @@
       "vox-bounded-fs"
     ],
     "vox-grammar-export": [
-      "vox-language-surface",
       "workspace-hack"
     ],
     "vox-graph-reader": [
@@ -468,9 +434,6 @@
       "vox-lsp",
       "workspace-hack"
     ],
-    "vox-language-surface": [
-      "workspace-hack"
-    ],
     "vox-llm-config": [
       "workspace-hack"
     ],
@@ -487,9 +450,6 @@
     "vox-mcp-registry": [
       "workspace-hack"
     ],
-    "vox-mesh-policy": [
-      "vox-mesh-types"
-    ],
     "vox-mesh-transport": [
       "vox-mesh-types",
       "workspace-hack"
@@ -499,6 +459,7 @@
       "vox-actor-runtime",
       "vox-bounded-fs",
       "vox-cli-core",
+      "vox-codegen",
       "vox-compiler",
       "vox-config",
       "vox-constrained-gen",
@@ -543,7 +504,6 @@
       "vox-http-client",
       "vox-lsp",
       "vox-mcp-registry",
-      "vox-mesh-policy",
       "vox-mesh-types",
       "vox-orchestrator-models",
       "vox-orchestrator-queue",
@@ -553,6 +513,7 @@
       "vox-publisher",
       "vox-repository",
       "vox-research-events",
+      "vox-scaling-policy",
       "vox-search",
       "vox-secrets",
       "vox-skill-runtime",
@@ -574,10 +535,6 @@
       "vox-terminal-core",
       "workspace-hack"
     ],
-    "vox-orchestrator-driver": [
-      "vox-orchestrator",
-      "workspace-hack"
-    ],
     "vox-orchestrator-mcp": [
       "vox-actor-runtime",
       "vox-bounded-fs",
@@ -585,7 +542,6 @@
       "vox-cli-core",
       "vox-code-audit",
       "vox-codegen",
-      "vox-codegen-ts",
       "vox-compiler",
       "vox-config",
       "vox-corpus",
@@ -604,7 +560,6 @@
       "vox-openai",
       "vox-openclaw-runtime",
       "vox-orchestrator",
-      "vox-orchestrator-driver",
       "vox-orchestrator-types",
       "vox-package",
       "vox-plugin-api",
@@ -640,11 +595,6 @@
       "vox-config",
       "vox-crypto",
       "vox-db",
-      "vox-orchestrator-types",
-      "workspace-hack"
-    ],
-    "vox-orchestrator-test-helpers": [
-      "vox-orchestrator",
       "vox-orchestrator-types",
       "workspace-hack"
     ],
@@ -746,7 +696,6 @@
     "vox-plugin-runtime-wasm": [
       "vox-plugin-api",
       "vox-skill-runtime",
-      "vox-wasm-engine",
       "workspace-hack"
     ],
     "vox-plugin-sdk": [
@@ -773,6 +722,7 @@
     "vox-populi": [
       "vox-bounded-fs",
       "vox-config",
+      "vox-constrained-gen",
       "vox-corpus",
       "vox-crypto",
       "vox-db",
@@ -821,9 +771,6 @@
     ],
     "vox-quantize": [],
     "vox-redact": [],
-    "vox-rename-registry": [
-      "workspace-hack"
-    ],
     "vox-repository": [
       "vox-bounded-fs",
       "vox-config",
@@ -874,9 +821,6 @@
       "vox-secrets",
       "workspace-hack"
     ],
-    "vox-scientia-jsonschema-codegen": [
-      "workspace-hack"
-    ],
     "vox-search": [
       "vox-actor-runtime",
       "vox-bounded-fs",
@@ -891,9 +835,6 @@
     "vox-secrets": [
       "vox-bounded-fs",
       "vox-crypto"
-    ],
-    "vox-shell-stdlib-types": [
-      "workspace-hack"
     ],
     "vox-similarity": [],
     "vox-skill-discovery": [
@@ -927,10 +868,6 @@
       "vox-secrets",
       "workspace-hack"
     ],
-    "vox-tauri-codegen": [
-      "vox-compiler",
-      "workspace-hack"
-    ],
     "vox-tauri-stt": [
       "workspace-hack"
     ],
@@ -962,9 +899,6 @@
     ],
     "vox-vcs": [
       "vox-config",
-      "workspace-hack"
-    ],
-    "vox-wasm-engine": [
       "workspace-hack"
     ],
     "vox-wire-format-validator": [
