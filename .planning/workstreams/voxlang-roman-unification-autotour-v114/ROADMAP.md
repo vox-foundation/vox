@@ -26,12 +26,14 @@ Milestone `v11.4` eliminates all three-way split-brain across `origin/main`, the
 ### Phase 646: Screenshot SSOT and hi-res docs refresh
 
 **Goal:** Every Vox Axis screenshot in docs and READMEs is generated from one deduplicated manifest covering all SURFACE_REGISTRY surfaces, at 2560px (2560px assets already meet the bar). Replace low-res images, starting with the docs home-page hero, and update tutorials that show stale pre-Axis UI. Regeneration runs autonomously (scheduled or on GUI change), and a drift check fails when a doc references an asset that is missing from the manifest or narrower than 2560px. Extend the v11.4 auto-tour pipeline rather than adding a parallel one.
-**Requirements**: TBD
+**Requirements**: SHOT-01, SHOT-02, SHOT-03, SHOT-04, SHOT-05
 **Depends on:** Phase 645
-**Plans:** 0 plans
+**Plans:** 3 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 646 to break down)
+- [ ] 646-01-PLAN.md — Manifest v2 covering all 33 SURFACE_REGISTRY surfaces + 2560 captures and 2560 hero assets
+- [ ] 646-02-PLAN.md — Doc-reference drift check in `vox ci gui-tour-parity` (missing from manifest / under 2560 fails)
+- [ ] 646-03-PLAN.md — Repoint hero, tutorials and READMEs to 2560 assets, delete duplicates, scheduled PR-based refresh
 
 ---
 

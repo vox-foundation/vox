@@ -111,3 +111,11 @@
 ---
 *Requirements defined: 2026-12-09*
 *Last updated: 2026-12-09 after roadmap traceability mapping*
+
+## Phase 646 — Screenshot SSOT
+
+- [ ] **SHOT-01**: `tour-manifest.v1.json` is the single deduplicated screenshot manifest with an entry for every SURFACE_REGISTRY surface (live, or skip with a reason).
+- [ ] **SHOT-02**: Every live surface has light+dark 2560w captures from the existing capture spec; hero banner and hero tour are 2560 wide.
+- [ ] **SHOT-03**: `vox ci gui-tour-parity --check` fails when a doc/README references an Axis screenshot missing from the manifest or narrower than 2560px.
+- [ ] **SHOT-04**: Docs home hero, tutorials and READMEs reference only 2560 manifest assets; legacy duplicates deleted.
+- [ ] **SHOT-05**: Regeneration runs on a weekly schedule and on GUI change, delivered as a PR.
