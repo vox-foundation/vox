@@ -1,6 +1,7 @@
 use super::metadata::HttpCallMetadata;
 use super::types::{
-    GeminiGenCfg, GeminiGenerateBody, GeminiPartOut, GeminiResponse, GeminiSys, GeminiTurn,
+    GeminiCandidate, GeminiGenCfg, GeminiGenerateBody, GeminiPartOut, GeminiResponse, GeminiSys,
+    GeminiTurn,
 };
 use crate::llm_bridge::error::HttpInferError;
 use crate::llm_bridge::providers::types::GeminiInlineData;
@@ -16,6 +17,7 @@ pub(crate) async fn http_gemini_with_metadata(
     temperature: Option<f32>,
     top_p: Option<f32>,
     json_mode: bool,
+    research_stage: bool,
 ) -> Result<(String, u32, u32, HttpCallMetadata), HttpInferError> {
     let clean_model = sanitize_gemini_model_id(model_id);
     let url = format!(
@@ -104,6 +106,7 @@ pub(crate) async fn http_gemini_with_metadata(
             max_output_tokens: effective_max_tokens.min(u32::MAX as u64) as u32,
             response_mime_type,
         },
+        tools: gemini_tools(research_stage, json_mode),
     };
 
     let res = client
@@ -126,10 +129,10 @@ pub(crate) async fn http_gemini_with_metadata(
         .map(ToString::to_string);
 
     if !status.is_success() {
-        let t = res.text().await.unwrap_or_default();
+        let message = gemini_error_message(code, res.text().await);
         return Err(HttpInferError {
             status: code,
-            message: t,
+            message,
             is_capability_gap: false,
         });
     }
@@ -140,30 +143,14 @@ pub(crate) async fn http_gemini_with_metadata(
         is_capability_gap: false,
     })?;
 
-    let parts_slice = parsed
+    let text = gemini_text(&parsed, code)?;
+
+    let citations = parsed
         .candidates
         .as_ref()
-        .and_then(|cands| cands.first())
-        .and_then(|cand| cand.content.as_ref())
-        .and_then(|content| content.parts.as_deref());
-
-    let text = if let Some(parts) = parts_slice {
-        let non_thought: Vec<&str> = parts
-            .iter()
-            .filter(|part| part.thought != Some(true))
-            .filter_map(|part| part.text.as_deref())
-            .collect();
-        if !non_thought.is_empty() {
-            non_thought.join("")
-        } else {
-            parts
-                .first()
-                .and_then(|part| part.text.clone())
-                .unwrap_or_default()
-        }
-    } else {
-        String::new()
-    };
+        .and_then(|c| c.first())
+        .map(GeminiCandidate::citations)
+        .unwrap_or_default();
 
     let prompt_t = parsed
         .usage_metadata
@@ -185,8 +172,67 @@ pub(crate) async fn http_gemini_with_metadata(
             provider_reported_cost_usd: None,
             cache_read_input_tokens: None,
             cache_creation_input_tokens: None,
+            citations,
         },
     ))
+}
+
+/// Google Search grounding for research-stage requests. The API rejects grounding combined
+/// with a JSON response mime type, so JSON-mode requests stay ungrounded.
+pub(crate) fn gemini_tools(
+    research_stage: bool,
+    json_mode: bool,
+) -> Option<Vec<serde_json::Value>> {
+    (research_stage && !json_mode).then(|| vec![serde_json::json!({ "google_search": {} })])
+}
+
+/// Error text for a non-2xx response: keeps the status and body; notes a body-read failure.
+fn gemini_error_message<E: std::fmt::Display>(code: u16, body: Result<String, E>) -> String {
+    let t = match body {
+        Ok(t) => t,
+        Err(e) => format!("<failed to read error body: {e}>"),
+    };
+    format!("Gemini HTTP {code}: {t}")
+}
+
+/// Extract the answer text; a response with no text is an error naming the block/finish reason.
+fn gemini_text(parsed: &GeminiResponse, code: u16) -> Result<String, HttpInferError> {
+    let cand = parsed.candidates.as_ref().and_then(|c| c.first());
+    let parts = cand
+        .and_then(|c| c.content.as_ref())
+        .and_then(|c| c.parts.as_deref())
+        .unwrap_or_default();
+    let non_thought: Vec<&str> = parts
+        .iter()
+        .filter(|p| p.thought != Some(true))
+        .filter_map(|p| p.text.as_deref())
+        .collect();
+    let text = if non_thought.is_empty() {
+        parts
+            .first()
+            .and_then(|p| p.text.clone())
+            .unwrap_or_default()
+    } else {
+        non_thought.join("")
+    };
+    if !text.is_empty() {
+        return Ok(text);
+    }
+    let block = parsed
+        .prompt_feedback
+        .as_ref()
+        .and_then(|f| f.block_reason.as_deref());
+    let finish = cand.and_then(|c| c.finish_reason.as_deref());
+    let why = match (block, finish) {
+        (Some(b), _) => format!("prompt blocked (blockReason={b})"),
+        (None, Some(f)) => format!("no text returned (finishReason={f})"),
+        (None, None) => "no candidates or text returned".to_string(),
+    };
+    Err(HttpInferError {
+        status: code,
+        message: format!("Gemini empty response: {why}"),
+        is_capability_gap: false,
+    })
 }
 
 pub(crate) fn sanitize_gemini_model_id(model_id: &str) -> &str {
@@ -216,6 +262,125 @@ pub(crate) fn sanitize_gemini_model_id(model_id: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Shape recorded from a grounded `generateContent` response (text trimmed).
+    const GROUNDED_FIXTURE: &str = r#"{
+      "candidates": [{
+        "content": {"parts": [{"text": "Rust 1.80 stabilised LazyLock."}], "role": "model"},
+        "groundingMetadata": {
+          "webSearchQueries": ["rust 1.80 lazylock"],
+          "groundingChunks": [
+            {"web": {"uri": "https://blog.rust-lang.org/1.80", "title": "Rust 1.80"}},
+            {"web": {"uri": "https://doc.rust-lang.org/std/sync/struct.LazyLock.html", "title": "LazyLock"}},
+            {"web": {"uri": "https://example.org/unused", "title": "Unused"}}
+          ],
+          "groundingSupports": [
+            {"segment": {"startIndex": 0, "endIndex": 30, "text": "Rust 1.80 stabilised LazyLock."},
+             "groundingChunkIndices": [0, 1]}
+          ]
+        },
+        "citationMetadata": {"citationSources": [
+          {"startIndex": 0, "endIndex": 30, "uri": "https://blog.rust-lang.org/1.80"},
+          {"startIndex": 5, "endIndex": 9, "uri": "https://other.example/cite"}
+        ]}
+      }],
+      "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 7}
+    }"#;
+
+    #[test]
+    fn grounding_and_citation_metadata_become_typed_citations() {
+        let parsed: GeminiResponse = serde_json::from_str(GROUNDED_FIXTURE).unwrap();
+        let cits = parsed.candidates.unwrap()[0].citations();
+        let urls: Vec<&str> = cits.iter().map(|c| c.url.as_str()).collect();
+        assert_eq!(
+            urls,
+            [
+                "https://blog.rust-lang.org/1.80",
+                "https://doc.rust-lang.org/std/sync/struct.LazyLock.html",
+                "https://example.org/unused", // chunk no segment cites is still a source
+                "https://other.example/cite",
+            ],
+            "the citationMetadata duplicate of chunk 0 (same url+span) must be deduped"
+        );
+        assert_eq!(cits[0].title, "Rust 1.80");
+        assert_eq!(cits[0].cited_text, "Rust 1.80 stabilised LazyLock.");
+        assert_eq!(
+            (cits[0].start_index, cits[0].end_index),
+            (Some(0), Some(30))
+        );
+        assert_eq!(cits[2].cited_text, "");
+    }
+
+    #[test]
+    fn ungrounded_response_has_no_citations() {
+        let parsed: GeminiResponse =
+            serde_json::from_str(r#"{"candidates":[{"content":{"parts":[{"text":"hi"}]}}]}"#)
+                .unwrap();
+        assert!(parsed.candidates.unwrap()[0].citations().is_empty());
+    }
+
+    #[test]
+    fn google_search_tool_only_for_research_stage_without_json_mode() {
+        assert_eq!(
+            gemini_tools(true, false),
+            Some(vec![serde_json::json!({"google_search": {}})])
+        );
+        assert!(gemini_tools(false, false).is_none());
+        assert!(gemini_tools(true, true).is_none());
+    }
+
+    fn resp(json: &str) -> GeminiResponse {
+        serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn gemini_blocked_prompt_without_candidates_is_error() {
+        let e =
+            gemini_text(&resp(r#"{"promptFeedback":{"blockReason":"SAFETY"}}"#), 200).unwrap_err();
+        assert!(e.message.contains("blockReason=SAFETY"), "{}", e.message);
+    }
+
+    #[test]
+    fn gemini_max_tokens_without_parts_is_error() {
+        let e = gemini_text(
+            &resp(r#"{"candidates":[{"content":{"role":"model"},"finishReason":"MAX_TOKENS"}]}"#),
+            200,
+        )
+        .unwrap_err();
+        assert!(
+            e.message.contains("finishReason=MAX_TOKENS"),
+            "{}",
+            e.message
+        );
+    }
+
+    #[test]
+    fn gemini_error_message_keeps_status_and_body() {
+        let m = gemini_error_message::<String>(429, Ok("quota exceeded".into()));
+        assert_eq!(m, "Gemini HTTP 429: quota exceeded");
+    }
+
+    #[test]
+    fn gemini_error_message_notes_body_read_failure() {
+        let m = gemini_error_message(503, Err("connection reset"));
+        assert!(m.contains("503"), "{m}");
+        assert!(
+            m.contains("failed to read error body: connection reset"),
+            "{m}"
+        );
+    }
+
+    #[test]
+    fn gemini_normal_response_ok() {
+        let t = gemini_text(
+            &resp(
+                r#"{"candidates":[{"content":{"parts":[{"text":"hi"}]},"finishReason":"STOP"}]}"#,
+            ),
+            200,
+        )
+        .unwrap();
+        assert_eq!(t, "hi");
+    }
 
     #[test]
     fn test_gemini_url_strips_google_prefix() {

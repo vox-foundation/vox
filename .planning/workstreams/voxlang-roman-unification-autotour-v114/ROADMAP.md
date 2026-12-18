@@ -14,7 +14,7 @@ Milestone `v11.4` eliminates all three-way split-brain across `origin/main`, the
 
 ---
 
-## Phases (`640–645`)
+## Phases (`640–646`)
 
 - [x] **Phase 640: Clean `v11.0`/`v10.5`/`v11.3` Mainline Convergence & Rust Doc-Gate Alignment** (`UNIFY-01..02`)
 - [x] **Phase 641: BLAKE3 Live-GUI Auto-Tour Harness, Authentic Pass-1/Pass-2 CV Capture & `docs-deploy.yml` Automation** (`CAPTURE-01..05`)
@@ -22,6 +22,7 @@ Milestone `v11.4` eliminates all three-way split-brain across `origin/main`, the
 - [x] **Phase 643: Collapsed Central Vox Axis Tour & Separately Styled `<VoxInsideCodex />` Frontpage Overhaul** (`TOUR-01..05`, `CODEX-01..04`)
 - [x] **Phase 644: Cross-Repo READMEs, Flagship Tutorials & How-To Guide Deep Synchronization** (`UNIFY-03..05`, `CODEX-05`)
 - [x] **Phase 645: Multi-Agent Adversarial Editorial + CV/VLM Audit Loop, WAN Perf Gate & Live `voxlang.org` Verification** (`AUDIT-01..05`)
+- [ ] **Phase 646: High-Resolution Screenshot SSOT, Hero Recapture, Tutorial Axis Refresh & Autonomous Freshness** (`SHOT-01..05`)
 
 ---
 
@@ -87,3 +88,26 @@ Milestone `v11.4` eliminates all three-way split-brain across `origin/main`, the
   2. Independent multimodal VLM & CV critics confirm `>= 0.95` visual quality across all Roman graphics, animated tour stops, live GUI captures, and Light/Dark `voxlang.org` renders (`0` clipped elements, `0` contrast failures, persisted Before/After scorecard).
   3. Playwright verifies `10 Mbps` WAN `LCP <= 350 ms`, `CLS === 0`, `clsAfterScroll === 0`, `eagerImageBytes <= 122_880`, `axeViolations === 0`, `rawBacktickCount === 0`, and non-squished `clip-path` wipe scrubbing.
   4. PR merges with `100%` green GitHub Actions CI, `docs-deploy.yml` succeeds on `main`, and Playwright `smoke.spec.ts` + live HTTP checks confirm every updated capture, component, and graphic is live on `https://voxlang.org/`.
+
+### Phase 646: High-Resolution Screenshot SSOT, Hero Recapture, Tutorial Axis Refresh & Autonomous Freshness
+**Goal:** Every screenshot on `voxlang.org` (frontpage hero, Axis tour, CV loupe, tutorials and how-tos) is sharp at 2x DPR, rendered from the live `crates/vox-gui/ui` harness, declared once in a single screenshot SSOT manifest, deduplicated, and refreshed autonomously when the GUI changes.
+**Depends on:** Phase 645 (and PR #827 frontpage rewrite)
+**Evidence (2026-12-18):** `docs/src/assets/axis/hd/*-2560.webp` files are actually `1024x640` (Phase 641 promised `2880x1800` sources), so they upscale ~1.6x at 642 CSS px on 2x displays; `vox_hero_banner.webp` (`1376x459`) is a collage whose embedded UI text is illegible at display size.
+**Requirements:** `SHOT-01`, `SHOT-02`, `SHOT-03`, `SHOT-04`, `SHOT-05`
+**Success Criteria:**
+  1. All `hd/*-2560.webp` files have natural width `>= 2560` (and `*-1280` `>= 1280`), produced from `1440x900@2x` captures; the encoder fails closed instead of upscaling a smaller source.
+  2. The frontpage hero shows a sharp live Vox Axis capture (natural width `>= 2x` its CSS display width at 1440 px viewport, light/dark variants) instead of the illegible collage.
+  3. One screenshot SSOT manifest lists every docs screenshot (id, surface/route, theme, viewport, DPR, consumers); a gate finds every `<img>`/markdown image under `docs/src` and README files, fails on unlisted, orphaned, duplicate (same surface captured twice), or under-resolution images.
+  4. Tutorials and how-tos that show Vox Axis use current captures from the SSOT (no stale pre-Axis or `Nov 19` images), with alt text.
+  5. A scheduled/`docs-deploy.yml` job regenerates captures when GUI source hashes drift and opens or updates a PR automatically; the frontpage test asserts `naturalWidth >= 2 x rendered width` for content screenshots.
+**Plans:** 7 plans (waves: 1 → 2 → 3 → 4 → 5 → 6 → 7)
+
+Plans:
+- [ ] 646-01-PLAN.md — Tracer: hero shot through manifest `shots[]` → DPR-2 capture → no-upscale crop encode → header-measured gate → `VoxHeroShot` on `/` and the GitHub README top image → decoded ≥ 2x test (`SHOT-01`, `SHOT-02`)
+- [ ] 646-02-PLAN.md — Collapse every hand-copied shot list into `shots[]`; manifest-driven choreography table; `--only` refresh; full true-2x recapture; drop `cv-flywheel-after` dups (`SHOT-01`, `SHOT-03`)
+- [ ] 646-03-PLAN.md — Consumer-scan gate (unlisted/orphan/duplicate/alt/relative-path/mirror, consumers recorded); repoint tutorials & how-tos to `hd/`; delete synthetic, duplicate and orphan images in the screenshot dirs (`SHOT-03`, `SHOT-04`)
+- [ ] 646-04-PLAN.md — All 33 surfaces covered: 19 generic + 2 chrome shots captured at true 2x; gate fails on an uncovered registry view (`SHOT-03`)
+- [ ] 646-05-PLAN.md — [decision: README screen format] vox-gui README screens become SSOT mirrors; per-(shot, theme) orphan rule; delete 44 MB of stale 1x PNGs (`SHOT-03`, `SHOT-04`)
+- [ ] 646-06-PLAN.md — [decision: PR drift policy] Scheduled `Axis Tour Refresh` draft-PR bot; remove deploy-time uncommitted refresh; optional advisory freshness in the PR gate (`SHOT-05`)
+- [ ] 646-07-PLAN.md — Manifest-driven `@shot-resolution` ≥ 2x test on `/` and every consumer page, wired into docs-quality CI; carousel `sizes` fix; SSOT docs; orphan cleanup outside the screenshot dirs (`SHOT-05`, `SHOT-04`)
+

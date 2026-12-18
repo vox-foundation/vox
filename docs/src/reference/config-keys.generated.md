@@ -24,7 +24,7 @@ status: current
 
 Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/config/registry.v1.yaml).
 
-**Total knobs:** 165
+**Total knobs:** 166
 
 | Key | Environment Variable | Owner Crate | Status | Default | Description |
 |---|---|---|---|---|---|
@@ -186,6 +186,7 @@ Machine-derived from [`contracts/config/registry.v1.yaml`](../../../contracts/co
 | `search_openalex_url` | `VOX_SEARCH_OPENALEX_URL` | `vox-search` | active | — | Override base URL for the OpenAlex research lane API. |
 | `search_tavily_url` | `VOX_SEARCH_TAVILY_URL` | `vox-search` | active | — | Override base URL for the Tavily research API. |
 | `search_wikipedia_url` | `VOX_SEARCH_WIKIPEDIA_URL` | `vox-search` | active | — | Override base URL for the Wikipedia research lane API. |
+| `secrets_keyring` | `VOX_SECRETS_KEYRING` | `vox-secrets` | active | — | Set to `off` to skip the OS keychain and use only ~/.vox/.vox-master-key (dev machines where unsigned builds re-prompt the macOS keychain). |
 | `secrets_vault_keyring_service` | `VOX_SECRETS_VAULT_KEYRING_SERVICE` | `vox-secrets` | active | `vox-secrets-vault` | OS keychain service name holding the vault master key; tests override it to avoid the real entry. |
 | `speech_test_force_backend_fail` | `VOX_TEST_FORCE_BACKEND_FAIL` | `vox-speech` | declared | — | Test-only (cfg(test)). Forces ASR backend creation to fail to exercise the fallback path. |
 | `training_capture` | `VOX_TRAINING_CAPTURE` | `vox-orchestrator-mcp` | active | `0` | Enable local training-trace capture of MCP chat turns (1/true/yes); OR'd with the training_trace_capture_enabled config flag. |

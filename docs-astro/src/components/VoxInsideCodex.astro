@@ -17,7 +17,7 @@ const renderInlineCode = (raw: string): string =>
     id="vox-inside-codex"
     class="vox-inside-codex not-content"
     data-testid="vox-inside-codex"
-    aria-label="Vox six-pillar architectural domain codex"
+    aria-label="What's inside Vox"
   >
     <div class="vox-codex-grid" data-codex-grid>
       {codexPillars.map((p, idx) => (
@@ -30,10 +30,12 @@ const renderInlineCode = (raw: string): string =>
           <div class="vox-codex-tablet-top">
             <header class="vox-codex-architrave">
               <div class="vox-codex-heading-group">
-                <span class="vox-codex-medallion" aria-hidden="true">{p.numeral}</span>
+                <span class="vox-codex-medallion" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" set:html={p.icon} />
+                </span>
                 <div class="vox-codex-titles">
-                  <span class="vox-codex-classical">{p.classicalDomain}</span>
-                  <h3 class="vox-codex-title">{p.title}</h3>
+                  <span class="vox-codex-classical">{p.numeral} · {p.classicalDomain}</span>
+                  <h3 class="vox-codex-title">{p.plainTitle}</h3>
                 </div>
               </div>
               <span
@@ -43,22 +45,20 @@ const renderInlineCode = (raw: string): string =>
               </span>
             </header>
 
-            <p class="vox-codex-thesis" set:html={renderInlineCode(p.thesis)} />
+            <p class="vox-codex-plain">{p.plain}</p>
 
-            <ul class="vox-codex-bullets">
-              {p.bullets.map((b) => (
-                <li set:html={renderInlineCode(b)} />
-              ))}
-            </ul>
+            <details class="vox-codex-tech">
+              <summary>Under the hood: {p.title}</summary>
+              <p class="vox-codex-thesis" set:html={renderInlineCode(p.thesis)} />
+              <ul class="vox-codex-bullets">
+                {p.bullets.map((b) => (
+                  <li set:html={renderInlineCode(b)} />
+                ))}
+              </ul>
+            </details>
           </div>
 
           <div class="vox-codex-tablet-bottom">
-            <div class="vox-codex-crates" aria-label={`${p.title} crate lineage`}>
-              {p.crates.map((crateName) => (
-                <code class="vox-codex-crate">{crateName}</code>
-              ))}
-            </div>
-
             <div class="vox-codex-actions">
               <button
                 type="button"
@@ -266,6 +266,7 @@ const renderInlineCode = (raw: string): string =>
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
+    flex-wrap: wrap-reverse;
     gap: 0.5rem;
   }
 
@@ -273,13 +274,14 @@ const renderInlineCode = (raw: string): string =>
     display: flex;
     align-items: flex-start;
     gap: 0.55rem;
+    flex: 1 1 13rem;
     min-width: 0;
   }
 
   .vox-codex-medallion {
     flex: none;
-    width: 28px;
-    height: 28px;
+    width: 40px;
+    height: 40px;
     margin-top: 0.08rem;
     border-radius: 999px;
     display: inline-flex;
@@ -376,6 +378,22 @@ const renderInlineCode = (raw: string): string =>
     color: #5c4014;
   }
 
+  .vox-codex-plain {
+    margin: 0;
+    font-size: var(--sl-text-base);
+    line-height: 1.5;
+  }
+
+  .vox-codex-tech > summary {
+    cursor: pointer;
+    font-size: var(--sl-text-xs);
+    opacity: 0.8;
+  }
+
+  .vox-codex-tech[open] > summary {
+    margin-bottom: 0.6rem;
+  }
+
   .vox-codex-thesis {
     margin: 0;
     font-size: 0.81rem;
@@ -429,33 +447,6 @@ const renderInlineCode = (raw: string): string =>
 
   :root[data-theme='light'] .vox-codex-tablet-bottom {
     border-top-color: rgba(184, 134, 11, 0.28);
-  }
-
-  .vox-codex-crates {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.26rem;
-  }
-
-  .vox-codex-crate {
-    font-family: var(--font-mono);
-    font-size: 0.63rem;
-    padding: 0.1rem 0.3rem;
-    border-radius: 4px;
-    background-color: #0f1317;
-    border: 1px solid rgba(197, 155, 39, 0.28);
-    color: #d8cbb0;
-    white-space: nowrap;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    box-sizing: border-box;
-  }
-
-  :root[data-theme='light'] .vox-codex-crate {
-    background-color: #efe6d5;
-    border-color: rgba(140, 98, 20, 0.36);
-    color: #3e2f1d;
   }
 
   .vox-codex-actions {

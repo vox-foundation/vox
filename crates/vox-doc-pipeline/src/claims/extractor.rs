@@ -220,6 +220,14 @@ fn is_descriptive_context(content: &str, byte_offset: usize) -> bool {
         || slice.contains("do not hand-edit")
         || slice.contains("prohibited")
         || slice.contains("banned")
+        || slice.contains("aspirational")
+        || slice.contains("future feature")
+        || slice.contains("there is no ")
+        || slice.contains("no separate ")
+        || slice.contains("no standalone ")
+        || slice.contains("legacy ")
+        || slice.contains("retirement")
+        || slice.contains("are gone")
 }
 
 /// Frontmatter metadata keys for SKILL.md specs (e.g. `vox-id`, `vox-category`, `vox-tools`, `vox-permissions`)
@@ -247,11 +255,31 @@ fn is_placeholder_target(raw: &str) -> bool {
         || raw.contains('>')
         || raw.contains("/foo")
         || raw.contains("/bar")
+        || raw.contains('*')
+        || (raw.contains('{') && raw.contains('}'))
+        || raw.contains('|')
         // Whole path segments only: a substring match let any real-looking path containing
         // "fake"/"nonexistent" escape the reality audit.
         || raw
             .split(['/', '\\'])
             .any(|seg| matches!(seg, "nonexistent" | "fake"))
+}
+
+/// Filter dotted tokens that match `RE_CONFIG_KEY` (`ident.ident`) but are clearly
+/// filenames, version tags, or hostnames rather than dotted config keys.
+fn is_non_config_dotted_token(raw: &str) -> bool {
+    let lower = raw.to_ascii_lowercase();
+    if lower.starts_with('v') && lower.as_bytes().get(1).is_some_and(u8::is_ascii_digit) {
+        return true;
+    }
+    const NON_CONFIG_SUFFIXES: &[&str] = &[
+        ".rs", ".md", ".mdx", ".toml", ".yaml", ".yml", ".json", ".jsonl", ".ts", ".tsx", ".js",
+        ".jsx", ".mjs", ".cjs", ".vox", ".css", ".html", ".sh", ".ps1", ".py", ".sql", ".lock",
+        ".txt", ".wasm", ".png", ".svg", ".xml", ".csv", ".env", ".cfg", ".ini", ".proto",
+        ".graphql", ".log", ".tar", ".gz", ".zip", ".db", ".sqlite", ".io", ".org", ".com", ".dev",
+        ".net", ".ai", ".edu", ".video", ".gg",
+    ];
+    NON_CONFIG_SUFFIXES.iter().any(|ext| lower.ends_with(ext))
 }
 
 fn classify_inline_code(
@@ -327,13 +355,20 @@ fn classify_inline_code(
         });
     }
 
-    // 5. Rust Symbol
-    if RE_RUST_SYMBOL.is_match(raw) && !raw.contains('/') {
+    // 5. Rust Symbol (including qualified calls like `a::b::fn_name(arg)`)
+    let rust_sym_target = if raw.ends_with(')') {
+        raw.split_once('(')
+            .map(|(prefix, _)| prefix.trim())
+            .unwrap_or(raw)
+    } else {
+        raw
+    };
+    if RE_RUST_SYMBOL.is_match(rust_sym_target) && !rust_sym_target.contains('/') {
         return Some(ExtractedMention {
             kind: MentionKind::RustSymbol,
             role: effective_role,
             raw_text: raw.to_string(),
-            normalized_target: raw.to_string(),
+            normalized_target: rust_sym_target.to_string(),
             source_file: source_file.to_string(),
             line_number,
             byte_offset,
@@ -342,11 +377,7 @@ fn classify_inline_code(
     }
 
     // 6. Config Key
-    if RE_CONFIG_KEY.is_match(raw)
-        && !raw.contains('/')
-        && !raw.ends_with(".rs")
-        && !raw.ends_with(".md")
-    {
+    if RE_CONFIG_KEY.is_match(raw) && !raw.contains('/') && !is_non_config_dotted_token(raw) {
         return Some(ExtractedMention {
             kind: MentionKind::ConfigKey,
             role: effective_role,
@@ -601,5 +632,69 @@ See positive requirement `docs/src/missing.md` and use crate `vox-codex`.
             .find(|m| m.raw_text == "vox-codex")
             .expect("positive crate mention");
         assert_eq!(positive_crate.role, MentionRole::Prescribes);
+    }
+
+    #[test]
+    fn aspirational_placeholders_dotted_non_config_and_rust_calls() {
+        let doc = r#"
+---
+title: "Accuracy"
+status: "current"
+---
+Note: A dedicated `vox test-mcp` CLI is an aspirational future feature.
+Wildcard `vox ci *` and `vox py {bind, doctor}` or `vox telemetry status|enable` are templates.
+Check `Cargo.toml`, `contracts/foo.yaml`, `foo.yaml`, `v0.7.0`, and `crates.io`.
+Call `vox_runtime::inference_env::probe_populi_capabilities(base_url)` cleanly.
+There is no standalone `vox-schola` binary in this workspace, and see `vox-codegen-html` retirement notes.
+"#;
+        let mentions = extract_mentions(Path::new("docs/src/accuracy.md"), doc);
+
+        let asp = mentions
+            .iter()
+            .find(|m| m.raw_text == "vox test-mcp")
+            .expect("aspirational command");
+        assert_eq!(asp.role, MentionRole::Mentions);
+
+        for crate_name in ["vox-schola", "vox-codegen-html"] {
+            let cm = mentions
+                .iter()
+                .find(|m| m.raw_text == crate_name)
+                .unwrap_or_else(|| panic!("missing mention for {crate_name}"));
+            assert_eq!(cm.role, MentionRole::Mentions);
+        }
+
+        for pat in [
+            "vox ci *",
+            "vox py {bind, doctor}",
+            "vox telemetry status|enable",
+        ] {
+            let m = mentions
+                .iter()
+                .find(|m| m.raw_text == pat)
+                .unwrap_or_else(|| panic!("missing mention for {pat}"));
+            assert_eq!(m.role, MentionRole::Mentions);
+        }
+
+        for non_cfg in ["foo.yaml", "v0.7.0", "crates.io"] {
+            assert!(
+                !mentions
+                    .iter()
+                    .any(|m| m.raw_text == non_cfg && m.kind == MentionKind::ConfigKey),
+                "{non_cfg} must not be classified as ConfigKey"
+            );
+        }
+
+        let call_sym = mentions
+            .iter()
+            .find(|m| {
+                m.raw_text == "vox_runtime::inference_env::probe_populi_capabilities(base_url)"
+            })
+            .expect("qualified rust call");
+        assert_eq!(call_sym.kind, MentionKind::RustSymbol);
+        assert_eq!(
+            call_sym.normalized_target,
+            "vox_runtime::inference_env::probe_populi_capabilities"
+        );
+        assert_eq!(call_sym.role, MentionRole::Prescribes);
     }
 }

@@ -21,7 +21,7 @@ export interface EpistemicDagNodeDto {
   id: string;
   kind: 'query' | 'subquery' | 'source_domain' | 'claim' | 'sandbox_probe' | string;
   label: string;
-  wave: number;
+  wave?: number | null;
   status?: 'pending' | 'verified' | 'contradicted';
   verdict?: string | null;
   confidence?: number | null;

@@ -382,4 +382,50 @@ mod tests {
             1.0
         );
     }
+
+    fn contract_default() -> crate::publication_worthiness::PublicationWorthinessContract {
+        let yaml = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../contracts/scientia/publication-worthiness.default.yaml"
+        ));
+        crate::publication_worthiness::load_contract_from_str(yaml).expect("contract")
+    }
+
+    fn manifest_with_overlap(max_lex: f64) -> PublicationManifest {
+        let q = crate::scientia_prior_art::PriorArtQuery {
+            title: "T".into(),
+            abstract_text: None,
+        };
+        let mut bundle = crate::scientia_prior_art::empty_novelty_bundle("c", &q);
+        bundle.overlap_summary.as_mut().unwrap().max_lexical_score = Some(max_lex);
+        let meta = serde_json::json!({
+            crate::scientia_evidence::METADATA_KEY_SCIENTIA_NOVELTY_BUNDLE: bundle
+        })
+        .to_string();
+        sample_manifest(|x| x.metadata_json = Some(meta))
+    }
+
+    #[test]
+    fn high_prior_art_overlap_blocks_preflight() {
+        let m = manifest_with_overlap(0.95);
+        let r = run_preflight_with_worthiness(&m, PreflightProfile::Default, &contract_default());
+        let f = r
+            .findings
+            .iter()
+            .find(|f| f.code == "novelty_prior_art_high_lexical_overlap")
+            .expect("finding present");
+        assert_eq!(f.severity, PreflightSeverity::Error);
+        assert!(!r.ok, "high overlap must block, not just warn");
+    }
+
+    #[test]
+    fn low_prior_art_overlap_does_not_block() {
+        let m = manifest_with_overlap(0.2);
+        let r = run_preflight_with_worthiness(&m, PreflightProfile::Default, &contract_default());
+        assert!(
+            r.findings
+                .iter()
+                .all(|f| f.code != "novelty_prior_art_high_lexical_overlap")
+        );
+    }
 }

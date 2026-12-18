@@ -5,7 +5,7 @@ import { SafeExternalLink } from './SafeExternalLink';
 export interface DagNode {
   id: string;
   label: string;
-  wave: number;
+  wave?: number | null;
   status: 'pending' | 'verified' | 'contradicted';
   kind?: 'query' | 'subquery' | 'source_domain' | 'claim' | 'sandbox_probe' | string;
   verdict?: string | null;
@@ -35,6 +35,22 @@ const WAVE_GAP_X = 240;
 const NODE_GAP_Y = 85;
 const PADDING_X = 40;
 const PADDING_Y = 40;
+
+/** Columns for nodes with no recorded wave: laid out by kind, after any numbered waves. */
+const KIND_ORDER = ["query", "subquery", "source_domain", "claim", "sandbox_probe"];
+const KIND_COLUMN_BASE = 1000;
+
+function columnKey(node: DagNode): number {
+  if (node.wave != null) return node.wave;
+  const idx = KIND_ORDER.indexOf(node.kind ?? "");
+  return KIND_COLUMN_BASE + (idx < 0 ? KIND_ORDER.length : idx);
+}
+
+function columnLabel(key: number): string {
+  if (key < KIND_COLUMN_BASE) return `Wave ${key}`;
+  const kind = KIND_ORDER[key - KIND_COLUMN_BASE];
+  return kind ? (KIND_CONFIG[kind]?.label ?? kind) : "Other";
+}
 
 const STATUS_CONFIG = {
   verified: {
@@ -97,9 +113,9 @@ function computeDagLayout(nodes: DagNode[]) {
   }
   const waveMap = new Map<number, DagNode[]>();
   for (const node of nodes) {
-    const list = waveMap.get(node.wave) ?? [];
+    const list = waveMap.get(columnKey(node)) ?? [];
     list.push(node);
-    waveMap.set(node.wave, list);
+    waveMap.set(columnKey(node), list);
   }
   const coords = new Map<string, { x: number; y: number }>();
   const waves = Array.from(waveMap.keys()).sort((a, b) => a - b);
@@ -202,7 +218,7 @@ function DagSvgGraph({
                 transform={`translate(${coord.x}, ${coord.y})`}
                 tabIndex={0}
                 role="group"
-                aria-label={`Node: ${node.label}, status: ${statusCfg.label}, wave: ${node.wave}`}
+                aria-label={`Node: ${node.label}, status: ${statusCfg.label}${node.wave != null ? `, wave: ${node.wave}` : ""}`}
                 onClick={() => onToggleSelect(node.id)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -231,9 +247,9 @@ function DagSvgGraph({
                     {statusCfg.label}
                   </text>
                 </g>
-                <text x={NODE_WIDTH - 12} y={46} fill="var(--color-text-muted)" fontSize="11" fontWeight="500" textAnchor="end" className="pointer-events-none select-none font-sans">
+                {node.wave != null && (<text x={NODE_WIDTH - 12} y={46} fill="var(--color-text-muted)" fontSize="11" fontWeight="500" textAnchor="end" className="pointer-events-none select-none font-sans">
                   W{node.wave}
-                </text>
+                </text>)}
               </g>
             );
           })}
@@ -259,10 +275,10 @@ export function ResearchDagCanvas({ nodes, edges, className = '' }: ResearchDagC
     const grouped = new Map<number, DagNode[]>();
     const nodeWave = new Map<string, number>();
     for (const n of nodes) {
-      const list = grouped.get(n.wave) ?? [];
+      const list = grouped.get(columnKey(n)) ?? [];
       list.push(n);
-      grouped.set(n.wave, list);
-      nodeWave.set(n.id, n.wave);
+      grouped.set(columnKey(n), list);
+      nodeWave.set(n.id, columnKey(n));
     }
     const edgesByWave = new Map<number, DagEdge[]>();
     for (const e of edges) {
@@ -346,7 +362,7 @@ export function ResearchDagCanvas({ nodes, edges, className = '' }: ResearchDagC
                   >
                     <div className="flex items-center gap-2">
                       <Icon.branch className="size-3.5 text-brass shrink-0" aria-hidden="true" />
-                      <span className="font-mono font-semibold text-text-primary">Wave {wave}</span>
+                      <span className="font-mono font-semibold text-text-primary">{columnLabel(wave)}</span>
                       <span className="rounded bg-bg-elevated border border-border-subtle px-1.5 py-0.5 font-mono text-[11px] text-text-secondary">
                         {waveNodes.length} nodes
                       </span>

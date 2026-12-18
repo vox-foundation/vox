@@ -178,6 +178,16 @@ const RETIRED_CRATE_REPLACEMENTS: &[(&str, &str, &str)] = &[
         "vox-runtime",
         "Retired crate alias; use vox-runtime",
     ),
+    (
+        "vox-clavis",
+        "vox-secrets",
+        "Retired crate; renamed to vox-secrets",
+    ),
+    (
+        "vox-dashboard",
+        "vox-gui",
+        "Retired crate; replaced by vox-gui",
+    ),
 ];
 
 /// Cached per-crate module, AST, and re-export symbol index.
@@ -187,6 +197,7 @@ struct CrateSymbolIndex {
     type_paths: HashSet<String>,
     external_reexports: HashMap<String, String>,
     glob_prefixes: Vec<String>,
+    sub_globs: Vec<(String, String)>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -247,6 +258,7 @@ pub struct CompiledRetiredSymbol {
 pub struct GroundTruthRegistry {
     repo_root: PathBuf,
     workspace_crates: HashSet<String>,
+    external_dep_crates: HashSet<String>,
     crate_dirs: HashMap<String, PathBuf>,
     known_vox_identifiers: HashSet<String>,
     known_mcp_tools: HashSet<String>,
@@ -467,8 +479,18 @@ impl GroundTruthRegistry {
             "vox-repository",
             "vox-ops-auth-relay",
             "vox-ops-telemetry-ingest",
+            "vox-vscode",
         ] {
             known_vox_identifiers.insert(non_crate_id.to_string());
+        }
+
+        // Scan workspace root `Cargo.toml` `[workspace.dependencies]` for external crate roots
+        let mut external_dep_crates = HashSet::new();
+        let root_cargo = repo_root.join("Cargo.toml");
+        if root_cargo.is_file()
+            && let Ok(toml_text) = fs::read_to_string(&root_cargo)
+        {
+            external_dep_crates = parse_workspace_dep_crates(&toml_text);
         }
 
         let mut retired_crates = HashMap::new();
@@ -646,6 +668,21 @@ impl GroundTruthRegistry {
         ] {
             env_vars.insert(v.to_string());
         }
+        collect_vox_env_vars_from_source_file(
+            &repo_root.join("crates/vox-config/src/config_registry.rs"),
+            &mut env_vars,
+        );
+        let secrets_spec_dir = repo_root.join("crates/vox-secrets/src/spec/registry");
+        if secrets_spec_dir.is_dir()
+            && let Ok(entries) = fs::read_dir(&secrets_spec_dir)
+        {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if p.is_file() && p.extension().and_then(|e| e.to_str()) == Some("rs") {
+                    collect_vox_env_vars_from_source_file(&p, &mut env_vars);
+                }
+            }
+        }
 
         // 4. Config Keys
         let mut config_keys = HashSet::new();
@@ -698,6 +735,7 @@ impl GroundTruthRegistry {
         Ok(Self {
             repo_root,
             workspace_crates,
+            external_dep_crates,
             crate_dirs,
             known_vox_identifiers,
             known_mcp_tools,
@@ -718,6 +756,7 @@ impl GroundTruthRegistry {
         Self {
             repo_root: std::path::PathBuf::new(),
             workspace_crates: HashSet::new(),
+            external_dep_crates: HashSet::new(),
             crate_dirs: HashMap::new(),
             known_vox_identifiers: HashSet::new(),
             known_mcp_tools: HashSet::new(),
@@ -785,9 +824,28 @@ impl GroundTruthRegistry {
             if idx.exact_paths.contains(&candidate) {
                 return true;
             }
+            if let Some((parent, _)) = candidate.rsplit_once("::")
+                && idx.type_paths.contains(parent)
+            {
+                return true;
+            }
             let as_crate = glob_pref.replace('_', "-");
             if self.workspace_crates.contains(&as_crate)
                 && self.resolve_crate_symbol(&as_crate, subpath, depth + 1)
+            {
+                return true;
+            }
+        }
+        for (mod_pref, target_pref) in &idx.sub_globs {
+            let Some(after_mod) = subpath.strip_prefix(&format!("{mod_pref}::")) else {
+                continue;
+            };
+            let candidate = format!("{target_pref}::{after_mod}");
+            if idx.exact_paths.contains(&candidate) {
+                return true;
+            }
+            if let Some((parent, _)) = candidate.rsplit_once("::")
+                && idx.type_paths.contains(parent)
             {
                 return true;
             }
@@ -1090,10 +1148,12 @@ impl GroundTruthRegistry {
                         }),
                         rationale: Some(rationale.to_string()),
                     }
-                } else if matches!(
-                    root_mod,
-                    "std" | "core" | "alloc" | "crate" | "Self" | "super"
-                ) {
+                } else if is_std_or_lint_root(root_mod)
+                    || (!self.workspace_crates.contains(&mod_as_crate)
+                        && self
+                            .external_dep_crates
+                            .contains(&root_mod.replace('-', "_")))
+                {
                     ResolvedMention {
                         extracted: mention.clone(),
                         status: ResolutionStatus::Resolved,
@@ -1135,6 +1195,110 @@ impl GroundTruthRegistry {
     }
 }
 
+/// Parse `[workspace.dependencies]` crate identifiers (normalized `-` -> `_`) from root Cargo.toml.
+fn parse_workspace_dep_crates(cargo_toml: &str) -> HashSet<String> {
+    let mut deps = HashSet::new();
+    let mut in_ws_deps = false;
+    for raw_line in cargo_toml.lines() {
+        let line = raw_line.split('#').next().unwrap_or(raw_line).trim();
+        if line.starts_with('[') {
+            in_ws_deps = line == "[workspace.dependencies]";
+            continue;
+        }
+        if !in_ws_deps || line.is_empty() {
+            continue;
+        }
+        if let Some((lhs, _)) = line.split_once('=') {
+            let key = lhs.trim().trim_matches('"');
+            let root = key.split('.').next().unwrap_or("").trim();
+            if !root.is_empty() {
+                deps.insert(root.replace('-', "_"));
+            }
+        }
+    }
+    deps
+}
+
+/// Extract quoted `"VOX_..."` constants from config/secrets Rust registries, stopping at `#[cfg(test)]`.
+fn collect_vox_env_vars_from_source_file(path: &Path, out: &mut HashSet<String>) {
+    let Ok(content) = fs::read_to_string(path) else {
+        return;
+    };
+    let active = content.split("#[cfg(test)]").next().unwrap_or(&content);
+    let mut rest = active;
+    while let Some(pos) = rest.find("\"VOX_") {
+        let after_quote = &rest[pos + 1..];
+        if let Some(end) = after_quote.find('"') {
+            let cand = &after_quote[..end];
+            if !cand.is_empty()
+                && cand
+                    .bytes()
+                    .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+            {
+                out.insert(cand.to_string());
+            }
+            rest = &after_quote[end + 1..];
+        } else {
+            break;
+        }
+    }
+}
+
+fn is_std_or_lint_root(root_mod: &str) -> bool {
+    matches!(
+        root_mod,
+        "std"
+            | "core"
+            | "alloc"
+            | "crate"
+            | "Self"
+            | "super"
+            | "clippy"
+            | "rust"
+            | "rustc"
+            | "rustdoc"
+            | "Option"
+            | "Result"
+            | "Vec"
+            | "String"
+            | "Box"
+            | "Arc"
+            | "Rc"
+            | "Path"
+            | "PathBuf"
+            | "HashMap"
+            | "HashSet"
+            | "BTreeMap"
+            | "BTreeSet"
+            | "Mutex"
+            | "RwLock"
+            | "Duration"
+            | "Instant"
+            | "Cow"
+            | "Pin"
+            | "Future"
+            | "Iterator"
+            | "From"
+            | "Into"
+            | "TryFrom"
+            | "Default"
+            | "Clone"
+            | "Copy"
+            | "Debug"
+            | "Display"
+            | "Error"
+            | "Ordering"
+            | "PhantomData"
+            | "Hash"
+            | "Eq"
+            | "PartialEq"
+            | "Ord"
+            | "PartialOrd"
+            | "Send"
+            | "Sync"
+    )
+}
+
 fn qualify_path(prefix: &str, name: &str) -> String {
     if prefix.is_empty() {
         name.to_string()
@@ -1161,6 +1325,14 @@ fn module_segments_for_rs_path(src_dir: &Path, path: &Path) -> Vec<String> {
     segs
 }
 
+fn insert_reexport_symbol(mod_prefix: &str, name: &str, idx: &mut CrateSymbolIndex) {
+    let q = qualify_path(mod_prefix, name);
+    if name.chars().next().is_some_and(|c| c.is_ascii_uppercase()) {
+        idx.type_paths.insert(q.clone());
+    }
+    idx.exact_paths.insert(q);
+}
+
 fn record_pub_use_tree(
     use_expr: &str,
     mod_prefix: &str,
@@ -1175,6 +1347,13 @@ fn record_pub_use_tree(
             .trim_start_matches("self::");
         if mod_prefix.is_empty() && !cleaned.is_empty() {
             idx.glob_prefixes.push(cleaned.to_string());
+        } else if !mod_prefix.is_empty() && !cleaned.is_empty() {
+            let target_pref = if prefix.trim().starts_with("crate::") {
+                cleaned.to_string()
+            } else {
+                qualify_path(mod_prefix, cleaned)
+            };
+            idx.sub_globs.push((mod_prefix.to_string(), target_pref));
         }
         return;
     }
@@ -1198,7 +1377,7 @@ fn record_pub_use_tree(
                     format!("{base}::{}", orig.trim())
                 };
                 if !name.is_empty() && name != "_" {
-                    idx.exact_paths.insert(qualify_path(mod_prefix, name));
+                    insert_reexport_symbol(mod_prefix, name, idx);
                     let as_crate = orig_path.replace('_', "-");
                     if mod_prefix.is_empty() && workspace_crates.contains(&as_crate) {
                         idx.external_reexports.insert(name.to_string(), as_crate);
@@ -1207,7 +1386,7 @@ fn record_pub_use_tree(
             } else {
                 let leaf = entry.split("::").last().unwrap_or(entry).trim();
                 if !leaf.is_empty() && leaf != "self" && leaf != "*" {
-                    idx.exact_paths.insert(qualify_path(mod_prefix, leaf));
+                    insert_reexport_symbol(mod_prefix, leaf, idx);
                 }
             }
         }
@@ -1218,7 +1397,7 @@ fn record_pub_use_tree(
         let name = alias.trim();
         let orig_trimmed = orig.trim();
         if !name.is_empty() && name != "_" {
-            idx.exact_paths.insert(qualify_path(mod_prefix, name));
+            insert_reexport_symbol(mod_prefix, name, idx);
             let as_crate = orig_trimmed.replace('_', "-");
             if mod_prefix.is_empty() && workspace_crates.contains(&as_crate) {
                 idx.external_reexports.insert(name.to_string(), as_crate);
@@ -1230,7 +1409,7 @@ fn record_pub_use_tree(
     if let Some(leaf) = body.split("::").last() {
         let leaf = leaf.trim();
         if !leaf.is_empty() && leaf != "self" {
-            idx.exact_paths.insert(qualify_path(mod_prefix, leaf));
+            insert_reexport_symbol(mod_prefix, leaf, idx);
         }
     }
 }
@@ -1272,13 +1451,23 @@ fn build_crate_symbol_index(
         }
 
         let mut collecting_use: Option<String> = None;
+        let mut active_inline_mod: Option<(String, i32)> = None;
+        let mut pending_cfg_test = false;
         for raw_line in content.lines() {
             let trimmed = raw_line.trim();
+            if trimmed.contains("#[cfg(test)]") {
+                pending_cfg_test = true;
+                continue;
+            }
+            let effective_prefix = match active_inline_mod {
+                Some((ref sub, _)) => qualify_path(&mod_prefix, sub),
+                None => mod_prefix.clone(),
+            };
             if let Some(mut buf) = collecting_use.take() {
                 buf.push(' ');
                 buf.push_str(trimmed);
                 if trimmed.contains(';') {
-                    record_pub_use_tree(&buf, &mod_prefix, workspace_crates, &mut idx);
+                    record_pub_use_tree(&buf, &effective_prefix, workspace_crates, &mut idx);
                 } else {
                     collecting_use = Some(buf);
                 }
@@ -1290,33 +1479,74 @@ fn build_crate_symbol_index(
                 .or_else(|| trimmed.strip_prefix("pub(crate) mod "))
                 .or_else(|| trimmed.strip_prefix("mod "))
             {
+                let is_test = pending_cfg_test;
+                pending_cfg_test = false;
                 let ident = after_mod
                     .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
                     .next()
                     .unwrap_or("");
-                if !ident.is_empty() {
+                if !is_test && !ident.is_empty() {
                     idx.exact_paths.insert(qualify_path(&mod_prefix, ident));
+                    if active_inline_mod.is_none()
+                        && trimmed.ends_with('{')
+                        && !trimmed.contains(';')
+                    {
+                        let open = trimmed.matches('{').count() as i32;
+                        let close = trimmed.matches('}').count() as i32;
+                        if open > close {
+                            active_inline_mod = Some((ident.to_string(), open - close));
+                        }
+                    }
                 }
             } else if let Some(after_use) = trimmed
                 .strip_prefix("pub use ")
                 .or_else(|| trimmed.strip_prefix("pub(crate) use "))
             {
+                pending_cfg_test = false;
                 if after_use.contains(';') {
-                    record_pub_use_tree(after_use, &mod_prefix, workspace_crates, &mut idx);
+                    record_pub_use_tree(after_use, &effective_prefix, workspace_crates, &mut idx);
                 } else {
                     collecting_use = Some(after_use.to_string());
+                }
+            } else if let Some(after_type) = trimmed
+                .strip_prefix("pub type ")
+                .or_else(|| trimmed.strip_prefix("pub(crate) type "))
+            {
+                pending_cfg_test = false;
+                let ident = after_type
+                    .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                    .next()
+                    .unwrap_or("");
+                if !ident.is_empty() {
+                    let q = qualify_path(&effective_prefix, ident);
+                    idx.type_paths.insert(q.clone());
+                    idx.exact_paths.insert(q);
                 }
             } else if let Some(after_item) = trimmed
                 .strip_prefix("pub const ")
                 .or_else(|| trimmed.strip_prefix("pub static "))
                 .or_else(|| trimmed.strip_prefix("macro_rules! "))
             {
+                pending_cfg_test = false;
                 let ident = after_item
                     .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
                     .next()
                     .unwrap_or("");
                 if !ident.is_empty() {
-                    idx.exact_paths.insert(qualify_path(&mod_prefix, ident));
+                    idx.exact_paths
+                        .insert(qualify_path(&effective_prefix, ident));
+                }
+            } else {
+                if !trimmed.is_empty() && !trimmed.starts_with("#[") && !trimmed.starts_with("//") {
+                    pending_cfg_test = false;
+                }
+                if let Some((_, ref mut depth)) = active_inline_mod {
+                    let open = trimmed.matches('{').count() as i32;
+                    let close = trimmed.matches('}').count() as i32;
+                    *depth += open - close;
+                    if *depth <= 0 {
+                        active_inline_mod = None;
+                    }
                 }
             }
         }
@@ -1704,5 +1934,62 @@ mod tests {
         ));
         assert_eq!(r.status, ResolutionStatus::Missing);
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn external_deps_prelude_reexports_and_live_env_vars_resolve() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap();
+        let registry = GroundTruthRegistry::load(repo_root).expect("load ground truth");
+
+        for sym in [
+            "tokio::sync::broadcast",
+            "serde::Serialize",
+            "Option::Some",
+            "Arc::new",
+            "clippy::collapsible_if",
+            "vox_secrets::SecretId::OpenRouterApiKey",
+            "vox_db::DbConfig::resolve_standalone",
+        ] {
+            let r = registry.resolve_mention(&mk_prescribes_mention(MentionKind::RustSymbol, sym));
+            assert_eq!(
+                r.status,
+                ResolutionStatus::Resolved,
+                "expected `{sym}` to resolve cleanly"
+            );
+        }
+
+        for ev in ["VOX_INFERENCE_PRIVACY", "VOX_BROKER_RESERVED_SLOTS"] {
+            let r = registry.resolve_mention(&mk_prescribes_mention(MentionKind::EnvVar, ev));
+            assert_eq!(
+                r.status,
+                ResolutionStatus::Resolved,
+                "expected env var `{ev}` to resolve"
+            );
+        }
+        assert_eq!(
+            registry
+                .resolve_mention(&mk_prescribes_mention(
+                    MentionKind::EnvVar,
+                    "VOX_NONEXISTENT_FAKE_ENV_VAR"
+                ))
+                .status,
+            ResolutionStatus::Missing
+        );
+
+        let clavis =
+            registry.resolve_mention(&mk_prescribes_mention(MentionKind::CrateName, "vox-clavis"));
+        assert_eq!(clavis.status, ResolutionStatus::Retired);
+        assert_eq!(clavis.replacement.as_deref(), Some("vox-secrets"));
+
+        let dash = registry.resolve_mention(&mk_prescribes_mention(
+            MentionKind::CrateName,
+            "vox-dashboard",
+        ));
+        assert_eq!(dash.status, ResolutionStatus::Retired);
+        assert_eq!(dash.replacement.as_deref(), Some("vox-gui"));
     }
 }

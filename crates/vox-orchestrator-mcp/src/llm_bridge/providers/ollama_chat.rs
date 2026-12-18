@@ -104,6 +104,7 @@ pub(crate) async fn http_ollama_with_metadata(
             provider_reported_cost_usd: None,
             cache_read_input_tokens: None,
             cache_creation_input_tokens: None,
+            ..Default::default()
         },
     ))
 }
