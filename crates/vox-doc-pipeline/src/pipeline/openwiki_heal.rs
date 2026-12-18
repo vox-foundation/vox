@@ -265,35 +265,63 @@ fn classify_source_to_wiki_layer(rel_path: &str) -> &'static str {
 
 /// Repair shifted `#L<start>-L<end>` or `:L<start>-L<end>` source references in `markdown` by
 /// matching adjacent symbol identifiers against the live polyglot symbol index (`WIKI-03`).
+/// Symbol line spans indexed by source file, built once per run. Building it parses the whole
+/// polyglot repo snapshot, so callers repairing many pages must share one index.
+pub struct AnchorIndex {
+    /// file -> (symbol, (start, end)) sorted by symbol, matching the old `BTreeMap` iteration order.
+    by_file: std::collections::HashMap<String, Vec<(String, (usize, usize))>>,
+    link_re: Regex,
+}
+
+impl AnchorIndex {
+    pub fn build(repo_root: &Path) -> Option<Self> {
+        let snapshot = extract_polyglot_wiki_snapshot(repo_root);
+        let mut by_file_and_symbol: BTreeMap<(String, String), (usize, usize)> = BTreeMap::new();
+        for item in snapshot
+            .interfaces
+            .iter()
+            .chain(snapshot.schemas.iter())
+            .chain(snapshot.gui_surfaces.iter())
+            .chain(snapshot.workflows.iter())
+        {
+            by_file_and_symbol.insert(
+                (item.rel_path.clone(), item.name.clone()),
+                (item.start_line, item.end_line),
+            );
+            if let Some(short) = item.name.rsplit("::").next() {
+                by_file_and_symbol.insert(
+                    (item.rel_path.clone(), short.to_string()),
+                    (item.start_line, item.end_line),
+                );
+            }
+        }
+        let mut by_file: std::collections::HashMap<String, Vec<(String, (usize, usize))>> =
+            std::collections::HashMap::new();
+        for ((file, sym), span) in by_file_and_symbol {
+            by_file.entry(file).or_default().push((sym, span));
+        }
+        let link_re = Regex::new(r"\[([^\]]+)\]\(([^)\s]+)#L(\d+)(?:-L(\d+))?\)").ok()?;
+        Some(Self { by_file, link_re })
+    }
+}
+
 pub fn repair_shifted_line_anchors_in_markdown(
     repo_root: &Path,
     doc_rel_path: &str,
     markdown: &str,
 ) -> (String, usize) {
-    let snapshot = extract_polyglot_wiki_snapshot(repo_root);
-    let mut by_file_and_symbol: BTreeMap<(String, String), (usize, usize)> = BTreeMap::new();
-    for item in snapshot
-        .interfaces
-        .iter()
-        .chain(snapshot.schemas.iter())
-        .chain(snapshot.gui_surfaces.iter())
-        .chain(snapshot.workflows.iter())
-    {
-        by_file_and_symbol.insert(
-            (item.rel_path.clone(), item.name.clone()),
-            (item.start_line, item.end_line),
-        );
-        if let Some(short) = item.name.rsplit("::").next() {
-            by_file_and_symbol.insert(
-                (item.rel_path.clone(), short.to_string()),
-                (item.start_line, item.end_line),
-            );
-        }
+    match AnchorIndex::build(repo_root) {
+        Some(index) => repair_shifted_line_anchors_with_index(&index, doc_rel_path, markdown),
+        None => (markdown.to_string(), 0),
     }
+}
 
-    let Ok(link_re) = Regex::new(r"\[([^\]]+)\]\(([^)\s]+)#L(\d+)(?:-L(\d+))?\)") else {
-        return (markdown.to_string(), 0);
-    };
+pub fn repair_shifted_line_anchors_with_index(
+    index: &AnchorIndex,
+    doc_rel_path: &str,
+    markdown: &str,
+) -> (String, usize) {
+    let link_re = &index.link_re;
     let mut repairs = 0usize;
     let mut out = String::with_capacity(markdown.len());
     for line in markdown.lines() {
@@ -310,14 +338,13 @@ pub fn repair_shifted_line_anchors_in_markdown(
 
             let normalized_target = resolve_relative_href(doc_rel_path, target_href);
             // Match either symbol cited in the label (`fn foo` / `foo`) or any known symbol on that line.
-            let candidate_span = by_file_and_symbol
-                .iter()
-                .filter(|((file, sym), _)| {
-                    *file == normalized_target
-                        && (label.contains(sym.as_str()) || line.contains(&format!("`{sym}`")))
-                })
-                .map(|(_, span)| *span)
-                .next();
+            let candidate_span = index.by_file.get(&normalized_target).and_then(|syms| {
+                syms.iter()
+                    .find(|(sym, _)| {
+                        label.contains(sym.as_str()) || line.contains(&format!("`{sym}`"))
+                    })
+                    .map(|(_, span)| *span)
+            });
 
             if let Some((new_start, new_end)) = candidate_span
                 && (new_start != old_start || new_end != old_end)
@@ -386,6 +413,7 @@ pub fn check_or_heal_git_diff_anchors(
         candidate_docs.push((imp.doc_path.clone(), repo_root.join(&imp.doc_path)));
     }
 
+    let mut anchor_index: Option<Option<AnchorIndex>> = None;
     let mut repaired_pages = Vec::new();
     let mut drift_errors = Vec::new();
 
@@ -396,7 +424,13 @@ pub fn check_or_heal_git_diff_anchors(
         let Ok(raw) = fs::read_to_string(&path) else {
             continue;
         };
-        let (repaired, count) = repair_shifted_line_anchors_in_markdown(repo_root, &rel, &raw);
+        let Some(index) = anchor_index
+            .get_or_insert_with(|| AnchorIndex::build(repo_root))
+            .as_ref()
+        else {
+            continue;
+        };
+        let (repaired, count) = repair_shifted_line_anchors_with_index(index, &rel, &raw);
         if count > 0 && repaired != raw {
             if auto_heal {
                 fs::write(&path, &repaired)
@@ -455,6 +489,7 @@ pub fn heal_tier1_deterministic(
         }
     }
 
+    let mut anchor_index: Option<Option<AnchorIndex>> = None;
     for (rel, path) in candidate_docs {
         if !path.is_file() {
             continue;
@@ -462,7 +497,13 @@ pub fn heal_tier1_deterministic(
         let Ok(raw) = fs::read_to_string(&path) else {
             continue;
         };
-        let (repaired, count) = repair_shifted_line_anchors_in_markdown(repo_root, &rel, &raw);
+        let Some(index) = anchor_index
+            .get_or_insert_with(|| AnchorIndex::build(repo_root))
+            .as_ref()
+        else {
+            continue;
+        };
+        let (repaired, count) = repair_shifted_line_anchors_with_index(index, &rel, &raw);
         if count > 0 && repaired != raw {
             repaired_anchors += count;
             updated_pages.insert(rel);
