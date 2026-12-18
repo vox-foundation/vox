@@ -28,6 +28,7 @@ on:
       - CI liveness
       - Cache seed
       - Docs Self-Heal
+      - Axis Screenshot Refresh
     types: [completed]
 
 permissions:
