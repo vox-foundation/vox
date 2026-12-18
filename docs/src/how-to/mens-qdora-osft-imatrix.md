@@ -81,5 +81,5 @@ llama-imatrix -m merged-f16.gguf -f calibration.txt -o merged.imatrix --chunks 1
 
 and load it with `Imatrix::load_llama_file("merged.imatrix")` (GGUF names such
 as `blk.3.ffn_down.weight` are mapped to `model.layers.3.mlp.down_proj.weight`).
-There is no `vox ml quantize --imatrix` flag yet; the CLI lives in
-`vox-ml-cli` and calls `quantize`.
+The quantize command in `vox-ml-cli` also accepts `--imatrix <file>` and uses the
+loaded matrix to calibrate each tensor.

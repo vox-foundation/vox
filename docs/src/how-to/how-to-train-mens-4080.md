@@ -185,3 +185,4 @@ Use this before claiming a full dogfood run is complete (CI cannot substitute fo
 - [scripts/README.md](../../../scripts/README.md) — thin delegates + optional RTX 4080 QLoRA helper script
 
 
+- [QDoRA, OSFT and calibrated GGUF quantization](mens-qdora-osft-imatrix.md) — optional training and export methods added in v11.8
