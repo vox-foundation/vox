@@ -16,14 +16,16 @@ impl FeatureCache {
     }
 
     pub fn from_workspace(root: &std::path::Path) -> Self {
-        let workspace_root = if root.file_name().and_then(|n| n.to_str()) == Some("crates")
-            && let Some(parent) = root.parent()
-            && parent.join("Cargo.toml").is_file()
-        {
-            parent
-        } else {
-            root
-        };
+        // Climb to the nearest `[workspace]` manifest so a per-crate scan root never grows its
+        // own `.vox/cache/drift` (an empty `crates/<name>/` with no Cargo.toml breaks the
+        // `crates/*` workspace glob). Falls back to `root` when no workspace is found.
+        let workspace_root = root
+            .ancestors()
+            .find(|d| {
+                std::fs::read_to_string(d.join("Cargo.toml"))
+                    .is_ok_and(|t| t.contains("[workspace]"))
+            })
+            .unwrap_or(root);
         Self::new(workspace_root.join(REPO_DRIFT_CACHE_DIR))
     }
 
@@ -98,6 +100,38 @@ mod tests {
         cache.store(key, &f).unwrap();
         let loaded = cache.load(key).unwrap();
         assert_eq!(loaded.string_literals[0].value, "hi");
+    }
+
+    #[test]
+    fn from_workspace_keeps_the_cache_at_the_workspace_root() {
+        let ws = tempfile::TempDir::new().unwrap();
+        std::fs::write(
+            ws.path().join("Cargo.toml"),
+            "[workspace]\nmembers = [\"crates/*\"]\n",
+        )
+        .unwrap();
+        let krate = ws.path().join("crates").join("some-crate");
+        std::fs::create_dir_all(&krate).unwrap();
+        std::fs::write(
+            krate.join("Cargo.toml"),
+            "[package]\nname = \"some-crate\"\n",
+        )
+        .unwrap();
+
+        for scan_root in [
+            ws.path().to_path_buf(),
+            ws.path().join("crates"),
+            krate.clone(),
+        ] {
+            FeatureCache::from_workspace(&scan_root);
+        }
+
+        assert!(ws.path().join(REPO_DRIFT_CACHE_DIR).is_dir());
+        assert!(
+            !krate.join(".vox").exists(),
+            "per-crate scan must not create its own cache"
+        );
+        assert!(!ws.path().join("crates").join(".vox").exists());
     }
 
     #[test]
