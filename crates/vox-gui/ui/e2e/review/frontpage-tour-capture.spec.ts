@@ -1138,6 +1138,7 @@ async function genericSurface(page: Page, view: string): Promise<void> {
     .first()
     .waitFor({ state: 'hidden', timeout: 8_000 })
     .catch(() => {});
+  await page.waitForTimeout(700); // let virtualised lists and entrance animations finish measuring
 }
 
 /**
@@ -1300,16 +1301,6 @@ const SHOT_CHOREOGRAPHY: Record<string, (page: Page) => Promise<void>> = {
     await genericSurface(page, 'dashboard');
     await page.keyboard.press('ControlOrMeta+K');
     await page.getByRole('dialog', { name: 'Command palette' }).waitFor({ state: 'visible', timeout: 8_000 });
-  },
-
-  // Dashboard with the grouped navigation expanded to the wide (non-rail) sidebar
-  'sidebar-wide': async (page) => {
-    await genericSurface(page, 'dashboard');
-    const expand = page.getByRole('button', { name: 'Expand navigation sidebar' });
-    if (await expand.isVisible().catch(() => false)) {
-      await expand.click();
-    }
-    await expect(page.getByRole('button', { name: 'Collapse navigation sidebar' })).toBeVisible();
   },
 };
 
