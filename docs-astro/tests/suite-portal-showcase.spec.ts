@@ -222,7 +222,7 @@ test.describe('Phase 533.1 — voxlang.org Carousel, Row Alignments & Dual-Theme
       );
       await expect(afterImg).toHaveAttribute(
         'src',
-        new RegExp(`cv-flywheel-after-${theme}-1280\\.webp$`),
+        new RegExp(`harness-health-${theme}-1280\\.webp$`),
       );
       for (const pct of ['100', '0', '52'] as const) {
         await loupe.locator(`[data-loupe-set="${pct}"]`).click();

@@ -1,14 +1,15 @@
 /**
- * Phase 641 — Authentic 16:10 (1440x900 @ DSF=2 -> 2880x1800) Live Vox Axis GUI Tour
- * & In-App Pass-1/Pass-2 CV Flywheel Capture Suite (`CAPTURE-01`, `CAPTURE-02`).
+ * Phases 641 + 646 — Authentic 16:10 (1440x900 @ DSF=2 -> 2880x1800) Live Vox Axis GUI capture,
+ * driven by `docs-astro/src/data/tour-manifest.v1.json` `shots[]` (the one screenshot list), plus
+ * the in-app Pass-1/Pass-2 CV Flywheel pair (`CAPTURE-01`, `CAPTURE-02`).
  *
- * Run:
+ * Run (all shots, or `VOX_TOUR_ONLY=harness,hero` for a subset):
  *   env VOX_TOUR_CAPTURE=1 pnpm --dir crates/vox-gui/ui exec playwright test e2e/review/frontpage-tour-capture.spec.ts --project=chromium
  */
 
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addRichMockInitScript } from '../lib/tauriMockRich';
@@ -44,28 +45,6 @@ const GUI_THEME = {
 } as const;
 const OUT_DIR =
   process.env.VOX_TOUR_OUT_DIR ?? join(process.cwd(), 'test-results', 'tour-captures');
-
-export const PRIMARY_TOUR_SLIDES = [
-  'urbs-civilization',
-  'urbs-imperium-inspector',
-  'chat-multidock',
-  'harness',
-  'research',
-  'memory',
-  'doc-reader',
-  'publications',
-  'mens',
-  'gsd',
-] as const;
-
-export const EXTRA_TOUR_SLIDES = [
-  'theme',
-  'models',
-  'harness-health',
-  'vox-search',
-  'discovery',
-  'scientia',
-] as const;
 
 interface CvStage1Finding {
   kind: string;
@@ -1035,17 +1014,6 @@ async function auditCapture(
   };
 }
 
-async function captureDualThemeSlug(
-  page: Page,
-  slug: string,
-  surfaceId: string,
-  results: Record<string, CaptureAuditRecord>,
-): Promise<void> {
-  results[`${slug}-light`] = await auditCapture(page, `${slug}-light`, surfaceId, 'arcane');
-  results[`${slug}-dark`] = await auditCapture(page, `${slug}-dark`, surfaceId, 'slate');
-  await settleThemeAndCanvasPlates(page, 'arcane');
-}
-
 const PASS1_HARNESS_HEALTH_SEED_CSS = `
   /* Scoped strictly inside the Harness Health workspace section so outer GigMe sidebar,
      top breadcrumb header, and bottom status bar remain 100% pixel-identical across the wipe! */
@@ -1098,63 +1066,86 @@ const PASS1_HARNESS_HEALTH_SEED_CSS = `
   }
 `;
 
+async function goHash(page: Page, view: string): Promise<void> {
+  await page.evaluate((v) => {
+    window.location.hash = `#view=${v}`;
+  }, view);
+}
+
 /** Navigate to the harness view and wait until the AQVAEDUCTUS cascade has rendered. */
 async function prepareHarness(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    window.location.hash = '#view=harness';
-  });
+  await goHash(page, 'harness');
   await page.waitForSelector('[data-testid="harness-agent-braid"]', { timeout: 12_000 });
 }
 
-const SHOT_PREPARE: Record<string, (page: Page) => Promise<void>> = {
-  harness: prepareHarness,
-};
+async function openUrbs(page: Page): Promise<void> {
+  await goHash(page, 'gamify');
+  const urbsTab = page.getByTestId('ludus-subtab-urbs');
+  if (await urbsTab.isVisible().catch(() => false)) {
+    await urbsTab.click();
+  }
+  await page.waitForSelector('[data-testid="urbs-canvas"]', { state: 'visible', timeout: 15_000 });
+  await page.waitForSelector('[data-testid="urbs-landmark-bar"]', { state: 'visible', timeout: 15_000 });
+}
 
-test.use({
-  viewport: MANIFEST.capture.viewport,
-  deviceScaleFactor: MANIFEST.capture.dpr,
-  launchOptions: {
-    args: ['--disable-partial-raster', '--force-color-profile=srgb'],
-  },
-});
+async function openMemoryRecall(page: Page): Promise<void> {
+  await goHash(page, 'memory');
+  const recallInput = page.getByLabel('Recall query');
+  await recallInput.waitFor({ state: 'visible', timeout: 12_000 });
+  await recallInput.fill('HippoRAG PageRank fusion');
+  await recallInput.press('Enter');
+  await page
+    .locator('text=Hybrid RRF + HippoRAG Search SSOT')
+    .first()
+    .waitFor({ state: 'visible', timeout: 8_000 })
+    .catch(() => {});
+  const shardsSummary = page
+    .locator('details[open] summary', { hasText: /Mounted Vector Shards/i })
+    .first();
+  if (await shardsSummary.isVisible().catch(() => false)) {
+    await shardsSummary.click();
+  }
+}
 
-test.describe('Phase 641 — 2880x1800 Live Vox Axis Auto-Tour & Authentic Pass-1/Pass-2 CV Capture', () => {
-  test.skip(!RUN_TOUR, 'set VOX_TOUR_CAPTURE=1 to capture fresh GUI tour screenshots');
+async function openHarnessHealth(page: Page): Promise<void> {
+  await goHash(page, 'harness-health');
+  await page.locator('main[data-view="harness-health"]').waitFor({ state: 'visible', timeout: 12_000 });
+  await page.locator('[data-testid="harness-run-inspector"]').waitFor({ state: 'visible', timeout: 10_000 });
+}
 
-  test('captures all 16 live Vox Axis surfaces in Light (arcane) & Dark (slate) plus authentic Pass-1 vs Pass-2 CV repair pair', async ({
-    page,
-  }) => {
-    test.setTimeout(900_000);
-    mkdirSync(OUT_DIR, { recursive: true });
-    await page.setViewportSize(MANIFEST.capture.viewport);
-    await addRichMockInitScript(page, 'gamify');
-    await page.addInitScript(`(${installTourMockOverrides.toString()})();`);
-
-    await page.goto('/#view=gamify');
-    await page.waitForSelector('nav', { timeout: 20_000 });
-    await settleThemeAndCanvasPlates(page, 'arcane');
-
-    const results: Record<string, CaptureAuditRecord> = {};
-
-    // 1. urbs-civilization (v10.5 Living Polychrome Rome + v10.1 GigMe sidebar)
-    const urbsTab = page.getByTestId('ludus-subtab-urbs');
-    if (await urbsTab.isVisible().catch(() => false)) {
-      await urbsTab.click();
+/** A `main[data-view]` surface plus an optional text marker (best effort). */
+function openView(view: string, marker?: RegExp): (page: Page) => Promise<void> {
+  return async (page) => {
+    await goHash(page, view);
+    await page.locator(`main[data-view="${view}"]`).waitFor({ state: 'visible', timeout: 12_000 });
+    if (marker) {
+      await page.waitForSelector(`text=${marker}`, { timeout: 10_000 }).catch(() => {});
     }
-    await page.waitForSelector('[data-testid="urbs-canvas"]', { state: 'visible', timeout: 15_000 });
-    await page.waitForSelector('[data-testid="urbs-landmark-bar"]', { state: 'visible', timeout: 15_000 });
-    await captureDualThemeSlug(page, 'urbs-civilization', 'gamify', results);
+  };
+}
 
-    // 2. urbs-imperium-inspector (Blast Radius inspector)
-    const forvmBtn = page.locator('[data-urbs-landmark="FORVM"]').first();
-    await forvmBtn.click();
-    await expect(page.getByTestId('urbs-imperium-inspector')).toBeVisible();
-    await captureDualThemeSlug(page, 'urbs-imperium-inspector', 'gamify', results);
+/**
+ * Screenshot SSOT (phase 646): one entry per manifest `shots[].id`. The manifest owns WHAT is
+ * captured (view, themes, outputs); this table owns HOW the app is driven into that state.
+ * Each entry is self-contained: it navigates by hash from whatever the previous shot left behind.
+ */
+const SHOT_CHOREOGRAPHY: Record<string, (page: Page) => Promise<void>> = {
+  // v10.5 Living Polychrome Rome + v10.1 GigMe sidebar
+  'urbs-civilization': openUrbs,
 
-    // 3. chat-multidock (with live `<ChatCvFlywheelReceipt>` + signed turn receipt chips)
-    await page.evaluate(() => {
-      window.location.hash = '#view=chat';
-    });
+  // Blast Radius inspector
+  'urbs-imperium-inspector': async (page) => {
+    await openUrbs(page);
+    const inspector = page.getByTestId('urbs-imperium-inspector');
+    if (!(await inspector.isVisible().catch(() => false))) {
+      await page.locator('[data-urbs-landmark="FORVM"]').first().click();
+    }
+    await expect(inspector).toBeVisible();
+  },
+
+  // live `<ChatCvFlywheelReceipt>` + signed turn receipt chips
+  'chat-multidock': async (page) => {
+    await goHash(page, 'chat');
     await page.waitForSelector('[data-testid="loquela-composer"]', { timeout: 12_000 });
     const multiBtn = page.getByTestId('chat-header-preset-multi');
     if (await multiBtn.isVisible().catch(() => false)) {
@@ -1183,16 +1174,17 @@ test.describe('Phase 641 — 2880x1800 Live Vox Axis Auto-Tour & Authentic Pass-
     if (await composerArea.isVisible().catch(() => false)) {
       await composerArea.fill('Verify Stage-1 CV convergence on HarnessHealthView.vox');
     }
-    await captureDualThemeSlug(page, 'chat-multidock', 'chat', results);
+  },
 
-    // 4. harness (AQVAEDUCTUS 4-sluice verification cascade)
-    await prepareHarness(page);
-    await captureDualThemeSlug(page, 'harness', 'harness', results);
+  // AQVAEDUCTUS 4-sluice verification cascade
+  harness: prepareHarness,
 
-    // 5. research (Socrates NLI claim cards)
-    await page.evaluate(() => {
-      window.location.hash = '#view=research';
-    });
+  // same view, cropped to the README / website hero region (crop lives in the manifest)
+  hero: prepareHarness,
+
+  // Socrates NLI claim cards
+  research: async (page) => {
+    await goHash(page, 'research');
     await page.waitForSelector('[data-testid="research-session-1"], button', { timeout: 12_000 });
     const sessionBtn = page
       .locator('button')
@@ -1201,30 +1193,14 @@ test.describe('Phase 641 — 2880x1800 Live Vox Axis Auto-Tour & Authentic Pass-
     if (await sessionBtn.isVisible().catch(() => false)) {
       await sessionBtn.click();
     }
-    await captureDualThemeSlug(page, 'research', 'research', results);
+  },
 
-    // 6. memory (3-shard HippoRAG hybrid RRF recall)
-    await page.evaluate(() => {
-      window.location.hash = '#view=memory';
-    });
-    const recallInput = page.getByLabel('Recall query');
-    await recallInput.waitFor({ state: 'visible', timeout: 12_000 });
-    await recallInput.fill('HippoRAG PageRank fusion');
-    await recallInput.press('Enter');
-    await page
-      .locator('text=Hybrid RRF + HippoRAG Search SSOT')
-      .first()
-      .waitFor({ state: 'visible', timeout: 8_000 })
-      .catch(() => {});
-    const shardsSummary = page
-      .locator('details[open] summary', { hasText: /Mounted Vector Shards/i })
-      .first();
-    if (await shardsSummary.isVisible().catch(() => false)) {
-      await shardsSummary.click();
-    }
-    await captureDualThemeSlug(page, 'memory', 'memory', results);
+  // 3-shard HippoRAG hybrid RRF recall
+  memory: openMemoryRecall,
 
-    // 7. doc-reader (non-modal `vox://open-doc` Doc Studio beside live Memory)
+  // non-modal `vox://open-doc` Doc Studio beside live Memory (closed again by `resetBetweenShots`)
+  'doc-reader': async (page) => {
+    await openMemoryRecall(page);
     await page.evaluate(() => {
       window.dispatchEvent(
         new CustomEvent('vox://open-doc', {
@@ -1233,83 +1209,52 @@ test.describe('Phase 641 — 2880x1800 Live Vox Axis Auto-Tour & Authentic Pass-
       );
     });
     await page.waitForSelector('[data-testid="doc-reader"]', { timeout: 12_000 });
-    await captureDualThemeSlug(page, 'doc-reader', 'memory', results);
+  },
 
-    // Close Doc Studio cleanly before navigating to Publications
-    const closeDockBtn = page.getByRole('button', { name: 'Close doc' }).first();
-    if (await closeDockBtn.isVisible().catch(() => false)) {
-      await closeDockBtn.click();
-      await page.waitForSelector('[data-testid="doc-reader"]', { state: 'hidden', timeout: 6_000 }).catch(() => {});
-    }
-
-    // 8. publications (7-stage arXiv Scientia pipeline)
-    await page.evaluate(() => {
-      window.location.hash = '#view=publications';
-    });
+  // 7-stage arXiv Scientia pipeline
+  publications: async (page) => {
+    await goHash(page, 'publications');
     await page
       .waitForSelector('[data-testid="publications-pipeline-overview"], text=/Hybrid RRF/i', {
         timeout: 12_000,
       })
       .catch(() => {});
-    await captureDualThemeSlug(page, 'publications', 'publications', results);
+  },
 
-    // 9. mens (Pure-Rust QLoRA & oMLX Crucible Studio)
-    await page.evaluate(() => {
-      window.location.hash = '#view=mens';
-    });
-    await page.locator('main[data-view="mens"]').waitFor({ state: 'visible', timeout: 12_000 });
+  // Pure-Rust QLoRA & oMLX Crucible Studio
+  mens: async (page) => {
+    await openView('mens')(page);
     await page
       .locator('text=/Qwen3-0\\.6B|vox_lang/i')
       .first()
       .waitFor({ state: 'visible', timeout: 10_000 });
-    await captureDualThemeSlug(page, 'mens', 'mens', results);
+  },
 
-    // 10. gsd (.vox-self-hosted GsdStudioView.vox -> GsdStudioVuvDeck)
-    await page.evaluate(() => {
-      window.location.hash = '#view=gsd';
-    });
-    await page.locator('main[data-view="gsd"]').waitFor({ state: 'visible', timeout: 12_000 });
-    await captureDualThemeSlug(page, 'gsd', 'gsd', results);
+  // .vox-self-hosted GsdStudioView.vox -> GsdStudioVuvDeck
+  gsd: openView('gsd'),
 
-    // 11. theme (Settings -> Theme: 4 enforced WCAG profiles)
-    await page.evaluate(() => {
-      window.location.hash = '#view=settings';
-    });
-    await page.locator('main[data-view="settings"]').waitFor({ state: 'visible', timeout: 12_000 });
+  // Settings -> Theme: 4 enforced WCAG profiles
+  theme: async (page) => {
+    await openView('settings')(page);
     const themeNavBtn = page.getByRole('button', { name: /^Theme$/i }).first();
     if (await themeNavBtn.isVisible().catch(() => false)) {
       await themeNavBtn.click();
     }
-    await captureDualThemeSlug(page, 'theme', 'settings', results);
-    // Also capture Travertine & High-Contrast snapshots for tutorial/reference assets (`0` Nov 10 leftovers)
-    await auditCapture(page, 'theme-travertine', 'settings', 'travertine');
-    await auditCapture(page, 'theme-high-contrast', 'settings', 'high-contrast');
-    await settleThemeAndCanvasPlates(page, 'arcane');
+  },
 
-    // 12. models (.vox-self-hosted ModelsView.vox -> ModelsVuvDeck)
-    await page.evaluate(() => {
-      window.location.hash = '#view=models';
-    });
-    await page.locator('main[data-view="models"]').waitFor({ state: 'visible', timeout: 12_000 });
+  // .vox-self-hosted ModelsView.vox -> ModelsVuvDeck
+  models: async (page) => {
+    await openView('models')(page);
     await page.locator('#routing-panel').waitFor({ state: 'visible', timeout: 10_000 });
     await page
       .locator('text=Loading model catalog…')
       .waitFor({ state: 'hidden', timeout: 8_000 })
       .catch(() => {});
-    await captureDualThemeSlug(page, 'models', 'models', results);
+  },
 
-    // 13. harness-health + Authentic Live-GUI Pass-1 vs Pass-2 CV Repair Pair (`CAPTURE-02`)
-    await page.evaluate(() => {
-      window.location.hash = '#view=harness-health';
-    });
-    await page
-      .locator('main[data-view="harness-health"]')
-      .waitFor({ state: 'visible', timeout: 12_000 });
-    await page
-      .locator('[data-testid="harness-run-inspector"]')
-      .waitFor({ state: 'visible', timeout: 10_000 });
-
-    // --- PASS 1 (Seeded pre-VUV-v2 layout/clip/contrast/whitespace defects inside main workspace) ---
+  // Pass 1 of the CV repair pair: seeded layout/clip/contrast/whitespace defects inside the workspace
+  'cv-flywheel-before': async (page) => {
+    await openHarnessHealth(page);
     await page.evaluate((cssText) => {
       let styleEl = document.getElementById('vox-cv-pass1-seed');
       if (!styleEl) {
@@ -1319,170 +1264,202 @@ test.describe('Phase 641 — 2880x1800 Live Vox Axis Auto-Tour & Authentic Pass-
       }
       styleEl.textContent = cssText;
     }, PASS1_HARNESS_HEALTH_SEED_CSS);
+  },
 
-    const pass1Light = await auditCapture(
-      page,
-      'cv-flywheel-before-light',
-      'harness-health',
-      'arcane',
-    );
-    const pass1Dark = await auditCapture(
-      page,
-      'cv-flywheel-before-dark',
-      'harness-health',
-      'slate',
-    );
+  // Pass 2 of the CV repair pair AND the docs' harness-health shot: the seed style is removed
+  // (by `resetBetweenShots`), leaving the clean VUV v2 HarnessHealthVuvDeck + Bento split.
+  'harness-health': openHarnessHealth,
 
-    expect(
-      pass1Light.axeViolations,
-      'Pass-1 seeded frame must exhibit real Axe contrast violations',
-    ).toBeGreaterThan(0);
-    expect(
-      pass1Light.clippedInteractiveCount,
-      'Pass-1 seeded frame must exhibit real clipped filter plaques',
-    ).toBeGreaterThan(0);
-    expect(
-      pass1Light.whitespaceWasteRatio,
-      'Pass-1 seeded frame must exhibit real unframed lower whitespace waste',
-    ).toBeGreaterThan(0.3);
+  // Knowledge -> Search Index Health
+  'vox-search': openView('vox-search', /SEARCH INDEX/i),
 
-    // --- PASS 2 (Remove #vox-cv-pass1-seed in-page -> clean VUV v2 HarnessHealthVuvDeck + Bento split) ---
-    await page.evaluate(() => {
-      document.getElementById('vox-cv-pass1-seed')?.remove();
-    });
+  // Knowledge -> Discovery / Activity
+  discovery: openView('activity', /DISCOVERY/i),
 
-    await captureDualThemeSlug(page, 'harness-health', 'harness-health', results);
-    const pass2Light = results['harness-health-light']!;
-    const pass2Dark = results['harness-health-dark']!;
+  // Knowledge -> Findings / Scientia
+  scientia: openView('scientia', /SCIENTIA/i),
+};
 
-    // Mirror exact Pass-2 master PNGs as `cv-flywheel-after-{light,dark}.png` for pixel-locked loupe registration
-    copyFileSync(pass2Light.path, join(OUT_DIR, 'cv-flywheel-after-light.png'));
-    copyFileSync(pass2Dark.path, join(OUT_DIR, 'cv-flywheel-after-dark.png'));
-
-    expect(pass2Light.axeViolations).toBe(0);
-    expect(pass2Dark.axeViolations).toBe(0);
-    expect(pass2Light.clippedInteractiveCount).toBe(0);
-    expect(pass2Dark.clippedInteractiveCount).toBe(0);
-    expect(pass2Light.weightedRubricScore - pass1Light.weightedRubricScore).toBeGreaterThanOrEqual(
-      0.1,
-    );
-
-    const stage1Findings: CvStage1Finding[] = [
-      {
-        kind: 'dom-clip',
-        code: 'vox/cv/toolbar-wrap-and-clip',
-        selector: '[aria-label="Spoke category filters"]',
-        message: `${pass1Light.clippedInteractiveCount} clipped 22px filter buttons (<38px floor) overflowing right bound`,
-      },
-      ...pass1Light.axeDetails.slice(0, 2).map((v) => ({
-        kind: 'axe',
-        code: `axe/${v.id}`,
-        selector: v.targets[0] ?? 'main table td',
-        message: `${v.help} (${pass1Light.axeViolations} serious AA contrast failures in run table)`,
-      })),
-      {
-        kind: 'whitespace',
-        code: 'vox/cv/unframed-whitespace',
-        selector: '[data-slot="master-detail-workbench"]',
-        message: `whitespaceWasteRatio=${pass1Light.whitespaceWasteRatio.toFixed(3)} (>0.25 cap); restore 58/42 Bento inspector`,
-      },
-    ];
-
-    const stage1Serialized = serializeStage1RepairDigestJson({
-      viewport: '1440x900@2x',
-      theme: 'dual',
-      overflow_x_px: pass1Light.scrollHostOverflowPx,
-      empty_box_count: 1,
-      contrast_failures: pass1Light.axeViolations,
-      occlusion_count: pass1Light.clippedInteractiveCount,
-      findings: stage1Findings,
-    });
-    expect(stage1Serialized.tokens).toBeLessThanOrEqual(250);
-
-    const cvBeforeAfterMeasured = {
-      schema_version: 1,
-      surface_id: 'harness-health',
-      title: 'Auto UI Visual Self-Repair — Live Pass-1 → Pass-2 Wipe',
-      clutch_tier: 'balanced',
-      stage1_cost_usd: 0,
-      stage1_digest_tokens: stage1Serialized.tokens,
-      stage1_token_budget: 250,
-      captured_at: new Date().toISOString(),
-      before: {
-        pass: 1,
-        label: `Pass 1 (${pass1Light.clippedInteractiveCount} Clipped Filters, ${pass1Light.axeViolations} AA Contrast Violations & ${(pass1Light.whitespaceWasteRatio * 100).toFixed(1)}% Empty Pane)`,
-        score: Number(pass1Light.weightedRubricScore.toFixed(3)),
-        dark_score: Number(pass1Dark.weightedRubricScore.toFixed(3)),
-        whitespace_waste: Number(pass1Light.whitespaceWasteRatio.toFixed(3)),
-        clipped_controls: pass1Light.clippedInteractiveCount,
-        axe_violations: pass1Light.axeViolations,
-        light_1280: '/assets/axis/hd/cv-flywheel-before-light-1280.webp',
-        light_2560: '/assets/axis/hd/cv-flywheel-before-light-2560.webp',
-        dark_1280: '/assets/axis/hd/cv-flywheel-before-dark-1280.webp',
-        dark_2560: '/assets/axis/hd/cv-flywheel-before-dark-2560.webp',
-      },
-      after: {
-        pass: 2,
-        label: 'Pass 2 (VUV v2 Repaired · 0 Clips, 0 Axe Violations & 58/42 Bento Inspector)',
-        score: Number(pass2Light.weightedRubricScore.toFixed(3)),
-        dark_score: Number(pass2Dark.weightedRubricScore.toFixed(3)),
-        whitespace_waste: Number(pass2Light.whitespaceWasteRatio.toFixed(3)),
-        clipped_controls: pass2Light.clippedInteractiveCount,
-        axe_violations: pass2Light.axeViolations,
-        light_1280: '/assets/axis/hd/cv-flywheel-after-light-1280.webp',
-        light_2560: '/assets/axis/hd/cv-flywheel-after-light-2560.webp',
-        dark_1280: '/assets/axis/hd/cv-flywheel-after-dark-1280.webp',
-        dark_2560: '/assets/axis/hd/cv-flywheel-after-dark-2560.webp',
-      },
-      stage1_digest: stage1Serialized.digest,
-    };
-
-    writeFileSync(
-      join(OUT_DIR, 'cv-before-after-measured.json'),
-      `${JSON.stringify(cvBeforeAfterMeasured, null, 2)}\n`,
-    );
-
-    // 14. vox-search (Knowledge -> Search Index Health)
-    await page.evaluate(() => {
-      window.location.hash = '#view=vox-search';
-    });
+/** Undo state a previous shot may have left behind (Pass-1 seed CSS, open Doc Studio). */
+async function resetBetweenShots(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.getElementById('vox-cv-pass1-seed')?.remove();
+  });
+  const closeDockBtn = page.getByRole('button', { name: 'Close doc' }).first();
+  if (await closeDockBtn.isVisible().catch(() => false)) {
+    await closeDockBtn.click();
     await page
-      .locator('main[data-view="vox-search"]')
-      .waitFor({ state: 'visible', timeout: 12_000 });
-    await page
-      .waitForSelector('text=/SEARCH INDEX/i', { timeout: 10_000 })
+      .waitForSelector('[data-testid="doc-reader"]', { state: 'hidden', timeout: 6_000 })
       .catch(() => {});
-    await captureDualThemeSlug(page, 'vox-search', 'vox-search', results);
+  }
+}
 
-    // 15. discovery (Knowledge -> Discovery / Activity)
-    await page.evaluate(() => {
-      window.location.hash = '#view=activity';
-    });
-    await page
-      .locator('main[data-view="activity"]')
-      .waitFor({ state: 'visible', timeout: 12_000 });
-    await page
-      .waitForSelector('text=/DISCOVERY/i', { timeout: 10_000 })
-      .catch(() => {});
-    await captureDualThemeSlug(page, 'discovery', 'activity', results);
+const ONLY = (process.env.VOX_TOUR_ONLY ?? '')
+  .split(',')
+  .map((id) => id.trim())
+  .filter(Boolean);
+const SELECTED_SHOTS = ONLY.length ? MANIFEST.shots.filter((s) => ONLY.includes(s.id)) : MANIFEST.shots;
+const SELECTED_CAPTURES = SELECTED_SHOTS.reduce((n, s) => n + s.themes.length, 0);
 
-    // 16. scientia (Knowledge -> Findings / Scientia)
-    await page.evaluate(() => {
-      window.location.hash = '#view=scientia';
-    });
-    await page
-      .locator('main[data-view="scientia"]')
-      .waitFor({ state: 'visible', timeout: 12_000 });
-    await page
-      .waitForSelector('text=/SCIENTIA/i', { timeout: 10_000 })
-      .catch(() => {});
-    await captureDualThemeSlug(page, 'scientia', 'scientia', results);
+test.use({
+  viewport: MANIFEST.capture.viewport,
+  deviceScaleFactor: MANIFEST.capture.dpr,
+  launchOptions: {
+    args: ['--disable-partial-raster', '--force-color-profile=srgb'],
+  },
+});
 
-    writeFileSync(join(OUT_DIR, 'cv-report.json'), `${JSON.stringify(results, null, 2)}\n`);
+test.describe('Phase 646 — manifest-driven 2880x1800 Live Vox Axis Capture & Pass-1/Pass-2 CV Repair Pair', () => {
+  test.skip(!RUN_TOUR, 'set VOX_TOUR_CAPTURE=1 to capture fresh GUI tour screenshots');
 
-    const allExpectedSlugs = [...PRIMARY_TOUR_SLIDES, ...EXTRA_TOUR_SLIDES];
-    expect(Object.keys(results).length).toBe(allExpectedSlugs.length * 2);
+  // Masters land at `{OUT_DIR}/{id}-{theme}.png`; `encode-axis-tour.mjs [--only <id>]` encodes them.
+  test('captures every manifest shot (VOX_TOUR_ONLY=id,id limits the set)', async ({ page }) => {
+    test.setTimeout(Math.max(900_000, SELECTED_CAPTURES * 30_000));
+    mkdirSync(OUT_DIR, { recursive: true });
 
+    const shotIds = MANIFEST.shots.map((s) => s.id);
+    expect(
+      shotIds.filter((id) => !SHOT_CHOREOGRAPHY[id]),
+      'manifest shots[] with no SHOT_CHOREOGRAPHY entry',
+    ).toEqual([]);
+    expect(
+      Object.keys(SHOT_CHOREOGRAPHY).filter((id) => !shotIds.includes(id)),
+      'SHOT_CHOREOGRAPHY entries with no manifest shot',
+    ).toEqual([]);
+    expect(
+      ONLY.filter((id) => !shotIds.includes(id)),
+      'VOX_TOUR_ONLY ids that are not manifest shots',
+    ).toEqual([]);
+
+    await page.setViewportSize(MANIFEST.capture.viewport);
+    await addRichMockInitScript(page, 'gamify');
+    await page.addInitScript(`(${installTourMockOverrides.toString()})();`);
+    await page.goto('/#view=gamify');
+    await page.waitForSelector('nav', { timeout: 20_000 });
+    await settleThemeAndCanvasPlates(page, 'arcane');
+
+    const results: Record<string, CaptureAuditRecord> = {};
+    for (const shot of SELECTED_SHOTS) {
+      await resetBetweenShots(page);
+      await SHOT_CHOREOGRAPHY[shot.id]!(page);
+      for (const theme of shot.themes) {
+        const id = `${shot.id}-${theme}`;
+        results[id] = await auditCapture(page, id, shot.view, GUI_THEME[theme]);
+      }
+      await settleThemeAndCanvasPlates(page, 'arcane');
+    }
+
+    // A filtered run merges into the existing report so the encoder's CV summary stays complete.
+    const reportPath = join(OUT_DIR, 'cv-report.json');
+    const known = new Set(MANIFEST.shots.flatMap((s) => s.themes.map((t) => `${s.id}-${t}`)));
+    const prior: Record<string, CaptureAuditRecord> =
+      ONLY.length && existsSync(reportPath) ? JSON.parse(readFileSync(reportPath, 'utf8')) : {};
+    const merged = Object.fromEntries(
+      Object.entries({ ...prior, ...results }).filter(([id]) => known.has(id)),
+    );
+    writeFileSync(reportPath, `${JSON.stringify(merged, null, 2)}\n`);
+
+    // Authentic Pass-1 -> Pass-2 pair (`CAPTURE-02`): only when both frames were captured this run.
+    const [pass1Light, pass1Dark] = [results['cv-flywheel-before-light'], results['cv-flywheel-before-dark']];
+    const [pass2Light, pass2Dark] = [results['harness-health-light'], results['harness-health-dark']];
+    if (pass1Light && pass1Dark && pass2Light && pass2Dark) {
+      expect(
+        pass1Light.axeViolations,
+        'Pass-1 seeded frame must exhibit real Axe contrast violations',
+      ).toBeGreaterThan(0);
+      expect(
+        pass1Light.clippedInteractiveCount,
+        'Pass-1 seeded frame must exhibit real clipped filter plaques',
+      ).toBeGreaterThan(0);
+      expect(
+        pass1Light.whitespaceWasteRatio,
+        'Pass-1 seeded frame must exhibit real unframed lower whitespace waste',
+      ).toBeGreaterThan(0.3);
+      expect(pass2Light.axeViolations).toBe(0);
+      expect(pass2Dark.axeViolations).toBe(0);
+      expect(pass2Light.clippedInteractiveCount).toBe(0);
+      expect(pass2Dark.clippedInteractiveCount).toBe(0);
+      expect(pass2Light.weightedRubricScore - pass1Light.weightedRubricScore).toBeGreaterThanOrEqual(
+        0.1,
+      );
+
+      const stage1Findings: CvStage1Finding[] = [
+        {
+          kind: 'dom-clip',
+          code: 'vox/cv/toolbar-wrap-and-clip',
+          selector: '[aria-label="Spoke category filters"]',
+          message: `${pass1Light.clippedInteractiveCount} clipped 22px filter buttons (<38px floor) overflowing right bound`,
+        },
+        ...pass1Light.axeDetails.slice(0, 2).map((v) => ({
+          kind: 'axe',
+          code: `axe/${v.id}`,
+          selector: v.targets[0] ?? 'main table td',
+          message: `${v.help} (${pass1Light.axeViolations} serious AA contrast failures in run table)`,
+        })),
+        {
+          kind: 'whitespace',
+          code: 'vox/cv/unframed-whitespace',
+          selector: '[data-slot="master-detail-workbench"]',
+          message: `whitespaceWasteRatio=${pass1Light.whitespaceWasteRatio.toFixed(3)} (>0.25 cap); restore 58/42 Bento inspector`,
+        },
+      ];
+      const stage1Serialized = serializeStage1RepairDigestJson({
+        viewport: `${MANIFEST.capture.viewport.width}x${MANIFEST.capture.viewport.height}@${MANIFEST.capture.dpr}x`,
+        theme: 'dual',
+        overflow_x_px: pass1Light.scrollHostOverflowPx,
+        empty_box_count: 1,
+        contrast_failures: pass1Light.axeViolations,
+        occlusion_count: pass1Light.clippedInteractiveCount,
+        findings: stage1Findings,
+      });
+      expect(stage1Serialized.tokens).toBeLessThanOrEqual(250);
+
+      // The Pass-2 frame IS the `harness-health` shot: no second copy of the same pixels.
+      const hd = (id: string, theme: string, w: number) => `/assets/axis/hd/${id}-${theme}-${w}.webp`;
+      const cvBeforeAfterMeasured = {
+        schema_version: 1,
+        surface_id: 'harness-health',
+        title: 'Auto UI Visual Self-Repair — Live Pass-1 → Pass-2 Wipe',
+        clutch_tier: 'balanced',
+        stage1_cost_usd: 0,
+        stage1_digest_tokens: stage1Serialized.tokens,
+        stage1_token_budget: 250,
+        captured_at: new Date().toISOString(),
+        before: {
+          pass: 1,
+          label: `Pass 1 (${pass1Light.clippedInteractiveCount} Clipped Filters, ${pass1Light.axeViolations} AA Contrast Violations & ${(pass1Light.whitespaceWasteRatio * 100).toFixed(1)}% Empty Pane)`,
+          score: Number(pass1Light.weightedRubricScore.toFixed(3)),
+          dark_score: Number(pass1Dark.weightedRubricScore.toFixed(3)),
+          whitespace_waste: Number(pass1Light.whitespaceWasteRatio.toFixed(3)),
+          clipped_controls: pass1Light.clippedInteractiveCount,
+          axe_violations: pass1Light.axeViolations,
+          light_1280: hd('cv-flywheel-before', 'light', 1280),
+          light_2560: hd('cv-flywheel-before', 'light', 2560),
+          dark_1280: hd('cv-flywheel-before', 'dark', 1280),
+          dark_2560: hd('cv-flywheel-before', 'dark', 2560),
+        },
+        after: {
+          pass: 2,
+          label: 'Pass 2 (VUV v2 Repaired · 0 Clips, 0 Axe Violations & 58/42 Bento Inspector)',
+          score: Number(pass2Light.weightedRubricScore.toFixed(3)),
+          dark_score: Number(pass2Dark.weightedRubricScore.toFixed(3)),
+          whitespace_waste: Number(pass2Light.whitespaceWasteRatio.toFixed(3)),
+          clipped_controls: pass2Light.clippedInteractiveCount,
+          axe_violations: pass2Light.axeViolations,
+          light_1280: hd('harness-health', 'light', 1280),
+          light_2560: hd('harness-health', 'light', 2560),
+          dark_1280: hd('harness-health', 'dark', 1280),
+          dark_2560: hd('harness-health', 'dark', 2560),
+        },
+        stage1_digest: stage1Serialized.digest,
+      };
+      writeFileSync(
+        join(OUT_DIR, 'cv-before-after-measured.json'),
+        `${JSON.stringify(cvBeforeAfterMeasured, null, 2)}\n`,
+      );
+    }
+
+    expect(Object.keys(results).length).toBe(SELECTED_CAPTURES);
     for (const [id, rec] of Object.entries(results)) {
       expect(
         rec.axeViolations,
@@ -1490,30 +1467,6 @@ test.describe('Phase 641 — 2880x1800 Live Vox Axis Auto-Tour & Authentic Pass-
       ).toBe(0);
       expect(rec.outerOverflowPx, `${id} outerOverflowPx`).toBe(0);
       expect(rec.skeletonCount, `${id} skeletonCount`).toBe(0);
-    }
-  });
-
-  // Manifest-driven shots (phase 646). Masters land at `{OUT_DIR}/{id}-{theme}.png`;
-  // `encode-axis-tour.mjs --only <id>` crops and encodes them.
-  test('captures the manifest hero shot', async ({ page }) => {
-    test.setTimeout(180_000);
-    mkdirSync(OUT_DIR, { recursive: true });
-    const shot = MANIFEST.shots.find((s) => s.id === 'hero');
-    expect(shot, 'tour-manifest.v1.json shots[] must declare `hero`').toBeTruthy();
-    const prepare = SHOT_PREPARE[shot!.view];
-    expect(prepare, `no capture preparation for view ${shot!.view}`).toBeTruthy();
-
-    await addRichMockInitScript(page, 'gamify');
-    await page.addInitScript(`(${installTourMockOverrides.toString()})();`);
-    await page.goto('/#view=gamify');
-    await page.waitForSelector('nav', { timeout: 20_000 });
-    await settleThemeAndCanvasPlates(page, 'arcane');
-    await prepare!(page);
-
-    for (const theme of shot!.themes) {
-      const rec = await auditCapture(page, `${shot!.id}-${theme}`, shot!.view, GUI_THEME[theme]);
-      expect(rec.axeViolations, `${shot!.id}-${theme} axeViolations`).toBe(0);
-      expect(rec.outerOverflowPx, `${shot!.id}-${theme} outerOverflowPx`).toBe(0);
     }
   });
 });
