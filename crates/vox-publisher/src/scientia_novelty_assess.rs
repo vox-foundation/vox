@@ -410,6 +410,14 @@ mod tests {
 
     /// Empty hits + failed trace (500) → InsufficientEvidence.
     #[test]
+    fn no_hits_transport_failed_trace_is_insufficient() {
+        // Provider error (non-2xx / network) is recorded with `http_status: None`.
+        let bundle = base_bundle(vec![], vec![make_trace(None)]);
+        let result = assess_novelty(&bundle, 2026, &NoveltyConfig::default());
+        assert_eq!(result.verdict_kind, "insufficient_evidence");
+    }
+
+    #[test]
     fn no_hits_failed_traces_is_insufficient() {
         let bundle = base_bundle(vec![], vec![make_trace(Some(500))]);
         let config = NoveltyConfig::default();

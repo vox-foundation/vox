@@ -390,11 +390,14 @@ pub fn run_preflight_with_worthiness_attention_heuristics(
         if max_lex >= heuristics.preflight_novelty_high_lex_warn {
             report.findings.push(PreflightFinding {
                 code: "novelty_prior_art_high_lexical_overlap",
-                severity: PreflightSeverity::Warning,
+                severity: PreflightSeverity::Error,
                 message: format!(
-                    "Prior-art lexical overlap {max_lex:.2} — review top hits in scientia_novelty_bundle; novelty score may be capped in worthiness."
+                    "Prior-art lexical overlap {max_lex:.2} — blocking: review top hits in scientia_novelty_bundle and establish what is new before publishing."
                 ),
             });
+            // `report.ok` / score were computed before this finding existed; keep them consistent.
+            report.ok = false;
+            report.readiness_score = report.readiness_score.saturating_sub(25);
         }
     }
     if matches!(profile, PreflightProfile::DoubleBlind) {
