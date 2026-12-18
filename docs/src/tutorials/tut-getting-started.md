@@ -182,7 +182,7 @@ Start the orchestrator daemon and open the [Vox Axis Desktop Workbench](../how-t
 cargo run -p vox-gui
 ```
 
-![Vox Axis Memory Knowledge Base view with the Doc Studio drawer docked on the right in Read mode, showing the Read / Split / Edit toggle and a rendered knowledge base summary](/assets/axis/hd/doc-reader-light-2560.webp)
+<img src="/assets/axis/hd/doc-reader-light-2560.webp" alt="Vox Axis Memory Knowledge Base view with the Doc Studio drawer docked on the right in Read mode, showing the Read / Split / Edit toggle and a rendered knowledge base summary" width="1280" height="800" loading="lazy" decoding="async" />
 
 ### Step 4: Query Your Knowledge Base, OpenWiki & Deep Research Loop
 
