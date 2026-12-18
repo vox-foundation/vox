@@ -30,11 +30,12 @@ pub mod ir;
 pub mod limits;
 /// Mermaid export (verified against a pinned real Mermaid parser) and strict, fail-closed Mermaid import.
 pub mod mermaid;
-/// Byte spans and line/col locations.
+/// PNG rasterisation of the SVG output (feature `png`).
 #[cfg(feature = "png")]
 pub mod png;
 /// Sequence diagram IR types, the payload of `Ir::Sequence`.
 pub mod sequence_ir;
+/// Byte spans and line/col locations.
 pub mod span;
 /// Deterministic, injection-safe, themeable SVG rendering of graph and sequence diagrams (graph layout through the dagre adapter).
 pub mod svg;
