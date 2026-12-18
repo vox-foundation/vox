@@ -179,6 +179,9 @@ async fn http_get_text(
     }
     let resp = req.send().await.context("http get")?;
     let status = resp.status().as_u16() as i32;
+    if !resp.status().is_success() {
+        anyhow::bail!("http get {url}: non-success status {status}");
+    }
     let text = resp.text().await.context("read body")?;
     Ok((text, status))
 }
@@ -708,6 +711,23 @@ mod tests {
             title: "Test finding".to_string(),
             abstract_text: None,
         }
+    }
+
+    #[tokio::test]
+    async fn http_get_text_non_2xx_is_err_with_status() {
+        let app = axum::Router::new().fallback(|| async {
+            (
+                axum::http::StatusCode::SERVICE_UNAVAILABLE,
+                "{\"results\":[]}",
+            )
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let err = http_get_text(&reqwest::Client::new(), &url, &[])
+            .await
+            .expect_err("503 must be an error");
+        assert!(format!("{err:#}").contains("503"), "{err:#}");
     }
 
     #[test]
