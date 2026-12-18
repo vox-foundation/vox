@@ -148,6 +148,9 @@ fn go(
         ),
     };
     let (check, write) = fmt.map_or((false, false), |f| (f.check, f.write));
+    if json && matches!(cmd, DiagramCmd::Render(r) if r.format == RenderFormat::Png) {
+        bail!("--json prints the SVG envelope; it cannot be combined with --format png");
+    }
     if json && (dest.is_some() || check || write) {
         bail!("--json prints the envelope only; it cannot be combined with -o, --write or --check");
     }
@@ -311,6 +314,19 @@ mod tests {
         // IHDR width is the big-endian u32 at bytes 16..20.
         let w = |b: &[u8]| u32::from_be_bytes(b[16..20].try_into().unwrap());
         assert!(w(&two).abs_diff(w(&one) * 2) <= 1);
+    }
+
+    #[test]
+    fn render_png_with_json_is_refused() {
+        let cmd = render_as(None, RenderFormat::Png, 1.0);
+        let r = go(
+            &cmd,
+            true,
+            &mut "graph {\n    node a: \"A\"\n}\n".as_bytes(),
+            &mut Vec::new(),
+            &mut Vec::new(),
+        );
+        assert!(r.is_err());
     }
 
     #[test]

@@ -36,7 +36,7 @@ pub fn render_png(svg: &str, scale: f32) -> Result<Vec<u8>, String> {
 fn resolve_vars(svg: &str) -> String {
     let mut out = String::with_capacity(svg.len());
     let mut rest = svg;
-    while let Some(i) = rest.find("var(") {
+    while let Some(i) = rest.find("var(--vd-") {
         out.push_str(&rest[..i]);
         let body = &rest[i + 4..];
         let Some(end) = body.find(')') else { break };
@@ -75,7 +75,7 @@ mod tests {
     #[test]
     fn resolve_vars_uses_fallbacks() {
         assert_eq!(
-            resolve_vars("a var(--x,#fff) b var(--f,A,B) c"),
+            resolve_vars("a var(--vd-x,#fff) b var(--vd-f,A,B) c"),
             "a #fff b A,B c"
         );
     }
@@ -101,6 +101,15 @@ mod tests {
         assert!(d1 * 20 < px1.len() / 4, "fills not resolved: {d1} dark");
         // Content (not just the canvas) scales: ~4x the area at 2x.
         assert!(d2 > d1 * 3, "content not scaled: {d1} -> {d2}");
+    }
+
+    #[test]
+    fn resolve_vars_leaves_label_text_alone() {
+        // User text such as "var(x)" or an unterminated "var(" is not a theme paint.
+        assert_eq!(
+            resolve_vars(">var(x) var(--vd-a,#fff) var(<"),
+            ">var(x) #fff var(<"
+        );
     }
 
     #[test]
