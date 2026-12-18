@@ -22,7 +22,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -30,6 +30,7 @@ const DOCS_ASTRO_ROOT = resolve(__dirname, '..');
 const REPO_ROOT = resolve(DOCS_ASTRO_ROOT, '..');
 const HD_REL = 'docs/src/assets/axis/hd';
 const MANIFEST_PATH = join(DOCS_ASTRO_ROOT, 'src', 'data', 'tour-manifest.v1.json');
+const TOUR_ROOTS = ['docs/src/assets/axis', 'crates/vox-gui/assets/tours'];
 
 const requireFromDocsAstro = createRequire(join(DOCS_ASTRO_ROOT, 'package.json'));
 let cachedSharp = null;
@@ -138,12 +139,28 @@ export async function encodeShot(shot, capture, capturesDir, outDir = join(REPO_
   return records;
 }
 
+/** The manifest is authored text: a tour path must be a relative `.webp` that stays inside a tour root. */
+function assertSafeTourPath(outRoot, rel) {
+  const abs = resolve(outRoot, String(rel));
+  const roots = TOUR_ROOTS.map((r) => join(outRoot, r) + sep); // trailing sep: `axis-evil/` is not `axis/`
+  if (
+    typeof rel !== 'string' ||
+    isAbsolute(rel) ||
+    rel.includes('..') ||
+    !rel.endsWith('.webp') ||
+    !roots.some((r) => abs.startsWith(r))
+  ) {
+    throw new Error(`animated tour path rejected (must be a relative .webp under ${TOUR_ROOTS.join(' or ')}): ${rel}`);
+  }
+}
+
 /**
  * Build one `animated_tours[]` entry: frames are `{stop}-{tour.theme}.png` masters resized (never
  * enlarged) to `frame_width`, written byte-identically to every path. Returns the measured record.
  */
 export async function encodeAnimatedTour(tour, capturesDir, outRoot = REPO_ROOT) {
   const sharp = getSharp();
+  for (const rel of tour.paths) assertSafeTourPath(outRoot, rel);
   const width = tour.frame_width;
   const frames = [];
   let pageHeight = 0;

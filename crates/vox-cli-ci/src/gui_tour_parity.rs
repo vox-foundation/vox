@@ -44,6 +44,7 @@ const CAROUSELS_TS_REL: &str = "docs-astro/src/data/carousels.ts";
 const SURFACE_REGISTRY_TS_REL: &str =
     "crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts";
 const HD_DIR_REL: &str = "docs/src/assets/axis/hd";
+const DOCS_AXIS_PREFIX: &str = "docs/src/assets/axis/";
 
 /// One deterministic entry in the GUI source Merkle manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -694,7 +695,7 @@ fn check_animated_tours(
                 ));
             }
         }
-        let mut first: Option<(&str, Vec<u8>)> = None;
+        let mut read: Vec<(&str, Vec<u8>)> = Vec::new();
         for rel in &tour.paths {
             let confined = rel.starts_with("docs/src/assets/axis/")
                 || rel.starts_with("crates/vox-gui/assets/tours/");
@@ -723,12 +724,26 @@ fn check_animated_tours(
                 ));
             }
             validate_asset_against_manifest(rel, &bytes, assets_map, violations);
-            match &first {
-                None => first = Some((rel, bytes)),
-                Some((first_rel, first_bytes)) if *first_bytes != bytes => violations.push(
-                    format!("animated tour mirror `{rel}` drifted from `{first_rel}`"),
-                ),
-                Some(_) => {}
+            read.push((rel, bytes));
+        }
+        // The docs entry is the manifest-verified anchor; every other path is compared to it
+        // by BLAKE3, never to whichever path happened to be listed first.
+        if !tour.paths.iter().any(|p| p.starts_with(DOCS_AXIS_PREFIX)) {
+            violations.push(format!(
+                "animated tour {:?} lists no `{DOCS_AXIS_PREFIX}` entry (the manifest-verified anchor its mirrors are compared to)",
+                tour.paths
+            ));
+        }
+        if let Some((anchor_rel, anchor_bytes)) =
+            read.iter().find(|(r, _)| r.starts_with(DOCS_AXIS_PREFIX))
+        {
+            let anchor_hash = blake3_hex(anchor_bytes);
+            for (rel, bytes) in read.iter().filter(|(r, _)| r != anchor_rel) {
+                if blake3_hex(bytes) != anchor_hash {
+                    violations.push(format!(
+                        "animated tour mirror `{rel}` drifted from the verified docs entry `{anchor_rel}`"
+                    ));
+                }
             }
         }
     }
@@ -1463,5 +1478,45 @@ export const subsystems = [
         });
         let err = check_in(root).unwrap_err().to_string();
         assert!(err.contains("stop `not-a-shot`"), "got: {err}");
+    }
+
+    #[test]
+    fn animated_tour_must_list_a_docs_entry_as_its_verified_anchor() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        edit_manifest(root, |d| {
+            d["animated_tours"][0]["paths"] = json!([TOUR_GUI])
+        });
+        fs::remove_file(root.join(TOUR_DOCS)).unwrap();
+        write_fingerprint_in(root).unwrap();
+        let err = check_in(root).unwrap_err().to_string();
+        assert!(
+            err.contains("lists no `docs/src/assets/axis/` entry"),
+            "got: {err}"
+        );
+    }
+
+    #[test]
+    fn non_docs_mirror_is_compared_to_the_docs_entry_whatever_the_path_order() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        edit_manifest(root, |d| {
+            d["animated_tours"][0]["paths"] = json!([TOUR_GUI, TOUR_DOCS])
+        });
+        let mut other = fake_webp(1280, 800, "tour");
+        other.resize(120_001, b'W');
+        write_file_p(root, TOUR_GUI, &other);
+        write_fingerprint_in(root).unwrap(); // manifest agrees with the tampered mirror
+        let err = check_in(root).unwrap_err().to_string();
+        assert!(
+            err.contains(&format!(
+                "mirror `{TOUR_GUI}` drifted from the verified docs entry `{TOUR_DOCS}`"
+            )),
+            "got: {err}"
+        );
+        assert!(
+            !err.contains(&format!("mirror `{TOUR_DOCS}`")),
+            "got: {err}"
+        );
     }
 }

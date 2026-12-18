@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -92,4 +92,28 @@ test('encodeAnimatedTour writes identical bytes to every path and refuses a narr
   await png('low-light.png', 1000, 625);
   await assert.rejects(encodeAnimatedTour({ ...tour, stops: ['low'] }, dir, dir), /refusing to upscale/);
   await assert.rejects(encodeAnimatedTour({ ...tour, max_bytes: 10 }, dir, dir), /exceeded 10 B budget/);
+});
+
+test('encodeAnimatedTour rejects unsafe tour paths before writing anything', async () => {
+  await png('p1-light.png', 2880, 1800);
+  const base = { stops: ['p1'], theme: 'light', frame_width: 1280, delay_ms: 100, max_bytes: 400000 };
+  const good = 'docs/src/assets/axis/ok.webp';
+  const bad = [
+    join(dir, 'abs-evil.webp'), // absolute
+    'docs/src/assets/axis/../../../../escape.webp', // traversal
+    'docs/src/assets/axis/not-webp.png', // wrong extension
+    'docs/src/other/outside-roots.webp', // inside outRoot but outside the two tour roots
+    'docs/src/assets/axis-evil/sibling-prefix.webp', // shares the prefix string, not the directory
+    'crates/vox-gui/assets/tours-evil/sibling-prefix.webp',
+  ];
+  for (const rel of bad) {
+    await assert.rejects(
+      encodeAnimatedTour({ ...base, paths: [good, rel] }, dir, dir),
+      /animated tour path/,
+      rel,
+    );
+  }
+  assert.equal(existsSync(join(dir, good)), false, 'the safe path must not be written when a sibling path is rejected');
+  assert.equal(existsSync(join(dir, 'escape.webp')), false);
+  assert.equal(existsSync(join(dir, 'docs/src/other/outside-roots.webp')), false);
 });
