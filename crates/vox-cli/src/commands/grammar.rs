@@ -30,24 +30,6 @@ fn build_config(params: &GrammarParams, format: GrammarFormat) -> GrammarExportC
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn flags_feed_export_config() {
-        let p = GrammarParams::parse_from([
-            "grammar",
-            "--engine-version-pin",
-            "vllm>=0.35.0",
-            "--allow-patched-gbnf",
-        ]);
-        let c = build_config(&p, GrammarFormat::Gbnf);
-        assert_eq!(c.engine_version_pin.as_deref(), Some("vllm>=0.35.0"));
-        assert!(c.allow_patched_gbnf_llama_cpp);
-    }
-}
-
 pub fn handle(params: GrammarParams) {
     let format = match params.format.to_lowercase().as_str() {
         "ebnf" => GrammarFormat::Ebnf,
@@ -93,5 +75,23 @@ pub fn handle(params: GrammarParams) {
                 path.display()
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn flags_feed_export_config() {
+        let p = GrammarParams::parse_from([
+            "grammar",
+            "--engine-version-pin",
+            "vllm>=0.35.0",
+            "--allow-patched-gbnf",
+        ]);
+        let c = build_config(&p, GrammarFormat::Gbnf);
+        assert_eq!(c.engine_version_pin.as_deref(), Some("vllm>=0.35.0"));
+        assert!(c.allow_patched_gbnf_llama_cpp);
     }
 }
