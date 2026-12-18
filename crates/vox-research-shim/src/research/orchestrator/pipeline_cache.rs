@@ -147,6 +147,7 @@ mod tests {
                 corroboration_counts: vec![],
                 wave_count: 1,
                 wave_stability: None,
+                wave_metrics: Vec::new(),
                 low_grounding_evidence: false,
                 subqueries: vec![],
                 synthesis_model: String::new(),
