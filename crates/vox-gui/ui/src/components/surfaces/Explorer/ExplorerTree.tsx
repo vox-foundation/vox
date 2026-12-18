@@ -200,11 +200,11 @@ export function ExplorerTree({
       return (
         <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap">
           {g.viewKey ? (
-            <Button variant="outline" size="sm" tabIndex={-1} data-action="row" data-roman-plaque="true" className="vox-brass-plaque-btn h-7 whitespace-nowrap shrink-0 rounded-md px-2 text-[11px]" onClick={() => onNavigate?.(g.viewKey!)}>
+            <Button variant="outline" size="sm" tabIndex={-1} data-action="primary" data-roman-plaque="true" className="vox-brass-plaque-btn h-7 whitespace-nowrap shrink-0 rounded-md px-2 text-[11px]" onClick={() => onNavigate?.(g.viewKey!)}>
               Open surface
             </Button>
           ) : (
-            <Button variant="outline" size="sm" tabIndex={-1} data-action="row" data-roman-plaque="true" className="vox-brass-plaque-btn h-7 whitespace-nowrap shrink-0 rounded-md px-2 text-[11px]" onClick={() => onOpenForm?.([g.name])}>
+            <Button variant="outline" size="sm" tabIndex={-1} data-action="primary" data-roman-plaque="true" className="vox-brass-plaque-btn h-7 whitespace-nowrap shrink-0 rounded-md px-2 text-[11px]" onClick={() => onOpenForm?.([g.name])}>
               Open form
             </Button>
           )}
@@ -225,7 +225,7 @@ export function ExplorerTree({
             variant="outline"
             size="sm"
             tabIndex={-1}
-            data-action="row"
+            data-action="primary"
             data-roman-plaque="true"
             aria-disabled={reason ? 'true' : undefined}
             aria-describedby={reasonId}

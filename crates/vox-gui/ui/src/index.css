@@ -1570,7 +1570,8 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
   box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.04) !important;
 }
 
-/* Plaque buttons: quiet by default. Only one `[data-action="primary"]` per region gets cast brass
+/* Plaque buttons: quiet by default. Only one `[data-emphasis="brass"]` per region gets cast brass
+   (not data-action="primary": e2e/capability-explorer asserts that on every Explorer row button)
    (docs/plans/vox-axis-ui-overhaul/02 §4 — no wall of equal-weight gold pills). */
 html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) button.vox-brass-plaque-btn:not([disabled]),
 html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) .vox-brass-plaque-btn {
@@ -1590,7 +1591,7 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
   border-color: #8C6214 !important;
   color: #1C140C !important;
 }
-html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) button.vox-brass-plaque-btn[data-action="primary"]:not([disabled]) {
+html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-contrast"]) button.vox-brass-plaque-btn[data-emphasis="brass"]:not([disabled]) {
   background-color: #DFC06C !important;
   background-image: linear-gradient(180deg, #F8ECC2 0%, #E5C773 48%, #BE942A 100%) !important;
   border: 1.5px solid #8C6214 !important;
@@ -1633,7 +1634,7 @@ html:not([data-theme="void"]):not([data-theme="slate"]):not([data-theme="high-co
   border-color: #C59B27 !important;
   color: #FAF6EE !important;
 }
-:is(html[data-theme="void"], html[data-theme="slate"]) button.vox-brass-plaque-btn[data-action="primary"]:not([disabled]) {
+:is(html[data-theme="void"], html[data-theme="slate"]) button.vox-brass-plaque-btn[data-emphasis="brass"]:not([disabled]) {
   background-color: #C59B27 !important;
   background-image: linear-gradient(180deg, #E0C478 0%, #C59B27 100%) !important;
   border: 1.5px solid #E2BE5B !important;
