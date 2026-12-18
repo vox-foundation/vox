@@ -1488,3 +1488,149 @@ main:has(.vox-home-hero) .sl-markdown-content table td {
 
 
 
+
+/* Homepage story blocks (problem cards, steps, headline stat) */
+.sl-markdown-content:has(.vox-home-hero) > h2 {
+  margin-top: clamp(2.75rem, 7vw, 4.5rem) !important;
+  padding-top: 1.5rem;
+  border-top: 1px solid color-mix(in srgb, var(--vox-border-brass) 30%, transparent);
+}
+
+.vox-final-cta {
+  text-align: center;
+  margin: 2rem 0 !important;
+}
+.vox-home-sublead {
+  max-width: 40rem;
+  margin: 0.5rem auto 0;
+  color: var(--sl-color-gray-2);
+  font-size: 1rem;
+}
+
+.vox-story-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.9rem;
+  margin: 1.2rem 0 1.6rem;
+}
+
+.vox-story-grid > * {
+  margin: 0 !important;
+}
+
+.vox-story-card {
+  padding: 1.1rem 1.1rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--vox-border-brass) 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sl-color-accent-low) 55%, transparent);
+}
+
+:root[data-theme='light'] .vox-story-card {
+  background: color-mix(in srgb, var(--sl-color-accent-low) 35%, #fff);
+  border-color: color-mix(in srgb, var(--vox-border-brass) 60%, transparent);
+}
+
+.vox-story-card svg {
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke: var(--sl-color-accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.vox-story-card h3 {
+  margin: 0.55rem 0 0.3rem !important;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+}
+
+.vox-story-card p {
+  margin: 0 !important;
+  font-size: 0.92rem;
+  color: var(--sl-color-gray-2);
+}
+
+.vox-steps {
+  counter-reset: vox-step;
+  list-style: none;
+  padding: 0 !important;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.9rem;
+  margin: 1.4rem 0 0.6rem;
+}
+
+.vox-steps li {
+  counter-increment: vox-step;
+  position: relative;
+  margin: 0 !important;
+  padding: 0.9rem 1rem 0.9rem 3.3rem;
+  border-left: 2px solid var(--vox-border-brass);
+}
+
+.vox-steps li::before {
+  content: counter(vox-step);
+  position: absolute;
+  left: 0.9rem;
+  top: 0.85rem;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  color: var(--sl-color-accent);
+}
+
+.vox-stat {
+  display: flex;
+  gap: 1.4rem;
+  align-items: center;
+  margin: 1.6rem 0;
+  padding: 1.1rem 1.3rem;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--vox-border-brass) 55%, transparent);
+  border-left: 3px solid var(--sl-color-accent);
+  background: color-mix(in srgb, var(--sl-color-accent-low) 40%, transparent);
+}
+
+.vox-stat > * {
+  margin: 0 !important;
+}
+
+.vox-stat-figures {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: var(--sl-color-gray-3);
+  white-space: nowrap;
+}
+
+.vox-stat-figures span {
+  font-size: 2rem;
+  color: var(--sl-color-accent);
+}
+
+@media (max-width: 640px) {
+  .vox-stat {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .vox-details-card table {
+    display: block;
+    overflow-x: auto;
+  }
+
+  .vox-story-card {
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    column-gap: 0.8rem;
+  }
+
+  .vox-story-card svg {
+    grid-row: span 2;
+  }
+
+  .vox-story-card h3 {
+    margin-top: 0 !important;
+  }
+}

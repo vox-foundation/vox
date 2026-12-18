@@ -10,6 +10,12 @@ export interface CodexPillar {
   numeral: 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI';
   classicalDomain: string;
   title: string;
+  /** Plain-language name a non-programmer can read. */
+  plainTitle: string;
+  /** One plain sentence: what this part does for you. */
+  plain: string;
+  /** Inner markup of a 24x24 stroke icon (currentColor), drawn for this domain. */
+  icon: string;
   maturity: CodexMaturity;
   accent: CodexAccent;
   /** Concise 2-line architectural thesis (inline backticks render as <code> elements). */
@@ -31,6 +37,10 @@ export interface CodexPillar {
 export const codexPillars: CodexPillar[] = [
   {
     id: 'fabrica',
+    plainTitle: 'The language and its safety checks',
+    plain:
+      "You describe your app once; Vox checks that every piece fits before anything runs, and points to the exact line when it doesn't.",
+    icon: '<path d="M12 2.5 4 5.5v6c0 4.6 3.3 8.6 8 10 4.7-1.4 8-5.4 8-10v-6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
     numeral: 'I',
     classicalDomain: 'FABRICA',
     title: 'Language, Capabilities & VUV v2',
@@ -54,6 +64,10 @@ export const codexPillars: CodexPillar[] = [
   },
   {
     id: 'concilium',
+    plainTitle: 'Work that survives restarts',
+    plain:
+      'Long jobs (a checkout, a nightly import, a team of AI agents) pick up where they left off after a crash, without doing anything twice.',
+    icon: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.3 7.2 10.8 16M15.7 7.2 13.2 16M8.5 6h7"/>',
     numeral: 'II',
     classicalDomain: 'CONCILIVM',
     title: 'Durable Workflows, Actors & Signed Swarms',
@@ -77,6 +91,10 @@ export const codexPillars: CodexPillar[] = [
   },
   {
     id: 'bibliotheca',
+    plainTitle: 'A memory for your project',
+    plain:
+      'Vox indexes your code and docs so people and assistants find the right answer, and untrusted web text never gets treated as fact.',
+    icon: '<path d="M3 5.5c3-1.3 6-1.3 9 0v14c-3-1.3-6-1.3-9 0z"/><path d="M21 5.5c-3-1.3-6-1.3-9 0v14c3-1.3 6-1.3 9 0z"/><circle cx="16.5" cy="10" r="1"/><circle cx="16.5" cy="14.5" r="1"/><path d="M16.5 11v2.5"/>',
     numeral: 'III',
     classicalDomain: 'BIBLIOTHECA',
     title: 'HippoRAG Knowledge Base, Code Graph & OpenWiki',
@@ -100,6 +118,10 @@ export const codexPillars: CodexPillar[] = [
   },
   {
     id: 'scientia',
+    plainTitle: 'Research you can check',
+    plain:
+      'Each claim in a report is linked to its source and checked. If anyone edits the text after it is approved, it must be approved again.',
+    icon: '<path d="M6 3h8l4 4v6"/><path d="M14 3v4h4M6 3v17h6"/><circle cx="16.5" cy="17" r="3"/><path d="m18.8 19.3 2.2 2.2"/>',
     numeral: 'IV',
     classicalDomain: 'SCIENTIA',
     title: 'Epistemic Research & 7-Stage Preprint Studio',
@@ -123,6 +145,10 @@ export const codexPillars: CodexPillar[] = [
   },
   {
     id: 'mens',
+    plainTitle: 'An AI model trained on Vox',
+    plain:
+      'Vox trains its own small coding model on your machine, and will not release a new version that got worse at something it already did well.',
+    icon: '<path d="M12 4.5C9 2.5 4.5 4 4.5 8c-1.8 1-2 4 0 5-.5 3 2.5 5.5 5 4.5L12 19.5"/><path d="M12 4.5c3-2 7.5-.5 7.5 3.5 1.8 1 2 4 0 5 .5 3-2.5 5.5-5 4.5L12 19.5z"/><path d="M12 4.5v15M8 9h2M14 13h2"/>',
     numeral: 'V',
     classicalDomain: 'MENS',
     title: 'Pure-Rust Candle QLoRA & Apple Silicon oMLX',
@@ -146,6 +172,10 @@ export const codexPillars: CodexPillar[] = [
   },
   {
     id: 'scriptorium-clavis',
+    plainTitle: 'Data, command line and passwords',
+    plain:
+      'Work with spreadsheets and data files, use your usual command line, and keep passwords and keys locked in one vault instead of scattered.',
+    icon: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l2.5 2.5M14.5 8.5 16.5 10.5"/>',
     numeral: 'VI',
     classicalDomain: 'SCRIPTORIVM & CLAVIS',
     title: 'Data Stdlib, 5-Shell PTY, Clavis Vault & Crypto',
