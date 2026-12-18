@@ -9,6 +9,8 @@ pub(crate) struct HttpCallMetadata {
     /// Tokens written to populate the provider's prompt cache (creation premium).
     /// Anthropic-native only; `None` for other providers.
     pub cache_creation_input_tokens: Option<u32>,
+    /// Web sources the provider reports behind the answer (research-stage requests).
+    pub citations: Vec<super::types::ProviderCitation>,
 }
 
 /// Base URL for Ollama (`OLLAMA_HOST` or Mens local default).
