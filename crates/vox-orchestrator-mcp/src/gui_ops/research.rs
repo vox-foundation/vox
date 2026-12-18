@@ -202,7 +202,7 @@ pub fn build_epistemic_dag(query_text: &str, artifact_json: &str) -> Option<Epis
         } else {
             query_text.trim().to_string()
         },
-        wave: 0,
+        wave: Some(0),
         verdict: None,
         confidence: if meta.confidence > 0.0 {
             Some(meta.confidence)
@@ -221,16 +221,14 @@ pub fn build_epistemic_dag(query_text: &str, artifact_json: &str) -> Option<Epis
         vec![query_text.trim().to_string()]
     };
 
-    let wave_total = meta.wave_count.unwrap_or(1).max(1);
     let mut subquery_ids = Vec::with_capacity(subqueries.len());
     for (idx, sq) in subqueries.iter().enumerate() {
         let sq_id = format!("subquery-{idx}");
-        let wave = ((idx as u8) % wave_total) + 1;
         nodes.push(EpistemicDagNodeDto {
             id: sq_id.clone(),
             kind: "subquery".to_string(),
             label: sq.clone(),
-            wave,
+            wave: None,
             verdict: None,
             confidence: None,
             url: None,
@@ -256,12 +254,11 @@ pub fn build_epistemic_dag(query_text: &str, artifact_json: &str) -> Option<Epis
             .get(c_idx % subquery_ids.len().max(1))
             .cloned()
             .unwrap_or_else(|| root_id.clone());
-        let wave = ((c_idx as u8) % wave_total) + 1;
         nodes.push(EpistemicDagNodeDto {
             id: src_node_id.clone(),
             kind: "source_domain".to_string(),
             label,
-            wave,
+            wave: None,
             verdict: None,
             confidence: if cit.confidence > 0.0 {
                 Some(cit.confidence)
@@ -283,15 +280,14 @@ pub fn build_epistemic_dag(query_text: &str, artifact_json: &str) -> Option<Epis
         });
     }
 
-    for (v_idx, cv) in meta.claim_verdicts.iter().enumerate() {
+    for cv in &meta.claim_verdicts {
         let claim_node_id = format!("claim-{}", cv.claim.claim_id);
         let verdict = capitalize_verdict(&cv.verdict);
-        let wave = ((v_idx as u8) % wave_total) + 1;
         nodes.push(EpistemicDagNodeDto {
             id: claim_node_id.clone(),
             kind: "claim".to_string(),
             label: cv.claim.text.clone(),
-            wave,
+            wave: None,
             verdict: Some(verdict.clone()),
             confidence: Some(cv.confidence),
             url: None,
@@ -309,7 +305,7 @@ pub fn build_epistemic_dag(query_text: &str, artifact_json: &str) -> Option<Epis
                     id: probe_id.clone(),
                     kind: "sandbox_probe".to_string(),
                     label: "Compiler Sandbox Probe".to_string(),
-                    wave,
+                    wave: None,
                     verdict: Some(verdict.clone()),
                     confidence: Some(cv.confidence),
                     url: None,
@@ -1871,6 +1867,41 @@ mod tests {
         assert!(dag.edges.iter().any(|e| e.kind == "grounds_claim"));
         assert!(dag.edges.iter().any(|e| e.kind == "contradicts"));
         assert!(dag.edges.iter().any(|e| e.kind == "verifies_compile"));
+    }
+
+    #[test]
+    fn epistemic_dag_does_not_invent_waves_for_nodes() {
+        // The artifact carries only an aggregate `wave_count`, no per-node wave. Nodes must not
+        // be spread across waves with a modulo; only the query root carries a wave (Some(0)).
+        let artifact = r##"{
+            "plan": { "subqueries": ["a", "b", "c"] },
+            "result": {
+                "citations": [
+                    { "source_id": 1, "url": "https://x.org/1" },
+                    { "source_id": 2, "url": "https://x.org/2" },
+                    { "source_id": 3, "url": "https://x.org/3" }
+                ],
+                "research_metadata": {
+                    "wave_count": 3,
+                    "claim_verdicts": [
+                        { "claim": { "text": "c1", "claim_id": 1 }, "verdict": "supported", "confidence": 0.9 },
+                        { "claim": { "text": "c2", "claim_id": 2 }, "verdict": "supported", "confidence": 0.9 }
+                    ]
+                }
+            }
+        }"##;
+        let dag = build_epistemic_dag("q", artifact).expect("dag");
+        assert!(dag.nodes.len() > 6);
+        assert!(
+            dag.nodes
+                .iter()
+                .all(|n| n.wave.is_none() == (n.kind != "query")),
+            "invented waves: {:?}",
+            dag.nodes
+                .iter()
+                .map(|n| (&n.id, n.wave))
+                .collect::<Vec<_>>()
+        );
     }
 
     #[tokio::test]

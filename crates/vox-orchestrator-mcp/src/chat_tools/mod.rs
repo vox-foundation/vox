@@ -60,7 +60,14 @@ pub(crate) fn ts_to_date_str(secs: u64) -> String {
 /// The taxonomy uses underscored family names; the registry key may use hyphens
 /// or provider-specific suffixes.  This is a best-effort prefix match; unknown
 /// models map to "unknown" so they are dropped by the server-side allowlist.
+///
+/// Matching is by family word only (case-insensitive, never a version number), so a new
+/// release of a known family lands in the same bucket. The returned strings are the
+/// frozen `canonical_model_id` enum in `contracts/telemetry/collection-taxonomy.v1.json`
+/// (the server-side allowlist); renaming them there is a schema change, not done here.
 fn telemetry_model_bucket(key: &str) -> &'static str {
+    let key = key.to_ascii_lowercase();
+    let key = key.as_str();
     if key.contains("fable") {
         "claude_fable_5"
     } else if key.contains("opus") {
@@ -111,6 +118,29 @@ fn filter_excluded_skills(
         .into_iter()
         .filter(|m| !excluded.iter().any(|e| e == &m.id || e == &m.name))
         .collect()
+}
+
+#[cfg(test)]
+mod telemetry_bucket_tests {
+    use super::telemetry_model_bucket;
+
+    #[test]
+    fn buckets_by_family_not_version_or_case() {
+        for (key, want) in [
+            ("claude-opus-4-1", "claude_opus_4"),
+            ("Claude-Opus-9", "claude_opus_4"),
+            ("anthropic/claude-sonnet-7", "claude_sonnet_4"),
+            ("claude-haiku-3-5", "claude_haiku_4"),
+            ("google/gemini-3.5-flash-lite", "gemini_flash_2"),
+            ("GEMINI-9-FLASH", "gemini_flash_2"),
+            ("gemini-4-pro", "gemini_pro_2"),
+            ("openai/gpt-6-mini", "gpt4o_mini"),
+            ("deepseek-r2", "deepseek_v3"),
+            ("something-else", "unknown"),
+        ] {
+            assert_eq!(telemetry_model_bucket(key), want, "{key}");
+        }
+    }
 }
 
 #[cfg(test)]

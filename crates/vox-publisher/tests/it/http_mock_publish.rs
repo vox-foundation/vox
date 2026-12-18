@@ -37,8 +37,15 @@ async fn twitter_and_opencollective_queue_handoff_to_vox_ops_syndication() {
     });
 
     let out = publisher.publish_all(&item).await.expect("publish");
-    assert_eq!(out.twitter_id(), Some("queued:vox-ops-syndication"));
-    assert_eq!(out.oc_id(), Some("queued:vox-ops-syndication"));
+    assert!(
+        matches!(&out.twitter, ChannelOutcome::HandedOff { handoff_id } if handoff_id == "queued:vox-ops-syndication")
+    );
+    assert!(matches!(
+        &out.open_collective,
+        ChannelOutcome::HandedOff { .. }
+    ));
+    // A handoff is not a live publish: callers must not mark the item published.
+    assert!(!out.all_enabled_channels_succeeded(&item));
 
     let handoff = build_syndication_handoff_payload(&item, None).expect("build handoff");
     assert_eq!(handoff.item_id, "mock-item");
@@ -80,7 +87,7 @@ async fn partial_channel_failure_is_reported_without_short_circuiting() {
         ..Default::default()
     });
     let out = publisher.publish_all(&item).await.expect("publish");
-    assert_eq!(out.twitter_id(), Some("queued:vox-ops-syndication"));
+    assert!(matches!(out.twitter, ChannelOutcome::HandedOff { .. }));
     assert!(matches!(out.open_collective, ChannelOutcome::Failed { .. }));
     assert!(out.has_failures());
 }
