@@ -21,9 +21,9 @@ The Vox Axis Desktop Workbench (`vox-gui`, published at `vox-foundation/vox-axis
 <!-- /kb:summary -->
 
 <div class="vox-media-frame">
-  <img src="/assets/axis/axis_hero_tour.webp" alt="Animated WebP tour of Vox Axis: VRBS ROMA Codebase Simulator, Imperium Blast-Radius Inspector, Multi-Dock Chat, AQVAEDUCTUS Verification Cascade, Deep Research & Socrates NLI, Non-Modal Multi-Format Doc Studio, and Classical Roman Polychrome Themes" width="960" height="600" loading="lazy" decoding="async" />
+  <img src="/assets/axis/hd/chat-multidock-light-2560.webp" alt="Vox Axis workbench in the light theme: the Loquela chat session on the left with a CV Flywheel receipt and the Run box, the VRBS ROMA city map top right, and the Harness execution pipeline cascade with its three model tiers below it" width="1280" height="800" loading="lazy" decoding="async" />
   <div class="vox-media-caption">
-    <strong>Vox Axis Flagship Workbench Tour (<a href="https://github.com/vox-foundation/vox-axis"><code>vox-foundation/vox-axis</code></a>)</strong>: <em>Five paced stops across: [1] <code>VRBS ROMA</code> &amp; <code>Imperium</code> blast-radius inspection, [2] Multi-Dock <code>Loquela</code> chat + <code>AQVAEDUCTUS</code>, [3] 7 <code>.vox</code>-compiled VUV v2 decks, [4] the non-modal Doc Dock beside 3-layer HippoRAG memory, and [5] the 4 enforced WCAG themes.</em>
+    <strong>Vox Axis Workbench (<a href="https://github.com/vox-foundation/vox-axis"><code>vox-foundation/vox-axis</code></a>)</strong>: <em>One window, several docks: <code>Loquela</code> chat with signed turn receipts, the <code>VRBS ROMA</code> codebase map, and the <code>AQVAEDUCTUS</code> execution cascade side by side. Sections below walk through each surface.</em>
   </div>
 </div>
 
