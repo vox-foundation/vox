@@ -40,6 +40,12 @@ a -> b
 ```
 
 
+## Features
+
+| Feature | Default / Enables |
+|---|---|
+| `png` | dep:resvg |
+
 ## Public API Surface
 
 ### Modules
@@ -53,6 +59,7 @@ a -> b
 | `ir` | Resolved serialisable diagram IR. |
 | `limits` | Named input caps. |
 | `mermaid` | Mermaid export (verified against a pinned real Mermaid parser) and strict, fail-closed Mermaid import. |
+| `png` | PNG rasterisation of the SVG output (feature `png`). |
 | `sequence_ir` | Sequence diagram IR types, the payload of `Ir::Sequence`. |
 | `span` | Byte spans and line/col locations. |
 | `svg` | Deterministic, injection-safe, themeable SVG rendering of graph and sequence diagrams (graph layout through the dagre adapter). |
@@ -125,6 +132,7 @@ graph {
 | `struct` | `mermaid::ImportOpts` | `pub struct ImportOpts` | [`crates/vox-diagram/src/mermaid/mod.rs#L33-L36`](../../../crates/vox-diagram/src/mermaid/mod.rs#L33-L36) | Options for [`import`]. |
 | `struct` | `mermaid::Unsupported` | `pub struct Unsupported` | [`crates/vox-diagram/src/mermaid/mod.rs#L40-L45`](../../../crates/vox-diagram/src/mermaid/mod.rs#L40-L45) | A construct the importer did not accept (or dropped), with its block-relative line. |
 | `struct` | `mermaid::ImportReport` | `pub struct ImportReport` | [`crates/vox-diagram/src/mermaid/mod.rs#L50-L63`](../../../crates/vox-diagram/src/mermaid/mod.rs#L50-L63) | Result of [`import`]. Invariant, for every diagram kind: `source.is_some()` exactly when `unsupported` is empty (the import failed closed otherwise, and `sequence` is `None` too). |
+| `fn` | `png::render_png` | `pub fn render_png(svg: &str, scale: f32) -> Result<Vec<u8>, String>` | [`crates/vox-diagram/src/png.rs#L7-L33`](../../../crates/vox-diagram/src/png.rs#L7-L33) | Rasterise `svg` at `scale` (1.0 = SVG user units as pixels) to PNG bytes. |
 | `struct` | `sequence_ir::SequenceIr` | `pub struct SequenceIr` | [`crates/vox-diagram/src/sequence_ir.rs#L9-L14`](../../../crates/vox-diagram/src/sequence_ir.rs#L9-L14) | A sequence diagram: declared actors and the ordered events between them. |
 | `struct` | `sequence_ir::Actor` | `pub struct Actor` | [`crates/vox-diagram/src/sequence_ir.rs#L18-L25`](../../../crates/vox-diagram/src/sequence_ir.rs#L18-L25) | A participant lane. |
 | `enum` | `sequence_ir::SeqEvent` | `pub enum SeqEvent` | [`crates/vox-diagram/src/sequence_ir.rs#L30-L53`](../../../crates/vox-diagram/src/sequence_ir.rs#L30-L53) | One event on the timeline. |
@@ -132,5 +140,4 @@ graph {
 | `struct` | `span::Location` | `pub struct Location` | [`crates/vox-diagram/src/span.rs#L16-L29`](../../../crates/vox-diagram/src/span.rs#L16-L29) | A [`Span`] plus 1-based line/col (col counted in Unicode scalar values). |
 | `struct` | `svg::SvgOpts` | `pub struct SvgOpts` | [`crates/vox-diagram/src/svg/mod.rs#L19-L25`](../../../crates/vox-diagram/src/svg/mod.rs#L19-L25) | Options for [`render`]. |
 | `enum` | `svg::RenderError` | `pub enum RenderError` | [`crates/vox-diagram/src/svg/mod.rs#L38-L55`](../../../crates/vox-diagram/src/svg/mod.rs#L38-L55) | Why a diagram could not be rendered. |
-| `fn` | `svg::render` | `pub fn render(ir: &Ir, opts: &SvgOpts) -> Result<String, RenderError>` | [`crates/vox-diagram/src/svg/mod.rs#L107-L109`](../../../crates/vox-diagram/src/svg/mod.rs#L107-L109) | Render `ir` to an SVG document.  Synchronous, with no timeout: graph layout is super-quadratic in the number of ranks an edge spans, and a structured diagram at the render caps can take several seconds. Call it off the request path. A sequence diagram has no layout engine: it renders in time linear in actors times events. |
 
