@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
- * Phase 641 (`CAPTURE-03`) — Deterministic Sharp WebP Encoder & BLAKE3 Manifest Generator.
+ * Deterministic Sharp WebP encoder and manifest stamper (phases 641 and 646).
  *
- * Consumes `2880x1800` master PNGs emitted by `crates/vox-gui/ui/e2e/review/frontpage-tour-capture.spec.ts`
- * and produces:
- *   - 72 HD WebP files (`18` slugs × `{light, dark}` × `{1280, 2560}`) in `docs/src/assets/axis/hd/`
- *   - 19 refreshed tutorial/how-to WebP screenshots in `docs/src/assets/axis/` (`0` Nov 10/19 captures remaining)
- *   - 5-stop animated `axis_hero_tour.webp` (`1280x800`, `6800ms/stop`, `<= 450 KiB`) in both
- *     `docs/src/assets/axis/axis_hero_tour.webp` and `crates/vox-gui/assets/tours/axis_hero_tour.webp`
- *   - Fresh `crates/vox-gui/assets/screens/gsd.png` (`1440x900`)
- *   - `docs-astro/src/data/tour-manifest.v1.json` (bit-for-bit compatible with `vox_cli_ci::gui_tour_parity`)
- *   - `docs-astro/src/data/cv-before-after.v1.json` (measured live Pass-1 -> Pass-2 `#view=harness-health` metrics)
+ * Consumes the `1440x900@2` (2880x1800) master PNGs emitted by
+ * `crates/vox-gui/ui/e2e/review/frontpage-tour-capture.spec.ts` and, for every `shots[]` entry of
+ * `docs-astro/src/data/tour-manifest.v1.json` (the one screenshot list), produces
+ * `docs/src/assets/axis/hd/<id>-<theme>-<width>.webp`. `animated_tours[]` builds the animated tour
+ * WebP into every path it lists; `crates/vox-gui/assets/screens/gsd.png` is refreshed too. Hashes and
+ * header-measured sizes come from `vox ci gui-tour-parity --write-fingerprint`.
+ *
+ *   node docs-astro/scripts/encode-axis-tour.mjs                 # every shot
+ *   node docs-astro/scripts/encode-axis-tour.mjs --only a,b      # just those shots (and tours using them)
  */
 
 import { spawnSync } from 'node:child_process';
@@ -54,64 +54,6 @@ function resolveVoxBinary() {
   }
   return 'vox';
 }
-
-// ---------------------------------------------------------------------------
-// Slide & Asset Matrix
-// ---------------------------------------------------------------------------
-
-const TOUR_SLIDES = [
-  'urbs-civilization',
-  'urbs-imperium-inspector',
-  'chat-multidock',
-  'harness',
-  'research',
-  'memory',
-  'doc-reader',
-  'publications',
-  'mens',
-  'gsd',
-];
-
-const EXTRA_SLIDES = [
-  'theme',
-  'models',
-  'harness-health',
-  'vox-search',
-  'discovery',
-  'scientia',
-];
-
-const CV_SLIDES = ['cv-flywheel-before', 'cv-flywheel-after'];
-
-const HERO_ANIMATED_STOPS = [
-  'urbs-civilization',
-  'chat-multidock',
-  'harness',
-  'research',
-  'gsd',
-];
-
-const TUTORIAL_WEBP_REFRESH_MAP = [
-  ['urbs-civilization.webp', 'urbs-civilization-light.png'],
-  ['urbs-imperium-inspector.webp', 'urbs-imperium-inspector-light.png'],
-  ['chat-multidock.webp', 'chat-multidock-light.png'],
-  ['harness.webp', 'harness-light.png'],
-  ['research-arcane.webp', 'research-light.png'],
-  ['research-slate.webp', 'research-dark.png'],
-  ['memory-arcane.webp', 'memory-light.png'],
-  ['memory-slate.webp', 'memory-dark.png'],
-  ['doc-reader-arcane.webp', 'doc-reader-light.png'],
-  ['doc-reader-slate.webp', 'doc-reader-dark.png'],
-  ['publications-arcane.webp', 'publications-light.png'],
-  ['theme-arcane.webp', 'theme-light.png'],
-  ['theme-slate.webp', 'theme-dark.png'],
-  ['theme-glacier.webp', 'theme-travertine.png'],
-  ['theme-high-contrast.webp', 'theme-high-contrast.png'],
-  ['vox-search-arcane.webp', 'vox-search-light.png'],
-  ['discovery-arcane.webp', 'discovery-light.png'],
-  ['scientia-arcane.webp', 'scientia-light.png'],
-  ['mens.webp', 'mens-light.png'],
-];
 
 const VUV_SELF_HOSTED_SURFACES = [
   'gsd',
@@ -196,83 +138,74 @@ export async function encodeShot(shot, capture, capturesDir, outDir = join(REPO_
   return records;
 }
 
-async function encodeAnimatedHeroTour(capturesDir, outWebpPaths) {
+/**
+ * Build one `animated_tours[]` entry: frames are `{stop}-{tour.theme}.png` masters resized (never
+ * enlarged) to `frame_width`, written byte-identically to every path. Returns the measured record.
+ */
+export async function encodeAnimatedTour(tour, capturesDir, outRoot = REPO_ROOT) {
   const sharp = getSharp();
-  const width = 1280;
-  const pageHeight = 800;
-  const delays = [6800, 6800, 6800, 6800, 6800];
-  const maxBytes = 450 * 1024; // <= 450 KiB target (hard gate <= 480 KiB)
-
-  const frameRgbas = [];
-  for (const stopSlug of HERO_ANIMATED_STOPS) {
-    const pngPath = join(capturesDir, `${stopSlug}-light.png`);
-    if (!existsSync(pngPath)) {
-      throw new Error(`Missing animated hero stop capture: ${pngPath}`);
-    }
+  const width = tour.frame_width;
+  const frames = [];
+  let pageHeight = 0;
+  for (const stop of tour.stops) {
+    const pngPath = join(capturesDir, `${stop}-${tour.theme}.png`);
+    if (!existsSync(pngPath)) throw new Error(`Missing animated tour stop capture: ${pngPath}`);
     const srcMeta = await sharp(pngPath).metadata();
     if (!srcMeta.width || srcMeta.width < width) {
       throw new Error(`refusing to upscale ${pngPath}: ${srcMeta.width}px wide, frame ${width}px`);
     }
-    const { data: raw, info } = await sharp(pngPath)
+    const { data, info } = await sharp(pngPath)
       .resize({ width, withoutEnlargement: true, kernel: 'lanczos3' })
       .ensureAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });
+    pageHeight ||= info.height;
     if (info.height !== pageHeight) {
-      throw new Error(`${pngPath}: frame resized to ${info.width}x${info.height}, expected ${width}x${pageHeight} (master aspect drift)`);
+      throw new Error(`${pngPath}: frame is ${info.width}x${info.height}, expected ${width}x${pageHeight} (master aspect drift)`);
     }
-    frameRgbas.push(raw);
+    frames.push(data);
   }
+  const stacked = Buffer.concat(frames);
+  const delay = tour.stops.map(() => tour.delay_ms);
 
-  const stackedRgba = Buffer.concat(frameRgbas);
-  const totalHeight = pageHeight * HERO_ANIMATED_STOPS.length;
-
-  let chosenBuf = null;
+  let chosen = null;
   let chosenQuality = 70;
   for (const q of [70, 64, 58, 52, 46, 40, 34]) {
-    const candidate = await sharp(stackedRgba, {
-      raw: {
-        width,
-        height: totalHeight,
-        channels: 4,
-        pageHeight,
-      },
+    chosen = await sharp(stacked, {
+      raw: { width, height: pageHeight * frames.length, channels: 4, pageHeight },
     })
-      .webp({
-        quality: q,
-        effort: 6,
-        smartSubsample: true,
-        loop: 0,
-        delay: delays,
-      })
+      .webp({ quality: q, effort: 6, smartSubsample: true, loop: 0, delay })
       .toBuffer();
-    chosenBuf = candidate;
     chosenQuality = q;
-    if (candidate.length <= maxBytes) {
-      break;
-    }
+    if (chosen.length <= tour.max_bytes) break;
   }
-
-  if (!chosenBuf || chosenBuf.length > maxBytes) {
-    throw new Error(
-      `Animated axis_hero_tour.webp exceeded 450 KiB budget (${chosenBuf?.length ?? 0} B at q=${chosenQuality})`,
-    );
+  if (chosen.length > tour.max_bytes) {
+    throw new Error(`animated tour exceeded ${tour.max_bytes} B budget (${chosen.length} B at q=${chosenQuality})`);
   }
-
-  for (const dst of outWebpPaths) {
+  for (const rel of tour.paths) {
+    const dst = join(outRoot, rel);
     mkdirSync(dirname(dst), { recursive: true });
-    writeFileSync(dst, chosenBuf);
+    writeFileSync(dst, chosen);
   }
-
-  const outMeta = await sharp(chosenBuf).metadata();
+  const outMeta = await sharp(chosen).metadata();
   return {
-    bytes: chosenBuf.length,
+    bytes: chosen.length,
     width: outMeta.width,
     height: outMeta.pageHeight ?? outMeta.height,
-    frames: HERO_ANIMATED_STOPS.length,
-    delay_ms: 6800,
+    frames: frames.length,
+    delay_ms: tour.delay_ms,
     quality: chosenQuality,
   };
+}
+
+/** Manifest `assets{}` records for the docs-side path of a built tour (the gate fills blake3). */
+function tourAssetRecords(tour, info) {
+  const { bytes, width, height, frames, delay_ms } = info;
+  return Object.fromEntries(
+    tour.paths
+      .filter((rel) => rel.startsWith('docs/src/assets/axis/'))
+      .map((rel) => [rel, { bytes, width, height, frames, delay_ms }]),
+  );
 }
 
 function readManifest() {
@@ -293,19 +226,33 @@ function stampFingerprint() {
   }
 }
 
-/** `--only hero[,other]`: re-encode just those shots, merge into the manifest, restamp. */
+/** `--only a[,b]`: re-encode just those shots (and tours using them), merge into the manifest, restamp. */
 async function encodeOnly(ids, capturesDir) {
   const manifest = readManifest();
-  const byId = new Map((manifest.shots ?? []).map((s) => [s.id, s]));
+  const byId = new Map(manifest.shots.map((s) => [s.id, s]));
   manifest.assets ??= {};
   for (const id of ids) {
     const shot = byId.get(id);
     if (!shot) throw new Error(`--only ${id}: no such shot in shots[] (have: ${[...byId.keys()]})`);
     Object.assign(manifest.assets, await encodeShot(shot, manifest.capture, capturesDir));
   }
+  for (const tour of manifest.animated_tours ?? []) {
+    if (tour.stops.some((stop) => ids.includes(stop))) {
+      Object.assign(manifest.assets, tourAssetRecords(tour, await encodeAnimatedTour(tour, capturesDir)));
+    }
+  }
+  copyCvMeasured(capturesDir, ids.includes('cv-flywheel-before') && ids.includes('harness-health'));
   writeFileSync(MANIFEST_PATH, `${JSON.stringify(manifest, null, 2)}\n`);
   stampFingerprint();
   console.log(`[encode-axis-tour] --only ${ids.join(',')}: encoded and restamped`);
+}
+
+/** The Pass-1 -> Pass-2 loupe JSON is only valid when the spec captured both frames in one run. */
+function copyCvMeasured(capturesDir, bothCaptured) {
+  const measured = join(capturesDir, 'cv-before-after-measured.json');
+  if (bothCaptured && existsSync(measured)) {
+    copyFileSync(measured, join(DOCS_ASTRO_ROOT, 'src', 'data', 'cv-before-after.v1.json'));
+  }
 }
 
 async function main() {
@@ -327,35 +274,11 @@ async function main() {
     return encodeOnly(ids, capturesDir);
   }
 
-  const axisDir = join(REPO_ROOT, 'docs', 'src', 'assets', 'axis');
-  const hdDir = join(axisDir, 'hd');
-  mkdirSync(hdDir, { recursive: true });
-
-  const allHdSlugs = [...TOUR_SLIDES, ...EXTRA_SLIDES, ...CV_SLIDES];
+  const existingManifest = readManifest();
   const assetsByRel = new Map();
 
-  // 1. Encode all 18 slugs × {light, dark} × {1280, 2560} = 72 HD WebP files
-  for (const slug of allHdSlugs) {
-    for (const theme of ['light', 'dark']) {
-      const srcPng = join(capturesDir, `${slug}-${theme}.png`);
-      if (!existsSync(srcPng)) {
-        throw new Error(`Missing required master PNG capture: ${srcPng}`);
-      }
-      // Each target is checked against the master's own width inside encodeWebpTarget
-      // (a 1x master can no longer be stretched to 2560).
-      for (const [w, q] of [
-        [1280, 80],
-        [2560, 82],
-      ]) {
-        const rel = `${HD_REL}/${slug}-${theme}-${w}.webp`;
-        assetsByRel.set(rel, await encodeWebpTarget(srcPng, join(REPO_ROOT, rel), w, q));
-      }
-    }
-  }
-
-  // 1b. Manifest-declared shots (`shots[]`, schema_version 2): the single-source path.
-  const existingManifest = readManifest();
-  for (const shot of existingManifest.shots ?? []) {
+  // 1. Every manifest shot x theme x output, cut from its 2880x1800 master.
+  for (const shot of existingManifest.shots) {
     for (const [rel, rec] of Object.entries(
       await encodeShot(shot, existingManifest.capture, capturesDir),
     )) {
@@ -363,18 +286,7 @@ async function main() {
     }
   }
 
-  // 2. Refresh all 19 tutorial/reference GUI screenshot WebP files in `docs/src/assets/axis/`
-  //    (strictly skipping Agent 4's architectural diagram WebPs!)
-  for (const [outName, srcPngName] of TUTORIAL_WEBP_REFRESH_MAP) {
-    const srcPng = join(capturesDir, srcPngName);
-    if (!existsSync(srcPng)) {
-      throw new Error(`Missing required source PNG ${srcPng} for tutorial WebP ${outName}`);
-    }
-    const relOut = `docs/src/assets/axis/${outName}`;
-    assetsByRel.set(relOut, await encodeWebpTarget(srcPng, join(REPO_ROOT, relOut), 1280, 80));
-  }
-
-  // 3. Refresh `crates/vox-gui/assets/screens/gsd.png` (`1440x900`)
+  // 2. Refresh `crates/vox-gui/assets/screens/gsd.png` (`1440x900`)
   const gsdSrcPng = join(capturesDir, 'gsd-light.png');
   const gsdScreenDst = join(REPO_ROOT, 'crates', 'vox-gui', 'assets', 'screens', 'gsd.png');
   mkdirSync(dirname(gsdScreenDst), { recursive: true });
@@ -387,22 +299,15 @@ async function main() {
     .png({ compressionLevel: 9 })
     .toFile(gsdScreenDst);
 
-  // 4. Encode 5-stop animated `axis_hero_tour.webp` to both docs/src/assets/axis and crates/vox-gui/assets/tours
-  const heroDocsRel = 'docs/src/assets/axis/axis_hero_tour.webp';
-  const heroGuiDst = join(REPO_ROOT, 'crates', 'vox-gui', 'assets', 'tours', 'axis_hero_tour.webp');
-  const heroInfo = await encodeAnimatedHeroTour(capturesDir, [
-    join(REPO_ROOT, heroDocsRel),
-    heroGuiDst,
-  ]);
-  assetsByRel.set(heroDocsRel, {
-    bytes: heroInfo.bytes,
-    width: heroInfo.width,
-    height: heroInfo.height,
-    frames: heroInfo.frames,
-    delay_ms: heroInfo.delay_ms,
-  });
+  // 3. Animated tours from `animated_tours[]`.
+  const tourInfos = [];
+  for (const tour of existingManifest.animated_tours ?? []) {
+    const info = await encodeAnimatedTour(tour, capturesDir);
+    tourInfos.push(info);
+    for (const [rel, rec] of Object.entries(tourAssetRecords(tour, info))) assetsByRel.set(rel, rec);
+  }
 
-  // 5. Read measured CV report & Pass-1/Pass-2 repair JSON from Playwright run
+  // 4. Read measured CV report & Pass-1/Pass-2 repair JSON from Playwright run
   const cvReportPath = join(capturesDir, 'cv-report.json');
   const cvMeasuredPath = join(capturesDir, 'cv-before-after-measured.json');
   if (!existsSync(cvReportPath)) {
@@ -430,7 +335,7 @@ async function main() {
     );
   }
 
-  // 6. Write structural manifest, then delegate BLAKE3 Merkle & asset hashing to `vox-crypto`
+  // 5. Write structural manifest, then delegate BLAKE3 Merkle & asset hashing to `vox-crypto`
   //    via `vox ci gui-tour-parity --write-fingerprint` (AGENTS.md §Cryptography Policy).
   const capturedAt = cvMeasured.captured_at ?? new Date().toISOString();
 
@@ -442,19 +347,13 @@ async function main() {
     sortedAssets[k] = assetsByRel.get(k);
   }
 
-  const surfaceRegistryYamlPath = join(REPO_ROOT, 'contracts', 'gui', 'surface-registry.v1.yaml');
-  let surfaceRegistryTotal = 33;
-  if (existsSync(surfaceRegistryYamlPath)) {
-    const rawRegistry = readFileSync(surfaceRegistryYamlPath, 'utf8');
-    const idMatches = rawRegistry.match(/^\s*-\s+id:\s+\S+/gm);
-    if (idMatches && idMatches.length >= 30) {
-      surfaceRegistryTotal = idMatches.length;
-    }
-  }
+  const registryTs = join(REPO_ROOT, 'crates', 'vox-gui', 'ui', 'src', 'generated', 'surfaceRegistry.generated.ts');
+  const surfaceRegistryTotal = (readFileSync(registryTs, 'utf8').match(/viewKey:\s*'[^']+'/g) ?? []).length;
 
   // Read-merge-write: authored keys (`schema_version`, `capture`, `shots`) survive.
+  const { tour_slides: _legacyTour, extra_slides: _legacyExtra, ...authored } = existingManifest;
   const tourManifest = {
-    ...existingManifest,
+    ...authored,
     generated_by: 'docs-astro/scripts/encode-axis-tour.mjs',
     captured_at: capturedAt,
     surface_registry_total: surfaceRegistryTotal,
@@ -468,8 +367,6 @@ async function main() {
       total_axe_violations: totalAxe,
       total_outer_overflow_px: totalOverflow,
     },
-    tour_slides: TOUR_SLIDES,
-    extra_slides: EXTRA_SLIDES,
     assets: sortedAssets,
   };
 
@@ -482,9 +379,10 @@ async function main() {
 
   stampFingerprint();
 
+  const shotFiles = existingManifest.shots.reduce((n, sh) => n + sh.themes.length * sh.outputs.length, 0);
   console.log(
     [
-      `[encode-axis-tour] Encoded 72 HD WebPs + 19 tutorial WebPs + 5-stop axis_hero_tour.webp (${(heroInfo.bytes / 1024).toFixed(1)} KiB @ q=${heroInfo.quality})`,
+      `[encode-axis-tour] Encoded ${shotFiles} HD WebPs + ${tourInfos.length} animated tour(s) (${tourInfos.map((i) => `${(i.bytes / 1024).toFixed(1)} KiB @ q=${i.quality}`).join(', ')})`,
       `[encode-axis-tour] CV summary: ${records.length}/${records.length} passing, mean=${meanScore}, min=${minScore}, axe=${totalAxe}, overflow=${totalOverflow}`,
       `[encode-axis-tour] Pass-1 -> Pass-2 (#view=harness-health): score ${cvMeasured.before.score} -> ${cvMeasured.after.score}, waste ${cvMeasured.before.whitespace_waste} -> ${cvMeasured.after.whitespace_waste}, digest=${cvMeasured.stage1_digest_tokens}/${cvMeasured.stage1_token_budget} tokens`,
     ].join('\n'),

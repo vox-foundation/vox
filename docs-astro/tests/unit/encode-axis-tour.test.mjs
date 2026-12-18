@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { encodeShot, encodeWebpTarget } from '../../scripts/encode-axis-tour.mjs';
+import { encodeAnimatedTour, encodeShot, encodeWebpTarget } from '../../scripts/encode-axis-tour.mjs';
 
 const sharp = createRequire(fileURLToPath(new URL('../../package.json', import.meta.url)))('sharp');
 const dir = mkdtempSync(join(tmpdir(), 'encode-axis-'));
@@ -70,4 +70,26 @@ test('encodeShot scales the CSS-px crop by dpr and returns measured records', as
       ['wide-light-1504.webp', 1504, 500],
     ],
   );
+});
+
+test('encodeAnimatedTour writes identical bytes to every path and refuses a narrow stop', async () => {
+  await png('s1-light.png', 2880, 1800);
+  await png('s2-light.png', 2880, 1800);
+  const tour = {
+    paths: ['docs/src/assets/axis/t.webp', 'crates/vox-gui/assets/tours/t.webp'],
+    stops: ['s1', 's2'],
+    theme: 'light',
+    frame_width: 1280,
+    delay_ms: 100,
+    max_bytes: 400000,
+  };
+  const info = await encodeAnimatedTour(tour, dir, dir);
+  assert.equal(info.frames, 2);
+  assert.equal(info.width, 1280);
+  const [a, b] = tour.paths.map((p) => readFileSync(join(dir, p)));
+  assert.ok(a.length > 0 && a.equals(b));
+
+  await png('low-light.png', 1000, 625);
+  await assert.rejects(encodeAnimatedTour({ ...tour, stops: ['low'] }, dir, dir), /refusing to upscale/);
+  await assert.rejects(encodeAnimatedTour({ ...tour, max_bytes: 10 }, dir, dir), /exceeded 10 B budget/);
 });

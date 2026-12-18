@@ -16,9 +16,6 @@ use walkdir::WalkDir;
 
 use crate::image_dims::image_dimensions;
 
-/// Maximum byte budget for `docs/src/assets/axis/axis_hero_tour.webp` (`480 KiB`).
-pub const MAX_AXIS_HERO_TOUR_BYTES: u64 = 491_520;
-
 /// Maximum Stage-1 compact JSON repair digest token budget (`TOK-04`).
 pub const MAX_STAGE1_DIGEST_TOKENS: u64 = 250;
 
@@ -43,7 +40,8 @@ const SKIPPED_NAMES: &[&str] = &["node_modules", "dist", ".DS_Store"];
 const TOUR_MANIFEST_REL: &str = "docs-astro/src/data/tour-manifest.v1.json";
 const CV_BEFORE_AFTER_REL: &str = "docs-astro/src/data/cv-before-after.v1.json";
 const CAROUSELS_TS_REL: &str = "docs-astro/src/data/carousels.ts";
-const HERO_TOUR_WEBP_REL: &str = "docs/src/assets/axis/axis_hero_tour.webp";
+const SURFACE_REGISTRY_TS_REL: &str =
+    "crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts";
 const HD_DIR_REL: &str = "docs/src/assets/axis/hd";
 
 /// One deterministic entry in the GUI source Merkle manifest.
@@ -184,41 +182,17 @@ fn is_valid_slide_slug(s: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-fn parse_string_list(val: Option<&Value>, field_name: &str, required: bool) -> Result<Vec<String>> {
-    let Some(v) = val else {
-        if required {
-            bail!("missing required array `{field_name}` in {TOUR_MANIFEST_REL}");
-        }
-        return Ok(Vec::new());
-    };
-    let arr = v
-        .as_array()
-        .ok_or_else(|| anyhow!("`{field_name}` in {TOUR_MANIFEST_REL} must be a JSON array"))?;
-    if required && arr.is_empty() {
-        bail!("`{field_name}` in {TOUR_MANIFEST_REL} must not be empty");
-    }
-    let mut out = Vec::with_capacity(arr.len());
-    for (idx, item) in arr.iter().enumerate() {
-        let s = item
-            .as_str()
-            .map(str::trim)
-            .filter(|s| is_valid_slide_slug(s))
-            .ok_or_else(|| {
-                anyhow!("`{field_name}[{idx}]` in {TOUR_MANIFEST_REL} must match `^[a-z0-9-]+$`")
-            })?;
-        out.push(s.to_string());
-    }
-    Ok(out)
-}
-
 const SHOT_THEMES: &[&str] = &["light", "dark", "travertine", "high-contrast"];
 
 /// One authored `shots[]` entry of `tour-manifest.v1.json` (schema_version 2).
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Shot {
     id: String,
+    view: String,
+    state: String,
     themes: Vec<String>,
     outputs: Vec<u32>,
+    crop: Option<(u64, u64, u64, u64)>,
 }
 
 impl Shot {
@@ -242,12 +216,13 @@ fn u64_field(v: &Value, key: &str) -> Option<u64> {
 
 /// Parse and validate the optional `capture` + `shots[]` sections.
 fn parse_shots(obj: &Map<String, Value>) -> Result<Vec<Shot>> {
-    let Some(shots_val) = obj.get("shots") else {
-        return Ok(Vec::new());
-    };
-    let arr = shots_val
-        .as_array()
-        .ok_or_else(|| anyhow!("`shots` in {TOUR_MANIFEST_REL} must be a JSON array"))?;
+    let arr = obj
+        .get("shots")
+        .and_then(Value::as_array)
+        .filter(|a| !a.is_empty())
+        .ok_or_else(|| {
+            anyhow!("missing required non-empty array `shots` in {TOUR_MANIFEST_REL}")
+        })?;
     let vp = obj
         .get("capture")
         .and_then(|c| c.get("viewport"))
@@ -267,6 +242,14 @@ fn parse_shots(obj: &Map<String, Value>) -> Result<Vec<Shot>> {
             .filter(|s| is_valid_slide_slug(s))
             .ok_or_else(|| anyhow!("`shots[{idx}].id` must match `^[a-z0-9-]+$`"))?
             .to_string();
+        let text = |k: &str| {
+            item.get(k)
+                .and_then(Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+                .map(str::to_string)
+                .ok_or_else(|| anyhow!("`shots[{idx}].{k}` must be a non-empty string"))
+        };
+        let (view, state) = (text("view")?, text("state")?);
         let themes: Vec<String> = item
             .get("themes")
             .and_then(Value::as_array)
@@ -297,11 +280,15 @@ fn parse_shots(obj: &Map<String, Value>) -> Result<Vec<Shot>> {
                     })
             })
             .collect::<Result<_>>()?;
+        let mut crop_box = None;
         if let Some(crop) = item.get("crop").filter(|c| !c.is_null()) {
             let f = |k| u64_field(crop, k);
             match (f("x"), f("y"), f("width"), f("height")) {
                 (Some(x), Some(y), Some(w), Some(h))
-                    if w > 0 && h > 0 && x + w <= vw && y + h <= vh => {}
+                    if w > 0 && h > 0 && x + w <= vw && y + h <= vh =>
+                {
+                    crop_box = Some((x, y, w, h));
+                }
                 _ => {
                     bail!("`shots[{idx}].crop` must be positive and inside the {vw}x{vh} viewport")
                 }
@@ -309,60 +296,71 @@ fn parse_shots(obj: &Map<String, Value>) -> Result<Vec<Shot>> {
         }
         shots.push(Shot {
             id,
+            view,
+            state,
             themes,
             outputs,
+            crop: crop_box,
         });
     }
     Ok(shots)
 }
 
-const TUTORIAL_WEBP_REL_PATHS: &[&str] = &[
-    "docs/src/assets/axis/urbs-civilization.webp",
-    "docs/src/assets/axis/urbs-imperium-inspector.webp",
-    "docs/src/assets/axis/chat-multidock.webp",
-    "docs/src/assets/axis/harness.webp",
-    "docs/src/assets/axis/research-arcane.webp",
-    "docs/src/assets/axis/research-slate.webp",
-    "docs/src/assets/axis/memory-arcane.webp",
-    "docs/src/assets/axis/memory-slate.webp",
-    "docs/src/assets/axis/doc-reader-arcane.webp",
-    "docs/src/assets/axis/doc-reader-slate.webp",
-    "docs/src/assets/axis/publications-arcane.webp",
-    "docs/src/assets/axis/theme-arcane.webp",
-    "docs/src/assets/axis/theme-slate.webp",
-    "docs/src/assets/axis/theme-glacier.webp",
-    "docs/src/assets/axis/theme-high-contrast.webp",
-    "docs/src/assets/axis/vox-search-arcane.webp",
-    "docs/src/assets/axis/discovery-arcane.webp",
-    "docs/src/assets/axis/scientia-arcane.webp",
-    "docs/src/assets/axis/mens.webp",
-];
+/// Every non-null `viewKey: '<key>'` of the generated SURFACE_REGISTRY.
+pub fn registry_view_keys(root: &Path) -> Result<BTreeSet<String>> {
+    let path = root.join(SURFACE_REGISTRY_TS_REL);
+    let ts = fs::read_to_string(&path).with_context(|| format!("read {}", path.display()))?;
+    let re = Regex::new(r"viewKey:\s*'([^']+)'").expect("valid viewKey regex");
+    Ok(re.captures_iter(&ts).map(|c| c[1].to_string()).collect())
+}
 
-fn expected_hd_asset_rel_paths(tour_slides: &[String], extra_slides: &[String]) -> Vec<String> {
-    let mut slugs = Vec::new();
-    let mut seen = BTreeSet::new();
-    for slug in tour_slides
-        .iter()
-        .chain(extra_slides.iter())
-        .map(String::as_str)
-        .chain(["cv-flywheel-before", "cv-flywheel-after"])
-    {
-        if seen.insert(slug.to_string()) {
-            slugs.push(slug.to_string());
+/// Each shot's `view` is a registered viewKey and no two shots capture the same
+/// (view, state, theme, crop).
+fn validate_shots(root: &Path, shots: &[Shot], violations: &mut Vec<String>) -> Result<()> {
+    let views = registry_view_keys(root)?;
+    let mut seen: BTreeMap<(&str, &str, &str, Option<(u64, u64, u64, u64)>), &str> =
+        BTreeMap::new();
+    for shot in shots {
+        if !views.contains(&shot.view) {
+            violations.push(format!(
+                "shot `{}` view `{}` is not a viewKey in {SURFACE_REGISTRY_TS_REL}",
+                shot.id, shot.view
+            ));
         }
-    }
-
-    let mut paths = Vec::with_capacity(slugs.len() * 4);
-    for slug in slugs {
-        for theme in ["light", "dark"] {
-            for width in [1280u32, 2560u32] {
-                paths.push(format!(
-                    "docs/src/assets/axis/hd/{slug}-{theme}-{width}.webp"
+        for theme in &shot.themes {
+            let key = (
+                shot.view.as_str(),
+                shot.state.as_str(),
+                theme.as_str(),
+                shot.crop,
+            );
+            if let Some(first) = seen.insert(key, &shot.id) {
+                violations.push(format!(
+                    "shots `{first}` and `{}` capture the same view/state/theme/crop ({} / {} / {theme})",
+                    shot.id, shot.view, shot.state
                 ));
             }
         }
     }
-    paths
+    Ok(())
+}
+
+/// One `animated_tours[]` entry: byte-identical mirrors cut from shot masters.
+#[derive(serde::Deserialize)]
+struct AnimatedTour {
+    paths: Vec<String>,
+    stops: Vec<String>,
+    theme: String,
+    max_bytes: u64,
+}
+
+fn parse_animated_tours(obj: &Map<String, Value>) -> Result<Vec<AnimatedTour>> {
+    let v = obj
+        .get("animated_tours")
+        .cloned()
+        .unwrap_or_else(|| json!([]));
+    serde_json::from_value(v)
+        .with_context(|| format!("`animated_tours` in {TOUR_MANIFEST_REL} is malformed"))
 }
 
 /// Recompute and write `gui_source_blake3`, `gui_source_file_count`,
@@ -378,18 +376,16 @@ pub fn write_fingerprint_in(root: &Path) -> Result<String> {
         .ok_or_else(|| anyhow!("{TOUR_MANIFEST_REL} root must be a JSON object"))?;
 
     let (tree_blake3, entries) = compute_gui_source_merkle_blake3(root)?;
-    let tour_slides = parse_string_list(obj.get("tour_slides"), "tour_slides", true)?;
-    let extra_slides = parse_string_list(obj.get("extra_slides"), "extra_slides", false)?;
-
-    let mut required_assets = expected_hd_asset_rel_paths(&tour_slides, &extra_slides);
-    for tut_rel in TUTORIAL_WEBP_REL_PATHS {
-        if root.join(tut_rel).is_file() {
-            required_assets.push((*tut_rel).to_string());
-        }
-    }
-    required_assets.push(HERO_TOUR_WEBP_REL.to_string());
+    let mut required_assets: Vec<String> = Vec::new();
     for shot in parse_shots(obj)? {
         required_assets.extend(shot.output_rel_paths().into_iter().map(|(p, _)| p));
+    }
+    for tour in parse_animated_tours(obj)? {
+        required_assets.extend(
+            tour.paths
+                .into_iter()
+                .filter(|p| p.starts_with("docs/src/assets/axis/")),
+        );
     }
 
     let mut existing_assets: Map<String, Value> = obj
@@ -672,6 +668,70 @@ fn check_shot_resolution(
     }
 }
 
+/// Animated tours: every stop is a captured shot, each mirror exists within `max_bytes`,
+/// matches the manifest hash, and all mirrors are byte-identical.
+fn check_animated_tours(
+    root: &Path,
+    obj: &Map<String, Value>,
+    shots: &[Shot],
+    assets_map: Option<&Map<String, Value>>,
+    violations: &mut Vec<String>,
+) -> Result<()> {
+    for tour in parse_animated_tours(obj)? {
+        for stop in &tour.stops {
+            if !shots
+                .iter()
+                .any(|s| &s.id == stop && s.themes.contains(&tour.theme))
+            {
+                violations.push(format!(
+                    "animated tour stop `{stop}` is not a shot captured in theme `{}`",
+                    tour.theme
+                ));
+            }
+        }
+        let mut first: Option<(&str, Vec<u8>)> = None;
+        for rel in &tour.paths {
+            let confined = rel.starts_with("docs/src/assets/axis/")
+                || rel.starts_with("crates/vox-gui/assets/tours/");
+            if !confined || !rel.ends_with(".webp") || rel.contains("..") {
+                violations.push(format!(
+                    "animated tour path `{rel}` is not a confined .webp path"
+                ));
+                continue;
+            }
+            let bytes = match fs::read(root.join(rel)) {
+                Ok(b) if b.is_empty() => {
+                    violations.push(format!("empty 0-byte animated tour WebP: {rel}"));
+                    continue;
+                }
+                Ok(b) => b,
+                Err(_) => {
+                    violations.push(format!("missing animated tour WebP: {rel}"));
+                    continue;
+                }
+            };
+            let len = bytes.len() as u64;
+            if len > tour.max_bytes {
+                violations.push(format!(
+                    "`{rel}` is {len} bytes (> {} budget)",
+                    tour.max_bytes
+                ));
+            }
+            if rel.starts_with("docs/src/assets/axis/") {
+                validate_asset_against_manifest(rel, &bytes, assets_map, violations);
+            }
+            match &first {
+                None => first = Some((rel, bytes)),
+                Some((first_rel, first_bytes)) if *first_bytes != bytes => violations.push(
+                    format!("animated tour mirror `{rel}` drifted from `{first_rel}`"),
+                ),
+                Some(_) => {}
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Validate `tour-manifest.v1.json`, `cv-before-after.v1.json`, `carousels.ts`,
 /// and all `.webp` captures under `root`. Fails closed on any drift or budget breach.
 pub fn check_in(root: &Path) -> Result<()> {
@@ -752,89 +812,21 @@ pub fn check_in(root: &Path) -> Result<()> {
         }
     }
 
-    // 4. HD WebP matrix + optional per-asset BLAKE3 verification
-    let tour_slides = parse_string_list(obj.get("tour_slides"), "tour_slides", true)?;
-    let extra_slides = parse_string_list(obj.get("extra_slides"), "extra_slides", false)?;
-    let assets_map = obj.get("assets").and_then(Value::as_object);
-
-    for rel_path in expected_hd_asset_rel_paths(&tour_slides, &extra_slides) {
-        let abs = root.join(&rel_path);
-        match fs::read(&abs) {
-            Ok(bytes) => {
-                if bytes.is_empty() {
-                    violations.push(format!("empty 0-byte WebP capture: {rel_path}"));
-                } else {
-                    validate_asset_against_manifest(&rel_path, &bytes, assets_map, &mut violations);
-                }
-            }
-            Err(_) => {
-                violations.push(format!("missing required WebP capture: {rel_path}"));
-            }
+    // 4. Shots: legacy lists gone, views registered, no duplicates, outputs at declared widths
+    for legacy in ["tour_slides", "extra_slides"] {
+        if obj.contains_key(legacy) {
+            violations.push(format!(
+                "legacy `{legacy}` must not appear in {TOUR_MANIFEST_REL}; declare every screenshot in `shots[]`"
+            ));
         }
     }
-
-    // 4a. New-schema shots: declared outputs exist at their declared widths; no `-N` file below N px
+    let assets_map = obj.get("assets").and_then(Value::as_object);
     let shots = parse_shots(obj)?;
+    validate_shots(root, &shots, &mut violations)?;
     check_shot_resolution(root, &shots, assets_map, &mut violations);
 
-    // 4b. Verify all tutorial WebPs present in `assets` (or on disk in real repo checkouts)
-    for tut_rel in TUTORIAL_WEBP_REL_PATHS {
-        let in_manifest = assets_map.is_some_and(|m| m.contains_key(*tut_rel));
-        let abs = root.join(tut_rel);
-        if in_manifest || abs.is_file() {
-            match fs::read(&abs) {
-                Ok(bytes) => {
-                    if bytes.is_empty() {
-                        violations.push(format!("empty 0-byte tutorial WebP capture: {tut_rel}"));
-                    } else {
-                        validate_asset_against_manifest(
-                            tut_rel,
-                            &bytes,
-                            assets_map,
-                            &mut violations,
-                        );
-                    }
-                }
-                Err(_) => {
-                    violations.push(format!("missing tutorial WebP capture: {tut_rel}"));
-                }
-            }
-        }
-    }
-
-    // 5. Animated hero tour WebP exists, <= 491_520 bytes, and matches manifest BLAKE3
-    let hero_abs = root.join(HERO_TOUR_WEBP_REL);
-    match fs::read(&hero_abs) {
-        Ok(bytes) => {
-            let len = bytes.len() as u64;
-            if len == 0 {
-                violations.push(format!("empty 0-byte hero tour WebP: {HERO_TOUR_WEBP_REL}"));
-            } else if len > MAX_AXIS_HERO_TOUR_BYTES {
-                violations.push(format!(
-                    "`{HERO_TOUR_WEBP_REL}` is {len} bytes (> {MAX_AXIS_HERO_TOUR_BYTES} budget)"
-                ));
-            }
-            validate_asset_against_manifest(
-                HERO_TOUR_WEBP_REL,
-                &bytes,
-                assets_map,
-                &mut violations,
-            );
-            let gui_hero_mirror = root.join("crates/vox-gui/assets/tours/axis_hero_tour.webp");
-            if gui_hero_mirror.is_file()
-                && let Ok(mirror_bytes) = fs::read(&gui_hero_mirror)
-                && blake3_hex(&mirror_bytes) != blake3_hex(&bytes)
-            {
-                violations.push(
-                    "`crates/vox-gui/assets/tours/axis_hero_tour.webp` drifted from `docs/src/assets/axis/axis_hero_tour.webp`"
-                        .to_string(),
-                );
-            }
-        }
-        Err(_) => {
-            violations.push(format!("missing hero tour WebP: {HERO_TOUR_WEBP_REL}"));
-        }
-    }
+    // 5. Animated tours: stops are shots, mirrors are byte-identical and within budget
+    check_animated_tours(root, obj, &shots, assets_map, &mut violations)?;
 
     if let Some(map) = assets_map {
         for key in map.keys() {
@@ -898,7 +890,7 @@ pub fn check_in(root: &Path) -> Result<()> {
         Err(_) => violations.push(format!("missing {CV_BEFORE_AFTER_REL}")),
     }
 
-    // 7. Every `image.base` in `docs-astro/src/data/carousels.ts` appears in `tour_slides` or `extra_slides`
+    // 7. Every `image.base` in `docs-astro/src/data/carousels.ts` is a shot id
     let carousels_path = root.join(CAROUSELS_TS_REL);
     match fs::read_to_string(&carousels_path) {
         Ok(carousels_ts) => {
@@ -908,15 +900,11 @@ pub fn check_in(root: &Path) -> Result<()> {
                     "found zero `image.base` entries in {CAROUSELS_TS_REL}"
                 ));
             }
-            let declared: BTreeSet<&str> = tour_slides
-                .iter()
-                .chain(extra_slides.iter())
-                .map(String::as_str)
-                .collect();
+            let declared: BTreeSet<&str> = shots.iter().map(|s| s.id.as_str()).collect();
             for base in bases {
                 if !declared.contains(base.as_str()) {
                     violations.push(format!(
-                        "`image.base` {base:?} in {CAROUSELS_TS_REL} is missing from `tour_slides` / `extra_slides` in {TOUR_MANIFEST_REL}"
+                        "`image.base` {base:?} in {CAROUSELS_TS_REL} is not a shot id in `shots[]` of {TOUR_MANIFEST_REL}"
                     ));
                 }
             }
@@ -948,6 +936,9 @@ mod tests {
         }
         fs::write(abs, bytes).unwrap();
     }
+
+    const TOUR_DOCS: &str = "docs/src/assets/axis/axis_hero_tour.webp";
+    const TOUR_GUI: &str = "crates/vox-gui/assets/tours/axis_hero_tour.webp";
 
     fn seed_valid_workspace() -> TempDir {
         let tmp = TempDir::new().unwrap();
@@ -993,44 +984,62 @@ mod tests {
         write_file_p(root, "crates/vox-gui/ui/src/dist/bundle.js", b"ignored");
         write_file_p(root, "crates/vox-gui/ui/src/.DS_Store", b"ignored");
 
-        let tour_slides = ["urbs-civilization", "harness-health"];
-        let extra_slides = ["vox-search", "scientia"];
-        for slug in tour_slides
-            .iter()
-            .chain(extra_slides.iter())
-            .chain(["cv-flywheel-before", "cv-flywheel-after"].iter())
-        {
+        // (id, view, state, themes, outputs, crop)
+        let shots = [
+            ("urbs-civilization", "gamify", "urbs"),
+            ("harness-health", "harness-health", "default"),
+            ("cv-flywheel-before", "harness-health", "pass1-seeded"),
+            ("vox-search", "vox-search", "default"),
+            ("scientia", "scientia", "default"),
+        ];
+        let mut shot_json = Vec::new();
+        for (id, view, state) in shots {
             for theme in ["light", "dark"] {
                 for w in [1280, 2560] {
-                    let rel = format!("docs/src/assets/axis/hd/{slug}-{theme}-{w}.webp");
-                    let tag = format!("RIFF-WEBP-{slug}-{theme}-{w}");
+                    let rel = format!("docs/src/assets/axis/hd/{id}-{theme}-{w}.webp");
+                    let tag = format!("RIFF-WEBP-{id}-{theme}-{w}");
                     write_file_p(root, &rel, &fake_webp(w, w / 8 * 5, &tag));
                 }
             }
+            shot_json.push(json!({
+                "id": id, "view": view, "state": state,
+                "themes": ["light", "dark"], "outputs": [1280, 2560]
+            }));
         }
         let mut tour = fake_webp(1280, 800, "tour");
         tour.resize(120_000, b'W');
-        write_file_p(root, HERO_TOUR_WEBP_REL, &tour);
+        write_file_p(root, TOUR_DOCS, &tour);
+        write_file_p(root, TOUR_GUI, &tour);
         for theme in ["light", "dark"] {
             for w in [752u32, 1504] {
                 let rel = format!("docs/src/assets/axis/hd/hero-{theme}-{w}.webp");
                 write_file_p(root, &rel, &fake_webp(w, w / 3, &rel));
             }
         }
+        shot_json.push(json!({
+            "id": "hero", "view": "harness", "state": "hero",
+            "themes": ["light", "dark"],
+            "crop": { "x": 0, "y": 0, "width": 752, "height": 250 },
+            "outputs": [752, 1504]
+        }));
+        write_file_p(
+            root,
+            SURFACE_REGISTRY_TS_REL,
+            b"export const SURFACE_REGISTRY = [\n  { viewKey: null, cliGroup: 'add' },\n  { viewKey: 'gamify', cliGroup: null },\n  { viewKey: 'harness', cliGroup: null },\n  { viewKey: 'harness-health', cliGroup: null },\n  { viewKey: 'vox-search', cliGroup: null },\n  { viewKey: 'scientia', cliGroup: null },\n];\n",
+        );
 
         let manifest = json!({
             "schema_version": 2,
             "captured_at": "2026-12-09T12:00:00Z",
             "surface_registry_total": 33,
             "capture": { "viewport": { "width": 1440, "height": 900 }, "dpr": 2 },
-            "shots": [{
-                "id": "hero", "view": "harness", "state": "hero",
-                "themes": ["light", "dark"],
-                "crop": { "x": 0, "y": 0, "width": 752, "height": 250 },
-                "outputs": [752, 1504]
+            "shots": shot_json,
+            "animated_tours": [{
+                "paths": [TOUR_DOCS, TOUR_GUI],
+                "stops": ["urbs-civilization", "harness-health"],
+                "theme": "light", "frame_width": 1280, "delay_ms": 6800,
+                "max_bytes": 491_520
             }],
-            "tour_slides": tour_slides,
-            "extra_slides": extra_slides,
         });
         write_file_p(
             root,
@@ -1080,7 +1089,7 @@ export const subsystems = [
         let (digest_before, entries) = compute_gui_source_merkle_blake3(root).unwrap();
         assert_eq!(
             entries.len(),
-            6,
+            7,
             "node_modules, dist, and .DS_Store must be excluded"
         );
 
@@ -1136,7 +1145,7 @@ export const subsystems = [
             .expect_err("empty WebP capture must fail closed")
             .to_string();
         assert!(
-            empty_err.contains("empty 0-byte WebP capture"),
+            empty_err.contains("empty 0-byte shot output"),
             "expected empty capture error, got: {empty_err}"
         );
 
@@ -1147,17 +1156,25 @@ export const subsystems = [
         let (blake3, _) = compute_gui_source_merkle_blake3(mroot).unwrap();
         write_file_p(
             mroot,
+            SURFACE_REGISTRY_TS_REL,
+            b"{ viewKey: 'gamify', cliGroup: null }",
+        );
+        write_file_p(
+            mroot,
             TOUR_MANIFEST_REL,
             serde_json::to_string_pretty(&json!({
                 "gui_source_blake3": blake3,
                 "captured_at": "2026-12-09T12:00:00Z",
                 "surface_registry_total": 33,
-                "tour_slides": ["urbs-civilization"],
+                "capture": { "viewport": { "width": 1440, "height": 900 }, "dpr": 2 },
+                "shots": [{
+                    "id": "urbs-civilization", "view": "gamify", "state": "urbs",
+                    "themes": ["light"], "outputs": [1280]
+                }],
             }))
             .unwrap()
             .as_bytes(),
         );
-        write_file_p(mroot, HERO_TOUR_WEBP_REL, b"RIFF-HERO");
         write_file_p(
             mroot,
             CV_BEFORE_AFTER_REL,
@@ -1172,7 +1189,7 @@ export const subsystems = [
             .expect_err("missing .webp capture must fail closed")
             .to_string();
         assert!(
-            missing_err.contains("missing required WebP capture"),
+            missing_err.contains("missing shot output"),
             "expected missing WebP error, got: {missing_err}"
         );
     }
@@ -1181,11 +1198,10 @@ export const subsystems = [
     fn oversized_axis_hero_tour_webp_fails_closed() {
         let tmp = seed_valid_workspace();
         let root = tmp.path();
-        write_file_p(root, HERO_TOUR_WEBP_REL, &{
-            let mut b = fake_webp(1280, 800, "big");
-            b.resize((MAX_AXIS_HERO_TOUR_BYTES as usize) + 1, b'X');
-            b
-        });
+        let mut big = fake_webp(1280, 800, "big");
+        big.resize(491_520 + 1, b'X');
+        write_file_p(root, TOUR_DOCS, &big);
+        write_file_p(root, TOUR_GUI, &big);
         // Re-fingerprint so only the size budget check trips
         write_fingerprint_in(root).unwrap();
         let err = check_in(root)
@@ -1351,5 +1367,68 @@ export const subsystems = [
             err.contains("missing or empty `assets` map"),
             "expected missing assets map error, got: {err}"
         );
+    }
+
+    #[test]
+    fn legacy_slide_lists_are_a_violation() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        edit_manifest(root, |d| d["tour_slides"] = json!(["urbs-civilization"]));
+        let err = check_in(root).unwrap_err().to_string();
+        assert!(err.contains("legacy `tour_slides`"), "got: {err}");
+    }
+
+    #[test]
+    fn two_shots_capturing_the_same_view_state_theme_crop_fail_naming_both() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        edit_manifest(root, |d| {
+            let mut dup = d["shots"][1].clone();
+            dup["id"] = json!("harness-health-copy");
+            d["shots"].as_array_mut().unwrap().push(dup);
+        });
+        let err = check_in(root).unwrap_err().to_string();
+        assert!(
+            err.contains("`harness-health`") && err.contains("`harness-health-copy`"),
+            "got: {err}"
+        );
+    }
+
+    #[test]
+    fn shot_view_missing_from_the_registry_fails() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        edit_manifest(root, |d| d["shots"][0]["view"] = json!("no-such-view"));
+        let err = check_in(root).unwrap_err().to_string();
+        assert!(
+            err.contains("`urbs-civilization`") && err.contains("`no-such-view`"),
+            "got: {err}"
+        );
+    }
+
+    #[test]
+    fn registry_view_keys_skips_null_entries() {
+        let tmp = seed_valid_workspace();
+        let keys = registry_view_keys(tmp.path()).unwrap();
+        assert!(keys.contains("harness-health") && keys.contains("gamify"));
+        assert!(!keys.contains("add"), "cliGroup values are not viewKeys");
+        assert_eq!(keys.len(), 5);
+    }
+
+    #[test]
+    fn animated_tour_mirrors_must_be_byte_identical_and_stops_must_be_shots() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        let mut other = fake_webp(1280, 800, "tour");
+        other.resize(120_001, b'W');
+        write_file_p(root, TOUR_GUI, &other);
+        let err = check_in(root).unwrap_err().to_string();
+        assert!(err.contains("drifted from"), "got: {err}");
+
+        edit_manifest(root, |d| {
+            d["animated_tours"][0]["stops"][0] = json!("not-a-shot")
+        });
+        let err = check_in(root).unwrap_err().to_string();
+        assert!(err.contains("stop `not-a-shot`"), "got: {err}");
     }
 }

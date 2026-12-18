@@ -9,6 +9,58 @@
   },
   "shots": [
     {
+      "id": "urbs-civilization",
+      "view": "gamify",
+      "state": "urbs",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    },
+    {
+      "id": "urbs-imperium-inspector",
+      "view": "gamify",
+      "state": "forvm-inspector",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    },
+    {
+      "id": "chat-multidock",
+      "view": "chat",
+      "state": "multidock",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    },
+    {
+      "id": "harness",
+      "view": "harness",
+      "state": "default",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    },
+    {
       "id": "hero",
       "view": "harness",
       "state": "hero",
@@ -26,6 +78,196 @@
         752,
         1504
       ]
+    },
+    {
+      "id": "research",
+      "view": "research",
+      "state": "default",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    },
+    {
+      "id": "memory",
+      "view": "memory",
+      "state": "default",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    },
+    {
+      "id": "doc-reader",
+      "view": "memory",
+      "state": "doc-drawer-open",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    },
+    {
+      "id": "publications",
+      "view": "publications",
+      "state": "default",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    },
+    {
+      "id": "mens",
+      "view": "mens",
+      "state": "default",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    },
+    {
+      "id": "gsd",
+      "view": "gsd",
+      "state": "default",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    },
+    {
+      "id": "theme",
+      "view": "settings",
+      "state": "theme-panel",
+      "themes": [
+        "light",
+        "dark",
+        "travertine",
+        "high-contrast"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    },
+    {
+      "id": "models",
+      "view": "models",
+      "state": "default",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    },
+    {
+      "id": "cv-flywheel-before",
+      "view": "harness-health",
+      "state": "pass1-seeded",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    },
+    {
+      "id": "harness-health",
+      "view": "harness-health",
+      "state": "default",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    },
+    {
+      "id": "vox-search",
+      "view": "vox-search",
+      "state": "default",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    },
+    {
+      "id": "discovery",
+      "view": "activity",
+      "state": "default",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    },
+    {
+      "id": "scientia",
+      "view": "scientia",
+      "state": "default",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "outputs": [
+        1280,
+        2560
+      ]
+    }
+  ],
+  "animated_tours": [
+    {
+      "paths": [
+        "docs/src/assets/axis/axis_hero_tour.webp",
+        "crates/vox-gui/assets/tours/axis_hero_tour.webp"
+      ],
+      "stops": [
+        "urbs-civilization",
+        "chat-multidock",
+        "harness",
+        "research",
+        "gsd"
+      ],
+      "theme": "light",
+      "frame_width": 1280,
+      "delay_ms": 6800,
+      "max_bytes": 491520
     }
   ],
   "generated_by": "docs-astro/scripts/encode-axis-tour.mjs",
@@ -49,26 +291,6 @@
     "total_axe_violations": 0,
     "total_outer_overflow_px": 0
   },
-  "tour_slides": [
-    "urbs-civilization",
-    "urbs-imperium-inspector",
-    "chat-multidock",
-    "harness",
-    "research",
-    "memory",
-    "doc-reader",
-    "publications",
-    "mens",
-    "gsd"
-  ],
-  "extra_slides": [
-    "theme",
-    "models",
-    "harness-health",
-    "vox-search",
-    "discovery",
-    "scientia"
-  ],
   "gui_source_blake3": "5774a888c9ec467abfcd77b509177a395477e201895129dc60dad1912bf91868",
   "gui_source_file_count": 1020,
   "assets": {
