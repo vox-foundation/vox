@@ -1313,23 +1313,28 @@ mod serve_preconditions_tests {
         assert!(assert_serve_preconditions(dir.path()).is_ok());
     }
 
-    /// The tracked 27B root receipt (retired harness policy, failing `suite.*` rows only) warns;
-    /// the same receipt under the rust policy still blocks.
+    /// The tracked 27B root receipt (retired harness policy, failing `suite.*` rows only) is the one
+    /// shape that may downgrade to a warning, and only when the run's own gate also reads `passed`.
+    /// A run directory holding nothing but that receipt has no passing gate of its own, so serving it
+    /// is still refused; the same receipt under the rust policy is not a retired root receipt at all.
     #[test]
-    fn only_a_retired_harness_root_receipt_downgrades_to_a_warning() {
+    fn only_a_retired_harness_root_receipt_can_downgrade_to_a_warning() {
         let tracked = vox_corpus::training::contract::find_workspace_root()
             .unwrap()
             .join("contracts/reports/mens/v99-regate/qwen38_27b/v99_root_gate_receipt.json");
         let mut receipt: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(tracked).unwrap()).unwrap();
+        assert!(vox_populi::mens::gate_flag::retired_root_receipt(&receipt));
         let dir = tempfile::tempdir().unwrap();
-        let serve = |r: &serde_json::Value| {
-            std::fs::write(dir.path().join("gate_receipt.json"), r.to_string()).unwrap();
-            assert_serve_preconditions(dir.path())
-        };
-        assert!(serve(&receipt).is_ok());
+        std::fs::write(dir.path().join("gate_receipt.json"), receipt.to_string()).unwrap();
+        assert!(
+            assert_serve_preconditions(dir.path()).is_err(),
+            "a retired root receipt alone must not waive the gate"
+        );
         receipt["policy"] = "mens/config/eval-gates-rust.v2.yaml".into();
-        assert!(serve(&receipt).is_err());
+        assert!(!vox_populi::mens::gate_flag::retired_root_receipt(&receipt));
+        std::fs::write(dir.path().join("gate_receipt.json"), receipt.to_string()).unwrap();
+        assert!(assert_serve_preconditions(dir.path()).is_err());
     }
 
     /// Locks in that a run failing an active blocking floor in the real shipped

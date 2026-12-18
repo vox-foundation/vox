@@ -315,6 +315,11 @@ from   = "vox-config"
 to     = "vox-git"
 reason = "vox-config::graphify (corpus-staleness check) calls only vox_git::read_only, the dependency-free raw-`git status --porcelain` shim in read_cmd.rs — it never touches the gix-backed GitBridge machinery that makes vox-git L3. read_only has no deps beyond std + thiserror, so it is itself L0/L1-shaped; it is just physically colocated with the heavier gix bridge. Pre-existing on main; never evaluated by this rule before 2026-07-03 because a missing-crates-in-layers.toml gap short-circuited the whole tool. Prefer extracting read_cmd.rs into a small L1 crate (e.g. vox-git-read) shared by vox-config and vox-git's other L3+ callers over tightening vox-config's layer."
 
+[[known_inversions]]
+from   = "vox-ml-cli"
+to     = "vox-plugin-mens-candle-core"
+reason = "vox-ml-cli drives the merged Candle plugin directly (quantize, QDoRA/OSFT, imatrix, canary runs) instead of going through the plugin host's dynamic dispatch, because those commands need typed in-process results. Authorized by the owner on 2026-12-18 together with the matching crate-edges exception. To remove it, expose the same operations through the vox-plugin-api ml_backend extension and call them from vox-ml-cli."
+
 # ── Rule 11 (P3-T7): Forbidden code patterns ─────────────────────────────────
 # Forbid raw git invocations outside the concurrency-policy wrapper.
 # See docs/src/architecture/git-concurrency-policy.md.
@@ -333,6 +338,12 @@ exempt_files     = [
     "crates/vox-git/src/read_cmd.rs",
     # Isolated per-test tempdir fixtures; no shared-repo concurrency risk.
     "crates/vox-effort-audit/tests/support/mod.rs",
+    # v11.8 SWE-bench-Vox runner and harness suites: read-only `git show`/`rev-parse`/`archive` against a
+    # pinned task repo plus `git apply` into a private scratch tree (GIT_CEILING_DIRECTORIES set), and
+    # throwaway test repos in tempdirs. None touch a shared working repo, so there is no concurrency
+    # risk for GitExec to arbitrate, and vox-corpus / vox-ml-cli must not depend on the MCP crate.
+    "crates/vox-corpus/src/corpus/v118_powered_suites.rs",
+    "crates/vox-ml-cli/src/commands/mens/eval_harness_suites.rs",
     # Skill install: shallow-clones a user-supplied git URL into a fresh
     # tempfile::tempdir() (never a shared/working repo), with protocol
     # allowlisting, a stall guard, and CREATE_NO_WINDOW already applied.
