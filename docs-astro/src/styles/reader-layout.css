@@ -1652,3 +1652,13 @@ main:has(.vox-home-hero) .sl-markdown-content table td {
   color: var(--sl-color-gray-2);
   line-height: 1.5;
 }
+
+/* One capture per theme; the site theme (not the OS) decides which shows */
+.vox-home-shot .vox-shot-light,
+:root[data-theme='light'] .vox-home-shot .vox-shot-dark {
+  display: none;
+}
+
+:root[data-theme='light'] .vox-home-shot .vox-shot-light {
+  display: block;
+}

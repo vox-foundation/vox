@@ -29,23 +29,22 @@ import ThemedPictures from '../../docs-astro/src/components/ThemedPictures.astro
     <a href="/tutorials/tut-getting-started/" class="vox-hero-btn-secondary">Quickstart →</a>
   </div>
   <figure class="vox-home-shot" data-testid="vox-home-hero-shot">
-    <picture>
-      <source
-        media="(prefers-color-scheme: dark)"
-        srcset="/assets/axis/hd/chat-multidock-dark-1280.webp 1280w, /assets/axis/hd/chat-multidock-dark-2560.webp 2560w"
-        sizes="(min-width: 1100px) 860px, 100vw"
-      />
-      <img
-        src="/assets/axis/hd/chat-multidock-light-1280.webp"
-        srcset="/assets/axis/hd/chat-multidock-light-1280.webp 1280w, /assets/axis/hd/chat-multidock-light-2560.webp 2560w"
-        sizes="(min-width: 1100px) 860px, 100vw"
-        width="1280"
-        height="800"
-        alt="The Axis desktop app: a chat where an AI assistant reports fixing a screen's low-contrast text, with a signed receipt for each step, beside a live status dashboard."
-        fetchpriority="high"
-        decoding="async"
-      />
-    </picture>
+    <img
+      class="vox-shot-dark"
+      src="/assets/axis/hd/chat-multidock-dark-2560.webp"
+      width="1280"
+      height="800"
+      alt="The Axis desktop app: a chat where an AI assistant reports fixing a screen's low-contrast text, with a signed receipt for each step, beside a live status dashboard."
+      decoding="async"
+    />
+    <img
+      class="vox-shot-light"
+      src="/assets/axis/hd/chat-multidock-light-2560.webp"
+      width="1280"
+      height="800"
+      alt="The Axis desktop app: a chat where an AI assistant reports fixing a screen's low-contrast text, with a signed receipt for each step, beside a live status dashboard."
+      decoding="async"
+    />
     <figcaption>
       Axis, the desktop app that comes with Vox. Here an AI assistant has just fixed a screen's low-contrast text, and every step is logged with a receipt you can check.
     </figcaption>
