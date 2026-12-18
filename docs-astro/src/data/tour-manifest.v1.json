@@ -1,7 +1,7 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "generated_by": "docs-astro/scripts/encode-axis-tour.mjs",
-  "captured_at": "2026-12-17T03:40:14.876Z",
+  "captured_at": "2026-12-18T12:38:47.207Z",
   "surface_registry_total": 33,
   "vuv_self_hosted_surfaces": [
     "gsd",
@@ -14,10 +14,10 @@
   ],
   "vuv_self_hosted_count": 7,
   "cv_summary": {
-    "capture_count": 32,
-    "passing_capture_count": 32,
-    "mean_vlm_overall_score": 0.9298,
-    "min_vlm_overall_score": 0.8986,
+    "capture_count": 70,
+    "passing_capture_count": 70,
+    "mean_vlm_overall_score": 0.9291,
+    "min_vlm_overall_score": 0.8947,
     "total_axe_violations": 0,
     "total_outer_overflow_px": 0
   },
@@ -39,48 +39,244 @@
     "harness-health",
     "vox-search",
     "discovery",
-    "scientia"
+    "scientia",
+    "approvals",
+    "browser",
+    "catalog",
+    "coderabbit",
+    "console",
+    "dashboard",
+    "explorer",
+    "flow",
+    "mercatus",
+    "mesh",
+    "needs-you",
+    "oratio",
+    "policies",
+    "populi",
+    "repository",
+    "runs",
+    "skills",
+    "sub-agents",
+    "tasks"
   ],
+  "surfaces": {
+    "gamify": {
+      "capture": "live",
+      "slug": "urbs-civilization"
+    },
+    "chat": {
+      "capture": "live",
+      "slug": "chat-multidock"
+    },
+    "harness": {
+      "capture": "live",
+      "slug": "harness"
+    },
+    "research": {
+      "capture": "live",
+      "slug": "research"
+    },
+    "memory": {
+      "capture": "live",
+      "slug": "memory"
+    },
+    "publications": {
+      "capture": "live",
+      "slug": "publications"
+    },
+    "mens": {
+      "capture": "live",
+      "slug": "mens"
+    },
+    "gsd": {
+      "capture": "live",
+      "slug": "gsd"
+    },
+    "settings": {
+      "capture": "live",
+      "slug": "theme"
+    },
+    "models": {
+      "capture": "live",
+      "slug": "models"
+    },
+    "harness-health": {
+      "capture": "live",
+      "slug": "harness-health"
+    },
+    "vox-search": {
+      "capture": "live",
+      "slug": "vox-search"
+    },
+    "activity": {
+      "capture": "live",
+      "slug": "discovery"
+    },
+    "scientia": {
+      "capture": "live",
+      "slug": "scientia"
+    },
+    "approvals": {
+      "capture": "live",
+      "slug": "approvals"
+    },
+    "browser": {
+      "capture": "live",
+      "slug": "browser"
+    },
+    "catalog": {
+      "capture": "live",
+      "slug": "catalog"
+    },
+    "coderabbit": {
+      "capture": "live",
+      "slug": "coderabbit"
+    },
+    "console": {
+      "capture": "live",
+      "slug": "console"
+    },
+    "dashboard": {
+      "capture": "live",
+      "slug": "dashboard"
+    },
+    "explorer": {
+      "capture": "live",
+      "slug": "explorer"
+    },
+    "flow": {
+      "capture": "live",
+      "slug": "flow"
+    },
+    "mercatus": {
+      "capture": "live",
+      "slug": "mercatus"
+    },
+    "mesh": {
+      "capture": "live",
+      "slug": "mesh"
+    },
+    "needs-you": {
+      "capture": "live",
+      "slug": "needs-you"
+    },
+    "oratio": {
+      "capture": "live",
+      "slug": "oratio"
+    },
+    "policies": {
+      "capture": "live",
+      "slug": "policies"
+    },
+    "populi": {
+      "capture": "live",
+      "slug": "populi"
+    },
+    "repository": {
+      "capture": "live",
+      "slug": "repository"
+    },
+    "runs": {
+      "capture": "live",
+      "slug": "runs"
+    },
+    "skills": {
+      "capture": "live",
+      "slug": "skills"
+    },
+    "sub-agents": {
+      "capture": "live",
+      "slug": "sub-agents"
+    },
+    "tasks": {
+      "capture": "live",
+      "slug": "tasks"
+    }
+  },
+  "aliases": {},
   "gui_source_blake3": "5774a888c9ec467abfcd77b509177a395477e201895129dc60dad1912bf91868",
   "gui_source_file_count": 1020,
   "assets": {
     "docs/src/assets/axis/axis_hero_tour.webp": {
-      "bytes": 360260,
-      "width": 1280,
-      "height": 800,
+      "bytes": 794780,
+      "width": 2560,
+      "height": 1600,
       "frames": 5,
       "delay_ms": 6800,
-      "blake3": "101717ece674099d6bb4f637c56bbeec297080ee52a1b406dc0f34e695ac5599"
+      "blake3": "cb56b731b33158e6f19f94b1967fb8f364b2424ebd17a34884016b82696c27fa"
     },
-    "docs/src/assets/axis/chat-multidock.webp": {
-      "bytes": 106526,
+    "docs/src/assets/axis/hd/approvals-dark-1280.webp": {
+      "bytes": 53762,
       "width": 1280,
       "height": 800,
-      "blake3": "4116272f9a5a2e765bdc7eceb0d05ce23ed6c9b49c36968a775424728c33cef8"
+      "blake3": "3059fd4777889c111783c397f8f6a566dfd27acc3c66febc56a150fe0d70a40f"
     },
-    "docs/src/assets/axis/discovery-arcane.webp": {
-      "bytes": 61500,
+    "docs/src/assets/axis/hd/approvals-dark-2560.webp": {
+      "bytes": 140530,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "2ebaf967a37b834646fe41e942339758761fc83eee76f35b550dfdb6de8bf28e"
+    },
+    "docs/src/assets/axis/hd/approvals-light-1280.webp": {
+      "bytes": 53758,
       "width": 1280,
       "height": 800,
-      "blake3": "b68cd0147f433ab0d11589fad672219fc3b70e7872651b0f34e0cbe515306d82"
+      "blake3": "865093fa11c58b0e2647641bf082d4bc2f8d796c0c18292e6ff04240549718c7"
     },
-    "docs/src/assets/axis/doc-reader-arcane.webp": {
-      "bytes": 77448,
+    "docs/src/assets/axis/hd/approvals-light-2560.webp": {
+      "bytes": 146890,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "ad0e1999a577662cf8f9d74f6bf6b243fe37ce9889e2ce3d23296ebf5c13c903"
+    },
+    "docs/src/assets/axis/hd/browser-dark-1280.webp": {
+      "bytes": 52972,
       "width": 1280,
       "height": 800,
-      "blake3": "c04073f0a3caea5b2dd7dccafcd4d7ed77a7e407732c09790fb95b9e81eeea47"
+      "blake3": "3d4f3be073c30b9c9c2056325002e01dd27f46ebc00ec4fe2216dc653b1cd059"
     },
-    "docs/src/assets/axis/doc-reader-slate.webp": {
-      "bytes": 69450,
+    "docs/src/assets/axis/hd/browser-dark-2560.webp": {
+      "bytes": 138150,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "e370974a10e9268e5155c7537857f794b618a35ef3b21db7800067284b015f01"
+    },
+    "docs/src/assets/axis/hd/browser-light-1280.webp": {
+      "bytes": 57400,
       "width": 1280,
       "height": 800,
-      "blake3": "fce3aa120aa057090070e8f653306ec04a77749dee8f28235cd021cccb2978d5"
+      "blake3": "5365eb1225b77e9f7acbd14fa7393572ed7fe34754a6b8d0ccbd5709b27ff67a"
     },
-    "docs/src/assets/axis/harness.webp": {
-      "bytes": 106330,
+    "docs/src/assets/axis/hd/browser-light-2560.webp": {
+      "bytes": 156210,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "3f204fc7bb50e031ab0fd7385fff77751a8dba46130b3fa7c0e69c6ad88701ea"
+    },
+    "docs/src/assets/axis/hd/catalog-dark-1280.webp": {
+      "bytes": 55780,
       "width": 1280,
       "height": 800,
-      "blake3": "7ffd6856da7d2a3b39844d20f35bf21d486ef922bb8c6f91f24adc0469f80871"
+      "blake3": "35e8fcf44385ca4aa8e29b6728160787600bc045963b3d216e963d1c8f577043"
+    },
+    "docs/src/assets/axis/hd/catalog-dark-2560.webp": {
+      "bytes": 140548,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "5c540f68917f65b0d7bb1c8df6fa0f360e998e17fc5d197587adecf15cc94512"
+    },
+    "docs/src/assets/axis/hd/catalog-light-1280.webp": {
+      "bytes": 55456,
+      "width": 1280,
+      "height": 800,
+      "blake3": "2efb6c4012b787ae5c3dd7889bf259e1ae4f849be4bfc6f345d7d8612556d16d"
+    },
+    "docs/src/assets/axis/hd/catalog-light-2560.webp": {
+      "bytes": 145670,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "54c29ecb957c27cead2590a78e8c6839c39c8f56b292a642af342c5fc41348a2"
     },
     "docs/src/assets/axis/hd/chat-multidock-dark-1280.webp": {
       "bytes": 93530,
@@ -105,6 +301,54 @@
       "width": 2560,
       "height": 1600,
       "blake3": "e1a04d37d2d8189fce0ed98d48060adb80b7ac40a57486ef5c9381723260889a"
+    },
+    "docs/src/assets/axis/hd/coderabbit-dark-1280.webp": {
+      "bytes": 44436,
+      "width": 1280,
+      "height": 800,
+      "blake3": "bc683d5c09b9c5e3f272b47322a90b225b0075662514e965acda233a4d4fdfc8"
+    },
+    "docs/src/assets/axis/hd/coderabbit-dark-2560.webp": {
+      "bytes": 118484,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "8ade2c639c3cd5f819a0d31e53f9c191e4b021279221066204ada626a85460cb"
+    },
+    "docs/src/assets/axis/hd/coderabbit-light-1280.webp": {
+      "bytes": 45470,
+      "width": 1280,
+      "height": 800,
+      "blake3": "5b88125db59e31d6bc5ef7a183fca5c75fe5d97fd7fe6af21ae5a4823fbb93df"
+    },
+    "docs/src/assets/axis/hd/coderabbit-light-2560.webp": {
+      "bytes": 127736,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "0bff37fdaf155543192169e78945b0692967511bf108561d0329b87f9e8e5861"
+    },
+    "docs/src/assets/axis/hd/console-dark-1280.webp": {
+      "bytes": 66822,
+      "width": 1280,
+      "height": 800,
+      "blake3": "17579a41cd7eb5ce95c5f274cca94fa8aa1cb88e456b7a1893264a753fe8f43c"
+    },
+    "docs/src/assets/axis/hd/console-dark-2560.webp": {
+      "bytes": 172788,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "ee9c6bf7cc657ddc1a9f70e5059dd4e0dc8ab3497d6e4df0c5f091055ce22bc9"
+    },
+    "docs/src/assets/axis/hd/console-light-1280.webp": {
+      "bytes": 75898,
+      "width": 1280,
+      "height": 800,
+      "blake3": "4ba23c839384f8f4d42af5459078b616a63a68b4d9eabfe58d46bb07a39922fc"
+    },
+    "docs/src/assets/axis/hd/console-light-2560.webp": {
+      "bytes": 199862,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "154bdfe7e0def84c344cfcb69408b7d6c26a41467a64214e2ef7e5a8511d3b7a"
     },
     "docs/src/assets/axis/hd/cv-flywheel-after-dark-1280.webp": {
       "bytes": 58686,
@@ -154,6 +398,30 @@
       "height": 1600,
       "blake3": "8a014f906f1c81457f27440e889a6e55738b4de827b6b15105601ec902a685d2"
     },
+    "docs/src/assets/axis/hd/dashboard-dark-1280.webp": {
+      "bytes": 64364,
+      "width": 1280,
+      "height": 800,
+      "blake3": "9990c5e0295f71d4c814cb3b9a0d32d05a12413b1120255aa15219722361b2c6"
+    },
+    "docs/src/assets/axis/hd/dashboard-dark-2560.webp": {
+      "bytes": 159636,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "4761751b093d1a2126a2d9918309ae6bddc59931ddee770384c0289ba670aa52"
+    },
+    "docs/src/assets/axis/hd/dashboard-light-1280.webp": {
+      "bytes": 79694,
+      "width": 1280,
+      "height": 800,
+      "blake3": "bd58e1892fc2d86060c1dc05e7df2a66443f20a2eb2a7c184b877f769c2678a1"
+    },
+    "docs/src/assets/axis/hd/dashboard-light-2560.webp": {
+      "bytes": 200180,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "c921f957d0c39bf38af2c7cb4e3df6d7c5efe560bcbf7ef5844726a0cc6f5262"
+    },
     "docs/src/assets/axis/hd/discovery-dark-1280.webp": {
       "bytes": 56372,
       "width": 1280,
@@ -201,6 +469,54 @@
       "width": 2560,
       "height": 1600,
       "blake3": "5c4e441587e93d6710185a04433a7a869d0bcf57b8122ca2ade8af73b714c0dd"
+    },
+    "docs/src/assets/axis/hd/explorer-dark-1280.webp": {
+      "bytes": 75434,
+      "width": 1280,
+      "height": 800,
+      "blake3": "49ac19fe961e2f7f7b48491fd7535600054b397a775a945576da1419c0297a37"
+    },
+    "docs/src/assets/axis/hd/explorer-dark-2560.webp": {
+      "bytes": 183794,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "6cf69e17dcd9ee5b6619766dd7009c5113f8b81efb09a6ca6b9b6e64230a1ef9"
+    },
+    "docs/src/assets/axis/hd/explorer-light-1280.webp": {
+      "bytes": 80912,
+      "width": 1280,
+      "height": 800,
+      "blake3": "4e366f1dfe3a3c1b3a661558c9aad3388d483571665461db23b7b94ca8e88111"
+    },
+    "docs/src/assets/axis/hd/explorer-light-2560.webp": {
+      "bytes": 213342,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "19b501444c6efec1b82b68d45bbaecd72465c52bcf27f8ec4d957eaa397dbdad"
+    },
+    "docs/src/assets/axis/hd/flow-dark-1280.webp": {
+      "bytes": 64816,
+      "width": 1280,
+      "height": 800,
+      "blake3": "628f9c5d1d1609160bdf03dbf20cc50b075be84601624b0b8d58384054544976"
+    },
+    "docs/src/assets/axis/hd/flow-dark-2560.webp": {
+      "bytes": 163590,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "a3c18d255590afb7ca28e62e68fb2ee4e4ae704b00fc4308ef01240e7588b77e"
+    },
+    "docs/src/assets/axis/hd/flow-light-1280.webp": {
+      "bytes": 65892,
+      "width": 1280,
+      "height": 800,
+      "blake3": "2d8ec13f9d3325962f97e156ecd53b63b52a01f30b2506b1dc8df3052a06cb45"
+    },
+    "docs/src/assets/axis/hd/flow-light-2560.webp": {
+      "bytes": 177760,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "cff76a0f5b20005a4e99633767bde89a99d6876660b7b20facb3c40971c5790b"
     },
     "docs/src/assets/axis/hd/gsd-dark-1280.webp": {
       "bytes": 64076,
@@ -299,28 +615,76 @@
       "blake3": "044f063d2e3ea267d0c581c9a9c770e989ea9444da6f8a3a888a10817dcce42e"
     },
     "docs/src/assets/axis/hd/mens-dark-1280.webp": {
-      "bytes": 78704,
+      "bytes": 78876,
       "width": 1280,
       "height": 800,
-      "blake3": "b66b57fa240cf0fd14fb0a8d9e8153fbdf29f926bbddcc1afd6142d15d38a290"
+      "blake3": "4c7df068b779e6478b0957e434e8c46c73da929ffedb853b1e446fec8e90c77f"
     },
     "docs/src/assets/axis/hd/mens-dark-2560.webp": {
-      "bytes": 202734,
+      "bytes": 203014,
       "width": 2560,
       "height": 1600,
-      "blake3": "9e42ede1c688e3be1e4a403abcf924cc749451d56e7a42acca95ff65ef48f5da"
+      "blake3": "22804110802011abc497d66a701abc3b30f05d0a369869c9834b4d1186a76a91"
     },
     "docs/src/assets/axis/hd/mens-light-1280.webp": {
-      "bytes": 87976,
+      "bytes": 87872,
       "width": 1280,
       "height": 800,
-      "blake3": "52e02e68d1edd5c75de2ac3e058ee4aae2377eea8e5c50a5ed54a135e04ab18c"
+      "blake3": "27e74fc086e231a76ada55713d257049eae914d0475f8338495fe7d86f9e0c43"
     },
     "docs/src/assets/axis/hd/mens-light-2560.webp": {
-      "bytes": 233118,
+      "bytes": 233326,
       "width": 2560,
       "height": 1600,
-      "blake3": "5af81c488d4f4e4c34458e8f5b292e8699067478888d93c37d8a0de04b887999"
+      "blake3": "93806e54b931a689b099bb253209dd3817dd18bbd77034f989f3a6b9016d5b21"
+    },
+    "docs/src/assets/axis/hd/mercatus-dark-1280.webp": {
+      "bytes": 52766,
+      "width": 1280,
+      "height": 800,
+      "blake3": "de230e593ca0793549c75e1bf02d12ed82d312a987bd487f7895b48890b05485"
+    },
+    "docs/src/assets/axis/hd/mercatus-dark-2560.webp": {
+      "bytes": 133618,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "6d22b2974c179dfe11406766fc7f604e8cb6f001a7c3b07d94cf822c46462c71"
+    },
+    "docs/src/assets/axis/hd/mercatus-light-1280.webp": {
+      "bytes": 56186,
+      "width": 1280,
+      "height": 800,
+      "blake3": "8e2047cc2187602437d22c5153b61f6974efa719890269f36ce2197505b1b0a0"
+    },
+    "docs/src/assets/axis/hd/mercatus-light-2560.webp": {
+      "bytes": 152224,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "d6af3ba120cf2fa2b57df409b938cf45138621aa7e998d694b8b48d5f9342a5d"
+    },
+    "docs/src/assets/axis/hd/mesh-dark-1280.webp": {
+      "bytes": 68382,
+      "width": 1280,
+      "height": 800,
+      "blake3": "67a9ffb3b4415c45e7b47f700643f4c7695b9d2068ba6547b5417d0409c21d1a"
+    },
+    "docs/src/assets/axis/hd/mesh-dark-2560.webp": {
+      "bytes": 182322,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "af80e0cb3f1566765a997a5406b9c0a7072bf65cc9aa72c517669918be617007"
+    },
+    "docs/src/assets/axis/hd/mesh-light-1280.webp": {
+      "bytes": 75340,
+      "width": 1280,
+      "height": 800,
+      "blake3": "54ab73cab5ee4dd97d8eaadba33b7c28d3c7671c90a45df8979efe6ba9002fb3"
+    },
+    "docs/src/assets/axis/hd/mesh-light-2560.webp": {
+      "bytes": 206646,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "d9c7926d2f45187df7392e5992e686c4e1cd7ace83c6a647ba704afe56fbf86a"
     },
     "docs/src/assets/axis/hd/models-dark-1280.webp": {
       "bytes": 64974,
@@ -346,6 +710,102 @@
       "height": 1600,
       "blake3": "52ef5b2d11ff6121a077877776e879a378d3ec0d689affb066d963a99b82e50c"
     },
+    "docs/src/assets/axis/hd/needs-you-dark-1280.webp": {
+      "bytes": 69720,
+      "width": 1280,
+      "height": 800,
+      "blake3": "8e45a5f3485441869acf4de0e5667cca83f81434e8fb0667a9e699fb2eb37bff"
+    },
+    "docs/src/assets/axis/hd/needs-you-dark-2560.webp": {
+      "bytes": 174954,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "5bd36308de98071b2474af57f5b6cb358d12a80c71ff04da04c56954569e01a8"
+    },
+    "docs/src/assets/axis/hd/needs-you-light-1280.webp": {
+      "bytes": 76472,
+      "width": 1280,
+      "height": 800,
+      "blake3": "6e64e79ad30ed82e1b838fa243303cbef50d32d1297674fdabbb3fb7eb626a8e"
+    },
+    "docs/src/assets/axis/hd/needs-you-light-2560.webp": {
+      "bytes": 200044,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "981160a398cd90dbdbe57c9808212984565661af688a79a0c2e690649aed10c3"
+    },
+    "docs/src/assets/axis/hd/oratio-dark-1280.webp": {
+      "bytes": 54628,
+      "width": 1280,
+      "height": 800,
+      "blake3": "19baba3757203fd24f6c2ca2da2ec749868b821df294f5dde38e2b76ad1badbe"
+    },
+    "docs/src/assets/axis/hd/oratio-dark-2560.webp": {
+      "bytes": 138230,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "089a5f26230e920078f490dfba22d0c8ed2be72b8f412ddad44c47b700a17bf4"
+    },
+    "docs/src/assets/axis/hd/oratio-light-1280.webp": {
+      "bytes": 59492,
+      "width": 1280,
+      "height": 800,
+      "blake3": "92a7ded192085fcdbeb653419eee39ba94e1a984ce842a059acf4a85bc951968"
+    },
+    "docs/src/assets/axis/hd/oratio-light-2560.webp": {
+      "bytes": 158402,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "e30b6ccfca02a4bfc14ae634b8446c159281f5ac87aa8fb4387d6061bef7dd24"
+    },
+    "docs/src/assets/axis/hd/policies-dark-1280.webp": {
+      "bytes": 41870,
+      "width": 1280,
+      "height": 800,
+      "blake3": "a38f648da74729bba2761ad434882eea1ade1dfa162a3a7189e667df7429a26e"
+    },
+    "docs/src/assets/axis/hd/policies-dark-2560.webp": {
+      "bytes": 112992,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "03c9cb9dc57bcd84c1cbd6949a7a382de85a491647c82c1d60bebe9a3d7f9fbe"
+    },
+    "docs/src/assets/axis/hd/policies-light-1280.webp": {
+      "bytes": 43340,
+      "width": 1280,
+      "height": 800,
+      "blake3": "98c96ed2bbf7c2d5ddeeeb82f10a7984ec3cb836cb48acbd039736bcbb4dcbbc"
+    },
+    "docs/src/assets/axis/hd/policies-light-2560.webp": {
+      "bytes": 118038,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "609f97e0c0675b89fbb3d89093f15f90c12ce842e59b7de04d2c53013ef986b4"
+    },
+    "docs/src/assets/axis/hd/populi-dark-1280.webp": {
+      "bytes": 68036,
+      "width": 1280,
+      "height": 800,
+      "blake3": "d59d0ae170e0d4fba77d8bc698233608912193dc73df570a8e0afeb0a7006234"
+    },
+    "docs/src/assets/axis/hd/populi-dark-2560.webp": {
+      "bytes": 181822,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "f22bb32d0203b806ea8cbac39621aa5efcb396d0ac81f26fc52cf8a931fef8b0"
+    },
+    "docs/src/assets/axis/hd/populi-light-1280.webp": {
+      "bytes": 74942,
+      "width": 1280,
+      "height": 800,
+      "blake3": "1bcfab597672c46601962d08d73ff361ef1fcd1bdb5999697fddfeddd9f3cabf"
+    },
+    "docs/src/assets/axis/hd/populi-light-2560.webp": {
+      "bytes": 205856,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "fd0b4181c924d078186f3add89e684990791aa7493d6632647e7532183532733"
+    },
     "docs/src/assets/axis/hd/publications-dark-1280.webp": {
       "bytes": 55348,
       "width": 1280,
@@ -369,6 +829,30 @@
       "width": 2560,
       "height": 1600,
       "blake3": "64f34097518a60e02cfc4d42e68c0ce634c31f9bb13d8903581662292f532aae"
+    },
+    "docs/src/assets/axis/hd/repository-dark-1280.webp": {
+      "bytes": 68888,
+      "width": 1280,
+      "height": 800,
+      "blake3": "b3fb1e9c66463d38cea34fc40d19b7a6ab7d10b291ad608f9bbae87f382cbec0"
+    },
+    "docs/src/assets/axis/hd/repository-dark-2560.webp": {
+      "bytes": 175000,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "d5adaea0537fa12da4977c12015020e7fcb3ae1b18fdbf8816d2e7d47e91f3ff"
+    },
+    "docs/src/assets/axis/hd/repository-light-1280.webp": {
+      "bytes": 69748,
+      "width": 1280,
+      "height": 800,
+      "blake3": "63389a1cfddcfba2301fb4ba1f0664fb6c34f839f056d77d71ee2d8f0e3314c2"
+    },
+    "docs/src/assets/axis/hd/repository-light-2560.webp": {
+      "bytes": 186902,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "c6b19fa6ffcd4a053daece4857488f033ef81ea3dc34d6680421e047919bd84b"
     },
     "docs/src/assets/axis/hd/research-dark-1280.webp": {
       "bytes": 80754,
@@ -394,6 +878,30 @@
       "height": 1600,
       "blake3": "80d87d24fd159682c0907df5dc948898470313f4614456c71666026d534411f6"
     },
+    "docs/src/assets/axis/hd/runs-dark-1280.webp": {
+      "bytes": 44892,
+      "width": 1280,
+      "height": 800,
+      "blake3": "1d5eea9b9dcf7e71435404dd53f8256757c2d04674ecaf933244fdbed2f32691"
+    },
+    "docs/src/assets/axis/hd/runs-dark-2560.webp": {
+      "bytes": 116790,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "54e5e11a97c060d0d5e7b8caf958b3448062fda612ff10597eac695bc9604cc2"
+    },
+    "docs/src/assets/axis/hd/runs-light-1280.webp": {
+      "bytes": 47262,
+      "width": 1280,
+      "height": 800,
+      "blake3": "38cc22746b7d6671704dda0799b264221f60367f07fdceb92d70ceadfb2070c2"
+    },
+    "docs/src/assets/axis/hd/runs-light-2560.webp": {
+      "bytes": 128100,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "9fc851870442c2de28dce420dbd43b1e5c91ad198799bf21fc06a4cf28d8cafb"
+    },
     "docs/src/assets/axis/hd/scientia-dark-1280.webp": {
       "bytes": 55498,
       "width": 1280,
@@ -417,6 +925,78 @@
       "width": 2560,
       "height": 1600,
       "blake3": "c7f3379c353cb394094e8db15bc178b2273e71f44ba31c16ac9a1cb47b9f1953"
+    },
+    "docs/src/assets/axis/hd/skills-dark-1280.webp": {
+      "bytes": 60852,
+      "width": 1280,
+      "height": 800,
+      "blake3": "d4cbffb8b85c82640c0a7f8022dc1bcfa7239bbf26ed3bb9545b5f6631725361"
+    },
+    "docs/src/assets/axis/hd/skills-dark-2560.webp": {
+      "bytes": 160838,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "005fef0e7df4f1a2ad4b224b45d99800d2833648ab5259421b8c34f30173d717"
+    },
+    "docs/src/assets/axis/hd/skills-light-1280.webp": {
+      "bytes": 58896,
+      "width": 1280,
+      "height": 800,
+      "blake3": "095228c16ad86e077253a59114cf54d94f8051f96cbcefc341b86614e83c9fa7"
+    },
+    "docs/src/assets/axis/hd/skills-light-2560.webp": {
+      "bytes": 160070,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "cd3cb8f3137dfce4b0675ff9cd822ec4dbb3dfda79603de640858bc5759fed40"
+    },
+    "docs/src/assets/axis/hd/sub-agents-dark-1280.webp": {
+      "bytes": 56926,
+      "width": 1280,
+      "height": 800,
+      "blake3": "1d1dab532ff09d87322cfdeb1337c95d5c2d10477b3d028f8d54a8c5b4541b64"
+    },
+    "docs/src/assets/axis/hd/sub-agents-dark-2560.webp": {
+      "bytes": 146516,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "81346daa111da2923bfc64ee3d3a25c6a9f8fb41790f40561965284f30809d3d"
+    },
+    "docs/src/assets/axis/hd/sub-agents-light-1280.webp": {
+      "bytes": 58430,
+      "width": 1280,
+      "height": 800,
+      "blake3": "92ef374dbd3711fdf2465b39692767839dbf82f4bb07499151c12fe4a483e391"
+    },
+    "docs/src/assets/axis/hd/sub-agents-light-2560.webp": {
+      "bytes": 159492,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "795e59892ffb988dc52263333abb7a7dcb8185c318afb71e60621dc886fd2814"
+    },
+    "docs/src/assets/axis/hd/tasks-dark-1280.webp": {
+      "bytes": 59410,
+      "width": 1280,
+      "height": 800,
+      "blake3": "5069f45a4b41d75154e429057ec2c7a7e4d07e74160397a02039e46c5a9244c8"
+    },
+    "docs/src/assets/axis/hd/tasks-dark-2560.webp": {
+      "bytes": 150152,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "b5cee6cc847bc95d7abb2c4ea5232a58c33755891e2d664362b72012fd8c06c1"
+    },
+    "docs/src/assets/axis/hd/tasks-light-1280.webp": {
+      "bytes": 60610,
+      "width": 1280,
+      "height": 800,
+      "blake3": "4923b82f92c07ee502da0958c1bf1837a913e2ff07a4d145dc994d230d5316cf"
+    },
+    "docs/src/assets/axis/hd/tasks-light-2560.webp": {
+      "bytes": 165532,
+      "width": 2560,
+      "height": 1600,
+      "blake3": "8536e4a65c8be2d972c802e61e010ee221971bf026a2daf6d143c3ebe9ccc93b"
     },
     "docs/src/assets/axis/hd/theme-dark-1280.webp": {
       "bytes": 77384,
@@ -443,16 +1023,16 @@
       "blake3": "cdcf0b5221b99be11569019a9b533792f977866a31558a5e962432bb1d02148e"
     },
     "docs/src/assets/axis/hd/urbs-civilization-dark-1280.webp": {
-      "bytes": 77632,
+      "bytes": 77614,
       "width": 1280,
       "height": 800,
-      "blake3": "1c8ed2ac331180ace28bc4b568e0f28d7a5b946926ed707f5997f7b4c2c97394"
+      "blake3": "a13dfba87e073339df6637bd75197ee4e3c08e777629eb42dae76bee350481df"
     },
     "docs/src/assets/axis/hd/urbs-civilization-dark-2560.webp": {
-      "bytes": 183434,
+      "bytes": 183570,
       "width": 2560,
       "height": 1600,
-      "blake3": "707039a12cd964b634dded4f23d7c0489b8a478fea944e45253f2bceef1d6c38"
+      "blake3": "d3a4dc501964bd85ed8a7bec2ff81365b5dcb908464146e20927332d32e5b69a"
     },
     "docs/src/assets/axis/hd/urbs-civilization-light-1280.webp": {
       "bytes": 102868,
@@ -514,89 +1094,11 @@
       "height": 1600,
       "blake3": "70626e941fc115777517b8eb0b9570b7a307c668aaad1fce5395b107b45e44d1"
     },
-    "docs/src/assets/axis/memory-arcane.webp": {
-      "bytes": 72626,
-      "width": 1280,
-      "height": 800,
-      "blake3": "8f345d713eabe781dfd32b3e8853f006de2cdacffbeeac6c5ee6c0b88a155fe9"
-    },
-    "docs/src/assets/axis/memory-slate.webp": {
-      "bytes": 66764,
-      "width": 1280,
-      "height": 800,
-      "blake3": "e6918fcf81d94c4b2e4041bdad13d99508da957026220bf3c13db717c608ea23"
-    },
-    "docs/src/assets/axis/mens.webp": {
-      "bytes": 87976,
-      "width": 1280,
-      "height": 800,
-      "blake3": "52e02e68d1edd5c75de2ac3e058ee4aae2377eea8e5c50a5ed54a135e04ab18c"
-    },
-    "docs/src/assets/axis/publications-arcane.webp": {
-      "bytes": 63042,
-      "width": 1280,
-      "height": 800,
-      "blake3": "5569b95a4ba1f76806733c443d81d4ff5be94892d7bf264362e1c5568997baeb"
-    },
-    "docs/src/assets/axis/research-arcane.webp": {
-      "bytes": 84186,
-      "width": 1280,
-      "height": 800,
-      "blake3": "3487c404a53ad95536fcdc18b3b358a016e6b880d3bac057ac2722880521697c"
-    },
-    "docs/src/assets/axis/research-slate.webp": {
-      "bytes": 80754,
-      "width": 1280,
-      "height": 800,
-      "blake3": "10c3939e11c7bb7ed350ba4b881ecfd6f303ae5629fb27d5ee2e9ac88bca009c"
-    },
-    "docs/src/assets/axis/scientia-arcane.webp": {
-      "bytes": 59992,
-      "width": 1280,
-      "height": 800,
-      "blake3": "6d2c9062b0494ec72610fb366da78d0f099ac371c2622ae7eb9529fa0dfa6879"
-    },
-    "docs/src/assets/axis/theme-arcane.webp": {
-      "bytes": 82248,
-      "width": 1280,
-      "height": 800,
-      "blake3": "f2c9ba37f75709f536f84644c9232cf2966a9b797df2c5070dea22f2ebdd75d6"
-    },
-    "docs/src/assets/axis/theme-glacier.webp": {
-      "bytes": 78920,
-      "width": 1280,
-      "height": 800,
-      "blake3": "7dbf331e7ed12375c7e8238b8acbfbad3a06476bbc4a4c67189a2b2a50d3a408"
-    },
-    "docs/src/assets/axis/theme-high-contrast.webp": {
-      "bytes": 83672,
-      "width": 1280,
-      "height": 800,
-      "blake3": "e107b4ed5a73e33b5fd9c48ba29eced9f075505ec28e3620dee372d756baab42"
-    },
-    "docs/src/assets/axis/theme-slate.webp": {
-      "bytes": 77384,
-      "width": 1280,
-      "height": 800,
-      "blake3": "34f791aa94e62abaf78362b8a69edca4ef0999c3501822999c12dadb6b2090a4"
-    },
-    "docs/src/assets/axis/urbs-civilization.webp": {
-      "bytes": 102868,
-      "width": 1280,
-      "height": 800,
-      "blake3": "f5b9265f76e96f88c1080dda1cd5f738373aeb35e526d107b6d94d615f6dd057"
-    },
-    "docs/src/assets/axis/urbs-imperium-inspector.webp": {
-      "bytes": 106644,
-      "width": 1280,
-      "height": 800,
-      "blake3": "b10acb4e3bbfc020e75aff3b83fd175c77dfceeda5963e5852facae63622b981"
-    },
-    "docs/src/assets/axis/vox-search-arcane.webp": {
-      "bytes": 56378,
-      "width": 1280,
-      "height": 800,
-      "blake3": "e8400c58bbea0779d187bbbafbed194f614d5d1e5f711d193ba1c1d8d9f2731e"
+    "docs/src/assets/axis/vox_hero_banner.webp": {
+      "bytes": 70430,
+      "width": 2560,
+      "height": 853,
+      "blake3": "a7c33c059cf72121dc7bad592f66445b272a66fda2a0e38f2d6e4b650a747c77"
     }
   }
 }

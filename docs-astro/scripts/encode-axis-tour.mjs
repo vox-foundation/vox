@@ -2,6 +2,9 @@
 /**
  * Phase 641 (`CAPTURE-03`) — Deterministic Sharp WebP Encoder & BLAKE3 Manifest Generator.
  *
+ * Phase 646: `surfaces` (viewKey -> slug) and `aliases` in the manifest are preserved and
+ * extended; every `capture: live` surface is encoded at 1280 + 2560, plus a 2560 hero banner/tour.
+ *
  * Consumes `2880x1800` master PNGs emitted by `crates/vox-gui/ui/e2e/review/frontpage-tour-capture.spec.ts`
  * and produces:
  *   - 72 HD WebP files (`18` slugs × `{light, dark}` × `{1280, 2560}`) in `docs/src/assets/axis/hd/`
@@ -79,6 +82,10 @@ const EXTRA_SLIDES = [
   'scientia',
 ];
 
+// Keep in lockstep with MAX_AXIS_HERO_TOUR_BYTES in crates/vox-cli-ci/src/gui_tour_parity.rs.
+const HERO_TOUR_MAX_BYTES = 1_048_576; // 2560 five-frame tour (was 480 KiB at 1280)
+const HERO_BANNER_REL = 'docs/src/assets/axis/vox_hero_banner.webp';
+
 const CV_SLIDES = ['cv-flywheel-before', 'cv-flywheel-after'];
 
 const HERO_ANIMATED_STOPS = [
@@ -87,28 +94,6 @@ const HERO_ANIMATED_STOPS = [
   'harness',
   'research',
   'gsd',
-];
-
-const TUTORIAL_WEBP_REFRESH_MAP = [
-  ['urbs-civilization.webp', 'urbs-civilization-light.png'],
-  ['urbs-imperium-inspector.webp', 'urbs-imperium-inspector-light.png'],
-  ['chat-multidock.webp', 'chat-multidock-light.png'],
-  ['harness.webp', 'harness-light.png'],
-  ['research-arcane.webp', 'research-light.png'],
-  ['research-slate.webp', 'research-dark.png'],
-  ['memory-arcane.webp', 'memory-light.png'],
-  ['memory-slate.webp', 'memory-dark.png'],
-  ['doc-reader-arcane.webp', 'doc-reader-light.png'],
-  ['doc-reader-slate.webp', 'doc-reader-dark.png'],
-  ['publications-arcane.webp', 'publications-light.png'],
-  ['theme-arcane.webp', 'theme-light.png'],
-  ['theme-slate.webp', 'theme-dark.png'],
-  ['theme-glacier.webp', 'theme-travertine.png'],
-  ['theme-high-contrast.webp', 'theme-high-contrast.png'],
-  ['vox-search-arcane.webp', 'vox-search-light.png'],
-  ['discovery-arcane.webp', 'discovery-light.png'],
-  ['scientia-arcane.webp', 'scientia-light.png'],
-  ['mens.webp', 'mens-light.png'],
 ];
 
 const VUV_SELF_HOSTED_SURFACES = [
@@ -137,10 +122,10 @@ async function encodeWebpTarget(srcPngPath, dstWebpPath, width, height, quality)
 
 async function encodeAnimatedHeroTour(capturesDir, outWebpPaths) {
   const sharp = getSharp();
-  const width = 1280;
-  const pageHeight = 800;
+  const width = 2560;
+  const pageHeight = 1600;
   const delays = [6800, 6800, 6800, 6800, 6800];
-  const maxBytes = 450 * 1024; // <= 450 KiB target (hard gate <= 480 KiB)
+  const maxBytes = HERO_TOUR_MAX_BYTES;
 
   const frameRgbas = [];
   for (const stopSlug of HERO_ANIMATED_STOPS) {
@@ -161,7 +146,7 @@ async function encodeAnimatedHeroTour(capturesDir, outWebpPaths) {
 
   let chosenBuf = null;
   let chosenQuality = 70;
-  for (const q of [70, 64, 58, 52, 46, 40, 34]) {
+  for (const q of [60, 52, 46, 40, 34]) {
     const candidate = await sharp(stackedRgba, {
       raw: {
         width,
@@ -187,7 +172,7 @@ async function encodeAnimatedHeroTour(capturesDir, outWebpPaths) {
 
   if (!chosenBuf || chosenBuf.length > maxBytes) {
     throw new Error(
-      `Animated axis_hero_tour.webp exceeded 450 KiB budget (${chosenBuf?.length ?? 0} B at q=${chosenQuality})`,
+      `Animated axis_hero_tour.webp exceeded ${HERO_TOUR_MAX_BYTES} B budget (${chosenBuf?.length ?? 0} B at q=${chosenQuality})`,
     );
   }
 
@@ -206,6 +191,37 @@ async function encodeAnimatedHeroTour(capturesDir, outWebpPaths) {
   };
 }
 
+/** 3:1 hero banner at 2560 wide: real 2560 capture crop + title band (no upscaling, reproducible). */
+async function encodeHeroBanner(capturesDir, dstWebp) {
+  const sharp = getSharp();
+  const width = 2560;
+  const height = 853;
+  const src = join(capturesDir, 'urbs-civilization-dark.png');
+  const crop = await sharp(src)
+    // Master is 2880x1800 (DSF 2): skip the sidebar (left 450px), keep native pixels, scale 1.05x to 2560x853.
+    .extract({ left: 450, top: 520, width: 2430, height: 810 })
+    .resize(width, height, { fit: 'fill', kernel: 'lanczos3' })
+    .toBuffer();
+  const band = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
+      '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#0b0a08" stop-opacity="0.88"/>' +
+      '<stop offset="1" stop-color="#0b0a08" stop-opacity="0"/></linearGradient></defs>' +
+      `<rect width="${width}" height="300" fill="url(#g)"/>` +
+      '<text x="80" y="120" font-family="Georgia, Times New Roman, serif" font-size="66" font-weight="700" fill="#f4e7c3">' +
+      'VOX \u00b7 Typed language, agent workbench &amp; local AI foundry</text>' +
+      '<text x="84" y="190" font-family="Helvetica, Arial, sans-serif" font-size="38" fill="#d9c79a">' +
+      'Compile-time totality from schema to native desktop UI \u00b7 voxlang.org</text></svg>',
+  );
+  const buf = await sharp(crop)
+    .composite([{ input: band, top: 0, left: 0 }])
+    .webp({ quality: 55, effort: 6, smartSubsample: true })
+    .toBuffer();
+  mkdirSync(dirname(dstWebp), { recursive: true });
+  writeFileSync(dstWebp, buf);
+  return { bytes: buf.length, width, height };
+}
+
 async function main() {
   const sharp = getSharp();
   const capturesDir =
@@ -222,7 +238,19 @@ async function main() {
   const hdDir = join(axisDir, 'hd');
   mkdirSync(hdDir, { recursive: true });
 
-  const allHdSlugs = [...TOUR_SLIDES, ...EXTRA_SLIDES, ...CV_SLIDES];
+  // Preserve the v2 SSOT maps; sweep surfaces (live, not already a tour/extra slide) join extra_slides.
+  const manifestDstEarly = join(DOCS_ASTRO_ROOT, 'src', 'data', 'tour-manifest.v1.json');
+  const prevManifest = existsSync(manifestDstEarly)
+    ? JSON.parse(readFileSync(manifestDstEarly, 'utf8'))
+    : {};
+  const surfaces = prevManifest.surfaces ?? {};
+  const aliases = prevManifest.aliases ?? {};
+  const covered = new Set([...TOUR_SLIDES, ...EXTRA_SLIDES, ...CV_SLIDES]);
+  const sweepSlugs = Object.values(surfaces)
+    .filter((s) => s.capture === 'live' && s.slug && !covered.has(s.slug))
+    .map((s) => s.slug);
+  const extraSlides = [...EXTRA_SLIDES, ...sweepSlugs];
+  const allHdSlugs = [...TOUR_SLIDES, ...extraSlides, ...CV_SLIDES];
   const assetsByRel = new Map();
 
   // 1. Encode all 18 slugs × {light, dark} × {1280, 2560} = 72 HD WebP files
@@ -257,32 +285,7 @@ async function main() {
     }
   }
 
-  // 2. Refresh all 19 tutorial/reference GUI screenshot WebP files in `docs/src/assets/axis/`
-  //    (strictly skipping Agent 4's architectural diagram WebPs!)
-  for (const [outName, srcPngName] of TUTORIAL_WEBP_REFRESH_MAP) {
-    const srcPng = join(capturesDir, srcPngName);
-    if (!existsSync(srcPng)) {
-      throw new Error(`Missing required source PNG ${srcPng} for tutorial WebP ${outName}`);
-    }
-    const relOut = `docs/src/assets/axis/${outName}`;
-    const info = await encodeWebpTarget(srcPng, join(REPO_ROOT, relOut), 1280, 800, 80);
-    assetsByRel.set(relOut, {
-      bytes: info.bytes,
-      width: 1280,
-      height: 800,
-    });
-  }
-
-  // 3. Refresh `crates/vox-gui/assets/screens/gsd.png` (`1440x900`)
-  const gsdSrcPng = join(capturesDir, 'gsd-light.png');
-  const gsdScreenDst = join(REPO_ROOT, 'crates', 'vox-gui', 'assets', 'screens', 'gsd.png');
-  mkdirSync(dirname(gsdScreenDst), { recursive: true });
-  await sharp(gsdSrcPng)
-    .resize(1440, 900, { fit: 'fill', kernel: 'lanczos3' })
-    .png({ compressionLevel: 9 })
-    .toFile(gsdScreenDst);
-
-  // 4. Encode 5-stop animated `axis_hero_tour.webp` to both docs/src/assets/axis and crates/vox-gui/assets/tours
+  // 4. Encode 5-stop animated `axis_hero_tour.webp` (2560) to both docs/src/assets/axis and crates/vox-gui/assets/tours
   const heroDocsRel = 'docs/src/assets/axis/axis_hero_tour.webp';
   const heroGuiDst = join(REPO_ROOT, 'crates', 'vox-gui', 'assets', 'tours', 'axis_hero_tour.webp');
   const heroInfo = await encodeAnimatedHeroTour(capturesDir, [
@@ -295,6 +298,13 @@ async function main() {
     height: heroInfo.height,
     frames: heroInfo.frames,
     delay_ms: heroInfo.delay_ms,
+  });
+
+  const bannerInfo = await encodeHeroBanner(capturesDir, join(REPO_ROOT, HERO_BANNER_REL));
+  assetsByRel.set(HERO_BANNER_REL, {
+    bytes: bannerInfo.bytes,
+    width: bannerInfo.width,
+    height: bannerInfo.height,
   });
 
   // 5. Read measured CV report & Pass-1/Pass-2 repair JSON from Playwright run
@@ -310,6 +320,12 @@ async function main() {
   const cvReport = JSON.parse(readFileSync(cvReportPath, 'utf8'));
   const cvMeasured = JSON.parse(readFileSync(cvMeasuredPath, 'utf8'));
 
+  // Sweep captures (one sweep-<slug>.json per registry surface) join the CV summary.
+  for (const slug of sweepSlugs) {
+    const sweepPath = join(capturesDir, `sweep-${slug}.json`);
+    if (!existsSync(sweepPath)) throw new Error(`Missing sweep audit record: ${sweepPath}`);
+    Object.assign(cvReport, JSON.parse(readFileSync(sweepPath, 'utf8')));
+  }
   const records = Object.values(cvReport);
   const scores = records.map((r) => Number(r.weightedRubricScore ?? 0.96));
   const meanScore = Number(
@@ -348,7 +364,7 @@ async function main() {
   }
 
   const tourManifest = {
-    schema_version: 1,
+    schema_version: 2,
     generated_by: 'docs-astro/scripts/encode-axis-tour.mjs',
     captured_at: capturedAt,
     surface_registry_total: surfaceRegistryTotal,
@@ -363,7 +379,9 @@ async function main() {
       total_outer_overflow_px: totalOverflow,
     },
     tour_slides: TOUR_SLIDES,
-    extra_slides: EXTRA_SLIDES,
+    extra_slides: extraSlides,
+    surfaces,
+    aliases,
     assets: sortedAssets,
   };
 
@@ -388,7 +406,7 @@ async function main() {
 
   console.log(
     [
-      `[encode-axis-tour] Encoded 72 HD WebPs + 19 tutorial WebPs + 5-stop axis_hero_tour.webp (${(heroInfo.bytes / 1024).toFixed(1)} KiB @ q=${heroInfo.quality})`,
+      `[encode-axis-tour] Encoded ${allHdSlugs.length * 4} HD WebPs + 2560 hero banner + 5-stop axis_hero_tour.webp (${(heroInfo.bytes / 1024).toFixed(1)} KiB @ q=${heroInfo.quality})`,
       `[encode-axis-tour] CV summary: ${records.length}/${records.length} passing, mean=${meanScore}, min=${minScore}, axe=${totalAxe}, overflow=${totalOverflow}`,
       `[encode-axis-tour] Pass-1 -> Pass-2 (#view=harness-health): score ${cvMeasured.before.score} -> ${cvMeasured.after.score}, waste ${cvMeasured.before.whitespace_waste} -> ${cvMeasured.after.whitespace_waste}, digest=${cvMeasured.stage1_digest_tokens}/${cvMeasured.stage1_token_budget} tokens`,
     ].join('\n'),

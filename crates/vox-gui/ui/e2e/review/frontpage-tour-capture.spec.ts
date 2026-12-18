@@ -8,7 +8,8 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { SURFACE_REGISTRY } from '../../src/generated/surfaceRegistry.generated';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { addRichMockInitScript } from '../lib/tauriMockRich';
 import { auditDomQualityInPage, auditIconsInPage, auditOverflowInPage, type DomQualityReport } from './audits';
@@ -1461,4 +1462,58 @@ test.describe('Phase 641 — 2880x1800 Live Vox Axis Auto-Tour & Authentic Pass-
       expect(rec.skeletonCount, `${id} skeletonCount`).toBe(0);
     }
   });
+});
+
+// ---------------------------------------------------------------------------
+// Phase 646 — SURFACE_REGISTRY sweep. The manifest `surfaces` map is the SSOT:
+// every `capture: live` surface whose slug is not already a tour/extra slide is
+// captured here (light + dark) so all registry surfaces share one pipeline.
+// ---------------------------------------------------------------------------
+
+interface ManifestSurface {
+  capture: 'live' | 'skip';
+  slug?: string;
+  reason?: string;
+}
+
+const MANIFEST_PATH = join(process.cwd(), '..', '..', '..', 'docs-astro', 'src', 'data', 'tour-manifest.v1.json');
+const manifestSurfaces: Record<string, ManifestSurface> = JSON.parse(
+  readFileSync(MANIFEST_PATH, 'utf8'),
+).surfaces;
+const COVERED_SLUGS = new Set<string>([...PRIMARY_TOUR_SLIDES, ...EXTRA_TOUR_SLIDES]);
+const SWEEP_SURFACES = Object.entries(manifestSurfaces).filter(
+  ([, s]) => s.capture === 'live' && s.slug && !COVERED_SLUGS.has(s.slug),
+);
+
+test.describe('Phase 646 — SURFACE_REGISTRY sweep (2880x1800 masters)', () => {
+  test.skip(!RUN_TOUR, 'set VOX_TOUR_CAPTURE=1 to capture fresh GUI tour screenshots');
+
+  test('manifest `surfaces` covers every SURFACE_REGISTRY viewKey', () => {
+    const keys = SURFACE_REGISTRY.map((e) => e.viewKey).filter((k): k is string => !!k);
+    const missing = keys.filter((k) => !(k in manifestSurfaces));
+    expect(missing, 'viewKeys missing from tour-manifest.v1.json `surfaces`').toEqual([]);
+  });
+
+  for (const [viewKey, surface] of SWEEP_SURFACES) {
+    test(`sweep ${viewKey}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      mkdirSync(OUT_DIR, { recursive: true });
+      const slug = surface.slug as string;
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await addRichMockInitScript(page, viewKey);
+      await page.addInitScript(`(${installTourMockOverrides.toString()})();`);
+      await page.goto(`/#view=${viewKey}`);
+      await page.waitForSelector('nav', { timeout: 20_000 });
+      await expect(page.getByTestId('active-surface')).toHaveAttribute('data-view', viewKey);
+      await settleThemeAndCanvasPlates(page, 'arcane');
+      const results: Record<string, CaptureAuditRecord> = {};
+      await captureDualThemeSlug(page, slug, viewKey, results);
+      writeFileSync(join(OUT_DIR, `sweep-${slug}.json`), `${JSON.stringify(results, null, 2)}\n`);
+      for (const [id, rec] of Object.entries(results)) {
+        expect(rec.axeViolations, `${id} axe: ${JSON.stringify(rec.axeDetails)}`).toBe(0);
+        expect(rec.outerOverflowPx, `${id} outerOverflowPx`).toBe(0);
+        expect(rec.skeletonCount, `${id} skeletonCount`).toBe(0);
+      }
+    });
+  }
 });
