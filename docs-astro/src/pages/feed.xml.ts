@@ -38,7 +38,7 @@ export async function GET(context: APIContext) {
   }
 
   return rss({
-    title: 'Vox: The AI-Native Programming Language — Docs',
+    title: 'Vox: Build with AI. Trust what you ship. (Docs)',
     description: 'Official documentation updates for the Vox language.',
     site: context.site!,
     items,
