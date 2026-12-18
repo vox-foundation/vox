@@ -152,7 +152,17 @@ fn spokes_no_run_claims_appear_as_cells_without_a_run() {
     let runs = tempfile::tempdir().unwrap();
     let rows = collect_rows(runs.path(), &root());
     let spokes: Vec<_> = rows.iter().map(|r| r.spoke.as_str()).collect();
-    assert_eq!(spokes, ["harness", "rust", "vox-lang"]);
+    assert_eq!(
+        spokes,
+        [
+            "harness",
+            "oratio",
+            "rust",
+            "ui-interop",
+            "vox-arch",
+            "vox-lang"
+        ]
+    );
     assert!(
         rows.iter()
             .all(|r| r.run_dir.is_none() && r.state == "not_run")

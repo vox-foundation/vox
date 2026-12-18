@@ -378,9 +378,11 @@ mod tests {
         for e in std::fs::read_dir(&dir).unwrap() {
             let p = e.unwrap().path();
             let name = p.file_name().unwrap().to_string_lossy().into_owned();
-            // bfcl has its own schema (bfcl.rs); everything else is an EvalGatePolicy.
+            // bfcl has its own schema (bfcl.rs) and the `*.v2.yaml` relative_v2 files have theirs
+            // (vox_populi::mens::gate_policy); everything else is an EvalGatePolicy.
             if !(name.starts_with("eval-gates") && name.ends_with(".yaml"))
                 || name == "eval-gates-bfcl.yaml"
+                || name.ends_with(".v2.yaml")
             {
                 continue;
             }

@@ -513,7 +513,7 @@ async fn a_real_prediction_through_the_dispatch_leaves_no_canary_anywhere() {
     assert_eq!(v["status"], "ok", "the prediction must be real: {out}");
     assert!(v["text"].as_str().unwrap().contains(REPLY_CANARY), "{out}");
 
-    let control_args = json!({"session_id": "canary-sess", "note": CONTROL_CANARY});
+    let control_args = json!({"session_id": CONTROL_CANARY});
     let _ = crate::dispatch::handle_tool_call(&state, "vox_chat_stream_cancel", control_args).await;
     wait_for_operation(&state, "vox_chat_stream_cancel").await;
     let control = sweep(&state, &[CONTROL_CANARY]).await;
@@ -809,7 +809,7 @@ async fn status_and_feedback_leave_no_operation_row_and_no_canary_anywhere() {
     ] {
         let _ = crate::dispatch::handle_tool_call(&state, tool, args).await;
     }
-    let control_args = json!({"session_id": "canary-sess", "note": CONTROL_CANARY});
+    let control_args = json!({"session_id": CONTROL_CANARY});
     let _ = crate::dispatch::handle_tool_call(&state, "vox_chat_stream_cancel", control_args).await;
     wait_for_operation(&state, "vox_chat_stream_cancel").await;
     let control = sweep(&state, &[CONTROL_CANARY]).await;

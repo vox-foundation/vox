@@ -330,7 +330,7 @@ fn finalize_failure(
     strict_json_schema: Value,
     repair_attempt: u8,
 ) -> SchemaShieldOutcome {
-    let error_card_json = serde_json::to_value(&card).unwrap_or_else(|_| {
+    let mut error_card_json = serde_json::to_value(&card).unwrap_or_else(|_| {
         serde_json::json!({
             "success": false,
             "schema_version": SCHEMA_SHIELD_CARD_VERSION,
@@ -338,6 +338,19 @@ fn finalize_failure(
             "terminal": repair_attempt >= 1,
         })
     });
+    // Flat `error` summary so callers that read the usual envelope field see the cause too.
+    let summary = error_card_json["errors"]
+        .as_array()
+        .map(|errs| {
+            errs.iter()
+                .filter_map(|e| e["message"].as_str())
+                .collect::<Vec<_>>()
+                .join("; ")
+        })
+        .filter(|m| !m.is_empty());
+    if let (Some(m), Some(obj)) = (summary, error_card_json.as_object_mut()) {
+        obj.insert("error".into(), Value::String(m));
+    }
     if repair_attempt == 0 {
         SchemaShieldOutcome::OneShotConstrainedRepair {
             error_card_json,

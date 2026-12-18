@@ -571,7 +571,7 @@ fn status_json_has_the_schema_and_one_row_per_size() {
         ws.root(),
     )
     .unwrap();
-    assert_eq!(all.text.lines().count(), 3 * 5, "{}", all.text);
+    assert_eq!(all.text.lines().count(), 6 * 5, "{}", all.text);
     assert!(
         status_output(
             &StatusArgs {

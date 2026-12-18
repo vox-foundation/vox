@@ -1,3 +1,5 @@
+#![cfg(feature = "mens-hf-hub")]
+
 use std::path::Path;
 use vox_populi::mens::hub_sync::{run_publish_preflight, set_publish_preflight};
 
