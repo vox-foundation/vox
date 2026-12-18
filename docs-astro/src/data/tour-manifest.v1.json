@@ -1016,11 +1016,15 @@
     },
     "docs/src/assets/axis/hd/theme-high-contrast-1280.webp": {
       "blake3": "e107b4ed5a73e33b5fd9c48ba29eced9f075505ec28e3620dee372d756baab42",
-      "bytes": 83672
+      "bytes": 83672,
+      "width": 1280,
+      "height": 800
     },
     "docs/src/assets/axis/hd/theme-high-contrast-2560.webp": {
       "blake3": "4a382d836139e3843205f156eddc0626b13ac16ed5aeb609411be052271e6298",
-      "bytes": 213560
+      "bytes": 213560,
+      "width": 2560,
+      "height": 1600
     },
     "docs/src/assets/axis/hd/theme-light-1280.webp": {
       "bytes": 82248,
@@ -1036,11 +1040,15 @@
     },
     "docs/src/assets/axis/hd/theme-travertine-1280.webp": {
       "blake3": "7dbf331e7ed12375c7e8238b8acbfbad3a06476bbc4a4c67189a2b2a50d3a408",
-      "bytes": 78920
+      "bytes": 78920,
+      "width": 1280,
+      "height": 800
     },
     "docs/src/assets/axis/hd/theme-travertine-2560.webp": {
       "blake3": "01c5a99967fd15eb83e1856858c41b0659933f86482530a0a21b2a35dfc30d66",
-      "bytes": 204346
+      "bytes": 204346,
+      "width": 2560,
+      "height": 1600
     },
     "docs/src/assets/axis/hd/urbs-civilization-dark-1280.webp": {
       "bytes": 77614,

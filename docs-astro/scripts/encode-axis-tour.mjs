@@ -255,6 +255,22 @@ async function main() {
     }
   }
 
+  // 1b. Single-theme slugs (e.g. theme-travertine, theme-high-contrast): master is `<slug>.png`, no light/dark pair.
+  for (const slug of prevManifest.single_theme_slides ?? []) {
+    const srcPng = join(capturesDir, `${slug}.png`);
+    if (!existsSync(srcPng)) {
+      throw new Error(`Missing required master PNG capture: ${srcPng}`);
+    }
+    for (const [w, h, q] of [
+      [1280, 800, 80],
+      [2560, 1600, 82],
+    ]) {
+      const rel = `docs/src/assets/axis/hd/${slug}-${w}.webp`;
+      const info = await encodeWebpTarget(srcPng, join(REPO_ROOT, rel), w, h, q);
+      assetsByRel.set(rel, { bytes: info.bytes, width: w, height: h });
+    }
+  }
+
   // 4. Encode 5-stop animated `axis_hero_tour.webp` (2560) to both docs/src/assets/axis and crates/vox-gui/assets/tours
   const heroDocsRel = 'docs/src/assets/axis/axis_hero_tour.webp';
   const heroGuiDst = join(REPO_ROOT, 'crates', 'vox-gui', 'assets', 'tours', 'axis_hero_tour.webp');
