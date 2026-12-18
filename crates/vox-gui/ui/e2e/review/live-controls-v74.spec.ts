@@ -357,6 +357,9 @@ test.describe('Milestone v7.4 Live-Control IPC Round-Trip Suite (AXIS-CONCEPT-CV
     await page.mouse.up();
 
     const barTarget = queueChartFrame.locator('.recharts-bar-rectangle path').last();
+    // The brush drag re-renders the bars; wait for them to settle before clicking (a click during the
+    // redraw fails with "Element is not visible" under CI load).
+    await expect(barTarget).toBeVisible();
     await barTarget.click({ force: true });
     await expect(page.getByTestId('chart-selected-pill')).toBeVisible();
     expect(pageErrors).toEqual([]);
