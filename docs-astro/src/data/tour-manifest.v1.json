@@ -19,6 +19,9 @@
       "outputs": [
         1280,
         2560
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -32,6 +35,9 @@
       "outputs": [
         1280,
         2560
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -45,6 +51,9 @@
       "outputs": [
         1280,
         2560
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -58,6 +67,9 @@
       "outputs": [
         1280,
         2560
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -65,8 +77,7 @@
       "view": "harness",
       "state": "hero",
       "themes": [
-        "light",
-        "dark"
+        "light"
       ],
       "crop": {
         "x": 226,
@@ -90,6 +101,9 @@
       "outputs": [
         1280,
         2560
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -103,6 +117,9 @@
       "outputs": [
         1280,
         2560
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -129,6 +146,9 @@
       "outputs": [
         1280,
         2560
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -142,6 +162,9 @@
       "outputs": [
         1280,
         2560
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -155,6 +178,9 @@
       "outputs": [
         1280,
         2560
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -170,6 +196,12 @@
       "outputs": [
         1280,
         2560
+      ],
+      "readme_mirror_themes": [
+        "light",
+        "dark",
+        "travertine",
+        "high-contrast"
       ]
     },
     {
@@ -177,12 +209,14 @@
       "view": "models",
       "state": "default",
       "themes": [
-        "light",
-        "dark"
+        "light"
       ],
       "outputs": [
         1280,
         2560
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -209,6 +243,9 @@
       "outputs": [
         1280,
         2560
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -216,12 +253,14 @@
       "view": "vox-search",
       "state": "default",
       "themes": [
-        "light",
-        "dark"
+        "light"
       ],
       "outputs": [
         1280,
         2560
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -229,12 +268,14 @@
       "view": "activity",
       "state": "default",
       "themes": [
-        "light",
-        "dark"
+        "light"
       ],
       "outputs": [
         1280,
         2560
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -242,12 +283,14 @@
       "view": "scientia",
       "state": "default",
       "themes": [
-        "light",
-        "dark"
+        "light"
       ],
       "outputs": [
         1280,
         2560
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -259,6 +302,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -270,6 +316,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -281,6 +330,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -292,7 +344,8 @@
       ],
       "outputs": [
         1280
-      ]
+      ],
+      "pending_consumer": "GUI bug: with 9 mock workers the Concilium swimlane rows overlap the sequence board; capture kept for surface coverage, show it once the layout is fixed and re-captured"
     },
     {
       "id": "mesh",
@@ -303,6 +356,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -314,6 +370,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -325,6 +384,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -336,6 +398,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -347,6 +412,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -358,6 +426,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -369,6 +440,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -380,6 +454,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -391,6 +468,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -402,6 +482,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -413,6 +496,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -424,6 +510,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -435,6 +524,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -446,6 +538,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -457,6 +552,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     },
     {
@@ -468,6 +566,9 @@
       ],
       "outputs": [
         1280
+      ],
+      "readme_mirror_themes": [
+        "light"
       ]
     }
   ],
@@ -542,6 +643,339 @@
   "gui_source_blake3": "5774a888c9ec467abfcd77b509177a395477e201895129dc60dad1912bf91868",
   "gui_source_file_count": 1020,
   "assets": {
+    "crates/vox-gui/assets/screens/approvals.webp": {
+      "blake3": "440f0c834df9e55654ec50cb98a40ee16ed75f173e20ac3b5e9683ab2c3bec51",
+      "bytes": 53748,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/browser.webp": {
+      "blake3": "d41bd5e2a5170b8e1699a6474cdebda1cf184cf044f5397ea50c57128ab0cbe8",
+      "bytes": 57382,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/catalog.webp": {
+      "blake3": "2efb6c4012b787ae5c3dd7889bf259e1ae4f849be4bfc6f345d7d8612556d16d",
+      "bytes": 55456,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/chat-multidock.webp": {
+      "blake3": "4116272f9a5a2e765bdc7eceb0d05ce23ed6c9b49c36968a775424728c33cef8",
+      "bytes": 106526,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/coderabbit.webp": {
+      "blake3": "3b2b9c8d8c87f27748b478bae434fa8a5abb45df79be6aee7888ac1af7bd766d",
+      "bytes": 45510,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/command-palette.webp": {
+      "blake3": "61919440fe37204907603cfd6875140cab4e532f42d1c22c92e8c74316c81187",
+      "bytes": 27968,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/console.webp": {
+      "blake3": "6dc661d87cfa615a950912fcf99500e3ebb304f4432640c22c6d791eed02fea6",
+      "bytes": 75814,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/dashboard.webp": {
+      "blake3": "09e0e42563969ceb3caf9d9da85a38693d13fb42e0a84c0035cb0fad339b66ce",
+      "bytes": 79762,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/discovery.webp": {
+      "blake3": "b68cd0147f433ab0d11589fad672219fc3b70e7872651b0f34e0cbe515306d82",
+      "bytes": 61500,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/explorer.webp": {
+      "blake3": "dd6e2249be890c72aa1d36f89a2228245713923ad86f1ddfb44cdf170b0afe48",
+      "bytes": 80944,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/gsd.webp": {
+      "blake3": "98a32d7b9a78c3aa3878dc55dc4900af2b066de039e133da5342242ffb7c7569",
+      "bytes": 67684,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/harness-health.webp": {
+      "blake3": "e2bb6def2b54b0b64e64ecd1cec1df21f04a271ba3c813d167ce5a863b5c5f3f",
+      "bytes": 58672,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/harness.webp": {
+      "blake3": "8e5352a7bbc552095eccd90980a46da72b6d280e2304280e8d4305a85a77a802",
+      "bytes": 106302,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/memory.webp": {
+      "blake3": "8f345d713eabe781dfd32b3e8853f006de2cdacffbeeac6c5ee6c0b88a155fe9",
+      "bytes": 72626,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/mens.webp": {
+      "blake3": "27e74fc086e231a76ada55713d257049eae914d0475f8338495fe7d86f9e0c43",
+      "bytes": 87872,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/mercatus.webp": {
+      "blake3": "134000e8350ad01124458aca827fe05b5cc09ec4321fa4d431289942f89cb8aa",
+      "bytes": 56204,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/mesh.webp": {
+      "blake3": "e1a80464880e79746d008778ce6832a67dcaa6c9ebb340937ad7c2ec0bedfddc",
+      "bytes": 75356,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/models.webp": {
+      "blake3": "fd8989495d2b90fab44a80755e327e49cac16adf1f6513c5abdb938d4f4ef694",
+      "bytes": 70226,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/needs-you.webp": {
+      "blake3": "03fa067969fb006fab26c0023064da0b0bc3078f95473b81b146badad5ddcd33",
+      "bytes": 76212,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/oratio.webp": {
+      "blake3": "fe470ad14f2885a74676f4e748352fd72a0dfa8a547c25a8cfe515cbac143882",
+      "bytes": 59494,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/policies.webp": {
+      "blake3": "867529eb0ad495f7a18ca383a412dcdac919759769c2ceba0c5d00e579d5b554",
+      "bytes": 43458,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/populi.webp": {
+      "blake3": "42053ba8d061acf1376f8f6ea5a6f634893e9a6c0245e9ab514e3c582997d15c",
+      "bytes": 74972,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/publications.webp": {
+      "blake3": "5569b95a4ba1f76806733c443d81d4ff5be94892d7bf264362e1c5568997baeb",
+      "bytes": 63042,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/repository.webp": {
+      "blake3": "14f7dd7926963c16592fe9fbbeff898fbb3ff99f66ae1340d9360fd6fecec9e2",
+      "bytes": 69804,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/research.webp": {
+      "blake3": "3487c404a53ad95536fcdc18b3b358a016e6b880d3bac057ac2722880521697c",
+      "bytes": 84186,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/runs.webp": {
+      "blake3": "272d443eb7c8225f63f4a49c949c78ec2d479cf87550ad7a8716308f13445c10",
+      "bytes": 47334,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/scientia.webp": {
+      "blake3": "6d2c9062b0494ec72610fb366da78d0f099ac371c2622ae7eb9529fa0dfa6879",
+      "bytes": 59992,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/skills.webp": {
+      "blake3": "4ca5d407644bc942c9080be8071fe43ce9919d64c3070bf55d40e30f262c1902",
+      "bytes": 58920,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/sub-agents.webp": {
+      "blake3": "aa5cc39b052d6bf44f84c878bdcf29c524f3c766bb839bd8ca49c0b1e70ac8ee",
+      "bytes": 58506,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/tasks.webp": {
+      "blake3": "4923b82f92c07ee502da0958c1bf1837a913e2ff07a4d145dc994d230d5316cf",
+      "bytes": 60610,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/theme-dark.webp": {
+      "blake3": "34f791aa94e62abaf78362b8a69edca4ef0999c3501822999c12dadb6b2090a4",
+      "bytes": 77384,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/theme-high-contrast.webp": {
+      "blake3": "e107b4ed5a73e33b5fd9c48ba29eced9f075505ec28e3620dee372d756baab42",
+      "bytes": 83672,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/theme-travertine.webp": {
+      "blake3": "7dbf331e7ed12375c7e8238b8acbfbad3a06476bbc4a4c67189a2b2a50d3a408",
+      "bytes": 78920,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/theme.webp": {
+      "blake3": "f2c9ba37f75709f536f84644c9232cf2966a9b797df2c5070dea22f2ebdd75d6",
+      "bytes": 82248,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/urbs-civilization.webp": {
+      "blake3": "f5b9265f76e96f88c1080dda1cd5f738373aeb35e526d107b6d94d615f6dd057",
+      "bytes": 102868,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/urbs-imperium-inspector.webp": {
+      "blake3": "b10acb4e3bbfc020e75aff3b83fd175c77dfceeda5963e5852facae63622b981",
+      "bytes": 106644,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "crates/vox-gui/assets/screens/vox-search.webp": {
+      "blake3": "e8400c58bbea0779d187bbbafbed194f614d5d1e5f711d193ba1c1d8d9f2731e",
+      "bytes": 56378,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
     "crates/vox-gui/assets/tours/axis_hero_tour.webp": {
       "blake3": "70242b9a9ee0d628f6cf21272f43ae40a0245cd2faf1dbd63cbb72399ed9701e",
       "bytes": 361466,
@@ -709,20 +1143,6 @@
       "width": 1280,
       "height": 800,
       "blake3": "09e0e42563969ceb3caf9d9da85a38693d13fb42e0a84c0035cb0fad339b66ce",
-      "consumers": []
-    },
-    "docs/src/assets/axis/hd/discovery-dark-1280.webp": {
-      "bytes": 56372,
-      "width": 1280,
-      "height": 800,
-      "blake3": "db52d70c41aa5ad24b74a0e54f04b1d5df7c2e6dc9a9324793cd61cff6d73c43",
-      "consumers": []
-    },
-    "docs/src/assets/axis/hd/discovery-dark-2560.webp": {
-      "bytes": 145798,
-      "width": 2560,
-      "height": 1600,
-      "blake3": "483d5ccaab628cb0a0e947c5f651294b8f8927e10a32ee97b136572c4aed5d7b",
       "consumers": []
     },
     "docs/src/assets/axis/hd/discovery-light-1280.webp": {
@@ -907,20 +1327,6 @@
         "docs-astro/src/data/carousels.ts"
       ]
     },
-    "docs/src/assets/axis/hd/hero-dark-1760.webp": {
-      "bytes": 108548,
-      "width": 1760,
-      "height": 816,
-      "blake3": "d5d8dff8ef8e6b62117ab23d2e394fa541374e99dc52038b1267fb7efcc622db",
-      "consumers": []
-    },
-    "docs/src/assets/axis/hd/hero-dark-880.webp": {
-      "bytes": 41716,
-      "width": 880,
-      "height": 408,
-      "blake3": "80d7bbfe54ea75d658245a78f97be6b214efb7fa5a21df3afc2d8f957dfc75ec",
-      "consumers": []
-    },
     "docs/src/assets/axis/hd/hero-light-1760.webp": {
       "bytes": 137406,
       "width": 1760,
@@ -1024,20 +1430,6 @@
       "width": 1280,
       "height": 800,
       "blake3": "e1a80464880e79746d008778ce6832a67dcaa6c9ebb340937ad7c2ec0bedfddc",
-      "consumers": []
-    },
-    "docs/src/assets/axis/hd/models-dark-1280.webp": {
-      "bytes": 64974,
-      "width": 1280,
-      "height": 800,
-      "blake3": "bd46f5a6345087501ab6dfc59d69b35235f34c75a326108c45425101f201d649",
-      "consumers": []
-    },
-    "docs/src/assets/axis/hd/models-dark-2560.webp": {
-      "bytes": 165182,
-      "width": 2560,
-      "height": 1600,
-      "blake3": "7ce4d3343bde058af760730c0ce9543b41428a5d5a6483f61e7be9c74f8ef406",
       "consumers": []
     },
     "docs/src/assets/axis/hd/models-light-1280.webp": {
@@ -1171,20 +1563,6 @@
       "width": 1280,
       "height": 800,
       "blake3": "272d443eb7c8225f63f4a49c949c78ec2d479cf87550ad7a8716308f13445c10",
-      "consumers": []
-    },
-    "docs/src/assets/axis/hd/scientia-dark-1280.webp": {
-      "bytes": 55498,
-      "width": 1280,
-      "height": 800,
-      "blake3": "685e3b5bbbe64292fbd50743d566d3364db3e30c95433a5b367414efea82ca8b",
-      "consumers": []
-    },
-    "docs/src/assets/axis/hd/scientia-dark-2560.webp": {
-      "bytes": 137496,
-      "width": 2560,
-      "height": 1600,
-      "blake3": "07932f4ff8052b0e7c167e34096819596f103d141a3302f88f56f9c642565462",
       "consumers": []
     },
     "docs/src/assets/axis/hd/scientia-light-1280.webp": {
@@ -1358,20 +1736,6 @@
       "consumers": [
         "docs-astro/src/data/carousels.ts"
       ]
-    },
-    "docs/src/assets/axis/hd/vox-search-dark-1280.webp": {
-      "bytes": 50264,
-      "width": 1280,
-      "height": 800,
-      "blake3": "f558d99782c3f57b09abac492d87288fb150df5fc811fccda9f99de3ce815332",
-      "consumers": []
-    },
-    "docs/src/assets/axis/hd/vox-search-dark-2560.webp": {
-      "bytes": 126956,
-      "width": 2560,
-      "height": 1600,
-      "blake3": "117b444422e4f0351e753ddc7771c2dc7c579e21970f6646a0941e9e7de5e8d0",
-      "consumers": []
     },
     "docs/src/assets/axis/hd/vox-search-light-1280.webp": {
       "bytes": 56378,
