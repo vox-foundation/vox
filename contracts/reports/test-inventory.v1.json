@@ -2,12 +2,12 @@
   "schema_version": 1,
   "summary": {
     "workspace_crate_count": 135,
-    "rust_files_scanned": 5095,
-    "cargo_unit_test_functions": 15710,
-    "cargo_integration_test_functions": 4050,
+    "rust_files_scanned": 5096,
+    "cargo_unit_test_functions": 15703,
+    "cargo_integration_test_functions": 4058,
     "cargo_bench_functions": 0,
     "cargo_ignored_test_functions": 106,
-    "cargo_test_functions_total": 19760,
+    "cargo_test_functions_total": 19761,
     "webir_related_ignored_tests": 1,
     "webir_ignored_tests_likely_retired_note": 0
   },
@@ -125,7 +125,7 @@
       "integration_rs_files": 1
     },
     "vox-cli-research": {
-      "unit_tests": 701,
+      "unit_tests": 698,
       "integration_tests": 8,
       "bench_tests": 0,
       "ignored_tests": 3,
@@ -277,7 +277,7 @@
       "integration_rs_files": 0
     },
     "vox-diagram": {
-      "unit_tests": 235,
+      "unit_tests": 231,
       "integration_tests": 390,
       "bench_tests": 0,
       "ignored_tests": 4,
@@ -790,11 +790,11 @@
     },
     "vox-publisher": {
       "unit_tests": 210,
-      "integration_tests": 48,
+      "integration_tests": 56,
       "bench_tests": 0,
       "ignored_tests": 0,
       "has_integration_dir": true,
-      "integration_rs_files": 16
+      "integration_rs_files": 17
     },
     "vox-python-bridge": {
       "unit_tests": 15,
@@ -1095,7 +1095,7 @@
   },
   "rust_files_by_kind": {
     "benches": 4,
-    "integration_tests": 956,
+    "integration_tests": 957,
     "other": 28,
     "unit_src": 4107
   },
