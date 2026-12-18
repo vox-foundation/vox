@@ -132,7 +132,7 @@ export function TurnProvenancePill({
             <span
               data-slot="provenance-gateway-badge"
               data-testid="turn-provenance-gateway-badge"
-              className="shrink-0 rounded border border-brass/35 bg-brass/10 px-1 text-[10px] text-text-secondary"
+              className="shrink-0 rounded border border-brass/35 bg-brass/10 px-1 text-[11px] text-text-secondary"
             >
               via {resolved.viaGateway}
             </span>

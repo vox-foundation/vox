@@ -59,7 +59,7 @@ export function RomanFlutedPillar(_props: {
 export function RomanSurfaceHeader({
   domainTag: _domainTag,
   title,
-  subtitle: _subtitle,
+  subtitle,
   waxSealBadge,
   icon: _icon,
   gauges,

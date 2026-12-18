@@ -168,7 +168,7 @@ export function ProvenanceHoverPopover({
       >
         <div className="flex items-start justify-between gap-2 border-b border-border-subtle pb-2">
           <div className="min-w-0">
-            <div className="font-display text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">
+            <div className="font-display text-[11px] font-semibold uppercase tracking-[0.13em] text-text-muted">
               {provenance.tierLabel}{provenance.resolvedFrom ? ` · ${provenance.resolvedFrom}` : ''}
             </div>
             <div data-testid="provenance-model-id" className="mt-0.5 truncate font-mono text-xs font-semibold text-text-primary">
@@ -176,8 +176,8 @@ export function ProvenanceHoverPopover({
             </div>
           </div>
           {provenance.mode && (
-            <span data-slot="provenance-clutch-mode" data-testid="provenance-clutch-mode" className="shrink-0 rounded-md border border-brass/35 bg-brass/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-text-primary">
-              Clutch: {modeLabel(provenance.mode)}
+            <span data-slot="provenance-clutch-mode" data-testid="provenance-clutch-mode" className="shrink-0 rounded-md border border-brass/35 bg-brass/10 px-1.5 py-0.5 font-mono text-[11px] font-medium text-text-primary">
+              Mode: {modeLabel(provenance.mode)}
             </span>
           )}
         </div>
@@ -188,21 +188,21 @@ export function ProvenanceHoverPopover({
             <span className="text-text-primary">{provenance.endpointLabel ?? 'unrecorded endpoint'}</span>
           </span>
           {provenance.viaGateway && (
-            <span data-slot="provenance-gateway" data-testid="provenance-via-gateway" className="inline-flex items-center gap-1 rounded border border-brass/40 bg-brass/12 px-1.5 py-0.5 text-[10px] text-text-primary">
+            <span data-slot="provenance-gateway" data-testid="provenance-via-gateway" className="inline-flex items-center gap-1 rounded border border-brass/40 bg-brass/12 px-1.5 py-0.5 text-[11px] text-text-primary">
               via {provenance.viaGateway}
             </span>
           )}
         </div>
 
         <div data-slot="provenance-rationale" data-testid="provenance-why-chosen" className="mt-2 space-y-0.5">
-          <div className="font-display text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">Why Chosen</div>
+          <div className="font-display text-[11px] font-semibold uppercase tracking-[0.13em] text-text-muted">Why Chosen</div>
           <p className="text-[11.5px] leading-snug text-text-primary">{provenance.reason}</p>
-          {provenance.objective && <p className="font-mono text-[10.5px] text-text-secondary">{provenance.objective}</p>}
+          {provenance.objective && <p className="font-mono text-[11px] text-text-secondary">{provenance.objective}</p>}
         </div>
 
         {provenance.topCandidates.length > 0 && (
           <div data-slot="provenance-candidates" className="mt-2.5 space-y-1.5">
-            <div className="font-display text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">
+            <div className="font-display text-[11px] font-semibold uppercase tracking-[0.13em] text-text-muted">
               Top Candidates ({provenance.topCandidates.length})
             </div>
             <div className="space-y-1">
@@ -223,7 +223,7 @@ export function ProvenanceHoverPopover({
                           const pct = val > 0 ? Math.max(4, Math.min(100, Math.round((val / maxAxis) * 100))) : 0;
                           return (
                             <div key={axis.key} className="flex flex-col gap-0.5">
-                              <div className="flex items-center justify-between font-mono text-[10px] text-text-muted">
+                              <div className="flex items-center justify-between font-mono text-[11px] text-text-muted">
                                 <span>{axis.label}</span>
                                 <span className="text-text-secondary">{val.toFixed(2)}</span>
                               </div>
@@ -244,9 +244,9 @@ export function ProvenanceHoverPopover({
 
         {(provenance.fallbackHops.length > 0 || provenance.repairedByModel) && (
           <div data-slot="provenance-hops" data-testid="provenance-fallback-hops" className="mt-2.5 space-y-1 border-t border-border-subtle pt-2">
-            <div className="font-display text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">Cascade & Escalation</div>
+            <div className="font-display text-[11px] font-semibold uppercase tracking-[0.13em] text-text-muted">Fallbacks and escalation</div>
             {provenance.fallbackHops.map((hop, idx) => (
-              <div key={`${hop.from_model}-${hop.to_model}-${idx}`} className="rounded-md border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[10.5px] text-text-secondary">
+              <div key={`${hop.from_model}-${hop.to_model}-${idx}`} className="rounded-md border border-border-subtle bg-overlay-subtle px-2 py-1 font-mono text-[11px] text-text-secondary">
                 <div className="flex items-center gap-1 text-text-primary">
                   <span className="truncate">{hop.from_model}</span>
                   <Icon.arrowRight className="size-3 shrink-0 text-text-muted" aria-hidden="true" />
@@ -259,7 +259,7 @@ export function ProvenanceHoverPopover({
               </div>
             ))}
             {provenance.repairedByModel && (
-              <div data-testid="provenance-repaired-by" className="rounded-md border border-brass/35 bg-brass/10 px-2 py-1 font-mono text-[10.5px] text-text-primary">
+              <div data-testid="provenance-repaired-by" className="rounded-md border border-brass/35 bg-brass/10 px-2 py-1 font-mono text-[11px] text-text-primary">
                 Repaired by {provenance.repairedByModel}
               </div>
             )}
@@ -267,7 +267,7 @@ export function ProvenanceHoverPopover({
         )}
 
         {metrics.length > 0 && (
-          <dl data-slot="provenance-metrics" data-testid="provenance-metrics" className="mt-2.5 grid grid-cols-2 gap-1.5 border-t border-border-subtle pt-2 font-mono text-[10.5px]">
+          <dl data-slot="provenance-metrics" data-testid="provenance-metrics" className="mt-2.5 grid grid-cols-2 gap-1.5 border-t border-border-subtle pt-2 font-mono text-[11px]">
             {metrics.map((m) => (
               <div key={m.label} className="flex items-center justify-between gap-1 rounded bg-overlay-subtle px-2 py-1">
                 <dt className="text-text-muted">{m.label}</dt>
