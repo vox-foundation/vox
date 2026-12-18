@@ -14,8 +14,8 @@ use regex::Regex;
 use serde_json::{Map, Value, json};
 use walkdir::WalkDir;
 
-/// Maximum byte budget for `docs/src/assets/axis/axis_hero_tour.webp` (`480 KiB`).
-pub const MAX_AXIS_HERO_TOUR_BYTES: u64 = 491_520;
+/// Maximum byte budget for `docs/src/assets/axis/axis_hero_tour.webp` (`1 MiB` at 2560w).
+pub const MAX_AXIS_HERO_TOUR_BYTES: u64 = 1_048_576;
 
 /// Maximum Stage-1 compact JSON repair digest token budget (`TOK-04`).
 pub const MAX_STAGE1_DIGEST_TOKENS: u64 = 250;
@@ -42,6 +42,149 @@ const TOUR_MANIFEST_REL: &str = "docs-astro/src/data/tour-manifest.v1.json";
 const CV_BEFORE_AFTER_REL: &str = "docs-astro/src/data/cv-before-after.v1.json";
 const CAROUSELS_TS_REL: &str = "docs-astro/src/data/carousels.ts";
 const HERO_TOUR_WEBP_REL: &str = "docs/src/assets/axis/axis_hero_tour.webp";
+const HERO_BANNER_WEBP_REL: &str = "docs/src/assets/axis/vox_hero_banner.webp";
+
+/// Minimum pixel width for any Axis screenshot a doc may embed (phase 646).
+pub const MIN_DOC_SCREENSHOT_WIDTH: u64 = 2560;
+const SURFACE_REGISTRY_TS_REL: &str =
+    "crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts";
+/// Doc roots scanned for Axis screenshot references (files or directories).
+const DOC_REF_ROOTS: &[&str] = &[
+    "docs/src",
+    "docs-astro/src",
+    "README.md",
+    "crates/vox-gui/README.md",
+];
+const DOC_REF_EXTS: &[&str] = &["md", "mdx", "astro", "ts", "tsx"];
+/// Filenames under `assets/axis/` that are diagrams, not screenshots (CONTEXT D-04).
+const DIAGRAM_NAME_MARKERS: &[&str] = &[
+    "architecture",
+    "diagram",
+    "-arch.",
+    "flywheel.webp",
+    "studio-formats",
+];
+
+/// Every `viewKey` in the generated SURFACE_REGISTRY must have a manifest `surfaces` entry.
+fn check_surface_coverage(
+    root: &Path,
+    obj: &Map<String, Value>,
+    declared_slugs: &BTreeSet<&str>,
+    violations: &mut Vec<String>,
+) {
+    let Ok(ts) = fs::read_to_string(root.join(SURFACE_REGISTRY_TS_REL)) else {
+        violations.push(format!(
+            "missing {SURFACE_REGISTRY_TS_REL} (cannot verify `surfaces` coverage)"
+        ));
+        return;
+    };
+    let surfaces = obj.get("surfaces").and_then(Value::as_object);
+    let key_re = Regex::new(r"viewKey:\s*'([^']+)'").unwrap();
+    for cap in key_re.captures_iter(&ts) {
+        let key = &cap[1];
+        let Some(entry) = surfaces.and_then(|m| m.get(key)) else {
+            violations.push(format!(
+                "SURFACE_REGISTRY viewKey `{key}` has no `surfaces` entry in {TOUR_MANIFEST_REL}"
+            ));
+            continue;
+        };
+        match entry.get("capture").and_then(Value::as_str) {
+            Some("live") => {
+                let slug = entry.get("slug").and_then(Value::as_str).unwrap_or("");
+                if !declared_slugs.contains(slug) {
+                    violations.push(format!(
+                        "surface `{key}` is `capture: live` but slug {slug:?} is not in `tour_slides`/`extra_slides`"
+                    ));
+                }
+            }
+            Some("skip")
+                if entry
+                    .get("reason")
+                    .and_then(Value::as_str)
+                    .is_some_and(|r| !r.is_empty()) => {}
+            _ => violations.push(format!(
+                "surface `{key}` needs `capture: live` or `capture: skip` with a `reason`"
+            )),
+        }
+    }
+}
+
+/// Map a doc reference to its repo-relative path if it is an in-scope Axis screenshot.
+fn in_scope_screenshot(reference: &str) -> Option<String> {
+    let tail = &reference[reference.find("assets/")?..];
+    let (canon, name) = if let Some(rest) = tail.strip_prefix("assets/axis/") {
+        (format!("docs/src/assets/axis/{rest}"), rest)
+    } else if let Some(rest) = tail.strip_prefix("assets/screens/") {
+        (format!("crates/vox-gui/assets/screens/{rest}"), rest)
+    } else {
+        return None;
+    };
+    let is_diagram =
+        !name.starts_with("hd/") && DIAGRAM_NAME_MARKERS.iter().any(|m| name.contains(m));
+    (!is_diagram).then_some(canon)
+}
+
+/// Every in-scope Axis screenshot referenced by a doc must be a manifest asset at >= 2560px.
+fn check_doc_refs(root: &Path, obj: &Map<String, Value>, violations: &mut Vec<String>) {
+    let assets = obj.get("assets").and_then(Value::as_object);
+    let aliases = obj.get("aliases").and_then(Value::as_object);
+    let ref_re =
+        Regex::new(r"assets/(?:axis|screens)/[A-Za-z0-9_./-]+?\.(?:webp|png|jpe?g|gif)").unwrap();
+    for rel_root in DOC_REF_ROOTS {
+        for entry in WalkDir::new(root.join(rel_root))
+            .into_iter()
+            .filter_map(Result::ok)
+        {
+            let path = entry.path();
+            let rel = path
+                .strip_prefix(root)
+                .unwrap_or(path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            let ext_ok = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| DOC_REF_EXTS.contains(&e));
+            if !entry.file_type().is_file()
+                || !ext_ok
+                || rel.starts_with("docs/src/archive/")
+                || rel.contains(".generated.")
+            {
+                continue;
+            }
+            let Ok(text) = fs::read_to_string(path) else {
+                continue;
+            };
+            for (i, line) in text.lines().enumerate() {
+                for m in ref_re.find_iter(line) {
+                    let Some(canon) = in_scope_screenshot(m.as_str()) else {
+                        continue;
+                    };
+                    let loc = format!("{rel}:{}", i + 1);
+                    match assets.and_then(|a| a.get(&canon)) {
+                        None => {
+                            let hint = aliases
+                                .and_then(|a| a.get(&canon))
+                                .and_then(Value::as_str)
+                                .map(|to| format!(" (legacy alias: repoint to `{to}`)"))
+                                .unwrap_or_default();
+                            violations
+                                .push(format!("{loc}: `{canon}` not in manifest `assets`{hint}"));
+                        }
+                        Some(meta) => {
+                            let w = meta.get("width").and_then(Value::as_u64).unwrap_or(0);
+                            if w < MIN_DOC_SCREENSHOT_WIDTH {
+                                violations.push(format!(
+                                    "{loc}: `{canon}` is {w}px, narrower than {MIN_DOC_SCREENSHOT_WIDTH}px"
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 /// One deterministic entry in the GUI source Merkle manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -208,28 +351,6 @@ fn parse_string_list(val: Option<&Value>, field_name: &str, required: bool) -> R
     Ok(out)
 }
 
-const TUTORIAL_WEBP_REL_PATHS: &[&str] = &[
-    "docs/src/assets/axis/urbs-civilization.webp",
-    "docs/src/assets/axis/urbs-imperium-inspector.webp",
-    "docs/src/assets/axis/chat-multidock.webp",
-    "docs/src/assets/axis/harness.webp",
-    "docs/src/assets/axis/research-arcane.webp",
-    "docs/src/assets/axis/research-slate.webp",
-    "docs/src/assets/axis/memory-arcane.webp",
-    "docs/src/assets/axis/memory-slate.webp",
-    "docs/src/assets/axis/doc-reader-arcane.webp",
-    "docs/src/assets/axis/doc-reader-slate.webp",
-    "docs/src/assets/axis/publications-arcane.webp",
-    "docs/src/assets/axis/theme-arcane.webp",
-    "docs/src/assets/axis/theme-slate.webp",
-    "docs/src/assets/axis/theme-glacier.webp",
-    "docs/src/assets/axis/theme-high-contrast.webp",
-    "docs/src/assets/axis/vox-search-arcane.webp",
-    "docs/src/assets/axis/discovery-arcane.webp",
-    "docs/src/assets/axis/scientia-arcane.webp",
-    "docs/src/assets/axis/mens.webp",
-];
-
 fn expected_hd_asset_rel_paths(tour_slides: &[String], extra_slides: &[String]) -> Vec<String> {
     let mut slugs = Vec::new();
     let mut seen = BTreeSet::new();
@@ -274,12 +395,10 @@ pub fn write_fingerprint_in(root: &Path) -> Result<String> {
     let extra_slides = parse_string_list(obj.get("extra_slides"), "extra_slides", false)?;
 
     let mut required_assets = expected_hd_asset_rel_paths(&tour_slides, &extra_slides);
-    for tut_rel in TUTORIAL_WEBP_REL_PATHS {
-        if root.join(tut_rel).is_file() {
-            required_assets.push((*tut_rel).to_string());
-        }
-    }
     required_assets.push(HERO_TOUR_WEBP_REL.to_string());
+    if root.join(HERO_BANNER_WEBP_REL).is_file() {
+        required_assets.push(HERO_BANNER_WEBP_REL.to_string());
+    }
 
     let mut existing_assets: Map<String, Value> = obj
         .remove("assets")
@@ -596,32 +715,7 @@ pub fn check_in(root: &Path) -> Result<()> {
         }
     }
 
-    // 4b. Verify all tutorial WebPs present in `assets` (or on disk in real repo checkouts)
-    for tut_rel in TUTORIAL_WEBP_REL_PATHS {
-        let in_manifest = assets_map.is_some_and(|m| m.contains_key(*tut_rel));
-        let abs = root.join(tut_rel);
-        if in_manifest || abs.is_file() {
-            match fs::read(&abs) {
-                Ok(bytes) => {
-                    if bytes.is_empty() {
-                        violations.push(format!("empty 0-byte tutorial WebP capture: {tut_rel}"));
-                    } else {
-                        validate_asset_against_manifest(
-                            tut_rel,
-                            &bytes,
-                            assets_map,
-                            &mut violations,
-                        );
-                    }
-                }
-                Err(_) => {
-                    violations.push(format!("missing tutorial WebP capture: {tut_rel}"));
-                }
-            }
-        }
-    }
-
-    // 5. Animated hero tour WebP exists, <= 491_520 bytes, and matches manifest BLAKE3
+    // 5. Animated hero tour WebP exists, <= MAX_AXIS_HERO_TOUR_BYTES, and matches manifest BLAKE3
     let hero_abs = root.join(HERO_TOUR_WEBP_REL);
     match fs::read(&hero_abs) {
         Ok(bytes) => {
@@ -653,6 +747,11 @@ pub fn check_in(root: &Path) -> Result<()> {
         Err(_) => {
             violations.push(format!("missing hero tour WebP: {HERO_TOUR_WEBP_REL}"));
         }
+    }
+
+    // 5b. 2560 hero banner (when present) matches its manifest BLAKE3
+    if let Ok(bytes) = fs::read(root.join(HERO_BANNER_WEBP_REL)) {
+        validate_asset_against_manifest(HERO_BANNER_WEBP_REL, &bytes, assets_map, &mut violations);
     }
 
     if let Some(map) = assets_map {
@@ -743,6 +842,15 @@ pub fn check_in(root: &Path) -> Result<()> {
         Err(_) => violations.push(format!("missing {CAROUSELS_TS_REL}")),
     }
 
+    // 8. Phase 646: registry coverage + doc references (>= 2560px, in manifest)
+    let declared_slugs: BTreeSet<&str> = tour_slides
+        .iter()
+        .chain(extra_slides.iter())
+        .map(String::as_str)
+        .collect();
+    check_surface_coverage(root, obj, &declared_slugs, &mut violations);
+    check_doc_refs(root, obj, &mut violations);
+
     if !violations.is_empty() {
         bail!(
             "gui-tour-parity failed with {} violation(s):\n  - {}\nRemediation: run `vox run scripts/docs/refresh-axis-tour.vox` (or `vox ci gui-tour-parity --write-fingerprint` after encoding).",
@@ -829,12 +937,27 @@ mod tests {
         write_file_p(root, HERO_TOUR_WEBP_REL, &vec![b'W'; 120_000]);
 
         let manifest = json!({
-            "schema_version": 1,
+            "schema_version": 2,
             "captured_at": "2026-12-09T12:00:00Z",
             "surface_registry_total": 33,
             "tour_slides": tour_slides,
             "extra_slides": extra_slides,
+            "surfaces": {
+                "gamify": { "capture": "live", "slug": "urbs-civilization" },
+                "harness-health": { "capture": "live", "slug": "harness-health" },
+                "vox-search": { "capture": "live", "slug": "vox-search" },
+                "scientia": { "capture": "live", "slug": "scientia" },
+            },
+            "aliases": {
+                "docs/src/assets/axis/old-arcane.webp":
+                    "docs/src/assets/axis/hd/vox-search-light-2560.webp",
+            },
         });
+        write_file_p(
+            root,
+            SURFACE_REGISTRY_TS_REL,
+            b"export const SURFACE_REGISTRY = [\n  { viewKey: 'gamify', tier: 'live_backend' },\n  { viewKey: 'harness-health', tier: 'live_backend' },\n  { viewKey: 'vox-search', tier: 'live_backend' },\n  { viewKey: 'scientia', tier: 'live_backend' },\n  { viewKey: null, tier: 'none' },\n];\n",
+        );
         write_file_p(
             root,
             TOUR_MANIFEST_REL,
@@ -871,7 +994,83 @@ export const subsystems = [
         write_file_p(root, CAROUSELS_TS_REL, carousels.as_bytes());
 
         write_fingerprint_in(root).expect("initial write-fingerprint must succeed");
+        // `write_fingerprint_in` records bytes + blake3 only; widths come from the encoder.
+        let manifest_path = root.join(TOUR_MANIFEST_REL);
+        let mut doc: Value =
+            serde_json::from_str(&fs::read_to_string(&manifest_path).unwrap()).unwrap();
+        for (key, meta) in doc["assets"].as_object_mut().unwrap() {
+            let w = if key.ends_with("-2560.webp") {
+                2560
+            } else {
+                1280
+            };
+            meta["width"] = json!(w);
+        }
+        fs::write(&manifest_path, serde_json::to_string_pretty(&doc).unwrap()).unwrap();
         tmp
+    }
+
+    fn doc_check(root: &Path, doc_body: &str) -> String {
+        write_file_p(root, "docs/src/tutorials/t.md", doc_body.as_bytes());
+        check_in(root)
+            .map(|()| String::new())
+            .unwrap_or_else(|e| e.to_string())
+    }
+
+    #[test]
+    fn doc_ref_to_2560_manifest_asset_passes() {
+        let tmp = seed_valid_workspace();
+        let err = doc_check(
+            tmp.path(),
+            "![x](/assets/axis/hd/vox-search-dark-2560.webp)\n",
+        );
+        assert_eq!(err, "", "2560 manifest asset must pass");
+    }
+
+    #[test]
+    fn doc_ref_narrower_than_2560_fails() {
+        let tmp = seed_valid_workspace();
+        let err = doc_check(
+            tmp.path(),
+            "![x](/assets/axis/hd/vox-search-dark-1280.webp)\n",
+        );
+        assert!(err.contains("narrower than 2560"), "got: {err}");
+    }
+
+    #[test]
+    fn doc_ref_not_in_manifest_fails() {
+        let tmp = seed_valid_workspace();
+        let err = doc_check(tmp.path(), "![x](../assets/axis/nope.webp)\n");
+        assert!(err.contains("not in manifest"), "got: {err}");
+    }
+
+    #[test]
+    fn doc_ref_to_legacy_alias_fails_with_repoint_hint() {
+        let tmp = seed_valid_workspace();
+        let err = doc_check(tmp.path(), "![x](/assets/axis/old-arcane.webp)\n");
+        assert!(err.contains("legacy alias"), "got: {err}");
+        assert!(err.contains("vox-search-light-2560"), "got: {err}");
+    }
+
+    #[test]
+    fn out_of_scope_rasters_are_ignored() {
+        let tmp = seed_valid_workspace();
+        let body =
+            "![d](/assets/diagrams/foo.webp) ![a](/assets/axis/axis_dual_mode_architecture.webp)\n";
+        assert_eq!(doc_check(tmp.path(), body), "");
+    }
+
+    #[test]
+    fn registry_view_key_missing_from_surfaces_fails() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        write_file_p(
+            root,
+            SURFACE_REGISTRY_TS_REL,
+            b"export const R = [{ viewKey: 'brand-new-view', tier: 'live_backend' }];\n",
+        );
+        let err = check_in(root).unwrap_err().to_string();
+        assert!(err.contains("brand-new-view"), "got: {err}");
     }
 
     #[test]
@@ -883,7 +1082,7 @@ export const subsystems = [
         let (digest_before, entries) = compute_gui_source_merkle_blake3(root).unwrap();
         assert_eq!(
             entries.len(),
-            6,
+            7,
             "node_modules, dist, and .DS_Store must be excluded"
         );
 
@@ -995,8 +1194,9 @@ export const subsystems = [
             .expect_err("oversized axis_hero_tour.webp must fail closed")
             .to_string();
         assert!(
-            err.contains("axis_hero_tour.webp") && err.contains("491520"),
-            "expected 491_520 byte budget error, got: {err}"
+            err.contains("axis_hero_tour.webp")
+                && err.contains(&MAX_AXIS_HERO_TOUR_BYTES.to_string()),
+            "expected hero byte budget error, got: {err}"
         );
     }
 
