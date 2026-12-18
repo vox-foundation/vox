@@ -7,9 +7,41 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
 const TIMEOUT: Duration = Duration::from_secs(3);
+/// Hard cap on a response body: a local model server never needs more, a hostile one must not exhaust memory.
+const MAX_RESPONSE_BYTES: u64 = 8 * 1024 * 1024;
+
+fn has_ctl_or_space(s: &str) -> bool {
+    s.bytes().any(|b| b <= 0x20 || b == 0x7f)
+}
+
+/// True when `url` is `http://` and its host is loopback (`localhost`, 127.0.0.0/8, `::1`).
+pub fn is_loopback_url(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("http://") else {
+        return false;
+    };
+    if has_ctl_or_space(rest) {
+        return false;
+    }
+    let hostport = rest.split('/').next().unwrap_or("");
+    if hostport.contains('@') {
+        return false;
+    }
+    let host = match hostport.strip_prefix('[') {
+        Some(h) => h.split(']').next().unwrap_or(""),
+        None => hostport.rsplit_once(':').map_or(hostport, |(h, _)| h),
+    };
+    host == "localhost"
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
 
 /// Send `method path` with optional JSON body; returns the response body on a 2xx status.
 pub fn request(method: &str, url: &str, body: Option<&serde_json::Value>) -> Option<String> {
+    // Reject CR/LF/space/control bytes so a hostile URL or method cannot inject headers or requests.
+    if has_ctl_or_space(url) || has_ctl_or_space(method) {
+        return None;
+    }
     let rest = url.strip_prefix("http://")?;
     let (hostport, path) = rest
         .split_once('/')
@@ -26,7 +58,10 @@ pub fn request(method: &str, url: &str, body: Option<&serde_json::Value>) -> Opt
     );
     s.write_all(req.as_bytes()).ok()?;
     let mut buf = Vec::new();
-    s.read_to_end(&mut buf).ok()?;
+    (&mut s)
+        .take(MAX_RESPONSE_BYTES)
+        .read_to_end(&mut buf)
+        .ok()?;
     let text = String::from_utf8_lossy(&buf);
     let (head, body) = text.split_once("\r\n\r\n")?;
     let status: u16 = head.split_whitespace().nth(1)?.parse().ok()?;
@@ -74,4 +109,21 @@ pub fn mock_server(responses: Vec<String>) -> String {
         }
     });
     url
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn loopback_check_and_header_injection_are_refused() {
+        assert!(is_loopback_url("http://127.0.0.1:8080/v1"));
+        assert!(is_loopback_url("http://localhost:1/x"));
+        assert!(is_loopback_url("http://[::1]:80"));
+        assert!(!is_loopback_url("http://example.com/x"));
+        assert!(!is_loopback_url("https://127.0.0.1/x"));
+        assert!(!is_loopback_url("http://127.0.0.1@evil.com/x"));
+        assert!(request("GET", "http://127.0.0.1:9/a\r\nX: y", None).is_none());
+        assert!(request("GET\r\nX: y", "http://127.0.0.1:9/", None).is_none());
+    }
 }

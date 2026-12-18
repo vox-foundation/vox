@@ -207,6 +207,11 @@ impl ModelReader {
         } else {
             format!("{base}/v1/chat/completions")
         };
+        // Untrusted page text goes to this endpoint over cleartext http: loopback only.
+        if !vox_orchestrator::models::edge_http::is_loopback_url(&url) {
+            tracing::warn!(target: "vox_quarantine", "VOX_CAMEL_READER_URL must be an http loopback URL; using the extractive reader");
+            return None;
+        }
         let model = std::env::var("VOX_CAMEL_READER_MODEL").unwrap_or_default();
         Some(Self { url, model })
     }
