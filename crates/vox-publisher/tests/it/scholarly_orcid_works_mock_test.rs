@@ -1,0 +1,216 @@
+//! ORCID Works write path against a local axum mock (no network).
+use crate::common::wait_for_local_server;
+use std::sync::{Arc, Mutex};
+
+use axum::{
+    Router,
+    body::Bytes,
+    extract::{Path, State},
+    http::{HeaderMap, StatusCode, header},
+    response::IntoResponse,
+    routing::{post, put},
+};
+use serde_json::{Value, json};
+use tokio::net::TcpListener;
+use vox_publisher::scholarly::ScholarlyError;
+use vox_publisher::scholarly::orcid_oauth::{PkceVerifier, TokenExchangeRequest};
+use vox_publisher::scholarly::orcid_works::{
+    OrcidContributor, OrcidEndpoints, OrcidEnv, OrcidExternalId, OrcidWork, OrcidWorksClient,
+    exchange_token,
+};
+
+#[derive(Default)]
+struct Seen {
+    /// (method, path, auth header, body)
+    calls: Vec<(String, String, String, String)>,
+    fail_status: Option<u16>,
+}
+type Shared = Arc<Mutex<Seen>>;
+
+fn rec(s: &Shared, m: &str, p: &str, h: &HeaderMap, b: &Bytes) -> Option<u16> {
+    let mut g = s.lock().unwrap();
+    let auth = h
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_string();
+    g.calls.push((
+        m.into(),
+        p.into(),
+        auth,
+        String::from_utf8_lossy(b).into_owned(),
+    ));
+    g.fail_status
+}
+
+async fn create(
+    State(s): State<Shared>,
+    Path(orcid): Path<String>,
+    h: HeaderMap,
+    b: Bytes,
+) -> impl IntoResponse {
+    if let Some(code) = rec(&s, "POST", &format!("/v3.0/{orcid}/work"), &h, &b) {
+        return (
+            StatusCode::from_u16(code).unwrap(),
+            HeaderMap::new(),
+            "boom".to_string(),
+        );
+    }
+    let mut out = HeaderMap::new();
+    out.insert(
+        header::LOCATION,
+        format!("https://api.sandbox.orcid.org/v3.0/{orcid}/work/424242")
+            .parse()
+            .unwrap(),
+    );
+    (StatusCode::CREATED, out, String::new())
+}
+
+async fn update(
+    State(s): State<Shared>,
+    Path((orcid, pc)): Path<(String, String)>,
+    h: HeaderMap,
+    b: Bytes,
+) -> impl IntoResponse {
+    if let Some(code) = rec(&s, "PUT", &format!("/v3.0/{orcid}/work/{pc}"), &h, &b) {
+        return (StatusCode::from_u16(code).unwrap(), "boom".to_string());
+    }
+    (StatusCode::OK, "{}".to_string())
+}
+
+async fn token(State(s): State<Shared>, h: HeaderMap, b: Bytes) -> impl IntoResponse {
+    if let Some(code) = rec(&s, "POST", "/oauth/token", &h, &b) {
+        return (StatusCode::from_u16(code).unwrap(), "denied".to_string());
+    }
+    (
+        StatusCode::OK,
+        json!({"access_token":"tok-abc","token_type":"bearer","orcid":"0000-0001-2345-6789"})
+            .to_string(),
+    )
+}
+
+async fn spawn() -> (String, Shared) {
+    let seen: Shared = Arc::default();
+    let app = Router::new()
+        .route("/v3.0/{orcid}/work", post(create))
+        .route("/v3.0/{orcid}/work/{pc}", put(update))
+        .route("/oauth/token", post(token))
+        .with_state(seen.clone());
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+    wait_for_local_server(addr, "orcid mock").await;
+    (format!("http://{addr}"), seen)
+}
+
+fn work() -> OrcidWork {
+    OrcidWork {
+        title: "A Title".into(),
+        short_description: Some("abstract".into()),
+        work_type: "JOURNAL_ARTICLE".into(),
+        publication_year: 2026,
+        publication_month: Some(12),
+        publication_day: None,
+        external_ids: vec![OrcidExternalId {
+            id_type: "doi".into(),
+            value: "10.5281/zenodo.1".into(),
+        }],
+        url: Some("https://doi.org/10.5281/zenodo.1".into()),
+        contributors: vec![OrcidContributor {
+            name: "Ada L".into(),
+            role: "AUTHOR".into(),
+        }],
+    }
+}
+
+const ORCID: &str = "0000-0001-2345-6789";
+
+#[tokio::test]
+async fn create_returns_put_code_and_uses_bearer() {
+    let (base, seen) = spawn().await;
+    let c = OrcidWorksClient::new(base, "tok".into()).unwrap();
+    let pc = c.upsert_work(ORCID, &work(), None).await.unwrap();
+    assert_eq!(pc, "424242");
+    let g = seen.lock().unwrap();
+    assert_eq!(g.calls.len(), 1);
+    assert_eq!(g.calls[0].0, "POST");
+    assert_eq!(g.calls[0].2, "Bearer tok");
+    let body: Value = serde_json::from_str(&g.calls[0].3).unwrap();
+    assert_eq!(body["title"]["title"]["value"], "A Title");
+    assert_eq!(body["type"], "JOURNAL_ARTICLE");
+    assert_eq!(
+        body["external-ids"]["external-id"][0]["external-id-relationship"],
+        "self"
+    );
+    assert!(body.get("put-code").is_none());
+}
+
+#[tokio::test]
+async fn stored_put_code_issues_put_with_put_code_in_body() {
+    let (base, seen) = spawn().await;
+    let c = OrcidWorksClient::new(base, "tok".into()).unwrap();
+    let pc = c.upsert_work(ORCID, &work(), Some("424242")).await.unwrap();
+    assert_eq!(pc, "424242");
+    let g = seen.lock().unwrap();
+    assert_eq!(g.calls[0].0, "PUT");
+    assert_eq!(g.calls[0].1, format!("/v3.0/{ORCID}/work/424242"));
+    let body: Value = serde_json::from_str(&g.calls[0].3).unwrap();
+    assert_eq!(body["put-code"], 424242);
+}
+
+#[tokio::test]
+async fn non_2xx_is_classified_error() {
+    let (base, seen) = spawn().await;
+    let c = OrcidWorksClient::new(base, "tok".into()).unwrap();
+    seen.lock().unwrap().fail_status = Some(401);
+    let e = c.upsert_work(ORCID, &work(), None).await.unwrap_err();
+    assert!(
+        matches!(e, ScholarlyError::Auth { status: 401, .. }),
+        "{e:?}"
+    );
+    seen.lock().unwrap().fail_status = Some(409);
+    let e = c.upsert_work(ORCID, &work(), Some("1")).await.unwrap_err();
+    assert!(
+        matches!(e, ScholarlyError::Http { status: 409, .. }),
+        "{e:?}"
+    );
+    seen.lock().unwrap().fail_status = Some(503);
+    assert!(
+        c.upsert_work(ORCID, &work(), None)
+            .await
+            .unwrap_err()
+            .retryable()
+    );
+}
+
+#[tokio::test]
+async fn token_exchange_parses_token_and_checks_status() {
+    let (base, seen) = spawn().await;
+    let req = TokenExchangeRequest {
+        client_id: "APP-X".into(),
+        client_secret: "sec".into(),
+        code: "code1".into(),
+        redirect_uri: "http://localhost/cb".into(),
+        code_verifier: PkceVerifier("ver".into()),
+    };
+    let t = exchange_token(&base, &req).await.unwrap();
+    assert_eq!(t.access_token, "tok-abc");
+    assert!(
+        seen.lock().unwrap().calls[0]
+            .3
+            .contains("code_verifier=ver")
+    );
+    seen.lock().unwrap().fail_status = Some(400);
+    assert!(exchange_token(&base, &req).await.is_err());
+}
+
+#[test]
+fn production_is_never_the_default() {
+    assert_eq!(OrcidEnv::default(), OrcidEnv::Sandbox);
+    let d = OrcidEndpoints::from_env(OrcidEnv::default());
+    assert!(d.api_base.contains("sandbox.orcid.org"));
+    assert!(d.oauth_base.contains("sandbox.orcid.org"));
+    let p = OrcidEndpoints::from_env(OrcidEnv::Production);
+    assert_eq!(p.api_base, "https://api.orcid.org");
+    assert_eq!(p.oauth_base, "https://orcid.org");
+}

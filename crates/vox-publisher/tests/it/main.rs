@@ -13,6 +13,7 @@ mod provider_atlas;
 mod route_simulation_golden;
 mod routing_policy_tests;
 mod scholarly_openreview_mock_test;
+mod scholarly_orcid_works_mock_test;
 mod scholarly_zenodo_mock_test;
 mod scientia_novelty_acceptance;
 mod trust_snapshot;
