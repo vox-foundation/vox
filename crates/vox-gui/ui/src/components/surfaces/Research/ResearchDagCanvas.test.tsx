@@ -100,3 +100,19 @@ describe('ResearchDagCanvas', () => {
     expect(container.querySelectorAll('[data-testid^="dag-node-n-"]')).toHaveLength(0);
   });
 });
+
+describe('ResearchDagCanvas without per-node waves', () => {
+  it('lays nodes out by kind and hides the W badge when wave is absent', () => {
+    const nodes = [
+      { id: 'q0', label: 'Root', wave: 0, kind: 'query' as const, status: 'pending' as const },
+      { id: 's1', label: 'Sub', kind: 'subquery' as const, status: 'pending' as const },
+      { id: 'c1', label: 'Claim', kind: 'claim' as const, status: 'verified' as const },
+    ];
+    render(<ResearchDagCanvas nodes={nodes} edges={[]} />);
+    expect(screen.getByTestId('dag-node-q0')).toHaveTextContent('W0');
+    expect(screen.getByTestId('dag-node-s1')).not.toHaveTextContent(/W\d/);
+    expect(screen.getByTestId('dag-node-c1')).not.toHaveTextContent(/W\d/);
+    const x = (id: string) => screen.getByTestId(`dag-node-${id}`).getAttribute('transform');
+    expect(new Set([x('q0'), x('s1'), x('c1')]).size).toBe(3);
+  });
+});

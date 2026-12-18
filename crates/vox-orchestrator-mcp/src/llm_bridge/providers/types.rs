@@ -5,6 +5,14 @@ pub(crate) struct GeminiResponse {
     pub candidates: Option<Vec<GeminiCandidate>>,
     #[serde(rename = "usageMetadata")]
     pub usage_metadata: Option<GeminiUsageMeta>,
+    #[serde(default, rename = "promptFeedback")]
+    pub prompt_feedback: Option<GeminiPromptFeedback>,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct GeminiPromptFeedback {
+    #[serde(default, rename = "blockReason")]
+    pub block_reason: Option<String>,
 }
 
 /// One web source behind a research answer, in a provider-neutral shape.
@@ -29,6 +37,8 @@ pub(crate) struct GeminiCandidate {
     pub grounding_metadata: Option<GeminiGroundingMetadata>,
     #[serde(rename = "citationMetadata")]
     pub citation_metadata: Option<GeminiCitationMetadata>,
+    #[serde(default, rename = "finishReason")]
+    pub finish_reason: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
