@@ -188,6 +188,7 @@ mod tests {
                 corroboration_counts: Vec::new(),
                 wave_count: 1,
                 wave_stability: Some(1.0),
+                wave_metrics: Vec::new(),
                 low_grounding_evidence: false,
                 subqueries: Vec::new(),
                 synthesis_model: "test-model".to_string(),

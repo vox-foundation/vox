@@ -62,6 +62,7 @@ fn research_metadata_planner_degraded_round_trips_json() {
         corroboration_counts: vec![],
         wave_count: 1,
         wave_stability: None,
+        wave_metrics: Vec::new(),
         low_grounding_evidence: false,
         subqueries: vec![],
         synthesis_model: String::new(),
