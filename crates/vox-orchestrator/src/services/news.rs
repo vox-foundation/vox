@@ -216,6 +216,9 @@ impl NewsService {
                         vox_publisher::ChannelOutcome::DryRun { external_id } => {
                             ("dry_run", external_id.clone())
                         }
+                        vox_publisher::ChannelOutcome::HandedOff { handoff_id } => {
+                            ("handed_off", Some(handoff_id.clone()))
+                        }
                         vox_publisher::ChannelOutcome::Failed { .. } => ("failed", None),
                         vox_publisher::ChannelOutcome::Disabled => ("disabled", None),
                     };
@@ -241,7 +244,14 @@ impl NewsService {
                         )
                         .await;
                 }
-                if gate.live_publish_allowed && result.all_enabled_channels_succeeded(&item) {
+                if gate.live_publish_allowed && result.all_enabled_channels_settled(&item) {
+                    // Settled (incl. handed off to vox-ops) stops the next tick re-handing the
+                    // same digest; the state below still says whether it was actually published.
+                    let state = if result.all_enabled_channels_succeeded(&item) {
+                        "published"
+                    } else {
+                        "handed_off"
+                    };
                     let _ = db
                         .mark_news_published(
                             id,
@@ -254,7 +264,7 @@ impl NewsService {
                     let _ = db
                         .set_publication_state(
                             id,
-                            "published",
+                            state,
                             Some(
                                 &serde_json::json!({
                                     "channel_group": "community_syndication"

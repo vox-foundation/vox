@@ -115,8 +115,8 @@ impl Publisher {
                     external_id: Some(format!("dry-run-tweet-{}", item.id)),
                 };
             } else if self.config.twitter_bearer_token.is_some() {
-                result.twitter = ChannelOutcome::DryRun {
-                    external_id: Some("queued:vox-ops-syndication".to_string()),
+                result.twitter = ChannelOutcome::HandedOff {
+                    handoff_id: "queued:vox-ops-syndication".to_string(),
                 };
             } else {
                 warn!("Twitter config present but no API token.");
@@ -184,8 +184,8 @@ impl Publisher {
                     external_id: Some(format!("dry-run-oc-{}", item.id)),
                 };
             } else if self.config.open_collective_token.is_some() {
-                result.open_collective = ChannelOutcome::DryRun {
-                    external_id: Some("queued:vox-ops-syndication".to_string()),
+                result.open_collective = ChannelOutcome::HandedOff {
+                    handoff_id: "queued:vox-ops-syndication".to_string(),
                 };
             } else {
                 result.open_collective = ChannelOutcome::Failed {
@@ -211,8 +211,8 @@ impl Publisher {
                     external_id: Some(format!("dry-run-reddit-{}", item.id)),
                 };
             } else {
-                result.reddit = ChannelOutcome::DryRun {
-                    external_id: Some("queued:vox-ops-syndication".to_string()),
+                result.reddit = ChannelOutcome::HandedOff {
+                    handoff_id: "queued:vox-ops-syndication".to_string(),
                 };
             }
         }
@@ -269,8 +269,8 @@ impl Publisher {
                     yt.video_asset_ref
                 );
             } else {
-                result.youtube = ChannelOutcome::DryRun {
-                    external_id: Some("queued:vox-ops-syndication".to_string()),
+                result.youtube = ChannelOutcome::HandedOff {
+                    handoff_id: "queued:vox-ops-syndication".to_string(),
                 };
             }
         }
@@ -321,8 +321,8 @@ impl Publisher {
                     external_id: Some(format!("dry-run-bluesky-{}", item.id)),
                 };
             } else {
-                result.bluesky = ChannelOutcome::DryRun {
-                    external_id: Some("queued:vox-ops-syndication".to_string()),
+                result.bluesky = ChannelOutcome::HandedOff {
+                    handoff_id: "queued:vox-ops-syndication".to_string(),
                 };
             }
         }
@@ -341,8 +341,8 @@ impl Publisher {
                     external_id: Some(format!("dry-run-mastodon-{}", item.id)),
                 };
             } else {
-                result.mastodon = ChannelOutcome::DryRun {
-                    external_id: Some("queued:vox-ops-syndication".to_string()),
+                result.mastodon = ChannelOutcome::HandedOff {
+                    handoff_id: "queued:vox-ops-syndication".to_string(),
                 };
             }
         }
@@ -358,8 +358,8 @@ impl Publisher {
                     external_id: Some(format!("dry-run-linkedin-{}", item.id)),
                 };
             } else {
-                result.linkedin = ChannelOutcome::DryRun {
-                    external_id: Some("queued:vox-ops-syndication".to_string()),
+                result.linkedin = ChannelOutcome::HandedOff {
+                    handoff_id: "queued:vox-ops-syndication".to_string(),
                 };
             }
         }
@@ -378,8 +378,8 @@ impl Publisher {
                     external_id: Some(format!("dry-run-discord-{}", item.id)),
                 };
             } else {
-                result.discord = ChannelOutcome::DryRun {
-                    external_id: Some("queued:vox-ops-syndication".to_string()),
+                result.discord = ChannelOutcome::HandedOff {
+                    handoff_id: "queued:vox-ops-syndication".to_string(),
                 };
             }
         }
