@@ -319,6 +319,18 @@ mod tests {
         assert!(events.is_empty(), "{events:?}");
     }
 
+    #[test]
+    fn single_signal_sentences_are_not_claims() {
+        for s in [
+            "You could open crates/vox-search/src/lib.rs and look around there.",
+            "The whole run finished in about 42 ms on my laptop today overall.",
+            "It broke because the config was missing for that particular setup.",
+        ] {
+            assert!(!is_claim_sentence(s), "{s}");
+        }
+        assert!(is_claim_sentence(SUBSTANTIVE));
+    }
+
     #[tokio::test]
     async fn rerun_is_idempotent() {
         let (db, conv) = db_with(&[("assistant", SUBSTANTIVE)]).await;
