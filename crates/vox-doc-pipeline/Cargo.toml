@@ -16,6 +16,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = { workspace = true }
+aho-corasick = { workspace = true }
 vox-bounded-fs = { workspace = true }
 vox-kb-facets = { workspace = true }
 vox-diagram = { workspace = true }

@@ -17164,6 +17164,7 @@ dependencies = [
 name = "vox-doc-pipeline"
 version = "0.6.0"
 dependencies = [
+ "aho-corasick",
  "anyhow",
  "chrono",
  "ignore",
