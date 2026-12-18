@@ -5,14 +5,6 @@ sort_order: 0
 category: "Getting Started"
 status: "current"
 training_eligible: true
-head:
-  - tag: link
-    attrs:
-      rel: preload
-      as: image
-      href: ./assets/vox_hero_banner.webp
-      type: image/webp
-      fetchpriority: high
 ---
 
 import VoxPlayground from '../../docs-astro/src/components/VoxPlayground.astro';
@@ -38,8 +30,38 @@ import ThemedPictures from '../../docs-astro/src/components/ThemedPictures.astro
     <a href="#try-it" class="vox-hero-btn-primary">See it work ↓</a>
     <a href="/tutorials/tut-getting-started/" class="vox-hero-btn-secondary">Quickstart →</a>
   </div>
-  <div class="vox-home-banner-frame">
-    <img src="./assets/vox_hero_banner.webp" alt="Vox: one description of an app, checked and built into a database, a server and a user interface" width="1376" height="459" fetchpriority="high" decoding="async" />
+  <div class="vox-flow" role="img" aria-label="How Vox works: you describe your app once, Vox checks that every part fits, and you get a database, a server and screens that already work together.">
+    <div class="vox-flow-step">
+      <p class="vox-flow-label"><span>1</span> Describe your app once</p>
+      <pre class="vox-flow-code" aria-hidden="true"><code><b>table</b> Product &#123;
+&nbsp;&nbsp;&nbsp;&nbsp;name: str
+&nbsp;&nbsp;&nbsp;&nbsp;in_stock: bool
+&#125;
+<b>query</b> available() to list[Product] &#123;
+&nbsp;&nbsp;&nbsp;&nbsp;return db.Product.filter(&#123; in_stock: true &#125;)
+&#125;</code></pre>
+      <p class="vox-flow-note">What it stores, and what it can answer.</p>
+    </div>
+    <svg class="vox-flow-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+    <div class="vox-flow-step">
+      <p class="vox-flow-label"><span>2</span> Vox checks it fits</p>
+      <ul class="vox-flow-checks">
+        <li>Every part agrees on the same data</li>
+        <li>No button is wired to nothing</li>
+        <li>Private data stays private</li>
+      </ul>
+      <p class="vox-flow-note">Mistakes are caught while you write, not after people use it, and that includes your AI assistant's mistakes.</p>
+    </div>
+    <svg class="vox-flow-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+    <div class="vox-flow-step">
+      <p class="vox-flow-label"><span>3</span> Vox builds the rest</p>
+      <ul class="vox-flow-outputs">
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg><span><strong>Database</strong> tables</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="7" rx="1.5"/><rect x="4" y="13.5" width="16" height="7" rx="1.5"/><path d="M8 7h.01M8 17h.01"/></svg><span><strong>Server</strong> that answers it</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M8.5 20.5h7M12 17v3.5"/></svg><span><strong>Screens</strong> for web or desktop</span></li>
+      </ul>
+      <p class="vox-flow-note">Already wired together, so there is no hand-written glue to break.</p>
+    </div>
   </div>
 </div>
 

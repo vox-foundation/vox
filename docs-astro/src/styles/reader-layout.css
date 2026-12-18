@@ -1625,3 +1625,146 @@ main:has(.vox-home-hero) .sl-markdown-content table td {
     margin-top: 0;
   }
 }
+
+/* Hero "how it works" flow: live HTML instead of a raster banner, sharp at any DPR */
+.vox-home-hero:has(.vox-flow) {
+  container-type: inline-size;
+}
+
+.vox-flow {
+  display: grid;
+  grid-template-columns: 1.25fr auto 1fr auto 1fr;
+  align-items: stretch;
+  gap: 0.6rem;
+  margin: 1.4rem auto 0.2rem;
+  text-align: left;
+}
+
+.vox-flow > * {
+  margin: 0;
+}
+
+.vox-flow-step {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.95rem 1rem;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--vox-border-brass) 55%, transparent);
+  background: color-mix(in srgb, var(--sl-color-bg) 70%, transparent);
+}
+
+.vox-flow-label {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-display);
+  font-size: var(--sl-text-base);
+  color: var(--sl-color-white);
+}
+
+.vox-flow-label span {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--vox-border-brass);
+  color: var(--sl-color-accent);
+  font-size: var(--sl-text-sm);
+}
+
+.vox-flow-code {
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  border-radius: 7px;
+  background: var(--sl-color-black);
+  border: 1px solid var(--sl-color-gray-5);
+  font-family: var(--font-mono);
+  font-size: var(--sl-text-xs);
+  line-height: 1.55;
+  color: var(--sl-color-gray-2);
+  overflow-x: auto;
+}
+
+.vox-flow-code b {
+  font-weight: 600;
+  color: var(--sl-color-accent);
+}
+
+.vox-flow-checks,
+.vox-flow-outputs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-1);
+}
+
+.vox-flow-checks li {
+  position: relative;
+  padding-left: 1.5rem;
+}
+
+.vox-flow-checks li::before {
+  content: '✓';
+  position: absolute;
+  left: 0;
+  color: var(--vox-accent-emerald);
+  font-weight: 700;
+}
+
+.vox-flow-outputs li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.vox-flow-outputs svg,
+.vox-flow-arrow {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: var(--sl-color-accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.vox-flow-arrow {
+  align-self: center;
+}
+
+.vox-flow-note {
+  margin: auto 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid color-mix(in srgb, var(--vox-border-brass) 35%, transparent);
+  font-size: var(--sl-text-sm);
+  font-style: italic;
+  color: var(--sl-color-gray-2);
+}
+
+@container (max-width: 860px) {
+  .vox-flow {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .vox-flow-step:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .vox-flow-arrow {
+    display: none;
+  }
+}
+
+@container (max-width: 520px) {
+  .vox-flow {
+    grid-template-columns: 1fr;
+  }
+}
