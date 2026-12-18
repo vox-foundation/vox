@@ -303,7 +303,10 @@ pub async fn research_run(state: &ServerState, params: ResearchRunParams) -> Str
         verify_claims: params.verify_claims.unwrap_or(false),
         site_scope: params.site_scope,
         domain_mode,
-        waves: params.waves.unwrap_or(1).clamp(1, 5),
+        waves: params
+            .waves
+            .unwrap_or_else(|| default_waves(lane))
+            .clamp(1, 5),
         lane,
     };
 
@@ -409,7 +412,10 @@ pub async fn research_start(state: &ServerState, params: ResearchStartParams) ->
             verify_claims: params.verify_claims.unwrap_or(false),
             site_scope: params.site_scope,
             domain_mode,
-            waves: params.waves.unwrap_or(1).clamp(1, 5),
+            waves: params
+                .waves
+                .unwrap_or_else(|| default_waves(lane))
+                .clamp(1, 5),
             lane,
         };
         let ctx = SearchRuntimeContext::new(
@@ -611,6 +617,14 @@ fn parse_research_lane(lane: Option<&str>) -> Result<vox_search::policy::Researc
         .map_or(Ok(Default::default()), str::parse)
 }
 
+/// Wave budget when the caller gives none: deep-lane runs plan several waves, the quick lane one.
+fn default_waves(lane: vox_search::policy::ResearchLane) -> usize {
+    match lane {
+        vox_search::policy::ResearchLane::Deep => 3,
+        vox_search::policy::ResearchLane::Fast => 1,
+    }
+}
+
 fn parse_research_scope(
     scope: Option<&str>,
 ) -> Result<vox_research_shim::research::ResearchScope, String> {
@@ -645,6 +659,13 @@ mod tests {
             ResearchScope::Local
         );
         assert!(parse_research_scope(Some("invalid")).is_err());
+    }
+
+    #[test]
+    fn deep_lane_plans_multiple_waves_by_default_and_fast_lane_one() {
+        use vox_search::policy::ResearchLane;
+        assert!(default_waves(ResearchLane::Deep) > 1);
+        assert_eq!(default_waves(ResearchLane::Fast), 1);
     }
 
     #[test]

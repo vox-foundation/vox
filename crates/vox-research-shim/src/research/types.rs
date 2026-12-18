@@ -295,6 +295,35 @@ pub struct SelfVerificationResult {
     pub critical_inconsistency: bool,
 }
 
+/// Per-wave quality and cost metrics, computed from data the pipeline already holds.
+///
+/// Source and claim figures are cumulative as of the end of the wave; `novelty_gain_delta`,
+/// `queries_executed`, tokens and `wall_clock_ms` are for the wave itself.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WaveMetrics {
+    /// 1-based wave number (wave 1 is the initial retrieval).
+    pub wave_index: usize,
+    pub queries_executed: usize,
+    /// Distinct source URLs retrieved so far.
+    pub unique_sources: usize,
+    /// Share of retrieved sources with `trust_score >= 1.0` (high-trust domains).
+    pub primary_source_ratio: f64,
+    /// Share of verified claims whose verdict is `Supported`.
+    pub verified_citation_rate: f64,
+    /// Share of verified claims with at least one supporting evidence span.
+    pub claim_evidence_coverage: f64,
+    /// Fraction of `unique_sources` first seen in this wave (1.0 for wave 1).
+    pub novelty_gain_delta: f64,
+    /// Contradictions no longer `Unresolved` so far.
+    pub contradictions_resolved: usize,
+    pub tokens_in: u64,
+    pub tokens_out: u64,
+    pub wall_clock_ms: u64,
+    /// The wave engine's stability score `S` (0.0..=1.0).
+    pub convergence_score: f64,
+}
+
 /// Cross-stage telemetry bundle attached to every result.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ResearchMetadata {
@@ -325,6 +354,9 @@ pub struct ResearchMetadata {
     pub wave_count: usize,
     #[serde(default)]
     pub wave_stability: Option<f64>,
+    /// One entry per executed wave, in order.
+    #[serde(default)]
+    pub wave_metrics: Vec<WaveMetrics>,
     #[serde(default)]
     pub low_grounding_evidence: bool,
     #[serde(default)]

@@ -2,12 +2,12 @@
   "schema_version": 1,
   "summary": {
     "workspace_crate_count": 124,
-    "rust_files_scanned": 5115,
-    "cargo_unit_test_functions": 15774,
+    "rust_files_scanned": 5116,
+    "cargo_unit_test_functions": 15795,
     "cargo_integration_test_functions": 4071,
     "cargo_bench_functions": 0,
     "cargo_ignored_test_functions": 110,
-    "cargo_test_functions_total": 19845,
+    "cargo_test_functions_total": 19866,
     "webir_related_ignored_tests": 1,
     "webir_ignored_tests_likely_retired_note": 0
   },
@@ -525,7 +525,7 @@
       "integration_rs_files": 1
     },
     "vox-orchestrator-mcp": {
-      "unit_tests": 1408,
+      "unit_tests": 1425,
       "integration_tests": 207,
       "bench_tests": 0,
       "ignored_tests": 3,
@@ -781,7 +781,7 @@
       "integration_rs_files": 0
     },
     "vox-research-shim": {
-      "unit_tests": 185,
+      "unit_tests": 189,
       "integration_tests": 68,
       "bench_tests": 0,
       "ignored_tests": 3,
@@ -1009,7 +1009,7 @@
     "benches": 4,
     "integration_tests": 965,
     "other": 28,
-    "unit_src": 4118
+    "unit_src": 4119
   },
   "zero_test_crates": [
     "vox-config-derive",
@@ -1191,7 +1191,7 @@
     "rust_doc_fence_lines": 120
   },
   "test_file_patterns": {
-    "sleep_sites": 345,
+    "sleep_sites": 346,
     "env_var_reads": 1060,
     "env_var_mutations": 1246,
     "command_new": 709,

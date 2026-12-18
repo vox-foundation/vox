@@ -594,13 +594,23 @@ async fn run_research_metered_with_seed(
     }
 
     // ── (f.2) Multi-Wave Iteration Loop ───────────────────────────────────────
-    let mut wave_plan = if query.waves > 1 {
-        let mut wp = super::wave::WaveExecutionPlan::new(session_id.to_string(), query.waves);
+    let max_waves = query.waves.clamp(1, super::wave::HARD_MAX_WAVES);
+    let mut wave_plan = if max_waves > 1 {
+        let mut wp = super::wave::WaveExecutionPlan::new(session_id.to_string(), max_waves);
         wp.detect_contradictions(&claim_verdicts);
         Some(wp)
     } else {
         None
     };
+    let mut wave_tracker = super::wave::WaveTracker::new(start);
+    wave_tracker.record(
+        1,
+        plan.subqueries.len(),
+        &all_hits,
+        &claim_verdicts,
+        0,
+        wave_plan.as_ref().map_or(0.0, |w| w.compute_stability()),
+    );
 
     if let Some(ref mut wp) = wave_plan {
         emit_research_event(
@@ -615,7 +625,7 @@ async fn run_research_metered_with_seed(
             },
         );
 
-        for wave_idx in 2..=query.waves {
+        for wave_idx in 2..=max_waves {
             // Check if early exit criteria met before launching wave
             if wp.should_early_terminate() {
                 wp.termination_reason = Some(super::wave::TerminationReason::StabilityThresholdMet);
@@ -651,6 +661,7 @@ async fn run_research_metered_with_seed(
 
             // 1. Disambiguation subqueries for detected contradictions
             let disambig_queries = wp.generate_disambiguation_subqueries();
+            let wave_queries = disambig_queries.len();
             if !disambig_queries.is_empty() {
                 let disambig_plan = ResearchPlan {
                     original_query: query.query.clone(),
@@ -818,6 +829,30 @@ Return ONLY the corrected code inside a ```rust ... ``` code fence, followed by 
 
             // Re-detect contradictions with updated evidence and verdicts
             wp.detect_contradictions(&claim_verdicts);
+
+            let resolved = wp
+                .unresolved_contradictions
+                .iter()
+                .filter(|c| !matches!(c.status, super::wave::ContradictionStatus::Unresolved))
+                .count();
+            let wave_m = wave_tracker.record(
+                wave_idx,
+                wave_queries,
+                &all_hits,
+                &claim_verdicts,
+                resolved,
+                wp.compute_stability(),
+            );
+            if super::wave::diminishing_returns(&wave_m) {
+                wp.termination_reason = Some(super::wave::TerminationReason::DiminishingReturns);
+                tracing::info!(
+                    session_id,
+                    wave_idx,
+                    novelty = wave_m.novelty_gain_delta,
+                    "Multi-wave research stopped: diminishing returns"
+                );
+                break;
+            }
 
             emit_research_event(
                 config,
@@ -1088,6 +1123,7 @@ Return ONLY the corrected code inside a ```rust ... ``` code fence, followed by 
         corroboration_counts,
         wave_count: wave_plan.as_ref().map(|w| w.current_wave).unwrap_or(1),
         wave_stability: wave_plan.as_ref().map(|w| w.compute_stability()),
+        wave_metrics: wave_tracker.metrics,
         low_grounding_evidence,
         subqueries: plan.subqueries.clone(),
         // The candidate that actually produced `answer` — not necessarily
@@ -1825,6 +1861,7 @@ mod tests {
             corroboration_counts: vec![],
             wave_count: 1,
             wave_stability: None,
+            wave_metrics: Vec::new(),
             low_grounding_evidence: false,
             subqueries: vec![],
             synthesis_model: String::new(),

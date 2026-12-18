@@ -49,5 +49,5 @@ pub use trial_scoring::{TrialSampleEvaluation, score_research_result};
 pub use types::{
     Citation, CompetenceSignal, ResearchDomainMode, ResearchHit, ResearchMetadata, ResearchPlan,
     ResearchQuery, ResearchResult, ResearchScope, RetrievalDiagnostics, RoutingTier,
-    SelfVerificationResult,
+    SelfVerificationResult, WaveMetrics,
 };
