@@ -1,0 +1,159 @@
+// ---
+// title: "Merge main into a PR branch (generated tour assets resolve to main)"
+// description: "Fetches main, merges it into the current branch, resolves conflicts in generated tour assets to main's side, stops on any other conflict, rebuilds vox from the merged tree and rewrites the GUI tour fingerprint."
+// category: "tooling"
+// status: "current"
+// training_eligible: false
+// ---
+//
+// Usage (from the PR's worktree, working tree clean):
+//   vox run scripts/ci/merge-main-into-pr.vox
+//   vox run scripts/ci/merge-main-into-pr.vox -- --dry-run     (report only; merge is aborted)
+//   vox run scripts/ci/merge-main-into-pr.vox -- --no-build    (reuse target/debug/vox for the fingerprint)
+//   vox run scripts/ci/merge-main-into-pr.vox -- --reset-assets (also restore ALL tour assets to main's)
+//
+// Why: the tour assets, their mirrors and tour-manifest.v1.json are owned by the tour pipeline, so a
+// conflict there is never a product decision, and a half-merged set fails pre-push `gui-tour-parity`
+// ("mirror drift"). Use --reset-assets when the PR does not itself change the tour.
+// It never pushes. Push with the freshly built target/debug on PATH so pre-push uses the new guards.
+
+// vox:caps fs env process
+
+import fs
+import env
+import process
+
+fn run(cmd: str, args: list[str], label: str) to str {
+    let res = std.process.run_capture_ex(cmd, args, ".", [])
+    if res.is_err() {
+        print("ERROR: " + label + " failed to spawn: " + res.unwrap_err())
+        process.exit(1)
+    }
+    let out = res.unwrap()
+    return out.stdout.trim() + "\u{1f}" + str(out.exit) + "\u{1f}" + out.stderr.trim()
+}
+
+fn exit_of(packed: str) to str {
+    return packed.split("\u{1f}").get(1).unwrap()
+}
+
+fn stdout_of(packed: str) to str {
+    return packed.split("\u{1f}").get(0).unwrap()
+}
+
+fn is_generated_asset(path: str) to bool {
+    if path.starts_with("docs/src/assets/axis/") {
+        return true
+    }
+    if path.starts_with("crates/vox-gui/assets/") {
+        return true
+    }
+    if path.starts_with("docs-astro/src/data/tour-manifest") {
+        return true
+    }
+    return path.starts_with("docs-astro/src/data/cv-before-after")
+}
+
+fn main() {
+    if not fs.exists("Cargo.toml") or not fs.exists("scripts/docs/refresh-axis-tour.vox") {
+        print("ERROR: run from the Vox repository root.")
+        process.exit(1)
+    }
+    let argv = env.args()
+    let mut dry = false
+    let mut build = true
+    let mut reset_assets = false
+    let mut i = 0
+    while i < argv.len() {
+        let arg = argv.get(i).unwrap()
+        if arg is "--dry-run" {
+            dry = true
+        } else if arg is "--no-build" {
+            build = false
+        } else if arg is "--reset-assets" {
+            reset_assets = true
+        }
+        i = i + 1
+    }
+
+    let dirty = stdout_of(run("git", ["status", "--porcelain", "--untracked-files=no"], "git status"))
+    if dirty.len() > 0 {
+        print("ERROR: working tree has uncommitted changes; commit or move them first:")
+        print(dirty)
+        process.exit(1)
+    }
+
+    print("==> fetch origin main")
+    if exit_of(run("git", ["fetch", "origin", "refs/heads/main"], "git fetch")) isnt "0" {
+        print("ERROR: git fetch failed")
+        process.exit(1)
+    }
+
+    print("==> merge FETCH_HEAD")
+    let merged = run("git", ["merge", "FETCH_HEAD", "--no-edit"], "git merge")
+    let conflicted = stdout_of(run("git", ["diff", "--name-only", "--diff-filter=U"], "list conflicts"))
+    if conflicted.len() is 0 and exit_of(merged) isnt "0" {
+        print("ERROR: merge failed without conflicts: " + merged)
+        process.exit(1)
+    }
+
+    if conflicted.len() > 0 {
+        let files = conflicted.split("\n")
+        let mut blocking = 0
+        for f in files {
+            if not is_generated_asset(f) {
+                print("NEEDS A HUMAN: " + f)
+                blocking = blocking + 1
+            }
+        }
+        if blocking > 0 {
+            print("Stopped: " + str(blocking) + " conflict(s) outside generated tour assets. The merge is left in progress.")
+            process.exit(2)
+        }
+        for f in files {
+            let in_main = exit_of(run("git", ["cat-file", "-e", "FETCH_HEAD:" + f], "probe " + f))
+            if in_main is "0" {
+                run("git", ["checkout", "--theirs", "--", f], "take main " + f)
+                run("git", ["add", "--", f], "add " + f)
+            } else {
+                run("git", ["rm", "-q", "--", f], "drop " + f)
+            }
+        }
+        print("resolved " + str(files.len()) + " generated-asset conflict(s) to main's side")
+        if dry {
+            run("git", ["merge", "--abort"], "abort")
+            print("dry run: merge aborted, nothing changed")
+            return
+        }
+        run("git", ["commit", "--no-edit"], "commit merge")
+    } else if dry {
+        print("dry run: merge was clean; nothing to resolve. (Clean merge is already committed; reset with git reset --hard ORIG_HEAD to undo.)")
+        return
+    }
+
+    if reset_assets {
+        run("git", ["checkout", "FETCH_HEAD", "--", "docs/src/assets/axis", "crates/vox-gui/assets"], "reset assets")
+        print("restored tour assets to main's")
+    }
+
+    if build {
+        print("==> build vox from the merged tree")
+        if exit_of(run("cargo", ["build", "-p", "vox-cli", "--bin", "vox"], "cargo build")) isnt "0" {
+            print("ERROR: cargo build failed")
+            process.exit(1)
+        }
+    }
+
+    print("==> write tour fingerprint")
+    let fp = run("target/debug/vox", ["ci", "gui-tour-parity", "--write-fingerprint"], "write fingerprint")
+    if exit_of(fp) isnt "0" {
+        print("ERROR: " + fp)
+        process.exit(1)
+    }
+    run("git", ["add", "docs-astro/src/data/tour-manifest.v1.json", "docs/src/assets/axis", "crates/vox-gui/assets"], "stage tour files")
+    if exit_of(run("git", ["diff", "--cached", "--quiet"], "anything staged")) isnt "0" {
+        run("git", ["commit", "-q", "-m", "chore(gui): refresh tour fingerprint after merging main"], "commit fingerprint")
+    }
+    print("done: merged and committed. Push with target/debug first on PATH:")
+    print("  PATH=\"$PWD/target/debug:$PATH\" git push origin HEAD:<branch>")
+}
