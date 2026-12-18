@@ -199,7 +199,7 @@
     }
   },
   "aliases": {},
-  "gui_source_blake3": "5774a888c9ec467abfcd77b509177a395477e201895129dc60dad1912bf91868",
+  "gui_source_blake3": "9969719ab6d69fd9dfa46e8f5814da6ded72c4e4cff7597a9a0192176e4cc175",
   "gui_source_file_count": 1020,
   "assets": {
     "docs/src/assets/axis/axis_hero_tour.webp": {

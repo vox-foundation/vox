@@ -266,8 +266,21 @@ fn sanitized_source(n: usize, url: &str, title: &str, engine: &str, snippet: &st
         engine: clean(engine),
         // Sanitize first, cap second: the cap must not cut a construct in half and leave
         // its tail behind.
-        snippet: clean(snippet).chars().take(600).collect(),
+        snippet: truncate_snippet(&clean(snippet), SNIPPET_MAX_CHARS),
     }
+}
+
+const SNIPPET_MAX_CHARS: usize = 600;
+
+/// Cap at `max` chars; a truncated snippet ends in `…` (within the cap) so it never
+/// reads as complete.
+fn truncate_snippet(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        return s.to_string();
+    }
+    let mut out: String = s.chars().take(max.saturating_sub(1)).collect();
+    out.push('…');
+    out
 }
 
 /// Flattens embedded newlines to spaces so a hostile page title/url/engine/snippet
@@ -836,7 +849,11 @@ pub async fn run_deep_with_warm_seed(
         ))
         .await;
     trace.record_role_models(&model_uses);
-    let timeline = progress.lock().map(|v| v.clone()).unwrap_or_default();
+    // A poisoned lock still holds the events recorded before the panic; keep them.
+    let timeline = progress
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
     trace.push(StageRecord::new(
         "pipeline_progress",
         "ok",
@@ -854,13 +871,19 @@ pub async fn run_deep_with_warm_seed(
             if let Some(db) = state.db.as_deref()
                 && r.research_metadata.session_id > 0
             {
-                let _ = db
+                if let Err(e) = db
                     .update_session_continuum_metadata(
                         r.research_metadata.session_id,
                         trace.continuum_tier.as_str(),
                         trace.escalated_from.map(|t| t.as_str()),
                     )
-                    .await;
+                    .await
+                {
+                    tracing::warn!(
+                        session_id = r.research_metadata.session_id,
+                        "research continuum metadata write failed: {e:#}"
+                    );
+                }
             }
             for s in deep_stages(&r) {
                 trace.push(s);
@@ -1566,6 +1589,17 @@ mod tests {
             "no cap note should appear when nothing was capped, got: {}",
             claims_stage.summary
         );
+    }
+
+    #[test]
+    fn truncate_snippet_marks_truncation_within_cap() {
+        let long = "a".repeat(700);
+        let t = truncate_snippet(&long, 600);
+        assert_eq!(t.chars().count(), 600);
+        assert!(t.ends_with('…'));
+        let exact = "b".repeat(600);
+        assert_eq!(truncate_snippet(&exact, 600), exact);
+        assert_eq!(truncate_snippet("short", 600), "short");
     }
 
     #[test]

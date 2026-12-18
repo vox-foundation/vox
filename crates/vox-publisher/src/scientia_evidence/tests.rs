@@ -209,3 +209,43 @@ fn candidate_context_defaults_capture_discovery_signals_and_prep() {
             .is_some_and(|n| n.contains("structured signals"))
     );
 }
+
+fn socrates_gap_base() -> WorthinessInputs {
+    WorthinessInputs {
+        red_line_violation_ids: vec![],
+        repeated_unresolved_contradiction: false,
+        claim_evidence_coverage: 0.5,
+        artifact_replayability: 0.5,
+        artifact_replayability_measured: None,
+        before_after_pair_integrity: 0.5,
+        metadata_completeness: 0.5,
+        ai_disclosure_compliance: 1.0,
+        epistemic: 0.8,
+        reproducibility: 0.5,
+        novelty: 0.5,
+        reliability: 0.8,
+        metadata_policy: 0.5,
+        meaningful_advance: false,
+    }
+}
+
+#[test]
+fn missing_or_empty_socrates_evidence_penalizes_worthiness() {
+    let h = crate::scientia_heuristics::ScientiaHeuristics::default();
+    let none = worthiness::apply_scientia_evidence(
+        socrates_gap_base(),
+        &ScientiaEvidenceContext::default(),
+        &h,
+    );
+    let empty = worthiness::apply_scientia_evidence(
+        socrates_gap_base(),
+        &ScientiaEvidenceContext {
+            socrates_aggregate: Some(SocratesAggregateSnapshot::default()),
+            ..Default::default()
+        },
+        &h,
+    );
+    for r in [none, empty] {
+        assert!(r.epistemic < 0.8 && r.reliability < 0.8, "{r:?}");
+    }
+}

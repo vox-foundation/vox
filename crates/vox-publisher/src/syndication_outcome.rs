@@ -41,6 +41,11 @@ pub enum ChannelOutcome {
     DryRun {
         external_id: Option<String>,
     },
+    /// Live path only queued the item for the vox-ops syndication worker; nothing was posted here.
+    /// Neither success nor dry-run: callers must not treat the channel as published.
+    HandedOff {
+        handoff_id: String,
+    },
     Success {
         external_id: Option<String>,
     },
@@ -126,15 +131,37 @@ impl SyndicationResult {
 
     #[must_use]
     pub fn all_enabled_channels_succeeded(&self, item: &UnifiedNewsItem) -> bool {
-        fn ok(outcome: &ChannelOutcome) -> bool {
+        self.all_enabled_channels(item, |o| {
             matches!(
-                outcome,
+                o,
                 ChannelOutcome::Success { .. }
                     | ChannelOutcome::Disabled
                     | ChannelOutcome::DryRun { .. }
             )
-        }
+        })
+    }
 
+    /// Like [`Self::all_enabled_channels_succeeded`], but a [`ChannelOutcome::HandedOff`] channel
+    /// also counts as settled. Use it to stop re-handing the same item to vox-ops on every tick,
+    /// never to claim the item was published.
+    #[must_use]
+    pub fn all_enabled_channels_settled(&self, item: &UnifiedNewsItem) -> bool {
+        self.all_enabled_channels(item, |o| {
+            matches!(
+                o,
+                ChannelOutcome::Success { .. }
+                    | ChannelOutcome::Disabled
+                    | ChannelOutcome::DryRun { .. }
+                    | ChannelOutcome::HandedOff { .. }
+            )
+        })
+    }
+
+    fn all_enabled_channels(
+        &self,
+        item: &UnifiedNewsItem,
+        ok: fn(&ChannelOutcome) -> bool,
+    ) -> bool {
         let rss_ok = !item.syndication.rss || ok(&self.rss);
         let twitter_ok = !item
             .syndication

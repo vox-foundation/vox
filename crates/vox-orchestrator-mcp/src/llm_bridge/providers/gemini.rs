@@ -126,10 +126,10 @@ pub(crate) async fn http_gemini_with_metadata(
         .map(ToString::to_string);
 
     if !status.is_success() {
-        let t = res.text().await.unwrap_or_default();
+        let message = gemini_error_message(code, res.text().await);
         return Err(HttpInferError {
             status: code,
-            message: t,
+            message,
             is_capability_gap: false,
         });
     }
@@ -140,30 +140,7 @@ pub(crate) async fn http_gemini_with_metadata(
         is_capability_gap: false,
     })?;
 
-    let parts_slice = parsed
-        .candidates
-        .as_ref()
-        .and_then(|cands| cands.first())
-        .and_then(|cand| cand.content.as_ref())
-        .and_then(|content| content.parts.as_deref());
-
-    let text = if let Some(parts) = parts_slice {
-        let non_thought: Vec<&str> = parts
-            .iter()
-            .filter(|part| part.thought != Some(true))
-            .filter_map(|part| part.text.as_deref())
-            .collect();
-        if !non_thought.is_empty() {
-            non_thought.join("")
-        } else {
-            parts
-                .first()
-                .and_then(|part| part.text.clone())
-                .unwrap_or_default()
-        }
-    } else {
-        String::new()
-    };
+    let text = gemini_text(&parsed, code)?;
 
     let prompt_t = parsed
         .usage_metadata
@@ -187,6 +164,55 @@ pub(crate) async fn http_gemini_with_metadata(
             cache_creation_input_tokens: None,
         },
     ))
+}
+
+/// Error text for a non-2xx response: keeps the status and body; notes a body-read failure.
+fn gemini_error_message<E: std::fmt::Display>(code: u16, body: Result<String, E>) -> String {
+    let t = match body {
+        Ok(t) => t,
+        Err(e) => format!("<failed to read error body: {e}>"),
+    };
+    format!("Gemini HTTP {code}: {t}")
+}
+
+/// Extract the answer text; a response with no text is an error naming the block/finish reason.
+fn gemini_text(parsed: &GeminiResponse, code: u16) -> Result<String, HttpInferError> {
+    let cand = parsed.candidates.as_ref().and_then(|c| c.first());
+    let parts = cand
+        .and_then(|c| c.content.as_ref())
+        .and_then(|c| c.parts.as_deref())
+        .unwrap_or_default();
+    let non_thought: Vec<&str> = parts
+        .iter()
+        .filter(|p| p.thought != Some(true))
+        .filter_map(|p| p.text.as_deref())
+        .collect();
+    let text = if non_thought.is_empty() {
+        parts
+            .first()
+            .and_then(|p| p.text.clone())
+            .unwrap_or_default()
+    } else {
+        non_thought.join("")
+    };
+    if !text.is_empty() {
+        return Ok(text);
+    }
+    let block = parsed
+        .prompt_feedback
+        .as_ref()
+        .and_then(|f| f.block_reason.as_deref());
+    let finish = cand.and_then(|c| c.finish_reason.as_deref());
+    let why = match (block, finish) {
+        (Some(b), _) => format!("prompt blocked (blockReason={b})"),
+        (None, Some(f)) => format!("no text returned (finishReason={f})"),
+        (None, None) => "no candidates or text returned".to_string(),
+    };
+    Err(HttpInferError {
+        status: code,
+        message: format!("Gemini empty response: {why}"),
+        is_capability_gap: false,
+    })
 }
 
 pub(crate) fn sanitize_gemini_model_id(model_id: &str) -> &str {
@@ -216,6 +242,59 @@ pub(crate) fn sanitize_gemini_model_id(model_id: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn resp(json: &str) -> GeminiResponse {
+        serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn gemini_blocked_prompt_without_candidates_is_error() {
+        let e =
+            gemini_text(&resp(r#"{"promptFeedback":{"blockReason":"SAFETY"}}"#), 200).unwrap_err();
+        assert!(e.message.contains("blockReason=SAFETY"), "{}", e.message);
+    }
+
+    #[test]
+    fn gemini_max_tokens_without_parts_is_error() {
+        let e = gemini_text(
+            &resp(r#"{"candidates":[{"content":{"role":"model"},"finishReason":"MAX_TOKENS"}]}"#),
+            200,
+        )
+        .unwrap_err();
+        assert!(
+            e.message.contains("finishReason=MAX_TOKENS"),
+            "{}",
+            e.message
+        );
+    }
+
+    #[test]
+    fn gemini_error_message_keeps_status_and_body() {
+        let m = gemini_error_message::<String>(429, Ok("quota exceeded".into()));
+        assert_eq!(m, "Gemini HTTP 429: quota exceeded");
+    }
+
+    #[test]
+    fn gemini_error_message_notes_body_read_failure() {
+        let m = gemini_error_message(503, Err("connection reset"));
+        assert!(m.contains("503"), "{m}");
+        assert!(
+            m.contains("failed to read error body: connection reset"),
+            "{m}"
+        );
+    }
+
+    #[test]
+    fn gemini_normal_response_ok() {
+        let t = gemini_text(
+            &resp(
+                r#"{"candidates":[{"content":{"parts":[{"text":"hi"}]},"finishReason":"STOP"}]}"#,
+            ),
+            200,
+        )
+        .unwrap();
+        assert_eq!(t, "hi");
+    }
 
     #[test]
     fn test_gemini_url_strips_google_prefix() {
