@@ -15,6 +15,7 @@ use serde_json::{Map, Value, json};
 use walkdir::WalkDir;
 
 use crate::image_dims::image_dimensions;
+use crate::screenshot_consumers::{self, SCREENSHOT_DIRS, in_screenshot_dir};
 
 /// Maximum Stage-1 compact JSON repair digest token budget (`TOK-04`).
 pub const MAX_STAGE1_DIGEST_TOKENS: u64 = 250;
@@ -381,12 +382,14 @@ pub fn write_fingerprint_in(root: &Path) -> Result<String> {
         required_assets.extend(shot.output_rel_paths().into_iter().map(|(p, _)| p));
     }
     for tour in parse_animated_tours(obj)? {
-        required_assets.extend(
-            tour.paths
-                .into_iter()
-                .filter(|p| p.starts_with("docs/src/assets/axis/")),
-        );
+        required_assets.extend(tour.paths);
     }
+    required_assets.extend(
+        screenshot_consumers::parse_non_shots(obj)?
+            .into_iter()
+            .map(|n| n.path),
+    );
+    let scan = screenshot_consumers::scan_consumers(root)?;
 
     let mut existing_assets: Map<String, Value> = obj
         .remove("assets")
@@ -397,16 +400,18 @@ pub fn write_fingerprint_in(root: &Path) -> Result<String> {
         .unwrap_or_default();
 
     // Populate `sorted_assets` strictly from canonical `required_assets` confined under
-    // `docs/src/assets/axis/*.webp` (never hashing arbitrary pre-existing keys, and pruning orphans).
+    // `SCREENSHOT_DIRS` `*.webp` (never hashing arbitrary pre-existing keys, and pruning orphans).
     let mut sorted_assets = Map::new();
     let mut sorted_required = required_assets;
     sorted_required.sort();
     sorted_required.dedup();
-    let axis_prefix = root.join("docs/src/assets/axis");
-    let canonical_axis_prefix = fs::canonicalize(&axis_prefix).ok();
+    let canonical_dirs: Vec<_> = SCREENSHOT_DIRS
+        .iter()
+        .filter_map(|d| fs::canonicalize(root.join(d)).ok())
+        .collect();
 
     for rel_path in &sorted_required {
-        if !rel_path.starts_with("docs/src/assets/axis/")
+        if !in_screenshot_dir(rel_path)
             || !rel_path.ends_with(".webp")
             || Path::new(rel_path)
                 .components()
@@ -421,12 +426,11 @@ pub fn write_fingerprint_in(root: &Path) -> Result<String> {
                 rel_path
             );
         }
-        if let (Some(canon_prefix), Ok(canon_abs)) =
-            (&canonical_axis_prefix, fs::canonicalize(&abs))
-            && !canon_abs.starts_with(canon_prefix)
+        if let Ok(canon_abs) = fs::canonicalize(&abs)
+            && !canonical_dirs.iter().any(|d| canon_abs.starts_with(d))
         {
             bail!(
-                "gui-tour-parity --write-fingerprint: asset `{rel_path}` escapes `docs/src/assets/axis`"
+                "gui-tour-parity --write-fingerprint: asset `{rel_path}` escapes the screenshot dirs"
             );
         }
         let bytes = fs::read(&abs).with_context(|| format!("read {}", abs.display()))?;
@@ -443,6 +447,7 @@ pub fn write_fingerprint_in(root: &Path) -> Result<String> {
         meta.insert("bytes".to_string(), json!(len));
         meta.insert("width".to_string(), json!(width));
         meta.insert("height".to_string(), json!(height));
+        meta.insert("consumers".to_string(), json!(scan.consumers_of(rel_path)));
         sorted_assets.insert(rel_path.clone(), Value::Object(meta));
     }
 
@@ -468,7 +473,7 @@ pub fn write_fingerprint_in(root: &Path) -> Result<String> {
     Ok(tree_blake3)
 }
 
-fn strip_ts_comments(src: &str) -> String {
+pub(crate) fn strip_ts_comments(src: &str) -> String {
     let mut out = String::with_capacity(src.len());
     let mut chars = src.char_indices().peekable();
     let mut in_single = false;
@@ -717,9 +722,7 @@ fn check_animated_tours(
                     tour.max_bytes
                 ));
             }
-            if rel.starts_with("docs/src/assets/axis/") {
-                validate_asset_against_manifest(rel, &bytes, assets_map, violations);
-            }
+            validate_asset_against_manifest(rel, &bytes, assets_map, violations);
             match &first {
                 None => first = Some((rel, bytes)),
                 Some((first_rel, first_bytes)) if *first_bytes != bytes => violations.push(
@@ -828,9 +831,34 @@ pub fn check_in(root: &Path) -> Result<()> {
     // 5. Animated tours: stops are shots, mirrors are byte-identical and within budget
     check_animated_tours(root, obj, &shots, assets_map, &mut violations)?;
 
+    // 5b. Non-shots (diagrams, site tour) exist and match their recorded hash; then consumers
+    let non_shots = screenshot_consumers::parse_non_shots(obj)?;
+    for ns in &non_shots {
+        match fs::read(root.join(&ns.path)) {
+            Ok(b) if !b.is_empty() => {
+                validate_asset_against_manifest(&ns.path, &b, assets_map, &mut violations)
+            }
+            _ => violations.push(format!("missing or empty non-shot file: {}", ns.path)),
+        }
+    }
+    let outputs: BTreeSet<String> = shots
+        .iter()
+        .flat_map(|s| s.output_rel_paths().into_iter().map(|(p, _)| p))
+        .collect();
+    let tour_paths: Vec<Vec<String>> = parse_animated_tours(obj)?
+        .into_iter()
+        .map(|t| t.paths)
+        .collect();
+    violations.extend(screenshot_consumers::check_consumers(
+        root,
+        obj,
+        &outputs,
+        &tour_paths,
+    )?);
+
     if let Some(map) = assets_map {
         for key in map.keys() {
-            if !key.starts_with("docs/src/assets/axis/")
+            if !in_screenshot_dir(key)
                 || !key.ends_with(".webp")
                 || Path::new(key)
                     .components()
@@ -924,12 +952,12 @@ pub fn check_in(root: &Path) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::image_dims::fake_webp;
     use tempfile::TempDir;
 
-    fn write_file_p(root: &Path, rel: &str, bytes: &[u8]) {
+    pub(crate) fn write_file_p(root: &Path, rel: &str, bytes: &[u8]) {
         let abs = root.join(rel);
         if let Some(parent) = abs.parent() {
             fs::create_dir_all(parent).unwrap();
@@ -940,7 +968,7 @@ mod tests {
     const TOUR_DOCS: &str = "docs/src/assets/axis/axis_hero_tour.webp";
     const TOUR_GUI: &str = "crates/vox-gui/assets/tours/axis_hero_tour.webp";
 
-    fn seed_valid_workspace() -> TempDir {
+    pub(crate) fn seed_valid_workspace() -> TempDir {
         let tmp = TempDir::new().unwrap();
         let root = tmp.path();
 
@@ -1075,6 +1103,11 @@ export const subsystems = [
 ];
 "#;
         write_file_p(root, CAROUSELS_TS_REL, carousels.as_bytes());
+        write_file_p(
+            root,
+            "crates/vox-gui/README.md",
+            b"# GUI\n\n<img src=\"assets/tours/axis_hero_tour.webp\" alt=\"Five-stop Axis tour\" />\n",
+        );
 
         write_fingerprint_in(root).expect("initial write-fingerprint must succeed");
         tmp
@@ -1265,7 +1298,7 @@ export const subsystems = [
 
     const HERO_L_1504: &str = "docs/src/assets/axis/hd/hero-light-1504.webp";
 
-    fn edit_manifest(root: &Path, f: impl FnOnce(&mut Value)) {
+    pub(crate) fn edit_manifest(root: &Path, f: impl FnOnce(&mut Value)) {
         let p = root.join(TOUR_MANIFEST_REL);
         let mut doc: Value = serde_json::from_str(&fs::read_to_string(&p).unwrap()).unwrap();
         f(&mut doc);

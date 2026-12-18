@@ -617,15 +617,7 @@ fn build_steps(root: &Path, opts: &PrePushOpts) -> Result<Vec<OwnedStep>> {
         });
     }
 
-    let gui_tour_relevant = changed_files.iter().any(|f| {
-        f.starts_with("crates/vox-gui/")
-            || f.starts_with("contracts/gui/")
-            || f == "contracts/frontend/surface-ownership.v1.yaml"
-            || f.starts_with("docs/src/assets/axis/")
-            || f == "docs-astro/src/data/tour-manifest.v1.json"
-            || f == "docs-astro/src/data/cv-before-after.v1.json"
-            || f == "docs-astro/src/data/carousels.ts"
-    });
+    let gui_tour_relevant = changed_files.iter().any(|f| gui_tour_relevant_path(f));
     if is_heavy || gui_tour_relevant {
         v.push(OwnedStep {
             label: "vox ci gui-tour-parity --check".into(),
@@ -1619,6 +1611,22 @@ fn step_gui_vuv_sync(root: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Files whose change can break `vox ci gui-tour-parity` (screenshots, their consumers, the manifest).
+fn gui_tour_relevant_path(f: &str) -> bool {
+    f.starts_with("crates/vox-gui/")
+        || f.starts_with("contracts/gui/")
+        || f == "contracts/frontend/surface-ownership.v1.yaml"
+        || f.starts_with("docs/src/assets/axis/")
+        || f == "docs-astro/src/data/tour-manifest.v1.json"
+        || f == "docs-astro/src/data/cv-before-after.v1.json"
+        || f == "docs-astro/src/data/carousels.ts"
+        || (f.starts_with("docs/src/") && (f.ends_with(".md") || f.ends_with(".mdx")))
+        || f == "README.md"
+        || f == "docs-astro/README.md"
+        || f.starts_with("docs-astro/src/components/")
+        || f.starts_with("docs-astro/assets/tours/")
+}
+
 fn step_gui_tour_parity(root: &Path) -> Result<()> {
     vox_cli_ci::gui_tour_parity::check_in(root)
 }
@@ -2191,6 +2199,22 @@ fn changed_dirs_under_crates(root: &Path) -> Result<Vec<PathBuf>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn gui_tour_parity_fires_on_screenshot_consumers() {
+        for f in [
+            "docs/src/how-to/how-to-axis-workbench.md",
+            "docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx",
+            "README.md",
+            "docs-astro/README.md",
+            "docs-astro/src/components/VoxCarousel.astro",
+            "docs-astro/assets/tours/voxlang_site_tour.webp",
+            "crates/vox-gui/README.md",
+        ] {
+            assert!(super::gui_tour_relevant_path(f), "{f}");
+        }
+        assert!(!super::gui_tour_relevant_path("crates/vox-db/src/lib.rs"));
+    }
+
     use super::*;
     use tempfile::tempdir;
 
