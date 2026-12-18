@@ -38,6 +38,7 @@ pub use pipeline::{
     run_research_with_warm_seed,
 };
 pub use wave::{
-    ContradictionCategory, ContradictionRecord, ContradictionStatus, TerminationReason,
-    WaveExecutionPlan,
+    ContradictionCategory, ContradictionRecord, ContradictionStatus, HARD_MAX_WAVES,
+    MIN_NOVELTY_GAIN, TerminationReason, WaveExecutionPlan, WaveObservation, WaveTracker,
+    compute_wave_metrics, diminishing_returns,
 };
