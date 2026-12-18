@@ -270,6 +270,34 @@
       "max_bytes": 491520
     }
   ],
+  "non_shots": [
+    {
+      "path": "docs/src/assets/axis/axis_dual_mode_architecture.webp",
+      "kind": "diagram",
+      "reason": "Dual-mode transport diagram shown in the Axis how-to and the vox-gui README; mirror kept in the satellite README tree",
+      "mirrors": [
+        "crates/vox-gui/assets/diagrams/axis_dual_mode_architecture.webp"
+      ]
+    },
+    {
+      "path": "docs/src/assets/axis/federated-kb-openwiki-arch.webp",
+      "kind": "diagram",
+      "reason": "raster architecture diagram with no generator in the repo; renders at 1.76x (exempt from the 2x screenshot rule)",
+      "mirrors": []
+    },
+    {
+      "path": "docs/src/assets/axis/scientia-research-arxiv-flywheel.webp",
+      "kind": "diagram",
+      "reason": "raster architecture diagram with no generator in the repo; renders at 1.76x (exempt from the 2x screenshot rule)",
+      "mirrors": []
+    },
+    {
+      "path": "docs-astro/assets/tours/voxlang_site_tour.webp",
+      "kind": "site-tour",
+      "reason": "animated voxlang.org tour shown at the top of the docs-astro README; not an Axis capture",
+      "mirrors": []
+    }
+  ],
   "generated_by": "docs-astro/scripts/encode-axis-tour.mjs",
   "captured_at": "2026-12-18T13:09:11.450Z",
   "surface_registry_total": 33,
@@ -294,469 +322,722 @@
   "gui_source_blake3": "5774a888c9ec467abfcd77b509177a395477e201895129dc60dad1912bf91868",
   "gui_source_file_count": 1020,
   "assets": {
+    "crates/vox-gui/assets/tours/axis_hero_tour.webp": {
+      "blake3": "70242b9a9ee0d628f6cf21272f43ae40a0245cd2faf1dbd63cbb72399ed9701e",
+      "bytes": 361466,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "crates/vox-gui/README.md"
+      ]
+    },
+    "docs-astro/assets/tours/voxlang_site_tour.webp": {
+      "blake3": "d8355fb9a066d364b4c661b8762863ffe76e6f33a9a3be1d128bb4fc257aa54b",
+      "bytes": 262064,
+      "width": 1280,
+      "height": 800,
+      "consumers": [
+        "docs-astro/README.md"
+      ]
+    },
+    "docs/src/assets/axis/axis_dual_mode_architecture.webp": {
+      "blake3": "dcd59149c992da0e907ce63def7116d5c7918d0e24bfd3b13025ae34aa4583f9",
+      "bytes": 106294,
+      "width": 1600,
+      "height": 760,
+      "consumers": [
+        "docs/src/how-to/how-to-axis-workbench.md"
+      ]
+    },
     "docs/src/assets/axis/axis_hero_tour.webp": {
       "bytes": 361466,
       "width": 1280,
       "height": 800,
       "frames": 5,
       "delay_ms": 6800,
-      "blake3": "70242b9a9ee0d628f6cf21272f43ae40a0245cd2faf1dbd63cbb72399ed9701e"
+      "blake3": "70242b9a9ee0d628f6cf21272f43ae40a0245cd2faf1dbd63cbb72399ed9701e",
+      "consumers": []
+    },
+    "docs/src/assets/axis/federated-kb-openwiki-arch.webp": {
+      "blake3": "ee759840ebdcab8380641eed86acba8fbd22d9c056a5c330b3e73db74355e1f9",
+      "bytes": 110226,
+      "width": 1400,
+      "height": 875,
+      "consumers": [
+        "README.md",
+        "docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"
+      ]
     },
     "docs/src/assets/axis/hd/chat-multidock-dark-1280.webp": {
       "bytes": 93530,
       "width": 1280,
       "height": 800,
-      "blake3": "779db2c63edf88926e48885edbf7335156e7abdb637df95476f370eb4139def8"
+      "blake3": "779db2c63edf88926e48885edbf7335156e7abdb637df95476f370eb4139def8",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/chat-multidock-dark-2560.webp": {
       "bytes": 237696,
       "width": 2560,
       "height": 1600,
-      "blake3": "74ebaa4f4207c4f40535981d48d8ec3de57fdc110b2edf0253413c4049215095"
+      "blake3": "74ebaa4f4207c4f40535981d48d8ec3de57fdc110b2edf0253413c4049215095",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/chat-multidock-light-1280.webp": {
       "bytes": 106526,
       "width": 1280,
       "height": 800,
-      "blake3": "4116272f9a5a2e765bdc7eceb0d05ce23ed6c9b49c36968a775424728c33cef8"
+      "blake3": "4116272f9a5a2e765bdc7eceb0d05ce23ed6c9b49c36968a775424728c33cef8",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/chat-multidock-light-2560.webp": {
       "bytes": 277892,
       "width": 2560,
       "height": 1600,
-      "blake3": "e1a04d37d2d8189fce0ed98d48060adb80b7ac40a57486ef5c9381723260889a"
+      "blake3": "e1a04d37d2d8189fce0ed98d48060adb80b7ac40a57486ef5c9381723260889a",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts",
+        "docs/src/how-to/how-to-axis-workbench.md"
+      ]
     },
     "docs/src/assets/axis/hd/cv-flywheel-before-dark-1280.webp": {
       "bytes": 34424,
       "width": 1280,
       "height": 800,
-      "blake3": "a7e08c86c8e2ed7f9a81ccbbc16aaa7204260722a5b7b80ca11893f19e42fe73"
+      "blake3": "a7e08c86c8e2ed7f9a81ccbbc16aaa7204260722a5b7b80ca11893f19e42fe73",
+      "consumers": [
+        "docs-astro/src/data/cv-before-after.v1.json"
+      ]
     },
     "docs/src/assets/axis/hd/cv-flywheel-before-dark-2560.webp": {
       "bytes": 88854,
       "width": 2560,
       "height": 1600,
-      "blake3": "9b068028fa76eef052330daecf9b7c81675fd6310f4d059fc4389ac6ef3711a3"
+      "blake3": "9b068028fa76eef052330daecf9b7c81675fd6310f4d059fc4389ac6ef3711a3",
+      "consumers": [
+        "docs-astro/src/data/cv-before-after.v1.json"
+      ]
     },
     "docs/src/assets/axis/hd/cv-flywheel-before-light-1280.webp": {
       "bytes": 39000,
       "width": 1280,
       "height": 800,
-      "blake3": "b90ce4d90d76c1678e1f161dc57f81c359904dbbe7cba9e4d351beb5ea14fc0e"
+      "blake3": "b90ce4d90d76c1678e1f161dc57f81c359904dbbe7cba9e4d351beb5ea14fc0e",
+      "consumers": [
+        "docs-astro/src/data/cv-before-after.v1.json",
+        "docs/src/how-to/how-to-axis-workbench.md"
+      ]
     },
     "docs/src/assets/axis/hd/cv-flywheel-before-light-2560.webp": {
       "bytes": 106408,
       "width": 2560,
       "height": 1600,
-      "blake3": "8a014f906f1c81457f27440e889a6e55738b4de827b6b15105601ec902a685d2"
+      "blake3": "8a014f906f1c81457f27440e889a6e55738b4de827b6b15105601ec902a685d2",
+      "consumers": [
+        "docs-astro/src/data/cv-before-after.v1.json"
+      ]
     },
     "docs/src/assets/axis/hd/discovery-dark-1280.webp": {
       "bytes": 56372,
       "width": 1280,
       "height": 800,
-      "blake3": "db52d70c41aa5ad24b74a0e54f04b1d5df7c2e6dc9a9324793cd61cff6d73c43"
+      "blake3": "db52d70c41aa5ad24b74a0e54f04b1d5df7c2e6dc9a9324793cd61cff6d73c43",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/discovery-dark-2560.webp": {
       "bytes": 145798,
       "width": 2560,
       "height": 1600,
-      "blake3": "483d5ccaab628cb0a0e947c5f651294b8f8927e10a32ee97b136572c4aed5d7b"
+      "blake3": "483d5ccaab628cb0a0e947c5f651294b8f8927e10a32ee97b136572c4aed5d7b",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/discovery-light-1280.webp": {
       "bytes": 61500,
       "width": 1280,
       "height": 800,
-      "blake3": "b68cd0147f433ab0d11589fad672219fc3b70e7872651b0f34e0cbe515306d82"
+      "blake3": "b68cd0147f433ab0d11589fad672219fc3b70e7872651b0f34e0cbe515306d82",
+      "consumers": [
+        "docs/src/how-to/how-to-axis-workbench.md",
+        "docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"
+      ]
     },
     "docs/src/assets/axis/hd/discovery-light-2560.webp": {
       "bytes": 165112,
       "width": 2560,
       "height": 1600,
-      "blake3": "c5de9906da7e6ee1a5019c29fbe63ce6853720246589f6044adfa18aa8344839"
+      "blake3": "c5de9906da7e6ee1a5019c29fbe63ce6853720246589f6044adfa18aa8344839",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/doc-reader-dark-1280.webp": {
       "bytes": 69450,
       "width": 1280,
       "height": 800,
-      "blake3": "fce3aa120aa057090070e8f653306ec04a77749dee8f28235cd021cccb2978d5"
+      "blake3": "fce3aa120aa057090070e8f653306ec04a77749dee8f28235cd021cccb2978d5",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts",
+        "docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"
+      ]
     },
     "docs/src/assets/axis/hd/doc-reader-dark-2560.webp": {
       "bytes": 173472,
       "width": 2560,
       "height": 1600,
-      "blake3": "fe2d6c704f3813b6b0a726b710e0f4b3d899f6f8b70f44f92b72a15e6ef21e98"
+      "blake3": "fe2d6c704f3813b6b0a726b710e0f4b3d899f6f8b70f44f92b72a15e6ef21e98",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/doc-reader-light-1280.webp": {
       "bytes": 77448,
       "width": 1280,
       "height": 800,
-      "blake3": "c04073f0a3caea5b2dd7dccafcd4d7ed77a7e407732c09790fb95b9e81eeea47"
+      "blake3": "c04073f0a3caea5b2dd7dccafcd4d7ed77a7e407732c09790fb95b9e81eeea47",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts",
+        "docs/src/how-to/how-to-axis-workbench.md",
+        "docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"
+      ]
     },
     "docs/src/assets/axis/hd/doc-reader-light-2560.webp": {
       "bytes": 200410,
       "width": 2560,
       "height": 1600,
-      "blake3": "5c4e441587e93d6710185a04433a7a869d0bcf57b8122ca2ade8af73b714c0dd"
+      "blake3": "5c4e441587e93d6710185a04433a7a869d0bcf57b8122ca2ade8af73b714c0dd",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts",
+        "docs/src/reference/gui-navigation.md",
+        "docs/src/tutorials/tut-getting-started.md",
+        "docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"
+      ]
     },
     "docs/src/assets/axis/hd/gsd-dark-1280.webp": {
       "bytes": 64076,
       "width": 1280,
       "height": 800,
-      "blake3": "9b166c5fad9a178f8fc1d578e050d9e95c54d3ceae93ce04934370386934fbf3"
+      "blake3": "9b166c5fad9a178f8fc1d578e050d9e95c54d3ceae93ce04934370386934fbf3",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/gsd-dark-2560.webp": {
       "bytes": 162410,
       "width": 2560,
       "height": 1600,
-      "blake3": "7b45a67f11e9fa3cd8b78ba131536291122e9e1cbb68975d311f1f8a1eda9b86"
+      "blake3": "7b45a67f11e9fa3cd8b78ba131536291122e9e1cbb68975d311f1f8a1eda9b86",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/gsd-light-1280.webp": {
       "bytes": 67684,
       "width": 1280,
       "height": 800,
-      "blake3": "98a32d7b9a78c3aa3878dc55dc4900af2b066de039e133da5342242ffb7c7569"
+      "blake3": "98a32d7b9a78c3aa3878dc55dc4900af2b066de039e133da5342242ffb7c7569",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/gsd-light-2560.webp": {
       "bytes": 179640,
       "width": 2560,
       "height": 1600,
-      "blake3": "50d51aa74c3602ec881ed2391b1eaaab9ce1c28750cae0d9186f84cbb8d74b08"
+      "blake3": "50d51aa74c3602ec881ed2391b1eaaab9ce1c28750cae0d9186f84cbb8d74b08",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/harness-dark-1280.webp": {
       "bytes": 91150,
       "width": 1280,
       "height": 800,
-      "blake3": "fc4fbac31651c085f9c41fc9db283ad618195615ba43a2f93b35cc15a325808d"
+      "blake3": "fc4fbac31651c085f9c41fc9db283ad618195615ba43a2f93b35cc15a325808d",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/harness-dark-2560.webp": {
       "bytes": 232652,
       "width": 2560,
       "height": 1600,
-      "blake3": "37b2e23175490fe23860ad0d588be8b18f823ae97d09a2b526b2d0009f374485"
+      "blake3": "37b2e23175490fe23860ad0d588be8b18f823ae97d09a2b526b2d0009f374485",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/harness-health-dark-1280.webp": {
       "bytes": 58686,
       "width": 1280,
       "height": 800,
-      "blake3": "eb8fdcc01fbf0438ba82e8637f10ca555df2735e6e74d3f560e82b68880f2fa9"
+      "blake3": "eb8fdcc01fbf0438ba82e8637f10ca555df2735e6e74d3f560e82b68880f2fa9",
+      "consumers": [
+        "docs-astro/src/data/cv-before-after.v1.json"
+      ]
     },
     "docs/src/assets/axis/hd/harness-health-dark-2560.webp": {
       "bytes": 149422,
       "width": 2560,
       "height": 1600,
-      "blake3": "472fec17bf6b1a3b81ee1da5c3b89673bb1547d498354796a1ccc411c023b302"
+      "blake3": "472fec17bf6b1a3b81ee1da5c3b89673bb1547d498354796a1ccc411c023b302",
+      "consumers": [
+        "docs-astro/src/data/cv-before-after.v1.json"
+      ]
     },
     "docs/src/assets/axis/hd/harness-health-light-1280.webp": {
       "bytes": 58672,
       "width": 1280,
       "height": 800,
-      "blake3": "e2bb6def2b54b0b64e64ecd1cec1df21f04a271ba3c813d167ce5a863b5c5f3f"
+      "blake3": "e2bb6def2b54b0b64e64ecd1cec1df21f04a271ba3c813d167ce5a863b5c5f3f",
+      "consumers": [
+        "docs-astro/src/data/cv-before-after.v1.json",
+        "docs/src/how-to/how-to-axis-workbench.md"
+      ]
     },
     "docs/src/assets/axis/hd/harness-health-light-2560.webp": {
       "bytes": 158940,
       "width": 2560,
       "height": 1600,
-      "blake3": "58847e78fb843baad8df618a60fde7f1d1061cdd9bc01fda59611f16f41c6993"
+      "blake3": "58847e78fb843baad8df618a60fde7f1d1061cdd9bc01fda59611f16f41c6993",
+      "consumers": [
+        "docs-astro/src/data/cv-before-after.v1.json"
+      ]
     },
     "docs/src/assets/axis/hd/harness-light-1280.webp": {
       "bytes": 106302,
       "width": 1280,
       "height": 800,
-      "blake3": "8e5352a7bbc552095eccd90980a46da72b6d280e2304280e8d4305a85a77a802"
+      "blake3": "8e5352a7bbc552095eccd90980a46da72b6d280e2304280e8d4305a85a77a802",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/harness-light-2560.webp": {
       "bytes": 275732,
       "width": 2560,
       "height": 1600,
-      "blake3": "aaca73435ece1f937be691738aac309d3b9aec0cdd1d4c976775d65169896682"
+      "blake3": "aaca73435ece1f937be691738aac309d3b9aec0cdd1d4c976775d65169896682",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/hero-dark-1760.webp": {
       "bytes": 108548,
       "width": 1760,
       "height": 816,
-      "blake3": "d5d8dff8ef8e6b62117ab23d2e394fa541374e99dc52038b1267fb7efcc622db"
+      "blake3": "d5d8dff8ef8e6b62117ab23d2e394fa541374e99dc52038b1267fb7efcc622db",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/hero-dark-880.webp": {
       "bytes": 41716,
       "width": 880,
       "height": 408,
-      "blake3": "80d7bbfe54ea75d658245a78f97be6b214efb7fa5a21df3afc2d8f957dfc75ec"
+      "blake3": "80d7bbfe54ea75d658245a78f97be6b214efb7fa5a21df3afc2d8f957dfc75ec",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/hero-light-1760.webp": {
       "bytes": 137406,
       "width": 1760,
       "height": 816,
-      "blake3": "f61dc82d90749bd4db10e5bd22360e011f1cc84c4fac87b5567ee3175e1ad175"
+      "blake3": "f61dc82d90749bd4db10e5bd22360e011f1cc84c4fac87b5567ee3175e1ad175",
+      "consumers": [
+        "README.md"
+      ]
     },
     "docs/src/assets/axis/hd/hero-light-880.webp": {
       "bytes": 52980,
       "width": 880,
       "height": 408,
-      "blake3": "28ad8f473d1576a9cf0d24594f950d8fca22eb2b6d646d05fd50bda7a0a0b1cc"
+      "blake3": "28ad8f473d1576a9cf0d24594f950d8fca22eb2b6d646d05fd50bda7a0a0b1cc",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/memory-dark-1280.webp": {
       "bytes": 66764,
       "width": 1280,
       "height": 800,
-      "blake3": "e6918fcf81d94c4b2e4041bdad13d99508da957026220bf3c13db717c608ea23"
+      "blake3": "e6918fcf81d94c4b2e4041bdad13d99508da957026220bf3c13db717c608ea23",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts",
+        "docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"
+      ]
     },
     "docs/src/assets/axis/hd/memory-dark-2560.webp": {
       "bytes": 168002,
       "width": 2560,
       "height": 1600,
-      "blake3": "e711a20950c1a87945efb6ee51c95301f2f0166d8f352c5b0eeb364e53b73c62"
+      "blake3": "e711a20950c1a87945efb6ee51c95301f2f0166d8f352c5b0eeb364e53b73c62",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/memory-light-1280.webp": {
       "bytes": 72626,
       "width": 1280,
       "height": 800,
-      "blake3": "8f345d713eabe781dfd32b3e8853f006de2cdacffbeeac6c5ee6c0b88a155fe9"
+      "blake3": "8f345d713eabe781dfd32b3e8853f006de2cdacffbeeac6c5ee6c0b88a155fe9",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts",
+        "docs/src/how-to/how-to-axis-workbench.md",
+        "docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"
+      ]
     },
     "docs/src/assets/axis/hd/memory-light-2560.webp": {
       "bytes": 191978,
       "width": 2560,
       "height": 1600,
-      "blake3": "044f063d2e3ea267d0c581c9a9c770e989ea9444da6f8a3a888a10817dcce42e"
+      "blake3": "044f063d2e3ea267d0c581c9a9c770e989ea9444da6f8a3a888a10817dcce42e",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/mens-dark-1280.webp": {
       "bytes": 78876,
       "width": 1280,
       "height": 800,
-      "blake3": "4c7df068b779e6478b0957e434e8c46c73da929ffedb853b1e446fec8e90c77f"
+      "blake3": "4c7df068b779e6478b0957e434e8c46c73da929ffedb853b1e446fec8e90c77f",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/mens-dark-2560.webp": {
       "bytes": 203014,
       "width": 2560,
       "height": 1600,
-      "blake3": "22804110802011abc497d66a701abc3b30f05d0a369869c9834b4d1186a76a91"
+      "blake3": "22804110802011abc497d66a701abc3b30f05d0a369869c9834b4d1186a76a91",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/mens-light-1280.webp": {
       "bytes": 87872,
       "width": 1280,
       "height": 800,
-      "blake3": "27e74fc086e231a76ada55713d257049eae914d0475f8338495fe7d86f9e0c43"
+      "blake3": "27e74fc086e231a76ada55713d257049eae914d0475f8338495fe7d86f9e0c43",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/mens-light-2560.webp": {
       "bytes": 233326,
       "width": 2560,
       "height": 1600,
-      "blake3": "93806e54b931a689b099bb253209dd3817dd18bbd77034f989f3a6b9016d5b21"
+      "blake3": "93806e54b931a689b099bb253209dd3817dd18bbd77034f989f3a6b9016d5b21",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/models-dark-1280.webp": {
       "bytes": 64974,
       "width": 1280,
       "height": 800,
-      "blake3": "bd46f5a6345087501ab6dfc59d69b35235f34c75a326108c45425101f201d649"
+      "blake3": "bd46f5a6345087501ab6dfc59d69b35235f34c75a326108c45425101f201d649",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/models-dark-2560.webp": {
       "bytes": 165182,
       "width": 2560,
       "height": 1600,
-      "blake3": "7ce4d3343bde058af760730c0ce9543b41428a5d5a6483f61e7be9c74f8ef406"
+      "blake3": "7ce4d3343bde058af760730c0ce9543b41428a5d5a6483f61e7be9c74f8ef406",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/models-light-1280.webp": {
       "bytes": 70226,
       "width": 1280,
       "height": 800,
-      "blake3": "fd8989495d2b90fab44a80755e327e49cac16adf1f6513c5abdb938d4f4ef694"
+      "blake3": "fd8989495d2b90fab44a80755e327e49cac16adf1f6513c5abdb938d4f4ef694",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/models-light-2560.webp": {
       "bytes": 187390,
       "width": 2560,
       "height": 1600,
-      "blake3": "52ef5b2d11ff6121a077877776e879a378d3ec0d689affb066d963a99b82e50c"
+      "blake3": "52ef5b2d11ff6121a077877776e879a378d3ec0d689affb066d963a99b82e50c",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/publications-dark-1280.webp": {
       "bytes": 55348,
       "width": 1280,
       "height": 800,
-      "blake3": "4b13772bf785155914c0464e4c7f74fd10e71941f693d8af7e8fedef5215763c"
+      "blake3": "4b13772bf785155914c0464e4c7f74fd10e71941f693d8af7e8fedef5215763c",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/publications-dark-2560.webp": {
       "bytes": 143570,
       "width": 2560,
       "height": 1600,
-      "blake3": "5ba2f4cb4bb90620090b7955a9d1a0e7826400db56a1a1489dedca5d636acf76"
+      "blake3": "5ba2f4cb4bb90620090b7955a9d1a0e7826400db56a1a1489dedca5d636acf76",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/publications-light-1280.webp": {
       "bytes": 63042,
       "width": 1280,
       "height": 800,
-      "blake3": "5569b95a4ba1f76806733c443d81d4ff5be94892d7bf264362e1c5568997baeb"
+      "blake3": "5569b95a4ba1f76806733c443d81d4ff5be94892d7bf264362e1c5568997baeb",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts",
+        "docs/src/how-to/how-to-scientia-publication.md",
+        "docs/src/tutorials/tut-deep-research-and-scientia.mdx"
+      ]
     },
     "docs/src/assets/axis/hd/publications-light-2560.webp": {
       "bytes": 169262,
       "width": 2560,
       "height": 1600,
-      "blake3": "64f34097518a60e02cfc4d42e68c0ce634c31f9bb13d8903581662292f532aae"
+      "blake3": "64f34097518a60e02cfc4d42e68c0ce634c31f9bb13d8903581662292f532aae",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/research-dark-1280.webp": {
       "bytes": 80754,
       "width": 1280,
       "height": 800,
-      "blake3": "10c3939e11c7bb7ed350ba4b881ecfd6f303ae5629fb27d5ee2e9ac88bca009c"
+      "blake3": "10c3939e11c7bb7ed350ba4b881ecfd6f303ae5629fb27d5ee2e9ac88bca009c",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts",
+        "docs/src/tutorials/tut-deep-research-and-scientia.mdx"
+      ]
     },
     "docs/src/assets/axis/hd/research-dark-2560.webp": {
       "bytes": 203828,
       "width": 2560,
       "height": 1600,
-      "blake3": "3eca769da385743165e413ad7749c0ff99ca0b0b821a3cf6c1f41e1db7d16ee5"
+      "blake3": "3eca769da385743165e413ad7749c0ff99ca0b0b821a3cf6c1f41e1db7d16ee5",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/research-light-1280.webp": {
       "bytes": 84186,
       "width": 1280,
       "height": 800,
-      "blake3": "3487c404a53ad95536fcdc18b3b358a016e6b880d3bac057ac2722880521697c"
+      "blake3": "3487c404a53ad95536fcdc18b3b358a016e6b880d3bac057ac2722880521697c",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts",
+        "docs/src/how-to/how-to-axis-workbench.md",
+        "docs/src/tutorials/tut-deep-research-and-scientia.mdx"
+      ]
     },
     "docs/src/assets/axis/hd/research-light-2560.webp": {
       "bytes": 217424,
       "width": 2560,
       "height": 1600,
-      "blake3": "80d87d24fd159682c0907df5dc948898470313f4614456c71666026d534411f6"
+      "blake3": "80d87d24fd159682c0907df5dc948898470313f4614456c71666026d534411f6",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/scientia-dark-1280.webp": {
       "bytes": 55498,
       "width": 1280,
       "height": 800,
-      "blake3": "685e3b5bbbe64292fbd50743d566d3364db3e30c95433a5b367414efea82ca8b"
+      "blake3": "685e3b5bbbe64292fbd50743d566d3364db3e30c95433a5b367414efea82ca8b",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/scientia-dark-2560.webp": {
       "bytes": 137496,
       "width": 2560,
       "height": 1600,
-      "blake3": "07932f4ff8052b0e7c167e34096819596f103d141a3302f88f56f9c642565462"
+      "blake3": "07932f4ff8052b0e7c167e34096819596f103d141a3302f88f56f9c642565462",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/scientia-light-1280.webp": {
       "bytes": 59992,
       "width": 1280,
       "height": 800,
-      "blake3": "6d2c9062b0494ec72610fb366da78d0f099ac371c2622ae7eb9529fa0dfa6879"
+      "blake3": "6d2c9062b0494ec72610fb366da78d0f099ac371c2622ae7eb9529fa0dfa6879",
+      "consumers": [
+        "docs/src/how-to/how-to-scientia-publication.md",
+        "docs/src/tutorials/tut-deep-research-and-scientia.mdx"
+      ]
     },
     "docs/src/assets/axis/hd/scientia-light-2560.webp": {
       "bytes": 158552,
       "width": 2560,
       "height": 1600,
-      "blake3": "c7f3379c353cb394094e8db15bc178b2273e71f44ba31c16ac9a1cb47b9f1953"
+      "blake3": "c7f3379c353cb394094e8db15bc178b2273e71f44ba31c16ac9a1cb47b9f1953",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/theme-dark-1280.webp": {
       "bytes": 77384,
       "width": 1280,
       "height": 800,
-      "blake3": "34f791aa94e62abaf78362b8a69edca4ef0999c3501822999c12dadb6b2090a4"
+      "blake3": "34f791aa94e62abaf78362b8a69edca4ef0999c3501822999c12dadb6b2090a4",
+      "consumers": [
+        "docs/src/how-to/how-to-axis-workbench.md"
+      ]
     },
     "docs/src/assets/axis/hd/theme-dark-2560.webp": {
       "bytes": 196246,
       "width": 2560,
       "height": 1600,
-      "blake3": "dacc77f3becf7281da6d3f3fee17d90264ced46b1f38731774c94ade40c2dea4"
+      "blake3": "dacc77f3becf7281da6d3f3fee17d90264ced46b1f38731774c94ade40c2dea4",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/theme-high-contrast-1280.webp": {
       "bytes": 83672,
       "width": 1280,
       "height": 800,
-      "blake3": "e107b4ed5a73e33b5fd9c48ba29eced9f075505ec28e3620dee372d756baab42"
+      "blake3": "e107b4ed5a73e33b5fd9c48ba29eced9f075505ec28e3620dee372d756baab42",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/theme-high-contrast-2560.webp": {
       "bytes": 213560,
       "width": 2560,
       "height": 1600,
-      "blake3": "4a382d836139e3843205f156eddc0626b13ac16ed5aeb609411be052271e6298"
+      "blake3": "4a382d836139e3843205f156eddc0626b13ac16ed5aeb609411be052271e6298",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/theme-light-1280.webp": {
       "bytes": 82248,
       "width": 1280,
       "height": 800,
-      "blake3": "f2c9ba37f75709f536f84644c9232cf2966a9b797df2c5070dea22f2ebdd75d6"
+      "blake3": "f2c9ba37f75709f536f84644c9232cf2966a9b797df2c5070dea22f2ebdd75d6",
+      "consumers": [
+        "docs/src/how-to/how-to-axis-workbench.md"
+      ]
     },
     "docs/src/assets/axis/hd/theme-light-2560.webp": {
       "bytes": 216520,
       "width": 2560,
       "height": 1600,
-      "blake3": "cdcf0b5221b99be11569019a9b533792f977866a31558a5e962432bb1d02148e"
+      "blake3": "cdcf0b5221b99be11569019a9b533792f977866a31558a5e962432bb1d02148e",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/theme-travertine-1280.webp": {
       "bytes": 78920,
       "width": 1280,
       "height": 800,
-      "blake3": "7dbf331e7ed12375c7e8238b8acbfbad3a06476bbc4a4c67189a2b2a50d3a408"
+      "blake3": "7dbf331e7ed12375c7e8238b8acbfbad3a06476bbc4a4c67189a2b2a50d3a408",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/theme-travertine-2560.webp": {
       "bytes": 204346,
       "width": 2560,
       "height": 1600,
-      "blake3": "01c5a99967fd15eb83e1856858c41b0659933f86482530a0a21b2a35dfc30d66"
+      "blake3": "01c5a99967fd15eb83e1856858c41b0659933f86482530a0a21b2a35dfc30d66",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/urbs-civilization-dark-1280.webp": {
       "bytes": 77632,
       "width": 1280,
       "height": 800,
-      "blake3": "1c8ed2ac331180ace28bc4b568e0f28d7a5b946926ed707f5997f7b4c2c97394"
+      "blake3": "1c8ed2ac331180ace28bc4b568e0f28d7a5b946926ed707f5997f7b4c2c97394",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/urbs-civilization-dark-2560.webp": {
       "bytes": 183434,
       "width": 2560,
       "height": 1600,
-      "blake3": "707039a12cd964b634dded4f23d7c0489b8a478fea944e45253f2bceef1d6c38"
+      "blake3": "707039a12cd964b634dded4f23d7c0489b8a478fea944e45253f2bceef1d6c38",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/urbs-civilization-light-1280.webp": {
       "bytes": 102868,
       "width": 1280,
       "height": 800,
-      "blake3": "f5b9265f76e96f88c1080dda1cd5f738373aeb35e526d107b6d94d615f6dd057"
+      "blake3": "f5b9265f76e96f88c1080dda1cd5f738373aeb35e526d107b6d94d615f6dd057",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts",
+        "docs/src/how-to/how-to-axis-workbench.md"
+      ]
     },
     "docs/src/assets/axis/hd/urbs-civilization-light-2560.webp": {
       "bytes": 246296,
       "width": 2560,
       "height": 1600,
-      "blake3": "83b7e04d08be9a3e1f6e0ea5ec2cca479b0c0c8345126214abbd5bb491d83ae5"
+      "blake3": "83b7e04d08be9a3e1f6e0ea5ec2cca479b0c0c8345126214abbd5bb491d83ae5",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/urbs-imperium-inspector-dark-1280.webp": {
       "bytes": 85172,
       "width": 1280,
       "height": 800,
-      "blake3": "265c2973528e89f9b311e411dad7e3f17663fd8718e2ac328815c4acecb7e582"
+      "blake3": "265c2973528e89f9b311e411dad7e3f17663fd8718e2ac328815c4acecb7e582",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/urbs-imperium-inspector-dark-2560.webp": {
       "bytes": 204602,
       "width": 2560,
       "height": 1600,
-      "blake3": "860022b1535f34a1e6928f1f12d88d22d30aa555d15ed97af600be11a815146e"
+      "blake3": "860022b1535f34a1e6928f1f12d88d22d30aa555d15ed97af600be11a815146e",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/urbs-imperium-inspector-light-1280.webp": {
       "bytes": 106644,
       "width": 1280,
       "height": 800,
-      "blake3": "b10acb4e3bbfc020e75aff3b83fd175c77dfceeda5963e5852facae63622b981"
+      "blake3": "b10acb4e3bbfc020e75aff3b83fd175c77dfceeda5963e5852facae63622b981",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts",
+        "docs/src/how-to/how-to-axis-workbench.md"
+      ]
     },
     "docs/src/assets/axis/hd/urbs-imperium-inspector-light-2560.webp": {
       "bytes": 257968,
       "width": 2560,
       "height": 1600,
-      "blake3": "a67847b1e6c4bb0cd2f6202d141651030ce97b0b5aafcc5d3628e7fbf2420f3e"
+      "blake3": "a67847b1e6c4bb0cd2f6202d141651030ce97b0b5aafcc5d3628e7fbf2420f3e",
+      "consumers": [
+        "docs-astro/src/data/carousels.ts"
+      ]
     },
     "docs/src/assets/axis/hd/vox-search-dark-1280.webp": {
       "bytes": 50264,
       "width": 1280,
       "height": 800,
-      "blake3": "f558d99782c3f57b09abac492d87288fb150df5fc811fccda9f99de3ce815332"
+      "blake3": "f558d99782c3f57b09abac492d87288fb150df5fc811fccda9f99de3ce815332",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/vox-search-dark-2560.webp": {
       "bytes": 126956,
       "width": 2560,
       "height": 1600,
-      "blake3": "117b444422e4f0351e753ddc7771c2dc7c579e21970f6646a0941e9e7de5e8d0"
+      "blake3": "117b444422e4f0351e753ddc7771c2dc7c579e21970f6646a0941e9e7de5e8d0",
+      "consumers": []
     },
     "docs/src/assets/axis/hd/vox-search-light-1280.webp": {
       "bytes": 56378,
       "width": 1280,
       "height": 800,
-      "blake3": "e8400c58bbea0779d187bbbafbed194f614d5d1e5f711d193ba1c1d8d9f2731e"
+      "blake3": "e8400c58bbea0779d187bbbafbed194f614d5d1e5f711d193ba1c1d8d9f2731e",
+      "consumers": [
+        "docs/src/tutorials/tut-knowledgebase-and-openwiki.mdx"
+      ]
     },
     "docs/src/assets/axis/hd/vox-search-light-2560.webp": {
       "bytes": 145332,
       "width": 2560,
       "height": 1600,
-      "blake3": "70626e941fc115777517b8eb0b9570b7a307c668aaad1fce5395b107b45e44d1"
+      "blake3": "70626e941fc115777517b8eb0b9570b7a307c668aaad1fce5395b107b45e44d1",
+      "consumers": []
+    },
+    "docs/src/assets/axis/scientia-research-arxiv-flywheel.webp": {
+      "blake3": "803ce2c3691f72f41295e639e26714c912b34982ca8c2c63fbe9cfe1963633db",
+      "bytes": 110038,
+      "width": 1400,
+      "height": 875,
+      "consumers": [
+        "README.md",
+        "docs/src/tutorials/tut-deep-research-and-scientia.mdx"
+      ]
     }
   }
 }
