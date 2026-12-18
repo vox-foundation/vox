@@ -1,0 +1,751 @@
+{
+  "generatedAt": "2026-12-05T10:12:11.448Z",
+  "inventory": {
+    "rustSrcFiles": 2330,
+    "rustSrcCases": 15083,
+    "rustStandaloneBinaries": 746,
+    "rustConsolidatedBinaries": 4,
+    "rustStaticGrepStandalone": 41,
+    "rustTestsCases": 3744,
+    "consolidatedCrates": 4,
+    "uiFilesCount": 390,
+    "uiCasesCount": 2491,
+    "pwGateSpecs": 52,
+    "pwGateCases": 164,
+    "pwReviewSpecs": 7,
+    "pwGateSleeps": 10,
+    "pwTotalSleeps": 135,
+    "totalSuites": 3632
+  },
+  "hourglass": {
+    "fileCounts": {
+      "Bottom": 2997,
+      "Middle": 275,
+      "Top": 306
+    },
+    "filePct": {
+      "Bottom": 83.8,
+      "Middle": 7.7,
+      "Top": 8.6
+    },
+    "caseCounts": {
+      "Bottom": 18743,
+      "Middle": 1279,
+      "Top": 1353
+    },
+    "casePct": {
+      "Bottom": 87.7,
+      "Middle": 6,
+      "Top": 6.3
+    },
+    "targetPct": {
+      "Bottom": 50,
+      "Middle": 20,
+      "Top": 30
+    },
+    "staticGrepPenalty": 10
+  },
+  "quality": {
+    "meanRating": 3.6,
+    "ratingHist": {
+      "1": 58,
+      "2": 60,
+      "3": 1283,
+      "4": 2163,
+      "5": 68
+    }
+  },
+  "timings": {
+    "fastWallS": 224.85,
+    "fullWallS": 838.77,
+    "linesPct": 50
+  },
+  "configInvariants": {
+    "nextestRetriesZero": false,
+    "vitestRetriesZero": false,
+    "pwRetriesZero": false,
+    "goldenQuarantined": true,
+    "quarantinedGateTests": 1,
+    "deadProxyNextest": false,
+    "deadProxyCi": false,
+    "deadProxyVitest": false,
+    "sharedVoxArtifact": false,
+    "ciRunsTestHealth": false,
+    "ciHasMergeQueueOrPush": true,
+    "ciHasUiCoverageFloor": false,
+    "configuredRustFloor": 50
+  },
+  "score": {
+    "composite": 23.4,
+    "hourglass": 0,
+    "quality": 16.3,
+    "speed": 0,
+    "coverage": 7.1,
+    "determinism": 0,
+    "breakdown": {
+      "hourglassBase": 6.2,
+      "hourglassPenalty": 10,
+      "fastSpeedPts": 0,
+      "fullSpeedPts": 0,
+      "consolidatedArchPts": 0,
+      "zeroStaticGrepPts": 0,
+      "sharedArtifactPts": 0,
+      "covLinePts": 7.1,
+      "covFloorPts": 0,
+      "covIncludePts": 0,
+      "detRetries": 0,
+      "detQuarantine": 0,
+      "detSleeps": 0,
+      "detProxy": 0,
+      "detGate": 0
+    }
+  },
+  "rankings": {
+    "topBinaryCrates": [
+      {
+        "crate": "vox-compiler",
+        "srcFiles": 75,
+        "srcCases": 659,
+        "standaloneBinaries": 71,
+        "consolidatedBinaries": 1,
+        "staticGrepStandalone": 2,
+        "integCases": 521
+      },
+      {
+        "crate": "vox-cli",
+        "srcFiles": 107,
+        "srcCases": 667,
+        "standaloneBinaries": 55,
+        "consolidatedBinaries": 1,
+        "staticGrepStandalone": 4,
+        "integCases": 341
+      },
+      {
+        "crate": "vox-db",
+        "srcFiles": 83,
+        "srcCases": 345,
+        "standaloneBinaries": 53,
+        "consolidatedBinaries": 0,
+        "staticGrepStandalone": 1,
+        "integCases": 207
+      },
+      {
+        "crate": "vox-orchestrator",
+        "srcFiles": 227,
+        "srcCases": 1530,
+        "standaloneBinaries": 51,
+        "consolidatedBinaries": 0,
+        "staticGrepStandalone": 2,
+        "integCases": 136
+      },
+      {
+        "crate": "vox-codegen",
+        "srcFiles": 40,
+        "srcCases": 297,
+        "standaloneBinaries": 49,
+        "consolidatedBinaries": 1,
+        "staticGrepStandalone": 1,
+        "integCases": 418
+      },
+      {
+        "crate": "vox-diagram",
+        "srcFiles": 40,
+        "srcCases": 247,
+        "standaloneBinaries": 48,
+        "consolidatedBinaries": 0,
+        "staticGrepStandalone": 1,
+        "integCases": 408
+      },
+      {
+        "crate": "vox-integration-tests",
+        "srcFiles": 1,
+        "srcCases": 9,
+        "standaloneBinaries": 47,
+        "consolidatedBinaries": 1,
+        "staticGrepStandalone": 8,
+        "integCases": 166
+      },
+      {
+        "crate": "vox-search",
+        "srcFiles": 63,
+        "srcCases": 298,
+        "standaloneBinaries": 33,
+        "consolidatedBinaries": 0,
+        "staticGrepStandalone": 0,
+        "integCases": 155
+      },
+      {
+        "crate": "vox-orchestrator-mcp",
+        "srcFiles": 195,
+        "srcCases": 1170,
+        "standaloneBinaries": 32,
+        "consolidatedBinaries": 0,
+        "staticGrepStandalone": 5,
+        "integCases": 121
+      },
+      {
+        "crate": "vox-research-shim",
+        "srcFiles": 32,
+        "srcCases": 185,
+        "standaloneBinaries": 26,
+        "consolidatedBinaries": 0,
+        "staticGrepStandalone": 1,
+        "integCases": 69
+      },
+      {
+        "crate": "vox-graph-reader",
+        "srcFiles": 23,
+        "srcCases": 95,
+        "standaloneBinaries": 24,
+        "consolidatedBinaries": 0,
+        "staticGrepStandalone": 0,
+        "integCases": 102
+      },
+      {
+        "crate": "vox-workflow-runtime",
+        "srcFiles": 11,
+        "srcCases": 83,
+        "standaloneBinaries": 22,
+        "consolidatedBinaries": 0,
+        "staticGrepStandalone": 0,
+        "integCases": 74
+      },
+      {
+        "crate": "vox-config",
+        "srcFiles": 26,
+        "srcCases": 150,
+        "standaloneBinaries": 19,
+        "consolidatedBinaries": 0,
+        "staticGrepStandalone": 2,
+        "integCases": 104
+      },
+      {
+        "crate": "vox-populi",
+        "srcFiles": 89,
+        "srcCases": 662,
+        "standaloneBinaries": 19,
+        "consolidatedBinaries": 0,
+        "staticGrepStandalone": 2,
+        "integCases": 100
+      },
+      {
+        "crate": "vox-plugin-api",
+        "srcFiles": 2,
+        "srcCases": 15,
+        "standaloneBinaries": 14,
+        "consolidatedBinaries": 0,
+        "staticGrepStandalone": 0,
+        "integCases": 25
+      }
+    ],
+    "topStaticGrepFiles": [
+      {
+        "id": "crates/vox-arch-check/tests/criteria_format.rs",
+        "crate": "vox-arch-check",
+        "cases": 3
+      },
+      {
+        "id": "crates/vox-bounded-fs/tests/workspace_guardrails.rs",
+        "crate": "vox-bounded-fs",
+        "cases": 2
+      },
+      {
+        "id": "crates/vox-cli/tests/distribution_tier_bundle_xref.rs",
+        "crate": "vox-cli",
+        "cases": 2
+      },
+      {
+        "id": "crates/vox-cli/tests/ml_delegation_hint.rs",
+        "crate": "vox-cli",
+        "cases": 4
+      },
+      {
+        "id": "crates/vox-cli/tests/scaffold_spa_manifest_idempotent.rs",
+        "crate": "vox-cli",
+        "cases": 1
+      },
+      {
+        "id": "crates/vox-cli/tests/vendor_skills_fixture_test.rs",
+        "crate": "vox-cli",
+        "cases": 3
+      },
+      {
+        "id": "crates/vox-cli-core/tests/market_acceptance.rs",
+        "crate": "vox-cli-core",
+        "cases": 6
+      },
+      {
+        "id": "crates/vox-codegen/tests/wire_format_golden.rs",
+        "crate": "vox-codegen",
+        "cases": 1
+      },
+      {
+        "id": "crates/vox-compiler/tests/examples_ssot_test.rs",
+        "crate": "vox-compiler",
+        "cases": 3
+      },
+      {
+        "id": "crates/vox-compiler/tests/parity_grep_gate.rs",
+        "crate": "vox-compiler",
+        "cases": 1
+      },
+      {
+        "id": "crates/vox-config/tests/graphify_ttl_parity.rs",
+        "crate": "vox-config",
+        "cases": 2
+      },
+      {
+        "id": "crates/vox-config/tests/model_defaults_test.rs",
+        "crate": "vox-config",
+        "cases": 4
+      },
+      {
+        "id": "crates/vox-db/tests/tiered_writer_invariant.rs",
+        "crate": "vox-db",
+        "cases": 2
+      },
+      {
+        "id": "crates/vox-diagram/tests/determinism_guard.rs",
+        "crate": "vox-diagram",
+        "cases": 5
+      },
+      {
+        "id": "crates/vox-doc-pipeline/tests/frontmatter_governance_parity.rs",
+        "crate": "vox-doc-pipeline",
+        "cases": 1
+      },
+      {
+        "id": "crates/vox-foundation/tests/orch_daemon_method_schema_parity.rs",
+        "crate": "vox-foundation",
+        "cases": 1
+      },
+      {
+        "id": "crates/vox-integration-tests/tests/research_index_retirement_test.rs",
+        "crate": "vox-integration-tests",
+        "cases": 2
+      },
+      {
+        "id": "crates/vox-integration-tests/tests/speech_audit_contract_test.rs",
+        "crate": "vox-integration-tests",
+        "cases": 3
+      },
+      {
+        "id": "crates/vox-integration-tests/tests/speech_benchmark_manifest_test.rs",
+        "crate": "vox-integration-tests",
+        "cases": 2
+      },
+      {
+        "id": "crates/vox-integration-tests/tests/speech_canary_test.rs",
+        "crate": "vox-integration-tests",
+        "cases": 2
+      },
+      {
+        "id": "crates/vox-integration-tests/tests/speech_fixture_validate_test.rs",
+        "crate": "vox-integration-tests",
+        "cases": 2
+      },
+      {
+        "id": "crates/vox-integration-tests/tests/speech_pipeline_stage_probe_test.rs",
+        "crate": "vox-integration-tests",
+        "cases": 6
+      },
+      {
+        "id": "crates/vox-integration-tests/tests/speech_schema_parity_test.rs",
+        "crate": "vox-integration-tests",
+        "cases": 4
+      },
+      {
+        "id": "crates/vox-integration-tests/tests/ts_emit_corpus_sync_test.rs",
+        "crate": "vox-integration-tests",
+        "cases": 1
+      },
+      {
+        "id": "crates/vox-orchestrator/tests/compaction_ssot_gate.rs",
+        "crate": "vox-orchestrator",
+        "cases": 1
+      },
+      {
+        "id": "crates/vox-orchestrator/tests/context_lifecycle_telemetry_fixtures.rs",
+        "crate": "vox-orchestrator",
+        "cases": 1
+      },
+      {
+        "id": "crates/vox-orchestrator-mcp/tests/kb_tool_surface.rs",
+        "crate": "vox-orchestrator-mcp",
+        "cases": 1
+      },
+      {
+        "id": "crates/vox-orchestrator-mcp/tests/legacy_voxkb_retired.rs",
+        "crate": "vox-orchestrator-mcp",
+        "cases": 2
+      },
+      {
+        "id": "crates/vox-orchestrator-mcp/tests/retrieval_evidence_context_envelope_contract.rs",
+        "crate": "vox-orchestrator-mcp",
+        "cases": 1
+      },
+      {
+        "id": "crates/vox-orchestrator-mcp/tests/validate_vuv_effect.rs",
+        "crate": "vox-orchestrator-mcp",
+        "cases": 4
+      },
+      {
+        "id": "crates/vox-orchestrator-mcp/tests/vox_search_dispatch.rs",
+        "crate": "vox-orchestrator-mcp",
+        "cases": 1
+      },
+      {
+        "id": "crates/vox-orchestrator-queue/tests/dispatch_events_contract.rs",
+        "crate": "vox-orchestrator-queue",
+        "cases": 3
+      },
+      {
+        "id": "crates/vox-plugin-host/tests/plugin_skill_frontmatter_migration.rs",
+        "crate": "vox-plugin-host",
+        "cases": 9
+      },
+      {
+        "id": "crates/vox-plugin-mens-candle-cuda/tests/plugin_toml_version_matches_crate.rs",
+        "crate": "vox-plugin-mens-candle-cuda",
+        "cases": 2
+      },
+      {
+        "id": "crates/vox-plugin-mens-candle-metal/tests/plugin_toml_version_matches_crate.rs",
+        "crate": "vox-plugin-mens-candle-metal",
+        "cases": 1
+      },
+      {
+        "id": "crates/vox-populi/tests/lora_scratch_arch_manifest.rs",
+        "crate": "vox-populi",
+        "cases": 1
+      },
+      {
+        "id": "crates/vox-populi/tests/training_preflight_schema_validation.rs",
+        "crate": "vox-populi",
+        "cases": 1
+      },
+      {
+        "id": "crates/vox-research-shim/tests/publication_not_gated_on_gamify.rs",
+        "crate": "vox-research-shim",
+        "cases": 1
+      },
+      {
+        "id": "crates/vox-telemetry/tests/taxonomy_ssot_parity.rs",
+        "crate": "vox-telemetry",
+        "cases": 4
+      },
+      {
+        "id": "crates/voxup/tests/distribution_parity.rs",
+        "crate": "voxup",
+        "cases": 10
+      },
+      {
+        "id": "crates/voxup/tests/tauri_bundle_contract.rs",
+        "crate": "voxup",
+        "cases": 3
+      }
+    ],
+    "topShallowUiFiles": [
+      {
+        "id": "crates/vox-gui/ui/src/components/dashboard/widgets/LineChartWidget.test.tsx",
+        "rating": 2,
+        "cases": 2,
+        "mocks": 1,
+        "isReexport": false
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/surfaces/Console/__tests__/BlockStreamView.test.tsx",
+        "rating": 1,
+        "cases": 11,
+        "mocks": 0,
+        "isReexport": true
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/surfaces/Harness/VerificationFunnelFooter.test.tsx",
+        "rating": 2,
+        "cases": 1,
+        "mocks": 0,
+        "isReexport": false
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/surfaces/SubAgents/SubAgentActivityStream.test.tsx",
+        "rating": 2,
+        "cases": 1,
+        "mocks": 0,
+        "isReexport": false
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/ui/Icons.test.tsx",
+        "rating": 2,
+        "cases": 4,
+        "mocks": 0,
+        "isReexport": false
+      },
+      {
+        "id": "crates/vox-gui/ui/src/debugger/researchExplainerRegistry.test.ts",
+        "rating": 2,
+        "cases": 1,
+        "mocks": 0,
+        "isReexport": false
+      },
+      {
+        "id": "crates/vox-gui/ui/src/lib/pathfinding.test.ts",
+        "rating": 2,
+        "cases": 1,
+        "mocks": 0,
+        "isReexport": false
+      }
+    ],
+    "topMockHeavyUiFiles": [
+      {
+        "id": "crates/vox-gui/ui/src/components/surfaces/Chat/ChatSurface.test.tsx",
+        "rating": 3,
+        "cases": 72,
+        "mocks": 138
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/surfaces/Dashboard/Dashboard.test.tsx",
+        "rating": 3,
+        "cases": 18,
+        "mocks": 98
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/surfaces/Console/BlockStreamView.test.tsx",
+        "rating": 3,
+        "cases": 11,
+        "mocks": 90
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/surfaces/Console/Console.test.tsx",
+        "rating": 3,
+        "cases": 19,
+        "mocks": 58
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/layout/Omnibar.test.tsx",
+        "rating": 3,
+        "cases": 37,
+        "mocks": 55
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/gamify/urbs/__tests__/worldRenderer.test.ts",
+        "rating": 3,
+        "cases": 3,
+        "mocks": 46
+      },
+      {
+        "id": "crates/vox-gui/ui/src/debugger/InspectorDrawer.test.tsx",
+        "rating": 3,
+        "cases": 9,
+        "mocks": 42
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/surfaces/Settings/SettingsView.test.tsx",
+        "rating": 3,
+        "cases": 16,
+        "mocks": 30
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/surfaces/Chat/SessionInteropAndCheckpoints.test.tsx",
+        "rating": 3,
+        "cases": 4,
+        "mocks": 26
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/surfaces/Research/DocPublishModal.test.tsx",
+        "rating": 3,
+        "cases": 10,
+        "mocks": 26
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/layout/Sidebar.test.tsx",
+        "rating": 3,
+        "cases": 28,
+        "mocks": 25
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/surfaces/Loquela/Loquela.test.tsx",
+        "rating": 3,
+        "cases": 49,
+        "mocks": 25
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/surfaces/Tasks/TasksView.test.tsx",
+        "rating": 3,
+        "cases": 16,
+        "mocks": 24
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/gamify/urbs/__tests__/hydraulicNetwork.test.ts",
+        "rating": 3,
+        "cases": 7,
+        "mocks": 23
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/gamify/urbs/__tests__/ImperiumInspector.test.tsx",
+        "rating": 3,
+        "cases": 3,
+        "mocks": 22
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/gamify/urbs/diegeticEnvironment.test.ts",
+        "rating": 3,
+        "cases": 3,
+        "mocks": 22
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/surfaces/Chat/ChatExecutionRail.test.tsx",
+        "rating": 3,
+        "cases": 26,
+        "mocks": 22
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/surfaces/Research/ResearchView.test.tsx",
+        "rating": 3,
+        "cases": 39,
+        "mocks": 22
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/layout/BottomStatusBar.test.tsx",
+        "rating": 3,
+        "cases": 32,
+        "mocks": 21
+      },
+      {
+        "id": "crates/vox-gui/ui/src/components/surfaces/Console/TerminalTab.test.tsx",
+        "rating": 3,
+        "cases": 11,
+        "mocks": 21
+      }
+    ],
+    "topSleepyE2e": [
+      {
+        "id": "crates/vox-gui/ui/e2e/capability-explorer.spec.ts",
+        "sleeps": 1,
+        "cases": 13
+      },
+      {
+        "id": "crates/vox-gui/ui/e2e/chat-interactions.spec.ts",
+        "sleeps": 1,
+        "cases": 2
+      },
+      {
+        "id": "crates/vox-gui/ui/e2e/error-states.spec.ts",
+        "sleeps": 1,
+        "cases": 1
+      },
+      {
+        "id": "crates/vox-gui/ui/e2e/notices.spec.ts",
+        "sleeps": 2,
+        "cases": 6
+      },
+      {
+        "id": "crates/vox-gui/ui/e2e/screenshots.spec.ts",
+        "sleeps": 5,
+        "cases": 3
+      }
+    ]
+  },
+  "measured": {
+    "uiVitest": {
+      "wallS": 186.39,
+      "numTotalTestSuites": 966,
+      "numTotalTests": 2491,
+      "numPassedTests": 2489,
+      "numFailedTests": 2,
+      "failures": [
+        "e2e/review/v79CvFlywheelConvergence.test.ts (132.05s, STACK_TRACE_ERROR)",
+        "src/components/gamify/urbs/layout.test.ts (93.09ms vs <50ms wall-clock assertion)"
+      ],
+      "slowestSuites": [
+        {
+          "suite": "e2e/review/v79CvFlywheelConvergence.test.ts",
+          "s": 132.05
+        },
+        {
+          "suite": "src/App.test.tsx",
+          "s": 126.06
+        },
+        {
+          "suite": "src/components/surfaces/Chat/ChatSurface.test.tsx",
+          "s": 39.1
+        },
+        {
+          "suite": "src/components/surfaces/Loquela/Loquela.test.tsx",
+          "s": 28.67
+        },
+        {
+          "suite": "src/components/surfaces/Research/ResearchView.test.tsx",
+          "s": 25.02
+        }
+      ]
+    },
+    "playwrightInventory": {
+      "chromiumListedTests": 518,
+      "specFiles": 59,
+      "prGateSpecs": 52,
+      "prGateCases": 164,
+      "reviewSpecs": 7,
+      "prGateSleepCalls": 10
+    },
+    "rustBuildVoxCliWallS": 1082.63,
+    "rustFastSlice": {
+      "crates": [
+        "vox-arch-check",
+        "vox-eval"
+      ],
+      "wallS": 38.46,
+      "nextestExecS": 6.684,
+      "run": 313,
+      "passed": 313,
+      "skipped": 5,
+      "failed": 0
+    },
+    "rustCoreSlice": {
+      "crates": [
+        "vox-cli",
+        "vox-eval",
+        "vox-corpus",
+        "vox-populi",
+        "vox-arch-check"
+      ],
+      "wallS": 652.38,
+      "nextestExecS": 100.269,
+      "compileLinkS": 552.11,
+      "run": 2030,
+      "passed": 2029,
+      "flaky": 1,
+      "leaky": 1,
+      "failed": 1,
+      "skipped": 15,
+      "flakyTests": [
+        "vox-corpus corpus::rust_bench::tests::test_run_item_lifecycle (TRY 1 TimedOut 30.04s -> TRY 2 PASS 15.746s)"
+      ],
+      "failedTests": [
+        "vox-populi::metal_optimization_probe_test test_probe_apple_silicon_memory_invariants (110101 vs 98304)"
+      ],
+      "slowestTests": [
+        {
+          "test": "vox-corpus corpus::rust_v98_exec::tests::builder_drops_heldout_overlap_and_curated_bank_passes_100pct",
+          "s": 79.294
+        },
+        {
+          "test": "vox-corpus corpus::rust_bench::tests::rust_bench_controls_quick",
+          "s": 29.121
+        },
+        {
+          "test": "vox-corpus corpus::harness_union::tests::build_harness_v97_corpus_end_to_end_balances_verifies_and_writes_three_files",
+          "s": 17.875
+        },
+        {
+          "test": "vox-corpus corpus::harness_union::tests::harness_v97_builder_ingests_live_session_learner_snapshot",
+          "s": 17.617
+        },
+        {
+          "test": "vox-corpus corpus::harness_v98::tests::build_harness_v98_corpus_verifies_slices_think_alignment_and_live_snapshot",
+          "s": 16.064
+        }
+      ]
+    }
+  }
+}

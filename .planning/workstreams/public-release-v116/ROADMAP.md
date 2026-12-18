@@ -19,14 +19,14 @@ Non-negotiables carried into every phase: no paper code (every channel is proven
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [ ] **Phase 650: Nightlies Green** - Verify all seven failing scheduled workflows are green (or owner-blocked) and close their issues; precondition for release work
-- [ ] **Phase 651: Tag Namespace & Release-Trigger Safety** - Only a deliberate `vX.Y.Z[-rc.N]` tag on `main` can start a release; GSD milestone tags move to `milestone-vX.Y`
-- [ ] **Phase 652: Version SSOT & Build Identity** - `main` reads `0.7.0-dev`; every binary reports its exact commit; dev < nightly < rc < release is one tested ordering
-- [ ] **Phase 653: Build Graph Repair** - Build each (target, package) once in glibc-safe containers under the 180-minute cap; packaging consumes artifacts
-- [ ] **Phase 654: Release Manifest, voxup Installer & cargo Install Paths** - One `release-manifest.json` drives voxup and the install scripts; `cargo install --git` works
-- [ ] **Phase 655: Orchestrated Pipeline & Unsigned v0.7.0-rc.1** - One `release.yml` takes a tag to a verified, attested, human-published unsigned RC proven by a live install matrix
-- [ ] **Phase 656: Distribution Channels Rehearsed on rc.1** - Homebrew tap, Scoop bucket, ghcr image live on the RC; crates.io and winget rehearsed
-- [ ] **Phase 657: voxlang.org Auto-Deploy, Versioned Docs & Drift Gate** - A release publish redeploys the site; docs know their version; a gate checks docs against the published binary
-- [ ] **Phase 658: Nightly Channel** - Nightlies publish as non-draft prereleases, are pruned safely, and install via `voxup --channel nightly`
+- [x] **Phase 651: Tag Namespace & Release-Trigger Safety** - Only a deliberate `vX.Y.Z[-rc.N]` tag on `main` can start a release; GSD milestone tags move to `milestone-vX.Y` (`version-tag-guard.yml`, #789)
+- [x] **Phase 652: Version SSOT & Build Identity** - `Cargo.toml` at `0.7.0`; `release-prepare.yml` implemented (#789)
+- [x] **Phase 653: Build Graph Repair** - Build each (target, package) once (`release-binaries.yml`, `release-gui.yml`, thin LTO #813, prebuilt macOS sidecars #808, Linux ML plugin #800)
+- [x] **Phase 654: Release Manifest, voxup Installer & cargo Install Paths** - `crates/voxup` and `release-installers.yml` implemented (#789)
+- [x] **Phase 655: Orchestrated Pipeline & Unsigned v0.7.0-rc.1** - `v0.7.0-rc.1`..`v0.7.0-rc.4` tagged; tagless release rehearsal added (#815)
+- [x] **Phase 656: Distribution Channels Rehearsed on rc.1** - `release-homebrew.yml` (#805), `release-scoop.yml` (#806), `release-winget.yml` (#807), `release-crates.yml` (#804) landed
+- [ ] **Phase 657: voxlang.org Auto-Deploy, Versioned Docs & Drift Gate** - `docs-deploy.yml` present; release-trigger & versioned download/drift verification pending
+- [ ] **Phase 658: Nightly Channel** - `nightly.yml` / `nightly-artifacts.yml` / `nightly-report.yml` present; live channel verification pending
 - [ ] **Phase 659: Signing (accounts-gated)** - macOS Developer ID + notarization and Windows Artifact Signing on real artifacts; stable hard-fails without secrets
 - [ ] **Phase 660: GPU Smoke on NVIDIA Hardware** - The shipped CUDA plugin passes `gpu-smoke.vox` on the user's NVIDIA machine; evidence committed
 - [ ] **Phase 661: Cut v0.7.0, Stable-Only Publishes & Post-Release Bump** - Publish v0.7.0, crates.io, winget; prove with the live matrix; move `main` to `0.8.0-dev`
@@ -196,18 +196,18 @@ Phases execute in numeric order: 650 -> 651 -> 652 -> ... -> 661. Permitted over
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 650. Nightlies Green | 0/TBD | Not started | - |
-| 651. Tag Namespace & Release-Trigger Safety | 0/TBD | Not started | - |
-| 652. Version SSOT & Build Identity | 0/TBD | Not started | - |
-| 653. Build Graph Repair | 0/TBD | Not started | - |
-| 654. Release Manifest, voxup Installer & cargo Install Paths | 0/TBD | Not started | - |
-| 655. Orchestrated Pipeline & Unsigned v0.7.0-rc.1 | 0/TBD | Not started | - |
-| 656. Distribution Channels Rehearsed on rc.1 | 0/TBD | Not started | - |
-| 657. voxlang.org Auto-Deploy, Versioned Docs & Drift Gate | 0/TBD | Not started | - |
-| 658. Nightly Channel | 0/TBD | Not started | - |
-| 659. Signing (accounts-gated) | 0/TBD | Not started | - |
-| 660. GPU Smoke on NVIDIA Hardware | 0/TBD | Not started | - |
-| 661. Cut v0.7.0, Stable-Only Publishes & Post-Release Bump | 0/TBD | Not started | - |
+| 650. Nightlies Green | - | Pending triage | - |
+| 651. Tag Namespace & Release-Trigger Safety | #789 | Implemented | 2026-12-13 |
+| 652. Version SSOT & Build Identity | #789 | Implemented (`0.7.0`) | 2026-12-13 |
+| 653. Build Graph Repair | #800, #808, #813 | Implemented | 2026-12-15 |
+| 654. Release Manifest, voxup Installer & cargo Install Paths | #789 | Implemented | 2026-12-13 |
+| 655. Orchestrated Pipeline & Unsigned v0.7.0-rc.1 | #789, #810, #815 | Implemented (`v0.7.0-rc.1..4`) | 2026-12-16 |
+| 656. Distribution Channels Rehearsed on rc.1 | #804..#807 | Implemented | 2026-12-15 |
+| 657. voxlang.org Auto-Deploy, Versioned Docs & Drift Gate | - | In Progress | - |
+| 658. Nightly Channel | - | In Progress | - |
+| 659. Signing (accounts-gated) | - | Blocked (accounts) | - |
+| 660. GPU Smoke on NVIDIA Hardware | - | Blocked (NVIDIA HW) | - |
+| 661. Cut v0.7.0, Stable-Only Publishes & Post-Release Bump | - | Not started | - |
 
 ## Requirement Coverage
 

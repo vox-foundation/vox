@@ -20,7 +20,7 @@ status: current
 
 # `vox-codegen`
 
-**Crate:** `vox-codegen` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-codegen` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Codegen + WebIR + hir_export extracted from vox-compiler. Consumes analysis types from vox-compiler.
 

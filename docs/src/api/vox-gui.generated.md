@@ -20,7 +20,7 @@ status: current
 
 # `vox-gui`
 
-**Crate:** `vox-gui` · **Version:** `0.6.0` · **Target:** Binary (`main.rs`)
+**Crate:** `vox-gui` · **Version:** `0.7.0` · **Target:** Binary (`main.rs`)
 
 Native Tauri GUI for Vox
 

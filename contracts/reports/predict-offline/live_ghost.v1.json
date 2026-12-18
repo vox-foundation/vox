@@ -1,0 +1,230 @@
+{
+  "schema": "vox_mens_suite_report_v1",
+  "suite": "predict_live_ghost",
+  "subject": "qwen3.5-0.8b Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17",
+  "n": 30,
+  "passed": 2,
+  "pass_rate": 0.06666666666666667,
+  "groups": {
+    "coding": {
+      "n": 6,
+      "passed": 1,
+      "pass_rate": 0.16666666666666666
+    },
+    "explanation": {
+      "n": 6,
+      "passed": 0,
+      "pass_rate": 0.0
+    },
+    "planning": {
+      "n": 6,
+      "passed": 0,
+      "pass_rate": 0.0
+    },
+    "troubleshooting": {
+      "n": 6,
+      "passed": 1,
+      "pass_rate": 0.16666666666666666
+    },
+    "writing": {
+      "n": 6,
+      "passed": 0,
+      "pass_rate": 0.0
+    }
+  },
+  "items": [
+    {
+      "id": "lg-g-01",
+      "group": "coding",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-02",
+      "group": "coding",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-03",
+      "group": "coding",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-04",
+      "group": "coding",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-05",
+      "group": "coding",
+      "passed": true,
+      "reason": "f1 0.308"
+    },
+    {
+      "id": "lg-g-06",
+      "group": "coding",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-07",
+      "group": "explanation",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-08",
+      "group": "explanation",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-09",
+      "group": "explanation",
+      "passed": false,
+      "reason": "empty filtered prediction"
+    },
+    {
+      "id": "lg-g-10",
+      "group": "explanation",
+      "passed": false,
+      "reason": "empty filtered prediction"
+    },
+    {
+      "id": "lg-g-11",
+      "group": "explanation",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-12",
+      "group": "explanation",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-13",
+      "group": "planning",
+      "passed": false,
+      "reason": "empty filtered prediction"
+    },
+    {
+      "id": "lg-g-14",
+      "group": "planning",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-15",
+      "group": "planning",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-16",
+      "group": "planning",
+      "passed": false,
+      "reason": "f1 0.222"
+    },
+    {
+      "id": "lg-g-17",
+      "group": "planning",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-18",
+      "group": "planning",
+      "passed": false,
+      "reason": "empty filtered prediction"
+    },
+    {
+      "id": "lg-g-19",
+      "group": "troubleshooting",
+      "passed": true,
+      "reason": "f1 0.250"
+    },
+    {
+      "id": "lg-g-20",
+      "group": "troubleshooting",
+      "passed": false,
+      "reason": "empty filtered prediction"
+    },
+    {
+      "id": "lg-g-21",
+      "group": "troubleshooting",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-22",
+      "group": "troubleshooting",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-23",
+      "group": "troubleshooting",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-24",
+      "group": "troubleshooting",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-25",
+      "group": "writing",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-26",
+      "group": "writing",
+      "passed": false,
+      "reason": "empty filtered prediction"
+    },
+    {
+      "id": "lg-g-27",
+      "group": "writing",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-28",
+      "group": "writing",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-29",
+      "group": "writing",
+      "passed": false,
+      "reason": "f1 0.000"
+    },
+    {
+      "id": "lg-g-30",
+      "group": "writing",
+      "passed": false,
+      "reason": "f1 0.000"
+    }
+  ],
+  "decode": {
+    "temperature": 0.0,
+    "max_tokens": 24,
+    "timeout_ms": 60000
+  },
+  "inputs": {
+    "caps_blake3": "6a2bb397b4ab1473b2a9b1d29c9418a32ed5d227e4efa6566fc91aae3c22717d",
+    "logic_version": "1",
+    "prompts_blake3": "86b53c4c1c93213a578588417088989a6069d777704ac132e4a634d3e0ea8f63",
+    "scorer": "predict_score v1: content-token F1 >= 0.25",
+    "set": "contracts/mens/predict-suites/live_ghost.gate.v1.json",
+    "set_blake3": "67fd7ca0f8bc644e878e342a566874f9ee720fb51260caa82c406d96f0d25823"
+  }
+}

@@ -8,14 +8,15 @@
 //! `<think>` blocks and never emitting synthetic `<think>`), verifies extracted Rust code under
 //! `rustc --edition 2024 --test`, enforces token budget and [`HeldoutFirewall::load_all_spoke_suites`],
 //! optionally falls back to verified curated `direct_code` when enabled, and fsyncs checkpoints per task.
-
-// The GPU distill loop (and its helpers) only exists under `--features gpu`.
-#![cfg_attr(not(feature = "gpu"), allow(dead_code, unused_imports))]
+// The distiller body is compiled only with `--features gpu`; without it these helpers have no caller.
+#![cfg_attr(not(feature = "gpu"), allow(dead_code))]
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
+#[cfg(feature = "gpu")]
 use std::sync::Mutex;
+#[cfg(feature = "gpu")]
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 

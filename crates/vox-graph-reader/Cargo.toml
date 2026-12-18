@@ -21,7 +21,7 @@ syn = { workspace = true, features = ["full", "visit", "clone-impls"] }
 quote = { workspace = true }
 proc-macro2 = { workspace = true }
 lcov-parser = "0.6.0"
-workspace-hack = { version = "0.6", path = "../workspace-hack" }
+workspace-hack = { version = "0.7", path = "../workspace-hack" }
 
 [features]
 default = ["tree-sitter-grammars"]

@@ -1,6 +1,6 @@
 {
   "name": "@vox/runtime-types",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "TypeScript interface contract for the Vox runtime. Single source of truth that both @vox/runtime (web/Tauri) and @vox/runtime-rn (Expo) implement.",
   "type": "module",
   "main": "./dist/index.js",

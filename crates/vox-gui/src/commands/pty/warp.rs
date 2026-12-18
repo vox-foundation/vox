@@ -268,7 +268,7 @@ pub(super) fn history_record_impl(
             cwd.as_deref(),
             exit_code,
             now_ms(),
-            &vox_secrets::scrub_resolved_secrets,
+            vox_secrets::scrub_resolved_secrets,
         )
         .map_err(|e| e.to_string())
 }

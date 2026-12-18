@@ -17,7 +17,9 @@ name: Release Installers
 on:
   push:
     tags:
-      - 'v*'
+      # Release tags only — see release-binaries.yml.
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
   workflow_dispatch:
     inputs:
       run_e2e_downloads:
@@ -32,6 +34,11 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  # Tag must match Cargo's version and sit on main before anything attaches.
+  guard:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/version-tag-guard.yml
+
   test-voxup-installer:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -164,39 +171,6 @@ jobs:
           path: target/**/debian/*.deb
           if-no-files-found: error
 
-  publish-macos-brew:
-    runs-on: macos-latest
-    # --profile dist is lto="fat" + codegen-units=1; the 30m budget was sized for
-    # thin LTO and would cancel this job before the tarball is ever produced.
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v7
-        # fetch-depth: 0 — vox-build-meta derives the build number from
-        # `git rev-list --count HEAD`; checkout defaults to depth 1, which
-        # made every shipped binary report `+build.1`.
-        with:
-          fetch-depth: 0
-      - name: Build Release
-        run: cargo build --profile dist --locked -p vox-cli
-      - name: Archive and Hash
-        run: |
-          tar -czvf vox-darwin.tar.gz -C target/dist vox
-          shasum -a 256 vox-darwin.tar.gz > checksum.txt
-      - name: Upload macOS artifact
-        # This job previously ended here with a stub step that only echoed a
-        # message -- nothing was ever uploaded anywhere (not to a release,
-        # not even as a workflow artifact). This makes the built tarball a
-        # real, downloadable asset. It does NOT dispatch to a Homebrew tap
-        # repo (vox-foundation/homebrew-vox) -- that integration was never
-        # implemented and is out of scope here; tracked as a known gap.
-        uses: actions/upload-artifact@v7
-        with:
-          name: installer-macos-brew
-          path: |
-            vox-darwin.tar.gz
-            checksum.txt
-          if-no-files-found: error
-
   test-bootstrap-unix:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -308,7 +282,7 @@ jobs:
     name: Attach installers to GitHub release
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [build-windows-msi, build-linux-deb, publish-macos-brew]
+    needs: [guard, build-windows-msi, build-linux-deb]
     permissions:
       contents: write
     steps:

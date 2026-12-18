@@ -20,7 +20,7 @@ status: current
 
 # `vox-package-types`
 
-**Crate:** `vox-package-types` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-package-types` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Pure-data L1 leaf for vox-package: Vox.toml manifest types, vox.lock types, package_kind enum, resolver request/response types.
 

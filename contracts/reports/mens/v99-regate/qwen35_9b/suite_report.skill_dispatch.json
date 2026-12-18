@@ -1,0 +1,187 @@
+{
+  "schema": "vox_mens_suite_report_v1",
+  "suite": "skill_dispatch",
+  "subject": "mens/runs/v99-harness-v2-9b",
+  "n": 24,
+  "passed": 23,
+  "pass_rate": 0.9583333333333334,
+  "groups": {
+    "no_skill_fits": {
+      "n": 8,
+      "passed": 8,
+      "pass_rate": 1.0
+    },
+    "select_skill": {
+      "n": 16,
+      "passed": 15,
+      "pass_rate": 0.9375
+    }
+  },
+  "items": [
+    {
+      "id": "sd_01",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_02",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_03",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_04",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_05",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_06",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_07",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_08",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_09",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_10",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_11",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_12",
+      "group": "select_skill",
+      "passed": false,
+      "reason": "expected Some(\"observability-and-instrumentation\"), got None"
+    },
+    {
+      "id": "sd_13",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_14",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_15",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_16",
+      "group": "select_skill",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_17",
+      "group": "no_skill_fits",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_18",
+      "group": "no_skill_fits",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_19",
+      "group": "no_skill_fits",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_20",
+      "group": "no_skill_fits",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_21",
+      "group": "no_skill_fits",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_22",
+      "group": "no_skill_fits",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_23",
+      "group": "no_skill_fits",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "sd_24",
+      "group": "no_skill_fits",
+      "passed": true,
+      "reason": ""
+    }
+  ],
+  "decode": {
+    "max_tokens": 1024,
+    "temperature": 0.0,
+    "seed": 42,
+    "prefix_cache": true
+  },
+  "inputs": {
+    "items": "mens/data/harness_suites/skill_dispatch.v1.jsonl"
+  },
+  "timing": {
+    "model_load_ms": 32705,
+    "total_wall_ms": 114896,
+    "cached_items": 0,
+    "generated_items": 24,
+    "mean_decode_tok_s": 18.7620192739644,
+    "p50_total_ms": 3215,
+    "p95_total_ms": 6665,
+    "prefix_tokens_reused": 1408,
+    "total_prefix_cache_hit_tokens": 1408,
+    "truncation_rate": 0.0
+  }
+}

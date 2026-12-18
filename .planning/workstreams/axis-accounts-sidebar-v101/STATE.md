@@ -19,8 +19,8 @@ progress:
 
 Phase: Milestone `v10.1` (`598–604`) complete & archived
 Plan: —
-Status: Archived (`31/31` requirements validated; post-milestone review, security audit, and remediation verified)
-Last activity: 2026-12-06 — Archived `v10.1` into `milestones/v10.1-{ROADMAP,REQUIREMENTS,MILESTONE-AUDIT}.md`
+Status: Archived (`31/31` requirements validated; `PR #771` merged `0d2ecd4bb2673a61fe56332921498a7307facc3a`, `vox-ops` `2ebd993`; post-milestone `/gsd-code-review --fix` verified)
+Last activity: 2026-12-07 — Merged `PR #771` and archived `v10.1` (`axis-accounts-sidebar-v10.1`) via `/gsd-complete-milestone`
 
 ## Key Decisions
 

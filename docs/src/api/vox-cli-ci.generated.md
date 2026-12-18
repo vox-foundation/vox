@@ -20,7 +20,7 @@ status: current
 
 # `vox-cli-ci`
 
-**Crate:** `vox-cli-ci` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-cli-ci` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 CI guard checks extracted from vox-cli (line-endings, workflow-concurrency-guard, …).
 
@@ -172,6 +172,7 @@ Repository CI guard checks extracted from `vox-cli` (`vox ci *` implementation w
 | `publish_dry_run` | — |
 | `readme_assets` | — |
 | `release_draft_guard` | — |
+| `release_manifest` | — |
 | `required_context_guard` | — |
 | `retirement_audit` | — |
 | `row_serde_lint` | — |
@@ -252,18 +253,18 @@ graph {
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
 | `trait` | `HeavyGuardHost` | `pub trait HeavyGuardHost: crate::cli_contracts::GateStatusWriter` | [`crates/vox-cli-ci/src/lib.rs#L8-L16`](../../../crates/vox-cli-ci/src/lib.rs#L8-L16) | Seam for the Tier-2 `vox ci` guards that stay in vox-cli because they reach into its internals (`command_catalog`, `command_registry_model`, `utils`, `fs_utils`, `commands::runtime`). The moved dispatcher (`run::run`) calls `dispatch_heavy(&cmd)` first; vox-cli implements it on `VoxCliProviders`. Extends `GateStatusWriter` so the dispatcher can also record per-gate status through the same host object. |
-| `fn` | `affected::is_sentinel` | `pub fn is_sentinel(path: &str) -> bool` | [`crates/vox-cli-ci/src/affected.rs#L29-L31`](../../../crates/vox-cli-ci/src/affected.rs#L29-L31) | — |
-| `fn` | `affected::contracts_outside_graph_force_full` | `pub fn contracts_outside_graph_force_full(changed_files: &[String]) -> bool` | [`crates/vox-cli-ci/src/affected.rs#L40-L46`](../../../crates/vox-cli-ci/src/affected.rs#L40-L46) | Non-graph `contracts/**` edits can change SSOT surfaces workspace-wide; force a full PR gate. Generated reports are the exception (see [`GENERATED_CONTRACT_REPORTS`]); every other contracts path still forces a full run, so a new reader of a contract can never be skipped. |
-| `fn` | `affected::ci_workflow_force_full` | `pub fn ci_workflow_force_full(changed_files: &[String]) -> bool` | [`crates/vox-cli-ci/src/affected.rs#L49-L53`](../../../crates/vox-cli-ci/src/affected.rs#L49-L53) | CI workflow edits can change gate behavior workspace-wide; force a full PR gate. |
-| `fn` | `affected::file_to_crate` | `pub fn file_to_crate(path: &str) -> Option<&str>` | [`crates/vox-cli-ci/src/affected.rs#L55-L59`](../../../crates/vox-cli-ci/src/affected.rs#L55-L59) | — |
-| `struct` | `affected::PathFlags` | `pub struct PathFlags` | [`crates/vox-cli-ci/src/affected.rs#L62-L69`](../../../crates/vox-cli-ci/src/affected.rs#L62-L69) | — |
-| `fn` | `affected::compute_path_flags` | `pub fn compute_path_flags(changed_files: &[String]) -> PathFlags` | [`crates/vox-cli-ci/src/affected.rs#L71-L102`](../../../crates/vox-cli-ci/src/affected.rs#L71-L102) | — |
-| `fn` | `affected::invert` | `pub fn invert(graph: &BTreeMap<String, Vec<String>>) -> BTreeMap<String, BTreeSet<String>>` | [`crates/vox-cli-ci/src/affected.rs#L104-L113`](../../../crates/vox-cli-ci/src/affected.rs#L104-L113) | — |
-| `fn` | `affected::reverse_closure` | `pub fn reverse_closure(` | [`crates/vox-cli-ci/src/affected.rs#L115`](../../../crates/vox-cli-ci/src/affected.rs#L115) | — |
-| `fn` | `affected::set_includes_compiler` | `pub fn set_includes_compiler(set: &BTreeSet<String>) -> bool` | [`crates/vox-cli-ci/src/affected.rs#L137-L139`](../../../crates/vox-cli-ci/src/affected.rs#L137-L139) | — |
-| `enum` | `affected::Affected` | `pub enum Affected` | [`crates/vox-cli-ci/src/affected.rs#L142-L146`](../../../crates/vox-cli-ci/src/affected.rs#L142-L146) | — |
-| `fn` | `affected::compute_affected` | `pub fn compute_affected(` | [`crates/vox-cli-ci/src/affected.rs#L148`](../../../crates/vox-cli-ci/src/affected.rs#L148) | — |
-| `fn` | `affected::shadow_misses` | `pub fn shadow_misses(junit_xml: &str, affected: &BTreeSet<String>) -> Vec<String>` | [`crates/vox-cli-ci/src/affected.rs#L176-L204`](../../../crates/vox-cli-ci/src/affected.rs#L176-L204) | Parse nextest JUnit for failing tests; return crate names not in `affected`. |
+| `fn` | `affected::is_sentinel` | `pub fn is_sentinel(path: &str) -> bool` | [`crates/vox-cli-ci/src/affected.rs#L30-L32`](../../../crates/vox-cli-ci/src/affected.rs#L30-L32) | — |
+| `fn` | `affected::contracts_outside_graph_force_full` | `pub fn contracts_outside_graph_force_full(changed_files: &[String]) -> bool` | [`crates/vox-cli-ci/src/affected.rs#L41-L47`](../../../crates/vox-cli-ci/src/affected.rs#L41-L47) | Non-graph `contracts/**` edits can change SSOT surfaces workspace-wide; force a full PR gate. Generated reports are the exception (see [`GENERATED_CONTRACT_REPORTS`]); every other contracts path still forces a full run, so a new reader of a contract can never be skipped. |
+| `fn` | `affected::ci_workflow_force_full` | `pub fn ci_workflow_force_full(changed_files: &[String]) -> bool` | [`crates/vox-cli-ci/src/affected.rs#L50-L54`](../../../crates/vox-cli-ci/src/affected.rs#L50-L54) | CI workflow edits can change gate behavior workspace-wide; force a full PR gate. |
+| `fn` | `affected::file_to_crate` | `pub fn file_to_crate(path: &str) -> Option<&str>` | [`crates/vox-cli-ci/src/affected.rs#L56-L60`](../../../crates/vox-cli-ci/src/affected.rs#L56-L60) | — |
+| `struct` | `affected::PathFlags` | `pub struct PathFlags` | [`crates/vox-cli-ci/src/affected.rs#L63-L70`](../../../crates/vox-cli-ci/src/affected.rs#L63-L70) | — |
+| `fn` | `affected::compute_path_flags` | `pub fn compute_path_flags(changed_files: &[String]) -> PathFlags` | [`crates/vox-cli-ci/src/affected.rs#L72-L103`](../../../crates/vox-cli-ci/src/affected.rs#L72-L103) | — |
+| `fn` | `affected::invert` | `pub fn invert(graph: &BTreeMap<String, Vec<String>>) -> BTreeMap<String, BTreeSet<String>>` | [`crates/vox-cli-ci/src/affected.rs#L105-L114`](../../../crates/vox-cli-ci/src/affected.rs#L105-L114) | — |
+| `fn` | `affected::reverse_closure` | `pub fn reverse_closure(` | [`crates/vox-cli-ci/src/affected.rs#L116`](../../../crates/vox-cli-ci/src/affected.rs#L116) | — |
+| `fn` | `affected::set_includes_compiler` | `pub fn set_includes_compiler(set: &BTreeSet<String>) -> bool` | [`crates/vox-cli-ci/src/affected.rs#L138-L140`](../../../crates/vox-cli-ci/src/affected.rs#L138-L140) | — |
+| `enum` | `affected::Affected` | `pub enum Affected` | [`crates/vox-cli-ci/src/affected.rs#L143-L147`](../../../crates/vox-cli-ci/src/affected.rs#L143-L147) | — |
+| `fn` | `affected::compute_affected` | `pub fn compute_affected(` | [`crates/vox-cli-ci/src/affected.rs#L149`](../../../crates/vox-cli-ci/src/affected.rs#L149) | — |
+| `fn` | `affected::shadow_misses` | `pub fn shadow_misses(junit_xml: &str, affected: &BTreeSet<String>) -> Vec<String>` | [`crates/vox-cli-ci/src/affected.rs#L177-L205`](../../../crates/vox-cli-ci/src/affected.rs#L177-L205) | Parse nextest JUnit for failing tests; return crate names not in `affected`. |
 | `struct` | `affected_cmd::CrateGraph` | `pub struct CrateGraph` | [`crates/vox-cli-ci/src/affected_cmd.rs#L5-L8`](../../../crates/vox-cli-ci/src/affected_cmd.rs#L5-L8) | — |
 | `fn` | `affected_cmd::graph_from_metadata` | `pub fn graph_from_metadata(meta: &serde_json::Value) -> CrateGraph` | [`crates/vox-cli-ci/src/affected_cmd.rs#L189-L232`](../../../crates/vox-cli-ci/src/affected_cmd.rs#L189-L232) | — |
 | `fn` | `affected_cmd::regen_graph` | `pub fn regen_graph(out_path: &std::path::Path) -> Result<(), String>` | [`crates/vox-cli-ci/src/affected_cmd.rs#L263-L270`](../../../crates/vox-cli-ci/src/affected_cmd.rs#L263-L270) | — |

@@ -1836,6 +1836,33 @@ export function installTauriMock(viewKey: string): void {
             { name: 'lean-ctx', ok: true },
             { name: 'gemini-api-docs', ok: true },
           ];
+        case 'predict_complete': {
+          const kind = String(args?.kind ?? 'next_prompt');
+          const base = { status: 'ok', kind, source: 'local', tier: 'local-live', latency_ms: 120 };
+          return kind === 'reply_chips'
+            ? { ...base, chips: ['Yes, go ahead', 'Show me the diff first', 'Not now'] }
+            : { ...base, text: kind === 'live_ghost' ? 'the next word' : 'Run the tests and show me what failed.' };
+        }
+        case 'predict_status':
+          // Rates are the recorded Metal results of the real 0.8B base (n = 30 each, LLM-authored sets).
+          return {
+            tier: 'local-live',
+            tier_reason: 'measured',
+            measurement: { live_p95_ms: 224, turn_end_p95_ms: 1110, n: 20, measured_at_unix_ms: 1 },
+            budgets: { live_p95_ttft_ms: 280, turn_end_p95_ttft_ms: 1388 },
+            benchmark: 'idle',
+            cloud_fallback: false,
+            sharing_verdict: 'dedicated',
+            endpoint_source: 'dedicated_default',
+            model: { served_model: 'qwen3.5-0.8b', verified_by: 'served_model_id', revision_verified: false },
+            kinds: [
+              { kind: 'next_prompt', enabled: true, gate_open: true, quality_floor: 'record_only', refusal: null, offline: { n: 30, passed: 3, pass_rate: 0.1, echo_pass_rate: 0.033, beats_echo: true } },
+              { kind: 'live_ghost', enabled: true, gate_open: true, quality_floor: 'record_only', refusal: null, offline: { n: 30, passed: 2, pass_rate: 0.067, echo_pass_rate: 0, beats_echo: true } },
+              { kind: 'reply_chips', enabled: true, gate_open: true, quality_floor: 'record_only', refusal: null, offline: { n: 30, passed: 13, pass_rate: 0.433, echo_pass_rate: 0.167, beats_echo: true } },
+            ],
+          };
+        case 'predict_feedback':
+          return null;
         case 'hopper_list':
           return ((window as any).__MOCK_HOPPER__ as any[]).map(t => ({ ...t }));
         case 'hopper_submit': {
@@ -2114,6 +2141,7 @@ export function installTauriMock(viewKey: string): void {
                 { name: 'organic_compilation_pass_rate', passed: true, message: '1.00 >= 1.00' },
               ],
             },
+            gate_flag: { state: 'passed', spoke: 'harness', reason: '' },
             collateral_damage: {
               status: 'pass',
               failed_on: null,
@@ -2158,6 +2186,31 @@ export function installTauriMock(viewKey: string): void {
               ],
             },
           };
+        case 'mens_cell_scorecard': {
+          // Safe default: nothing is trained. Specs override this per state.
+          const spokes = ['harness', 'rust', 'vox-lang'];
+          const sizes = ['0.8B', '2B', '4B', '9B', '27B'];
+          return {
+            schema: 'vox_mens_cell_scorecard_v1',
+            spokes,
+            sizes,
+            rows: sizes.flatMap((size) =>
+              spokes.map((spoke) => ({
+                spoke,
+                size,
+                verdict: 'not_trained',
+                reason: null,
+                attempts: { counted: 0, cap: 3, logged: 0 },
+                ended: false,
+                exhausted: false,
+                diagnosis: null,
+                latest_kind: null,
+                provisional: null,
+                gate_flag: null,
+              })),
+            ),
+          };
+        }
         case 'mens_ladder_status':
           return {
             rungs: [

@@ -20,7 +20,7 @@ status: current
 
 # `vox-plugin-webhook`
 
-**Crate:** `vox-plugin-webhook` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-plugin-webhook` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Webhook plugin: HTTP listener with HMAC signature verification (GitHub, generic; GitLab deprecated)
 

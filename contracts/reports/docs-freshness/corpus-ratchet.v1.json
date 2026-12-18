@@ -1,186 +1,21 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-20T14:59:29.097482+00:00",
+  "generated_at": "2026-12-17T20:04:37.210819+00:00",
   "deficits": [
     {
-      "fingerprint": "75cebf1c1455d83f6865c67c20a7f368620177ec1aef994d0ef27051a2283d9e",
-      "page_path": "AGENTS.md",
-      "raw_text": "TURSO_URL"
-    },
-    {
-      "fingerprint": "7ad1637c7d7cb9ca73da043aa5c7086e3b580c2bb1770c52099d18d21edac54d",
-      "page_path": "AGENTS.md",
-      "raw_text": "Tier::MicroVm"
-    },
-    {
-      "fingerprint": "b9be53a5d844e27fd3fbb000b228857bc7b2b7a33ae692dd3199a9eaff3348e7",
-      "page_path": "AGENTS.md",
-      "raw_text": "VOX_BROKER_RESERVED_SLOTS"
-    },
-    {
-      "fingerprint": "0eb67873865ae266513c841d1bb714024843cb6db6282834c5f867a08a066a74",
-      "page_path": "AGENTS.md",
-      "raw_text": "VOX_FMT_CHECK"
-    },
-    {
-      "fingerprint": "ce9bec9219e0650972c32720d65b8b5286bf077f347c161ca41347ee03f48af8",
-      "page_path": "AGENTS.md",
-      "raw_text": "VOX_FMT_CHECK"
-    },
-    {
-      "fingerprint": "b41ae060813f55ccfabc0d4f15f93bfdf7d04de6902abeee3e79d23ebaf44fca",
-      "page_path": "AGENTS.md",
-      "raw_text": "VOX_TURSO_TOKEN"
-    },
-    {
-      "fingerprint": "1306a6c3729f200309ae4a87993445b8e9bce128237f32fc2cca791de37af21d",
-      "page_path": "AGENTS.md",
-      "raw_text": "VOX_TURSO_URL"
-    },
-    {
-      "fingerprint": "4ea9fd41c1088795805a09a9c014761bb045ac7d0e28c83d8a8cfba320e46ebd",
-      "page_path": "AGENTS.md",
-      "raw_text": "crates/vox-gui/ui/src/lib/surfaceRegistry.ts"
-    },
-    {
-      "fingerprint": "917239d7afd1c950f7d437fff3c99578679dcc32ba117e90111c8414e121d501",
-      "page_path": "AGENTS.md",
-      "raw_text": "docs/src/SUMMARY.md"
-    },
-    {
-      "fingerprint": "a3102727a8b3d972cdc7aa53dc708a8f726a9fa31ffc1a785b60bcb216345291",
-      "page_path": "AGENTS.md",
-      "raw_text": "docs/src/architecture/architecture-index.md"
-    },
-    {
-      "fingerprint": "4eb7b1e9546c7edbbf86b0a859ed4fa3279ba86d38b48dea2013f1c29dce84e1",
-      "page_path": "AGENTS.md",
-      "raw_text": "docs/src/feed.xml"
-    },
-    {
-      "fingerprint": "4a982b77a6ebe08f12d1dc4c38a50efad77e01c08a50f240279769c65a066b2a",
-      "page_path": "AGENTS.md",
-      "raw_text": "vox secrets doctor"
-    },
-    {
-      "fingerprint": "3420be22579af1a3007eac92d631c055190222d35ced861e7cb2a7d8c03777a6",
-      "page_path": "AGENTS.md",
-      "raw_text": "vox wasm run"
-    },
-    {
-      "fingerprint": "9a2a1b7148ec7cec961edaecf0dc34187d5934540c60039a2162827820ab598b",
-      "page_path": "AGENTS.md",
-      "raw_text": "vox-ars"
-    },
-    {
-      "fingerprint": "a3a417aa8f65c3197b00c96b294293de0db6537143501f7e0beab8b56b36835b",
-      "page_path": "AGENTS.md",
-      "raw_text": "vox-category"
-    },
-    {
-      "fingerprint": "cacae46d219bfad73f125337b9adf79ea49c03c0a7d43de6c149339b72d2e40a",
-      "page_path": "AGENTS.md",
-      "raw_text": "vox-dei-shim"
-    },
-    {
-      "fingerprint": "868b25daef8eda9da2c3452a0ec96408dd18e56bb5934f8aa77e2c659ff48665",
-      "page_path": "AGENTS.md",
-      "raw_text": "vox-hir"
-    },
-    {
-      "fingerprint": "4072d25cf41ed30fd16c23adfce16b33c7b2c777daea5cb052d7b3ca232e11d1",
-      "page_path": "AGENTS.md",
-      "raw_text": "vox-id"
-    },
-    {
-      "fingerprint": "5874d250138cd706b0a817b80c19236790b0da57fa783daaa233c598925a7fd1",
-      "page_path": "AGENTS.md",
-      "raw_text": "vox-ops-telemetry-ingest"
-    },
-    {
-      "fingerprint": "e8ad75ca6f52f8b7d82be37fd7a0b6b495913341dcba171d0cb14f6189360905",
-      "page_path": "AGENTS.md",
-      "raw_text": "vox-permissions"
-    },
-    {
-      "fingerprint": "056d81b32a1b1c002177cadb6ef7c50aa4f4ff10f57072653c3d1a5f243e74e9",
-      "page_path": "AGENTS.md",
-      "raw_text": "vox-sherpa-transcribe"
-    },
-    {
-      "fingerprint": "b6f4cf729207fd3bb33174747983b80b38ac086feaf5d00d819468be299943b6",
-      "page_path": "AGENTS.md",
-      "raw_text": "vox-tools"
-    },
-    {
-      "fingerprint": "94284cdfe7c4087a21717ab51d1fb30fa215501413260e56ea2b760475a0318d",
-      "page_path": "AGENTS.md",
-      "raw_text": "vox-typeck"
-    },
-    {
-      "fingerprint": "76c7599142370cef579862bd13c3db384a2a80bdb5d4221398f92164c04be9f8",
-      "page_path": "README.md",
-      "raw_text": "crates/vox-populi/tests/hf_metadata_rules.rs"
-    },
-    {
-      "fingerprint": "3a6360ce3c11b7176841c2295ebd0eb15e68682fdff1efdd534bbf5498573fcf",
-      "page_path": "README.md",
-      "raw_text": "vox mens hub download"
-    },
-    {
-      "fingerprint": "7185632749aca42344bbecd9c96bb4fd98e4847662cec94d7903b05f32b78921",
-      "page_path": "README.md",
-      "raw_text": "vox py {bind, doctor, sync}"
-    },
-    {
-      "fingerprint": "d0f9a88f28be1db923ab269b46a6c6b9ff9519925cfd50a1f7fce87ae12c0b84",
+      "fingerprint": "6adcda40df2e6184fa07236ce7044a67e7970e318b9dd81e47b8bc5de07135c3",
       "page_path": "README.md",
       "raw_text": "vox secrets doctor"
     },
     {
-      "fingerprint": "89ab7ab4c26cacf346b17c8da6485e45d1969df7ec773b93d4c93ff1b59657cc",
-      "page_path": "README.md",
-      "raw_text": "vox-mcp-dispatch"
-    },
-    {
-      "fingerprint": "855e128ff6b27f6aa2d8ad72345d499318f8986d5e6f6b00bcbedbc456502102",
-      "page_path": "README.md",
-      "raw_text": "vox-ops-telemetry-ingest"
-    },
-    {
-      "fingerprint": "7fe26a05b84b200079b9288e5c112078990842c88d1035c0b22077ec75f852f8",
+      "fingerprint": "cc899889a51af4032056c4f3664afadfbb80d6f7b72c6adfa3b8569b63dfc59e",
       "page_path": "README.md",
       "raw_text": "vox-plugin-cloud"
     },
     {
-      "fingerprint": "b18b7ea5f5404da2f320bc9c52458a08a14adc1b2efd6b903e8b352e5253f007",
+      "fingerprint": "1f011bcb0ae116d34a734568514ca70dc1dcd36fec99bd9390bb2a4333cc4644",
       "page_path": "README.md",
       "raw_text": "vox-pm"
-    },
-    {
-      "fingerprint": "5eb1e63a91551f83e58e8dc8e25efc9cde129da6180dc898b71b413b3a169255",
-      "page_path": "README.md",
-      "raw_text": "vox-scientia-core"
-    },
-    {
-      "fingerprint": "b2a2414af9f4f29935ef8adf479be285ad1f7df9d598ca390a0eb1f841806fb6",
-      "page_path": "README.md",
-      "raw_text": "vox-search-core"
-    },
-    {
-      "fingerprint": "05b3736a9e2b96ffaa77cf1ae2879620679e8e00dfce93df27b3b11c0286b341",
-      "page_path": "README.md",
-      "raw_text": "vox-vscode"
-    },
-    {
-      "fingerprint": "c5b56e666c91f33daab04a534a3e88fb09c60148585b053fbdee0da0e7a0aef5",
-      "page_path": "docs/src/adr/001-burn-backend-selection.md",
-      "raw_text": "crates/vox-cli/src/training/native.rs"
-    },
-    {
-      "fingerprint": "5aeef76a06b55f69c1c72588be5ef54563f2cf80f2869568e0ab6aea9886d46e",
-      "page_path": "docs/src/adr/001-burn-backend-selection.md",
-      "raw_text": "crates/vox-tensor/src/vox_nn.rs"
     },
     {
       "fingerprint": "c4a8bba6f1dae022b0753aa4a78bd97b9594ae9152811542ab71958fba5d1854",
@@ -203,26 +38,6 @@
       "raw_text": "vox generate-data"
     },
     {
-      "fingerprint": "6f7625be79ca7681f123292b2828f82e36ae8e3f9265a680681b815d0d9ee131",
-      "page_path": "docs/src/adr/003-native-training-over-python.md",
-      "raw_text": "vox training native"
-    },
-    {
-      "fingerprint": "d6d2098e4031e9a71d933b4f1c0db3fd64cee11fb198d5e32f523cb76393edbc",
-      "page_path": "docs/src/adr/004-codex-arca-turso-ssot.md",
-      "raw_text": "crates/vox-pm"
-    },
-    {
-      "fingerprint": "bdda95a1192933cbe435809736a63a0e2d890d002cddfcb8c7776706da71569e",
-      "page_path": "docs/src/adr/004-codex-arca-turso-ssot.md",
-      "raw_text": "vox-pm"
-    },
-    {
-      "fingerprint": "3ad43c00d9fb6ba1974854a3279ace8ba9faae73ea88fd07289d4d5a868cd1c7",
-      "page_path": "docs/src/adr/004-codex-arca-turso-ssot.md",
-      "raw_text": "vox_db::DbConfig::resolve_standalone"
-    },
-    {
       "fingerprint": "4a07527e67432079a5d6081bc359787a8011ac02733d669eb1a1644f2ae3f219",
       "page_path": "docs/src/adr/005-socrates-anti-hallucination-ssot.md",
       "raw_text": "crates/vox-socrates-policy"
@@ -236,11 +51,6 @@
       "fingerprint": "7188a89a399f77480a049881790b6910014da47d76394a6e92e5639ac35521d6",
       "page_path": "docs/src/adr/005-socrates-anti-hallucination-ssot.md",
       "raw_text": "vox-socrates-policy"
-    },
-    {
-      "fingerprint": "561af0e147bafeb41fd4a2015f6c7f5c4ddc0ac7f28376b41aff58fea477f1f1",
-      "page_path": "docs/src/adr/006-mens-full-graph-qlora-qlora-rs.md",
-      "raw_text": "vox schola merge-qlora"
     },
     {
       "fingerprint": "68471bef69e54651c563a42bb6b3cdd08249dd5601e5fc3079b1642aaaf6c894",
@@ -293,56 +103,6 @@
       "raw_text": "vox-reqwest-defaults"
     },
     {
-      "fingerprint": "e0a2ae9c7501a4a21d5479e7919e4104f6f0dc63780f12187a9ac01dfcafc549",
-      "page_path": "docs/src/adr/015-vox-docker-oci-portability-ssot.md",
-      "raw_text": "crates/vox-container/src/deploy_target.rs"
-    },
-    {
-      "fingerprint": "04daf29b04f07c90f68ad0b0e9d388aeb5c86e88cc6c98e9177e7ac3d52901b1",
-      "page_path": "docs/src/adr/015-vox-docker-oci-portability-ssot.md",
-      "raw_text": "crates/vox-install-policy/src/lib.rs"
-    },
-    {
-      "fingerprint": "367dcb67d03dc359f81defa89bb5cb30eb39b1441274e7b18a8e870f01eddb25",
-      "page_path": "docs/src/adr/015-vox-docker-oci-portability-ssot.md",
-      "raw_text": "crates/vox-pm/src/manifest.rs"
-    },
-    {
-      "fingerprint": "56e41caf16e17b2d5fff5334f2d19544453a5306953801eb7abe3329fdc51197",
-      "page_path": "docs/src/adr/015-vox-docker-oci-portability-ssot.md",
-      "raw_text": "docs/src/architecture/vox-docker-dotvox-portability-implementation-plan-2026.md"
-    },
-    {
-      "fingerprint": "e319034184308d04b02a93d63c0e123888162292d4eeb0168c9b1b3b6f981448",
-      "page_path": "docs/src/adr/015-vox-docker-oci-portability-ssot.md",
-      "raw_text": "docs/src/architecture/vox-docker-dotvox-portability-research-2026.md"
-    },
-    {
-      "fingerprint": "0dd31edee425667976ec24e9ba1bcaae7e2773fbef241c4c2df2a99d65c6a376",
-      "page_path": "docs/src/adr/015-vox-docker-oci-portability-ssot.md",
-      "raw_text": "vox-install-policy"
-    },
-    {
-      "fingerprint": "ec60d1837a39af147dbc62561d992ea144eb9ca83e03ed2bc6c1e7141d1bb32e",
-      "page_path": "docs/src/adr/015-vox-docker-oci-portability-ssot.md",
-      "raw_text": "vox-install-policy"
-    },
-    {
-      "fingerprint": "757bb8e695824e8ceda52677af489c1ef4621cd9cb2f3a7a1e10054306ffd6de",
-      "page_path": "docs/src/adr/015-vox-docker-oci-portability-ssot.md",
-      "raw_text": "vox-pm"
-    },
-    {
-      "fingerprint": "b3332387dfbdb766ac5fda51225e05ee79e93e8476708382b2f8ad05664e638c",
-      "page_path": "docs/src/adr/015-vox-docker-oci-portability-ssot.md",
-      "raw_text": "vox-pm"
-    },
-    {
-      "fingerprint": "e8c03271d75fc422fa15dcfc241b40301b80a7817b567a7f499b7b503792e9bd",
-      "page_path": "docs/src/adr/015-vox-docker-oci-portability-ssot.md",
-      "raw_text": "vox-pm"
-    },
-    {
       "fingerprint": "ed39afc70ef7cc1cc3aafd76ea09ae543573fadcd083b9cd9201cee1561f609c",
       "page_path": "docs/src/adr/016-oratio-streaming-whisper-and-constrained-decode.md",
       "raw_text": "vox-audio-ingress"
@@ -358,16 +118,6 @@
       "raw_text": "vox-mcp"
     },
     {
-      "fingerprint": "5c4b03501b81e3e4a6948df5eecdb2465598747d9c3dc37ec9f343496ea1e946",
-      "page_path": "docs/src/adr/023-optional-telemetry-remote-upload.md",
-      "raw_text": "vox telemetry doctor|consent|status|export|preview|enqueue|upload"
-    },
-    {
-      "fingerprint": "2c82f5d12185908dbe738fb9e0cb5651fa63307b33da5482356aafa418d87ead",
-      "page_path": "docs/src/adr/024-dashboard-axum-spa.md",
-      "raw_text": "crates/vox-dashboard"
-    },
-    {
       "fingerprint": "443d6c43e01d9274d650d26438a14c252611565137ad995ef84b068af115aa78",
       "page_path": "docs/src/adr/024-dashboard-axum-spa.md",
       "raw_text": "crates/vox-dashboard"
@@ -376,11 +126,6 @@
       "fingerprint": "17ab88907e60da5fafa529dc8e13b59e03346a126c799c2331c8d0adbf6437db",
       "page_path": "docs/src/adr/024-dashboard-axum-spa.md",
       "raw_text": "vox dashboard"
-    },
-    {
-      "fingerprint": "4a100073853ab2c4edb9fcec2dc350b73845e5ae2274a06031a1a3543380fe5b",
-      "page_path": "docs/src/adr/024-dashboard-axum-spa.md",
-      "raw_text": "vox-vscode"
     },
     {
       "fingerprint": "c6ff138a45391c0d386a55bb52a24f7e28751fd04209ea8cf580f88b77ada831",
@@ -428,11 +173,6 @@
       "raw_text": "docs/superpowers/plans/2026-05-01-vox-frontend-convergence.md"
     },
     {
-      "fingerprint": "a524a59407dce8bbcf490423a5687fa0337dd32cb29c3c41821060a6b48a6739",
-      "page_path": "docs/src/adr/031-deprecate-vox-vscode.md",
-      "raw_text": "docs/superpowers/plans/2026-05-01-vox-frontend-convergence.md"
-    },
-    {
       "fingerprint": "31afb1807c30fe5b0145f17c135a4551610a70c01342cabf2fa9dd4f57b788e6",
       "page_path": "docs/src/adr/031-deprecate-vox-vscode.md",
       "raw_text": "vox dashboard"
@@ -446,16 +186,6 @@
       "fingerprint": "d073d26b25f4f0dcc3ee2f01f7d25d5c6d663f16ab95abf2de9d8514b2cd665a",
       "page_path": "docs/src/adr/031-deprecate-vox-vscode.md",
       "raw_text": "vox-dashboard"
-    },
-    {
-      "fingerprint": "88f0b255d91c3c0a6d55849ae4243a501ae79f88bb0ca1650a50d14b8a18d3ea",
-      "page_path": "docs/src/adr/031-deprecate-vox-vscode.md",
-      "raw_text": "vox-vscode"
-    },
-    {
-      "fingerprint": "ca735bb8399058add7d5cbf3e67d94a501733d3eac8843e40e0b89b72ab51626",
-      "page_path": "docs/src/adr/031-deprecate-vox-vscode.md",
-      "raw_text": "vox-vscode"
     },
     {
       "fingerprint": "ff5b7fac80b54b172542617e4c8cf18805b5c99d3dacfe3301241fe6e56ba95e",
@@ -488,19 +218,14 @@
       "raw_text": "vox-mental-tracker"
     },
     {
-      "fingerprint": "c62850a950a6acd8a74bc1a0ad1d19bdb583f62d4f0342a7d1f44b0c26895fd1",
+      "fingerprint": "52210fe9617bb391fcd18f6f70f6a7ac16a80e7827a4ef6a88ea0b8d4506a3ab",
       "page_path": "docs/src/adr/037-tauri-convergence.md",
       "raw_text": "vox-sherpa-transcribe"
     },
     {
-      "fingerprint": "4b3033acfcd57d8f290b0b73e46462415ae83e7b4d9e198a6d1710e224da2ef0",
-      "page_path": "docs/src/adr/045-tauri-gui-replaces-axum-dashboard.md",
-      "raw_text": "vox-dashboard"
-    },
-    {
-      "fingerprint": "874fcd45b74f85580496986319d4bba02de7804b16b76d30b694c7b95c2b160b",
-      "page_path": "docs/src/adr/045-tauri-gui-replaces-axum-dashboard.md",
-      "raw_text": "vox-dashboard"
+      "fingerprint": "c62850a950a6acd8a74bc1a0ad1d19bdb583f62d4f0342a7d1f44b0c26895fd1",
+      "page_path": "docs/src/adr/037-tauri-convergence.md",
+      "raw_text": "vox-sherpa-transcribe"
     },
     {
       "fingerprint": "9d38f36d9b58e06da0f6984f0e5ce99f5a994cd9110065769f562ab38ccb475c",
@@ -594,11 +319,6 @@
     },
     {
       "fingerprint": "e47a113774c1ffb70499a113199b1537c40ab2e010367e9a756feff37dcc7e5d",
-      "page_path": "docs/src/architecture/2026-05-08-crate-org-followup-design.md",
-      "raw_text": "vox-ludus"
-    },
-    {
-      "fingerprint": "ee93b9b8f8371bb66b2cfe81b388a0fa2cfff7ba44a2f55ea661e13ab7e9d669",
       "page_path": "docs/src/architecture/2026-05-08-crate-org-followup-design.md",
       "raw_text": "vox-ludus"
     },
@@ -868,6 +588,11 @@
       "raw_text": "vox-db-core"
     },
     {
+      "fingerprint": "5dcb5297805a5703b8cbc873b449caa704707810a3055e0fb451b150f8eae91b",
+      "page_path": "docs/src/architecture/2026-05-08-workspace-reorg-design.md",
+      "raw_text": "vox-db-stores"
+    },
+    {
       "fingerprint": "6c08121cb197a84fc25818ea51f81f07096e1b2d05302d5208ddf36bccedd505",
       "page_path": "docs/src/architecture/2026-05-08-workspace-reorg-design.md",
       "raw_text": "vox-db-stores"
@@ -1008,6 +733,11 @@
       "raw_text": "crates/vox-audit/src/subcommands/spec_to_app_panel.rs"
     },
     {
+      "fingerprint": "e808d0d95af6976eadc68fe7500b3d5eea41735e1d7b243d900dc2b2cf31b59e",
+      "page_path": "docs/src/architecture/2026-05-22-v1-readiness-snapshot.md",
+      "raw_text": "vox_audit::same_day_canonical_with_panel(workspace_root, gate)"
+    },
+    {
       "fingerprint": "94cfa92f4f97d7fccbb780c2e9725afd062dd36327fc474bfa0c0f6c21aa1d29",
       "page_path": "docs/src/architecture/adr-NNN-scope-tauri-desktop-only.md",
       "raw_text": "docs/src/architecture/rn-tauri-mobile-maturity-tracker.md"
@@ -1031,6 +761,11 @@
       "fingerprint": "c00c743e19c0f555578779a2a60d4754dc1a678f88f1eec0b9c9bf0024b3fb32",
       "page_path": "docs/src/architecture/axis-harness-river-design-2026.md",
       "raw_text": "vox-oratio"
+    },
+    {
+      "fingerprint": "da3decfbafb1dc9eb9516ba53417d6ee5d4d9d958923248f341d09f0b1d6a53d",
+      "page_path": "docs/src/architecture/canonical-runtime-names.md",
+      "raw_text": "vox-ars"
     },
     {
       "fingerprint": "4a2cbc29670f6a6e37e9e24569568eb324461b2cd21e30f2269514716638e878",
@@ -1098,11 +833,6 @@
       "raw_text": "vox scientia syndication export"
     },
     {
-      "fingerprint": "386f09b7eaa369dbe8d95f8f32bfe4e600317f0b916d270fe8e56bc7b1321bd6",
-      "page_path": "docs/src/architecture/centralized-postgres-telemetry-vox-ops-ssot-2026.md",
-      "raw_text": "vox telemetry {status,preview,enable,disable,upload}"
-    },
-    {
       "fingerprint": "98492773f5441910055b881f5de1580a508d3c442f4c5bdf00988c4d4fae0c16",
       "page_path": "docs/src/architecture/centralized-postgres-telemetry-vox-ops-ssot-2026.md",
       "raw_text": "vox-ops-db"
@@ -1163,9 +893,9 @@
       "raw_text": "crates/_frozen.md"
     },
     {
-      "fingerprint": "ef0a83985bcd9935f3a8532f29682ce5247b0193b24606c581c37b1c3cf8e9e3",
-      "page_path": "docs/src/architecture/contracts-non-indexed-classification-2026.md",
-      "raw_text": "vox ci *"
+      "fingerprint": "31e007d7ca41edc8ccbd4476e1958fb9471dc36fd4504dea912c6056fe336e0e",
+      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
+      "raw_text": "crates/_frozen.md"
     },
     {
       "fingerprint": "87d7123f7cb297a51cf24a66fc2fbf80293aa635f4799050860ca71b40ceccc2",
@@ -1178,11 +908,6 @@
       "raw_text": "vox attention"
     },
     {
-      "fingerprint": "12eae3fb5e31608b8afb40e9d05b7ff98689aa64645022176a9478d8a5f1db14",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox model *"
-    },
-    {
       "fingerprint": "735d5e54cb6be1c4af7a60ae730e1b6389f63926644b6b1ddadb484e6375f8af",
       "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
       "raw_text": "vox status"
@@ -1193,29 +918,9 @@
       "raw_text": "vox-agentos-mutation"
     },
     {
-      "fingerprint": "dc4e79bc6d478d184298ef6be8b46707cab807257e1afea5b59796e233ace793",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-agentos-mutation"
-    },
-    {
-      "fingerprint": "6a9135c27de502962fb1af2c508a81d1bb58a5c066c54ffaf7dd928a3d0c6cf0",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-assets"
-    },
-    {
       "fingerprint": "f7c744d25ee5664ba9acf1b5f0bf256f7e9b69a6a84d380871bb365dc83176b8",
       "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
       "raw_text": "vox-audit-core"
-    },
-    {
-      "fingerprint": "56d4a14318587c8c79abdf053984a982d454ade4da562e7b7f31cd419a5a7680",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-checksum-manifest"
-    },
-    {
-      "fingerprint": "f3211964d7edc543f321d888788408064e696c529090d30f69b162775cbdef9f",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-claim-extractor"
     },
     {
       "fingerprint": "c0cb83124fb6e497a98cfcedb812ebeaaec070b2029f53fa75684e720b1b1687",
@@ -1243,16 +948,6 @@
       "raw_text": "vox-dashboard"
     },
     {
-      "fingerprint": "6b58b673577fc9decb37c1221cb1946b74ca8e81b3dfee19a2636d4db349c53b",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-distributed-training"
-    },
-    {
-      "fingerprint": "76f02de4e836477be16bd9de9cea4f4351c84666194d36bc6547772d80b49c20",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-exec-grammar"
-    },
-    {
       "fingerprint": "3097dfb91d364f039ed317d8f75ac8aa2130576784c8536e533d28c636124081",
       "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
       "raw_text": "vox-findings-site"
@@ -1266,21 +961,6 @@
       "fingerprint": "651027a4d56b50aa20bc39046e69754be6bea1dd6525d1a2305e0fe942791f8d",
       "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
       "raw_text": "vox-http-envelope"
-    },
-    {
-      "fingerprint": "6393975fcd9a0438a738307b7f4f4e92f5256eaa7f32ef5c6a8ab91cf54a6ee5",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-inference"
-    },
-    {
-      "fingerprint": "c4aec936dae11a823d1959fff7e7e18e0bd07f4b37260da3d535dfc67da315cd",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-inspect-bridge"
-    },
-    {
-      "fingerprint": "7e65f7ea453658faf8197693f6edba803e33325eac23b8794567817ebf503d27",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-install-policy"
     },
     {
       "fingerprint": "ad3dc3f152dd21bd1e74d84e8f90c7bbf5ed2b4491619e0d688f2cf77ca431b7",
@@ -1306,16 +986,6 @@
       "fingerprint": "71b447376b94f9cbd2078a103538c7e27aeeb1c04a451245a704611d98f85aa6",
       "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
       "raw_text": "vox-mens-eval"
-    },
-    {
-      "fingerprint": "9d9af8eddf6a9fb2555fb00e4000b0daee798863a1ed0188126f3ad62080e3fa",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-mesh-models"
-    },
-    {
-      "fingerprint": "918134816bde293ce9904702de76a6b8b5ea38f36bdba7b13edf97b966700a73",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-nanopub"
     },
     {
       "fingerprint": "f189b159a2b62e39fd377d9d8d407d11a7d27048edfafbe7d3c80df001889038",
@@ -1356,11 +1026,6 @@
       "fingerprint": "ea2c798cda11437e284f448ace77559d1dcc79f342a98d6f69f9f4c85a0c42fe",
       "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
       "raw_text": "vox-plugin-noop-skill"
-    },
-    {
-      "fingerprint": "61fadc218788bfebd5f21b86b8c28ec12bd2810ad237288521b94f83c2175231",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-prereg"
     },
     {
       "fingerprint": "0b192c9774f400c1c6a7dae2641582139d1f6ed0d497466e5ff9351d17970347",
@@ -1408,11 +1073,6 @@
       "raw_text": "vox-protocol"
     },
     {
-      "fingerprint": "d9928a07e2413f8c7789493e2adc92f47c7ea78c494b98ac25c56e091601d118",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-release-artifacts"
-    },
-    {
       "fingerprint": "25ad0b356497def1324760b3f7a7a2ea3152d87eb5ff974ee24efca843616fbe",
       "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
       "raw_text": "vox-replay-runner"
@@ -1423,11 +1083,6 @@
       "raw_text": "vox-replay-runner"
     },
     {
-      "fingerprint": "acd1c458a6dcca7a1de63948e12c4be6047dc0c386d1776be2d6cea454375ae5",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-ro-crate"
-    },
-    {
       "fingerprint": "74f473e5c2d287a583ffebf964036c81c4c3a2e6958373a6e8053aeac2d51bcd",
       "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
       "raw_text": "vox-scientia-dashboard"
@@ -1436,11 +1091,6 @@
       "fingerprint": "c63ab9a924688b8138069e1cb5a7184037c881fec00e3e4eb4797e662fca154b",
       "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
       "raw_text": "vox-scientia-dashboard"
-    },
-    {
-      "fingerprint": "e3207183406346a559fa308b2f542fbf76d2510928d7cfc1f45d719a8e6bfb53",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-scientia-ingest"
     },
     {
       "fingerprint": "885770699569f261d77487e85af60c1fde6357c6f574dd084617f2153bf06b53",
@@ -1456,16 +1106,6 @@
       "fingerprint": "0c765900e6daa0f39d2363a4ec49922c8f103f1e8f316a7bfe46e2c069716f6f",
       "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
       "raw_text": "vox-scientia-types"
-    },
-    {
-      "fingerprint": "900cb3bb9589f85b6a03047d717514fb3863c1acbf14a3e4cbb397af804b6b5f",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-share"
-    },
-    {
-      "fingerprint": "e568f140a2fa234843bdb6ef6e9dc0d3fe007759e628c626313a6b33c89e6ee0",
-      "page_path": "docs/src/architecture/crate-structure-audit-2026-05-15.md",
-      "raw_text": "vox-ssg"
     },
     {
       "fingerprint": "c4553337eb03d7f3b4884844a71c4085da808ce8fd4258a6ca10b40fa02b78d5",
@@ -1501,6 +1141,11 @@
       "fingerprint": "2c97499abe4f2e678c8d64528a970b4b7f164ac5209b63806e5ba8867e8ad4de",
       "page_path": "docs/src/architecture/cross-platform-guarantees-audit-and-enforcement-2026-06-15.md",
       "raw_text": "contracts/portability/surface-registry.v1.yaml"
+    },
+    {
+      "fingerprint": "46c46170d384d1e914daa6826e40913cdd145453414a50b154ef964fc955e860",
+      "page_path": "docs/src/architecture/distribution-ssot.md",
+      "raw_text": "crates/voxup/tests/distribution_parity.rs"
     },
     {
       "fingerprint": "047176c038c71a7a2e05e1122d0baee1c1f7fdb9b524b5d061733c439bbb16e5",
@@ -1658,11 +1303,6 @@
       "raw_text": "crates/vox-orchestrator-mcp/src/graphify_tools.rs"
     },
     {
-      "fingerprint": "4ff10686b69ea3465e0447dbde9e488058d0d9a3de44d4b285fdab62f05c23e2",
-      "page_path": "docs/src/architecture/gsd-integration-ssot-2026.md",
-      "raw_text": "vox corpus extract-gsd"
-    },
-    {
       "fingerprint": "0040fd2461ee8ce696b618cb4f438b16a3496d532f48e49718cc1286735aaaae",
       "page_path": "docs/src/architecture/gui-operator-console-v2-handoff-2026-06-16.md",
       "raw_text": "VOX_GUI_CHAT_DOCKED"
@@ -1738,11 +1378,6 @@
       "raw_text": "vox-parser"
     },
     {
-      "fingerprint": "3a2378d590fbd10dee11090368d2b5ae4933c0b665551e96948f490cee057ca8",
-      "page_path": "docs/src/architecture/llm-target-reliability-audit-2026-08-31.md",
-      "raw_text": "vox ci *"
-    },
-    {
       "fingerprint": "125788e06db7f1e3181fc7f2d6bb4c72011c93fa63961936282455ab2f9848cb",
       "page_path": "docs/src/architecture/llm-target-reliability-audit-2026-08-31.md",
       "raw_text": "vox eval"
@@ -1751,6 +1386,46 @@
       "fingerprint": "9155ac51da25719953f9d7872c72e9b9d6cbda1a392093c45422b1385c6cfca6",
       "page_path": "docs/src/architecture/llm-target-reliability-audit-2026-08-31.md",
       "raw_text": "vox eval"
+    },
+    {
+      "fingerprint": "506a14053e9ba2fa216291fd280eebd518b82e4874773fc1e6b61693b3fe6c0d",
+      "page_path": "docs/src/architecture/llm-target-reliability-audit-2026-08-31.md",
+      "raw_text": "vox-ml-cli-standalone"
+    },
+    {
+      "fingerprint": "a9c5ccf4a0ea5f16d750a8dc6fb9325499dd7995f96ead72324543b61a776dbb",
+      "page_path": "docs/src/architecture/local-first-prediction-engine-ssot-2026.md",
+      "raw_text": "VOX_PREDICT_CLOUD_FALLBACK"
+    },
+    {
+      "fingerprint": "171540a048a36c4fea6c02d6cf28d05d15456d4989d8c0a7b7a18ab99a50b150",
+      "page_path": "docs/src/architecture/local-first-prediction-engine-ssot-2026.md",
+      "raw_text": "VOX_PREDICT_LOCAL_ENDPOINT"
+    },
+    {
+      "fingerprint": "c7b33176c85d67bdeb5e54b412cc2fb24337f663efcdcc51dbe072325a5bf67f",
+      "page_path": "docs/src/architecture/local-first-prediction-engine-ssot-2026.md",
+      "raw_text": "VOX_PREDICT_LOCAL_ENDPOINT"
+    },
+    {
+      "fingerprint": "71ccd11ba98be36642b6c864a3baf905ab72939bf8c845c86241f9c851cfe9c5",
+      "page_path": "docs/src/architecture/local-mesh-cloud-lifecycle-and-routing-research-2026.md",
+      "raw_text": "VOX_LOCAL_AUTO_LOAD"
+    },
+    {
+      "fingerprint": "3d52619b7bf4f2d56a5fe5f9831f1d9a6453a527854b7bcba374fdcc9606f20b",
+      "page_path": "docs/src/architecture/local-mesh-cloud-lifecycle-and-routing-research-2026.md",
+      "raw_text": "VOX_LOCAL_KEEP_ALIVE"
+    },
+    {
+      "fingerprint": "421ac6af44b94aaf6dd2d50f47787fa00cc36606b563363617743768d4b3f9ae",
+      "page_path": "docs/src/architecture/local-mesh-cloud-lifecycle-and-routing-research-2026.md",
+      "raw_text": "VOX_LOCAL_PREFERRED_BACKEND"
+    },
+    {
+      "fingerprint": "608f6c6f1fc394b3b5653ffe2794c70a8bcbce1781ceac037ea2caecf51a0f53",
+      "page_path": "docs/src/architecture/mac-hub-qwen3-quantization-pipeline-decision-2026-09-05.md",
+      "raw_text": "VOX_MENS_UNIFIED_MEM_RESERVE_GIB"
     },
     {
       "fingerprint": "76b0ea462ac6a7f19c7f61110600c5d29e223a402783947951f6e07d2d0b5f4e",
@@ -1769,11 +1444,6 @@
     },
     {
       "fingerprint": "3b88571212a52d73ddb2e6afc1965b685008b0f5c782576ddd2f4826e140ad05",
-      "page_path": "docs/src/architecture/mac-hub-qwen3-quantization-pipeline-decision-2026-09-05.md",
-      "raw_text": "vox quantize"
-    },
-    {
-      "fingerprint": "9543fd4372cb8e8089beaa432b81c9f58e606f4ee391583afcbfc823e65a40b1",
       "page_path": "docs/src/architecture/mac-hub-qwen3-quantization-pipeline-decision-2026-09-05.md",
       "raw_text": "vox quantize"
     },
@@ -1801,26 +1471,6 @@
       "fingerprint": "05e5f767f269a8f7244750ec3dbe2613633a60cf703dce03117c0784b4ce602e",
       "page_path": "docs/src/architecture/mcp-vox-language-exposure.md",
       "raw_text": "vox_mcp_registry::TOOL_REGISTRY"
-    },
-    {
-      "fingerprint": "896f9fc2e6419b6d7eb9509c5a75f593cd8a51551230a790bb756255720499d8",
-      "page_path": "docs/src/architecture/mens-cloud-env-transmission-fix-2026-09-12.md",
-      "raw_text": "VOX_MENS_BATCH_SIZE"
-    },
-    {
-      "fingerprint": "9f05cc90808c9f7435be6546d5e37494020eef14717c77c1ae987d140128e3e7",
-      "page_path": "docs/src/architecture/mens-cloud-env-transmission-fix-2026-09-12.md",
-      "raw_text": "VOX_MENS_BATCH_SIZE"
-    },
-    {
-      "fingerprint": "565e7ef5d7f47c049a7ecec4269c2e2aedace6cb03a69e578f6337b7411b9b05",
-      "page_path": "docs/src/architecture/mens-cloud-env-transmission-fix-2026-09-12.md",
-      "raw_text": "VOX_MENS_SEQ_LEN"
-    },
-    {
-      "fingerprint": "e4ff70c2d74a5483e92bb90abb61d3b13e8e5aad179a00c0be38163f208f3e88",
-      "page_path": "docs/src/architecture/mens-cloud-env-transmission-fix-2026-09-12.md",
-      "raw_text": "VOX_MENS_SEQ_LEN"
     },
     {
       "fingerprint": "92525ce21149023bc8dc37aed70a598c1b072e03355f9c00f03e134fbc4ad49d",
@@ -1866,11 +1516,6 @@
       "fingerprint": "e3a31d4d6f5392cdf4161c63bd06e919fa38f1ab15f4e12110eb1ae9f293d59f",
       "page_path": "docs/src/architecture/mens-m4-live-demo-2026-09-12.md",
       "raw_text": "VOX_LOCAL_ENDPOINT_DEFAULT"
-    },
-    {
-      "fingerprint": "2286a0f93bcc07cedfdbced1bb6f6e3647b09fa80e273dd4a9d989a3be5f2934",
-      "page_path": "docs/src/architecture/mens-script-writer-and-sota-routing-ssot-2026.md",
-      "raw_text": "scripts/vox_system_prompt.txt"
     },
     {
       "fingerprint": "b9ca13c7b3efb5178d6022aada6d4880de1053df14ad94374810da2af26d4ea0",
@@ -1923,11 +1568,6 @@
       "raw_text": "vox-priority-policy"
     },
     {
-      "fingerprint": "fc9f31d5ccb9cc90633c1594c2fc868435040836b61d405936e5f366a42f7f2e",
-      "page_path": "docs/src/architecture/mobile-e2e-testing-strategy-2026.md",
-      "raw_text": "vox-mental-tracker"
-    },
-    {
       "fingerprint": "666942c81afe7ab5395a9246275ccbbd0809e09e4f02e5d07823d55ed23c6e23",
       "page_path": "docs/src/architecture/mobile-eas-ci-and-emulator-run-2026.md",
       "raw_text": "assets/mobile-proof-2026/home-counter-3.png"
@@ -1956,6 +1596,11 @@
       "fingerprint": "52071124d2642059ba13c0482893915d3ccf0c569a6b5f218092d1444a338613",
       "page_path": "docs/src/architecture/mobile-phase2-completion-scoping-2026-06-12.md",
       "raw_text": "tests/runtime_shim.test.ts"
+    },
+    {
+      "fingerprint": "5283fbb302bb07a5b01b871d9792c766a2327b9f3b9f9b4e536597d64762d92e",
+      "page_path": "docs/src/architecture/mobile-phase2-completion-scoping-2026-06-12.md",
+      "raw_text": "vox mobile package-runtime"
     },
     {
       "fingerprint": "6550193d057814b0edf2ceeb3a37134796cf7b9a37418e4c6d40123ce26ab649",
@@ -2033,6 +1678,16 @@
       "raw_text": "crates/vox-runtime/uniffi/vox_runtime.udl"
     },
     {
+      "fingerprint": "51e5499dfd4132fd3c0f062bf0a1445429ce77631be61f8459fee79a51b3ebbd",
+      "page_path": "docs/src/architecture/mobile-rn-expo-implementation-spec-2026.md",
+      "raw_text": "docs/how-to/build-android.md"
+    },
+    {
+      "fingerprint": "73e1fa8dcc53be947c5f424fc0a512346c3cac2fb2584e5b1699090a92f90503",
+      "page_path": "docs/src/architecture/mobile-rn-expo-implementation-spec-2026.md",
+      "raw_text": "docs/how-to/build-ios.md"
+    },
+    {
       "fingerprint": "315e41d7a9fb0205d6c658183c1aa6c52e560428a7a493a8401e01e79075a0d7",
       "page_path": "docs/src/architecture/mobile-rn-expo-implementation-spec-2026.md",
       "raw_text": "docs/src/architecture/rn-tauri-mobile-maturity-tracker.md"
@@ -2056,11 +1711,6 @@
       "fingerprint": "32871a26f02c8b59e168cdd145b44df52ff76d8332a45ffe9a20417845099a88",
       "page_path": "docs/src/architecture/mobile-rn-expo-implementation-spec-2026.md",
       "raw_text": "tests/golden_rn_test.rs"
-    },
-    {
-      "fingerprint": "545b54464d78f633f17a8dcb3109d84c8471e23761894c180bdc2cc9221d9acf",
-      "page_path": "docs/src/architecture/mobile-rn-expo-implementation-spec-2026.md",
-      "raw_text": "vox-inference"
     },
     {
       "fingerprint": "37fedcbbe857f52b4e6d5cb574018b3e7566623902d679678585ca266dffc099",
@@ -2258,14 +1908,19 @@
       "raw_text": "vox-scoreboard-rollup-nightly"
     },
     {
-      "fingerprint": "d762850102f29a46fd779f4fc8f3614723bfaf129db0e8e55bd94f95d4d4d50c",
-      "page_path": "docs/src/architecture/model-selection-2026-q2.md",
-      "raw_text": "vox ci hardcoded-values-audit"
+      "fingerprint": "4c3440f8da62ccd91c2f31c0536b39443cda3ebaa0c94239e54292df3a3f0a22",
+      "page_path": "docs/src/architecture/model-orchestration-ssot-audit-2026.md",
+      "raw_text": "vox_db::record_llm_outcome(ModelOutcome)"
     },
     {
-      "fingerprint": "8aa298be94e94a81b0c625c047685dabd6c14d6e90e890e07d8d5dfa334fc1bc",
-      "page_path": "docs/src/architecture/monorepo-to-multirepo-flywheel-ssot-2026.md",
-      "raw_text": "vox-ops-telemetry-ingest"
+      "fingerprint": "441d4e3e2e10dd2988db28ea466e36f7d3624b934848b7a75b917907c4798152",
+      "page_path": "docs/src/architecture/model-orchestration-ssot-audit-2026.md",
+      "raw_text": "vox_orchestrator::handle_task()"
+    },
+    {
+      "fingerprint": "a2862f4ae7b88644f552886d520df15e7e907ce778a0df1e569724584a9efb0e",
+      "page_path": "docs/src/architecture/model-orchestration-ssot-audit-2026.md",
+      "raw_text": "vox_orchestrator::models::Registry::load()"
     },
     {
       "fingerprint": "1277178d7fb4d7b921b0703ed3d6cdb0b65062975edc41ae58fff5853ab3d456",
@@ -2283,34 +1938,9 @@
       "raw_text": "tests/projection_replay.rs"
     },
     {
-      "fingerprint": "11a60c1faf9eb7093601fb3bb9b8cd2c83bb77f19f159b05123a0d1bbf04d792",
-      "page_path": "docs/src/architecture/organic-multi-spoke-search-to-compilation-benchmark-2026.md",
-      "raw_text": "vox-category"
-    },
-    {
-      "fingerprint": "78526c78e7eb8fd36dcd595c3098b7eb0d706d28edcac0c2f3673288f9854a0d",
-      "page_path": "docs/src/architecture/organic-multi-spoke-search-to-compilation-benchmark-2026.md",
-      "raw_text": "vox-category"
-    },
-    {
       "fingerprint": "ad0a95bb6430f222193dfd9897e35b7abf0959a6d6f1d142fbe51439be876598",
       "page_path": "docs/src/architecture/organic-multi-spoke-search-to-compilation-benchmark-2026.md",
       "raw_text": "vox-dei"
-    },
-    {
-      "fingerprint": "38ef91b7b799511aff5f692bad2373de5475bfbd1c9f33370ee44da3d65b5772",
-      "page_path": "docs/src/architecture/organic-multi-spoke-search-to-compilation-benchmark-2026.md",
-      "raw_text": "vox-tools"
-    },
-    {
-      "fingerprint": "d5625040dbe09d4f78a8a116b502b0c43e4ac6c325c792d76d390ad25226c2a0",
-      "page_path": "docs/src/architecture/organic-multi-spoke-search-to-compilation-benchmark-2026.md",
-      "raw_text": "vox-tools"
-    },
-    {
-      "fingerprint": "2132cd57099738798caec23b44767fdd94e2018da224b3aea28df48daa77439b",
-      "page_path": "docs/src/architecture/pipeline-parity-ssot-2026-06-14.md",
-      "raw_text": "vox_compiler::Diagnostic"
     },
     {
       "fingerprint": "e81de1e5253dba3b43980d942972ebaae0418b027f7bea537ae5844dbb5f7515",
@@ -2343,11 +1973,6 @@
       "raw_text": "docs/src/architecture/research-diagnostic-questioning-2026.md"
     },
     {
-      "fingerprint": "3c4e64f80287b9fffdebb89fff6a571ce5b4de21f72a16c16af26586902e490e",
-      "page_path": "docs/src/architecture/planning-meta/maintenance-log.md",
-      "raw_text": "docs/src/SUMMARY.md"
-    },
-    {
       "fingerprint": "9e58282e57ad2c9538e73805deb14b647ce44d2e63291540c03b3c6be52269c6",
       "page_path": "docs/src/architecture/planning-meta/maintenance-log.md",
       "raw_text": "docs/src/architecture/doc-to-code-acceptance-checklist.md"
@@ -2356,6 +1981,11 @@
       "fingerprint": "38fb98e1a2190b2a68a8a1469f1cc06e9b5820f980e037a544f9ebba165582c4",
       "page_path": "docs/src/architecture/populi-mesh-config-baseline-spec-2026.md",
       "raw_text": "crates/vox-cli/tests/populi_serve_quickstart.rs"
+    },
+    {
+      "fingerprint": "fd1a9cf9547e1c71a92f838809634e27723f3805cdba8af12aa07dda48886297",
+      "page_path": "docs/src/architecture/populi-mesh-config-baseline-spec-2026.md",
+      "raw_text": "vox config check"
     },
     {
       "fingerprint": "9ba950d9197be1cb510de3052a8f6c876bd192fcf3aacc45a006fc713c14e8bc",
@@ -2531,16 +2161,6 @@
       "fingerprint": "267017fe32c21b657aad23dd2e5664b0ed6bb7a8a7e61811eb881e2bd95af70c",
       "page_path": "docs/src/architecture/populi-mesh-probe-correctness-spec-2026.md",
       "raw_text": "vox config check"
-    },
-    {
-      "fingerprint": "8db15e83ce6e82c35fffe5e4842693e35e10a01ca62d5dab0b5bb9871449b94d",
-      "page_path": "docs/src/architecture/repo-layout-sprawl-audit-2026.md",
-      "raw_text": "docs/src/SUMMARY.md"
-    },
-    {
-      "fingerprint": "51aa3833930c4cd7259f505f5f2c1c3e7a21160990d96ac6eda90857b992140d",
-      "page_path": "docs/src/architecture/repo-layout-sprawl-audit-2026.md",
-      "raw_text": "docs/src/feed.xml"
     },
     {
       "fingerprint": "47a3f3b6c9d7765bcb78c751c233988b7fd0306f417f0bd715d29ae0a09fcf58",
@@ -2776,51 +2396,6 @@
       "fingerprint": "887a8a362bd1905aa97af64e377e1a91f20309eeeb42c9f0d8e551a61d965a0a",
       "page_path": "docs/src/architecture/skill-ecosystem-interop-research-2026-06-12.md",
       "raw_text": "crates/vox-cli/src/commands/extras/skill_cmd.rs"
-    },
-    {
-      "fingerprint": "315a047317c85adf3f581394a2b99d89e20cc4924514a643da34e82b3f9a6f7f",
-      "page_path": "docs/src/architecture/skill-ecosystem-interop-research-2026-06-12.md",
-      "raw_text": "vox skill list|install|uninstall|search|info|create|run|eval-task|promote|context-assemble|discover"
-    },
-    {
-      "fingerprint": "17d8413e28fee4768e681ca6db34108ed513261c0db478d24ab778fc866ad158",
-      "page_path": "docs/src/architecture/skill-ecosystem-interop-research-2026-06-12.md",
-      "raw_text": "vox-category"
-    },
-    {
-      "fingerprint": "6b2a07a19b793f4f4f07ffe63079140ad0bd5e1a6ba90decbfe18e5a5347ac58",
-      "page_path": "docs/src/architecture/skill-ecosystem-interop-research-2026-06-12.md",
-      "raw_text": "vox-id"
-    },
-    {
-      "fingerprint": "bfd9e29f82f1aa13f8aeeef69f0b8b93b743a76a20a2c6a11ba34999c2885878",
-      "page_path": "docs/src/architecture/skill-ecosystem-interop-research-2026-06-12.md",
-      "raw_text": "vox-permissions"
-    },
-    {
-      "fingerprint": "1aa1e6a15b606b739c0b022c0f17573dcaee2e54c9c834710fd4985aec459e21",
-      "page_path": "docs/src/architecture/skill-ecosystem-interop-research-2026-06-12.md",
-      "raw_text": "vox-tools"
-    },
-    {
-      "fingerprint": "986d9dc5d1387c991ce53b3523d581e12ee9c4e0b5da86a939d7233689d60424",
-      "page_path": "docs/src/architecture/skill-ecosystem-interop-research-2026-06-12.md",
-      "raw_text": "vox-tools"
-    },
-    {
-      "fingerprint": "4b4e5aaa63a6909a44e4dc8fe8e240772db58e64d26aeb1d164c53717c820666",
-      "page_path": "docs/src/architecture/skill-ecosystem-interop-research-2026-06-12.md",
-      "raw_text": "vox-version"
-    },
-    {
-      "fingerprint": "aa95df274e71c0172c65ae77a048e5b7e05033a68cb7536cef65d2ed57cfbc83",
-      "page_path": "docs/src/architecture/skill-ecosystem-interop-research-2026-06-12.md",
-      "raw_text": "vox_secrets::SecretId::OpenRouterApiKey"
-    },
-    {
-      "fingerprint": "56646b6c0245050853c70d483f67824a21f488d6c8fde2fe23840f5e0bb5e99c",
-      "page_path": "docs/src/architecture/starlight-site-strategy-2026.md",
-      "raw_text": "docs/src/SUMMARY.md"
     },
     {
       "fingerprint": "109d31af6a964cea03d74a3c84eaf69e90615534a3482b43092a22b86a8503c0",
@@ -3108,11 +2683,6 @@
       "raw_text": "vox secrets import/acquire/status/rotate/sync"
     },
     {
-      "fingerprint": "7f84630b380257af17762a765b9ea97ab02ab57a9247be04bdf5f34f9c6eac2f",
-      "page_path": "docs/src/architecture/universal-kb-graphify-openwiki-multirepo-research-2026.md",
-      "raw_text": "vox repo {add, remove, switch, list, sync}"
-    },
-    {
       "fingerprint": "4dfebe3c58992e32cb014672855187dff279e2a946cd6400e388ff047de2c009",
       "page_path": "docs/src/architecture/v0.5-core-ssot.md",
       "raw_text": "vox-mens"
@@ -3193,11 +2763,6 @@
       "raw_text": "crates/vox-gui/src/commands/chat"
     },
     {
-      "fingerprint": "48cae3a919e4d3e8b6943d920a527c54e2482eea7164ed4d98ef221fb7723693",
-      "page_path": "docs/src/architecture/vox-harness-graph-audit-2026-07-30.md",
-      "raw_text": "vox model add"
-    },
-    {
       "fingerprint": "eef9233ccdb294afb175c7bfcebe26972dda55f91483c00267db7c5854fc7348",
       "page_path": "docs/src/architecture/vox-harness-graph-audit-2026-07-30.md",
       "raw_text": "vox-mens-v1"
@@ -3206,11 +2771,6 @@
       "fingerprint": "d016ebd84e914761f8e85dfdb01957ded79cba7138ab6c49d8e2621cd1821912",
       "page_path": "docs/src/architecture/vox-harness-graph-audit-2026-07-30.md",
       "raw_text": "vox_populi::inference_PROFILE"
-    },
-    {
-      "fingerprint": "a3439ca0496ab3425ceda8ee7a0cffe430066961a8a0bf71d5b58b2eb4d12dfe",
-      "page_path": "docs/src/architecture/vox-harness-implementation-spec-2026-07-31.md",
-      "raw_text": "VOX_INFERENCE_PRIVACY"
     },
     {
       "fingerprint": "fbfba8cd9ae9df1b83d80546048e6ca092e6f5f00ee4dff94dde57db39296833",
@@ -3348,9 +2908,9 @@
       "raw_text": ".planning/workstreams/voxdiagram/phases/85-graph-layout-deterministic-svg/85-CONTACT-SHEET.html"
     },
     {
-      "fingerprint": "96476f7dba50e1890215eedccb3a8577baa6b0f3c52032ea18186240b1e851c3",
-      "page_path": "docs/src/architecture/warp-roman-terminal-v75-research-2026.md",
-      "raw_text": "crates/vox-gui/ui/test-results/cv-flywheel-terminal/ledger-after.json"
+      "fingerprint": "378e6f8ecdbdc618b40fabb4c99f8f8790f01609d0f103066012fdfc9b8dbdfb",
+      "page_path": "docs/src/architecture/webir-hir-split-brain-inventory-2026.md",
+      "raw_text": "crates/vox-codegen/src/codegen_rust/emit/tauri_stub.rs"
     },
     {
       "fingerprint": "aaa66147a396401a80e81e60bdc3ae0f93bf364cbbb716e5304b93f248077178",
@@ -3358,97 +2918,107 @@
       "raw_text": "crates/vox-compiler/tests/reactive_smoke_test.rs"
     },
     {
-      "fingerprint": "219f1c0a17f9f75450e8ea15148f12fd2a55375c3dfdbfd045d0f75b27c7049f",
+      "fingerprint": "3be6fdedfd7af5d487bce5f21b9948685a6b2576cd3c1c8869490871c1b37efe",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "crates/vox-cli/src/commands/ci/dev_loop_audit.rs"
     },
     {
-      "fingerprint": "9c7947dfd1615a5c00c569d302aee6422a19622f87634dfb9e99a5622d1bbedf",
+      "fingerprint": "e78be03967363679bb3621b48603b20b114590c2c715b29f8a0e38ea620a95be",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "crates/vox-cli/src/commands/ci/parse_status.rs"
     },
     {
-      "fingerprint": "d78a7b6c0ad7229dd5536c66fb5ccd25e7a33e71c36a1ee8c81a08e6b7498c6b",
+      "fingerprint": "b1492ffcf592e439b4a173d2e6508f31a2ff549a20f335729f5292335dd50601",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "crates/vox-cli/src/commands/db/publication/archive_run.rs"
     },
     {
-      "fingerprint": "1ca6c7a9997fa5e1c00e0baae957051e77d6a726b54863895755749345aeba36",
+      "fingerprint": "20d0377bac55e97be7b8639c7eb580ca13fe595f9ac054cbe3d8d908caac70f5",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "crates/vox-cli/src/commands/extras/ars/registry.rs"
     },
     {
-      "fingerprint": "7dc6cdc6aa4928363051c17db534c8e4ef5de5a516ebc80a422c69c28ba20306",
+      "fingerprint": "ce517b291005f692b2b59ba0f787f5d34415357b70678faeef0395c555da894e",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "crates/vox-compiler/tests/forbidden_corpus_test.rs"
     },
     {
-      "fingerprint": "d3445446bbac4d45af7c57c1e1a37b7a471496b6d9ce7b4f6ed5e9a5ac65d4fb",
+      "fingerprint": "dc9cc6124ed328c61665c01d1b4d3782b3210f15f4ec5dec3542d510ff0ccd87",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "crates/vox-gui/ui/e2e/visual-review.spec.ts"
     },
     {
-      "fingerprint": "a71add5138ed545d27e65cdcc6ceb83ac3fd5868cb798187d1cf5c0cdfb46159",
+      "fingerprint": "45d2db335bf4ed91c3f762467413c54f172bff5cb4ec81eb94cfadcde188fb1f",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "crates/vox-gui/ui/src/lib/sessions.ts"
     },
     {
-      "fingerprint": "5bd6e40e8a5e6013431711f2d15872da2c0d61bad48687d7463164f6ad40b240",
+      "fingerprint": "6df8107d256bfa70e0241da1f01a1bd8ae5e4e8c40445dec4188a6e26af08061",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "crates/vox-orchestrator/src/calibration.rs"
     },
     {
-      "fingerprint": "7cb7cdbe4822ba186c5b7592356fbafa0be576de919a92394a8c0125d5c31cf5",
-      "page_path": "docs/src/architecture/where-things-live.md",
-      "raw_text": "vox diagram check|fmt|render|export|import"
-    },
-    {
-      "fingerprint": "0eca343bf6c1b3aaa170618b06b259df3b0077145a3ba2cc00f88ead01813b4c",
-      "page_path": "docs/src/architecture/where-things-live.md",
-      "raw_text": "vox kb eval|status|reindex"
-    },
-    {
-      "fingerprint": "f1d72f5c078b20454ecab9da147af4849410100b4ea6f715f6eaab9719ce8f9d",
-      "page_path": "docs/src/architecture/where-things-live.md",
-      "raw_text": "vox search graph status"
-    },
-    {
-      "fingerprint": "e6b5825ca358d5f1286f59a1e3c3452c7dd596f7b4e536734d161b5e7cc3238b",
+      "fingerprint": "40681f44bfac75dfce5d4d22c6ada9e5d3d9c31d262d28ac8e5ae8d0c3ceae6a",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-agentos-mutation"
     },
     {
-      "fingerprint": "5289d0cf98f53a1aef0d583ceb1a64c66384541b41cc54662b97b6e10285fb77",
+      "fingerprint": "409f31f4de3f5b02902978737249a28bc0bd9982aab19a771a5054e57ae00ddc",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-assets"
     },
     {
-      "fingerprint": "077e5ae30488beda2b1a2d4d04f649b79331746d0cfa2f14d3e6f68c9ee53bbf",
+      "fingerprint": "f09417b87bdb9912e6c0e74bef0c347e9c7780bb333433bc5183302b5fa12552",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-checksum-manifest"
     },
     {
-      "fingerprint": "0daa9c0145f55efeb29fb311abdb2893c8af97421fe34f4ded2a4c5c57b6f736",
+      "fingerprint": "7bd34ac016996190dc7f42fe631a4436d359bf79478b1c3fc9ac7bbc1c284abe",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-claim-extractor"
     },
     {
-      "fingerprint": "108dc8c5d2744f21c8b59da7a9861d234deea5415b731811f589e51d3bbc0db1",
+      "fingerprint": "fd59ce75991a36f7f7e86317754581798559b99923ff38eda2cb0058a0fa82c0",
+      "page_path": "docs/src/architecture/where-things-live.md",
+      "raw_text": "vox-claim-extractor"
+    },
+    {
+      "fingerprint": "597732c643230b1d41c914f4adced41df7ac9693512a381f6cf6ea3e0671b3e1",
+      "page_path": "docs/src/architecture/where-things-live.md",
+      "raw_text": "vox-exec-grammar"
+    },
+    {
+      "fingerprint": "46d0ac9bbea124a3a5e2929c4c3da597c8710c63df6093302414e494447a414d",
+      "page_path": "docs/src/architecture/where-things-live.md",
+      "raw_text": "vox-http-envelope"
+    },
+    {
+      "fingerprint": "f239f46043ab91519e2e4db15cb1d175201cc3011692344ed73ad113d42bf9a7",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-inspect-bridge"
     },
     {
-      "fingerprint": "a3eef1db305c21ae64590ab0d9a825b8525dc62e661c732e039a3a44012e1acc",
+      "fingerprint": "812b7987a4c7e4018a83393d7e265c03064fb2879c56bc19710c06c07fb80b5b",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-install-policy"
     },
     {
-      "fingerprint": "8f79e352ba78d3b2087344d9b56f95e6dd8da20ae0f3b1ce39f30f68d7a06f6c",
+      "fingerprint": "afb38103826139caaa1e917e8059be55ddbf36375fed8b6c61672ca1bd075279",
+      "page_path": "docs/src/architecture/where-things-live.md",
+      "raw_text": "vox-mens-eval"
+    },
+    {
+      "fingerprint": "04fef4a509e6eafeb6a972ea759ded68ad06bda83f41ce66a715d82c86b90033",
+      "page_path": "docs/src/architecture/where-things-live.md",
+      "raw_text": "vox-mesh-models"
+    },
+    {
+      "fingerprint": "2bf3169a029514c9b01e1f13c6d64b54e0f184b92f93e4435cda32a517fecd89",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-orchestrator-cap-mint"
     },
     {
-      "fingerprint": "7ec783736fef76e9821103a1d4a7a085c17f25d539ee48179d92ef9181925ec4",
+      "fingerprint": "6aa5dc5c91b3e8ed16da5efdb4370919e7fd94945786924fce9391972ec3b969",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-prereg"
     },
@@ -3463,19 +3033,24 @@
       "raw_text": "vox-protocol"
     },
     {
-      "fingerprint": "a8718e25570be215f8de0b924eaee31782b133e856726ce4e767c22f706d2b50",
+      "fingerprint": "7a75a946966f19ac425dd361855241479750595380731b52728c795cd9773314",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-release-artifacts"
     },
     {
-      "fingerprint": "4687d00d55749e0d645444de65abc58e97d0b92246577bb1caa31cdd83f9d8fe",
+      "fingerprint": "e1a36d62a1afb0a5567d8ce31c6a6027d4a163b3d2ec144bcbb2c6a6c4f4b44e",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-ro-crate"
     },
     {
-      "fingerprint": "c4e8de2be2463f8d3f3196aa149c67239929e2562d28dfd6cb9937bd789562dd",
+      "fingerprint": "4bf6756decbf2b78b4ea147d375aaf1dc01574dfb480fa68883dcb071dd4279c",
       "page_path": "docs/src/architecture/where-things-live.md",
       "raw_text": "vox-scientia-ingest"
+    },
+    {
+      "fingerprint": "0690be045814f7bd2fc7441aef5b258847504417b29716bb99036c0ffd6262aa",
+      "page_path": "docs/src/architecture/where-things-live.md",
+      "raw_text": "vox-share"
     },
     {
       "fingerprint": "b6bf3f63f65c633568a5d1c8f0f396ca62cb12217c9648f00791a39e43ee3273",
@@ -3513,21 +3088,6 @@
       "raw_text": "scripts/check_vox_cli_no_vox_orchestrator.sh"
     },
     {
-      "fingerprint": "23af571a8ee190ec1077dcd608e0d2b3d975c945dc6ca0db161c2a27e3d8aae9",
-      "page_path": "docs/src/ci/command-surface-duals.md",
-      "raw_text": "vox train"
-    },
-    {
-      "fingerprint": "fb8bb8386b7ba28dd0c3a151489995b3239c3a32bb804b3fcd147bc0f04700f0",
-      "page_path": "docs/src/ci/command-surface-duals.md",
-      "raw_text": "vox train --native"
-    },
-    {
-      "fingerprint": "dcaecceff89d7c6513ad18c16a1bfde3047abde68febbca42cac54543e8a5817",
-      "page_path": "docs/src/ci/command-surface-duals.md",
-      "raw_text": "vox train --provider local"
-    },
-    {
       "fingerprint": "408ad355cb5ea3d4090f034627550f2da12da0f98be5b3827dbc66f4b1e4610c",
       "page_path": "docs/src/ci/crate-hardening-matrix.md",
       "raw_text": "vox-codex"
@@ -3556,6 +3116,11 @@
       "fingerprint": "b9d985f423128a8d767bd27cbc36e405adb041fa7494a06090c16e7ef455ef4d",
       "page_path": "docs/src/ci/knip-gui-deepen-backlog.md",
       "raw_text": "scripts/knip-schemas.ts"
+    },
+    {
+      "fingerprint": "6c4019c53a6ac3e4bb68a9d7ca018433f62a780f499878bf7ac763fc3653d949",
+      "page_path": "docs/src/ci/runner-contract.md",
+      "raw_text": "vox ci queue"
     },
     {
       "fingerprint": "27374ea63830fb0e1a9e224909546d051c30acbc9b0a50875c4fd3afedda7ad4",
@@ -3673,16 +3238,6 @@
       "raw_text": "VOX_BROKER_DEPTH"
     },
     {
-      "fingerprint": "a72341d81c205cd7af6803c70122e01d5530cdf38a3540d336853b3b95f86b71",
-      "page_path": "docs/src/contributors/build-broker-usage.md",
-      "raw_text": "VOX_BROKER_RESERVED_SLOTS"
-    },
-    {
-      "fingerprint": "f6f0618e6ea84f36bc1588ece168e696f91df667e57bbddec8eebdb6114f40d1",
-      "page_path": "docs/src/contributors/build-broker-usage.md",
-      "raw_text": "VOX_BROKER_RESERVED_SLOTS"
-    },
-    {
       "fingerprint": "4a0ec08aac802cf87cc35265d0fe0210b1123fbaf667d8db84f52e27cf88d287",
       "page_path": "docs/src/contributors/build-broker-usage.md",
       "raw_text": "VOX_BROKER_RUN_TIMEOUT_SECS"
@@ -3768,11 +3323,6 @@
       "raw_text": "crates/vox-tensor/src/vox_nn.rs"
     },
     {
-      "fingerprint": "8e9ee450c057ebff7aba2919e51dc6265ea9ca90271eedf58abbe44184c34ebf",
-      "page_path": "docs/src/explanation/expl-ml-pipeline.md",
-      "raw_text": "vox corpus merge"
-    },
-    {
       "fingerprint": "2ed54845237d8711a9c3864d639e06b20d5ad3e214315cf0ea5fcbd91fbf8d97",
       "page_path": "docs/src/explanation/expl-ml-pipeline.md",
       "raw_text": "vox generate-data --limit 500 --output mens/data/train.jsonl"
@@ -3788,19 +3338,9 @@
       "raw_text": "vox train"
     },
     {
-      "fingerprint": "f7f6978070e0d5d761e03c035fc0a4e50cd313930a97bec819e55bdd1f794e87",
-      "page_path": "docs/src/explanation/expl-ml-pipeline.md",
-      "raw_text": "vox train"
-    },
-    {
       "fingerprint": "549a17ff838f976a750eb4b82d6fcfec8bcd7c6b1996aca747ddf4ba62f89fc4",
       "page_path": "docs/src/explanation/expl-ml-pipeline.md",
       "raw_text": "vox train --provider local"
-    },
-    {
-      "fingerprint": "6c1ca991999388b1474957e55aa71b718b8c3b7c1500f113140533cf3546ee02",
-      "page_path": "docs/src/explanation/expl-ml-pipeline.md",
-      "raw_text": "vox training native"
     },
     {
       "fingerprint": "73298f4ede3dfde9355c69c1f5a9800e39f008e3e55875f765cfed4b93e206c9",
@@ -3888,11 +3428,6 @@
       "raw_text": "vox-fmt"
     },
     {
-      "fingerprint": "30e9b60e260bf8811a35bb1477f23a9b37ff53474c7a7fa6c48c333ad3da808d",
-      "page_path": "docs/src/how-to/how-to-cli-ecosystem.md",
-      "raw_text": "vox-vscode"
-    },
-    {
       "fingerprint": "6a5c02f11f99b2a189f043859eefda12f914ef1d7ceeddd1418fbaad73007290",
       "page_path": "docs/src/how-to/how-to-contribute-mens.md",
       "raw_text": "cargo run -p vox-cli -- corpus eval --mode ast examples/golden/"
@@ -3953,11 +3488,6 @@
       "raw_text": "vox status --refresh-catalog   # Refresh before showing provider status"
     },
     {
-      "fingerprint": "2197f2e00ee4b6ad9d53cac851c01d73554468396498026b8c5302e9c7309906",
-      "page_path": "docs/src/how-to/how-to-model-routing.md",
-      "raw_text": "vox-arca"
-    },
-    {
       "fingerprint": "affcc3bfb2bf06e4ce8e97f9b31e0a1da6ee63a92d24c9d3102bb01096ab3db4",
       "page_path": "docs/src/how-to/how-to-model-routing.md",
       "raw_text": "vox_actor_runtime::model_resolution::resolve_chat_provider_route"
@@ -3966,6 +3496,11 @@
       "fingerprint": "de3ee308fa01c7b28b877e6d8675daa7fcfb80f6e2b4545b3a83fc2bbc439258",
       "page_path": "docs/src/how-to/how-to-pick-a-vox-bundle.md",
       "raw_text": "vox-cloud-only"
+    },
+    {
+      "fingerprint": "78d428337d87877cc71c205bd38d46dd93323de31b9048fe899cd523750c7fd8",
+      "page_path": "docs/src/how-to/how-to-pytorch.md",
+      "raw_text": "vox container init"
     },
     {
       "fingerprint": "82ae03e65e5ef47c36ee61ed38df50390a6e60c583d9de77468b3a104f40451a",
@@ -3993,11 +3528,6 @@
       "raw_text": "vox schola merge-qlora"
     },
     {
-      "fingerprint": "512932545925af82e5713198bbacb8746e4ee135801085a880b7b8c21347340d",
-      "page_path": "docs/src/how-to/how-to-train-mens-4080.md",
-      "raw_text": "vox train"
-    },
-    {
       "fingerprint": "ac09696a801b5abffe1d90663e3c15e8277461ae0492f2d8da6c119148bb5221",
       "page_path": "docs/src/how-to/how-to-train-mens-macos-metal.md",
       "raw_text": "vox mens download"
@@ -4011,11 +3541,6 @@
       "fingerprint": "b193a5e4452e2e35f593dd9b3c63b655955261c5cce4d9c327029ca67c0f5ea9",
       "page_path": "docs/src/how-to/how-to-train-mens-macos-metal.md",
       "raw_text": "vox-schola"
-    },
-    {
-      "fingerprint": "05a1fc216c83818e2b81c1c394bde32cffaa2c0bb22060c9f3c18047d3151f95",
-      "page_path": "docs/src/how-to/populi-quickstart.md",
-      "raw_text": "vox populi config check"
     },
     {
       "fingerprint": "5f66402b743735d91ee651d0cded8c59478f777848798a3ed6c12f661bd40e85",
@@ -4036,11 +3561,6 @@
       "fingerprint": "e20092bb5fde295e4b5834d73ece9e6ae2164aadd3074d3c133b8dbb20d72b22",
       "page_path": "docs/src/how-to/populi-quickstart.md",
       "raw_text": "vox secrets delete"
-    },
-    {
-      "fingerprint": "68b1b532e2748df5d8920ea2025848a543042fd98aa9d2c9ab0825671dae95f7",
-      "page_path": "docs/src/how-to/scientia-publication-operator-inputs.md",
-      "raw_text": "vox db publication-*"
     },
     {
       "fingerprint": "e243deeda1d270c5d92a3aee8fa71a5fa1dd0a1b39c6a4a24f17368f54f8e007",
@@ -4093,21 +3613,6 @@
       "raw_text": "docs/architecture/news_syndication_security.md"
     },
     {
-      "fingerprint": "77cbdebd297fc1fcb1c16679e9be2ed0586cc9a01ecc77d4be0765000981a354",
-      "page_path": "docs/src/operations/voxdb-cutover-runbook.md",
-      "raw_text": "docs/src/architecture/voxdb-connect-policy.md"
-    },
-    {
-      "fingerprint": "591ad2c4403fc39847f30f8bfcf8e6cd164174e0c42bc77a9e990961efcdecfc",
-      "page_path": "docs/src/operations/voxdb-cutover-runbook.md",
-      "raw_text": "vox_db::legacy_schema"
-    },
-    {
-      "fingerprint": "fd788d38322bf3b8c45f8d8f82242950a99bc73cc4f3be8955f50e7e7b81cc59",
-      "page_path": "docs/src/operations/voxdb-cutover-runbook.md",
-      "raw_text": "vox_db::legacy_schema"
-    },
-    {
       "fingerprint": "4c19078651bb462b47f8ee64e8c9e1a2839143de098d0ca8bd8048c9ccc74d8f",
       "page_path": "docs/src/reference/agent-quick-reference.md",
       "raw_text": "vox ci clavis-parity"
@@ -4153,7 +3658,7 @@
       "raw_text": "crates/vox-populi/src/mens/tensor/lora.rs"
     },
     {
-      "fingerprint": "b5b5a60cf18e558ff9e09fefbd56d59630af48067c9c58fd3e97640ce778a530",
+      "fingerprint": "82705d1d5266532df2caadcf59a0c08be7c0310b100dad0b9303804eccafee99",
       "page_path": "docs/src/reference/installation.md",
       "raw_text": "examples/mens-compose.yml"
     },
@@ -4168,119 +3673,14 @@
       "raw_text": "crates/vox-tensor/src/lora.rs"
     },
     {
-      "fingerprint": "aa706025794cd894dccf21dbcc5062af13d9b78f2b36c3a0a3cac0a4fb452b4a",
-      "page_path": "docs/src/reference/mens-models.md",
-      "raw_text": "vox mens hub sync"
-    },
-    {
       "fingerprint": "4f2dd544e28ed20e391182d6b611845f0c9e638a26333320f7c430fe0461aa93",
       "page_path": "docs/src/reference/mens-qlora-data-strategy.md",
       "raw_text": "crates/vox-cli/src/training/datagen.rs"
     },
     {
-      "fingerprint": "f558eadce1cae5b3c559882763ace4d5c8f3977cdfef951e22b7e89f5b78927d",
-      "page_path": "docs/src/reference/mens-serving-ssot.md",
-      "raw_text": "vox-schola"
-    },
-    {
-      "fingerprint": "f7193776ad93b89125f99ed06006b310825dfe91d06e282524c178f3240ec8fb",
-      "page_path": "docs/src/reference/mens-training-data-contract.md",
-      "raw_text": "crates/vox-cli/src/commands/mens/pipeline.rs"
-    },
-    {
-      "fingerprint": "71b01898084dec7beb14980461863eefcade5696f88e84e8fff40c2c243afcbc",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "crates/vox-cli/src/commands/ai/train.rs"
-    },
-    {
-      "fingerprint": "fd76f77e61e523986147f03502024bf251ffec5db2f26c4fa738162917ee9e26",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "crates/vox-cli/src/commands/mens/mod.rs"
-    },
-    {
-      "fingerprint": "45906ca77a0ffd29d9627da34d42c473216931d896587ba4fd5c17d8058bd74f",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "crates/vox-cli/src/commands/schola/train.rs"
-    },
-    {
-      "fingerprint": "a5b266840514480559e89fc46258c409472cdd9ed93fefa4ee564b53707fe3be",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "crates/vox-populi/src/mens/tensor/adapter_schema_v3.rs"
-    },
-    {
-      "fingerprint": "c0078aaa02c6e9d1dbeedfacb7452528ba6a78dc149110906bb44cb08ba2eef6",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "crates/vox-populi/src/mens/tensor/qlora_preflight.rs"
-    },
-    {
-      "fingerprint": "e3f38ef36620b70150aa3b7140e61076cec261f93afbc1a0afd05627b3f6055e",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "crates/vox-schola/src/train.rs"
-    },
-    {
-      "fingerprint": "c241647f9d71b0a62b48bae561ce061d511f63efa37755b822b35d8508bfeec2",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "docs/src/expl-ml-pipeline.md"
-    },
-    {
-      "fingerprint": "9cfb9bbc5f04856aa99076e634bdbed81385f22b87bb761edc59b636fb021b94",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "scripts/check_cuda_feature_builds.sh"
-    },
-    {
-      "fingerprint": "09789f8f850fd7ea9b0ad495544df552aa343e231654195b8517ae911cd6e6dc",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "scripts/mens/gates.yaml"
-    },
-    {
-      "fingerprint": "270987ed5a21cb98687f20ce0b3e8ba5ea38f70f547f4ffff0fb15d4186ccaac",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "scripts/mens_release_gate.ps1"
-    },
-    {
-      "fingerprint": "3937d679b33975e3832b0dda863dc50160fff3dc648718df1c9f72195b653c87",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "scripts/populi/release_training_gate.ps1"
-    },
-    {
-      "fingerprint": "8730285ae8fa6b9b03fa6fd140f168ea289c517d58bb8ef364e9311d2142fcef",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "vox ci mens-gate"
-    },
-    {
-      "fingerprint": "d1d137aaa93002c5ab2967304900ac5926d4ea70d73072c97856f0ee309d2683",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "vox schola merge-qlora"
-    },
-    {
-      "fingerprint": "f629305d1c0cf42b59d44479261d37051fef61663e90ae2ca68dc34ca585f093",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "vox schola merge-qlora"
-    },
-    {
       "fingerprint": "720c0845cbe465db520ad8abc890a16a5232fa0017b7c3dee71afdd0bf59ec82",
       "page_path": "docs/src/reference/mens-training.md",
       "raw_text": "vox train"
-    },
-    {
-      "fingerprint": "a9b09af71736e72fe677f3f83141b234f2ddd013fb612d5c3a350f0445e98935",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "vox-lang"
-    },
-    {
-      "fingerprint": "6920502a02e6a2e1f305d2ece3b71be92ad591ed9239c1448b33a7ad7f92199a",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "vox-schola"
-    },
-    {
-      "fingerprint": "8bf2b27d0f2eacb869c3383ef483ec7243e495c17a1a10ada49680c78654fdf1",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "vox-schola"
-    },
-    {
-      "fingerprint": "fcb2e3a255c4d777b17977a0faef362517cf8673310c61d23e83ddb961e123b9",
-      "page_path": "docs/src/reference/mens-training.md",
-      "raw_text": "vox-schola"
     },
     {
       "fingerprint": "f4edcfd5a854cb3002be2cdac04acd14de72ccd4ac37a5bd5e442668a3ef4a95",
@@ -4296,61 +3696,6 @@
       "fingerprint": "a22dbf5c2f8ebd7e3ff26d82e455868cc065c4b3fa43d1fb7bf55dbf3478eeae",
       "page_path": "docs/src/reference/openclaw-discovery-sidecar-ssot.md",
       "raw_text": "crates/vox-skills/src/openclaw_discovery.rs"
-    },
-    {
-      "fingerprint": "7511e4599a5997501cb44a7893af1a1e63eca1b3d64cc9517baefe4711328640",
-      "page_path": "docs/src/reference/openclaw-discovery-sidecar-ssot.md",
-      "raw_text": "vox openclaw sidecar status|start|stop"
-    },
-    {
-      "fingerprint": "1dd16e230332edd2ea4a770f34a46b6e10048c8a408d4aed9abf9c500362ac94",
-      "page_path": "docs/src/reference/oratio-speech.md",
-      "raw_text": "crates/vox-cli/src/commands/oratio_cmd.rs"
-    },
-    {
-      "fingerprint": "1f645ad9fa632bd64e3756ae256b0ed1e323f480d0b1afb5748baa722c1fcb89",
-      "page_path": "docs/src/reference/oratio-speech.md",
-      "raw_text": "crates/vox-corpus/src/corpus/mix.rs"
-    },
-    {
-      "fingerprint": "a651b75253766dc6c4908c473614bc66e16deeebddfe3e4f5b88dcf485891c47",
-      "page_path": "docs/src/reference/oratio-speech.md",
-      "raw_text": "crates/vox-oratio/src/runtime_config.rs"
-    },
-    {
-      "fingerprint": "1d770d9f277ce3e09f325499f8e6f4aab9508801992a75ff3837a92bc734305a",
-      "page_path": "docs/src/reference/oratio-speech.md",
-      "raw_text": "crates/vox-orchestrator/src/mcp_tools/tools/oratio_tools.rs"
-    },
-    {
-      "fingerprint": "f1bd2c01f29b8d87f01b9c2555e3582a320fdd82c33484e8337c900cbed19b79",
-      "page_path": "docs/src/reference/oratio-speech.md",
-      "raw_text": "vox-codex-api"
-    },
-    {
-      "fingerprint": "6a82a1aae6063b0ab98916d682084044972545956fa6a68efa7214c04364cb10",
-      "page_path": "docs/src/reference/oratio-speech.md",
-      "raw_text": "vox-tools"
-    },
-    {
-      "fingerprint": "b025f754469a76bdc16153000796defde7c177743cb96e2095c6eeac596cf6ea",
-      "page_path": "docs/src/reference/oratio-speech.md",
-      "raw_text": "vox-tools"
-    },
-    {
-      "fingerprint": "d9d12b817dbf15a5aa6c0591063243385e742e9de5ee43519f4cc6f9c4c69532",
-      "page_path": "docs/src/reference/oratio-speech.md",
-      "raw_text": "vox-vscode"
-    },
-    {
-      "fingerprint": "dc9b431b6fc6987681aacbac00260e9b937596b38b83a0d43663ba35e0377a92",
-      "page_path": "docs/src/reference/oratio-speech.md",
-      "raw_text": "vox-vscode"
-    },
-    {
-      "fingerprint": "f889b162003fc5723357a30d8e75d648eb8ee978eafe2aba6634a983f414b832",
-      "page_path": "docs/src/reference/oratio-speech.md",
-      "raw_text": "vox_oratio::transcribe_path"
     },
     {
       "fingerprint": "631dcb5cf4b39249eb90645e08563fe39348ac6ef0f75d38bf4370f306909204",
@@ -4381,16 +3726,6 @@
       "fingerprint": "10da12b0f256943db6638c96b1aad56617b8c93efd9d9c37648504d131d8e20c",
       "page_path": "docs/src/reference/populi-coordination.md",
       "raw_text": "crates/vox-orchestrator/src/locks.rs"
-    },
-    {
-      "fingerprint": "1d91253500e2804d25dc5924b2baec84eafd7c67501e3846ff5cfa98aeaf5820",
-      "page_path": "docs/src/reference/populi.md",
-      "raw_text": "crates/vox-orchestrator/src/mcp_tools/populi_startup.rs"
-    },
-    {
-      "fingerprint": "1d912899cd0733f313f8433025df268d646455f89841e2aa7da32a300734fd67",
-      "page_path": "docs/src/reference/ref-diagnostic-id-policy.md",
-      "raw_text": "vox_compiler::typeck::diagnostics::codes::ALL_COMPILER_DIAGNOSTIC_CODES"
     },
     {
       "fingerprint": "b6af574f607a754a0fa0980e21bab1f1d2a7d6d6f51bb722f9f4751cd3b449b0",
@@ -4448,27 +3783,17 @@
       "raw_text": "crates/vox-publisher/src/scholarly/external_jobs.rs"
     },
     {
-      "fingerprint": "137ba6115bc774f58abd518f524ec72ae098ca1e2462c7531f43f3249a86b92d",
-      "page_path": "docs/src/reference/scientia-ssot-handbook.md",
-      "raw_text": "vox-vscode"
-    },
-    {
-      "fingerprint": "cf49df4a46df2ff9ede1e6479262dbc1e1f6012590236480bf4d670379493a72",
-      "page_path": "docs/src/reference/scientia-ssot-handbook.md",
-      "raw_text": "vox-vscode"
-    },
-    {
-      "fingerprint": "9f00b8099f79cb1cf2b9caa08adf871ca62913b9e0bc9923b935f99e3915ab6e",
+      "fingerprint": "153b09ed9a8edd9b3279e4175e61fe8b58f3acac5182afa6e7fbe24e1db4dea4",
       "page_path": "docs/src/reference/secrets-ssot.md",
       "raw_text": "tests/common/mod.rs"
     },
     {
-      "fingerprint": "2a27ab93cb0239d9b05bf78c46daa7d7c12c9aaee9f86cebb44be0efa1b488b1",
+      "fingerprint": "ef1c2287763b68975641de4e565193ac665d29173f8628d39c39c2ae6067b784",
       "page_path": "docs/src/reference/secrets-ssot.md",
       "raw_text": "vox secrets doctor"
     },
     {
-      "fingerprint": "83c9e7fb9dc29e742bfb5d70a68ac842eb5b5661e8960f9f9acf4569c5bc8907",
+      "fingerprint": "724a28e0a94794c67761a16260ddba88bb9e5e37a497b26cc26fe8be46e86281",
       "page_path": "docs/src/reference/secrets-ssot.md",
       "raw_text": "vox_cli_research::trial_core"
     },
@@ -4476,11 +3801,6 @@
       "fingerprint": "22dfc8920f238169c6c96d598bb335a931b1f736d8cec874fae3f04ce0a3503c",
       "page_path": "docs/src/reference/skill_marketplace.md",
       "raw_text": "crates/vox-cli/src/commands/extras/ars/registry.rs"
-    },
-    {
-      "fingerprint": "4c7b9d446efd846f3122c52533bbdf5d702cc28e93c595c38376fcbebf3ed775",
-      "page_path": "docs/src/reference/skill_marketplace.md",
-      "raw_text": "vox-tools"
     },
     {
       "fingerprint": "d627441fc60362781b3f05b1ebf6ed984746b1a0bc1efbddf1b7040abb732ffa",
@@ -4508,19 +3828,14 @@
       "raw_text": "vox-socrates-policy"
     },
     {
-      "fingerprint": "7abbea159b1b7ca1f487cd4244e8ab1bddd5ef028a61e3b48436aed4f75474bd",
-      "page_path": "docs/src/reference/socrates-protocol.md",
-      "raw_text": "vox_search::MemorySearchEngine::hybrid_search"
-    },
-    {
       "fingerprint": "72c876512386491c5189db78a07d6222ae3480aed4783bfabd8408843f85837a",
       "page_path": "docs/src/reference/socrates-protocol.md",
       "raw_text": "vox_socrates_policy::RiskDecision"
     },
     {
-      "fingerprint": "a14b44568f9390054ca0ff8e65a9d4129c2fc482991feca1383b4f9e048b8094",
+      "fingerprint": "2435b5b2fd6d27ead71dfba2d672733ddf195a77a634ce575e58be3e764aeb83",
       "page_path": "docs/src/reference/speech-capture-architecture.md",
-      "raw_text": "vox-vscode"
+      "raw_text": "vox_oratio::trace::new_correlation_id()"
     },
     {
       "fingerprint": "5b5d22634c190391db64f040f4ef6f6ad9e1c88f4ec53b19eac1b700011c3e24",
@@ -4563,24 +3878,19 @@
       "raw_text": "crates/vox-install-policy/src/lib.rs"
     },
     {
-      "fingerprint": "7149425e3c60d572e1a795db4cab9b6747cae0c2e259c35040b73ae7bbe58e6c",
+      "fingerprint": "db238b1fab5a28639954b7507cba787dbc83de3887f96a6faada35dad0a5eb68",
       "page_path": "docs/src/reference/vox-web-stack.md",
       "raw_text": "crates/vox-cli/src/templates.rs"
     },
     {
-      "fingerprint": "5d7be41c477affaeffd61b1b716a51a6612102cd69a9783c606b2aed49e746e7",
-      "page_path": "docs/src/reference/vox-web-stack.md",
-      "raw_text": "vox-codegen-html"
-    },
-    {
-      "fingerprint": "8df9a264e6ba80c01a425e4a764398fb5e90b433b1fcfa2af68bbee2ebfed603",
+      "fingerprint": "e1efcb4ce7630cf57ff724dffd2e8b46b181b410c277f564f4437b87e15de993",
       "page_path": "docs/src/reference/vox-web-stack.md",
       "raw_text": "vox-ssg"
     },
     {
-      "fingerprint": "a3cbe8678002ce7f1edc8fda31297f3415b28a4f8d87cbdbf4ceed9237ac38e3",
-      "page_path": "docs/src/reference/vscode-mcp-compat.md",
-      "raw_text": "vox-vscode"
+      "fingerprint": "4cd86b8869442f5b496df76f02b4885496fdbd6a0b5f11ce4ab5ddda836d4159",
+      "page_path": "docs/src/reference/vox-web-stack.md",
+      "raw_text": "vox-vuv-hybrid"
     },
     {
       "fingerprint": "fc3f3dee7e389151cecbfd02f6b938dd5a21e9882ecf7722abdb54ea0844d2e1",

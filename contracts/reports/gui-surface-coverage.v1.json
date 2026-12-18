@@ -430,6 +430,18 @@
       "feature_gate": null
     },
     {
+      "path": "auth logout",
+      "feature_gate": null
+    },
+    {
+      "path": "auth status",
+      "feature_gate": null
+    },
+    {
+      "path": "auth switch",
+      "feature_gate": null
+    },
+    {
       "path": "auth trust",
       "feature_gate": null
     },
@@ -850,6 +862,10 @@
       "feature_gate": null
     },
     {
+      "path": "ci gui-tour-parity",
+      "feature_gate": null
+    },
+    {
       "path": "ci gui-version-sync",
       "feature_gate": null
     },
@@ -1067,6 +1083,10 @@
     },
     {
       "path": "ci release-draft-guard",
+      "feature_gate": null
+    },
+    {
+      "path": "ci release-manifest",
       "feature_gate": null
     },
     {
@@ -2990,6 +3010,14 @@
       "feature_gate": "mens-base|gpu"
     },
     {
+      "path": "mens attempt record",
+      "feature_gate": "mens-base"
+    },
+    {
+      "path": "mens attempt status",
+      "feature_gate": "mens-base"
+    },
+    {
       "path": "mens bench-completion",
       "feature_gate": "mens-base"
     },
@@ -3018,6 +3046,10 @@
       "feature_gate": "mens-dei"
     },
     {
+      "path": "mens gate-status",
+      "feature_gate": "mens-base"
+    },
+    {
       "path": "mens generate",
       "feature_gate": "mens-dei"
     },
@@ -3035,6 +3067,14 @@
     },
     {
       "path": "mens plan",
+      "feature_gate": "mens-base"
+    },
+    {
+      "path": "mens predict-bench",
+      "feature_gate": "mens-base"
+    },
+    {
+      "path": "mens predict-eval",
       "feature_gate": "mens-base"
     },
     {
@@ -4170,6 +4210,26 @@
       "feature_gate": null
     },
     {
+      "path": "telemetry account",
+      "feature_gate": null
+    },
+    {
+      "path": "telemetry account opt-in",
+      "feature_gate": null
+    },
+    {
+      "path": "telemetry account opt-out",
+      "feature_gate": null
+    },
+    {
+      "path": "telemetry account rotate-id",
+      "feature_gate": null
+    },
+    {
+      "path": "telemetry account status",
+      "feature_gate": null
+    },
+    {
       "path": "telemetry consent",
       "feature_gate": null
     },
@@ -4413,6 +4473,9 @@
     "auth.connect",
     "auth.init",
     "auth.login",
+    "auth.logout",
+    "auth.status",
+    "auth.switch",
     "auth.trust",
     "auth.trust-list",
     "auth.unlock",
@@ -4584,6 +4647,7 @@
     "ci.gui-smoke",
     "ci.gui-surface-coverage",
     "ci.gui-surface-registry",
+    "ci.gui-tour-parity",
     "ci.gui-version-sync",
     "ci.gui-visual-review",
     "ci.gui-vuv-sync",
@@ -4639,6 +4703,7 @@
     "ci.readme-assets",
     "ci.release-build",
     "ci.release-draft-guard",
+    "ci.release-manifest",
     "ci.repo-guards",
     "ci.required-context-guard",
     "ci.retired-symbol-check",
@@ -4837,7 +4902,6 @@
     "diagram.fmt",
     "diagram.import",
     "diagram.render",
-    "diagram.validate",
     "dispatch",
     "dispatch.preview",
     "doctor",
@@ -5141,17 +5205,17 @@
     "graph.refresh",
     "graph.status",
     "graph.why-rebuilt",
-    "gsd.complete-milestone",
-    "gsd.discuss-phase",
-    "gsd.execute-phase",
-    "gsd.get-document",
-    "gsd.list-documents",
-    "gsd.new-milestone",
-    "gsd.plan-phase",
+    "gsd.complete.milestone",
+    "gsd.discuss.phase",
+    "gsd.execute.phase",
+    "gsd.get.document",
+    "gsd.list.documents",
+    "gsd.new.milestone",
+    "gsd.plan.phase",
     "gsd.progress",
     "gsd.status",
-    "gsd.store-document",
-    "gsd.verify-work",
+    "gsd.store.document",
+    "gsd.verify.work",
     "guest.share.list",
     "guest.share.mint",
     "guest.share.moderate",
@@ -5227,6 +5291,11 @@
     "live",
     "llm",
     "llm.prompt",
+    "local.model.down",
+    "local.model.pull",
+    "local.model.status",
+    "local.model.swap",
+    "local.model.up",
     "lock",
     "lock.status",
     "login",
@@ -5244,6 +5313,8 @@
     "memory.search",
     "memory.store",
     "mens",
+    "mens.attempt.record",
+    "mens.attempt.status",
     "mens.bench-completion",
     "mens.check",
     "mens.cloud-estimate",
@@ -5251,11 +5322,14 @@
     "mens.eval-gate",
     "mens.eval-local",
     "mens.fix",
+    "mens.gate-status",
     "mens.generate",
     "mens.merge-qlora",
     "mens.merge-weights",
     "mens.pipeline",
     "mens.plan",
+    "mens.predict-bench",
+    "mens.predict-eval",
     "mens.probe",
     "mens.review",
     "mens.serve",
@@ -5358,14 +5432,22 @@
     "pending.questions",
     "pipeline.status",
     "plan",
+    "plan.complete-milestone",
     "plan.create",
+    "plan.discuss-phase",
+    "plan.docs",
+    "plan.execute-phase",
     "plan.health",
     "plan.list.sessions",
+    "plan.new-milestone",
     "plan.node.upsert",
     "plan.nodes.approve",
+    "plan.plan-phase",
+    "plan.progress",
     "plan.replan",
     "plan.resume",
     "plan.status",
+    "plan.verify-work",
     "play",
     "plugin",
     "plugin.catalog",
@@ -5402,6 +5484,9 @@
     "populi.status",
     "populi.up",
     "pr.review.guide",
+    "predict.complete",
+    "predict.feedback",
+    "predict.status",
     "preference.get",
     "preference.list",
     "preference.set",
@@ -5676,6 +5761,11 @@
     "sync",
     "task.status",
     "telemetry",
+    "telemetry.account",
+    "telemetry.account.opt-in",
+    "telemetry.account.opt-out",
+    "telemetry.account.rotate-id",
+    "telemetry.account.status",
     "telemetry.consent",
     "telemetry.consent.deny",
     "telemetry.consent.grant",
@@ -5705,6 +5795,7 @@
     "undo",
     "update",
     "upgrade",
+    "validate.diagram",
     "validate.file",
     "validate.mermaid",
     "validate.source",
@@ -5938,6 +6029,7 @@
     "list_trusted_nodes",
     "log_frontend",
     "mcp_servers_status",
+    "mens_cell_scorecard",
     "mens_corpus_read_jsonl",
     "mens_corpus_rebuild_mix",
     "mens_corpus_save_jsonl_row",
@@ -5972,6 +6064,9 @@
     "policy_set_enabled",
     "policy_show",
     "policy_status",
+    "predict_complete",
+    "predict_feedback",
+    "predict_status",
     "preview_start",
     "preview_status",
     "preview_stop",

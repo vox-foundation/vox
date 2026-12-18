@@ -20,7 +20,7 @@ status: current
 
 # `vox-compiler`
 
-**Crate:** `vox-compiler` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-compiler` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Unified Vox compiler crate containing lexer, parser, AST, HIR, typechecker, and codegen.
 

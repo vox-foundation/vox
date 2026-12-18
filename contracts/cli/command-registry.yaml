@@ -1375,6 +1375,42 @@ operations:
 - surface: vox-cli
   path:
   - auth
+  - logout
+  status: active
+  latin_ns: ars
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - auth
+  - status
+  status: active
+  latin_ns: ars
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - auth
+  - switch
+  status: active
+  latin_ns: ars
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - auth
   - trust
   status: active
   latin_ns: ars
@@ -2636,6 +2672,18 @@ operations:
 - surface: vox-cli
   path:
   - ci
+  - gui-tour-parity
+  status: active
+  latin_ns: ci
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - ci
   - gui-version-sync
   status: active
   latin_ns: ci
@@ -3290,6 +3338,18 @@ operations:
   path:
   - ci
   - release-draft-guard
+  status: active
+  latin_ns: ci
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - ci
+  - release-manifest
   status: active
   latin_ns: ci
   product_lane: platform
@@ -9311,6 +9371,32 @@ operations:
 - surface: vox-cli
   path:
   - mens
+  - attempt
+  - record
+  status: active
+  latin_ns: mens
+  product_lane: ai
+  feature_gate: mens-base
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - mens
+  - attempt
+  - status
+  status: active
+  latin_ns: mens
+  product_lane: ai
+  feature_gate: mens-base
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - mens
   - bench-completion
   status: active
   latin_ns: mens
@@ -9395,6 +9481,18 @@ operations:
 - surface: vox-cli
   path:
   - mens
+  - gate-status
+  status: active
+  latin_ns: mens
+  product_lane: ai
+  feature_gate: mens-base
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - mens
   - generate
   status: active
   latin_ns: mens
@@ -9444,6 +9542,30 @@ operations:
   path:
   - mens
   - plan
+  status: active
+  latin_ns: mens
+  product_lane: ai
+  feature_gate: mens-base
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - mens
+  - predict-bench
+  status: active
+  latin_ns: mens
+  product_lane: ai
+  feature_gate: mens-base
+  catalog_group: null
+  ref_cli_required: true
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - mens
+  - predict-eval
   status: active
   latin_ns: mens
   product_lane: ai
@@ -12880,6 +13002,70 @@ operations:
   ref_cli_required: true
   reachability_required: null
   handler_rust: commands::telemetry
+- surface: vox-cli
+  path:
+  - telemetry
+  - account
+  status: active
+  latin_ns: ci
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - telemetry
+  - account
+  - opt-in
+  status: active
+  latin_ns: ci
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - telemetry
+  - account
+  - opt-out
+  status: active
+  latin_ns: ci
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - telemetry
+  - account
+  - rotate-id
+  status: active
+  latin_ns: ci
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
+- surface: vox-cli
+  path:
+  - telemetry
+  - account
+  - status
+  status: active
+  latin_ns: ci
+  product_lane: platform
+  feature_gate: null
+  catalog_group: null
+  ref_cli_required: false
+  reachability_required: null
+  handler_rust: null
 - surface: vox-cli
   path:
   - telemetry

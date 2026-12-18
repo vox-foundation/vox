@@ -1,6 +1,6 @@
 /**
  * Milestone v8.1 (`scientia-kb-roman-ux-v81`) — Focused Research & Knowledge Base
- * Dual-Theme (`arcane` + `void`) Playwright + @ngi/platform-ssot CV Flywheel Suite.
+ * Dual-Theme (`arcane` + `void`) Playwright + platform-ssot CV Flywheel Suite.
  *
  * Run BEFORE baseline:
  *   VOX_CV_FLYWHEEL=1 CV_STAGE=before pnpm --dir crates/vox-gui/ui exec playwright test e2e/review/kb-research-cv-flywheel.spec.ts --project=chromium

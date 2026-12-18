@@ -62,7 +62,7 @@ graph {
 3. **Unified `<TerminalSessionPane>` & Roman Scriptorium Theme (`Phase 443`):** `@xterm/xterm` + `@xterm/addon-fit` paired with in-repo `WebglTerminalAddon` (DOM fallback on context loss) & `xtermAddons.ts`, `sgrToSpans.ts` virtualized blocks, Auto-TUI `?1049h` takeover, split panes & named tabs, live `DockWorkspaceShell` `TerminalDockPanel`, and WCAG >= 4.5:1 Dual-Surface Roman Scriptorium palettes across `arcane`, `slate`, `travertine`, and `high-contrast`.
 4. **Warp-Grade Editor, Completions & Local Runbooks (`Phase 444`):** Multi-line `ScriptoriumPromptEditor` (`Shift+Enter`, auto Shell/Agent/`!nu`/`.vox`/`/slash` routing), `Up`/`Down` + `Ctrl+R` fuzzy history, `$PATH`/file/git/CLI-flag completions, structured `!nu`/`.vox` table inspector, 1-click subshell "Voxify", and git-tracked `.vox` / Markdown Runbooks.
 5. **Terminal-Native Agentic Mode & Trajectory Flywheel (`Phase 445`):** Streaming `vox_actor_runtime::llm` terminal agent turns, 1-click *Explain / Fix Failed Block*, inline Co-Pilot Approval Cards (`Approve`, `Edit & Run`, `Allow in Session`, `Reject + Steer`), live `/budget` `/model` `/skills` `/memory` `/context` slash commands, and redacted `vox-journal` → MENS feedback signals.
-6. **Multi-Pass CV Flywheel Convergence (`Phase 446`):** Shipped `TERM-ROMA-CV-01..04`: `23 / 23` Theme Contract tokens verified (`ENFORCED · ZERO DRIFT`), `64`-color WCAG ANSI-16 palettes, `:not(.xterm)` / `[data-terminal-well="true"]` typography containment, `terminalAudits.ts` DOM/contrast invariants, and `112 / 112` passing Playwright + `@ngi/platform-ssot` + VLM convergence across `900x600`..`1920x1080` and all 4 themes (`minVisualAfterScore = 0.9282 >= 0.92`, `minVlmOverallScore = 0.9506 >= 0.90`, `0` violations).
+6. **Multi-Pass CV Flywheel Convergence (`Phase 446`):** Shipped `TERM-ROMA-CV-01..04`: `23 / 23` Theme Contract tokens verified (`ENFORCED · ZERO DRIFT`), `64`-color WCAG ANSI-16 palettes, `:not(.xterm)` / `[data-terminal-well="true"]` typography containment, `terminalAudits.ts` DOM/contrast invariants, and `112 / 112` passing Playwright + `platform-ssot` + VLM convergence across `900x600`..`1920x1080` and all 4 themes (`minVisualAfterScore = 0.9282 >= 0.92`, `minVlmOverallScore = 0.9506 >= 0.90`, `0` violations).
 
 ## 4. Shipped Roman Scriptorium Theme & CV Flywheel Convergence (`Phase 446`)
 
@@ -108,7 +108,7 @@ Roman display/small-caps typography and input/button style rules in `index.css` 
 
 - **Zero-tolerance terminal invariants:** `terminalStartupSpamCount === 0`, `xtermHelperLeakCount === 0`, `terminalFontProportionalLeakCount === 0`, `terminalContrastViolationCount === 0`.
 - **Zero-tolerance DOM & Axe invariants (`audits.ts`):** `outerOverflowPx === 0`, `clippedInteractiveCount === 0`, `overlappingControlPairs === 0` (evaluated over visible unclipped bounding boxes within viewport + `overflow-x`/`overflow-y` ancestor containers), `unstyledNativeSelectCount === 0`, `axeViolations === 0` (WCAG 2.0 A/AA serious/critical).
-- **CV Flywheel convergence thresholds (`@ngi/platform-ssot` `2026.10.19-v3.5` + `vlmVisionFlywheel.ts`):** `visualAfterScore >= 0.92` and `vlmOverallScore >= 0.90`.
+- **CV Flywheel convergence thresholds (`platform-ssot` `2026.10.19-v3.5` + `vlmVisionFlywheel.ts`):** `visualAfterScore >= 0.92` and `vlmOverallScore >= 0.90`.
 
 Measured `CV_STAGE=after` ledger (`crates/vox-gui/ui/test-results/cv-flywheel-terminal/ledger-after.json` — **`112 / 112` cells passed, `0` failed**, `minVisualAfterScore: 0.9284`, `minVlmOverallScore: 0.9506`):
 

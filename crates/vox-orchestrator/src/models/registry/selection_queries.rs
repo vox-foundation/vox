@@ -260,9 +260,9 @@ impl ModelRegistry {
                 // must reflect the same eligibility as the real selection path
                 // (rank_pass) — otherwise `explain` shows cloud models
                 // as viable/ranked even under VOX_INFERENCE_PRIVACY=local_only.
-                if !crate::route_policy::privacy_allows_model_for_mode(
+                if !crate::route_policy::privacy_allows_model(
                     m,
-                    crate::route_policy::inference_privacy_local_only_from_env(),
+                    crate::route_policy::inference_privacy_mode(),
                 ) {
                     return false;
                 }

@@ -19,19 +19,14 @@ Some workspace members are **skipped for local/agent `cargo clippy`** when the h
 | **Turso / libSQL** pulls `aegis`, which wants **`clang-cl.exe`** on Windows | `vox-pm`, `vox-db`, `vox-gamify`, and dependents **`vox-orchestrator`**, **`vox-skills`**, **`vox-webhook`** (`vox-runtime` no longer depends on `turso`) |
 | **LLVM / Inkwell** (`vox-codegen-llvm`) | **Excluded** from `[workspace].members` (crate remains under `crates/` for archival); do not pull into builds |
 
-**Example (PowerShell, from repo root, isolated target dir):**
+**Example (crate-scoped clippy through the build broker `cargo` on `PATH`):**
 
-```powershell
-$env:CARGO_TARGET_DIR = "$PWD\.cargo-targets\clippy-agent"
-& "$env:USERPROFILE\.cargo\bin\cargo.exe" clippy --workspace `
-  --exclude vox-pm `
-  --exclude vox-db `
-  --exclude vox-gamify `
-  --exclude vox-orchestrator `
-  --exclude vox-skills `
-  --exclude vox-webhook `
-  --keep-going -- -D warnings
+```bash
+cargo clippy -p vox-cli --all-targets -- -D warnings
 ```
+
+- Always invoke plain `cargo` on `PATH` so `vox-cargo-shim` queues builds cleanly; never bypass the broker with an explicit `~/.cargo/bin/cargo` path or run workspace-wide `cargo clippy --workspace` locally unless `FULL=1` is explicitly requested.
+- To isolate a workstream target directory, use `VOX_ISOLATED_TARGET=1 VOX_WORKSTREAM=<slug>` (routes to `<worktree>/target/ws-<slug>`), not ad-hoc `CARGO_TARGET_DIR` overrides.
 
 - **`vox-mcp`** is already in `[workspace].exclude` in the root `Cargo.toml`; do not add it to this list unless it is re-enabled as a member.
 - For a **full** workspace graph (including Turso + LLVM), use **Linux CI** or a machine with **LLVM + `clang-cl`** (Windows) / **clang** (Linux) as required by those crates. Bootstrap: `scripts/install.sh --install-clang` or `scripts/install.ps1 -InstallClang` (see `docs/src/how-to-setup.md`).

@@ -26,7 +26,7 @@ All verification gates ran in the **main checkout** using the standalone isolate
 
 1. `RUSTC_WRAPPER="" timeout 300s cargo test -p vox-build-queue --target-dir crates/vox-cargo-shim/target` -> **PASS** (`43 passed; 0 failed`)
 2. `RUSTC_WRAPPER="" timeout 300s cargo clippy -p vox-build-queue --target-dir crates/vox-cargo-shim/target --all-targets -- -D warnings` -> **PASS** (`0 warnings`)
-3. `CARGO_TARGET_DIR=/Users/brbrainerd/dev/vox/crates/vox-cargo-shim/target VOX_BROKER_NO_SCCACHE=1 RUSTC_WRAPPER="" timeout 300s cargo test --offline --manifest-path crates/vox-cargo-shim/Cargo.toml --target-dir crates/vox-cargo-shim/target --all-targets` -> **PASS** (`30 passed; 0 failed` across unit + integration suites)
+3. `CARGO_TARGET_DIR=crates/vox-cargo-shim/target VOX_BROKER_NO_SCCACHE=1 RUSTC_WRAPPER="" timeout 300s cargo test --offline --manifest-path crates/vox-cargo-shim/Cargo.toml --target-dir crates/vox-cargo-shim/target --all-targets` -> **PASS** (`30 passed; 0 failed` across unit + integration suites)
 4. `RUSTC_WRAPPER="" timeout 300s cargo clippy --offline --manifest-path crates/vox-cargo-shim/Cargo.toml --target-dir crates/vox-cargo-shim/target --all-targets -- -D warnings` -> **PASS** (`0 warnings`)
 5. `./target/debug/vox-doc-pipeline --lint-only --paths contributors/build-broker-usage.md` -> **PASS** (`no hard errors`)
 

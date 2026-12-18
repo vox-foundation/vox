@@ -192,6 +192,6 @@ lane described in
 - [`docs/src/reference/deployment-compose.md`](deployment-compose.md) — deeper
   dive on the compose target.
 - CR-L7 integration test:
-  [`crates/vox-cli/tests/cr_l7_new_deploy_doctor_e2e.rs`](../../../crates/vox-cli/tests/cr_l7_new_deploy_doctor_e2e.rs) —
+  [`crates/vox-cli/tests/it/cr_l7_new_deploy_doctor_e2e.rs`](../../../crates/vox-cli/tests/it/cr_l7_new_deploy_doctor_e2e.rs) —
   the contract test that exercises `vox new web → vox deploy --dry-run →
   vox doctor --project` end-to-end.

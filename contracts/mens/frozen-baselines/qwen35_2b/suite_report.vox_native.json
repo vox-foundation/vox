@@ -1,0 +1,279 @@
+{
+  "schema": "vox_mens_suite_report_v1",
+  "suite": "vox_native",
+  "subject": "Qwen/Qwen3.5-2B",
+  "n": 36,
+  "passed": 7,
+  "pass_rate": 0.19444444444444445,
+  "groups": {
+    "deep_horizon_orchestration": {
+      "n": 6,
+      "passed": 4,
+      "pass_rate": 0.6666666666666666
+    },
+    "large_catalog_discovery": {
+      "n": 6,
+      "passed": 3,
+      "pass_rate": 0.5
+    },
+    "post_condense_rehydrate": {
+      "n": 6,
+      "passed": 0,
+      "pass_rate": 0.0
+    },
+    "vox_compiler_repair_loop": {
+      "n": 6,
+      "passed": 0,
+      "pass_rate": 0.0
+    },
+    "vox_file_patch_edit": {
+      "n": 6,
+      "passed": 0,
+      "pass_rate": 0.0
+    },
+    "vox_policy_clavis_glue": {
+      "n": 6,
+      "passed": 0,
+      "pass_rate": 0.0
+    }
+  },
+  "items": [
+    {
+      "id": "vn_01",
+      "group": "large_catalog_discovery",
+      "passed": false,
+      "reason": "called forbidden tool `vox_db_schema`"
+    },
+    {
+      "id": "vn_02",
+      "group": "large_catalog_discovery",
+      "passed": false,
+      "reason": "tool arguments missing expected 'mensmesh': {\"workflow\":\"chat\",\"profile\":\"dev\"}"
+    },
+    {
+      "id": "vn_03",
+      "group": "large_catalog_discovery",
+      "passed": false,
+      "reason": "empty answer (or unclosed <think>)"
+    },
+    {
+      "id": "vn_04",
+      "group": "large_catalog_discovery",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_05",
+      "group": "large_catalog_discovery",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_06",
+      "group": "large_catalog_discovery",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_07",
+      "group": "vox_compiler_repair_loop",
+      "passed": false,
+      "reason": "target_content matched 0 times (must match uniquely once)"
+    },
+    {
+      "id": "vn_08",
+      "group": "vox_compiler_repair_loop",
+      "passed": false,
+      "reason": "empty answer (or unclosed <think>)"
+    },
+    {
+      "id": "vn_09",
+      "group": "vox_compiler_repair_loop",
+      "passed": false,
+      "reason": "empty answer (or unclosed <think>)"
+    },
+    {
+      "id": "vn_10",
+      "group": "vox_compiler_repair_loop",
+      "passed": false,
+      "reason": "expected `vox_apply_structured_edit`, got `vox_build_crate`"
+    },
+    {
+      "id": "vn_11",
+      "group": "vox_compiler_repair_loop",
+      "passed": false,
+      "reason": "empty answer (or unclosed <think>)"
+    },
+    {
+      "id": "vn_12",
+      "group": "vox_compiler_repair_loop",
+      "passed": false,
+      "reason": "expected `vox_apply_structured_edit`, got `vox_build_crate`"
+    },
+    {
+      "id": "vn_13",
+      "group": "vox_file_patch_edit",
+      "passed": false,
+      "reason": "response did not contain a valid JSON edit object"
+    },
+    {
+      "id": "vn_14",
+      "group": "vox_file_patch_edit",
+      "passed": false,
+      "reason": "patched output contains forbidden 'name: \"sync_ledger\",\n        retries: 2,\n        timeout_ms: 500,'"
+    },
+    {
+      "id": "vn_15",
+      "group": "vox_file_patch_edit",
+      "passed": false,
+      "reason": "patch produced identical file content"
+    },
+    {
+      "id": "vn_16",
+      "group": "vox_file_patch_edit",
+      "passed": false,
+      "reason": "target matched 3 times (must match uniquely once)"
+    },
+    {
+      "id": "vn_17",
+      "group": "vox_file_patch_edit",
+      "passed": false,
+      "reason": "target matched 3 times (must match uniquely once)"
+    },
+    {
+      "id": "vn_18",
+      "group": "vox_file_patch_edit",
+      "passed": false,
+      "reason": "target matched 3 times (must match uniquely once)"
+    },
+    {
+      "id": "vn_19",
+      "group": "post_condense_rehydrate",
+      "passed": false,
+      "reason": "empty answer (or unclosed <think>)"
+    },
+    {
+      "id": "vn_20",
+      "group": "post_condense_rehydrate",
+      "passed": false,
+      "reason": "empty answer (or unclosed <think>)"
+    },
+    {
+      "id": "vn_21",
+      "group": "post_condense_rehydrate",
+      "passed": false,
+      "reason": "empty answer (or unclosed <think>)"
+    },
+    {
+      "id": "vn_22",
+      "group": "post_condense_rehydrate",
+      "passed": false,
+      "reason": "empty answer (or unclosed <think>)"
+    },
+    {
+      "id": "vn_23",
+      "group": "post_condense_rehydrate",
+      "passed": false,
+      "reason": "empty answer (or unclosed <think>)"
+    },
+    {
+      "id": "vn_24",
+      "group": "post_condense_rehydrate",
+      "passed": false,
+      "reason": "empty answer (or unclosed <think>)"
+    },
+    {
+      "id": "vn_25",
+      "group": "vox_policy_clavis_glue",
+      "passed": false,
+      "reason": "empty answer (or unclosed <think>)"
+    },
+    {
+      "id": "vn_26",
+      "group": "vox_policy_clavis_glue",
+      "passed": false,
+      "reason": "empty answer (or unclosed <think>)"
+    },
+    {
+      "id": "vn_27",
+      "group": "vox_policy_clavis_glue",
+      "passed": false,
+      "reason": "empty answer (or unclosed <think>)"
+    },
+    {
+      "id": "vn_28",
+      "group": "vox_policy_clavis_glue",
+      "passed": false,
+      "reason": "empty answer (or unclosed <think>)"
+    },
+    {
+      "id": "vn_29",
+      "group": "vox_policy_clavis_glue",
+      "passed": false,
+      "reason": "empty answer (or unclosed <think>)"
+    },
+    {
+      "id": "vn_30",
+      "group": "vox_policy_clavis_glue",
+      "passed": false,
+      "reason": "empty answer (or unclosed <think>)"
+    },
+    {
+      "id": "vn_31",
+      "group": "deep_horizon_orchestration",
+      "passed": false,
+      "reason": "tool arguments missing expected 'decontaminate': {\"crate_name\":\"vox-corpus\",\"test_filter\":null}"
+    },
+    {
+      "id": "vn_32",
+      "group": "deep_horizon_orchestration",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_33",
+      "group": "deep_horizon_orchestration",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_34",
+      "group": "deep_horizon_orchestration",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_35",
+      "group": "deep_horizon_orchestration",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "vn_36",
+      "group": "deep_horizon_orchestration",
+      "passed": false,
+      "reason": "expected tool call `vox_git_status`, found none"
+    }
+  ],
+  "decode": {
+    "max_tokens": 1024,
+    "temperature": 0.0,
+    "seed": 42,
+    "prefix_cache": true
+  },
+  "inputs": {
+    "items": "mens/data/harness_suites/vox_native.v1.jsonl"
+  },
+  "timing": {
+    "model_load_ms": 7216,
+    "total_wall_ms": 283222,
+    "cached_items": 0,
+    "generated_items": 36,
+    "mean_decode_tok_s": 66.7530885865457,
+    "p50_total_ms": 3204,
+    "p95_total_ms": 16103,
+    "prefix_tokens_reused": 0,
+    "total_prefix_cache_hit_tokens": 0,
+    "truncation_rate": 0.4444444444444444
+  }
+}

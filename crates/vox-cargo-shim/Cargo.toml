@@ -20,7 +20,7 @@
 
 [package]
 name = "vox-cargo-shim"
-version = "0.6.0"    # SSOT: root Cargo.toml [workspace.package] version
+version = "0.7.0"    # SSOT: root Cargo.toml [workspace.package] version
 edition = "2024"     # SSOT: root Cargo.toml [workspace.package] edition
 license = "Apache-2.0"
 description = "Scoped daemonless cargo shim that fair-queues builds within a vox worktree"

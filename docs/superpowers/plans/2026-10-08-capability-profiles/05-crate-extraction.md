@@ -56,7 +56,7 @@ Plan-specific constraints:
 - Moves use `git mv`. After every move, check that each moved item is defined exactly once (AGENTS.md §Perennial Bug
   Patterns, "Move + reformat = a duplicate definition").
 - `tracing` targets such as `target: "vox_orchestrator::model_route"` are log-filter names, not Rust paths. Never rewrite them.
-- Every vestigial shim carries `// vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="capability-profiles-05" canonical="<new crate>"`.
+- Every vestigial shim carries `// vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="capability-profiles-05" canonical="<new crate>"`.
 
 ---
 
@@ -1504,9 +1504,9 @@ mod tests {
     BudgetManager, BudgetSignal};` (today line 294) with:
 
 ```rust
-// vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="capability-profiles-05" canonical="vox_attention"
+// vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="capability-profiles-05" canonical="vox_attention"
 pub use vox_attention::{attention, budget, budget_gate, fatigue_monitor};
-// vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="capability-profiles-05" canonical="vox_attention"
+// vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="capability-profiles-05" canonical="vox_attention"
 pub use vox_attention::{
     ActionDescriptor, AgentBudgetAllocation, AgentTrustScore, ApprovalOutcome, ApprovalTier,
     AttentionBudget, AttentionEvent, AttentionEventType, BudgetManager, BudgetSignal,
@@ -2017,9 +2017,9 @@ cargo nextest list -p vox-models --features runtime,test-support --message-forma
   - Add:
 
 ```rust
-// vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="capability-profiles-05" canonical="vox_models"
+// vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="capability-profiles-05" canonical="vox_models"
 pub use vox_models as models;
-// vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="capability-profiles-05" canonical="vox_models"
+// vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="capability-profiles-05" canonical="vox_models"
 pub use vox_models::{catalog, catalog_classifier, catalog_live, route_policy};
 ```
 

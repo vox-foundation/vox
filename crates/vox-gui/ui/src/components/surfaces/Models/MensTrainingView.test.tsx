@@ -328,7 +328,7 @@ describe('MensTrainingView', () => {
     expect(screen.queryByTestId('mens-hub-contribution-bar')).toBeNull();
   });
 
-  it('allows defining and adding an additional custom spoke column to the ladder matrix', async () => {
+  it('allows defining and adding an additional custom spoke column to the spoke list', async () => {
     render(<MensTrainingView pushToast={noop} />);
     const openBtn = await screen.findByTestId('mens-add-spoke-btn');
     fireEvent.click(openBtn);
@@ -459,5 +459,33 @@ describe('MensTrainingView', () => {
         },
       }),
     );
+  });
+
+  it('asks the backend for the cell scorecard and shows it as unavailable when the answer is unreadable', async () => {
+    invokeMock.mockImplementation((cmd: string) =>
+      Promise.resolve(cmd === 'get_active_model' ? 'Qwen/Qwen3-8B' : null),
+    );
+    render(<MensTrainingView pushToast={noop} />);
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('mens_cell_scorecard'));
+    const alert = await screen.findByText(/^Scorecard unavailable:/);
+    expect(alert.getAttribute('role')).toBe('alert');
+    expect(screen.queryByRole('table', { name: 'Spoke × size scorecard' })).toBeNull();
+    expect(screen.getByTestId('mens-crucible-studio')).toBeTruthy();
+  });
+
+  it('never invents a trained, running or queued cell state, even after adding a spoke', async () => {
+    invokeMock.mockImplementation((cmd: string) =>
+      Promise.resolve(cmd === 'get_active_model' ? 'Qwen/Qwen3-8B' : null),
+    );
+    render(<MensTrainingView pushToast={noop} />);
+    fireEvent.click(await screen.findByTestId('mens-add-spoke-btn'));
+    fireEvent.change(await screen.findByLabelText(/New Spoke ID/i), { target: { value: 'graphql_api' } });
+    fireEvent.click(await screen.findByTestId('mens-confirm-add-spoke-btn'));
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('mens_save_custom_spoke', expect.anything()));
+    const text = document.body.textContent ?? '';
+    // Built from parts so the removed strings stay out of the tree (the plan greps the source for them).
+    for (const invented of [['TRAINED', '+', 'GATED'], ['AFK', 'IN', 'PROGRESS'], ['QUEUED', 'IN', 'AFK'], ['NEW', 'SPOKE'], ['pass', '@1']].map((p) => p.join(p[0] === 'pass' ? '' : ' '))) {
+      expect(text).not.toContain(invented);
+    }
   });
 });

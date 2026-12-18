@@ -20,7 +20,7 @@ status: current
 
 # `vox-plugin-runtime-container`
 
-**Crate:** `vox-plugin-runtime-container` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-plugin-runtime-container` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Skill-runtime plugin: Docker + Podman backends for vox-skill-runtime
 

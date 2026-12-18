@@ -175,6 +175,8 @@ pub struct MensRunReportsDto {
     pub collateral_damage: Option<CollateralDamageReportDto>,
     pub spoke_scorecard: Option<MensSpokeScorecardDto>,
     pub organic_scorecard: Option<OrganicSearchSpokeScorecardDto>,
+    /// Gate state of the adapter in the run directory; `None` for the workspace scorecard.
+    pub gate_flag: Option<vox_orchestrator::catalog::GateFlag>,
 }
 
 fn read_json(path: &Path) -> Option<serde_json::Value> {
@@ -548,6 +550,10 @@ fn find_workspace_organic_scorecard() -> Option<OrganicSearchSpokeScorecardDto> 
 /// When `run_dir` is `"workspace"`, loads the workspace's committed 5-spoke
 /// before/after comparison scorecard under `contracts/reports/`.
 pub fn read_run_reports(run_dir: &Path) -> MensRunReportsDto {
+    read_run_reports_in(run_dir, workspace_root_dir().as_deref())
+}
+
+fn read_run_reports_in(run_dir: &Path, root: Option<&Path>) -> MensRunReportsDto {
     let is_workspace = run_dir.as_os_str() == "workspace";
     let spoke_scorecard = if is_workspace {
         find_workspace_spoke_scorecard()
@@ -577,6 +583,7 @@ pub fn read_run_reports(run_dir: &Path) -> MensRunReportsDto {
             .map(parse_collateral),
         spoke_scorecard,
         organic_scorecard,
+        gate_flag: (!is_workspace).then(|| vox_orchestrator::catalog::gate_flag(run_dir, root)),
     }
 }
 
@@ -585,7 +592,7 @@ pub async fn mens_run_reports(run_dir: String) -> Result<MensRunReportsDto, Stri
     Ok(read_run_reports(Path::new(&run_dir)))
 }
 
-fn workspace_root_dir() -> Option<PathBuf> {
+pub(super) fn workspace_root_dir() -> Option<PathBuf> {
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     manifest_dir
         .parent()
@@ -622,7 +629,8 @@ fn default_cells_for_size(size: &str, custom_spokes: &[CustomSpokeDto]) -> HashM
             ("review", "MISSING"),
             ("oratio-voice", "NOT FIT (16GB)"),
         ],
-        "27B" | "32B" | _ => &[
+        // 27B, 32B and any unknown (presumed larger) size.
+        _ => &[
             ("vox-lang", "NOT FIT (16GB)"),
             ("rust-expert", "NOT FIT (16GB)"),
             ("cargo-build", "NOT FIT (16GB)"),
@@ -886,36 +894,36 @@ pub fn read_live_telemetry(runs_root: &Path) -> MensLiveTelemetryDto {
     let mut ram_series = Vec::new();
     let mut latest_step = 0_u64;
 
-    if let Some(active_log) = candidates.iter().find(|p| p.is_file()) {
-        if let Ok(raw) = std::fs::read_to_string(active_log) {
-            for line in raw.lines().filter(|l| !l.trim().is_empty()) {
-                if let Ok(val) = serde_json::from_str::<serde_json::Value>(line) {
-                    if let Some(s) = val.get("step").and_then(serde_json::Value::as_u64) {
-                        latest_step = s;
-                    }
-                    if let Some(loss) = val.get("loss").and_then(serde_json::Value::as_f64) {
-                        loss_series.push((loss * 1000.0).round() / 1000.0);
-                    }
-                    if let Some(gpu) = val
-                        .get("gpu_util_pct")
-                        .or_else(|| val.get("gpu_pct"))
-                        .and_then(serde_json::Value::as_f64)
-                    {
-                        gpu_series.push(gpu);
-                    }
-                    if let Some(vram) = val
-                        .get("vram_used_gb")
-                        .or_else(|| val.get("vram_gb"))
-                        .and_then(serde_json::Value::as_f64)
-                    {
-                        vram_series.push(vram);
-                    }
-                    if let Some(cpu) = val.get("cpu_pct").and_then(serde_json::Value::as_f64) {
-                        cpu_series.push(cpu);
-                    }
-                    if let Some(ram) = val.get("ram_used_gb").and_then(serde_json::Value::as_f64) {
-                        ram_series.push(ram);
-                    }
+    if let Some(active_log) = candidates.iter().find(|p| p.is_file())
+        && let Ok(raw) = std::fs::read_to_string(active_log)
+    {
+        for line in raw.lines().filter(|l| !l.trim().is_empty()) {
+            if let Ok(val) = serde_json::from_str::<serde_json::Value>(line) {
+                if let Some(s) = val.get("step").and_then(serde_json::Value::as_u64) {
+                    latest_step = s;
+                }
+                if let Some(loss) = val.get("loss").and_then(serde_json::Value::as_f64) {
+                    loss_series.push((loss * 1000.0).round() / 1000.0);
+                }
+                if let Some(gpu) = val
+                    .get("gpu_util_pct")
+                    .or_else(|| val.get("gpu_pct"))
+                    .and_then(serde_json::Value::as_f64)
+                {
+                    gpu_series.push(gpu);
+                }
+                if let Some(vram) = val
+                    .get("vram_used_gb")
+                    .or_else(|| val.get("vram_gb"))
+                    .and_then(serde_json::Value::as_f64)
+                {
+                    vram_series.push(vram);
+                }
+                if let Some(cpu) = val.get("cpu_pct").and_then(serde_json::Value::as_f64) {
+                    cpu_series.push(cpu);
+                }
+                if let Some(ram) = val.get("ram_used_gb").and_then(serde_json::Value::as_f64) {
+                    ram_series.push(ram);
                 }
             }
         }
@@ -1025,18 +1033,64 @@ pub async fn mens_corpus_rebuild_mix(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use vox_orchestrator::catalog::gate_test_support::{
+        populate_workspace, stage_run, write_receipt,
+    };
+
+    /// The reports with the gate flag split off, which is asserted on its own.
+    fn without_flag(mut dto: MensRunReportsDto) -> (MensRunReportsDto, Option<String>) {
+        let state = dto.gate_flag.take().map(|f| f.state);
+        (dto, state)
+    }
 
     #[test]
     fn a_run_dir_with_no_reports_returns_all_none() {
         let dir = tempfile::tempdir().unwrap();
-        let result = read_run_reports(dir.path());
-        assert_eq!(result, MensRunReportsDto::default());
+        let (rest, state) = without_flag(read_run_reports(dir.path()));
+        assert_eq!(rest, MensRunReportsDto::default());
+        assert_eq!(
+            state.as_deref(),
+            Some("unknown"),
+            "no gate data is unknown, not a pass"
+        );
     }
 
     #[test]
     fn a_nonexistent_run_dir_returns_all_none_not_an_error() {
         let result = read_run_reports(Path::new("/definitely/does/not/exist/anywhere"));
-        assert_eq!(result, MensRunReportsDto::default());
+        assert_eq!(without_flag(result).0, MensRunReportsDto::default());
+    }
+
+    #[test]
+    fn the_gate_flag_is_the_shared_reader_per_run_and_absent_for_the_workspace() {
+        let ws = tempfile::tempdir().unwrap();
+        populate_workspace(ws.path());
+        let state = |run: &Path| {
+            let flag = read_run_reports_in(run, Some(ws.path())).gate_flag;
+            flag.expect("a real run dir carries a gate flag").state
+        };
+        let failed = stage_run(ws.path(), "failed");
+        write_receipt(&failed, ws.path(), "fail");
+        let passed = stage_run(ws.path(), "passed");
+        write_receipt(&passed, ws.path(), "pass");
+        let unjudged = stage_run(ws.path(), "unjudged");
+        assert_eq!(state(&failed), "failed");
+        assert_eq!(state(&passed), "passed");
+        assert_eq!(
+            state(&unjudged),
+            "unknown",
+            "a claimed spoke with no receipt"
+        );
+
+        let workspace = read_run_reports(Path::new("workspace"));
+        assert_eq!(workspace.gate_flag, None);
+        let json = serde_json::to_value(&workspace).unwrap();
+        assert!(
+            json.get("gate_flag")
+                .is_some_and(serde_json::Value::is_null)
+        );
+        let flagged = serde_json::to_value(read_run_reports_in(&failed, Some(ws.path()))).unwrap();
+        assert_eq!(flagged["gate_flag"]["state"], "failed");
     }
 
     #[test]

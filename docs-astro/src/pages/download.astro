@@ -1,0 +1,331 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const cargoTomlPath = [
+  resolve(process.cwd(), '../Cargo.toml'),
+  resolve(process.cwd(), 'Cargo.toml'),
+  new URL('../../../Cargo.toml', import.meta.url),
+].find((candidate) => existsSync(candidate));
+const cargoToml = cargoTomlPath ? readFileSync(cargoTomlPath, 'utf8') : '';
+const workspacePackageBlock =
+  cargoToml.match(/^\[workspace\.package\]\r?\n([\s\S]*?)(?=\r?\n\[|$)/m)?.[1] ?? '';
+const workspaceVersion =
+  workspacePackageBlock.match(/^\s*version\s*=\s*"([^"]+)"/m)?.[1] ?? '0.7.0';
+const releaseTag = `v${workspaceVersion}`;
+const releasesUrl = 'https://github.com/vox-foundation/vox/releases';
+const latestBaseUrl = 'https://github.com/vox-foundation/vox/releases/latest/download';
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Download Vox',
+    description:
+      'Install Vox and Axis Desktop via voxup across stable, rc, nightly, and --ml channels, with SHA-256 checksum and release-manifest verification.',
+    tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 },
+  }}
+>
+  <div class="vox-dl-page">
+    <section class="vox-dl-hero">
+      <div class="vox-dl-eyebrow">Release Channel &amp; Toolchain Multiplexer</div>
+      <p class="vox-dl-lead">
+        Current workspace line: <code>{releaseTag}</code>. Install the <code>vox</code> compiler,
+        <code>vox-lsp</code>, and <strong>Axis Desktop</strong> (<code>Vox.app</code> / native bundle)
+        with <code>voxup</code>, verified fail-closed via SHA-256.
+      </p>
+      <div class="vox-dl-actions">
+        <a class="vox-dl-btn vox-dl-btn-primary" href="#quick-install">Install with voxup</a>
+        <a class="vox-dl-btn" href="#desktop">Axis Desktop (Vox.app)</a>
+        <a class="vox-dl-btn" href={releasesUrl}>GitHub Releases</a>
+      </div>
+    </section>
+
+    <h2 id="quick-install">1. Quick Install (<code>voxup</code>)</h2>
+    <p>
+      The installer script fetches the latest release archive for your architecture, verifies its
+      SHA-256 digest against <code>checksums.txt</code> before unpacking, and configures
+      <code>~/.vox/bin</code> on your <code>PATH</code>.
+    </p>
+
+    <div class="vox-dl-grid">
+      <div class="vox-dl-card">
+        <h3>macOS &amp; Linux (sh)</h3>
+        <pre class="vox-dl-code"><code>curl --proto '=https' --tlsv1.2 -sSf https://voxlang.org/voxup | sh</code></pre>
+        <p class="vox-dl-note">
+          Pass <code>--no-modify-path</code> for CI images or package builds:
+          <code>curl --proto '=https' --tlsv1.2 -sSf https://voxlang.org/voxup | sh -s -- --no-modify-path</code>
+        </p>
+      </div>
+
+      <div class="vox-dl-card">
+        <h3>Windows (PowerShell)</h3>
+        <pre class="vox-dl-code"><code>Invoke-WebRequest -Uri https://voxlang.org/voxup.ps1 -OutFile voxup.ps1; .\voxup.ps1</code></pre>
+        <p class="vox-dl-note">
+          Targets <code>x86_64-pc-windows-msvc</code> (also runs under x64 emulation on Windows ARM64).
+        </p>
+      </div>
+    </div>
+
+    <h2 id="channels">2. Release Channels &amp; Opt-In ML Bundle</h2>
+    <p>
+      By default, <code>voxup install</code> tracks the <code>stable</code> channel (excluding drafts
+      and prereleases). Select another channel or opt into local Candle ML / Oratio speech plugins
+      with <code>--ml</code>:
+    </p>
+
+    <div class="vox-dl-table-wrap">
+      <table class="vox-dl-table">
+        <thead>
+          <tr>
+            <th>Channel / Flag</th>
+            <th>Command</th>
+            <th>Resolves</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>stable</code> (default)</td>
+            <td><code>voxup install</code></td>
+            <td>Newest published, non-draft, non-prerelease <code>vX.Y.Z</code> release.</td>
+          </tr>
+          <tr>
+            <td><code>--channel rc</code></td>
+            <td><code>voxup install --channel rc</code></td>
+            <td>Release candidates (e.g. <code>v0.7.0-rc.5</code>) and published <code>v*</code> tags.</td>
+          </tr>
+          <tr>
+            <td><code>--nightly</code> / <code>--channel nightly</code></td>
+            <td><code>voxup install --nightly</code></td>
+            <td>Automated <code>nightly-YYYYMMDD</code> builds from <code>main</code>.</td>
+          </tr>
+          <tr>
+            <td><code>--ml</code> (opt-in ML &amp; speech)</td>
+            <td><code>voxup install --ml</code></td>
+            <td>
+              Adds <code>vox-ml-cli</code> plus platform plugin zips
+              (<code>&lt;id&gt;-v&lt;semver&gt;-&lt;triple&gt;.zip</code>: Metal, CUDA/CPU, Oratio).
+            </td>
+          </tr>
+          <tr>
+            <td><code>--tag &lt;tag&gt;</code></td>
+            <td><code>voxup install --tag {releaseTag}</code></td>
+            <td>Pins an exact GitHub Release tag (combinable with <code>--ml</code>).</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="desktop">3. Axis Desktop (<code>Vox.app</code> &amp; Native Bundles)</h2>
+    <p>
+      Both the <code>default</code> and <code>full</code> install tiers automatically fetch and verify
+      the Axis desktop payload (<code>axis-&lt;tag&gt;-&lt;target&gt;</code>), place <code>vox-gui</code>
+      on your <code>PATH</code>, and install <code>Vox.app</code> / launcher entries. Launch anytime
+      with <code>vox gui</code> (or <code>vox axis</code>).
+    </p>
+
+    <div class="vox-dl-grid">
+      <div class="vox-dl-card">
+        <h3>macOS (Apple Silicon &amp; Intel)</h3>
+        <ul>
+          <li>Portable bundle: <code>axis-&lt;tag&gt;-aarch64-apple-darwin.tar.gz</code> / <code>axis-&lt;tag&gt;-x86_64-apple-darwin.tar.gz</code></li>
+          <li>Disk image: <code>Vox_&lt;version&gt;_aarch64.dmg</code> / <code>Vox_&lt;version&gt;_x64.dmg</code></li>
+          <li>Installs <code>Vox.app</code> and links <code>vox-gui</code></li>
+        </ul>
+      </div>
+
+      <div class="vox-dl-card">
+        <h3>Windows &amp; Linux</h3>
+        <ul>
+          <li>Windows installer: <code>Vox_&lt;version&gt;_x64_en-US.msi</code> / NSIS setup <code>.exe</code></li>
+          <li>Linux packages: <code>.AppImage</code> and <code>.deb</code> (glibc &le; 2.35 compatible)</li>
+          <li>Standalone downloads available on <a href={releasesUrl}>GitHub Releases</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 id="platform-matrix">4. Supported Platform Matrix</h2>
+    <div class="vox-dl-table-wrap">
+      <table class="vox-dl-table">
+        <thead>
+          <tr>
+            <th>Target Triple</th>
+            <th>Core Archives</th>
+            <th>Axis Desktop</th>
+            <th><code>--ml</code> Plugin Bundles</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>aarch64-apple-darwin</code></td>
+            <td><code>.tar.gz</code> (<code>vox</code>, <code>vox-lsp</code>, <code>vox-langtool</code>, <code>vox-ml-cli</code>, <code>voxup</code>)</td>
+            <td><code>Vox.app</code> / <code>.dmg</code> / <code>axis-*.tar.gz</code></td>
+            <td><code>mens-candle-metal</code>, <code>oratio</code> (<code>macos-aarch64</code>)</td>
+          </tr>
+          <tr>
+            <td><code>x86_64-apple-darwin</code></td>
+            <td><code>.tar.gz</code></td>
+            <td><code>Vox.app</code> / <code>.dmg</code> / <code>axis-*.tar.gz</code></td>
+            <td><code>mens-candle-metal</code> (<code>macos-x86_64</code>)</td>
+          </tr>
+          <tr>
+            <td><code>x86_64-unknown-linux-gnu</code></td>
+            <td><code>.tar.gz</code> (built on Ubuntu 22.04, glibc &le; 2.35)</td>
+            <td><code>.deb</code> / <code>.AppImage</code></td>
+            <td><code>mens-candle-cuda</code> / <code>mens-candle-cpu</code>, <code>oratio</code> (<code>linux-x86_64</code>)</td>
+          </tr>
+          <tr>
+            <td><code>x86_64-pc-windows-msvc</code></td>
+            <td><code>.zip</code></td>
+            <td><code>.msi</code> / <code>-setup.exe</code></td>
+            <td><code>vox-ml-cli</code>, <code>oratio</code> (<code>windows-x86_64</code>)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="verification">5. SHA-256 &amp; Release Manifest Verification</h2>
+    <p>
+      Every release publishes <code>checksums.txt</code> alongside a schema-validated
+      <code>release-manifest.v1.json</code> (recording release tag, commit SHA, workspace version,
+      channel, and per-artifact byte size + SHA-256). Direct stable metadata links:
+    </p>
+    <ul>
+      <li><a href={`${latestBaseUrl}/checksums.txt`}>Latest <code>checksums.txt</code></a></li>
+      <li><a href={`${latestBaseUrl}/release-manifest.v1.json`}>Latest <code>release-manifest.v1.json</code></a></li>
+    </ul>
+
+    <div class="vox-dl-card">
+      <h3>Manual Checksum Verification</h3>
+      <pre class="vox-dl-code"><code># Linux
+sha256sum --ignore-missing -c checksums.txt
+
+# macOS
+shasum -a 256 --ignore-missing -c checksums.txt
+
+# Windows (PowerShell)
+Get-FileHash .\vox-v&lt;version&gt;-x86_64-pc-windows-msvc.zip -Algorithm SHA256</code></pre>
+      <p class="vox-dl-note">
+        Maintainers and release auditors can also validate an entire artifact directory against
+        <code>contracts/distribution/release-manifest.v1.schema.json</code> with
+        <code>vox ci release-manifest --artifacts-dir release-artifacts --tag &lt;tag&gt; --validate-only</code>.
+      </p>
+    </div>
+  </div>
+</StarlightPage>
+
+<style>
+  .vox-dl-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .vox-dl-hero {
+    padding: 1.5rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--vox-surface-card);
+  }
+
+  .vox-dl-eyebrow {
+    font-family: var(--font-display);
+    font-size: var(--sl-text-xs);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--sl-color-accent);
+    margin-bottom: 0.5rem;
+  }
+
+  .vox-dl-lead {
+    color: var(--sl-color-gray-1);
+    margin: 0 0 1rem;
+  }
+
+  .vox-dl-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .vox-dl-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.5rem 0.95rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--vox-surface-elevated);
+    color: var(--sl-color-white);
+    text-decoration: none;
+    font-family: var(--font-sans);
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+  }
+
+  .vox-dl-btn-primary {
+    border-color: var(--vox-border-brass);
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+  }
+
+  .vox-dl-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    gap: 1rem;
+  }
+
+  .vox-dl-card {
+    padding: 1.1rem 1.25rem;
+    border-radius: 0.65rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--vox-surface-card);
+  }
+
+  .vox-dl-card h3 {
+    margin-top: 0;
+    color: var(--sl-color-white);
+  }
+
+  .vox-dl-code {
+    overflow-x: auto;
+    padding: 0.8rem 1rem;
+    border-radius: 0.45rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--vox-scriptorium-well);
+    color: var(--sl-color-gray-1);
+    font-family: var(--font-mono);
+    font-size: var(--sl-text-sm);
+  }
+
+  .vox-dl-note {
+    margin: 0.65rem 0 0;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+  }
+
+  .vox-dl-table-wrap {
+    overflow-x: auto;
+    border-radius: 0.65rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    background: var(--vox-surface-card);
+  }
+
+  .vox-dl-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--sl-text-sm);
+  }
+
+  .vox-dl-table th,
+  .vox-dl-table td {
+    text-align: left;
+    padding: 0.7rem 0.9rem;
+    border-bottom: 1px solid var(--sl-color-hairline-light);
+    vertical-align: top;
+  }
+
+  .vox-dl-table th {
+    color: var(--sl-color-accent-high);
+    background: var(--vox-surface-elevated);
+  }
+</style>

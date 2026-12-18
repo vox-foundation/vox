@@ -1,0 +1,76 @@
+{
+  "schema": "vox_predict_offline_v1",
+  "entries": {
+    "Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17": {
+      "live_ghost": {
+        "report": "contracts/reports/predict-offline/live_ghost.v1.json",
+        "report_blake3": "091bf8b5d8b2213fdf2cc71349c8cedbd17ecbdd579dd6ff0740ce63e6edb852",
+        "items": "contracts/mens/predict-suites/live_ghost.gate.v1.json",
+        "items_blake3": "67fd7ca0f8bc644e878e342a566874f9ee720fb51260caa82c406d96f0d25823",
+        "prompt_blake3": "86b53c4c1c93213a578588417088989a6069d777704ac132e4a634d3e0ea8f63",
+        "caps_blake3": "6a2bb397b4ab1473b2a9b1d29c9418a32ed5d227e4efa6566fc91aae3c22717d",
+        "logic_version": 1,
+        "scorer": "predict_score v1: content-token F1 >= 0.25",
+        "n": 30,
+        "passed": 2,
+        "pass_rate": 0.06666666666666667,
+        "baselines": {
+          "last_message_echo": {
+            "n": 30,
+            "passed": 0,
+            "pass_rate": 0.0
+          }
+        },
+        "recorded_at": "2026-12-12T11:18:40Z",
+        "hardware": "macos-aarch64",
+        "build": "vox-ml-cli 0.6.0"
+      },
+      "next_prompt": {
+        "report": "contracts/reports/predict-offline/next_prompt.v1.json",
+        "report_blake3": "61f8a5e8e83061036a40447873fd8bffe4d345bc0062170d0adf125e4079fb16",
+        "items": "contracts/mens/predict-suites/next_prompt.gate.v1.json",
+        "items_blake3": "385f7cd74425390d476f45abb46f14a38f4d8b1fa25535619c3ce8bb752e38bf",
+        "prompt_blake3": "86b53c4c1c93213a578588417088989a6069d777704ac132e4a634d3e0ea8f63",
+        "caps_blake3": "6a2bb397b4ab1473b2a9b1d29c9418a32ed5d227e4efa6566fc91aae3c22717d",
+        "logic_version": 1,
+        "scorer": "predict_score v1: content-token F1 >= 0.25",
+        "n": 30,
+        "passed": 3,
+        "pass_rate": 0.1,
+        "baselines": {
+          "last_message_echo": {
+            "n": 30,
+            "passed": 1,
+            "pass_rate": 0.03333333333333333
+          }
+        },
+        "recorded_at": "2026-12-12T11:18:27Z",
+        "hardware": "macos-aarch64",
+        "build": "vox-ml-cli 0.6.0"
+      },
+      "reply_chips": {
+        "report": "contracts/reports/predict-offline/reply_chips.v1.json",
+        "report_blake3": "dc0c71547acf12bf46330a9fd96a462f554a53709ca73abcf0a17f2ef60105bb",
+        "items": "contracts/mens/predict-suites/reply_chips.gate.v1.json",
+        "items_blake3": "1ddcaba6525f00fb2056391fe0542dd616b7b41bf7851f526bce80479e47a4ec",
+        "prompt_blake3": "86b53c4c1c93213a578588417088989a6069d777704ac132e4a634d3e0ea8f63",
+        "caps_blake3": "6a2bb397b4ab1473b2a9b1d29c9418a32ed5d227e4efa6566fc91aae3c22717d",
+        "logic_version": 1,
+        "scorer": "predict_score v1: content-token F1 >= 0.25",
+        "n": 30,
+        "passed": 13,
+        "pass_rate": 0.43333333333333335,
+        "baselines": {
+          "last_message_echo": {
+            "n": 30,
+            "passed": 5,
+            "pass_rate": 0.16666666666666666
+          }
+        },
+        "recorded_at": "2026-12-12T11:18:58Z",
+        "hardware": "macos-aarch64",
+        "build": "vox-ml-cli 0.6.0"
+      }
+    }
+  }
+}

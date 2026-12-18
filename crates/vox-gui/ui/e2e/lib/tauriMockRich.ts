@@ -27,7 +27,7 @@ export function buildRichDataset() {
   const canonicalTaskTitles = [
     'Verify AST symbol-slice extraction and K-prefix prompt cache breakpoints across vox-orchestrator and vox-llm-egress',
     'Upgrade Roman Civilization Codebase Simulator (VRBS ROMA) isometric camera centering and strategic minimap radar',
-    'Audit 32 SURFACE_REGISTRY views via @ngi/platform-ssot Computer Vision Flywheel for zero horizontal clipping',
+    'Audit 32 SURFACE_REGISTRY views via platform-ssot Computer Vision Flywheel for zero horizontal clipping',
     'Run Multi-Adapter MENS QLoRA evaluation against canonical_adversarial_and_real_query_spoke_suite_64',
     'Synchronize bi-directional CAS task ledger and session context pins across ChatExecutionRail and PlanPanel',
   ];
@@ -103,7 +103,7 @@ export function buildRichOrchestratorStatus() {
     'Verify Roman Civilization Simulator (VRBS ROMA) isometric camera bounds & minimap frustum',
     'Synthesize K-prefix prompt cache breakpoints in vox-llm-egress::wire',
     'Evaluate Multi-Adapter MENS QLoRA pass@1 across 64 adversarial & real queries',
-    'Audit 32 SURFACE_REGISTRY views via @ngi/platform-ssot Computer Vision Flywheel',
+    'Audit 32 SURFACE_REGISTRY views via platform-ssot Computer Vision Flywheel',
     'Synchronize bi-directional CAS task ledger and session context pins',
     'Enforce TOESTUB hollow-body & paper-code reachability detectors across workspace',
     'Validate AST symbol-slice extraction and module-graph integrity in vox-orchestrator',

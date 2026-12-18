@@ -238,8 +238,17 @@ async fn stream_tokens(
         }
         let mut sent_any = false;
         let mut client_gone = false;
-        // The worker drops the token sender once the generation ends.
-        while let Some(piece) = tok_rx.recv().await {
+        // The worker drops the token sender once the generation ends. Waiting on
+        // `ev_tx.closed()` too notices a client that left during prefill.
+        loop {
+            let piece = tokio::select! {
+                piece = tok_rx.recv() => piece,
+                _ = ev_tx.closed() => {
+                    client_gone = true;
+                    break;
+                }
+            };
+            let Some(piece) = piece else { break };
             if !sent_any {
                 metrics.record_ttft(ttft());
                 sent_any = true;
@@ -509,6 +518,115 @@ mod tests {
         assert!(
             text.contains("vox_serve_requests_in_flight{model=\"test-model\"} 0"),
             "{text}"
+        );
+    }
+
+    fn state_with_worker(tx: std::sync::mpsc::SyncSender<InferenceRequest>) -> AppState {
+        AppState {
+            tx: std::sync::Arc::new(std::sync::Mutex::new(Some(tx))),
+            model_name: std::sync::Arc::from("test-model"),
+            embedder_model: std::sync::Arc::from(DEFAULT_HUB_EMBEDDER),
+            ready: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)),
+            shutdown_notify: std::sync::Arc::new(tokio::sync::Notify::new()),
+            metrics: Default::default(),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_disconnect_during_prefill_closes_the_token_channel_before_any_token() {
+        // "Prefill" lasts 200 ms with no piece. The worker records when it
+        // first sees the token channel closed; it sends a piece only if it
+        // never does.
+        let (tx, rx) = std::sync::mpsc::sync_channel::<InferenceRequest>(8);
+        let (seen_tx, seen_rx) = std::sync::mpsc::channel::<Option<std::time::Instant>>();
+        std::thread::spawn(move || {
+            while let Ok(req) = rx.recv() {
+                let tokens = req.tokens.clone().unwrap();
+                let deadline = std::time::Instant::now() + std::time::Duration::from_millis(200);
+                let mut seen = None;
+                while std::time::Instant::now() < deadline {
+                    if tokens.is_closed() {
+                        seen = Some(std::time::Instant::now());
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(2));
+                }
+                if seen.is_none() {
+                    let _ = tokens.send("late".into());
+                }
+                let _ = seen_tx.send(seen);
+                let stats = json!({"generated_text": "", "stop_reason": "cancelled"});
+                let _ = req.reply.send(Generation::parse(&stats.to_string()));
+            }
+        });
+        let state = state_with_worker(tx);
+        let resp = generate_route(State(state), req(json!({"prompt": "hi", "stream": true}))).await;
+        tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+        let dropped_at = std::time::Instant::now();
+        drop(resp);
+        let seen = tokio::task::spawn_blocking(move || {
+            seen_rx.recv_timeout(std::time::Duration::from_secs(5))
+        })
+        .await
+        .unwrap()
+        .expect("worker never finished");
+        let seen = seen.expect("the token channel stayed open until the first token");
+        assert!(
+            seen.duration_since(dropped_at) < std::time::Duration::from_millis(100),
+            "closure noticed {:?} after the disconnect",
+            seen.duration_since(dropped_at)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_queued_request_whose_client_left_is_skipped_and_counted_as_cancelled() {
+        // The worker is "busy" until the gate opens; by then the client is gone.
+        let (tx, rx) = std::sync::mpsc::sync_channel::<InferenceRequest>(8);
+        let (gate_tx, gate_rx) = std::sync::mpsc::channel::<()>();
+        let (ran_tx, ran_rx) = std::sync::mpsc::channel::<bool>();
+        std::thread::spawn(move || {
+            while let Ok(req) = rx.recv() {
+                let _ = gate_rx.recv();
+                let Some(req) = crate::commands::ai::serve::worker::skip_if_closed(req) else {
+                    let _ = ran_tx.send(false);
+                    continue;
+                };
+                let _ = ran_tx.send(true);
+                let stats = json!({"generated_text": "x", "stop_reason": "eos"});
+                let _ = req.reply.send(Generation::parse(&stats.to_string()));
+            }
+        });
+        let state = state_with_worker(tx);
+        let resp = generate_route(
+            State(state.clone()),
+            req(json!({"prompt": "hi", "stream": true})),
+        )
+        .await;
+        drop(resp);
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        gate_tx.send(()).unwrap();
+        let ran = tokio::task::spawn_blocking(move || {
+            ran_rx.recv_timeout(std::time::Duration::from_secs(5))
+        })
+        .await
+        .unwrap()
+        .expect("worker never dequeued");
+        assert!(!ran, "a request nobody waits for must not run");
+        for _ in 0..100 {
+            if state
+                .metrics
+                .render("m")
+                .contains("reason=\"cancelled\"} 1")
+            {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let text = state.metrics.render("test-model");
+        assert!(text.contains("reason=\"cancelled\"} 1"), "{text}");
+        assert!(
+            text.contains("vox_serve_requests_failed_total{model=\"test-model\"} 0"),
+            "a skipped request is cancelled, not failed: {text}"
         );
     }
 }

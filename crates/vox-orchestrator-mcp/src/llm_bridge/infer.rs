@@ -125,7 +125,9 @@ async fn best_non_ollama_model_except(
     state: &ServerState,
     exclude_model_id: &str,
 ) -> Option<ModelSpec> {
-    if vox_orchestrator::route_policy::inference_privacy_local_only_from_env() {
+    if vox_orchestrator::route_policy::inference_privacy_mode()
+        != vox_orchestrator::route_policy::InferencePrivacyMode::Any
+    {
         return None;
     }
     let orch = &state.orchestrator;

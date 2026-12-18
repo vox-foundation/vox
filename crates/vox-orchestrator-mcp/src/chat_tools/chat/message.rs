@@ -33,7 +33,10 @@ pub use posture_and_routing::{
     SelectionDto, SelectionSource, effective_model_pref, resolution_for_tier,
 };
 use preamble_and_retrieval::prepare_turn_context_and_retrieval;
-#[allow(unused_imports)]
+#[allow(
+    unused_imports,
+    reason = "used conditionally by feature-gated chat paths and test builds"
+)]
 use try_agent_turn::try_run_agent_turn;
 use try_agent_turn::{execute_cognitive_profile_fallback, try_run_agent_turn_with_cv};
 /// Handle a user chat message. Resolves @mentions, injects context from the editor,
@@ -947,8 +950,14 @@ mod continuum_posture_tests {
     }
 
     #[tokio::test]
-    #[allow(unsafe_code)]
-    #[allow(clippy::await_holding_lock)]
+    #[allow(
+        unsafe_code,
+        reason = "test mutates process env under global CHAT_MESSAGE_ENV_LOCK"
+    )]
+    #[allow(
+        clippy::await_holding_lock,
+        reason = "CHAT_MESSAGE_ENV_LOCK serializes process env across async test steps"
+    )]
     async fn implicit_deep_research_failure_falls_back_to_llm_instead_of_bricking() {
         use wiremock::matchers::method;
         use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -1052,8 +1061,14 @@ mod continuum_posture_tests {
     }
 
     #[tokio::test]
-    #[allow(unsafe_code)]
-    #[allow(clippy::await_holding_lock)]
+    #[allow(
+        unsafe_code,
+        reason = "test mutates process env under global CHAT_MESSAGE_ENV_LOCK"
+    )]
+    #[allow(
+        clippy::await_holding_lock,
+        reason = "CHAT_MESSAGE_ENV_LOCK serializes process env across async test steps"
+    )]
     async fn implicit_quick_research_zero_hits_answers_via_llm_without_deep_escalation() {
         use wiremock::matchers::method;
         use wiremock::{Mock, MockServer, ResponseTemplate};

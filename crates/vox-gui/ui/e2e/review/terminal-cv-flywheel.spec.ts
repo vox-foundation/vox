@@ -2,7 +2,7 @@
  * Dual-Surface Roman Scriptorium Terminal CV Flywheel (`TERM-ROMA-CV-03`).
  *
  * Sweeps 5 viewports x 4 themes across Console + Chat TerminalDockPanel and all
- * 8 TERMINAL_CV_STATES using @ngi/platform-ssot pixel metrics, Axe WCAG 2.x,
+ * 8 TERMINAL_CV_STATES using platform-ssot pixel metrics, Axe WCAG 2.x,
  * DOM layout audits, and terminal-specific invariants (`terminalAudits.ts`).
  */
 

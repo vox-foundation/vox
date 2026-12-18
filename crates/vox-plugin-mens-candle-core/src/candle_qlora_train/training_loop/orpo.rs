@@ -29,6 +29,7 @@ pub struct OrpoLossBreakdown {
     pub d_nll_rejected: f64,
 }
 
+#[allow(clippy::large_enum_variant)]
 pub enum OrpoForward<Seg> {
     NoSupervision,
     NonFinite {

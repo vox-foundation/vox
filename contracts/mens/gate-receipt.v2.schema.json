@@ -40,6 +40,34 @@
     "overall_passed": {
       "type": "boolean"
     },
+    "verdict": {
+      "type": "string",
+      "enum": ["pass", "fail", "inconclusive"],
+      "description": "Relative-gate verdict; absent on legacy receipts. Only pass counts as passed."
+    },
+    "verdict_reason": {
+      "type": "string"
+    },
+    "prompt_layout": {
+      "type": "string"
+    },
+    "policy_commit": {
+      "type": "string",
+      "description": "Commit that last touched the policy file; the policy must be committed before it judges."
+    },
+    "policy_commit_unix": {
+      "type": "integer"
+    },
+    "training_data_scanned": {
+      "type": "integer",
+      "description": "How many of the run's own training files the leakage scan read."
+    },
+    "relative": {
+      "type": "object"
+    },
+    "provenance": {
+      "type": "object"
+    },
     "gates": {
       "type": "array",
       "items": {

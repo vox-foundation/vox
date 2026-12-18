@@ -15,16 +15,16 @@ missing_artifacts: []
 
 ## Decisions
 
-### Scrubbed machine-local hardcoded absolute paths (/Users/<user>, /home/<u...
-Scrubbed machine-local hardcoded absolute paths (`/Users/<user>`, `/home/<user>`, `C:\Users\<user>`, `.gemini/antigravity/brain/`, `/private/tmp/`, `/private/var/folders/`) across workspace scripts, GUI CV flywheel specs & checked-in reports (`vox` and `../vox-axis`), Rust tests (`std::env::temp_dir()`), contracts, and 17 active `docs/src/` files.
+### Scrubbed machine-local hardcoded absolute paths ($HOME>, /home/<u...
+Scrubbed machine-local hardcoded absolute paths (`$HOME>`, `/home/<user>`, `C:\Users\<user>`, `.gemini/antigravity/brain/`, `/private/tmp/`, `/private/var/folders/`) across workspace scripts, GUI CV flywheel specs & checked-in reports (`vox` and `../vox-axis`), Rust tests (`std::env::temp_dir()`), contracts, and 17 active `docs/src/` files.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 403-01-SUMMARY.md
 
 ---
 
-### Preserved synthetic cross-OS test fixtures (/home/alice, /Users/bob, C:\...
-Preserved synthetic cross-OS test fixtures (`/home/alice`, `/Users/bob`, `C:\Users\bob`) inside unit-test contexts.
+### Preserved synthetic cross-OS test fixtures (/home/alice, $HOME, C:\...
+Preserved synthetic cross-OS test fixtures (`/home/alice`, `$HOME`, `C:\Users\bob`) inside unit-test contexts.
 
 **Rationale:** Documented implementation outcome from phase summary.
 **Source:** 403-01-SUMMARY.md

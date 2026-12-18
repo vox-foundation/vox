@@ -20,7 +20,7 @@ status: current
 
 # `vox-plugin-runtime-wasm`
 
-**Crate:** `vox-plugin-runtime-wasm` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-plugin-runtime-wasm` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Skill-runtime plugin: wasmtime-based WASI sandbox (default for pure-compute skills)
 

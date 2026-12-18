@@ -531,7 +531,9 @@ pub fn heal_tier1_deterministic(
     write: bool,
     output_override: Option<&Path>,
 ) -> Result<Tier1HealReport, String> {
-    let blast_radius = resolve_blast_radius(repo_root, changed_paths_or_symbols);
+    let snapshot = extract_polyglot_wiki_snapshot(repo_root);
+    let blast_radius =
+        resolve_blast_radius_with_snapshot(repo_root, changed_paths_or_symbols, &snapshot);
     let build = openwiki_build(repo_root, write, output_override)?;
 
     let mut updated_pages: BTreeSet<String> = build.updated_pages.iter().cloned().collect();
@@ -1403,8 +1405,8 @@ pub fn synthesize_section_scoped_prose_heal(
     for rline in replacement.lines() {
         new_lines.push(rline.to_string());
     }
-    for i in (end_0 + 1)..orig_lines.len() {
-        new_lines.push(orig_lines[i].to_string());
+    for line in orig_lines.iter().skip(end_0 + 1) {
+        new_lines.push(line.to_string());
     }
     let mut patched_markdown = new_lines.join("\n");
     if original_md.ends_with('\n') && !patched_markdown.ends_with('\n') {
@@ -1431,13 +1433,13 @@ pub fn synthesize_section_scoped_prose_heal(
             symbol_anchors: Vec::new(),
             symbol_span_hash: String::new(),
         };
-        if let Some(out) = j.judge(&patched_claim, evidence_spans) {
-            if out.verdict == crate::claims::llm_verifier::ClaimVerdictKind::Drifted {
-                return Err(format!(
-                    "patched prose remains drifted under entailment judge: {}",
-                    out.rationale
-                ));
-            }
+        if let Some(out) = j.judge(&patched_claim, evidence_spans)
+            && out.verdict == crate::claims::llm_verifier::ClaimVerdictKind::Drifted
+        {
+            return Err(format!(
+                "patched prose remains drifted under entailment judge: {}",
+                out.rationale
+            ));
         }
     }
 

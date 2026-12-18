@@ -580,6 +580,20 @@ pub fn build_v11_vox_lang_corpus(repo_root: &Path) -> anyhow::Result<Vec<V11Spok
         ));
     }
 
+    // Part C: every VUV v2 primitive in several layouts (syntax coverage).
+    for r in crate::corpus::v11_vuv2_coverage::rows() {
+        let source = format!("crates/vox-corpus/v11_coverage/{}.vox", r.id);
+        rows.push(V11SpokeCorpusRow::new_sft(
+            r.id,
+            r.prompt,
+            r.response,
+            "vuv2_primitive_coverage",
+            source,
+            "vox_codegen",
+            "vuv2_sft",
+        ));
+    }
+
     // Verify EVERY single chosen .vox response with verify_vox_admission!
     for r in &rows {
         let receipt = verify_vox_admission(&r.response);

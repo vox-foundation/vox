@@ -20,7 +20,7 @@ status: current
 
 # `vox-skill-runtime`
 
-**Crate:** `vox-skill-runtime` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-skill-runtime` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Abstract sandbox runtime trait for skill execution. Implementations ship as plugins (wasm, container).
 

@@ -16,14 +16,14 @@ Purge untracked scratch files, literal `~` directory, `.remediation-notes/`, `.v
 
 ### Exact Deletion Scope (`HYGIENE-ROOT-01` & `HYGIENE-ROOT-02`)
 - Delete only the explicitly enumerated scratch/salvage/polluted paths:
-  - `/Users/brbrainerd/dev/vox/file`
-  - `/Users/brbrainerd/dev/vox/test_syntax.vox`
-  - `/Users/brbrainerd/dev/vox/scratch_extract.vox`
-  - `/Users/brbrainerd/dev/vox/fix-harness-report.md`
-  - `/Users/brbrainerd/dev/vox/.remediation-notes`
-  - `/Users/brbrainerd/dev/vox/~` (always quoted full path `"/Users/brbrainerd/dev/vox/~"`, never bare `~`)
-  - `/Users/brbrainerd/dev/vox/.vox/salvage/vox-mens-compare`
-  - `/Users/brbrainerd/dev/vox/crates/vox-ml-cli/mens`
+  - `file`
+  - `test_syntax.vox`
+  - `scratch_extract.vox`
+  - `fix-harness-report.md`
+  - `.remediation-notes`
+  - `~` (always quoted full path `"~"`, never bare `~`)
+  - `.vox/salvage/vox-mens-compare`
+  - `crates/vox-ml-cli/mens`
 - Add `.vox/salvage/` and `.remediation-notes/` to `.voxignore` (and `.remediation-notes/` to `.gitignore`), then run `vox ci sync-ignore-files`. Do NOT gitignore `crates/*/mens/` so any future CWD regression remains immediately visible in `git status`.
 
 ### `vox-ml-cli` CWD `mens/` Bug Fix (`HYGIENE-ROOT-02`)

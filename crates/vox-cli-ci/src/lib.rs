@@ -121,6 +121,7 @@ pub mod profile_parity;
 pub mod publish_dry_run;
 pub mod readme_assets;
 pub mod release_draft_guard;
+pub mod release_manifest;
 pub mod required_context_guard;
 pub mod retirement_audit;
 pub mod row_serde_lint;

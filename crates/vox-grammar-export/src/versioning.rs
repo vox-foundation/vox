@@ -21,7 +21,7 @@ pub fn compute_ebnf_hash() -> String {
 /// The SHA256 hash of the grammar at the time this crate was built.
 /// Updated via `vox grammar` sync.
 pub const BUILT_GRAMMAR_HASH: &str =
-    "fa51880e9bc0828c4d3c8f0d64f10f0f82bf0d13cc7a25e4e9e8a222d0ef737f";
+    "3eadfa17691ffa831d16880b678ecae8aecdbdf5a706aaa7b7ca9c52a73542a4";
 
 pub fn verify_grammar_alignment() -> Result<(), String> {
     let live_hash = compute_ebnf_hash();

@@ -20,7 +20,7 @@ status: current
 
 # `vox-langtool`
 
-**Crate:** `vox-langtool` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-langtool` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 DB-free CLI for writing in the Vox language: check, fmt, run, build.
 

@@ -210,6 +210,7 @@ fn grid_cell(row: &IndexRow, rec: &RunRecords, s: &SpokeEntry) -> GridCell {
                 vox_eval::gate_state::GateState::Passed => GateState::Passed,
                 vox_eval::gate_state::GateState::NeedsReGate => GateState::NeedsReGate,
                 vox_eval::gate_state::GateState::Failed => GateState::Failed,
+                vox_eval::gate_state::GateState::Inconclusive => GateState::Inconclusive,
                 vox_eval::gate_state::GateState::NotRun => GateState::NotEvaluated,
             };
             return GridCell::Gate(mapped);

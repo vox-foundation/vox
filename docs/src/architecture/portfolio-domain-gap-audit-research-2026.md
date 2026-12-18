@@ -1,6 +1,6 @@
 ---
 title: "Cross-Portfolio Domain Capability Audit & Skill Engine Unification (2026)"
-description: "Empirical capability gap audit across 30+ ~/dev projects (brVideo, ngi.video, gigme, ramada, fableforge, open-melvor, Resonance, cineflow) mapped to Vox language/runtime primitives and the FableForge + Open-Melvor + Village + FFScript skill unification architecture."
+description: "Empirical capability gap audit across 30+ ~/dev projects (brVideo, the private platform repo, gigme, ramada, fableforge, open-melvor, Resonance, cineflow) mapped to Vox language/runtime primitives and the FableForge + Open-Melvor + Village + FFScript skill unification architecture."
 category: "Architecture SSOTs"
 status: "research"
 topic: "code-generation"
@@ -20,14 +20,14 @@ Audits thirty-five repositories across media processing, job intelligence, decis
 
 We audited the active repository portfolio under `~/dev` against `.` (`crates/vox-compiler/src/feature_matrix.rs`, `crates/vox-ast/`, `crates/vox-codegen/`, `crates/vox-db/`, `crates/vox-actor-runtime/`, and `.planning/ROADMAP.md` Waves 0–4 / Phases 01–54):
 
-- **Media, Video & Desktop Orchestration:** `brVideo`, `ngi.video`, `cineflow`, `brFrame`, `brUpVideo`, `brAutosub`, `annotate-subs`, `ytfloat`
+- **Media, Video & Desktop Orchestration:** `brVideo`, the private platform repo, `cineflow`, `brFrame`, `brUpVideo`, `brAutosub`, `annotate-subs`, `ytfloat`
 - **Marketplaces, Decision Engines & Civic/FinTech:** `gigme`, `ramada`, `greaterFool`, `govSim`, `brFinancier`, `peaceboard`, `containment`
 - **Interactive Fiction, Idle RPG & Game Simulation:** `fableforge` (`fableforge.to`), `open-melvor` (`@open-idle/engine`), `Resonance`, `resonance-godot48`, `talehall`, `Cataclysm-BN`
 - **AI, ML, Neuroscience & Infra:** `brml`, `neurogecko`, `neuroscience-atlas-mapper`, `storage-tier`, `pg-bot-tools`, `ai-dev-box`
 
 ### Core Finding: Platform Harness vs. Application Domain Gap
 
-Vox's current `v1.5` Unified Holistic Stream (Phases 01–54) builds a world-class **AI developer harness, knowledge base, autonomy safety floor, code atlas, terminal session host, and publication studio**. However, **none of Phases 01–54 ship the end-user `.vox` application and domain primitives** (`CC-00` through `CC-24` in [`web-app-archetype-coverage-2026.md`](web-app-archetype-coverage-2026.md), plus polyglot tool/form auto-surfaces, reactive DB subscriptions, presigned blob/media pipelines, evaluation-driven ranking, waiting/cost contracts, and deterministic tick/skill engines) that developers manually re-implement across `brVideo`, `ngi.video`, `gigme`, `ramada`, `fableforge`, and `open-melvor`.
+Vox's current `v1.5` Unified Holistic Stream (Phases 01–54) builds a world-class **AI developer harness, knowledge base, autonomy safety floor, code atlas, terminal session host, and publication studio**. However, **none of Phases 01–54 ship the end-user `.vox` application and domain primitives** (`CC-00` through `CC-24` in [`web-app-archetype-coverage-2026.md`](web-app-archetype-coverage-2026.md), plus polyglot tool/form auto-surfaces, reactive DB subscriptions, presigned blob/media pipelines, evaluation-driven ranking, waiting/cost contracts, and deterministic tick/skill engines) that developers manually re-implement across `brVideo`, the private platform repo, `gigme`, `ramada`, `fableforge`, and `open-melvor`.
 
 ---
 
@@ -37,13 +37,13 @@ Vox's current `v1.5` Unified Holistic Stream (Phases 01–54) builds a world-cla
 
 **What portfolio repos do today:**
 
-- **`brVideo` + `ngi.video`:** Every media tool requires maintaining 6 synchronized layers:
+- **`brVideo` + the private platform repo:** Every media tool requires maintaining 6 synchronized layers:
   1. Python `TOOL_METADATA` + `create_parser()` (`argparse`) in `brVideo`
   2. AST extraction (`brvideo_registry/cli.py`) into `tools-registry.json`
   3. Custom `argparse` → JSON Schema Draft 2020-12 + `uiSchema` translator (`brvideo/api_server/schema.py`, 381 LoC)
   4. React `@rjsf/core` form + `ui/src/form/argv.ts` (113 LoC) + `presets.ts` (167 LoC)
   5. FastAPI `/api/tools/{name}/run` + MCP server (`brvideo/api_server/mcp_server.py`)
-  6. Convex `toolsRegistrySync.ts` (7.1 KB) + 5 copy-pasted 70-line action wrappers in `ngi.video/convex/processing.ts` (`startCompression`, `startUpscale`, `startTrim`, `startTranscode`, `startEnhance`) + 220-line per-tool React state machines (`CompressClient.tsx`).
+  6. Convex `toolsRegistrySync.ts` (7.1 KB) + 5 copy-pasted 70-line action wrappers in `the private platform repo/convex/processing.ts` (`startCompression`, `startUpscale`, `startTrim`, `startTranscode`, `startEnhance`) + 220-line per-tool React state machines (`CompressClient.tsx`).
 - **`ramada`:** Adding or tuning a single scoring factor requires editing 6 places across `@ramada/schemas` (Zod), default config, DB provenance, GUI control + Advanced panel, CLI path, and MCP tool.
 - **`ytfloat`:** Demonstrates the gold standard via `AppController.buildSpec()`: a single command specification table drives AppKit menus, Carbon global hotkeys, JS bridge payloads, and README tables.
 
@@ -60,7 +60,7 @@ Vox's current `v1.5` Unified Holistic Stream (Phases 01–54) builds a world-cla
 **What portfolio repos do today:**
 
 - **`brVideo`:** `brvideo/api_server/runs.py` (290 LoC) and `ui/src/run/useRun.ts` (199 LoC) hand-roll POSIX process groups (`start_new_session=True`), custom `\r` vs `\n` progress-bar stream splitting (so `tqdm`/FFmpeg carriage returns overwrite in-place instead of flooding logs), a 5,000-event ring buffer, SSE `/api/runs/{id}/events` with `Last-Event-ID` replay, gap detection, and two-phase `SIGTERM -> 5s -> SIGKILL` cancellation.
-- **`ngi.video`, `fableforge`, `talehall`, `cineflow`, `neurogecko`:** Rely on Convex reactive `useQuery` subscriptions where database mutations automatically push delta updates to subscribed React clients.
+- **the private platform repo, `fableforge`, `talehall`, `cineflow`, `neurogecko`:** Rely on Convex reactive `useQuery` subscriptions where database mutations automatically push delta updates to subscribed React clients.
 
 **Vox Gap & Improvement:**
 
@@ -104,8 +104,8 @@ Vox's current `v1.5` Unified Holistic Stream (Phases 01–54) builds a world-cla
 
 **What portfolio repos do today:**
 
-- **`ngi.video`, `cineflow`, `brVideo`, `talehall`:** Repeated Cloudflare R2 / S3 presigned `PUT`/`GET` signing (`convex/uploads.ts`), multipart/chunked upload progress (`brvideo/cloud_storage/`), and browser OPFS 4 MB chunked media caching (`cineflow/lib/storage/opfs-media-store.ts`).
-- **`ngi.video`, `cineflow`, `fableforge`, `talehall`:** Hand-rolled credit reservation, debit, refund-on-failure, tier gating (`convex/credits.ts`, `convex/lib/credits.ts`), sliding-window rate limiters (`rateLimiting.ts`), and HMAC webhook verification (`@webhook` is currently `DECORATOR_WEBHOOK_RUNTIME_UNIMPLEMENTED` on `RustAxum`/`RustTauri` in `feature_matrix.rs:589`).
+- **the private platform repo, `cineflow`, `brVideo`, `talehall`:** Repeated Cloudflare R2 / S3 presigned `PUT`/`GET` signing (`convex/uploads.ts`), multipart/chunked upload progress (`brvideo/cloud_storage/`), and browser OPFS 4 MB chunked media caching (`cineflow/lib/storage/opfs-media-store.ts`).
+- **the private platform repo, `cineflow`, `fableforge`, `talehall`:** Hand-rolled credit reservation, debit, refund-on-failure, tier gating (`convex/credits.ts`, `convex/lib/credits.ts`), sliding-window rate limiters (`rateLimiting.ts`), and HMAC webhook verification (`@webhook` is currently `DECORATOR_WEBHOOK_RUNTIME_UNIMPLEMENTED` on `RustAxum`/`RustTauri` in `feature_matrix.rs:589`).
 
 **Vox Gap & Improvement:**
 
@@ -172,7 +172,7 @@ Applying the `ponytail` / `ponytail-audit` hierarchy (**skip (YAGNI) → reuse c
 
 ### 4.1 Executed & Ranked Portfolio Reductions (`~/dev`)
 
-- **`shrink:` `ngi.video/convex/processing.ts` (-183 LoC applied, -120 LoC next):**
+- **`shrink:` `the private platform repo/convex/processing.ts` (-183 LoC applied, -120 LoC next):**
   - Replaced 5 copy-pasted 70-line Convex action starters (`startCompression`, `startUpscale`, `startTrim`, `startTranscode`, `startEnhance`) with a single `dispatchProcessingJob(...)` helper while preserving identical exported Convex action signatures.
   - **Next cull:** Route all client callers through `startTool(toolId, arguments)` backed by `tools-registry.json` and delete the 5 legacy wrapper exports (`-120 LoC`).
 - **`ssot:` `fableforge` ↔ `open-melvor` ↔ `The Village` ↔ `FFScript` Unified Skill Engine (Implemented & Tested):**
@@ -182,7 +182,7 @@ Applying the `ponytail` / `ponytail-audit` hierarchy (**skip (YAGNI) → reuse c
 - **`delete:` `brVideo` root script sprawl (-4,500+ LoC):**
   - Delete 38+ one-off root scripts in `~/dev/brVideo/` (`fix_config_imports_properly.py`, `fix_all_config_calls.py`, `ultimate_test_runner.py`, `comprehensive_ci_local_runner.py`, `comprehensive_local_ci_runner.py`, `final_slow_test_validator.py`, `final_cleanup_slow_tests.py`, and ad-hoc root `test_*.py` files) that duplicate `pytest` and git history.
 - **`ssot:` Video satellite repos (`brFrame`, `brUpVideo`, `brAutosub`, `annotate-subs`) → `brVideo` Registry SSOT:**
-  - `brFrame` (frame extraction), `brUpVideo` (upscaling), and `brAutosub` (Whisper subtitles) duplicate FFmpeg/GPU/CLI scaffolding already inside `brVideo/packages/brvideo-registry`. Archive standalone satellite wrappers and treat `brVideo` tool registry as the single backend SSOT consumed by `ngi.video` and `cineflow`.
+  - `brFrame` (frame extraction), `brUpVideo` (upscaling), and `brAutosub` (Whisper subtitles) duplicate FFmpeg/GPU/CLI scaffolding already inside `brVideo/packages/brvideo-registry`. Archive standalone satellite wrappers and treat `brVideo` tool registry as the single backend SSOT consumed by the private platform repo and `cineflow`.
 - **`ssot:` `Resonance` vs. `resonance-godot48` & `neurogecko` vs. `neuroscience-atlas-mapper`:**
   - Freeze legacy `Resonance` in favor of `resonance-godot48` (active Godot 4.8 target); extract one shared `@niivue/niivue` atlas viewer module between `neurogecko` and `neuroscience-atlas-mapper`.
 - **`shrink:` `gigme` & `ramada` schema/contract duplication:**

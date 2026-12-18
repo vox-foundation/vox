@@ -7,7 +7,7 @@
 [plugin]
 id = "mens-candle-cpu"
 name = "Mens (Candle, CPU)"
-version = "0.6.0"
+version = "0.7.0"
 description = "ML training/inference backend using Candle on the CPU, for hosts without a supported GPU."
 license = "Apache-2.0"
 

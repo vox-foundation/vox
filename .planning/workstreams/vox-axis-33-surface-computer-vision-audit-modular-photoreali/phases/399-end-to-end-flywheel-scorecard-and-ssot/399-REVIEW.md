@@ -16,8 +16,8 @@ files_reviewed_list:
   - crates/vox-cli/src/commands/daemon_tool.rs
   - crates/vox-cli/src/commands/db_retention.rs
   - crates/vox-cli/src/commands/diagnostics/doctor/common.rs
-  - /Users/brbrainerd/dev/vox-ops/crates/vox-ops-telemetry-ingest/src/validator.rs
-  - /Users/brbrainerd/dev/vox-ops/crates/vox-plugin-cloud/src/lib.rs
+  - $HOME/dev/vox-ops/crates/vox-ops-telemetry-ingest/src/validator.rs
+  - $HOME/dev/vox-ops/crates/vox-plugin-cloud/src/lib.rs
 findings:
   critical: 1
   warning: 4
@@ -42,7 +42,7 @@ Reviewed the Milestone `v6.7` & `v6.8` defactoring, multi-repo federation (`vox-
 ### CR-01: `federation_tests.rs` assumed `../vox-ops` was always absent (`skipped_optional_repositories`)
 
 **File:** `crates/vox-repository/tests/federation_tests.rs:21, 57`
-**Issue:** `test_verify_cross_repo_contract_parity_real_workspace` and `test_refresh_federated_symbol_graph` hardcoded `assert!(report.skipped_optional_repositories.contains(&"vox-ops".to_string()))` from Phase 391 (before `/Users/brbrainerd/dev/vox-ops` was physically created in Phase 394). Once `../vox-ops` exists on disk, `vox-ops` is indexed as a present repository (`4/4` present, `skipped_optional_repositories: []`), causing both tests to fail.
+**Issue:** `test_verify_cross_repo_contract_parity_real_workspace` and `test_refresh_federated_symbol_graph` hardcoded `assert!(report.skipped_optional_repositories.contains(&"vox-ops".to_string()))` from Phase 391 (before `$HOME/dev/vox-ops` was physically created in Phase 394). Once `../vox-ops` exists on disk, `vox-ops` is indexed as a present repository (`4/4` present, `skipped_optional_repositories: []`), causing both tests to fail.
 **Fix Applied:** Updated both tests to branch on `root.join("../vox-ops").exists()` so `cargo test -p vox-repository` passes deterministically both when `../vox-ops` is present (`present_repositories == 4`) and when `../vox-ops` is absent (`skipped_optional_repositories.contains("vox-ops")`).
 
 ## Warnings (Fixed)
@@ -61,7 +61,7 @@ Reviewed the Milestone `v6.7` & `v6.8` defactoring, multi-repo federation (`vox-
 
 ### WR-03: Unchecked addition in `TelemetryContractValidator::validate_event` clock-skew check
 
-**File:** `/Users/brbrainerd/dev/vox-ops/crates/vox-ops-telemetry-ingest/src/validator.rs:100`
+**File:** `$HOME/dev/vox-ops/crates/vox-ops-telemetry-ingest/src/validator.rs:100`
 **Issue:** `current_epoch_ms + self.max_clock_skew_ms` used unchecked `+`, which could panic on overflow if a caller passed `u64::MAX` in a test or malformed clock reading.
 **Fix Applied:** Changed to `current_epoch_ms.saturating_add(self.max_clock_skew_ms)`.
 

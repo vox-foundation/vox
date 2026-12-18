@@ -30,12 +30,19 @@ enum Commands {
     Install {
         #[arg(default_value = "default")]
         profile: String,
-        /// Install a specific release tag instead of the latest stable
-        /// release — e.g. a release-candidate prerelease (`v0.6.0-rc.4`).
-        /// `/releases/latest` excludes prereleases, so this is the only way
-        /// to fetch one.
+        /// Install a specific release tag instead of resolving from `--channel`
+        /// (e.g. `v0.7.0-rc.5` or `nightly-20261216`).
         #[arg(long)]
         tag: Option<String>,
+        /// Release channel to resolve when `--tag` is omitted (`stable`, `rc`, `nightly`).
+        #[arg(long, value_enum)]
+        channel: Option<channel::Channel>,
+        /// Shorthand for `--channel nightly` (resolves the newest `nightly-*` release).
+        #[arg(long, conflicts_with = "channel")]
+        nightly: bool,
+        /// Also install opt-in ML binaries (`vox-ml-cli`) and platform ML/speech plugin bundles.
+        #[arg(long)]
+        ml: bool,
         /// Do not edit shell profiles. Expected by packaging systems and CI images.
         #[arg(long)]
         no_modify_path: bool,
@@ -92,13 +99,26 @@ async fn main() -> anyhow::Result<()> {
         Commands::Install {
             profile,
             tag,
+            channel,
+            nightly,
+            ml,
             no_modify_path,
         } => {
-            info!("Installing Vox (profile: {profile})");
+            let effective_channel = if *nightly {
+                channel::Channel::Nightly
+            } else {
+                channel.unwrap_or(channel::Channel::Stable)
+            };
+            info!(
+                "Installing Vox (profile: {profile}, channel: {:?}, ml: {ml})",
+                effective_channel
+            );
             install::run_install(
                 profile,
                 tag.as_deref(),
                 install::InstallOpts {
+                    channel: effective_channel,
+                    ml: *ml,
                     no_modify_path: *no_modify_path,
                 },
             )
@@ -121,4 +141,59 @@ async fn main() -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn install_cli_defaults_and_channel_flags() {
+        let cli = Cli::try_parse_from(["voxup", "install"]).unwrap();
+        match cli.command {
+            Commands::Install {
+                profile,
+                channel,
+                nightly,
+                ml,
+                ..
+            } => {
+                assert_eq!(profile, "default");
+                assert_eq!(channel, None);
+                assert!(!nightly);
+                assert!(!ml);
+            }
+            _ => panic!("expected Install"),
+        }
+
+        let rc = Cli::try_parse_from(["voxup", "install", "--channel", "rc", "--ml"]).unwrap();
+        match rc.command {
+            Commands::Install {
+                channel,
+                nightly,
+                ml,
+                ..
+            } => {
+                assert_eq!(channel, Some(channel::Channel::Rc));
+                assert!(!nightly);
+                assert!(ml);
+            }
+            _ => panic!("expected Install"),
+        }
+
+        let nightly_flag = Cli::try_parse_from(["voxup", "install", "--nightly"]).unwrap();
+        match nightly_flag.command {
+            Commands::Install {
+                channel, nightly, ..
+            } => {
+                assert_eq!(channel, None);
+                assert!(nightly);
+            }
+            _ => panic!("expected Install"),
+        }
+
+        assert!(
+            Cli::try_parse_from(["voxup", "install", "--channel", "stable", "--nightly"]).is_err()
+        );
+    }
 }

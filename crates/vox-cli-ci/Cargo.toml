@@ -57,7 +57,7 @@ serde_yaml = { workspace = true }
 walkdir = { workspace = true }
 vox-cli-core = { workspace = true }
 vox-crypto = { workspace = true }
-workspace-hack = { version = "0.6", path = "../workspace-hack" }
+workspace-hack = { version = "0.7", path = "../workspace-hack" }
 
 [dev-dependencies]
 insta = { workspace = true }

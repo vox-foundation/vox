@@ -274,6 +274,7 @@ fn state_label_and_tag_are_paired() {
             "gate-needs-re-gate",
         ),
         (GateState::Failed, "failed", "gate-failed"),
+        (GateState::Inconclusive, "inconclusive", "gate-inconclusive"),
         (
             GateState::NotEvaluated,
             "not evaluated",

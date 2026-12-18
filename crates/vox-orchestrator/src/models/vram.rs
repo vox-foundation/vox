@@ -49,6 +49,7 @@ pub const BYTES_PER_PARAM_DEFAULT_Q4: f64 = 0.55;
 /// - `q5/q6`: `0.75`
 /// - `q8/8bit`: `1.05`
 /// - `bf16/fp16/merged_bf16`: `2.05`
+///
 /// Default: `0.55`.
 #[must_use]
 pub fn infer_bytes_per_param(m: &ModelSpec) -> f64 {

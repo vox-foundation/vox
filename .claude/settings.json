@@ -23,6 +23,17 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|mcp__.*__(ctx_)?shell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/ci/test-scope-hook.mjs"
+          }
+        ]
+      }
     ]
   }
 }

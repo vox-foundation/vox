@@ -1,12 +1,21 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": null,
-  "phases": [],
+  "milestone": "v10.1 — Axis Accounts, Gigme-Style Sidebar & Account-Linked Telemetry",
+  "status": "archived",
+  "phases": [
+    { "number": 598, "name": "Gigme-Style Sidebar", "status": "completed" },
+    { "number": 599, "name": "Account Core & Keychain Spike", "status": "completed" },
+    { "number": 600, "name": "Account Surfaces (GUI + CLI)", "status": "completed" },
+    { "number": 601, "name": "Direct OAuth Sign-In (Google & GitHub)", "status": "completed" },
+    { "number": 602, "name": "Email Sign-In via Auth Relay", "status": "completed" },
+    { "number": 603, "name": "Account-Linked Telemetry", "status": "completed" },
+    { "number": 604, "name": "Optional Sync & Live Verification", "status": "completed" }
+  ],
   "next": {
-    "command": "/gsd-discuss-phase",
-    "label": "Discuss the first phase",
-    "reason": "Project initialized — plan your first phase"
+    "command": "/gsd-new-milestone",
+    "label": "Start Next Milestone",
+    "reason": "Milestone v10.1 (Phases 598-604, 31/31 requirements, PR #771) shipped and archived"
   },
-  "updated_at": "2026-12-06T15:33:49.019Z"
+  "updated_at": "2026-12-07T10:35:00Z"
 }

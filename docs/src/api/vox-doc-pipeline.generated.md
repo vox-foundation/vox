@@ -20,7 +20,7 @@ status: current
 
 # `vox-doc-pipeline`
 
-**Crate:** `vox-doc-pipeline` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-doc-pipeline` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Documentation linter + corpus export for docs/src (Starlight owns sidebar/RSS generation).
 

@@ -1,12 +1,53 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": null,
-  "phases": [],
+  "milestone": "v11.7 — Axis Harness: Honest Spoke Gates, Local-First Prediction & Any-Environment Spokes",
+  "phases": [
+    {
+      "number": "662",
+      "name": "Honest Relative Gate & v99 Harness Re-Gate",
+      "status": "in_progress"
+    },
+    {
+      "number": "663",
+      "name": "Attempt Ledger, Training Preflight & Spoke Scorecard",
+      "status": "pending"
+    },
+    {
+      "number": "664",
+      "name": "Local-First Prediction Engine",
+      "status": "pending"
+    },
+    {
+      "number": "665",
+      "name": "Prediction in the Chat Composer",
+      "status": "pending"
+    },
+    {
+      "number": "666",
+      "name": "Predict Spoke",
+      "status": "pending"
+    },
+    {
+      "number": "667",
+      "name": "Shell & Environment Spoke",
+      "status": "pending"
+    },
+    {
+      "number": "668",
+      "name": "Polyglot Code Spoke",
+      "status": "pending"
+    },
+    {
+      "number": "669",
+      "name": "Router Spoke",
+      "status": "pending"
+    }
+  ],
   "next": {
-    "command": "/gsd:discuss-phase",
-    "label": "Discuss the first phase",
-    "reason": "Project initialized — plan your first phase"
+    "command": "/gsd:progress --next",
+    "label": "Advance to the next step (verify)",
+    "reason": "Phase 662 of 8 · ready to verify"
   },
-  "updated_at": "2026-12-11T10:14:54.388Z"
+  "updated_at": "2026-12-11T20:21:55.841Z"
 }

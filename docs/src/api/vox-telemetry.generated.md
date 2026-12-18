@@ -20,7 +20,7 @@ status: current
 
 # `vox-telemetry`
 
-**Crate:** `vox-telemetry` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-telemetry` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 L1 telemetry facade: canonical metric-type constants, TelemetryRecorder trait, and record_event! macro. Zero domain dependencies.
 
@@ -58,6 +58,7 @@ If no recorder is registered, `record_event!` is a no-op.
 | `aggregator` | — |
 | `config` | — |
 | `no_op` | — |
+| `predict_events` | — |
 | `recorder` | — |
 | `research_trial` | — |
 | `semcov_wave27_tests` | — |
@@ -142,12 +143,17 @@ graph {
 | `fn` | `config::install_id` | `pub fn install_id() -> String` | [`crates/vox-telemetry/src/config.rs#L281-L294`](../../../crates/vox-telemetry/src/config.rs#L281-L294) | Return (or create and persist) a stable per-installation UUID.  Stored at `~/.config/vox/install-id` as a plain UUID string. On first call the file is created; subsequent calls return the cached value. Never panics — if reading/writing fails, returns a random UUID for this process invocation only (not persisted). |
 | `fn` | `config::install_salt` | `pub fn install_salt() -> [u8; 16]` | [`crates/vox-telemetry/src/config.rs#L302-L318`](../../../crates/vox-telemetry/src/config.rs#L302-L318) | Return (or create and persist) a 16-byte installation salt.  Stored at `~/.config/vox/install-salt` as 32 hex characters. The salt is used by `vox-telemetry-otlp` to hash session-id suffixes before upload; the salt itself is NEVER uploaded. If reading/writing fails, returns a random salt for this process invocation only. |
 | `struct` | `no_op::NoOpRecorder` | `pub struct NoOpRecorder` | [`crates/vox-telemetry/src/no_op.rs#L4`](../../../crates/vox-telemetry/src/no_op.rs#L4) | Default recorder used when no sink is registered. Discards all events silently. |
+| `enum` | `predict_events::$name` | `pub enum $name` | [`crates/vox-telemetry/src/predict_events.rs#L24`](../../../crates/vox-telemetry/src/predict_events.rs#L24) | — |
+| `fn` | `predict_events::slug` | `pub fn slug(self) -> &'static str` | [`crates/vox-telemetry/src/predict_events.rs#L31-L33`](../../../crates/vox-telemetry/src/predict_events.rs#L31-L33) | — |
+| `struct` | `predict_events::PredictEvent` | `pub struct PredictEvent` | [`crates/vox-telemetry/src/predict_events.rs#L93-L101`](../../../crates/vox-telemetry/src/predict_events.rs#L93-L101) | One prediction outcome: closed vocabularies and numbers only. |
+| `fn` | `predict_events::to_research_metric` | `pub fn to_research_metric(&self) -> ResearchMetricEvent` | [`crates/vox-telemetry/src/predict_events.rs#L106-L124`](../../../crates/vox-telemetry/src/predict_events.rs#L106-L124) | The row to persist. The session value is the constant, never a caller's id. |
+| `fn` | `predict_events::validate_predict_event_row` | `pub fn validate_predict_event_row(` | [`crates/vox-telemetry/src/predict_events.rs#L151`](../../../crates/vox-telemetry/src/predict_events.rs#L151) | Checks for one `research_metrics` row. Any metric type that begins with `predict` in any case, with `_` or `-` as the separator, is held to this module's rules, so a prefix variant cannot skip the allowlist. Other rows are not affected. |
 | `trait` | `recorder::TelemetryRecorder` | `pub trait TelemetryRecorder: Send + Sync + 'static` | [`crates/vox-telemetry/src/recorder.rs#L9-L11`](../../../crates/vox-telemetry/src/recorder.rs#L9-L11) | Trait implemented by every telemetry sink.  `record` is called synchronously on the caller's thread/task. Implementations MUST return quickly (fire-and-forget internally via `tokio::spawn` or a channel). |
 | `fn` | `recorder::set_global_recorder` | `pub fn set_global_recorder(recorder: Arc<dyn TelemetryRecorder>)` | [`crates/vox-telemetry/src/recorder.rs#L17-L19`](../../../crates/vox-telemetry/src/recorder.rs#L17-L19) | Register the process-wide recorder. Silently ignored if called more than once (first writer wins). Call once at binary startup before any `record_event!`. |
 | `fn` | `recorder::global_recorder` | `pub fn global_recorder() -> Option<&'static Arc<dyn TelemetryRecorder>>` | [`crates/vox-telemetry/src/recorder.rs#L24-L26`](../../../crates/vox-telemetry/src/recorder.rs#L24-L26) | Returns the global recorder, or `None` if not yet initialized.  Used by the `record_event!` macro; callers should prefer that macro. |
 | `struct` | `recorder::CompositeRecorder` | `pub struct CompositeRecorder` | [`crates/vox-telemetry/src/recorder.rs#L29-L31`](../../../crates/vox-telemetry/src/recorder.rs#L29-L31) | Fan-out recorder: delegates every `record` call to all inner recorders. |
 | `fn` | `recorder::new` | `pub fn new(inner: Vec<Arc<dyn TelemetryRecorder>>) -> Self` | [`crates/vox-telemetry/src/recorder.rs#L34-L36`](../../../crates/vox-telemetry/src/recorder.rs#L34-L36) | — |
-| `fn` | `research_trial::validate_research_trial_metadata` | `pub fn validate_research_trial_metadata(` | [`crates/vox-telemetry/src/research_trial.rs#L171`](../../../crates/vox-telemetry/src/research_trial.rs#L171) | Validate a `research_trial.*` row: known metric type, flat JSON object, allowlisted keys, scalar values, and bounded structural strings only. |
+| `fn` | `research_trial::validate_research_trial_metadata` | `pub fn validate_research_trial_metadata(` | [`crates/vox-telemetry/src/research_trial.rs#L146`](../../../crates/vox-telemetry/src/research_trial.rs#L146) | Validate a `research_trial.*` row: known metric type, flat JSON object, allowlisted keys, scalar values, and bounded structural strings only. |
 | `struct` | `span::TraceContext` | `pub struct TraceContext` | [`crates/vox-telemetry/src/span.rs#L12-L23`](../../../crates/vox-telemetry/src/span.rs#L12-L23) | Distributed trace context propagated through async task boundaries.  Fields are `Option` so partial contexts are valid during the bootstrap phase. |
 | `fn` | `span::root` | `pub fn root(task_id: u64) -> Self` | [`crates/vox-telemetry/src/span.rs#L27-L35`](../../../crates/vox-telemetry/src/span.rs#L27-L35) | Create a root context (no parent). |
 | `fn` | `span::child` | `pub fn child(&self, child_task_id: u64, child_agent_id: impl Into<String>) -> Self` | [`crates/vox-telemetry/src/span.rs#L38-L46`](../../../crates/vox-telemetry/src/span.rs#L38-L46) | Derive a child context for a sub-agent dispatch. |
@@ -163,9 +169,4 @@ graph {
 | `fn` | `types::session_mens` | `pub fn session_mens(&self) -> String` | [`crates/vox-telemetry/src/types.rs#L174-L176`](../../../crates/vox-telemetry/src/types.rs#L174-L176) | — |
 | `fn` | `types::session_route` | `pub fn session_route(&self) -> String` | [`crates/vox-telemetry/src/types.rs#L179-L181`](../../../crates/vox-telemetry/src/types.rs#L179-L181) | — |
 | `fn` | `types::session_lint` | `pub fn session_lint(&self) -> String` | [`crates/vox-telemetry/src/types.rs#L185-L187`](../../../crates/vox-telemetry/src/types.rs#L185-L187) | Session ID for `vox.lint.*` events (P2.1). Aggregator buckets by repo. |
-| `fn` | `types::session_repair` | `pub fn session_repair(&self) -> String` | [`crates/vox-telemetry/src/types.rs#L192-L194`](../../../crates/vox-telemetry/src/types.rs#L192-L194) | Session ID for `vox.repair.*` events (P2.1). One session id per repair invocation; the [`RepairOutcomeEvent`] closes it. |
-| `fn` | `types::session_audit` | `pub fn session_audit(&self) -> String` | [`crates/vox-telemetry/src/types.rs#L198-L200`](../../../crates/vox-telemetry/src/types.rs#L198-L200) | Session ID for `vox.audit.*` events (A11). |
-| `fn` | `types::validate_research_metric_row` | `pub fn validate_research_metric_row(` | [`crates/vox-telemetry/src/types.rs#L214`](../../../crates/vox-telemetry/src/types.rs#L214) | Validate inputs before `INSERT INTO research_metrics`.  Called by `vox_db::VoxDb::append_research_metric` on every write. |
-| `enum` | `types::TelemetryEvent` | `pub enum TelemetryEvent` | [`crates/vox-telemetry/src/types.rs#L276-L342`](../../../crates/vox-telemetry/src/types.rs#L276-L342) | A single telemetry observation that may be routed to one or more sinks.  New variants are added in later phases; each variant maps to one or more `METRIC_TYPE_*` constants. All variants are `non_exhaustive` so older sinks can ignore unknown events safely via `_ => {}` arms. |
-| `struct` | `types::FixtureModelIntentResolvedEvent` | `pub struct FixtureModelIntentResolvedEvent` | [`crates/vox-telemetry/src/types.rs#L346-L355`](../../../crates/vox-telemetry/src/types.rs#L346-L355) | Payload aligned with `contracts/telemetry/fixture-model-intent-resolved.v1.schema.json`. |
 

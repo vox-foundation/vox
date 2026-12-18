@@ -16,5 +16,5 @@ Evaluated fresh (`NO --resume`, `temperature=0.0`, `seed=42`, `max_tokens=1024`)
 | Arm D | `0.35` | `2.0` | `255` | `14/80 (17.5%)` | `8` | `2` | `48 (-10)` | `18` | `0.05469` | FAIL (`1`) |
 
 ## Deliverables
-- Architecture research doc: [mens-rust-onpolicy-orpo-ablation-findings-2026.md](file:///Users/brbrainerd/dev/vox/docs/src/architecture/mens-rust-onpolicy-orpo-ablation-findings-2026.md) (linted cleanly via `cargo run -p vox-doc-pipeline -- --lint-only --paths architecture/mens-rust-onpolicy-orpo-ablation-findings-2026.md`, `exit 0`).
+- Architecture research doc: [mens-rust-onpolicy-orpo-ablation-findings-2026.md](docs/src/architecture/mens-rust-onpolicy-orpo-ablation-findings-2026.md) (linted cleanly via `cargo run -p vox-doc-pipeline -- --lint-only --paths architecture/mens-rust-onpolicy-orpo-ablation-findings-2026.md`, `exit 0`).
 - Locked `4B` promotion recipe: `--orpo-lambda 0.0 --anchor-weight 1.0 --include-orpo-pairs false` over the expanded `4B` RFT + STaR Round 2 checkpoint.

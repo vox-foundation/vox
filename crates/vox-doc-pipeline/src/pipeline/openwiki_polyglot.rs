@@ -675,18 +675,19 @@ pub fn extract_polyglot_wiki_snapshot(repo_root: &Path) -> PolyglotWikiSnapshot 
             continue;
         }
         let p = entry.path();
-        if let Some(ext) = p.extension().and_then(|e| e.to_str()) {
-            if ext == "md" || ext == "mdx" {
-                let rel = p
-                    .strip_prefix(repo_root)
-                    .unwrap_or(p)
-                    .to_string_lossy()
-                    .replace('\\', "/");
-                if !rel.starts_with(&pages_rel) && !rel.starts_with("docs/src/archive/") {
-                    if let Ok(c) = vox_bounded_fs::read_utf8_path_capped(p) {
-                        doc_files.push((rel, c));
-                    }
-                }
+        if let Some(ext) = p.extension().and_then(|e| e.to_str())
+            && (ext == "md" || ext == "mdx")
+        {
+            let rel = p
+                .strip_prefix(repo_root)
+                .unwrap_or(p)
+                .to_string_lossy()
+                .replace('\\', "/");
+            if !rel.starts_with(&pages_rel)
+                && !rel.starts_with("docs/src/archive/")
+                && let Ok(c) = vox_bounded_fs::read_utf8_path_capped(p)
+            {
+                doc_files.push((rel, c));
             }
         }
     }
@@ -2111,17 +2112,16 @@ pub fn openwiki_build(
 
         for stem in managed_stems {
             let stem_dir = wiki_dir.join(stem);
-            if stem_dir.is_dir() {
-                if let Ok(entries) = fs::read_dir(&stem_dir) {
-                    for entry in entries.flatten() {
-                        let path = entry.path();
-                        if path.is_file() && path.extension().and_then(|e| e.to_str()) == Some("md")
-                        {
-                            let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-                            let candidate_rel = format!("{stem}/{file_name}");
-                            if !valid_rel_paths.contains(candidate_rel.as_str()) {
-                                let _ = fs::remove_file(&path);
-                            }
+            if stem_dir.is_dir()
+                && let Ok(entries) = fs::read_dir(&stem_dir)
+            {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    if path.is_file() && path.extension().and_then(|e| e.to_str()) == Some("md") {
+                        let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                        let candidate_rel = format!("{stem}/{file_name}");
+                        if !valid_rel_paths.contains(candidate_rel.as_str()) {
+                            let _ = fs::remove_file(&path);
                         }
                     }
                 }

@@ -22,10 +22,10 @@
   },
   "scripts": {
     "build": "pnpm build:web",
-    "build:vox": "cargo run --release -q -p vox-cli --manifest-path ../../Cargo.toml -- build src/main.vox -o dist",
+    "build:vox": "cargo run --locked -q -p vox-cli --manifest-path ../../Cargo.toml -- build src/main.vox -o dist",
     "build:fixup": "node scripts/postbuild-fixup.mjs",
     "build:web": "pnpm build:vox && pnpm build:fixup && vite build",
-    "mobile:gen": "cargo run --release -q -p vox-cli --manifest-path ../../Cargo.toml -- build src/main.vox --target=mobile -o mobile --app-name \"Vox Mental Tracker\" --app-id com.vox.mentaltracker",
+    "mobile:gen": "cargo run --locked -q -p vox-cli --manifest-path ../../Cargo.toml -- build src/main.vox --target=mobile -o mobile --app-name \"Vox Mental Tracker\" --app-id com.vox.mentaltracker",
     "mobile:start": "cd mobile && npx expo start",
     "mobile:export": "cd mobile && npx expo export --platform android",
     "dev": "pnpm build:vox && pnpm build:fixup && vite",

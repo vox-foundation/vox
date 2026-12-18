@@ -63,10 +63,10 @@ fn sync_mesh_trust_add(node_id: &str, pubkey_hex: &str, label: Option<&str>) {
         let _ = std::fs::create_dir_all(parent);
     }
     let tmp = path.with_extension("tmp");
-    if let Ok(json) = serde_json::to_string_pretty(&rows) {
-        if std::fs::write(&tmp, json.as_bytes()).is_ok() {
-            let _ = std::fs::rename(&tmp, &path);
-        }
+    if let Ok(json) = serde_json::to_string_pretty(&rows)
+        && std::fs::write(&tmp, json.as_bytes()).is_ok()
+    {
+        let _ = std::fs::rename(&tmp, &path);
     }
 }
 
@@ -83,10 +83,10 @@ fn sync_mesh_trust_remove(node_id: &str) {
 
     if rows.len() != initial_len {
         let tmp = path.with_extension("tmp");
-        if let Ok(json) = serde_json::to_string_pretty(&rows) {
-            if std::fs::write(&tmp, json.as_bytes()).is_ok() {
-                let _ = std::fs::rename(&tmp, &path);
-            }
+        if let Ok(json) = serde_json::to_string_pretty(&rows)
+            && std::fs::write(&tmp, json.as_bytes()).is_ok()
+        {
+            let _ = std::fs::rename(&tmp, &path);
         }
     }
 }

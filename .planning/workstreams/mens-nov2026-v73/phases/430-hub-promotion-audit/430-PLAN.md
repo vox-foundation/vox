@@ -59,7 +59,7 @@ Audit and finalize post-gate ladder promotion across `crates/vox-populi/src/mens
      ```
   2. Run rendered card lints against `mens/runs/hub_cards/`:
      ```sh
-     VOX_HUB_CARDS_DIR=/Users/brbrainerd/dev/vox/mens/runs/hub_cards cargo test -p vox-populi --features mens-train,mens-hf-hub,mens-cloud --lib lints_hold_on_rendered_cards_dir -- --ignored
+     VOX_HUB_CARDS_DIR=mens/runs/hub_cards cargo test -p vox-populi --features mens-train,mens-hf-hub,mens-cloud --lib lints_hold_on_rendered_cards_dir -- --ignored
      ```
 - **Expected Output:** `vox-ml-cli mens hub sync` exits `0`; `lints_hold_on_rendered_cards_dir` passes (`1 passed; 0 failed`).
 
@@ -70,7 +70,7 @@ Audit and finalize post-gate ladder promotion across `crates/vox-populi/src/mens
   3. Full doc pipeline lint: `cargo run -p vox-doc-pipeline -- --lint-only`.
   4. Hardcoded host/cache path scan across `mens/runs/hub_cards/` and `docs/src/architecture/measurements/`:
      ```sh
-     rg -n "/Users/|/home/|C:\\\\" mens/runs/hub_cards/vox-mens-index mens/runs/hub_cards/vox-mens-playground mens/runs/hub_cards/vox-mens-qwen3-0.6b mens/runs/hub_cards/vox-mens-qwen3.5-2b mens/runs/hub_cards/vox-mens-qwen3.5-4b mens/runs/hub_cards/vox-mens-qwen3.5-9b mens/runs/hub_cards/vox-mens-qwen3.8-27b docs/src/architecture/measurements/
+     rg -n "$HOME/home/|C:\\\\" mens/runs/hub_cards/vox-mens-index mens/runs/hub_cards/vox-mens-playground mens/runs/hub_cards/vox-mens-qwen3-0.6b mens/runs/hub_cards/vox-mens-qwen3.5-2b mens/runs/hub_cards/vox-mens-qwen3.5-4b mens/runs/hub_cards/vox-mens-qwen3.5-9b mens/runs/hub_cards/vox-mens-qwen3.8-27b docs/src/architecture/measurements/
      ```
 - **Expected Output:** All checks exit `0`; `rg` hardcoded-path scan exits `1` (`0` matches).
 
@@ -85,5 +85,5 @@ Audit and finalize post-gate ladder promotion across `crates/vox-populi/src/mens
 
 ## Abort & Rollback Triggers
 - **`lints_hold_on_rendered_cards_dir` Failure:** Do not push to Hub; fix source template/config (`mens/config/hub-cards.yaml` or `crates/vox-populi/templates/hub/`) and re-render via `hub sync`.
-- **Hardcoded Path Leak (`/Users/...`):** Fix `sanitize_json_paths` or doc source; never ship host-specific paths into `hub_cards/` or `docs/`.
+- **Hardcoded Path Leak (`$HOME`):** Fix `sanitize_json_paths` or doc source; never ship host-specific paths into `hub_cards/` or `docs/`.
 - **`vox-arch-check` or `vox-doc-pipeline` Failure:** Resolve layer/frontmatter violation before closing `v7.3-MILESTONE-AUDIT.md`.

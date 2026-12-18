@@ -10,7 +10,7 @@
 [mens] Epoch 1/2 complete — mean train loss=0.1016 val_loss=0.0618 (122 steps, 17 val steps)
 [mens] Epoch 2/2 complete — mean train loss=0.0886 val_loss=0.0603 (122 steps, 17 val steps)
 [mens] Finalizing QLoRA adapter manifest v3 (rank=16, raw_alpha=16, effective_alpha=16, use_rslora=false)
-[mens] Training complete — micro_steps=244 optimizer_steps=62 no_supervised_skip_rate=0.00% — adapter: /Users/brbrainerd/dev/vox/mens/runs/v103-rust-4b-v1/candle_qlora_adapter.safetensors
+[mens] Training complete — micro_steps=244 optimizer_steps=62 no_supervised_skip_rate=0.00% — adapter: mens/runs/v103-rust-4b-v1/candle_qlora_adapter.safetensors
 ⚠️ HF auto-publish is off (`VOX_MENS_HF_SYNC=0` or `--no-hf-sync`)
 ```
 

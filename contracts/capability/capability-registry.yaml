@@ -2015,6 +2015,60 @@ curated:
   - auth
   - login
   parameters: null
+- id: cli.auth.logout
+  title: Auth Logout
+  description_human: null
+  description_model: CLI operation `vox auth logout`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - auth
+  - logout
+  parameters: null
+- id: cli.auth.status
+  title: Auth Status
+  description_human: null
+  description_model: CLI operation `vox auth status`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - auth
+  - status
+  parameters: null
+- id: cli.auth.switch
+  title: Auth Switch
+  description_human: null
+  description_model: CLI operation `vox auth switch`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - auth
+  - switch
+  parameters: null
 - id: cli.auth.trust
   title: Auth Trust
   description_human: null
@@ -3906,6 +3960,24 @@ curated:
   - ci
   - gui-surface-registry
   parameters: null
+- id: cli.ci.gui-tour-parity
+  title: Ci Gui-tour-parity
+  description_human: null
+  description_model: CLI operation `vox ci gui-tour-parity`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - ci
+  - gui-tour-parity
+  parameters: null
 - id: cli.ci.gui-version-sync
   title: Ci Gui-version-sync
   description_human: null
@@ -4903,6 +4975,24 @@ curated:
   cli_path:
   - ci
   - release-draft-guard
+  parameters: null
+- id: cli.ci.release-manifest
+  title: Ci Release-manifest
+  description_human: null
+  description_model: CLI operation `vox ci release-manifest`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - ci
+  - release-manifest
   parameters: null
 - id: cli.ci.repo-guards
   title: Ci Repo-guards
@@ -7838,7 +7928,7 @@ curated:
 - id: cli.diagram
   title: Diagram
   description_human: null
-  description_model: Check, format, render, export and import VoxDiagram diagrams from a file or stdin
+  description_model: CLI operation `vox diagram`
   intent_tags: []
   side_effect_class: writes_files
   scope_kind: null
@@ -7855,7 +7945,7 @@ curated:
 - id: cli.diagram.check
   title: Diagram Check
   description_human: null
-  description_model: Check a diagram file or stdin and print each diagnostic as file:line:col with its code (exit 1 on any error)
+  description_model: CLI operation `vox diagram check`
   intent_tags: []
   side_effect_class: read_only
   scope_kind: null
@@ -7873,7 +7963,7 @@ curated:
 - id: cli.diagram.export
   title: Diagram Export
   description_human: null
-  description_model: Export a diagram as Mermaid to stdout or -o FILE
+  description_model: CLI operation `vox diagram export`
   intent_tags: []
   side_effect_class: writes_files
   scope_kind: null
@@ -7891,7 +7981,7 @@ curated:
 - id: cli.diagram.fmt
   title: Diagram Fmt
   description_human: null
-  description_model: Print the canonical form of a diagram, or verify (--check) or rewrite (--write) the file
+  description_model: CLI operation `vox diagram fmt`
   intent_tags: []
   side_effect_class: writes_files
   scope_kind: null
@@ -7909,7 +7999,7 @@ curated:
 - id: cli.diagram.import
   title: Diagram Import
   description_human: null
-  description_model: Convert a Mermaid block to canonical VoxDiagram and list unsupported lines (exit 1)
+  description_model: CLI operation `vox diagram import`
   intent_tags: []
   side_effect_class: writes_files
   scope_kind: null
@@ -7927,7 +8017,7 @@ curated:
 - id: cli.diagram.render
   title: Diagram Render
   description_human: null
-  description_model: Render a diagram as deterministic SVG to stdout or -o FILE
+  description_model: CLI operation `vox diagram render`
   intent_tags: []
   side_effect_class: writes_files
   scope_kind: null
@@ -13391,7 +13481,7 @@ curated:
 - id: cli.import-types
   title: Import Types
   description_human: null
-  description_model: Extract TypeScript or Svelte component prop signatures into strict Vox extern declarations
+  description_model: CLI operation `vox import-types`
   intent_tags:
   - interop
   - ui
@@ -13410,7 +13500,7 @@ curated:
 - id: cli.import-ui
   title: Import UI
   description_human: null
-  description_model: Lift TSX, Svelte 5, or HTML templates into canonical VUV v2 Vox components
+  description_model: CLI operation `vox import-ui`
   intent_tags:
   - interop
   - ui
@@ -13800,6 +13890,44 @@ curated:
   cli_path:
   - mens
   parameters: null
+- id: cli.mens.attempt.record
+  title: Mens Attempt Record
+  description_human: null
+  description_model: CLI operation `vox mens attempt record`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - mens
+  - attempt
+  - record
+  parameters: null
+- id: cli.mens.attempt.status
+  title: Mens Attempt Status
+  description_human: null
+  description_model: CLI operation `vox mens attempt status`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - mens
+  - attempt
+  - status
+  parameters: null
 - id: cli.mens.bench-completion
   title: Mens Bench-completion
   description_human: null
@@ -13926,6 +14054,24 @@ curated:
   - mens
   - fix
   parameters: null
+- id: cli.mens.gate-status
+  title: Mens Gate-status
+  description_human: null
+  description_model: CLI operation `vox mens gate-status`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - mens
+  - gate-status
+  parameters: null
 - id: cli.mens.generate
   title: Mens Generate
   description_human: null
@@ -14015,6 +14161,42 @@ curated:
   cli_path:
   - mens
   - plan
+  parameters: null
+- id: cli.mens.predict-bench
+  title: Mens Predict-bench
+  description_human: null
+  description_model: CLI operation `vox mens predict-bench`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - mens
+  - predict-bench
+  parameters: null
+- id: cli.mens.predict-eval
+  title: Mens Predict-eval
+  description_human: null
+  description_model: CLI operation `vox mens predict-eval`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - mens
+  - predict-eval
   parameters: null
 - id: cli.mens.probe
   title: Mens Probe
@@ -14563,8 +14745,8 @@ curated:
   parameters: null
 - id: cli.model.local.down
   title: Model Local Down
-  description_human: Stop the supervised local MENS / Ollama inference runtime (`vox model local down`).
-  description_model: null
+  description_human: null
+  description_model: CLI operation `vox model local down`
   intent_tags: []
   side_effect_class: spawns_process
   scope_kind: null
@@ -14582,8 +14764,8 @@ curated:
   parameters: null
 - id: cli.model.local.pull
   title: Model Local Pull
-  description_human: Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`).
-  description_model: null
+  description_human: null
+  description_model: CLI operation `vox model local pull`
   intent_tags: []
   side_effect_class: network
   scope_kind: null
@@ -14601,8 +14783,8 @@ curated:
   parameters: null
 - id: cli.model.local.status
   title: Model Local Status
-  description_human: Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`).
-  description_model: null
+  description_human: null
+  description_model: CLI operation `vox model local status`
   intent_tags: []
   side_effect_class: read_only
   scope_kind: null
@@ -14620,8 +14802,8 @@ curated:
   parameters: null
 - id: cli.model.local.swap
   title: Model Local Swap
-  description_human: Drain active turns, unload current model, and swap to target model (`vox model local swap`).
-  description_model: null
+  description_human: null
+  description_model: CLI operation `vox model local swap`
   intent_tags: []
   side_effect_class: spawns_process
   scope_kind: null
@@ -14639,8 +14821,8 @@ curated:
   parameters: null
 - id: cli.model.local.up
   title: Model Local Up
-  description_human: Start or ensure the supervised local MENS inference runtime (`vox model local up`).
-  description_model: null
+  description_human: null
+  description_model: CLI operation `vox model local up`
   intent_tags: []
   side_effect_class: spawns_process
   scope_kind: null
@@ -15311,18 +15493,18 @@ curated:
   - plan
   parameters: null
 - id: cli.plan.complete-milestone
-  title: GSD Complete Milestone
-  description_human: Archive and complete a verified GSD milestone cleanly across `.planning/` and VoxDb.
-  description_model: null
+  title: Plan Complete-milestone
+  description_human: null
+  description_model: CLI operation `vox plan complete-milestone`
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: null
   cli_path:
   - plan
@@ -15347,54 +15529,54 @@ curated:
   - create
   parameters: null
 - id: cli.plan.discuss-phase
-  title: GSD Discuss Phase
-  description_human: Record GSD phase design decisions and implementation context (`CONTEXT.md`).
-  description_model: null
+  title: Plan Discuss-phase
+  description_human: null
+  description_model: CLI operation `vox plan discuss-phase`
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: null
   cli_path:
   - plan
   - discuss-phase
   parameters: null
 - id: cli.plan.docs
-  title: GSD List Documents
-  description_human: List GSD documents stored under `.planning/` and indexed in VoxDb CAS.
-  description_model: null
+  title: Plan Docs
+  description_human: null
+  description_model: CLI operation `vox plan docs`
   intent_tags: []
   side_effect_class: read_only
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: null
   cli_path:
   - plan
   - docs
   parameters: null
 - id: cli.plan.execute-phase
-  title: GSD Execute Phase
-  description_human: Prepare and dispatch wave-ordered GSD phase tasks via the native orchestrator DAG scheduler.
-  description_model: null
+  title: Plan Execute-phase
+  description_human: null
+  description_model: CLI operation `vox plan execute-phase`
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: null
   cli_path:
   - plan
@@ -15419,54 +15601,54 @@ curated:
   - health
   parameters: null
 - id: cli.plan.new-milestone
-  title: GSD New Milestone
-  description_human: Initialize a new GSD milestone (`PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`) and sync VoxDb.
-  description_model: null
+  title: Plan New-milestone
+  description_human: null
+  description_model: CLI operation `vox plan new-milestone`
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: null
   cli_path:
   - plan
   - new-milestone
   parameters: null
 - id: cli.plan.plan-phase
-  title: GSD Plan Phase
-  description_human: Generate or load wave-ordered `PLAN.md` and translate into validated orchestrator `PlanNode` DAG tasks.
-  description_model: null
+  title: Plan Plan-phase
+  description_human: null
+  description_model: CLI operation `vox plan plan-phase`
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: null
   cli_path:
   - plan
   - plan-phase
   parameters: null
 - id: cli.plan.progress
-  title: GSD Progress
-  description_human: Compute GSD milestone progress, phase states, requirements completion, and recommended next skill.
-  description_model: null
+  title: Plan Progress
+  description_human: null
+  description_model: CLI operation `vox plan progress`
   intent_tags: []
   side_effect_class: read_only
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: null
   cli_path:
   - plan
@@ -15509,18 +15691,18 @@ curated:
   - status
   parameters: null
 - id: cli.plan.verify-work
-  title: GSD Verify Work
-  description_human: Record verification evidence (`VERIFICATION.md`) and update phase completion in VoxDb.
-  description_model: null
+  title: Plan Verify-work
+  description_human: null
+  description_model: CLI operation `vox plan verify-work`
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: null
   cli_path:
   - plan
@@ -19136,6 +19318,100 @@ curated:
   cli_path:
   - telemetry
   parameters: null
+- id: cli.telemetry.account
+  title: Telemetry Account
+  description_human: null
+  description_model: CLI operation `vox telemetry account`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - telemetry
+  - account
+  parameters: null
+- id: cli.telemetry.account.opt-in
+  title: Telemetry Account Opt-in
+  description_human: null
+  description_model: CLI operation `vox telemetry account opt-in`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - telemetry
+  - account
+  - opt-in
+  parameters: null
+- id: cli.telemetry.account.opt-out
+  title: Telemetry Account Opt-out
+  description_human: null
+  description_model: CLI operation `vox telemetry account opt-out`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - telemetry
+  - account
+  - opt-out
+  parameters: null
+- id: cli.telemetry.account.rotate-id
+  title: Telemetry Account Rotate-id
+  description_human: null
+  description_model: CLI operation `vox telemetry account rotate-id`
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - telemetry
+  - account
+  - rotate-id
+  parameters: null
+- id: cli.telemetry.account.status
+  title: Telemetry Account Status
+  description_human: null
+  description_model: CLI operation `vox telemetry account status`
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: null
+  cli_path:
+  - telemetry
+  - account
+  - status
+  parameters: null
 - id: cli.telemetry.consent
   title: Telemetry Consent
   description_human: null
@@ -22226,114 +22502,114 @@ curated:
   cli_path: null
   parameters: null
 - id: mcp.vox_gsd_complete_milestone
-  title: GSD Complete Milestone
+  title: Gsd Complete Milestone
   description_human: null
   description_model: Archive and complete a verified GSD milestone cleanly across `.planning/` and VoxDb.
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: vox_gsd_complete_milestone
   cli_path: null
   parameters: null
 - id: mcp.vox_gsd_discuss_phase
-  title: GSD Discuss Phase
+  title: Gsd Discuss Phase
   description_human: null
   description_model: Record GSD phase design decisions and implementation context (`CONTEXT.md`).
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: vox_gsd_discuss_phase
   cli_path: null
   parameters: null
 - id: mcp.vox_gsd_execute_phase
-  title: GSD Execute Phase
+  title: Gsd Execute Phase
   description_human: null
   description_model: Prepare and dispatch wave-ordered GSD phase tasks via the native orchestrator DAG scheduler.
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: vox_gsd_execute_phase
   cli_path: null
   parameters: null
 - id: mcp.vox_gsd_get_document
-  title: GSD Get Document
+  title: Gsd Get Document
   description_human: null
   description_model: Fetch a stored GSD document and its CAS-backed UTF-8 content from VoxDb or `.planning/`.
   intent_tags: []
   side_effect_class: read_only
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: vox_gsd_get_document
   cli_path: null
   parameters: null
 - id: mcp.vox_gsd_list_documents
-  title: GSD List Documents
+  title: Gsd List Documents
   description_human: null
   description_model: List GSD documents stored under `.planning/` and indexed in VoxDb CAS.
   intent_tags: []
   side_effect_class: read_only
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: vox_gsd_list_documents
   cli_path: null
   parameters: null
 - id: mcp.vox_gsd_new_milestone
-  title: GSD New Milestone
+  title: Gsd New Milestone
   description_human: null
   description_model: Initialize a new GSD milestone (`PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`) and sync VoxDb.
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: vox_gsd_new_milestone
   cli_path: null
   parameters: null
 - id: mcp.vox_gsd_plan_phase
-  title: GSD Plan Phase
+  title: Gsd Plan Phase
   description_human: null
   description_model: Generate or load wave-ordered `PLAN.md` and translate into validated orchestrator `PlanNode` DAG tasks.
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: vox_gsd_plan_phase
   cli_path: null
   parameters: null
@@ -22370,34 +22646,34 @@ curated:
   cli_path: null
   parameters: null
 - id: mcp.vox_gsd_store_document
-  title: GSD Store Document
+  title: Gsd Store Document
   description_human: null
   description_model: Write a `.planning/` GSD markdown/JSON document and persist its Arca CAS hash in VoxDb.
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: vox_gsd_store_document
   cli_path: null
   parameters: null
 - id: mcp.vox_gsd_verify_work
-  title: GSD Verify Work
+  title: Gsd Verify Work
   description_human: null
   description_model: Record verification evidence (`VERIFICATION.md`) and update phase completion in VoxDb.
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
   requires_git: null
-  preferred_for_models: true
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   mcp_tool: vox_gsd_verify_work
   cli_path: null
   parameters: null
@@ -23100,7 +23376,7 @@ curated:
   cli_path: null
   parameters: null
 - id: mcp.vox_local_model_down
-  title: Model Local Down
+  title: Local Model Down
   description_human: null
   description_model: Stop the supervised local MENS / Ollama inference runtime (`vox model local down`).
   intent_tags: []
@@ -23116,7 +23392,7 @@ curated:
   cli_path: null
   parameters: null
 - id: mcp.vox_local_model_pull
-  title: Model Local Pull
+  title: Local Model Pull
   description_human: null
   description_model: Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`).
   intent_tags: []
@@ -23132,7 +23408,7 @@ curated:
   cli_path: null
   parameters: null
 - id: mcp.vox_local_model_status
-  title: Model Local Status
+  title: Local Model Status
   description_human: null
   description_model: Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`).
   intent_tags: []
@@ -23148,7 +23424,7 @@ curated:
   cli_path: null
   parameters: null
 - id: mcp.vox_local_model_swap
-  title: Model Local Swap
+  title: Local Model Swap
   description_human: null
   description_model: Drain active turns, unload current model, and swap to target model (`vox model local swap`).
   intent_tags: []
@@ -23164,7 +23440,7 @@ curated:
   cli_path: null
   parameters: null
 - id: mcp.vox_local_model_up
-  title: Model Local Up
+  title: Local Model Up
   description_human: null
   description_model: Start or ensure the supervised local MENS inference runtime (`vox model local up`).
   intent_tags: []
@@ -24114,6 +24390,54 @@ curated:
   human_takeover_friendly: null
   mens_planner_visible: null
   mcp_tool: vox_pr_review_guide
+  cli_path: null
+  parameters: null
+- id: mcp.vox_predict_complete
+  title: Predict Complete
+  description_human: null
+  description_model: Return one local-first prediction of a given kind (next prompt, live ghost text or reply chips) for a chat session. Its arguments and results are never stored, and it never sends text to a cloud model unless the user turned prediction cloud fallback on.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_predict_complete
+  cli_path: null
+  parameters: null
+- id: mcp.vox_predict_feedback
+  title: Predict Feedback
+  description_human: null
+  description_model: Record that the user accepted or dismissed a shown prediction of a given kind as a count-only telemetry row. It takes only the kind and the outcome, stores no text, and its arguments and results are never stored by any capture path.
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_predict_feedback
+  cli_path: null
+  parameters: null
+- id: mcp.vox_predict_status
+  title: Predict Status
+  description_human: null
+  description_model: Report the local prediction engine's tier, the measurement behind it, the endpoint source, the recorded sharing verdict and, for each kind, whether it is enabled and why not. With run_benchmark it starts the one background latency benchmark and returns at once. It returns no prediction text and no endpoint address, and its arguments and results are never stored.
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  requires_git: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  mcp_tool: vox_predict_status
   cli_path: null
   parameters: null
 - id: mcp.vox_preference_get
@@ -26257,13 +26581,13 @@ curated:
   cli_path: null
   parameters: null
 - id: mcp.vox_validate_diagram
-  title: VoxDiagram Validation
+  title: Validate Diagram
   description_human: null
   description_model: Validate a VoxDiagram (graph or sequence) and return every diagnostic with machine-applicable fixes, the canonical source and stats; optionally convert a Mermaid block or emit SVG or Mermaid. Deterministic, no model calls, writes nothing.
   intent_tags: []
   side_effect_class: none
-  scope_kind: session
-  reversible: false
+  scope_kind: null
+  reversible: null
   requires_repo: null
   requires_git: null
   preferred_for_models: null

@@ -5,6 +5,7 @@
 //! before the row reaches `research_metrics`. Mirrored by
 //! `contracts/telemetry/research-trial.v1.schema.json`.
 
+use crate::json_entries::ObjectEntries;
 use crate::types::TelemetryError;
 
 /// Metric-type prefix that opts a row into allowlist enforcement.
@@ -112,32 +113,6 @@ fn structural_string(key: &str, s: &str) -> bool {
                 || matches!(c, '_' | '.' | '-' | ':' | '+')
                 || (model_id && matches!(c, '/' | '@'))
         })
-}
-
-/// Top-level object entries in source order; unlike `serde_json::Map`, duplicates survive.
-struct ObjectEntries(Vec<(String, serde_json::Value)>);
-
-impl<'de> serde::Deserialize<'de> for ObjectEntries {
-    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct V;
-        impl<'de> serde::de::Visitor<'de> for V {
-            type Value = ObjectEntries;
-            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-                f.write_str("a JSON object")
-            }
-            fn visit_map<A: serde::de::MapAccess<'de>>(
-                self,
-                mut map: A,
-            ) -> Result<ObjectEntries, A::Error> {
-                let mut entries = Vec::new();
-                while let Some(entry) = map.next_entry()? {
-                    entries.push(entry);
-                }
-                Ok(ObjectEntries(entries))
-            }
-        }
-        d.deserialize_map(V)
-    }
 }
 
 fn reject(msg: String) -> Result<(), TelemetryError> {

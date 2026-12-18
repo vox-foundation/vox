@@ -51,7 +51,7 @@ Hardened docs guard inputs, eliminated silently dead branches, enforced mandator
 1. **Root Guide Missing (Task 1):**
    - Temporarily moved `GEMINI.md` to `GEMINI.md.343bak`.
    - Ran `cargo test -p vox-cli-ci retired_symbol_check::tests::real_tree`.
-   - Verified fatal failure with message: `missing mandatory guide: /Users/brbrainerd/dev/vox/GEMINI.md`.
+   - Verified fatal failure with message: `missing mandatory guide: GEMINI.md`.
    - Restored `GEMINI.md` and confirmed byte-identical restoration.
 
 2. **Allowlist Expiry (Task 3):**

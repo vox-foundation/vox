@@ -3,7 +3,7 @@
 **Mapped:** 2026-11-05
 **Files analyzed:** 16 (new + modified)
 **Analogs found:** 15 / 16
-All analog paths are under `/Users/brbrainerd/dev/vox-mens-compare/crates/` and are git-tracked (checked with `git ls-files`). Line numbers come from 338-RESEARCH.md, which read them this session. Re-read each file at execution time (D-15, phase 335 is editing several of them).
+All analog paths are under `$HOME/dev/vox-mens-compare/crates/` and are git-tracked (checked with `git ls-files`). Line numbers come from 338-RESEARCH.md, which read them this session. Re-read each file at execution time (D-15, phase 335 is editing several of them).
 
 ## File Classification
 

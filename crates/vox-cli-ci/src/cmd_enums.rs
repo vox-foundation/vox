@@ -891,6 +891,37 @@ pub enum CiCmd {
         #[arg(long, value_enum, default_value = "vox")]
         package: ReleasePackage,
     },
+    /// Build and validate `release-manifest.v1.json` from an artifacts directory and `checksums.txt`.
+    #[command(name = "release-manifest")]
+    ReleaseManifest {
+        /// Directory containing packaged release artifacts.
+        #[arg(long, default_value = "release-artifacts")]
+        artifacts_dir: PathBuf,
+        /// Path to `checksums.txt` (defaults to `<artifacts-dir>/checksums.txt`).
+        #[arg(long)]
+        checksums: Option<PathBuf>,
+        /// Output path for `release-manifest.v1.json` (defaults to `<artifacts-dir>/release-manifest.v1.json`).
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Release tag (e.g. `v0.7.0`, `v0.7.0-rc.5`, `nightly-20261216`).
+        #[arg(long)]
+        tag: String,
+        /// Git commit SHA (defaults to `git rev-parse HEAD`).
+        #[arg(long)]
+        commit: Option<String>,
+        /// Workspace version (defaults to Cargo.toml `[workspace.package] version`).
+        #[arg(long)]
+        workspace_version: Option<String>,
+        /// Release channel (`stable`, `rc`, or `nightly`; inferred from `--tag` if omitted).
+        #[arg(long)]
+        channel: Option<String>,
+        /// Validate an existing `--out` manifest without rewriting it.
+        #[arg(long)]
+        validate_only: bool,
+        /// Skip requiring all 20 core archives (useful for partial/local artifact directories).
+        #[arg(long)]
+        allow_partial: bool,
+    },
     /// Audit workspace artifacts for cleanup.
     #[command(name = "artifact-audit")]
     ArtifactAudit {

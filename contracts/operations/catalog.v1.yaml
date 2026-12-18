@@ -3697,6 +3697,87 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
+- id: auth.logout
+  title: Auth Logout
+  description: CLI operation `vox auth logout`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - auth
+    - logout
+    status: active
+    latin_ns: ars
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: auth.status
+  title: Auth Status
+  description: CLI operation `vox auth status`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - auth
+    - status
+    status: active
+    latin_ns: ars
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: auth.switch
+  title: Auth Switch
+  description: CLI operation `vox auth switch`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - auth
+    - switch
+    status: active
+    latin_ns: ars
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: auth.trust
   title: Auth Trust
   description: CLI operation `vox auth trust`
@@ -3832,6 +3913,27 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
+- id: battery.status
+  title: Battery Status
+  description: 'Report the in-process battery ledger: remaining and spent budget units, USD spend, and 4-hour/monthly quota windows.'
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_battery_status
+    http_read_role_eligible: false
+    exposure: public
+    requires: []
+  cli: null
 - id: behavior.record
   title: Behavior Record
   description: Record a user behavior event and receive pattern suggestions.
@@ -4900,6 +5002,27 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
+- id: call.mcp.lazy
+  title: Call Mcp Lazy
+  description: Resolve a lazily discovered external MCP tool call (tier 3) to its client tool name and normalized arguments without executing it.
+  description_human: null
+  product_lane: interop
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_call_mcp_lazy
+    http_read_role_eligible: false
+    exposure: public
+    requires: []
+  cli: null
 - id: cancel.task
   title: Cancel Task
   description: Cancels an active or queued task.
@@ -5193,6 +5316,50 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
+- id: chat.compact.up.to
+  title: Chat Compact Up To
+  description: Compact a chat session transcript up to or from a message, replacing those turns with a summary and preserving thought signatures; persists the result.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_chat_compact_up_to
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
+  cli: null
+- id: chat.edit.message.in.place
+  title: Chat Edit Message In Place
+  description: Edit one chat transcript message in place without rewinding later turns; persists the edited transcript.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_chat_edit_message_in_place
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
+  cli: null
 - id: chat.history
   title: Chat History
   description: Retrieve the full chat history for the current session.
@@ -5237,6 +5404,50 @@ operations:
     requires:
     - llm_facade
     - db
+  cli: null
+- id: chat.queue.steer
+  title: Chat Queue Steer
+  description: Enqueue a prompt on a thread's run queue and optionally promote it to a mid-turn steer injected into the active agent turn.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_chat_queue_steer
+    http_read_role_eligible: false
+    exposure: operator
+    requires: []
+  cli: null
+- id: chat.regenerate
+  title: Chat Regenerate
+  description: Rewind a chat transcript to a user turn, restore the matching Git checkpoint (resets the working tree and removes untracked files), and optionally re-run the prompt.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: destructive
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_chat_regenerate
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
+    - llm_facade
   cli: null
 - id: chat.session.append
   title: Chat Session Append
@@ -5325,6 +5536,48 @@ operations:
     exposure: operator
     requires:
     - db
+  cli: null
+- id: chat.stream.cancel
+  title: Chat Stream Cancel
+  description: Cancel the in-flight resumable turn stream for a chat session.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_chat_stream_cancel
+    http_read_role_eligible: false
+    exposure: operator
+    requires: []
+  cli: null
+- id: chat.stream.resume
+  title: Chat Stream Resume
+  description: Return accumulated resumable turn-stream text and sequenced chunks after a char offset or sequence number for a chat session.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_chat_stream_resume
+    http_read_role_eligible: false
+    exposure: public
+    requires: []
   cli: null
 - id: check
   title: Check
@@ -5420,6 +5673,69 @@ operations:
     exposure: operator
     requires:
     - compiler
+  cli: null
+- id: checkpoint.capture
+  title: Checkpoint Capture
+  description: Capture a Git plumbing checkpoint (or labelled restore point) for a thread turn under refs/vox/checkpoints.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_checkpoint_capture
+    http_read_role_eligible: false
+    exposure: operator
+    requires: []
+  cli: null
+- id: checkpoint.list
+  title: Checkpoint List
+  description: List the Git plumbing checkpoints recorded for a thread.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_checkpoint_list
+    http_read_role_eligible: false
+    exposure: public
+    requires: []
+  cli: null
+- id: checkpoint.restore
+  title: Checkpoint Restore
+  description: Restore the working tree and index to a thread's Git checkpoint, remove untracked files, and delete later checkpoint refs.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: destructive
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_checkpoint_restore
+    http_read_role_eligible: false
+    exposure: operator
+    requires: []
   cli: null
 - id: ci
   title: Ci
@@ -5933,6 +6249,33 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: false
+- id: ci.check-changed
+  title: Ci Check-changed
+  description: CLI operation `vox ci check-changed`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - check-changed
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: ci.check-codex-ssot
   title: Ci Check-codex-ssot
   description: CLI operation `vox ci check-codex-ssot`
@@ -6041,6 +6384,33 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: false
+- id: ci.ci-changes
+  title: Ci Ci-changes
+  description: CLI operation `vox ci ci-changes`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - ci-changes
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: ci.cli-synonyms
   title: Ci Cli-synonyms
   description: CLI operation `vox ci cli-synonyms`
@@ -6152,7 +6522,7 @@ operations:
 - id: ci.compile-matrix
   title: Ci Compile-matrix
   description: CLI operation `vox ci compile-matrix`
-  description_human: "CLI operation `vox ci compile-matrix` — smoke `vox compile --help` via cargo (matches compile-matrix workflow)"
+  description_human: CLI operation `vox ci compile-matrix` — smoke `vox compile --help` via cargo (matches compile-matrix workflow)
   product_lane: platform
   intent_tags: []
   side_effect_class: spawns_process
@@ -6748,7 +7118,7 @@ operations:
 - id: ci.db-schema-coverage
   title: Ci Db-schema-coverage
   description: CLI operation `vox ci db-schema-coverage`
-  description_human: "Verify every CREATE TABLE in the workspace is owned by a crate in tiers.a_relational.owners."
+  description_human: Verify every CREATE TABLE in the workspace is owned by a crate in tiers.a_relational.owners.
   product_lane: platform
   intent_tags: []
   side_effect_class: read_only
@@ -7127,6 +7497,33 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
+- id: ci.dom-test-env-ban
+  title: Ci Dom-test-env-ban
+  description: CLI operation `vox ci dom-test-env-ban`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - dom-test-env-ban
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: ci.eval-matrix
   title: Ci Eval-matrix
   description: CLI operation `vox ci eval-matrix`
@@ -7210,6 +7607,33 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: false
+- id: ci.evidence-asset-ban
+  title: Ci Evidence-asset-ban
+  description: CLI operation `vox ci evidence-asset-ban`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - evidence-asset-ban
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: ci.exec-policy-contract
   title: Ci Exec-policy-contract
   description: CLI operation `vox ci exec-policy-contract`
@@ -7642,6 +8066,33 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
+- id: ci.gui-tour-parity
+  title: Ci Gui-tour-parity
+  description: CLI operation `vox ci gui-tour-parity`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - gui-tour-parity
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: ci.gui-version-sync
   title: Ci Gui-version-sync
   description: CLI operation `vox ci gui-version-sync`
@@ -7743,6 +8194,33 @@ operations:
     path:
     - ci
     - harness-trust-guard
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: ci.hit-every-surface
+  title: Ci Hit-every-surface
+  description: CLI operation `vox ci hit-every-surface`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - hit-every-surface
     status: active
     latin_ns: ci
     handler_rust: null
@@ -7905,6 +8383,33 @@ operations:
     path:
     - ci
     - kill-stuck-tests
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: ci.knip-gui
+  title: Ci Knip-gui
+  description: CLI operation `vox ci knip-gui`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: spawns_process
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - knip-gui
     status: active
     latin_ns: ci
     handler_rust: null
@@ -8517,7 +9022,7 @@ operations:
 - id: ci.pipeline-parity
   title: Ci Pipeline-parity
   description: CLI operation `vox ci pipeline-parity`
-  description_human: "CLI operation `vox ci pipeline-parity` — umbrella gate for script→emission SSOT (grammar parity, canonical ladder, feature matrix, k-budget)"
+  description_human: CLI operation `vox ci pipeline-parity` — umbrella gate for script→emission SSOT (grammar parity, canonical ladder, feature matrix, k-budget)
   product_lane: platform
   intent_tags: []
   side_effect_class: read_only
@@ -8865,6 +9370,33 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: false
+- id: ci.preview-trust-audit
+  title: Ci Preview-trust-audit
+  description: CLI operation `vox ci preview-trust-audit`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - preview-trust-audit
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: ci.profile-parity
   title: Ci Profile-parity
   description: CLI operation `vox ci profile-parity`
@@ -8919,6 +9451,33 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
+- id: ci.python-bridge-parity
+  title: Ci Python-bridge-parity
+  description: CLI operation `vox ci python-bridge-parity`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: spawns_process
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - python-bridge-parity
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: false
 - id: ci.query-all-guard
   title: Ci Query-all-guard
   description: CLI operation `vox ci query-all-guard`
@@ -9027,6 +9586,33 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
+- id: ci.release-manifest
+  title: Ci Release-manifest
+  description: CLI operation `vox ci release-manifest`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - release-manifest
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: ci.repo-guards
   title: Ci Repo-guards
   description: CLI operation `vox ci repo-guards`
@@ -9111,7 +9697,7 @@ operations:
 - id: ci.retirement-audit
   title: Ci Retirement-audit
   description: CLI operation `vox ci retirement-audit`
-  description_human: "CLI operation `vox ci retirement-audit` — scan `vox-deprecated-since` / `retire-by` markers vs workspace semver"
+  description_human: CLI operation `vox ci retirement-audit` — scan `vox-deprecated-since` / `retire-by` markers vs workspace semver
   product_lane: platform
   intent_tags: []
   side_effect_class: read_only
@@ -9209,33 +9795,6 @@ operations:
     path:
     - ci
     - rust-ecosystem-policy
-    status: active
-    latin_ns: null
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: true
-    reachability_required: false
-- id: ci.python-bridge-parity
-  title: Ci Python-bridge-parity
-  description: CLI operation `vox ci python-bridge-parity`
-  description_human: null
-  product_lane: platform
-  intent_tags: []
-  side_effect_class: spawns_process
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - ci
-    - python-bridge-parity
     status: active
     latin_ns: null
     handler_rust: null
@@ -9866,6 +10425,33 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
+- id: ci.suppression-review-gate
+  title: Ci Suppression-review-gate
+  description: CLI operation `vox ci suppression-review-gate`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - suppression-review-gate
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: ci.sync-ignore-files
   title: Ci Sync-ignore-files
   description: CLI operation `vox ci sync-ignore-files`
@@ -10136,6 +10722,33 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
+- id: ci.transfer-budget-report
+  title: Ci Transfer-budget-report
+  description: CLI operation `vox ci transfer-budget-report`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - transfer-budget-report
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: ci.turso-import-guard
   title: Ci Turso-import-guard
   description: CLI operation `vox ci turso-import-guard`
@@ -10163,6 +10776,33 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: false
+- id: ci.vouched-parse
+  title: Ci Vouched-parse
+  description: CLI operation `vox ci vouched-parse`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - vouched-parse
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: ci.vox-parse-check
   title: Ci Vox-parse-check
   description: CLI operation `vox ci vox-parse-check`
@@ -10210,6 +10850,33 @@ operations:
     path:
     - ci
     - watch-run
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: ci.wiki-sync
+  title: Ci Wiki-sync
+  description: CLI operation `vox ci wiki-sync`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - ci
+    - wiki-sync
     status: active
     latin_ns: ci
     handler_rust: null
@@ -10291,303 +10958,6 @@ operations:
     path:
     - ci
     - yaml-parse-check
-    status: active
-    latin_ns: ci
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
-- id: ci.check-changed
-  title: Ci Check-changed
-  description: CLI operation `vox ci check-changed`
-  description_human: null
-  product_lane: platform
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - ci
-    - check-changed
-    status: active
-    latin_ns: ci
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
-- id: ci.ci-changes
-  title: Ci Ci-changes
-  description: CLI operation `vox ci ci-changes`
-  description_human: null
-  product_lane: platform
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - ci
-    - ci-changes
-    status: active
-    latin_ns: ci
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
-- id: ci.dom-test-env-ban
-  title: Ci Dom-test-env-ban
-  description: CLI operation `vox ci dom-test-env-ban`
-  description_human: null
-  product_lane: platform
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - ci
-    - dom-test-env-ban
-    status: active
-    latin_ns: ci
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
-- id: ci.evidence-asset-ban
-  title: Ci Evidence-asset-ban
-  description: CLI operation `vox ci evidence-asset-ban`
-  description_human: null
-  product_lane: platform
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - ci
-    - evidence-asset-ban
-    status: active
-    latin_ns: ci
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
-- id: ci.hit-every-surface
-  title: Ci Hit-every-surface
-  description: CLI operation `vox ci hit-every-surface`
-  description_human: null
-  product_lane: platform
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - ci
-    - hit-every-surface
-    status: active
-    latin_ns: ci
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
-- id: ci.knip-gui
-  title: Ci Knip-gui
-  description: CLI operation `vox ci knip-gui`
-  description_human: null
-  product_lane: platform
-  intent_tags: []
-  side_effect_class: spawns_process
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - ci
-    - knip-gui
-    status: active
-    latin_ns: ci
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
-- id: ci.preview-trust-audit
-  title: Ci Preview-trust-audit
-  description: CLI operation `vox ci preview-trust-audit`
-  description_human: null
-  product_lane: platform
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - ci
-    - preview-trust-audit
-    status: active
-    latin_ns: ci
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
-- id: ci.suppression-review-gate
-  title: Ci Suppression-review-gate
-  description: CLI operation `vox ci suppression-review-gate`
-  description_human: null
-  product_lane: platform
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - ci
-    - suppression-review-gate
-    status: active
-    latin_ns: ci
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
-- id: ci.transfer-budget-report
-  title: Ci Transfer-budget-report
-  description: CLI operation `vox ci transfer-budget-report`
-  description_human: null
-  product_lane: platform
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - ci
-    - transfer-budget-report
-    status: active
-    latin_ns: ci
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
-- id: ci.vouched-parse
-  title: Ci Vouched-parse
-  description: CLI operation `vox ci vouched-parse`
-  description_human: null
-  product_lane: platform
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - ci
-    - vouched-parse
-    status: active
-    latin_ns: ci
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
-- id: ci.wiki-sync
-  title: Ci Wiki-sync
-  description: CLI operation `vox ci wiki-sync`
-  description_human: null
-  product_lane: platform
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - ci
-    - wiki-sync
     status: active
     latin_ns: ci
     handler_rust: null
@@ -11259,6 +11629,28 @@ operations:
     exposure: public
     requires: []
   cli: null
+- id: consensus.run
+  title: Consensus Run
+  description: Fan a prompt out to 2-4 models (live inference when provider keys are configured), score each response, and synthesize a consensus answer.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: network
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_consensus_run
+    http_read_role_eligible: false
+    exposure: public
+    requires:
+    - llm_facade
+  cli: null
 - id: container
   title: Container
   description: CLI operation `vox container`
@@ -11381,6 +11773,28 @@ operations:
     http_read_role_eligible: false
     exposure: public
     requires: []
+  cli: null
+- id: context.handoff
+  title: Context Handoff
+  description: Build a cross-provider context handoff package from a thread transcript and optionally append it to a target thread's history.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_context_handoff
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
   cli: null
 - id: cost.history
   title: Cost History
@@ -14245,7 +14659,7 @@ operations:
     reachability_required: null
 - id: diagram
   title: Diagram
-  description: Check, format, render, export and import VoxDiagram diagrams from a file or stdin
+  description: CLI operation `vox diagram`
   description_human: null
   product_lane: ai
   intent_tags: []
@@ -14271,7 +14685,7 @@ operations:
     reachability_required: null
 - id: diagram.check
   title: Diagram Check
-  description: Check a diagram file or stdin and print each diagnostic as file:line:col with its code (exit 1 on any error)
+  description: CLI operation `vox diagram check`
   description_human: null
   product_lane: ai
   intent_tags: []
@@ -14296,63 +14710,9 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
-- id: diagram.fmt
-  title: Diagram Fmt
-  description: Print the canonical form of a diagram, or verify (--check) or rewrite (--write) the file
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - diagram
-    - fmt
-    status: active
-    latin_ns: null
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: true
-    reachability_required: null
-- id: diagram.render
-  title: Diagram Render
-  description: Render a diagram as deterministic SVG to stdout or -o FILE
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - diagram
-    - render
-    status: active
-    latin_ns: null
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: true
-    reachability_required: null
 - id: diagram.export
   title: Diagram Export
-  description: Export a diagram as Mermaid to stdout or -o FILE
+  description: CLI operation `vox diagram export`
   description_human: null
   product_lane: ai
   intent_tags: []
@@ -14377,9 +14737,36 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
+- id: diagram.fmt
+  title: Diagram Fmt
+  description: CLI operation `vox diagram fmt`
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - diagram
+    - fmt
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
 - id: diagram.import
   title: Diagram Import
-  description: Convert a Mermaid block to canonical VoxDiagram and list unsupported lines (exit 1)
+  description: CLI operation `vox diagram import`
   description_human: null
   product_lane: ai
   intent_tags: []
@@ -14404,29 +14791,33 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
-- id: diagram.validate
-  title: VoxDiagram Validation
-  description: Validate a VoxDiagram (graph or sequence) and return every diagnostic
-    with machine-applicable fixes, the canonical source and stats; optionally convert
-    a Mermaid block or emit SVG or Mermaid. Deterministic, no model calls, writes nothing.
+- id: diagram.render
+  title: Diagram Render
+  description: CLI operation `vox diagram render`
   description_human: null
   product_lane: ai
   intent_tags: []
-  side_effect_class: none
-  scope_kind: session
-  reversible: false
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
   requires_repo: null
   preferred_for_models: null
   human_takeover_friendly: null
   mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
-  mcp:
-    name: vox_validate_diagram
-    http_read_role_eligible: true
-    exposure: public
-    requires: []
-  cli: null
+  mcp: null
+  cli:
+    path:
+    - diagram
+    - render
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
 - id: dispatch
   title: Dispatch
   description: CLI operation `vox dispatch`
@@ -20202,6 +20593,27 @@ operations:
     exposure: public
     requires: []
   cli: null
+- id: file.diff.and.diagnostics
+  title: File Diff And Diagnostics
+  description: Return the unified Git diff against HEAD and stub diagnostics for one repository-relative file.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_file_diff_and_diagnostics
+    http_read_role_eligible: false
+    exposure: public
+    requires: []
+  cli: null
 - id: file.graph
   title: File Graph
   description: Get a JSON graph of all files and their owning agents (affinity map).
@@ -22680,19 +23092,19 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
-- id: gsd.complete-milestone
-  title: GSD Complete Milestone
+- id: gsd.complete.milestone
+  title: Gsd Complete Milestone
   description: Archive and complete a verified GSD milestone cleanly across `.planning/` and VoxDb.
   description_human: null
   product_lane: ai
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
-  preferred_for_models: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
   mcp:
@@ -22700,30 +23112,20 @@ operations:
     http_read_role_eligible: false
     exposure: operator
     requires: []
-  cli:
-    path:
-    - plan
-    - complete-milestone
-    status: active
-    latin_ns: null
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
-- id: gsd.discuss-phase
-  title: GSD Discuss Phase
+  cli: null
+- id: gsd.discuss.phase
+  title: Gsd Discuss Phase
   description: Record GSD phase design decisions and implementation context (`CONTEXT.md`).
   description_human: null
   product_lane: ai
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
-  preferred_for_models: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
   mcp:
@@ -22731,30 +23133,20 @@ operations:
     http_read_role_eligible: false
     exposure: public
     requires: []
-  cli:
-    path:
-    - plan
-    - discuss-phase
-    status: active
-    latin_ns: null
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
-- id: gsd.execute-phase
-  title: GSD Execute Phase
+  cli: null
+- id: gsd.execute.phase
+  title: Gsd Execute Phase
   description: Prepare and dispatch wave-ordered GSD phase tasks via the native orchestrator DAG scheduler.
   description_human: null
   product_lane: ai
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
-  preferred_for_models: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
   mcp:
@@ -22762,30 +23154,20 @@ operations:
     http_read_role_eligible: false
     exposure: operator
     requires: []
-  cli:
-    path:
-    - plan
-    - execute-phase
-    status: active
-    latin_ns: null
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
-- id: gsd.get-document
-  title: GSD Get Document
+  cli: null
+- id: gsd.get.document
+  title: Gsd Get Document
   description: Fetch a stored GSD document and its CAS-backed UTF-8 content from VoxDb or `.planning/`.
   description_human: null
   product_lane: ai
   intent_tags: []
   side_effect_class: read_only
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
-  preferred_for_models: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
   mcp:
@@ -22794,19 +23176,19 @@ operations:
     exposure: public
     requires: []
   cli: null
-- id: gsd.list-documents
-  title: GSD List Documents
+- id: gsd.list.documents
+  title: Gsd List Documents
   description: List GSD documents stored under `.planning/` and indexed in VoxDb CAS.
   description_human: null
   product_lane: ai
   intent_tags: []
   side_effect_class: read_only
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
-  preferred_for_models: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
   mcp:
@@ -22814,30 +23196,20 @@ operations:
     http_read_role_eligible: true
     exposure: public
     requires: []
-  cli:
-    path:
-    - plan
-    - docs
-    status: active
-    latin_ns: null
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
-- id: gsd.new-milestone
-  title: GSD New Milestone
+  cli: null
+- id: gsd.new.milestone
+  title: Gsd New Milestone
   description: Initialize a new GSD milestone (`PROJECT.md`, `ROADMAP.md`, `REQUIREMENTS.md`, `STATE.md`) and sync VoxDb.
   description_human: null
   product_lane: ai
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
-  preferred_for_models: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
   mcp:
@@ -22845,30 +23217,20 @@ operations:
     http_read_role_eligible: false
     exposure: operator
     requires: []
-  cli:
-    path:
-    - plan
-    - new-milestone
-    status: active
-    latin_ns: null
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
-- id: gsd.plan-phase
-  title: GSD Plan Phase
+  cli: null
+- id: gsd.plan.phase
+  title: Gsd Plan Phase
   description: Generate or load wave-ordered `PLAN.md` and translate into validated orchestrator `PlanNode` DAG tasks.
   description_human: null
   product_lane: ai
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
-  preferred_for_models: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
   mcp:
@@ -22876,17 +23238,7 @@ operations:
     http_read_role_eligible: false
     exposure: public
     requires: []
-  cli:
-    path:
-    - plan
-    - plan-phase
-    status: active
-    latin_ns: null
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
+  cli: null
 - id: gsd.progress
   title: GSD Progress
   description: Compute GSD milestone progress, phase states, requirements completion, and recommended next skill.
@@ -22907,17 +23259,7 @@ operations:
     http_read_role_eligible: true
     exposure: public
     requires: []
-  cli:
-    path:
-    - plan
-    - progress
-    status: active
-    latin_ns: null
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
+  cli: null
 - id: gsd.status
   title: GSD Status
   description: Return workspace `.planning/` health diagnostics and live GSD snapshot.
@@ -22939,19 +23281,19 @@ operations:
     exposure: public
     requires: []
   cli: null
-- id: gsd.store-document
-  title: GSD Store Document
+- id: gsd.store.document
+  title: Gsd Store Document
   description: Write a `.planning/` GSD markdown/JSON document and persist its Arca CAS hash in VoxDb.
   description_human: null
   product_lane: ai
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
-  preferred_for_models: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
   mcp:
@@ -22960,19 +23302,19 @@ operations:
     exposure: operator
     requires: []
   cli: null
-- id: gsd.verify-work
-  title: GSD Verify Work
+- id: gsd.verify.work
+  title: Gsd Verify Work
   description: Record verification evidence (`VERIFICATION.md`) and update phase completion in VoxDb.
   description_human: null
   product_lane: ai
   intent_tags: []
   side_effect_class: writes_files
-  scope_kind: repository
-  reversible: true
-  requires_repo: true
-  preferred_for_models: true
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
   human_takeover_friendly: null
-  mens_planner_visible: true
+  mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
   mcp:
@@ -22980,17 +23322,113 @@ operations:
     http_read_role_eligible: false
     exposure: public
     requires: []
-  cli:
-    path:
-    - plan
-    - verify-work
-    status: active
-    latin_ns: null
-    handler_rust: null
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: false
-    reachability_required: null
+  cli: null
+- id: guest.share.list
+  title: Guest Share List
+  description: List guest share invites and pending moderation submissions, optionally filtered by thread.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_guest_share_list
+    http_read_role_eligible: false
+    exposure: public
+    requires: []
+  cli: null
+- id: guest.share.mint
+  title: Guest Share Mint
+  description: Mint a signed guest share invite for a chat thread.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_guest_share_mint
+    http_read_role_eligible: false
+    exposure: operator
+    requires: []
+  cli: null
+- id: guest.share.moderate
+  title: Guest Share Moderate
+  description: Approve or dismiss a pending guest message; approved messages are appended to the thread's chat history.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_guest_share_moderate
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
+  cli: null
+- id: guest.share.redeem
+  title: Guest Share Redeem
+  description: Redeem a signed guest share invite and bind it to a guest session.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_guest_share_redeem
+    http_read_role_eligible: false
+    exposure: operator
+    requires: []
+  cli: null
+- id: guest.share.submit
+  title: Guest Share Submit
+  description: Submit a guest prompt to a shared thread's moderation queue.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_guest_share_submit
+    http_read_role_eligible: false
+    exposure: operator
+    requires: []
+  cli: null
 - id: gui
   title: Gui
   description: CLI operation `vox gui`
@@ -23912,7 +24350,7 @@ operations:
   cli: null
 - id: import-types
   title: Import Types
-  description: Extract TypeScript or Svelte component prop signatures into strict Vox extern declarations
+  description: CLI operation `vox import-types`
   description_human: null
   product_lane: app
   intent_tags:
@@ -23940,7 +24378,7 @@ operations:
     reachability_required: null
 - id: import-ui
   title: Import UI
-  description: Lift TSX, Svelte 5, or HTML templates into canonical VUV v2 Vox components
+  description: CLI operation `vox import-ui`
   description_human: null
   product_lane: app
   intent_tags:
@@ -24585,6 +25023,48 @@ operations:
     exposure: public
     requires: []
   cli: null
+- id: list.mcp.servers
+  title: List Mcp Servers
+  description: List lazily discovered external MCP server groups (tier 1); optionally rebuilds the in-process lazy registry from supplied prefixed tools.
+  description_human: null
+  product_lane: interop
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_list_mcp_servers
+    http_read_role_eligible: false
+    exposure: public
+    requires: []
+  cli: null
+- id: list.mcp.tools
+  title: List Mcp Tools
+  description: List the tool schemas of one lazily discovered external MCP server group (tier 2).
+  description_human: null
+  product_lane: interop
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_list_mcp_tools
+    http_read_role_eligible: false
+    exposure: public
+    requires: []
+  cli: null
 - id: list.models
   title: List Models
   description: List all models in the orchestrator registry (ids, providers, free/paid).
@@ -24686,6 +25166,116 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: null
+- id: local.model.down
+  title: Local Model Down
+  description: Stop the supervised local MENS / Ollama inference runtime (`vox model local down`).
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: spawns_process
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_local_model_down
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - model_registry
+  cli: null
+- id: local.model.pull
+  title: Local Model Pull
+  description: Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`).
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: network
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_local_model_pull
+    http_read_role_eligible: false
+    exposure: public
+    requires:
+    - model_registry
+  cli: null
+- id: local.model.status
+  title: Local Model Status
+  description: Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`).
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_local_model_status
+    http_read_role_eligible: false
+    exposure: public
+    requires:
+    - model_registry
+  cli: null
+- id: local.model.swap
+  title: Local Model Swap
+  description: Drain active turns, unload current model, and swap to target model (`vox model local swap`).
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: spawns_process
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_local_model_swap
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - model_registry
+  cli: null
+- id: local.model.up
+  title: Local Model Up
+  description: Start or ensure the supervised local MENS inference runtime (`vox model local up`).
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: spawns_process
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_local_model_up
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - model_registry
+  cli: null
 - id: lock
   title: Lock
   description: CLI operation `vox lock`
@@ -25100,6 +25690,62 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
+- id: mens.attempt.record
+  title: Mens Attempt Record
+  description: CLI operation `vox mens attempt record`
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - mens
+    - attempt
+    - record
+    status: active
+    latin_ns: mens
+    handler_rust: null
+    feature_gate: mens-base
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
+- id: mens.attempt.status
+  title: Mens Attempt Status
+  description: CLI operation `vox mens attempt status`
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - mens
+    - attempt
+    - status
+    status: active
+    latin_ns: mens
+    handler_rust: null
+    feature_gate: mens-base
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
 - id: mens.bench-completion
   title: Mens Bench-completion
   description: CLI operation `vox mens bench-completion`
@@ -25289,6 +25935,33 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
+- id: mens.gate-status
+  title: Mens Gate-status
+  description: CLI operation `vox mens gate-status`
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - mens
+    - gate-status
+    status: active
+    latin_ns: mens
+    handler_rust: null
+    feature_gate: mens-base
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
 - id: mens.generate
   title: Mens Generate
   description: CLI operation `vox mens generate`
@@ -25417,6 +26090,60 @@ operations:
     path:
     - mens
     - plan
+    status: active
+    latin_ns: mens
+    handler_rust: null
+    feature_gate: mens-base
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
+- id: mens.predict-bench
+  title: Mens Predict-bench
+  description: CLI operation `vox mens predict-bench`
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - mens
+    - predict-bench
+    status: active
+    latin_ns: mens
+    handler_rust: null
+    feature_gate: mens-base
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
+- id: mens.predict-eval
+  title: Mens Predict-eval
+  description: CLI operation `vox mens predict-eval`
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - mens
+    - predict-eval
     status: active
     latin_ns: mens
     handler_rust: null
@@ -26334,7 +27061,7 @@ operations:
     reachability_required: null
 - id: model.local.down
   title: Model Local Down
-  description: Stop the supervised local MENS / Ollama inference runtime (`vox model local down`).
+  description: CLI operation `vox model local down`
   description_human: null
   product_lane: ai
   intent_tags: []
@@ -26347,12 +27074,7 @@ operations:
   mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
-  mcp:
-    name: vox_local_model_down
-    http_read_role_eligible: false
-    exposure: operator
-    requires:
-    - model_registry
+  mcp: null
   cli:
     path:
     - model
@@ -26367,7 +27089,7 @@ operations:
     reachability_required: null
 - id: model.local.pull
   title: Model Local Pull
-  description: Pull a MENS adapter or base model from the Hub into local storage (`vox model local pull`).
+  description: CLI operation `vox model local pull`
   description_human: null
   product_lane: ai
   intent_tags: []
@@ -26380,12 +27102,7 @@ operations:
   mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
-  mcp:
-    name: vox_local_model_pull
-    http_read_role_eligible: false
-    exposure: public
-    requires:
-    - model_registry
+  mcp: null
   cli:
     path:
     - model
@@ -26400,7 +27117,7 @@ operations:
     reachability_required: null
 - id: model.local.status
   title: Model Local Status
-  description: Inspect live local MENS serve status and local checkpoint readiness (`vox model local status`).
+  description: CLI operation `vox model local status`
   description_human: null
   product_lane: ai
   intent_tags: []
@@ -26413,12 +27130,7 @@ operations:
   mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
-  mcp:
-    name: vox_local_model_status
-    http_read_role_eligible: false
-    exposure: public
-    requires:
-    - model_registry
+  mcp: null
   cli:
     path:
     - model
@@ -26433,7 +27145,7 @@ operations:
     reachability_required: null
 - id: model.local.swap
   title: Model Local Swap
-  description: Drain active turns, unload current model, and swap to target model (`vox model local swap`).
+  description: CLI operation `vox model local swap`
   description_human: null
   product_lane: ai
   intent_tags: []
@@ -26446,12 +27158,7 @@ operations:
   mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
-  mcp:
-    name: vox_local_model_swap
-    http_read_role_eligible: false
-    exposure: operator
-    requires:
-    - model_registry
+  mcp: null
   cli:
     path:
     - model
@@ -26466,7 +27173,7 @@ operations:
     reachability_required: null
 - id: model.local.up
   title: Model Local Up
-  description: Start or ensure the supervised local MENS inference runtime (`vox model local up`).
+  description: CLI operation `vox model local up`
   description_human: null
   product_lane: ai
   intent_tags: []
@@ -26479,12 +27186,7 @@ operations:
   mens_planner_visible: null
   canonical_name: null
   latin_aliases: null
-  mcp:
-    name: vox_local_model_up
-    http_read_role_eligible: false
-    exposure: operator
-    requires:
-    - model_registry
+  mcp: null
   cli:
     path:
     - model
@@ -26849,6 +27551,48 @@ operations:
     requires:
     - db
     - model_registry
+  cli: null
+- id: muse.pool.adopt
+  title: Muse Pool Adopt
+  description: Adopt the winning Muse worktree variant and delete the losing variants' worktree directories.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: destructive
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_muse_pool_adopt
+    http_read_role_eligible: false
+    exposure: operator
+    requires: []
+  cli: null
+- id: muse.pool.spawn
+  title: Muse Pool Spawn
+  description: Plan 1-4 Muse worktree variants for a run, creating their directories and provisioning untracked env files.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_muse_pool_spawn
+    http_read_role_eligible: false
+    exposure: operator
+    requires: []
   cli: null
 - id: my.files
   title: My Files
@@ -28043,6 +28787,33 @@ operations:
     catalog_group: null
     ref_cli_required: false
     reachability_required: false
+- id: plan.complete-milestone
+  title: Plan Complete-milestone
+  description: CLI operation `vox plan complete-milestone`
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - plan
+    - complete-milestone
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: plan.create
   title: Plan Create
   description: CLI operation `vox plan create`
@@ -28063,6 +28834,87 @@ operations:
     path:
     - plan
     - create
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: plan.discuss-phase
+  title: Plan Discuss-phase
+  description: CLI operation `vox plan discuss-phase`
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - plan
+    - discuss-phase
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: plan.docs
+  title: Plan Docs
+  description: CLI operation `vox plan docs`
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - plan
+    - docs
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: plan.execute-phase
+  title: Plan Execute-phase
+  description: CLI operation `vox plan execute-phase`
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - plan
+    - execute-phase
     status: active
     latin_ns: null
     handler_rust: null
@@ -28119,6 +28971,33 @@ operations:
     requires:
     - db
   cli: null
+- id: plan.new-milestone
+  title: Plan New-milestone
+  description: CLI operation `vox plan new-milestone`
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - plan
+    - new-milestone
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: plan.node.upsert
   title: Plan Node Upsert
   description: Edit a not-yet-dispatched plan node's description, or insert a new step (blocked while the plan is unapproved).
@@ -28163,6 +29042,60 @@ operations:
     requires:
     - db
   cli: null
+- id: plan.plan-phase
+  title: Plan Plan-phase
+  description: CLI operation `vox plan plan-phase`
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - plan
+    - plan-phase
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: plan.progress
+  title: Plan Progress
+  description: CLI operation `vox plan progress`
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - plan
+    - progress
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
 - id: plan.replan
   title: Plan Replan
   description: CLI operation `vox plan replan`
@@ -28237,6 +29170,33 @@ operations:
     path:
     - plan
     - status
+    status: active
+    latin_ns: null
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: plan.verify-work
+  title: Plan Verify-work
+  description: CLI operation `vox plan verify-work`
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - plan
+    - verify-work
     status: active
     latin_ns: null
     handler_rust: null
@@ -29185,6 +30145,90 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
+- id: pr.review.guide
+  title: Pr Review Guide
+  description: Generate (and cache in process) a structured review guide for a pull request head from its changed files.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_pr_review_guide
+    http_read_role_eligible: false
+    exposure: public
+    requires: []
+  cli: null
+- id: predict.complete
+  title: Predict Complete
+  description: Return one local-first prediction of a given kind (next prompt, live ghost text or reply chips) for a chat session. Its arguments and results are never stored, and it never sends text to a cloud model unless the user turned prediction cloud fallback on.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_predict_complete
+    http_read_role_eligible: false
+    exposure: public
+    requires: []
+  cli: null
+- id: predict.feedback
+  title: Predict Feedback
+  description: Record that the user accepted or dismissed a shown prediction of a given kind as a count-only telemetry row. It takes only the kind and the outcome, stores no text, and its arguments and results are never stored by any capture path.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_predict_feedback
+    http_read_role_eligible: false
+    exposure: operator
+    requires: []
+  cli: null
+- id: predict.status
+  title: Predict Status
+  description: Report the local prediction engine's tier, the measurement behind it, the endpoint source, the recorded sharing verdict and, for each kind, whether it is enabled and why not. With run_benchmark it starts the one background latency benchmark and returns at once. It returns no prediction text and no endpoint address, and its arguments and results are never stored.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_predict_status
+    http_read_role_eligible: false
+    exposure: public
+    requires: []
+  cli: null
 - id: preference.get
   title: Preference Get
   description: Get a user preference value by key from VoxDb.
@@ -29313,6 +30357,155 @@ operations:
   latin_aliases: null
   mcp:
     name: vox_publish_message
+    http_read_role_eligible: false
+    exposure: operator
+    requires: []
+  cli: null
+- id: py
+  title: Py
+  description: CLI operation `vox py`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - py
+    status: active
+    latin_ns: codex
+    handler_rust: commands::py
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
+- id: py.bind
+  title: Py Bind
+  description: CLI operation `vox py bind`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - py
+    - bind
+    status: active
+    latin_ns: codex
+    handler_rust: commands::py
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
+- id: py.doctor
+  title: Py Doctor
+  description: CLI operation `vox py doctor`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - py
+    - doctor
+    status: active
+    latin_ns: codex
+    handler_rust: commands::py
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
+- id: py.sync
+  title: Py Sync
+  description: CLI operation `vox py sync`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - py
+    - sync
+    status: active
+    latin_ns: codex
+    handler_rust: commands::py
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: true
+    reachability_required: null
+- id: quarantine.list
+  title: Quarantine List
+  description: List quarantined (read-only) district path prefixes.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_quarantine_list
+    http_read_role_eligible: false
+    exposure: public
+    requires: []
+  cli: null
+- id: quarantine.set
+  title: Quarantine Set
+  description: Quarantine or release a district path prefix, toggling read-only enforcement for writes under it.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_quarantine_set
     http_read_role_eligible: false
     exposure: operator
     requires: []
@@ -30011,113 +31204,6 @@ operations:
     - llm_facade
     - db
   cli: null
-- id: py
-  title: Py
-  description: CLI operation `vox py`
-  description_human: null
-  product_lane: platform
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - py
-    status: active
-    latin_ns: codex
-    handler_rust: commands::py
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: true
-    reachability_required: null
-- id: py.bind
-  title: Py Bind
-  description: CLI operation `vox py bind`
-  description_human: null
-  product_lane: platform
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - py
-    - bind
-    status: active
-    latin_ns: codex
-    handler_rust: commands::py
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: true
-    reachability_required: null
-- id: py.doctor
-  title: Py Doctor
-  description: CLI operation `vox py doctor`
-  description_human: null
-  product_lane: platform
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - py
-    - doctor
-    status: active
-    latin_ns: codex
-    handler_rust: commands::py
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: true
-    reachability_required: null
-- id: py.sync
-  title: Py Sync
-  description: CLI operation `vox py sync`
-  description_human: null
-  product_lane: platform
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp: null
-  cli:
-    path:
-    - py
-    - sync
-    status: active
-    latin_ns: codex
-    handler_rust: commands::py
-    feature_gate: null
-    catalog_group: null
-    ref_cli_required: true
-    reachability_required: null
 - id: repo
   title: Repo
   description: CLI operation `vox repo`
@@ -31121,6 +32207,27 @@ operations:
     exposure: operator
     requires:
     - agent_fleet
+  cli: null
+- id: revert.file
+  title: Revert File
+  description: Discard uncommitted working-tree changes to one repository-relative file (git checkout -- file).
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: destructive
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_revert_file
+    http_read_role_eligible: false
+    exposure: operator
+    requires: []
   cli: null
 - id: review
   title: Review
@@ -34743,6 +35850,72 @@ operations:
     requires:
     - sessions
   cli: null
+- id: session.export.bundle
+  title: Session Export Bundle
+  description: Export a chat session's transcript as a portable VoxSessionExportBundle v1.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_session_export_bundle
+    http_read_role_eligible: false
+    exposure: public
+    requires:
+    - db
+  cli: null
+- id: session.import.bundle
+  title: Session Import Bundle
+  description: Import a VoxSessionExportBundle v1 and append its messages to the session's chat history.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_session_import_bundle
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
+  cli: null
+- id: session.import.external
+  title: Session Import External
+  description: Import a Claude Code, Codex, or Cursor session (raw JSONL, file path, or latest discovered) and append it to a chat session's history.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_session_import_external
+    http_read_role_eligible: false
+    exposure: operator
+    requires:
+    - db
+  cli: null
 - id: session.info
   title: Session Info
   description: Get detailed info about a specific session.
@@ -34786,6 +35959,27 @@ operations:
     exposure: public
     requires:
     - sessions
+  cli: null
+- id: session.list.external
+  title: Session List External
+  description: List discoverable Claude Code, Codex, and Cursor session files, newest first.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_session_list_external
+    http_read_role_eligible: false
+    exposure: public
+    requires: []
   cli: null
 - id: session.reset
   title: Session Reset
@@ -35773,6 +36967,27 @@ operations:
     - speech
     - llm_facade
   cli: null
+- id: stage.file
+  title: Stage File
+  description: Stage one repository-relative file in the Git index (git add -- file).
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_stage_file
+    http_read_role_eligible: false
+    exposure: operator
+    requires: []
+  cli: null
 - id: stop
   title: Stop
   description: CLI operation `vox stop`
@@ -35942,6 +37157,145 @@ operations:
     feature_gate: null
     catalog_group: null
     ref_cli_required: true
+    reachability_required: null
+- id: telemetry.account
+  title: Telemetry Account
+  description: CLI operation `vox telemetry account`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - telemetry
+    - account
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: telemetry.account.opt-in
+  title: Telemetry Account Opt-in
+  description: CLI operation `vox telemetry account opt-in`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - telemetry
+    - account
+    - opt-in
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: telemetry.account.opt-out
+  title: Telemetry Account Opt-out
+  description: CLI operation `vox telemetry account opt-out`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - telemetry
+    - account
+    - opt-out
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: telemetry.account.rotate-id
+  title: Telemetry Account Rotate-id
+  description: CLI operation `vox telemetry account rotate-id`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: writes_files
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - telemetry
+    - account
+    - rotate-id
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
+    reachability_required: null
+- id: telemetry.account.status
+  title: Telemetry Account Status
+  description: CLI operation `vox telemetry account status`
+  description_human: null
+  product_lane: platform
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp: null
+  cli:
+    path:
+    - telemetry
+    - account
+    - status
+    status: active
+    latin_ns: ci
+    handler_rust: null
+    feature_gate: null
+    catalog_group: null
+    ref_cli_required: false
     reachability_required: null
 - id: telemetry.consent
   title: Telemetry Consent
@@ -36669,6 +38023,27 @@ operations:
     catalog_group: null
     ref_cli_required: true
     reachability_required: null
+- id: validate.diagram
+  title: Validate Diagram
+  description: Validate a VoxDiagram (graph or sequence) and return every diagnostic with machine-applicable fixes, the canonical source and stats; optionally convert a Mermaid block or emit SVG or Mermaid. Deterministic, no model calls, writes nothing.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: none
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_validate_diagram
+    http_read_role_eligible: true
+    exposure: public
+    requires: []
+  cli: null
 - id: validate.file
   title: Validate File
   description: Validate a .vox file using the full compiler pipeline (lexer → parser → typeck → HIR).
@@ -36755,6 +38130,27 @@ operations:
     exposure: public
     requires:
     - compiler
+  cli: null
+- id: vcs.checkpoint.diff.summary
+  title: Vcs Checkpoint Diff Summary
+  description: Summarize per-file line deltas and the unified patch between a thread checkpoint and HEAD.
+  description_human: null
+  product_lane: ai
+  intent_tags: []
+  side_effect_class: read_only
+  scope_kind: null
+  reversible: null
+  requires_repo: null
+  preferred_for_models: null
+  human_takeover_friendly: null
+  mens_planner_visible: null
+  canonical_name: null
+  latin_aliases: null
+  mcp:
+    name: vox_vcs_checkpoint_diff_summary
+    http_read_role_eligible: false
+    exposure: public
+    requires: []
   cli: null
 - id: vcs.status
   title: Vcs Status
@@ -37131,709 +38527,6 @@ operations:
   latin_aliases: null
   mcp:
     name: vox_workspace_status
-    http_read_role_eligible: false
-    exposure: public
-    requires: []
-  cli: null
-- id: battery.status
-  title: Battery Status
-  description: "Report the in-process battery ledger: remaining and spent budget units, USD spend, and 4-hour/monthly quota windows."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_battery_status
-    http_read_role_eligible: false
-    exposure: public
-    requires: []
-  cli: null
-- id: call.mcp.lazy
-  title: Call Mcp Lazy
-  description: "Resolve a lazily discovered external MCP tool call (tier 3) to its client tool name and normalized arguments without executing it."
-  description_human: null
-  product_lane: interop
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_call_mcp_lazy
-    http_read_role_eligible: false
-    exposure: public
-    requires: []
-  cli: null
-- id: chat.compact.up.to
-  title: Chat Compact Up To
-  description: "Compact a chat session transcript up to or from a message, replacing those turns with a summary and preserving thought signatures; persists the result."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_chat_compact_up_to
-    http_read_role_eligible: false
-    exposure: operator
-    requires:
-    - db
-  cli: null
-- id: chat.edit.message.in.place
-  title: Chat Edit Message In Place
-  description: "Edit one chat transcript message in place without rewinding later turns; persists the edited transcript."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_chat_edit_message_in_place
-    http_read_role_eligible: false
-    exposure: operator
-    requires:
-    - db
-  cli: null
-- id: chat.queue.steer
-  title: Chat Queue Steer
-  description: "Enqueue a prompt on a thread's run queue and optionally promote it to a mid-turn steer injected into the active agent turn."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_chat_queue_steer
-    http_read_role_eligible: false
-    exposure: operator
-    requires: []
-  cli: null
-- id: chat.regenerate
-  title: Chat Regenerate
-  description: "Rewind a chat transcript to a user turn, restore the matching Git checkpoint (resets the working tree and removes untracked files), and optionally re-run the prompt."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: destructive
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_chat_regenerate
-    http_read_role_eligible: false
-    exposure: operator
-    requires:
-    - db
-    - llm_facade
-  cli: null
-- id: chat.stream.cancel
-  title: Chat Stream Cancel
-  description: "Cancel the in-flight resumable turn stream for a chat session."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_chat_stream_cancel
-    http_read_role_eligible: false
-    exposure: operator
-    requires: []
-  cli: null
-- id: chat.stream.resume
-  title: Chat Stream Resume
-  description: "Return accumulated resumable turn-stream text and sequenced chunks after a char offset or sequence number for a chat session."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_chat_stream_resume
-    http_read_role_eligible: false
-    exposure: public
-    requires: []
-  cli: null
-- id: checkpoint.capture
-  title: Checkpoint Capture
-  description: "Capture a Git plumbing checkpoint (or labelled restore point) for a thread turn under refs/vox/checkpoints."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_checkpoint_capture
-    http_read_role_eligible: false
-    exposure: operator
-    requires: []
-  cli: null
-- id: checkpoint.list
-  title: Checkpoint List
-  description: "List the Git plumbing checkpoints recorded for a thread."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_checkpoint_list
-    http_read_role_eligible: false
-    exposure: public
-    requires: []
-  cli: null
-- id: checkpoint.restore
-  title: Checkpoint Restore
-  description: "Restore the working tree and index to a thread's Git checkpoint, remove untracked files, and delete later checkpoint refs."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: destructive
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_checkpoint_restore
-    http_read_role_eligible: false
-    exposure: operator
-    requires: []
-  cli: null
-- id: consensus.run
-  title: Consensus Run
-  description: "Fan a prompt out to 2-4 models (live inference when provider keys are configured), score each response, and synthesize a consensus answer."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: network
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_consensus_run
-    http_read_role_eligible: false
-    exposure: public
-    requires:
-    - llm_facade
-  cli: null
-- id: context.handoff
-  title: Context Handoff
-  description: "Build a cross-provider context handoff package from a thread transcript and optionally append it to a target thread's history."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_context_handoff
-    http_read_role_eligible: false
-    exposure: operator
-    requires:
-    - db
-  cli: null
-- id: file.diff.and.diagnostics
-  title: File Diff And Diagnostics
-  description: "Return the unified Git diff against HEAD and stub diagnostics for one repository-relative file."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_file_diff_and_diagnostics
-    http_read_role_eligible: false
-    exposure: public
-    requires: []
-  cli: null
-- id: guest.share.list
-  title: Guest Share List
-  description: "List guest share invites and pending moderation submissions, optionally filtered by thread."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_guest_share_list
-    http_read_role_eligible: false
-    exposure: public
-    requires: []
-  cli: null
-- id: guest.share.mint
-  title: Guest Share Mint
-  description: "Mint a signed guest share invite for a chat thread."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_guest_share_mint
-    http_read_role_eligible: false
-    exposure: operator
-    requires: []
-  cli: null
-- id: guest.share.moderate
-  title: Guest Share Moderate
-  description: "Approve or dismiss a pending guest message; approved messages are appended to the thread's chat history."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_guest_share_moderate
-    http_read_role_eligible: false
-    exposure: operator
-    requires:
-    - db
-  cli: null
-- id: guest.share.redeem
-  title: Guest Share Redeem
-  description: "Redeem a signed guest share invite and bind it to a guest session."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_guest_share_redeem
-    http_read_role_eligible: false
-    exposure: operator
-    requires: []
-  cli: null
-- id: guest.share.submit
-  title: Guest Share Submit
-  description: "Submit a guest prompt to a shared thread's moderation queue."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_guest_share_submit
-    http_read_role_eligible: false
-    exposure: operator
-    requires: []
-  cli: null
-- id: list.mcp.servers
-  title: List Mcp Servers
-  description: "List lazily discovered external MCP server groups (tier 1); optionally rebuilds the in-process lazy registry from supplied prefixed tools."
-  description_human: null
-  product_lane: interop
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_list_mcp_servers
-    http_read_role_eligible: false
-    exposure: public
-    requires: []
-  cli: null
-- id: list.mcp.tools
-  title: List Mcp Tools
-  description: "List the tool schemas of one lazily discovered external MCP server group (tier 2)."
-  description_human: null
-  product_lane: interop
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_list_mcp_tools
-    http_read_role_eligible: false
-    exposure: public
-    requires: []
-  cli: null
-- id: muse.pool.adopt
-  title: Muse Pool Adopt
-  description: "Adopt the winning Muse worktree variant and delete the losing variants' worktree directories."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: destructive
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_muse_pool_adopt
-    http_read_role_eligible: false
-    exposure: operator
-    requires: []
-  cli: null
-- id: muse.pool.spawn
-  title: Muse Pool Spawn
-  description: "Plan 1-4 Muse worktree variants for a run, creating their directories and provisioning untracked env files."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_muse_pool_spawn
-    http_read_role_eligible: false
-    exposure: operator
-    requires: []
-  cli: null
-- id: pr.review.guide
-  title: Pr Review Guide
-  description: "Generate (and cache in process) a structured review guide for a pull request head from its changed files."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_pr_review_guide
-    http_read_role_eligible: false
-    exposure: public
-    requires: []
-  cli: null
-- id: quarantine.list
-  title: Quarantine List
-  description: "List quarantined (read-only) district path prefixes."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_quarantine_list
-    http_read_role_eligible: false
-    exposure: public
-    requires: []
-  cli: null
-- id: quarantine.set
-  title: Quarantine Set
-  description: "Quarantine or release a district path prefix, toggling read-only enforcement for writes under it."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_quarantine_set
-    http_read_role_eligible: false
-    exposure: operator
-    requires: []
-  cli: null
-- id: revert.file
-  title: Revert File
-  description: "Discard uncommitted working-tree changes to one repository-relative file (git checkout -- file)."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: destructive
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_revert_file
-    http_read_role_eligible: false
-    exposure: operator
-    requires: []
-  cli: null
-- id: session.export.bundle
-  title: Session Export Bundle
-  description: "Export a chat session's transcript as a portable VoxSessionExportBundle v1."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_session_export_bundle
-    http_read_role_eligible: false
-    exposure: public
-    requires:
-    - db
-  cli: null
-- id: session.import.bundle
-  title: Session Import Bundle
-  description: "Import a VoxSessionExportBundle v1 and append its messages to the session's chat history."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_session_import_bundle
-    http_read_role_eligible: false
-    exposure: operator
-    requires:
-    - db
-  cli: null
-- id: session.import.external
-  title: Session Import External
-  description: "Import a Claude Code, Codex, or Cursor session (raw JSONL, file path, or latest discovered) and append it to a chat session's history."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_session_import_external
-    http_read_role_eligible: false
-    exposure: operator
-    requires:
-    - db
-  cli: null
-- id: session.list.external
-  title: Session List External
-  description: "List discoverable Claude Code, Codex, and Cursor session files, newest first."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_session_list_external
-    http_read_role_eligible: false
-    exposure: public
-    requires: []
-  cli: null
-- id: stage.file
-  title: Stage File
-  description: "Stage one repository-relative file in the Git index (git add -- file)."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: writes_files
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_stage_file
-    http_read_role_eligible: false
-    exposure: operator
-    requires: []
-  cli: null
-- id: vcs.checkpoint.diff.summary
-  title: Vcs Checkpoint Diff Summary
-  description: "Summarize per-file line deltas and the unified patch between a thread checkpoint and HEAD."
-  description_human: null
-  product_lane: ai
-  intent_tags: []
-  side_effect_class: read_only
-  scope_kind: null
-  reversible: null
-  requires_repo: null
-  preferred_for_models: null
-  human_takeover_friendly: null
-  mens_planner_visible: null
-  canonical_name: null
-  latin_aliases: null
-  mcp:
-    name: vox_vcs_checkpoint_diff_summary
     http_read_role_eligible: false
     exposure: public
     requires: []

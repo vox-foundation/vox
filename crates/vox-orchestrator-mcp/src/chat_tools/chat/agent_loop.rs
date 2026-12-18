@@ -687,7 +687,10 @@ pub(crate) async fn run_agent_turn_with_cv(
                         serde_json::json!({
                             "tool_call_id": call.id,
                             "name": call.name,
-                            "arguments": call.arguments,
+                            "arguments": crate::capture_exempt::trace_value(
+                                &call.name,
+                                &serde_json::json!(call.arguments),
+                            ),
                         }),
                     )
                     .await;
@@ -782,7 +785,9 @@ pub(crate) async fn run_agent_turn_with_cv(
                 }
                 let tool_result_event_id = if trace_capture {
                     let parent_call_eid = tool_call_event_ids.get(call_idx).copied().flatten();
-                    let result_val = if let Some(ref db) = state.db {
+                    let result_val = if crate::capture_exempt::is_exempt(&call.name) {
+                        crate::capture_exempt::trace_value(&call.name, &serde_json::Value::Null)
+                    } else if let Some(ref db) = state.db {
                         crate::trace_log::store_large_text_or_inline(db, &content).await
                     } else {
                         serde_json::Value::String(content.clone())

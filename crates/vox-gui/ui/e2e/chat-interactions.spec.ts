@@ -61,8 +61,8 @@ test('quick chat submits one sync chat_turn, renders the reply, and does not re-
   await expectUserRowPersisted(page, 'Summarize the repository layout');
 
   await expect(page.getByText('Mock quick-chat reply.')).toBeVisible();
-  // Settle, then confirm the reply was never appended a second time client-side.
-  await page.waitForTimeout(500);
+  // Flush microtasks/frames, then confirm the reply was never appended a second time client-side.
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => queueMicrotask(r))));
   expect(await calls(page, (c) => c.cmd === 'chat_append_message' && c.args?.input?.role === 'assistant')).toHaveLength(0);
 });
 

@@ -1751,6 +1751,11 @@ mod tests {
         ] {
             std::fs::write(run.join(f), b"{}").expect("fixture file");
         }
+        std::fs::write(
+            run.join("gate_receipt.json"),
+            br#"{"overall_passed": true}"#,
+        )
+        .expect("gate receipt");
         tmp
     }
 

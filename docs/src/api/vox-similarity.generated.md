@@ -20,7 +20,7 @@ status: current
 
 # `vox-similarity`
 
-**Crate:** `vox-similarity` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-similarity` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Pure simhash/minhash/LSH near-duplicate similarity core for Vox discovery and marketplace dedup.
 

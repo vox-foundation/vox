@@ -20,7 +20,7 @@ status: current
 
 # `vox-http-client`
 
-**Crate:** `vox-http-client` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-http-client` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Shared reqwest ClientBuilder presets and JSON error envelopes.
 

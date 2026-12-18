@@ -33,7 +33,7 @@ This doc records the **finalization pass** triggered by your instruction "Audit 
 |---|---|---|
 | `1ec2278026` | `fix(ci): allowlist crates/vox-cli/tests/ from query-all-guard` | New test `check_for_llm_envelope.rs` embeds a Vox fixture string containing `db.query_all()`; the guard's regex matched the fixture text and panicked the integration test. Fix: add `crates/vox-cli/tests/` to `docs/agents/query-all-allowlist.txt` (tests aren't subject to the migration intent of the guard). |
 | earlier in pass | `BLESS=1` update to `crates/vox-cli/tests/golden/check_rust_import_lowering.json` | Parallel agent's `excerpt` field addition (`fe2b05a051`) updated 2 snapshot files but missed this golden JSON; `golden_rust_import_lowering_diagnostic_json` failed with a 3-record drift. Reblessed via `BLESS=1`. Subsequently superseded by `1dde2ea12b` (parallel agent re-blessed it as part of a wider `vox/types/*` codes change). |
-| earlier in pass | `crates/vox-integration-tests/tests/agent_mcp_roundtrip_test.rs` | `assert!(resp.contains("\"success\": true"))` (note the space) broke when MCP responses switched to compact JSON. Rewrote 3 assertions to `serde_json::from_str` → `parsed["success"].as_bool() == Some(true)`. Same: parallel agent landed equivalent fix in `1dde2ea12b`. |
+| earlier in pass | `crates/vox-integration-tests/tests/it/agent_mcp_roundtrip_test.rs` | `assert!(resp.contains("\"success\": true"))` (note the space) broke when MCP responses switched to compact JSON. Rewrote 3 assertions to `serde_json::from_str` → `parsed["success"].as_bool() == Some(true)`. Same: parallel agent landed equivalent fix in `1dde2ea12b`. |
 
 ### 2.2 Indirect fixes (no code change, just artifact deletion)
 

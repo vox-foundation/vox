@@ -262,6 +262,24 @@
 
 ---
 
+## v7.0 Native GSD Suite Integration — Skills, Orchestrator, Stored Documents, Axis GUI & MENS Pipeline (Closed: 2026-12-11)
+
+**Phases completed:** 6 phases (`Phases 407–412`), 12/13 requirements validated, 1 partial. Closed through a requirement-by-requirement code audit on `origin/main`, because no per-phase plan or summary artifacts were kept. The remaining test gaps were closed in PR #784.
+**Archive:** [`v7.0-ROADMAP.md`](milestones/v7.0-ROADMAP.md) | [`v7.0-REQUIREMENTS.md`](milestones/v7.0-REQUIREMENTS.md)
+**Closeout type:** override (no phase VERIFICATION artifacts)
+
+**Key accomplishments:**
+
+- **GSD skill suite replaces procedural superpowers (`Phase 407`):** Bundled 30 MIT-licensed `gsd-*` skills with `SOURCES.toml`/`NOTICE` provenance and `sync-gsd-skills.vox`. Of the obra skills, only `brainstorming` is kept.
+- **Stored GSD documents and native orchestrator engine (`Phases 408–409`):** L0 `vox-orchestrator-types::gsd`, the `gsd_*` `VoxDb` tables with CAS-backed bodies, and the `planning::gsd` parser/lifecycle/wave scheduler behind `GSD_FRAMEWORK_PROMPT`.
+- **CLI, MCP, GUI and MENS surfaces (`Phases 410–412`):** `vox gsd` / `vox plan`, 11 typed `vox_gsd_*` MCP tools, `GsdStudioView` with `/gsd*` slash routing, and `extract_gsd` corpus extraction with `spoke_roundtrip` cases.
+
+### Known Gaps
+
+- `GSD-MENS-02` (partial): `mens/config/mix-agents.yaml` drops GSD rows on a fresh clone; the harness mix falls back to a live `extract_gsd` run.
+
+---
+
 ## v7.1 Public Release Readiness, Zero-Red Gate Convergence & Codebase Hygiene (Shipped: 2026-11-13)
 
 **Phases completed:** 6 phases (`Phases 413–418`), 6 plans, 24/24 requirements verified (`100%`)
@@ -332,7 +350,7 @@
 - **Non-Procedural Painted Roman Monument Simulator & Live File/Folder Aqueduct Streams (`Phase 374`):** Removed procedural 2D polygon building drawing from `worldRenderer.ts`; wired `LudusSandbox.tsx` to `urbs-white-gold-citadel-bg.jpg`, generated painted monument portraits (`monument-pantheon-orchestrator.jpg`, `monument-temple-compiler.jpg`, `monument-library-knowledge.jpg`, `monument-colosseum-harness.jpg`), real-time active file/folder badges (`src/parser.rs`, `gamify/LudusSandbox.tsx`, `src/turso.rs`, `src/qlora.rs`, `models/select.rs`, `src/mesh.rs`), and animated SVG golden aqueduct streams.
 - **Full-Body Sunlit White/Cream Carrara Marble & Burnished Gold Theme + Architectural Watermark & Frieze Footer (`Phase 375`):** Converted `Backdrop.tsx`, `Glass.tsx`, and `index.css` across all 32 surfaces to the Sunlit White/Cream Carrara Marble & Burnished Gold aesthetic (`#FAF6EE` / `#F5EFE2` / `#EFE6D5`, `#C59B27` borders, `#1C140C` espresso ink) with subtle Vitruvian architectural watermark (`carrara-page-watermark-bg.jpg`) and bottom Roman frieze (`roman-architectural-frieze-footer.jpg`).
 - **Universal Roman Typography Enforcement & Zero Monospace/Courier/Arial Purge (`Phase 376`):** Remapped `--font-mono`, `--font-family-mono`, `.font-mono`, `pre`, `code`, and all SVG/Canvas font declarations to `'Palatino', 'Palatino Linotype', 'Book Antiqua', 'EB Garamond', Georgia, serif` (`tabular-nums`) and `'Cinzel', 'Palatino', Georgia, serif`.
-- **Multi-Resolution Built-In Gemini Vision + Playwright CV Flywheel Verification (`Phase 377`):** Verified all 32 `SURFACE_REGISTRY` surfaces across `1280×800`, `1440×900`, and `1920×1080` via Playwright + `@ngi/platform-ssot` CV Flywheel (`0` `axeViolations`, `0` `clippedInteractiveCount`, `0` `overlappingControlPairs`, `0` `digitalColorLeakCount`), built-in Gemini vision inspection, and zero-warning production bundle build.
+- **Multi-Resolution Built-In Gemini Vision + Playwright CV Flywheel Verification (`Phase 377`):** Verified all 32 `SURFACE_REGISTRY` surfaces across `1280×800`, `1440×900`, and `1920×1080` via Playwright + `platform-ssot` CV Flywheel (`0` `axeViolations`, `0` `clippedInteractiveCount`, `0` `overlappingControlPairs`, `0` `digitalColorLeakCount`), built-in Gemini vision inspection, and zero-warning production bundle build.
 
 ---
 
@@ -612,7 +630,7 @@
 - **Editable Chat Task List, Session Context Pinning & Token Budget Controls (`Phase 112`):** Upgraded `ChatExecutionRail.tsx` (`execution-rail-add-task-input`, `execution-rail-task-toggle-${id}`, `execution-rail-task-edit-${id}`, `execution-rail-task-remove-${id}`, `execution-rail-context-pins`), `PlanPanel.tsx` (multi-status inline editing, completion toggle, removal, and standalone `+ Add step`), `ChatSurface.tsx` (`kb-context-inspector-drawer` with `@kb` scope buttons, numeric token budget cap, and inline citation editing), `Loquela.tsx` (`loquela-chip-edit-${id}`), and `ContextWindowMeter.tsx` (`used / max · %`, `auto-compact @ 80%`, and sibling compaction strategy button `context-meter-strategy-btn`).
 - **All-32 GUI Surface Mechanical & Visual Hardening, Capability Index Schema Parity & WCAG 2.2 AA Enforcement (`Phase 113`):** Upgraded `MeshView.tsx`, `App.tsx` (`runs`, `tasks`, `capabilities`, `browser`), `SubAgentsView.tsx`, `ScientiaDashboard.tsx`, `ArchiveStatusSummary.tsx`, `RepositoryView.tsx`, `PoliciesView.tsx`, `ApprovalsView.tsx`, `CommandCatalogForm.tsx`, and `CodeRabbitView.tsx`; restored `CapabilityGroup`/`docOrigin` in `capabilityIndex.generated.ts`; eliminated all WAI-ARIA `nested-interactive` and `axe-core` WCAG 2.2 AA violations across `ResearchView.tsx`, `LeaderboardArenaPanel.tsx`, `ChatSurface.tsx`, and `ContextWindowMeter.tsx`; and verified `178/178` unit/guard tests across 8 Vitest suites.
 - **Self-Healing Pre-Push & SSOT Automation Chain (`Phase 114`):** Wired in-process `VOX_AUTO_HEAL` across `pre_push.rs` and `docs.rs` (`rustfmt` chunks, `line-endings`, and 10 SSOT generators), configured the `lefthook.yml` auto-heal and retry chain, and synchronized `/Users/brbrainerd/.cargo/bin/vox` with the workspace `vox-cli` binary.
-- **Universal 32-Surface `@ngi/platform-ssot` CV Flywheel Convergence (`Phase 115`):** Verified `flywheelConverged === true` across `chat-default` (`0.8502 -> 0.9200`), `loquela-knobs` (`0.8280 -> 0.9216`), `chat-dock-multi` (`0.7985 -> 0.9212`), and `urbs-civilization` (`0.8228 -> 0.9180`), and `combinedScore: 0.9142–0.9254` across all 32 `SURFACE_REGISTRY` views with `0` axe/overflow/clipping defects.
+- **Universal 32-Surface `platform-ssot` CV Flywheel Convergence (`Phase 115`):** Verified `flywheelConverged === true` across `chat-default` (`0.8502 -> 0.9200`), `loquela-knobs` (`0.8280 -> 0.9216`), `chat-dock-multi` (`0.7985 -> 0.9212`), and `urbs-civilization` (`0.8228 -> 0.9180`), and `combinedScore: 0.9142–0.9254` across all 32 `SURFACE_REGISTRY` views with `0` axe/overflow/clipping defects.
 
 ---
 
@@ -636,7 +654,7 @@
 
 ---
 
-## v1.8 Shared-Package CV Flywheel, Chat/Loquela Knob & Datatype Unification, VS Code Multi-Panel Docking, Urbs Civilization Live Taps, Browser Songhand/Playwright Harness & `ngi.video` Marketing Copy/Screenshot CV Flywheel Promotion (Shipped: 2026-10-19)
+## v1.8 Shared-Package CV Flywheel, Chat/Loquela Knob & Datatype Unification, VS Code Multi-Panel Docking, Urbs Civilization Live Taps, Browser Songhand/Playwright Harness & the private platform repo Marketing Copy/Screenshot CV Flywheel Promotion (Shipped: 2026-10-19)
 
 **Phases completed:** 6 phases (`Phases 98–103`), 6 plans, 32/32 requirements verified (`100%`)
 

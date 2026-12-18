@@ -624,7 +624,8 @@ async fn dispatch_tool_call(
         .unwrap_or((None, None, None));
     crate::operation_capture::spawn_capture_linked(
         state.db.clone(),
-        state.orchestrator_config.operations_capture_enabled,
+        state.orchestrator_config.operations_capture_enabled
+            && !crate::capture_exempt::is_exempt(name_canonical),
         name_canonical.to_string(),
         args.clone(),
         match &result {
@@ -702,7 +703,7 @@ async fn dispatch_tool_call(
     // Ludus: canonical reward path when enabled; raw telemetry when gamification is off.
     if let Some(db) = &state.db {
         let aid = agent_id.and_then(|s| s.parse::<u64>().ok()).unwrap_or(0u64);
-        let args_stored = vox_gamify::mcp_privacy::prepare_mcp_tool_args_for_storage(&args);
+        let args_stored = crate::capture_exempt::mcp_args_for_storage(name_canonical, &args);
         let mut route_ev = serde_json::json!({
             "type": "mcp_tool_called",
             "agent_id": aid,

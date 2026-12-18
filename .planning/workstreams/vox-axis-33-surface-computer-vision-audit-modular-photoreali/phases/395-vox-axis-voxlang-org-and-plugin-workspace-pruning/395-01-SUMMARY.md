@@ -16,7 +16,7 @@ requirements:
 ## Accomplishments
 
 1. **Standalone Sibling Entrypoints (`WORKSPACE-PRUNE-01`):**
-   - Initialized `/Users/brbrainerd/dev/vox-axis` (`gui-surface`, `contracts/{gui,telemetry}/`, `AGENTS.md`, `README.md`, `scripts/dev-ui.sh`) and `/Users/brbrainerd/dev/voxlang.org` (`docs-site`, `contracts/documentation/`, `AGENTS.md`, `README.md`, `scripts/dev-docs.sh`).
+   - Initialized `$HOME/dev/vox-axis` (`gui-surface`, `contracts/{gui,telemetry}/`, `AGENTS.md`, `README.md`, `scripts/dev-ui.sh`) and `$HOME/dev/voxlang.org` (`docs-site`, `contracts/documentation/`, `AGENTS.md`, `README.md`, `scripts/dev-docs.sh`).
 2. **Default Cargo Graph Decoupling (`WORKSPACE-PRUNE-02`):**
    - Preserved `default-members = ["crates/vox-cli"]` in root `Cargo.toml` so default checks do not resolve `tauri` or heavy peripheral surface crates unless targeted explicitly.
 3. **Cross-Repo Parity & Architecture Verification (`WORKSPACE-PRUNE-03..04`):**

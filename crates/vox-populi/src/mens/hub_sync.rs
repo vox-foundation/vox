@@ -289,7 +289,14 @@ pub fn verify_publish_gates_with(
         None
     };
 
-    let (state, reason) = vox_eval::gate_state::gate_state(receipt_val.as_ref(), &current);
+    let bound = crate::mens::gate_policy::ladder_bound_inputs(run_dir, root.as_deref());
+    let (state, reason) = crate::mens::gate_policy::ladder_gate_state(
+        receipt_val.as_ref(),
+        &current,
+        bound,
+        run_dir,
+        root.as_deref(),
+    );
     if state != vox_eval::gate_state::GateState::Passed {
         missing_or_failed.push(format!("gate_receipt.json ({state}: {reason})"));
     }
@@ -350,11 +357,8 @@ pub fn verify_non_root_spoke_publish_gates(
             return Ok(GateStatus::Passed);
         }
         Some(r) => {
-            if r.state == vox_eval::gate_state::GateState::NotRun
-                && let Ok(status) = verify_publish_gates(run_dir, false)
-            {
-                return Ok(status);
-            }
+            // No fallback to the root ladder on `not_run`: a missing pin, baseline or policy is
+            // exactly what the spoke's own gate refuses, and the ladder says nothing about it.
             let label = r
                 .receipt_file
                 .unwrap_or_else(|| format!("gate_receipt.{spoke}.json"));
@@ -3551,54 +3555,34 @@ mod tests {
     fn stage_publish_bundle_spoke_places_files_under_spokes_subdir() {
         let run = tempfile::tempdir().unwrap();
         let stage = tempfile::tempdir().unwrap();
-        let pin = "Qwen/Qwen3-4B@1cfa9a7208912126459214e8b04321603b3df60c";
+        let pin = crate::mens::gate_policy::tests::PIN_4B;
         write_minimal_run_dir(run.path(), pin, true);
         // Add spoke-specific artifacts AND a merged checkpoint to verify distribute_merged=false.
         std::fs::write(
             run.path().join("adapter_card.json"),
             serde_json::to_string_pretty(&serde_json::json!({
                 "base_model": pin,
+                "adapter_sha256": "aa",
                 "provenance_attribution_required": false
             }))
             .unwrap(),
         )
         .unwrap();
-        let ws_root = vox_corpus::training::contract::find_workspace_root();
-        let rust_policy_blake3 =
-            crate::mens::gate_policy::spoke_gate_rows(run.path(), ws_root.as_deref())
-                .into_iter()
-                .find(|r| r.spoke == "rust")
-                .map(|r| r.policy_blake3)
-                .unwrap_or_default();
-        std::fs::write(
-            run.path().join("gate_receipt.rust.json"),
-            serde_json::to_string_pretty(&serde_json::json!({
-                "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
-                "policy_blake3": rust_policy_blake3,
-                "overall_passed": true,
-                "gates": [
-                    {"name": "leakage", "passed": true, "block": true, "message": "ok"},
-                    {"name": "rust_compile", "passed": true, "block": true, "message": "ok"}
-                ]
-            }))
-            .unwrap(),
-        )
-        .unwrap();
-        std::fs::write(
-            run.path().join("suite_report.rust.json"),
-            serde_json::to_string_pretty(&serde_json::json!({
-                "suite": "rust",
-                "pass_at_1": 0.91
-            }))
-            .unwrap(),
-        )
-        .unwrap();
+        let ws_root = crate::mens::gate_policy::tests::root();
+        crate::mens::gate_policy::tests::copy_tracked_reports(run.path(), &ws_root);
+        crate::mens::gate_policy::tests::write_relative_receipt(
+            run.path(),
+            &ws_root,
+            "harness",
+            crate::mens::gate_policy::tests::HARNESS_V2,
+            "pass",
+        );
         let recombined = run.path().join("recombined_full");
         std::fs::create_dir_all(&recombined).unwrap();
         std::fs::write(recombined.join("model.safetensors"), b"merged-weights").unwrap();
         std::fs::write(recombined.join("config.json"), b"{}").unwrap();
 
-        let m = stage_publish_bundle_spoke(run.path(), stage.path(), false, "ns", Some("rust"))
+        let m = stage_publish_bundle_spoke(run.path(), stage.path(), false, "ns", Some("harness"))
             .unwrap();
 
         // SYNC-01: ZERO files may exist at <stage_dir>/ root for non-vox-lang spokes.
@@ -3615,19 +3599,18 @@ mod tests {
         assert!(!stage.path().join("README.md").exists());
         assert!(!stage.path().join(HF_SYNC_MANIFEST_FILENAME).exists());
 
-        // Required artifacts must all exist under spokes/rust/.
+        // Required artifacts must all exist under spokes/harness/.
         for rel in [
-            "spokes/rust/candle_qlora_adapter.safetensors",
-            "spokes/rust/peft/adapter_config.json",
-            "spokes/rust/peft/adapter_model.safetensors",
-            "spokes/rust/adapter_manifest.json",
-            "spokes/rust/adapter_card.json",
-            "spokes/rust/training_manifest.json",
-            "spokes/rust/train-record.json",
-            "spokes/rust/gate_receipt.rust.json",
-            "spokes/rust/gate_receipt.json",
-            "spokes/rust/spoke_gates.json",
-            "spokes/rust/suite_report.rust.json",
+            "spokes/harness/candle_qlora_adapter.safetensors",
+            "spokes/harness/peft/adapter_config.json",
+            "spokes/harness/peft/adapter_model.safetensors",
+            "spokes/harness/adapter_manifest.json",
+            "spokes/harness/adapter_card.json",
+            "spokes/harness/training_manifest.json",
+            "spokes/harness/train-record.json",
+            "spokes/harness/gate_receipt.harness.json",
+            "spokes/harness/gate_receipt.json",
+            "spokes/harness/spoke_gates.json",
         ] {
             assert!(
                 stage.path().join(rel).is_file(),
@@ -3641,10 +3624,10 @@ mod tests {
         assert!(
             stage
                 .path()
-                .join("spokes/rust")
+                .join("spokes/harness")
                 .join(HF_SYNC_MANIFEST_FILENAME)
                 .is_file(),
-            "spoke hf_sync_manifest.json must live under spokes/rust/"
+            "spoke hf_sync_manifest.json must live under spokes/harness/"
         );
         // Merged model weights must NEVER be staged for a non-vox-lang spoke.
         assert!(
@@ -3655,59 +3638,52 @@ mod tests {
             m.files
         );
         // attribution_required=false -> NOTICE.md must be omitted.
-        assert!(!stage.path().join("spokes/rust/NOTICE.md").exists());
+        assert!(!stage.path().join("spokes/harness/NOTICE.md").exists());
     }
 
     #[test]
     fn verify_non_root_spoke_publish_gates_accepts_passing_spoke_receipt_without_ladder_collateral()
     {
-        let run = tempfile::tempdir().unwrap();
-        let ws_root = vox_corpus::training::contract::find_workspace_root();
-        let harness_policy_blake3 =
-            crate::mens::gate_policy::spoke_gate_rows(run.path(), ws_root.as_deref())
-                .into_iter()
-                .find(|r| r.spoke == "harness")
-                .map(|r| r.policy_blake3)
-                .unwrap_or_default();
-        std::fs::write(
-            run.path().join("gate_receipt.harness.json"),
-            serde_json::to_string_pretty(&serde_json::json!({
-                "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
-                "policy_blake3": harness_policy_blake3,
-                "overall_passed": true,
-                "gates": [
-                    {"name": "leakage", "passed": true, "block": true, "message": "ok"},
-                    {"name": "suite.harness_combined", "passed": true, "block": true, "message": "ok"}
-                ]
-            }))
-            .unwrap(),
-        )
-        .unwrap();
+        use crate::mens::gate_policy::tests::{
+            HARNESS_V2, root, tracked_run, write_relative_receipt,
+        };
+        let ws_root = root();
+        let run = tracked_run(&ws_root);
+        write_relative_receipt(run.path(), &ws_root, "harness", HARNESS_V2, "pass");
 
         let status = verify_non_root_spoke_publish_gates(run.path(), "harness", false)
             .expect("passing non-root spoke receipt must pass without ladder collateral report");
         assert_eq!(status, GateStatus::Passed);
 
-        std::fs::write(
-            run.path().join("gate_receipt.harness.json"),
-            serde_json::to_string_pretty(&serde_json::json!({
-                "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
-                "policy_blake3": harness_policy_blake3,
-                "overall_passed": false,
-                "gates": [
-                    {"name": "leakage", "passed": true, "block": true, "message": "ok"},
-                    {"name": "suite.harness_combined", "passed": false, "block": true, "message": "failed"}
-                ]
-            }))
-            .unwrap(),
-        )
-        .unwrap();
+        write_relative_receipt(run.path(), &ws_root, "harness", HARNESS_V2, "fail");
 
         let err = verify_non_root_spoke_publish_gates(run.path(), "harness", false)
             .expect_err("failing non-root spoke receipt must be blocked when force_ungated=false");
         assert!(
             err.to_string()
                 .contains("refusing to publish spoke `harness`")
+        );
+    }
+
+    #[test]
+    fn a_spoke_with_no_receipt_does_not_borrow_the_root_ladder_receipt() {
+        let run = tempfile::tempdir().unwrap();
+        let pin = crate::mens::gate_policy::tests::PIN_4B;
+        // A passing root ladder receipt, and a card that does not claim the harness spoke, so
+        // the ladder-only check has nothing to object to.
+        write_minimal_run_dir(run.path(), pin, true);
+        std::fs::write(
+            run.path().join("adapter_card.json"),
+            serde_json::json!({"base_model": pin}).to_string(),
+        )
+        .unwrap();
+        assert!(!run.path().join("gate_receipt.harness.json").exists());
+
+        let err = verify_non_root_spoke_publish_gates(run.path(), "harness", false)
+            .expect_err("a spoke with no receipt of its own must not publish on the ladder's");
+        assert!(
+            err.to_string().contains("gate_receipt.harness.json"),
+            "{err}"
         );
     }
 
@@ -3810,7 +3786,7 @@ mod tests {
         let m_true = stage_publish_bundle_spoke(
             run_true.path(),
             stage_true.path(),
-            false,
+            true, // NOTICE.md is under test, not the spoke gate
             "ns",
             Some("rust"),
         )
@@ -3848,7 +3824,7 @@ mod tests {
         let m_false = stage_publish_bundle_spoke(
             run_false.path(),
             stage_false.path(),
-            false,
+            true, // NOTICE.md is under test, not the spoke gate
             "ns",
             Some("rust"),
         )
@@ -4560,6 +4536,7 @@ mod tests {
             let mut card =
                 crate::mens::tensor::adapter_card::AdapterCard::for_test("qwen3_16g", "qlora");
             card.spokes = vec!["vox-lang".to_string()];
+            card.base_hf_id = pin.to_string();
             card.write_sidecar(&dir.path().join("candle_qlora_adapter.safetensors"))
                 .unwrap();
 
@@ -4572,26 +4549,11 @@ mod tests {
             );
 
             // Writing the valid spoke receipt allows publish to pass.
-            let vox_hash = crate::mens::gate_policy::policy_blake3(
-                root.as_deref(),
-                "mens/config/eval-gates.yaml",
-            )
-            .unwrap();
-            std::fs::write(
-                dir.path().join("gate_receipt.vox-lang.json"),
-                serde_json::to_string_pretty(&serde_json::json!({
-                    "schema": vox_eval::gate_state::RECEIPT_SCHEMA,
-                    "policy_blake3": vox_hash,
-                    "inputs": {"adapter_sha256": ""},
-                    "overall_passed": true,
-                    "gates": [
-                        {"name": "leakage", "passed": true, "block": true, "message": "ok"},
-                        {"name": "anti_stub", "passed": true, "block": true, "message": "ok"}
-                    ]
-                }))
-                .unwrap(),
-            )
-            .unwrap();
+            crate::mens::gate_policy::tests::write_bound_receipt(
+                dir.path(),
+                root.as_deref().unwrap(),
+                "vox-lang",
+            );
             verify_publish_gates(dir.path(), false).expect("applying spoke passed");
         }
 

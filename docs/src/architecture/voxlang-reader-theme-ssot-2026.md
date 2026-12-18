@@ -49,7 +49,7 @@ features are thin views over data we already have.
 
 | # | Feature | Why it matters for Vox docs | Starlight mapping | Data source |
 |---|---|---|---|---|
-| 1 | **Internal link hover previews** | Docs are dense with cross-links (crates, ADRs, SSOTs); a preview saves a page load per glance. | One small client script on `a[href^="/"]`; build emits a `previews.json` keyed by slug. | `title`, `description`, `kb:summary`. |
+| 1 | **Internal link hover previews** | Docs are dense with cross-links (crates, ADRs, SSOTs); a preview saves a page load per glance. | One small client script on same-origin links inside `.sl-markdown-content`; build emits a `previews.json` keyed by URL path. | `title`, `description`, `kb:summary`. |
 | 2 | **"At a glance" card** under the H1 | Readers need status before trust: shipped vs. aspirational, stability, last change, source. | Override `PageTitle` or extend `Banner.astro`. | `status`, stability page, git date, `editLink`. |
 | 3 | **Reader settings popover** | Long architecture pages; text size and width are personal. | Extend the existing inline `head` script that already stores sidebar/TOC state. | `localStorage` → `data-*` on `<html>`. |
 | 4 | **Related chips** under the title | Guides readers sideways within a topic instead of back to the sidebar. | Same component as #2. | Same `topic`/`domain` taxonomy prefLabel. |
@@ -70,7 +70,9 @@ revisit after the `eval.voxlang.org` sandbox is stable), and ads.
 
 Behaviour rules for #1, #3 and #6, so they are accessible from the start:
 
-- Previews open on hover after 300 ms **and** on keyboard focus; close on `Escape` and mouse-out.
+- Previews open on hover after 300 ms **and** on keyboard focus; close on `Escape`, on blur
+  (keyboard-opened) or mouse-out (hover-opened, after a short grace so the pointer can move onto
+  the card, per WCAG 1.4.13). Unrelated mouse movement never closes a keyboard-opened card.
   No preview on touch devices (`@media (hover: none)`), where a tap must just follow the link.
 - Settings change **only** `data-*` attributes on `<html>` (`data-text-size="s|m|l"`,
   `data-measure="narrow|wide"`, existing `data-theme`); CSS reacts through token overrides.
@@ -78,10 +80,10 @@ Behaviour rules for #1, #3 and #6, so they are accessible from the start:
 
 ## 3. Theming rules (anti-drift)
 
-Measured drift on 2026-12-10, `docs-astro/src/styles/` + `src/components/`, outside the token
-blocks: **843** literal colours, **104** literal font sizes, **10** literal font families,
-**57** `!important`. Every one is a place where an agent picked a value instead of a token,
-and where the two themes can disagree.
+Measured on 2026-12-10, `docs-astro/src/` styles, components and pages outside the token
+blocks held over 800 literal colours, about 100 literal font sizes and over 50 `!important`
+(current numbers: `BASELINE` in the test below). Every one is a place where an agent picked a
+value instead of a token, and where the two themes can disagree.
 
 **R1. One token file.** Colours live only in the two blocks at the top of
 `docs-astro/src/styles/reader-layout.css`: `:root` (dark, Basalt) and
@@ -120,16 +122,19 @@ covers layout regressions.
 `docs-astro/tests/unit/theme-drift.test.mjs` (run with
 `node --test docs-astro/tests/unit/theme-drift.test.mjs`) does two things:
 
-1. **Ratchet.** Counts literal colours, `font-size` values, `font-family` values and
-   `!important` across `src/styles/*.css` and `src/components/*.astro`, skipping the token
-   blocks and `@font-face`. A count above its baseline fails with a message naming the token to
-   use instead. When a cleanup lowers a count, lower the baseline in the same commit. Raising a
-   baseline is not allowed; it defeats the test.
+1. **Ratchet.** Counts literal colours (hex, colour functions, common named colours), font
+   sizes (including `clamp()` and the `font:` shorthand), font families and `!important` in every
+   `.css` and `.astro` file under `src/styles`, `src/components` and `src/pages`, subfolders
+   included. Only the first dark and first light `:root` blocks and `@font-face` are exempt. Each
+   count must equal its `BASELINE`: a new literal fails with a message naming the token to use,
+   and a cleanup fails until the baseline is lowered in the same commit, so freed headroom can't
+   be spent silently. Raising a baseline is not allowed; it defeats the test.
 2. **Theme parity.** Every colour token in the dark block must also be defined in the light
    block.
 
-The ratchet was checked by mutation: adding one `color: #ff0000` to `Banner.astro` makes it fail
-(`colorLiterals: 844 > baseline 843`), and removing it makes it pass again.
+The ratchet was checked by mutation: a planted `color: #ff0000`, `color: white`,
+`font: 600 1rem/1.2 "Inter"`, `font-size: clamp(…)`, `oklab(…)` or `! important` (in a
+subfolder) each raises its count, and removing one `!important` trips the lower-the-baseline check.
 
 ## 5. Checklist for an agent styling voxlang.org
 

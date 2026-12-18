@@ -454,6 +454,8 @@ pub enum GateState {
     /// A pass recorded under a rule, slice set or grader that is no longer current.
     NeedsReGate,
     Failed,
+    /// A relative verdict that showed the adapter neither better nor worse than its base.
+    Inconclusive,
     NotEvaluated,
 }
 impl GateState {
@@ -462,6 +464,7 @@ impl GateState {
             Self::Passed => "passed",
             Self::NeedsReGate => "needs re-gate",
             Self::Failed => "failed",
+            Self::Inconclusive => "inconclusive",
             Self::NotEvaluated => "not evaluated",
         }
     }
@@ -471,6 +474,7 @@ impl GateState {
             Self::Passed => "gate-passed",
             Self::NeedsReGate => "gate-needs-re-gate",
             Self::Failed => "gate-failed",
+            Self::Inconclusive => "gate-inconclusive",
             Self::NotEvaluated => "gate-not-evaluated",
         }
     }
@@ -608,7 +612,9 @@ pub(crate) fn gate_of(rec: &RunRecords) -> GateFact {
                     });
                 }
             }
-            vox_eval::gate_state::GateState::Failed => {
+            // Both block: an inconclusive ladder is never published as passed.
+            vox_eval::gate_state::GateState::Failed
+            | vox_eval::gate_state::GateState::Inconclusive => {
                 if gates.is_empty() && failed_refusal.is_none() {
                     gates.push(("ladder".to_string(), ladder.reason.clone()));
                 }

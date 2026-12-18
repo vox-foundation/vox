@@ -1,7 +1,7 @@
 ---
 phase: 314-held-out-reasoning-set-bench-02-bench-03
 fixed_at: 2026-10-26T16:55:00-07:00
-review_path: /Users/brbrainerd/dev/vox/.planning/phases/314-held-out-reasoning-set-bench-02-bench-03/314-REVIEW.md
+review_path: .planning/phases/314-held-out-reasoning-set-bench-02-bench-03/314-REVIEW.md
 iteration: 1
 findings_in_scope: 1
 fixed: 1

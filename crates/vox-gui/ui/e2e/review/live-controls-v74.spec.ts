@@ -106,14 +106,14 @@ test.describe('Milestone v7.4 Live-Control IPC Round-Trip Suite (AXIS-CONCEPT-CV
     await expect(vadKnob).toHaveAttribute('aria-valuenow', '50');
     await expect(vadKnob).toHaveAttribute('aria-valuetext', '50%');
 
-    // Vertical pointer drag commit on Capture Window knob (5s -> >5s)
+    // Horizontal pointer drag commit on Capture Window slider (5s -> >5s)
     const winBox = await windowKnob.boundingBox();
     expect(winBox).not.toBeNull();
     const cx = winBox!.x + winBox!.width / 2;
     const cy = winBox!.y + winBox!.height / 2;
     await page.mouse.move(cx, cy);
     await page.mouse.down();
-    await page.mouse.move(cx, cy - 34, { steps: 5 });
+    await page.mouse.move(cx + 80, cy, { steps: 5 });
     await page.mouse.up();
     const updatedSeconds = Number(await windowKnob.getAttribute('aria-valuenow'));
     expect(updatedSeconds).toBeGreaterThan(5);
@@ -270,9 +270,9 @@ test.describe('Milestone v7.4 Live-Control IPC Round-Trip Suite (AXIS-CONCEPT-CV
     await expect(page.getByText('#gui-run-1')).toBeVisible();
     await expect(page.getByText('#gui-run-4')).toBeVisible();
 
-    // Click RomanBrassGauge ("Failed") in header frieze and verify active filter toggles cleanly
+    // Click RomanBrassGauge ("Failed") in the top bar and verify active filter toggles cleanly
     const failedGauge = page
-      .locator('header button[data-roman-gauge="true"]')
+      .locator('#surface-topbar-actions-slot button')
       .filter({ hasText: 'Failed' });
     await expect(failedGauge).toHaveAttribute('aria-pressed', 'false');
     await failedGauge.click();

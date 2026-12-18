@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
+
+PackageIdentifier: VoxFoundation.Vox
+PackageVersion: @VERSION@
+PackageLocale: en-US
+Publisher: Vox Foundation
+PublisherUrl: https://github.com/vox-foundation
+PublisherSupportUrl: https://github.com/vox-foundation/vox/issues
+PackageName: Vox
+PackageUrl: https://voxlang.org
+License: Apache-2.0
+LicenseUrl: https://github.com/vox-foundation/vox/blob/main/LICENSE
+ShortDescription: Vox language toolchain command-line interface
+Description: The vox command-line interface - compile, run, bundle and diagnose Vox workspaces. Adds vox.exe to the system PATH.
+Moniker: vox
+Tags:
+- compiler
+- developer-tools
+- language
+- vox
+ReleaseNotesUrl: https://github.com/vox-foundation/vox/releases/tag/@TAG@
+ManifestType: defaultLocale
+ManifestVersion: 1.12.0

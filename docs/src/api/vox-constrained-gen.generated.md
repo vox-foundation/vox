@@ -20,7 +20,7 @@ status: current
 
 # `vox-constrained-gen`
 
-**Crate:** `vox-constrained-gen` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-constrained-gen` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Grammar-constrained inference engine for Vox — Earley/PDA backends, deadlock watchdog, and stream-of-revision.
 

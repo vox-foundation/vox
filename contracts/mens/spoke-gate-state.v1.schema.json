@@ -54,6 +54,7 @@
             "enum": [
               "passed",
               "failed",
+              "inconclusive",
               "needs_re_gate",
               "not_run"
             ]

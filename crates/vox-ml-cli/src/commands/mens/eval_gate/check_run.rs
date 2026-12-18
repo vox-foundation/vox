@@ -164,6 +164,16 @@ fn resolve_candidate_path(raw: &str, run_dir: &Path, repo_root: Option<&Path>) -
     None
 }
 
+/// Workspace corpus directories scanned for every run, whatever it trained on.
+const DEFAULT_CORPUS_DIRS: [&str; 2] = ["mens/data", "target/dogfood"];
+
+/// How many existing training files or directories the run's own manifests name. Zero means
+/// the data the run trained on cannot be found, whatever else the workspace holds.
+pub(crate) fn run_declared_training_targets(run_dir: &Path, repo_root: &Path) -> usize {
+    let (dirs, files) = resolve_run_corpus_targets(Some(run_dir), Some(repo_root));
+    files.len() + dirs.len() - DEFAULT_CORPUS_DIRS.len()
+}
+
 /// Resolve corpus directories and explicit training JSONL files recorded in
 /// `<run_dir>/training_manifest.json`, `<run_dir>/manifest.json`, and
 /// `<run_dir>/train-record.json` (in addition to default workspace corpus dirs).
@@ -172,7 +182,7 @@ pub(crate) fn resolve_run_corpus_targets(
     repo_root: Option<&Path>,
 ) -> (Vec<PathBuf>, Vec<PathBuf>) {
     let mut dirs: Vec<PathBuf> = match repo_root {
-        Some(root) => vec![root.join("mens/data"), root.join("target/dogfood")],
+        Some(root) => DEFAULT_CORPUS_DIRS.iter().map(|d| root.join(d)).collect(),
         None => Vec::new(),
     };
     let mut files: Vec<PathBuf> = Vec::new();

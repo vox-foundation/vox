@@ -20,7 +20,7 @@ status: current
 
 # `vox-plugin-nvml-probe`
 
-**Crate:** `vox-plugin-nvml-probe` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-plugin-nvml-probe` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Hardware probe plugin: NVML for NVIDIA GPU introspection.
 

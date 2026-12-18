@@ -320,6 +320,9 @@ pub fn run_training_loop(
     let mut skip_no_supervised_positions: u64 = 0;
     let mut skip_short_seq: u64 = 0;
     let mut skip_curriculum: u64 = 0;
+    let mut truncated_rows: u64 = 0;
+    let mut prompt_trimmed_rows: u64 = 0;
+    let mut rows_encoded: u64 = 0;
     let mut skip_token_id_oob: u64 = 0;
     let mut skipped_syntax_spans: u64 = 0;
     let mut token_oob_warned = false;
@@ -485,6 +488,11 @@ pub fn run_training_loop(
 
                 total_tokens += enc.raw_token_len;
                 skipped_syntax_spans += enc.skipped_syntax_spans as u64;
+                let trunc =
+                    encoding::truncation_flags(enc.raw_token_len, enc.trunc_offset, config.seq_len);
+                rows_encoded += 1;
+                truncated_rows += u64::from(trunc.truncated);
+                prompt_trimmed_rows += u64::from(trunc.prompt_trimmed);
 
                 if !encoding::token_ids_in_model_vocab(&enc.ids, bundle.vocab)
                     || enc
@@ -637,10 +645,9 @@ pub fn run_training_loop(
                     None => forward::HeadCeMode::EagerTape,
                 };
                 let loss_val_micro = if bin.len() == 1
-                    && last_item.enc.rejected.is_some()
                     && config.orpo_lambda > 0.0
+                    && let Some(rej) = last_item.enc.rejected.as_ref()
                 {
-                    let rej = last_item.enc.rejected.as_ref().expect("checked");
                     let orpo_res = match orpo::forward_orpo_pair(
                         &model,
                         &last_item.enc.ids,
@@ -1221,6 +1228,9 @@ pub fn run_training_loop(
             skip_curriculum,
             skip_token_id_oob,
             skip_syntax_spans: skipped_syntax_spans,
+            truncated_rows,
+            prompt_trimmed_rows,
+            rows_encoded,
         },
         run_start_inst,
         peak_metal_bytes,

@@ -474,6 +474,9 @@ pub(super) fn tool_input_schema(name: &str) -> Map<String, Value> {
         "vox_gsd_list_documents" => {}
         "vox_gsd_store_document" => {}
         "vox_gsd_get_document" => {}
+        "vox_predict_complete" => {}
+        "vox_predict_status" => {}
+        "vox_predict_feedback" => {}
         _ => {}
     }
 

@@ -20,7 +20,7 @@ status: current
 
 # `vox-cli`
 
-**Crate:** `vox-cli` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-cli` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Vox command-line interface: compile, run, bundle, and workspace diagnostics.
 

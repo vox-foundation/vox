@@ -583,7 +583,7 @@ async fn v91_polyglot_external_repo_self_healing_openwiki_e2e_proof() {
         symbol_span_hash: String::new(),
     };
     let initial_judgment = judge
-        .judge(&initial_claim, &[evidence_span.clone()])
+        .judge(&initial_claim, std::slice::from_ref(&evidence_span))
         .expect("NLI judge initial run");
     assert_eq!(
         initial_judgment.verdict,
@@ -596,7 +596,7 @@ async fn v91_polyglot_external_repo_self_healing_openwiki_e2e_proof() {
         &main_repo,
         "docs/guide.md",
         claim_line_no,
-        &[citation.clone()],
+        std::slice::from_ref(&citation),
         &[evidence_span],
         &rewriter,
         Some(&judge),

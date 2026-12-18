@@ -1,0 +1,29 @@
+{
+  "schema": "vox_predict_set_v1",
+  "kind": "reply_chips",
+  "tier": "dev",
+  "set_id": "reply_chips-dev-v1",
+  "provenance": {
+    "authorship": "llm-generated",
+    "authorship_model": "claude-sonnet-5-5",
+    "created": "2026-12-12",
+    "verification_steps": [
+      "Mechanical lint by validate_set (schema, spread, hygiene, provenance fields) and the scrub cross-check (every context equals what the engine's scrub_turn returns and contains no secret shape).",
+      "The author's own second pass of every item against a checklist: no private data, the reference is a plausible human reply, the item is not answerable by echoing the context, no near-duplicate of another item in the same file."
+    ],
+    "independent_human_review": false,
+    "human_attested_by": null
+  },
+  "items": [
+    {"id": "rc-d-01", "group": "confirmation_request", "context": "I will rename the files so they follow the same pattern. The old names are listed in a text file for reference. Is that acceptable?", "references": ["Yes, that works", "Hold off a moment", "Only the photos though"]},
+    {"id": "rc-d-02", "group": "confirmation_request", "context": "I can turn off the notifications for the weekend. They will come back on Monday morning. Should I do it?", "references": ["Yes, please", "Just the loud ones", "Leave them as they are"]},
+    {"id": "rc-d-03", "group": "clarifying_question", "context": "What time zone are your colleagues in? I want the meeting time to work for everyone. Roughly is fine.", "references": ["Mostly the west coast", "A mix of three", "Mine and one in Europe"]},
+    {"id": "rc-d-04", "group": "clarifying_question", "context": "Which programming language is the existing code written in? I want to match its style. A rough guess helps too.", "references": ["Mostly Python", "It is a mix", "I would have to check"]},
+    {"id": "rc-d-05", "group": "options_offered", "context": "I can export it as a picture or as a document. The picture is smaller. The document keeps the text selectable.", "references": ["The document, please", "Picture is fine", "Whichever is smaller"]},
+    {"id": "rc-d-06", "group": "options_offered", "context": "We could paint the room white, pale green, or light gray. White makes it feel bigger. Pale green is calmer.", "references": ["Pale green sounds nice", "Go with gray", "White, to keep it bright"]},
+    {"id": "rc-d-07", "group": "task_done", "context": "The folder is now organized by year and month. I left the originals in the archive folder. It took less than a minute.", "references": ["Thanks, that is tidy", "Can you do the downloads too?", "Nice work"]},
+    {"id": "rc-d-08", "group": "task_done", "context": "I booked the table for four people on Saturday evening. The restaurant sent a confirmation. I added it to your calendar.", "references": ["Wonderful, thank you", "Please book a taxi too", "Perfect"]},
+    {"id": "rc-d-09", "group": "error_report", "context": "The page could not be translated because the server timed out. The text is saved so nothing was lost. I can start over if you want.", "references": ["Okay, try it once more", "Wait a few minutes first", "Use a smaller section"]},
+    {"id": "rc-d-10", "group": "error_report", "context": "I could not find a file called budget in that folder. There are only three files there, and none look similar. Maybe it was moved.", "references": ["Search the whole disk", "It may be on my laptop", "Never mind then"]}
+  ]
+}

@@ -58,11 +58,8 @@ fn select_condense_llm_config(
     let models_arc = state.orchestrator.models_handle();
     let registry = crate::sync_poison::poison_rw_read(models_arc.read(), "models registry").ok()?;
     let outcome = select::select(&SelectionIntent::context_condense(), &registry)?;
-    let local_only = vox_orchestrator::route_policy::inference_privacy_local_only_from_env();
-    if !vox_orchestrator::route_policy::privacy_allows_model_for_mode(
-        &outcome.model_spec,
-        local_only,
-    ) {
+    let privacy_mode = vox_orchestrator::route_policy::inference_privacy_mode();
+    if !vox_orchestrator::route_policy::privacy_allows_model(&outcome.model_spec, privacy_mode) {
         return None;
     }
     let mut cfg = super::agent_loop::model_spec_to_llm_config(&outcome.model_spec)?;

@@ -41,7 +41,7 @@ extract_cued_answer scans cues right-to-left, rejects English prose stopwords, a
 ## Lessons
 
 ### Implementation details and REGFIX-01..04 scope are documented in [345-01...
-Implementation details and `REGFIX-01..04` scope are documented in [345-01-SUMMARY.md](file:///Users/brbrainerd/dev/vox/.planning/phases/345-mens-regression-root-cause-fixes/345-01-SUMMARY.md).
+Implementation details and `REGFIX-01..04` scope are documented in [345-01-SUMMARY.md](.planning/phases/345-mens-regression-root-cause-fixes/345-01-SUMMARY.md).
 
 **Context:** Verified in phase acceptance checks.
 **Source:** 345-VERIFICATION.md

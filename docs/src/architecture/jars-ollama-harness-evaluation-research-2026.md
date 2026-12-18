@@ -1,6 +1,6 @@
 ---
 title: "JARS, FST/FTT Token Reduction, and Local Ollama Harness Architecture (2026)"
-description: "Cross-repo research and implementation specification for Joint Adaptive Routing & Scoring (JARS), Just-About-Right (JAR) [-2..+2] calibration, Compiled FST + Fuzzy-Trace Theory (FTT) Gist-Capsule token reduction, and zero-spend local Ollama evaluation across Vox, gigme, greaterFool, and ngi.video SSOT."
+description: "Cross-repo research and implementation specification for Joint Adaptive Routing & Scoring (JARS), Just-About-Right (JAR) [-2..+2] calibration, Compiled FST + Fuzzy-Trace Theory (FTT) Gist-Capsule token reduction, and zero-spend local Ollama evaluation across Vox, gigme, greaterFool, and the private platform repo SSOT."
 category: "Architecture SSOTs"
 status: "roadmap"
 topic: "model-evaluation"
@@ -20,7 +20,7 @@ This architecture specification documents the unified Joint Adaptive Routing and
 
 ## 1. Purpose & Cross-Repo Context
 
-This specification documents the unified **JARS / JARVS + FST/FTT Classifier Token-Reduction & Local Ollama Architecture** shared across **`Vox`** (`vox-orchestrator`, `vox-eval`, `vox-mcp-registry`, `vox-sampler`), **`gigme`** (Scout v2.0), **`greaterFool`** (FTT Dual-Trace Orchestrator v1.2), and the polyglot single source of truth in **`ngi.video/packages/platform-ssot`**.
+This specification documents the unified **JARS / JARVS + FST/FTT Classifier Token-Reduction & Local Ollama Architecture** shared across **`Vox`** (`vox-orchestrator`, `vox-eval`, `vox-mcp-registry`, `vox-sampler`), **`gigme`** (Scout v2.0), **`greaterFool`** (FTT Dual-Trace Orchestrator v1.2), and the polyglot single source of truth in **`private/platform-ssot`**.
 
 It extends two foundational Vox architecture documents:
 - [`context-management-mechanics-research-2026-07-31.md`](./context-management-mechanics-research-2026-07-31.md) (prompt-cache `tools -> system -> messages` prefix ordering, `clear_tool_uses_20250919`, `compact_20260112`)
@@ -34,13 +34,13 @@ It extends two foundational Vox architecture documents:
 Across our chat and agent harnesses, replacing ad-hoc surface regexes with a two-stage deterministic + grammar-constrained classifier eliminates both regex brittleness and cloud router latency:
 
 1. **Tier 0 — Compiled FST & Clause-Scoped Concept-Frame Scorer (`<0.1 ms`, `$0`)**:
-   - Uses `tantivy-fst` in Rust (`crates/vox-mcp-registry`, `crates/vox-orchestrator`) and `semanticIntentScorer.ts` in TypeScript (`gigme`, `ngi.video/packages/platform-ssot`) to map morphological stems to weighted semantic frames (`constraint_correction`, `search_recalibration`, `memory_audit`, `deep_synthesis`, `tool_discovery`).
+   - Uses `tantivy-fst` in Rust (`crates/vox-mcp-registry`, `crates/vox-orchestrator`) and `semanticIntentScorer.ts` in TypeScript (`gigme`, `private/platform-ssot`) to map morphological stems to weighted semantic frames (`constraint_correction`, `search_recalibration`, `memory_audit`, `deep_synthesis`, `tool_discovery`).
    - Enforces the **Clause-Scoped Negation Parity Invariant** (`N_snip === N_win (mod 2)`): negation operators (`not`, `never`, `without`, `refuse`, `cannot`) invert concept polarity only within their clause boundary (`but`, `however`, `;`, `.`), preventing false-positive intent triggers on negated statements.
 2. **Tier 1 — Pushdown / Earley Grammar-Constrained Local Classification (`crates/vox-sampler/src/earley.rs`)**:
    - When Tier 0 confidence falls in the borderline ambiguity band $[0.35, 0.72)$, a local model (`huihui_ai/qwen3-abliterated:8b` via Ollama or `vox-populi` local inference) is invoked with `EarleySampler` / JSON-schema logit masking (`<40 µs/token` overhead), guaranteeing valid structured output in a single pass.
 
 ### 2.2 Pillar 2: Fuzzy-Trace Theory (FTT) Gist-Capsule Multi-Turn Token Reduction
-Instead of running a heavy secondary neural token pruner (`LLMLingua-2`, which adds `50–180 ms` and risks stripping negation words or identifiers), multi-turn history is compressed using **Fuzzy-Trace Theory (Reyna & Brainerd, 1995)** dual-trace memory (`compressTurnToGistCapsule` in `ngi.video/packages/platform-ssot/src/harness.ts`):
+Instead of running a heavy secondary neural token pruner (`LLMLingua-2`, which adds `50–180 ms` and risks stripping negation words or identifiers), multi-turn history is compressed using **Fuzzy-Trace Theory (Reyna & Brainerd, 1995)** dual-trace memory (`compressTurnToGistCapsule` in `private/platform-ssot/src/harness.ts`):
 
 - **Verbatim Trace Window (Last $W = 4$ messages)**: Retained verbatim to preserve immediate local co-reference, code blocks, and exact numeric values.
 - **Gist Capsule Ledger (Older turns $> W$)**: Distilled deterministically in `<0.05 ms` into structured single-line capsules (`T{i}[frame=...,tools=...,choice=...]: anchor`), preserving 100% of quantitative anchors, entity IDs, and negation polarity while cutting 8-turn conversational history tokens by **54.1–60.9%**.

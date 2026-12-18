@@ -17,8 +17,8 @@
 ## Reference Artifacts & Architecture Research
 
 - Persistent Repository Research Doc: `docs/src/architecture/swarm-observability-and-populi-mesh-research-2026.md`
-- Approved Concept Art Proposal: `/Users/brbrainerd/.gemini/antigravity/brain/dd81d5dc-d58a-4584-a0ad-1761e1a1f535/vox_concilium_concept_art_proposal.md`
-- Interactive HTML Prototype: `/Users/brbrainerd/.gemini/antigravity/brain/dd81d5dc-d58a-4584-a0ad-1761e1a1f535/vox_concilium_concept_prototype.html`
+- Approved Concept Art Proposal: `$HOME/.gemini/antigravity/brain/dd81d5dc-d58a-4584-a0ad-1761e1a1f535/vox_concilium_concept_art_proposal.md`
+- Interactive HTML Prototype: `$HOME/.gemini/antigravity/brain/dd81d5dc-d58a-4584-a0ad-1761e1a1f535/vox_concilium_concept_prototype.html`
 - High-Resolution Concept Renders:
-  - `/Users/brbrainerd/.gemini/antigravity/brain/dd81d5dc-d58a-4584-a0ad-1761e1a1f535/vox_concilium_ui_concept_1794792064030.jpg`
-  - `/Users/brbrainerd/.gemini/antigravity/brain/dd81d5dc-d58a-4584-a0ad-1761e1a1f535/vox_populi_mesh_swarm_topology_ui_v2_1794792098519.jpg`
+  - `$HOME/.gemini/antigravity/brain/dd81d5dc-d58a-4584-a0ad-1761e1a1f535/vox_concilium_ui_concept_1794792064030.jpg`
+  - `$HOME/.gemini/antigravity/brain/dd81d5dc-d58a-4584-a0ad-1761e1a1f535/vox_populi_mesh_swarm_topology_ui_v2_1794792098519.jpg`

@@ -21,7 +21,7 @@ affects:
   - crates/vox-gui/src/main.rs
   - crates/vox-gui/ui/src/
   - crates/vox-gui/ui/e2e/
-  - /Users/brbrainerd/dev/vox-ops/crates/vox-ops-auth-relay/
+  - $HOME/dev/vox-ops/crates/vox-ops-auth-relay/
 requirements-completed: [AUTH-03, OPS-04]
 completed: 2026-12-06
 ---

@@ -1,0 +1,28 @@
+# Pre-registered relative gate for the rust spoke (phase 662, GATE-02/03).
+# The adapter is judged against its own frozen base on the same items.
+# Never edit this file after registration: a changed rule needs a new versioned file.
+rule: relative_v2
+spoke: rust
+preregistered: "2026-12-11"
+prompt_layout: legacy
+primary:
+  suite: rust_bench
+  alpha: 0.05 # two-sided exact McNemar
+  effect: 0.12
+  min_power: 0.80
+  design_discordance: 0.30
+guards:
+  min_n: 100
+  ni_margin: 0.10
+  ni_z: 1.959964
+diagnostics:
+  holm_alpha: 0.05
+combined_of: []
+report_only: [pass_rate]
+note: >-
+  Rust is gated relative to its frozen base under the same rules as harness. rust_bench has 80
+  items, so design power for +0.12 at discordance 0.30 is below 0.80: this policy can FAIL a rust
+  adapter but reads INCONCLUSIVE, never PASS (it cannot PASS at n=80), until the suite is enlarged.
+  A size whose per-item base is not frozen cannot pass and never falls back to the old absolute
+  floor. design_discordance 0.30 was fixed on 2026-12-11 after the v99 to v115 rust results
+  (including v113 at 30/80 against base 32/80) had already been seen.

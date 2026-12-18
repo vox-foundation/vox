@@ -20,7 +20,7 @@ status: current
 
 # `vox-publisher`
 
-**Crate:** `vox-publisher` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-publisher` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Unified news syndication and publishing for vox
 

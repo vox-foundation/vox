@@ -1,0 +1,83 @@
+{
+  "schema": "vox_mens_attempt_ledger_v1",
+  "spoke": "harness",
+  "size": "2B",
+  "entries": [
+    {
+      "seq": 1,
+      "prev_blake3": "genesis",
+      "kind": "trained",
+      "run_id": "20261204T193853Z",
+      "adapter_sha256": "72af2528d662f60c9a1dd020df37806e8b3815d9442a599452d643387e34b7d9",
+      "receipt": {
+        "file": "contracts/reports/mens/v99-regate/qwen35_2b/gate_receipt.harness.json",
+        "blake3": "a6f0f6454417a1bd6579c312062824c4b31e6f3c146483d287dd02e5ce16a51c",
+        "verdict": "pass"
+      },
+      "manifest": {
+        "lora_rank": 16,
+        "lora_alpha": 16.0,
+        "use_rslora": false,
+        "lr": 0.000025,
+        "epochs": 2,
+        "seq_len": 1536,
+        "grad_accum": 4,
+        "steps": 110,
+        "max_runtime_secs": 5100,
+        "curriculum": null,
+        "corpus_hash": "e938858ab1b62305",
+        "train_data_sha256": "9d9bf14c2ff1d220820b01deef5a712076239f2579622d4f271c4f9471d78622",
+        "base_revision": "15852e8c16360a2fea060d615a32b45270f8a8fc",
+        "seed": 42
+      },
+      "preflight": {
+        "capped": false,
+        "run_status": "trained",
+        "complete": true,
+        "clean": false,
+        "flags": [
+          "truncation_unknown"
+        ],
+        "details": {
+          "truncation": {
+            "state": "unknown",
+            "reason": "vox_mens_training_skip_stats_v1 has no usable truncation counters (written before they existed, or no rows were encoded)"
+          },
+          "skips": {
+            "skip_short_seq": 0,
+            "skip_curriculum": 222,
+            "skip_no_supervised_positions": 0,
+            "skip_token_id_oob": 0
+          },
+          "progress": {
+            "optimizer_steps": 110,
+            "planned_optimizer_steps": 558,
+            "epoch_complete_events": 2,
+            "epochs_configured": 2,
+            "note": "an epoch event can mark a partial epoch on a capped run"
+          },
+          "scale": {
+            "lora_rank": 16,
+            "lora_alpha": 16.0,
+            "use_rslora": false,
+            "effective_scale": 1.0,
+            "formula_status": "unverified_in_trainer",
+            "siblings": [
+              {
+                "size": "0.8B",
+                "lora_alpha": 16.0,
+                "use_rslora": false,
+                "effective_scale": 1.0
+              }
+            ],
+            "sibling_median_effective": 1.0,
+            "sibling_median_alpha": 16.0
+          }
+        }
+      },
+      "diagnosis": null,
+      "observations": [],
+      "target_seq": null
+    }
+  ]
+}

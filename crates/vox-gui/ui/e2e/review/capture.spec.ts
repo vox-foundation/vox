@@ -55,6 +55,9 @@ async function captureOne(
 
   const t0 = Date.now();
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // Freeze the page clock so relative/absolute timestamps render the same
+  // pixels every night: the AI review skips captures whose sha256 is unchanged.
+  await page.clock.setFixedTime(new Date('2026-01-01T12:00:00Z'));
   await installMock(page, state.mock ?? 'rich', surface);
   if (state.initFlags && Object.keys(state.initFlags).length > 0) {
     await page.addInitScript((flags) => {

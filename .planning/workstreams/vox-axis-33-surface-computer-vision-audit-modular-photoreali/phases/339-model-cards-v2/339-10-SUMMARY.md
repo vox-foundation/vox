@@ -29,5 +29,5 @@ completed: 2026-11-13
 
 ## Key Results
 - Verified `mens/runs/hub_cards/` contains rendered `README.md` + `assets/scorecard.svg` for `vox-mens-qwen3-{0.6b,1.7b,4b,8b,14b,32b}`, `vox-mens-index/{README.md,ladder_index.json,assets/overview.svg}`, and `vox-mens-playground/{README.md,index.html}`.
-- Ran `VOX_HUB_CARDS_DIR=/Users/brbrainerd/dev/vox/mens/runs/hub_cards cargo test -p vox-populi --features mens-hf-hub --lib lints_hold_on_rendered_cards_dir -- --ignored` -> `1 passed; 0 failed`.
+- Ran `VOX_HUB_CARDS_DIR=mens/runs/hub_cards cargo test -p vox-populi --features mens-hf-hub --lib lints_hold_on_rendered_cards_dir -- --ignored` -> `1 passed; 0 failed`.
 - Authored `mens/runs/hub_cards/REVIEW.md`; remote Hub upload intentionally held for operator approval.

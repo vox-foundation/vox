@@ -4,6 +4,7 @@
 //! (such as `oMLX` or `llama.cpp`) using a dedicated `std::thread::spawn` + current-thread Tokio
 //! runtime per request so callers inside `#[tokio::main]` never hit nested-runtime panics.
 
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
@@ -281,7 +282,71 @@ pub fn build_openai_chat_request(
     Ok(body)
 }
 
-/// Call a local OpenAI-compatible HTTP endpoint synchronously from a dedicated OS thread.
+fn is_loopback_endpoint(endpoint: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(endpoint.trim()) else {
+        return false;
+    };
+    if !matches!(url.scheme(), "http" | "https") {
+        return false;
+    }
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    if host.eq_ignore_ascii_case("localhost") {
+        return true;
+    }
+    host.trim_matches(['[', ']'])
+        .parse::<std::net::IpAddr>()
+        .is_ok_and(|ip| ip.is_loopback())
+}
+
+fn shared_http_client(loopback: bool) -> &'static reqwest::Client {
+    static DEFAULT_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    static LOOPBACK_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    let timeout = Duration::from_secs(600);
+    if loopback {
+        LOOPBACK_CLIENT.get_or_init(|| {
+            vox_http_client::client_builder()
+                .no_proxy()
+                .timeout(timeout)
+                .build()
+                .unwrap_or_else(|_| vox_http_client::client())
+        })
+    } else {
+        DEFAULT_CLIENT.get_or_init(|| {
+            vox_http_client::client_builder()
+                .timeout(timeout)
+                .build()
+                .unwrap_or_else(|_| vox_http_client::client())
+        })
+    }
+}
+
+fn shared_endpoint_runtime() -> Result<&'static tokio::runtime::Runtime> {
+    static RUNTIME: OnceLock<std::result::Result<tokio::runtime::Runtime, String>> =
+        OnceLock::new();
+    let res = RUNTIME.get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .map_err(|e| e.to_string())
+    });
+    res.as_ref()
+        .map_err(|e| anyhow::anyhow!("building local HTTP endpoint runtime: {e}"))
+}
+
+fn truncate_error_body(body: &str, max_chars: usize) -> String {
+    let mut chars = body.chars();
+    let prefix: String = chars.by_ref().take(max_chars).collect();
+    if chars.next().is_some() {
+        format!("{prefix}... ({} bytes total)", body.len())
+    } else {
+        prefix
+    }
+}
+
+/// Call a local OpenAI-compatible HTTP endpoint synchronously without nesting Tokio runtimes.
 pub fn infer_via_openai_endpoint(
     endpoint: &str,
     endpoint_model: &str,
@@ -290,17 +355,11 @@ pub fn infer_via_openai_endpoint(
     let effort = std::env::var("VOX_MENS_ENDPOINT_REASONING_EFFORT").ok();
     let payload = build_openai_chat_request(prompt_json, endpoint_model, effort.as_deref())?;
     let url = format!("{}/chat/completions", endpoint.trim_end_matches('/'));
+    let client = shared_http_client(is_loopback_endpoint(endpoint));
 
-    let handle = std::thread::spawn(move || -> Result<String> {
-        let rt = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .context("building local HTTP endpoint runtime")?;
+    let run = move || -> Result<String> {
+        let rt = shared_endpoint_runtime()?;
         rt.block_on(async move {
-            let client = reqwest::Client::builder()
-                .timeout(Duration::from_secs(600))
-                .build()
-                .context("building HTTP client")?;
             let t0 = Instant::now();
             let resp = client
                 .post(&url)
@@ -310,21 +369,22 @@ pub fn infer_via_openai_endpoint(
                 .with_context(|| format!("POST {url}"))?;
             let status = resp.status();
             let raw_body = resp.text().await.context("reading HTTP response body")?;
+            let preview = truncate_error_body(&raw_body, 512);
             if !status.is_success() {
-                bail!("endpoint {url} returned HTTP {status}: {raw_body}");
+                bail!("endpoint {url} returned HTTP {status}: {preview}");
             }
             let v: Value = serde_json::from_str(&raw_body)
-                .with_context(|| format!("parsing JSON from {url}: {raw_body}"))?;
+                .with_context(|| format!("parsing JSON from {url}: {preview}"))?;
             let choice = v
                 .get("choices")
                 .and_then(Value::as_array)
                 .and_then(|arr| arr.first())
                 .ok_or_else(|| {
-                    anyhow::anyhow!("endpoint response missing choices[0]: {raw_body}")
+                    anyhow::anyhow!("endpoint response missing choices[0]: {preview}")
                 })?;
             let msg = choice
                 .get("message")
-                .ok_or_else(|| anyhow::anyhow!("endpoint choice missing message: {raw_body}"))?;
+                .ok_or_else(|| anyhow::anyhow!("endpoint choice missing message: {preview}"))?;
             let generated_text = extract_openai_assistant_text(msg);
             let finish_reason = choice
                 .get("finish_reason")
@@ -351,11 +411,15 @@ pub fn infer_via_openai_endpoint(
             }
             Ok(out.to_string())
         })
-    });
+    };
 
-    handle
-        .join()
-        .map_err(|_| anyhow::anyhow!("HTTP endpoint worker thread panicked"))?
+    if tokio::runtime::Handle::try_current().is_ok() {
+        std::thread::spawn(run)
+            .join()
+            .map_err(|_| anyhow::anyhow!("HTTP endpoint worker thread panicked"))?
+    } else {
+        run()
+    }
 }
 
 #[cfg(test)]
@@ -495,5 +559,39 @@ mod tests {
         let tc = vox_eval::episode::parse_tool_call(&extracted).expect("parsed tool_call");
         assert_eq!(tc.name, "vox_capability_explain");
         assert_eq!(tc.arguments, json!({"thing": "db"}));
+    }
+
+    #[test]
+    fn loopback_endpoint_detection_rejects_prefix_lookalikes_and_reuses_clients() {
+        assert!(is_loopback_endpoint("http://127.0.0.1:8080"));
+        assert!(is_loopback_endpoint("http://localhost:8080/v1"));
+        assert!(is_loopback_endpoint("http://[::1]:8080"));
+        assert!(is_loopback_endpoint("https://localhost:8443"));
+        assert!(!is_loopback_endpoint("http://localhost.evil.com"));
+        assert!(!is_loopback_endpoint("http://127.0.0.1.nip.io"));
+        assert!(!is_loopback_endpoint("https://api.openai.com/v1"));
+
+        assert!(std::ptr::eq(
+            shared_http_client(true),
+            shared_http_client(true)
+        ));
+        assert!(std::ptr::eq(
+            shared_http_client(false),
+            shared_http_client(false)
+        ));
+        assert!(!std::ptr::eq(
+            shared_http_client(true),
+            shared_http_client(false)
+        ));
+    }
+
+    #[test]
+    fn truncate_error_body_caps_long_responses() {
+        let short = "ok";
+        assert_eq!(truncate_error_body(short, 512), "ok");
+        let long = "x".repeat(700);
+        let preview = truncate_error_body(&long, 512);
+        assert!(preview.starts_with(&"x".repeat(512)));
+        assert!(preview.contains("700 bytes total"));
     }
 }

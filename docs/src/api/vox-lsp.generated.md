@@ -20,7 +20,7 @@ status: current
 
 # `vox-lsp`
 
-**Crate:** `vox-lsp` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-lsp` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Vox Language Server Protocol implementation (stdio JSON-RPC).
 

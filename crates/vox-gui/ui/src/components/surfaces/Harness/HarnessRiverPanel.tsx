@@ -478,6 +478,7 @@ export function HarnessRiverPanel({
       <RomanSurfaceHeader
         domainTag="FABRICA"
         title="Execution Pipeline Cascade"
+        subtitle="Live execution telemetry paired with the Loquela composer"
         headingLevel={2}
         actions={
           <div className="flex flex-wrap items-center gap-1">
@@ -592,6 +593,7 @@ export function HarnessRiverPanel({
               >
                 <button
                   type="button"
+                  aria-label="Focus composer"
                   onClick={onFocusComposer}
                   className="rounded-md border border-border-subtle bg-bg-elevated px-2 py-0.5 font-display text-[11px] text-text-secondary hover:border-accent-default transition"
                 >

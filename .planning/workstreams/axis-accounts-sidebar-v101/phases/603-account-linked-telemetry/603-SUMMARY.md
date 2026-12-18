@@ -22,7 +22,7 @@ affects:
   - crates/vox-gui/ui/src/
   - crates/vox-gui/ui/e2e/lib/
   - docs/src/architecture/{telemetry-trust-ssot.md,centralized-postgres-telemetry-vox-ops-ssot-2026.md}
-  - /Users/brbrainerd/dev/vox-ops/
+  - $HOME/dev/vox-ops/
 requirements-completed: [TELEM-01, TELEM-02, TELEM-03, TELEM-04, OPS-01, OPS-02]
 completed: 2026-12-06
 ---

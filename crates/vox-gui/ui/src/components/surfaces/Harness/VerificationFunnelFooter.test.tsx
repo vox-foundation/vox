@@ -17,12 +17,23 @@ describe('VerificationFunnelFooter', () => {
 
     render(<VerificationFunnelFooter snapshot={snap} gamifyEnabled />);
 
-    expect(screen.getByText(/VERIFICATION RETENTION FUNNEL/i)).toBeDefined();
-    expect(screen.getByText(/CANDIDATE TURNS/i)).toBeDefined();
-    expect(screen.getByText(/ADVERSARIAL PASS/i)).toBeDefined();
-    expect(screen.getByText(/FAILURE \/ DOUBT ATTRIBUTION/i)).toBeDefined();
+    expect(screen.getByText(/VERIFICATION RETENTION FUNNEL/i)).toBeInTheDocument();
+    expect(screen.getByText(/CANDIDATE TURNS/i)).toBeInTheDocument();
+    expect(screen.getByText(/ADVERSARIAL PASS/i)).toBeInTheDocument();
+    expect(screen.getByText(/FAILURE \/ DOUBT ATTRIBUTION/i)).toBeInTheDocument();
     const yieldBadge = screen.getByTestId('ludus-crystal-yield');
     expect(yieldBadge.textContent).toMatch(/\+\d+ XP · \+\d+/);
     expect(yieldBadge.querySelector('svg')).not.toBeNull();
+  });
+
+  it('hides Ludus crystal yield when gamifyEnabled is false', () => {
+    const snap = deriveRiverSnapshot({
+      tasks: [],
+      messages: [],
+      clutch: 'efficiency',
+      risk: 'low',
+    });
+    render(<VerificationFunnelFooter snapshot={snap} gamifyEnabled={false} />);
+    expect(screen.queryByTestId('ludus-crystal-yield')).toBeNull();
   });
 });

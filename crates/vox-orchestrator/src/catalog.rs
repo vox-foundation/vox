@@ -1159,6 +1159,28 @@ pub struct MensRunStatusEntry {
     pub max_context: u64,
     pub intelligence_index: Option<f32>,
     pub hub_repo_id: Option<String>,
+    /// `Gate: FAIL` / `INCONCLUSIVE` / `needs re-gate` / `unknown` for a flagged local adapter.
+    #[serde(default)]
+    pub gate_warning: Option<String>,
+}
+
+#[cfg(feature = "runtime")]
+pub use vox_populi::mens::cell_scorecard::{
+    Attempts, CellRow, CellScorecard, DiagnosisView, cell_scorecard, cell_scorecard_with,
+};
+#[cfg(feature = "runtime")]
+pub use vox_populi::mens::gate_flag::{
+    GateFlag, gate_flag, retired_root_receipt, root_failure_waived, warning_for, workspace_root,
+};
+
+fn local_gate_warning(path: &std::path::Path, root: Option<&std::path::Path>) -> Option<String> {
+    #[cfg(feature = "runtime")]
+    return warning_for(path, root);
+    #[cfg(not(feature = "runtime"))]
+    return {
+        let _ = (path, root);
+        Some("Gate: unknown — gate reader not built in".to_string())
+    };
 }
 
 /// Active Qwen3.5 / Qwen3.8 ladder sizes + legacy Qwen3 3.0 sizes recognized for Hub pull status (`LADDER-02`, `LADDER-03`).
@@ -1176,6 +1198,12 @@ fn mens_run_gate_status(dir: &std::path::Path) -> (bool, bool) {
         if let Ok(raw) = std::fs::read_to_string(&candidate)
             && let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw)
         {
+            // A failed root receipt of a retired harness policy is a warning, not a refusal,
+            // but only when the run's own spoke gate passed.
+            #[cfg(feature = "runtime")]
+            if root_failure_waived(dir, workspace_root().as_deref(), &v) {
+                continue;
+            }
             if let Some(b) = v
                 .get("overall_passed")
                 .or_else(|| v.get("overall_pass"))
@@ -1271,12 +1299,29 @@ fn mens_run_has_in_progress_markers(path: &std::path::Path) -> std::io::Result<b
     Ok(false)
 }
 
+/// False when the run claims gated spokes and the shared gate reader does not say `passed` for
+/// them. A legacy root receipt alone must not make such a run serveable (a spoke FAIL,
+/// INCONCLUSIVE, needs-re-gate or unknown stays `TrainedUngated`). A run claiming no spoke is
+/// judged by its ladder receipt as before, so this does not apply to it.
+fn mens_run_spokes_not_failed(path: &std::path::Path) -> bool {
+    #[cfg(feature = "runtime")]
+    {
+        let flag = gate_flag(path, workspace_root().as_deref());
+        flag.spoke.as_deref().is_none_or(|s| s == "ladder") || flag.state == "passed"
+    }
+    #[cfg(not(feature = "runtime"))]
+    {
+        let _ = path;
+        true
+    }
+}
+
 fn classify_mens_run_dir(
     path: &std::path::Path,
 ) -> std::io::Result<Option<MensCheckpointReadiness>> {
     if mens_run_dir_is_listable(path)? {
         let (gate_ok, _) = mens_run_gate_status(path);
-        if gate_ok && mens_run_collateral_not_failed(path) {
+        if gate_ok && mens_run_spokes_not_failed(path) && mens_run_collateral_not_failed(path) {
             return Ok(Some(MensCheckpointReadiness::ServeablePassed));
         }
         return Ok(Some(MensCheckpointReadiness::TrainedUngated));
@@ -1288,9 +1333,7 @@ fn classify_mens_run_dir(
 }
 
 fn canonical_ladder_size_label(raw: &str) -> Option<&'static str> {
-    let Some(b) = parse_mens_param_count_b_str(raw) else {
-        return None;
-    };
+    let b = parse_mens_param_count_b_str(raw)?;
     for &known in KNOWN_LADDER_SIZES {
         if let Some(kb) = parse_mens_param_count_b_str(known)
             && (kb - b).abs() < 0.05
@@ -1650,6 +1693,11 @@ impl MensCatalog {
                 {
                     present_sizes.insert(sz.to_string());
                 }
+                #[cfg(feature = "runtime")]
+                let root = workspace_root();
+                #[cfg(not(feature = "runtime"))]
+                let root: Option<std::path::PathBuf> = None;
+                let gate_warning = local_gate_warning(&path, root.as_deref());
                 out.push(MensRunStatusEntry {
                     model_id: format!("mens/{name}"),
                     run_name: name,
@@ -1659,6 +1707,7 @@ impl MensCatalog {
                     max_context,
                     intelligence_index,
                     hub_repo_id: None,
+                    gate_warning,
                 });
             }
         }
@@ -1750,6 +1799,7 @@ impl MensCatalog {
                         max_context: 32_768,
                         intelligence_index: None,
                         hub_repo_id: Some(repo_id),
+                        gate_warning: None,
                     });
                 }
             }
@@ -2419,6 +2469,14 @@ impl Default for LiteLLMCatalog {
         Self::new()
     }
 }
+
+#[cfg(all(feature = "runtime", any(test, feature = "test-support")))]
+#[path = "catalog_gate_support.rs"]
+pub mod gate_test_support;
+
+#[cfg(test)]
+#[path = "catalog_gate_tests.rs"]
+mod gate_tests;
 
 #[cfg(test)]
 mod mens_catalog_tests {

@@ -300,16 +300,17 @@ impl PersistentDaemon {
         // `VOX_GUI_DRIVE=1` refusing foreign adopt), pick an ephemeral loopback
         // port so the spawned `vox-orchestrator-d` does not immediately fail
         // with `Address already in use (os error 48)`.
-        if explicit_socket.is_none() && std::net::TcpListener::bind(&addr).is_err() {
-            if let Some(fallback_addr) = allocate_ephemeral_loopback_addr() {
-                tracing::warn!(
-                    target: "vox_gui::daemon",
-                    occupied_addr = %addr,
-                    fallback_addr = %fallback_addr,
-                    "default daemon socket is already in use; spawning GUI vox-orchestrator-d on fallback loopback port"
-                );
-                addr = fallback_addr;
-            }
+        if explicit_socket.is_none()
+            && std::net::TcpListener::bind(&addr).is_err()
+            && let Some(fallback_addr) = allocate_ephemeral_loopback_addr()
+        {
+            tracing::warn!(
+                target: "vox_gui::daemon",
+                occupied_addr = %addr,
+                fallback_addr = %fallback_addr,
+                "default daemon socket is already in use; spawning GUI vox-orchestrator-d on fallback loopback port"
+            );
+            addr = fallback_addr;
         }
 
         // Spawn a fresh daemon and keep the child alive.
@@ -599,13 +600,13 @@ impl PersistentDaemon {
     /// Release active lease on daemon (called even when attached to adopted daemon).
     pub async fn release_lease(&self) {
         let lease_to_release = self.lease_id.lock().ok().and_then(|mut g| g.take());
-        if let Some(lid) = lease_to_release {
-            if let Some((addr, token)) = self.resolved.read().await.clone() {
-                let client = OrchDaemonClient::with_token(addr, token);
-                let _ = client
-                    .call("orch.lease.release", serde_json::json!({ "lease_id": lid }))
-                    .await;
-            }
+        if let Some(lid) = lease_to_release
+            && let Some((addr, token)) = self.resolved.read().await.clone()
+        {
+            let client = OrchDaemonClient::with_token(addr, token);
+            let _ = client
+                .call("orch.lease.release", serde_json::json!({ "lease_id": lid }))
+                .await;
         }
     }
 
@@ -616,24 +617,22 @@ impl PersistentDaemon {
     /// spawned (operator choice 2026-09-09).
     pub fn shutdown_if_spawned(&self) {
         // Release lease synchronously or on best-effort basis (even for adopted daemons)
-        if let Some(lid) = self.lease_id.lock().ok().and_then(|mut g| g.take()) {
-            if let Ok(guard) = self.resolved.try_read() {
-                if let Some((addr, token)) = guard.clone() {
-                    let client = OrchDaemonClient::with_token(addr, token);
-                    let _ = std::thread::spawn(move || {
-                        let rt = tokio::runtime::Builder::new_current_thread()
-                            .enable_all()
-                            .build();
-                        if let Ok(rt) = rt {
-                            let _ = rt.block_on(client.call(
-                                "orch.lease.release",
-                                serde_json::json!({ "lease_id": lid }),
-                            ));
-                        }
-                    })
-                    .join();
+        if let Some(lid) = self.lease_id.lock().ok().and_then(|mut g| g.take())
+            && let Ok(guard) = self.resolved.try_read()
+            && let Some((addr, token)) = guard.clone()
+        {
+            let client = OrchDaemonClient::with_token(addr, token);
+            let _ = std::thread::spawn(move || {
+                let rt = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build();
+                if let Ok(rt) = rt {
+                    let _ = rt.block_on(
+                        client.call("orch.lease.release", serde_json::json!({ "lease_id": lid })),
+                    );
                 }
-            }
+            })
+            .join();
         }
 
         // Avoid aborting an in-flight tool_call (empty TCP frame). Brief wait

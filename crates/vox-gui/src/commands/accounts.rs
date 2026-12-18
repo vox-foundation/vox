@@ -11,8 +11,10 @@ use vox_account::{
     available_auth_providers,
 };
 
+type InnerAccountManager = Arc<AccountManager<ClavisSessionStore>>;
+
 #[derive(Clone)]
-pub struct SharedAccountManager(Arc<Mutex<Option<Arc<AccountManager<ClavisSessionStore>>>>>);
+pub struct SharedAccountManager(Arc<Mutex<Option<InnerAccountManager>>>);
 
 impl SharedAccountManager {
     #[must_use]
@@ -20,7 +22,7 @@ impl SharedAccountManager {
         Self(Arc::new(Mutex::new(None)))
     }
 
-    pub fn get(&self) -> Result<Arc<AccountManager<ClavisSessionStore>>, String> {
+    pub fn get(&self) -> Result<InnerAccountManager, String> {
         let mut guard = self
             .0
             .lock()

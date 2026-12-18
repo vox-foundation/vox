@@ -1,6 +1,6 @@
 # Milestone `v7.8` (`local-model-lifecycle-v78`) — Live `HEAD` (`v11.0`–`v11.3`) Reconciliation & Wave Dispatch Matrix
 
-**Audited:** 2026-12-09 against live `/Users/brbrainerd/dev/vox` working tree (`v9.6`..`v11.3` landed)
+**Audited:** 2026-12-09 against live `$HOME/dev/vox` working tree (`v9.6`..`v11.3` landed)
 **Phases:** `459–464` (`24/24` requirements reconciled)
 **Invariants:** `0` new dependencies in `Cargo.toml`/`Cargo.lock` or `package.json`; `0` `layers.toml` violations; `0` `VoxDb` handles in `vox-gui`; `0` direct `invoke`/`listen` outside `crates/vox-gui/ui/src/transport.ts`; 100% model-agnostic LLM calls via `vox_actor_runtime::llm` and `vox_orchestrator::models::select::decide()`; VUV v2 `.vox` ownership respected (`crates/vox-gui/vox_src/ModelsView.vox` -> `ModelsVuvDeck.tsx`); `<400`-LoC child modules.
 

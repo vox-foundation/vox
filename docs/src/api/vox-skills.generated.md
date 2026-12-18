@@ -20,7 +20,7 @@ status: current
 
 # `vox-skills`
 
-**Crate:** `vox-skills` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-skills` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Skill marketplace and plugin architecture for the Vox agent system
 

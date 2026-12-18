@@ -514,6 +514,7 @@ pub fn build_sota_selection_request(
                 cacheable_workload: false,
                 allow_free_in_performance_mode: true,
                 context_fill_ratio: None,
+                required_param: None,
             },
             Some(vox_orchestrator::mode::ClutchProfile::Free),
         ),
@@ -529,6 +530,7 @@ pub fn build_sota_selection_request(
                 cacheable_workload: false,
                 allow_free_in_performance_mode: false,
                 context_fill_ratio: None,
+                required_param: None,
             },
             Some(vox_orchestrator::mode::ClutchProfile::Efficiency),
         ),
@@ -544,6 +546,7 @@ pub fn build_sota_selection_request(
                 cacheable_workload: false,
                 allow_free_in_performance_mode: false,
                 context_fill_ratio: None,
+                required_param: None,
             },
             Some(vox_orchestrator::mode::ClutchProfile::Balanced),
         ),
@@ -563,6 +566,7 @@ pub fn build_sota_selection_request(
                 cacheable_workload: false,
                 allow_free_in_performance_mode: false,
                 context_fill_ratio: None,
+                required_param: None,
             },
             Some(vox_orchestrator::mode::ClutchProfile::Genius),
         ),
@@ -582,6 +586,7 @@ pub fn build_sota_selection_request(
                 cacheable_workload: false,
                 allow_free_in_performance_mode: false,
                 context_fill_ratio: None,
+                required_param: None,
             },
             None,
         ),
@@ -817,7 +822,7 @@ pub(crate) fn resolve_chat_config_with_auto_pick(
         })
     } else if model.starts_with("ollama")
         || (model.contains("qwen3") && !model.contains('/'))
-        // vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="Retired in favor of Qwen 3 (Qwen/Qwen3-8B)" canonical="qwen3"
+        // vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="Retired in favor of Qwen 3 (Qwen/Qwen3-8B)" canonical="qwen3"
         || (model.contains("qwen2.5-coder") && !model.contains('/'))
         || model.starts_with("local")
     {

@@ -83,7 +83,7 @@ Reviewed all 41 Phase 442 source files across 9 crates (`vox-orchestrator`, `vox
 ### CR-01: `lex_all` panics on any multi-byte UTF-8 character in shell commands
 
 **File:** `crates/vox-orchestrator/src/oversight/exec_policy.rs:137`
-**Issue:** `lex_all` indexes `b = s.as_bytes()` and advances `i` by `1` or `2` raw bytes inside single quotes (`L184`), backslash escapes (`L185`), double quotes (`L208`), and unquoted words (`L214`). On the next loop iteration, `L137` evaluates `let (ch, r) = b.get(i).map_or((b'\n', ""), |&c| (c, &s[i..]));`. Whenever a command contains any multi-byte UTF-8 codepoint (e.g. `echo "🦀"`, `rg "═" src/`, `cd "/Users/café"`), `i` lands inside a multi-byte UTF-8 sequence and `&s[i..]` panics at runtime (`byte index N is not a char boundary`), crashing `vox_terminal_exec`, `classify_floor`, `LocalHost::exec_agent_command`, and `vox shell check`.
+**Issue:** `lex_all` indexes `b = s.as_bytes()` and advances `i` by `1` or `2` raw bytes inside single quotes (`L184`), backslash escapes (`L185`), double quotes (`L208`), and unquoted words (`L214`). On the next loop iteration, `L137` evaluates `let (ch, r) = b.get(i).map_or((b'\n', ""), |&c| (c, &s[i..]));`. Whenever a command contains any multi-byte UTF-8 codepoint (e.g. `echo "🦀"`, `rg "═" src/`, `cd "$HOME"`), `i` lands inside a multi-byte UTF-8 sequence and `&s[i..]` panics at runtime (`byte index N is not a char boundary`), crashing `vox_terminal_exec`, `classify_floor`, `LocalHost::exec_agent_command`, and `vox shell check`.
 **Fix:**
 ```rust
 while i <= b.len() {

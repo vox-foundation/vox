@@ -9,4 +9,4 @@ description = "Build-time helper that emits VOX_BUILD_NUMBER and VOX_GIT_HASH. A
 workspace = true
 
 [dependencies]
-workspace-hack = { version = "0.6", path = "../workspace-hack" }
+workspace-hack = { version = "0.7", path = "../workspace-hack" }

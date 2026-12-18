@@ -17,6 +17,7 @@
 //! Oratio speech-to-text lives at **`vox oratio`** (top-level), not under `mens`.
 //! ```
 
+pub(crate) mod attempt;
 #[cfg(feature = "gpu")]
 pub(crate) mod baseline_from_compare;
 /// Latency and throughput benchmarking for completions.
@@ -32,6 +33,7 @@ pub(crate) mod eval_harness_suites;
 mod eval_local;
 mod eval_local_prompt;
 pub(crate) mod eval_spoke;
+pub(crate) mod eval_vuv_scorer;
 #[cfg(feature = "quantize")]
 pub mod export_mlx;
 #[cfg(feature = "gpu")]
@@ -49,6 +51,10 @@ mod pipeline;
 /// on a stale/missing/ABI-mismatched plugin before CUDA training).
 #[cfg(feature = "gpu")]
 pub mod plugin_heal;
+/// Time to first token against a loopback serve endpoint (spike S1).
+pub mod predict_bench;
+/// Run a frozen prediction set against a loopback serve endpoint, score it, optionally record it.
+pub mod predict_eval;
 #[cfg(feature = "gpu")]
 pub(crate) mod reasoning_compare;
 #[cfg(all(test, not(feature = "gpu"), feature = "mens-base"))]

@@ -45,6 +45,8 @@ pub async fn run_update() -> Result<bool> {
         "default",
         None,
         crate::install::InstallOpts {
+            channel: crate::channel::Channel::Stable,
+            ml: false,
             no_modify_path: false,
         },
     )

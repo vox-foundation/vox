@@ -18,6 +18,7 @@ If you are evaluating Vox as a language or product, start with the [project READ
 ## Start here
 
 - [AGENTS.md](../../../AGENTS.md) - required contributor and agent policy entry point, with vox-secrets as the secret-management SSOT.
+- [Agent policy companion (2026)](agent-policy-companion-2026.md) - detailed rationale, workflows, bug-pattern notes, and federation guides supporting `AGENTS.md`.
 - [Agent instruction architecture](agent-instruction-architecture.md) - instruction layering model (`AGENTS.md`, tool overlays, continuation prompts, CI gates).
 - [Coding Agent Instructions](coding-agents.md) - heuristics and rules for agents, including god object constraints and stale docs guidelines.
 - [Documentation governance](documentation-governance.md) - where docs live, which surface owns what, status vocabulary, and review cadence.

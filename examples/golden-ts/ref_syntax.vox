@@ -47,7 +47,7 @@ fn add(a: int, b: int) to int {
     return a + b
 }
 
-component Button(label: str) {
-    view: button() { label }
+component Button(label: str, on_press: fn() to unit) {
+    view: button(on_click=on_press) { label }
 }
 // ANCHOR_END: functions

@@ -3,6 +3,8 @@
 scripts/README.md
 scripts/arch-check.vox
 scripts/ci/corpus_prep.vox
+scripts/ci/test-health.mjs
+scripts/ci/test-scope-hook.test.mjs
 scripts/clean-build-artifacts.vox
 scripts/coverage-graph/README.md
 scripts/coverage-graph/ingest_reaches.py

@@ -93,36 +93,36 @@ fn set_test_privacy_override(v: Option<&str>) {
 /// remains as a thin delegating wrapper so existing callers in this crate
 /// (`resolve.rs`'s `routing_allows`, `skill_promotion.rs`) need no changes.
 pub(crate) fn inference_privacy_mode() -> String {
-    if vox_orchestrator::route_policy::inference_privacy_local_only_from_env() {
-        "local_only".to_string()
-    } else {
-        "any".to_string()
+    match vox_orchestrator::route_policy::inference_privacy_mode() {
+        vox_orchestrator::route_policy::InferencePrivacyMode::LocalOnly => "local_only".to_string(),
+        vox_orchestrator::route_policy::InferencePrivacyMode::MeshOnly => "mesh_only".to_string(),
+        vox_orchestrator::route_policy::InferencePrivacyMode::Any => "any".to_string(),
     }
 }
 
 /// Hard privacy filter consulted by the resolver's `routing_allows`, keyed
-/// off `VOX_INFERENCE_PRIVACY` (`any` [default] | `local_only`).
+/// off `VOX_INFERENCE_PRIVACY` (`any` [default] | `mesh_only` | `local_only`).
 ///
 /// This is UNRELATED to `VOX_MESH_EXEC_POLICY`: that key governs whether a
 /// mesh *task* may be relayed for execution on another physical node
 /// (task placement), while `VOX_INFERENCE_PRIVACY` governs whether a *model*
-/// running on a remote cloud provider may ever be selected for an inference
-/// call (F7). A user relying on `VOX_MESH_EXEC_POLICY=local_only` to keep
-/// prompts off the network gets no such protection — this is the actual
-/// control for that.
+/// running on a remote cloud provider (or mesh node under `local_only`) may
+/// ever be selected for an inference call (F7). A user relying on
+/// `VOX_MESH_EXEC_POLICY=local_only` to keep prompts off the network gets no
+/// such protection — this is the actual control for that.
 ///
-/// A hard filter, not a ranking hint: when `local_only`, non-local-provider
-/// models are excluded from candidates entirely (see
-/// `route_policy::is_local_http_provider` for the local/cloud split reused
-/// here), never merely deprioritized. There is currently no per-request
-/// override surface on the chat params path; if one is ever added, it MUST
-/// be ANDed with this account/session-level setting (one-way ratchet: an
-/// override may only tighten to `local_only`, never loosen an already-set
-/// `local_only` back to `any`), mirroring OpenRouter's `zdr` semantics.
+/// A hard filter, not a ranking hint: under `local_only`, only loopback
+/// providers are admitted (both cloud and `PopuliMesh` are excluded); under
+/// `mesh_only`, loopback providers and `PopuliMesh` are admitted while cloud
+/// providers are excluded. There is currently no per-request override surface
+/// on the chat params path; if one is ever added, it MUST be ANDed with this
+/// account/session-level setting (one-way ratchet: an override may only tighten,
+/// never loosen an already-restricted mode back to `any`), mirroring
+/// OpenRouter's `zdr` semantics.
 pub(crate) fn privacy_allows(m: &ModelSpec) -> bool {
-    privacy_allows_for_mode(
+    vox_orchestrator::route_policy::privacy_allows_model(
         m,
-        vox_orchestrator::route_policy::inference_privacy_local_only_from_env(),
+        vox_orchestrator::route_policy::inference_privacy_mode(),
     )
 }
 
@@ -324,8 +324,23 @@ mod tests {
 
         set_test_privacy_override(Some("local_only"));
         assert!(privacy_allows(&gate_spec("ollama-m", ProviderType::Ollama)));
-        // LocalOnly is loopback-only: the mesh is excluded (it is allowed under MeshOnly).
         assert!(!privacy_allows(&gate_spec(
+            "mesh-m",
+            ProviderType::PopuliMesh
+        )));
+        assert!(privacy_allows(&gate_spec("vox-m", ProviderType::VoxLocal)));
+        assert!(!privacy_allows(&gate_spec(
+            "or-m",
+            ProviderType::OpenRouter
+        )));
+        assert!(!privacy_allows(&gate_spec(
+            "anthropic-m",
+            ProviderType::Anthropic
+        )));
+
+        set_test_privacy_override(Some("mesh_only"));
+        assert!(privacy_allows(&gate_spec("ollama-m", ProviderType::Ollama)));
+        assert!(privacy_allows(&gate_spec(
             "mesh-m",
             ProviderType::PopuliMesh
         )));

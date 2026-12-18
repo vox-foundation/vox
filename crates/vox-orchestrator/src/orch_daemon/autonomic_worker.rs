@@ -228,14 +228,17 @@ impl Drop for AutonomicLeaseLock {
 
 /// Pure predicate governing whether background telemetry egress is permitted.
 ///
-/// Returns `true` IFF `!privacy_local_only && cfg.enabled && cfg.remote_upload && remote_consent_allowed`.
+/// Returns `true` IFF `privacy_mode == InferencePrivacyMode::Any && cfg.enabled && cfg.remote_upload && remote_consent_allowed`.
 #[must_use]
 pub fn background_telemetry_egress_allowed(
-    privacy_local_only: bool,
+    privacy_mode: crate::route_policy::InferencePrivacyMode,
     cfg: &vox_telemetry::TelemetryConfig,
     remote_consent_allowed: bool,
 ) -> bool {
-    !privacy_local_only && cfg.enabled && cfg.remote_upload && remote_consent_allowed
+    privacy_mode == crate::route_policy::InferencePrivacyMode::Any
+        && cfg.enabled
+        && cfg.remote_upload
+        && remote_consent_allowed
 }
 
 /// Cadence controller tracking background autonomic worker schedules.
@@ -255,11 +258,11 @@ impl AutonomicScheduleState {
     pub fn should_drain_spool(
         &self,
         now_unix: u64,
-        privacy_local_only: bool,
+        privacy_mode: crate::route_policy::InferencePrivacyMode,
         cfg: &vox_telemetry::TelemetryConfig,
         remote_consent_allowed: bool,
     ) -> bool {
-        if !background_telemetry_egress_allowed(privacy_local_only, cfg, remote_consent_allowed) {
+        if !background_telemetry_egress_allowed(privacy_mode, cfg, remote_consent_allowed) {
             return false;
         }
         now_unix.saturating_sub(self.last_spool_drain_unix) >= SPOOL_DRAIN_INTERVAL_SECS
@@ -272,17 +275,17 @@ impl AutonomicScheduleState {
 
     /// Whether community intelligence bundle should sync from remote.
     ///
-    /// Triggers when `!privacy_local_only && is_community_intelligence_enabled()` AND either:
+    /// Triggers when `privacy_mode == InferencePrivacyMode::Any && is_community_intelligence_enabled()` AND either:
     /// - `now_unix - last_bundle_sync_unix >= 21_600` (6 hours), OR
     /// - `cached_expires_at_ms.is_some_and(|exp| exp - (now_unix as i64 * 1000) < 3_600_000)` (< 1h to expiry).
     #[must_use]
     pub fn should_sync_intelligence_bundle(
         &self,
         now_unix: u64,
-        privacy_local_only: bool,
+        privacy_mode: crate::route_policy::InferencePrivacyMode,
         cached_expires_at_ms: Option<i64>,
     ) -> bool {
-        if privacy_local_only
+        if privacy_mode != crate::route_policy::InferencePrivacyMode::Any
             || !crate::models::intelligence_bundle::is_community_intelligence_enabled()
         {
             return false;
@@ -332,7 +335,7 @@ pub async fn run_autonomic_maintenance_tick(
     schedule: &mut AutonomicScheduleState,
     lock_path: Option<PathBuf>,
     now_unix: u64,
-    privacy_local_only: bool,
+    privacy_mode: crate::route_policy::InferencePrivacyMode,
     cached_expires_at_ms: Option<i64>,
     telemetry_cfg: &vox_telemetry::TelemetryConfig,
     remote_consent_allowed: bool,
@@ -351,7 +354,7 @@ pub async fn run_autonomic_maintenance_tick(
 
     if schedule.should_drain_spool(
         now_unix,
-        privacy_local_only,
+        privacy_mode,
         telemetry_cfg,
         remote_consent_allowed,
     ) {
@@ -359,8 +362,7 @@ pub async fn run_autonomic_maintenance_tick(
         outcome.spool_drain_due = true;
     }
 
-    if schedule.should_sync_intelligence_bundle(now_unix, privacy_local_only, cached_expires_at_ms)
-    {
+    if schedule.should_sync_intelligence_bundle(now_unix, privacy_mode, cached_expires_at_ms) {
         match crate::models::intelligence_bundle::sync_community_intelligence_from_remote(
             None, None,
         )
@@ -386,7 +388,7 @@ pub async fn run_autonomic_maintenance_tick(
             canary.before_specs,
             canary.registry,
             canary.clutch,
-            privacy_local_only,
+            privacy_mode,
             canary.daily_cap_usd,
             schedule.canary_spent_today_usd,
         );
@@ -411,7 +413,7 @@ pub struct CanaryPlanItem {
 
 /// Plan micro-shadow canary evaluations for newly shifted `-latest` alias targets or shadowed models.
 ///
-/// - Returns empty immediately if `privacy_local_only`, `matches!(clutch, ClutchProfile::Free)`,
+/// - Returns empty immediately if `privacy_mode != InferencePrivacyMode::Any`, `matches!(clutch, ClutchProfile::Free)`,
 ///   or `spent_today_usd >= daily_cap_usd`.
 /// - Uses `catalog_delta` and `bench_queue` to identify candidates.
 /// - Limits to up to 2 models whose worst-case 8-case (`MIN_VERDICT_CASES = 8`) cost fits
@@ -423,11 +425,13 @@ pub fn plan_micro_shadow_canary(
     before: &[ModelSpec],
     registry: &ModelRegistry,
     clutch: ClutchProfile,
-    privacy_local_only: bool,
+    privacy_mode: crate::route_policy::InferencePrivacyMode,
     daily_cap_usd: f64,
     spent_today_usd: f64,
 ) -> Vec<CanaryPlanItem> {
-    if privacy_local_only || matches!(clutch, ClutchProfile::Free) {
+    if privacy_mode != crate::route_policy::InferencePrivacyMode::Any
+        || matches!(clutch, ClutchProfile::Free)
+    {
         return Vec::new();
     }
 
@@ -444,7 +448,7 @@ pub fn plan_micro_shadow_canary(
         &delta,
         registry,
         &|spec| {
-            crate::route_policy::privacy_allows_model_for_mode(spec, privacy_local_only)
+            crate::route_policy::privacy_allows_model(spec, privacy_mode)
                 && crate::route_policy::route_policy_allows_model(spec)
         },
         5,
@@ -566,57 +570,102 @@ mod tests {
 
     #[test]
     fn test_background_telemetry_egress_predicate() {
+        use crate::route_policy::InferencePrivacyMode;
         let mut cfg = vox_telemetry::TelemetryConfig::default_on();
         cfg.remote_upload = true;
 
         // Valid conditions: all true
-        assert!(background_telemetry_egress_allowed(false, &cfg, true));
+        assert!(background_telemetry_egress_allowed(
+            InferencePrivacyMode::Any,
+            &cfg,
+            true
+        ));
 
-        // Blocked when privacy_local_only is true
-        assert!(!background_telemetry_egress_allowed(true, &cfg, true));
+        // Blocked when privacy mode is LocalOnly or MeshOnly
+        assert!(!background_telemetry_egress_allowed(
+            InferencePrivacyMode::LocalOnly,
+            &cfg,
+            true
+        ));
+        assert!(!background_telemetry_egress_allowed(
+            InferencePrivacyMode::MeshOnly,
+            &cfg,
+            true
+        ));
 
         // Blocked when remote_upload is false
         cfg.remote_upload = false;
-        assert!(!background_telemetry_egress_allowed(false, &cfg, true));
+        assert!(!background_telemetry_egress_allowed(
+            InferencePrivacyMode::Any,
+            &cfg,
+            true
+        ));
         cfg.remote_upload = true;
 
         // Blocked when remote_consent_allowed is false
-        assert!(!background_telemetry_egress_allowed(false, &cfg, false));
+        assert!(!background_telemetry_egress_allowed(
+            InferencePrivacyMode::Any,
+            &cfg,
+            false
+        ));
 
         // Blocked when cfg.enabled is false
         cfg.enabled = false;
-        assert!(!background_telemetry_egress_allowed(false, &cfg, true));
+        assert!(!background_telemetry_egress_allowed(
+            InferencePrivacyMode::Any,
+            &cfg,
+            true
+        ));
     }
 
     #[test]
     fn test_should_sync_intelligence_bundle_cadence_and_privacy() {
+        use crate::route_policy::InferencePrivacyMode;
         let state = AutonomicScheduleState {
             last_bundle_sync_unix: 10_000,
             ..Default::default()
         };
 
-        // Privacy local-only always blocks
-        assert!(!state.should_sync_intelligence_bundle(40_000, true, None));
+        // Privacy LocalOnly and MeshOnly always block remote bundle sync
+        assert!(!state.should_sync_intelligence_bundle(
+            40_000,
+            InferencePrivacyMode::LocalOnly,
+            None
+        ));
+        assert!(!state.should_sync_intelligence_bundle(
+            40_000,
+            InferencePrivacyMode::MeshOnly,
+            None
+        ));
 
         // Normal cadence: < 21600s does not trigger without expiry
-        assert!(!state.should_sync_intelligence_bundle(20_000, false, None));
+        assert!(!state.should_sync_intelligence_bundle(20_000, InferencePrivacyMode::Any, None));
 
         // Normal cadence: >= 21600s triggers (10000 + 21600 = 31600)
-        assert!(state.should_sync_intelligence_bundle(31_600, false, None));
+        assert!(state.should_sync_intelligence_bundle(31_600, InferencePrivacyMode::Any, None));
 
         // Early sync: cached bundle expires in < 1h (< 3,600,000 ms)
         let now_unix = 20_000;
         let now_ms = now_unix as i64 * 1000;
         let expires_soon_ms = now_ms + 1_800_000; // 30m away
-        assert!(state.should_sync_intelligence_bundle(now_unix, false, Some(expires_soon_ms)));
+        assert!(state.should_sync_intelligence_bundle(
+            now_unix,
+            InferencePrivacyMode::Any,
+            Some(expires_soon_ms)
+        ));
 
         // Not expiring soon (> 1h away) and sync interval not met
         let expires_later_ms = now_ms + 7_200_000; // 2h away
-        assert!(!state.should_sync_intelligence_bundle(now_unix, false, Some(expires_later_ms)));
+        assert!(!state.should_sync_intelligence_bundle(
+            now_unix,
+            InferencePrivacyMode::Any,
+            Some(expires_later_ms)
+        ));
     }
 
     #[test]
     fn test_plan_micro_shadow_canary_budget_and_clutch() {
+        use crate::route_policy::InferencePrivacyMode;
         let old_models = vec![make_test_spec("gpt-4o", false, 0.005)];
         let mut registry = ModelRegistry::default();
         registry.register(make_test_spec("gpt-4o", false, 0.005));
@@ -630,29 +679,38 @@ mod tests {
             &old_models,
             &registry,
             ClutchProfile::Free,
-            false,
+            InferencePrivacyMode::Any,
             0.02,
             0.0,
         );
         assert!(plans.is_empty(), "Free clutch must produce empty plans");
 
-        // 2. Blocked when privacy_local_only is true
+        // 2. Blocked when privacy mode is LocalOnly or MeshOnly
         let plans = plan_micro_shadow_canary(
             &old_models,
             &registry,
             ClutchProfile::Balanced,
-            true,
+            InferencePrivacyMode::LocalOnly,
             0.02,
             0.0,
         );
         assert!(plans.is_empty(), "local_only must produce empty plans");
+        let plans = plan_micro_shadow_canary(
+            &old_models,
+            &registry,
+            ClutchProfile::Balanced,
+            InferencePrivacyMode::MeshOnly,
+            0.02,
+            0.0,
+        );
+        assert!(plans.is_empty(), "mesh_only must produce empty plans");
 
         // 3. Blocked when daily cap is exhausted
         let plans = plan_micro_shadow_canary(
             &old_models,
             &registry,
             ClutchProfile::Balanced,
-            false,
+            InferencePrivacyMode::Any,
             0.02,
             0.02,
         );
@@ -663,7 +721,7 @@ mod tests {
             &old_models,
             &registry,
             ClutchProfile::Balanced,
-            false,
+            InferencePrivacyMode::Any,
             0.02,
             0.005,
         );
@@ -728,7 +786,7 @@ mod tests {
             &mut schedule,
             Some(lock_path),
             100_000,
-            false,
+            crate::route_policy::InferencePrivacyMode::Any,
             None,
             &cfg,
             true,

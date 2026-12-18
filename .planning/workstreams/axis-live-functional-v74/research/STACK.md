@@ -54,7 +54,7 @@ Live inspection of `crates/vox-gui/ui/package.json`, `src/index.css`, `knip.json
 
 ## Installation
 
-Execute inside `/Users/brbrainerd/dev/vox` (using `pnpm --dir crates/vox-gui/ui` — never `npm` or `yarn`):
+Execute inside `$HOME/dev/vox` (using `pnpm --dir crates/vox-gui/ui` — never `npm` or `yarn`):
 
 ```bash
 # 1. Add React 19 + Tailwind v4 verified runtime packages & upgrade lucide-react

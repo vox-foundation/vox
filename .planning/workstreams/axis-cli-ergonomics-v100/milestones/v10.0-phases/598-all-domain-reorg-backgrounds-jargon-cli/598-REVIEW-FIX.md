@@ -10,7 +10,7 @@ info_addressed: 4
 
 # Phase 598 — Code Review Fixes (`598-REVIEW-FIX`)
 
-All `5` Critical and `9` Warning findings plus `Info` drift/terminology items identified in `598-REVIEW.md` have been remediated in `/tmp/vox-v100-ship` (`feat/v10.0-axis-cli-ergonomics`), with non-`v10.1` changes mirrored back to `/Users/brbrainerd/dev/vox`.
+All `5` Critical and `9` Warning findings plus `Info` drift/terminology items identified in `598-REVIEW.md` have been remediated in `/tmp/vox-v100-ship` (`feat/v10.0-axis-cli-ergonomics`), with non-`v10.1` changes mirrored back to `$HOME/dev/vox`.
 
 ## Critical Remediations
 

@@ -18,6 +18,7 @@ pub const EXAMPLES_CONSUMERS: &[&str] = &[
     "vox-audit",
     "vox-cli",
     "vox-codegen",
+    "vox-codegen-svelte",
     "vox-compiler",
     "vox-integration-tests",
     "vox-ml-cli",

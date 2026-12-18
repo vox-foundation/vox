@@ -8,9 +8,9 @@ pub fn tasks() -> Vec<ExecRustCandidate> {
     let intervals: &[(&str, &str, &str, &str)] = &[
         (
             "Merge overlapping or touching closed intervals `[start, end]` (`start <= end`, ignoring malformed `start > end`) and return them sorted ascending.",
-            "pub fn merge_closed_intervals(intervals: &[(i64, i64)]) -> Vec<(i64, i64)>",
-            "pub fn merge_closed_intervals(intervals: &[(i64, i64)]) -> Vec<(i64, i64)> {\n    let mut v: Vec<(i64, i64)> = intervals.iter().copied().filter(|&(a, b)| a <= b).collect();\n    v.sort_unstable();\n    let mut out: Vec<(i64, i64)> = Vec::new();\n    for (s, e) in v {\n        if let Some(last) = out.last_mut() {\n            if s <= last.1 { last.1 = last.1.max(e); continue; }\n        }\n        out.push((s, e));\n    }\n    out\n}",
-            "#[cfg(test)] mod tests { use super::*; #[test] fn ok() { assert_eq!(merge_closed_intervals(&[(5, 8), (1, 3), (3, 4), (6, 10)]), vec![(1, 4), (5, 10)]); } }",
+            "pub fn coalesce_closed_ranges(intervals: &[(i64, i64)]) -> Vec<(i64, i64)>",
+            "pub fn coalesce_closed_ranges(intervals: &[(i64, i64)]) -> Vec<(i64, i64)> {\n    let mut v: Vec<(i64, i64)> = intervals.iter().copied().filter(|&(a, b)| a <= b).collect();\n    v.sort_unstable();\n    let mut out: Vec<(i64, i64)> = Vec::new();\n    for (s, e) in v {\n        if let Some(last) = out.last_mut() {\n            if s <= last.1 { last.1 = last.1.max(e); continue; }\n        }\n        out.push((s, e));\n    }\n    out\n}",
+            "#[cfg(test)] mod tests { use super::*; #[test] fn ok() { assert_eq!(coalesce_closed_ranges(&[(5, 8), (1, 3), (3, 4), (6, 10)]), vec![(1, 4), (5, 10)]); } }",
         ),
         (
             "Return the total covered integer length of half-open intervals `[start, end)` (`start < end`).",

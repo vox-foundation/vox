@@ -20,7 +20,7 @@ status: current
 
 # `vox-workflow-runtime`
 
-**Crate:** `vox-workflow-runtime` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-workflow-runtime` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Interpreted workflow execution MVP (local + mens activity hooks)
 

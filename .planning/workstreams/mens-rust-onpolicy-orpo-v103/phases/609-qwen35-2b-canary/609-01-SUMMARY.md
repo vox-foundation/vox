@@ -8,7 +8,7 @@
 
 1. **On-Policy 2B Harvest + Option 1 Rejected-Pair Alignment:**
    - Evaluated `Qwen/Qwen3.5-2B` across all `568` `curated_rust_v99` tasks in `target/dogfood_v103/rust_onpolicy_2b_rft/distill_ckpt.jsonl`: `76` pure-`2B` solved (`45` greedy anchors + `31` stochastic STaR wins incl. `26` with `2B` rejected), plus `451` failed tasks carrying `2B` on-policy `compile_fail`/`test_fail`/`parse_fail` rejected candidates.
-   - Because pure `2B` alone yielded `< 100` unique kept rows (`~13.4%` raw solve ceiling on `568` tasks), materialized Option 1 checkpoint [rust_onpolicy_2b_option1_ckpt.jsonl](file:///Users/brbrainerd/dev/vox/target/dogfood_v103/rust_onpolicy_2b_option1_ckpt.jsonl) (`307` Qwen3.5-native rows): `45` `2B` greedy anchors + `31` `2B` stochastic wins + `231` `rustc`-verified `Qwen3.5-4B` `chosen` trajectories paired 1:1 with `2B`'s own on-policy `rejected_attempts`.
+   - Because pure `2B` alone yielded `< 100` unique kept rows (`~13.4%` raw solve ceiling on `568` tasks), materialized Option 1 checkpoint [rust_onpolicy_2b_option1_ckpt.jsonl](target/dogfood_v103/rust_onpolicy_2b_option1_ckpt.jsonl) (`307` Qwen3.5-native rows): `45` `2B` greedy anchors + `31` `2B` stochastic wins + `231` `rustc`-verified `Qwen3.5-4B` `chosen` trajectories paired 1:1 with `2B`'s own on-policy `rejected_attempts`.
 2. **Mix (`Arm C`: `orpo_lambda=0.15`, `anchor_weight=1.5`):**
    - Built `target/dogfood_v103/rust_2b_mix_canary/train.jsonl` (`305` rows: `45` anchors, `260` SFT, `255` ORPO pairs — `compile_fail=152`, `parse_fail=29`, `test_fail=74`; `dropped_firewall=0`, `dropped_tok_cap=2`, `truncated_at_seq_len=0`). Archived provenance to `contracts/reports/mens-rust-onpolicy-2b-v103-provenance.json`.
 3. **Training (`mens/runs/v103-rust-2b-canary`):**

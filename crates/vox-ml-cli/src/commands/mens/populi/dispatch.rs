@@ -12,6 +12,7 @@ use super::{
     TrainingDeploymentTargetCli,
 };
 
+use crate::commands::mens::attempt;
 use crate::commands::mens::bench_completion;
 use crate::commands::mens::eval_gate;
 use crate::commands::mens::pipeline;
@@ -487,6 +488,14 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
             let model =
                 crate::commands::mens::ladder_serve::resolve_serve_run_dir(model.as_path())?;
 
+            // Warn (never block) about a failing, inconclusive, stale or unknown spoke gate.
+            if let Some(w) = vox_populi::mens::gate_flag::warning_for(
+                &model,
+                vox_populi::mens::gate_flag::workspace_root().as_deref(),
+            ) {
+                eprintln!("{w}");
+            }
+
             // Gate: Ensure collateral damage eval has run and passed if we're serving an adapter
             let manifest_path = model.join("training_manifest.json");
             let adapter_path = model.join("candle_qlora_adapter.safetensors");
@@ -842,6 +851,7 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                 policy,
                 five_spokes,
                 no_hf_sync,
+                spoke,
             } => {
                 if no_hf_sync {
                     #[allow(unsafe_code)]
@@ -884,6 +894,9 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                         1
                     };
                     std::process::exit(code);
+                }
+                if let Some(spoke) = spoke {
+                    std::process::exit(eval_gate::run_spoke_gate(&run_dir, &spoke)?);
                 }
                 let code = eval_gate::run_eval_gate(run_dir, policy)?;
                 std::process::exit(code);
@@ -1085,6 +1098,22 @@ pub async fn run(action: PopuliAction, _global_json: bool, _global_verbose: bool
                 )
                 .await
             }
+
+            super::mens_tail_subcommands::PopuliMensTail::GateStatus(args) => {
+                std::process::exit(eval_gate::gate_status::run(args)?);
+            }
+
+            super::mens_tail_subcommands::PopuliMensTail::Attempt(args) => {
+                std::process::exit(attempt::run(args)?);
+            }
+
+            super::mens_tail_subcommands::PopuliMensTail::PredictBench(args) => {
+                crate::commands::mens::predict_bench::run(args).await
+            }
+
+            super::mens_tail_subcommands::PopuliMensTail::PredictEval(args) => {
+                crate::commands::mens::predict_eval::run(args).await
+            }
         },
     }
 }
@@ -1211,8 +1240,21 @@ fn assert_serve_preconditions(run_dir: &std::path::Path) -> Result<()> {
             run_dir.display()
         )
     })?)?;
+    let root_passed = receipt.get("overall_passed") == Some(&serde_json::Value::Bool(true));
+    if !root_passed
+        && vox_populi::mens::gate_flag::root_failure_waived(
+            run_dir,
+            vox_populi::mens::gate_flag::workspace_root().as_deref(),
+            &receipt,
+        )
+    {
+        eprintln!(
+            "warning: the root gate receipt failed under a retired harness policy; serving anyway"
+        );
+        return Ok(());
+    }
     anyhow::ensure!(
-        receipt.get("overall_passed") == Some(&serde_json::Value::Bool(true)),
+        root_passed,
         "eval-gate did not pass for this run; refusing to serve"
     );
     // A receipt whose gates all said "not applicable"/"skipped"/"missing" is not evidence.
@@ -1269,6 +1311,25 @@ mod serve_preconditions_tests {
         )
         .unwrap();
         assert!(assert_serve_preconditions(dir.path()).is_ok());
+    }
+
+    /// The tracked 27B root receipt (retired harness policy, failing `suite.*` rows only) warns;
+    /// the same receipt under the rust policy still blocks.
+    #[test]
+    fn only_a_retired_harness_root_receipt_downgrades_to_a_warning() {
+        let tracked = vox_corpus::training::contract::find_workspace_root()
+            .unwrap()
+            .join("contracts/reports/mens/v99-regate/qwen38_27b/v99_root_gate_receipt.json");
+        let mut receipt: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(tracked).unwrap()).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let serve = |r: &serde_json::Value| {
+            std::fs::write(dir.path().join("gate_receipt.json"), r.to_string()).unwrap();
+            assert_serve_preconditions(dir.path())
+        };
+        assert!(serve(&receipt).is_ok());
+        receipt["policy"] = "mens/config/eval-gates-rust.v2.yaml".into();
+        assert!(serve(&receipt).is_err());
     }
 
     /// Locks in that a run failing an active blocking floor in the real shipped

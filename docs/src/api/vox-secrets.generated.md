@@ -20,7 +20,7 @@ status: current
 
 # `vox-secrets`
 
-**Crate:** `vox-secrets` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-secrets` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Clavis: central secret resolution and OS-keyring vault, from the Vox project.
 

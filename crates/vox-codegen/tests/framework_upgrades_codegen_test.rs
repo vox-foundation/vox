@@ -111,7 +111,10 @@ component Feed() {
         "expected subscribe_watch_posts for @live query; got:\n{client_ts}"
     );
     assert!(
-        client_ts.contains("new EventSource(`/api/query/watch_posts/stream?room=${encodeURIComponent(String(args.room ?? \"\"))}`)"),
+        client_ts.contains("const base = voxApiBase();")
+            && client_ts.contains("/api/query/watch_posts/stream")
+            && client_ts.contains("voxQueryString({ room: args.room })")
+            && client_ts.contains("new EventSource(`${url}${qs}`)"),
         "expected proper SSE URL interpolation; got:\n{client_ts}"
     );
     assert!(

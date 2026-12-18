@@ -134,7 +134,7 @@ fn walk_totality(
             {
                 out.push(WebIrDiagnostic {
                     code: "vox/vuv/hollow-handler".to_string(),
-                    message: "Interactive event handler has an empty body — wire a real state update, machine event, or @endpoint mutation.".to_string(),
+                    message: "Interactive event handler has an empty body — wire a real state update, machine event, or `mutation` call.".to_string(),
                     span: None,
                     category: Some("totality".to_string()),
                 });

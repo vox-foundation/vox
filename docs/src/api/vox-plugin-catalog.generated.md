@@ -20,7 +20,7 @@ status: current
 
 # `vox-plugin-catalog`
 
-**Crate:** `vox-plugin-catalog` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-plugin-catalog` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 SSOT catalog of all first-party Vox plugins and distribution bundles.
 

@@ -24,6 +24,7 @@ pub mod qwen_reasoning;
 pub mod reasoning_bench;
 pub mod reasoning_slice;
 pub mod relative_gate;
+pub mod relative_gate_v2;
 pub mod report;
 pub mod sequential_mcnemar;
 pub mod suite_report;

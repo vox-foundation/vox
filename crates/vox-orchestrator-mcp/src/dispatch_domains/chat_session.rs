@@ -78,6 +78,9 @@ pub fn handles(name: &str) -> bool {
         "vox_chat_stream_resume" => true,
         "vox_chat_stream_cancel" => true,
         "vox_chat_queue_steer" => true,
+        "vox_predict_complete" => true,
+        "vox_predict_status" => true,
+        "vox_predict_feedback" => true,
         _ => false,
     }
 }
@@ -245,6 +248,9 @@ pub async fn dispatch(
         "vox_chat_stream_resume" => Ok(crate::chat_tools::chat_stream_resume(state, args).await),
         "vox_chat_stream_cancel" => Ok(crate::chat_tools::chat_stream_cancel(state, args).await),
         "vox_chat_queue_steer" => Ok(crate::chat_tools::chat_queue_steer(state, args).await),
+        "vox_predict_complete" => Ok(crate::predict::tool::predict_complete(state, args).await),
+        "vox_predict_status" => Ok(crate::predict::tool::predict_status(args)),
+        "vox_predict_feedback" => Ok(crate::predict::tool::predict_feedback(args)),
         _ => Err(anyhow::anyhow!("unhandled tool in chat_session: {}", name)),
     }
 }

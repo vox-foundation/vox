@@ -16319,7 +16319,7 @@ checksum = "051eb1abcf10076295e815102942cc58f9d5e3b4560e46e53c21e8ff6f3af7b1"
 
 [[package]]
 name = "vox-account"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -16345,7 +16345,7 @@ dependencies = [
 
 [[package]]
 name = "vox-actor-runtime"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -16396,7 +16396,7 @@ dependencies = [
 
 [[package]]
 name = "vox-arch-check"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "cargo_metadata 0.23.1",
@@ -16416,14 +16416,14 @@ dependencies = [
 
 [[package]]
 name = "vox-ast"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "vox-audit"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -16453,7 +16453,7 @@ dependencies = [
 
 [[package]]
 name = "vox-bounded-fs"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "tempfile",
@@ -16463,14 +16463,14 @@ dependencies = [
 
 [[package]]
 name = "vox-build-meta"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "workspace-hack",
 ]
 
 [[package]]
 name = "vox-build-queue"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "fs2",
@@ -16482,7 +16482,7 @@ dependencies = [
 
 [[package]]
 name = "vox-capability-registry"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -16494,7 +16494,7 @@ dependencies = [
 
 [[package]]
 name = "vox-cli"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -16597,7 +16597,7 @@ dependencies = [
 
 [[package]]
 name = "vox-cli-ci"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "cargo_metadata 0.23.1",
@@ -16651,7 +16651,7 @@ dependencies = [
 
 [[package]]
 name = "vox-cli-core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -16681,7 +16681,7 @@ dependencies = [
 
 [[package]]
 name = "vox-cli-research"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "abi_stable",
  "anyhow",
@@ -16775,7 +16775,7 @@ dependencies = [
 
 [[package]]
 name = "vox-cli-review"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -16804,7 +16804,7 @@ dependencies = [
 
 [[package]]
 name = "vox-cli-share"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -16830,7 +16830,7 @@ dependencies = [
 
 [[package]]
 name = "vox-cli-tests"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "assert_cmd",
  "serde",
@@ -16844,7 +16844,7 @@ dependencies = [
 
 [[package]]
 name = "vox-code-audit"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -16873,7 +16873,7 @@ dependencies = [
 
 [[package]]
 name = "vox-codegen"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "bzip2 0.6.1",
@@ -16906,7 +16906,7 @@ dependencies = [
 
 [[package]]
 name = "vox-compiler"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -16954,7 +16954,7 @@ dependencies = [
 
 [[package]]
 name = "vox-config"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "dirs",
@@ -16979,7 +16979,7 @@ dependencies = [
 
 [[package]]
 name = "vox-config-derive"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -16989,7 +16989,7 @@ dependencies = [
 
 [[package]]
 name = "vox-constrained-gen"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -17002,7 +17002,7 @@ dependencies = [
 
 [[package]]
 name = "vox-container"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -17015,7 +17015,7 @@ dependencies = [
 
 [[package]]
 name = "vox-container-types"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -17026,7 +17026,7 @@ dependencies = [
 
 [[package]]
 name = "vox-corpus"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -17055,7 +17055,7 @@ dependencies = [
 
 [[package]]
 name = "vox-crypto"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "aead",
  "blake3",
@@ -17072,7 +17072,7 @@ dependencies = [
 
 [[package]]
 name = "vox-db"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "async-trait",
  "blake3",
@@ -17107,7 +17107,7 @@ dependencies = [
 
 [[package]]
 name = "vox-db-types"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "data-encoding",
@@ -17119,7 +17119,7 @@ dependencies = [
 
 [[package]]
 name = "vox-deploy-codegen"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -17133,7 +17133,7 @@ dependencies = [
 
 [[package]]
 name = "vox-diagram"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "dagre",
  "insta",
@@ -17148,7 +17148,7 @@ dependencies = [
 
 [[package]]
 name = "vox-doc-inventory"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -17162,7 +17162,7 @@ dependencies = [
 
 [[package]]
 name = "vox-doc-pipeline"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "aho-corasick",
  "anyhow",
@@ -17186,7 +17186,7 @@ dependencies = [
 
 [[package]]
 name = "vox-drift-check"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "bincode 2.0.1",
@@ -17215,7 +17215,7 @@ dependencies = [
 
 [[package]]
 name = "vox-effort-audit"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -17244,7 +17244,7 @@ dependencies = [
 
 [[package]]
 name = "vox-effort-route"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -17270,7 +17270,7 @@ dependencies = [
 
 [[package]]
 name = "vox-eval"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "log",
  "regex",
@@ -17283,7 +17283,7 @@ dependencies = [
 
 [[package]]
 name = "vox-forge"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -17299,7 +17299,7 @@ dependencies = [
 
 [[package]]
 name = "vox-foundation"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "opentelemetry",
  "opentelemetry-otlp",
@@ -17313,7 +17313,7 @@ dependencies = [
 
 [[package]]
 name = "vox-gamify"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -17348,7 +17348,7 @@ dependencies = [
 
 [[package]]
 name = "vox-git"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "gix",
@@ -17363,7 +17363,7 @@ dependencies = [
 
 [[package]]
 name = "vox-grammar-export"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "hex",
@@ -17376,7 +17376,7 @@ dependencies = [
 
 [[package]]
 name = "vox-graph-reader"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "blake3",
  "ignore",
@@ -17399,7 +17399,7 @@ dependencies = [
 
 [[package]]
 name = "vox-gui"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -17464,7 +17464,7 @@ dependencies = [
 
 [[package]]
 name = "vox-hf-layout"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -17475,7 +17475,7 @@ dependencies = [
 
 [[package]]
 name = "vox-http-client"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "async-trait",
  "http",
@@ -17490,7 +17490,7 @@ dependencies = [
 
 [[package]]
 name = "vox-identity"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -17507,7 +17507,7 @@ dependencies = [
 
 [[package]]
 name = "vox-integration-tests"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "deadpool",
  "insta",
@@ -17547,7 +17547,7 @@ dependencies = [
 
 [[package]]
 name = "vox-journal"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -17561,7 +17561,7 @@ dependencies = [
 
 [[package]]
 name = "vox-jsonschema-util"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "jsonschema",
@@ -17574,7 +17574,7 @@ dependencies = [
 
 [[package]]
 name = "vox-kb-facets"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "schemars 1.2.1",
  "serde",
@@ -17584,7 +17584,7 @@ dependencies = [
 
 [[package]]
 name = "vox-langtool"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -17601,14 +17601,14 @@ dependencies = [
 
 [[package]]
 name = "vox-llm-config"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "workspace-hack",
 ]
 
 [[package]]
 name = "vox-llm-egress"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "async-stream",
  "futures",
@@ -17624,7 +17624,7 @@ dependencies = [
 
 [[package]]
 name = "vox-lsp"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "insta",
@@ -17642,7 +17642,7 @@ dependencies = [
 
 [[package]]
 name = "vox-mcp-registry"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -17653,7 +17653,7 @@ dependencies = [
 
 [[package]]
 name = "vox-mesh-transport"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "fs2",
@@ -17676,7 +17676,7 @@ dependencies = [
 
 [[package]]
 name = "vox-mesh-types"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -17689,7 +17689,7 @@ dependencies = [
 
 [[package]]
 name = "vox-ml-cli"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -17758,7 +17758,7 @@ dependencies = [
 
 [[package]]
 name = "vox-oauth-pkce"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -17778,7 +17778,7 @@ dependencies = [
 
 [[package]]
 name = "vox-openai"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bytes",
  "serde",
@@ -17788,7 +17788,7 @@ dependencies = [
 
 [[package]]
 name = "vox-openclaw-runtime"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "async-trait",
  "dirs",
@@ -17812,7 +17812,7 @@ dependencies = [
 
 [[package]]
 name = "vox-orchestrator"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -17896,7 +17896,7 @@ dependencies = [
 
 [[package]]
 name = "vox-orchestrator-d"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -17922,7 +17922,7 @@ dependencies = [
 
 [[package]]
 name = "vox-orchestrator-mcp"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -18020,7 +18020,7 @@ dependencies = [
 
 [[package]]
 name = "vox-orchestrator-models"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -18036,7 +18036,7 @@ dependencies = [
 
 [[package]]
 name = "vox-orchestrator-queue"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "async-trait",
  "blake3",
@@ -18060,7 +18060,7 @@ dependencies = [
 
 [[package]]
 name = "vox-orchestrator-types"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -18070,7 +18070,7 @@ dependencies = [
 
 [[package]]
 name = "vox-package"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bincode 2.0.1",
  "data-encoding",
@@ -18095,7 +18095,7 @@ dependencies = [
 
 [[package]]
 name = "vox-package-types"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "semver",
  "serde",
@@ -18107,7 +18107,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-api"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "abi_stable",
  "serde",
@@ -18119,7 +18119,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-browser"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "abi_stable",
  "chromiumoxide",
@@ -18138,7 +18138,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-catalog"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "thiserror 2.0.18",
@@ -18148,7 +18148,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-host"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "abi_stable",
  "async-trait",
@@ -18176,7 +18176,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-mens-candle-core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "candle-core",
@@ -18201,7 +18201,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-mens-candle-cuda"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "abi_stable",
  "anyhow",
@@ -18236,7 +18236,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-mens-candle-metal"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "abi_stable",
  "anyhow",
@@ -18272,7 +18272,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-nvml-probe"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "abi_stable",
  "nvml-wrapper",
@@ -18287,7 +18287,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-populi-mesh"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "abi_stable",
  "async-trait",
@@ -18326,7 +18326,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-publication"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "abi_stable",
  "anyhow",
@@ -18344,7 +18344,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-runtime-container"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "abi_stable",
  "anyhow",
@@ -18360,7 +18360,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-runtime-wasm"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "abi_stable",
  "anyhow",
@@ -18379,7 +18379,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-sdk"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "abi_stable",
  "toml 0.8.23",
@@ -18388,7 +18388,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-speech"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "abi_stable",
  "anyhow",
@@ -18416,7 +18416,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-test-harness"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "tempfile",
  "toml 0.8.23",
@@ -18426,7 +18426,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-types"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "async-trait",
  "serde",
@@ -18436,7 +18436,7 @@ dependencies = [
 
 [[package]]
 name = "vox-plugin-webhook"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "abi_stable",
  "anyhow",
@@ -18460,7 +18460,7 @@ dependencies = [
 
 [[package]]
 name = "vox-populi"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "askama",
@@ -18536,7 +18536,7 @@ dependencies = [
 
 [[package]]
 name = "vox-populi-types"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -18548,7 +18548,7 @@ dependencies = [
 
 [[package]]
 name = "vox-project-scaffold"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -18560,7 +18560,7 @@ dependencies = [
 
 [[package]]
 name = "vox-publisher"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -18598,7 +18598,7 @@ dependencies = [
 
 [[package]]
 name = "vox-python-bridge"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "arrow-array",
  "arrow-ipc",
@@ -18614,7 +18614,7 @@ dependencies = [
 
 [[package]]
 name = "vox-quantize"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "candle-core",
  "dirs",
@@ -18629,7 +18629,7 @@ dependencies = [
 
 [[package]]
 name = "vox-redact"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "regex",
  "serde_json",
@@ -18637,7 +18637,7 @@ dependencies = [
 
 [[package]]
 name = "vox-repository"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "blake3",
  "glob",
@@ -18658,7 +18658,7 @@ dependencies = [
 
 [[package]]
 name = "vox-research-events"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "regress",
@@ -18668,7 +18668,7 @@ dependencies = [
 
 [[package]]
 name = "vox-research-shim"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "futures",
@@ -18698,7 +18698,7 @@ dependencies = [
 
 [[package]]
 name = "vox-rn-codegen"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "insta",
  "serde_json",
@@ -18709,7 +18709,7 @@ dependencies = [
 
 [[package]]
 name = "vox-rule-pack"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "regex",
@@ -18722,7 +18722,7 @@ dependencies = [
 
 [[package]]
 name = "vox-runtime"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -18734,7 +18734,7 @@ dependencies = [
 
 [[package]]
 name = "vox-runtime-rn"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -18748,7 +18748,7 @@ dependencies = [
 
 [[package]]
 name = "vox-scaling-policy"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -18761,7 +18761,7 @@ dependencies = [
 
 [[package]]
 name = "vox-scientia"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -18802,7 +18802,7 @@ dependencies = [
 
 [[package]]
 name = "vox-search"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -18840,7 +18840,7 @@ dependencies = [
 
 [[package]]
 name = "vox-secrets"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "aes-gcm",
  "aho-corasick",
@@ -18863,7 +18863,7 @@ dependencies = [
 
 [[package]]
 name = "vox-similarity"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "blake3",
  "serde",
@@ -18871,7 +18871,7 @@ dependencies = [
 
 [[package]]
 name = "vox-skill-discovery"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -18886,7 +18886,7 @@ dependencies = [
 
 [[package]]
 name = "vox-skill-runtime"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -18897,7 +18897,7 @@ dependencies = [
 
 [[package]]
 name = "vox-skills"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "reqwest 0.12.28",
@@ -18920,7 +18920,7 @@ dependencies = [
 
 [[package]]
 name = "vox-speech"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -18947,7 +18947,7 @@ dependencies = [
 
 [[package]]
 name = "vox-sql"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "async-trait",
  "serde",
@@ -18962,7 +18962,7 @@ dependencies = [
 
 [[package]]
 name = "vox-tauri-stt"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -18972,7 +18972,7 @@ dependencies = [
 
 [[package]]
 name = "vox-telemetry"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -18986,7 +18986,7 @@ dependencies = [
 
 [[package]]
 name = "vox-telemetry-otlp"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "governor",
  "reqwest 0.12.28",
@@ -19002,7 +19002,7 @@ dependencies = [
 
 [[package]]
 name = "vox-tensor"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -19014,7 +19014,7 @@ dependencies = [
 
 [[package]]
 name = "vox-term"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "alacritty_terminal",
  "anyhow",
@@ -19030,7 +19030,7 @@ dependencies = [
 
 [[package]]
 name = "vox-terminal-core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "alacritty_terminal",
  "anyhow",
@@ -19050,7 +19050,7 @@ dependencies = [
 
 [[package]]
 name = "vox-test-harness"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -19064,7 +19064,7 @@ dependencies = [
 
 [[package]]
 name = "vox-vcs"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "async-trait",
  "futures",
@@ -19079,7 +19079,7 @@ dependencies = [
 
 [[package]]
 name = "vox-wire-format-validator"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -19089,7 +19089,7 @@ dependencies = [
 
 [[package]]
 name = "vox-workflow-runtime"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -19115,7 +19115,7 @@ dependencies = [
 
 [[package]]
 name = "voxup"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -20894,7 +20894,7 @@ dependencies = [
 
 [[package]]
 name = "workspace-hack"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "aead",
  "aes-gcm",

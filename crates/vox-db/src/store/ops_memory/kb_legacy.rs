@@ -40,7 +40,7 @@ impl crate::VoxDb {
     }
 
     /// Row counts of the legacy VoxKB tables; zero for a table that no longer exists.
-    // vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="kb-voxkb-retirement" canonical="kb_findings"
+    // vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="kb-voxkb-retirement" canonical="kb_findings"
     pub async fn legacy_kb_counts(&self) -> Result<LegacyKbCounts, StoreError> {
         let mut out = [0_i64; 3];
         for (slot, table) in
@@ -64,7 +64,7 @@ impl crate::VoxDb {
 
     /// Legacy entries in id order after the `after_id` cursor, joined with their KB name.
     /// Empty when the legacy tables are gone.
-    // vox-deprecated-since="0.6.0" retire-by="0.7.0" reason="kb-voxkb-retirement" canonical="kb_findings"
+    // vox-deprecated-since="0.6.0" retire-by="0.8.0" reason="kb-voxkb-retirement" canonical="kb_findings"
     pub async fn legacy_kb_entries_page(
         &self,
         after_id: Option<&str>,

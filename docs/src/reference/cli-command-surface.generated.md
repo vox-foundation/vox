@@ -21,7 +21,7 @@ category: "Language Reference"
 
 Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/cli/command-registry.yaml) (itself projected from [`contracts/operations/catalog.v1.yaml`](../../../contracts/operations/catalog.v1.yaml)).
 
-**schema_version:** `1` · **vox-cli operations:** 1069
+**schema_version:** `1` · **vox-cli operations:** 1084
 
 | Path | Status | Feature gate | Latin ns | Product lane | Catalog group |
 |------|--------|--------------|----------|--------------|----------------|
@@ -132,6 +132,9 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox auth connect` | active | — | ars | platform | — |
 | `vox auth init` | active | — | ars | platform | — |
 | `vox auth login` | active | — | ars | platform | — |
+| `vox auth logout` | active | — | ars | platform | — |
+| `vox auth status` | active | — | ars | platform | — |
+| `vox auth switch` | active | — | ars | platform | — |
 | `vox auth trust` | active | — | ars | platform | — |
 | `vox auth trust-list` | active | — | ars | platform | — |
 | `vox auth unlock` | active | — | ars | platform | — |
@@ -237,6 +240,7 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox ci gui-smoke` | active | — | — | platform | — |
 | `vox ci gui-surface-coverage` | active | — | ci | platform | — |
 | `vox ci gui-surface-registry` | active | — | ci | platform | — |
+| `vox ci gui-tour-parity` | active | — | ci | platform | — |
 | `vox ci gui-version-sync` | active | — | ci | platform | — |
 | `vox ci gui-visual-review` | active | — | ci | platform | — |
 | `vox ci gui-vuv-sync` | active | — | ci | platform | — |
@@ -292,6 +296,7 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox ci readme-assets` | active | — | ci | platform | — |
 | `vox ci release-build` | active | — | — | platform | — |
 | `vox ci release-draft-guard` | active | — | ci | platform | — |
+| `vox ci release-manifest` | active | — | ci | platform | — |
 | `vox ci repo-guards` | active | — | — | platform | — |
 | `vox ci required-context-guard` | active | — | ci | platform | — |
 | `vox ci retired-symbol-check` | active | — | ci | platform | — |
@@ -772,6 +777,8 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox memory` | active | — | codex | ai | — |
 | `vox memory search` | active | — | codex | ai | — |
 | `vox mens` | active | mens-base|gpu | mens | ai | — |
+| `vox mens attempt record` | active | mens-base | mens | ai | — |
+| `vox mens attempt status` | active | mens-base | mens | ai | — |
 | `vox mens bench-completion` | active | mens-base | mens | ai | — |
 | `vox mens check` | active | mens-dei | mens | ai | — |
 | `vox mens cloud-estimate` | active | cloud | mens | ai | — |
@@ -779,11 +786,14 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox mens eval-gate` | active | mens-base | mens | ai | — |
 | `vox mens eval-local` | active | gpu | mens | ai | — |
 | `vox mens fix` | active | mens-dei | mens | ai | — |
+| `vox mens gate-status` | active | mens-base | mens | ai | — |
 | `vox mens generate` | active | mens-dei | mens | ai | — |
 | `vox mens merge-qlora` | active | gpu | mens | ai | — |
 | `vox mens merge-weights` | active | gpu | mens | ai | — |
 | `vox mens pipeline` | active | mens-base | mens | ai | — |
 | `vox mens plan` | active | mens-base | mens | ai | — |
+| `vox mens predict-bench` | active | mens-base | mens | ai | — |
+| `vox mens predict-eval` | active | mens-base | mens | ai | — |
 | `vox mens probe` | active | gpu | mens | ai | — |
 | `vox mens review` | active | mens-dei | mens | ai | — |
 | `vox mens serve` | active | gpu | mens | ai | — |
@@ -1068,6 +1078,11 @@ Machine-derived from [`contracts/cli/command-registry.yaml`](../../../contracts/
 | `vox stub-check` | active | stub-check | diag | platform | — |
 | `vox sync` | active | — | pm | platform | — |
 | `vox telemetry` | active | — | ci | platform | — |
+| `vox telemetry account` | active | — | ci | platform | — |
+| `vox telemetry account opt-in` | active | — | ci | platform | — |
+| `vox telemetry account opt-out` | active | — | ci | platform | — |
+| `vox telemetry account rotate-id` | active | — | ci | platform | — |
+| `vox telemetry account status` | active | — | ci | platform | — |
 | `vox telemetry consent` | active | — | ci | platform | — |
 | `vox telemetry consent deny` | active | — | ci | platform | — |
 | `vox telemetry consent grant` | active | — | ci | platform | — |

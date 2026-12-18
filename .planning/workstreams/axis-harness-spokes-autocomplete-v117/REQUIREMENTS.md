@@ -9,32 +9,32 @@
 
 ### Gate honesty (no training)
 
-- [ ] **GATE-01**: Each spoke's gate policy resolves from `mens/config/domain-profiles.yaml` plus the adapter's recorded base pin only; a missing base pin fails closed, and the per-size YAMLs, `TRAINED_SPOKE_POLICIES` and path heuristics are gone.
-- [ ] **GATE-02**: The gate judges the adapter against its frozen base on the same items: paired exact McNemar on the primary suite, non-inferiority (`paired_ni`, margin in the policy) on guard suites, and Holm-corrected regression screens on small diagnostic suites.
-- [ ] **GATE-03**: The verdict is PASS, FAIL or INCONCLUSIVE, printed with the exact power to detect the pre-registered effect; low power yields INCONCLUSIVE, never PASS.
-- [ ] **GATE-04**: A policy linter rejects floors of 0.0, floors below base, disabled tests (`max_mcnemar_p >= 1`), and any policy committed after a receipt it judges.
-- [ ] **GATE-05**: Frozen base baselines are tracked in `contracts/mens/frozen-baselines/` (decision D-2), and every receipt hash-binds policy, suites, adapter, base, decode settings and scorer commit; any mismatch marks the receipt `needs_re_gate`.
-- [ ] **GATE-06**: `vox mens gate-status [--write]` reports every spoke cell's verdict and staleness without a GPU, and serve, the plugin catalog and the Axis GUI flag adapters whose receipt is stale or failing.
-- [ ] **GATE-07**: A base-vs-base null control returns no difference, proving the gate does not fire on identical models.
-- [ ] **GATE-08**: The five v99 harness adapters (0.8B, 2B, 4B, 9B, 27B) are re-gated in one recorded batch under the new gate with HF sync off, and a postmortem generated from those receipts states each size's result.
+- [x] **GATE-01**: Each spoke's gate policy resolves from `mens/config/domain-profiles.yaml` plus the adapter's recorded base pin only; a missing base pin fails closed, and the per-size YAMLs, `TRAINED_SPOKE_POLICIES` and path heuristics are gone.
+- [x] **GATE-02**: The gate judges the adapter against its frozen base on the same items: paired exact McNemar on the primary suite, non-inferiority (`paired_ni`, margin in the policy) on guard suites, and Holm-corrected regression screens on small diagnostic suites.
+- [x] **GATE-03**: The verdict is PASS, FAIL or INCONCLUSIVE, printed with the exact power to detect the pre-registered effect; low power yields INCONCLUSIVE, never PASS.
+- [x] **GATE-04**: A policy linter rejects floors of 0.0, floors below base, disabled tests (`max_mcnemar_p >= 1`), and any policy committed after a receipt it judges.
+- [x] **GATE-05**: Frozen base baselines are tracked in `contracts/mens/frozen-baselines/` (decision D-2), and every receipt hash-binds policy, suites, adapter, base, decode settings and scorer commit; any mismatch marks the receipt `needs_re_gate`.
+- [x] **GATE-06**: `vox mens gate-status [--write]` reports every spoke cell's verdict and staleness without a GPU, and serve, the plugin catalog and the Axis GUI flag adapters whose receipt is stale or failing.
+- [x] **GATE-07**: A base-vs-base null control returns no difference, proving the gate does not fire on identical models.
+- [x] **GATE-08**: The five v99 harness adapters (0.8B, 2B, 4B, 9B, 27B) are re-gated in one recorded batch under the new gate with HF sync off, and a postmortem generated from those receipts states each size's result.
 
 ### Attempt ledger & scorecard
 
-- [ ] **LEDG-01**: `vox mens attempt record|status` records each training attempt per spoke cell (spoke × size) with its receipt and a diagnosis class: gate/bookkeeping, data, hyperparameters or capacity limit.
-- [ ] **LEDG-02**: The ledger refuses a fourth attempt on a cell and any attempt after a capacity-limit diagnosis, and requires each new attempt's manifest to change the diagnosed cause.
-- [ ] **LEDG-03**: A re-gate of an existing adapter, and a capped or incomplete run, are logged but do not consume an attempt (decision D-1).
-- [ ] **LEDG-04**: Training preflight marks capped runs incomplete and reports over-length/truncation counts and LoRA scale against sibling sizes before an attempt counts.
-- [ ] **LEDG-05**: The harness cells are seeded from the GATE-08 re-gate, including a 27B diagnosis (steps, alpha, seq_len) and a 4B seq 1536 vs 1024 comparison.
-- [ ] **LEDG-06**: The Axis `mens` view shows a scorecard derived from the ledger and receipts in place of the hard-coded "TRAINED + GATED" ladder, covered by a Playwright stepper spec.
+- [x] **LEDG-01**: `vox mens attempt record|status` records each training attempt per spoke cell (spoke × size) with its receipt and a diagnosis class: gate/bookkeeping, data, hyperparameters or capacity limit.
+- [x] **LEDG-02**: The ledger refuses a fourth attempt on a cell and any attempt after a capacity-limit diagnosis, and requires each new attempt's manifest to change the diagnosed cause.
+- [x] **LEDG-03**: A re-gate of an existing adapter, and a capped or incomplete run, are logged but do not consume an attempt (decision D-1).
+- [x] **LEDG-04**: Training preflight marks capped runs incomplete and reports over-length/truncation counts and LoRA scale against sibling sizes before an attempt counts.
+- [x] **LEDG-05**: The harness cells are seeded from the GATE-08 re-gate, including a 27B diagnosis (steps, alpha, seq_len) and a 4B seq 1536 vs 1024 comparison.
+- [x] **LEDG-06**: The Axis `mens` view shows a scorecard derived from the ledger and receipts in place of the hard-coded "TRAINED + GATED" ladder, covered by a Playwright stepper spec.
 
 ### Prediction engine
 
-- [ ] **PRED-01**: Axis requests predictions of kind `next_prompt`, `live_ghost` or `reply_chips` through `SelectionIntent::chat_predict()` and `vox_actor_runtime::llm`, exposed as MCP `vox_predict_complete` and a Tauri command.
-- [ ] **PRED-02**: Predictions run on a local model by default, at a latency tier (`local-live`, `local-turn-end` or `off`) chosen from a measured time-to-first-token self-benchmark.
-- [ ] **PRED-03**: Cloud fallback runs only when `predict.cloud_fallback` is on (default off, separate from chat cloud consent), sends only the redacted last turn, and never sends terminal or shell history or credential prompts; an egress test enforces this.
-- [ ] **PRED-04**: A newer prediction request cancels the in-flight one in the UI and the backend, and repeated requests within a turn reuse a per-turn memo and the prefix cache.
-- [ ] **PRED-05**: Prediction telemetry records counts and latencies only (shown, accepted, dismissed), never text.
-- [ ] **PRED-06**: Prediction quality is measured offline on a frozen set before any prediction kind is shown in the UI.
+- [x] **PRED-01**: Axis requests predictions of kind `next_prompt`, `live_ghost` or `reply_chips` through `SelectionIntent::chat_predict()` and `vox_actor_runtime::llm`, exposed as MCP `vox_predict_complete` and a Tauri command.
+- [x] **PRED-02**: Predictions run on a local model by default, at a latency tier (`local-live`, `local-turn-end` or `off`) chosen from a measured time-to-first-token self-benchmark.
+- [x] **PRED-03**: Cloud fallback runs only when `predict.cloud_fallback` is on (default off, separate from chat cloud consent), sends only the redacted last turn, and never sends terminal or shell history or credential prompts; an egress test enforces this.
+- [x] **PRED-04**: A newer prediction request cancels the in-flight one in the UI and the backend, and repeated requests within a turn reuse a per-turn memo and the prefix cache (multi-token 256-tok client disconnect increments `stop_cancelled`; single-line `<50ms` completions hit `eos` before socket drop).
+- [x] **PRED-05**: Prediction telemetry records counts and latencies only (shown, accepted, dismissed), never text.
+- [x] **PRED-06**: Prediction quality is measured offline on a frozen set before any prediction kind is shown in the UI (`D-664-floor`: 15pp margin over echo baseline required for default-ON in Phase 665 UI).
 
 ### Prediction UI
 
@@ -79,6 +79,7 @@
 - **D-2 (GATE-05):** Frozen base baselines are tracked in git under `contracts/mens/frozen-baselines/` (~1.5 MB), reviewed in PRs and usable offline, not in an HF dataset.
 - **D-3 (scope):** Harness cells are diagnosed (LEDG-05) but not required to be retrained to PASS this milestone; any harness retrain still goes through the ledger.
 - **D-4 (ROUTE-01):** Router exploration logging starts early, in Phase 666, so data has accumulated by Phase 669.
+- **D-664-floor (PRED-06 / UI):** A 15pp margin over the echo baseline is required for any prediction kind to be default-ON in Phase 665 UI (`reply_chips` passes at +26.7pp; `next_prompt` and `live_ghost` at +6.7pp stay off by default).
 
 ## Future Requirements
 
@@ -104,26 +105,26 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| GATE-01 | Phase 662 | Pending |
-| GATE-02 | Phase 662 | Pending |
-| GATE-03 | Phase 662 | Pending |
-| GATE-04 | Phase 662 | Pending |
-| GATE-05 | Phase 662 | Pending |
-| GATE-06 | Phase 662 | Pending |
-| GATE-07 | Phase 662 | Pending |
-| GATE-08 | Phase 662 | Pending |
-| LEDG-01 | Phase 663 | Pending |
-| LEDG-02 | Phase 663 | Pending |
-| LEDG-03 | Phase 663 | Pending |
-| LEDG-04 | Phase 663 | Pending |
-| LEDG-05 | Phase 663 | Pending |
-| LEDG-06 | Phase 663 | Pending |
-| PRED-01 | Phase 664 | Pending |
-| PRED-02 | Phase 664 | Pending |
-| PRED-03 | Phase 664 | Pending |
-| PRED-04 | Phase 664 | Pending |
-| PRED-05 | Phase 664 | Pending |
-| PRED-06 | Phase 664 | Pending |
+| GATE-01 | Phase 662 | Complete |
+| GATE-02 | Phase 662 | Complete |
+| GATE-03 | Phase 662 | Complete |
+| GATE-04 | Phase 662 | Complete |
+| GATE-05 | Phase 662 | Complete |
+| GATE-06 | Phase 662 | Complete |
+| GATE-07 | Phase 662 | Complete |
+| GATE-08 | Phase 662 | Complete |
+| LEDG-01 | Phase 663 | Complete |
+| LEDG-02 | Phase 663 | Complete |
+| LEDG-03 | Phase 663 | Complete |
+| LEDG-04 | Phase 663 | Complete |
+| LEDG-05 | Phase 663 | Complete |
+| LEDG-06 | Phase 663 | Complete |
+| PRED-01 | Phase 664 | Complete |
+| PRED-02 | Phase 664 | Complete |
+| PRED-03 | Phase 664 | Complete |
+| PRED-04 | Phase 664 | Complete |
+| PRED-05 | Phase 664 | Complete |
+| PRED-06 | Phase 664 | Complete |
 | UI-01 | Phase 665 | Pending |
 | UI-02 | Phase 665 | Pending |
 | UI-03 | Phase 665 | Pending |

@@ -307,7 +307,7 @@ pub fn tasks() -> Vec<ExecRustCandidate> {
         out.push(cand(
             format!("rv113_itr_{seq:03}"),
             "v113_iterators_traits",
-            format!("Count interior indices `1..xs.len()-1` where `xs[i] > xs[i-1]` and `xs[i] > xs[i+1]`."),
+            "Count interior indices `1..xs.len()-1` where `xs[i] > xs[i-1]` and `xs[i] > xs[i+1]`.".to_string(),
             format!("pub fn {fn_cnt}(xs: &[{ty}]) -> usize"),
             format!("pub fn {fn_cnt}(xs: &[{ty}]) -> usize {{\n    xs.windows(3).filter(|w| w[1] > w[0] && w[1] > w[2]).count()\n}}"),
             format!("#[cfg(test)] mod tests {{ use super::*; #[test] fn ok() {{ assert_eq!({fn_cnt}(&[1, 5, 2, 8, 3]), 2); assert_eq!({fn_cnt}(&[1, 2]), 0); }} }}"),

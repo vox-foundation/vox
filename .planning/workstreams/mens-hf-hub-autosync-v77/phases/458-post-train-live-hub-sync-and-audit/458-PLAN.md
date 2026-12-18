@@ -88,7 +88,7 @@ After Milestone `v7.3` Phase 428 (`Qwen3.8-27B`, `task-22621`) and Phase 429/430
      ```
   2. Run rendered card lints on `mens/runs/hub_cards/`:
      ```sh
-     VOX_HUB_CARDS_DIR=/Users/brbrainerd/dev/vox/mens/runs/hub_cards cargo test -p vox-populi --features mens-train,mens-hf-hub,mens-cloud --lib lints_hold_on_rendered_cards_dir -- --ignored
+     VOX_HUB_CARDS_DIR=mens/runs/hub_cards cargo test -p vox-populi --features mens-train,mens-hf-hub,mens-cloud --lib lints_hold_on_rendered_cards_dir -- --ignored
      ```
   3. Confirm zero SVGs in Nov 2026 card directories:
      ```sh
@@ -115,7 +115,7 @@ After Milestone `v7.3` Phase 428 (`Qwen3.8-27B`, `task-22621`) and Phase 429/430
 
 ### Task 458.5 — Live Endpoint, Space & Quality Gate Verification `[PARALLEL-SAFE]`
 - **Actions (run independently):**
-  1. Verify HF API / Hub metadata for `<ns>/vox-mens-index`, `<ns>/vox-mens-qwen3.5-4b`, `<ns>/vox-mens-playground`, and the HF Collection (`README.md` frontmatter, `.eval_results/vox_mens_eval.yaml`, zero leaked local `/Users/` paths).
+  1. Verify HF API / Hub metadata for `<ns>/vox-mens-index`, `<ns>/vox-mens-qwen3.5-4b`, `<ns>/vox-mens-playground`, and the HF Collection (`README.md` frontmatter, `.eval_results/vox_mens_eval.yaml`, zero leaked local `<macos-home>/` paths).
   2. Smoke-test live Inference Providers (`router.huggingface.co/v1/chat/completions` for `${baseModelId}:auto` and `${repoId}:auto` / `:featherless-ai` fallback) and confirm `<ns>/vox-mens-playground` Space loads `ladder_index.json` + WebGPU rsLoRA merger cleanly.
   3. Run final workspace verification gates:
      - `cargo run -p vox-arch-check`

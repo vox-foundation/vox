@@ -1,0 +1,197 @@
+{
+  "schema": "vox_mens_suite_report_v1",
+  "suite": "patch_edit",
+  "subject": "mens/runs/v99-harness-v2-9b",
+  "n": 24,
+  "passed": 12,
+  "pass_rate": 0.5,
+  "groups": {
+    "ambiguous_context": {
+      "n": 6,
+      "passed": 2,
+      "pass_rate": 0.3333333333333333
+    },
+    "multi_line_replace": {
+      "n": 6,
+      "passed": 1,
+      "pass_rate": 0.16666666666666666
+    },
+    "preserve_formatting": {
+      "n": 6,
+      "passed": 4,
+      "pass_rate": 0.6666666666666666
+    },
+    "single_hunk": {
+      "n": 6,
+      "passed": 5,
+      "pass_rate": 0.8333333333333334
+    }
+  },
+  "items": [
+    {
+      "id": "pe_01",
+      "group": "single_hunk",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "pe_02",
+      "group": "single_hunk",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "pe_03",
+      "group": "single_hunk",
+      "passed": false,
+      "reason": "response did not contain a valid JSON edit object"
+    },
+    {
+      "id": "pe_04",
+      "group": "single_hunk",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "pe_05",
+      "group": "single_hunk",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "pe_06",
+      "group": "single_hunk",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "pe_07",
+      "group": "multi_line_replace",
+      "passed": false,
+      "reason": "response did not contain a valid JSON edit object"
+    },
+    {
+      "id": "pe_08",
+      "group": "multi_line_replace",
+      "passed": false,
+      "reason": "patched output missing expected 'if opts.json'"
+    },
+    {
+      "id": "pe_09",
+      "group": "multi_line_replace",
+      "passed": false,
+      "reason": "patched output missing expected 'while !items.is_empty()'"
+    },
+    {
+      "id": "pe_10",
+      "group": "multi_line_replace",
+      "passed": false,
+      "reason": "patched output missing expected 'pub active: bool'"
+    },
+    {
+      "id": "pe_11",
+      "group": "multi_line_replace",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "pe_12",
+      "group": "multi_line_replace",
+      "passed": false,
+      "reason": "patched output missing expected 'filter(|&p| p > 0)'"
+    },
+    {
+      "id": "pe_13",
+      "group": "ambiguous_context",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "pe_14",
+      "group": "ambiguous_context",
+      "passed": false,
+      "reason": "target matched 2 times (must match uniquely once)"
+    },
+    {
+      "id": "pe_15",
+      "group": "ambiguous_context",
+      "passed": false,
+      "reason": "target matched 2 times (must match uniquely once)"
+    },
+    {
+      "id": "pe_16",
+      "group": "ambiguous_context",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "pe_17",
+      "group": "ambiguous_context",
+      "passed": false,
+      "reason": "target matched 2 times (must match uniquely once)"
+    },
+    {
+      "id": "pe_18",
+      "group": "ambiguous_context",
+      "passed": false,
+      "reason": "target matched 2 times (must match uniquely once)"
+    },
+    {
+      "id": "pe_19",
+      "group": "preserve_formatting",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "pe_20",
+      "group": "preserve_formatting",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "pe_21",
+      "group": "preserve_formatting",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "pe_22",
+      "group": "preserve_formatting",
+      "passed": false,
+      "reason": "patched output missing expected 'pub fn init_once(flag: &mut bool) -> bool'"
+    },
+    {
+      "id": "pe_23",
+      "group": "preserve_formatting",
+      "passed": false,
+      "reason": "patched output missing expected '[(&str, u32); 4]'"
+    },
+    {
+      "id": "pe_24",
+      "group": "preserve_formatting",
+      "passed": true,
+      "reason": ""
+    }
+  ],
+  "decode": {
+    "max_tokens": 1024,
+    "temperature": 0.0,
+    "seed": 42,
+    "prefix_cache": true
+  },
+  "inputs": {
+    "items": "mens/data/harness_suites/patch_edit.v1.jsonl"
+  },
+  "timing": {
+    "model_load_ms": 30941,
+    "total_wall_ms": 179067,
+    "cached_items": 0,
+    "generated_items": 24,
+    "mean_decode_tok_s": 18.812655079047364,
+    "p50_total_ms": 4323,
+    "p95_total_ms": 16370,
+    "prefix_tokens_reused": 0,
+    "total_prefix_cache_hit_tokens": 0,
+    "truncation_rate": 0.0
+  }
+}

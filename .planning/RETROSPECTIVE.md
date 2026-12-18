@@ -176,6 +176,24 @@
 
 ---
 
+## Milestone: v7.0 — Native GSD Suite Integration (closed retroactively 2026-12-11)
+
+**Closed:** 2026-12-11 (work landed by 2026-11-16)
+**Phases:** 6 (`Phases 407–412`) | **Requirements:** 12/13 validated, 1 partial
+
+### What Was Built
+- 30 bundled `gsd-*` skills, `gsd_*` `VoxDb` tables, the `planning::gsd` engine, `vox gsd` and 11 `vox_gsd_*` MCP tools, `GsdStudioView`, and `extract_gsd` MENS corpus extraction.
+
+### What Was Inefficient
+- The milestone shipped with no per-phase PLAN/SUMMARY artifacts, and `PROJECT.md` kept both v7.0 and v7.1 marked "Active" for a month. Closing it took a retroactive requirement-by-requirement code audit.
+- v7.1's "zero-red" gate claims had regressed by closeout: ignored-test governance had 3 violations, and `crate-edges`/`fan-in-budget` were red. Gate claims in a milestone entry only hold while CI enforces them.
+
+### Key Lessons
+- Close each milestone in the same PR that finishes its last phase, so planning state cannot drift from the code.
+- The ignored-test scanner reads only single-line `#[ignore = "..."]` attributes; reasons wrapped across lines silently escape governance.
+
+---
+
 ## Milestone: v7.3 (`mens-nov2026-v73`) — Nov 2026 Dense MENS QLoRA Ladder Calibration, Multi-Spoke Corpus, Training & Evaluation
 
 **Status:** Active (`Phases 425–428` complete; executing `Phase 429` paired evaluations) | **Completed Phases:** `4` (`Phases 425–428`)
@@ -242,7 +260,7 @@
 - **Phase 374:** Replaced procedural 2D polygon building drawing in `worldRenderer.ts` with painted Roman Acropolis & Monument artwork (`urbs-white-gold-citadel-bg.jpg` + `monument-*.jpg` portraits in `LudusSandbox.tsx`), live active file/folder badges, and animated SVG golden aqueduct streams.
 - **Phase 375:** Converted `Backdrop.tsx`, `Glass.tsx`, and `index.css` across all 32 surfaces to the Sunlit White/Cream Carrara Marble & Burnished Gold aesthetic with subtle Vitruvian architectural watermark and sculpted bottom Roman frieze.
 - **Phase 376:** Remapped `--font-mono`, `--font-family-mono`, `.font-mono`, `pre`, `code`, and all SVG/Canvas font declarations to `'Palatino', 'Palatino Linotype', 'Book Antiqua', 'EB Garamond', Georgia, serif` (`tabular-nums`) and `'Cinzel', 'Palatino', Georgia, serif`.
-- **Phase 377:** Verified all 32 surfaces across `1280×800`, `1440×900`, and `1920×1080` via Playwright + `@ngi/platform-ssot` CV Flywheel (`0` `axeViolations`, `0` `clippedInteractiveCount`, `0` `overlappingControlPairs`), built-in Gemini vision inspection, and `/gsd-code-review --fix`.
+- **Phase 377:** Verified all 32 surfaces across `1280×800`, `1440×900`, and `1920×1080` via Playwright + `platform-ssot` CV Flywheel (`0` `axeViolations`, `0` `clippedInteractiveCount`, `0` `overlappingControlPairs`), built-in Gemini vision inspection, and `/gsd-code-review --fix`.
 
 ### What Worked
 - **Root-Token + `<Glass>` Unification:** Updating `:root` color tokens in `index.css` together with `<Glass>` (`Glass.tsx`) and `Backdrop.tsx` transformed all 32 surfaces simultaneously instead of patching components one by one.

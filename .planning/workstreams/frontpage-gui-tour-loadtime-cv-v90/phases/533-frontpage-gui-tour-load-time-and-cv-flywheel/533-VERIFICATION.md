@@ -18,17 +18,17 @@
 
 1. **Docs Lint (Scoped & Full):**
    - `cargo run -p vox-doc-pipeline -- --lint-only --paths index.mdx how-to/how-to-axis-workbench.md architecture/voxlang-frontpage-perf-and-gui-tour-cv-ssot-2026.md` -> exit `0` (`no hard errors`).
-   - `/Users/brbrainerd/dev/vox/target/debug/vox-doc-pipeline --lint-only` -> exit `0` (`no hard errors`).
+   - `target/debug/vox-doc-pipeline --lint-only` -> exit `0` (`no hard errors`).
 2. **Docs Production Audit E2E:**
    - `cargo test -p vox-doc-pipeline --test docs_production_audit_e2e` -> exit `0` (`4 passed; 0 failed`).
 3. **Astro / Starlight Site Build:**
-   - `pnpm --dir /Users/brbrainerd/dev/vox/docs-astro build` -> exit `0` (`935 page(s) built in 2m 24s`, `All internal links are valid.`).
+   - `pnpm --dir docs-astro build` -> exit `0` (`935 page(s) built in 2m 24s`, `All internal links are valid.`).
 4. **Link Check (`vox ci check-links`):**
-   - `env PATH="/Users/brbrainerd/dev/vox/target/debug:$PATH" vox ci check-links` -> checked `9,492` links; **`0` broken links in Phase 533 files**; exit `1` solely on `4` `[missing_anchor]` (`#L...`) links in concurrent untracked `docs/src/architecture/self-healing-openwiki-and-docs-reality-findings-2026.md` (separate `v9.1` session, left untouched).
+   - `env PATH="target/debug:$PATH" vox ci check-links` -> checked `9,492` links; **`0` broken links in Phase 533 files**; exit `1` solely on `4` `[missing_anchor]` (`#L...`) links in concurrent untracked `docs/src/architecture/self-healing-openwiki-and-docs-reality-findings-2026.md` (separate `v9.1` session, left untouched).
 5. **Docs Unit Tests (`node --test`):**
-   - `node --test /Users/brbrainerd/dev/vox/docs-astro/tests/unit/*.test.mjs` -> `1,089` passed, `1` failure in `doc-slug.test.mjs` (`architecture/self-healing-openwiki-and-docs-reality-findings-2026.md` created concurrently after the `docs-astro` build, left untouched).
+   - `node --test docs-astro/tests/unit/*.test.mjs` -> `1,089` passed, `1` failure in `doc-slug.test.mjs` (`architecture/self-healing-openwiki-and-docs-reality-findings-2026.md` created concurrently after the `docs-astro` build, left untouched).
 6. **Docs Playwright Suite (`docs-astro`):**
-   - `pnpm --dir /Users/brbrainerd/dev/vox/docs-astro exec playwright test tests/suite-portal-showcase.spec.ts tests/build-output/v89-quality.spec.ts tests/reader-layout.spec.ts tests/frontpage-perf-and-cv-flywheel.spec.ts` -> exit `0` (**`19 passed (27.7s)`**).
+   - `pnpm --dir docs-astro exec playwright test tests/suite-portal-showcase.spec.ts tests/build-output/v89-quality.spec.ts tests/reader-layout.spec.ts tests/frontpage-perf-and-cv-flywheel.spec.ts` -> exit `0` (**`19 passed (27.7s)`**).
 7. **Vox Axis UI Unit & Playwright Tests (`crates/vox-gui/ui`):**
    - `vitest run ResearchDagCanvas.test.tsx ChatTranscript.test.tsx ImperiumInspector.test.tsx SessionSidebarSection.test.tsx themeContract.test.ts` -> exit `0` (**`5/5` files, `37/37` tests passed**).
    - `playwright test e2e/session-rail-actions.spec.ts --project=chromium` -> exit `0` (**`2 passed (7.4s)`**).

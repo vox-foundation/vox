@@ -1,7 +1,7 @@
 # Requirements: Vox Milestone v7.2 (`Phases 419–424`) — Vox Axis 33-Surface Computer-Vision Audit, Modular Photorealistic Diegetic FX Engine, Panel-Filling Telemetry Charts & Small-Resolution Chat/14-Dock Overhaul
 
 **Defined:** 2026-11-13
-**Core Value (`v7.2`):** Every Vox Axis GUI route (`33/33` `SURFACE_REGISTRY` surfaces) and Chat Dock panel (`14/14` `DockWorkspaceShell` panels) renders cleanly across `900×600`..`1920×1080` with edge-to-edge panel-filling telemetry charts (`chartPanelFillRatio >= 0.84`), perspective-integrated Roman visual elements and unmistakable photorealistic canvas FX (`animationMotionDeltaPct >= 0.15`), single-row composer toolbars, zero cutoffs/overflow/emojis/backticks/brackets, and multi-pass `@ngi/platform-ssot` CV Flywheel verification (`docs/src/architecture/axis-v72-visual-audit-and-fx-ssot-2026.md`).
+**Core Value (`v7.2`):** Every Vox Axis GUI route (`33/33` `SURFACE_REGISTRY` surfaces) and Chat Dock panel (`14/14` `DockWorkspaceShell` panels) renders cleanly across `900×600`..`1920×1080` with edge-to-edge panel-filling telemetry charts (`chartPanelFillRatio >= 0.84`), perspective-integrated Roman visual elements and unmistakable photorealistic canvas FX (`animationMotionDeltaPct >= 0.15`), single-row composer toolbars, zero cutoffs/overflow/emojis/backticks/brackets, and multi-pass `platform-ssot` CV Flywheel verification (`docs/src/architecture/axis-v72-visual-audit-and-fx-ssot-2026.md`).
 
 ## v7.2 Requirements (`Phases 419–424`, `24` Requirements)
 
@@ -125,7 +125,7 @@
 - [x] **HYGIENE-GATE-03**: Remove direct `std::env::var("VOX_REPO_ROOT")` in `crates/vox-doc-inventory/src/cli_generate.rs` (routing via `vox_repository::core` / canonical repo discovery) so `vox ci secret-env-guard` exits `0`.
 - [x] **HYGIENE-GATE-04**: Reconcile `contracts/ci/crate-edges.allow.v1.json` (pruning `39` stale removed edges and recording authorized `vox-cli-research`, `vox-cli-ci`, `vox-orchestrator-models`, `vox-package`, `vox-plugin-mens-candle-core`, and `vox-test-harness` edges) so `vox ci crate-edges` exits `0`.
 - [x] **HYGIENE-GATE-05**: Regenerate `contracts/ci/crate-graph.v1.json` and update `contracts/db/baseline-version-policy.yaml` schema digest so `vox ci ssot-drift` exits `0` with `0` digest warnings.
-- [x] **HYGIENE-GATE-06**: Synchronize shared telemetry contracts (`contracts/telemetry/events.v1.yaml`) with `/Users/brbrainerd/dev/vox-ops` via `vox ci cross-repo-parity --sync` so `vox ci cross-repo-parity` exits `0`.
+- [x] **HYGIENE-GATE-06**: Synchronize shared telemetry contracts (`contracts/telemetry/events.v1.yaml`) with `$HOME/dev/vox-ops` via `vox ci cross-repo-parity --sync` so `vox ci cross-repo-parity` exits `0`.
 
 ### Root Hygiene, Salvage Purge, CWD Bug Fix & Backlog Slicing (`Phase 414`)
 
@@ -180,16 +180,16 @@
 
 ## v6.8 Requirements (`Phases 394–399`, `24/24` Complete)
 
-### Phase 394: Physical Private Backend & Telemetry Repository (`/Users/brbrainerd/dev/vox-ops`) (`VOX-OPS-REPO`)
+### Phase 394: Physical Private Backend & Telemetry Repository (`$HOME/dev/vox-ops`) (`VOX-OPS-REPO`)
 
-- [x] **VOX-OPS-REPO-01**: Initialize `/Users/brbrainerd/dev/vox-ops` as a standalone Git repository with its own `Cargo.toml` workspace, `AGENTS.md` (linked to `/Users/brbrainerd/dev/AGENTS.md` and `/Users/brbrainerd/dev/vox`), and synchronized `contracts/{wire,ipc,telemetry}/` directories.
-- [x] **VOX-OPS-REPO-02**: Move/replicate `crates/vox-plugin-cloud` (RunPod/Together/Vast cloud GPU provider adapter) and create `crates/vox-ops-telemetry-ingest` (private OTLP/telemetry receiver & fleet health aggregator) inside `/Users/brbrainerd/dev/vox-ops/crates/` so `cargo check` and `cargo test` pass standalone in `/Users/brbrainerd/dev/vox-ops`.
-- [x] **VOX-OPS-REPO-03**: Ensure `/Users/brbrainerd/dev/vox` has zero compile-time or runtime dependency on `/Users/brbrainerd/dev/vox-ops` (`vox ci standalone-sovereignty`), communicating strictly via optional disableable OTLP/JSON wire contracts (`contracts/telemetry/`).
-- [x] **VOX-OPS-REPO-04**: Verify `vox ci cross-repo-parity` and `vox ci federated-symbol-graph` now detect `/Users/brbrainerd/dev/vox-ops` as **present on disk** (`4/4` federated repositories active, `0` skipped).
+- [x] **VOX-OPS-REPO-01**: Initialize `$HOME/dev/vox-ops` as a standalone Git repository with its own `Cargo.toml` workspace, `AGENTS.md` (linked to `$HOME/dev/AGENTS.md` and `$HOME/dev/vox`), and synchronized `contracts/{wire,ipc,telemetry}/` directories.
+- [x] **VOX-OPS-REPO-02**: Move/replicate `crates/vox-plugin-cloud` (RunPod/Together/Vast cloud GPU provider adapter) and create `crates/vox-ops-telemetry-ingest` (private OTLP/telemetry receiver & fleet health aggregator) inside `$HOME/dev/vox-ops/crates/` so `cargo check` and `cargo test` pass standalone in `$HOME/dev/vox-ops`.
+- [x] **VOX-OPS-REPO-03**: Ensure `$HOME/dev/vox` has zero compile-time or runtime dependency on `$HOME/dev/vox-ops` (`vox ci standalone-sovereignty`), communicating strictly via optional disableable OTLP/JSON wire contracts (`contracts/telemetry/`).
+- [x] **VOX-OPS-REPO-04**: Verify `vox ci cross-repo-parity` and `vox ci federated-symbol-graph` now detect `$HOME/dev/vox-ops` as **present on disk** (`4/4` federated repositories active, `0` skipped).
 
 ### Phase 395: `vox-axis` (`vox-gui`) & `voxlang.org` (`docs-astro`) Physical/Workspace Separation & Default Cargo Graph Pruning (`WORKSPACE-PRUNE`)
 
-- [x] **WORKSPACE-PRUNE-01**: Create standalone sibling repository/workspace entrypoints `/Users/brbrainerd/dev/vox-axis` (for `crates/vox-gui` + `crates/vox-gui/ui`) and `/Users/brbrainerd/dev/voxlang.org` (for `docs-astro` + `docs/src`) with dedicated `AGENTS.md` pointers and scripts so GUI and docs development can run independently without loading the 146-crate compiler workspace.
+- [x] **WORKSPACE-PRUNE-01**: Create standalone sibling repository/workspace entrypoints `$HOME/dev/vox-axis` (for `crates/vox-gui` + `crates/vox-gui/ui`) and `$HOME/dev/voxlang.org` (for `docs-astro` + `docs/src`) with dedicated `AGENTS.md` pointers and scripts so GUI and docs development can run independently without loading the 146-crate compiler workspace.
 - [x] **WORKSPACE-PRUNE-02**: Exclude heavy non-core surface & plugin crates (`crates/vox-gui`, `crates/vox-plugin-runtime-wasm`, `crates/vox-plugin-runtime-container`, `crates/vox-plugin-nvml-probe`) or gate heavy optional dependencies in `Cargo.toml` so default workspace resolution (`cargo check`, `cargo test --lib`) does not resolve `tauri` or `wasmtime 49` unless explicitly targeted with `--manifest-path` or `-p`.
 - [x] **WORKSPACE-PRUNE-03**: Update `.vox/repositories.yaml` and `crates/vox-repository/src/repo_catalog/federation.rs` to verify all 4 repositories (`vox`, `vox-ops`, `vox-axis`, `voxlang.org`) with zero contract drift.
 - [x] **WORKSPACE-PRUNE-04**: Verify `vox ci standalone-sovereignty` and `cargo run -p vox-arch-check` pass with `0` errors after workspace pruning.
@@ -210,8 +210,8 @@
 
 ### Phase 398: Live 4-Repo Federation Spine (`vox`, `vox-ops`, `vox-axis`, `voxlang.org`) & Cross-Repo LLM Awareness (`FEDERATION-LIVE`)
 
-- [x] **FEDERATION-LIVE-01**: Wire `vox dev link-repos` (`render_local_cargo_patch_block`) and `.vox/repositories.yaml` across `/Users/brbrainerd/dev/vox`, `/Users/brbrainerd/dev/vox-ops`, `/Users/brbrainerd/dev/vox-axis`, and `/Users/brbrainerd/dev/voxlang.org`.
-- [x] **FEDERATION-LIVE-02**: Synchronize `/Users/brbrainerd/dev/AGENTS.md` and per-repo `AGENTS.md` files so any LLM agent spawned in `vox`, `vox-ops`, `vox-axis`, or `voxlang.org` immediately discovers all 4 repositories, their shared contract directories, and the cross-repo MCP search tools (`vox_repo_catalog_list`, `vox_repo_query_text`, `vox_graphify_search`).
+- [x] **FEDERATION-LIVE-01**: Wire `vox dev link-repos` (`render_local_cargo_patch_block`) and `.vox/repositories.yaml` across `$HOME/dev/vox`, `$HOME/dev/vox-ops`, `$HOME/dev/vox-axis`, and `$HOME/dev/voxlang.org`.
+- [x] **FEDERATION-LIVE-02**: Synchronize `$HOME/dev/AGENTS.md` and per-repo `AGENTS.md` files so any LLM agent spawned in `vox`, `vox-ops`, `vox-axis`, or `voxlang.org` immediately discovers all 4 repositories, their shared contract directories, and the cross-repo MCP search tools (`vox_repo_catalog_list`, `vox_repo_query_text`, `vox_graphify_search`).
 - [x] **FEDERATION-LIVE-03**: Verify `./target/debug/vox ci cross-repo-parity` passes across **`4/4` present repositories** (`0` skipped optional repos, `55` shared contract files verified byte-identical).
 - [x] **FEDERATION-LIVE-04**: Verify `./target/debug/vox ci federated-symbol-graph` indexes **`4/4` present repositories** (`vox`, `vox-ops`, `vox-axis`, `voxlang.org`) and resolves cross-repo edges.
 
@@ -224,9 +224,9 @@
 
 ### Phase 400: Multi-Repo Rich Visual READMEs, Animated `.webp` Tours, Real Generated Raster Diagrams, Cross-Repo Agent Awareness, Coolify & `vox-foundation` GitHub Federation (`README-VISUAL`)
 
-- [x] **README-VISUAL-01**: Author `/Users/brbrainerd/dev/vox-axis/README.md` (and `/Users/brbrainerd/dev/vox/crates/vox-gui/README.md`) inspired by `/Users/brbrainerd/dev/vox/README.md`, with real Playwright screenshots (`assets/screens/*.png`) and a complete visual catalog explaining every one of the 32 `SURFACE_REGISTRY` GUI screens, 3 shell modes, and 5 Socrates HITL stages (why each exists and what it can do).
+- [x] **README-VISUAL-01**: Author `$HOME/dev/vox-axis/README.md` (and `crates/vox-gui/README.md`) inspired by `README.md`, with real Playwright screenshots (`assets/screens/*.png`) and a complete visual catalog explaining every one of the 32 `SURFACE_REGISTRY` GUI screens, 3 shell modes, and 5 Socrates HITL stages (why each exists and what it can do).
 - [x] **README-VISUAL-02**: Generate 7 looping animated `.webp` tour files (`assets/tours/*.webp`) and real generated high-resolution `.webp` architecture diagrams (`assets/diagrams/*.webp`, zero `.svg` diagrams) across `vox-axis`, `voxlang.org`, and `vox-ops`.
-- [x] **README-VISUAL-03**: Author READMEs and sync Coolify (`eval.voxlang.org` `vox-eval.compose.yml`, `telemetry.voxlang.org` `docker/vox-telemetry.compose.yml`) and Cloudflare Pages (`voxlang.org`) configurations across `/Users/brbrainerd/dev/voxlang.org` and `/Users/brbrainerd/dev/vox-ops`.
+- [x] **README-VISUAL-03**: Author READMEs and sync Coolify (`eval.voxlang.org` `vox-eval.compose.yml`, `telemetry.voxlang.org` `docker/vox-telemetry.compose.yml`) and Cloudflare Pages (`voxlang.org`) configurations across `$HOME/dev/voxlang.org` and `$HOME/dev/vox-ops`.
 - [x] **README-VISUAL-04**: Update `AGENTS.md` (and `CLAUDE.md` symlinks) across `~/dev/`, `vox`, `vox-axis`, `voxlang.org`, and `vox-ops` with cross-repo documentation awareness and update rules, complete `/gsd-complete-milestone`, and push public repositories to GitHub under `vox-foundation` (`vox-foundation/vox`, `vox-foundation/vox-axis`, `vox-foundation/voxlang.org`).
 
 ### Phase 401: Adversarial Audit of All READMEs Across All Repositories & Sub-Crates, `v6.6` Sunlit Imperial Roman Carrara White & Gold + `VRBS ROMA` Simulator Visual Refresh, `README-SYNC-MAP` Maintainability & Footnoted Prior-Art Attribution (`README-AUDIT`)
@@ -242,7 +242,7 @@
 
 ### Phase 403: Public Rollout Path Portability & Hardcoded Abs-Dir Guard (`ABS-DIR-GUARD`)
 
-- [x] **ABS-DIR-GUARD-01**: Scrub machine-local hardcoded absolute directories (`/Users/<user>`, `/home/<user>`, `C:\Users\<user>`, `.gemini/antigravity/brain/`, `/private/tmp/`, `/private/var/folders/`) across workspace scripts, GUI CV flywheel specs/reports (`vox` and `../vox-axis`), Rust tests (`std::env::temp_dir()`), contracts, and 17 active `docs/src/` files while preserving synthetic cross-OS unit-test fixtures (`/home/alice`, `/Users/bob`, `C:\Users\bob`).
+- [x] **ABS-DIR-GUARD-01**: Scrub machine-local hardcoded absolute directories (`$HOME>`, `/home/<user>`, `C:\Users\<user>`, `.gemini/antigravity/brain/`, `/private/tmp/`, `/private/var/folders/`) across workspace scripts, GUI CV flywheel specs/reports (`vox` and `../vox-axis`), Rust tests (`std::env::temp_dir()`), contracts, and 17 active `docs/src/` files while preserving synthetic cross-OS unit-test fixtures (`/home/alice`, `$HOME`, `C:\Users\bob`).
 - [x] **ABS-DIR-GUARD-02**: Add `HardcodedAbsDirDetector` (`vox/fs/hardcoded-abs-dir`) in `vox-code-audit` (`toestub`) with O(1) file/line byte pre-filters and Tier 1 (`Error`) / Tier 2 (`Warning`) classification, and optimize `MagicValueDetector` by replacing 3 per-line regexes (`comment_re`, `const_def_re`, `test_attr_re`) with `trim_start()` prefix checks and byte pre-gates.
 - [x] **ABS-DIR-GUARD-03**: Add `HardcodedAbsDirRule` (`drift/hardcoded-abs-dir`) in `vox-drift-check`, update `RustExtractor` (`visit_attribute` `#[doc]` skip + `in_test_depth` tracking for `LiteralContext::Test`), honor `vox-arch-check: allow abs-path` / `drift-allow(hardcoded-abs-dir)` annotations, and bump `CACHE_VERSION` to `3`.
 - [x] **ABS-DIR-GUARD-04**: Wire `vox/fs/hardcoded-abs-dir` into `lefthook.yml` `pre-commit` (`tdd-guard`: `toestub {staged_files} --rules skeleton,vox/fs/hardcoded-abs-dir`) and document §3.5 in `docs/src/architecture/t3-vox-toestub-rules-and-enforcement-research-2026.md`.
@@ -368,8 +368,8 @@
 
 ### Phase 393: Zero-Loss Worktree, Scratch Folder & Master Directory Consolidation Across `vox` & `~/dev` (`SCRATCH-CONSOLIDATE`)
 
-- [x] **SCRATCH-CONSOLIDATE-01**: Salvage all unique untracked/modified artifacts from `/Users/brbrainerd/dev/vox-mens-compare` (`crates/vox-plugin-mens-candle-metal/src/decode_attention.rs`, `contracts/mens/gate-receipt.v2.schema.json`, `contracts/mens/spoke-gate-state.v1.schema.json`, `.planning/phases/337..345` plans/summaries/reviews, and git diff/branch `gsd/mens-compare-316`) and `/Users/brbrainerd/dev/_scratch/{p335,p339_cards}` into `/Users/brbrainerd/dev/vox` with byte-level verification before removing any Vox worktree.
-- [x] **SCRATCH-CONSOLIDATE-02**: Remove and prune all secondary Vox worktrees and broken scratch directories (`/Users/brbrainerd/dev/vox-mens-compare` `158 GB`, `/Users/brbrainerd/dev/vox-voxdiagram` `5.2 GB`, `/Users/brbrainerd/dev/vox/.worktrees/pr-669` `863 MB`, `/Users/brbrainerd/dev/vox-readme-main` `301 MB`, `/Users/brbrainerd/dev/vox/.worktrees/docs-sidebar-chevrons` `301 MB`, `/Users/brbrainerd/dev/vox-mens-compare-p335-clean` `281 MB`, `/Users/brbrainerd/dev/vox/.worktrees/finalize-chat-loop`, `/Users/brbrainerd/dev/vox/.claude/worktrees/research-detection-chat-gui-05d826`, and `/Users/brbrainerd/dev/vox-integration`) so `git -C /Users/brbrainerd/dev/vox worktree list` reports only `/Users/brbrainerd/dev/vox` (`~165 GB` reclaimed).
+- [x] **SCRATCH-CONSOLIDATE-01**: Salvage all unique untracked/modified artifacts from `$HOME/dev/vox-mens-compare` (`crates/vox-plugin-mens-candle-metal/src/decode_attention.rs`, `contracts/mens/gate-receipt.v2.schema.json`, `contracts/mens/spoke-gate-state.v1.schema.json`, `.planning/phases/337..345` plans/summaries/reviews, and git diff/branch `gsd/mens-compare-316`) and `$HOME/dev/_scratch/{p335,p339_cards}` into `$HOME/dev/vox` with byte-level verification before removing any Vox worktree.
+- [x] **SCRATCH-CONSOLIDATE-02**: Remove and prune all secondary Vox worktrees and broken scratch directories (`$HOME/dev/vox-mens-compare` `158 GB`, `$HOME/dev/vox-voxdiagram` `5.2 GB`, `.worktrees/pr-669` `863 MB`, `$HOME/dev/vox-readme-main` `301 MB`, `.worktrees/docs-sidebar-chevrons` `301 MB`, `$HOME/dev/vox-mens-compare-p335-clean` `281 MB`, `.worktrees/finalize-chat-loop`, `.claude/worktrees/research-detection-chat-gui-05d826`, and `$HOME/dev/vox-integration`) so `git -C $HOME/dev/vox worktree list` reports only `$HOME/dev/vox` (`~165 GB` reclaimed).
 - [x] **SCRATCH-CONSOLIDATE-03**: Consolidate all sibling `~/dev` repositories (`velocicode`, `brFinancier`, `Resonance`, `gigme`, `ramada`, `mudlet`, `fableforge`) into their single canonical parent master folders: fast-forward/merge `velocicode-numpy` (`9fe792f`) into `velocicode`, preserve dirty diffs + branch refs for `Resonance-ci-fix-forward`, `gigme`, `ramada`, `_scratch/wip-backups`, `_scratch/gigme-phase179`, and active `fableforge` `_wt/*` / `.claude/worktrees/*` inside their parent master repos, and remove/prune all secondary worktrees (`brFinancier-subdup`, `fableforge-infra-pr`, `_wt/*`, `.worktrees/*`, `.claude/worktrees/*`).
 - [x] **SCRATCH-CONSOLIDATE-04**: Clean up root `~/dev/*.log` Sept 25–27 stdout dumps and redundant `_scratch` clones while keeping `~/dev/memory` and `~/dev/antigravity-skill-packs` 100% untouched, and emit `contracts/reports/dev-worktree-consolidation-receipt.v1.json` documenting every salvaged file, preserved branch SHA, and reclaimed disk space (`~176+ GB`).
 
@@ -423,7 +423,7 @@
 - [x] **ROMA-V64-URBS-MONUMENTS-01..04** (Phase 374): Remove procedural 2D polygon building drawing from `worldRenderer.ts`; wire `LudusSandbox.tsx` to `urbs-white-gold-citadel-bg.jpg`, generated monument portraits (`monument-*.jpg`), live file/folder badges, and animated SVG golden aqueduct streams.
 - [x] **ROMA-V64-WHITE-GOLD-01..04** (Phase 375): Convert `Backdrop.tsx`, `Glass.tsx`, and `index.css` across all 32 surfaces to the Sunlit White/Cream Carrara Marble & Burnished Gold aesthetic with subtle Vitruvian architectural watermark (`carrara-page-watermark-bg.jpg`) and bottom Roman frieze (`roman-architectural-frieze-footer.jpg`).
 - [x] **ROMA-V64-TYPO-01..04** (Phase 376): Remap `--font-mono`, `--font-family-mono`, `.font-mono`, `pre`, `code`, and all SVG/Canvas font declarations to `'Palatino', 'Palatino Linotype', 'Book Antiqua', 'EB Garamond', Georgia, serif` (`tabular-nums`) and `'Cinzel', 'Palatino', Georgia, serif`.
-- [x] **ROMA-V64-VERIFY-01..04** (Phase 377): Verify all 32 `SURFACE_REGISTRY` surfaces across `1280×800`, `1440×900`, and `1920×1080` via Playwright + `@ngi/platform-ssot` CV Flywheel (`0` `axeViolations`, `0` `clippedInteractiveCount`, `0` `overlappingControlPairs`, `0` `digitalColorLeakCount`), built-in Gemini vision inspection, and zero-warning production bundle build.
+- [x] **ROMA-V64-VERIFY-01..04** (Phase 377): Verify all 32 `SURFACE_REGISTRY` surfaces across `1280×800`, `1440×900`, and `1920×1080` via Playwright + `platform-ssot` CV Flywheel (`0` `axeViolations`, `0` `clippedInteractiveCount`, `0` `overlappingControlPairs`, `0` `digitalColorLeakCount`), built-in Gemini vision inspection, and zero-warning production bundle build.
 
 | Requirement | Phase | Status |
 |---|---|---|
@@ -947,7 +947,7 @@
 ### 6. Phase 300: Comprehensive Unit Tests, Semiotic Critique Audit & Playwright CV Flywheel Score Maximization (`URBS-CV-MAX`)
 
 - [x] **URBS-CV-MAX-01**: Expand `pbrMaterials.test.ts`, `lightingAndFx.test.ts`, `hydraulicNetwork.test.ts`, and `worldRenderer.test.ts` to test rounded elbow fillets (`strokeRoundedPolyline`), sub-building ground conduit routing, and low-Laplacian PBR material synthesis (`computeRgbaFrameCvMetrics` `noiseFloor <= 6.5`).
-- [x] **URBS-CV-MAX-02**: Tune macro lighting contrast and flat-region Laplacian smoothness so `urbs-civilization` achieves **positive `noiseReductionPct`** (`noiseFloor < 5.1`) and **`visualAfterScore >= 0.942`** in the `@ngi/platform-ssot` CV Flywheel.
+- [x] **URBS-CV-MAX-02**: Tune macro lighting contrast and flat-region Laplacian smoothness so `urbs-civilization` achieves **positive `noiseReductionPct`** (`noiseFloor < 5.1`) and **`visualAfterScore >= 0.942`** in the `platform-ssot` CV Flywheel.
 - [x] **URBS-CV-MAX-03**: Verify all 32 registered GUI surfaces in `e2e/review/cv-flywheel.spec.ts` pass with `0` horizontal overflow, `0` overlapping controls, `0` unlit landmarks, and `0` serious/critical axe-core violations.
 - [x] **URBS-CV-MAX-04**: Capture the verified `v5.3` production screenshot and update the visual semiotics & architecture blueprint carousel.
 
@@ -993,7 +993,7 @@
 - [x] **URBS-SEMIOTICS-CV-01**: Replace the ungrounded screen-space straight dependency lines and giant translucent yellow arrow in `drawScreenSpaceOverlays` (`worldRenderer.ts`) with diegetic **Roman Hydraulic Sluice-Gate (`Cataracta`) & Isometric Conduit Routing** so all connection lines follow isometric street/viaduct/plumbing geometry and maintain 100% visual/action semiotic consistency.
 - [x] **URBS-SEMIOTICS-CV-02**: Add a Hydraulic/Plumbing flow legend pill or indicator in `drawScreenSpaceOverlays` / `LudusSandbox.tsx` showing the 4 shape+color conduit channels (`❯ AQUA MCP/Supply`, `◆ IGNIS Agent WIP`, `▲ CLOACA Error Fault`, `◉ VICTORIA Verified CI`) for instant developer scannability.
 - [x] **URBS-SEMIOTICS-CV-03**: Create `crates/vox-gui/ui/src/components/gamify/urbs/__tests__/hydraulicNetwork.test.ts` and expand `pbrMaterials.test.ts` and `lightingAndFx.test.ts` to verify seamless periodic sea synthesis, ground-plane illumination, `Aquaeductus`/`Fistulae`/`Cloaca Maxima` network routing, and all 4 shape+color animated activity conduits.
-- [x] **URBS-SEMIOTICS-CV-04**: Run end-to-end verification across TypeScript (`tsc --noEmit`), Vitest (`vitest run src/components/gamify`), and the Playwright `@ngi/platform-ssot` CV Flywheel (`urbs-civilization` & `chat-dock-multi`), verifying `visualAfterScore >= 0.94` and `0` regressions.
+- [x] **URBS-SEMIOTICS-CV-04**: Run end-to-end verification across TypeScript (`tsc --noEmit`), Vitest (`vitest run src/components/gamify`), and the Playwright `platform-ssot` CV Flywheel (`urbs-civilization` & `chat-dock-multi`), verifying `visualAfterScore >= 0.94` and `0` regressions.
 
 ## v5.1 Requirements (24/24 Complete Across Phases 283–288)
 

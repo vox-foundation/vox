@@ -111,7 +111,7 @@ No new external packages. Everything is already in the lockfile.
 
 ## Current-state code map (all `[VERIFIED]` by reading this session)
 
-Repo root `/Users/brbrainerd/dev/vox-mens-compare`, branch `gsd/mens-compare-316`.
+Repo root `$HOME/dev/vox-mens-compare`, branch `gsd/mens-compare-316`.
 
 ### Decode loop (plugin) - `crates/vox-plugin-mens-candle-metal/src/`
 | Item | Location | What it does |

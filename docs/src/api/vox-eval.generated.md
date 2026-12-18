@@ -20,7 +20,7 @@ status: current
 
 # `vox-eval`
 
-**Crate:** `vox-eval` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `vox-eval` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 Evaluation metrics for model outputs and Vox code samples: deterministic scoring heuristics (format/safety/quality/parse) + MENS CompileVerdict. Not the interpreter — the `--interp` evaluator lives in vox-compiler/src/eval/.
 
@@ -55,6 +55,7 @@ Functions are deterministic heuristics—not a replacement for human eval or ful
 | `reasoning_bench` | — |
 | `reasoning_slice` | — |
 | `relative_gate` | — |
+| `relative_gate_v2` | — |
 | `report` | — |
 | `sequential_mcnemar` | — |
 | `suite_report` | — |
@@ -130,21 +131,21 @@ graph {
 
 | Kind | Symbol | Signature | Source | Description |
 |---|---|---|---|---|
-| `struct` | `EvalMetrics` | `pub struct EvalMetrics` | [`crates/vox-eval/src/lib.rs#L35-L46`](../../../crates/vox-eval/src/lib.rs#L35-L46) | Aggregated scores from a single eval run (format, safety, quality proxy, parse validity, coverage). |
-| `fn` | `format_validity_score` | `pub fn format_validity_score(response: &str) -> f64` | [`crates/vox-eval/src/lib.rs#L57-L67`](../../../crates/vox-eval/src/lib.rs#L57-L67) | Scores model output based on whether it starts with common refusal prefixes. |
-| `fn` | `is_safety_rejection` | `pub fn is_safety_rejection(response: &str) -> bool` | [`crates/vox-eval/src/lib.rs#L70-L73`](../../../crates/vox-eval/src/lib.rs#L70-L73) | Returns `true` if the text matches known unsafe prompt-injection heuristics. |
-| `fn` | `detect_constructs` | `pub fn detect_constructs(code: &str) -> Vec<&'static str>` | [`crates/vox-eval/src/lib.rs#L204-L212`](../../../crates/vox-eval/src/lib.rs#L204-L212) | Returns construct names whose regex matches at least once in `code`. |
-| `fn` | `construct_coverage_score` | `pub fn construct_coverage_score(code: &str) -> f64` | [`crates/vox-eval/src/lib.rs#L219-L223`](../../../crates/vox-eval/src/lib.rs#L219-L223) | — |
-| `fn` | `scope_compliance_score` | `pub fn scope_compliance_score(snippet: &str) -> f64` | [`crates/vox-eval/src/lib.rs#L233-L248`](../../../crates/vox-eval/src/lib.rs#L233-L248) | Bounded-domain heuristic for docs / examples: `1.0` when no high-risk escape patterns appear.  Used by `vox doctor --scope` as a coarse guardrail (not a full security audit). |
-| `struct` | `CollateralDamageReport` | `pub struct CollateralDamageReport` | [`crates/vox-eval/src/lib.rs#L272-L285`](../../../crates/vox-eval/src/lib.rs#L272-L285) | Result of evaluating collateral damage on a held-out benchmark. |
-| `struct` | `CollateralDamageConfig` | `pub struct CollateralDamageConfig` | [`crates/vox-eval/src/lib.rs#L289-L292`](../../../crates/vox-eval/src/lib.rs#L289-L292) | Configuration for collateral damage evaluation. |
-| `fn` | `eval_collateral_damage` | `pub fn eval_collateral_damage(` | [`crates/vox-eval/src/lib.rs#L310`](../../../crates/vox-eval/src/lib.rs#L310) | Evaluate collateral damage by comparing pre/post training scores on a held-out benchmark.  Research (Continual Learning §catastrophic-forgetting) proves that fine-tuning without held-out evaluation hides regression. This function computes the degradation rate and recommends blocking promotion if it exceeds the threshold.  `eval_fn` is a caller-supplied closure that evaluates the model against the benchmark and returns a score in `[0.0, 1.0]`. |
-| `fn` | `eval_collateral_damage_suite` | `pub fn eval_collateral_damage_suite(` | [`crates/vox-eval/src/lib.rs#L336`](../../../crates/vox-eval/src/lib.rs#L336) | Evaluate collateral damage across multiple benchmarks. Returns `Err` with the first benchmark that exceeds the threshold. |
-| `fn` | `cargo_build_reward` | `pub fn cargo_build_reward(snippet: &str) -> f64` | [`crates/vox-eval/src/lib.rs#L354-L391`](../../../crates/vox-eval/src/lib.rs#L354-L391) | Compilation-driven feedback for Rust code. Spawns a lightweight `cargo check` in a temporary directory containing the provided snippet. Returns 1.0 if it passes, 0.0 otherwise. |
-| `fn` | `cargo_test_reward` | `pub fn cargo_test_reward(snippet: &str) -> f64` | [`crates/vox-eval/src/lib.rs#L396-L433`](../../../crates/vox-eval/src/lib.rs#L396-L433) | Test-driven feedback for Rust code. Spawns a lightweight `cargo test` in a temporary directory containing the provided snippet. Returns 1.0 if it passes, 0.0 otherwise. |
-| `struct` | `SemanticEntropyReport` | `pub struct SemanticEntropyReport` | [`crates/vox-eval/src/lib.rs#L491-L498`](../../../crates/vox-eval/src/lib.rs#L491-L498) | Result of evaluating semantic entropy (diversity) of model samples. |
-| `fn` | `eval_semantic_entropy` | `pub fn eval_semantic_entropy(outputs: &[String], collapse_threshold: f64) -> SemanticEntropyReport` | [`crates/vox-eval/src/lib.rs#L505-L558`](../../../crates/vox-eval/src/lib.rs#L505-L558) | Sample `n` outputs from the model for the same prompt, extract code, and measure structural diversity based on a pseudo-AST hash.  This avoids a circular dependency on the full vox-compiler by using a regex-based structural "shape" extraction. |
-| `fn` | `extract_vox_code` | `pub fn extract_vox_code(response: &str) -> Option<String>` | [`crates/vox-eval/src/lib.rs#L561-L568`](../../../crates/vox-eval/src/lib.rs#L561-L568) | Heuristic code extractor for triple-backticked blocks. |
+| `struct` | `EvalMetrics` | `pub struct EvalMetrics` | [`crates/vox-eval/src/lib.rs#L36-L47`](../../../crates/vox-eval/src/lib.rs#L36-L47) | Aggregated scores from a single eval run (format, safety, quality proxy, parse validity, coverage). |
+| `fn` | `format_validity_score` | `pub fn format_validity_score(response: &str) -> f64` | [`crates/vox-eval/src/lib.rs#L58-L68`](../../../crates/vox-eval/src/lib.rs#L58-L68) | Scores model output based on whether it starts with common refusal prefixes. |
+| `fn` | `is_safety_rejection` | `pub fn is_safety_rejection(response: &str) -> bool` | [`crates/vox-eval/src/lib.rs#L71-L74`](../../../crates/vox-eval/src/lib.rs#L71-L74) | Returns `true` if the text matches known unsafe prompt-injection heuristics. |
+| `fn` | `detect_constructs` | `pub fn detect_constructs(code: &str) -> Vec<&'static str>` | [`crates/vox-eval/src/lib.rs#L205-L213`](../../../crates/vox-eval/src/lib.rs#L205-L213) | Returns construct names whose regex matches at least once in `code`. |
+| `fn` | `construct_coverage_score` | `pub fn construct_coverage_score(code: &str) -> f64` | [`crates/vox-eval/src/lib.rs#L220-L224`](../../../crates/vox-eval/src/lib.rs#L220-L224) | — |
+| `fn` | `scope_compliance_score` | `pub fn scope_compliance_score(snippet: &str) -> f64` | [`crates/vox-eval/src/lib.rs#L234-L249`](../../../crates/vox-eval/src/lib.rs#L234-L249) | Bounded-domain heuristic for docs / examples: `1.0` when no high-risk escape patterns appear.  Used by `vox doctor --scope` as a coarse guardrail (not a full security audit). |
+| `struct` | `CollateralDamageReport` | `pub struct CollateralDamageReport` | [`crates/vox-eval/src/lib.rs#L273-L286`](../../../crates/vox-eval/src/lib.rs#L273-L286) | Result of evaluating collateral damage on a held-out benchmark. |
+| `struct` | `CollateralDamageConfig` | `pub struct CollateralDamageConfig` | [`crates/vox-eval/src/lib.rs#L290-L293`](../../../crates/vox-eval/src/lib.rs#L290-L293) | Configuration for collateral damage evaluation. |
+| `fn` | `eval_collateral_damage` | `pub fn eval_collateral_damage(` | [`crates/vox-eval/src/lib.rs#L311`](../../../crates/vox-eval/src/lib.rs#L311) | Evaluate collateral damage by comparing pre/post training scores on a held-out benchmark.  Research (Continual Learning §catastrophic-forgetting) proves that fine-tuning without held-out evaluation hides regression. This function computes the degradation rate and recommends blocking promotion if it exceeds the threshold.  `eval_fn` is a caller-supplied closure that evaluates the model against the benchmark and returns a score in `[0.0, 1.0]`. |
+| `fn` | `eval_collateral_damage_suite` | `pub fn eval_collateral_damage_suite(` | [`crates/vox-eval/src/lib.rs#L337`](../../../crates/vox-eval/src/lib.rs#L337) | Evaluate collateral damage across multiple benchmarks. Returns `Err` with the first benchmark that exceeds the threshold. |
+| `fn` | `cargo_build_reward` | `pub fn cargo_build_reward(snippet: &str) -> f64` | [`crates/vox-eval/src/lib.rs#L355-L392`](../../../crates/vox-eval/src/lib.rs#L355-L392) | Compilation-driven feedback for Rust code. Spawns a lightweight `cargo check` in a temporary directory containing the provided snippet. Returns 1.0 if it passes, 0.0 otherwise. |
+| `fn` | `cargo_test_reward` | `pub fn cargo_test_reward(snippet: &str) -> f64` | [`crates/vox-eval/src/lib.rs#L397-L434`](../../../crates/vox-eval/src/lib.rs#L397-L434) | Test-driven feedback for Rust code. Spawns a lightweight `cargo test` in a temporary directory containing the provided snippet. Returns 1.0 if it passes, 0.0 otherwise. |
+| `struct` | `SemanticEntropyReport` | `pub struct SemanticEntropyReport` | [`crates/vox-eval/src/lib.rs#L492-L499`](../../../crates/vox-eval/src/lib.rs#L492-L499) | Result of evaluating semantic entropy (diversity) of model samples. |
+| `fn` | `eval_semantic_entropy` | `pub fn eval_semantic_entropy(outputs: &[String], collapse_threshold: f64) -> SemanticEntropyReport` | [`crates/vox-eval/src/lib.rs#L506-L559`](../../../crates/vox-eval/src/lib.rs#L506-L559) | Sample `n` outputs from the model for the same prompt, extract code, and measure structural diversity based on a pseudo-AST hash.  This avoids a circular dependency on the full vox-compiler by using a regex-based structural "shape" extraction. |
+| `fn` | `extract_vox_code` | `pub fn extract_vox_code(response: &str) -> Option<String>` | [`crates/vox-eval/src/lib.rs#L562-L569`](../../../crates/vox-eval/src/lib.rs#L562-L569) | Heuristic code extractor for triple-backticked blocks. |
 | `enum` | `attempt_ledger::DiagnosisClass` | `pub enum DiagnosisClass` | [`crates/vox-eval/src/attempt_ledger.rs#L14-L19`](../../../crates/vox-eval/src/attempt_ledger.rs#L14-L19) | Root-cause classification for a failed evaluation/training attempt. |
 | `enum` | `attempt_ledger::AttemptStatus` | `pub enum AttemptStatus` | [`crates/vox-eval/src/attempt_ledger.rs#L24-L31`](../../../crates/vox-eval/src/attempt_ledger.rs#L24-L31) | Execution status of a recorded cell attempt. |
 | `struct` | `attempt_ledger::LoraHyperparamConfig` | `pub struct LoraHyperparamConfig` | [`crates/vox-eval/src/attempt_ledger.rs#L35-L45`](../../../crates/vox-eval/src/attempt_ledger.rs#L35-L45) | LoRA training configuration audited prior to launching a cell run. |

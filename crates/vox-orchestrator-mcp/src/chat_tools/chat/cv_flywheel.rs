@@ -2029,6 +2029,7 @@ mod tests {
 
         let mut paid_fallback = LlmConfig::direct("openrouter", "acme/cloud-vision-1");
         paid_fallback.base_url = Some(format!("{}/v1/chat/completions", paid_server.uri()));
+        paid_fallback.api_key = Some("test-openrouter-key".to_string());
         paid_fallback.timeout_ms = Some(2_000);
         paid_fallback.telemetry_skip_interaction = true;
 

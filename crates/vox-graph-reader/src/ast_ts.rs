@@ -47,29 +47,25 @@ pub(crate) fn ts_type_like(node: tree_sitter::Node) -> bool {
 pub(crate) fn extract_ts_doc_summary(node: tree_sitter::Node, content: &str) -> Option<String> {
     // For Python, function_definition and class_definition often have an expression_statement
     // containing a string literal as the first named child of their body (block).
-    if matches!(node.kind(), "function_definition" | "class_definition") {
-        if let Some(body) = node.child_by_field_name("body") {
-            let mut cursor = body.walk();
-            for child in body.named_children(&mut cursor) {
-                if child.kind() == "expression_statement" {
-                    if let Some(str_node) = child.named_child(0).or_else(|| child.child(0)) {
-                        if str_node.kind() == "string" {
-                            if let Ok(raw) = str_node.utf8_text(content.as_bytes()) {
-                                let trimmed = raw
-                                    .trim_matches(['"', '\'', '`'])
-                                    .lines()
-                                    .map(str::trim)
-                                    .filter(|l| !l.is_empty())
-                                    .collect::<Vec<_>>()
-                                    .join(" ");
-                                if !trimmed.is_empty() {
-                                    return Some(trimmed);
-                                }
-                            }
-                        }
-                    }
-                }
-                break;
+    if matches!(node.kind(), "function_definition" | "class_definition")
+        && let Some(body) = node.child_by_field_name("body")
+    {
+        let mut cursor = body.walk();
+        if let Some(child) = body.named_children(&mut cursor).next()
+            && child.kind() == "expression_statement"
+            && let Some(str_node) = child.named_child(0).or_else(|| child.child(0))
+            && str_node.kind() == "string"
+            && let Ok(raw) = str_node.utf8_text(content.as_bytes())
+        {
+            let trimmed = raw
+                .trim_matches(['"', '\'', '`'])
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ");
+            if !trimmed.is_empty() {
+                return Some(trimmed);
             }
         }
     }

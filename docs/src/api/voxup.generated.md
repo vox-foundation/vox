@@ -20,7 +20,7 @@ status: current
 
 # `voxup`
 
-**Crate:** `voxup` · **Version:** `0.6.0` · **Target:** Library (`lib.rs`)
+**Crate:** `voxup` · **Version:** `0.7.0` · **Target:** Library (`lib.rs`)
 
 The Vox toolchain multiplexer and hermetic installer
 
@@ -108,6 +108,8 @@ graph {
 | `fn` | `profiles::public_toml_crates` | `pub fn public_toml_crates(toml_text: &str) -> Vec<String>` | [`crates/voxup/src/profiles.rs#L73-L87`](../../../crates/voxup/src/profiles.rs#L73-L87) | Extract crate names from `_public.toml`: `[[crates]] name = "..."` tables (current format) or a legacy `crates = ["..."]` string array. |
 | `fn` | `profiles::cargo_publish_is_false` | `pub fn cargo_publish_is_false(cargo_toml_text: &str) -> bool` | [`crates/voxup/src/profiles.rs#L92-L101`](../../../crates/voxup/src/profiles.rs#L92-L101) | True iff a Cargo.toml sets `[package] publish = false`. |
 | `fn` | `profiles::validate_tier` | `pub fn validate_tier(profiles_yaml: &str, tier: &str) -> Result<(), String>` | [`crates/voxup/src/profiles.rs#L107-L118`](../../../crates/voxup/src/profiles.rs#L107-L118) | Validate that `tier` names a tier declared in the distribution SSOT.  Returns `Ok(())` on a known tier, or `Err` with a human-readable message listing the valid tier names (derived from the SSOT, not hard-coded). |
+| `fn` | `profiles::plugin_triple_for_target` | `pub fn plugin_triple_for_target(target: &str) -> Option<&'static str>` | [`crates/voxup/src/profiles.rs#L123-L133`](../../../crates/voxup/src/profiles.rs#L123-L133) | Map a Rust target triple (e.g. `aarch64-apple-darwin`) to the plugin artifact triple key used in `Plugin.toml` and release `.zip` filenames (`<id>-v<version>-<triple>.zip`). |
+| `fn` | `profiles::ml_plugin_ids_for_triple` | `pub fn ml_plugin_ids_for_triple(triple: &str) -> &'static [&'static str]` | [`crates/voxup/src/profiles.rs#L139-L147`](../../../crates/voxup/src/profiles.rs#L139-L147) | Candidate opt-in ML/speech plugin ids for `--ml` installs on `triple`.  Ordered with GPU backend before CPU fallback so Linux hosts without CUDA fall back to `mens-candle-cpu` cleanly. |
 | `struct` | `uninstall::UninstallOpts` | `pub struct UninstallOpts` | [`crates/voxup/src/uninstall.rs#L28-L33`](../../../crates/voxup/src/uninstall.rs#L28-L33) | — |
 | `fn` | `uninstall::from_cli` | `pub fn from_cli(dry_run_flag: bool, apply_flag: bool) -> Self` | [`crates/voxup/src/uninstall.rs#L37-L49`](../../../crates/voxup/src/uninstall.rs#L37-L49) | `--dry-run` is the default when stdin is not a TTY. |
 | `struct` | `uninstall::UninstallReport` | `pub struct UninstallReport` | [`crates/voxup/src/uninstall.rs#L53-L59`](../../../crates/voxup/src/uninstall.rs#L53-L59) | — |
@@ -116,6 +118,4 @@ graph {
 | `fn` | `uninstall::run_uninstall` | `pub fn run_uninstall(opts: UninstallOpts) -> Result<UninstallReport>` | [`crates/voxup/src/uninstall.rs#L93-L96`](../../../crates/voxup/src/uninstall.rs#L93-L96) | CLI entry: resolve HOME (refuse if unset) then uninstall. |
 | `fn` | `uninstall::uninstall_at` | `pub fn uninstall_at(home: &Path, opts: &UninstallOpts) -> Result<UninstallReport>` | [`crates/voxup/src/uninstall.rs#L101-L147`](../../../crates/voxup/src/uninstall.rs#L101-L147) | Uninstall against an explicit `home`. Callers that construct `home` themselves (tests) must run `crate::home::assert_test_home_is_isolated` (test-only, `#[cfg(test)]`, so not an intra-doc link) first. |
 | `fn` | `uninstall::prune_old_toolchains` | `pub fn prune_old_toolchains(toolchains_dir: &Path, keep_previous: usize) -> Result<Vec<PathBuf>>` | [`crates/voxup/src/uninstall.rs#L175-L247`](../../../crates/voxup/src/uninstall.rs#L175-L247) | Prune old `vox-<version>` toolchain dirs. Fail closed (delete nothing) if `toolchains/active` is missing or unparseable. |
-| `fn` | `uninstall::parse_active_version` | `pub fn parse_active_version(raw: &str) -> Option<String>` | [`crates/voxup/src/uninstall.rs#L251-L265`](../../../crates/voxup/src/uninstall.rs#L251-L265) | `Some` only when the file is a single non-empty version token with no path separators. |
-| `fn` | `uninstall::rollback_active` | `pub fn rollback_active(toolchains_dir: &Path) -> Result<String>` | [`crates/voxup/src/uninstall.rs#L269-L314`](../../../crates/voxup/src/uninstall.rs#L269-L314) | Switch `toolchains/active` to the next-newest remaining version and return that version. Fail closed if `active` is missing or unparseable. |
 

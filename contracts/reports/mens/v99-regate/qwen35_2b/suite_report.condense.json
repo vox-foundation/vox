@@ -1,0 +1,173 @@
+{
+  "schema": "vox_mens_suite_report_v1",
+  "suite": "condense",
+  "subject": "mens/runs/v99-harness-v2-2b",
+  "n": 20,
+  "passed": 6,
+  "pass_rate": 0.3,
+  "groups": {
+    "decision_recall": {
+      "n": 5,
+      "passed": 1,
+      "pass_rate": 0.2
+    },
+    "file_and_error_recall": {
+      "n": 5,
+      "passed": 1,
+      "pass_rate": 0.2
+    },
+    "multi_turn_state": {
+      "n": 5,
+      "passed": 1,
+      "pass_rate": 0.2
+    },
+    "todo_continuation": {
+      "n": 5,
+      "passed": 3,
+      "pass_rate": 0.6
+    }
+  },
+  "items": [
+    {
+      "id": "cf_01",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'epoch_cap 4'"
+    },
+    {
+      "id": "cf_02",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'exclude vendor completions'"
+    },
+    {
+      "id": "cf_03",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'vox-redact-v2'"
+    },
+    {
+      "id": "cf_04",
+      "group": "decision_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact '1 Metal GPU job'"
+    },
+    {
+      "id": "cf_05",
+      "group": "decision_recall",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_06",
+      "group": "file_and_error_recall",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_07",
+      "group": "file_and_error_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'ops_agents.rs'"
+    },
+    {
+      "id": "cf_08",
+      "group": "file_and_error_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'CURRENT_TOOL_TRACE'"
+    },
+    {
+      "id": "cf_09",
+      "group": "file_and_error_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'Uuid'"
+    },
+    {
+      "id": "cf_10",
+      "group": "file_and_error_recall",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'bearer'"
+    },
+    {
+      "id": "cf_11",
+      "group": "todo_continuation",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'Phase 580'"
+    },
+    {
+      "id": "cf_12",
+      "group": "todo_continuation",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_13",
+      "group": "todo_continuation",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_14",
+      "group": "todo_continuation",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'in_sync'"
+    },
+    {
+      "id": "cf_15",
+      "group": "todo_continuation",
+      "passed": true,
+      "reason": ""
+    },
+    {
+      "id": "cf_16",
+      "group": "multi_turn_state",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'seed 42'"
+    },
+    {
+      "id": "cf_17",
+      "group": "multi_turn_state",
+      "passed": false,
+      "reason": "follow-up answer missing required fact '5c4006ee8'"
+    },
+    {
+      "id": "cf_18",
+      "group": "multi_turn_state",
+      "passed": false,
+      "reason": "follow-up answer missing required fact 'agent_session_events'"
+    },
+    {
+      "id": "cf_19",
+      "group": "multi_turn_state",
+      "passed": false,
+      "reason": "follow-up answer missing required fact '30 days'"
+    },
+    {
+      "id": "cf_20",
+      "group": "multi_turn_state",
+      "passed": true,
+      "reason": ""
+    }
+  ],
+  "decode": {
+    "max_tokens": 1024,
+    "temperature": 0.0,
+    "seed": 42,
+    "prefix_cache": true
+  },
+  "inputs": {
+    "items": "mens/data/harness_suites/condense_followup.v1.jsonl"
+  },
+  "timing": {
+    "model_load_ms": 10351,
+    "total_wall_ms": 109987,
+    "cached_items": 0,
+    "generated_items": 40,
+    "mean_decode_tok_s": 60.61242524114166,
+    "p50_total_ms": 2240,
+    "p95_total_ms": 3825,
+    "prefix_tokens_reused": 0,
+    "total_prefix_cache_hit_tokens": 0,
+    "truncation_rate": 0.0
+  }
+}

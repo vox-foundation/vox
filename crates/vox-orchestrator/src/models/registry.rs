@@ -1194,12 +1194,14 @@ mod catalog_seed;
 mod conversational_routing;
 mod conversational_workflows;
 mod mens_spoke_routing;
+mod predict_candidate;
 mod selection_queries;
 mod sota_harness_eval;
 
 pub use mens_spoke_routing::{
     B3_RETRIEVAL_EMBEDDER_PIN, research_expert_reward_hook, route_retrieval_lane_to_embedder,
 };
+pub use predict_candidate::PredictLocalCandidate;
 #[cfg(feature = "runtime")]
 pub use selection_queries::llm_config_for_spec;
 

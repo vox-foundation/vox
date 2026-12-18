@@ -1,0 +1,23 @@
+# Prediction latency tiers derived from the S1 TTFT receipt (spike S1, plan 664-01).
+# Every value is recomputed from the receipt by `check_tiers` (vox-populi predict_tier);
+# do not edit a number or verdict by hand. A null budget means no budget within the
+# ceiling can leave 25 percent headroom over the measured p95, so that tier is not offered.
+schema: vox_predict_latency_tiers_v1
+derived_from_receipt: contracts/reports/mens-predict-ttft-s1.v1.json
+receipt_blake3: 2b69eed53ad13b3fb33de2c91b57a11c19f0e8fd020d04d6e2817fe8d120fa27
+reference_hardware_id: apple-m5-max-macos-aarch64-metal
+reference_live_p95_ms: 224
+reference_turn_end_p95_ms: 1110
+live_p95_ttft_ms: 280
+turn_end_p95_ttft_ms: 1388
+sharing_verdict: dedicated
+dedicated_default_endpoint: http://127.0.0.1:11436
+# Runtime policy of the per-host tier decision (plan 664-06). Any change here invalidates every
+# stored per-host measurement, because the stored file records a hash of the budgets and these values.
+policy:
+  min_samples: 20
+  benchmark_samples: 20
+  benchmark_warmup: 2
+  measurement_ttl_hours: 168
+  demote_after_consecutive_over_budget: 3
+  benchmark_retry_backoff_secs: 300

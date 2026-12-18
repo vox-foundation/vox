@@ -21,6 +21,7 @@ pub struct ServeMetrics {
     generations_total: AtomicU64,
     prompt_tokens_total: AtomicU64,
     completion_tokens_total: AtomicU64,
+    kv_prefix_cache_hit_tokens_total: AtomicU64,
     prefill_ms_sum: AtomicU64,
     decode_ms_sum: AtomicU64,
     stop_eos: AtomicU64,
@@ -75,6 +76,10 @@ impl ServeMetrics {
         };
         add(&self.prompt_tokens_total, "prompt_tokens");
         add(&self.completion_tokens_total, "completion_tokens");
+        add(
+            &self.kv_prefix_cache_hit_tokens_total,
+            "kv_prefix_cache_hit_tokens",
+        );
         add(&self.prefill_ms_sum, "prefill_ms");
         add(&self.decode_ms_sum, "decode_ms");
         let stop = match g.stop_reason() {
@@ -158,6 +163,12 @@ impl ServeMetrics {
             "counter",
             "Tokens generated.",
             &[(&l, g(&self.completion_tokens_total))],
+        );
+        metric(
+            "vox_serve_kv_prefix_cache_hit_tokens_total",
+            "counter",
+            "Prompt tokens served from the prefix cache instead of prefilled.",
+            &[(&l, g(&self.kv_prefix_cache_hit_tokens_total))],
         );
         metric(
             "vox_serve_prefill_ms_total",
@@ -251,6 +262,22 @@ mod tests {
             1
         );
         assert!(t.contains("# TYPE vox_serve_requests_total counter"));
+    }
+
+    #[test]
+    fn kv_prefix_cache_hit_tokens_are_summed_and_rendered_as_a_counter() {
+        let m = ServeMetrics::default();
+        for text in [
+            r#"{"generated_text":"a","kv_prefix_cache_hit_tokens":40}"#,
+            r#"{"generated_text":"b","kv_prefix_cache_hit_tokens":2}"#,
+        ] {
+            m.record_generation(&Generation::parse(text).unwrap());
+        }
+        m.record_generation(&Generation::from_text("c"));
+        let t = m.render("m");
+        assert_eq!(value(&t, "vox_serve_kv_prefix_cache_hit_tokens_total{"), 42);
+        assert!(t.contains("# TYPE vox_serve_kv_prefix_cache_hit_tokens_total counter"));
+        assert!(t.contains("vox_serve_kv_prefix_cache_hit_tokens_total{model=\"m\"} 42"));
     }
 
     #[test]

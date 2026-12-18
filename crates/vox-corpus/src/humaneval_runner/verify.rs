@@ -200,7 +200,9 @@ fn exec(
     timeout: Duration,
 ) -> Result<Exec> {
     let mut cmd = Command::new(vox_bin);
-    cmd.args(args);
+    // Keep tracing WARNs (e.g. vox_db schema notices) out of the captured output:
+    // `detail` is its first line and must be the compiler diagnostic.
+    cmd.args(args).env("RUST_LOG", "error");
     exec_cmd(cmd, workdir, tag, timeout).with_context(|| {
         format!(
             "spawning {} — build it first: cargo build -p vox-cli --release (add `-j 2` if \
@@ -213,8 +215,15 @@ fn exec(
 fn first_line(text: &str) -> Option<String> {
     text.lines()
         .map(str::trim)
-        .find(|l| !l.is_empty())
+        .find(|l| !l.is_empty() && !is_log_record(l))
         .map(|l| l.chars().take(200).collect())
+}
+
+/// A `tracing` line below ERROR (`<timestamp>Z  WARN target: ..`), not a diagnostic.
+fn is_log_record(line: &str) -> bool {
+    let mut words = line.split_whitespace();
+    words.next().is_some_and(|w| w.ends_with('Z'))
+        && matches!(words.next(), Some("WARN" | "INFO" | "DEBUG" | "TRACE"))
 }
 
 #[cfg(test)]
@@ -271,6 +280,18 @@ mod tests {
         .unwrap();
         assert!(rejected.cheated && !rejected.assertion_failed);
         std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn first_line_skips_log_records() {
+        // Seen in CI: a database warning printed ahead of the compiler's diagnostic.
+        let text = "2026-12-11T05:54:13.315378Z  WARN vox_db::schema_extensions: skipped\n\
+                    error[typeck]: type mismatch\n";
+        assert_eq!(
+            first_line(text).as_deref(),
+            Some("error[typeck]: type mismatch")
+        );
+        assert_eq!(first_line("2026-12-11T05:54:13Z  INFO a: b\n"), None);
     }
 
     #[test]

@@ -46,6 +46,9 @@ jobs:
             exit 1
           fi
 
+      # keyring's secret-service backend links libdbus-1.
+      - uses: ./.github/actions/install-linux-system-deps
+
       # Pinned toolchain + a main-only cargo cache: the uncached release build took 22-29
       # of this job's 30 minutes. The suffix keeps the release target off the dev-profile keys.
       - uses: ./.github/actions/setup-rust

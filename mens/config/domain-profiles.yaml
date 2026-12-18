@@ -85,7 +85,7 @@ profiles:
       # USER DECISION (adopt qwen3_* presets): 16 GB tier auto-selects the Qwen3 preset.
       # Legacy qwen_4080_16g remains loadable in KNOWN_PRESETS for 4080/CPU back-compat.
       preset: qwen3_16g
-    eval_gate: mens/config/eval-gates-rust.yaml
+    eval_gate: mens/config/eval-gates-rust.v2.yaml
     router:
       # lane:vox_rust_review intentionally omitted — review signals route to base (no adapter)
       triggers: ["lane:vox_rust_authoring", "*.rs"]
@@ -135,8 +135,8 @@ profiles:
     base:
       model: qwen3_5_code
       method: qlora
-      preset: qwen35_4b
-    eval_gate: mens/config/eval-gates-harness-v98.yaml
+      preset: qwen3_16g
+    eval_gate: mens/config/eval-gates-harness.v2.yaml
     router:
       triggers: ["lane:vox_harness", "lane:vox_tooling"]
       priority: 8
