@@ -2,12 +2,12 @@
   "schema_version": 1,
   "summary": {
     "workspace_crate_count": 135,
-    "rust_files_scanned": 5096,
-    "cargo_unit_test_functions": 15703,
+    "rust_files_scanned": 5097,
+    "cargo_unit_test_functions": 15708,
     "cargo_integration_test_functions": 4058,
     "cargo_bench_functions": 0,
     "cargo_ignored_test_functions": 106,
-    "cargo_test_functions_total": 19761,
+    "cargo_test_functions_total": 19766,
     "webir_related_ignored_tests": 1,
     "webir_ignored_tests_likely_retired_note": 0
   },
@@ -893,7 +893,7 @@
       "integration_rs_files": 0
     },
     "vox-scientia": {
-      "unit_tests": 388,
+      "unit_tests": 393,
       "integration_tests": 7,
       "bench_tests": 0,
       "ignored_tests": 1,
@@ -1097,7 +1097,7 @@
     "benches": 4,
     "integration_tests": 957,
     "other": 28,
-    "unit_src": 4107
+    "unit_src": 4108
   },
   "zero_test_crates": [
     "vox-cli-contracts",
