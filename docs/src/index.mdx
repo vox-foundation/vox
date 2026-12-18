@@ -1,18 +1,10 @@
 ---
 title: "Vox"
-description: "Vox is an open-source language that lets you describe an app once and checks that its database, server and screens fit together before anything runs, so people and AI assistants make fewer mistakes."
+description: "Vox is an open-source language, workbench and research toolkit for building software with AI, where every part checks its own work so nothing falls through the cracks."
 sort_order: 0
 category: "Getting Started"
 status: "current"
 training_eligible: true
-head:
-  - tag: link
-    attrs:
-      rel: preload
-      as: image
-      href: ./assets/vox_hero_banner.webp
-      type: image/webp
-      fetchpriority: high
 ---
 
 import VoxPlayground from '../../docs-astro/src/components/VoxPlayground.astro';
@@ -23,23 +15,49 @@ import ThemedPictures from '../../docs-astro/src/components/ThemedPictures.astro
 
 <div class="vox-home-hero" data-testid="vox-suite-portal-hero">
   <p class="vox-home-kicker">
-    Open source · Free to use · Early and in active development
+    Free &amp; open source · Early days, built in the open
   </p>
   <h1 class="vox-home-title">
     Vox
   </h1>
-  <p class="vox-home-lead">
-    Describe your app once. Vox builds the database, the server and the screens, and checks that they fit together <em>before</em> anything runs.
-  </p>
+  <p class="vox-home-lead">Build with AI.<br />Trust what you ship.</p>
   <p class="vox-home-sublead">
-    Made for a world where people and AI assistants write software side by side, and both need a second pair of eyes.
+    Vox is a language, a workbench and a research desk that check their own work. Your app's pieces are proven to fit, every change your AI makes is in plain view, and every claim traces back to its source. Nothing falls through the cracks.
   </p>
   <div class="vox-home-actions">
     <a href="#try-it" class="vox-hero-btn-primary">See it work ↓</a>
     <a href="/tutorials/tut-getting-started/" class="vox-hero-btn-secondary">Quickstart →</a>
   </div>
-  <div class="vox-home-banner-frame">
-    <img src="./assets/vox_hero_banner.webp" alt="Vox: one description of an app, checked and built into a database, a server and a user interface" width="1376" height="459" fetchpriority="high" decoding="async" />
+  <div class="vox-flow" role="group" aria-label="Three parts of Vox, each of which checks its own work">
+    <div class="vox-flow-step">
+      <p class="vox-flow-label"><span>I</span> The language</p>
+      <p class="vox-flow-lede">Describe your app once. Vox builds the database, the server and the screens.</p>
+      <pre class="vox-flow-code" aria-hidden="true"><code><b>table</b> Product &#123;
+&nbsp;&nbsp;&nbsp;&nbsp;name: str
+&nbsp;&nbsp;&nbsp;&nbsp;in_stock: bool
+&#125;</code></pre>
+      <p class="vox-flow-note">Checks: every piece fits before anything runs.</p>
+    </div>
+    <div class="vox-flow-step">
+      <p class="vox-flow-label"><span>II</span> The workbench</p>
+      <p class="vox-flow-lede">Axis is where you and your AI build side by side.</p>
+      <ul class="vox-flow-checks">
+        <li>Every change it makes, in plain view</li>
+        <li>Undo anything, step by step</li>
+        <li>It tests its own screens</li>
+      </ul>
+      <p class="vox-flow-note">Checks: nothing changes behind your back.</p>
+    </div>
+    <div class="vox-flow-step">
+      <p class="vox-flow-label"><span>III</span> The research desk</p>
+      <p class="vox-flow-lede">Ask hard questions and get answers you can verify.</p>
+      <ul class="vox-flow-checks">
+        <li>Every claim links to its source</li>
+        <li>Weak evidence is flagged, not hidden</li>
+        <li>Findings feed back into your project</li>
+      </ul>
+      <p class="vox-flow-note">Checks: no claim without a source.</p>
+    </div>
   </div>
 </div>
 
@@ -111,7 +129,7 @@ Pick an example below. On the left is what you write. On the right is what Vox m
 
 ## What's inside
 
-Vox is more than a language. Six parts work together; open **Under the hood** on any card for the technical detail, or **Inspect proof** to see real commands and output.
+Six parts, one rule: each one checks its own work. Open **Under the hood** on any card for the technical detail, or **Inspect proof** to see real commands and output.
 
 <VoxInsideCodex />
 

@@ -53,6 +53,14 @@
 - [ ] **AUDIT-04**: All PR CI checks (`Check, Build, and Test`, `Linux ssot-drift`, `Docs Quality`, `GUI UI`, `vox-audit`) pass `100%` green and merge cleanly to `main`.
 - [ ] **AUDIT-05**: Post-merge `docs-deploy.yml` completes green and Playwright `smoke.spec.ts` + HTTP asset/manifest verification confirm the new live GUI captures, `<VoxCvBeforeAfterLoupe />`, `<VoxInsideCodex />`, and Roman graphics are live on `https://voxlang.org/`.
 
+### Screenshots (Phase 646)
+
+- [ ] **SHOT-01**: Axis tour and CV loupe HD assets are true-resolution (`*-2560.webp` >= 2560 px wide) from `1440x900@2x` captures; encoder refuses to upscale.
+- [ ] **SHOT-02**: Frontpage hero uses a sharp live Vox Axis capture (light/dark) at >= 2x its display width.
+- [ ] **SHOT-03**: A single screenshot SSOT manifest covers every docs/README screenshot; a CI gate fails on unlisted, orphaned, duplicate or under-resolution images.
+- [ ] **SHOT-04**: Tutorials and how-tos showing Vox Axis use current SSOT captures with alt text; stale images removed.
+- [ ] **SHOT-05**: Captures refresh autonomously on GUI hash drift (scheduled/`docs-deploy.yml` job opens or updates a PR), and the frontpage spec asserts naturalWidth >= 2x rendered width.
+
 ## Deferred Requirements (`v12.0+`)
 
 - **WASM-01**: In-browser WASM live `.vox` evaluation inside `<VoxPlayground />` without hitting `eval.voxlang.org/v1/eval`.
@@ -102,6 +110,11 @@
 | AUDIT-03 | Phase 645 | Pending |
 | AUDIT-04 | Phase 645 | Pending |
 | AUDIT-05 | Phase 645 | Pending |
+| SHOT-01 | Phase 646 | Pending |
+| SHOT-02 | Phase 646 | Pending |
+| SHOT-03 | Phase 646 | Pending |
+| SHOT-04 | Phase 646 | Pending |
+| SHOT-05 | Phase 646 | Pending |
 
 **Coverage:**
 - v11.4 requirements: `30` total
