@@ -69,9 +69,9 @@ fn scan_think_stream(stream: &str, assumed_open_think: bool) -> (ThinkFencePhase
         let seg_start = pos;
         let mut in_string = false;
         let mut escaped = false;
-        let mut iter = stream[pos..].char_indices();
+        let iter = stream[pos..].char_indices();
 
-        while let Some((rel_i, ch)) = iter.next() {
+        for (rel_i, ch) in iter {
             let abs_i = pos + rel_i;
             if escaped {
                 escaped = false;

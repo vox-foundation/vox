@@ -190,8 +190,10 @@ pub fn quantize_q8_0_weighted(
     let xs = t.flatten_all()?.to_vec1::<f32>()?;
     let mut recon = vec![0f32; xs.len()];
     for (bi, (blk, out)) in xs
-        .chunks_exact(BLK)
-        .zip(recon.chunks_exact_mut(BLK))
+        .as_chunks::<BLK>()
+        .0
+        .iter()
+        .zip(recon.as_chunks_mut::<BLK>().0.iter_mut())
         .enumerate()
     {
         let col0 = (bi * BLK) % n_per_row;
