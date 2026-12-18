@@ -7739,6 +7739,7 @@
       "implicit": false,
       "title": "Ci Sync-ignore-files",
       "description_model": "CLI operation `vox ci sync-ignore-files`",
+      "side_effect_class": "writes_files",
       "curated": true
     },
     {
