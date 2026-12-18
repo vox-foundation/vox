@@ -332,15 +332,19 @@ expect(ratio, 'content screenshot must be >= 2x its rendered width').toBeGreater
 | A4 | Vox-cli debug build + capture fit a 180-min scheduled job | Pattern 4 | Low; docs-drift-refresh already builds vox-cli inside 30 min |
 | A5 | `SSOT_AUTOREGEN_TOKEN` exists; without it the bot PR will not trigger required checks | Pattern 4 | Same caveat as today's docs-drift-refresh (it warns) |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Should `gui_source_blake3` drift keep blocking GUI PRs?**
    - Known: it fails closed today, so every GUI PR must run a ~15-minute local recapture.
    - Unclear: whether the user wants freshness enforced per PR or by the bot.
    - Recommendation: keep it blocking (it is a ratchet, and loosening it is the user's call). Ship the scheduled bot as a backstop and make local recapture one command (`vox run scripts/docs/refresh-axis-tour.vox`). Ask the user before making the Merkle check advisory.
+   - RESOLVED: the user decides at the blocking `checkpoint:decision` in 646-06 Task 1 (`advisory-on-pr` or `strict-per-pr`). The bot ships either way; the gate is loosened only if the user picks `advisory-on-pr`.
 2. **README hero (GitHub):** `README.md` shares `vox_hero_banner.webp` and cannot use `<picture>`/`srcset`. Option (a): the README gets the light 2x crop. Option (b): it keeps the illustrated banner. Recommend (a) for one SSOT.
+   - RESOLVED: option (a), in 646-01 Task 3. `README.md` shows `hd/hero-light-<2x>.webp` with `width` set to the 1x output width, so the image is exactly 2x on DPR-2 screens. The hero is one SSOT shot used by both of this repo's surfaces (README and voxlang.org). The vox-axis README keeps its own hero.
 3. **`crates/vox-gui/assets/screens/*.png` (62 files, 1x PNG, ~45 MB total):** regenerate them from SSOT shots as 2x WebP (smaller and sharper)? That changes paths in a README mirrored to vox-axis, so it needs a cross-repo sync. Recommend yes, but in a separate plan or wave.
+   - RESOLVED: yes, as separate plans. 646-04 captures the views no shot covers yet. The format is the user's call at the blocking `checkpoint:decision` in 646-05 Task 1 (`webp-mirrors` or `png-same-names`). 646-05 then repoints the README and deletes the old PNGs. Nothing is pushed to vox-axis; the summary gives the sync commands.
 4. **Diagrams under 2x** (`federated-kb-openwiki-arch`, `scientia-research-arxiv-flywheel`, `vox_architecture_prism`, `durable_essentialist_loop`): these are not screenshots. Bring them into the gate with an explicit per-asset exemption list that only shrinks, or re-render them? Recommend an exemption list for now.
+   - RESOLVED: exemption list. 646-03 Task 3 declares the diagrams inside screenshot dirs in `non_shots[]`, each with a reason. 646-07 Task 2 documents the two outside them (`vox_architecture_prism.png`, `durable_essentialist_loop.webp`) as follow-ups. There is no generator for them in the repo, so re-rendering is out of scope for this phase.
 
 ## Environment Availability
 
