@@ -21,3 +21,9 @@ Phase: 645 of 640–645 (Complete)
 Plan: 645-01 (Complete)
 Status: Complete (`640–645` and `30/30` Milestone `v11.4` requirements landed on `main`; `ROADMAP.md` reconciled)
 Last activity: 2026-12-16 — Reconciled `ROADMAP.md` phase checkboxes with completed `640–645` summaries
+
+## Accumulated Context
+
+### Roadmap Evolution
+
+- Phase 646 added: Screenshot SSOT and hi-res docs refresh (2026-12-18)

@@ -23,11 +23,22 @@ Milestone `v11.4` eliminates all three-way split-brain across `origin/main`, the
 - [x] **Phase 644: Cross-Repo READMEs, Flagship Tutorials & How-To Guide Deep Synchronization** (`UNIFY-03..05`, `CODEX-05`)
 - [x] **Phase 645: Multi-Agent Adversarial Editorial + CV/VLM Audit Loop, WAN Perf Gate & Live `voxlang.org` Verification** (`AUDIT-01..05`)
 
+### Phase 646: Screenshot SSOT and hi-res docs refresh
+
+**Goal:** Every Vox Axis screenshot in docs and READMEs is generated from one deduplicated manifest covering all SURFACE_REGISTRY surfaces, at 2560px (2560px assets already meet the bar). Replace low-res images, starting with the docs home-page hero, and update tutorials that show stale pre-Axis UI. Regeneration runs autonomously (scheduled or on GUI change), and a drift check fails when a doc references an asset that is missing from the manifest or narrower than 2560px. Extend the v11.4 auto-tour pipeline rather than adding a parallel one.
+**Requirements**: TBD
+**Depends on:** Phase 645
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 646 to break down)
+
 ---
 
 ## Phase Details
 
 ### Phase 640: Clean `v11.0`/`v10.5`/`v11.3` Mainline Convergence & Rust Doc-Gate Alignment
+
 **Goal:** Unify `origin/main` with the verified `v11.3` + `v11.0`/`v10.4`/`v10.5` codebase strata and retire the obsolete `why_vox` frontpage clone lock so docs, CLI, and GUI speak from one live truth without `ssot-drift` or `drift_gate` reverts.
 **Depends on:** Current `origin/main` (`af0ec2dcd`)
 **Execution Mode:** `[SEQUENTIAL]` clean worktree transplant (`0` resurrected `v9.10` deleted files).
@@ -38,6 +49,7 @@ Milestone `v11.4` eliminates all three-way split-brain across `origin/main`, the
   3. `vox-arch-check`, `gui-vuv-sync --check`, all 10 `ssot-drift` generators, `env CI=1 vox ci ssot-drift`, and `vox audit docs --check-drift` pass with `0` deficits and merge cleanly to `main`.
 
 ### Phase 641: BLAKE3 Live-GUI Auto-Tour Harness, Authentic Pass-1/Pass-2 CV Capture & `docs-deploy.yml` Automation
+
 **Goal:** Replace every stale `Nov 19` screenshot and synthetic HTML CV mockup with authentic `2880×1800` Light & Dark captures rendered directly from `crates/vox-gui/ui`, backed by a fail-closed `BLAKE3` CI check and self-refreshing `docs-deploy.yml` pipeline.
 **Depends on:** Phase 640
 **Execution Mode:** Wave 1 `[PARALLEL-SAFE]`: `frontpage-tour-capture.spec.ts` fixes + Sharp encoder (`encode-axis-tour.mjs`), `vox ci gui-tour-parity` Rust BLAKE3 verifier. Wave 2 `[SEQUENTIAL]`: full headless Chromium capture run + `docs-deploy.yml` integration.
@@ -49,6 +61,7 @@ Milestone `v11.4` eliminates all three-way split-brain across `origin/main`, the
   4. `vox ci gui-tour-parity` fails closed on mutated GUI source or mismatched `carousels.ts` slide IDs, and `.github/workflows/docs-deploy.yml` automatically rebuilds `vox-gui/ui` + regenerates captures whenever GUI `BLAKE3` hashes drift.
 
 ### Phase 642: Classical Roman Polychrome Theme Unification, Self-Hosted Typography & Bespoke Roman Graphic Suite
+
 **Goal:** Bring `voxlang.org` and all 3 public repository visual suites into cohesive Classical Roman Polychrome harmony (Imperial Carrara, Obsidian Basalt, burnished brass, self-hosted `Cinzel` & `EB Garamond`), eliminating neon-cyan SaaS chrome and all duplicate 1→4 diagrams.
 **Depends on:** Phase 641
 **Execution Mode:** Wave 1 `[PARALLEL-SAFE]`: self-hosted fonts + Roman CSS tokens in `docs-astro`, Vitruvian Roman hero banners & architectural plates + 3 distinct 5-stop README animated `.webp` tours. Wave 2 `[SEQUENTIAL]`: eager byte-budget & `readme-assets` verification + legacy `2.95 MiB` tour & `schema-fragmentation.*` cleanup.
@@ -59,6 +72,7 @@ Milestone `v11.4` eliminates all three-way split-brain across `origin/main`, the
   3. Above-fold `vox_hero_banner.webp` (`<= 78 KiB`) + `nathaniel_hawthorne_bust.webp` (`<= 6 KiB`) total `<= 85 KiB` eager transfer, and `2.95 MiB` of orphaned `Nov 10` tours + frontpage `schema-fragmentation.*` are retired.
 
 ### Phase 643: Collapsed Central Vox Axis Tour & Separately Styled `<VoxInsideCodex />` Frontpage Overhaul
+
 **Goal:** Restructure `docs/src/index.mdx` so `<VoxPlayground />` demonstrates multi-target compilation once, a collapsed single-caption **Vox Axis Desktop Tour + Live CV Loupe** anchors the page, and a brand-new **`<VoxInsideCodex />` 2×3 Roman Domain Tablet Bento + Obsidian Scriptorium Proof Well** showcases Vox's 6 deep technical pillars.
 **Depends on:** Phases 641, 642
 **Execution Mode:** Wave 1 `[PARALLEL-SAFE]`: `VoxCarousel.astro` collapsed caption + `<code>` tokenizer + `<VoxCvBeforeAfterLoupe />` pairing; `<VoxInsideCodex.astro>` 6-tablet Roman bento + shared Scriptorium Proof Well; `<VoxPlayground />` Svelte 5 + Tauri 2 compiler capture upgrade. Wave 2 `[SEQUENTIAL]`: `docs/src/index.mdx` assembly + Playwright `suite-portal-showcase.spec.ts` / `v89-quality.spec.ts` updates.
@@ -69,6 +83,7 @@ Milestone `v11.4` eliminates all three-way split-brain across `origin/main`, the
   3. `<VoxInsideCodex.astro>` replaces `<VoxSubsystemsCarousel />` with 6 equal-height (`<= 2px` row delta) Roman Domain Tablets (`I · FABRICA`, `II · CONCILIVM`, `III · BIBLIOTHECA`, `IV · SCIENTIA`, `V · MENS`, `VI · SCRIPTORIVM & CLAVIS`) driving a shared `col-span-full` Obsidian Basalt Scriptorium Proof Well with real `.vox`/CLI artifacts across all 6 pillars.
 
 ### Phase 644: Cross-Repo READMEs, Flagship Tutorials & How-To Guide Deep Synchronization
+
 **Goal:** Bring `README.md`, `crates/vox-gui/README.md`, `docs-astro/README.md`, and reader guides/tutorials into 100% factual, visual, and stylistic alignment with `v11.4` and the 6-pillar deep inventory.
 **Depends on:** Phase 643
 **Execution Mode:** Wave 1 `[PARALLEL-SAFE]`: `README.md` (with `## The CLI` + `vox commands --recommended` + 60-row matrix), `crates/vox-gui/README.md` + `docs-astro/README.md`, flagship how-to & tutorial updates (`how-to-axis-workbench.md`, `how-to-author-views.md`, `tut-ui-integration.md`, `expl-architecture.md`). Wave 2 `[SEQUENTIAL]`: `vox-doc-pipeline --lint-only`, `doctest-md --strict`, `tutorial-verify.vox`, `lychee` offline links, and `cross-repo-parity`.
@@ -78,6 +93,7 @@ Milestone `v11.4` eliminates all three-way split-brain across `origin/main`, the
   2. `vox ci ssot-drift`, `vox audit docs --check-drift`, `vox-doc-pipeline --lint-only`, `vox ci doctest-md --strict`, `tutorial-verify.vox` (`7/7`), `docs_orphan_pages` (`0` orphans), and `lychee` offline link checks all pass with `0` errors.
 
 ### Phase 645: Multi-Agent Adversarial Editorial + CV/VLM Audit Loop, WAN Perf Gate & Live `voxlang.org` Verification
+
 **Goal:** Critique all authored copy and rendered visuals via independent adversarial editorial, systems-PL, and multimodal VLM (`Visus`) critic agents, remediate every finding, prove before/after CV + WAN performance improvements, merge green CI to `main`, and confirm live deployment on `https://voxlang.org/`.
 **Depends on:** Phase 644
 **Execution Mode:** Wave 1 `[PARALLEL-SAFE]`: parallel adversarial editorial critic, systems-PL technical critic, and dual Light/Dark multimodal VLM (`Visus`) visual critics. Wave 2 `[SEQUENTIAL]`: remediation pass + full Playwright WAN perf/CV suite + PR merge + live `https://voxlang.org` `smoke.spec.ts` verification.
