@@ -19,6 +19,13 @@ pub fn run(checks: &mut Vec<Check>) {
                 freshness::EMBEDDED_BUILD_NUMBER
             ),
         )),
+        Freshness::Behind { embedded, live } => checks.push(Check::pass(
+            CHECK_NAME,
+            format!(
+                "built at commit {embedded}, tree at {live}, but no commit since touched \
+                 this binary's sources or embedded files"
+            ),
+        )),
         Freshness::Stale { embedded, live } => {
             let guidance = freshness::refresh_guidance();
             checks.push(Check::fail(
