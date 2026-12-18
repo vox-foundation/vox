@@ -249,6 +249,237 @@
         1280,
         2560
       ]
+    },
+    {
+      "id": "dashboard",
+      "view": "dashboard",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "tasks",
+      "view": "tasks",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "sub-agents",
+      "view": "sub-agents",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "flow",
+      "view": "flow",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "mesh",
+      "view": "mesh",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "runs",
+      "view": "runs",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "needs-you",
+      "view": "needs-you",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "approvals",
+      "view": "approvals",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "policies",
+      "view": "policies",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "mercatus",
+      "view": "mercatus",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "console",
+      "view": "console",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "catalog",
+      "view": "catalog",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "skills",
+      "view": "skills",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "repository",
+      "view": "repository",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "browser",
+      "view": "browser",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "coderabbit",
+      "view": "coderabbit",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "populi",
+      "view": "populi",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "oratio",
+      "view": "oratio",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "explorer",
+      "view": "explorer",
+      "state": "default",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "command-palette",
+      "view": "dashboard",
+      "state": "palette-open",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
+    },
+    {
+      "id": "sidebar-wide",
+      "view": "dashboard",
+      "state": "sidebar-wide",
+      "themes": [
+        "light"
+      ],
+      "outputs": [
+        1280
+      ]
     }
   ],
   "animated_tours": [

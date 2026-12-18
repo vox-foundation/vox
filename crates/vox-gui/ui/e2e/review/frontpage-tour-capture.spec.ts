@@ -1125,6 +1125,22 @@ function openView(view: string, marker?: RegExp): (page: Page) => Promise<void> 
 }
 
 /**
+ * Choreography for any `default`-state shot without a bespoke entry (phase 646-04): open the
+ * registered view and wait until it has real content (no loading skeleton, no "Loading" text).
+ */
+async function genericSurface(page: Page, view: string): Promise<void> {
+  await goHash(page, view);
+  const main = page.locator(`main[data-view="${view}"]`);
+  await main.waitFor({ state: 'visible', timeout: 12_000 });
+  await expect(main.locator('[data-slot="skeleton"]')).toHaveCount(0, { timeout: 10_000 });
+  await main
+    .getByText(/^\s*Loading[\s….]*$/i)
+    .first()
+    .waitFor({ state: 'hidden', timeout: 8_000 })
+    .catch(() => {});
+}
+
+/**
  * Screenshot SSOT (phase 646): one entry per manifest `shots[].id`. The manifest owns WHAT is
  * captured (view, themes, outputs); this table owns HOW the app is driven into that state.
  * Each entry is self-contained: it navigates by hash from whatever the previous shot left behind.
@@ -1278,13 +1294,40 @@ const SHOT_CHOREOGRAPHY: Record<string, (page: Page) => Promise<void>> = {
 
   // Knowledge -> Findings / Scientia
   scientia: openView('scientia', /SCIENTIA/i),
+
+  // Command+K palette over the dashboard (closed again by `resetBetweenShots`)
+  'command-palette': async (page) => {
+    await genericSurface(page, 'dashboard');
+    await page.keyboard.press('ControlOrMeta+K');
+    await page.getByRole('dialog', { name: 'Command palette' }).waitFor({ state: 'visible', timeout: 8_000 });
+  },
+
+  // Dashboard with the grouped navigation expanded to the wide (non-rail) sidebar
+  'sidebar-wide': async (page) => {
+    await genericSurface(page, 'dashboard');
+    const expand = page.getByRole('button', { name: 'Expand navigation sidebar' });
+    if (await expand.isVisible().catch(() => false)) {
+      await expand.click();
+    }
+    await expect(page.getByRole('button', { name: 'Collapse navigation sidebar' })).toBeVisible();
+  },
 };
+
+/** The bespoke entry for a shot, or `genericSurface` for a `default`-state shot without one. */
+function choreographyFor(shot: { id: string; view: string; state: string }): ((page: Page) => Promise<void>) | undefined {
+  return SHOT_CHOREOGRAPHY[shot.id] ?? (shot.state === 'default' ? (page) => genericSurface(page, shot.view) : undefined);
+}
 
 /** Undo state a previous shot may have left behind (Pass-1 seed CSS, open Doc Studio). */
 async function resetBetweenShots(page: Page): Promise<void> {
   await page.evaluate(() => {
     document.getElementById('vox-cv-pass1-seed')?.remove();
   });
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  if (await palette.isVisible().catch(() => false)) {
+    await page.keyboard.press('Escape');
+    await palette.waitFor({ state: 'hidden', timeout: 6_000 }).catch(() => {});
+  }
   const closeDockBtn = page.getByRole('button', { name: 'Close doc' }).first();
   if (await closeDockBtn.isVisible().catch(() => false)) {
     await closeDockBtn.click();
@@ -1320,8 +1363,8 @@ test.describe('Phase 646 — manifest-driven 2880x1800 Live Vox Axis Capture & P
 
     const shotIds = MANIFEST.shots.map((s) => s.id);
     expect(
-      shotIds.filter((id) => !SHOT_CHOREOGRAPHY[id]),
-      'manifest shots[] with no SHOT_CHOREOGRAPHY entry',
+      MANIFEST.shots.filter((s) => !choreographyFor(s)).map((s) => s.id),
+      'manifest shots[] with no SHOT_CHOREOGRAPHY entry and a non-default state (only `default` shots get genericSurface)',
     ).toEqual([]);
     expect(
       Object.keys(SHOT_CHOREOGRAPHY).filter((id) => !shotIds.includes(id)),
@@ -1342,7 +1385,7 @@ test.describe('Phase 646 — manifest-driven 2880x1800 Live Vox Axis Capture & P
     const results: Record<string, CaptureAuditRecord> = {};
     for (const shot of SELECTED_SHOTS) {
       await resetBetweenShots(page);
-      await SHOT_CHOREOGRAPHY[shot.id]!(page);
+      await choreographyFor(shot)!(page);
       for (const theme of shot.themes) {
         const id = `${shot.id}-${theme}`;
         results[id] = await auditCapture(page, id, shot.view, GUI_THEME[theme]);

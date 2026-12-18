@@ -13,6 +13,8 @@ use regex::Regex;
 use serde_json::{Map, Value};
 use walkdir::WalkDir;
 
+use crate::gui_tour_parity::registry_view_keys;
+
 /// Directories whose raster files must all be listed in `tour-manifest.v1.json`.
 pub const SCREENSHOT_DIRS: &[&str] = &[
     "docs/src/assets/axis",
@@ -388,6 +390,20 @@ pub fn check_consumers(
     let scan = scan_consumers(root)?;
     let mut v = scan.violations.clone();
 
+    // Surface coverage: every registered view is the `view` of at least one shot.
+    let covered: BTreeSet<&str> = obj
+        .get("shots")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|s| s.get("view")?.as_str())
+        .collect();
+    for view in registry_view_keys(root)? {
+        if !covered.contains(view.as_str()) {
+            v.push(format!("surface coverage: registered view `{view}` has no shot in shots[] (add one with view `{view}`)"));
+        }
+    }
+
     // Mirror families: files allowed to be byte-identical.
     let mut family: BTreeMap<&str, usize> = BTreeMap::new();
     let mut known: BTreeSet<&str> = outputs.iter().map(String::as_str).collect();
@@ -758,5 +774,57 @@ mod tests {
             err_of(&tmp).contains("consumer drift"),
             "a new page without re-stamping drifts"
         );
+    }
+
+    const REGISTRY_REL: &str = "crates/vox-gui/ui/src/generated/surfaceRegistry.generated.ts";
+
+    #[test]
+    fn registered_view_with_no_shot_is_a_surface_coverage_violation() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        let ts = fs::read_to_string(root.join(REGISTRY_REL)).unwrap();
+        write_file_p(
+            root,
+            REGISTRY_REL,
+            ts.replace("];", "  { viewKey: 'tasks', cliGroup: null },\n];")
+                .as_bytes(),
+        );
+        let err = err_of(&tmp);
+        assert!(
+            err.contains("surface coverage") && err.contains("`tasks`"),
+            "got: {err}"
+        );
+    }
+
+    #[test]
+    fn manifest_covering_every_registry_view_has_no_coverage_violation() {
+        let tmp = seed_valid_workspace();
+        let err = err_of(&tmp);
+        assert!(!err.contains("surface coverage"), "got: {err}");
+    }
+
+    #[test]
+    fn a_shot_for_the_missing_view_clears_the_coverage_violation() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        let ts = fs::read_to_string(root.join(REGISTRY_REL)).unwrap();
+        write_file_p(
+            root,
+            REGISTRY_REL,
+            ts.replace("];", "  { viewKey: 'tasks', cliGroup: null },\n];")
+                .as_bytes(),
+        );
+        for theme in ["light"] {
+            let rel = format!("docs/src/assets/axis/hd/tasks-{theme}-1280.webp");
+            write_file_p(root, &rel, &fake_webp(1280, 800, "tasks"));
+        }
+        edit_manifest(root, |d| {
+            d["shots"].as_array_mut().unwrap().push(json!({
+                "id": "tasks", "view": "tasks", "state": "default",
+                "themes": ["light"], "outputs": [1280]
+            }));
+        });
+        let err = err_of(&tmp);
+        assert!(!err.contains("surface coverage"), "got: {err}");
     }
 }
