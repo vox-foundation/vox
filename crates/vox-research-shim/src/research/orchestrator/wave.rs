@@ -14,7 +14,121 @@
 use serde::{Deserialize, Serialize};
 
 use crate::research::domain::codegen::verify_rust_code_in_sandbox;
-use crate::research::types::{ClaimVerdict, EvidenceSpan, SpanType, Verdict};
+use crate::research::types::{
+    ClaimVerdict, EvidenceSpan, ResearchHit, SpanType, Verdict, WaveMetrics,
+};
+
+/// Absolute ceiling on research waves, whatever the caller asks for.
+pub const HARD_MAX_WAVES: usize = 5;
+
+/// A wave (after the first) whose share of newly seen sources falls below this stops the run.
+pub const MIN_NOVELTY_GAIN: f64 = 0.10;
+
+/// Inputs for [`compute_wave_metrics`]; everything is data the pipeline already holds.
+pub struct WaveObservation<'a> {
+    pub wave_index: usize,
+    pub queries_executed: usize,
+    /// Source URLs known before this wave started.
+    pub prior_urls: &'a std::collections::HashSet<String>,
+    /// All hits retrieved so far, including this wave's.
+    pub hits: &'a [ResearchHit],
+    pub verdicts: &'a [ClaimVerdict],
+    pub contradictions_resolved: usize,
+    pub tokens_in: u64,
+    pub tokens_out: u64,
+    pub wall_clock_ms: u64,
+    pub convergence_score: f64,
+}
+
+fn ratio(num: usize, den: usize) -> f64 {
+    if den == 0 {
+        0.0
+    } else {
+        num as f64 / den as f64
+    }
+}
+
+/// Computes one wave's [`WaveMetrics`] from the pipeline's current state.
+pub fn compute_wave_metrics(o: &WaveObservation<'_>) -> WaveMetrics {
+    let urls: std::collections::HashSet<&str> = o.hits.iter().map(|h| h.url.as_str()).collect();
+    let new_sources = urls.iter().filter(|u| !o.prior_urls.contains(**u)).count();
+    let primary = o.hits.iter().filter(|h| h.trust_score >= 1.0).count();
+    let supported = o
+        .verdicts
+        .iter()
+        .filter(|v| v.verdict == Verdict::Supported)
+        .count();
+    let covered = o.verdicts.iter().filter(|v| v.supporting_count > 0).count();
+    WaveMetrics {
+        wave_index: o.wave_index,
+        queries_executed: o.queries_executed,
+        unique_sources: urls.len(),
+        primary_source_ratio: ratio(primary, o.hits.len()),
+        verified_citation_rate: ratio(supported, o.verdicts.len()),
+        claim_evidence_coverage: ratio(covered, o.verdicts.len()),
+        novelty_gain_delta: ratio(new_sources, urls.len()),
+        contradictions_resolved: o.contradictions_resolved,
+        tokens_in: o.tokens_in,
+        tokens_out: o.tokens_out,
+        wall_clock_ms: o.wall_clock_ms,
+        convergence_score: o.convergence_score,
+    }
+}
+
+/// Accumulates [`WaveMetrics`] across a run, deriving per-wave token and time deltas.
+pub struct WaveTracker {
+    pub metrics: Vec<WaveMetrics>,
+    seen_urls: std::collections::HashSet<String>,
+    tokens_mark: (u64, u64),
+    wave_started: std::time::Instant,
+}
+
+impl WaveTracker {
+    /// `run_start` is when wave 1 began, so wave 1 absorbs planning and retrieval cost.
+    pub fn new(run_start: std::time::Instant) -> Self {
+        Self {
+            metrics: Vec::new(),
+            seen_urls: Default::default(),
+            tokens_mark: (0, 0),
+            wave_started: run_start,
+        }
+    }
+
+    /// Closes the wave that just finished, stores its metrics, and returns them.
+    pub fn record(
+        &mut self,
+        wave_index: usize,
+        queries_executed: usize,
+        hits: &[ResearchHit],
+        verdicts: &[ClaimVerdict],
+        contradictions_resolved: usize,
+        convergence_score: f64,
+    ) -> WaveMetrics {
+        let usage = crate::research::metering::snapshot();
+        let m = compute_wave_metrics(&WaveObservation {
+            wave_index,
+            queries_executed,
+            prior_urls: &self.seen_urls,
+            hits,
+            verdicts,
+            contradictions_resolved,
+            tokens_in: usage.prompt_tokens.saturating_sub(self.tokens_mark.0),
+            tokens_out: usage.completion_tokens.saturating_sub(self.tokens_mark.1),
+            wall_clock_ms: self.wave_started.elapsed().as_millis() as u64,
+            convergence_score,
+        });
+        self.seen_urls.extend(hits.iter().map(|h| h.url.clone()));
+        self.tokens_mark = (usage.prompt_tokens, usage.completion_tokens);
+        self.wave_started = std::time::Instant::now();
+        self.metrics.push(m.clone());
+        m
+    }
+}
+
+/// Diminishing-returns stop: a follow-up wave that surfaced almost nothing new ends the run.
+pub fn diminishing_returns(m: &WaveMetrics) -> bool {
+    m.wave_index >= 2 && m.novelty_gain_delta < MIN_NOVELTY_GAIN
+}
 
 /// Classification of source or claim conflict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -70,6 +184,8 @@ pub enum TerminationReason {
     MaxWavesReached,
     BudgetExhausted,
     StagnantContradiction,
+    /// The last wave found too few new sources (see [`MIN_NOVELTY_GAIN`]).
+    DiminishingReturns,
 }
 
 /// State and tracker for multi-wave deep research.
@@ -90,7 +206,7 @@ impl WaveExecutionPlan {
     pub fn new(session_id: impl Into<String>, max_waves: usize) -> Self {
         Self {
             session_id: session_id.into(),
-            max_waves: max_waves.max(1),
+            max_waves: max_waves.clamp(1, HARD_MAX_WAVES),
             current_wave: 1,
             stability_threshold: 0.85,
             unresolved_contradictions: Vec::new(),
@@ -756,5 +872,127 @@ mod tests {
         assert_eq!(c.claim_id_a, 101);
         assert_eq!(c.claim_id_b, 102);
         assert_eq!(c.category, ContradictionCategory::DirectFactualOpposition);
+    }
+
+    fn hit(url: &str, trust: f64) -> ResearchHit {
+        ResearchHit {
+            url: url.into(),
+            title: String::new(),
+            snippet: String::new(),
+            score: 0.5,
+            http_status: 200,
+            trust_score: trust,
+            raw_content: String::new(),
+        }
+    }
+
+    fn verdict(id: u64, v: Verdict, supporting: usize) -> ClaimVerdict {
+        ClaimVerdict {
+            claim: Claim {
+                claim_id: id,
+                text: format!("claim {id}"),
+                is_numeric: false,
+                is_recent: false,
+                is_named_event: false,
+                salience_score: 0.5,
+            },
+            verdict: v,
+            confidence: 0.8,
+            supporting_count: supporting,
+            contradicting_count: 0,
+            evidence_spans: vec![],
+            resample_stability: 1.0,
+        }
+    }
+
+    #[test]
+    fn wave_metrics_are_computed_from_pipeline_state() {
+        let prior: std::collections::HashSet<String> = ["https://a.org/1".to_string()].into();
+        let hits = vec![
+            hit("https://a.org/1", 1.0),
+            hit("https://b.org/2", 0.4),
+            hit("https://c.org/3", 1.2),
+            hit("https://c.org/3", 1.2), // duplicate URL counts once as a source
+        ];
+        let verdicts = vec![
+            verdict(1, Verdict::Supported, 2),
+            verdict(2, Verdict::Supported, 1),
+            verdict(3, Verdict::Contradicted, 0),
+            verdict(4, Verdict::Unverified, 0),
+        ];
+        let m = compute_wave_metrics(&WaveObservation {
+            wave_index: 2,
+            queries_executed: 3,
+            prior_urls: &prior,
+            hits: &hits,
+            verdicts: &verdicts,
+            contradictions_resolved: 1,
+            tokens_in: 900,
+            tokens_out: 120,
+            wall_clock_ms: 4200,
+            convergence_score: 0.61,
+        });
+        assert_eq!(m.wave_index, 2);
+        assert_eq!(m.queries_executed, 3);
+        assert_eq!(m.unique_sources, 3);
+        assert!((m.primary_source_ratio - 0.75).abs() < 1e-9); // 3 of 4 hits trusted
+        assert!((m.verified_citation_rate - 0.5).abs() < 1e-9);
+        assert!((m.claim_evidence_coverage - 0.5).abs() < 1e-9);
+        assert!((m.novelty_gain_delta - 2.0 / 3.0).abs() < 1e-9); // b and c are new
+        assert_eq!(m.contradictions_resolved, 1);
+        assert_eq!(
+            (m.tokens_in, m.tokens_out, m.wall_clock_ms),
+            (900, 120, 4200)
+        );
+        assert_eq!(m.convergence_score, 0.61);
+    }
+
+    #[test]
+    fn wave_metrics_handle_empty_inputs_without_nan() {
+        let prior = std::collections::HashSet::new();
+        let m = compute_wave_metrics(&WaveObservation {
+            wave_index: 1,
+            queries_executed: 0,
+            prior_urls: &prior,
+            hits: &[],
+            verdicts: &[],
+            contradictions_resolved: 0,
+            tokens_in: 0,
+            tokens_out: 0,
+            wall_clock_ms: 0,
+            convergence_score: 0.0,
+        });
+        assert_eq!(m.primary_source_ratio, 0.0);
+        assert_eq!(m.novelty_gain_delta, 0.0);
+        assert_eq!(m.verified_citation_rate, 0.0);
+    }
+
+    #[test]
+    fn diminishing_returns_stops_follow_up_waves_only() {
+        let low = WaveMetrics {
+            wave_index: 3,
+            novelty_gain_delta: MIN_NOVELTY_GAIN - 0.01,
+            ..Default::default()
+        };
+        let ok = WaveMetrics {
+            wave_index: 3,
+            novelty_gain_delta: MIN_NOVELTY_GAIN,
+            ..Default::default()
+        };
+        // Wave 1 is always "all new" or empty; it must never trip the stop.
+        let first = WaveMetrics {
+            wave_index: 1,
+            novelty_gain_delta: 0.0,
+            ..Default::default()
+        };
+        assert!(diminishing_returns(&low));
+        assert!(!diminishing_returns(&ok));
+        assert!(!diminishing_returns(&first));
+    }
+
+    #[test]
+    fn max_waves_is_hard_capped() {
+        assert_eq!(WaveExecutionPlan::new("s", 99).max_waves, HARD_MAX_WAVES);
+        assert_eq!(WaveExecutionPlan::new("s", 0).max_waves, 1);
     }
 }

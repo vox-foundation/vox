@@ -149,6 +149,7 @@ pub(crate) async fn http_openai_compatible_with_headers(
             provider_reported_cost_usd,
             cache_read_input_tokens,
             cache_creation_input_tokens: None, // OpenAI doesn't report cache creation separately
+            ..Default::default()
         },
     ))
 }
