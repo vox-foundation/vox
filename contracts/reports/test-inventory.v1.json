@@ -2,12 +2,12 @@
   "schema_version": 1,
   "summary": {
     "workspace_crate_count": 135,
-    "rust_files_scanned": 5094,
-    "cargo_unit_test_functions": 15708,
-    "cargo_integration_test_functions": 4046,
+    "rust_files_scanned": 5093,
+    "cargo_unit_test_functions": 15682,
+    "cargo_integration_test_functions": 4050,
     "cargo_bench_functions": 0,
     "cargo_ignored_test_functions": 106,
-    "cargo_test_functions_total": 19754,
+    "cargo_test_functions_total": 19732,
     "webir_related_ignored_tests": 1,
     "webir_ignored_tests_likely_retired_note": 0
   },
@@ -93,7 +93,7 @@
       "integration_rs_files": 4
     },
     "vox-cli": {
-      "unit_tests": 675,
+      "unit_tests": 674,
       "integration_tests": 343,
       "bench_tests": 0,
       "ignored_tests": 7,
@@ -101,7 +101,7 @@
       "integration_rs_files": 109
     },
     "vox-cli-ci": {
-      "unit_tests": 631,
+      "unit_tests": 592,
       "integration_tests": 0,
       "bench_tests": 0,
       "ignored_tests": 0,
@@ -573,7 +573,7 @@
       "integration_rs_files": 0
     },
     "vox-orchestrator-mcp": {
-      "unit_tests": 1347,
+      "unit_tests": 1355,
       "integration_tests": 207,
       "bench_tests": 0,
       "ignored_tests": 3,
@@ -789,12 +789,12 @@
       "integration_rs_files": 0
     },
     "vox-publisher": {
-      "unit_tests": 204,
-      "integration_tests": 44,
+      "unit_tests": 210,
+      "integration_tests": 48,
       "bench_tests": 0,
       "ignored_tests": 0,
       "has_integration_dir": true,
-      "integration_rs_files": 15
+      "integration_rs_files": 16
     },
     "vox-python-bridge": {
       "unit_tests": 15,
@@ -1095,9 +1095,9 @@
   },
   "rust_files_by_kind": {
     "benches": 4,
-    "integration_tests": 955,
+    "integration_tests": 956,
     "other": 28,
-    "unit_src": 4107
+    "unit_src": 4105
   },
   "zero_test_crates": [
     "vox-cli-contracts",

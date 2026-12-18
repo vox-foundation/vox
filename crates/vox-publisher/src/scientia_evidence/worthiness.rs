@@ -5,12 +5,19 @@ fn clamp01(x: f64) -> f64 {
     x.clamp(0.0, 1.0)
 }
 
+/// Missing or empty Socrates evidence is not "clean": discount epistemic and reliability.
+fn penalize_missing_socrates(inputs: &mut WorthinessInputs) {
+    inputs.epistemic = clamp01(inputs.epistemic * 0.68);
+    inputs.reliability = clamp01(inputs.reliability * 0.68);
+}
+
 fn merge_socrates_aggregate(
     inputs: &mut WorthinessInputs,
     agg: &SocratesAggregateSnapshot,
     h: &crate::scientia_heuristics::ScientiaHeuristics,
 ) {
     if agg.parsed_metadata_rows == 0 && agg.sample_size == 0 {
+        penalize_missing_socrates(inputs);
         return;
     }
     let conf = agg.mean_confidence_estimate.clamp(0.0, 1.0);
@@ -50,8 +57,9 @@ pub fn apply_scientia_evidence(
     evidence: &ScientiaEvidenceContext,
     h: &crate::scientia_heuristics::ScientiaHeuristics,
 ) -> WorthinessInputs {
-    if let Some(ref agg) = evidence.socrates_aggregate {
-        merge_socrates_aggregate(&mut inputs, agg, h);
+    match evidence.socrates_aggregate {
+        Some(ref agg) => merge_socrates_aggregate(&mut inputs, agg, h),
+        None => penalize_missing_socrates(&mut inputs),
     }
 
     if let Some(ref g) = evidence.eval_gate {
