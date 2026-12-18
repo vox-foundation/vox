@@ -38,6 +38,9 @@ jobs:
       - name: Build vox CLI
         run: cargo build -p vox-cli --locked
 
+      - name: Refresh test inventory (PRs no longer commit it; see ci.yml ssot-autoregen)
+        run: ./target/debug/vox --quiet ci test-inventory --output contracts/reports/test-inventory.v1.json
+
       - name: Refresh docs freshness ledger and findings
         run: ./target/debug/vox audit docs --update-ledger --write-findings
 
@@ -99,6 +102,7 @@ jobs:
             "contracts/reports/docs-freshness/external-links.v1.json"
             "contracts/reports/docs-freshness/bot-metrics.v1.json"
             ".lycheeignore"
+            "contracts/reports/test-inventory.v1.json"
           )
           for p in "${allowed_paths[@]}"; do
             if [ -e "$p" ]; then
@@ -117,6 +121,7 @@ jobs:
 
           unexpected=$(git diff --cached --name-only | awk '
             $0 ~ /^contracts\/reports\/docs-freshness\/(ledger|findings|metrics|external-links|bot-metrics)\.v1\.json$/ { next }
+            $0 == "contracts/reports/test-inventory.v1.json" { next }
             $0 == ".lycheeignore" { next }
             $0 ~ /^docs\/src\/.*\.md$/ && $0 !~ /^docs\/src\/archive\// { next }
             { print }

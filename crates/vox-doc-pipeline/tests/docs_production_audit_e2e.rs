@@ -122,16 +122,21 @@ fn phase_199_to_201_show_dont_tell_and_concept_art_b_craft() {
         index_mdx.contains("1 minute:") || index_mdx.contains("1 min:"),
         "index.mdx must include 1-minute onboarding card label"
     );
+    // The front page was rewritten as a why/what/how story (#827): three entry cards
+    // ("1 minute:", "Install:", "Next:") under "## Start building" replace the old
+    // 5/15-minute cards and the "Three ways in" heading.
     assert!(
-        index_mdx.contains("5 minutes:") || index_mdx.contains("5 min:"),
-        "index.mdx must include 5-minute onboarding card label"
+        index_mdx.contains("Install:"),
+        "index.mdx must include the install onboarding card label"
     );
     assert!(
-        index_mdx.contains("15 minutes:") || index_mdx.contains("15 min:"),
-        "index.mdx must include 15-minute onboarding card label"
+        index_mdx.contains("Next:"),
+        "index.mdx must include the next-step onboarding card label"
     );
     assert!(
-        index_mdx.contains("## Three ways in") || index_mdx.contains("## Pick your starting point"),
+        index_mdx.contains("## Start building")
+            || index_mdx.contains("## Three ways in")
+            || index_mdx.contains("## Pick your starting point"),
         "index.mdx must include onboarding entry section heading"
     );
 
