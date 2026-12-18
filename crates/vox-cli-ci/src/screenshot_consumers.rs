@@ -1023,10 +1023,11 @@ mod tests {
             ts.replace("];", "  { viewKey: 'tasks', cliGroup: null },\n];")
                 .as_bytes(),
         );
-        for theme in ["light"] {
-            let rel = format!("docs/src/assets/axis/hd/tasks-{theme}-1280.webp");
-            write_file_p(root, &rel, &fake_webp(1280, 800, "tasks"));
-        }
+        write_file_p(
+            root,
+            "docs/src/assets/axis/hd/tasks-light-1280.webp",
+            &fake_webp(1280, 800, "tasks"),
+        );
         edit_manifest(root, |d| {
             d["shots"].as_array_mut().unwrap().push(json!({
                 "id": "tasks", "view": "tasks", "state": "default",

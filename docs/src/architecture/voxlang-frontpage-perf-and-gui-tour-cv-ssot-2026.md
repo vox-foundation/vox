@@ -50,7 +50,7 @@ Root bottlenecks in the `before` snapshot stemmed from three sources: (1) five u
 
 | Asset | Before | After | Optimization Applied |
 |---|---:|---:|---|
-| `docs/src/assets/vox_hero_banner.webp` (`1344×444`) | `832,228 B` (`812.7 KiB`) | **`88,760 B` (`86.7 KiB`)** | Extracted frame 1 static WebP (`-q 76 -alpha_q 85 -m 6 -sharp_yuv`), `<link rel="preload">` + `fetchpriority="high"` |
+| The former raster hero banner, since replaced by live HTML (`1344×444`) | `832,228 B` (`812.7 KiB`) | **`88,760 B` (`86.7 KiB`)** | Extracted frame 1 static WebP (`-q 76 -alpha_q 85 -m 6 -sharp_yuv`), `<link rel="preload">` + `fetchpriority="high"` |
 | `docs/src/assets/vox_language_suite_tour.webp` (`1280×720`, 5f) | `4,738,896 B` (`4.52 MiB`) | **`385,286 B` (`376.3 KiB`)** | Rebuilt via `img2webp -min_size -lossy -q 76 -m 6` (`-91.9%`, speeds up both `voxlang.org` and `README.md`) |
 | `docs/src/assets/axis/axis_hero_tour.webp` (`960×600`, 7f) | `1,124,818 B` (`1.07 MiB`) | **`423,884 B` (`413.9 KiB`)** | Rebuilt from 7 fresh `16:10` captures (`urbs-civilization`, `urbs-imperium-inspector`, `chat-multidock`, `harness`, `research-arcane`, `doc-reader-arcane`, `theme-slate`); synced to `crates/vox-gui/assets/tours/` |
 | Retired legacy fragmentation plate (`1376×768`) | `152,346 B` (`148.8 KiB`) | `98,458 B` (`96.2 KiB`, now retired) | Replaced in `v11.4` (`ROMAN-05`) after consolidating frontpage copy (`VoxPlayground`) |
