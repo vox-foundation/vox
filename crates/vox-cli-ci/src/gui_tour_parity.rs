@@ -197,6 +197,8 @@ struct Shot {
     crop: Option<(u64, u64, u64, u64)>,
     /// Themes whose 1280 output is byte-copied into the vox-gui README screens dir.
     readme_mirror_themes: Vec<String>,
+    /// Non-empty reason the capture is kept but shown nowhere yet (waives the orphan rule).
+    pending_consumer: Option<String>,
 }
 
 impl Shot {
@@ -218,6 +220,7 @@ impl Shot {
                         screenshot_consumers::mirror_rel(&self.id, theme),
                     )
                 }),
+                pending: self.pending_consumer.clone(),
             })
             .collect()
     }
@@ -344,6 +347,12 @@ fn parse_shots(obj: &Map<String, Value>) -> Result<Vec<Shot>> {
             outputs,
             crop: crop_box,
             readme_mirror_themes,
+            pending_consumer: item
+                .get("pending_consumer")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string),
         });
     }
     Ok(shots)

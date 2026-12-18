@@ -41,6 +41,9 @@ pub struct ShotTheme {
     pub theme: String,
     pub outputs: Vec<String>,
     pub mirror: Option<(String, String)>,
+    /// Authored `pending_consumer` reason: the capture is kept (a registered surface needs a
+    /// shot) but not shown anywhere yet, so the orphan rule is waived for it.
+    pub pending: Option<String>,
 }
 
 const README_SOURCES: &[&str] = &[
@@ -520,12 +523,13 @@ pub fn check_consumers(
     // Per-(shot, theme): captured only if a page, component or README mirror shows it.
     for t in shot_themes {
         let mirror = t.mirror.as_ref().map(|m| m.1.as_str());
-        if !t
-            .outputs
-            .iter()
-            .map(String::as_str)
-            .chain(mirror)
-            .any(|p| scan.refs.contains_key(p))
+        if t.pending.is_none()
+            && !t
+                .outputs
+                .iter()
+                .map(String::as_str)
+                .chain(mirror)
+                .any(|p| scan.refs.contains_key(p))
         {
             v.push(format!(
                 "orphan shot theme: `{}` / `{}` is captured but no page, component or README mirror shows it (drop the theme or add a consumer)",
@@ -911,6 +915,26 @@ mod tests {
             err.contains(&format!("missing mirror `{MIRROR_DST}`")),
             "got: {err}"
         );
+    }
+
+    #[test]
+    fn pending_consumer_reason_waives_the_orphan_rule_but_a_blank_one_does_not() {
+        let tmp = seed_valid_workspace();
+        let root = tmp.path();
+        add_mirrored_shot(root, false, false);
+        let set_pending = |reason: &str| {
+            edit_manifest(root, |d| {
+                let shots = d["shots"].as_array_mut().unwrap();
+                let s = shots.iter_mut().find(|s| s["id"] == "mirrored").unwrap();
+                s["pending_consumer"] = json!(reason);
+            });
+        };
+        set_pending("  ");
+        write_fingerprint_in(root).unwrap();
+        assert!(err_of(&tmp).contains("orphan shot theme: `mirrored`"));
+        set_pending("GUI layout bug; show once fixed");
+        write_fingerprint_in(root).unwrap();
+        check_in(root).expect("a stated reason keeps the unshown capture");
     }
 
     #[test]
