@@ -70,6 +70,10 @@ slow-timeout = { period = "300s", terminate-after = 4 }
 [[profile.ci.overrides]]
 filter = 'binary_id(=vox-codegen::svelte_tauri_workbench_e2e_test) & test(=tauri2_05_workbench_rust_offline_check_and_least_privilege_capabilities)'
 test-group = 'nested-cargo'
+# It got only the profile's 180s x 3 = 540s while its siblings above get 300s x 4. A PR that
+# changes Cargo.lock (cold caches) timed out on it twice in a row on a busy 4-core runner
+# (merge-queue runs 50423228110 and 50428291095, PR 832), then passed the same code elsewhere.
+slow-timeout = { period = "300s", terminate-after = 4 }
 
 # The required PR gate (ci.yml `tests` shards) runs this profile: `ci` plus a
 # quarantine of tests that fail on `main` for reasons unrelated to the PR under
