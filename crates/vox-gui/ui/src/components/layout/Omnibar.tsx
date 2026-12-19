@@ -595,7 +595,9 @@ export function Omnibar({
     if (!active || active === document.body || (!dialogRef.current.contains(active) && !active.closest('[role="dialog"]'))) {
       focusables()[0]?.focus();
     }
-  }, [open]);
+    // Also when the result list changes: a re-render can unmount the focused row, which drops
+    // focus to <body> without a focusin, so nothing else would pull it back into the dialog.
+  }, [open, rows.length, matchingRunbooks.length]);
 
   const onDialogKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== 'Tab') return;
